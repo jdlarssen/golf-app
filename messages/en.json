@@ -2947,6 +2947,13 @@
       "allSubmittedNote": "Everyone has submitted their scorecard. If you finish now, the game will be locked and the leaderboard will open for all participants.",
       "rosterChanged": "Someone submitted their scorecard or was withdrawn while you had this page open, so the game wasn't finished. What you see now is up to date. Take a look and try again."
     },
+    "finishGaps": {
+      "holesFilled": "{filled} of {total} holes entered",
+      "holesLeft": "There may be strokes on their phones. Ask them to open Tørny with a connection first.",
+      "leagueMissing": "{count, plural, one {{names} hasn't submitted a card, so the round won't count for {names} in the league.} other {{names} haven't submitted a card, so the round won't count for them in the league.}}",
+      "leagueTooFewToo": "Then the round won't count for {names} either. A league round needs at least two submitted cards.",
+      "leagueTooFew": "The round won't count for {names} in the league. A league round needs at least two submitted cards."
+    },
     "remind": {
       "button": "Remind the ones missing ({count})",
       "pending": "Reminding …",
@@ -6324,6 +6331,7 @@
       "playButton": "Play",
       "playedBy": {
         "delivered": "Played",
+        "notCounting": "Doesn't count",
         "inProgress": "Playing",
         "missing": "Missing",
         "you": "you",

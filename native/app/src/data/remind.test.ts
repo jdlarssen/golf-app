@@ -76,6 +76,19 @@ describe('purring', () => {
       });
     });
 
+    it('leser hvor mange hull hver har ført, og tier når svaret mangler eller er uleselig', async () => {
+      const holes = { total: 18, byUser: { even: 13, tuva: 0 } };
+      respondWith(200, { targets: 0, holes });
+      expect(await remind().fetchReminderPreview(GAME_ID)).toMatchObject({ holes });
+
+      // En eldre server, og et svar vi ikke forstår: aldri «0 av 18».
+      for (const bad of [undefined, null, { total: 18 }, { total: 18, byUser: { even: 'x' } }]) {
+        respondWith(200, { targets: 0, holes: bad });
+        const answer = await remind().fetchReminderPreview(GAME_ID);
+        expect(answer.ok && answer.holes).toBeUndefined();
+      }
+    });
+
     it('spør med GET og Bearer-token, uten kropp og uten query', async () => {
       respondWith(200, { targets: 0, lastRemindedAt: null });
 

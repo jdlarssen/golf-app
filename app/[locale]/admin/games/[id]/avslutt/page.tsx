@@ -6,6 +6,7 @@ import { requireAdmin } from '@/lib/admin/auth';
 import { AdminShell } from '@/components/ui/AdminShell';
 import { TopBar } from '@/components/ui/TopBar';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { HolesFilledNote, HolesLeftNote, LeagueFinishNote } from '@/components/games/FinishGaps';
 import { RemindMissing } from '@/components/games/RemindMissing';
 import { formatRevealName } from '@/lib/names/formatRevealName';
 import { openRoundOf } from '@/lib/games/roundBundle';
@@ -183,20 +184,30 @@ export default async function AvsluttPage({
                   data-testid={`finish-missing-${player.userId}`}
                 >
                   {player.name}
+                  <HolesFilledNote gameId={gameId} userId={player.userId} />
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-text">
-              {t.rich('missingBody', {
-                bold: (chunks) => <strong>{chunks}</strong>,
-              })}
-            </p>
+            <div className="mt-2 text-text">
+              <LeagueFinishNote
+                gameId={gameId}
+                players={gamePlayers ?? []}
+                nameOf={(gp) => formatRevealName(gp.users?.name ?? '', gp.users?.nickname ?? null)}
+              >
+                <p>
+                  {t.rich('missingBody', {
+                    bold: (chunks) => <strong>{chunks}</strong>,
+                  })}
+                </p>
+              </LeagueFinishNote>
+            </div>
           </div>
           <RemindMissing
             gameId={gameId}
             remindAction={remindMissingPlayers.bind(null, gameId, 'avslutt')}
             justReminded={notice === 'reminded'}
           />
+          <HolesLeftNote gameId={gameId} />
         </div>
       )}
       <SideWinnersForm

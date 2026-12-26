@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { QueueGatedSubmitButton } from '@/components/sync/QueueGatedSubmitButton';
 import { lockScopeGameIds } from '@/lib/sync/queueScope';
 import { Banner } from '@/components/ui/Banner';
+import { HolesFilledNote, HolesLeftNote, LeagueFinishNote } from '@/components/games/FinishGaps';
 import { RemindMissing } from '@/components/games/RemindMissing';
 import {
   END_ANYWAY_FORM_ID,
@@ -136,16 +137,16 @@ export default async function AvsluttLikevelPage({
   // Allerede trukne er allerede ute av rangeringen — filtrer dem vekk.
   // endGame hopper over dem automatisk (#386). Lista er sperrens egen
   // (`finishGate`, #2222).
+  const nameOf = ({ users: u }: Pick<NonNullable<typeof gamePlayers>[number], 'users'>) =>
+    playerNameWithNicknameAfter(
+      u?.name?.trim() || u?.email || tDetail('unknownPlayer'),
+      u?.nickname,
+    );
   const missing = splitFinishRoster(
     gamePlayers ?? [],
     stampsFromRow,
     game.require_peer_approval,
-  ).missing.map((gp) => {
-    const u = gp.users;
-    const base = u?.name?.trim() || u?.email || tDetail('unknownPlayer');
-    const displayName = playerNameWithNicknameAfter(base, u?.nickname);
-    return { userId: gp.user_id, displayName };
-  });
+  ).missing.map((gp) => ({ userId: gp.user_id, displayName: nameOf(gp) }));
 
   // Ingen mangler → ingenting å «avslutte likevel». Bruk den vanlige stien.
   if (missing.length === 0) {
@@ -186,6 +187,7 @@ export default async function AvsluttLikevelPage({
           formId={END_ANYWAY_FORM_ID}
           heading={t('missingHeader', { count: missing.length })}
           withdrawLabel={t('markWithdrawn')}
+          note={(userId) => <HolesFilledNote gameId={gameId} userId={userId} />}
         />
 
         {/* Purreknappen (#1889): den ikke-destruktive veien videre, rett under
@@ -200,16 +202,19 @@ export default async function AvsluttLikevelPage({
           justReminded={notice === 'reminded'}
         />
 
-        <p className="text-sm text-muted">
-          {allowWd
-            ? t.rich('bodyWithWd', {
-                notDelivered: (chunks) => <strong>{chunks}</strong>,
-                withdrawn: (chunks) => <strong>{chunks}</strong>,
-              })
-            : t.rich('bodyNoWd', {
-                notDelivered: (chunks) => <strong>{chunks}</strong>,
-              })}
-        </p>
+        <LeagueFinishNote gameId={gameId} players={gamePlayers ?? []} nameOf={nameOf}>
+          <p className="text-sm text-muted">
+            {allowWd
+              ? t.rich('bodyWithWd', {
+                  notDelivered: (chunks) => <strong>{chunks}</strong>,
+                  withdrawn: (chunks) => <strong>{chunks}</strong>,
+                })
+              : t.rich('bodyNoWd', {
+                  notDelivered: (chunks) => <strong>{chunks}</strong>,
+                })}
+          </p>
+        </LeagueFinishNote>
+        <HolesLeftNote gameId={gameId} />
 
         <form id={END_ANYWAY_FORM_ID} action={endAnywayAction}>
           {/* K11-2b (#3042): finishing locks every card in the game. */}

@@ -66,7 +66,7 @@ let db: {
   gameExists: boolean;
   status: string;
   players: PlayerRow[];
-  scores: { user_id: string }[];
+  scores: { user_id: string; hole_number: number }[];
   /** Settes for å bevise at et kast fra kjernen blir 500, ikke en halv 200. */
   coreThrows: boolean;
 };
@@ -164,8 +164,8 @@ beforeEach(() => {
     status: 'active',
     players: [player('ferdig'), player('midt-i')],
     scores: [
-      ...Array.from({ length: 18 }, () => ({ user_id: 'ferdig' })),
-      ...Array.from({ length: 11 }, () => ({ user_id: 'midt-i' })),
+      ...Array.from({ length: 18 }, (_, i) => ({ user_id: 'ferdig', hole_number: i + 1 })),
+      ...Array.from({ length: 11 }, (_, i) => ({ user_id: 'midt-i', hole_number: i + 1 })),
     ],
     coreThrows: false,
   };
@@ -274,6 +274,7 @@ describe('GET — hva purringen ville truffet', () => {
       unfinished: 1,
       guests: 0,
       splitDay: 0,
+      holes: { total: 18, byUser: { ferdig: 18, 'midt-i': 11 } },
     });
     // Ren forhåndsvisning: ingenting sendes, ingenting skrives.
     expect(reminderMock).not.toHaveBeenCalled();

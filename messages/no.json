@@ -2947,6 +2947,13 @@
       "allSubmittedNote": "Alle har levert scorekort. Avslutter du nå, låses spillet og leaderboardet åpnes for alle deltakerne.",
       "rosterChanged": "Noen leverte scorekortet sitt eller ble trukket mens du hadde siden åpen, så spillet er ikke avsluttet. Det du ser nå, er oppdatert. Se over og prøv igjen."
     },
+    "finishGaps": {
+      "holesFilled": "{filled} av {total} hull ført",
+      "holesLeft": "Slag kan ligge på telefonen deres. Be dem åpne Tørny med nett først.",
+      "leagueMissing": "{count, plural, one {{names} har ikke levert. Da teller ikke runden for {names} i ligaen.} other {{names} har ikke levert. Da teller ikke runden for dem i ligaen.}}",
+      "leagueTooFewToo": "Da teller runden heller ikke for {names}. En ligarunde må ha minst to leverte kort.",
+      "leagueTooFew": "Runden teller ikke for {names} i ligaen. En ligarunde må ha minst to leverte kort."
+    },
     "remind": {
       "button": "Purr på dem som mangler ({count})",
       "pending": "Purrer …",
@@ -6324,6 +6331,7 @@
       "playButton": "Spill",
       "playedBy": {
         "delivered": "Har spilt",
+        "notCounting": "Teller ikke",
         "inProgress": "I gang",
         "missing": "Mangler",
         "you": "deg",

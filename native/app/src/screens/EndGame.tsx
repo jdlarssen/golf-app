@@ -54,6 +54,7 @@ import {
 } from 'react-native';
 import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { anyHolesLeft, type HoleCounts } from '../../../../lib/games/finishGaps';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 import { WinnerSheet } from '../components/endGame/WinnerSheet';
 import { GameLoadFailed } from '../components/GameLoadFailed';
@@ -74,6 +75,7 @@ import {
 import { withdrawSelf } from '../data/withdrawSelf';
 import { describeFailure } from '../lib/actionFeedback';
 import { displayName, formatClock, formatNameList } from '../lib/display';
+import { HOLES_LEFT_NOTE, leagueFinishLines, withHoles } from '../lib/finishGapsCopy';
 import {
   allDeliveredLine,
   approveConfirmBody,
@@ -166,6 +168,8 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; at: NoticeAt } | null>(null);
   const [confirming, setConfirming] = useState(false);
+  // Førte hull per spiller uten kort, fra purrerutas svar. Null = vi vet det ikke.
+  const [holes, setHoles] = useState<HoleCounts | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [sheetSlot, setSheetSlot] = useState<FinishSlot | null>(null);
   // #2283: plassen boksen gjelder. Den står igjen når arket lukkes, så boksen
@@ -553,6 +557,8 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   // #2580: «Per har 2 av 4 utslag», bare med innstillingen på.
   const minTeeShots = teeShotMinimum(bundle.game);
   const anyWithdrawable = plan.missing.some((entry) => entry.withdrawable);
+  // I en ligarunde teller bare leverte kort, så «Slagene teller fortsatt» gjelder ikke der.
+  const leagueLines = leagueFinishLines(bundle.players, game);
   const ownMissing = plan.missing.some((entry) => entry.player.userId === userId);
   const ownUnapproved = plan.unapproved.some((player) => player.userId === userId);
 
@@ -643,6 +649,11 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
             <Text style={[styles.strongBody, { color: colors.onStrong }]}>
               {END_GAME_TEXT.allReady}
             </Text>
+            {leagueLines ? (
+              <Text style={[styles.strongBody, { color: colors.onStrong }]} testID="end-game-league-note">
+                {leagueLines}
+              </Text>
+            ) : null}
             {toggleDeliveries(colors.onStrong, colors.onStrong)}
             {deliveries}
           </View>
@@ -793,11 +804,11 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
                 <View key={entry.player.userId}>
                   <CheckRow
                     label={displayName(entry.player)}
-                    action={
-                      entry.withdrawable
-                        ? END_GAME_TEXT.withdrawLabel
-                        : END_GAME_TEXT.noCardLabel
-                    }
+                    action={withHoles(
+                      entry.withdrawable ? END_GAME_TEXT.withdrawLabel : END_GAME_TEXT.noCardLabel,
+                      holes,
+                      entry.player.userId,
+                    )}
                     checked={acknowledged.has(entry.player.userId)}
                     disabled={busy}
                     testID={`end-game-check-${entry.player.userId}`}
@@ -814,8 +825,13 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
               ))}
             </View>
             <View style={styles.hintBox}>
-              <Text style={[styles.hint12, { color: colors.muted }]}>
-                {anyWithdrawable ? END_GAME_TEXT.withdrawHint : END_GAME_TEXT.noCardHint}
+              <Text style={[styles.hint12, { color: colors.muted }]} testID="end-game-missing-hint">
+                {[
+                  anyWithdrawable ? END_GAME_TEXT.withdrawHint : leagueLines ? null : END_GAME_TEXT.noCardHint,
+                  leagueLines,
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
               </Text>
             </View>
             {plan.withdrawalSupported && ownMissing ? (
@@ -849,7 +865,14 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
                 {noticeFor('withdraw-self')}
               </View>
             ) : null}
-            <ReminderPanel gameId={gameId} />
+            <ReminderPanel gameId={gameId} onHoles={setHoles} />
+            {anyHolesLeft(holes, plan.missing.map((entry) => entry.player.userId)) ? (
+              <View style={styles.noteBox}>
+                <Text style={[styles.note13, { color: colors.text }]} testID="end-game-holes-left">
+                  {HOLES_LEFT_NOTE}
+                </Text>
+              </View>
+            ) : null}
           </>
         ) : null}
 
@@ -1240,7 +1263,14 @@ function ConfirmStep({
  * purres, teller serveren også, per grunn (#1933). Skjermen regnet før
  * differansen selv og kalte alle «ikke ferdig», også en gjest som var det.
  */
-function ReminderPanel({ gameId }: { gameId: string }) {
+function ReminderPanel({
+  gameId,
+  onHoles,
+}: {
+  gameId: string;
+  /** Hulltallene fra samme svar, til radene over. Null når de mangler. */
+  onHoles: (holes: HoleCounts | null) => void;
+}) {
   const { colors } = useTheme();
   const [preview, setPreview] = useState<{
     targets: number;
@@ -1260,6 +1290,7 @@ function ReminderPanel({ gameId }: { gameId: string }) {
    * som er et helt annet svar enn «vi fikk ikke spurt».
    */
   const applyPreview = useCallback((result: ReminderPreview) => {
+    onHoles(result.ok ? (result.holes ?? null) : null);
     if (result.ok) {
       setPreview({
         targets: result.targets,
@@ -1271,7 +1302,7 @@ function ReminderPanel({ gameId }: { gameId: string }) {
     }
     setPreview(null);
     setProblem(describeReminderPreviewFailure(result.reason));
-  }, []);
+  }, [onHoles]);
 
   // Samme form som `DeleteAccount`s status-henting: `cancelled`-flagget hindrer
   // en setState etter at arrangøren har forlatt flaten, og `.catch` fanger det

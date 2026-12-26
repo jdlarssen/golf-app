@@ -34,6 +34,7 @@ describe('MissingPlayersWithdrawList (#1932)', () => {
           selfUserId="organiser-1"
           heading="heading"
           withdrawLabel="withdraw"
+          note={(userId) => <span>{`note-${userId}`}</span>}
         />
         {/* A sibling, never a parent: same layout as both confirm pages. */}
         <form id={END_ANYWAY_FORM_ID} />
@@ -51,5 +52,8 @@ describe('MissingPlayersWithdrawList (#1932)', () => {
     expect(
       container.querySelector('input[name="withdraw_organiser-1"]'),
     ).toBeNull();
+    // The line under the name, on a row with a checkbox and on one without.
+    expect(screen.getByText('note-user-a')).toBeInTheDocument();
+    expect(screen.getByText('note-organiser-1')).toBeInTheDocument();
   });
 });
