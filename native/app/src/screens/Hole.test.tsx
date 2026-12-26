@@ -172,6 +172,7 @@ const mockState: {
   teeStarters: unknown[];
   /** #2348: slagkøen lagringsbrikka leser. */
   queue: unknown[];
+  conflicts: unknown[];
 } = {
   bundle: mockSoloBundle,
   scores: [],
@@ -179,6 +180,7 @@ const mockState: {
   teeShotQueue: [],
   teeStarters: [],
   queue: [],
+  conflicts: [],
 };
 
 // #2751: Patsome, 2 lag à 2. «makker» er lex-min og kaptein på lag 1. Lag 1 har
@@ -277,6 +279,7 @@ jest.mock('../data/db', () => ({
   listTeeShotsForGame: jest.fn(async () => mockState.teeShots),
   listTeeShotQueue: jest.fn(async () => mockState.teeShotQueue),
   listQueue: jest.fn(async () => mockState.queue),
+  listConflictsForGame: jest.fn(async () => mockState.conflicts),
   listTeeStartersForGame: jest.fn(async () => mockState.teeStarters),
 }));
 jest.mock('../session', () => ({
@@ -383,6 +386,7 @@ describe('Hole', () => {
     mockState.teeShotQueue = [];
     mockState.teeStarters = [];
     mockState.queue = [];
+    mockState.conflicts = [];
     // #2348: en test kan la lesingen av køen henge; neste test leser som vanlig.
     (require('../data/db') as { listQueue: jest.Mock }).listQueue.mockImplementation(async () => mockState.queue);
     mockScheme.value = 'light';
@@ -1743,6 +1747,16 @@ describe('Hole', () => {
       expect(screen.getByTestId('sync-chip-dot-saved')).toBeTruthy();
     });
     expect(screen.getByText('Alt er lagret')).toBeTruthy();
+  });
+
+  it('et ulest varsel om et slag kortet ikke tok: brikka sier ikke at alt er lagret', async () => {
+    mockState.conflicts = [{
+      id: `${GAME_ID}:me:5`, gameId: GAME_ID, userId: 'me', holeNumber: 5, localStrokes: 6, serverStrokes: 4,
+      resolvedAt: '2026-12-26T10:00:00.000Z', forOwnScore: true, locked: 'closed',
+    }];
+    await renderHole();
+    await waitFor(() => expect(screen.getByTestId('sync-chip-dot-quarantined')).toBeTruthy());
+    expect(screen.queryByTestId('sync-chip-dot-saved')).toBeNull();
   });
 
   it('lagringsbrikka (#2348): ingen brikke før køen er lest, heller ikke «Alt er lagret»', async () => {

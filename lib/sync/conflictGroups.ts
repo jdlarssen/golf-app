@@ -19,6 +19,11 @@ function reasonOf({ teamDelivered, locked }: ConflictRecord): ConflictReason {
   return locked ? 'locked' : 'replaced';
 }
 
+/** The card did not take the stroke. After `replaced` the card has the number that stands there. */
+export function isRefusedByCard(conflict: ConflictRecord): boolean {
+  return reasonOf(conflict) !== 'replaced';
+}
+
 /** Outside its round, how long a replaced number is told: an update must not list every old round. */
 const REPLACED_DAYS = 30;
 

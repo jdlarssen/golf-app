@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { SyncQueueItem, TeeShotQueueItem } from './db';
+import type { ConflictRecord, SyncQueueItem, TeeShotQueueItem } from './db';
 import { REFUSED_WRITE_ERROR } from './classifyError';
 import {
   SETTLE_MS,
@@ -47,8 +47,9 @@ function state(
   scoreItems: SyncQueueItem[],
   teeShotItems: TeeShotQueueItem[] = [],
   nowMs = NOW,
+  conflicts: ConflictRecord[] = [],
 ): RoundSyncState {
-  return roundSyncState({ scoreItems, teeShotItems, gameId: 'g1', nowMs, isNetworkError });
+  return roundSyncState({ scoreItems, teeShotItems, conflicts, gameId: 'g1', nowMs, isNetworkError });
 }
 
 describe('roundSyncState', () => {
@@ -172,6 +173,24 @@ describe('roundSyncState', () => {
       score(`g1:a:${i + 1}`, { lastError, createdAt: new Date(NOW - 60_000 + i).toISOString() }),
     );
     expect(state(items).lastErrorIsNetwork).toBe(expected);
+  });
+});
+
+describe('an unread notice about a stroke the card refused', () => {
+  const lost = (holeNumber: number, over: Partial<ConflictRecord>): ConflictRecord => ({
+    id: `g1:a:${holeNumber}`, gameId: 'g1', userId: 'a', holeNumber, localStrokes: 6, serverStrokes: 4, resolvedAt: OLD, ...over,
+  });
+  it.each([
+    ['locked card', [], [lost(5, { locked: 'closed' })], [5], [5], true],
+    ['the team had delivered', [], [lost(5, { teamDelivered: true })], [5], [5], true],
+    ['a replaced number: the card has the number that stands there', [], [lost(5, {})], [], [], false],
+    ['another round', [], [lost(5, { gameId: 'g2', locked: 'closed' })], [], [], false],
+    ['beside a hole that can be typed again', [score('g1:a:3', ABANDONED)], [lost(5, { locked: 'closed' })], [3, 5], [5], false],
+    ['on a hole that can be typed again', [score('g1:b:5', ABANDONED)], [lost(5, { locked: 'closed' })], [5], [], false],
+  ] as const)('%s', (_label, queue, conflicts, holes, locked, lockedOnly) => {
+    const s = state([...queue], [], NOW, [...conflicts]);
+    expect(s).toMatchObject({ quarantinedHoles: holes, quarantineLockedHoles: locked, quarantineLockedOnly: lockedOnly });
+    expect(syncChipState(s)).toBe(holes.length ? 'quarantined' : 'saved');
   });
 });
 
