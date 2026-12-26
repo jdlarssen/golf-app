@@ -123,8 +123,8 @@ target.
 ## §T2 — Change propagation
 
 - **Full gate = `npm run build`**, not bare tsc: cacheComponents-only errors (e.g.
-  `export const runtime`) surface only in next build. Neither pre-push nor CI runs
-  build — this gate is pure discipline.
+  `export const runtime`) surface only in next build. Pre-push does not run it. CI runs
+  it inside the `e2e` job (`playwright.config.ts`), so a mistake shows there, late.
 - New `GameMode` members must satisfy every exhaustive switch and `Record` map — the
   build gate is the enumerator.
 - Known multi-home rules: player-count limits (DB CHECK + validator + RLS + wizard UI);

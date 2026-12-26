@@ -238,6 +238,34 @@ describe('lockstep mot .github/workflows', () => {
     expect(patterns).toEqual([...CI_PATHS_IGNORE]);
   });
 
+  const jobsIn = (file: string) => {
+    const jobs = workflow(file).split(/\njobs:\n/)[1] ?? '';
+    return new Map(
+      [...jobs.matchAll(/^ {2}([A-Za-z0-9_-]+):\s*\n((?: {3,}.*\n|\s*\n| {2}#.*\n)*)/gm)].map((m) => [m[1], m[2]]),
+    );
+  };
+
+  // Mangler et navn i tvillingen, venter en docs-only-PR for alltid på en påkrevd sjekk.
+  it('tvillingen har nøyaktig de samme jobbene som ci.yml', () => {
+    const names = [...jobsIn('ci.yml').keys()];
+    expect(names).toContain('verify-rest');
+    expect([...jobsIn('ci-docs-noop.yml').keys()].sort()).toEqual(names.sort());
+  });
+
+  // ci.yml deler prøvene på to jobber, main-verify.yml kjører dem i én. Et steg som
+  // mangler ett av stedene, er en prøve som stille har sluttet å kjøre der.
+  it('verify og verify-rest har til sammen stegene i main-verify.yml, hvert steg én gang', () => {
+    const steps = (job: string | undefined) =>
+      [...(job ?? '').matchAll(/^ {6}- name: (.+)$/gm)].map((m) => m[1]);
+    const ci = jobsIn('ci.yml');
+    const install = 'Install dependencies';
+    const split = [...steps(ci.get('verify')), ...steps(ci.get('verify-rest'))];
+    const main = steps(jobsIn('main-verify.yml').get('verify')).filter((s) => s !== 'Open alert issue on failure');
+    expect(steps(ci.get('verify'))).toEqual([install, 'Test (blocking)']);
+    expect(split.filter((s) => s === install)).toHaveLength(2);
+    expect(split.filter((s) => s !== install).sort()).toEqual(main.filter((s) => s !== install).sort());
+  });
+
   it('CI_DOCS_WORKFLOW_FILE er navnet på tvilling-fila', () => {
     expect(fs.existsSync(path.resolve(__dirname, '../../.github/workflows', CI_DOCS_WORKFLOW_FILE))).toBe(true);
   });

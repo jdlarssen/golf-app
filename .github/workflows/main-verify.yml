@@ -1,11 +1,11 @@
 # Re-gates main after every merge (#1075). CI runs on pull_request only, and
 # branch protection (on since 2026-08-07, see ci.yml) checks each PR on its own
 # base — two individually-green rebase-merges can still compose a red main
-# that nobody sees. This mirrors ci.yml's verify job
-# (including the native port added in #1861 — the two must stay in lockstep, or
-# main can go red on the app without anyone being told) and raises a deduped
-# alert issue if main goes red — a red scheduled/push run must
-# never die silently in the Actions tab (fail-closed, epic #1073).
+# that nobody sees. One job here runs the steps ci.yml splits between `verify`
+# and `verify-rest`: nobody waits for this run, so there is nothing to gain from
+# two. The steps must stay the same, or main can go red on the app without anyone
+# being told — prCard.test.ts locks that. Raises a deduped alert issue if main
+# goes red — a red scheduled/push run must never die silently in the Actions tab (fail-closed, epic #1073).
 name: Main verify
 
 on:
@@ -30,8 +30,8 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    # #1709: mirrors ci.yml's verify timeout — a hang here burns up to 6h of
-    # Actions quota on a quiet night before cancel-in-progress can save it.
+    # #1709: a hang here burns up to 6h of Actions quota on a quiet night before
+    # cancel-in-progress can save it.
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -80,12 +80,6 @@ jobs:
       # until now: no workflow mentioned native/app, so it only ran when
       # someone remembered `npx jest` by hand. Two #1854 bugs reached a phone
       # through exactly that hole. A gate that doesn't run is not a gate.
-      #
-      # These are STEPS in `verify`, not a separate job, on purpose: `verify`
-      # is one of the three checks branch protection requires on main
-      # (verify + e2e + scan). A new job means a new check name the owner has
-      # to add to that list by hand in GitHub settings — and until they did, a
-      # red native run would block exactly nothing.
       #
       # Order matters: the root `npm ci` above must already have run. The app's
       # tsconfig maps `@/*` to the repo root, so tsc also type-checks the
