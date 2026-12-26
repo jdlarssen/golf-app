@@ -1,6 +1,7 @@
 // Tekstene om hull uten Wolf- eller bingovalg. De er webbens
 // `game.missingChoices.*` tegn for tegn (`missingChoicesCopy.test.ts` låser dem).
 import { missingChoicesMessage, type MissingChoices } from '../../../../lib/games/missingChoices';
+import { playerName } from '../../../../lib/names/playerName';
 import { formatNameList, shortNamesByUserId } from './display';
 import { formatMessage } from './kavalkadeCopy';
 
@@ -24,7 +25,7 @@ export function missingChoicesLine(
   missing: MissingChoices,
   players: Parameters<typeof shortNamesByUserId>[0],
 ): string {
-  const known = players.filter((p) => p.name || p.nickname);
+  const known = players.filter((p) => playerName(p));
   const names = shortNamesByUserId(known);
   const message = missingChoicesMessage(missing, (id) => names.get(id) ?? null, formatNameList);
   return formatMessage(MISSING_CHOICES_TEXT[message.key], message.values);
