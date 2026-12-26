@@ -213,13 +213,14 @@ const withdrawalGame = (game: DecidedRow) => ({
 export async function roundBeforeStart(
   client: SupabaseClient<Database>,
   roundId: string | null | undefined,
-): Promise<{ planned: boolean; waits: boolean; leaves: boolean }> {
-  if (!roundId) return { planned: false, waits: false, leaves: false };
+): Promise<{ status: string | null; planned: boolean; waits: boolean; leaves: boolean }> {
+  if (!roundId) return { status: null, planned: false, waits: false, leaves: false };
   const { data, error } = await client.from('games').select(DECIDED_COLUMNS).eq('id', roundId).maybeSingle();
   if (error) throw error;
-  if (!data || !isNotStartedCupMatch(data.status)) return { planned: false, waits: false, leaves: false };
+  const status = data?.status ?? null;
+  if (!data || !isNotStartedCupMatch(data.status)) return { status, planned: false, waits: false, leaves: false };
   const decided = decidedBeforeStart(data);
-  return { planned: true, waits: !decided, leaves: decided && !data.is_round_card };
+  return { status, planned: true, waits: !decided, leaves: decided && !data.is_round_card };
 }
 
 /**
@@ -253,13 +254,13 @@ export async function scheduledDoors(admin: SupabaseClient<Database>, gameId: st
     .maybeSingle();
   if (error) throw error;
   if (!data) return { start: true, time: true, closed: null, roundPlanned: false };
-  const { planned, waits } = await roundBeforeStart(admin, data.source_game_id);
+  const { status, planned, waits } = await roundBeforeStart(admin, data.source_game_id);
   // A game in a finished cup is not started (#2214). A match left behind by its
   // round has no time of its own to set.
   const closed = finishedCupBlocksPlay(data.tournaments?.status)
     ? 'cup_finished'
     : isNotStartedCupMatch(data.status)
-      ? withdrawalStop(withdrawalGame(data), data.tournaments?.status)
+      ? withdrawalStop(withdrawalGame(data), data.tournaments?.status, status)
       : null;
   const time = cupTimeLock(data) === null && (planned || !data.source_game_id);
   return { start: !waits && !closed, time, closed, roundPlanned: planned };
