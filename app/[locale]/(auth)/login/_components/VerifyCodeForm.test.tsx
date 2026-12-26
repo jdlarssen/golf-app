@@ -1,3 +1,4 @@
+import { Activity } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import { ResendCountdown, VerifyCodeForm } from './VerifyCodeForm';
@@ -89,6 +90,25 @@ describe('ResendCountdown (#2349)', () => {
       rerender(<ResendCountdown {...props} resendWaitSeconds={0} />);
       expect(screen.getByTestId('resend-code-button')).toBeEnabled();
       expect(screen.queryByText(/Ny kode om/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('goes on from the same deadline after a trip to another page', () => {
+    vi.useFakeTimers();
+    try {
+      const page = (mode: 'visible' | 'hidden') => (
+        <Activity mode={mode}>
+          <ResendCountdown email="kompis@example.com" next="" invite="" sent="1791108000" resendWaitSeconds={42} />
+        </Activity>
+      );
+      const { rerender } = render(page('visible'));
+      rerender(page('hidden'));
+      act(() => vi.advanceTimersByTime(60_000));
+      rerender(page('visible'));
+      act(() => vi.advanceTimersByTime(250));
+      expect(screen.getByTestId('resend-code-button')).toBeEnabled();
     } finally {
       vi.useRealTimers();
     }
