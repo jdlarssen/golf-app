@@ -122,6 +122,30 @@ describe('hele cupen', () => {
     expect(finishCup).toHaveBeenCalledWith('cup-1', true);
   });
 
+  it('#3174: kampene som ikke er startet, nevnes før du avslutter. En eldre server sier ingenting', async () => {
+    answer({ ok: true, view: room({ activeMatches: [levert], unstarted: ['Singel 3'] }) });
+    await renderFinish();
+    expect(screen.getByTestId('cup-finish-unstarted')).toHaveTextContent('Ikke startet ennå: Singel 3.', { exact: false });
+    await screen.unmount();
+
+    answer({ ok: true, view: room({ activeMatches: [levert] }) });
+    await renderFinish();
+    expect(screen.queryByTestId('cup-finish-unstarted')).toBeNull();
+    await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
+    expect(screen.queryByTestId('cup-finish-match-matches')).toBeNull();
+  });
+
+  it('#3174: «Avslutt kampen» på en runde sier hva som skjer med matchene', async () => {
+    const card = { ...levert, matchesOnIt: { playing: 3, neverStarted: ['Singel 4'] } };
+    answer({ ok: true, view: room({ activeMatches: [card] }) });
+    await renderFinish();
+    await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
+    expect(screen.getByTestId('cup-finish-match-matches')).toHaveTextContent(
+      'De 3 matchene på runden avsluttes samtidig. Denne matchen startet aldri og gir ingen poeng: Singel 4.',
+      { exact: false },
+    );
+  });
+
   it('sidepoeng som mangler: knappen er stengt og sier hvorfor, med vei til registreringen', async () => {
     answer({ ok: true, view: room({ missingAwards: [{ kind: 'ctp', holeNumber: 7 }] }) });
     const navigation = await renderFinish();

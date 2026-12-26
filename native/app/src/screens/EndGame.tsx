@@ -54,6 +54,7 @@ import {
 } from 'react-native';
 import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { losesItsPointsAtFinish } from '../../../../lib/cup/cupWithdrawalOutcome';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 import { WinnerSheet } from '../components/endGame/WinnerSheet';
 import { FinishDoorView } from '../components/FinishDoorView';
@@ -64,7 +65,7 @@ import { PageTitle } from '../components/PageTitle';
 import { TeeShotOrganizerNoticeLive } from '../components/TeeShotOrganizerNotice';
 import { teamNameOf } from '../lib/teamDisplay';
 import { fetchSideClaimsForFinish, finishCupRound, finishRound, type FinishClaim } from '../data/endGame';
-import type { BundlePlayer } from '../data/gameBundle';
+import type { BundlePlayer, GameBundle } from '../data/gameBundle';
 import { approveScorecard } from '../data/playerActions';
 import {
   fetchReminderPreview,
@@ -75,6 +76,7 @@ import {
 import { withdrawSelf } from '../data/withdrawSelf';
 import { describeFailure } from '../lib/actionFeedback';
 import { backTo } from '../lib/backTo';
+import { matchesFinishLines } from '../lib/cupManageCopy';
 import { finishDoorOf } from '../lib/finishDoor';
 import { displayName, formatClock, formatNameList } from '../lib/display';
 import {
@@ -478,6 +480,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
     return (
       <ConfirmStep
         inCup={game.tournamentId !== null}
+        matchLines={roundMatchLines(bundle.roundMatches)}
         resultText={resultLine(summary.resultCount, summary.deliveredCount)}
         rows={[
           ...summary.winners.map((row) => ({
@@ -1114,12 +1117,24 @@ function SectionHeading({
   );
 }
 
+/** En match uten `label` kommer fra en eldre server: da nevnes den ikke. */
+function roundMatchLines(round: GameBundle['roundMatches']): string[] {
+  const matches = round?.matches ?? [];
+  return matchesFinishLines({
+    playing: matches.filter((match) => match.status === 'active').length,
+    neverStarted: matches.flatMap((match) =>
+      losesItsPointsAtFinish(match) && match.label !== undefined ? [match.label] : [],
+    ),
+  });
+}
+
 /**
  * Bekreft-steget (#2578): det som lagres, det som skjer etterpå, og hvem som
  * kan åpne runden igjen. Ingenting skrives før «Ja, avslutt runden».
  */
 function ConfirmStep({
   inCup,
+  matchLines,
   resultText,
   rows,
   isAdmin,
@@ -1131,6 +1146,8 @@ function ConfirmStep({
   onCancel,
 }: {
   inCup: boolean;
+  /** #3174: hva som skjer med matchene på rundekortet. */
+  matchLines: string[];
   resultText: string;
   rows: { key: string; label: string; value: string }[];
   isAdmin: boolean;
@@ -1150,6 +1167,7 @@ function ConfirmStep({
   ];
   const next = [
     END_GAME_TEXT.nextLocked,
+    ...matchLines,
     END_GAME_TEXT.nextBoard,
     inCup ? END_GAME_TEXT.nextNotifiedCup : END_GAME_TEXT.nextNotified,
   ];
