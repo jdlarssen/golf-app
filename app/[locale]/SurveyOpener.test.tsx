@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { Activity, StrictMode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render } from '@testing-library/react';
 
@@ -52,6 +52,41 @@ describe('SurveyOpener', () => {
     render(<SurveyOpener leagueId="l1" />).unmount();
     await act(async () => answer(true));
     expect(push).not.toHaveBeenCalled();
+  });
+
+  // Next keeps the home page behind the next one, hidden, and shows it again on «Back».
+  it('a yes that came while the home page was hidden opens it when it shows again, once', async () => {
+    let answer: (open: boolean) => void = () => {};
+    claim.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const home = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <SurveyOpener leagueId="l1" />
+      </Activity>
+    );
+    const { rerender } = render(home('visible'));
+    rerender(home('hidden'));
+    await act(async () => answer(true));
+    expect(push).not.toHaveBeenCalled();
+    rerender(home('visible'));
+    expect(push).toHaveBeenCalledExactlyOnceWith('/liga/l1/sporreskjema?apnet=1');
+    rerender(home('hidden'));
+    rerender(home('visible'));
+    await settle();
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(claim).toHaveBeenCalledTimes(1);
+  });
+
+  it('a yes that came while the tab was hidden opens it when the player is back, once', async () => {
+    let answer: (open: boolean) => void = () => {};
+    claim.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    render(<SurveyOpener leagueId="l1" />);
+    show('hidden');
+    await act(async () => answer(true));
+    expect(push).not.toHaveBeenCalled();
+    show('visible');
+    show('hidden');
+    show('visible');
+    expect(push).toHaveBeenCalledExactlyOnceWith('/liga/l1/sporreskjema?apnet=1');
   });
 
   it('a tab the player cannot see waits, and asks once when they can', async () => {
