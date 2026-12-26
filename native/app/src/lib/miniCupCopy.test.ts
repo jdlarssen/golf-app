@@ -32,7 +32,7 @@ describe('tekstene om minicupen', () => {
       side: ['Bronse:', 'Aksel mot Even'],
     });
     expect(miniCupSeatLine(result, { ...opts, userId: 'c', viewerId: 'a', holeNumber: 14 })).toBe('Møter deg');
-    const said = JSON.stringify(miniCupBoard(result, opts));
+    const said = JSON.stringify(miniCupBoard(result, { ...opts, anyStrokes: true }));
     expect(said).toContain('Etter hull 13');
     expect(said).not.toMatch(/\{\w+[,}]|<gold>/);
   });
