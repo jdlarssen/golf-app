@@ -318,6 +318,11 @@ describe('et utkast', () => {
     expect(saveCupSideAwards).toHaveBeenCalledTimes(1);
     expect(navigation.replace).not.toHaveBeenCalled();
 
+    // «Til Hjem» på skjermen øverst fjerner også denne: svaret er kommet, så den slippes.
+    const home = { type: 'POP_TO_TOP' };
+    await act(async () => mockPrevent.callback?.({ data: { action: home } }));
+    expect(navigation.dispatch).toHaveBeenCalledWith(home);
+
     navigation.isFocused.mockReturnValue(true);
     await act(async () => mockFocusEffects.forEach((run) => run()));
     expect(navigation.replace).toHaveBeenCalledWith('CupGenerate', { cupId: 'utkast' });

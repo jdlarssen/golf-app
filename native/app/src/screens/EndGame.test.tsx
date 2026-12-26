@@ -255,12 +255,12 @@ const STACK = {
   ],
 };
 
-async function renderScreen() {
+async function renderScreen(isFocused = () => true) {
   await render(
     <EndGame
       {...({
         route: { params: { gameId: GAME_ID } },
-        navigation: { replace, dispatch, setOptions, goBack: jest.fn(), isFocused: () => true, getState: () => STACK },
+        navigation: { replace, dispatch, setOptions, goBack: jest.fn(), isFocused, getState: () => STACK },
       } as unknown as ScreenProps<'EndGame'>)}
     />,
   );
@@ -1288,6 +1288,20 @@ describe('EndGame', () => {
     await renderScreen();
 
     expect(screen.getByTestId('end-game-withdraw-self')).toBeTruthy();
+  });
+  it('runden er avsluttet mens en annen skjerm ligger øverst: «Til Hjem» derfra virker', async () => {
+    setBundle([
+      player({ userId: mockMe, submittedAt: '2026-09-01T09:00:00.000Z' }),
+      player({ userId: MATE, submittedAt: '2026-09-01T09:10:00.000Z' }),
+    ]);
+    await renderScreen(() => false);
+    await submitAndConfirm();
+    await waitFor(() => expect(finishRound).toHaveBeenCalled());
+    expect(replace).not.toHaveBeenCalled();
+
+    const home = { type: 'POP_TO_TOP' };
+    await act(async () => mockPrevent.current?.cb({ data: { action: home } }));
+    expect(dispatch).toHaveBeenCalledWith(home);
   });
   it('viser bekreft-steget, går tilbake med valgene i behold, og lander på tavla (#2578)', async () => {
     (fetchOwnProfile as jest.Mock).mockResolvedValueOnce({ isAdmin: true });
