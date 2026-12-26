@@ -80,6 +80,9 @@ const SAVED_BY_ME = { me: true } as const satisfies SavedByCase;
 const SAVED_BY_MARTE = { me: false, name: 'Marte' } as const satisfies SavedByCase;
 const SAVED_BY_UNNAMED = { me: false, name: null } as const satisfies SavedByCase;
 
+/** After «Ikke lagret» on the row: the answer the flight already has. */
+export const ANSWER_STANDS_CASE = { answer: 'Aksel · 2,5 m', text: 'Aksel · 2,5 m gjelder' };
+
 /** The app's `SIDE_CONTEST_TEXT`, key for key; the web maps each key to its message. */
 export const FIXED_STRINGS = {
   report: 'Meld inn',
@@ -87,6 +90,7 @@ export const FIXED_STRINGS = {
   cupKicker: 'Sidepoeng',
   rowOffline: 'Uten nett. Meld inn senere.',
   rowFetchFailed: 'Fikk ikke hentet. Prøver igjen.',
+  rowNotSaved: 'Ikke lagret',
   sheetOffline: 'Du er uten nett. Kom tilbake til dette hullet og meld inn når du har dekning.',
   distanceLabel: 'Hvor nær?',
   metre: 'm',

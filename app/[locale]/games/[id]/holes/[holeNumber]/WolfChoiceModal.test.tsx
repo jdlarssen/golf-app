@@ -187,4 +187,13 @@ describe('WolfChoiceModal', () => {
       expect(screen.getByTestId('wolf-modal-error').textContent).toContain('Noe gikk galt');
     });
   });
+
+  it('changing a saved choice: the same buttons, the current one marked, and no steps', () => {
+    render(<WolfChoiceModal {...defaultProps({ current: { choice: 'partner', partnerUserId: 'u3' } })} />);
+    expect(screen.getByTestId('wolf-partner-button-u3')).toHaveTextContent('Valgt nå');
+    expect(screen.getByTestId('wolf-partner-button-u3')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('wolf-partner-button-u2')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('wolf-lone-button')).not.toHaveTextContent('Valgt nå');
+    expect(screen.queryByTestId('wolf-flow-steps')).toBeNull();
+  });
 });

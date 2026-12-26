@@ -6,7 +6,7 @@
 // andre spilltyper å hente en tabell de ikke trenger — hvert tiende sekund,
 // på mobildata, midt i en runde.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factoryen heises over importene og må bruke require */
-import { act, renderHook } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type {
   GameMode,
   WolfHoleChoice,
@@ -142,6 +142,15 @@ describe('useGameChoices: feil og polling (#2255 PR 3b)', () => {
 
   beforeEach(() => {
     fetchWolfChoices.mockReset();
+  });
+
+  // «Endre valget»: de andre telefonene får det nye valget av pollingen, som det første.
+  it('endrer ulven valget, får en annen telefon det nye ved neste henting', async () => {
+    const blind: WolfHoleChoice = { ...choice, choice: 'blind' };
+    fetchWolfChoices.mockResolvedValueOnce([blind]).mockResolvedValue([choice]);
+    const { result } = await renderHook(() => useGameChoices('game-1', 'wolf', 20));
+    await waitFor(() => expect(result.current.extras).toEqual({ wolfChoices: [blind] }));
+    await waitFor(() => expect(result.current.extras).toEqual({ wolfChoices: [choice] }));
   });
 
   it('første henting feiler: failed, og ingen valg', async () => {

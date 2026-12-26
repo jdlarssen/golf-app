@@ -10,6 +10,7 @@
 // Each check maps the cases through the app and compares with the fixture, so a failure
 // prints the whole case (inputs and expected text), not only the string.
 import {
+  ANSWER_STANDS_CASE,
   DISTANCE_CASES,
   FAILURE_CASES,
   FIXED_STRINGS,
@@ -40,6 +41,7 @@ import {
 } from './endGameCopy';
 import {
   SIDE_CONTEST_TEXT,
+  answerStands,
   contestPointsLine,
   contestTitle,
   describeSideClaimFailure,
@@ -58,6 +60,10 @@ describe('the row and the sheet say what the fixture says', () => {
   it('the fixed strings', () => {
     // `toEqual` on the whole table: a key added to the app's table fails here until the fixture has it.
     expect(SIDE_CONTEST_TEXT).toEqual(FIXED_STRINGS);
+  });
+
+  it('the answer that stands after a failed save', () => {
+    expect(answerStands(ANSWER_STANDS_CASE.answer)).toBe(ANSWER_STANDS_CASE.text);
   });
 
   it('titles and the «none» answers, per category', () => {

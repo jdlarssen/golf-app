@@ -12,6 +12,7 @@
 //     på en smal telefon (#1842: tekst som klippes er tekst som lyver).
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { clearUnsavedChoices, startChoiceSave } from '../../../../lib/choices/unsavedChoices';
 import * as Clipboard from 'expo-clipboard';
 import { AccessibilityInfo, Alert, Linking, ScrollView } from 'react-native';
 import type { ReactElement } from 'react';
@@ -602,6 +603,25 @@ describe('GameHome — startbilletten (#2255)', () => {
     expect(scrollTo).toHaveBeenCalledWith({ y: 640, animated: false });
     expect(focus).toHaveBeenCalledWith(expect.anything(), 'focus');
     focus.mockRestore();
+  });
+
+  it('et valg som ikke ble lagret, står øverst på rundens side, og knappen går til hullet', async () => {
+    startChoiceSave({ gameId: 'game-1', holeNumber: 7, keys: ['wolf'], what: 'Wolf-valget' }).failed('nett');
+    mockState.bundle = homeBundle({
+      game: { id: 'game-1', modeConfig: { kind: 'stableford', team_size: 1 } },
+      players: [homePlayer({ userId: 'me' })],
+    });
+    mockState.scores = [];
+    const navigation = { ...stackNavigation([{ name: 'GameHome', params: { gameId: 'game-1' } }]), setOptions: jest.fn() };
+    await render(
+      <GameHome
+        {...({ route: { params: { gameId: 'game-1' } }, navigation } as unknown as ScreenProps<'GameHome'>)}
+      />,
+    );
+    await screen.findByText('Hull 7: Wolf-valget ble ikke lagret.');
+    await fireEvent.press(screen.getByTestId('unsaved-hole-7-open'));
+    expect(navigation.navigate).toHaveBeenCalledWith('Hole', expect.objectContaining({ gameId: 'game-1', holeNumber: 7 }));
+    await act(async () => clearUnsavedChoices());
   });
 
   // #3113: etter runden åpner «Scorekort» kortene til alle i runden. En som

@@ -122,6 +122,7 @@ import { WolfChoiceCard } from '../components/hole/WolfChoiceCard';
 import { WolfOrderStrip } from '../components/hole/WolfOrderStrip';
 import { PokalHankerIcon } from '../components/icons/Icons';
 import { SyncBanner } from '../components/sync/SyncBanner';
+import { UnsavedChoiceNotice } from '../components/UnsavedChoiceNotice';
 import type { LocalScore, LocalTeeShot } from '../data/db';
 import type { BundleGame, BundleHole, BundlePlayer, GameBundle } from '../data/gameBundle';
 import { onStrokeReplaced } from '../data/strokeReplaced';
@@ -1103,6 +1104,12 @@ function HoleView({
         {/* #1980: slag som strandet i køen, synlig også i butikkbygget. */}
         <View style={styles.pad}>
           <SyncBanner gameId={gameId} />
+          <UnsavedChoiceNotice
+            gameId={gameId}
+            siblingGameId={bundle.segmentSibling?.gameId}
+            holeOnScreen={holeNumber}
+            onOpenHole={goToHole}
+          />
         </View>
         {/* #2385 (designlerretet): hullstripa står øverst, uten overskrift og
             uten «Forrige»/«Neste»: de ni hullene i halvdelen du står i.

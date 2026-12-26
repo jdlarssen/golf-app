@@ -3451,6 +3451,8 @@
       "wolfBlind": "Wolf: {name} (Blind Wolf — {points} poeng)",
       "wolfBlindNoPoints": "Wolf: {name} (Blind Wolf)",
       "modalTitle": "Du er Wolf",
+      "change": "Endre valget",
+      "current": "Valgt nå",
       "flowKicker": "Slik går hullet",
       "flowStep1": "Blind Wolf? Si det nå, før noen slår.",
       "flowStep2": "De andre slår ut i fast rekkefølge, som flytter seg ett hakk for hvert hull. Du slår sist.",
@@ -3533,6 +3535,14 @@
       },
       "teeHint": "{name} slår ut"
     },
+    "unsavedChoice": {
+      "notSaved": "Hull {hole}: {what} ble ikke lagret.",
+      "goToHole": "Gå til hull {hole}",
+      "close": "Lukk",
+      "closeLabel": "Lukk varselet om hull {hole}",
+      "given": "{category} til {name}",
+      "wolf": "Wolf-valget"
+    },
     "sideContest": {
       "report": "Meld inn",
       "rowGame": "Sidekonkurranse",
@@ -3542,6 +3552,8 @@
       "pointsPerGir": "+{points} p per GIR",
       "rowOffline": "Uten nett. Meld inn senere.",
       "rowFetchFailed": "Fikk ikke hentet. Prøver igjen.",
+      "rowNotSaved": "Ikke lagret",
+      "answerStands": "{answer} gjelder",
       "sheetOffline": "Du er uten nett. Kom tilbake til dette hullet og meld inn når du har dekning.",
       "distanceLabel": "Hvor nær?",
       "metre": "m",

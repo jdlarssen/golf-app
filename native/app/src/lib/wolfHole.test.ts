@@ -139,6 +139,20 @@ describe('wolfStake', () => {
   });
 });
 
+describe('«Endre valget»: bare ulven på hullet, og bare mens runden pågår', () => {
+  const choices = [{ holeNumber: 1, wolfUserId: 'p1', choice: 'blind' as const, partnerUserId: null }];
+
+  it.each([
+    ['ulven, runden pågår', { myUserId: 'p1' }, true],
+    ['en medspiller', { myUserId: 'p2' }, false],
+    ['ulven, runden er over', { myUserId: 'p1', gameStatus: 'finished' }, false],
+    ['ulven, ingen valg ennå', { myUserId: 'p1', choices: [] }, false],
+    ['valgene er ikke hentet', { myUserId: 'p1', choices: undefined }, false],
+  ])('%s', (_, over, expected) => {
+    expect(stateFor({ holeNumber: 1, choices, ...over }).canChange).toBe(expected);
+  });
+});
+
 describe('wolfHoleState — hvem er Wolf', () => {
   // n = 4 → R = 16 rotasjonshull, deretter trailing på 17 og 18.
   it.each<[number, string]>([
@@ -302,6 +316,7 @@ describe('wolfHoleState — badge og valg-knapper', () => {
   it('åpner valg-knappene kun for Wolf selv, i en aktiv runde uten valg', () => {
     const mine = stateFor({ myUserId: 'p1' });
     expect(mine.showChoiceUi).toBe(true);
+    expect(mine.canChange).toBe(false);
     // Alle andre i rotasjonen — ingen skrivekontroller. RLS ville avvist dem,
     // og en knapp som garantert feiler er verre enn ingen knapp.
     expect(mine.partnerOptions.map((option) => option.name)).toEqual([

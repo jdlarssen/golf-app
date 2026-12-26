@@ -47,6 +47,7 @@
 // `useEffect`, så testen kan ikke skille fokus fra mount.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { clearUnsavedChoices, startChoiceSave } from '../../../../lib/choices/unsavedChoices';
 import { loadGameBundle, refreshGameBundle } from '../data/gameBundle';
 import { drainQueue } from '../data/syncWorker';
 import type { ScreenProps } from '../navigation';
@@ -1311,6 +1312,16 @@ describe('Scorecard', () => {
       expect.objectContaining({ gameId: GAME_ID, holeNumber: 1 }),
     );
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('et valg som ikke ble lagret, står øverst på kortet, og knappen går til hullet', async () => {
+    startChoiceSave({ gameId: GAME_ID, holeNumber: 7, keys: ['wolf'], what: 'Wolf-valget' }).failed('nett');
+    const navigate = jest.fn();
+    await render(scorecardElement(GAME_ID, navigate));
+    await screen.findByText('Hull 7: Wolf-valget ble ikke lagret.');
+    await fireEvent.press(screen.getByTestId('unsaved-hole-7-open'));
+    expect(navigate).toHaveBeenCalledWith('Hole', expect.objectContaining({ gameId: GAME_ID, holeNumber: 7 }));
+    await act(async () => clearUnsavedChoices());
   });
 
   it('viser lever-knappen for laget når køen er lest, en vei til hullene for å rette, netto i åpen stableford og ikke i blind runde', async () => {

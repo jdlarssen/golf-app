@@ -10,6 +10,7 @@
 // Kolonnene er snake_case (SQL-skikk), typene camelCase (delt kontrakt).
 // Mappingen mellom dem bor KUN i dette laget — ingen annen fil ser en rå rad.
 import * as SQLite from 'expo-sqlite';
+import { clearUnsavedChoices } from '../../../../lib/choices/unsavedChoices';
 import type {
   ConflictRecord,
   LocalScore,
@@ -342,6 +343,8 @@ export async function wipeLocalData(): Promise<void> {
     await txn.runAsync('DELETE FROM tee_shot_queue;');
     await txn.runAsync('DELETE FROM tee_starters;');
   });
+  // Valg som ikke ble lagret, står bare i minnet. De skal heller ikke møte neste bruker.
+  clearUnsavedChoices();
 }
 
 // ---------------------------------------------------------------------------

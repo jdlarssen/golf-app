@@ -22,18 +22,26 @@
 //
 // Valget går rett på nettet: det havner ALDRI i sync-køen. Feiler skrivingen,
 // blir knappene stående slik at spilleren kan prøve igjen når nettet er
-// tilbake — vi later ikke som om noe ble lagret.
+// tilbake — vi later ikke som om noe ble lagret. Feilen bor utenfor kortet
+// (`lib/choices/unsavedChoices.ts`), så den står når spilleren har byttet hull.
+//
+// Et lagret valg endres med «Endre valget»: de samme knappene, med valget som
+// gjelder merket. Bare ulven på hullet ser den, og bare mens runden pågår.
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
+import { startChoiceSave, unsavedError } from '../../../../../lib/choices/unsavedChoices';
 import type { WolfChoice } from '../../../../../lib/scoring/modes/types';
 import { setWolfChoice } from '../../data/choices';
 import { describeChoiceFailure } from '../../lib/actionFeedback';
 import {
+  WOLF_CHANGE_TEXT,
   WOLF_FLOW_HINT,
   WOLF_FLOW_STEPS,
   type WolfHoleState,
 } from '../../lib/wolfHole';
+import { UNSAVED_CHOICE_TEXT } from '../../lib/unsavedChoiceCopy';
+import { useUnsavedChoices } from '../../lib/useUnsavedChoices';
 import { FONTS, TAP, useTheme } from '../../theme';
 import { HOLE_TEXT_CAP } from './holeTextCap';
 
@@ -51,16 +59,18 @@ export function WolfChoiceCard({
 }) {
   const { colors, hole, ui } = useTheme();
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [changing, setChanging] = useState(false);
+  const error = unsavedError(useUnsavedChoices(), gameId, holeNumber, (key) => key === 'wolf');
+  const changeOpen = state.canChange && changing;
 
   // Ingenting å si? Da sier vi ingenting. Et tomt kort med ramme rundt ser ut
   // som noe som ikke lastet ferdig, og det er en dårligere beskjed enn null.
-  if (!state.badgeText && !state.notice && !state.showChoiceUi) return null;
+  if (!state.badgeText && !state.notice && !state.showChoiceUi && !state.canChange && !error) return null;
 
   async function submit(choice: WolfChoice, partnerUserId: string | null) {
     if (saving || state.wolfUserId === null) return;
     setSaving(true);
-    setError(null);
+    const save = startChoiceSave({ gameId, holeNumber, keys: ['wolf'], what: UNSAVED_CHOICE_TEXT.wolf });
     try {
       const result = await setWolfChoice({
         gameId,
@@ -70,16 +80,21 @@ export function WolfChoiceCard({
         partnerUserId,
       });
       if (result.ok) {
+        save.saved();
         await onSaved();
+        setChanging(false);
       } else {
-        setError(describeChoiceFailure(result.error));
+        save.failed(describeChoiceFailure(result.error));
       }
     } catch {
-      setError('Fikk ikke lagret valget. Sjekk nettet og prøv igjen.');
+      save.failed('Fikk ikke lagret valget. Sjekk nettet og prøv igjen.');
     } finally {
       setSaving(false);
     }
   }
+
+  const isCurrent = (choice: WolfChoice, partnerUserId: string | null) =>
+    changeOpen && state.choice?.choice === choice && (state.choice.partnerUserId ?? null) === partnerUserId;
 
   return (
     <View style={ui.card} testID="wolf-card">
@@ -119,32 +134,49 @@ export function WolfChoiceCard({
         </Text>
       ) : null}
 
-      {state.showChoiceUi ? (
-        <View style={styles.choices} testID="wolf-choices">
-          <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.kicker} accessibilityRole="header">
-            Slik går hullet
+      {state.canChange && !changing ? (
+        <Tap
+          onPress={() => setChanging(true)}
+          style={styles.link}
+          accessibilityRole="button"
+          testID="wolf-change"
+        >
+          <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.linkText, { color: colors.primary }]}>
+            {WOLF_CHANGE_TEXT.change}
           </Text>
-          <View
-            accessibilityRole="list"
-            style={[
-              styles.steps,
-              {
-                backgroundColor: colors.primarySoft,
-                // Sollys (#2252): flaten er hvit der, så kanten bærer boksen.
-                borderWidth: hole.borderW > 1 ? hole.borderW : 0,
-                borderColor: colors.border,
-              },
-            ]}
-            testID="wolf-flow-steps"
-          >
-            {WOLF_FLOW_STEPS.map((step, index) => (
-              <View key={step} style={styles.step} accessible accessibilityLabel={`${index + 1}. ${step}`}>
-                <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.stepNumber, { color: colors.primary }]}>{`${index + 1}.`}</Text>
-                <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[ui.body, styles.stepText]}>{step}</Text>
+        </Tap>
+      ) : null}
+
+      {state.showChoiceUi || changeOpen ? (
+        <View style={styles.choices} testID="wolf-choices">
+          {changeOpen ? null : (
+            <>
+              <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.kicker} accessibilityRole="header">
+                Slik går hullet
+              </Text>
+              <View
+                accessibilityRole="list"
+                style={[
+                  styles.steps,
+                  {
+                    backgroundColor: colors.primarySoft,
+                    // Sollys (#2252): flaten er hvit der, så kanten bærer boksen.
+                    borderWidth: hole.borderW > 1 ? hole.borderW : 0,
+                    borderColor: colors.border,
+                  },
+                ]}
+                testID="wolf-flow-steps"
+              >
+                {WOLF_FLOW_STEPS.map((step, index) => (
+                  <View key={step} style={styles.step} accessible accessibilityLabel={`${index + 1}. ${step}`}>
+                    <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.stepNumber, { color: colors.primary }]}>{`${index + 1}.`}</Text>
+                    <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[ui.body, styles.stepText]}>{step}</Text>
+                  </View>
+                ))}
               </View>
-            ))}
-          </View>
-          <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[ui.muted, styles.small]}>{WOLF_FLOW_HINT}</Text>
+              <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[ui.muted, styles.small]}>{WOLF_FLOW_HINT}</Text>
+            </>
+          )}
           {state.choiceTexts.stakeLine ? (
             <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.muted} testID="wolf-stake-line">
               {state.choiceTexts.stakeLine}
@@ -159,6 +191,7 @@ export function WolfChoiceCard({
               aside={option.standing}
               accessibilityLabel={option.accessibilityLabel}
               subtitle={state.choiceTexts.partnerSubtitle}
+              current={isCurrent('partner', option.userId)}
               disabled={saving}
               onPress={() => void submit('partner', option.userId)}
             />
@@ -168,6 +201,7 @@ export function WolfChoiceCard({
             testID="wolf-lone"
             title="Lone Wolf"
             subtitle={state.choiceTexts.loneSubtitle}
+            current={isCurrent('lone', null)}
             accent
             disabled={saving}
             onPress={() => void submit('lone', null)}
@@ -176,10 +210,24 @@ export function WolfChoiceCard({
             testID="wolf-blind"
             title="Blind Wolf"
             subtitle={state.choiceTexts.blindSubtitle}
+            current={isCurrent('blind', null)}
             accent
             disabled={saving}
             onPress={() => void submit('blind', null)}
           />
+          {changeOpen ? (
+            <Tap
+              onPress={() => setChanging(false)}
+              disabled={saving}
+              style={styles.link}
+              accessibilityRole="button"
+              testID="wolf-keep"
+            >
+              <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.linkText, { color: colors.primary }]}>
+                {WOLF_CHANGE_TEXT.keep}
+              </Text>
+            </Tap>
+          ) : null}
         </View>
       ) : null}
 
@@ -199,6 +247,7 @@ function ChoiceButton({
   accessibilityLabel,
   subtitle,
   accent = false,
+  current = false,
   disabled,
   onPress,
 }: {
@@ -209,6 +258,8 @@ function ChoiceButton({
   accessibilityLabel?: string;
   subtitle?: string | null;
   accent?: boolean;
+  /** Valget som gjelder nå, når ulven endrer det. */
+  current?: boolean;
   disabled: boolean;
   onPress: () => void;
 }) {
@@ -218,24 +269,36 @@ function ChoiceButton({
       style={[
         styles.choice,
         {
-          backgroundColor: colors.bg,
-          borderColor: accent ? colors.accent : colors.border,
-          // Temaets kant: 3 i sollys (#2252), ellers 1.
-          borderWidth: hole.borderW,
+          backgroundColor: current ? colors.chosenFill : colors.bg,
+          borderColor: current ? colors.primary : accent ? colors.accent : colors.border,
+          // Temaets kant: 3 i sollys (#2252), ellers 1. Én tykkere når valgt.
+          borderWidth: current ? hole.borderW + 1 : hole.borderW,
         },
         disabled && styles.choiceDisabled,
       ]}
       disabled={disabled}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled, selected: current }}
+      accessibilityLabel={
+        current ? `${accessibilityLabel ?? [title, subtitle].filter(Boolean).join('. ')}. ${WOLF_CHANGE_TEXT.current}` : accessibilityLabel
+      }
       testID={testID}
     >
-      <View style={styles.choiceTitleRow}>
-        <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[ui.body, styles.choiceTitle]}>{title}</Text>
-        {aside ? <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[ui.muted, styles.tabular]}>{aside}</Text> : null}
+      <View style={styles.choiceBody}>
+        <View style={styles.choiceTitleRow}>
+          <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[ui.body, styles.choiceTitle]}>{title}</Text>
+          {aside ? <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[ui.muted, styles.tabular]}>{aside}</Text> : null}
+        </View>
+        {subtitle ? (
+          <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[ui.muted, current && { color: colors.text }]}>{subtitle}</Text>
+        ) : null}
       </View>
-      {subtitle ? <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.muted}>{subtitle}</Text> : null}
+      {current ? (
+        <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.current, { color: colors.text }]}>
+          {WOLF_CHANGE_TEXT.current}
+        </Text>
+      ) : null}
     </Tap>
   );
 }
@@ -256,16 +319,21 @@ const styles = StyleSheet.create({
   step: { flexDirection: 'row', gap: 8 },
   stepNumber: { fontSize: 14, fontFamily: FONTS.sansSemiBold, minWidth: 16 },
   stepText: { flex: 1, fontSize: 14, lineHeight: 20 },
+  choiceBody: { flex: 1, gap: 2 },
   choiceTitleRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   choiceTitle: { flex: 1 },
+  current: { fontSize: 12, fontFamily: FONTS.sansSemiBold },
+  link: { minHeight: TAP, alignSelf: 'flex-start', justifyContent: 'center' },
+  linkText: { fontSize: 14, fontFamily: FONTS.sansMedium, textDecorationLine: 'underline' },
   tabular: { fontVariant: ['tabular-nums'] },
   choice: {
     minHeight: TAP + 12,
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    justifyContent: 'center',
-    gap: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   choiceDisabled: { opacity: 0.4 },
 });

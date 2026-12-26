@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { clearUnsavedChoices } from '@/lib/choices/unsavedChoices';
 import { BingoBangoBongoEntry } from './BingoBangoBongoEntry';
 
 // Mock server-action — vi tester at komponenten kaller den med riktige args og
@@ -34,6 +35,7 @@ function defaultProps(
 
 describe('BingoBangoBongoEntry', () => {
   beforeEach(() => {
+    clearUnsavedChoices();
     setBingoBangoBongoHoleMock.mockReset();
     setBingoBangoBongoHoleMock.mockResolvedValue({ ok: true });
   });
@@ -208,5 +210,34 @@ describe('BingoBangoBongoEntry', () => {
     buttons.forEach((btn) => {
       expect((btn as HTMLButtonElement).disabled).toBe(true);
     });
+  });
+
+  // One tap too many on the chosen name used to empty the category without a word.
+  it('a tap on the name that is already chosen does not empty it', () => {
+    const onRefresh = vi.fn();
+    render(
+      <BingoBangoBongoEntry
+        {...defaultProps({
+          onRefresh,
+          savedHole: { holeNumber: 5, bingoUserId: 'u1', bangoUserId: null, bongoUserId: null },
+        })}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('bbb-chip-bingoUserId-u1'));
+    expect(setBingoBangoBongoHoleMock).not.toHaveBeenCalled();
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('the error stands on its own row after the hole is left and opened again, until the choice is saved', async () => {
+    setBingoBangoBongoHoleMock.mockResolvedValueOnce({ ok: false, error: 'rls_denied' });
+    const { unmount } = render(<BingoBangoBongoEntry {...defaultProps()} />);
+    fireEvent.click(screen.getByTestId('bbb-chip-bangoUserId-u2'));
+    unmount();
+    render(<BingoBangoBongoEntry {...defaultProps()} />);
+    await waitFor(() =>
+      expect(within(screen.getByTestId('bbb-row-bangoUserId')).getByTestId('bbb-error')).toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByTestId('bbb-chip-bangoUserId-u2'));
+    await waitFor(() => expect(screen.queryByTestId('bbb-error')).toBeNull());
   });
 });

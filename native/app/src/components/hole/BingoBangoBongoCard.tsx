@@ -27,9 +27,12 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import { isBingoBangoBongoNoOp } from '../../../../../lib/bbb/mergeBingoBangoBongoCategory';
+import { dismissUnsavedChoices, startChoiceSave, unsavedError } from '../../../../../lib/choices/unsavedChoices';
 import type { BingoBangoBongoHoleInput } from '../../../../../lib/scoring/modes/types';
 import { setBingoBangoBongoHole } from '../../data/choices';
 import { describeChoiceFailure } from '../../lib/actionFeedback';
+import { givenTo } from '../../lib/unsavedChoiceCopy';
+import { useUnsavedChoices } from '../../lib/useUnsavedChoices';
 import { TAP, useTheme } from '../../theme';
 import { HOLE_TEXT_CAP } from './holeTextCap';
 
@@ -76,7 +79,9 @@ export function BingoBangoBongoCard({
   // Ingen langlivet kopi av server-tilstanden — den fella er #1219 i miniatyr.
   const [pending, setPending] = useState<BingoBangoBongoHoleInput | null>(null);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // Feilen bor utenfor kortet, så den står når spilleren har byttet hull.
+  const unsaved = useUnsavedChoices();
+  const errorFor = (key: CategoryKey) => unsavedError(unsaved, gameId, holeNumber, (k) => k === key);
 
   const current: BingoBangoBongoHoleInput = pending ??
     saved ?? {
@@ -89,9 +94,13 @@ export function BingoBangoBongoCard({
 
   async function select(key: CategoryKey, userId: string | null) {
     if (locked) return;
-    if (isBingoBangoBongoNoOp(current, key, userId)) {
+    // Feilet forrige valg, sendes navnet selv om det alt står på skjermen: da
+    // vet spilleren at det er lagret. «Ingen» på en tom rad sendes aldri (#2090).
+    const confirms = userId !== null && errorFor(key) !== null;
+    if (isBingoBangoBongoNoOp(current, key, userId) && !confirms) {
       // Samme som vises: ingen skriving, bare en fersk henting. Feiler den,
       // står bildet som før, akkurat som når pollingen feiler.
+      dismissUnsavedChoices(gameId, holeNumber, key);
       setSaving(true);
       try {
         await onSaved();
@@ -106,19 +115,28 @@ export function BingoBangoBongoCard({
     const next: BingoBangoBongoHoleInput = { ...current, holeNumber, [key]: userId };
     setPending(next);
     setSaving(true);
-    setError(null);
+    const save = startChoiceSave({
+      gameId,
+      holeNumber,
+      keys: [key],
+      what: givenTo(
+        CATEGORIES.find((c) => c.key === key)!.label,
+        players.find((p) => p.userId === userId)?.name ?? null,
+      ),
+    });
     try {
       const result = await setBingoBangoBongoHole(
         { gameId, holeNumber, key, userId },
         gameStatus,
       );
       if (result.ok) {
+        save.saved();
         await onSaved();
       } else {
-        setError(describeChoiceFailure(result.error));
+        save.failed(describeChoiceFailure(result.error));
       }
     } catch {
-      setError('Fikk ikke lagret. Sjekk nettet og prøv igjen.');
+      save.failed('Fikk ikke lagret. Sjekk nettet og prøv igjen.');
     } finally {
       // Uansett utfall: slipp overlaget. Gikk det bra, har refetchen landet
       // det samme; gikk det galt, skal kortet vise det som faktisk står.
@@ -144,6 +162,7 @@ export function BingoBangoBongoCard({
 
       {CATEGORIES.map((category) => {
         const selected = current[category.key];
+        const error = errorFor(category.key);
         return (
           <View key={category.key} style={styles.row} testID={`bbb-row-${category.key}`}>
             <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.muted}>
@@ -155,16 +174,10 @@ export function BingoBangoBongoCard({
                   key={player.userId}
                   testID={`bbb-${category.key}-${player.userId}`}
                   label={player.name}
-                  // Et nytt tapp på den som alt står valgt tømmer kategorien,
-                  // samme snarvei som på web.
+                  // Et trykk på et navn velger alltid navnet; «Ingen» fjerner.
                   selected={selected === player.userId}
                   disabled={locked}
-                  onPress={() =>
-                    void select(
-                      category.key,
-                      selected === player.userId ? null : player.userId,
-                    )
-                  }
+                  onPress={() => void select(category.key, player.userId)}
                 />
               ))}
               <Chip
@@ -175,15 +188,14 @@ export function BingoBangoBongoCard({
                 onPress={() => void select(category.key, null)}
               />
             </View>
+            {error ? (
+              <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.error} testID="bbb-error">
+                {error}
+              </Text>
+            ) : null}
           </View>
         );
       })}
-
-      {error ? (
-        <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.error} testID="bbb-error">
-          {error}
-        </Text>
-      ) : null}
     </View>
   );
 }

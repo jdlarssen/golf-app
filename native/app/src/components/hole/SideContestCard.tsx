@@ -14,6 +14,7 @@
 // Lagringene går én om gangen, så raske trykk på + aldri lander i feil
 // rekkefølge, og hvert trykk regner fra forrige trykk.
 import { useEffect, useRef, useState } from 'react';
+import { startChoiceSave, unsavedError } from '../../../../../lib/choices/unsavedChoices';
 import type { HoleContest, SideContestCategory } from '../../../../../lib/games/sideContest';
 import { recordSideClaim, type SideClaim } from '../../data/sideClaims';
 import {
@@ -28,6 +29,7 @@ import {
   SIDE_CONTEST_TEXT,
   type SavedBy,
 } from '../../lib/sideContestCopy';
+import { useUnsavedChoices } from '../../lib/useUnsavedChoices';
 import { DriveIcon, PinnenIcon } from '../icons/Icons';
 import {
   ContestLine,
@@ -92,7 +94,6 @@ export function SideContestCard({
 }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const alive = useRef(true);
   useEffect(() => {
@@ -105,6 +106,8 @@ export function SideContestCard({
   const latest = useRef(0);
 
   const category = contest.category;
+  // Feilen bor utenfor kortet, så den står når arket er lukket eller hullet er forlatt.
+  const error = unsavedError(useUnsavedChoices(), gameId, holeNumber, (key) => key === category);
   const live = pending && (pending.holdUntil === null || snapshotSeq <= pending.holdUntil) ? pending : null;
   const answer: Answer | null = live ?? (claim ? { winnerUserId: claim.winnerUserId, distanceM: claim.distanceM } : null);
   const loaded = claim !== undefined;
@@ -142,7 +145,7 @@ export function SideContestCard({
   const save = (next: Answer) => {
     const mySave = ++latest.current;
     setPending({ ...next, save: mySave, holdUntil: null });
-    setError(null);
+    const unsaved = startChoiceSave({ gameId, holeNumber, keys: [category], what: contestTitle(category) });
     chain.current = chain.current.then(async () => {
       const result = await recordSideClaim({
         gameId,
@@ -151,17 +154,16 @@ export function SideContestCard({
         winnerUserId: next.winnerUserId,
         distanceM: next.winnerUserId == null ? null : next.distanceM,
       });
+      if (result.ok) unsaved.saved();
+      else unsaved.failed(describeSideClaimFailure(result.error, contest));
       if (!alive.current) return;
       if (result.ok) {
         // Lagret: trykket står til en henting som starter nå eller senere har svart.
         const holdUntil = startedSeq();
         setPending((p) => (p && p.save === mySave ? { ...p, holdUntil } : p));
-        // Siste trykk er lagret: en feil fra et tidligere trykk gjelder ikke lenger.
-        if (mySave === latest.current) setError(null);
         await refresh();
         return;
       }
-      setError(describeSideClaimFailure(result.error, contest));
       // Valget hopper tilbake til det serveren har, om ingen har trykket siden.
       setPending((p) => (p && p.save === mySave ? null : p));
     });
@@ -169,7 +171,11 @@ export function SideContestCard({
 
   const pick = (winnerUserId: string | null) => {
     if (!online || !loaded) return;
-    if (answer && answer.winnerUserId === winnerUserId) return;
+    if (answer && answer.winnerUserId === winnerUserId) {
+      // Samme svar som står: bare etter en feil sendes det, så spilleren vet at det er lagret.
+      if (error !== null) save(answer);
+      return;
+    }
     // Avstanden hører til vinneren: en ny vinner starter uten.
     save({ winnerUserId, distanceM: null });
   };
@@ -180,7 +186,6 @@ export function SideContestCard({
   };
 
   const openSheet = () => {
-    setError(null);
     setOpen(true);
     void refresh();
   };
@@ -197,6 +202,7 @@ export function SideContestCard({
         title={contestTitle(category)}
         subtitle={subtitle}
         state={rowState}
+        unsaved={error !== null}
         onPress={openSheet}
         testID={testID}
       />

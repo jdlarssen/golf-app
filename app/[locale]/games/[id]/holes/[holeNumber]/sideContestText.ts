@@ -65,6 +65,9 @@ export function useSideContestText() {
     report: t('report'),
     rowOffline: t('rowOffline'),
     rowFetchFailed: t('rowFetchFailed'),
+    rowNotSaved: t('rowNotSaved'),
+    /** After «Ikke lagret» on the row: the answer the flight already has. */
+    answerStands: (answer: string): string => t('answerStands', { answer }),
     sheetOffline: t('sheetOffline'),
     you: t('you'),
     title: (category: HoleContestCategory): string => t(`title.${category}`),

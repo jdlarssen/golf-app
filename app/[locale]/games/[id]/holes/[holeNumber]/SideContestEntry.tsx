@@ -18,6 +18,8 @@
 // Saves go one at a time, so quick taps on + never land in the wrong order, and
 // each tap counts from the previous one.
 import { useEffect, useRef, useState } from 'react';
+import { useUnsavedChoices } from '@/hooks/useUnsavedChoices';
+import { startChoiceSave, unsavedError } from '@/lib/choices/unsavedChoices';
 import type { SideClaim, SideClaimWriteResult } from '@/lib/games/sideClaims';
 import type { HoleContest, SideContestCategory } from '@/lib/games/sideContest';
 import { recordSideClaim } from './sideClaimActions';
@@ -115,7 +117,6 @@ export function SideContestEntry({
   const text = useSideContestText();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const alive = useRef(true);
   useEffect(() => {
@@ -128,6 +129,8 @@ export function SideContestEntry({
   const latest = useRef(0);
 
   const category = contest.category;
+  // The error lives outside the card, so it stands when the sheet is closed or the hole is left.
+  const error = unsavedError(useUnsavedChoices(), gameId, holeNumber, (key) => key === category);
   const live = pending && (pending.holdUntil === null || snapshotSeq <= pending.holdUntil) ? pending : null;
   const answer: Answer | null =
     live ?? (claim ? { winnerUserId: claim.winnerUserId, distanceM: claim.distanceM } : null);
@@ -154,7 +157,12 @@ export function SideContestEntry({
   const save = (next: Answer) => {
     const mySave = ++latest.current;
     setPending({ ...next, save: mySave, holdUntil: null });
-    setError(null);
+    const unsaved = startChoiceSave({
+      gameId,
+      holeNumber,
+      keys: [category],
+      what: text.title(category),
+    });
     chain.current = chain.current.then(async () => {
       let result: SideClaimWriteResult;
       try {
@@ -169,17 +177,16 @@ export function SideContestEntry({
         // A server action rejects when the network is gone. The chain must go on.
         result = { ok: false, error: 'db_error' };
       }
+      if (result.ok) unsaved.saved();
+      else unsaved.failed(text.describeFailure(result.error, contest));
       if (!alive.current) return;
       if (result.ok) {
         // Saved: the tap stands until a read that starts now or later has answered.
         const holdUntil = startedSeq();
         setPending((p) => (p && p.save === mySave ? { ...p, holdUntil } : p));
-        // The last tap is saved: an error from an earlier tap no longer applies.
-        if (mySave === latest.current) setError(null);
         await refresh();
         return;
       }
-      setError(text.describeFailure(result.error, contest));
       // The choice snaps back to what the server has, if nobody has tapped since.
       setPending((p) => (p && p.save === mySave ? null : p));
     });
@@ -187,7 +194,11 @@ export function SideContestEntry({
 
   const pick = (winnerUserId: string | null) => {
     if (!online || !loaded) return;
-    if (answer && answer.winnerUserId === winnerUserId) return;
+    if (answer && answer.winnerUserId === winnerUserId) {
+      // The answer that stands: sent only after a failed save, so the player knows it is saved.
+      if (error !== null) save(answer);
+      return;
+    }
     // The distance belongs to the winner: a new winner starts without one.
     save({ winnerUserId, distanceM: null });
   };
@@ -198,7 +209,6 @@ export function SideContestEntry({
   };
 
   const openSheet = () => {
-    setError(null);
     setOpen(true);
     void refresh();
   };
@@ -213,6 +223,7 @@ export function SideContestEntry({
         title={text.title(category)}
         subtitle={subtitle}
         state={rowState}
+        unsaved={error !== null}
         onPress={openSheet}
         testId={testId}
       />

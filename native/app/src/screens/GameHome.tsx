@@ -80,6 +80,7 @@ import { backTo, openOrReturn } from '../lib/backTo';
 import { isGameOrganiser } from '../lib/gameOrganiser';
 import { DelIcon, HakeIcon } from '../components/icons/Icons';
 import { SyncBanner } from '../components/sync/SyncBanner';
+import { UnsavedChoiceNotice } from '../components/UnsavedChoiceNotice';
 import type { BundlePlayer } from '../data/gameBundle';
 import type { TeamNames } from '../../../../lib/games/teamNames';
 import { fetchOwnProfile, saveHandicap, type OwnProfile } from '../data/profile';
@@ -106,6 +107,7 @@ import {
 } from '../lib/gameTicket';
 import { GroupStrokesSheet } from '../components/game/GroupStrokesSheet';
 import { groupStrokes, hasGroupToShow } from '../lib/groupStrokes';
+import { bundleHoleHeader } from '../lib/holeHeader';
 import { holeByHoleKind } from '../lib/holeByHole';
 import { isGroupCard } from '../lib/groupCard';
 import { roundCardAwaitsAdmin, roundCardFromTile } from '../lib/roundCardChoices';
@@ -559,6 +561,13 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     >
       {/* #1980: slag som strandet i køen, synlig også i butikkbygget. */}
       <SyncBanner gameId={gameId} />
+      <UnsavedChoiceNotice
+        gameId={gameId}
+        siblingGameId={bundle.segmentSibling?.gameId}
+        onOpenHole={(holeNumber, holeGameId) =>
+          openOrReturn(navigation, 'Hole', { gameId: holeGameId, holeNumber, ...bundleHoleHeader(bundle) })
+        }
+      />
 
       {/* #2464 del 3: «Står du på <bane>?», bare mens runden pågår. */}
       <CoursePositionAsk

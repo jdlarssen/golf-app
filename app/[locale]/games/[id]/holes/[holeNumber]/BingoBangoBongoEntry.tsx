@@ -6,6 +6,8 @@ import {
   isBingoBangoBongoNoOp,
   type BingoBangoBongoCategoryKey,
 } from '@/lib/bbb/mergeBingoBangoBongoCategory';
+import { dismissUnsavedChoices, startChoiceSave, unsavedError } from '@/lib/choices/unsavedChoices';
+import { useUnsavedChoices } from '@/hooks/useUnsavedChoices';
 import { setBingoBangoBongoHole } from '@/lib/bbb/setBingoBangoBongoHole';
 import type { BingoBangoBongoHoleInput } from '@/lib/scoring/modes/types';
 
@@ -130,6 +132,7 @@ export function BingoBangoBongoEntry(
   props: BingoBangoBongoEntryProps,
 ): JSX.Element {
   const t = useTranslations('holes.bingoBangoBongo');
+  const tUnsaved = useTranslations('holes.unsavedChoice');
   const idBase = useId();
   const {
     gameId,
@@ -152,7 +155,10 @@ export function BingoBangoBongoEntry(
   }));
 
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // The error lives outside the card, so it stands after a change of hole.
+  const unsaved = useUnsavedChoices();
+  const errorFor = (key: BingoBangoBongoCategoryKey) =>
+    unsavedError(unsaved, gameId, holeNumber, (k) => k === key);
 
   // Follow `savedHole` when it changes after mount: the parent merges realtime
   // rows from flight-mates into it, and without this the chips would keep the
@@ -184,7 +190,11 @@ export function BingoBangoBongoEntry(
     // #2090: the chips can be an old snapshot while realtime lags. A tap that
     // matches what they show («Ingen» on an empty category) could only write
     // NULL over a flight-mate's registration, so read again instead.
-    if (isBingoBangoBongoNoOp(localHole, key, userId)) {
+    // After a failed save the name is sent even when it is what they show, so
+    // the player knows it is saved.
+    const confirms = userId !== null && errorFor(key) !== null;
+    if (isBingoBangoBongoNoOp(localHole, key, userId) && !confirms) {
+      dismissUnsavedChoices(gameId, holeNumber, key);
       onRefresh();
       return;
     }
@@ -199,8 +209,15 @@ export function BingoBangoBongoEntry(
     };
     const prev = localHole;
     setLocalHole(next);
-    setError(null);
     setSaving(true);
+    const category = t(CATEGORY_KEYS.find((c) => c.key === key)!.labelKey);
+    const name = players.find((p) => p.userId === userId)?.name;
+    const save = startChoiceSave({
+      gameId,
+      holeNumber,
+      keys: [key],
+      what: name ? tUnsaved('given', { category, name }) : category,
+    });
 
     try {
       const result = await setBingoBangoBongoHole({
@@ -211,15 +228,16 @@ export function BingoBangoBongoEntry(
       });
 
       if (result.ok) {
+        save.saved();
         onSaved(key, userId);
       } else {
         // Tilbakestill ved feil.
         setLocalHole(prev);
-        setError(t('saveFailed'));
+        save.failed(t('saveFailed'));
       }
     } catch {
       setLocalHole(prev);
-      setError(t('unknownError'));
+      save.failed(t('unknownError'));
     } finally {
       setSaving(false);
     }
@@ -234,6 +252,7 @@ export function BingoBangoBongoEntry(
 
       {CATEGORY_KEYS.map(({ key, labelKey, descKey }) => {
         const selectedUserId = localHole[key];
+        const error = errorFor(key);
         // Every row repeats the same player names; the group label tells a
         // screen reader which category (bingo/bango/bongo) a chip belongs to.
         const labelId = `${idBase}-${key}`;
@@ -259,13 +278,8 @@ export function BingoBangoBongoEntry(
                     data-testid={`bbb-chip-${key}-${player.userId}`}
                     aria-pressed={isSelected}
                     disabled={disabled || saving}
-                    onClick={() =>
-                      void handleSelect(
-                        key,
-                        // Klikk på allerede valgt spiller = tøm kategorien.
-                        isSelected ? null : player.userId,
-                      )
-                    }
+                    // A tap on a name always chooses the name; «Ingen» removes it.
+                    onClick={() => void handleSelect(key, player.userId)}
                     style={chipStyle(isSelected, disabled || saving)}
                   >
                     {player.name}
@@ -284,15 +298,14 @@ export function BingoBangoBongoEntry(
                 {t('noOne')}
               </button>
             </div>
+            {error && (
+              <p role="alert" data-testid="bbb-error" style={errorStyle}>
+                {error}
+              </p>
+            )}
           </div>
         );
       })}
-
-      {error && (
-        <p role="alert" data-testid="bbb-error" style={errorStyle}>
-          {error}
-        </p>
-      )}
     </div>
   );
 }

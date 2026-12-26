@@ -20,6 +20,7 @@ export const SIDE_CONTEST_TEXT = {
   cupKicker: 'Sidepoeng',
   rowOffline: 'Uten nett. Meld inn senere.',
   rowFetchFailed: 'Fikk ikke hentet. Prøver igjen.',
+  rowNotSaved: 'Ikke lagret',
   sheetOffline: 'Du er uten nett. Kom tilbake til dette hullet og meld inn når du har dekning.',
   distanceLabel: 'Hvor nær?',
   metre: 'm',
@@ -31,6 +32,9 @@ export const SIDE_CONTEST_TEXT = {
   you: 'Deg',
   oneBall: 'Laget spiller én ball, så det teller én gang.',
 } as const;
+
+/** Etter «Ikke lagret» på raden: svaret flighten har fra før. */
+export const answerStands = (answer: string) => `${answer} gjelder`;
 
 const TITLE: Record<HoleContestCategory, string> = {
   closest_to_pin: 'Nærmest pinnen',

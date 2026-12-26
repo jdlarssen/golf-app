@@ -3451,6 +3451,8 @@
       "wolfBlind": "Wolf: {name} (Blind Wolf — {points} pts)",
       "wolfBlindNoPoints": "Wolf: {name} (Blind Wolf)",
       "modalTitle": "You are the Wolf",
+      "change": "Change the choice",
+      "current": "Current choice",
       "flowKicker": "How the hole goes",
       "flowStep1": "Going Blind Wolf? Say so now, before anyone tees off.",
       "flowStep2": "The others tee off in a fixed order that moves one place each hole. You hit last.",
@@ -3533,6 +3535,14 @@
       },
       "teeHint": "{name} tees off"
     },
+    "unsavedChoice": {
+      "notSaved": "Hole {hole}: {what} was not saved.",
+      "goToHole": "Go to hole {hole}",
+      "close": "Close",
+      "closeLabel": "Close the notice about hole {hole}",
+      "given": "{category} to {name}",
+      "wolf": "The Wolf choice"
+    },
     "sideContest": {
       "report": "Report",
       "rowGame": "Side contest",
@@ -3542,6 +3552,8 @@
       "pointsPerGir": "+{points} pts per GIR",
       "rowOffline": "Offline. Report later.",
       "rowFetchFailed": "Couldn't load. Trying again.",
+      "rowNotSaved": "Not saved",
+      "answerStands": "{answer} still counts",
       "sheetOffline": "You're offline. Come back to this hole and report once you have signal.",
       "distanceLabel": "How close?",
       "metre": "m",

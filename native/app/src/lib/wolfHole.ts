@@ -81,6 +81,14 @@ export const WOLF_FLOW_STEPS: readonly string[] = [
 /** Linja under stegene. */
 export const WOLF_FLOW_HINT = 'Trykk på valget når dere har bestemt dere.';
 
+/** Ulven endrer et lagret valg. Webbens `holes.wolf`-nøkler, ord for ord. */
+export const WOLF_CHANGE_TEXT = {
+  change: 'Endre valget',
+  current: 'Valgt nå',
+  /** Bare i appen: webbens vindu har «Lukk». */
+  keep: 'Behold valget',
+} as const;
+
 /** Stillingen i en wolf-runde: plass og poeng per spiller. */
 export type WolfStandings = ReadonlyMap<string, { rank: number; points: number }>;
 
@@ -122,6 +130,8 @@ export interface WolfHoleState {
   partnerOptions: WolfPartnerOption[];
   /** Skal valg-knappene vises? */
   showChoiceUi: boolean;
+  /** Ulven kan endre et lagret valg så lenge runden pågår, som basen (0249). */
+  canChange: boolean;
   /** Innsatsen på hullet. Alltid 1 i en blind runde som pågår. */
   stake: number;
   /** Gevinsten ganger innsatsen, eller `null` i en blind runde som pågår. */
@@ -236,6 +246,7 @@ export function wolfHoleState(args: {
       notice: WOLF_CHOICES_UNAVAILABLE,
       partnerOptions: [],
       showChoiceUi: false,
+      canChange: false,
       stake: 1,
       payout: null,
       // Kortet viser ikke valgene uten valg-lista, så tekstene uten tall holder.
@@ -316,10 +327,10 @@ export function wolfHoleState(args: {
             };
           })
       : [],
-    // Webbens modal åpner seg kun når spillet er aktivt og hullet står uten
-    // valg, og det finnes ingen annen vei inn i den. Samme flate her — ikke en
-    // ny regel, bare den samme.
+    // Som webbens modal: knappene står av seg selv bare når hullet er uten
+    // valg. Et lagret valg endres med «Endre valget».
     showChoiceUi: iAmWolf && choice === null && gameStatus === 'active',
+    canChange: iAmWolf && choice !== null && gameStatus === 'active',
     stake,
     payout,
     choiceTexts: choiceTextsFor(payout, stake),

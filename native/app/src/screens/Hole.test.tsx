@@ -23,6 +23,7 @@ import type { NativeStackHeaderProps } from '@react-navigation/native-stack';
 import { roundMatch } from '../test/roundCardFixtures';
 import { useMemo, useState, type ReactNode } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { clearUnsavedChoices, startChoiceSave } from '../../../../lib/choices/unsavedChoices';
 import { bottomPadding, setBottomInset } from '../test/safeAreaMock';
 import { AccessibilityInfo } from 'react-native';
 import { HOLE_TEXT_CAP } from '../components/hole/holeTextCap';
@@ -377,6 +378,7 @@ describe('Hole', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    clearUnsavedChoices();
     mockState.bundle = mockSoloBundle;
     mockState.scores = [];
     mockState.teeShots = [];
@@ -1472,6 +1474,31 @@ describe('Hole', () => {
       enteredBy: 'me',
     });
     expect(writeScore).not.toHaveBeenCalled();
+  });
+
+  it('valg som ikke ble lagret: varslene ruller med siden, så hullet og tallrekka kan nås, og knappen bytter hull', async () => {
+    for (const [holeNumber, what] of [[7, 'Bingo til Nina'], [8, 'Nærmest pinnen'], [9, 'Lengste drive'], [10, 'GIR']] as const) {
+      startChoiceSave({ gameId: GAME_ID, holeNumber, keys: ['x'], what }).failed('nett');
+    }
+    mockState.bundle = mockSoloBundle;
+    const navigation = await renderHole(10);
+    await waitFor(() => expect(screen.getByTestId('unsaved-choices')).toBeTruthy());
+
+    // Tre varsler, og ikke ett om hullet på skjermen.
+    const scroll = within(screen.getByTestId('hole-scroll'));
+    expect(scroll.getAllByTestId(/^unsaved-hole-\d+$/).map((n) => n.props.testID)).toEqual([
+      'unsaved-hole-7',
+      'unsaved-hole-8',
+      'unsaved-hole-9',
+    ]);
+    // Hullstripa og flighten ligger i samme rullefelt, under varslene.
+    expect(scroll.getByTestId('hole-strip')).toBeTruthy();
+    expect(scroll.getByTestId('flight-list')).toBeTruthy();
+    // Teksten har samme tak som resten av hullsiden.
+    expect(scroll.getByText('Hull 7: Bingo til Nina ble ikke lagret.').props.maxFontSizeMultiplier).toBe(HOLE_TEXT_CAP);
+
+    await fireEvent.press(screen.getByTestId('unsaved-hole-7-open'));
+    expect(navigation.setParams).toHaveBeenCalledWith({ holeNumber: 7 });
   });
 
   describe('Patsome (#2751)', () => {

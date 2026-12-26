@@ -1,4 +1,5 @@
 import { RealtimeMount } from './RealtimeMount';
+import { UnsavedChoiceNotice } from '@/components/hole/UnsavedChoiceNotice';
 import { SyncBanner } from '@/components/sync/SyncBanner';
 import { SyncBoot } from '@/components/sync/SyncBoot';
 import { getGameWithPlayers } from '@/lib/games/getGameWithPlayers';
@@ -39,6 +40,7 @@ export default async function GameLayout({
       )}
       <SyncBoot />
       <SyncBanner gameId={id} />
+      <UnsavedChoiceNotice gameId={id} />
       {children}
     </>
   );

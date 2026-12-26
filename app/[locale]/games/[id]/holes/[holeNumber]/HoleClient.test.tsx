@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import type { Mock } from 'vitest';
 
 // IMPORTANT: All mocks must be declared before importing the component under
@@ -65,6 +65,10 @@ vi.mock('@/lib/bbb/readBingoBangoBongoHoles', () => ({
   readBingoBangoBongoHoles: vi.fn().mockResolvedValue([]),
 }));
 
+vi.mock('@/lib/wolf/setWolfChoice', () => ({
+  setWolfChoice: vi.fn().mockResolvedValue({ ok: true }),
+}));
+
 vi.mock('@/lib/wolf/readWolfChoices', () => ({
   readWolfChoices: vi.fn().mockResolvedValue([]),
 }));
@@ -94,6 +98,9 @@ vi.mock('./useSideClaims', () => ({
 }));
 
 import { writeScore } from '@/lib/sync/writeScore';
+import { readWolfChoices } from '@/lib/wolf/readWolfChoices';
+import { setWolfChoice } from '@/lib/wolf/setWolfChoice';
+import { subscribeWolfChoices } from '@/lib/wolf/subscribeWolfChoices';
 import { drainQueue } from '@/lib/sync/syncWorker';
 import { RAIL_HOLD_MS } from '@/lib/scorecard/scoreRail';
 import { HoleClient, type HoleClientProps, ONBOARDING_KEY } from './HoleClient';
@@ -107,6 +114,8 @@ import {
 import { useRefreshOnRise } from './useRefreshOnRise';
 
 const writeScoreMock = writeScore as unknown as Mock;
+const readWolfChoicesMock = readWolfChoices as unknown as Mock;
+const setWolfChoiceMock = setWolfChoice as unknown as Mock;
 const drainQueueMock = drainQueue as unknown as Mock;
 
 function makePlayers(n = 4): HoleClientProps['players'] {
@@ -1290,6 +1299,43 @@ describe('HoleClient — wolf on the hole (#2314)', () => {
     );
     expect(screen.getAllByTestId('wolf-catch-up').length).toBeGreaterThan(0);
     expect(screen.queryByTestId('wolf-catch-up-line')).not.toBeInTheDocument();
+  });
+
+  const blind = { holeNumber: 17, wolfUserId: 'u3', choice: 'blind' as const, partnerUserId: null };
+  const turn = { userId: 'u3', catchUp: false };
+
+  it('the wolf can change a saved Blind Wolf: the badge has the way in, and the new choice shows at once', async () => {
+    readWolfChoicesMock.mockResolvedValue([blind]);
+    render(<HoleClient {...wolfProps({ myUserId: 'u3', wolfTurn: turn, wolfChoices: [blind] })} />);
+    expect(screen.queryByTestId('wolf-choice-modal')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Endre valget' }));
+    expect(screen.getByTestId('wolf-blind-button')).toHaveTextContent('Valgt nå');
+
+    readWolfChoicesMock.mockResolvedValue([{ ...blind, choice: 'lone' }]);
+    fireEvent.click(screen.getByTestId('wolf-lone-button'));
+    await waitFor(() => expect(screen.queryByTestId('wolf-choice-modal')).toBeNull());
+    expect(setWolfChoiceMock).toHaveBeenCalledWith(
+      expect.objectContaining({ holeNumber: 17, wolfUserId: 'u3', choice: 'lone', partnerUserId: null }),
+    );
+    expect(screen.getByTestId('wolf-badge')).toHaveTextContent('Lone Wolf');
+  });
+
+  it('only the wolf on the hole gets «Endre valget», and only while the round runs', () => {
+    const { unmount } = render(<HoleClient {...wolfProps({ myUserId: 'u1', wolfTurn: turn, wolfChoices: [blind] })} />);
+    expect(screen.getByTestId('wolf-badge')).toHaveTextContent('Blind Wolf');
+    expect(screen.queryByRole('button', { name: 'Endre valget' })).toBeNull();
+    unmount();
+    render(<HoleClient {...wolfProps({ myUserId: 'u3', wolfTurn: turn, wolfChoices: [blind], gameStatus: 'finished' })} />);
+    expect(screen.queryByRole('button', { name: 'Endre valget' })).toBeNull();
+  });
+
+  it('the other phones get a changed choice the way they got the first: the change signal, then a read', async () => {
+    readWolfChoicesMock.mockResolvedValue([blind]);
+    render(<HoleClient {...wolfProps({ myUserId: 'u1', wolfTurn: turn, wolfChoices: [blind] })} />);
+    const signal = vi.mocked(subscribeWolfChoices).mock.lastCall![1];
+    readWolfChoicesMock.mockResolvedValue([{ ...blind, choice: 'partner', partnerUserId: 'u2' }]);
+    act(() => signal({ ...blind, choice: 'partner', partnerUserId: 'u2' }));
+    await waitFor(() => expect(screen.getByTestId('wolf-badge')).toHaveTextContent('partner: Player 2'));
   });
 
   it('without the engine, the rule picks the wolf as a fallback', () => {

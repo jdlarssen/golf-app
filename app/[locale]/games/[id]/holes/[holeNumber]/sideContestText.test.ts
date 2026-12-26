@@ -49,6 +49,7 @@ describe('the catalogs of the row and the sheet', () => {
     hits: 2,
     balls: 4,
     max: 2,
+    answer: 'Tore · 2,5 m',
   };
 
   function leaves(obj: Record<string, unknown>, prefix = ''): string[] {

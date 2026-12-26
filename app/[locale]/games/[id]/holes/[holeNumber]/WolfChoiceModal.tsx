@@ -4,7 +4,7 @@ import { useEffect, useState, type CSSProperties, type JSX } from 'react';
 import { useTranslations } from 'next-intl';
 import { useModalFocus } from '@/hooks/useModalFocus';
 import { setWolfChoice, type SetWolfChoiceError } from '@/lib/wolf/setWolfChoice';
-import type { WolfChoice } from '@/lib/scoring/modes/types';
+import type { WolfChoice, WolfHoleChoice } from '@/lib/scoring/modes/types';
 import type { WolfPayout } from '@/lib/wolf/wolfPayout';
 
 export interface WolfChoiceModalOtherPlayer {
@@ -33,6 +33,8 @@ export interface WolfChoiceModalProps {
   catchUp?: boolean;
   /** Avstanden til lederen før hullet. Null i et reveal-spill som pågår. */
   catchUpGap?: number | null;
+  /** Valget som gjelder nå, når ulven endrer det: merkes, og gangen vises ikke. */
+  current?: Pick<WolfHoleChoice, 'choice' | 'partnerUserId'> | null;
   onClose: () => void;
   /**
    * Trigges etter at server-action har lagret valget. Lar parent mutere lokal
@@ -108,6 +110,7 @@ const buttonBaseStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   gap: 2,
+  position: 'relative',
   alignItems: 'flex-start',
   width: '100%',
   minHeight: 56,
@@ -127,6 +130,22 @@ const buttonAccentStyle: CSSProperties = {
   ...buttonBaseStyle,
   borderColor: 'var(--accent)',
   background: 'var(--primary-soft)',
+};
+
+const currentStyle: CSSProperties = {
+  borderColor: 'var(--primary)',
+  borderWidth: 2,
+  padding: '11px 15px',
+  background: 'var(--primary-soft)',
+};
+
+const currentTagStyle: CSSProperties = {
+  position: 'absolute',
+  right: 16,
+  top: '50%',
+  transform: 'translateY(-50%)',
+  fontSize: 12,
+  fontWeight: 600,
 };
 
 const tagStyle: CSSProperties = {
@@ -212,6 +231,7 @@ export function WolfChoiceModal(props: WolfChoiceModalProps): JSX.Element | null
     stake,
     catchUp = false,
     catchUpGap = null,
+    current = null,
     onClose,
     onChoiceSaved,
   } = props;
@@ -246,6 +266,15 @@ export function WolfChoiceModal(props: WolfChoiceModalProps): JSX.Element | null
   }, [isOpen, submitting, onClose]);
 
   if (!isOpen) return null;
+
+  const isCurrent = (choice: WolfChoice, partnerUserId: string | null) =>
+    current?.choice === choice && (current.partnerUserId ?? null) === partnerUserId;
+  /** Knappens drakt og merke, likt for alle tre valgene. */
+  const choiceProps = (choice: WolfChoice, partnerUserId: string | null, base: CSSProperties) => ({
+    'aria-pressed': current ? isCurrent(choice, partnerUserId) : undefined,
+    style: isCurrent(choice, partnerUserId) ? { ...base, ...currentStyle } : base,
+  });
+  const currentTag = <span style={currentTagStyle}>{t('current')}</span>;
 
   async function submitChoice(
     choice: WolfChoice,
@@ -308,18 +337,22 @@ export function WolfChoiceModal(props: WolfChoiceModalProps): JSX.Element | null
         {/* #2314: gangen i hullet. «Velg partner» alene sa ikke at ulven
             slår sist og svarer etter hvert utslag, eller at blind meldes
             først. */}
-        <p style={kickerStyle}>{t('flowKicker')}</p>
-        {/* Preflight fjerner listestilen; nummereringen er en del av gangen. */}
-        <ol
-          data-testid="wolf-flow-steps"
-          className="list-decimal marker:font-semibold marker:text-primary"
-          style={stepsStyle}
-        >
-          <li>{t('flowStep1')}</li>
-          <li>{t('flowStep2')}</li>
-          <li>{t('flowStep3')}</li>
-          <li>{t('flowStep4')}</li>
-        </ol>
+        {!current && (
+          <>
+            <p style={kickerStyle}>{t('flowKicker')}</p>
+            {/* Preflight fjerner listestilen; nummereringen er en del av gangen. */}
+            <ol
+              data-testid="wolf-flow-steps"
+              className="list-decimal marker:font-semibold marker:text-primary"
+              style={stepsStyle}
+            >
+              <li>{t('flowStep1')}</li>
+              <li>{t('flowStep2')}</li>
+              <li>{t('flowStep3')}</li>
+              <li>{t('flowStep4')}</li>
+            </ol>
+          </>
+        )}
         <p style={subHeaderStyle}>{t('flowHint')}</p>
         {payout && stake > 1 && (
           <p data-testid="wolf-stake-line" style={subHeaderStyle}>
@@ -332,10 +365,11 @@ export function WolfChoiceModal(props: WolfChoiceModalProps): JSX.Element | null
             key={p.userId}
             type="button"
             data-testid={`wolf-partner-button-${p.userId}`}
-            style={buttonBaseStyle}
+            {...choiceProps('partner', p.userId, buttonBaseStyle)}
             disabled={submitting}
             onClick={() => void submitChoice('partner', p.userId)}
           >
+            {isCurrent('partner', p.userId) && currentTag}
             <span>{t('partnerButton', { name: p.name })}</span>
             {payout && (
               <span style={subtitleStyle}>
@@ -350,10 +384,11 @@ export function WolfChoiceModal(props: WolfChoiceModalProps): JSX.Element | null
         <button
           type="button"
           data-testid="wolf-lone-button"
-          style={buttonAccentStyle}
+          {...choiceProps('lone', null, buttonAccentStyle)}
           disabled={submitting}
           onClick={() => void submitChoice('lone', null)}
         >
+          {isCurrent('lone', null) && currentTag}
           <span>{t('loneWolfButton')}</span>
           <span style={subtitleStyle}>
             {payout
@@ -365,10 +400,11 @@ export function WolfChoiceModal(props: WolfChoiceModalProps): JSX.Element | null
         <button
           type="button"
           data-testid="wolf-blind-button"
-          style={buttonAccentStyle}
+          {...choiceProps('blind', null, buttonAccentStyle)}
           disabled={submitting}
           onClick={() => void submitChoice('blind', null)}
         >
+          {isCurrent('blind', null) && currentTag}
           <span>{t('blindWolfButton')}</span>
           <span style={subtitleStyle}>
             {payout
