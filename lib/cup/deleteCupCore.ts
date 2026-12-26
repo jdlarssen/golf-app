@@ -39,7 +39,10 @@ export async function deleteCupCore(caller: SupabaseClient<Database>, id: string
   // `.neq('status', 'finished')` verner mot en kamp som ble ferdig etter planen
   // ble lest (TOCTOU). Alle planlagte rader må gå: ellers stopper vi FØR
   // cup-raden slettes, så ingen kamp strandes, og et nytt forsøk lager en ny plan.
-  const plan = await planTournamentGameDeletion(id);
+  const plan = await planTournamentGameDeletion(id).catch((err: unknown) => {
+    console.error('[cup] deleteTournament plan failed', { id, err });
+  });
+  if (!plan) return { ok: false, error: 'delete_failed' };
   if (plan.hostIdsToDelete.length > 0) {
     const { data: deleted, error: deleteError } = await getAdminClient()
       .from('games')
