@@ -21,6 +21,13 @@ vi.mock('./actions', () => ({
   toggleReaction: () => toggleReaction(),
 }));
 
+// Each test is a visit of its own (see `useOnReturn`).
+let visit = 0;
+beforeEach(() => {
+  visit += 1;
+});
+vi.mock('next/navigation', () => ({ useRouter: () => ({ bfcacheId: `visit-${visit}` }) }));
+
 import { ReactionsProvider, useReactionsContext } from './ReactionsProvider';
 
 function Probe() {

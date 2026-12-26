@@ -17,7 +17,8 @@ import { act, render } from '@testing-library/react';
  * `lib/sync/realtimeChannel`'s own test.
  */
 
-const { router, channel } = vi.hoisted(() => ({
+const { router, channel, nav } = vi.hoisted(() => ({
+  nav: { visit: 0 },
   router: { refresh: vi.fn() },
   channel: {
     configure: null as null | ((ch: unknown) => unknown),
@@ -27,6 +28,7 @@ const { router, channel } = vi.hoisted(() => ({
 }));
 
 vi.mock('@/i18n/navigation', () => ({ useRouter: () => router }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ bfcacheId: `visit-${nav.visit}` }) }));
 vi.mock('@/lib/sync/realtimeChannel', () => ({
   subscribeRealtimeChannel: vi.fn(
     (
@@ -62,6 +64,7 @@ function fireUpdate(row: { status?: string }) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  nav.visit += 1;
   vi.useFakeTimers();
 });
 

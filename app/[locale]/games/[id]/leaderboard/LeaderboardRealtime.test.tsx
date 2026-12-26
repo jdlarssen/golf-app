@@ -8,6 +8,11 @@ const subscribeRealtimeChannel = vi.fn<
   (topic: string, configure: Configure, opts?: Opts) => () => void
 >(() => vi.fn());
 const refresh = vi.fn();
+// Each test is a visit of its own (see `useOnReturn`).
+let visit = 0;
+beforeEach(() => {
+  visit += 1;
+});
 
 vi.mock('@/lib/sync/realtimeChannel', () => ({
   subscribeRealtimeChannel: (topic: string, configure: Configure, opts?: Opts) =>
@@ -17,7 +22,7 @@ vi.mock('@/lib/sync/realtimeChannel', () => ({
 // Mirror the partial mock the format-view tests use (useRouter only) — the
 // component must work without a useParams export so it doesn't break them.
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ refresh }),
+  useRouter: () => ({ refresh, bfcacheId: `visit-${visit}` }),
 }));
 
 import { LeaderboardRealtime } from './LeaderboardRealtime';

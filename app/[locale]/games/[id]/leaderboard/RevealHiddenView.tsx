@@ -37,9 +37,9 @@ export function RevealHiddenView({ gameId, gameName, backHref }: Props) {
     <AppShell>
       <TopBar backHref={backHref} backLabel={tc('back')} kicker={gameName} />
       {/* Audit 2026-11-20: listens for the organiser finishing the game
-          (games UPDATE), so the reveal comes without a reload — the same
-          listener `RevealBruttoView` mounts. */}
-      <PreRoundLeaderboardRealtime gameId={gameId} />
+          (games UPDATE), so the reveal comes without a reload. Not for
+          strokes: this view shows no numbers. */}
+      <PreRoundLeaderboardRealtime gameId={gameId} strokes={false} />
 
       <section
         data-testid="reveal-hidden-view"
