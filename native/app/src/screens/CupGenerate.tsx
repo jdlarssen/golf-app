@@ -47,7 +47,7 @@ import type { ScreenProps } from '../navigation';
 import { FONTS, interLine, TAP, useTheme } from '../theme';
 
 type Step = 1 | 2;
-type CupArrival = 'matches_generated' | 'matches_changed' | 'round_changed';
+type CupArrival = 'matches_generated' | 'links_off' | 'matches_changed' | 'round_changed';
 const TOTAL_STEPS = 2;
 
 export function CupGenerate({ route, navigation }: ScreenProps<'CupGenerate'>) {

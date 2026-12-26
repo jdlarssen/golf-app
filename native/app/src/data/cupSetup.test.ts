@@ -157,6 +157,9 @@ describe('data/cupSetup', () => {
       reason: 'invalid_round_setup',
       message: 'Runden har ingen matcher. Legg til minst én.',
     });
+    // #3174: antallet delte lenker som er slått av, når noen har byttet gruppe.
+    respondWith(200, { ok: true, linksOff: 1 });
+    await expect(api().saveCupRound('c', body)).resolves.toEqual({ ok: true, linksOff: 1 });
     respondWith(409, { error: 'round_changed' });
     await expect(api().saveCupRound('c', body)).resolves.toEqual({ ok: false, reason: 'round_changed' });
   });

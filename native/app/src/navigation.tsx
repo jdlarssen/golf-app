@@ -341,7 +341,7 @@ export type RootStackParamList = {
   /** `notice`: kvitteringen når kampene er laget, eller cupen er startet eller avsluttet. */
   Cup: {
     cupId: string;
-    notice?: 'cup_finished' | 'cup_started' | 'matches_generated' | 'matches_changed' | 'round_changed';
+    notice?: 'cup_finished' | 'cup_started' | 'matches_generated' | 'links_off' | 'matches_changed' | 'round_changed';
   };
   /** #2752: arrangørens rom. `notice` er kvitteringen etter et trekk eller bytte. */
   CupManage: { cupId: string; notice?: CupManageNotice };

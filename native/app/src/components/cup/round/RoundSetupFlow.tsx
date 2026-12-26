@@ -96,7 +96,7 @@ export function RoundSetupFlow({
   leaving: RefObject<boolean>;
   /** Kjører tilbake-trykket sperra stanset. */
   dispatch: (action: unknown) => void;
-  onSaved: (arrival: 'matches_generated' | 'round_changed') => void;
+  onSaved: (arrival: 'matches_generated' | 'links_off' | 'round_changed') => void;
   onReload: () => void;
   onPlayers: () => void;
   onAwards: () => void;
@@ -241,7 +241,7 @@ export function RoundSetupFlow({
     sending.current = false;
     setBusy(false);
     if (result.ok) {
-      onSaved('matches_generated');
+      onSaved(result.linksOff ? 'links_off' : 'matches_generated');
       return;
     }
     if (result.reason === 'round_changed') {

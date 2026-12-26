@@ -204,6 +204,7 @@ function CupRoom({ route, navigation }: ScreenProps<'Cup'>) {
       {notice === 'cup_finished' ? <Note text={FINISH_TEXT.finishedNotice} testID="cup-notice" /> : null}
       {notice === 'cup_started' ? <Note text={START_TEXT.started} testID="cup-notice" /> : null}
       {notice === 'matches_generated' ? <Note text={START_TEXT.matchesGenerated} testID="cup-notice" /> : null}
+      {notice === 'links_off' ? <Note text={`${START_TEXT.matchesGenerated} ${ROUND_TEXT.linksOff}`} testID="cup-notice" /> : null}
       {notice === 'matches_changed' ? <Note text={GENERATE_TEXT.matchesChanged} testID="cup-notice" /> : null}
       {notice === 'round_changed' ? <Note text={ROUND_TEXT.changed} testID="cup-notice" /> : null}
       {stale ? <Note text={CUP_APP_TEXT.stale} testID="cup-stale" /> : null}

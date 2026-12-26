@@ -541,6 +541,14 @@ describe('en runde som er laget før', () => {
     ]);
   });
 
+  it('en lenke som er slått av, står i kvitteringen (#3174)', async () => {
+    answer(view({ round: round() }));
+    (saveCupRound as jest.Mock).mockResolvedValueOnce({ ok: true, linksOff: 1 });
+    const navigation = await renderScreen();
+    await press('round-save');
+    expect(navigation.popTo).toHaveBeenCalledWith('Cup', { cupId: 'cup-1', notice: 'links_off' });
+  });
+
   it('en runde som har startet, er låst', async () => {
     answer(view({ round: round({ started: true }) }));
     await renderScreen();

@@ -138,13 +138,17 @@ export function createCupMatches(cupId: string, body: CupMatchesBody): Promise<C
   return send(`${base(cupId)}/matches`, 'POST', body);
 }
 
-export type CupRoundResult = { ok: true } | { ok: false; reason: CupSetupFailure; message?: string };
+/** `linksOff`: delte føringslenker som ikke virker lenger, når det er noen. */
+export type CupRoundResult = { ok: true; linksOff?: number } | { ok: false; reason: CupSetupFailure; message?: string };
 
 /** Lagrer runden arrangøren har satt opp (#3174). Sier serveren hvorfor ikke, følger setningen med. */
 export async function saveCupRound(cupId: string, body: CupRoundBody): Promise<CupRoundResult> {
   const call = await callWebRoute(`${base(cupId)}/generate`, 'POST', body);
   if (!call.ok) return { ok: false, reason: call.reason };
-  if (call.status === 200) return { ok: true };
+  if (call.status === 200) {
+    const linksOff = (call.body as { linksOff?: unknown } | null)?.linksOff;
+    return typeof linksOff === 'number' ? { ok: true, linksOff } : { ok: true };
+  }
   const message = (call.body as { message?: unknown } | null)?.message;
   const reason = failureOf(call.status, call.body);
   return typeof message === 'string' ? { ok: false, reason, message } : { ok: false, reason };
