@@ -446,8 +446,8 @@ describe('the end of a link', () => {
     expect(calls.filter((call) => call.path === '/api/foring/lever')).toHaveLength(1);
   });
 
-  // Two syncs close together: the first has the newer number, and the page waits for the second.
-  it('a newer number took over before the tap, but the page has not shown it yet', async () => {
+  // Two syncs close together: the first brings the newer number, and the second is still out.
+  it('a newer number is on the page before the next sync is answered, so the tap delivers what it shows', async () => {
     const client = createLinkClient(KEY);
     await client.sync();
     newer = 6;
@@ -462,13 +462,13 @@ describe('the end of a link', () => {
     void client.sync();
     await vi.waitFor(() => expect(saved.size).toBe(1));
     await new Promise((resolve) => setTimeout(resolve));
-    expect(client.getSnapshot().stored!.waiting).toHaveLength(1);
+    const shown = client.getSnapshot().stored!;
+    expect(shown.waiting).toEqual([]);
+    expect(replacedStrokes(shown)).toMatchObject([{ playerId: 'even', hole: 6, strokes: 5, now: 6 }]);
 
     const tapped = client.deliver(['even']);
     answer();
-    expect(await tapped).toBe('refused');
-    expect(client.getSnapshot().stored).toMatchObject({ waiting: [], replaced: [{ hole: 6 }] });
-    expect(await client.deliver(['even'])).toBe('delivered');
+    expect(await tapped).toBe('delivered');
   });
 });
 
