@@ -6,8 +6,10 @@
 // `syncBannerCopy.test.ts` låser det: et slag som ikke kom fram skal forklares
 // likt på begge flater. ICU-flertallet kan ikke leses i appen, så grenene står
 // hver for seg og testen sjekker at begge finnes i kilden.
-import type { ConflictGroup, ConflictReason } from '../../../../lib/sync/conflictGroups';
+import { isOwnRecord, type lostCards } from '../../../../lib/sync/conflictGroups';
+import type { LostRound } from '../../../../lib/sync/lostPerRound';
 import type { RefusedPlayer, RefusedStroke, SyncPerson } from '../../../../lib/sync/refusedStrokes';
+import type { ConflictRecord } from '../data/db';
 import { formatNameList } from './display';
 
 export const SYNC_BANNER_TEXT = {
@@ -24,20 +26,30 @@ export const SYNC_BANNER_TEXT = {
     'Kortet er levert eller runden er over, så endringen kom ikke med. Si fra til arrangøren hvis tallet må rettes.',
   quarantineDetailsTitle: 'Tekniske detaljer',
   quarantineDismiss: 'Fjern varselet',
-  quarantineDismissConfirm:
-    'Vil du fjerne varselet? Slagene er ikke sendt til arrangøren. Tallene blir bare stående på denne telefonen.',
+  quarantineDismissConfirm: 'Vil du fjerne varselet? Da er tallene borte fra telefonen.',
+  quarantineDismissOffline: 'Får ikke kontakt med Tørny nå. Prøv igjen når du har nett.',
   retry: 'Prøv igjen',
   retrying: 'Sender…',
-  conflictNotice:
-    'Hull {holes} ble endret av en medspiller. Det nyeste tallet gjelder nå.',
-  conflictNoticeMarker:
-    'Hull {holes}: tallet du førte for en medspiller ble endret. Det nyeste gjelder nå.',
   conflictNoticeTeamDelivered:
     'Hull {holes}: Laget har levert, så endringen kom ikke med. Har du et eget kort som ikke er levert, må du fortsatt levere det.',
   /** Samme grunn under linja om slag fra en annen runde. */
   conflictTeamDeliveredHint:
     'Laget har levert, så endringen kom ikke med. Har du et eget kort som ikke er levert, må du fortsatt levere det.',
   conflictDismiss: 'OK',
+  /** Tall kortet ikke tok (`lib/sync/conflictGroups.ts`), og tall en annen telefon byttet ut. */
+  lostTitleOwn: 'Kom ikke med på kortet ditt',
+  lostTitle: 'Kom ikke med på kortet til {name}',
+  lostLine: 'Hull {hole}: {typed} {now}',
+  lostLineFor: '{name}, hull {hole}: {typed} {now}',
+  lostTyped: 'du førte {strokes}.',
+  lostTypedCleared: 'du tømte hullet.',
+  lostCardHas: 'Kortet har {strokes}.',
+  lostCardEmpty: 'Kortet er tomt der.',
+  lostNowHas: 'Nå står det {strokes}.',
+  lostNowEmpty: 'Nå er hullet tomt.',
+  lostWithdrawnOwn: 'Du er trukket fra runden, så endringen kom ikke med.',
+  lostWithdrawn: '{name} er trukket fra runden, så endringen kom ikke med.',
+  lostUnknownName: 'Spilleren',
   /** Slag serveren sier nei til for en medspiller (`lib/sync/refusedStrokes.ts`). */
   refusedPlayer: 'Du kan ikke lenger føre for {name}. Ikke sendt: {list}.',
   refusedPlayerHint: 'Gi tallene til den som fører for {name} nå.',
@@ -73,14 +85,68 @@ export function abandonedText(count: number): string {
   return SYNC_BANNER_TEXT.abandonedMessage.replace('{count}', String(count));
 }
 
-const CONFLICT_TEXT = {
-  'team-delivered': SYNC_BANNER_TEXT.conflictNoticeTeamDelivered,
-  marker: SYNC_BANNER_TEXT.conflictNoticeMarker,
-  own: SYNC_BANNER_TEXT.conflictNotice,
-} as const satisfies Record<ConflictReason, string>;
+/** Laget har levert, i runden på skjermen. */
+export function teamDeliveredText(holes: readonly number[]): string {
+  return SYNC_BANNER_TEXT.conflictNoticeTeamDelivered.replace('{holes}', formatHoleList(holes));
+}
 
-export function conflictText({ reason, holes }: Pick<ConflictGroup, 'reason' | 'holes'>): string {
-  return CONFLICT_TEXT[reason].replace('{holes}', formatHoleList(holes));
+const T = SYNC_BANNER_TEXT;
+
+// Navnet settes inn som funksjon: et «$» i et navn er ikke et mønster.
+function withName(template: string, name: string): string {
+  return template.replace('{name}', () => name);
+}
+
+function nameOf(userId: string, people: readonly SyncPerson[], unknown: string): string {
+  return people.find((p) => p.userId === userId)?.name || unknown;
+}
+
+function lostLine(template: string, { holeNumber, localStrokes }: ConflictRecord, now: string): string {
+  const typed = localStrokes == null ? T.lostTypedCleared : T.lostTyped.replace('{strokes}', String(localStrokes));
+  return template.replace('{hole}', String(holeNumber)).replace('{typed}', typed).replace('{now}', now);
+}
+
+/** Ett kort som ikke tok imot tall: overskriften, en linje per hull, og om spilleren er trukket. */
+export function lostCardTexts(
+  { userId, own, records }: ReturnType<typeof lostCards>[number],
+  people: readonly SyncPerson[],
+): { title: string; lines: string[]; withdrawn: string | null } {
+  return {
+    title: own ? T.lostTitleOwn : withName(T.lostTitle, nameOf(userId, people, T.refusedUnknownPlayer)),
+    lines: records.map((r) =>
+      lostLine(T.lostLine, r, r.serverStrokes == null ? T.lostCardEmpty : T.lostCardHas.replace('{strokes}', String(r.serverStrokes))),
+    ),
+    withdrawn: !records.some((r) => r.locked === 'withdrawn')
+      ? null
+      : own
+        ? T.lostWithdrawnOwn
+        : withName(T.lostWithdrawn, nameOf(userId, people, T.lostUnknownName)),
+  };
+}
+
+/** «Kari, hull 5: du førte 6. Nå står det 4.» */
+export function replacedText(record: ConflictRecord, people: readonly SyncPerson[]): string {
+  const now = record.serverStrokes == null ? T.lostNowEmpty : T.lostNowHas.replace('{strokes}', String(record.serverStrokes));
+  return isOwnRecord(record)
+    ? lostLine(T.lostLine, record, now)
+    : withName(lostLine(T.lostLineFor, record, now), nameOf(record.userId, people, T.lostUnknownName));
+}
+
+/** Linjene på Hjem. Nettet har ikke dem: der står varselet på alle sidene. */
+export const HOME_LOST_TEXT = {
+  lost: 'slag kom ikke med.',
+  refused: 'slag er ikke sendt.',
+  action: 'Se hvilke.',
+  unknownRound: 'En annen runde',
+} as const;
+
+export function lostRoundTexts({ lost, refused }: LostRound, roundName: string | undefined): { message: string; action: string }[] {
+  return ([[lost, HOME_LOST_TEXT.lost], [refused, HOME_LOST_TEXT.refused]] as const)
+    .filter(([count]) => count > 0)
+    .map(([count, what]) => ({
+      message: `${roundName ?? HOME_LOST_TEXT.unknownRound}: ${count} ${what}`,
+      action: HOME_LOST_TEXT.action,
+    }));
 }
 
 function refusedStrokeText({ holeNumber, strokes, putts }: RefusedStroke): string {

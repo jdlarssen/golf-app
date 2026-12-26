@@ -103,7 +103,7 @@ import { SyncBanner } from '../components/sync/SyncBanner';
 import { bundleSyncPeople } from '../lib/syncPeople';
 import { getDb, listConflictsForGame, listQueue, listTeeShotQueue } from '../data/db';
 import { onStrokeReplaced } from '../data/strokeReplaced';
-import { conflictText } from '../lib/syncBannerCopy';
+import { teamDeliveredText } from '../lib/syncBannerCopy';
 import { refreshGameBundle } from '../data/gameBundle';
 import { submitCard } from '../data/submitCard';
 import { fetchMarkerOptions } from '../data/marker';
@@ -726,7 +726,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     );
     const lostHoles = (groupConflicts(refused, gameId)[0]?.holes ?? [])
       .filter((hole) => rows.some((row) => row.holeNumber === hole && row.strokes == null));
-    const why = lostHoles.length > 0 ? `${conflictText({ reason: 'team-delivered', holes: lostHoles })}\n\n` : '';
+    const why = lostHoles.length > 0 ? `${teamDeliveredText(lostHoles)}\n\n` : '';
     // A second fast tap would open a second dialog.
     confirming.current = true;
     const closed = () => {

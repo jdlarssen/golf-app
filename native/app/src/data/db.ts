@@ -38,7 +38,7 @@ export interface LocalTeeStarter {
 export const DATABASE_NAME = 'torny.db';
 
 /** Bumpes når skjemaet endres; styrer `PRAGMA user_version`-migrasjonen. */
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 9;
 
 /**
  * Nøkkelen for én score-rad. Speiler `scoreKey` i `lib/sync/db.ts` — den kan
@@ -204,6 +204,11 @@ export const MIGRATION_V8 = `
 ALTER TABLE conflicts ADD COLUMN team_delivered INTEGER;
 `;
 
+/** Konfliktvarselet vet om kortet var låst, og hvorfor (`closed` eller `withdrawn`). Rent additivt, som over. */
+export const MIGRATION_V9 = `
+ALTER TABLE conflicts ADD COLUMN locked TEXT;
+`;
+
 /** Verdiene `device_settings` hadde da v4 fjernet den, til noen tar dem. */
 const legacyDeviceSettings = new Map<string, string>();
 
@@ -248,6 +253,7 @@ async function openAndMigrate(): Promise<SQLite.SQLiteDatabase> {
   if (current < 6) await db.execAsync(MIGRATION_V6);
   if (current < 7) await db.execAsync(MIGRATION_V7);
   if (current < 8) await db.execAsync(MIGRATION_V8);
+  if (current < 9) await db.execAsync(MIGRATION_V9);
   if (current < SCHEMA_VERSION) {
     // PRAGMA tar ikke bind-parametre; SCHEMA_VERSION er en tallkonstant i denne
     // fila, aldri brukerdata.
@@ -425,6 +431,7 @@ interface ConflictRow {
   resolved_at: string;
   for_own_score: number | null;
   team_delivered: number | null;
+  locked: ConflictRecord['locked'] | null;
 }
 
 function toLocalScore(row: ScoreRow): LocalScore {
@@ -509,6 +516,7 @@ function toConflictRecord(row: ConflictRow): ConflictRecord {
     // fantes (samme «undefined»-semantikk som webbens Dexie-rader).
     forOwnScore: row.for_own_score == null ? undefined : row.for_own_score === 1,
     teamDelivered: row.team_delivered == null ? undefined : row.team_delivered === 1,
+    locked: row.locked ?? undefined,
   };
 }
 
@@ -656,33 +664,15 @@ export async function markQueueAbandoned(
   );
 }
 
-/**
- * Revisjonen 20.11 (p18): spilleren fjernet varselet for et slag som aldri kom
- * fram. Elementet står, så hullet fortsatt sier «ikke lagret»; varselet viser
- * det ikke mer. Et nytt trykk legger elementet i køen på nytt uten merket.
- */
-export async function markQueueDismissed(
-  db: SQLite.SQLiteDatabase,
-  id: string,
-  dismissedAt: string,
-): Promise<void> {
-  // Bare et element som FORTSATT står i karantene: et hull som er tastet på
-  // nytt, er aktivt igjen, og et merke på det ville skjult neste karantene.
-  await db.runAsync('UPDATE sync_queue SET dismissed_at = $dismissed_at WHERE id = $id AND abandoned_at IS NOT NULL;', {
-    $id: id,
-    $dismissed_at: dismissedAt,
-  });
-}
-
 export async function putConflict(
   db: SQLite.SQLiteDatabase,
   record: ConflictRecord,
 ): Promise<void> {
   await db.runAsync(
     `INSERT OR REPLACE INTO conflicts
-       (id, game_id, user_id, hole_number, local_strokes, server_strokes, resolved_at, for_own_score, team_delivered)
+       (id, game_id, user_id, hole_number, local_strokes, server_strokes, resolved_at, for_own_score, team_delivered, locked)
      VALUES
-       ($id, $game_id, $user_id, $hole_number, $local_strokes, $server_strokes, $resolved_at, $for_own_score, $team_delivered);`,
+       ($id, $game_id, $user_id, $hole_number, $local_strokes, $server_strokes, $resolved_at, $for_own_score, $team_delivered, $locked);`,
     {
       $id: record.id,
       $game_id: record.gameId,
@@ -694,6 +684,7 @@ export async function putConflict(
       $for_own_score:
         record.forOwnScore == null ? null : record.forOwnScore ? 1 : 0,
       $team_delivered: record.teamDelivered ? 1 : null,
+      $locked: record.locked ?? null,
     },
   );
 }
@@ -736,13 +727,18 @@ export async function deleteCacheEntry(
   await db.runAsync('DELETE FROM cache_entries WHERE key = $key;', { $key: key });
 }
 
-/** Konfliktene i runden, og slag fra andre runder som kom etter at laget hadde levert. */
+/** Alle konfliktpostene på telefonen, fra alle runder. */
+export async function listConflicts(db: SQLite.SQLiteDatabase): Promise<ConflictRecord[]> {
+  return (await db.getAllAsync<ConflictRow>('SELECT * FROM conflicts ORDER BY resolved_at DESC;')).map(toConflictRecord);
+}
+
+/** Konfliktene i runden, og slag fra andre runder som ikke kom med på kortet. */
 export async function listConflictsForGame(
   db: SQLite.SQLiteDatabase,
   gameId: string,
 ): Promise<ConflictRecord[]> {
   const rows = await db.getAllAsync<ConflictRow>(
-    'SELECT * FROM conflicts WHERE game_id = $game_id OR team_delivered = 1 ORDER BY resolved_at DESC;',
+    'SELECT * FROM conflicts WHERE game_id = $game_id OR team_delivered = 1 OR locked IS NOT NULL ORDER BY resolved_at DESC;',
     { $game_id: gameId },
   );
   return rows.map(toConflictRecord);
@@ -863,18 +859,6 @@ export async function markTeeShotQueueAbandoned(
       WHERE id = $id;`,
     { $id: id, $attempt_count: patch.attemptCount, $last_error: patch.lastError, $abandoned_at: patch.abandonedAt },
   );
-}
-
-/** `markQueueDismissed` for utslagskøen (p18). */
-export async function markTeeShotQueueDismissed(
-  db: SQLite.SQLiteDatabase,
-  id: string,
-  dismissedAt: string,
-): Promise<void> {
-  await db.runAsync('UPDATE tee_shot_queue SET dismissed_at = $dismissed_at WHERE id = $id AND abandoned_at IS NOT NULL;', {
-    $id: id,
-    $dismissed_at: dismissedAt,
-  });
 }
 
 // ---------------------------------------------------------------------------

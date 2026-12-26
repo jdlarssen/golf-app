@@ -1,0 +1,188 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createFakeDb } from './testing/fakeDb';
+import { REFUSED_REPLY_FIXTURE } from './testing/refusedReplyFixture';
+import { REFUSED_WRITE_ERROR } from './classifyError';
+
+// A number typed on this phone that is not on the card is never lost in silence:
+// the notice has the player, the hole, the typed number and the card's number.
+const fake = createFakeDb();
+vi.mock('./db', () => ({ localDb: fake.localDb, scoreKey: fake.scoreKey, teeShotKey: fake.teeShotKey }));
+
+const rpc = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+const read = vi.fn<(table: string) => Promise<unknown>>();
+const session = vi.fn<() => Promise<unknown>>();
+vi.mock('@/lib/supabase/client', () => ({
+  getBrowserClient: () => ({
+    rpc,
+    from: (table: string) => {
+      const chain = { select: () => chain, eq: () => chain, maybeSingle: () => read(table) };
+      return chain;
+    },
+    auth: { getSession: session },
+  }),
+}));
+
+const KARI = 'g1:kari:5';
+const TYPED = '2026-12-26T10:00:00.000Z';
+const CARD = {
+  strokes: 4 as number | null, putts: null as number | null, entered_by: 'kari',
+  client_updated_at: '2026-12-26T09:00:00+00:00', updated_at: '2026-12-26T09:00:01+00:00',
+};
+const DELIVERED = { submitted_at: '2026-12-26T09:30:00+00:00', withdrawn_at: null as string | null, team_number: null, games: { status: 'active', game_mode: 'stableford', mode_config: {} } };
+
+/** «me» keeps score for Kari. */
+function typed(strokes: number | null, putts: number | null = null, userId = 'kari') {
+  const id = `g1:${userId}:5`;
+  fake.scores.set(id, { id, gameId: 'g1', userId, holeNumber: 5, strokes, putts, enteredBy: 'me', clientUpdatedAt: TYPED, serverUpdatedAt: null });
+  fake.syncQueue.set(id, { id, scoreId: id, attemptCount: 0, lastError: null, createdAt: TYPED });
+}
+
+async function refusedWith(card: typeof CARD | null, lock: unknown = DELIVERED) {
+  rpc.mockResolvedValue({ data: REFUSED_REPLY_FIXTURE, error: null });
+  read.mockImplementation(async (table) => ({ data: table === 'scores' ? card : lock, error: null }));
+  return (await import('./syncWorker')).drainQueue();
+}
+
+beforeEach(() => {
+  vi.resetModules();
+  vi.resetAllMocks();
+  fake.reset();
+  session.mockResolvedValue({ data: { session: { user: { id: 'me' } } }, error: null });
+});
+
+describe('a stroke the locked card refused', () => {
+  it('the notice has the player, the hole, the typed number and the card\'s number', async () => {
+    typed(6);
+    await refusedWith(CARD);
+
+    expect([...fake.conflicts.values()]).toEqual([
+      expect.objectContaining({ id: KARI, gameId: 'g1', userId: 'kari', holeNumber: 5, localStrokes: 6, serverStrokes: 4, forOwnScore: false, locked: 'closed' }),
+    ]);
+    expect(fake.syncQueue.size).toBe(0);
+    expect(fake.scores.get(KARI)!.strokes).toBe(4);
+  });
+
+  it('the card has nothing on the hole', async () => {
+    typed(6);
+    await refusedWith(null);
+    expect(fake.conflicts.get(KARI)).toMatchObject({ localStrokes: 6, serverStrokes: null, locked: 'closed' });
+    expect(fake.scores.has(KARI)).toBe(false);
+    expect(fake.syncQueue.size).toBe(0);
+  });
+
+  it('a withdrawn player: the notice knows it', async () => {
+    typed(6);
+    await refusedWith(CARD, { ...DELIVERED, submitted_at: null, withdrawn_at: '2026-12-26T09:30:00+00:00' });
+    expect(fake.conflicts.get(KARI)).toMatchObject({ locked: 'withdrawn' });
+  });
+
+  it('the reader\'s own card', async () => {
+    typed(6, null, 'me');
+    await refusedWith(CARD);
+    expect(fake.conflicts.get('g1:me:5')).toMatchObject({ forOwnScore: true, locked: 'closed' });
+  });
+
+  it('the card already has the same number: nothing is lost, so no notice', async () => {
+    typed(4);
+    await refusedWith(CARD);
+    expect(fake.conflicts.size).toBe(0);
+    expect(fake.syncQueue.size).toBe(0);
+  });
+
+  it('only the putts differ: the quarantine tells, as before', async () => {
+    typed(4, 3);
+    await refusedWith(CARD);
+    expect(fake.conflicts.size).toBe(0);
+    expect(fake.syncQueue.get(KARI)).toMatchObject({ lastError: REFUSED_WRITE_ERROR, abandonedAt: expect.any(String) });
+  });
+
+  it('the card is corrected afterwards: the notice follows, and goes when the number is right', async () => {
+    typed(6);
+    await refusedWith(CARD);
+    const { mergeServerScore } = await import('./mergeServerScore');
+    const corrected = (strokes: number, at: string) =>
+      mergeServerScore({ gameId: 'g1', userId: 'kari', holeNumber: 5, strokes, putts: null, enteredBy: 'org', clientUpdatedAt: at, serverUpdatedAt: at }, 'me');
+
+    await corrected(5, '2026-12-26T11:00:00+00:00');
+    expect(fake.conflicts.get(KARI)).toMatchObject({ localStrokes: 6, serverStrokes: 5, locked: 'closed' });
+    await corrected(6, '2026-12-26T12:00:00+00:00');
+    expect(fake.conflicts.size).toBe(0);
+  });
+});
+
+describe('the server answers with the same instant', () => {
+  const answer = (strokes: number) =>
+    rpc.mockResolvedValue({ data: [{ was_applied: false, ...CARD, strokes, client_updated_at: '2026-12-26T10:00:00+00:00' }], error: null });
+
+  it('another number: the phone takes it, and the notice has both', async () => {
+    typed(4);
+    answer(6);
+    await (await import('./syncWorker')).drainQueue();
+    expect(fake.scores.get(KARI)!.strokes).toBe(6);
+    expect(fake.conflicts.get(KARI)).toMatchObject({ localStrokes: 4, serverStrokes: 6 });
+    expect(fake.conflicts.get(KARI)).not.toHaveProperty('locked');
+    expect(fake.syncQueue.size).toBe(0);
+  });
+
+  it('the same number is the phone\'s own stroke: no notice', async () => {
+    typed(4);
+    answer(4);
+    await (await import('./syncWorker')).drainQueue();
+    expect(fake.conflicts.size).toBe(0);
+    expect(fake.syncQueue.size).toBe(0);
+  });
+});
+
+describe('the player removes a notice about strokes that never came through', () => {
+  const quarantine = (lastError: string) =>
+    fake.syncQueue.set(KARI, { ...fake.syncQueue.get(KARI)!, attemptCount: 5, lastError, abandonedAt: TYPED });
+  const CHECK = 'violates check constraint "scores_strokes_check"';
+  const discard = async () => (await import('./syncWorker')).discardUnsent([...fake.syncQueue.values()]);
+
+  it.each([
+    ['the server has a number', CARD, 4],
+    ['the server has none', null, undefined],
+  ])('%s: the hole takes it, and nothing waits when they log out', async (_label, card, strokes) => {
+    typed(6);
+    quarantine(CHECK);
+    read.mockResolvedValue({ data: card, error: null });
+
+    expect(await discard()).toBe(true);
+    expect(fake.scores.get(KARI)?.strokes).toBe(strokes);
+    expect(fake.syncQueue.size).toBe(0);
+  });
+
+  it.each([
+    ['no network', async () => { throw new TypeError('Failed to fetch'); }, 'me'],
+    ['no session', async () => ({ data: null, error: null }), null],
+  ])('%s: the stroke and the notice stay', async (_label, answer, userId) => {
+    typed(6);
+    quarantine(CHECK);
+    read.mockImplementation(answer);
+    session.mockResolvedValue({ data: { session: userId && { user: { id: userId } } }, error: null });
+
+    expect(await discard()).toBe(false);
+    expect(fake.scores.get(KARI)!.strokes).toBe(6);
+    expect(fake.syncQueue.get(KARI)).toMatchObject({ abandonedAt: TYPED });
+  });
+
+  it('the hole was typed again meanwhile: the new stroke stays in the queue', async () => {
+    typed(6);
+    quarantine(CHECK);
+    read.mockImplementation(async () => {
+      typed(5);
+      return { data: CARD, error: null };
+    });
+    await discard();
+    expect(fake.scores.get(KARI)!.strokes).toBe(5);
+    expect(fake.syncQueue.has(KARI)).toBe(true);
+  });
+
+  it('a refusal that is already settled goes without asking the server', async () => {
+    typed(4);
+    quarantine(REFUSED_WRITE_ERROR);
+    expect(await discard()).toBe(true);
+    expect(fake.syncQueue.size).toBe(0);
+    expect(read).not.toHaveBeenCalled();
+  });
+});
