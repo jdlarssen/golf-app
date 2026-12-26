@@ -483,6 +483,15 @@ describe('rosterActions', () => {
       });
     });
 
+    it.each(['scheduled', 'active'])('nekter fjerning fra en match som leser en runde, også uten cup (%s, #3174)', async (status) => {
+      const { queryStub, routeFrom, supabase } = mocks();
+      const row = gameRow(status, 'singles_matchplay');
+      routeFrom({ games: [queryStub({ ...row, data: { ...row.data, source_game_id: 'round-1' } })] });
+
+      expect(await actions().removePlayerFromGame(GAME, MATE)).toEqual({ ok: false, reason: 'cup-roster-locked' });
+      expect(supabase.from).toHaveBeenCalledTimes(1);
+    });
+
     it.each(['draft', 'scheduled'])(
       'nekter fjerning i en cupkamp (%s) uten å røre game_players (#1937)',
       async (status) => {

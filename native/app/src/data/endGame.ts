@@ -85,6 +85,8 @@ export type EndRoundFailure =
   | 'not-found'
   /** Cup-kamp: avslutningen går via cup-ruta ({@link finishCupRound}), aldri her. */
   | 'cup-game'
+  /** #3174: matchen leser slagene fra en runde, så den avsluttes aldri herfra (`finishDoorOf`). */
+  | 'match-on-round'
   /** Cup-kamp, og cup-ruta sier at du ikke styrer cupen. */
   | 'cup-not-manager'
   /** Samme sjekk som `endGameCore` — kun en `active` runde kan avsluttes. */
@@ -202,6 +204,7 @@ interface FinishGateRow {
   mode_config: unknown;
   require_peer_approval: boolean;
   tournament_id: string | null;
+  source_game_id: string | null;
 }
 
 /** Roster-radene gatene leser. Trukne rader er MED — de filtreres i loopen. */
@@ -228,7 +231,7 @@ async function loadFinishGate(
 ): Promise<{ row: FinishGateRow } | { error: EndRoundResult }> {
   const { data, error } = await supabase
     .from('games')
-    .select('status, game_mode, mode_config, require_peer_approval, tournament_id')
+    .select('status, game_mode, mode_config, require_peer_approval, tournament_id, source_game_id')
     // #1954 D2: bak en knapp; ett tidstak, ikke fire (postgrest prøver en GET
     // med nettfeil på nytt etter 1 + 2 + 4 s).
     .retry(false)
@@ -537,6 +540,7 @@ export async function finishRound(
   // gått utenom begge og etterlatt cup-tavla halvferdig. Porten står FØRST fordi
   // svaret er det samme uansett status.
   if (game.row.tournament_id !== null) return failed('cup-game');
+  if (game.row.source_game_id !== null) return failed('match-on-round');
   // #1954 D2: et tidligere trykk kan ha avsluttet runden selv om svaret nådde
   // tidstaket. Da er runden avsluttet, slik spilleren ba om: samme suksess som
   // når noen andre rakk flippen først ({@link flipToFinished}), uten nye skriv.

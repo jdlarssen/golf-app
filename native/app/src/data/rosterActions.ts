@@ -496,7 +496,10 @@ export async function removePlayerFromGame(
 
   const game = await loadGame(gameId);
   if ('error' in game) return game.error;
-  if (game.row.tournament_id !== null) return failed('cup-roster-locked');
+  // #3174: en match kan stå igjen etter en slettet cup. Den følger fortsatt runden.
+  if (game.row.source_game_id !== null || game.row.tournament_id !== null) {
+    return failed('cup-roster-locked');
+  }
   if (game.row.status !== 'draft' && game.row.status !== 'scheduled') {
     return failed('roster-locked');
   }
@@ -559,11 +562,11 @@ export async function setPlayerTeam(
 
   const game = await loadGame(gameId);
   if ('error' in game) return game.error;
+  const refused = await refuseInBundle(gameId, game.row);
+  if (refused) return refused;
   if (game.row.status !== 'scheduled' && game.row.status !== 'active') {
     return failed('not-active');
   }
-  const refused = await refuseInBundle(gameId, game.row);
-  if (refused) return refused;
   const teamSize = expectedTeamSize(game.row.mode_config);
   if (!modeRequiresTeamNumber(game.row.game_mode as GameMode, teamSize)) {
     return failed('no-team-mode');
@@ -796,11 +799,11 @@ export async function setPlayerFlight(
 
   const game = await loadGame(gameId);
   if ('error' in game) return game.error;
+  const refused = await refuseInBundle(gameId, game.row);
+  if (refused) return refused;
   if (game.row.status !== 'scheduled' && game.row.status !== 'active') {
     return failed('not-active');
   }
-  const refused = await refuseInBundle(gameId, game.row);
-  if (refused) return refused;
   if (
     !flightIsFreeGrouping(
       game.row.game_mode as GameMode,
