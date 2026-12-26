@@ -27,7 +27,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { Alert, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import type { BundlePlayer, GameBundle } from '../../data/gameBundle';
+import type { BundlePlayer, GameBundle, SourceRound } from '../../data/gameBundle';
 import { addPlayerToGame, reopenScorecard, setPlayerTeam, setPlayerTee, setPlayerTeeGender, withdrawPlayer } from '../../data/rosterActions';
 import { fetchCourseTees, fetchRosterCandidates, type TeeOption } from '../../data/createGame';
 import { PALETTES } from '../../theme';
@@ -388,6 +388,62 @@ describe('OrganiserSection — flight i lagformater (#2290)', () => {
     await openLine('user-5');
     expect(screen.getByTestId('organiser-team-user-5-4')).toBeTruthy();
     expect(screen.queryByTestId('organiser-team-user-5-5')).toBeNull();
+  });
+});
+
+// #3174: startknappen står bare der serveren kan svare ja.
+describe('OrganiserSection — når et planlagt spill kan startes', () => {
+  const WITHDREW = '2026-12-20T10:00:00.000Z';
+  const round = (status: string, ninaWithdrew: string | null = null): SourceRound => ({
+    status,
+    gameMode: 'best_ball',
+    modeConfig: { team_size: 2 },
+    isRoundCard: false,
+    scheduledTeeOffAt: null,
+    roster: [
+      { userId: ME, teamNumber: 1, withdrawnAt: null },
+      { userId: 'nina', teamNumber: 2, withdrawnAt: ninaWithdrew },
+    ],
+  });
+  const match = { tournamentId: 'cup-1', gameMode: 'singles_matchplay', sourceGameId: 'round-1' };
+  const WAITS = 'Matchen starter sammen med runden sin.';
+
+  it.each<[string, Partial<GameBundle['game']>, SourceRound | null, boolean, string | null]>([
+    ['en match med planlagt runde', match, round('scheduled'), false, WAITS],
+    ['en match der et trekk har avgjort runden', match, round('scheduled', WITHDREW), true, null],
+    ['en match som ble igjen da runden startet', match, round('active'), true, null],
+    ['en match der runden ikke kan leses', match, null, true, null],
+    ['runden selv', { tournamentId: 'cup-1' }, null, true, null],
+    ['en vanlig cupmatch', { tournamentId: 'cup-1', gameMode: 'singles_matchplay', cupStatus: 'active' }, null, true, null],
+    ['en match i en avsluttet cup', { ...match, cupStatus: 'finished' }, round('scheduled'), false, describeStartRefusal({ ok: false, reason: 'cup_finished' })],
+  ])('%s', async (_what, game, sourceRound, starts, sentence) => {
+    await render(
+      <OrganiserSection
+        bundle={{ ...bundle('scheduled', game), sourceRound }}
+        userId={ME}
+        onChanged={jest.fn()}
+        onFinish={jest.fn()}
+        onOpenPayments={jest.fn()}
+      />,
+    );
+    expect(screen.queryByTestId('organiser-start') !== null).toBe(starts);
+    if (sentence) expect(screen.getByTestId('organiser-no-start')).toHaveTextContent(sentence);
+    else expect(screen.queryByTestId('organiser-no-start')).toBeNull();
+  });
+
+  it('en match et trekk har avgjort, har ingen startknapp', async () => {
+    const base = bundle('scheduled', { tournamentId: 'cup-1', gameMode: 'singles_matchplay' });
+    const [me, mate] = base.players;
+    await render(
+      <OrganiserSection
+        bundle={{ ...base, players: [{ ...me!, teamNumber: 1 }, { ...mate!, teamNumber: 2, withdrawnAt: WITHDREW }] }}
+        userId={ME}
+        onChanged={jest.fn()}
+        onFinish={jest.fn()}
+        onOpenPayments={jest.fn()}
+      />,
+    );
+    expect(screen.queryByTestId('organiser-start')).toBeNull();
   });
 });
 
