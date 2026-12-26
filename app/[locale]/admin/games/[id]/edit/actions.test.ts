@@ -1597,8 +1597,8 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
         { data: priorRows, error: null }, // prior roster
         { data: { id: 'game-1' }, error: null }, // games.update
         { data: [{ user_id: 'u1' }], error: null }, // update u1 (ok)
-        { data: null, error: { message: 'insert boom' } }, // insert u2..u7 FAILS
-        { data: null, error: null }, // compensation: delete the added rows (ok)
+        // insert u2..u7 FAILS: u2 signed up after the roster was read
+        { data: null, error: { code: '23505', message: 'duplicate key value' } },
         { data: null, error: null }, // compensation: u1 gets its columns back (ok)
       ],
     );
@@ -1612,15 +1612,9 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
     const deletes = supabaseMock.__fromCalls.filter(
       (c) => c.table === 'game_players' && c.method === 'delete',
     );
-    expect(deletes).toHaveLength(1);
-    // The compensation deletes only the rows this save added…
-    const deleteIn = supabaseMock.__fromCalls.find(
-      (c) => c.method === 'in' && c.table === 'game_players',
-    );
-    expect(deleteIn?.args).toEqual([
-      'user_id',
-      ['u2', 'u3', 'u4', 'u5', 'u6', 'u7'],
-    ]);
+    // This save added nobody, so the rollback deletes nobody: u2 keeps the seat
+    // they signed up for (#3199)…
+    expect(deletes).toEqual([]);
     // …and gives the one that existed the columns this save changed back, in
     // place. #2607: never a delete + re-insert of an existing row, which would
     // fire the trigger in 0229 and take a captain's guests along.
@@ -1682,7 +1676,6 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
       { data: null, error: null }, // compensation: u1's seat
       { data: null, error: null }, // compensation: u1's tee
       { data: null, error: null }, // compensation: u0
-      { data: null, error: null }, // compensation: u9
     ]);
     signIn('creator-1');
 
@@ -1705,8 +1698,45 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
         filters: [['game_id', 'game-1'], ['user_id', 'u1']],
       },
       { method: 'delete', args: [], filters: [['game_id', 'game-1'], ['user_id', ['u0']]] },
-      // The row stands, so nothing is written over it.
-      { method: 'upsert', args: [[prior[0]], { onConflict: 'game_id,user_id', ignoreDuplicates: true }], filters: [] },
+      // Nobody was removed, so nobody is put back.
+    ]);
+  });
+
+  it.each([
+    ['u9 trakk seg selv imens: bare u8 kommer tilbake', false, {}],
+    ['og runden startet: u8 kommer tilbake med banehandicapet starten ga', true, { course_handicap: 14 }],
+  ])('to fjernes, én rad slettes. %s (#3199)', async (_label, isAdmin, sinceRead) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const staying = Array.from({ length: 8 }, (_, i) => storedBestBallRow(i));
+    const u8 = storedBestBallRow(8, { team_number: 5, flight_number: 3 });
+    const u9 = storedBestBallRow(9, { team_number: 5, flight_number: 3 });
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: isAdmin }, error: null }, // loadRole
+      ...(isAdmin ? [] : [{ data: { created_by: 'creator-1' }, error: null }]), // gate owner-check ✓
+      { data: { status: 'scheduled', game_mode: 'best_ball' }, error: null }, // existing
+      { data: [...staying, u8, u9], error: null }, // prior roster
+      { data: { id: 'game-1' }, error: null }, // games.update
+      { data: [{ ...u8, ...sinceRead }], error: null }, // u8 out; u9 was gone already
+      { data: null, error: null }, // compensation: u8
+    ]);
+    signIn('creator-1');
+
+    const { updateScheduledAction } = await import('./actions');
+    await expect(
+      updateScheduledAction(
+        'game-1',
+        fullBestBallFormData({ roster_loaded_ids: [...staying, u8, u9].map((r) => r.user_id).join(',') }),
+      ),
+    ).rejects.toBeInstanceOf(RedirectError);
+
+    const [removal, ...undo] = rosterCalls();
+    expect(removal).toMatchObject({ method: 'delete', filters: [['game_id', 'game-1'], ['user_id', ['u8', 'u9']]] });
+    expect(undo).toEqual([
+      {
+        method: 'upsert',
+        args: [[{ ...u8, ...sinceRead }], { onConflict: 'game_id,user_id', ignoreDuplicates: true }],
+        filters: [],
+      },
     ]);
   });
 
@@ -1720,7 +1750,6 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
         { data: { id: 'game-1' }, error: null }, // games.update
         { data: [{ user_id: 'u1' }], error: null }, // update u1 (ok)
         { data: null, error: { message: 'insert boom' } }, // insert FAILS
-        { data: null, error: null }, // compensation: delete the added rows (ok)
         { data: null, error: { message: 'rollback boom' } }, // and u1's columns FAIL too
       ],
     );

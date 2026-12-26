@@ -763,8 +763,11 @@ async function writeRosterPlan(
   priorRows: Tables<'game_players'>[],
 ): Promise<{ ok: boolean }> {
   const priorById = new Map(priorRows.map((r) => [r.user_id, r]));
-  let insertsTried = false;
-  let deletesTried = false;
+  // What the database says this save wrote. The rollback touches nothing else: a
+  // player may have signed up or withdrawn since the roster was read.
+  const patched = new Set<string>();
+  const added: string[] = [];
+  let removed: Tables<'game_players'>[] = [];
   try {
     // Existing rows keep every column the form does not own. Creator and
     // admin both hold UPDATE on the roster (0071 «creator update», 0092);
@@ -781,6 +784,7 @@ async function writeRosterPlan(
           .select('user_id'),
       ),
     );
+    for (const row of updateResults.flatMap((res) => res.data ?? [])) patched.add(row.user_id);
     updateResults.forEach((res, i) =>
       expectOne(res, `[updateGameInternal] roster update ${plan.updates[i].user_id}`),
     );
@@ -788,12 +792,12 @@ async function writeRosterPlan(
     const rows = plan.inserts.map((r) => ({ ...r, game_id: gameId }));
     const regularRows = rows.filter((r) => !guestIds.has(r.user_id));
     const guestRows = rows.filter((r) => guestIds.has(r.user_id));
-    insertsTried = true;
     if (regularRows.length > 0) {
       const inserted = expectAffected(
         await supabase.from('game_players').insert(regularRows).select('user_id'),
         '[updateGameInternal] roster insert',
       );
+      added.push(...inserted.map((r) => r.user_id));
       if (inserted.length !== regularRows.length) {
         throw new Error(
           `[updateGameInternal] roster insert: expected ${regularRows.length} rows, got ${inserted.length}`,
@@ -808,6 +812,7 @@ async function writeRosterPlan(
           .select('user_id'),
         '[updateGameInternal] guest roster insert',
       );
+      added.push(...inserted.map((r) => r.user_id));
       if (inserted.length !== guestRows.length) {
         throw new Error(
           `[updateGameInternal] guest roster insert: expected ${guestRows.length} rows, got ${inserted.length}`,
@@ -815,20 +820,19 @@ async function writeRosterPlan(
       }
     }
 
-    deletesTried = true;
     if (plan.deletes.length > 0) {
-      const deleted = expectAffected(
+      removed = expectAffected(
         await supabase
           .from('game_players')
           .delete()
           .eq('game_id', gameId)
           .in('user_id', plan.deletes)
-          .select('user_id'),
+          .select('*'),
         '[updateGameInternal] roster delete',
       );
-      if (deleted.length !== plan.deletes.length) {
+      if (removed.length !== plan.deletes.length) {
         throw new Error(
-          `[updateGameInternal] roster delete: expected ${plan.deletes.length} rows, got ${deleted.length}`,
+          `[updateGameInternal] roster delete: expected ${plan.deletes.length} rows, got ${removed.length}`,
         );
       }
     }
@@ -836,31 +840,32 @@ async function writeRosterPlan(
   } catch (err) {
     console.error('[updateGameInternal] roster write failed', err);
     const admin = getAdminClient();
-    const undo: PromiseLike<{ error: { message: string } | null }>[] = plan.updates.flatMap(
-      ({ user_id, patch }) =>
+    const undo: PromiseLike<{ error: { message: string } | null }>[] = plan.updates
+      .filter(({ user_id }) => patched.has(user_id))
+      .flatMap(({ user_id, patch }) =>
         // The columns of the patch and no others: a start that landed in between
         // has worked out the handicaps. It read the roster at its top, so before
         // the patch, and the tee that goes back is the one it counted from.
         undoRosterPatches(patch, priorById.get(user_id)!).map((back) =>
           admin.from('game_players').update(back).eq('game_id', gameId).eq('user_id', user_id),
         ),
-    );
-    if (insertsTried && plan.inserts.length > 0) {
+      );
+    if (added.length > 0) {
       undo.push(
         admin
           .from('game_players')
           .delete()
           .eq('game_id', gameId)
-          .in('user_id', plan.inserts.map((r) => r.user_id)),
+          .in('user_id', added),
       );
     }
-    if (deletesTried && plan.deletes.length > 0) {
-      // Only a row that is gone is written; one that stands is left as it is.
+    if (removed.length > 0) {
+      // The rows as they were when they went, handicap and all. One that is
+      // there again by now is left as it is.
       undo.push(
-        admin.from('game_players').upsert(
-          priorRows.filter((r) => plan.deletes.includes(r.user_id)),
-          { onConflict: 'game_id,user_id', ignoreDuplicates: true },
-        ),
+        admin
+          .from('game_players')
+          .upsert(removed, { onConflict: 'game_id,user_id', ignoreDuplicates: true }),
       );
     }
     for (const { error } of await Promise.all(undo)) {
