@@ -2,8 +2,8 @@
 // hver skjerm uten at bruker-id-en må tres gjennom navigasjons-parametre.
 //
 // Skjermene får bare `userId`/`email` herfra — alt annet (tokens, refresh)
-// eier `src/supabase.ts`. Sesjonen selv holdes av `App.tsx`, som er den ene
-// som lytter på `onAuthStateChange`.
+// eier `src/supabase.ts`. `App.tsx` holder svaret, og `data/startSession.ts`
+// avgjør det, også ved hver innloggingshendelse.
 import { createContext, useContext, type ReactNode } from 'react';
 
 export interface SessionInfo {
