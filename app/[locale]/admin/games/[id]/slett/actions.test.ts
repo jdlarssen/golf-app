@@ -54,11 +54,12 @@ vi.mock('@/lib/supabase/server', () => ({
 }));
 
 const storageRemoveMock = vi.fn();
-let matchRows: { id: string }[] = [];
+/** `null`: the read fails. */
+let matchRows: { id: string }[] | null = [];
 vi.mock('@/lib/supabase/admin', () => ({
   getAdminClient: () => ({
     // Only the matches that read the round (#3174) are read with it.
-    from: () => ({ select: () => ({ eq: async () => ({ data: matchRows, error: null }) }) }),
+    from: () => ({ select: () => ({ eq: async () => ({ data: matchRows, error: matchRows ? null : { message: 'timeout' } }) }) }),
     storage: { from: () => ({ remove: storageRemoveMock }) },
   }),
 }));
@@ -174,6 +175,22 @@ describe('deleteGame — a round other matches read (#3174)', () => {
     expect(deleteCalls()).toHaveLength(1);
     expect(revalidateTagMock.mock.calls.map(([tag]) => tag).sort()).toEqual(['game-game-1', 'game-single-1', 'game-single-2']);
   });
+});
+
+// The matches go with the round: without them nothing is deleted or tidied up after.
+it('deleteGame — the matches on the round can not be read (#3174): back to the page, nothing deleted', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  matchRows = null;
+  supabaseMock = buildSupabaseMock([
+    { data: { is_admin: true }, error: null },
+    { data: { id: 'game-1', name: 'Gruppe 1', status: 'draft', tournament_id: 'cup-1', source_game_id: null }, error: null },
+    DELETED,
+  ]);
+  signIn('user-1');
+  const { deleteGame } = await import('./actions');
+  await expect(deleteGame(fd('game-1'))).rejects.toBeInstanceOf(RedirectError);
+  expect(lastRedirect()).toBe('/admin/games/game-1/slett?error=delete_failed');
+  expect(deleteCalls()).toEqual([]);
 });
 
 describe('deleteGame — admin', () => {

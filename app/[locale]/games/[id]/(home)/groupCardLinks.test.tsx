@@ -5,7 +5,8 @@ import { buildSupabaseMock } from '@/tests/serverActionMocks';
 
 vi.mock('next/server', async (original) => ({ ...(await original<typeof import('next/server')>()), after: vi.fn() }));
 vi.mock('@/lib/games/getGameWithPlayers', () => ({ getGameWithPlayers: vi.fn() }));
-vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => buildSupabaseMock([]) }));
+const admin = vi.hoisted(() => ({ games: [] as unknown[] }));
+vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => buildSupabaseMock([], {}, { byTable: { games: admin.games as never } }) }));
 const joins = { courses: { name: 'Bogstad' }, tee_boxes: null, hcp_allowance_pct: 100, hcp_max_strokes: null };
 vi.mock('./gameContext', () => ({
   getGameContext: async () => ({
@@ -68,5 +69,23 @@ describe('the links to a ranking on the game page', () => {
     );
     expect(rankings(container)).toEqual(hrefs);
     expect(queryByTestId('live-follow') !== null).toBe(live);
+  });
+});
+
+// #3174: the match starts with its round, also when the cup they came from is deleted.
+describe('«Start runden nå» on the game page', () => {
+  it.each([
+    ['an ordinary round', {}, true],
+    ['a match whose cup is deleted', { source_game_id: 'card-1' }, false],
+  ])('the organiser of %s, planned', async (_what, over, start) => {
+    admin.games = [
+      { data: { source_game_id: 'card-1', tournaments: null }, error: null },
+      { data: { status: 'scheduled' }, error: null },
+    ];
+    vi.mocked(getGameWithPlayers).mockResolvedValue({
+      game: game('scheduled', { created_by: 'me', ...over }), players: [{ ...me, submitted_at: null }],
+    } as never);
+    const { queryByTestId } = render(await GameHomePage({ params: Promise.resolve({ id: 'g1', locale: 'no' }), searchParams: Promise.resolve({}) } as never));
+    expect(queryByTestId('start-scheduled-game') !== null).toBe(start);
   });
 });

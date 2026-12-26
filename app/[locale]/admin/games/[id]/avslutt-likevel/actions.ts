@@ -12,7 +12,7 @@ import {
 import { supportsWithdrawal } from '@/lib/scoring';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import type { GameStatus } from '@/lib/games/status';
-import { openRoundOf, withRoundDeliveries } from '@/lib/games/roundBundle';
+import { openRoundOf, readFailed, withRoundDeliveries } from '@/lib/games/roundBundle';
 import { endGame } from '../actions';
 
 /**
@@ -79,7 +79,8 @@ export async function endGameMarkingWithdrawals(
     redirect({ href: `${detailPath}?error=not_active`, locale });
   }
   // #3174: as endGame, but before the withdrawals are written.
-  if (await openRoundOf(supabase, game)) redirect({ href: `${detailPath}?error=derived_match_locked`, locale });
+  const round = await openRoundOf(supabase, game).catch(readFailed);
+  if (round !== null) redirect({ href: `${detailPath}?error=${round ? 'derived_match_locked' : 'db_players'}`, locale });
   const allowWd = game ? supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config)) : false;
 
   // Collect all withdraw_<userId> keys that are checked. Deduped so a repeated

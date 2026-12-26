@@ -8,7 +8,7 @@ import { runFinishPipeline } from '@/lib/games/runFinishPipeline';
 import { expectAffected } from '@/lib/supabase/affectedRows';
 import { isSideWinnerNotActive } from '@/lib/games/sideWinnerGuard';
 import { finishGate, stampsFromRow } from '@/lib/games/finishGate';
-import { openRoundOf, withRoundDeliveries } from '@/lib/games/roundBundle';
+import { openRoundOf, readFailed, withRoundDeliveries } from '@/lib/games/roundBundle';
 import type { GameStatus } from '@/lib/games/status';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
 
@@ -198,7 +198,8 @@ export async function endGameCore(
   if (!game || game.status !== 'active') {
     return { ok: false, reason: 'not_active' };
   }
-  if (await openRoundOf(supabase, game)) return { ok: false, reason: 'derived_match_locked' };
+  const round = await openRoundOf(supabase, game).catch(readFailed);
+  if (round !== null) return { ok: false, reason: round ? 'derived_match_locked' : 'db_finish' };
 
   // The finish gate (`finishGate`, #2222): every non-withdrawn player has
   // submitted (unless allowMissing), and under require_peer_approval every one
