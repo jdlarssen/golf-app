@@ -1901,6 +1901,59 @@ describe('CreateGame: «Hvor og når?» (#3097 PR 4)', () => {
       expect(screen.queryByTestId('create-side-needs-contest')).toBeNull();
     });
 
+    describe('lengste drive som skjemaet satte til 1', () => {
+      const ldSelected = (n: number) =>
+        screen.getByTestId(`create-side-ld-${n}`).props.accessibilityState?.selected;
+      const next = async (times: number) => {
+        for (let i = 0; i < times; i++) await fireEvent.press(screen.getByTestId('create-next'));
+      };
+      /** «Klar?» med sideturneringen på, 0 og 0, gjort om fra 18 hull til første ni. */
+      async function raisedOnNine() {
+        await toCourseStep();
+        await next(1);
+        await fireEvent.press(await screen.findByTestId('create-player-p2'));
+        await assignTeam('me', 1);
+        await assignTeam('p2', 2);
+        await next(1);
+        await openAdvanced();
+        await fireEvent.press(screen.getByTestId('create-side-toggle'));
+        await fireEvent.press(screen.getByTestId('ready-row-course'));
+        await fireEvent.press(screen.getByTestId('create-holes-front9'));
+        await next(3);
+        await openAdvanced();
+        expect(ldSelected(1)).toBe(true);
+      }
+      async function backToAll18() {
+        await fireEvent.press(screen.getByTestId('ready-row-holes'));
+        await fireEvent.press(screen.getByTestId('create-holes-full'));
+        await next(3);
+        await openAdvanced();
+      }
+
+      it('går tilbake til 0 med «Alle 18»', async () => {
+        await raisedOnNine();
+        await backToAll18();
+        expect(ldSelected(0)).toBe(true);
+      });
+
+      it('står når arrangøren selv har trykket 1', async () => {
+        await raisedOnNine();
+        await fireEvent.press(screen.getByTestId('create-side-ld-1'));
+        await backToAll18();
+        expect(ldSelected(1)).toBe(true);
+      });
+
+      it('går tilbake til 0 når formatet blir stableford', async () => {
+        await raisedOnNine();
+        await fireEvent.press(screen.getByTestId('ready-row-format'));
+        await fireEvent.press(screen.getByTestId('create-format-change'));
+        await fireEvent.press(screen.getByTestId('create-format-stableford'));
+        await next(3);
+        await openAdvanced();
+        expect(ldSelected(0)).toBe(true);
+      });
+    });
+
     it('et sidehull runden ikke spiller lenger, går ikke med til publiseringen', async () => {
       publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g-1' });
       await toCourseStep();

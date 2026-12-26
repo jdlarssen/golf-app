@@ -17,9 +17,11 @@ import { hcpAllowanceInPlay } from '@/lib/games/hcpAllowance';
 import { guestOnlyRoster } from '@/lib/games/guestOnlyRoster';
 import {
   hasSideTournament,
-  ldCountWhenSwitchedOn,
+  longestDriveForHoles,
+  longestDriveWhenOn,
   sideTournamentNeedsContest,
   sideTournamentRange,
+  type LongestDrive,
 } from '@/lib/games/sideCategories';
 import { normalizeSlotHoles, slotHolesWithin, withSlotHole } from '@/lib/games/sideSlotHoles';
 import { clampMinTeeShots, type MinTeeShots } from '@/lib/games/teeShots';
@@ -819,8 +821,15 @@ export function useGameFormState({
   // advanced-disclosure er åpen. FormDataInputs (montert på alle steg) kan
   // derfor ikke speile dem uten controlled state her — uten det forsvant
   // sideturnering-config stille når disclosure var lukket ved publish.
-  const [sideLdCount, setSideLdCount] = useState<0 | 1 | 2>(
-    initialLdCount as 0 | 1 | 2,
+  const [longestDrive, setLongestDrive] = useState<LongestDrive>({
+    sideLdCount: initialLdCount as 0 | 1 | 2,
+    sideLdRaised: initialValues?.side_ld_raised === true,
+  });
+  const { sideLdCount, sideLdRaised } = longestDrive;
+  // The organiser's own number: the form does not take it back (#3198).
+  const setSideLdCount = useCallback(
+    (count: 0 | 1 | 2) => setLongestDrive({ sideLdCount: count, sideLdRaised: false }),
+    [],
   );
   const [sideCtpCount, setSideCtpCount] = useState<0 | 1 | 2>(
     initialCtpCount as 0 | 1 | 2,
@@ -836,8 +845,11 @@ export function useGameFormState({
     normalizeSlotHoles(initialValues?.side_ctp_holes),
   );
   const setSideLdHole = useCallback(
-    (position: number, hole: number | null) =>
-      setSideLdHoles((prev) => withSlotHole(prev, position, hole)),
+    (position: number, hole: number | null) => {
+      setSideLdHoles((prev) => withSlotHole(prev, position, hole));
+      // A hole for it makes the contest the organiser's own.
+      setLongestDrive((prev) => ({ ...prev, sideLdRaised: false }));
+    },
     [],
   );
   const setSideCtpHole = useCallback(
@@ -1424,15 +1436,18 @@ export function useGameFormState({
   const sideNeedsContest = sideTournamentNeedsContest(sideSetup, sideRange);
   const switchSideTournament = (on: boolean) => {
     setSideEnabled(on);
-    if (on) setSideLdCount(ldCountWhenSwitchedOn(sideSetup, sideRange));
+    if (on) setLongestDrive(longestDriveWhenOn(longestDrive, sideCtpCount, sideRange));
   };
   const chooseHoles = (next: HoleChoice) => {
     setHoleChoice(next);
     // Only when the round becomes a nine: a 0 set on nine holes is the organiser's own.
     if (!sideEnabled || !isFullRound(holeRange)) return;
     const range = holeRangeUnder({ kind: 'choice', choice: next }, gameMode);
-    setSideLdCount(ldCountWhenSwitchedOn(sideSetup, range));
+    setLongestDrive(longestDriveWhenOn(longestDrive, sideCtpCount, range));
   };
+  // While no format is chosen the holes wait (`fitHoleChoice`), and so does this.
+  const fittedDrive = formatChosen ? longestDriveForHoles(longestDrive, sideRange) : longestDrive;
+  if (fittedDrive !== longestDrive) setLongestDrive(fittedDrive);
   // A side hole the round no longer plays goes back to «Velg hull senere».
   const ldHolesInRange = slotHolesWithin(sideLdHoles, sideRange);
   if (ldHolesInRange !== sideLdHoles) setSideLdHoles(ldHolesInRange);
@@ -2428,6 +2443,7 @@ export function useGameFormState({
     sideNeedsContest,
     sideRange,
     sideLdCount,
+    sideLdRaised,
     setSideLdCount,
     sideCtpCount,
     setSideCtpCount,

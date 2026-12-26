@@ -17,6 +17,7 @@ const COMMON: CommonSetup = {
   scoreVisibility: 'live',
   sideTournamentEnabled: false,
   sideLdCount: 0,
+  sideLdRaised: false,
   sideCtpCount: 0,
   sideLdHoles: [],
   sideCtpHoles: [],
@@ -333,13 +334,13 @@ describe('SetupStep — sideturneringen over ni hull (#3198)', () => {
   it('slått på står lengste drive på 1', async () => {
     const { onCommon } = await renderSide({});
     await switchOn();
-    expect(onCommon).toHaveBeenCalledWith({ sideTournamentEnabled: true, sideLdCount: 1 });
+    expect(onCommon).toHaveBeenCalledWith({ sideTournamentEnabled: true, sideLdCount: 1, sideLdRaised: true });
   });
 
   it('over 18 hull røres ikke antallet', async () => {
     const { onCommon } = await renderSide({}, { from: 1, to: 18 });
     await switchOn();
-    expect(onCommon).toHaveBeenCalledWith({ sideTournamentEnabled: true, sideLdCount: 0 });
+    expect(onCommon).toHaveBeenCalledWith({ sideTournamentEnabled: true, sideLdCount: 0, sideLdRaised: false });
   });
 
   it('på med 0 og 0: linja sier at det ikke blir noen sideturnering', async () => {

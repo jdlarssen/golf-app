@@ -173,6 +173,8 @@ export type InitialValues = {
   side_tournament_enabled?: boolean;
   /** Antall LD-vinnere (0/1/2). Krever side_tournament_enabled=true. */
   side_ld_count?: number;
+  /** Only in a wizard draft: the form set the longest drive to 1 itself (`longestDriveWhenOn`, #3198). */
+  side_ld_raised?: boolean;
   /** Antall CTP-vinnere (0/1/2). Krever side_tournament_enabled=true. */
   side_ctp_count?: number;
   /**

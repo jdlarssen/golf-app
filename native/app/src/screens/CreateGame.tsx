@@ -158,7 +158,7 @@ import {
   modeHasHoleChoice,
   type HoleChoice,
 } from '../../../../lib/games/holeChoice';
-import { hasSideTournament, ldCountWhenSwitchedOn } from '../../../../lib/games/sideCategories';
+import { hasSideTournament, longestDriveForHoles, longestDriveWhenOn } from '../../../../lib/games/sideCategories';
 import { slotHolesWithin } from '../../../../lib/games/sideSlotHoles';
 import { isFullRound } from '../../../../lib/scoring/holeSegment';
 import {
@@ -315,6 +315,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     scoreVisibility: 'live',
     sideTournamentEnabled: false,
     sideLdCount: 0,
+    sideLdRaised: false,
     sideCtpCount: 0,
     sideLdHoles: [],
     sideCtpHoles: [],
@@ -850,6 +851,10 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   if (sideLdHoles !== common.sideLdHoles || sideCtpHoles !== common.sideCtpHoles) {
     setCommon((prev) => ({ ...prev, sideLdHoles, sideCtpHoles }));
   }
+  // Mens formatet er tomt, venter hullene, og da venter lengste drive også.
+  if (gameMode !== null && longestDriveForHoles(common, holeRange) !== common) {
+    setCommon((prev) => longestDriveForHoles(prev, holeRange));
+  }
   // Står sideturneringen på, har den en konkurranse også når runden kortes til ni hull.
   const chooseHoles = (next: HoleChoice) => {
     setHoleChoice(next);
@@ -858,7 +863,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     const range = holeRangeUnder({ kind: 'choice', choice: next }, gameMode);
     setCommon((prev) =>
       prev.sideTournamentEnabled
-        ? { ...prev, sideLdCount: ldCountWhenSwitchedOn({ ldCount: prev.sideLdCount, ctpCount: prev.sideCtpCount }, range) }
+        ? { ...prev, ...longestDriveWhenOn(prev, prev.sideCtpCount, range) }
         : prev,
     );
   };

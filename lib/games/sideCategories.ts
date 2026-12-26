@@ -50,13 +50,29 @@ export function sideTournamentNeedsContest(
   return side.enabled && !hasSideTournament(side, range);
 }
 
+/** Longest drive on the organiser's form: the count, and whether the form raised it to 1 and not the organiser. */
+export type LongestDrive = { sideLdCount: 0 | 1 | 2; sideLdRaised: boolean };
+
 /**
- * The longest drive count when the organiser switches it on, or picks nine holes
- * while it is on: 1 where nothing would count otherwise.
+ * Longest drive when the organiser switches the side tournament on, or picks nine
+ * holes while it is on: raised to 1 where nothing would count otherwise.
  */
-export function ldCountWhenSwitchedOn<Count extends number>(
-  side: { ldCount: Count; ctpCount: number },
+export function longestDriveWhenOn(
+  { sideLdCount, sideLdRaised }: LongestDrive,
+  ctpCount: number,
   range: HoleRange,
-): Count | 1 {
-  return sideTournamentNeedsContest({ ...side, enabled: true }, range) ? 1 : side.ldCount;
+): LongestDrive {
+  return sideTournamentNeedsContest({ enabled: true, ldCount: sideLdCount, ctpCount }, range)
+    ? { sideLdCount: 1, sideLdRaised: true }
+    : { sideLdCount, sideLdRaised };
+}
+
+/**
+ * Longest drive after the holes changed, whether by the choice, the format or the
+ * course: a count the form raised goes back to 0 when the round is all 18 again.
+ * One the organiser set stands. The same object when nothing changes, so a form
+ * can ask on every render.
+ */
+export function longestDriveForHoles<T extends LongestDrive>(drive: T, range: HoleRange): T {
+  return drive.sideLdRaised && isFullRound(range) ? { ...drive, sideLdCount: 0, sideLdRaised: false } : drive;
 }
