@@ -19,13 +19,23 @@ import type { NotificationPayload } from '@/lib/notifications/types';
 type AdminClient = ReturnType<typeof getAdminClient>;
 
 /**
- * The scorers with the shots the round has not told as `kind` yet; a scorer
+ * The notices that have told a shot, per sender. Someone who heard it as one of
+ * everyone and then became a friend has heard it. Not the other way: the friends'
+ * notice goes out just before the one to everyone, in the same finish.
+ */
+const TOLD_BY = {
+  friend_achievement: ['friend_achievement', 'rare_shot_shared'],
+  rare_shot_shared: ['rare_shot_shared'],
+} as const;
+
+/**
+ * The scorers with the shots the round has not told yet (`TOLD_BY`); a scorer
  * with none left is gone. Shots are rare, so it is one small question per shot,
  * not a read of every notice: `rare_shot_shared` has one row per user.
  */
 export async function withoutToldShots<M extends FriendWorthyMoment>(
   admin: AdminClient,
-  kind: 'friend_achievement' | 'rare_shot_shared',
+  kind: keyof typeof TOLD_BY,
   gameId: string,
   scorers: ReadonlyArray<{ userId: string; moments: M[] }>,
 ): Promise<Array<{ userId: string; moments: M[] }>> {
@@ -33,7 +43,7 @@ export async function withoutToldShots<M extends FriendWorthyMoment>(
     const { data, error } = await admin
       .from('notifications')
       .select('id')
-      .eq('kind', kind)
+      .in('kind', TOLD_BY[kind])
       .contains('payload', {
         game_id: gameId,
         player_id: playerId,

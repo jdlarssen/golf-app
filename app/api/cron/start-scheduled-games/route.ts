@@ -156,8 +156,10 @@ export async function POST(request: NextRequest) {
       }
     }
   } finally {
-    await notifyStoppedGames(stoppedGames);
+    // The players first: their varsel goes out in this minute only, while the
+    // organiser's is tried again in the next sweep.
     await notifyStartedGames(admin, startedGames);
+    await notifyStoppedGames(stoppedGames);
   }
 
   return NextResponse.json({
