@@ -516,12 +516,46 @@ describe('asking again after withdrawing (#2837)', () => {
     );
   });
 
-  it('a row the organiser answered stays answered: already_requested, and nobody hears of it', async () => {
+  // #3192: the old row decides the answer. Only a no from someone else is the
+  // organiser's; the rest say that a request is sent.
+  it.each<[string, { status: string; decided_by_user_id: string | null } | null, string]>([
+    ['turned down by the organiser', { status: 'rejected', decided_by_user_id: 'organiser' }, 'request_rejected'],
+    ['still waiting', { status: 'pending', decided_by_user_id: null }, 'already_requested'],
+    ['approved', { status: 'approved', decided_by_user_id: 'organiser' }, 'already_requested'],
+    ['a no of their own to a team', { status: 'rejected', decided_by_user_id: USER_ID }, 'already_requested'],
+    ['closed by the start, decided by nobody', { status: 'rejected', decided_by_user_id: null }, 'already_requested'],
+    ['gone in the meantime', null, 'already_requested'],
+  ])('an old row that is %s stays as it is, and nobody hears of it', async (_name, row, error) => {
     adminMock = buildSupabaseMock([], {}, {
-      byTable: { game_registration_requests: [DUPLICATE, { data: [], error: null }] },
+      byTable: {
+        game_registration_requests: [
+          DUPLICATE,
+          { data: [], error: null },
+          { data: row && { user_id: USER_ID, ...row }, error: null },
+        ],
+      },
     });
-    await expect(requestApprovalCore(REQUEST)).resolves.toEqual({ ok: false, error: 'already_requested' });
+    await expect(requestApprovalCore(REQUEST)).resolves.toEqual({ ok: false, error });
     expect(notifyMock).not.toHaveBeenCalled();
+    // The row read last is this player's, in this game.
+    const calls = adminMock.__fromCalls as { table: string; method: string; args: unknown[] }[];
+    const read = calls.slice(calls.findLastIndex((c) => c.method === 'select'));
+    expect(read.filter((c) => c.method === 'eq').map((c) => c.args)).toEqual([
+      ['game_id', GAME_ID],
+      ['user_id', USER_ID],
+    ]);
+  });
+
+  it('an old row that cannot be read is db_error, not a guess', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    adminMock = buildSupabaseMock([], {}, {
+      byTable: {
+        game_registration_requests: [DUPLICATE, { data: [], error: null }, { data: null, error: { message: 'boom' } }],
+      },
+    });
+    await expect(requestApprovalCore(REQUEST)).resolves.toEqual({ ok: false, error: 'db_error' });
+    expect(notifyMock).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 
   it('a failed reopen is db_error', async () => {

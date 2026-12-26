@@ -226,6 +226,8 @@ export function describeTeamSignupFailure(reason: TeamSignupFailureWithText): st
       return TEAM_SIGNUP_TEXT.modeNoTeams;
     case 'wrong_mode':
       return ROUND_INVITE_TEXT.wrongMode;
+    case 'request_rejected':
+      return ROUND_INVITE_TEXT.requestRejected;
     case 'profile_incomplete':
       return ROUND_INVITE_TEXT.profileIncomplete;
     case 'rate_limited':

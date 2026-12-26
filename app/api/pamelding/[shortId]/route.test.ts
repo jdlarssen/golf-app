@@ -408,6 +408,8 @@ describe('POST /api/pamelding/[shortId]', () => {
       ['game_full', 409, { error: 'game_full' }],
       ['wrong_mode', 409, { error: 'wrong_mode' }],
       ['profile_incomplete', 409, { error: 'profile_incomplete' }],
+      // #3192: older app builds read `error`, newer ones `reason` as well.
+      ['request_rejected', 409, { error: 'wrong_mode', reason: 'request_rejected' }],
       ['team_not_supported_yet', 409, { error: 'use_web' }],
       ['bad_side', 409, { error: 'use_web' }],
       ['side_full', 409, { error: 'use_web' }],
@@ -447,7 +449,7 @@ describe('POST /api/pamelding/[shortId]', () => {
       expect(await res.json()).toEqual({ status: 'requested' });
     });
 
-    it('an old rejected request: no «sent» that nobody gets', async () => {
+    it('an old request that waits no longer: no «sent» that nobody gets', async () => {
       vi.mocked(loadSignupFacts).mockResolvedValue(asked('none'));
       const res = await post({ intent: 'request' });
       expect(res.status).toBe(409);
@@ -727,6 +729,8 @@ describe('POST /api/pamelding/[shortId]: the team intents (#2840)', () => {
     ['signup_closed', 409, { error: 'signup_closed' }],
     ['game_full', 409, { error: 'game_full' }],
     ['already_registered', 409, { error: 'already_registered' }],
+    // #3192: older app builds read `error`, newer ones `reason` as well.
+    ['request_rejected', 409, { error: 'already_registered', reason: 'request_rejected' }],
     ['wrong_type', 409, { error: 'wrong_type' }],
     ['wrong_mode', 409, { error: 'wrong_mode' }],
     ['mode_does_not_support_teams', 409, { error: 'mode_does_not_support_teams' }],

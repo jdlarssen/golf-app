@@ -72,7 +72,7 @@ import { useSession } from '../session';
  * Svarene som stopper skjemaet: et nytt forsøk gir det samme. `game_full` er ikke en av
  * dem lenger (#2837): noen tok siste plass, og skjermen spør på nytt og viser «Be om plass».
  */
-type StopReason = 'wrong_mode' | 'profile_incomplete';
+type StopReason = 'wrong_mode' | 'request_rejected' | 'profile_incomplete';
 
 export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
   const { colors, ui } = useTheme();
@@ -176,6 +176,7 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
           void load();
           return;
         case 'wrong_mode':
+        case 'request_rejected':
         case 'profile_incomplete':
           setStop(result.reason);
           return;
