@@ -573,7 +573,7 @@ describe('notifyPlayersGameStarted (#502, #1134)', () => {
   });
 });
 
-describe('a whole field is told at the same time', () => {
+describe('one notice never holds the rest of the field back', () => {
   const FIELD = Array.from({ length: 45 }, (_, i) => ({ user_id: `p-${i}` }));
   const EVERYONE = FIELD.map((p) => p.user_id);
 
@@ -623,5 +623,31 @@ describe('a whole field is told at the same time', () => {
     expect(told).toEqual(EVERYONE.filter((id) => id !== 'p-3'));
     expect(log).toHaveBeenCalledTimes(1);
     log.mockRestore();
+  });
+});
+
+describe('a full club round: at most 20 notices at a time', () => {
+  const field = Array.from({ length: 150 }, (_, i) => ({ user_id: `p${i}` }));
+  const game = { id: 'game-1', name: 'Klubbkveld', sourceGameId: null };
+
+  it.each([
+    ['finished', () => notifyPlayersGameFinished(field, game, 'endGame')],
+    ['started', () => notifyPlayersGameStarted(field, game, 'startGame')],
+    ['reopened', () => notifyPlayersGameReopened(field, { ...game, actorName: null }, 'reopenGame')],
+  ])('%s: all 150 are told', async (_name, send) => {
+    let inFlight = 0;
+    let most = 0;
+    notifyMock.mockImplementation(async () => {
+      most = Math.max(most, ++inFlight);
+      await Promise.resolve();
+      inFlight -= 1;
+      return { shouldAlsoSendMail: true };
+    });
+
+    await send();
+
+    expect(most).toBe(20);
+    const told = notifyMock.mock.calls.map(([o]) => (o as { userId: string }).userId);
+    expect(new Set(told).size).toBe(150);
   });
 });

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
+import { allSettledInBatches } from '@/lib/async/allSettledInBatches';
 import { notify } from '@/lib/notifications/notify';
 import {
   startScheduledGameCore,
@@ -60,7 +61,7 @@ export async function startScheduledGame(
  * scheduled→active flip gets here — the kernel returns an empty list to
  * everyone else — which mirrors the `game_started` fan-out contract.
  *
- * `Promise.allSettled` + one `console.error` per rejection: the round has
+ * `allSettledInBatches` + one `console.error` per rejection: the round has
  * already started at this point, and failing the start over a notification
  * side-effect would be worse than a missing varsel. Same reasoning as
  * `notifyAchievementUnlocks` and the Resend mail helpers.
@@ -70,14 +71,12 @@ async function notifyExpiredSignups(
   gameName: string,
   expiredSignups: ExpiredSignup[],
 ): Promise<void> {
-  const results = await Promise.allSettled(
-    expiredSignups.map((s) =>
-      notify({
-        userId: s.userId,
-        kind: 'registration_expired',
-        payload: { game_id: gameId, game_name: gameName },
-      }),
-    ),
+  const results = await allSettledInBatches(expiredSignups, (s) =>
+    notify({
+      userId: s.userId,
+      kind: 'registration_expired',
+      payload: { game_id: gameId, game_name: gameName },
+    }),
   );
   for (const r of results) {
     if (r.status === 'rejected') {

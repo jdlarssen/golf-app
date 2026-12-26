@@ -5,8 +5,8 @@ import { allSettledInBatches } from './allSettledInBatches';
  * Type A per docs/test-discipline.md — pure concurrency logic (#1544).
  *
  * A deferred promise plus an in-flight counter: `tracker.maxInFlight` is the
- * observable proof that batches run sequentially, which is the whole point of
- * the helper (a burst of ~300 DB ops is what it exists to prevent).
+ * observable proof of the ceiling, which is the whole point of the helper (a
+ * burst of ~300 DB ops is what it exists to prevent).
  */
 function makeTracker() {
   let inFlight = 0;
@@ -24,8 +24,7 @@ function makeTracker() {
         maxInFlight = Math.max(maxInFlight, inFlight);
         startOrder.push(item);
         try {
-          // Yield twice so any sibling in the same batch gets to start before
-          // this one settles — without it every call would look sequential.
+          // Yield twice so any sibling gets to start before this one settles — without it every call would look sequential.
           await Promise.resolve();
           await Promise.resolve();
           return await fn(item);
@@ -77,7 +76,7 @@ describe('allSettledInBatches', () => {
     expect(tracker.startOrder).toEqual([1, 2, 3]);
   });
 
-  it('splits batchSize + 1 items into two sequential batches', async () => {
+  it('holds item batchSize + 1 back until a slot is free', async () => {
     const items = [1, 2, 3, 4];
     const tracker = makeTracker();
     const results = await allSettledInBatches(
@@ -89,35 +88,27 @@ describe('allSettledInBatches', () => {
     expect(results.map((r) => (r.status === 'fulfilled' ? r.value : null))).toEqual([
       10, 20, 30, 40,
     ]);
-    // Never more than one batch in flight: 3, then 1 — never 4.
     expect(tracker.maxInFlight).toBe(3);
-    // The 4th item cannot start before the first three have settled.
     expect(tracker.startOrder).toEqual([1, 2, 3, 4]);
   });
 
-  it('starts the next batch only after the previous one settles', async () => {
-    const settled: number[] = [];
+  it('gives a free slot to the next item at once, so one that hangs holds nobody else back', async () => {
     const started: number[] = [];
-    const results = await allSettledInBatches(
-      [0, 1, 2, 3],
-      async (n: number) => {
+    // Not awaited: with item 0 hanging, the call itself never settles.
+    void allSettledInBatches(
+      [0, 1, 2, 3, 4],
+      (n: number) => {
         started.push(n);
-        // Item 0 resolves late, so a non-batched implementation would let
-        // item 2 start before it finished.
-        await new Promise((resolve) => setTimeout(resolve, n === 0 ? 5 : 0));
-        settled.push(n);
-        return n;
+        return n === 0 ? new Promise<number>(() => {}) : Promise.resolve(n);
       },
       2,
     );
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(results).toHaveLength(4);
-    // Both items of batch 1 settled before either item of batch 2 started.
-    expect(settled.slice(0, 2).sort()).toEqual([0, 1]);
-    expect(started).toEqual([0, 1, 2, 3]);
+    expect(started).toEqual([0, 1, 2, 3, 4]);
   });
 
-  it('lets later batches run after a rejection, and keeps the rejection at its index', async () => {
+  it('goes on after a rejection, and keeps the rejection at its index', async () => {
     const boom = new Error('boom');
     const seen: number[] = [];
     const results = await allSettledInBatches(
@@ -130,7 +121,6 @@ describe('allSettledInBatches', () => {
       2,
     );
 
-    // Batch 2 ran despite the batch-1 rejection.
     expect(seen).toEqual([0, 1, 2, 3]);
     expect(results).toEqual([
       { status: 'fulfilled', value: 'ok-0' },
@@ -206,7 +196,7 @@ describe('allSettledInBatches', () => {
     ]);
   });
 
-  it('batches in groups of 20 by default', async () => {
+  it('runs 20 at a time by default', async () => {
     const items = Array.from({ length: 41 }, (_, i) => i);
     const tracker = makeTracker();
     const results = await allSettledInBatches(
