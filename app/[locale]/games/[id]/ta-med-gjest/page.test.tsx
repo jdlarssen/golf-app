@@ -78,32 +78,46 @@ describe('/games/[id]/ta-med-gjest', () => {
     ).toMatchSnapshot();
   });
 
-  // #3199: «Fjern gjesten» refused because the round had started sends the
-  // player here, where the page used to be a 404.
-  it.each([
-    ['active', { withdrawn_at: null }, 'game_locked', true],
-    ['finished', { withdrawn_at: null }, 'game_locked', true],
-    ['active', { withdrawn_at: null }, undefined, false],
-    ['active', null, 'game_locked', false],
-  ])('a round that is %s, seat %o, error %s → told why: %s', async (status, seat, error, told) => {
-    serverMock = buildSupabaseMock([{ data: { ...game, status }, error: null }]);
+  // #3199: the page is where «Fjern gjesten» sends the player, whatever has
+  // happened to the round since they opened it.
+  const LOCKED = 'Runden er i gang eller ferdig, så du kan ikke endre gjesten nå.';
+  const GONE = 'Gjesten er alt fjernet eller står ikke lenger på lista.';
+  const CLOSED = { signups_closed_at: '2026-10-30T10:00:00Z' };
+  const STARTED = { status: 'active' };
+  const SEAT = { withdrawn_at: null };
+  it.each<[string, Record<string, unknown>, object | null, object[], Record<string, string>, string | null, boolean]>([
+    ['removed while signup was open', {}, SEAT, [], { status: 'removed' }, 'Gjesten er fjernet.', false],
+    ['removed after signup closed', CLOSED, SEAT, [], { status: 'removed' }, 'Gjesten er fjernet.', false],
+    ['removed, and the round starts meanwhile', STARTED, SEAT, [], { status: 'removed' }, 'Gjesten er fjernet.', false],
+    ['refused, the round has started', STARTED, SEAT, [hilde], { error: 'game_locked' }, LOCKED, false],
+    ['refused, the round is finished', { status: 'finished' }, SEAT, [], { error: 'game_locked' }, LOCKED, false],
+    ['a failed removal after the start', STARTED, SEAT, [hilde], { error: 'db_error' }, LOCKED, false],
+    ['the guest was gone already, after the start', STARTED, SEAT, [], { error: 'not_your_guest' }, GONE, false],
+    ['a failed removal after signup closed', CLOSED, SEAT, [hilde], { error: 'db_error' }, 'Klarte ikke å fullføre handlingen. Prøv igjen om litt.', true],
+    ['the guest was gone already, after signup closed', CLOSED, SEAT, [], { error: 'not_your_guest' }, GONE, false],
+    ['the organiser took both out', {}, null, [], { error: 'not_your_guest' }, GONE, false],
+    ['a reload after signup closed, with the guest', CLOSED, SEAT, [hilde], {}, null, true],
+    ['a reload after signup closed, without one', CLOSED, SEAT, [], {}, 'Påmeldingen er stengt. Arrangøren gjør de siste justeringene.', false],
+    ['a started round with nothing to answer', STARTED, SEAT, [], {}, '404', false],
+    ['somebody who is not in the round', {}, null, [], {}, '404', false],
+  ])('%s', async (_label, over, seat, brought, query, says, canRemove) => {
+    serverMock = buildSupabaseMock([{ data: { ...game, ...over }, error: null }]);
     adminMock = buildSupabaseMock([], {}, {
       byTable: {
         game_players: [{ data: seat, error: null }],
         users: [{ data: { is_guest: false }, error: null }],
-        game_registration_requests: [{ data: [], error: null }],
+        game_registration_requests: [{ data: brought, error: null }],
       },
     });
     const { default: Page } = await import('./page');
-    const page = Page({ params: Promise.resolve({ id: GAME }), searchParams: Promise.resolve({ error }) });
-    if (!told) {
+    const page = Page({ params: Promise.resolve({ id: GAME }), searchParams: Promise.resolve(query) });
+    if (says === '404') {
       await expect(page).rejects.toThrow('404');
       return;
     }
     render(await page);
-    expect(screen.getByTestId('bring-guest-page-error').textContent).toBe(
-      'Runden er i gang eller ferdig, så du kan ikke endre gjesten nå.',
-    );
-    expect(screen.queryByTestId('bring-guest-card')).toBeNull();
+    const banner = screen.queryByTestId(/^bring-guest-(receipt|page-error|page-answer)$/);
+    expect(banner?.textContent ?? null).toBe(says);
+    expect(screen.queryByTestId('bring-guest-remove') !== null).toBe(canRemove);
   });
 });
