@@ -22,13 +22,14 @@ import {
 } from '@/app/[locale]/admin/games/[id]/edit/actions';
 import { startScheduledGameAction } from '@/app/[locale]/admin/games/[id]/actions';
 import { buildEditNav, editViewOf } from '@/app/[locale]/admin/games/[id]/edit/editNav';
+import { StoredRound } from '@/app/[locale]/admin/games/[id]/edit/StoredRound';
 import { getNewGameFormData } from '@/lib/games/newGameFormData';
 import { withRosterPlayerOptions } from '@/lib/games/getRosterPlayerOptions';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import {
   buildEditFormInitialValues,
   buildEditInitialValues,
-  editFormKey,
+  storedRound,
   EDIT_GAME_SELECT,
   type EditGameRow,
   type EditGamePlayerRow,
@@ -142,46 +143,47 @@ export default async function CreatorEditGamePage({
       // route (#2260).
       <div data-hides-bottom-nav>
         <AppShell showVersion={false}>
-          <GameWizard
-            key={editFormKey(game, playerRows)}
-            courses={wizardData.courses}
-            players={players}
-            initialValues={buildEditInitialValues(game, playerRows)}
-            mode={{
-              kind: 'edit-draft',
-              gameId: id,
-              saveDraftAction,
-              publishAction: publishFromDraftAction,
-            }}
-            initialIntent={plan.intent}
-            defaultGroupId={plan.groupId}
-            formatsByIntent={wizardData.formatsByIntent}
-            clubs={wizardData.clubs}
-            friendPlayerIds={wizardData.friendPlayerIds}
-            clubMemberIdsByClub={wizardData.clubMemberIdsByClub}
-            currentUserId={ctx.userId}
-            initialExpectedPlayerCount={resumeExpectedPlayerCount(
-              game.game_mode,
-              playerRows.length,
-            )}
-            isAdmin={ctx.isAdmin}
-            isClubAdmin={wizardData.isClubAdmin}
-            formatGuide={wizardData.formatGuide}
-            recentCourses={wizardData.recentCourses}
-            teeOffNow={wizardData.teeOffNow}
-            backHref={`/games/${id}`}
-            entryLabel={t('kicker')}
-            notice={
-              <div className="mt-4 space-y-2">
-                {errorMessage && (
-                  <Banner tone="error" testId="edit-error-banner">
-                    {errorMessage}
-                  </Banner>
-                )}
-                <Banner tone="info">{t('draftBanner')}</Banner>
-              </div>
-            }
-          />
+          <StoredRound {...storedRound(game, playerRows)}>
+            <GameWizard
+              courses={wizardData.courses}
+              players={players}
+              initialValues={buildEditInitialValues(game, playerRows)}
+              mode={{
+                kind: 'edit-draft',
+                gameId: id,
+                saveDraftAction,
+                publishAction: publishFromDraftAction,
+              }}
+              initialIntent={plan.intent}
+              defaultGroupId={plan.groupId}
+              formatsByIntent={wizardData.formatsByIntent}
+              clubs={wizardData.clubs}
+              friendPlayerIds={wizardData.friendPlayerIds}
+              clubMemberIdsByClub={wizardData.clubMemberIdsByClub}
+              currentUserId={ctx.userId}
+              initialExpectedPlayerCount={resumeExpectedPlayerCount(
+                game.game_mode,
+                playerRows.length,
+              )}
+              isAdmin={ctx.isAdmin}
+              isClubAdmin={wizardData.isClubAdmin}
+              formatGuide={wizardData.formatGuide}
+              recentCourses={wizardData.recentCourses}
+              teeOffNow={wizardData.teeOffNow}
+              backHref={`/games/${id}`}
+              entryLabel={t('kicker')}
+              notice={
+                <div className="mt-4 space-y-2">
+                  {errorMessage && (
+                    <Banner tone="error" testId="edit-error-banner">
+                      {errorMessage}
+                    </Banner>
+                  )}
+                  <Banner tone="info">{t('draftBanner')}</Banner>
+                </div>
+              }
+            />
+          </StoredRound>
         </AppShell>
       </div>
     );
@@ -287,7 +289,7 @@ async function EditGameFormBody({
   const playerRows = playersResult.data ?? [];
   // #2433: a club tournament saves with an empty roster here too.
   const initialValues = buildEditFormInitialValues(game, playerRows);
-  const formKey = editFormKey(game, playerRows);
+  const stored = storedRound(game, playerRows);
 
   // #2210: every rostered player must be in the options, or the form hides
   // them (and best ball with finished teams crashed). Co-players the creator
@@ -299,20 +301,21 @@ async function EditGameFormBody({
 
   if (game.status === 'draft') {
     return (
-      <GameForm
-        key={formKey}
-        courses={courses}
-        players={allPlayers}
-        initialValues={initialValues}
-        recentCourses={recentCourses}
-        teeOffNow={teeOffNow}
-        mode={{
-          kind: 'edit-draft',
-          gameId,
-          saveDraftAction,
-          publishAction: publishFromDraftAction,
-        }}
-      />
+      <StoredRound {...stored}>
+        <GameForm
+          courses={courses}
+          players={allPlayers}
+          initialValues={initialValues}
+          recentCourses={recentCourses}
+          teeOffNow={teeOffNow}
+          mode={{
+            kind: 'edit-draft',
+            gameId,
+            saveDraftAction,
+            publishAction: publishFromDraftAction,
+          }}
+        />
+      </StoredRound>
     );
   }
 
@@ -329,21 +332,22 @@ async function EditGameFormBody({
   });
 
   return (
-    <GameForm
-      key={formKey}
-      courses={courses}
-      players={allPlayers}
-      initialValues={initialValues}
-      recentCourses={recentCourses}
-      teeOffNow={teeOffNow}
-      mode={{
-        kind: 'edit-scheduled',
-        gameId,
-        updateAction: updateScheduledAction,
-      }}
-      view={view}
-      editNav={editNav}
-    />
+    <StoredRound {...stored}>
+      <GameForm
+        courses={courses}
+        players={allPlayers}
+        initialValues={initialValues}
+        recentCourses={recentCourses}
+        teeOffNow={teeOffNow}
+        mode={{
+          kind: 'edit-scheduled',
+          gameId,
+          updateAction: updateScheduledAction,
+        }}
+        view={view}
+        editNav={editNav}
+      />
+    </StoredRound>
   );
 }
 
