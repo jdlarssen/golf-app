@@ -609,3 +609,33 @@ describe('#2464: været ved tee-off', () => {
     expect(screen.queryByTestId('create-teeoff-weather')).toBeNull();
   });
 });
+
+describe('«Hull» (#3198)', () => {
+  const labels = () => screen.getAllByTestId(/^create-holes-(full|front9|back9)$/).map((node) => node);
+
+  it('står under banen med de tre valgene, og et trykk sender valget', async () => {
+    const onChange = jest.fn();
+    await render(<CourseStep {...props({ courseId: 'losby', teeBoxId: 'gul', holes: { value: 'full', onChange } })} />);
+    expect(labels()).toHaveLength(3);
+    expect(screen.getByTestId('create-holes-full')).toHaveTextContent('Alle 18');
+    expect(screen.getByTestId('create-holes-full').props.accessibilityState).toMatchObject({ checked: true });
+    expect(screen.queryByTestId('create-holes-twice')).toBeNull();
+    await fireEvent.press(screen.getByText('Siste ni'));
+    expect(onChange).toHaveBeenCalledWith('back9');
+  });
+
+  it('en bane med 9 hull har «9 hull» og «18 hull», og sier at 18 er to ganger', async () => {
+    await render(<CourseStep {...props({ courseId: 'byneset', holes: { value: 'full', onChange: jest.fn() } })} />);
+    expect(labels()).toHaveLength(2);
+    expect(screen.getByTestId('create-holes-front9')).toHaveTextContent('9 hull');
+    expect(screen.getByTestId('create-holes-full')).toHaveTextContent('18 hull');
+    expect(screen.getByTestId('create-holes-twice')).toHaveTextContent('Dere spiller banen to ganger.');
+  });
+
+  it('står ikke før en bane er valgt, og ikke for et format uten valget', async () => {
+    const { rerender } = await render(<CourseStep {...props({ holes: { value: 'full', onChange: jest.fn() } })} />);
+    expect(screen.queryByTestId('create-holes')).toBeNull();
+    await rerender(<CourseStep {...props({ courseId: 'losby', teeBoxId: 'gul' })} />);
+    expect(screen.queryByTestId('create-holes')).toBeNull();
+  });
+});

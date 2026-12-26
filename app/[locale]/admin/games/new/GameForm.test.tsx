@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { GameForm, type CourseOption, type PlayerOption } from './GameForm';
+import { parsePrizesFromFormData } from '@/lib/games/gamePayload';
 import { buildEditFormInitialValues, type EditGameRow } from '@/lib/games/editGameInitialValues';
 import { setTeeOff } from '@/tests/courseAndTimeDriver';
 
@@ -2512,5 +2513,150 @@ describe('GameForm — «Jevne lag» i «Rediger spill» (#2478)', () => {
     expect(screen.getByTestId('balance-line')).toHaveTextContent(
       'Det skiller 8,7 i samlet handicap mellom sidene.',
     );
+  });
+});
+
+describe('GameForm — «Hull» (#3198)', () => {
+  // Type C: the pills have no name; the always-mounted mirror is what the save reads.
+  it('the chosen pill is what the form posts, and a nine-hole course says it is played twice', () => {
+    const nine = [{ ...COURSES[0]!, nineHoles: true }];
+    const { container } = render(
+      <GameForm
+        courses={nine}
+        players={EIGHT_PLAYERS.slice(0, 2)}
+        mode={{ kind: 'create', createDraftAction: NO_OP, createAndPublishAction: NO_OP }}
+        initialValues={{ game_mode: 'singles_matchplay', course_id: nine[0]!.id }}
+      />,
+    );
+    fireEvent.focus(screen.getByTestId('course-search'));
+    expect(screen.getByTestId('course-search-option').textContent).toBe(`${nine[0]!.name} · 9 hull`);
+    const posted = () => new FormData(container.querySelector('form')!).getAll('hole_choice');
+    const group = within(screen.getByRole('radiogroup', { name: 'Hull' }));
+    expect(group.getAllByRole('radio').map((r) => r.closest('label')?.textContent)).toEqual(['9 hull', '18 hull']);
+    expect(posted()).toEqual(['full']);
+    expect(screen.getByText('Dere spiller banen to ganger.')).toBeInTheDocument();
+    fireEvent.click(group.getByRole('radio', { name: '9 hull' }));
+    expect(posted()).toEqual(['front9']);
+    expect(screen.queryByText('Dere spiller banen to ganger.')).not.toBeInTheDocument();
+  });
+
+  it('in a format without the hole choice a nine-hole course is played twice', () => {
+    const nine = [{ ...COURSES[0]!, nineHoles: true }];
+    render(
+      <GameForm
+        courses={nine}
+        players={EIGHT_PLAYERS.slice(0, 2)}
+        mode={{ kind: 'create', createDraftAction: NO_OP, createAndPublishAction: NO_OP }}
+        initialValues={{ game_mode: 'stableford', course_id: nine[0]!.id }}
+      />,
+    );
+    fireEvent.focus(screen.getByTestId('course-search'));
+    expect(screen.getByTestId('course-search-option').textContent).toBe(
+      `${nine[0]!.name} · 9 hull, spilles to ganger`,
+    );
+  });
+
+  it('the course part posts the longest drive a round cut to nine gets, though the settings are hidden', () => {
+    const { container } = render(
+      <GameForm
+        courses={COURSES}
+        players={EIGHT_PLAYERS.slice(0, 2)}
+        mode={{ kind: 'edit-scheduled', gameId: 'game-1', updateAction: async () => {} }}
+        initialValues={{
+          game_mode: 'singles_matchplay',
+          course_id: COURSES[0]!.id,
+          side_tournament_enabled: true,
+        }}
+        view="bane"
+      />,
+    );
+    fireEvent.click(
+      within(screen.getByRole('radiogroup', { name: 'Hull' })).getByRole('radio', { name: 'Første ni' }),
+    );
+    expect(new FormData(container.querySelector('form')!).getAll('side_ld_count')).toEqual(['1']);
+  });
+
+  it('a side tournament switched on for nine holes has a contest, and says so when it has none', () => {
+    const { container } = render(
+      <GameForm
+        courses={COURSES}
+        players={EIGHT_PLAYERS.slice(0, 2)}
+        mode={{ kind: 'edit-scheduled', gameId: 'game-1', updateAction: async () => {} }}
+        initialValues={{
+          game_mode: 'singles_matchplay',
+          course_id: COURSES[0]!.id,
+          hole_rule: { kind: 'choice', choice: 'front9' },
+        }}
+      />,
+    );
+    const posted = () => new FormData(container.querySelector('form')!).getAll('side_ld_count');
+    fireEvent.click(screen.getByRole('switch', { name: /legg til sideturnering/i }));
+    expect(posted()).toEqual(['1']);
+    expect(screen.queryByTestId('side-needs-contest')).toBeNull();
+    fireEvent.click(
+      within(screen.getByRole('radiogroup', { name: /lengste drive/i })).getByRole('radio', { name: '0' }),
+    );
+    expect(posted()).toEqual(['0']);
+    expect(screen.getByTestId('side-needs-contest')).toBeInTheDocument();
+  });
+
+  // The pill the form chose is already checked, and a native radio fires no
+  // change event then. The press still makes the count the organiser's own.
+  it.each([
+    ['nothing: back to 0', null, '0'],
+    ['a press on 1: stays 1', 'press', '1'],
+    ['a prize for it: stays 1', 'prize', '1'],
+  ])('the longest drive the form raised, after «Alle 18» and %s', (_name, does, expected) => {
+    const { container } = render(
+      <GameForm
+        courses={COURSES}
+        players={EIGHT_PLAYERS.slice(0, 2)}
+        mode={{ kind: 'edit-scheduled', gameId: 'game-1', updateAction: async () => {} }}
+        initialValues={{
+          game_mode: 'singles_matchplay',
+          course_id: COURSES[0]!.id,
+          side_tournament_enabled: true,
+        }}
+      />,
+    );
+    const posted = () => new FormData(container.querySelector('form')!).getAll('side_ld_count');
+    const holes = within(screen.getByRole('radiogroup', { name: 'Hull' }));
+    fireEvent.click(holes.getByRole('radio', { name: 'Første ni' }));
+    expect(posted()).toEqual(['1']);
+    if (does === 'press') {
+      fireEvent.click(
+        within(screen.getByRole('radiogroup', { name: /lengste drive/i })).getByRole('radio', { name: '1' }),
+      );
+    }
+    if (does === 'prize') {
+      fireEvent.click(screen.getByTestId('prizes-toggle'));
+      fireEvent.change(screen.getByTestId('prize-ld_1-desc'), { target: { value: 'Ny driver' } });
+    }
+    fireEvent.click(holes.getByRole('radio', { name: 'Alle 18' }));
+    expect(posted()).toEqual([expected]);
+    if (does === 'prize') {
+      const fd = new FormData(container.querySelector('form')!);
+      const shape = { hasPodium: false, ldCount: Number(posted()[0]), ctpCount: 0 };
+      expect(parsePrizesFromFormData(fd, shape)).toEqual([expect.objectContaining({ category: 'longest_drive', description: 'Ny driver' })]);
+    }
+  });
+
+  it('a cup match over 1–9 keeps a side hole outside its stretch, as a whole round does', () => {
+    const { container } = render(
+      <GameForm
+        courses={COURSES}
+        players={EIGHT_PLAYERS.slice(0, 2)}
+        mode={{ kind: 'edit-scheduled', gameId: 'game-1', updateAction: async () => {} }}
+        initialValues={{
+          game_mode: 'singles_matchplay',
+          course_id: COURSES[0]!.id,
+          hole_rule: { kind: 'fixed', range: { from: 1, to: 9 } },
+          side_tournament_enabled: true,
+          side_ctp_count: 1,
+          side_ctp_holes: [14],
+        }}
+      />,
+    );
+    expect(new FormData(container.querySelector('form')!).getAll('side_ctp_hole_1')).toEqual(['14']);
   });
 });

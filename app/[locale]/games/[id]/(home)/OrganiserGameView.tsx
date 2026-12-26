@@ -14,6 +14,7 @@ import { Kicker } from '@/components/ui/Kicker';
 import { SmartLink } from '@/components/ui/SmartLink';
 import type { GameRow } from './gameHomeSelect';
 import type { ScheduledDoors } from '@/lib/games/roundBundle';
+import { CourseHead } from './CourseHead';
 import { CreatorControls } from './CreatorControls';
 import { FinishGameCard } from './FinishGameCard';
 import { LiveFollowControl } from './LiveFollowControl';
@@ -110,10 +111,7 @@ export async function OrganiserGameView({
           <Card>
             <div className="flex justify-between items-baseline gap-4">
               <div className="min-w-0">
-                <Kicker tone="muted">{t('courseLabel')}</Kicker>
-                <p className="mt-1 font-serif text-[19px] font-medium tracking-[-0.01em] text-text truncate">
-                  {game.courses?.name ?? t('unknownCourse')}
-                </p>
+                <CourseHead game={game} beside />
               </div>
               {game.status === 'scheduled' && (
                 <div className="text-right shrink-0">

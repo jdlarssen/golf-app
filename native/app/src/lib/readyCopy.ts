@@ -113,6 +113,7 @@ export const SHEET_FIELDS = {
   sideTournamentDesc: 'Poeng for lengste drive og nærmest pinnen.',
   sideLdLegend: 'Lengste drive: antall hull',
   sideCtpLegend: 'Nærmest pinnen: antall hull',
+  sideNeedsContest: 'Velg minst én av dem. Ellers blir det ingen sideturnering.',
 } as const;
 
 export const SEATS_TEXT = {

@@ -97,6 +97,7 @@ type Props = {
 export function ReadyStep({ state, mode, onGoToStep, onSubmitStart, onSubmitResult }: Props) {
   const t = useTranslations('wizard.ready');
   const tWizard = useTranslations('wizard');
+  const tBasics = useTranslations('wizard.sections.basics');
   const locale = useLocale() as AppLocale;
   const {
     name,
@@ -312,6 +313,8 @@ export function ReadyStep({ state, mode, onGoToStep, onSubmitStart, onSubmitResu
       return [
         selectedCourse?.name,
         selectedTeeBox && t('card.tee', { name: selectedTeeBox.name }),
+        // #3198: said only when the round is not all 18.
+        state.holesLabelKey && tBasics(state.holesLabelKey),
       ]
         .filter(Boolean)
         .join(', ');

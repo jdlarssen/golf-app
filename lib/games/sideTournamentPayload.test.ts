@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { parseSideTournamentFromFormData } from './sideTournamentPayload';
+import { FULL_ROUND, type HoleRange } from '@/lib/scoring/holeSegment';
+import { sideCategoriesOff } from './sideCategories';
 import { ALL_CATEGORY_IDS } from '@/lib/scoring/sideTournamentConfig';
 
 /**
@@ -17,9 +19,12 @@ function fd(
   return data;
 }
 
-describe('parseSideTournamentFromFormData — disabledCategories alltid tom (#1139)', () => {
+/** A whole round, unless the test is about a shorter one (#3198). */
+const parse = (form: FormData, range: HoleRange = FULL_ROUND) => parseSideTournamentFromFormData(form, range);
+
+describe('parseSideTournamentFromFormData — disabledCategories tom for en hel runde (#1139)', () => {
   it('returns empty disabledCategories when sideturneringen is off', () => {
-    const result = parseSideTournamentFromFormData(
+    const result = parse(
       fd({ side_tournament_enabled: 'false' }),
     );
     expect(result.ok).toBe(true);
@@ -30,7 +35,7 @@ describe('parseSideTournamentFromFormData — disabledCategories alltid tom (#11
   });
 
   it('returns empty disabledCategories when enabled (Full pakke er eneste oppførsel)', () => {
-    const result = parseSideTournamentFromFormData(
+    const result = parse(
       fd({
         side_tournament_enabled: 'true',
         side_ld_count: '1',
@@ -48,7 +53,7 @@ describe('parseSideTournamentFromFormData — disabledCategories alltid tom (#11
     // Kategori-config-UI-en er fjernet (#1139). En håndlaget POST kan fortsatt
     // sende side_disabled_categories — inkludert ugyldige verdier — men parseren
     // hardkoder tom liste, så ingen kategori kan slås av via serveren.
-    const result = parseSideTournamentFromFormData(
+    const result = parse(
       fd(
         {
           side_tournament_enabled: 'true',
@@ -65,7 +70,7 @@ describe('parseSideTournamentFromFormData — disabledCategories alltid tom (#11
   });
 
   it('combines LD/CTP counts, disabledCategories still empty', () => {
-    const result = parseSideTournamentFromFormData(
+    const result = parse(
       fd(
         {
           side_tournament_enabled: 'true',
@@ -85,7 +90,7 @@ describe('parseSideTournamentFromFormData — disabledCategories alltid tom (#11
   });
 
   it('still rejects a bad LD count', () => {
-    const result = parseSideTournamentFromFormData(
+    const result = parse(
       fd({
         side_tournament_enabled: 'true',
         side_ld_count: '5',
@@ -104,13 +109,13 @@ describe('parseSideTournamentFromFormData — hull per plass (#2283)', () => {
     fd({ side_tournament_enabled: 'true', side_ld_count: '1', side_ctp_count: '2', ...extra });
 
   it('gives null holes when no hole field is sent (the app and older forms)', () => {
-    const result = parseSideTournamentFromFormData(on({}));
+    const result = parse(on({}));
     expect(result.ok && result.payload.ldHoles).toBeNull();
     expect(result.ok && result.payload.ctpHoles).toBeNull();
   });
 
   it('gives null holes when every field is blank', () => {
-    const result = parseSideTournamentFromFormData(
+    const result = parse(
       on({ side_ld_hole_1: '', side_ctp_hole_1: ' ', side_ctp_hole_2: '' }),
     );
     expect(result.ok && result.payload.ldHoles).toBeNull();
@@ -118,7 +123,7 @@ describe('parseSideTournamentFromFormData — hull per plass (#2283)', () => {
   });
 
   it('keeps one element per slot, null for a slot without a hole', () => {
-    const result = parseSideTournamentFromFormData(
+    const result = parse(
       on({ side_ld_hole_1: '9', side_ctp_hole_2: '7' }),
     );
     expect(result.ok && result.payload.ldHoles).toEqual([9]);
@@ -126,14 +131,14 @@ describe('parseSideTournamentFromFormData — hull per plass (#2283)', () => {
   });
 
   it('never reads a slot past the count', () => {
-    const result = parseSideTournamentFromFormData(
+    const result = parse(
       on({ side_ld_hole_1: '9', side_ld_hole_2: '19' }),
     );
     expect(result.ok && result.payload.ldHoles).toEqual([9]);
   });
 
   it('gives null holes when the side tournament is off, whatever is sent', () => {
-    const result = parseSideTournamentFromFormData(
+    const result = parse(
       fd({ side_tournament_enabled: 'false', side_ctp_hole_1: '7' }),
     );
     expect(result.ok && result.payload.ctpHoles).toBeNull();
@@ -141,11 +146,11 @@ describe('parseSideTournamentFromFormData — hull per plass (#2283)', () => {
   });
 
   it.each(['0', '19', 'x', '7.5', '-3'])('refuses hole %s', (raw) => {
-    expect(parseSideTournamentFromFormData(on({ side_ld_hole_1: raw }))).toEqual({
+    expect(parse(on({ side_ld_hole_1: raw }))).toEqual({
       ok: false,
       errorCode: 'bad_side_ld_holes',
     });
-    expect(parseSideTournamentFromFormData(on({ side_ctp_hole_2: raw }))).toEqual({
+    expect(parse(on({ side_ctp_hole_2: raw }))).toEqual({
       ok: false,
       errorCode: 'bad_side_ctp_holes',
     });
@@ -153,11 +158,47 @@ describe('parseSideTournamentFromFormData — hull per plass (#2283)', () => {
 
   it('refuses two slots of one category on the same hole, but allows both categories on one hole', () => {
     expect(
-      parseSideTournamentFromFormData(on({ side_ctp_hole_1: '7', side_ctp_hole_2: '7' })),
+      parse(on({ side_ctp_hole_1: '7', side_ctp_hole_2: '7' })),
     ).toEqual({ ok: false, errorCode: 'bad_side_ctp_holes' });
 
-    const both = parseSideTournamentFromFormData(on({ side_ld_hole_1: '7', side_ctp_hole_1: '7' }));
+    const both = parse(on({ side_ld_hole_1: '7', side_ctp_hole_1: '7' }));
     expect(both.ok && both.payload.ldHoles).toEqual([7]);
     expect(both.ok && both.payload.ctpHoles).toEqual([7, null]);
+  });
+});
+
+describe('parseSideTournamentFromFormData — a match over nine holes (#3198)', () => {
+  const back = { from: 10, to: 18 };
+  const on = (entries: Record<string, string>) =>
+    fd({ side_tournament_enabled: 'true', side_ld_count: '1', side_ctp_count: '1', ...entries });
+
+  it('takes a hole the round plays, and refuses one it does not', () => {
+    const inRange = parse(on({ side_ld_hole_1: '10', side_ctp_hole_1: '18' }), back);
+    expect(inRange.ok && [inRange.payload.ldHoles, inRange.payload.ctpHoles]).toEqual([[10], [18]]);
+
+    expect(parse(on({ side_ld_hole_1: '9' }), back)).toEqual({ ok: false, errorCode: 'bad_side_ld_holes' });
+    expect(parse(on({ side_ctp_hole_1: '10' }), { from: 1, to: 9 })).toEqual({
+      ok: false,
+      errorCode: 'bad_side_ctp_holes',
+    });
+  });
+
+  // The installed app builds read the stored list and know nothing of the short
+  // round, so the list has to say which categories do not count.
+  it('stores the categories a short round does not count as off, and none when the round is 18 again', () => {
+    const short = parse(on({}), back);
+    expect(short.ok && short.payload.disabledCategories).toEqual(sideCategoriesOff([], back));
+    expect(short.ok && short.payload.disabledCategories).toContain('best_netto_18');
+    expect(short.ok && short.payload.disabledCategories).not.toContain('longest_drive');
+
+    const full = parse(on({}));
+    expect(full.ok && full.payload.disabledCategories).toEqual([]);
+  });
+
+  it('is stored as off without a hole contest, while 18 holes keep it on', () => {
+    const none = on({ side_ld_count: '0', side_ctp_count: '0' });
+    expect(parse(none, back)).toEqual(parse(fd({ side_tournament_enabled: 'false' })));
+    const full = parse(none);
+    expect(full.ok && full.payload.enabled).toBe(true);
   });
 });

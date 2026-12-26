@@ -9,7 +9,7 @@ import type { TablesUpdate } from '@/lib/database.types';
 
 /**
  * Setter (eller endrer) hvem på en foursomes-side som teer ut på odd-hull.
- * Flighten kaller denne via banner-en på hull 1 før første tee-shot.
+ * Flighten kaller denne via banner-en på matchens første hull før første tee-shot.
  *
  * Authz:
  *  - Krever innlogget bruker (`getProxyVerifiedUserId`)

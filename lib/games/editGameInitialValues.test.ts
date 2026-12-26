@@ -52,6 +52,11 @@ describe('EDIT_FORM_COLUMNS', () => {
     expect(selected.has('side_ctp_holes')).toBe(true);
   });
 
+  it('writes all three hole columns and selects the stretch (#3198)', () => {
+    expect(update?.[1]).toContain('...holeColumns(payload.hole_range)');
+    expect(selected.has('hole_from') && selected.has('hole_to')).toBe(true);
+  });
+
   it('selects every column the edit save writes back from the form', () => {
     // status is set by the action itself, never from the form.
     // group_id too (#2433): from the DB row or the wizard's checked field, never GameForm state.
@@ -257,5 +262,22 @@ describe('buildEditInitialValues — team_handicap_rule (#3002)', () => {
   it('a format without a team handicap has no rule', () => {
     const values = buildEditInitialValues(row({ kind: 'best_ball', team_size: 2, teams_count: 2 }), []);
     expect(values.team_handicap_rule).toBeUndefined();
+  });
+});
+
+/** Type A (#3198). «Rediger» opens on the stored holes, and a cup day's stretch is not the organiser's. */
+describe('buildEditInitialValues — holes', () => {
+  const match = { kind: 'singles_matchplay', team_size: 1, teams_count: 2 } as GameModeConfig;
+
+  it('a match of its own opens on its choice', () => {
+    expect(buildEditInitialValues(row(match, { hole_from: 1, hole_to: 9 }), []).hole_rule).toEqual({
+      kind: 'choice',
+      choice: 'front9',
+    });
+  });
+
+  it('a cup match keeps its stretch', () => {
+    const cup = row(match, { hole_from: 10, hole_to: 18, tournament_id: 'cup-1' });
+    expect(buildEditInitialValues(cup, []).hole_rule).toEqual({ kind: 'fixed', range: { from: 10, to: 18 } });
   });
 });

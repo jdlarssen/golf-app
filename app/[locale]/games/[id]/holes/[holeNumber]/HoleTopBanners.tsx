@@ -16,6 +16,8 @@ import {
 } from './PatsomeTeeStarterBanner';
 import { ChapmanPhaseReminder } from './ChapmanPhaseReminder';
 import { playerFirstName } from '@/lib/names/playerName';
+import { asksForTeeStarter } from '@/lib/games/foursomesTeeOrder';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 type PartnerOption = { userId: string; displayName: string };
 
@@ -30,8 +32,8 @@ function toPartnerOptions(
 }
 
 /**
- * Foursomes (#218): tee-starter-banner på hull 1 hvis ikke valgt; hint per
- * hull etter at valget er gjort. Begrenset til foursomes-modus + me's side.
+ * Foursomes (#218): tee-starter-banner på matchens første hull hvis ikke valgt;
+ * hint per hull etter at valget er gjort. Begrenset til foursomes-modus + me's side.
  */
 function foursomesTeeSlot(args: {
   game: GameForHole;
@@ -56,10 +58,11 @@ function foursomesTeeSlot(args: {
   const partners = toPartnerOptions(myTeamPlayers, playerFallback);
   if (partners.length !== 2) return null;
   if (teeStarterCol == null) {
-    return holeNumber === 1 ? (
+    return asksForTeeStarter(holeNumber, holeRangeForGame(game)) ? (
       <FoursomesTeeStarterBanner
         gameId={gameId}
         sideNumber={sideNumber}
+        holeNumber={holeNumber}
         options={partners}
       />
     ) : null;
@@ -76,7 +79,7 @@ function foursomesTeeSlot(args: {
 /**
  * Patsome (#286): tee-starter-velger/-hint kun i foursomes-segmentet (13–18).
  * Velgeren vises på alle foursomes-hull til laget har valgt (mer tilgivende
- * enn foursomes' kun-hull-1), deretter hint-chipen.
+ * enn foursomes, som bare spør på matchens første hull), deretter hint-chipen.
  */
 function patsomeTeeSlot(args: {
   me: PlayerForHole;

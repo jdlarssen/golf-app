@@ -9,7 +9,7 @@ import {
 import { holeCountForRange } from './holeScope';
 import { teamScoreOwnerId } from './teamCaptain';
 import { deliveryCoversWholeTeam } from './teamDelivery';
-import { holeRangeForGame } from '@/lib/scoring/holeSegment';
+import { holeRangeForGame, isFullRound } from '@/lib/scoring/holeSegment';
 
 // Påminnelsen går til den som fører (#2200 del 2). Før gikk den bare når
 // spilleren selv åpnet spillsiden, og aldri til gjester. Målt i prod: de som
@@ -60,6 +60,10 @@ export type ReminderGroup = {
  * #2814: et kort føreren har overlevert i en simulatorliga, har føreren som
  * markør (`marker_user_id`). Leveringsregelen tar det da ikke med blant
  * førerens kort, så påminnelsen går til eieren.
+ * #3198: i en match for seg over færre enn 18 hull går påminnelsen til eieren
+ * når eieren har konto. Leveringsregelen er bygget inn i appen, og et eldre
+ * appbygg lar ikke føreren levere andres kort der. Kortet purres bare én gang,
+ * så påminnelsen må gå til en som kan levere. Et gjestekort går til føreren.
  *
  * Kortene samles per mottaker, og gruppen går når det nyeste siste hullet i
  * hele gruppen er minst et kvarter gammelt. Da får en fører ÉN påminnelse for
@@ -124,13 +128,14 @@ export function deliveryReminderGroups(input: {
     return canRemind(ownerId) ? ownerId : null;
   };
 
+  const shortOwnRound = game.tournament_id == null && !isFullRound(holeRangeForGame(game));
   const recipientFor = (ownerId: string, lastKeyer: string | null): string | null => {
     if (
       lastKeyer != null &&
       canRemind(lastKeyer) &&
       (lastKeyer === ownerId ||
         sameTeamCard(lastKeyer, ownerId) ||
-        canDeliverFor(lastKeyer, ownerId))
+        (!(shortOwnRound && canRemind(ownerId)) && canDeliverFor(lastKeyer, ownerId)))
     ) {
       return lastKeyer;
     }

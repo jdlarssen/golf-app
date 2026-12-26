@@ -151,6 +151,17 @@ import { defaultTeeOffDate } from '../lib/teeOffChoice';
 import { WHERE_WHEN_TEXT } from '../lib/whereWhenCopy';
 import type { StartType } from '../../../../lib/games/startType';
 import {
+  DEFAULT_HOLE_CHOICE,
+  fitHoleChoice,
+  holeChoiceLabelKey,
+  holeRangeUnder,
+  modeHasHoleChoice,
+  type HoleChoice,
+} from '../../../../lib/games/holeChoice';
+import { hasSideTournament, longestDriveForHoles, longestDriveWhenOn, longestDriveWithPrizes } from '../../../../lib/games/sideCategories';
+import { slotHolesWithin } from '../../../../lib/games/sideSlotHoles';
+import { isFullRound } from '../../../../lib/scoring/holeSegment';
+import {
   defaultGameName,
   draftNeedsTeamAssignment,
   draftRegistration,
@@ -304,6 +315,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     scoreVisibility: 'live',
     sideTournamentEnabled: false,
     sideLdCount: 0,
+    sideLdRaised: false,
     sideCtpCount: 0,
     sideLdHoles: [],
     sideCtpHoles: [],
@@ -321,6 +333,12 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     prizes: emptyPrizeDraft(),
     prizesOpen: false,
   }));
+  /** En premie for lengste drive gjør antallet til arrangørens eget (#3198), som et valgt hull. */
+  const changeFee = (patch: Partial<FeeDraft>) => {
+    setFee((prev) => ({ ...prev, ...patch }));
+    const { prizes } = patch;
+    if (prizes) setCommon((prev) => longestDriveWithPrizes(prev, prizes));
+  };
   const [courseId, setCourseId] = useState<string | null>(null);
   const [teeBoxId, setTeeBoxId] = useState<string | null>(null);
   // #3097 PR 4: «Senere» med nettets standard, første lørdag 09:00. Tee-off
@@ -331,6 +349,8 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   const [teeOffNowChoice, setTeeOffNowChoice] = useState(false);
   // #2258: «Shotgun-start», av fra start.
   const [startType, setStartType] = useState<StartType>('first_tee');
+  // #3198: «Hull» på «Hvor og når?».
+  const [holeChoiceState, setHoleChoice] = useState<HoleChoice>(DEFAULT_HOLE_CHOICE);
   // «Legg til tee» la til en tee: den velges når banene er hentet på nytt. Et
   // forslag (#3104 19.12) gir id-en, ellers navnet.
   const [pendingTee, setPendingTee] = useState<{ courseId: string; name: string; id?: string } | null>(null);
@@ -824,6 +844,36 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     [gameMode, inviteEmails, organiserOnRoster, players.length, teamSize],
   );
 
+  // #3198: valget følger formatet og banen, som i nettets `useGameFormState`: et
+  // format uten valget gir alle 18, og det gjør «Siste ni» på en bane med 9 hull
+  // også. Et sidehull runden ikke spiller, går tilbake til «Velg hull senere».
+  // Settes under tegningen, og bare når verdien endrer seg.
+  const nineHoles = (courses.data ?? []).find((c) => c.id === courseId)?.nineHoles ?? false;
+  const holeChoice = fitHoleChoice(holeChoiceState, { mode: gameMode, nineHoles });
+  if (holeChoice !== holeChoiceState) setHoleChoice(holeChoice);
+  const holeRange = holeRangeUnder({ kind: 'choice', choice: holeChoice }, gameMode);
+  const sideLdHoles = slotHolesWithin(common.sideLdHoles, holeRange);
+  const sideCtpHoles = slotHolesWithin(common.sideCtpHoles, holeRange);
+  if (sideLdHoles !== common.sideLdHoles || sideCtpHoles !== common.sideCtpHoles) {
+    setCommon((prev) => ({ ...prev, sideLdHoles, sideCtpHoles }));
+  }
+  // Mens formatet er tomt, venter hullene, og da venter lengste drive også.
+  if (gameMode !== null && longestDriveForHoles(common, holeRange) !== common) {
+    setCommon((prev) => longestDriveForHoles(prev, holeRange));
+  }
+  // Står sideturneringen på, har den en konkurranse også når runden kortes til ni hull.
+  const chooseHoles = (next: HoleChoice) => {
+    setHoleChoice(next);
+    // Bare når runden blir ni hull: en 0 satt på ni hull er arrangørens egen.
+    if (!isFullRound(holeRange)) return;
+    const range = holeRangeUnder({ kind: 'choice', choice: next }, gameMode);
+    setCommon((prev) =>
+      prev.sideTournamentEnabled
+        ? { ...prev, ...longestDriveWhenOn(prev, prev.sideCtpCount, range) }
+        : prev,
+    );
+  };
+
   const draft = useMemo<GameDraft | null>(() => {
     if (!gameMode) return null;
     return {
@@ -837,6 +887,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       timezone: deviceTimeZone(),
       teeOffNow,
       startType,
+      holeChoice,
       teeIntervalMinutes: teeInterval,
       // Shamble har andelen i sitt eget oppsett, og bare med Netto (#2570).
       hcpAllowancePct:
@@ -871,7 +922,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       signupDeadlineAt: signupDeadline ? teeOffInstant(signupDeadline) : null,
       waitlistEnabled,
     };
-  }, [allowancePct, clubId, common, courseId, eveningReminder, fee, gameMode, intent, players, registration, registrationCap, repeatWeekly, resolvedSetup, sentInviteEmails, signupDeadline, startType, teamNames, teeBoxId, teeInterval, teeOff, teeOffNow, waitlistEnabled]);
+  }, [allowancePct, clubId, common, courseId, eveningReminder, fee, gameMode, holeChoice, intent, players, registration, registrationCap, repeatWeekly, resolvedSetup, sentInviteEmails, signupDeadline, startType, teamNames, teeBoxId, teeInterval, teeOff, teeOffNow, waitlistEnabled]);
 
   // #3097 PR 2: en passert tee-off gjør Tee-off-raden rød og knappen grå, som
   // nettets `canPublish` (`teeOffInPast`). `publishGame` sjekker det samme.
@@ -1214,6 +1265,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           setup={
             gameMode ? (
               <SetupStep
+                holeRange={holeRange}
                 mode={gameMode}
                 common={common}
                 onCommon={(patch) => setCommon((prev) => ({ ...prev, ...patch }))}
@@ -1222,7 +1274,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
                 text={setupText}
                 onText={(patch) => setSetupText((prev) => ({ ...prev, ...patch }))}
                 fee={fee}
-                onFee={(patch) => setFee((prev) => ({ ...prev, ...patch }))}
+                onFee={changeFee}
                 playerCount={intent === 'kompis' ? playerCount : null}
               />
             ) : null
@@ -1253,6 +1305,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           recentCourses={recentCourses.data ?? []}
           teeOffNow={teeOffNowAllowed ? { value: teeOffNow, onChange: setTeeOffNowChoice } : undefined}
           shotgun={{ value: startType === 'shotgun', onChange: (on) => setStartType(on ? 'shotgun' : 'first_tee') }}
+          holes={
+            gameMode && modeHasHoleChoice(gameMode) ? { value: holeChoice, onChange: chooseHoles } : undefined
+          }
           onAddTee={courseId ? (tee) => addTeeToCourse(courseId, tee) : undefined}
           loadPendingSince={courseId ? () => fetchPendingProposalSince(courseId, userId) : undefined}
           onTeeAdded={(name, id) => {
@@ -1396,6 +1451,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             setup: resolvedSetup,
             sheet: (sections) => (
               <SetupStep
+                holeRange={holeRange}
                 sections={sections}
                 mode={gameMode}
                 common={common}
@@ -1405,7 +1461,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
                 text={setupText}
                 onText={(patch) => setSetupText((prev) => ({ ...prev, ...patch }))}
                 fee={fee}
-                onFee={(patch) => setFee((prev) => ({ ...prev, ...patch }))}
+                onFee={changeFee}
               />
             ),
           })}
@@ -1707,6 +1763,18 @@ export function readyChecklistRows({
       value: course ? course.name : READY_TEXT.missingPrefix('bane'),
       onEdit: () => goTo('course'),
     },
+    // #3198: bare når runden ikke er alle 18.
+    ...(course && draft.holeChoice && draft.holeChoice !== DEFAULT_HOLE_CHOICE
+      ? [
+          {
+            key: 'holes' as const,
+            label: WHERE_WHEN_TEXT.holesLabel,
+            status: 'ok' as const,
+            value: WHERE_WHEN_TEXT[holeChoiceLabelKey(draft.holeChoice, course.nineHoles ?? false)],
+            onEdit: () => goTo('course'),
+          },
+        ]
+      : []),
     {
       key: 'tee',
       label: SUMMARY_TEXT.teeLabel,
@@ -1804,7 +1872,15 @@ export function readySettings({
     entryFeeKr: String(draft.entryFeeKr ?? 0),
     scoreVisibility: draft.scoreVisibility ?? 'live',
     requirePeerApproval: draft.requirePeerApproval === true,
-    sideEnabled: draft.sideTournamentEnabled === true,
+    // #3198: ni hull uten hullkonkurranse har ingen sideturnering, og lagres uten.
+    sideEnabled: hasSideTournament(
+      {
+        enabled: draft.sideTournamentEnabled === true,
+        ldCount: draft.sideLdCount ?? 0,
+        ctpCount: draft.sideCtpCount ?? 0,
+      },
+      holeRangeUnder({ kind: 'choice', choice: draft.holeChoice ?? DEFAULT_HOLE_CHOICE }, mode),
+    ),
     prizeCount,
   });
   const appHasHandicapField =

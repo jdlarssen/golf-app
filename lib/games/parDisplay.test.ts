@@ -3,6 +3,7 @@ import {
   hasParDifference,
   formatOtherGendersPar,
   parForPlayer,
+  teeFigureForRound,
   type HoleParByGender,
   type ParGenderLabels,
 } from './parDisplay';
@@ -110,5 +111,14 @@ describe('parForPlayer', () => {
 
   it('defaults to mens par when gender is undefined', () => {
     expect(parForPlayer(par, undefined)).toBe(4);
+  });
+});
+
+describe('teeFigureForRound (#3198)', () => {
+  it('a tee figure counts for 18 holes only, so a shorter round leaves it out', () => {
+    expect(teeFigureForRound(72, { from: 1, to: 18 })).toBe(72);
+    expect(teeFigureForRound(72, { from: 1, to: 9 })).toBeNull();
+    expect(teeFigureForRound(5690, { from: 10, to: 18 })).toBeNull();
+    expect(teeFigureForRound(null, { from: 1, to: 18 })).toBeNull();
   });
 });

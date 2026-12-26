@@ -41,6 +41,8 @@ export type DeliveryGame = {
   mode_config: unknown;
   hole_from: number;
   hole_to: number;
+  /** Tells half of a split cup round from a match of its own over nine holes (#3198). */
+  tournament_id: string | null;
   source_game_id: string | null;
 };
 
@@ -57,7 +59,9 @@ export function flightDeliveryPool(
   const mode = game.game_mode;
 
   if (modeCollapsesToTeamCard(mode, 18)) return [];
-  if (!isFullRound(holeRangeForGame(game))) return [];
+  // A part of a cup round is delivered through its sibling (#1466). A match of its
+  // own over nine holes has none, so its cards go as any other (#3198).
+  if (game.tournament_id != null && !isFullRound(holeRangeForGame(game))) return [];
   if (game.source_game_id != null) return [];
 
   const actor = players.find((p) => p.user_id === actorId);
@@ -81,7 +85,8 @@ export function flightDeliveryPool(
  *
  * 1. **Formatet.** Ingen i format der laget fører én ball (scramble-familien,
  *    alternate-shot og patsome): lagkaskaden (#1453) leverer dem allerede. Heller
- *    ingen i en halv split-cup-runde eller et avledet spill (#1441, #1466).
+ *    ingen i en halv split-cup-runde eller et avledet spill (#1441, #1466). En
+ *    match for seg over ni hull er ingen halv runde, og er med (#3198).
  * 2. **Flighten.** Kandidaten er aktiv, ikke levert, og aktøren kan føre for
  *    hen (`canApproveScorecardFor`, TS-tvillingen til `can_score_for`).
  *    Aktøren må selv være aktiv. Eget kort kan være levert allerede.

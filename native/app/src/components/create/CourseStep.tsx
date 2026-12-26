@@ -32,6 +32,7 @@ import {
   recentCourseCards,
   type RecentCourse,
 } from '../../../../../lib/wizard/recentCourseCards';
+import { holeChoiceLabelKey, holeChoicesFor, type HoleChoice } from '../../../../../lib/games/holeChoice';
 import { teeDotColor } from '../../../../../lib/courses/teeColors';
 import type { CourseChangeResult } from '../../data/courseChange';
 import type { CourseOption } from '../../data/createGame';
@@ -50,6 +51,7 @@ import { KalenderIcon } from '../icons/Icons';
 import { WebLinkButton } from '../WebLinkButton';
 import { AddTeeSheet } from './AddTeeSheet';
 import { FoldLine } from './FoldLine';
+import { SegmentedControl } from './SegmentedControl';
 import { FIELD_SPACE, linkTarget, SelectRow, ToggleRow } from './primitives';
 import { TeeDot } from './TeeDot';
 import { TeeOffPicker } from './TeeOffPicker';
@@ -75,6 +77,7 @@ export function CourseStep({
   recentCourses,
   teeOffNow,
   shotgun,
+  holes,
   onAddTee,
   loadPendingSince,
   onTeeAdded,
@@ -112,6 +115,8 @@ export function CourseStep({
   teeOffNow?: { value: boolean; onChange: (now: boolean) => void };
   /** #3097 PR 4: «Shotgun-start». Utelatt: ingen bryter. */
   shotgun?: { value: boolean; onChange: (shotgun: boolean) => void };
+  /** #3198: «Hull», rett under banen når den er valgt. Utelatt: formatet har ikke valget. */
+  holes?: { value: HoleChoice; onChange: (choice: HoleChoice) => void };
   /** #3097 PR 4: «Legg til tee» på den valgte banen. Utelatt: ingen knapp. */
   onAddTee?: (tee: TeeDraft) => Promise<CourseChangeResult>;
   /** K14-2: når ditt ventende forslag på banen kom, så «Legg til tee» kan si at det nye erstatter det. */
@@ -297,6 +302,10 @@ export function CourseStep({
           ) : null}
         </FoldLine>
 
+        {holes && selectedCourse !== null ? (
+          <HoleChoiceField value={holes.value} nineHoles={selectedCourse.nineHoles ?? false} onChange={holes.onChange} />
+        ) : null}
+
         <FoldLine
           label={WHERE_WHEN_TEXT.teeLabel}
           testID="create-tee-line"
@@ -435,7 +444,48 @@ export function CourseStep({
   );
 }
 
+/**
+ * «Hull» (#3198, tegning A): etikett og piller, åpent i kortet fordi valget
+ * endrer hva runden er. På en bane med 9 hull sier linja under at 18 hull er
+ * banen to ganger.
+ */
+function HoleChoiceField({
+  value,
+  nineHoles,
+  onChange,
+}: {
+  value: HoleChoice;
+  nineHoles: boolean;
+  onChange: (choice: HoleChoice) => void;
+}) {
+  const { colors, ui } = useTheme();
+  return (
+    <View style={styles.holes}>
+      <Text style={[styles.holesLabel, { color: colors.text }]}>{WHERE_WHEN_TEXT.holesLabel}</Text>
+      <SegmentedControl
+        testID="create-holes"
+        role="radio"
+        value={value}
+        onChange={onChange}
+        options={holeChoicesFor(nineHoles).map((choice) => ({
+          value: choice,
+          label: WHERE_WHEN_TEXT[holeChoiceLabelKey(choice, nineHoles)],
+          testID: `create-holes-${choice}`,
+        }))}
+      />
+      {nineHoles && value === 'full' ? (
+        <Text style={[ui.muted, styles.small]} testID="create-holes-twice">
+          {WHERE_WHEN_TEXT.holesTwiceHint}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  // Som `FoldLine`: etikett 13 halvfet, og 6 mellom den og feltet.
+  holes: { gap: 6 },
+  holesLabel: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold },
   // Tegningens kort: 16 fra kanten (trinnet har 20), 16 i hjørnene, 14 inni og
   // 14 mellom linjene. Overskriften over står som de andre kickerne.
   cardTitle: { marginTop: 10 },

@@ -147,6 +147,16 @@ describe('gameBundle', () => {
     expect((await refreshGameBundle(GAME)).game.patsomeTeeStarters).toEqual([]);
   });
 
+  it.each([
+    [true, true],
+    [undefined, false],
+  ])('#3198: banens nine_holes %s blir courseNineHoles %s', async (nineHoles, expected) => {
+    riggFetch({ courses: { ...GAME_ROW.courses, nine_holes: nineHoles } });
+    const { refreshGameBundle } = bundleModule();
+
+    expect((await refreshGameBundle(GAME)).courseNineHoles).toBe(expected);
+  });
+
   // #2749: kontingentkortet og premiebordet i venterommet.
   it('#2749: kontingenten, lenka og premiebordet rir med på spillet', async () => {
     const prize = {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
+import enMessages from '@/messages/en.json';
 import { RecentCoursePicker } from './RecentCoursePicker';
 import type { CourseOption } from '../GameForm';
 import type { RecentCourse } from '@/lib/wizard/recentCourseCards';
@@ -28,7 +29,15 @@ const RECENT: RecentCourse[] = [
   { courseId: 'trondheim', seasonRounds: 1, lastPlayedDay: '2026-09-02' },
 ];
 
-function Harness({ recent = RECENT, initial = '' }: { recent?: RecentCourse[]; initial?: string }) {
+function Harness({
+  recent = RECENT,
+  initial = '',
+  holeChoice,
+}: {
+  recent?: RecentCourse[];
+  initial?: string;
+  holeChoice?: boolean;
+}) {
   const [courseId, setCourseId] = useState(initial);
   return (
     <RecentCoursePicker
@@ -37,6 +46,7 @@ function Harness({ recent = RECENT, initial = '' }: { recent?: RecentCourse[]; i
       courseId={courseId}
       onSelect={setCourseId}
       today={TODAY}
+      holeChoice={holeChoice}
     />
   );
 }
@@ -82,6 +92,22 @@ describe('RecentCoursePicker (#2448)', () => {
     expect(options()).toEqual(['Stiklestad GK']);
     fireEvent.change(search, { target: { value: 'Oslo' } });
     expect(screen.getByText('Ingen baner heter det')).toBeTruthy();
+  });
+
+  // #3198: with the hole choice the round can be the nine, so «played twice» is wrong.
+  it.each([
+    [false, 'Granåsen · 9 hull, spilles to ganger'],
+    [true, 'Granåsen · 9 hull'],
+  ])('a nine-hole course in the search, hole choice %s', (holeChoice, expected) => {
+    render(<Harness holeChoice={holeChoice} />);
+    fireEvent.focus(screen.getByTestId('course-search'));
+    expect(options()[1]).toBe(expected);
+  });
+
+  // The unit setup renders Norwegian only, so English is read from its messages.
+  it('the English words for the two', () => {
+    const { nineHoles, courseOptionNine } = enMessages.wizard.sections.basics;
+    expect([nineHoles, courseOptionNine]).toEqual(['9 holes', '{name} · 9 holes, played twice']);
   });
 
   it('a course from the search stands first as «Valgt», with the newest other beside it', () => {

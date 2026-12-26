@@ -480,6 +480,7 @@ describe('submitScorecardCore — levering for flighten (#2200)', () => {
       game_mode: 'stableford',
       hole_from: 1,
       hole_to: 18,
+      tournament_id: null,
       source_game_id: null,
     });
   });

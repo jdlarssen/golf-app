@@ -195,6 +195,103 @@ describe('publishGame', () => {
     });
   });
 
+  describe('«Hull» (#3198)', () => {
+    const match = draft({
+      gameMode: 'singles_matchplay',
+      holeChoice: 'back9',
+      players: [
+        { userId: ME, teeGender: 'M', teamNumber: 1 },
+        { userId: MATE, teeGender: 'D', teamNumber: 2 },
+      ],
+    });
+    const backNine = { hole_from: 10, hole_to: 18, hole_segment: 'back9' };
+    const EIGHTEEN = { data: { nine_holes: false }, error: null };
+
+    it('«Siste ni» på en bane med ni hull lagres som alle 18, som på nettet', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const insert = queryStub(GAME_ROW);
+      routeFrom({
+        formats: [queryStub({ data: { slug: 'singles_matchplay' }, error: null })],
+        courses: [queryStub({ data: { nine_holes: true }, error: null })],
+        games: [insert],
+        game_players: [queryStub(PLAYER_ROWS)],
+      });
+      expect(await publish(match)).toEqual({ ok: true, gameId: GAME_ID });
+      expect(stepArgs(insert, 'insert')[0]![0]).toMatchObject({ hole_from: 1, hole_to: 18, hole_segment: 'full' });
+    });
+
+    it.each([
+      ['en feil fra databasen', 'permission denied', 'db_game'],
+      ['en feil uten tekst', '', 'db_game'],
+      ['uten nett', 'TypeError: Network request failed', 'offline'],
+    ])('svarer ikke banen, lagres ingen runde: %s', async (_label, message, expected) => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const logged = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const lookup = queryStub({ data: null, error: { message } });
+      routeFrom({ courses: [lookup] });
+      expect(await publish(match)).toMatchObject({ ok: false, error: expected });
+      expect(stepArgs(lookup, 'retry')).toEqual([[false]]);
+      expect(logged).toHaveBeenCalled();
+    });
+
+    it('står ikke banen der lenger, svarer lagringen med feil', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const insert = queryStub({ data: null, error: { code: '23503', message: 'violates foreign key constraint' } });
+      routeFrom({
+        formats: [queryStub({ data: { slug: 'singles_matchplay' }, error: null })],
+        courses: [queryStub({ data: null, error: null })],
+        games: [insert],
+      });
+      expect(await publish(match)).toMatchObject({ ok: false, error: 'db_game' });
+      expect(stepArgs(insert, 'insert')[0]![0]).toMatchObject(backNine);
+    });
+
+    it('sideturneringen lagres med kategoriene som ikke teller over ni hull, slått av', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const insert = queryStub(GAME_ROW);
+      routeFrom({
+        formats: [queryStub({ data: { slug: 'singles_matchplay' }, error: null })],
+        courses: [queryStub(EIGHTEEN)],
+        games: [insert],
+        game_players: [queryStub(PLAYER_ROWS)],
+      });
+      await publish({ ...match, sideTournamentEnabled: true, sideLdCount: 1 });
+      const saved = stepArgs(insert, 'insert')[0]![0] as { side_disabled_categories: string[] };
+      expect(saved).toMatchObject({ side_tournament_enabled: true, side_ld_count: 1 });
+      expect(saved.side_disabled_categories).toContain('best_netto_18');
+      expect(saved.side_disabled_categories).not.toContain('longest_drive');
+    });
+
+    it('alle tre kolonnene lagres, også når et nytt forsøk er en UPDATE (triggeren i 0274 hjelper bare INSERT)', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const insert = queryStub({
+        data: null,
+        error: { message: 'duplicate key value violates unique constraint "games_pkey"', code: '23505' },
+      });
+      const update = queryStub(GAME_ROW);
+      routeFrom({
+        formats: [queryStub({ data: { slug: 'singles_matchplay' }, error: null })],
+        courses: [queryStub(EIGHTEEN)],
+        games: [insert, update],
+        game_players: [queryStub(PLAYER_ROWS), queryStub(PLAYER_ROWS)],
+      });
+      await createGame().publishGame(match, GAME_ID);
+      expect(stepArgs(insert, 'insert')[0]![0]).toMatchObject(backNine);
+      expect(stepArgs(update, 'update')[0]![0]).toMatchObject(backNine);
+    });
+
+    it('et sidehull runden ikke spiller, stopper publiseringen', async () => {
+      const { queryStub, routeFrom } = mocks();
+      routeFrom({
+        formats: [queryStub({ data: { slug: 'singles_matchplay' }, error: null })],
+        courses: [queryStub(EIGHTEEN)],
+      });
+      expect(
+        await publish({ ...match, sideTournamentEnabled: true, sideLdCount: 1, sideLdHoles: [4] }),
+      ).toEqual({ ok: false, error: 'bad_side_ld_holes' });
+    });
+  });
+
   describe('«Nå» og «Shotgun-start» (#3097 PR 4)', () => {
     const START_URL = `${BASE_URL}/api/games/${GAME_ID}/start`;
 

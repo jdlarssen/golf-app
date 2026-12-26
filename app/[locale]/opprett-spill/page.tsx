@@ -173,6 +173,9 @@ async function loadRevansjeContext(
     let_friends_skip_gate: extra.let_friends_skip_gate,
     // #2450: the rematch keeps «Minn gjengen på runden» as the organiser left it.
     evening_reminder: extra.evening_reminder,
+    // #3198: a rematch plays the holes the last one did.
+    hole_from: game.hole_from,
+    hole_to: game.hole_to,
   };
   // Audit 20.11 (0251): another organiser's guest does not follow into your
   // round. The roster picker leaves the same guests out, and the save refuses

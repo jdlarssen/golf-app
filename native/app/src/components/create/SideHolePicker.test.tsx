@@ -5,13 +5,14 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
+import { FULL_ROUND } from '../../../../../lib/scoring/holeSegment';
 import { withSlotHole } from '../../lib/wizardPayload';
 import { SideHoleRow, SideHoleSheet, type SideHoleSlot } from './SideHolePicker';
 
 jest.mock('react-native-safe-area-context', () => require('../../test/safeAreaMock').safeAreaMock());
 
 /** To plasser for nærmest pinnen, som SetupStep tegner dem. */
-function Harness({ initial = [] as (number | null)[] }) {
+function Harness({ initial = [] as (number | null)[], range = FULL_ROUND }) {
   const [holes, setHoles] = useState(initial);
   const [slot, setSlot] = useState<SideHoleSlot | null>(null);
   return (
@@ -28,6 +29,7 @@ function Harness({ initial = [] as (number | null)[] }) {
       ))}
       <SideHoleSheet
         slot={slot}
+        range={range}
         value={slot ? (holes[slot.position - 1] ?? null) : null}
         onPick={(hole) => slot && setHoles((prev) => withSlotHole(prev, slot.position, hole))}
         onClose={() => setSlot(null)}
@@ -57,6 +59,13 @@ describe('SideHolePicker', () => {
     expect(screen.getByTestId('create-side-ctp-hole-1-pick-7').props.accessibilityState).toEqual({ selected: true });
     await fireEvent.press(screen.getByTestId('create-side-ctp-hole-1-later'));
     expect(screen.queryByText('Hull 7')).toBeNull();
+  });
+
+  it('en match over siste ni viser bare hull 10 til 18 (#3198)', async () => {
+    await render(<Harness range={{ from: 10, to: 18 }} />);
+    await fireEvent.press(screen.getByTestId('create-side-ctp-hole-1'));
+    const picks = screen.getAllByTestId(/-pick-/).map((node) => node.props.testID.split('-').at(-1));
+    expect(picks).toEqual(['10', '11', '12', '13', '14', '15', '16', '17', '18']);
   });
 
   it('et hull den andre plassen har, flyttes i stedet for å gi to like', async () => {

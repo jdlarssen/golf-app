@@ -2,8 +2,8 @@
 // (`Sidekonk-oppsett` O1 på designlerretet, godkjent 15.11).
 //
 // Under antall-brikkene står én rad per plass i feltstil, med hullet til høyre
-// eller «Velg hull». Raden åpner et ark med hull 1–18 i et rutenett på 6 × 3 og
-// «Velg hull senere». Et trykk på et hull velger og lukker. Valget er frivillig:
+// eller «Velg hull». Raden åpner et ark med hullene runden spiller (#3198), seks per
+// rad, og «Velg hull senere». Et trykk på et hull velger og lukker. Valget er frivillig:
 // uten hull kårer arrangøren vinneren når runden er ferdig, som før.
 //
 // Arket er bygd som kåringsarket (`endGame/WinnerSheet.tsx`): hinne og ark er
@@ -22,10 +22,21 @@ import {
 } from '../../lib/createGameCopy';
 import { FONTS, fraunces, interLine, sheetScrim, TAP, useTheme } from '../../theme';
 import { ChevronIcon, LukkIcon } from '../icons/Icons';
+import type { HoleRange } from '../../../../../lib/scoring/holeSegment';
 
-/** Hullene en plass kan stå på (`games_side_holes_valid`: 1–18). */
-const HOLES = Array.from({ length: 18 }, (_, i) => i + 1);
-const ROWS = [HOLES.slice(0, 6), HOLES.slice(6, 12), HOLES.slice(12, 18)];
+const PER_ROW = 6;
+
+/**
+ * Hullene en plass kan stå på, seks per rad: hullene runden spiller. Den siste
+ * raden fylles med `null`, så hullene i den er like brede som de andre.
+ */
+function holeRows(range: HoleRange): (number | null)[][] {
+  const rows: (number | null)[][] = [];
+  for (let start = range.from; start <= range.to; start += PER_ROW) {
+    rows.push(Array.from({ length: PER_ROW }, (_, i) => (start + i <= range.to ? start + i : null)));
+  }
+  return rows;
+}
 
 /** Én plass under antall-brikkene: «Hull for nærmest pinnen 1 … Hull 7 ›». */
 export function SideHoleRow({
@@ -71,11 +82,14 @@ export interface SideHoleSlot {
 
 export function SideHoleSheet({
   slot,
+  range,
   value,
   onPick,
   onClose,
 }: {
   slot: SideHoleSlot | null;
+  /** Hullene runden spiller (#3198). */
+  range: HoleRange;
   /** Hullet plassen har nå. */
   value: number | null;
   /** Hullet som er valgt, eller `null` for «Velg hull senere». */
@@ -122,9 +136,10 @@ export function SideHoleSheet({
           </View>
           <Text style={[styles.intro, { color: colors.muted }]}>{sideHoleSheetIntro(slot.category)}</Text>
           <View style={styles.grid}>
-            {ROWS.map((row) => (
+            {holeRows(range).map((row) => (
               <View key={row[0]} style={styles.gridRow}>
-                {row.map((hole) => {
+                {row.map((hole, i) => {
+                  if (hole === null) return <View key={`tom-${i}`} style={styles.holeCell} />;
                   const selected = hole === value;
                   // The cell shares the row, not the button: Yoga counts the border
                   // in the flex basis, so a 2 pt border on the button made the chosen

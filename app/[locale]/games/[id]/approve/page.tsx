@@ -26,7 +26,7 @@ import {
   reviewScoresByHolder,
 } from '@/lib/games/scorecardReviewData';
 import { markReadOnVisit } from '@/lib/notifications/markRead';
-import { isHoleInRange } from '@/lib/games/holeScope';
+import { holeCountForRange, isHoleInRange } from '@/lib/games/holeScope';
 import { cardModeOf, sharesBallOnSomeHole } from '@/lib/scoring/modes/types';
 import { holeRangeForGame, type HoleRange } from '@/lib/scoring/holeSegment';
 import { localizeGameName } from '@/lib/games/autoGameName';
@@ -286,7 +286,7 @@ async function PendingApprovals({
               className="px-4 py-3 border-b border-border"
             >
               <summary className="tap-extend text-sm text-muted cursor-pointer hover:text-text transition-colors [--tap-extend:-12px_0]">
-                {t('showCard')}
+                {t('showCard', { holes: holeCountForRange(holeRange) })}
               </summary>
               <ScorecardTable
                 holes={holes}

@@ -177,6 +177,7 @@ export async function runDeliveryReminderSweepForGame(
       mode_config: game.mode_config,
       hole_from: game.hole_from,
       hole_to: game.hole_to,
+      tournament_id: game.tournament_id,
       source_game_id: game.source_game_id,
     },
     now,

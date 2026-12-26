@@ -23,6 +23,7 @@ import {
   parseClaimDistance,
   parseSideContestHole,
 } from './sideContest';
+import { FULL_ROUND } from '@/lib/scoring/holeSegment';
 import { MAX_FLIGHT_SIZE } from './flightScope';
 import { parseSideTournamentFromFormData } from './sideTournamentPayload';
 
@@ -101,15 +102,16 @@ describe('side contest bounds: 0237 ↔ sideContest.ts ↔ the form parser (trap
   it('the form parser accepts and refuses exactly at the hole bounds', () => {
     const accepted = parseSideTournamentFromFormData(
       form({ side_ld_hole_1: String(SIDE_CONTEST_HOLE_MIN), side_ctp_hole_1: String(SIDE_CONTEST_HOLE_MAX) }),
+      FULL_ROUND,
     );
     expect(accepted.ok && accepted.payload.ldHoles).toEqual([SIDE_CONTEST_HOLE_MIN, null]);
     expect(accepted.ok && accepted.payload.ctpHoles).toEqual([SIDE_CONTEST_HOLE_MAX, null]);
 
-    expect(parseSideTournamentFromFormData(form({ side_ld_hole_1: String(SIDE_CONTEST_HOLE_MIN - 1) }))).toEqual({
+    expect(parseSideTournamentFromFormData(form({ side_ld_hole_1: String(SIDE_CONTEST_HOLE_MIN - 1) }), FULL_ROUND)).toEqual({
       ok: false,
       errorCode: 'bad_side_ld_holes',
     });
-    expect(parseSideTournamentFromFormData(form({ side_ctp_hole_2: String(SIDE_CONTEST_HOLE_MAX + 1) }))).toEqual({
+    expect(parseSideTournamentFromFormData(form({ side_ctp_hole_2: String(SIDE_CONTEST_HOLE_MAX + 1) }), FULL_ROUND)).toEqual({
       ok: false,
       errorCode: 'bad_side_ctp_holes',
     });
@@ -130,6 +132,7 @@ describe('side contest bounds: 0237 ↔ sideContest.ts ↔ the form parser (trap
   it('the form parser never writes more slots than the CHECK allows', () => {
     const result = parseSideTournamentFromFormData(
       form({ side_ctp_hole_1: '3', side_ctp_hole_2: '7', side_ctp_hole_3: '12' }),
+      FULL_ROUND,
     );
     expect(result.ok && result.payload.ctpHoles?.length).toBeLessThanOrEqual(SIDE_CONTEST_SLOT_MAX);
   });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeSlotHoles, withSlotHole } from './sideSlotHoles';
+import { normalizeSlotHoles, slotHolesWithin, withSlotHole } from './sideSlotHoles';
 
 /**
  * Type A (#2283). The setup form's rule for the hole per side-contest slot: a
@@ -56,5 +56,17 @@ describe('normalizeSlotHoles', () => {
   it('a second slot on the same hole loses it, and slots past two are dropped', () => {
     expect(normalizeSlotHoles([9, 9])).toEqual([9, null]);
     expect(normalizeSlotHoles([3, 4, 5])).toEqual([3, 4]);
+  });
+});
+
+describe('slotHolesWithin (#3198)', () => {
+  it('a hole the round no longer plays goes back to «Velg hull senere»; the others stand', () => {
+    expect(slotHolesWithin([14, 7], { from: 1, to: 9 })).toEqual([null, 7]);
+    expect(slotHolesWithin([null, 7], { from: 10, to: 18 })).toEqual([null, null]);
+  });
+
+  it('gives the same array back when nothing changes, so a render never loops', () => {
+    const holes = [10, null];
+    expect(slotHolesWithin(holes, { from: 10, to: 18 })).toBe(holes);
   });
 });

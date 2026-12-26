@@ -241,3 +241,20 @@ describe('buildRevansjeInitialValues — mixed_round (#3209)', () => {
     expect(result.players?.map((p) => p.team_number)).toEqual(seats);
   });
 });
+
+describe('buildRevansjeInitialValues — hull (#3198)', () => {
+  const match = {
+    game_mode: 'singles_matchplay',
+    mode_config: { kind: 'singles_matchplay', team_size: 1, teams_count: 2 } as GameModeConfig,
+  } as const;
+
+  it('en match over siste ni gir en revansje over siste ni', () => {
+    const result = buildRevansjeInitialValues(baseGame({ ...match, hole_from: 10, hole_to: 18 }), [player()]);
+    expect(result.hole_rule).toEqual({ kind: 'choice', choice: 'back9' });
+  });
+
+  it('et strekk som ikke kan velges, følger ikke med', () => {
+    const result = buildRevansjeInitialValues(baseGame({ hole_from: 10, hole_to: 18 }), [player()]);
+    expect(result.hole_rule).toBeUndefined();
+  });
+});
