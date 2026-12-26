@@ -180,18 +180,16 @@ export async function notifyPlayersGameReopened(
 ): Promise<void> {
   if (players.length === 0) return;
 
-  const results = await Promise.allSettled(
-    players.map((p) =>
-      notify({
-        userId: p.user_id,
-        kind: 'game_reopened',
-        payload: {
-          game_id: game.id,
-          game_name: game.name,
-          actor_name: game.actorName,
-        },
-      }),
-    ),
+  const results = await allSettledInBatches(players, (p) =>
+    notify({
+      userId: p.user_id,
+      kind: 'game_reopened',
+      payload: {
+        game_id: game.id,
+        game_name: game.name,
+        actor_name: game.actorName,
+      },
+    }),
   );
 
   for (const r of results) {

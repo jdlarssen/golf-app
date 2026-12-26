@@ -3,9 +3,10 @@
  *
  * Runs `fn` over `items`, in order, with at most `batchSize` in flight. The next
  * item starts as soon as one settles, so a call that hangs keeps one slot and
- * holds nobody else back. The returned array is index-aligned with `items` — `result[i]` belongs to `items[i]` — so
- * callers can keep matching results against their own recipient list by
- * position, exactly as with a plain `Promise.allSettled(items.map(...))`.
+ * holds nobody else back. The returned array is index-aligned with `items`:
+ * `result[i]` belongs to `items[i]`, so callers can keep matching results
+ * against their own recipient list by position, exactly as with a plain
+ * `Promise.allSettled(items.map(...))`.
  *
  * Used by the best-effort notification fan-outs (#1544): a club-scale cup has
  * ~150 participants, and firing one DB insert plus one mail per participant in
