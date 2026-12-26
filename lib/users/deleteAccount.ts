@@ -117,7 +117,7 @@ export async function getDeleteBlockReason(
   const [games, cups, leagues, soleClubOwner] = await Promise.all([
     admin
       .from('games')
-      .select('id, status, tournament:tournaments(status)')
+      .select('id, status, source_game_id, tournament:tournaments(status)')
       .eq('created_by', userId)
       .in('status', ['active', 'scheduled']),
     admin
@@ -156,8 +156,25 @@ export async function getDeleteBlockReason(
   // #3041: en planlagt match i en avsluttet cup kan aldri startes, så den er
   // ikke noe arrangøren kan avslutte. Et spill i gang teller alltid. Ingen
   // `limit` på spørringen: matchen kunne ellers skjult en runde som teller.
-  const hasOpenGame = (games.data ?? []).some(
+  const openGames = (games.data ?? []).filter(
     (game) => game.status === 'active' || !finishedCupBlocksPlay(game.tournament?.status),
+  );
+  // Slettes cupen, står en match som aldri startet, igjen uten cup. Er runden
+  // den leser, ferdig, kan bare en administrator fjerne matchen.
+  const sourceIds = [
+    ...new Set(openGames.flatMap((g) => (g.status === 'scheduled' && g.source_game_id ? [g.source_game_id] : []))),
+  ];
+  const finishedRounds = new Set<string>();
+  if (sourceIds.length > 0) {
+    const { data: rounds, error } = await admin.from('games').select('id, status').in('id', sourceIds);
+    if (error) {
+      console.error('[getDeleteBlockReason] rundene matchene leser, kunne ikke leses — blokkerer', { userId, error });
+      return 'check_failed';
+    }
+    for (const round of rounds) if (round.status === 'finished') finishedRounds.add(round.id);
+  }
+  const hasOpenGame = openGames.some(
+    (game) => game.status === 'active' || !finishedRounds.has(game.source_game_id ?? ''),
   );
   const organisesSomethingOpen =
     hasOpenGame ||

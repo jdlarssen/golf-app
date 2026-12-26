@@ -4,7 +4,7 @@
  * revieweren ser kjernen i appen uten å sette opp noe selv.
  *
  *   REVIEW_ACCOUNT_EMAIL=… REVIEW_ACCOUNT_PASSWORD=… \
- *     node scripts/provision-review-account.mjs [--env staging|prod] [--store apple|google] [--rotate-password]
+ *     node scripts/provision-review-account.mjs [--env staging|prod] [--store apple|google] [--rotate-password] [--vis]
  *
  * Default er staging. `--env prod` må skrives eksplisitt, og skriptet printer
  * hvilken Supabase-URL det skriver til FØR første skriv.
@@ -28,6 +28,8 @@
  * vilkårs-svar og lager vennskapet på nytt, så neste reviewer møter
  * vilkårsspørsmålet og kan blokkere ham.
  *
+ * #3041: sletter også det kontoen har laget selv, og stopper før første skriv hvis andre
+ * er med (review-account-cleanup.mjs). `--vis` viser lista og endrer ingenting.
  * Kontoen og passordet ligger ALDRI i repoet: begge leses fra prosess-env, og
  * passordet skrives aldri til logg. Se docs/native/app-store-review-konto.md.
  *
@@ -49,6 +51,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
+import { cleanupLines, deleteOwned, isUnclaimedGuest, loadCleanup, NO_ACCOUNT, ok, turnOffRareShots } from './review-account-cleanup.mjs';
 
 const PROD_ENV = '.env.local';
 const STAGING_ENV = '.env.staging.local';
@@ -273,16 +276,6 @@ function client(env, label) {
   return createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-}
-
-/** Kaster på enhver PostgREST-feil, så en halv provisjonering aldri ser ut som suksess. */
-function ok(label, { data, error }) {
-  if (error) {
-    throw new Error(
-      `${label}: ${error.message}${error.details ? ` — ${error.details}` : ''}`,
-    );
-  }
-  return data ?? [];
 }
 
 /**
@@ -614,6 +607,7 @@ async function main() {
   let target = 'staging';
   let storeName = 'apple';
   let rotatePassword = false;
+  let showOnly = false;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--env') {
       target = args[i + 1];
@@ -627,9 +621,11 @@ async function main() {
       storeName = args[i].slice('--store='.length);
     } else if (args[i] === '--rotate-password') {
       rotatePassword = true;
+    } else if (args[i] === '--vis') {
+      showOnly = true;
     } else {
       throw new Error(
-        `Ukjent argument: ${args[i]} (bruk --env staging|prod, --store apple|google og eventuelt --rotate-password)`,
+        `Ukjent argument: ${args[i]} (bruk --env staging|prod, --store apple|google og eventuelt --rotate-password eller --vis)`,
       );
     }
   }
@@ -643,13 +639,13 @@ async function main() {
 
   const email = (process.env[store.emailVar] ?? '').trim().toLowerCase();
   const password = process.env[store.passwordVar] ?? '';
-  if (!email || !password) {
+  if (!email || (!password && !showOnly)) {
     throw new Error(
       `${store.emailVar} og ${store.passwordVar} må settes i miljøet.\n` +
         `  ${store.emailVar}=… ${store.passwordVar}=… node scripts/provision-review-account.mjs --store ${storeName}`,
     );
   }
-  assertStrongPassword(password, store.passwordVar);
+  if (!showOnly) assertStrongPassword(password, store.passwordVar);
   // To butikker, to kontoer: samme adresse ville rotert den andre butikkens
   // passord og slått sammen to vurderinger som kan gå samtidig.
   const otherStore = storeName === 'apple' ? STORES.google : STORES.apple;
@@ -680,7 +676,7 @@ async function main() {
 
   console.log(`Miljø:        ${target}  (${envFile})`);
   console.log(`Butikk:       ${storeName}  (demo-rundene «${store.demoGameName}» og «${store.scrambleGameName}», ligaen «${store.leagueName}»)`);
-  console.log(`Skriver til:  ${env.NEXT_PUBLIC_SUPABASE_URL}`);
+  console.log(`${showOnly ? 'Leser fra:   ' : 'Skriver til: '} ${env.NEXT_PUBLIC_SUPABASE_URL}`);
   console.log(`Konto:        ${maskEmail(email)}`);
 
   // Arrangøren løses FØR første skriv — mangler den, skal ingenting være
@@ -688,13 +684,29 @@ async function main() {
   const organizer = await resolveOrganizer(db, store);
   const organizerLabel = `${organizer.name ?? '(uten navn)'} <${maskEmail(organizer.email)}>`;
   console.log(`Arrangør:     ${organizerLabel}  [${organizer.source}]`);
-  if (target === 'prod') {
+  if (target === 'prod' && !showOnly) {
     console.log('⚠️  PRODUKSJON — dette skriver til den ekte databasen.');
   }
   console.log('');
 
-  // ------------------------------------------------------- 1. auth-brukeren
+  // ------- 0. det kontrolløren har laget selv (#3041), lest før første skriv
   let reviewUserId = await findAuthUserId(db, email);
+  const cleanup = await loadCleanup(db, {
+    reviewUserId: reviewUserId ?? NO_ACCOUNT,
+    demoPlayerId: await findAuthUserId(db, store.demoPlayerEmail),
+    organizerId: organizer.id,
+    demoNames: [store.demoGameName, store.scrambleGameName, store.leagueName],
+  });
+  if (!reviewUserId) console.log('0. Kontoen finnes ikke. Den er ny, eller den er slettet.');
+  for (const line of cleanupLines(cleanup)) console.log(`0. ${line}`);
+  if (showOnly) return;
+  if (cleanup.plan.stops.length) throw new Error('Stoppet før noe ble skrevet. Se «Står det STOPP?» i docs/native/app-store-review-konto.md.');
+  if (reviewUserId) {
+    await deleteOwned(db, cleanup.plan, reviewUserId);
+    console.log('0. Det kontrolløren laget selv, er slettet.');
+  }
+
+  // ------------------------------------------------------- 1. auth-brukeren
   let created = false;
   if (reviewUserId) {
     const { error } = await db.auth.admin.updateUserById(
@@ -731,6 +743,7 @@ async function main() {
     reviewUserId,
     {
       name: REVIEW_USER_NAME,
+      nickname: null,
       hcp_index: REVIEW_HCP_INDEX,
       handicap_updated_at: stamp,
       profile_completed_at: stamp,
@@ -785,6 +798,8 @@ async function main() {
   const demoPlayerId = await ensureDemoPlayer(db, store);
   const friendship = await ensureFriendship(db, reviewUserId, demoPlayerId);
   console.log(`2e. Demo-spilleren ${DEMO_PLAYER.name} er klar; vennskapet ${friendship}.`);
+  await turnOffRareShots(db, [reviewUserId, demoPlayerId]);
+  console.log('2f. «Del sjeldne slag med alle» er av.');
 
   // ----------------------------------------------------------- 3–5. rundene
   // Hver butikk får to runder (#2561): stableford og scramble. Hver runde har
@@ -799,8 +814,8 @@ async function main() {
     const teamOf = (key) => (round.teams ? round.teams[key] : null);
     console.log(`── Runde: ${round.name} ──`);
     // -------------------------------------------------------- 3. demo-spillet
-    // Oppslag på NAVN, ikke på creator: arrangøren kan ha blitt flyttet (og et
-    // spill fra før #1909 står fortsatt på review-kontoen). Nyeste vinner.
+    // Oppslag på NAVN, ikke på creator, så gården under kan si fra om et fremmed
+    // spill. Det som sto på review-kontoen, er slettet i steg 0. Nyeste vinner.
     const existingGames = ok(
       'les games',
       await db
@@ -817,40 +832,17 @@ async function main() {
       // eneste som peker ut spillet, og «Demo Round — Tørny» er ikke reservert:
       // en ekte bruker kan kalle runden sin det samme. Steg 4-5 under sletter
       // alle scores og feier rosteret, så et feiltreff er uopprettelig. Vi
-      // godtar derfor bare et spill som ALT tilhører review-kontoen eller
-      // arrangøren — alt annet stopper med en melding som ber om opprydding for
-      // hånd, i stedet for å skrive blindt.
-      if (
-        game.created_by !== organizer.id &&
-        game.created_by !== reviewUserId
-      ) {
+      // godtar derfor bare et spill arrangøren eier — alt annet stopper med en
+      // melding som ber om opprydding for hånd, i stedet for å skrive blindt.
+      if (game.created_by !== organizer.id) {
         throw new Error(
-          `Fant et spill som heter «${round.name}» (${game.id}), men det eies ` +
-            `verken av review-kontoen eller arrangøren. Skriptet rører det ikke — ` +
-            `det ville slettet scorene og rosteret til noen andre. Sjekk spillet i ` +
+          `Fant en runde som heter «${round.name}» (${game.id}), men den eies ` +
+            `ikke av arrangøren. Skriptet rører den ikke — ` +
+            `det ville slettet scorene og rosteret til noen andre. Sjekk runden i ` +
             `databasen og rydd opp for hånd, eller gi demo-spillet et annet navn.`,
         );
       }
       console.log(`3. Demo-spillet fantes (${game.id}).`);
-      if (game.created_by !== organizer.id) {
-        // PostgREST svarer error == null på en update som ikke traff noe
-        // (AGENTS.md trap 2) — radtellingen er det eneste ekte suksess-signalet.
-        const reparented = ok(
-          'flytt demo-spillet til arrangøren',
-          await db
-            .from('games')
-            .update({ created_by: organizer.id })
-            .eq('id', game.id)
-            .select('id'),
-        );
-        if (reparented.length !== 1) {
-          throw new Error(
-            `flytt demo-spillet til arrangøren: traff ${reparented.length} rader, forventet 1`,
-          );
-        }
-        game.created_by = organizer.id;
-        console.log(`   Arrangør flyttet til ${organizerLabel}.`);
-      }
 
       // Formatoppsettet repareres på gjenkjøring (#1976). Runden i prod ble
       // opprettet med `mode_config: {}` av en eldre versjon av dette skriptet,
@@ -971,9 +963,10 @@ async function main() {
     if (rosterIds.length > 0) {
       const users = ok(
         'les roster-profiler',
-        await db.from('users').select('id, name').in('id', rosterIds),
+        await db.from('users').select('id, name, is_guest, email').in('id', rosterIds),
       );
-      for (const u of users) rosterNames.set(u.name, u.id);
+      // En gjest som har fått resultatet på sin egen adresse, er ikke demo-gjesten lenger.
+      for (const u of users.filter(isUnclaimedGuest)) rosterNames.set(u.name, u.id);
     }
 
     // Rydd alt som ikke er review-kontoen eller en av de tre gjestene. Har en
@@ -1278,10 +1271,10 @@ async function main() {
   );
   let league = existingLeagues[0] ?? null;
   if (league) {
-    if (league.created_by !== organizer.id && league.created_by !== reviewUserId) {
+    if (league.created_by !== organizer.id) {
       throw new Error(
         `Fant en liga som heter «${store.leagueName}» (${league.id}), men den eies ` +
-          `verken av review-kontoen eller arrangøren. Skriptet rører den ikke — ` +
+          `ikke av arrangøren. Skriptet rører den ikke — ` +
           `det ville slettet flightene og medlemmene til noen andre. Sjekk ligaen i ` +
           `databasen og rydd opp for hånd, eller gi demo-ligaen et annet navn.`,
       );

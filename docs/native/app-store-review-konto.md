@@ -181,9 +181,10 @@ nøkkelringen. Bytt det der først, og lim det nye inn i butikken etterpå (steg
 konto som finnes fra før, gir «✅ Allerede provisjonert — resatt til frisk demo.»)
 og så en `Liga`-linje og to blokker, én per runde, hver med `Spill` og `Kortnavn`:
 stableford-runden har `Spillere: 5, scores: 27` (med demo-spilleren Sam Parker), og
-scramble-runden har `Spillere: 4, scores: 9, utslag: 9`. Før rundene står linjene
-`2c` (blokkeringer slettet), `2d` (vilkårs-svaret) og `2e` (demo-spilleren og
-vennskapet). Til slutt kommer `Arrangør` og `Innlogging`.
+scramble-runden har `Spillere: 4, scores: 9, utslag: 9`. Først står linjene `0.` (det
+kontrolløren har laget selv). Før rundene står linjene
+`2c` (blokkeringer slettet), `2d` (vilkårs-svaret), `2e` (demo-spilleren og
+vennskapet) og `2f` («Del sjeldne slag med alle»). Til slutt kommer `Arrangør` og `Innlogging`.
 E-postadressene står maskert i utskriften (bare domenet). Linja `Butikk:`
 øverst viser hvilken butikk og hvilke demo-runder kjøringen gjelder. Feiler noe,
 stopper skriptet med «❌» og en forklaring. En ny runde lages som «draft» og
@@ -232,6 +233,33 @@ som arrangør av demo-rundene, ikke review-kontoen — den er bare deltaker. Pri
 er at demo-rundene ligger blant dine egne runder i appen. Det er en avtalt
 kostnad, ikke en feil.
 
+**Les lista først (#3041).** Mot den ekte databasen trenger du to ja fra eieren. `--vis`
+bruker også opp en godkjenning. Hver godkjenning gjelder én kommando i 10 minutter.
+
+1. Be eieren om ja til å lese lista.
+2. Kjør kommandoen under med `--vis` bakerst. Den endrer ingenting.
+3. Vis eieren lista.
+4. Be om et nytt ja til selve kjøringen.
+5. Kjør kommandoen uten `--vis`.
+
+Lista viser rundene, cupene og ligaene kontrolløren har laget, banene kontoen har svart
+på posisjonsspørsmålet for, og om «Del sjeldne slag med alle» er på.
+
+**Står det `STOPP`?** Da endrer heller ikke den vanlige kjøringen noe. Ikke slett rader
+i databasen, og ikke ta spilleren ut av runden. `STOPP` kommer når andre er med eller
+invitert, også når de har trukket seg. Det kommer også når en annen har laget raden, og
+når runden hører til en cup eller liga kontrolløren ikke eier.
+
+1. Vis eieren id-en, navnet og grunnen.
+2. Har en ekte spiller ført slag, avgjør eieren hva som skal skje.
+3. Ellers sletter eieren runden, cupen eller ligaen på nettsiden som admin. En planlagt
+   runde blir avlyst, og spillerne får beskjed.
+4. Kjør `--vis` på nytt.
+
+**Står det at en liste har 1000 rader eller flere, eller at nettet falt ut?** Stopper
+den mens lista leses, er ingenting endret. Kjør på nytt. Kommer det igjen om 1000 rader,
+si fra til eieren.
+
 Kjør samme kommando som i steg 3 på nytt, for den butikken det gjelder: Apple-kontoen
 **før hver innsending til Apple, og etter hver review der kontoen kan ha blitt
 slettet**. Google-kontoen **før det lukkede sporet og produksjonen sendes til
@@ -257,11 +285,15 @@ har fem admin-kontoer og trengte den 28.11 (#3019).
 ligarunden kan spilles. Kjør skriptet på nytt når kontoen er slettet eller brukt opp, også mens
 statusen er «In Review».
 
-Kjøringen rydder opp etter alt revieweren kan ha gjort:
+Kjøringen rydder opp etter dette:
 
 - **Slettet kontoen?** Adressen blir frigitt når kontoen anonymiseres, så
   kjøringen lager kontoen på nytt med samme adresse og passordet fra nøkkelringen,
   altså det som står i butikken.
+  Det den slettede kontoen laget, ryddes ikke: avsluttede runder, cuper og ligaer blir
+  stående. Posisjonssvaret er borte, så `--vis` kan ikke si om en bane er flyttet. Sjekk
+  det med
+  `select id, name, lat, lng, position_checked_at from courses where position_source = 'players' and position_checked_at >= '<dagen vurderingen startet>'`.
 - **Står det en «Slettet bruker» igjen i en runde?** Den raden fjernes. Etterpå er
   rosteret i scramble-runden nøyaktig fire: review-kontoen, Emma, Jonas og Nora.
   Stableford-runden har i tillegg demo-spilleren Sam Parker, så rosteret der er fem.
@@ -271,8 +303,21 @@ Kjøringen rydder opp etter alt revieweren kan ha gjort:
   (runde 1 åpen i 90 dager, runde 2 etter) og medlemmene er igjen review-kontoen,
   Emma, Jonas og Nora. Skriptet stempler rundevarslene som sendt, så cronen ikke
   pusher til review-kontoen.
-- **Rundene står på feil person?** De flyttes til arrangøren. Det gjelder også
-  gamle demo-runder som fortsatt står på review-kontoen. Står scramble-runden på
+  Er en ekte person med i en flight, blir det `STOPP`, også når kontoen som startet den,
+  er slettet.
+- **Sendt resultatet til en gjest (#3041)?** Da tilhører gjesten en ekte person. Skriptet
+  bruker ikke gjesten igjen, men lager en ny med samme navn. Den gamle plassen i
+  demo-rundene og demo-ligaen fjernes.
+- **Laget egne runder, cuper eller ligaer (#3041)?** De slettes. En åpen runde, cup eller
+  liga ville ellers sperret «Slett konto» for neste reviewer. Demo-rundene og
+  demo-ligaen røres ikke her, for arrangøren eier dem. En runde kontrolløren selv har
+  gitt et demo-navn, slettes som de andre.
+- **Svart «Ja, bruk posisjonen» på en bane (#3041)?** Svaret slettes. Har det kanskje
+  flyttet banen, sier lista hvilken bane det er. Skriptet retter ikke stedet selv.
+- **«Del sjeldne slag med alle» (#3041)** slås av for kontoen og Sam Parker ved hver
+  kjøring. Ellers ville 1 slag på et hull gitt alle brukere varsel om hole-in-one.
+- **Står en gammel demo-runde på review-kontoen?** Den slettes, og kjøringen lager en ny
+  som arrangøren eier. Står scramble-runden på
   en annen bane enn stableford-runden, flyttes den til samme bane.
 - **Svart på spørsmålet om AI-tekster?** Svaret slettes, så neste reviewer får
   spørsmålet når hen logger inn. På en telefon der appen alt har sett et svar,
@@ -281,8 +326,13 @@ Kjøringen rydder opp etter alt revieweren kan ha gjort:
   review-kontoens blokkeringer slettes, så neste reviewer møter «Før første
   utslag» og kan blokkere Sam Parker igjen. Vennskapet med ham lages på nytt,
   fordi en blokkering fjerner det. Rapportene står: de har gått til admin på
-  e-post, og du merker dem som behandlet på admin-sida «Rapporter». Samme
-  forbehold om telefonen som for AI-svaret gjelder vilkårene.
+  e-post, og du merker dem som behandlet på admin-sida «Rapporter».
+  Unntaket er en rapport på en runde kontrolløren laget selv. Den slettes sammen med
+  runden. Samme forbehold om telefonen som for AI-svaret gjelder vilkårene.
+- **Dette blir liggende:** baner og baneforslag kontrolløren har lagt inn, klubber,
+  venner utenom Sam Parker, gjester kontrolløren har laget, varsler om slettede cuper og
+  ligaer, og plassen i runder, cuper og ligaer andre har laget. Nettsiden kan vise en
+  slettet runde i opptil 15 minutter.
 
 Den begynner med «✅ Allerede provisjonert — resatt til frisk demo.» og slutter med en
 `Arrangør`-linje som viser hvem rundene står på. Les den linja — det er den som
