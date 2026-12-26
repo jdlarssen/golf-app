@@ -89,9 +89,9 @@ export function describeDeleteBlock(reason: DeleteBlockReason): string {
       return 'Admin-kontoen kan ikke slettes herfra.';
     // Appens egen tekst (#3041), ikke `profile.deleteAccount.blockedBanner`:
     // i appen må den si hvor hver ting avsluttes. En runde som ikke har
-    // startet, har bare «Start runden nå» her og slettes på nettsiden.
+    // startet, har bare «Start runden nå» her og avlyses på nettsiden.
     case 'active_engagements':
-      return 'Du arrangerer noe som ikke er avsluttet ennå. Avslutt runder og cuper i appen, og ligaer på nettsiden. En runde som ikke har startet, kan du slette på nettsiden, eller starte og avslutte i appen. Etterpå kan du slette kontoen.';
+      return 'Du arrangerer noe som ikke er avsluttet ennå. Avslutt runder og cuper i appen, og ligaer på nettsiden. En runde som ikke har startet, kan du avlyse på nettsiden, eller starte og avslutte i appen. Etterpå kan du slette kontoen.';
     // = profile.deleteAccount.soleClubOwnerBanner (#1910)
     case 'sole_club_owner':
       return 'Du er eneste eier av en klubb som har andre medlemmer. Gjør et annet medlem til eier på klubbsiden. Etterpå kan du slette kontoen.';
