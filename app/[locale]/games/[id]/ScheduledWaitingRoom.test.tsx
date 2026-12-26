@@ -65,4 +65,25 @@ describe('ScheduledWaitingRoom', () => {
     expect(screen.getByTestId('waiting-room-own-tee-off').textContent).toContain('09:10');
     expect(screen.getByTestId('waiting-room-countdown-body')).toBeInTheDocument();
   });
+
+  it('«Din» follows the flight the organiser moved the player to', () => {
+    const view = (current: number) => (
+      <ScheduledWaitingRoom
+        gameId="game-1"
+        teeOffAt={new Date(Date.now() + 60 * 60_000).toISOString()}
+        flightOptions={[1, 2].map((flightNumber) => ({ flightNumber, memberCount: 1, memberNames: [] }))}
+        currentFlightNumber={current}
+      />
+    );
+    const flights = () =>
+      screen
+        .getAllByRole<HTMLButtonElement>('button')
+        .map((b) => ({ mine: b.textContent?.includes('Din') ?? false, locked: b.disabled }));
+    const { rerender } = render(view(1));
+    rerender(view(2));
+    expect(flights()).toEqual([
+      { mine: false, locked: false },
+      { mine: true, locked: true },
+    ]);
+  });
 });
