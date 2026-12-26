@@ -138,6 +138,18 @@ describe('SurveyForm', () => {
     expect(screen.getByRole('textbox')).toHaveValue('Tabellen');
   });
 
+  it('drawn again for another player, without a reload: none of the answers follow', () => {
+    const { rerender } = render(<Form />);
+    goToQuestion(2);
+    write('Tabellen');
+    rerender(<Form playerId="spiller-2" />);
+    expect(status()[0]).toBe('Spørsmål 1 av 12');
+    expect(screen.getByRole('radio', { name: '4' })).not.toBeChecked();
+    pick('2');
+    forward();
+    expect(screen.getByRole('textbox')).toHaveValue('');
+  });
+
   it('back from the sign-in, with no question behind it, «Tilbake» still finds the one before', async () => {
     window.sessionStorage.setItem(`torny:league-survey:${LEAGUE}:${PLAYER}`, '{"league_satisfaction":4}');
     window.history.replaceState(null, '', '?sporsmal=12');

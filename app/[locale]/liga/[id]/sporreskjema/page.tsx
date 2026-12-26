@@ -64,7 +64,9 @@ export default async function LeagueSurveyPage({
     after(() => markSurveyVisited(admin, userId, leagueId));
     return (
       <AppShell>
+        {/* Next keeps the state of a page one has left. The key: never for another player. */}
         <SurveyForm
+          key={userId}
           leagueId={leagueId}
           leagueName={survey.leagueName}
           playerId={userId}
