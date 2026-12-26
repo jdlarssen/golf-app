@@ -7,9 +7,7 @@ import type { BundlePlayer } from '../data/gameBundle';
 import { displayName, formatNameList } from './display';
 
 export const HOLES_LEFT_NOTE =
-  'Slag kan ligge på telefonen deres. Be dem åpne Tørny med nett først.';
-
-const TWO_CARDS = 'En ligarunde må ha minst to leverte kort.';
+  'Slagene kan ligge på en telefon uten nett. Be den som førte, åpne Tørny med nett først.';
 
 /** «13 av 18 hull ført» foran radens egen tekst. Uten tall står raden som før. */
 export function withHoles(text: string, holes: HoleCounts | null, userId: string): string {
@@ -39,13 +37,13 @@ export function leagueFinishLines(
   const lines: string[] = [];
   if (missing) {
     const whom = notDelivered.length === 1 ? missing : 'dem';
-    lines.push(`${missing} har ikke levert. Da teller ikke runden for ${whom} i ligaen.`);
+    lines.push(`${missing} har ikke levert, så runden teller ikke for ${whom} i ligaen.`);
   }
   if (alone) {
     lines.push(
       missing
-        ? `Da teller runden heller ikke for ${alone}. ${TWO_CARDS}`
-        : `Runden teller ikke for ${alone} i ligaen. ${TWO_CARDS}`,
+        ? `Den teller heller ikke for ${alone}, for en ligarunde må ha minst to leverte kort.`
+        : `Runden teller ikke for ${alone} i ligaen. En ligarunde må ha minst to leverte kort.`,
     );
   }
   return lines.length > 0 ? lines.join(' ') : null;

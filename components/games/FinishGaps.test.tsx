@@ -44,7 +44,7 @@ describe('how many holes a player without a card has entered', () => {
     await both();
     expect(screen.getByTestId('holes-filled-even')).toHaveTextContent('13 av 18 hull ført');
     expect(screen.getByTestId('holes-left')).toHaveTextContent(
-      'Slag kan ligge på telefonen deres. Be dem åpne Tørny med nett først.',
+      'Slagene kan ligge på en telefon uten nett. Be den som førte, åpne Tørny med nett først.',
     );
   });
 
@@ -55,6 +55,12 @@ describe('how many holes a player without a card has entered', () => {
     expect(screen.queryByTestId('holes-left')).toBeNull();
   });
 
+  it('shows no number when the answer has none', async () => {
+    preview.mockResolvedValue({ ok: true } as Preview);
+    const { container } = await both();
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it('shows no number when the read fails, never «0 av 18»', async () => {
     preview.mockRejectedValue(new Error('read failed'));
     const { container } = await both();
@@ -63,13 +69,14 @@ describe('how many holes a player without a card has entered', () => {
 });
 
 describe('a league flight', () => {
-  const note = async (players: ReturnType<typeof row>[]) =>
+  const note = async (players: ReturnType<typeof row>[], allowWd?: boolean) =>
     render(
       <>
         {await LeagueFinishNote({
           gameId: 'g',
           players,
           nameOf: (p: ReturnType<typeof row>) => p.name,
+          allowWd,
           children: <p>teller fortsatt</p>,
         })}
       </>,
@@ -79,8 +86,8 @@ describe('a league flight', () => {
     league(false);
     const { container } = await note([row('Jon', AT), row('Even', null)]);
     expect(container).toHaveTextContent(
-      'Even har ikke levert. Da teller ikke runden for Even i ligaen. ' +
-        'Da teller runden heller ikke for Jon. En ligarunde må ha minst to leverte kort.',
+      'Even har ikke levert, så runden teller ikke for Even i ligaen. ' +
+        'Den teller heller ikke for Jon, for en ligarunde må ha minst to leverte kort.',
     );
     expect(container).not.toHaveTextContent('teller fortsatt');
   });
@@ -88,15 +95,26 @@ describe('a league flight', () => {
   it('two delivered cards: only the one without a card is named', async () => {
     league(false);
     const { container } = await note([row('Jon', AT), row('Kari', AT), row('Even', null)]);
-    expect(container).toHaveTextContent('Da teller ikke runden for Even i ligaen.');
+    expect(container).toHaveTextContent('så runden teller ikke for Even i ligaen.');
     expect(container).not.toHaveTextContent('Jon');
+  });
+
+  it('still says what the tick does, where there is one', async () => {
+    league(false);
+    const ticks = await note([row('Jon', AT), row('Even', null)], true);
+    expect(ticks.container).toHaveTextContent('Spillere med hake markeres som Trukket.');
+    expect(ticks.container).toHaveTextContent('låses runden');
+    ticks.unmount();
+    const none = await note([row('Jon', AT), row('Even', null)], false);
+    expect(none.container).not.toHaveTextContent('hake');
+    expect(none.container).toHaveTextContent('låses runden');
   });
 
   it('two without a card are «dem»', async () => {
     league(true);
     const { container } = await note([row('Even', null), row('Tuva', null)]);
     expect(container).toHaveTextContent(
-      'Even og Tuva har ikke levert. Da teller ikke runden for dem i ligaen.',
+      'Even og Tuva har ikke levert, så runden teller ikke for dem i ligaen.',
     );
   });
 

@@ -51,6 +51,7 @@ import { HOLES_LEFT_NOTE } from '../lib/finishGapsCopy';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import type { ScreenProps } from '../navigation';
 import { withdrawSelf } from '../data/withdrawSelf';
+import { fireForeground } from '../test/syncTriggersMock';
 import { mockQueueState, queuedStroke, resetQueue } from '../test/queueGateMock';
 import { EndGame } from './EndGame';
 
@@ -154,6 +155,7 @@ jest.mock('../data/remind', () => ({
   })),
   sendReminder: jest.fn(async () => ({ ok: true, reminded: 1 })),
 }));
+jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 jest.mock('../data/playerActions', () => ({
   approveScorecard: jest.fn(async () => ({ ok: true, alreadyDone: false })),
 }));
@@ -759,6 +761,42 @@ describe('EndGame', () => {
     expect(screen.getByTestId('end-game-holes-left')).toHaveTextContent(HOLES_LEFT_NOTE);
   });
 
+  it('sier ikke «har ikke ført alle hullene» når hulltallene står på radene', async () => {
+    setMissing(2);
+    (fetchReminderPreview as jest.Mock).mockResolvedValue({
+      ok: true,
+      targets: 0,
+      unremindable: { unfinished: 1, guests: 1, splitDay: 0 },
+      lastRemindedAt: null,
+      holes: { total: 18, byUser: { [MATE]: 13 } },
+    });
+    await renderScreen();
+    await waitFor(() =>
+      expect(screen.getByTestId('end-game-reminder-note')).toHaveTextContent(
+        unremindableNotes({ unfinished: 0, guests: 1, splitDay: 0 }).join(' '),
+      ),
+    );
+  });
+
+  it('henter hulltallene på nytt når appen kommer tilbake', async () => {
+    setBundle([player({ userId: mockMe, submittedAt: AT }), player({ userId: MATE })]);
+    const answer = (filled: number) => ({
+      ok: true,
+      targets: 0,
+      unremindable: null,
+      lastRemindedAt: null,
+      holes: { total: 18, byUser: { [MATE]: filled } },
+    });
+    (fetchReminderPreview as jest.Mock).mockResolvedValue(answer(13));
+    await renderScreen();
+    await waitFor(() => expect(screen.getByText(/^13 av 18 hull ført · /)).toBeTruthy());
+
+    (fetchReminderPreview as jest.Mock).mockResolvedValue(answer(18));
+    await act(async () => fireForeground());
+    await waitFor(() => expect(screen.getByText(/^18 av 18 hull ført · /)).toBeTruthy());
+    expect(screen.queryByTestId('end-game-holes-left')).toBeNull();
+  });
+
   it('viser ingen tall når lesingen feilet', async () => {
     setBundle([player({ userId: mockMe, submittedAt: AT }), player({ userId: MATE })]);
     (fetchReminderPreview as jest.Mock).mockResolvedValue({ ok: false, reason: 'remind_failed' });
@@ -775,7 +813,7 @@ describe('EndGame', () => {
     await renderScreen();
     await waitFor(() =>
       expect(screen.getByTestId('end-game-league-note')).toHaveTextContent(
-        /Da teller ikke runden for Makker Makkersen i ligaen\. Da teller runden heller ikke for Meg Selv\./,
+        /så runden teller ikke for Makker Makkersen i ligaen\. Den teller heller ikke for Meg Selv,/,
       ),
     );
     expect(screen.queryByText(/teller fortsatt/)).toBeNull();

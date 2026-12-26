@@ -14,7 +14,7 @@ import { readLeagueFlight } from '@/lib/league/leagueFlight';
 async function holeCounts(gameId: string): Promise<HoleCounts | null> {
   try {
     const preview = await previewReminder(gameId);
-    return preview.ok ? preview.holes : null;
+    return preview.ok ? (preview.holes ?? null) : null;
   } catch (err) {
     console.error('[FinishGaps] hole counts failed', err);
     return null;
@@ -48,8 +48,8 @@ export async function HolesLeftNote({ gameId }: { gameId: string }) {
 
 /**
  * In a league flight: who the round will not count for, in place of `children`
- * (the usual text, which promises that the scores still count). Everywhere
- * else, and when every card counts, `children` as they are.
+ * (the usual text, which promises that the scores still count). With `allowWd`
+ * it also keeps what that text says about the tick and the lock. Everywhere else, and when every card counts, `children` as they are.
  */
 export async function LeagueFinishNote<
   P extends { withdrawn_at: string | null; submitted_at: string | null; approved_at: string | null },
@@ -57,11 +57,14 @@ export async function LeagueFinishNote<
   gameId,
   players,
   nameOf,
+  allowWd,
   children = null,
 }: {
   gameId: string;
   players: readonly P[];
   nameOf: (player: P) => string;
+  /** On the pages with a list of the missing: whether the rows have a tick. */
+  allowWd?: boolean;
   children?: ReactNode;
 }) {
   const flight = await readLeagueFlight(gameId);
@@ -83,8 +86,15 @@ export async function LeagueFinishNote<
     );
   }
   return (
-    <p className="text-sm text-text" data-testid="league-finish-note">
-      {lines.join(' ')}
-    </p>
+    <>
+      <p className="text-sm text-text" data-testid="league-finish-note">
+        {lines.join(' ')}
+      </p>
+      {allowWd === undefined ? null : (
+        <p className="text-sm text-muted">
+          {allowWd ? `${t('leagueTick')} ${t('leagueLock')}` : t('leagueLock')}
+        </p>
+      )}
+    </>
   );
 }

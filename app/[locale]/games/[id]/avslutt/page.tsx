@@ -358,7 +358,7 @@ export default async function CreatorAvsluttPage({
           note={(userId) => <HolesFilledNote gameId={gameId} userId={userId} />}
         />
         {remindBlock}
-        <LeagueFinishNote gameId={gameId} players={gamePlayers ?? []} nameOf={displayName}>
+        <LeagueFinishNote gameId={gameId} players={gamePlayers ?? []} nameOf={displayName} allowWd={allowWd}>
           <p className="text-sm text-muted">
             {allowWd ? t('explanationAllowWd') : t('explanationNoWd')}
           </p>

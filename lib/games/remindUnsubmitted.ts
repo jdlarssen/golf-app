@@ -51,6 +51,7 @@ type GameRow = {
   tournament_id: string | null;
   scheduled_tee_off_at: string | null;
   created_at: string | null;
+  source_game_id: string | null;
 };
 
 type PlayerRow = {
@@ -91,8 +92,12 @@ export type ReminderPreview =
        */
       unremindable: UnremindableCounts;
       lastRemindedAt: string | null;
-      /** Holes entered by each active player without a card, for the finish pages. */
-      holes: HoleCounts;
+      /**
+       * Holes entered by each active player without a card, for the finish pages.
+       * Left out for a cup match that reads another round's strokes: it has no
+       * rows of its own, and counting them would say «0 av 18».
+       */
+      holes?: HoleCounts;
     }
   | ReminderBlocked;
 
@@ -104,7 +109,7 @@ type ReminderContext = {
   targets: PlayerRow[];
   unremindable: UnremindableCounts;
   lastRemindedAt: string | null;
-  holes: HoleCounts;
+  holes?: HoleCounts;
 };
 
 /**
@@ -146,7 +151,7 @@ async function loadReminderContext(
   const { data: game, error: gameError } = await admin
     .from('games')
     .select(
-      'id, name, status, game_mode, mode_config, hole_from, hole_to, tournament_id, scheduled_tee_off_at, created_at',
+      'id, name, status, game_mode, mode_config, hole_from, hole_to, tournament_id, scheduled_tee_off_at, created_at, source_game_id',
     )
     .eq('id', gameId)
     .maybeSingle<GameRow>();
@@ -224,14 +229,17 @@ async function loadReminderContext(
     targets: selectDeliveryReminderTargets(selection),
     unremindable: countUnremindable(selection),
     lastRemindedAt: latestReminder(players),
-    holes: {
-      total: expectedHoles,
-      byUser: Object.fromEntries(
-        players
-          .filter((p) => p.submitted_at == null && p.withdrawn_at == null)
-          .map((p) => [p.user_id, filledByUser.get(p.user_id) ?? 0]),
-      ),
-    },
+    holes:
+      game.source_game_id != null
+        ? undefined
+        : {
+            total: expectedHoles,
+            byUser: Object.fromEntries(
+              players
+                .filter((p) => p.submitted_at == null && p.withdrawn_at == null)
+                .map((p) => [p.user_id, filledByUser.get(p.user_id) ?? 0]),
+            ),
+          },
   };
 }
 
