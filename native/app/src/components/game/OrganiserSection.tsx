@@ -72,7 +72,7 @@ import { TeeDot } from '../create/TeeDot';
 import { teeDotColor } from '../../../../../lib/courses/teeColors';
 import { finishDoorOf, type FinishDoor } from '../../lib/finishDoor';
 import { startStateOf } from '../../lib/startState';
-import { WAITING_ROOM_TEXT } from '../../lib/waitingRoom';
+import { NO_START_TEXT } from '../../lib/waitingRoom';
 import { teamNameOf } from '../../lib/teamDisplay';
 import { CATEGORY_TEXT, TEAMS_TEXT } from '../../lib/teamsCopy';
 import { teeAvailability } from '../../lib/teeChoice';
@@ -459,6 +459,9 @@ export function OrganiserSection({
   const finishDoor = finishDoorOf(bundle);
   // #3174: `null` når «Start runden nå» kan virke.
   const startState = startStateOf(bundle);
+  // En match som leser en runde, er i en bunt også etter at cupen er slettet
+  // (`inBundle` på serveren): ingen legges til eller fjernes på den alene.
+  const rosterOpen = scheduled && !isCupGame && game.sourceGameId == null;
   // #1917: her sto en note om at trekk-knappen manglet på egen rad. Nå står
   // knappen. Vakt (c) i 0147/0168 nekter fortsatt appen å SKRIVE frafallet selv
   // — den går via `/api/games/[id]/withdraw-self`, som skriver med service-role
@@ -513,7 +516,7 @@ export function OrganiserSection({
         </Tap>
       ) : null}
 
-      {setInCup && (teamRowsApply || flightRowsApply) ? (
+      {setInCup && (teamRowsApply || flightRowsApply) && (!startState || startState === 'waits_for_round') ? (
         <Text style={ui.muted} testID="organiser-cup-roster">
           {describeRosterFailure('cup-roster-locked')}
         </Text>
@@ -522,7 +525,6 @@ export function OrganiserSection({
       <View style={[ui.card, styles.list]}>
         {inStableOrder(bundle.players).map((player, index) => {
           const isMe = player.userId === userId;
-          const canRemove = scheduled && !isCupGame;
           const canPull = canWithdraw && !isMe && player.withdrawnAt == null;
           const canUndo = canWithdraw && !isMe && player.withdrawnAt != null;
           const canReopen = active && player.submittedAt != null;
@@ -698,9 +700,9 @@ export function OrganiserSection({
                     />
                   ) : null}
 
-                  {canRemove || canPull || canUndo || canReopen ? (
+                  {rosterOpen || canPull || canUndo || canReopen ? (
                     <View style={styles.actions}>
-                      {canRemove ? (
+                      {rosterOpen ? (
                         // Ingen vakt mot å fjerne seg selv — hverken webbens action
                         // eller RLS har en, og to flater med hver sin regel er verre
                         // enn regelen selv. Cupkamper har ingen knapp: RLS (0178)
@@ -827,7 +829,7 @@ export function OrganiserSection({
         </Tap>
       ) : null}
 
-      {scheduled && !isCupGame ? (
+      {rosterOpen ? (
         <Tap
           style={ui.buttonSecondary}
           disabled={busy}
@@ -944,11 +946,9 @@ export function OrganiserSection({
         </View>
       ) : null}
 
-      {startState === 'waits_for_round' || startState === 'cup_finished' ? (
+      {startState ? (
         <Text style={ui.muted} testID="organiser-no-start">
-          {startState === 'cup_finished'
-            ? describeStartRefusal({ ok: false, reason: 'cup_finished' })
-            : WAITING_ROOM_TEXT.startsWithRound}
+          {NO_START_TEXT[startState]}
         </Text>
       ) : null}
 

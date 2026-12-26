@@ -6,7 +6,7 @@
 // selv. Begge overskriftene hentes fra `messages/no.json` og sammenlignes tegn
 // for tegn, som i `loginCopy.test.ts`.
 import source from '../../../../messages/no.json';
-import { WAITING_ROOM_TEXT, waitingRoomView } from './waitingRoom';
+import { NO_START_TEXT, WAITING_ROOM_TEXT, waitingRoomView, type WaitingRoomBlock } from './waitingRoom';
 
 const NOW = Date.parse('2026-09-29T08:00:00.000Z');
 const MINUTE = 60_000;
@@ -83,7 +83,7 @@ describe('waitingRoomView', () => {
   });
 
   // #2204: står runden fast, lover ikke venterommet «Starter snart».
-  it.each<[string, string, 'structural' | 'will_not_play', ReturnType<typeof waitingRoomView>]>([
+  it.each<[string, string, WaitingRoomBlock, ReturnType<typeof waitingRoomView>]>([
     [
       'sperre etter tee-off',
       new Date(NOW - 5 * MINUTE).toISOString(),
@@ -93,8 +93,20 @@ describe('waitingRoomView', () => {
     [
       'kamp som ikke blir spilt',
       new Date(NOW - 5 * MINUTE).toISOString(),
-      'will_not_play',
+      'decided_by_withdrawal',
       { headline: WAITING_ROOM_TEXT.willNotBePlayed, countdown: null, teeOffPassed: true },
+    ],
+    [
+      'kamp som ikke blir spilt, før tee-off (#3174)',
+      new Date(NOW + 12 * MINUTE).toISOString(),
+      'decided_by_withdrawal',
+      { headline: WAITING_ROOM_TEXT.willNotBePlayed, countdown: null, teeOffPassed: false },
+    ],
+    [
+      'et trekk som venter på et valg, før tee-off (#3174)',
+      new Date(NOW + 12 * MINUTE).toISOString(),
+      'play_on_pending',
+      { headline: WAITING_ROOM_TEXT.opensWhenFixed, countdown: null, teeOffPassed: false },
     ],
     [
       'sperre før tee-off teller fortsatt ned',
@@ -118,5 +130,6 @@ describe('waitingRoomView', () => {
       willNotBePlayed: source.game.home.matchWillNotBePlayed,
       startsWithRound: source.admin.game.errors.waits_for_round.split('. ')[0] + '.',
     });
+    expect(NO_START_TEXT.play_on_pending).toBe(source.admin.game.errors.play_on_pending);
   });
 });
