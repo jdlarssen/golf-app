@@ -22,6 +22,7 @@ import type {
 } from '@/lib/scoring/modes/types';
 import type { WolfRotationRule, WolfTurn } from '@/lib/scoring/modes/wolfTurn';
 import type { MiniCupHoleProps } from './useMiniCupHole';
+import type { MixedRoundHoleProps } from './useMixedRoundHole';
 import type { TeeShotPickerTeam } from './TeeShotPicker';
 
 export type ClientPlayer = {
@@ -328,6 +329,8 @@ export interface HoleClientProps {
   sideContest?: HoleSideContestProps | null;
   /** Se `MiniCupHoleProps` (#3199). Null = ikke en minicup. */
   miniCup?: MiniCupHoleProps | null;
+  /** Se `MixedRoundHoleProps` (#3209). Null = ikke Byttelag. */
+  mixedRound?: MixedRoundHoleProps | null;
   players: ClientPlayer[];
 }
 
@@ -358,6 +361,7 @@ export type ResolvedHoleClientProps = HoleClientProps &
       | 'teeShots'
       | 'sideContest'
       | 'miniCup'
+      | 'mixedRound'
     >
   >;
 
@@ -384,6 +388,7 @@ export function resolveHoleClientProps(
     teeShots = null,
     sideContest = null,
     miniCup = null,
+    mixedRound = null,
   } = props;
   return {
     ...props,
@@ -405,5 +410,6 @@ export function resolveHoleClientProps(
     teeShots,
     sideContest,
     miniCup,
+    mixedRound,
   };
 }

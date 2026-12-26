@@ -5,6 +5,8 @@ import { Kicker } from '@/components/ui/Kicker';
 export type WithdrawnPlayer = {
   user_id: string;
   display_name: string;
+  /** #3209: in Byttelag the points a player won stand. */
+  points?: string;
 };
 
 type Props = {
@@ -39,8 +41,13 @@ export function WithdrawnPlayersSection({ players }: Props) {
               <span className="font-sans text-sm text-text truncate">
                 {p.display_name}
               </span>
-              <span className="shrink-0 rounded-full bg-muted/10 px-2.5 py-0.5 text-xs font-medium text-muted">
-                {t('badge')}
+              <span className="flex shrink-0 items-center gap-4">
+                <span className="rounded-full bg-muted/10 px-2.5 py-0.5 text-xs font-medium text-muted">
+                  {t('badge')}
+                </span>
+                {p.points !== undefined && (
+                  <span className="font-serif text-[1.375rem]/[1.27] font-medium tabular-nums text-text">{p.points}</span>
+                )}
               </span>
             </li>
           ))}

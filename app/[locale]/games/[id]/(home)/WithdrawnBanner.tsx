@@ -13,21 +13,27 @@ import { submitUndoWithdraw } from '../trekk-fra/actions';
  *
  * #2752: samme blindvei i et format uten frafall, som en match-play-cupkamp der
  * makkeren spiller alene: kjernen svarer `game_locked`, så `canUndo` følger samme
- * regel (`softWithdrawOpen`).
+ * regel (`undoWithdrawOpen`).
+ *
+ * #3209: i Byttelag står poengene som er vunnet, så `pointsStand` bytter teksten.
  */
 export async function WithdrawnBanner({
   gameId,
   selfWithdrawn,
   canUndo,
+  pointsStand = false,
 }: {
   gameId: string;
   /** `game_players.withdrawn_by_user_id` er spilleren selv. */
   selfWithdrawn: boolean;
-  /** `softWithdrawOpen`: spillet lar et trekk angres nå. */
+  /** `undoWithdrawOpen`: spillet lar et trekk angres nå. */
   canUndo: boolean;
+  pointsStand?: boolean;
 }) {
   const t = await getTranslations('game.home');
+  const tMixed = await getTranslations('mixedRound');
   const offerUndo = selfWithdrawn && canUndo;
+  const next = offerUndo ? 'undo' : selfWithdrawn ? 'none' : 'organiser';
   return (
     <div
       className="rounded-2xl border border-danger/40 bg-danger/5 px-4 py-4"
@@ -39,11 +45,13 @@ export async function WithdrawnBanner({
       <p
         className={`font-sans text-[12px] leading-relaxed text-muted ${offerUndo ? 'mb-4' : ''}`}
       >
-        {offerUndo
-          ? t('withdrawnBody')
-          : selfWithdrawn
-            ? t('withdrawnBodyNoUndo')
-            : t('withdrawnByOrganiserBody')}
+        {pointsStand
+          ? tMixed('withdraw.pointsStand', { next })
+          : offerUndo
+            ? t('withdrawnBody')
+            : selfWithdrawn
+              ? t('withdrawnBodyNoUndo')
+              : t('withdrawnByOrganiserBody')}
       </p>
       {offerUndo && (
         <form action={submitUndoWithdraw}>

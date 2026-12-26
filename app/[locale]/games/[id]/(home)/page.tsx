@@ -39,7 +39,7 @@ import { Kicker } from '@/components/ui/Kicker';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { NO_REJECTION_REASON } from '@/lib/games/rejectionReason';
 import { cardModeOf, isSoloFormat, supportsWithdrawal } from '@/lib/scoring/modes/types';
-import { rulesPageHref } from '@/lib/formats/formatVisibility';
+import { canRepeatOnWeb, rulesPageHref } from '@/lib/formats/formatVisibility';
 import { hasHoleByHoleView } from '@/lib/leaderboard/holeByHoleView';
 import { MailEnvelope } from '@/components/icons/MailEnvelope';
 import { FlammeIcon } from '@/components/icons/Icons';
@@ -72,7 +72,7 @@ import { GetTheApp } from '@/components/app/GetTheApp';
 import { readTestLinks } from '@/lib/app/testLinks';
 import { GameStartListener } from '../GameStartListener';
 import { GAME_HOME_SELECT, type GameRow } from './gameHomeSelect';
-import { softWithdrawOpen } from '@/lib/games/softWithdrawRule';
+import { undoWithdrawOpen } from '@/lib/games/softWithdrawRule';
 import { WithdrawnBanner } from './WithdrawnBanner';
 import { ScheduledActionsCard } from './ScheduledActionsCard';
 import { bringGuestBlock } from '@/lib/games/bringGuest';
@@ -1453,7 +1453,12 @@ export default async function GameHomePage({
               <WithdrawnBanner
                 gameId={id}
                 selfWithdrawn={me.withdrawn_by_user_id === userId}
-                canUndo={softWithdrawOpen({ status: game.status, mode: cardModeOf(game.game_mode, game.mode_config) })}
+                canUndo={undoWithdrawOpen({
+                  status: game.status,
+                  mode: cardModeOf(game.game_mode, game.mode_config),
+                  seat: me.team_number,
+                })}
+                pointsStand={game.game_mode === 'mixed_round'}
               />
             ) : (
               <Suspense fallback={<PrimaryCtaSkeleton />}>
@@ -1718,7 +1723,7 @@ export default async function GameHomePage({
             liga-runder (`tournament_id`/`league_round_id`) — de eies av
             cupen/ligaen sin egen rematch-mekanikk, ikke en frittstående
             knapp her. Rent navigasjons-lenke; ingenting skrives til DB. */}
-        {isFinished && !game.tournament_id && !game.league_round_id && !groupCard && (
+        {isFinished && !game.tournament_id && !game.league_round_id && !groupCard && canRepeatOnWeb(game.game_mode) && (
           <LinkButton
             href={`/opprett-spill?fra=${id}`}
             variant="secondary"

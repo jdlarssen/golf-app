@@ -1,4 +1,5 @@
 import { first } from '@/lib/url/searchParams';
+import { canRepeatOnWeb } from '@/lib/formats/formatVisibility';
 import { isUuid } from '@/lib/url/isUuid';
 import { Suspense, type ReactNode } from 'react';
 import { redirect } from '@/i18n/navigation';
@@ -120,6 +121,7 @@ async function loadRevansjeContext(
   const { game } = gwp;
   if (game.status !== 'finished') return null;
   if (game.tournament_id !== null || game.league_round_id !== null) return null;
+  if (!canRepeatOnWeb(game.game_mode)) return null;
 
   // Slim direct-fetch (à la loadCupContext/admin/games/new/page.tsx) for the
   // few EditGameRow fields NOT carried by the game-${id} cache (hcp_allowance_pct,

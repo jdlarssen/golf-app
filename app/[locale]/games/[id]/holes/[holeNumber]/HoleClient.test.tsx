@@ -90,6 +90,7 @@ vi.mock('./useSideClaims', () => ({
 }));
 
 import { buildMiniCupConfig } from '@/lib/games/miniCup';
+import { buildMixedRoundConfig } from '@/lib/games/mixedRound';
 import { stampNewGameModeConfig } from '@/lib/games/modeConfigEdit';
 import { writeScore } from '@/lib/sync/writeScore';
 import { drainQueue } from '@/lib/sync/syncWorker';
@@ -1227,5 +1228,60 @@ describe('HoleClient — a minicup (#3199)', () => {
   it('no line in other formats', () => {
     render(<HoleClient {...baseProps()} />);
     expect(screen.queryByTestId('mini-cup-line')).toBeNull();
+  });
+});
+
+describe('HoleClient — Byttelag (#3209)', () => {
+  const ids = ['u1', 'u2', 'u3', 'u4'];
+  const mixedRound = (last: number, withdrawnUserIds: string[] = []): HoleClientProps['mixedRound'] => ({
+    setup: 'known',
+    // Singles on every hole: u1 meets u2, and u3 meets u4.
+    config: buildMixedRoundConfig({
+      parts: [{ from: 1, to: 18, game: 'singles', pairing: '12-34', per: 'hole', tie: 'carry', points: 1 }],
+    }),
+    players: ids.map((userId, i) => ({
+      userId,
+      teamNumber: i + 1,
+      flightNumber: 1,
+      courseHandicap: userId === 'u2' ? 5 : 0,
+    })),
+    withdrawnUserIds,
+    holes: Array.from({ length: 18 }, (_, i) => ({ number: i + 1, par: 4, strokeIndex: i + 1 })),
+    strokes: ids.flatMap((userId) =>
+      Array.from({ length: last }, (_, i) => ({ userId, holeNumber: i + 1, strokes: 4, clientUpdatedAt: null })),
+    ),
+    names: { u1: 'Selma', u2: 'Aksel', u3: 'Tuva', u4: 'Even' },
+  });
+  const props = (over: Partial<HoleClientProps>) => baseProps({ gameMode: 'mixed_round', ...over });
+
+  it('says who you meet under the hole number, and in every row', () => {
+    render(<HoleClient {...props({ mixedRound: mixedRound(0) })} />);
+    expect(screen.getByTestId('mini-cup-line')).toHaveTextContent('Du møter Aksel');
+    const rows = screen.getAllByTestId('flight-row');
+    expect(rows[1].querySelector('[data-testid="flight-row-match"]')?.textContent).toBe('Møter deg · får 1 slag');
+    expect(rows[1]).toHaveAttribute('data-extra-strokes', '1');
+  });
+
+  it('says under the rows what a missing score does, while the match lacks one', () => {
+    const round = mixedRound(0);
+    if (round?.setup === 'known') {
+      round.strokes = [{ userId: 'u1', holeNumber: 1, strokes: 4, clientUpdatedAt: null }];
+    }
+    render(<HoleClient {...props({ mixedRound: round })} />);
+    expect(screen.getByTestId('mixed-round-hint')).toHaveTextContent('Hullet teller når begge har score.');
+  });
+
+  it('closes the entry when the setup is unknown', () => {
+    render(<HoleClient {...props({ mixedRound: { setup: 'unknown' } })} />);
+    expect(screen.getByTestId('mini-cup-line')).toHaveTextContent('Nettsiden kjenner ikke dette oppsettet ennå');
+    expect(screen.queryByTestId('rail-dock')).toBeNull();
+  });
+
+  it.each([
+    [1, true],
+    [null, false],
+  ])('a withdrawn player in seat %s is offered the way back: %s', (myTeamNumber, offered) => {
+    render(<HoleClient {...props({ mixedRound: mixedRound(1, ['u1']), withdrawn: true, selfWithdrawn: true, myTeamNumber })} />);
+    expect(screen.queryByTestId('withdrawn-undo-link') !== null).toBe(offered);
   });
 });

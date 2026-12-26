@@ -74,6 +74,8 @@ export const SCOPED_NAMESPACES = [
   'scoringLink',
   // #3199: the hole page's line about the match in a minicup (≈4 kB).
   'miniCup',
+  // #3209: the hole page's line about who you play with in Byttelag (≈5 kB).
+  'mixedRound',
 ] as const satisfies readonly Namespace[];
 
 export type ScopedNamespace = (typeof SCOPED_NAMESPACES)[number];

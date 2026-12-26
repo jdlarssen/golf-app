@@ -3173,6 +3173,7 @@
         "db_players": "Something went wrong. Please try again.",
         "withdraw_stale": "The player is already withdrawn or no longer on the list.",
         "reinstate_stale": "The player is already back in the game or no longer on the list.",
+        "reinstate_no_seat": "The player has no seat in the setup and cannot rejoin.",
         "invite_failed": "The invitation could not be sent. Please try again.",
         "mail_failed": "The invitation was saved but the email didn't go through.",
         "cancel_failed": "Could not cancel the invitation.",
@@ -4787,6 +4788,7 @@
         "db_players": "Could not update the players. Please try again.",
         "withdraw_stale": "The player is already withdrawn or no longer on the list.",
         "reinstate_stale": "The player is already back in the game or no longer on the list.",
+        "reinstate_no_seat": "The player has no seat in the setup and cannot rejoin.",
         "db_game": "Could not update the game. Please try again.",
         "not_finished": "The game is not ended and cannot be reopened.",
         "pending_players": "These players have not completed their registration yet{list}. They must log in and fill in their name and handicap index before the game can be started.",
@@ -9075,7 +9077,10 @@
       "ending": "Withdrawn players get no place. The points they have won stand.",
       "missing": "{who, select, you {You have} other {{name} has}} no score on {count, plural, one {hole {holes}. If it was played, enter the score first.} other {holes {holes}. If they were played, enter the scores first.}}",
       "undo": "The round is counted as if {who, select, you {you} other {{name}}} never withdrew. Points the others got on holes without a score may be lost.",
-      "noSeat": "The player has no seat in the setup and cannot rejoin."
+      "noSeat": "The player has no seat in the setup and cannot rejoin.",
+      "pointsStand": "The points you have won stand, but you get no place.{next, select, undo { You can undo this while the game is active.} organiser { If this is a mistake, talk to the organiser.} other {}}",
+      "notice": "You have withdrawn. The points you have won stand, but you get no place.",
+      "finishing": "If you finish now, players without a tick will be recorded as not submitted. Scores they managed to enter still count. {ending} The rest will be locked and the leaderboard will open for everyone."
     }
   },
   "miniCup": {

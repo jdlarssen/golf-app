@@ -69,6 +69,7 @@ export default async function AvsluttLikevelPage({
   const locale = await getLocale();
   const t = await getTranslations('admin.game.finishAnyway');
   const tDetail = await getTranslations('admin.game.detail');
+  const tMixed = await getTranslations('mixedRound');
 
   const supabase = await getServerClient();
   await requireAdmin(supabase);
@@ -201,7 +202,9 @@ export default async function AvsluttLikevelPage({
         />
 
         <p className="text-sm text-muted">
-          {allowWd
+          {game.game_mode === 'mixed_round'
+            ? tMixed('withdraw.finishing', { ending: tMixed('withdraw.ending') })
+            : allowWd
             ? t.rich('bodyWithWd', {
                 notDelivered: (chunks) => <strong>{chunks}</strong>,
                 withdrawn: (chunks) => <strong>{chunks}</strong>,

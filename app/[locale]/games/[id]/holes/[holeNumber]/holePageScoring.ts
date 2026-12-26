@@ -19,9 +19,12 @@ import type {
   WolfHoleChoice,
 } from '@/lib/scoring/modes/types';
 import { canEnterStrokes, isUnknownMiniCupSetup } from '@/lib/games/miniCup';
+import { isUnknownMixedRoundSetup } from '@/lib/games/mixedRound';
 import { teeShotNames } from '@/lib/games/teeShotNames';
 import { buildMiniCupContext } from '@/lib/scoring/context/buildMiniCupContext';
-import type { MiniCupHoleProps } from './useMiniCupHole';
+import { buildMixedRoundContext } from '@/lib/scoring/context/buildMixedRoundContext';
+import type { MiniCupHoleProps, MiniCupStrokeRow } from './useMiniCupHole';
+import type { MixedRoundHoleProps } from './useMixedRoundHole';
 import type { GameForHole, PlayerForHole } from '@/lib/games/getGameWithPlayers';
 import type { HolePageData } from './holePageData';
 import { playerName } from '@/lib/names/playerName';
@@ -164,6 +167,14 @@ export function computeWolfContext(args: {
   };
 }
 
+const toStrokeRows = (scores: HolePageData['allScores']): MiniCupStrokeRow[] =>
+  scores.map((s) => ({
+    userId: s.user_id,
+    holeNumber: s.hole_number,
+    strokes: s.strokes,
+    clientUpdatedAt: s.client_updated_at,
+  }));
+
 /**
  * Minicup (#3199): what the client needs to compute the matches, or that the
  * setup is unknown to this build. `null` for every other format.
@@ -174,7 +185,7 @@ export function buildMiniCupHoleProps(args: {
   me: PlayerForHole;
   unknownPlayer: string;
   holes: HolePageData['parHoles'];
-  scores: HolePageData['miniCupScores'];
+  scores: HolePageData['allScores'];
 }): MiniCupHoleProps | null {
   const { game, allPlayers, me, unknownPlayer, holes, scores } = args;
   if (game.game_mode !== 'mini_cup') return null;
@@ -193,12 +204,36 @@ export function buildMiniCupHoleProps(args: {
     config: game.mode_config,
     players: ctx.players,
     holes: ctx.holes,
-    strokes: scores.map((s) => ({
-      userId: s.user_id,
-      holeNumber: s.hole_number,
-      strokes: s.strokes,
-      clientUpdatedAt: s.client_updated_at,
-    })),
+    strokes: toStrokeRows(scores),
+    names: Object.fromEntries(teeShotNames(allPlayers, unknownPlayer)),
+  };
+}
+
+/** Byttelag (#3209): the same for a round with new teams along the way. */
+export function buildMixedRoundHoleProps(args: {
+  game: GameForHole;
+  allPlayers: PlayerForHole[];
+  unknownPlayer: string;
+  holes: HolePageData['parHoles'];
+  scores: HolePageData['allScores'];
+}): MixedRoundHoleProps | null {
+  const { game, allPlayers, unknownPlayer, holes, scores } = args;
+  if (game.game_mode !== 'mixed_round') return null;
+  if (isUnknownMixedRoundSetup(game.game_mode, game.mode_config)) return { setup: 'unknown' };
+  const ctx = buildMixedRoundContext({
+    gameId: game.id,
+    modeConfig: game.mode_config,
+    players: allPlayers,
+    holesRows: holes,
+    scoresRows: [],
+  });
+  return {
+    setup: 'known',
+    config: game.mode_config,
+    players: ctx.players,
+    withdrawnUserIds: ctx.withdrawnUserIds ?? [],
+    holes: ctx.holes,
+    strokes: toStrokeRows(scores),
     names: Object.fromEntries(teeShotNames(allPlayers, unknownPlayer)),
   };
 }

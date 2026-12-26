@@ -32,3 +32,9 @@ export const APP_SETUP_ONLY_FORMATS: ReadonlySet<string> = new Set<GameMode>([
   'mini_cup',
   'mixed_round',
 ]);
+
+/**
+ * Whether the web can offer the same round once more («Revansje?», «Som sist»).
+ * Not for Byttelag (#3209): its wizard would open without the setup.
+ */
+export const canRepeatOnWeb = (mode: string): boolean => mode !== 'mixed_round';

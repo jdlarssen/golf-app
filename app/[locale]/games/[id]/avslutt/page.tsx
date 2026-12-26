@@ -108,6 +108,7 @@ export default async function CreatorAvsluttPage({
   const { error, status: notice } = await searchParams;
   const t = await getTranslations('game.finish');
   const tPlayers = await getTranslations('game.players');
+  const tMixed = await getTranslations('mixedRound');
   const locale = await getLocale();
   const detailPath = `/games/${gameId}`;
 
@@ -353,7 +354,9 @@ export default async function CreatorAvsluttPage({
         />
         {remindBlock}
         <p className="text-sm text-muted">
-          {allowWd ? t('explanationAllowWd') : t('explanationNoWd')}
+          {game.game_mode === 'mixed_round'
+            ? tMixed('withdraw.finishing', { ending: tMixed('withdraw.ending') })
+            : allowWd ? t('explanationAllowWd') : t('explanationNoWd')}
         </p>
         <form id={END_ANYWAY_FORM_ID} action={endAnywayAction}>
           {/* K11-2b (#3042): finishing locks every card in the game. */}

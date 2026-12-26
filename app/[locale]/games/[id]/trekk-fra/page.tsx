@@ -18,6 +18,7 @@ import { cardModeOf } from '@/lib/scoring/modes/types';
 import { formatTeeOffDateLocale } from '@/lib/i18n/format';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { captainWithdrawalState } from '@/lib/games/teamCaptaincy';
+import { missingScoresNote } from '@/lib/games/missingScoresNote';
 import { guestNamesOf, readBroughtGuests } from '@/lib/games/broughtGuests';
 import { submitWithdraw } from './actions';
 import { CaptainHasTeamNotice } from './CaptainHasTeamNotice';
@@ -150,6 +151,15 @@ export default async function TrekkFraPage({
   const guestNames =
     captain?.guestNames ?? (soloGuests?.ok ? guestNamesOf(soloGuests.guests) : []);
 
+  // #3209: in Byttelag the points already won stand, so the round has its own text.
+  const mixedRound =
+    isActiveWithdrawable && game.game_mode === 'mixed_round'
+      ? {
+          warning: (await getTranslations('mixedRound'))('withdraw.self'),
+          missing: await missingScoresNote(game.id, userId, null),
+        }
+      : null;
+
   const teeOffDate = game.scheduled_tee_off_at
     ? formatTeeOffDateLocale(new Date(game.scheduled_tee_off_at), locale)
     : null;
@@ -179,10 +189,17 @@ export default async function TrekkFraPage({
 
       <div className="mt-5">
         <Banner tone="warning">
-          {isActiveWithdrawable ? t('warningActive') : t('warningPreStart')}
+          {mixedRound?.warning ?? (isActiveWithdrawable ? t('warningActive') : t('warningPreStart'))}
         </Banner>
       </div>
 
+      {mixedRound?.missing && (
+        <p data-testid="withdraw-missing-scores" className="mt-5 px-1 font-sans text-[13px] text-text">
+          {mixedRound.missing}
+        </p>
+      )}
+
+      {!mixedRound && (
       <div className="mt-5 rounded-xl border border-border bg-surface px-4 py-3.5">
         <p className="mb-2 font-sans text-xs font-semibold text-muted">
           {t('whatHappensLabel')}
@@ -207,6 +224,7 @@ export default async function TrekkFraPage({
           </>
         )}
       </div>
+      )}
 
       <div className="mt-6 flex flex-col gap-2.5">
         {captain?.blocked ? (

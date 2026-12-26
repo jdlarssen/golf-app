@@ -369,6 +369,25 @@ describe('adminUndoWithdraw', () => {
     expect(lastRedirect()).toBe('/admin/games/game-1?error=not_active');
   });
 
+  // #3209: Byttelag scores four seats, so a player without one cannot come back.
+  it.each([
+    [null, 'error=reinstate_no_seat'],
+    [2, 'status=player_reinstated'],
+  ])('Byttelag, seat %s: redirects with %s', async (team_number, query) => {
+    adminSupabaseMock = buildSupabaseMock([{ data: { team_number }, error: null }]);
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true, name: 'Ola' }, error: null }, // users
+      { data: { id: 'game-1', name: 'Lørdagsrunden', status: 'active', game_mode: 'mixed_round' }, error: null },
+      { data: [{ user_id: 'user-a' }], error: null }, // game_players.update
+    ]);
+    (supabaseMock.auth.getUser as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: { user: { id: 'admin-1' } },
+    });
+    const { adminUndoWithdraw } = await import('./actions');
+    await expect(adminUndoWithdraw('game-1', 'user-a')).rejects.toBeInstanceOf(RedirectError);
+    expect(lastRedirect()).toBe(`/admin/games/game-1?${query}`);
+  });
+
   // #2030: undoing a withdrawal that is already undone (or for a player no
   // longer on the roster) matches 0 rows. That is the opposite state of a stale
   // withdraw, so it gets its own code.

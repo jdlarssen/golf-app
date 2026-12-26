@@ -34,7 +34,7 @@ export interface MixedRoundTextOptions {
 // ---------------------------------------------------------------------------
 
 /** «Selma», «Selma og Tuva», «Selma, Tuva og Even». */
-function listOf(items: readonly string[], t: MixedRoundT): string {
+export function listOf(items: readonly string[], t: MixedRoundT): string {
   if (items.length < 2) return items[0] ?? '';
   return t('list', { a: items.slice(0, -1).join(', '), b: items[items.length - 1] });
 }

@@ -1,6 +1,5 @@
 import type { JSX, ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { LeaderboardBackLink } from '@/components/ui/LeaderboardBackLink';
 import { CHAMP } from '@/lib/og/palette';
 import {
   miniCupBoard,
@@ -13,7 +12,7 @@ import {
 } from '@/lib/leaderboard/miniCupText';
 import type { MiniCupPlayerLine, MiniCupResult } from '@/lib/scoring/modes/miniCup';
 import { LeaderboardHeader, LeaderboardShell } from './LeaderboardChrome';
-import { ShareResultButton } from './ShareResultButton';
+import { ResultBand } from './ResultBand';
 
 /** No place yet: the match that gives it was never finished. */
 const NO_PLACE = '–';
@@ -82,43 +81,30 @@ export function MiniCupResultView({
 }): JSX.Element {
   const t = useTranslations('miniCup');
   const tShare = useTranslations('leaderboard.shareCard');
-  const tCommon = useTranslations('leaderboard.common');
   const text = { t: byKey(t), nameOf };
   const winner = result.players.find((p) => p.rank === 1);
   const finalLine = miniCupFinalLine(result, text);
 
   return (
     <LeaderboardShell chromeless={inTabs} flush footerSlot={footerSlot} shareAtFoot={false}>
-      <div
-        data-testid="mini-cup-hero"
-        className={`bg-surface-strong px-5 pb-7 text-on-strong ${inTabs ? 'rounded-t-2xl pt-4' : 'pt-2'}`}
-      >
-        <div className="flex min-h-[52px] items-center justify-between gap-3">
-          {inTabs ? <span /> : (
-            <LeaderboardBackLink href={backHref} label={tCommon('backAriaLabel')} tone="onStrong" />
-          )}
-          <span className="inline-flex min-h-[26px] items-center rounded-full border border-on-strong/35 px-2.5 py-1 text-xs font-semibold tabular-nums">
-            {`${tShare('finalResult')} · ${tShare('holes', { n: holeCount })}`}
-          </span>
-        </div>
-        <p className="truncate text-xs font-semibold text-accent-on-strong">
-          {[gameName, courseName].filter(Boolean).join(' · ')}
-        </p>
-        <h1 className="mt-1.5 break-words font-serif text-[min(2.25rem,14vw)]/[1.11] font-medium">
-          {winner
+      <ResultBand
+        testId="mini-cup-hero"
+        {...{ gameName, courseName, holeCount, backHref, inTabs }}
+        headline={
+          winner
             ? t.rich('wonCup', {
                 name: nameOf(winner.userId),
                 gold: (chunks) => <span className="block text-accent-on-strong">{chunks}</span>,
               })
-            : tShare('gameFinished')}
-        </h1>
+            : tShare('gameFinished')
+        }
+      >
         {finalLine && (
           <p data-testid="mini-cup-final-line" className="mt-1 text-[0.8125rem]/[1.385] opacity-85">
             {finalLine}
           </p>
         )}
-        <ShareResultButton onStrong />
-      </div>
+      </ResultBand>
 
       <div className="relative mx-2.5 -mt-2.5 rounded-[18px] bg-board-slab p-2.5 text-[#F0EDE5] dark:border dark:border-border">
         <table className="w-full border-separate border-spacing-0">

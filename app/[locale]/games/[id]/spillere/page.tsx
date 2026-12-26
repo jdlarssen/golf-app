@@ -156,6 +156,7 @@ export default async function CreatorSpillerePage({
 
   const t = await getTranslations('game.players');
   const tApprove = await getTranslations('game.approve');
+  const tMixed = await getTranslations('mixedRound');
   const locale = (await getLocale()) as AppLocale;
 
   const supabase = await getServerClient();
@@ -493,6 +494,12 @@ export default async function CreatorSpillerePage({
           {isPreStart && isCupRosterLocked && (
             <p className="mb-2 px-1 text-sm text-muted" data-testid="cup-roster-locked-hint">
               {t('cupRosterLockedHint')}
+            </p>
+          )}
+          {/* #3209: «Trekk» acts without a question here, so the line comes first. */}
+          {isActive && game.game_mode === 'mixed_round' && (
+            <p className="mb-2 px-1 text-sm text-muted" data-testid="mixed-round-withdraw-hint">
+              {tMixed('withdraw.ending')}
             </p>
           )}
           {players.length === 0 ? (

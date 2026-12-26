@@ -7,6 +7,7 @@ import {
   type LeaderboardMode,
 } from '@/lib/leaderboard';
 import { parseLeaderboardNavContext } from '@/lib/leaderboard/navContext';
+import { canRepeatOnWeb } from '@/lib/formats/formatVisibility';
 import {
   getGameWithPlayers,
 } from '@/lib/games/getGameWithPlayers';
@@ -188,6 +189,7 @@ export default async function LeaderboardPage({
     game.status === 'finished' &&
     !game.tournament_id &&
     !game.league_round_id &&
+    canRepeatOnWeb(game.game_mode) &&
     gwp.players.some((p) => p.user_id === userId);
 
   // #1289: «Mitt scorekort» — every finished-game entry point (Hjem,
