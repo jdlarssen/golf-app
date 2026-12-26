@@ -376,6 +376,23 @@ async function goToCourseStep() {
   await fireEvent.press(screen.getByTestId('create-next'));
 }
 
+// Bare Date er falsk når klokka låses: løftene og skjermens egne tidtakere går som vanlig.
+const REAL_TIMERS = [
+  'setTimeout',
+  'clearTimeout',
+  'setInterval',
+  'clearInterval',
+  'setImmediate',
+  'clearImmediate',
+  'nextTick',
+  'queueMicrotask',
+  'requestAnimationFrame',
+  'cancelAnimationFrame',
+  'requestIdleCallback',
+  'cancelIdleCallback',
+  'performance',
+] as const;
+
 describe('CreateGame: hva slags arrangement (#2753)', () => {
   it('starter med Kompis-runde og Cup, uten Klubb-turnering og «Solo / test»', async () => {
     await renderWizard({ atType: true });
@@ -1262,8 +1279,10 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
   // #3097 PR 4: hjulet tar ikke en passert tid, så tiden passerer mens
   // arrangøren står på spillersteget.
   it('en passert tee-off gjør Tee-off-raden rød og knappen grå', async () => {
-    const start = Date.now();
-    const clock = jest.spyOn(Date, 'now').mockReturnValue(start);
+    // Bare Date er falsk, og klokka står midt på dagen: ti minutter før
+    // midnatt er «om ti minutter» i morgen, og med «I dag» en passert tid.
+    const start = new Date(2026, 10, 12, 12, 0).getTime();
+    jest.useFakeTimers({ now: start, doNotFake: [...REAL_TIMERS] });
     try {
       await renderWizard();
       await fireEvent.press(await screen.findByTestId('create-format-stableford'));
@@ -1276,7 +1295,7 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
       await fireEvent.press(screen.getByTestId('create-teeoff-time'));
       await fireEvent(screen.getByTestId('create-teeoff-wheel'), 'valueChange', {}, new Date(start + 10 * 60 * 1000));
       await fireEvent.press(screen.getByTestId('create-next'));
-      clock.mockReturnValue(start + 60 * 60 * 1000);
+      jest.setSystemTime(start + 60 * 60 * 1000);
       await fireEvent.press(screen.getByTestId('create-next'));
 
       const row = screen.getByTestId('ready-row-teeOff');
@@ -1296,7 +1315,7 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
         'Rett tee-off-tiden. Den kan ikke være i fortiden.',
       );
     } finally {
-      clock.mockRestore();
+      jest.useRealTimers();
     }
   });
 
