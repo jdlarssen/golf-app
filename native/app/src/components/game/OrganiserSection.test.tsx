@@ -391,6 +391,44 @@ describe('OrganiserSection — flight i lagformater (#2290)', () => {
   });
 });
 
+// #3174: en match som leser en runde, har ingen egen avslutning.
+describe('OrganiserSection — avslutningen av en match', () => {
+  const show = async (game: Partial<GameBundle['game']>, roundStatus?: string) => {
+    const onFinish = jest.fn();
+    const base = bundle('active', { gameMode: 'singles_matchplay', ...game });
+    const sourceRound = roundStatus
+      ? { status: roundStatus, gameMode: 'best_ball', modeConfig: null, isRoundCard: false, scheduledTeeOffAt: null, roster: [] }
+      : null;
+    await render(
+      <OrganiserSection
+        bundle={{ ...base, sourceRound }}
+        userId={ME}
+        onChanged={jest.fn()}
+        onFinish={onFinish}
+        onOpenPayments={jest.fn()}
+      />,
+    );
+    return onFinish;
+  };
+
+  it.each([
+    ['active', { to: 'EndGame', gameId: 'round-1' }],
+    ['finished', { to: 'CupFinish', cupId: 'cup-1' }],
+  ])('runden er %s: knappen går til den riktige avslutningen', async (status, door) => {
+    const onFinish = await show({ tournamentId: 'cup-1', sourceGameId: 'round-1' }, status);
+    expect(screen.queryByTestId('organiser-finish')).toBeNull();
+    await fireEvent.press(screen.getByTestId('finish-door-open'));
+    expect(onFinish).toHaveBeenCalledWith(door);
+  });
+
+  it('en vanlig cupmatch har sin egen avslutning', async () => {
+    const onFinish = await show({ tournamentId: 'cup-1' });
+    expect(screen.queryByTestId('finish-door')).toBeNull();
+    await fireEvent.press(screen.getByTestId('organiser-finish'));
+    expect(onFinish).toHaveBeenCalledWith({ to: 'EndGame', gameId: 'game-1' });
+  });
+});
+
 describe('OrganiserSection', () => {
   it('i en planlagt cup-kamp kan ingen legges til: laget i kampen er satt (#2752)', async () => {
     await render(

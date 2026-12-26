@@ -57,6 +57,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { anyHolesLeft, type HoleCounts } from '../../../../lib/games/finishGaps';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 import { WinnerSheet } from '../components/endGame/WinnerSheet';
+import { FinishDoorView } from '../components/FinishDoorView';
 import { GameLoadFailed } from '../components/GameLoadFailed';
 import { ChevronIcon, HakeIcon, LaasIcon } from '../components/icons/Icons';
 import { kickerHeader } from '../components/KickerHeader';
@@ -75,6 +76,8 @@ import {
 } from '../data/remind';
 import { withdrawSelf } from '../data/withdrawSelf';
 import { describeFailure } from '../lib/actionFeedback';
+import { backTo } from '../lib/backTo';
+import { finishDoorOf } from '../lib/finishDoor';
 import { displayName, formatClock, formatNameList } from '../lib/display';
 import { HOLES_LEFT_NOTE, leagueFinishLines, withHoles } from '../lib/finishGapsCopy';
 import {
@@ -139,7 +142,6 @@ import { approvalHelpFor } from '../lib/endGameApproval';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import { queueGuardText, queueSyncingLabel } from '../lib/teeShotsCopy';
 import { isQueueBlocked, useQueueGate } from '../lib/useQueueGate';
-import { scoresGameId } from '../lib/segmentRound';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { useOnResume } from '../lib/useOnResume';
 import type { ScreenProps } from '../navigation';
@@ -193,11 +195,12 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
 
   // K11-2a (#3042): avslutningen og «Trekk meg» låser kort. Et slag som står i
   // telefonens kø for runden, avvises etterpå og er tapt, så begge venter til det
-  // er sendt. «Trekk meg» venter på hele runden (`isBlockingLock`). En avledet cup-kamp lagrer slagene under vertsspillet
-  // (`scoresGameId`), og `finishCupRound` avslutter verten, så begge id-ene teller.
-  // Før bundelen er kjent, er alt sperret.
+  // er sendt. «Trekk meg» venter på hele runden (`isBlockingLock`): trekket tar fra
+  // telefonen retten til å føre for makkerne. En match som leser en runde, avsluttes
+  // ikke her (`finishDoorOf`), så id-en er alltid spillets egen. Før bundelen er
+  // kjent, er alt sperret.
   const { counts: queueCountsFor, confirmClear } = useQueueGate(
-    bundle ? [...new Set([gameId, scoresGameId(bundle.game)])] : null,
+    bundle ? [gameId] : null,
   );
   const queueCounts = queueCountsFor();
   const queueBlocked = isQueueBlocked(queueCounts);
@@ -437,6 +440,28 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
               ? END_GAME_TEXT.alreadyFinished
               : END_GAME_TEXT.notActive}
           </Text>
+        </Card>
+      </ScrollView>
+    );
+  }
+
+  const door = finishDoorOf(bundle);
+  if (door) {
+    return (
+      <ScrollView
+        style={{ backgroundColor: colors.bg }}
+        contentContainerStyle={[styles.scroll, { paddingBottom: 20 + stateInsets.bottom }]}
+        testID="end-game-screen"
+      >
+        <TitleBlock title={END_GAME_TEXT.heading} />
+        <Card style={styles.stateCard}>
+          <FinishDoorView
+            door={door}
+            onOpen={(to) => {
+              if (to.to === 'EndGame') backTo(navigation, 'EndGame', { gameId: to.gameId });
+              if (to.to === 'CupFinish') backTo(navigation, 'CupFinish', { cupId: to.cupId });
+            }}
+          />
         </Card>
       </ScrollView>
     );

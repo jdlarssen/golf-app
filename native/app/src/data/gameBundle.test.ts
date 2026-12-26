@@ -784,17 +784,26 @@ describe('gameBundle', () => {
       const { queryStub, routeFrom } = mocks();
       const seat = (user_id: string, name: string, submitted_at: string | null = null) => ({
         user_id,
+        team_number: null,
         submitted_at,
         withdrawn_at: null,
         users: { name, nickname: null },
       });
       const onCard = [seat('kari', 'Kari Berg'), seat('ola', 'Ola Lie'), seat('jon', 'Jon Moe', '2026-12-26T12:00:00Z')];
-      const nameQuery = queryStub({
-        data: { name: 'Best ball, flight 1', status: 'active', game_players: onCard },
+      const roundQuery = queryStub({
+        data: {
+          name: 'Best ball, flight 1',
+          status: 'active',
+          game_mode: 'best_ball',
+          mode_config: { team_size: 2 },
+          is_round_card: false,
+          scheduled_tee_off_at: '2027-05-01T08:00:00.000Z',
+          game_players: [{ ...seat('nina', 'Nina Moen'), team_number: 2, withdrawn_at: '2027-05-01T06:00:00.000Z' }, ...onCard],
+        },
         error: null,
       });
       routeFrom({
-        games: [queryStub({ data: { ...GAME_ROW, source_game_id: 'host' }, error: null }), nameQuery],
+        games: [queryStub({ data: { ...GAME_ROW, source_game_id: 'host' }, error: null }), roundQuery],
         game_players: [queryStub({ data: PLAYER_ROWS, error: null })],
       });
       const { refreshGameBundle } = bundleModule();
@@ -802,13 +811,43 @@ describe('gameBundle', () => {
       const fetched = await refreshGameBundle(GAME);
 
       expect(fetched.sourceGameName).toBe('Best ball, flight 1');
+      expect(roundQuery.steps).toContainEqual({ method: 'eq', args: ['id', 'host'] });
+      // #3174: runden matchen leser, med det den delte trekk-regelen trenger.
+      expect(fetched.sourceRound).toEqual({
+        status: 'active',
+        gameMode: 'best_ball',
+        modeConfig: { team_size: 2 },
+        isRoundCard: false,
+        scheduledTeeOffAt: '2027-05-01T08:00:00.000Z',
+        roster: [
+          { userId: 'nina', teamNumber: 2, withdrawnAt: '2027-05-01T06:00:00.000Z' },
+          ...['kari', 'ola', 'jon'].map((userId) => ({ userId, teamNumber: null, withdrawnAt: null })),
+        ],
+      });
       // The notices about lost strokes name everybody on the card, not only this match's players.
       expect(bundleSyncPeople(fetched).map((p) => [p.userId, p.locked])).toEqual([
+        ['nina', true],
         ['kari', false],
         ['ola', false],
         ['jon', true],
       ]);
-      expect(nameQuery.steps).toContainEqual({ method: 'eq', args: ['id', 'host'] });
+    });
+
+    it('runden kan ikke leses: ukjent, og matchen åpnes likevel', async () => {
+      const { queryStub, routeFrom } = mocks();
+      routeFrom({
+        games: [
+          queryStub({ data: { ...GAME_ROW, source_game_id: 'host' }, error: null }),
+          queryStub({ data: null, error: { message: 'network' } }),
+        ],
+        game_players: [queryStub({ data: PLAYER_ROWS, error: null })],
+      });
+      const { refreshGameBundle } = bundleModule();
+
+      const fetched = await refreshGameBundle(GAME);
+
+      expect(fetched.sourceRound).toBeNull();
+      expect(fetched.sourceGameName).toBeNull();
     });
 
     it('kortet kan ikke leses: varslene bruker kampens egne spillere', async () => {
@@ -828,6 +867,7 @@ describe('gameBundle', () => {
       const fetched = await refreshGameBundle(GAME);
 
       expect(fetched.sourceGameName).toBeNull();
+      expect(fetched.sourceRound).toBeNull();
       expect(bundleSyncPeople(fetched).map((p) => p.userId)).toEqual(PLAYER_ROWS.map((p) => p.user_id));
     });
   });
