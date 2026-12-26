@@ -20,6 +20,7 @@ export async function CupActionsSection({
   missingAwardsList,
   notSubmittedMatchesList,
   failedMatchesList,
+  unstartedMatches,
   errorCode,
   deleteHref,
   lockedGameIds,
@@ -32,6 +33,8 @@ export async function CupActionsSection({
   missingAwardsList: string;
   notSubmittedMatchesList: string;
   failedMatchesList: string;
+  /** #3174: the names of the matches that never started and no withdrawal decided. */
+  unstartedMatches: readonly string[];
   errorCode?: string;
   deleteHref: string;
   /**
@@ -100,6 +103,15 @@ export async function CupActionsSection({
           {errorCode === 'match_finish_failed' && (
             <Banner tone="error" testId="cup-finish-failed">
               {t('manage.finishFailed', { matches: failedMatchesList })}
+            </Banner>
+          )}
+
+          {unstartedMatches.length > 0 && (
+            <Banner tone="warning" testId="cup-finish-unstarted">
+              {(await getTranslations('admin.game.cta'))('matchesNeverStarted', {
+                count: unstartedMatches.length,
+                matches: unstartedMatches.join(', '),
+              })}
             </Banner>
           )}
 
