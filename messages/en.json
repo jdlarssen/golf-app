@@ -2972,6 +2972,7 @@
       "playerCount": "{count, plural, one {1 player in the game} other {# players in the game}}",
       "scoreCount": "{count, plural, one {1 score row} other {# score rows}}",
       "matchCount": "{count, plural, one {1 match that uses the strokes from this round} other {# matches that use the strokes from this round}}",
+      "scoringLink": "The link the group enters strokes with",
       "cannotUndo": "This action cannot be undone.",
       "scheduledWarning": "The game is scheduled and players have been invited. They won't be notified of the cancellation, so please let them know yourself.",
       "deleteButton": "Delete game permanently",
@@ -5061,6 +5062,7 @@
         "players": "{count, plural, one {# player in the game} other {# players in the game}}",
         "scoreRows": "{count, plural, one {# score row} other {# score rows}}",
         "matches": "{count, plural, one {1 match that uses the strokes from this round} other {# matches that use the strokes from this round}}",
+        "scoringLink": "The link the group enters strokes with",
         "invitations": "{count, plural, one {# invitation linked to the game} other {# invitations linked to the game}}"
       },
       "finish": {

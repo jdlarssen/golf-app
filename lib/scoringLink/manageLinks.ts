@@ -175,3 +175,9 @@ export async function turnOffScoringLink(tournamentId: string, gameId: string): 
   if (error) throw new Error(`scoring_links: ${error.message}`);
   return data.length > 0 || cardIsHere();
 }
+
+/** Does a link still open this card? It is deleted with the round (0275), so the delete page says so. */
+export async function hasScoringLink(gameId: string): Promise<boolean> {
+  const { data } = await getAdminClient().from('scoring_links').select('id').eq('game_id', gameId).is('revoked_at', null).maybeSingle();
+  return data !== null;
+}
