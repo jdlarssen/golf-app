@@ -86,9 +86,12 @@ it('the wizard is told which round or suggestion filled it in', async () => {
   const sourceOf = async (search: Record<string, string>) =>
     (await findMount(await OpprettSpillPage({ searchParams: Promise.resolve(search) }), GameWizard, 'GameFormBody'))!.props.prefillSource;
   expect(await sourceOf({ fra: COURSE })).toBe(COURSE);
-  expect(await sourceOf({ sist: other })).toBe(other);
-  // The same round by the other door is the same draft.
-  expect(await sourceOf({ sist: COURSE })).toBe(COURSE);
+  // «Som sist» is the round as it was, also after a rematch of the same round was changed.
+  const last = await sourceOf({ sist: COURSE });
+  expect(last).toBeDefined();
+  expect(last).not.toBe(COURSE);
+  expect(await sourceOf({ sist: COURSE, step: '5' })).toBe(last);
+  expect(await sourceOf({ sist: other })).not.toBe(last);
   expect(await sourceOf({ step: '3' })).toBeUndefined();
   expect(await sourceOf({ fra: 'abc' })).toBeUndefined();
   const three = await sourceOf({ format: 'wolf', antall: '3' });

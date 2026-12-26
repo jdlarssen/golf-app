@@ -437,8 +437,12 @@ function wizardKeyFor({
   klubb: string | undefined;
   intent: Intent | undefined;
 }): string {
-  const source = fraId ?? (sistId ? `sist:${sistId}` : (seedKey ?? 'blank'));
-  return [source, klubb, intent].join('|');
+  return [linkSource(fraId, sistId) ?? seedKey ?? 'blank', klubb, intent].join('|');
+}
+
+/** The round a link fills the wizard in from. A rematch and «Som sist» of one round are two sources. */
+function linkSource(fraId: string | undefined, sistId: string | undefined): string | undefined {
+  return fraId ?? (sistId ? `sist:${sistId}` : undefined);
 }
 
 /**
@@ -574,7 +578,7 @@ export default async function OpprettSpillPage({
             }
           }
           initialExpectedPlayerCount={expectedPlayerCount}
-          prefillSource={prefill ? (fraId ?? sistId) : seed?.key}
+          prefillSource={prefill ? linkSource(fraId, sistId) : seed?.key}
           wizardKey={wizardKeyFor({
             fraId,
             sistId,
