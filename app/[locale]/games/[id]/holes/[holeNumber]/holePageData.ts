@@ -360,7 +360,7 @@ export async function fetchHolePageData(args: {
                 .order('id')
                 .range(from, to)
                 .returns<MiniCupScoreRow[]>(),
-            'holePageData minicup scores',
+            'holePageData mini_cup scores',
           )
         : Promise.resolve({ data: [] as MiniCupScoreRow[], error: null }),
     ]);
