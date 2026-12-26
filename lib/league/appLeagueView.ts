@@ -69,6 +69,8 @@ export type AppLeagueRound = {
   courseName: string | null;
   /** Players who have delivered the round. */
   delivered: string[];
+  /** The ones in `delivered` whose card does not count. Missing from an older server. */
+  notCounting?: string[];
   /** Players who are playing the round now. */
   inProgress: string[];
   /**

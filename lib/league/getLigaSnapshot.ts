@@ -75,6 +75,12 @@ export type LeagueRoundView = {
    */
   deliveredUserIds: string[];
   /**
+   * The ones in `deliveredUserIds` whose card gave no result: not handed in,
+   * too few cards in the flight (`countingCards`), or a hole without a score.
+   * For display only: the start gate still reads `deliveredUserIds`.
+   */
+  notCountingUserIds: string[];
+  /**
    * #2214: User IDs in a scheduled or active, non-withdrawn flight on this
    * round. They cannot be put in another flight until it is finished or they
    * withdraw (roundPlayerLocks).
@@ -547,6 +553,7 @@ export async function getLigaSnapshot(
 
   const roundViews: LeagueRoundView[] = rounds.map((r) => {
     const locks = roundPlayerLocks(flightsByRound.get(r.id) ?? []);
+    const counted = new Set((roundScores.get(r.id) ?? []).map((s) => s.userId));
     // #2638: a started round (any game) shows its override over the default
     // frozen at its first start; a later default change does not move it.
     const settingsLocked = (flightCountByRound.get(r.id) ?? 0) > 0;
@@ -569,6 +576,7 @@ export async function getLigaSnapshot(
       flaggedFlights: flaggedByRound.get(r.id) ?? 0,
       flightCount: flightCountByRound.get(r.id) ?? 0,
       deliveredUserIds: Array.from(locks.delivered),
+      notCountingUserIds: Array.from(locks.delivered).filter((id) => !counted.has(id)),
       inProgressUserIds: Array.from(locks.inProgress),
       awaitingMarker: awaitingByRound.get(r.id) ?? [],
       teeName: r.tee_boxes?.name ?? null,

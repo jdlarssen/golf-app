@@ -295,6 +295,7 @@ export default async function LigaPublicPage({
   // #2638: «Har spilt / I gang / Mangler» on an open round, for every league.
   const playedByLabels = {
     delivered: t('playedBy.delivered'),
+    notCounting: t('playedBy.notCounting'),
     inProgress: t('playedBy.inProgress'),
     missing: t('playedBy.missing'),
     you: t('playedBy.you'),
@@ -491,6 +492,8 @@ export default async function LigaPublicPage({
                 isParticipant &&
                 currentUserId != null &&
                 round.deliveredUserIds.includes(currentUserId);
+              const notCounting =
+                alreadyDelivered && round.notCountingUserIds.some((uid) => uid === currentUserId);
               // #2661: delivered, and the marker has not answered yet.
               const myWait = round.awaitingMarker.find((a) => a.userId === currentUserId);
 
@@ -513,6 +516,8 @@ export default async function LigaPublicPage({
                           >
                             {t('awaitingMarker', { name: nameOf(myWait.markerUserId) })}
                           </span>
+                        ) : notCounting ? (
+                          <span className="text-xs text-muted">{t('playedBy.notCounting')}</span>
                         ) : alreadyDelivered ? (
                           <span className="text-xs text-muted">
                             {/* aria-label on a plain span is ignored; the
@@ -572,6 +577,7 @@ export default async function LigaPublicPage({
                           round.deliveredUserIds,
                           round.inProgressUserIds,
                           currentUserId,
+                          round.notCountingUserIds,
                         )}
                         labels={playedByLabels}
                       />

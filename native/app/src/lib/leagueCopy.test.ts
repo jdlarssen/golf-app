@@ -125,6 +125,7 @@ describe('paritet med nettsiden (messages/no.json)', () => {
   it('«hvem har spilt», rundechipene og ligaens overskrifter', () => {
     expect({
       delivered: LEAGUE_TEXT.delivered,
+      notCounting: LEAGUE_TEXT.notCounting,
       inProgress: LEAGUE_TEXT.inProgress,
       missing: LEAGUE_TEXT.missing,
       you: LEAGUE_TEXT.you.toLowerCase(),
@@ -142,6 +143,7 @@ describe('paritet med nettsiden (messages/no.json)', () => {
       missingSetup: LEAGUE_TEXT.missingSetup,
     }).toEqual({
       delivered: player.playedBy.delivered,
+      notCounting: player.playedBy.notCounting,
       inProgress: player.playedBy.inProgress,
       missing: player.playedBy.missing,
       you: player.playedBy.you,

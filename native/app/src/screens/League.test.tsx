@@ -140,6 +140,20 @@ describe('når «Spill runden» ikke vises', () => {
     expect(screen.getByTestId('league-who-delivered-names')).toHaveTextContent('Deg, Martin, Kristian');
   });
 
+  it('kortet ditt teller ikke: «Teller ikke» i lista og på raden, og ingen kvittering', async () => {
+    const view = leagueView();
+    const open = { delivered: ['me', 'martin'], notCounting: ['me'] };
+    view.rounds[2] = { ...view.rounds[2], ...open };
+    answer({ ok: true, view });
+    await renderLeague();
+    expect(screen.queryByTestId('league-delivered')).toBeNull();
+    expect(screen.queryByTestId('league-play-round')).toBeNull();
+    expect(screen.getByTestId('league-round-note')).toHaveTextContent(/teller ikke for deg/);
+    expect(screen.getByTestId('league-who-delivered-names')).toHaveTextContent('Martin');
+    expect(screen.getByTestId('league-who-notCounting-names')).toHaveTextContent('Deg');
+    expect(screen.getByTestId('league-round-3-played')).toHaveTextContent('Teller ikke');
+  });
+
   it.each([
     ['du er i gang', (v: ReturnType<typeof leagueView>) => ({ ...v, rounds: v.rounds.map((r) => (r.id === 'r3' ? { ...r, inProgress: ['me'] } : r)) })],
     ['du ikke er deltaker', (v: ReturnType<typeof leagueView>) => ({ ...v, me: { userId: 'me', isParticipant: false, isOrganizer: false, canJoin: false, canLeave: false } })],

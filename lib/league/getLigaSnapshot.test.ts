@@ -221,6 +221,70 @@ describe('getLigaSnapshot — stableford per-gender par (#677)', () => {
   });
 });
 
+describe('getLigaSnapshot: the cards that do not count (notCountingUserIds)', () => {
+  const at = '2026-06-15T18:00:00Z';
+  const LEAGUE_ROW = {
+    id: 'l1', name: 'Stableford-liga', season_start: '2026-06-01', season_end: '2026-09-01',
+    format: 'stableford', scoring: 'net', standings_model: 'total', missed_round_policy: 'penalty',
+    penalty_kind: 'worst_plus_one', penalty_fixed_over_par: null, best_n_count: null,
+    course_scope: 'single_course', course_id: 'c1', tee_box_id: 'tb1', status: 'active',
+    created_by: 'admin', created_at: '2026-06-01T00:00:00Z', started_at: '2026-06-01T00:00:00Z',
+    finished_at: null, group_id: null,
+  };
+  const ROUND_ROWS = [{
+    id: 'r1', sequence: 1, label: 'Runde 1', course_id: 'c1', tee_box_id: 'tb1',
+    opens_at: '2026-06-15T04:00:00Z', closes_at: '2026-06-15T20:00:00Z',
+    original_closes_at: '2026-06-15T20:00:00Z', window_overridden_at: null,
+  }];
+  const PLAYER_ROWS = ['F', 'M', 'E'].map((user_id) => ({
+    user_id, accepted_at: '2026-06-01T00:00:00Z', users: { name: user_id, nickname: null },
+  }));
+  const GAME_ROWS = [{
+    id: 'g1', status: 'finished', course_id: 'c1', tee_box_id: 'tb1', league_round_id: 'r1',
+    delivered_outside_window: false,
+  }];
+  const flight = (submitted: Record<string, string | null>) => [
+    { data: LEAGUE_ROW },
+    { data: ROUND_ROWS },
+    { data: PLAYER_ROWS },
+    { data: GAME_ROWS },
+    {
+      data: Object.entries(submitted).map(([user_id, submitted_at]) => ({
+        game_id: 'g1',
+        user_id,
+        course_handicap: 0,
+        tee_gender: 'mens',
+        submitted_at,
+        approved_at: null,
+        withdrawn_at: null,
+      })),
+    },
+    {
+      data: Object.keys(submitted).flatMap((user_id) =>
+        [1, 2].map((hole_number) => ({ game_id: 'g1', user_id, hole_number, strokes: 4 })),
+      ),
+    },
+    {
+      data: [1, 2].map((hole_number) => ({
+        course_id: 'c1', hole_number, par_mens: 4, par_ladies: 4, par_juniors: 4, stroke_index: hole_number,
+      })),
+    },
+    { data: [{ id: 'tb1', par_total_mens: 72, par_total_ladies: 72, par_total_juniors: 72 }] },
+  ];
+
+  it.each([
+    ['one delivered card: neither counts', { F: at, M: null }, ['F', 'M']],
+    ['two delivered cards: only the third is out', { F: at, M: at, E: null }, ['E']],
+  ])('%s', async (_name, submitted, expected) => {
+    supabaseMock = buildSupabaseMock(flight(submitted));
+    const { getLigaSnapshot } = await import('@/lib/league/getLigaSnapshot');
+    const round = (await getLigaSnapshot('l1'))!.rounds[0];
+    expect([...round.notCountingUserIds].sort()).toEqual(expected);
+    // The start gate reads this one, so it stays as it was.
+    expect([...round.deliveredUserIds].sort()).toEqual(Object.keys(submitted).sort());
+  });
+});
+
 describe('getLigaSnapshot — per-round deliveredUserIds (#740)', () => {
   beforeEach(() => {
     vi.clearAllMocks();

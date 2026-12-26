@@ -26,6 +26,14 @@ describe('roundPlayedBy («Har spilt / I gang / Mangler», #2638)', () => {
     });
   });
 
+  it('a played card that does not count has its own group', () => {
+    const groups = roundPlayedBy(participants, ['J', 'M'], [], null, ['M']);
+    expect({ delivered: names(groups.delivered), notCounting: names(groups.notCounting) }).toEqual({
+      delivered: ['Jørgen'],
+      notCounting: ['Martin'],
+    });
+  });
+
   it('a lock for someone who is no longer a participant is not shown', () => {
     const groups = roundPlayedBy(participants.slice(0, 1), ['X'], [], null);
     expect({ delivered: groups.delivered, missing: names(groups.missing) }).toEqual({

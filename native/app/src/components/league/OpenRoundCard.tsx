@@ -42,8 +42,10 @@ export function OpenRoundCard({
   const courseLine = roundCourseLine(round);
   const locked = new Set([...round.delivered, ...round.inProgress]);
   const missing = view.participants.map((p) => p.userId).filter((id) => !locked.has(id));
+  const notCounting = new Set(round.notCounting);
   const groups = [
-    { key: 'delivered', label: LEAGUE_TEXT.delivered, ids: round.delivered },
+    { key: 'delivered', label: LEAGUE_TEXT.delivered, ids: round.delivered.filter((id) => !notCounting.has(id)) },
+    { key: 'notCounting', label: LEAGUE_TEXT.notCounting, ids: round.delivered.filter((id) => notCounting.has(id)) },
     { key: 'inProgress', label: LEAGUE_TEXT.inProgress, ids: round.inProgress },
     { key: 'missing', label: LEAGUE_TEXT.missing, ids: missing },
   ].filter((g) => g.ids.length > 0);
@@ -95,7 +97,7 @@ export function OpenRoundCard({
   );
 }
 
-/** Tegningenes `.who-ic`: hake (har spilt), prikk i ring (i gang), stiplet ring (mangler). */
+/** Tegningenes `.who-ic`: hake (har spilt), hel ring (teller ikke), prikk i ring (i gang), stiplet ring (mangler). */
 function WhoIcon({ kind }: { kind: string }) {
   const { colors } = useTheme();
   if (kind === 'delivered') {
@@ -112,7 +114,8 @@ function WhoIcon({ kind }: { kind: string }) {
       </View>
     );
   }
-  return <View style={[styles.whoIcon, { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.scoreUnsetFg }]} />;
+  const borderStyle = kind === 'notCounting' ? 'solid' : 'dashed';
+  return <View style={[styles.whoIcon, { borderWidth: 1.5, borderStyle, borderColor: colors.scoreUnsetFg }]} />;
 }
 
 function Action({ action }: { action: RoundAction }) {

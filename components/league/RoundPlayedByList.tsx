@@ -2,6 +2,7 @@ import type { PlayedByEntry, RoundPlayedBy } from '@/lib/league/roundPlayedBy';
 
 export type RoundPlayedByLabels = {
   delivered: string;
+  notCounting: string;
   inProgress: string;
   missing: string;
   /** The viewer's own entry («deg»). */
@@ -10,7 +11,7 @@ export type RoundPlayedByLabels = {
 };
 
 /**
- * «Har spilt / I gang / Mangler» under an open round (#2638, artboard 7a).
+ * «Har spilt / Teller ikke / I gang / Mangler» under an open round (#2638, artboard 7a).
  * An empty group is left out. The viewer is written as «deg», in bold.
  */
 export function RoundPlayedByList({
@@ -22,6 +23,7 @@ export function RoundPlayedByList({
 }) {
   const rows: Array<{ key: keyof RoundPlayedBy; label: string }> = [
     { key: 'delivered', label: labels.delivered },
+    { key: 'notCounting', label: labels.notCounting },
     { key: 'inProgress', label: labels.inProgress },
     { key: 'missing', label: labels.missing },
   ];
