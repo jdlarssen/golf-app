@@ -57,6 +57,8 @@ export type StartBlockInput = {
   /** The cup's status. `null` = not in a cup, or the caller cannot read it. */
   tournamentStatus: string | null;
   scheduledTeeOffAt: string | null;
+  /** #3174: an active player is in no match. Absent = not read (the app). */
+  playerOutsideMatches?: boolean;
   /** Every row, withdrawn ones included. */
   roster: StartBlockRosterRow[];
   /** Active players whose profile is not finished (`incomplete_profile_ids`). */
@@ -126,6 +128,10 @@ export function startBlockReason(input: StartBlockInput): StartBlock | null {
     });
     if (decided) return { reason: 'decided_by_withdrawal' };
   }
+
+  // #3174: before the side and team guards. They would ask for a team, and the
+  // way out is to take the player off the round.
+  if (input.playerOutsideMatches) return { reason: 'player_outside_matches' };
 
   const rows = roster.map((r) => ({
     user_id: r.userId,
