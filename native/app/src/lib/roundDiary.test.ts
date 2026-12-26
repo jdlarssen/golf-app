@@ -102,6 +102,10 @@ describe('diarySubline', () => {
     expect(diarySubline(round({ gameId: 'g' }), undefined)).toBe('Byneset North · Slagspill · 86 brutto');
   });
 
+  it('writes half points with a comma (#3209)', () => {
+    expect(diarySubline(round({ gameId: 'g', gameMode: 'mixed_round' }), 7.5)).toBe('Byneset North · Byttelag · 7,5 p');
+  });
+
   it('shows the points in a points format', () => {
     expect(diarySubline(round({ gameId: 'g', gameMode: 'stableford' }), 38)).toBe(
       'Byneset North · Stableford · 38 p',
