@@ -1217,6 +1217,23 @@ describe('reopenGame', () => {
     );
   });
 
+  it('#3174: the matches on the round stayed finished: the admin is told, and the round is open', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true, name: 'Per' }, error: null }, // requireAdmin
+      { data: { id: 'game-1', name: 'Vinter-cup', status: 'finished' }, error: null },
+      { data: [{ id: 'game-1' }], error: null }, // the round is opened
+      { data: null, error: { message: 'timeout' } }, // the matches are not found
+      { data: [{ user_id: 'user-a' }], error: null },
+    ]);
+    (supabaseMock.auth.getUser as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { user: { id: 'admin-1' } } });
+
+    const { reopenGame } = await import('./actions');
+    await expect(reopenGame('game-1')).rejects.toBeInstanceOf(RedirectError);
+    expect(lastRedirect()).toBe('/admin/games/game-1?error=matches_not_reopened');
+    expect(notifyMock).toHaveBeenCalledTimes(1);
+  });
+
   it('#1856: nulls finish_pipeline_at on the host AND on every derived game', async () => {
     // The marker is the finish tail's at-most-once claim. Reopening a game to
     // correct a score and finishing it again must re-run that tail — the

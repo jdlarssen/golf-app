@@ -235,11 +235,11 @@ export function canToggleSignups(
 }
 
 /**
- * Does «Styr spillere» show the «Påmeldinger» link (#2288)? Never on a cup
- * match, whose roster the cup owns. Otherwise before the start, on rounds
- * that take requests (manual approval, or invite-only, #368) or whose signups
- * can be closed; and after the start only while requests are still pending
- * (#1060), since the signups page is then the only way to them.
+ * Does «Styr spillere» show the «Påmeldinger» link (#2288)? Always while
+ * requests are pending (#1060): the signups page is the only way to them, also
+ * on a cup match (#3174). Without any, never on a cup match, whose roster the
+ * cup owns, and otherwise only before the start, on rounds that take requests
+ * (manual approval, or invite-only, #368) or whose signups can be closed.
  * `pendingCount` is null when the count failed.
  */
 export function showsSignupsLink(round: {
@@ -249,8 +249,8 @@ export function showsSignupsLink(round: {
   cup: CupLinks;
   pendingCount: number | null;
 }): boolean {
-  if (round.cup.tournament_id != null) return false;
   if (round.pendingCount != null && round.pendingCount > 0) return true;
+  if (round.cup.tournament_id != null) return false;
   if ((round.status !== 'draft' && round.status !== 'scheduled') || isCupRound(round.cup)) return false;
   return (
     round.registrationMode === 'manual_approval' ||
