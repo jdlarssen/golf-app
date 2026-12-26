@@ -100,6 +100,7 @@ describe('useScoreRail', () => {
 
     await act(async () => result.current.selectRow('c'));
     await rerender({ seats: [seat('me', { score: 4 }), seat('b'), seat('c', { score: 6 })] });
+    await act(async () => jest.advanceTimersByTime(RAIL_HOLD_MS));
     // Valgt rad står, også når den har fått score.
     expect(result.current.activeSeatId).toBe('c');
     expect(result.current.activeScore).toBe(6);
@@ -224,6 +225,43 @@ describe('useScoreRail when the active seat gets a score from outside', () => {
     expect(result.current.skipToSeatId).toBeNull();
   });
 
+  // Kari har valgt Ola selv. «−», «+» og «Angre» har sin egen rad, og den ville
+  // skjøvet tallknappene opp under fingeren.
+  it('waits with «− + Angre» when the row I chose gets its score', async () => {
+    const { result, rerender, onSetScore } = await setup({ seats: open(), mySeatId: 'kari' });
+    await act(async () => result.current.selectRow('ola'));
+    await rerender({ seats: olaIn(), mySeatId: 'kari' });
+    expect(result.current.activeSeatId).toBe('ola');
+    expect(result.current.activeScore).toBeNull();
+    await wait(RAIL_HOLD_MS);
+    expect(result.current.activeSeatId).toBe('ola');
+    expect(result.current.activeScore).toBe(5);
+
+    // Et nytt tall på samme rad flytter ingenting, så det vises med en gang.
+    await rerender({ seats: olaIn({ score: 7 }), mySeatId: 'kari' });
+    expect(result.current.activeScore).toBe(7);
+    await act(async () => result.current.step(1));
+    expect(written(onSetScore, 7)).toEqual([['ola', 8]]);
+
+    // Fjernes tallet på en annen telefon, står raden også sekundet ut.
+    await rerender({ seats: open(), mySeatId: 'kari' });
+    expect(result.current.activeScore).toBe(7);
+    await wait(RAIL_HOLD_MS);
+    expect(result.current.activeScore).toBeNull();
+  });
+
+  it('waits with «Neste» when the only other seat gets its score', async () => {
+    const before = [seat('ola'), seat('nina'), seat('kari', { score: 4 })];
+    const ninaIn = [before[0]!, seat('nina', { score: 6 }), before[2]!];
+    const { result, rerender } = await setup({ seats: before, mySeatId: 'ola' });
+    await rerender({ seats: ninaIn, mySeatId: 'ola' });
+    expect(result.current.activeSeatId).toBe('ola');
+    expect(result.current.skipToSeatId).toBe('nina');
+    await wait(RAIL_HOLD_MS);
+    expect(result.current.activeSeatId).toBe('ola');
+    expect(result.current.skipToSeatId).toBeNull();
+  });
+
   it('closes after the same second when it was the last score', async () => {
     const before = [seat('ola'), seat('nina', { score: 4 })];
     const { result, rerender } = await setup({ seats: before, mySeatId: 'ola' });
@@ -257,6 +295,55 @@ describe('useScoreRail when the active seat gets a score from outside', () => {
     const { result, rerender } = await setup({ seats: open(), mySeatId: 'ola', loaded: false });
     await rerender({ seats: olaIn(), mySeatId: 'ola', loaded: true });
     expect(result.current.activeSeatId).toBe('nina');
+  });
+});
+
+// Telefonen svarer litt etter trykket. Det er mitt eget trykk, så skinna venter
+// ikke, og tallet står ikke igjen imens.
+describe('useScoreRail when I clear a score myself', () => {
+  const before = [seat('ola', { score: 5 }), seat('nina'), seat('kari', { score: 4 })];
+  const after = [seat('ola'), before[1]!, before[2]!];
+
+  function answerLater(mock: jest.Mock<Promise<boolean>>): (ok: boolean) => void {
+    let answer: (ok: boolean) => void = () => {};
+    mock.mockReturnValueOnce(new Promise<boolean>((resolve) => (answer = resolve)));
+    return (ok) => answer(ok);
+  }
+
+  it('«Angre» takes the number away at once, before the phone has answered', async () => {
+    const { result, rerender, clearScoreFor } = await setup({ seats: before, mySeatId: 'nina' });
+    await act(async () => result.current.selectRow('ola'));
+    const answer = answerLater(clearScoreFor);
+    await act(async () => result.current.undo());
+    expect(result.current.activeScore).toBeNull();
+    await act(async () => answer(true));
+    expect(result.current.activeScore).toBeNull();
+    await rerender({ seats: after, mySeatId: 'nina' });
+    expect(result.current.activeSeatId).toBe('ola');
+    expect(result.current.activeScore).toBeNull();
+  });
+
+  it('X in the sheet for another seat gives «Neste» that seat at once', async () => {
+    const { result, rerender, clearScoreFor } = await setup({ seats: before, mySeatId: 'nina' });
+    expect(result.current.skipToSeatId).toBeNull();
+    const answer = answerLater(clearScoreFor);
+    await act(async () => result.current.clear('ola'));
+    expect(clearScoreFor).toHaveBeenCalledWith('ola');
+    expect(result.current.activeSeatId).toBe('nina');
+    expect(result.current.skipToSeatId).toBe('ola');
+    await act(async () => answer(true));
+    expect(result.current.skipToSeatId).toBe('ola');
+    await rerender({ seats: after, mySeatId: 'nina' });
+    expect(result.current.skipToSeatId).toBe('ola');
+  });
+
+  it('shows the number again when the phone could not clear it', async () => {
+    const { result, clearScoreFor } = await setup({ seats: before, mySeatId: 'nina' });
+    await act(async () => result.current.selectRow('ola'));
+    clearScoreFor.mockResolvedValueOnce(false);
+    await act(async () => result.current.undo());
+    expect(result.current.activeSeatId).toBe('ola');
+    expect(result.current.activeScore).toBe(5);
   });
 });
 
