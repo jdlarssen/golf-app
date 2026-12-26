@@ -16,16 +16,20 @@
 -- rounds (0148 decides there) and global admins.
 --
 -- Safe before or after the code deploy, and for the app builds already in the
--- stores: the answer in section 4 is one their queues settle. One exception: app
--- build 1.1.0 (3) rejects a card with the user's own login, one card at a time.
--- On a team that shares a ball section 6 refuses that, and the app shows the
--- English text from here. Builds from 1.2.0 (4) and the web reject through the
--- server, and work. Build 3 has no reopening, only the rejection.
+-- stores: the answer in section 4 is one their queues settle. One exception: the
+-- iPhone build 1.1.0 (3) rejects a card with the user's own login, one card at a
+-- time. On a team that shares a ball, section 6 always refuses another player in
+-- the flight, and refuses the one who created the round only while another active
+-- teammate is still delivered. A global admin passes. The app shows the English text
+-- from here. The Android build 1.1.0 (3), builds from 1.2.0 (4) and the web reject
+-- through the server, and work. Build 3 has no reopening, only the rejection.
 
 -- `create policy` takes ACCESS EXCLUSIVE on scores, held until `create trigger` on
 -- game_players is done. An open transaction that has written to game_players would
 -- keep every read and write of scores waiting with us. With this, the apply is
--- aborted instead, and nothing is changed.
+-- aborted instead, and nothing is changed. Both hold only when the whole file runs as
+-- one transaction: statement by statement, the limit has no effect, and what ran
+-- before an error stays.
 set local lock_timeout = '3s';
 
 -- ── 1. Does the team share a ball on this hole? ─────────────────────────────
