@@ -180,6 +180,27 @@ export async function reopenBlock(
   return (await roundStatus(client, game.source_game_id)) === 'finished' ? 'reopen_round' : null;
 }
 
+/** What `decided` reads. */
+const DECIDED_COLUMNS =
+  'game_mode, mode_config, is_round_card, tournament_id, scheduled_tee_off_at, game_players(user_id, team_number, withdrawn_at)' as const;
+
+/** Did a withdrawal decide the game before it started? Then it never starts. */
+function decided(
+  game: Pick<
+    Database['public']['Tables']['games']['Row'],
+    'game_mode' | 'mode_config' | 'is_round_card' | 'tournament_id' | 'scheduled_tee_off_at'
+  > & { game_players: { user_id: string; team_number: number | null; withdrawn_at: string | null }[] },
+): boolean {
+  return decidedByWithdrawal({
+    gameMode: game.game_mode,
+    modeConfig: game.mode_config,
+    isRoundCard: game.is_round_card,
+    tournamentId: game.tournament_id,
+    scheduledTeeOffAt: game.scheduled_tee_off_at,
+    roster: game.game_players.map((p) => ({ userId: p.user_id, teamNumber: p.team_number, withdrawnAt: p.withdrawn_at })),
+  });
+}
+
 /**
  * The round a match reads, before it starts. `planned`: it has not started.
  * `waits`: the match waits for it. The two differ when a withdrawal decided the
@@ -190,24 +211,10 @@ async function roundBeforeStart(
   roundId: string | null | undefined,
 ): Promise<{ planned: boolean; waits: boolean }> {
   if (!roundId) return { planned: false, waits: false };
-  const { data, error } = await client
-    .from('games')
-    .select(
-      'status, game_mode, mode_config, is_round_card, tournament_id, scheduled_tee_off_at, game_players(user_id, team_number, withdrawn_at)',
-    )
-    .eq('id', roundId)
-    .maybeSingle();
+  const { data, error } = await client.from('games').select(`status, ${DECIDED_COLUMNS}`).eq('id', roundId).maybeSingle();
   if (error) throw error;
   if (!data || !isNotStartedCupMatch(data.status)) return { planned: false, waits: false };
-  const decided = decidedByWithdrawal({
-    gameMode: data.game_mode,
-    modeConfig: data.mode_config,
-    isRoundCard: data.is_round_card,
-    tournamentId: data.tournament_id,
-    scheduledTeeOffAt: data.scheduled_tee_off_at,
-    roster: data.game_players.map((p) => ({ userId: p.user_id, teamNumber: p.team_number, withdrawnAt: p.withdrawn_at })),
-  });
-  return { planned: true, waits: !decided };
+  return { planned: true, waits: !decided(data) };
 }
 
 /**
@@ -226,16 +233,28 @@ export async function waitsForItsRound(admin: SupabaseClient<Database>, gameId: 
   return holdsItsMatches(admin, data?.source_game_id);
 }
 
-/** What can be done with a scheduled game now: start it by hand, and set its start time. `cupFinished`: it is never started. */
-export type ScheduledDoors = { start: boolean; time: boolean; cupFinished: boolean };
+/**
+ * What can be done with a scheduled game now: start it by hand, and set its
+ * start time. `closed`: why it is never started, or `null`.
+ */
+export type ScheduledDoors = { start: boolean; time: boolean; closed: 'cup_finished' | 'decided_by_withdrawal' | null };
 
 export async function scheduledDoors(admin: SupabaseClient<Database>, gameId: string): Promise<ScheduledDoors> {
-  const { data, error } = await admin.from('games').select('source_game_id, tournaments(status)').eq('id', gameId).maybeSingle();
+  const { data, error } = await admin
+    .from('games')
+    .select(`source_game_id, tournaments(status), ${DECIDED_COLUMNS}`)
+    .eq('id', gameId)
+    .maybeSingle();
   if (error) throw error;
-  const { planned, waits } = await roundBeforeStart(admin, data?.source_game_id);
+  if (!data) return { start: true, time: true, closed: null };
+  const { planned, waits } = await roundBeforeStart(admin, data.source_game_id);
   // A game in a finished cup is not started (#2214). A match left behind by its
   // round has no time of its own to set.
-  const cupFinished = finishedCupBlocksPlay(data?.tournaments?.status);
-  const time = cupTimeLock(data ?? {}) === null && (planned || !data?.source_game_id);
-  return { start: !waits && !cupFinished, time, cupFinished };
+  const closed = finishedCupBlocksPlay(data.tournaments?.status)
+    ? 'cup_finished'
+    : decided(data)
+      ? 'decided_by_withdrawal'
+      : null;
+  const time = cupTimeLock(data) === null && (planned || !data.source_game_id);
+  return { start: !waits && !closed, time, closed };
 }
