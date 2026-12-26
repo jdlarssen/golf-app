@@ -4842,6 +4842,7 @@
         "decided_by_withdrawal": "Kampen er allerede avgjort uten spill — noen trakk seg. Kan ikke startes.",
         "player_outside_matches": "Noen på runden er ikke med i noen av matchene. Fjern dem fra spillerlista før du starter runden.",
         "waits_for_round": "Matchen starter sammen med runden sin. Start runden, så starter matchen også.",
+        "reopen_round": "Matchen ble avsluttet sammen med runden. Gjenåpne runden, så åpnes matchen også.",
         "unassigned_flights": "Spillerne er ikke fordelt i flighter ennå. Del inn flightene før spillet kan startes.",
         "unassigned_teams": "Noen spillere står uten lag. Fordel dem på lag før du starter runden.",
         "uneven_teams": "Et lag har for få eller for mange spillere. Flytt spillere mellom lagene før du starter runden.",

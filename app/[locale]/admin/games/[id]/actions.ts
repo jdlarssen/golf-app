@@ -7,7 +7,7 @@ import { revalidatePath } from '@/lib/i18n/revalidateLocalePath';
 import { getServerClient } from '@/lib/supabase/server';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { requireAdmin, requireAdminOrCreator } from '@/lib/admin/auth';
-import { waitsForItsRound } from '@/lib/games/roundBundle';
+import { reopensWithItsRound, waitsForItsRound } from '@/lib/games/roundBundle';
 import { startScheduledGame } from '@/lib/games/startScheduledGame';
 import { endGameCore } from '@/lib/games/endGameCore';
 import { syncDerivedGamesStatus } from '@/lib/games/syncDerivedGamesStatus';
@@ -586,13 +586,14 @@ export async function reopenGame(gameId: string) {
 
   const { data: game } = await supabase
     .from('games')
-    .select('id, name, status, tournament_id, tournament:tournaments(status)')
+    .select('id, name, status, tournament_id, source_game_id, tournament:tournaments(status)')
     .eq('id', gameId)
     .single<{
       id: string;
       name: string;
       status: GameStatus;
       tournament_id: string | null;
+      source_game_id: string | null;
       tournament: { status: string } | null;
     }>();
   if (!game) redirect({ href: `${detailPath}?error=not_found`, locale });
@@ -605,6 +606,15 @@ export async function reopenGame(gameId: string) {
   // (loadAdminContext → requireAdmin), so is_admin() lets them read the cup.
   if (game.tournament_id && finishedCupBlocksPlay(game.tournament?.status)) {
     redirect({ href: `${detailPath}?error=cup_finished`, locale });
+  }
+
+  // #3174: the round and its matches are opened together, from the round.
+  const withRound = await reopensWithItsRound(supabase, game).catch((err: unknown) => {
+    console.error('[reopenGame] round read failed', err);
+    return null;
+  });
+  if (withRound !== false) {
+    redirect({ href: `${detailPath}?error=${withRound ? 'reopen_round' : 'db_game'}`, locale });
   }
 
   let failure: unknown = null;
