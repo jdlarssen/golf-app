@@ -1,5 +1,6 @@
 import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { inBundle } from '@/lib/games/roundBundle';
 import { isRosterLocked } from '@/lib/games/status';
 import type { GameModeConfig } from '@/lib/scoring/modes/types';
 import { playerName } from '@/lib/names/playerName';
@@ -19,8 +20,9 @@ import { playerName } from '@/lib/names/playerName';
  * Fail-closed: ugyldig/utløpt/akseptert token, token uten game_id, en runde
  * som har startet eller er ferdig (#2212 — innloggingen gir ikke lenger plass,
  * så kortet ville lovet noe som ikke stemmer), et utkast (#2445 — skjult for
- * alle utenom arrangøren, så det svarer som et spill som ikke finnes), eller
- * DB-feil → null. Siden rendres da nøyaktig som uten `?invite=` — aldri 500.
+ * alle utenom arrangøren, så det svarer som et spill som ikke finnes), en runde
+ * i en cup som matcher leser (#3174 — spillerne settes i cupen, `inBundle` som i
+ * `afterLogin`), eller DB-feil → null. Siden rendres da nøyaktig som uten `?invite=` — aldri 500.
  */
 
 export type InviteLoginContext = {
@@ -52,6 +54,9 @@ type InviteContextRow = {
     scheduled_tee_off_at: string | null;
     timezone: string;
     status: string;
+    tournament_id: string | null;
+    is_round_card: boolean;
+    source_game_id: string | null;
     courses: { name: string } | null;
     tee_box: { name: string } | null;
   } | null;
@@ -79,7 +84,7 @@ export async function getInviteLoginContext(
     const { data, error } = await admin
       .from('invitations')
       .select(
-        'expires_at, inviter:users!invitations_invited_by_fkey(name, nickname), games:game_id(id, name, game_mode, mode_config, scheduled_tee_off_at, timezone, status, courses(name), tee_box:tee_boxes!games_tee_box_id_fkey(name))',
+        'expires_at, inviter:users!invitations_invited_by_fkey(name, nickname), games:game_id(id, name, game_mode, mode_config, scheduled_tee_off_at, timezone, status, tournament_id, is_round_card, source_game_id, courses(name), tee_box:tee_boxes!games_tee_box_id_fkey(name))',
       )
       .eq('token', token)
       .is('accepted_at', null)
@@ -95,6 +100,7 @@ export async function getInviteLoginContext(
     if (isRosterLocked(data.games.status)) return null;
     // #2445: a draft answers like a game that does not exist.
     if (data.games.status === 'draft') return null;
+    if (await inBundle(admin, data.games.id, data.games)) return null;
 
     const inviterName =
       playerName(data.inviter);
