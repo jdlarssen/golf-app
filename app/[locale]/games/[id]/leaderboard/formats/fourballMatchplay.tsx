@@ -97,17 +97,12 @@ export async function renderFourballMatchplay(opts: {
   let side1Label = teamDisplayName(teamNames, 1, (n) => tc('teamLabel', { number: n }));
   let side2Label = teamDisplayName(teamNames, 2, (n) => tc('teamLabel', { number: n }));
   // #1542: se foursomesMatchplay — samme lese-regel, samme lagnavn-felle.
-  const supabase = await getResultReadClient(game);
-  const { data: tournamentLink } = await supabase
-    .from('games')
-    .select('tournament_id')
-    .eq('id', gameId)
-    .single<{ tournament_id: string | null }>();
-  if (tournamentLink?.tournament_id) {
+  if (game.tournament_id) {
+    const supabase = await getResultReadClient(game);
     const { data: tournament } = await supabase
       .from('tournaments')
       .select('team_1_name, team_2_name')
-      .eq('id', tournamentLink.tournament_id)
+      .eq('id', game.tournament_id)
       .single<{ team_1_name: string; team_2_name: string }>();
     if (tournament) {
       side1Label = tournament.team_1_name;
