@@ -1036,11 +1036,16 @@ describe('OrganiserSection — sammenfoldet spillerliste (#3097)', () => {
         p.userId === MATE ? { ...p, teamNumber: 2, flightNumber: 1, withdrawnAt: '2026-08-30T11:00:00.000Z' } : p,
       ),
     };
-    await render(<OrganiserSection bundle={b} onChanged={jest.fn()} {...props} />);
+    const { rerender } = await render(<OrganiserSection bundle={b} onChanged={jest.fn()} {...props} />);
     expect(screen.getByTestId(`organiser-line-${MATE}`)).toHaveTextContent(
       /Lag 2 · Flight 1 · Trukket · Ikke bekreftet/,
     );
     expect(within(screen.getByTestId(`organiser-line-${MATE}`)).queryByTestId('tee-dot-yellow')).toBeNull();
+
+    // #3199: i en cup er flighten 1 for alle gruppene, så bare laget står der.
+    const cup = { ...b, game: { ...b.game, tournamentId: 'cup-1' } };
+    await rerender(<OrganiserSection bundle={cup} onChanged={jest.fn()} {...props} />);
+    expect(screen.getByTestId(`organiser-line-${MATE}`)).toHaveTextContent(/Lag 2 · Trukket · Ikke bekreftet/);
   });
 
   it('#2479: etter start står lagets navn i undertittelen når laget har et', async () => {
