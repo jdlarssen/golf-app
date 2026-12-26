@@ -486,6 +486,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     let result: Awaited<ReturnType<typeof saveHandicap>>;
     try {
       // Ruta skriver hele raden, så den leses rett før.
+      latestProfile.begin();
       const read = await readBeforeSave(userId);
       if (read.ok && read.profile.hcpIndex !== hcpCard.hcp) {
         // Endret et annet sted. Vis tallet, og la spilleren svare på det.
@@ -518,6 +519,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   /** Arket endrer bare tallet. Resten av raden sendes slik den står nå. */
   const saveSheet = async (signed: number) => {
     try {
+      latestProfile.begin();
       const read = await readBeforeSave(userId);
       if (!read.ok) return read;
       // Urørt her og endret et annet sted: vis tallet, som «Ja, stemmer».

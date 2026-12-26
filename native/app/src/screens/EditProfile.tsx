@@ -223,6 +223,7 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
     setPending(true);
     setError(null);
     // Ruta skriver hele raden. Les den rett før, og legg bare de rørte feltene oppå.
+    latest.begin();
     void readBeforeSave(userId)
       .then((read): ProfileSaveResult | Promise<ProfileSaveResult> => {
         if (!read.ok) return read;
