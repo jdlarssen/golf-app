@@ -34,7 +34,11 @@ export type AdminAuditEventType =
   // never carries the sender, the subject or the text.
   | 'contact.replied'
   | 'contact.handled'
-  | 'contact.deleted';
+  | 'contact.deleted'
+  // #3044: the questionnaire to a league's players. The payload counts who got
+  // it, never who has answered.
+  | 'league.survey_sent'
+  | 'league.survey_reminded';
 
 /**
  * Record an admin action to the audit log. Best-effort: insert failures are

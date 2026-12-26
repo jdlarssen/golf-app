@@ -26,6 +26,7 @@ import { RoundPlayedByList } from '@/components/league/RoundPlayedByList';
 import { RoundSimSettingsCard } from '@/components/league/RoundSimSettingsCard';
 import { MarkerQueueCard, type MarkerQueueRow } from '@/components/league/MarkerQueueCard';
 import { markerQueues, type QueuedCard } from '@/lib/league/markerQueues';
+import { LeagueSurveyCard } from '@/components/league/LeagueSurveyCard';
 import { LeagueIntroSteps } from '@/components/league/LeagueIntroSteps';
 import { ShareLinkField } from '@/components/ui/ShareLinkField';
 import { GetTheApp } from '@/components/app/GetTheApp';
@@ -385,6 +386,9 @@ export default async function LigaPublicPage({
           )}
         </p>
       </header>
+
+      {/* #3044: the questionnaire, until this player has answered */}
+      <LeagueSurveyCard leagueId={id} playerId={me?.userId} />
 
       <NewcomerBlocks
         status={first(sp.status)}

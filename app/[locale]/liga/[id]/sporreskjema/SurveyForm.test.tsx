@@ -1,0 +1,188 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+
+// #3044 (Type C): one question at a time. What an answer may hold is tested in
+// lib/league/survey.test.ts, and what the database does with it in
+// supabase/tests/league_surveys_rls_test.sql.
+const action = vi.hoisted(() => vi.fn());
+vi.mock('./actions', () => ({ submitLeagueSurveyAction: action }));
+
+import { LEAGUE_SURVEY } from '@/lib/league/survey';
+import { SurveyForm } from './SurveyForm';
+
+const LEAGUE = '44444444-4444-4444-8444-444444444444';
+const PLAYER = 'spiller-1';
+const LAST = LEAGUE_SURVEY.questions.length;
+
+const forward = () => fireEvent.click(screen.getByTestId('survey-forward'));
+/** «Tilbake» goes through the browser's history, which answers a moment later. */
+async function back(step: () => void = () => fireEvent.click(screen.getByRole('button', { name: 'Tilbake' }))) {
+  const before = status()[0];
+  step();
+  await waitFor(() => expect(status()[0]).not.toBe(before));
+}
+const pick = (name: string) => fireEvent.click(screen.getByRole('radio', { name }));
+const write = (value: string) => fireEvent.change(screen.getByRole('textbox'), { target: { value } });
+const status = () =>
+  [screen.getByTestId('survey-progress'), screen.getByTestId('survey-minutes-left')].map((el) => el.textContent);
+
+/** Answers the first question and goes on to question `number` without answering more. */
+function goToQuestion(number: number) {
+  pick('4');
+  for (let i = 1; i < number; i++) forward();
+}
+
+beforeEach(() => {
+  // Unmounted before the history is put back, so a late step back finds nobody.
+  cleanup();
+  action.mockReset().mockResolvedValue('saved');
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  window.sessionStorage.clear();
+  window.history.replaceState(null, '', `/liga/${LEAGUE}/sporreskjema`);
+});
+
+describe('SurveyForm', () => {
+  it('says how far you are and about how long is left', () => {
+    render(<SurveyForm leagueId={LEAGUE} playerId={PLAYER} />);
+    expect(screen.getByText('Det tar omtrent 3 minutter.')).toBeInTheDocument();
+    expect(status()).toEqual(['Spørsmål 1 av 12', 'Omtrent 3 min igjen']);
+    goToQuestion(3);
+    expect(status()).toEqual(['Spørsmål 3 av 12', 'Omtrent 2 min igjen']);
+    for (let i = 3; i < LAST; i++) forward();
+    expect(status()).toEqual(['Spørsmål 12 av 12', 'Under 1 min igjen']);
+  });
+
+  it('stops at the first question until it is answered', () => {
+    render(<SurveyForm leagueId={LEAGUE} playerId={PLAYER} />);
+    forward();
+    expect(screen.getByTestId('survey-error')).toHaveTextContent('Velg et svar før du går videre.');
+    expect(status()[0]).toBe('Spørsmål 1 av 12');
+    pick('4');
+    expect(screen.queryByTestId('survey-error')).toBeNull();
+    forward();
+    expect(status()[0]).toBe('Spørsmål 2 av 12');
+  });
+
+  it('moves focus to the new question, and «Tilbake» finds the answer again', async () => {
+    render(<SurveyForm leagueId={LEAGUE} playerId={PLAYER} />);
+    goToQuestion(2);
+    expect(screen.getByRole('heading', { name: 'Hva var det beste med ligaen?' })).toHaveFocus();
+    write('Tabellen');
+    forward();
+    expect(screen.getByRole('textbox')).toHaveValue('');
+    await back();
+    expect(screen.getByRole('textbox')).toHaveValue('Tabellen');
+    // The browser's own back, and a swipe on the iPhone.
+    await back(() => window.history.back());
+    expect(screen.getByRole('radio', { name: '4' })).toBeChecked();
+  });
+
+  it('sends what was answered, and only when the last question is sent', async () => {
+    render(<SurveyForm leagueId={LEAGUE} playerId={PLAYER} />);
+    goToQuestion(5);
+    pick('Har ikke gjort det');
+    for (let i = 5; i < LAST; i++) forward();
+    pick('Nettsiden');
+    expect(action).not.toHaveBeenCalled();
+    forward();
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+    expect(action).toHaveBeenCalledWith(LEAGUE, {
+      league_satisfaction: 4,
+      marker_ease: 'not_done',
+      platform: 'web',
+    });
+    await waitFor(() => expect(window.location.search).toBe(''));
+  });
+
+  it('a reload keeps the answers and the question, for this player only', () => {
+    render(<SurveyForm leagueId={LEAGUE} playerId={PLAYER} />);
+    goToQuestion(2);
+    write('Tabellen');
+    cleanup();
+    render(<SurveyForm leagueId={LEAGUE} playerId="spiller-2" />);
+    expect(status()[0]).toBe('Spørsmål 1 av 12');
+    expect(screen.getByRole('radio', { name: '4' })).not.toBeChecked();
+    cleanup();
+    render(<SurveyForm leagueId={LEAGUE} playerId={PLAYER} />);
+    expect(status()[0]).toBe('Spørsmål 2 av 12');
+    expect(screen.getByRole('textbox')).toHaveValue('Tabellen');
+  });
+
+  it('back from the sign-in, with no question behind it, «Tilbake» still finds the one before', async () => {
+    window.sessionStorage.setItem(`torny:league-survey:${LEAGUE}:${PLAYER}`, '{"league_satisfaction":4}');
+    window.history.replaceState(null, '', '?sporsmal=12');
+    render(<SurveyForm leagueId={LEAGUE} playerId={PLAYER} />);
+    expect(status()[0]).toBe('Spørsmål 12 av 12');
+    await back();
+    expect(status()[0]).toBe('Spørsmål 11 av 12');
+  });
+
+  it('an optional answer can be taken away, and the required one cannot', async () => {
+    render(<SurveyForm leagueId={LEAGUE} playerId={PLAYER} />);
+    pick('4');
+    expect(screen.queryByRole('button', { name: 'Fjern svaret' })).toBeNull();
+    goToQuestion(LAST);
+    pick('Nettsiden');
+    fireEvent.click(screen.getByRole('button', { name: 'Fjern svaret' }));
+    expect(screen.getByRole('radio', { name: 'Nettsiden' })).not.toBeChecked();
+    forward();
+    await waitFor(() => expect(action).toHaveBeenCalledWith(LEAGUE, { league_satisfaction: 4 }));
+    await waitFor(() => expect(window.location.search).toBe(''));
+  });
+
+  it('once sent, nothing is left in the browser', async () => {
+    render(<SurveyForm leagueId={LEAGUE} playerId={PLAYER} />);
+    goToQuestion(LAST);
+    expect(window.sessionStorage).toHaveLength(1);
+    forward();
+    await waitFor(() => expect(window.sessionStorage).toHaveLength(0));
+    await waitFor(() => expect(window.location.search).toBe(''));
+    expect(status()[0]).toBe('Spørsmål 12 av 12');
+  });
+
+  it('signed out: says so, points to the sign-in, and keeps the answers', async () => {
+    action.mockResolvedValueOnce('signed_out');
+    render(<SurveyForm leagueId={LEAGUE} playerId={PLAYER} />);
+    goToQuestion(LAST);
+    forward();
+    expect(await screen.findByTestId('survey-error')).toHaveTextContent('Du er logget ut');
+    expect(screen.getByRole('link', { name: 'Logg inn' })).toHaveAttribute(
+      'href',
+      expect.stringContaining(`/login?next=/liga/${LEAGUE}/sporreskjema`),
+    );
+    expect(window.sessionStorage).toHaveLength(1);
+  });
+
+  it.each([
+    ['closed', 'Svarene ble ikke lagret, fordi skjemaet er stengt.'],
+    ['not_participant', 'Svarene ble ikke lagret, fordi du ikke kan svare på dette skjemaet lenger.'],
+  ])('refused (%s): says that nothing was saved, and keeps the answers', async (outcome, message) => {
+    action.mockResolvedValueOnce(outcome);
+    render(<SurveyForm leagueId={LEAGUE} playerId={PLAYER} />);
+    goToQuestion(LAST);
+    forward();
+    expect(await screen.findByTestId('survey-error')).toHaveTextContent(message);
+    expect(status()[0]).toBe('Spørsmål 12 av 12');
+    expect(window.sessionStorage).toHaveLength(1);
+    // Also for a player who swiped back while it was sending.
+    await back();
+    expect(screen.getByTestId('survey-error')).toHaveTextContent(message);
+  });
+
+  it.each([
+    ['the server could not save', () => action.mockResolvedValueOnce('failed')],
+    ['the connection dropped', () => action.mockRejectedValueOnce(new TypeError('Load failed'))],
+  ])('keeps the answers when %s, and sends the same ones again', async (_name, fail) => {
+    fail();
+    render(<SurveyForm leagueId={LEAGUE} playerId={PLAYER} />);
+    goToQuestion(LAST);
+    pick('iPhone-appen');
+    forward();
+    expect(await screen.findByTestId('survey-error')).toHaveTextContent('Svarene ble ikke lagret. Prøv igjen.');
+    expect(screen.getByRole('radio', { name: 'iPhone-appen' })).toBeChecked();
+    forward();
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(2));
+    expect(action.mock.calls[1]).toEqual(action.mock.calls[0]);
+    await waitFor(() => expect(window.location.search).toBe(''));
+  });
+});

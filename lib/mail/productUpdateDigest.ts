@@ -17,6 +17,7 @@ import { getMailTranslator, resolveMailLocale, mailUrl, APP_BASE_URL } from './i
 import { sendMail } from './send';
 import { mailWordmarkHtml } from './wordmark';
 import { escapeHtml } from './escapeHtml';
+import { unsubscribeLink } from './unsubscribe';
 
 export type ProductUpdateDigestEntry = {
   title: string;
@@ -48,8 +49,7 @@ export async function sendProductUpdateDigest(
   const t = await getMailTranslator(locale);
 
   const subject = t('productUpdate.subject', { periodLabel });
-  // unsubUrl is an API endpoint — no locale prefix needed.
-  const unsubUrl = `${APP_BASE_URL}/api/unsubscribe/product-update?token=${encodeURIComponent(unsubToken)}`;
+  const { url: unsubUrl, headers } = unsubscribeLink(unsubToken);
   // profileUrl is an app route — locale-aware.
   const profileUrl = mailUrl(locale, '/profile');
 
@@ -147,19 +147,15 @@ export async function sendProductUpdateDigest(
     `---\n` +
     `${t('productUpdate.footerText1')}\n` +
     `${t('productUpdate.footerText2', { url: unsubUrl })}\n` +
-    `${t('productUpdate.footerText3', { profileUrl })}\n`;
+    `${t('productUpdate.footerText3', { profileUrl })}\n` +
+    `${t('productUpdate.footerText4')}\n`;
 
   await sendMail({
     to,
     subject,
     html,
     text,
-    headers: {
-      // RFC 8058 one-click unsubscribe. Gmail/Yahoo bulk-sender best practice
-      // — verdier må være tilstede SAMMEN for at one-click skal aktiveres.
-      'List-Unsubscribe': `<${unsubUrl}>`,
-      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-    },
+    headers,
   });
 }
 

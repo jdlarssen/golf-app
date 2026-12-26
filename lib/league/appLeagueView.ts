@@ -8,6 +8,7 @@
  * imports this file by relative path.
  */
 import type { ScorecardGrid } from '../scorecard/scorecardGrid';
+import type { SurveyState } from './survey';
 import type { SimSettingKey, SimSettings } from './simSettings';
 import type { LateJoinNotice, LeagueJoinDecision } from './joinValidation';
 import type { LeagueFormat, LeagueScoring, LeagueStatus, StandingsMetric, StandingsModel } from './types';
@@ -123,6 +124,9 @@ export type AppLeagueParticipantDetails = { fullName: string | null; hcpIndex: n
 
 export type AppLeagueParticipant = { userId: string; name: string | null } & AppLeagueParticipantDetails;
 
+/** #3044: the questionnaire as the caller meets it, and its deadline. */
+export type AppLeagueSurvey = { state: SurveyState; closesAt: string };
+
 export type AppLeagueView = {
   league: {
     id: string;
@@ -165,8 +169,17 @@ export type AppLeagueView = {
    * `isOrganizer` (#2661): the league's creator, who may approve in a marker's stead.
    * `canJoin` / `canLeave` (#2839): the web page's self-service buttons
    * (`leagueSelfServiceState`); the SQL functions stay the authority at the tap.
+   * `survey` (#3044): for a participant when a questionnaire has been sent.
+   * Absent otherwise, from an older server, and when it could not be read.
    */
-  me: { userId: string; isParticipant: boolean; isOrganizer: boolean; canJoin: boolean; canLeave: boolean };
+  me: {
+    userId: string;
+    isParticipant: boolean;
+    isOrganizer: boolean;
+    canJoin: boolean;
+    canLeave: boolean;
+    survey?: AppLeagueSurvey;
+  };
 };
 
 /**

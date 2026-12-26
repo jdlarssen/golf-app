@@ -84,8 +84,9 @@ describe('sendProductUpdateDigest', () => {
 
       ---
       Du får denne e-posten fordi du er på Tørny.
-      Meld deg av månedsbrevet: https://tornygolf.no/api/unsubscribe/product-update?token=tok
+      Meld deg av månedsbrev og spørreskjema på e-post: https://tornygolf.no/api/unsubscribe/product-update?token=tok
       Eller styr det fra profilen din: https://tornygolf.no/profile
+      Spørreskjemaer om ligaer får du alltid i Tørny.
       "
     `);
     expect(mainBodyHtml(payload.html)).toMatchInlineSnapshot(`
@@ -129,8 +130,9 @@ describe('sendProductUpdateDigest', () => {
 
       ---
       Du får denne e-posten fordi du er på Tørny.
-      Meld deg av månedsbrevet: https://tornygolf.no/api/unsubscribe/product-update?token=tok
+      Meld deg av månedsbrev og spørreskjema på e-post: https://tornygolf.no/api/unsubscribe/product-update?token=tok
       Eller styr det fra profilen din: https://tornygolf.no/profile
+      Spørreskjemaer om ligaer får du alltid i Tørny.
       "
     `);
     expect(mainBodyHtml(payload.html)).toMatchInlineSnapshot(`
@@ -179,8 +181,9 @@ describe('sendProductUpdateDigest', () => {
 
       ---
       Du får denne e-posten fordi du er på Tørny.
-      Meld deg av månedsbrevet: https://tornygolf.no/api/unsubscribe/product-update?token=tok
+      Meld deg av månedsbrev og spørreskjema på e-post: https://tornygolf.no/api/unsubscribe/product-update?token=tok
       Eller styr det fra profilen din: https://tornygolf.no/profile
+      Spørreskjemaer om ligaer får du alltid i Tørny.
       "
     `);
     expect(mainBodyHtml(payload.html)).toMatchInlineSnapshot(`
@@ -240,8 +243,9 @@ describe('sendProductUpdateDigest', () => {
 
       ---
       Du får denne e-posten fordi du er på Tørny.
-      Meld deg av månedsbrevet: https://tornygolf.no/api/unsubscribe/product-update?token=tok
+      Meld deg av månedsbrev og spørreskjema på e-post: https://tornygolf.no/api/unsubscribe/product-update?token=tok
       Eller styr det fra profilen din: https://tornygolf.no/profile
+      Spørreskjemaer om ligaer får du alltid i Tørny.
       "
     `);
     expect(mainBodyHtml(payload.html)).toMatchInlineSnapshot(`
@@ -395,8 +399,9 @@ describe('sendProductUpdateDigest', () => {
 
       ---
       Du får denne e-posten fordi du er på Tørny.
-      Meld deg av månedsbrevet: https://tornygolf.no/api/unsubscribe/product-update?token=fixed-token-for-snapshot
+      Meld deg av månedsbrev og spørreskjema på e-post: https://tornygolf.no/api/unsubscribe/product-update?token=fixed-token-for-snapshot
       Eller styr det fra profilen din: https://tornygolf.no/profile
+      Spørreskjemaer om ligaer får du alltid i Tørny.
       "
     `);
     expect(payload.html).toMatchInlineSnapshot(`
@@ -438,7 +443,7 @@ describe('sendProductUpdateDigest', () => {
                     
                   </div>
                   <p style="font-size:13px;color:#4A3F30;line-height:1.5;margin:32px 0 0;border-top:1px solid #E5E0D3;padding-top:24px;">
-                    Du får denne e-posten fordi du er på Tørny. <a href="https://tornygolf.no/api/unsubscribe/product-update?token=fixed-token-for-snapshot" style="color:#1B4332;text-decoration:underline;">Meld deg av månedsbrevet</a>, eller styr det fra <a href="https://tornygolf.no/profile" style="color:#1B4332;text-decoration:underline;">profilen din</a>.
+                    Du får denne e-posten fordi du er på Tørny. <a href="https://tornygolf.no/api/unsubscribe/product-update?token=fixed-token-for-snapshot" style="color:#1B4332;text-decoration:underline;">Meld deg av månedsbrev og spørreskjema på e-post</a>, eller styr det fra <a href="https://tornygolf.no/profile" style="color:#1B4332;text-decoration:underline;">profilen din</a>. Spørreskjemaer om ligaer får du alltid i Tørny.
                   </p>
                 </td></tr>
               </table>
@@ -476,8 +481,9 @@ describe('sendProductUpdateDigest', () => {
 
       ---
       You're receiving this because you're on Tørny.
-      Unsubscribe from the monthly digest: https://tornygolf.no/api/unsubscribe/product-update?token=fixed-token
+      Unsubscribe from the monthly digest and questionnaires by email: https://tornygolf.no/api/unsubscribe/product-update?token=fixed-token
       Or manage it from your profile: https://tornygolf.no/en/profile
+      You always get questionnaires about leagues in Tørny.
       "
     `);
     expect(mainBodyHtml(payload.html)).toMatchInlineSnapshot(`

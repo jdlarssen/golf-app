@@ -5,7 +5,8 @@ import { expectOne, NoRowsAffectedError } from '@/lib/supabase/affectedRows';
 import { mailWordmarkHtml } from '@/lib/mail/wordmark';
 import { escapeHtml } from '@/lib/mail/escapeHtml';
 
-// Unauthenticated unsubscribe-endpoint (issue #202).
+// Unauthenticated unsubscribe-endpoint (issue #202), for the monthly digest and
+// the questionnaire about a league (#3044). Both read the same column.
 //
 // GET  → browser visning. Verifiser token og vis en side med én knapp. GET
 //        skriver ALDRI: e-postfiltre og lenkeskannere åpner lenker i mailen,
@@ -93,26 +94,26 @@ type Page = UnsubscribeResult | 'confirm';
 function buildHtml(page: Page, token?: string): string {
   const title =
     page === 'confirm'
-      ? 'Vil du melde deg av månedsbrevet?'
+      ? 'Vil du melde deg av månedsbrev og spørreskjema på e-post?'
       : page === 'ok'
-        ? 'Du er meldt av månedsbrevet'
+        ? 'Du er meldt av månedsbrev og spørreskjema på e-post'
         : page === 'not_found'
           ? 'Vi finner ikke kontoen din'
           : 'Lenken er ugyldig';
   const action = `/api/unsubscribe/product-update?token=${encodeURIComponent(token ?? '')}`;
   const body =
     page === 'confirm'
-      ? `<p>Trykk på knappen, så får du ikke flere månedsbrev fra Tørny.</p>
+      ? `<p>Trykk på knappen, så slutter vi å sende deg disse e-postene. Spørreskjemaer om ligaer får du alltid i Tørny.</p>
        <form method="post" action="${escapeHtml(action)}">
          <input type="hidden" name="page" value="1">
          <button type="submit" style="margin-top:8px;min-height:44px;padding:12px 24px;border:0;border-radius:999px;background:#1B4332;color:#ffffff;font-size:16px;font-weight:600;cursor:pointer;">Meld meg av</button>
        </form>`
       : page === 'ok'
-        ? `<p>Du får ikke flere månedsbrev fra Tørny.</p>
+        ? `<p>Vi sender deg ikke disse e-postene lenger. Spørreskjemaer om ligaer får du alltid i Tørny.</p>
        <p>Vil du melde deg på igjen senere? Du kan styre det fra
        <a href="https://tornygolf.no/profile">profilen din</a>.</p>`
         : page === 'not_found'
-          ? `<p>Du får ingen månedsbrev fra oss.</p>`
+          ? `<p>Du får verken månedsbrevet eller spørreskjemaer om ligaer fra oss.</p>`
           : `<p>Lenken er ugyldig eller har gått ut på dato.</p>
        <p>Logg inn og meld deg av fra
        <a href="https://tornygolf.no/profile">profilen din</a> istedenfor.</p>`;

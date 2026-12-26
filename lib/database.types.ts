@@ -2021,6 +2021,100 @@ export type Database = {
           },
         ]
       }
+      league_survey_answers: {
+        Row: {
+          answers: NonNullable<Json>
+          id: string
+          league_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          answers: NonNullable<Json>
+          id?: string
+          league_id: string
+        }
+        Update: {
+          answers?: NonNullable<Json>
+          id?: string
+          league_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_survey_answers_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "league_surveys"
+            referencedColumns: ["league_id"]
+          },
+        ]
+      }
+      league_survey_receipts: {
+        Row: {
+          league_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          league_id: string
+          user_id: string
+        }
+        Update: {
+          league_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_survey_receipts_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "league_surveys"
+            referencedColumns: ["league_id"]
+          },
+          {
+            foreignKeyName: "league_survey_receipts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      league_surveys: {
+        Row: {
+          closes_at: string
+          league_id: string
+          opened_at: string
+          question_set: string
+          reminder_sent_at: string | null
+          sending_since: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          closes_at: string
+          league_id: string
+          opened_at?: string
+          question_set: string
+          reminder_sent_at?: string | null
+          sending_since?: string | null
+        }
+        Update: {
+          closes_at?: string
+          league_id?: string
+          opened_at?: string
+          question_set?: string
+          reminder_sent_at?: string | null
+          sending_since?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_surveys_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: true
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       leagues: {
         Row: {
           best_n_count: number | null
@@ -3558,6 +3652,10 @@ export type Database = {
         }[]
       }
       slugify_course_name: { Args: { input: string }; Returns: string }
+      submit_league_survey: {
+        Args: { p_answers: Json; p_league_id: string; p_user_id: string }
+        Returns: string
+      }
       team_tee_shot_shortfall: {
         Args: {
           p_extra_member?: string

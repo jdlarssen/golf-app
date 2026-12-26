@@ -80,6 +80,12 @@ export const testPayloads: { [K in NotificationKind]: NotificationPayload<K> } =
     round_label: 'Runde 3',
     closes_at: '2026-11-06T22:59:00.000Z',
   },
+  league_survey: {
+    league_id: TEST_LEAGUE_ID,
+    league_name: 'Liga',
+    closes_at: '2027-04-11T21:59:59.000Z',
+    reminder: false,
+  },
   league_marker_request: {
     league_id: TEST_LEAGUE_ID,
     league_name: 'Liga',

@@ -7,6 +7,7 @@ import {
   STRUCTURAL_BLOCK_REASONS,
   type StructuralBlockReason,
 } from '@/lib/games/startBlockReasons';
+import { SURVEY_MINUTES } from '@/lib/league/survey';
 
 /**
  * Minimal translator shape shared by client `useTranslations('inbox')` and the
@@ -312,6 +313,19 @@ export function buildNotificationText(
         }),
         detail: t('kinds.leagueRoundClosing.detail'),
       };
+    }
+    case 'league_survey': {
+      const p = payload as NotificationPayload<'league_survey'>;
+      const closesAt = Date.parse(p.closes_at);
+      return p.reminder
+        ? {
+            title: t('kinds.leagueSurveyReminder.title', { leagueName: p.league_name, closesAt }),
+            detail: t('kinds.leagueSurveyReminder.detail', { minutes: SURVEY_MINUTES }),
+          }
+        : {
+            title: t('kinds.leagueSurvey.title', { leagueName: p.league_name }),
+            detail: t('kinds.leagueSurvey.detail', { closesAt, minutes: SURVEY_MINUTES }),
+          };
     }
     case 'league_marker_request': {
       const p = payload as NotificationPayload<'league_marker_request'>;

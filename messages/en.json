@@ -293,6 +293,14 @@
         "title": "{roundLabel} in {leagueName} closes {closesAt, date, ::EEEEdMMM} at {closesAt, time, ::HHmm}",
         "detail": "You have not played it yet."
       },
+      "leagueSurvey": {
+        "title": "What did you think of {leagueName}?",
+        "detail": "It takes about {minutes, plural, one {# minute} other {# minutes}}. Answer by {closesAt, date, ::dMMMM}."
+      },
+      "leagueSurveyReminder": {
+        "title": "The {leagueName} questionnaire closes {closesAt, date, ::dMMMM}",
+        "detail": "You have not answered yet. It takes about {minutes, plural, one {# minute} other {# minutes}}."
+      },
       "leagueMarkerRequest": {
         "title": "{playerName} picked you as their marker",
         "detail": "Check the round in {leagueName} and approve it."
@@ -659,9 +667,9 @@
         "dark": "Dark"
       }
     },
-    "monthlyDigestTitle": "Monthly digest",
-    "monthlyDigestSubtitle": "What's new in Tørny by email",
-    "monthlyDigestAriaLabel": "Monthly digest by email",
+    "monthlyDigestTitle": "Monthly digest and questionnaires by email",
+    "monthlyDigestSubtitle": "You always get questionnaires about leagues in Tørny.",
+    "monthlyDigestAriaLabel": "Monthly digest and questionnaires by email",
     "monthlyDigestFailed": "Couldn't save — try again.",
     "data": {
       "title": "Your data",
@@ -6102,6 +6110,7 @@
       "infoRounds": "Rounds",
       "infoParticipants": "Participants",
       "standingsLink": "View season standings",
+      "surveyLink": "Questionnaire",
       "roundsHeading": "Rounds",
       "noRoundsYet": "No rounds generated. The league was created with a custom frequency, or the frequency produced no play windows within the season range.",
       "participantsHeading": "Participants",
@@ -6213,6 +6222,7 @@
       "confirmTitle": "Delete “{name}”?",
       "roundCount": "{count, plural, one {# round} other {# rounds}} and their play windows",
       "playerCount": "{count, plural, one {# participant} other {# participants}}",
+      "surveyAnswerCount": "{count, plural, one {# answer} other {# answers}} to the questionnaire",
       "flightNote": "{count, plural, one {# flight} other {# flights}} will remain as standalone games (the league link is removed).",
       "cannotUndo": "This action cannot be undone.",
       "deleteButton": "Delete league permanently",
@@ -7492,6 +7502,8 @@
       "pushBody": "If you turn on notifications, we store the address they are sent to. In the browser, that is an address and two keys from the browser. In the Tørny app, it is the token Apple gives an iPhone or Google gives an Android phone. We also store which browser and operating system, or which version of iOS or Android, it is for. Other users cannot see your addresses. We delete them when you turn notifications off, when Apple, Google or the browser tells us the address no longer works, and when you delete your account. When you sign out on the device, we also try to delete them.",
       "greenPinHeading": "Your position at the green",
       "greenPinBody": "On the hole page of the website, you can save a spot when you are standing by the green. We then store your GPS position, how accurate it is, the time, the course and hole, and that you saved the spot. Spots from all players are used to work out where the middle of the green is. Everyone who is signed in can read the spots, but not who saved them. Once you have tapped \"Show distance\" or saved a spot, the website uses your position on the hole page to show how far it is to the green. That distance is worked out in your browser, and your position is not sent to us. If the app asks «Står du på banen?» during a round and you tap yes, it reads your approximate position once for that course. We store the position rounded to about 100 metres, the course, the time and that it was you. Other players do not see it. It is deleted when you delete your account.",
+      "leagueSurveyHeading": "Questionnaire about a league",
+      "leagueSurveyBody": "When a league is over, we may ask the players what they thought of the league and Tørny. You choose whether to answer. Your answers are stored without your name. We store that you have answered, but not which answer is yours. That is why you cannot change the answer afterwards, and why it is not included when you download your data. Only the administrator reads the answers, only after the questionnaire has closed, and only if at least 3 have answered. If you delete your account, we delete the record that you answered, but the answer stays. The legal basis is legitimate interest (GDPR Article 6(1)(f)) in knowing what we can do better.",
       "processorsHeading": "Services we use",
       "processorsIntro": "These services process data on Tørny's behalf:",
       "processorSupabase": "<term>Supabase</term> stores the data and handles sign-in. The servers are in Stockholm, Sweden.",
@@ -7520,7 +7532,7 @@
       "legalBasisAccount": "<term>Account, games, strokes, results and spots you save at the green.</term> We need the data to provide the service you have asked for. The basis is our agreement with you (GDPR Article 6(1)(b)).",
       "legalBasisNotifications": "<term>Notifications by email, in the browser and on the phone.</term> They are part of the same service, so the basis is also the agreement (Article 6(1)(b)). You can turn off notifications in the browser and on the phone in your profile.",
       "legalBasisPayment": "<term>Entry fee.</term> The organiser sets the amount, enters the Vipps number or payment link and ticks who has paid. The payment happens outside Tørny, straight to the organiser. Tørny does not receive money and does not see the payment. We need the information to give you the service you asked for, so the basis is the agreement (Article 6(1)(b)). The same goes for the Vipps number you enter as an organiser.",
-      "legalBasisDigest": "<term>The monthly digest.</term> News about Tørny by email. The basis is legitimate interest (Article 6(1)(f)) in telling you what is new, and you can say no at any time under \"Monthly digest\" in your profile on the website, or with the unsubscribe link in every monthly digest.",
+      "legalBasisDigest": "<term>Monthly digest and questionnaires by email.</term> News about Tørny, and questions when a league you are in is over. The basis is legitimate interest (Article 6(1)(f)) in telling you what is new and hearing what we can do better, and you can say no at any time under \"Monthly digest and questionnaires by email\" in your profile on the website, or with the unsubscribe link in the email.",
       "legalBasisAi": "<term>Round reports and the cavalcade.</term> Your name and nickname only go to the language model if you have said yes, and then together with your results. The basis for that is your consent (Article 6(1)(a)), and you can withdraw it at any time under \"Personvern og konto\" in the app or \"AI texts about me\" in your profile on the website. A guest player has no account and cannot answer. The guest's name and results therefore go to the language model without consent. The basis is legitimate interest (Article 6(1)(f)) in the story of the round being able to mention everyone who played. The guest or the organiser can object by writing to us. The guest is then not named in new texts. If the guest gets a regular account, the guest's own answer applies. Numbers without a name can still go to the language model when you have not said yes: the placings in a game you played in, the result of a team you played on, and numbers from rounds you played with someone who has said yes, when that player gets their cavalcade. The basis for the numbers is legitimate interest (Article 6(1)(f)) in the report and the cavalcade being right for the other players. You can object to it by writing to us. Texts that have already been written stay as they are.",
       "legalBasisInvitations": "<term>Invitations.</term> When someone invites you to a game or a club, we store the email address the invitation goes to. The basis is legitimate interest (Article 6(1)(f)) in bringing the players together. The invitation stays until the game or club is deleted, until it is withdrawn, until you delete your account, or until you ask us to delete it.",
       "legalBasisGuests": "<term>Guest players.</term> An organiser can add a player without an account, with name, handicap and the tee the player plays from. Gender and player category are read from the tee. If the organiser sends the result to the guest, we store the email address it goes to on the guest profile. The basis is legitimate interest (Article 6(1)(f)) in being able to play with people who have no account. The data, including the email address, stays until the administrator deletes the guest player, until the guest signs in and the profile becomes a regular account, or until the guest or the organiser asks us to delete it. The name and results can also appear in the round report and the cavalcade, see \"Round reports and the cavalcade\" above.",
@@ -7565,7 +7577,7 @@
       "keptItem3": "Courses, games, cups, leagues and clubs you have set up. They stay without your name for as long as they exist in Tørny.",
       "keptItem4": "Your name in notifications to other players, in round reports, in other players' cavalcades and in the log of what you have done as an organiser is replaced with \"Slettet bruker\". Sometimes we remove the whole text instead. We find the name by search, so a text that spells the name differently from your profile can remain.",
       "keptItem6": "The ideas you have sent in are also open posts on GitHub, without your name. The copies there stay after the account is deleted.",
-      "keptItem5": "If you have played, or made something others still use, some times stay with no time limit and without your name: when the account was created, when the profile was completed, when your handicap was last updated, when you unsubscribed from the monthly digest (if you had not, the deletion time is stored there) and when the account was deleted.",
+      "keptItem5": "If you have played, or made something others still use, some times stay with no time limit and without your name: when the account was created, when the profile was completed, when your handicap was last updated, when you unsubscribed from the monthly digest and questionnaires by email (if you had not, the deletion time is stored there) and when the account was deleted.",
       "blockedHeading": "When the account cannot be deleted yet",
       "blockedIntro": "Tørny stops the deletion in these cases:",
       "blockedItem1": "You are organising a game that is in progress or scheduled, or a cup or league that has not finished. Finish it first. A scheduled game can be removed with \"Delete game\".",
@@ -7707,6 +7719,22 @@
       "moveUpText": "up {places}",
       "moveDownText": "down {places}"
     },
+    "leagueSurvey": {
+      "subject": "What did you think of {leagueName}?",
+      "subjectReminder": "The {leagueName} questionnaire closes {closesAt, date, ::dMMMM}",
+      "salutationNamed": "Hi {name}!",
+      "salutationGeneric": "Hi!",
+      "body": "We have {count} questions about the league and Tørny. It takes about {minutes, plural, one {# minute} other {# minutes}} to answer. You can answer until {closesAt, date, ::dMMMM}.",
+      "bodyReminder": "You have not answered yet. It takes about {minutes, plural, one {# minute} other {# minutes}}. You can answer until {closesAt, date, ::dMMMM}.",
+      "privacy": "Your answers are stored without your name. We read them when the questionnaire has closed, and only if at least 3 have answered.",
+      "button": "Answer the questions",
+      "buttonText": "Answer the questions: {url}",
+      "footerHtml": "You're receiving this email because you're in the league. <link>Unsubscribe from the monthly digest and questionnaires by email</link>, or manage it from your <profile>profile</profile>. You always get questionnaires about leagues in Tørny.",
+      "footerText1": "You're receiving this email because you're in the league.",
+      "footerText2": "Unsubscribe from the monthly digest and questionnaires by email: {url}",
+      "footerText3": "Or manage it from your profile: {profileUrl}",
+      "footerText4": "You always get questionnaires about leagues in Tørny."
+    },
     "missingScoreReminder": {
       "subject": "You have no score on {holeCount, plural, one {hole} other {holes}} {holes} in {gameName}",
       "heading": "You have no score on {holeCount, plural, one {hole} other {holes}} {holes}",
@@ -7823,10 +7851,11 @@
       "salutationNamed": "Hi {name}!",
       "salutationGeneric": "Hi!",
       "intro": "Here's what was new in Tørny in {periodLabel}:",
-      "footerHtml": "You're receiving this because you're on Tørny. <link>Unsubscribe from the monthly digest</link>, or manage it from your <profile>profile</profile>.",
+      "footerHtml": "You're receiving this because you're on Tørny. <link>Unsubscribe from the monthly digest and questionnaires by email</link>, or manage it from your <profile>profile</profile>. You always get questionnaires about leagues in Tørny.",
       "footerText1": "You're receiving this because you're on Tørny.",
-      "footerText2": "Unsubscribe from the monthly digest: {url}",
-      "footerText3": "Or manage it from your profile: {profileUrl}"
+      "footerText2": "Unsubscribe from the monthly digest and questionnaires by email: {url}",
+      "footerText3": "Or manage it from your profile: {profileUrl}",
+      "footerText4": "You always get questionnaires about leagues in Tørny."
     },
     "gameFinished": {
       "subject": "The results are in — {gameName}",
@@ -8961,6 +8990,134 @@
       "hiddenBodyMany": "The organiser reveals them on the phone",
       "hiddenBody": "The organiser reveals it on the phone",
       "hiddenSr": "{place}, not shown yet"
+    }
+  },
+  "leagueSurvey": {
+    "title": "What did you think of the league?",
+    "estimate": "It takes about {minutes, plural, one {# minute} other {# minutes}}.",
+    "privacy": "Your answers are stored without your name. We see who has answered, but not what you answered. We read the answers when the questionnaire has closed, and only if at least 3 have answered. Do not write names in the text fields.",
+    "progress": "Question {current} of {total}",
+    "minutesLeft": "{minutes, plural, =0 {Under 1 min left} other {About # min left}}",
+    "required": "Must be answered",
+    "clear": "Remove answer",
+    "back": "Back",
+    "next": "Next",
+    "submit": "Send answers",
+    "submitting": "Sending",
+    "signIn": "Sign in",
+    "finalNote": "You cannot change your answers after you have sent them.",
+    "errors": {
+      "required": "Choose an answer before you go on.",
+      "failed": "Your answers were not saved. Try again.",
+      "signed_out": "You are signed out, and your answers have not been sent. Sign in and they will still be here.",
+      "closed": "Your answers were not saved, because the questionnaire is closed.",
+      "not_participant": "Your answers were not saved, because you can no longer answer this questionnaire."
+    },
+    "receipt": {
+      "title": "Thanks for your answers!",
+      "body": "They are stored without your name."
+    },
+    "closed": {
+      "title": "The questionnaire is closed",
+      "body": "It closed {closesAt, date, ::dMMMM}."
+    },
+    "toLeague": "To the league",
+    "card": {
+      "body": "{count} questions about the league and Tørny. It takes about {minutes, plural, one {# minute} other {# minutes}}. You can answer until {closesAt, date, ::dMMMM}.",
+      "button": "Answer the questions"
+    },
+    "questions": {
+      "league_satisfaction": "How happy are you with the league?",
+      "league_best": "What was the best thing about the league?",
+      "league_better": "What could have been better?",
+      "scoring_ease": "How easy was it to enter your strokes in Tørny?",
+      "marker_ease": "How easy was it to approve a card as a marker?",
+      "table_value": "How useful were the table and the summary after each round?",
+      "annoyances": "Did anything not work, or annoy you?",
+      "use_outdoors": "Will you use Tørny when you play outdoors on the course?",
+      "use_again": "What would it take for you to use Tørny again, also outdoors on the course?",
+      "next_winter": "Would you like to join a new league next winter?",
+      "recommend": "How likely are you to recommend Tørny to a golfing friend?",
+      "platform": "What did you use the most?"
+    },
+    "ends": {
+      "league_satisfaction": {
+        "low": "Not very happy",
+        "high": "Very happy"
+      },
+      "scoring_ease": {
+        "low": "Very hard",
+        "high": "Very easy"
+      },
+      "marker_ease": {
+        "low": "Very hard",
+        "high": "Very easy"
+      },
+      "table_value": {
+        "low": "Not very useful",
+        "high": "Very useful"
+      },
+      "recommend": {
+        "low": "Not very likely",
+        "high": "Very likely"
+      }
+    },
+    "options": {
+      "not_done": "Have not done it",
+      "yes": "Yes",
+      "maybe": "Maybe",
+      "no": "No",
+      "ios": "The iPhone app",
+      "android": "The Android app",
+      "web": "The website"
+    }
+  },
+  "adminLeagueSurvey": {
+    "pageTitle": "Questionnaire",
+    "sendBody": "{count, plural, one {The player gets a notification} other {All # players get a notification}}. Those who are not in Tørny right now get an email too. Those who have turned off “Monthly digest and questionnaires by email” get the notification only. The questionnaire is open for {days} days.",
+    "sendButton": "Send to {count, plural, one {# player} other {# players}}",
+    "sending": "Sending",
+    "sendingNow": "The notifications are being sent now. Reload the page in two minutes.",
+    "notFinished": "You can send the questionnaire once the league is finished.",
+    "tooFew": "At least {min} players with an account must be in the league, not counting administrators. Otherwise you will never see the answers.",
+    "questionsHeading": "The questions",
+    "kinds": {
+      "text": "Text",
+      "choice": "Choice"
+    },
+    "answered": "{answered} of {total} have answered",
+    "openUntil": "Open until {closesAt, date, ::dMMMM}",
+    "closedOn": "Closed {closesAt, date, ::dMMMM}",
+    "held": {
+      "open": "You see the answers when the questionnaire has closed, if at least {min} others than administrators have answered. It closes {closesAt, date, ::dMMMM}, or when the last player answers.",
+      "soon": "The questionnaire closed just now. Reload the page in a minute to see whether enough have answered.",
+      "few": "The answers are not shown when fewer than {min} others than administrators have answered. It would be too easy to see who wrote what."
+    },
+    "waiting": {
+      "invites": "{count, plural, one {# player has} other {# players have}} not got the notification.",
+      "reminders": "{count, plural, one {# player has} other {# players have}} not got the reminder."
+    },
+    "finishButton": "Send to the rest",
+    "remindButton": "Send reminder",
+    "remindHelp": "Goes only to those who have not answered. You can send it once.",
+    "remindedOn": "Reminder sent {sentAt, date, ::dMMMM}",
+    "answersHeading": "The answers",
+    "average": "Average",
+    "noAnswers": "No answers",
+    "notices": {
+      "sent": "The questionnaire has been sent to {count, plural, one {# player} other {# players}}. {mails, plural, =0 {No emails were sent} other {Emails went to # of them}}.",
+      "finished": "Notifications have been sent to {count, plural, one {# player} other {# players}}. {mails, plural, =0 {No emails were sent} other {Emails went to # of them}}.",
+      "reminded": "The reminder has been sent to {count, plural, one {# player} other {# players}}. {mails, plural, =0 {No emails were sent} other {Emails went to # of them}}."
+    },
+    "errors": {
+      "not_finished": "Finish the league before you send the questionnaire.",
+      "too_few": "The league has too few players with an account, not counting administrators. You would never see the answers.",
+      "no_recipients": "There is nobody to send to.",
+      "first_unsent": "Some players have not got the first notification. Tap “Send to the rest” before you send the reminder.",
+      "already_sent": "This has already been sent.",
+      "not_open": "The questionnaire is not open.",
+      "nothing_landed": "No notifications got through. Tap “Send to the rest” to try again.",
+      "failed": "Something went wrong. Check whether it says sent before you try again."
     }
   }
 }

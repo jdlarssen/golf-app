@@ -6,8 +6,9 @@ import { Switch } from '@/components/ui/Switch';
 import { toggleProductUpdates } from './actions';
 
 /**
- * The monthly digest switch, a row under «App» on Profil next to the push
- * settings (#2263, owner's answer 16 — it was at the bottom of the inbox,
+ * The switch for two mails: the monthly digest and the questionnaire about a
+ * league. The questionnaire itself always comes in Tørny, and the row says so.
+ * A row under «App» on Profil next to the push settings (#2263, owner's answer 16 — it was at the bottom of the inbox,
  * #1799). Same row as Språk and Tema.
  *
  * Optimistic local state plus a server action that saves. It rolls back and

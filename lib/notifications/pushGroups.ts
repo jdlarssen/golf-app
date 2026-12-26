@@ -84,6 +84,8 @@ const PUSH_GROUP_OF_KIND: Record<NotificationKind, PushGroupId> = {
   cup_lineup_revealed: 'rounds',
   league_round_open: 'rounds',
   league_round_closing: 'rounds',
+  // #3044: at most two per league, so no switch of its own.
+  league_survey: 'rounds',
   peer_approval_request: 'scorecards',
   scorecard_submitted: 'scorecards',
   scorecard_approved: 'scorecards',

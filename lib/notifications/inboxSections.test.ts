@@ -150,6 +150,7 @@ describe('inboxActionKey', () => {
     ['organizer_evening_status', null],
     ['player_evening_reminder', null],
     ['kavalkade_open', null],
+    ['league_survey', null],
     ['course_change_proposed', 'decide'],
     ['course_change_decided', null],
   ] as const)('%s → %s', (kind, expected) => {
@@ -920,6 +921,25 @@ describe('buildInboxEntryView', () => {
     expect(v.title).toBe('Kavalkaden er klar');
     expect(v.subtitle).toBe('Golfåret 2026 ditt er samlet i kort. Bla gjennom dem og del dem du liker. · for 2 min siden');
     expect(v.destination).toBe('/kavalkade/2026');
+  });
+
+  // #3044: ordinary news, never «Krever handling», and the row says the deadline.
+  describe('league_survey (#3044)', () => {
+    const at = { at: new Date(NOW - 120_000).toISOString() };
+    const payload = { league_id: GAME, league_name: 'Vinterligaen', closes_at: '2027-04-11T21:59:59Z', reminder: false };
+
+    it('asks in the title and gives the deadline under it', () => {
+      const v = view([row('league_survey', payload, at)], 'today');
+      expect(v.title).toBe('Hva syntes du om Vinterligaen?');
+      expect(v.subtitle).toBe('Det tar omtrent 3 minutter. Svar innen 11. april. · for 2 min siden');
+      expect(v.destination).toBe(`/liga/${GAME}/sporreskjema`);
+    });
+
+    it('the reminder names the deadline in the title', () => {
+      const v = view([row('league_survey', { ...payload, reminder: true }, at)], 'today');
+      expect(v.title).toBe('Skjemaet om Vinterligaen stenger 11. april');
+      expect(v.subtitle).toBe('Du har ikke svart ennå. Det tar omtrent 3 minutter. · for 2 min siden');
+    });
   });
 });
 

@@ -173,6 +173,23 @@ const senders = [
     },
   },
   {
+    name: 'sendLeagueSurveyNotification',
+    invoke: async () => {
+      const { sendLeagueSurveyNotification } = await import('../leagueSurveyNotification');
+      return sendLeagueSurveyNotification({
+        to: 'spiller@example.com',
+        playerFirstName: 'Kari',
+        payload: {
+          league_id: '11111111-1111-1111-1111-111111111111',
+          league_name: 'Vinterligaen',
+          closes_at: '2027-04-11T21:59:00.000Z',
+          reminder: false,
+        },
+        unsubToken: 'tok',
+      });
+    },
+  },
+  {
     name: 'sendGameCancelledNotification',
     invoke: async () => {
       const { sendGameCancelledNotification } = await import('../gameCancelledNotification');

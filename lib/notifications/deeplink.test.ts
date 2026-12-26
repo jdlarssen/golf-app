@@ -265,6 +265,14 @@ describe('notificationDestination', () => {
     ).toBe(`/opprett-spill?bane=${COURSE}`);
   });
 
+  it('maps league_survey to the questionnaire, the reminder too (#3044)', () => {
+    const LEAGUE = '55555555-5555-5555-5555-555555555555';
+    const payload = { league_id: LEAGUE, league_name: 'Vinterligaen', closes_at: '2027-04-11T21:59:59Z', reminder: false };
+    for (const reminder of [false, true]) {
+      expect(notificationDestination(n('league_survey', { ...payload, reminder }))).toBe(`/liga/${LEAGUE}/sporreskjema`);
+    }
+  });
+
   // #3043: «Kavalkaden er klar» opens the year's Kavalkade, on the web and in the app.
   it('maps kavalkade_open to the Kavalkade for its year', () => {
     expect(notificationDestination(n('kavalkade_open', { year: 2026 }))).toBe('/kavalkade/2026');

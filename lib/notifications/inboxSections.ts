@@ -172,6 +172,8 @@ export function inboxActionKey(row: Pick<InboxRow, 'kind' | 'payload'>): ActionK
     case 'organizer_evening_status':
     // #2450: a reminder of the round tomorrow, nothing to answer.
     case 'player_evening_reminder':
+    // #3044: a question the player may answer, never something that waits.
+    case 'league_survey':
     // #3043: news, nothing to answer.
     case 'kavalkade_open':
     // #3104: the admin's answer to the player's proposal.
@@ -741,6 +743,9 @@ const DETAIL_KINDS: ReadonlySet<NotificationKind> = new Set([
   // deadline (open) or says you have not played it (closing).
   'league_round_open',
   'league_round_closing',
+  // #3044: the title asks; the detail gives the deadline, or says you have not
+  // answered.
+  'league_survey',
   // #2480: the title names the game; the detail gives the new tee-off.
   'game_moved',
   // #2451: the title says the start time moved; the detail names the game and

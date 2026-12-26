@@ -53,7 +53,7 @@ export async function updateProfile(
   }
   const { name, nickname, hcpIndex: hcpParsed, gender, level } = parsed.value;
 
-  // Månedsbrev-opt-in (#202) har sin egen bryter (toggleProductUpdates under,
+  // «Månedsbrev og spørreskjema på e-post» (#202, #3044) har sin egen bryter (toggleProductUpdates under,
   // raden i «App»), ikke dette skjemaet — så updateProfile rører ikke
   // product_updates_unsubscribed_at.
   const supabase = await getServerClient();
@@ -132,7 +132,9 @@ export async function updateProfile(
 }
 
 /**
- * Skru månedsbrevet (product-updates, #202) på eller av. Bryteren står på
+ * Skru «Månedsbrev og spørreskjema på e-post» på eller av: e-postene fra #202 og
+ * #3044, som begge leser denne kolonnen. Selve spørreskjemaet kan ingen velge bort
+ * (eieren, 25.12.2026): varselet og kortet på ligasiden leser den aldri. Bryteren står på
  * Profil under «App», ved siden av push-varslene (#2263, eiersvar 16); før det
  * sto den nederst i Innboks (#401, #1799). Den hører ikke til profil-skjemaet,
  * så `updateProfile` rører fortsatt ikke kolonnen. `null` = på (default),

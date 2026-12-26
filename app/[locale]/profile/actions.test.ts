@@ -31,6 +31,9 @@ vi.mock('@/lib/games/recomputeCourseHandicap', () => ({
   recomputeCourseHandicapForUser: (...args: unknown[]) => recomputeMock(...(args as [])),
 }));
 
+const userIdMock = vi.fn(async (): Promise<string | null> => 'user-1');
+vi.mock('@/lib/auth/userId', () => ({ getProxyVerifiedUserId: () => userIdMock() }));
+
 function fd(entries: Record<string, string>): FormData {
   const data = new FormData();
   for (const [k, v] of Object.entries(entries)) data.set(k, v);
@@ -202,5 +205,39 @@ describe('updateProfile — #1064 empty gender preserves the existing value', ()
       (c) => c.table === 'users' && c.method === 'update',
     );
     expect(updateCall!.args[0]).toMatchObject({ gender: 'mens' });
+  });
+});
+
+describe('toggleProductUpdates — the switch «Månedsbrev og spørreskjema på e-post» (#3044)', () => {
+  const toggle = async (optIn: boolean, rows: { id: string }[] = [{ id: 'user-1' }]) => {
+    supabaseMock = buildSupabaseMock([{ data: rows, error: null }]);
+    const { toggleProductUpdates } = await import('./actions');
+    const result = await toggleProductUpdates(optIn);
+    const calls = supabaseMock.__fromCalls.filter((c) => c.table === 'users');
+    return { result, written: calls.find((c) => c.method === 'update')?.args[0], calls };
+  };
+
+  it('off writes when, on writes null, in the column both senders read, on the own row', async () => {
+    const off = await toggle(false);
+    expect(off.result).toEqual({ ok: true });
+    expect(off.written).toEqual({
+      product_updates_unsubscribed_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/),
+    });
+    expect(off.calls.find((c) => c.method === 'eq')?.args).toEqual(['id', 'user-1']);
+
+    const on = await toggle(true);
+    expect(on.result).toEqual({ ok: true });
+    expect(on.written).toEqual({ product_updates_unsubscribed_at: null });
+  });
+
+  it('a write that hit no row is not reported as saved', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(toggle(false, [])).resolves.toMatchObject({ result: { ok: false } });
+    err.mockRestore();
+  });
+
+  it('writes nothing when nobody is logged in', async () => {
+    userIdMock.mockResolvedValueOnce(null);
+    await expect(toggle(false)).resolves.toMatchObject({ result: { ok: false }, calls: [] });
   });
 });

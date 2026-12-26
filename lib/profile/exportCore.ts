@@ -50,6 +50,7 @@ export const EXPORT_KEYS = [
   'scores',
   'game_registration_requests',
   'league_players',
+  'league_survey_receipts',
   'tournament_participants',
   'cup_lineup_slots',
   'invitations',
@@ -201,6 +202,12 @@ export async function buildUserExport(userId: string, rlsClient: Client): Promis
       'league_players',
       await rlsClient.from('league_players').select('*').eq('user_id', userId),
     );
+    // #3044: that the user answered a league's questionnaire. The answer itself
+    // is stored without a name, so there is none to put in the file.
+    const leagueSurveyReceipts = rowsOf(
+      'league_survey_receipts',
+      await rlsClient.from('league_survey_receipts').select('*').eq('user_id', userId),
+    );
     const tournamentParticipants = rowsOf(
       'tournament_participants',
       await rlsClient.from('tournament_participants').select('*').eq('user_id', userId),
@@ -268,6 +275,7 @@ export async function buildUserExport(userId: string, rlsClient: Client): Promis
         scores,
         game_registration_requests: gameRegistrationRequests,
         league_players: leaguePlayers,
+        league_survey_receipts: leagueSurveyReceipts,
         tournament_participants: tournamentParticipants,
         cup_lineup_slots: cupLineupSlots,
         invitations,

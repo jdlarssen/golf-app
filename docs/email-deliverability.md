@@ -123,7 +123,7 @@ IP-en** som mailen sendes fra. Den er en Amazon SES / Resend-IP.
 **Utkast til henvendelse (kopier-lim, juster [IP] og [dato]):**
 
 ```
-Subject: Deliverability review request — tornygolf.no (legitimate low-volume transactional sender)
+Subject: Deliverability review request — tornygolf.no (legitimate low-volume sender)
 
 Hello,
 
@@ -140,8 +140,13 @@ Our authentication is correctly configured and passes:
 Despite passing authentication, our mail is frequently filtered to the Junk
 folder for Outlook.com/Hotmail recipients (Gmail is not affected). We believe
 this is a sender-reputation issue for a young, low-volume domain rather than a
-configuration problem. All our mail is solicited and transactional — recipients
-either requested a login code or were personally invited by another user.
+configuration problem.
+
+Every recipient has an account with us, requested a login code, was personally
+invited by another user, or wrote to us first. Some of our mail to account holders is not
+transactional: a monthly digest, a short questionnaire when a league has ended,
+and a yearly round-up notice. The digest and the questionnaire carry one-click
+unsubscribe (RFC 8058).
 
 We would appreciate a review of our sending reputation and any mitigation you
 can offer. We are registered with SNDS and JMRP for the sending IP.
@@ -157,15 +162,25 @@ Jørgen — tornygolf.no
 Akseptansekriterium #3 i issuet (List-Unsubscribe-header) er **allerede oppfylt
 i koden** — ingen ny header skal legges til.
 
-- **Hvor:** `lib/mail/productUpdateDigest.ts` setter både
+- **Hvor:** `lib/mail/unsubscribe.ts` lager både
   `List-Unsubscribe: <…>` og `List-Unsubscribe-Post: List-Unsubscribe=One-Click`
-  (RFC 8058 ett-klikks-avmelding) på produkt-oppdaterings-digesten.
+  (RFC 8058 ett-klikks-avmelding). To e-poster bruker dem: månedsbrevet
+  (`lib/mail/productUpdateDigest.ts`) og spørreskjemaet om en liga
+  (`lib/mail/leagueSurveyNotification.ts`, #3044). Begge styres av bryteren
+  «Månedsbrev og spørreskjema på e-post» på Profil. Bryteren stopper bare
+  e-postene: selve spørreskjemaet kommer alltid i Tørny. Begge lenkene signeres med
+  `PRODUCT_UPDATE_UNSUB_SECRET`. Mangler den, går ingen av de to e-postene ut.
 - **Lås:** Testen `lib/mail/productUpdateDigest.test.ts` (blokka «inkluderer
   List-Unsubscribe + List-Unsubscribe-Post headere (RFC 8058)») verifiserer at
   begge headerne er tilstede med riktige verdier, og en egen test låser
-  URL-encoding av tokenet. Fjernes headerne, blir testen rød.
-- **Hvorfor bare digesten:** `productUpdateDigest.ts` er den eneste ekte
-  bulk-mailen. Transaksjonsmail (invitasjon + innloggingskode) får **ikke**
+  URL-encoding av tokenet. `lib/mail/leagueSurveyNotification.test.ts` låser det
+  samme for spørreskjemaet. Fjernes headerne, blir testene røde.
+- **Hvorfor bare de to:** de er de eneste e-postene med en egen bryter, og
+  begge går til mange på en gang. Beskjeden om at Kavalkaden er klar
+  (`lib/mail/kavalkadeOpenNotification.ts`, #3043) er heller ikke
+  transaksjonsmail, men har ikke ett-klikks-avmelding. Den går én gang i året, og
+  bare til spillere uten push. Slår de på varsler på Profil, kommer den som varsel
+  i stedet, og det står nederst i e-posten. Transaksjonsmail (invitasjon + innloggingskode) får **ikke**
   List-Unsubscribe med vilje: det finnes ingen avmeldings-infrastruktur for
   konto-løse invitéer, og en engangs-invitasjon kan man ikke melde seg av. Å
   sette headeren uten et fungerende avmeldings-endepunkt er verre enn å la være.

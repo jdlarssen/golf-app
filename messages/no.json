@@ -293,6 +293,14 @@
         "title": "{roundLabel} i {leagueName} stenger {closesAt, date, ::EEEEdMMM} kl. {closesAt, time, ::HHmm}",
         "detail": "Du har ikke spilt den ennå."
       },
+      "leagueSurvey": {
+        "title": "Hva syntes du om {leagueName}?",
+        "detail": "Det tar omtrent {minutes, plural, one {# minutt} other {# minutter}}. Svar innen {closesAt, date, ::dMMMM}."
+      },
+      "leagueSurveyReminder": {
+        "title": "Skjemaet om {leagueName} stenger {closesAt, date, ::dMMMM}",
+        "detail": "Du har ikke svart ennå. Det tar omtrent {minutes, plural, one {# minutt} other {# minutter}}."
+      },
       "leagueMarkerRequest": {
         "title": "{playerName} har valgt deg som markør",
         "detail": "Se over runden i {leagueName} og godkjenn den."
@@ -659,9 +667,9 @@
         "dark": "Mørk"
       }
     },
-    "monthlyDigestTitle": "Månedsbrev",
-    "monthlyDigestSubtitle": "Nytt i Tørny på e-post",
-    "monthlyDigestAriaLabel": "Månedsbrev på e-post",
+    "monthlyDigestTitle": "Månedsbrev og spørreskjema på e-post",
+    "monthlyDigestSubtitle": "Spørreskjemaer om ligaer får du alltid i Tørny.",
+    "monthlyDigestAriaLabel": "Månedsbrev og spørreskjema på e-post",
     "monthlyDigestFailed": "Fikk ikke lagret — prøv igjen.",
     "data": {
       "title": "Dine data",
@@ -6102,6 +6110,7 @@
       "infoRounds": "Runder",
       "infoParticipants": "Deltakere",
       "standingsLink": "Se sesongtabellen",
+      "surveyLink": "Spørreskjema",
       "roundsHeading": "Runder",
       "noRoundsYet": "Ingen runder generert. Ligaen ble opprettet med egendefinert frekvens, eller frekvensen ga ingen vinduer i sesong-spennet.",
       "participantsHeading": "Deltakere",
@@ -6213,6 +6222,7 @@
       "confirmTitle": "Slett «{name}»?",
       "roundCount": "{count, plural, one {# runde} other {# runder}} og tilhørende vinduer",
       "playerCount": "{count, plural, one {# deltaker} other {# deltakere}}",
+      "surveyAnswerCount": "{count, plural, one {# svar} other {# svar}} på spørreskjemaet",
       "flightNote": "{count, plural, one {# flight} other {# flights}} forblir som frittstående spill (liga-koblingen fjernes).",
       "cannotUndo": "Handlingen kan ikke angres.",
       "deleteButton": "Slett ligaen for alltid",
@@ -7492,6 +7502,8 @@
       "pushBody": "Slår du på varsler, lagrer vi adressen varslene skal sendes til. I nettleseren er det en adresse og to nøkler fra nettleseren. I Tørny-appen er det tokenet Apple gir en iPhone, eller Google gir en Android-telefon. Vi lagrer også hvilken nettleser og hvilket operativsystem, eller hvilken versjon av iOS eller Android, det gjelder. Andre brukere kan ikke se adressene dine. Vi sletter dem når du slår av varslene, når Apple, Google eller nettleseren sier at adressen ikke virker lenger, og når du sletter kontoen. Når du logger ut på enheten, prøver vi også å slette dem.",
       "greenPinHeading": "Posisjon ved greenen",
       "greenPinBody": "På hullsiden på nettsiden kan du lagre et punkt når du står ved greenen. Da lagrer vi GPS-posisjonen din, hvor nøyaktig den er, tidspunktet, bane og hull, og at det var du som lagret punktet. Punktene fra alle spillerne brukes til å regne ut hvor midten av greenen er. Alle som er logget inn, kan lese punktene, men ikke hvem som lagret dem. Har du trykket på «Vis avstand» eller lagret et punkt, bruker nettsiden posisjonen din på hullsiden til å vise hvor langt det er til greenen. Den avstanden regnes ut i nettleseren din, og posisjonen sendes ikke til oss. Spør appen «Står du på banen?» i en runde, og du trykker ja, leser den omtrentlig posisjon én gang for den banen. Vi lagrer posisjonen avrundet til rundt 100 meter, banen, tidspunktet og at det var deg. Andre spillere ser den ikke. Den slettes når du sletter kontoen.",
+      "leagueSurveyHeading": "Spørreskjema om en liga",
+      "leagueSurveyBody": "Når en liga er ferdig, kan vi spørre deltakerne hva de syntes om ligaen og Tørny. Du velger selv om du vil svare. Svarene lagres uten navnet ditt. Vi lagrer at du har svart, men ikke hvilket svar som er ditt. Derfor kan du ikke endre svaret etterpå, og det er ikke med når du laster ned dataene dine. Bare administrator leser svarene, først når skjemaet er stengt, og bare hvis minst 3 har svart. Sletter du kontoen, sletter vi at du har svart, men svaret blir stående. Grunnlaget er berettiget interesse (personvernforordningen artikkel 6 nr. 1 bokstav f) i å vite hva vi kan gjøre bedre.",
       "processorsHeading": "Tjenester vi bruker",
       "processorsIntro": "Disse tjenestene behandler opplysninger for Tørny:",
       "processorSupabase": "<term>Supabase</term> lagrer dataene og tar seg av innloggingen. Serverne står i Stockholm.",
@@ -7520,7 +7532,7 @@
       "legalBasisAccount": "<term>Konto, spill, slag, resultater og punkter du lagrer ved greenen.</term> Vi trenger opplysningene for å gi deg tjenesten du har bedt om. Grunnlaget er avtalen med deg (personvernforordningen artikkel 6 nr. 1 bokstav b).",
       "legalBasisNotifications": "<term>Varsler på e-post, i nettleseren og på telefonen.</term> De hører til den samme tjenesten, så grunnlaget er også avtalen (artikkel 6 nr. 1 bokstav b). Varsler i nettleseren og på telefonen kan du slå av i profilen.",
       "legalBasisPayment": "<term>Startkontingent.</term> Arrangøren setter beløpet, legger inn Vipps-nummeret eller betalingslenken og krysser av for hvem som har betalt. Betalingen skjer utenfor Tørny, rett til arrangøren. Tørny tar ikke imot penger og ser ikke betalingen. Vi trenger opplysningene for å gi deg tjenesten du har bedt om, så grunnlaget er avtalen (artikkel 6 nr. 1 bokstav b). Det samme gjelder Vipps-nummeret du legger inn som arrangør.",
-      "legalBasisDigest": "<term>Månedsbrevet.</term> Nytt i Tørny på e-post. Grunnlaget er berettiget interesse (artikkel 6 nr. 1 bokstav f) i å fortelle deg hva som er nytt, og du kan si nei når som helst under «Månedsbrev» i profilen på nettsiden, eller med avmeldingslenka i hvert månedsbrev.",
+      "legalBasisDigest": "<term>Månedsbrev og spørreskjema på e-post.</term> Nytt i Tørny, og spørsmål når en liga du er med i, er ferdig. Grunnlaget er berettiget interesse (artikkel 6 nr. 1 bokstav f) i å fortelle deg hva som er nytt og høre hva vi kan gjøre bedre, og du kan si nei når som helst under «Månedsbrev og spørreskjema på e-post» i profilen på nettsiden, eller med avmeldingslenka i e-posten.",
       "legalBasisAi": "<term>Rundereferater og Kavalkaden.</term> Navnet og kallenavnet ditt går bare til språkmodellen hvis du har sagt ja, og da sammen med resultatene dine. Grunnlaget for det er samtykket ditt (artikkel 6 nr. 1 bokstav a), og du kan trekke det tilbake når som helst under «Personvern og konto» i appen eller «AI-tekster om meg» i profilen på nettsiden. En gjestespiller har ingen konto og kan ikke svare. Navnet og resultatene til gjesten går derfor til språkmodellen uten samtykke. Grunnlaget er berettiget interesse (artikkel 6 nr. 1 bokstav f) i at historien om runden kan nevne alle som spilte. Gjesten eller arrangøren kan protestere ved å skrive til oss. Da står gjesten ikke med navn i nye tekster. Får gjesten en vanlig konto, gjelder svaret gjesten selv gir. Tall uten navn kan likevel gå til språkmodellen når du ikke har sagt ja: plasseringene i et spill du var med i, resultatet til et lag du var med på, og tall fra runder du har spilt med en som har sagt ja, når den spilleren får Kavalkaden sin. Grunnlaget for tallene er berettiget interesse (artikkel 6 nr. 1 bokstav f) i at referatet og Kavalkaden blir riktige for de andre spillerne. Du kan protestere mot det ved å skrive til oss. Tekster som alt er skrevet, blir stående.",
       "legalBasisInvitations": "<term>Invitasjoner.</term> Når noen inviterer deg til et spill eller en klubb, lagrer vi e-postadressen invitasjonen går til. Grunnlaget er berettiget interesse (artikkel 6 nr. 1 bokstav f) i å samle spillerne. Invitasjonen ligger til spillet eller klubben slettes, til den blir trukket tilbake, til du sletter kontoen din, eller til du ber oss slette den.",
       "legalBasisGuests": "<term>Gjestespillere.</term> En arrangør kan legge inn en spiller uten konto, med navn, handicap og hvilken tee spilleren slår ut fra. Kjønn og spillerklasse leses av teen. Sender arrangøren resultatet til gjesten, lagrer vi e-postadressen det går til, på gjesteprofilen. Grunnlaget er berettiget interesse (artikkel 6 nr. 1 bokstav f) i å kunne spille med folk som ikke har konto. Opplysningene, også e-postadressen, står til administratoren sletter gjestespilleren, til gjesten logger inn og profilen blir en vanlig konto, eller til gjesten eller arrangøren ber oss slette dem. Navnet og resultatene kan også stå i rundereferatet og Kavalkaden, se «Rundereferater og Kavalkaden» over.",
@@ -7565,7 +7577,7 @@
       "keptItem3": "Baner, spill, cuper, ligaer og klubber du har satt opp. De står igjen uten navnet ditt så lenge de finnes i Tørny.",
       "keptItem4": "Navnet ditt i varsler til andre spillere, i rundereferater, i Kavalkaden til andre og i loggen over det du har gjort som arrangør, blir byttet ut med «Slettet bruker». Noen ganger fjerner vi i stedet hele teksten. Vi finner navnet ved søk, så en tekst som staver navnet annerledes enn profilen din, kan stå igjen.",
       "keptItem6": "Ideene du har sendt inn, ligger også som åpne innlegg på GitHub, uten navnet ditt. Kopiene der blir stående når kontoen er slettet.",
-      "keptItem5": "Har du spilt, eller har du laget noe andre fortsatt bruker, står noen tidspunkter igjen uten tidsgrense og uten navnet ditt: når kontoen ble laget, når profilen ble fylt ut, når handicapet sist ble oppdatert, når du meldte deg av månedsbrevet (hadde du ikke gjort det, står slettetidspunktet der) og når kontoen ble slettet.",
+      "keptItem5": "Har du spilt, eller har du laget noe andre fortsatt bruker, står noen tidspunkter igjen uten tidsgrense og uten navnet ditt: når kontoen ble laget, når profilen ble fylt ut, når handicapet sist ble oppdatert, når du meldte deg av månedsbrev og spørreskjema på e-post (hadde du ikke gjort det, står slettetidspunktet der) og når kontoen ble slettet.",
       "blockedHeading": "Når kontoen ikke kan slettes ennå",
       "blockedIntro": "Tørny stopper slettingen i disse tilfellene:",
       "blockedItem1": "Du arrangerer et spill som er i gang eller planlagt, eller en cup eller liga som ikke er avsluttet. Avslutt det først. Et planlagt spill kan du fjerne med «Slett spill».",
@@ -7707,6 +7719,22 @@
       "moveUpText": "opp {places}",
       "moveDownText": "ned {places}"
     },
+    "leagueSurvey": {
+      "subject": "Hva syntes du om {leagueName}?",
+      "subjectReminder": "Skjemaet om {leagueName} stenger {closesAt, date, ::dMMMM}",
+      "salutationNamed": "Hei {name}!",
+      "salutationGeneric": "Hei!",
+      "body": "Vi har {count} spørsmål om ligaen og Tørny. Det tar omtrent {minutes, plural, one {# minutt} other {# minutter}} å svare. Du kan svare til {closesAt, date, ::dMMMM}.",
+      "bodyReminder": "Du har ikke svart ennå. Det tar omtrent {minutes, plural, one {# minutt} other {# minutter}}. Du kan svare til {closesAt, date, ::dMMMM}.",
+      "privacy": "Svarene lagres uten navnet ditt. Vi leser dem når skjemaet er stengt, og bare hvis minst 3 har svart.",
+      "button": "Svar på skjemaet",
+      "buttonText": "Svar på skjemaet: {url}",
+      "footerHtml": "Du får denne e-posten fordi du er med i ligaen. <link>Meld deg av månedsbrev og spørreskjema på e-post</link>, eller styr det fra <profile>profilen din</profile>. Spørreskjemaer om ligaer får du alltid i Tørny.",
+      "footerText1": "Du får denne e-posten fordi du er med i ligaen.",
+      "footerText2": "Meld deg av månedsbrev og spørreskjema på e-post: {url}",
+      "footerText3": "Eller styr det fra profilen din: {profileUrl}",
+      "footerText4": "Spørreskjemaer om ligaer får du alltid i Tørny."
+    },
     "missingScoreReminder": {
       "subject": "Du mangler slag på hull {holes} i {gameName}",
       "heading": "Du mangler slag på hull {holes}",
@@ -7823,10 +7851,11 @@
       "salutationNamed": "Hei {name}!",
       "salutationGeneric": "Hei!",
       "intro": "Dette var nytt i Tørny i {periodLabel}:",
-      "footerHtml": "Du får denne e-posten fordi du er på Tørny. <link>Meld deg av månedsbrevet</link>, eller styr det fra <profile>profilen din</profile>.",
+      "footerHtml": "Du får denne e-posten fordi du er på Tørny. <link>Meld deg av månedsbrev og spørreskjema på e-post</link>, eller styr det fra <profile>profilen din</profile>. Spørreskjemaer om ligaer får du alltid i Tørny.",
       "footerText1": "Du får denne e-posten fordi du er på Tørny.",
-      "footerText2": "Meld deg av månedsbrevet: {url}",
-      "footerText3": "Eller styr det fra profilen din: {profileUrl}"
+      "footerText2": "Meld deg av månedsbrev og spørreskjema på e-post: {url}",
+      "footerText3": "Eller styr det fra profilen din: {profileUrl}",
+      "footerText4": "Spørreskjemaer om ligaer får du alltid i Tørny."
     },
     "gameFinished": {
       "subject": "Resultatet er klart — {gameName}",
@@ -8962,6 +8991,134 @@
       "hiddenBodyMany": "Arrangøren avslører dem på mobilen",
       "hiddenBody": "Arrangøren avslører den på mobilen",
       "hiddenSr": "{place}, ikke vist ennå"
+    }
+  },
+  "leagueSurvey": {
+    "title": "Hva syntes du om ligaen?",
+    "estimate": "Det tar omtrent {minutes, plural, one {# minutt} other {# minutter}}.",
+    "privacy": "Svarene lagres uten navnet ditt. Vi ser hvem som har svart, men ikke hva du svarte. Vi leser svarene når skjemaet er stengt, og bare hvis minst 3 har svart. Ikke skriv navn i tekstfeltene.",
+    "progress": "Spørsmål {current} av {total}",
+    "minutesLeft": "{minutes, plural, =0 {Under 1 min igjen} other {Omtrent # min igjen}}",
+    "required": "Må besvares",
+    "clear": "Fjern svaret",
+    "back": "Tilbake",
+    "next": "Neste",
+    "submit": "Send svarene",
+    "submitting": "Sender",
+    "signIn": "Logg inn",
+    "finalNote": "Du kan ikke endre svarene etter at du har sendt dem.",
+    "errors": {
+      "required": "Velg et svar før du går videre.",
+      "failed": "Svarene ble ikke lagret. Prøv igjen.",
+      "signed_out": "Du er logget ut, og svarene er ikke sendt. Logg inn, så ligger de her fortsatt.",
+      "closed": "Svarene ble ikke lagret, fordi skjemaet er stengt.",
+      "not_participant": "Svarene ble ikke lagret, fordi du ikke kan svare på dette skjemaet lenger."
+    },
+    "receipt": {
+      "title": "Takk for svarene!",
+      "body": "De er lagret uten navnet ditt."
+    },
+    "closed": {
+      "title": "Skjemaet er stengt",
+      "body": "Det stengte {closesAt, date, ::dMMMM}."
+    },
+    "toLeague": "Til ligaen",
+    "card": {
+      "body": "{count} spørsmål om ligaen og Tørny. Det tar omtrent {minutes, plural, one {# minutt} other {# minutter}}. Du kan svare til {closesAt, date, ::dMMMM}.",
+      "button": "Svar på skjemaet"
+    },
+    "questions": {
+      "league_satisfaction": "Hvor fornøyd er du med ligaen?",
+      "league_best": "Hva var det beste med ligaen?",
+      "league_better": "Hva kunne vært bedre?",
+      "scoring_ease": "Hvor lett var det å føre slagene i Tørny?",
+      "marker_ease": "Hvor lett var det å godkjenne et kort som markør?",
+      "table_value": "Hvor nyttig var tabellen og oppsummeringen etter hver runde?",
+      "annoyances": "Var det noe som ikke virket, eller som irriterte deg?",
+      "use_outdoors": "Vil du bruke Tørny når du spiller ute på banen?",
+      "use_again": "Hva skal til for at du bruker Tørny igjen, også ute på banen?",
+      "next_winter": "Vil du være med på en ny liga neste vinter?",
+      "recommend": "Hvor sannsynlig er det at du anbefaler Tørny til en golfvenn?",
+      "platform": "Hva brukte du mest?"
+    },
+    "ends": {
+      "league_satisfaction": {
+        "low": "Lite fornøyd",
+        "high": "Svært fornøyd"
+      },
+      "scoring_ease": {
+        "low": "Veldig vanskelig",
+        "high": "Veldig lett"
+      },
+      "marker_ease": {
+        "low": "Veldig vanskelig",
+        "high": "Veldig lett"
+      },
+      "table_value": {
+        "low": "Lite nyttig",
+        "high": "Svært nyttig"
+      },
+      "recommend": {
+        "low": "Lite sannsynlig",
+        "high": "Svært sannsynlig"
+      }
+    },
+    "options": {
+      "not_done": "Har ikke gjort det",
+      "yes": "Ja",
+      "maybe": "Kanskje",
+      "no": "Nei",
+      "ios": "iPhone-appen",
+      "android": "Android-appen",
+      "web": "Nettsiden"
+    }
+  },
+  "adminLeagueSurvey": {
+    "pageTitle": "Spørreskjema",
+    "sendBody": "{count, plural, one {Deltakeren får et varsel} other {Alle # deltakerne får et varsel}}. De som ikke er inne i Tørny akkurat nå, får e-post også. De som har skrudd av «Månedsbrev og spørreskjema på e-post», får bare varselet. Skjemaet er åpent i {days} dager.",
+    "sendButton": "Send til {count, plural, one {# deltaker} other {# deltakere}}",
+    "sending": "Sender",
+    "sendingNow": "Varslene sendes nå. Last siden på nytt om to minutter.",
+    "notFinished": "Du kan sende skjemaet når ligaen er avsluttet.",
+    "tooFew": "Minst {min} spillere med konto må være med i ligaen, utenom administratorer. Ellers får du aldri se svarene.",
+    "questionsHeading": "Spørsmålene",
+    "kinds": {
+      "text": "Tekst",
+      "choice": "Valg"
+    },
+    "answered": "{answered} av {total} har svart",
+    "openUntil": "Åpent til {closesAt, date, ::dMMMM}",
+    "closedOn": "Stengte {closesAt, date, ::dMMMM}",
+    "held": {
+      "open": "Du ser svarene når skjemaet er stengt, hvis minst {min} andre enn administratorer har svart. Det stenger {closesAt, date, ::dMMMM}, eller når den siste deltakeren svarer.",
+      "soon": "Skjemaet stengte nå nettopp. Last siden på nytt om ett minutt. Da ser du om nok har svart.",
+      "few": "Svarene vises ikke når færre enn {min} andre enn administratorer har svart. Da er det for lett å se hvem som skrev hva."
+    },
+    "waiting": {
+      "invites": "{count, plural, one {# deltaker har} other {# deltakere har}} ikke fått varselet.",
+      "reminders": "{count, plural, one {# deltaker har} other {# deltakere har}} ikke fått påminnelsen."
+    },
+    "finishButton": "Send til resten",
+    "remindButton": "Send påminnelse",
+    "remindHelp": "Går bare til dem som ikke har svart. Du kan sende den én gang.",
+    "remindedOn": "Påminnelse sendt {sentAt, date, ::dMMMM}",
+    "answersHeading": "Svarene",
+    "average": "Snitt",
+    "noAnswers": "Ingen svar",
+    "notices": {
+      "sent": "Skjemaet er sendt til {count, plural, one {# deltaker} other {# deltakere}}. {mails, plural, =0 {Ingen e-post ble sendt} other {E-post gikk til # av dem}}.",
+      "finished": "Varsler er sendt til {count, plural, one {# deltaker} other {# deltakere}}. {mails, plural, =0 {Ingen e-post ble sendt} other {E-post gikk til # av dem}}.",
+      "reminded": "Påminnelsen er sendt til {count, plural, one {# deltaker} other {# deltakere}}. {mails, plural, =0 {Ingen e-post ble sendt} other {E-post gikk til # av dem}}."
+    },
+    "errors": {
+      "not_finished": "Avslutt ligaen før du sender skjemaet.",
+      "too_few": "Ligaen har for få spillere med konto, utenom administratorer. Da får du aldri se svarene.",
+      "no_recipients": "Det er ingen å sende til.",
+      "first_unsent": "Noen har ikke fått det første varselet. Trykk «Send til resten» før du sender påminnelsen.",
+      "already_sent": "Dette er alt sendt.",
+      "not_open": "Skjemaet er ikke åpent.",
+      "nothing_landed": "Ingen varsler kom fram. Trykk «Send til resten» for å prøve igjen.",
+      "failed": "Noe gikk galt. Se om det står som sendt før du prøver igjen."
     }
   }
 }

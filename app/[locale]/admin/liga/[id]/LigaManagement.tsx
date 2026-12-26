@@ -173,6 +173,36 @@ function JoinLinkSection({
   );
 }
 
+/** Under the info card: the league page, and the questionnaire (#3044), which only the global admin sends. */
+function LeagueLinks({
+  leagueId,
+  withSurvey,
+  t,
+}: {
+  leagueId: string;
+  withSurvey: boolean;
+  t: Awaited<ReturnType<typeof getTranslations<'liga'>>>;
+}) {
+  const link =
+    'tap-extend text-sm text-primary underline-offset-2 hover:underline [--tap-extend:-12px_-8px]';
+  return (
+    <div className="mt-4 pt-4 border-t border-border">
+      <SmartLink href={`/liga/${leagueId}`} className={link}>
+        {t('manage.standingsLink')}
+      </SmartLink>
+      {withSurvey && (
+        <SmartLink
+          href={`/admin/liga/${leagueId}/sporreskjema`}
+          data-testid="liga-survey-link"
+          className={`${link} mt-6 block w-fit`}
+        >
+          {t('manage.surveyLink')}
+        </SmartLink>
+      )}
+    </div>
+  );
+}
+
 /** Success receipt for a `?status=` the league page knows (#2244). */
 function receiptBanner(
   statusCode: string | undefined,
@@ -192,11 +222,14 @@ export async function LigaManagement({
   leagueId,
   userId,
   variant,
+  withSurvey = false,
   statusCode,
 }: {
   leagueId: string;
   userId: string;
   variant: LigaManagementVariant;
+  /** #3044: link to the questionnaire. Only the global admin gets in there, and club admins may use this door too. */
+  withSurvey?: boolean;
   /** `?status=` from the route — the receipt after a confirmed removal (#2244). */
   statusCode?: string;
 }) {
@@ -331,14 +364,7 @@ export async function LigaManagement({
             <dd className="tabular-nums text-text font-medium">{participants.length}</dd>
           </div>
         </dl>
-        <div className="mt-4 pt-4 border-t border-border">
-          <SmartLink
-            href={`/liga/${leagueId}`}
-            className="tap-extend text-sm text-primary underline-offset-2 hover:underline [--tap-extend:-12px_-8px]"
-          >
-            {t('manage.standingsLink')}
-          </SmartLink>
-        </div>
+        <LeagueLinks leagueId={leagueId} withSurvey={withSurvey && status !== 'draft'} t={t} />
       </Card>
 
       {/* Status-handlinger */}
