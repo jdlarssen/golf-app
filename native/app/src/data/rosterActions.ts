@@ -51,7 +51,7 @@ import {
   flightIsFreeGrouping,
 } from '../../../../lib/games/flightScope';
 import { isMiniCupRosterLocked } from '../../../../lib/games/miniCupGuard';
-import { removalLockedCode } from '../../../../lib/games/softWithdrawRule';
+import { softWithdrawOpen } from '../../../../lib/games/softWithdrawRule';
 import {
   expectedTeamSize,
   flightForTeam,
@@ -93,8 +93,9 @@ export type RosterActionFailure =
   | 'not-found'
   /** Legge til / fjerne krever `draft` eller `scheduled`. */
   | 'roster-locked'
-  /** Det samme i et format uten WD, der rådet om å trekke spilleren ikke gjelder (#3199). */
+  /** Det samme der rådet om å trekke spilleren ikke gjelder: en annen endring, eller et format uten WD (#3199). */
   | 'game-locked'
+  | 'game-finished'
   /** Cupkamper byttes på cupsiden, aldri ved å fjerne en rad (#1937). */
   | 'cup-roster-locked'
   /** Formatet tar ikke flere spillere (`maxPlayersForMode`, eller rutas `game_full`). */
@@ -199,10 +200,15 @@ async function loadGame(
   return { row: data };
 }
 
-/** Runden er i gang. Webbens regel sier om arrangøren kan trekke spilleren (#3199). */
+/** Runden er i gang eller ferdig, så spillerne står (#3199). */
 function rosterLocked(game: GameGateRow): RosterActionResult {
-  const code = removalLockedCode(cardModeOf(game.game_mode as GameMode, game.mode_config));
-  return failed(code === 'roster_locked' ? 'roster-locked' : 'game-locked');
+  return failed(game.status === 'finished' ? 'game-finished' : 'game-locked');
+}
+
+/** Det samme for en fjerning, der webbens regel sier om spilleren kan trekkes i stedet. */
+function removalLocked(game: GameGateRow): RosterActionResult {
+  const mode = cardModeOf(game.game_mode as GameMode, game.mode_config);
+  return softWithdrawOpen({ status: game.status, mode }) ? failed('roster-locked') : rosterLocked(game);
 }
 
 /**
@@ -217,7 +223,7 @@ function readWriteResult<T>(
   context: string,
 ):
   | { ok: true; rows: T[] }
-  | { ok: false; error: 'rls-denied' | 'roster-locked' | 'no-rows' | 'db'; message?: string } {
+  | { ok: false; error: 'rls-denied' | 'game-locked' | 'no-rows' | 'db'; message?: string } {
   if (result.error) {
     return {
       ok: false,
@@ -225,7 +231,7 @@ function readWriteResult<T>(
         result.error.code === RLS_DENIED_CODE
           ? 'rls-denied'
           : isMiniCupRosterLocked(result.error)
-            ? 'roster-locked'
+            ? 'game-locked'
             : 'db',
       message: result.error.message,
     };
@@ -456,8 +462,7 @@ export async function addPlayerToGame(
   );
   if (!call.ok) return webApiFailure(call);
   if (call.status === 200) return done(call.body.alreadyOnRoster === true);
-  const refusal = addFailureFor(call.status, call.body);
-  return refusal === 'roster-locked' ? rosterLocked(game.row) : failed(refusal);
+  return failed(addFailureFor(call.status, call.body));
 }
 
 /**
@@ -473,7 +478,7 @@ function addFailureFor(
   if (status === 403) return 'rls-denied';
   if (status === 404) return 'not-found';
   if (status === 409) {
-    if (body.error === 'game_locked') return 'roster-locked';
+    if (body.error === 'game_locked') return 'game-locked';
     if (body.error === 'cup_roster_locked') return 'cup-roster-locked';
     if (body.error === 'game_full') return 'roster-full';
     // Venne-/klubbporten. Samme setning som når RLS nekter: du har ikke lov.
@@ -514,7 +519,7 @@ export async function removePlayerFromGame(
   if ('error' in game) return game.error;
   if (game.row.tournament_id !== null) return failed('cup-roster-locked');
   if (game.row.status !== 'draft' && game.row.status !== 'scheduled') {
-    return rosterLocked(game.row);
+    return removalLocked(game.row);
   }
 
   const deleted = readWriteResult(
@@ -527,7 +532,6 @@ export async function removePlayerFromGame(
     'removePlayerFromGame',
   );
   if (deleted.ok) return afterWrite(gameId, done(false));
-  if (deleted.error === 'roster-locked') return rosterLocked(game.row);
   if (deleted.error !== 'no-rows') return failed(deleted.error, deleted.message);
 
   // Borte = i mål. Fortsatt der = RLS nektet slettingen.
@@ -538,7 +542,7 @@ export async function removePlayerFromGame(
   if (!outcome.ok && outcome.reason === 'no-rows') {
     const now = await loadGame(gameId);
     if ('row' in now && now.row.status !== 'draft' && now.row.status !== 'scheduled') {
-      return rosterLocked(now.row);
+      return removalLocked(now.row);
     }
   }
   return afterWrite(gameId, outcome);

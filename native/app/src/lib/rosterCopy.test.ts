@@ -68,6 +68,7 @@ const ROSTER_REASON_MAP = {
   'not-found': null,
   'roster-locked': null,
   'game-locked': null,
+  'game-finished': null,
   // Webbens ordlyd bor i `game.players.errorMessages`, ikke i
   // `admin.game.errors` — egen særtest under (#1937).
   'cup-roster-locked': null,
@@ -177,6 +178,13 @@ describe('describeRosterFailure', () => {
       expect(describeRosterFailure(reason)).toBe(web[webKey]);
     },
   );
+
+  it.each([
+    ['game-locked', 'game_locked'],
+    ['game-finished', 'game_finished'],
+  ] as const)('bruker webbens ordlyd for «%s» (#3199)', (reason, key) => {
+    expect(describeRosterFailure(reason)).toBe(source.game.players.errorMessages[key]);
+  });
 
   it('bruker webbens ordlyd for «cup-roster-locked» (#1937)', () => {
     expect(describeRosterFailure('cup-roster-locked')).toBe(

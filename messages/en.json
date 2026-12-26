@@ -3167,6 +3167,7 @@
         "invite_not_allowed": "You can only add friends and people you've played with. Invite others by email.",
         "remove_missing_user": "Player not found.",
         "game_locked": "The game is in progress. You can't change players now.",
+        "game_finished": "The game is over. You can't change the players.",
         "roster_locked": "The game is in progress. Withdraw the player instead of removing.",
         "cup_roster_locked": "This is a cup match. Swap the player on the cup page instead.",
         "game_full": "The game is full ({max} players).",
