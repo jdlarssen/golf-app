@@ -85,7 +85,9 @@ export function PreRoundLeaderboardRealtime({ gameId, strokes = true }: Props) {
     };
   }, [gameId, router, strokes]);
 
-  useOnReturn(`leaderboard-prerun:${gameId}`, () => router.refresh());
+  // Same name as the open board's listener, which takes over when this view
+  // turns into it: a stroke that waited here is then fetched there.
+  useOnReturn('leaderboard', () => router.refresh());
 
   return null;
 }

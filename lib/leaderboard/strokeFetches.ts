@@ -8,8 +8,8 @@ const STROKE_FETCH_GAP_MS = 15_000;
  * board again, so one open page must not cost one fetch per stroke.
  *
  * - `onStroke`: the first stroke is fetched after 300 ms. The ones that follow
- *   are gathered until 15 seconds after the last fetch. The last stroke is
- *   always fetched.
+ *   are gathered until 15 seconds after the last fetch made here. The last
+ *   stroke is always fetched.
  * - `catchUp`: for everything we may have missed (back to the tab, network
  *   back, channel joined again). Does not wait the 15 seconds.
  * - `stop`: drops a fetch that is waiting.

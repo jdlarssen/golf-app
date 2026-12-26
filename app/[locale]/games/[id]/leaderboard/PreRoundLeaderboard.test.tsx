@@ -20,6 +20,7 @@ vi.mock('@/lib/sync/realtimeChannel', () => ({
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh, bfcacheId: `visit-${visit}` }) }));
 
 import { FINISH_FOLLOW_UP_DELAYS_MS, PreRoundLeaderboardRealtime } from './PreRoundLeaderboard';
+import { LeaderboardRealtime } from './LeaderboardRealtime';
 import { RevealHiddenView } from './RevealHiddenView';
 
 /** The handlers the component registers on its channel, per table. */
@@ -108,6 +109,18 @@ describe('PreRoundLeaderboardRealtime — strokes', () => {
     expect(refresh).toHaveBeenCalledTimes(2);
     vi.advanceTimersByTime(1_000);
     expect(refresh).toHaveBeenCalledTimes(3);
+  });
+
+  it('a stroke that waits when the view turns into the open board is fetched there', () => {
+    window.history.pushState({}, '', '/no/games/g1/leaderboard');
+    const { rerender } = render(<PreRoundLeaderboardRealtime gameId="g1" />);
+    const stroke = handlersFor('scores')[0]!;
+    stroke({});
+    vi.advanceTimersByTime(300);
+    stroke({});
+    rerender(<LeaderboardRealtime />);
+    vi.advanceTimersByTime(300);
+    expect(refresh).toHaveBeenCalledTimes(2);
   });
 
   it('the view without numbers does not listen for strokes, only for the round', () => {

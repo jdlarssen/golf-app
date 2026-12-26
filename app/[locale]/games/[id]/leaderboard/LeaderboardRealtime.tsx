@@ -122,7 +122,8 @@ export function LeaderboardRealtime({ gameId, active = true }: Props): null {
   }, [active, gameId, router]);
 
   // After the effect above, which sets the ref only while the round is live.
-  useOnReturn(`leaderboard-live:${gameId ?? ''}`, () => catchUpRef.current?.());
+  // A page can have one with a `gameId` next to the shell's own.
+  useOnReturn(gameId ? `leaderboard:${gameId}` : 'leaderboard', () => catchUpRef.current?.());
 
   return null;
 }
