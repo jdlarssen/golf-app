@@ -65,6 +65,9 @@ export async function submitScorecard(gameId: string, formData?: FormData) {
   } = await supabase.auth.getUser();
   if (!user) redirect({ href: '/login', locale });
 
+  // TRIAL ONLY, never merged: says «delivered» without writing, in GitHub only.
+  if (process.env.CI) redirect({ href: `/games/${gameId}?status=submitted`, locale });
+
   const alsoFor = (formData?.getAll('alsoFor') ?? []).map(String).filter(Boolean);
   // #2661: the marker the player picked in a simulator league; ignored elsewhere.
   const markerUserId = String(formData?.get('marker') ?? '') || null;
