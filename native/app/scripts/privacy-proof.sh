@@ -8,7 +8,8 @@
 # argument sier om binærene importerer disk-API-er, fjerde hvor mange binærer
 # som ble skannet. Kalleren leser symbolene med `nm -u` og teller treffene med
 # `disk_api_hits`. `locale_rules <Info.plist>` sjekker språket appen oppgir, og
-# `faceid_rules <Info.plist>` at teksten for Face ID står der (#2841).
+# `faceid_rules <Info.plist>` at teksten for Face ID står der (#2841), og
+# `location_rules <Info.plist>` tekstene for posisjon og bevegelse (#3041).
 #
 # Reglene:
 #  - `NSPhotoLibraryAddUsageDescription` MÅ stå i Info.plist, med tekst.
@@ -33,6 +34,11 @@
 #    butikkbygg uten teksten kunne ellers sluppet gjennom. Android trenger ingen
 #    regel her: `USE_BIOMETRIC` og `USE_FINGERPRINT` legges til av pluginen og er ingen
 #    brukertillatelse.
+#  - `NSLocationWhenInUseUsageDescription` og `NSMotionUsageDescription` MÅ stå i
+#    Info.plist, med tekst (#3041). `expo-location` har kode for posisjon og for
+#    bevegelsesdata. Apple leser koden, ikke om appen bruker den, og kan stoppe
+#    opplastingen (ITMS-90683, https://github.com/expo/expo/issues/49319).
+#    `"motionUsagePermission": false` i `app.json` fjerner teksten: skal være tekst.
 #  - Appen oppgir norsk (`nb`) som utviklingsregion og lokalisering. Uten det
 #    står Info.plist på `en`, og UIKit viser engelske systemtekster (Copy, Save
 #    Image, Print, Lim inn) ved siden av appens norske tekster.
@@ -51,7 +57,7 @@ disk_api_hits() {
 }
 
 # Skriver `<verdi>` på én linje, eller exit 1 med grunnen på stderr.
-# argv: fil, modus (`photo` | `face` | `disk` | `locale`). Ingen enkle anførselstegn i koden.
+# argv: fil, modus (`photo` | `face` | `location` | `motion` | `disk` | `locale`). Ingen enkle anførselstegn i koden.
 PRIVACY_PY='
 import plistlib, sys
 try:
@@ -63,9 +69,14 @@ except Exception as e:
 if not isinstance(data, dict):
     sys.stderr.write("roten er ikke en dict\n")
     sys.exit(1)
-if sys.argv[2] in ("photo", "face"):
-    key = "NSPhotoLibraryAddUsageDescription" if sys.argv[2] == "photo" else "NSFaceIDUsageDescription"
-    text = data.get(key)
+texts = {
+    "photo": "NSPhotoLibraryAddUsageDescription",
+    "face": "NSFaceIDUsageDescription",
+    "location": "NSLocationWhenInUseUsageDescription",
+    "motion": "NSMotionUsageDescription",
+}
+if sys.argv[2] in texts:
+    text = data.get(texts[sys.argv[2]])
     print("ok" if isinstance(text, str) and text.strip() else "missing")
 elif sys.argv[2] == "locale":
     region = data.get("CFBundleDevelopmentRegion")
@@ -147,4 +158,21 @@ faceid_rules() {
   else
     fail "NSFaceIDUsageDescription mangler i Info.plist. Appen krasjer første gang den spør om Face ID (#2841)"
   fi
+}
+
+# Tekstene for posisjon og bevegelse (#3041). Mangler en av dem, kan Apple stoppe
+# opplastingen, fordi `expo-location` har kode for begge.
+location_rules() {
+  local info=$1 mode key text why
+  for mode in location motion; do
+    if [ "$mode" = location ]; then key=NSLocationWhenInUseUsageDescription; else key=NSMotionUsageDescription; fi
+    if ! text=$("$PRIVACY_PYTHON3" -c "$PRIVACY_PY" "$info" "$mode" 2>&1); then
+      why=$(printf '%s' "$text" | tail -1)
+      fail "kunne ikke lese Info.plist (${info}): ${why}"
+    elif [ "$text" = ok ]; then
+      pass "${key} står i Info.plist"
+    else
+      fail "${key} mangler i Info.plist. Apple kan stoppe opplastingen (ITMS-90683, #3041)"
+    fi
+  done
 }

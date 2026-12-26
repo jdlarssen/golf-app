@@ -72,7 +72,7 @@
           "locationWhenInUsePermission": "Tørny bruker omtrentlig posisjon for å se om banen ligger der vi tror, så været stemmer.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
-          "motionUsagePermission": false
+          "motionUsagePermission": "Tørny bruker ikke bevegelsesdata."
         }
       ],
       [
