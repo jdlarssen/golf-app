@@ -66,7 +66,7 @@ export async function loadCleanup(db, { reviewUserId, demoPlayerId, organizerId,
   const knownRoundIds = new Set(ids(rounds));
   const plan = planCleanup({ reviewUserId, allowedIds, knownRoundIds, games: [...games.values()], cups, leagues, members });
   const off = ok('les del sjeldne slag', await db.from('notification_preferences').select('user_id').eq('share_rare_shots', false).in('user_id', [...allowedIds].filter(Boolean)));
-  const clubBlocks = ok('les klubbene', await db.rpc('is_sole_club_owner', { p_user_id: reviewUserId })) === true;
+  const clubBlocks = ok('les klubbene', await db.rpc('is_sole_club_owner', { p_user_id: reviewUserId }, { get: true })) === true;
   return { plan, positions, clubBlocks, rareShots: { reviewer: !off.some((r) => r.user_id === reviewUserId), demoPlayer: !off.some((r) => r.user_id === demoPlayerId) } };
 }
 
