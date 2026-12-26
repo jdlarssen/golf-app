@@ -11,14 +11,17 @@ export interface Notice {
 
 /**
  * `state` er tilstanden skjermen viser nå. Avslaget kommer før runden er hentet på
- * nytt, så setningen blir stående til skjermen har vist en av `states` og så går
- * ut av dem.
+ * nytt, så setningen blir stående så lenge tilstanden er den samme som da den kom.
+ * Etterpå står den bare i `states`.
  */
 export function useNotice(state: string) {
-  const [notice, setNotice] = useState<(Notice & { reached?: boolean }) | null>(null);
-  const fits = notice?.states?.includes(state);
-  if (notice?.reached && !fits) setNotice(null);
-  else if (notice && fits && !notice.reached) setNotice({ ...notice, reached: true });
+  const [notice, setNotice] = useState<(Notice & { since?: string; reached?: boolean }) | null>(null);
+  if (notice?.states) {
+    const fits = notice.states.includes(state);
+    if (notice.since === undefined) setNotice({ ...notice, since: state, reached: fits });
+    else if (fits && !notice.reached) setNotice({ ...notice, reached: true });
+    else if (!fits && (notice.reached || state !== notice.since)) setNotice(null);
+  }
 
   const show = useCallback((text: string | null, states?: readonly string[]) => {
     setNotice(text === null ? null : { text, states });
