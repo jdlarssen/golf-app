@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { recordingClient } from '@/tests/queryBuilderMock';
 import type { getRoomCups as GetRoomCups } from './getRoomCups';
 
@@ -31,7 +31,16 @@ const snapshot = (finishedMatches: number, remainingMatches: number) => ({
   rounds: [],
 });
 
+// The counts are shared for 15 seconds, and the share lives as long as the module:
+// every test starts a minute after the one before. Only the clock is fake.
+vi.useFakeTimers({ toFake: ['Date'] });
+afterAll(() => {
+  vi.useRealTimers();
+});
+const wait = (ms: number) => vi.setSystemTime(Date.now() + ms);
+
 beforeEach(() => {
+  wait(60_000);
   getCupSnapshot.mockReset();
   ids = { ok: true, ids: [], playing: [] };
   db.reset();
@@ -70,6 +79,7 @@ describe('getRoomCups', () => {
     ]);
 
     getCupSnapshot.mockClear();
+    wait(15_000);
     await getRoomCups(ids, 'Ukjent');
     expect(getCupSnapshot).toHaveBeenCalledTimes(2);
   });
@@ -160,5 +170,58 @@ describe('getRoomCups', () => {
     arrange();
     await expect(getRoomCups(ids, 'Ukjent')).resolves.toEqual({ ok: false });
     expect(getCupSnapshot).not.toHaveBeenCalled();
+  });
+
+  describe('the counts are shared for 15 seconds, by everyone who sees the cup', () => {
+    const player = (playing: string[]) => ({ ok: true as const, ids: ['a'], playing });
+    const played = (res: Awaited<ReturnType<typeof GetRoomCups>>) => res.ok && res.live.map((c) => c.progress?.played ?? null);
+    beforeEach(() => {
+      tournaments = { data: [cup('a', 'active')], error: null };
+    });
+
+    it('two players get the same numbers from one snapshot, each with their own «playing»', async () => {
+      getCupSnapshot.mockResolvedValueOnce(snapshot(3, 5)).mockResolvedValueOnce(snapshot(4, 4));
+      const one = await getRoomCups(player(['a']), 'Ukjent');
+      wait(14_999);
+      const two = await getRoomCups(player([]), 'Unknown');
+      expect(getCupSnapshot).toHaveBeenCalledTimes(1);
+      expect([played(one), played(two)]).toEqual([[3], [3]]);
+      expect([one, two].map((res) => res.ok && res.live[0].playing)).toEqual([true, false]);
+    });
+
+    it('two calls at the same time wait for the same snapshot', async () => {
+      getCupSnapshot.mockImplementation(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        return snapshot(3, 5);
+      });
+      const both = await Promise.all([getRoomCups(player(['a']), 'Ukjent'), getRoomCups(player([]), 'Ukjent')]);
+      expect(getCupSnapshot).toHaveBeenCalledTimes(1);
+      expect(both.map(played)).toEqual([[3], [3]]);
+    });
+
+    it.each([15_000, 24 * 3_600_000])('after %i ms the numbers are new', async (ms) => {
+      getCupSnapshot.mockResolvedValueOnce(snapshot(3, 5)).mockResolvedValueOnce(snapshot(4, 4));
+      await getRoomCups(player(['a']), 'Ukjent');
+      wait(ms);
+      expect(played(await getRoomCups(player(['a']), 'Ukjent'))).toEqual([4]);
+    });
+
+    it.each([
+      ['fails', () => getCupSnapshot.mockRejectedValueOnce(new Error('boom'))],
+      ['is empty', () => getCupSnapshot.mockResolvedValueOnce(null)],
+    ])('a snapshot that %s is not shared: the next call works it out again', async (_label, first) => {
+      first();
+      getCupSnapshot.mockResolvedValueOnce(snapshot(4, 4));
+      expect(played(await getRoomCups(player(['a']), 'Ukjent'))).toEqual([null]);
+      expect(played(await getRoomCups(player(['a']), 'Ukjent'))).toEqual([4]);
+    });
+
+    it('a draft is not shared: the organiser sees every change at once', async () => {
+      tournaments = { data: [cup('a', 'draft')], error: null };
+      getCupSnapshot.mockResolvedValueOnce(snapshot(0, 5)).mockResolvedValueOnce(snapshot(0, 6));
+      await getRoomCups(player([]), 'Ukjent');
+      const res = await getRoomCups(player([]), 'Ukjent');
+      expect(res.ok && res.live[0].progress).toEqual({ played: 0, total: 6 });
+    });
   });
 });
