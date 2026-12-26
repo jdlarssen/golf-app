@@ -136,6 +136,7 @@ Typed clients (#672) make wrong column names a compile error — treat a red squ
 - `hole_number` `CHECK 1..18`.
 - **`client_updated_at`** + **`updated_at`**: `NOT NULL`. Last-write-wins key = `client_updated_at`.
 - Real write path: `SECURITY INVOKER` RPC **`upsert_score_if_newer`**. The 0102 frozen-card guard is gone since 0123: RLS (`scores update by flight`) filters an UPDATE on a submitted/withdrawn card or an inactive round to 0 rows, and the RPC then answers an all-NULL row with no error. The client reads that as a refusal (`interpretUpsertReply` in `lib/sync/upsertReply.ts`, #2211); an INSERT on a locked card raises the RLS violation instead, and on a finished game the 0148 trigger raises «only putts may be changed».
+- **Who may enter strokes for others** (0286): the two flight policies use `can_enter_strokes_for` and apply to `authenticated`. Same group rule as `can_score_for` (same flight, or at most four active players, or wolf), but the person entering may have withdrawn. The row written to must still belong to an active player with an undelivered card in an active round. Delivering, approving, side contests and tee shots stay on `can_score_for`, which takes an active player.
 - **`scoring_link_id`** (0275, #3174): `uuid NULL`, `ON DELETE SET NULL`. The scoring link the stroke came through, NULL when a signed-in user kept it. `guard_scores_scoring_link` keeps a signed-in client from setting it, and clears it when they change the number.
 - **A stroke keeps its `game_id`, `user_id` and `hole_number`** (0276): `guard_scores_self_update` refuses a signed-in non-admin that changes one of them (42501). A policy cannot hold this rule, because it never sees the old and the new row together.
 - **Second write path: `save_scoring_link_strokes`** (0275): service role only, one outcome per stroke. `entered_by` is the player's own id.
@@ -282,7 +283,7 @@ row — so concurrent registrations cannot overfill a game or share a team numbe
 (#2209) it also takes `p_tee_gender` (default `mens`) and writes it to the row; the caller passes
 `profileTeeGender` (`lib/games/teeChoice.ts`), the same rule every other insert path uses.
 
-**`scores`:** INSERT / UPDATE / SELECT by flight (public).
+**`scores`:** INSERT / UPDATE by flight (authenticated, 0286) and SELECT by flight (public).
 
 **Round cards and the cup's organiser (0276, #3174):** whoever `can_manage_tournament` reads the round
 cards of the cup without playing: `games`, `game_players`, the players' `users` rows and `scores`
