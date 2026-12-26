@@ -12,6 +12,7 @@ import type {
   AppTeamPageTeam,
 } from '../../../../lib/games/appRoundInviteView';
 import type { TeamPageActionResult, TeamPageLoadResult } from '../data/teamPage';
+import { ROUND_INVITE_TEXT } from '../lib/roundInviteCopy';
 import { TEAM_PAGE_TEXT } from '../lib/teamPageCopy';
 import type { ScreenProps } from '../navigation';
 import { stackNavigation } from '../test/stackNavigation';
@@ -219,6 +220,15 @@ describe('kapteinen', () => {
       'TeamSlotPicker',
       expect.objectContaining({ open: 1, replaceRequestId: null }),
     );
+  });
+
+  it.each([
+    [true, ROUND_INVITE_TEXT.closedCup],
+    [undefined, ROUND_INVITE_TEXT.closed],
+  ])('#3174: stengt med inCup %s sier den riktige grunnen til kapteinen', async (inCup, text) => {
+    show(captainView({ game: { ...GAME, signupsClosed: true, ...(inCup ? { inCup } : {}) } }));
+    await renderPage();
+    expect(screen.getByText(text)).toBeTruthy();
   });
 
   it('etter at påmeldingen er stengt, står laget uten knapper', async () => {

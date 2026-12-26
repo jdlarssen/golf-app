@@ -76,6 +76,13 @@ describe('buildAppRoundInviteView', () => {
     }
   });
 
+  it('says why a waiting request can not be approved: the round is in a cup (#3174)', () => {
+    const inCup = { ...GAME, tournament_id: 'cup-1' };
+    expect(buildAppRoundInviteView(inCup, 'pending', 7, NO_EXTRAS).closure).toEqual({ reason: 'cup' });
+    expect(buildAppRoundInviteView(GAME, 'pending', 7, NO_EXTRAS).closure).toBeNull();
+    expect(buildAppRoundInviteView(inCup, 'in_game', 7, NO_EXTRAS)).not.toHaveProperty('closure');
+  });
+
   it('gives the game id only to a player on the list', () => {
     expect(buildAppRoundInviteView(GAME, 'in_game', 7, NO_EXTRAS).gameId).toBe(GAME.id);
     for (const offer of ['pending', 'locked', 'closed', 'join', 'request', 'web'] as const) {

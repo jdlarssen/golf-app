@@ -154,6 +154,7 @@ describe('decideRegistration', () => {
     [409, 'game_not_found', 'game_not_found'],
     [409, 'game_locked', 'game_locked'],
     [409, 'no_team_slot', 'no_team_slot'],
+    [409, 'cup_roster_locked', 'cup_roster_locked'],
     [409, 'proposal_not_found', 'proposal_not_found'],
     [409, 'course_not_found', 'course_not_found'],
     [409, 'hole_count_locked', 'hole_count_locked'],
