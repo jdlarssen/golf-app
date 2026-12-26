@@ -405,6 +405,17 @@ export function GameWizard(props: Props) {
   // lenke blir det stående false: replace-en under sletter alt `step` og
   // `skjerm`, og en ny replace ville overskrevet den.
   const [draftSettled, setDraftSettled] = useState(resumingServerDraft);
+  // Next keeps the page alive, hidden. A draft that was stored when it was hidden and is gone
+  // now, was deleted on the way: the wizard starts over, or it would write the draft back.
+  // Remembered by its context: a lookup that fails on the way changes that, and deletes nothing.
+  const hadDraft = useRef<string | null>(null);
+  const [startedOver, setStartedOver] = useState(0);
+  useEffect(
+    () => () => {
+      hadDraft.current = storageKey && loadWizardDraft(storageKey, draftContext) ? draftContext : null;
+    },
+    [storageKey, draftContext],
+  );
   useEffect(() => {
     if (resumingServerDraft) return;
     const found = storageKey ? loadWizardDraft(storageKey, draftContext) : null;
@@ -424,6 +435,14 @@ export function GameWizard(props: Props) {
       setDraftSettled(true);
       /* eslint-enable react-hooks/set-state-in-effect */
       return;
+    }
+
+    if (hadDraft.current !== null) {
+      if (hadDraft.current !== draftContext) return;
+      hadDraft.current = null;
+      didResetStep.current = false;
+      setDraft(null);
+      setStartedOver((n) => n + 1);
     }
 
     // #1383: ingenting å gjenoppta. Står det likevel et steg i URL-en som er
@@ -469,7 +488,7 @@ export function GameWizard(props: Props) {
 
   return (
     <WizardBody
-      key={draft ? 'restored' : 'fresh'}
+      key={`${draft ? 'restored' : 'fresh'}-${startedOver}`}
       {...props}
       draft={draft}
       draftSettled={draftSettled}
@@ -713,6 +732,7 @@ function WizardBody({
   // (goNext/goPrev/hopp-til-steg) skriver URL-en selv og setter dette flagget,
   // som effekten leser og nullstiller, så adressen ikke skrives to ganger.
   const appInitiatedStepNav = useRef(false);
+  const shownRef = useRef<string | null>(null);
 
   /** #1837: satt av `handleIntentSelect`, lest av fokus-effekten under. */
   const autoAdvancedRef = useRef(false);
@@ -743,10 +763,14 @@ function WizardBody({
   // (ikke push) — en normalisering er ikke en navigasjon arrangøren gjorde, og
   // skal ikke kunne nås med back.
   useEffect(() => {
+    // Shown again with the step it was left on: the address decides, not this step.
+    const shownAgain = shownRef.current === `${step}|${teamsScreen}`;
+    shownRef.current = `${step}|${teamsScreen}`;
     if (appInitiatedStepNav.current) {
       appInitiatedStepNav.current = false;
       return;
     }
+    if (shownAgain) return;
     const nextUrl = urlForStep(step, teamsScreen);
     const currentQs = searchParamsString;
     const currentUrl = currentQs ? `${pathname}?${currentQs}` : pathname;
@@ -947,8 +971,9 @@ function WizardBody({
     if (isNewCupFlow) {
       // Cup-grenen har sin egen form (CupSetup) med egen state, og deler
       // ingenting med veiviser-skjemaet. Vi hverken skriver et utkast her
-      // eller lar et gammelt bli liggende og lekke inn i cup-opprettelsen.
-      clearWizardDraft(storageKey);
+      // eller lar et gammelt bli liggende og lekke inn i cup-opprettelsen. Et
+      // utkast fra en annen lenke lekker ikke, og er ikke vårt å slette.
+      if (loadWizardDraft(storageKey, draftContext)) clearWizardDraft(storageKey);
       lastWrittenRef.current = null;
       return;
     }
