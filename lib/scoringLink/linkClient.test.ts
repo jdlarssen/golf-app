@@ -445,6 +445,31 @@ describe('the end of a link', () => {
     }
     expect(calls.filter((call) => call.path === '/api/foring/lever')).toHaveLength(1);
   });
+
+  // Two syncs close together: the first brings the newer number, and the second is still out.
+  it('a newer number is on the page before the next sync is answered, so the tap delivers what it shows', async () => {
+    const client = createLinkClient(KEY);
+    await client.sync();
+    newer = 6;
+    client.enter('even', 6, 5);
+    let answer!: () => void;
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+      if (path === '/api/foring') await held;
+      return server(path, init);
+    });
+    void client.sync();
+    void client.sync();
+    await vi.waitFor(() => expect(saved.size).toBe(1));
+    await new Promise((resolve) => setTimeout(resolve));
+    const shown = client.getSnapshot().stored!;
+    expect(shown.waiting).toEqual([]);
+    expect(replacedStrokes(shown)).toMatchObject([{ playerId: 'even', hole: 6, strokes: 5, now: 6 }]);
+
+    const tapped = client.deliver(['even']);
+    answer();
+    expect(await tapped).toBe('delivered');
+  });
 });
 
 it('sends the key in the header and never in the address', async () => {
