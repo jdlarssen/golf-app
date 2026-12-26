@@ -117,26 +117,30 @@ export function cupTimeLock(game: {
   return game.tournaments?.status === 'finished' ? 'finished_cup_time' : null;
 }
 
+async function roundStatus(client: SupabaseClient<Database>, roundId: string | null | undefined): Promise<string | null> {
+  if (!roundId) return null;
+  const { data, error } = await client.from('games').select('status').eq('id', roundId).maybeSingle();
+  if (error) throw error;
+  return data?.status ?? null;
+}
+
 /**
  * The round a match is played and finished with, or `null` for a game that is
  * finished on its own: also a match whose round is finished, or never started
  * (a withdrawal had decided it).
  */
-export async function openRoundOf(
-  client: SupabaseClient<Database>,
-  game: BundleLinks,
-): Promise<string | null> {
-  if (!game.source_game_id) return null;
-  const { data, error } = await client.from('games').select('status').eq('id', game.source_game_id).maybeSingle();
-  if (error) throw error;
-  return data?.status === 'active' ? game.source_game_id : null;
+export async function openRoundOf(client: SupabaseClient<Database>, game: BundleLinks): Promise<string | null> {
+  return (await roundStatus(client, game.source_game_id)) === 'active' ? (game.source_game_id ?? null) : null;
+}
+
+/** A finished match is opened again with its round, when the round is finished too. */
+export async function reopensWithItsRound(client: SupabaseClient<Database>, game: BundleLinks): Promise<boolean> {
+  return (await roundStatus(client, game.source_game_id)) === 'finished';
 }
 
 export async function roundIsPlanned(admin: SupabaseClient<Database>, roundId: string | null | undefined): Promise<boolean> {
-  if (!roundId) return false;
-  const { data, error } = await admin.from('games').select('status').eq('id', roundId).maybeSingle();
-  if (error) throw error;
-  return data?.status === 'draft' || data?.status === 'scheduled';
+  const status = await roundStatus(admin, roundId);
+  return status === 'draft' || status === 'scheduled';
 }
 
 /**
