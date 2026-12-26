@@ -168,6 +168,10 @@ export function Inbox({ navigation }: ScreenProps<'Inbox'>) {
         case 'no_team_slot':
           say({ tone: 'error', text: INBOX_TEXT.noTeamSlot });
           return;
+        // #3174: raden venter fortsatt, og arrangøren kan avslå den.
+        case 'cup_roster_locked':
+          say({ tone: 'error', text: INBOX_TEXT.cupRosterLocked });
+          return;
         case 'forbidden':
           say({
             tone: 'error',
