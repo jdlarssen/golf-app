@@ -179,6 +179,16 @@ export function planRosterEdit(input: RosterEditInput): RosterEditPlan {
   return { updates, inserts, deletes };
 }
 
+/** The patch that takes `patch` back: the same columns, as they stood in `prior`. */
+export function undoRosterPatch(patch: RosterPatch, prior: PriorRosterRow): RosterPatch {
+  const back: RosterPatch = {};
+  if ('team_number' in patch) back.team_number = prior.team_number;
+  if ('flight_number' in patch) back.flight_number = prior.flight_number;
+  if ('tee_gender' in patch) back.tee_gender = prior.tee_gender;
+  if ('tee_box_id' in patch) back.tee_box_id = prior.tee_box_id ?? null;
+  return back;
+}
+
 /**
  * The `roster_loaded_ids` value for the roster an edit form was opened with.
  * Forms capture it ONCE, at mount (`useState` initialiser): the form keeps its
