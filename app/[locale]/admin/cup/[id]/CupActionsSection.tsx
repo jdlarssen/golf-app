@@ -76,6 +76,12 @@ export async function CupActionsSection({
             </Banner>
           )}
 
+          {undecidedNote && (
+            <Banner tone="warning" testId="cup-finish-undecided">
+              {undecidedNote}
+            </Banner>
+          )}
+
           {/* #1501: uleverte kort — stopp med kampliste + «Avslutt likevel».
               Peer-godkjenning relaxes aldri; likevel-varianten kjører kun
               allowMissing per kamp. */}
@@ -106,12 +112,6 @@ export async function CupActionsSection({
           {errorCode === 'match_finish_failed' && (
             <Banner tone="error" testId="cup-finish-failed">
               {t('manage.finishFailed', { matches: failedMatchesList })}
-            </Banner>
-          )}
-
-          {undecidedNote && (
-            <Banner tone="warning" testId="cup-finish-undecided">
-              {undecidedNote}
             </Banner>
           )}
 
