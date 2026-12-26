@@ -102,6 +102,7 @@ import { ScorecardTotals } from '../components/scorecard/ScorecardTotals';
 import { SyncBanner } from '../components/sync/SyncBanner';
 import { getDb, listConflictsForGame, listQueue, listTeeShotQueue } from '../data/db';
 import { onStrokeReplaced } from '../data/strokeReplaced';
+import { emptyHoleCanLeaveMatchOpen } from '../../../../lib/games/emptyHoleInMatch';
 import { conflictText } from '../lib/syncBannerCopy';
 import { refreshGameBundle } from '../data/gameBundle';
 import { submitCard } from '../data/submitCard';
@@ -119,7 +120,7 @@ import {
   gameLastHole,
   isDerivedGame,
 } from '../lib/segmentRound';
-import { bridgeLabel, WHOLE_ROUND_NOTICE } from '../lib/ticketCopy';
+import { bridgeLabel, EMPTY_HOLE_IN_MATCH, WHOLE_ROUND_NOTICE } from '../lib/ticketCopy';
 import { isScoringSupported } from '../lib/formatGate';
 import { bundleHoleHeader } from '../lib/holeHeader';
 import {
@@ -725,6 +726,8 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     );
     const lostHoles = (groupConflicts(refused, gameId)[0]?.holes ?? [])
       .filter((hole) => rows.some((row) => row.holeNumber === hole && row.strokes == null));
+    const matchNote =
+      emptyHoleCanLeaveMatchOpen({ ...bundle.game, gameMode: mode }) ? `\n\n${EMPTY_HOLE_IN_MATCH}` : '';
     const why = lostHoles.length > 0 ? `${conflictText({ reason: 'team-delivered', holes: lostHoles })}\n\n` : '';
     // A second fast tap would open a second dialog.
     confirming.current = true;
@@ -736,8 +739,8 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     Alert.alert(
       teamMode ? 'Lever lagets kort?' : 'Lever scorekortet?',
       teamMode
-        ? `${why}${missing} hull står uten slag. De blir stående som ikke spilt for hele laget. Dette kan bare angres av arrangøren.`
-        : `${why}${missing} hull står uten slag. De blir stående som ikke spilt. Dette kan bare angres av arrangøren.`,
+        ? `${why}${missing} hull står uten slag. De blir stående som ikke spilt for hele laget. Dette kan bare angres av arrangøren.${matchNote}`
+        : `${why}${missing} hull står uten slag. De blir stående som ikke spilt. Dette kan bare angres av arrangøren.${matchNote}`,
       [
         { text: 'Avbryt', style: 'cancel', onPress: closed },
         {

@@ -2267,7 +2267,7 @@
           },
           {
             "heading": "Slik avgjøres matchen",
-            "body": "Greensome matchplay går hull for hull. Laget med lavest lagscore vinner hullet, likt hull deles, og stillingen føres i antall hull opp. Matchen er over når et lag leder med flere hull enn det er igjen å spille, så 3/2 betyr tre hull opp med to igjen. Totalt antall slag betyr ingenting: et hull dere mister med fire slag koster nøyaktig like mye som et dere mister med ett. Derfor kan dere skrive av et hull tidlig, plukke opp og gå videre uten å ha tapt annet enn det ene hullet. Det holder tempoet oppe og humøret med."
+            "body": "Greensome matchplay går hull for hull. Laget med lavest lagscore vinner hullet, likt hull deles, og stillingen føres i antall hull opp. Matchen er over når et lag leder med flere hull enn det er igjen å spille, så 3/2 betyr tre hull opp med to igjen. Totalt antall slag betyr ingenting: et hull dere mister med fire slag koster nøyaktig like mye som et dere mister med ett. Derfor kan dere skrive av et hull tidlig, plukke opp og gå videre uten å ha tapt annet enn det ene hullet. Det holder tempoet oppe og humøret med. Før scoren dere ville fått, ellers regnes hullet som ikke spilt."
           },
           {
             "heading": "Handicap i greensome",
@@ -2838,6 +2838,7 @@
       "summaryBrutto": "Brutto totalt:",
       "summaryHoles": "Spilte hull:",
       "missingHolesBanner": "{count, plural, one {1 hull mangler. Hvis du leverer nå, går dette som ikke spilt.} other {# hull mangler. Hvis du leverer nå, går disse som ikke spilt.}}",
+      "emptyHoleInMatch": "Mangler siden din tall på et hull, regnes hullet som ikke spilt, og matchen kan bli stående uten vinner. Plukket du opp ballen, fører du scoren du ville fått.",
       "wholeRoundNotice": "Denne leveringen gjelder hele runden — både hull 1–9 og 10–18.",
       "editButton": "Rediger",
       "submitButton": "Lever",
@@ -6492,6 +6493,14 @@
   },
   "cup": {
     "matchFallback": "Match",
+    "undecided": {
+      "item": "{match} (hull {holes} mangler slag)",
+      "itemMany": "{match} ({count} hull mangler slag)",
+      "more": "og {count} til",
+      "finish": "Ikke avgjort: {matches}. Avslutter du nå, gir {count, plural, one {matchen} other {matchene}} ingen poeng.",
+      "fix": "Skal {count, plural, one {den} other {de}} telle, må hullene føres først. Er kortet levert, må du åpne det igjen.",
+      "fixFinished": "Er runden avsluttet, må en administrator åpne den først."
+    },
     "withdraw": {
       "kicker": "Trekk fra cupen",
       "headingAdmin": "Trekk {name} fra {cup}?",
@@ -8172,6 +8181,7 @@
     "strokes": "{count, plural, one {# slag} other {# slag}}",
     "noStrokes": "Ikke ført",
     "allSent": "Alle slag er sendt.",
+    "replaced": "{count, plural, one {Hull {holes}: En annen i gruppa har ført et nyere tall. Det er det som gjelder.} other {Hull {holes}: En annen i gruppa har ført nyere tall. Det er de som gjelder.}}",
     "sending": "Sender slag …",
     "waitingTitle": "{count, plural, one {# slag venter på nett} other {# slag venter på nett}}",
     "waitingBody": "Du kan føre videre. Vi sender dem når nettet er tilbake.",
@@ -8183,6 +8193,7 @@
     "missingTitle": "{count, plural, one {# hull er ikke ført} other {# hull er ikke ført}}",
     "missingHoles": "Hull {holes} mangler slag.",
     "missingBody": "{count, plural, one {Hull {holes} mangler slag. Leverer du nå, går det som ikke spilt.} other {Hull {holes} mangler slag. Leverer du nå, går de som ikke spilt.}}",
+    "emptyHoleInMatch": "Mangler siden din tall på et hull, regnes hullet som ikke spilt, og matchen kan bli stående uten vinner. Plukket du opp ballen, fører du scoren du ville fått.",
     "checkBody": "Sjekk slagene før du leverer. Et levert kort er låst.",
     "ownDeliveryBody": "Hver spiller leverer kortet sitt i appen.",
     "deliveredBody": "Kortene til gjestene er levert.",

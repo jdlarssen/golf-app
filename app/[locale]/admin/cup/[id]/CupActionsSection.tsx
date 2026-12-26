@@ -21,6 +21,7 @@ export async function CupActionsSection({
   notSubmittedMatchesList,
   failedMatchesList,
   unstartedMatches,
+  undecidedNote,
   errorCode,
   deleteHref,
   lockedGameIds,
@@ -35,6 +36,8 @@ export async function CupActionsSection({
   failedMatchesList: string;
   /** #3174: the names of the matches that have not started and no withdrawal decided. */
   unstartedMatches: readonly string[];
+  /** #3174: the started matches without a result, and the holes they lack. */
+  undecidedNote: string | null;
   errorCode?: string;
   deleteHref: string;
   /**
@@ -70,6 +73,12 @@ export async function CupActionsSection({
           {!sideAwardsRegistered && (
             <Banner tone="info" testId="cup-finish-gate-hint">
               {t('manage.finishSideAwardsHint', { awards: missingAwardsList })}
+            </Banner>
+          )}
+
+          {undecidedNote && (
+            <Banner tone="warning" testId="cup-finish-undecided">
+              {undecidedNote}
             </Banner>
           )}
 

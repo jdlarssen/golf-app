@@ -68,7 +68,8 @@ export function DeliveryView({
             holes: new Intl.ListFormat(locale === 'en' ? 'en' : 'nb', { type: 'conjunction' }).format(
               missing.map(String),
             ),
-          })}
+          })}{' '}
+          {t('emptyHoleInMatch')}
         </p>
       )}
       <p className="mb-3 text-sm text-muted">{intro()}</p>
@@ -93,7 +94,7 @@ export function DeliveryView({
         ))}
       </ul>
 
-      {(stored.waiting.length > 0 || stored.notSaved > 0 || redoHoles(stored).length > 0) && (
+      {(stored.waiting.length > 0 || stored.notSaved > 0 || redoHoles(stored).length > 0 || (stored.replaced?.length ?? 0) > 0) && (
         <div className="pt-3.5">
           <SyncStatus stored={stored} lost={lost} />
         </div>

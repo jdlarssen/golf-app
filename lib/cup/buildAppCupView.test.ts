@@ -333,3 +333,9 @@ describe('døra til spillerlista (#2752)', () => {
     expect(view(snapshot('draft', []), ME, false, []).participantCount).toBeNull();
   });
 });
+
+/** #3174: the empty holes of a hidden match would tell the players how it stands. */
+it('the players are not told which holes a match lacks', () => {
+  const body = view(snapshot('active', [match('skjult', { status: 'active', undecidedHoles: [18] })]));
+  expect(JSON.stringify(body)).not.toContain('undecided');
+});

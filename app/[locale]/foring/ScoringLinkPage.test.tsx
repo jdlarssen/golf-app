@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { LinkCard, LinkState, StrokeEntry } from '@/lib/scoringLink/types';
+import { withLink, type StoredLink } from '@/lib/scoringLink/storedLink';
 import { ScoringLinkPage } from './ScoringLinkPage';
+import { SyncStatus } from './SyncStatus';
 
 /**
  * Type C (#3174, artboard 09): which of the page's screens a state gives, and
@@ -93,14 +95,16 @@ it('enters par first, locks a delivered card, and delivers for the guest only', 
 });
 
 it.each([
-  ['a guest can deliver', false, 2],
-  ['the guest has delivered, and a player with an account has holes left', true, 1],
+  ['a guest can deliver', false, 4],
+  ['the guest has delivered, and a player with an account has holes left', true, 3],
 ])('%s: what a delivery does is said only while there is a card to deliver', async (_, delivered, sentences) => {
   await open({ state: 'active', card: { ...card, players: [player('Selma', false, false), player('Even', true, delivered)] } });
   for (let hole = 1; hole <= 18; hole++) fireEvent.click(screen.getAllByRole('button').at(-1)!);
   const missing = screen.getByRole('heading').nextElementSibling!.textContent!;
   expect(missing).toMatch(/^Hull 1, 2,.* og 18 mangler slag\./);
   expect(missing.match(/\./g)).toHaveLength(sentences);
+  // #3174: the card belongs to a cup round, so an empty hole can leave a match open.
+  expect(missing).toContain('matchen kan bli stående uten vinner. Plukket du opp ballen, fører du scoren du ville fått.');
 });
 
 it('stays on the hole when its last player gets a number', async () => {
@@ -218,4 +222,30 @@ it.each([
   });
   if (deliveredElsewhere) expect(alert).toBeEmptyDOMElement();
   else expect(alert).not.toBeEmptyDOMElement();
+});
+
+/** #3174: the number that lost is said beside where the strokes are, not instead of it. */
+it.each<[string, Partial<StoredLink>, RegExp]>([
+  ['one hole', { replaced: [{ playerId: 'Even', hole: 6 }] }, /^Alle slag er sendt\.Hull 6: En annen i gruppa har ført et nyere tall\. Det er det som gjelder\.$/],
+  [
+    'two players on hole 6 and one on 2, while a stroke is sent',
+    { replaced: [{ playerId: 'Even', hole: 6 }, { playerId: 'Selma', hole: 6 }, { playerId: 'Even', hole: 2 }], waiting: [{ playerId: 'Even', hole: 7, strokes: 4, at: '2026-05-08T10:00:00.000Z' }] },
+    /^Sender slag.*Hull 2 og 6: En annen i gruppa har ført nyere tall\. Det er de som gjelder\.$/,
+  ],
+  ['a refused stroke too', { replaced: [{ playerId: 'Even', hole: 6 }], notSaved: 1 }, /^1 slag ble ikke lagret.*Hull 6: En annen/],
+  ['a card stored before this', {}, /^Alle slag er sendt\.$/],
+])('a newer number from somebody else: %s', (_what, over, text) => {
+  render(<SyncStatus stored={{ ...withLink(null, { state: 'active', card }), ...over }} lost={false} />);
+  expect(screen.getByRole('status').textContent).toMatch(text);
+});
+
+it('the delivery says it too, when every stroke is sent', async () => {
+  await open({ state: 'active', card });
+  const key = Object.keys(window.localStorage)[0]!;
+  const stored = JSON.parse(window.localStorage.getItem(key)!) as StoredLink;
+  cleanup();
+  window.localStorage.setItem(key, JSON.stringify({ ...stored, replaced: [{ playerId: 'Even', hole: 6 }] }));
+  await open({ state: 'active', card });
+  for (let hole = 1; hole <= 18; hole++) fireEvent.click(screen.getAllByRole('button').at(-1)!);
+  expect(screen.getByRole('status')).toHaveTextContent('Hull 6: En annen i gruppa');
 });

@@ -19,6 +19,8 @@ let saved = new Map<string, StrokeEntry>();
 let locked = false;
 /** The round the organiser saved last. With `teamBall`, hole 1 is one ball for Even and Selma. */
 let round = { id: 'card-1', teamBall: false };
+/** What somebody else entered later on every hole that is sent. */
+let newer: number | null = null;
 let calls: { path: string; authorization: string | null; ok: boolean }[] = [];
 
 function link(): LinkState {
@@ -57,6 +59,10 @@ const server = vi.fn((path: string, init: RequestInit) => {
   if (path === '/api/foring/lever') return json({ delivered: body.playerIds, link: link() });
   const outcomes = body.strokes!.map((entry) => {
     if (locked) return { playerId: entry.playerId, hole: entry.hole, outcome: 'locked' };
+    if (newer !== null) {
+      saved.set(`${entry.playerId}:${entry.hole}`, { ...entry, strokes: newer, at: new Date(Date.parse(entry.at) + 1000).toISOString() });
+      return { playerId: entry.playerId, hole: entry.hole, outcome: 'newer_exists' };
+    }
     saved.set(`${entry.playerId}:${entry.hole}`, entry);
     return { playerId: entry.playerId, hole: entry.hole, outcome: 'saved' };
   });
@@ -65,6 +71,7 @@ const server = vi.fn((path: string, init: RequestInit) => {
 
 beforeEach(() => {
   online = true;
+  newer = null;
   locked = false;
   round = { id: 'card-1', teamBall: false };
   state = 'active';
@@ -311,6 +318,47 @@ describe('the end of a link', () => {
     round = { id: 'card-2', teamBall: true };
     expect(await client.deliver(['even'])).toBe('refused');
     expect(calls.some((call) => call.path === '/api/foring/lever')).toBe(false);
+  });
+
+  // The page showed 5 when the button was pressed, and the card would lock on 6.
+  it.each([
+    ['a different number: the next tap delivers', 6, ['refused', 'delivered']],
+    ['the same number: nothing to look over', 5, ['delivered']],
+  ])('a newer number took over in the tap that delivers, %s', async (_what, theirs, answers) => {
+    const client = createLinkClient(KEY);
+    await client.sync();
+    newer = theirs;
+    client.enter('even', 6, 5);
+    for (const answer of answers) {
+      expect(calls.some((call) => call.path === '/api/foring/lever')).toBe(false);
+      expect(await client.deliver(['even'])).toBe(answer);
+    }
+    expect(calls.filter((call) => call.path === '/api/foring/lever')).toHaveLength(1);
+  });
+
+  // Two syncs close together: the first has the newer number, and the page waits for the second.
+  it('a newer number took over before the tap, but the page has not shown it yet', async () => {
+    const client = createLinkClient(KEY);
+    await client.sync();
+    newer = 6;
+    client.enter('even', 6, 5);
+    let answer!: () => void;
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+      if (path === '/api/foring') await held;
+      return server(path, init);
+    });
+    void client.sync();
+    void client.sync();
+    await vi.waitFor(() => expect(saved.size).toBe(1));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(client.getSnapshot().stored!.waiting).toHaveLength(1);
+
+    const tapped = client.deliver(['even']);
+    answer();
+    expect(await tapped).toBe('refused');
+    expect(client.getSnapshot().stored).toMatchObject({ waiting: [], replaced: [{ hole: 6 }] });
+    expect(await client.deliver(['even'])).toBe('delivered');
   });
 });
 

@@ -15,6 +15,8 @@ import { getCupSnapshot, type CupRosterPlayer } from '@/lib/cup/getCupSnapshot';
 import { loadCupSideReports } from '@/lib/cup/loadCupSideReports';
 import type { CupMatchSummary } from '@/lib/cup/computeCupLeaderboard';
 import { activeCupHosts, matchBlocksOneTapFinish } from '@/lib/cup/matchSubmissionStatus';
+import { undecidedMatches } from '@/lib/cup/undecidedMatches';
+import { undecidedNote } from '@/lib/cup/undecidedNote';
 import { formatPoints } from '@/lib/cup/formatPoints';
 import { unregisteredSideAwards } from '@/lib/cup/sideAwardsRegistered';
 import { pendingPlayOnChoices } from '@/lib/cup/pendingPlayOnChoices';
@@ -485,6 +487,11 @@ export async function CupManagement({
         unstartedMatches={leaderboard.matches
           .filter(losesItsPointsAtFinish)
           .map((m) => m.matchLabel ?? t('matchFallback'))}
+        undecidedNote={undecidedNote(
+          undecidedMatches(leaderboard.matches, { all: errorCode === 'matches_not_submitted' }),
+          t('matchFallback'),
+          (key, values) => t(`undecided.${key}`, values),
+        )}
         errorCode={errorCode}
         deleteHref={roomHref('slett')}
         lockedGameIds={activeHostMatches.map((m) => m.gameId)}
