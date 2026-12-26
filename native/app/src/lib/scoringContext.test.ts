@@ -5,6 +5,7 @@
 // hvilke spillere som er med, hvilket par som følger hvilket kjønn, at slag
 // blir til gross, og at et spill vi ikke kan regne på svarer «nei» i stedet
 // for å kaste.
+import { buildMiniCupConfig } from '../../../../lib/games/miniCup';
 import { determineWolfForHole } from '../../../../lib/wolf/wolfRotation';
 import type { LocalScore } from '../data/db';
 import type { BundlePlayer, GameBundle } from '../data/gameBundle';
@@ -280,9 +281,14 @@ describe('buildScoringContext', () => {
       'unknown-mode',
     ],
     [
-      'minicup — motoren kan den, men appen har ingen tavle ennå (#3199)',
-      { game: { ...bundle().game, gameMode: 'mini_cup' } },
-      'unknown-mode',
+      'minicup med et oppsett denne app-versjonen ikke kjenner (#3199)',
+      { game: { ...bundle().game, gameMode: 'mini_cup', modeConfig: { ...buildMiniCupConfig(), rounds: 2 } } },
+      'unknown-setup',
+    ],
+    [
+      'minicup uten oppsett (#3199)',
+      { game: { ...bundle().game, gameMode: 'mini_cup', modeConfig: {} } },
+      'unknown-setup',
     ],
     [
       'mode_config peker på et annet format enn game_mode',
