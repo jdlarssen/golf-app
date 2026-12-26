@@ -72,7 +72,10 @@ export function conflictRecordFor({
       : existing.enteredBy === existing.userId;
 
   if (!strokesChanged || !enteredOnThisDevice) return null;
+  return recordOf({ existing, incomingStrokes, currentUserId });
+}
 
+function recordOf({ existing, incomingStrokes, currentUserId }: ConflictRecordInput): ConflictRecord {
   return {
     id: existing.id,
     gameId: existing.gameId,
@@ -83,4 +86,29 @@ export function conflictRecordFor({
     resolvedAt: new Date().toISOString(),
     forOwnScore: currentUserId == null || existing.userId === currentUserId,
   };
+}
+
+/**
+ * The notice when a locked card refused a stroke from the queue. A stroke in the
+ * queue was typed on this phone, so `entered_by` is not asked. Null when the card
+ * already has the same number.
+ */
+export function lockedNotice(input: ConflictRecordInput, locked: 'closed' | 'withdrawn'): ConflictRecord | null {
+  return input.existing.strokes === input.incomingStrokes ? null : { ...recordOf(input), locked };
+}
+
+/**
+ * A notice says what the server has now, so it follows when a merge brings a newer
+ * number. The new record, `'over'` when the server got the number the player typed,
+ * or null when the merge does not concern `stored`. A number typed here since
+ * (`existing` differs from the notice) is a new loss: `fresh` is its notice.
+ */
+export function noticeAfterMerge(
+  stored: ConflictRecord | undefined,
+  fresh: ConflictRecord | null,
+  existing: LocalScore | undefined,
+  incomingStrokes: number | null,
+): ConflictRecord | 'over' | null {
+  if (!stored || (existing?.strokes ?? null) !== stored.serverStrokes) return fresh;
+  return stored.localStrokes === incomingStrokes ? 'over' : { ...stored, serverStrokes: incomingStrokes };
 }

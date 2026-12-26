@@ -7,45 +7,43 @@
 // Dette er speilet av webbens `components/sync/SyncBanner.tsx` i den scopede
 // formen: hullene i runden på skjermen navngis, feilteksten vises, «Prøv igjen»
 // drainer, og «Fjern varselet» spør først. Er all karantene låste avslag (#2211),
-// sier varselet hvorfor og fjernes uten å spørre. Konfliktvarslene samles per runde
-// og grunn, og OK fjerner hele gruppa. Fra andre runder tas av konfliktvarslene bare
-// med slag som kom etter at laget hadde levert, som et antall med samme grunn (#3174).
+// sier varselet hvorfor og fjernes uten å spørre. Konfliktpostene er tall som ble
+// tastet her og ikke står på kortet: hull for hull, med begge tallene, én boks per
+// runde og grunn. Fra andre runder vises bare tallene et kort ikke tok, som et antall.
 //
 // Oppsummeringen er webbens egen (`lib/sync/quarantineSummary.ts`) — én regel
 // for hvilke hull som står fast, ett hjem. Aldri gatet på `isStagingBuild()`.
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Tap } from '../Tap';
 import { isActiveForGame } from '../../../../../lib/sync/queueScope';
 import { summarizeQuarantine } from '../../../../../lib/sync/quarantineSummary';
 import { isLockedCardError } from '../../../../../lib/sync/classifyError';
-import { groupConflicts } from '../../../../../lib/sync/conflictGroups';
+import { groupConflicts, lostCards } from '../../../../../lib/sync/conflictGroups';
 import { refusedItems, refusedPlayers, type SyncPerson } from '../../../../../lib/sync/refusedStrokes';
 import {
   deleteConflict,
-  deleteQueueItem,
-  deleteTeeShotQueueItem,
   getDb,
   listConflictsForGame,
   listQueue,
   listScoresForGame,
   listTeeShotQueue,
-  markQueueDismissed,
-  markTeeShotQueueDismissed,
   withTxn,
   type ConflictRecord,
   type LocalScore,
   type SyncQueueItem,
   type TeeShotQueueItem,
 } from '../../data/db';
-import { drainQueue } from '../../data/syncWorker';
+import { discardUnsent, drainQueue } from '../../data/syncWorker';
 import {
   SYNC_BANNER_TEXT,
   abandonedText,
-  conflictText,
+  lostCardTexts,
   quarantineHolesText,
   quarantineOtherGameText,
   refusedPlayerText,
+  replacedText,
+  teamDeliveredText,
 } from '../../lib/syncBannerCopy';
 import { FONTS, TAP, useTheme } from '../../theme';
 
@@ -89,18 +87,22 @@ export function SyncBanner({
   gameId,
   viewerId,
   people,
+  style,
 }: {
   gameId: string;
   /** Den som er logget inn: et avslag på eget kort er en annen sak. */
   viewerId: string;
   /** Rundens spillere (`bundleSyncPeople`). */
   people: readonly SyncPerson[];
+  /** Luft rundt varslene på en skjerm uten egen. Står ikke når det ikke er noe å si. */
+  style?: StyleProp<ViewStyle>;
 }) {
   const { colors, hole } = useTheme();
   const [queue, setQueue] = useState<BannerQueueItem[]>([]);
   const [conflicts, setConflicts] = useState<ConflictRecord[]>([]);
   const [scores, setScores] = useState<LocalScore[]>(NO_SCORES);
   const [retrying, setRetrying] = useState(false);
+  const [dismissFailed, setDismissFailed] = useState(false);
 
   const reload = useCallback(async () => {
     try {
@@ -137,8 +139,8 @@ export function SyncBanner({
     };
   }, [gameId, reload]);
 
-  // Revisjonen 20.11 (p18): et avvist varsel vises ikke mer, men elementet står
-  // i køen, så hullet fortsatt sier «ikke lagret».
+  // Et element fra før «Fjern varselet» tok tallet med seg (p18): det vises ikke
+  // mer, men hullet sier fortsatt «ikke lagret».
   const shown = queue.filter((i) => i.dismissedAt == null);
   const abandoned = shown.filter((i) => i.abandonedAt != null);
   // Slag serveren sier nei til for en medspiller, har sin egen boks med tallene.
@@ -174,42 +176,17 @@ export function SyncBanner({
     const remove = () => {
       void (async () => {
         try {
-          // Transaksjonskøen: en drain kan stå i en transaksjon akkurat nå, og
-          // en sletting utenfor køen gir «database is locked» (#1954 A4).
-          // Et låst avslag er gjort opp: telefonen viser serverens tall, så
-          // elementet går. Alt annet kom aldri fram (p18): det merkes bare, så
-          // hullet fortsatt sier «ikke lagret».
-          const dismissedAt = new Date().toISOString();
-          await withTxn(async (txn) => {
-            for (const item of stranded) {
-              const locked = isLockedCardError(item.lastError);
-              if (isTeeShotItem(item)) {
-                if (locked) await deleteTeeShotQueueItem(txn, item.id);
-                else await markTeeShotQueueDismissed(txn, item.id, dismissedAt);
-              } else if (locked) await deleteQueueItem(txn, item.id);
-              else await markQueueDismissed(txn, item.id, dismissedAt);
-            }
-          });
+          setDismissFailed(!(await discardUnsent(stranded)));
         } catch {
-          // Varselet blir stående; neste trykk prøver igjen.
+          setDismissFailed(true);
         }
         await reload();
       })();
     };
     // #2211: bekreftelsen verner slag som ennå kan sendes. Et låst avslag kan
     // aldri sendes, og telefonen viser alt serverens tall — spør ikke.
-    if (summary?.lockedOnly) {
-      remove();
-      return;
-    }
-    Alert.alert(SYNC_BANNER_TEXT.quarantineDismiss, SYNC_BANNER_TEXT.quarantineDismissConfirm, [
-      { text: 'Avbryt', style: 'cancel' },
-      {
-        text: SYNC_BANNER_TEXT.quarantineDismiss,
-        style: 'destructive',
-        onPress: remove,
-      },
-    ]);
+    if (summary?.lockedOnly) remove();
+    else confirmDismiss(remove);
   };
 
   const dismissConflicts = async (ids: string[]) => {
@@ -230,7 +207,7 @@ export function SyncBanner({
   const actionText = [styles.actionText, { color: colors.danger }];
 
   return (
-    <View style={styles.stack} accessibilityRole="alert" testID="sync-banner">
+    <View style={[styles.stack, style]} accessibilityRole="alert" testID="sync-banner">
       {/* Ingenting å fjerne her: slagene er ikke sendt, og telefonen har det eneste tallet. */}
       {refusedByPlayer.length > 0 && (
         <View style={[styles.box, tone]} testID="refused-strokes">
@@ -294,6 +271,11 @@ export function SyncBanner({
               ))}
             </View>
           )}
+          {dismissFailed && (
+            <Text style={[styles.message, { color: colors.danger }]} testID="quarantine-dismiss-failed">
+              {SYNC_BANNER_TEXT.quarantineDismissOffline}
+            </Text>
+          )}
           <View style={styles.actions}>
             <Tap
               accessibilityRole="button"
@@ -319,15 +301,35 @@ export function SyncBanner({
           </View>
         </View>
       )}
-      {conflictGroups.map((group) => (
+      {conflictGroups.map((group) => group.reason === 'locked' ? (
+        <View key={`${group.gameId}:${group.reason}`} style={[styles.box, tone]} testID="lost-strokes">
+          {group.gameId === gameId ? (
+            <LostCards records={group.records} people={people} />
+          ) : (
+            <Text style={[styles.message, { color: colors.danger }]}>{quarantineOtherGameText(group.ids.length)}</Text>
+          )}
+          <View style={styles.actions}>
+            <Tap
+              accessibilityRole="button"
+              onPress={() => confirmDismiss(() => void dismissConflicts(group.ids))}
+              style={actionStyle}
+              testID="lost-dismiss"
+            >
+              <Text style={actionText}>{SYNC_BANNER_TEXT.quarantineDismiss}</Text>
+            </Tap>
+          </View>
+        </View>
+      ) : (
         <View
           key={`${group.gameId}:${group.reason}`}
           style={[styles.box, styles.row, edge, { borderColor: colors.border, backgroundColor: colors.surface }]}
           testID="conflict-notice"
         >
           <Text style={[styles.message, styles.flex, { color: colors.text }]}>
-            {group.gameId === gameId
-              ? conflictText(group)
+            {group.reason === 'replaced'
+              ? group.records.map((record) => replacedText(record, people)).join('\n')
+              : group.gameId === gameId
+              ? teamDeliveredText(group.holes)
               : `${quarantineOtherGameText(group.ids.length)} ${SYNC_BANNER_TEXT.conflictTeamDeliveredHint}`}
           </Text>
           <Tap
@@ -346,6 +348,38 @@ export function SyncBanner({
   );
 }
 
+/** Varselet har det eneste tallet, så det spør først. */
+function confirmDismiss(onConfirm: () => void) {
+  Alert.alert(SYNC_BANNER_TEXT.quarantineDismiss, SYNC_BANNER_TEXT.quarantineDismissConfirm, [
+    { text: 'Avbryt', style: 'cancel' },
+    { text: SYNC_BANNER_TEXT.quarantineDismiss, style: 'destructive', onPress: onConfirm },
+  ]);
+}
+
+/** Tall kortet ikke tok, i runden på skjermen: hvem sitt kort, hvilke hull, og begge tallene. */
+function LostCards({ records, people }: { records: readonly ConflictRecord[]; people: readonly SyncPerson[] }) {
+  const { colors } = useTheme();
+  return (
+    <>
+      {lostCards(records).map((card) => {
+        const { title, lines, withdrawn } = lostCardTexts(card, people);
+        return (
+          <View key={card.userId} style={styles.refused}>
+            <Text style={[styles.message, { color: colors.danger }]} accessibilityRole="header">{title}</Text>
+            {lines.map((line) => (
+              <Text key={line} style={[styles.lostLine, { color: colors.text }]}>{line}</Text>
+            ))}
+            {withdrawn && <Text style={[styles.refusedHint, { color: colors.muted }]}>{withdrawn}</Text>}
+          </View>
+        );
+      })}
+      {records.some((r) => r.locked === 'closed') && (
+        <Text style={[styles.refusedHint, { color: colors.muted }]}>{SYNC_BANNER_TEXT.quarantineLockedHint}</Text>
+      )}
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
   stack: { gap: 6, marginBottom: 8 },
   box: { borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, gap: 4 },
@@ -354,6 +388,7 @@ const styles = StyleSheet.create({
   message: { fontSize: 14, fontFamily: FONTS.sansMedium },
   hint: { fontSize: 12, fontFamily: FONTS.sans },
   refused: { gap: 4 },
+  lostLine: { fontSize: 14, fontFamily: FONTS.sans, fontVariant: ['tabular-nums'] },
   refusedHint: { fontSize: 13, fontFamily: FONTS.sans },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   action: {
