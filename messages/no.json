@@ -7224,6 +7224,7 @@
     },
     "teeOffSeparator": "kl.",
     "teamFlight": "Lag {teamNumber} · Flight {flightNumber}",
+    "teamOnly": "Lag {teamNumber}",
     "archiveMetaTitle": "Avsluttede spill",
     "archiveBackHome": "Hjem",
     "archiveKicker": "Spill-arkiv",
