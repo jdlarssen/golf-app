@@ -41,10 +41,11 @@ type GameRow = {
  * #3174: the matches of a built cup round never count here. A player can stand
  * in ten of them on one round, and ten wins would bury everyone who played ten
  * rounds. The scorecard they read is the round, and it is finished together
- * with them, so it is always in the same list.
+ * with them, so it is always in the same list. A round of ordinary stroke play
+ * that matches read is the same: it can be won on its own.
  */
 function withoutRoundMatches(games: GameRow[]): GameRow[] {
-  const cards = new Set(games.filter(isGroupScorecard).map((g) => g.id));
+  const cards = new Set(games.filter((g) => g.game_mode === 'solo_strokeplay' || isGroupScorecard(g)).map((g) => g.id));
   return games.filter((g) => g.source_game_id === null || !cards.has(g.source_game_id));
 }
 

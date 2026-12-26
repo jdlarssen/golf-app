@@ -80,4 +80,24 @@ describe('getFinishedGameWins', () => {
     const read = fake.ops.find((op) => op.table === 'game_players');
     expect(JSON.stringify(read)).not.toContain('m-1');
   });
+
+  it.each([
+    ['stroke play: the round counts, and its three matches do not', 'solo_strokeplay', 1, 1],
+    // A split cup day: the matches on best ball are games of their own, as before.
+    ['best ball: the matches count too', 'best_ball', 1, 4],
+  ])('a cup round of %s (#3174)', async (_what, mode, rounds, wins) => {
+    const ids = ['round', 'm-1', 'm-2', 'm-3'];
+    tables = {
+      games: ids.map((id) =>
+        id === 'round' ? { ...game(id), game_mode: mode } : { ...game(id), game_mode: 'singles_matchplay', source_game_id: 'round' },
+      ),
+      game_players: ids.map((id) => ({
+        ...player(id, 'u-kari', 1, live('Kari Moe')),
+        result_summary: id === 'round' ? player(id, 'u-kari', 1, live('Kari Moe')).result_summary : { kind: 'matchplay', outcome: 'win', margin: '3&2' },
+      })),
+    };
+    const result = await getFinishedGameWins({ seasonYear: 2026 });
+    expect(result.participationCounts).toEqual([['u-kari', rounds]]);
+    expect(result.winnerCounts).toEqual([['u-kari', wins]]);
+  });
 });
