@@ -198,6 +198,17 @@ describe('callWebRoute', () => {
       expect(mockFetch).not.toHaveBeenCalled();
     });
 
+    it('når fornyelsen av tokenet ikke fram, er det nettet, ikke innloggingen (#3044)', async () => {
+      const error = Object.assign(new Error('Network request failed'), { name: 'AuthRetryableFetchError' });
+      auth().getSession.mockResolvedValue({ data: { session: null }, error });
+      expect(await webApi().callWebRoute(PATH, 'PUT', { name: 'Kari' })).toEqual({ ok: false, reason: 'network' });
+
+      // Avviser serveren fornyelsen, er spilleren logget ut.
+      error.name = 'AuthApiError';
+      expect(await webApi().callWebRoute(PATH, 'PUT', { name: 'Kari' })).toEqual({ ok: false, reason: 'unauthorized' });
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
     it('leser et kast fra getSession som «ingen sesjon»', async () => {
       auth().getSession.mockRejectedValue(new Error('storage utilgjengelig'));
 
