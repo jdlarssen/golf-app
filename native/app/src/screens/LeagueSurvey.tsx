@@ -8,7 +8,8 @@
 // Tilbake (`docs/user-flows.md` §Tilbake, regel 6): pila, sveipet og
 // Android-tilbake går ett spørsmål tilbake, som «Tilbake» i skjemaet. På det
 // første forlater du det. Kvitteringen bytter ut skjemaet på samme skjerm, så
-// tilbake derfra er ligaen.
+// tilbake derfra er skjermen du kom fra: ligaen, eller Hjem når skjemaet åpnet
+// seg selv.
 //
 // Åpnet skjemaet seg selv fra Hjem (`selfOpened`), står «Ikke nå» på hvert
 // spørsmål og går rett til Hjem. Varselet blir da stående ulest til skjemaet er
@@ -18,8 +19,8 @@
 // telefonen (kontrakten). Uten nett står de der, og «Send svarene» prøver igjen.
 import { useFocusEffect, useNavigation, usePreventRemove } from '@react-navigation/native';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { LEAGUE_SURVEY, SURVEY_TEXT_MAX, type SurveyAnswers } from '../../../../lib/league/survey';
+import { AccessibilityInfo, Platform, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { LEAGUE_SURVEY, SURVEY_SEND_AFTER_MS, SURVEY_TEXT_MAX, type SurveyAnswers } from '../../../../lib/league/survey';
 import { kickerHeader } from '../components/KickerHeader';
 import { KEYBOARD_SCROLL_PROPS, KEYBOARD_TAP_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
 import { LeagueLoadFailed, LeagueLoading } from '../components/league/LeagueStates';
@@ -52,6 +53,8 @@ export function LeagueSurvey(props: ScreenProps<'LeagueSurvey'>) {
 function SurveyRoom({ navigation, route }: ScreenProps<'LeagueSurvey'>) {
   const { leagueId, selfOpened = false } = route.params;
   const [survey, setSurvey] = useState<LeagueSurveyPage | null>(null);
+  /** Et tidligere svar gjelder, og kvitteringen sier det. */
+  const [already, setAlready] = useState(false);
   const seen = !selfOpened || (survey !== null && survey.state !== 'open');
   useMarkVisitRead('leagueSurvey', leagueId, seen);
   const [failure, setFailure] = useState<LeagueLoadFailure | null>(null);
@@ -94,12 +97,15 @@ function SurveyRoom({ navigation, route }: ScreenProps<'LeagueSurvey'>) {
       <SurveyForm
         leagueId={leagueId}
         closesAt={survey.closesAt}
-        onSaved={() => setSurvey({ ...survey, state: 'answered' })}
+        onSaved={(alreadyAnswered) => {
+          setAlready(alreadyAnswered);
+          setSurvey({ ...survey, state: 'answered' });
+        }}
         onNotNow={selfOpened ? () => backTo(navigation, 'Home') : undefined}
       />
     );
   }
-  return <SurveyDone survey={survey} onLeague={() => backTo(navigation, 'League', { leagueId })} />;
+  return <SurveyDone survey={survey} already={already} onLeague={() => backTo(navigation, 'League', { leagueId })} />;
 }
 
 function SurveyForm({
@@ -110,13 +116,14 @@ function SurveyForm({
 }: {
   leagueId: string;
   closesAt: string;
-  onSaved: () => void;
+  onSaved: (alreadyAnswered: boolean) => void;
   /** «Ikke nå», bare når skjemaet åpnet seg selv. */
   onNotNow?: () => void;
 }) {
   const navigation = useNavigation();
   const { colors, ui } = useTheme();
   const bottom = useBottomInsetUnlessKeyboard();
+  const narrow = useWindowDimensions().width < NARROW;
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<SurveyAnswers>({});
   const [error, setError] = useState<string | null>(null);
@@ -151,9 +158,11 @@ function SurveyForm({
   const scroll = useRef<ScrollView>(null);
   const headingRef = useRef<Text>(null);
   const shownIndex = useRef(index);
+  const shownAt = useRef(0);
   useEffect(() => {
     if (shownIndex.current === index) return;
     shownIndex.current = index;
+    shownAt.current = Date.now();
     scroll.current?.scrollTo({ y: 0, animated: false });
     if (headingRef.current) AccessibilityInfo.sendAccessibilityEvent(headingRef.current, 'focus');
   }, [index]);
@@ -179,14 +188,15 @@ function SurveyForm({
     inFlight.current = false;
     setSending(false);
     // Ble svarene ikke lagret, står de igjen, og skjermen sier hvorfor.
-    if (result.ok) onSaved();
+    if (result.ok) onSaved(result.alreadyAnswered);
     else showError(describeSurveySendFailure(result.reason));
   };
 
   const forward = () => {
     if (question.required && answer === undefined) showError(SURVEY_TEXT.errors.required);
-    else if (isLast) void send();
-    else {
+    else if (isLast) {
+      if (Date.now() - shownAt.current >= SURVEY_SEND_AFTER_MS) void send();
+    } else {
       setError(null);
       setIndex(index + 1);
     }
@@ -228,7 +238,7 @@ function SurveyForm({
         </>
       ) : null}
 
-      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <View style={[styles.card, narrow ? styles.cardNarrow : null, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text
           ref={headingRef}
           style={[styles.question, { color: colors.text }]}
@@ -259,7 +269,14 @@ function SurveyForm({
             />
           ) : (
             <>
-              <SurveyTiles key={question.key} question={question} label={heading} value={answer} onChange={setAnswer} />
+              <SurveyTiles
+                key={question.key}
+                question={question}
+                label={heading}
+                value={answer}
+                narrow={narrow}
+                onChange={setAnswer}
+              />
               {!question.required && answer !== undefined ? (
                 <Tap
                   accessibilityRole="button"
@@ -335,10 +352,19 @@ function SurveyForm({
 }
 
 /** Kvitteringen, eller beskjeden om at fristen er ute. */
-function SurveyDone({ survey, onLeague }: { survey: LeagueSurveyPage; onLeague: () => void }) {
+function SurveyDone({
+  survey,
+  already,
+  onLeague,
+}: {
+  survey: LeagueSurveyPage;
+  already: boolean;
+  onLeague: () => void;
+}) {
   const { colors, ui } = useTheme();
   const bottom = useBottomInsetUnlessKeyboard();
   const answered = survey.state === 'answered';
+  const receipt = already ? SURVEY_TEXT.receipt.already : SURVEY_TEXT.receipt.body;
   return (
     <ScrollView
       {...KEYBOARD_SCROLL_PROPS}
@@ -351,7 +377,7 @@ function SurveyDone({ survey, onLeague }: { survey: LeagueSurveyPage; onLeague: 
           {answered ? SURVEY_TEXT.receipt.title : SURVEY_TEXT.closed.title}
         </Text>
         <Text style={[styles.doneBody, { color: colors.muted }]}>
-          {answered ? SURVEY_TEXT.receipt.body : surveyClosedBody(survey.closesAt)}
+          {answered ? receipt : surveyClosedBody(survey.closesAt)}
         </Text>
         <Tap accessibilityRole="button" onPress={onLeague} style={[ui.button, styles.toLeague]} testID="survey-to-league">
           <Text style={ui.buttonText}>{SURVEY_TEXT.toLeague}</Text>
@@ -373,6 +399,9 @@ function Heading({ title, subtitle }: { title: string; subtitle: string }) {
   );
 }
 
+/** Smalere enn dette får kortet og de seks rutene mindre luft, så hver rute er minst 44 pt bred. */
+const NARROW = 390;
+
 // Linjeboksen har egne marger (`theme.ts`); tegningens luft legges oppå.
 const SUBTITLE = interLine(14, 20, { multiline: true });
 const REQUIRED = interLine(13, 19.5);
@@ -381,8 +410,9 @@ const DONE_BODY = interLine(15, 22.5, { multiline: true });
 
 const styles = StyleSheet.create({
   scroll: { flexGrow: 1, paddingTop: 8, paddingHorizontal: 20 },
-  progress: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, marginBottom: 8 },
-  progressText: { ...interLine(13, 19.5), fontFamily: FONTS.sansMedium, fontVariant: ['tabular-nums'] },
+  // Med stor tekst står de to under hverandre.
+  progress: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12, marginBottom: 8 },
+  progressText: { ...interLine(13, 19.5), flexShrink: 1, fontFamily: FONTS.sansMedium, fontVariant: ['tabular-nums'] },
   track: { height: 4, borderRadius: 4, marginBottom: 24 },
   bar: { height: 4, borderRadius: 4 },
   // -.02em i tegningen: med den står tittelen på én linje.
@@ -391,6 +421,7 @@ const styles = StyleSheet.create({
   privacy: { borderRadius: 12, borderWidth: 1, paddingVertical: 12, paddingHorizontal: 16, marginVertical: 20 },
   privacyText: { ...interLine(14, 20, { multiline: true }), fontFamily: FONTS.sansMedium },
   card: { borderRadius: 16, borderWidth: 1, padding: 20 },
+  cardNarrow: { paddingHorizontal: 16 },
   question: { ...interLine(15, 21, { multiline: true }), fontFamily: FONTS.sansSemiBold },
   required: { ...REQUIRED, fontFamily: FONTS.sans, marginTop: 2 + REQUIRED.marginTop },
   answer: { marginTop: 12 },

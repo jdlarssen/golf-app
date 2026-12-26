@@ -53,17 +53,25 @@ const press = (id: string) => fireEvent.press(screen.getByTestId(id));
 const at = (n: number) => expect(screen.getByTestId('survey-progress')).toHaveTextContent(`Spørsmål ${n} av ${TOTAL}`);
 const goBack = () => act(async () => ref.goBack());
 
+/** Klokka skjermen leser. `later()`: spilleren har rukket å se spørsmålet. */
+let skew = 0;
+const now = Date.now;
+const later = () => (skew += 2000);
+
 /** Svarer 4 på det første og går til det siste. */
 async function toTheLast() {
   await press('survey-option-4');
   for (let n = 2; n <= TOTAL; n += 1) await press('survey-forward');
   at(TOTAL);
+  later();
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
+  skew = 0;
+  jest.spyOn(Date, 'now').mockImplementation(() => now() + skew);
   fetchLeagueSurvey.mockResolvedValue(page('open'));
-  sendLeagueSurvey.mockResolvedValue({ ok: true });
+  sendLeagueSurvey.mockResolvedValue({ ok: true, alreadyAnswered: false });
 });
 
 describe('skjemaet', () => {
@@ -104,6 +112,7 @@ describe('skjemaet', () => {
     await press('survey-option-not_done');
     for (let n = 6; n <= TOTAL; n += 1) await press('survey-forward');
     at(TOTAL);
+    later();
     expect(screen.getByText('Under 1 min igjen')).toBeTruthy();
     expect(screen.getByText('Du kan ikke endre svarene etter at du har sendt dem.')).toBeTruthy();
     await press('survey-option-ios');
@@ -120,6 +129,7 @@ describe('skjemaet', () => {
     });
     expect(screen.getByTestId('survey-receipt')).toBeTruthy();
     expect(screen.getByText('Takk for svarene!')).toBeTruthy();
+    expect(screen.getByText('De er lagret uten navnet ditt.')).toBeTruthy();
     await press('survey-to-league');
     expect(stack()).toEqual(['Home', 'League']);
   });
@@ -166,13 +176,41 @@ describe('tilbake', () => {
 });
 
 describe('innsendingen', () => {
-  it('uten nett står svarene, og et nytt trykk sender dem', async () => {
-    sendLeagueSurvey.mockResolvedValueOnce({ ok: false, reason: 'offline' });
+  it('to raske trykk på spørsmål 11 viser spørsmål 12 og sender ingenting', async () => {
+    await open();
+    await press('survey-option-4');
+    for (let n = 2; n < TOTAL; n += 1) await press('survey-forward');
+    at(TOTAL - 1);
+    await press('survey-forward');
+    await press('survey-forward');
+    at(TOTAL);
+    expect(sendLeagueSurvey).not.toHaveBeenCalled();
+    later();
+    await press('survey-forward');
+    expect(sendLeagueSurvey).toHaveBeenCalledTimes(1);
+  });
+
+  it('gjelder et tidligere svar, sier kvitteringen det, og ikke at disse er lagret', async () => {
+    sendLeagueSurvey.mockResolvedValueOnce({ ok: true, alreadyAnswered: true });
+    await open();
+    await toTheLast();
+    await press('survey-forward');
+    expect(screen.getByTestId('survey-receipt')).toBeTruthy();
+    expect(screen.getByText('Du har alt svart. Det er de første svarene dine som gjelder.')).toBeTruthy();
+    expect(screen.queryByText('De er lagret uten navnet ditt.')).toBeNull();
+  });
+
+  it.each([
+    ['offline', 'Vi fikk ikke bekreftet at svarene ble lagret. Prøv igjen.'],
+    ['network', 'Vi fikk ikke bekreftet at svarene ble lagret. Prøv igjen.'],
+    ['unauthorized', 'Svarene ble ikke lagret. Prøv igjen. Hjelper det ikke, må du logge inn og svare på nytt.'],
+  ] as const)('%s: svarene står, og et nytt trykk sender dem', async (reason, text) => {
+    sendLeagueSurvey.mockResolvedValueOnce({ ok: false, reason });
     await open();
     await toTheLast();
     await press('survey-option-web');
     await press('survey-forward');
-    expect(screen.getByTestId('survey-error')).toHaveTextContent('Svarene ble ikke lagret. Prøv igjen.');
+    expect(screen.getByTestId('survey-error')).toHaveTextContent(text);
     expect(screen.getByTestId('survey-option-web')).toBeChecked();
 
     await press('survey-forward');
@@ -193,7 +231,7 @@ describe('innsendingen', () => {
     expect(screen.getByTestId('survey-forward')).toHaveTextContent('Sender');
     await goBack();
     at(TOTAL);
-    await act(async () => finish({ ok: true }));
+    await act(async () => finish({ ok: true, alreadyAnswered: false }));
     expect(screen.getByTestId('survey-receipt')).toBeTruthy();
   });
 
