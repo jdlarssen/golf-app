@@ -170,6 +170,8 @@ export type AppTeamPageGame = {
   signupsClosed: boolean;
   /** The round has started or finished (`status !== 'scheduled'`). */
   started: boolean;
+  /** #3174: closed because the round belongs to a cup. Optional: an older server sends none. */
+  inCup?: boolean;
   /**
    * #2840: players per team, the captain included (`resolveTeamSize`), so the
    * app can show the free seats. Null when the format has no team size.

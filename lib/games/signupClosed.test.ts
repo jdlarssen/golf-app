@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSignupClosed, signupClosure } from './signupClosed';
+import { isSignupClosed, outsideCups, signupClosure } from './signupClosed';
 
 const NOW = new Date('2026-10-02T16:00:00Z');
 const HOUR = 60 * 60 * 1000;
@@ -51,6 +51,25 @@ describe('isSignupClosed / signupClosure (#2482)', () => {
   it('missing fields (an older reader) count as not set', () => {
     expect(isSignupClosed({}, NOW)).toBe(false);
     expect(isSignupClosed({ signups_closed_at: iso(-HOUR) }, NOW)).toBe(true);
+  });
+
+  // #3174: the players of a cup are set in the cup.
+  it.each([
+    ['a cup match', { tournament_id: 'cup' }, 'cup'],
+    ["a group's scorecard, also in a deleted cup", { tournament_id: null, is_round_card: true }, 'cup'],
+    ['a match on another round, also in a deleted cup', { tournament_id: null, source_game_id: 'card' }, 'cup'],
+    ['a cup match closed by hand', { tournament_id: 'cup', signups_closed_at: iso(-HOUR) }, 'cup'],
+    ['an ordinary round', { tournament_id: null, is_round_card: false, source_game_id: null }, undefined],
+  ])('%s: closed by %3$s', (_what, game, reason) => {
+    expect(signupClosure(game, NOW)?.reason).toBe(reason);
+    expect(isSignupClosed(game, NOW)).toBe(reason !== undefined);
+  });
+
+  it('outsideCups asks for all three in the query', () => {
+    const asked: unknown[][] = [];
+    const query = { is: (...args: unknown[]) => (asked.push(args), query) };
+    outsideCups(query);
+    expect(asked).toEqual([['tournament_id', null], ['source_game_id', null], ['is_round_card', false]]);
   });
 
   it('defaults to the current clock', () => {

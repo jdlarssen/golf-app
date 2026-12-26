@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { buildSupabaseMock, type QueryResult } from '@/tests/serverActionMocks';
+import { PåmeldingerClient } from './PåmeldingerClient';
 import { SignupCapacity } from './SignupCapacity';
 
 /**
@@ -24,6 +25,10 @@ vi.mock('@/lib/supabase/server', () => ({
 }));
 vi.mock('@/lib/supabase/admin', () => ({
   getAdminClient: () => adminMock,
+}));
+vi.mock('@/lib/games/getRegistrationSeats', () => ({
+  getRegistrationSeats: async (games: { id: string }[]) =>
+    new Map(games.map((g) => [g.id, { kind: 'capped', held: 0, cap: 4, waitlist: 0 }])),
 }));
 vi.mock('@/lib/admin/auth', () => ({
   requireAdminOrCreator: async () => ({ userId: 'admin-1', isAdmin: true }),
@@ -155,5 +160,23 @@ describe('PåmeldingerPage', () => {
     const capacity = findElement(tree, SignupCapacity);
     expect(capacity).not.toBeNull();
     expect((capacity!.props as { capacity: { taken: number } }).capacity.taken).toBe(2);
+  });
+
+  // #3174: the players are set in the cup, so nobody moves up from the list and
+  // the signup can not be opened or closed.
+  it.each([
+    ['en runde i en cup', { tournament_id: 'cup', is_round_card: true }, 'cup', false, false],
+    ['en vanlig runde', {}, 'open', true, true],
+  ])('%s: status, venteliste og «Godkjenn»', async (_what, links, state, hasWaitlist, canApprove) => {
+    serverMock = buildSupabaseMock([
+      { data: { ...GAME, registration_mode: 'open', waitlist_enabled: true, ...links }, error: null },
+    ]);
+    adminMock = adminReads({ data: [], error: null }, { data: [], error: null });
+    const tree = await renderPage();
+    const capacity = findElement(tree, SignupCapacity)!.props as { state: string; waitlist: number | null };
+    expect(capacity.state).toBe(state);
+    expect(capacity.waitlist !== null).toBe(hasWaitlist);
+    expect((findElement(tree, PåmeldingerClient)!.props as { canApprove: boolean }).canApprove).toBe(canApprove);
+    expect(serverMock.__fromCalls.find((c) => c.method === 'select')!.args[0]).toMatch(/tournament_id, is_round_card, source_game_id/);
   });
 });
