@@ -6,7 +6,12 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikkene heises over importene og må bruke require */
 import { renderHook, waitFor } from '@testing-library/react-native';
 import { Alert, AppState, Linking, type AlertButton, type AlertOptions } from 'react-native';
-import { APP_STORE_URL, GOOGLE_PLAY_MARKET_URL, GOOGLE_PLAY_URL } from '@/lib/app/storeLinks';
+import {
+  APP_STORE_URL,
+  GOOGLE_PLAY_MARKET_URL,
+  GOOGLE_PLAY_URL,
+  TESTFLIGHT_APP_URL,
+} from '@/lib/app/storeLinks';
 import { fetchMinVersionBody } from '../data/updateCheck';
 import { addForegroundListener } from '../data/syncTriggers';
 import { fireForeground, foregroundListenerCount } from '../test/syncTriggersMock';
@@ -65,15 +70,18 @@ describe('useUpdateGuard', () => {
     expect(options).toEqual({ cancelable: false, onDismiss: expect.any(Function) });
   });
 
-  it('åpner App Store på iOS', async () => {
+  it('åpner TestFlight på iOS, og App Store hvis TestFlight ikke finnes', async () => {
     build('ios', 5);
     (fetchMinVersionBody as jest.Mock).mockResolvedValue(OLD);
+    openUrl.mockRejectedValueOnce(new Error('ingen handler'));
     await renderHook(() => useUpdateGuard(true));
     await waitFor(() => expect(alertSpy).toHaveBeenCalled());
 
     pressedButton().onPress?.();
 
-    await waitFor(() => expect(openUrl).toHaveBeenCalledWith(APP_STORE_URL));
+    await waitFor(() => expect(openUrl).toHaveBeenCalledTimes(2));
+    expect(openUrl).toHaveBeenNthCalledWith(1, TESTFLIGHT_APP_URL);
+    expect(openUrl).toHaveBeenNthCalledWith(2, APP_STORE_URL);
   });
 
   it('åpner Play-appen på Android, og nettsiden hvis market:// ikke finnes', async () => {

@@ -14,6 +14,14 @@ const round = StyleSheet.create({ pill: { width: 40, height: 44, borderRadius: 2
 const list = [square, { backgroundColor: '#FFFFFF' }];
 const fromState = ({ pressed }: { pressed: boolean }): ViewStyle => (pressed ? { width: 41 } : { width: 40 });
 
+/** Alle fire sidene med samme bredde. */
+const sides = (width: number): ViewStyle => ({
+  borderTopWidth: width,
+  borderRightWidth: width,
+  borderBottomWidth: width,
+  borderLeftWidth: width,
+});
+
 let platform: jest.ReplaceProperty<typeof Platform.OS> | undefined;
 afterEach(() => platform?.restore());
 
@@ -65,7 +73,7 @@ describe('Tap i ro', () => {
   it('klipper bare runde hjørner, og bare på Android', async () => {
     platform = jest.replaceProperty(Platform, 'OS', 'android');
     await tap({ style: round });
-    expect(styleOf()).toEqual([round, { overflow: 'hidden' }]);
+    expect(styleOf()).toEqual([round, { overflow: 'hidden' }, sides(0)]);
   });
 
   it('lar en knapp som setter overflow selv, beholde den på Android', async () => {
@@ -74,6 +82,50 @@ describe('Tap i ro', () => {
     await tap({ style: own });
     expect(styleOf()).toBe(own);
   });
+});
+
+// Android glemmer aldri en kant som forsvinner fra stilen: bredden blir NaN, og
+// klippingen skjuler alt inni knappen. Derfor står alle fire sidene alltid der.
+describe('Tap med runde hjørner har en bredde på alle fire kantene på Android', () => {
+  beforeEach(() => {
+    platform = jest.replaceProperty(Platform, 'OS', 'android');
+  });
+
+  it.each<[string, ViewStyle, ViewStyle]>([
+    ['ingen kant', {}, sides(0)],
+    ['kant rundt', { borderWidth: 2 }, { borderWidth: 2, ...sides(2) }],
+    ['bare bunnen', { borderBottomWidth: 1 }, { ...sides(0), borderBottomWidth: 1 }],
+    [
+      'ulik bredde på hver side',
+      { borderTopWidth: 1, borderRightWidth: 2, borderBottomWidth: 3, borderLeftWidth: 4 },
+      { borderTopWidth: 1, borderRightWidth: 2, borderBottomWidth: 3, borderLeftWidth: 4 },
+    ],
+    ['kant rundt, uten topp', { borderWidth: 2, borderTopWidth: 0 }, { borderWidth: 2, ...sides(2), borderTopWidth: 0 }],
+  ])('%s', async (_name, border, expected) => {
+    await tap({ style: [round, border] });
+    expect(StyleSheet.flatten(styleOf())).toEqual({ ...round, ...expected, overflow: 'hidden' });
+  });
+
+  it('setter kanten til 0 når knappen mister den', async () => {
+    const view = await render(<Tap testID="tap" style={[round, { borderWidth: 2 }]} />);
+    await view.rerender(<Tap testID="tap" style={[round, null]} />);
+    expect(StyleSheet.flatten(styleOf())).toMatchObject(sides(0));
+  });
+
+  it('setter bunnstreken til 0 når en rett rad med strek får runde hjørner', async () => {
+    const view = await render(<Tap testID="tap" style={[square, { borderBottomWidth: 1 }]} />);
+    await view.rerender(<Tap testID="tap" style={[square, { borderRadius: 12 }]} />);
+    expect(StyleSheet.flatten(styleOf())).toMatchObject({ overflow: 'hidden', ...sides(0) });
+  });
+});
+
+it('rører ikke kantene på iOS', async () => {
+  const bordered = [round, { borderWidth: 2 }];
+  const view = await render(<Tap testID="tap" style={bordered} />);
+  expect(styleOf()).toBe(bordered);
+  const plain = [round, null];
+  await view.rerender(<Tap testID="tap" style={plain} />);
+  expect(styleOf()).toBe(plain);
 });
 
 describe('Tap trykket inn', () => {

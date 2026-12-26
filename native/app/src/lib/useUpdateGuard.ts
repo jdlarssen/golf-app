@@ -16,19 +16,13 @@
 //    åpner det på nytt.
 import { useEffect } from 'react';
 import { Alert, AppState } from 'react-native';
-import { APP_STORE_URL, GOOGLE_PLAY_MARKET_URL, GOOGLE_PLAY_URL } from '@/lib/app/storeLinks';
+import { NEW_VERSION_LINKS } from '@/lib/app/storeLinks';
 import { fetchMinVersionBody } from '../data/updateCheck';
 import { addForegroundListener } from '../data/syncTriggers';
 import { readAppBuild } from './appBuild';
 import { openFirstLink } from './openFirstLink';
-import { createUpdateCheck, type StorePlatform } from './updateGuard';
+import { createUpdateCheck } from './updateGuard';
 import { UPDATE_GUARD_TEXT } from './updateGuardCopy';
-
-/** Butikklenkene i prøverekkefølge: appen først, nettsiden som reserve. */
-const STORE_LINKS: Record<StorePlatform, string[]> = {
-  ios: [APP_STORE_URL],
-  android: [GOOGLE_PLAY_MARKET_URL, GOOGLE_PLAY_URL],
-};
 
 export function useUpdateGuard(enabled: boolean): void {
   useEffect(() => {
@@ -54,7 +48,7 @@ export function useUpdateGuard(enabled: boolean): void {
             onPress: () => {
               dialogOpen = false;
               // Åpnet ingen av lenkene seg, er spilleren like langt: vis dialogen igjen.
-              void openFirstLink(STORE_LINKS[platform]).then((opened) => {
+              void openFirstLink(NEW_VERSION_LINKS[platform]).then((opened) => {
                 if (!opened) void run();
               });
             },

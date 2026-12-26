@@ -416,5 +416,6 @@ const styles = StyleSheet.create({
   // Tegningen (`Profil-qr-lys/-natt`): krem flate med radius 10. Den stille
   // sonen er 4 moduler (4,8 pt), så hjørnene klipper bare krem, aldri koden
   // (rundturtesten i `lib/qrMatrix.test.ts` klipper likt).
-  qrFlat: { width: RING, height: RING, borderRadius: 10, overflow: 'hidden' },
+  // 0, not left out: it takes over the view of the ring, which has a border (see `androidClip`).
+  qrFlat: { width: RING, height: RING, borderRadius: 10, borderWidth: 0, overflow: 'hidden' },
 });
