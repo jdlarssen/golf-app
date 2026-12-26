@@ -46,9 +46,15 @@ describe('placementRows', () => {
     expect(figures((n) => String(n).replace('.', ','))).toEqual(['7,5', '−0,5']);
   });
 
-  it('a skins round nobody won has no gold', () => {
+  // #3209: the board shows «–» for all four then.
+  it('nobody has a place when nobody won', () => {
+    const rows = placementRows(model({ podium: ['A', 'B', 'C', 'D'].map((name) => row(1, name, 0)) }), false);
+    expect(rows.map((r) => r.rank)).toEqual([null, null, null, null]);
+  });
+
+  it('a skins round nobody won has no gold, and keeps the places', () => {
     const rows = placementRows(model({ band: 'skins', podium: [row(1, 'A', 0), row(1, 'B', 0)], winners: [] }), false);
-    expect(rows.every((r) => !r.winner)).toBe(true);
+    expect(rows.map((r) => [r.rank, r.winner])).toEqual([[1, false], [1, false]]);
   });
 
   it('a league flight of four lists everyone, with no medallion and no gold (#2850)', () => {

@@ -18,6 +18,7 @@ import { buildModeResultForGame } from '@/lib/scoring/buildModeResultForGame';
 import type { SoloStrokeplayResult } from '@/lib/scoring/modes/types';
 import type { MiniCupResult } from '@/lib/scoring/modes/miniCup';
 import { knockoutBall, miniCupRound } from '@/lib/games/__fixtures__/miniCupRound';
+import { MIXED_ROUND_SETUP, mixedRoundResult } from '@/lib/games/__fixtures__/mixedRound';
 
 vi.mock('@/lib/auth/userId', () => ({ getProxyVerifiedUserId: vi.fn() }));
 vi.mock('@/lib/games/getGameWithPlayers', () => ({ getGameWithPlayers: vi.fn() }));
@@ -69,10 +70,10 @@ function mockGame(overrides: Record<string, unknown> = {}, players = ANNA_AND_BJ
   } as any);
 }
 
-function callRoute(query = '') {
+function callRoute(query = '', locale = 'no') {
   return GET(
-    new Request(`https://tornygolf.no/no/games/${GAME_ID}/leaderboard/share-image${query}`),
-    { params: Promise.resolve({ locale: 'no', id: GAME_ID }) },
+    new Request(`https://tornygolf.no/${locale}/games/${GAME_ID}/leaderboard/share-image${query}`),
+    { params: Promise.resolve({ locale, id: GAME_ID }) },
   );
 }
 
@@ -207,7 +208,7 @@ describe('share-image route gate (#2312)', () => {
   });
 
   // #3199: an all square final has a winner, but nobody wins «AS».
-  describe('a minicup', () => {
+  describe('a round of four', () => {
     /** The card's words: the text of every leaf, the headline's lines and the names on the rows. */
     const words = (node: unknown): string[] => {
       if (typeof node === 'string') return [node];
@@ -216,8 +217,8 @@ describe('share-image route gate (#2312)', () => {
       const { props } = node as { props?: Record<string, unknown> };
       if (!props) return [];
       const lines = props.lines as { text: string }[][] | undefined;
-      const row = props.row as { name: string } | undefined;
-      return [...(row ? [row.name] : []), ...(lines ?? []).map((line) => line.map((w) => w.text).join(' ')), ...words(props.children)];
+      const row = props.row as { name: string; figure: string | null } | undefined;
+      return [...(row ? [row.name, row.figure ?? ''] : []), ...(lines ?? []).map((line) => line.map((w) => w.text).join(' ')), ...words(props.children)];
     };
     const wordsFor = async (result: MiniCupResult, name = 'Minicupen') => {
       vi.mocked(getProxyVerifiedUserId).mockResolvedValue('user-a');
@@ -249,6 +250,23 @@ describe('share-image route gate (#2312)', () => {
       expect(text).toEqual(expect.arrayContaining(['Anna vant', 'sluttspillet']));
       expect(text).toEqual(expect.arrayContaining(['Anna L.', 'Cato M.', 'Dina V.', 'Bjørn A.']));
       expect(text.join(' ')).not.toMatch(/\bAS\b|1up/);
+    });
+
+    // #3209: half points in the rows. The test setup's `t` is Norwegian for every locale.
+    it.each([
+      ['no', '7,5', '2,5'],
+      ['en', '7.5', '2.5'],
+    ])('lists all four in Byttelag with half points written as in %s', async (locale, first, last) => {
+      vi.mocked(getProxyVerifiedUserId).mockResolvedValue('user-a');
+      mockGame({ name: 'Lørdagsrunden', game_mode: 'mixed_round', mode_config: MIXED_ROUND_SETUP }, [
+        ['a', 'Anna Lie'],
+        ['b', 'Bjørn Aas'],
+        ['c', 'Cato Moe'],
+        ['d', 'Dina Vik'],
+      ]);
+      vi.mocked(buildModeResultForGame).mockResolvedValue(mixedRoundResult());
+      await callRoute('', locale);
+      expect(words(rendered.element)).toEqual(expect.arrayContaining(['Anna L.', first, 'Cato M.', '5', 'Dina V.', 'Bjørn A.', last]));
     });
   });
 
