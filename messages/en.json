@@ -2800,6 +2800,16 @@
         "flight_bound_to_team": "Your team is your flight — it cannot be changed."
       }
     },
+    "missingChoices": {
+      "wolfNamed": "{name} has not made the Wolf choice on hole {holes}. The hole gives no points.",
+      "wolf": "{count, plural, one {Hole {holes} has} other {Holes {holes} have}} no Wolf choice. {count, plural, one {The hole gives} other {The holes give}} no points.",
+      "bingo": "{count, plural, one {Hole {holes} has} other {Holes {holes} have}} no bingo, bango or bongo. {count, plural, one {The hole gives} other {The holes give}} no points.",
+      "askTitle": "Submit the scorecard?",
+      "undo": "Only the organiser can undo this.",
+      "goToHole": "Go to hole {hole}",
+      "deliverAnyway": "Submit anyway",
+      "close": "Close"
+    },
     "submit": {
       "kicker": "Submit scorecard",
       "kickerSolo": "Submit your scorecard",

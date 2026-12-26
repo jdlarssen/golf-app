@@ -277,4 +277,93 @@ describe('SubmitForm', () => {
     expect(row.className).not.toMatch(/transition/);
     expect(row.querySelector('span[aria-hidden]')!.className).not.toMatch(/transition/);
   });
+
+  // Wolf and Bingo Bango Bongo: a hole without the choice the points come from.
+  // One sheet asks about both kinds, and it never stops the delivery.
+  it('spør i ett ark når et valg mangler: «Gå til hull 5» og «Lever likevel»', async () => {
+    setQueue([]);
+    refresh.mockReset();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const submitAction = vi.fn();
+    const line = 'Hull 5 mangler Wolf-valget til Kari. Hullet gir ingen poeng.';
+    render(
+      <SubmitForm
+        submitAction={submitAction}
+        missingHoles={2}
+        missingChoices={{ text: line, gameId: 'g1', firstHole: 5 }}
+        blockingGameIds={['g1']}
+      />,
+    );
+    const deliver = () => fireEvent.click(screen.getByTestId('submit-scorecard'));
+
+    deliver();
+    expect(screen.getByRole('dialog', { name: 'Levere scorekortet?' })).toBeInTheDocument();
+    expect([...screen.getByTestId('missing-choices-ask').children].map((p) => p.textContent)).toEqual([
+      '2 hull mangler og blir lagret som ikke spilt.',
+      line,
+      'Dette kan bare angres av arrangøren.',
+    ]);
+    // The text is from when the page was built. It is read again as the sheet opens.
+    expect(refresh).toHaveBeenCalledTimes(1);
+    const toHole = screen.getByRole('link', { name: 'Gå til hull 5' });
+    expect(toHole).toHaveAttribute('href', '/games/g1/holes/5');
+    fireEvent.click(toHole);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(submitAction).not.toHaveBeenCalled();
+
+    // The cross takes it back; the next tap asks again.
+    deliver();
+    fireEvent.click(screen.getByRole('button', { name: 'Lukk' }));
+    expect(submitAction).not.toHaveBeenCalled();
+    deliver();
+    // The second half of a double tap on «Lever» may land here.
+    clock.mockReturnValue(1_000_399);
+    await act(async () => fireEvent.click(screen.getByText('Lever likevel')));
+    expect(submitAction).not.toHaveBeenCalled();
+    clock.mockReturnValue(1_000_400);
+    await act(async () => fireEvent.click(screen.getByText('Lever likevel')));
+    expect(submitAction).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // Not two boxes after each other.
+    expect(confirm).not.toHaveBeenCalled();
+    confirm.mockRestore();
+    clock.mockRestore();
+  });
+
+  // A refresh that fails loads the whole page, and the offline page takes over.
+  it.each([
+    [false, 0],
+    [true, 2],
+  ])('arket blir stående uten nett: siden leses bare på nytt med nett (%s)', (online, reads) => {
+    setQueue([]);
+    refresh.mockReset();
+    const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online);
+    render(
+      <SubmitForm
+        submitAction={vi.fn()}
+        missingHoles={0}
+        missingChoices={{ text: 'x', gameId: 'g1', firstHole: 5 }}
+        blockingGameIds={['g1']}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('submit-scorecard'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Lukk' }));
+    expect(refresh).toHaveBeenCalledTimes(reads);
+    network.mockRestore();
+  });
+
+  it('arket lukker seg når valget er gjort imens, og åpner seg ikke av seg selv', () => {
+    setQueue([]);
+    const props = { submitAction: vi.fn(), missingHoles: 0, blockingGameIds: ['g1'] };
+    const lacks = { text: 'Hull 5 mangler Wolf-valget til Kari.', gameId: 'g1', firstHole: 5 };
+    const { rerender } = render(<SubmitForm {...props} missingChoices={lacks} />);
+    fireEvent.click(screen.getByTestId('submit-scorecard'));
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription(/Hull 5 mangler Wolf-valget til Kari\./);
+    rerender(<SubmitForm {...props} missingChoices={null} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    rerender(<SubmitForm {...props} missingChoices={lacks} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });

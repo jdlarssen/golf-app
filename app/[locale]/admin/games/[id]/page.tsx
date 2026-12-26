@@ -1647,6 +1647,7 @@ async function PultBody({
         total={counts.total}
         requirePeerApproval={game.require_peer_approval}
         gameId={game.id}
+        gameMode={game.game_mode}
         lockGameIds={lockScopeGameIds(game)}
         endAction={endGame.bind(null, game.id)}
         sideTournament={{
