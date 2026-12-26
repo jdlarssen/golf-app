@@ -51,4 +51,12 @@ describe('a number another phone replaced, by age', () => {
     expect(groupConflicts(notices, null)).toMatchObject([{ gameId: 'g1', reason: 'locked', holes: [5, 7] }]);
     expect(groupConflicts(notices, 'g2')).toMatchObject([{ gameId: 'g1', reason: 'locked', holes: [5] }]);
   });
+
+  it('a cleared hole is no lost stroke outside the round. Inside it, and on a locked card, it is told', () => {
+    const cleared = conflict('g1', 7, { localStrokes: null });
+    expect(unreadLostIds([cleared])).toEqual([]);
+    expect(lostPerRound([], [cleared], 'me')).toEqual([]);
+    expect(groupConflicts([cleared], 'g1')).toMatchObject([{ reason: 'replaced', holes: [7] }]);
+    expect(unreadLostIds([{ ...cleared, locked: 'closed' }])).toHaveLength(1);
+  });
 });

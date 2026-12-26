@@ -10,8 +10,6 @@ export interface ConflictGroup {
   holes: number[];
   /** Ascending by hole. */
   records: ConflictRecord[];
-  /** The records to delete when the notice is dismissed. */
-  ids: string[];
 }
 
 function reasonOf({ teamDelivered, locked }: ConflictRecord): ConflictReason {
@@ -24,14 +22,19 @@ export function isRefusedByCard(conflict: ConflictRecord): boolean {
   return reasonOf(conflict) !== 'replaced';
 }
 
+/** The notice the player saw. A new loss on the hole since then is another one, and unread. */
+export function isSameNotice(seen: ConflictRecord, now: ConflictRecord | undefined): boolean {
+  return now?.localStrokes === seen.localStrokes && now.resolvedAt === seen.resolvedAt;
+}
+
 /** Outside its round, how long a replaced number is told: an update must not list every old round. */
 const REPLACED_DAYS = 30;
 
-/** The reason as told outside the rounds, where a replaced number is a lost number too. Null: too old. */
+/** The reason as told outside the rounds, where a replaced number is a lost number too. Null: too old, or no number. */
 function reasonOutside(conflict: ConflictRecord): ConflictReason | null {
   const reason = reasonOf(conflict);
   if (reason !== 'replaced') return reason;
-  return Date.now() - Date.parse(conflict.resolvedAt) < REPLACED_DAYS * 86_400_000 ? 'locked' : null;
+  return conflict.localStrokes != null && Date.now() - Date.parse(conflict.resolvedAt) < REPLACED_DAYS * 86_400_000 ? 'locked' : null;
 }
 
 /**
@@ -54,7 +57,6 @@ export function groupConflicts(conflicts: readonly ConflictRecord[], gameId: str
       reason,
       holes: [...new Set(records.map((r) => r.holeNumber))],
       records,
-      ids: records.map((r) => r.id),
     };
   });
 }

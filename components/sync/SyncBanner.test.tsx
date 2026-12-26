@@ -5,9 +5,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('dexie-react-hooks', () => ({ useLiveQuery: vi.fn() }));
 vi.mock('@/lib/sync/db', () => ({
   localDb: {
-    conflicts: { bulkDelete: vi.fn().mockResolvedValue(undefined) },
+    transaction: vi.fn((_mode: string, _table: unknown, run: () => Promise<unknown>) => run()),
+    conflicts: {
+      bulkGet: vi.fn(async (ids: string[]) => ids.map((id) => stored.conflicts.find((c) => c.id === id))),
+      bulkDelete: vi.fn().mockResolvedValue(undefined),
+    },
   },
 }));
+// The notices as they are when the player answers.
+const stored = vi.hoisted(() => ({ conflicts: [] as ConflictRecord[] }));
 // The reader's own id: a refusal is only «you can no longer score» on another player's card.
 // `undefined`: no network, and the access token has run out.
 const viewer = vi.hoisted(() => ({ id: 'me' as string | null | undefined }));
@@ -61,6 +67,7 @@ function mockDexieData(
   conflicts: ConflictRecord[] = [],
   scores: LocalScore[] = [],
 ) {
+  stored.conflicts = conflicts;
   let call = 0;
   vi.mocked(useLiveQuery).mockImplementation((_query, deps) =>
     deps && deps.length > 0 ? scores : call++ % 2 === 0 ? queue : conflicts,
@@ -336,14 +343,14 @@ describe('SyncBanner — konflikt-varsel', () => {
     resolvedAt: '2026-12-26T10:00:00.000Z', forOwnScore: false, ...over,
   });
 
-  it('byttet ut av en annen telefon: hvem, hullet og begge tallene', () => {
+  it('byttet ut av en annen telefon: hvem, hullet og begge tallene', async () => {
     const cleared = notice(7, { id: 'g1:me:7', userId: 'me', localStrokes: null, forOwnScore: true });
     mockDexieData([], [cleared, notice(5)]);
     render(<SyncBanner gameId="g1" people={PEOPLE} />);
     expect(screen.getByText('Ola, hull 5: du førte 6. Nå står det 4.')).toBeInTheDocument();
     expect(screen.getByText('Hull 7: du tømte hullet. Nå står det 4.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'OK' }));
-    expect(localDb.conflicts.bulkDelete).toHaveBeenCalledWith(['g1:ola:5', 'g1:me:7']);
+    await waitFor(() => expect(localDb.conflicts.bulkDelete).toHaveBeenCalledWith(['g1:ola:5', 'g1:me:7']));
   });
 
   it('kortet var låst: en liste per kort, og «Fjern varselet» spør først', async () => {
@@ -370,6 +377,17 @@ describe('SyncBanner — konflikt-varsel', () => {
     confirm.mockReturnValue(true);
     fireEvent.click(screen.getByTestId('lost-dismiss'));
     await waitFor(() => expect(localDb.conflicts.bulkDelete).toHaveBeenCalledWith(['g1:me:3', 'g1:ola:5', 'g1:ola:14']));
+  });
+
+  it('et nytt tap på hullet mens spørsmålet står, blir ikke fjernet', async () => {
+    mockDexieData([], [notice(5, { locked: 'closed' }), notice(7, { locked: 'closed' })]);
+    render(<SyncBanner gameId="g1" people={PEOPLE} />);
+    vi.spyOn(window, 'confirm').mockImplementation(() => {
+      stored.conflicts = [notice(5, { locked: 'closed', localStrokes: 7, serverStrokes: 3, resolvedAt: '2026-12-26T10:01:00.000Z' }), notice(7, { locked: 'closed' })];
+      return true;
+    });
+    fireEvent.click(screen.getByTestId('lost-dismiss'));
+    await waitFor(() => expect(localDb.conflicts.bulkDelete).toHaveBeenCalledWith(['g1:ola:7']));
   });
 
   it('et låst kort i en annen runde: antallet, med vei til runden', () => {

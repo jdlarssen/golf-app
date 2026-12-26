@@ -23,7 +23,7 @@ export function lostPerRound(
     const round = rounds.get(gameId) ?? { gameId, lost: 0, refused: 0 };
     rounds.set(gameId, { ...round, [kind]: round[kind] + count });
   };
-  for (const group of groupConflicts(conflicts, null)) add(group.gameId, 'lost', group.ids.length);
+  for (const group of groupConflicts(conflicts, null)) add(group.gameId, 'lost', group.records.length);
   const games = new Set(queue.map((item) => parseRowKey(item.scoreId)?.gameId ?? ''));
   for (const gameId of games) add(gameId, 'refused', refusedItems(queue, { gameId, viewerId }).length);
   return [...rounds.values()];

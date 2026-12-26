@@ -19,10 +19,11 @@ import { Tap } from '../Tap';
 import { isActiveForGame } from '../../../../../lib/sync/queueScope';
 import { summarizeQuarantine } from '../../../../../lib/sync/quarantineSummary';
 import { isLockedCardError } from '../../../../../lib/sync/classifyError';
-import { groupConflicts, lostCards } from '../../../../../lib/sync/conflictGroups';
+import { groupConflicts, isSameNotice, lostCards } from '../../../../../lib/sync/conflictGroups';
 import { refusedItems, refusedPlayers, type SyncPerson } from '../../../../../lib/sync/refusedStrokes';
 import {
   deleteConflict,
+  getConflict,
   getDb,
   listConflictsForGame,
   listQueue,
@@ -187,10 +188,12 @@ export function SyncBanner({
     else confirmDismiss(remove);
   };
 
-  const dismissConflicts = async (ids: string[]) => {
+  const dismissConflicts = async (seen: readonly ConflictRecord[]) => {
     try {
       await withTxn(async (txn) => {
-        for (const id of ids) await deleteConflict(txn, id);
+        for (const notice of seen) {
+          if (isSameNotice(notice, await getConflict(txn, notice.id))) await deleteConflict(txn, notice.id);
+        }
       });
     } catch {
       // Som over: varselet blir stående.
@@ -302,7 +305,7 @@ export function SyncBanner({
       {conflictGroups.map((group) => group.reason !== 'replaced' ? (
         <View key={`${group.gameId}:${group.reason}`} style={[styles.box, tone]} testID="lost-strokes">
           {group.gameId !== gameId ? (
-            <Text style={[styles.message, { color: colors.danger }]}>{quarantineOtherGameText(group.ids.length)}</Text>
+            <Text style={[styles.message, { color: colors.danger }]}>{quarantineOtherGameText(group.records.length)}</Text>
           ) : group.reason === 'locked' ? (
             <LostCards records={group.records} people={people} />
           ) : (
@@ -317,7 +320,7 @@ export function SyncBanner({
           <View style={styles.actions}>
             <Tap
               accessibilityRole="button"
-              onPress={() => confirmDismiss(() => void dismissConflicts(group.ids))}
+              onPress={() => confirmDismiss(() => void dismissConflicts(group.records))}
               style={actionStyle}
               testID="lost-dismiss"
             >
@@ -336,7 +339,7 @@ export function SyncBanner({
           </Text>
           <Tap
             accessibilityRole="button"
-            onPress={() => void dismissConflicts(group.ids)}
+            onPress={() => void dismissConflicts(group.records)}
             style={[styles.action, edge, { borderColor: colors.text }]}
             testID="conflict-dismiss"
           >
