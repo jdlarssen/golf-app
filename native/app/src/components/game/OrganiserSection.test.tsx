@@ -28,14 +28,16 @@
 import { Alert, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { BundlePlayer, GameBundle } from '../../data/gameBundle';
-import { reopenScorecard, setPlayerTeam, setPlayerTee, setPlayerTeeGender, withdrawPlayer } from '../../data/rosterActions';
-import { fetchCourseTees, type TeeOption } from '../../data/createGame';
+import { addPlayerToGame, reopenScorecard, setPlayerTeam, setPlayerTee, setPlayerTeeGender, withdrawPlayer } from '../../data/rosterActions';
+import { fetchCourseTees, fetchRosterCandidates, type TeeOption } from '../../data/createGame';
 import { PALETTES } from '../../theme';
 import { startRoundNow } from '../../data/startGame';
 import { withdrawSelf } from '../../data/withdrawSelf';
 import { inviteToGame } from '../../data/inviteToGame';
 import { REOPEN_SCORECARD } from '../../lib/rosterCopy';
 import source from '../../../../../messages/no.json';
+import { listQueue } from '../../data/db';
+import { addGuestRows, createGuest } from '../../data/guests';
 import { mockQueueState, queuedStroke, resetQueue } from '../../test/queueGateMock';
 import { OrganiserSection } from './OrganiserSection';
 
@@ -84,6 +86,7 @@ const mockFetchPayments = jest.fn(async () => ({
 jest.mock('../../data/payments', () => ({
   fetchPayments: (...args: unknown[]) => mockFetchPayments(...(args as [])),
 }));
+jest.mock('../../data/guests', () => ({ addGuestRows: jest.fn(), createGuest: jest.fn() }));
 jest.mock('../../data/inviteToGame', () => ({
   inviteToGame: jest.fn(async () => ({ ok: true, kind: 'sent' })),
 }));
@@ -1073,4 +1076,111 @@ describe('OrganiserSection — sammenfoldet spillerliste (#3097)', () => {
     expect(screen.getByTestId(`organiser-line-${MATE}`)).toHaveTextContent(/Dame/);
     expect(screen.getByTestId(`organiser-remove-${MATE}`)).toBeTruthy();
   });
+});
+
+describe('OrganiserSection — avslag fordi runden har skiftet status (#3199)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => {
+      buttons?.find((b) => b.style === 'destructive')?.onPress?.();
+    });
+  });
+  afterEach(() => {
+    resetQueue();
+    jest.restoreAllMocks();
+  });
+
+  const section = (status: string) => (
+    <OrganiserSection
+      bundle={bundle(status)}
+      userId={ME}
+      onChanged={jest.fn()}
+      onFinish={jest.fn()}
+      onOpenPayments={jest.fn()}
+    />
+  );
+  const notice = () => screen.queryByTestId('organiser-notice')?.props.children ?? null;
+  const CANDIDATE = { id: 'user-new', name: 'Ny Spiller', nickname: null } as never;
+
+  async function addRefused(reason: 'game-finished' | 'game-locked') {
+    jest.mocked(fetchRosterCandidates).mockResolvedValueOnce([CANDIDATE]);
+    jest.mocked(addPlayerToGame).mockResolvedValueOnce({ ok: false, reason });
+    const view = await render(section('scheduled'));
+    await fireEvent.press(screen.getByTestId('organiser-add-toggle'));
+    await fireEvent.press(await screen.findByTestId('organiser-candidate-user-new'));
+    await waitFor(() => expect(notice()).not.toBeNull());
+    return view;
+  }
+
+  it('«ferdig» står etter at runden er hentet på nytt, og er borte når den er gjenåpnet', async () => {
+    const view = await addRefused('game-finished');
+    await view.rerender(section('finished'));
+    expect(notice()).toBe('Spillet er ferdig. Du kan ikke endre spillerne.');
+    await view.rerender(section('active'));
+    expect(notice()).toBeNull();
+    await view.rerender(section('finished'));
+    expect(notice()).toBeNull();
+  });
+
+  it('«i gang» er borte når runden er ferdig', async () => {
+    const view = await addRefused('game-locked');
+    await view.rerender(section('active'));
+    expect(notice()).toBe('Spillet er i gang. Du kan ikke endre spillerne nå.');
+    await view.rerender(section('finished'));
+    expect(notice()).toBeNull();
+  });
+
+  it('et trekk i en ferdig runde, og arrangørens eget, gir en setning som står', async () => {
+    jest.mocked(withdrawPlayer).mockResolvedValueOnce({ ok: false, reason: 'not-active' });
+    const view = await render(section('active'));
+    await openLine(MATE);
+    await waitFor(() => expect(screen.getByTestId(`organiser-withdraw-${MATE}`)).toBeEnabled());
+    await fireEvent.press(screen.getByTestId(`organiser-withdraw-${MATE}`));
+    await waitFor(() => expect(notice()).not.toBeNull());
+    await view.rerender(section('finished'));
+    expect(notice()).toBe('Dette kan du ikke gjøre slik runden står nå.');
+
+    await view.rerender(section('active'));
+    expect(notice()).toBeNull();
+    jest.mocked(withdrawSelf).mockResolvedValueOnce({ ok: false, reason: 'game_locked' });
+    await waitFor(() => expect(screen.getByTestId('organiser-withdraw-self')).toBeEnabled());
+    await fireEvent.press(screen.getByTestId('organiser-withdraw-self'));
+    await waitFor(() => expect(notice()).not.toBeNull());
+    await view.rerender(section('finished'));
+    expect(notice()).toBe('Denne runden kan du ikke trekke deg fra nå.');
+  });
+
+  it.each(['active', 'finished'])('en gjest eller invitasjon som er for sen, sier hvorfor når runden er %s', async (status) => {
+    const LOCKED = 'Spillet er i gang eller ferdig. Du kan ikke endre spillerne nå.';
+    jest.mocked(createGuest).mockResolvedValueOnce({ ok: true, guest: { id: 'g1', tee: 'M' } } as never);
+    jest.mocked(addGuestRows).mockResolvedValueOnce({ ok: false, reason: 'game_locked' });
+    const view = await render(section('scheduled'));
+    await fireEvent.press(screen.getByTestId('organiser-add-toggle'));
+    await fireEvent.press(screen.getByTestId('organiser-guest-toggle'));
+    await fireEvent.changeText(screen.getByTestId('organiser-guest-form-name'), 'Hilde Moen');
+    await fireEvent.changeText(screen.getByTestId('organiser-guest-form-hcp'), '24');
+    await fireEvent.press(screen.getByTestId('organiser-guest-form-submit'));
+    await waitFor(() => expect(notice()).not.toBeNull());
+    await view.rerender(section(status));
+    expect(screen.queryByTestId('organiser-guest-form')).toBeNull();
+    expect(notice()).toBe(LOCKED);
+
+    await view.rerender(section('scheduled'));
+    expect(notice()).toBeNull();
+    jest.mocked(inviteToGame).mockResolvedValueOnce({ ok: false, reason: 'game_locked' });
+    await fireEvent.changeText(screen.getByTestId('organiser-invite-email'), 'ny@example.com');
+    await fireEvent.press(screen.getByTestId('organiser-invite-submit'));
+    await waitFor(() => expect(notice()).not.toBeNull());
+    await view.rerender(section(status));
+    expect(notice()).toBe(LOCKED);
+  });
+
+  it.each([['scheduled', 0], ['finished', 0], ['active', 1]] as const)(
+    'køen leses bare i en aktiv runde: %s',
+    async (status, least) => {
+      await render(section(status));
+      await act(async () => undefined);
+      expect(jest.mocked(listQueue).mock.calls.length > 0).toBe(least > 0);
+    },
+  );
 });

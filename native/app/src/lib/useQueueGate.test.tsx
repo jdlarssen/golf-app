@@ -69,6 +69,20 @@ describe('useQueueGate', () => {
     expect(isQueueBlocked(result.current.counts())).toBe(false);
   });
 
+  it('begynner å lese når skjermen får et kort å låse, uten nytt fokus (#3199)', async () => {
+    mockQueueState.strokes = [queuedStroke(`${GAME}:${ME}:3`)];
+    const { result, rerender } = await renderHook(({ ids }: { ids: string[] }) => useQueueGate(ids), {
+      initialProps: { ids: [] as string[] },
+    });
+    expect(result.current.counts()).toEqual({ strokes: 0, teeShots: 0 });
+    expect(drainQueue).not.toHaveBeenCalled();
+    expect(listQueue).not.toHaveBeenCalled();
+
+    await rerender({ ids: [GAME] });
+    await waitFor(() => expect(result.current.counts()).toEqual({ strokes: 1, teeShots: 0 }));
+    expect(drainQueue).toHaveBeenCalledTimes(1);
+  });
+
   it('snevrer inn til én kamp eller én spiller', async () => {
     mockQueueState.strokes = [queuedStroke(`${GAME}:${MATE}:3`), queuedStroke(`${MATCH}:${ME}:5`)];
     const { result } = await renderHook(() => useQueueGate([GAME, MATCH]));
