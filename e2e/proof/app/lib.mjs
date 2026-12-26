@@ -86,6 +86,17 @@ export function telefon(serial = 'emulator-5554', navn = '') {
     return true;
   };
 
+  /** Everything typed into the phone, so it can be taken out of the log. */
+  const typed = new Set();
+  /** The phone's whole log: the app, its JavaScript, crashes, and what the system did to the app (events). */
+  const keepLog = (file) => {
+    try {
+      let log = adb(['logcat', '-d', '-v', 'threadtime', '-b', 'main,system,crash,events'], { timeout: 60000 }).toString();
+      for (const text of typed) log = log.replaceAll(text, '<typed>');
+      writeFileSync(`${out}/${navn}telefon-${file}.txt`, log.replace(/eyJ[\w.-]+/g, '<token>').replace(/sb_(publishable|secret)_[\w-]+/g, '<key>'));
+    } catch (e) { console.log(`  ${e.message}`); }
+  };
+
   /**
    * The app went away by itself: that is a red point, never a retry in silence. What the phone says about
    * it is written out, and the app is opened again so the rest of the proof can still be read.
@@ -93,6 +104,7 @@ export function telefon(serial = 'emulator-5554', navn = '') {
   let gone = 0;
   const appIsGone = async () => {
     check('appen holder seg på skjermen', false, true);
+    keepLog('forsvant');
     try {
       const lines = shell('logcat -d -v time -s ActivityManager:I ActivityTaskManager:I Zygote:I DEBUG:V libc:F lowmemorykiller:I AndroidRuntime:E ReactNative:W').split('\n');
       for (const line of lines.filter((l) => / (DEBUG|libc|lowmemorykiller|AndroidRuntime|Zygote)/.test(l) || /[A-Z]\/(DEBUG|libc|lowmemorykiller|AndroidRuntime|Zygote)/.test(l) || l.includes(APP)).slice(-40)) console.log(`  telefonen: ${line.slice(0, 220)}`);
@@ -132,6 +144,7 @@ export function telefon(serial = 'emulator-5554', navn = '') {
     /** Letters, digits and @ . + - _ only: the line passes through two shells. */
     skriv: async (target, text) => {
       if (!/^[\w@.+-]+$/.test(text)) throw new Error('skriv() takes letters, digits and @ . + - _ only');
+      typed.add(text);
       await phone.trykk(target);
       await wait(500);
       shell(`input text '${text}'`);
@@ -155,6 +168,7 @@ export function telefon(serial = 'emulator-5554', navn = '') {
       // `localhost` is the cable (adb reverse), so Metro answers also when the phone has no network.
       const prefs = '<map><string name="debug_http_host">localhost:8081</string><boolean name="js_dev_mode_debug" value="false" /><boolean name="js_minify_debug" value="false" /></map>';
       adb(['reverse', 'tcp:8081', 'tcp:8081']);
+      try { adb(['logcat', '-G', '16M']); } catch { console.log('  loggen på telefonen er like stor som før'); }
       shell(`pm clear ${APP}`);
       shell(`run-as ${APP} mkdir -p shared_prefs`);
       adb(['shell', `run-as ${APP} sh -c 'cat > shared_prefs/${APP}_preferences.xml'`], { input: prefs, stdio: ['pipe', 'pipe', 'pipe'] });
@@ -236,6 +250,7 @@ export function telefon(serial = 'emulator-5554', navn = '') {
 
     /** The last picture and every word on the screen, for whoever reads a red proof. */
     siste: () => {
+      keepLog('siste');
       for (const keep of [() => phone.bilde('siste'), () => writeFileSync(`${out}/${navn}siste.txt`, nodes().filter((n) => n.seen && (n.id || n.text)).map((n) => `${n.id}\t${n.text}`).join('\n'))]) {
         try { keep(); } catch (e) { console.log(`  ${e.message}`); }
       }
