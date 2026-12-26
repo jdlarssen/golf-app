@@ -3395,6 +3395,7 @@ export type Database = {
         }
         Returns: Json
       }
+      game_in_bundle: { Args: { p_game_id: string }; Returns: boolean }
       generate_friend_code: {
         Args: Record<PropertyKey, never>
         Returns: string
