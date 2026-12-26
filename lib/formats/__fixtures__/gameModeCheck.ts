@@ -8,7 +8,7 @@ const CHECK =
 
 /**
  * The modes `games.game_mode` accepts, read from the newest migration that
- * defines `games_game_mode_check` (0111, then 0281). A later one replaces the
+ * defines `games_game_mode_check` (0111, 0281, then 0284). A later one replaces the
  * whole list, so an older file never answers.
  */
 export function gameModeCheckSlugs(): { file: string; slugs: Set<string> } {
