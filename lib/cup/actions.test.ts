@@ -70,6 +70,10 @@ vi.mock('./tournamentGameDeletion', () => ({
   planTournamentGameDeletion: (...args: unknown[]) => deletionPlanMock(...args),
 }));
 
+// Boundary mock for deleteTournament (#3174): its own rows are archive.test.ts's business.
+const archiveMock = vi.fn(async (..._a: unknown[]) => 0);
+vi.mock('@/lib/notifications/archive', () => ({ archiveNotificationsAbout: (...a: unknown[]) => archiveMock(...a) }));
+
 // Boundary mocks for startTournament's varsel-vifte (#1902). All three open
 // their own clients or reach Resend; their own behaviour is covered where they
 // live. Here they only have to not eat queue entries — and
@@ -1240,8 +1244,8 @@ describe('club cup: any club admin can delete and start it (#2214)', () => {
   it('deletes the never-played matches with the admin client, scoped to the cup', async () => {
     deletionPlanMock.mockResolvedValue({
       hostIdsToDelete: ['g1', 'g2'],
-      derivedIdsRidingAlong: [],
-      totalGames: 2,
+      derivedIdsRidingAlong: ['m1'],
+      totalGames: 3,
     });
     adminMock = buildSupabaseMock([
       { data: { group_id: 'club-1' }, error: null }, // gate
@@ -1277,6 +1281,9 @@ describe('club cup: any club admin can delete and start it (#2214)', () => {
       ],
       requestGamesDelete: false,
     });
+    // #3174: nothing points at the cup or its games afterwards, also not at the match that rode along.
+    expect(revalidateTagMock.mock.calls.map(([tag]) => tag)).toEqual(expect.arrayContaining(['game-g1', 'game-g2', 'game-m1']));
+    expect(archiveMock.mock.calls).toEqual([['game_id', ['g1', 'g2', 'm1']], ['tournament_id', ['cup-1']]]);
   });
 
   it('fewer rows deleted than planned → delete_failed, and the cup row stays', async () => {
@@ -1308,6 +1315,7 @@ describe('club cup: any club admin can delete and start it (#2214)', () => {
       redirect: '/klubber/club-1/cup/cup-1/slett?error=delete_failed',
       cupDeleted: false,
     });
+    expect(archiveMock).not.toHaveBeenCalled();
   });
 
   it('a cup row delete that touches no row is delete_failed, never cup_deleted', async () => {

@@ -77,36 +77,55 @@ describe('archiveStaleNotifications in slices', () => {
 
 
 // #2481: a deleted game's old notices leave every inbox, read, in one write.
-describe('archiveNotificationsForGame', () => {
+describe('archiveNotificationsAbout', () => {
   it('archives and reads every row naming the game, and refreshes each owner’s inbox once', async () => {
     vi.spyOn(console, 'info').mockImplementation(() => {});
     supabaseMock = buildSupabaseMock([
       { data: [{ user_id: 'u1' }, { user_id: 'u2' }, { user_id: 'u1' }], error: null },
     ]);
-    const { archiveNotificationsForGame } = await import('./archive');
+    const { archiveNotificationsAbout } = await import('./archive');
 
-    expect(await archiveNotificationsForGame('game-1')).toBe(3);
+    expect(await archiveNotificationsAbout('game_id', ['game-1'])).toBe(3);
     const calls = supabaseMock.__fromCalls;
     const update = calls.find((c) => c.method === 'update')!.args[0] as Record<string, string>;
     expect(Object.keys(update).sort()).toEqual(['archived_at', 'read_at']);
-    expect(calls).toContainEqual(expect.objectContaining({ method: 'eq', args: ['payload->>game_id', 'game-1'] }));
+    expect(calls).toContainEqual(expect.objectContaining({ method: 'in', args: ['payload->>game_id', ['game-1']] }));
     expect(calls).toContainEqual(expect.objectContaining({ method: 'is', args: ['archived_at', null] }));
+  });
+
+  // #3174: a round goes with its matches, and a big cup is more games than one URL holds.
+  it('a cup, or 150 games in two writes', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    supabaseMock = buildSupabaseMock([
+      { data: [{ user_id: 'u1' }], error: null },
+      { data: [{ user_id: 'u1' }], error: null },
+      { data: [{ user_id: 'u2' }], error: null },
+    ]);
+    const { archiveNotificationsAbout } = await import('./archive');
+    expect(await archiveNotificationsAbout('tournament_id', ['cup-1'])).toBe(1);
+    expect(await archiveNotificationsAbout('game_id', Array.from({ length: 150 }, (_, i) => `g${i}`))).toBe(2);
+    const ins = supabaseMock.__fromCalls.filter((c) => c.method === 'in');
+    expect(ins.map((c) => [c.args[0], (c.args[1] as string[]).length])).toEqual([
+      ['payload->>tournament_id', 1],
+      ['payload->>game_id', 100],
+      ['payload->>game_id', 50],
+    ]);
   });
 
   it('no notices about the game is fine: 0, nothing to refresh', async () => {
     vi.spyOn(console, 'info').mockImplementation(() => {});
     supabaseMock = buildSupabaseMock([{ data: [], error: null }]);
-    const { archiveNotificationsForGame } = await import('./archive');
+    const { archiveNotificationsAbout } = await import('./archive');
 
-    expect(await archiveNotificationsForGame('game-1')).toBe(0);
+    expect(await archiveNotificationsAbout('game_id', ['game-1'])).toBe(0);
   });
 
   it('a refused write is logged and never thrown', async () => {
     const consoleErr = vi.spyOn(console, 'error').mockImplementation(() => {});
     supabaseMock = buildSupabaseMock([{ data: null, error: { message: 'boom' } }]);
-    const { archiveNotificationsForGame } = await import('./archive');
+    const { archiveNotificationsAbout } = await import('./archive');
 
-    expect(await archiveNotificationsForGame('game-1')).toBeNull();
+    expect(await archiveNotificationsAbout('game_id', ['game-1'])).toBeNull();
     expect(consoleErr).toHaveBeenCalled();
     consoleErr.mockRestore();
   });
