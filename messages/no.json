@@ -528,6 +528,7 @@
     "logoutPending": "Logger ut …",
     "logoutUnsent": "{count, plural, one {# slag er ikke sendt ennå. Logger du ut nå, blir det liggende på telefonen til du logger inn igjen, med mindre noen andre logger inn før deg.} other {# slag er ikke sendt ennå. Logger du ut nå, blir de liggende på telefonen til du logger inn igjen, med mindre noen andre logger inn før deg.}}",
     "logoutAnyway": "Logg ut likevel",
+    "logoutEverywhere": "Logg ut på alle enheter",
     "logoutCancel": "Avbryt",
     "errors": {
       "blocked_word": "Navnet eller kallenavnet har et ord som ikke er lov i Tørny. Velg et annet.",

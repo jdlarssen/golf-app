@@ -17,11 +17,16 @@ vi.mock('@/app/[locale]/profile/apnsActions', () => ({ removeApnsToken: vi.fn() 
 
 import { LogoutForm } from './LogoutForm';
 
-const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+/** What the form would send, per submit. */
+const sent: (FormDataEntryValue | null)[] = [];
+const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(function (this: HTMLFormElement) {
+  sent.push(new FormData(this).get('scope'));
+});
 const press = (name: string) => act(async () => void fireEvent.click(screen.getByRole('button', { name })));
 
 beforeEach(() => {
   vi.clearAllMocks();
+  sent.length = 0;
   render(
     <NextIntlClientProvider locale="no" messages={messages}>
       <LogoutForm label="Logg ut" pendingLabel="Logger ut …" />
@@ -53,6 +58,24 @@ describe('LogoutForm', () => {
     expect(screen.queryByRole('status')).toBeNull();
     await press('Logg ut');
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+  });
+
+  it('«Logg ut på alle enheter» asks the same question, once', async () => {
+    unsentAfterDrainBrowser.mockResolvedValue(2);
+    await press('Logg ut på alle enheter');
+    expect(await screen.findByRole('status')).toHaveTextContent('2 slag er ikke sendt ennå.');
+    expect(screen.queryByRole('button', { name: 'Logg ut på alle enheter' })).toBeNull();
+    await press('Logg ut likevel');
+    await waitFor(() => expect(sent).toEqual(['global']));
+    expect(unsentAfterDrainBrowser).toHaveBeenCalledTimes(1);
+  });
+
+  it('«Avbryt» after all devices, then «Logg ut»: this device only', async () => {
+    unsentAfterDrainBrowser.mockResolvedValueOnce(2).mockResolvedValueOnce(0);
+    await press('Logg ut på alle enheter');
+    await press('Avbryt');
+    await press('Logg ut');
+    await waitFor(() => expect(sent).toEqual([null]));
   });
 
   it('storage that does not answer never stops a logout', async () => {
