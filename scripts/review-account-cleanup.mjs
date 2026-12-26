@@ -91,7 +91,7 @@ export function cleanupLines({ plan, positions, clubBlocks, rareShots }) {
     const moved = c?.position_source === 'players' && new Date(c.position_checked_at) >= new Date(at);
     lines.push(`Posisjonssvar: ${c?.name} (${id})${moved ? ' — svaret kan ha flyttet banen, sjekk stedet for hånd' : ''}`);
   }
-  if (lines.length === 0) lines.push('Kontrolløren har ikke laget noe. Ingenting å slette.');
+  if (lines.length === 0) lines.push('Fant ikke noe kontrolløren har laget. Ingenting å slette.');
   if (clubBlocks) lines.push('Klubb: kontrolløren er eneste eier av en klubb med andre medlemmer. «Slett konto» er sperret til det er ryddet.');
   lines.push(`Del sjeldne slag: kontrolløren ${rareShots.reviewer ? 'på' : 'av'}, demo-spilleren ${rareShots.demoPlayer ? 'på' : 'av'}`);
   return [...lines, ...plan.stops.map((s) => `STOPP: ${s.id}, ${s.reason}`)];

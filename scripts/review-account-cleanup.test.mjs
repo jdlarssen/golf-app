@@ -282,7 +282,7 @@ describe('loadCleanup', () => {
   it.each([true, false])('says whether a club blocks «Slett konto» (%s)', async (soleClubOwner) => {
     const { db } = memoryDb({}, { soleClubOwner });
     const lines = cleanupLines(await load(db));
-    expect(lines[0]).toBe('Kontrolløren har ikke laget noe. Ingenting å slette.');
+    expect(lines[0]).toBe('Fant ikke noe kontrolløren har laget. Ingenting å slette.');
     expect(lines.filter((line) => line.startsWith('Klubb:'))).toEqual(
       soleClubOwner
         ? ['Klubb: kontrolløren er eneste eier av en klubb med andre medlemmer. «Slett konto» er sperret til det er ryddet.']
@@ -424,6 +424,7 @@ describe('provision-review-account.mjs', () => {
 
   it('checks the demo league also when the account is gone', () => {
     expect(main).toContain('reviewUserId: reviewUserId ?? NO_ACCOUNT');
+    expect(main).toContain('0. Kontoen finnes ikke. Den er ny, eller den er slettet.');
   });
 
   it('uses a guest again only while nobody has taken the result', () => {
