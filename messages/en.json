@@ -6818,6 +6818,8 @@
       "submitPending": "Swapping …",
       "cancelButton": "Cancel",
       "noReserves": "Everyone you could swap in is already in this match.",
+      "otherGroup": "Group {n}",
+      "alsoPlays": "{name} also plays in group {n}. Swap them out there too.",
       "errors": {
         "not_found": "Match not found.",
         "already_started": "The match has started. It is too late to swap.",

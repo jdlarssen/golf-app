@@ -58,8 +58,8 @@ vi.mock('@/lib/notifications/notifyInvitedToGame', () => ({
 // swap's eligibility source. Which players it returns per role is its own
 // suite's business; here it only has to be the list the guard is fed.
 const candidateMock = vi.fn();
-vi.mock('./getCupCandidatePlayers', () => ({
-  getCupCandidatePlayers: (...args: unknown[]) => candidateMock(...args),
+vi.mock('./cupSwapCandidates', () => ({
+  getCupSwapCandidates: (...args: unknown[]) => candidateMock(...args),
 }));
 
 // Boundary mock for deleteTournament (#2214): the plan opens its own admin
@@ -404,7 +404,7 @@ describe('swapCupMatchPlayer — happy path (#1473)', () => {
     // kandidatlista, og den slås opp med KALLERENS rolle (kandidatsettet er
     // rollestyrt: venner / klubbmedlemmer / alle for global admin).
     expect(candidateMock).toHaveBeenCalledTimes(1);
-    expect(candidateMock.mock.calls[0][1]).toMatchObject({
+    expect(candidateMock.mock.calls[0][2]).toMatchObject({
       groupId: null,
       userId: 'admin-1',
       isAdmin: true,
@@ -473,7 +473,7 @@ describe('swapCupMatchPlayer — klubb-tilhørigheten leses med admin-klienten (
     expect((err as RedirectError).url).toBe(
       '/klubber/club-1/cup/cup-1?status=player_swapped',
     );
-    expect(candidateMock.mock.calls[0][1]).toMatchObject({ groupId: 'club-1' });
+    expect(candidateMock.mock.calls[0][2]).toMatchObject({ groupId: 'club-1' });
 
     // Tournaments-oppslaget (gaten — cupRedirectBase gjenbruker verdien,
     // #1749) er admin-klientens, og det finnes bare ETT.
@@ -503,7 +503,7 @@ describe('swapCupMatchPlayer — en gjest på cupens liste (#3174)', () => {
   ];
 
   it('byttes inn i en klubb-cup, på sin egen tee', async () => {
-    candidateMock.mockResolvedValueOnce([]);
+    candidateMock.mockResolvedValueOnce([{ id: 'reserve', displayName: 'Jon' }]);
     adminMock = buildSupabaseMock([...reads({ team_number: 1 }), ...successfulBundleWrites(), { data: ROSTER_AFTER_SWAP, error: null }]);
     supabaseMock = buildSupabaseMock([cupAdminUser]);
     setUser('admin-1');
@@ -714,7 +714,7 @@ describe('swapCupMatchPlayer — guards som bor i action-en (#1473)', () => {
     expect(gamePlayerCalls('delete')).toHaveLength(0);
     expect(redirectMock).not.toHaveBeenCalled();
     // Klubb-cupens kandidatliste slås opp mot klubben, ikke mot vennelista.
-    expect(candidateMock.mock.calls[0][1]).toMatchObject({ groupId: 'club-1' });
+    expect(candidateMock.mock.calls[0][2]).toMatchObject({ groupId: 'club-1' });
   });
 
   it('reserven er fast på motstanderlaget → wrong_team, ingen skriving (audit 2026-11-20)', async () => {

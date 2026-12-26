@@ -8,7 +8,12 @@ import { swapCupMatchPlayer, type CupActionError } from '@/lib/cup/actions';
 import { MAX_PERSONAL_CUP_PLAYERS } from '@/lib/cup/limits';
 
 /** Én valgbar spiller i byttet — `label` er ferdig formatert av serveren. */
-export type SwapPlayerOption = { userId: string; label: string };
+export type SwapPlayerOption = {
+  userId: string;
+  label: string;
+  /** Gruppa hen alt står på rundekortet til (#3174). Byttet tar hen ikke ut der. */
+  otherGroup?: number;
+};
 
 type Props = {
   tournamentId: string;
@@ -16,7 +21,7 @@ type Props = {
   gameId: string;
   /** Spillerne i bunten — den som melder forfall velges her. */
   outOptions: SwapPlayerOption[];
-  /** Påmeldte som IKKE er i bunten fra før — reserven som går inn. */
+  /** De som kan gå inn og IKKE er i bunten fra før. Den første står valgt. */
   inOptions: SwapPlayerOption[];
 };
 
@@ -44,6 +49,8 @@ export function SwapMatchPlayer({
 }: Props) {
   const t = useTranslations('cup.swap');
   const [open, setOpen] = useState(false);
+  const [inUserId, setInUserId] = useState<string | null>(null);
+  const inPlayer = inOptions.find((o) => o.userId === inUserId) ?? inOptions[0];
 
   const [state, dispatch, isPending] = useActionState(
     async (_prev: CupActionError, formData: FormData) =>
@@ -136,17 +143,24 @@ export function SwapMatchPlayer({
             </span>
             <select
               name="in_user_id"
-              defaultValue={inOptions[0].userId}
+              value={inPlayer.userId}
+              onChange={(e) => setInUserId(e.target.value)}
               data-testid={`cup-swap-in-${gameId}`}
               className={`mt-1 ${SELECT_CLASSES}`}
             >
               {inOptions.map((o) => (
                 <option key={o.userId} value={o.userId}>
-                  {o.label}
+                  {o.otherGroup ? `${o.label} (${t('otherGroup', { n: o.otherGroup })})` : o.label}
                 </option>
               ))}
             </select>
           </label>
+
+          {inPlayer.otherGroup ? (
+            <p className="text-sm text-muted" role="status" data-testid={`cup-swap-other-group-${gameId}`}>
+              {t('alsoPlays', { name: inPlayer.label, n: inPlayer.otherGroup })}
+            </p>
+          ) : null}
 
           <div className="flex gap-2">
             <Button

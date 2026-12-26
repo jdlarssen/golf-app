@@ -145,5 +145,6 @@ export type AppCupSwapCandidates = {
   /** A split day: the swap applies to every match in the bundle. */
   bundled: boolean;
   out: AppCupSwapOption[];
-  in: AppCupSwapOption[];
+  /** `otherGroup`: the group whose scorecard this player already stands on (#3174). */
+  in: (AppCupSwapOption & { otherGroup?: number })[];
 };

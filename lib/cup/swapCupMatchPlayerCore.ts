@@ -6,7 +6,7 @@ import { expectAffected } from '@/lib/supabase/affectedRows';
 import type { TeeGender } from '@/lib/games/teeRating';
 import { hasPersistentCupRole } from './captainRoles';
 import { cupTeeGender } from './cupTeeGender';
-import { getCupCandidatePlayers } from './getCupCandidatePlayers';
+import { getCupSwapCandidates } from './cupSwapCandidates';
 import { teeRatingsFrom } from './insertCupMatches';
 import { validateMatchSwap } from './matchSwapValidation';
 import {
@@ -120,13 +120,13 @@ async function planCupMatchSwap(
     return { error: 'swap_failed' };
   }
 
-  // Reserven hentes fra cupens KANDIDATLISTE — venner / klubbmedlemmer / alle
-  // profil-fullførte for global admin — via samme helper som Spillere-rommet
-  // og generer-veiviseren bruker. Én kilde, samme rolle-semantikk: er en
-  // spiller valgbar der, er hun valgbar her. Helperen kaster på lese-feil.
+  // Reserven hentes fra samme liste som skjermene viser (`getCupSwapCandidates`):
+  // cupens KANDIDATLISTE pluss dem som alt står på deltakerlista. Er en spiller
+  // valgbar der, er hun valgbar her. Helperen kaster på lese-feil.
   let candidateIds: string[];
   try {
-    const candidates = await getCupCandidatePlayers(caller, {
+    const candidates = await getCupSwapCandidates(caller, admin, {
+      tournamentId,
       groupId,
       userId: actorUserId,
       isAdmin: actorIsAdmin,
@@ -182,7 +182,7 @@ async function planCupMatchSwap(
   }
 
   const outRow = (playerRows ?? []).find((p) => p.user_id === outUserId);
-  // #3174: en gjest på cupens liste kan byttes inn, også i en klubb-cup (`cupGuests.ts`).
+  // #3174: en gjest på cupens liste er ikke medlem av klubben (`cupGuests.ts`).
   const signedUpGuest = inProfile?.is_guest && inParticipant ? [inUserId] : [];
   const validation = validateMatchSwap({
     bundle: bundle.map((g) => ({
@@ -197,7 +197,7 @@ async function planCupMatchSwap(
     })),
     outUserId,
     inUserId,
-    candidateIds: [...candidateIds, ...signedUpGuest],
+    candidateIds,
     inProfileCompleted: Boolean(inProfile?.profile_completed_at),
     clubMemberIds: groupId
       ? [...(memberRows ?? []).map((m) => m.user_id as string), ...signedUpGuest]

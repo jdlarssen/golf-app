@@ -75,6 +75,8 @@ describe('ordlyden er nettets', () => {
     ['submitPending', web.swap.submitPending],
     ['cancelButton', web.swap.cancelButton],
     ['noReserves', web.swap.noReserves],
+    ['otherGroup', web.swap.otherGroup],
+    ['alsoPlays', web.swap.alsoPlays],
   ])('bytte: %s', (key, text) => {
     expect(SWAP_TEXT[key]).toBe(text);
   });
