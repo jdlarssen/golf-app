@@ -8,12 +8,10 @@ import type { ConflictRecord } from './db';
  * (`conflictRecordFor` says when there is one). Shared by the web and app queues.
  *
  * #3174: the answer to a stroke the team lock refused looks like a newer number
- * from another phone (0279), so this asks the database which it was. Every
- * failure is «no»: the stroke is settled either way, and the player then gets
- * the usual notice.
- *
- * A refusal is stamped 1 ms after the phone's own stamp. Any other stamp is a
- * newer number, which the lock had no part in: a global admin passes the lock.
+ * from another phone (0279). It is stamped 1 ms after the phone's own stamp, so
+ * this asks the database when the stamp fits, and only a clear no gives the usual
+ * notice. Any other stamp is a newer number, which the lock had no part in: a
+ * global admin passes the lock.
  */
 export async function noticeForReplacedStroke(
   client: SupabaseClient<Database>,
@@ -28,8 +26,15 @@ export async function noticeForReplacedStroke(
       p_player: notice.userId,
       p_hole: notice.holeNumber,
     });
-    return data === true ? { ...notice, teamDelivered: true } : notice;
+    if (data === false) return notice;
   } catch {
-    return notice;
+    // No answer: the stamp has said it.
   }
+  return { ...notice, teamDelivered: true };
+}
+
+/** The same notice when the row's own player has delivered (`isTeamDelivery`). */
+export function noticeForTeamDelivery(input: ConflictRecordInput): ConflictRecord | null {
+  const notice = conflictRecordFor(input);
+  return notice && { ...notice, teamDelivered: true };
 }
