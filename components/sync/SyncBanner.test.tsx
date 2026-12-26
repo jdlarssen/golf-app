@@ -375,7 +375,7 @@ describe('SyncBanner — konflikt-varsel', () => {
   it('et låst kort i en annen runde: antallet, med vei til runden', () => {
     mockDexieData([], [notice(5, { locked: 'closed' })]);
     render(<SyncBanner />);
-    expect(screen.getByTestId('lost-strokes')).toHaveTextContent('Ett slag ble ikke lagret.');
+    expect(screen.getByTestId('lost-strokes')).toHaveTextContent('Ett slag kom ikke med.');
     expect(screen.getByTestId('quarantine-open-game')).toHaveAttribute('href', '/games/g1');
   });
 
@@ -383,7 +383,7 @@ describe('SyncBanner — konflikt-varsel', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     mockDexieData([], [notice(5, { resolvedAt: new Date().toISOString() })]);
     render(<SyncBanner />);
-    expect(screen.getByTestId('lost-strokes')).toHaveTextContent('Ett slag ble ikke lagret.');
+    expect(screen.getByTestId('lost-strokes')).toHaveTextContent('Ett slag kom ikke med.');
     expect(screen.getByTestId('quarantine-open-game')).toHaveAttribute('href', '/games/g1');
     fireEvent.click(screen.getByTestId('lost-dismiss'));
     expect(confirm).toHaveBeenCalled();
@@ -418,8 +418,8 @@ describe('SyncBanner — konflikt-varsel', () => {
   it.each([
     ['fra en annen runde', 'g2', 'Ett slag fra en annen runde ble ikke lagret.', true],
     ['fra en annen runde, ført på makkerens rad', 'g2', 'Ett slag fra en annen runde ble ikke lagret.', false],
-    ['uten runde på skjermen', undefined, 'Ett slag ble ikke lagret.', true],
-    ['uten runde på skjermen, ført på makkerens rad', undefined, 'Ett slag ble ikke lagret.', false],
+    ['uten runde på skjermen', undefined, 'Ett slag kom ikke med.', true],
+    ['uten runde på skjermen, ført på makkerens rad', undefined, 'Ett slag kom ikke med.', false],
   ])('et slag som kom etter at laget leverte, varsles også %s (#3174)', async (_name, gameId, text, forOwnScore) => {
     const late: ConflictRecord = {
       id: 'g1:u1:7', gameId: 'g1', userId: 'u1', holeNumber: 7, localStrokes: 5, serverStrokes: 4,

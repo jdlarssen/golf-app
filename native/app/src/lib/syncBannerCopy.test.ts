@@ -78,6 +78,7 @@ const WEB_ONLY: Partial<Record<WebKey, string>> = {
   queueWaiting: 'aktiv-kø-varianten',
   loginAction: 'aktiv-kø-varianten; appen logger inn på sin egen skjerm',
   quarantineGlobalGame: 'den globale varianten; appens banner er alltid knyttet til ett spill',
+  lostGlobalGame: 'den globale varianten; appen sier det på Hjem (`HOME_LOST_TEXT`)',
   refusedGlobal: 'den globale varianten; appens banner er alltid knyttet til ett spill',
   quarantineOpenHole: 'lenker til hullene; appen navngir hullene uten lenke',
   quarantineOpenGame: 'lenke til en annen runde; appen navngir den uten lenke',

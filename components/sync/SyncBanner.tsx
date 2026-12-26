@@ -128,11 +128,11 @@ function QuarantineHint({ lockedOnly }: { lockedOnly: boolean }) {
 }
 
 /** «… fra en annen runde» needs a round to be "other" than, so the global banner says it plainly (#1391). */
-function OtherGameLine({ gameId, count, scoped }: { gameId: string; count: number; scoped: boolean }) {
+function OtherGameLine({ gameId, count, text }: { gameId: string; count: number; text: 'quarantineOtherGame' | 'quarantineGlobalGame' | 'lostGlobalGame' }) {
   const t = useTranslations('SyncBanner');
   return (
     <p className="break-words">
-      {t(scoped ? 'quarantineOtherGame' : 'quarantineGlobalGame', { count })}{' '}
+      {t(text, { count })}{' '}
       <Link
         data-testid="quarantine-open-game"
         href={`/games/${gameId}`}
@@ -376,7 +376,7 @@ export function SyncBanner({
               </p>
             )}
             {otherGames.map((game) => (
-              <OtherGameLine key={game.gameId} gameId={game.gameId} count={game.count} scoped={gameId != null} />
+              <OtherGameLine key={game.gameId} gameId={game.gameId} count={game.count} text={gameId != null ? 'quarantineOtherGame' : 'quarantineGlobalGame'} />
             ))}
             {!currentGame && otherGames.length === 0 && (
               // Every scoreId failed to parse (never expected) — degrade to the
@@ -527,7 +527,7 @@ export function SyncBanner({
         >
           {from !== gameId ? (
             <div className="text-sm font-medium leading-tight">
-              <OtherGameLine gameId={from} count={ids.length} scoped={gameId != null} />
+              <OtherGameLine gameId={from} count={ids.length} text={gameId != null ? 'quarantineOtherGame' : 'lostGlobalGame'} />
               {reason === 'team-delivered' && (
                 <p className="mt-1 font-normal text-muted">{t('conflictTeamDeliveredHint')}</p>
               )}
