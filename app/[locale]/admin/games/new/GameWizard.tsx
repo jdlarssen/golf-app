@@ -969,8 +969,9 @@ function WizardBody({
     if (isNewCupFlow) {
       // Cup-grenen har sin egen form (CupSetup) med egen state, og deler
       // ingenting med veiviser-skjemaet. Vi hverken skriver et utkast her
-      // eller lar et gammelt bli liggende og lekke inn i cup-opprettelsen.
-      clearWizardDraft(storageKey);
+      // eller lar et gammelt bli liggende og lekke inn i cup-opprettelsen. Et
+      // utkast fra en annen lenke lekker ikke, og er ikke vårt å slette.
+      if (loadWizardDraft(storageKey, draftContext)) clearWizardDraft(storageKey);
       lastWrittenRef.current = null;
       return;
     }
