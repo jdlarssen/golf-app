@@ -12,7 +12,7 @@ import { getServerClient } from '@/lib/supabase/server';
 import { requireAdminOrCreator } from '@/lib/admin/auth';
 import { expectAffected } from '@/lib/supabase/affectedRows';
 import type { GameStatus } from '@/lib/games/status';
-import { removalLocked } from '@/lib/games/roundBundle';
+import { readFailed, removalLocked } from '@/lib/games/roundBundle';
 import { getAdminClient } from '@/lib/supabase/admin';
 import {
   expectedTeamSize,
@@ -88,9 +88,8 @@ export async function removePlayerFromGame(
       mode_config: unknown;
     }>();
   if (!game) redirect({ href: rosterErrorHref(detailPath, 'not_found'), locale });
-  if (await removalLocked(getAdminClient(), gameId, game, playerUserId, ctx.isAdmin)) {
-    redirect({ href: rosterErrorHref(detailPath, 'cup_roster_locked'), locale });
-  }
+  const locked = await removalLocked(getAdminClient(), gameId, game, playerUserId, ctx.isAdmin).catch(readFailed);
+  if (locked !== false) redirect({ href: rosterErrorHref(detailPath, locked ? 'cup_roster_locked' : 'db_players'), locale });
   const lockedCode = removalLockedCode(cardModeOf(game.game_mode, game.mode_config));
   if (game.status !== 'draft' && game.status !== 'scheduled') {
     // Active/finished: removal isn't allowed — use withdrawal where there is one.
