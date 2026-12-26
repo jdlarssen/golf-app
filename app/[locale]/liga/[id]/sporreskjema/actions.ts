@@ -13,10 +13,11 @@ import { isUuid } from '@/lib/url/isUuid';
  * the form was drawn for, and only compared: when somebody else has signed in
  * since, in another tab, nothing is sent in their name.
  *
- * Once an answer is in, the page is read again and shows the receipt. Every
- * other outcome leaves the page alone, and the form says what happened. That
- * goes for `already_answered` too: the page's receipt says «lagret», and these
- * answers were not.
+ * Once an answer is in, the page is read again and shows the receipt. No other
+ * outcome asks for that, and the form says what happened. That goes for
+ * `already_answered` too: the page's receipt says «lagret», and these answers
+ * were not. One exception: when the session is renewed in this same request,
+ * the new cookies make Next read the page again whatever the outcome.
  */
 export async function submitLeagueSurveyAction(
   leagueId: string,
