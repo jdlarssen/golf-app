@@ -190,7 +190,7 @@ function Standing({ model }: { model: HeroModel }) {
     // #3199: i en minicup er det matchen din som teller. #3209: i Byttelag er det plassen.
     return (
       <>
-        <Text maxFontSizeMultiplier={MATCH_TEXT_CAP} style={[styles.match, ink]} testID="home-hero-match">
+        <Text maxFontSizeMultiplier={MATCH_TEXT_CAP} style={[model.match.place ? styles.matchPlace : styles.match, ink]} testID="home-hero-match">
           {model.match.title}
         </Text>
         {model.match.sub ? (
@@ -351,6 +351,8 @@ const styles = StyleSheet.create({
   },
   // Matchen er en setning og kan gå over to linjer, så den er mindre enn plassen.
   match: { ...fraunces(500, 20, 25, { multiline: true }) },
+  // Plassen i Byttelag: som `place`, men «Delt 3. plass» kan gå over to linjer.
+  matchPlace: { ...fraunces(500, 26, 28.6, { multiline: true }) },
   // To linjer Inter 13 med nettleserens `normal` (16) mellom dem, som i designet.
   detail: {
     ...interLine(13, 16, { multiline: true }),

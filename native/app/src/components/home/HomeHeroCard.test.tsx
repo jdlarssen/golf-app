@@ -233,6 +233,25 @@ it('minicup: matchen min i stedet for en plass (#3199)', async () => {
   expect(screen.getByTestId('home-hero-cta')).toBeTruthy();
 });
 
+// Plassen i Byttelag er like stor som i de andre formatene. En setning er mindre.
+it.each([
+  ['plassen i Byttelag', { title: 'Delt 3. plass', sub: null, place: true }, 26],
+  ['matchen i en minicup', { title: 'Finale mot Tuva', sub: null }, 20],
+  ['et ukjent oppsett', { title: 'Appen kjenner ikke dette oppsettet ennå', sub: null }, 20],
+])('%s', async (_what, match, size) => {
+  await render(
+    <HomeHeroCard
+      card={CARD}
+      model={{ ...LIVE, standing: null, unit: null, match }}
+      onOpenGame={jest.fn()}
+      onHole={jest.fn()}
+      onSubmit={jest.fn()}
+      onApprove={jest.fn()}
+    />,
+  );
+  expect(StyleSheet.flatten(screen.getByTestId('home-hero-match').props.style).fontSize).toBe(size);
+});
+
 // #3209: teksten må stå også når kortet ikke har en knapp til et hull.
 it('et oppsett appen ikke kjenner: teksten og «Åpne runden»', async () => {
   const onOpenGame = jest.fn();
