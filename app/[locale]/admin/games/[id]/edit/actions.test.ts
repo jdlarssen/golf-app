@@ -1702,18 +1702,46 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
     ]);
   });
 
+  it('gjesten sto der alt: bare spillerne lagringen la til, tas ut igjen (#3199)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { findGuestIds } = await import('@/lib/games/createGuestPlayer');
+    vi.mocked(findGuestIds).mockResolvedValueOnce(new Set(['u7']));
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null }, // loadRole
+      { data: { status: 'scheduled', game_mode: 'best_ball' }, error: null }, // existing
+      { data: priorRows, error: null }, // prior roster
+      { data: { id: 'game-1' }, error: null }, // games.update
+      { data: [{ user_id: 'u1' }], error: null }, // update u1 (ok)
+      { data: ['u2', 'u3', 'u4', 'u5', 'u6'].map((user_id) => ({ user_id })), error: null }, // the players (ok)
+      { data: null, error: { code: '23505', message: 'duplicate key value' } }, // the guest
+      { data: null, error: null }, // compensation: u1
+      { data: null, error: null }, // compensation: u2..u6
+    ]);
+    signIn('admin-1');
+
+    const { updateScheduledAction } = await import('./actions');
+    await expect(
+      updateScheduledAction('game-1', fullBestBallFormData()),
+    ).rejects.toBeInstanceOf(RedirectError);
+
+    expect(rosterCalls().filter((c) => c.method === 'delete')).toEqual([
+      { method: 'delete', args: [], filters: [['game_id', 'game-1'], ['user_id', ['u2', 'u3', 'u4', 'u5', 'u6']]] },
+    ]);
+  });
+
   it.each([
-    ['u9 trakk seg selv imens: bare u8 kommer tilbake', false, {}],
-    ['og runden startet: u8 kommer tilbake med banehandicapet starten ga', true, { course_handicap: 14 }],
-  ])('to fjernes, én rad slettes. %s (#3199)', async (_label, isAdmin, sinceRead) => {
+    ['u9 trakk seg selv imens: bare u8 kommer tilbake', false, 'course-1', 'tee-red', {}],
+    ['og runden startet: u8 kommer tilbake med banehandicapet starten ga', true, 'course-1', 'tee-red', { course_handicap: 14 }],
+    ['og banen byttes: u8 kommer tilbake uten teen fra den gamle banen (0266)', false, 'course-old', null, {}],
+  ])('to fjernes, én rad slettes. %s (#3199)', async (_label, isAdmin, storedCourse, teeBack, sinceRead) => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const staying = Array.from({ length: 8 }, (_, i) => storedBestBallRow(i));
-    const u8 = storedBestBallRow(8, { team_number: 5, flight_number: 3 });
+    const u8 = storedBestBallRow(8, { team_number: 5, flight_number: 3, tee_box_id: 'tee-red' });
     const u9 = storedBestBallRow(9, { team_number: 5, flight_number: 3 });
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: isAdmin }, error: null }, // loadRole
       ...(isAdmin ? [] : [{ data: { created_by: 'creator-1' }, error: null }]), // gate owner-check ✓
-      { data: { status: 'scheduled', game_mode: 'best_ball' }, error: null }, // existing
+      { data: { status: 'scheduled', game_mode: 'best_ball', course_id: storedCourse, tee_box_id: 'tee-1' }, error: null }, // existing
       { data: [...staying, u8, u9], error: null }, // prior roster
       { data: { id: 'game-1' }, error: null }, // games.update
       { data: [{ ...u8, ...sinceRead }], error: null }, // u8 out; u9 was gone already
@@ -1734,7 +1762,7 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
     expect(undo).toEqual([
       {
         method: 'upsert',
-        args: [[{ ...u8, ...sinceRead }], { onConflict: 'game_id,user_id', ignoreDuplicates: true }],
+        args: [[{ ...u8, ...sinceRead, tee_box_id: teeBack }], { onConflict: 'game_id,user_id', ignoreDuplicates: true }],
         filters: [],
       },
     ]);
