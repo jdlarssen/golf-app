@@ -78,13 +78,13 @@ function groupsAfterNumbers(
   return groupsFromNumbers(groups, numbered(1), numbered(2), plan.strategy, seeded(seed));
 }
 
-/** Det lagringen skriver over: kortene med spillerne og matchene, og gruppene under «Spillere». */
-const writtenOver = (round: AppCupGenerateView['round'], players: AppCupGenerateView['players']) =>
-  JSON.stringify([
-    round?.cardIds ?? [],
-    round?.groups ?? [],
-    players.flatMap((p) => (p.groupNumber ? [`${p.id}:${p.groupNumber}`] : [])).sort(),
-  ]);
+// Lagringen skriver over to ting: kortene med spillerne og matchene, og gruppene under «Spillere».
+const roundKey = (round: AppCupGenerateView['round']) => JSON.stringify([round?.cardIds, round?.groups]);
+const placesKey = (players: readonly { id: string; groupNumber?: number | null }[]) =>
+  players
+    .flatMap((p) => (p.groupNumber ? [`${p.id}:${p.groupNumber}`] : []))
+    .sort()
+    .join();
 
 const sameGame = (a: DraftGame, b: DraftGame) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -138,6 +138,8 @@ export function RoundSetupFlow({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const sending = useRef(false);
+  /** Gruppene skjermen har sendt. Serveren lagrer dem før matchene, så de kan stå etter et nei. */
+  const sentPlaces = useRef<string[]>([]);
   const nextId = useRef(1);
 
   // Tilbake fra «Spillere» kan noen ha fått et annet lag eller en annen gruppe.
@@ -244,7 +246,14 @@ export function RoundSetupFlow({
     setError(null);
     // Et bytte beholder kortet, så serveren ser det ikke. Derfor leses cupen rett før.
     const now = await fetchCupGenerate(view.id);
-    const changed = now.ok && writtenOver(now.view.round, now.view.players) !== writtenOver(saved, view.players);
+    const changed =
+      now.ok &&
+      (roundKey(now.view.round) !== roundKey(saved) ||
+        ![placesKey(view.players), ...sentPlaces.current].includes(placesKey(now.view.players)));
+    if (now.ok && !changed) {
+      const seats = groups.flatMap((g, i) => [...g.team1, ...g.team2].map((id) => ({ id, groupNumber: i + 1 })));
+      sentPlaces.current.push(placesKey(seats));
+    }
     const result = !now.ok
       ? { ...now, message: undefined }
       : changed
