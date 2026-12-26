@@ -4,6 +4,7 @@ import {
   type PendingRequestRow,
   type PendingRequestView,
 } from '@/app/[locale]/signup/[shortId]/pendingRequestView';
+import { inBundle } from '@/lib/games/roundBundle';
 import { readFriendIds } from '@/lib/friends/getFriendIds';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { emailMatchPattern } from '@/lib/supabase/emailMatch';
@@ -44,7 +45,7 @@ export type SignupViewerFacts = {
 
 export type SignupFactsGame = Pick<
   ShortIdGame,
-  'id' | 'group_id' | 'registration_mode' | 'let_friends_skip_gate' | 'created_by' | 'game_mode' | 'mode_config'
+  'id' | 'group_id' | 'registration_mode' | 'let_friends_skip_gate' | 'created_by' | 'game_mode' | 'mode_config' | 'tournament_id' | 'is_round_card' | 'source_game_id'
 >;
 
 type RequestRow = PendingRequestRow & {
@@ -85,12 +86,14 @@ export async function loadSignupFacts(
     request.captain_status = await readCaptainStatus(request);
   }
 
+  const invited = profile ? await readHasPendingInvitation(game.id, profile.email) : false;
   const { isFull, seats } = await readSeatFacts(game);
   return {
     profileCompleted: profile?.profile_completed_at != null,
     isAlreadyRegistered: player != null,
     requestView: pendingRequestView(request),
-    hasPendingInvitation: profile ? await readHasPendingInvitation(game.id, profile.email) : false,
+    // #3174: on a cup round with matches an invitation gives no place.
+    hasPendingInvitation: invited && !(await inBundle(admin, game.id, game)),
     isClubMember: await readIsClubMember(game, userId),
     viewerIsFriend: await readViewerIsFriend(game, userId),
     ownRequestCancellable: isOwnPendingRequest(request),
