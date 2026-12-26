@@ -227,6 +227,20 @@ describe('writeScore', () => {
       expect(result.putts).toBe(2);
     });
 
+    it('writing putts keeps a stroke another phone saved just before the write', async () => {
+      const { writeScore } = await import('./writeScore');
+      seed({ id: 'g:u:1', strokes: 5 });
+      // What waits for the transaction may land first: here the merge of a
+      // server row, stamped after this phone's clock.
+      mockTransaction.mockImplementationOnce(async (_mode, _t1, _t2, fn) => {
+        seed({ id: 'g:u:1', strokes: 6, enteredBy: 'other', clientUpdatedAt: '2999-01-01T00:00:00.000Z' });
+        return fn();
+      });
+      const result = await writeScore({ gameId: 'g', userId: 'u', holeNumber: 1, putts: 2, enteredBy: 'u' });
+      expect(result).toMatchObject({ strokes: 6, putts: 2, clientUpdatedAt: '2999-01-01T00:00:00.001Z' });
+      expect(fakeScores.get('g:u:1')).toEqual(result);
+    });
+
     it('an explicit null clears the field; the omitted field is preserved', async () => {
       const { writeScore } = await import('./writeScore');
       seed({ id: 'g:u:1', strokes: 5, putts: 2 });

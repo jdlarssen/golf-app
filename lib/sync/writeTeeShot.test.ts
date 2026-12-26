@@ -63,6 +63,15 @@ describe('writeTeeShot', () => {
     expect(fake.teeShots.get(KEY)?.teeShotBy).toBe('per');
   });
 
+  it('a row saved just before the write is passed by 1 ms too', async () => {
+    fake.localDb.transaction.mockImplementationOnce(async (...args: unknown[]) => {
+      fake.teeShots.set(KEY, { ...ARGS, id: KEY, clientUpdatedAt: '2026-10-15T10:00:05.000Z', serverUpdatedAt: null });
+      return (args[args.length - 1] as () => Promise<unknown>)();
+    });
+
+    expect((await writeTeeShot(ARGS)).clientUpdatedAt).toBe('2026-10-15T10:00:05.001Z');
+  });
+
   it('a stored stamp ahead of the clock is passed by 1 ms, never reused', async () => {
     fake.teeShots.set(KEY, { ...ARGS, id: KEY, clientUpdatedAt: '2026-10-15T10:00:05.000Z', serverUpdatedAt: null });
 
