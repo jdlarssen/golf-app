@@ -76,4 +76,11 @@ describe('readMissingChoices', () => {
     expect(await holesOf(bundle('skins'))).toBeNull();
     expect(choices.fetchWolfChoices).not.toHaveBeenCalled();
   });
+
+  it('never throws: a round it cannot work out is «we do not know»', async () => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    choices.fetchWolfChoices.mockResolvedValue(lone([1]));
+    await expect(readMissingChoices({ ...bundle('wolf'), holes: null } as unknown as GameBundle, scores, 'ada')).resolves.toBeNull();
+    log.mockRestore();
+  });
 });
