@@ -7421,6 +7421,7 @@
       "signup_closed": "Påmeldingen er stengt. Arrangøren gjør de siste justeringene.",
       "already_registered": "Du er allerede påmeldt dette spillet.",
       "already_requested": "Du har allerede sendt en forespørsel.",
+      "request_rejected": "Arrangøren har sagt nei til forespørselen din.",
       "message_too_long": "Hilsenen er for lang (maks 200 tegn).",
       "team_not_supported_yet": "Lagpåmelding kommer i neste versjon. Be arrangøren om å invitere deg direkte i mellomtiden.",
       "rate_limited": "Du har gjort for mange påmeldinger den siste tida. Prøv igjen senere.",

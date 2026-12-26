@@ -15,6 +15,8 @@
 //        409 { error: 'game_locked' | 'signup_closed' | 'game_full' | 'wrong_mode'
 //                  | 'use_web' | 'profile_incomplete' | 'not_pending' }
 //        429 { error: 'rate_limited' } · 500 { error: 'db_error' }
+//   #3192: et nei på `request` eller `team` kan ha `reason: 'request_rejected'` ved siden
+//   av `error`: arrangøren har avslått deg. `error` er koden eldre bygg viser.
 //   `seats` og `canCancelRequest` kom med #2837. Et svar uten dem (en eldre server)
 //   leses som ingen plasser og ingen «Trekk forespørselen».
 //
@@ -63,7 +65,8 @@ export type RoundInviteRefusal =
   | 'profile_incomplete'
   | 'rate_limited'
   | 'message_too_long'
-  | 'not_pending';
+  | 'not_pending'
+  | 'request_rejected';
 
 export type RoundInviteAnswerFailure = RoundInviteRefusal | WebApiFailure | 'not_found' | 'db_error';
 
@@ -82,6 +85,7 @@ const REFUSALS: Record<RoundInviteRefusal, true> = {
   rate_limited: true,
   message_too_long: true,
   not_pending: true,
+  request_rejected: true,
 };
 
 const REFUSAL_CODES: ReadonlySet<unknown> = new Set(Object.keys(REFUSALS));
@@ -189,6 +193,11 @@ function readTeamSignup(value: unknown): AppTeamSignup | null {
   return null;
 }
 
+/** #3192: `reason` når arrangøren har avslått deg, ellers `error`. */
+function refusalCode({ error, reason }: Record<string, unknown>): unknown {
+  return reason === 'request_rejected' ? reason : error;
+}
+
 async function answer(
   shortId: string,
   body: Record<string, unknown>,
@@ -206,7 +215,7 @@ async function answer(
   }
   if (call.status === 401) return { ok: false, reason: 'unauthorized' };
   if (call.status === 404) return { ok: false, reason: 'not_found' };
-  const { error } = call.body;
+  const error = refusalCode(call.body);
   return REFUSAL_CODES.has(error)
     ? { ok: false, reason: error as RoundInviteRefusal }
     : { ok: false, reason: 'db_error' };
@@ -254,7 +263,8 @@ export type TeamSignupRefusal =
   | 'profile_incomplete'
   | 'rate_limited'
   /** #3019: ordfilteret i 0259 sa nei til lagnavnet. */
-  | 'blocked_word';
+  | 'blocked_word'
+  | 'request_rejected';
 
 export type TeamSignupFailure = TeamSignupRefusal | WebApiFailure | 'not_found' | 'db_error';
 
@@ -279,6 +289,7 @@ const TEAM_REFUSALS: Record<TeamSignupRefusal, true> = {
   profile_incomplete: true,
   rate_limited: true,
   blocked_word: true,
+  request_rejected: true,
 };
 
 const TEAM_REFUSAL_CODES: ReadonlySet<unknown> = new Set(Object.keys(TEAM_REFUSALS));
@@ -324,7 +335,7 @@ async function teamAnswer(shortId: string, body: Record<string, unknown>): Promi
   }
   if (call.status === 401) return { ok: false, reason: 'unauthorized' };
   if (call.status === 404) return { ok: false, reason: 'not_found' };
-  const { error } = call.body;
+  const error = refusalCode(call.body);
   return TEAM_REFUSAL_CODES.has(error)
     ? { ok: false, reason: error as TeamSignupRefusal }
     : { ok: false, reason: 'db_error' };
