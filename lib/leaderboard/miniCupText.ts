@@ -335,6 +335,16 @@ export function miniCupResultSections(result: MiniCupResult, opts: MiniCupTextOp
   return [finals, section('semifinals', result, isSemifinalLine, opts, finishedSemifinalWhy)];
 }
 
+/** «Finalen: 1 opp mot Tuva», under the winner's name. `null` while the final is open. */
+export function miniCupFinalLine(result: MiniCupResult, { t, nameOf }: MiniCupTextOptions): string | null {
+  const final = result.matches.find((m) => m.id === 'final');
+  if (!isKnown(final) || final.loserUserId === null) return null;
+  const name = nameOf(final.loserUserId);
+  return final.decision?.by === 'play'
+    ? t('finalSummary', { margin: marginOf(final, t), name })
+    : t('finalSummaryLevel', { name });
+}
+
 const isSemifinalLine = (line: MiniCupMatchLine) => isSemifinal(line.id);
 
 type Why = (line: MiniCupMatchLine, opts: MiniCupTextOptions) => string | null;
