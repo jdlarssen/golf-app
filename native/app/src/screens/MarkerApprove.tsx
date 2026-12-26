@@ -80,6 +80,8 @@ function MarkerCard({ route, navigation }: ScreenProps<'MarkerApprove'>) {
     if (!latest.isCurrent(token)) return;
     // Delivered again after «Send tilbake»: the line about the old answer is over.
     if (result.ok && result.card.state === 'pending') setSent(null);
+    // Venter ikke kortet lenger, sier tilstanden det, og linja om å godkjenne igjen er over.
+    else if (result.ok) setError(null);
     setLoad((was) =>
       result.ok ? { status: 'ready', card: result.card } : was.status === 'ready' ? was : { status: 'failed' },
     );
@@ -116,7 +118,10 @@ function MarkerCard({ route, navigation }: ScreenProps<'MarkerApprove'>) {
       latest.begin();
       const now = await fetchMarkerCard(leagueId, gameId, playerUserId);
       const changed = now.ok && card !== null && reviewKey(now.card) !== reviewKey(card);
-      if (now.ok && changed) setLoad({ status: 'ready', card: now.card });
+      if (now.ok && changed) {
+        setLoad({ status: 'ready', card: now.card });
+        if (now.card.state === 'pending') setError(MARKER_TEXT.changed);
+      }
       if (!now.ok) setError(now.reason === 'offline' || now.reason === 'network' ? OFFLINE_NOTE : MARKER_TEXT.loadFailed);
       if (!now.ok || changed) {
         setBusy(null);
