@@ -479,3 +479,12 @@ it('en spiller en annen har flyttet, står på det nye laget når telefonen våk
   await fireEvent.press(screen.getByTestId('cup-player-save'));
   expect(setCupParticipantRole).toHaveBeenCalledWith('cup-1', 'ola', expect.objectContaining({ teamNumber: 2 }));
 });
+
+it('våkner telefonen uten nett, står det arrangøren har skrevet om en gjest', async () => {
+  answer({ ok: true, view: room() });
+  await renderList();
+  await fireEvent.changeText(screen.getByTestId('cup-guest-name'), 'Gjest Hansen');
+  answer({ ok: false, reason: 'offline' });
+  await act(async () => fireForeground());
+  expect(screen.getByTestId('cup-guest-name').props.value).toBe('Gjest Hansen');
+});

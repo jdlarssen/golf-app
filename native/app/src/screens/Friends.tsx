@@ -111,20 +111,21 @@ export function Friends({ navigation, route }: ScreenProps<'Friends'>) {
 
   // Første henting bor i effekten, med avbrudd hvis skjermen lukkes først.
   // Etter en handling og ved «Prøv igjen» hentes lista med `reload`.
+  const latest = useLatestLoad();
   useEffect(() => {
     let cancelled = false;
+    const token = latest.begin();
     void fetchFriends().then((result) => {
-      if (!cancelled) setLoad(toLoadState(result));
+      if (!cancelled && latest.isCurrent(token)) setLoad(toLoadState(result));
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [latest]);
 
   // Feiler hentingen etter en handling, står lista og svarlinja som de var:
   // handlingen gikk gjennom, bare oppfriskingen uteble. Feilvisningen er for
   // når det ikke finnes noen liste å vise.
-  const latest = useLatestLoad();
   const reload = useCallback(async () => {
     const token = latest.begin();
     const next = toLoadState(await fetchFriends());
