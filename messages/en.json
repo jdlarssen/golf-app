@@ -3077,6 +3077,7 @@
       "guestMeta": "HCP {hcp} · {tee}",
       "remove": "Remove the guest",
       "removePending": "Removing …",
+      "removed": "Your guest has been removed.",
       "receiptIn": "{name} is in.",
       "receiptPending": "{name} is waiting for the organiser's answer.",
       "organiserMessage": "Guest, brought by {host}",

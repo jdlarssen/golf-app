@@ -372,7 +372,7 @@ describe('removeBroughtGuest', () => {
 
   it('the host\'s own guest: the request is withdrawn by the host, then the seat goes', async () => {
     setupRemove(row());
-    expect(await remove()).toBe(`/games/${GAME}/ta-med-gjest`);
+    expect(await remove()).toBe(`/games/${GAME}/ta-med-gjest?status=removed`);
     const [update, del] = writes();
     expect(update!.table).toBe('game_registration_requests');
     expect(update!.args[0]).toEqual({

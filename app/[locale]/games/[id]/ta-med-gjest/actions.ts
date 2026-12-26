@@ -424,5 +424,5 @@ export async function removeBroughtGuest(gameId: string, formData: FormData): Pr
   expireGameCache(gameId);
   // #2482: a seated guest's seat goes to the first on the waiting list.
   await promoteWaitlist(gameId);
-  redirect({ href: page, locale });
+  redirect({ href: `${page}?status=removed`, locale });
 }
