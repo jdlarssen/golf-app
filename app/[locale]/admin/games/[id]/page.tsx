@@ -295,7 +295,8 @@ export default async function GameDetailPage({
     if (!tErrors.has(key)) return undefined;
     const list =
       errorCode === 'pending_players' ? await pendingPlayerList(first(sp.pending)) : '';
-    return tErrors(key, { ...args.values, list });
+    // `team` is for `team_has_strokes`: the team whose strokes stop the move.
+    return tErrors(key, { ...args.values, list, team: Number(first(sp.team) ?? 0) });
   }
 
   const { supabase } = await getAdminGameContext();

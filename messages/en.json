@@ -4766,6 +4766,8 @@
         "bad_flight": "Invalid flight number. Choose a flight from the list.",
         "bad_interval": "Choose 8, 10 or 12 minutes between the flights.",
         "team_full": "That team is full. Choose a different team.",
+        "team_has_strokes": "The teams can't be changed now, because team {team} already has strokes entered.",
+        "db_scores": "Could not read the strokes, so the teams were not changed. Please try again.",
         "bad_team": "Invalid team number. Choose a team from the list.",
         "rotation_player_count_wolf": "Wolf needs 3–5 players to start. {count} signed up so far.",
         "rotation_player_count_round_robin": "Round Robin needs exactly 4 players to start. {count} signed up so far.",
