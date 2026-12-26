@@ -185,7 +185,7 @@ describe('SurveyForm', () => {
     await waitFor(() => expect(window.location.search).toBe(''));
   });
 
-  it('already answered: says that the first answers count, and does not thank for these', async () => {
+  it('already answered: says that the first answers count, and not that these were saved', async () => {
     action.mockResolvedValueOnce('already_answered');
     render(<Form />);
     goToQuestion(LAST);
