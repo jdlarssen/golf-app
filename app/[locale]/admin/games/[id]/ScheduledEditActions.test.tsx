@@ -1,13 +1,12 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import no from '@/messages/no.json';
-import type { StartBlockReason } from '@/lib/games/startBlockReasons';
 import { ScheduledEditActions } from './ScheduledEditActions';
 
 const { errors, cta } = no.admin.game;
 const TEE_OFF = '2027-01-04T08:00:00.000Z';
 
-async function show(links: { is_round_card?: boolean; source_game_id?: string | null; scheduled_tee_off_at?: null }, errorCode?: string, canSetTime = true, now: { blockReason?: StartBlockReason; leftBehind?: boolean; hasMatches?: boolean } = {}) {
+async function show(links: { is_round_card?: boolean; source_game_id?: string | null; scheduled_tee_off_at?: null }, errorCode?: string, canSetTime = true, now: Partial<Pick<Parameters<typeof ScheduledEditActions>[0], 'blockReason' | 'leftBehind' | 'roundDecided' | 'hasMatches'>> = {}) {
   render(
     await ScheduledEditActions({
       gameId: 'g1',
@@ -15,6 +14,7 @@ async function show(links: { is_round_card?: boolean; source_game_id?: string | 
       startsByItself: true,
       blockReason: now.blockReason,
       leftBehind: now.leftBehind ?? false,
+      roundDecided: now.roundDecided ?? false,
       hasMatches: now.hasMatches ?? false,
       errorCode,
       canSetTime,
@@ -46,6 +46,8 @@ describe('the edit card of a scheduled game', () => {
     ['a match its round started without', { source_game_id: 'card-1' }, { leftBehind: true }, 'match_left_behind'],
     ['the same match, short of a player', { source_game_id: 'card-1' }, { leftBehind: true, blockReason: 'incomplete_sides' }, 'match_left_behind_blocked'],
     ['the same match, decided by a withdrawal', { source_game_id: 'card-1' }, { leftBehind: true, blockReason: 'decided_by_withdrawal' }, 'decided_by_withdrawal'],
+    ['the same match, waiting for a choice about the partner', { source_game_id: 'card-1' }, { leftBehind: true, blockReason: 'play_on_pending' }, 'play_on_pending'],
+    ['a match whose round a withdrawal decided', { source_game_id: 'card-1' }, { roundDecided: true }, 'match_round_decided'],
     ['the same match, in a finished cup', { source_game_id: 'card-1' }, { leftBehind: true, blockReason: 'cup_finished' }, 'finished_cup_time'],
     ['a match that waits for its round', { source_game_id: 'card-1' }, { blockReason: 'waits_for_round' }, 'derived_match_locked'],
     ['the scorecard, in a finished cup', { is_round_card: true }, { hasMatches: true, blockReason: 'cup_finished' }, 'finished_cup_time'],
