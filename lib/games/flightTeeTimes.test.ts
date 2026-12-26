@@ -149,6 +149,7 @@ describe('startGroupFor', () => {
       ['acey_deucey', 1],
       ['nines', 1],
       ['mini_cup', 1],
+      ['mixed_round', 1],
     ];
     for (const [gameMode, teamSize] of one) {
       expect(startGroupFor({ gameMode, teamSize, flightNumber: 2, teamNumber: 2 })).toBe(1);

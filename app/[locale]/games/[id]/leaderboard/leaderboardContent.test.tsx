@@ -142,6 +142,13 @@ describe('renderLeaderboardContent — the last branch', () => {
     );
   });
 
+  // A readable setup too: the web has no board for the format yet (#3209).
+  it.each(['active', 'finished'] as const)('Byttelag has no board yet and says so, never best ball (%s)', async (status) => {
+    await board('mixed_round', status);
+    expect(screen.getByTestId('unknown-format-view')).toHaveTextContent(noMessages.leaderboard.common.unknownFormat);
+    expect(screen.queryByTestId('best-ball-board')).toBeNull();
+  });
+
   it('best ball is still drawn there', async () => {
     await board('best_ball');
     expect(screen.getByTestId('best-ball-board')).toBeInTheDocument();

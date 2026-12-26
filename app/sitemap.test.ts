@@ -26,9 +26,9 @@ describe('sitemap', () => {
   );
 
   // #3199: in the engine, but no app build in the shops can set one up.
-  it('leaves out the minicup until it can be played', async () => {
+  it.each(['mini_cup', 'mixed_round'])('leaves out %s until it can be played', async (mode) => {
     const urls = (await sitemap()).map((entry) => entry.url);
-    expect(urls).not.toContain(`${BASE}/spillformater/mini_cup`);
+    expect(urls).not.toContain(`${BASE}/spillformater/${mode}`);
   });
 
   it.each(ARRANGE_AUDIENCES)(

@@ -533,6 +533,10 @@ export function ResultView({
       );
     }
 
+    // #3209: motoren finnes, men appen har ingen tavle for Byttelag ennå.
+    case 'mixed_round':
+      return <CalmNote text={UNKNOWN_FORMAT_RESULT_MESSAGE} testID="leaderboard-unknown-format" />;
+
     default: {
       // `never`-vakten er kompilefeilen; returen under er fallskjermen. En
       // motor som en dag sender en kind denne app-versjonen ikke kjenner

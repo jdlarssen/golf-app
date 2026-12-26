@@ -4,6 +4,7 @@ import {
   type RevansjeGameRow,
   type RevansjePlayerRow,
 } from './buildRevansjeInitialValues';
+import { MIXED_ROUND_SETUP } from './__fixtures__/mixedRound';
 import { buildMiniCupConfig } from './miniCup';
 import type { GameModeConfig } from '@/lib/scoring/modes/types';
 
@@ -224,6 +225,19 @@ describe('buildRevansjeInitialValues — mini_cup', () => {
       mini_cup_pairing: '14-23',
       mini_cup_tie: 'fewest_strokes',
     });
+    expect(result.players?.map((p) => p.team_number)).toEqual(seats);
+  });
+});
+
+describe('buildRevansjeInitialValues — mixed_round (#3209)', () => {
+  it('oppsettet og plassene 1–4 følger med', () => {
+    const seats = [3, 1, 4, 2];
+    const result = buildRevansjeInitialValues(
+      baseGame({ game_mode: 'mixed_round', mode_config: MIXED_ROUND_SETUP }),
+      seats.map((team_number, i) => player({ user_id: `u${i}`, team_number })),
+    );
+    expect(result.game_mode).toBe('mixed_round');
+    expect(JSON.parse(result.mixed_round_setup!)).toEqual(MIXED_ROUND_SETUP);
     expect(result.players?.map((p) => p.team_number)).toEqual(seats);
   });
 });

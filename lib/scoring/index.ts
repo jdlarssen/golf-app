@@ -40,6 +40,7 @@ import * as aceyDeucey from './modes/aceyDeucey';
 import * as shamble from './modes/shamble';
 import * as patsome from './modes/patsome';
 import * as miniCup from './modes/miniCup';
+import * as mixedRound from './modes/mixedRound';
 import type { ScoringContext, ModeResult } from './modes/types';
 
 export function computeLeaderboard(ctx: ScoringContext): ModeResult {
@@ -90,6 +91,8 @@ export function computeLeaderboard(ctx: ScoringContext): ModeResult {
       return patsome.compute(ctx);
     case 'mini_cup':
       return miniCup.compute(ctx);
+    case 'mixed_round':
+      return mixedRound.compute(ctx);
   }
 }
 

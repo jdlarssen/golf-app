@@ -1640,6 +1640,7 @@ function FormDataInputs({
     ninesVariant,
     miniCupPairing,
     miniCupTie,
+    mixedRoundSetup,
     ninesScoring,
     aceyDeuceyScoring,
     shambleVariant,
@@ -1883,6 +1884,9 @@ function FormDataInputs({
           <input type="hidden" name="mini_cup_pairing" value={miniCupPairing ?? ''} />
           <input type="hidden" name="mini_cup_tie" value={miniCupTie ?? ''} />
         </>
+      )}
+      {gameMode === 'mixed_round' && (
+        <input type="hidden" name="mixed_round_setup" value={mixedRoundSetup ?? ''} />
       )}
       {isPatsome && (
         <>

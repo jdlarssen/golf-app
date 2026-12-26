@@ -5,6 +5,7 @@ import enMessages from '@/messages/en.json';
 import { fitsPlayerCount, soloPlayerCap } from '@/lib/wizard/fitsPlayerCount';
 import { rotationSlotRange } from '@/lib/games/assignRotationSlots';
 import { buildGameInsertPayload } from '@/lib/games/gamePayload';
+import { MIXED_ROUND_SETUP } from '@/lib/games/__fixtures__/mixedRound';
 import { wholeNumber } from '@/lib/__tests__/copyNumbers';
 import {
   START_COUNT_MODES,
@@ -23,6 +24,7 @@ describe('startPlayerCountRange (#2071)', () => {
     ['skins', 2, 16],
     ['bingo_bango_bongo', 2, 4],
     ['mini_cup', 4, 4],
+    ['mixed_round', 4, 4],
   ] as const)('%s → %i–%i', (mode, min, max) => {
     expect(startPlayerCountRange(mode)).toEqual({ min, max });
   });
@@ -34,12 +36,13 @@ describe('startPlayerCountRange (#2071)', () => {
     },
   );
 
-  it('lista over formater har samme åtte som hjelperen gir område for', () => {
+  it('lista over formater har samme ni som hjelperen gir område for', () => {
     expect([...START_COUNT_MODES].sort()).toEqual(
       [
         'acey_deucey',
         'bingo_bango_bongo',
         'mini_cup',
+        'mixed_round',
         'nassau',
         'nines',
         'round_robin',
@@ -76,6 +79,7 @@ describe('startPlayerCountRange samsvarer med fitsPlayerCount og soloPlayerCap',
     expect(rotationSlotRange('nines')).toBeNull();
     // The seats are the organiser's choice, never drawn (#3199).
     expect(rotationSlotRange('mini_cup')).toBeNull();
+    expect(rotationSlotRange('mixed_round')).toBeNull();
   });
 });
 
@@ -90,6 +94,7 @@ function publishFd(mode: string, n: number): FormData {
   data.set('game_mode', mode);
   data.set('registration_mode', 'invite_only');
   if (mode === 'round_robin') data.set('round_robin_allowance_pct', '85');
+  if (mode === 'mixed_round') data.set('mixed_round_setup', JSON.stringify(MIXED_ROUND_SETUP));
   for (let i = 0; i < n; i++) data.set(`player_${i}_id`, `player-${i}`);
   return data;
 }
@@ -131,6 +136,7 @@ const TOO_MANY_KEY: Record<StartCountMode, string> = {
   round_robin: 'rrTooMany',
   acey_deucey: 'aceyTooMany',
   mini_cup: 'miniCupTooMany',
+  mixed_round: 'mixedRoundTooMany',
 };
 
 describe('tallene i copyen følger START_COUNT_RANGES (#2222)', () => {

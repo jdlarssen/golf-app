@@ -75,8 +75,8 @@ describe('/games/[id]/trekk-fra once the round has started', () => {
     await expect(open('active', 'mini_cup')).rejects.toThrow(`redirect /games/${GAME}`);
   });
 
-  it('a player who can withdraw, in a reopened round say, reads no refusal', async () => {
-    render(await open('active', 'stableford', 'game_locked'));
+  it.each(['stableford', 'mixed_round'])('a player who can withdraw (%s), in a reopened round say, reads no refusal', async (mode) => {
+    render(await open('active', mode, 'game_locked'));
     expect(screen.getByTestId('withdraw-submit')).toBeTruthy();
     expect(screen.queryByText('Spillet er i gang eller ferdig. Du kan ikke trekke deg nå.')).toBeNull();
   });

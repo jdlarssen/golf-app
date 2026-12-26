@@ -3,9 +3,11 @@
 // games.game_mode-discriminator i DB.
 
 import type { MiniCupConfig } from '@/lib/games/miniCup';
+import type { MixedRoundConfig } from '@/lib/games/mixedRound';
 import type { HoleRange } from '../holeSegment';
 import type { TieDecider } from '../tiebreaker';
 import type { MiniCupResult } from './miniCup';
+import type { MixedRoundResult } from './mixedRound';
 
 export type GameMode =
   | 'best_ball'
@@ -30,7 +32,8 @@ export type GameMode =
   | 'shamble'
   | 'patsome'
   | 'gruesome_matchplay'
-  | 'mini_cup';
+  | 'mini_cup'
+  | 'mixed_round';
 
 /**
  * Norske visnings-labels for hver spillmodus. Brukes av ModeChip i admin-
@@ -62,6 +65,7 @@ export const MODE_LABELS: Record<GameMode, string> = {
   patsome: 'Patsome',
   gruesome_matchplay: 'Gruesome',
   mini_cup: 'Minicup',
+  mixed_round: 'Byttelag',
 };
 
 /**
@@ -301,6 +305,7 @@ export function isSoloFormat(mode: GameMode, teamSize: number): boolean {
     case 'round_robin':
     case 'acey_deucey':
     case 'mini_cup':
+    case 'mixed_round':
       return true;
     case 'stableford':
     case 'modified_stableford':
@@ -361,6 +366,7 @@ export function formatPlayStyle(mode: GameMode): PlayStyle | 'unknown' {
     case 'round_robin':
     case 'acey_deucey':
     case 'mini_cup':
+    case 'mixed_round':
       return 'individual';
     case 'best_ball':
     case 'texas_scramble':
@@ -407,6 +413,9 @@ export const PLAY_STYLE_LABELS: Record<PlayStyle, string> = {
  * eksklusjon faktisk endrer resultatet: best ball, stableford-familien, solo
  * slagspill.
  *
+ * Byttelag (#3209) er også med, men der står poengene spilleren vant. Hen får
+ * ingen plass, og oppsettet sier om de andre spiller videre om poengene.
+ *
  * Out-of-scope (faller tilbake på «ikke levert» — scorene teller, som i dag):
  *  - scramble/shamble/patsome: delt lag-kort → WD har ingen scoring-effekt.
  *    Frafall tilbys ikke her, men en kontosletting midt i runden trekker
@@ -427,6 +436,7 @@ export function supportsWithdrawal(mode: CardMode): boolean {
     case 'stableford':
     case 'modified_stableford':
     case 'solo_strokeplay':
+    case 'mixed_round':
       return true;
     case 'singles_matchplay':
     case 'fourball_matchplay':
@@ -497,6 +507,7 @@ export function formatCapturesPutts(mode: GameMode): boolean {
     case 'round_robin':
     case 'acey_deucey':
     case 'mini_cup':
+    case 'mixed_round':
       return false;
     default: {
       // `never` keeps a new GameMode a compile error. At runtime an unknown
@@ -556,6 +567,8 @@ export type CountbackStamp = 'rulebook';
 export type GameModeConfig =
   /** Minicup: shape, limits and default live in `lib/games/miniCup.ts` (#3199). */
   | MiniCupConfig
+  /** Byttelag: the setup lives in `lib/games/mixedRound.ts` (#3209). */
+  | MixedRoundConfig
   | {
       kind: 'best_ball';
       team_size: 2;
@@ -1197,6 +1210,11 @@ export interface ScoringContext {
    * Speiler `wolfChoices?`-mønstret.
    */
   bingoBangoBongoHoles?: BingoBangoBongoHoleInput[];
+  /**
+   * Byttelag (#3209): the players who withdrew. They stay in `players`, since the
+   * points they won stand. Only read by that engine.
+   */
+  withdrawnUserIds?: string[];
 }
 
 /**
@@ -2807,6 +2825,9 @@ export interface PatsomeResult {
  *
  * For mini_cup narrower man på `kind` og leser `matches`/`players`. En `rank`
  * er `null` til matchen som gir plassen, er avgjort (#3199).
+ *
+ * For mixed_round narrower man på `kind` og leser `holes`/`parts`/`players`. En
+ * `rank` er `null` for en trukket spiller (#3209).
  */
 export type ModeResult =
   | BestBallResult
@@ -2825,4 +2846,5 @@ export type ModeResult =
   | AceyDeuceyResult
   | ShambleResult
   | PatsomeResult
-  | MiniCupResult;
+  | MiniCupResult
+  | MixedRoundResult;

@@ -46,6 +46,8 @@ export function hasHoleByHoleView(gameMode: GameMode, modeConfig: GameModeConfig
     case 'patsome':
     // Two matches at a time, so the round-wide table has no place for it (#3199).
     case 'mini_cup':
+    // The same in Byttelag, where the game also changes along the way (#3209).
+    case 'mixed_round':
       return false;
     default: {
       // At runtime an unknown mode (older app binary, seed before deploy)

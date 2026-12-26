@@ -211,6 +211,16 @@ export const FORMAT_GUIDE: Readonly<Record<string, FormatGuide>> = {
       'Dere bruker ett scorekort hele runden. Finalen er klar så snart begge semifinalene er avgjort.',
     ],
   },
+  mixed_round: {
+    summary:
+      'Fire spillere bytter lag og spill underveis. Hver spiller samler egne poeng, også på hullene der dere er på lag.',
+    points: [
+      'Arrangøren deler runden i deler og velger spill for hver del: best ball, singler eller alle mot alle.',
+      'I best ball teller den laveste scoren på laget, og begge på laget som vinner, får poeng. I singler og alle mot alle får bare vinneren.',
+      'Den som har lavest handicap i matchen, får ingen slag. De andre får slag for forskjellen.',
+      'Flest poeng etter 18 hull vinner. Like poeng gir delt plass.',
+    ],
+  },
   acey_deucey: {
     summary:
       'Fire spillere. På hvert hull tar den med lavest score tre poeng, ett fra hver av de andre. Den med høyest gir tre poeng fra seg.',

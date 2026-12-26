@@ -682,14 +682,14 @@ describe('formtoppen', () => {
     });
   });
 
-  it('takes no netto from a minicup: the strokes belong to the matches (#3199)', () => {
+  it.each(['mini_cup', 'mixed_round'] as const)('takes no netto from %s: the strokes belong to the matches (#3199, #3209)', (gameMode) => {
     const rounds = [
       game({
         playedAt: new Date('2026-04-01T08:00:00Z'),
         players: [player(ME, { holes: flatRound(5), courseHandicap: 10 })], // 90 / 80
       }),
       game({
-        gameMode: 'mini_cup',
+        gameMode,
         playedAt: new Date('2026-05-01T08:00:00Z'),
         players: [player(ME, { holes: flatRound(4), courseHandicap: 10 })], // 72, no netto
       }),
@@ -707,7 +707,7 @@ describe('formtoppen', () => {
   // Every GameMode, so a new format fails here until it is placed.
   // 'own' = own ball: brutto and netto. 'team' = one ball for the team: no round
   // of the player's own.
-  const FORMATS: Record<Exclude<GameMode, 'mini_cup'>, 'own' | 'team'> = {
+  const FORMATS: Record<Exclude<GameMode, 'mini_cup' | 'mixed_round'>, 'own' | 'team'> = {
     best_ball: 'own', stableford: 'own', modified_stableford: 'own', singles_matchplay: 'own',
     solo_strokeplay: 'own', fourball_matchplay: 'own', wolf: 'own', nassau: 'own', skins: 'own',
     bingo_bango_bongo: 'own', nines: 'own', round_robin: 'own', acey_deucey: 'own', shamble: 'own',

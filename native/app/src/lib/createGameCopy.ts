@@ -92,6 +92,11 @@ export function describeCreateGameFailure(error: CreateGameFailure): string {
       return 'Minicup kan ikke spilles med «Avslør på slutten». Velg «Vis alt under runden» og prøv igjen.';
     case 'mini_cup_shotgun':
       return 'Minicup må starte på hull 1. Ta bort «Shotgun-start» og prøv igjen.';
+    // #3209
+    case 'mixed_round_shotgun':
+      return 'Byttelag må starte på hull 1. Ta bort «Shotgun-start» og prøv igjen.';
+    case 'mixed_round_setup_unreadable':
+      return 'Tørny kjenner ikke oppsettet på denne runden, så den ble ikke lagret.';
     case 'text_too_long':
       return 'Rundenavnet er for langt. Bruk høyst 120 tegn.';
 

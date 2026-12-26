@@ -114,8 +114,10 @@ export function playerCardFor({
   const cardMode = cardModeFor(bundle.game);
   const sharedHoles = captainId != null && sharesBallOnSomeHole(cardMode);
   // Et rundekort har ingen egne lagslag: matchene har dem. Da finnes ingen netto.
-  // Det samme gjelder en minicup, der slagene følger matchen hullet er i (#3199).
-  const matchesOwnStrokes = typeof cardMode === 'object' || mode === 'mini_cup';
+  // Det samme gjelder en minicup, der slagene følger matchen hullet er i (#3199),
+  // og Byttelag, der de følger delen (#3209).
+  const matchesOwnStrokes =
+    typeof cardMode === 'object' || mode === 'mini_cup' || mode === 'mixed_round';
   // «Leverer laget samlet?» styrer alt som sier noe om leveringen, og handicapet
   // i toppen. I Patsome leverer hver spiller sitt eget kort.
   const teamMode = captainId != null && deliveryCoversWholeTeam(mode);

@@ -4,7 +4,7 @@ import { removalLockedCode, softWithdrawOpen } from './softWithdrawRule';
 
 /** Type A (#2752): when a withdrawal can be undone. The server and both buttons read this. */
 describe('softWithdrawOpen', () => {
-  it.each(['best_ball', 'stableford', 'modified_stableford', 'solo_strokeplay'] as const)(
+  it.each(['best_ball', 'stableford', 'modified_stableford', 'solo_strokeplay', 'mixed_round'] as const)(
     'et aktivt spill i %s: ja',
     (mode) => {
       expect(softWithdrawOpen({ status: 'active', mode })).toBe(true);
@@ -37,6 +37,7 @@ describe('removalLockedCode (#3199)', () => {
   it.each([
     ['best_ball', 'roster_locked'],
     ['mini_cup', 'game_locked'],
+    ['mixed_round', 'roster_locked'],
     ['singles_matchplay', 'game_locked'],
     ['skins', 'game_locked'],
   ] as const)('%s → %s', (mode, code) => {

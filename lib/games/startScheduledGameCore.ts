@@ -19,7 +19,7 @@ import {
   type GreensomeStartPlayer,
 } from './greensomeOverridePlan';
 import { assignRotationSlots, rotationSlotRange } from './assignRotationSlots';
-import { seatMiniCupPlayers } from './miniCup';
+import { seatFourPlayers } from './fourSeats';
 import type { StartCountMode } from './startPlayerCount';
 import { effectiveHcpAllowancePct, effectiveHcpMaxStrokes } from './hcpAllowance';
 import {
@@ -290,15 +290,16 @@ export async function readStartBlock(
 }
 
 /**
- * The seats a minicup is missing at start (#3199). The organiser's draw stands;
+ * The seats a format with four seats is missing at start: a minicup (#3199) and a
+ * round with new teams along the way (#3209). The organiser's draw stands;
  * a player without a seat gets a free one, in the order they confirmed, and one
  * who withdrew gives theirs up, since a seat two rows claim belongs to nobody in
  * the engine. Only the rows that change, so a retry after a crash goes on where
  * it stopped.
  */
-function miniCupSeatWrites(roster: readonly StartRosterRow[]) {
+function fourSeatWrites(roster: readonly StartRosterRow[]) {
   const seated = [
-    ...seatMiniCupPlayers(
+    ...seatFourPlayers(
       roster.filter((r) => r.withdrawn_at == null).sort(byConfirmedOrder),
     ),
     ...roster
@@ -401,8 +402,8 @@ export async function startScheduledGameCore(
   // no-op now answers `db_players` / `db_game`.
   const slots = rotationRange
     ? assignRotationSlots(activeIds)
-    : game.game_mode === 'mini_cup'
-      ? miniCupSeatWrites(roster)
+    : game.game_mode === 'mini_cup' || game.game_mode === 'mixed_round'
+      ? fourSeatWrites(roster)
       : [];
   for (const slot of slots) {
     try {

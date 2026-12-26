@@ -26,6 +26,7 @@ import type {
 
 import { FLAGGED_POINTS } from './__fixtures__/flaggedPointsGames';
 import { miniCupRound } from './__fixtures__/miniCupRound';
+import { mixedRoundResult } from './__fixtures__/mixedRound';
 import { buildShareCardData } from './buildShareCardData';
 
 // ---------------------------------------------------------------------------
@@ -1260,5 +1261,27 @@ describe('mini_cup — the four places, and the final as the match (#3199)', () 
 
   it('no match while the finalists are unknown', () => {
     expect(card(miniCupRound({ through: 3 }))).toMatchObject({ band: 'matchplay', podium: [], match: null });
+  });
+});
+
+describe('mixed_round — the places by points (#3209)', () => {
+  const nameByUserId = names(['a', 'Alice'], ['b', 'Bob'], ['c', 'Charlie'], ['d', 'Dave']);
+  const card = (withdrawn: string[] = [], sharerId: string | null = null) =>
+    // Seats are not teams: a stray team name must not name a player.
+    buildShareCardData({ result: mixedRoundResult({ withdrawn }), nameByUserId, sharerId, parByHole: PAR_72, sideWinners: [], teamNames: { 1: 'Lag 1' } });
+  const lines = (withdrawn?: string[]) => card(withdrawn).podium.map((r) => [r.rank, r.name, r.score]);
+
+  it('half a point stays in the number, and two with the same points share the place', () => {
+    expect(card().band).toBe('placement');
+    expect(lines()).toEqual([
+      [1, 'Alice', { kind: 'points', value: 7.5 }],
+      [2, 'Charlie', { kind: 'points', value: 5 }],
+      [2, 'Dave', { kind: 'points', value: 5 }],
+    ]);
+  });
+
+  it('a withdrawn player is not on the card, not even as the one who shares it', () => {
+    expect(lines(['a']).map(([rank, name]) => [rank, name])).toEqual([[1, 'Charlie'], [1, 'Dave'], [3, 'Bob']]);
+    expect(card(['a'], 'a').sharerStrip).toBeNull();
   });
 });

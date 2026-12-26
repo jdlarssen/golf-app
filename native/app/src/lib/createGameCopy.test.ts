@@ -74,6 +74,8 @@ const FAILURE_MAP = {
   team_name_too_long: 'team_name_too_long',
   mini_cup_hidden_standings: 'mini_cup_hidden_standings',
   mini_cup_shotgun: 'mini_cup_shotgun',
+  mixed_round_setup_unreadable: 'mixed_round_setup_unreadable',
+  mixed_round_shotgun: 'mixed_round_shotgun',
   // #1858 og #1882: webbens tekster for disse fem navnga ett format under en
   // kode som fyrer for mange — nå er de format-agnostiske, og appen speiler
   // dem igjen.

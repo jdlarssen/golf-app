@@ -45,6 +45,7 @@ export function ceremonySupported(mode: GameMode): boolean {
     case 'round_robin':
     case 'acey_deucey':
     case 'mini_cup':
+    case 'mixed_round':
       return false;
     default: {
       const unplaced: never = mode;

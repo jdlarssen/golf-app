@@ -7,6 +7,7 @@ import {
 import { buildUniformContext } from './context/buildUniformContext';
 import type { CourseHoleRow, ScoreRow } from '@/lib/supabase/queryFragments';
 import { buildMiniCupConfig } from '@/lib/games/miniCup';
+import { MIXED_ROUND_SCORES, MIXED_ROUND_SETUP, mixedRoundResult } from '@/lib/games/__fixtures__/mixedRound';
 import type { MiniCupResult } from './modes/miniCup';
 import type { BestBallResult, GameModeConfig } from './modes/types';
 
@@ -212,5 +213,38 @@ describe('buildModeResultFromData', () => {
     ]);
     expect(result.matches[2].match?.result?.formatted).toBe('5&4');
     expect(result.players.map((p) => p.userId)).toEqual(['p3', 'p1', 'p2', 'p4']);
+  });
+});
+
+describe('Byttelag from the rows of one game (#3209)', () => {
+  const game: GameForScoring = {
+    id: 'game-1',
+    game_mode: 'mixed_round',
+    mode_config: MIXED_ROUND_SETUP,
+    course_id: 'course-1',
+    hole_from: 1,
+    hole_to: 18,
+    source_game_id: null,
+  };
+  const FOUR = ['a', 'b', 'c', 'd'].map((id, i) => ({ ...player(id, i + 1), flight_number: 1 }));
+  const SCORES = MIXED_ROUND_SCORES.map((s) => scoreRow(s.userId, s.holeNumber, s.gross));
+  const AWAY = '2026-12-25T10:00:00Z';
+
+  it('is the engine’s own result', () => {
+    expect(buildModeResultFromData(game, FOUR, HOLES_18, SCORES)).toEqual(mixedRoundResult());
+  });
+
+  it('a withdrawn player stays in the result with the points they won, and has no place', () => {
+    const rows = FOUR.map((p) => (p.user_id === 'a' ? { ...p, withdrawn_at: AWAY } : p));
+    const result = buildModeResultFromData(game, rows, HOLES_18, SCORES);
+    expect(result).toEqual(mixedRoundResult({ withdrawn: ['a'] }));
+    expect(result).toMatchObject({
+      players: [{ userId: 'c' }, { userId: 'd' }, { userId: 'b' }, { userId: 'a', points: 7.5, rank: null, withdrawn: true }],
+    });
+  });
+
+  it('a fifth player who withdrew before the start and has no seat changes nothing', () => {
+    const rows = [...FOUR, { ...player('e', 0), team_number: null, flight_number: null, withdrawn_at: AWAY }];
+    expect(buildModeResultFromData(game, rows, HOLES_18, SCORES)).toEqual(mixedRoundResult());
   });
 });

@@ -1190,6 +1190,7 @@ describe('OrganiserSection — avslag fordi runden har skiftet status (#3199)', 
     ['scheduled', 'best_ball', false],
     ['finished', 'best_ball', false],
     ['active', 'mini_cup', false], // formatet kjenner ikke frafall
+    ['active', 'mixed_round', true],
     ['active', 'best_ball', true],
   ])('køen leses bare når arrangøren kan trekke noen: %s, %s → %s', async (status, gameMode, read) => {
     await render(

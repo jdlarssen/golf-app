@@ -140,6 +140,12 @@ function linesOf(result: ModeResult): Line[] | null {
     case 'nassau':
       return result.players.map((p) => player(p.userId, p.rank, p.units, 'points'));
 
+    // A withdrawn player keeps the points and has no place (#3209).
+    case 'mixed_round':
+      return result.players.flatMap((p) =>
+        p.rank === null ? [] : [player(p.userId, p.rank, p.points, 'points')],
+      );
+
     // Places without a total: the board of the bracket shows them (#3199).
     case 'mini_cup':
       return null;

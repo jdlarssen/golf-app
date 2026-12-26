@@ -136,6 +136,7 @@ export type StepFourMissingKey =
   | 'rrTooMany'
   | 'aceyTooMany'
   | 'miniCupTooMany'
+  | 'mixedRoundTooMany'
   | 'patsomeUnderMin'
   | 'patsomeOdd'
   | 'patsomeAssign'
@@ -183,6 +184,7 @@ const FIXED_COUNT = {
   round_robin: { under: 'rrUnderMin', over: 'rrTooMany' },
   acey_deucey: { under: 'ninesUnderMin', over: 'aceyTooMany' },
   mini_cup: { under: 'rrUnderMin', over: 'miniCupTooMany' },
+  mixed_round: { under: 'rrUnderMin', over: 'mixedRoundTooMany' },
 } as const;
 type FixedCountMode = keyof typeof FIXED_COUNT;
 

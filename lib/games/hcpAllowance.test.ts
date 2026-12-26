@@ -40,6 +40,8 @@ const EXPECTED: Record<GameMode, boolean> = {
   acey_deucey: false,
   // The semifinals and the finals follow singles match play (#3199).
   mini_cup: true,
+  // Its two shares are in the setup (#3209).
+  mixed_round: false,
   // #2570: shamble and champagne scramble (a shamble variant) take the
   // general percentage too.
   shamble: true,

@@ -144,6 +144,7 @@ describe('teamsAssignmentParts — tee per spiller (#2437)', () => {
     'round_robin',
     'acey_deucey',
     'mini_cup',
+    'mixed_round',
     'stableford',
     'solo_strokeplay',
   ] as const)('%s med én valgt spiller viser tee per spiller', (mode) => {

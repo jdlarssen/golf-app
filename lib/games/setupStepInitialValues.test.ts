@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildSetupStepInitialValues } from './setupStepInitialValues';
+import { MIXED_ROUND_SETUP } from './__fixtures__/mixedRound';
 import { buildMiniCupConfig } from './miniCup';
 import type { GameModeConfig } from '@/lib/scoring/modes/types';
 
@@ -147,6 +148,13 @@ describe('buildSetupStepInitialValues', () => {
     expect(
       buildSetupStepInitialValues(buildMiniCupConfig({ pairing: '13-24', tie: 'fewest_strokes' })),
     ).toEqual({ mini_cup_pairing: '13-24', mini_cup_tie: 'fewest_strokes' });
+  });
+
+  it('mixed_round: hele oppsettet følger med, og ingenting når det ikke kan leses (#3209)', () => {
+    const { mixed_round_setup, ...rest } = buildSetupStepInitialValues(MIXED_ROUND_SETUP);
+    expect(JSON.parse(mixed_round_setup!)).toEqual(MIXED_ROUND_SETUP);
+    expect(rest).toEqual({});
+    expect(buildSetupStepInitialValues({ ...MIXED_ROUND_SETUP, parts: [] })).toEqual({});
   });
 
   it('acey_deucey: restaurerer scoring og kr_per_unit (audit 20.11, p11)', () => {

@@ -17,6 +17,7 @@ import { buildSkinsContext } from '@/lib/scoring/context/buildSkinsContext';
 import { buildNinesContext } from '@/lib/scoring/context/buildNinesContext';
 import { buildRoundRobinContext } from '@/lib/scoring/context/buildRoundRobinContext';
 import { buildMiniCupContext } from '@/lib/scoring/context/buildMiniCupContext';
+import { buildMixedRoundContext } from '@/lib/scoring/context/buildMixedRoundContext';
 import { buildAceyDeuceyContext } from '@/lib/scoring/context/buildAceyDeuceyContext';
 import { buildBingoBangoBongoContext } from '@/lib/scoring/context/buildBingoBangoBongoContext';
 import { buildUniformContext } from '@/lib/scoring/context/buildUniformContext';
@@ -181,6 +182,8 @@ export function buildContextForMode(args: {
       return buildRoundRobinContext({ gameId, modeConfig, players, holesRows, scoresRows });
     case 'mini_cup':
       return buildMiniCupContext({ gameId, modeConfig, players, holesRows, scoresRows });
+    case 'mixed_round':
+      return buildMixedRoundContext({ gameId, modeConfig, players, holesRows, scoresRows });
     case 'acey_deucey':
       return buildAceyDeuceyContext({ gameId, modeConfig, players, holesRows, scoresRows });
     case 'wolf':

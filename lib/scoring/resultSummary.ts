@@ -66,6 +66,16 @@ export function computeResultSummaries(
       break;
     }
 
+    // --- Byttelag (#3209): plass til dem som ikke har trukket seg --------------
+    case 'mixed_round': {
+      emitPlacements(
+        map,
+        result.players.flatMap(({ userId, rank }) => (rank === null ? [] : [{ userId, rank }])),
+        false,
+      );
+      break;
+    }
+
     // --- Lag-strokeplay → placement, isTeam=true ------------------------------
     case 'best_ball': {
       emitTeamPlacements(

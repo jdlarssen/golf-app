@@ -8,6 +8,7 @@
 // why a corrected stroke moves the points with it, and why a withdrawal that is
 // undone leaves no trace.
 
+import { isFourSeat } from '@/lib/games/fourSeats';
 import {
   matchupsForPart,
   MIXED_ROUND_DEFAULTS,
@@ -117,10 +118,18 @@ const DIFFERENCE_CONFIG: GameModeConfig = {
   match_strokes: 'difference',
 };
 
+/** The round from the shared context (`lib/scoring/index.ts`). */
+export function compute(ctx: ScoringContext): MixedRoundResult {
+  return computeMixedRound(ctx.game.mode_config, {
+    ...ctx,
+    withdrawnUserIds: ctx.withdrawnUserIds ?? [],
+  });
+}
+
 /** `rawConfig` is `games.mode_config` as it is stored. */
 export function computeMixedRound(rawConfig: unknown, input: MixedRoundInput): MixedRoundResult {
   const config = readMixedRoundConfig(rawConfig);
-  const seated = input.players.filter((p) => isSeat(p.teamNumber));
+  const seated = input.players.filter((p) => isFourSeat(p.teamNumber));
   const everySeatOnce =
     seated.length === MIXED_ROUND_PLAYERS &&
     new Set(seated.map((p) => p.teamNumber)).size === MIXED_ROUND_PLAYERS;
@@ -414,10 +423,6 @@ function isCounted({ matches }: MixedRoundHoleLine): boolean {
 
 function tieRuleOf(part: MixedRoundPart): 'none' | 'half' | 'carry' {
   return part.game === 'best_ball' ? 'none' : part.tie;
-}
-
-function isSeat(seat: number | null): boolean {
-  return seat !== null && Number.isInteger(seat) && seat >= 1 && seat <= MIXED_ROUND_PLAYERS;
 }
 
 function userIds({ sides }: Match): string[][] {

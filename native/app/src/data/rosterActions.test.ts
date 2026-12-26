@@ -537,6 +537,7 @@ describe('rosterActions', () => {
     it.each([
       ['active', 'stableford', 'roster-locked'], // der trekkes spilleren i stedet
       ['active', 'mini_cup', 'game-locked'],
+      ['active', 'mixed_round', 'roster-locked'],
       ['finished', 'stableford', 'game-finished'],
       ['finished', 'mini_cup', 'game-finished'],
     ])('nekter fjerning i en runde som er %s (%s) → %s', async (status, mode, reason) => {

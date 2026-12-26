@@ -58,6 +58,8 @@ export function defaultTeamSizeForMode(mode: GameMode): FormatTeamSize {
   if (mode === 'acey_deucey') return 1;
   // Minicup (#3199): four players, team_number 1-4 = seat in the semifinals.
   if (mode === 'mini_cup') return 1;
+  // Byttelag (#3209): the same seats. The teams change along the way.
+  if (mode === 'mixed_round') return 1;
   // Shamble / Champagne Scramble: lag-format, default 4-mannslag (klassisk
   // shamble-størrelse). Admin kan endre til 3 via ShambleSetup.
   if (mode === 'shamble') return 4;

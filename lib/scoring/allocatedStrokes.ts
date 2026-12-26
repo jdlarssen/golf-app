@@ -98,8 +98,10 @@ function strokeRuleFor(mode: GameMode): StrokeRule {
     // Minicup (#3199): the strokes follow the match a hole belongs to, so no
     // single number holds for 18 holes. A view that shows them per hole reads
     // `miniCupStrokesOnHole` (`modes/miniCup.ts`), which gives null on the
-    // finals until both semifinals are decided.
+    // finals until both semifinals are decided. In Byttelag (#3209) they follow
+    // the part the hole is in: `mixedRoundStrokesOnHole` (`modes/mixedRound.ts`).
     case 'mini_cup':
+    case 'mixed_round':
       return { kind: 'per_match' };
     default: {
       // At runtime an unknown mode (older app binary, seed before deploy)

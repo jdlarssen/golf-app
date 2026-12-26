@@ -1001,6 +1001,11 @@
         "pitch": "Fire spillere møtes to og to på de første ni hullene. Vinnerne spiller finale på de siste ni, og de to andre spiller om bronse.",
         "choose": "Velg minicup"
       },
+      "mixed_round": {
+        "line": "Nye lag underveis, og hver spiller samler poeng",
+        "pitch": "Fire spillere bytter lag og spill i løpet av runden. Dere spiller sammen på noen hull og mot hverandre på andre, og hver spiller samler egne poeng.",
+        "choose": "Velg byttelag"
+      },
       "acey_deucey": {
         "line": "Lavest score tar poeng fra de andre",
         "pitch": "Den med lavest score på hullet tar tre poeng, ett fra hver av de andre. Den med høyest gir fra seg tre. For akkurat fire spillere.",
@@ -1586,6 +1591,7 @@
         "nines": "Nines / Split Sixes",
         "round_robin": "Round Robin",
         "mini_cup": "Minicup",
+        "mixed_round": "Byttelag",
         "acey_deucey": "Acey Deucey",
         "shamble": "Shamble / Champagne Scramble",
         "patsome": "Patsome"
@@ -1713,6 +1719,7 @@
         "rrTooMany": "for mange spillere — Round Robin krever nøyaktig 4",
         "rrHandicap": "gyldig handicap-prosent (0-100)",
         "aceyTooMany": "for mange spillere — Acey Deucey krever nøyaktig 4",
+        "mixedRoundTooMany": "for mange spillere — Byttelag krever nøyaktig 4",
         "miniCupTooMany": "for mange spillere — Minicup krever nøyaktig 4",
         "patsomeUnderMin": "{remaining, plural, one {minst 1 spiller til} other {minst {remaining} spillere til}}",
         "patsomeOdd": "partall antall spillere (lag à 2)",
@@ -1914,6 +1921,8 @@
       "mini_cup_setup_unreadable": "Nettsiden kjenner ikke oppsettet på denne minicupen, så endringene ble ikke lagret.",
       "mini_cup_shotgun": "Minicup må starte på hull 1. Ta bort «Shotgun-start» og prøv igjen.",
       "mini_cup_hidden_standings": "Minicup kan ikke spilles med «Avslør på slutten». Velg «Vis alt under runden» og prøv igjen.",
+      "mixed_round_setup_unreadable": "Tørny kjenner ikke oppsettet på denne runden, så den ble ikke lagret.",
+      "mixed_round_shotgun": "Byttelag må starte på hull 1. Ta bort «Shotgun-start» og prøv igjen.",
       "bad_registration_mode": "Valget for hvem som kan melde seg på er ugyldig. Sett det på nytt under «Hvem kan melde seg på?».",
       "bad_registration_type": "Typen påmelding er ugyldig. Velg «Individuelt» eller «Lag».",
       "team_registration_unsupported_mode": "Lagpåmelding funker ikke med dette formatet. Velg «Individuelt», eller bytt til et format som spilles i lag.",
@@ -2514,6 +2523,17 @@
         "long": "Fire spillere møtes to og to i semifinaler på hull 1–9. Vinnerne spiller finale på hull 10–18, og de to andre spiller bronsefinale på de samme hullene. Hver match er matchplay over ni hull: den som har færrest nettoslag på et hull, vinner hullet. I hver match får den med høyest handicap slag for forskjellen, så du kan få slag i semifinalen og ingen i finalen. Står det likt etter ni hull, vinner den som vant et hull sist, eller den med færrest nettoslag hvis arrangøren har valgt det. Er det fortsatt likt, gjelder den andre av de to reglene. Hjelper ikke det heller, vinner den med lavest spillehandicap. Har begge samme handicap, vinner den som står først i matchen. Etter runden har alle en plass fra 1 til 4.",
         "example": "Hull 1–9: A møter B, og C møter D. A leder med to hull når det er ett igjen, og vinner 2&1. C og D står likt etter hull 9. C vant hull 8, og hull 9 ble delt, så C går videre. Hull 10–18: A og C spiller finale, og B og D spiller bronsefinale."
       },
+      "mixed_round": {
+        "summary": "Fire spillere bytter lag og spill underveis. Hver spiller samler egne poeng, også på hullene der dere er på lag.",
+        "points": [
+          "Arrangøren deler runden i deler og velger spill for hver del: best ball, singler eller alle mot alle.",
+          "I best ball teller den laveste scoren på laget, og begge på laget som vinner, får poeng. I singler og alle mot alle får bare vinneren.",
+          "Den som har lavest handicap i matchen, får ingen slag. De andre får slag for forskjellen.",
+          "Flest poeng etter 18 hull vinner. Like poeng gir delt plass."
+        ],
+        "long": "Runden på 18 hull er delt i deler. Arrangøren velger hvor lange delene er, hvilket spill hver del har, og hvem som spiller sammen. I best ball er dere to mot to, og den laveste scoren på laget teller. I singler går det to matcher, én mot én. I alle mot alle spiller hver av dere mot de tre andre. En del kan gi poeng på hvert hull, eller én samlet poengsum til den som vinner flest hull i delen. Er det likt i best ball, får ingen poeng. I singler og alle mot alle kan arrangøren gi halve poengsummen til hver av dem som står likt. I alle mot alle kan poenget også flyttes til neste hull. Slagene regnes mot den med lavest handicap i samme match, så de kan endre seg når dere bytter lag. Etter 18 hull vinner den med flest poeng. Har to eller flere like mange, deler de plassen.",
+        "example": "Hull 1–9 er best ball med A og B mot C og D. På hull 4 har A netto 3, og de andre har 4 eller mer. A og B får ett poeng hver. Hull 10–18 er alle mot alle. På hull 10 har C netto 4 og de andre 5, så C får poenget alene."
+      },
       "acey_deucey": {
         "summary": "Fire spillere. På hvert hull tar den med lavest score tre poeng, ett fra hver av de andre. Den med høyest gir tre poeng fra seg.",
         "points": [
@@ -2577,6 +2597,7 @@
       "nines": "Ingen handicap — lavest bruttoscore per hull gir flest poeng.",
       "round_robin": "Ingen handicap — besteball matchplay bruker bruttoscore per hull.",
       "mini_cup": "Ingen handicap. Hver match spilles på bruttoscore.",
+      "mixed_round": "Ingen handicap. Hullene avgjøres på bruttoscore.",
       "acey_deucey": "Ingen handicap — per-hull-poeng bruker bruttoscore.",
       "shamble": "Ingen handicap — de laveste bruttoscorene per hull teller for laget.",
       "patsome": "Ingen handicap — stableford-poeng regnes på bruttoscore i alle tre segmentene."
@@ -2612,6 +2633,7 @@
     "patsome": "Patsome",
     "gruesome_matchplay": "Gruesome",
     "mini_cup": "Minicup",
+    "mixed_round": "Byttelag",
     "modeVariants": {
       "stableford_team": "4BBB Stableford",
       "modified_stableford_team": "4BBB Modifisert Stableford",
@@ -4782,6 +4804,7 @@
         "rotation_player_count_wolf": "Wolf trenger 3–5 spillere for å starte. Nå er {count} påmeldt.",
         "rotation_player_count_round_robin": "Round Robin trenger nøyaktig 4 spillere for å starte. Nå er {count} påmeldt.",
         "rotation_player_count_mini_cup": "Minicup trenger nøyaktig 4 spillere for å starte. Nå er {count} påmeldt.",
+        "rotation_player_count_mixed_round": "Byttelag trenger nøyaktig 4 spillere for å starte. Nå er {count} påmeldt.",
         "rotation_player_count_acey_deucey": "Acey Deucey trenger nøyaktig 4 spillere for å starte. Nå er {count} påmeldt.",
         "rotation_player_count_nines": "Nines trenger nøyaktig 3 spillere for å starte. Nå er {count} påmeldt.",
         "rotation_player_count_nassau": "Nassau trenger 2–16 spillere for å starte. Nå er {count} påmeldt.",

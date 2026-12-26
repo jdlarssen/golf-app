@@ -39,6 +39,9 @@ describe('stepFourPlayers (#3097: the web\'s step-4 rule, one home)', () => {
     expect(run('mini_cup', 1, 3).missing).toEqual({ key: 'rrUnderMin', values: { remaining: 1 } });
     expect(run('mini_cup', 1, 4)).toEqual({ valid: true, missing: null });
     expect(run('mini_cup', 1, 5).missing).toEqual({ key: 'miniCupTooMany' });
+    expect(run('mixed_round', 1, 3).missing).toEqual({ key: 'rrUnderMin', values: { remaining: 1 } });
+    expect(run('mixed_round', 1, 4)).toEqual({ valid: true, missing: null });
+    expect(run('mixed_round', 1, 5).missing).toEqual({ key: 'mixedRoundTooMany' });
     expect(run('skins', 1, 1).missing).toEqual({ key: 'nassauMin', values: { remaining: 1 } });
     expect(run('stableford', 1, 0)).toEqual({ valid: false, missing: { key: 'soloMin' } });
     expect(run('stableford', 1, 3)).toEqual({ valid: true, missing: null });

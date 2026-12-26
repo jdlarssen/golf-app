@@ -1217,6 +1217,8 @@ describe('startScheduledGame — rotation slot at start (#969)', () => {
   it.each([
     ['acey_deucey', 3],
     ['mini_cup', 3],
+    ['mixed_round', 3],
+    ['mixed_round', 5],
     ['nines', 2],
     ['skins', 1],
     ['nassau', 1],
@@ -1296,10 +1298,10 @@ describe('startScheduledGame — rotation slot at start (#969)', () => {
     flight_number: 1,
   });
 
-  it('mini_cup med alle fire plassene satt → starter uten å røre dem', async () => {
+  it.each(['mini_cup', 'mixed_round'] as const)('%s med alle fire plassene satt → starter uten å røre dem', async (mode) => {
     const roster = [seated('u1', 3), seated('u2', 1), seated('u3', 4), seated('u4', 2)];
     const supabase = buildSupabaseMock([
-      { data: makeRotationGameRow('mini_cup'), error: null },
+      { data: makeRotationGameRow(mode), error: null },
       { data: roster, error: null },
       ...roster.map(() => WROTE_ROW),
       { data: [{ id: 'game-id' }], error: null },
@@ -1309,7 +1311,7 @@ describe('startScheduledGame — rotation slot at start (#969)', () => {
     expect(seatWrites(supabase)).toEqual([]);
   });
 
-  it('mini_cup: spillere uten plass får de ledige, og en trukket spiller gir fra seg sin', async () => {
+  it.each(['mini_cup', 'mixed_round'] as const)('%s: spillere uten plass får de ledige, og en trukket spiller gir fra seg sin', async (mode) => {
     const roster = [
       seated('u1', 2),
       rot('u2'),
@@ -1318,7 +1320,7 @@ describe('startScheduledGame — rotation slot at start (#969)', () => {
       seated('u4', 1),
     ];
     const supabase = buildSupabaseMock([
-      { data: makeRotationGameRow('mini_cup'), error: null },
+      { data: makeRotationGameRow(mode), error: null },
       { data: roster, error: null },
       // 3 seat updates + 5 course_handicap updates
       ...Array.from({ length: 8 }, () => WROTE_ROW),
@@ -1333,7 +1335,7 @@ describe('startScheduledGame — rotation slot at start (#969)', () => {
     ]);
   });
 
-  it('mini_cup: ledige plasser deles ut etter når spillerne bekreftet, de ubekreftede sist', async () => {
+  it.each(['mini_cup', 'mixed_round'] as const)('%s: ledige plasser deles ut etter når spillerne bekreftet, de ubekreftede sist', async (mode) => {
     const confirmed = (userId: string, accepted_at: string | null) => ({ ...rot(userId), accepted_at });
     // The database gives the rows in any order. Ola and Kari never confirmed,
     // so they come last, by user id.
@@ -1344,7 +1346,7 @@ describe('startScheduledGame — rotation slot at start (#969)', () => {
       confirmed('siri', '2026-12-20T18:00:00+00:00'),
     ];
     const supabase = buildSupabaseMock([
-      { data: makeRotationGameRow('mini_cup'), error: null },
+      { data: makeRotationGameRow(mode), error: null },
       { data: roster, error: null },
       // 4 seat updates + 4 course_handicap updates
       ...Array.from({ length: 8 }, () => WROTE_ROW),
@@ -1366,9 +1368,9 @@ describe('startScheduledGame — rotation slot at start (#969)', () => {
     expect(columns.some((s) => s.includes('hcp_index') && s.includes('accepted_at'))).toBe(true);
   });
 
-  it('mini_cup: 0 rader fra en plass → db_players, ingen flip', async () => {
+  it.each(['mini_cup', 'mixed_round'] as const)('%s: 0 rader fra en plass → db_players, ingen flip', async (mode) => {
     const supabase = buildSupabaseMock([
-      { data: makeRotationGameRow('mini_cup'), error: null },
+      { data: makeRotationGameRow(mode), error: null },
       { data: [rot('u1'), rot('u2'), rot('u3'), rot('u4')], error: null },
       { data: [], error: null },
     ]);
@@ -1379,15 +1381,15 @@ describe('startScheduledGame — rotation slot at start (#969)', () => {
 
   // 0282: databasen teller plassene i selve starten. Noen kan ha gått ut etter
   // at spillerlista ble lest, og da skal svaret si hvor mange som er igjen.
-  it('mini_cup: databasen nekter starten → svaret kommer fra spillerlista slik den er nå', async () => {
+  it.each(['mini_cup', 'mixed_round'] as const)('%s: databasen nekter starten → svaret kommer fra spillerlista slik den er nå', async (mode) => {
     const start = (rosterNow: unknown[]) =>
       startScheduledGame(
         buildSupabaseMock([
-          { data: makeRotationGameRow('mini_cup'), error: null },
+          { data: makeRotationGameRow(mode), error: null },
           { data: [seated('u1', 1), seated('u2', 2), seated('u3', 3), seated('u4', 4)], error: null },
           ...Array.from({ length: 4 }, () => WROTE_ROW),
           { data: null, error: { code: 'P0001', message: 'mini_cup_needs_four_seats' } },
-          { data: makeRotationGameRow('mini_cup'), error: null },
+          { data: makeRotationGameRow(mode), error: null },
           { data: rosterNow, error: null },
         ]) as never,
         'game-id',
@@ -1396,7 +1398,7 @@ describe('startScheduledGame — rotation slot at start (#969)', () => {
     expect(await start(three)).toEqual({
       ok: false,
       reason: 'rotation_player_count',
-      rotationMode: 'mini_cup',
+      rotationMode: mode,
       rotationActiveCount: 3,
     });
     // Fire igjen (et bytte rakk å bli ferdig): ingenting er galt lenger.

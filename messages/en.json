@@ -1001,6 +1001,11 @@
         "pitch": "Four players pair off over the first nine holes. The winners play the final on the last nine, and the other two play for bronze.",
         "choose": "Choose minicup"
       },
+      "mixed_round": {
+        "line": "New teams along the way, and each player collects points",
+        "pitch": "Four players switch teams and games during the round. You play together on some holes and against each other on others, and each player collects their own points.",
+        "choose": "Choose byttelag"
+      },
       "acey_deucey": {
         "line": "The lowest score takes points from the rest",
         "pitch": "The lowest score on the hole takes three points, one from each of the others. The highest gives three away. For exactly four players.",
@@ -1586,6 +1591,7 @@
         "nines": "Nines / Split Sixes",
         "round_robin": "Round Robin",
         "mini_cup": "Minicup",
+        "mixed_round": "Byttelag",
         "acey_deucey": "Acey Deucey",
         "shamble": "Shamble / Champagne Scramble",
         "patsome": "Patsome"
@@ -1713,6 +1719,7 @@
         "rrTooMany": "too many players — Round Robin requires exactly 4",
         "rrHandicap": "valid handicap percentage (0–100)",
         "aceyTooMany": "too many players — Acey Deucey requires exactly 4",
+        "mixedRoundTooMany": "too many players — Byttelag requires exactly 4",
         "miniCupTooMany": "too many players — Minicup requires exactly 4",
         "patsomeUnderMin": "{remaining, plural, one {at least 1 more player} other {at least {remaining} more players}}",
         "patsomeOdd": "even number of players (teams of 2)",
@@ -1914,6 +1921,8 @@
       "mini_cup_setup_unreadable": "The website does not know the setup of this minicup, so your changes were not saved.",
       "mini_cup_shotgun": "A minicup must start on hole 1. Turn off \"Shotgun start\" and try again.",
       "mini_cup_hidden_standings": "A minicup cannot be played with \"Reveal at the end\". Choose \"Show everything during the round\" and try again.",
+      "mixed_round_setup_unreadable": "Tørny does not know the setup of this round, so it was not saved.",
+      "mixed_round_shotgun": "Byttelag must start on hole 1. Turn off \"Shotgun start\" and try again.",
       "bad_registration_mode": "The sign-up setting is invalid. Set it again under \"Who can sign up?\".",
       "bad_registration_type": "The sign-up type is invalid. Choose \"Individual\" or \"Team\".",
       "team_registration_unsupported_mode": "Team sign-up doesn't work with this format. Choose \"Individual\", or pick a format played in teams.",
@@ -2514,6 +2523,17 @@
         "long": "Four players pair off in semifinals on holes 1–9. The winners play the final on holes 10–18, and the other two play a bronze final on the same holes. Each match is match play over nine holes: the fewest net strokes on a hole wins it. In each match the player with the higher handicap gets strokes for the difference, so you can get strokes in the semifinal and none in the final. If it is all square after nine holes, whoever won a hole last wins, or whoever has the fewest net strokes if the organiser chose that. If it is still level, the other of the two rules applies. If that does not settle it, the lower playing handicap wins. If both have the same handicap, the one listed first in the match wins. After the round everyone has a place from 1 to 4.",
         "example": "Holes 1–9: A plays B, and C plays D. A leads by two holes with one to play and wins 2&1. C and D are all square after hole 9. C won hole 8 and hole 9 was halved, so C goes through. Holes 10–18: A and C play the final, and B and D play the bronze final."
       },
+      "mixed_round": {
+        "summary": "Four players switch teams and games along the way. Each player collects their own points, also on the holes where you play as a team.",
+        "points": [
+          "The organiser splits the round into parts and picks a game for each: best ball, singles or all against all.",
+          "In best ball the lowest score on the team counts, and both players on the winning team get points. In singles and all against all only the winner does.",
+          "The player with the lowest handicap in the match gets no strokes. The others get strokes for the difference.",
+          "Most points after 18 holes wins. Level on points means a shared place."
+        ],
+        "long": "The 18 holes are split into parts. The organiser picks how long each part is, which game it has and who plays together. In best ball it is two against two, and the lowest score on the team counts. In singles there are two matches, one against one. In all against all each of you plays the other three. A part can give points on every hole, or one sum to whoever wins the most holes in it. If best ball is level, nobody gets points. In singles and all against all the organiser can give half the points to each player who is level. In all against all the point can also move to the next hole. Strokes are counted from the lowest handicap in the same match, so they can change when you switch teams. After 18 holes the player with the most points wins. If two or more have the same number, they share the place.",
+        "example": "Holes 1–9 are best ball, with A and B against C and D. On hole 4 A has net 3 and the others have 4 or more. A and B get one point each. Holes 10–18 are all against all. On hole 10 C has net 4 and the others 5, so C gets the point alone."
+      },
       "acey_deucey": {
         "summary": "Four players. On each hole the lowest score takes three points, one from each of the others. The highest gives three points away.",
         "points": [
@@ -2577,6 +2597,7 @@
       "nines": "No handicap — lowest gross score per hole earns the most points.",
       "round_robin": "No handicap — best-ball match play uses gross scores per hole.",
       "mini_cup": "No handicap. Each match is played on gross scores.",
+      "mixed_round": "No handicap. The holes are decided on gross scores.",
       "acey_deucey": "No handicap — per-hole points use gross scores.",
       "shamble": "No handicap — the lowest gross scores per hole count for the team.",
       "patsome": "No handicap — Stableford points are calculated on gross score across all three segments."
@@ -2612,6 +2633,7 @@
     "patsome": "Patsome",
     "gruesome_matchplay": "Gruesome",
     "mini_cup": "Minicup",
+    "mixed_round": "Byttelag",
     "modeVariants": {
       "stableford_team": "4BBB Stableford",
       "modified_stableford_team": "4BBB Modified Stableford",
@@ -4782,6 +4804,7 @@
         "rotation_player_count_wolf": "Wolf needs 3–5 players to start. {count} signed up so far.",
         "rotation_player_count_round_robin": "Round Robin needs exactly 4 players to start. {count} signed up so far.",
         "rotation_player_count_mini_cup": "Minicup needs exactly 4 players to start. {count} signed up so far.",
+        "rotation_player_count_mixed_round": "Byttelag needs exactly 4 players to start. {count} signed up so far.",
         "rotation_player_count_acey_deucey": "Acey Deucey needs exactly 4 players to start. {count} signed up so far.",
         "rotation_player_count_nines": "Nines needs exactly 3 players to start. {count} signed up so far.",
         "rotation_player_count_nassau": "Nassau needs 2–16 players to start. {count} signed up so far.",

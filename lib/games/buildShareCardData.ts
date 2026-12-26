@@ -387,6 +387,16 @@ export function buildShareCardData(opts: {
       return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight, teamNames);
     }
 
+    case 'mixed_round': {
+      // A withdrawn player has no place, so no line on the card (#3209).
+      const rows: IndividualCompetitor[] = result.players.flatMap((p) =>
+        p.rank === null
+          ? []
+          : [{ userIds: [p.userId], rank: p.rank, score: { kind: 'points', value: p.points } }],
+      );
+      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight, teamNames);
+    }
+
     // -----------------------------------------------------------------------
     // Minicup (#3199) → the four places, and the final as the singles match it is
     // -----------------------------------------------------------------------

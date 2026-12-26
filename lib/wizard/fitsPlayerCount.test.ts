@@ -271,6 +271,19 @@ describe('fitsPlayerCount — mini_cup', () => {
   });
 });
 
+// ── mixed_round: exactly 4 (#3209) ───────────────────────────────────────────
+
+describe('fitsPlayerCount — mixed_round', () => {
+  it.each([
+    [3, false],
+    [4, true],
+    [5, false],
+    [8, false],
+  ])('mixed_round n=%i → %s', (n, expected) => {
+    expect(fitsPlayerCount('mixed_round', n)).toBe(expected);
+  });
+});
+
 // ── bingo_bango_bongo: 2–4, one flight ───────────────────────────────────────────
 
 describe('fitsPlayerCount — bingo_bango_bongo', () => {
@@ -385,6 +398,7 @@ describe('soloPlayerCap (#661)', () => {
     ['round_robin', 4],
     ['acey_deucey', 4],
     ['mini_cup', 4],
+    ['mixed_round', 4],
     ['nassau', 16],
     ['skins', 16],
     ['bingo_bango_bongo', 4],

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { computeLeaderboard } from '@/lib/scoring';
 import { strokesForHole } from './strokeAllocation';
 import { MIXED_PAR_18 } from './__fixtures__/mixedPar';
+import { MIXED_ROUND_SETUP } from '@/lib/games/__fixtures__/mixedRound';
 import { buildMiniCupConfig } from '@/lib/games/miniCup';
 import { compute as computeMiniCupRound, miniCupStrokesOnHole } from './modes/miniCup';
 import {
@@ -288,6 +289,17 @@ describe('matchStrokeHandicap — paritet mot motorene', () => {
         expect(handicap).toBeNull();
       }
     }
+  });
+
+  // #3209: the same in Byttelag, where the strokes follow the part of the hole.
+  it('Byttelag: hjelperen gir ikke noe tall for hele runden', () => {
+    const field = matchStrokeField(
+      'mixed_round',
+      ctxFor('mixed_round', MIXED_ROUND_SETUP, 'slots').players.map((p) => ({ ...p, teamNumber: p.teamNumber })),
+      HOLES,
+    );
+    expect(matchStrokeHandicap('mixed_round', MIXED_ROUND_SETUP, { courseHandicap: 20 }, field)).toBeNull();
+    expect(playerStrokeHandicap('mixed_round', MIXED_ROUND_SETUP, 20)).toBeNull();
   });
 
   it('singles med forskjellen: 20 mot 5 gir 15 og 0; uten nøkkelen 20 og 5', () => {

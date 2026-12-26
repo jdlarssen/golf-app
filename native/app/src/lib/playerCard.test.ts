@@ -9,6 +9,7 @@
 // Par 4 og indeks lik hullnummeret overalt (`homeBundle`).
 import type { GameStatus } from '../../../../lib/games/status';
 import { revealState, shouldHideNetto, type ScoreVisibility } from '../../../../lib/games/visibility';
+import { MIXED_ROUND_SETUP } from '../../../../lib/games/__fixtures__/mixedRound';
 import { buildMiniCupConfig } from '../../../../lib/games/miniCup';
 import { deliveryCoversWholeTeam } from '../../../../lib/games/teamDelivery';
 import { buildScorecardGrid, stablefordPointsFnFor } from '../../../../lib/scorecard/scorecardGrid';
@@ -301,9 +302,12 @@ describe('playerCardFor', () => {
     expect(card.handicapPart).toBeNull();
   });
 
-  it('en minicup har ingen nettorad: slagene hører til hver match (#3199)', () => {
+  it.each([
+    ['mini_cup', buildMiniCupConfig()],
+    ['mixed_round', MIXED_ROUND_SETUP],
+  ])('%s har brutto og ingen nettorad: slagene hører til hver match (#3199, #3209)', (gameMode, modeConfig) => {
     const bundle = homeBundle({
-      game: { ...finished, gameMode: 'mini_cup', modeConfig: buildMiniCupConfig() },
+      game: { ...finished, gameMode, modeConfig },
       players: ['me', 'kari', 'nora', 'jon'].map((userId, i) =>
         homePlayer({ userId, teamNumber: i + 1, flightNumber: 1, courseHandicap: 18 }),
       ),

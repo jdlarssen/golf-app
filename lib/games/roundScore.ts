@@ -33,10 +33,15 @@ export function computeRoundScore(
 
 /**
  * Is the player's course handicap no number for the round as a whole? Then the
- * round has no netto. A minicup (#3199) gives strokes per match, and a round card
+ * round has no netto. A minicup (#3199) gives strokes per match and Byttelag
+ * (#3209) per part, and a round card
  * with team ball on some holes (#3174) has them in its matches. The round card
  * has no brutto either (`hasOwnRoundTotal`).
  */
 export function strokesBelongToMatches(mode: CardMode): boolean {
-  return mode === 'mini_cup' || (typeof mode === 'object' && sharesBallOnSomeHole(mode));
+  return (
+    mode === 'mini_cup' ||
+    mode === 'mixed_round' ||
+    (typeof mode === 'object' && sharesBallOnSomeHole(mode))
+  );
 }

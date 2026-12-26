@@ -9,6 +9,7 @@ import {
   TEE_OFF_PAST_GRACE_MS,
 } from './gamePayload';
 import { offersNgfWeighting } from './formatSetupDefaults';
+import { MIXED_ROUND_SETUP } from './__fixtures__/mixedRound';
 import { buildMiniCupConfig } from './miniCup';
 
 function fd(entries: Record<string, string>): FormData {
@@ -5429,5 +5430,80 @@ describe('buildGameInsertPayload — mini_cup (#3199)', () => {
 
   it('andelen av handicapet lagres på spillet, som i matchplay for to', () => {
     expect(buildGameInsertPayload(miniCupFd(4, { hcp_allowance_pct: '85' }), 'publish').hcp_allowance_pct).toBe(85);
+  });
+});
+
+describe('buildGameInsertPayload — mixed_round (#3209)', () => {
+  function mixedFd(n: number, extra: Record<string, string> = {}): FormData {
+    const data = new FormData();
+    data.set('name', 'Kompisrunden');
+    data.set('course_id', 'c1');
+    data.set('tee_box_id', 't1');
+    data.set('game_mode', 'mixed_round');
+    data.set('registration_mode', 'invite_only');
+    data.set('mixed_round_setup', JSON.stringify(MIXED_ROUND_SETUP));
+    for (let i = 0; i < n; i++) data.set(`player_${i}_id`, `player-${i}`);
+    for (const [key, value] of Object.entries(extra)) data.set(key, value);
+    return data;
+  }
+  const save = (n: number, extra?: Record<string, string>, mode: 'draft' | 'publish' = 'publish') =>
+    buildGameInsertPayload(mixedFd(n, extra), mode);
+
+  it('oppsettet lagres uendret, og spillerne får plass 1–4 i samme flight', () => {
+    const result = save(4);
+    expect(result.errorCode).toBeUndefined();
+    expect(result.game_mode).toBe('mixed_round');
+    expect(result.mode_config).toEqual(MIXED_ROUND_SETUP);
+    expect(result.players.map((p) => [p.user_id, p.team_number, p.flight_number])).toEqual([
+      ['player-0', 1, 1],
+      ['player-1', 2, 1],
+      ['player-2', 3, 1],
+      ['player-3', 4, 1],
+    ]);
+  });
+
+  it('plassene som er sendt, står, og en spiller uten plass får den ledige', () => {
+    const { players } = save(4, { player_0_team: '4', player_1_team: '2', player_3_team: '1' });
+    expect(players.map((p) => p.team_number)).toEqual([4, 2, 3, 1]);
+  });
+
+  it.each([
+    ['samme plass to ganger', { player_0_team: '2', player_1_team: '2' }],
+    ['en plass som ikke finnes', { player_0_team: '5' }],
+  ])('%s → bad_team', (_label, extra) => {
+    expect(save(4, extra).errorCode).toBe('bad_team');
+  });
+
+  it.each([
+    ['ikke sendt', ''],
+    ['ikke JSON', '{"kind":'],
+    ['null', 'null'],
+    ['et oppsett med et hull som mangler', JSON.stringify({ ...MIXED_ROUND_SETUP, parts: MIXED_ROUND_SETUP.parts.slice(1) })],
+    ['en nøkkel denne versjonen ikke kjenner', JSON.stringify({ ...MIXED_ROUND_SETUP, bonus: 1 })],
+  ])('oppsettet er %s → mixed_round_setup_unreadable, også i et utkast', (_label, mixed_round_setup) => {
+    expect(save(4, { mixed_round_setup }).errorCode).toBe('mixed_round_setup_unreadable');
+    expect(save(4, { mixed_round_setup }, 'draft').errorCode).toBe('mixed_round_setup_unreadable');
+  });
+
+  it.each([
+    [3, 'min_players_for_mode'],
+    [5, 'too_many_players_for_mode'],
+  ])('publisering med %i spillere → %s', (n, code) => {
+    expect(save(n).errorCode).toBe(code);
+  });
+
+  it.each(['draft', 'publish'] as const)('shotgun-start blir avvist, og skjult stilling er lov (%s)', (mode) => {
+    expect(save(4, { start_type: 'shotgun' }, mode).errorCode).toBe('mixed_round_shotgun');
+    expect(save(4, { start_type: 'first_tee' }, mode).errorCode).toBeUndefined();
+    const hidden = save(4, { score_visibility: 'reveal' }, mode);
+    expect(hidden.errorCode).toBeUndefined();
+    expect(hidden.score_visibility).toBe('reveal');
+  });
+
+  it('et utkast med to spillere går, og den generelle andelen brukes ikke', () => {
+    const result = save(2, { hcp_allowance_pct: '85' }, 'draft');
+    expect(result.errorCode).toBeUndefined();
+    expect(result.players.map((p) => p.team_number)).toEqual([1, 2]);
+    expect(result.hcp_allowance_pct).toBe(100);
   });
 });

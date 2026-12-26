@@ -121,8 +121,8 @@ describe('buildHistoryRounds', () => {
     });
   });
 
-  it('gives a minicup its brutto and no netto: the strokes belong to the matches (#3199)', () => {
-    const [round] = buildHistoryRounds([game({ gameId: 'g1', gameMode: 'mini_cup' })], strokes('g1', EIGHTEEN));
+  it.each(['mini_cup', 'mixed_round'])('gives %s its brutto and no netto: the strokes belong to the matches (#3199, #3209)', (gameMode) => {
+    const [round] = buildHistoryRounds([game({ gameId: 'g1', gameMode })], strokes('g1', EIGHTEEN));
     expect(round).toMatchObject({ brutto: 76, netto: null, completeBrutto: 76 });
   });
 

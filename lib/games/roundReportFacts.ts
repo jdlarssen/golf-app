@@ -429,6 +429,10 @@ function computeScoredHoles(result: ModeResult): number {
           h.side2Players.some((p) => p.gross !== null),
       ).length;
 
+    // The hole lines have no gross score, so the engine's own count (#3209).
+    case 'mixed_round':
+      return result.holesCounted;
+
     case 'mini_cup':
       return new Set(
         result.matches.flatMap(({ match }) =>

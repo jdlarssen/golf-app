@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { MIXED_ROUND_SETUP } from './__fixtures__/mixedRound';
 import { buildMiniCupConfig } from './miniCup';
 import {
   buildWeeklyRepeatInsert,
@@ -441,11 +442,13 @@ describe('buildWeeklyRepeatInsert', () => {
     expect(players[0]).toMatchObject({ team_number: null, flight_number: null });
   });
 
-  it('keeps the draw, the tie rule and the seats of a minicup (#3199)', () => {
-    const setup = buildMiniCupConfig({ pairing: '13-24', tie: 'fewest_strokes' });
+  it.each([
+    ['mini_cup', buildMiniCupConfig({ pairing: '13-24', tie: 'fewest_strokes' })],
+    ['mixed_round', MIXED_ROUND_SETUP],
+  ] as const)('keeps the setup and the seats of %s (#3199, #3209)', (game_mode, setup) => {
     const seats = [2, 4, 1, 3];
     const { game, players } = buildWeeklyRepeatInsert(
-      source({ game_mode: 'mini_cup', mode_config: setup }),
+      source({ game_mode, mode_config: setup }),
       seats.map((team_number, i) => player({ user_id: `u${i}`, team_number, flight_number: 1 })),
       NEXT,
       'Bogstad',

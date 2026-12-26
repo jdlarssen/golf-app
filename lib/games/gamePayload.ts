@@ -37,14 +37,9 @@ import {
   validateTeamCardName,
   type TeamNames,
 } from './teamNames';
-import {
-  MINI_CUP_DEFAULT_TIE,
-  MINI_CUP_PAIRINGS,
-  MINI_CUP_TIE_RULES,
-  buildMiniCupConfig,
-  isMiniCupSeat,
-  seatMiniCupPlayers,
-} from './miniCup';
+import { FOUR_SEAT_PAIRINGS, isFourSeat, seatFourPlayers } from './fourSeats';
+import { MINI_CUP_DEFAULT_TIE, MINI_CUP_TIE_RULES, buildMiniCupConfig } from './miniCup';
+import { readMixedRoundConfig } from './mixedRound';
 import { START_COUNT_RANGES, type StartCountMode } from './startPlayerCount';
 import {
   gameModeSupportsTeams,
@@ -261,7 +256,12 @@ export type GameValidationErrorCode =
   // #3199: a minicup sent with hidden standings. The players need to know who
   // plays the final when they stand on hole 10.
   | 'mini_cup_hidden_standings'
-  | 'mini_cup_shotgun';
+  | 'mini_cup_shotgun'
+  // #3209: a round with new teams along the way. The setup is one this build does
+  // not know, or the round was sent with a shotgun start: its parts go by hole
+  // number, so it starts on hole 1.
+  | 'mixed_round_setup_unreadable'
+  | 'mixed_round_shotgun';
 
 export type ParsedPayload = {
   name: string;
@@ -573,7 +573,8 @@ function parseGameMode(formData: FormData): GameMode | null {
     raw === 'shamble' ||
     raw === 'patsome' ||
     raw === 'gruesome_matchplay' ||
-    raw === 'mini_cup'
+    raw === 'mini_cup' ||
+    raw === 'mixed_round'
   )
     return raw;
   return null;
@@ -2439,12 +2440,12 @@ function validatePatsome(
  * Minicup (#3199): four players in two semifinals and two finals on one card.
  *
  * The setup lives in `lib/games/miniCup.ts`; the form only sends the choices:
- *  - `mini_cup_pairing`: who meets in the semifinals (`MINI_CUP_PAIRINGS`)
+ *  - `mini_cup_pairing`: who meets in the semifinals (`FOUR_SEAT_PAIRINGS`)
  *  - `mini_cup_tie`: what decides a match that ends all square
  *  - `player_${i}_team`: the seat, 1–4
  * A choice that is not sent gets the default; one we do not know is refused.
  * Seats that are not sent are filled in the order of the list, which at create
- * is the organiser's. An edit leaves them free (`sentMiniCupSeats`).
+ * is the organiser's. An edit leaves them free (`sentSeats`).
  *
  * Unlike Wolf and Round Robin the seats are the organiser's, so they are saved
  * here and not drawn at start. A publish with an optional roster runs as
@@ -2454,7 +2455,7 @@ function validateMiniCup(
   formData: FormData,
   mode: PayloadMode,
 ): ModeValidationResult {
-  const pairing = parseChoice(formData, 'mini_cup_pairing', MINI_CUP_PAIRINGS, MINI_CUP_PAIRINGS[0]);
+  const pairing = parseChoice(formData, 'mini_cup_pairing', FOUR_SEAT_PAIRINGS, FOUR_SEAT_PAIRINGS[0]);
   const tie = parseChoice(formData, 'mini_cup_tie', MINI_CUP_TIE_RULES, MINI_CUP_DEFAULT_TIE);
   if (pairing === null || tie === null) {
     return { ok: false, errorCode: 'unsupported_mode_size_combo' };
@@ -2467,35 +2468,69 @@ function validateMiniCup(
     return { ok: false, errorCode: 'mini_cup_shotgun' };
   }
 
+  const seated = parseSeatedPlayers(formData, 'mini_cup', mode);
+  return seated.ok ? { ...seated, mode_config: buildMiniCupConfig({ pairing, tie }) } : seated;
+}
+
+/**
+ * A round with new teams along the way (#3209): four players, and the setup is
+ * `lib/games/mixedRound.ts`'s. The form sends it whole, as JSON in
+ * `mixed_round_setup`, so nothing is filled in here: a setup this build cannot
+ * read is refused. The seats are the organiser's, as in a minicup. Hidden
+ * standings are fine, since nobody needs to know who leads to play on.
+ */
+function validateMixedRound(formData: FormData, mode: PayloadMode): ModeValidationResult {
+  const setup = parseMixedRoundSetup(formData);
+  if (setup === null) return { ok: false, errorCode: 'mixed_round_setup_unreadable' };
+  if (parseStartType(formData.get('start_type')) === 'shotgun') {
+    return { ok: false, errorCode: 'mixed_round_shotgun' };
+  }
+  const seated = parseSeatedPlayers(formData, 'mixed_round', mode);
+  return seated.ok ? { ...seated, mode_config: setup } : seated;
+}
+
+function parseMixedRoundSetup(formData: FormData) {
+  try {
+    return readMixedRoundConfig(JSON.parse(String(formData.get('mixed_round_setup') ?? '')));
+  } catch {
+    return null;
+  }
+}
+
+/** The players in a format with four seats: the sent seats stand, the rest are filled in. */
+function parseSeatedPlayers(
+  formData: FormData,
+  gameMode: 'mini_cup' | 'mixed_round',
+  mode: PayloadMode,
+): { ok: true; players: GamePlayerInput[] } | { ok: false; errorCode: GameValidationErrorCode } {
   const playersResult = parseSoloPlayers(formData, FIXED_COUNT_SLOTS);
   if (!playersResult.ok) return playersResult;
 
-  const seatByUser = sentMiniCupSeats(formData);
+  const seatByUser = sentSeats(formData);
   const seats = [...seatByUser.values()];
-  if (!seats.every(isMiniCupSeat) || new Set(seats).size !== seats.length) {
+  if (!seats.every(isFourSeat) || new Set(seats).size !== seats.length) {
     return { ok: false, errorCode: 'bad_team' };
   }
 
   if (mode === 'publish') {
-    const countError = startCountError('mini_cup', playersResult.players.length);
+    const countError = startCountError(gameMode, playersResult.players.length);
     if (countError) return { ok: false, errorCode: countError };
   }
 
   return {
     ok: true,
-    players: seatMiniCupPlayers(
+    players: seatFourPlayers(
       playersResult.players.map((p) => ({ ...p, team_number: seatByUser.get(p.user_id) ?? null })),
     ),
-    mode_config: buildMiniCupConfig({ pairing, tie }),
   };
 }
 
 /**
  * The seats the form sends, by player: the organiser's own draw. An edit saves
  * these only and leaves the free seats to the start, which gives them out in one
- * order (`miniCupSeatWrites`).
+ * order (`fourSeatWrites`).
  */
-export function sentMiniCupSeats(formData: FormData): Map<string, number> {
+export function sentSeats(formData: FormData): Map<string, number> {
   const seats = new Map<string, number>();
   for (let i = 0; i < FIXED_COUNT_SLOTS; i++) {
     const userId = String(formData.get(`player_${i}_id`) ?? '').trim();
@@ -2544,6 +2579,7 @@ const modeValidators: Record<
   shamble: validateShamble,
   patsome: validatePatsome,
   mini_cup: validateMiniCup,
+  mixed_round: validateMixedRound,
 };
 
 /**

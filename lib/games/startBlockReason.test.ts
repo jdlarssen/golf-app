@@ -190,6 +190,15 @@ describe('startBlockReason — the start order', () => {
       'rotation_player_count',
     ],
     [
+      'the same in Byttelag (#3209)',
+      input({
+        gameMode: 'mixed_round',
+        modeConfig: { kind: 'mixed_round', team_size: 1 },
+        roster: ['u1', 'u2', 'u3', 'u4', 'u5'].map((id) => row(id)),
+      }),
+      'rotation_player_count',
+    ],
+    [
       'the same in Round Robin, the other format for exactly four',
       input({
         gameMode: 'round_robin',

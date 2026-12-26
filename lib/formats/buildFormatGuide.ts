@@ -59,6 +59,7 @@ const CATALOG: CatalogEntry[] = [
   { key: 'chapman_matchplay', mode: 'chapman_matchplay' },
   { key: 'gruesome_matchplay', mode: 'gruesome_matchplay' },
   { key: 'mini_cup', mode: 'mini_cup' },
+  { key: 'mixed_round', mode: 'mixed_round' },
   { key: 'nassau', mode: 'nassau', sectionKey: 'sectionVeddemaal' },
   { key: 'skins', mode: 'skins' },
   { key: 'wolf', mode: 'wolf' },

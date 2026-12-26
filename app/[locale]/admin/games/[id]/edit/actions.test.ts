@@ -4,6 +4,7 @@ import {
   makeRedirectMock,
   RedirectError,
 } from '@/tests/serverActionMocks';
+import { MIXED_ROUND_SETUP } from '@/lib/games/__fixtures__/mixedRound';
 import { buildMiniCupConfig } from '@/lib/games/miniCup';
 import { stampNewGameModeConfig } from '@/lib/games/modeConfigEdit';
 
@@ -1631,6 +1632,67 @@ describe('a format that is off (#3199)', () => {
       { game_mode: 'stableford' },
     );
     expect(lastRedirect()).toBe('/admin/games/draft-1?status=updated');
+  });
+});
+
+describe('a round with new teams along the way (#3209)', () => {
+  const ROSTER = [['ola', ''], ['kari', '3'], ['nina', ''], ['jon', '1']];
+  const saveMixed = async (mode_config: unknown, fields: Record<string, string> = {}) => {
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null }, // loadRole
+      { data: { status: 'scheduled', game_mode: 'mixed_round', mode_config }, error: null }, // games.select
+      { data: [], error: null }, // prior roster
+      { data: { id: 'game-1' }, error: null }, // games.update
+      { data: ROSTER.map(([user_id]) => ({ user_id })), error: null }, // roster insert
+    ]);
+    signIn('admin-1');
+    const { updateScheduledAction } = await import('./actions');
+    await expect(
+      updateScheduledAction(
+        'game-1',
+        fd({
+          name: 'Kompisrunden',
+          course_id: 'c1',
+          tee_box_id: 't1',
+          scheduled_tee_off_at: '2099-06-01T10:00',
+          side_tournament_enabled: 'false',
+          game_mode: 'mixed_round',
+          mixed_round_setup: JSON.stringify(MIXED_ROUND_SETUP),
+          ...Object.fromEntries(
+            ROSTER.flatMap(([id, seat], i) => [
+              [`player_${i}_id`, id],
+              [`player_${i}_team`, seat],
+            ]),
+          ),
+          ...fields,
+        }),
+      ),
+    ).rejects.toBeInstanceOf(RedirectError);
+  };
+  const writes = (method: string) => supabaseMock.__fromCalls.filter((c) => c.method === method);
+
+  it('an edit leaves the setup and the drawn seats as they are, and the free seats free', async () => {
+    await saveMixed(MIXED_ROUND_SETUP);
+    expect(lastRedirect()).toContain('status=updated');
+    expect(writes('update')[0].args[0]).toMatchObject({ mode_config: MIXED_ROUND_SETUP });
+    const inserted = writes('insert').flatMap(
+      (c) => c.args[0] as { user_id: string; team_number: number | null; flight_number: number | null }[],
+    );
+    expect(inserted.map((r) => [r.user_id, r.team_number, r.flight_number])).toEqual([
+      ['ola', null, null],
+      ['kari', 3, 1],
+      ['nina', null, null],
+      ['jon', 1, 1],
+    ]);
+  });
+
+  it.each([
+    ['the form has no setup, since the page could not read it', { mixed_round_setup: '' }],
+    ['the form has one all the same', {}],
+  ])('a stored setup this build cannot read is never saved over: %s', async (_label, fields) => {
+    await saveMixed({ ...MIXED_ROUND_SETUP, bonus: 1 }, fields);
+    expect(lastRedirect()).toContain('error=mixed_round_setup_unreadable');
+    expect([...writes('update'), ...writes('insert'), ...writes('delete')]).toEqual([]);
   });
 });
 

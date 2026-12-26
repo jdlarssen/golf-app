@@ -201,6 +201,7 @@ describe('removePlayerFromGame', () => {
   it.each([
     ['best_ball', false, `/games/${GAME_ID}/spillere?error=roster_locked`],
     ['mini_cup', false, `/games/${GAME_ID}/spillere?error=game_locked`],
+    ['mixed_round', false, `/games/${GAME_ID}/spillere?error=roster_locked`],
     ['mini_cup', true, `/admin/games/${GAME_ID}?error=game_locked`],
   ])('%s som startet i mellomtiden, admin: %s → %s', async (game_mode, admin, url) => {
     isAdmin = admin;

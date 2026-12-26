@@ -138,8 +138,8 @@ describe('getFormatsForIntent', () => {
     );
   });
 
-  // #3199: the web wizard has no controls for the draw and the tie rule.
-  it('leaves out the minicup, also when it is on in the catalogue', async () => {
+  // #3199, #3209: the web wizard has no controls for their setups.
+  it('leaves out the minicup and Byttelag, also when they are on in the catalogue', async () => {
     const row = (slug: string) => ({
       format_slug: slug,
       is_primary: false,
@@ -147,7 +147,7 @@ describe('getFormatsForIntent', () => {
       formats: { slug, icon_key: slug, is_active: true },
     });
     fromMock.mockImplementation(() =>
-      buildIntentChain({ data: [row('mini_cup'), row('round_robin')], error: null }),
+      buildIntentChain({ data: [row('mini_cup'), row('mixed_round'), row('round_robin')], error: null }),
     );
     expect((await getFormatsForIntent('kompis')).map((f) => f.slug)).toEqual(['round_robin']);
   });

@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   MINI_CUP_DEFAULT_TIE,
-  MINI_CUP_PAIRINGS,
   buildMiniCupConfig,
   miniCupPairingOf,
   readMiniCupConfig,
-  seatMiniCupPlayers,
   type MiniCupConfig,
 } from './miniCup';
+import { FOUR_SEAT_PAIRINGS } from './fourSeats';
 import { stampNewGameModeConfig } from './modeConfigEdit';
 
 /** A valid config as plain JSON, changed by `edit` before it is read back. */
@@ -47,7 +46,7 @@ describe('buildMiniCupConfig', () => {
   });
 
   it('gir alle de tre måtene fire spillere kan møtes på', () => {
-    expect(MINI_CUP_PAIRINGS).toEqual(['12-34', '13-24', '14-23']);
+    expect(FOUR_SEAT_PAIRINGS).toEqual(['12-34', '13-24', '14-23']);
   });
 
   it('gir et nytt objekt hver gang', () => {
@@ -66,7 +65,7 @@ describe('miniCupPairingOf', () => {
 });
 
 describe('readMiniCupConfig', () => {
-  it.each(MINI_CUP_PAIRINGS)('godtar oppsettet %s med begge reglene', (pairing) => {
+  it.each(FOUR_SEAT_PAIRINGS)('godtar oppsettet %s med begge reglene', (pairing) => {
     for (const tie of ['last_hole_won', 'fewest_strokes'] as const) {
       const config = buildMiniCupConfig({ pairing, tie });
       expect(readMiniCupConfig(JSON.parse(JSON.stringify(config)))).toEqual(config);
@@ -119,29 +118,5 @@ describe('readMiniCupConfig', () => {
     ['ukjent verdi i parstempelet', { ...buildMiniCupConfig(), par_strokes: 'none' }],
   ])('avviser: %s', (_name, raw) => {
     expect(readMiniCupConfig(raw)).toBeNull();
-  });
-});
-
-describe('seatMiniCupPlayers', () => {
-  const seats = (numbers: (number | null)[]) =>
-    seatMiniCupPlayers(numbers.map((team_number, i) => ({ user_id: `u${i}`, team_number }))).map(
-      (p) => [p.team_number, p.flight_number],
-    );
-
-  it('uten plasser: rekkefølgen i lista er plass 1 til 4, alle i samme flight', () => {
-    expect(seats([null, null, null, null])).toEqual([[1, 1], [2, 1], [3, 1], [4, 1]]);
-  });
-
-  it('plassene som er satt, står, og resten får de ledige', () => {
-    expect(seats([4, 3, 2, 1])).toEqual([[4, 1], [3, 1], [2, 1], [1, 1]]);
-    expect(seats([null, 1, null, 2])).toEqual([[3, 1], [1, 1], [4, 1], [2, 1]]);
-  });
-
-  it('samme plass to ganger og et tall utenfor 1–4: den første beholder, resten får en ledig', () => {
-    expect(seats([2, 2, 7, 0])).toEqual([[2, 1], [1, 1], [3, 1], [4, 1]]);
-  });
-
-  it('en femte spiller får ingen plass, og da heller ingen flight', () => {
-    expect(seats([null, null, null, null, null]).at(-1)).toEqual([null, null]);
   });
 });

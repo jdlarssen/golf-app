@@ -30,6 +30,7 @@ import type {
 
 import { FLAGGED_POINTS } from './__fixtures__/flaggedPointsGames';
 import { miniCupRound } from './__fixtures__/miniCupRound';
+import { mixedRoundResult } from './__fixtures__/mixedRound';
 import { formatRevealName } from '@/lib/names/formatRevealName';
 import type { FlightLeagueFacts } from '@/lib/league/flightLeagueFacts';
 import {
@@ -1343,5 +1344,21 @@ describe('mini_cup — the report is about the final (#3199)', () => {
       scoredHoles: 3,
       matchplay: { undecided: true },
     });
+  });
+});
+
+describe('mixed_round — places by points (#3209)', () => {
+  const nameByUserId = names(['a', 'Alice'], ['b', 'Bob'], ['c', 'Charlie'], ['d', 'Dave']);
+  const facts = (opts?: Parameters<typeof mixedRoundResult>[0]) =>
+    buildRoundReportFacts({ result: mixedRoundResult(opts), nameByUserId, gameMode: 'mixed_round', ...BASE });
+
+  it('names the winner, and counts the holes the engine counts', () => {
+    expect(facts()).toMatchObject({ formatLabel: 'Byttelag', band: 'placement', winnerName: 'Alice', scoredHoles: 18 });
+    expect(facts({ through: 12 }).scoredHoles).toBe(12);
+    expect(facts({ through: 0 }).scoredHoles).toBe(0);
+  });
+
+  it('a withdrawn player with the most points is not the winner', () => {
+    expect(facts({ withdrawn: ['a', 'c'] }).winnerName).toBe('Dave');
   });
 });
