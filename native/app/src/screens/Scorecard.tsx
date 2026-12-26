@@ -72,6 +72,7 @@ import { deliveryCoversWholeTeam, queueGateCards } from '../../../../lib/games/t
 import { halfForRange } from '../../../../lib/scoring/holeSegment';
 import { showsNetTotal } from '../../../../lib/scorecard/netTotal';
 import { resolveScorecardStamp } from '../../../../lib/scorecard/scorecardStamp';
+import type { MissingChoices } from '../../../../lib/games/missingChoices';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 import type { ConflictRecord, QueueItemBase } from '../../../../lib/sync/db';
 import { groupConflicts } from '../../../../lib/sync/conflictGroups';
@@ -104,6 +105,7 @@ import { getDb, listConflictsForGame, listQueue, listTeeShotQueue } from '../dat
 import { onStrokeReplaced } from '../data/strokeReplaced';
 import { conflictText } from '../lib/syncBannerCopy';
 import { refreshGameBundle } from '../data/gameBundle';
+import { readMissingChoices } from '../data/missingChoices';
 import { submitCard } from '../data/submitCard';
 import { fetchMarkerOptions } from '../data/marker';
 import { KEYBOARD_SCROLL_PROPS } from '../components/KeyboardInset';
@@ -113,6 +115,7 @@ import type { MarkerOptionsResponse } from '../../../../lib/league/appLeagueView
 import { drainQueue } from '../data/syncWorker';
 import { describeSubmitFailure } from '../lib/actionFeedback';
 import { backTo, openOrReturn } from '../lib/backTo';
+import { choiceSourceFor } from '../lib/choiceSource';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import {
   bridgeHole,
@@ -150,6 +153,7 @@ import {
   teeShotTeam,
   teamTeeShotState,
 } from '../lib/teeShotTeams';
+import { goToHoleLabel, MISSING_CHOICES_TEXT, missingChoicesLine } from '../lib/missingChoicesCopy';
 import { queueGuardText, queueSyncingLabel, teeShotBoxText, teeShotCountText } from '../lib/teeShotsCopy';
 import { GAME_BUNDLE_TIMEOUT_MS, useGameBundle, useLocalScores, useTeamScores } from '../lib/useGameData';
 import { drainedSince } from '../lib/useQueueGate';
@@ -712,7 +716,25 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   const onSubmitPress = () => {
     if (queueBlocked || busy || submitting.current || confirming.current) return;
     if (teeShotLock || markerBlocked) return;
-    if (missing === 0) {
+    if (choiceSourceFor(mode) === null) {
+      askOrSubmit(null);
+      return;
+    }
+    // Wolf og Bingo Bango Bongo: valgene ligger på serveren, og hentes nå.
+    // Knappen står opptatt så lenge, og svarer ikke nettet i tide, spør vi ikke.
+    confirming.current = true;
+    setBusy(true);
+    void readMissingChoices(bundle, localScores, userId).then((choices) => {
+      confirming.current = false;
+      setBusy(false);
+      // En boks skal ikke legge seg over en annen skjerm.
+      if ((choices !== null || missing > 0) && !navigation.isFocused()) return;
+      askOrSubmit(choices);
+    });
+  };
+
+  const askOrSubmit = (choices: MissingChoices | null) => {
+    if (missing === 0 && choices === null) {
       void doSubmit();
       return;
     }
@@ -732,6 +754,39 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     const closed = () => {
       confirming.current = false;
     };
+    if (choices !== null) {
+      const firstWithoutStrokes = rows.find((row) => row.strokes == null)?.holeNumber ?? Infinity;
+      const firstHole = Math.min(choices.holes[0]!.holeNumber, firstWithoutStrokes);
+      Alert.alert(
+        'Lever scorekortet?',
+        [
+          ...(missing > 0
+            ? [`${missing} hull står uten slag. ${missing === 1 ? 'Det' : 'De'} blir stående som ikke spilt.`]
+            : []),
+          missingChoicesLine(choices, bundle.players),
+          MISSING_CHOICES_TEXT.undo,
+        ].join('\n\n'),
+        [
+          {
+            text: goToHoleLabel(firstHole),
+            onPress: () => {
+              closed();
+              openHole(firstHole);
+            },
+          },
+          {
+            text: MISSING_CHOICES_TEXT.deliverAnyway,
+            onPress: () => {
+              closed();
+              void doSubmit();
+            },
+          },
+          { text: 'Avbryt', style: 'cancel', onPress: closed },
+        ],
+        { cancelable: false, onDismiss: closed },
+      );
+      return;
+    }
     // Siste setning er webbens `game.submit.confirmBase` (#2220): bare
     // arrangøren kan åpne et levert kort igjen.
     Alert.alert(
