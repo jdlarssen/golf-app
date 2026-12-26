@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { MoveGameForm } from './MoveGameForm';
 
 // Type B (#2480): «Flytt runden» as the artboard draws it
@@ -41,6 +41,16 @@ const radios = (name: string) =>
   }));
 
 describe('MoveGameForm', () => {
+  it('after a refusal the chips and the switch still show what is sent', async () => {
+    const { container, hidden } = renderForm();
+    fireEvent.click(screen.getByRole('radio', { name: 'Søn. 4. okt' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Si fra til gjengen' }));
+    await act(async () => fireEvent.submit(container.querySelector('form')!));
+    expect([hidden('day'), hidden('notify')]).toEqual(['2026-10-04', null]);
+    expect(radios('day_choice').filter((r) => r.checked).map((r) => r.label)).toEqual(['Søn. 4. okt']);
+    expect(screen.getByRole('switch', { name: 'Si fra til gjengen' })).toHaveProperty('checked', false);
+  });
+
   it('draws the chips, the switch on, the names and the button, off until something changes', () => {
     const { hidden } = renderForm();
 
