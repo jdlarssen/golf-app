@@ -37,6 +37,22 @@ describe('miniCupHoleFor', () => {
     expect(cup.seatLine('tuva')).toBeNull();
   });
 
+  it('runden er ferdig med en åpen semifinale: ingen finale å vente på', () => {
+    // Selma slår Aksel 2&1 på hull 8. Tuva og Even mangler hull 9.
+    const line = (status: string, userId: string, hole: number) =>
+      miniCupHoleFor(cupBundle({ game: { status } }), cupScores({ through: 8 }), userId, hole)!.line;
+    expect(line('finished', 'selma', 8)).toEqual({
+      title: 'Du vant semifinalen',
+      sub: '2&1 mot Aksel på hull 8',
+      side: null,
+    });
+    expect(line('finished', 'tuva', 8)).toMatchObject({ title: 'Semifinale mot Even', side: null });
+    expect(line('finished', 'selma', 12)).toBeNull();
+    // Mens den pågår, og før start, er hull 10 fortsatt det som venter.
+    expect(line('active', 'selma', 12)?.title).toBe('Finalen venter');
+    expect(line('scheduled', 'tuva', 8)?.side).toEqual(['Hull 10:', 'finaler']);
+  });
+
   it('et oppsett appen ikke kjenner, sies rett ut', () => {
     const cup = miniCupHoleFor(
       cupBundle({ game: { modeConfig: UNKNOWN_SETUP } }),
