@@ -780,6 +780,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     const closed = () => {
       confirming.current = false;
     };
+    const emptyHoles = `${missing} hull står uten slag. ${missing === 1 ? 'Det' : 'De'} blir stående som ikke spilt`;
     if (choices !== null) {
       const withoutStrokes = rows.filter((row) => row.strokes == null).map((row) => row.holeNumber);
       const firstHole = firstHoleToFix(choices, userId, withoutStrokes);
@@ -787,7 +788,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
         'Lever scorekortet?',
         [
           ...(missing > 0
-            ? [`${missing} hull står uten slag. ${missing === 1 ? 'Det' : 'De'} blir stående som ikke spilt.`]
+            ? [`${emptyHoles}.`]
             : []),
           missingChoicesLine(choices, bundle.players),
           MISSING_CHOICES_TEXT.undo,
@@ -818,8 +819,8 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     Alert.alert(
       teamMode ? 'Lever lagets kort?' : 'Lever scorekortet?',
       teamMode
-        ? `${why}${missing} hull står uten slag. De blir stående som ikke spilt for hele laget. Dette kan bare angres av arrangøren.${matchNote}`
-        : `${why}${missing} hull står uten slag. De blir stående som ikke spilt. Dette kan bare angres av arrangøren.${matchNote}`,
+        ? `${why}${emptyHoles} for hele laget. Dette kan bare angres av arrangøren.${matchNote}`
+        : `${why}${emptyHoles}. Dette kan bare angres av arrangøren.${matchNote}`,
       [
         { text: 'Avbryt', style: 'cancel', onPress: closed },
         {

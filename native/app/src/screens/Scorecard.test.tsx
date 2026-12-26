@@ -888,7 +888,11 @@ describe('Scorecard', () => {
     await waitFor(() => expect(screen.getByTestId(button)).toBeEnabled());
     await fireEvent.press(screen.getByTestId(button));
     const question = String(alert.mock.calls[0]![1]);
-    expect(question).toContain('hull står uten slag');
+    expect(question).toMatch(
+      kind === 'team'
+        ? /^18 hull står uten slag\. De blir stående som ikke spilt for hele laget\./
+        : /^1 hull står uten slag\. Det blir stående som ikke spilt\./,
+    );
     expect(question.includes('matchen kan bli stående uten vinner')).toBe(tournamentId !== null);
     alert.mockRestore();
   });
