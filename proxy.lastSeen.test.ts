@@ -7,6 +7,8 @@ import { OFF_APP_THRESHOLD_MS } from '@/lib/notifications/thresholds';
  * Type A: the time of the last visit is written once per window and device, not
  * on every call. The mail rule in `notify.ts` reads the same threshold, so the
  * window must end before it does.
+ *
+ * Last: which signed-in pages no browser may keep.
  */
 
 let userId = 'kari';
@@ -80,4 +82,13 @@ it('a write that failed is tried again on the next call', async () => {
   writeError = null;
   await visit();
   expect(writes).toEqual(['kari', 'kari']);
+});
+
+it.each([
+  ['/profile', 'private, no-store'],
+  ['/en/profile/slett-konto', 'private, no-store'],
+  ['/klubbhuset', null],
+  ['/games/1', null],
+])('the browser may keep %s: %s', async (path, header) => {
+  expect((await visit(path)).headers.get('cache-control')).toBe(header);
 });

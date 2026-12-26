@@ -6,13 +6,14 @@ const hasSession = () => document.cookie.split(';').some((cookie) => cookie.trim
 
 /**
  * The browser may show a page again as it was, on the back button, without
- * asking the server. When the session has ended since, the page is loaded anew,
- * and `proxy.ts` sends the visitor to the login. Rendered on signed-in pages only.
+ * asking the server. When the session has ended since, the visitor goes to the
+ * login. Only the cookie decides: a player who is logged in, sees the round again
+ * without network too. Rendered on signed-in pages only.
  */
 export function SignedOutReturn() {
   useEffect(() => {
     const check = () => {
-      if (!hasSession()) window.location.reload();
+      if (!hasSession()) window.location.replace('/login');
     };
     // From the browser's cache: a new document, loaded by the back button.
     const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];

@@ -2,14 +2,14 @@ import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SignedOutReturn } from './SignedOutReturn';
 
-// Type C: a page that is shown again after the session ended is loaded anew.
-const reload = vi.fn();
+// Type C: a signed-in page that is shown again after the logout leads to the login.
+const replace = vi.fn();
 let arrivedBy: string;
 
 beforeEach(() => {
-  reload.mockClear();
+  replace.mockClear();
   arrivedBy = 'navigate';
-  vi.stubGlobal('location', { ...window.location, reload });
+  vi.stubGlobal('location', { ...window.location, replace });
   vi.spyOn(performance, 'getEntriesByType').mockImplementation(() => [{ type: arrivedBy }] as unknown as PerformanceEntryList);
   document.cookie = 'sb-test-auth-token=x; path=/';
 });
@@ -23,31 +23,27 @@ const logOut = () => void (document.cookie = 'sb-test-auth-token=; path=/; max-a
 const shown = (persisted: boolean) =>
   act(async () => void window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted })));
 
-it('frozen by the browser and shown again after the logout: loaded anew', async () => {
+it('frozen by the browser and shown again after the logout: the login', async () => {
   render(<SignedOutReturn />);
   logOut();
   await shown(true);
-  expect(reload).toHaveBeenCalledTimes(1);
+  expect(replace.mock.calls).toEqual([['/login']]);
 });
 
-it('taken from the browser’s cache by the back button after the logout: loaded anew', () => {
+it('taken from the browser’s cache by the back button after the logout: the login', () => {
   logOut();
   arrivedBy = 'back_forward';
   render(<SignedOutReturn />);
-  expect(reload).toHaveBeenCalledTimes(1);
+  expect(replace.mock.calls).toEqual([['/login']]);
 });
 
-it('still logged in: the page stands, both ways', async () => {
+it.each([
+  ['with network', true],
+  ['without network', false],
+])('still logged in, %s: the page stands, both ways', async (_name, online) => {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online);
   arrivedBy = 'back_forward';
   render(<SignedOutReturn />);
   await shown(true);
-  expect(reload).not.toHaveBeenCalled();
-});
-
-it('loaded anew already: not once more, so it cannot go in a ring', async () => {
-  logOut();
-  arrivedBy = 'reload';
-  render(<SignedOutReturn />);
-  await shown(false);
-  expect(reload).not.toHaveBeenCalled();
+  expect(replace).not.toHaveBeenCalled();
 });
