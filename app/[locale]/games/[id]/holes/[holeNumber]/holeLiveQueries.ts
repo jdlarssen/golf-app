@@ -271,3 +271,9 @@ export function useLastDeliveredRefusal(gameId: string): string | undefined {
     ].reduce((last, at) => (at > last ? at : last), '');
   }, [gameId]);
 }
+
+/** #3209: how many of the game's strokes the sync has given up on. `undefined` until Dexie has answered. */
+export function useGivenUpStrokeCount(gameId: string): number | undefined {
+  const items = useLiveQuery(() => localDb.syncQueue.toArray(), []);
+  return items?.filter((item) => item.abandonedAt != null && belongsToGame(item.scoreId, gameId)).length;
+}

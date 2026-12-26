@@ -44,6 +44,7 @@ import {
   type HoleClientProps,
 } from './holeClientProps';
 import {
+  useGivenUpStrokeCount,
   useHoleCards,
   useLastDeliveredRefusal,
   useMyScoredHoles,
@@ -285,6 +286,9 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
     currentHole,
     standingsHidden: hideNetto,
   });
+  // A stroke refused because its player withdrew: the page learns who is out.
+  const givenUpStrokes = useGivenUpStrokeCount(gameId);
+  useRefreshOnRise(mixedRound ? givenUpStrokes : undefined);
   const cup = miniCupHole ?? mixedRoundHole;
   const seatCards = useHoleCards(gameId, currentHole, players);
   // #3199, #3209: in a minicup and in Byttelag the strokes belong to the match of the hole, and the
@@ -595,7 +599,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
       {cup?.line && <MiniCupLine line={cup.line} />}
 
       <OnboardingBanner
-        visible={hint.visible}
+        visible={hint.visible && !mixedRoundHole?.locked}
         onDismiss={hint.dismiss}
         variant={usesRail ? 'rail' : 'cards'}
       />
