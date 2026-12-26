@@ -6683,7 +6683,7 @@
         "not_found": "Fant ikke cupen.",
         "not_draft": "Cupen er allerede startet, så oppsettet er låst.",
         "plan_save_failed": "Klarte ikke å lagre oppsettet. Prøv igjen.",
-        "plan_changed": "En annen arrangør har endret oppsettet, så det du valgte, ble ikke lagret. Her er det nye oppsettet.",
+        "plan_changed": "Oppsettet er endret etter at du åpnet siden, så det du valgte, ble ikke lagret. Her er det nye oppsettet.",
         "plan_matches_not_updated": "Oppsettet er lagret, men matchene fikk det ikke med seg. Prøv igjen.",
         "unexpected": "Noe gikk galt. Prøv igjen, eller ta kontakt hvis det fortsetter."
       }

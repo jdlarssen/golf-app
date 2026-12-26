@@ -108,13 +108,15 @@ export async function CupPlanSetup({
     .filter((c) => c.teeBoxes.length > 0);
 
   // Lagret plan (SELECT-policy tillater authenticated — request-klient holder).
-  const { data: plan } = await supabase
+  const { data: plan, error: planError } = await supabase
     .from('tournament_plans')
     .select(
       'course_id, tee_box_id, scheduled_tee_off_at, preset_id, custom_sessions, strategy, best_ball_allowance_pct, updated_at',
     )
     .eq('tournament_id', tournamentId)
     .maybeSingle();
+  // An empty form would say the cup has no setup, and the save would be refused as changed.
+  if (planError) throw planError;
 
   let clubName: string | null = null;
   if (variant === 'club' && groupId) {

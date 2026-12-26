@@ -82,8 +82,9 @@ function SectionHeading({ children, id }: { children: React.ReactNode; id?: stri
  * ukontrollerte feltene når en feil returneres og slette arrangørens input.
  *
  * Next keeps the page alive while it is hidden, with the fields as they were, so
- * a setup that was changed meanwhile starts the fields over. The answer from the
- * save stands outside them: `plan_matches_not_updated` comes with a new setup.
+ * a setup that was saved meanwhile starts the fields over, also when the choices in
+ * it are the same: the message says that the fields show what is saved. The answer
+ * from the save stands outside them: `plan_matches_not_updated` comes with a new setup.
  */
 export function CupPlanForm(props: Props) {
   const save = useActionState(
@@ -91,7 +92,7 @@ export function CupPlanForm(props: Props) {
       saveCupPlan(formData),
     INITIAL_STATE,
   );
-  return <CupPlanFields key={JSON.stringify(props.initial)} {...props} save={save} />;
+  return <CupPlanFields key={JSON.stringify([props.initial, props.updatedAt])} {...props} save={save} />;
 }
 
 function CupPlanFields({
