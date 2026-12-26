@@ -57,7 +57,8 @@ import { GUEST_BADGE, PLAYER_GRID } from '../../lib/guestCopy';
 import { formatHcpNb } from '../../lib/profileCopy';
 import { PLAYERS_TEXT, TEAMS_TEXT } from '../../lib/teamsCopy';
 import type { TeeGenderAvailability } from '../../lib/teeChoice';
-import type { DraftPlayer, TeeGenderUi } from '../../lib/wizardPayload';
+import { MIXED_SETUP_TEXT } from '../../lib/mixedRoundSetupCopy';
+import { hasSeatsInSetup, type DraftPlayer, type TeeGenderUi } from '../../lib/wizardPayload';
 import { DISC_TEXT_CAP, FONTS, PILL, interLine, useTheme } from '../../theme';
 import { useEarlierGuests } from './EarlierGuests';
 import { GuestForm } from './GuestForm';
@@ -200,8 +201,10 @@ export function PlayersStep({
   const { ref: searchBox, onFocus: searchFocus, onBlur: searchBlur } = useSearchToTop();
   const { colors, ui } = useTheme();
   const [search, setSearch] = useState('');
+  // #3209: Byttelag trenger fire spillere med en plass i oppsettet, og en adresse kan ikke få en.
+  const emails = !hasSeatsInSetup(mode) && knockoutSize === null;
   const [openForm, setOpenForm] = useState<'guest' | 'email' | null>(
-    typedGuest.isTyped ? 'guest' : typedEmail.value !== '' && knockoutSize === null ? 'email' : null,
+    typedGuest.isTyped ? 'guest' : typedEmail.value !== '' && emails ? 'email' : null,
   );
   const earlierGuests = useEarlierGuests(openForm === 'guest');
   const [showAll, setShowAll] = useState(false);
@@ -384,7 +387,7 @@ export function PlayersStep({
             setOpenForm(openForm === 'guest' ? null : 'guest');
           }}
         />
-        {knockoutSize === null ? (
+        {emails ? (
           <AddButton
             testID="create-email-card"
             label={PLAYER_GRID.email}
@@ -401,12 +404,16 @@ export function PlayersStep({
         ) : null}
       </View>
 
-      <Text style={[styles.small, styles.gridHint, { color: colors.muted }]}>{PLAYER_GRID.hint}</Text>
+      <Text style={[styles.small, styles.gridHint, { color: colors.muted }]}>
+        {emails ? PLAYER_GRID.hint : MIXED_SETUP_TEXT.guestHint}
+      </Text>
 
       {/* #3097: nye folk legges til med «+ Gjest» og «E-post», ikke på nettsiden. */}
       {!rosterOptional && knockoutSize === null && candidates !== null && listed.length === 0 && guests.length === 0 && !club ? (
         <Note testID="create-players-empty">
-          Du har ingen medspillere å velge fra ennå. Du kan opprette runden med bare deg selv.
+          {emails
+            ? 'Du har ingen medspillere å velge fra ennå. Du kan opprette runden med bare deg selv.'
+            : MIXED_SETUP_TEXT.noPlayers}
         </Note>
       ) : null}
 
@@ -430,10 +437,10 @@ export function PlayersStep({
           }}
         />
       ) : null}
-      {openForm === 'email' && knockoutSize === null ? (
+      {emails && openForm === 'email' ? (
         <InviteEmailForm typed={typedEmail} />
       ) : null}
-      {knockoutSize === null ? <InviteEmailList emails={inviteEmails} room={emailRoom} onRemove={onRemoveEmail} /> : null}
+      {emails ? <InviteEmailList emails={inviteEmails} room={emailRoom} onRemove={onRemoveEmail} /> : null}
 
       {atCap ? (
         <Note testID="create-roster-cap">

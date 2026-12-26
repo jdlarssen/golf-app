@@ -79,7 +79,7 @@ export function SummaryStep({
   name: string;
   onName: (name: string) => void;
   checklist: readonly ChecklistRow[];
-  /** En rolig linje rett under sjekklista (#3199). */
+  /** En rolig linje rett under sjekklista (#3199, #3209). */
   checklistNote?: string | null;
   /** «Plasser og frist», bare ved åpen påmelding og godkjenning. */
   seats?: ReactNode;
