@@ -59,4 +59,27 @@ describe('SwapMatchPlayer', () => {
       'Ola spiller også i gruppe 2. Bytt hen ut der også.',
     );
   });
+
+  it.each([
+    [{ otherGroup: 1, otherGroupBlocked: 'already_started' as const }, 'Ola (Gruppe 1)', 'Ola spiller i gruppe 1, som har startet.'],
+    [{ otherGroup: 1, otherGroupBlocked: 'match_has_withdrawal' as const }, 'Ola (Gruppe 1)', 'Ola spiller i gruppe 1, der noen har trukket seg.'],
+    [{ withdrawn: true }, 'Ola (Trukket)', null],
+  ])('ber ikke om et bytte som ikke går an: %o (#3174)', (over, option, line) => {
+    render(<SwapMatchPlayer tournamentId="cup-1" gameId="g-1" outOptions={OUT_OPTIONS} inOptions={[{ userId: 'ola', label: 'Ola', ...over }]} />);
+    fireEvent.click(screen.getByTestId('cup-swap-open-g-1'));
+    expect((screen.getByTestId('cup-swap-in-g-1') as HTMLSelectElement).options[0].text).toBe(option);
+    if (line) expect(screen.getByTestId('cup-swap-other-group-g-1')).toHaveTextContent(line);
+    else expect(screen.queryByTestId('cup-swap-other-group-g-1')).toBeNull();
+  });
+
+  it('den som står valgt inn, følger laget til den som går ut (#3174)', () => {
+    const outOptions = [{ ...OUT_OPTIONS[0], team: 1 as const }, { ...OUT_OPTIONS[1], team: 2 as const }];
+    const inOptions = [{ userId: 'even', label: 'Even', team: 2 as const }, { userId: 'selma', label: 'Selma', team: 1 as const }];
+    render(<SwapMatchPlayer tournamentId="cup-1" gameId="g-1" outOptions={outOptions} inOptions={inOptions} />);
+    fireEvent.click(screen.getByTestId('cup-swap-open-g-1'));
+    const inSelect = screen.getByTestId('cup-swap-in-g-1') as HTMLSelectElement;
+    expect(inSelect.value).toBe('selma');
+    fireEvent.change(screen.getByTestId('cup-swap-out-g-1'), { target: { value: 'p2' } });
+    expect(inSelect.value).toBe('even');
+  });
 });

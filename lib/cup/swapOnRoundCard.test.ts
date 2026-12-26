@@ -40,8 +40,8 @@ function respond(op: QueryOp): QueryResponse {
 const admin = createAdminClientMock({ respond });
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => admin.client }));
 vi.mock('@/lib/notifications/notifyInvitedToGame', () => ({ notifyInvitedToGame: async () => {} }));
-/** Kari's friends. Selma is not one of them. */
-vi.mock('./getCupCandidatePlayers', () => ({ getCupCandidatePlayers: async () => [{ id: 'per', displayName: 'Per' }, { id: 'ola', displayName: 'Ola' }] }));
+/** Kari's friends. Nina is not on the cup's list. Selma is not one of them. */
+vi.mock('./getCupCandidatePlayers', () => ({ getCupCandidatePlayers: async () => ['per', 'ola', 'nina'].map((id) => ({ id, displayName: id })) }));
 
 import { swapCupMatchPlayerCore } from './swapCupMatchPlayerCore';
 
@@ -54,8 +54,8 @@ function setUp(isRoundCard = true) {
   const everyone = groups.flatMap((g) => [...g.team1, ...g.team2]);
   tables = {
     games: groups.flatMap((_, i) => [
-      { id: `card-${i + 1}`, tournament_id: 'cup', status: 'scheduled', source_game_id: null, is_round_card: isRoundCard, tournament_match_label: isRoundCard ? `Gruppe ${i + 1}` : `Greensome ${i + 1}` },
-      { id: `match-${i + 1}`, tournament_id: 'cup', status: 'scheduled', source_game_id: `card-${i + 1}`, is_round_card: false, tournament_match_label: 'Best ball 1–6' },
+      { id: `card-${i + 1}`, tournament_id: 'cup', status: 'scheduled', source_game_id: null, is_round_card: isRoundCard, tournament_match_label: isRoundCard ? `Gruppe ${i + 1}` : `Greensome ${i + 1}`, tournaments: { status: 'draft' } },
+      { id: `match-${i + 1}`, tournament_id: 'cup', status: 'scheduled', source_game_id: `card-${i + 1}`, is_round_card: false, tournament_match_label: 'Best ball 1–6', tournaments: { status: 'draft' } },
     ]),
     game_players: groups.flatMap((g, i) =>
       [`card-${i + 1}`, `match-${i + 1}`].flatMap((game_id) =>
@@ -67,17 +67,20 @@ function setUp(isRoundCard = true) {
     tournament_participants: groups.flatMap((g, i) =>
       [...g.team1, ...g.team2].map((user_id) => ({ tournament_id: 'cup', user_id, team_number: g.team1.includes(user_id) ? 1 : 2, is_captain: false, group_number: i + 1 })),
     ),
-    users: [...everyone, 'selma', 'nils'].map((id) => ({ id, name: id, nickname: null, gender: 'mens', level: null, is_guest: false, deleted_at: null, profile_completed_at: '2026-12-01' })),
+    users: [...everyone, 'selma', 'nils', 'nina'].map((id) => ({ id, name: id, nickname: null, gender: 'mens', level: null, is_guest: false, deleted_at: null, profile_completed_at: '2026-12-01' })),
     user_blocks: [],
   };
 }
 const signUp = (user_id: string) =>
   tables.tournament_participants.push({ tournament_id: 'cup', user_id, team_number: null, is_captain: false, group_number: null });
 
-const swap = (group: 1 | 2, outUserId: string, inUserId: string) =>
+const startCup = () => tables.games.forEach((game) => (game.tournaments = { status: 'active' }));
+
+const swap = (group: 1 | 2, outUserId: string, inUserId: string) => swapIn(`match-${group}`, outUserId, inUserId);
+const swapIn = (gameId: string, outUserId: string, inUserId: string) =>
   swapCupMatchPlayerCore(admin.client as never, 'caller' as never, {
     tournamentId: 'cup',
-    gameId: `match-${group}`,
+    gameId,
     groupId: null,
     actorUserId: 'kari',
     actorIsAdmin: false,
@@ -96,7 +99,7 @@ const groupsInSetup = () => {
   const team = (n: 1 | 2) =>
     tables.tournament_participants
       .filter((p) => p.team_number === n)
-      .map((p) => ({ id: p.user_id as string, hcpIndex: 10, groupNumber: p.group_number as number | null }));
+      .map((p) => ({ id: p.user_id as string, hcpIndex: p.user_id === 'aksel' ? 1 : 10, groupNumber: p.group_number as number | null }));
   const cards = ([1, 2] as const).map((g) => ({ team1: onCard(g, 1), team2: onCard(g, 2), swapped: [] }));
   return groupsFromNumbers(cards as never, team(1) as never, team(2) as never, 'handicap').map((g) => [...g.team1, ...g.team2].sort());
 };
@@ -134,6 +137,34 @@ describe('the list has the team and the group of the card after a swap', () => {
     await swap(2, 'per', 'ola');
     expect([seat('per'), seat('ola')]).toEqual([[1, 1], [1, 2]]);
     expect(groupsInSetup()).toEqual(groupsOnCards());
+  });
+
+  it('a swap that is undone: the one who also plays in the other group gets that number back', async () => {
+    // Aksel is ill and out: no number, and the lowest handicap on the team.
+    signUp('selma');
+    await swap(1, 'aksel', 'selma');
+    await swap(1, 'ola', 'per');
+    await swap(1, 'per', 'ola');
+    expect([seat('per'), seat('ola'), seat('aksel')]).toEqual([[1, 2], [1, 1], [1, null]]);
+    expect(groupsInSetup()).toEqual(groupsOnCards());
+  });
+
+  it('a singles match beside the round: nobody’s number moves', async () => {
+    signUp('selma');
+    tables.tournament_participants.find((p) => p.user_id === 'selma')!.team_number = 1;
+    tables.games.push({ ...tables.games[1], id: 'single', source_game_id: null, tournament_match_label: 'Singel 1' });
+    tables.game_players.push({ game_id: 'single', user_id: 'ola', team_number: 1, withdrawn_at: null }, { game_id: 'single', user_id: 'kari', team_number: 2, withdrawn_at: null });
+    expect(await swapIn('single', 'ola', 'selma')).toEqual({ gameIds: ['single'] });
+    expect([seat('ola'), seat('selma')]).toEqual([[1, 1], [1, null]]);
+  });
+
+  it('a cup that has started: a reserve who goes in and out again can go in on the other team', async () => {
+    startCup();
+    await swap(1, 'kari', 'nina');
+    expect(seat('nina')).toEqual([null, null]);
+    await swap(1, 'nina', 'kari');
+    expect(seat('nina')).toBeUndefined();
+    expect(await swap(1, 'aksel', 'nina')).toEqual({ gameIds: ['card-1', 'match-1'] });
   });
 
   it('a cup without a round card: the team is not written', async () => {

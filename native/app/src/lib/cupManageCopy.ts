@@ -4,6 +4,7 @@
 import type {
   AppCupManageMatch,
   AppCupSideAward,
+  AppCupSwapReserve,
   AppCupWithdrawalMatch,
 } from '../../../../lib/cup/appCupManageView';
 import {
@@ -70,7 +71,25 @@ export const SWAP_TEXT = {
   noReserves: 'Alle du kan bytte inn står allerede i kampen.',
   otherGroup: 'Gruppe {n}',
   alsoPlays: '{name} spiller også i gruppe {n}. Bytt hen ut der også.',
+  otherStarted: '{name} spiller i gruppe {n}, som har startet.',
+  otherWithdrawal: '{name} spiller i gruppe {n}, der noen har trukket seg.',
 } as const;
+
+/** Under navnet til en som kan gå inn (#3174). */
+export function reserveDetail(player: AppCupSwapReserve): string | undefined {
+  if (player.withdrawn) return MANAGE_TEXT.withdrawnChip;
+  return player.otherGroup ? formatMessage(SWAP_TEXT.otherGroup, { n: player.otherGroup }) : undefined;
+}
+
+/** Ber bare om et bytte til når den andre gruppa kan byttes i. */
+export function otherGroupLine({ name, otherGroupBlocked }: AppCupSwapReserve, n: number): string {
+  const text = otherGroupBlocked === 'already_started'
+    ? SWAP_TEXT.otherStarted
+    : otherGroupBlocked
+      ? SWAP_TEXT.otherWithdrawal
+      : SWAP_TEXT.alsoPlays;
+  return formatMessage(text, { name, n });
+}
 
 const SWAP_ERRORS: Record<string, string> = {
   not_found: 'Fant ikke kampen.',

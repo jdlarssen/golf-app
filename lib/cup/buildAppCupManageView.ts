@@ -8,6 +8,7 @@ import { isNotStartedCupMatch, isOpenForWithdrawal } from './cupWithdrawalOutcom
 import { activeCupHosts, matchBlocksOneTapFinish } from './matchSubmissionStatus';
 import { unregisteredSideAwards } from './sideAwardsRegistered';
 import type { CupSideReportsResult } from './cupSideReports';
+import type { CupSwapCandidate } from './cupSwapCandidates';
 import type { CupSnapshot } from './getCupSnapshot';
 
 type Match = CupSnapshot['leaderboard']['matches'][number];
@@ -172,7 +173,7 @@ export function buildAppCupSwapCandidates(
   snapshot: CupSnapshot,
   args: {
     gameId: string;
-    candidates: readonly { id: string; displayName: string; pending?: boolean }[];
+    candidates: readonly CupSwapCandidate[];
     unknownLabel: string;
   },
 ): AppCupSwapCandidates | null {
@@ -200,13 +201,14 @@ export function buildAppCupSwapCandidates(
       userId,
       name: nameOf(userId),
       teamName: team1.has(userId) ? tournament.team_1_name : tournament.team_2_name,
+      team: team1.has(userId) ? 1 : 2,
     })),
     in: withOtherGroup(
-      snapshot.rounds,
+      snapshot,
       match.sourceGameId ?? match.gameId,
       args.candidates
         .filter((candidate) => !candidate.pending && !inBundle.includes(candidate.id))
-        .map((candidate) => ({ userId: candidate.id, name: candidate.displayName })),
+        .map(({ id, displayName, team }) => ({ userId: id, name: displayName, ...(team && { team }) })),
     ),
   };
 }

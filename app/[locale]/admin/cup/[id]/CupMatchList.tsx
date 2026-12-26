@@ -36,7 +36,7 @@ async function fetchCupSwapCandidateOptions(
   tournamentId: string,
   groupId: string | null,
   unknownLabel: string,
-): Promise<{ userId: string; name: string }[]> {
+): Promise<{ userId: string; name: string; team?: 1 | 2 }[]> {
   const supabase = await getServerClient();
   const { userId, isAdmin } = await getRoleContext(supabase);
   const candidates = await getCupSwapCandidates(supabase, getAdminClient(), {
@@ -49,7 +49,7 @@ async function fetchCupSwapCandidateOptions(
 
   return candidates
     .filter((c) => !c.pending)
-    .map((c) => ({ userId: c.id, name: c.displayName }));
+    .map((c) => ({ userId: c.id, name: c.displayName, team: c.team }));
 }
 
 /**
@@ -143,12 +143,13 @@ export async function CupMatchList({
         label: `${matchPlayerNames.get(uid) ?? unknownLabel} (${
           team1Ids.has(uid) ? team1Name : team2Name
         })`,
+        team: team1Ids.has(uid) ? 1 : 2,
       })),
       inOptions: withOtherGroup(
-        rounds,
+        { rounds, roster },
         root,
         swapCandidates.filter((c) => !bundleIds.includes(c.userId)),
-      ).map(({ userId, name, otherGroup }) => ({ userId, label: name, otherGroup })),
+      ).map(({ name, ...person }) => ({ ...person, label: name })),
     };
   }
 

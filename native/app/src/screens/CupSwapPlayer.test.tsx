@@ -126,6 +126,35 @@ describe('den som spiller i en annen gruppe (#3174)', () => {
   });
 });
 
+describe('den som ikke kan byttes ut et annet sted, eller er på det andre laget (#3174)', () => {
+  it.each([
+    [{ otherGroup: 1, otherGroupBlocked: 'already_started' as const }, /Gruppe 1/, 'Ola spiller i gruppe 1, som har startet.'],
+    [{ otherGroup: 1, otherGroupBlocked: 'match_has_withdrawal' as const }, /Gruppe 1/, 'Ola spiller i gruppe 1, der noen har trukket seg.'],
+    [{ withdrawn: true }, /Trukket/, ''],
+  ])('%o: skjermen ber ikke om et bytte som ikke går', async (over, detail, line) => {
+    mockView = { ok: true, view: view({ in: [{ userId: 'x', name: 'Ola', ...over }] }) };
+    await renderSwap();
+    expect(await screen.findByTestId('cup-swap-in-x')).toHaveTextContent(detail);
+    expect(screen.getByTestId('cup-swap-summary')).toHaveTextContent(`Ola går inn for Ola Kompis. ${line}`.trim());
+  });
+
+  it('den som står valgt inn, følger laget til den som går ut', async () => {
+    mockView = {
+      ok: true,
+      view: view({
+        out: [{ userId: 'ola', name: 'Ola', team: 1 }, { userId: 'kari', name: 'Kari', team: 2 }],
+        in: [{ userId: 'even', name: 'Even', team: 2 }, { userId: 'selma', name: 'Selma', team: 1 }],
+      }),
+    };
+    await renderSwap();
+    expect(await screen.findByTestId('cup-swap-summary')).toHaveTextContent('Selma går inn for Ola.');
+    await fireEvent.press(screen.getByTestId('cup-swap-out-kari'));
+    expect(screen.getByTestId('cup-swap-summary')).toHaveTextContent('Even går inn for Kari.');
+    await fireEvent.press(screen.getByTestId('cup-swap-submit'));
+    expect(swap()).toHaveBeenCalledWith('cup-1', 'g', 'kari', 'even');
+  });
+});
+
 describe('en lang liste', () => {
   const many = Array.from({ length: 9 }, (_, i) => ({ userId: `u${i}`, name: `Spiller ${i}` }));
 
