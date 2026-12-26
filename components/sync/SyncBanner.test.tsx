@@ -136,6 +136,19 @@ describe('SyncBanner: strokes the server refuses for another player', () => {
     expect(await screen.findByText('Du mangler tilgang. 1 slag venter.')).toBeInTheDocument();
   });
 
+  it('a session lost while the page is open: the ordinary line, not «Du kan ikke lenger føre»', async () => {
+    const strokes = [stroke('ola', 4, 5)];
+    mockDexieData([refused('ola', 4)], [], strokes);
+    const { rerender } = render(<SyncBanner gameId="g1" people={PEOPLE} />);
+    await screen.findByTestId('refused-strokes');
+
+    viewer.id = null;
+    mockDexieData([refused('ola', 4, { attemptCount: 2 })], [], strokes);
+    rerender(<SyncBanner gameId="g1" people={PEOPLE} />);
+    expect(await screen.findByText('Du mangler tilgang. 1 slag venter.')).toBeInTheDocument();
+    expect(screen.queryByTestId('refused-strokes')).toBeNull();
+  });
+
   it('outside a round it says how many and links to the round, where the numbers are', async () => {
     mockDexieData([refused('ola', 4), refused('ola', 5)], [], []);
     render(<SyncBanner />);

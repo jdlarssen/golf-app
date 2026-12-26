@@ -41,6 +41,20 @@ describe('mateScoringHole', () => {
     expect(mateScoringHole({ ...base, rows: rows('me', [1, 2, 3]) })).toBe(1);
   });
 
+  it('best ball: my own strokes are not my teammate’s', () => {
+    const withdrawn = player('me', { team_number: 1, withdrawn_at: AT });
+    const mate = player('b', { team_number: 1 });
+    expect(
+      mateScoringHole({
+        mates: [mate],
+        players: [withdrawn, mate],
+        cardMode: 'best_ball',
+        rows: [...rows('me', holes), ...rows('b', [1, 2, 3, 4, 5, 6, 8, 9])],
+        holes,
+      }),
+    ).toBe(7);
+  });
+
   it('the first hole when every hole is filled', () => {
     expect(mateScoringHole({ ...base, rows: [...rows('a', holes), ...rows('b', holes)] })).toBe(1);
   });

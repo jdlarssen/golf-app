@@ -491,6 +491,30 @@ describe('drainQueue — låst kort-avslag (#2211)', () => {
   });
 });
 
+// A lost network is not an answer: the last thing the server said still stands,
+// so the notice about strokes it refuses does not turn into «waiting».
+describe('drainQueue — no network after a refusal', () => {
+  const failWith = async (previous: string | null, message: string) => {
+    seedScore(4, '2026-12-26T10:00:00.000Z');
+    fake.syncQueue.set(ID, { ...fake.syncQueue.get(ID)!, attemptCount: 1, lastError: previous });
+    rpcMock.mockResolvedValueOnce({ data: null, error: { message } });
+    await (await import('./syncWorker')).drainQueue();
+    return fake.syncQueue.get(ID);
+  };
+
+  it.each(['TypeError: Failed to fetch', 'Load failed', 'Network request failed (timeout)'])('%s keeps the refusal', async (message) => {
+    expect(await failWith(RLS_INSERT_ERROR, message)).toMatchObject({ attemptCount: 2, lastError: RLS_INSERT_ERROR });
+  });
+
+  it('another answer from the server replaces it', async () => {
+    expect(await failWith(RLS_INSERT_ERROR, 'JWT expired')).toMatchObject({ lastError: 'JWT expired' });
+  });
+
+  it('without a refusal the network error is the last error', async () => {
+    expect(await failWith('JWT expired', 'Failed to fetch')).toMatchObject({ lastError: 'Failed to fetch' });
+  });
+});
+
 describe('drainQueue — kall under en pågående drain (#2211)', () => {
   it('gir én ny kjøring som sender elementet som kom i køen imens', async () => {
     seedScore(4, '2026-09-25T10:00:00.000Z');

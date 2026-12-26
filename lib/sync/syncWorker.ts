@@ -9,6 +9,7 @@ import { getBrowserClient } from '@/lib/supabase/client';
 import {
   isFutureClockError,
   isLockedCardError,
+  lastErrorAfter,
   REFUSED_TEE_SHOT_ERROR,
   REFUSED_WRITE_ERROR,
   syncRetryDecision,
@@ -155,7 +156,7 @@ async function drainOnce(): Promise<DrainCounts> {
       }
       const marked = await markScoreItemIfUnchanged(item, score, {
         attemptCount: item.attemptCount + 1,
-        lastError: error.message,
+        lastError: lastErrorAfter(item.lastError, error.message),
         ...(decision === 'abandon' ? { abandonedAt: new Date().toISOString() } : {}),
       });
       if (!marked) continue;

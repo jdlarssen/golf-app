@@ -9,6 +9,7 @@
 import {
   isFutureClockError,
   isLockedCardError,
+  lastErrorAfter,
   REFUSED_TEE_SHOT_ERROR,
   REFUSED_WRITE_ERROR,
   syncRetryDecision,
@@ -185,7 +186,7 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
                 lastError: error.message,
                 abandonedAt: new Date().toISOString(),
               }
-            : { attemptCount: item.attemptCount + 1, lastError: error.message },
+            : { attemptCount: item.attemptCount + 1, lastError: lastErrorAfter(item.lastError, error.message) },
         );
         if (marked && decision === 'abandon') abandoned++;
         else if (marked) errored++;

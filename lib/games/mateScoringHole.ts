@@ -1,4 +1,4 @@
-import type { CardMode, GameMode } from '@/lib/scoring/modes/types';
+import { modeCollapsesToTeamCard, type CardMode, type GameMode } from '@/lib/scoring/modes/types';
 import { resolveFlight, type FlightPlayer } from './flightScope';
 import { nextUnfilledHoleOf } from './nextHole';
 import { scoreOwnerForHole } from './scoreOwner';
@@ -20,11 +20,12 @@ export function openMates<T extends MatePlayer>(gameMode: GameMode, players: rea
   return resolveFlight(gameMode, players, me).filter((p) => p.user_id !== me.user_id && p.submitted_at == null);
 }
 
-/** Everyone who may hold a stroke for one of `players`: themselves, or their team's row owners. */
+/** Everyone who may hold the player's stroke on the hole: themselves, or the team's row owners where it shares a ball. */
 function rowHolders(player: MatePlayer, players: readonly MatePlayer[], cardMode: CardMode, hole: number): string[] {
-  const team = player.team_number == null ? [] : players.filter((p) => p.team_number === player.team_number);
+  if (player.team_number == null || !modeCollapsesToTeamCard(cardMode, hole)) return [player.user_id];
+  const team = players.filter((p) => p.team_number === player.team_number);
   const owner = scoreOwnerForHole(cardMode, hole, player.user_id, teamScoreOwnerId(team));
-  return owner === teamScoreOwnerId(team) ? [owner, ...formerTeamRowOwnerIds(team, cardMode)] : [owner];
+  return [owner, ...formerTeamRowOwnerIds(team, cardMode)];
 }
 
 /**

@@ -185,6 +185,20 @@ describe('drainQueue', () => {
     });
   });
 
+  it('et avslag står når neste forsøk ikke får svar: nettfeil er ikke et svar', async () => {
+    const { supabase } = mocks();
+    const RLS = 'new row violates row-level security policy for table "scores"';
+    await typeStroke(4);
+    const { drainQueue } = require('./syncWorker') as typeof import('./syncWorker');
+    supabase.rpc.mockResolvedValue({ data: null, error: { message: RLS } });
+    await drainQueue('test');
+    supabase.rpc.mockResolvedValue({ data: null, error: { message: 'Network request failed' } });
+    await drainQueue('test');
+
+    const { getDb, listQueue } = require('./db') as Db;
+    expect(await listQueue(await getDb())).toEqual([expect.objectContaining({ attemptCount: 2, lastError: RLS, abandonedAt: null })]);
+  });
+
   it('setter et permanent feilende element i karantene og hopper over det siden (#668)', async () => {
     const { supabase } = mocks();
     await typeStroke(4);

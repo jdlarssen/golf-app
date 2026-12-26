@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LocalScore, SyncQueueItem } from './db';
-import { refusedItems, refusedPlayers } from './refusedStrokes';
+import { peopleForViewer, refusedItems, refusedPlayers } from './refusedStrokes';
 
 const RLS = 'new row violates row-level security policy for table "scores"';
 
@@ -59,5 +59,22 @@ describe('refusedPlayers', () => {
 
   it('skips an item without a local row', () => {
     expect(refusedPlayers([item('g1:ola:4')], [])).toEqual([]);
+  });
+});
+
+describe('peopleForViewer', () => {
+  const game = { status: 'active', created_by: 'org' };
+  const players = [{ user_id: 'me', users: { name: 'Kari Nord', nickname: null }, submitted_at: null, withdrawn_at: null }];
+
+  it.each(['me', 'org'])('%s gets the names', (viewer) => {
+    expect(peopleForViewer({ game, players }, viewer)).toEqual([{ userId: 'me', name: 'Kari', locked: false }]);
+  });
+
+  it.each([
+    ['someone outside the game', game, 'stranger'],
+    ['nobody signed in', game, null],
+    ['a game that has not started', { ...game, status: 'draft' }, 'me'],
+  ])('%s gets none', (_label, g, viewer) => {
+    expect(peopleForViewer({ game: g, players }, viewer)).toEqual([]);
   });
 });
