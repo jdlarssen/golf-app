@@ -127,6 +127,13 @@ describe('«Logg ut» while the player has not seen the notice', () => {
   });
 });
 
+it('the question before a logout or a deletion counts an unread notice, also with an empty queue', async () => {
+  typed(6);
+  await refusedWith(CARD);
+  expect(fake.syncQueue.size).toBe(0);
+  expect(await (await import('./localDataCleanup')).unsentAfterDrainBrowser()).toBe(1);
+});
+
 describe('«Logg ut» when another phone has a newer number', () => {
   beforeEach(() => vi.useFakeTimers({ now: Date.parse('2026-12-26T12:00:00.000Z'), toFake: ['Date'] }));
   afterEach(() => vi.useRealTimers());

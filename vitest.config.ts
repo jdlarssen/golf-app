@@ -46,6 +46,7 @@ const JSDOM_LOGIC_TESTS = [
   'lib/scoringLink/storedLink.test.ts',
   'lib/share/useSharePng.test.ts',
   'lib/sync/localDataCleanup.test.ts',
+  'lib/sync/lostStrokes.test.ts',
   'lib/sync/realtime.test.ts',
   'lib/sync/realtimeChannel.test.ts',
   'lib/sync/syncWorker.test.ts',

@@ -328,7 +328,7 @@ export async function unsentAfterDrainBrowser(): Promise<number> {
   // The previous player's rows could not be wiped: not this player's strokes.
   if (isOwnerWipeBlocked()) return 0;
   return unsentAfterDrain({
-    pendingCount: unsavedCount,
+    pendingCount: pendingQueueCount,
     drain: async () => (await import('./syncWorker')).drainQueue(),
     ownerMatches: ownerMatchesSessionBrowser,
     timeoutMs: LOGOUT_DRAIN_TIMEOUT_MS,
