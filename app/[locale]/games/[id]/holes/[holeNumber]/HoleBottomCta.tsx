@@ -52,7 +52,7 @@ export function HoleBottomCta({
   isLastHole: boolean;
   /** Hull-nummeret «Neste hull · N» peker på. */
   nextHole: number;
-  /** Spillet er ikke aktivt, eller kortet er allerede levert. */
+  /** Spillet er ikke aktivt, eller mitt eget kort er allerede levert. */
   disabled: boolean;
   /** The viewer has withdrawn and keeps score for the others: no card of their own to wait for or deliver. */
   withdrawn: boolean;
