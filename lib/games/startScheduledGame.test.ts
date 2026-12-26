@@ -585,6 +585,30 @@ describe('startScheduledGame — auto-reject pending signup requests (#1055)', (
     });
   });
 
+  it('150 søkere avslås: høyst 20 varsler om gangen, og alle får sitt', async () => {
+    const requests = Array.from({ length: 150 }, (_, i) => ({ id: `req-${i}`, user_id: `applicant-${i}` }));
+    const supabase = buildSupabaseMock([
+      { data: SOLO_GAME, error: null },
+      { data: SOLO_ROSTER, error: null },
+      WROTE_ROW,
+      { data: [{ id: 'game-id' }], error: null },
+      { data: requests, error: null },
+    ]);
+    let inFlight = 0;
+    let most = 0;
+    notifyMock.mockImplementation(async () => {
+      most = Math.max(most, ++inFlight);
+      await Promise.resolve();
+      inFlight -= 1;
+      return { shouldAlsoSendMail: false };
+    });
+
+    await startScheduledGame(supabase as never, 'game-id');
+
+    expect(most).toBe(20);
+    expect(notifyMock).toHaveBeenCalledTimes(150);
+  });
+
   // The organiser put the captain on the roster by hand, and nobody answered the
   // request. It closes with the start, the teammate without a seat hears about
   // it, and the captain is in the round and hears nothing.

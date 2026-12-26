@@ -123,6 +123,23 @@ describe('notifyFriendsOfAchievements', () => {
     expect(sentTo()).toEqual([PER, NILS, LIV]);
   });
 
+  it('150 friends: at most 20 notices at a time, and all 150 are told', async () => {
+    round = friendRound();
+    admin = adminWith({});
+    readFriendIdsMock.mockResolvedValue(Array.from({ length: 150 }, (_, i) => `friend-${i}`));
+    let inFlight = 0;
+    let most = 0;
+    notifyMock.mockImplementation(async () => {
+      most = Math.max(most, ++inFlight);
+      await Promise.resolve();
+      inFlight -= 1;
+      return { shouldAlsoSendMail: false };
+    });
+
+    expect(await notifyFriendsOfAchievements(GAME)).toBe(150);
+    expect(most).toBe(20);
+  });
+
   it('a failed read of friends gives no notices and never throws', async () => {
     round = friendRound();
     admin = adminWith({});

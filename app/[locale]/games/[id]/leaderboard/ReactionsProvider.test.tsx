@@ -1,3 +1,4 @@
+import { Activity } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import type { ReactionSummary } from '@/lib/games/reactions/aggregate';
@@ -19,6 +20,13 @@ vi.mock('./actions', () => ({
   getReactionsSummary: (gameId: string) => getReactionsSummary(gameId),
   toggleReaction: () => toggleReaction(),
 }));
+
+// Each test is a visit of its own (see `useOnReturn`).
+let visit = 0;
+beforeEach(() => {
+  visit += 1;
+});
+vi.mock('next/navigation', () => ({ useRouter: () => ({ bfcacheId: `visit-${visit}` }) }));
 
 import { ReactionsProvider, useReactionsContext } from './ReactionsProvider';
 
@@ -111,5 +119,30 @@ describe('ReactionsProvider refetch order (#2094)', () => {
     });
 
     expect(screen.getByTestId('fire').textContent).toBe('1');
+  });
+});
+
+describe('ReactionsProvider — shown again', () => {
+  it('reads the reactions that came while the page was hidden', async () => {
+    getReactionsSummary.mockReset().mockResolvedValue(fire(3));
+    const page = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <ReactionsProvider gameId="g1" initial={fire(1)}>
+          <Probe />
+        </ReactionsProvider>
+      </Activity>
+    );
+    const { rerender } = render(page('visible'));
+    expect(getReactionsSummary).not.toHaveBeenCalled();
+    rerender(page('hidden'));
+    await act(async () => rerender(page('visible')));
+    expect(getReactionsSummary).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('fire').textContent).toBe('3');
+
+    // Back through a link: a new visit, but the state still ignores `initial`.
+    rerender(page('hidden'));
+    visit += 1;
+    await act(async () => rerender(page('visible')));
+    expect(getReactionsSummary).toHaveBeenCalledTimes(2);
   });
 });

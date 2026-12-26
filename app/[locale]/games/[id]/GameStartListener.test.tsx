@@ -1,3 +1,4 @@
+import { Activity } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render } from '@testing-library/react';
 
@@ -16,7 +17,8 @@ import { act, render } from '@testing-library/react';
  * `lib/sync/realtimeChannel`'s own test.
  */
 
-const { router, channel } = vi.hoisted(() => ({
+const { router, channel, nav } = vi.hoisted(() => ({
+  nav: { visit: 0 },
   router: { refresh: vi.fn() },
   channel: {
     configure: null as null | ((ch: unknown) => unknown),
@@ -26,6 +28,7 @@ const { router, channel } = vi.hoisted(() => ({
 }));
 
 vi.mock('@/i18n/navigation', () => ({ useRouter: () => router }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ bfcacheId: `visit-${nav.visit}` }) }));
 vi.mock('@/lib/sync/realtimeChannel', () => ({
   subscribeRealtimeChannel: vi.fn(
     (
@@ -61,6 +64,7 @@ function fireUpdate(row: { status?: string }) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  nav.visit += 1;
   vi.useFakeTimers();
 });
 
@@ -102,5 +106,20 @@ describe('GameStartListener', () => {
     expect(channel.unsubscribe).toHaveBeenCalledTimes(1);
     act(() => vi.advanceTimersByTime(60_000));
     expect(router.refresh).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('GameStartListener — shown again', () => {
+  it('asks once when the waiting page is shown again, never on the first showing', () => {
+    const page = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <GameStartListener gameId="g1" />
+      </Activity>
+    );
+    const { rerender } = render(page('visible'));
+    expect(router.refresh).not.toHaveBeenCalled();
+    rerender(page('hidden'));
+    rerender(page('visible'));
+    expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 });
