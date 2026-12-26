@@ -110,7 +110,7 @@ export interface HeroModel {
   /** Hva totalen teller: poeng, netto mot par eller netto slag. */
   unit: LiveBoardUnit | null;
   /** #3199: matchen min i en minicup, i stedet for en plass. `null` ellers. */
-  match: { title: string; sub: string } | null;
+  match: { title: string; sub: string | null } | null;
   /** Kort som venter på godkjenningen min (samme regel som spillets side). */
   approvals: number;
   /**
