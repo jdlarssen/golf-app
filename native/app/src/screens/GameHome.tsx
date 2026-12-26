@@ -47,7 +47,7 @@ import { NO_REJECTION_REASON } from '../../../../lib/games/rejectionReason';
 import { STATUS_LABELS, type GameStatus } from '../../../../lib/games/status';
 import { scoreOwnerForHole } from '../../../../lib/games/scoreOwner';
 import { deliveryCoversWholeTeam } from '../../../../lib/games/teamDelivery';
-import { peersForApproval } from '../../../../lib/games/flightScope';
+import { someoneCanApproveCard } from '../../../../lib/games/flightScope';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 import {
   wolfRotationRule,
@@ -591,9 +591,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
       // tilbake fra verten ville gått forbi kampen du kom fra (#2746, regel 1).
       onOpenGame={(id) => navigation.push('GameHome', { gameId: id })}
       bundle={bundle}
-      canBeApprovedByPeer={
-        peersForApproval(roster, mode, userId, me?.submitted_by_user_id ?? null).length > 0
-      }
+      canBeApprovedByPeer={someoneCanApproveCard(roster, mode, userId, me?.submitted_by_user_id ?? null)}
       roundCard={roundCardActive ? { strokes: strokesSoFar, progress: !own?.many } : undefined}
     />
   );

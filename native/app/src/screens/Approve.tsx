@@ -55,6 +55,7 @@ import {
   approvedLine,
   deliveredLine,
   noLongerWaitingLine,
+  notMineToApproveLine,
   notifiedLine,
   pendingHeading,
   positionLabel,
@@ -213,6 +214,12 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
   const roundOver = bundle.game.status !== 'active';
   const stillWaiting =
     state.kind === 'pending' && state.pending.some((entry) => entry.user_id === error?.userId);
+  const waitsForOthers =
+    !roundOver &&
+    refused != null &&
+    refused.submitted_at != null &&
+    refused.approved_at == null &&
+    refused.withdrawn_at == null;
   const refusedText =
     !error?.saidNo || stillWaiting
       ? null
@@ -220,7 +227,9 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
         ? error.text
         : refused.approved_at && !roundOver
           ? alreadyApprovedLine(displayName(refused.player))
-          : noLongerWaitingLine(displayName(refused.player), roundOver);
+          : waitsForOthers
+            ? notMineToApproveLine(displayName(refused.player))
+            : noLongerWaitingLine(displayName(refused.player), roundOver);
   const refusedLine = refusedText ? (
     // Den tomme tavla har luft på sidene selv (`ui.scroll`).
     <Text

@@ -355,6 +355,42 @@ describe('Approve', () => {
       expect(screen.queryByTestId('approve-tredje') !== null).toBe(extra.length > 0);
     });
 
+    // Kortet venter fortsatt, bare ikke på meg: noen flyttet meg til en annen flight, eller jeg er trukket.
+    it.each([
+      ['approve', 'flyttet til en annen flight', {}],
+      ['reject', 'flyttet til en annen flight', {}],
+      ['approve', 'trukket', { withdrawnAt: '2026-09-17T12:20:00.000Z' }],
+    ] as const)('%s: jeg er %s, og kortet venter på noen andre', async (action, _why, me) => {
+      rigPending();
+      const eight = (mine: number, mineToo: Partial<BundlePlayer> = {}) => [
+        player({ userId: 'ny-kaptein', name: 'Nora Ny', flightNumber: 1, submittedAt: '2026-09-17T12:00:00.000Z', submittedByUserId: 'ny-kaptein' }),
+        player({ userId: 'rival-a', flightNumber: mine, ...mineToo }),
+        ...['c', 'd', 'e'].map((id) => player({ userId: id, flightNumber: 1 })),
+        ...['f', 'g', 'h'].map((id) => player({ userId: id, flightNumber: 2 })),
+      ];
+      const bundle = mockState.bundle as GameBundle;
+      const solo = { ...bundle.game, gameMode: 'stableford', modeConfig: { kind: 'stableford', team_size: 1 } } as BundleGame;
+      mockState.bundle = { ...bundle, game: solo, players: eight(1) };
+      await renderApprove();
+      await screen.findByTestId('approve-ny-kaptein');
+      mockState.bundle = { ...bundle, game: solo, players: eight('withdrawnAt' in me ? 1 : 2, me) };
+      await answer(action, 'no-rows');
+      expect(await screen.findByTestId('approve-refused')).toHaveTextContent(
+        'Du kan ikke godkjenne kortet til Nora Ny lenger. Ingenting ble endret.',
+      );
+      expect(screen.queryByText(/venter ikke på godkjenning lenger/)).toBeNull();
+      expect(screen.queryByText(/kortene er godkjent/)).toBeNull();
+    });
+
+    it('serveren sa nei, men kortet venter fortsatt på meg: bare linja ved kortet står', async () => {
+      rigPending();
+      await renderApprove();
+      await screen.findByTestId('approve-ny-kaptein');
+      await answer('approve', 'no-rows');
+      expect(await screen.findByTestId('approve-error')).toBeTruthy();
+      expect(screen.queryByTestId('approve-refused')).toBeNull();
+    });
+
     it('runden er avsluttet i mellomtiden', async () => {
       rigPending();
       await renderApprove();
@@ -384,6 +420,9 @@ describe('Approve', () => {
       await screen.findByTestId('approve-ny-kaptein');
       await answer(action, reason);
       await waitFor(() => expect(screen.getByTestId('approve-ny-kaptein')).toBeEnabled());
+      // Så lenge kortet står åpent, står linja ved det, og bare der.
+      expect(screen.getByTestId('approve-error')).toBeTruthy();
+      expect(screen.queryByTestId('approve-refused')).toBeNull();
       change({}, card, []);
       await act(async () => fireOnline());
       await waitFor(() => expect(screen.queryByTestId('approve-ny-kaptein')).toBeNull());

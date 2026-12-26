@@ -83,7 +83,7 @@ export function TicketStub({
   roundCard?: { strokes: number; progress: boolean };
   /** #2204: venterommet sier hvorfor runden står fast etter tee-off. */
   bundle?: GameBundle;
-  /** En makker kan godkjenne kortet mitt, etter den delte `peersForApproval`. */
+  /** En makker kan godkjenne kortet mitt, etter den delte `someoneCanApproveCard`. */
   canBeApprovedByPeer?: boolean;
 }) {
   const { colors, ui } = useTheme();

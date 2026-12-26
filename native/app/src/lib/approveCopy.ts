@@ -62,6 +62,11 @@ export function noLongerWaitingLine(name: string, roundOver: boolean): string {
     : `Kortet til ${name} venter ikke på godkjenning lenger. Ingenting ble endret.`;
 }
 
+/** Svaret ble nei, og kortet venter fortsatt, men på noen andre: jeg er flyttet til en annen flight eller trukket. */
+export function notMineToApproveLine(name: string): string {
+  return `Du kan ikke godkjenne kortet til ${name} lenger. Ingenting ble endret.`;
+}
+
 /**
  * Hvem som får beskjed om godkjenningen: «Marte får beskjed om at kortet er
  * godkjent.», eller flertall for flere. Navnene er `notifiedNames` fra

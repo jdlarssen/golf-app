@@ -7,6 +7,7 @@ import {
   suggestFlightSplit,
   flightBuckets,
   peersForApproval,
+  someoneCanApproveCard,
   canApproveScorecardFor,
   isFlightMate,
   pendingApprovalsFor,
@@ -269,6 +270,26 @@ describe('suggestFlightSplit', () => {
     expect(result.find((r) => r.user_id === 'u1')?.flight_number).toBe(1);
     expect(result.find((r) => r.user_id === 'u4')?.flight_number).toBe(1);
     expect(result.find((r) => r.user_id === 'u5')?.flight_number).toBe(2);
+  });
+});
+
+// ─── someoneCanApproveCard ───────────────────────────────────────────────────
+
+describe('someoneCanApproveCard', () => {
+  const guest = (userId: string) => ({ ...p(userId, 1), is_guest: true });
+  const account = (userId: string) => ({ ...p(userId, 1), is_guest: false });
+
+  it.each([
+    ['two guests', [account('kari'), guest('gjest-1'), guest('gjest-2')], null, false],
+    ['a player with an account', [account('kari'), account('ola')], null, true],
+    ['the one who delivered the card', [account('kari'), account('ola')], 'ola', false],
+  ])('the others are %s', (_who, players, submittedBy, expected) => {
+    expect(someoneCanApproveCard(players, 'stableford', 'kari', submittedBy)).toBe(expected);
+  });
+
+  it('a roster without the guest field is refused by the type', () => {
+    // @ts-expect-error is_guest is required, so a screen cannot forget it.
+    someoneCanApproveCard([p('kari', 1)], 'stableford', 'kari', null);
   });
 });
 
