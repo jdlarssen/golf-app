@@ -33,14 +33,14 @@ function incoming(overrides: Partial<ServerScoreRow> = {}): ServerScoreRow {
   };
 }
 
-async function typeStroke(strokes: number, enteredBy = ME): Promise<void> {
+async function typeStroke(strokes: number): Promise<void> {
   const { writeScore } = require('./writeScore') as typeof import('./writeScore');
   await writeScore({
     gameId: GAME,
     userId: ME,
     holeNumber: 1,
     strokes,
-    enteredBy,
+    enteredBy: ME,
   });
 }
 
