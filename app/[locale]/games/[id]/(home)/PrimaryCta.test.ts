@@ -91,6 +91,7 @@ async function callSection(opts: {
   requirePeerApproval?: boolean;
   leagueFlight?: boolean;
   startType?: 'first_tee' | 'shotgun';
+  myTeam?: { submitted_at: string | null; withdrawn_at: string | null }[];
 }) {
   const { PrimaryCtaSection } = await import('./PrimaryCta');
   const { client, captured } = makeSupabase(opts.rows);
@@ -109,6 +110,7 @@ async function callSection(opts: {
     gameMode: opts.gameMode as any,
     teamScoreOwnerId: opts.teamScoreOwnerId,
     formerTeamRowOwnerIds: opts.formerTeamRowOwnerIds ?? [],
+    myTeam: opts.myTeam ?? [],
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } as any);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -153,6 +155,20 @@ describe('PrimaryCtaSection completion counting (#1624)', () => {
     });
     expect(props.state).toBe('ready_to_submit');
     expect(props.strokesCount).toBe(18);
+  });
+
+  it.each([
+    ['hole 5 is open: there', [5, 14], 'in_progress', 5],
+    ['only locked holes are left: the delivery', [14], 'ready_to_submit', undefined],
+  ])('#3174 patsome, the teammate has delivered and hole 14 is empty, %s', async (_what, empty, state, hole) => {
+    const open = (h: number) => !empty.includes(h);
+    const { props } = await callSection({
+      rows: [...rowsFor(VIEWER, range(1, 6).filter(open)), ...rowsFor(CAPTAIN, range(7, 18).filter(open))],
+      gameMode: 'patsome',
+      teamScoreOwnerId: CAPTAIN,
+      myTeam: [{ submitted_at: '2026-12-25T10:00:00Z', withdrawn_at: null }, { submitted_at: null, withdrawn_at: null }],
+    });
+    expect(props).toMatchObject({ state, strokesCount: 18 - empty.length, ...(hole ? { nextHole: hole } : {}) });
   });
 
   it('solo mode (no team owner) counts own rows exactly as before', async () => {

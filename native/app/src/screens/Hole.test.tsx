@@ -1603,6 +1603,25 @@ describe('Hole', () => {
       });
     });
 
+    // #3174: slagene er låst, men kortet er mitt eget, så veien videre er åpen.
+    it.each([
+      ['bare makkeren har levert', ['makker'], true],
+      ['jeg har levert selv', ['makker', 'me'], false],
+    ])('hull 18, %s: slagene er låst, og «Lever scorekort» følger mitt eget kort', async (_what, delivered, canDeliver) => {
+      mockState.bundle = {
+        ...mockPatsomeBundle,
+        players: mockPatsomeBundle.players.map((p) =>
+          delivered.includes(p.userId) ? { ...p, submittedAt: '2026-08-30T12:00:00.000Z' } : p,
+        ),
+      };
+      await renderHole(18);
+      await waitFor(() => {
+        expect(screen.getByTestId('hole-locked')).toBeTruthy();
+      });
+      expect(screen.queryByTestId('score-rail')).toBeNull();
+      expect(screen.queryByTestId('hole-submit') !== null).toBe(canDeliver);
+    });
+
     it('velgeren står på hull 13, ikke på hull 12, og et trykk gjelder laget mitt', async () => {
       const navigation = { setParams: jest.fn(), navigate: jest.fn(), setOptions: jest.fn() };
       const { rerender } = await render(holeElement(12, navigation));
