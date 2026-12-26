@@ -139,7 +139,7 @@ describe('the pages of a match that reads another round', () => {
     }
     const list = elements(tree).find((el) => el.type === MissingPlayersWithdrawList)?.props as { players: { displayName: string }[] } | undefined;
     const lines = elements(tree).filter((el) => String((el.props as Record<string, unknown>)['data-testid']).startsWith('finish-missing-'));
-    expect(list?.players.map((p) => p.displayName) ?? lines.map((el) => (el.props as { children: unknown }).children)).toEqual(names);
+    expect(list?.players.map((p) => p.displayName) ?? lines.map((el) => [(el.props as { children: unknown }).children].flat()[0])).toEqual(names);
     // Nobody can deliver on a finished round, so nobody is reminded.
     if (page !== FinishPage) expect(elements(tree).some((el) => el.type === RemindMissing)).toBe(false);
   });
