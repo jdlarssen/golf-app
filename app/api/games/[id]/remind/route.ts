@@ -20,6 +20,8 @@ import { previewReminder, sendReminders } from '@/lib/games/remindUnsubmitted';
 //   GET  200 { targets: number, lastRemindedAt: string | null,
 //              unfinished: number, guests: number, splitDay: number }
 //        (#1933: the last three count who a reminder does NOT reach, per reason)
+//        + holes: { total: number, byUser: { [userId]: number } }
+//        (holes entered per player without a card; an older app ignores it)
 //   POST 200 { reminded: number }
 //        401 { error: 'unauthorized' }   403 { error: 'forbidden' }
 //        404 { error: 'not_found' }      409 { error: 'not_active' }
@@ -103,6 +105,7 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
       unfinished: result.unremindable.unfinished,
       guests: result.unremindable.guests,
       splitDay: result.unremindable.splitDay,
+      holes: result.holes,
     });
   } catch (err) {
     console.error(`[${LOG_PREFIX}] preview failed`, err);

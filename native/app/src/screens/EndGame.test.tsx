@@ -47,6 +47,7 @@ import {
   reminderNote,
   unremindableNotes,
 } from '../lib/endGameCopy';
+import { HOLES_LEFT_NOTE } from '../lib/finishGapsCopy';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import type { ScreenProps } from '../navigation';
 import { withdrawSelf } from '../data/withdrawSelf';
@@ -59,6 +60,7 @@ import { EndGame } from './EndGame';
 const mockMe = 'user-me';
 const MATE = 'user-mate';
 const GAME_ID = 'game-1';
+const AT = '2026-12-26T12:00:00.000Z';
 
 function player(
   overrides: Partial<BundlePlayer> & { userId: string },
@@ -743,6 +745,40 @@ describe('EndGame', () => {
     // dobbeltpurring (eieren valgte bort en sperre), og en linje som ikke
     // oppdaterte seg ville vært verre enn ingen linje.
     expect(fetchReminderPreview).toHaveBeenCalledTimes(2);
+  });
+
+  it('sier hvor mange hull som er ført, og at slag kan ligge på telefonen', async () => {
+    setBundle([player({ userId: mockMe, submittedAt: AT }), player({ userId: MATE })]);
+    const answer = { ok: true, targets: 0, unremindable: null, lastRemindedAt: null };
+    (fetchReminderPreview as jest.Mock).mockResolvedValue({
+      ...answer,
+      holes: { total: 18, byUser: { [MATE]: 13 } },
+    });
+    await renderScreen();
+    await waitFor(() => expect(screen.getByText(/^13 av 18 hull ført · /)).toBeTruthy());
+    expect(screen.getByTestId('end-game-holes-left')).toHaveTextContent(HOLES_LEFT_NOTE);
+  });
+
+  it('viser ingen tall når lesingen feilet', async () => {
+    setBundle([player({ userId: mockMe, submittedAt: AT }), player({ userId: MATE })]);
+    (fetchReminderPreview as jest.Mock).mockResolvedValue({ ok: false, reason: 'remind_failed' });
+    await renderScreen();
+    await waitFor(() => expect(screen.getByTestId('end-game-reminder-error')).toBeTruthy());
+    expect(screen.queryByText(/hull ført/)).toBeNull();
+    expect(screen.queryByTestId('end-game-holes-left')).toBeNull();
+  });
+
+  it('en ligarunde lover ikke at slagene teller, men sier hvem den ikke teller for', async () => {
+    setBundle([player({ userId: mockMe, submittedAt: AT }), player({ userId: MATE })], {
+      leagueRoundId: 'round-1',
+    });
+    await renderScreen();
+    await waitFor(() =>
+      expect(screen.getByTestId('end-game-missing-hint')).toHaveTextContent(
+        /Da teller ikke runden for Makker Makkersen i ligaen\. Da teller runden heller ikke for Meg Selv\./,
+      ),
+    );
+    expect(screen.queryByText(/teller fortsatt/)).toBeNull();
   });
 
   it('viser bare setningen når ingen av dem kan purres ennå', async () => {

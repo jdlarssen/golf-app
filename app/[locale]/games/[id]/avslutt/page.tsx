@@ -13,6 +13,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { QueueGatedSubmitButton } from '@/components/sync/QueueGatedSubmitButton';
 import { lockScopeGameIds } from '@/lib/sync/queueScope';
 import { Banner } from '@/components/ui/Banner';
+import { HolesFilledNote, HolesLeftNote, LeagueFinishNote } from '@/components/games/FinishGaps';
 import { RemindMissing } from '@/components/games/RemindMissing';
 import {
   END_ANYWAY_FORM_ID,
@@ -222,12 +223,15 @@ export default async function CreatorAvsluttPage({
         {missing.map((gp) => (
           <li key={gp.user_id} data-testid={`finish-missing-${gp.user_id}`}>
             {displayName(gp)}
+            <HolesFilledNote gameId={gameId} userId={gp.user_id} />
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-text">
-        {t('missingNote')}
-      </p>
+      <div className="mt-2 text-text">
+        <LeagueFinishNote gameId={gameId} players={gamePlayers ?? []} nameOf={displayName}>
+          <p>{t('missingNote')}</p>
+        </LeagueFinishNote>
+      </div>
     </div>
   );
 
@@ -316,6 +320,7 @@ export default async function CreatorAvsluttPage({
       <div className="space-y-4 px-1">
         {missingList}
         {remindBlock}
+        <HolesLeftNote gameId={gameId} />
         <SideWinnersForm
           gameId={gameId}
           lockGameIds={lockGameIds}
@@ -350,11 +355,15 @@ export default async function CreatorAvsluttPage({
           selfUserId={role.userId}
           heading={t('missingCount', { count: missing.length })}
           withdrawLabel={t('withdrawLabel')}
+          note={(userId) => <HolesFilledNote gameId={gameId} userId={userId} />}
         />
         {remindBlock}
-        <p className="text-sm text-muted">
-          {allowWd ? t('explanationAllowWd') : t('explanationNoWd')}
-        </p>
+        <LeagueFinishNote gameId={gameId} players={gamePlayers ?? []} nameOf={displayName}>
+          <p className="text-sm text-muted">
+            {allowWd ? t('explanationAllowWd') : t('explanationNoWd')}
+          </p>
+        </LeagueFinishNote>
+        <HolesLeftNote gameId={gameId} />
         <form id={END_ANYWAY_FORM_ID} action={endAnywayAction}>
           {/* K11-2b (#3042): finishing locks every card in the game. */}
           <QueueGatedSubmitButton
@@ -379,6 +388,7 @@ export default async function CreatorAvsluttPage({
     const finishAction = endGame.bind(null, gameId, false);
     body = (
       <div className="space-y-4 px-1">
+        <LeagueFinishNote gameId={gameId} players={gamePlayers ?? []} nameOf={displayName} />
         <p className="text-sm text-muted">
           {t('allSubmittedNote')}
         </p>
