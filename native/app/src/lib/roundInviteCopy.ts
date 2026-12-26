@@ -28,6 +28,7 @@ export const ROUND_INVITE_TEXT = {
   locked: 'Spillet er startet eller avsluttet — påmelding er stengt.',
   notFound: 'Fant ikke spillet. Lenken kan være feil.',
   wrongMode: 'Påmelding er ikke åpen for dette spillet.',
+  requestRejected: 'Arrangøren har sagt nei til forespørselen din.',
   gameFull: 'Spillet er fullt — alle plassene er tatt.',
   profileIncomplete: 'Du må fylle inn profilen din først.',
   rateLimited: 'Du har gjort for mange påmeldinger den siste tida. Prøv igjen senere.',
@@ -141,6 +142,8 @@ export function describeRoundInviteFailure(reason: RoundInviteFailureWithText): 
   switch (reason) {
     case 'wrong_mode':
       return ROUND_INVITE_TEXT.wrongMode;
+    case 'request_rejected':
+      return ROUND_INVITE_TEXT.requestRejected;
     case 'game_full':
       return ROUND_INVITE_TEXT.gameFull;
     case 'profile_incomplete':

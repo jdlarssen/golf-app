@@ -199,6 +199,14 @@ describe('lagpåmeldingen (#2840)', () => {
     expect(await invite().registerTeam(SHORT_ID, 'Laget', ['u2'])).toEqual({ ok: false, reason: error });
   });
 
+  it('#3192: arrangøren har avslått deg: `reason` går foran koden de eldre byggene leser', async () => {
+    respondWith(409, { error: 'already_registered', reason: 'request_rejected' });
+    expect(await invite().registerTeam(SHORT_ID, 'Laget', ['u2'])).toEqual({
+      ok: false,
+      reason: 'request_rejected',
+    });
+  });
+
   it.each([
     [401, {}, 'unauthorized'],
     [404, { error: 'game_not_found' }, 'not_found'],
@@ -318,6 +326,16 @@ describe('joinRound og requestToJoin', () => {
   ])('%i %s er koden sin', async (status, error) => {
     respondWith(status, { error });
     expect(await invite().joinRound(SHORT_ID, null)).toEqual({ ok: false, reason: error });
+  });
+
+  it('#3192: arrangøren har avslått deg: `reason` går foran koden de eldre byggene leser', async () => {
+    respondWith(409, { error: 'wrong_mode', reason: 'request_rejected' });
+    expect(await invite().requestToJoin(SHORT_ID, null)).toEqual({ ok: false, reason: 'request_rejected' });
+  });
+
+  it('en ukjent `reason` endrer ikke koden', async () => {
+    respondWith(409, { error: 'wrong_mode', reason: 'noe_nytt' });
+    expect(await invite().requestToJoin(SHORT_ID, null)).toEqual({ ok: false, reason: 'wrong_mode' });
   });
 
   it.each([

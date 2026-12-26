@@ -72,6 +72,9 @@ import { isUuid } from '@/lib/url/isUuid';
 //                  | 'use_web' | 'profile_incomplete' | 'not_pending' }
 //            `wrong_mode` også for en gammel forespørsel som ikke venter lenger:
 //            den kan ikke sendes på nytt, og «sendt» ville vært usant.
+//            #3192: har arrangøren avslått den, følger `reason: 'request_rejected'`
+//            med. Eldre appbygg leser bare `error`. Det samme på `already_registered`
+//            for et lag.
 //            `not_pending`: ingen egen forespørsel venter (arrangøren rakk å
 //            svare). Ingenting er skrevet; hent visningen på nytt.
 //        429 { error: 'rate_limited' }      500 { error: 'db_error' }
@@ -302,6 +305,8 @@ function teamFailure(error: TeamRegistrationError | TeamInviteAnswerError) {
     case 'mode_does_not_support_teams':
     case 'profile_incomplete':
       return conflict(error);
+    case 'request_rejected':
+      return requestRejected('already_registered');
     case 'rate_limited':
       return NextResponse.json({ error }, { status: 429 });
     case 'db_error':
@@ -339,13 +344,23 @@ function conflict(error: string) {
   return NextResponse.json({ error }, { status: 409 });
 }
 
+/**
+ * #3192: the organiser turned the player down. `error` is the code older app
+ * builds know, and `reason` the one newer builds show.
+ */
+function requestRejected(error: 'wrong_mode' | 'already_registered') {
+  return NextResponse.json({ error, reason: 'request_rejected' }, { status: 409 });
+}
+
 async function failure(error: ActionError, game: ShortIdGame, userId: string) {
   switch (error) {
     // Two quick taps: the loser's row is the winner's, and the state is what
     // the player asked for.
     case 'already_registered':
       return joined(game.id);
-    // The unique key answers for any old row, also one the organiser rejected.
+    case 'request_rejected':
+      return requestRejected('wrong_mode');
+    // The unique key answers for any other old row, also one that is closed.
     // Only a request still waiting is a «sent»; the organiser hears of no other.
     case 'already_requested': {
       const viewer = await loadSignupFacts(game, userId);

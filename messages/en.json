@@ -7459,6 +7459,7 @@
       "cup_round": "Sign-up is closed. The round belongs to a cup, and the organiser picks the players there.",
       "already_registered": "You're already signed up for this game.",
       "already_requested": "You've already sent a request.",
+      "request_rejected": "The organiser said no to your request.",
       "message_too_long": "The message is too long (max 200 characters).",
       "team_not_supported_yet": "Team sign-up is coming in the next version. Ask the organiser to invite you directly in the meantime.",
       "rate_limited": "You've made too many sign-up attempts recently. Please try again later.",
