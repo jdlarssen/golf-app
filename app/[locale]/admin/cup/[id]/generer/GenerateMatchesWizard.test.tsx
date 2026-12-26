@@ -269,15 +269,18 @@ describe('GenerateMatchesWizard: back after the cup was changed', () => {
     expect(screen.queryByText(text)).not.toBeInTheDocument();
   });
 
-  it('sends how many matches the page showed, and says when that has changed', async () => {
-    vi.mocked(createCupMatchesFromPlan).mockResolvedValueOnce({ error: 'matches_changed' });
+  it('sends how many matches the page showed', async () => {
+    vi.mocked(createCupMatchesFromPlan).mockClear();
     render(<GenerateMatchesWizard {...BASE} existingMatchCount={3} players={SAVED} />);
     fireEvent.click(screen.getByTestId('cup-wizard-next'));
     fireEvent.click(screen.getByTestId('cup-wizard-generate'));
-    expect(
-      await screen.findByText('Antallet matcher i cupen er endret, så ingen nye ble laget. Se gjennom cupen før du lager flere.'),
-    ).toBeInTheDocument();
+    await waitFor(() => expect(createCupMatchesFromPlan).toHaveBeenCalledTimes(1));
     expect(vi.mocked(createCupMatchesFromPlan).mock.lastCall?.[0].expectedExisting).toBe(3);
+  });
+
+  it('the cup has got matches: step 1 again, so the old ones are not one press from being made', () => {
+    leaveAndReturn({}, { existingMatchCount: 8 });
+    expect(screen.queryByTestId('cup-wizard-step2')).not.toBeInTheDocument();
   });
 });
 

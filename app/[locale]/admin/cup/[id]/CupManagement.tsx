@@ -134,6 +134,9 @@ function playOnPendingBanner(
   );
 }
 
+/** The one status that says nothing was made. */
+const statusTone = (code: string | undefined) => (code === 'matches_changed' ? 'warning' : 'success');
+
 /**
  * Delt cup-styringsflate (#524). Begge ruter (`/admin/cup/[id]` og
  * `/klubber/[id]/cup/[cupId]`) rendrer denne. Gaten gjøres i ruten; komponenten
@@ -215,6 +218,7 @@ export async function CupManagement({
     started: t('manage.statusMessages.started'),
     finished: t('manage.statusMessages.finished'),
     matches_generated: t('manage.statusMessages.matches_generated'),
+    matches_changed: t('manage.statusMessages.matches_changed'),
     player_swapped: t('manage.statusMessages.player_swapped'),
     player_swapped_links_off: t('manage.statusMessages.player_swapped_links_off'),
     // #1814
@@ -360,7 +364,7 @@ export async function CupManagement({
       )}
       {statusMessage && !errorMessage && (
         <div className="mb-4">
-          <Banner tone="success">{statusMessage}</Banner>
+          <Banner tone={statusTone(statusCode)}>{statusMessage}</Banner>
         </div>
       )}
 

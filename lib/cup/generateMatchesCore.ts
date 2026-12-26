@@ -50,7 +50,7 @@ export async function countCupMatches(tournamentId: string): Promise<number> {
  *
  * `expectedExisting` is how many matches the organiser's screen showed. The new ones
  * come on top, so with another number in the cup nothing is written: a co-organiser
- * or a lost answer got there first.
+ * or a lost answer got there first. Two requests at the same time both pass the count.
  */
 export async function generateCupMatchesCore(
   caller: SupabaseClient<Database>,
