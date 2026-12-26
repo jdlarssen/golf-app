@@ -299,6 +299,8 @@ et steg, skriv hva du ser i saken og vent på svar. Ikke gjett.
    sier ja i økta rett før. Skriv ordlyden av jaet og datoen i saken.
 9. **Les statusen etterpå.** Versjonen skal stå som «Waiting for Review». Skriv statusen med dato
    og klokkeslett i saken.
+10. **Hev verken `minBuild` eller `latestBuild` for iPhone over det innsendte bygget mens Apple ser
+    på appen.** Et høyere `latestBuild` gir kontrolløren arket om ny versjon.
 
 Før innsendingen i desember: les <https://developer.apple.com/news/> og skriv i saken om Apple
 har varslet stengte dager. App Review tar da lengre tid.
@@ -335,12 +337,14 @@ enn det som kjører. Under arket står nyhetene som punkter. Etter «Senere» st
 profil-pillen og raden «Oppdater appen» på Profil til appen er oppdatert. Alt dette kommer fra
 `lib/app/latestBuild.ts`, og `/api/app/min-version` viser det.
 
-1. Vent til bygget er ute hos gruppa «Vennegjengen» i TestFlight. Ikke hev tallet når
+1. Er et bygg hos Apple til vurdering, vent til svaret er kommet (steg 10 i klikklista).
+   Vent til bygget er ute hos gruppa «Vennegjengen» i TestFlight. Ikke hev tallet når
    bump-PR-en merges: da finnes ikke bygget hos testerne ennå.
 2. Lag en egen PR som endrer `lib/app/latestBuild.ts`:
    - `ios.latestBuild` til det nye buildnummeret, og `latestVersion` til `STORE_VERSION`;
    - `ios.notes` til nyhetene i bygget, én linje per punkt. Bruk samme tekst som testerne
-     får i TestFlight. Høyst 500 tegn til sammen, samme grense som Play.
+     får i TestFlight. Ta med linja «Åpne appen én gang med nett etter oppdateringen, før du går
+     ut på banen.» Høyst 500 tegn til sammen, samme grense som Play.
    Android har sitt eget tall (`play-store-release.md`), så hev bare det som er ute.
 3. Etter deployen: åpne `https://tornygolf.no/api/app/min-version` og sjekk tallet. Svaret kan
    caches i 5 minutter.

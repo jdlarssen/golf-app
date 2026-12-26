@@ -14,15 +14,15 @@ adresse, sitt eget passord og sine egne demo-runder (stableford og scramble) og 
 
 Bygget i #1284 (del 1) for skallet. Fra N8 (#1954, P1b) er det native-appen som
 sendes inn, og inngangen revieweren bruker er langtrykket på innloggingsskjermen
-beskrevet under — ikke lenger nettsida `/review-login` (den består, men er
-webbens egen).
+beskrevet under. Nettsida `/review-login` bruker samme konto og passord. Notatet til Apple
+nevner den, fordi noen lenker i appen åpner nettsiden, og den kontoen får ikke koden på e-post.
 
 ## Slik henger det sammen
 
 | Del | Hvor | Hva den gjør |
 |-----|------|--------------|
 | Inngangen i appen | Innloggingsskjermen: hold overskriften («Tørny») inne i 1,5 s | Et passordfelt og knappen «Logg inn med passord» dukker opp under e-postfeltet. Ingen synlig lenke, ingen env-gate. |
-| Innloggingssida (web) | `/review-login` (`/en/review-login` for engelsk) | E-post + passord. Ulenket, `noindex`. Gjelder nettsida, ikke app-innsendingen. |
+| Innloggingssida (web) | `/review-login` (`/en/review-login` for engelsk) | E-post + passord. Ulenket, `noindex`. For lenkene i appen som åpner nettsiden. |
 | Env-porten (web) | `REVIEW_ACCOUNT_EMAIL` i Vercel | Er den ikke satt, svarer web-sida «finnes ikke». Appen har ingen slik port — se sikkerhetsmodellen. |
 | Provisjonering | `scripts/provision-review-account.mjs [--store apple\|google]` | Lager kontoen, demo-rundene, demo-ligaen og medspillerne for én butikk. Apple: `REVIEW_ACCOUNT_EMAIL`/`REVIEW_ACCOUNT_PASSWORD`, «Demo Round — Tørny» og «Demo Scramble — Tørny» og ligaen «Demo League — Tørny». Google: `REVIEW_ACCOUNT_EMAIL_GOOGLE`/`REVIEW_ACCOUNT_PASSWORD_GOOGLE`, «Demo Round (Google Play) — Tørny», «Demo Scramble (Google Play) — Tørny» og ligaen «Demo League (Google Play) — Tørny». Samme adresse for begge stopper skriptet. |
 | Arrangør-porten | `REVIEW_DEMO_ORGANIZER_EMAIL` (valgfri, kun når skriptet kjører) | Peker ut hvem demo-rundene skal stå på når det ikke finnes nøyaktig én admin-konto. |
@@ -113,7 +113,8 @@ Etter første kjøring brukes flagget aldri, med mindre passordet skal byttes me
 
 ### 2. Sett env-varen i Vercel (kun for web-sida)
 
-Appen trenger ikke dette steget. Skal `/review-login` på nettsida virke, gå til
+Innloggingen i appen trenger ikke dette steget, men notatet til Apple sender kontrolløren til
+nettsida når en lenke åpner den. Skal `/review-login` på nettsida virke, gå til
 **Vercel → prosjektet `golf-app` → Settings → Environment Variables**.
 
 - **Key:** `REVIEW_ACCOUNT_EMAIL`
@@ -215,6 +216,13 @@ står «Ligaene dine» med «Demo League — Tørny» (Google: «Demo League (Go
 åpne den, og runde 1 er åpen med «Spill runden». Feil passord skal gi
 «Feil e-post eller passord.» og ingenting annet.
 
+**Prøv også nettsiden.** Før innsending: logg inn på `https://tornygolf.no/en/review-login` med
+Apple-kontoen. Virker det ikke, bytt setningen i notatet med:
+
+```text
+Some links open our website, which needs an email code. You do not need them.
+```
+
 ## Reset før hver innsending — og etter hver review
 
 **Revieweren kan slette review-kontoen.** Det er meningen: Apple krever
@@ -244,6 +252,10 @@ node scripts/provision-review-account.mjs --env prod --store apple
 Har databasen flere admin-kontoer, stopper kjøringen før første skriving og ber om
 `REVIEW_DEMO_ORGANIZER_EMAIL`, som i steg 3. Legg den foran kommandoen over. Staging
 har fem admin-kontoer og trengte den 28.11 (#3019).
+
+**Fra innsending til svar:** sjekk hver dag at passordet virker, og at begge demo-rundene og
+ligarunden kan spilles. Kjør skriptet på nytt når kontoen er slettet eller brukt opp, også mens
+statusen er «In Review».
 
 Kjøringen rydder opp etter alt revieweren kan ha gjort:
 
@@ -338,7 +350,7 @@ inn som den er, med adressen og passordet til **Apple-kontoen** i feltene over �
 notatet nevner ingen av delene selv. Google Play har sin egen konto og sin egen
 tekst (`play-store-metadata.md`, «App-tilgang»).
 
-**Lengden:** Apples Notes-felt tar maks 4 000 byte. Malen er 3 921 byte, målt med
+**Lengden:** Apples Notes-felt tar maks 4 000 byte. Malen er 3 942 byte, målt med
 `wc -c` på teksten i blokka (med linjeskift til slutt). Linjene er ikke brutt, så det du
 limer inn, er det som er målt. Mål på nytt med `wc -c` hvis du endrer noe, og hold den
 under 3 950.
@@ -358,54 +370,51 @@ Anmelderen skal lete etter det som står på skjermen, ikke etter en forenklet
 skrivemåte.
 
 ```text
-Tørny is a Norwegian golf tournament app. Sign-in normally uses a one-time code sent by email, so this review account has a password instead.
+Tørny is a Norwegian golf tournament app. Sign-in normally uses a one-time code sent by email, so this account has a password instead.
 
 HOW TO SIGN IN
-1. Open the app. The sign-in screen is titled "Tørny".
-2. Press and hold the title for about two seconds. A password field and "Logg inn med passord" (Sign in with password) appear.
-3. Paste the user name and password above and tap that button.
+1. Press and hold the title "Tørny" for about two seconds. A password field and "Logg inn med passord" (Sign in with password) appear.
+2. Paste the user name and password from the fields above and tap "Logg inn med passord".
 
 AFTER SIGN-IN
-First our terms: tap "Jeg godtar" (I accept).
-Then "Kan AI-en skrive om deg?" (Can the AI write about you?). Tørny writes a report after each round and a year summary at Christmas, using Claude from Anthropic.
-- "Ja, det er greit" (Yes): the player's name can appear, and Anthropic receives names, results, game and course names and dates.
+Our terms: tap "Jeg godtar" (I accept).
+Then "Kan AI-en skrive om deg?" (Can the AI write about you?). Claude from Anthropic writes a report after each round and a year summary.
+- "Ja, det er greit" (Yes): the name can appear, and Anthropic receives names, results, game and course names and dates.
 - "Nei takk" (No thanks): the name is left out of new texts; numbers without names may still be used.
-Change it under "Profil" > "Personvern og konto" > "AI-tekster om meg".
+Change it under "Profil" (Profile) > "Personvern og konto" > "AI-tekster om meg".
 
 WHAT YOU WILL SEE
-"Profil" = Profile, "Tavla" = Leaderboard. Two active rounds and one league, set up by another account.
-"Demo Round — Tørny" has four co-players. Tap "Fortsett på hull 4" (Continue on hole 4), enter scores, watch "Tavla" update, and submit with "Lever scorekort".
-"Demo Scramble — Tørny" is a Texas scramble; you are on team 1 with Emma. Each hole asks "Hvem sitt utslag ble brukt?" (whose tee shot was used). Its card cannot be submitted yet.
-"Demo League — Tørny" is under "Ligaene dine" (Your leagues). To play: "Spill runden", pick a co-player such as Emma, then "Start runden".
+Two active rounds and one league, set up by another account.
+- "Demo Scramble — Tørny" is the big card on home: a Texas scramble, you and Emma are team 1. Each hole asks whose tee shot was used. It cannot be submitted yet.
+- "Demo Round — Tørny" is below, under "Flere runder i gang" (More active rounds). Open it and tap "Fortsett på hull 4" (Continue on hole 4). "Tavla" shows the results. To submit early: "Scorekort", "Lever scorekort", "Lever likevel" (Submit anyway).
+- "Demo League — Tørny" is under "Ligaene dine" (Your leagues). Tap "Spill runden", pick Emma, then "Start runden".
 
 NEW IN THIS VERSION
-- Location: a round played today can ask "Står du på <course>?" (Are you at the course?). If you agree, iOS asks, and approximate location is read once, so the weather fits the course. The demo rounds never ask. To see it, create a round at Miklagard Golfbane with tee-off "Nå" (Now) and open it.
-- Cup: a team match over one or more rounds. The organiser can share a web link to a group's scorecard. Anyone with the link can enter strokes there without an account.
+- Location: a round played today can ask "Står du på <course>?" (Are you at the course?). If you agree, iOS asks, and approximate location is read once, so the weather fits the course. The demo rounds never ask. To see it: at the bottom of home tap "Opprett spill" > "Kompis-runde" > "Stableford" > course Miklagard Golfbane and a tee > the line "Tee-off" > "Nå" (Now). Publish; you can play alone. Tap "Gå til spillet".
+- Cup: a team match over one or more rounds. The organiser can share a web link to a group's scorecard. Anyone with the link can enter strokes in a browser, without an account.
 - When a league ends, its players may get an optional survey. The demo league has not ended.
 - Also new: fixture list, club rounds, leagues, scrambles, inbox, friends, notifications, Face ID lock, entry fee and prize table.
 
 ACCOUNT DELETION (5.1.1(v))
-"Profil" > "Personvern og konto" > "Slett konto" (Delete account) > confirm. Please test it last. We restore this account before every submission.
-End what you created first, all in the app:
-- Round: open it. If it has not started, tap "Start runden nå" (Start now). Tap "Avslutt runden" (End the round), tick every player under "Mangler kort" and confirm.
-- Cup: open it. Before it starts: "Slett cupen" (Delete). After: "Styr cupen" > "Avslutt cupen" (End).
+"Profil" > "Personvern og konto" > "Slett konto" (Delete account). Please test it last.
+End what you created or started first, also a league round. Round: open it, tap "Start runden nå" if you see it, then "Avslutt runden" (End the round), tick everyone under "Mangler kort" and confirm. Cup: "Slett cupen" before it starts, "Styr cupen" > "Avslutt cupen" after.
 
 USER CONTENT (1.2)
 A word filter refuses offensive words in names, round names and prizes. The terms forbid offensive content and harassment.
-Report or block: "Profil" > "Venner" > "Sam Parker" > "Rapporter eller blokker", or the link at the bottom of a round. Reports email us at once; we answer within 24 hours. Undo a block under "Personvern og konto" > "Blokkerte". "Kontakt oss" (Contact us) is there too.
+Report or block: "Profil" > "Venner" > "Sam Parker" > "Rapporter eller blokker", or the link at the bottom of a round. We answer within 24 hours. Undo a block under "Personvern og konto" > "Blokkerte". "Kontakt oss" (Contact us) is there too.
 
 NOTIFICATIONS
-iOS asks only after a tap: "Slå på varsler" on the home card, or "Varsler på denne telefonen" under "Profil" > "Varsler og tema".
+iOS asks only after a tap: the switch "Denne telefonen" under "Profil" > "Varsler og tema", or a card on home when no round is active.
 
 ENTRY FEE AND PRIZES
-An organiser can set an entry fee for a real golf event and add a Vipps number or payment link. Players pay the organiser directly, outside the app. We take no payment and no cut. The prize table lists prizes the organiser hands out. Tørny does not run, fund or award any contest or prize, and Apple is not a sponsor.
+An organiser can set an entry fee for a real golf event. Players pay the organiser directly, outside the app. The app takes no payment and no cut. Prizes are handed out by the organiser at the club. Tørny does not run, fund or award any contest or prize, and Apple is not a sponsor.
 
 NOT IN THE APP
-- No money between players: points and results only. Skins, Wolf and Nassau are ways of counting points.
+- No money between players. Skins, Wolf and Nassau only count points.
 - No purchases, ads or third-party tracking.
-- Some club and organiser pages open our website.
 
-Norway only. The account holds no real player data.
+Some links open our website. Sign in first at https://tornygolf.no/en/review-login with the same user name and password.
+Norway only. The demo data is not real. Public lists can show real rounds and players: please do not join them.
 ```
 
 ## Hva som bevisst IKKE ligger i repoet
