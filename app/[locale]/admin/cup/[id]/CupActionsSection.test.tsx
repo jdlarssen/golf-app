@@ -9,7 +9,7 @@ import { CupActionsSection } from './CupActionsSection';
 
 /** #3174: the points of a match that has not started are gone for good when the cup is finished. */
 describe('matches that have not started, before the cup is finished', () => {
-  const show = async (status: 'active' | 'finished', unstartedMatches: string[]) =>
+  const show = async (status: 'active' | 'finished', unstartedMatches: string[], undecidedNote: string | null = null) =>
     render(
       await CupActionsSection({
         tournament: { id: 'cup', status },
@@ -21,6 +21,7 @@ describe('matches that have not started, before the cup is finished', () => {
         notSubmittedMatchesList: '',
         failedMatchesList: '',
         unstartedMatches,
+        undecidedNote,
         deleteHref: '/slett',
         lockedGameIds: [],
       }),
@@ -35,5 +36,10 @@ describe('matches that have not started, before the cup is finished', () => {
   ] as const)('%s', async (_what, status, matches, text) => {
     await show(status, [...matches]);
     expect(screen.queryByTestId('cup-finish-unstarted')?.textContent ?? null).toBe(text);
+  });
+
+  it('the matches without a result stand as a warning of their own', async () => {
+    await show('active', ['Singel 3'], 'Ikke avgjort: Singel 1.');
+    expect(screen.getByTestId('cup-finish-undecided')).toHaveTextContent('Ikke avgjort: Singel 1.');
   });
 });

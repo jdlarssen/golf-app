@@ -68,6 +68,7 @@ import { TeeShotOrganizerNoticeLive } from '../components/TeeShotOrganizerNotice
 import { teamNameOf } from '../lib/teamDisplay';
 import { fetchSideClaimsForFinish, finishCupRound, finishRound, type FinishClaim } from '../data/endGame';
 import type { BundlePlayer, GameBundle } from '../data/gameBundle';
+import { fetchCupManage } from '../data/cupManage';
 import { approveScorecard } from '../data/playerActions';
 import {
   fetchReminderPreview,
@@ -78,7 +79,7 @@ import {
 import { withdrawSelf } from '../data/withdrawSelf';
 import { describeFailure } from '../lib/actionFeedback';
 import { backTo } from '../lib/backTo';
-import { matchesFinishLines } from '../lib/cupManageCopy';
+import { matchesFinishLines, undecidedText } from '../lib/cupManageCopy';
 import { finishDoorOf } from '../lib/finishDoor';
 import { isGroupCard } from '../lib/groupCard';
 import { displayName, formatClock, formatNameList } from '../lib/display';
@@ -227,6 +228,23 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   // avgjør hvor skjermen havner. Satt under render (React sitt mønster for
   // tilstand avledet av props), ikke i en effekt.
   if (confirming && !confirmable && !busy) setConfirming(false);
+
+  // #3174: matchene uten resultat kjenner bare serveren. Knappen venter ikke på
+  // svaret, og uten svar står bekreft-steget som før.
+  const cupId = game?.tournamentId ?? null;
+  const [undecided, setUndecided] = useState<string | null>(null);
+  useEffect(() => {
+    if (!confirming || cupId === null) return;
+    let cancelled = false;
+    void fetchCupManage(cupId).then((answer) => {
+      if (cancelled) return;
+      const row = answer.ok ? answer.view.finish.activeMatches?.find((match) => match.gameId === gameId) : undefined;
+      setUndecided(undecidedText(row?.undecided));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [confirming, cupId, gameId]);
 
   // Bekreft-steget: pila, sveip tilbake og Android-tilbake går til lista i
   // stedet for å forlate skjermen. `replace` til tavla er også en fjerning, så
@@ -488,7 +506,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
       <ConfirmStep
         inCup={game.tournamentId !== null}
         groupCard={isGroupCard(game)}
-        matchLines={roundMatchLines(bundle.roundMatches)}
+        matchLines={[...roundMatchLines(bundle.roundMatches), ...(undecided ? [undecided] : [])]}
         resultText={resultLine(summary.resultCount, summary.deliveredCount)}
         rows={[
           ...summary.winners.map((row) => ({

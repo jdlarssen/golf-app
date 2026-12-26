@@ -6546,6 +6546,14 @@
   },
   "cup": {
     "matchFallback": "Match",
+    "undecided": {
+      "item": "{match} (no score on hole {holes})",
+      "itemMany": "{match} (no score on {count} holes)",
+      "more": "and {count} more",
+      "finish": "Not decided: {matches}. If you finish now, {count, plural, one {the match gives} other {the matches give}} no points.",
+      "fix": "For {count, plural, one {it} other {them}} to count, enter the missing scores first. If the card is handed in, reopen it.",
+      "fixFinished": "If the round is finished, an administrator must reopen it first."
+    },
     "withdraw": {
       "kicker": "Withdraw from the cup",
       "headingAdmin": "Withdraw {name} from {cup}?",

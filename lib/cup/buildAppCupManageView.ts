@@ -6,6 +6,7 @@ import { cupProgress } from './cupRoomRows';
 import { withOtherGroup } from './otherGroups';
 import { isNotStartedCupMatch, isOpenForWithdrawal, losesItsPointsAtFinish } from './cupWithdrawalOutcome';
 import { activeCupHosts, matchBlocksOneTapFinish } from './matchSubmissionStatus';
+import { undecidedMatches } from './undecidedMatches';
 import { unregisteredSideAwards } from './sideAwardsRegistered';
 import type { CupSideReportsResult } from './cupSideReports';
 import type { CupSwapCandidate } from './cupSwapCandidates';
@@ -27,6 +28,15 @@ function matchesOnIt(matches: readonly Match[]): Pick<AppCupFinishMatch, 'matche
   const playing = matches.filter((match) => match.status === 'active').length;
   const neverStarted = matches.filter(losesItsPointsAtFinish).map((match) => match.matchLabel);
   return playing + neverStarted.length > 0 ? { matchesOnIt: { playing, neverStarted } } : {};
+}
+
+/** The game itself, when it is a match, and the matches on it that have no result yet. */
+function undecidedOn(matches: readonly Match[], gameId: string): Pick<AppCupFinishMatch, 'undecided'> {
+  const undecided = undecidedMatches(
+    matches.filter((match) => match.gameId === gameId || match.sourceGameId === gameId),
+    { all: true },
+  );
+  return undecided.length > 0 ? { undecided } : {};
 }
 
 /**
@@ -165,8 +175,10 @@ export function buildAppCupManageView(
         side2: match.team2PlayerName,
         blocksFinish: matchBlocksOneTapFinish(match),
         ...matchesOnIt(leaderboard.matches.filter((other) => other.sourceGameId === match.gameId)),
+        ...undecidedOn(leaderboard.matches, match.gameId),
       })),
       unstarted: leaderboard.matches.filter(losesItsPointsAtFinish).map((match) => match.matchLabel),
+      undecided: undecidedMatches(leaderboard.matches, { all: true }),
     },
   };
 }

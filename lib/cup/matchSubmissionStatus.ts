@@ -33,6 +33,8 @@ export type MatchSubmissionStatus = {
    * and must keep blocking).
    */
   allPlayersWithdrawn: boolean;
+  /** At least one player is withdrawn from the match or from its round (#3174). */
+  anyPlayerWithdrawn?: boolean;
 };
 
 export type GameSubmissionInput = {
@@ -51,6 +53,7 @@ function computeOwnStatus(players: MatchPlayerRow[]): MatchSubmissionStatus {
     allScorecardsSubmitted:
       nonWithdrawn.length > 0 && nonWithdrawn.every((p) => p.submitted_at != null),
     allPlayersWithdrawn: players.length > 0 && nonWithdrawn.length === 0,
+    ...(nonWithdrawn.length < players.length && { anyPlayerWithdrawn: true }),
   };
 }
 

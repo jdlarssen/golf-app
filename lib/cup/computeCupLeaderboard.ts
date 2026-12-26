@@ -46,6 +46,12 @@ export type CupMatchInput = {
   status: 'draft' | 'scheduled' | 'active' | 'finished';
   result: { winnerSide: 1 | 2 | 'tied'; formatted: string } | null;
   /**
+   * #3174: the holes that keep a started match without a result (`undecidedHoles`),
+   * hidden matches too. `null` = decided or not started. For the organiser only:
+   * the views the players read leave it out.
+   */
+  undecidedHoles?: number[] | null;
+  /**
    * Host-kamp (`source_game_id IS NULL`) vs. avledet kamp (#1441, splittet
    * cup-dag). Optional for pre-#1501 call-sites/tester; `getCupSnapshot` setter
    * den alltid. `finishTournament` bruker den til å ende KUN host-kamper (de

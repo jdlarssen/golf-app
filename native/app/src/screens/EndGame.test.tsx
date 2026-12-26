@@ -33,6 +33,7 @@
 import { Alert } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { bottomPadding, setBottomInset } from '../test/safeAreaMock';
+import { fetchCupManage } from '../data/cupManage';
 import { finishCupRound, finishRound } from '../data/endGame';
 import type { RoundCardMatch } from '../../../../lib/cup/matchStanding';
 import type { BundleGame, BundlePlayer, GameBundle, SourceRound } from '../data/gameBundle';
@@ -155,6 +156,10 @@ jest.mock('../data/endGame', () => ({
   finishCupRound: jest.fn(async () => ({ ok: true, alreadyFinished: false })),
   // #2283: ingen flight har meldt inn, med mindre testen sier noe annet.
   fetchSideClaimsForFinish: jest.fn(async () => []),
+}));
+// #3174: matchene uten resultat. Uten svar står bekreftelsen som før.
+jest.mock('../data/cupManage', () => ({
+  fetchCupManage: jest.fn(async () => ({ ok: false, reason: 'offline' })),
 }));
 jest.mock('../data/gameBundle', () => ({
   loadGameBundle: jest.fn(async () => mockBundle),
@@ -405,6 +410,22 @@ describe('EndGame', () => {
     // En eldre server sender ingen navn, og et vanlig spill har ingen matcher.
     expect(await confirm([on('Singel 4', { status: 'scheduled', label: undefined })])).toEqual([]);
     expect(await confirm(null)).toEqual([]);
+  });
+
+  it.each<[string, unknown, string | null]>([
+    ['en match uten resultat', { ok: true, view: { finish: { activeMatches: [{ gameId: 'other', undecided: [] }, { gameId: GAME_ID, undecided: [{ label: 'Singel 1', holes: [18], finished: false }] }] } } }, 'Ikke avgjort: Singel 1 (hull 18 mangler slag).'],
+    ['en eldre server', { ok: true, view: { finish: { activeMatches: [{ gameId: GAME_ID }] } } }, null],
+    ['uten nett', { ok: false, reason: 'offline' }, null],
+  ])('#3174: bekreftelsen i en cup, %s', async (_what, answer, text) => {
+    jest.mocked(fetchCupManage).mockResolvedValue(answer as Awaited<ReturnType<typeof fetchCupManage>>);
+    setBundle([player({ userId: mockMe, submittedAt: '2026-09-01T09:00:00.000Z' })], { isRoundCard: true, tournamentId: 'cup-1' });
+    await renderScreen();
+    expect(fetchCupManage).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('end-game-submit'));
+    await waitFor(() => expect(fetchCupManage).toHaveBeenCalledWith('cup-1'));
+    if (text) expect(await screen.findByText(text, { exact: false })).toBeTruthy();
+    else expect(screen.queryByText(/Ikke avgjort/)).toBeNull();
+    expect(screen.getByTestId('end-game-confirm-submit')).toBeEnabled();
   });
 
   // Gruppa har ingen egen tavle: resultatet er cupens.
