@@ -3,6 +3,7 @@
 // den til «Avslutt likevel». Skjermen regner ingenting selv: alt kommer fra
 // `GET /api/cup/[id]/manage`, og vakta er kjernen på serveren. Peer-godkjenningen
 // slakkes aldri. Alt krever nett.
+import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
@@ -13,7 +14,7 @@ import { backTo, openOrReturn } from '../lib/backTo';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import { CUP_TEXT, matchesSummary } from '../lib/cupCopy';
 import { useLatestLoad } from '../lib/useLatestLoad';
-import { useOnReturn } from '../lib/useOnReturn';
+import { useOnResume } from '../lib/useOnResume';
 import { queueGuardText, queueSyncingLabel } from '../lib/teeShotsCopy';
 import { isQueueBlocked, useQueueGate } from '../lib/useQueueGate';
 import {
@@ -46,16 +47,24 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
   const [matchDone, setMatchDone] = useState(false);
 
   const latest = useLatestLoad();
-  const load = useCallback(async () => {
+  const shown = useRef(false);
+  const load = useCallback(async (woke = false) => {
     const token = latest.begin();
     const result = await fetchCupManage(cupId);
     if (!latest.isCurrent(token)) return result.ok ? result.view : null;
     if (result.ok) {
+      shown.current = true;
       setView(result.view);
       setFailure(null);
       return result.view;
     }
-    if (result.reason === 'not_found' || result.reason === 'not_manager') setView(null);
+    const gone = result.reason === 'not_found' || result.reason === 'not_manager';
+    // Våknet telefonen uten svar, står skjermen. Her finnes ingen «Prøv igjen», og serveren avgjør ved trykket.
+    if (woke && shown.current && !gone) return null;
+    if (gone) {
+      shown.current = false;
+      setView(null);
+    }
     setFailure(result.reason);
     return null;
   }, [cupId, latest]);
@@ -68,7 +77,12 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
     view ? view.finish.activeMatches.map((match) => match.gameId) : null,
   );
 
-  useOnReturn(load);
+  useOnResume(useCallback(() => load(true), [load]));
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
   if (view === null && failure === null) {
     return (

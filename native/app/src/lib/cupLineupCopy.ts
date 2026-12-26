@@ -89,7 +89,7 @@ const LINEUP_ERRORS: Record<string, string> = {
   too_many_matches: 'Cupen har ikke plass til flere kamper.',
   lineup_planned_total: 'Skriv et helt tall som minst dekker kampene du alt har satt opp eller åpnet økt for.',
   // Appens egen: skjermen leser tallet rett før den lagrer.
-  planned_changed: 'Antallet er endret av en annen. Se på det, og trykk «Lagre» igjen.',
+  planned_changed: 'En annen har endret antallet, og tallet ditt er ikke lagret. Skriv det på nytt hvis du vil bruke det.',
   lineup_planned_total_missing: 'Si hvor mange kamper cupen skal ha først.',
   planned_saved_target_failed: 'Tallet er lagret, men poengmålet henger etter. Lagre en gang til, så retter det seg.',
   cup_finished: 'Cupen er avsluttet.',

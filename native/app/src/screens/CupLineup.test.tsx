@@ -448,7 +448,9 @@ it('har en annen endret planlagt antall, vises det nye, og ingenting lagres før
   await fireEvent.press(screen.getByTestId('cup-lineup-planned-save'));
   expect(setCupPlannedMatchCount).not.toHaveBeenCalled();
   expect(screen.getByTestId('cup-lineup-planned-input').props.value).toBe('12');
-  expect(screen.getByTestId('cup-lineup-planned-error')).toHaveTextContent(/endret av en annen/);
+  expect(screen.getByTestId('cup-lineup-planned-error')).toHaveTextContent(
+    'En annen har endret antallet, og tallet ditt er ikke lagret. Skriv det på nytt hvis du vil bruke det.',
+  );
 
   // Et svar som aldri kom fram, er ikke en annens endring.
   await fireEvent.changeText(screen.getByTestId('cup-lineup-planned-input'), '14');
