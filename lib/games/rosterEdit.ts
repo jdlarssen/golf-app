@@ -181,8 +181,9 @@ export function planRosterEdit(input: RosterEditInput): RosterEditPlan {
 
 /**
  * The patches that take `patch` back: the same columns, as they stood in `prior`.
- * The seat and the tee go apart, so one that the database refuses (0266 for the
- * tee) does not keep the other from going back (#3199).
+ * The seat and the tee go apart, so one that the database refuses does not keep
+ * the other from going back (#3199): 0282 refuses the seat in a started minicup,
+ * and 0266 a tee from another course.
  */
 export function undoRosterPatches(patch: RosterPatch, prior: PriorRosterRow): RosterPatch[] {
   const seat: RosterPatch = {};
