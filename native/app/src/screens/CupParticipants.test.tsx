@@ -6,9 +6,11 @@ import { Share } from 'react-native';
 import type { AppCupParticipantsView } from '../../../../lib/cup/appCupSetupView';
 import { addCupGuest, addCupParticipant, fetchCupParticipants, setCupParticipantRole } from '../data/cupSetup';
 import type { ScreenProps } from '../navigation';
+import { fireForeground } from '../test/syncTriggersMock';
 import { CupParticipants } from './CupParticipants';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
+jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('../lib/useMarkVisitRead', () => ({ useMarkVisitRead: (...args: unknown[]) => mockMarkRead(...args) }));
 jest.mock('../lib/webLink', () => ({
@@ -464,4 +466,16 @@ describe('CupParticipants', () => {
     expect(screen.getByTestId('cup-players-empty')).toBeTruthy();
     expect(screen.queryByTestId('cup-players-count')).toBeNull();
   });
+});
+
+it('en spiller en annen har flyttet, står på det nye laget når telefonen våkner, og lagres der', async () => {
+  const [ola] = room().participants;
+  answer({ ok: true, view: room() }, { ok: true, view: room({ participants: [{ ...ola!, teamNumber: 2, isCaptain: false }] }) });
+  await renderList();
+  await act(async () => fireForeground());
+  expect(screen.getByTestId('cup-player-ola')).toHaveTextContent(/Team Sør/);
+  await openPlayer();
+  await fireEvent.press(screen.getByTestId('cup-player-captain'));
+  await fireEvent.press(screen.getByTestId('cup-player-save'));
+  expect(setCupParticipantRole).toHaveBeenCalledWith('cup-1', 'ola', expect.objectContaining({ teamNumber: 2 }));
 });

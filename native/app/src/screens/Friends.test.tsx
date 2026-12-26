@@ -24,10 +24,12 @@ import {
 } from '../data/friends';
 import { FRIENDS_TEXT, addByEmailLine, friendStatusLine } from '../lib/friendsCopy';
 import type { ScreenProps } from '../navigation';
+import { fireForeground } from '../test/syncTriggersMock';
 import { Friends } from './Friends';
 import { setBottomInset, bottomPadding } from '../test/safeAreaMock';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
+jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 jest.mock('react-native-safe-area-context', () => require('../test/safeAreaMock').safeAreaMock());
 // #2201: merk-lest har sin egen test; manuell mock i lib/__mocks__/.
 jest.mock('../lib/useMarkVisitRead');
@@ -277,4 +279,13 @@ describe('Friends', () => {
     });
     expect(await screen.findByTestId('friends-empty')).toBeTruthy();
   });
+});
+
+it('en forespørsel som kom mens telefonen lå låst, står der når den våkner', async () => {
+  fetchFriendsMock.mockResolvedValue({ ok: true, data: EMPTY });
+  await renderScreen();
+  await screen.findByTestId('friends-empty');
+  fetchFriendsMock.mockResolvedValue({ ok: true, data: FULL });
+  await act(async () => fireForeground());
+  expect(screen.getByTestId('friends-incoming')).toBeTruthy();
 });

@@ -3,7 +3,6 @@
 // den til «Avslutt likevel». Skjermen regner ingenting selv: alt kommer fra
 // `GET /api/cup/[id]/manage`, og vakta er kjernen på serveren. Peer-godkjenningen
 // slakkes aldri. Alt krever nett.
-import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
@@ -14,6 +13,7 @@ import { backTo, openOrReturn } from '../lib/backTo';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import { CUP_TEXT, matchesSummary } from '../lib/cupCopy';
 import { useLatestLoad } from '../lib/useLatestLoad';
+import { useOnReturn } from '../lib/useOnReturn';
 import { queueGuardText, queueSyncingLabel } from '../lib/teeShotsCopy';
 import { isQueueBlocked, useQueueGate } from '../lib/useQueueGate';
 import {
@@ -68,11 +68,7 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
     view ? view.finish.activeMatches.map((match) => match.gameId) : null,
   );
 
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
-  );
+  useOnReturn(load);
 
   if (view === null && failure === null) {
     return (
