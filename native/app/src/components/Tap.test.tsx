@@ -95,6 +95,11 @@ describe('Tap med runde hjørner har en bredde på alle fire kantene på Android
     ['ingen kant', {}, sides(0)],
     ['kant rundt', { borderWidth: 2 }, { borderWidth: 2, ...sides(2) }],
     ['bare bunnen', { borderBottomWidth: 1 }, { ...sides(0), borderBottomWidth: 1 }],
+    [
+      'ulik bredde på hver side',
+      { borderTopWidth: 1, borderRightWidth: 2, borderBottomWidth: 3, borderLeftWidth: 4 },
+      { borderTopWidth: 1, borderRightWidth: 2, borderBottomWidth: 3, borderLeftWidth: 4 },
+    ],
     ['kant rundt, uten topp', { borderWidth: 2, borderTopWidth: 0 }, { borderWidth: 2, ...sides(2), borderTopWidth: 0 }],
   ])('%s', async (_name, border, expected) => {
     await tap({ style: [round, border] });

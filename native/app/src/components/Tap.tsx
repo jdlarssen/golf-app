@@ -51,9 +51,10 @@ export function androidClip(style: StyleProp<ViewStyle>): StyleProp<ViewStyle> {
     ([key, value]) => RADIUS_KEY.test(key) && value != null && value !== 0 && value !== '0%',
   );
   if (!rounded) return style;
-  // Every side gets an explicit width, so no border is ever *removed* from the
-  // native view. In React Native 0.86 a removed border width reaches Android's
-  // clip as NaN, and the clip then hides everything inside the button.
+  // Every side gets an explicit width, so no border is *removed* from the native
+  // view while it clips. In React Native 0.86 a removed border width reaches
+  // Android's clip as NaN, and the clip then hides everything inside the button.
+  // Anything else that clips needs `borderWidth: 0` by hand; `Text` always does.
   // This can go once react-native is 0.88 or newer (fixed in 146aaac7).
   const all = flat.borderWidth ?? 0;
   const widths: ViewStyle = {
