@@ -90,6 +90,7 @@ async function callSection(opts: {
   submittedAt?: string | null;
   requirePeerApproval?: boolean;
   leagueFlight?: boolean;
+  canBeApprovedByPeer?: boolean;
   startType?: 'first_tee' | 'shotgun';
 }) {
   const { PrimaryCtaSection } = await import('./PrimaryCta');
@@ -102,6 +103,7 @@ async function callSection(opts: {
     approvedAt: null,
     requirePeerApproval: opts.requirePeerApproval ?? false,
     leagueFlight: opts.leagueFlight ?? false,
+    canBeApprovedByPeer: opts.canBeApprovedByPeer ?? true,
     holeRange: { from: 1, to: 18 },
     startType: opts.startType ?? 'first_tee',
     tournamentId: null,
@@ -294,7 +296,10 @@ describe('PrimaryCtaSection pending line in a league flight (#2712)', () => {
   it.each([
     { leagueFlight: true, message: 'ctaSubmittedPendingMarker' },
     { leagueFlight: false, message: 'ctaSubmittedPendingApproval' },
-  ])('leagueFlight $leagueFlight → $message', async ({ leagueFlight, message }) => {
+    // Everyone else is a guest: no fellow player can approve the card.
+    { leagueFlight: false, canBeApprovedByPeer: false, message: 'ctaSubmittedPending' },
+    { leagueFlight: true, canBeApprovedByPeer: false, message: 'ctaSubmittedPendingMarker' },
+  ])('leagueFlight $leagueFlight, peer $canBeApprovedByPeer → $message', async ({ leagueFlight, canBeApprovedByPeer, message }) => {
     const { props } = await callSection({
       rows: rowsFor(VIEWER, range(1, 18)),
       gameMode: 'stableford',
@@ -302,6 +307,7 @@ describe('PrimaryCtaSection pending line in a league flight (#2712)', () => {
       submittedAt: '2026-10-31T11:22:31Z',
       requirePeerApproval: true,
       leagueFlight,
+      canBeApprovedByPeer,
     });
     expect(props.state).toBe('submitted_pending_approval');
     expect(props.pendingMessage).toBe(message);

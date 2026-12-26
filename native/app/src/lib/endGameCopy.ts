@@ -33,9 +33,10 @@ import type { DeliveryCounts, FinishSlot } from './endGamePlan';
  * Veien ut når et kort mangler godkjenning (K7-18), fra `approvalHelpFor`:
  * `peer` en medspiller godkjenner, `on_behalf` bare arrangøren kan
  * («Godkjenn på vegne av gruppa»), `own_card` arrangørens eget kort uten noen
- * som kan godkjenne det.
+ * som kan godkjenne det, `per_card` arrangørens eget kort og andres, uten noen
+ * medspiller som kan godkjenne: veien ut står på hvert kort i lista.
  */
-export type ApprovalHelp = 'peer' | 'on_behalf' | 'own_card';
+export type ApprovalHelp = 'peer' | 'on_behalf' | 'own_card' | 'per_card';
 
 /**
  * Hvorfor avslutningen ikke gikk gjennom.
@@ -79,6 +80,9 @@ export function describeEndRoundFailure(
         return `${cards} mangler godkjenning, og ingen medspiller kan godkjenne ${plural ? 'dem' : 'det'}. Trykk «${END_GAME_TEXT.approveOnBehalf}» i lista, så kan du avslutte.`;
       }
       if (approvalHelp === 'own_card') return END_GAME_TEXT.ownCardNoPeer;
+      if (approvalHelp === 'per_card') {
+        return `${cards} mangler godkjenning, og ingen medspiller kan godkjenne ${plural ? 'dem' : 'det'}. Se hva du kan gjøre på hvert kort i lista.`;
+      }
       return `${cards} mangler godkjenning. En medspiller må godkjenne før du avslutter.`;
     }
     case 'withdrawal-unsupported':

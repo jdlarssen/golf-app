@@ -563,6 +563,14 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   const leagueLines = leagueFinishLines(bundle.players, game, holes?.shortCards);
   const ownMissing = plan.missing.some((entry) => entry.player.userId === userId);
   const ownUnapproved = plan.unapproved.some((player) => player.userId === userId);
+  // K7-18: same rule as the failure line. `per_card`: every card in the list says
+  // its own way out, so no line stands under them.
+  const unapprovedHelp = approvalHelpFor(
+    toRoster(bundle.players),
+    game.gameMode as GameMode,
+    userId,
+    plan.unapproved.map((player) => player.userId),
+  );
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.bg }]}>
@@ -768,6 +776,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
               })}
             </View>
             {(ownUnapproved && plan.unapproved.length === 1) ||
+            unapprovedHelp === 'per_card' ||
             noFlightmateApproves(
               toRoster(bundle.players),
               game.gameMode as GameMode,
@@ -776,13 +785,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
             ) ? null : (
               <View style={styles.noteBox}>
                 <Text style={[styles.note13, { color: colors.muted }]} testID="end-game-unapproved-note">
-                  {/* K7-18: same rule as the failure line (`approvalHelpFor`). */}
-                  {approvalHelpFor(
-                    toRoster(bundle.players),
-                    game.gameMode as GameMode,
-                    userId,
-                    plan.unapproved.map((player) => player.userId),
-                  ) === 'on_behalf'
+                  {unapprovedHelp === 'on_behalf'
                     ? END_GAME_TEXT.unapprovedNoteOnBehalf
                     : END_GAME_TEXT.unapprovedNote}
                 </Text>

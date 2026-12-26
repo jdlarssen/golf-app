@@ -579,6 +579,18 @@ describe('EndGame', () => {
     expect(note).not.toHaveTextContent(/En medspiller må godkjenne/);
   });
 
+  it('arrangøren spiller bare med gjester, og alle kortene venter: hvert kort sier hva som kan gjøres, uten «En medspiller må godkjenne»', async () => {
+    setBundle([
+      player({ userId: mockMe, submittedAt: '2026-09-01T09:00:00.000Z', submittedByUserId: mockMe }),
+      player({ userId: MATE, submittedAt: '2026-09-01T09:00:00.000Z', submittedByUserId: MATE, isGuest: true }),
+    ], { requirePeerApproval: true });
+    await renderScreen();
+
+    expect(await screen.findByTestId('end-game-own-card-no-peer')).toBeTruthy();
+    expect(screen.getByTestId(`end-game-approve-${MATE}`)).toBeTruthy();
+    expect(screen.queryByTestId('end-game-unapproved-note')).toBeNull();
+  });
+
   it('henter lista på nytt når en valgt vinner har trukket seg, og glemmer det valget (#2284)', async () => {
     // Kappløpet: makkeren trekker seg mens arrangøren står her. Databasen
     // nekter kåringen (0193), skjermen henter bundelen på nytt, og valget som
