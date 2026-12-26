@@ -8,7 +8,7 @@
 // gang, og «Lever scorekort» sto på «Synker slag …».
 /* eslint-disable @typescript-eslint/no-require-imports -- modulene hentes per test, etter jest.resetModules() */
 import { REQUEST_TIMEOUT_MS } from './data/timedFetch';
-import { useHangingNetwork } from './test/harness';
+import { serveBackend, signInFor, storeSignIn, useHangingNetwork } from './test/harness';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest'),
@@ -29,6 +29,7 @@ describe('supabase-klienten med et nett som henger (#1954 D2)', () => {
   });
 
   it('en RPC som henger, svarer med en nettfeil etter taket', async () => {
+    await storeSignIn(signInFor('user-1'));
     const { supabase } = require('./supabase') as Client;
     let reply: { error: { message: string } | null } | null = null;
     void supabase
@@ -69,5 +70,54 @@ describe('supabase-klienten med et nett som henger (#1954 D2)', () => {
     expect(reply).not.toBeNull();
     const { classifyVerifyError } = require('./lib/loginCopy') as typeof import('./lib/loginCopy');
     expect(classifyVerifyError(reply!.error!)).toBe('network');
+  });
+});
+
+describe('et databasekall bærer spillerens innlogging (#3044)', () => {
+  const network = useHangingNetwork();
+
+  beforeEach(() => {
+    jest.resetModules();
+  });
+
+  /** `fetch`-en appen gir klienten: hvert kall til databasen går gjennom den. */
+  function clientFetch(): typeof fetch {
+    const createClient = jest.spyOn(
+      require('@supabase/supabase-js') as typeof import('@supabase/supabase-js'),
+      'createClient',
+    );
+    require('./supabase');
+    return createClient.mock.calls[0][2]!.global!.fetch!;
+  }
+
+  const REST = 'https://staging.example/rest/v1/games?select=id';
+
+  it.each([
+    ['uten Authorization', {}],
+    ['med den offentlige nøkkelen', { Authorization: 'Bearer anon-key' }],
+  ])('%s når kallet aldri nettet, og leses som nett', async (_name, headers) => {
+    const { databaseCalls } = serveBackend(network.fetch(), () => 'renews');
+    const { isNetworkFailureMessage } = require('./data/timedFetch') as typeof import('./data/timedFetch');
+    const { syncRetryDecision } = require('../../../lib/sync/classifyError') as typeof import('../../../lib/sync/classifyError');
+
+    const err = await clientFetch()(REST, { headers }).then(
+      () => null,
+      (reason: unknown) => reason,
+    );
+    expect(err).toBeInstanceOf(TypeError);
+    const { message } = err as TypeError;
+    expect(isNetworkFailureMessage(message)).toBe(true);
+    expect(syncRetryDecision({ attemptCount: 100, errorMessage: message })).toBe('retry');
+    expect(databaseCalls()).toEqual([]);
+  });
+
+  it('spillerens eget kall går fram uendret, og et kall til innloggingen stoppes aldri', async () => {
+    serveBackend(network.fetch(), () => 'down');
+    const init = { method: 'POST', body: '{}', headers: { Authorization: 'Bearer token-kari', Prefer: 'return=minimal' } };
+    await clientFetch()(REST, init);
+    expect(network.fetch()).toHaveBeenLastCalledWith(REST, { ...init, signal: expect.anything() });
+
+    const auth = 'https://staging.example/auth/v1/otp';
+    expect((await clientFetch()(auth, { headers: { Authorization: 'Bearer anon-key' } })).status).toBe(503);
   });
 });

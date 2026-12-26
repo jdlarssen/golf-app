@@ -20,6 +20,24 @@ if (!url || !anonKey) {
   );
 }
 
+/**
+ * #3044: a database request always carries the player's own sign-in. Without a
+ * renewed sign-in the library sends the public key instead, and the answer to
+ * that is not an answer about the player. Such a request is refused here, in the
+ * one place every PostgREST and RPC call goes through, and reads as a request
+ * that never reached the server: the queue waits, and what is stored stays.
+ */
+const playerFetch: typeof fetch = (input, init) => {
+  const target = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  if (target.includes('/rest/v1/')) {
+    const bearer = new Headers(init?.headers).get('Authorization');
+    if (!bearer || bearer === `Bearer ${anonKey}`) {
+      return Promise.reject(new TypeError('Network request failed (sign-in not renewed)'));
+    }
+  }
+  return timedFetch(input, init);
+};
+
 export const supabase = createClient<Database>(url, anonKey, {
   auth: {
     storage: AsyncStorage,
@@ -29,16 +47,16 @@ export const supabase = createClient<Database>(url, anonKey, {
   },
   // #1954 D2: ett tak for hvert kall (PostgREST, RPC og auth). Uten det kunne
   // en forespørsel på svak dekning henge for alltid. Se `data/timedFetch.ts`.
-  global: { fetch: timedFetch },
+  global: { fetch: playerFetch },
 });
 
 /**
  * Who is logged in on THIS device (#1368) — mirror of `lib/sync/currentUser.ts`.
  *
  * Every path that may overwrite a local number needs it, and a sync path must
- * never break on the lookup: `getSession` reads local storage and resolves
- * offline (which is exactly when the queue fills up), and any failure returns
- * null so `conflictRecordFor` falls back to its pre-#1368 proxy.
+ * never break on the lookup, so any failure returns null and `conflictRecordFor`
+ * falls back to its pre-#1368 proxy. Null means «cannot send as the player now»:
+ * `getSession` answers offline only while the sign-in is still valid (#3044).
  */
 export async function currentDeviceUserId(): Promise<string | null> {
   try {

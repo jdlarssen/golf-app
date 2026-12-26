@@ -286,9 +286,9 @@ export async function refreshHomeCards(userId: string): Promise<HomeList> {
   const list = await fetchHomeCards(userId);
 
   // Leses etter fetchen, ikke før: vinduet vi vokter er nettopp det fetchen
-  // brukte. `currentDeviceUserId` leser sesjonen fra lokalt lager og svarer
-  // også offline (og null ved enhver feil), så vakten holder på en teeboks uten
-  // dekning like godt som på wifi. Null dekkes av samme sammenligning.
+  // brukte. `currentDeviceUserId` svarer offline bare så lenge innloggingen er
+  // gyldig, og ellers null (#3044). Null dekkes av samme sammenligning: da lagres
+  // ikke lista.
   if ((await currentDeviceUserId()) !== userId) return list;
 
   // Transaksjonskøen, som alle skrivinger: en drain eller seed kan stå i en
