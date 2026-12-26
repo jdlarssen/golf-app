@@ -1127,6 +1127,21 @@ describe('OrganiserSection — avslag fordi runden har skiftet status (#3199)', 
     expect(notice()).toBeNull();
   });
 
+  it('«Legg til spiller» henter lista hver gang den åpnes, og viser den forrige om hentingen feiler', async () => {
+    const roster = jest.mocked(fetchRosterCandidates);
+    roster.mockResolvedValueOnce([]).mockResolvedValueOnce([CANDIDATE]).mockRejectedValueOnce(new Error('offline'));
+    await render(section('scheduled'));
+    const toggle = () => fireEvent.press(screen.getByTestId('organiser-add-toggle'));
+    await toggle();
+    expect(screen.queryByTestId('organiser-candidate-user-new')).toBeNull();
+    for (let i = 0; i < 2; i += 1) {
+      await toggle();
+      await toggle();
+      expect(await screen.findByTestId('organiser-candidate-user-new')).toBeTruthy();
+    }
+    expect(roster).toHaveBeenCalledTimes(3);
+  });
+
   it('«i gang» er borte når runden er ferdig', async () => {
     const view = await addRefused('game-locked');
     await view.rerender(section('active'));

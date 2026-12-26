@@ -399,14 +399,13 @@ export function OrganiserSection({
 
   const openPicker = useCallback(() => {
     setPicking(true);
-    if (candidates !== null) return;
     setCandidatesFailed(false);
     // Runden sendes med (#1919 del B): den er det eneste som gir klubb-grenen i
     // `roster_candidates`, og den slås kun opp når runden er din egen.
     void fetchRosterCandidates(game.id)
       .then(setCandidates)
       .catch(() => setCandidatesFailed(true));
-  }, [candidates, game.id]);
+  }, [game.id]);
 
   const scheduled = game.status === 'scheduled';
   const active = game.status === 'active';
@@ -864,7 +863,7 @@ export function OrganiserSection({
             autoCorrect={false}
             testID="organiser-candidate-search"
           />
-          {candidatesFailed ? (
+          {candidatesFailed && candidates === null ? (
             <Text style={ui.muted}>
               Fikk ikke hentet spillerlisten. Sjekk nettet og prøv igjen.
             </Text>

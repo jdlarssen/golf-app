@@ -77,9 +77,7 @@ beforeEach(() => {
   mockSettlement.on = false;
 });
 
-jest.mock('../data/syncTriggers', () => ({
-  isDeviceOnline: () => true,
-}));
+jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 
 jest.mock('../data/formatCatalog', () => ({
   ...jest.requireActual('../data/formatCatalog'),
@@ -2770,4 +2768,17 @@ describe('CreateGame: tee-tegnet per spiller (#3105)', () => {
     await fireEvent.press(screen.getByTestId('create-next'));
     expect(screen.getByTestId('create-tee-chip-p2')).toHaveTextContent('Gul');
   });
+});
+
+it('en ny venn står i lista når arrangøren kommer tilbake, og den som var valgt, er det fortsatt', async () => {
+  const { focusListener } = await renderWizard();
+  await formatToPlayers('stableford');
+  await fireEvent.press(await screen.findByTestId('create-player-p2'));
+  fetchRosterCandidatesMock.mockResolvedValueOnce([{ ...mockCandidates[0]!, id: 'ny-venn', name: 'Ny Venn' }]);
+  await act(async () => focusListener()());
+  expect(await screen.findByTestId('create-player-ny-venn')).toBeTruthy();
+  expect(screen.getByTestId('create-player-p2').props.accessibilityState).toMatchObject({ checked: true });
+  fetchRosterCandidatesMock.mockRejectedValueOnce(new Error('offline'));
+  await act(async () => focusListener()());
+  expect(screen.queryByTestId('create-players-retry')).toBeNull();
 });
