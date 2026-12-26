@@ -1,16 +1,33 @@
 // #2752: bekreftelsen før en økt i uttaket slettes (Type C).
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { deleteCupLineupSession } from '../data/cupSetup';
+import { deleteCupLineupSession, fetchCupLineup } from '../data/cupSetup';
 import type { ScreenProps } from '../navigation';
+import { fireForeground } from '../test/syncTriggersMock';
 import { CupDeleteSession } from './CupDeleteSession';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
+jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
 }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
-jest.mock('../data/cupSetup', () => ({ deleteCupLineupSession: jest.fn(async () => ({ ok: true })) }));
+jest.mock('../data/cupSetup', () => ({
+  deleteCupLineupSession: jest.fn(async () => ({ ok: true })),
+  fetchCupLineup: jest.fn(),
+}));
+
+/** Så mange lag har levert i økta, sier serveren. `null`: økta er borte. */
+const server = (delivered: number | null) =>
+  (fetchCupLineup as jest.Mock).mockResolvedValue({
+    ok: true,
+    view: {
+      sessions:
+        delivered === null
+          ? []
+          : [{ id: 'okt', teams: [1, 2].map((teamNumber) => ({ teamNumber, submittedAt: teamNumber <= delivered ? '2026-12-26T10:00:00Z' : null, slots: null })) }],
+    },
+  });
 
 async function renderScreen(over: Record<string, unknown> = {}, focused = true) {
   const params = { cupId: 'cup-1', sessionId: 'okt', format: 'foursomes_matchplay', slotCount: 2, delivered: 2, ...over };
@@ -32,6 +49,7 @@ async function renderScreen(over: Record<string, unknown> = {}, focused = true) 
 
 beforeEach(() => {
   jest.clearAllMocks();
+  server(2);
 });
 
 describe('CupDeleteSession', () => {
@@ -45,8 +63,9 @@ describe('CupDeleteSession', () => {
     [0, 'Ingen lag har levert ennå.'],
     [1, 'Ett lag har levert. Uttaket blir borte.'],
     [2, 'Begge lag har levert. Uttakene blir borte.'],
-  ])('%s lag har levert: det står', async (delivered, text) => {
-    await renderScreen({ delivered });
+  ])('%s lag har levert, sier serveren: det står, selv om tavla sa noe annet', async (delivered, text) => {
+    server(delivered);
+    await renderScreen({ delivered: delivered === 0 ? 2 : 0 });
     expect(screen.getByTestId('cup-delete-session-delivered')).toHaveTextContent(text);
   });
 
@@ -97,6 +116,51 @@ describe('CupDeleteSession', () => {
     expect(navigation.popTo).not.toHaveBeenCalled();
     // Økta er borte: knappen låses opp ikke igjen for noe som ikke finnes.
     expect(screen.getByTestId('cup-delete-session-submit')).toBeDisabled();
+  });
+
+  it('knappen venter på serverens svar', async () => {
+    let answer: (value: unknown) => void = () => {};
+    (fetchCupLineup as jest.Mock).mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    await renderScreen();
+    expect(screen.getByTestId('cup-delete-session-submit')).toBeDisabled();
+    await act(async () => answer({ ok: false, reason: 'network' }));
+    // Uten svar står tallet fra tavla, og trykket spør igjen.
+    expect(screen.getByTestId('cup-delete-session-submit')).toBeEnabled();
+  });
+
+  it('et lag leverer i det du trykker: det nye tallet står, og ingenting slettes før neste trykk', async () => {
+    server(0);
+    await renderScreen({ delivered: 0 });
+    server(1);
+    await fireEvent.press(screen.getByTestId('cup-delete-session-submit'));
+    expect(deleteCupLineupSession).not.toHaveBeenCalled();
+    expect(screen.getByTestId('cup-delete-session-delivered')).toHaveTextContent('Ett lag har levert. Uttaket blir borte.');
+    await fireEvent.press(screen.getByTestId('cup-delete-session-submit'));
+    expect(deleteCupLineupSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('appen våkner: tallet hentes på nytt', async () => {
+    server(0);
+    await renderScreen({ delivered: 0 });
+    server(1);
+    await act(async () => fireForeground());
+    expect(screen.getByTestId('cup-delete-session-delivered')).toHaveTextContent('Ett lag har levert. Uttaket blir borte.');
+  });
+
+  it('feiler lesingen ved trykket, slettes ingenting', async () => {
+    const navigation = await renderScreen();
+    (fetchCupLineup as jest.Mock).mockResolvedValue({ ok: false, reason: 'network' });
+    await fireEvent.press(screen.getByTestId('cup-delete-session-submit'));
+    expect(screen.getByTestId('cup-delete-session-error')).toHaveTextContent(/Sjekk nettet/);
+    expect(deleteCupLineupSession).not.toHaveBeenCalled();
+    expect(navigation.popTo).not.toHaveBeenCalled();
+  });
+
+  it('økta er alt borte: slettingen er det du ville, så den går', async () => {
+    server(null);
+    const navigation = await renderScreen();
+    await fireEvent.press(screen.getByTestId('cup-delete-session-submit'));
+    expect(navigation.popTo).toHaveBeenCalledWith('CupLineup', { cupId: 'cup-1' });
   });
 
   it('«Avbryt» går tilbake uten kall', async () => {

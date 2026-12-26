@@ -1,13 +1,16 @@
 // #2752: bekreftelsen før en økt i uttaket slettes. Destruktive flyter har egen skjerm, og
 // knappen sto rett under «Prøv igjen» (eierens svar 02.11). Er økta avdekket imens, sier
 // serveren nei. En økt som alt er borte, er det du ville.
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
+import type { AppCupLineupSession } from '../../../../lib/cup/appCupLineupView';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { deleteCupLineupSession } from '../data/cupSetup';
+import { deleteCupLineupSession, fetchCupLineup } from '../data/cupSetup';
 import { backTo } from '../lib/backTo';
+import { useLatestLoad } from '../lib/useLatestLoad';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
+import { useOnReturn } from '../lib/useOnReturn';
 import { DELETE_TEXT, SESSION_DELETE_TEXT } from '../lib/cupDeleteCopy';
 import { FORMAT_LABELS } from '../lib/cupGenerateCopy';
 import { LINEUP_TEXT, lineupFailureText } from '../lib/cupLineupCopy';
@@ -21,6 +24,10 @@ const DELIVERED_TEXT = [
   SESSION_DELETE_TEXT.deliveredBoth,
 ] as const;
 
+/** Hvor mange lag som har levert uttaket i økta. */
+export const deliveredTeams = (session: AppCupLineupSession) =>
+  session.teams.filter((team) => team.submittedAt !== null).length as 0 | 1 | 2;
+
 export function CupDeleteSession({ route, navigation }: ScreenProps<'CupDeleteSession'>) {
   const { colors, ui } = useTheme();
   const insets = useSafeAreaInsets();
@@ -30,6 +37,27 @@ export function CupDeleteSession({ route, navigation }: ScreenProps<'CupDeleteSe
   const sending = useRef(false);
   const leaveWhenFocused = useLeaveWhenFocused(navigation);
 
+  // Tallet fra tavla kan være gammelt, så serveren svarer før knappen virker. Er økta alt
+  // borte, står tallet: slettingen er da det du ville.
+  const [count, setCount] = useState(delivered);
+  const [answered, setAnswered] = useState(false);
+  const read = useCallback(async () => {
+    const result = await fetchCupLineup(cupId);
+    if (!result.ok) return result;
+    const session = result.view.sessions.find((one) => one.id === sessionId);
+    return { ok: true as const, count: session ? deliveredTeams(session) : null };
+  }, [cupId, sessionId]);
+  const latest = useLatestLoad();
+  const load = useCallback(async () => {
+    if (sending.current) return;
+    const token = latest.begin();
+    const now = await read();
+    if (!latest.isCurrent(token)) return;
+    if (now.ok && now.count !== null) setCount(now.count);
+    setAnswered(true);
+  }, [latest, read]);
+  useOnReturn(load);
+
   const leave = () => backTo(navigation, 'CupLineup', { cupId });
 
   const submit = async () => {
@@ -37,6 +65,17 @@ export function CupDeleteSession({ route, navigation }: ScreenProps<'CupDeleteSe
     sending.current = true;
     setBusy(true);
     setError(null);
+    // Et eldre svar skal ikke bytte tallet mens du svarer på det.
+    latest.begin();
+    const now = await read();
+    const changed = now.ok && now.count !== null && now.count !== count;
+    if (!now.ok || changed) {
+      if (now.ok) setCount(now.count ?? count);
+      else setError(lineupFailureText(now.reason));
+      sending.current = false;
+      setBusy(false);
+      return;
+    }
     const result = await deleteCupLineupSession(cupId, sessionId);
     sending.current = false;
     if (result.ok) {
@@ -62,7 +101,7 @@ export function CupDeleteSession({ route, navigation }: ScreenProps<'CupDeleteSe
       </Text>
       <View style={[styles.box, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text style={[styles.small, { color: colors.text }]} testID="cup-delete-session-delivered">
-          {DELIVERED_TEXT[delivered]}
+          {DELIVERED_TEXT[count]}
         </Text>
         <Text style={[styles.small, { color: colors.text }]}>{SESSION_DELETE_TEXT.noMatches}</Text>
         <Text style={[styles.small, { color: colors.muted }]}>{DELETE_TEXT.irreversibleNote}</Text>
@@ -77,9 +116,9 @@ export function CupDeleteSession({ route, navigation }: ScreenProps<'CupDeleteSe
       <View style={styles.actions}>
         <Tap
           accessibilityRole="button"
-          accessibilityState={{ disabled: busy }}
-          disabled={busy}
-          style={[ui.button, { backgroundColor: colors.danger }]}
+          accessibilityState={{ disabled: busy || !answered }}
+          disabled={busy || !answered}
+          style={[ui.button, { backgroundColor: colors.danger }, answered ? null : styles.waiting]}
           onPress={() => void submit()}
           testID="cup-delete-session-submit"
         >
@@ -107,4 +146,5 @@ const styles = StyleSheet.create({
   small: { ...interLine(13, 18, { multiline: true }), fontFamily: FONTS.sans },
   error: { ...interLine(13, 18, { multiline: true }), fontFamily: FONTS.sans, marginTop: 4 },
   actions: { paddingTop: 14, gap: 8 },
+  waiting: { opacity: 0.6 },
 });
