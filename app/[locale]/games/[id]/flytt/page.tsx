@@ -124,6 +124,8 @@ export default async function MoveGamePage({
           </div>
         )}
         <MoveGameForm
+          // A moved round starts the form over: Next keeps the old page alive, hidden.
+          key={teeOffIso}
           action={moveGameAction.bind(null, id)}
           gameName={title}
           teeOffIso={teeOffIso}
