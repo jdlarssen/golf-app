@@ -47,11 +47,11 @@ Endrer en PR en fil i `lib/scoring/`, kan evaluatoren kjøre [mutator](https://g
 
 1. Finn testfilene som importerer fila: `grep -rl "/<modul>'" lib/scoring --include='*.test.ts'`.
 2. Nulltest: sett inn én mutant for hånd (for eksempel `+` → `-`), se testene bli røde, og tilbakestill.
-3. Kjør `env -i HOME="<tom mappe>" PATH="$PATH" <mutator>/mutator --no-coverage --mutate-all --max-workers 6 --test-command "npx vitest run --environment node --exclude 'target/**' <testfilene>" lib/scoring/<fil>.ts`.
+3. Kjør `env -i HOME="<tom mappe>" PATH="$PATH" <mutator>/mutator --no-coverage --mutate-all --max-workers 6 --test-command "npx vitest run <testfilene>" lib/scoring/<fil>.ts`.
 4. Merk hver overlevende som hull i testene, likeverdig kode eller død kode. Et lite hull tettes i PR-en: rød med mutanten, grønn uten.
 
 **Blindsone (#3064):** mutator kopierer bare moduler som importerer fila med relativ sti inn i arbeidsmappene. `vitest.config.ts` blir en symlenke, så `@/`-importer laster den urørte fila. En test som når fila gjennom en `@/`-import et sted i kjeden, ser derfor ikke mutanten, og mutanten står som overlevd; det samme gjelder en testfil grepet ikke fant. Legg ikke slike testfiler i mutator-kommandoen; da kan verktøyet også melde falske drap.
-Sett derfor hver overlevende inn for hånd før den sorteres, og kjør hele `lib/scoring` pluss nettets testfiler utenfor mappa som importerer fra poengmotoren (uten `--environment node`). Dreper en test mutanten da, er klassen «dekket», og raden navngir testen. Bare en mutant som overlever også da, er et hull eller likeverdig.
+Sett derfor hver overlevende inn for hånd før den sorteres, og kjør hele `lib/scoring` pluss nettets testfiler utenfor mappa som importerer fra poengmotoren. Dreper en test mutanten da, er klassen «dekket», og raden navngir testen. Bare en mutant som overlever også da, er et hull eller likeverdig.
 
 Pris målt 03.12.2026 med seks arbeidere: 9–31 s per fil i handicap-kjeden (3–51 steder), om lag 20 s for en fil med 50 steder. Bruk aldri hele `lib/scoring` som testkommando (4 s per mutant). Slett `target/` og `.metrics/` etterpå.
 

@@ -1,4 +1,3 @@
-import '@testing-library/jest-dom/vitest';
 import { vi } from 'vitest';
 import { createTranslator } from 'use-intl/core';
 import noMessages from './messages/no.json';
