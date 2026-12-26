@@ -38,12 +38,12 @@ import { discardUnsent, drainQueue } from '../../data/syncWorker';
 import {
   SYNC_BANNER_TEXT,
   abandonedText,
+  lostCardLine,
   lostCardTexts,
   quarantineHolesText,
   quarantineOtherGameText,
   refusedPlayerText,
   replacedText,
-  teamDeliveredText,
 } from '../../lib/syncBannerCopy';
 import { FONTS, TAP, useTheme } from '../../theme';
 
@@ -299,12 +299,20 @@ export function SyncBanner({
           </View>
         </View>
       )}
-      {conflictGroups.map((group) => group.reason === 'locked' ? (
+      {conflictGroups.map((group) => group.reason !== 'replaced' ? (
         <View key={`${group.gameId}:${group.reason}`} style={[styles.box, tone]} testID="lost-strokes">
-          {group.gameId === gameId ? (
+          {group.gameId !== gameId ? (
+            <Text style={[styles.message, { color: colors.danger }]}>{quarantineOtherGameText(group.ids.length)}</Text>
+          ) : group.reason === 'locked' ? (
             <LostCards records={group.records} people={people} />
           ) : (
-            <Text style={[styles.message, { color: colors.danger }]}>{quarantineOtherGameText(group.ids.length)}</Text>
+            // Uten navn: raden er én spillers, og kortet er lagets.
+            group.records.map((record) => (
+              <Text key={record.id} style={[styles.lostLine, { color: colors.text }]}>{lostCardLine(record)}</Text>
+            ))
+          )}
+          {group.reason === 'team-delivered' && (
+            <Text style={[styles.refusedHint, { color: colors.muted }]}>{SYNC_BANNER_TEXT.conflictTeamDeliveredHint}</Text>
           )}
           <View style={styles.actions}>
             <Tap
@@ -324,11 +332,7 @@ export function SyncBanner({
           testID="conflict-notice"
         >
           <Text style={[styles.message, styles.flex, { color: colors.text }]}>
-            {group.reason === 'replaced'
-              ? group.records.map((record) => replacedText(record, people)).join('\n')
-              : group.gameId === gameId
-              ? teamDeliveredText(group.holes)
-              : `${quarantineOtherGameText(group.ids.length)} ${SYNC_BANNER_TEXT.conflictTeamDeliveredHint}`}
+            {group.records.map((record) => replacedText(record, people)).join('\n')}
           </Text>
           <Tap
             accessibilityRole="button"

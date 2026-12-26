@@ -7968,7 +7968,6 @@
     "lostWithdrawn": "{name} is withdrawn from the round, so the change was not saved.",
     "lostUnknownName": "The player",
     "quarantineDismissOffline": "We can't reach Tørny right now. Try again when you are online.",
-    "conflictNoticeTeamDelivered": "{count, plural, one {Hole} other {Holes}} {holes}: the team has submitted, so the change was not saved. If you have a card of your own that is not submitted, you still need to submit it.",
     "conflictTeamDeliveredHint": "The team has submitted, so the change was not saved. If you have a card of your own that is not submitted, you still need to submit it.",
     "conflictDismiss": "OK",
     "errorNetwork": "Lost the network connection",

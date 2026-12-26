@@ -268,16 +268,22 @@ describe('SyncBanner', () => {
     resolvedAt: '2026-12-26T10:00:00.000Z', forOwnScore: false, locked: 'closed', ...over,
   });
 
+  /** Spørsmålet ved «Fjern varselet», og svaret ja. */
+  const answerDismiss = () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    return {
+      confirm: () => (alert.mock.calls[0]![2]!.find((b) => b.style === 'destructive')!.onPress as () => void)(),
+      restore: () => alert.mockRestore(),
+    };
+  };
+
   it('kortet var låst: en liste per kort med begge tallene, og «Fjern varselet» spør først', async () => {
     mockState.conflicts = [
       notice(14, { localStrokes: 5, serverStrokes: null }),
       notice(5, {}),
       notice(7, { userId: ME, forOwnScore: true, localStrokes: null, serverStrokes: 5 }),
     ];
-    let confirm: (() => void) | undefined;
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => {
-      confirm = buttons?.find((b) => b.style === 'destructive')?.onPress as () => void;
-    });
+    const answer = answerDismiss();
     await render(<SyncBanner gameId={GAME} viewerId={ME} people={PEOPLE} />);
 
     expect(await screen.findByText('Kom ikke med på kortet til Ola')).toBeTruthy();
@@ -289,10 +295,10 @@ describe('SyncBanner', () => {
 
     await fireEvent.press(screen.getByTestId('lost-dismiss'));
     expect(deleteConflict).not.toHaveBeenCalled();
-    confirm!();
+    answer.confirm();
     await waitFor(() => expect(screen.queryByTestId('sync-banner')).toBeNull());
     expect(deleteConflict.mock.calls.map((call) => call[1])).toEqual(['k5', 'k7', 'k14']);
-    alert.mockRestore();
+    answer.restore();
   });
 
   it('et låst kort i en annen runde: bare antallet', async () => {
@@ -302,18 +308,22 @@ describe('SyncBanner', () => {
     expect(screen.queryByText(/hull 5/i)).toBeNull();
   });
 
-  it('flere hull med samme grunn er én melding, og OK fjerner alle (#3174)', async () => {
-    const late = (holeNumber: number): ConflictRecord => ({
-      id: `k${holeNumber}`, gameId: GAME, userId: ME, holeNumber, localStrokes: 5, serverStrokes: null,
-      resolvedAt: '2026-12-25T10:00:00.000Z', forOwnScore: true, teamDelivered: true,
-    });
-    mockState.conflicts = [late(10), late(7)];
-
+  it('laget har levert: hullene med begge tallene i én melding, og «Fjern varselet» spør først (#3174)', async () => {
+    const team = { userId: ME, forOwnScore: true, locked: undefined, teamDelivered: true };
+    mockState.conflicts = [notice(10, { ...team, serverStrokes: null }), notice(7, team)];
+    const answer = answerDismiss();
     await render(<SyncBanner gameId={GAME} viewerId={ME} people={PEOPLE} />);
 
-    await waitFor(() => expect(screen.getByText(/^Hull 7 og 10: Laget har levert/)).toBeTruthy());
-    await fireEvent.press(screen.getByTestId('conflict-dismiss'));
-    expect(deleteConflict.mock.calls.map((call) => call[1])).toEqual(['k7', 'k10']);
+    expect(await screen.findByText('Hull 7: du førte 6. Kortet har 4.')).toBeTruthy();
+    expect(screen.getByText('Hull 10: du førte 6. Kortet er tomt der.')).toBeTruthy();
+    expect(screen.getByText('Laget har levert, så endringen kom ikke med. Har du et eget kort som ikke er levert, må du fortsatt levere det.')).toBeTruthy();
+    expect(screen.queryByText(/^Kom ikke med på kortet/)).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('lost-dismiss'));
+    expect(deleteConflict).not.toHaveBeenCalled();
+    answer.confirm();
+    await waitFor(() => expect(deleteConflict.mock.calls.map((call) => call[1])).toEqual(['k7', 'k10']));
+    answer.restore();
   });
 
   it.each([true, false])('et slag fra en annen runde som kom etter at laget leverte, varsles også her (#3174), egen rad: %s', async (forOwnScore) => {
@@ -325,14 +335,12 @@ describe('SyncBanner', () => {
 
     await render(<SyncBanner gameId={GAME} viewerId={ME} people={PEOPLE} />);
 
-    await waitFor(() =>
-      expect(
-        screen.getByText(
-          'Ett slag fra en annen runde ble ikke lagret. Laget har levert, så endringen kom ikke med. Har du et eget kort som ikke er levert, må du fortsatt levere det.',
-        ),
-      ).toBeTruthy(),
-    );
-    await fireEvent.press(screen.getByTestId('conflict-dismiss'));
-    expect(deleteConflict.mock.calls.map((call) => call[1])).toEqual(['k7']);
+    expect(await screen.findByText('Ett slag fra en annen runde ble ikke lagret.')).toBeTruthy();
+    expect(screen.getByText('Laget har levert, så endringen kom ikke med. Har du et eget kort som ikke er levert, må du fortsatt levere det.')).toBeTruthy();
+    const answer = answerDismiss();
+    await fireEvent.press(screen.getByTestId('lost-dismiss'));
+    answer.confirm();
+    await waitFor(() => expect(deleteConflict.mock.calls.map((call) => call[1])).toEqual(['k7']));
+    answer.restore();
   });
 });
