@@ -2665,6 +2665,8 @@ describe('updateScheduledAction — holes (#3198)', () => {
         error: null,
       }, // games.select
       { data: [], error: null }, // prior roster
+      // #3174: a cup match is asked whether other matches read its strokes.
+      ...(tournamentId ? [{ data: [], error: null }] : []),
       { data: { id: 'game-1' }, error: null }, // games.update
       { data: Array.from({ length: 4 }, (_, i) => ({ user_id: `u${i}` })), error: null }, // insert
     ]);
