@@ -2,6 +2,7 @@ import 'server-only';
 import { getRoleContext } from '@/lib/admin/auth';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { joinTeeGenders } from '@/lib/games/joinTeeGenders';
+import { isMiniCupRosterLocked } from '@/lib/games/miniCupGuard';
 import { isGuestRequest } from '@/lib/games/broughtGuests';
 import { REJECTION_REASON_MAX } from '@/lib/games/registration';
 // #2061: the cascades read both statuses; the inbox groups by the same pair.
@@ -204,12 +205,14 @@ async function revertDecision(
   ids: string[],
   from: 'approved' | 'rejected',
   logPrefix: string,
+  /** The round started meanwhile: closed as the start closes the ones that wait. */
+  started = false,
 ): Promise<void> {
   const { data, error } = await getAdminClient()
     .from('game_registration_requests')
     .update({
-      status: 'pending',
-      decided_at: null,
+      status: started ? 'rejected' : 'pending',
+      decided_at: started ? new Date().toISOString() : null,
       decided_by_user_id: null,
       ...(from === 'rejected' ? { rejection_reason: null } : {}),
     })
@@ -388,8 +391,9 @@ export async function approveRegistrationCore(
     .returns<{ user_id: string }[]>();
   if (insertError) {
     console.error('[approveRequest] game_players insert failed', insertError);
-    await revertDecision([...updatedIds], 'approved', 'approveRequest');
-    return fail('db_players', ctx);
+    const started = isMiniCupRosterLocked(insertError);
+    await revertDecision([...updatedIds], 'approved', 'approveRequest', started);
+    return fail(started ? 'game_locked' : 'db_players', ctx);
   }
   const insertedUserIds = (insertedPlayers ?? []).map((r) => r.user_id);
   const placedUserIds = new Set(insertedUserIds);
