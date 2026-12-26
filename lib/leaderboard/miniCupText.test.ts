@@ -9,6 +9,7 @@ import {
   miniCupFinalLine,
   miniCupHoleLine,
   miniCupHomeLine,
+  miniCupOpenFinalsLine,
   miniCupResultSections,
   miniCupSeatLine,
   spokenText,
@@ -410,5 +411,23 @@ describe('spokenText', () => {
   it('has a comma where the screen has a middle dot', () => {
     expect(spokenText('Møter deg · får 1 slag')).toBe('Møter deg, får 1 slag');
     expect(spokenText('Finaler · hull 10–18')).toBe('Finaler, hull 10–18');
+  });
+});
+
+// Finishing before both finals are played leaves them open, and nobody says so.
+describe('miniCupOpenFinalsLine: what the organiser is told before finishing', () => {
+  const s = { a: Array.from({ length: 5 }, (_, i) => i + 1), e: Array.from({ length: 5 }, (_, i) => i + 1) };
+  it.each([
+    ['both finals are won', {}, null],
+    ['the final lacks the last hole', { skip: [['s', 18]] }, 'Finalen har ingen vinner ennå. Avslutter du nå, står den uten vinner.'],
+    ['the bronze final lacks the last hole', { skip: [['a', 18]] }, 'Bronsefinalen har ingen vinner ennå. Avslutter du nå, står den uten vinner.'],
+    ['both stopped', { through: 12 }, 'Finalen og bronsefinalen har ingen vinner ennå. Avslutter du nå, står de uten vinner.'],
+    ['the semifinals are not decided', { through: 2 }, 'Finalen og bronsefinalen har ingen vinner ennå. Avslutter du nå, står de uten vinner.'],
+  ] as [string, Parameters<typeof round>[0], string | null][])('%s', (_name, opts, line) => {
+    expect(miniCupOpenFinalsLine(round({ lost: s, ...opts }), t)).toBe(line);
+  });
+
+  it('says nothing about a setup it does not know', () => {
+    expect(miniCupOpenFinalsLine({ ...round({}), matches: [] }, t)).toBeNull();
   });
 });
