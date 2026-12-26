@@ -19,7 +19,7 @@
 # rødt før pushen i det hele tatt forlater maskinen; main-protection krever
 # deretter grønn verify + e2e + scan før merge.
 #
-# Bevisst UTELATT: e2e (trenger live-env + er treg — kjøres kun i CI via RUN_E2E).
+# Bevisst UTELATT: e2e (trenger live-env + er treg — kjøres kun i CI).
 #
 # Nød-utvei finnes (git push --no-verify), men CLAUDE.md forbyr den. Den hører
 # til ekte nødssituasjoner, ikke til å slippe unna en rød gate.
