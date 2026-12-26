@@ -146,6 +146,12 @@ export async function sendCode(formData: FormData) {
 // pending invitation rows for this email as accepted (replaces the
 // side-effect that lived in /auth/callback), and redirect to next
 // destination.
+function verifyErrorCode(error: { message?: string; code?: string }): string {
+  // Supabase's limit per IP: the code was never checked, so it is not wrong.
+  if (error.code === 'over_request_rate_limit') return 'rate_limited';
+  return error.message?.toLowerCase().includes('expired') ? 'code_expired' : 'code_invalid';
+}
+
 export async function verifyCode(formData: FormData) {
   const email = String(formData.get('email') ?? '').trim().toLowerCase();
   const token = String(formData.get('token') ?? '').trim();
@@ -182,9 +188,7 @@ export async function verifyCode(formData: FormData) {
   });
 
   if (error) {
-    const msg = error.message?.toLowerCase() ?? '';
-    const code = msg.includes('expired') ? 'code_expired' : 'code_invalid';
-    loginErrorRedirect(code, errorCtx);
+    loginErrorRedirect(verifyErrorCode(error), errorCtx);
   }
 
   // i18n: persist the cookie-resolved locale to users.locale when it is NULL.

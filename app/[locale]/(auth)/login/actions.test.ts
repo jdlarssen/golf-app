@@ -591,6 +591,7 @@ describe('sendCode — rate-limit', () => {
     expect(consumeLoginRateLimitMock).toHaveBeenCalledWith({
       email: 'spammer@example.com',
       ip: '1.2.3.4',
+      ipMax: 200,
     });
   });
 });
@@ -716,8 +717,15 @@ describe('error redirects keep the login context (#1345)', () => {
     );
   });
 
-  it('verifyCode: a wrong code keeps step, email, next and invite', async () => {
-    verifyOtpMock.mockResolvedValue({ error: { message: 'Invalid token' } });
+  it.each([
+    ['a wrong code', { message: 'Invalid token' }, 'code_invalid'],
+    [
+      'the limit for the network',
+      { message: 'Request rate limit reached', code: 'over_request_rate_limit' },
+      'rate_limited',
+    ],
+  ])('verifyCode: %s keeps step, email, next and invite', async (_name, error, code) => {
+    verifyOtpMock.mockResolvedValue({ error });
 
     const { verifyCode } = await import('./actions');
 
@@ -733,7 +741,7 @@ describe('error redirects keep the login context (#1345)', () => {
     ).rejects.toBeInstanceOf(RedirectError);
 
     expect(lastRedirect()).toBe(
-      `/login?step=verify&email=kompis%40example.com&error=code_invalid&next=%2Fsignup%2Fabc12345&invite=${INVITE}`,
+      `/login?step=verify&email=kompis%40example.com&error=${code}&next=%2Fsignup%2Fabc12345&invite=${INVITE}`,
     );
   });
 
