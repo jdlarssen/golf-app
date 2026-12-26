@@ -19,6 +19,8 @@ let saved = new Map<string, StrokeEntry>();
 let locked = false;
 /** Holes somebody emptied on another phone, later than any stroke here. */
 let emptied: number[] = [];
+/** Holds back the next answer with the card, as a slow network does. */
+let slow: Promise<void> | null = null;
 /** The round the organiser saved last. With `teamBall`, hole 1 is one ball for Even and Selma. */
 let round = { id: 'card-1', teamBall: false };
 let calls: { path: string; authorization: string | null; ok: boolean }[] = [];
@@ -54,7 +56,7 @@ const server = vi.fn((path: string, init: RequestInit) => {
   calls.push({ path, authorization: new Headers(init.headers).get('authorization'), ok: online });
   if (!online) return Promise.reject(new TypeError('Failed to fetch'));
   if (state === 'link_off') return json(link(), 404);
-  if (path === '/api/foring') return json(link());
+  if (path === '/api/foring') return slow ? slow.then(() => json(link())) : json(link());
   const body = JSON.parse(String(init.body)) as { strokes?: StrokeEntry[]; playerIds?: string[] };
   if (path === '/api/foring/lever') return json({ delivered: body.playerIds, link: link() });
   const outcomes = body.strokes!.map((entry) => {
@@ -70,6 +72,7 @@ beforeEach(() => {
   online = true;
   locked = false;
   emptied = [];
+  slow = null;
   round = { id: 'card-1', teamBall: false };
   state = 'active';
   saved = new Map();
@@ -428,4 +431,19 @@ it('sends the key in the header and never in the address', async () => {
   await client.deliver(['even']);
   expect(new Set(calls.map((call) => call.authorization))).toEqual(new Set([`Bearer ${KEY}`]));
   expect(calls.filter((call) => call.path.includes(KEY))).toEqual([]);
+});
+
+it('shows a refused stroke at once, also when another round of the sync waits', async () => {
+  const client = createLinkClient(KEY);
+  await client.sync();
+  client.enter('even', 1, 5);
+  locked = true;
+  let release = () => {};
+  slow = new Promise((resolve) => (release = resolve));
+  const syncing = client.sync();
+  void client.sync();
+  await vi.waitFor(() => expect(calls.at(-1)!.path).toBe('/api/foring'));
+  await vi.waitFor(() => expect(client.getSnapshot().stored).toMatchObject({ notSaved: 1 }));
+  release();
+  await syncing;
 });
