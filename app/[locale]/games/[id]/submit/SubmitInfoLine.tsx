@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { flightIsGroup, playsWithoutTeam } from '@/lib/games/teamScope';
-import { isStablefordFamily, type GameMode } from '@/lib/scoring/modes/types';
+import { isStablefordFamily } from '@/lib/scoring/modes/types';
 
 /**
  * «Lag 1 · Flight 2 · CH 18» above the scorecard: each part only when the player
@@ -13,7 +13,7 @@ export function SubmitInfoLine({
   flightNumber,
   handicap,
 }: {
-  game: { game_mode: GameMode; mode_config: unknown; is_round_card?: boolean };
+  game: Parameters<typeof flightIsGroup>[0];
   teamNumber: number | null;
   flightNumber: number | null;
   handicap: string;
