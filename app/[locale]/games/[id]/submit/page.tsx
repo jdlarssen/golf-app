@@ -17,6 +17,7 @@ import { Banner } from '@/components/ui/Banner';
 import { Kicker } from '@/components/ui/Kicker';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { submitScorecard } from './actions';
+import { emptyHoleCanLeaveMatchOpen } from '@/lib/games/emptyHoleInMatch';
 import { SubmitForm } from './SubmitForm';
 import { markerNote } from './markerNote';
 import { ParAsideInline } from '../_components/ParAsideInline';
@@ -316,6 +317,11 @@ export default async function SubmitPage({
             meTeeGender={me.tee_gender}
             holeRange={holeRangeForGame(game)}
             tournamentId={game.tournament_id}
+            matchCard={emptyHoleCanLeaveMatchOpen({
+              tournamentId: game.tournament_id,
+              isRoundCard: game.is_round_card,
+              gameMode: game.game_mode,
+            })}
             submitAction={submitAction}
             flightCards={flightCards}
             teamIds={teamIds}
@@ -341,6 +347,7 @@ async function ReviewBody({
   meTeeGender,
   holeRange,
   tournamentId,
+  matchCard,
   submitAction,
   flightCards,
   teamIds,
@@ -363,6 +370,8 @@ async function ReviewBody({
   /** #1466: non-null on cup matches — drives the "whole round" delivery notice
    *  when this is a back9 host with an undelivered front9 sibling. */
   tournamentId: string | null;
+  /** #3174: an empty hole can leave a match without a winner. */
+  matchCard: boolean;
   submitAction: (formData: FormData) => void | Promise<void>;
   /** #2200: the flightmates' cards this delivery also covers. */
   flightCards: readonly FlightDeliveryCard[];
@@ -496,6 +505,7 @@ async function ReviewBody({
 
   const playedHoles = rows.filter((r) => r.strokes != null);
   const missingHoles = rows.length - playedHoles.length;
+  const matchNote = matchCard ? t('emptyHoleInMatch') : undefined;
   const totalBrutto = playedHoles.reduce(
     (sum, r) => sum + (r.strokes ?? 0),
     0,
@@ -514,6 +524,7 @@ async function ReviewBody({
     <SubmitForm
       submitAction={submitAction}
       missingHoles={missingHoles}
+      matchNote={matchNote}
       // #1370/#1466: the sync block covers every game this delivery
       // freezes — this round, and the front9 sibling when it exists.
       blockingGameIds={[
@@ -610,7 +621,7 @@ async function ReviewBody({
 
       {missingHoles > 0 && (
         <Banner tone="info">
-          {t('missingHolesBanner', { count: missingHoles })}
+          {t('missingHolesBanner', { count: missingHoles })} {matchNote}
         </Banner>
       )}
 
