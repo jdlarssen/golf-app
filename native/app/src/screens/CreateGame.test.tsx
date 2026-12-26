@@ -47,6 +47,19 @@ jest.mock('../data/recentCourses', () => ({
   ...jest.requireActual('../data/recentCourses'),
   fetchRecentCourses: jest.fn(async () => []),
 }));
+// Et trykk i testen kommer med en gang. Låsen mot dobbelttrykk er derfor av, unntatt i
+// testen som handler om den.
+const mockFastTaps = { on: false };
+jest.mock('../lib/pageLock', () => {
+  const { useMemo } = require('react') as typeof import('react');
+  const actual = jest.requireActual<typeof import('../lib/pageLock')>('../lib/pageLock');
+  return {
+    usePageLock: () => {
+      const lock = actual.usePageLock();
+      return useMemo(() => ({ opened: lock.opened, isNew: () => mockFastTaps.on && lock.isNew() }), [lock]);
+    },
+  };
+});
 // #2746: sperra som gjør pila, sveipet og Android-tilbake til ett steg tilbake.
 // Testen holder på det siste skjermen meldte, og trykker «tilbake» ved å kalle
 // tilbakekallet slik navigatoren gjør når skjermen er i ferd med å fjernes.
@@ -1512,6 +1525,33 @@ describe('CreateGame: «Minn gjengen på runden» (#2450)', () => {
     expect(screen.getByTestId('create-evening-reminder-preview')).toHaveTextContent(
       'TTørnyfre. kl. 20:00I morgen: Texas scramble09:00 på Losby Golfklubb. Gul tee, og du går ut i flight 1 med Ada, Ola og Per.',
     );
+  });
+});
+
+describe('CreateGame: dobbelttrykk på «Neste: Klar?»', () => {
+  afterEach(() => {
+    mockFastTaps.on = false;
+    jest.restoreAllMocks();
+    publishGameMock.mockClear();
+  });
+
+  it('publiserer ikke og endrer ingenting på «Klar?» de første 300 ms', async () => {
+    publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g-1' });
+    let now = Date.now();
+    jest.spyOn(Date, 'now').mockImplementation(() => now);
+    mockFastTaps.on = true;
+    await renderWizard();
+    await goToReady('stableford');
+
+    now += 299;
+    await fireEvent.press(screen.getByTestId('create-publish'));
+    await fireEvent.press(screen.getByTestId('ready-row-players'));
+    expect(publishGameMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId('create-publish')).toBeTruthy();
+
+    now += 1;
+    await fireEvent.press(screen.getByTestId('create-publish'));
+    expect(publishGameMock).toHaveBeenCalledTimes(1);
   });
 });
 
