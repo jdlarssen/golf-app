@@ -7987,6 +7987,7 @@
     "quarantineHoles": "{count, plural, one {Hole {holes} was not saved.} other {Holes {holes} were not saved.}}",
     "quarantineOtherGame": "{count, plural, one {One stroke from another round was not saved.} other {# strokes from another round were not saved.}}",
     "quarantineGlobalGame": "{count, plural, one {One stroke was not saved.} other {# strokes were not saved.}}",
+    "lostGlobalGame": "{count, plural, one {One stroke was not kept.} other {# strokes were not kept.}}",
     "quarantineOpenHole": "Open hole {holeNumber}",
     "quarantineOpenGame": "Open the round",
     "quarantineRecoveryHint": "Re-enter the stroke while the round is still active and the app will try to send it again.",

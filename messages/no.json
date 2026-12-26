@@ -7987,6 +7987,7 @@
     "quarantineHoles": "Hull {holes} ble ikke lagret.",
     "quarantineOtherGame": "{count, plural, one {Ett slag fra en annen runde ble ikke lagret.} other {# slag fra en annen runde ble ikke lagret.}}",
     "quarantineGlobalGame": "{count, plural, one {Ett slag ble ikke lagret.} other {# slag ble ikke lagret.}}",
+    "lostGlobalGame": "{count, plural, one {Ett slag kom ikke med.} other {# slag kom ikke med.}}",
     "quarantineOpenHole": "Åpne hull {holeNumber}",
     "quarantineOpenGame": "Åpne runden",
     "quarantineRecoveryHint": "Tast slaget på nytt mens runden er i gang, så prøver appen å sende det igjen.",
