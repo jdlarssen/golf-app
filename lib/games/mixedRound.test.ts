@@ -154,6 +154,13 @@ describe('buildMixedRoundConfig', () => {
     expect(buildMixedRoundConfig({ parts })).toStrictEqual(STORED);
   });
 
+  it('gives the default for an allowance that is there without a value', () => {
+    const own = buildMixedRoundConfig({ parts, allowance: { best_ball: undefined, own: 95 } });
+    expect(own.allowance).toStrictEqual({ best_ball: 90, own: 95 });
+    const bestBall = buildMixedRoundConfig({ parts, allowance: { best_ball: 0, own: undefined } });
+    expect(bestBall.allowance).toStrictEqual({ best_ball: 0, own: 100 });
+  });
+
   it('keeps every choice', () => {
     expect(
       buildMixedRoundConfig({
