@@ -47,20 +47,18 @@ export async function notifyPlayersGameFinished(
   game: { id: string; name: string; reportStart?: string | null },
   logPrefix: string,
 ): Promise<Map<string, boolean>> {
-  const results = await Promise.allSettled(
-    players.map((p) =>
-      notify({
-        userId: p.user_id,
-        kind: 'game_finished',
-        payload: {
-          game_id: game.id,
-          game_name: game.name,
-          // #2632: only present when a round report exists, so the payload is
-          // unchanged for rounds without one.
-          ...(typeof game.reportStart === 'string' && { report_start: game.reportStart }),
-        },
-      }).then((r) => ({ userId: p.user_id, sendMail: r.shouldAlsoSendMail })),
-    ),
+  const results = await allSettledInBatches(players, (p) =>
+    notify({
+      userId: p.user_id,
+      kind: 'game_finished',
+      payload: {
+        game_id: game.id,
+        game_name: game.name,
+        // #2632: only present when a round report exists, so the payload is
+        // unchanged for rounds without one.
+        ...(typeof game.reportStart === 'string' && { report_start: game.reportStart }),
+      },
+    }).then((r) => ({ userId: p.user_id, sendMail: r.shouldAlsoSendMail })),
   );
 
   const sendMailByUserId = new Map<string, boolean>();
@@ -134,17 +132,15 @@ export async function notifyPlayersGameStarted(
 
   const { offApp } = partitionByAppPresence(players, lastSeenById);
 
-  const results = await Promise.allSettled(
-    offApp.map((p) =>
-      notify({
-        userId: p.user_id,
-        kind: 'game_started',
-        payload: {
-          game_id: game.id,
-          game_name: game.name,
-        },
-      }),
-    ),
+  const results = await allSettledInBatches(offApp, (p) =>
+    notify({
+      userId: p.user_id,
+      kind: 'game_started',
+      payload: {
+        game_id: game.id,
+        game_name: game.name,
+      },
+    }),
   );
 
   for (const r of results) {

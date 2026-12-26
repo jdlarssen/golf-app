@@ -1,4 +1,5 @@
 import 'server-only';
+import { allSettledInBatches } from '@/lib/async/allSettledInBatches';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { readFriendIds } from '@/lib/friends/getFriendIds';
 import { notify } from '@/lib/notifications/notify';
@@ -73,14 +74,12 @@ export async function notifyFriendsOfAchievements(gameId: string): Promise<numbe
           course_name: courseName,
           moments: scorer.moments.map((m) => ({ kind: m.kind, hole_number: m.holeNumber })),
         };
-        const sends = await Promise.allSettled(
-          recipients.map(({ userId, inLeague }) =>
-            notify({
-              userId,
-              kind: 'friend_achievement',
-              payload: { ...base, league_id: inLeague && league ? league.leagueId : null },
-            }),
-          ),
+        const sends = await allSettledInBatches(recipients, ({ userId, inLeague }) =>
+          notify({
+            userId,
+            kind: 'friend_achievement',
+            payload: { ...base, league_id: inLeague && league ? league.leagueId : null },
+          }),
         );
         let sent = 0;
         for (const r of sends) {

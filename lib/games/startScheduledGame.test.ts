@@ -576,6 +576,36 @@ describe('startScheduledGame — auto-reject pending signup requests (#1055)', (
     });
   });
 
+  it('150 søkere avslås: høyst 20 varsler om gangen, og alle får sitt', async () => {
+    const requests = Array.from({ length: 150 }, (_, i) => ({
+      id: `req-${i}`,
+      user_id: `applicant-${i}`,
+      status: 'pending',
+      team_request_id: null,
+    }));
+    const supabase = buildSupabaseMock([
+      { data: SOLO_GAME, error: null },
+      { data: SOLO_ROSTER, error: null },
+      WROTE_ROW,
+      { data: [{ id: 'game-id' }], error: null },
+      { data: requests, error: null },
+      { data: requests.map((r) => ({ id: r.id })), error: null },
+    ]);
+    let inFlight = 0;
+    let most = 0;
+    notifyMock.mockImplementation(async () => {
+      most = Math.max(most, ++inFlight);
+      await Promise.resolve();
+      inFlight -= 1;
+      return { shouldAlsoSendMail: false };
+    });
+
+    await startScheduledGame(supabase as never, 'game-id');
+
+    expect(most).toBe(20);
+    expect(notifyMock).toHaveBeenCalledTimes(150);
+  });
+
   // #1867: RLS kan filtrere auto-avslaget ned til null rader, og PostgREST
   // svarer `error == null` på det. Før talte kjernen ikke rader og returnerte
   // alle søkerne som «utløpt» — wrapperen sendte da registration_expired for
