@@ -29,14 +29,15 @@ describe('queueGateCards (K11-3)', () => {
   const base = {
     userId: 'me',
     gameMode: 'singles_matchplay' as GameMode,
+    modeConfig: {} as unknown,
     holeRange: { from: 1, to: 18 },
-    myTeamNumber: null,
     sibling: null,
     mateIds: ['mate'],
+    teamIds: [] as string[],
   };
   it.each([
     ['a plain game: my card and the mates in the delivery', base, ['me', 'mate']],
-    ['a one-ball team format with my team: the whole team', { ...base, gameMode: 'greensome_matchplay' as GameMode, myTeamNumber: 1 }, null],
+    ['a one-ball team format with my team: the whole team', { ...base, gameMode: 'greensome_matchplay' as GameMode, teamIds: ['me', 'other'] }, null],
     ['a one-ball team format without a team: my cards', { ...base, gameMode: 'greensome_matchplay' as GameMode }, ['me', 'mate']],
     [
       'a back9 host with a one-ball team sibling where I have a team: the whole team',
@@ -58,6 +59,22 @@ describe('queueGateCards (K11-3)', () => {
       { ...base, holeRange: { from: 1, to: 9 }, sibling: { gameMode: 'foursomes_matchplay' as GameMode, myTeamNumber: 2 } },
       ['me', 'mate'],
     ],
+    [
+      'patsome (#3174): the holes the team shares on a teammate\'s row too',
+      { ...base, gameMode: 'patsome' as GameMode, mateIds: [], teamIds: ['me', 'mate'] },
+      ['me', ...[7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].map((hole) => `mate:${hole}`)],
+    ],
+    [
+      'a round card with team ball (#3174): the stretch the team shares',
+      {
+        ...base,
+        gameMode: 'solo_strokeplay' as GameMode,
+        modeConfig: { team_ball: [{ from: 17, to: 18, format: 'foursomes_matchplay' }] },
+        teamIds: ['me', 'other'],
+      },
+      ['me', 'mate', 'other:17', 'other:18'],
+    ],
+    ['own ball all the way: a teammate\'s card is not mine', { ...base, gameMode: 'best_ball' as GameMode, teamIds: ['me', 'other'] }, ['me', 'mate']],
   ])('%s', (_label, args, expected) => {
     expect(queueGateCards(args)).toEqual(expected);
   });

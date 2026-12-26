@@ -98,6 +98,7 @@ import {
   ScorecardStatusList,
 } from '../components/scorecard/ScorecardStamp';
 import { ScorecardTotals } from '../components/scorecard/ScorecardTotals';
+import { SyncBanner } from '../components/sync/SyncBanner';
 import { getDb, listQueue, listTeeShotQueue } from '../data/db';
 import { refreshGameBundle } from '../data/gameBundle';
 import { submitCard } from '../data/submitCard';
@@ -253,14 +254,16 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   // fokus (`drainedSince`): da har det som regel fått ett forsøk til. Låser leveringen et
   // helt lagkort, her eller i første halvdel av en delt cup-dag, teller alt som
   // før (`null`). Regelen er `queueGateCards`, den samme som nettets.
+  const myTeam = bundle?.players.find((player) => player.userId === userId)?.teamNumber ?? null;
   const deliveredKey =
     bundle == null
       ? null
       : (queueGateCards({
           userId,
           gameMode: bundle.game.gameMode as GameMode,
+          modeConfig: bundle.game.modeConfig,
           holeRange: bundle.game.holeRange,
-          myTeamNumber: bundle.players.find((player) => player.userId === userId)?.teamNumber ?? null,
+          teamIds: bundle.players.filter((p) => myTeam != null && p.teamNumber === myTeam).map((p) => p.userId),
           sibling: bundle.segmentSibling ?? null,
           mateIds: flightDeliveryFor(bundle, localScores, userId).map((player) => player.userId),
         })?.join(',') ?? null);
@@ -290,7 +293,9 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
       const strokes = items.filter(blocks).length;
       // #3174: svaret kan ha byttet ut slag. Les dem før «Lever» åpner, ellers
       // spør leveringen ikke om hullene som ble tomme.
-      if (waitingStrokes.current == null || strokes < waitingStrokes.current) await reload();
+      // Feilet lesingen, står tallet, og neste runde prøver igjen.
+      const settled = waitingStrokes.current == null || strokes < waitingStrokes.current;
+      if (settled && !(await reload())) return;
       waitingStrokes.current = strokes;
       setQueueCounts({ strokes, teeShots: teeShotItems.filter(blocks).length });
     } catch (err: unknown) {
@@ -784,6 +789,8 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
         onLayout={onScrollLayout}
         testID="scorecard-screen"
       >
+        {/* Et avvist slag forsvinner fra kortet. Her står hvorfor (#3174). */}
+        <SyncBanner gameId={gameId} />
         {teamMode ? (
           <HeaderKicker navigation={navigation} kicker={teamScorecardKicker(myTeamCard?.label)} />
         ) : null}

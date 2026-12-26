@@ -536,7 +536,7 @@ function HoleView({
   scores: LocalScore[];
   /** SQLite er lest minst én gang (`useLocalScores`). */
   scoresLoaded: boolean;
-  reload: () => Promise<void>;
+  reload: () => Promise<unknown>;
   choices: GameChoices;
   putts: PuttsTracking;
   /**

@@ -61,7 +61,7 @@ it('en reload av forrige spill som lander etter byttet, vises ikke', async () =>
       landG1 = resolve;
     }),
   );
-  let reloading!: Promise<void>;
+  let reloading!: Promise<boolean>;
   await act(async () => {
     reloading = result.current.reload();
   });

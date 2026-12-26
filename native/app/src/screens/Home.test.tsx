@@ -18,6 +18,7 @@ import type { OwnProfile } from '../data/profile';
 import type { ScreenProps } from '../navigation';
 import { holeScores, homeBundle, homeCard, homePlayer } from '../test/homeFixtures';
 import { fireForeground } from '../test/syncTriggersMock';
+import { announceStrokeReplaced } from '../data/strokeReplaced';
 import { expectTouchTarget } from '../test/touchTarget';
 import { Home } from './Home';
 
@@ -306,6 +307,20 @@ it('tegner heltekortet fra enheten når nettet er borte', async () => {
   // Uten profil står datoen alene, og uten pille er «Profil» veien videre.
   expect(screen.getByTestId('home-date')).toBeTruthy();
   expect(screen.getByTestId('open-profile')).toHaveTextContent('Profil');
+});
+
+// #3174: køen byttet ut slag mens Hjem sto framme. Kortet skal ikke vise dem til neste fokus.
+it.each(['new', 'halvdel-2'])('heltekortet leser slagene på nytt når køen har byttet ut et slag i %s', async (gameId) => {
+  mockState.list = { ...LIST, cards: CARDS.map((c) => (c.gameId === 'new' ? { ...c, pairedGameId: 'halvdel-2' } : c)) };
+  const { view } = renderHome();
+  await view;
+  expect(await screen.findByLabelText('Hull 8 av 18, 7 spilt')).toBeTruthy();
+
+  mockState.bundles = { new: { ...HERO_BUNDLE, scores: holeScores('new', 'me', 5, 4) } };
+  await act(async () => announceStrokeReplaced('et-annet-spill'));
+  expect(screen.getByLabelText('Hull 8 av 18, 7 spilt')).toBeTruthy();
+  await act(async () => announceStrokeReplaced(gameId));
+  expect(await screen.findByLabelText('Hull 6 av 18, 5 spilt')).toBeTruthy();
 });
 
 it('uten handicap viser pillen bare fornavnet, og den åpner fortsatt profilen', async () => {

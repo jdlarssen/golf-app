@@ -214,7 +214,8 @@ export function useLocalScores(
   pollMs?: number,
 ): {
   scores: LocalScore[];
-  reload: () => Promise<void>;
+  /** Sann når slagene ble lest. */
+  reload: () => Promise<boolean>;
   /**
    * SQLite er lest minst én gang. Før det er `scores` tom fordi den ikke er
    * lest, ikke fordi ingen har ført (#2385: hullsiden skal ikke tro at et
@@ -245,11 +246,13 @@ export function useLocalScores(
     try {
       const db = await getDb();
       const rows = await listScoresForGame(db, gameId);
-      if (idRef.current !== gameId) return;
+      if (idRef.current !== gameId) return false;
       setScores(rows);
       setLoaded(true);
+      return true;
     } catch (err: unknown) {
       console.error('[useLocalScores] lesing feilet', err);
+      return false;
     }
   }, [gameId]);
 
