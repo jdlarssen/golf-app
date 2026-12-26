@@ -26,6 +26,9 @@ vi.mock('@/lib/supabase/server', () => ({
   getServerClient: async () => supabaseMock,
 }));
 
+const { revalidatePath } = vi.hoisted(() => ({ revalidatePath: vi.fn() }));
+vi.mock('next/cache', () => ({ revalidatePath }));
+
 const recomputeMock = vi.fn(async () => ({ updated: 0 }));
 vi.mock('@/lib/games/recomputeCourseHandicap', () => ({
   recomputeCourseHandicapForUser: (...args: unknown[]) => recomputeMock(...(args as [])),
@@ -100,6 +103,23 @@ describe('updateProfile — asks back only the id (#2207)', () => {
       (c) => c.table === 'users' && c.method === 'select',
     );
     expect(selects.map((c) => c.args)).toEqual([['id']]);
+  });
+});
+
+// The browser's «back» reads the page from Next's own store. Only a save that
+// says the page has changed empties it, so the form gets the new values.
+describe('updateProfile — «back» after a save', () => {
+  it('a save says that Profil has changed, a refused one does not', async () => {
+    const { updateProfile } = await import('./actions');
+    const save = (rows: { id: string }[]) => {
+      supabaseMock = buildSupabaseMock([{ data: rows, error: null }]);
+      supabaseMock.auth.getUser = vi.fn(async () => ({ data: { user: { id: 'user-1' } }, error: null }));
+      return updateProfile(IDLE, validForm);
+    };
+    await expect(save([])).resolves.toEqual({ error: 'unknown' });
+    expect(revalidatePath).not.toHaveBeenCalled();
+    await expect(save([{ id: 'user-1' }])).rejects.toBeInstanceOf(RedirectError);
+    expect(revalidatePath).toHaveBeenCalledWith('/profile');
   });
 });
 
@@ -228,6 +248,15 @@ describe('toggleProductUpdates — the switch «Månedsbrev og spørreskjema på
     const on = await toggle(true);
     expect(on.result).toEqual({ ok: true });
     expect(on.written).toEqual({ product_updates_unsubscribed_at: null });
+  });
+
+  it('a saved choice says that Profil has changed, a failed one does not', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await toggle(true, []);
+    expect(revalidatePath).not.toHaveBeenCalled();
+    await toggle(true);
+    expect(revalidatePath).toHaveBeenCalledWith('/profile');
+    err.mockRestore();
   });
 
   it('a write that hit no row is not reported as saved', async () => {
