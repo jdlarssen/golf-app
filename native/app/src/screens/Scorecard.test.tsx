@@ -1728,4 +1728,32 @@ describe('Scorecard — hull uten Wolf-valg', () => {
       jest.useRealTimers();
     }
   });
+
+  it('et trykk som er blitt gammelt, leverer ikke: spilleren gikk videre, eller rettet et slag imens', async () => {
+    let answer!: (rows: unknown[]) => void;
+    const hold = () => fetchWolfChoices.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    let focused = true;
+    await render(scorecardElement('game-wolf', jest.fn(), {
+      ...stackNavigation([{ name: 'Home' }, { name: 'Scorecard', params: { gameId: 'game-wolf' } }]),
+      isFocused: jest.fn(() => focused),
+    }));
+    await waitFor(() => expect(screen.getByTestId('submit-scorecard')).toBeEnabled());
+
+    hold();
+    await deliver();
+    focused = false;
+    await act(async () => answer(choicesOn(allHoles)));
+    focused = true;
+
+    hold();
+    await deliver();
+    mockState.queue = Promise.resolve([
+      { id: 1, scoreId: 'game-wolf:me:14', attemptCount: 0, lastError: null, createdAt: '2026-09-01T10:00:00.000Z', abandonedAt: null, dismissedAt: null },
+    ]);
+    await act(async () => answer(choicesOn(allHoles)));
+    await waitFor(() => expect(screen.getByTestId('queue-guard')).toBeTruthy());
+    expect(submit.submitCard).not.toHaveBeenCalled();
+    expect(alert).not.toHaveBeenCalled();
+    mockState.queue = Promise.resolve([]);
+  });
 });

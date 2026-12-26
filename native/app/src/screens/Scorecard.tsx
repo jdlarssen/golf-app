@@ -293,12 +293,13 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
 
   // En feil lar `queued` stå: står den på `null`, er knappen fortsatt sperret,
   // og intervallet prøver igjen.
-  const refreshQueue = useCallback(async () => {
+  // Svarer hvor mange som sperrer, eller `null` når vi ikke vet.
+  const refreshQueue = useCallback(async (): Promise<number | null> => {
     try {
       const db = await getDb();
       const [items, teeShotItems] = await Promise.all([listQueue(db), listTeeShotQueue(db)]);
       const blocking = blockingGames.current;
-      if (!blocking) return;
+      if (!blocking) return null;
       const delivered = deliveredIds.current;
       const blocks = (item: QueueItemBase) =>
         delivered != null && drainedSince(focusedAt.current)
@@ -309,12 +310,15 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
       // spør leveringen ikke om hullene som ble tomme.
       // Feilet lesingen, står tallet, og neste runde prøver igjen.
       const settled = waitingStrokes.current == null || strokes < waitingStrokes.current;
-      if (settled && !(await reload())) return;
+      if (settled && !(await reload())) return null;
       const conflicts = await listConflictsForGame(db, gameId);
       waitingStrokes.current = strokes;
-      setQueueCounts({ strokes, teeShots: teeShotItems.filter(blocks).length, refused: conflicts.filter((c) => c.gameId === gameId && c.teamDelivered) });
+      const teeShots = teeShotItems.filter(blocks).length;
+      setQueueCounts({ strokes, teeShots, refused: conflicts.filter((c) => c.gameId === gameId && c.teamDelivered) });
+      return strokes + teeShots;
     } catch (err: unknown) {
       console.error('[Scorecard] listQueue', err);
+      return null;
     }
   }, [reload, gameId]);
 
@@ -721,15 +725,23 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     }
     // Wolf og Bingo Bango Bongo: valgene ligger på serveren, og hentes nå.
     // Knappen står opptatt så lenge, og svarer ikke nettet i tide, spør vi ikke.
-    confirming.current = true;
-    setBusy(true);
-    void readMissingChoices(bundle, localScores, userId).then((choices) => {
-      confirming.current = false;
-      setBusy(false);
-      // En boks skal ikke legge seg over en annen skjerm.
-      if ((choices !== null || missing > 0) && !navigation.isFocused()) return;
+    void (async () => {
+      confirming.current = true;
+      setBusy(true);
+      let choices: MissingChoices | null;
+      let waiting: number | null;
+      try {
+        choices = await readMissingChoices(bundle, localScores, userId);
+        waiting = await refreshQueue();
+      } finally {
+        confirming.current = false;
+        setBusy(false);
+      }
+      // Har spilleren gått videre, er trykket gammelt. Et slag rettet imens står
+      // i køen, og et levert kort ville avvist det.
+      if (!navigation.isFocused() || waiting !== 0) return;
       askOrSubmit(choices);
-    });
+    })();
   };
 
   const askOrSubmit = (choices: MissingChoices | null) => {

@@ -318,4 +318,17 @@ describe('SubmitForm', () => {
     expect(confirm).not.toHaveBeenCalled();
     confirm.mockRestore();
   });
+
+  it('arket lukker seg når valget er gjort imens, og åpner seg ikke av seg selv', () => {
+    setQueue([]);
+    const props = { submitAction: vi.fn(), missingHoles: 0, blockingGameIds: ['g1'] };
+    const lacks = { text: 'Hull 5 mangler Wolf-valget til Kari.', gameId: 'g1', firstHole: 5 };
+    const { rerender } = render(<SubmitForm {...props} missingChoices={lacks} />);
+    fireEvent.click(screen.getByTestId('submit-scorecard'));
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription(/Hull 5 mangler Wolf-valget til Kari\./);
+    rerender(<SubmitForm {...props} missingChoices={null} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    rerender(<SubmitForm {...props} missingChoices={lacks} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });
