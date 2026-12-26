@@ -17,7 +17,7 @@ import type { Database } from '@/lib/database.types';
 import { maybeAutoConfirmParticipation } from '@/lib/games/confirmParticipation';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { getGameByShortId } from '@/lib/games/getGameByShortId';
-import { isSignupClosed } from '@/lib/games/signupClosed';
+import { isCupRound, isSignupClosed } from '@/lib/games/signupClosed';
 import { joinTeeGenders } from '@/lib/games/joinTeeGenders';
 import { acceptedAtForActor } from '@/lib/games/participantAcceptance';
 import {
@@ -889,6 +889,7 @@ export async function loadTeamDashboard(
     // field hides the team buttons as well.
     signupsClosed: game.status !== 'scheduled' || isSignupClosed(game),
     started: game.status !== 'scheduled',
+    inCup: isCupRound(game),
     teamSize: resolveTeamSize(game.mode_config),
     teeOffAt: game.scheduled_tee_off_at,
     ...(game.timezone ? { timezone: game.timezone } : {}),

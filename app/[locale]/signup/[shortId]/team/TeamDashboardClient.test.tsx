@@ -39,6 +39,7 @@ function renderTeam(
   myRowId = 'cap-1',
   signupsClosed = false,
   started = false,
+  inCup = false,
 ) {
   return render(
     <TeamDashboardClient
@@ -52,6 +53,7 @@ function renderTeam(
       teamSize={5}
       signupsClosed={signupsClosed}
       started={started}
+      inCup={inCup}
       picker={mode === 'captain' ? { friends: [INGRID], friendLinkPath: null } : null}
       captain={{ requestId: 'cap-1', userId: 'u-cap', displayName: 'Martin Berg', status: 'approved' }}
       members={[
@@ -120,6 +122,12 @@ describe('TeamDashboardClient — the captain (#2840 del 5)', () => {
     expect(screen.queryByTestId('team-row-menu')).toBeNull();
     expect(screen.queryByTestId('team-swap')).toBeNull();
     expect(screen.queryByTestId('team-pick-friend')).toBeNull();
+  });
+
+  it('#3174: on a round in a cup the banner says that the players are set in the cup', () => {
+    renderTeam('captain', 'cap-1', true, false, true);
+    expect(screen.getByText('Runden hører til en cup. Spillerne settes i cupen, så du kan ikke melde deg på her.')).toBeInTheDocument();
+    expect(screen.queryByText(/Påmeldingen er stengt/)).toBeNull();
   });
 
   it('p17: on a started round the captain sees the team, a started banner, and no team buttons', () => {

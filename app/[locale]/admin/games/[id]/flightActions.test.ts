@@ -917,6 +917,19 @@ describe('toggleSignupsClosed', () => {
     expect(promoteWaitlistMock).toHaveBeenCalledWith(GAME_ID);
   });
 
+  it('en runde i en cup (#3174): ingen skriving, og ingen flyttes opp fra ventelista', async () => {
+    authedAdmin();
+    adminMock = buildSupabaseMock([
+      { data: { id: GAME_ID, status: 'scheduled', registration_mode: 'open', tournament_id: 'cup' }, error: null },
+    ]);
+    const { toggleSignupsClosed } = await import('./flightActions');
+    await expect(toggleSignupsClosed(GAME_ID, false)).rejects.toBeInstanceOf(RedirectError);
+    expect(lastRedirect()).toBe(`/admin/games/${GAME_ID}/signups`);
+    expect(adminMock.__fromCalls.some((c) => c.method === 'update')).toBe(false);
+    expect(promoteWaitlistMock).not.toHaveBeenCalled();
+    expect(adminMock.__fromCalls.find((c) => c.method === 'select')!.args[0]).toMatch(/tournament_id, is_round_card, source_game_id/);
+  });
+
   it('0-rad-skriving rapporteres som feil, ikke suksess (#2293)', async () => {
     authedAdmin();
 

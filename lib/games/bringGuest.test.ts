@@ -44,6 +44,7 @@ describe('bringGuestBlock', () => {
     ['invite only', game({ registration_mode: 'invite_only' }), player(), 'wrong_mode'],
     ['sign-up closed', game({ signups_closed_at: '2026-10-30T10:00:00Z' }), player(), 'signup_closed'],
     ['a cup match', game({ tournament_id: 'cup' }), player(), 'cup'],
+    ['a scorecard in a deleted cup (#3174)', game({ is_round_card: true }), player(), 'cup'],
     ['a league round', game({ league_round_id: 'round' }), player(), 'league'],
     ['matchplay', game({ game_mode: 'fourball_matchplay' }), player(), 'matchplay'],
     ['a team sign-up', game({ game_mode: 'texas_scramble', registration_type: 'team' }), player(), 'team_format'],

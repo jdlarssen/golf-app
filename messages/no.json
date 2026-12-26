@@ -4928,6 +4928,7 @@
         "waitingLabel": "Venter",
         "enrolledLabel": "Påmeldt",
         "modeFreeSignup": "Fri påmelding",
+        "modeCup": "Spillerne settes i cupen",
         "modeInviteOnly": "Bare inviterte",
         "modeManualApproval": "Manuell godkjenning",
         "shareUrlAriaLabel": "Påmeldings-lenke",
@@ -5190,6 +5191,7 @@
         "state": {
           "open": "Påmeldingen er åpen",
           "closed": "Påmeldingen er stengt",
+          "cup": "Spillerne settes i cupen",
           "inviteOnly": "Bare inviterte"
         },
         "statusLine": "{state} · {when}",
@@ -7218,6 +7220,7 @@
     "gameLockedActive": "i gang",
     "gameLockedFinished": "avsluttet",
     "signupsClosedBanner": "Påmeldingen er stengt. Arrangøren gjør de siste justeringene før start.",
+    "signupsClosedCupBanner": "Runden hører til en cup. Spillerne settes i cupen, så du kan ikke melde deg på her.",
     "clubMemberDirectIntro": "Du er medlem av klubben, så du kan melde deg på direkte.",
     "friendSkipGateIntro": "Arrangøren lar venner melde seg på direkte. Trykk for å bli med.",
     "inviteHasPendingBanner": "Du har en invitasjon til dette spillet. Sjekk e-posten din for koden, eller trykk Bekreft i innboksen i Tørny.",
