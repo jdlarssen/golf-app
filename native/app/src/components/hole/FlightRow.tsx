@@ -24,6 +24,7 @@
 // brutto. Formen regnes av slagene mot par, ikke netto: Martes 4 med ett slag
 // på par 4 er par, uten form. Ingen poeng på raden, heller ikke i sollys.
 import { StyleSheet, Text, View } from 'react-native';
+import { spokenText } from '../../../../../lib/leaderboard/miniCupText';
 import { Tap } from '../Tap';
 import {
   scoreShape,
@@ -222,7 +223,7 @@ export function FlightRow({
   const waiting = !active && score == null;
   const a11yLabel = `${
     score == null ? `${spoken}: ingen score ennå` : `${spoken}: ${score} slag`
-  }${submitted ? ', levert' : ''}${matchStrokes ? `, ${matchStrokes}` : ''}${
+  }${submitted ? ', levert' : ''}${matchStrokes ? `, ${spokenText(matchStrokes)}` : ''}${
     roundStrokes ? `, ${roundTotalPhrase(roundStrokes, false)}` : ''
   }`;
   const common = {

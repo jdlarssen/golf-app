@@ -102,6 +102,12 @@ describe('strokesLine', () => {
     expect(strokesLine(extra, false)).toBe(text);
   });
 
+  it('#3199: prikken i matchlinja leses ikke opp', async () => {
+    await render(<FlightRow {...BASE} active={false} note={null} matchStrokes="Møter deg · får 1 slag" />);
+    expect(screen.getByText('Møter deg · får 1 slag')).toBeTruthy();
+    expect(screen.getByLabelText('Marte Moe (deg): 3 slag, Møter deg, får 1 slag')).toBeTruthy();
+  });
+
   it('sier «Scratch» bare når raden ikke får slag på noe hull i runden', () => {
     expect(strokesLine(0, true)).toBe('Scratch');
     expect(strokesLine(0, false)).toBeNull();

@@ -331,6 +331,14 @@ describe('buildHeroModel — minicup (#3199)', () => {
     });
   });
 
+  it('et ukjent oppsett sier ikke at slag kan føres når kortet er levert', () => {
+    const bundle = cupBundle({ game: { modeConfig: UNKNOWN_SETUP } });
+    const players = bundle.players.map((p) => ({ ...p, submittedAt: '2026-12-26T12:00:00.000Z' }));
+    expect(
+      buildHeroModel({ bundle: { ...bundle, players }, scores: cupScores({ through: 18 }), userId: 'selma' }).match,
+    ).toEqual({ title: 'Appen kjenner ikke dette oppsettet ennå', sub: null, side: null });
+  });
+
   it('andre formater har ingen match', () => {
     const bundle = homeBundle({ players: [homePlayer({ userId: ME })] });
     expect(buildHeroModel({ bundle, scores: [], userId: ME }).match).toBeNull();

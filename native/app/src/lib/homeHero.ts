@@ -43,7 +43,7 @@ import { gateReason, type GateReason } from './formatGate';
 import { nameLookup } from './leaderboardModel';
 import { nextUnfilledHole } from './primaryCtaState';
 import { findInRoster, pendingApprovals, toRoster } from './roster';
-import { miniCupResultFor, miniCupTextOptions, UNKNOWN_SETUP_LINE } from './miniCupGame';
+import { miniCupResultFor, miniCupTextOptions, unknownSetupLine } from './miniCupGame';
 import { asModeConfig, hasUnknownSetup, toHoleRows, toPlayerRows, toScoreRows } from './scoringContext';
 import { bridgeHole, gameHoleNumbers, isDerivedGame } from './segmentRound';
 import {
@@ -305,7 +305,7 @@ function matchLine(
   userId: string,
   action: HeroAction,
 ): HeroModel['match'] {
-  if (hasUnknownSetup(bundle.game)) return UNKNOWN_SETUP_LINE;
+  if (hasUnknownSetup(bundle.game)) return unknownSetupLine(bundle, userId);
   const result = miniCupResultFor(bundle, scores);
   if (!result) return null;
   const holeNumber = action?.kind === 'hole' ? action.holeNumber : bundle.game.holeRange.to;

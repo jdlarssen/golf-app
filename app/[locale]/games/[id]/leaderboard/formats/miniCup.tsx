@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
-import { isUnknownMiniCupSetup } from '@/lib/games/miniCup';
+import { canEnterStrokes, isUnknownMiniCupSetup } from '@/lib/games/miniCup';
 import { teeShotNames } from '@/lib/games/teeShotNames';
 import { holeNumbersForRange } from '@/lib/games/holeScope';
 import type { GameForHole } from '@/lib/games/getGameWithPlayers';
@@ -30,6 +30,8 @@ export async function renderMiniCup(opts: {
       course_handicap: number | null;
       raw_course_handicap?: number | null;
       tee_gender: TeeGender;
+      submitted_at?: string | null;
+      withdrawn_at?: string | null;
     }[];
   };
   rawHolesRows: { hole_number: number; par_mens: number; par_ladies: number; par_juniors: number; stroke_index: number }[];
@@ -43,7 +45,15 @@ export async function renderMiniCup(opts: {
   const { gameId, game, gwp, rawHolesRows, rawScoresRows, backHref, courseName, viewerUserId, prizeAwardsNode } = opts;
   if (isUnknownMiniCupSetup(game.game_mode, game.mode_config)) {
     return (
-      <UnknownFormatView gameName={game.name} backHref={backHref} setupOnly canEnterStrokes={game.status === 'active'} />
+      <UnknownFormatView
+        gameName={game.name}
+        backHref={backHref}
+        setupOnly
+        canEnterStrokes={canEnterStrokes(
+          game.status,
+          gwp.players.find((p) => p.user_id === viewerUserId),
+        )}
+      />
     );
   }
 
@@ -67,7 +77,9 @@ export async function renderMiniCup(opts: {
     backHref,
     nameOf: (userId: string) => names.get(userId) ?? unknownPlayer,
   };
-  if (game.status !== 'finished') return <MiniCupLiveView {...shared} />;
+  if (game.status !== 'finished') {
+    return <MiniCupLiveView {...shared} anyStrokes={rawScoresRows.some((s) => s.strokes !== null)} />;
+  }
 
   const finished = (inTabs: boolean) => (
     <MiniCupResultView
