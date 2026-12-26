@@ -38,13 +38,14 @@ export const GOOGLE_PLAY_MARKET_URL = 'market://details?id=no.tornygolf.app';
 export const TESTFLIGHT_APP_URL = 'itms-beta://beta.itunes.apple.com/v1/app/6806675951';
 
 /**
- * Where "Oppdater" in the app's new-version sheet and Profile row go (#2975),
- * tried in order until one opens. The submission build (#3041) also goes to the
- * TestFlight testers, so `ios` tries TestFlight first: a tester gets a fix build
- * there before the App Store page is public (1 March). Without TestFlight,
- * `openURL` throws and the App Store opens. Cost: a player who has TestFlight
- * but is no tester lands in TestFlight; that is accepted. Android needs no
- * change, since the Play listing serves the test track and production alike.
+ * Where "Oppdater" goes in the app's new-version sheet, the Profile row (#2975)
+ * and the must-update dialog (#2619), tried in order until one opens. The
+ * submission build (#3041) also goes to the TestFlight testers, so `ios` tries
+ * TestFlight first: a tester gets a fix build there before the App Store page is
+ * public (1 March). Without TestFlight, `openURL` throws and the App Store opens.
+ * Cost: a player who has TestFlight but is no tester lands in TestFlight; that is
+ * accepted. Android needs no change, since the Play listing serves the test track
+ * and production alike.
  * Each build carries the links it was built with. The first build after the
  * store release sets `ios` to `[APP_STORE_URL]`; see `docs/native/app-store-release.md`.
  */
