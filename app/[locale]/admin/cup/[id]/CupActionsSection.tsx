@@ -33,7 +33,7 @@ export async function CupActionsSection({
   missingAwardsList: string;
   notSubmittedMatchesList: string;
   failedMatchesList: string;
-  /** #3174: the names of the matches that never started and no withdrawal decided. */
+  /** #3174: the names of the matches that have not started and no withdrawal decided. */
   unstartedMatches: readonly string[];
   errorCode?: string;
   deleteHref: string;
@@ -108,7 +108,11 @@ export async function CupActionsSection({
 
           {unstartedMatches.length > 0 && (
             <Banner tone="info" testId="cup-finish-unstarted">
-              {t('manage.finishUnstarted', { count: unstartedMatches.length, matches: unstartedMatches.join(', ') })}
+              {/* A round can hold 81 matches, and nobody reads 81 names. */}
+              {t(unstartedMatches.length > 5 ? 'manage.finishUnstartedMany' : 'manage.finishUnstarted', {
+                count: unstartedMatches.length,
+                matches: unstartedMatches.join(', '),
+              })}
             </Banner>
           )}
 
