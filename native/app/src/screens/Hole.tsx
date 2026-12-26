@@ -619,9 +619,10 @@ function HoleView({
   );
   // Kollapser dette hullet til ett lagkort? Spørsmålet er per HULL (patsome
   // bytter halvveis, og et rundekort har egne strekk), og laget mitt må faktisk ha
-  // en aktiv kaptein. Arrangøren som fører, har ikke noe lag og ser begge.
+  // en aktiv kaptein. Arrangøren som fører, har ikke noe lag og ser begge. Den som
+  // er trukket, fører for de andre, også når hele laget hens er trukket.
   const myCaptainId = myTeamCaptainId(roster, userId);
-  const collapsed = (scribe || myCaptainId != null) && modeCollapsesToTeamCard(cardMode, holeNumber);
+  const collapsed = (scribe || me.withdrawn_at != null || myCaptainId != null) && modeCollapsesToTeamCard(cardMode, holeNumber);
   const roundTeamBall = collapsed && bundle.game.isRoundCard === true;
   // Delte hull er ikke det samme som felles levering: i Patsome deler laget hull
   // 7–18, men hver spiller leverer sitt eget kort (#2751).

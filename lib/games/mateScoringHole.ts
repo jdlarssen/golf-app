@@ -15,8 +15,9 @@ export type MatePlayer = FlightPlayer & {
   submitted_at: string | null;
 };
 
-/** The others in my group whose cards are still open. */
+/** The others in my group whose cards are still open. Nobody when I have delivered: I keep no more score. */
 export function openMates<T extends MatePlayer>(gameMode: GameMode, players: readonly T[], me: MatePlayer): T[] {
+  if (me.submitted_at != null) return [];
   return resolveFlight(gameMode, players, me).filter((p) => p.user_id !== me.user_id && p.submitted_at == null);
 }
 

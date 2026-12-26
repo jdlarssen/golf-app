@@ -9,7 +9,9 @@ import { useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { localDb, scoreKey, type LocalScore, type LocalTeeShot } from '@/lib/sync/db';
 import { isLockedCardError } from '@/lib/sync/classifyError';
+import { currentDeviceUserId } from '@/lib/sync/currentUser';
 import { belongsToGame, isActiveForGame } from '@/lib/sync/queueScope';
+import { refusedItems } from '@/lib/sync/refusedStrokes';
 import { scoredHoleNumbers, scoreOwnerUserIds } from '@/lib/games/scoreOwner';
 import type { CardMode } from '@/lib/scoring/modes/types';
 import type { ClientPlayer, HoleStripSibling } from './holeClientProps';
@@ -182,21 +184,30 @@ export function useSiblingScoredHoles(args: {
  * queued but unsynced. #1370: scoped to THIS round — the queue is global, so
  * an unsynced stroke from another round used to show up here as "waiting".
  * The whole queue is read in one go and filtered in JS: syncQueue has no
- * gameId index (db.ts).
+ * gameId index (db.ts). A stroke the server refuses is counted apart: waiting
+ * does not send it, and the banner says so (`refusedItems`).
  */
-export function usePendingSyncCount(gameId: string): number {
-  // #2580: tee shots waiting in their own queue count too.
-  const queued = useLiveQuery(async () => {
-    const [strokes, teeShots] = await Promise.all([
+export function usePendingSyncCount(gameId: string): PendingSync {
+  const pending = useLiveQuery(async () => {
+    // #2580: tee shots waiting in their own queue count too.
+    const [strokes, teeShots, viewerId] = await Promise.all([
       localDb.syncQueue.toArray(),
       localDb.teeShotQueue.toArray(),
+      currentDeviceUserId(),
     ]);
-    return [...strokes, ...teeShots];
-  }, []);
-  return (queued ?? []).filter(
-    (item) => item != null && isActiveForGame(item, gameId),
-  ).length;
+    const refused = refusedItems(strokes, { gameId, viewerId }).length;
+    const active = [...strokes, ...teeShots].filter((item) => isActiveForGame(item, gameId)).length;
+    return { waiting: active - refused, refused };
+  }, [gameId]);
+  return pending ?? NOTHING_PENDING;
 }
+
+export interface PendingSync {
+  waiting: number;
+  refused: number;
+}
+
+const NOTHING_PENDING: PendingSync = { waiting: 0, refused: 0 };
 
 /**
  * Live-query #5 — #2580: the game's tee-shot choices from Dexie, filled by

@@ -11,7 +11,7 @@ import { FlightRow } from '@/components/hole/FlightRow';
 import { SyncStatusLine } from '@/components/hole/SyncStatusLine';
 import { GreenPinChip } from '@/components/hole/GreenPinChip';
 import { PIN_GATE_MAX_PINS } from '@/lib/geo/pinRules';
-import type { HoleCard } from './holeLiveQueries';
+import type { HoleCard, PendingSync } from './holeLiveQueries';
 import { isCardLocked } from './holeCards';
 
 export function HoleScoreCardList({
@@ -110,7 +110,7 @@ export function HoleFlightList({
 export function HoleSyncFooter({
   syncing,
   savedAt,
-  pendingCount,
+  pending,
   courseId,
   currentHole,
   scoredThisSession,
@@ -119,7 +119,7 @@ export function HoleSyncFooter({
 }: {
   syncing: boolean;
   savedAt: string;
-  pendingCount: number;
+  pending: PendingSync;
   courseId: string | null;
   currentHole: number;
   scoredThisSession: boolean;
@@ -131,13 +131,15 @@ export function HoleSyncFooter({
     scoredThisSession &&
     freshPinCount < PIN_GATE_MAX_PINS &&
     !gameInactive;
+  // The server said no to all that is left: neither «sent when the network is back» nor «saved».
+  const onlyRefused = pending.waiting === 0 && pending.refused > 0;
   return (
     <>
-      {(syncing || savedAt.length > 0 || pendingCount > 0) && (
+      {!onlyRefused && (syncing || savedAt.length > 0 || pending.waiting > 0) && (
         <SyncStatusLine
           syncing={syncing}
           savedAt={savedAt}
-          pendingCount={pendingCount}
+          pendingCount={pending.waiting}
         />
       )}
       {/* #1210: green-pin-chip ved SyncStatusLine-plassen. Gates: tastings-

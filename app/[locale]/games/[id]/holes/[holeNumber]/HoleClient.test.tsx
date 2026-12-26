@@ -103,6 +103,7 @@ import {
   usePendingSyncCount,
   useSiblingScoredHoles,
 } from './holeLiveQueries';
+import { HoleSyncFooter } from './HoleScoreList';
 import { useRefreshOnRise } from './useRefreshOnRise';
 
 const writeScoreMock = writeScore as unknown as Mock;
@@ -197,7 +198,7 @@ beforeEach(() => {
     (args) => new Set(args.myScoredHoles),
   );
   vi.mocked(useSiblingScoredHoles).mockReturnValue(null);
-  vi.mocked(usePendingSyncCount).mockReturnValue(0);
+  vi.mocked(usePendingSyncCount).mockReturnValue({ waiting: 0, refused: 0 });
 });
 
 afterEach(() => {
@@ -501,10 +502,30 @@ describe('HoleClient — sync status line (#744)', () => {
     // The UI side of #1370: HoleClient shows whatever usePendingSyncCount
     // gives. That the count leaves out other rounds' queue items is tested
     // in holeLiveQueries.test.ts.
-    vi.mocked(usePendingSyncCount).mockReturnValue(1);
+    vi.mocked(usePendingSyncCount).mockReturnValue({ waiting: 1, refused: 0 });
     render(<HoleClient {...baseProps({ gameId: 'g1' })} />);
     expect(vi.mocked(usePendingSyncCount)).toHaveBeenCalledWith('g1');
     expect(screen.getByTestId('sync-dot')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['only refused strokes in the queue: neither «waiting» nor «saved»', { waiting: 0, refused: 1 }, 0],
+    ['one waits beside a refused one', { waiting: 1, refused: 1 }, 1],
+    ['nothing in the queue', { waiting: 0, refused: 0 }, 1],
+  ])('%s', (_label, pending, lines) => {
+    render(
+      <HoleSyncFooter
+        syncing={false}
+        savedAt="14.05"
+        pending={pending}
+        courseId={null}
+        currentHole={1}
+        scoredThisSession={false}
+        freshPinCount={0}
+        gameInactive={false}
+      />,
+    );
+    expect(screen.queryAllByTestId('sync-dot')).toHaveLength(lines);
   });
 });
 
