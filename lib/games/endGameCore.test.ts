@@ -101,6 +101,7 @@ const openRoundOfMock = vi.fn<(...a: unknown[]) => Promise<string | null>>(async
 /** Whose cards count: the rows as they are, but for a match those of its round. */
 const deliveriesMock = vi.fn(async (...args: unknown[]) => args[2]);
 vi.mock('@/lib/games/roundBundle', () => ({
+  readFailed: () => undefined,
   openRoundOf: (...args: unknown[]) => openRoundOfMock(...args),
   withRoundDeliveries: (...args: unknown[]) => deliveriesMock(...args),
 }));
@@ -484,6 +485,14 @@ describe('endGameCore — a match on another round', () => {
     expect(result).toEqual({ ok: false, reason: 'derived_match_locked' });
     expect(openRoundOfMock).toHaveBeenCalledWith(client, expect.objectContaining({ source_game_id: 'card-1' }));
     expect(client.__fromCalls.some((c) => c.table === 'game_players')).toBe(false);
+    expect(client.__fromCalls.filter((c) => ['update', 'upsert'].includes(c.method))).toEqual([]);
+  });
+
+  it('its round can not be read → db_finish, and nothing is written', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    openRoundOfMock.mockRejectedValueOnce(new Error('timeout'));
+    const client = buildSupabaseMock([gameRow({ source_game_id: 'card-1' })]);
+    expect(await endGameCore(client as never, GAME_ID, ACTOR)).toEqual({ ok: false, reason: 'db_finish' });
     expect(client.__fromCalls.filter((c) => ['update', 'upsert'].includes(c.method))).toEqual([]);
   });
 
