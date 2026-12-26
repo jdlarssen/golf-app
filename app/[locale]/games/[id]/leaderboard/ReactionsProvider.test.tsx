@@ -1,3 +1,4 @@
+import { Activity } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import type { ReactionSummary } from '@/lib/games/reactions/aggregate';
@@ -111,5 +112,24 @@ describe('ReactionsProvider refetch order (#2094)', () => {
     });
 
     expect(screen.getByTestId('fire').textContent).toBe('1');
+  });
+});
+
+describe('ReactionsProvider — shown again', () => {
+  it('reads the reactions that came while the page was hidden', async () => {
+    getReactionsSummary.mockReset().mockResolvedValue(fire(3));
+    const page = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <ReactionsProvider gameId="g1" initial={fire(1)}>
+          <Probe />
+        </ReactionsProvider>
+      </Activity>
+    );
+    const { rerender } = render(page('visible'));
+    expect(getReactionsSummary).not.toHaveBeenCalled();
+    rerender(page('hidden'));
+    await act(async () => rerender(page('visible')));
+    expect(getReactionsSummary).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('fire').textContent).toBe('3');
   });
 });

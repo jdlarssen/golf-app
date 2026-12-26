@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from '@/i18n/navigation';
+import { useOnReturn } from '@/hooks/useOnReturn';
 import { subscribeRealtimeChannel } from '@/lib/sync/realtimeChannel';
 
 /**
@@ -73,6 +74,9 @@ export function GameStartListener({ gameId }: { gameId: string }) {
       unsubscribe();
     };
   }, [gameId, router]);
+
+  // The game can have started while another page covered this one.
+  useOnReturn(() => router.refresh());
 
   return null;
 }
