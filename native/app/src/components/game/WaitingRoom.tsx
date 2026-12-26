@@ -95,7 +95,7 @@ export function WaitingRoom({
 
   // #3174: står i bundelen, så svaret trenger ikke nett og gjelder også før tee-off.
   const state = bundle ? startStateOf(bundle) : null;
-  const view = waitingRoomView(teeOffAt, now, state === 'waits_for_round' || state === 'cup_finished' ? state : block);
+  const view = waitingRoomView(teeOffAt, now, state ?? block);
 
   return (
     <View style={styles.room} testID="waiting-room">

@@ -20,9 +20,24 @@ const match = (over: Partial<GameBundle>, cupStatus = 'active'): GameBundle => (
   ...over,
 });
 
+/** Lag 1 mot lag 2, der `out` har trukket seg. */
+const pair = (teams: number[], out: string) =>
+  teams.map((teamNumber, i) => {
+    const userId = ['kari', 'nina', 'per', 'ola'][i]!;
+    return homePlayer({ userId, teamNumber, withdrawnAt: userId === out ? '2026-12-20T10:00:00.000Z' : null });
+  });
+const fourball: GameBundle = {
+  ...homeBundle({
+    game: { status: 'scheduled', scheduledTeeOffAt: teeOffAt, tournamentId: 'cup-1', cupStatus: 'active', gameMode: 'fourball_matchplay', modeConfig: { team_size: 2 } },
+    players: pair([1, 2, 2, 1], 'nina'),
+  }),
+};
+
 it.each<[string, GameBundle, string, boolean]>([
   ['runden er planlagt', match({ sourceRound: ROUND }), 'Matchen starter sammen med runden sin.', false],
   ['cupen er avsluttet', match({ sourceRound: ROUND }, 'finished'), 'Cupen er avsluttet.', false],
+  ['motstanderen har trukket seg', match({ players: pair([1, 2], 'nina') }), 'Denne kampen blir ikke spilt.', false],
+  ['ingen har valgt om makkeren spiller alene', fourball, 'Scorekortet åpner når oppsettet er i orden.', false],
   ['runden er ukjent, som i en eldre bundel', match({}), 'Scorekortet åpner ved tee-off.', true],
 ])('en match der %s', async (_what, bundle, sentence, countsDown) => {
   await render(<WaitingRoom gameId="g-live" teeOffAt={teeOffAt} bundle={bundle} onChanged={jest.fn()} />);

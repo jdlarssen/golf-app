@@ -106,10 +106,10 @@ describe('what a game is to its round', () => {
   });
 
   it.each([
-    ['a round in a cup under way', 'front-9', 'active', { start: true, time: true, closed: null }],
-    ['a round in a cup that is a draft', 'front-9', 'draft', { start: true, time: false, closed: null }],
-    ['a round in a finished cup', 'front-9', 'finished', { start: false, time: false, closed: 'cup_finished' }],
-    ['a match that waits for its round', 'back-9', 'active', { start: false, time: true, closed: null }],
+    ['a round in a cup under way', 'front-9', 'active', { start: true, time: true, closed: null, roundPlanned: false }],
+    ['a round in a cup that is a draft', 'front-9', 'draft', { start: true, time: false, closed: null, roundPlanned: false }],
+    ['a round in a finished cup', 'front-9', 'finished', { start: false, time: false, closed: 'cup_finished', roundPlanned: false }],
+    ['a match that waits for its round', 'back-9', 'active', { start: false, time: true, closed: null, roundPlanned: true }],
   ])('%s: what the organiser can do with it now', async (_what, id, cup, doors) => {
     const inCup = { status: 'scheduled', tournaments: { status: cup } };
     expect(await scheduledDoors(games([{ ...HOST, ...inCup }, { ...BACK, ...inCup }]).client, id)).toEqual(doors);
@@ -117,13 +117,31 @@ describe('what a game is to its round', () => {
 
   it('a match left behind by a round under way can be started, and has no time to set', async () => {
     const db = games([{ ...HOST, status: 'active' }, { ...BACK, status: 'scheduled', tournaments: { status: 'active' } }]);
-    expect(await scheduledDoors(db.client, 'back-9')).toEqual({ start: true, time: false, closed: null });
+    expect(await scheduledDoors(db.client, 'back-9')).toEqual({ start: true, time: false, closed: null, roundPlanned: false });
   });
 
   it('a match a withdrawal decided is never started', async () => {
     const [kari, nina] = BACK.game_players;
     const decided = { ...BACK, source_game_id: null, status: 'scheduled', tournaments: { status: 'active' }, game_players: [kari, { ...nina, withdrawn_at: '2026-12-20T10:00:00Z' }] };
     expect(await scheduledDoors(games([decided]).client, 'back-9')).toMatchObject({ start: false, closed: 'decided_by_withdrawal' });
+  });
+
+  // Nina withdrew from a four-ball. Whether Jon plays on alone is the organiser's
+  // choice, and until it is made nobody says that the match is decided.
+  it.each([
+    ['no choice yet', {}, 'active', 'jon', { start: false, closed: 'play_on_pending' }],
+    ['the partner plays alone', { withdrawal_play_on: true }, 'active', 'jon', { start: true, closed: null }],
+    ['the organiser said no', { withdrawal_play_on: false }, 'active', 'jon', { start: false, closed: 'decided_by_withdrawal' }],
+    ['no partner is left', {}, 'active', null, { start: false, closed: 'decided_by_withdrawal' }],
+    // The choice is made in a cup under way.
+    ['the cup is a draft', {}, 'draft', 'jon', { start: false, closed: 'decided_by_withdrawal' }],
+  ])('a four-ball with a withdrawal, %s', async (_what, config, cup, partner, doors) => {
+    const row = (user_id: string, team_number: number, withdrawn_at: string | null = null) => ({ user_id, team_number, withdrawn_at });
+    const fourball = {
+      ...BACK, source_game_id: null, status: 'scheduled', tournaments: { status: cup }, game_mode: 'fourball_matchplay', mode_config: { team_size: 2, ...config },
+      game_players: [row('per', 1), row('ola', 1), row('nina', 2, '2026-12-20T10:00:00Z'), row('jon', 2, partner ? null : '2026-12-20T10:00:00Z')],
+    };
+    expect(await scheduledDoors(games([fourball]).client, 'back-9')).toMatchObject(doors);
   });
 
   // Nina withdrew before the start. The best ball is decided and never starts, so
@@ -134,7 +152,7 @@ describe('what a game is to its round', () => {
     const back = { ...BACK, status: 'scheduled', tournaments: { status: 'active' } };
     const db = games([decided, back]);
     expect(await waitsForItsRound(db.client, 'back-9')).toBe(false);
-    expect(await scheduledDoors(db.client, 'back-9')).toEqual({ start: true, time: true, closed: null });
+    expect(await scheduledDoors(db.client, 'back-9')).toEqual({ start: true, time: true, closed: null, roundPlanned: true });
     // The scorecard of a group starts for those who are left.
     expect(await waitsForItsRound(games([{ ...decided, is_round_card: true }, back]).client, 'back-9')).toBe(true);
   });

@@ -28,6 +28,7 @@ describe('editViewOf', () => {
 it.each([
   ['a planned game', { start: true, time: true, closed: null }, 'Start runden nå', undefined],
   ['a match in a finished cup', { start: false, time: false, closed: 'cup_finished' }, undefined, 'Cupen ble avsluttet før kampen var spilt.'],
+  ['a four-ball that waits for a choice', { start: false, time: true, closed: 'play_on_pending' }, undefined, 'Noen har trukket seg. Velg i cupen om makkeren skal spille alene.'],
   ['a match a withdrawal decided', { start: false, time: true, closed: 'decided_by_withdrawal' }, undefined, 'Kampen er allerede avgjort uten spill — noen trakk seg. Kan ikke startes.'],
 ])('%s: the start, or the reason there is none', async (_what, now, label, reason) => {
   doors = now;
