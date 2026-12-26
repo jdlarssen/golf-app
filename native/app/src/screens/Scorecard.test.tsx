@@ -44,7 +44,7 @@
 //     og regelen `teeShots.test.ts` sin; her låses koblingen.
 //
 // Innlesingen ved fokus testes ikke: mocken under gjør `useFocusEffect` om til
-// `useEffect`, så testen kan ikke skille fokus fra mount.
+// `useEffect`. En test kan gi fokus på nytt med `mockFocus`.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { Alert } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
@@ -234,8 +234,18 @@ jest.mock('../session', () => ({
 }));
 // Fokus-refetchen kommer fra navigasjonen. En hel NavigationContainer for én
 // render-test er mer rigg enn testen er verdt; effekten er den samme.
+// `mockFocus` lar en test gi skjermen fokus på nytt mens den står montert.
+const mockFocus = { all: new Set<() => void>() };
 jest.mock('@react-navigation/native', () => ({
-  useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
+  useFocusEffect: (callback: () => void) =>
+    require('react').useEffect(() => {
+      mockFocus.all.add(callback);
+      const leave = callback() as unknown as (() => void) | undefined;
+      return () => {
+        mockFocus.all.delete(callback);
+        leave?.();
+      };
+    }, [callback]),
   useIsFocused: () => true,
 }));
 
@@ -1710,6 +1720,15 @@ describe('Scorecard — hull uten Wolf-valg', () => {
     expect(box().buttons[0]!.text).toBe('Gå til hull 3');
   });
 
+  it('knappen går til hullet der den som leverer, selv er ulv: bare ulven kan velge', async () => {
+    fetchWolfChoices.mockResolvedValue(choicesOn(without(6, 9)));
+    await open();
+    await deliver();
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+    expect(box().body).toContain('Hull 6 og 9 mangler Wolf-valget.');
+    expect(box().buttons[0]!.text).toBe('Gå til hull 9');
+  });
+
   it('leverer uten å spørre når alle valgene er gjort, og når hentingen feiler', async () => {
     fetchWolfChoices.mockResolvedValueOnce(choicesOn(allHoles)).mockRejectedValueOnce(new Error('nett'));
     await open();
@@ -1729,6 +1748,8 @@ describe('Scorecard — hull uten Wolf-valg', () => {
       await deliver();
       await deliver();
       expect(screen.getByTestId('submit-scorecard')).toBeDisabled();
+      // Ingenting er sendt ennå.
+      expect(screen.getByTestId('submit-scorecard')).toHaveTextContent('Sjekker valgene …');
       expect(submit.submitCard).not.toHaveBeenCalled();
       await act(async () => {
         await jest.advanceTimersByTimeAsync(3000);
@@ -1756,6 +1777,19 @@ describe('Scorecard — hull uten Wolf-valg', () => {
     focused = false;
     await act(async () => answer(choicesOn(allHoles)));
     focused = true;
+    const stopped = 'Kortet er ikke levert. Trykk «Lever» igjen.';
+    expect(await screen.findByTestId('submit-partial')).toHaveTextContent(stopped);
+
+    // Ut til et hull og tilbake: skjermen har fokus igjen, men trykket er fra før.
+    hold();
+    await deliver();
+    expect(screen.queryByTestId('submit-partial')).toBeNull();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      for (const focus of [...mockFocus.all]) focus();
+    });
+    await act(async () => answer(choicesOn(allHoles)));
+    expect(await screen.findByTestId('submit-partial')).toHaveTextContent(stopped);
 
     hold();
     await deliver();
@@ -1764,6 +1798,7 @@ describe('Scorecard — hull uten Wolf-valg', () => {
     ]);
     await act(async () => answer(choicesOn(allHoles)));
     await waitFor(() => expect(screen.getByTestId('queue-guard')).toBeTruthy());
+    expect(screen.getByTestId('submit-partial')).toHaveTextContent(stopped);
     expect(submit.submitCard).not.toHaveBeenCalled();
     expect(alert).not.toHaveBeenCalled();
     mockState.queue = Promise.resolve([]);

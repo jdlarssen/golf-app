@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeLeaderboard } from '@/lib/scoring';
 import type { BingoBangoBongoHoleInput, ScoringContext, WolfHoleChoice } from '@/lib/scoring/modes/types';
-import { missingChoices, missingChoicesMessage, type MissingChoices } from './missingChoices';
+import { firstHoleToFix, missingChoices, missingChoicesMessage, type MissingChoices } from './missingChoices';
 
 const NAMES = ['ada', 'bo', 'kari', 'dag'];
 const hull = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -111,6 +111,27 @@ describe('missingChoices', () => {
     expect(missingChoices(null, [{ holeNumber: 1, strokes: 4 }])).toBeNull();
     const skins = { kind: 'skins', holes: [] } as unknown as Parameters<typeof missingChoices>[0];
     expect(missingChoices(skins, [{ holeNumber: 1, strokes: 4 }])).toBeNull();
+  });
+});
+
+describe('firstHoleToFix', () => {
+  const missing: MissingChoices = {
+    kind: 'wolf',
+    holes: [
+      { holeNumber: 5, wolfUserId: 'kari' },
+      { holeNumber: 6, wolfUserId: 'ola' },
+    ],
+  };
+
+  it('is the hole where the reader is the wolf: nobody else can make the choice', () => {
+    expect(firstHoleToFix(missing, 'ola', [])).toBe(6);
+    expect(firstHoleToFix(missing, 'nina', [])).toBe(5);
+    expect(firstHoleToFix({ kind: 'bingo_bango_bongo', holes: [{ holeNumber: 7 }, { holeNumber: 8 }] }, 'ola', [])).toBe(7);
+  });
+
+  it('is an earlier hole without strokes before that', () => {
+    expect(firstHoleToFix(missing, 'ola', [3, 11])).toBe(3);
+    expect(firstHoleToFix(missing, 'ola', [11])).toBe(6);
   });
 });
 
