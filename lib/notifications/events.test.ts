@@ -625,3 +625,28 @@ describe('a whole field is told at the same time', () => {
     log.mockRestore();
   });
 });
+
+describe('a full club round: at most 20 notices at a time', () => {
+  const field = Array.from({ length: 150 }, (_, i) => ({ user_id: `p${i}` }));
+  const game = { id: 'game-1', name: 'Klubbkveld' };
+
+  it.each([
+    ['finished', () => notifyPlayersGameFinished(field, game, 'endGame')],
+    ['started', () => notifyPlayersGameStarted(field, game, 'startGame')],
+  ])('%s: all 150 are told', async (_name, send) => {
+    let inFlight = 0;
+    let most = 0;
+    notifyMock.mockImplementation(async () => {
+      most = Math.max(most, ++inFlight);
+      await Promise.resolve();
+      inFlight -= 1;
+      return { shouldAlsoSendMail: true };
+    });
+
+    await send();
+
+    expect(most).toBe(20);
+    const told = notifyMock.mock.calls.map(([o]) => (o as { userId: string }).userId);
+    expect(new Set(told).size).toBe(150);
+  });
+});
