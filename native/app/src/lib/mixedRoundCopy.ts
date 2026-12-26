@@ -73,6 +73,10 @@ export const MIXED_ROUND_TEXT = {
     missing: '{who, select, you {Du} other {{name}}} mangler score på hull {holes}. {count, plural, one {Er det spilt, før scoren først.} other {Er de spilt, før scorene først.}}',
     undo: 'Runden regnes som om {who, select, you {du aldri trakk deg} other {{name} aldri trakk seg}}. Poeng de andre fikk på hull uten score, kan falle bort.',
     noSeat: 'Spilleren har ingen plass i oppsettet og kan ikke bli med igjen.',
+    pointsStand: 'Poengene du har vunnet, står, men du får ingen plassering.{next, select, undo { Du kan angre så lenge spillet er aktivt.} organiser { Er det feil, si fra til arrangøren.} other {}}',
+    notice: 'Du har trukket deg. Poengene du har vunnet, står, men du får ingen plassering.',
+    finishing: 'Avslutter du nå, blir spillere uten hake stående som ikke levert. Scorene de rakk å registrere, teller fortsatt. {ending} Resten låses, og tavla åpnes for alle.',
+    scoresFirst: 'Mangler en spiller score på hull som er spilt, før scorene først.',
   },
 } as const;
 

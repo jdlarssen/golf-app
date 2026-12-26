@@ -18,7 +18,7 @@ import { cardModeOf } from '@/lib/scoring/modes/types';
 import { formatTeeOffDateLocale } from '@/lib/i18n/format';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { captainWithdrawalState } from '@/lib/games/teamCaptaincy';
-import { missingScoresNote } from '@/lib/games/missingScoresNote';
+import { missingScoresNotes } from '@/lib/games/missingScoresNotes';
 import { guestNamesOf, readBroughtGuests } from '@/lib/games/broughtGuests';
 import { submitWithdraw } from './actions';
 import { CaptainHasTeamNotice } from './CaptainHasTeamNotice';
@@ -156,7 +156,7 @@ export default async function TrekkFraPage({
     isActiveWithdrawable && game.game_mode === 'mixed_round'
       ? {
           warning: (await getTranslations('mixedRound'))('withdraw.self'),
-          missing: await missingScoresNote(game.id, userId, null),
+          missing: (await missingScoresNotes(game.id, [{ userId, name: null }]))[0],
         }
       : null;
 

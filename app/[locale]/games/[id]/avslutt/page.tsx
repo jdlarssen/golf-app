@@ -39,6 +39,7 @@ import { endGameWithSideWinners } from '@/app/[locale]/admin/games/[id]/avslutt/
 import { endGame } from '@/app/[locale]/admin/games/[id]/actions';
 import { endGameMarkingWithdrawals } from '@/app/[locale]/admin/games/[id]/avslutt-likevel/actions';
 import { remindMissingPlayers } from './actions';
+import { missingScoresNotes } from '@/lib/games/missingScoresNotes';
 import { TeeShotOrganizerNotice } from '@/components/games/TeeShotOrganizerNotice';
 
 type Params = Promise<{ id: string }>;
@@ -211,6 +212,18 @@ export default async function CreatorAvsluttPage({
     display_name: displayName(gp),
   }));
 
+  // #3209: in Byttelag a hole without a score can take points from the others.
+  const missingScores = (
+    game.game_mode === 'mixed_round'
+      ? await missingScoresNotes(
+          gameId,
+          missing.map((gp) => ({ userId: gp.user_id, name: gp.user_id === role.userId ? null : displayName(gp) })),
+        )
+      : []
+  ).map((note) => (
+    <p key={note} data-testid="missing-scores" className="text-sm text-muted">{note}</p>
+  ));
+
   const missingList = missing.length > 0 && (
     <div
       data-testid="finish-missing"
@@ -316,6 +329,7 @@ export default async function CreatorAvsluttPage({
     body = (
       <div className="space-y-4 px-1">
         {missingList}
+        {missingScores}
         {remindBlock}
         <SideWinnersForm
           gameId={gameId}
@@ -358,6 +372,7 @@ export default async function CreatorAvsluttPage({
             ? tMixed('withdraw.finishing', { ending: tMixed('withdraw.ending') })
             : allowWd ? t('explanationAllowWd') : t('explanationNoWd')}
         </p>
+        {missingScores}
         <form id={END_ANYWAY_FORM_ID} action={endAnywayAction}>
           {/* K11-2b (#3042): finishing locks every card in the game. */}
           <QueueGatedSubmitButton
