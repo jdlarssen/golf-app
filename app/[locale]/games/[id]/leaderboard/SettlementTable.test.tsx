@@ -1,5 +1,6 @@
+import { Activity } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { SettlementTable, type SettlementPlayerInfo } from './SettlementTable';
 import type { Settlement } from '@/lib/scoring/settlement';
 import { block } from '@/app/__tests__/cssTokens';
@@ -117,6 +118,27 @@ describe('SettlementTable', () => {
       expect(screen.queryByTestId('settlement-copy')).not.toBeInTheDocument();
     } finally {
       top.mockRestore();
+    }
+  });
+
+  it('«Kopiert» does not stay when the player leaves the page at once', async () => {
+    vi.useFakeTimers();
+    try {
+      const page = (mode: 'visible' | 'hidden') => (
+        <Activity mode={mode}>
+          <SettlementTable settlement={SETTLEMENT} playersById={PLAYERS} gameName="Lørdagsrunden" mode="skins" isFinal />
+        </Activity>
+      );
+      const { rerender } = render(page('visible'));
+      const label = screen.getByTestId('settlement-copy').textContent;
+      await act(async () => fireEvent.click(screen.getByTestId('settlement-copy')));
+      expect(screen.getByTestId('settlement-copy').textContent).not.toBe(label);
+      rerender(page('hidden'));
+      rerender(page('visible'));
+      act(() => vi.advanceTimersByTime(5_000));
+      expect(screen.getByTestId('settlement-copy').textContent).toBe(label);
+    } finally {
+      vi.useRealTimers();
     }
   });
 
