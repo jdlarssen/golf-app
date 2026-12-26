@@ -791,7 +791,10 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
           bundle={bundle}
           userId={userId}
           onChanged={refresh}
-          onFinish={() => navigation.navigate('EndGame', { gameId })}
+          onFinish={(door) => {
+            if (door.to === 'EndGame') navigation.navigate('EndGame', { gameId: door.gameId });
+            if (door.to === 'CupFinish') openOrReturn(navigation, 'CupFinish', { cupId: door.cupId });
+          }}
           onOpenPayments={() => openOrReturn(navigation, 'PaymentStatus', { gameId })}
         />
       ) : null}

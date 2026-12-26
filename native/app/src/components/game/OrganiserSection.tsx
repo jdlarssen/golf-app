@@ -62,6 +62,7 @@ import {
   type GameMode,
 } from '../../../../../lib/scoring/modes/types';
 import { ChevronIcon, PlussIcon } from '../icons/Icons';
+import { FinishDoorView } from '../FinishDoorView';
 import { WebLinkButton } from '../WebLinkButton';
 import { GuestForm } from '../create/GuestForm';
 import { teeAvailabilityOf, teeChoiceFromDb } from '../../../../../lib/games/teeChoice';
@@ -69,6 +70,7 @@ import { clampGenderToTee } from '../../../../../lib/games/clampGenderToTee';
 import { PlayerTeeSigns, playerTeeOf } from '../create/TeeSign';
 import { TeeDot } from '../create/TeeDot';
 import { teeDotColor } from '../../../../../lib/courses/teeColors';
+import { finishDoorOf, type FinishDoor } from '../../lib/finishDoor';
 import { teamNameOf } from '../../lib/teamDisplay';
 import { CATEGORY_TEXT, TEAMS_TEXT } from '../../lib/teamsCopy';
 import { teeAvailability } from '../../lib/teeChoice';
@@ -166,8 +168,9 @@ export function OrganiserSection({
    *
    * Sendes inn i stedet for at seksjonen navigerer selv: den kjenner ingen
    * ruter i dag, og avslutningen skal ikke være grunnen til at den begynner.
+   * #3174: en match som leser en runde, avsluttes der `finishDoorOf` sier.
    */
-  onFinish: () => void;
+  onFinish: (door: FinishDoor) => void;
   /** #2749: åpne «Hvem har betalt?». Sendes inn av samme grunn som `onFinish`. */
   onOpenPayments: () => void;
 }) {
@@ -451,6 +454,7 @@ export function OrganiserSection({
   // demper per-spill-varslene. `finishRound` avviser dem uansett — men en knapp
   // som garantert svarer «nei» er verre enn en setning som sier hvor det gjøres.
   const isCupGame = game.tournamentId !== null;
+  const finishDoor = finishDoorOf(bundle);
   // #1917: her sto en note om at trekk-knappen manglet på egen rad. Nå står
   // knappen. Vakt (c) i 0147/0168 nekter fortsatt appen å SKRIVE frafallet selv
   // — den går via `/api/games/[id]/withdraw-self`, som skriver med service-role
@@ -955,12 +959,14 @@ export function OrganiserSection({
         </Tap>
       ) : null}
 
-      {active ? (
+      {active && finishDoor ? <FinishDoorView door={finishDoor} onOpen={onFinish} /> : null}
+
+      {active && !finishDoor ? (
         <Tap
           style={ui.button}
           disabled={busy}
           testID="organiser-finish"
-          onPress={onFinish}
+          onPress={() => onFinish({ to: 'EndGame', gameId: game.id })}
         >
           <Text style={ui.buttonText}>Avslutt runden</Text>
         </Tap>
