@@ -15,6 +15,7 @@ export const HCP_ALLOWANCE_MODES = [
   'singles_matchplay',
   'best_ball',
   'solo_strokeplay',
+  'mini_cup',
 ] as const satisfies readonly AppGameMode[];
 
 export type HcpAllowanceMode = (typeof HCP_ALLOWANCE_MODES)[number];
@@ -42,4 +43,5 @@ export const BRUTTO_HELPER: Record<HcpAllowanceMode, string> = {
   singles_matchplay: 'Scratch-matchplay — laveste bruttoscore per hull vinner.',
   best_ball: 'Ingen handicap — laveste bruttoscore per hull per lag vinner.',
   solo_strokeplay: 'Scratch-slagspill — lavest sum av bruttoslag vinner.',
+  mini_cup: 'Ingen handicap. Hver match spilles på bruttoscore.',
 };
