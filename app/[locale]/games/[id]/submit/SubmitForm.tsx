@@ -127,6 +127,8 @@ export function SubmitForm({
   const [asking, setAsking] = useState(false);
   // «Lever likevel» has answered the question for the submit it starts.
   const answered = useRef(false);
+  // The choice was made while the sheet stood open: close it for good.
+  if (asking && !missingChoices) setAsking(false);
   const [marker, setMarker] = useState<string | null>(null);
   const needsMarker = markerOptions !== undefined && marker === null;
 
@@ -268,9 +270,15 @@ export function SubmitForm({
         open={asking}
         title={tChoices('askTitle')}
         closeLabel={tChoices('close')}
-        onClose={() => setAsking(false)}
+        describedBy="missing-choices-ask"
+        onClose={() => {
+          setAsking(false);
+          // Only the wolf can make the choice, on their own phone. Read it again,
+          // so the next tap does not say it still lacks.
+          router.refresh();
+        }}
       >
-        <div className="space-y-3 text-[15px] text-text" data-testid="missing-choices-ask">
+        <div id="missing-choices-ask" className="space-y-3 text-[15px] text-text" data-testid="missing-choices-ask">
           {missingHoles > 0 && <p>{t('confirmMissing', { count: missingHoles })}</p>}
           <p>{missingChoices.text}</p>
           <p className="text-muted">{tChoices('undo')}</p>

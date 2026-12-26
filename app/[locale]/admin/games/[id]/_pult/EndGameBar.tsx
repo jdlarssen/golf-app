@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
+import { MissingChoicesNote } from '@/components/games/MissingChoicesNote';
 import { SmartLink } from '@/components/ui/SmartLink';
 import type { EndGameReadiness } from '@/lib/games/organizerDesk';
+import type { GameMode } from '@/lib/scoring/modes/types';
 import { EndGameButton } from '../EndGameButton';
 
 /**
@@ -14,7 +16,8 @@ import { EndGameButton } from '../EndGameButton';
  * 40 px top margin.
  *
  *  - `ready`: today's finish button (confirm and side-tournament wizard as
- *    before), with the «all handed in» line over it.
+ *    before), with the «all handed in» line over it, and the holes that lack
+ *    a Wolf or bingo choice.
  *  - `only_missing` / `blocked`: a grey, disabled button and what it waits
  *    for. Only when missing deliveries are the sole blocker does «Avslutt
  *    likevel →» appear, to today's pages.
@@ -25,6 +28,7 @@ export async function EndGameBar({
   total,
   requirePeerApproval,
   gameId,
+  gameMode,
   lockGameIds,
   endAction,
   sideTournament,
@@ -35,6 +39,7 @@ export async function EndGameBar({
   total: number;
   requirePeerApproval: boolean;
   gameId: string;
+  gameMode: GameMode;
   /** K11-2b (#3042): the games whose queued strokes the finish waits for. */
   lockGameIds: readonly string[];
   endAction: () => void | Promise<void>;
@@ -57,6 +62,7 @@ export async function EndGameBar({
       {readiness === 'ready' ? (
         <>
           {readyNote}
+          <MissingChoicesNote gameId={gameId} gameMode={gameMode} className="" />
           <p className="text-[12px] text-muted">
             {tCta('allReadyBody', {
               andApproved: requirePeerApproval ? tCta('allReadyAndApproved') : '',
