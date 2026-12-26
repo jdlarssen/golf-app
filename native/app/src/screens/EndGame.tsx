@@ -72,6 +72,9 @@ import {
   type ReminderPreview,
 } from '../data/remind';
 import { withdrawSelf } from '../data/withdrawSelf';
+import type { LocalScore } from '../data/db';
+import { mixedRoundWithdrawText } from '../lib/mixedRoundWithdraw';
+import { useScoreCatchUp } from '../lib/useScoreCatchUp';
 import { describeFailure } from '../lib/actionFeedback';
 import { displayName, formatClock, formatNameList } from '../lib/display';
 import {
@@ -130,7 +133,7 @@ import {
   WITHDRAW_SELF,
 } from '../lib/rosterCopy';
 import { teeShotMinimum } from '../lib/teeShotTeams';
-import { useGameBundle } from '../lib/useGameData';
+import { useGameBundle, useLocalScores } from '../lib/useGameData';
 import { useIsAdmin } from '../lib/useIsAdmin';
 import { approvalHelpFor } from '../lib/endGameApproval';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
@@ -148,6 +151,20 @@ import { FONTS, fraunces, interLine, TAP, useTheme } from '../theme';
  * den grå knappen når et avslag sendte skjermen tilbake til lista.
  */
 type NoticeAt = `approve:${string}` | 'withdraw-self' | 'confirm' | 'list';
+
+/** Slagene i runden, hentet på nytt når skjermen åpnes (også fra et varsel). */
+function RoundScores({
+  gameId,
+  children,
+}: {
+  gameId: string;
+  children: (scores: readonly LocalScore[]) => ReactNode;
+}) {
+  const { scores, reload } = useLocalScores(gameId);
+  const { seedFailed } = useScoreCatchUp(gameId, reload);
+  // Uten nett kan telefonen mangle slag de andre har ført. Da sies ingenting om hull.
+  return children(seedFailed ? [] : scores);
+}
 
 export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   const { colors, scheme, ui } = useTheme();
@@ -557,6 +574,60 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   const ownMissing = plan.missing.some((entry) => entry.player.userId === userId);
   const ownUnapproved = plan.unapproved.some((player) => player.userId === userId);
 
+  // Under lista: hva et trekk betyr, og «Trekk meg». Slagene er bare hentet i
+  // Byttelag (#3209), der teksten nevner hullene de avhukede mangler score på.
+  const withdrawArea = (roundScores: readonly LocalScore[]) => {
+    const text = mixedRoundWithdrawText(bundle, roundScores);
+    const missing = plan.missing
+      .filter((entry) => entry.withdrawable && acknowledged.has(entry.player.userId))
+      .flatMap((entry) => text?.missing(entry.player.userId) ?? []);
+    return (
+      <>
+        <View style={styles.hintBox}>
+          <Text style={[styles.hint12, { color: colors.muted }]}>
+            {anyWithdrawable ? (text?.ending ?? END_GAME_TEXT.withdrawHint) : END_GAME_TEXT.noCardHint}
+          </Text>
+          {missing.map((line) => (
+            <Text key={line} style={[styles.hint12, { color: colors.muted }]} testID="end-game-missing-scores">
+              {line}
+            </Text>
+          ))}
+        </View>
+        {plan.withdrawalSupported && ownMissing ? (
+          // Egen rad står i lista med `ownRowHint`, og knappen finnes BARE i
+          // formatene som har frafall (#1934). Knappen står under lista og
+          // ikke inni raden: raden er selv en `Pressable` (avkryssingen), og
+          // en knapp inni den ville stjålet tappet. #1917: her sto en lenke
+          // til nettsiden. Nå gjøres frafallet her.
+          <View style={styles.actionBox}>
+            <Tap
+              style={[styles.outlinePill, { borderColor: colors.primary }, queueBlocked && { opacity: 0.45 }]}
+              disabled={busy || queueBlocked}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: busy || queueBlocked }}
+              testID="end-game-withdraw-self"
+              onPress={() =>
+                Alert.alert(WITHDRAW_SELF.confirmTitle, text?.self(userId) ?? WITHDRAW_SELF.confirmBody, [
+                  { text: END_GAME_TEXT.cancel, style: 'cancel' },
+                  {
+                    text: WITHDRAW_SELF.confirmCta,
+                    style: 'destructive',
+                    onPress: () => void withdrawMe(),
+                  },
+                ])
+              }
+            >
+              <Text style={[styles.pillText15, { color: colors.primary }]}>
+                {queueSyncing ? queueSyncingLabel(queueCounts) : WITHDRAW_SELF.label}
+              </Text>
+            </Tap>
+            {noticeFor('withdraw-self')}
+          </View>
+        ) : null}
+      </>
+    );
+  };
+
   return (
     <View style={[styles.fill, { backgroundColor: colors.bg }]}>
       <BottomBarLayout
@@ -814,42 +885,11 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
                 </View>
               ))}
             </View>
-            <View style={styles.hintBox}>
-              <Text style={[styles.hint12, { color: colors.muted }]}>
-                {anyWithdrawable ? END_GAME_TEXT.withdrawHint : END_GAME_TEXT.noCardHint}
-              </Text>
-            </View>
-            {plan.withdrawalSupported && ownMissing ? (
-              // Egen rad står i lista med `ownRowHint`, og knappen finnes BARE i
-              // formatene som har frafall (#1934). Knappen står under lista og
-              // ikke inni raden: raden er selv en `Pressable` (avkryssingen), og
-              // en knapp inni den ville stjålet tappet. #1917: her sto en lenke
-              // til nettsiden. Nå gjøres frafallet her.
-              <View style={styles.actionBox}>
-                <Tap
-                  style={[styles.outlinePill, { borderColor: colors.primary }, queueBlocked && { opacity: 0.45 }]}
-                  disabled={busy || queueBlocked}
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: busy || queueBlocked }}
-                  testID="end-game-withdraw-self"
-                  onPress={() =>
-                    Alert.alert(WITHDRAW_SELF.confirmTitle, WITHDRAW_SELF.confirmBody, [
-                      { text: END_GAME_TEXT.cancel, style: 'cancel' },
-                      {
-                        text: WITHDRAW_SELF.confirmCta,
-                        style: 'destructive',
-                        onPress: () => void withdrawMe(),
-                      },
-                    ])
-                  }
-                >
-                  <Text style={[styles.pillText15, { color: colors.primary }]}>
-                    {queueSyncing ? queueSyncingLabel(queueCounts) : WITHDRAW_SELF.label}
-                  </Text>
-                </Tap>
-                {noticeFor('withdraw-self')}
-              </View>
-            ) : null}
+            {game.gameMode === 'mixed_round' ? (
+              <RoundScores gameId={scoresGameId(game)}>{withdrawArea}</RoundScores>
+            ) : (
+              withdrawArea([])
+            )}
             <ReminderPanel gameId={gameId} />
           </>
         ) : null}

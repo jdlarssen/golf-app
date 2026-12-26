@@ -523,6 +523,29 @@ describe('undoSelfWithdraw', () => {
     const result = await undoSelfWithdraw(GAME_ID, USER_ID);
     expect(result).toEqual({ ok: false, error: 'game_locked' });
   });
+
+  it.each([
+    [4, { ok: true, kept: true }],
+    [null, { ok: false, error: 'game_locked' }],
+  ])('Byttelag: seat %s decides whether there is anything to come back to (#3209)', async (team_number, expected) => {
+    adminMock = buildSupabaseMock([
+      { data: { id: GAME_ID, status: 'active', game_mode: 'mixed_round' }, error: null },
+      {
+        data: {
+          user_id: USER_ID,
+          team_number,
+          withdrawn_at: '2026-06-01T10:00:00.000Z',
+          withdrawn_by_user_id: USER_ID,
+        },
+        error: null,
+      },
+      { data: [{ user_id: USER_ID }], error: null },
+    ]);
+    const { undoSelfWithdraw } = await import('./withdrawSelf');
+
+    expect(await undoSelfWithdraw(GAME_ID, USER_ID)).toEqual(expected);
+    expect(adminMock.__fromCalls.some((c) => c.method === 'update')).toBe(team_number !== null);
+  });
 });
 
 /**

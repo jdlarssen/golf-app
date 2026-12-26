@@ -92,6 +92,7 @@ import { flightPickerVisible } from '../lib/flightPicker';
 import { paymentView } from '../lib/paymentView';
 import { roundStartIso } from '../lib/roundStart';
 import { gateReason } from '../lib/formatGate';
+import { mixedRoundWithdrawText } from '../lib/mixedRoundWithdraw';
 import { playerWithdrawKind } from '../lib/playerWithdraw';
 import { GameLoadFailed } from '../components/GameLoadFailed';
 import {
@@ -772,6 +773,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
         scoresGameId={scoresId}
         gameName={game.name}
         kind={withdrawKind}
+        bodyActive={mixedRoundWithdrawText(bundle, localScores)?.self(userId)}
         onChanged={refresh}
         onLeft={() => backTo(navigation, 'Home')}
         onCup={() =>
@@ -788,6 +790,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
       {isOrganiser ? (
         <OrganiserSection
           bundle={bundle}
+          scores={localScores}
           userId={userId}
           onChanged={refresh}
           onFinish={() => navigation.navigate('EndGame', { gameId })}

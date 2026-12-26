@@ -4,7 +4,7 @@ import { notify } from '@/lib/notifications/notify';
 import { notifyOrganizerIfAllDelivered } from '@/lib/notifications/organizerNotices';
 import { displayNameForOthers } from '@/lib/users/displayName';
 import { isMiniCupRosterLocked } from '@/lib/games/miniCupGuard';
-import { softWithdrawOpen } from '@/lib/games/softWithdrawRule';
+import { softWithdrawOpen, undoWithdrawOpen } from '@/lib/games/softWithdrawRule';
 import { expectAffected } from '@/lib/supabase/affectedRows';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { promoteWaitlist } from '@/lib/games/promoteWaitlist';
@@ -580,11 +580,12 @@ export async function undoSelfWithdraw(
       .maybeSingle<Pick<GameSnapshot, 'id' | 'status' | 'game_mode' | 'mode_config'>>(),
     admin
       .from('game_players')
-      .select('user_id, withdrawn_at, withdrawn_by_user_id')
+      .select('user_id, team_number, withdrawn_at, withdrawn_by_user_id')
       .eq('game_id', gameId)
       .eq('user_id', userId)
       .maybeSingle<{
         user_id: string;
+        team_number: number | null;
         withdrawn_at: string | null;
         withdrawn_by_user_id: string | null;
       }>(),
@@ -595,7 +596,8 @@ export async function undoSelfWithdraw(
   }
   const game = gameRes.data;
 
-  if (!softWithdrawOpen({ status: game.status, mode: cardModeOf(game.game_mode, game.mode_config) })) {
+  const mode = cardModeOf(game.game_mode, game.mode_config);
+  if (!softWithdrawOpen({ status: game.status, mode })) {
     return { ok: false, error: 'game_locked' };
   }
 
@@ -609,6 +611,11 @@ export async function undoSelfWithdraw(
   // samme ved en direkte skriving.
   if (playerRes.data.withdrawn_by_user_id !== userId) {
     return { ok: false, error: 'withdrawn_by_other' };
+  }
+
+  // #3209: a player without a seat has nothing to come back to. No button leads here.
+  if (!undoWithdrawOpen({ status: game.status, mode, seat: playerRes.data.team_number })) {
+    return { ok: false, error: 'game_locked' };
   }
 
   // #712: expectAffected catches 0-row no-op (row vanished or withdrawn_at

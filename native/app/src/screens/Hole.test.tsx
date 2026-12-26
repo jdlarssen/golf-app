@@ -1961,7 +1961,7 @@ describe('hullsiden i Byttelag', () => {
     const line = screen.getByTestId('mixed-round-line');
     expect(line).toHaveTextContent(/Du spiller med Tuva.*Best ball mot Aksel og Even · 1 poeng/);
     expect(line.props.accessibilityLabel).toBe(
-      'Du spiller med Tuva. Best ball mot Aksel og Even, 1 poeng. Hull 10: singler',
+      'Du spiller med Tuva. Best ball mot Aksel og Even, 1\u00a0poeng. Hull 10: singler',
     );
     expect(screen.getByTestId('mixed-round-line-side')).toHaveTextContent(/Hull 10:\s*singler/);
     expect(screen.getByTestId('flight-row-tuva')).toHaveTextContent(/På laget ditt/);

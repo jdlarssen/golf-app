@@ -21,6 +21,7 @@ import type { InviteFailure } from '../data/inviteToGame';
 import type { RosterActionFailure } from '../data/rosterActions';
 import type { SelfWithdrawFailure } from '../data/withdrawSelf';
 import type { StartRoundRefusal } from '../data/startGame';
+import { MIXED_ROUND_TEXT } from './mixedRoundCopy';
 import { WEB_LINK_TEXT } from './webLink';
 
 /**
@@ -368,6 +369,8 @@ export function describeRosterFailure(reason: RosterActionFailure): string {
       return 'Dette formatet har ingen lag å fordele spillerne på.';
     case 'withdrawal-unsupported':
       return 'I dette formatet kan du ikke trekke en spiller.';
+    case 'no-seat':
+      return MIXED_ROUND_TEXT.withdraw.noSeat;
     case 'bad-team':
       return 'Ugyldig lagnummer. Velg et lag fra listen.';
     case 'bad-flight':

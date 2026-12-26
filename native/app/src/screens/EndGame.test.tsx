@@ -51,6 +51,8 @@ import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import type { ScreenProps } from '../navigation';
 import { withdrawSelf } from '../data/withdrawSelf';
 import { mockQueueState, queuedStroke, resetQueue } from '../test/queueGateMock';
+import { holeScores } from '../test/homeFixtures';
+import { THREE_BY_SIX } from '../test/mixedRoundFixtures';
 import { EndGame } from './EndGame';
 
 // `mock`-prefiks kreves: jest heiser `jest.mock`-fabrikkene over
@@ -122,7 +124,14 @@ function setBundle(
 }
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
-jest.mock('../data/db', () => require('../test/queueGateMock').queueDbMock());
+const mockScores: { rows: unknown[] } = { rows: [] };
+const mockSeed = jest.fn(async () => 0);
+jest.mock('../data/seedScores', () => ({ seedGameScores: () => mockSeed() }));
+jest.mock('../data/db', () => ({
+  ...require('../test/queueGateMock').queueDbMock(),
+  getDb: jest.fn(async () => ({})),
+  listScoresForGame: jest.fn(async () => mockScores.rows),
+}));
 jest.mock('../data/syncWorker', () => require('../test/queueGateMock').drainMock());
 // Den ekte avgjørelsen, pakket inn så testen kan se at arket kaller den og tegner svaret
 // (som `endGamePlan.test.ts`). Alt annet i filen går gjennom den ekte funksjonen.
@@ -912,6 +921,39 @@ describe('EndGame', () => {
     await renderScreen();
 
     expect(screen.queryByTestId('end-game-withdraw-self')).toBeNull();
+  });
+
+  it('Byttelag: poengene står, og de avhukede som mangler score, nevnes (#3209)', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    setBundle([player({ userId: mockMe, teamNumber: 1 }), player({ userId: MATE, teamNumber: 2 })], {
+      gameMode: 'mixed_round',
+      modeConfig: THREE_BY_SIX,
+    });
+    mockScores.rows = [
+      ...holeScores(GAME_ID, mockMe, 9, 4).filter((row) => row.holeNumber !== 3),
+      ...holeScores(GAME_ID, MATE, 7, 4),
+    ];
+    await renderScreen();
+    expect(screen.getByText(/^Trukne spillere får ingen plassering\. Poengene de har vunnet, står\.$/)).toBeTruthy();
+    expect(screen.queryByTestId('end-game-missing-scores')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId(`end-game-check-${MATE}`));
+    expect(await screen.findByTestId('end-game-missing-scores')).toHaveTextContent(/^Makker mangler score på hull 8–9\./);
+
+    await fireEvent.press(screen.getByTestId('end-game-withdraw-self'));
+    expect(alert.mock.calls.at(-1)?.[1]).toMatch(/Poengene du har vunnet, står.*\n\nDu mangler score på hull 3\./);
+  });
+
+  it('Byttelag uten nett: slagene kan være ufullstendige, så ingen hull nevnes', async () => {
+    mockSeed.mockRejectedValueOnce(new Error('offline'));
+    setBundle([player({ userId: mockMe, submittedAt: '2026-09-01T09:00:00.000Z' }), player({ userId: MATE })], {
+      gameMode: 'mixed_round',
+      modeConfig: THREE_BY_SIX,
+    });
+    mockScores.rows = holeScores(GAME_ID, mockMe, 9, 4);
+    await renderScreen();
+    await fireEvent.press(screen.getByTestId(`end-game-check-${MATE}`));
+    await waitFor(() => expect(screen.queryByTestId('end-game-missing-scores')).toBeNull());
   });
 
   it('lar arrangøren trekke seg selv herfra', async () => {
