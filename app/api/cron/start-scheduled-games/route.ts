@@ -45,7 +45,7 @@ import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 // and WHICH count you got depended on the (unordered) due-query row order.
 // `pickStartNotificationTargets` collapses that to one game per player.
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 const LOG_PREFIX = 'cron/start-scheduled-games';
 
