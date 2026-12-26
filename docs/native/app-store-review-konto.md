@@ -303,6 +303,11 @@ Kjøringen rydder opp etter dette:
   (runde 1 åpen i 90 dager, runde 2 etter) og medlemmene er igjen review-kontoen,
   Emma, Jonas og Nora. Skriptet stempler rundevarslene som sendt, så cronen ikke
   pusher til review-kontoen.
+  Er en ekte person med i en flight, blir det `STOPP`, også når kontoen som startet den,
+  er slettet.
+- **Sendt resultatet til en gjest (#3041)?** Da tilhører gjesten en ekte person. Skriptet
+  bruker ikke gjesten igjen, men lager en ny med samme navn. Den gamle plassen i
+  demo-rundene og demo-ligaen fjernes.
 - **Laget egne runder, cuper eller ligaer (#3041)?** De slettes. En åpen runde, cup eller
   liga ville ellers sperret «Slett konto» for neste reviewer. Demo-rundene og
   demo-ligaen røres ikke her, for arrangøren eier dem. En runde kontrolløren selv har

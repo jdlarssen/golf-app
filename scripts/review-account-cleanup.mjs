@@ -12,16 +12,27 @@ export function ok(label, { data, error }) {
 
 const ids = (rows) => rows.map((r) => r.id);
 
+/** Stands in when the reviewer deleted the account: no row has this id. */
+export const NO_ACCOUNT = '00000000-0000-0000-0000-000000000000';
+
+/** A guest who was sent the result has a real address (lib/games/guestEmail.ts), and is somebody. */
+export const isUnclaimedGuest = (u) => u.is_guest && u.email.toLowerCase().endsWith('@guest.tornygolf.no');
+
 /** Which rows go, and why the reset must stop. A demo name exempts nothing. */
-export function planCleanup({ reviewUserId, allowedIds, knownRoundIds, games, cups, leagues, members }) {
-  const plan = { games, cups, leagues, stops: [] };
+export function planCleanup({ reviewUserId, allowedIds, deletedIds, knownRoundIds, games, flights, cups, leagues, members }) {
+  const withOthers = 'andre enn kontrolløren, demo-spilleren og gjester er med eller invitert';
+  const plan = { games, flights, cups, leagues, stops: [] };
   for (const r of [...games, ...cups, ...leagues]) {
     let reason = null;
     if (r.created_by !== reviewUserId) reason = 'laget av en annen enn kontrolløren';
-    else if (members.some((m) => m.of === r.id && !allowedIds.has(m.user_id))) reason = 'andre enn kontrolløren, demo-spilleren og gjester er med eller invitert';
+    else if (members.some((m) => m.of === r.id && !allowedIds.has(m.user_id))) reason = withOthers;
     else if (r.tournament_id && !ids(cups).includes(r.tournament_id)) reason = 'hører til en cup kontrolløren ikke eier';
     else if (r.league_round_id && !knownRoundIds.has(r.league_round_id)) reason = 'hører til en liga kontrolløren ikke eier';
     if (reason) plan.stops.push({ id: r.id, reason });
+  }
+  // Flights an earlier reviewer left in the demo league: step 6 deletes them.
+  for (const { id } of flights) {
+    if (members.some((m) => m.of === id && !allowedIds.has(m.user_id) && !deletedIds.has(m.user_id))) plan.stops.push({ id, reason: withOthers });
   }
   return plan;
 }
@@ -43,28 +54,31 @@ export async function loadCleanup(db, { reviewUserId, demoPlayerId, organizerId,
     for (const g of ok(`les games på ${column}`, await db.from('games').select(columns).in(column, parents))) games.set(g.id, g);
   }
 
+  const demoRounds = ids(rounds.filter((r) => !ownRounds.includes(r)));
+  const flights = ok('les flightene i demo-ligaen', await db.from('games').select(columns).in('league_round_id', demoRounds)).filter((g) => !games.has(g.id));
+
   const members = [];
+  const gameIds = [...games.keys(), ...ids(flights)];
   for (const [table, key, parents] of [
-    ['game_players', 'game_id', [...games.keys()]],
-    ['game_registration_requests', 'game_id', [...games.keys()]],
+    ['game_players', 'game_id', gameIds],
+    ['game_registration_requests', 'game_id', gameIds],
     ['tournament_participants', 'tournament_id', ids(cups)],
     ['league_players', 'league_id', ids(leagues)],
   ]) {
     const rows = ok(`les ${table}`, await db.from(table).select(`${key}, user_id`).in(key, parents));
     members.push(...rows.map((r) => ({ of: r[key], user_id: r.user_id })));
   }
-  const users = ok('les deltakerne', await db.from('users').select('id, is_guest, email').in('id', [...new Set(members.map((m) => m.user_id))]));
-  // A guest who was sent the result has a real address (lib/games/guestEmail.ts), and is somebody.
-  const guests = users.filter((u) => u.is_guest && u.email.toLowerCase().endsWith('@guest.tornygolf.no'));
-  const allowedIds = new Set([reviewUserId, demoPlayerId, ...ids(guests)]);
-  const invited = ok('les invitasjonene', await db.from('invitations').select('game_id').in('game_id', [...games.keys()]));
+  const users = ok('les deltakerne', await db.from('users').select('id, is_guest, email, deleted_at').in('id', [...new Set(members.map((m) => m.user_id))]));
+  const allowedIds = new Set([reviewUserId, demoPlayerId, ...ids(users.filter(isUnclaimedGuest))]);
+  const deletedIds = new Set(ids(users.filter((u) => u.deleted_at)));
+  const invited = ok('les invitasjonene', await db.from('invitations').select('game_id').in('game_id', gameIds));
   members.push(...invited.map((r) => ({ of: r.game_id, user_id: 'invitert' })));
   const positions = ok(
     'les posisjonssvarene',
     await db.from('course_position_reports').select('course_id, created_at, courses(name, position_source, position_checked_at)').eq('user_id', reviewUserId),
   );
   const knownRoundIds = new Set(ids(rounds));
-  const plan = planCleanup({ reviewUserId, allowedIds, knownRoundIds, games: [...games.values()], cups, leagues, members });
+  const plan = planCleanup({ reviewUserId, allowedIds, deletedIds, knownRoundIds, games: [...games.values()], flights, cups, leagues, members });
   const off = ok('les del sjeldne slag', await db.from('notification_preferences').select('user_id').eq('share_rare_shots', false).in('user_id', [...allowedIds].filter(Boolean)));
   const clubBlocks = ok('les klubbene', await db.rpc('is_sole_club_owner', { p_user_id: reviewUserId }, { get: true })) === true;
   return { plan, positions, clubBlocks, rareShots: { reviewer: !off.some((r) => r.user_id === reviewUserId), demoPlayer: !off.some((r) => r.user_id === demoPlayerId) } };
@@ -72,7 +86,7 @@ export async function loadCleanup(db, { reviewUserId, demoPlayerId, organizerId,
 
 /** The list, for `--vis` and for the log. A place the players settled after an answer may be the reviewer's. */
 export function cleanupLines({ plan, positions, clubBlocks, rareShots }) {
-  const lines = [['Runde', plan.games], ['Cup', plan.cups], ['Liga', plan.leagues]].flatMap(([kind, rows]) => rows.map((r) => `${kind}: «${r.name}» (${r.id}), ${r.status}`));
+  const lines = [['Runde', plan.games], ['Flight i demo-ligaen', plan.flights], ['Cup', plan.cups], ['Liga', plan.leagues]].flatMap(([kind, rows]) => rows.map((r) => `${kind}: «${r.name}» (${r.id}), ${r.status}`));
   for (const { course_id: id, created_at: at, courses: c } of positions) {
     const moved = c?.position_source === 'players' && new Date(c.position_checked_at) >= new Date(at);
     lines.push(`Posisjonssvar: ${c?.name} (${id})${moved ? ' — svaret kan ha flyttet banen, sjekk stedet for hånd' : ''}`);
