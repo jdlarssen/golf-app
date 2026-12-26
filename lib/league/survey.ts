@@ -63,6 +63,12 @@ export function surveyMinutesLeft(index: number): number {
 /** «Det tar omtrent 3 minutter»: on the card, in the notice, in the mail and over question 1. */
 export const SURVEY_MINUTES = surveyMinutesLeft(0);
 
+/**
+ * Answers cannot be changed once sent, so sending takes a press of its own. A
+ * press this soon after the last question came up was meant for «Neste».
+ */
+export const SURVEY_SEND_AFTER_MS = 600;
+
 /** Longest free text, in characters as an input counts them. */
 export const SURVEY_TEXT_MAX = 1000;
 
@@ -159,4 +165,23 @@ export function surveyStateFor(
   if (!survey) return null;
   if (answered) return 'answered';
   return Date.parse(survey.closes_at) > now ? 'open' : 'closed';
+}
+
+/** Two questionnaires never open by themselves within this long. */
+export const SURVEY_OPENING_PAUSE_MS = 24 * 60 * 60 * 1000;
+
+/** A player's first notice about a questionnaire. `shown_at`: they have had it open. */
+export type SurveyInvite = { league_id: string; closes_at: string; shown_at?: string | null };
+
+/**
+ * The leagues whose questionnaire may still open by itself for a player, the
+ * nearest deadline first. Once per league, also when it has two first notices.
+ */
+export function surveysToOpen(invites: readonly SurveyInvite[], now: number): string[] {
+  const shown = new Map(invites.flatMap((i) => (i.shown_at ? [[i.league_id, Date.parse(i.shown_at)] as const] : [])));
+  if ([...shown.values()].some((at) => now - at < SURVEY_OPENING_PAUSE_MS)) return [];
+  const left = invites
+    .filter((i) => !shown.has(i.league_id) && Date.parse(i.closes_at) > now)
+    .sort((a, b) => Date.parse(a.closes_at) - Date.parse(b.closes_at));
+  return [...new Set(left.map((i) => i.league_id))];
 }
