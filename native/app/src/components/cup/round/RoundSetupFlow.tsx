@@ -86,6 +86,24 @@ const placesKey = (players: readonly { id: string; groupNumber?: number | null }
     .sort()
     .join();
 
+/**
+ * Har noen fått et nytt nummer, skal de stå der. Fletter de egne byttene dem et annet sted
+ * enn numrene alene ville gjort, ville neste lagring skrevet over endringen uten at den synes.
+ */
+function hidesNewNumbers(
+  merged: readonly DraftGroup[],
+  plain: readonly DraftGroup[],
+  players: AppCupGenerateView['players'],
+  before: AppCupGenerateView['players'],
+): boolean {
+  const old = new Map(before.map((p) => [p.id, p.groupNumber ?? null]));
+  const seat = (groups: readonly DraftGroup[], id: string) =>
+    groups.findIndex((g) => g.team1.includes(id) || g.team2.includes(id));
+  return players.some(
+    (p) => p.groupNumber && p.groupNumber !== old.get(p.id) && seat(merged, p.id) !== seat(plain, p.id),
+  );
+}
+
 const sameGame = (a: DraftGame, b: DraftGame) => JSON.stringify(a) === JSON.stringify(b);
 
 export function RoundSetupFlow({
@@ -146,7 +164,15 @@ export function RoundSetupFlow({
   const [readPlayers, setReadPlayers] = useState(view.players);
   if (readPlayers !== view.players) {
     setReadPlayers(view.players);
-    setOwnGroups(groupsAfterNumbers(ownGroups, view.players, touchedGroups ? readPlayers : null, plan, seed));
+    const plain = groupsAfterNumbers(ownGroups, view.players, null, plan, seed);
+    const merged = touchedGroups ? groupsAfterNumbers(ownGroups, view.players, readPlayers, plan, seed) : plain;
+    if (hidesNewNumbers(merged, plain, view.players, readPlayers)) {
+      setOwnGroups(plain);
+      setTouchedGroups(false);
+      setError(roundFailureText('places_changed'));
+    } else {
+      setOwnGroups(merged);
+    }
   }
 
   const { groups, left, noTeam } = useMemo(() => {
