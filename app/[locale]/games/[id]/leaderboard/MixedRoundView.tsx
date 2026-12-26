@@ -15,7 +15,7 @@ import { LeaderboardHeader, LeaderboardShell } from './LeaderboardChrome';
 import { ResultBand } from './ResultBand';
 import { WithdrawnPlayersSection } from './WithdrawnPlayersSection';
 
-/** No place: nobody has a point yet. */
+/** No place, or no points in a part. */
 const NO_PLACE = '–';
 
 type MixedRoundViewProps = {
@@ -79,34 +79,36 @@ export function MixedRoundLiveView({
       <p data-testid="mixed-round-after" className="mt-1 text-sm text-muted">
         {[board.after, courseName].filter(Boolean).join(' · ')}
       </p>
-      <ol className="mt-3 divide-y divide-border rounded-[14px] border border-border bg-surface">
-        {board.players.map((player) => (
-          <li
-            key={player.userId}
-            data-testid={`mixed-round-place-${player.userId}`}
-            className="flex min-h-[60px] items-center gap-[18px] px-3 py-2.5 text-text"
-          >
-            <span className="sr-only">
-              {player.userId === viewerUserId ? `${player.label}. ${t('you')}` : player.label}
-            </span>
-            <span
-              aria-hidden="true"
-              className={`grid min-h-8 min-w-8 shrink-0 place-items-center rounded-full border border-border font-serif text-lg font-medium tabular-nums ${player.rank === null ? 'text-muted' : ''}`}
+      {board.players.length > 0 && (
+        <ol data-testid="mixed-round-places" className="mt-3 divide-y divide-border rounded-[14px] border border-border bg-surface">
+          {board.players.map((player) => (
+            <li
+              key={player.userId}
+              data-testid={`mixed-round-place-${player.userId}`}
+              className="flex min-h-[60px] items-center gap-[18px] px-3 py-2.5 text-text"
             >
-              {player.rank ?? NO_PLACE}
-            </span>
-            <span aria-hidden="true" className="min-w-0 flex-1 break-words text-[0.9375rem]/[1.33] font-semibold">
-              {player.name}
-              {player.userId === viewerUserId && (
-                <span className="text-[0.8125rem] font-normal text-muted">{` ${t('you')}`}</span>
-              )}
-            </span>
-            <span aria-hidden="true" className="shrink-0 font-serif text-[1.625rem]/[1.23] font-medium tabular-nums">
-              {player.points}
-            </span>
-          </li>
-        ))}
-      </ol>
+              <span className="sr-only">
+                {player.userId === viewerUserId ? `${player.label}. ${t('you')}` : player.label}
+              </span>
+              <span
+                aria-hidden="true"
+                className={`grid min-h-8 min-w-8 shrink-0 place-items-center rounded-full border font-serif text-lg font-medium tabular-nums ${player.rank === null ? 'border-border/50 text-muted' : 'border-border'}`}
+              >
+                {player.rank ?? NO_PLACE}
+              </span>
+              <span aria-hidden="true" className="min-w-0 flex-1 break-words text-[0.9375rem]/[1.33] font-semibold">
+                {player.name}
+                {player.userId === viewerUserId && (
+                  <span className="text-[0.8125rem] font-normal text-muted">{` ${t('you')}`}</span>
+                )}
+              </span>
+              <span aria-hidden="true" className="shrink-0 font-serif text-[1.625rem]/[1.23] font-medium tabular-nums">
+                {player.points}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
       <BoardDetails board={board} />
     </LeaderboardShell>
   );
@@ -163,26 +165,28 @@ export function MixedRoundResultView({
         </p>
       </ResultBand>
 
-      <div className="relative mx-2.5 -mt-2.5 rounded-[18px] bg-board-slab p-2.5 text-[#F0EDE5] dark:border dark:border-border">
-        <table className="w-full border-separate border-spacing-0">
-          <thead>
-            <tr className="text-xs font-semibold">
-              <th scope="col" className="w-[2.875rem] pr-1.5 text-center font-semibold">{tMini('place')}</th>
-              <th scope="col" className="pl-1 text-left font-semibold">{tMini('player')}</th>
-              <th scope="col" className="w-[3.75rem] pl-1.5 text-center font-semibold">{tBoard('colPoints')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {board.players.map((player) => (
-              <PlaceRow
-                key={player.userId}
-                player={player}
-                you={player.userId === viewerUserId ? t('you') : null}
-              />
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {board.players.length > 0 && (
+        <div data-testid="mixed-round-places" className="relative mx-2.5 -mt-2.5 rounded-[18px] bg-board-slab p-2.5 text-[#F0EDE5] dark:border dark:border-border">
+          <table className="w-full border-separate border-spacing-0">
+            <thead>
+              <tr className="text-xs font-semibold">
+                <th scope="col" className="w-[2.875rem] pr-1.5 text-center font-semibold">{tMini('place')}</th>
+                <th scope="col" className="pl-1 text-left font-semibold">{tMini('player')}</th>
+                <th scope="col" className="w-[3.75rem] pl-1.5 text-center font-semibold">{tBoard('colPoints')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {board.players.map((player) => (
+                <PlaceRow
+                  key={player.userId}
+                  player={player}
+                  you={player.userId === viewerUserId ? t('you') : null}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       <div className="px-4 pt-1">
         <BoardDetails board={board} />
@@ -202,7 +206,7 @@ function PlaceRow({ player, you }: { player: MixedRoundBoardPlayer; you: string 
         <span className={figure} style={ring}>{player.rank ?? NO_PLACE}</span>
       </td>
       <th scope="row" className="pt-1.5 text-left font-normal">
-        <span className={`${cell} gap-2 px-3`} style={ring}>
+        <span className={`${cell} flex-wrap gap-x-2 px-3`} style={ring}>
           <span
             className={`min-w-0 break-words ${winner ? 'font-serif text-lg/[1.33] font-medium' : 'text-[0.9375rem]/[1.33] font-semibold'}`}
           >
@@ -238,8 +242,9 @@ function BoardDetails({ board }: { board: MixedRoundBoard }): JSX.Element {
                   <th scope="col" className={`${head} w-[3.125rem] text-left`}>{t('column.holes')}</th>
                   <th scope="col" className={`${head} text-left`}>{t('column.game')}</th>
                   {board.columns.map((column) => (
-                    <th key={column.userId} scope="col" className={`${head} w-10 text-center`}>
-                      <span className="block w-10 truncate">{column.name}</span>
+                    // As wide as its longest word: «Kristian Berg» stands on two lines.
+                    <th key={column.userId} scope="col" className={`${head} min-w-10 text-center align-bottom`}>
+                      {column.name}
                     </th>
                   ))}
                 </tr>
@@ -269,7 +274,10 @@ function PartRows({ part }: { part: MixedRoundBoardPart }): JSX.Element {
         </th>
         <td className="py-2.5 text-[0.8125rem]/[1.385]">{part.game}</td>
         {part.cells.map((cell) => (
-          <td key={cell.userId} className="py-2.5 text-center text-[0.9375rem]/[1.33] font-semibold tabular-nums">
+          <td
+            key={cell.userId}
+            className={`py-2.5 text-center text-[0.9375rem]/[1.33] tabular-nums ${cell.points === NO_PLACE ? 'text-muted' : 'font-semibold'}`}
+          >
             {cell.points}
           </td>
         ))}

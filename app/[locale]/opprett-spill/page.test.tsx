@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildMixedRoundConfig } from '@/lib/games/mixedRound';
+import { MIXED_ROUND_READY_SETUPS } from '@/lib/games/mixedRound';
 import { getGameWithPlayers } from '@/lib/games/getGameWithPlayers';
 import { buildSupabaseMock } from '@/tests/serverActionMocks';
 
@@ -52,7 +52,7 @@ async function open(mode: string, params: Record<string, string>): Promise<FormP
       tee_box_id: 't1',
       tee_box: { name: 'Gul' },
       game_mode: mode,
-      mode_config: mode === 'mixed_round' ? buildMixedRoundConfig() : { kind: mode, team_size: 1 },
+      mode_config: mode === 'mixed_round' ? MIXED_ROUND_READY_SETUPS.three_by_six : { kind: mode, team_size: 1 },
     },
     players: [{ user_id: ME, team_number: 1, flight_number: 1, users: { name: 'Ola', nickname: null } }],
   } as never);

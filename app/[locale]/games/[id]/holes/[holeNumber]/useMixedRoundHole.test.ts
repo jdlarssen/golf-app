@@ -16,11 +16,14 @@ const row = (userId: string, holeNumber: number, strokes: number | null, clientU
   strokes,
   clientUpdatedAt,
 });
-/** Selma and Aksel against Tuva and Even all the way. A level hole moves its point to the next. */
+/** Hole 1–9: Selma and Aksel against Tuva and Even. Hole 10–18: a level hole moves its point to the next. */
 const known = (strokes: ReturnType<typeof row>[]): MixedRoundHoleProps => ({
   setup: 'known',
   config: buildMixedRoundConfig({
-    parts: [{ from: 1, to: 18, game: 'best_ball', pairing: '12-34', per: 'hole', tie: 'carry', points: 1 }],
+    parts: [
+      { from: 1, to: 9, game: 'best_ball', pairing: '12-34', per: 'hole', points: 1 },
+      { from: 10, to: 18, game: 'all', per: 'hole', tie: 'carry', points: 1 },
+    ],
   }),
   players: IDS.map((userId, i) => ({ userId, teamNumber: i + 1, flightNumber: 1, courseHandicap: 0 })),
   withdrawnUserIds: [],
@@ -28,11 +31,15 @@ const known = (strokes: ReturnType<typeof row>[]): MixedRoundHoleProps => ({
   strokes,
   names: { selma: 'Selma', aksel: 'Aksel', tuva: 'Tuva', even: 'Even' },
 });
-const allFours = IDS.map((id) => row(id, 1, 4));
+const allFours = IDS.map((id) => row(id, 10, 4));
 const hole = (mixedRound: MixedRoundHoleProps | null, currentHole: number, standingsHidden = false) =>
   renderHook(() =>
     useMixedRoundHole({ mixedRound, gameId: 'g1', myUserId: 'selma', currentHole, standingsHidden }),
   ).result.current;
+
+/** The line about the points after a level hole 10, with plain spaces. */
+const points = (currentHole: number, hidden = false) =>
+  hole(known(allFours), currentHole, hidden)?.line?.sub?.replace(/\s/g, ' ');
 
 beforeEach(() => {
   vi.mocked(useLiveQuery).mockReturnValue([]);
@@ -48,16 +55,14 @@ describe('useMixedRoundHole', () => {
   });
 
   it('moves the point of a level hole, and the newest stroke wins without a net', () => {
-    expect(hole(known(allFours), 2)?.line?.sub).toContain('2 poeng, 1 fra hull 1');
-    // Entered on this phone after the server's row: hole 1 is no longer level.
-    vi.mocked(useLiveQuery).mockReturnValue([row('selma', 1, 3, T2)]);
-    expect(hole(known(allFours), 2)?.line?.sub).not.toContain('fra hull 1');
+    expect(points(11)).toContain('2 poeng, 1 fra hull 10');
+    // Entered on this phone after the server's row: hole 10 is no longer level.
+    vi.mocked(useLiveQuery).mockReturnValue([row('selma', 10, 3, T2)]);
+    expect(points(11)).toMatch(/· 1 poeng$/);
   });
 
   it('keeps a moved point to itself while the standings are hidden', () => {
-    const sub = hole(known(allFours), 2, true)?.line?.sub;
-    expect(sub).toContain('1 poeng');
-    expect(sub).not.toContain('fra hull 1');
+    expect(points(11, true)).toMatch(/· 1 poeng$/);
   });
 
   it('closes the entry when the setup is unknown, and stays out of other formats', () => {
