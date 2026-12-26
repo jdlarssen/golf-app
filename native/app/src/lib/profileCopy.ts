@@ -261,7 +261,7 @@ export const PROFILE_TEXT = {
   // finnes: webben logger deg stille ut fordi den ikke har noe lokalt lager å
   // rydde. Appen har det, og slag som ikke har rukket å bli sendt ville
   // forsvunnet uten et ord. Se {@link unsentStrokesWarning}.
-  unsentStrokesTitle: 'Slag som ikke er sendt',
+  unsentStrokesTitle: 'Slag som ikke er lagret',
   unsentStrokesCancel: 'Avbryt',
   unsentStrokesConfirm: 'Logg ut likevel',
 
