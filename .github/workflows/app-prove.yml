@@ -78,7 +78,13 @@ jobs:
       - name: Build the app
         if: steps.apk.outputs.cache-hit != 'true'
         working-directory: native/app/android
-        run: ./gradlew :app:assembleDebug -PreactNativeArchitectures=x86_64 -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g" --no-daemon --console=plain
+        run: |
+          # The runner's own Java is too new for the native build: it takes 17 or 21, as
+          # native/app/scripts/store-build-android.sh does.
+          export JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME_21_X64}"
+          test -x "$JAVA_HOME/bin/java" || { echo "::error::no Java 17 or 21 here"; exit 1; }
+          "$JAVA_HOME/bin/java" -version
+          ./gradlew :app:assembleDebug -PreactNativeArchitectures=x86_64 -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g" --no-daemon --console=plain
 
       - name: The app is there
         run: ls -l "$APK"
