@@ -160,6 +160,8 @@ export function TeamDashboardClient(props: Props) {
         return t('errors.teamDashGameLocked');
       case 'signup_closed':
         return t('errors.teamDashSignupClosed');
+      case 'cup_round':
+        return t('errors.cup_round');
       // #1343: attach-action-en stoppet fordi den ikke fant laget.
       case 'team_unknown':
         return t('errors.teamDashTeamUnknown');
