@@ -165,7 +165,7 @@ describe('the gate', () => {
     async (links, readers) => {
       db.links = links;
       db.readers = readers;
-      expect(await post()).toEqual({ status: 409, body: { error: 'cup_roster_locked' } });
+      expect(await post()).toEqual({ status: 409, body: { error: 'game_locked', reason: 'cup_roster_locked' } });
       expect(db.upserts).toHaveLength(0);
       const read = fake.ops.find((op) => op.table === 'games' && op.columns?.includes('mode_config'));
       expect(read?.columns).toMatch(/is_round_card.*source_game_id/);

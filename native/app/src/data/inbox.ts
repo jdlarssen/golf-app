@@ -19,7 +19,7 @@
 import { NOT_WAITING_FILTER } from '../../../../lib/notifications/readOnVisit';
 import type { InboxWireEntry } from '../../../../lib/notifications/inboxWire';
 import { supabase } from '../supabase';
-import { callWebRoute, type WebApiFailure } from './webApi';
+import { callWebRoute, refusalCode, type WebApiFailure } from './webApi';
 
 export type InboxEntry = InboxWireEntry;
 export type InboxSectionKey = 'action' | 'today' | 'earlier';
@@ -119,6 +119,7 @@ export type InboxDecideFailure =
   | 'game_not_found'
   | 'game_locked'
   | 'no_team_slot'
+  | 'cup_roster_locked'
   // #3104: a course proposal.
   | 'proposal_not_found'
   | 'course_not_found'
@@ -167,7 +168,7 @@ export async function decideRegistration(
 ): Promise<InboxDecideResult> {
   const call = await callWebRoute(`/api/inbox/${encodeURIComponent(notificationId)}/decide`, 'POST', { decision });
   if (!call.ok) return call;
-  const { outcome, gameName, teamName, name, error, kind, status } = call.body;
+  const { outcome, gameName, teamName, name, kind, status } = call.body;
   if (call.status === 200 && (outcome === 'approved' || outcome === 'rejected') && typeof gameName === 'string') {
     return {
       ok: true,
@@ -180,6 +181,7 @@ export async function decideRegistration(
   }
   if (call.status === 401) return { ok: false, reason: 'unauthorized' };
   if (call.status === 403) return { ok: false, reason: 'forbidden' };
+  const error = refusalCode(call.body);
   if (call.status === 409 && typeof error === 'string' && CONFLICTS.has(error)) {
     return { ok: false, reason: error as InboxDecideFailure };
   }
