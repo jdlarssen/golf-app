@@ -1,0 +1,58 @@
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+
+/**
+ * The browser proofs, one test per script in this folder. They run in the e2e
+ * job (@gate) against `next start` and the local database of the run. A proof is
+ * a plain node script so that it also runs against a preview and the shared test
+ * database. Green here never sets `staging-verified` (docs/staging-testing.md).
+ */
+const PROOFS: readonly { name: string; about: string; minutes: number }[] = [
+  { name: 'gv', about: 'gamle verdier PR 1: profilen og tilbake-knappen', minutes: 4 },
+  { name: 'gv2', about: 'gamle verdier PR 1: banen og et lagret utkast', minutes: 4 },
+  { name: 'gv3', about: 'gamle verdier PR 2 og nedtellingen: åtte forløp', minutes: 10 },
+  { name: 'rail', about: 'tallrekka med to faner', minutes: 5 },
+  { name: 'avslutt', about: 'avslutt-sidene, adminsiden og ligarunden (bilder til #3220)', minutes: 4 },
+];
+
+async function node(script: string, out: string, minutes: number): Promise<{ code: number | null; log: string }> {
+  mkdirSync(out, { recursive: true });
+  const child = spawn('node', [`e2e/proof/${script}.mjs`], {
+    env: { ...process.env, BASE: test.info().project.use.baseURL, OUT: out },
+    signal: AbortSignal.timeout(minutes * 60_000),
+  });
+  let log = '';
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.setEncoding('utf8');
+    stream.on('data', (text: string) => {
+      log += text;
+      process.stdout.write(text);
+    });
+  }
+  const code = await new Promise<number | null>((done) => {
+    child.on('close', done);
+    child.on('error', (err) => {
+      log += `\n${err.message}`;
+    });
+  });
+  return { code, log };
+}
+
+test.describe('Nettleserprøver @gate', () => {
+  test.describe.configure({ retries: 0 });
+
+  test.beforeAll(async () => {
+    const { code, log } = await node('seed', 'test-results/proof/seed', 1);
+    expect(code, log).toBe(0);
+  });
+
+  for (const { name, about, minutes } of PROOFS) {
+    test(`${name}: ${about}`, async () => {
+      test.setTimeout((minutes + 1) * 60_000);
+      const { code, log } = await node(name, `test-results/proof/${name}`, minutes);
+      await test.info().attach('logg', { body: log, contentType: 'text/plain' });
+      expect(code, log.split('\n').filter((line) => /^(FEIL|STOPPET)|Error/.test(line.trim())).join('\n')).toBe(0);
+    });
+  }
+});
