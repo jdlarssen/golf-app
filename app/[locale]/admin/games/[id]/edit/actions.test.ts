@@ -2414,6 +2414,33 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
       expect(lastRedirect()).toBe('/admin/games/game-1?status=updated');
     });
 
+    // u7's partner is gone, so the format's own player rule says no.
+    it.each([
+      ['a round that matches read', { tournament_id: 'cup-1' }, [{ id: 'back-9' }], '/admin/games/game-1?status=updated'],
+      ['an ordinary game', { tournament_id: null }, [], '/admin/games/game-1/edit?error=team_balance'],
+    ])('with a player short, %s: the name is judged without the players only when they are locked', async (_what, stored, matches, target) => {
+      const { parseOsloDateTimeLocal } = await import('@/lib/games/gamePayload');
+      supabaseMock = buildSupabaseMock([
+        { data: { is_admin: true }, error: null },
+        {
+          data: {
+            status: 'scheduled', game_mode: 'best_ball', is_round_card: false, source_game_id: null, course_id: 'course-1',
+            tee_box_id: 'tee-1', scheduled_tee_off_at: parseOsloDateTimeLocal(FUTURE_TEE_OFF), ...stored,
+          },
+          error: null,
+        },
+        { data: matches, error: null },
+        { data: BEST_BALL_IDS.slice(0, 7).map((_, i) => storedBestBallRow(i)), error: null },
+        { data: { id: 'game-1' }, error: null },
+      ]);
+      signIn('admin-1');
+      const { updateScheduledAction } = await import('./actions');
+      const form = fullBestBallFormData({ name: 'Nytt navn', player_7_id: '' });
+      await expect(updateScheduledAction('game-1', form)).rejects.toBeInstanceOf(RedirectError);
+      expect(lastRedirect()).toBe(target);
+      expect(supabaseMock.__fromCalls.filter((c) => c.table === 'game_players' && c.method !== 'select' && ['update', 'insert', 'delete'].includes(c.method))).toEqual([]);
+    });
+
     it('saves a new name, and a new time when no match reads the round', async () => {
       await save({}, []);
       expect(lastRedirect()).toBe('/admin/games/game-1?status=updated');

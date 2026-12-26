@@ -50,7 +50,7 @@ import {
   readTeeTimeSnapshot,
 } from '@/lib/notifications/notifyTeeTimeChanged';
 import { isTeeOffMove } from '@/lib/games/moveGameChoices';
-import { bundleLock, cupTimeLock, hasMatchesOnIt } from '@/lib/games/roundBundle';
+import { bundleLock, cupTimeLock, hasMatchesOnIt, readFailed } from '@/lib/games/roundBundle';
 import { isClubTournament } from '@/lib/games/registration';
 import { canRepeatWeekly } from '@/lib/games/weeklyRepeat';
 import { isStandaloneRound } from '@/lib/games/flightTeeTimes';
@@ -214,13 +214,22 @@ async function updateGameInternal(
   const teeIntervalAllowed = isStandaloneRound(links);
   // #3198: a cup day's own stretch is kept, whatever the form posted.
   const holeRule = storedRoundHoles(existing, existing.game_mode as GameMode, links);
-  const payload = buildGameInsertPayload(formData, payloadMode, {
+  const payloadOpts = {
     clubScoped,
     repeatAllowed,
     teeIntervalAllowed,
     holeRule,
     nineHoles: await postedNineHoles(supabase, formData, holeRule),
-  });
+  };
+  let payload = buildGameInsertPayload(formData, payloadMode, payloadOpts);
+  // #3174: the form has no player part for a round that matches read (`EditNav.playersLocked`).
+  if (
+    payload.errorCode &&
+    mode === 'update_scheduled' &&
+    (await hasMatchesOnIt(getAdminClient(), gameId).catch(readFailed))
+  ) {
+    payload = buildGameInsertPayload(formData, payloadMode, { ...payloadOpts, rosterLocked: true });
+  }
 
   if (payload.errorCode) {
     redirect({ href: editHref({ error: payload.errorCode }), locale });
