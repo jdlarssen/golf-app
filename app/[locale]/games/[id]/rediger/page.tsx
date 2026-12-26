@@ -28,6 +28,7 @@ import { localizeGameName } from '@/lib/games/autoGameName';
 import {
   buildEditFormInitialValues,
   buildEditInitialValues,
+  editFormKey,
   EDIT_GAME_SELECT,
   type EditGameRow,
   type EditGamePlayerRow,
@@ -142,6 +143,7 @@ export default async function CreatorEditGamePage({
       <div data-hides-bottom-nav>
         <AppShell showVersion={false}>
           <GameWizard
+            key={editFormKey(game, playerRows)}
             courses={wizardData.courses}
             players={players}
             initialValues={buildEditInitialValues(game, playerRows)}
@@ -285,6 +287,7 @@ async function EditGameFormBody({
   const playerRows = playersResult.data ?? [];
   // #2433: a club tournament saves with an empty roster here too.
   const initialValues = buildEditFormInitialValues(game, playerRows);
+  const formKey = editFormKey(game, playerRows);
 
   // #2210: every rostered player must be in the options, or the form hides
   // them (and best ball with finished teams crashed). Co-players the creator
@@ -297,6 +300,7 @@ async function EditGameFormBody({
   if (game.status === 'draft') {
     return (
       <GameForm
+        key={formKey}
         courses={courses}
         players={allPlayers}
         initialValues={initialValues}
@@ -326,6 +330,7 @@ async function EditGameFormBody({
 
   return (
     <GameForm
+      key={formKey}
       courses={courses}
       players={allPlayers}
       initialValues={initialValues}

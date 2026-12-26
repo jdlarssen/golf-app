@@ -37,6 +37,7 @@ import { buildEditNav, editViewOf } from './editNav';
 import {
   buildEditFormInitialValues,
   buildEditInitialValues,
+  editFormKey,
   EDIT_GAME_SELECT,
   type EditGameRow,
   type EditGamePlayerRow,
@@ -172,6 +173,7 @@ export default async function EditGamePage({
       <div data-hides-bottom-nav>
         <AppShell showVersion={false}>
           <GameWizard
+            key={editFormKey(game, playerRows)}
             courses={wizardData.courses}
             players={wizardData.players}
             initialValues={buildEditInitialValues(game, playerRows)}
@@ -437,10 +439,12 @@ async function EditGameFormBody({
   // #2433: the edit form knows a club tournament (group_id), the wizard
   // branch above does not need it (it has defaultGroupId).
   const initialValues = buildEditFormInitialValues(game, playerRows);
+  const formKey = editFormKey(game, playerRows);
 
   if (game.status === 'draft') {
     return (
       <GameForm
+        key={formKey}
         courses={courses}
         players={playerOptions}
         initialValues={initialValues}
@@ -468,6 +472,7 @@ async function EditGameFormBody({
 
   return (
     <GameForm
+      key={formKey}
       courses={courses}
       players={playerOptions}
       initialValues={initialValues}
