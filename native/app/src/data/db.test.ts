@@ -326,6 +326,65 @@ describe('lokalt skjema', () => {
     expect(await listConflictsForGame(db, 'en-annen-runde')).toMatchObject([{ holeNumber: 5 }]);
   });
 
+  // #3174: appen kan stoppe midt i et løft. Et steg og versjonstallet står eller
+  // faller sammen, ellers feiler `ADD COLUMN` ved hver senere start og slagene i
+  // køen kommer aldri ut.
+  const STEPS = (db: Db) => [
+    db.MIGRATION_V1, db.MIGRATION_V2, db.MIGRATION_V3, db.MIGRATION_V4, db.MIGRATION_V5, db.MIGRATION_V6, db.MIGRATION_V7,
+  ];
+  const hasColumn = async (db: Awaited<ReturnType<Db['getDb']>>, table: string, column: string) =>
+    (await db.getAllAsync<{ name: string }>(`SELECT name FROM pragma_table_info('${table}');`)).some(({ name }) => name === column);
+
+  it.each<[string, number, string, number, string, string]>([
+    ['steg 8, etter kolonnen', 7, 'PRAGMA user_version = 8;', 7, 'conflicts', 'team_delivered'],
+    ['steg 7 på en ny installasjon, mellom de to kolonnene', 0, 'ALTER TABLE tee_shot_queue', 6, 'sync_queue', 'dismissed_at'],
+  ])('et løft som stopper i %s: ingenting av steget står, og neste åpning går bra', async (_hvor, from, before, stands, table, column) => {
+    const db = require('./db') as Db;
+    const { openDatabaseAsync } = require('../test/sqliteMock') as SqliteMock;
+    const existing = await openDatabaseAsync(db.DATABASE_NAME);
+    for (const step of STEPS(db).slice(0, from)) await existing.execAsync(step);
+    await existing.execAsync(`PRAGMA user_version = ${from};`);
+
+    // Motoren er ekte: en setning som feiler, stopper kjøringen akkurat der.
+    const execAsync = existing.execAsync.bind(existing);
+    const stop = jest.spyOn(existing, 'execAsync').mockImplementation((source) => execAsync(source.replace(before, `SELECT * FROM stoppet; ${before}`)));
+    await expect(db.getDb()).rejects.toThrow('no such table: stoppet');
+    stop.mockRestore();
+    expect(await existing.getFirstAsync('PRAGMA user_version;')).toEqual({ user_version: stands });
+    expect(await hasColumn(existing as never, table, column)).toBe(false);
+
+    const opened = await db.getDb();
+    expect(await opened.getFirstAsync('PRAGMA user_version;')).toEqual({ user_version: 8 });
+    expect(await hasColumn(opened, table, column)).toBe(true);
+  });
+
+  it('en v7-telefon med usendte slag beholder hver rad', async () => {
+    const db = require('./db') as Db;
+    const { openDatabaseAsync } = require('../test/sqliteMock') as SqliteMock;
+    const existing = await openDatabaseAsync(db.DATABASE_NAME);
+    for (const step of STEPS(db)) await existing.execAsync(step);
+    await existing.execAsync(`PRAGMA user_version = 7;
+      INSERT INTO scores (id, game_id, user_id, hole_number, strokes, putts, entered_by, client_updated_at, server_updated_at)
+        VALUES ('${GAME}:${ME}:5', '${GAME}', '${ME}', 5, 3, 1, '${ME}', '2026-12-25T09:00:00.000Z', NULL),
+               ('${GAME}:${ME}:6', '${GAME}', '${ME}', 6, 4, NULL, '${ME}', '2026-12-25T09:10:00.000Z', NULL);
+      INSERT INTO sync_queue (id, score_id, attempt_count, last_error, created_at, abandoned_at, dismissed_at)
+        VALUES ('${GAME}:${ME}:5', '${GAME}:${ME}:5', 2, 'nett', '2026-12-25T09:00:01.000Z', NULL, NULL),
+               ('${GAME}:${ME}:6', '${GAME}:${ME}:6', 0, NULL, '2026-12-25T09:10:01.000Z', NULL, '2026-12-25T09:11:00.000Z');
+      INSERT INTO tee_shots (id, game_id, team_number, hole_number, tee_shot_by, entered_by, client_updated_at, server_updated_at)
+        VALUES ('${GAME}:1:5', '${GAME}', 1, 5, '${ME}', '${ME}', '2026-12-25T09:00:02.000Z', NULL);
+      INSERT INTO tee_shot_queue (id, tee_shot_id, attempt_count, last_error, created_at, abandoned_at, dismissed_at)
+        VALUES ('${GAME}:1:5', '${GAME}:1:5', 1, NULL, '2026-12-25T09:00:02.000Z', NULL, NULL);
+      INSERT INTO tee_starters (game_id, team_number, tee_starter_id) VALUES ('${GAME}', 1, '${ME}');`);
+    const tables = ['scores', 'sync_queue', 'tee_shots', 'tee_shot_queue', 'tee_starters'];
+    const rows = () => Promise.all(tables.map((table) => existing.getAllAsync(`SELECT * FROM "${table}" ORDER BY 1;`)));
+    const before = await rows();
+    expect(before.map(({ length }) => length)).toEqual([2, 2, 1, 1, 1]);
+
+    const opened = await db.getDb();
+    expect(await opened.getFirstAsync('PRAGMA user_version;')).toEqual({ user_version: 8 });
+    expect(await rows()).toEqual(before);
+  });
+
   // Revisjonen 20.11 (p18): «Fjern varselet» merker et usendt slag i stedet for
   // å slette det. v7 legger til kolonnen og beholder hver rad i begge køene.
   it('løfter en v6-base til v7 og kan merke et avvist varsel i begge køene', async () => {
