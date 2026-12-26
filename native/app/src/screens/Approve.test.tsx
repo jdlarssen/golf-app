@@ -374,17 +374,21 @@ describe('Approve', () => {
       expect(screen.queryByText(/må arrangøren åpne det/)).toBeNull();
     });
 
-    it('ikke noe svar fra serveren: skjermen påstår ikke at ingenting ble endret', async () => {
+    it.each([
+      ['approve', 'offline', { approvedAt: '2026-09-17T12:30:00.000Z', approvedByUserId: 'me' }],
+      ['reject', 'offline', { submittedAt: null, submittedByUserId: null }],
+      ['approve', 'db', { approvedAt: '2026-09-17T12:30:00.000Z', approvedByUserId: 'me' }],
+    ] as const)('%s, svaret gikk tapt (%s), og kortet er ute av lista: ingen linje om det', async (action, reason, card) => {
       rigPending();
       await renderApprove();
       await screen.findByTestId('approve-ny-kaptein');
-      await answer('reject', 'offline');
-      await screen.findByText(OFFLINE_NOTE);
-      change({}, { submittedAt: null, submittedByUserId: null }, []);
+      await answer(action, reason);
+      await waitFor(() => expect(screen.getByTestId('approve-ny-kaptein')).toBeEnabled());
+      change({}, card, []);
       await act(async () => fireOnline());
       await waitFor(() => expect(screen.queryByTestId('approve-ny-kaptein')).toBeNull());
-      expect(screen.queryByText(OPENED)).toBeNull();
-      expect(screen.getByText(OFFLINE_NOTE)).toBeTruthy();
+      expect(screen.queryByTestId('approve-refused')).toBeNull();
+      expect(screen.queryByText(OFFLINE_NOTE)).toBeNull();
     });
   });
 
