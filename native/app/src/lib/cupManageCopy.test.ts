@@ -12,7 +12,10 @@ import {
   WITHDRAW_TEXT,
   cupFinishFailureText,
   manageLoadFailureText,
+  MATCHES_FINISH_TEXT,
   matchFinishFailureText,
+  matchesFinishLines,
+  unstartedText,
   missingAwardsLine,
   reportedGirBox,
   reportedSlotBox,
@@ -183,6 +186,8 @@ describe('sidepoeng og avslutning (#2752)', () => {
     ['pending', web.manage.finishPending],
     ['sideAwardsHint', web.manage.finishSideAwardsHint],
     ['notSubmitted', web.manage.finishNotSubmitted],
+    ['unstarted', web.manage.finishUnstarted],
+    ['unstartedMany', web.manage.finishUnstartedMany],
     ['anywayButton', web.manage.finishAnywayButton],
     ['anywayPending', web.manage.finishAnywayPending],
     ['failed', web.manage.finishFailed],
@@ -213,6 +218,25 @@ describe('sidepoeng og avslutning (#2752)', () => {
     expect(FINISH_TEXT.notSubmitted).toContain('Slagene til dem som ikke har levert, teller fortsatt.');
     expect(FINISH_APP_TEXT.matchNotSubmitted).not.toContain('teller ikke');
     expect(FINISH_TEXT.notSubmitted).not.toContain('teller ikke');
+  });
+
+  it('matchene som følger runden (#3174): nettets ord', () => {
+    expect(MATCHES_FINISH_TEXT.finishToo).toBe(source.admin.game.cta.matchesFinishToo);
+    expect(MATCHES_FINISH_TEXT.neverStarted).toBe(source.admin.game.cta.matchesNeverStarted);
+    expect(matchesFinishLines({ playing: 3, neverStarted: ['Singel 3'] })).toEqual([
+      'De 3 matchene på runden avsluttes samtidig.',
+      'Denne matchen startet aldri og gir ingen poeng: Singel 3. Skal den telle, må du starte den først.',
+    ]);
+    expect(matchesFinishLines({ playing: 0, neverStarted: [] })).toEqual([]);
+  });
+
+  it('kampene som ikke er startet (#3174): fem navn, eller bare antallet over fem', () => {
+    const names = (count: number) => Array.from({ length: count }, (_, i) => `Singel ${i + 1}`);
+    expect(unstartedText(names(5))).toContain('Singel 1, Singel 2, Singel 3, Singel 4, Singel 5.');
+    expect(unstartedText(names(6))).toBe('6 kamper er ikke startet ennå. Avslutter du cupen nå, gir de ingen poeng.');
+    expect(unstartedText([null])).toContain('Ikke startet ennå: ');
+    expect(unstartedText([])).toBeNull();
+    expect(unstartedText(undefined)).toBeNull();
   });
 
   it('sidepoeng-feilene er nettets', () => {

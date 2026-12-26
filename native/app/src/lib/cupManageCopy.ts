@@ -147,6 +147,8 @@ export const FINISH_TEXT = {
   sideAwardsHint: 'Registrer alle sidepoeng før du kan avslutte cupen: {awards}',
   notSubmitted:
     'Noen kamper mangler leverte scorekort: {matches}. Du kan avslutte cupen likevel. Slagene til dem som ikke har levert, teller fortsatt.',
+  unstarted: 'Ikke startet ennå: {matches}. Avslutter du cupen nå, gir {count, plural, one {kampen} other {kampene}} ingen poeng.',
+  unstartedMany: '{count} kamper er ikke startet ennå. Avslutter du cupen nå, gir de ingen poeng.',
   anywayButton: 'Avslutt likevel',
   anywayPending: 'Avslutter …',
   failed:
@@ -155,6 +157,31 @@ export const FINISH_TEXT = {
   alreadyFinished: 'Cupen er allerede avsluttet.',
   finishedNotice: 'Cupen er avsluttet. Resultatet er sendt til alle deltakere.',
 } as const;
+
+/** `admin.game.cta`: matchene som følger runden når den avsluttes (#3174). */
+export const MATCHES_FINISH_TEXT = {
+  finishToo: '{count, plural, one {Matchen} other {De # matchene}} på runden avsluttes samtidig.',
+  neverStarted:
+    '{count, plural, one {Denne matchen} other {Disse matchene}} startet aldri og gir ingen poeng: {matches}. Skal {count, plural, one {den} other {de}} telle, må du starte {count, plural, one {den} other {dem}} først.',
+} as const;
+
+const matchNames = (labels: readonly (string | null)[]) => labels.map((label) => label ?? CUP_TEXT.matchFallback).join(', ');
+
+/** Nettets `matchesFinishNote`, én linje per setning. */
+export function matchesFinishLines({ playing, neverStarted }: { playing: number; neverStarted: readonly (string | null)[] }): string[] {
+  const count = neverStarted.length;
+  return [
+    ...(playing > 0 ? [formatMessage(MATCHES_FINISH_TEXT.finishToo, { count: playing })] : []),
+    ...(count > 0 ? [formatMessage(MATCHES_FINISH_TEXT.neverStarted, { count, matches: matchNames(neverStarted) })] : []),
+  ];
+}
+
+/** Kampene som mister poengene når cupen avsluttes nå. Over fem: bare antallet, som på nettet. */
+export function unstartedText(labels: readonly (string | null)[] | undefined): string | null {
+  if (!labels || labels.length === 0) return null;
+  const template = labels.length > 5 ? FINISH_TEXT.unstartedMany : FINISH_TEXT.unstarted;
+  return formatMessage(template, { count: labels.length, matches: matchNames(labels) });
+}
 
 /** `cup.sideAwards`: registreringen etter runden. */
 export const SIDE_AWARD_TEXT = {

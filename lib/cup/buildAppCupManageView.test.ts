@@ -113,7 +113,7 @@ describe('avslutningen', () => {
       ]),
     );
     expect(body.finish.activeMatches).toEqual([
-      { gameId: 'levert', label: 'levert', side1: 'Ola', side2: 'Kari', blocksFinish: false },
+      { gameId: 'levert', label: 'levert', side1: 'Ola', side2: 'Kari', blocksFinish: false, matchesOnIt: { playing: 1, neverStarted: [] } },
       { gameId: 'mangler', label: 'mangler', side1: 'Ola', side2: 'Kari', blocksFinish: true },
       { gameId: 'gjenglemt', label: 'gjenglemt', side1: 'Ola', side2: 'Kari', blocksFinish: false },
     ]);
@@ -130,8 +130,31 @@ describe('avslutningen', () => {
       ),
     );
     expect(body.finish.activeMatches).toEqual([
-      { gameId: 'Gruppe 1', label: 'Gruppe 1', side1: 'Ola', side2: 'Kari', blocksFinish: true },
+      { gameId: 'Gruppe 1', label: 'Gruppe 1', side1: 'Ola', side2: 'Kari', blocksFinish: true, matchesOnIt: { playing: 1, neverStarted: [] } },
     ]);
+  });
+});
+
+// #3174: a match that never started gives no points, and nobody had said so.
+describe('matchene som følger med, og de som aldri startet', () => {
+  const withdrawal = { outcome: 'walkover', winnerSide: 2, withdrawnSide: 1, withdrawnUserIds: ['ola'], late: true };
+  const matches = [
+    match('Singel 1', { status: 'active', sourceGameId: 'Gruppe 1' }),
+    match('Singel 2', { status: 'active', sourceGameId: 'Gruppe 1' }),
+    match('Singel 3', { status: 'scheduled', sourceGameId: 'Gruppe 1' }),
+    match('Singel 4', { status: 'scheduled', sourceGameId: 'Gruppe 1', withdrawal }),
+    match('Singel 5', { status: 'finished', sourceGameId: 'Gruppe 1' }),
+    match('Singel 6', { status: 'scheduled' }),
+  ];
+  const { finish } = view(snapshot('active', matches, [], [], [match('Gruppe 1', { status: 'active' })]));
+
+  it('runden sier hvor mange som avsluttes med den, og hvem som aldri startet', () => {
+    expect(finish.activeMatches).toHaveLength(1);
+    expect(finish.activeMatches[0]!.matchesOnIt).toEqual({ playing: 2, neverStarted: ['Singel 3'] });
+  });
+
+  it('cupen sier hvilke som ikke gir poeng: ikke dem et trekk har avgjort', () => {
+    expect(finish.unstarted).toEqual(['Singel 3', 'Singel 6']);
   });
 });
 
