@@ -9,7 +9,7 @@ import { buildSupabaseMock } from '@/tests/serverActionMocks';
  * the list is SubmitForm.test.tsx.
  */
 
-const { state, cards } = vi.hoisted(() => ({ state: { mySubmittedAt: null as string | null }, cards: vi.fn() }));
+const { state, cards } = vi.hoisted(() => ({ state: { mySubmittedAt: null as string | null, cup: null as string | null }, cards: vi.fn() }));
 
 const player = (user_id: string, submitted_at: string | null) => ({
   user_id, submitted_at, team_number: 1, flight_number: 1, withdrawn_at: null,
@@ -30,7 +30,7 @@ vi.mock('@/lib/supabase/server', () => ({
     buildSupabaseMock([], {}, {
       byTable: {
         games: [{ data: { courses: { name: 'Bane' }, tee_boxes: null }, error: null }],
-        course_holes: [{ data: [], error: null }],
+        course_holes: [{ data: [{ hole_number: 1, par_mens: 4, par_ladies: 4, par_juniors: 4, stroke_index: 1 }], error: null }],
         scores: [{ data: [], error: null }],
       },
     }),
@@ -45,7 +45,7 @@ vi.mock('./SubmitForm', () => ({ SubmitForm: () => null }));
 vi.mock('@/lib/games/getGameWithPlayers', () => ({
   getGameWithPlayers: async () => ({
     game: {
-      id: 'g1', name: 'Runde 1', status: 'active', course_id: 'c1', created_by: 'org', tournament_id: null, source_game_id: null,
+      id: 'g1', name: 'Runde 1', status: 'active', course_id: 'c1', created_by: 'org', tournament_id: state.cup, is_round_card: true, source_game_id: null,
       game_mode: 'solo_strokeplay', hole_from: 1, hole_to: 18,
       mode_config: { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 17, to: 18, format: 'foursomes_matchplay' }] },
     },
@@ -74,4 +74,19 @@ it.each([
   const body = find(page, (element) => 'flightCards' in element.props || 'deliveredUserIds' in element.props)!;
   const content = await (body.type as (props: unknown) => Promise<ReactNode>)(body.props);
   expect(find(content, (element) => element.type === SubmitForm)!.props.deliveredUserIds).toEqual(expected);
+});
+
+/** #3174: on a card in a cup, an empty hole can leave a match without a winner. */
+it.each([
+  ['a cup', 'cup', 'emptyHoleInMatch'],
+  ['no cup', null, undefined],
+])('a missing hole, %s', async (_label, cup, note) => {
+  state.mySubmittedAt = null;
+  state.cup = cup;
+  cards.mockResolvedValue([]);
+  const page = await SubmitPage({ params: Promise.resolve({ id: 'g1' }), searchParams: Promise.resolve({}) });
+  const body = find(page, (element) => 'flightCards' in element.props)!;
+  const content = await (body.type as (props: unknown) => Promise<ReactNode>)(body.props);
+  expect(find(content, (element) => element.type === SubmitForm)!.props).toMatchObject({ missingHoles: 1 });
+  expect(find(content, (element) => element.type === SubmitForm)!.props.matchNote).toBe(note);
 });

@@ -68,7 +68,8 @@ export function DeliveryView({
             holes: new Intl.ListFormat(locale === 'en' ? 'en' : 'nb', { type: 'conjunction' }).format(
               missing.map(String),
             ),
-          })}
+          })}{' '}
+          {t('emptyHoleInMatch')}
         </p>
       )}
       <p className="mb-3 text-sm text-muted">{intro()}</p>

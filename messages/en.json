@@ -2276,7 +2276,7 @@
           },
           {
             "heading": "How the match is settled",
-            "body": "Greensomes match play runs hole by hole. The team with the lower team score wins the hole, a tied hole is halved, and the state of the match is kept in holes up. The match is over when a team leads by more holes than are left to play, so 3 and 2 means three holes up with two to play. The total number of strokes counts for nothing: a hole you lose by four shots costs exactly the same as one you lose by one. So you can write a hole off early, pick up and move on having lost nothing but that one hole. It keeps the pace up and the mood with it."
+            "body": "Greensomes match play runs hole by hole. The team with the lower team score wins the hole, a tied hole is halved, and the state of the match is kept in holes up. The match is over when a team leads by more holes than are left to play, so 3 and 2 means three holes up with two to play. The total number of strokes counts for nothing: a hole you lose by four shots costs exactly the same as one you lose by one. So you can write a hole off early, pick up and move on having lost nothing but that one hole. Enter the score you would have had, or the hole counts as not played. It keeps the pace up and the mood with it."
           },
           {
             "heading": "Handicap in greensomes",
@@ -2858,6 +2858,7 @@
       "summaryBrutto": "Gross total:",
       "summaryHoles": "Holes played:",
       "missingHolesBanner": "{count, plural, one {1 hole is missing. If you submit now, it will be recorded as not played.} other {# holes are missing. If you submit now, they will be recorded as not played.}}",
+      "emptyHoleInMatch": "If your side has no score on a hole, the hole counts as not played, and the match can end without a winner. If you picked up, enter the score you would have had.",
       "wholeRoundNotice": "This delivery covers the whole round — both holes 1–9 and 10–18.",
       "editButton": "Edit",
       "submitButton": "Submit",
@@ -8275,6 +8276,7 @@
     "missingTitle": "{count, plural, one {# hole is not scored} other {# holes are not scored}}",
     "missingHoles": "{count, plural, one {Hole {holes} has strokes missing.} other {Holes {holes} have strokes missing.}}",
     "missingBody": "{count, plural, one {Hole {holes} has strokes missing. If you deliver now, it counts as not played.} other {Holes {holes} have strokes missing. If you deliver now, they count as not played.}}",
+    "emptyHoleInMatch": "If your side has no score on a hole, the hole counts as not played, and the match can end without a winner. If you picked up, enter the score you would have had.",
     "checkBody": "Check the strokes before you deliver. A delivered card is locked.",
     "ownDeliveryBody": "Each player delivers their own card in the app.",
     "deliveredBody": "The guests’ cards are delivered.",

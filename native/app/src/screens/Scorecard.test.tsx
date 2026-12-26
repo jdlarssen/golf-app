@@ -869,6 +869,27 @@ describe('Scorecard', () => {
     });
   });
 
+  // #3174: et tomt hull på et kort i en cup kan la en match stå uten vinner.
+  it.each([
+    ['lagkortet i en cup', 'team', 'cup', 'submit-team-card'],
+    ['eget kort i en cup', 'own', 'cup', 'submit-scorecard'],
+    ['et kort utenfor en cup', 'own', null, 'submit-scorecard'],
+  ])('spørsmålet om hull uten slag, %s', async (_what, kind, tournamentId, button) => {
+    const { Alert } = require('react-native');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const base = kind === 'team' ? mockBundle : mockRevealBundle;
+    mockState.bundle = { ...base, game: { ...base.game, id: 'tomt', scoreVisibility: 'live', tournamentId, isRoundCard: true } } as never;
+    mockState.scores = card('tomt', 'me').filter((score) => score.holeNumber !== 18);
+    mockState.queue = Promise.resolve([]);
+    await render(scorecardElement('tomt', jest.fn()));
+    await waitFor(() => expect(screen.getByTestId(button)).toBeEnabled());
+    await fireEvent.press(screen.getByTestId(button));
+    const question = String(alert.mock.calls[0]![1]);
+    expect(question).toContain('1 hull står uten slag');
+    expect(question.includes('matchen kan bli stående uten vinner')).toBe(tournamentId !== null);
+    alert.mockRestore();
+  });
+
   // #3174: makkeren leverte mens telefonen var uten nett. Databasen avviser slagene i
   // køen, og hullene blir tomme. Leveringen må se det før den åpner.
   describe('køen byttet ut slag på kortet', () => {

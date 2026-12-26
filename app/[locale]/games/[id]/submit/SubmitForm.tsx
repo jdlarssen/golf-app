@@ -17,6 +17,8 @@ import { TEE_SHOT_SHORT_BOX_ID } from '@/components/games/TeeShotShortBox';
 type Props = {
   submitAction: (formData: FormData) => void | Promise<void>;
   missingHoles: number;
+  /** #3174: what a missing hole means for the match, for a card in a cup. */
+  matchNote?: string;
   /**
    * Wolf and Bingo Bango Bongo: the holes that lack a choice, as one line
    * (`missingChoicesLine`), and the first hole that lacks anything. The question
@@ -110,6 +112,7 @@ type Props = {
 export function SubmitForm({
   submitAction,
   missingHoles,
+  matchNote,
   missingChoices = null,
   blockingGameIds,
   alsoFor = [],
@@ -233,7 +236,7 @@ export function SubmitForm({
         if (missingHoles === 0) return;
         const msg = `${t('confirmBase')}\n\n${t('confirmMissing', {
           count: missingHoles,
-        })}`;
+        })}${matchNote ? `\n\n${matchNote}` : ''}`;
         if (!window.confirm(msg)) {
           event.preventDefault();
         }

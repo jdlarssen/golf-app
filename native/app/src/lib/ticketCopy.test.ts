@@ -7,6 +7,7 @@
 import source from '../../../../messages/no.json';
 import { isFinishedSentence } from '../test/copy';
 import {
+  EMPTY_HOLE_IN_MATCH,
   TICKET_TEXT,
   allowancePart,
   maxStrokesPart,
@@ -31,6 +32,9 @@ describe('paritet mot messages/no.json', () => {
     expect(TICKET_TEXT.startRound).toBe(home.ctaStartRound);
     expect(TICKET_TEXT.reviewAndSubmit).toBe(home.ctaReviewAndSubmit);
     expect(TICKET_TEXT.draft).toBe(home.draftBanner);
+    // #3174: nettet har setningen to steder, leveringen og føringslenka.
+    expect(EMPTY_HOLE_IN_MATCH).toBe(source.game.submit.emptyHoleInMatch);
+    expect(EMPTY_HOLE_IN_MATCH).toBe(source.scoringLink.emptyHoleInMatch);
   });
 
   it('teen står som på designlerretet, «Gul tee», ikke som webbens «Tee: Gul»', () => {
