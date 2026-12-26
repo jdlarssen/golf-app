@@ -15,6 +15,7 @@ import { unknownSetupLine, type MiniCupHole } from './miniCupGame';
 import { mixedRoundT } from './mixedRoundCopy';
 import { computeGameLeaderboard, hasUnknownSetup } from './scoringContext';
 
+/** Språket og navnene, som hullsiden og tavla skriver dem. */
 const textOptions = (bundle: Pick<GameBundle, 'players'>): MixedRoundTextOptions => ({
   t: mixedRoundT,
   nameOf: shortNameLookup(bundle.players),
@@ -55,19 +56,14 @@ export function mixedRoundHoleFor(
       hint: null,
     };
   }
-  const text = textOptions(bundle);
   const entered = new Set(
     scores.filter((s) => s.holeNumber === holeNumber && s.strokes != null).map((s) => s.userId),
   );
+  const text = { ...textOptions(bundle), hasScore: (seat: string) => entered.has(seat) };
   return {
     line: mixedRoundHoleLine(result, { ...text, ...opts }),
     seatLine: (seat) => mixedRoundSeatLine(result, { ...text, userId: seat, viewerId: userId, holeNumber }),
     strokes: (seat) => mixedRoundStrokesOnHole(result, seat, holeNumber),
-    hint: mixedRoundMissingScoreHint(result, {
-      t: mixedRoundT,
-      userId,
-      holeNumber,
-      hasScore: (seat) => entered.has(seat),
-    }),
+    hint: mixedRoundMissingScoreHint(result, { ...text, userId, holeNumber }),
   };
 }
