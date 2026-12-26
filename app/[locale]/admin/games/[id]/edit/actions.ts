@@ -293,8 +293,9 @@ async function updateGameInternal(
   // accepted, withdrawn, signup source, flights from the Flights section or
   // the cup draw — and players sign up or leave while the form is open. The
   // snapshot is read before games.update so the cup lock below can stop the
-  // save before anything is written. `select('*')` because the compensation
-  // puts every column back. Error ≠ absence (#1445): a failed read throws.
+  // save before anything is written. The compensation takes a patched row's
+  // seat and tee from here; a removed row comes back from the delete's own
+  // answer. Error ≠ absence (#1445): a failed read throws.
   const { data: priorRoster, error: priorRosterError } = await supabase
     .from('game_players')
     .select('*')
@@ -761,14 +762,15 @@ async function clearTeesOfCourse(
  * asserts every write hit the rows it meant to (trap 2, `affectedRows.ts`).
  *
  * Compensation (trap 5, replaces the #907 rollback): games.update has already
- * committed, so on any failure this takes back the rows the database answered
- * with, and no others (#3199). Via service-role:
+ * committed, so on any failure this takes back what the database says this call
+ * wrote (#3199), and clears one thing it did not write. Via service-role:
  * - a patched row gets the patch's columns back: team_number, flight_number,
  *   tee_gender and tee_box_id, those of them that the patch had. Never the
  *   handicap, which the start may have worked out in between.
  * - an added row is deleted.
  * - a removed row is put back whole, as it was when it went, after that.
- * - when the course changed, a tee from the old course is cleared on every row.
+ * - when the course changed, a tee from the old course is cleared on every row
+ *   in the round, also those this call never wrote.
  * A write whose answer was lost is not taken back: there is no telling whether
  * it landed. #2607: an existing row is never deleted and
  * re-inserted — deleting a captain's seat fires the trigger in 0229, which takes
@@ -790,8 +792,8 @@ async function writeRosterPlan(
   const onSavedCourse = (r: Tables<'game_players'>) =>
     leftCourseId ? { ...r, tee_box_id: null } : r;
   const priorById = new Map(priorRows.map((r) => [r.user_id, onSavedCourse(r)]));
-  // What the database says this save wrote. The rollback touches nothing else: a
-  // player may have signed up or withdrawn since the roster was read.
+  // What the database says this save wrote. Seats are taken back from these alone:
+  // a player may have signed up or withdrawn since the roster was read.
   const patched = new Set<string>();
   const added: string[] = [];
   let removed: Tables<'game_players'>[] = [];

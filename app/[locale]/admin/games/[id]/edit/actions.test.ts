@@ -36,10 +36,12 @@ import {
  *  11. revalidateTag + redirect
  *
  * On a failed roster write the compensation runs via the (mocked) admin
- * client, and only on the rows steps 7–9 answered with: game_players.update × n
- * (the patched columns), game_players.delete (the added rows), and after a
- * changed course tee_boxes.select + game_players.update (tees from the old
- * course). Then game_players.upsert of the removed rows.
+ * client, on the rows steps 7–9 answered with: game_players.update × n (those of
+ * team_number, flight_number, tee_gender and tee_box_id the patch had),
+ * game_players.delete (the added rows), and then game_players.upsert (the removed
+ * rows, whole). After a changed course also tee_boxes.select + game_players.update
+ * of tee_box_id on every row with a tee from the old course. A write whose answer
+ * was lost is not taken back.
  */
 
 const redirectMock = makeRedirectMock();
@@ -119,9 +121,9 @@ vi.mock('@/lib/games/guestOwnership', () => ({
   findForeignGuestIds: vi.fn(async () => new Set<string>()),
 }));
 
-// #1009: rollback-re-insertet går via service-role (snapshotet kan inneholde
-// gjeste-rader som 0115-guarden ville avvist på request-klienten). Testene
-// deler mock-klient så insert-kallene fortsatt telles i __fromCalls.
+// #1009: tilbakerullingen går via service-role (en fjernet rad kan være en gjest,
+// som 0115-guarden ville avvist på request-klienten). Testene deler mock-klient,
+// så skrivingene fortsatt telles i __fromCalls.
 // #2321: a test can swap in a separate service client to prove the request
 // client is the one handed on.
 let adminClientOverride: unknown = null;
