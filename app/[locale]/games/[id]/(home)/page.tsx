@@ -1468,6 +1468,7 @@ export default async function GameHomePage({
                   tournamentId={game.tournament_id}
                   gameMode={game.game_mode}
                   modeConfig={game.mode_config}
+                  myTeam={me.team_number == null ? [] : gwp.players.filter((p) => p.team_number === me.team_number)}
                   teamScoreOwnerId={
                     // #1624: row ownership is a property of the team (#1538) —
                     // resolved from the already-loaded roster, null = own rows.

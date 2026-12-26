@@ -438,6 +438,8 @@ export function ticketStub(opts: {
   filled: readonly number[];
   /** Hullene spillet eier: alle 18, eller segmentets (#2752). */
   holes: readonly number[];
+  /** #3174: hullene en lagkamerats levering har låst (`lockedHolesFor`). */
+  locked?: ReadonlySet<number>;
   /** Shotgun: «Fortsett på hull N» følger flightens egen start. */
   startType?: StartType;
   /** #2752: broen til hull 10 (`bridgeHole`), ellers `null`. */
@@ -489,9 +491,11 @@ export function ticketStub(opts: {
   }
   if (status !== 'active') return { kind: 'none' };
 
+  const { nextHole, nothingLeft } = nextUnfilledHole(opts.filled, opts.holes, opts.startType, opts.locked);
   const state = computePrimaryCtaState({
     strokesCount: opts.filled.length,
     totalHoles: opts.holes.length,
+    nothingLeft,
     submittedAt: opts.submittedAt,
     approvedAt: opts.approvedAt,
     requirePeerApproval: opts.requirePeerApproval,
@@ -501,7 +505,7 @@ export function ticketStub(opts: {
     state,
     played: opts.filled.length,
     total: opts.holes.length,
-    nextHole: nextUnfilledHole(opts.filled, opts.holes, opts.startType),
+    nextHole,
     ...(opts.bridge ? { bridge: opts.bridge } : {}),
   };
 }

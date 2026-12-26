@@ -54,13 +54,18 @@ export function playOrderOf(
  * #2253: the one home for the rule, lifted unchanged out of
  * `getActiveGameCardData` so the Home card and the board's strip cannot send a
  * player to different holes. #2286: a shotgun round walks `playOrder`.
+ *
+ * #3174: `locked` is the holes a teammate's delivery has closed
+ * (`holesLockedByTeam`). They are never the next one, and they do not count as
+ * played: the group's own start is read off the entered holes alone.
  */
 export function nextUnfilledHole(
   segment: HoleRange,
   filled: ReadonlySet<number>,
   startType: StartType = 'first_tee',
+  locked?: ReadonlySet<number>,
 ): number | null {
-  return nextUnfilledHoleOf(holeNumbersForRange(segment), filled, startType);
+  return nextUnfilledHoleOf(holeNumbersForRange(segment), filled, startType, locked);
 }
 
 /**
@@ -71,11 +76,9 @@ export function nextUnfilledHoleOf(
   holes: readonly number[],
   filled: ReadonlySet<number>,
   startType: StartType = 'first_tee',
+  locked?: ReadonlySet<number>,
 ): number | null {
   const holeNumbers = playOrderOf(holes, startType, filled);
   if (filled.size >= holeNumbers.length) return null;
-  for (const h of holeNumbers) {
-    if (!filled.has(h)) return h;
-  }
-  return holeNumbers[0];
+  return holeNumbers.find((h) => !filled.has(h) && !locked?.has(h)) ?? null;
 }

@@ -197,6 +197,24 @@ describe('buildHeroModel', () => {
     expect(model).toMatchObject({ played: 7, nextHole: 8, action: { kind: 'hole', holeNumber: 8 } });
   });
 
+  // #3174: makkeren har levert, så hull 7–18 er låst for slag. Et rundekort med
+  // lagball på hull 1–9 følger den samme regelen.
+  const DELIVERED = { submittedAt: '2026-12-25T12:00:00.000Z' };
+  const CARD = { gameMode: 'solo_strokeplay', isRoundCard: true, modeConfig: { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 1, to: 9, format: 'greensome_matchplay' }] } };
+  it.each<[string, object, object, number[], object]>([
+    ['Patsome, hull 5 er åpent', { gameMode: 'patsome' }, DELIVERED, [5, 14], { kind: 'hole', holeNumber: 5 }],
+    ['Patsome, bare et låst hull igjen', { gameMode: 'patsome' }, DELIVERED, [14], { kind: 'submit' }],
+    ['Patsome, den som leverte, er trukket', { gameMode: 'patsome' }, { ...DELIVERED, withdrawnAt: '2026-12-25T13:00:00.000Z' }, [14], { kind: 'hole', holeNumber: 14 }],
+    ['et rundekort, hull 12 er åpent', CARD, DELIVERED, [3, 12], { kind: 'hole', holeNumber: 12 }],
+    ['et rundekort, bare et låst hull igjen', CARD, DELIVERED, [3], { kind: 'submit' }],
+    ['best ball med egne baller', { gameMode: 'best_ball' }, DELIVERED, [14], { kind: 'hole', holeNumber: 14 }],
+  ])('%s: knappen', (_what, game, mate, empty, action) => {
+    const players = [homePlayer({ userId: 'a-captain', teamNumber: 1, ...mate }), homePlayer({ userId: ME, teamNumber: 1 })];
+    const scores = ['a-captain', ME].flatMap((id) => holeScores('g-live', id, 18, 4)).filter((row) => !empty.includes(row.holeNumber));
+    const model = buildHeroModel({ bundle: homeBundle({ game, players }), scores, userId: ME });
+    expect(model).toMatchObject({ played: 18 - empty.length, state: 'continue', action });
+  });
+
   it('en avledet kamp føres ikke: «åpne runden» uten stengt format', () => {
     const model = buildHeroModel({
       bundle: homeBundle({ game: { gameMode: 'singles_matchplay', sourceGameId: 'host-game' }, players: trio }),

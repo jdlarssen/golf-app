@@ -405,6 +405,13 @@ describe('ticketStub — samme grener og rekkefølge som før', () => {
     expect(ticketStub({ ...base, filled: [10, 11, 12, 13, 14] })).toMatchObject({ nextHole: 1 });
   });
 
+  it('#3174: billetten hopper over låste hull, og er bare de igjen, går den til leveringen', () => {
+    const locked = new Set([14, 15]);
+    const filled = base.holes.filter((hole) => ![5, 14, 15].includes(hole));
+    expect(ticketStub({ ...base, filled, locked })).toMatchObject({ state: 'in_progress', nextHole: 5, played: 15 });
+    expect(ticketStub({ ...base, filled: [...filled, 5], locked })).toMatchObject({ state: 'ready_to_submit', played: 16 });
+  });
+
   // #2752: delt cup-dag og avledet kamp.
   describe('halve dager', () => {
     const backNine = [10, 11, 12, 13, 14, 15, 16, 17, 18];

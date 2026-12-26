@@ -132,6 +132,7 @@ import {
   cardModeFor,
   filledHolesForOwner,
   findMyTeamCard,
+  lockedHolesFor,
   myTeamCaptainId,
   teamHandicapFor,
 } from '../lib/teamPlay';
@@ -407,6 +408,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     me: me?.player,
     filled,
     holes,
+    locked: lockedHolesFor(roster, userId, cardModeFor(game), holes),
     startType: game.startType,
     bridge: bridgeHole(bundle),
     host: game.sourceGameId
