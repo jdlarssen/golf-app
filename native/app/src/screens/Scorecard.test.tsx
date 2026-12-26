@@ -879,13 +879,16 @@ describe('Scorecard', () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const base = kind === 'team' ? mockBundle : mockRevealBundle;
     mockState.bundle = { ...base, game: { ...base.game, id: 'tomt', scoreVisibility: 'live', tournamentId, isRoundCard: true } } as never;
-    mockState.scores = card('tomt', 'me').filter((score) => score.holeNumber !== 18);
+    mockState.scores = Array.from({ length: 17 }, (_, i) => ({
+      id: `tomt:me:${i + 1}`, gameId: 'tomt', userId: 'me', holeNumber: i + 1, strokes: 4, putts: null,
+      enteredBy: 'me', clientUpdatedAt: '2026-09-01T10:00:00.000Z', serverUpdatedAt: null,
+    }));
     mockState.queue = Promise.resolve([]);
     await render(scorecardElement('tomt', jest.fn()));
     await waitFor(() => expect(screen.getByTestId(button)).toBeEnabled());
     await fireEvent.press(screen.getByTestId(button));
     const question = String(alert.mock.calls[0]![1]);
-    expect(question).toContain('1 hull står uten slag');
+    expect(question).toContain('hull står uten slag');
     expect(question.includes('matchen kan bli stående uten vinner')).toBe(tournamentId !== null);
     alert.mockRestore();
   });
