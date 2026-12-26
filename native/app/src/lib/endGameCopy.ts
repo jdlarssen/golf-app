@@ -182,6 +182,16 @@ export function reportedDistance(distanceM: number): string {
   return `${distanceM.toFixed(1).replace('.', ',')} m`;
 }
 
+/**
+ * Når alle har levert, etter hvor resultatet kan leses (`resultPlaceOf`). Et
+ * rundekort har bare cupen sin. Setningene er nettets `allSubmittedNote`.
+ */
+export const ALL_READY_TEXT = {
+  board: 'Alle har levert. Avslutter du nå, låses runden og resultatene åpnes for hele gjengen.',
+  cup: 'Alle har levert. Avslutter du nå, låses runden. Resultatet kommer når cupen avsluttes.',
+  none: 'Alle har levert. Avslutter du nå, låses runden.',
+} as const;
+
 /** Tekstene skjermen viser. Samlet her, ikke strødd i JSX-en. */
 export const END_GAME_TEXT = {
   heading: 'Avslutt runden',
@@ -203,8 +213,6 @@ export const END_GAME_TEXT = {
   // Små bokstaver: de står etter «Levert ·» (#2578, beslutning 2).
   approved: 'godkjent',
   awaitingApproval: 'venter på godkjenning',
-  allReady:
-    'Alle har levert. Avslutter du nå, låses runden og resultatene åpnes for hele gjengen.',
   missingHeading: 'Mangler kort',
   // Introen står over BEGGE radtypene, så den kan ikke si noe om hva slagene
   // gjør — de to radene svarer motsatt, og hver sin hint sier det selv.

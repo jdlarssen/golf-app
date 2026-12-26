@@ -31,7 +31,7 @@
 // er at riktig oversetter brukes på riktig sted.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { Alert } from 'react-native';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { bottomPadding, setBottomInset } from '../test/safeAreaMock';
 import { fetchCupManage } from '../data/cupManage';
 import { finishCupRound, finishRound } from '../data/endGame';
@@ -381,6 +381,18 @@ describe('EndGame', () => {
       await submitAndConfirm();
       await waitFor(() => expect(finishCupRound).toHaveBeenCalledWith('cup-1', GAME_ID, false));
     });
+  });
+
+  // Et rundekort har ingen egen resultatliste, så teksten kan ikke love en (#3174).
+  it.each([
+    ['en vanlig runde', {}, 'Alle har levert. Avslutter du nå, låses runden og resultatene åpnes for hele gjengen.'],
+    ['et rundekort i en cup', { isRoundCard: true, tournamentId: 'cup-1' }, 'Alle har levert. Avslutter du nå, låses runden. Resultatet kommer når cupen avsluttes.'],
+    ['et rundekort uten cup', { isRoundCard: true }, 'Alle har levert. Avslutter du nå, låses runden.'],
+  ])('alle har levert, %s: teksten sier hvor resultatet kommer', async (_name, game, text) => {
+    const DELIVERED = '2026-09-01T09:00:00.000Z';
+    setBundle([player({ userId: mockMe, submittedAt: DELIVERED }), player({ userId: MATE, submittedAt: DELIVERED })], game);
+    await renderScreen();
+    expect(within(screen.getByTestId('end-game-all-ready')).getByText(/^Alle har levert/)).toHaveTextContent(text);
   });
 
   it('#3174: bekreftelsen for et rundekort sier hva som skjer med matchene', async () => {
