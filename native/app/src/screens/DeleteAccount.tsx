@@ -37,6 +37,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebLinkButton } from '../components/WebLinkButton';
 import { deleteAccount, fetchDeleteStatus, type AccountDeleteStatus } from '../data/account';
 import { unsentAfterDrain } from '../data/logout';
+import { isDeviceOnline } from '../data/syncTriggers';
 import {
   ACCOUNT_TEXT,
   DISPLAY_NAME_FALLBACK,
@@ -122,6 +123,11 @@ export function DeleteAccount({ navigation }: ScreenProps<'DeleteAccount'>) {
   const confirm = useCallback(async () => {
     // On success the ref stays set, like `pending`: the account is gone.
     if (deleting.current) return;
+    // Sletting krever nett: si det før spørsmålet om slagene, ikke etter.
+    if (!isDeviceOnline()) {
+      setNotice('offline');
+      return;
+    }
     deleting.current = true;
     setPending(true);
     setNotice(null);
@@ -129,7 +135,9 @@ export function DeleteAccount({ navigation }: ScreenProps<'DeleteAccount'>) {
       // Slettingen tømmer telefonen: send det som ligger her først, og spør
       // hvis noe blir igjen.
       const unsent = await unsentAfterDrain('kontosletting');
-      if (unsent && !(await askAboutUnsent(unsent))) {
+      // Gikk spilleren tilbake imens, er svaret nei. En slettet konto kan ikke
+      // hentes tilbake, og spørsmålet skal ikke komme over en annen skjerm.
+      if (!navigation.isFocused() || (unsent && !(await askAboutUnsent(unsent)))) {
         deleting.current = false;
         setPending(false);
         return;
@@ -143,7 +151,7 @@ export function DeleteAccount({ navigation }: ScreenProps<'DeleteAccount'>) {
     }
     deleting.current = false;
     setPending(false);
-  }, []);
+  }, [navigation]);
 
   if (status === null) {
     return (
