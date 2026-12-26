@@ -45,6 +45,7 @@ const BASE = {
   presetId: 'klassisk',
   customSessions: [],
   strategy: 'handicap' as const,
+  existingMatchCount: 0,
 };
 
 describe('GenerateMatchesWizard', () => {
@@ -266,6 +267,17 @@ describe('GenerateMatchesWizard: back after the cup was changed', () => {
     rerender(<GenerateMatchesWizard {...BASE} players={withTeams([1, 2, 2, 1])} />);
     fireEvent.click(screen.getByTestId('cup-wizard-next'));
     expect(screen.queryByText(text)).not.toBeInTheDocument();
+  });
+
+  it('sends how many matches the page showed, and says when that has changed', async () => {
+    vi.mocked(createCupMatchesFromPlan).mockResolvedValueOnce({ error: 'matches_changed' });
+    render(<GenerateMatchesWizard {...BASE} existingMatchCount={3} players={SAVED} />);
+    fireEvent.click(screen.getByTestId('cup-wizard-next'));
+    fireEvent.click(screen.getByTestId('cup-wizard-generate'));
+    expect(
+      await screen.findByText('Antallet matcher i cupen er endret, så ingen nye ble laget. Se gjennom cupen før du lager flere.'),
+    ).toBeInTheDocument();
+    expect(vi.mocked(createCupMatchesFromPlan).mock.lastCall?.[0].expectedExisting).toBe(3);
   });
 });
 

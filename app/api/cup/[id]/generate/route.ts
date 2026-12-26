@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import type { AppCupGenerateView } from '@/lib/cup/appCupGenerateView';
 import { APP_CUP_UNKNOWN_PLAYER } from '@/lib/cup/buildAppCupView';
 import { cupActionFailure, jsonObject, requireCupManager } from '@/lib/cup/cupRouteGate';
-import { generateCupRoundCore, revalidateCupGenerated } from '@/lib/cup/generateMatchesCore';
+import { countCupMatches, generateCupRoundCore, revalidateCupGenerated } from '@/lib/cup/generateMatchesCore';
 import { MAX_PERSONAL_CUP_MATCHES } from '@/lib/cup/limits';
 import { loadCupGenerateInput } from '@/lib/cup/loadCupGenerateInput';
 import { loadSavedRound } from '@/lib/cup/loadSavedRound';
@@ -40,20 +40,14 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
     if (!gate.ok) return gate.response;
 
     const admin = getAdminClient();
-    const [cupRes, gamesRes, awardsRes, round, input] = await Promise.all([
+    const [cupRes, existingMatchCount, awardsRes, round, input] = await Promise.all([
       admin.from('tournaments').select('name, status, team_1_name, team_2_name').eq('id', id).maybeSingle(),
-      // Admin-klienten: games-RLS lar bare den som laget kampen se den (#2214).
-      admin
-        .from('games')
-        .select('id', { head: true, count: 'exact' })
-        .eq('tournament_id', id)
-        .eq('is_round_card', false),
+      countCupMatches(id),
       admin.from('tournament_side_awards').select('kind, points').eq('tournament_id', id).order('kind').order('slot'),
       loadSavedRound(admin, id),
       loadCupGenerateInput(gate.caller, admin, id, APP_CUP_UNKNOWN_PLAYER),
     ]);
     if (cupRes.error) throw cupRes.error;
-    if (gamesRes.error) throw gamesRes.error;
     if (awardsRes.error) throw awardsRes.error;
     if (!cupRes.data) return NextResponse.json({ error: 'not_found' }, { status: 404 });
     const cup = cupRes.data;
@@ -65,7 +59,7 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
       team1Name: cup.team_1_name,
       team2Name: cup.team_2_name,
       matchCap: !gate.groupId && !gate.isAdmin ? MAX_PERSONAL_CUP_MATCHES : null,
-      existingMatchCount: gamesRes.count ?? 0,
+      existingMatchCount,
       plan: input.selectedTee
         ? {
             courseName: input.planCourseName,

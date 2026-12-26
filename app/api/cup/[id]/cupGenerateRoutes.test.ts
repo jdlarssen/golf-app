@@ -49,7 +49,8 @@ const core = vi.hoisted(() => ({
   revalidateCupStarted: vi.fn(),
   loadCupGenerateInput: vi.fn(),
 }));
-vi.mock('@/lib/cup/generateMatchesCore', () => ({
+vi.mock('@/lib/cup/generateMatchesCore', async (actual) => ({
+  ...(await actual<typeof import('@/lib/cup/generateMatchesCore')>()),
   generateCupMatchesCore: core.generateCupMatchesCore,
   generateCupRoundCore: core.generateCupRoundCore,
   revalidateCupGenerated: core.revalidateCupGenerated,
@@ -189,6 +190,11 @@ describe('GET generate', () => {
     });
   });
 
+  it('fikk vi ikke telt kampene, kommer det ikke noe tall', async () => {
+    gamesError = { message: 'nede' };
+    expect((await callGenerate()).status).toBe(500);
+  });
+
   it('uten bane og tee er planen null', async () => {
     core.loadCupGenerateInput.mockResolvedValue({ ...INPUT, selectedTee: undefined });
     expect((await (await callGenerate()).json()).plan).toBeNull();
@@ -211,22 +217,15 @@ describe('POST matches', () => {
     expect(core.generateCupMatchesCore).toHaveBeenCalledTimes(1);
     const [client, input] = core.generateCupMatchesCore.mock.calls[0];
     expect(client).toBe(caller);
-    expect(input).toEqual({ tournamentId: CUP, userId: MANAGER, isAdmin: false, matches: [MATCH] });
+    expect(input).toEqual({ tournamentId: CUP, userId: MANAGER, isAdmin: false, matches: [MATCH], expectedExisting: 0 });
     expect(core.revalidateCupGenerated).toHaveBeenCalledWith(CUP, null);
   });
 
-  it('kampene finnes alt: et nytt forsøk skriver ingenting', async () => {
-    gameCount = 1;
+  it('kampene finnes alt: 409', async () => {
+    core.generateCupMatchesCore.mockResolvedValue({ error: 'matches_changed' });
     const res = await callMatches();
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: 'matches_changed' });
-    expect(core.generateCupMatchesCore).not.toHaveBeenCalled();
-  });
-
-  it('fikk vi ikke telt, skrives ingenting', async () => {
-    gamesError = { message: 'nede' };
-    expect((await callMatches()).status).toBe(500);
-    expect(core.generateCupMatchesCore).not.toHaveBeenCalled();
   });
 
   it.each([
