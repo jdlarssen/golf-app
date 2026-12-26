@@ -897,6 +897,73 @@ describe('Scorecard', () => {
       expect(reads()).toBe(before + 1);
     });
 
+    // Som på hullsiden: ellers viser kortet seg som åpent når makkeren har levert.
+    it('beskjeden fra køen henter også hvem som har levert', async () => {
+      const { announceStrokeReplaced } = require('../data/strokeReplaced') as typeof import('../data/strokeReplaced');
+      mockState.scores = strokes(18);
+      await render(scorecardElement(GAME_ID, jest.fn()));
+      await waitFor(() => expect(screen.getByTestId('submit-team-card')).toBeEnabled());
+      mockState.bundle = {
+        ...mockBundle,
+        players: mockBundle.players.map((player) => ({ ...player, submittedAt: '2026-09-01T12:32:00.000Z' })),
+      };
+      await act(async () => announceStrokeReplaced('et-annet-spill'));
+      expect(screen.getByTestId('submit-team-card')).toBeTruthy();
+      await act(async () => announceStrokeReplaced(GAME_ID));
+      await waitFor(() => expect(screen.queryByTestId('submit-team-card')).toBeNull());
+    });
+
+    // Varselet står øverst på kortet, og knappen nederst.
+    it.each([
+      ['hullene som ble tomme', [14, 15], /^Hull 14 og 15: Laget har levert, så endringen kom ikke med\..*\n\n5 hull står uten slag/s],
+      ['ikke et hull som har et tall', [3], /^5 hull står uten slag/],
+    ])('spørsmålet under «Lever» sier hvorfor: %s', async (_label, holes, text) => {
+      const { Alert } = require('react-native');
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      mockState.scores = strokes(13);
+      mockState.conflicts = holes.map((holeNumber) => ({
+        id: `c${holeNumber}`, gameId: GAME_ID, userId: 'makker', holeNumber, teamDelivered: true, forOwnScore: false,
+      }));
+      await render(scorecardElement(GAME_ID, jest.fn()));
+      // Straks knappen åpner, uten å vente på varselet.
+      await waitFor(() => expect(screen.getByTestId('submit-team-card')).toBeEnabled());
+      await fireEvent.press(screen.getByTestId('submit-team-card'));
+      expect(alert.mock.calls[0]![1]).toMatch(text);
+      alert.mockRestore();
+    });
+
+    // Rundekortet sier i `modeConfig` hvilke hull laget deler.
+    it.each([
+      ['på et hull laget deler: fortsatt sperret', 17, false],
+      ['på makkerens egen ball: knappen åpner', 3, true],
+    ])('rundekort, et avslag på makkerens rad %s', async (_label, hole, opens) => {
+      (drainQueue as jest.Mock).mockImplementation(async () => {
+        mockState.lastDrain = { at: new Date().toISOString() };
+      });
+      mockState.bundle = {
+        ...mockBundle,
+        game: {
+          ...mockBundle.game,
+          gameMode: 'solo_strokeplay',
+          modeConfig: { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 17, to: 18, format: 'foursomes_matchplay' }] },
+        },
+      };
+      mockState.scores = strokes(18).map((row) => ({ ...row, id: `${GAME_ID}:me:${row.holeNumber}`, userId: 'me' }));
+      mockState.queue = Promise.resolve([
+        { ...waiting, id: `${GAME_ID}:makker:${hole}`, scoreId: `${GAME_ID}:makker:${hole}`, attemptCount: 1, lastError: REFUSED_WRITE_ERROR },
+      ]);
+      await render(scorecardElement(GAME_ID, jest.fn()));
+      await waitFor(() => expect(mockState.lastDrain).not.toBeNull());
+      if (opens) {
+        await waitFor(() => expect(screen.getByTestId('submit-scorecard')).toBeEnabled(), { timeout: 4000 });
+      } else {
+        await act(async () => {});
+        await act(async () => {});
+        expect(screen.getByTestId('submit-scorecard')).toBeDisabled();
+      }
+      (drainQueue as jest.Mock).mockImplementation(async () => undefined);
+    });
+
     it('feiler lesingen, er leveringen stengt til en ny lesing lykkes', async () => {
       const { listScoresForGame } = require('../data/db') as { listScoresForGame: jest.Mock };
       const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
