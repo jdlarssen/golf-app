@@ -6,11 +6,11 @@
 // Reglene er serverens (`lib/cup/setupCore.ts`, `parseCupDraftForm`, `parseCupPlanForm`,
 // `isValidSideAward`), så skjermen sjekker ingenting selv og viser nettets setning for
 // hver kode. Alt krever nett.
-import { useFocusEffect, usePreventRemove } from '@react-navigation/native';
+import { usePreventRemove } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Tap } from '../components/Tap';
-import type { AppCupSetupView } from '../../../../lib/cup/appCupSetupView';
+import type { AppCupSetupView, CupSetupPlanBody } from '../../../../lib/cup/appCupSetupView';
 import type { CupSessionFormat } from '../../../../lib/cup/cupTemplates';
 import type { SideAwardConfigInput } from '../../../../lib/cup/sideAwardRows';
 import { CourseStep } from '../components/create/CourseStep';
@@ -36,6 +36,8 @@ import {
 import { sideAwardKind } from '../lib/cupManageCopy';
 import { FILTER_FIELDS, firstBlockedWordLine } from '../lib/moderationCopy';
 import { formatMessage } from '../lib/kavalkadeCopy';
+import { useLatestLoad } from '../lib/useLatestLoad';
+import { useOnReturn } from '../lib/useOnReturn';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { FONTS, interLine, TAP, useTheme } from '../theme';
@@ -77,6 +79,39 @@ function toAward(row: AwardRow): SideAwardConfigInput {
   return row.kind === 'gir'
     ? { kind: 'gir', ...base, maxPerTeam: asNumber(row.count) }
     : { kind: row.kind, ...base, winnerCount: asNumber(row.count) };
+}
+
+/** Det en ny cup viser i steget «Bane og oppsett» før noe er valgt. */
+const NEW_PLAN: CupSetupPlanBody = {
+  courseId: '',
+  teeBoxId: '',
+  teeOffAt: null,
+  presetId: ROUND_PRESET,
+  customSessions: null,
+  strategy: 'handicap',
+  bestBallAllowancePct: null,
+};
+
+/** Ett steg som tekst, så det kan sammenlignes. Samme rekkefølge uansett hvor det kom fra. */
+const planKey = (plan: CupSetupPlanBody) =>
+  JSON.stringify([plan.courseId, plan.teeBoxId, plan.teeOffAt, plan.presetId, plan.customSessions, plan.strategy, plan.bestBallAllowancePct]);
+const awardsKey = (rows: readonly AwardRow[]) => JSON.stringify(rows.map((row) => JSON.stringify(toAward(row))).sort());
+
+/** Stegene slik serveren har dem. `plan: null` er en cup uten lagret plan. */
+function serverKeys(view: AppCupSetupView): { plan: string | null; awards: string } {
+  const { plan } = view;
+  return {
+    plan:
+      plan &&
+      planKey({
+        ...plan,
+        courseId: plan.courseId ?? '',
+        teeBoxId: plan.teeBoxId ?? '',
+        teeOffAt: plan.teeOffAt && new Date(plan.teeOffAt).toISOString(),
+        bestBallAllowancePct: plan.presetId === 'splittet-cup-dag' ? plan.bestBallAllowancePct : null,
+      }),
+    awards: awardsKey(view.sideAwards.map(toRow)),
+  };
 }
 
 /** Neste hele time, minst en time fram, som i «Nytt spill». */
@@ -184,38 +219,80 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
     };
   }, [userId]);
 
+  const plan: CupSetupPlanBody = {
+    courseId: courseId ?? '',
+    teeBoxId: teeBoxId ?? '',
+    teeOffAt: teeOffEnabled ? teeOff.toISOString() : null,
+    presetId,
+    customSessions,
+    strategy,
+    bestBallAllowancePct: presetId === 'splittet-cup-dag' ? bestBall : null,
+  };
+  const now = { plan: planKey(plan), awards: awardsKey(awards) };
+  const shown = useRef(now);
+  useEffect(() => {
+    shown.current = now;
+  });
+  // Det serveren hadde da steget ble lest eller lagret. Er steget likt, er det urørt.
+  const server = useRef<ReturnType<typeof serverKeys>>({ plan: null, awards: awardsKey([]) });
+
+  /** Tar inn det serveren har, i stegene som er urørt. `changed` tas inn uansett. */
+  const takeIn = useCallback((view: AppCupSetupView, changed?: 'plan' | 'awards') => {
+    const next = serverKeys(view);
+    const was = server.current;
+    if (changed === 'plan' || shown.current.plan === (was.plan ?? planKey(NEW_PLAN))) {
+      if (view.plan) {
+        setCourseId(view.plan.courseId);
+        setTeeBoxId(view.plan.teeBoxId);
+        setTeeOffEnabled(view.plan.teeOffAt !== null);
+        if (view.plan.teeOffAt) setTeeOff(new Date(view.plan.teeOffAt));
+        setPresetId(view.plan.presetId);
+        setCustomSessions(view.plan.customSessions);
+        setStrategy(view.plan.strategy);
+        setBestBall(view.plan.bestBallAllowancePct);
+      }
+      server.current = { ...server.current, plan: next.plan };
+    }
+    if (changed === 'awards' || shown.current.awards === was.awards) {
+      if (shown.current.awards !== next.awards) setAwards(view.sideAwards.map(toRow));
+      server.current = { ...server.current, awards: next.awards };
+    }
+  }, []);
+
+  const latest = useLatestLoad();
   const loadSetup = useCallback(async () => {
-    if (!continuing) return;
+    if (!continuing || sending.current) return;
+    const token = latest.begin();
     const result = await fetchCupSetup(continuing);
+    if (!latest.isCurrent(token)) return;
     if (!result.ok) {
       setLoadFailure(result.reason);
       return;
     }
     setLoadFailure(null);
-    const { view } = result;
-    setLoaded(view);
-    if (view.plan) {
-      setCourseId(view.plan.courseId);
-      setTeeBoxId(view.plan.teeBoxId);
-      setTeeOffEnabled(view.plan.teeOffAt !== null);
-      if (view.plan.teeOffAt) setTeeOff(new Date(view.plan.teeOffAt));
-      setPresetId(view.plan.presetId);
-      setCustomSessions(view.plan.customSessions);
-      setStrategy(view.plan.strategy);
-      setBestBall(view.plan.bestBallAllowancePct);
-    }
-    setAwards(view.sideAwards.map(toRow));
-  }, [continuing]);
+    setLoaded(result.view);
+    takeIn(result.view);
+  }, [continuing, latest, takeIn]);
+  useOnReturn(loadSetup);
 
-  // Bare ved første fokus: en ny henting skulle ikke skrevet over det du har valgt.
-  const setupAsked = useRef(false);
-  useFocusEffect(
-    useCallback(() => {
-      if (setupAsked.current) return;
-      setupAsked.current = true;
-      void loadSetup();
-    }, [loadSetup]),
-  );
+  /** Lagrer ett steg. Gir setningen som stopper det, eller `null`. Et urørt steg sendes ikke. */
+  const saveStep = async (id: string, part: 'plan' | 'awards'): Promise<string | null> => {
+    if (now[part] === server.current[part]) return null;
+    const failureText = part === 'plan' ? planFailureText : awardFailureText;
+    // Serveren skriver over hele steget, så det leses rett før.
+    latest.begin();
+    const read = await fetchCupSetup(id);
+    if (!read.ok) return failureText(read.reason);
+    const theirs = serverKeys(read.view)[part];
+    if (theirs !== server.current[part] && theirs !== now[part]) {
+      takeIn(read.view, part);
+      return formatMessage(SETUP_APP_TEXT.changed, { button: awardsOnly ? SETUP_APP_TEXT.save : SETUP_APP_TEXT.next });
+    }
+    const result = part === 'plan' ? await saveCupPlan(id, plan) : await saveCupSideAwards(id, awards.map(toAward));
+    if (!result.ok) return failureText(result.reason);
+    server.current = { ...server.current, [part]: now[part] };
+    return null;
+  };
 
   const submit = async () => {
     if (sending.current) return;
@@ -245,27 +322,17 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
       } else {
         setError(detailsFailureText(result.reason));
       }
-    } else if (step === 'plan' && cupId) {
-      const result = await saveCupPlan(cupId, {
-        courseId: courseId ?? '',
-        teeBoxId: teeBoxId ?? '',
-        teeOffAt: teeOffEnabled ? teeOff.toISOString() : null,
-        presetId,
-        customSessions,
-        strategy,
-        bestBallAllowancePct: presetId === 'splittet-cup-dag' ? bestBall : null,
-      });
-      if (result.ok) setStep('awards');
-      else setError(planFailureText(result.reason));
-    } else if (step === 'awards' && cupId) {
-      const result = await saveCupSideAwards(cupId, awards.map(toAward));
-      if (result.ok && awardsOnly) {
+    } else if (cupId && (step === 'plan' || step === 'awards')) {
+      const stopped = await saveStep(cupId, step);
+      if (stopped !== null) {
+        setError(stopped);
+      } else if (awardsOnly) {
         leaving.current = true;
         backTo(navigation, 'CupGenerate', { cupId });
         return;
+      } else {
+        setStep(step === 'plan' ? 'awards' : 'players');
       }
-      if (result.ok) setStep('players');
-      else setError(awardFailureText(result.reason));
     }
     sending.current = false;
     setBusy(false);
