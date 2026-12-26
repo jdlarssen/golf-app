@@ -62,7 +62,9 @@ async function desk(game: { game_mode: string; tournament_id: string | null; is_
   const second = game.tournament_id ? 1 : 2;
   const roster = [
     player('a', 'Tuva Vik', 1, 1), player('b', 'Nils Lund', 1, 1),
-    player('c', 'Mona Dal', 2, second), player('d', 'Pål Moe', 2, second),
+    player('c', 'Mona Dal', 2, second),
+    // Handed in, so «Leverte scorekort» shows.
+    { ...player('d', 'Pål Moe', 2, second), submitted_at: '2026-06-01T13:00:00Z' },
   ];
   db = buildSupabaseMock([], {}, {
     byTable: {
@@ -100,13 +102,15 @@ describe('the organiser desk', () => {
     const text = await desk({ game_mode, tournament_id: 'cup-1', is_round_card });
     expect(text).toContain('Alle spillere');
     expect(text).toContain('Har ført til hull 8');
-    expect(text).not.toMatch(/Flight \d/);
+    // Neither a group, a column nor a handed-in card; the list's heading stays.
+    expect(text.replace('Flightene', '')).not.toContain('Flight');
+    if (!is_round_card) expect(text).toContain('Lag 2 · ');
   });
 
   it('best ball outside a cup names the flights, and the furthest hole of the group', async () => {
     const text = await desk({ game_mode: 'best_ball', tournament_id: null, is_round_card: false });
     expect(text).not.toContain('Alle spillere');
     expect(text).toContain('Flight 1 er på hull 12');
-    expect(text).toContain('Flight 2');
+    expect(text).toContain('Flight 2 · Lag 2 · ');
   });
 });
