@@ -16,7 +16,8 @@ import {
 } from './insertCupMatches';
 import { validateRoundSetup, type RoundSetup } from './roundBuild';
 import { roundGameId } from './roundGameId';
-import { buildRoundInserts, type CupInsertMatch } from './roundPlan';
+import { buildRoundInserts, roundCardPlanId, type CupInsertMatch } from './roundPlan';
+import { carryScoringLinks, REMOVED_CARD_COLUMNS } from '@/lib/scoringLink/carryLinks';
 import { chunks } from '@/lib/stats/chunks';
 import { exceedsPersonalMatchCap, exceedsPersonalPlayerCap } from './limits';
 import { countPendingLineupSlots } from './lineupData';
@@ -67,6 +68,9 @@ export type CupRoundError = CupBatchError & { message?: string };
  * the organiser saw, nothing is written: a second tap, a lost answer or a
  * co-organiser got there first. Two requests at the same time both pass that
  * check, and the ids stop the second one (`roundGameId`).
+ *
+ * `linksOff` is how many shared scoring links the new round has turned off
+ * (`carryScoringLinks`), left out when there are none.
  */
 export async function generateCupRoundCore(
   caller: SupabaseClient<Database>,
@@ -77,7 +81,7 @@ export async function generateCupRoundCore(
     setup: RoundSetup;
     replaces: readonly string[];
   },
-): Promise<{ ok: true; groupId: string | null } | CupRoundError> {
+): Promise<{ ok: true; groupId: string | null; linksOff?: number } | CupRoundError> {
   const { setup, replaces, ...who } = input;
   const { tournamentId } = who;
   if (setup.groups.length === 0) return { error: 'no_matches' };
@@ -129,11 +133,12 @@ export async function generateCupRoundCore(
     return { error: 'insert_failed' };
   }
 
+  const gameIdOf = (planId: string) => roundGameId(tournamentId, replaces, planId);
   const outcome = await writeCupGames(caller, {
     ...who,
     matches: buildRoundInserts(setup),
     replaces,
-    gameIdOf: (planId) => roundGameId(tournamentId, replaces, planId),
+    gameIdOf,
   });
   if ('error' in outcome) {
     return outcome.error === 'already_written' ? { error: 'round_changed' } : outcome;
@@ -143,7 +148,8 @@ export async function generateCupRoundCore(
   // The admin client: a co-organiser cannot delete games another one made. The
   // route has checked that the caller runs the cup, and the filters keep the
   // delete to this cup's own scorecards that have not started. A scorecard
-  // takes its matches with it (0151).
+  // takes its matches with it (0151), and its scoring links (0275). The links
+  // come back in the same statement, so one turned off just before is not on.
   const { data: removed, error: removeError } = await admin
     .from('games')
     .delete()
@@ -151,20 +157,25 @@ export async function generateCupRoundCore(
     .eq('tournament_id', tournamentId)
     .eq('is_round_card', true)
     .eq('status', 'scheduled')
-    .select('id');
+    .select(REMOVED_CARD_COLUMNS);
   if (removeError || removed.length === 0) {
     console.error('[cup] generateCupRound old round not deleted', { tournamentId, error: removeError });
     return (await deleteCupGames(caller, tournamentId, outcome.gameIds))
       ? { error: 'insert_failed' }
       : { error: 'rollback_failed' };
   }
+  const linksOff = await carryScoringLinks(
+    admin,
+    removed,
+    setup.groups.map((g, i) => ({ id: gameIdOf(roundCardPlanId(i)), userIds: g.players.map((p) => p.userId) })),
+  );
   if (removed.length !== replaces.length) {
     // A group started between the check and the delete. The rest of the old
     // round is gone, so the new one stays, and the cup needs cleaning by hand.
     console.error('[cup] generateCupRound old round partly deleted', { tournamentId });
     return { error: 'rollback_failed' };
   }
-  return { ok: true, groupId: outcome.groupId };
+  return { ok: true, groupId: outcome.groupId, ...(linksOff > 0 && { linksOff }) };
 }
 
 /** The gates every batch passes, and the write. */

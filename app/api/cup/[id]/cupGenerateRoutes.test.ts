@@ -272,6 +272,12 @@ describe('POST generate (#3174)', () => {
     expect(client).toBe(caller);
     expect(input).toEqual({ tournamentId: CUP, userId: MANAGER, isAdmin: false, setup: SETUP, replaces: [B] });
     expect(core.revalidateCupGenerated).toHaveBeenCalledWith(CUP, null);
+    expect(await res.json()).toEqual({ ok: true });
+  });
+
+  it('says how many shared scoring links are off', async () => {
+    core.generateCupRoundCore.mockResolvedValue({ ok: true, groupId: null, linksOff: 2 });
+    expect(await (await callRound()).json()).toEqual({ ok: true, linksOff: 2 });
   });
 
   it.each([

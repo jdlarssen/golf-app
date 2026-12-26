@@ -45,6 +45,9 @@ export type CupInsertMatch =
   | RoundCardInsert
   | RoundMatchInsert;
 
+/** The scorecard's id in the plan. `roundGameId` makes the row's id from it. */
+export const roundCardPlanId = (groupIndex: number) => `card-${groupIndex}`;
+
 /** What a scorecard is called in the database, and the way back to the number. */
 export const roundGroupLabel = (group: number) => `Gruppe ${group}`;
 export function roundGroupNumber(label: string | null): number | null {
@@ -57,7 +60,7 @@ export function roundGroupNumber(label: string | null): number | null {
  * matches group by group in the setup's own order.
  */
 export function buildRoundInserts(setup: RoundSetup): (RoundCardInsert | RoundMatchInsert)[] {
-  const cardId = (groupIndex: number) => `card-${groupIndex}`;
+  const cardId = roundCardPlanId;
   const cards = setup.groups.map((group, groupIndex): RoundCardInsert => {
     const team = (n: 1 | 2) => group.players.filter((p) => p.team === n).map((p) => p.userId);
     return {

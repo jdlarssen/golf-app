@@ -649,6 +649,7 @@ describe('fra utkast til start (#2752)', () => {
   it.each([
     ['cup_started', 'Cupen er startet. Spillerne får varsel.'],
     ['matches_generated', 'Matchene er opprettet. Se gjennom listen under.'],
+    ['links_off', 'Matchene er opprettet. Se gjennom listen under. Del føringslenken på nytt til gruppene som er endret.'],
     ['round_changed', 'Cupen har allerede en runde. Se gjennom matchene under.'],
     ['matches_changed', 'Antallet matcher i cupen er endret. Se gjennom listen under før du lager flere.'],
   ])('kvitteringen %s', async (notice, text) => {

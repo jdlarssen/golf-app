@@ -16,6 +16,7 @@ vi.mock('next/cache', () => ({ revalidateTag: vi.fn(), revalidatePath: vi.fn() }
 let cards: { id: string; status: string }[];
 let otherMatches: { id: string; source_game_id: string | null }[];
 let removed: QueryResponse;
+let linksSaved: QueryResponse;
 let signedUp: QueryResponse;
 let members: string[];
 let saved: { p_tournament_id: string; p_user_ids: string[]; p_group_numbers: number[] }[];
@@ -26,6 +27,7 @@ const filterOf = (op: QueryOp, column: string) => op.filters.find((f) => f.colum
 const admin = createAdminClientMock({
   respond: (op) => {
     if (op.table === 'games' && op.kind === 'delete') return removed;
+    if (op.table === 'scoring_links') return linksSaved;
     if (op.table === 'games') return { data: filterOf(op, 'is_round_card') ? cards : otherMatches };
     if (op.table === 'tournament_participants') return signedUp;
     if (op.table === 'group_members') return { data: members.map((user_id) => ({ user_id })) };
@@ -53,6 +55,16 @@ const GROUPS = [
 const SETUP = toRoundSetup(ROUND_TEMPLATES[0].games, GROUPS);
 const MATCHES = 12;
 const PARTICIPANTS = SETUP.groups.flatMap((g) => g.players.map((p) => ({ user_id: p.userId, team_number: p.team, users: { is_guest: p.userId === 'h', deleted_at: null } })));
+
+type OldLink = { link_key: string; created_at: string; revoked_at: string | null };
+/** A scorecard of the old round, as the delete gives it back. */
+const oldCard = (group: 1 | 2, userIds: string[], links: OldLink[] = []) => ({
+  id: `old-${group}`,
+  tournament_match_label: `Gruppe ${group}`,
+  game_players: userIds.map((user_id) => ({ user_id })),
+  scoring_links: links,
+});
+const OLD_ROUND = [oldCard(1, ['a', 'b', 'c', 'd']), oldCard(2, ['e', 'f', 'g', 'h'])];
 
 const rowsBack = (n: number): QueryResult => ({ data: Array.from({ length: n }, (_, i) => ({ id: `row-${i}` })), error: null });
 const OK: QueryResult = { data: null, error: null };
@@ -90,6 +102,7 @@ beforeEach(() => {
   cards = [];
   otherMatches = [];
   removed = { data: [] };
+  linksSaved = { data: null };
   signedUp = { data: PARTICIPANTS };
   members = [];
   saved = [];
@@ -187,7 +200,7 @@ describe('a changed round', () => {
   });
 
   it('is written first, and then the old scorecards go', async () => {
-    removed = { data: [{ id: 'old-1' }, { id: 'old-2' }] };
+    removed = { data: OLD_ROUND };
     expect(await run(['old-2', 'old-1'])).toEqual({ ok: true, groupId: null });
     expect(written('games')).toHaveLength(2 + MATCHES);
     expect(adminDeletes()).toHaveLength(1);
@@ -203,7 +216,7 @@ describe('a changed round', () => {
   it('the old round’s matches do not count against the cap; other matches do', async () => {
     const old = Array.from({ length: MAX_PERSONAL_CUP_MATCHES }, (_, i) => ({ id: `m${i}`, source_game_id: 'old-1' }));
     otherMatches = old;
-    removed = { data: [{ id: 'old-1' }, { id: 'old-2' }] };
+    removed = { data: OLD_ROUND };
     expect(await run(['old-1', 'old-2'])).toEqual({ ok: true, groupId: null });
 
     otherMatches = old.map((m) => ({ ...m, source_game_id: null as unknown as string }));
@@ -234,6 +247,70 @@ describe('a changed round', () => {
     removed = { data: null, error: { message: 'boom' } };
     expect(await run(['old-1', 'old-2'])).toEqual({ error: 'insert_failed' });
     expect(callerDeletes()).toHaveLength(1);
+  });
+});
+
+describe('the scoring links the organiser has shared', () => {
+  // Not a real key: too short, and the database would refuse it.
+  const link = (over: Partial<OldLink> = {}): OldLink => ({ link_key: 'not-a-key', created_at: '2026-12-24T10:00:00Z', revoked_at: null, ...over });
+  const linkInserts = () =>
+    admin.ops.filter((op) => op.table === 'scoring_links').flatMap((op) => op.payload as unknown as Record<string, unknown>[]);
+  const newCardIds = () => written('games').slice(0, 2).map((r) => r.id);
+  const save = (cardsOut: ReturnType<typeof oldCard>[]) => {
+    cards = [{ id: 'old-1', status: 'scheduled' }, { id: 'old-2', status: 'scheduled' }];
+    removed = { data: cardsOut };
+    return run(['old-1', 'old-2']);
+  };
+
+  it('the same four players: the link goes on to their new card', async () => {
+    const result = await save([oldCard(1, ['a', 'b', 'c', 'd']), oldCard(2, ['h', 'e', 'g', 'f'], [link()])]);
+    expect(result).toEqual({ ok: true, groupId: null });
+    expect(linkInserts()).toEqual([
+      { game_id: newCardIds()[1], link_key: 'not-a-key', created_at: '2026-12-24T10:00:00Z', revoked_at: null },
+    ]);
+    // Not until the old card is gone: the key is unique, and a failed delete takes the new round back.
+    expect(admin.ops.findIndex((op) => op.kind === 'delete')).toBeLessThan(admin.ops.findIndex((op) => op.table === 'scoring_links'));
+  });
+
+  it('one other player: the link is off on the new card, and the organiser is told', async () => {
+    const result = await save([oldCard(1, ['a', 'b', 'c', 'x'], [link()]), oldCard(2, ['e', 'f', 'g', 'h'])]);
+    expect(result).toEqual({ ok: true, groupId: null, linksOff: 1 });
+    const [row] = linkInserts();
+    expect(row).toMatchObject({ game_id: newCardIds()[0], link_key: 'not-a-key' });
+    expect(Date.parse(row.revoked_at as string)).not.toBeNaN();
+  });
+
+  it('a link that was off is not turned on', async () => {
+    const off = link({ revoked_at: '2026-12-24T11:00:00Z' });
+    expect(await save([oldCard(1, ['a', 'b', 'c', 'd'], [off]), oldCard(2, ['e', 'f', 'g', 'h'])])).toEqual({ ok: true, groupId: null });
+    expect(linkInserts()).toEqual([]);
+  });
+
+  it('a group that is gone from the round has no card for its link', async () => {
+    cards = [{ id: 'old-1', status: 'scheduled' }, { id: 'old-2', status: 'scheduled' }];
+    removed = { data: [oldCard(1, ['a', 'b', 'c', 'd']), oldCard(2, ['e', 'f', 'g', 'h'], [link()])] };
+    setCaller([rowsBack(1), rowsBack(MATCHES / 2)]);
+    placed = () => ({ data: 4 });
+    const result = await run(['old-1', 'old-2'], { setup: { ...SETUP, groups: SETUP.groups.slice(0, 1) } });
+    expect(result).toEqual({ ok: true, groupId: null });
+    expect(linkInserts()).toEqual([]);
+  });
+
+  it('the old round will not go: its links are left alone', async () => {
+    setCaller([rowsBack(2), rowsBack(MATCHES), rowsBack(2)]);
+    cards = [{ id: 'old-1', status: 'scheduled' }, { id: 'old-2', status: 'scheduled' }];
+    removed = { data: null, error: { message: 'boom' } };
+    expect(await run(['old-1', 'old-2'])).toEqual({ error: 'insert_failed' });
+    expect(linkInserts()).toEqual([]);
+  });
+
+  it('the links cannot be written: the round stands, the organiser is told, and the key is in no log', async () => {
+    linksSaved = { data: null, error: { code: '23505', message: 'duplicate', details: 'Key (link_key)=(not-a-key) already exists.' } as never };
+    expect(await save([oldCard(1, ['a', 'b', 'c', 'd'], [link()]), oldCard(2, ['e', 'f', 'g', 'h'])])).toEqual({ ok: true, groupId: null, linksOff: 1 });
+    expect(callerDeletes()).toEqual([]);
+    const logged = JSON.stringify(vi.mocked(console.error).mock.calls);
+    expect(logged).toContain('23505');
+    expect(logged).not.toContain('not-a-key');
   });
 });
 
