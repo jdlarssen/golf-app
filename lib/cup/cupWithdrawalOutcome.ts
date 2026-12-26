@@ -102,10 +102,11 @@ export function leftRoundOf(modeConfig: unknown): string | null {
 }
 
 /**
- * The matches in a cup that never will be played (#3174): the round they read is
- * finished, or the other singles match started without the best ball
- * (`left_round_id`). Their result stands: a withdrawal from one is not undone, a
- * new one does not change it, and neither holds up the player's other matches.
+ * The matches in a cup that a withdrawal leaves alone (#3174): the round they read
+ * is finished, or the other singles match started without the best ball
+ * (`left_round_id`). A withdrawal from one is not undone, a new one does not
+ * change it, and neither holds up the player's other matches. The organiser can
+ * still start a match its round started without.
  */
 export function neverPlayedMatches(
   games: readonly { id: string; status: string; mode_config: unknown; source_game_id: string | null }[],

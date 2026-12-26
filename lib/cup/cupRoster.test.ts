@@ -190,12 +190,19 @@ describe('buildCupRoster — «Trukket»-merket (#1814)', () => {
     expect(roster.team1[0].withdrawn).toBe(true);
   });
 
-  it('teller ikke et trekk i en kamp som aldri blir spilt (#3174)', () => {
-    const roster = buildCupRoster([
-      { ...match([withdrawnPlayer('a1', 1)]), neverPlayed: true },
-      match([player('a1', 1)]),
-    ]);
-    expect(roster.team1[0].withdrawn).toBe(false);
+  // #3174: raden på en kamp som aldri blir spilt, står også etter en angring.
+  // `withdrawnPlayer` trakk seg 10. september kl. 07.
+  const BEFORE = '2026-09-10T05:00:00.000Z';
+  const AFTER = '2026-09-11T05:00:00.000Z';
+  it.each<[string, CupRosterGame[], boolean]>([
+    ['trekket er aldri angret', [], true],
+    ['angret: en kamp uten trekk venter', [match([player('a1', 1)])], false],
+    ['angret: spilte en kamp som startet etterpå', [{ ...match([player('a1', 1)], 'finished'), startedAt: AFTER }], false],
+    ['spilte dag 1, trakk seg fra resten', [{ ...match([player('a1', 1)], 'finished'), startedAt: BEFORE }], true],
+    ['angret, og trukket på nytt på dag 2', [match([withdrawnPlayer('a1', 1)])], true],
+  ])('trukket fra en kamp som aldri blir spilt, og %s', (_what, rest, expected) => {
+    const roster = buildCupRoster([{ ...match([withdrawnPlayer('a1', 1)]), neverPlayed: true }, ...rest]);
+    expect(roster.team1[0].withdrawn).toBe(expected);
   });
 
   it('et trekk i en pågående kamp skygger ikke for et i en kommende', () => {
