@@ -398,6 +398,11 @@ export async function proxy(request: NextRequest) {
       sameSite: 'lax',
     });
   }
+  // No browser keeps the profile pages: they are the player's own, and the
+  // player may log out on a shared computer. The rest is `SignedOutReturn`'s.
+  if (/^\/profile(\/|$)/.test(barePathname)) {
+    intlResponse.headers.set('Cache-Control', 'private, no-store');
+  }
   // Persist first-visit negotiation so the DB lookup doesn't repeat.
   if (resolvedLocale && !intlResponse.cookies.get(LOCALE_COOKIE)) {
     intlResponse.cookies.set(LOCALE_COOKIE, resolvedLocale, {
