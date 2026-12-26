@@ -3029,7 +3029,8 @@
       "errors": {
         "withdraw_failed": "Klarte ikke å trekke deg fra spillet. Prøv igjen, eller si fra til arrangøren.",
         "captain_has_team": "Du er kaptein, og noen på laget har takket ja. Gi kapteinsbindet til en lagkamerat før du trekker deg.",
-        "card_delivered": "Kortet ditt er levert. Da kan du ikke trekke deg fra runden."
+        "card_delivered": "Kortet ditt er levert. Da kan du ikke trekke deg fra runden.",
+        "game_locked": "Spillet er i gang eller ferdig. Du kan ikke trekke deg nå."
       },
       "captainHasTeamBody": "Du er kaptein, og noen på laget har takket ja. Gi kapteinsbindet til en av dem på lagsiden først. Da kan du trekke deg.",
       "captainHasTeamLink": "Til lagsiden",

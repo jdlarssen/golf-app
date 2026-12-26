@@ -13,8 +13,8 @@ import { withdrawFromGame, undoWithdraw } from '../withdrawActions';
  *
  * Ved feil: redirect tilbake til `/games/[id]/trekk-fra?error=<kode>` så
  * confirm-siden re-rendrer med en error-banner. `captain_has_team` (#2358) får
- * sin egen tekst — kapteinen skal vite hva som må til. Alt annet er
- * `withdraw_failed`.
+ * sin egen tekst — kapteinen skal vite hva som må til — og `game_locked` (#3199)
+ * sin, siden det ikke hjelper å prøve igjen. Alt annet er `withdraw_failed`.
  */
 export async function submitWithdraw(formData: FormData): Promise<void> {
   const locale = await getLocale();
@@ -27,7 +27,9 @@ export async function submitWithdraw(formData: FormData): Promise<void> {
   if (!result.ok) {
     // #2712: a delivered card in a simulator league has its own reason too.
     const code =
-      result.error === 'captain_has_team' || result.error === 'card_delivered'
+      result.error === 'captain_has_team' ||
+      result.error === 'card_delivered' ||
+      result.error === 'game_locked'
         ? result.error
         : 'withdraw_failed';
     redirect({ href: `/games/${gameId}/trekk-fra?error=${code}`, locale });
