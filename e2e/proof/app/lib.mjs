@@ -99,6 +99,19 @@ export function telefon(serial = 'emulator-5554', navn = '', { stopWhenGone = fa
 
   /** Android's own account of why the app's processes ended, newest first. */
   const exits = () => shell(`dumpsys activity exit-info ${APP}`);
+  /** Writes out what the phone has noted since last time about why the app ended, also when the proof ended it. */
+  const told = new Set();
+  const tellExits = (when) => {
+    try {
+      const fresh = exits().split('ApplicationExitInfo #').slice(1)
+        .map((part) => part.replace(/^\d+:/, '').split('\n').map((l) => l.trim()).filter(Boolean).join(' ').slice(0, 320))
+        .filter((line) => !told.has(line));
+      for (const line of fresh.length ? fresh : ['ingen ny oppføring']) {
+        if (line !== 'ingen ny oppføring') told.add(line);
+        console.log(`  utgang (${when}): ${line}`);
+      }
+    } catch (e) { console.log(`  utgang (${when}): ikke lest, ${e.message}`); }
+  };
   /** The reports of crashes in machine code. The parts that show memory are left out. */
   const tombstones = () => shell("su 0 sh -c 'cd /data/tombstones && ls -la && for f in $(ls -t | grep -v pb | head -3); do echo \"== $f\"; sed \"/^memory near/,\\$d\" $f | head -150; done'", 60000);
   /** All that can tell a crash in machine code, a stop by Android and a close by the app from each other. */
@@ -127,6 +140,7 @@ export function telefon(serial = 'emulator-5554', navn = '', { stopWhenGone = fa
   let gone = 0;
   const appIsGone = async () => {
     check('appen holder seg på skjermen', false, true);
+    tellExits('appen forsvant');
     keepTraces('forsvant');
     if (stopWhenGone) throw new Error('The app went away');
     try {
@@ -211,6 +225,8 @@ export function telefon(serial = 'emulator-5554', navn = '', { stopWhenGone = fa
     apne: async () => {
       shell(`am force-stop ${APP}`);
       shell(`am start -W -n ${APP}/.MainActivity`, 120000);
+      // After the start, so the reading does not move the time between the stop and the start.
+      tellExits('før denne starten');
     },
     /** How the phone shows things. What is not named goes back to the ordinary. The app must be opened again after it. */
     skjerm: async ({ mork = false, skrift = 1, liten = false } = {}) => {
@@ -280,8 +296,9 @@ export function telefon(serial = 'emulator-5554', navn = '', { stopWhenGone = fa
 
     /** The last picture and every word on the screen, for whoever reads a red proof. */
     siste: () => {
-      keepLog('siste');
-      for (const keep of [() => phone.bilde('siste'), () => writeFileSync(`${out}/${navn}siste.txt`, nodes().filter((n) => n.seen && (n.id || n.text)).map((n) => `${n.id}\t${n.text}`).join('\n'))]) {
+      tellExits('til slutt');
+      keepTraces('siste');
+      for (const keep of [() => writeFileSync(`${out}/${navn}siste.txt`, nodes().filter((n) => n.seen && (n.id || n.text)).map((n) => `${n.id}\t${n.text}`).join('\n'))]) {
         try { keep(); } catch (e) { console.log(`  ${e.message}`); }
       }
     },
