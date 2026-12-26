@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { missingHoles, totalStrokes } from './cardProgress';
+import { missingHoles, redoHoles, totalStrokes } from './cardProgress';
 import { withLink } from './storedLink';
 import type { LinkCard, LinkPlayer } from './types';
 
@@ -56,4 +56,16 @@ it('a card kept on the phone from before team ball has one row per player', () =
   const old = stored(card({ teams: undefined, holeGames: undefined }));
   expect(missingHoles(old)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   expect(totalStrokes(old, 'selma')).toBe(54);
+});
+
+it.each([
+  ['nobody has delivered', false, [1]],
+  ['Tuva has delivered: the row is locked', true, []],
+])('a team hole to enter again: %s', (_name, delivered, holes) => {
+  const players = [player('aksel', team(5)), player('selma', {}), player('even', {}), player('tuva', {}, delivered)];
+  expect(redoHoles({ ...stored(card({ players })), redo: [1] })).toEqual(holes);
+});
+
+it('without a card there is no hole to enter again', () => {
+  expect(redoHoles({ ...withLink(null, { state: 'finished' }), redo: [1] })).toEqual([]);
 });
