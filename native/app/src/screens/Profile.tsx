@@ -41,7 +41,9 @@ import { ShareBagTagButton } from '../components/profile/ShareBagTagButton';
 import { SettingList, SettingRow } from '../components/SettingRow';
 import { releaseName } from '../lib/newVersion';
 import { NEW_VERSION_TEXT, newVersionTitle } from '../lib/newVersionCopy';
+import { useLatestLoad } from '../lib/useLatestLoad';
 import { useNewVersion } from '../lib/useNewVersion';
+import { useOnReturn } from '../lib/useOnReturn';
 import { fetchBagTagExtras, type BagTagExtras } from '../data/bagTag';
 import { fetchFriendCode } from '../data/friends';
 import { fetchOwnProfile, type OwnProfile } from '../data/profile';
@@ -68,57 +70,37 @@ export function Profile({ navigation, route }: ScreenProps<'Profile'>) {
   // parameteren nullstilles når rommet mister fokus (effekten lenger nede).
   const updated = route.params?.saved === true;
 
-  // Hentingen bor i en callback fordi rommet leser raden to ganger: når det
-  // åpnes, og på nytt når `EditProfile` kommer tilbake med en kvittering. Samme
-  // funksjon begge veier — to lesninger som kunne drifte fra hverandre er
-  // nettopp det vi ikke vil ha rett etter en lagring.
+  // #2627: venne-koden til QR-koden på taggen. `undefined` mens den lastes; `null`
+  // når det ikke finnes noen (`fetchFriendCode` kaster aldri, så Profil viser ingen
+  // feil for den).
+  const [friendCode, setFriendCode] = useState<string | null | undefined>(undefined);
+
+  // Alt hentes når spilleren kommer til rommet, også fra skjemaet etter en lagring:
+  // kortet viser det som står i basen, ikke det skjemaet trodde det sendte. Kortet
+  // venter aldri på klubben, sesongen og kurven, og en henting som feiler, lar det
+  // som står, stå.
+  const latest = useLatestLoad();
   const load = useCallback(() => {
-    let cancelled = false;
+    const token = latest.begin();
     void fetchOwnProfile(userId)
       .then((row) => {
-        if (cancelled) return;
+        if (!latest.isCurrent(token)) return;
         setProfile(row);
         setLoadFailed(false);
       })
       .catch((err: unknown) => {
         console.error('[Profile] profiloppslag feilet', err);
-        if (!cancelled) setLoadFailed(true);
+        if (latest.isCurrent(token)) setLoadFailed(true);
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
-
-  useEffect(load, [load]);
-
-  // Klubben, sesongen og handicap-kurven hentes når rommet åpnes, og kortet
-  // venter aldri på dem. Kurven følger handicapet, så en lagring i skjemaet
-  // henter dem på nytt (under).
-  const loadExtras = useCallback(() => {
-    let cancelled = false;
     void fetchBagTagExtras(userId, new Date()).then((next) => {
-      if (!cancelled) setExtras(next);
+      // `season` er `null` bare når den ikke kunne leses.
+      if (latest.isCurrent(token)) setExtras((was) => (was && next.season === null ? was : next));
     });
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
-
-  useEffect(loadExtras, [loadExtras]);
-
-  // #2627: venne-koden til QR-koden på taggen, hentet én gang når rommet
-  // åpnes. `undefined` mens den lastes; `null` når det ikke finnes noen
-  // (`fetchFriendCode` kaster aldri, så Profil viser ingen feil for den).
-  const [friendCode, setFriendCode] = useState<string | null | undefined>(undefined);
-  useEffect(() => {
-    let cancelled = false;
     void fetchFriendCode().then((code) => {
-      if (!cancelled) setFriendCode(code);
+      if (latest.isCurrent(token)) setFriendCode((was) => code ?? was ?? null);
     });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  }, [latest, userId]);
+  useOnReturn(load);
   // Adressen er den samme som «Del lenka» på vennesiden. Mangler bygget
   // web-adressen, står ringen som før.
   const friendQr = useMemo((): FriendQr => {
@@ -127,16 +109,6 @@ export function Profile({ navigation, route }: ScreenProps<'Profile'>) {
     const target = webUrl(friendLinkPath(friendCode));
     return target.ok ? { url: target.url } : null;
   }, [friendCode]);
-
-  // Ny lagring → les raden og kurven på nytt, så kortet viser det som faktisk
-  // står i basen og ikke det skjemaet trodde det sendte. Opprydningen kastes
-  // her: kvitteringen kommer én gang, og en avbrutt henting ville vært nettopp
-  // den vi ba om.
-  useEffect(() => {
-    if (!updated) return;
-    load();
-    loadExtras();
-  }, [updated, load, loadExtras]);
 
   // Kvitteringen er en engangsbeskjed, og den nullstilles når rommet mister
   // fokus. Uten det ville flagget blitt stående i ruteparameteren — skjermen
@@ -220,7 +192,7 @@ export function Profile({ navigation, route }: ScreenProps<'Profile'>) {
         trend={extras === undefined ? 'loading' : extras.trend}
         friendQr={friendQr}
       />
-      {loadFailed ? (
+      {loadFailed && !profile ? (
         <Text style={[ui.error, styles.note]} testID="profile-load-error">
           {PROFILE_TEXT.loadFailedNote}
         </Text>

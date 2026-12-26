@@ -20,6 +20,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { NativeStackHeaderProps } from '@react-navigation/native-stack';
+import { rememberFinals } from '../lib/seenFinals';
 import { cupBundle, cupScores, UNKNOWN_SETUP } from '../test/miniCupFixtures';
 import { roundMatch } from '../test/roundCardFixtures';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -2112,6 +2113,12 @@ describe('hullsiden i en minicup', () => {
     expect(screen.getByTestId('mini-cup-line')).toHaveTextContent(/Appen kjenner ikke dette oppsettet ennå/);
     await fireEvent.press(screen.getByTestId('rail-option-4'));
     expect(writeScore).toHaveBeenCalledWith(expect.objectContaining({ userId: 'me', holeNumber: 5, strokes: 4 }));
+  });
+
+  it('varselet når en retting har byttet finalistene', async () => {
+    rememberFinals(GAME_ID, 'aksel,tuva,me,even');
+    await show({ hole: 8, bundle: cupBundle(), scores: cupScores({ through: 11 }) });
+    await waitFor(() => expect(screen.getByTestId('finals-changed')).toHaveTextContent(/Nå møtes Selma og Tuva i finalen/));
   });
 
   it('andre formater har ikke linja', async () => {

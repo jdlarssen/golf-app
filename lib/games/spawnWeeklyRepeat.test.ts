@@ -35,6 +35,9 @@ vi.mock('@/lib/moderation/blockedPairs', () => ({
   },
 }));
 
+import { computeMiniCup } from '@/lib/scoring/modes/miniCup';
+import { buildMiniCupConfig, seatMiniCupPlayers } from './miniCup';
+import { stampNewGameModeConfig } from './modeConfigEdit';
 import { spawnWeeklyRepeat } from './spawnWeeklyRepeat';
 
 const NOW = '2026-11-21T13:00:00.000Z';
@@ -278,5 +281,90 @@ describe('spawnWeeklyRepeat and blocks (#3019)', () => {
     expect(await spawnWeeklyRepeat('g-1', NOW)).toEqual({ spawned: false, reason: 'read_failed' });
     expect(calls('games', 'insert')).toEqual([]);
     log.mockRestore();
+  });
+});
+
+/**
+ * #3199: a format where the seats decide who meets whom may repeat weekly only
+ * when next week's round is the same setup with everybody in place. A format
+ * that does not pass here is refused in `canRepeatWeekly`.
+ */
+describe('a format with set seats, the week after', () => {
+  const seat = (user_id: string, team_number: number, withdrawn_at: string | null = null) => ({
+    user_id,
+    team_number,
+    flight_number: 1,
+    tee_gender: 'mens',
+    tee_box_id: null,
+    withdrawn_at,
+  });
+
+  /** `startSeats`: the seats the database asks for before the round may start. */
+  const FORMATS = [
+    {
+      mode: 'mini_cup',
+      config: stampNewGameModeConfig(buildMiniCupConfig({ pairing: '13-24', tie: 'fewest_strokes' })),
+      // Not in seat order: the seat decides, not the place in the list.
+      roster: [seat('u-2', 3), seat('org', 1), seat('u-4', 4), seat('u-3', 2)],
+      // guard_mini_cup_start (0282)
+      startSeats: [1, 2, 3, 4],
+      // An unknown setup would give no matches here.
+      meets: (config: unknown, players: Array<{ userId: string; teamNumber: number }>) =>
+        computeMiniCup(config, {
+          players: players.map((p) => ({ ...p, flightNumber: 1, courseHandicap: 10 })),
+          holes: Array.from({ length: 18 }, (_, i) => ({ number: i + 1, par: 4, strokeIndex: i + 1 })),
+          scores: [],
+        })
+          .matches.filter((m) => m.status !== 'waiting')
+          .map((m) => m.sides),
+      expected: [
+        ['org', 'u-2'],
+        ['u-3', 'u-4'],
+      ],
+    },
+  ];
+
+  it.each(FORMATS)('$mode: everybody has their seat, and the same players meet', async (format) => {
+    setup({
+      games: [
+        { data: sourceRow({ game_mode: format.mode, mode_config: format.config }), error: null },
+        { data: { id: 'x' }, error: null },
+      ],
+      game_players: [{ data: format.roster, error: null }, { data: null, error: null }],
+    });
+
+    expect((await spawnWeeklyRepeat('g-1', NOW)).spawned).toBe(true);
+
+    const game = calls('games', 'insert')[0].args[0] as { game_mode: string; mode_config: unknown };
+    const rows = calls('game_players', 'insert')[0].args[0] as Array<{
+      user_id: string;
+      team_number: number;
+      flight_number: number;
+    }>;
+    expect(game.game_mode).toBe(format.mode);
+    expect(rows.map((r) => r.team_number).sort()).toEqual(format.startSeats);
+    expect(rows.every((r) => r.flight_number === 1)).toBe(true);
+    expect(
+      format.meets(game.mode_config, rows.map((r) => ({ userId: r.user_id, teamNumber: r.team_number }))),
+    ).toEqual(format.expected);
+  });
+
+  it('mini_cup: players who are left out leave their seats free, and the start gives them to the next', async () => {
+    const roster = [seat('org', 1), seat('u-2', 2, '2026-11-21T10:00:00.000Z'), seat('u-3', 3), seat('u-4', 4)];
+    setup({
+      games: [
+        { data: sourceRow({ game_mode: 'mini_cup', mode_config: buildMiniCupConfig() }), error: null },
+        { data: { id: 'x' }, error: null },
+      ],
+      game_players: [{ data: roster, error: null }, { data: null, error: null }],
+    });
+    blockedPairIds = new Set(['u-3']);
+
+    await spawnWeeklyRepeat('g-1', NOW);
+
+    const rows = calls('game_players', 'insert')[0].args[0] as Array<{ user_id: string; team_number: number | null }>;
+    expect(rows.map((r) => [r.user_id, r.team_number])).toEqual([['org', 1], ['u-4', 4]]);
+    const filled = seatMiniCupPlayers([...rows, { team_number: null }, { team_number: null }]);
+    expect(filled.map((r) => r.team_number)).toEqual([1, 4, 2, 3]);
   });
 });

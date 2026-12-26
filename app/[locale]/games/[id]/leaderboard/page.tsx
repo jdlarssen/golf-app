@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { getLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { redirect } from '@/i18n/navigation';
@@ -12,7 +13,7 @@ import {
 } from '@/lib/games/getGameWithPlayers';
 import { nonPlayerGameDoor, organiserFollowsLiveBoard } from '@/lib/games/nonPlayerGameDoor';
 import { SpectatePoller } from '@/app/[locale]/spectate/[token]/SpectatePoller';
-import { markReadOnVisit } from '@/lib/notifications/markRead';
+import { markReadOnVisit, settleOnVisit } from '@/lib/notifications/markRead';
 import {
   getLeaderboardContext,
 } from './leaderboardContext';
@@ -26,6 +27,7 @@ import { localizeGameName } from '@/lib/games/autoGameName';
 import type { AppLocale } from '@/i18n/routing';
 import { GroupCardWithoutCup } from './GroupCardWithoutCup';
 import { safeParsePrizes } from '@/lib/games/prizes';
+import type { Database } from '@/lib/database.types';
 
 type Params = Promise<{ id: string }>;
 type SearchParams = Promise<{
@@ -48,6 +50,15 @@ function myScorecardAccess(
 ): { showMyScorecard: boolean } {
   const me = players.find((p) => p.user_id === userId);
   return { showMyScorecard: status === 'finished' && me != null };
+}
+
+async function readIsAdmin(supabase: SupabaseClient<Database>, userId: string): Promise<boolean> {
+  const { data } = await supabase
+    .from('users')
+    .select('is_admin')
+    .eq('id', userId)
+    .single<{ is_admin: boolean }>();
+  return data?.is_admin === true;
 }
 
 export default async function LeaderboardPage({
@@ -81,21 +92,19 @@ export default async function LeaderboardPage({
   const { supabase, userId } = await getLeaderboardContext();
   if (!userId) redirect({ href: '/login', locale });
 
-  // Opening the board marks the game's `game_finished` varsel read. Harmless
-  // on an active game (none exists before the finish). Registered before the
-  // draft and door gates (#2201): after() also runs when they redirect.
-  after(() => markReadOnVisit({ userId, surface: 'gameLeaderboard', entityId: id }));
+  // An open board runs all of this again for the strokes, so a call here is paid
+  // by every open board. `page.calls.test.tsx` counts them.
+  const gwp = await getGameWithPlayers(id);
 
-  // Game + players come from the tag-cached helper. Profile lookup
-  // (is_admin) stays direct since it isn't game-scoped.
-  const [gwp, profileRes] = await Promise.all([
-    getGameWithPlayers(id),
-    supabase
-      .from('users')
-      .select('is_admin')
-      .eq('id', userId)
-      .single<{ is_admin: boolean }>(),
-  ]);
+  // Opening the board marks the game's `game_finished` varsel read. A round in
+  // play has none (a reopened one keeps it until the round ends), so there only
+  // the rows that wait are checked. Registered before the draft and door gates
+  // (#2201): after() also runs when they redirect.
+  after(() =>
+    gwp?.game.status === 'active'
+      ? settleOnVisit({ userId, surface: 'gameLeaderboard', entityId: id })
+      : markReadOnVisit({ userId, surface: 'gameLeaderboard', entityId: id }),
+  );
 
   if (!gwp) notFound();
   const game = gwp.game;
@@ -105,8 +114,9 @@ export default async function LeaderboardPage({
     redirect({ href: `/games/${id}`, locale });
   }
 
-  const isAdmin = profileRes.data?.is_admin === true;
   const isParticipant = gwp.players.some((p) => p.user_id === userId);
+  // The admin right opens the board only for someone who does not play.
+  const isAdmin = !isParticipant && (await readIsAdmin(supabase, userId));
   const isCreator = game.created_by === userId;
   // Non-admin, non-participants may open FINISHED games — cup-matchkortene
   // lenker hele cup-publikummet hit (#1456/#1468). Under spill er leaderboardet

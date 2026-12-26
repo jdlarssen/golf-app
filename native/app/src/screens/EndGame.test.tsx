@@ -136,6 +136,13 @@ function setBundle(
 }
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
+// Linja leser slag og valg selv (`MissingChoicesNotice.test.tsx`). Her: står den på skjermen?
+jest.mock('../components/MissingChoicesNotice', () => ({
+  MissingChoicesNotice: ({ bundle, userId }: { bundle: { game: { id: string } }; userId: string }) => {
+    const { Text } = require('react-native');
+    return <Text testID="missing-choices">{`${bundle.game.id} ${userId}`}</Text>;
+  },
+}));
 jest.mock('../data/db', () => require('../test/queueGateMock').queueDbMock());
 jest.mock('../data/syncWorker', () => require('../test/queueGateMock').drainMock());
 // Den ekte avgjørelsen, pakket inn så testen kan se at arket kaller den og tegner svaret
@@ -450,6 +457,16 @@ describe('EndGame', () => {
     expect(screen.queryAllByText(/Du kommer rett til/).map((el) => String(el.props.children))).toEqual(line ? [line] : []);
     // Det siste kortet sender heller ingen beskjed om et resultat.
     expect(screen.queryAllByText(/Spillerne får beskjed/)).toHaveLength(line ? 1 : 0);
+  });
+
+  it('linja om Wolf- og bingovalg står på skjermen, både mens kort mangler og når alt er inne', async () => {
+    setMissing(1);
+    await renderScreen();
+    expect(screen.getByTestId('missing-choices')).toHaveTextContent(`${GAME_ID} ${mockMe}`);
+    await screen.unmount();
+    setMissing(0);
+    await renderScreen();
+    expect(screen.getByTestId('missing-choices')).toBeTruthy();
   });
 
   it('#2283: plassen viser hullet, og arket det flightene har meldt inn, uten forhåndsvalg', async () => {

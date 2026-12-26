@@ -35,12 +35,17 @@ import { qrMatrix, qrPath } from '../lib/qrMatrix';
 import type { ScreenProps } from '../navigation';
 import { Profile } from './Profile';
 import { setBottomInset, bottomPadding } from '../test/safeAreaMock';
+import { fireForeground, fireOnline } from '../test/syncTriggersMock';
 
 // `mock`-prefiks kreves: bare navn som starter med «mock» slipper inn i en
 // heist jest.mock-fabrikk.
 const mockMe = 'user-me';
 const mockEmail = 'spiller@example.com';
 
+jest.mock('@react-navigation/native', () => ({
+  useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
+}));
+jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 jest.mock('../supabase', () => require('../test/supabaseMock'));
 jest.mock('../session', () => ({
   useSession: () => ({ userId: mockMe, email: mockEmail }),
@@ -274,6 +279,40 @@ describe('Profile', () => {
     });
 
     expect(screen.getByTestId('profile-name')).toHaveTextContent(MY_NAME);
+  });
+
+  it('henter på nytt når appen våkner; en henting som feiler, lar tallene stå', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    await renderScreen();
+    fetchOwnProfileMock.mockResolvedValue({ ...(await fetchOwnProfileMock()), hcpIndex: 15.2 });
+    fetchBagTagExtrasMock.mockResolvedValue({ year: 2026, club: null, season: null });
+    await act(async () => fireForeground());
+    expect(screen.getByTestId('profile-hcp')).toHaveTextContent(new RegExp(formatHcpNb(15.2)));
+    // Sesongen kunne ikke leses denne gangen: flisene fra forrige gang står.
+    expect(screen.getByTestId('season-tile-rounds')).toBeTruthy();
+
+    fetchOwnProfileMock.mockRejectedValue(new Error('nett'));
+    await act(async () => fireForeground());
+    expect(screen.getByTestId('profile-hcp')).toHaveTextContent(new RegExp(formatHcpNb(15.2)));
+    // Kortet vises jo. «Fikk ikke tak i profilen din» ville vært feil under det.
+    expect(screen.queryByTestId('profile-load-error')).toBeNull();
+  });
+
+  it('feillinja går bort når nettet er tilbake', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    fetchOwnProfileMock.mockRejectedValueOnce(new Error('nett'));
+    await render(
+      <Profile
+        {...({
+          navigation: { navigate, setParams, addListener },
+          route: { params: undefined },
+        } as unknown as ScreenProps<'Profile'>)}
+      />,
+    );
+    await screen.findByTestId('profile-load-error');
+    await act(async () => fireOnline());
+    expect(screen.queryByTestId('profile-load-error')).toBeNull();
+    expect(screen.getByTestId('profile-hcp')).toBeTruthy();
   });
 
   it('faller tilbake til e-posten som overskrift når profiloppslaget feiler', async () => {

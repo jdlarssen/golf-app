@@ -44,13 +44,16 @@
 //     og regelen `teeShots.test.ts` sin; her låses koblingen.
 //
 // Innlesingen ved fokus testes ikke: mocken under gjør `useFocusEffect` om til
-// `useEffect`, så testen kan ikke skille fokus fra mount.
+// `useEffect`. En test kan gi fokus på nytt med `mockFocus`.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
+import { Alert } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { clearUnsavedChoices, startChoiceSave } from '../../../../lib/choices/unsavedChoices';
 import { loadGameBundle, refreshGameBundle } from '../data/gameBundle';
 import { drainQueue } from '../data/syncWorker';
 import type { ScreenProps } from '../navigation';
+import { rememberFinals } from '../lib/seenFinals';
+import { cupBundle, cupScores } from '../test/miniCupFixtures';
 import { stackNavigation } from '../test/stackNavigation';
 import { GAME_BUNDLE_TIMEOUT_MS } from '../lib/useGameData';
 import { REFUSED_WRITE_ERROR } from '../../../../lib/sync/classifyError';
@@ -181,6 +184,9 @@ const mockState: {
   lastDrain: null,
 };
 
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest'),
+);
 jest.mock('../supabase', () => require('../test/supabaseMock'));
 jest.mock('react-native-safe-area-context', () =>
   require('react-native-safe-area-context/jest/mock').default,
@@ -195,6 +201,11 @@ jest.mock('../data/submitCard', () => ({
   submitCard: jest.fn(async () => ({ ok: true, alreadySubmitted: false, alsoDelivered: 0 })),
 }));
 // #2661: markørvalgene i en simulatorliga; utenfor den svarer ruta `required: false`.
+// Wolf- og bingovalgene ligger på serveren; testen eier svaret.
+jest.mock('../data/choices', () => ({
+  fetchWolfChoices: jest.fn(async () => []),
+  fetchBingoBangoBongoHoles: jest.fn(async () => []),
+}));
 jest.mock('../data/marker', () => ({
   fetchMarkerOptions: jest.fn(async () => ({ ok: true, options: { required: false } })),
 }));
@@ -228,8 +239,18 @@ jest.mock('../session', () => ({
 }));
 // Fokus-refetchen kommer fra navigasjonen. En hel NavigationContainer for én
 // render-test er mer rigg enn testen er verdt; effekten er den samme.
+// `mockFocus` lar en test gi skjermen fokus på nytt mens den står montert.
+const mockFocus = { all: new Set<() => void>() };
 jest.mock('@react-navigation/native', () => ({
-  useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
+  useFocusEffect: (callback: () => void) =>
+    require('react').useEffect(() => {
+      mockFocus.all.add(callback);
+      const leave = callback() as unknown as (() => void) | undefined;
+      return () => {
+        mockFocus.all.delete(callback);
+        leave?.();
+      };
+    }, [callback]),
   useIsFocused: () => true,
 }));
 
@@ -1633,5 +1654,230 @@ describe('Scorecard', () => {
     expect(submitCard).not.toHaveBeenCalled();
 
     alert.mockRestore();
+  });
+
+// #3199: resten av varselet er dekket i `FinalsChangedNotice.test.tsx`.
+it('scorekortet sier fra når en retting har byttet finalistene', async () => {
+  const own = (id: string) => (id === 'selma' ? 'me' : id);
+  const bundle = cupBundle();
+  mockState.bundle = { ...bundle, players: bundle.players.map((p) => ({ ...p, userId: own(p.userId) })) };
+  mockState.scores = cupScores({ through: 11 }).map((row) => ({ ...row, userId: own(row.userId) }));
+  rememberFinals('g-live', 'aksel,tuva,me,even');
+  await render(scorecardElement('g-live', jest.fn()));
+  await waitFor(() => expect(screen.getByTestId('finals-changed')).toHaveTextContent(/Nå møtes Selma og Tuva i finalen/));
+});
+
+describe('Scorecard — hull uten Wolf-valg', () => {
+  const IDS = ['me', 'kari', 'ola', 'nina'];
+  const wolfBundle = {
+    ...mockRevealBundle,
+    game: {
+      ...mockRevealBundle.game,
+      id: 'game-wolf',
+      gameMode: 'wolf',
+      modeConfig: { kind: 'wolf', wolf_scoring: 'gross' },
+      scoreVisibility: 'live',
+    },
+    players: ['Meg Selv', 'Kari Prøve', 'Ola Prøve', 'Nina Prøve'].map((name, i) => ({
+      ...PLAYER_BASE,
+      userId: IDS[i],
+      name,
+      teamNumber: i + 1,
+      courseHandicap: 0,
+    })),
+  };
+  const allHoles = Array.from({ length: 18 }, (_, i) => i + 1);
+  const strokes = (holes: number[]) =>
+    holes.flatMap((holeNumber) =>
+      IDS.map((userId) => ({
+        id: `game-wolf:${userId}:${holeNumber}`,
+        gameId: 'game-wolf',
+        userId,
+        holeNumber,
+        strokes: 4,
+        putts: null,
+        enteredBy: userId,
+        clientUpdatedAt: '2026-09-01T10:00:00.000Z',
+        synced: true,
+      })),
+    );
+  const choicesOn = (holes: number[]) =>
+    holes.map((holeNumber) => ({
+      holeNumber,
+      wolfUserId: IDS[(holeNumber - 1) % 4],
+      choice: 'lone' as const,
+      partnerUserId: null,
+    }));
+  const without = (...skip: number[]) => allHoles.filter((h) => !skip.includes(h));
+
+  const { fetchWolfChoices } = jest.requireMock('../data/choices') as { fetchWolfChoices: jest.Mock };
+  const submit = jest.requireMock('../data/submitCard') as { submitCard: jest.Mock };
+  let alert: jest.SpyInstance;
+  beforeEach(() => {
+    mockState.bundle = wolfBundle;
+    mockState.scores = strokes(allHoles);
+    submit.submitCard.mockClear();
+    fetchWolfChoices.mockReset();
+    alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    alert.mockRestore();
+    mockState.bundle = mockBundle;
+    mockState.scores = [];
+  });
+
+  async function open() {
+    const navigate = jest.fn();
+    await render(scorecardElement('game-wolf', navigate));
+    const button = await screen.findByTestId('submit-scorecard');
+    await waitFor(() => expect(button).toBeEnabled());
+    return navigate;
+  }
+  const deliver = () => fireEvent.press(screen.getByTestId('submit-scorecard'));
+  type Button = { text: string; style?: string; onPress: () => void };
+  const box = () => {
+    const [title, body, buttons] = alert.mock.calls.at(-1) as [string, string, Button[]];
+    return { title, body, buttons };
+  };
+
+  it('spør når et hull mangler Wolf-valget: gå til hullet, lever likevel eller avbryt', async () => {
+    // Fire spillere på rundgang: Kari er ulv på hull 2, 6, 10 …
+    fetchWolfChoices.mockResolvedValue(choicesOn(without(6)));
+    const navigate = await open();
+    await deliver();
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+    expect(box().title).toBe('Lever scorekortet?');
+    expect(box().body).toBe(
+      'Hull 6 mangler Wolf-valget til Kari. Hullet gir ingen poeng.\n\nDette kan bare angres av arrangøren.',
+    );
+    expect(box().buttons.map((b) => [b.text, b.style])).toEqual([
+      ['Gå til hull 6', undefined],
+      ['Lever likevel', undefined],
+      ['Avbryt', 'cancel'],
+    ]);
+
+    // Hver av de tre slipper knappen, så neste trykk spør igjen.
+    for (const index of [2, 0]) {
+      await act(async () => box().buttons[index]!.onPress());
+      await deliver();
+      await waitFor(() => expect(alert).toHaveBeenCalledTimes(index === 2 ? 2 : 3));
+    }
+    expect(navigate).toHaveBeenCalledWith('Hole', expect.objectContaining({ gameId: 'game-wolf', holeNumber: 6 }));
+    expect(submit.submitCard).not.toHaveBeenCalled();
+    await act(async () => box().buttons[1]!.onPress());
+    expect(submit.submitCard).toHaveBeenCalledTimes(1);
+  });
+
+  it('hull uten slag og hull uten valg står i samme boks, og knappen går til det første', async () => {
+    mockState.scores = strokes(without(3));
+    fetchWolfChoices.mockResolvedValue(choicesOn(without(3, 6)));
+    await open();
+    await deliver();
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+    expect(box().body).toBe(
+      [
+        '1 hull står uten slag. Det blir stående som ikke spilt.',
+        'Hull 6 mangler Wolf-valget til Kari. Hullet gir ingen poeng.',
+        'Dette kan bare angres av arrangøren.',
+      ].join('\n\n'),
+    );
+    expect(box().buttons[0]!.text).toBe('Gå til hull 3');
+  });
+
+  it('knappen går til hullet der den som leverer, selv er ulv: bare ulven kan velge', async () => {
+    fetchWolfChoices.mockResolvedValue(choicesOn(without(6, 9)));
+    await open();
+    await deliver();
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+    expect(box().body).toContain('Hull 6 og 9 mangler Wolf-valget.');
+    expect(box().buttons[0]!.text).toBe('Gå til hull 9');
+  });
+
+  it('leverer uten å spørre når alle valgene er gjort, og når hentingen feiler', async () => {
+    fetchWolfChoices.mockResolvedValueOnce(choicesOn(allHoles)).mockRejectedValueOnce(new Error('nett'));
+    await open();
+    await deliver();
+    await waitFor(() => expect(submit.submitCard).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByTestId('submit-scorecard')).toBeEnabled());
+    await deliver();
+    await waitFor(() => expect(submit.submitCard).toHaveBeenCalledTimes(2));
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  it('henger hentingen, leveres kortet én gang etter fristen, og et trykk til gjør ingenting', async () => {
+    fetchWolfChoices.mockReturnValue(new Promise(() => undefined));
+    await open();
+    jest.useFakeTimers();
+    try {
+      await deliver();
+      await deliver();
+      expect(screen.getByTestId('submit-scorecard')).toBeDisabled();
+      // Ingenting er sendt ennå.
+      expect(screen.getByTestId('submit-scorecard')).toHaveTextContent('Sjekker valgene …');
+      expect(submit.submitCard).not.toHaveBeenCalled();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(3000);
+      });
+      expect(fetchWolfChoices).toHaveBeenCalledTimes(1);
+      expect(submit.submitCard).toHaveBeenCalledTimes(1);
+      expect(alert).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('et trykk som er blitt gammelt, leverer ikke: spilleren gikk videre, eller rettet et slag imens', async () => {
+    let answer!: (rows: unknown[]) => void;
+    const hold = () => fetchWolfChoices.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    let focused = true;
+    await render(scorecardElement('game-wolf', jest.fn(), {
+      ...stackNavigation([{ name: 'Home' }, { name: 'Scorecard', params: { gameId: 'game-wolf' } }]),
+      isFocused: jest.fn(() => focused),
+    }));
+    await waitFor(() => expect(screen.getByTestId('submit-scorecard')).toBeEnabled());
+
+    hold();
+    await deliver();
+    focused = false;
+    await act(async () => answer(choicesOn(allHoles)));
+    focused = true;
+    const stopped = 'Kortet er ikke levert. Trykk «Lever» igjen.';
+    expect(await screen.findByTestId('submit-partial')).toHaveTextContent(stopped);
+
+    // Ut til et hull og tilbake: skjermen har fokus igjen, men trykket er fra før.
+    hold();
+    await deliver();
+    expect(screen.queryByTestId('submit-partial')).toBeNull();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      for (const focus of [...mockFocus.all]) focus();
+    });
+    await act(async () => answer(choicesOn(allHoles)));
+    expect(await screen.findByTestId('submit-partial')).toHaveTextContent(stopped);
+
+    hold();
+    await deliver();
+    mockState.queue = Promise.resolve([
+      { id: 1, scoreId: 'game-wolf:me:14', attemptCount: 0, lastError: null, createdAt: '2026-09-01T10:00:00.000Z', abandonedAt: null, dismissedAt: null },
+    ]);
+    await act(async () => answer(choicesOn(allHoles)));
+    await waitFor(() => expect(screen.getByTestId('queue-guard')).toBeTruthy());
+    expect(screen.getByTestId('submit-partial')).toHaveTextContent(stopped);
+    expect(submit.submitCard).not.toHaveBeenCalled();
+    expect(alert).not.toHaveBeenCalled();
+    mockState.queue = Promise.resolve([]);
+
+    // En makker leverer for meg: kortet er levert, og beskjeden gjelder ikke lenger.
+    mockState.bundle = {
+      ...wolfBundle,
+      players: wolfBundle.players.map((p) =>
+        p.userId === 'me' ? { ...p, submittedAt: '2026-09-01T12:32:00.000Z' } : p,
+      ),
+    };
+    await act(async () => {
+      for (const focus of [...mockFocus.all]) focus();
+    });
+    await waitFor(() => expect(screen.queryByTestId('submit-scorecard')).toBeNull());
+    expect(screen.queryByText(stopped)).toBeNull();
   });
 });

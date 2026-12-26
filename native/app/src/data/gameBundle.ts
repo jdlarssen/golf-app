@@ -31,6 +31,7 @@ import {
   type PlayerRow,
   type TeeBoxRow,
 } from '../../../../lib/games/gameBundleRows';
+import { syncPeople, type SyncPerson } from '../../../../lib/sync/refusedStrokes';
 import { currentDeviceUserId, supabase } from '../supabase';
 import { deleteCacheEntry, getCacheEntry, getDb, putCacheEntry, withTxn } from './db';
 import { GameNotFoundError } from './gameNotFound';
@@ -416,6 +417,11 @@ export interface GameBundle {
    */
   sourceRound?: SourceRound | null;
   /**
+   * Spillerne på kortet slagene føres i, når spillet er en avledet kamp. Varslene om slag
+   * gjelder kortet, og det kan ha flere spillere enn kampen. `null` som for navnet.
+   */
+  sourcePeople?: SyncPerson[] | null;
+  /**
    * #2749: når arrangøren huket av spilleren selv som betalt (`game_players.paid_at`
    * på egen rad), eller `null`. Hentes for seg, så `PLAYER_SELECT` (delt med
    * cup-tavla) står urørt. Valgfri av samme grunn som `teeRatings`.
@@ -487,7 +493,7 @@ export function toBundle(
   players: PlayerRow[],
   related: Pick<
     GameBundle,
-    'segmentSibling' | 'sourceGameName' | 'sourceRound' | 'myPaidAt' | 'cupSideAwards' | 'roundMatches'
+    'segmentSibling' | 'sourceGameName' | 'sourceRound' | 'sourcePeople' | 'myPaidAt' | 'cupSideAwards' | 'roundMatches'
   >,
 ): GameBundle {
   return {
@@ -643,7 +649,7 @@ export async function fetchGameBundle(
 async function fetchRelated(
   game: GameRow,
   signal: AbortSignal | undefined,
-): Promise<Pick<GameBundle, 'segmentSibling' | 'sourceGameName' | 'sourceRound'>> {
+): Promise<Pick<GameBundle, 'segmentSibling' | 'sourceGameName' | 'sourceRound' | 'sourcePeople'>> {
   const candidate = isSegmentSiblingCandidate({
     holeRange: holeRangeForGame(game),
     sourceGameId: game.source_game_id,
@@ -666,6 +672,12 @@ async function fetchRelated(
         withdrawnAt: row.withdrawn_at,
       })),
     },
+    sourcePeople:
+      round &&
+      syncPeople(
+        round.game_players.map(({ users, ...row }) => ({ ...row, name: users?.name, nickname: users?.nickname })),
+        round.status,
+      ),
   };
 }
 
@@ -724,6 +736,11 @@ async function fetchCupSideAwards(
   return toCupSideAwards(data ?? []);
 }
 
+type SourcePlayerRow = Pick<PlayerRow, 'user_id' | 'submitted_at' | 'withdrawn_at'> & {
+  team_number: number | null;
+  users: { name: string | null; nickname: string | null } | null;
+};
+
 interface SourceRoundRow {
   name: string;
   status: string;
@@ -731,14 +748,15 @@ interface SourceRoundRow {
   mode_config: unknown;
   is_round_card: boolean;
   scheduled_tee_off_at: string | null;
-  game_players: { user_id: string; team_number: number | null; withdrawn_at: string | null }[];
+  game_players: SourcePlayerRow[];
 }
 
+/** Runden en avledet kamp leser slagene fra, og spillerne på den. */
 async function fetchSourceRound(gameId: string, signal: AbortSignal | undefined): Promise<SourceRoundRow | null> {
   let query = supabase
     .from('games')
     .select(
-      'name, status, game_mode, mode_config, is_round_card, scheduled_tee_off_at, game_players(user_id, team_number, withdrawn_at)',
+      'name, status, game_mode, mode_config, is_round_card, scheduled_tee_off_at, game_players(user_id, team_number, submitted_at, withdrawn_at, users!game_players_user_id_fkey(name, nickname))',
     )
     .eq('id', gameId);
   if (signal) query = query.abortSignal(signal);
