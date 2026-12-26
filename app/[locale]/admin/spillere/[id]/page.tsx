@@ -184,7 +184,13 @@ export default async function PlayerDetailPage({
           className="rounded-xl border border-border bg-surface p-4"
           style={{ boxShadow: '0 1px 2px rgba(26, 46, 31, 0.03)' }}
         >
-          <form action={updateUser} className="space-y-3" data-testid="admin-player-form">
+          <form
+            // A changed player starts the form over: Next keeps the old page alive, hidden.
+            key={JSON.stringify([target.name, target.nickname, target.email, target.hcp_index, target.gender, target.level])}
+            action={updateUser}
+            className="space-y-3"
+            data-testid="admin-player-form"
+          >
             <input type="hidden" name="id" value={target.id} />
             <Input
               id="name"
