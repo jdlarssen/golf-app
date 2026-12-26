@@ -175,14 +175,23 @@ export function Home({ navigation, route }: ScreenProps<'Home'>) {
   }, [deletedCup]);
 
   // Spørreskjemaet om en ferdig liga åpner seg selv én gang (#3044), bare når
-  // Hjem står fremst. Står kvitteringen der, venter det til neste besøk.
+  // Hjem står fremst. Står kvitteringen der, venter det til neste besøk. Serveren
+  // sier ja én gang, så et ja som kom etter at du gikk videre, blir husket her.
+  const waitingSurvey = useRef<string | null>(null);
+  const showWaitingSurvey = useCallback(() => {
+    const leagueId = waitingSurvey.current;
+    if (!leagueId || receiptShows.current || !navigation.isFocused()) return;
+    waitingSurvey.current = null;
+    openOrReturn(navigation, 'LeagueSurvey', { leagueId, selfOpened: true });
+  }, [navigation]);
+  useEffect(() => navigation.addListener('focus', showWaitingSurvey), [navigation, showWaitingSurvey]);
   const openSurvey = useCallback(
     async (leagueId: string) => {
       if (receiptShows.current || !navigation.isFocused()) return;
-      const open = await claimSurveyOpening(leagueId);
-      if (open && navigation.isFocused()) openOrReturn(navigation, 'LeagueSurvey', { leagueId, selfOpened: true });
+      if (await claimSurveyOpening(leagueId)) waitingSurvey.current = leagueId;
+      showWaitingSurvey();
     },
-    [navigation],
+    [navigation, showWaitingSurvey],
   );
 
   const [unread, setUnread] = useState(0);
