@@ -184,6 +184,11 @@ describe('SyncBanner', () => {
     confirm!();
     expect(await screen.findByTestId('quarantine-dismiss-failed')).toHaveTextContent('Får ikke kontakt med Tørny nå. Prøv igjen når du har nett.');
     expect(screen.getByTestId('quarantine-banner')).toBeTruthy();
+    // Svaret gjelder forsøket: et nytt slag i varselet står uten det.
+    const before = mockState.queue;
+    mockState.queue = [...before, { ...before[0]!, id: 'q11', scoreId: `${GAME}:${ME}:11` }];
+    await waitFor(() => expect(screen.queryByTestId('quarantine-dismiss-failed')).toBeNull(), { timeout: 4000 });
+    mockState.queue = before;
 
     mockState.online = true;
     confirm!();

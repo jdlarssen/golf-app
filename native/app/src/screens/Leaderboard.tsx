@@ -503,7 +503,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
   // var over. Boksen står i toppens grønne bånd der tavla har et.
   const notice = (onBand: boolean) => (
     <SyncBanner
-      gameId={gameId}
+      gameId={scoresId}
       viewerId={userId}
       people={bundleSyncPeople(bundle)}
       style={onBand ? [styles.noticeOnBand, { backgroundColor: colors.surfaceStrong }] : undefined}

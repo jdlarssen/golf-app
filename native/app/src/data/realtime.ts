@@ -27,6 +27,7 @@ import {
   getTeeShot,
   getTeeShotQueueItem,
   listConflicts,
+  listQueue,
   putConflict,
   putScore,
   putTeeShot,
@@ -141,7 +142,8 @@ async function applyServerScore(
         currentUserId,
       })
     : null;
-  const notice = noticeAfterMerge(notices.get(id), conflict, existing, incoming.strokes);
+  const waiting = notices.has(id) && (await listQueue(txn)).some((item) => item.id === id && item.abandonedAt == null);
+  const notice = noticeAfterMerge(notices.get(id), conflict, existing, incoming.strokes, waiting);
   if (notice === 'over') {
     notices.delete(id);
     await deleteConflict(txn, id);
