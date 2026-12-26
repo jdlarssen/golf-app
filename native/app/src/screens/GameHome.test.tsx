@@ -94,6 +94,7 @@ jest.mock('../data/profile', () => ({
 }));
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
+  useIsFocused: () => true,
 }));
 // #2840 del 3: raden til lagsiden har egne tester (`TeamLink.test.tsx`).
 jest.mock('../components/signup/OwnTeamCard', () => ({

@@ -241,13 +241,17 @@ describe('WolfChoiceCard', () => {
     expect(screen.queryByTestId('wolf-choices')).toBeNull();
   });
 
-  it('«Behold valget» lukker uten å lagre', async () => {
+  it('«Behold valget» lukker uten å lagre, og tar bort en feil: valget som gjelder, står', async () => {
     setWolfChoiceMock.mockClear();
+    setWolfChoiceMock.mockResolvedValueOnce({ ok: false, error: 'db_error' });
     await render(card(BLIND));
     await fireEvent.press(screen.getByTestId('wolf-change'));
+    await fireEvent.press(screen.getByTestId('wolf-lone'));
+    expect(screen.getByTestId('wolf-error')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('wolf-keep'));
     expect(screen.queryByTestId('wolf-choices')).toBeNull();
-    expect(setWolfChoiceMock).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('wolf-error')).toBeNull();
+    expect(setWolfChoiceMock).toHaveBeenCalledTimes(1);
   });
 
   it('feiler endringen, står knappene og feilen, og feilen står når hullet åpnes igjen', async () => {

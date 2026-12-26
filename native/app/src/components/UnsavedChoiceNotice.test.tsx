@@ -8,6 +8,8 @@ import { setBingoBangoBongoHole } from '../data/choices';
 import { BingoBangoBongoCard } from './hole/BingoBangoBongoCard';
 import { UnsavedChoiceNotice } from './UnsavedChoiceNotice';
 
+const mockFocus = { value: true };
+jest.mock('@react-navigation/native', () => ({ useIsFocused: () => mockFocus.value }));
 jest.mock('../data/choices', () => ({ setBingoBangoBongoHole: jest.fn() }));
 
 type Answer = Awaited<ReturnType<typeof setBingoBangoBongoHole>>;
@@ -39,6 +41,7 @@ function Round({ hole }: { hole: number }) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockFocus.value = true;
   clearUnsavedChoices();
 });
 
@@ -69,6 +72,17 @@ describe('UnsavedChoiceNotice', () => {
     await fireEvent.press(screen.getByTestId('bbb-bingoUserId-nina'));
     await view.rerender(<Round hole={8} />);
     expect(screen.queryByTestId('unsaved-choices')).toBeNull();
+  });
+
+  it('en skjerm som ligger under en annen, leser ikke opp varselet', async () => {
+    mockFocus.value = false;
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    const running = startChoiceSave({ gameId: 'g1', holeNumber: 7, keys: ['wolf'], what: 'Wolf-valget' });
+    await render(<UnsavedChoiceNotice gameId="g1" onOpenHole={onOpenHole} />);
+    await act(async () => running.failed('nett'));
+    expect(screen.getByText('Hull 7: Wolf-valget ble ikke lagret.')).toBeTruthy();
+    expect(announce).not.toHaveBeenCalled();
+    announce.mockRestore();
   });
 
   it('krysset lukker varselet for ett hull; andre hull og den andre halvdelen av dagen står', async () => {

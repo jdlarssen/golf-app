@@ -6,6 +6,7 @@
 //
 // Varselet går bort når valget er lagret, eller når spilleren lukker det. Det
 // sender ingenting på nytt: spilleren går til hullet og velger en gang til.
+import { useIsFocused } from '@react-navigation/native';
 import { AccessibilityInfo, Platform, StyleSheet, Text, View } from 'react-native';
 import { useEffect, useRef } from 'react';
 import { dismissUnsavedChoices, unsavedHoles } from '../../../../lib/choices/unsavedChoices';
@@ -36,14 +37,16 @@ export function UnsavedChoiceNotice({
     holeOnScreen === null ? null : { gameId, holeNumber: holeOnScreen },
   );
 
-  // iOS har ingen live region: et nytt varsel leses opp med en kunngjøring.
+  // iOS har ingen live region: et nytt varsel leses opp med en kunngjøring. Bare
+  // skjermen i front leser: rundens side ligger montert under hullsiden.
+  const focused = useIsFocused();
   const spoken = holes.flatMap((h) => h.whats.map((what) => unsavedChoiceLine(h.holeNumber, what))).join(' ');
   const announced = useRef(spoken);
   useEffect(() => {
     if (announced.current === spoken) return;
     announced.current = spoken;
-    if (spoken && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(spoken);
-  }, [spoken]);
+    if (spoken && focused && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(spoken);
+  }, [spoken, focused]);
 
   if (holes.length === 0) return null;
   // Hullsiden har tak på tekststørrelsen i hver tekst; de andre skjermene ikke.

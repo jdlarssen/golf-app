@@ -132,11 +132,12 @@ const buttonAccentStyle: CSSProperties = {
   background: 'var(--primary-soft)',
 };
 
+/** Appens `chosenFill`: tydelig mørkere enn fyllet Lone og Blind har fra før. */
 const currentStyle: CSSProperties = {
-  borderColor: 'var(--primary)',
-  borderWidth: 2,
-  padding: '11px 15px',
-  background: 'var(--primary-soft)',
+  border: '2px solid var(--primary)',
+  // Plass til merket «Valgt nå» til høyre, også ved lange navn.
+  padding: '11px 84px 11px 15px',
+  background: 'color-mix(in srgb, var(--primary) 28%, var(--surface))',
 };
 
 const currentTagStyle: CSSProperties = {
@@ -270,10 +271,19 @@ export function WolfChoiceModal(props: WolfChoiceModalProps): JSX.Element | null
   const isCurrent = (choice: WolfChoice, partnerUserId: string | null) =>
     current?.choice === choice && (current.partnerUserId ?? null) === partnerUserId;
   /** Knappens drakt og merke, likt for alle tre valgene. */
-  const choiceProps = (choice: WolfChoice, partnerUserId: string | null, base: CSSProperties) => ({
-    'aria-pressed': current ? isCurrent(choice, partnerUserId) : undefined,
-    style: isCurrent(choice, partnerUserId) ? { ...base, ...currentStyle } : base,
-  });
+  const choiceProps = (choice: WolfChoice, partnerUserId: string | null, base: CSSProperties) => {
+    const chosen = isCurrent(choice, partnerUserId);
+    // `borderColor` ligger i drakten til Lone og Blind og ville slått `border`.
+    const { borderColor, ...rest } = base;
+    return {
+      'aria-pressed': current ? chosen : undefined,
+      style: chosen
+        ? { ...rest, ...currentStyle }
+        : { ...rest, border: `1px solid ${borderColor ?? 'var(--border)'}` },
+    };
+  };
+  const subtitleFor = (chosen: boolean): CSSProperties =>
+    chosen ? { ...subtitleStyle, color: 'var(--text)' } : subtitleStyle;
   const currentTag = <span style={currentTagStyle}>{t('current')}</span>;
 
   async function submitChoice(
@@ -372,7 +382,7 @@ export function WolfChoiceModal(props: WolfChoiceModalProps): JSX.Element | null
             {isCurrent('partner', p.userId) && currentTag}
             <span>{t('partnerButton', { name: p.name })}</span>
             {payout && (
-              <span style={subtitleStyle}>
+              <span style={subtitleFor(isCurrent('partner', p.userId))}>
                 {t('partnerButtonSubtitle', { points: payout.partnerEach })}
               </span>
             )}
@@ -390,7 +400,7 @@ export function WolfChoiceModal(props: WolfChoiceModalProps): JSX.Element | null
         >
           {isCurrent('lone', null) && currentTag}
           <span>{t('loneWolfButton')}</span>
-          <span style={subtitleStyle}>
+          <span style={subtitleFor(isCurrent('lone', null))}>
             {payout
               ? t('loneWolfSubtitle', { points: payout.lone })
               : t('loneWolfSubtitleReveal')}
@@ -406,7 +416,7 @@ export function WolfChoiceModal(props: WolfChoiceModalProps): JSX.Element | null
         >
           {isCurrent('blind', null) && currentTag}
           <span>{t('blindWolfButton')}</span>
-          <span style={subtitleStyle}>
+          <span style={subtitleFor(isCurrent('blind', null))}>
             {payout
               ? t('blindWolfSubtitle', { points: payout.blind })
               : t('blindWolfSubtitleReveal')}
