@@ -1108,6 +1108,42 @@ describe('Hole', () => {
     expect(navigation.setParams).toHaveBeenCalledWith({ holeNumber: 3 });
   }, 10000);
 
+  // Et ark er en flate oppå siden, og hoppet ville tatt det med seg.
+  it.each([
+    ['«Nærmest pinnen»', 'side-contest-closest_to_pin', 'side-contest-closest_to_pin-sheet-close'],
+    ['«Trygt på telefonen»', 'sync-chip', 'sync-sheet-backdrop'],
+  ])('sollys: hoppet venter mens arket %s står åpent, og går når det lukkes', async (_name, opener, closer) => {
+    mockState.bundle = {
+      ...mockSoloBundle,
+      game: { ...mockSoloBundle.game, sideTournamentEnabled: true, sideCtpCount: 1, sideCtpHoles: [2] },
+    };
+    const navigation = await lastScoreInSunlight();
+    await waitFor(() => expect(screen.getByTestId('score-rail-countdown-text')).toBeTruthy());
+    await fireEvent.press(await screen.findByTestId(opener));
+    await wait(2800);
+    expect(navigation.setParams).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId(closer));
+    await waitFor(() => expect(navigation.setParams).toHaveBeenCalledWith({ holeNumber: 3 }), { timeout: 3500 });
+  }, 12000);
+
+  it('sollys: hoppet venter mens en annen skjerm ligger øverst', async () => {
+    await act(async () => setSunlight(true));
+    mockState.scores = [localScore('mate', 4, null, 2)];
+    const navigation = { setParams: jest.fn(), navigate: jest.fn(), setOptions: jest.fn() };
+    const { rerender } = await render(holeElement(2, navigation));
+    await waitFor(() => expect(screen.getByTestId('rail-option-4')).toBeTruthy());
+    mockState.scores = [localScore('mate', 4, null, 2), localScore('me', 4, null, 2)];
+    await fireEvent.press(screen.getByTestId('rail-option-4'));
+    await waitFor(() => expect(screen.getByTestId('score-rail-countdown-text')).toBeTruthy());
+    mockFocus.value = false;
+    await rerender(holeElement(2, navigation));
+    await wait(2800);
+    expect(navigation.setParams).not.toHaveBeenCalled();
+    mockFocus.value = true;
+    await rerender(holeElement(2, navigation));
+    await waitFor(() => expect(navigation.setParams).toHaveBeenCalledWith({ holeNumber: 3 }), { timeout: 3500 });
+  }, 12000);
+
   it('sollys: et trykk på et navn under varselet stopper hoppet, og rettingen lander på hull 2', async () => {
     const navigation = await lastScoreInSunlight();
     await waitFor(() => {
