@@ -14,6 +14,8 @@ vi.mock('@/lib/games/startScheduledGameCore', async (original) => ({
   ...(await original<typeof import('@/lib/games/startScheduledGameCore')>()),
   readStartBlock: async () => null,
 }));
+const { matchesFinishNoteMock } = vi.hoisted(() => ({ matchesFinishNoteMock: vi.fn(async (_id: string): Promise<string | null> => null) }));
+vi.mock('@/lib/games/matchesFinishNote', () => ({ matchesFinishNote: matchesFinishNoteMock }));
 vi.mock('@/lib/admin/auth', () => ({
   requireAdmin: async () => ({ userId: 'admin' }),
   requireAdminOrCreator: async () => ({ userId: 'org', isAdmin: false }),
@@ -22,6 +24,7 @@ vi.mock('@/lib/admin/auth', () => ({
 import DeskPage from './page';
 import { InviteToGameSection } from './InviteToGameSection';
 import { LagSeksjon } from './LagSeksjon';
+import { EndGameBar } from './_pult/EndGameBar';
 import { PultHeader } from './_pult/PultHeader';
 import { MissingPlayersWithdrawList } from '@/components/games/MissingPlayersWithdrawList';
 import { RemindMissing } from '@/components/games/RemindMissing';
@@ -134,6 +137,33 @@ describe('the pages of a match that reads another round', () => {
     expect(list?.players.map((p) => p.displayName) ?? lines.map((el) => (el.props as { children: unknown }).children)).toEqual(names);
     // Nobody can deliver on a finished round, so nobody is reminded.
     if (page !== FinishPage) expect(elements(tree).some((el) => el.type === RemindMissing)).toBe(false);
+  });
+
+  // Three matches end with the round, on every page that finishes it.
+  it.each([
+    ['the desk', DeskPage],
+    ['«Avslutt» with side winners', FinishPage],
+    ['«Avslutt likevel»', FinishAnywayPage],
+    ["the organiser's «Avslutt»", OrganiserFinishPage],
+  ])('%s of a round says that its matches end with it', async (_what, page) => {
+    const game = {
+      id: 'round-1', name: 'Gruppe 1', status: 'active', created_at: '2026-12-25T10:00:00Z', source_game_id: null, require_peer_approval: false,
+      game_mode: 'solo_strokeplay', mode_config: { kind: 'solo_strokeplay', team_size: 1 }, prizes: [], hole_from: 1, hole_to: 18, course_id: 'c1',
+      side_tournament_enabled: page === FinishPage, side_ld_count: page === FinishPage ? 1 : 0, side_ctp_count: 0, courses: null, tee_boxes: null,
+    };
+    const player = { user_id: 'nina', team_number: 1, flight_number: 1, submitted_at: null, approved_at: null, withdrawn_at: null, users: { name: 'Nina', nickname: null, email: null } };
+    matchesFinishNoteMock.mockResolvedValue('De 3 matchene');
+    client.current = buildSupabaseMock([], {}, { byTable: { games: [{ data: game, error: null }], game_players: [{ data: [player], error: null }] } });
+    let tree = await (page as Page)({ params: Promise.resolve({ id: 'round-1' }), searchParams: Promise.resolve({}) });
+    if (page === DeskPage) {
+      const body = elements(tree).find((el) => typeof el.type === 'function' && el.type.name === 'PultBody');
+      tree = await (body?.type as (props: unknown) => Promise<ReactNode>)(body?.props);
+      expect(elements(tree).find((el) => el.type === EndGameBar)?.props).toMatchObject({ matchesNote: 'De 3 matchene' });
+    } else {
+      const note = elements(tree).find((el) => (el.props as Record<string, unknown>)['data-testid'] === 'matches-finish-note');
+      expect(note?.props).toMatchObject({ children: 'De 3 matchene' });
+    }
+    expect(matchesFinishNoteMock).toHaveBeenCalledWith('round-1');
   });
 
   // A split cup day's host is an ordinary cup game, so only the matches that
