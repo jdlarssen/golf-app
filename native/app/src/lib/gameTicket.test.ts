@@ -163,6 +163,27 @@ describe('ticketHeaderLine', () => {
     expect(ticketHeaderLine(bundle)).toBe(expected);
   });
 
+  // Orkestratorens valg 26.12: billetten i en cupmatch over ni hull sier det samme.
+  it.each([
+    ['en egen match', null],
+    ['en cupmatch', 'cup-1'],
+  ])('#3198: %s over siste ni sier hullene og teller slagene på dem før start', (_case, tournamentId) => {
+    const bundle = bundleWith(
+      {
+        gameMode: 'singles_matchplay',
+        modeConfig: { kind: 'singles_matchplay', team_size: 1, teams_count: 2 },
+        status: 'scheduled',
+        holeRange: { from: 10, to: 18 },
+        tournamentId,
+      },
+      [homePlayer({ userId: 'me', courseHandicap: null, teamNumber: 1 })],
+    );
+    expect(ticketHeaderLine(bundle)).toBe('Gul tee · Matchplay · Siste ni');
+    expect(
+      ticketStrokes({ bundle, me: bundle.players[0], profileHcpIndex: 12.4, teamMode: false, teamHandicap: null }),
+    ).toBe('4');
+  });
+
   it('uten tee og ukjent format står det som finnes', () => {
     const bundle = { ...bundleWith({ gameMode: 'ukjent' }, []), teeBoxName: null };
     expect(ticketHeaderLine(bundle)).toBe('');
