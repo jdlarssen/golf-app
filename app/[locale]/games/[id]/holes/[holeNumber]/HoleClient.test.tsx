@@ -20,6 +20,7 @@ vi.mock('./holeLiveQueries', () => ({
   // choices the sync gave up (none).
   useTeamTeeShots: vi.fn(() => []),
   useGivenUpTeeShotCount: vi.fn(() => 0),
+  useGivenUpStrokeCount: vi.fn(() => 0),
 }));
 
 // When it refreshes is tested in TeeShotPicker.test.tsx.
@@ -111,6 +112,7 @@ import { drainQueue } from '@/lib/sync/syncWorker';
 import { RAIL_HOLD_MS } from '@/lib/scorecard/scoreRail';
 import { HoleClient, type HoleClientProps, ONBOARDING_KEY } from './HoleClient';
 import {
+  useGivenUpStrokeCount,
   useHoleCards,
   useLastDeliveredRefusal,
   useLocalEntered,
@@ -1838,11 +1840,26 @@ describe('HoleClient — Byttelag (#3209)', () => {
   });
 
   it('closes the entry when the setup is unknown', () => {
-    render(<HoleClient {...props({ mixedRound: { setup: 'unknown' } })} />);
+    localStorage.removeItem(ONBOARDING_KEY);
+    render(<HoleClient {...props({ currentHole: 1, mixedRound: { setup: 'unknown' } })} />);
+    expect(screen.queryByText(/Prøv dette/)).toBeNull();
     expect(screen.getByTestId('mini-cup-line')).toHaveTextContent('Nettsiden kjenner ikke dette oppsettet ennå');
     expect(screen.getByRole('button', { name: 'Tast inn scoren din' })).toBeDisabled();
     fireEvent.click(screen.getAllByTestId('flight-row')[0]);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  // Who has withdrawn comes with the page, and a refused stroke is how the hole
+  // page learns that somebody has.
+  it.each([
+    ['Byttelag', () => props({ mixedRound: mixedRound(1) }), true],
+    ['stroke play', () => baseProps(), false],
+  ])('%s: the page is read again when the sync gives up a stroke', (_what, make, follows) => {
+    vi.mocked(useRefreshOnRise).mockClear();
+    vi.mocked(useGivenUpStrokeCount).mockReturnValue(3);
+    render(<HoleClient {...make()} />);
+    expect(vi.mocked(useRefreshOnRise).mock.calls.some(([value]) => value === 3)).toBe(follows);
+    vi.mocked(useGivenUpStrokeCount).mockReturnValue(0);
   });
 
   it.each([
