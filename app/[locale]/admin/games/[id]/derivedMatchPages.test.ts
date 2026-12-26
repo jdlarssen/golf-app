@@ -171,6 +171,31 @@ describe('the pages of a match that reads another round', () => {
     expect(matchesFinishNoteMock).toHaveBeenCalledWith('round-1');
   });
 
+  // The group has no leaderboard of its own: the result is the cup's.
+  const CUP_TEXT = 'Resultatet kommer når cupen avsluttes.';
+  it.each([
+    ['all delivered, in a cup', OrganiserFinishPage, true, 'cup-1', true],
+    ['one missing, in a cup', OrganiserFinishPage, false, 'cup-1', true],
+    ['one missing, in a cup, from the Sekretariat', FinishAnywayPage, false, 'cup-1', true],
+    ['all delivered, the cup is deleted', OrganiserFinishPage, true, null, true],
+    ['all delivered, an ordinary round', OrganiserFinishPage, true, null, false],
+    ['one missing, an ordinary round from the Sekretariat', FinishAnywayPage, false, null, false],
+  ])('finishing a scorecard or a round, %s: what is said about the result', async (_what, page, delivered, cup, card) => {
+    const game = {
+      id: 'round-1', name: 'Gruppe 1', status: 'active', source_game_id: null, require_peer_approval: false, is_round_card: card && cup != null, tournament_id: cup,
+      game_mode: 'solo_strokeplay', mode_config: { kind: 'solo_strokeplay', team_size: 1, ...(card && { team_ball: [{ from: 1, to: 9, format: 'greensome_matchplay' }] }) },
+      side_tournament_enabled: false, side_ld_count: 0, side_ctp_count: 0, courses: null,
+    };
+    const player = { user_id: 'nina', team_number: 1, flight_number: 1, submitted_at: delivered ? '2026-12-25T14:00:00Z' : null, approved_at: null, withdrawn_at: null, users: { name: 'Nina', nickname: null, email: null } };
+    const mock = buildSupabaseMock([], {}, { byTable: { games: [{ data: game, error: null }], game_players: [{ data: [player], error: null }] } });
+    client.current = mock;
+    const tree = await (page as Page)({ params: Promise.resolve({ id: 'round-1' }), searchParams: Promise.resolve({}) });
+    const said = JSON.stringify(tree, (key, value) => (key === '_owner' ? undefined : value));
+    expect(/leaderboard/i.test(said)).toBe(!card);
+    expect(said.includes(CUP_TEXT)).toBe(card && cup != null);
+    expect(mock.__fromCalls.find((c) => c.method === 'select')?.args[0]).toContain('is_round_card, tournament_id');
+  });
+
   // A split cup day's host is an ordinary cup game, so only the matches that
   // read it say that nobody is added to it alone.
   it.each([

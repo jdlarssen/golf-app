@@ -23,7 +23,7 @@ import { CeremonyEntry } from './CeremonyEntry';
 import { CupStandingsLink } from './CupStandingsLink';
 import { GameStartListener } from '../GameStartListener';
 import { nonPlayerGameDoor } from '@/lib/games/nonPlayerGameDoor';
-import { isGroupScorecard } from '@/lib/games/groupScorecard';
+import { isGroupScorecard, resultPlace } from '@/lib/games/groupScorecard';
 import { ChevronRightIcon } from '@/components/icons';
 
 /**
@@ -153,7 +153,7 @@ export async function OrganiserGameView({
 
           {game.status === 'active' && (
             <>
-              <FinishGameCard gameId={id} />
+              <FinishGameCard gameId={id} result={resultPlace(game)} />
               {!isGroupScorecard(game) && (
                 <LiveFollowControl
                   gameId={id}

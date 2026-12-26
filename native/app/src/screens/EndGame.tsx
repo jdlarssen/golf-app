@@ -78,6 +78,7 @@ import { describeFailure } from '../lib/actionFeedback';
 import { backTo } from '../lib/backTo';
 import { matchesFinishLines } from '../lib/cupManageCopy';
 import { finishDoorOf } from '../lib/finishDoor';
+import { isGroupCard } from '../lib/groupCard';
 import { displayName, formatClock, formatNameList } from '../lib/display';
 import {
   allDeliveredLine,
@@ -480,6 +481,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
     return (
       <ConfirmStep
         inCup={game.tournamentId !== null}
+        groupCard={isGroupCard(game)}
         matchLines={roundMatchLines(bundle.roundMatches)}
         resultText={resultLine(summary.resultCount, summary.deliveredCount)}
         rows={[
@@ -1134,6 +1136,7 @@ function roundMatchLines(round: GameBundle['roundMatches']): string[] {
  */
 function ConfirmStep({
   inCup,
+  groupCard,
   matchLines,
   resultText,
   rows,
@@ -1146,6 +1149,8 @@ function ConfirmStep({
   onCancel,
 }: {
   inCup: boolean;
+  /** #3174: rundekortet til en cupgruppe. Resultatet er cupens. */
+  groupCard: boolean;
   /** #3174: hva som skjer med matchene på rundekortet. */
   matchLines: string[];
   resultText: string;
@@ -1168,8 +1173,10 @@ function ConfirmStep({
   const next = [
     END_GAME_TEXT.nextLocked,
     ...matchLines,
-    END_GAME_TEXT.nextBoard,
-    inCup ? END_GAME_TEXT.nextNotifiedCup : END_GAME_TEXT.nextNotified,
+    ...(groupCard ? [] : [END_GAME_TEXT.nextBoard]),
+    ...(groupCard && inCup ? [END_GAME_TEXT.nextCup] : []),
+    // Uten cup har rundekortet verken tavle eller resultatvarsel.
+    ...(inCup ? [END_GAME_TEXT.nextNotifiedCup] : groupCard ? [] : [END_GAME_TEXT.nextNotified]),
   ];
   return (
     <View style={[styles.fill, { backgroundColor: colors.bg }]} testID="end-game-confirm">
