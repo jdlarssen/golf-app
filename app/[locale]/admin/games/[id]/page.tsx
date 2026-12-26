@@ -37,6 +37,7 @@ import {
   type GameModeConfig,
 } from '@/lib/scoring';
 import { formatDisplayLabelKey } from '@/lib/games/formatLabel';
+import { detailErrorMessage } from './detailErrorMessage';
 import { StartScheduledGameButton } from './StartScheduledGameButton';
 import { ApprovePlayerButton } from './ApprovePlayerButton';
 import { ReopenScorecardButton } from './ReopenScorecardButton';
