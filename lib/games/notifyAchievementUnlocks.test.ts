@@ -10,6 +10,8 @@ vi.mock('@/lib/supabase/admin', () => ({
     from: (table: string) => ({
       select: () => ({
         eq: () => ({
+          // The earlier notices (`readToldMoments`): kind, then the round.
+          eq: () => ({ returns: () => Promise.resolve(fixtures[table]) }),
           single: async () => fixtures[table],
           returns: () => Promise.resolve(fixtures[table]),
           // The paged scores read (#1894): one short page.
@@ -65,6 +67,7 @@ describe('notifyAchievementUnlocks', () => {
         error: null,
       },
       course_holes: { data: [par4(1), par4(2)], error: null },
+      notifications: { data: [], error: null },
     };
 
     const sent = await notifyAchievementUnlocks(GAME);
@@ -78,7 +81,7 @@ describe('notifyAchievementUnlocks', () => {
         game_id: GAME,
         game_name: 'Lørdagscup',
         // The implicit eagle of the ace is collapsed (selectNotableMoments).
-        moments: [{ kind: 'hole_in_one', count: 1 }],
+        moments: [{ kind: 'hole_in_one', count: 1, hole_numbers: [1] }],
       },
     });
   });

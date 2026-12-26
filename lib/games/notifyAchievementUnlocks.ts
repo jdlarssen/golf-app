@@ -1,12 +1,12 @@
 import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
 import {
-  countRoundAchievements,
   parForGender,
   selectNotableMoments,
   type HoleScore,
 } from '@/lib/stats/achievements';
 import { notify } from '@/lib/notifications/notify';
+import { readToldMoments, untoldMoments } from '@/lib/games/toldShots';
 import type { CourseHoleRow } from '@/lib/supabase/queryFragments';
 import { cardModeOf, teamBallOnHole, type GameMode, type ScoringGender } from '@/lib/scoring/modes/types';
 import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
@@ -19,9 +19,13 @@ import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
  *
  * Datagrunnlaget speiler «Mine tall»-aggregeringen (`computePlayerStats`,
  * nå i /profile/historikk), men for alle spillere i ÉTT spill: per-spiller `tee_gender` → kjønns-par per hull → rå slag →
- * `countRoundAchievements`. Lesingen bor i `readBragRound` (under), som
+ * `selectNotableMoments`. Lesingen bor i `readBragRound` (under), som
  * vennevarselet (#2800) deler. Trukne spillere (WD) hoppes over — runden deres
  * er ofte ufullstendig og de er ute av rankingen.
+ *
+ * Et øyeblikk meldes én gang, også når runden åpnes igjen og avsluttes på nytt:
+ * bare det runden ikke har meldt før, blir med (`untoldMoments`). Kan ikke de
+ * tidligere varslene leses, sendes ingenting.
  *
  * **Service-role-bypass:** kjøres med admin-klienten, akkurat som `notify()` selv.
  *
@@ -41,15 +45,25 @@ export async function notifyAchievementUnlocks(gameId: string): Promise<number> 
     const round = await readBragRound(gameId, 'notifyAchievementUnlocks');
     if (!round) return 0;
 
+    const scorers = round.players
+      .map((p) => ({ userId: p.userId, moments: selectNotableMoments(p.holes) }))
+      .filter((p) => p.moments.length > 0);
+    if (scorers.length === 0) return 0;
+    const told = await readToldMoments(getAdminClient(), gameId);
+
     const sends = await Promise.allSettled(
-      round.players.map(async (player): Promise<boolean> => {
-        const moments = selectNotableMoments(countRoundAchievements(player.holes));
+      scorers.map(async (player): Promise<boolean> => {
+        const moments = untoldMoments(player.moments, told.get(player.userId) ?? []);
         if (moments.length === 0) return false;
 
         await notify({
           userId: player.userId,
           kind: 'achievement_unlocked',
-          payload: { game_id: gameId, game_name: round.game.name, moments },
+          payload: {
+            game_id: gameId,
+            game_name: round.game.name,
+            moments: moments.map((m) => ({ kind: m.kind, count: m.times.length, hole_numbers: m.times.flat() })),
+          },
         });
         return true;
       }),

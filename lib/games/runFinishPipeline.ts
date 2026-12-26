@@ -62,10 +62,10 @@ import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
  * IS NULL … RETURNING id`, the same win-the-row shape as
  * `maybeNotifyAutoStartBlocked`, status predicate included), NOT written at
  * the end. That is a deliberate at-most-once choice over at-least-once, because
- * the expensive steps are the non-idempotent ones: `notifyAchievementUnlocks`
- * does a bare INSERT with no unique index (a second pass = duplicate varsler in
- * everyone's feed; `notifyFriendsOfAchievements` the same in the friends', and
- * `notifyEveryoneOfRareShots` in everyone's), `generateAndPersistRoundReport` bills an Anthropic call per
+ * the expensive steps are the non-idempotent ones: the three brag notices are
+ * bare INSERTs with no unique index (they leave out what the round has told
+ * before, `lib/games/toldShots.ts`, but two passes at the same time would both
+ * read «not told»), `generateAndPersistRoundReport` bills an Anthropic call per
  * pass, and the «Resultatet er klart»-mail is re-sendable to real inboxes. A
  * crash between the claim and the last step therefore costs a missing tail on
  * one game — visible, fixable, silent to players — while the alternative costs
@@ -290,8 +290,9 @@ async function runSlowTail(input: RunFinishPipelineInput): Promise<void> {
   await notifyAchievementUnlocks(game.id);
 
   // #2800: best-effort varsel til vennene (og ligaen) om brutto eagle,
-  // albatross og hole-in-one. Inne i samme claim, så en ny sveip aldri sender
-  // to ganger. Feiler aldri ut avslutningen.
+  // albatross og hole-in-one. Inne i samme claim, så to samtidige kjøringer
+  // aldri sender hver sin. En gjenåpnet runde som avsluttes på nytt, melder
+  // bare nye slag (`toldShots.ts`), her som i de to andre slagvarslene. Feiler aldri ut avslutningen.
   await notifyFriendsOfAchievements(game.id);
 
   // #1008: best-effort AI-rundereferat («Pressetribunen»). Må kjøre FØR
@@ -371,7 +372,7 @@ async function runSlowTail(input: RunFinishPipelineInput): Promise<void> {
   }
 
   // #2894: best-effort varsel til alle andre i Tørny om brutto hole-in-one og
-  // albatross. Inne i samme claim, så en ny sveip aldri sender to ganger. Sist,
+  // albatross. Inne i samme claim, som vennevarselet. Sist,
   // fordi det er det eneste steget som vokser med antall brukere: blir sveipen
   // kuttet av `maxDuration`, mister bare dette steget noe, ikke referatet,
   // e-posten eller neste runde. Det regner ut vennene selv, så det trenger

@@ -7,7 +7,6 @@ import {
   underParKind,
   underParMoment,
   EMPTY_ACHIEVEMENTS,
-  type Achievements,
   type HoleScore,
 } from './achievements';
 import type { CourseHoleRow } from '@/lib/supabase/queryFragments';
@@ -104,60 +103,35 @@ describe('parForGender', () => {
 });
 
 describe('selectNotableMoments — unlock-notification eligibility (#947)', () => {
-  const ach = (partial: Partial<Achievements>): Achievements => ({
-    ...EMPTY_ACHIEVEMENTS,
-    ...partial,
-  });
+  const ace = (n: number) => hole(n, 3, 1);
+  const eagle = (n: number) => hole(n, 5, 3);
+  const birdie = (n: number) => hole(n, 4, 3);
+  const snowman = (n: number) => hole(n, 4, 8);
 
-  it('returns nothing for an empty round', () => {
-    expect(selectNotableMoments(EMPTY_ACHIEVEMENTS)).toEqual([]);
-  });
-
-  it('never reports a birdie (too common → inbox spam)', () => {
-    expect(selectNotableMoments(ach({ birdie: 5 }))).toEqual([]);
-  });
-
-  it('reports an eagle on its own', () => {
-    expect(selectNotableMoments(ach({ eagle: 1 }))).toEqual([
-      { kind: 'eagle', count: 1 },
-    ]);
-  });
-
-  it('reports a turkey on its own', () => {
-    expect(selectNotableMoments(ach({ turkey: 1 }))).toEqual([
-      { kind: 'turkey', count: 1 },
-    ]);
-  });
-
-  it('never reports a snowman (negatively charged → surfaced nowhere)', () => {
-    expect(selectNotableMoments(ach({ snowman: 2 }))).toEqual([]);
-  });
-
-  it('collapses the implicit eagle of a pure hole-in-one (every ace is also an eagle)', () => {
-    // countRoundAchievements counts an ace as both holeInOne AND eagle.
-    expect(selectNotableMoments(ach({ holeInOne: 1, eagle: 1 }))).toEqual([
-      { kind: 'hole_in_one', count: 1 },
-    ]);
-  });
-
-  it('keeps a genuine eagle that is not the ace', () => {
-    // One ace (holeInOne:1, contributing 1 to eagle) plus a separate par-5 eagle.
-    expect(selectNotableMoments(ach({ holeInOne: 1, eagle: 2 }))).toEqual([
-      { kind: 'hole_in_one', count: 1 },
-      { kind: 'eagle', count: 1 },
-    ]);
-  });
-
-  it('orders moments hole-in-one → eagle → turkey and drops birdie + snowman', () => {
-    expect(
-      selectNotableMoments(
-        ach({ holeInOne: 1, eagle: 3, birdie: 4, turkey: 1, snowman: 1 }),
-      ),
-    ).toEqual([
-      { kind: 'hole_in_one', count: 1 },
-      { kind: 'eagle', count: 2 }, // 3 eagles − 1 ace
-      { kind: 'turkey', count: 1 },
-    ]);
+  it.each<[string, HoleScore[], ReturnType<typeof selectNotableMoments>]>([
+    ['nothing for an empty round', [], []],
+    ['never a birdie (too common → inbox spam)', [birdie(1), birdie(3), birdie(5)], []],
+    ['never a snowman (negatively charged → surfaced nowhere)', [snowman(2)], []],
+    ['nothing for a hole not played', [hole(4, 5, null)], []],
+    ['an eagle on its own', [eagle(4)], [{ kind: 'eagle', times: [[4]] }]],
+    ['an ace is not an eagle as well', [ace(7)], [{ kind: 'hole_in_one', times: [[7]] }]],
+    ['a turkey, with its three holes', [birdie(6), birdie(4), birdie(5)], [{ kind: 'turkey', times: [[4, 5, 6]] }]],
+    [
+      'two turkeys in six birdies in a row',
+      [1, 2, 3, 4, 5, 6].map(birdie),
+      [{ kind: 'turkey', times: [[1, 2, 3], [4, 5, 6]] }],
+    ],
+    [
+      'hole-in-one → eagle → turkey, the holes in order, and an eagle beside the ace survives',
+      [eagle(9), ace(12), birdie(1), birdie(2), birdie(3), eagle(5), snowman(15)],
+      [
+        { kind: 'hole_in_one', times: [[12]] },
+        { kind: 'eagle', times: [[5], [9]] },
+        { kind: 'turkey', times: [[1, 2, 3]] },
+      ],
+    ],
+  ])('%s', (_label, holes, expected) => {
+    expect(selectNotableMoments(holes)).toEqual(expected);
   });
 });
 
