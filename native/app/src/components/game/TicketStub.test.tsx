@@ -264,3 +264,10 @@ it.each<[string, TicketStubModel, string]>([
   const [sentence] = within(screen.getByTestId(testID)).getAllByText(/./);
   expect(sentence).toHaveStyle({ fontSize: 13, color: PALETTES.light.muted });
 });
+
+it('hovedknappen har luft rundt teksten når den går over flere linjer', async () => {
+  await renderStub({ kind: 'active', state: 'in_progress', played: 13, total: 18, nextHole: 14 });
+  // Hjørnet er halve høyden med vanlig skrift, og vokser ikke inn i teksten når knappen gjør det.
+  expect(screen.getByTestId('primary-cta')).toHaveStyle({ paddingVertical: 8, paddingHorizontal: 24, borderRadius: 28 });
+  expect(screen.getByText('Fortsett på hull 14')).toHaveStyle({ textAlign: 'center' });
+});

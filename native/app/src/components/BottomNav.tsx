@@ -57,6 +57,9 @@ const ICONS: Record<TabKey, ComponentType<IconProps>> = {
   profile: ProfilIcon,
 };
 
+/** «Klubbhuset» skal få plass i en av fire faner på en 320 pt bred skjerm. */
+const LABEL_CAP = 1.25;
+
 /** Selve menyen. Hvilke faner, hvilken som er markert og tallet kommer utenfra. */
 export function BottomNav({
   tabs,
@@ -111,6 +114,7 @@ export function BottomNav({
             </View>
             <Text
               numberOfLines={1}
+              maxFontSizeMultiplier={LABEL_CAP}
               style={[styles.label, { color }, selected ? styles.labelActive : null]}
             >
               {TAB_TEXT[key]}
