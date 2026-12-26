@@ -105,6 +105,9 @@ import {
 } from '../../data/rosterActions';
 import { startRoundNow } from '../../data/startGame';
 import { withdrawSelf } from '../../data/withdrawSelf';
+import type { LocalScore } from '../../data/db';
+import { mixedRoundWithdrawText } from '../../lib/mixedRoundWithdraw';
+import { undoWithdrawOpen } from '../../../../../lib/games/softWithdrawRule';
 import { displayName } from '../../lib/display';
 import { describeAddGuestRowsFailure, GUEST_FORM } from '../../lib/guestCopy';
 import { queueGuardText, queueSyncingLabel } from '../../lib/teeShotsCopy';
@@ -172,9 +175,11 @@ function confirmThen(
 
 /** Runden er startet eller ferdig: her kan ingen legges til. */
 const STARTED = ['active', 'finished'];
+const NO_SCORES: readonly LocalScore[] = [];
 
 export function OrganiserSection({
   bundle,
+  scores = NO_SCORES,
   userId,
   onChanged,
   onFinish,
@@ -183,6 +188,8 @@ export function OrganiserSection({
   onOpenRound,
 }: {
   bundle: GameBundle;
+  /** Slagene på telefonen, til trekk-dialogene i Byttelag (#3209). */
+  scores?: readonly LocalScore[];
   userId: string;
   /** Hent bundelen på nytt. Kalles etter HVER skriving, også de som feilet. */
   onChanged: () => void | Promise<void>;
@@ -227,6 +234,8 @@ export function OrganiserSection({
   const { counts: queueCountsFor, confirmClear } = useQueueGate(
     canWithdraw ? [...new Set([bundle.game.id, scoresGameId(bundle.game)])] : [],
   );
+  // #3209: i Byttelag står poengene som er vunnet.
+  const withdrawText = mixedRoundWithdrawText(bundle, scores);
   const [picking, setPicking] = useState(false);
   const [candidates, setCandidates] = useState<RosterCandidate[] | null>(null);
   const [candidatesFailed, setCandidatesFailed] = useState(false);
@@ -600,7 +609,14 @@ export function OrganiserSection({
         {inStableOrder(bundle.players).map((player, index) => {
           const isMe = player.userId === userId;
           const canPull = canWithdraw && !isMe && player.withdrawnAt == null;
-          const canUndo = canWithdraw && !isMe && player.withdrawnAt != null;
+          const canUndo =
+            !isMe &&
+            player.withdrawnAt != null &&
+            undoWithdrawOpen({
+              status: game.status,
+              mode: cardModeOf(game.gameMode as GameMode, game.modeConfig),
+              seat: player.teamNumber,
+            });
           const canReopen = active && player.submittedAt != null;
           // Et lagkort åpnes for hele laget, og på et rundekort kan en som har levert, fortsatt føre.
           const guestCard = player.isGuest
@@ -822,7 +838,8 @@ export function OrganiserSection({
                           onPress={() =>
                             confirmThen(
                               'Trekk spilleren?',
-                              `${displayName(player)} teller ikke med i resultatene. Slagene blir liggende.`,
+                              withdrawText?.organiser(player.userId) ??
+                                `${displayName(player)} teller ikke med i resultatene. Slagene blir liggende.`,
                               'Trekk',
                               () => void withdrawOther(player.userId),
                             )
@@ -843,7 +860,8 @@ export function OrganiserSection({
                           onPress={() =>
                             confirmThen(
                               'Angre frafallet?',
-                              `${displayName(player)} teller med i resultatene igjen.`,
+                              withdrawText?.undo(player.userId) ??
+                                `${displayName(player)} teller med i resultatene igjen.`,
                               'Angre',
                               () =>
                                 void run(`undo-withdraw:${player.userId}`, () =>
@@ -907,7 +925,7 @@ export function OrganiserSection({
           onPress={() =>
             confirmThen(
               WITHDRAW_SELF.confirmTitle,
-              WITHDRAW_SELF.confirmBody,
+              withdrawText?.self(userId) ?? WITHDRAW_SELF.confirmBody,
               WITHDRAW_SELF.confirmCta,
               () => void withdrawMe(),
             )

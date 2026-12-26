@@ -51,7 +51,7 @@ import {
   flightIsFreeGrouping,
 } from '../../../../lib/games/flightScope';
 import { isMiniCupRosterLocked } from '../../../../lib/games/miniCupGuard';
-import { softWithdrawOpen } from '../../../../lib/games/softWithdrawRule';
+import { softWithdrawOpen, undoWithdrawOpen } from '../../../../lib/games/softWithdrawRule';
 import {
   expectedTeamSize,
   flightForTeam,
@@ -112,6 +112,8 @@ export type RosterActionFailure =
   | 'no-team-mode'
   /** Formatet støtter ikke WD — et frafall har en annen betydning der. */
   | 'withdrawal-unsupported'
+  /** #3209: Byttelag har fire plasser, og spilleren har ingen å komme tilbake til. */
+  | 'no-seat'
   | 'bad-team'
   | 'bad-flight'
   | 'team-full'
@@ -893,17 +895,24 @@ export async function setPlayerFlight(
  * (`admin/games/[id]/actions.ts`): kun en AKTIV runde, og kun formater der
  * eksklusjon faktisk endrer resultatet (`supportsWithdrawal`). I scramble- og
  * matchplay-familien betyr et frafall noe annet, og der finnes knappen ikke.
+ * `rejoining`: spilleren som skal inn igjen. I Byttelag må hen ha en plass (#3209).
  */
 async function refuseUnlessWithdrawable(
   gameId: string,
+  { rejoining }: { rejoining?: string } = {},
 ): Promise<RosterActionResult | null> {
   const game = await loadGame(gameId);
   if ('error' in game) return game.error;
-  if (game.row.status !== 'active') return failed('not-active');
-  if (!supportsWithdrawal(cardModeOf(game.row.game_mode as GameMode, game.row.mode_config))) {
-    return failed('withdrawal-unsupported');
-  }
-  return null;
+  const { status } = game.row;
+  if (status !== 'active') return failed('not-active');
+  const mode = cardModeOf(game.row.game_mode as GameMode, game.row.mode_config);
+  if (!supportsWithdrawal(mode)) return failed('withdrawal-unsupported');
+  // #3209: raden leses bare når svaret avhenger av plassen.
+  if (rejoining === undefined || undoWithdrawOpen({ status, mode, seat: null })) return null;
+  const grouping = await loadGrouping(gameId);
+  if ('error' in grouping) return grouping.error;
+  const seat = grouping.rows.find((row) => row.user_id === rejoining)?.team_number ?? null;
+  return undoWithdrawOpen({ status, mode, seat }) ? null : failed('no-seat');
 }
 
 /**
@@ -993,7 +1002,7 @@ export async function undoWithdrawPlayer(
   const notReady = refuseUnlessReady(userId);
   if (notReady) return notReady;
 
-  const blocked = await refuseUnlessWithdrawable(gameId);
+  const blocked = await refuseUnlessWithdrawable(gameId, { rejoining: playerUserId });
   if (blocked) return blocked;
 
   const updated = readWriteResult(

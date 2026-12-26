@@ -1094,6 +1094,20 @@ describe('rosterActions', () => {
         reason: 'no-rows',
       });
     });
+
+    it.each([
+      [2, { ok: true, alreadyDone: false }],
+      [null, { ok: false, reason: 'no-seat' }],
+    ])('Byttelag: plass %s avgjør om spilleren kan bli med igjen (#3209)', async (team_number, expected) => {
+      const { queryStub, routeFrom } = mocks();
+      const row = { user_id: MATE, team_number, flight_number: 1, withdrawn_at: '2026-12-26T12:00:00.000Z' };
+      routeFrom({
+        games: [queryStub(gameRow('active', 'mixed_round'))],
+        game_players: [queryStub({ data: [row], error: null }), queryStub(ONE_ROW)],
+      });
+
+      expect(await actions().undoWithdrawPlayer(GAME, MATE)).toEqual(expected);
+    });
   });
 
   // ───────────────────────────────────────────────────────────────────────────

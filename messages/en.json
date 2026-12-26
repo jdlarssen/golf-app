@@ -9491,7 +9491,7 @@
       "organiser": "{name} gets no place. The points already won stand.",
       "ending": "Withdrawn players get no place. The points they have won stand.",
       "missing": "{who, select, you {You have} other {{name} has}} no score on {count, plural, one {hole {holes}. If it was played, enter the score first.} other {holes {holes}. If they were played, enter the scores first.}}",
-      "undo": "The round is counted as if {name} never withdrew. Points the others got on holes without a score may be lost.",
+      "undo": "The round is counted as if {who, select, you {you} other {{name}}} never withdrew. Points the others got on holes without a score may be lost.",
       "noSeat": "The player has no seat in the setup and cannot rejoin."
     }
   },

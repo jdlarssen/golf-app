@@ -99,6 +99,7 @@ import { roundStartIso } from '../lib/roundStart';
 import { STALE_NOTE } from '../lib/rosterCopy';
 import { readyToFinish } from '../lib/endGamePlan';
 import { gateReason } from '../lib/formatGate';
+import { mixedRoundWithdrawText } from '../lib/mixedRoundWithdraw';
 import { playerWithdrawKind } from '../lib/playerWithdraw';
 import { GameLoadFailed } from '../components/GameLoadFailed';
 import {
@@ -862,6 +863,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
         scoresGameId={scoresId}
         gameName={game.name}
         kind={withdrawKind}
+        bodyActive={mixedRoundWithdrawText(bundle, localScores)?.self(userId)}
         onChanged={refresh}
         onLeft={() => backTo(navigation, 'Home')}
         onCup={() =>
@@ -878,6 +880,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
       {isOrganiser ? (
         <OrganiserSection
           bundle={bundle}
+          scores={localScores}
           userId={userId}
           onChanged={refresh}
           finishOnTicket={finishOnTicket}

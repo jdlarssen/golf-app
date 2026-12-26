@@ -40,6 +40,8 @@ import { listQueue } from '../../data/db';
 import { addGuestRows, createGuest, fetchEarlierGuests } from '../../data/guests';
 import { GUEST_FORM } from '../../lib/guestCopy';
 import { mockQueueState, queuedStroke, resetQueue } from '../../test/queueGateMock';
+import { cupScores } from '../../test/miniCupFixtures';
+import { mixedBundle } from '../../test/mixedRoundFixtures';
 import { OrganiserSection } from './OrganiserSection';
 
 jest.mock('../../supabase', () => require('../../test/supabaseMock'));
@@ -1781,5 +1783,48 @@ describe('OrganiserSection — trykk med tastaturet oppe', () => {
     expect(dismiss).toHaveBeenCalledTimes(1);
     await fireEvent.press(await screen.findByTestId(`organiser-tee-chip-${MATE}`));
     expect(dismiss).toHaveBeenCalledTimes(2);
+  });
+});
+
+// #3209: poengene som er vunnet, står, så dialogene sier noe annet enn i de andre
+// formatene. Setningene er dekket i `mixedRoundWithdraw.test.ts`.
+describe('OrganiserSection — trekk i Byttelag', () => {
+  const show = async (bundle: GameBundle) => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    alert.mockClear();
+    await render(
+      <OrganiserSection
+        bundle={bundle}
+        scores={cupScores({ through: 6, lost: {} }).filter((s) => s.userId !== 'even' || s.holeNumber !== 5)}
+        userId="selma"
+        onChanged={jest.fn()}
+        onFinish={jest.fn()}
+        onOpenPayments={jest.fn()}
+      />,
+    );
+    await openLine('even');
+    return { body: () => alert.mock.calls.at(-1)?.[1] };
+  };
+  const withEven = (fields: Partial<BundlePlayer>): GameBundle => {
+    const bundle = mixedBundle();
+    return { ...bundle, players: bundle.players.map((p) => (p.userId === 'even' ? { ...p, ...fields } : p)) };
+  };
+  const withdrawnAt = '2026-12-26T12:00:00.000Z';
+
+  it('spør med Byttelags egne tekster, for en annen og for deg selv', async () => {
+    const { body } = await show(mixedBundle());
+    await fireEvent.press(screen.getByTestId('organiser-withdraw-even'));
+    expect(body()).toMatch(/^Even får ingen plassering\..*\n\nEven mangler score på hull 5\./);
+    await fireEvent.press(screen.getByTestId('organiser-withdraw-self'));
+    expect(body()).toMatch(/Poengene du har vunnet, står/);
+  });
+
+  it('en trukket spiller med plass kan komme tilbake, en uten kan ikke', async () => {
+    const { body } = await show(withEven({ withdrawnAt }));
+    await fireEvent.press(screen.getByTestId('organiser-undo-withdraw-even'));
+    expect(body()).toMatch(/^Runden regnes som om Even aldri trakk seg/);
+    await screen.unmount();
+    await show(withEven({ withdrawnAt, teamNumber: null }));
+    expect(screen.queryByTestId('organiser-undo-withdraw-even')).toBeNull();
   });
 });

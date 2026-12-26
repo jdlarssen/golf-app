@@ -37,6 +37,7 @@ export function PlayerWithdraw({
   scoresGameId,
   gameName,
   kind,
+  bodyActive = PLAYER_WITHDRAW.bodyActive,
   onChanged,
   onLeft,
   onCup,
@@ -47,6 +48,8 @@ export function PlayerWithdraw({
   gameName: string;
   /** `null`: nothing to withdraw from here. Only «too late» still stands (#3199). */
   kind: PlayerWithdrawKind | null;
+  /** #3209: det dialogen sier under runden, når formatet har sin egen tekst. */
+  bodyActive?: string;
   onChanged: () => Promise<void>;
   onLeft: () => void;
   /** `kind: 'cup'`: åpner cupens egen skjerm. */
@@ -98,7 +101,7 @@ export function PlayerWithdraw({
   const confirm = () => {
     Alert.alert(
       playerWithdrawConfirmTitle(gameName),
-      kind === 'pre-start' ? PLAYER_WITHDRAW.bodyPreStart : PLAYER_WITHDRAW.bodyActive,
+      kind === 'pre-start' ? PLAYER_WITHDRAW.bodyPreStart : bodyActive,
       [
         { text: 'Avbryt', style: 'cancel' },
         { text: PLAYER_WITHDRAW.confirmCta, style: 'destructive', onPress: () => void withdraw() },
