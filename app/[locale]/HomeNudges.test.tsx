@@ -31,7 +31,8 @@ vi.mock('@/lib/ai/consent', () => ({ readOwnAiConsent: async () => server.aiCons
 vi.mock('@/lib/kavalkade/hasKavalkadeRound', () => ({ hasFinishedRoundInKavalkadeYear: async () => true }));
 vi.mock('@/lib/kavalkade/release', () => ({ KAVALKADE_YEAR: 2026, kavalkadeHomeSlot: () => server.kavalkade }));
 vi.mock('@/app/[locale]/profile/actions', () => ({ setAiConsent: async () => ({ ok: true }) }));
-vi.mock('@/app/[locale]/innboks/actions', () => ({ markOneAsRead: async () => ({ ok: true }) }));
+const markOneAsRead = vi.hoisted(() => vi.fn(async (_id: string) => ({ ok: true })));
+vi.mock('@/app/[locale]/innboks/actions', () => ({ markOneAsRead }));
 vi.mock('@/app/[locale]/profile/pushActions', () => ({ savePushSubscription: vi.fn() }));
 vi.mock('@/app/[locale]/profile/apnsActions', () => ({ registerApnsToken: vi.fn() }));
 vi.mock('@/lib/pwa/detect', async (original) => ({
@@ -57,6 +58,8 @@ async function openHome() {
   await show('visible');
   return {
     leave: () => show('hidden'),
+    /** The browser's «back»: Next shows the cards it has, without asking the server. */
+    goBack: () => show('visible'),
     async comeBack() {
       cards = await HomeNudges({ userId: 'kari' });
       await show('visible');
@@ -98,6 +101,25 @@ describe('Home cards on a new visit', () => {
     server.update = { id: 'b', title: 'Nyhet B' };
     await page.comeBack();
     expect(screen.getByText('Nyhet B')).toBeInTheDocument();
+  });
+
+  it('news that was closed stays closed on the browser’s way back, and comes back if it was not saved', async () => {
+    server.update = { id: 'c', title: 'Nyhet C' };
+    const page = await openHome();
+    await click(screen.getByRole('button'));
+    await page.leave();
+    await page.goBack();
+    expect(screen.queryByText('Nyhet C')).toBeNull();
+    await page.leave();
+
+    server.update = { id: 'd', title: 'Nyhet D' };
+    markOneAsRead.mockResolvedValueOnce({ ok: false });
+    await page.comeBack();
+    await click(screen.getByRole('button'));
+    expect(screen.getByText('Nyhet D')).toBeInTheDocument();
+    await page.leave();
+    await page.goBack();
+    expect(screen.getByText('Nyhet D')).toBeInTheDocument();
   });
 
   it('the push card is gone when notifications were turned on elsewhere', async () => {
