@@ -1,6 +1,7 @@
 // #3042 K17: slag for alle i gruppa (Type A). Tallet er summen av hullenes slag.
 import type { BundleGame, BundlePlayer, GameBundle } from '../data/gameBundle';
 import { homeBundle, homePlayer } from '../test/homeFixtures';
+import { mixedBundle } from '../test/mixedRoundFixtures';
 import {
   groupStrokes,
   hasGroupToShow,
@@ -181,6 +182,11 @@ describe('groupStrokes — når ingen sum vises', () => {
     const short = homeBundle({ players, holes: 17 });
     expect(groupStrokes(short, [], 'a')).toBeNull();
     expect(seatRoundStrokes(short, () => 1)).toBeNull();
+  });
+
+  // #3209: slagene skifter fra del til del, så ingen spiller har ett tall for runden.
+  it('Byttelag viser ingen sum', () => {
+    expect(hasGroupToShow(groupStrokes(mixedBundle(), [], 'selma'))).toBe(false);
   });
 
   it('«Se alle» krever to seter og minst ett slag', () => {
