@@ -273,6 +273,7 @@ export function SyncBanner({
   }, []);
 
   // Who is signed in on this phone: a refusal on their own card is another matter.
+  // Asked again when the queue moves: a session lost since gets the same refusal.
   const [viewerId, setViewerId] = useState<string | null>(null);
   useEffect(() => {
     let gone = false;
@@ -282,7 +283,7 @@ export function SyncBanner({
     return () => {
       gone = true;
     };
-  }, []);
+  }, [queue]);
 
   const handleRetry = async () => {
     if (retrying) return;

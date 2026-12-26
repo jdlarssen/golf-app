@@ -2,9 +2,10 @@ import { RealtimeMount } from './RealtimeMount';
 import { UnsavedChoiceNotice } from '@/components/hole/UnsavedChoiceNotice';
 import { SyncBanner } from '@/components/sync/SyncBanner';
 import { SyncBoot } from '@/components/sync/SyncBoot';
+import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import { getGameWithPlayers } from '@/lib/games/getGameWithPlayers';
 import { readMinTeeShots } from '@/lib/games/teeShots';
-import { syncPeople } from '@/lib/sync/refusedStrokes';
+import { peopleForViewer } from '@/lib/sync/refusedStrokes';
 
 type Params = Promise<{ id: string }>;
 
@@ -42,7 +43,7 @@ export default async function GameLayout({
       <SyncBoot />
       <SyncBanner
         gameId={id}
-        people={gwp ? syncPeople(gwp.players.map((p) => ({ ...p, name: p.users?.name, nickname: p.users?.nickname })), gwp.game.status) : undefined}
+        people={peopleForViewer(gwp, await getProxyVerifiedUserId())}
       />
       <UnsavedChoiceNotice gameId={id} />
       {children}

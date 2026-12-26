@@ -44,6 +44,34 @@ export function syncPeople(
   }));
 }
 
+/**
+ * `syncPeople` for the web layout, which reads the round past RLS and stands around
+ * every page under it, also the ones that answer «not found». Names go only to the
+ * players and the organiser, and only once the round has started: before that there
+ * are no strokes to tell about.
+ */
+export function peopleForViewer(
+  gwp: {
+    game: { status: string; created_by: string | null };
+    players: readonly {
+      user_id: string;
+      users: { name: string | null; nickname: string | null } | null;
+      submitted_at: string | null;
+      withdrawn_at: string | null;
+    }[];
+  } | null,
+  viewerId: string | null,
+): SyncPerson[] {
+  if (!gwp || viewerId == null) return [];
+  const { game, players } = gwp;
+  const inRound = game.created_by === viewerId || players.some((p) => p.user_id === viewerId);
+  if (!inRound || (game.status !== 'active' && game.status !== 'finished')) return [];
+  return syncPeople(
+    players.map((p) => ({ ...p, name: p.users?.name, nickname: p.users?.nickname })),
+    game.status,
+  );
+}
+
 export interface RefusedStroke {
   holeNumber: number;
   /** Null: the hole was cleared (or only putts were entered). */
