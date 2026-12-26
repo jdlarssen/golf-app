@@ -103,6 +103,7 @@ import { PultSkeleton } from './_pult/PultSkeleton';
 import { PultTabs } from './_pult/PultTabs';
 import { NeedsYouList, type NeedsYouGap } from './_pult/NeedsYouList';
 import { FlightProgressList } from './_pult/FlightProgressList';
+import { MissingChoicesNote } from '@/components/games/MissingChoicesNote';
 import { EndGameBar } from './_pult/EndGameBar';
 import { ceremonyOpenFor } from '@/app/[locale]/games/[id]/premieutdeling/ceremonyData';
 import { formatRevealName } from '@/lib/names/formatRevealName';
@@ -1642,6 +1643,9 @@ async function PultBody({
           setup={setup}
         />
       </div>
+      {endGameReadiness(counts) === 'ready' && (
+        <MissingChoicesNote gameId={game.id} gameMode={game.game_mode} className="mt-6" />
+      )}
       <EndGameBar
         readiness={endGameReadiness(counts)}
         total={counts.total}

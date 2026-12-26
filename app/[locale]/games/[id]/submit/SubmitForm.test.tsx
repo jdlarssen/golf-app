@@ -277,4 +277,45 @@ describe('SubmitForm', () => {
     expect(row.className).not.toMatch(/transition/);
     expect(row.querySelector('span[aria-hidden]')!.className).not.toMatch(/transition/);
   });
+
+  // Wolf and Bingo Bango Bongo: a hole without the choice the points come from.
+  // One sheet asks about both kinds, and it never stops the delivery.
+  it('spør i ett ark når et valg mangler: «Gå til hull 5» og «Lever likevel»', async () => {
+    setQueue([]);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const submitAction = vi.fn();
+    const line = 'Hull 5 mangler Wolf-valget til Kari. Hullet gir ingen poeng.';
+    render(
+      <SubmitForm
+        submitAction={submitAction}
+        missingHoles={2}
+        missingChoices={{ text: line, gameId: 'g1', firstHole: 5 }}
+        blockingGameIds={['g1']}
+      />,
+    );
+    const deliver = () => fireEvent.click(screen.getByTestId('submit-scorecard'));
+
+    deliver();
+    expect(screen.getByRole('dialog', { name: 'Levere scorekortet?' })).toBeInTheDocument();
+    expect([...screen.getByTestId('missing-choices-ask').children].map((p) => p.textContent)).toEqual([
+      '2 hull mangler og blir lagret som ikke spilt.',
+      line,
+      'Dette kan bare angres av arrangøren.',
+    ]);
+    fireEvent.click(screen.getByText('Gå til hull 5'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(submitAction).not.toHaveBeenCalled();
+
+    // The cross takes it back; the next tap asks again.
+    deliver();
+    fireEvent.click(screen.getByRole('button', { name: 'Lukk' }));
+    expect(submitAction).not.toHaveBeenCalled();
+    deliver();
+    await act(async () => fireEvent.click(screen.getByText('Lever likevel')));
+    expect(submitAction).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // Not two boxes after each other.
+    expect(confirm).not.toHaveBeenCalled();
+    confirm.mockRestore();
+  });
 });
