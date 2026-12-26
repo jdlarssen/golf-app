@@ -10,15 +10,17 @@ import type { StoredLink } from '@/lib/scoringLink/storedLink';
 export function SyncStatus({ stored, lost }: { stored: StoredLink; lost: boolean }) {
   const t = useTranslations('scoringLink');
   const count = stored.waiting.length;
+  const redo = stored.redo ?? [];
   return (
     <div role="status">
       {stored.notSaved > 0 && (
         <Note title={t('notSaved', { count: stored.notSaved })} body={t('notSavedBody')} />
       )}
+      {redo.length > 0 && <Note title={t('redo', { holes: redo.join(', ') })} body={t('redoBody')} />}
       {count > 0 && lost ? (
         <Note title={t('waitingTitle', { count })} body={t('waitingBody')} />
       ) : (
-        stored.notSaved === 0 && (
+        stored.notSaved === 0 && redo.length === 0 && (
           <p className="text-sm text-muted">{count > 0 ? t('sending') : t('allSent')}</p>
         )
       )}

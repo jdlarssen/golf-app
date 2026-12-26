@@ -118,6 +118,38 @@ describe('the entry in localStorage', () => {
   });
 });
 
+describe('the organiser saves the round again while strokes wait', () => {
+  /** The same four, on a card where holes 1 and 2 are one ball per team, or not. */
+  const card = (id: string, teamBall: boolean): LinkState => {
+    const link = active();
+    if (link.state !== 'active') return link;
+    const holeGames = Array.from({ length: 18 }, (_, i) => [teamBall && i < 2 ? ('foursomes' as const) : ('singles' as const)]);
+    return { state: 'active', card: { ...link.card, id, holeGames, teams: [{ name: 'Furu', ownerId: 'even', playerIds: ['even', 'selma'] }] } };
+  };
+  const waiting = [2, 1, 9].reduce((stored, hole, i) => withStroke(stored, stroke(5, hole), T0 + i), withLink(null, card('card-1', true)));
+
+  it('a hole that is played otherwise now: its strokes are not sent, and the group has to enter it again', () => {
+    const next = withLink(waiting, card('card-2', false));
+    expect(next.waiting.map((entry) => entry.hole)).toEqual([9]);
+    expect(next.redo).toEqual([1, 2]);
+    // Said until the hole has a number again, also after the next answer.
+    const entered = withStroke(withLink(next, card('card-2', false)), stroke(4, 1), T0 + 9);
+    expect(entered.redo).toEqual([2]);
+    expect(entered.waiting.map((entry) => entry.hole)).toEqual([9, 1]);
+  });
+
+  it('the same balls on the new card: every stroke is sent', () => {
+    const next = withLink(waiting, card('card-2', true));
+    expect(next.waiting).toHaveLength(3);
+    expect(next.redo ?? []).toEqual([]);
+  });
+
+  it('the old card is not on the phone any more: nothing says how the strokes were entered', () => {
+    expect(withLink(withLink(waiting, { state: 'link_off' }), card('card-2', true)).redo).toEqual([1, 2, 9]);
+    expect(withLink(withLink(waiting, { state: 'link_off' }), card('card-1', true)).waiting).toHaveLength(3);
+  });
+});
+
 it('takes no stroke over when the server has one as new', () => {
   const own = withLink(null, active({ 4: { strokes: 6, at: iso(1000) } }));
   const entry = (at: number) => [{ playerId: 'even', hole: 4, strokes: 5, at: iso(at) }];
