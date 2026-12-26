@@ -34,10 +34,11 @@ import {
 } from './actions';
 import { startScheduledGameAction } from '../actions';
 import { buildEditNav, editViewOf } from './editNav';
+import { StoredRound } from './StoredRound';
 import {
   buildEditFormInitialValues,
   buildEditInitialValues,
-  editFormKey,
+  storedRound,
   EDIT_GAME_SELECT,
   type EditGameRow,
   type EditGamePlayerRow,
@@ -172,52 +173,53 @@ export default async function EditGamePage({
       // below keep it.
       <div data-hides-bottom-nav>
         <AppShell showVersion={false}>
-          <GameWizard
-            key={editFormKey(game, playerRows)}
-            courses={wizardData.courses}
-            players={wizardData.players}
-            initialValues={buildEditInitialValues(game, playerRows)}
-            mode={{
-              kind: 'edit-draft',
-              gameId: id,
-              saveDraftAction,
-              publishAction: publishFromDraftAction,
-            }}
-            initialIntent={plan.intent}
-            defaultGroupId={plan.groupId}
-            formatsByIntent={wizardData.formatsByIntent}
-            clubs={wizardData.clubs}
-            friendPlayerIds={wizardData.friendPlayerIds}
-            clubMemberIdsByClub={wizardData.clubMemberIdsByClub}
-            currentUserId={wizardData.userId ?? ''}
-            // Uten denne står #373-telleren på default-4, og steg 2 filtrerer
-            // bort utkastets eget format for alt som ikke passer fire spillere.
-            initialExpectedPlayerCount={resumeExpectedPlayerCount(
-              game.game_mode,
-              playerRows.length,
-            )}
-            // Ruta er `requireAdmin`-gatet over, så Solo- og Klubb-flisene i
-            // steg 1 skal vises (IntentSelector skjuler begge uten dette).
-            isAdmin
-            formatGuide={wizardData.formatGuide}
-            recentCourses={wizardData.recentCourses}
-            teeOffNow={wizardData.teeOffNow}
-            backHref={`/admin/games/${id}`}
-            entryLabel={t('kicker')}
-            notice={
-              <div className="mt-4 space-y-2">
-                {errorMessage && (
-                  <Banner tone="error" testId="edit-error-banner">
-                    {errorMessage}
-                  </Banner>
-                )}
-                <Banner tone="info">{t('bannerDraft')}</Banner>
-                <Suspense fallback={null}>
-                  <PlayerShortageBanner gameMode={game.game_mode} />
-                </Suspense>
-              </div>
-            }
-          />
+          <StoredRound {...storedRound(game, playerRows)}>
+            <GameWizard
+              courses={wizardData.courses}
+              players={wizardData.players}
+              initialValues={buildEditInitialValues(game, playerRows)}
+              mode={{
+                kind: 'edit-draft',
+                gameId: id,
+                saveDraftAction,
+                publishAction: publishFromDraftAction,
+              }}
+              initialIntent={plan.intent}
+              defaultGroupId={plan.groupId}
+              formatsByIntent={wizardData.formatsByIntent}
+              clubs={wizardData.clubs}
+              friendPlayerIds={wizardData.friendPlayerIds}
+              clubMemberIdsByClub={wizardData.clubMemberIdsByClub}
+              currentUserId={wizardData.userId ?? ''}
+              // Uten denne står #373-telleren på default-4, og steg 2 filtrerer
+              // bort utkastets eget format for alt som ikke passer fire spillere.
+              initialExpectedPlayerCount={resumeExpectedPlayerCount(
+                game.game_mode,
+                playerRows.length,
+              )}
+              // Ruta er `requireAdmin`-gatet over, så Solo- og Klubb-flisene i
+              // steg 1 skal vises (IntentSelector skjuler begge uten dette).
+              isAdmin
+              formatGuide={wizardData.formatGuide}
+              recentCourses={wizardData.recentCourses}
+              teeOffNow={wizardData.teeOffNow}
+              backHref={`/admin/games/${id}`}
+              entryLabel={t('kicker')}
+              notice={
+                <div className="mt-4 space-y-2">
+                  {errorMessage && (
+                    <Banner tone="error" testId="edit-error-banner">
+                      {errorMessage}
+                    </Banner>
+                  )}
+                  <Banner tone="info">{t('bannerDraft')}</Banner>
+                  <Suspense fallback={null}>
+                    <PlayerShortageBanner gameMode={game.game_mode} />
+                  </Suspense>
+                </div>
+              }
+            />
+          </StoredRound>
         </AppShell>
       </div>
     );
@@ -439,24 +441,25 @@ async function EditGameFormBody({
   // #2433: the edit form knows a club tournament (group_id), the wizard
   // branch above does not need it (it has defaultGroupId).
   const initialValues = buildEditFormInitialValues(game, playerRows);
-  const formKey = editFormKey(game, playerRows);
+  const stored = storedRound(game, playerRows);
 
   if (game.status === 'draft') {
     return (
-      <GameForm
-        key={formKey}
-        courses={courses}
-        players={playerOptions}
-        initialValues={initialValues}
-        recentCourses={recentCourses}
-        teeOffNow={teeOffNow}
-        mode={{
-          kind: 'edit-draft',
-          gameId,
-          saveDraftAction,
-          publishAction: publishFromDraftAction,
-        }}
-      />
+      <StoredRound {...stored}>
+        <GameForm
+          courses={courses}
+          players={playerOptions}
+          initialValues={initialValues}
+          recentCourses={recentCourses}
+          teeOffNow={teeOffNow}
+          mode={{
+            kind: 'edit-draft',
+            gameId,
+            saveDraftAction,
+            publishAction: publishFromDraftAction,
+          }}
+        />
+      </StoredRound>
     );
   }
 
@@ -471,21 +474,22 @@ async function EditGameFormBody({
   });
 
   return (
-    <GameForm
-      key={formKey}
-      courses={courses}
-      players={playerOptions}
-      initialValues={initialValues}
-      recentCourses={recentCourses}
-      teeOffNow={teeOffNow}
-      mode={{
-        kind: 'edit-scheduled',
-        gameId,
-        updateAction: updateScheduledAction,
-      }}
-      view={view}
-      editNav={editNav}
-    />
+    <StoredRound {...stored}>
+      <GameForm
+        courses={courses}
+        players={playerOptions}
+        initialValues={initialValues}
+        recentCourses={recentCourses}
+        teeOffNow={teeOffNow}
+        mode={{
+          kind: 'edit-scheduled',
+          gameId,
+          updateAction: updateScheduledAction,
+        }}
+        view={view}
+        editNav={editNav}
+      />
+    </StoredRound>
   );
 }
 
