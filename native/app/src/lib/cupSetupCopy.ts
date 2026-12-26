@@ -230,6 +230,7 @@ export const SETUP_APP_TEXT = {
   stepPlayers: 'Spillere',
   next: 'Neste',
   save: 'Lagre',
+  changed: 'Oppsettet er endret av en annen. Se gjennom det, og trykk «{button}» igjen.',
   saving: 'Lagrer …',
   done: 'Ferdig',
   retry: 'Prøv igjen',
