@@ -64,22 +64,22 @@ function WordLine({
 }
 
 function Row({ row }: { row: CardRow }) {
-  const winnerDisc = row.winner || row.rank === null;
   return (
     <View style={[styles.row, row.winner ? styles.rowWinner : styles.rowPlain]} testID="result-card-row">
       {row.rank !== null ? (
         <View style={styles.medalBox}>
-          {row.winner || row.rank === 1 ? (
+          {row.winner || row.rank === 1 || row.rank === 4 ? (
             <View
               style={[
                 styles.disc,
-                // Plass 1 uten vinner (ingen tok et skin): en rolig skive, ikke gull.
+                // Plass 1 uten vinner (ingen tok et skin) og plass 4 i en minicup:
+                // en rolig skive, ingen medalje.
                 { backgroundColor: row.winner ? CHAMP : 'rgba(236,229,210,0.18)' },
               ]}
             >
               <Text
                 allowFontScaling={false}
-                style={[styles.medalText, { color: winnerDisc ? MEDAL_INK : ON_STRONG }]}
+                style={[styles.medalText, { color: row.winner ? MEDAL_INK : ON_STRONG }]}
               >
                 {row.rank}
               </Text>

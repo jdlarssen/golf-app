@@ -2,6 +2,7 @@
 
 import type { CSSProperties, JSX } from 'react';
 import { useTranslations } from 'next-intl';
+import { spokenText } from '@/lib/leaderboard/miniCupText';
 import { scoreTone } from '@/lib/scoring/scoreTone';
 import { scoreShape, type ScoreShape as ScoreShapeKind } from '@/lib/scoring/scoreShape';
 import { ScoreShape } from '@/components/scoring/ScoreShape';
@@ -136,7 +137,7 @@ export function FlightRow(props: FlightRowProps): JSX.Element {
       aria-label={
         (score == null
           ? t('scoreRail.rowAriaLabelEmpty', { name })
-          : t('scoreRail.rowAriaLabelScored', { name, score })) + (matchLine ? `. ${matchLine}` : '')
+          : t('scoreRail.rowAriaLabelScored', { name, score })) + (matchLine ? `. ${spokenText(matchLine)}` : '')
       }
       disabled={locked}
       onClick={() => onSelect(playerId)}

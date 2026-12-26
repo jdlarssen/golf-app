@@ -81,6 +81,7 @@ import {
 import { bundleHoleHeader } from '../lib/holeHeader';
 import { RESULT_CARD_TEXT } from '../lib/resultCardCopy';
 import { MINI_CUP_TEXT } from '../lib/miniCupCopy';
+import { unknownSetupLine } from '../lib/miniCupGame';
 import { resultHeroFor, type ResultHeroModel } from '../lib/resultHero';
 import { roundCardAwaitsAdmin, roundCardOpen } from '../lib/roundCardChoices';
 import { SETTLEMENT_TEXT } from '../lib/settlementCopy';
@@ -225,7 +226,12 @@ type BoardView =
   | { kind: 'empty'; result: ModeResult }
   | { kind: 'table'; result: ModeResult };
 
-function boardView(bundle: GameBundle, scores: readonly LocalScore[], extras: ScoringExtras): BoardView {
+function boardView(
+  bundle: GameBundle,
+  scores: readonly LocalScore[],
+  extras: ScoringExtras,
+  userId: string | null,
+): BoardView {
   const { game } = bundle;
   if (gateReason(game) !== null) return { kind: 'gated' };
 
@@ -262,9 +268,13 @@ function boardView(bundle: GameBundle, scores: readonly LocalScore[], extras: Sc
   // to må uansett være enige om hvilke slag de snakker om.)
   //
   // #3199: en minicup i gang har fire matcher før første slag, og tavla sier hvem
-  // som møter hvem.
+  // som møter hvem. En som ikke spiller, får ikke slagene (RLS), så for hen kan
+  // «Ingen hull er spilt ennå» være usant.
   const showsBeforeStrokes =
-    game.gameMode === 'bingo_bango_bongo' || (game.gameMode === 'mini_cup' && game.status === 'active');
+    game.gameMode === 'bingo_bango_bongo' ||
+    (game.gameMode === 'mini_cup' &&
+      game.status === 'active' &&
+      bundle.players.some((player) => player.userId === userId));
   if (!showsBeforeStrokes && !hasAnyStroke(scope.scores)) {
     return { kind: 'empty', result: outcome.result };
   }
@@ -371,7 +381,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
   // topp. Da er navigatorens topp bare pila og pillen, og resten ruller.
   const heroModel = useMemo(() => {
     if (!bundle || groupCard || bundle.game.status !== 'finished') return null;
-    const view = boardView(bundle, scores, extras);
+    const view = boardView(bundle, scores, extras, userId);
     return view.kind === 'table' ? resultHeroFor({ bundle, result: view.result, userId }) : null;
   }, [bundle, groupCard, scores, extras, userId]);
   const hasHero = heroModel !== null;
@@ -667,7 +677,11 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
       >
         {miniCup ? (
           // Spillnavnet står i toppen (tegningen «Stillingen»).
-          <Text accessibilityRole="header" style={[styles.cupTitle, { color: colors.text }]}>
+          <Text
+            accessibilityRole="header"
+            maxFontSizeMultiplier={RESULT_TEXT_CAP}
+            style={[styles.cupTitle, { color: colors.text }]}
+          >
             {bundle.game.status === 'finished' ? RESULT_CARD_TEXT.finalResult : MINI_CUP_TEXT.boardTitle}
           </Text>
         ) : (
@@ -762,7 +776,7 @@ export function LeaderboardBody({
   const nameOf = nameLookup(bundle.players);
   const shortNameOf = shortNameLookup(bundle.players);
 
-  const view = boardView(bundle, scores, extras);
+  const view = boardView(bundle, scores, extras, userId);
 
   // `gateMessage` er det ene hjemmet for ordlyden, delt med føring-CTA-en.
   if (view.kind === 'gated') {
@@ -816,8 +830,8 @@ export function LeaderboardBody({
     return (
       <CalmNote
         text={
-          view.problem === 'unknown-setup' && game.status === 'active'
-            ? `${PROBLEM_MESSAGES[view.problem]} ${MINI_CUP_TEXT.unknownSetupBody}`
+          view.problem === 'unknown-setup'
+            ? [PROBLEM_MESSAGES[view.problem], unknownSetupLine(bundle, userId).sub].filter(Boolean).join(' ')
             : PROBLEM_MESSAGES[view.problem]
         }
         testID={PROBLEM_TEST_IDS[view.problem]}
@@ -897,6 +911,7 @@ export function LeaderboardBody({
         patsomeBoard={patsomeBoard}
         resultInSentence={resultHero?.hero.resultInSentence ?? false}
         viewerUserId={userId}
+        anyStrokes={hasAnyStroke(scores)}
         shortNameOf={shortNameOf}
         onOpenCard={openCard}
         cardOwnerOf={(ids) => cardOwner(bundle, ids)}

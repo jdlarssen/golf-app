@@ -6,6 +6,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import {
   miniCupBoard,
   miniCupResultSections,
+  spokenText,
   type MiniCupMatchRow,
   type MiniCupSection,
   type MiniCupTextOptions,
@@ -17,7 +18,7 @@ import { openRoundCardLabel } from '../../lib/roundCardCopy';
 import { useStackedText } from '../../lib/useStackedText';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
 import { CardRow } from './CardRow';
-import { RESULT_TEXT_CAP } from './resultTextCap';
+import { RESULT_BOX_TEXT_CAP, RESULT_TEXT_CAP } from './resultTextCap';
 
 /** Plasskolonnen i tegningen, med 6 pt til navnet. */
 const PLACE_W = 40;
@@ -25,14 +26,25 @@ const PLACE_W = 40;
 const NO_PLACE = '–';
 
 /** Stillingen mens runden går. Overskriften «Stillingen» står på skjermen. */
-export function MiniCupLive({ result, text }: { result: MiniCupResult; text: MiniCupTextOptions }) {
+export function MiniCupLive({
+  result,
+  text,
+  anyStrokes,
+}: {
+  result: MiniCupResult;
+  text: MiniCupTextOptions;
+  /** Om noen har ført et slag, på et hvilket som helst hull. */
+  anyStrokes: boolean;
+}) {
   const { colors } = useTheme();
-  const board = miniCupBoard(result, text);
+  const board = miniCupBoard(result, { ...text, anyStrokes });
   return (
     <View testID="mini-cup-board">
-      <Text style={[styles.after, { color: colors.muted }]} testID="mini-cup-after">
-        {board.after}
-      </Text>
+      {board.after ? (
+        <Text style={[styles.after, { color: colors.muted }]} testID="mini-cup-after">
+          {board.after}
+        </Text>
+      ) : null}
       <Sections sections={board.sections} />
     </View>
   );
@@ -64,7 +76,7 @@ export function MiniCupFinished({
         testID="leaderboard-table"
       >
         <View style={styles.row} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[head, styles.headPlace]}>
+          <Text maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP} style={[head, styles.headPlace]}>
             {MINI_CUP_TEXT.place}
           </Text>
           <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[head, styles.headPlayer]}>
@@ -100,6 +112,7 @@ function PlaceRow({
   onOpenCard?: (userId: string) => void;
 }) {
   const { colors } = useTheme();
+  const stacked = useStackedText();
   const winner = player.rank === 1;
   const cell = [
     styles.cell,
@@ -128,10 +141,12 @@ function PlaceRow({
         </Text>
       </View>
       <View style={[cell, styles.nameCell]}>
-        <Text style={[winner ? styles.winnerName : styles.name, styles.shrink, ink]} numberOfLines={1}>
+        <Text style={[winner ? styles.winnerName : styles.name, styles.shrink, ink]} numberOfLines={winner && stacked ? 2 : 1}>
           {name}
         </Text>
-        {you ? <Text style={[styles.you, { color: colors.primary }]}>{MINI_CUP_TEXT.you}</Text> : null}
+        {you ? (
+          <Text style={[styles.you, winner && styles.youWinner, { color: colors.primary }]}>{MINI_CUP_TEXT.you}</Text>
+        ) : null}
       </View>
     </CardRow>
   );
@@ -141,7 +156,11 @@ function Sections({ sections }: { sections: MiniCupSection[] }) {
   const { colors } = useTheme();
   return sections.map((section) => (
     <View key={section.id} testID={`mini-cup-section-${section.id}`}>
-      <Text accessibilityRole="header" style={[styles.section, { color: colors.muted }]}>
+      <Text
+        accessibilityRole="header"
+        accessibilityLabel={spokenText(section.title)}
+        style={[styles.section, { color: colors.muted }]}
+      >
         {section.title}
       </Text>
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -217,7 +236,8 @@ const styles = StyleSheet.create({
   nameCell: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 8, paddingHorizontal: 12 },
   place: { ...fraunces(500, 22, 28) },
   name: { ...interLine(15, 20), fontFamily: FONTS.sansSemiBold },
-  winnerName: { ...fraunces(500, 18, 24) },
+  winnerName: { ...fraunces(500, 18, 24, { multiline: true }) },
   you: { ...interLine(13, 20), fontFamily: FONTS.sansSemiBold },
+  youWinner: { fontFamily: FONTS.sans },
   matches: { paddingTop: 4, paddingHorizontal: 16 },
 });

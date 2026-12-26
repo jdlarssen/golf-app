@@ -121,13 +121,9 @@ function cardWords(spec: HeadlineSpec): Word[] {
   }
 }
 
-/** «Marte vant 3&2», eller bare «Marte vant» når regelen ved likt avgjorde (#3199). */
-function matchWonWords({ names, margin }: Extract<HeadlineSpec, { kind: 'matchWon' }>): Word[] {
-  const name = formatNameList(names);
-  return margin === null
-    ? templateWords(RESULT_CARD_TEXT.winnerWonOnTie, { name })
-    : templateWords(RESULT_CARD_TEXT.winnerWon, { name, margin });
-}
+/** «Marte vant 3&2». */
+const matchWonWords = ({ names, margin }: Extract<HeadlineSpec, { kind: 'matchWon' }>): Word[] =>
+  templateWords(RESULT_CARD_TEXT.winnerWon, { name: formatNameList(names), margin });
 
 /** «Selma vant minicupen» (#3199). */
 const cupWonWords = (name: string): Word[] => templateWords(MINI_CUP_TEXT.wonCup, { name });

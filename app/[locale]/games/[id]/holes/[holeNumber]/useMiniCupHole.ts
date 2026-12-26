@@ -25,7 +25,7 @@ export type MiniCupStrokeRow = {
 
 /** What the server sends: everything the engine needs, or that it cannot read the setup. */
 export type MiniCupHoleProps =
-  | { setup: 'unknown' }
+  | { setup: 'unknown'; canEnterStrokes: boolean }
   | {
       setup: 'known';
       config: unknown;
@@ -81,8 +81,9 @@ export function useMiniCupHole(args: {
 
   if (miniCup === null) return null;
   if (miniCup.setup === 'unknown' || result === null) {
+    const canEnter = miniCup.setup === 'unknown' && miniCup.canEnterStrokes;
     return {
-      line: { title: t('unknownSetupWeb'), sub: t('unknownSetupBody'), side: null },
+      line: { title: t('unknownSetupWeb'), sub: canEnter ? t('unknownSetupBody') : null, side: null },
       seatLine: () => null,
       strokes: () => null,
     };

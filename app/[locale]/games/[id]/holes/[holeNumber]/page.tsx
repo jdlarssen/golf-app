@@ -404,6 +404,7 @@ export default async function HolePage({ params }: { params: Params }) {
         miniCup={buildMiniCupHoleProps({
           game,
           allPlayers,
+          me,
           unknownPlayer,
           holes: data.parHoles,
           scores: data.miniCupScores,

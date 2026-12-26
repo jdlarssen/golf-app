@@ -15,7 +15,7 @@ export function MiniCupLine({ line }: { line: MiniCupHoleLine }) {
   return (
     <View
       accessible
-      accessibilityLabel={[line.title, line.sub.replace(/\.$/, ''), line.side?.join(' ')]
+      accessibilityLabel={[line.title, line.sub?.replace(/\.$/, ''), line.side?.join(' ')]
         .filter(Boolean)
         .join('. ')}
       style={[
@@ -29,14 +29,16 @@ export function MiniCupLine({ line }: { line: MiniCupHoleLine }) {
         <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.title, { color: colors.text }]}>
           {line.title}
         </Text>
-        <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.sub, muted]}>
-          {line.sub}
-        </Text>
+        {line.sub ? (
+          <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.sub, muted]}>
+            {line.sub}
+          </Text>
+        ) : null}
       </View>
       {line.side ? (
         <Text
           maxFontSizeMultiplier={HOLE_TEXT_CAP}
-          style={[styles.side, muted, stacked && styles.sideStacked]}
+          style={[styles.side, muted, stacked ? styles.sideStacked : styles.sideBeside]}
           testID="mini-cup-line-side"
         >
           {line.side.join(stacked ? ' ' : '\n')}
@@ -62,4 +64,6 @@ const styles = StyleSheet.create({
   sub: { ...interLine(13, 18, { multiline: true }), fontFamily: FONTS.sans },
   side: { ...interLine(12, 16, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'right' },
   sideStacked: { textAlign: 'left' },
+  // Lange navn brytes her, ikke i tittelen: `flexShrink` alene deler ikke bredden slik.
+  sideBeside: { maxWidth: '45%' },
 });

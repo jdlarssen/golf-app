@@ -80,12 +80,8 @@ function headlineNode(
       return t('tied');
     case 'approved':
       return t('approved');
-    case 'matchWon': {
-      const name = list.format(spec.names);
-      return spec.margin === null
-        ? t('winnerWonOnTie', { name })
-        : t.rich('winnerWon', { name, margin: spec.margin, gold });
-    }
+    case 'matchWon':
+      return t.rich('winnerWon', { name: list.format(spec.names), margin: spec.margin, gold });
     case 'cupWon':
       return tCup.rich('wonCup', { name: spec.name, gold });
     case 'won':
@@ -445,12 +441,12 @@ export async function GET(
   );
 }
 
-/** The medallion's fill: gold for a winner, silver for 2, bronze for 3. */
+/** The medallion's fill: gold for a winner, silver for 2, bronze for 3. A minicup's fourth place gets none. */
 function medallionFill(rank: number, winner: boolean): Record<string, string> {
   if (winner) return { background: CHAMP };
   if (rank === 2) return { backgroundImage: MEDAL_SILVER };
-  if (rank >= 3) return { backgroundImage: MEDAL_BRONZE };
-  // Rank 1 without a winner (a skins round nobody won): a plain disc, no gold.
+  if (rank === 3) return { backgroundImage: MEDAL_BRONZE };
+  // Rank 1 without a winner (a skins round nobody won), or fourth: a plain disc.
   return { background: 'rgba(236,229,210,0.18)' };
 }
 
@@ -485,8 +481,8 @@ function ResultRow({ row, serif }: { row: CardRow; serif: string }) {
               fontFamily: serif,
               fontSize: 36,
               fontWeight: 600,
-              // The plain disc of a skins round nobody won is dark: light digit there.
-              color: row.winner || row.rank >= 2 ? MEDAL_INK : ON_STRONG,
+              // The plain disc is dark: light digit there.
+              color: row.winner || row.rank === 2 || row.rank === 3 ? MEDAL_INK : ON_STRONG,
             }}
           >
             {row.rank}
