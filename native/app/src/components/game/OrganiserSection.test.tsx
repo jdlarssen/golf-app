@@ -279,6 +279,24 @@ describe('OrganiserSection — laget i en bunt (#3174)', () => {
     expect(screen.getByTestId('organiser-cup-roster')).toHaveTextContent('Dette er en cupkamp. Bytt spilleren på cupsiden før runden starter.');
   });
 
+  // Der ingenting starter, er et bytte av spiller heller ikke veien videre.
+  it('en best ball i en avsluttet cup sier bare at cupen er avsluttet', async () => {
+    await show({ tournamentId: 'cup-1', cupStatus: 'finished' });
+    expect(screen.getByTestId('organiser-no-start')).toBeTruthy();
+    expect(screen.queryByTestId('organiser-cup-roster')).toBeNull();
+  });
+
+  // Cupen kan være slettet. Matchen følger fortsatt spillerne i runden sin.
+  it.each([
+    ['en match som leser en runde, uten cup', 'r-1', false],
+    ['en vanlig planlagt runde', null, true],
+  ])('%s: «Fjern» og «Legg til spiller»', async (_what, sourceGameId, open) => {
+    await show({ sourceGameId });
+    await openLine(MATE);
+    expect(screen.queryByTestId(`organiser-remove-${MATE}`) !== null).toBe(open);
+    expect(screen.queryByTestId('organiser-add-toggle') !== null).toBe(open);
+  });
+
   it('en vanlig best ball-runde viser dem', async () => {
     await show({});
     await openLine(MATE);
@@ -431,7 +449,37 @@ describe('OrganiserSection — når et planlagt spill kan startes', () => {
     else expect(screen.queryByTestId('organiser-no-start')).toBeNull();
   });
 
-  it('en match et trekk har avgjort, har ingen startknapp', async () => {
+  // Nina har trukket seg fra en fourball. Om Jon spiller alene, velges i cupen.
+  it.each<[string, Record<string, unknown>, boolean, string | null]>([
+    ['ingen har valgt', {}, false, 'Noen har trukket seg. Velg i cupen om makkeren skal spille alene.'],
+    ['makkeren spiller alene', { withdrawal_play_on: true }, true, null],
+    ['ingen makker er igjen', {}, false, describeStartRefusal({ ok: false, reason: 'decided_by_withdrawal' })],
+  ])('en fourball med et trekk, %s', async (what, config, starts, sentence) => {
+    const base = bundle('scheduled', { tournamentId: 'cup-1', cupStatus: 'active', gameMode: 'fourball_matchplay', modeConfig: { team_size: 2, ...config } });
+    const jonOut = what === 'ingen makker er igjen' ? WITHDREW : null;
+    await render(
+      <OrganiserSection
+        bundle={{
+          ...base,
+          players: [
+            player({ userId: ME, name: 'Meg Selv', teamNumber: 1 }),
+            player({ userId: MATE, name: 'Makker Makkersen', teamNumber: 1 }),
+            player({ userId: 'nina', name: 'Nina Berg', teamNumber: 2, withdrawnAt: WITHDREW }),
+            player({ userId: 'jon', name: 'Jon Lie', teamNumber: 2, withdrawnAt: jonOut }),
+          ],
+        }}
+        userId={ME}
+        onChanged={jest.fn()}
+        onFinish={jest.fn()}
+        onOpenPayments={jest.fn()}
+      />,
+    );
+    expect(screen.queryByTestId('organiser-start') !== null).toBe(starts);
+    if (sentence) expect(screen.getByTestId('organiser-no-start')).toHaveTextContent(sentence);
+    else expect(screen.queryByTestId('organiser-no-start')).toBeNull();
+  });
+
+  it('en match et trekk har avgjort: grunnen står der startknappen sto', async () => {
     const base = bundle('scheduled', { tournamentId: 'cup-1', gameMode: 'singles_matchplay' });
     const [me, mate] = base.players;
     await render(
@@ -444,6 +492,7 @@ describe('OrganiserSection — når et planlagt spill kan startes', () => {
       />,
     );
     expect(screen.queryByTestId('organiser-start')).toBeNull();
+    expect(screen.getByTestId('organiser-no-start')).toHaveTextContent(describeStartRefusal({ ok: false, reason: 'decided_by_withdrawal' }));
   });
 });
 

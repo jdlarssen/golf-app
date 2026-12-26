@@ -38,6 +38,7 @@ import { StartScheduledGameButton } from './StartScheduledGameButton';
 import FinishPage from './avslutt/page';
 import FinishAnywayPage from './avslutt-likevel/page';
 import DeletePage from './slett/page';
+import StartlistaPage from './startlista/page';
 import OrganiserFinishPage from '@/app/[locale]/games/[id]/avslutt/page';
 import OrganiserDeletePage from '@/app/[locale]/games/[id]/slett/page';
 
@@ -243,13 +244,63 @@ describe('the pages of a match that reads another round', () => {
     expect(mock.__fromCalls.find((c) => c.method === 'select')!.args[0]).toContain('tournament:tournaments(status)');
   });
 
+  /** Nina withdrew before the start, so the best ball is decided. */
+  const HOST = {
+    game_mode: 'best_ball', mode_config: { team_size: 2 }, is_round_card: false, tournament_id: 'cup-1', scheduled_tee_off_at: null,
+    game_players: [{ user_id: 'kari', team_number: 1, withdrawn_at: null }, { user_id: 'nina', team_number: 2, withdrawn_at: '2026-12-20T10:00:00Z' }],
+  };
+
+  // Nina withdrew from the four-ball, and Per has not chosen whether Jon plays alone.
+  it('a match that waits for a choice about the partner is not called decided', async () => {
+    startBlock.current = { reason: 'decided_by_withdrawal' };
+    const row = (user_id: string, team_number: number, withdrawn_at: string | null = null) => ({ user_id, team_number, withdrawn_at });
+    const game = {
+      id: 'g1', name: 'Fourball', status: 'scheduled', created_at: '2026-12-25T10:00:00Z', source_game_id: null, is_round_card: false, tournament_id: 'cup-1',
+      game_mode: 'fourball_matchplay', mode_config: { kind: 'fourball_matchplay', team_size: 2 }, registration_mode: 'invite_only',
+      hole_from: 1, hole_to: 18, course_id: 'c1', courses: null, tee_boxes: null, prizes: [], tournaments: { status: 'active' },
+      game_players: [row('per', 1), row('ola', 1), row('nina', 2, '2026-12-20T10:00:00Z'), row('jon', 2)],
+    };
+    client.current = createAdminClientMock({ tokens: {}, respond: (op) => ({ data: op.table === 'games' && op.single ? game : op.single ? null : [] }) }).client;
+    const page = await DeskPage({ params: Promise.resolve({ id: 'g1' }), searchParams: Promise.resolve({}) } as never);
+    const sections = elements(page).find((el) => typeof el.type === 'function' && el.type.name === 'PlayersSections');
+    const body = elements(await (sections?.type as (props: unknown) => Promise<ReactNode>)(sections?.props));
+    startBlock.current = null;
+    expect(body.find((el) => el.type === ScheduledEditActions)?.props).toMatchObject({ blockReason: 'play_on_pending' });
+    expect(body.some((el) => el.type === StartScheduledGameButton)).toBe(false);
+  });
+
+  // Five players in a stroke-play game are split into flights here. On a cup
+  // round the cup does that, and every move on this page would be refused.
+  it.each([
+    ['a scorecard', { is_round_card: true, tournament_id: 'cup-1' }, '/games/g1/spillere'],
+    ['an ordinary round', {}, null],
+  ])('the start list of %s with five players', async (_what, links, landsOn) => {
+    const game = {
+      id: 'g1', name: 'Dag 1', status: 'scheduled', game_mode: 'solo_strokeplay', mode_config: { team_size: 1 }, scheduled_tee_off_at: null, timezone: 'Europe/Oslo',
+      tee_interval_minutes: null, tournament_id: null, league_round_id: null, source_game_id: null, is_round_card: false, courses: null, ...links,
+    };
+    const roster = ['a', 'b', 'c', 'd', 'e'].map((user_id) => ({ user_id, flight_number: null, withdrawn_at: null, accepted_at: null, users: { name: user_id, nickname: null, hcp_index: 10 } }));
+    const mock = buildSupabaseMock([], {}, { byTable: { games: [{ data: game, error: null }], game_players: [{ data: roster, error: null }] } });
+    client.current = mock;
+    const run = StartlistaPage({ params: Promise.resolve({ id: 'g1' }), searchParams: Promise.resolve({}) });
+    if (landsOn) {
+      await expect(run).rejects.toBeInstanceOf(RedirectError);
+      expect(redirectMock).toHaveBeenLastCalledWith(landsOn);
+    } else {
+      expect(await run).toBeTruthy();
+    }
+    expect(mock.__fromCalls.find((c) => c.method === 'select')?.args[0]).toContain('is_round_card');
+  });
+
   // What the page hands on: the start card with its link, the edit card, and no
   // flights of its own on a round that matches read.
   it.each([
-    ['a round that matches read', { source_game_id: null }, [{ id: 'm1' }], { hasMatches: true, leftBehind: false }],
-    ['a match its round started without', { source_game_id: 'host-1' }, [], { leftBehind: true }],
-    ['an ordinary game', { source_game_id: null, tournament_id: null }, [], { hasMatches: false, leftBehind: false }],
-  ])('%s, with a player outside the matches', async (_what, links, matches, handed) => {
+    ['a round that matches read', { source_game_id: null }, [{ id: 'm1' }], 'active', { hasMatches: true, leftBehind: false, roundDecided: false }],
+    ['a match its round started without', { source_game_id: 'host-1' }, [], 'active', { leftBehind: true, roundDecided: false }],
+    ['a match its finished round was played without', { source_game_id: 'host-1' }, [], 'finished', { leftBehind: true, roundDecided: false }],
+    ['a match whose round a withdrawal decided', { source_game_id: 'host-1' }, [], 'scheduled', { leftBehind: false, roundDecided: true }],
+    ['an ordinary game', { source_game_id: null, tournament_id: null }, [], 'active', { hasMatches: false, leftBehind: false, roundDecided: false }],
+  ])('%s, with a player outside the matches', async (_what, links, matches, round, handed) => {
     startBlock.current = { reason: 'player_outside_matches' };
     const game = {
       id: 'g1', name: 'Dag 1', status: 'scheduled', created_at: '2026-12-25T10:00:00Z', is_round_card: false, tournament_id: 'cup-1',
@@ -267,7 +318,7 @@ describe('the pages of a match that reads another round', () => {
         if (op.table === 'game_players') return { data: players };
         if (op.table !== 'games') return { data: op.single ? null : [] };
         if (op.filters.some((f) => f.column === 'source_game_id')) return { data: matches };
-        return { data: op.filters.some((f) => f.value === 'host-1') ? { status: 'active' } : { ...game, game_players: players } };
+        return { data: op.filters.some((f) => f.value === 'host-1') ? { ...HOST, status: round } : { ...game, game_players: players } };
       },
     }).client;
     const page = await DeskPage({ params: Promise.resolve({ id: 'g1' }), searchParams: Promise.resolve({}) } as never);

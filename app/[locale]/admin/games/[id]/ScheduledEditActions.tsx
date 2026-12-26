@@ -1,6 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { SmartLink } from '@/components/ui/SmartLink';
-import { bundleLock, type BundleLinks } from '@/lib/games/roundBundle';
+import { bundleLock, type BundleLinks, type ScheduledDoors } from '@/lib/games/roundBundle';
 import type { StartBlockReason } from '@/lib/games/startBlockReasons';
 
 /** The «Rediger» card of a scheduled game: what can be changed, and where. */
@@ -10,6 +10,7 @@ export async function ScheduledEditActions({
   startsByItself,
   blockReason,
   leftBehind,
+  roundDecided,
   hasMatches,
   errorCode,
   canSetTime,
@@ -18,10 +19,12 @@ export async function ScheduledEditActions({
   game: BundleLinks & { scheduled_tee_off_at: string | null };
   /** The round has a tee-off and nothing in the way of the automatic start. */
   startsByItself: boolean;
-  /** Why it would not start now (`readStartBlock`). */
-  blockReason: StartBlockReason | undefined;
+  /** Why it would not start now (`scheduledDoors`, then `readStartBlock`). */
+  blockReason: StartBlockReason | ScheduledDoors['closed'] | undefined;
   /** A match whose round started without it. */
   leftBehind: boolean;
+  /** A match started on its own, because a withdrawal decided its round. */
+  roundDecided: boolean;
   /** Other matches read this round. */
   hasMatches: boolean;
   /** The refusal the banner on top explains, if any. */
@@ -38,13 +41,15 @@ export async function ScheduledEditActions({
   const sentence =
     blockReason === 'cup_finished'
       ? 'finished_cup_time'
-      : blockReason === 'decided_by_withdrawal'
+      : blockReason === 'decided_by_withdrawal' || blockReason === 'play_on_pending'
         ? blockReason
         : leftBehind
           ? blockReason
             ? 'match_left_behind_blocked'
             : 'match_left_behind'
-          : (lock ?? (hasMatches ? 'bundle_host_locked' : null));
+          : roundDecided
+            ? 'match_round_decided'
+            : (lock ?? (hasMatches ? 'bundle_host_locked' : null));
   return (
     <>
       {(!sentence || sentence !== errorCode) && (
