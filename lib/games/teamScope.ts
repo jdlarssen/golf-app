@@ -108,11 +108,18 @@ export function playsWithoutTeam(game: {
 /**
  * Whether `flight_number` is a group on the course, so a screen can call it a
  * flight (#3199). Elsewhere the column copies the rotation slot, the side or the
- * team, to satisfy the CHECK that a team has a flight. A cup's round card has
- * the flights of the cup round.
+ * team, to satisfy the CHECK that a team has a flight. Every card and match of a
+ * cup stores flight 1, whatever group it plays in (`insertCupMatches`).
+ *
+ * Three older places ask which number a start time follows, and answer with
+ * `flightIsFreeGrouping`, plus best ball: `startGroupFor` (flightTeeTimes.ts),
+ * the ticket on the game page, and `gameTicket.ts` in the app. They count Round
+ * Robin in, where the four go out as one group, and do not look at the cup.
  */
-export function flightIsGroup(game: Parameters<typeof playsWithoutTeam>[0]): boolean {
-  if (game.is_round_card) return true;
+export function flightIsGroup(
+  game: Parameters<typeof playsWithoutTeam>[0] & { tournament_id: string | null },
+): boolean {
+  if (game.tournament_id !== null || game.is_round_card) return false;
   if (isMatchplayMode(game.game_mode) || rotationSlotRange(game.game_mode)) return false;
   return playsWithoutTeam(game) || !flightFollowsTeam(game.game_mode);
 }
