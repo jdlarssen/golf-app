@@ -5,7 +5,6 @@
 // Alt kommer fra `GET /api/cup/[id]/manage`, og skjermen regner ingenting selv.
 // Trekk, angring og bytte har egne skjermer med konsekvensene før du trykker. Alt
 // krever nett: uten nett står det skjermen alt har hentet, uten lenkene.
-import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
@@ -20,6 +19,7 @@ import { fetchCupManage, setCupPlayOn } from '../data/cupManage';
 import { openOrReturn } from '../lib/backTo';
 import { CUP_TEXT } from '../lib/cupCopy';
 import { useLatestLoad } from '../lib/useLatestLoad';
+import { useOnReturn } from '../lib/useOnReturn';
 import {
   FINISH_TEXT,
   MANAGE_APP_TEXT,
@@ -79,11 +79,7 @@ function CupManageRoom({ route, navigation }: ScreenProps<'CupManage'>) {
     setPulling(false);
   }, [cupId, latest]);
 
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
-  );
+  useOnReturn(load);
 
   const choose = async (gameId: string, playOn: boolean) => {
     if (sending.current) return;
