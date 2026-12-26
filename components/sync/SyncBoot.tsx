@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { guardThenStart } from './guardThenStart';
+import { NOTICE_TONE } from './noticeTone';
 
 /**
  * Starts the offline-sync engine (online/focus listeners + 30s interval +
@@ -46,7 +47,7 @@ export function SyncBoot() {
     >
       <div
         data-testid="owner-wipe-failed"
-        className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2 shadow-sm bg-danger/[0.08] border-danger/30 text-danger"
+        className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 shadow-sm ${NOTICE_TONE.danger}`}
       >
         <p className="min-w-0 text-sm font-medium leading-tight">
           {t('ownerWipeFailed')}

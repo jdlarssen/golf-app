@@ -35,7 +35,10 @@ describe('SyncBoot', () => {
     guardMock.mockRejectedValueOnce(new OwnerWipeFailedError('wipe'));
     render(<SyncBoot />);
 
-    expect(await screen.findByTestId('owner-wipe-failed')).toBeInTheDocument();
+    const notice = await screen.findByTestId('owner-wipe-failed');
+    // It follows the page when it scrolls: nothing may show through.
+    expect(notice.className).toMatch(/\bbg-/);
+    expect(notice.className).not.toMatch(/\bbg-[\w-]+\/|transparent/);
     expect(startSyncListener).not.toHaveBeenCalled();
 
     // Andre forsøk feiler også: varselet står, motoren er fortsatt av.
