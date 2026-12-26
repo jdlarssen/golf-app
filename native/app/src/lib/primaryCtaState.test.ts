@@ -4,7 +4,7 @@ import { nextUnfilledHole } from './primaryCtaState';
 
 describe('nextUnfilledHole', () => {
   it('en tom hullliste gir hull 1, aldri undefined', () => {
-    expect(nextUnfilledHole([], [])).toBe(1);
+    expect(nextUnfilledHole([], []).nextHole).toBe(1);
   });
 
   it.each<[string, number[], number]>([
@@ -13,7 +13,7 @@ describe('nextUnfilledHole', () => {
     ['finner hullet som ble hoppet over', [1, 2, 4, 5], 3],
     ['full runde faller tilbake til hull 1', Array.from({ length: 18 }, (_, i) => i + 1), 1],
   ])('%s', (_label: string, filled: number[], expected: number) => {
-    expect(nextUnfilledHole(filled)).toBe(expected);
+    expect(nextUnfilledHole(filled).nextHole).toBe(expected);
   });
 
   // #2752: andre halvdel av en delt cup-dag eier hull 10–18.
@@ -23,16 +23,16 @@ describe('nextUnfilledHole', () => {
     ['finner neste i halvdelen', [10, 11], 12],
     ['full andre halvdel faller tilbake til hull 10', BACK_NINE, 10],
   ])('%s', (_label: string, filled: number[], expected: number) => {
-    expect(nextUnfilledHole(filled, BACK_NINE)).toBe(expected);
+    expect(nextUnfilledHole(filled, BACK_NINE).nextHole).toBe(expected);
   });
 
   // Shotgun: flighten startet på hull 10 og har spilt 10–14. Knappen peker på
   // 15, ikke på hull 1 (samme regel som nettsiden).
   it('shotgun følger flightens egen start', () => {
     const ALL = Array.from({ length: 18 }, (_, i) => i + 1);
-    expect(nextUnfilledHole([10, 11, 12, 13, 14], ALL, 'shotgun')).toBe(15);
-    expect(nextUnfilledHole([10, 11, 12, 13, 14], ALL, 'first_tee')).toBe(1);
+    expect(nextUnfilledHole([10, 11, 12, 13, 14], ALL, 'shotgun').nextHole).toBe(15);
+    expect(nextUnfilledHole([10, 11, 12, 13, 14], ALL, 'first_tee').nextHole).toBe(1);
     // Rundt hjørnet: 15–18 og 1 → neste er 2.
-    expect(nextUnfilledHole([15, 16, 17, 18, 1], ALL, 'shotgun')).toBe(2);
+    expect(nextUnfilledHole([15, 16, 17, 18, 1], ALL, 'shotgun').nextHole).toBe(2);
   });
 });

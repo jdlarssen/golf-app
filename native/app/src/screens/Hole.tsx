@@ -662,6 +662,9 @@ function HoleView({
   // lagets stempel som gjelder: leverer én makker, er kortet frosset for alle.
   const mySubmittedAt = collapsed && !scribe ? (myCard?.submittedAt ?? null) : me.submitted_at;
   const locked = bundle.game.status !== 'active' || mySubmittedAt != null;
+  // #3174: leverer hver spiller sitt eget kort, låser makkerens levering bare
+  // slagene. Veien til levering følger mitt eget kort.
+  const canDeliver = !locked || (bundle.game.status === 'active' && !deliveryCoversWholeTeam(mode) && me.submitted_at == null);
   // Badgen hentes fra motoren, og bare når vi faktisk skal tegne lagrader.
   // Wolf og BBB kollapser aldri (`modeCollapsesToTeamCard` dekker
   // scramble-familien, alternate shot og patsome fra hull 7), så dette
@@ -1309,10 +1312,10 @@ function HoleView({
           />
         ) : null}
 
-        {/* #1954 Del B: et låst hull har ingenting å levere. Nettsiden sender et
+        {/* #1954 Del B: et levert kort har ingenting mer å levere. Nettsiden sender et
             ferdig spill og et levert kort til spillsiden; her står forklaringen
             over («Føringen er låst»), uten knappen. */}
-        {!locked && (holeNumber === lastOwnHole || allHolesFilled) ? (
+        {canDeliver && (holeNumber === lastOwnHole || allHolesFilled) ? (
           bridge ? (
             <Tap
               style={ui.button}
