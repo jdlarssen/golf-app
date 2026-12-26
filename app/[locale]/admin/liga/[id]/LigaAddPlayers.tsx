@@ -39,7 +39,11 @@ export function LigaAddPlayers({ leagueId, players, participantIds, isClubLeague
   const [state, formAction] = useActionState(
     async (_prev: LeagueActionError, formData: FormData): Promise<LeagueActionError> => {
       const result = await addLeaguePlayers(formData);
-      if (!result.error) setSelectedIds(new Set());
+      if (!result.error) {
+        // One ticked while these were sent stays.
+        const sent = new Set<string>(JSON.parse(String(formData.get('player_ids'))));
+        setSelectedIds((prev) => new Set([...prev].filter((id) => !sent.has(id))));
+      }
       return result;
     },
     INITIAL,

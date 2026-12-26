@@ -48,6 +48,15 @@ describe('LigaAddPlayers', () => {
     expect(submit().disabled).toBe(true);
   });
 
+  it('a player ticked while the others are sent stays ticked', async () => {
+    let answer = (_: { error: string }) => {};
+    addLeaguePlayers.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await addOla();
+    fireEvent.click(box(/Nina/));
+    await act(async () => answer({ error: '' }));
+    expect([box(/Ola/).checked, box(/Nina/).checked]).toEqual([false, true]);
+  });
+
   it('the choice stands when the server refuses', async () => {
     addLeaguePlayers.mockResolvedValue({ error: 'players_failed' });
     await addOla();
