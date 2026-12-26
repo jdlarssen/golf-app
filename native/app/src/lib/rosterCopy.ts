@@ -88,6 +88,9 @@ export const WITHDRAW_SELF = {
   withdrawnByOrganiser: 'Arrangøren har trukket deg fra dette spillet. Er det feil, si fra til arrangøren.',
 } as const;
 
+/** Ruta svarer det samme i en ferdig runde, så setningen er sann for begge. */
+export const GAME_LOCKED = 'Spillet er i gang eller ferdig. Du kan ikke endre spillerne nå.';
+
 /**
  * En vanlig spiller trekker seg fra spillets side (#1954 A1).
  *
@@ -306,7 +309,7 @@ export function describeInviteFailure(reason: InviteFailure): string {
     // Runden rakk å bli startet mellom tegningen og trykket. Kortet vises bare
     // før start, så dette er et kappløp, ikke en vanlig vei.
     case 'game_locked':
-      return 'Runden er i gang. Nå kan du ikke invitere flere.';
+      return GAME_LOCKED;
     case 'cup_roster_locked':
       return describeRosterFailure('cup-roster-locked');
     case 'game_full':
@@ -320,6 +323,17 @@ export function describeInviteFailure(reason: InviteFailure): string {
       return 'Fikk ikke sendt invitasjonen. Prøv igjen.';
   }
 }
+
+/**
+ * Rundens status når et avslag gjelder den (#3199). Setningen skal bort når runden
+ * har fått en annen status (`useNotice`).
+ */
+export const ROSTER_FAILURE_STATUS: Partial<Record<RosterActionFailure, readonly string[]>> = {
+  'roster-locked': ['active'],
+  'game-locked': ['active'],
+  'game-finished': ['finished'],
+  'not-active': ['draft', 'scheduled', 'finished'],
+};
 
 /**
  * Roster-skrivingene: legg til, fjern, lag, flight, trekk og angre.
