@@ -209,6 +209,7 @@ export function mixedRoundSeatLine(
 /**
  * Said under the rows when somebody has a score and the player's own match still
  * lacks one. In best ball one score per team is enough, so it is not said there.
+ * Nor when only withdrawn players lack one: nobody can enter it.
  */
 export function mixedRoundMissingScoreHint(
   result: MixedRoundResult,
@@ -216,7 +217,10 @@ export function mixedRoundMissingScoreHint(
 ): string | null {
   const place = placeOnHole(result, opts.holeNumber, opts.userId);
   if (!place || place.part.game === 'best_ball' || place.match.contest.status !== 'open') return null;
-  return place.match.sides.flat().some(opts.hasScore)
+  const inMatch = place.match.sides.flat();
+  const isOut = outOfHole(result, opts);
+  const canStillCount = inMatch.some((id) => !opts.hasScore(id) && !isOut(id));
+  return canStillCount && inMatch.some(opts.hasScore)
     ? opts.t('needsAllScores', { game: place.part.game })
     : null;
 }
