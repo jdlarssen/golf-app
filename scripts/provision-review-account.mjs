@@ -51,7 +51,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
-import { cleanupLines, deleteOwned, loadCleanup, ok, turnOffRareShots } from './review-account-cleanup.mjs';
+import { cleanupLines, deleteOwned, isUnclaimedGuest, loadCleanup, NO_ACCOUNT, ok, turnOffRareShots } from './review-account-cleanup.mjs';
 
 const PROD_ENV = '.env.local';
 const STAGING_ENV = '.env.staging.local';
@@ -691,18 +691,17 @@ async function main() {
 
   // ------- 0. det kontrolløren har laget selv (#3041), lest før første skriv
   let reviewUserId = await findAuthUserId(db, email);
-  const cleanup = reviewUserId
-    ? await loadCleanup(db, {
-        reviewUserId,
-        demoPlayerId: await findAuthUserId(db, store.demoPlayerEmail),
-        organizerId: organizer.id,
-        demoNames: [store.demoGameName, store.scrambleGameName, store.leagueName],
-      })
-    : null;
-  for (const line of cleanup ? cleanupLines(cleanup) : ['Kontoen finnes ikke ennå.']) console.log(`0. ${line}`);
+  const cleanup = await loadCleanup(db, {
+    reviewUserId: reviewUserId ?? NO_ACCOUNT,
+    demoPlayerId: await findAuthUserId(db, store.demoPlayerEmail),
+    organizerId: organizer.id,
+    demoNames: [store.demoGameName, store.scrambleGameName, store.leagueName],
+  });
+  if (!reviewUserId) console.log('0. Kontoen finnes ikke ennå.');
+  for (const line of cleanupLines(cleanup)) console.log(`0. ${line}`);
   if (showOnly) return;
-  if (cleanup?.plan.stops.length) throw new Error('Stoppet før noe ble skrevet. Se «Står det STOPP?» i docs/native/app-store-review-konto.md.');
-  if (cleanup) {
+  if (cleanup.plan.stops.length) throw new Error('Stoppet før noe ble skrevet. Se «Står det STOPP?» i docs/native/app-store-review-konto.md.');
+  if (reviewUserId) {
     await deleteOwned(db, cleanup.plan, reviewUserId);
     console.log('0. Det kontrolløren laget selv, er slettet.');
   }
@@ -964,9 +963,10 @@ async function main() {
     if (rosterIds.length > 0) {
       const users = ok(
         'les roster-profiler',
-        await db.from('users').select('id, name').in('id', rosterIds),
+        await db.from('users').select('id, name, is_guest, email').in('id', rosterIds),
       );
-      for (const u of users) rosterNames.set(u.name, u.id);
+      // En gjest som har fått resultatet på sin egen adresse, er ikke demo-gjesten lenger.
+      for (const u of users.filter(isUnclaimedGuest)) rosterNames.set(u.name, u.id);
     }
 
     // Rydd alt som ikke er review-kontoen eller en av de tre gjestene. Har en
