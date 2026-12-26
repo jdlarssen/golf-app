@@ -128,7 +128,8 @@ export function isBlockingLock(
  * drain has finished since the screen got focus (before that, the screens use
  * `isBlockingItem`: every item had one more try first).
  *
- * The delivery locks my card and the cards in `deliveredUserIds` (`alsoFor`).
+ * The delivery locks my card and the cards in `deliveredUserIds` (`alsoFor`), and
+ * the holes my team shares: `player:hole` for a teammate's row (#3174).
  * An item for one of them blocks as in `isBlockingItem`, refused or not: the
  * server takes a card with holes missing (#1793), so a refused correction on
  * a card that is delivered must never drop out silently. A tee shot blocks for
@@ -149,7 +150,9 @@ export function isBlockingDelivery(
   return (
     isBlockingItem(item, blockingGameIds) &&
     ('teeShotId' in item ||
-      deliveredUserIds.some((userId) => belongsToPlayer(item, blockingGameIds, userId)) ||
+      deliveredUserIds.some((card) =>
+        blockingGameIds.some((gameId) => `${item.scoreId}:`.startsWith(`${gameId}:${card}:`)),
+      ) ||
       canStillReachServer(item))
   );
 }
