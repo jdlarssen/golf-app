@@ -260,7 +260,8 @@ export type GameValidationErrorCode =
   | 'team_name_too_long'
   // #3199: a minicup sent with hidden standings. The players need to know who
   // plays the final when they stand on hole 10.
-  | 'mini_cup_hidden_standings';
+  | 'mini_cup_hidden_standings'
+  | 'mini_cup_shotgun';
 
 export type ParsedPayload = {
   name: string;
@@ -2460,6 +2461,10 @@ function validateMiniCup(
   }
   if (String(formData.get('score_visibility') ?? '').trim() === 'reveal') {
     return { ok: false, errorCode: 'mini_cup_hidden_standings' };
+  }
+  // The semifinals are holes 1–9, and they decide who meets on hole 10.
+  if (parseStartType(formData.get('start_type')) === 'shotgun') {
+    return { ok: false, errorCode: 'mini_cup_shotgun' };
   }
 
   const playersResult = parseSoloPlayers(formData, FIXED_COUNT_SLOTS);

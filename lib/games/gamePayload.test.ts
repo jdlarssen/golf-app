@@ -5415,6 +5415,12 @@ describe('buildGameInsertPayload — mini_cup (#3199)', () => {
     expect(open.errorCode).toBeUndefined();
   });
 
+  it.each(['draft', 'publish'] as const)('shotgun-start blir avvist (%s)', (mode) => {
+    const start = (start_type: string) => buildGameInsertPayload(miniCupFd(4, { start_type }), mode).errorCode;
+    expect(start('shotgun')).toBe('mini_cup_shotgun');
+    expect(start('first_tee')).toBeUndefined();
+  });
+
   it('et utkast med to spillere går, og de får plass 1 og 2', () => {
     const result = buildGameInsertPayload(miniCupFd(2), 'draft');
     expect(result.errorCode).toBeUndefined();
