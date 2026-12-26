@@ -55,7 +55,7 @@ export type ScoreRow = {
 /** A hole with strokes, and when the phone entered it. */
 type EnteredRow = { hole_number: number; user_id: string; client_updated_at: string };
 
-export type MiniCupScoreRow = {
+export type RoundScoreRow = {
   user_id: string;
   hole_number: number;
   strokes: number | null;
@@ -68,7 +68,8 @@ export type HoleFetchModes = {
   isSkins: boolean;
   isBBB: boolean;
   isPatsome: boolean;
-  isMiniCup: boolean;
+  /** #3199, #3209: the line under the hole number is computed from the whole round. */
+  needsAllScores: boolean;
 };
 
 /** The cup's side awards (CTP, LD, GIR holes), or `ok: false` when the read failed. */
@@ -179,7 +180,7 @@ export async function fetchHolePageData(args: {
     modes,
     canReportSideClaims,
   } = args;
-  const { isWolf, isSkins, isBBB, isPatsome, isMiniCup } = modes;
+  const { isWolf, isSkins, isBBB, isPatsome, needsAllScores } = modes;
   const sideReads = planSideContestReads(game, holeNumber, canReportSideClaims);
   // #3174: whose strokes `holeOneIsNext` asks about. A large game without flights is several groups.
   const oneGroup = isWolf || playerIds.length <= MAX_FLIGHT_SIZE;
@@ -211,7 +212,7 @@ export async function fetchHolePageData(args: {
     cupAwardsRes,
     holeClaimsRes,
     parHolesRes,
-    miniCupScoresRes,
+    allScoresRes,
   ] = await Promise.all([
       game.course_id
         ? supabase.from('courses').select('name').eq('id', game.course_id).maybeSingle<{ name: string }>()
@@ -347,9 +348,9 @@ export async function fetchHolePageData(args: {
         : Promise.resolve(null),
       // #2941: a new match with the par rule sums every hole's par per tee
       // for the extra strokes, as the engine does; this hole alone is not
-      // enough. #3199: a minicup's matches need every hole too. Any other game
+      // enough. #3199, #3209: a minicup and Byttelag need every hole too. Any other game
       // skips the read.
-      (usesParDifference(game.mode_config) || isMiniCup) && game.course_id
+      (usesParDifference(game.mode_config) || needsAllScores) && game.course_id
         ? supabase
             .from('course_holes')
             .select(COURSE_HOLES_SELECT)
@@ -357,7 +358,8 @@ export async function fetchHolePageData(args: {
             .returns<HoleRow[]>()
         : Promise.resolve({ data: [] as HoleRow[], error: null }),
       // #3199: who meets whom on holes 10–18 follows from the strokes on 1–9.
-      isMiniCup
+      // #3209: what a hole of Byttelag gives follows from the ones before it.
+      needsAllScores
         ? selectAllRowsResult(
             (from, to) =>
               supabase
@@ -366,10 +368,10 @@ export async function fetchHolePageData(args: {
                 .eq('game_id', gameId)
                 .order('id')
                 .range(from, to)
-                .returns<MiniCupScoreRow[]>(),
-            'holePageData mini_cup scores',
+                .returns<RoundScoreRow[]>(),
+            'holePageData all scores',
           )
-        : Promise.resolve({ data: [] as MiniCupScoreRow[], error: null }),
+        : Promise.resolve({ data: [] as RoundScoreRow[], error: null }),
     ]);
   const courseName = courseNameRes.data?.name ?? null;
 
@@ -379,8 +381,8 @@ export async function fetchHolePageData(args: {
   // #2941: without every hole the cards would give a new mixed match no par
   // strokes while the board gives them — fail like the hole row.
   if (parHolesRes.error) throw parHolesRes.error;
-  // #3199: without the strokes the page would name the wrong match.
-  if (miniCupScoresRes.error) throw miniCupScoresRes.error;
+  // #3199: without the strokes the page would name the wrong match, or the wrong points.
+  if (allScoresRes.error) throw allScoresRes.error;
 
   return {
     courseName,
@@ -398,10 +400,10 @@ export async function fetchHolePageData(args: {
     siblingTeamRes,
     cupAwardsRes,
     holeClaimsRes,
-    /** #2941, #3199: every hole of the course for a match with the par rule and a minicup, else `[]`. */
+    /** #2941, #3199: every hole of the course for a match with the par rule a minicup and Byttelag, else `[]`. */
     parHoles: parHolesRes.data ?? [],
-    /** #3199: every stroke in a minicup, else `[]`. */
-    miniCupScores: miniCupScoresRes.data ?? [],
+    /** #3199: every stroke in a minicup and in Byttelag, else `[]`. */
+    allScores: allScoresRes.data ?? [],
   };
 }
 

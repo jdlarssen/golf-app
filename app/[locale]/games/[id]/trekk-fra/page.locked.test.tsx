@@ -30,7 +30,8 @@ vi.mock('@/components/sync/QueueGatedSubmitButton', () => ({
 
 let serverMock: ReturnType<typeof buildSupabaseMock>;
 vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => serverMock }));
-vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => buildSupabaseMock([]) }));
+vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => buildSupabaseMock([{ data: scores, error: null }]) }));
+let scores: unknown[] = [];
 
 async function open(status: string, mode: string, error?: string) {
   serverMock = buildSupabaseMock([
@@ -79,6 +80,18 @@ describe('/games/[id]/trekk-fra once the round has started', () => {
     render(await open('active', mode, 'game_locked'));
     expect(screen.getByTestId('withdraw-submit')).toBeTruthy();
     expect(screen.queryByText('Spillet er i gang eller ferdig. Du kan ikke trekke deg nå.')).toBeNull();
+  });
+
+  // #3209: the points already won stand, and the app cannot know the hole.
+  it('in Byttelag it says that the points stand, and which holes lack a score', async () => {
+    scores = [
+      { user_id: ME, hole_number: 1, strokes: 4 },
+      { user_id: 'other', hole_number: 3, strokes: 5 },
+    ];
+    render(await open('active', 'mixed_round'));
+    expect(screen.getByText(/Poengene du har vunnet, står, men du får ingen plassering/)).toBeInTheDocument();
+    expect(screen.getByTestId('withdraw-missing-scores')).toHaveTextContent('Du mangler score på hull 2–3.');
+    expect(screen.queryByText('Scorene dine teller ikke i rangeringen')).toBeNull();
   });
 
   // The way from the rule's answer to the page above.

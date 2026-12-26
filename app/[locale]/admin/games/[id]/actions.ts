@@ -3,6 +3,7 @@
 import { redirect } from '@/i18n/navigation';
 import { getLocale } from 'next-intl/server';
 import { expireGameCache } from '@/lib/games/expireGameCache';
+import { undoWithdrawOpen } from '@/lib/games/softWithdrawRule';
 import { revalidatePath } from '@/lib/i18n/revalidateLocalePath';
 import { getServerClient } from '@/lib/supabase/server';
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -546,7 +547,22 @@ export async function adminUndoWithdraw(gameId: string, userId: string) {
   }
   if (!game) redirect({ href: rosterErrorHref(detailPath, 'not_found'), locale });
   if (game.status !== 'active') redirect({ href: rosterErrorHref(detailPath, 'not_active'), locale });
-  if (!supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config))) redirect({ href: detailPath, locale });
+  const mode = cardModeOf(game.game_mode, game.mode_config);
+  if (!supportsWithdrawal(mode)) redirect({ href: detailPath, locale });
+
+  // #3209: a player of Byttelag without a seat has nothing to come back to.
+  if (mode === 'mixed_round') {
+    const { data: player, error } = await getAdminClient()
+      .from('game_players')
+      .select('team_number')
+      .eq('game_id', gameId)
+      .eq('user_id', userId)
+      .maybeSingle<{ team_number: number | null }>();
+    if (error) redirect({ href: rosterErrorHref(detailPath, 'db_players'), locale });
+    if (player && !undoWithdrawOpen({ status: game.status, mode, seat: player.team_number })) {
+      redirect({ href: rosterErrorHref(detailPath, 'reinstate_no_seat'), locale });
+    }
+  }
 
   // #2030: mirror of adminWithdrawPlayer. 0 rows means the player is already
   // back in (or gone), which is the opposite state, so it gets its own code.

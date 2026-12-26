@@ -13,6 +13,7 @@ import type { GameStatus } from '@/lib/games/status';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import { supportsWithdrawal } from '@/lib/scoring';
 import { localizeGameName } from '@/lib/games/autoGameName';
+import { missingScoresNote } from '@/lib/games/missingScoresNote';
 import { adminWithdrawPlayer } from '../../actions';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { isUuid } from '@/lib/url/isUuid';
@@ -97,6 +98,15 @@ export default async function TrekkSpillerPage({ params }: { params: Params }) {
   const baseName = u?.name?.trim() || u?.email || tDetail('unknownPlayer');
   const playerName = playerNameWithNicknameAfter(baseName, u?.nickname);
 
+  // #3209: in Byttelag the points already won stand.
+  const mixedRoundText =
+    game.game_mode === 'mixed_round'
+      ? [
+          (await getTranslations('mixedRound'))('withdraw.organiser', { name: baseName }),
+          await missingScoresNote(gameId, userId, baseName),
+        ]
+      : null;
+
   const withdrawAction = adminWithdrawPlayer.bind(null, gameId, userId);
 
   return (
@@ -118,7 +128,7 @@ export default async function TrekkSpillerPage({ params }: { params: Params }) {
         </div>
 
         <p className="text-sm text-muted">
-          {t('bodyText')}
+          {mixedRoundText?.filter(Boolean).join(' ') ?? t('bodyText')}
         </p>
 
         <form action={withdrawAction}>

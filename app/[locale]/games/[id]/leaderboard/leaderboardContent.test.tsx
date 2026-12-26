@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import noMessages from '@/messages/no.json';
 import { buildKnockoutBallConfig } from '@/lib/games/miniCup';
 import type { GameMode } from '@/lib/scoring/modes/types';
+import { MIXED_ROUND_SCORES, MIXED_ROUND_SETUP } from '@/lib/games/__fixtures__/mixedRound';
 import { getGameWithPlayers, type GameForHole, type PlayerForHole } from '@/lib/games/getGameWithPlayers';
 
 /**
@@ -11,15 +12,19 @@ import { getGameWithPlayers, type GameForHole, type PlayerForHole } from '@/lib/
  * boards have their own suites, so the best-ball view is a stub here.
  */
 
+let scoresRows: unknown[] = [];
+let holesRows: unknown[] = [];
+vi.mock('./LeaderboardRealtime', () => ({ LeaderboardRealtime: () => null }));
+vi.mock('./ShareResultButton', () => ({ ShareResultButton: () => null }));
 vi.mock('@/lib/games/getGameWithPlayers', () => ({ getGameWithPlayers: vi.fn() }));
 vi.mock('@/lib/supabase/selectAllRows', () => ({
-  selectAllRowsResult: async () => ({ data: [], error: null }),
+  selectAllRowsResult: async () => ({ data: scoresRows, error: null }),
 }));
 vi.mock('./leaderboardContext', () => {
   const query: Record<string, unknown> = {};
   for (const m of ['select', 'eq', 'order', 'returns']) query[m] = () => query;
   query.maybeSingle = async () => ({ data: { name: 'Byneset' }, error: null });
-  query.then = (done: (v: unknown) => unknown) => done({ data: [], error: null });
+  query.then = (done: (v: unknown) => unknown) => done({ data: holesRows, error: null });
   return {
     getResultReadClient: async () => ({ from: () => query }),
     fetchSideWinners: async () => [],
@@ -57,6 +62,8 @@ async function board(
   status: GameForHole['status'] = 'finished',
   players: PlayerForHole[] = [READER],
   { modeConfig, publicView }: { modeConfig?: GameForHole['mode_config']; publicView?: boolean } = {},
+  overrides: Partial<GameForHole> = {},
+  viewerUserId = 'u1',
 ) {
   const game: GameForHole = {
     id: 'g1',
@@ -98,6 +105,7 @@ async function board(
     hole_from: 1,
     hole_to: 18,
     source_game_id: null,
+    ...overrides,
   };
   vi.mocked(getGameWithPlayers).mockResolvedValue({ game, players });
   render(
@@ -109,7 +117,7 @@ async function board(
         backHref: '/games/g1',
         supabase: {} as never,
         includeReactions: false,
-        viewerUserId: 'u1',
+        viewerUserId,
         publicView,
       })}
     </>,
@@ -173,10 +181,12 @@ describe('renderLeaderboardContent — the last branch', () => {
     expect(sharedPlaceOf.mock.calls).toEqual(shown ? [[{ gameId: 'g1', modeConfig, viewerId: 'u1' }]] : []);
   });
 
-  // A readable setup too: the web has no board for the format yet (#3209).
-  it.each(['active', 'finished'] as const)('Byttelag has no board yet and says so, never best ball (%s)', async (status) => {
+  // #3209: no strokes can be entered then, so nothing is said about them.
+  it.each(['active', 'finished'] as const)('Byttelag with a setup this build cannot read says so (%s)', async (status) => {
     await board('mixed_round', status);
-    expect(screen.getByTestId('unknown-format-view')).toHaveTextContent(noMessages.leaderboard.common.unknownFormat);
+    expect(screen.getByTestId('unknown-format-view')).toHaveTextContent(
+      /^Nettsiden kjenner ikke dette oppsettet ennå\.$/,
+    );
     expect(screen.queryByTestId('best-ball-board')).toBeNull();
   });
 
@@ -184,5 +194,53 @@ describe('renderLeaderboardContent — the last branch', () => {
     await board('best_ball');
     expect(screen.getByTestId('best-ball-board')).toBeInTheDocument();
     expect(screen.queryByTestId('unknown-format-view')).toBeNull();
+  });
+});
+
+describe('renderLeaderboardContent — Byttelag (#3209)', () => {
+  const NAMES = { a: 'Selma Li', b: 'Aksel Moe', c: 'Tuva Vik', d: 'Even Aas' };
+  const four: PlayerForHole[] = Object.entries(NAMES).map(([user_id, name], i) => ({
+    ...READER,
+    user_id,
+    team_number: i + 1,
+    course_handicap: 0,
+    withdrawn_at: user_id === 'b' ? '2026-12-26T12:00:00Z' : null,
+    users: { name, nickname: null } as PlayerForHole['users'],
+  }));
+  const open = (overrides: Partial<GameForHole>, viewerUserId: string) => {
+    scoresRows = MIXED_ROUND_SCORES.map((s) => ({ user_id: s.userId, hole_number: s.holeNumber, strokes: s.gross }));
+    holesRows = Array.from({ length: 18 }, (_, i) => ({
+      hole_number: i + 1,
+      par_mens: 4,
+      par_ladies: 4,
+      par_juniors: 4,
+      stroke_index: i + 1,
+    }));
+    return board('mixed_round', 'active', four, { mode_config: MIXED_ROUND_SETUP, ...overrides }, viewerUserId);
+  };
+
+  afterEach(() => {
+    scoresRows = [];
+    holesRows = [];
+  });
+
+  it('draws the board for someone who is not signed in', async () => {
+    await open({}, '');
+    expect(screen.getByTestId('mixed-round-place-a')).toHaveTextContent('7,5');
+    expect(screen.queryByText('Du')).toBeNull();
+    expect(screen.getByText('Trukket').closest('li')).toHaveTextContent(/^AkselTrukket/);
+  });
+
+  it('has no number in the page while the standings are hidden, not even for a withdrawn player', async () => {
+    await open({ score_visibility: 'reveal' }, 'a');
+    const text = document.body.textContent ?? '';
+    expect(screen.getByTestId('mixed-round-reveal-hidden')).toHaveTextContent('Poengene i Byttelag er skjult');
+    expect(text).not.toMatch(/\d/);
+    expect(text).not.toContain('Aksel');
+  });
+
+  it('opens the hidden standings when the round is finished', async () => {
+    await open({ score_visibility: 'reveal', status: 'finished' }, 'a');
+    expect(screen.getByTestId('mixed-round-hero')).toHaveTextContent('Selma vant med 7,5 poeng');
   });
 });

@@ -7,7 +7,8 @@ import type {
   ScoringPlayer,
   WolfHoleChoice,
 } from '@/lib/scoring/modes/types';
-import { computeWolfContext } from './holePageScoring';
+import { MIXED_ROUND_SETUP } from '@/lib/games/__fixtures__/mixedRound';
+import { buildMixedRoundHoleProps, computeWolfContext } from './holePageScoring';
 
 // #2313 — Type A: innsatsen Wolf-valget ganger gevinsten med, kommer fra samme
 // `computeLeaderboard`-kjøring som tavla. Dette er første ledd i webkjeden
@@ -153,5 +154,39 @@ describe('computeWolfContext — ulven på hullet (#2314)', () => {
     });
     expect(ctx.turn).toBeUndefined();
     expect(ctx.rule).toBe('catch_up');
+  });
+});
+
+describe('buildMixedRoundHoleProps (#3209)', () => {
+  const props = (game_mode: string, mode_config: unknown) =>
+    buildMixedRoundHoleProps({
+      game: { id: 'g1', game_mode, mode_config } as unknown as GameForHole,
+      allPlayers: ['Ola Moe', 'Kari Lie', 'Nina Vik', 'Jon Aas'].map((name, i) => ({
+        user_id: `p${i + 1}`,
+        team_number: i + 1,
+        flight_number: 1,
+        course_handicap: 10,
+        tee_gender: 'mens',
+        withdrawn_at: i === 1 ? '2026-12-26T12:00:00Z' : null,
+        users: { name, nickname: null },
+      })) as unknown as PlayerForHole[],
+      unknownPlayer: 'Ukjent',
+      holes: [],
+      scores: [{ user_id: 'p1', hole_number: 1, strokes: 4, client_updated_at: '2026-12-26T10:00:00Z' }],
+    });
+
+  it('sends all four, who has withdrawn, and every stroke with its time', () => {
+    expect(props('mixed_round', MIXED_ROUND_SETUP)).toMatchObject({
+      setup: 'known',
+      withdrawnUserIds: ['p2'],
+      players: [{ userId: 'p1' }, { userId: 'p2' }, { userId: 'p3' }, { userId: 'p4' }],
+      strokes: [{ userId: 'p1', holeNumber: 1, strokes: 4, clientUpdatedAt: '2026-12-26T10:00:00Z' }],
+      names: { p1: 'Ola', p2: 'Kari' },
+    });
+  });
+
+  it('says so when it cannot read the setup, and nothing in other formats', () => {
+    expect(props('mixed_round', { kind: 'mixed_round' })).toEqual({ setup: 'unknown' });
+    expect(props('stableford', { kind: 'stableford' })).toBeNull();
   });
 });

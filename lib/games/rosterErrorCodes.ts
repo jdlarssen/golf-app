@@ -23,6 +23,7 @@ export const ROSTER_ERROR_CODES = [
   'db_players',
   'withdraw_stale',
   'reinstate_stale',
+  'reinstate_no_seat',
   'invite_failed',
   'mail_failed',
   'cancel_failed',

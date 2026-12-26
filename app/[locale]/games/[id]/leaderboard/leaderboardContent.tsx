@@ -66,6 +66,7 @@ import { renderRoundRobin } from './formats/roundRobin';
 import { renderAceyDeucey } from './formats/aceyDeucey';
 import { renderShamble } from './formats/shamble';
 import { renderMiniCup } from './formats/miniCup';
+import { renderMixedRound } from './formats/mixedRound';
 import { renderPatsome } from './formats/patsome';
 import { renderState3 } from './formats/state3';
 import { renderTeamLiveBoard } from './formats/teamLiveBoard';
@@ -107,7 +108,7 @@ const BOARD_BY_MODE: Record<GameMode, 'own' | 'best_ball' | 'none'> = {
   shamble: 'own',
   patsome: 'own',
   mini_cup: 'own',
-  mixed_round: 'none',
+  mixed_round: 'own',
 };
 
 export type LeaderboardContentOpts = {
@@ -524,6 +525,21 @@ export async function renderLeaderboardContent({
       courseName,
       viewerUserId,
       publicView,
+      prizeAwardsNode,
+    });
+  }
+
+  // Byttelag (#3209)
+  if (game.game_mode === 'mixed_round') {
+    return renderMixedRound({
+      gameId,
+      game,
+      gwp,
+      rawHolesRows: scopedHolesRows,
+      rawScoresRows: scopedScoresRows,
+      backHref,
+      courseName,
+      viewerUserId,
       prizeAwardsNode,
     });
   }
