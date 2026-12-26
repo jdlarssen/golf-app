@@ -141,6 +141,14 @@ describe('resultatet av en minicup', () => {
     expect(screen.getByTestId('mini-cup-place-selma').props.accessibilityLabel).toBe('Ikke avgjort, Selma, Du');
   });
 
+  it('avsluttet med en leder i finalen: raden sier hvem som ledet', async () => {
+    await show(cupBundle({ game: finished }), cupScores({ through: 12, lost: { ...SEMIFINALS, tuva: [2, 11] } }));
+    await waitFor(() => expect(screen.getByTestId('result-hero')).toBeTruthy());
+    expect(screen.getByTestId('mini-cup-match-final')).toHaveTextContent(
+      'Selma mot TuvaFinale. Selma 1 opp · Ikke avgjort',
+    );
+  });
+
   it('et ukjent oppsett i en ferdig runde sier ikke at slag kan føres', async () => {
     await show(cupBundle({ game: { ...finished, modeConfig: UNKNOWN_SETUP } }), cupScores({ through: 18 }));
     expect(screen.getByTestId('leaderboard-unknown-setup')).toHaveTextContent('Appen kjenner ikke dette oppsettet ennå.');
