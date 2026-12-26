@@ -797,6 +797,47 @@ describe('EndGame', () => {
     expect(screen.queryByTestId('end-game-holes-left')).toBeNull();
   });
 
+  it('bruker bare det siste svaret når to hentinger er ute samtidig', async () => {
+    setBundle([player({ userId: mockMe, submittedAt: AT }), player({ userId: MATE })]);
+    const answer = (filled: number) => ({
+      ok: true,
+      targets: 0,
+      unremindable: null,
+      lastRemindedAt: null,
+      holes: { total: 18, byUser: { [MATE]: filled } },
+    });
+    let answerFirst: (value: unknown) => void = () => {};
+    (fetchReminderPreview as jest.Mock)
+      .mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)))
+      .mockResolvedValue(answer(18));
+    await renderScreen();
+    await act(async () => fireForeground());
+    await waitFor(() => expect(screen.getByText(/^18 av 18 hull ført · /)).toBeTruthy());
+
+    await act(async () => answerFirst(answer(13)));
+    expect(screen.getByText(/^18 av 18 hull ført · /)).toBeTruthy();
+  });
+
+  it('en ny henting visker ikke ut at purringen feilet', async () => {
+    setMissing(1);
+    (fetchReminderPreview as jest.Mock).mockResolvedValue({
+      ok: true,
+      targets: 1,
+      unremindable: null,
+      lastRemindedAt: null,
+    });
+    (sendReminder as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
+    await renderScreen();
+    await waitFor(() => expect(screen.getByTestId('end-game-remind')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('end-game-remind'));
+    await waitFor(() => expect(screen.getByTestId('end-game-reminder-error')).toBeTruthy());
+
+    await act(async () => fireForeground());
+    expect(screen.getByTestId('end-game-reminder-error')).toHaveTextContent(
+      describeReminderFailure('network'),
+    );
+  });
+
   it('viser ingen tall når lesingen feilet', async () => {
     setBundle([player({ userId: mockMe, submittedAt: AT }), player({ userId: MATE })]);
     (fetchReminderPreview as jest.Mock).mockResolvedValue({ ok: false, reason: 'remind_failed' });
