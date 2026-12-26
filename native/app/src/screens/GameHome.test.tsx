@@ -1851,6 +1851,20 @@ describe('GameHome — handicapkortet før runden (#2297)', () => {
     await waitFor(() => expect(mockSaveHandicap).toHaveBeenCalledWith(expect.anything(), 11.1));
   });
 
+  it('en eldre henting som svarer sent, legger ikke det gamle tallet tilbake på kortet', async () => {
+    mockFetchOwnProfile.mockResolvedValue(ownProfile(35));
+    setBundle('scheduled');
+    await renderHome();
+    await screen.findByTestId('hcp-card');
+    let late = (_: unknown) => {};
+    mockFetchOwnProfile.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    await act(async () => fireForeground());
+    mockReadBeforeSave.mockResolvedValueOnce({ ok: true, profile: ownProfile(30, 11.1) });
+    await fireEvent.press(screen.getByTestId('hcp-card-confirm'));
+    await act(async () => late(ownProfile(35)));
+    expect(screen.getByTestId('hcp-card-body')).toHaveTextContent(/11,1/);
+  });
+
   it('«Ja, stemmer» uten nett til å lese: ingenting lagres, og knappen kan trykkes igjen', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     mockFetchOwnProfile.mockResolvedValue(ownProfile(35));
