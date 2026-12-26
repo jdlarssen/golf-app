@@ -438,3 +438,21 @@ describe('arrangøren', () => {
     expect(screen.getByTestId('cup-lineup-slots-0-1')).toHaveTextContent('1. Ukjent spiller');
   });
 });
+
+it('har en annen endret planlagt antall, vises det nye, og ingenting lagres før neste trykk', async () => {
+  answer(organizer({ plannedMatchCount: 10, sessions: [] }));
+  await renderScreen();
+  await fireEvent.changeText(screen.getByTestId('cup-lineup-planned-input'), '11');
+  answer(organizer({ plannedMatchCount: 12, sessions: [] }));
+  (setCupPlannedMatchCount as jest.Mock).mockClear();
+  await fireEvent.press(screen.getByTestId('cup-lineup-planned-save'));
+  expect(setCupPlannedMatchCount).not.toHaveBeenCalled();
+  expect(screen.getByTestId('cup-lineup-planned-input').props.value).toBe('12');
+  expect(screen.getByTestId('cup-lineup-planned-error')).toHaveTextContent(/endret av en annen/);
+
+  // Et svar som aldri kom fram, er ikke en annens endring.
+  await fireEvent.changeText(screen.getByTestId('cup-lineup-planned-input'), '14');
+  answer(organizer({ plannedMatchCount: 14, sessions: [] }));
+  await fireEvent.press(screen.getByTestId('cup-lineup-planned-save'));
+  expect(setCupPlannedMatchCount).toHaveBeenCalledWith('cup-1', '14');
+});

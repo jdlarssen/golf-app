@@ -179,7 +179,8 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
   // Tilbake går ett steg, som i «Nytt spill». Fra første steg forlater du veiviseren. Navn og
   // lag er ikke et steg å gå tilbake til: cupen finnes da, og «Neste» der ville laget en til.
   // Derfra går tilbake til cupen, der utkastet står.
-  usePreventRemove(stepIndex > 0 || busy, ({ data }) => {
+  const locked = loaded !== null && loaded.status !== 'draft';
+  usePreventRemove(!locked && (stepIndex > 0 || busy), ({ data }) => {
     if (leaving.current) {
       navigation.dispatch(data.action);
       return;
@@ -381,7 +382,7 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
       </View>
     );
   }
-  if (loaded && loaded.status !== 'draft') {
+  if (locked) {
     return (
       <View style={ui.centered} testID="create-cup-locked">
         <Text style={[styles.failure, { color: colors.text }]}>{SETUP_APP_TEXT.locked}</Text>
