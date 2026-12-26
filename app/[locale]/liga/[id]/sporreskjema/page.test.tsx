@@ -33,12 +33,11 @@ import { SurveyForm } from './SurveyForm';
 
 const LEAGUE = '44444444-4444-4444-8444-444444444444';
 
-/** The props the page gives a component. */
-function propsOf(node: ReactNode, type: unknown): Record<string, unknown> | undefined {
-  if (Array.isArray(node)) return node.map((child) => propsOf(child, type)).find(Boolean);
-  if (!isValidElement(node)) return undefined;
-  const { props } = node as ReactElement<Record<string, unknown> & { children?: ReactNode }>;
-  return node.type === type ? props : propsOf(props.children, type);
+/** The component in what the page renders. */
+function find(node: ReactNode, type: unknown): ReactElement<{ children?: ReactNode }> | undefined {
+  if (Array.isArray(node)) return node.map((child) => find(child, type)).find(Boolean);
+  if (!isValidElement<{ children?: ReactNode }>(node)) return undefined;
+  return node.type === type ? node : find(node.props.children, type);
 }
 
 const pageFor = (apnet?: string) =>
@@ -77,8 +76,9 @@ describe('LeagueSurveyPage', () => {
     [undefined, { selfOpened: false, backHref: `/liga/${LEAGUE}` }],
   ])('apnet=%s: tells the form whether it opened by itself, and where the arrow goes', async (apnet, expected) => {
     load.mockResolvedValue({ leagueName: 'Vinterligaen', state: 'open', closesAt: '2027-04-11T21:59:59Z' });
-    expect(propsOf(await pageFor(apnet), SurveyForm)).toMatchObject(expected);
+    // The key: a form drawn for the next player starts afresh.
+    expect(find(await pageFor(apnet), SurveyForm)).toMatchObject({ key: 'me', props: { playerId: 'me', ...expected } });
     load.mockResolvedValue({ leagueName: 'Vinterligaen', state: 'closed', closesAt: '2027-04-11T21:59:59Z' });
-    expect(propsOf(await pageFor(apnet), TopBar)).toMatchObject({ backHref: expected.backHref });
+    expect(find(await pageFor(apnet), TopBar)?.props).toMatchObject({ backHref: expected.backHref });
   });
 });
