@@ -128,6 +128,12 @@ export function CupScoringLinks({ route, navigation }: ScreenProps<'CupScoringLi
       {failure !== null ? (
         <Info text={linksLoadFailureText(failure)} testID="cup-links-stale" />
       ) : null}
+      {/* Gruppa feilen gjelder, har fått et nytt kort. Lenken kan være på der. */}
+      {error && !groups.some((group) => group.gameId === error.gameId) ? (
+        <Text style={[text.p13, styles.error, { color: colors.danger }]} accessibilityRole="alert" testID="cup-links-saved-again">
+          {LINKS_TEXT.savedAgain}
+        </Text>
+      ) : null}
       {groups.length === 0 ? <Info text={LINKS_TEXT.empty} testID="cup-links-empty" /> : null}
       {groups.map((group) => (
         <Group

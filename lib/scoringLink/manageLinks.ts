@@ -148,26 +148,30 @@ export async function createScoringLink(
 /**
  * Stops the link at once; strokes already entered stay. False when the card is
  * not in this cup. A card without a link that works is already where the
- * organiser wants it, so that is true.
+ * organiser wants it, so that is true. A card that goes in the meantime is not:
+ * a new save of the round has taken its link along to the new card.
  */
 export async function turnOffScoringLink(tournamentId: string, gameId: string): Promise<boolean> {
   const admin = getAdminClient();
-  const { data: game, error: gameError } = await admin
-    .from('games')
-    .select('id')
-    .eq('id', gameId)
-    .eq('tournament_id', tournamentId)
-    .eq('is_round_card', true)
-    .maybeSingle();
-  if (gameError) throw new Error(`games: ${gameError.message}`);
-  if (!game) return false;
+  const cardIsHere = async () => {
+    const { data, error } = await admin
+      .from('games')
+      .select('id')
+      .eq('id', gameId)
+      .eq('tournament_id', tournamentId)
+      .eq('is_round_card', true)
+      .maybeSingle();
+    if (error) throw new Error(`games: ${error.message}`);
+    return data !== null;
+  };
+  if (!(await cardIsHere())) return false;
 
-  const { error } = await admin
+  const { data, error } = await admin
     .from('scoring_links')
     .update({ revoked_at: new Date().toISOString() })
     .eq('game_id', gameId)
     .is('revoked_at', null)
     .select('id');
   if (error) throw new Error(`scoring_links: ${error.message}`);
-  return true;
+  return data.length > 0 || cardIsHere();
 }

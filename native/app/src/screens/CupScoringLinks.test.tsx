@@ -177,6 +177,17 @@ describe('CupScoringLinks', () => {
     expect(fetchScoringLinks).toHaveBeenCalledTimes(2);
   });
 
+  it('runden er lagret på nytt i mellomtiden: beskjeden står øverst, for gruppa har et nytt kort', async () => {
+    answer(group());
+    (turnOffScoringLink as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'not_found' });
+    await renderLinks();
+    expect(screen.queryByTestId('cup-links-saved-again')).toBeNull();
+    answer(group({ gameId: 'g9' }));
+    await fireEvent.press(screen.getByTestId('cup-link-off-g1'));
+    expect(screen.getByTestId('cup-links-saved-again')).toHaveTextContent('Runden er lagret på nytt. Se over lenkene, og prøv igjen.');
+    expect(screen.queryByTestId('cup-link-error-g9')).toBeNull();
+  });
+
   it('er lesingen etterpå borte, deles ikke lenken fra før', async () => {
     const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
     answer(group());

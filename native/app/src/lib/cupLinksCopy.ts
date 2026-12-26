@@ -33,6 +33,7 @@ export const LINKS_TEXT = {
   loading: 'Henter lenkene …',
   loadFailed: 'Fikk ikke tak i lenkene. Prøv igjen.',
   notFound: 'Fant ikke cupen. Den finnes ikke, eller du har ikke tilgang.',
+  savedAgain: 'Runden er lagret på nytt. Se over lenkene, og prøv igjen.',
   notManager: 'Det er arrangøren som deler lenkene.',
   needsNet: 'Du trenger nett for å gjøre dette. Sjekk nettet og prøv igjen.',
   retry: 'Prøv igjen',

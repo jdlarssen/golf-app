@@ -149,7 +149,8 @@ export async function generateCupRoundCore(
   // route has checked that the caller runs the cup, and the filters keep the
   // delete to this cup's own scorecards that have not started. A scorecard
   // takes its matches with it (0151), and its scoring links (0275). The links
-  // come back in the same statement, so one turned off just before is not on.
+  // come back as they were when the delete began: one turned off after that is
+  // answered in `turnOffScoringLink`.
   const { data: removed, error: removeError } = await admin
     .from('games')
     .delete()
