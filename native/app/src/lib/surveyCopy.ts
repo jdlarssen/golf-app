@@ -26,6 +26,10 @@ export const SURVEY_TEXT = {
   submit: 'Send svarene',
   submitting: 'Sender',
   finalNote: 'Du kan ikke endre svarene etter at du har sendt dem.',
+  notNow: {
+    button: 'Ikke nå',
+    hint: 'Du kan svare til {closesAt}. Du finner skjemaet i innboksen i Tørny.',
+  },
   errors: {
     required: 'Velg et svar før du går videre.',
     failed: 'Svarene ble ikke lagret. Prøv igjen.',
@@ -92,6 +96,9 @@ export const surveyCardBody = (count: number, closesAt: string): string =>
 
 export const surveyClosedBody = (closesAt: string): string =>
   formatMessage(SURVEY_TEXT.closed.body, { closesAt: closingDay(closesAt) });
+
+export const surveyNotNowHint = (closesAt: string): string =>
+  formatMessage(SURVEY_TEXT.notNow.hint, { closesAt: closingDay(closesAt) });
 
 /** Teksten på en rute: tallet, eller ordet for valget. */
 export function surveyOptionLabel(option: number | string): string {

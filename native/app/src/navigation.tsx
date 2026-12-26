@@ -339,8 +339,11 @@ export type RootStackParamList = {
   LeagueJoin: { code: string };
   /** «Meld deg av ligaen» (#2839): egen bekreftelsesskjerm, aldri en dialog. */
   LeagueLeave: { leagueId: string };
-  /** Spørreskjemaet til ligaens deltakere (#3044), fra kortet på ligasiden og fra varselet. */
-  LeagueSurvey: { leagueId: string };
+  /**
+   * Spørreskjemaet til ligaens deltakere (#3044), fra kortet på ligasiden og fra
+   * varselet. `selfOpened`: det åpnet seg selv fra Hjem, og har «Ikke nå».
+   */
+  LeagueSurvey: { leagueId: string; selfOpened?: boolean };
   /** #2752: cup-rommet, kampene under spill og resultatene når cupen er ferdig. */
   /** `notice`: kvitteringen når kampene er laget, eller cupen er startet eller avsluttet. */
   Cup: {
