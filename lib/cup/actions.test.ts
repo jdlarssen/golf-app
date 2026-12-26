@@ -643,9 +643,11 @@ describe('swapCupMatchPlayer — deltakerlista følger matchene (#1735)', () => 
     expect(err, 'byttet gikk gjennom').toBeInstanceOf(RedirectError);
 
     expect(participantCalls('update').map((c) => c.args[0])).toEqual([{ group_number: null }, { group_number: 3 }]);
-    expect(participantCalls('eq').slice(-4).map((c) => c.args)).toEqual([
+    // Bare den plassen: et bytte før dette kan ha gitt hen en ny (`swapOnRoundCard.test.ts`).
+    expect(participantCalls('eq').slice(-5).map((c) => c.args)).toEqual([
       ['tournament_id', 'cup-1'],
       ['user_id', 'out'],
+      ['group_number', 3],
       ['tournament_id', 'cup-1'],
       ['user_id', 'reserve'],
     ]);

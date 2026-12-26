@@ -14,6 +14,7 @@ import {
   swapExceedsPersonalPlayerCap,
 } from './participantRosterSync';
 import { readRowsInCup } from './readRowsInCup';
+import { roundGroupNumber } from './roundPlan';
 
 /**
  * Spillerbyttet i en cup-kamp (#1473), delt av nettets `swapCupMatchPlayer` og
@@ -38,6 +39,8 @@ type SwapPlan = {
    */
   allCupGameIds: string[];
   teeGender: TeeGender;
+  /** #3174: bunten hører til et rundekort. `group` er gruppa på kortet. */
+  roundCard: { group: number | null } | null;
 };
 
 /** A row's `team_number` as a side, `null` when the row or the team is missing. */
@@ -91,7 +94,7 @@ async function planCupMatchSwap(
   // rekkefølgen videre til varselet.
   const { data: cupGames, error: gamesError } = await admin
     .from('games')
-    .select('id, status, source_game_id')
+    .select('id, status, source_game_id, is_round_card, tournament_match_label')
     .eq('tournament_id', tournamentId);
   // Klubb-cup: kun klubbmedlemmer i matchene (speiler generatorens
   // `not_members`-guard). Medlemskap kan trekkes når som helst, så det leses
@@ -225,6 +228,7 @@ async function planCupMatchSwap(
     bundleIds,
     gameIds: validation.gameIds,
     allCupGameIds,
+    roundCard: bundle[0].is_round_card ? { group: roundGroupNumber(bundle[0].tournament_match_label) } : null,
     teeGender: cupTeeGender(inProfile, tapped.tee_boxes ? teeRatingsFrom(tapped.tee_boxes) : null),
   };
 }
@@ -322,9 +326,11 @@ async function syncParticipantsAfterSwap(
     allCupGameIds: string[];
     outUserId: string;
     inUserId: string;
+    /** #3174: laget og gruppa på rundekortet. `null` i en cup uten runde. */
+    seat: { team: number | null; group: number | null } | null;
   },
 ): Promise<void> {
-  const { tournamentId, gameId, allCupGameIds, outUserId, inUserId } = args;
+  const { tournamentId, gameId, allCupGameIds, outUserId, inUserId, seat } = args;
   const logFailure = (error: unknown) =>
     console.error('[cup] swapCupMatchPlayer participant sync failed', {
       tournamentId,
@@ -391,15 +397,29 @@ async function syncParticipantsAfterSwap(
       if (error) logFailure(error);
     }
 
-    // #3174: plassen i gruppa følger spilleren på kortet. Ellers setter
-    // rundeoppsettet ut-spilleren tilbake neste gang arrangøren åpner det.
-    const group = outRoleRow?.group_number ?? null;
+    // #3174: laget og plassen i gruppa følger spilleren på kortet. Ellers setter
+    // rundeoppsettet ut-spilleren tilbake neste gang arrangøren åpner det. Laget
+    // først: uten lag kan ingen ha en gruppe (0276). Et lag hun har, står.
+    if (seat) {
+      const { error } = await admin
+        .from('tournament_participants')
+        .update({ team_number: seat.team })
+        .eq('tournament_id', tournamentId)
+        .eq('user_id', inUserId)
+        .is('team_number', null);
+      if (error) logFailure(error);
+    }
+    const outGroup = outRoleRow?.group_number ?? null;
+    const group = seat?.group ?? outGroup;
     if (group !== null) {
+      // Etter to bytter mellom to grupper har ut-spilleren alt plassen på det
+      // andre kortet. Den skal hen beholde.
       const cleared = await admin
         .from('tournament_participants')
         .update({ group_number: null })
         .eq('tournament_id', tournamentId)
         .eq('user_id', outUserId)
+        .eq('group_number', group)
         .select('user_id');
       if (cleared.error) logFailure(cleared.error);
       // 0 rader er ærlig: en reserve uten lag kan ikke ha noen gruppe (0276).
@@ -454,7 +474,7 @@ export async function swapCupMatchPlayerCore(
     inUserId,
   });
   if ('error' in plan) return { error: plan.error };
-  const { bundleIds, gameIds, allCupGameIds, teeGender } = plan;
+  const { bundleIds, gameIds, allCupGameIds, teeGender, roundCard } = plan;
 
   const acceptedAt = new Date().toISOString();
   const removedRows: Tables<'game_players'>[] = [];
@@ -551,6 +571,7 @@ export async function swapCupMatchPlayerCore(
     allCupGameIds,
     outUserId,
     inUserId,
+    seat: roundCard && { team: removedRows[0].team_number, group: roundCard.group },
   });
 
   // Best-effort invite-varsel til den som kom inn (samme kind og samme
