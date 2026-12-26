@@ -139,6 +139,14 @@ export function isMiniCupSeat(seat: number): boolean {
 }
 
 /**
+ * A minicup with a setup this build cannot read. Home, the hole page and the
+ * board say so; strokes are entered as before, since each player has a ball.
+ */
+export function isUnknownMiniCupSetup(gameMode: string, modeConfig: unknown): boolean {
+  return gameMode === 'mini_cup' && readMiniCupConfig(modeConfig) === null;
+}
+
+/**
  * The setup from raw JSON, or `null` when it is not one the engine can play.
  *
  * The first version takes one shape only: the four matches above, on holes
