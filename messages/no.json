@@ -574,7 +574,7 @@
     "deleteAccount": {
       "kicker": "Slett konto",
       "backLabel": "Tilbake til profil",
-      "blockedBanner": "Du arrangerer noe som ikke er avsluttet ennå. Avslutt eller slett runder, cuper og ligaer først. Etterpå kan du slette kontoen.",
+      "blockedBanner": "Du arrangerer noe som ikke er avsluttet ennå. Avslutt, avlys eller slett runder, cuper og ligaer først. Etterpå kan du slette kontoen.",
       "adminBanner": "Admin-kontoen kan ikke slettes herfra.",
       "soleClubOwnerBanner": "Du er eneste eier av en klubb som har andre medlemmer. Gjør et annet medlem til eier på klubbsiden. Etterpå kan du slette kontoen.",
       "blockedBackLink": "Tilbake til profil",

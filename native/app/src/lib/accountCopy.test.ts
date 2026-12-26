@@ -119,7 +119,9 @@ describe('describeDeleteBlock', () => {
   });
 
   it.each(
-    Object.entries(BLOCK_REASON_MAP).filter((entry): entry is [DeleteBlockReason, WebKey] => entry[1] !== null),
+    (Object.entries(BLOCK_REASON_MAP) as [DeleteBlockReason, WebKey | null][]).filter(
+      (entry): entry is [DeleteBlockReason, WebKey] => entry[1] !== null,
+    ),
   )('viser webbens banner for «%s»', (reason, webKey) => {
     expect(describeDeleteBlock(reason)).toBe(web[webKey]);
   });
@@ -129,7 +131,7 @@ describe('describeDeleteBlock', () => {
     const text = describeDeleteBlock('active_engagements');
     expect(text).toContain('Avslutt runder og cuper i appen, og ligaer på nettsiden.');
     expect(text).toContain(
-      'En runde som ikke har startet, kan du slette på nettsiden, eller starte og avslutte i appen.',
+      'En runde som ikke har startet, kan du avlyse på nettsiden, eller starte og avslutte i appen.',
     );
   });
 });

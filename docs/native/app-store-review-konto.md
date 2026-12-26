@@ -350,7 +350,7 @@ inn som den er, med adressen og passordet til **Apple-kontoen** i feltene over �
 notatet nevner ingen av delene selv. Google Play har sin egen konto og sin egen
 tekst (`play-store-metadata.md`, «App-tilgang»).
 
-**Lengden:** Apples Notes-felt tar maks 4 000 byte. Malen er 3 942 byte, målt med
+**Lengden:** Apples Notes-felt tar maks 4 000 byte. Malen er 3 943 byte, målt med
 `wc -c` på teksten i blokka (med linjeskift til slutt). Linjene er ikke brutt, så det du
 limer inn, er det som er målt. Mål på nytt med `wc -c` hvis du endrer noe, og hold den
 under 3 950.
@@ -393,7 +393,7 @@ NEW IN THIS VERSION
 - Location: a round played today can ask "Står du på <course>?" (Are you at the course?). If you agree, iOS asks, and approximate location is read once, so the weather fits the course. The demo rounds never ask. To see it: at the bottom of home tap "Opprett spill" > "Kompis-runde" > "Stableford" > course Miklagard Golfbane and a tee > the line "Tee-off" > "Nå" (Now). Publish; you can play alone. Tap "Gå til spillet".
 - Cup: a team match over one or more rounds. The organiser can share a web link to a group's scorecard. Anyone with the link can enter strokes in a browser, without an account.
 - When a league ends, its players may get an optional survey. The demo league has not ended.
-- Also new: fixture list, club rounds, leagues, scrambles, inbox, friends, notifications, Face ID lock, entry fee and prize table.
+- Also new: club rounds, leagues, scrambles, nine-hole match play, friends, notifications, Face ID lock, entry fee and prize table.
 
 ACCOUNT DELETION (5.1.1(v))
 "Profil" > "Personvern og konto" > "Slett konto" (Delete account). Please test it last.
@@ -416,6 +416,8 @@ NOT IN THE APP
 Some links open our website. Sign in first at https://tornygolf.no/en/review-login with the same user name and password.
 Norway only. The demo data is not real. Public lists can show real rounds and players: please do not join them.
 ```
+
+Er #3208 ikke med i bygget, stryk «nine-hole match play».
 
 ## Hva som bevisst IKKE ligger i repoet
 
