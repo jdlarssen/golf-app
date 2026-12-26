@@ -3077,6 +3077,7 @@
       "guestMeta": "HCP {hcp} · {tee}",
       "remove": "Fjern gjesten",
       "removePending": "Fjerner …",
+      "removed": "Gjesten er fjernet.",
       "receiptIn": "{name} er med.",
       "receiptPending": "{name} venter på svar fra arrangøren.",
       "organiserMessage": "Gjest, tatt med av {host}",
