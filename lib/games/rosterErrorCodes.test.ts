@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import no from '@/messages/no.json';
 import en from '@/messages/en.json';
-import { ROSTER_ERROR_CODES } from './rosterErrorCodes';
+import { ROSTER_ERROR_CODES, shownRosterError } from './rosterErrorCodes';
 
 /**
  * Type A (#3199): every code the roster actions send has a sentence. The actions
@@ -15,5 +15,19 @@ describe('ROSTER_ERROR_CODES', () => {
     const sentences = messages.game.players.errorMessages;
     expect(Object.keys(sentences).sort()).toEqual([...ROSTER_ERROR_CODES].sort());
     expect(Object.values(sentences).every((s) => s.trim().length > 0)).toBe(true);
+  });
+});
+
+describe('shownRosterError', () => {
+  it.each([
+    ['roster_locked', 'active', 'roster_locked'],
+    ['game_locked', 'active', 'game_locked'],
+    ['roster_locked', 'finished', 'game_finished'],
+    ['game_locked', 'finished', 'game_finished'],
+    ['db_players', 'finished', 'db_players'],
+    ['made_up', 'active', undefined],
+    [undefined, 'active', undefined],
+  ])('%s in a game that is %s → %s', (value, status, code) => {
+    expect(shownRosterError(value, status)).toBe(code);
   });
 });
