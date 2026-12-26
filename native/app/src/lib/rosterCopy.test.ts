@@ -408,9 +408,10 @@ describe('PLAYER_WITHDRAW', () => {
 
   it('feiler trekket, er tekstene webbens (game.withdraw.errors og captainHasTeamBody)', () => {
     // Serverens nei for en kaptein med et lag som har takket ja får webbens
-    // forklaring; alle andre avslag fra ruta får webbens generelle feiltekst.
+    // forklaring og én setning til, for appen har én tekst også når påmeldingen
+    // er stengt; alle andre avslag fra ruta får webbens generelle feiltekst.
     expect(describePlayerWithdrawFailure('captain_has_team')).toBe(
-      source.game.withdraw.captainHasTeamBody,
+      `${source.game.withdraw.captainHasTeamBody} Er påmeldingen stengt, må arrangøren ta deg ut av runden.`,
     );
     // #3199: runden har startet, og da hjelper det ikke å prøve igjen.
     expect(describePlayerWithdrawFailure('game_locked')).toBe(source.game.withdraw.errors.game_locked);
