@@ -454,8 +454,8 @@ async function markTeeShotItemIfUnchanged(
  * - Ellers: lokal rad ← serverens rad (eller slettet når serveren ikke har
  *   noen), og elementet settes i karantene med `lastError`. Ingen konfliktpost;
  *   karantenebanneret er varselet.
- * - #3174: låst fordi laget har levert (`isTeamDelivery`): elementet går ut av
- *   køen, og varselet er en konfliktpost som sier det.
+ * - #3174: låst fordi leserens eget lag har levert (`isTeamDelivery`, `isOwnTeam`):
+ *   elementet går ut av køen, og varselet er en konfliktpost som sier det.
  */
 async function settleLockedRefusal(
   item: SyncQueueItem,

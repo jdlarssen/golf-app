@@ -398,8 +398,9 @@ async function markTeeShotItemIfUnchanged(
  *   a refused first stroke), and the item is quarantined with `lastError`,
  *   which `summarizeQuarantine` recognises as locked. No ConflictRecord — the
  *   quarantine banner is the notice.
- * - #3174: a card locked because the team has delivered (`isTeamDelivery`): the
- *   item leaves the queue, and the notice is a ConflictRecord that says so.
+ * - #3174: a card locked because the reader's own team has delivered
+ *   (`isTeamDelivery`, `isOwnTeam`): the item leaves the queue, and the notice is a
+ *   ConflictRecord that says so.
  */
 async function settleLockedRefusal(
   item: SyncQueueItem,
