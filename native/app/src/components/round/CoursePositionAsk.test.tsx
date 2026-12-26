@@ -96,13 +96,13 @@ describe('CoursePositionAsk', () => {
     expect(screen.queryByTestId('course-position-ask')).toBeNull();
   });
 
-  it('«Ja» asks the phone first, then sends the approximate place once', async () => {
+  it('«Ja» asks the phone first, then sends the place once, rounded to 2 decimals', async () => {
     await ask();
     await fireEvent.press(await screen.findByTestId('course-position-yes'));
     await waitFor(() => expect(mockSend).toHaveBeenCalled());
     expect(mockLocation.requestForegroundPermissionsAsync).toHaveBeenCalledTimes(1);
     expect(mockLocation.getCurrentPositionAsync).toHaveBeenCalledWith({ accuracy: 2 });
-    expect(mockSend).toHaveBeenCalledWith(COURSE, { lat: 63.81734, lng: 11.41455 });
+    expect(mockSend).toHaveBeenCalledWith(COURSE, { lat: 63.82, lng: 11.41 });
     // Never an old position from earlier.
     expect(mockLocation.getLastKnownPositionAsync).not.toHaveBeenCalled();
     expect(screen.queryByTestId('course-position-ask')).toBeNull();
