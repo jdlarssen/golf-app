@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { cleanupLines, deleteOwned, loadCleanup, ok, planCleanup, turnOffRareShots } from './review-account-cleanup.mjs';
+import { cleanupLines, deleteOwned, isUnclaimedGuest, loadCleanup, NO_ACCOUNT, ok, planCleanup, turnOffRareShots } from './review-account-cleanup.mjs';
 
 /**
  * Type A (#3041): which rows the reset of a review account may delete, when it
@@ -50,6 +50,7 @@ const USERS = [
   { id: 'kari', is_guest: false, email: 'kari@example.test' },
   { id: 'guest', is_guest: true, email: 'gjest+1@Guest.tornygolf.no' },
   { id: 'nina', is_guest: true, email: 'nina@example.test' },
+  { id: 'old-review', is_guest: false, email: 'slettet@example.test', deleted_at: '2026-12-01T10:00:00Z' },
 ];
 
 /** Real rows in memory. `eq`, `in` and `is` filter reads, updates and deletes. */
@@ -59,13 +60,19 @@ function memoryDb(seed = {}, { failOn, soleClubOwner = false } = {}) {
   const from = (table) => {
     if (!tables[table]) throw new Error(`ukjent tabell ${table}`);
     const filters = [];
+    let columns = null;
     let run = (hit) => hit;
+    // Only the columns asked for come back, so a lost column turns a test red.
+    const pick = (r) => (columns ? Object.fromEntries(columns.map((c) => [c, r[c]])) : r);
     const add = (filter) => {
       filters.push(filter);
       return query;
     };
     const query = {
-      select: () => query,
+      select: (list) => {
+        columns = list.replace(/\([^)]*\)/g, '').split(',').map((c) => c.trim());
+        return query;
+      },
       eq: (column, wanted) => add((r) => value(r, column) === wanted),
       in: (column, wanted) => add((r) => wanted.includes(value(r, column))),
       is: (column, wanted) => add((r) => (value(r, column) ?? null) === wanted),
@@ -93,21 +100,21 @@ function memoryDb(seed = {}, { failOn, soleClubOwner = false } = {}) {
       },
       then: (done) => {
         const data = run(tables[table].filter((r) => filters.every((f) => f(r))));
-        done(data ? { data, error: null } : { data: null, error: { message: 'nettet falt ut' } });
+        done(data ? { data: data.map(pick), error: null } : { data: null, error: { message: 'nettet falt ut' } });
       },
     };
     return query;
   };
   // `get`: the database runs it read-only, so `--vis` cannot write.
   const rpc = async (name, args, options) => {
-    if (name !== 'is_sole_club_owner' || args.p_user_id !== REVIEW || !options?.get) throw new Error(`ukjent kall ${name}`);
+    if (name !== 'is_sole_club_owner' || !args.p_user_id || !options?.get) throw new Error(`ukjent kall ${name}`);
     return { data: soleClubOwner, error: null };
   };
   return { db: { from, rpc }, tables };
 }
 
-const load = (db) =>
-  loadCleanup(db, { reviewUserId: REVIEW, demoPlayerId: SAM, organizerId: 'admin', demoNames: ['Demo Round', 'Demo League'] });
+const load = (db, reviewUserId = REVIEW) =>
+  loadCleanup(db, { reviewUserId, demoPlayerId: SAM, organizerId: 'admin', demoNames: ['Demo Round', 'Demo League'] });
 
 describe('ok', () => {
   it('throws on a page that may be cut', () => {
@@ -124,6 +131,8 @@ describe('planCleanup', () => {
     games: [],
     cups: [],
     leagues: [],
+    flights: [],
+    deletedIds: new Set(),
     members: [],
     // The rule must not look at the names, whoever passes them.
     demoNames: ['Demo Round', 'Demo League'],
@@ -207,6 +216,11 @@ describe('loadCleanup', () => {
     expect((await load(db)).plan.stops).toEqual([{ id: 'g1', reason: 'laget av en annen enn kontrolløren' }]);
   });
 
+  it('stops on a round the account made in the cup of somebody else', async () => {
+    const { db } = memoryDb({ tournaments: [row('theirs', { created_by: 'kari' })], games: [game('g1', { tournament_id: 'theirs' })] });
+    expect((await load(db)).plan.stops).toEqual([{ id: 'g1', reason: 'hører til en cup kontrolløren ikke eier' }]);
+  });
+
   it('takes a flight the account started in the demo league', async () => {
     const { db } = memoryDb({
       leagues: [row('demo', { name: 'Demo League', created_by: 'admin' })],
@@ -215,6 +229,54 @@ describe('loadCleanup', () => {
     });
     const { plan } = await load(db);
     expect([ids(plan.games), plan.leagues, plan.stops]).toEqual([['g1'], [], []]);
+  });
+
+  it.each([
+    ['a real league of the organiser', { name: 'Vinterliga', created_by: 'admin' }],
+    ['a league somebody else gave the demo name', { name: 'Demo League', created_by: 'kari' }],
+  ])('stops on a flight the account started in %s', async (_what, league) => {
+    const { db } = memoryDb({
+      leagues: [row('other', league)],
+      league_rounds: [{ id: 'r1', league_id: 'other' }],
+      games: [game('g1', { league_round_id: 'r1' })],
+    });
+    expect((await load(db)).plan.stops).toEqual([{ id: 'g1', reason: 'hører til en liga kontrolløren ikke eier' }]);
+  });
+
+  describe('a flight in the demo league from a reviewer who deleted the account', () => {
+    const seed = (...players) => ({
+      leagues: [row('demo', { name: 'Demo League', created_by: 'admin' })],
+      league_rounds: [{ id: 'r1', league_id: 'demo' }],
+      games: [game('old', { created_by: 'old-review', league_round_id: 'r1', status: 'finished' })],
+      game_players: players.map((user_id) => ({ game_id: 'old', user_id })),
+    });
+
+    it.each(['the account is new', 'there is no account'])('stops when a real person is in it, also when %s', async (when) => {
+      const { db } = memoryDb(seed('old-review', 'nina'));
+      const result = await load(db, when === 'there is no account' ? NO_ACCOUNT : REVIEW);
+      expect(result.plan.stops).toEqual([{ id: 'old', reason: WITH_OTHERS }]);
+      expect(cleanupLines(result)[0]).toBe('Flight i demo-ligaen: «Runde old» (old), finished');
+    });
+
+    it('does not stop for the deleted reviewer and a guest', async () => {
+      const { db } = memoryDb(seed('old-review', 'guest'));
+      expect((await load(db)).plan.stops).toEqual([]);
+    });
+  });
+
+  it('a deleted account in a round of the reviewer is still somebody', async () => {
+    const { db } = memoryDb({ games: [game('g1')], game_players: [{ game_id: 'g1', user_id: 'old-review' }] });
+    expect((await load(db)).plan.stops).toEqual([{ id: 'g1', reason: WITH_OTHERS }]);
+  });
+
+  it('reads the rare shot choice of the account and the demo player', async () => {
+    const { db } = memoryDb({
+      notification_preferences: [
+        { user_id: REVIEW, share_rare_shots: true },
+        { user_id: SAM, share_rare_shots: false },
+      ],
+    });
+    expect((await load(db)).rareShots).toEqual({ reviewer: true, demoPlayer: false });
   });
 
   it.each([true, false])('says whether a club blocks «Slett konto» (%s)', async (soleClubOwner) => {
@@ -230,7 +292,7 @@ describe('loadCleanup', () => {
 });
 
 describe('cleanupLines', () => {
-  const empty = { games: [], cups: [], leagues: [], stops: [] };
+  const empty = { games: [], flights: [], cups: [], leagues: [], stops: [] };
   const rareShots = { reviewer: true, demoPlayer: false };
   const lines = (course) =>
     cleanupLines({
@@ -284,7 +346,7 @@ describe('deleteOwned', () => {
     expect(tables.course_position_reports.map((r) => r.user_id)).toEqual(['kari']);
     expect(tables.notifications.map((n) => n.archived_at !== null)).toEqual([true, false]);
     const again = await load(db);
-    expect(again.plan).toEqual({ games: [], cups: [], leagues: [], stops: [] });
+    expect(again.plan).toEqual({ games: [], flights: [], cups: [], leagues: [], stops: [] });
     expect(again.positions).toEqual([]);
   });
 
@@ -293,6 +355,14 @@ describe('deleteOwned', () => {
     const plan = { games: [game('theirs')], cups: [], leagues: [], stops: [] };
     await expect(deleteOwned(db, plan, REVIEW)).rejects.toThrow('slett games: traff 0 rader, forventet 1');
     expect(ids(tables.games)).toContain('theirs');
+  });
+
+  it('leaves a round the account made after the list was read', async () => {
+    const { db, tables } = memoryDb(seed());
+    const { plan } = await load(db);
+    tables.games.push(game('new'));
+    await deleteOwned(db, plan, REVIEW);
+    expect(ids(tables.games)).toEqual(['theirs', 'new']);
   });
 
   it('writes nothing when the plan has a stop', async () => {
@@ -307,6 +377,12 @@ describe('deleteOwned', () => {
     await expect(deleteOwned(db, (await load(db)).plan, REVIEW)).rejects.toThrow('slett tournaments');
     expect(ids(tables.games)).toEqual(['theirs']);
     expect(tables.notifications[0].archived_at).not.toBeNull();
+  });
+});
+
+describe('isUnclaimedGuest', () => {
+  it('is a guest on the placeholder address, and nobody else', () => {
+    expect(USERS.filter(isUnclaimedGuest).map((u) => u.id)).toEqual(['guest']);
   });
 });
 
@@ -344,5 +420,14 @@ describe('provision-review-account.mjs', () => {
     expect(main).toContain('if (game.created_by !== organizer.id) {');
     expect(main).toContain('if (league.created_by !== organizer.id) {');
     expect(main).not.toContain('created_by !== reviewUserId');
+  });
+
+  it('checks the demo league also when the account is gone', () => {
+    expect(main).toContain('reviewUserId: reviewUserId ?? NO_ACCOUNT');
+  });
+
+  it('uses a guest again only while nobody has taken the result', () => {
+    expect(main).toContain("select('id, name, is_guest, email')");
+    expect(main).toContain('users.filter(isUnclaimedGuest)');
   });
 });
