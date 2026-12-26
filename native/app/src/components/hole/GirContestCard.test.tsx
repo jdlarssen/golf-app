@@ -265,4 +265,31 @@ describe('GirContestCard', () => {
     await renderLoaded();
     expect(screen.getByTestId(`${ID}-subtitle`)).toHaveTextContent('Ikke lagret');
   });
+
+  it('feilet «truffet», sendes «truffet» på nytt, også når en annen har satt det i mellomtiden', async () => {
+    await renderLoaded();
+    await openSheet();
+    server.holdWrites = true;
+    await fireEvent.press(screen.getByTestId(`${ID}-line-marte`));
+    await act(async () => server.heldWrites[0].release({ ok: false, error: 'db_error' }));
+    server.holdWrites = false;
+    writeGirAs('tore', { holeNumber: 5, userIds: ['marte'], hit: true });
+    await act(async () => harness.poll());
+    expect(checked('marte')).toBe(true);
+    await fireEvent.press(screen.getByTestId(`${ID}-line-marte`));
+    expect(record.mock.calls.map(([w]) => w.hit)).toEqual([true, true]);
+    expect(subtitle()).not.toHaveTextContent(/Ikke lagret/);
+  });
+
+  it('feilet et trykk for å fjerne krysset, sendes «bommet» på nytt', async () => {
+    writeGirAs('tore', { holeNumber: 5, userIds: ['marte'], hit: true });
+    await renderLoaded();
+    await openSheet();
+    server.holdWrites = true;
+    await fireEvent.press(screen.getByTestId(`${ID}-line-marte`));
+    await act(async () => server.heldWrites[0].release({ ok: false, error: 'db_error' }));
+    server.holdWrites = false;
+    await fireEvent.press(screen.getByTestId(`${ID}-line-marte`));
+    expect(record.mock.calls.map(([w]) => w.hit)).toEqual([false, false]);
+  });
 });

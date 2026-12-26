@@ -3553,7 +3553,7 @@
       "rowOffline": "Uten nett. Meld inn senere.",
       "rowFetchFailed": "Fikk ikke hentet. Prøver igjen.",
       "rowNotSaved": "Ikke lagret",
-      "answerStands": "{answer} gjelder",
+      "answerStands": "Nå: {answer}",
       "sheetOffline": "Du er uten nett. Kom tilbake til dette hullet og meld inn når du har dekning.",
       "distanceLabel": "Hvor nær?",
       "metre": "m",

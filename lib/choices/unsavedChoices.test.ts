@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearUnsavedChoices,
   dismissUnsavedChoices,
+  failedAsHit,
   getUnsavedChoices,
   startChoiceSave,
   subscribeUnsavedChoices,
@@ -98,5 +99,14 @@ describe('unsavedChoices', () => {
     stop();
     clearUnsavedChoices();
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('remembers that the last failed tap said «hit», until the choice is sent again', () => {
+    const tap = (hit: boolean) => startChoiceSave({ gameId: 'g', holeNumber: 5, keys: ['gir:a', 'gir:b'], what: 'GIR', hit });
+    tap(true).failed('nett');
+    expect(failedAsHit(getUnsavedChoices(), 'g', 5, ['gir:b'])).toBe(true);
+    expect(failedAsHit(getUnsavedChoices(), 'g', 6, ['gir:b'])).toBe(false);
+    tap(false).failed('nett');
+    expect(failedAsHit(getUnsavedChoices(), 'g', 5, ['gir:b'])).toBe(false);
   });
 });

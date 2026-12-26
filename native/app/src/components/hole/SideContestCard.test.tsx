@@ -343,7 +343,7 @@ describe('SideContestCard', () => {
     await openSheet();
     await fireEvent.press(screen.getByTestId(`${ID}-line-marte`));
     await act(async () => server.heldWrites[0].release({ ok: false, error: 'db_error' }));
-    expect(screen.getByTestId(`${ID}-subtitle`)).toHaveTextContent('Ikke lagret. Jonas · 2,5 m gjelder');
+    expect(screen.getByTestId(`${ID}-subtitle`)).toHaveTextContent('Ikke lagret. Nå: Jonas · 2,5 m');
 
     await fireEvent.press(screen.getByTestId(`${ID}-line-jonas`));
     expect(record).toHaveBeenLastCalledWith(expect.objectContaining({ winnerUserId: 'jonas', distanceM: 2.5 }));
@@ -352,14 +352,15 @@ describe('SideContestCard', () => {
     expect(screen.queryByTestId(`${ID}-sheet-notice`)).toBeNull();
   });
 
-  it('uten nett sier raden fortsatt «Ikke lagret»', async () => {
+  it('uten nett sier raden både «Ikke lagret» og hvorfor den er låst', async () => {
     server.holdWrites = true;
     const view = await renderLoaded();
     await openSheet();
     await fireEvent.press(screen.getByTestId(`${ID}-line-jonas`));
     await act(async () => server.heldWrites[0].release({ ok: false, error: 'db_error' }));
     await view.rerender(<Harness online={false} />);
-    expect(screen.getByTestId(`${ID}-subtitle`)).toHaveTextContent('Ikke lagret');
+    expect(screen.getByTestId(`${ID}-subtitle`)).toHaveTextContent('Ikke lagret. Uten nett. Meld inn senere.');
+    expect(screen.getByTestId(ID).props.accessibilityLabel).toContain('Ikke lagret. Uten nett. Meld inn senere.');
     expect(screen.getByTestId(ID).props.accessibilityState).toEqual({ disabled: true });
   });
 });

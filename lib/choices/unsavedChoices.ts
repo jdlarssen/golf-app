@@ -4,7 +4,7 @@
  *
  * A choice goes straight to the server and never into the sync queue. When it
  * fails after the player has gone to the next hole, the card that sent it is
- * gone, so the failure is kept here instead: in memory, for as long as the app
+ * off the screen, so the failure is kept here instead: in memory, for as long as the app
  * or the tab is open. Nothing is sent again from this list; the player makes
  * the choice once more on the hole.
  *
@@ -21,6 +21,8 @@ export interface UnsavedChoice {
   what: string;
   /** Why it was not saved, for the card on the hole. */
   error: string;
+  /** GIR only: what the tap said, so the next one can say it again (`failedAsHit`). */
+  hit?: boolean;
 }
 
 export interface ChoiceSave {
@@ -76,8 +78,9 @@ export function startChoiceSave(choice: {
   /** Several for GIR: one tap can cover both players on a side. */
   keys: readonly string[];
   what: string;
+  hit?: boolean;
 }): ChoiceSave {
-  const { gameId, holeNumber, keys, what } = choice;
+  const { gameId, holeNumber, keys, what, hit } = choice;
   const save = ++lastSave;
   const ids = new Map(keys.map((key) => [key, idOf(gameId, holeNumber, key)]));
   for (const id of ids.values()) running.set(id, save);
@@ -98,7 +101,7 @@ export function startChoiceSave(choice: {
     failed: (error) => {
       const failedKeys = settle();
       if (failedKeys.length === 0) return;
-      replace([...entries, ...failedKeys.map((key) => ({ gameId, holeNumber, key, what, error }))]);
+      replace([...entries, ...failedKeys.map((key) => ({ gameId, holeNumber, key, what, error, hit }))]);
     },
   };
 }
@@ -126,6 +129,23 @@ export function unsavedError(
   matches: (key: string) => boolean,
 ): string | null {
   return list.filter((e) => e.gameId === gameId && e.holeNumber === holeNumber && matches(e.key)).pop()?.error ?? null;
+}
+
+/**
+ * Did the last failed tap on this ball say «hit»? Then the next one must say it
+ * again, also when a flight-mate has set the hit in the meantime: a plain toggle
+ * would take it away. A failed tap to REMOVE a hit needs nothing, for the ball
+ * has snapped back and the toggle says «missed» again.
+ */
+export function failedAsHit(
+  list: readonly UnsavedChoice[],
+  gameId: string,
+  holeNumber: number,
+  keys: readonly string[],
+): boolean {
+  return list.some(
+    (e) => e.hit === true && e.gameId === gameId && e.holeNumber === holeNumber && keys.includes(e.key),
+  );
 }
 
 /**

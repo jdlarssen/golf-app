@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import { Activity } from 'react';
 import type { Mock } from 'vitest';
 
 // IMPORTANT: All mocks must be declared before importing the component under
@@ -1318,6 +1319,36 @@ describe('HoleClient — wolf on the hole (#2314)', () => {
       expect.objectContaining({ holeNumber: 17, wolfUserId: 'u3', choice: 'lone', partnerUserId: null }),
     );
     expect(screen.getByTestId('wolf-badge')).toHaveTextContent('Lone Wolf');
+  });
+
+  // Next keeps the last pages hidden instead of unmounting them, so the hole's
+  // state outlives a change of hole.
+  it('the wolf who closed the window without a choice gets it again when they come back to the hole', () => {
+    const hole = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <HoleClient {...wolfProps({ myUserId: 'u3', wolfTurn: turn })} />
+      </Activity>
+    );
+    const { rerender } = render(hole('visible'));
+    fireEvent.click(screen.getByTestId('wolf-modal-close'));
+    expect(screen.queryByTestId('wolf-choice-modal')).toBeNull();
+    rerender(hole('hidden'));
+    rerender(hole('visible'));
+    expect(screen.getByTestId('wolf-choice-modal')).toBeVisible();
+  });
+
+  it('a change that was open when the hole was left is closed when the wolf comes back', () => {
+    readWolfChoicesMock.mockResolvedValue([blind]);
+    const hole = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <HoleClient {...wolfProps({ myUserId: 'u3', wolfTurn: turn, wolfChoices: [blind] })} />
+      </Activity>
+    );
+    const { rerender } = render(hole('visible'));
+    fireEvent.click(screen.getByRole('button', { name: 'Endre valget' }));
+    rerender(hole('hidden'));
+    rerender(hole('visible'));
+    expect(screen.queryByTestId('wolf-choice-modal')).toBeNull();
   });
 
   it('only the wolf on the hole gets «Endre valget», and only while the round runs', () => {

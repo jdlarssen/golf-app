@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { useEffect, type ComponentProps } from 'react';
+import { Activity, useEffect, type ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearUnsavedChoices } from '@/lib/choices/unsavedChoices';
 import { fake, resetServer, server, writeSideAs } from '@/tests/sideClaimsServer';
@@ -473,10 +473,56 @@ describe('SideContestEntry', () => {
     await openSheet();
     await click(`${ID}-line-marte`);
     await act(async () => server.heldWrites[0].release({ ok: false, error: 'db_error' }));
-    expect(subtitle()).toHaveTextContent('Ikke lagret. Jonas · 2,5 m gjelder');
+    expect(subtitle()).toHaveTextContent('Ikke lagret. Nå: Jonas · 2,5 m');
     await click(`${ID}-line-jonas`);
     expect(fake.recordSideClaim).toHaveBeenLastCalledWith(expect.objectContaining({ winnerUserId: 'jonas', distanceM: 2.5 }));
     await act(async () => server.heldWrites[1].release());
     expect(subtitle().textContent).toBe('Jonas · 2,5 m');
+  });
+
+  /** The hole as Next keeps it after the player has gone on: hidden, state alive, effects cleaned up. */
+  const hole = (mode: 'visible' | 'hidden') => (
+    <Activity mode={mode}>
+      <Harness />
+    </Activity>
+  );
+
+  it('a save that fails while the hole is hidden: the choice has snapped back when the player returns', async () => {
+    server.holdWrites = true;
+    const { rerender } = render(hole('visible'));
+    await act(async () => undefined);
+    await openSheet();
+    await click(`${ID}-line-jonas`);
+    rerender(hole('hidden'));
+    await act(async () => server.heldWrites[0].release({ ok: false, error: 'db_error' }));
+    rerender(hole('visible'));
+    await act(async () => undefined);
+    expect(subtitle().textContent).toBe('Ikke lagret');
+    expect(pressed('jonas')).toBe('false');
+  });
+
+  it('a save that lands while the hole is hidden stands when the player returns, and gives way to a newer read', async () => {
+    server.holdWrites = true;
+    const { rerender } = render(hole('visible'));
+    await act(async () => undefined);
+    await openSheet();
+    await click(`${ID}-line-jonas`);
+    rerender(hole('hidden'));
+    await act(async () => server.heldWrites[0].release());
+    rerender(hole('visible'));
+    await act(async () => undefined);
+    expect(subtitle().textContent).toBe('Jonas');
+    writeSideAs('tore', { category: 'closest_to_pin', holeNumber: 7, winnerUserId: 'marte', distanceM: null });
+    await act(async () => harness.poll());
+    expect(subtitle().textContent).toBe('Marte');
+  });
+
+  it('offline the row keeps the reason it is locked after «Ikke lagret»', async () => {
+    server.rejectWrites = 1;
+    const { rerender } = await renderLoaded();
+    await openSheet();
+    await click(`${ID}-line-jonas`);
+    rerender(<Harness online={false} />);
+    expect(subtitle().textContent).toBe('Ikke lagret. Uten nett. Meld inn senere.');
   });
 });

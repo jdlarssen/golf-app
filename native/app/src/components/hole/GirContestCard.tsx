@@ -11,7 +11,7 @@
 // Arrangøren taster fortsatt cupens GIR-tellere selv; innmeldingene står bare
 // ved siden av (del E).
 import { useEffect, useRef, useState } from 'react';
-import { startChoiceSave, unsavedError } from '../../../../../lib/choices/unsavedChoices';
+import { failedAsHit, startChoiceSave, unsavedError } from '../../../../../lib/choices/unsavedChoices';
 import type { HoleContest } from '../../../../../lib/games/sideContest';
 import { recordGirClaims, type GirClaim } from '../../data/sideClaims';
 import {
@@ -56,6 +56,9 @@ export interface GirBallLine {
  */
 type Pending = { hit: boolean; save: number; holdUntil: number | null };
 
+/** Én rad per ball i lista over valg som ikke ble lagret. */
+const girKeys = (userIds: readonly string[]) => userIds.map((userId) => `gir:${userId}`);
+
 export function GirContestCard({
   gameId,
   holeNumber,
@@ -94,7 +97,8 @@ export function GirContestCard({
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<ReadonlyMap<string, Pending>>(new Map());
   // Feilen bor utenfor kortet, så den står når arket er lukket eller hullet er forlatt.
-  const error = unsavedError(useUnsavedChoices(), gameId, holeNumber, (key) => key.startsWith('gir:'));
+  const unsavedChoices = useUnsavedChoices();
+  const error = unsavedError(unsavedChoices, gameId, holeNumber, (key) => key.startsWith('gir:'));
 
   const alive = useRef(true);
   useEffect(() => {
@@ -164,7 +168,7 @@ export function GirContestCard({
       for (const userId of userIds) next.set(userId, { hit, save: mySave, holdUntil: null });
       return next;
     });
-    const unsaved = startChoiceSave({ gameId, holeNumber, keys: userIds.map((userId) => `gir:${userId}`), what: contestTitle('gir') });
+    const unsaved = startChoiceSave({ gameId, holeNumber, keys: girKeys(userIds), what: contestTitle('gir'), hit });
     chain.current = chain.current.then(async () => {
       const result = await recordGirClaims({ gameId, holeNumber, userIds, hit });
       if (result.ok) unsaved.saved();
@@ -195,7 +199,8 @@ export function GirContestCard({
 
   const toggle = (ball: GirBallLine) => {
     if (!online || !loaded) return;
-    save(ball.userIds, !ballHit(ball));
+    // Feilet «truffet», sendes «truffet» på nytt, uansett hva skjermen viser nå.
+    save(ball.userIds, failedAsHit(unsavedChoices, gameId, holeNumber, girKeys(ball.userIds)) || !ballHit(ball));
   };
 
   const noneHit = () => {

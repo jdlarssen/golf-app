@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { useEffect, type ComponentProps } from 'react';
+import { Activity, useEffect, type ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearUnsavedChoices } from '@/lib/choices/unsavedChoices';
 import { fake, resetServer, server, writeGirAs } from '@/tests/sideClaimsServer';
@@ -364,5 +364,60 @@ describe('GirContestEntry', () => {
     await act(async () => server.heldWrites[0].release({ ok: false, error: 'db_error' }));
     await renderLoaded();
     expect(subtitle()).toHaveTextContent('Ikke lagret');
+  });
+
+  /** The hole as Next keeps it after the player has gone on: hidden, state alive, effects cleaned up. */
+  const hole = (mode: 'visible' | 'hidden') => (
+    <Activity mode={mode}>
+      <Harness />
+    </Activity>
+  );
+
+  it('a save that fails while the hole is hidden: the ball has snapped back, and the next tap says «hit» again', async () => {
+    server.holdWrites = true;
+    const { rerender } = render(hole('visible'));
+    await act(async () => undefined);
+    await click(ID);
+    await click(`${ID}-line-marte`);
+    rerender(hole('hidden'));
+    await act(async () => server.heldWrites[0].release({ ok: false, error: 'db_error' }));
+    rerender(hole('visible'));
+    await act(async () => undefined);
+    expect(subtitle().textContent).toBe('Ikke lagret');
+    expect(pressed('marte')).toBe('false');
+    await click(`${ID}-line-marte`);
+    expect(hits()).toEqual([true, true]);
+  });
+
+  it('a tap that failed as «hit» is sent as «hit» again, also when a flight-mate has set it in the meantime', async () => {
+    await renderLoaded();
+    await click(ID);
+    server.rejectWrites = 1;
+    await click(`${ID}-line-marte`);
+    writeGirAs('tore', { holeNumber: 5, userIds: ['marte'], hit: true });
+    await act(async () => harness.poll());
+    expect(pressed('marte')).toBe('true');
+    await click(`${ID}-line-marte`);
+    expect(hits()).toEqual([true, true]);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('a tap that failed to take the hit away is sent as «missed» again', async () => {
+    writeGirAs('tore', { holeNumber: 5, userIds: ['marte'], hit: true });
+    await renderLoaded();
+    await click(ID);
+    server.rejectWrites = 1;
+    await click(`${ID}-line-marte`);
+    await click(`${ID}-line-marte`);
+    expect(hits()).toEqual([false, false]);
+  });
+
+  it('offline the row keeps the reason it is locked after «Ikke lagret»', async () => {
+    server.rejectWrites = 1;
+    const { rerender } = await renderLoaded();
+    await click(ID);
+    await click(`${ID}-line-marte`);
+    rerender(<Harness online={false} />);
+    expect(subtitle().textContent).toBe('Ikke lagret. Uten nett. Meld inn senere.');
   });
 });

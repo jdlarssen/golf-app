@@ -203,6 +203,16 @@ export function useWolfHole(args: {
 
   const [modalDismissed, setModalDismissed] = useState(false);
   const [changing, setChanging] = useState(false);
+  // Next beholder de siste hullene skjult med tilstanden sin. Når ulven går fra
+  // hullet, begynner vinduet derfor på nytt: uten valg åpner det seg igjen når
+  // ulven kommer tilbake.
+  useEffect(
+    () => () => {
+      setModalDismissed(false);
+      setChanging(false);
+    },
+    [],
+  );
 
   // Hvem er Wolf på dette hullet? En lagret rad vinner (f.eks. admin-
   // override, eller et valg som kom via realtime), ellers motorens ulv fra
@@ -225,8 +235,7 @@ export function useWolfHole(args: {
 
   // Trigger modal automatisk når dette er min tur og ingen valg finnes ennå.
   // `dismissed` lar brukeren lukke modalen midt i et hull uten at den popper
-  // opp igjen. Når parent remounter (hull-bytte via `key={holeNumber}` på
-  // wrapper-div-en), starter dismissed på false igjen.
+  // opp igjen. Effekten over setter dismissed tilbake når ulven går fra hullet.
   const shouldShowModal =
     isWolf && iAmWolfForHole && !currentHoleWolfChoice && gameStatus === 'active';
   const canChange =

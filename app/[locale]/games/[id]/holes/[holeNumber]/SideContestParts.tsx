@@ -149,7 +149,7 @@ export function ContestRow({
   /** The answer, the points line, or the explanation when the row is locked. */
   subtitle: string;
   state: ContestRowState;
-  /** The last tap was not saved. When the flight has an answer, the row says what still counts. */
+  /** The last tap was not saved. The row also says what counts now, or why it is locked. */
   unsaved?: boolean;
   onPress: () => void;
   testId: string;
@@ -160,6 +160,7 @@ export function ContestRow({
   // hentet» in the muted one, «Uten nett» in the warning colour.
   const subtitleColor =
     state === 'offline' ? 'text-warning-text' : state === 'answered' ? 'text-text' : 'text-muted';
+  const rest = !unsaved ? subtitle : state === 'answered' ? text.answerStands(subtitle) : disabled ? subtitle : null;
   return (
     <button
       type="button"
@@ -178,19 +179,14 @@ export function ContestRow({
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-[15px] leading-[19px] font-semibold text-text">{title}</span>
         <span
-          className={`truncate text-[13px] leading-[17px] tabular-nums ${subtitleColor}`}
+          // Two things to say need room for two lines.
+          className={`${unsaved ? 'break-words' : 'truncate'} text-[13px] leading-[17px] tabular-nums ${subtitleColor}`}
           data-testid={`${testId}-subtitle`}
         >
-          {unsaved ? (
-            <>
-              <span className="font-semibold text-danger">
-                {state === 'answered' ? `${text.rowNotSaved}. ` : text.rowNotSaved}
-              </span>
-              {state === 'answered' && text.answerStands(subtitle)}
-            </>
-          ) : (
-            subtitle
+          {unsaved && (
+            <span className="font-semibold text-danger">{`${text.rowNotSaved}${rest ? '. ' : ''}`}</span>
           )}
+          {rest}
         </span>
       </span>
       {state === 'report' ? (

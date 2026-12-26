@@ -81,7 +81,7 @@ const SAVED_BY_MARTE = { me: false, name: 'Marte' } as const satisfies SavedByCa
 const SAVED_BY_UNNAMED = { me: false, name: null } as const satisfies SavedByCase;
 
 /** After «Ikke lagret» on the row: the answer the flight already has. */
-export const ANSWER_STANDS_CASE = { answer: 'Aksel · 2,5 m', text: 'Aksel · 2,5 m gjelder' };
+export const ANSWER_STANDS_CASE = { answer: 'Aksel · 2,5 m', text: 'Nå: Aksel · 2,5 m' };
 
 /** The app's `SIDE_CONTEST_TEXT`, key for key; the web maps each key to its message. */
 export const FIXED_STRINGS = {

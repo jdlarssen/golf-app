@@ -17,7 +17,7 @@
 // flight-mate wrote right after you. If the save fails the choice snaps back.
 // Saves go one at a time, so quick taps on + never land in the wrong order, and
 // each tap counts from the previous one.
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useUnsavedChoices } from '@/hooks/useUnsavedChoices';
 import { startChoiceSave, unsavedError } from '@/lib/choices/unsavedChoices';
 import type { SideClaim, SideClaimWriteResult } from '@/lib/games/sideClaims';
@@ -118,13 +118,6 @@ export function SideContestEntry({
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
 
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
   const chain = useRef<Promise<void>>(Promise.resolve());
   const latest = useRef(0);
 
@@ -163,6 +156,8 @@ export function SideContestEntry({
       keys: [category],
       what: text.title(category),
     });
+    // The answer is applied also when the player has gone on: Next keeps the last
+    // holes hidden with their state, so a tap that failed must snap back there too.
     chain.current = chain.current.then(async () => {
       let result: SideClaimWriteResult;
       try {
@@ -179,7 +174,6 @@ export function SideContestEntry({
       }
       if (result.ok) unsaved.saved();
       else unsaved.failed(text.describeFailure(result.error, contest));
-      if (!alive.current) return;
       if (result.ok) {
         // Saved: the tap stands until a read that starts now or later has answered.
         const holdUntil = startedSeq();
