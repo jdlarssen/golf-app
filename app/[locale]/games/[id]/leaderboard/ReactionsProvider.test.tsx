@@ -138,5 +138,11 @@ describe('ReactionsProvider — shown again', () => {
     await act(async () => rerender(page('visible')));
     expect(getReactionsSummary).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('fire').textContent).toBe('3');
+
+    // Back through a link: a new visit, but the state still ignores `initial`.
+    rerender(page('hidden'));
+    visit += 1;
+    await act(async () => rerender(page('visible')));
+    expect(getReactionsSummary).toHaveBeenCalledTimes(2);
   });
 });
