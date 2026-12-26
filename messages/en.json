@@ -4989,6 +4989,7 @@
         "setTeeOffButton": "Set start time",
         "allReadyBody": "All players have submitted{andApproved} their scorecards. The game can be ended — the leaderboard will be open to all participants.",
         "matchesFinishToo": "The {count, plural, one {match} other {# matches}} on the round will be ended at the same time.",
+        "matchesNeverStarted": "{count, plural, one {This match} other {These matches}} never started and {count, plural, one {gives} other {give}} no points: {matches}. To make {count, plural, one {it} other {them}} count, start {count, plural, one {it} other {them}} first.",
         "allReadyAndApproved": " and approved",
         "endingGame": "Ending…",
         "forceEndButton": "End anyway",
