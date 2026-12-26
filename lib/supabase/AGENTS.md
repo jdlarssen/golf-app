@@ -181,6 +181,7 @@ Helper functions er `SECURITY DEFINER` for å unngå rekursjons-feller.
 ## Lagets slag låses når én på laget har levert (0279)
 
 - På et hull der laget deler én ball, tar databasen ikke imot slag for laget når en aktiv makker har levert. Det gjelder vanlig føring, arrangøren og føringslenken. Global admin slipper gjennom, som på et levert kort.
+- Låsen gjelder slagene ved vanlig føring. Oppsettet av runden og spillerradene styres fortsatt av den som opprettet runden.
 - Regelen er `team_has_delivered`. To restriktive policyer på `scores` og `save_scoring_link_strokes` spør den. Den svarer nei til en som ikke får lese runden.
 - `upsert_score_if_newer` kjenner avslaget på policynavnet i feilen, og svarer som om et nyere tall vant. Endrer du navnet på en av de to policyene, må funksjonen endres i samme migrasjon.
 - Oppdateringsregelen er en `WITH CHECK`, ikke en `USING`: da sier `guard_scores_self_update` fra om feil klokke først.
@@ -191,6 +192,7 @@ Helper functions er `SECURITY DEFINER` for å unngå rekursjons-feller.
 ## En cuprunde og matchene på den — serveren starter og flytter (0283)
 
 - En runde og matchene som leser slagene fra den, er en bunt. En innlogget arrangør kan ikke starte et spill i en bunt eller endre side og flight på det med sin egen klient. Serveren gjør det for hele bunten. Global admin slipper gjennom.
+- Regelen gjelder rader som står i bunten. Arrangøren bestemmer selv over spillet sitt, også om det skal stå i bunten.
 - Skriv derfor `status = 'active'`, `team_number` og `flight_number` i en bunt med tjenesteklienten, etter at ruta har sjekket arrangøren.
 - Hvilke spill som er i en bunt, har to hjem som endres sammen: `game_in_bundle` i databasen og `inBundle` i `lib/games/roundBundle.ts`. `lib/games/roundBundleDbRule.test.ts` holder dem like.
 - `INSERT` sjekkes ikke: arrangørens egen klient legger inn spillerne når cuprunden opprettes.

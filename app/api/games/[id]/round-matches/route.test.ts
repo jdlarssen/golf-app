@@ -93,6 +93,8 @@ describe('GET /api/games/[id]/round-matches', () => {
       { userId: 'aksel', team: 1, courseHandicap: 12, rawCourseHandicap: 11.6 },
       { userId: 'even', team: 2, courseHandicap: null, rawCourseHandicap: null },
     ]);
+    // The empty holes of a hidden match would tell the players how it stands.
+    expect(JSON.stringify(body)).not.toMatch(/undecided/i);
   });
 
   it('says who withdrew and who gets the points of a match that never starts', async () => {
