@@ -27,6 +27,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { Alert } from 'react-native';
 import { deleteAccount, fetchDeleteStatus } from '../data/account';
 import { unsentAfterDrain } from '../data/logout';
+import { isDeviceOnline } from '../data/syncTriggers';
 import {
   ACCOUNT_TEXT,
   deleteBlockWebLink,
@@ -54,6 +55,7 @@ jest.mock('../data/account', () => ({
   fetchDeleteStatus: jest.fn(),
   deleteAccount: jest.fn(),
 }));
+jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 jest.mock('../data/logout', () => ({ unsentAfterDrain: jest.fn() }));
 // Bare `openWeb` byttes ut, så knappen ikke prøver å åpne en nettleser.
 jest.mock('../lib/webLink', () => ({
@@ -62,11 +64,12 @@ jest.mock('../lib/webLink', () => ({
 }));
 
 const goBack = jest.fn();
+const isFocused = jest.fn(() => true);
 
 async function renderScreen() {
   await render(
     <DeleteAccount
-      {...({ navigation: { goBack } } as unknown as ScreenProps<'DeleteAccount'>)}
+      {...({ navigation: { goBack, isFocused } } as unknown as ScreenProps<'DeleteAccount'>)}
     />,
   );
   await waitFor(() => {
@@ -232,6 +235,30 @@ describe('DeleteAccount', () => {
     await waitFor(() => expect(alert).toHaveBeenCalledTimes(2));
     await answer('destructive');
     await waitFor(() => expect(deleteAccount).toHaveBeenCalledTimes(1));
+  });
+
+  it.each([0, 6])('går du tilbake mens slagene sendes (%s igjen), slettes ingenting og ingen spør', async (unsent) => {
+    let answer: (left: number) => void = () => {};
+    (unsentAfterDrain as jest.Mock).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await renderScreen();
+    await fireEvent.press(screen.getByTestId('delete-account-submit'));
+    isFocused.mockReturnValueOnce(false);
+    await act(async () => answer(unsent));
+    expect(deleteAccount).not.toHaveBeenCalled();
+    expect(alert).not.toHaveBeenCalled();
+    expect(screen.getByTestId('delete-account-submit')).toHaveTextContent(ACCOUNT_TEXT.deleteButton);
+  });
+
+  it('uten nett: sier det med en gang, uten å spørre om slagene', async () => {
+    (isDeviceOnline as jest.Mock).mockReturnValueOnce(false);
+    (unsentAfterDrain as jest.Mock).mockResolvedValue(6);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await renderScreen();
+    await fireEvent.press(screen.getByTestId('delete-account-submit'));
+    expect(screen.getByTestId('delete-account-notice')).toHaveTextContent(describeDeleteFailure('offline'));
+    expect(unsentAfterDrain).not.toHaveBeenCalled();
+    expect(alert).not.toHaveBeenCalled();
   });
 
   it.each([0, null])('ingenting å sende, eller en base som ikke svarer (%s): sletter uten å spørre', async (unsent) => {

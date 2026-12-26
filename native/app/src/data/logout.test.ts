@@ -183,6 +183,8 @@ describe('logOut', () => {
     await AsyncStorage.setItem(LOCAL_DATA_OWNER_KEY, 'user-previous');
     await typeStroke(4);
 
+    // Kontoslettingen spør med samme telling.
+    expect(await logout().unsentAfterDrain('kontosletting')).toBe(0);
     expect(await logout().logOut()).toEqual({ ok: true });
 
     expect(supabase.rpc).not.toHaveBeenCalled();
