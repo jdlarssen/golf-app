@@ -148,6 +148,21 @@ export function findMyTeamCard(
   return cards.find((card) => card.memberIds.includes(userId)) ?? null;
 }
 
+/** Under hullet når en lagkamerat har levert, men ikke jeg (`holeLockOf`, #3174). */
+export function teamLockedText(opts: {
+  /** Raden til et annet lag er åpen. */
+  others: boolean;
+  /** Lagene på hullet. */
+  teams: number;
+  /** Den som er trukket, har ikke noe kort å levere. */
+  withdrawn: boolean;
+}): string {
+  const locked = opts.others
+    ? 'Laget ditt har levert, så slagene til laget er låst. Du kan føre for de andre.'
+    : `${opts.teams > 1 ? 'Lagene' : 'Laget'} har levert, så slagene er låst.`;
+  return opts.withdrawn ? locked : `${locked} Du må fortsatt levere ditt eget kort.`;
+}
+
 /**
  * Kapteinen for MITT lag — den som eier radene jeg fører i.
  *

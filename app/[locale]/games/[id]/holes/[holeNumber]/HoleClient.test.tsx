@@ -792,6 +792,43 @@ describe('HoleClient — deliver CTA for a non-captain (#1577)', () => {
       expect(screen.getByRole('link', { name: /Neste hull/ })).toBeInTheDocument();
     });
 
+    // The other team is still playing, and this phone may keep score for it.
+    describe('the other team has not delivered', () => {
+      const otherTeam = { ...teamCard[0], userId: 'b-captain', name: 'Lag 2 · Nina, Jon', teamNumber: 2 };
+      const teamBall = (format: 'greensome_matchplay' | 'foursomes_matchplay'): Partial<HoleClientProps> => ({
+        gameMode: 'solo_strokeplay',
+        cardMode: cardModeOf('solo_strokeplay', { team_ball: [{ from: 1, to: 9, format }] }),
+      });
+      const rows = () => screen.getAllByTestId('flight-row');
+
+      it.each<[string, number, Partial<HoleClientProps>]>([
+        ['greensome on a round card', 4, teamBall('greensome_matchplay')],
+        ['foursomes on a round card', 4, teamBall('foursomes_matchplay')],
+        ['patsome', 8, {}],
+        ['a round card, and I withdrew before the start', 4, { ...teamBall('greensome_matchplay'), withdrawn: true }],
+      ])('%s: only my team is locked, and a tap scores the other team', async (_name, hole, overrides) => {
+        withLocalRows([undefined, undefined]);
+        atHole(hole, { players: [lockedCard[0], otherTeam], ...overrides });
+        expect(rows()[0]).toBeDisabled();
+        expect(rows()[1]).toBeEnabled();
+        fireEvent.click(screen.getAllByTestId('rail-option').find((option) => option.textContent?.includes('4'))!);
+        await waitFor(() =>
+          expect(vi.mocked(writeScore)).toHaveBeenCalledWith(
+            expect.objectContaining({ userId: 'b-captain', holeNumber: hole, strokes: 4 }),
+          ),
+        );
+        expect(screen.getByRole('link', { name: /Neste hull/ })).toBeInTheDocument();
+      });
+
+      it.each<[string, number, Partial<HoleClientProps>]>([
+        ['both teams have delivered', 4, { ...teamBall('greensome_matchplay'), players: [lockedCard[0], { ...otherTeam, submitted: true }] }],
+        ['texas_scramble, where one delivers for the team', 4, { gameMode: 'texas_scramble', players: [lockedCard[0], otherTeam] }],
+      ])('%s: every row is locked', (_name, hole, overrides) => {
+        atHole(hole, overrides);
+        for (const row of rows()) expect(row).toBeDisabled();
+      });
+    });
+
     it.each<[string, Partial<HoleClientProps>]>([
       ['the round is finished', { gameStatus: 'finished' }],
       ['texas_scramble, where one delivers for the team', { gameMode: 'texas_scramble' }],
