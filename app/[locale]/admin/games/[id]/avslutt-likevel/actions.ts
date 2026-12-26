@@ -12,7 +12,7 @@ import {
 import { supportsWithdrawal } from '@/lib/scoring';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import type { GameStatus } from '@/lib/games/status';
-import { openRoundOf } from '@/lib/games/roundBundle';
+import { openRoundOf, withRoundDeliveries } from '@/lib/games/roundBundle';
 import { endGame } from '../actions';
 
 /**
@@ -112,9 +112,13 @@ export async function endGameMarkingWithdrawals(
       );
       redirect({ href: `${detailPath}?error=db_players`, locale });
     }
+    const tickedRows = await withRoundDeliveries(supabase, game, ticked ?? []).catch((err: unknown) => {
+      console.error('[endGameMarkingWithdrawals] deliveries of the round failed', err);
+      return null;
+    });
+    if (!tickedRows) redirect({ href: `${detailPath}?error=db_players`, locale });
     // Stop before writing when any ticked player is missing from the roster
     // (removed, or a crafted id), has submitted, or is already withdrawn.
-    const tickedRows = ticked ?? [];
     if (
       tickedRows.length !== withdrawUserIds.length ||
       tickedRows.some(

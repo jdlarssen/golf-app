@@ -133,6 +133,25 @@ export async function openRoundOf(client: SupabaseClient<Database>, game: Bundle
   return (await roundStatus(client, game.source_game_id)) === 'active' ? (game.source_game_id ?? null) : null;
 }
 
+/**
+ * The players of a game with the deliveries that count for them. A match is
+ * delivered on the round it reads, and its own rows never carry a delivery.
+ */
+export async function withRoundDeliveries<T extends { user_id: string }>(
+  client: SupabaseClient<Database>,
+  game: BundleLinks,
+  players: readonly T[],
+): Promise<T[]> {
+  if (!game.source_game_id) return [...players];
+  const { data, error } = await client
+    .from('game_players')
+    .select('user_id, submitted_at, submitted_by_user_id, marker_user_id, approved_at')
+    .eq('game_id', game.source_game_id);
+  if (error) throw error;
+  const delivered = new Map((data ?? []).map((row) => [row.user_id, row]));
+  return players.map((row) => ({ ...row, ...delivered.get(row.user_id) }));
+}
+
 /** A finished match is opened again with its round, when the round is finished too. */
 export async function reopensWithItsRound(client: SupabaseClient<Database>, game: BundleLinks): Promise<boolean> {
   return (await roundStatus(client, game.source_game_id)) === 'finished';
