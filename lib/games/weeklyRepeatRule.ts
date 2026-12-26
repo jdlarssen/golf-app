@@ -15,12 +15,15 @@ export type CanRepeatWeeklyInput = {
   groupId: string | null | undefined;
   /** The organiser chose tee-off «Nå» (#2463): a one-off round. */
   teeOffNow: boolean;
+  /** Null: not judged here (the form asks again with the format on screen). */
+  gameMode: string | null;
 };
 
 /**
  * May this round repeat weekly? Only a standalone round: no cup match, no
- * league round, no derived game, no club tournament (`isClubTournament`) and
- * no tee-off «Nå». The one home of the rule (AGENTS.md trap #4): the wizard
+ * league round, no derived game, no club tournament (`isClubTournament`), no
+ * tee-off «Nå» and no byttelag: its setup names exactly four, and the next round
+ * leaves out whoever withdrew or is blocked (#3209). The one home of the rule (AGENTS.md trap #4): the wizard
  * shows the switch by it, the server forces `false` by it, and the finish tail
  * checks it again. The DB's `games_repeat_weekly_standalone` CHECK (0240)
  * covers the first three; `weeklyRepeat.test.ts` holds the two together.
@@ -31,10 +34,11 @@ export function canRepeatWeekly({
   sourceGameId,
   groupId,
   teeOffNow,
+  gameMode,
 }: CanRepeatWeeklyInput): boolean {
   if (tournamentId || leagueRoundId || sourceGameId) return false;
   if (isClubTournament({ groupId, tournamentId })) return false;
-  return !teeOffNow;
+  return !teeOffNow && gameMode !== 'mixed_round';
 }
 
 const LOCAL_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;

@@ -822,13 +822,13 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // (`canRepeatWeekly`, samme regel som nettet). Appen har ingen liga.
   const repeatWeeklyAllowed =
     intent === 'kompis' &&
-    !hasFixedFour(gameMode) &&
     canRepeatWeekly({
       tournamentId: null,
       leagueRoundId: null,
       sourceGameId: null,
       groupId: null,
       teeOffNow,
+      gameMode,
     });
   const repeatWeekly = repeatWeeklyAllowed && repeatWeeklyChoice;
   // #2450: rundene fra «Nytt spill» er alltid frittstående (cuper og ligaer

@@ -87,6 +87,7 @@ export async function spawnWeeklyRepeat(
       sourceGameId: source.source_game_id,
       groupId: source.group_id,
       teeOffNow: false,
+      gameMode: source.game_mode,
     })
   ) {
     return { spawned: false, reason: 'not_standalone' };

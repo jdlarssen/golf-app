@@ -1019,6 +1019,7 @@ export function useGameFormState({
       sourceGameId: null,
       groupId,
       teeOffNow,
+      gameMode,
     });
   const repeatWeekly = repeatWeeklyChoice && repeatWeeklyAllowed;
   // #2450: a standalone round (`isStandaloneRound`) with a time: «Nå» has no

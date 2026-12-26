@@ -593,7 +593,7 @@ export function draftToFormData(draft: GameDraft): WizardFormData {
   // Ventelista er på til arrangøren slår den av, som nettets `useGameFormState`.
   form.set('waitlist_enabled', draft.waitlistEnabled === false ? '' : '1');
   // #2460: «Gjenta hver uke», som nettets skjulte felt: '1' når den er på.
-  form.set('repeat_weekly', draft.repeatWeekly && !hasFixedFour(draft.gameMode) ? '1' : '');
+  form.set('repeat_weekly', draft.repeatWeekly ? '1' : '');
   // #2450: «Minn gjengen på runden», som nettets skjulte felt: '1' på, tomt av.
   form.set('evening_reminder', draft.eveningReminder === false ? '' : '1');
 
@@ -749,6 +749,7 @@ export function buildDraftPayload(draft: GameDraft, nineHoles = false): {
         sourceGameId: null,
         groupId: draft.groupId,
         teeOffNow: draft.teeOffNow === true,
+        gameMode: draft.gameMode,
       }),
       // #3097 PR 5: appen lager bare frittstående runder (ingen cup, liga eller
       // avledet spill), som nettets `isStandaloneRound` i `actions.ts`.

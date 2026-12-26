@@ -219,6 +219,8 @@ function repeatWeeklyValues(
       sourceGameId: null,
       groupId: null,
       teeOffNow: false,
+      // The links only: a draft can change its format in the form.
+      gameMode: null,
     }),
   };
 }
