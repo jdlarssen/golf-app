@@ -439,13 +439,18 @@ export function OrganiserSection({
   // Nå: mangler noen, står radene framme (påkrevd arbeid — starten er blokkert).
   // Er alle fordelt, ligger de bak «Juster», og arrangøren bestemmer selv når
   // lista lukkes igjen.
-  const hasTeamRows = scheduled && modeRequiresTeamNumber(mode, teamSize);
+  // #3174: på en cuprunde settes sidene og flightene i cupen. Bundelen sier ikke
+  // om matcher leser en best ball-runde, så der gjelder det hele cupen.
+  const setInCup = game.isRoundCard || game.sourceGameId != null || (mode === 'best_ball' && game.tournamentId != null);
+  const teamRowsApply = scheduled && modeRequiresTeamNumber(mode, teamSize);
+  const hasTeamRows = teamRowsApply && !setInCup;
   // #2290: in the team formats the flight is the team. A player there moves
   // to another team, never to another flight alone.
-  const hasFlightRows =
+  const flightRowsApply =
     scheduled && eligibleForFlightAssignment(mode, teamSize, teamPlayers);
-  const teamsMissing = scheduled && needsTeamAssignment(mode, teamSize, teamPlayers);
-  const flightsMissing = scheduled && needsFlightAssignment(mode, teamPlayers);
+  const hasFlightRows = flightRowsApply && !setInCup;
+  const teamsMissing = hasTeamRows && needsTeamAssignment(mode, teamSize, teamPlayers);
+  const flightsMissing = hasFlightRows && needsFlightAssignment(mode, teamPlayers);
   const showTeams = hasTeamRows && (teamsMissing || adjusting);
   const showFlights = hasFlightRows && (flightsMissing || adjusting);
   // Knappen finnes bare når det ikke er noe påkrevd igjen: så lenge noen mangler
@@ -520,6 +525,12 @@ export function OrganiserSection({
             {adjusting ? 'Ferdig' : 'Juster'}
           </Text>
         </Tap>
+      ) : null}
+
+      {setInCup && (teamRowsApply || flightRowsApply) ? (
+        <Text style={ui.muted} testID="organiser-cup-roster">
+          {describeRosterFailure('cup-roster-locked')}
+        </Text>
       ) : null}
 
       <View style={[ui.card, styles.list]}>

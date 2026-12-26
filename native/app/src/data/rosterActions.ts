@@ -170,6 +170,7 @@ interface GameGateRow {
   tee_box_id: string | null;
   /** #3174: matchen leser slagene fra denne runden. */
   source_game_id: string | null;
+  is_round_card: boolean;
 }
 
 /**
@@ -193,7 +194,7 @@ async function loadGame(
 ): Promise<{ row: GameGateRow } | { error: RosterActionResult }> {
   const { data, error } = await supabase
     .from('games')
-    .select('status, tournament_id, game_mode, mode_config, tee_box_id, source_game_id')
+    .select('status, tournament_id, game_mode, mode_config, tee_box_id, source_game_id, is_round_card')
     // #1954 D2: bak en knapp; ett tidstak, ikke fire (postgrest prøver en GET
     // med nettfeil på nytt etter 1 + 2 + 4 s).
     .retry(false)
@@ -589,6 +590,8 @@ export async function setPlayerTeam(
 
   const game = await loadGame(gameId);
   if ('error' in game) return game.error;
+  const refused = await refuseInBundle(gameId, game.row);
+  if (refused) return refused;
   // Bare før start. I en runde i gang kan slagene til et lag som deler ball stå på
   // spilleren, og da havner de hos feil lag. Sperren for det bor på nettet.
   if (game.row.status !== 'scheduled') return failed('not-active');
@@ -634,6 +637,15 @@ export async function setPlayerTeam(
       row?.team_number === teamNumber ? done(true) : failed('no-rows'),
     ),
   );
+}
+
+/** #3174: siden og flighten hører til en runde og matchene som leser den. De settes i cupen. */
+async function refuseInBundle(gameId: string, game: GameGateRow): Promise<RosterActionResult | null> {
+  if (game.is_round_card || game.source_game_id) return failed('cup-roster-locked');
+  if (game.tournament_id === null) return null;
+  const { data, error } = await supabase.from('games').select('id').retry(false).eq('source_game_id', gameId).limit(1);
+  if (error) return failed('db', error.message);
+  return data.length > 0 ? failed('cup-roster-locked') : null;
 }
 
 /**
@@ -818,6 +830,8 @@ export async function setPlayerFlight(
   if (game.row.status !== 'scheduled' && game.row.status !== 'active') {
     return failed('not-active');
   }
+  const refused = await refuseInBundle(gameId, game.row);
+  if (refused) return refused;
   if (
     !flightIsFreeGrouping(
       game.row.game_mode as GameMode,
