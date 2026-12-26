@@ -1052,14 +1052,14 @@ describe('publishGame', () => {
   });
 
   describe('portene foran skrivingen', () => {
-    it('nekter uten sesjon, uten å røre databasen', async () => {
+    it('uten fornyet innlogging er det nettet, og databasen røres ikke', async () => {
       const { routeFrom } = mocks();
       mocks().currentDeviceUserId.mockResolvedValue(null);
       routeFrom({});
 
       expect(await publish(draft())).toEqual({
         ok: false,
-        error: 'not_authenticated',
+        error: 'offline',
       });
     });
 

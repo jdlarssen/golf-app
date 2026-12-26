@@ -294,7 +294,8 @@ export async function setWolfChoice(
   if (invalid) return { ok: false, error: invalid };
 
   const userId = await currentDeviceUserId();
-  if (!userId) return { ok: false, error: 'not_authenticated' };
+  // #3044: innloggingen er ikke fornyet. Det er nettet, ikke en utlogging.
+  if (!userId) return { ok: false, error: 'db_error' };
 
   const result = await supabase
     .from('wolf_hole_choices')
@@ -388,7 +389,8 @@ export async function setBingoBangoBongoHole(
   if (invalid) return { ok: false, error: invalid };
 
   const userId = await currentDeviceUserId();
-  if (!userId) return { ok: false, error: 'not_authenticated' };
+  // #3044: innloggingen er ikke fornyet. Det er nettet, ikke en utlogging.
+  if (!userId) return { ok: false, error: 'db_error' };
 
   const stale = await refuseUnlessGameLives(input.gameId);
   if (stale) return { ok: false, error: stale };

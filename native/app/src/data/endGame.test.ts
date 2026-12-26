@@ -139,13 +139,13 @@ describe('finishRound', () => {
   // ───────────────────────────────────────────────────────────────────────────
 
   describe('forutsetninger', () => {
-    it('nekter uten sesjon, og rører ikke DB', async () => {
+    it('uten fornyet innlogging er det nettet, og databasen røres ikke', async () => {
       const { supabase, currentDeviceUserId } = mocks();
       currentDeviceUserId.mockResolvedValue(null);
 
       expect(await endGame().finishRound(GAME)).toEqual({
         ok: false,
-        reason: 'no-session',
+        reason: 'offline',
       });
       expect(supabase.from).not.toHaveBeenCalled();
     });

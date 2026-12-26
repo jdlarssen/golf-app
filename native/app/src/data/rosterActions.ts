@@ -172,7 +172,8 @@ interface GameGateRow {
  * en rå «Network request failed» i stedet for «du er uten nett».
  */
 function refuseUnlessReady(userId: string | null): RosterActionResult | null {
-  if (!userId) return failed('no-session');
+  // #3044: innloggingen er ikke fornyet. Det er nettet, ikke en utlogging.
+  if (!userId) return failed('offline');
   if (!isDeviceOnline()) return failed('offline');
   return null;
 }

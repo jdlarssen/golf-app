@@ -141,9 +141,15 @@ describe('recordSideClaim', () => {
     await expect(recordSideClaim(write)).resolves.toEqual({ ok: false, error: 'db_error' });
   });
 
-  it('uten sesjon sendes ingenting', async () => {
+  it('uten fornyet innlogging er det en nettfeil, og ingenting sendes', async () => {
     currentDeviceUserId.mockResolvedValueOnce(null);
-    await expect(recordSideClaim(write)).resolves.toEqual({ ok: false, error: 'not_authenticated' });
+    await expect(recordSideClaim(write)).resolves.toEqual({ ok: false, error: 'db_error' });
+    expect(supabase.rpc).not.toHaveBeenCalled();
+    currentDeviceUserId.mockResolvedValueOnce(null);
+    await expect(recordGirClaims({ gameId: 'g1', holeNumber: 3, userIds: ['a'], hit: true })).resolves.toEqual({
+      ok: false,
+      error: 'db_error',
+    });
     expect(supabase.rpc).not.toHaveBeenCalled();
   });
 });
