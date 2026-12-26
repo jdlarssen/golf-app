@@ -124,7 +124,7 @@ describe('GET /api/cup', () => {
       recentFinished: [],
       live: [
         { id: 'a', name: 'Cup a', status: 'active', created_by: 'x', group_id: null, playing: true, progress: { played: 3, total: 8 } },
-        { id: 'b', name: 'Cup b', status: 'draft', created_by: ME, group_id: null, playing: false, progress: { played: 0, total: 0 } },
+        { id: 'b', name: 'Cup b', status: 'draft', created_by: ME, group_id: null, playing: false, progress: null },
       ],
     });
 
@@ -134,10 +134,11 @@ describe('GET /api/cup', () => {
     await expect(res.json()).resolves.toEqual({
       cups: [
         { id: 'a', name: 'Cup a', status: 'active', progress: { played: 3, total: 8 } },
-        { id: 'b', name: 'Cup b', status: 'draft', progress: { played: 0, total: 0 } },
+        { id: 'b', name: 'Cup b', status: 'draft', progress: null },
       ],
     });
     expect(getMyCupIds.mock.calls[0][1]).toBe(ME);
+    expect(getRoomCups.mock.calls[0][2]).toEqual({ skipDrafts: true });
   });
 
   it('de siste ferdige står under de aktive, uten fremdrift (eierens svar 02.11)', async () => {
