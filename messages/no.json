@@ -8119,6 +8119,7 @@
     "redoBody": "Arrangøren har endret runden. Noen av slagene dere førte der, er ikke sendt.",
     "allHolesTitle": "Alle 18 hull er ført",
     "missingTitle": "{count, plural, one {# hull er ikke ført} other {# hull er ikke ført}}",
+    "missingHoles": "Hull {holes} mangler slag.",
     "missingBody": "{count, plural, one {Hull {holes} mangler slag. Leverer du nå, går det som ikke spilt.} other {Hull {holes} mangler slag. Leverer du nå, går de som ikke spilt.}}",
     "checkBody": "Sjekk slagene før du leverer. Et levert kort er låst.",
     "ownDeliveryBody": "Hver spiller leverer kortet sitt i appen.",
