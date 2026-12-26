@@ -69,8 +69,8 @@ export async function readCaptainTeam(
   gameId: string,
   captainRequestId: string,
 ): Promise<CaptainTeam> {
-  // #2440: only rows in this game — `team_request_id` is not bound to the
-  // captain's game in the database.
+  // #2440: only rows in this game. The database holds a team link to one game
+  // for signed-in users (0280); the service role passes that guard.
   const { data: children, error: childrenError } = await admin
     .from('game_registration_requests')
     .select(`id, user_id, status, decided_by_user_id, ${REQUEST_USER_EMBED}`)
@@ -127,8 +127,8 @@ export async function readCaptainTeam(
  * Hva «Trekk meg» betyr for en kaptein før start — for bekreftelsessiden
  * (`/games/[id]/trekk-fra`), som skal si det samme som kjernen gjør.
  *
- * `null` = kalleren er ikke kaptein, eller lesingen feilet. Siden viser da det
- * vanlige skjemaet, og kjernen er vakta uansett. `marksRequest` = påmeldingen
+ * `null` = kalleren er ikke kaptein. `'unread'` = lesingen feilet (#3192): siden
+ * viser skjemaet, men lover ingenting. Kjernen er vakta uansett. `marksRequest` = påmeldingen
  * blir merket som trukket (den er ventende eller godkjent); en avvist påmelding
  * står som den er. `guestNames` = gjestene kapteinen meldte på, som trekkes
  * med (#2607).
@@ -142,20 +142,24 @@ export async function captainWithdrawalState(
   unanswered: number;
   marksRequest: boolean;
   guestNames: string[];
-} | null> {
+} | 'unread' | null> {
   const { data: own, error } = await admin
     .from('game_registration_requests')
     .select('id, status, is_team_captain')
     .eq('game_id', gameId)
     .eq('user_id', userId)
     .maybeSingle<{ id: string; status: string; is_team_captain: boolean }>();
-  if (error || !own?.is_team_captain) return null;
+  if (error) {
+    console.error('[captainWithdrawalState] own request lookup failed', { gameId, error });
+    return 'unread';
+  }
+  if (!own?.is_team_captain) return null;
 
   const [team, brought] = await Promise.all([
     readCaptainTeam(admin, gameId, own.id),
     readBroughtGuests(admin, gameId, userId),
   ]);
-  if (!team.ok || !brought.ok) return null;
+  if (!team.ok || !brought.ok) return 'unread';
   return {
     blocked: team.accepted.length > 0,
     unanswered: team.unanswered.length,

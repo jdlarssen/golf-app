@@ -21,7 +21,7 @@ import {
   acceptTeamInviteCore,
   declineTeamInviteCore,
   submitTeamRegistrationCore,
-  type AcceptDeclineError,
+  type TeamInviteAnswerError,
   type TeamRegistrationError,
 } from '@/lib/games/teamRegistrationCore';
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -88,7 +88,8 @@ import { isUuid } from '@/lib/url/isUuid';
 //            | blocked_word (#3019: ordfilteret i 0259 sa nei til lagnavnet)
 //        401 unauthorized                                     — not_authed
 //        403 teammate_not_friend                              — en du ikke er venn med
-//        404 game_not_found (runden) | not_found (forespørselen er ikke din / borte)
+//        404 game_not_found (runden) | not_found (forespørselen er ikke din, borte
+//            eller alt avgjort: appen henter visningen på nytt)
 //        409 game_locked | signup_closed | game_full | already_registered
 //            | wrong_type | wrong_mode | mode_does_not_support_teams
 //            | profile_incomplete                             — runden eller du står i veien
@@ -274,7 +275,7 @@ async function answerTeamInvite(
 }
 
 /** #2840: the team cores' codes, unchanged, with the status the table above gives. */
-function teamFailure(error: TeamRegistrationError | AcceptDeclineError) {
+function teamFailure(error: TeamRegistrationError | TeamInviteAnswerError) {
   switch (error) {
     case 'team_name_invalid':
     case 'slots_count_wrong':
@@ -289,7 +290,9 @@ function teamFailure(error: TeamRegistrationError | AcceptDeclineError) {
     case 'game_not_found':
       return NextResponse.json(NOT_FOUND, { status: 404 });
     case 'not_found':
-      return NextResponse.json({ error }, { status: 404 });
+    // #3192: decided already. The app fetches the view again on not_found.
+    case 'not_pending':
+      return NextResponse.json({ error: 'not_found' }, { status: 404 });
     case 'game_locked':
     case 'signup_closed':
     case 'game_full':

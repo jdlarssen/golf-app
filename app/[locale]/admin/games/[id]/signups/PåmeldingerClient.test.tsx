@@ -188,6 +188,14 @@ describe('PåmeldingerClient — gjør til kaptein (#2358)', () => {
       teamRequestId: 'req-cap',
       isGuest: true,
     });
+    // #3192: said yes, but has no seat, so the server would refuse.
+    const waiting = makeRequest({
+      id: 'req-vent',
+      status: 'approved',
+      displayName: 'Vera',
+      teamName: 'Bjørka',
+      teamRequestId: 'req-cap',
+    });
     const view = (requests: RequestRow[]) => (
       <PåmeldingerClient
         gameId={GAME_ID}
@@ -195,12 +203,12 @@ describe('PåmeldingerClient — gjør til kaptein (#2358)', () => {
         view="approved"
         locked={false}
         capacity={null}
-        activeRosterUserIds={[]}
+        activeRosterUserIds={[captain.userId, mate.userId, guest.userId]}
         headingCount={2}
         renderedAt={RENDERED_AT}
       />
     );
-    const { rerender } = render(view([captain, mate, guest]));
+    const { rerender } = render(view([captain, mate, guest, waiting]));
 
     expect(screen.getAllByTestId('make-captain')).toHaveLength(1);
     fireEvent.click(screen.getByTestId('make-captain'));
@@ -213,7 +221,7 @@ describe('PåmeldingerClient — gjør til kaptein (#2358)', () => {
 
     // Serveren svarer med en ny rendering (omdirigering med ?status eller
     // ?error). Da skal knappen være klar igjen, ikke stå fast på «Lagrer …».
-    rerender(view([{ ...captain }, { ...mate }, { ...guest }]));
+    rerender(view([{ ...captain }, { ...mate }, { ...guest }, { ...waiting }]));
     expect(screen.queryByTestId('make-captain-confirm')).toBeNull();
     expect(screen.getAllByTestId('make-captain')).toHaveLength(1);
   });

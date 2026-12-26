@@ -58,6 +58,7 @@ const member = (id: string, status: AppTeamPageMember['status'], isGuest = false
   displayName: `${id} Kompis`,
   status,
   isGuest,
+  ...(status === 'approved' ? { hasSeat: true as const } : {}),
 });
 
 /** Tegningen, «Kapteinen»: Ola har sagt ja, Kari venter, Per takket nei. */
@@ -119,6 +120,29 @@ describe('kapteinen', () => {
     await openMenu(requestId);
     for (const id of shown) expect(screen.getByTestId(id)).toBeTruthy();
     for (const id of hidden) expect(screen.queryByTestId(id)).toBeNull();
+  });
+
+  it('#3192: en spiller arrangøren har satt på laget, står på laget uten «•••» og uten bytte', async () => {
+    show(captainView({ members: [{ ...member('Ola', 'approved'), seatOnly: true }] }));
+    await renderPage();
+    expect(screen.getByTestId('team-page-row-r-Ola-status')).toHaveTextContent(TEAM_PAGE_TEXT.approved);
+    expect(screen.queryByTestId('team-page-row-r-Ola-menu')).toBeNull();
+    expect(screen.queryByTestId('team-page-row-r-Ola-swap')).toBeNull();
+  });
+
+  it('#3192: et lag arrangøren har avslått, kan ikke endres, og siden sier det', async () => {
+    show(
+      captainView({
+        myStatus: 'rejected',
+        captain: { requestId: 'r-meg', userId: 'u-meg', displayName: 'Martin Berg', status: 'rejected' },
+        members: [member('Per', 'rejected')],
+      }),
+    );
+    await renderPage();
+    expect(screen.getByTestId('team-page-meta')).toHaveTextContent('Onsdagsgolfen · laget er ikke påmeldt');
+    expect(screen.queryByTestId('team-page-row-r-Per-swap')).toBeNull();
+    expect(screen.queryByTestId('team-page-free-0-pick')).toBeNull();
+    expect(screen.queryByTestId('team-page-note')).toBeNull();
   });
 
   it('en gjest kan ikke få kapteinsrollen', async () => {

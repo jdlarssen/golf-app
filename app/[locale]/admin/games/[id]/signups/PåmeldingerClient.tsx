@@ -277,10 +277,11 @@ export function PåmeldingerClient({
                         </span>
                         {/* #2358: arrangøren utpeker ny kaptein blant dem som står
                             på laget — bare godkjente lagmedlemmer, bare før start.
-                            #2607: aldri en gjest. */}
+                            #2607: aldri en gjest. #3192: bare en som har plass (0228). */}
                         {view === 'approved' &&
                           row.status === 'approved' &&
                           !row.isGuest &&
+                          activeRosterUserIds.includes(row.userId) &&
                           !locked &&
                           idx > 0 &&
                           (captainFor === row.id ? (
