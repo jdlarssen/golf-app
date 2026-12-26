@@ -67,7 +67,7 @@ describe('the links to a ranking on the game page', () => {
   ])('an organiser who does not play, on %s being played', async (_what, over, hrefs, live) => {
     const { container, queryByTestId } = render(
       await OrganiserGameView({
-        id: 'g1', game: game('active', over) as never, locale: 'no', spectateToken: null, embed: { compact: false, height: 400 }, doors: { start: true, time: true, cupFinished: false },
+        id: 'g1', game: game('active', over) as never, locale: 'no', spectateToken: null, embed: { compact: false, height: 400 }, doors: { start: true, time: true, closed: null },
         ceremonyOpen: false, errorBanner: null, statusBanner: null,
       }),
     );
@@ -83,7 +83,7 @@ describe('«Start runden nå» on the game page', () => {
     ['a match whose cup is deleted', { source_game_id: 'card-1' }, false],
   ])('the organiser of %s, planned', async (_what, over, start) => {
     admin.games = [
-      { data: { source_game_id: 'card-1', tournaments: null }, error: null },
+      { data: { source_game_id: 'card-1', tournaments: null, game_players: [] }, error: null },
       { data: { status: 'scheduled', game_players: [] }, error: null },
     ];
     vi.mocked(getGameWithPlayers).mockResolvedValue({
@@ -94,16 +94,21 @@ describe('«Start runden nå» on the game page', () => {
   });
 
   it.each([
-    ['finished', false],
-    ['active', true],
-  ])('an organiser who does not play, in a cup that is %s: the button is there: %s, or the reason is', async (cup, start) => {
-    admin.games = [{ data: { source_game_id: null, tournaments: { status: cup } }, error: null }];
+    ['a match in a finished cup', 'finished', null, 'Cupen ble avsluttet før kampen var spilt.'],
+    ['a match a withdrawal decided', 'active', '2026-12-20T10:00:00Z', 'Kampen er allerede avgjort uten spill — noen trakk seg. Kan ikke startes.'],
+    ['a planned match', 'active', null, null],
+  ])('an organiser who does not play, on %s: the button, or the reason', async (_what, cup, withdrawn_at, reason) => {
+    const roster = [{ user_id: 'ola', team_number: 1, withdrawn_at }, { user_id: 'per', team_number: 2, withdrawn_at: null }];
+    admin.games = [{
+      data: { source_game_id: null, tournament_id: 'cup', game_mode: 'singles_matchplay', mode_config: {}, tournaments: { status: cup }, game_players: roster },
+      error: null,
+    }];
     vi.mocked(getGameWithPlayers).mockResolvedValue({
       game: game('scheduled', { created_by: 'me', tournament_id: 'cup' }), players: [{ ...me, user_id: 'kari', submitted_at: null }],
     } as never);
     const { queryByTestId } = render(await GameHomePage({ params: Promise.resolve({ id: 'g1', locale: 'no' }), searchParams: Promise.resolve({}) } as never)
       .then((page: { type: (p: object) => Promise<React.ReactElement>; props: object }) => page.type(page.props)));
-    expect(queryByTestId('start-scheduled-game') !== null).toBe(start);
-    expect(queryByTestId('cup-finished-banner')?.textContent ?? null).toBe(start ? null : 'Cupen ble avsluttet før kampen var spilt.');
+    expect(queryByTestId('start-scheduled-game') !== null).toBe(reason === null);
+    expect(queryByTestId('start-closed-banner')?.textContent ?? null).toBe(reason);
   });
 });

@@ -72,7 +72,8 @@ export async function buildEditNav({
           : (startBlockMessage(block, '', tErrors) ?? null),
       unassignedCount: unassignedActivePlayers(roster).length,
     },
-    startClosed: doors.cupFinished ? tHome('startBlockedCupFinished') : undefined,
+    startClosed:
+      doors.closed === 'cup_finished' ? tHome('startBlockedCupFinished') : doors.closed ? tErrors(doors.closed) : undefined,
     start: doors.start ? {
       action: startAction,
       label: tButtons('startRoundNow'),

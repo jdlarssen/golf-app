@@ -355,7 +355,7 @@ export default async function GameHomePage({
   const doors =
     isCreator && gwp.game.status === 'scheduled' && (gwp.game.tournament_id || gwp.game.source_game_id)
       ? await scheduledDoors(getAdminClient(), id)
-      : { start: true, time: true, cupFinished: false };
+      : { start: true, time: true, closed: null };
   // #2712, #2850: the prize-giving crowns a winner, so a league flight has
   // none; owner 22.11 («Skjul den»): nor a game nobody won. Only the
   // organiser sees the entry (the creator on the page, or the organiser view
