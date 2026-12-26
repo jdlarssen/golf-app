@@ -6,6 +6,7 @@
 import type { RegistrationMode } from '@/lib/games/registration';
 import { isRosterLocked, type GameStatus } from '@/lib/games/status';
 import { isOpenForSignups } from '@/lib/games/publicSignupVisibility';
+import { isCupRound, type CupLinks } from '@/lib/games/signupClosed';
 import { isRosterFull } from '@/lib/games/teamFormatLimits';
 import { osloDayNumber } from '@/lib/format/osloCalendar';
 import { firstName } from '@/lib/firstName';
@@ -194,15 +195,15 @@ export function inboxCounts({
   return { rosterCount: activeRosterUserIds.length, activeRosterUserIds, queued };
 }
 
-export type SignupInboxState = 'open' | 'closed' | 'inviteOnly' | 'draft' | 'locked';
+export type SignupInboxState = 'open' | 'closed' | 'cup' | 'inviteOnly' | 'draft' | 'locked';
 
 /**
  * The status line at the top. First match wins: a started or finished game is
- * locked, a draft is a draft, an invite-only game outside a club is
+ * locked, a draft is a draft, a round in a cup is the cup's (#3174), an invite-only game outside a club is
  * invite-only, then open or closed by `isOpenForSignups` — a club round on
  * «bare inviterte» is open to its members (owner's answer 2026-10-12).
  */
-export function signupInboxState(game: {
+export function signupInboxState(game: CupLinks & {
   status: GameStatus;
   registration_mode: RegistrationMode;
   signups_closed_at: string | null;
@@ -212,6 +213,7 @@ export function signupInboxState(game: {
 }): SignupInboxState {
   if (isRosterLocked(game.status)) return 'locked';
   if (game.status === 'draft') return 'draft';
+  if (isCupRound(game)) return 'cup';
   if (game.registration_mode === 'invite_only' && game.group_id == null) return 'inviteOnly';
   return isOpenForSignups(game) ? 'open' : 'closed';
 }
@@ -219,14 +221,15 @@ export function signupInboxState(game: {
 /**
  * Can the organiser close or reopen signups? Only a scheduled game, and only
  * where someone can sign up: open, manual approval, or a club round on
- * «bare inviterte». The action's guard and the pages read this one rule.
+ * «bare inviterte», and never in a cup (#3174). The action's guard and the pages read this one rule.
  */
 export function canToggleSignups(
   status: GameStatus | string,
   registrationMode: RegistrationMode,
   groupId: string | null,
+  cup: CupLinks,
 ): boolean {
-  if (status !== 'scheduled') return false;
+  if (status !== 'scheduled' || isCupRound(cup)) return false;
   if (registrationMode === 'open' || registrationMode === 'manual_approval') return true;
   return registrationMode === 'invite_only' && groupId != null;
 }
@@ -243,16 +246,16 @@ export function showsSignupsLink(round: {
   status: GameStatus | string;
   registrationMode: RegistrationMode;
   groupId: string | null;
-  tournamentId: string | null;
+  cup: CupLinks;
   pendingCount: number | null;
 }): boolean {
-  if (round.tournamentId != null) return false;
+  if (round.cup.tournament_id != null) return false;
   if (round.pendingCount != null && round.pendingCount > 0) return true;
-  if (round.status !== 'draft' && round.status !== 'scheduled') return false;
+  if ((round.status !== 'draft' && round.status !== 'scheduled') || isCupRound(round.cup)) return false;
   return (
     round.registrationMode === 'manual_approval' ||
     round.registrationMode === 'invite_only' ||
-    canToggleSignups(round.status, round.registrationMode, round.groupId)
+    canToggleSignups(round.status, round.registrationMode, round.groupId, round.cup)
   );
 }
 

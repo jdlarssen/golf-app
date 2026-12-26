@@ -4958,6 +4958,7 @@
         "waitingLabel": "Waiting",
         "enrolledLabel": "Enrolled",
         "modeFreeSignup": "Open signup",
+        "modeCup": "Players are set in the cup",
         "modeInviteOnly": "Invite only",
         "modeManualApproval": "Manual approval",
         "shareUrlAriaLabel": "Registration link",
@@ -5220,6 +5221,7 @@
         "state": {
           "open": "Signups are open",
           "closed": "Signups are closed",
+          "cup": "Players are set in the cup",
           "inviteOnly": "Invite only"
         },
         "statusLine": "{state} · {when}",
@@ -7256,6 +7258,7 @@
     "gameLockedActive": "in progress",
     "gameLockedFinished": "finished",
     "signupsClosedBanner": "Sign-up is closed. The organiser is making final adjustments before the start.",
+    "signupsClosedCupBanner": "The round belongs to a cup. The players are set in the cup, so you can't sign up here.",
     "clubMemberDirectIntro": "You're a club member, so you can sign up directly.",
     "friendSkipGateIntro": "The organiser lets friends sign up directly. Tap to join.",
     "inviteHasPendingBanner": "You have an invitation to this game. Check your email for the code, or tap Confirm in your Tørny inbox.",

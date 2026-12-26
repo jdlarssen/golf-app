@@ -14,6 +14,7 @@ const db = recordingClient((query) =>
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => db.client }));
 
 const { getUpcomingClubGames } = await import('./getUpcomingClubGames');
+const { isSignupClosed } = await import('./signupClosed');
 
 /** The calls of the query for the rounds themselves. */
 const calls = () => db.queries.filter((q) => !isReadBy(q)).flat();
@@ -77,7 +78,8 @@ describe('getUpcomingClubGames', () => {
   it('openSignupsOnly leaves out a scorecard and a round that matches read, in the query itself', async () => {
     readBy = [{ source_game_id: 'host' }, { source_game_id: 'host' }];
     await getUpcomingClubGames(['c1'], { excludeIds: ['mine'], openSignupsOnly: true });
-    expect(calls()).toContainEqual(['eq', 'is_round_card', false]);
+    expect(calls()).toContainEqual(['is', 'tournament_id', null]);
+    expect(calls()).toContainEqual(['is', 'is_round_card', false]);
     expect(calls()).toContainEqual(['not', 'id', 'in', '(mine,host)']);
     const read = db.queries.find(isReadBy);
     expect(read).toContainEqual(['in', 'group_id', ['c1']]);
@@ -95,14 +97,14 @@ describe('getUpcomingClubGames', () => {
       { id: 'other', is_round_card: false, signups_closed_at: null },
     ];
     const { data } = await getUpcomingClubGames(['c1']);
-    expect(data!.map((r) => [r.id, r.signups_closed_at])).toEqual([
-      ['host', expect.any(String)],
-      ['card', expect.any(String)],
-      ['by-hand', '2026-12-01T10:00:00Z'],
-      ['other', null],
+    expect(data!.map((r) => [r.id, isSignupClosed(r)])).toEqual([
+      ['host', true],
+      ['card', true],
+      ['by-hand', true],
+      ['other', false],
     ]);
     expect(names()).not.toContain('not');
-    expect(calls()).not.toContainEqual(['eq', 'is_round_card', false]);
+    expect(calls()).not.toContainEqual(['is', 'is_round_card', false]);
   });
 
   it('a failed read of the matches is a failed list, not a list with cup rounds in it', async () => {

@@ -735,12 +735,16 @@ export async function toggleSignupsClosed(
     status: string;
     registration_mode: 'invite_only' | 'manual_approval' | 'open';
     group_id: string | null;
-  }>(admin, gameId, 'id, status, registration_mode, group_id', 'toggleSignupsClosed', signupsPath, locale);
+    tournament_id: string | null;
+    is_round_card: boolean;
+    source_game_id: string | null;
+  }>(admin, gameId, 'id, status, registration_mode, group_id, tournament_id, is_round_card, source_game_id', 'toggleSignupsClosed', signupsPath, locale);
   if (game.status !== 'scheduled') redirect({ href: `${signupsPath}?error=signups_not_scheduled`, locale });
-  if (!canToggleSignups(game.status, game.registration_mode, game.group_id)) {
+  if (!canToggleSignups(game.status, game.registration_mode, game.group_id, game)) {
     // Only open, manual approval and club rounds can be closed. An invite-only
     // round outside a club takes requests from anyone with the link (#368),
-    // one at a time, and has no signup window to close.
+    // one at a time, and has no signup window to close. A round in a cup is
+    // closed for good (#3174).
     redirect({ href: signupsPath, locale });
   }
 

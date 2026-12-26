@@ -45,7 +45,7 @@ export default async function OpengraphImage({
       // framfor en tredje katalog-kopi som kan drifte.
       getTranslations({ locale: resolvedLocale, namespace: 'leaderboard.shareCard' }),
       getTranslations({ locale: resolvedLocale, namespace: 'modes' }),
-      getGameByShortId(shortId),
+      getGameByShortId(shortId).catch(() => null),
       loadFonts(),
     ]);
 

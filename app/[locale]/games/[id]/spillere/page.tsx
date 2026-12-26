@@ -218,7 +218,7 @@ export default async function CreatorSpillerePage({
   const [modeRes, pendingRes] = await Promise.all([
     supabase
       .from('games')
-      .select('registration_mode, group_id, status, signups_closed_at, signup_deadline, short_id, source_game_id')
+      .select('registration_mode, group_id, status, signups_closed_at, signup_deadline, short_id, tournament_id, is_round_card, source_game_id')
       .eq('id', gameId)
       .maybeSingle<{
         registration_mode: 'invite_only' | 'manual_approval' | 'open';
@@ -229,6 +229,8 @@ export default async function CreatorSpillerePage({
         short_id: string;
         // K11-2b (#3042): a derived cup match keeps its strokes under the host.
         source_game_id: string | null;
+        tournament_id: string | null;
+        is_round_card: boolean;
       }>(),
     supabase
       .from('game_registration_requests')
@@ -257,7 +259,7 @@ export default async function CreatorSpillerePage({
       status: game.status,
       registrationMode: modeRow.registration_mode,
       groupId: modeRow.group_id,
-      tournamentId: game.tournament_id,
+      cup: modeRow,
       pendingCount,
     });
   // #2570: an organiser without the admin role shares the signup link from
