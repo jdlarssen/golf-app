@@ -11,6 +11,7 @@
 // din», «brutto, 18 hull», «runder», «snitt brutto», «beste runde», «lag» og
 // «38 p».
 import type { ResultSummary } from '../../../../lib/scoring/resultSummary';
+import { formatNumberNb } from './kavalkadeCopy';
 
 export const HISTORY_TEXT = {
   /** Webbens `profile.historikk.kicker`: ordet i toppen. */
@@ -124,7 +125,7 @@ export function diffCurveLabel(count: number): string {
 
 /** Poengene i dagboka: «38 p». */
 export function pointsShort(points: number): string {
-  return `${points} p`;
+  return `${formatNumberNb(points)} p`;
 }
 
 /** Feltet ved siden av medaljongen: «av 8». */

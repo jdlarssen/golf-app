@@ -4,6 +4,7 @@ import type { ModeResult } from '../../../../lib/scoring/modes/types';
 import { knockoutBall, miniCupRound } from '../../../../lib/games/__fixtures__/miniCupRound';
 import { ballGameName } from '../../../../lib/knockout/roundPlan';
 import type { KnockoutBracket } from '../../../../lib/knockout/setup';
+import { MIXED_ROUND_SETUP, mixedRoundResult } from '../../../../lib/games/__fixtures__/mixedRound';
 import { homeBundle, homePlayer } from '../test/homeFixtures';
 import { resultHeroFor, templateWords } from './resultHero';
 
@@ -300,6 +301,11 @@ describe('kortet', () => {
     expect(card.height).toBe(1350);
     expect(text([card.tagline])[0]).toBe('Fyr opp golfturneringen på et par minutter');
     expect(card.tagline.find((word) => word.gold)?.text).toBe('par');
+  });
+
+  it('halve poeng har komma i Byttelag (#3209)', () => {
+    const b = bundle(['a', 'b', 'c', 'd'], { gameMode: 'mixed_round', modeConfig: MIXED_ROUND_SETUP });
+    expect(hero(mixedRoundResult(), b).card.rows.map((row) => row.figure)).toEqual(['7,5', '5', '5', '2,5']);
   });
 
   it('holder kortets mot par på lagformat, som på nettet', () => {

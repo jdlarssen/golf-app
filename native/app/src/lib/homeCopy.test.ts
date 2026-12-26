@@ -23,6 +23,7 @@ import {
   ringNextLabel,
   standingDetail,
   ticketA11yLabel,
+  pointsText,
 } from './homeCopy';
 
 /** Fyller `{navn}`-plassholdere i en webstreng. ICU-flertall fylles ikke her. */
@@ -178,4 +179,8 @@ describe('startbodens egne tekster', () => {
     expect(approvalsLine(1)).toBe('1 kort venter på godkjenningen din');
     expect(approvalsLine(3)).toBe('3 kort venter på godkjenningen din');
   });
+});
+
+it('halve poeng har komma (#3209)', () => {
+  expect(pointsText(7.5)).toBe('7,5 poeng');
 });
