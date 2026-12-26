@@ -26,6 +26,7 @@ import {
 } from '@/lib/sync/refusedStrokes';
 import { groupConflicts, isSameNotice } from '@/lib/sync/conflictGroups';
 import { Disclosure } from '@/components/ui/Disclosure';
+import { NOTICE_TONE } from './noticeTone';
 import { useViewerId } from './useViewerId';
 import { LostStrokes, ReplacedStrokes, TeamLostStrokes } from './LostStrokes';
 
@@ -187,7 +188,7 @@ function RefusedStrokes({
   return (
     <div
       data-testid="refused-strokes"
-      className="pointer-events-auto space-y-2 rounded-xl border px-3 py-2 shadow-sm bg-danger/[0.08] border-danger/30 text-danger"
+      className={`pointer-events-auto space-y-2 rounded-xl border px-3 py-2 shadow-sm ${NOTICE_TONE.danger}`}
     >
       {scoped
         ? players.map(({ userId, strokes }) => {
@@ -366,7 +367,7 @@ export function SyncBanner({
       return (
         <div
           data-testid="quarantine-banner"
-          className="pointer-events-auto rounded-xl border px-3 py-2 shadow-sm bg-danger/[0.08] border-danger/30 text-danger"
+          className={`pointer-events-auto rounded-xl border px-3 py-2 shadow-sm ${NOTICE_TONE.danger}`}
         >
           <div className="space-y-1 text-sm font-medium leading-tight">
             {currentGame && (
@@ -467,8 +468,8 @@ export function SyncBanner({
       locale === routing.defaultLocale ? pathname : `/${locale}${pathname}`;
 
     const toneClasses = hasErrors
-      ? 'bg-danger/[0.08] border-danger/30 text-danger'
-      : 'bg-warning/[0.10] border-warning/40 text-warning-text';
+      ? NOTICE_TONE.danger
+      : NOTICE_TONE.warning;
 
     return (
       <div
@@ -552,7 +553,7 @@ export function SyncBanner({
         <div
           key={`${from}:${reason}`}
           data-testid="conflict-notice"
-          className="pointer-events-auto flex items-center justify-between gap-2 rounded-xl border px-3 py-2 shadow-sm bg-warning/[0.10] border-warning/40 text-warning-text"
+          className={`pointer-events-auto flex items-center justify-between gap-2 rounded-xl border px-3 py-2 shadow-sm ${NOTICE_TONE.warning}`}
         >
           <div className="min-w-0 text-sm font-medium leading-tight">
             <ReplacedStrokes records={records} people={people} />
