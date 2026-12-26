@@ -100,6 +100,7 @@ import {
   ScorecardStatusList,
 } from '../components/scorecard/ScorecardStamp';
 import { ScorecardTotals } from '../components/scorecard/ScorecardTotals';
+import { FinalsChangedNotice } from '../components/FinalsChangedNotice';
 import { SyncBanner } from '../components/sync/SyncBanner';
 import { bundleSyncPeople } from '../lib/syncPeople';
 import { getDb, listConflictsForGame, listQueue, listTeeShotQueue } from '../data/db';
@@ -897,6 +898,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
       >
         {/* Et avvist slag forsvinner fra kortet. Her står hvorfor (#3174). */}
         <SyncBanner gameId={gameId} viewerId={userId} people={bundleSyncPeople(bundle)} />
+        <FinalsChangedNotice bundle={bundle} scores={scores} />
         <UnsavedChoiceNotice
           gameId={gameId}
           siblingGameId={bundle.segmentSibling?.gameId}

@@ -95,6 +95,15 @@ export const MINI_CUP_TEXT = {
   you: 'Du',
 } as const;
 
+/** Varselet når en retting bytter finalistene. Bare appen har det, så det står ikke i `MINI_CUP_TEXT`. */
+export const FINALS_CHANGED_TEXT = {
+  /** De fire, finalen først. */
+  changed: ([a, b, c, d]: readonly string[]) =>
+    `Finalen er endret. Nå møtes ${a} og ${b} i finalen, og ${c} og ${d} i bronsefinalen.`,
+  why: 'Et tall på hull 1–9 er rettet.',
+  dismiss: 'OK',
+} as const;
+
 /** `t` fra `useTranslations('miniCup')`, med punktum-stier som `'seat.won'`. */
 export const miniCupT: MiniCupT = (key, values) => {
   let node: unknown = MINI_CUP_TEXT;

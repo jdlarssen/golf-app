@@ -106,6 +106,7 @@ import {
   type TeamBoardModel,
 } from '../lib/teamBoard';
 import { choicesNotYetHere, useGameChoices } from '../lib/useChoices';
+import { FinalsChangedNotice } from '../components/FinalsChangedNotice';
 import { GameLoadFailed } from '../components/GameLoadFailed';
 import { CHOICES_MISSING_BOARD_TEXT, SEED_FAILED_TEXT } from '../lib/seedCopy';
 import { gameHoleNumbers, scoresGameId } from '../lib/segmentRound';
@@ -721,6 +722,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
             {SEED_FAILED_TEXT}
           </Text>
         ) : null}
+        <FinalsChangedNotice bundle={bundle} scores={scores} textCap={RESULT_TEXT_CAP} />
 
         <LeaderboardBody
           bundle={bundle}
