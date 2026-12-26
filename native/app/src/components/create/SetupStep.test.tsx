@@ -337,6 +337,13 @@ describe('SetupStep — sideturneringen over ni hull (#3198)', () => {
     expect(onCommon).toHaveBeenCalledWith({ sideTournamentEnabled: true, sideLdCount: 1, sideLdRaised: true });
   });
 
+  it('et hull til lengste drive gjør antallet til arrangørens eget', async () => {
+    const { onCommon } = await renderSide({ sideTournamentEnabled: true, sideLdCount: 1, sideLdRaised: true });
+    await fireEvent.press(screen.getByTestId('create-side-ld-hole-1'));
+    await fireEvent.press(screen.getByTestId('create-side-ld-hole-1-pick-14'));
+    expect(onCommon).toHaveBeenCalledWith({ sideLdHoles: [14], sideLdRaised: false });
+  });
+
   it('over 18 hull røres ikke antallet', async () => {
     const { onCommon } = await renderSide({}, { from: 1, to: 18 });
     await switchOn();
