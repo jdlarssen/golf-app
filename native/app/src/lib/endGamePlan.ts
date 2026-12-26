@@ -409,9 +409,10 @@ export function confirmSummary(
 /**
  * Sender avslaget skjermen tilbake til lista (#2578, beslutning 7)?
  *
- * Tre grunner betyr at lista på skjermen er utdatert: et avkrysset kort kom
+ * Fire grunner betyr at lista på skjermen er utdatert: et avkrysset kort kom
  * inn (`withdraw-after-submit`, `-partial`, #1896), eller en valgt vinner har
- * trukket seg (`winner-withdrawn`, #2284). Da hentes bundelen på nytt, og
+ * trukket seg (`winner-withdrawn`, #2284). En match som leser en runde
+ * (`match-on-round`, #3174), får døra si når bundelen er hentet på nytt. Da hentes bundelen på nytt, og
  * arrangøren må se lista igjen for å gjøre noe med det. De andre avslagene
  * løses ikke av en ny liste, så bekreft-siden står med setningen.
  *
@@ -422,6 +423,7 @@ export function returnsToList(reason: EndRoundFailure): boolean {
     case 'withdraw-after-submit':
     case 'withdraw-after-submit-partial':
     case 'winner-withdrawn':
+    case 'match-on-round':
       return true;
     case 'no-session':
     case 'offline':
