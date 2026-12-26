@@ -1285,7 +1285,10 @@ function ReminderPanel({
   const [busy, setBusy] = useState(false);
   const reminding = useRef(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  // Hver sin: en ny henting skal ikke viske ut at purringen feilet.
+  const [askProblem, setAskProblem] = useState<string | null>(null);
+  const [sendProblem, setSendProblem] = useState<string | null>(null);
+  const problem = sendProblem ?? askProblem;
 
   // Bare det siste svaret gjelder: en henting kan starte mens en annen er ute.
   const asked = useRef(0);
@@ -1309,11 +1312,11 @@ function ReminderPanel({
             : result.unremindable,
         lastRemindedAt: result.lastRemindedAt,
       });
-      setProblem(null);
+      setAskProblem(null);
       return;
     }
     setPreview(null);
-    setProblem(describeReminderPreviewFailure(result.reason));
+    setAskProblem(describeReminderPreviewFailure(result.reason));
   }, [onHoles]);
 
   // `.catch` fanger det datalaget ikke forutså: en skjerm som bare ble stående
@@ -1351,7 +1354,7 @@ function ReminderPanel({
     reminding.current = true;
     setBusy(true);
     setNotice(null);
-    setProblem(null);
+    setSendProblem(null);
     try {
       const result = await sendReminder(gameId);
       if (result.ok) {
@@ -1359,9 +1362,9 @@ function ReminderPanel({
         await ask();
         return;
       }
-      setProblem(describeReminderFailure(result.reason));
+      setSendProblem(describeReminderFailure(result.reason));
     } catch {
-      setProblem(describeReminderFailure('network'));
+      setSendProblem(describeReminderFailure('network'));
     } finally {
       reminding.current = false;
       setBusy(false);
