@@ -187,6 +187,7 @@ export type SaveCupPlanError =
   | 'not_draft'
   | 'plan_course'
   | 'plan_tee'
+  | 'plan_changed'
   | 'plan_save_failed'
   | 'plan_matches_not_updated';
 
@@ -194,6 +195,10 @@ export type SaveCupPlanError =
  * Lagrer planen, bare mens cupen er utkast. Bane må finnes, og tee må tilhøre banen
  * og ikke være arkivert. `plan_matches_not_updated` betyr at planen ER lagret, men at
  * matchene ikke fikk verdiene, og skrivingen er idempotent (#1523).
+ *
+ * `seenUpdatedAt` is the version of the setup the organiser had in front of them, null
+ * when the cup had none. Has it changed since, nothing is written: `plan_changed`. The
+ * write itself asks, so another save cannot fit in between. Left out: no check.
  */
 export async function saveCupPlanCore(
   admin: SupabaseClient<Database>,
@@ -203,9 +208,10 @@ export async function saveCupPlanCore(
     teeBoxId: string;
     scheduledTeeOffAt: string | null;
     values: CupPlanValues;
+    seenUpdatedAt?: string | null;
   },
 ): Promise<{ ok: true } | { ok: false; error: SaveCupPlanError }> {
-  const { tournamentId: id, courseId, teeBoxId, scheduledTeeOffAt, values } = args;
+  const { tournamentId: id, courseId, teeBoxId, scheduledTeeOffAt, values, seenUpdatedAt } = args;
 
   const { data: cup } = await admin.from('tournaments').select('status').eq('id', id).maybeSingle();
   if (!cup) return { ok: false, error: 'not_found' };
@@ -226,29 +232,31 @@ export async function saveCupPlanCore(
   // Upsert på `tournament_id` (unique): én plan per cup i v1. `updated_at` settes
   // eksplisitt (ingen ON UPDATE-trigger på tabellen). En 0-rads-upsert her er en ekte
   // feil (felle #2), ikke en ærlig no-op.
+  const row = {
+    tournament_id: id,
+    course_id: courseId,
+    tee_box_id: teeBoxId,
+    scheduled_tee_off_at: scheduledTeeOffAt,
+    preset_id: values.presetId,
+    custom_sessions: values.customSessions,
+    strategy: values.strategy,
+    best_ball_allowance_pct: values.bestBallAllowancePct,
+    updated_at: new Date().toISOString(),
+  };
+  const plans = admin.from('tournament_plans');
+  const written = await (seenUpdatedAt === undefined
+    ? plans.upsert(row, { onConflict: 'tournament_id' })
+    : seenUpdatedAt === null
+      ? plans.insert(row)
+      : plans.update(row).eq('tournament_id', id).eq('updated_at', seenUpdatedAt)
+  ).select('tournament_id');
+  const changed =
+    seenUpdatedAt === null ? written.error?.code === '23505' : Boolean(seenUpdatedAt) && written.data?.length === 0;
+  if (changed) return { ok: false, error: 'plan_changed' };
   try {
-    expectAffected(
-      await admin
-        .from('tournament_plans')
-        .upsert(
-          {
-            tournament_id: id,
-            course_id: courseId,
-            tee_box_id: teeBoxId,
-            scheduled_tee_off_at: scheduledTeeOffAt,
-            preset_id: values.presetId,
-            custom_sessions: values.customSessions,
-            strategy: values.strategy,
-            best_ball_allowance_pct: values.bestBallAllowancePct,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'tournament_id' },
-        )
-        .select('tournament_id'),
-      'saveCupPlan',
-    );
+    expectAffected(written, 'saveCupPlan');
   } catch (err) {
-    console.error('[cup] saveCupPlan upsert failed', { id, err });
+    console.error('[cup] saveCupPlan write failed', { id, err });
     return { ok: false, error: 'plan_save_failed' };
   }
 

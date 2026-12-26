@@ -35,7 +35,9 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('next/cache', () => ({
   revalidateTag: vi.fn(),
+  refresh: vi.fn(),
 }));
+import { refresh } from 'next/cache';
 vi.mock('@/lib/i18n/revalidateLocalePath', () => ({
   revalidatePath: vi.fn(),
 }));
@@ -126,6 +128,51 @@ describe('saveCupPlan', () => {
     });
     expect(typeof (upsert!.args[0] as { updated_at: unknown }).updated_at).toBe('string');
     expect(upsert!.args[1]).toEqual({ onConflict: 'tournament_id' });
+  });
+
+  describe('the setup was changed after the page was drawn', () => {
+    const save = async (seen: string, write: { data: unknown; error: unknown }) => {
+      adminMock = buildSupabaseMock([
+        gateGroupIdNull,
+        { data: { status: 'draft' }, error: null },
+        { data: { id: 'course-1' }, error: null },
+        { data: { id: 'tee-1', course_id: 'course-1', archived_at: null }, error: null },
+        write as never,
+        { data: [], error: null }, // the cup has no matches
+      ]);
+      supabaseMock = buildSupabaseMock([adminUser]);
+      setUser('admin-1');
+      const { saveCupPlan } = await import('./planActions');
+      return saveCupPlan(planForm({ seen_updated_at: seen })).catch((e) => e);
+    };
+    const calls = (table: string, method: string) =>
+      adminMock.__fromCalls.filter((c) => c.table === table && c.method === method);
+
+    it('another save came first: plan_changed, the matches are left alone, and the page is read again', async () => {
+      expect(await save('2026-12-26T10:00:00.123456+00:00', { data: [], error: null })).toEqual({ error: 'plan_changed' });
+      // The write itself asks for the version the page showed, so nothing fits in between.
+      expect(calls('tournament_plans', 'eq').map((c) => c.args)).toContainEqual(['updated_at', '2026-12-26T10:00:00.123456+00:00']);
+      expect(calls('tournament_plans', 'upsert')).toEqual([]);
+      expect(calls('games', 'select')).toEqual([]);
+      expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('another made the first setup: plan_changed', async () => {
+      expect(await save('', { data: null, error: { code: '23505', message: 'duplicate key' } })).toEqual({ error: 'plan_changed' });
+      expect(calls('tournament_plans', 'insert')).toHaveLength(1);
+      expect(calls('games', 'select')).toEqual([]);
+    });
+
+    it.each(['', '2026-12-26T10:00:00+00:00'])('the same setup as on the page (%j) is saved', async (seen) => {
+      expect(await save(seen, { data: [{ tournament_id: 'cup-1' }], error: null })).toBeInstanceOf(RedirectError);
+      expect(refresh).not.toHaveBeenCalled();
+    });
+
+    it('a write that fails is not a change', async () => {
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      expect(await save('', { data: null, error: { code: '08006', message: 'down' } })).toEqual({ error: 'plan_save_failed' });
+      errSpy.mockRestore();
+    });
   });
 
   it('genererte matcher: scheduled-radene får ny bane/tee/starttid, én UPDATE per flight-tid', async () => {

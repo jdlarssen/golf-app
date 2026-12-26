@@ -111,7 +111,7 @@ export async function CupPlanSetup({
   const { data: plan } = await supabase
     .from('tournament_plans')
     .select(
-      'course_id, tee_box_id, scheduled_tee_off_at, preset_id, custom_sessions, strategy, best_ball_allowance_pct',
+      'course_id, tee_box_id, scheduled_tee_off_at, preset_id, custom_sessions, strategy, best_ball_allowance_pct, updated_at',
     )
     .eq('tournament_id', tournamentId)
     .maybeSingle();
@@ -162,6 +162,7 @@ export async function CupPlanSetup({
         tournamentId={tournamentId}
         courses={courses}
         initial={initial}
+        updatedAt={plan?.updated_at ?? null}
         scheduledMatchCount={scheduledMatchCount}
       />
     </Shell>
