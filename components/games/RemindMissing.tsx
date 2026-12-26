@@ -40,15 +40,12 @@ export async function RemindMissing({
   const preview = await previewReminder(gameId);
   const targets = preview.ok ? preview.targets : 0;
 
-  // #1933: one sentence per reason nobody can be reminded. A single «none of
-  // them have entered every hole» called a finished guest unfinished. The
-  // neutral fallback covers the lost race above, where there are no counts.
+  // #1933: one sentence per reason nobody can be reminded. Who lacks holes stands
+  // on the rows above, with the numbers (`FinishGaps`), so it is not said here.
+  // The neutral fallback covers the lost race above, where there are no counts.
   const reasons = preview.ok ? preview.unremindable : null;
-  const holesShown = preview.ok && preview.holes !== undefined;
   const notes = reasons
     ? [
-        // The finish pages show the numbers on the rows instead.
-        !holesShown && reasons.unfinished > 0 && t('unfinished', { count: reasons.unfinished }),
         reasons.guests > 0 && t('guests', { count: reasons.guests }),
         reasons.splitDay > 0 && t('splitDay', { count: reasons.splitDay }),
       ].filter((note): note is string => Boolean(note))
@@ -76,7 +73,7 @@ export async function RemindMissing({
             {t('button', { count: targets })}
           </SubmitButton>
         </form>
-      ) : holesShown && notes.length === 0 ? null : (
+      ) : reasons !== null && notes.length === 0 ? null : (
         <p
           className="px-1 font-sans text-[13px] leading-relaxed text-muted"
           data-testid="remind-missing-none"
