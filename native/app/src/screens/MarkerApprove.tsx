@@ -23,6 +23,7 @@ import { fetchMarkerCard } from '../data/marker';
 import { approveScorecard, rejectScorecard } from '../data/playerActions';
 import { describeFailure } from '../lib/actionFeedback';
 import { APPROVE_TEXT } from '../lib/approveCopy';
+import { OFFLINE_NOTE } from '../lib/rosterCopy';
 import {
   MARKER_TEXT,
   markerCardHeading,
@@ -44,6 +45,9 @@ const STATE_TEXT: Record<Exclude<MarkerCardResponse['state'], 'pending'>, string
   withdrawn: MARKER_TEXT.withdrawn,
   closed: MARKER_TEXT.closed,
 };
+
+/** Det markøren godkjenner: slagene og hvor kortet står. */
+const reviewKey = (card: MarkerCardResponse) => JSON.stringify([card.state, card.holes.map((h) => [h.number, h.strokes])]);
 
 /** Ett kort per spiller: et varsel om en annen i samme runde skal ikke vise det forrige kortet. */
 export function MarkerApprove(props: ScreenProps<'MarkerApprove'>) {
@@ -107,6 +111,18 @@ function MarkerCard({ route, navigation }: ScreenProps<'MarkerApprove'>) {
   const sendAnswer = async (decision: 'approve' | 'reject', reason?: string) => {
     setBusy(decision);
     setError(null);
+    if (decision === 'approve') {
+      // Spilleren kan ha rettet kortet mens det sto åpent her. Da vises det nye først.
+      latest.begin();
+      const now = await fetchMarkerCard(leagueId, gameId, playerUserId);
+      const changed = now.ok && card !== null && reviewKey(now.card) !== reviewKey(card);
+      if (now.ok && changed) setLoad({ status: 'ready', card: now.card });
+      if (!now.ok) setError(now.reason === 'offline' || now.reason === 'network' ? OFFLINE_NOTE : MARKER_TEXT.loadFailed);
+      if (!now.ok || changed) {
+        setBusy(null);
+        return;
+      }
+    }
     const result =
       decision === 'approve'
         ? await approveScorecard(gameId, playerUserId)
@@ -158,7 +174,8 @@ function MarkerCard({ route, navigation }: ScreenProps<'MarkerApprove'>) {
     pointsFn: null,
   });
   const name = card.player.name ?? MARKER_TEXT.unknownPlayer;
-  const pending = card.state === 'pending';
+  // Er svaret sendt, venter ikke kortet lenger, også når det ikke kunne leses på nytt.
+  const pending = card.state === 'pending' && sent === null;
   const locked = busy != null;
 
   return (
@@ -220,8 +237,8 @@ function MarkerCard({ route, navigation }: ScreenProps<'MarkerApprove'>) {
           </View>
         ) : (
           <Text style={[ui.body, styles.state]} testID={`marker-state-${card.state}`}>
-            {sent === 'rejected' && card.state === 'not_delivered'
-              ? MARKER_TEXT.rejected
+            {sent !== null && (card.state === 'pending' || (sent === 'rejected' && card.state === 'not_delivered'))
+              ? MARKER_TEXT[sent]
               : STATE_TEXT[card.state as Exclude<MarkerCardResponse['state'], 'pending'>]}
           </Text>
         )}
