@@ -4,7 +4,17 @@ import { findMount, readsByTable } from '@/tests/pageMount';
 // Next keeps one page per path, whatever the search says. The wizard reads the club
 // and the intent of the link only when it is mounted, so they are part of its key.
 
-const { state } = vi.hoisted(() => ({ state: { client: null as unknown } }));
+const { state } = vi.hoisted(() => ({ state: { client: null as unknown, extra: null as unknown } }));
+vi.mock('@/lib/games/getGameWithPlayers', () => ({
+  getGameWithPlayers: async (id: string) => ({
+    game: {
+      id, name: 'Lørdagsrunden', status: 'finished', tournament_id: null, league_round_id: null, group_id: 'c1',
+      course_id: 'course-1', tee_box_id: 'tee-1', tee_box: { name: 'Gul' }, game_mode: 'stableford', mode_config: {},
+      scheduled_tee_off_at: null, score_visibility: 'live', side_tournament_enabled: false, side_ld_count: 0, side_ctp_count: 0,
+    },
+    players: [{ user_id: 'kari', team_number: null, flight_number: null, withdrawn_at: null, users: { name: 'Kari' } }],
+  }),
+}));
 vi.mock('next-intl/server', () => ({ getLocale: async () => 'no', getTranslations: async () => (key: string) => key }));
 vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => state.client }));
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => state.client }));
@@ -23,9 +33,10 @@ import OpprettSpillPage from './page';
 const COURSE = '11111111-1111-4111-8111-111111111111';
 
 beforeEach(() => {
+  state.extra = { hcp_allowance_pct: 100, registration_mode: 'invite_only', registration_type: 'solo' };
   state.client = {
     ...readsByTable((table) =>
-      table === 'tournaments' ? { id: 'cup-1', name: 'Klubbcupen', status: 'draft' } : table === 'courses' ? { id: COURSE } : [],
+      table === 'games' ? state.extra : table === 'tournaments' ? { id: 'cup-1', name: 'Klubbcupen', status: 'draft' } : table === 'courses' ? { id: COURSE } : [],
     ),
     auth: { getUser: async () => ({ data: { user: { id: 'kari' } } }) },
   };
@@ -56,4 +67,15 @@ describe.each([
     expect(await keyOf({ bane: COURSE })).toBe(plain);
     expect(await keyOf({ klubb: 'c1', step: '4' })).toBe(await keyOf({ klubb: 'c1' }));
   });
+});
+
+it.each(['fra', 'sist'])('?%s=: a lookup that fails on the way does not start the wizard over', async (param) => {
+  const open = async () =>
+    (await findMount(await OpprettSpillPage({ searchParams: Promise.resolve({ [param]: COURSE }) }), GameWizard, 'GameFormBody'))!;
+  const first = await open();
+  expect(first.props.initialIntent).toBe('klubb');
+  state.extra = null;
+  const second = await open();
+  expect(second.props.initialIntent).toBeUndefined();
+  expect(second.key).toBe(first.key);
 });
