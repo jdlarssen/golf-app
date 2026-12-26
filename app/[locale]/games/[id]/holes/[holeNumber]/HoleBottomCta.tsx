@@ -51,7 +51,7 @@ export function HoleBottomCta({
   isLastHole: boolean;
   /** Hull-nummeret «Neste hull · N» peker på. */
   nextHole: number;
-  /** Spillet er ikke aktivt, eller kortet er allerede levert. */
+  /** Spillet er ikke aktivt, eller mitt eget kort er allerede levert. */
   disabled: boolean;
   broBridge: SegmentSiblingLink | null;
   segmentSibling: SegmentSiblingLink | null;
