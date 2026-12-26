@@ -17,6 +17,8 @@ function respond(op: QueryOp): QueryResponse {
 }
 const fake = createAdminClientMock({ tokens: {}, respond });
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => fake.client }));
+const expired = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/games/expireGameCache', () => ({ expireGameCache: expired }));
 vi.mock('@/lib/i18n/revalidateLocalePath', () => ({ revalidatePath: vi.fn() }));
 
 const plan = vi.hoisted(() => ({ planTournamentGameDeletion: vi.fn() }));
@@ -66,5 +68,15 @@ describe('deleteCupCore', () => {
   it('slettet gir navnet tilbake', async () => {
     const { result } = run([CUP_ROW, { data: [{ id: 'cup' }], error: null }]);
     expect(await result).toEqual({ ok: true, name: 'Klubbmesterskapet' });
+  });
+
+  // The played round loses its cup, and its board must not send anybody to it.
+  it('the cache of every game that stays expires, and not when the cup stands', async () => {
+    gamesDeleted = [{ id: 'played' }];
+    expect(await run([CUP_ROW, { data: [], error: null }]).result).toEqual({ ok: false, error: 'delete_failed' });
+    expect(expired).not.toHaveBeenCalled();
+    expect(await run([CUP_ROW, { data: [{ id: 'cup' }], error: null }]).result).toMatchObject({ ok: true });
+    expect(expired.mock.calls.map(([id]) => id)).toEqual(['played']);
+    expect(fake.ops.filter((op) => op.table === 'games').at(-1)?.filters).toEqual([expect.objectContaining({ column: 'tournament_id', value: 'cup' })]);
   });
 });
