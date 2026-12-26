@@ -256,13 +256,13 @@ describe('choices', () => {
       expect(supabase.from).not.toHaveBeenCalled();
     });
 
-    it('gjør ingenting uten sesjon', async () => {
+    it('uten fornyet innlogging er det en nettfeil, og ingenting skrives', async () => {
       const { supabase, currentDeviceUserId } = mocks();
       currentDeviceUserId.mockResolvedValue(null);
 
       expect(await choices().setWolfChoice(wolfWrite())).toEqual({
         ok: false,
-        error: 'not_authenticated',
+        error: 'db_error',
       });
       expect(supabase.from).not.toHaveBeenCalled();
     });
@@ -428,13 +428,13 @@ describe('choices', () => {
       expect(supabase.from).toHaveBeenCalledTimes(1);
     });
 
-    it('gjør ingenting uten sesjon', async () => {
+    it('uten fornyet innlogging er det en nettfeil, og ingenting skrives', async () => {
       const { supabase, currentDeviceUserId } = mocks();
       currentDeviceUserId.mockResolvedValue(null);
 
       expect(await choices().setBingoBangoBongoHole(bbbWrite(), 'active')).toEqual({
         ok: false,
-        error: 'not_authenticated',
+        error: 'db_error',
       });
       expect(supabase.from).not.toHaveBeenCalled();
     });

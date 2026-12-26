@@ -107,7 +107,8 @@ export interface SideClaimWrite {
 
 /** Lagre flightens svar for én kategori på hullet. Siste trykk gjelder. */
 export async function recordSideClaim(input: SideClaimWrite): Promise<SideClaimWriteResult> {
-  if (!(await currentDeviceUserId())) return { ok: false, error: 'not_authenticated' };
+  // #3044: innloggingen er ikke fornyet. Det er nettet, ikke en utlogging.
+  if (!(await currentDeviceUserId())) return { ok: false, error: 'db_error' };
   try {
     return readRpcAnswer(
       await supabase.rpc('record_side_claim', {
@@ -137,7 +138,8 @@ export interface GirClaimWrite {
  * skriver alle radene eller ingen.
  */
 export async function recordGirClaims(input: GirClaimWrite): Promise<SideClaimWriteResult> {
-  if (!(await currentDeviceUserId())) return { ok: false, error: 'not_authenticated' };
+  // #3044: innloggingen er ikke fornyet. Det er nettet, ikke en utlogging.
+  if (!(await currentDeviceUserId())) return { ok: false, error: 'db_error' };
   try {
     return readRpcAnswer(
       await supabase.rpc('record_gir_claims', {

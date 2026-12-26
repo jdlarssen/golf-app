@@ -552,7 +552,8 @@ export async function publishGame(
   gameId: string = newGameId(),
 ): Promise<CreateGameResult> {
   const userId = await currentDeviceUserId();
-  if (!userId) return failed('not_authenticated');
+  // #3044: innloggingen er ikke fornyet. Det er nettet, ikke en utlogging.
+  if (!userId) return failed('offline');
 
   // Appens egen gate står FØRST, foran den delte byggeren. Et format appen ikke
   // har skjermer for, skal svare «dette opprettes på nettsiden ennå» — ikke
