@@ -92,6 +92,12 @@ export default async function ProfilePage({
         </div>
       )}
 
+      {first(params.logout) === 'failed' && (
+        <div className="mb-4">
+          <Banner tone="error">{t('logoutEverywhereFailed')}</Banner>
+        </div>
+      )}
+
       <Suspense fallback={null}>
         <GenderSoftPrompt />
       </Suspense>

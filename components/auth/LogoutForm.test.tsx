@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '@/messages/no.json';
@@ -76,6 +76,42 @@ describe('LogoutForm', () => {
     await press('Avbryt');
     await press('Logg ut');
     await waitFor(() => expect(sent).toEqual([null]));
+  });
+
+  it('has its scope on the button too, for a page that has not loaded its scripts yet', () => {
+    const button = screen.getByRole('button', { name: 'Logg ut på alle enheter' });
+    expect([button.getAttribute('type'), button.getAttribute('name'), button.getAttribute('value')]).toEqual([
+      'submit',
+      'scope',
+      'global',
+    ]);
+  });
+
+  it.each(['Logg ut', 'Logg ut på alle enheter'])('%s without network: says so, and nothing is cleaned up', async (name) => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await press(name);
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Du er uten nett og fortsatt logget inn. Koble til og prøv igjen.',
+    );
+    expect(unsentAfterDrainBrowser).not.toHaveBeenCalled();
+    expect(prepareLogoutBrowser).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+
+    online.mockRestore();
+    unsentAfterDrainBrowser.mockResolvedValue(0);
+    await press(name);
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+  });
+
+  it('the player leaves the page while the strokes are sent: nothing is cleaned up', async () => {
+    let answer: (left: number) => void = () => {};
+    unsentAfterDrainBrowser.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await press('Logg ut');
+    await waitFor(() => expect(unsentAfterDrainBrowser).toHaveBeenCalled());
+    cleanup();
+    await act(async () => answer(0));
+    expect(prepareLogoutBrowser).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
   });
 
   it('storage that does not answer never stops a logout', async () => {

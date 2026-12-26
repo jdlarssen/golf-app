@@ -521,6 +521,8 @@
     "logoutUnsent": "{count, plural, one {# stroke has not been sent yet. If you log out now, it stays on this phone until you log in again, unless somebody else logs in before you.} other {# strokes have not been sent yet. If you log out now, they stay on this phone until you log in again, unless somebody else logs in before you.}}",
     "logoutAnyway": "Log out anyway",
     "logoutEverywhere": "Log out on all devices",
+    "logoutEverywhereFailed": "We could not log out your other devices. Try again.",
+    "logoutOffline": "You are offline and still logged in. Connect and try again.",
     "logoutCancel": "Cancel",
     "errors": {
       "blocked_word": "The name or nickname has a word that is not allowed in Tørny. Pick another.",

@@ -1,18 +1,52 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const signOut = vi.fn(async () => ({ error: null }));
+let error: { status: number } | null = null;
+const signOut = vi.fn(async () => ({ error }));
 vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => ({ auth: { signOut } }) }));
+vi.mock('next/headers', () => ({
+  cookies: async () => ({
+    getAll: () => ['sb-x-auth-token.0', 'sb-x-auth-token.1', 'NEXT_LOCALE'].map((name) => ({ name, value: 'v' })),
+  }),
+}));
 
 const { POST } = await import('./route');
-beforeEach(() => signOut.mockClear());
+
+async function post(scope?: string) {
+  const body = scope ? new URLSearchParams({ scope }) : undefined;
+  const res = await POST(new Request('https://tornygolf.no/logout', { method: 'POST', body }));
+  return {
+    status: res.status,
+    to: res.headers.get('location'),
+    removed: res.cookies.getAll().filter((cookie) => cookie.value === '' && cookie.path === '/').map((cookie) => cookie.name),
+  };
+}
+
+beforeEach(() => {
+  signOut.mockClear();
+  error = null;
+});
 
 it.each([
   ['no field: this browser only', undefined, 'local'],
   ['«Logg ut på alle enheter»', 'global', 'global'],
   ['an unknown value: this browser only', 'others', 'local'],
 ])('%s, and goes to login', async (_name, field, scope) => {
-  const body = field ? new URLSearchParams({ scope: field }) : undefined;
-  const res = await POST(new Request('https://tornygolf.no/logout', { method: 'POST', body }));
+  expect(await post(field)).toEqual({ status: 303, to: 'https://tornygolf.no/login', removed: [] });
   expect(signOut.mock.calls).toEqual([[{ scope }]]);
-  expect([res.status, res.headers.get('location')]).toEqual([303, 'https://tornygolf.no/login']);
+});
+
+describe('Supabase answers with an error, and the session is still there', () => {
+  beforeEach(() => void (error = { status: 503 }));
+
+  it('this browser: the session cookies go anyway', async () => {
+    expect(await post()).toEqual({
+      status: 303,
+      to: 'https://tornygolf.no/login',
+      removed: ['sb-x-auth-token.0', 'sb-x-auth-token.1'],
+    });
+  });
+
+  it('all devices: says that it did not happen, and stays logged in', async () => {
+    expect(await post('global')).toEqual({ status: 303, to: 'https://tornygolf.no/profile?logout=failed', removed: [] });
+  });
 });
