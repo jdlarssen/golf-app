@@ -1,5 +1,6 @@
 import 'server-only';
 import { allSettledInBatches } from '@/lib/async/allSettledInBatches';
+import { createBriefShare } from '@/lib/async/shareBriefly';
 import { getAdminClient } from '@/lib/supabase/admin';
 import type { getMyCupIds } from './myCups';
 import { buildCupLive, liveProgress } from './cupLive';
@@ -31,6 +32,20 @@ export type RoomCupRead = {
 /** Each snapshot is several reads, and Home asks for all of them on every visit. */
 const CUPS_AT_A_TIME = 5;
 
+type CupCounts = Pick<RoomCupRead, 'progress' | 'liveProgress'>;
+
+// Never the snapshot: it has names and strokes. The web's boards also wait 15
+// seconds (`lib/leaderboard/strokeFetches.ts`), but the two can change apart.
+const shareCounts = createBriefShare<CupCounts>({ ttlMs: 15_000 });
+
+async function readCounts(cupId: string, unknownLabel: string): Promise<CupCounts | null> {
+  const snapshot = await getCupSnapshot(cupId, unknownLabel);
+  return snapshot && {
+    progress: cupProgress(snapshot.leaderboard),
+    liveProgress: liveProgress(buildCupLive(snapshot, { userId: '', unknownLabel })),
+  };
+}
+
 type CupStatusRow = {
   finished_at: string | null;
   id: string;
@@ -52,6 +67,9 @@ type CupStatusRow = {
  * empty (the cup was deleted between the two reads): the row must not say
  * «ingen kamper ennå» about a cup it could not read. A failed read of the ids
  * or the status fails the section.
+ *
+ * The counts of an active cup are shared by everyone and can be 15 seconds old.
+ * The status is always new, and a draft is worked out every time.
  */
 export async function getRoomCups(
   idsRes: Awaited<ReturnType<typeof getMyCupIds>>,
@@ -89,9 +107,13 @@ export async function getRoomCups(
   const { live, finishedCount } = splitCupsForRoom(data);
   // Service role inside `getCupSnapshot`. Gate: the same own cup ids, and only
   // the ones that are not finished.
-  const snapshots = await allSettledInBatches(
+  const allCounts = await allSettledInBatches(
     live,
-    async (cup) => (skipDrafts && cup.status === 'draft' ? null : getCupSnapshot(cup.id, unknownLabel)),
+    async (cup) => {
+      if (skipDrafts && cup.status === 'draft') return null;
+      const read = () => readCounts(cup.id, unknownLabel);
+      return cup.status === 'active' ? shareCounts(cup.id, read) : read();
+    },
     CUPS_AT_A_TIME,
   );
   const playing = new Set(idsRes.playing);
@@ -100,9 +122,9 @@ export async function getRoomCups(
     finishedCount,
     recentFinished: latestFinishedCups(data),
     live: live.map((cup, i) => {
-      const snap = snapshots[i];
-      if (snap.status === 'rejected') console.error('[getRoomCups] snapshot', cup.id, snap.reason);
-      const snapshot = snap.status === 'fulfilled' ? snap.value : null;
+      const res = allCounts[i];
+      if (res.status === 'rejected') console.error('[getRoomCups] snapshot', cup.id, res.reason);
+      const counts = res.status === 'fulfilled' ? res.value : null;
       return {
         id: cup.id,
         name: cup.name,
@@ -110,8 +132,8 @@ export async function getRoomCups(
         created_by: cup.created_by,
         group_id: cup.group_id,
         playing: playing.has(cup.id),
-        progress: snapshot ? cupProgress(snapshot.leaderboard) : null,
-        liveProgress: snapshot ? liveProgress(buildCupLive(snapshot, { userId: '', unknownLabel })) : null,
+        progress: counts?.progress ?? null,
+        liveProgress: counts?.liveProgress ?? null,
       };
     }),
   };
