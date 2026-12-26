@@ -179,7 +179,7 @@ export function SurveyForm({
             {t(`errors.${error}`)}
           </Banner>
           {error === 'signed_out' && (
-            <LinkButton href={`/login?next=/liga/${leagueId}/sporreskjema`} variant="secondary" className="mt-3 w-full">
+            <LinkButton href={`/login?next=/liga/${leagueId}/sporreskjema${selfOpened ? '%3Fapnet%3D1' : ''}`} variant="secondary" className="mt-3 w-full">
               {t('signIn')}
             </LinkButton>
           )}
@@ -217,7 +217,7 @@ export function SurveyForm({
           variant="ghost"
           className="mt-3 w-full"
           disabled={pending}
-          onClick={() => router.push('/')}
+          onClick={() => router.replace('/')}
           data-testid="survey-not-now"
         >
           {t('notNow.button')}
