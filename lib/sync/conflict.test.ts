@@ -123,6 +123,16 @@ describe('conflictRecordFor', () => {
     expect(conflictRecordFor(input)).toBeNull();
   });
 
+  // The row itself says who typed it; `enteredBy` only decides for a row from before the field.
+  it.each([
+    ['from the server in my name', { typedHere: false }, ME, null],
+    ['typed here, no session, kept for a mate', { typedHere: true, userId: MATE, enteredBy: ME }, null, false],
+    ['typed here, no session, my own card', { typedHere: true }, null, true],
+  ])('%s', (_case, row, currentUserId, own) => {
+    const record = conflictRecordFor({ existing: localRow(row), incomingStrokes: 4, currentUserId });
+    expect(record && record.forOwnScore).toBe(own);
+  });
+
   it('falls back to the own-row proxy when the session lookup failed', () => {
     const record = conflictRecordFor({
       existing: localRow({ strokes: 5 }),

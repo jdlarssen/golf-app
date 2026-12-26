@@ -15,7 +15,7 @@ import {
   syncRetryDecision,
 } from '../../../../lib/sync/classifyError';
 import { SERVER_TEE_SHOT_COLUMNS } from '../../../../lib/sync/teeShotRow';
-import { lockedNotice } from '../../../../lib/sync/conflict';
+import { lockedNotice, noticeAfterMerge } from '../../../../lib/sync/conflict';
 import { interpretScoreReply, interpretUpsertReply } from '../../../../lib/sync/upsertReply';
 import { isConfirmedLock, isTeamDelivery, LOCK_STATE_COLUMNS, type LockStateRow } from '../../../../lib/sync/lockedCard';
 import { isOwnTeam, noticeForReplacedStroke, noticeForTeamDelivery } from '../../../../lib/sync/teamDelivered';
@@ -27,6 +27,7 @@ import {
   deleteTeeShot,
   deleteTeeShotQueueItem,
   deleteTeeStarter,
+  getConflict,
   getDb,
   getQueueItem,
   getScore,
@@ -45,6 +46,7 @@ import {
   putTeeShot,
   settleTeeStarter,
   withTxn,
+  type ConflictRecord,
   type LocalScore,
   type LocalTeeShot,
   type LocalTeeStarter,
@@ -251,7 +253,8 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
         // #3174: et slag ført på denne telefonen er lagret, så et eldre varsel om
         // hullet er over. Er elementet borte fra køen, la hentingen inn tallet fra en
         // annen telefon imens, og varselet om det er ikke lest.
-        if (reply !== 'server-wins' && (await listQueue(txn)).some((queued) => queued.id === item.id)) {
+        // Er bare puttene tastet, gjelder varselet fortsatt slagene, og står.
+        if (reply !== 'server-wins' && score.typedHere !== false && (await getQueueItem(txn, item.id))) {
           await deleteConflict(txn, item.scoreId);
         }
 
@@ -274,9 +277,7 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
         // - 'kept-local': samme øyeblikk og tall — ekkoet av en skriving som alt er
         //   lagret, men der svaret gikk tapt. Behold lokal, ta den ut av køen.
         if (reply === 'server-wins' && row) {
-          if (conflict) await putConflict(txn, conflict);
-          // Basen har tallet som ble tastet her: et eldre varsel om hullet er over.
-          else if (row.strokes === score.strokes) await deleteConflict(txn, item.scoreId);
+          await settleNotice(txn, score, conflict, row.strokes);
 
           await putScore(txn, {
             ...current,
@@ -287,6 +288,7 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
             enteredBy: row.entered_by ?? current.enteredBy,
             clientUpdatedAt: row.client_updated_at,
             serverUpdatedAt: row.updated_at,
+            typedHere: false,
           });
           await deleteQueueItem(txn, item.id);
           return 'server-wins' as const;
@@ -524,6 +526,7 @@ async function settleLockedRefusal(
       return 'edited-mid-flight' as const;
     }
     await takeServerScore(txn, current, serverRow);
+    await settleNotice(txn, score, notice, replaced.incomingStrokes);
     if (onlyPuttsLost) {
       await markQueueAbandoned(txn, item.id, {
         attemptCount: item.attemptCount + 1,
@@ -532,7 +535,6 @@ async function settleLockedRefusal(
       });
       return 'abandoned' as const;
     }
-    if (notice) await putConflict(txn, notice);
     await deleteQueueItem(txn, item.id);
     return 'server-wins' as const;
   });
@@ -541,6 +543,13 @@ async function settleLockedRefusal(
 }
 
 type Txn = Parameters<Parameters<typeof withTxn>[0]>[0];
+
+/** Hullets varsel etter at serverens tall tok over for `sent` (`noticeAfterMerge`). */
+async function settleNotice(txn: Txn, sent: LocalScore, fresh: ConflictRecord | null, strokes: number | null): Promise<void> {
+  const notice = noticeAfterMerge(await getConflict(txn, sent.id), fresh, sent, strokes, true);
+  if (notice === 'over') await deleteConflict(txn, sent.id);
+  else if (notice) await putConflict(txn, notice);
+}
 
 /** Lokal rad ← serverens rad, eller borte når serveren ikke har noen. */
 async function takeServerScore(txn: Txn, current: LocalScore, row: ServerScoreRow | null): Promise<void> {
@@ -552,6 +561,7 @@ async function takeServerScore(txn: Txn, current: LocalScore, row: ServerScoreRo
     enteredBy: row.entered_by,
     clientUpdatedAt: row.client_updated_at,
     serverUpdatedAt: row.updated_at,
+    typedHere: false,
   });
 }
 

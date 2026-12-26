@@ -84,6 +84,9 @@ export async function writeScore(args: WriteScoreArgs): Promise<LocalScore> {
       enteredBy: args.enteredBy,
       clientUpdatedAt,
       serverUpdatedAt: null,
+      // Bare putter: slagene er fortsatt den de var sine.
+      typedHere:
+        args.strokes !== undefined || args.strokesFrom !== undefined || (existing ? existing.typedHere : false),
     };
 
     await putScore(txn, row);

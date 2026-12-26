@@ -162,6 +162,7 @@ async function applyServerScore(
     enteredBy: incoming.enteredBy,
     clientUpdatedAt: incoming.clientUpdatedAt,
     serverUpdatedAt: incoming.serverUpdatedAt,
+    typedHere: false,
   });
 
   // En ventende opplasting for denne raden (karantene inkludert) gjaldt en

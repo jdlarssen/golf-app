@@ -1,5 +1,6 @@
 import {
   localDb,
+  type ConflictRecord,
   type LocalScore,
   type LocalTeeShot,
   type SyncQueueItem,
@@ -18,7 +19,7 @@ import { SERVER_TEE_SHOT_COLUMNS } from './writeTeeShot';
 import { currentDeviceUserId } from './currentUser';
 import { isOwnerWipeBlocked } from './ownerWipeBlock';
 import { interpretScoreReply, interpretUpsertReply } from './upsertReply';
-import { lockedNotice } from './conflict';
+import { lockedNotice, noticeAfterMerge } from './conflict';
 import { isConfirmedLock, isTeamDelivery, LOCK_STATE_COLUMNS, type LockStateRow } from './lockedCard';
 import { isOwnTeam, noticeForReplacedStroke, noticeForTeamDelivery } from './teamDelivered';
 
@@ -220,7 +221,8 @@ async function drainOnce(): Promise<DrainCounts> {
         // #3174: a stroke entered on this phone is saved, so an older notice about
         // the hole is over. Is the item gone from the queue, the catch-up put
         // another phone's number here meanwhile, and its notice is unread.
-        if (reply !== 'server-wins' && (await localDb.syncQueue.get(item.id))) {
+        // Only the putts were typed: the notice is about the strokes, and stands.
+        if (reply !== 'server-wins' && score.typedHere !== false && (await localDb.syncQueue.get(item.id))) {
           await localDb.conflicts.delete(item.scoreId);
         }
 
@@ -247,9 +249,7 @@ async function drainOnce(): Promise<DrainCounts> {
         // device AND strokes actually differ, write a ConflictRecord so
         // SyncBanner can surface the silent overwrite (#688 Part 2).
         if (reply === 'server-wins') {
-          if (conflict) await localDb.conflicts.put(conflict);
-          // The server has the number typed here: an older notice about the hole is over.
-          else if (row.strokes === score.strokes) await localDb.conflicts.delete(item.scoreId);
+          await settleNotice(score, conflict, row.strokes);
 
           await localDb.scores.update(item.scoreId, {
             strokes: row.strokes,
@@ -259,6 +259,7 @@ async function drainOnce(): Promise<DrainCounts> {
             enteredBy: row.entered_by ?? current.enteredBy,
             clientUpdatedAt: row.client_updated_at,
             serverUpdatedAt: row.updated_at,
+            typedHere: false,
           });
           await localDb.syncQueue.delete(item.id);
           return 'server-wins' as const;
@@ -472,6 +473,7 @@ async function settleLockedRefusal(
         return 'edited-mid-flight' as const;
       }
       await takeServerScore(item.scoreId, serverRow);
+      await settleNotice(score, notice, replaced.incomingStrokes);
       if (onlyPuttsLost) {
         await localDb.syncQueue.update(item.id, {
           attemptCount: item.attemptCount + 1,
@@ -481,11 +483,17 @@ async function settleLockedRefusal(
         });
         return 'abandoned' as const;
       }
-      if (notice) await localDb.conflicts.put(notice);
       await localDb.syncQueue.delete(item.id);
       return 'server-wins' as const;
     },
   );
+}
+
+/** The hole's notice after the server's number replaced `sent` (`noticeAfterMerge`). Inside a transaction. */
+async function settleNotice(sent: LocalScore, fresh: ConflictRecord | null, strokes: number | null): Promise<void> {
+  const notice = noticeAfterMerge(await localDb.conflicts.get(sent.id), fresh, sent, strokes, true);
+  if (notice === 'over') await localDb.conflicts.delete(sent.id);
+  else if (notice) await localDb.conflicts.put(notice);
 }
 
 /** Local row ← the server's row, or gone when the server has none. Inside a transaction. */
@@ -497,6 +505,7 @@ async function takeServerScore(scoreId: string, row: ServerScoreRow | null): Pro
     enteredBy: row.entered_by,
     clientUpdatedAt: row.client_updated_at,
     serverUpdatedAt: row.updated_at,
+    typedHere: false,
   });
 }
 
