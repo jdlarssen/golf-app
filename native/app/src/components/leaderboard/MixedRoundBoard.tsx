@@ -2,7 +2,7 @@
 // plassene i Byttelag, og hvilken del poengene kom fra. Ferdig står plassene på
 // den mørke flaten, og bare vinneren er gull. Ordene kommer ferdige fra
 // `lib/leaderboard/mixedRoundText.ts`.
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import {
   mixedRoundBoard,
   type MixedRoundBoard as Board,
@@ -23,6 +23,33 @@ import { WithdrawnPlayers } from './WithdrawnPlayers';
 
 /** Ingen plass: ingen har poeng ennå. */
 const NO_PLACE = '–';
+
+/** Fra kanten av skjermen til det som står i et kort: luft, ramme og innrykk, på begge sider. */
+const CARD_INSET = 2 * (16 + 1 + 12);
+const HOLES_W = 50;
+/** «Alle mot alle», det lengste navnet på en del. */
+const GAME_W = 75;
+const SEAT_W = 40;
+
+/**
+ * Bredden på et navn i overskriftene (Inter halvfet, 12 pt), regnet litt for stor:
+ * hver bokstav teller som den bredeste i gruppa si.
+ */
+const nameWidth = (name: string) =>
+  [...name].reduce((sum, c) => {
+    if (/[mwæ]/i.test(c)) return sum + 1.02;
+    if (/[fijlrt .']/.test(c)) return sum + 0.4;
+    return sum + (c === c.toLowerCase() ? 0.63 : 0.78);
+  }, 0) * 12;
+
+/** Bredden hver av de fire kolonnene trenger for å vise hele navnet, eller `null` uten plass til det. */
+function useSeatWidth(names: string[]): number | null {
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = useStackedText();
+  const seat = Math.max(SEAT_W, ...names.map((name) => Math.ceil(nameWidth(name) * fontScale) + 4));
+  const room = width - CARD_INSET - HOLES_W - GAME_W * fontScale;
+  return stacked || seat * names.length > room ? null : seat;
+}
 
 export function MixedRoundBoard({
   result,
@@ -55,8 +82,8 @@ export function MixedRoundBoard({
           {board.after}
         </Text>
       ) : null}
-      {finished ? <FinishedPlaces rows={rows} /> : <LivePlaces rows={rows} />}
-      <View style={finished ? styles.under : null}>
+      {rows.length === 0 ? null : finished ? <FinishedPlaces rows={rows} /> : <LivePlaces rows={rows} />}
+      <View style={finished ? [styles.under, rows.length === 0 && styles.underBand] : null}>
         <WithdrawnPlayers
           players={board.withdrawn.map(({ userId, name, points, label }) => ({ userId, name, points, label }))}
         />
@@ -94,7 +121,7 @@ function LivePlaces({ rows }: { rows: PlaceRow[] }) {
           {...rowProps(row)}
           style={[styles.liveRow, i > 0 && { borderTopWidth: 1, borderTopColor: colors.divider }]}
         >
-          <View style={[styles.ring, { borderColor: colors.border }]}>
+          <View style={[styles.ring, { borderColor: row.player.rank === null ? `${colors.border}80` : colors.border }]}>
             <Text
               maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP}
               style={[styles.ringText, row.player.rank === null ? { color: colors.muted } : ink]}
@@ -117,6 +144,8 @@ function LivePlaces({ rows }: { rows: PlaceRow[] }) {
 
 function FinishedPlaces({ rows }: { rows: PlaceRow[] }) {
   const { colors, scheme } = useTheme();
+  // Med stor tekst står «Du» under navnet, så navnet ikke brytes midt i ordet.
+  const stacked = useStackedText();
   const head = [styles.headText, { color: colors.onStrong }];
   const ink = { color: colors.text };
   return (
@@ -156,10 +185,20 @@ function FinishedPlaces({ rows }: { rows: PlaceRow[] }) {
                 {row.player.rank ?? NO_PLACE}
               </Text>
             </View>
-            <View style={[cell, styles.nameCell]}>
-              <Text style={[winner ? styles.winnerName : styles.name, styles.shrink, ink]}>{row.player.name}</Text>
+            <View
+              style={[cell, styles.nameCell, stacked && styles.nameStacked]}
+              testID={`mixed-round-name-${row.player.userId}`}
+            >
+              <Text
+                maxFontSizeMultiplier={RESULT_TEXT_CAP}
+                style={[winner ? styles.winnerName : styles.name, styles.shrink, ink]}
+              >
+                {row.player.name}
+              </Text>
               {row.you ? (
-                <Text style={[styles.you, { color: colors.primary }]}>{MIXED_ROUND_TEXT.you}</Text>
+                <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.you, { color: colors.primary }]}>
+                  {MIXED_ROUND_TEXT.you}
+                </Text>
               ) : null}
             </View>
             <View style={[cell, styles.pointsCell]}>
@@ -177,9 +216,10 @@ function FinishedPlaces({ rows }: { rows: PlaceRow[] }) {
 /** «Slik kom poengene»: én rad per del, med de fire i rekkefølgen plass 1–4. */
 function Parts({ board }: { board: Board }) {
   const { colors } = useTheme();
-  // Med stor tekst er det ikke plass til fire navn ved siden av hverandre. Da
-  // står navnet foran tallet under hver del.
-  const stacked = useStackedText();
+  // Er det ikke plass til fire hele navn ved siden av hverandre, står navnet
+  // foran tallet under hver del.
+  const seatWidth = useSeatWidth(board.columns.map((column) => column.name));
+  const stacked = seatWidth === null;
   const nameOf = (userId: string) => board.columns.find((c) => c.userId === userId)?.name;
   if (board.parts.length === 0 && !board.missing) return null;
   const head = [styles.headText, { color: colors.muted }];
@@ -203,7 +243,7 @@ function Parts({ board }: { board: Board }) {
               <Text style={[head, styles.holes]}>{MIXED_ROUND_TEXT.column.holes}</Text>
               <Text style={[head, styles.grow]}>{MIXED_ROUND_TEXT.column.game}</Text>
               {board.columns.map((column) => (
-                <Text key={column.userId} numberOfLines={1} style={[head, styles.seat]}>
+                <Text key={column.userId} numberOfLines={1} style={[head, styles.seat, { width: seatWidth }]}>
                   {column.name}
                 </Text>
               ))}
@@ -211,7 +251,7 @@ function Parts({ board }: { board: Board }) {
           </View>
         )}
         {board.parts.map((part, i) => (
-          <PartRow key={part.holes} part={part} first={stacked && i === 0} nameOf={stacked ? nameOf : null} />
+          <PartRow key={part.holes} part={part} first={stacked && i === 0} nameOf={nameOf} seatWidth={seatWidth} />
         ))}
       </View>
       {board.missing ? (
@@ -227,15 +267,20 @@ function PartRow({
   part,
   first,
   nameOf,
+  seatWidth,
 }: {
   part: MixedRoundBoardPart;
   first: boolean;
-  /** Satt når teksten er stor: navnet står foran hvert tall. */
-  nameOf: ((userId: string) => string | undefined) | null;
+  nameOf: (userId: string) => string | undefined;
+  /** `null`: navnet står foran hvert tall i stedet for over en kolonne. */
+  seatWidth: number | null;
 }) {
   const { colors } = useTheme();
   const ink = { color: colors.text };
+  const stacked = seatWidth === null;
   const given = part.cells.filter((cell) => cell.points !== null);
+  const pointsStyle = (points: string | null) =>
+    points === NO_PLACE ? [styles.points, styles.noPoints, { color: colors.muted }] : [styles.points, ink];
   return (
     <View
       accessible
@@ -244,34 +289,32 @@ function PartRow({
       testID={`mixed-round-part-${part.holes}`}
     >
       <View style={styles.partTop}>
-        <Text style={[styles.holesText, nameOf ? null : styles.holes, ink]}>{part.holes}</Text>
+        <Text style={[styles.holesText, stacked ? null : styles.holes, ink]}>{part.holes}</Text>
         <Text style={[styles.game, styles.grow, ink]}>{part.game}</Text>
-        {nameOf || given.length === 0
+        {stacked || given.length === 0
           ? null
           : part.cells.map((cell) => (
-              <Text key={cell.userId} style={[styles.points, styles.seat, ink]}>
+              <Text key={cell.userId} style={[pointsStyle(cell.points), styles.seat, { width: seatWidth }]}>
                 {cell.points ?? ''}
               </Text>
             ))}
       </View>
-      {nameOf
+      {stacked
         ? given.map((cell) => (
             <Text key={cell.userId} style={[styles.game, ink]}>
               {`${nameOf(cell.userId)} `}
-              <Text style={styles.points}>{cell.points}</Text>
+              <Text style={pointsStyle(cell.points)}>{cell.points}</Text>
             </Text>
           ))
         : null}
       {part.notes.map((note) => (
-        <Text key={note} style={[styles.note, nameOf ? null : styles.noteInset, { color: colors.muted }]}>
+        <Text key={note} style={[styles.note, stacked ? null : styles.noteInset, { color: colors.muted }]}>
           {note}
         </Text>
       ))}
     </View>
   );
 }
-
-const HOLES_W = 50;
 
 const styles = StyleSheet.create({
   after: { ...interLine(14, 20, { multiline: true }), fontFamily: FONTS.sans, marginTop: 4 },
@@ -306,6 +349,8 @@ const styles = StyleSheet.create({
   you: { ...interLine(13, 20), fontFamily: FONTS.sans },
   livePoints: { ...fraunces(500, 26, 32), textAlign: 'right' },
   under: { paddingTop: 4, paddingHorizontal: 16 },
+  // Uten flaten: 10 pt ligger under båndet.
+  underBand: { paddingTop: 14 },
   // Flaten går 10 pt opp i båndet; `ResultHero` trekker den.
   slab: { marginHorizontal: 10, borderRadius: 18, padding: 10, gap: 6 },
   row: { flexDirection: 'row', alignItems: 'stretch', gap: 6 },
@@ -318,6 +363,7 @@ const styles = StyleSheet.create({
   placeCell: { width: 40, alignItems: 'center' },
   pointsCell: { width: 54, alignItems: 'center' },
   nameCell: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 8, paddingHorizontal: 12 },
+  nameStacked: { flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 0, paddingVertical: 6 },
   figure: { ...fraunces(500, 22, 28) },
   winnerName: { ...fraunces(500, 18, 24, { multiline: true }) },
   part: { paddingVertical: 9, paddingHorizontal: 12, gap: 6 },
@@ -325,8 +371,9 @@ const styles = StyleSheet.create({
   holes: { width: HOLES_W },
   holesText: { ...fraunces(500, 15, 20), marginRight: 4 },
   game: { ...interLine(13, 20, { multiline: true }), fontFamily: FONTS.sans },
-  seat: { width: 40, textAlign: 'center' },
+  seat: { textAlign: 'center' },
   points: { ...interLine(15, 20), fontFamily: FONTS.sansSemiBold },
+  noPoints: { fontFamily: FONTS.sans },
   note: { ...interLine(13, 18, { multiline: true }), fontFamily: FONTS.sans },
   noteInset: { marginLeft: HOLES_W },
   missing: { marginTop: 8 },

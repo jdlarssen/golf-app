@@ -5,7 +5,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { WITHDRAWN_BOARD_TEXT } from '../../lib/boardCopy';
 import type { WithdrawnOnBoard } from '../../lib/withdrawnBoard';
-import { fraunces, useTheme } from '../../theme';
+import { FONTS, fraunces, interLine, useTheme } from '../../theme';
 import { LineText, RowEnd, useWrappingRow } from '../LineText';
 
 /** #3209: i Byttelag står poengene som er vunnet, ved merket. `label` er hele raden. */
@@ -31,7 +31,9 @@ export function WithdrawnPlayers({ players }: { players: readonly Row[] }) {
             accessibilityLabel={p.label && `${p.label}, ${WITHDRAWN_BOARD_TEXT.badge}`}
             testID={`withdrawn-player-${p.userId}`}
           >
-            <LineText style={[ui.body, styles.name, wrap.text]}>{p.name}</LineText>
+            <LineText style={[ui.body, styles.name, p.points !== undefined && styles.nameWithPoints, wrap.text]}>
+              {p.name}
+            </LineText>
             <RowEnd gap={16}>
               <Text style={[ui.muted, styles.badge, { borderColor: colors.border }]}>
                 {WITHDRAWN_BOARD_TEXT.badge}
@@ -61,6 +63,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   name: { flexShrink: 1, fontSize: 14 },
+  nameWithPoints: { ...interLine(15, 20, { multiline: true }), fontFamily: FONTS.sansSemiBold },
   points: { ...fraunces(500, 22, 28) },
   badge: {
     fontSize: 12,
