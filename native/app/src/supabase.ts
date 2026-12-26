@@ -9,6 +9,7 @@ import { AppState } from 'react-native';
 // the web graph ends up in the bundle. It is what types the RPC arguments and
 // the row that comes back from `upsert_score_if_newer`.
 import type { Database } from '../../../lib/database.types';
+import { markSignInNotRenewed } from './data/signInRenewal';
 import { timedFetch } from './data/timedFetch';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -32,6 +33,7 @@ const playerFetch: typeof fetch = (input, init) => {
   if (target.includes('/rest/v1/')) {
     const bearer = new Headers(init?.headers).get('Authorization');
     if (!bearer || bearer === `Bearer ${anonKey}`) {
+      markSignInNotRenewed();
       return Promise.reject(new TypeError('Network request failed (sign-in not renewed)'));
     }
   }

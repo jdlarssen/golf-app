@@ -9,6 +9,7 @@ import {
   type NetworkState,
 } from 'expo-network';
 import { AppState, type AppStateStatus } from 'react-native';
+import { addSignInRenewedListener } from './signInRenewal';
 import { drainQueue } from './syncWorker';
 
 const DRAIN_INTERVAL_MS = 30_000;
@@ -115,6 +116,11 @@ export function startSyncTriggers(): () => void {
     void drainQueue('intervall');
   }, DRAIN_INTERVAL_MS);
 
+  // #3044: slagene som ventet på en fornyet innlogging.
+  const removeRenewed = addSignInRenewedListener(() => {
+    void drainQueue('innloggingen er fornyet');
+  });
+
   // Les nett-status én gang så flagget ikke står optimistisk feil, og ta en
   // drain med det samme (webbens «try once on bootstrap»).
   void getNetworkStateAsync()
@@ -131,6 +137,7 @@ export function startSyncTriggers(): () => void {
     networkSub.remove();
     appStateSub.remove();
     clearInterval(interval);
+    removeRenewed();
     stopActive = null;
   };
   stopActive = stop;
