@@ -63,6 +63,8 @@ export type EditNav = {
     label: string;
     confirmText: string;
   };
+  /** Why the game is never started, in place of `start`: its cup is finished (#3174). */
+  startClosed?: string;
 };
 
 type Row = {
@@ -227,7 +229,7 @@ export function EditOverview({
   // Sekretariat's start card (`scheduledStartBodyAutoStart`; orchestrator's
   // decision 25.10, the artboard draws both).
   const autoStart =
-    iso && !state.teeOffInPast && !startBlock
+    iso && !state.teeOffInPast && !startBlock && !editNav.startClosed
       ? t('autoStart', {
           ...formatTeeOffParts(new Date(iso), locale, state.teeOffZone),
           time: formatTeeOffClockLocale(new Date(iso), locale, state.teeOffZone),
@@ -279,6 +281,11 @@ export function EditOverview({
       <p className="mx-[-4px] mt-3 font-sans text-xs leading-[normal] text-muted">{t('footnote')}</p>
 
       <div className="-mx-1 mt-[18px] flex flex-col gap-1 border-t border-border pt-3.5">
+        {editNav.startClosed && (
+          <p data-testid="edit-overview-start-closed" className="font-sans text-xs leading-[normal] font-semibold text-warning-text">
+            {editNav.startClosed}
+          </p>
+        )}
         {editNav.start && (
           <StartScheduledGameButton
             startAction={editNav.start.action}

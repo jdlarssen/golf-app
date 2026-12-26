@@ -95,10 +95,10 @@ describe('what a game is to its round', () => {
   });
 
   it.each([
-    ['a round in a cup under way', 'front-9', 'active', { start: true, time: true }],
-    ['a round in a cup that is a draft', 'front-9', 'draft', { start: true, time: false }],
-    ['a round in a finished cup', 'front-9', 'finished', { start: false, time: false }],
-    ['a match that waits for its round', 'back-9', 'active', { start: false, time: true }],
+    ['a round in a cup under way', 'front-9', 'active', { start: true, time: true, cupFinished: false }],
+    ['a round in a cup that is a draft', 'front-9', 'draft', { start: true, time: false, cupFinished: false }],
+    ['a round in a finished cup', 'front-9', 'finished', { start: false, time: false, cupFinished: true }],
+    ['a match that waits for its round', 'back-9', 'active', { start: false, time: true, cupFinished: false }],
   ])('%s: what the organiser can do with it now', async (_what, id, cup, doors) => {
     const inCup = { status: 'scheduled', tournaments: { status: cup } };
     expect(await scheduledDoors(games([{ ...HOST, ...inCup }, { ...BACK, ...inCup }]).client, id)).toEqual(doors);
@@ -106,7 +106,7 @@ describe('what a game is to its round', () => {
 
   it('a match left behind by a round under way can be started, and has no time to set', async () => {
     const db = games([{ ...HOST, status: 'active' }, { ...BACK, status: 'scheduled', tournaments: { status: 'active' } }]);
-    expect(await scheduledDoors(db.client, 'back-9')).toEqual({ start: true, time: false });
+    expect(await scheduledDoors(db.client, 'back-9')).toEqual({ start: true, time: false, cupFinished: false });
   });
 
   // Kari signed up on a cup round and is in none of its matches. The round can

@@ -36,7 +36,7 @@ export function CreatorControls({
   /** #3174: a round card and its matches are set up from the cup, so no «Rediger». */
   game: BundleLinks;
   /** #3174: what the server lets through while the game is scheduled. */
-  doors: ScheduledDoors;
+  doors: Pick<ScheduledDoors, 'start' | 'time'>;
 }) {
   const t = useTranslations('game.home');
   const tButtons = useTranslations('admin.game.buttons');
