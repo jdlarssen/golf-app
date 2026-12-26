@@ -18,7 +18,7 @@ describe('tekstene om Byttelag', () => {
   });
 
   it('skriver halve poeng med komma og velger gren', () => {
-    expect(mixedRoundT('points', { n: 7.5 })).toBe('7,5 poeng');
+    expect(mixedRoundT('points', { n: 7.5 })).toBe('7,5\u00a0poeng');
     expect(mixedRoundT('figure', { n: 0.5 })).toBe('0,5');
     expect(mixedRoundT('seat.meets', { who: 'you', name: 'Selma' })).toBe('Møter deg');
     expect(mixedRoundT('withdraw.missing', { who: 'other', name: 'Even', count: 2, holes: '7–8' })).toBe(
@@ -32,12 +32,12 @@ describe('tekstene om Byttelag', () => {
 
   it('gir hele setninger fra den delte tekstmodulen', () => {
     const result = mixedRoundResult();
-    expect(mixedRoundHoleLine(result, { ...opts, userId: 'a', holeNumber: 9, standingsHidden: false })).toEqual({
+    expect(mixedRoundHoleLine(result, { ...opts, userId: 'a', holeNumber: 9, standingsHidden: false, hasScore: () => true })).toEqual({
       title: 'Du møter Aksel',
-      sub: 'Singel · 2 poeng',
+      sub: 'Singel · 2\u00a0poeng',
       side: ['Hull 10:', 'alle mot alle'],
     });
-    expect(mixedRoundSeatLine(result, { ...opts, userId: 'b', viewerId: 'a', holeNumber: 9 })).toBe('Møter deg');
+    expect(mixedRoundSeatLine(result, { ...opts, userId: 'b', viewerId: 'a', holeNumber: 9, hasScore: () => true })).toBe('Møter deg');
     expect(mixedRoundHomeLine(result, { t: mixedRoundT, userId: 'a' })).toEqual({
       title: '1. plass',
       sub: 'av 4 spillere\n7,5 poeng etter 18 hull',

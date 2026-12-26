@@ -87,11 +87,13 @@ function placeOnHole(result: MixedRoundResult, holeNumber: number, userId: strin
  * The line under the hole number: who the player plays with or against, what the
  * hole gives, and what comes next. It never says how the round stands.
  * `standingsHidden`: the points moved here are left out, since they tell that the
- * hole before was level.
+ * hole before was level. `hasScore`: a withdrawn player without a score on the
+ * hole is out of it, and is no longer someone to play with or against.
  */
 export function mixedRoundHoleLine(
   result: MixedRoundResult,
-  opts: MixedRoundTextOptions & { userId: string; holeNumber: number; standingsHidden: boolean },
+  opts: MixedRoundTextOptions &
+    HasScore & { userId: string; holeNumber: number; standingsHidden: boolean },
 ): MixedRoundHoleText | null {
   const { t, nameOf, userId, holeNumber } = opts;
   const place = placeOnHole(result, holeNumber, userId);
@@ -99,28 +101,52 @@ export function mixedRoundHoleLine(
   const { hole, part, match, partner, others } = place;
   const next = result.parts[hole.partIndex + 1]?.part;
 
-  const [title, game] =
-    partner !== null
-      ? [t('playWith', { name: nameOf(partner) }), t('bestBallAgainst', { names: namesOf(others, opts) })]
-      : part.game === 'all'
-        ? [t('all'), t(result.scoring === 'net' ? 'lowestNet' : 'lowestGross')]
-        : [t('playAgainst', { name: nameOf(others[0]) }), t('single')];
+  const isOut = outOfHole(result, opts);
+  const gone = others.filter(isOut);
+  const withdrawn = () => t('hasWithdrawn', { names: namesOf(gone, opts), count: gone.length });
 
-  const onOwnLine = part.per === 'part' && match.contest.status !== 'none';
+  let title: string;
+  let game: string;
+  if (part.game === 'best_ball') {
+    title = partner === null || isOut(partner) ? t('playAlone') : t('playWith', { name: nameOf(partner) });
+    game =
+      gone.length === others.length
+        ? withdrawn()
+        : t('bestBallAgainst', { names: namesOf(others.filter((id) => !isOut(id)), opts) });
+  } else if (part.game === 'singles') {
+    title = gone.length > 0 ? withdrawn() : t('playAgainst', { name: nameOf(others[0]) });
+    game = t('single');
+  } else {
+    title = t('all');
+    game = t(result.scoring === 'net' ? 'lowestNet' : 'lowestGross');
+  }
+
   return {
     title,
-    sub: `${game}${onOwnLine ? '\n' : ' · '}${pointsText(result, place, opts)}`,
+    sub:
+      match.contest.status === 'none'
+        ? t('noPointsOnHole')
+        : `${game}${part.per === 'part' ? '\n' : ' · '}${pointsText(result, place, opts)}`,
     side: next ? [t('holeLabel', { hole: next.from }), t(`next.${changeTo(part, next)}`)] : null,
   };
 }
 
+interface HasScore {
+  /** Whether the player has a score on the hole. */
+  hasScore: (userId: string) => boolean;
+}
+
+/** Whether a player is out of the hole: withdrawn, with no score on it. */
+function outOfHole({ players }: MixedRoundResult, { hasScore }: HasScore) {
+  const withdrawn = new Set(players.filter((p) => p.withdrawn).map((p) => p.userId));
+  return (userId: string) => withdrawn.has(userId) && !hasScore(userId);
+}
+
 function pointsText(
   result: MixedRoundResult,
-  { hole, part, match }: NonNullable<ReturnType<typeof placeOnHole>>,
+  { hole, part }: NonNullable<ReturnType<typeof placeOnHole>>,
   { t, standingsHidden }: { t: MixedRoundT; standingsHidden: boolean },
 ): string {
-  // The status goes first: a hole a withdrawal took the points off still has them in the result.
-  if (match.contest.status === 'none') return t('noPointsOnHole');
   if (part.per === 'part') {
     return t('pointsForPart', { n: part.points, holes: rangeOf(part.from, part.to) });
   }
@@ -146,31 +172,33 @@ function holesMovedFrom(result: MixedRoundResult, hole: HoleResult): number[] {
   return from;
 }
 
-/** What is new in the next part: the teams when best ball goes on, or else the game. */
-function changeTo(part: MixedRoundPart, next: MixedRoundPart): 'teams' | MixedRoundPart['game'] {
-  const newTeams =
-    part.game === 'best_ball' && next.game === 'best_ball' && part.pairing !== next.pairing;
-  return newTeams ? 'teams' : next.game;
+/** What is new in the next part: who is with or against whom when the game goes on, or else the game. */
+function changeTo(part: MixedRoundPart, next: MixedRoundPart): 'teams' | 'opponent' | MixedRoundPart['game'] {
+  if (part.game === 'best_ball' && next.game === 'best_ball' && part.pairing !== next.pairing) return 'teams';
+  if (part.game === 'singles' && next.game === 'singles' && part.pairing !== next.pairing) return 'opponent';
+  return next.game;
 }
 
 /**
  * The line under a player's name on the hole page, seen by `viewerId`: «På laget
  * ditt · får 1 slag», «Møter deg», «Får 1 slag». `null` when there is nothing to say.
+ * Nobody is said to meet or play with a player who is out of the hole.
  */
 export function mixedRoundSeatLine(
   result: MixedRoundResult,
-  opts: MixedRoundTextOptions & { userId: string; viewerId: string; holeNumber: number },
+  opts: MixedRoundTextOptions & HasScore & { userId: string; viewerId: string; holeNumber: number },
 ): string | null {
   const { t, nameOf, userId, viewerId, holeNumber } = opts;
   const place = placeOnHole(result, holeNumber, userId);
   if (!place) return null;
   const { part, partner, others } = place;
-  const who =
-    part.game === 'singles'
-      ? t('seat.meets', { who: others[0] === viewerId ? 'you' : 'other', name: nameOf(others[0]) })
-      : partner === viewerId
-        ? t('seat.partner')
-        : null;
+  const isOut = outOfHole(result, opts);
+  let who: string | null = null;
+  if (part.game === 'singles' && !isOut(userId) && !isOut(others[0])) {
+    who = t('seat.meets', { who: others[0] === viewerId ? 'you' : 'other', name: nameOf(others[0]) });
+  } else if (partner === viewerId && !isOut(userId)) {
+    who = t('seat.partner');
+  }
   const strokes = mixedRoundStrokesOnHole(result, userId, holeNumber) ?? 0;
   if (strokes === 0) return who;
   return who === null
@@ -184,11 +212,13 @@ export function mixedRoundSeatLine(
  */
 export function mixedRoundMissingScoreHint(
   result: MixedRoundResult,
-  opts: { t: MixedRoundT; userId: string; holeNumber: number; hasScore: (userId: string) => boolean },
+  opts: HasScore & { t: MixedRoundT; userId: string; holeNumber: number },
 ): string | null {
   const place = placeOnHole(result, opts.holeNumber, opts.userId);
   if (!place || place.part.game === 'best_ball' || place.match.contest.status !== 'open') return null;
-  return place.match.sides.flat().some(opts.hasScore) ? opts.t('needsAllScores') : null;
+  return place.match.sides.flat().some(opts.hasScore)
+    ? opts.t('needsAllScores', { game: place.part.game })
+    : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -247,7 +277,7 @@ export interface MixedRoundBoard {
   /** The names over the columns, seat 1 to 4. */
   columns: { userId: string; name: string }[];
   parts: MixedRoundBoardPart[];
-  /** «Hull 7 mangler score og gir ingen poeng.» */
+  /** «Hull 7 mangler score og teller ikke.» */
   missing: string | null;
 }
 
@@ -275,7 +305,6 @@ export function mixedRoundBoard(
     };
   };
   const seats = [...result.players].sort((a, b) => a.seat - b.seat).map((p) => p.userId);
-  const missing = holesWithoutScore(result, finished);
   return {
     after:
       result.holesCounted > 0
@@ -289,7 +318,7 @@ export function mixedRoundBoard(
     parts: result.parts
       .filter((_, i) => hasStarted(result, i))
       .map((line) => partRow(line, seats, opts)),
-    missing: missing.length > 0 ? t('missing', { count: missing.length, holes: holeList(missing, t) }) : null,
+    missing: missingText(result, { t, finished }),
   };
 }
 
@@ -299,12 +328,40 @@ const hasStarted = ({ holes }: MixedRoundResult, partIndex: number) =>
     (h) => h.partIndex === partIndex && h.matches.some(({ contest }) => contest.status !== 'open'),
   );
 
-/** The open holes the players have gone past, or all of them once the round is over. */
-function holesWithoutScore({ holes }: MixedRoundResult, finished: boolean): number[] {
+/**
+ * The open holes the players have gone past, or all of them once the round is
+ * over. In singles one match may be done while the other lacks a score.
+ */
+function missingText(
+  { holes }: MixedRoundResult,
+  { t, finished }: { t: MixedRoundT; finished: boolean },
+): string | null {
   const lastCounted = finished ? Infinity : (holes.filter(isCounted).at(-1)?.holeNumber ?? 0);
-  return holes
-    .filter((h) => h.holeNumber < lastCounted && h.matches.some(({ contest }) => contest.status === 'open'))
-    .map((h) => h.holeNumber);
+  const open = holes.filter(
+    (h) => h.holeNumber < lastCounted && h.matches.some(({ contest }) => contest.status === 'open'),
+  );
+  const oneIsDone = ({ matches }: HoleResult) =>
+    matches.some(({ contest }) => contest.status === 'won' || contest.status === 'tied');
+  const sentence = (key: 'missing' | 'missingInOne', of: HoleResult[]) =>
+    of.length > 0 ? [t(key, { count: of.length, holes: holeList(of.map((h) => h.holeNumber), t) })] : [];
+  return (
+    [
+      ...sentence('missing', open.filter((hole) => !oneIsDone(hole))),
+      ...sentence('missingInOne', open.filter(oneIsDone)),
+    ].join(' ') || null
+  );
+}
+
+/**
+ * Whether a match can still give points. One sum for the part goes away when the
+ * holes a withdrawal took the points off could have changed who won the most.
+ */
+function canGivePoints(part: MixedRoundPart, { holesWon, holesLeft, openHoles }: MixedRoundPartMatch): boolean {
+  if (holesLeft === 0) return false;
+  const lost = openHoles - holesLeft;
+  if (part.per === 'hole' || lost === 0) return true;
+  const [most, nextMost] = [...holesWon].sort((a, b) => b - a);
+  return most - nextMost + holesLeft > lost;
 }
 
 function partRow(
@@ -313,7 +370,7 @@ function partRow(
   opts: MixedRoundTextOptions & { finished: boolean },
 ): MixedRoundBoardPart {
   const { t, nameOf, finished } = opts;
-  const canGive = finished ? [] : matches.filter((m) => m.holesLeft > 0);
+  const canGive = finished ? [] : matches.filter((m) => canGivePoints(part, m));
   // A part with points per hole shows them as they come. One sum waits for its match.
   const going = part.per === 'part' ? canGive.filter((m) => !m.decided) : [];
   const waits = (userId: string) => going.some((m) => m.sides.flat().includes(userId));

@@ -26,8 +26,12 @@ const NAMES: Record<string, string> = { s: 'Selma', a: 'Aksel', t: 'Tuva', e: 'E
 const IDS = ['s', 'a', 't', 'e'] as const;
 type Id = (typeof IDS)[number];
 
-const t = createTranslator({ locale: 'no', messages: no, namespace: 'mixedRound' }) as unknown as MixedRoundT;
-const tEn = createTranslator({ locale: 'en', messages: en, namespace: 'mixedRound' }) as unknown as MixedRoundT;
+const rawT = createTranslator({ locale: 'no', messages: no, namespace: 'mixedRound' }) as unknown as MixedRoundT;
+const rawTEn = createTranslator({ locale: 'en', messages: en, namespace: 'mixedRound' }) as unknown as MixedRoundT;
+/** The sentences with plain spaces. One test below looks at the ones that do not break. */
+const plain = (from: MixedRoundT): MixedRoundT => (key, values) => from(key, values).replaceAll('\u00a0', ' ');
+const t = plain(rawT);
+const tEn = plain(rawTEn);
 const text = { t, nameOf: (id: string) => NAMES[id] };
 const textEn = { ...text, t: tEn };
 
@@ -65,10 +69,12 @@ function play(
   });
 }
 
-const holeLine = (result: MixedRoundResult, userId: Id, holeNumber: number, standingsHidden = false) =>
-  mixedRoundHoleLine(result, { ...text, userId, holeNumber, standingsHidden });
-const seats = (result: MixedRoundResult, viewerId: Id, holeNumber: number) =>
-  IDS.map((userId) => mixedRoundSeatLine(result, { ...text, userId, viewerId, holeNumber }));
+const nobody = () => false;
+const everybody = () => true;
+const holeLine = (result: MixedRoundResult, userId: Id, holeNumber: number, more: object = {}) =>
+  mixedRoundHoleLine(result, { ...text, userId, holeNumber, standingsHidden: false, hasScore: nobody, ...more });
+const seats = (result: MixedRoundResult, viewerId: Id, holeNumber: number, hasScore = nobody) =>
+  IDS.map((userId) => mixedRoundSeatLine(result, { ...text, userId, viewerId, holeNumber, hasScore }));
 const board = (
   result: MixedRoundResult,
   opts: { finished?: boolean; anyStrokes?: boolean } = {},
@@ -145,7 +151,7 @@ describe('the hole page: all 18 holes of the ready setups, seen by all four', ()
   });
 
   it('is empty for someone outside the round and for an unknown setup', () => {
-    const outside = { ...text, userId: 'x', holeNumber: 1, standingsHidden: false };
+    const outside = { ...text, userId: 'x', holeNumber: 1, standingsHidden: false, hasScore: nobody };
     expect(mixedRoundHoleLine(play([all(1, 18)]), outside)).toBeNull();
     const unknown = computeMixedRound({ kind: 'mixed_round' }, { players: [], holes: [], scores: [], withdrawnUserIds: [] });
     expect(holeLine(unknown, 's', 1)).toBeNull();
@@ -160,7 +166,7 @@ describe('the hole page: what the hole gives', () => {
     expect(holeLine(play(carry, { 4: LEVEL }), 's', 5)?.sub).toBe('Laveste netto tar hullet · 2 poeng, 1 fra hull 4');
     const two = play(carry, { 4: LEVEL, 5: LEVEL });
     expect(holeLine(two, 's', 6)?.sub).toBe('Laveste netto tar hullet · 3 poeng, 2 fra hull 4–5');
-    const opts = { ...textEn, userId: 's', standingsHidden: false };
+    const opts = { ...textEn, userId: 's', standingsHidden: false, hasScore: nobody };
     expect(mixedRoundHoleLine(play(carry, { 4: LEVEL }), { ...opts, holeNumber: 5 })?.sub).toBe(
       'Lowest net wins the hole · 2 points, 1 from hole 4',
     );
@@ -176,7 +182,34 @@ describe('the hole page: what the hole gives', () => {
   });
 
   it('says only its own while the standings are hidden', () => {
-    expect(holeLine(play(carry, { 4: LEVEL }), 's', 5, true)?.sub).toBe('Laveste netto tar hullet · 1 poeng');
+    expect(holeLine(play(carry, { 4: LEVEL }), 's', 5, { standingsHidden: true })?.sub).toBe('Laveste netto tar hullet · 1 poeng');
+  });
+
+  it('counts the moved points from the last hole that was not level, and never from another part', () => {
+    const open = play([bestBall(1, 3), all(4, 9, { tie: 'carry' }), bestBall(10, 18)], { 4: LEVEL, 6: LEVEL });
+    expect(holeLine(open, 's', 7)?.sub).toBe('Laveste netto tar hullet · 2 poeng, 1 fra hull 6');
+    const parts = [all(1, 3, { tie: 'carry' }), all(4, 6, { tie: 'carry' }), bestBall(7, 18)];
+    expect(holeLine(play(parts, { 3: LEVEL, 4: LEVEL }), 's', 5)?.sub).toBe(
+      'Laveste netto tar hullet · 2 poeng, 1 fra hull 4',
+    );
+  });
+
+  it('keeps the number and its word on the same line', () => {
+    const sub = (result: MixedRoundResult, holeNumber: number, words: MixedRoundT) =>
+      holeLine(result, 's', holeNumber, { t: words })?.sub;
+    const moved = play(carry, { 4: LEVEL });
+    expect(sub(moved, 5, rawT)).toContain('2\u00a0poeng, 1 fra hull\u00a04');
+    expect(sub(moved, 5, rawTEn)).toContain('2\u00a0points, 1 from hole\u00a04');
+    const sum = play([bestBall(1, 9, { per: 'part' }), bestBall(10, 18)]);
+    expect(sub(sum, 1, rawT)).toContain('1\u00a0poeng for hull\u00a01–9');
+    expect(sub(sum, 1, rawTEn)).toContain('1\u00a0point for holes\u00a01–9');
+  });
+
+  it('says what is new when singles go on', () => {
+    const side = (pairing: string) =>
+      holeLine(play([singles(1, 9), singles(10, 18, { pairing })]), 's', 1)?.side;
+    expect(side('13-24')).toEqual(['Hull 10:', 'ny motstander']);
+    expect(side('12-34')).toEqual(['Hull 10:', 'singler']);
   });
 
   it('puts one sum for the part on a line of its own', () => {
@@ -197,7 +230,46 @@ describe('the hole page: what the hole gives', () => {
       config: { withdrawal: 'stop' },
     });
     expect(result.holes[2].matches[0].contest.status).toBe('none');
-    expect(holeLine(result, 's', 3)?.sub).toBe('Laveste netto tar hullet · Hullet gir ingen poeng.');
+    expect(holeLine(result, 's', 3)).toEqual({
+      title: 'Alle mot alle',
+      sub: 'Hullet gir ingen poeng.',
+      side: null,
+    });
+  });
+});
+
+describe('the hole page after a withdrawal, when the others play on', () => {
+  const after = (part: MixedRoundPart, withdrawn: Id[]) =>
+    play([part], { 1: won(1) }, { withdrawn, config: { withdrawal: 'play_on' } });
+  const T12 = bestBall(1, 18);
+  const S12 = singles(1, 18);
+
+  it.each<[string, MixedRoundPart, Id[], string, string]>([
+    ['the partner', T12, ['a'], 'Du spiller alene', 'Best ball mot Tuva og Even · 1 poeng'],
+    ['one opponent in best ball', T12, ['e'], 'Du spiller med Aksel', 'Best ball mot Tuva · 1 poeng'],
+    ['both opponents in best ball', T12, ['t', 'e'], 'Du spiller med Aksel', 'Tuva og Even har trukket seg · 1 poeng'],
+    ['the opponent in singles', S12, ['a'], 'Aksel har trukket seg', 'Singel · 1 poeng'],
+    ['a player in the other singles', S12, ['e'], 'Du møter Aksel', 'Singel · 1 poeng'],
+  ])('%s', (_name, part, withdrawn, title, sub) => {
+    expect(holeLine(after(part, withdrawn), 's', 10)).toMatchObject({ title, sub });
+  });
+
+  it('a hole the withdrawn player has a score on reads as before', () => {
+    expect(holeLine(after(T12, ['a']), 's', 1, { hasScore: everybody })?.title).toBe('Du spiller med Aksel');
+    expect(holeLine(after(S12, ['a']), 's', 1, { hasScore: everybody })?.title).toBe('Du møter Aksel');
+    expect(seats(after(S12, ['a']), 's', 1, everybody)[1]).toBe('Møter deg');
+  });
+
+  it('the rows: nobody meets a player who is out, and the strokes stand', () => {
+    const result = play([S12], {}, { withdrawn: ['a'], handicaps: [10, 0, 0, 0], config: { withdrawal: 'play_on' } });
+    expect(seats(result, 's', 10)).toEqual(['Får 1 slag', null, 'Møter Even', 'Møter Tuva']);
+  });
+
+  it('English has one and several', () => {
+    const title = (part: MixedRoundPart, withdrawn: Id[]) => holeLine(after(part, withdrawn), 's', 10, { t: tEn });
+    expect(title(S12, ['a'])?.title).toBe('Aksel has withdrawn');
+    expect(title(T12, ['a'])?.title).toBe('You play alone');
+    expect(tEn('hasWithdrawn', { names: 'Tuva and Even', count: 2 })).toBe('Tuva and Even have withdrawn');
   });
 });
 
@@ -224,7 +296,7 @@ describe('the rows on the hole page', () => {
   it('English writes one stroke and several', () => {
     const line = (strokes: number) =>
       mixedRoundSeatLine(play([all(1, 18)], {}, { handicaps: [0, 0, 0, strokes] }), {
-        ...textEn, userId: 'e', viewerId: 's', holeNumber: 1,
+        ...textEn, userId: 'e', viewerId: 's', holeNumber: 1, hasScore: nobody,
       });
     expect([line(1), line(19)]).toEqual(['Gets 1 stroke', 'Gets 2 strokes']);
   });
@@ -235,13 +307,13 @@ describe('the hint about a missing score', () => {
     mixedRoundMissingScoreHint(play(parts, { 1: line }), {
       t, userId, holeNumber: 1, hasScore: (id) => line[IDS.indexOf(id as Id)] !== null,
     });
-  const HINT = 'Hullet gir poeng når alle har score. Plukket du opp ballen, før scoren du ville fått.';
+  const words = (who: string) => `Hullet teller når ${who} har score. Plukket du opp ballen, før scoren du ville fått.`;
 
   it.each<[string, MixedRoundPart[], Line, string | null]>([
-    ['one is missing in all against all', [all(1, 18)], [4, 4, 4, null], HINT],
+    ['one is missing in all against all', [all(1, 18)], [4, 4, 4, null], words('alle')],
     ['nobody has a score', [all(1, 18)], [null, null, null, null], null],
     ['everyone has a score', [all(1, 18)], LEVEL, null],
-    ['your own singles is missing one', [singles(1, 18)], [4, null, 4, 4], HINT],
+    ['your own singles is missing one', [singles(1, 18)], [4, null, 4, 4], words('begge')],
     ['only the other singles is missing one', [singles(1, 18)], [4, 4, 4, null], null],
     ['your own singles has none', [singles(1, 18)], [null, null, 4, 4], null],
     ['best ball', [bestBall(1, 18)], [4, 4, null, null], null],
@@ -258,7 +330,7 @@ describe('the Home card', () => {
     expect(home(result, 's')).toEqual({ title: '1. plass', sub: 'av 4 spillere\n2 poeng etter 3 hull' });
     expect(home(result, 't')).toEqual({ title: 'Delt 3. plass', sub: 'av 4 spillere\n0 poeng etter 3 hull' });
     expect(home(play([all(1, 18)], { 1: won(1) }), 's', tEn)).toEqual({
-      title: 'Place 1',
+      title: '1st place',
       sub: 'of 4 players\n1 point after 1 hole',
     });
   });
@@ -275,6 +347,14 @@ describe('the Home card', () => {
     const without = play([all(1, 18)], { 1: won(1) }, { withdrawn: ['e'] });
     expect(home(without, 'e')).toBeNull();
     expect(home(without, 's')?.sub).toBe('av 3 spillere\n1 poeng etter 1 hull');
+    const alone = play([all(1, 18)], { 1: won(1) }, { withdrawn: ['a', 't', 'e'] });
+    expect(home(alone, 's')?.sub).toBe('av 1 spiller\n1 poeng etter 1 hull');
+  });
+
+  it('is empty when only a withdrawn player has points', () => {
+    const result = play([all(1, 18)], { 1: won(4) }, { withdrawn: ['e'] });
+    expect(board(result).players.map((p) => p.rank)).toEqual([null, null, null]);
+    expect(home(result, 's')).toBeNull();
   });
 });
 
@@ -290,7 +370,13 @@ describe('the board: the places', () => {
       { userId: 'e', name: 'Even', rank: 2, points: '1', label: 'Delt 2. plass. Even, 1 poeng' },
       { userId: 'a', name: 'Aksel', rank: 4, points: '0,5', label: '4. plass. Aksel, 0,5 poeng' },
     ]);
-    expect(board(result, {}, textEn).players[0]).toMatchObject({ points: '1.5', label: 'Place 1. Selma, 1.5 points' });
+    expect(board(result, {}, textEn).players.map((p) => p.label.split('.')[0])).toEqual([
+      '1st place',
+      'Tied for 2nd place',
+      'Tied for 2nd place',
+      '4th place',
+    ]);
+    expect(board(result, {}, textEn).players[0]).toMatchObject({ points: '1.5', label: '1st place. Selma, 1.5 points' });
   });
 
   it('writes 7.5 with a comma in Norwegian and a dot in English', () => {
@@ -345,7 +431,7 @@ describe('the board: how the points were won', () => {
   it('writes a part of one hole without a range', () => {
     const parts = [bestBall(1, 8), all(9, 9), bestBall(10, 18)];
     const row = board(play(parts, { 9: won(1) }), {}, textEn).parts[0];
-    expect(row).toMatchObject({ holes: '9', label: 'Hole 9, Everyone against everyone. Selma 1, Aksel 0, Tuva 0, Even 0' });
+    expect(row).toMatchObject({ holes: '9', label: 'Hole 9, All against all. Selma 1, Aksel 0, Tuva 0, Even 0' });
   });
 
   describe('a part with one sum that is still going', () => {
@@ -426,6 +512,14 @@ describe('the board: how the points were won', () => {
       expect(board(result).parts[0].notes).toEqual(NOTE);
     });
 
+    it('one sum that cannot be given any more, though a hole is left', () => {
+      const sum = [all(1, 9, { per: 'part' }), bestBall(10, 18)];
+      const card = { 1: won(1), 2: [4, 4, 4, null], 3: won(1), 4: won(1) };
+      const result = play(sum, card, { withdrawn: ['e'], config: { withdrawal: 'stop' } });
+      expect(board(result).parts[0].notes).toEqual(NOTE);
+      expect(cellsOf(result, 0)).toEqual(['–', '–', '–', '–']);
+    });
+
     it('is not said while a hole can still give points', () => {
       expect(board(play(parts('hole'), { 1: LEVEL })).parts[0].notes).toEqual([]);
     });
@@ -439,15 +533,32 @@ describe('holes without a score', () => {
   it('says the open holes the players have gone past', () => {
     expect(board(play(parts, card)).missing).toBeNull();
     const result = play(parts, { ...card, 7: [3, 4, 4, null] });
-    expect(board(result).missing).toBe('Hull 7 mangler score og gir ingen poeng.');
-    expect(board(result, {}, textEn).missing).toBe('Hole 7 is missing a score and gives no points.');
+    expect(board(result).missing).toBe('Hull 7 mangler score og teller ikke.');
+    expect(board(result, {}, textEn).missing).toBe('Hole 7 is missing a score and does not count.');
   });
 
   it('says all of them when the round is finished', () => {
     const result = play(parts, { ...card, 7: [3, 4, 4, null] });
-    expect(board(result, { finished: true }).missing).toBe('Hull 7 og 13–18 mangler score og gir ingen poeng.');
+    expect(board(result, { finished: true }).missing).toBe('Hull 7 og 13–18 mangler score og teller ikke.');
     expect(board(result, { finished: true }, textEn).missing).toBe(
-      'Holes 7 and 13–18 are missing a score and give no points.',
+      'Holes 7 and 13–18 are missing a score and do not count.',
+    );
+  });
+
+  it('says when only one of the singles lacks a score', () => {
+    const before = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i + 1, LEVEL]));
+    const three = play(MIXED_ROUND_READY_SETUPS.three_by_six, { ...before, 11: [3, 4, null, 4], 12: LEVEL });
+    const line = 'Hull 11 mangler score i én av singlene og teller ikke der.';
+    expect(board(three).missing).toBe(line);
+    expect(board(three, { finished: true }).missing).toBe(`Hull 13–18 mangler score og teller ikke. ${line}`);
+    const both = [singles(1, 18)];
+    expect(board(play(both, { 1: [4, null, 4, null], 2: LEVEL })).missing).toBe('Hull 1 mangler score og teller ikke.');
+    const mixed = play(both, { 1: [4, null, 4, null], 2: [3, 4, 4, null], 3: [3, 4, 4, null], 4: LEVEL });
+    expect(board(mixed).missing).toBe(
+      'Hull 1 mangler score og teller ikke. Hull 2–3 mangler score i én av singlene og teller ikke der.',
+    );
+    expect(board(mixed, {}, textEn).missing).toBe(
+      'Hole 1 is missing a score and does not count. Holes 2–3 are missing a score in one of the singles and do not count there.',
     );
   });
 
