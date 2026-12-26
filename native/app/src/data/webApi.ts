@@ -190,3 +190,11 @@ async function send(
     return { ok: false, reason: 'network' };
   }
 }
+
+/**
+ * Koden i et avslag. `reason` er en grunn eldre apper ikke kjenner; de leser
+ * `error`, som alltid er en kode de har (`lib/api/refusalBody.ts`, #3174).
+ */
+export function refusalCode(body: Record<string, unknown>): unknown {
+  return body.reason ?? body.error;
+}

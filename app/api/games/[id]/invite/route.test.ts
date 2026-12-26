@@ -37,6 +37,8 @@ let db: {
   /** `false` = spillet finnes ikke. */
   gameExists: boolean;
   status: string;
+  /** #3174: rundekortet til en cupgruppe. */
+  roundCard: boolean;
   /** `users.is_admin` per bruker-id. */
   admins: Record<string, boolean>;
   /** Adressen har alt en konto. */
@@ -70,6 +72,7 @@ function respond(op: QueryOp): QueryResponse {
               name: 'Tirsdagsrunden',
               status: db.status,
               game_mode: 'stroke_play',
+              is_round_card: db.roundCard,
               group_id: null,
               mode_config: null,
             }
@@ -176,6 +179,7 @@ beforeEach(() => {
   db = {
     gameExists: true,
     status: 'scheduled',
+    roundCard: false,
     admins: {},
     registered: null,
     coPlayersOfCaller: [],
@@ -324,6 +328,16 @@ describe('invitasjonen', () => {
 
     expect(res.status).toBe(400);
     await expect(res.json()).resolves.toEqual({ error: 'invalid_email' });
+  });
+
+  it('en runde i en cup: en kode alle apper kjenner, og grunnen ved siden av (#3174)', async () => {
+    db.roundCard = true;
+
+    const res = await POST(request({ token: `Bearer ${ORGANISER_TOKEN}` }), ctx());
+
+    expect(res.status).toBe(409);
+    await expect(res.json()).resolves.toEqual({ error: 'game_locked', reason: 'cup_roster_locked' });
+    expect(db.inserted).toEqual([]);
   });
 
   it('en igangsatt runde: 409 game_locked', async () => {
