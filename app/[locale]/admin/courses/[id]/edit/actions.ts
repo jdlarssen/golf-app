@@ -90,6 +90,8 @@ export async function updateCourse(
   revalidateTag('public-courses', 'max');
   // Audit 2026-11-20: the cached games on this course carry its tee numbers.
   await expireCourseGameCaches(supabase, courseId);
+  // Empties what the browser's «back» reads, so the form gets the new values.
+  revalidatePath(`/admin/courses/${courseId}/edit`);
 
   redirect({ href: `/admin/courses?status=updated&name=${encodeURIComponent(name)}`, locale });
 }

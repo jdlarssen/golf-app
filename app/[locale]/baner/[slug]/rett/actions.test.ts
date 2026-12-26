@@ -8,6 +8,8 @@ import { buildSupabaseMock, makeRedirectMock, RedirectError } from '@/tests/serv
  * where each answer lands.
  */
 
+const { revalidatePath } = vi.hoisted(() => ({ revalidatePath: vi.fn() }));
+vi.mock('next/cache', () => ({ revalidatePath }));
 const redirectMock = makeRedirectMock();
 vi.mock('@/i18n/navigation', () => ({
   redirect: (arg: { href: string } | string) => redirectMock(typeof arg === 'string' ? arg : arg.href),
@@ -70,6 +72,8 @@ describe('changeCourseAction', () => {
       changeCourseAction(COURSE, 'losby', 'https://example.com', LOADED, IDLE, buildCourseFormData()),
     ).rejects.toBeInstanceOf(RedirectError);
     expect(redirectMock).toHaveBeenCalledWith('/baner/losby/rett?status=saved');
+    // «Back» reads the form from Next's own store, and this empties it.
+    expect(revalidatePath).toHaveBeenCalledWith('/baner/losby/rett');
   });
 
   it.each([
