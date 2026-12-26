@@ -4820,6 +4820,7 @@
         "round_card_locked": "Dette er scorekortet til en gruppe i cupen, så du kan ikke redigere det her. Før cupen starter, endrer du runden i cupoppsettet i appen. Når cupen er i gang, kan du sette starttiden til runden. Tee for en spiller endrer du i appen.",
         "derived_match_locked": "Denne matchen hører til en cuprunde. Den starter og avsluttes sammen med runden, så du kan ikke endre eller slette den alene. Før cupen starter, gjør du endringer i cupoppsettet. Når cupen er i gang, kan du sette starttiden til runden. Bruker matchen scorekortet til en gruppe, finner du cupoppsettet i appen.",
         "match_left_behind": "Runden startet uten denne matchen. Du kan starte den her med «Start runden nå».",
+        "match_left_behind_blocked": "Runden startet uten denne matchen. Den kan ikke startes før det som står over, er ordnet.",
         "bundle_host_locked": "Andre matcher i cupen bruker slagene fra denne runden. Derfor kan du ikke endre tid, bane, tee eller spillere bare her. Før cupen starter, endrer du tid, bane og tee i cupoppsettet. Når cupen er i gang, kan du sette starttiden til runden, og alle matchene følger med.",
         "card_time_in_setup": "Cupen har ikke startet ennå. Starttiden til runden endrer du i cupoppsettet.",
         "finished_cup_time": "Cupen er ferdig, så starttiden til runden kan ikke endres.",
@@ -5249,7 +5250,7 @@
         "inviteOnlyBanner": "Dette spillet er invitasjonsbasert og dukker ikke opp i Finn turneringer. Folk som har lenken kan likevel be om å bli med. Forespørslene havner her, så du kan godkjenne eller avslå.",
         "statusBanners": {
           "approved": "Påmeldingen er godkjent. Spilleren er lagt til i spillerlisten.",
-          "rejected": "Påmeldingen er avvist. Spilleren får varsel.",
+          "rejected": "Påmeldingen er avslått. Spilleren får varsel.",
           "captain_transferred": "Kapteinsrollen er gitt videre."
         },
         "errors": {
@@ -5270,13 +5271,13 @@
         "tabs": {
           "pending": "Venter",
           "approved": "Godkjent",
-          "rejected": "Avvist",
+          "rejected": "Avslått",
           "withdrawn": "Trukket"
         },
         "emptyMessages": {
           "pending": "Ingen påmeldinger venter på godkjenning.",
           "approved": "Ingen godkjente påmeldinger ennå.",
-          "rejected": "Ingen avviste påmeldinger ennå.",
+          "rejected": "Ingen avslåtte påmeldinger ennå.",
           "withdrawn": "Ingen spillere har trukket seg."
         },
         "teamLabel": "Lag: {name}",
@@ -5287,13 +5288,13 @@
         "makeCaptainCancel": "Avbryt",
         "makeCaptainPending": "Lagrer …",
         "approveButton": "Godkjenn",
-        "rejectButton": "Avvis …",
-        "rejectModalTitle": "Avvis påmelding fra {name}?",
-        "rejectModalTeamCascade": "Hele laget «{name}» blir avvist samtidig.",
+        "rejectButton": "Avslå …",
+        "rejectModalTitle": "Avslå påmeldingen fra {name}?",
+        "rejectModalTeamCascade": "Hele laget «{name}» blir avslått samtidig.",
         "rejectReasonLabel": "Valgfri begrunnelse",
         "rejectReasonPlaceholder": "(valgfritt) — vises i varselet til spilleren",
-        "rejectSubmitButton": "Avvis påmelding",
-        "rejectSubmittingBusy": "Avviser …",
+        "rejectSubmitButton": "Avslå påmeldingen",
+        "rejectSubmittingBusy": "Avslår …",
         "rejectCancelButton": "Avbryt",
         "rejectionReasonDisplay": "Begrunnelse: {reason}",
         "backToGame": "Tilbake til spillet",
@@ -5316,7 +5317,7 @@
         "withHeading": "Med · {count}",
         "historyHeadings": {
           "approved": "Godkjent · {count}",
-          "rejected": "Avvist · {count}",
+          "rejected": "Avslått · {count}",
           "withdrawn": "Trukket · {count}"
         },
         "historyLink": "{label} {count}",
@@ -5393,6 +5394,7 @@
         "mail_failed": "Invitasjonen ble lagret, men e-posten kom ikke fram. Prøv å sende på nytt.",
         "resend_failed": "Klarte ikke sende invitasjonen på nytt. Prøv igjen.",
         "resend_game_locked": "Runden har allerede startet, så du kan ikke sende invitasjonen på nytt.",
+        "resend_cup_round": "Runden hører til en cup. Spillerne settes i cupen, så du kan ikke sende invitasjonen på nytt.",
         "rate_limited": "For mange invitasjoner på kort tid. Vent et minutt og prøv igjen.",
         "withdraw_failed": "Klarte ikke trekke tilbake invitasjonen. Prøv igjen.",
         "self_delete_forbidden": "Du kan ikke slette din egen konto.",
@@ -7435,6 +7437,7 @@
       "wrong_mode": "Påmelding er ikke åpen for dette spillet.",
       "game_locked": "Spillet er startet eller avsluttet — påmelding er stengt.",
       "signup_closed": "Påmeldingen er stengt. Arrangøren gjør de siste justeringene.",
+      "cup_round": "Runden hører til en cup. Spillerne settes i cupen.",
       "already_registered": "Du er allerede påmeldt dette spillet.",
       "already_requested": "Du har allerede sendt en forespørsel.",
       "message_too_long": "Hilsenen er for lang (maks 200 tegn).",
