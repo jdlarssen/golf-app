@@ -95,13 +95,19 @@ async function drainOnce(): Promise<DrainCounts> {
   let abandoned = 0;
   const settled = { abandoned: 0, 'server-wins': 0, errored: 0, 'edited-mid-flight': 0 };
 
-  for (const item of queue) {
+  for (const listed of queue) {
+    // Read again when its turn comes, and after the score: a merge may have replaced
+    // the hole since the queue was listed, and took the item out in the same step.
+    // The number is then another phone's, and must not be settled as typed here.
+    const score = await localDb.scores.get(listed.scoreId);
+    const item = await localDb.syncQueue.get(listed.id);
+    if (!item) continue;
+
     // Quarantined (#668): a permanently-failing item we already gave up on.
     // Skip it so it never re-enters the retry loop; it stays in the queue as
     // a record of failure that SyncBanner surfaces to the player.
     if (item.abandonedAt) continue;
 
-    const score = await localDb.scores.get(item.scoreId);
     if (!score) {
       await localDb.syncQueue.delete(item.id);
       continue;

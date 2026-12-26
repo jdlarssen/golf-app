@@ -1079,7 +1079,7 @@ describe('drainQueue: et slag avvist fordi makkeren har levert (#3174)', () => {
     expect(await listConflictsForGame(db, GAME)).toHaveLength(0);
   });
 
-  // Køen har lest lista si, og sender derfor tallet hentingen la inn.
+  // Køen har lest lista si, men hentingen tok hullet ut: ikke noe å sende.
   it('makkerens nyere tall kom inn mens et tidligere slag ble sendt: varselet står', async () => {
     const { supabase } = mocks();
     await typeStroke(4, 1);
@@ -1102,7 +1102,7 @@ describe('drainQueue: et slag avvist fordi makkeren har levert (#3174)', () => {
     const { getDb, getScore, listConflictsForGame, scoreKey } = require('./db') as Db;
     const db = await getDb();
 
-    expect(supabase.rpc).toHaveBeenCalledTimes(2);
+    expect(supabase.rpc).toHaveBeenCalledTimes(1);
     expect(await getScore(db, scoreKey(GAME, ME, 7))).toMatchObject({ strokes: 6, enteredBy: MATE });
     expect(await listConflictsForGame(db, GAME)).toMatchObject([{ holeNumber: 7, serverStrokes: 6 }]);
   });
@@ -1444,6 +1444,34 @@ describe('drainQueue: tall som ikke kom med', () => {
     const { mergeServerScores } = require('./realtime') as typeof import('./realtime');
     await mergeServerScores([{ gameId: GAME, userId: MATE, holeNumber: 1, strokes, putts: null, enteredBy: MATE, clientUpdatedAt: at, serverUpdatedAt: at }], ME);
     expect((await state()).conflicts).toMatchObject([{ localStrokes: 4, serverStrokes: strokes }]);
+  });
+
+  // Drainen har listet hull 1 og hull 2. Mens hull 1 er i lufta, legger en henting
+  // makkerens tall på hull 2 og tar det ut av køen.
+  it.each([
+    ['basen har samme tall, nyere', false],
+    ['kortet er låst og rettet', true],
+  ])('hentingen bytter et hull drainen ikke har kommet til, og %s: varselet står', async (_label, locked) => {
+    const { supabase, queryStub, routeFrom } = mocks();
+    await typeStroke(3, 1, MATE);
+    await typeStroke(6, 2, MATE);
+    const at = '2026-08-30T11:00:00+00:00';
+    supabase.rpc.mockImplementationOnce(async () => {
+      const { mergeServerScores } = require('./realtime') as typeof import('./realtime');
+      await mergeServerScores([{ gameId: GAME, userId: MATE, holeNumber: 2, strokes: 4, putts: null, enteredBy: MATE, clientUpdatedAt: at, serverUpdatedAt: at }], ME);
+      return appliedRow({ strokes: 3 });
+    });
+    supabase.rpc.mockResolvedValue(
+      locked ? { data: REFUSED_REPLY_FIXTURE, error: null } : appliedRow({ strokes: 4, was_applied: false, client_updated_at: '2026-08-30T12:00:00+00:00' }),
+    );
+    routeFrom({
+      scores: [queryStub({ data: { strokes: 5, putts: null, entered_by: MATE, client_updated_at: '2026-08-30T12:00:00+00:00', updated_at: SERVER_TIME }, error: null })],
+      game_players: [queryStub({ data: { submitted_at: FROZEN, withdrawn_at: null, games: { status: 'active' } }, error: null })],
+    });
+
+    await (require('./syncWorker') as typeof import('./syncWorker')).drainQueue('test');
+    expect((await state()).conflicts).toMatchObject([{ holeNumber: 2, localStrokes: 6, serverStrokes: 4 }]);
+    expect(supabase.rpc).toHaveBeenCalledTimes(1);
   });
 
   describe('spilleren fjerner varselet om slag som aldri kom fram', () => {

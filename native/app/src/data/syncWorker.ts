@@ -28,6 +28,7 @@ import {
   deleteTeeShotQueueItem,
   deleteTeeStarter,
   getDb,
+  getQueueItem,
   getScore,
   getTeeShot,
   listPendingTeeStarters,
@@ -117,13 +118,19 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
     // av køen venter på neste utløser (nett tilbake, forgrunn, neste tasting).
     let networkDown = false;
 
-    for (const item of queue) {
+    for (const listed of queue) {
+      // Leses på nytt når turen kommer, og etter slaget: en henting kan ha byttet
+      // hullet siden køen ble listet, og tok elementet ut i samme steg. Tallet er da
+      // en annen telefons, og skal ikke gjøres opp som tastet her.
+      const score = await getScore(db, listed.scoreId);
+      const item = await getQueueItem(db, listed.id);
+      if (!item) continue;
+
       // Karantene (#668): et permanent feilende element vi allerede har gitt
       // opp. Hopp over det, så det aldri går inn i retry-løkka igjen; raden
       // blir stående som spor av feilen.
       if (item.abandonedAt) continue;
 
-      const score = await getScore(db, item.scoreId);
       if (!score) {
         await withTxn((txn) => deleteQueueItem(txn, item.id));
         continue;

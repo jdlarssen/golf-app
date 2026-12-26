@@ -143,6 +143,37 @@ describe('a number typed after the notice', () => {
     expect(fake.conflicts.get(KARI)).toMatchObject({ localStrokes: 4, serverStrokes: strokes });
   });
 
+  it('a merge brings the number typed since: the old notice is over', async () => {
+    typed(6);
+    await refusedWith(CARD);
+    typed(5);
+    await merged(5);
+    expect(fake.syncQueue.size).toBe(0);
+    expect(fake.conflicts.size).toBe(0);
+  });
+
+  // The drain has listed hole 4 and hole 5. While hole 4 is in the air, a merge puts
+  // the mate's number on hole 5 and takes it out of the queue.
+  it.each([
+    ['the server has the same number, newer', { was_applied: false, ...CARD, client_updated_at: '2026-12-26T12:00:00+00:00' }, CARD],
+    ['the card is locked and corrected', REFUSED_REPLY_FIXTURE[0], { ...CARD, strokes: 5 }],
+  ])('a merge replaces a hole the drain has not come to, and %s: the notice stands', async (_label, reply, card) => {
+    const FIRST = 'g1:kari:4';
+    fake.scores.set(FIRST, { id: FIRST, gameId: 'g1', userId: 'kari', holeNumber: 4, strokes: 3, putts: null, enteredBy: 'me', clientUpdatedAt: TYPED, serverUpdatedAt: null });
+    fake.syncQueue.set(FIRST, { id: FIRST, scoreId: FIRST, attemptCount: 0, lastError: null, createdAt: TYPED });
+    typed(6);
+    read.mockImplementation(async (table) => ({ data: table === 'scores' ? card : DELIVERED, error: null }));
+    rpc.mockImplementationOnce(async () => {
+      await merged(4);
+      return { data: [{ was_applied: true, ...CARD, strokes: 3, client_updated_at: TYPED }], error: null };
+    });
+    rpc.mockResolvedValue({ data: [reply], error: null });
+
+    await (await import('./syncWorker')).drainQueue();
+    expect(fake.conflicts.get(KARI)).toMatchObject({ localStrokes: 6, serverStrokes: 4 });
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
   it('the server already has the typed number: the old notice is over', async () => {
     typed(6);
     await refusedWith(CARD);
