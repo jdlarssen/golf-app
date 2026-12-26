@@ -16,7 +16,17 @@
 -- rounds (0148 decides there) and global admins.
 --
 -- Safe before or after the code deploy, and for the app builds already in the
--- stores: the answer in section 4 is one their queues settle.
+-- stores: the answer in section 4 is one their queues settle. One exception: app
+-- build 1.1.0 (3) rejects a card with the user's own login, one card at a time.
+-- On a team that shares a ball section 6 refuses that, and the app shows the
+-- English text from here. Builds from 1.2.0 (4) and the web reject through the
+-- server, and work. Build 3 has no reopening, only the rejection.
+
+-- `create policy` takes ACCESS EXCLUSIVE on scores, held until `create trigger` on
+-- game_players is done. An open transaction that has written to game_players would
+-- keep every read and write of scores waiting with us. With this, the apply is
+-- aborted instead, and nothing is changed.
+set local lock_timeout = '3s';
 
 -- ── 1. Does the team share a ball on this hole? ─────────────────────────────
 create function public.team_shares_ball_on_hole(p_mode text, p_mode_config jsonb, p_hole integer)
@@ -376,10 +386,11 @@ as $function$
 
 -- ── 6. Who opens a delivered card again ─────────────────────────────────────
 -- The lock is as firm as the delivery. On a team that shares a ball, a delivered
--- card is opened by the round's organiser, a global admin or the server (a
--- rejection), and for the whole team at once. That is how the app does it
--- (sharedCardUserIds in lib/games/scoreOwner.ts). An AFTER trigger sees every row
--- the statement changed, so opening the team in one UPDATE passes.
+-- card is opened by the one who created the round, a global admin or the server (a
+-- rejection). Only the creator is held to the whole active team in one statement.
+-- For a global admin and the server the app code sees to that (sharedCardUserIds in
+-- lib/games/scoreOwner.ts). An AFTER trigger sees every row the statement changed,
+-- so opening the team in one UPDATE passes.
 create function public.guard_shared_card_reopen()
  returns trigger
  language plpgsql
