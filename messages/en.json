@@ -6567,6 +6567,7 @@
       "withdrawPending": "Registering …",
       "cancelButton": "Cancel",
       "selfNote": "The organiser sees the withdrawal on the cup page right away.",
+      "sharedRoundNote": "Once the other singles match in the group has started, the best ball cannot be played, even if you undo the withdrawal.",
       "undoHeading": "Undo the withdrawal for {name}?",
       "undoBody": "The matches that have not started yet are played as normal again. If the tee time has passed, they start within a minute.",
       "undoButton": "Undo the withdrawal",

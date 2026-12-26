@@ -5,6 +5,7 @@ import { getActiveGameCardData, type ActiveGameForCard } from './getActiveGameCa
 
 type ScoreRow = { game_id: string; hole_number: number; user_id: string };
 type MateRow = {
+  submitted_at?: string | null;
   game_id: string;
   user_id: string;
   team_number: number | null;
