@@ -184,6 +184,14 @@ export function isMiniCupSeat(seat: number): boolean {
   return Number.isInteger(seat) && seat >= 1 && seat <= MINI_CUP_PLAYERS;
 }
 
+/** Whether a reader who meets an unknown setup can enter strokes: a player in the round, not yet done with it. */
+export function canEnterStrokes(
+  status: string,
+  me: { submitted_at?: string | null; withdrawn_at?: string | null } | null | undefined,
+): boolean {
+  return status === 'active' && me != null && me.submitted_at == null && me.withdrawn_at == null;
+}
+
 /**
  * Whether a stored setup is a ball in a knockout for eight or sixteen. Asks only
  * for the key, so a bracket from after this build's time is one too.

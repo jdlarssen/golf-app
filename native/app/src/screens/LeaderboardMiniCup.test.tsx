@@ -11,7 +11,8 @@ import { Leaderboard } from './Leaderboard';
 const mockScreen: { bundle: unknown; scores: unknown[] } = { bundle: null, scores: [] };
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
-jest.mock('../session', () => ({ useSession: () => ({ userId: 'selma', email: null }) }));
+const mockSession = { userId: 'selma', email: null };
+jest.mock('../session', () => ({ useSession: () => mockSession }));
 jest.mock('react-native-safe-area-context', () => require('../test/safeAreaMock').safeAreaMock());
 jest.mock('../lib/useMarkVisitRead');
 jest.mock('../data/gameBundle', () => ({
@@ -54,6 +55,10 @@ async function show(bundle: ReturnType<typeof cupBundle>, scores: ReturnType<typ
 const sections = () =>
   screen.getAllByTestId(/^mini-cup-section-/).map((node) => String(node.props.testID).replace('mini-cup-section-', ''));
 
+afterEach(() => {
+  mockSession.userId = 'selma';
+});
+
 describe('stillingen i en minicup', () => {
   it('finalene øverst når de er i gang, og hvordan hver match står', async () => {
     const { header } = await show(
@@ -78,12 +83,33 @@ describe('stillingen i en minicup', () => {
     expect(screen.getByTestId('mini-cup-section-finals')).toHaveTextContent(/settes opp når begge semifinalene er avgjort/);
   });
 
+  it('en arrangør som ikke spiller, får ikke vite at ingen hull er spilt', async () => {
+    mockSession.userId = 'arrangor';
+    await show(cupBundle(), []);
+    expect(screen.getByTestId('leaderboard-empty')).toHaveTextContent(
+      'Du spiller ikke denne kampen, og her står ingen slag.',
+    );
+    expect(screen.queryByTestId('mini-cup-board')).toBeNull();
+  });
+
+  it('slag bare på siste ni: ingen linje om hvor langt dere er kommet', async () => {
+    await show(cupBundle(), cupScores({ through: 12 }).filter((row) => row.holeNumber > 9));
+    expect(screen.getByTestId('mini-cup-board')).toBeTruthy();
+    expect(screen.queryByTestId('mini-cup-after')).toBeNull();
+  });
+
   it('et oppsett appen ikke kjenner: ingen matcher, og slagene kan føres', async () => {
     await show(cupBundle({ game: { modeConfig: UNKNOWN_SETUP } }), cupScores({ through: 4 }));
     expect(screen.getByTestId('leaderboard-unknown-setup')).toHaveTextContent(
       'Appen kjenner ikke dette oppsettet ennå. Du kan fortsatt føre slag.',
     );
     expect(screen.queryByTestId('mini-cup-board')).toBeNull();
+  });
+
+  it('et ukjent oppsett sier ikke at en som ikke spiller, kan føre slag', async () => {
+    mockSession.userId = 'arrangor';
+    await show(cupBundle({ game: { modeConfig: UNKNOWN_SETUP } }), cupScores({ through: 4 }));
+    expect(screen.getByTestId('leaderboard-unknown-setup')).toHaveTextContent(/^Appen kjenner ikke dette oppsettet ennå\.$/);
   });
 });
 
@@ -100,6 +126,7 @@ describe('resultatet av en minicup', () => {
     const places = screen.getAllByTestId(/^mini-cup-place-/).map((row) => row.props.accessibilityLabel);
     expect(places).toEqual(['Plass 1, Selma, Du', 'Plass 2, Tuva', 'Plass 3, Even', 'Plass 4, Aksel']);
     expect(sections()).toEqual(['finals', 'semifinals']);
+    expect(screen.getByLabelText('Finaler, hull 10–18')).toHaveTextContent('Finaler · hull 10–18');
     expect(within(screen.getByTestId('mini-cup-section-finals')).getByTestId('mini-cup-match-bronze')).toHaveTextContent(
       'Aksel mot Even3&2Bronsefinale',
     );

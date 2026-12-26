@@ -24,6 +24,9 @@ export interface MiniCupTextOptions {
   nameOf: (userId: string) => string;
 }
 
+/** The same words for a screen reader, which reads a middle dot out loud. */
+export const spokenText = (text: string) => text.replaceAll(' · ', ', ');
+
 type KnownMatch = MiniCupMatchLine & {
   sides: [string, string];
   match: NonNullable<MiniCupMatchLine['match']>;
@@ -90,7 +93,8 @@ function levelSentence(line: KnownMatch, me: string | null, { t, nameOf }: MiniC
 
 export interface MiniCupHoleLine {
   title: string;
-  sub: string;
+  /** `null` when the title says it all. */
+  sub: string | null;
   /** The two short lines to the right: «Hull 10:» «finaler», or «Bronse:» «Aksel mot Even». */
   side: [string, string] | null;
 }
@@ -107,7 +111,7 @@ export function miniCupHoleLine(
   const { userId, holeNumber } = opts;
   const semifinal = result.matches.find((m) => isSemifinal(m.id) && m.sides.includes(userId));
   if (!isKnown(semifinal)) return null;
-  if (covers(semifinal, holeNumber)) return semifinalLine(semifinal, opts);
+  if (covers(semifinal, holeNumber)) return semifinalLine(result, semifinal, opts);
 
   const here = result.matches.filter((m) => covers(m, holeNumber));
   const mine = here.find((m) => m.sides.includes(userId));
@@ -127,7 +131,11 @@ function standingLine(line: KnownMatch, userId: string, { t, nameOf }: MiniCupTe
   return t('otherLeads', { name: nameOf(opponentOf(line, userId)), n: -lead, hole });
 }
 
-function semifinalLine(line: KnownMatch, opts: MiniCupTextOptions & { userId: string }): MiniCupHoleLine {
+function semifinalLine(
+  result: MiniCupResult,
+  line: KnownMatch,
+  opts: MiniCupTextOptions & { userId: string },
+): MiniCupHoleLine {
   const { t, nameOf, userId } = opts;
   const from = line.to + 1;
   if (line.status !== 'decided') {
@@ -137,6 +145,9 @@ function semifinalLine(line: KnownMatch, opts: MiniCupTextOptions & { userId: st
       side: [t('holeLabel', { hole: from }), t('next.finals')],
     };
   }
+  // Their final is over too, so there is nothing to look forward to.
+  const next = result.matches.find((m) => !isSemifinal(m.id) && m.sides.includes(userId));
+  if (next?.status === 'decided') return { ...decidedLine(line, opts), side: null };
   const won = line.winnerUserId === userId;
   return {
     title: t(won ? 'inFinal' : 'inBronze'),
@@ -156,6 +167,23 @@ function withHole(text: string, line: KnownMatch, t: MiniCupT): string {
   return hole === null ? text : `${text} ${t('onHole', { hole })}`;
 }
 
+/** «Du vant finalen» and «1 opp mot Tuva», once the match is decided. */
+function decidedLine(
+  line: KnownMatch,
+  opts: MiniCupTextOptions & { userId: string },
+): Pick<MiniCupHoleLine, 'title' | 'sub'> {
+  const { t, nameOf, userId } = opts;
+  const won = line.winnerUserId === userId;
+  const values = { margin: marginOf(line, t), name: nameOf(opponentOf(line, userId)) };
+  return {
+    title: t(won ? 'youWonMatch' : 'youLostMatch', { match: kindOf(line.id) }),
+    sub:
+      line.decision?.by === 'play'
+        ? withHole(t(won ? 'marginAgainst' : 'otherWon', values), line, t)
+        : levelSentence(line, userId, opts),
+  };
+}
+
 function finalLine(
   result: MiniCupResult,
   mine: KnownMatch,
@@ -163,31 +191,14 @@ function finalLine(
   opts: MiniCupTextOptions & { userId: string },
 ): MiniCupHoleLine {
   const { t, nameOf, userId } = opts;
-  const match = kindOf(mine.id);
   const opponent = opponentOf(mine, userId);
   const side: MiniCupHoleLine['side'] = other && [
     t('otherMatch', { match: kindOf(other.id) }),
     t('versus', { a: nameOf(other.sides[0]), b: nameOf(other.sides[1]) }),
   ];
-  if (mine.status === 'decided') {
-    const won = mine.winnerUserId === userId;
-    return {
-      title: t(won ? 'youWonMatch' : 'youLostMatch', { match }),
-      sub:
-        mine.decision?.by === 'play'
-          ? withHole(
-              won
-                ? t('marginAgainst', { margin: marginOf(mine, t), name: nameOf(opponent) })
-                : t('otherWon', { margin: marginOf(mine, t), name: nameOf(opponent) }),
-              mine,
-              t,
-            )
-          : levelSentence(mine, userId, opts),
-      side,
-    };
-  }
+  if (mine.status === 'decided') return { ...decidedLine(mine, opts), side };
   return {
-    title: t('against', { match, name: nameOf(opponent) }),
+    title: t('against', { match: kindOf(mine.id), name: nameOf(opponent) }),
     sub: throughHole(mine) === null ? cameFrom(result, opponent, opts) : standingLine(mine, userId, opts),
     side,
   };
@@ -263,15 +274,14 @@ export function miniCupSeatLine(
     : t('against', { match: kindOf(line.id), name: nameOf(opponent) });
   const row = line.match.holes.find((h) => h.holeNumber === holeNumber);
   const strokes = row ? (line.sides[0] === userId ? row.side1Extra : row.side2Extra) : 0;
-  if (strokes === 0) return meets;
-  return `${meets} · ${t(strokes > 0 ? 'seat.gets' : 'seat.gives', { n: Math.abs(strokes) })}`;
+  return strokes > 0 ? `${meets} · ${t('seat.gets', { n: strokes })}` : meets;
 }
 
 /** The Home card: «Finale mot Tuva» and «1 opp etter hull 13». */
 export function miniCupHomeLine(
   result: MiniCupResult,
   opts: MiniCupTextOptions & { userId: string; holeNumber: number },
-): { title: string; sub: string } | null {
+): Pick<MiniCupHoleLine, 'title' | 'sub'> | null {
   const line = miniCupHoleLine(result, opts);
   if (!line) return null;
   const mine = result.matches.find(
@@ -307,13 +317,23 @@ export interface MiniCupSection {
 }
 
 export interface MiniCupBoard {
-  /** «Etter hull 13», or that no hole is played yet. */
-  after: string;
+  /**
+   * «Etter hull 13», or that no hole is played yet. `null` when there are
+   * strokes, but no hole every match is done with.
+   */
+  after: string | null;
   sections: MiniCupSection[];
 }
 
-/** The board during the round. The finals go on top once they have started. */
-export function miniCupBoard(result: MiniCupResult, opts: MiniCupTextOptions): MiniCupBoard {
+/**
+ * The board during the round. The finals go on top once they have started.
+ * `anyStrokes`: whether anyone has entered a stroke, on any hole. The matches do
+ * not say it: strokes on holes 10–18 belong to none before the finals are set up.
+ */
+export function miniCupBoard(
+  result: MiniCupResult,
+  opts: MiniCupTextOptions & { anyStrokes: boolean },
+): MiniCupBoard {
   const { t } = opts;
   const semifinals = section('semifinals', result, isSemifinalLine, opts, liveWhy);
   const finals = result.matches.filter((m) => !isSemifinal(m.id));
@@ -324,15 +344,20 @@ export function miniCupBoard(result: MiniCupResult, opts: MiniCupTextOptions): M
   const started = finals.some((m) => isKnown(m) && throughHole(m) !== null);
   const through = boardThrough(result);
   return {
-    after: through === null ? t('noHoles') : t('afterHole', { hole: through }),
+    after: through !== null ? t('afterHole', { hole: through }) : opts.anyStrokes ? null : t('noHoles'),
     sections: started ? [...finalSections, semifinals] : [semifinals, ...finalSections],
   };
 }
 
 /** The matches under the places on the finished board: the two finals, then the semifinals. */
 export function miniCupResultSections(result: MiniCupResult, opts: MiniCupTextOptions): MiniCupSection[] {
-  const finals = section('finals', result, (m) => !isSemifinalLine(m), opts, finishedFinalWhy);
-  return [finals, section('semifinals', result, isSemifinalLine, opts, finishedSemifinalWhy)];
+  const semifinals = section('semifinals', result, isSemifinalLine, opts, finishedSemifinalWhy);
+  const open = result.matches.filter((m) => isSemifinalLine(m) && m.status !== 'decided').length;
+  if (open === 0) {
+    return [section('finals', result, (m) => !isSemifinalLine(m), opts, finishedFinalWhy), semifinals];
+  }
+  const note = opts.t('finalsNeverSet', { open: open === 1 ? 'one' : 'both' });
+  return [{ ...section('finals', result, () => false, opts, finishedFinalWhy), note }, semifinals];
 }
 
 /** «Finalen: 1 opp mot Tuva», under the winner's name. `null` while the final is open. */
