@@ -331,10 +331,12 @@ function ResendRow({ initialWaitSeconds }: { initialWaitSeconds: number }) {
   const { pending } = useFormStatus();
   const t = useTranslations('auth.verifyCode');
   const [left, setLeft] = useState(initialWaitSeconds);
+  // Set once: the effect runs again when the player comes back to the page.
+  const deadlineRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (initialWaitSeconds <= 0) return;
-    const deadline = Date.now() + initialWaitSeconds * 1000;
+    const deadline = (deadlineRef.current ??= Date.now() + initialWaitSeconds * 1000);
     const id = setInterval(() => {
       const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
       setLeft(remaining);
