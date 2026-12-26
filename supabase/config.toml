@@ -5,8 +5,11 @@
 # executes the pgTAP suites in supabase/tests/. See supabase/tests/README.md.
 #
 # Kept intentionally minimal: only the keys `supabase start` + `supabase test db`
-# need. The remote project is managed via the Dashboard / MCP, not from this file,
-# so service-level config (auth providers, SMTP, storage) is deliberately omitted.
+# need, and the login settings the e2e job needs (bottom). The remote project is
+# managed via the Dashboard / MCP, not from this file.
+#
+# NEVER run `supabase config push`: project_id below is production, and the login
+# limits at the bottom are for a local database only.
 
 # A string used to distinguish different Supabase projects on the same host.
 # Matches the production project ref so `supabase link` stays consistent.
@@ -26,3 +29,13 @@ enabled = false
 
 # `supabase test db` runs everything matching supabase/tests/**/*.sql via pgTAP.
 # pgTAP itself is installed into the local stack by the CLI on `supabase start`.
+
+# The e2e job in ci.yml logs in 18 times from one address, with codes it reads
+# from the admin API. Local only, see the warning at the top.
+[auth.email]
+# Mirrors OTP_LENGTH in lib/auth/otpResend.ts: the login field submits at 8.
+otp_length = 8
+
+[auth.rate_limit]
+token_verifications = 1000
+sign_in_sign_ups = 1000
