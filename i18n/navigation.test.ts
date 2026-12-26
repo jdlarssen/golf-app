@@ -50,8 +50,11 @@ const NEXT_REDIRECT_IMPORT = /import\s*\{[^}]*\bredirect\b[^}]*\}\s*from\s*['"]n
 // kallene, ikke en garanti: `r.push` eller `location.href =` ser den ikke.
 describe('klientkoden', () => {
   const PUSHES = /\brouter\.push\(|\blocation\.assign\(/;
-  /** Varsler åpner en ny side med `assign`, og `HistoryBackLink` er en pil. Ingen av dem er et skjema. */
-  const ALLOWED = /components\/(PwaBoot|ui\/HistoryBackLink)\.tsx$/;
+  /**
+   * Varsler åpner en ny side med `assign`, og `HistoryBackLink` er en pil. Ingen av dem er et skjema.
+   * `SurveyOpener`: Hjem åpner spørreskjemaet én gang. Det er ingen innsending, og tilbake skal føre til Hjem.
+   */
+  const ALLOWED = /components\/(PwaBoot|ui\/HistoryBackLink)\.tsx$|^app\/\[locale\]\/SurveyOpener\.tsx$/;
 
   it('legger ikke til sider i historikken med `router.push` eller `location.assign`', () => {
     const offenders = ['app', 'components', 'lib'].flatMap(sourceFiles).filter((path) => {
