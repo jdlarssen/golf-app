@@ -1254,7 +1254,10 @@ describe('GameHome — en spiller trekker seg (#1954 A1)', () => {
     alert.mockRestore();
   });
 
-  it('minicupen startet imens: setningen står selv om lenka er borte (#3199)', async () => {
+  it.each([
+    ['game_locked', 'Spillet er i gang eller ferdig. Du kan ikke trekke deg nå.'],
+    ['withdraw_failed', null], // «Prøv igjen» uten noe å trykke på
+  ])('minicupen startet imens (%s): bare «for sent» står når lenka er borte (#3199)', async (reason, text) => {
     const minicup = (status: 'scheduled' | 'active') =>
       homeBundle({
         game: { id: 'game-1', status, gameMode: 'mini_cup', modeConfig: { kind: 'mini_cup' } },
@@ -1268,7 +1271,7 @@ describe('GameHome — en spiller trekker seg (#1954 A1)', () => {
     const { withdrawSelf } = require('../data/withdrawSelf') as { withdrawSelf: jest.Mock };
     withdrawSelf.mockImplementationOnce(async () => {
       mockState.bundle = minicup('active');
-      return { ok: false, reason: 'game_locked' };
+      return { ok: false, reason };
     });
 
     await render(
@@ -1287,9 +1290,7 @@ describe('GameHome — en spiller trekker seg (#1954 A1)', () => {
     });
 
     await waitFor(() => expect(screen.queryByTestId('player-withdraw')).toBeNull());
-    expect(screen.getByTestId('player-withdraw-notice')).toHaveTextContent(
-      'Spillet er i gang eller ferdig. Du kan ikke trekke deg nå.',
-    );
+    expect(screen.queryByTestId('player-withdraw-notice')?.props.children ?? null).toBe(text);
     alert.mockRestore();
   });
 
