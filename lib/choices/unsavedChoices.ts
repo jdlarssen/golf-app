@@ -21,7 +21,7 @@ export interface UnsavedChoice {
   what: string;
   /** Why it was not saved, for the card on the hole. */
   error: string;
-  /** GIR only: what the tap said, so the next one can say it again (`failedAsHit`). */
+  /** A tap on one GIR ball: what it said, so the next one can say it again (`failedHit`). */
   hit?: boolean;
 }
 
@@ -132,20 +132,18 @@ export function unsavedError(
 }
 
 /**
- * Did the last failed tap on this ball say «hit»? Then the next one must say it
- * again, also when a flight-mate has set the hit in the meantime: a plain toggle
- * would take it away. A failed tap to REMOVE a hit needs nothing, for the ball
- * has snapped back and the toggle says «missed» again.
+ * What the last failed tap on this ball said. The next tap says the same again,
+ * also when a flight-mate has changed the ball in the meantime: a plain toggle
+ * would then save the opposite. `undefined` when no tap on the ball has failed.
+ * «Ingen traff greenen» leaves `hit` out: after it, a tap on a name means «hit».
  */
-export function failedAsHit(
+export function failedHit(
   list: readonly UnsavedChoice[],
   gameId: string,
   holeNumber: number,
   keys: readonly string[],
-): boolean {
-  return list.some(
-    (e) => e.hit === true && e.gameId === gameId && e.holeNumber === holeNumber && keys.includes(e.key),
-  );
+): boolean | undefined {
+  return list.find((e) => e.gameId === gameId && e.holeNumber === holeNumber && keys.includes(e.key))?.hit;
 }
 
 /**

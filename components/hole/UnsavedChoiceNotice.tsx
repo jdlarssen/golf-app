@@ -11,7 +11,8 @@
 // It shows every round on the list, not only the one on the page: a split cup
 // day is two games, and hole 9 can fail after the player is on hole 10. The
 // list lives in this tab's memory only, so it holds what was just played. The
-// app has the same one in `native/app/src/components/UnsavedChoiceNotice.tsx`.
+// app's notice (`native/app/src/components/UnsavedChoiceNotice.tsx`) knows the
+// other half of the day and shows only the round and that half.
 import { useTranslations } from 'next-intl';
 import { useUnsavedChoices } from '@/hooks/useUnsavedChoices';
 import { Link, usePathname } from '@/i18n/navigation';

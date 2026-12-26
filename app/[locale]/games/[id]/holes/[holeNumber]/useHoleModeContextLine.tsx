@@ -28,6 +28,8 @@ export function useHoleModeContextLine(args: {
   wolfFlowLine?: string | null;
   /** Åpner valget igjen. Bare for ulven på hullet, etter at valget er lagret. */
   onWolfChange?: (() => void) | null;
+  /** Ulvens siste valg ble ikke lagret. Sies her når vinduet er lukket. */
+  wolfUnsaved?: boolean;
   isSkins: boolean;
   skinsAtStake: number | undefined;
   skinsCarriedIn: number | undefined;
@@ -44,6 +46,7 @@ export function useHoleModeContextLine(args: {
     wolfCatchUpLine = null,
     wolfFlowLine = null,
     onWolfChange = null,
+    wolfUnsaved = false,
     isSkins,
     skinsAtStake,
     skinsCarriedIn,
@@ -76,6 +79,11 @@ export function useHoleModeContextLine(args: {
               {line}
             </span>
           ) : null,
+        )}
+        {wolfUnsaved && (
+          <span role="alert" className="mt-px block text-danger">
+            {t('sideContest.rowNotSaved')}
+          </span>
         )}
         {onWolfChange && (
           <button

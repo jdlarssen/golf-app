@@ -314,6 +314,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
     wolfCatchUpLine: wolf.catchUpLine,
     wolfFlowLine: wolf.flowLine,
     onWolfChange: wolf.onChange,
+    wolfUnsaved: wolf.unsaved,
     isSkins,
     skinsAtStake,
     skinsCarriedIn,

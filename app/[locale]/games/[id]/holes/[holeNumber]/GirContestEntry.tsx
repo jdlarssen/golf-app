@@ -18,7 +18,7 @@
 // one ball never makes an old tap on another ball count again.
 import { useRef, useState } from 'react';
 import { useUnsavedChoices } from '@/hooks/useUnsavedChoices';
-import { failedAsHit, startChoiceSave, unsavedError } from '@/lib/choices/unsavedChoices';
+import { failedHit, startChoiceSave, unsavedError } from '@/lib/choices/unsavedChoices';
 import type { GirClaim, SideClaimWriteResult } from '@/lib/games/sideClaims';
 import type { HoleContest } from '@/lib/games/sideContest';
 import { recordGirClaims } from './sideClaimActions';
@@ -150,7 +150,8 @@ export function GirContestEntry({
     subtitle = text.pointsLine(contest);
   }
 
-  const save = (userIds: readonly string[], hit: boolean) => {
+  /** `retryAs`: what the next tap on the ball says if this one fails. Only for a tap on one ball. */
+  const save = (userIds: readonly string[], hit: boolean, retryAs?: boolean) => {
     const mySave = ++latest.current;
     setPending((prev) => {
       const next = new Map(prev);
@@ -161,7 +162,7 @@ export function GirContestEntry({
       gameId,
       holeNumber,
       keys: girKeys(userIds),
-      hit,
+      hit: retryAs,
       what: text.title('gir'),
     });
     // The answer is applied also when the player has gone on: Next keeps the last
@@ -201,8 +202,9 @@ export function GirContestEntry({
 
   const toggle = (ball: GirBallLine) => {
     if (!online || !loaded) return;
-    // A tap that failed as «hit» is sent as «hit» again, whatever the screen shows now.
-    save(ball.userIds, failedAsHit(unsavedChoices, gameId, holeNumber, girKeys(ball.userIds)) || !ballHit(ball));
+    // A tap that failed says the same again, whatever the screen shows now.
+    const hit = failedHit(unsavedChoices, gameId, holeNumber, girKeys(ball.userIds)) ?? !ballHit(ball);
+    save(ball.userIds, hit, hit);
   };
 
   const noneHit = () => {

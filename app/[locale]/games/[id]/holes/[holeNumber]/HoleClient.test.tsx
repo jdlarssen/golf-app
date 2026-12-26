@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor, within } from '@testing-library/react';
 import { Activity } from 'react';
 import type { Mock } from 'vitest';
 
@@ -99,6 +99,7 @@ vi.mock('./useSideClaims', () => ({
 }));
 
 import { writeScore } from '@/lib/sync/writeScore';
+import { clearUnsavedChoices } from '@/lib/choices/unsavedChoices';
 import { readWolfChoices } from '@/lib/wolf/readWolfChoices';
 import { setWolfChoice } from '@/lib/wolf/setWolfChoice';
 import { subscribeWolfChoices } from '@/lib/wolf/subscribeWolfChoices';
@@ -1349,6 +1350,34 @@ describe('HoleClient — wolf on the hole (#2314)', () => {
     rerender(hole('hidden'));
     rerender(hole('visible'));
     expect(screen.queryByTestId('wolf-choice-modal')).toBeNull();
+  });
+
+  it('a change that fails after the wolf has left the hole is told on the hole when they come back', async () => {
+    clearUnsavedChoices();
+    readWolfChoicesMock.mockResolvedValue([blind]);
+    let answer!: (a: unknown) => void;
+    setWolfChoiceMock.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const hole = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <HoleClient {...wolfProps({ myUserId: 'u3', wolfTurn: turn, wolfChoices: [blind] })} />
+      </Activity>
+    );
+    const { rerender } = render(hole('visible'));
+    fireEvent.click(screen.getByRole('button', { name: 'Endre valget' }));
+    fireEvent.click(screen.getByTestId('wolf-lone-button'));
+    rerender(hole('hidden'));
+    await act(async () => answer({ ok: false, error: 'save_failed' }));
+    rerender(hole('visible'));
+
+    const badge = screen.getByTestId('wolf-badge');
+    expect(badge).toHaveTextContent('Blind Wolf');
+    expect(within(badge).getByRole('alert')).toHaveTextContent('Ikke lagret');
+    // The window tells it itself, and settling for the saved choice takes it away.
+    fireEvent.click(screen.getByRole('button', { name: 'Endre valget' }));
+    expect(within(badge).queryByRole('alert')).toBeNull();
+    expect(screen.getByTestId('wolf-modal-error')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('wolf-modal-close'));
+    expect(within(screen.getByTestId('wolf-badge')).queryByRole('alert')).toBeNull();
   });
 
   it('only the wolf on the hole gets «Endre valget», and only while the round runs', () => {
