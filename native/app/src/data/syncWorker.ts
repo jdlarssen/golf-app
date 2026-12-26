@@ -15,8 +15,8 @@ import {
 } from '../../../../lib/sync/classifyError';
 import { SERVER_TEE_SHOT_COLUMNS } from '../../../../lib/sync/teeShotRow';
 import { interpretUpsertReply } from '../../../../lib/sync/upsertReply';
-import { isConfirmedLock, LOCK_STATE_COLUMNS, type LockStateRow } from '../../../../lib/sync/lockedCard';
-import { noticeForReplacedStroke } from '../../../../lib/sync/teamDelivered';
+import { isConfirmedLock, isTeamDelivery, LOCK_STATE_COLUMNS, type LockStateRow } from '../../../../lib/sync/lockedCard';
+import { noticeForReplacedStroke, noticeForTeamDelivery } from '../../../../lib/sync/teamDelivered';
 import { currentDeviceUserId, supabase } from '../supabase';
 import {
   deleteQueueItem,
@@ -171,6 +171,7 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
             currentUserId,
           );
           if (settled === 'abandoned') abandoned++;
+          else if (settled === 'server-wins') rejected++;
           else if (settled === 'errored') errored++;
           continue;
         }
@@ -209,6 +210,7 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
           currentUserId,
         );
         if (settled === 'abandoned') abandoned++;
+        else if (settled === 'server-wins') rejected++;
         else if (settled === 'errored') errored++;
         continue;
       }
@@ -445,13 +447,15 @@ async function markTeeShotItemIfUnchanged(
  * - Ellers: lokal rad ← serverens rad (eller slettet når serveren ikke har
  *   noen), og elementet settes i karantene med `lastError`. Ingen konfliktpost;
  *   karantenebanneret er varselet.
+ * - #3174: låst fordi laget har levert (`isTeamDelivery`): elementet går ut av
+ *   køen, og varselet er en konfliktpost som sier det.
  */
 async function settleLockedRefusal(
   item: SyncQueueItem,
   score: LocalScore,
   lastError: string,
   currentUserId: string | null,
-): Promise<'abandoned' | 'errored' | 'edited-mid-flight'> {
+): Promise<'abandoned' | 'server-wins' | 'errored' | 'edited-mid-flight'> {
   const keepForRetry = async () => {
     const marked = await markScoreItemIfUnchanged(item, score, {
       attemptCount: item.attemptCount + 1,
@@ -471,19 +475,24 @@ async function settleLockedRefusal(
   // bekreftet (`isConfirmedLock`); et avslag som ikke er en lås (enheten fører
   // kanskje ikke lenger for en makker), lar det usendte slaget stå, «ikke
   // sendt», og prøver igjen.
-  {
-    try {
-      const { data, error } = await supabase
-        .from('game_players')
-        .select(LOCK_STATE_COLUMNS)
-        .eq('game_id', score.gameId)
-        .eq('user_id', score.userId)
-        .maybeSingle();
-      if (error || !isConfirmedLock(data as LockStateRow | null)) return keepForRetry();
-    } catch {
-      return keepForRetry();
-    }
+  let teamDelivered: boolean;
+  try {
+    const { data, error } = await supabase
+      .from('game_players')
+      .select(LOCK_STATE_COLUMNS)
+      .eq('game_id', score.gameId)
+      .eq('user_id', score.userId)
+      .maybeSingle();
+    const lock = data as LockStateRow | null;
+    if (error || !isConfirmedLock(lock)) return keepForRetry();
+    teamDelivered = isTeamDelivery(lock, score.holeNumber);
+  } catch {
+    return keepForRetry();
   }
+  // #3174: gjøres opp som et slag laglåsen avviste (0279).
+  const teamNotice = teamDelivered
+    ? noticeForTeamDelivery({ existing: score, incomingStrokes: serverRow?.strokes ?? null, currentUserId })
+    : null;
 
   const settled = await withTxn(async (txn) => {
     const current = await getScore(txn, item.scoreId);
@@ -502,6 +511,11 @@ async function settleLockedRefusal(
     } else {
       await deleteScore(txn, item.scoreId);
     }
+    if (teamDelivered) {
+      if (teamNotice) await putConflict(txn, teamNotice);
+      await deleteQueueItem(txn, item.id);
+      return 'server-wins' as const;
+    }
     await markQueueAbandoned(txn, item.id, {
       attemptCount: item.attemptCount + 1,
       lastError,
@@ -509,7 +523,7 @@ async function settleLockedRefusal(
     });
     return 'abandoned' as const;
   });
-  if (settled === 'abandoned') announceStrokeReplaced(score.gameId);
+  if (settled !== 'edited-mid-flight') announceStrokeReplaced(score.gameId);
   return settled;
 }
 
