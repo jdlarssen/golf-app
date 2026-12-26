@@ -29,7 +29,10 @@ export async function detailErrorMessage({
   // (#2202), shared with the game page.
   const args = startErrorMessageArgs({ code, mode, count });
   const key = args.key as Parameters<typeof tErrors>[0];
-  if (tErrors.has(key)) {
+  // #3199: this page's own `not_active` is about ending the round. A refused
+  // withdrawal, approval or reopening sends the same code, and the roster page's
+  // sentence is true for all of them.
+  if (code !== 'not_active' && tErrors.has(key)) {
     const list = code === 'pending_players' ? await pendingList() : '';
     return tErrors(key, { ...args.values, list, team: Number(team ?? 0) });
   }

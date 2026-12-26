@@ -259,7 +259,6 @@ export default async function GameDetailPage({
   const { id } = await params;
   const sp = await searchParams;
 
-  const tErrors = await getTranslations('admin.game.errors');
   const tBanners = await getTranslations('admin.game.banners');
   const tDetail = await getTranslations('admin.game.detail');
   const statusCode = first(sp.status) ?? '';
