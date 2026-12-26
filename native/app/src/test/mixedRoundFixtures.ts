@@ -1,7 +1,6 @@
 // #3209: Byttelag med de fire fra minicupen. Alle får fire slag på hvert hull, og
 // ett til for hver gang hullet står i `lost`.
 import { MIXED_ROUND_READY_SETUPS, type MixedRoundConfig } from '../../../../lib/games/mixedRound';
-import type { BundleGame } from '../data/gameBundle';
 import { cupBundle } from './miniCupFixtures';
 
 /** 3 + 3 + 3 + 3 + 3 + 3: hull 1–3 best ball, hull 4–6 alle mot alle, hull 10–12 singler. */
