@@ -8,7 +8,8 @@ våre. De kjører mot en **ekte lokal Postgres** med alle migrasjonene i
 
 > **Status:** Mappa har én pgTAP-suite per regel (72 filer per 2026-11-21). CI kjører
 > alle sammen i `.github/workflows/migrations-gate.yml` på hver PR som rører
-> `supabase/migrations/`, `supabase/tests/` eller `supabase/config.toml`. Det er den
+> `supabase/migrations/`, `supabase/tests/`, `supabase/config.toml` eller
+> `.github/actions/local-supabase/`. Det er den
 > eneste automatiske porten for disse testene.
 >
 > Lokalt krever riggen Docker + Supabase CLI. Bruk veien under «Slik kjører du» — den er
@@ -75,8 +76,8 @@ supabase stop
 > (policyer/tabeller «mangler») uten hint om årsaken. Kur: `supabase stop --no-backup`,
 > og kjør stegene over på nytt.
 
-Fasiten for stegene er `.github/workflows/migrations-gate.yml`. Avviker denne fila fra
-workflowen, vinner workflowen.
+Fasiten for stegene er `.github/actions/local-supabase/action.yml`. Avviker denne fila fra
+den, vinner den.
 
 Forventet output: TAP per suite. For `scores_write_rls_test.sql` er det `1..19` etterfulgt
 av `ok 1 .. ok 19`. Hvis en policy-endring (f.eks. #412/#414) bryter en invariant, ryker
