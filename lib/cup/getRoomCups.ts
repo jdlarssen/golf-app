@@ -34,8 +34,7 @@ const CUPS_AT_A_TIME = 5;
 
 type CupCounts = Pick<RoomCupRead, 'progress' | 'liveProgress'>;
 
-// Never the snapshot: it has names and strokes. The web's boards also wait 15
-// seconds (`lib/leaderboard/strokeFetches.ts`), but the two can change apart.
+// Never the snapshot: it has names and strokes.
 const shareCounts = createBriefShare<CupCounts>({ ttlMs: 15_000 });
 
 async function readCounts(cupId: string, unknownLabel: string): Promise<CupCounts | null> {
