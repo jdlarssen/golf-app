@@ -205,6 +205,8 @@ export function createLinkClient(key: string): LinkClient {
       do {
         again = false;
         while (await step()) publish();
+        // Shown before the next round: a notice must be seen before it can be closed.
+        publish();
       } while (again);
       contact = 'ok';
     } catch {

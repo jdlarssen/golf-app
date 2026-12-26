@@ -105,7 +105,7 @@ export function Note({
           <button
             type="button"
             onClick={onClose}
-            className="-mb-2 flex min-h-11 items-center font-medium text-primary underline underline-offset-[3px]"
+            className="-mb-2 flex min-h-11 min-w-11 items-center font-medium text-primary underline underline-offset-[3px]"
           >
             {t('close')}
           </button>
