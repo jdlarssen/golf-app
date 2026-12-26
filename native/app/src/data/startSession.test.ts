@@ -161,6 +161,38 @@ describe('startsvaret (#3044)', () => {
     expect(answers.map((answer) => answer.player?.userId)).toEqual(['ola']);
   });
 
+  it.each<[string, () => Promise<void>, number]>([
+    ['appen åpnet fra den lagrede innloggingen', () => storeSignIn(signInFor('kari', -60)), 1],
+    [
+      'et databasekall ble stoppet i en åpen app',
+      async () => {
+        await storeSignIn(signInFor('kari', 120));
+        start();
+        await wait(121_000);
+        const { supabase } = require('../supabase') as typeof import('../supabase');
+        void supabase.from('games').select('id').then(() => undefined);
+        await wait(60_000);
+      },
+      1,
+    ],
+    ['ingenting var brutt', () => storeSignIn(signInFor('kari', 120)), 0],
+  ])('%s, og så fornyes innloggingen: riktig antall beskjeder', async (_name, breakIt, expected) => {
+    reply = expected === 0 ? 'renews' : 'down';
+    const { addSignInRenewedListener } = require('./signInRenewal') as typeof import('./signInRenewal');
+    const renewed = jest.fn();
+    addSignInRenewedListener(renewed);
+    await breakIt();
+    if (answers.length === 0) start();
+    await wait(3_000);
+    expect(answers.at(-1)).toEqual(KARI);
+    expect(renewed).not.toHaveBeenCalled();
+
+    reply = 'renews';
+    await wait(200_000);
+    expect((await stored())!.expires_at * 1000).toBeGreaterThan(Date.now());
+    expect(renewed).toHaveBeenCalledTimes(expected);
+  });
+
   it('starten leser nøkkelen klienten selv bruker', () => {
     const { supabase } = require('../supabase') as typeof import('../supabase');
     expect(supabase.auth['storageKey']).toBe('sb-staging-auth-token');

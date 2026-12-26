@@ -9,6 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Session } from '@supabase/supabase-js';
 import type { SessionInfo } from '../session';
 import { supabase } from '../supabase';
+import { markSignInNotRenewed, noteAuthEvent } from './signInRenewal';
 
 /** Så lenge starten venter på en fornyelse før appen åpner seg. */
 export const START_WAIT_MS = 3_000;
@@ -69,6 +70,7 @@ export function watchSession(onAnswer: (answer: StartSession) => void): () => vo
 
   // Lytteren er synkron og kaller aldri `supabase.auth`: biblioteket venter på den.
   const { data } = supabase.auth.onAuthStateChange((event, session) => {
+    noteAuthEvent(event);
     const player = playerOf(session);
     if (event === 'SIGNED_OUT') answer({ player: null, storedBeforeStart: false });
     // Ja, også for `SIGNED_IN`: den kommer ved en vanlig start, før `getSession` er ferdig.
@@ -78,7 +80,9 @@ export function watchSession(onAnswer: (answer: StartSession) => void): () => vo
   void (async () => {
     const player = playerOf(await readySession());
     const start = player ? { player, storedBeforeStart: true } : await storedSession();
-    if (!answered) answer(start);
+    if (answered) return;
+    if (!player && start.player) markSignInNotRenewed();
+    answer(start);
   })();
 
   return () => {
