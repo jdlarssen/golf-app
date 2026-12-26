@@ -403,8 +403,9 @@ function matchRow(line: MiniCupMatchLine, opts: MiniCupTextOptions, why: Why): M
     won: userId !== null && userId === line.winnerUserId,
   });
   const sides: MiniCupMatchRow['sides'] = [side(line.sides[0]), side(line.sides[1])];
-  const result = resultText(line, t);
   const reason = why(line, opts);
+  // A match that never was decided says its lead in the reason, with the name.
+  const result = why !== liveWhy && openLead(line) !== null ? null : resultText(line, t);
   const winner = sides.find((s) => s.won);
   const said = [
     `${t('versus', { a: sides[0].name, b: sides[1].name })}`,
@@ -419,7 +420,7 @@ function matchRow(line: MiniCupMatchLine, opts: MiniCupTextOptions, why: Why): M
     why: reason,
     label: said
       .filter((part): part is string => part !== null)
-      .map((part) => part.replace(/\.$/, ''))
+      .map((part) => spokenText(part.replace(/\.$/, '')))
       .join('. '),
   };
 }
@@ -431,15 +432,21 @@ function resultText(line: MiniCupMatchLine, t: MiniCupT): string | null {
   return lead === 0 ? t('level') : t('up', { n: lead });
 }
 
+/** Who is up in a match that is not decided, and by how much. `null` when it is level or has not started. */
+function openLead(line: MiniCupMatchLine): { userId: string; n: number } | null {
+  if (!isKnown(line) || line.status === 'decided' || line.match.holesUp === 0) return null;
+  const { holesUp } = line.match;
+  return { userId: line.sides[holesUp > 0 ? 0 : 1], n: Math.abs(holesUp) };
+}
+
 /** Who leads and after which hole; on a decided match only the tie rule. */
 function liveWhy(line: MiniCupMatchLine, { t, nameOf }: MiniCupTextOptions): string | null {
   if (!isKnown(line)) return null;
   if (line.status === 'decided') return tieWhy(line, { t, nameOf });
   const hole = throughHole(line);
   if (hole === null) return t('startsOn', { hole: line.from });
-  const lead = line.match.holesUp;
-  if (lead === 0) return t('afterHole', { hole });
-  return t('leadsAfter', { name: nameOf(line.sides[lead > 0 ? 0 : 1]), hole });
+  const lead = openLead(line);
+  return lead === null ? t('afterHole', { hole }) : t('leadsAfter', { name: nameOf(lead.userId), hole });
 }
 
 /** «Tuva gikk videre på sist vunnet hull, hull 8.» `null` when the match was won on the course. */
@@ -465,8 +472,12 @@ function finishedFinalWhy(line: MiniCupMatchLine, opts: MiniCupTextOptions): str
   return rest === null ? name : `${name}. ${rest}`;
 }
 
+/** The tie rule, or «Kari 1 opp · Ikke avgjort» when the round stopped before the match was decided. */
 function finishedSemifinalWhy(line: MiniCupMatchLine, opts: MiniCupTextOptions): string | null {
-  return line.status === 'decided' ? tieWhy(line, opts) : opts.t('notDecided');
+  const { t, nameOf } = opts;
+  if (line.status === 'decided') return tieWhy(line, opts);
+  const lead = openLead(line);
+  return lead === null ? t('notDecided') : `${nameOf(lead.userId)} ${t('up', { n: lead.n })} · ${t('notDecided')}`;
 }
 
 /** The highest hole every match on it is done with: played, or over before it. */
