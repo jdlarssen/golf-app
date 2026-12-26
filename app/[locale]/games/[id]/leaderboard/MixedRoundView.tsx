@@ -161,18 +161,19 @@ export function MixedRoundResultView({
         }
       >
         <p className="mt-1 text-[0.8125rem]/[1.385] opacity-85">
-          {`${tModes('mixed_round')} · ${tShare('players', { n: result.players.length })}`}
+          {`${tModes('mixed_round')} · ${tShare('players', { n: board.players.length })}`}
         </p>
       </ResultBand>
 
       {board.players.length > 0 && (
         <div data-testid="mixed-round-places" className="relative mx-2.5 -mt-2.5 rounded-[18px] bg-board-slab p-2.5 text-[#F0EDE5] dark:border dark:border-border">
-          <table className="w-full border-separate border-spacing-0">
+          {/* The widths and the figures have a ceiling, so the points stay in the frame with large text. */}
+          <table className="w-full table-fixed border-separate border-spacing-0">
             <thead>
-              <tr className="text-xs font-semibold">
-                <th scope="col" className="w-[2.875rem] pr-1.5 text-center font-semibold">{tMini('place')}</th>
+              <tr className="text-[min(0.75rem,3.75vw)]/[1.333] font-semibold">
+                <th scope="col" className="w-[min(2.875rem,15vw)] pr-1.5 text-center font-semibold">{tMini('place')}</th>
                 <th scope="col" className="pl-1 text-left font-semibold">{tMini('player')}</th>
-                <th scope="col" className="w-[3.75rem] pl-1.5 text-center font-semibold">{tBoard('colPoints')}</th>
+                <th scope="col" className="w-[min(3.75rem,18vw)] pl-1.5 text-center font-semibold">{tBoard('colPoints')}</th>
               </tr>
             </thead>
             <tbody>
@@ -198,7 +199,7 @@ export function MixedRoundResultView({
 function PlaceRow({ player, you }: { player: MixedRoundBoardPlayer; you: string | null }): JSX.Element {
   const winner = player.rank === 1;
   const cell = `flex items-center rounded-[7px] bg-surface text-text ${winner ? 'min-h-[3.125rem] border-[1.5px]' : 'min-h-[2.75rem]'}`;
-  const figure = `${cell} justify-center font-serif text-[1.375rem]/[1.27] font-medium tabular-nums`;
+  const figure = `${cell} justify-center font-serif text-[min(1.375rem,7vw)]/[1.27] font-medium tabular-nums`;
   const ring = winner ? { borderColor: CHAMP } : undefined;
   return (
     <tr data-testid={`mixed-round-place-${player.userId}`} data-winner={winner}>
@@ -206,9 +207,9 @@ function PlaceRow({ player, you }: { player: MixedRoundBoardPlayer; you: string 
         <span className={figure} style={ring}>{player.rank ?? NO_PLACE}</span>
       </td>
       <th scope="row" className="pt-1.5 text-left font-normal">
-        <span className={`${cell} flex-wrap gap-x-2 px-3`} style={ring}>
+        <span className={`${cell} flex-wrap gap-x-2 px-[min(0.75rem,3.75vw)]`} style={ring}>
           <span
-            className={`min-w-0 break-words ${winner ? 'font-serif text-lg/[1.33] font-medium' : 'text-[0.9375rem]/[1.33] font-semibold'}`}
+            className={`min-w-0 [overflow-wrap:anywhere] ${winner ? 'font-serif text-lg/[1.33] font-medium' : 'text-[0.9375rem]/[1.33] font-semibold'}`}
           >
             {player.name}
           </span>
