@@ -46,6 +46,9 @@ export async function readMissingChoices(
     const outcome = computeGameLeaderboard(bundle, scores, extras);
     const pending = new Set([...before, ...pendingChoiceHoles(gameId)]);
     return missingChoices(outcome.ok ? outcome.result : null, scores, pending);
+  } catch (err: unknown) {
+    console.error('[missingChoices] utregning feilet', err);
+    return null;
   } finally {
     clearTimeout(timer);
   }

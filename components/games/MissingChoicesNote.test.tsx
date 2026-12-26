@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { buildSupabaseMock } from '@/tests/serverActionMocks';
@@ -68,5 +69,19 @@ describe('MissingChoicesNote', () => {
   it('reads nothing for a format without choices', async () => {
     expect(await note('skins')).toBeNull();
     expect(buildModeResultForGame).not.toHaveBeenCalled();
+  });
+});
+
+// The pages are async server components with many reads; the line itself is
+// tested above. This only locks that each of them asks for it.
+describe('the pages that finish or deliver a round', () => {
+  it.each([
+    ['app/[locale]/games/[id]/avslutt/page.tsx', '<MissingChoicesNote'],
+    ['app/[locale]/admin/games/[id]/avslutt/page.tsx', '<MissingChoicesNote'],
+    ['app/[locale]/admin/games/[id]/avslutt-likevel/page.tsx', '<MissingChoicesNote'],
+    ['app/[locale]/admin/games/[id]/_pult/EndGameBar.tsx', '<MissingChoicesNote'],
+    ['app/[locale]/games/[id]/submit/page.tsx', 'missingChoices={missingChoices}'],
+  ])('%s', (path, usage) => {
+    expect(readFileSync(path, 'utf8')).toContain(usage);
   });
 });
