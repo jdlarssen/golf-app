@@ -84,7 +84,7 @@ export async function CupRemoveConfirm({
   const t = await getTranslations('cup');
   const admin = getAdminClient();
 
-  const [cupRes, participantRes] = await Promise.all([
+  const [cupRes, participantRes, roundRes] = await Promise.all([
     admin
       .from('tournaments')
       .select('id, name, status, group_id')
@@ -98,9 +98,16 @@ export async function CupRemoveConfirm({
       .eq('tournament_id', tournamentId)
       .eq('user_id', userId)
       .maybeSingle(),
+    // A round made in the app has a round card per group. Its matches keep the player.
+    admin
+      .from('games')
+      .select('id', { count: 'exact', head: true })
+      .eq('tournament_id', tournamentId)
+      .eq('is_round_card', true),
   ]);
   if (cupRes.error) throw cupRes.error;
   if (participantRes.error) throw participantRes.error;
+  if (roundRes.error) throw roundRes.error;
 
   const cup = cupRes.data;
   if (!cup) notFound();
@@ -148,6 +155,11 @@ export async function CupRemoveConfirm({
               {/* Only an admin finds a removed guest among the players to add. The app has the form for a new one. */}
               {t(isGuest ? 'participants.remove.guestAgain' : 'participants.remove.canReAdd', { firstName: first })}
             </p>
+            {(roundRes.count ?? 0) > 0 && (
+              <div className="mt-4">
+                <Banner tone="info" testId="cup-round-made">{t('participants.roundMade')}</Banner>
+              </div>
+            )}
           </>
         )}
       </div>
