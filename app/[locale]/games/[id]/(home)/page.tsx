@@ -559,8 +559,8 @@ export default async function GameHomePage({
           notifyPlayersGameStarted(
             playersToNotify,
             // #1450: a derived match never announces itself — its host owns
-            // the cup-start varsel.
-            { id, name: game.name, sourceGameId: game.source_game_id },
+            // the cup-start varsel. A match that left its round (#3174) does.
+            { id, name: game.name, sourceGameId: result.leftRound ? null : game.source_game_id },
             'auto-start',
           ),
         );

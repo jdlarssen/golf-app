@@ -1835,6 +1835,33 @@ describe('startScheduledGame — a player in no match of the round', () => {
     expect(statusFlipWrites(supabase).length > 0).toBe(!reason);
   });
 
+  // A split cup day: the best ball is both a match and the scorecard. Decided, it
+  // never starts, so Kari and Per keep the strokes on their own singles match.
+  const LEFT = { source_game_id: null, mode_config: { kind: 'singles_matchplay', team_size: 1, left_round_id: 'round' } };
+  it.each([
+    ['decided by a withdrawal: the match leaves it', round('scheduled', WITHDREW), LEFT],
+    ['already being played when the player withdrew', round('active', WITHDREW), null],
+    ['a scorecard everybody has left', round('scheduled', WITHDREW, { is_round_card: true, game_players: [{ user_id: 'nina', team_number: 2, withdrawn_at: WITHDREW }] }), null],
+  ])('the round is %s', async (_what, read, left) => {
+    const supabase = buildSupabaseMock([], { incomplete_profile_ids: [] }, {
+      byTable: { games: [match, read, WROTE_ROW, WROTE_ROW], game_players: [sides, WROTE_ROW, WROTE_ROW] },
+    });
+    expect(await startScheduledGame(supabase as never, 'game-1')).toEqual({ ok: true, started: true, ...(left && { leftRound: true }) });
+    const writes = supabase.__fromCalls.filter((c) => c.table === 'games' && c.method === 'update');
+    expect(writes.map((c) => c.args[0])).toEqual([{ status: 'active', started_at: expect.any(String), ...left }]);
+  });
+
+  it('the write fails: the match is still planned, and still on its round', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const supabase = buildSupabaseMock([], { incomplete_profile_ids: [] }, {
+      byTable: { games: [match, round('scheduled', WITHDREW), { data: null, error: { message: 'timeout' } }], game_players: [sides, WROTE_ROW, WROTE_ROW] },
+    });
+    expect(await startScheduledGame(supabase as never, 'game-1')).toEqual({ ok: false, reason: 'db_game' });
+    // One write takes both the status and the link, so none of them stands alone.
+    expect(supabase.__fromCalls.filter((c) => c.table === 'games' && c.method === 'update')).toHaveLength(1);
+    spy.mockRestore();
+  });
+
   it('a failed read of the matches is a database error, not a start', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const supabase = buildSupabaseMock([card(), roster(), { data: null, error: { message: 'timeout' } }]);

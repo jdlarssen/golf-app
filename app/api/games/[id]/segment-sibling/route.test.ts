@@ -31,6 +31,8 @@ type GameRow = {
   tournament_id: string | null;
   scheduled_tee_off_at: string;
   created_at: string;
+  status?: string;
+  game_players?: { user_id: string; team_number: number; withdrawn_at: string | null }[];
 };
 
 const host = (id: string, hole_segment: 'full' | 'front9' | 'back9', game_mode: string): GameRow => ({
@@ -160,6 +162,30 @@ describe('svaret', () => {
 
     await expect(res.json()).resolves.toEqual({ sibling: null });
     expect(fake.ops.filter((op) => op.table === 'games')).toHaveLength(1);
+  });
+
+  // #3174: Nina trakk seg. En halvdel trekket har avgjort, spilles aldri.
+  describe('når et trekk har avgjort en halvdel', () => {
+    const SINGLE = '00000000-0000-4000-8000-0000000051e9';
+    const decided = { status: 'scheduled', mode_config: {}, is_round_card: false, game_players: [
+      { user_id: PLAYER, team_number: 1, withdrawn_at: null },
+      { user_id: 'nina', team_number: 2, withdrawn_at: '2026-10-31T09:00:00Z' },
+    ] };
+    const single = host(SINGLE, 'back9', 'singles_matchplay');
+    beforeEach(() => {
+      db.players[SINGLE] = [PLAYER];
+    });
+
+    it.each([
+      ['hull 9 fører til singelen som har startet for seg selv', FRONT9, { status: 'active' }, decided, SINGLE],
+      ['singelen har ingen bro til en greensome som også er avgjort', SINGLE, decided, decided, null],
+      ['et trekk etter at best ballen startet, endrer ingenting', FRONT9, {}, { ...decided, status: 'active' }, BACK9],
+    ])('%s', async (_what, from, front, back, sibling) => {
+      const games = [{ ...host(FRONT9, 'front9', 'greensome_matchplay'), ...front }, { ...host(BACK9, 'back9', 'best_ball'), ...back }];
+      db.games = sibling === BACK9 ? games : [...games, single];
+      const { sibling: found } = await (await call(from, 'token-spiller')).json();
+      expect(found?.gameId ?? null).toBe(sibling);
+    });
   });
 
   it('en avledet kamp har ingen søsken: den føres ikke selv', async () => {

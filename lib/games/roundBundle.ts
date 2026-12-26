@@ -180,18 +180,18 @@ export async function reopenBlock(
   return (await roundStatus(client, game.source_game_id)) === 'finished' ? 'reopen_round' : null;
 }
 
-/** What `decided` reads. */
-const DECIDED_COLUMNS =
-  'game_mode, mode_config, is_round_card, tournament_id, scheduled_tee_off_at, game_players(user_id, team_number, withdrawn_at)' as const;
+/** What `decidedBeforeStart` reads. */
+export const DECIDED_COLUMNS =
+  'status, game_mode, mode_config, is_round_card, tournament_id, scheduled_tee_off_at, game_players(user_id, team_number, withdrawn_at)' as const;
+
+export type DecidedRow = Pick<
+  Database['public']['Tables']['games']['Row'],
+  'status' | 'game_mode' | 'mode_config' | 'is_round_card' | 'tournament_id' | 'scheduled_tee_off_at'
+> & { game_players: { user_id: string; team_number: number | null; withdrawn_at: string | null }[] };
 
 /** Did a withdrawal decide the game before it started? Then it never starts. */
-function decided(
-  game: Pick<
-    Database['public']['Tables']['games']['Row'],
-    'game_mode' | 'mode_config' | 'is_round_card' | 'tournament_id' | 'scheduled_tee_off_at'
-  > & { game_players: { user_id: string; team_number: number | null; withdrawn_at: string | null }[] },
-): boolean {
-  return decidedByWithdrawal({
+export function decidedBeforeStart(game: DecidedRow): boolean {
+  return isNotStartedCupMatch(game.status) && decidedByWithdrawal({
     gameMode: game.game_mode,
     modeConfig: game.mode_config,
     isRoundCard: game.is_round_card,
@@ -204,33 +204,31 @@ function decided(
 /**
  * The round a match reads, before it starts. `planned`: it has not started.
  * `waits`: the match waits for it. The two differ when a withdrawal decided the
- * round: it never starts, so its matches are started on their own.
+ * round: it never starts, so its matches are started on their own. `leaves`: the
+ * match then starts without the round, and keeps its own strokes: the round was
+ * a match, and not the group's scorecard.
  */
-async function roundBeforeStart(
+export async function roundBeforeStart(
   client: SupabaseClient<Database>,
   roundId: string | null | undefined,
-): Promise<{ planned: boolean; waits: boolean }> {
-  if (!roundId) return { planned: false, waits: false };
-  const { data, error } = await client.from('games').select(`status, ${DECIDED_COLUMNS}`).eq('id', roundId).maybeSingle();
+): Promise<{ planned: boolean; waits: boolean; leaves: boolean }> {
+  if (!roundId) return { planned: false, waits: false, leaves: false };
+  const { data, error } = await client.from('games').select(DECIDED_COLUMNS).eq('id', roundId).maybeSingle();
   if (error) throw error;
-  if (!data || !isNotStartedCupMatch(data.status)) return { planned: false, waits: false };
-  return { planned: true, waits: !decided(data) };
+  if (!data || !isNotStartedCupMatch(data.status)) return { planned: false, waits: false, leaves: false };
+  const decided = decidedBeforeStart(data);
+  return { planned: true, waits: !decided, leaves: decided && !data.is_round_card };
 }
 
 /**
- * Does a match wait for this round, the one it reads? The one home of the rule
- * on the server: the start itself (`waits_for_round`), the two «Start runden nå»
- * buttons and `scheduledDoors` all come here.
+ * Does this match wait for the round it reads? `roundBeforeStart` is the one home
+ * of the rule on the server: the start itself (`waits_for_round`), the two «Start
+ * runden nå» buttons and `scheduledDoors` all ask it.
  */
-export async function holdsItsMatches(client: SupabaseClient<Database>, roundId: string | null | undefined): Promise<boolean> {
-  return (await roundBeforeStart(client, roundId)).waits;
-}
-
-/** The same question, asked of the match. */
 export async function waitsForItsRound(admin: SupabaseClient<Database>, gameId: string): Promise<boolean> {
   const { data, error } = await admin.from('games').select('source_game_id').eq('id', gameId).maybeSingle();
   if (error) throw error;
-  return holdsItsMatches(admin, data?.source_game_id);
+  return (await roundBeforeStart(admin, data?.source_game_id)).waits;
 }
 
 /**
@@ -252,7 +250,7 @@ export async function scheduledDoors(admin: SupabaseClient<Database>, gameId: st
   // round has no time of its own to set.
   const closed = finishedCupBlocksPlay(data.tournaments?.status)
     ? 'cup_finished'
-    : decided(data)
+    : decidedBeforeStart(data)
       ? 'decided_by_withdrawal'
       : null;
   const time = cupTimeLock(data) === null && (planned || !data.source_game_id);
