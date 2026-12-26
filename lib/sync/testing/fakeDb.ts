@@ -122,6 +122,7 @@ function buildLocalDb(
     },
     conflicts: {
       get: vi.fn(async (id: string) => conflicts.get(id)),
+      bulkGet: vi.fn(async (ids: string[]) => ids.map((id) => conflicts.get(id))),
       put: vi.fn(async (row: ConflictRecord) => {
         conflicts.set(row.id, row);
       }),

@@ -242,15 +242,15 @@ export function useGivenUpTeeShotCount(gameId: string): number | undefined {
 
 /**
  * #3174: when the server last refused a stroke in this round because a card is
- * delivered (ISO, '' for never): my own team's is a notice, any other card's stands
- * in quarantine. `undefined` until Dexie has answered.
+ * delivered (ISO, '' for never): the stroke has a notice, and lost putts stand in
+ * quarantine. `undefined` until Dexie has answered.
  */
 export function useLastDeliveredRefusal(gameId: string): string | undefined {
   return useLiveQuery(async () => {
     const notices = await localDb.conflicts.where('gameId').equals(gameId).toArray();
     const items = await localDb.syncQueue.toArray();
     return [
-      ...notices.filter((notice) => notice.teamDelivered).map((notice) => notice.resolvedAt),
+      ...notices.filter((notice) => notice.teamDelivered || notice.locked).map((notice) => notice.resolvedAt),
       ...items
         .filter((item) => belongsToGame(item.scoreId, gameId) && isLockedCardError(item.lastError))
         .map((item) => item.abandonedAt ?? ''),
