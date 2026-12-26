@@ -18,6 +18,7 @@ import { Kicker } from '@/components/ui/Kicker';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { submitScorecard } from './actions';
 import { emptyHoleCanLeaveMatchOpen } from '@/lib/games/emptyHoleInMatch';
+import { missingChoicesLine } from '@/components/games/MissingChoicesNote';
 import { SubmitForm } from './SubmitForm';
 import { SubmitInfoLine } from './SubmitInfoLine';
 import { playsWithoutTeam } from '@/lib/games/teamScope';
@@ -500,6 +501,14 @@ async function ReviewBody({
   const playedHoles = rows.filter((r) => r.strokes != null);
   const missingHoles = rows.length - playedHoles.length;
   const matchNote = matchCard ? t('emptyHoleInMatch') : undefined;
+  // Wolf and Bingo Bango Bongo: holes without the choice the points come from.
+  const choices = await missingChoicesLine(gameId, gameMode);
+  const firstWithoutStrokes = rows.find((r) => r.strokes == null)?.hole_number ?? Infinity;
+  const missingChoices = choices && {
+    text: choices.text,
+    gameId,
+    firstHole: Math.min(choices.firstHole, firstWithoutStrokes),
+  };
   const totalBrutto = playedHoles.reduce(
     (sum, r) => sum + (r.strokes ?? 0),
     0,
@@ -519,6 +528,7 @@ async function ReviewBody({
       submitAction={submitAction}
       missingHoles={missingHoles}
       matchNote={matchNote}
+      missingChoices={missingChoices}
       // #1370/#1466: the sync block covers every game this delivery
       // freezes — this round, and the front9 sibling when it exists.
       blockingGameIds={[
