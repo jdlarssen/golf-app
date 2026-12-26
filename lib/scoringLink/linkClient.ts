@@ -1,3 +1,4 @@
+import { numbersOn } from './cardProgress';
 import {
   cardOf,
   readStoredLink,
@@ -5,6 +6,7 @@ import {
   withAnswer,
   withLink,
   withStroke,
+  withoutNotice,
   withWaitingFrom,
   writeStoredLink,
   type StoredLink,
@@ -34,9 +36,11 @@ export type LinkSnapshot = {
    * round should have started: the server decides when it gets them.
    */
   open: boolean;
+  /** The phone refused to keep the strokes: they are gone if the page is closed. */
+  onlyInMemory: boolean;
 };
 
-/** `refused`: strokes were dropped in the same tap, so nothing was delivered. */
+/** `refused`: the numbers changed after they were shown, so nothing was delivered. The next tap delivers. */
 export type DeliverOutcome = 'delivered' | 'refused' | 'failed';
 
 export type LinkClient = {
@@ -46,6 +50,7 @@ export type LinkClient = {
   start(): () => void;
   enter(playerId: string, hole: number, strokes: number): void;
   showHole(hole: number): void;
+  closeNotice(notice: 'refused' | 'replaced'): void;
   sync(): Promise<void>;
   deliver(playerIds: string[]): Promise<DeliverOutcome>;
 };
@@ -79,7 +84,7 @@ export function createLinkClient(key: string): LinkClient {
   }
 
   function makeSnapshot(): LinkSnapshot {
-    return { stored, contact, open: isOpen() };
+    return { stored, contact, open: isOpen(), onlyInMemory };
   }
 
   function isOpen(): boolean {
@@ -264,15 +269,28 @@ export function createLinkClient(key: string): LinkClient {
       publish();
     },
 
+    closeNotice(notice) {
+      const before = current();
+      if (!before) return;
+      save(withoutNotice(before, notice));
+      publish();
+    },
+
     sync,
 
     async deliver(playerIds) {
       // The card is locked when it is delivered, so every stroke goes first.
-      const droppedBefore = stored?.dropped ?? 0;
+      // Compared with what the page has shown: a sync under way may know more.
+      const shown = snapshot.stored;
       await sync();
-      if (contact !== 'ok' || !stored || stored.waiting.length > 0) return 'failed';
-      // Strokes dropped just now changed the totals the player said yes to.
-      if ((stored.dropped ?? 0) > droppedBefore) return 'refused';
+      if (!shown || contact !== 'ok' || !stored || stored.waiting.length > 0) return 'failed';
+      // Another number, or a stroke dropped, just now: not the card the player said yes to.
+      if (
+        (stored.dropped ?? 0) > (shown.dropped ?? 0) ||
+        numbersOn(stored, playerIds) !== numbersOn(shown, playerIds)
+      ) {
+        return 'refused';
+      }
       try {
         const response = await call('/lever', { playerIds });
         if (response.ok) {

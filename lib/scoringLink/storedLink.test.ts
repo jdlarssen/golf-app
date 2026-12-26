@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { missingHoles, redoHoles, totalStrokes } from './cardProgress';
 import {
   readStoredLink,
+  replacedStrokes,
   strokeOn,
   takeOverFromOldLinks,
   withAnswer,
+  withoutNotice,
   withLink,
   withStroke,
   withWaitingFrom,
@@ -211,5 +213,63 @@ describe('missingHoles and totalStrokes', () => {
     const after = withStroke(before, stroke(5, 18), T0);
     expect(missingHoles(after)).toEqual([]);
     expect(totalStrokes(after, 'even')).toBe(73);
+  });
+});
+
+describe('what the phone tells about its own numbers', () => {
+  beforeEach(() => window.localStorage.clear());
+  const enter = (stored: ReturnType<typeof withLink>, hole: number, strokes: number, at = 0) =>
+    withStroke(stored, { playerId: 'even', hole, strokes }, T0 + at);
+  const answered = (stored: ReturnType<typeof withLink>, outcome: StrokeOutcome, link: LinkState) =>
+    withAnswer(stored, stored.waiting, {
+      outcomes: stored.waiting.map(({ playerId, hole }) => ({ playerId, hole, outcome })),
+      link,
+    });
+  const told = (stored: ReturnType<typeof withLink>) =>
+    replacedStrokes(stored).map(({ name, hole, strokes, now }) => ({ name, hole, strokes, now }));
+  const five = enter(withLink(null, active()), 6, 5);
+
+  it('a refused stroke is remembered with player, hole and number until somebody closes the notice', () => {
+    const refused = answered(five, 'locked', active());
+    const later = enter(refused, 18, 4);
+    expect(later).toMatchObject({ notSaved: 1, refused: [{ name: 'Even', hole: 6, strokes: 5 }] });
+    expect(told(later)).toEqual([]);
+    expect(withoutNotice(later, 'refused')).toMatchObject({ notSaved: 0, refused: [], waiting: [{ hole: 18 }] });
+  });
+
+  it.each<[string, StrokeOutcome, LinkState, { now: number | null }[]]>([
+    ['the same number', 'saved', active({ 6: { strokes: 5, at: iso(0) } }), []],
+    ['a newer number was there already', 'newer_exists', active({ 6: { strokes: 7, at: iso(9) } }), [{ now: 7 }]],
+    ['the hole was emptied', 'newer_exists', active(), [{ now: null }]],
+  ])('%s', (_name, outcome, link, expected) => {
+    expect(told(answered(five, outcome, link))).toEqual(expected.map(({ now }) => ({ name: 'Even', hole: 6, strokes: 5, now })));
+  });
+
+  it('a saved number is replaced later: told until closed, and not when it is entered again here', () => {
+    const saved = answered(five, 'saved', active({ 6: { strokes: 5, at: iso(0) } }));
+    const changed = withLink(saved, active({ 6: { strokes: 6, at: iso(9) } }));
+    expect(told(changed)).toEqual([{ name: 'Even', hole: 6, strokes: 5, now: 6 }]);
+    expect(told(withoutNotice(changed, 'replaced'))).toEqual([]);
+    expect(told(enter(changed, 6, 5, 20))).toEqual([]);
+  });
+
+  it('a number entered on another phone is not ours to tell about', () => {
+    const theirs = withLink(withLink(null, active({ 6: { strokes: 5, at: iso(0) } })), active({ 6: { strokes: 6, at: iso(9) } }));
+    expect(told(theirs)).toEqual([]);
+  });
+
+  it('a card kept in the form from before is read, and its strokes get their names when the round is over', () => {
+    const { entered: _entered, refused: _refused, ...before } = five;
+    writeStoredLink(window.localStorage, 'old-form', { ...before, notSaved: 2 });
+    const over = withLink(readStoredLink(window.localStorage, 'old-form'), { state: 'finished' });
+    expect(over).toMatchObject({ notSaved: 2, waiting: [{ hole: 6, strokes: 5 }], entered: [{ name: 'Even', hole: 6 }] });
+  });
+
+  it('a new link on the same phone takes over what is told too', () => {
+    const old = answered(five, 'locked', active());
+    writeStoredLink(window.localStorage, 'old', enter(answered(enter(old, 7, 4), 'saved', active()), 8, 3));
+    const next = takeOverFromOldLinks(window.localStorage, 'new', withLink(null, active()), () => true);
+    expect(next).toMatchObject({ notSaved: 1, refused: [{ hole: 6 }], waiting: [{ hole: 8 }] });
+    expect(told(next)).toEqual([{ name: 'Even', hole: 7, strokes: 4, now: null }]);
   });
 });

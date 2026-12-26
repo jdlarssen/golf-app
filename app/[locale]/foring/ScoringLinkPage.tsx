@@ -9,11 +9,12 @@ import { createLinkClient, type LinkClient } from '@/lib/scoringLink/linkClient'
 import { linkKeyFromHash } from '@/lib/scoringLink/linkKey';
 import { missingHoles } from '@/lib/scoringLink/cardProgress';
 import { keepOfflineCopy } from '@/lib/scoringLink/offlineCopy';
-import type { StoredLink } from '@/lib/scoringLink/storedLink';
+import type { NamedStroke, StoredLink } from '@/lib/scoringLink/storedLink';
 import { startsAt } from '@/lib/scoringLink/startsAt';
 import type { LinkCard } from '@/lib/scoringLink/types';
 import { DeliveryView } from './DeliveryView';
 import { HoleView } from './HoleView';
+import { StrokeList } from './SyncStatus';
 
 function subscribeHash(onChange: () => void) {
   window.addEventListener('hashchange', onChange);
@@ -67,15 +68,33 @@ function LinkedCard({ linkKey }: { linkKey: string }) {
   }
 
   const { link, waiting } = stored;
-  const unsent = waiting.length > 0 ? [t('unsent', { count: waiting.length })] : [];
+  const unsent: NamedStroke[] = [
+    ...(stored.refused ?? []),
+    ...waiting.map((entry) => ({
+      ...entry,
+      name: stored.entered?.find((other) => other.playerId === entry.playerId && other.hole === entry.hole)?.name ?? '',
+    })),
+  ];
+  const giveAway = unsent.length > 0 && (
+    <div className="mt-2.5 text-base leading-6 text-text">
+      <p>{t('unsent', { count: unsent.length })}</p>
+      <StrokeList strokes={unsent} />
+    </div>
+  );
 
   if (link.state === 'link_off') {
     return (
-      <Message title={t('linkOffTitle')} lines={[t('linkOffBody'), t('linkOffAsk'), ...unsent]} />
+      <Message title={t('linkOffTitle')} lines={[t('linkOffBody'), t('linkOffAsk')]}>
+        {giveAway}
+      </Message>
     );
   }
   if (link.state === 'finished') {
-    return <Message title={t('finishedTitle')} lines={[t('finishedBody'), ...unsent]} />;
+    return (
+      <Message title={t('finishedTitle')} lines={[t('finishedBody')]}>
+        {giveAway}
+      </Message>
+    );
   }
   if (!open) {
     const start = startsAt(link.card.teeOffAt, link.card.timezone, locale);
