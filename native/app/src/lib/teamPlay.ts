@@ -42,7 +42,7 @@ import { computeGameLeaderboard, type LeaderboardOutcome } from './scoringContex
  * Ett lag slik hull-siden og scorekortet trenger det.
  *
  * `submittedAt`/`approvedAt` er «noen på laget»-semantikken webben bruker
- * (`anyTeamMemberSubmitted` i `holePagePlayers.ts`): lag-leveringen skriver
+ * (`teamDeliveredAt` i `holePagePlayers.ts`): lag-leveringen skriver
  * alle medlemmenes rader samtidig, så det første satte stempelet ER lagets.
  */
 export interface TeamCard {

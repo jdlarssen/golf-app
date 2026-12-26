@@ -149,8 +149,8 @@ export function SyncBanner({ gameId }: { gameId?: string }) {
     return [...strokes, ...teeShots];
   }, []);
   // Conflicts (#688 Part 2): records written by syncWorker when server silently
-  // overwrites a score the current user had entered. One notice per record,
-  // dismissed individually. Scoped to the round on screen (#1370) — a conflict
+  // overwrites a score the current user had entered. One notice per reason, and
+  // its OK removes the whole group (`groupConflicts`). Scoped to the round on screen (#1370) — a conflict
   // from another round can't be acted on from here. `conflicts` is indexed on
   // gameId (db.ts), so the filter runs in Dexie rather than in JS. The global
   // instance (#1391) skips the query entirely rather than showing round-less

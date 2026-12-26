@@ -130,7 +130,7 @@ export type SharedCardRosterRow = {
  * The players whose cards read the same shared rows as `userId`'s card (#2213).
  * Reopening a card — a peer's rejection or the organizer's «Åpne for
  * redigering» — has to reopen all of them: the hole page locks the team card
- * while ANY member still stands as submitted (`anyTeamMemberSubmitted`), and
+ * while ANY member still stands as submitted (`teamDeliveredAt`), and
  * the scores write policies refuse a row whose owner is submitted. Reopening
  * only the one card would leave the team unable to correct anything.
  *
