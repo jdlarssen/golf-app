@@ -413,6 +413,10 @@ describe('steg 2', () => {
     navigation.isFocused.mockReturnValue(false);
     await submit();
     expect(navigation.popTo).not.toHaveBeenCalled();
+    // «Til Hjem» på skjermen øverst fjerner også denne: kampene er laget, så den slippes.
+    const home = { type: 'POP_TO_TOP' };
+    await act(async () => mockPrevent.callback?.({ data: { action: home } }));
+    expect(navigation.dispatch).toHaveBeenCalledWith(home);
 
     navigation.isFocused.mockReturnValue(true);
     await act(async () => mockFocus.run?.());

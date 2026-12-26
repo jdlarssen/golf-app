@@ -100,6 +100,9 @@ export function CupGenerate({ route, navigation }: ScreenProps<'CupGenerate'>) {
 
   const arrive = (notice: CupArrival) => {
     arrived.current = notice;
+    // Lagret: ingen sperre holder skjermen lenger, heller ikke når «Til Hjem» på en
+    // skjerm øverst fjerner denne også. `RoundSetupFlow` deler refen.
+    leaving.current = true;
     if (navigation.isFocused()) toCup(notice);
   };
 

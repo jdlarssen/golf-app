@@ -599,6 +599,22 @@ describe('tilbake', () => {
     expect(navigation.dispatch).toHaveBeenCalledWith(backAction);
   });
 
+  it('en ny runde er lagret mens en annen skjerm ligger øverst: «Til Hjem» derfra virker', async () => {
+    const navigation = await renderScreen();
+    await press('round-template-next');
+    await press('round-block-singler-1');
+    await press('round-game-remove');
+    navigation.isFocused.mockReturnValue(false);
+    await press('round-save');
+    expect(saveCupRound).toHaveBeenCalledTimes(1);
+    expect(navigation.popTo).not.toHaveBeenCalled();
+
+    const home = { type: 'POP_TO_TOP' };
+    await act(async () => mockPrevent.callback?.({ data: { action: home } }));
+    expect(navigation.dispatch).toHaveBeenCalledWith(home);
+    expect(text('round-title')).toHaveTextContent('Oppsettet for runden');
+  });
+
   it('midt i lagringen skjer ingenting', async () => {
     (saveCupRound as jest.Mock).mockReturnValue(new Promise(() => {}));
     const navigation = await renderScreen();
