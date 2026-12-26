@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useOnReturn } from '@/hooks/useOnReturn';
 import { subscribeRealtimeChannel } from '@/lib/sync/realtimeChannel';
 
 type Props = { gameId: string };
@@ -93,6 +94,8 @@ export function PreRoundLeaderboardRealtime({ gameId }: Props) {
       unsubscribe();
     };
   }, [gameId, router]);
+
+  useOnReturn(() => router.refresh());
 
   return null;
 }

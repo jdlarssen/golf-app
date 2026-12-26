@@ -1,3 +1,4 @@
+import { Activity } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render } from '@testing-library/react';
 
@@ -102,5 +103,20 @@ describe('GameStartListener', () => {
     expect(channel.unsubscribe).toHaveBeenCalledTimes(1);
     act(() => vi.advanceTimersByTime(60_000));
     expect(router.refresh).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('GameStartListener — shown again', () => {
+  it('asks once when the waiting page is shown again, never on the first showing', () => {
+    const page = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <GameStartListener gameId="g1" />
+      </Activity>
+    );
+    const { rerender } = render(page('visible'));
+    expect(router.refresh).not.toHaveBeenCalled();
+    rerender(page('hidden'));
+    rerender(page('visible'));
+    expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,3 +1,4 @@
+import { Activity } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render } from '@testing-library/react';
 
@@ -72,6 +73,22 @@ describe('PreRoundLeaderboardRealtime — finish follow-up', () => {
     render(<PreRoundLeaderboardRealtime gameId="g1" />);
     gamesHandler()({ new: { status: 'active' } });
     vi.advanceTimersByTime(10 * 60_000);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('PreRoundLeaderboardRealtime — shown again', () => {
+  it('refreshes once when the page is shown again, never on the first showing', () => {
+    refresh.mockClear();
+    const page = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <PreRoundLeaderboardRealtime gameId="g1" />
+      </Activity>
+    );
+    const { rerender } = render(page('visible'));
+    expect(refresh).not.toHaveBeenCalled();
+    rerender(page('hidden'));
+    rerender(page('visible'));
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 });

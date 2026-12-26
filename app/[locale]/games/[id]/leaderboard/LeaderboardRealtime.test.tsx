@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { Activity } from 'react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render } from '@testing-library/react';
 
 type Configure = (ch: { on: (...a: unknown[]) => unknown }) => unknown;
@@ -70,10 +71,10 @@ describe('LeaderboardRealtime', () => {
     vi.advanceTimersByTime(300);
     expect(refresh).toHaveBeenCalledTimes(1);
 
-    // UPDATE also triggers (debounced, collapses with INSERT burst).
+    // UPDATE goes the same way, so it waits out the 15 seconds.
     refresh.mockClear();
     updateReg.handler();
-    vi.advanceTimersByTime(300);
+    vi.advanceTimersByTime(15_000);
     expect(refresh).toHaveBeenCalledTimes(1);
 
     // #1366 catch-up: events lost while the tab was backgrounded (iOS suspends
@@ -117,5 +118,100 @@ describe('LeaderboardRealtime', () => {
     subscribeRealtimeChannel.mockClear();
     render(<LeaderboardRealtime gameId="g-finished" active={false} />);
     expect(subscribeRealtimeChannel).not.toHaveBeenCalled();
+  });
+});
+
+/** The scores-INSERT handler from the newest subscription. */
+function strokeHandler(): () => void {
+  const [, configure] = subscribeRealtimeChannel.mock.calls.at(-1)!;
+  let handler: (() => void) | null = null;
+  const channel = {
+    on: (...args: unknown[]) => {
+      if ((args[1] as { event?: string }).event === 'INSERT') handler = args[2] as () => void;
+      return channel;
+    },
+  };
+  configure(channel);
+  return handler!;
+}
+
+describe('LeaderboardRealtime — at most one fetch every 15 seconds', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    subscribeRealtimeChannel.mockClear();
+    refresh.mockClear();
+    setVisibility('visible');
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('a stroke every third second for a minute gives at most five fetches, and the last stroke is fetched', () => {
+    render(<LeaderboardRealtime gameId="g1" />);
+    const stroke = strokeHandler();
+    let lastFetchAt = 0;
+    refresh.mockImplementation(() => {
+      lastFetchAt = Date.now();
+    });
+
+    stroke();
+    vi.advanceTimersByTime(300);
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    let lastStrokeAt = 0;
+    for (let i = 1; i < 20; i++) {
+      vi.advanceTimersByTime(i === 1 ? 2_700 : 3_000);
+      stroke();
+      lastStrokeAt = Date.now();
+    }
+    vi.advanceTimersByTime(60_000);
+
+    expect(refresh.mock.calls.length).toBeLessThanOrEqual(5);
+    expect(lastFetchAt).toBeGreaterThan(lastStrokeAt);
+    refresh.mockReset();
+  });
+
+  it('coming back to the tab does not wait, not even when a stroke lands right after', () => {
+    render(<LeaderboardRealtime gameId="g1" />);
+    const stroke = strokeHandler();
+    stroke();
+    vi.advanceTimersByTime(300);
+    stroke();
+    refresh.mockClear();
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    stroke();
+    vi.advanceTimersByTime(300);
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    // The 15 seconds count from that fetch.
+    stroke();
+    vi.advanceTimersByTime(14_000);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1_000);
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it('fetches once when the page is shown again, never on the first showing', () => {
+    const page = (mode: 'visible' | 'hidden', active = true) => (
+      <Activity mode={mode}>
+        <LeaderboardRealtime gameId="g1" active={active} />
+      </Activity>
+    );
+    const { rerender, unmount } = render(page('visible'));
+    vi.advanceTimersByTime(60_000);
+    expect(refresh).not.toHaveBeenCalled();
+
+    rerender(page('hidden'));
+    rerender(page('visible'));
+    vi.advanceTimersByTime(60_000);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    unmount();
+
+    // A finished round has nothing to catch up on.
+    refresh.mockClear();
+    const finished = render(page('visible', false));
+    finished.rerender(page('hidden', false));
+    finished.rerender(page('visible', false));
+    vi.advanceTimersByTime(60_000);
+    expect(refresh).not.toHaveBeenCalled();
   });
 });

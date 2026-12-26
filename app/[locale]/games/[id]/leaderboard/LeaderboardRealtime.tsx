@@ -1,8 +1,14 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { useOnReturn } from '@/hooks/useOnReturn';
 import { subscribeRealtimeChannel } from '@/lib/sync/realtimeChannel';
+
+/** The first fetch waits this long, so a burst of strokes becomes one fetch. */
+const BURST_MS = 300;
+/** The shortest time between two fetches that strokes ask for. */
+const STROKE_FETCH_GAP_MS = 15_000;
 
 type Props = {
   /**
@@ -42,9 +48,11 @@ function gameIdFromPath(pathname: string): string | null {
  * Abonnerer på `scores`-INSERT og `scores`-UPDATE for spillet. INSERT-en
  * tripper når en ny score registreres; UPDATE-en tripper når en score
  * korrigeres via `upsert_score_if_newer` (#745), slik at en tilskuers tall
- * aldri henger igjen etter en korrigering. Begge ruter gjennom den 300ms-
- * debouncede `scheduleRefresh` så en byge av INSERT-er (helt scorekort)
- * kollapser til én refresh.
+ * aldri henger igjen etter en korrigering. Begge går gjennom `onStroke`: det
+ * første slaget hentes etter 300 ms (en byge blir én henting), og slagene som
+ * kommer etterpå, samles til det er gått 15 sekunder siden forrige henting. En
+ * henting regner ut hele tavla på nytt, så én åpen side skal ikke koste én
+ * henting per slag. Det siste slaget hentes alltid.
  *
  * Følger samme mønster som `PreRoundLeaderboardRealtime`:
  * `subscribeRealtimeChannel` eier token-livssyklusen, resubscribe ved
@@ -54,15 +62,17 @@ function gameIdFromPath(pathname: string): string | null {
  *
  * I tillegg fanges tapte events (#1366): iOS suspenderer WebSocket-en når
  * appen går i bakgrunnen, og events som skjer imens leveres aldri. Både
- * `visibilitychange` (kun ved retur til synlig) og `online` ruter gjennom den
- * samme debouncede `scheduleRefresh`, så én refresh henter inn alt som skjedde
- * mens skjermen var av — uten den ville tavla stått med gamle tall til neste
+ * `visibilitychange` (kun ved retur til synlig) og `online` går gjennom
+ * `catchUp`, som ikke venter de 15 sekundene, så én refresh henter inn alt som
+ * skjedde mens skjermen var av — uten den ville tavla stått med gamle tall til neste
  * event kom, og PWA-en har ingen reload-vei. Det samme skjer når kanalen
  * kobles til igjen etter en feil (`onResubscribed`, #2093): et mobilnett som
- * faller ut uten at nettleseren merker det, fyrer aldri `online`.
+ * faller ut uten at nettleseren merker det, fyrer aldri `online`. Og når siden
+ * vises igjen fra minnet, for eksempel med tilbakeknappen (`useOnReturn`).
  */
 export function LeaderboardRealtime({ gameId, active = true }: Props): null {
   const router = useRouter();
+  const catchUpRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     if (!active) return;
@@ -71,10 +81,20 @@ export function LeaderboardRealtime({ gameId, active = true }: Props): null {
     if (!resolvedGameId) return;
 
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const scheduleRefresh = () => {
+    let nextStrokeFetchAt = 0;
+    const onStroke = () => {
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => router.refresh(), 300);
+      timer = setTimeout(() => {
+        nextStrokeFetchAt = Date.now() + STROKE_FETCH_GAP_MS;
+        router.refresh();
+      }, Math.max(BURST_MS, nextStrokeFetchAt - Date.now()));
     };
+    // Drops the wait first, so a stroke right after cannot postpone this fetch.
+    const catchUp = () => {
+      nextStrokeFetchAt = 0;
+      onStroke();
+    };
+    catchUpRef.current = catchUp;
 
     const unsubscribe = subscribeRealtimeChannel(
       `leaderboard-live:${resolvedGameId}`,
@@ -88,7 +108,7 @@ export function LeaderboardRealtime({ gameId, active = true }: Props): null {
               table: 'scores',
               filter: `game_id=eq.${resolvedGameId}`,
             },
-            scheduleRefresh,
+            onStroke,
           )
           .on(
             'postgres_changes',
@@ -98,28 +118,31 @@ export function LeaderboardRealtime({ gameId, active = true }: Props): null {
               table: 'scores',
               filter: `game_id=eq.${resolvedGameId}`,
             },
-            scheduleRefresh,
+            onStroke,
           ),
       // #2093: events committed while the channel was down are never replayed.
-      { onResubscribed: scheduleRefresh },
+      { onResubscribed: catchUp },
     );
 
     // Catch-up: alt som skjedde mens fanen lå i bakgrunnen (eller nettet var
     // borte) hentes inn med én debouncet refresh når vi er tilbake.
-    const catchUp = () => {
-      if (document.visibilityState !== 'visible') return;
-      scheduleRefresh();
+    const catchUpIfVisible = () => {
+      if (document.visibilityState === 'visible') catchUp();
     };
-    document.addEventListener('visibilitychange', catchUp);
-    window.addEventListener('online', catchUp);
+    document.addEventListener('visibilitychange', catchUpIfVisible);
+    window.addEventListener('online', catchUpIfVisible);
 
     return () => {
       if (timer) clearTimeout(timer);
-      document.removeEventListener('visibilitychange', catchUp);
-      window.removeEventListener('online', catchUp);
+      catchUpRef.current = null;
+      document.removeEventListener('visibilitychange', catchUpIfVisible);
+      window.removeEventListener('online', catchUpIfVisible);
       unsubscribe();
     };
   }, [active, gameId, router]);
+
+  // After the effect above, which sets the ref only while the round is live.
+  useOnReturn(() => catchUpRef.current?.());
 
   return null;
 }

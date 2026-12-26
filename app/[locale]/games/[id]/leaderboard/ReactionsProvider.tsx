@@ -11,6 +11,7 @@ import {
 } from 'react';
 import type { ReactionEmoji } from '@/lib/games/reactions/palette';
 import { applyToggle, type ReactionSummary } from '@/lib/games/reactions/aggregate';
+import { useOnReturn } from '@/hooks/useOnReturn';
 import { subscribeRealtimeChannel } from '@/lib/sync/realtimeChannel';
 import { toggleReaction, getReactionsSummary } from './actions';
 
@@ -118,6 +119,9 @@ export function ReactionsProvider({
       unsubscribe();
     };
   }, [gameId, refetch]);
+
+  // `initial` is read only on the first showing.
+  useOnReturn(() => void refetch());
 
   const getRow = useCallback(
     (targetUserId: string): RowReactionState => summary[targetUserId] ?? EMPTY_ROW,
