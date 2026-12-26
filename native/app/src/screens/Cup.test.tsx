@@ -650,7 +650,7 @@ describe('fra utkast til start (#2752)', () => {
     ['cup_started', 'Cupen er startet. Spillerne får varsel.'],
     ['matches_generated', 'Matchene er opprettet. Se gjennom listen under.'],
     ['links_off', 'Matchene er opprettet. Se gjennom listen under. Noen føringslenker virker ikke lenger. Åpne «Føringslenker» på cupsiden, lag nye og del dem.'],
-    ['round_changed', 'Cupen har allerede en runde. Se gjennom matchene under.'],
+    ['round_changed', 'Runden er endret siden du åpnet oppsettet. Se gjennom matchene under.'],
     ['matches_changed', 'Antallet matcher i cupen er endret. Se gjennom listen under før du lager flere.'],
   ])('kvitteringen %s', async (notice, text) => {
     answer({ ok: true, view: draft({ matches: twoMatches }) });

@@ -494,6 +494,36 @@ describe('lagringen', () => {
     expect(saveCupRound).toHaveBeenCalledTimes(2);
   });
 
+  const GROUPED = EIGHT.map((p) => ({ ...p, groupNumber: 'saet'.includes(p.id) ? 1 : 2 }));
+  it.each([
+    ['flyttet to spillere til en annen gruppe', GROUPED.map((p) => (p.id === 's' ? { ...p, groupNumber: 2 } : p.id === 'o' ? { ...p, groupNumber: 1 } : p))],
+    ['fjernet en spiller', GROUPED.filter((p) => p.id !== 's')],
+    ['byttet laget til en spiller', GROUPED.map((p) => (p.id === 's' ? { ...p, teamNumber: 2 as const, groupNumber: undefined } : p))],
+  ])('en annen har %s: du blir på siden med spillene dine, og neste trykk sender det nye', async (_, theirs) => {
+    const navigation = await ready({ players: GROUPED });
+    answer(view({ players: theirs }));
+    await press('round-save');
+    expect(saveCupRound).not.toHaveBeenCalled();
+    expect(navigation.popTo).not.toHaveBeenCalled();
+    expect(text('round-error')).toHaveTextContent('Noen har endret spillerne eller gruppene. Se gjennom «Hvem mot hvem», og prøv igjen.');
+    await press('round-save');
+    expect(summary(sent())).toHaveLength(6);
+    const seats = sent().setup.groups.map((g) => g.players.map((p) => p.userId));
+    const [first] = theirs.filter((p) => p.id === 's' && p.groupNumber);
+    if (first) expect(seats[1]).toContain('s');
+    else expect(seats[0]).not.toContain('s');
+  });
+
+  it('kom ikke de nye gruppene fram etter en tur innom «Spillere», blir du på siden', async () => {
+    const navigation = await ready({ players: GROUPED });
+    (fetchCupGenerate as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'offline' });
+    await act(async () => mockFocus.run?.());
+    answer(view({ players: GROUPED.map((p) => (p.id === 's' ? { ...p, groupNumber: 2 } : p.id === 'o' ? { ...p, groupNumber: 1 } : p)) }));
+    await press('round-save');
+    expect(navigation.popTo).not.toHaveBeenCalled();
+    expect(text('round-error')).toBeTruthy();
+  });
+
   it('en egen tur innom «Spillere» stopper ikke lagringen', async () => {
     await ready();
     answer(view({ players: FOUR.map((p) => ({ ...p, groupNumber: 1 })) }));
@@ -581,13 +611,10 @@ describe('en runde som er laget før', () => {
 
   const swapped = round();
   swapped.groups = [{ ...swapped.groups[0], team1: ['a', 'o'] }];
-  it.each([
-    ['byttet en spiller på samme kort', { round: swapped }],
-    ['flyttet en spiller til en annen gruppe', { round: round(), players: FOUR.map((p) => (p.id === 's' ? { ...p, groupNumber: 2 } : p)) }],
-  ])('en annen har %s etter at skjermen ble åpnet: ingenting sendes', async (_, theirs) => {
+  it('en annen har byttet en spiller på samme kort etter at skjermen ble åpnet: ingenting sendes', async () => {
     answer(view({ round: round() }));
     const navigation = await renderScreen();
-    answer(view(theirs));
+    answer(view({ round: swapped }));
     await press('round-save');
     expect(saveCupRound).not.toHaveBeenCalled();
     expect(navigation.popTo).toHaveBeenCalledWith('Cup', { cupId: 'cup-1', notice: 'round_changed' });

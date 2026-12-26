@@ -110,7 +110,7 @@ export const ROUND_TEXT = {
   started: 'Runden har startet, så oppsettet kan ikke endres.',
   beside: 'Cupen har også {matches} utenom denne runden. Lagrer du her, kommer runden i tillegg.',
   linksOff: 'Noen føringslenker virker ikke lenger. Åpne «Føringslenker» på cupsiden, lag nye og del dem.',
-  changed: 'Cupen har allerede en runde. Se gjennom matchene under.',
+  changed: 'Runden er endret siden du åpnet oppsettet. Se gjennom matchene under.',
 } as const;
 
 /** Spillene i «Legg til spill», i tegningens rekkefølge. */
@@ -285,6 +285,7 @@ const ROUND_FAILURES: Record<string, string> = {
   round_started: ROUND_TEXT.started,
   not_members:
     'Noen av spillerne har byttet lag, eller er ikke med i cupen eller klubben lenger. Se gjennom gruppene, og prøv igjen.',
+  places_changed: 'Noen har endret spillerne eller gruppene. Se gjennom «Hvem mot hvem», og prøv igjen.',
   offline: SETUP_APP_TEXT.needsNet,
   network: 'Nettet forsvant før vi fikk svar. Prøv igjen, du får ikke to runder av det.',
 };

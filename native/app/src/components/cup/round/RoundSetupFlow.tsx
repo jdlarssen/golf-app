@@ -246,19 +246,21 @@ export function RoundSetupFlow({
     setError(null);
     // Et bytte beholder kortet, så serveren ser det ikke. Derfor leses cupen rett før.
     const now = await fetchCupGenerate(view.id);
-    const changed =
-      now.ok &&
-      (roundKey(now.view.round) !== roundKey(saved) ||
-        ![placesKey(view.players), ...sentPlaces.current].includes(placesKey(now.view.players)));
-    if (now.ok && !changed) {
+    const stop = !now.ok
+      ? now.reason
+      : roundKey(now.view.round) !== roundKey(saved)
+        ? 'round_changed'
+        : [placesKey(view.players), ...sentPlaces.current].includes(placesKey(now.view.players))
+          ? null
+          : 'places_changed';
+    if (stop === null) {
       const seats = groups.flatMap((g, i) => [...g.team1, ...g.team2].map((id) => ({ id, groupNumber: i + 1 })));
       sentPlaces.current.push(placesKey(seats));
     }
-    const result = !now.ok
-      ? { ...now, message: undefined }
-      : changed
-        ? { ok: false as const, reason: 'round_changed', message: undefined }
-        : await saveCupRound(view.id, { setup: toRoundSetup(games, groups), replaces: saved?.cardIds ?? [] });
+    const result =
+      stop === null
+        ? await saveCupRound(view.id, { setup: toRoundSetup(games, groups), replaces: saved?.cardIds ?? [] })
+        : { ok: false as const, reason: stop, message: undefined };
     sending.current = false;
     setBusy(false);
     if (result.ok) {
@@ -271,7 +273,7 @@ export function RoundSetupFlow({
     }
     setError(roundFailureText(result.reason, result.message));
     // Lista eller cupen er en annen enn den skjermen viser.
-    if (result.reason === 'not_members' || result.reason === 'round_started') onReload();
+    if (['not_members', 'places_changed', 'round_started'].includes(result.reason)) onReload();
   };
 
   const total = draftTotals(games).matches * groups.length;
