@@ -208,7 +208,7 @@ describe('the pages of a match that reads another round', () => {
     };
     client.current = buildSupabaseMock([], {}, {
       byTable: {
-        games: [{ data: game, error: null }, { data: { source_game_id: 'host-1', tournaments: { status: cup } }, error: null }, { data: { status: round }, error: null }],
+        games: [{ data: game, error: null }, { data: { source_game_id: 'host-1', tournaments: { status: cup } }, error: null }, { data: { status: round, game_players: [] }, error: null }],
         game_players: [{ data: [], error: null }],
       },
     });
