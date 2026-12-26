@@ -2,6 +2,7 @@
 // sier serveren. Her låses at rammen følger slaget, og at en retting går gjennom køen.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import type { RoundSyncState } from '../../../../lib/sync/roundSyncState';
 import { fetchScoringLinks } from '../data/scoringLinks';
 import { announceStrokeReplaced } from '../data/strokeReplaced';
 import { drainQueue } from '../data/syncWorker';
@@ -27,6 +28,11 @@ jest.mock('../lib/useOnResume', () => ({
   },
 }));
 jest.mock('../lib/useScoreCatchUp', () => ({ useScoreCatchUp: () => ({ seedFailed: false }) }));
+// Køene leses av kroken, som har sin egen test. Brikka og arket er de ekte.
+jest.mock('../lib/useRoundSyncState', () => ({
+  useRoundSyncState: () => ({ state: mockSync, loaded: true, scoredHoles: new Set([11]), reload: jest.fn(async () => {}) }),
+}));
+jest.mock('../lib/useDeviceOnline', () => ({ useDeviceOnline: () => false }));
 jest.mock('../lib/useGameData', () => ({
   useGameBundle: () => ({ bundle: mockBundle, loading: false, refresh: mockRefresh }),
   useLocalScores: () => ({ scores: mockScores, reload: jest.fn(async () => {}), loaded: true }),
@@ -69,6 +75,19 @@ const score = (userId: string, holeNumber: number, strokes: number | null, clien
 let mockBundle: ReturnType<typeof bundle>;
 let mockScores: ReturnType<typeof score>[];
 let mockResume: () => void = () => {};
+const sync = (over: Partial<RoundSyncState> = {}): RoundSyncState => ({
+  pendingScoreCount: 0,
+  pendingTeeShotCount: 0,
+  pendingHoles: [],
+  pendingScoreHoles: [],
+  settled: false,
+  lastErrorIsNetwork: false,
+  quarantinedHoles: [],
+  quarantineLockedHoles: [],
+  quarantineLockedOnly: false,
+  ...over,
+});
+let mockSync = sync();
 const mockRefresh = jest.fn(async () => {});
 
 const card = () => (
@@ -93,6 +112,7 @@ const answerMarks = (...strokes: [userId: string, hole: number, clientUpdatedAt:
 beforeEach(() => {
   jest.clearAllMocks();
   mockBundle = bundle();
+  mockSync = sync();
   // Serveren og telefonen skriver samme øyeblikk på hver sin måte.
   mockScores = [
     score('tuva', 11, 5, '2026-06-01T10:00:00.000Z'),
@@ -225,6 +245,23 @@ describe('CupGroupCard', () => {
     expect(mockRefresh).not.toHaveBeenCalled();
     await act(async () => announceStrokeReplaced('g1'));
     expect(mockRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  // R14: samme brikke, tekst og ark som på hullsiden.
+  it('venter et slag på nett, sier kortet det, og et trykk åpner arket', async () => {
+    mockSync = sync({ pendingScoreCount: 1, pendingHoles: [11], pendingScoreHoles: [11], settled: true, lastErrorIsNetwork: true });
+    await renderCard();
+    expect(screen.getByTestId('sync-chip')).toHaveTextContent('1 slag på telefonen');
+    await fireEvent.press(screen.getByTestId('sync-chip'));
+    expect(screen.getByTestId('sync-sheet-body')).toHaveTextContent(/Slaget fra hull 11 er lagret på telefonen og sendes av seg selv/);
+  });
+
+  it('er alt sendt, eller er slaget nettopp tastet, står brikka ikke', async () => {
+    const view = await renderCard();
+    expect(screen.queryByTestId('sync-chip')).toBeNull();
+    mockSync = sync({ pendingScoreCount: 1, pendingHoles: [11], pendingScoreHoles: [11] });
+    await view.rerender(card());
+    expect(screen.queryByTestId('sync-chip')).toBeNull();
   });
 
   it('et levert kort er låst, de andre ikke', async () => {
