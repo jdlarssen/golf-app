@@ -4,7 +4,7 @@
  * revieweren ser kjernen i appen uten å sette opp noe selv.
  *
  *   REVIEW_ACCOUNT_EMAIL=… REVIEW_ACCOUNT_PASSWORD=… \
- *     node scripts/provision-review-account.mjs [--env staging|prod] [--store apple|google] [--rotate-password]
+ *     node scripts/provision-review-account.mjs [--env staging|prod] [--store apple|google] [--rotate-password] [--vis]
  *
  * Default er staging. `--env prod` må skrives eksplisitt, og skriptet printer
  * hvilken Supabase-URL det skriver til FØR første skriv.
@@ -28,6 +28,8 @@
  * vilkårs-svar og lager vennskapet på nytt, så neste reviewer møter
  * vilkårsspørsmålet og kan blokkere ham.
  *
+ * #3041: sletter også det kontoen har laget selv, og stopper før første skriv hvis andre
+ * er med (review-account-cleanup.mjs). `--vis` viser lista og endrer ingenting.
  * Kontoen og passordet ligger ALDRI i repoet: begge leses fra prosess-env, og
  * passordet skrives aldri til logg. Se docs/native/app-store-review-konto.md.
  *
@@ -49,6 +51,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
+import { cleanupLines, deleteOwned, loadCleanup, ok, turnOffRareShots } from './review-account-cleanup.mjs';
 
 const PROD_ENV = '.env.local';
 const STAGING_ENV = '.env.staging.local';
@@ -273,16 +276,6 @@ function client(env, label) {
   return createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-}
-
-/** Kaster på enhver PostgREST-feil, så en halv provisjonering aldri ser ut som suksess. */
-function ok(label, { data, error }) {
-  if (error) {
-    throw new Error(
-      `${label}: ${error.message}${error.details ? ` — ${error.details}` : ''}`,
-    );
-  }
-  return data ?? [];
 }
 
 /**
@@ -614,6 +607,7 @@ async function main() {
   let target = 'staging';
   let storeName = 'apple';
   let rotatePassword = false;
+  let showOnly = false;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--env') {
       target = args[i + 1];
@@ -627,9 +621,11 @@ async function main() {
       storeName = args[i].slice('--store='.length);
     } else if (args[i] === '--rotate-password') {
       rotatePassword = true;
+    } else if (args[i] === '--vis') {
+      showOnly = true;
     } else {
       throw new Error(
-        `Ukjent argument: ${args[i]} (bruk --env staging|prod, --store apple|google og eventuelt --rotate-password)`,
+        `Ukjent argument: ${args[i]} (bruk --env staging|prod, --store apple|google og eventuelt --rotate-password eller --vis)`,
       );
     }
   }
@@ -643,13 +639,13 @@ async function main() {
 
   const email = (process.env[store.emailVar] ?? '').trim().toLowerCase();
   const password = process.env[store.passwordVar] ?? '';
-  if (!email || !password) {
+  if (!email || (!password && !showOnly)) {
     throw new Error(
       `${store.emailVar} og ${store.passwordVar} må settes i miljøet.\n` +
         `  ${store.emailVar}=… ${store.passwordVar}=… node scripts/provision-review-account.mjs --store ${storeName}`,
     );
   }
-  assertStrongPassword(password, store.passwordVar);
+  if (!showOnly) assertStrongPassword(password, store.passwordVar);
   // To butikker, to kontoer: samme adresse ville rotert den andre butikkens
   // passord og slått sammen to vurderinger som kan gå samtidig.
   const otherStore = storeName === 'apple' ? STORES.google : STORES.apple;
@@ -680,7 +676,7 @@ async function main() {
 
   console.log(`Miljø:        ${target}  (${envFile})`);
   console.log(`Butikk:       ${storeName}  (demo-rundene «${store.demoGameName}» og «${store.scrambleGameName}», ligaen «${store.leagueName}»)`);
-  console.log(`Skriver til:  ${env.NEXT_PUBLIC_SUPABASE_URL}`);
+  console.log(`${showOnly ? 'Leser fra:   ' : 'Skriver til: '} ${env.NEXT_PUBLIC_SUPABASE_URL}`);
   console.log(`Konto:        ${maskEmail(email)}`);
 
   // Arrangøren løses FØR første skriv — mangler den, skal ingenting være
@@ -688,13 +684,26 @@ async function main() {
   const organizer = await resolveOrganizer(db, store);
   const organizerLabel = `${organizer.name ?? '(uten navn)'} <${maskEmail(organizer.email)}>`;
   console.log(`Arrangør:     ${organizerLabel}  [${organizer.source}]`);
-  if (target === 'prod') {
+  if (target === 'prod' && !showOnly) {
     console.log('⚠️  PRODUKSJON — dette skriver til den ekte databasen.');
   }
   console.log('');
 
-  // ------------------------------------------------------- 1. auth-brukeren
+  // ------- 0. det kontrolløren har laget selv (#3041), lest før første skriv
   let reviewUserId = await findAuthUserId(db, email);
+  const cleanup = reviewUserId
+    ? await loadCleanup(db, {
+        reviewUserId,
+        demoPlayerId: await findAuthUserId(db, store.demoPlayerEmail),
+        organizerId: organizer.id,
+        demoNames: [store.demoGameName, store.scrambleGameName, store.leagueName],
+      })
+    : null;
+  for (const line of cleanup ? cleanupLines(cleanup) : ['Kontoen finnes ikke ennå.']) console.log(`0. ${line}`);
+  if (showOnly) return;
+  if (cleanup?.plan.stops.length) throw new Error('Stoppet før noe ble skrevet. Rydd radene over for hånd.');
+
+  // ------------------------------------------------------- 1. auth-brukeren
   let created = false;
   if (reviewUserId) {
     const { error } = await db.auth.admin.updateUserById(
@@ -785,6 +794,9 @@ async function main() {
   const demoPlayerId = await ensureDemoPlayer(db, store);
   const friendship = await ensureFriendship(db, reviewUserId, demoPlayerId);
   console.log(`2e. Demo-spilleren ${DEMO_PLAYER.name} er klar; vennskapet ${friendship}.`);
+  await turnOffRareShots(db, [reviewUserId, demoPlayerId]);
+  if (cleanup) await deleteOwned(db, cleanup.plan, reviewUserId);
+  console.log('2f. «Del sjeldne slag med alle» er av, og det kontrolløren laget selv, er slettet.');
 
   // ----------------------------------------------------------- 3–5. rundene
   // Hver butikk får to runder (#2561): stableford og scramble. Hver runde har
