@@ -62,6 +62,10 @@ export async function deleteCupCore(caller: SupabaseClient<Database>, id: string
     await archiveNotificationsAbout('game_id', gone);
   }
 
+  // The board of a game that stays sends a group's scorecard to the cup's page.
+  const { data: staying, error: stayingError } = await getAdminClient().from('games').select('id').eq('tournament_id', id);
+  if (stayingError) console.error('[cup] deleteTournament staying games failed', { id, error: stayingError });
+
   // FK på games.tournament_id er ON DELETE SET NULL — de GJENVÆRENDE matchene
   // (reell spilling, eller status='finished') blir frittstående spill, ikke
   // slettet. Aldri-spilte matcher er allerede fjernet av batchen over.
@@ -72,6 +76,7 @@ export async function deleteCupCore(caller: SupabaseClient<Database>, id: string
     return { ok: false, error: 'delete_failed' };
   }
 
+  (staying ?? []).forEach((game) => expireGameCache(game.id));
   await archiveNotificationsAbout('tournament_id', [id]);
   return { ok: true, name: cup.name };
 }
