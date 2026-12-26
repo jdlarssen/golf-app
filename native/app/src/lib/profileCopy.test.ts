@@ -115,6 +115,8 @@ describe('PROFILE_TEXT', () => {
     ['hcpStaleShort', PROFILE_TEXT.hcpStaleShort, web.hcpStaleShort],
     ['logout', PROFILE_TEXT.logout, web.logoutButton],
     ['logoutPending', PROFILE_TEXT.logoutPending, web.logoutPending],
+    ['logoutAnyway', PROFILE_TEXT.unsentStrokesConfirm, web.logoutAnyway],
+    ['logoutCancel', PROFILE_TEXT.unsentStrokesCancel, web.logoutCancel],
     ['deleteRow', PROFILE_TEXT.deleteRow, web.deleteRow],
     ['updatedBanner', PROFILE_TEXT.updatedBanner, web.updatedBanner],
     // Skjemaet: samme felt, samme ord, to flater.
@@ -373,6 +375,10 @@ describe('unsentStrokesWarning', () => {
       '3 slag er ikke sendt ennå. Logger du ut nå, blir de liggende på telefonen til du logger inn igjen, med mindre noen andre logger inn før deg.',
     );
     expect(unsentStrokesWarning(1)).not.toBe(unsentStrokesWarning(3));
+  });
+
+  it.each([1, 3])('er webbens setning for %s slag', (count) => {
+    expect(web.logoutUnsent).toContain(`{${unsentStrokesWarning(count).replace(String(count), '#')}}`);
   });
 
   it('lover ikke at slagene blir sendt', () => {

@@ -578,6 +578,8 @@
       "confirmParagraph": "You are about to permanently delete <strong>{displayName}</strong>. This action cannot be undone.",
       "deleteButton": "Delete my account permanently",
       "deletePending": "Deleting …",
+      "unsent": "{count, plural, one {# stroke has not been sent and will be lost if you delete now.} other {# strokes have not been sent and will be lost if you delete now.}}",
+      "deleteAnyway": "Delete anyway",
       "cancelButton": "Cancel",
       "errors": {
         "active_games": "You're still organising something that hasn't finished. Finish it, and you can delete your account.",

@@ -1,6 +1,8 @@
 'use client';
 
-import { useRef, useTransition } from 'react';
+import { useRef, useState, useTransition } from 'react';
+import { useTranslations } from 'next-intl';
+import { Banner } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
 import { useRouter } from '@/i18n/navigation';
 import { deleteOwnAccount } from '@/app/[locale]/profile/slett-konto/actions';
@@ -11,7 +13,8 @@ import { deleteOwnAccount } from '@/app/[locale]/profile/slett-konto/actions';
  * base.
  *
  * Order is the rule, mirroring the app (`native/app/src/data/account.ts`):
- *  1. best-effort drain of offline strokes (bounded, never blocks),
+ *  1. best-effort drain of offline strokes (bounded, never blocks). If some are
+ *     left, the form says how many are lost, and the next tap deletes,
  *  2. the server delete,
  *  3. ONLY when the action returned `{ ok: true }`: wipe the local base and
  *     the owner stamp, then go to login.
@@ -40,6 +43,8 @@ export function DeleteAccountForm({
   pendingLabel: string;
 }) {
   const router = useRouter();
+  const t = useTranslations('profile.deleteAccount');
+  const [unsent, setUnsent] = useState(0);
   const [isPending, startTransition] = useTransition();
   // A ref, not `isPending`: a second tap can land before the re-render.
   const submitting = useRef(false);
@@ -54,7 +59,12 @@ export function DeleteAccountForm({
           let cleanup: typeof import('@/lib/sync/localDataCleanup') | null = null;
           try {
             cleanup = await import('@/lib/sync/localDataCleanup');
-            await cleanup.drainBeforeDeletionBrowser();
+            const left = unsent > 0 ? 0 : await cleanup.unsentAfterDrainBrowser();
+            if (left > 0) {
+              setUnsent(left);
+              submitting.current = false;
+              return;
+            }
           } catch (error) {
             console.error('[DeleteAccountForm] drain before deletion failed', error);
           }
@@ -62,10 +72,12 @@ export function DeleteAccountForm({
           try {
             result = await deleteOwnAccount();
           } catch (error) {
+            setUnsent(0);
             submitting.current = false;
             throw error;
           }
           if (result?.ok !== true) {
+            setUnsent(0);
             submitting.current = false;
             return;
           }
@@ -81,6 +93,11 @@ export function DeleteAccountForm({
         });
       }}
     >
+      {unsent > 0 && (
+        <div className="mb-3">
+          <Banner tone="warning">{t('unsent', { count: unsent })}</Banner>
+        </div>
+      )}
       <Button
         type="submit"
         data-testid="delete-account-submit"
@@ -89,7 +106,7 @@ export function DeleteAccountForm({
         pending={isPending}
         pendingLabel={pendingLabel}
       >
-        {label}
+        {unsent > 0 ? t('deleteAnyway') : label}
       </Button>
     </form>
   );

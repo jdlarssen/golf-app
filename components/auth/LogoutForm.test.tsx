@@ -5,10 +5,10 @@ import messages from '@/messages/no.json';
 
 /** Type C: «Logg ut» never leaves strokes behind without saying so. The count itself is tested in `lib/sync/localDataCleanup.test.ts`. */
 
-const unsentAtLogoutBrowser = vi.fn<() => Promise<number>>();
+const unsentAfterDrainBrowser = vi.fn<() => Promise<number>>();
 const prepareLogoutBrowser = vi.fn(async () => 'kept' as const);
 vi.mock('@/lib/sync/localDataCleanup', () => ({
-  unsentAtLogoutBrowser: () => unsentAtLogoutBrowser(),
+  unsentAfterDrainBrowser: () => unsentAfterDrainBrowser(),
   prepareLogoutBrowser: () => prepareLogoutBrowser(),
 }));
 vi.mock('@/lib/pwa/push', () => ({ disablePush: vi.fn() }));
@@ -31,7 +31,7 @@ beforeEach(() => {
 
 describe('LogoutForm', () => {
   it('two strokes are left: says so, and logs out only when the player says yes', async () => {
-    unsentAtLogoutBrowser.mockResolvedValue(2);
+    unsentAfterDrainBrowser.mockResolvedValue(2);
     await press('Logg ut');
     expect(await screen.findByRole('status')).toHaveTextContent(
       '2 slag er ikke sendt ennå. Logger du ut nå, blir de liggende på telefonen til du logger inn igjen, med mindre noen andre logger inn før deg.',
@@ -46,7 +46,7 @@ describe('LogoutForm', () => {
   });
 
   it('«Avbryt» takes the question away, and the next tap counts again', async () => {
-    unsentAtLogoutBrowser.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+    unsentAfterDrainBrowser.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
     await press('Logg ut');
     expect(await screen.findByRole('status')).toHaveTextContent('1 slag er ikke sendt ennå. Logger du ut nå, blir det liggende');
     await press('Avbryt');
@@ -56,7 +56,7 @@ describe('LogoutForm', () => {
   });
 
   it('storage that does not answer never stops a logout', async () => {
-    unsentAtLogoutBrowser.mockRejectedValue(new Error('storage'));
+    unsentAfterDrainBrowser.mockRejectedValue(new Error('storage'));
     await press('Logg ut');
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
   });

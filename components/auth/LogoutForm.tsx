@@ -54,7 +54,7 @@ export function LogoutForm({
               import('@/app/[locale]/profile/apnsActions'),
             ]);
             if (unsent === 0) {
-              const left = await cleanup.unsentAtLogoutBrowser();
+              const left = await cleanup.unsentAfterDrainBrowser();
               if (left > 0) {
                 setUnsent(left);
                 setCleaning(false);
