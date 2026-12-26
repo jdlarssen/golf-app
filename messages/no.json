@@ -4727,6 +4727,7 @@
         "match_left_behind": "Runden startet uten denne matchen. Du kan starte den her med «Start runden nå».",
         "match_left_behind_blocked": "Runden startet uten denne matchen. Den kan ikke startes før det som står over, er ordnet.",
         "match_round_decided": "Runden denne matchen hører til, ble avgjort da noen trakk seg. Start matchen her med «Start runden nå».",
+        "match_round_decided_blocked": "Runden denne matchen hører til, ble avgjort da noen trakk seg. Matchen kan ikke startes før det som står over, er ordnet.",
         "bundle_host_locked": "Andre matcher i cupen bruker slagene fra denne runden. Derfor kan du ikke endre tid, bane, tee eller spillere bare her. Før cupen starter, endrer du tid, bane og tee i cupoppsettet. Når cupen er i gang, kan du sette starttiden til runden, og alle matchene følger med.",
         "card_time_in_setup": "Cupen har ikke startet ennå. Starttiden til runden endrer du i cupoppsettet.",
         "finished_cup_time": "Cupen er ferdig, så starttiden til runden kan ikke endres.",
