@@ -23,7 +23,7 @@
 # as a local port. Ports in ip_local_reserved_ports are never handed out that
 # way but can still be bound explicitly. The reserve step prints the range and
 # the reservation so the hypothesis can be checked in every run; the
-# port-diagnostics step prints who holds the ports if the signature returns.
+# start step prints who holds the ports before it tries again.
 name: Local Supabase
 description: Starts a local Supabase and applies every migration as postgres.
 
@@ -71,6 +71,7 @@ runs:
         # One more try: a slow image registry must not red a required check.
         start || {
           echo "::warning::supabase start failed, trying once more"
+          sudo ss -tanpo '( sport >= :54320 and sport <= :54329 )' || true
           supabase stop --no-backup || true
           start
         }

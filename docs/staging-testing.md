@@ -2,7 +2,7 @@
 
 > Flyttet ordrett fra CLAUDE.md (#2100). Leses før en staging-klikkrunde og før du tester noe som skriver data (`docs/agent-discipline/bindings.md` §T5/§T7).
 
-**Tørny er i ekte bruk i prod (fra 2026-06-20). Test ALDRI ved å skrive til prod.** All testing — automatisk og manuell klikk-gjennom — skjer mot `torny-staging` (Supabase-ref `snwmueecmfqqdurxedxv`). Den gamle «production-only testing»-konvensjonen er opphevet.
+**Tørny er i ekte bruk i prod (fra 2026-06-20). Test ALDRI ved å skrive til prod.** All testing som trenger en delt base, skjer mot `torny-staging` (Supabase-ref `snwmueecmfqqdurxedxv`). Testene i CI starter sin egen lokale base. Den gamle «production-only testing»-konvensjonen er opphevet.
 
 **Bruker-synlige fikser MÅ verifiseres på staging før merge** (erstatter den manuelle prod-QA-en). De automatiske portene — `tsc` + `lint` + `vitest` (pre-push + CI) pluss e2e-`@gate`-en i CI — fanger type-/skjema-drift, testet logikk og de tre kjerne-flytene (slag→lever→godkjenn, cup-smoke, liga-smoke), men IKKE at den spesifikke fiksen oppfører seg riktig ende-til-ende. Den siste milen er en staging-klikkrunde av den berørte flyten.
 

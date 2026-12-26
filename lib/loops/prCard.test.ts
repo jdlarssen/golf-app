@@ -282,7 +282,8 @@ describe('lockstep mot .github/workflows', () => {
     });
 
     it('names secrets in one step, which runs on the manual staging run only', () => {
-      const naming = steps.filter((step) => step.includes('secrets.'));
+      const naming = steps.filter((step) => /\$\{\{[^}]*\bsecrets\b/.test(step));
+      expect(workflow('ci.yml').match(/\$\{\{[^}]*\bsecrets\b/g)).toHaveLength(5);
       expect(naming).toHaveLength(1);
       expect(naming[0]).toContain('- name: Point at staging (manual only)');
       expect(naming[0]).toContain("\n        if: inputs.target == 'staging'\n");

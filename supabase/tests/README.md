@@ -8,7 +8,8 @@ våre. De kjører mot en **ekte lokal Postgres** med alle migrasjonene i
 
 > **Status:** Mappa har én pgTAP-suite per regel (72 filer per 2026-11-21). CI kjører
 > alle sammen i `.github/workflows/migrations-gate.yml` på hver PR som rører
-> `supabase/migrations/`, `supabase/tests/` eller `supabase/config.toml`. Det er den
+> `supabase/migrations/`, `supabase/tests/`, `supabase/config.toml` eller
+> `.github/actions/local-supabase/`. Det er den
 > eneste automatiske porten for disse testene.
 >
 > Lokalt krever riggen Docker + Supabase CLI. Bruk veien under «Slik kjører du» — den er
