@@ -3,6 +3,7 @@
 // eller om oppsettet er kjent.
 import { miniCupHoleLine, miniCupSeatLine, type MiniCupHoleLine, type MiniCupTextOptions } from '../../../../lib/leaderboard/miniCupText';
 import { miniCupStrokesOnHole, type MiniCupResult } from '../../../../lib/scoring/modes/miniCup';
+import { canEnterStrokes } from '../../../../lib/games/miniCup';
 import type { LocalScore } from '../data/db';
 import type { GameBundle } from '../data/gameBundle';
 import { shortNameLookup } from './leaderboardModel';
@@ -14,12 +15,19 @@ export function miniCupTextOptions(bundle: Pick<GameBundle, 'players'>): MiniCup
   return { t: miniCupT, nameOf: shortNameLookup(bundle.players) };
 }
 
-/** Teksten for et oppsett appen ikke kjenner. Slagene kan føres som før. */
-export const UNKNOWN_SETUP_LINE: MiniCupHoleLine = {
-  title: miniCupT('unknownSetup'),
-  sub: miniCupT('unknownSetupBody'),
-  side: null,
-};
+/**
+ * Teksten for et oppsett appen ikke kjenner. Slagene kan føres som før, men det
+ * sies bare til en som fortsatt kan føre dem.
+ */
+export function unknownSetupLine(bundle: GameBundle, userId: string | null): MiniCupHoleLine {
+  const me = bundle.players.find((p) => p.userId === userId);
+  const card = me && { submitted_at: me.submittedAt, withdrawn_at: me.withdrawnAt };
+  return {
+    title: miniCupT('unknownSetup'),
+    sub: canEnterStrokes(bundle.game.status, card) ? miniCupT('unknownSetupBody') : null,
+    side: null,
+  };
+}
 
 /** Matchene i spillet. `null` når det ikke er en minicup, og når den ikke kan regnes. */
 export function miniCupResultFor(
@@ -52,7 +60,7 @@ export function miniCupHoleFor(
   const result = miniCupResultFor(bundle, scores);
   if (result === null) {
     return {
-      line: hasUnknownSetup(bundle.game) ? UNKNOWN_SETUP_LINE : null,
+      line: hasUnknownSetup(bundle.game) ? unknownSetupLine(bundle, userId) : null,
       seatLine: () => null,
       strokes: () => null,
     };

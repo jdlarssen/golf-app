@@ -43,6 +43,7 @@ export function ResultHero({
   const team = variant === 'team';
   const ink = team ? colors.onStrongWarm : colors.onStrong;
   const soft = withAlpha(ink, team ? 0.8 : 0.85);
+  const kickerColor = team ? soft : variant === 'cup' ? ACCENT_ON_STRONG : colors.accent;
   return (
     <View
       style={[
@@ -58,7 +59,7 @@ export function ResultHero({
           maxFontSizeMultiplier={RESULT_TEXT_CAP}
           numberOfLines={1}
           ellipsizeMode="tail"
-          style={[styles.kicker, { color: team ? soft : colors.accent }]}
+          style={[styles.kicker, { color: kickerColor }]}
           testID="result-hero-kicker"
         >
           {kicker}

@@ -11,6 +11,7 @@ import {
   miniCupHomeLine,
   miniCupResultSections,
   miniCupSeatLine,
+  spokenText,
   type MiniCupT,
 } from './miniCupText';
 
@@ -114,10 +115,26 @@ describe('miniCupHoleLine — the semifinal', () => {
     });
   });
 
+  it('stops promising the final once it is decided', () => {
+    // Tuva loses the final 3&2 on hole 16; Aksel loses the bronze final the same way.
+    const over = round({ lost: { ...SEMIFINALS, t: [2, 10, 11, 12], a: [3, 6, 10, 11, 12] }, through: 16 });
+    expect(hole(over, 's', 8)).toEqual({ title: 'Du vant semifinalen', sub: '2&1 mot Aksel på hull 8', side: null });
+    expect(hole(over, 'a', 8)).toEqual({ title: 'Du tapte semifinalen', sub: 'Selma vant 2&1 på hull 8', side: null });
+    expect(hole(over, 't', 8)).toEqual({
+      title: 'Du vant semifinalen',
+      sub: 'Du og Even endte likt. Du vant et hull sist.',
+      side: null,
+    });
+    // The final is decided, the bronze final is not: Aksel still plays it.
+    const bronzeOpen = round({ lost: { ...SEMIFINALS, t: [2, 10, 11, 12] }, through: 16 });
+    expect(hole(bronzeOpen, 's', 8)?.title).toBe('Du vant semifinalen');
+    expect(hole(bronzeOpen, 'a', 8)?.title).toBe('Du spiller bronsefinale');
+  });
+
   it('has a sentence for every way to break a level match', () => {
     const level = (opts: Parameters<typeof round>[0]) => {
       const result = round({ through: 9, ...opts });
-      return [hole(result, 't', 9)?.sub, miniCupBoard(result, text).sections[0].rows[1].why];
+      return [hole(result, 't', 9)?.sub, miniCupBoard(result, { ...text, anyStrokes: true }).sections[0].rows[1].why];
     };
     // Tuva gives a hole away by one stroke, Even by two.
     expect(level({ lost: { t: [2], e: [5, 5] }, tie: 'fewest_strokes' })).toEqual([
@@ -261,7 +278,7 @@ const rows = (sections: ReturnType<typeof miniCupResultSections>) =>
 
 describe('miniCupBoard', () => {
   it('has the finals on top when they are under way', () => {
-    const board = miniCupBoard(round({ lost: { ...SEMIFINALS, a: [3, 6, 11, 12] }, through: 13 }), text);
+    const board = miniCupBoard(round({ lost: { ...SEMIFINALS, a: [3, 6, 11, 12] }, through: 13 }), { ...text, anyStrokes: true });
     expect(board.after).toBe('Etter hull 13');
     expect(rows(board.sections)).toEqual([
       { title: 'Finale · hull 10–18', note: null, rows: [['Selma–Tuva', 'Likt', 'Etter hull 13']] },
@@ -278,7 +295,7 @@ describe('miniCupBoard', () => {
   });
 
   it('has the semifinals on top before the finals, and says when the finals are set up', () => {
-    const board = miniCupBoard(round({ lost: { a: [3] }, through: 4 }), text);
+    const board = miniCupBoard(round({ lost: { a: [3] }, through: 4 }), { ...text, anyStrokes: true });
     expect(board.after).toBe('Etter hull 4');
     expect(rows(board.sections)).toEqual([
       {
@@ -294,23 +311,27 @@ describe('miniCupBoard', () => {
   });
 
   it('keeps the semifinals on top until a final has started', () => {
-    const board = miniCupBoard(round({ lost: SEMIFINALS, through: 9 }), text);
+    const board = miniCupBoard(round({ lost: SEMIFINALS, through: 9 }), { ...text, anyStrokes: true });
     expect(board.sections.map((s) => s.id)).toEqual(['semifinals', 'final', 'bronze']);
     expect(rows(board.sections)[1].rows).toEqual([['Selma–Tuva', null, 'Starter på hull 10']]);
   });
 
   it('says when no hole is played', () => {
-    const board = miniCupBoard(round({ through: 0 }), text);
+    const board = miniCupBoard(round({ through: 0 }), { ...text, anyStrokes: false });
     expect(board.after).toBe('Ingen hull er spilt ennå');
     expect(rows(board.sections)[0].rows[0]).toEqual(['Selma–Aksel', null, 'Starter på hull 1']);
   });
 
+  it('does not say so when the group started on the back nine', () => {
+    expect(miniCupBoard(round({ through: 0 }), { ...text, anyStrokes: true }).after).toBeNull();
+  });
+
   it('counts only holes all four have played', () => {
-    expect(miniCupBoard(round({ through: 13, skip: [['e', 13]] }), text).after).toBe('Etter hull 12');
+    expect(miniCupBoard(round({ through: 13, skip: [['e', 13]] }), { ...text, anyStrokes: true }).after).toBe('Etter hull 12');
   });
 
   it('reads the row out with the winner', () => {
-    const board = miniCupBoard(round({ lost: SEMIFINALS }), text);
+    const board = miniCupBoard(round({ lost: SEMIFINALS }), { ...text, anyStrokes: true });
     expect(board.sections.at(-1)?.rows.map((r) => r.label)).toEqual([
       'Selma mot Aksel. 2&1. Selma vant',
       'Tuva mot Even. Likt. Tuva gikk videre på sist vunnet hull, hull 8',
@@ -360,5 +381,25 @@ describe('miniCupResultSections', () => {
     ]);
     const open = round({ lost: SEMIFINALS, through: 15 });
     expect(rows(miniCupResultSections(open, text))[0].rows[0]).toEqual(['Selma–Tuva', 'Likt', 'Finale. Ikke avgjort']);
+  });
+
+  it('says why there are no finals when a semifinal was never decided', () => {
+    const finals = (result: MiniCupResult) => rows(miniCupResultSections(result, text))[0];
+    expect(finals(round({ lost: SEMIFINALS, through: 8 }))).toEqual({
+      title: 'Finaler · hull 10–18',
+      note: 'Finalene ble ikke satt opp. En semifinale ble ikke avgjort.',
+      rows: [],
+    });
+    expect(finals(round({ through: 3 }))).toMatchObject({
+      note: 'Finalene ble ikke satt opp. Semifinalene ble ikke avgjort.',
+      rows: [],
+    });
+  });
+});
+
+describe('spokenText', () => {
+  it('has a comma where the screen has a middle dot', () => {
+    expect(spokenText('Møter deg · får 1 slag')).toBe('Møter deg, får 1 slag');
+    expect(spokenText('Finaler · hull 10–18')).toBe('Finaler, hull 10–18');
   });
 });
