@@ -292,6 +292,8 @@ function WinnerCountRow({
             value={String(n)}
             checked={value === n}
             onChange={() => onChange(n)}
+            // #3198: a press on the 1 the form set makes it the organiser's own.
+            onClick={() => onChange(n)}
             disabled={disabled}
           >
             {n}
