@@ -68,6 +68,7 @@ export async function OrganiserGameView({
   openInApp?: ReactNode;
 }) {
   const t = await getTranslations('game.home');
+  const tErrors = await getTranslations('admin.game.errors');
   const tCeremony = await getTranslations('ceremony');
   const gameName = localizeGameName(game.name, game.courses?.name ?? null, locale);
   // The board door decides when the organiser gets the link: once the round
@@ -170,9 +171,9 @@ export async function OrganiserGameView({
           {/* Self-gates on status: draft and scheduled get edit/delete,
               scheduled and active «Styr spillere», scheduled the start. */}
           {startBlockNotice}
-          {game.status === 'scheduled' && doors.cupFinished && (
-            <Banner tone="warning" testId="cup-finished-banner">
-              {t('startBlockedCupFinished')}
+          {game.status === 'scheduled' && doors.closed && (
+            <Banner tone="warning" testId="start-closed-banner">
+              {doors.closed === 'cup_finished' ? t('startBlockedCupFinished') : tErrors(doors.closed)}
             </Banner>
           )}
           <CreatorControls gameId={id} status={game.status} hasTeeOff={game.scheduled_tee_off_at != null} game={game} doors={doors} />
