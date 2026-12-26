@@ -127,7 +127,8 @@ describe('removePlayerFromGame', () => {
 
     const url = await runRemove();
 
-    expect(url).toBe(`/admin/games/${GAME_ID}?status=player_removed`);
+    // The players page the admin stood on, where the receipt is shown (#3174).
+    expect(url).toBe(`/games/${GAME_ID}/spillere?status=player_removed`);
     expect(deleteCalls()).toHaveLength(1);
   });
 
@@ -142,7 +143,7 @@ describe('removePlayerFromGame', () => {
     isAdmin = true;
     bundle(links, matches, { team_number: team });
 
-    expect(await runRemove()).toBe(`/admin/games/${GAME_ID}?error=cup_roster_locked`);
+    expect(await runRemove()).toBe(`/games/${GAME_ID}/spillere?error=cup_roster_locked`);
     expect(deleteCalls()).toHaveLength(0);
     expect(serverMock.__fromCalls.find((c) => c.method === 'select')?.args[0]).toMatch(/is_round_card.*source_game_id/);
   });
@@ -156,7 +157,7 @@ describe('removePlayerFromGame', () => {
     isAdmin = admin;
     bundle(links, matches, { team_number: null }, [{ user_id: 'somebody-else' }], [{ user_id: PLAYER_ID }]);
 
-    expect(await runRemove()).toBe(`${admin ? '/admin/games/' + GAME_ID : '/games/' + GAME_ID + '/spillere'}?status=player_removed`);
+    expect(await runRemove()).toBe(`/games/${GAME_ID}/spillere?status=player_removed`);
     // RLS lets no organiser delete a cup row (0178), and would match 0 rows.
     expect([deleteCalls(adminMock!), deleteCalls()].map((c) => c.length)).toEqual(admin ? [0, 1] : [1, 0]);
   });
