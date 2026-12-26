@@ -86,9 +86,14 @@ jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }
 // #2297: profilen bak handicapkortet. Uten et svar (standard) står kortet ikke,
 // som før profilen ble lest her.
 const mockFetchOwnProfile = jest.fn((..._args: unknown[]): Promise<unknown> => Promise.reject(new Error('ingen profil')));
+// Lesingen før lagring gir samme rad som skjermen, til en test sier noe annet.
+const mockReadBeforeSave = jest.fn(
+  async (...args: unknown[]): Promise<unknown> => ({ ok: true, profile: await mockFetchOwnProfile(...args) }),
+);
 const mockSaveHandicap = jest.fn((..._args: unknown[]): Promise<unknown> => Promise.resolve({ ok: true }));
 jest.mock('../data/profile', () => ({
   fetchOwnProfile: (...args: unknown[]) => mockFetchOwnProfile(...args),
+  readBeforeSave: (...args: unknown[]) => mockReadBeforeSave(...args),
   saveHandicap: (...args: unknown[]) => mockSaveHandicap(...args),
 }));
 jest.mock('@react-navigation/native', () => ({
@@ -1852,7 +1857,7 @@ describe('GameHome — handicapkortet før runden (#2297)', () => {
     setBundle('scheduled');
     await renderHome();
     await screen.findByTestId('hcp-card');
-    mockFetchOwnProfile.mockRejectedValueOnce(new Error('nett'));
+    mockReadBeforeSave.mockResolvedValueOnce({ ok: false, reason: 'offline' });
     await fireEvent.press(screen.getByTestId('hcp-card-confirm'));
     await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
     expect(mockSaveHandicap).not.toHaveBeenCalled();
@@ -1890,6 +1895,16 @@ describe('GameHome — handicapkortet før runden (#2297)', () => {
       expect(mockSaveHandicap).not.toHaveBeenCalled();
       await fireEvent.press(screen.getByText('Lagre 11,1'));
       await waitFor(() => expect(mockSaveHandicap).toHaveBeenCalledWith(expect.anything(), 11.1));
+    });
+
+    it('uten nett til å lese: arket sier det, og tallet står', async () => {
+      await openSheet();
+      await touch();
+      mockReadBeforeSave.mockResolvedValueOnce({ ok: false, reason: 'offline' });
+      await fireEvent.press(screen.getByText('Lagre 14,1'));
+      expect(await screen.findByTestId('hcp-sheet-error')).toHaveTextContent('Du trenger nett for å lagre.');
+      expect(mockSaveHandicap).not.toHaveBeenCalled();
+      expect(screen.getByText('Lagre 14,1')).toBeTruthy();
     });
 
     it('appen våkner: et urørt tall følger med', async () => {
