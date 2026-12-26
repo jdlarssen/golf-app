@@ -383,7 +383,7 @@ Connect eller Play Console, fordi de husker det gamle.
 - **Så langt går det (stableford):** taste slag, følge leaderboardet og
   **levere scorekortet**. Å avslutte hele runden er arrangørens knapp, og den
   ser revieweren ikke.
-- **Slett konto:** «Profil» (oppe til høyre på hjem) → «Personvern og konto» →
+- **Slett konto:** «Profil» (i menyen nederst) → «Personvern og konto» →
   «Slett konto» virker for denne kontoen. Brukes den, trekkes kontoen automatisk
   ut av rundene, rundene blir stående hos arrangøren, og neste kjøring av skriptet
   setter alt tilbake.

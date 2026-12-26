@@ -7638,7 +7638,7 @@
       "kicker": "Delete account",
       "intro": "This page explains how to delete your Tørny account and what happens to your data. Tørny is run by {name} as a private individual.",
       "inAppHeading": "In the app",
-      "inAppBody": "Tap your handicap (HCP) or \"Profil\" at the top right of the home screen. Choose \"Personvern og konto\" (Privacy and account), then \"Slett konto\" (Delete account).",
+      "inAppBody": "Tap your handicap (HCP) on the home screen, or \"Profil\" in the menu at the bottom. Choose \"Personvern og konto\" (Privacy and account), then \"Slett konto\" (Delete account).",
       "webHeading": "On the website",
       "webBody": "Sign in at tornygolf.no and open \"Profile\". At the bottom, under \"Account\", you will find <link>\"Delete account\"</link>.",
       "noLoginHeading": "Without signing in",
