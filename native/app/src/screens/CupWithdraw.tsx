@@ -44,6 +44,8 @@ export function CupWithdraw({ route, navigation }: ScreenProps<'CupWithdraw'>) {
   const { cupId, userId } = route.params;
   const [view, setView] = useState<AppCupWithdrawalView | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  // Bare det arrangøren har trykket på. Resten følger serveren: det som alt er
+  // registrert, ellers «etter regelen» (E4).
   const [choices, setChoices] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
@@ -58,14 +60,6 @@ export function CupWithdraw({ route, navigation }: ScreenProps<'CupWithdraw'>) {
     if (result.ok) {
       setView(result.view);
       setFailure(null);
-      // Forhåndsvalget er det som alt er registrert, ellers «etter regelen» (E4).
-      setChoices(
-        Object.fromEntries(
-          result.view.matches
-            .filter((match) => match.canPlayOn)
-            .map((match) => [match.gameId, match.playOn]),
-        ),
-      );
     } else {
       setFailure(result.reason);
     }
@@ -152,6 +146,7 @@ export function CupWithdraw({ route, navigation }: ScreenProps<'CupWithdraw'>) {
   const isUndo = !isSelf && alreadyWithdrawn;
   const canWrite = active && !isUndo && matches.length > 0;
   const offered = matches.filter((match) => match.canPlayOn);
+  const playsOn = (match: (typeof matches)[number]) => choices[match.gameId] ?? match.playOn;
   const queue = queueCountsFor(queueNarrow);
   const queueBlocked = isQueueBlocked(queue);
   const queueSyncing = queue != null && queueBlocked;
@@ -190,7 +185,7 @@ export function CupWithdraw({ route, navigation }: ScreenProps<'CupWithdraw'>) {
       () =>
         withdrawCupPlayer(cupId, player.userId, {
           offeredGameIds: offered.map((match) => match.gameId),
-          playOnGameIds: offered.filter((match) => choices[match.gameId]).map((match) => match.gameId),
+          playOnGameIds: offered.filter(playsOn).map((match) => match.gameId),
         }),
       (partial) =>
         backTo(navigation, 'CupManage', {
@@ -266,14 +261,14 @@ export function CupWithdraw({ route, navigation }: ScreenProps<'CupWithdraw'>) {
                 </Text>
                 <CupOption
                   label={formatMessage(WITHDRAW_TEXT.playOnYes, { partner })}
-                  selected={choices[match.gameId] === true}
+                  selected={playsOn(match)}
                   disabled={busy}
                   onPress={() => setChoices((all) => ({ ...all, [match.gameId]: true }))}
                   testID={`cup-withdraw-choice-yes-${match.gameId}`}
                 />
                 <CupOption
                   label={WITHDRAW_TEXT.playOnNo}
-                  selected={choices[match.gameId] !== true}
+                  selected={!playsOn(match)}
                   disabled={busy}
                   onPress={() => setChoices((all) => ({ ...all, [match.gameId]: false }))}
                   testID={`cup-withdraw-choice-no-${match.gameId}`}
