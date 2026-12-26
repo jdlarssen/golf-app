@@ -714,6 +714,24 @@ describe('setPlayerTeam', () => {
     expect(lastRedirect()).toBe(`/admin/games/${GAME_ID}?error=bad_team`);
   });
 
+  // #3174: Per moves Ola to the other side on a round two matches read.
+  it.each([
+    ['runden to matcher leser', { tournament_id: 'cup' }, [{ data: [{ id: 'match' }], error: null }], 'cup_roster_locked'],
+    ['en match som leser runden', { tournament_id: 'cup', source_game_id: 'host' }, [], 'cup_roster_locked'],
+    ['en runde der matchene ikke lar seg lese', { tournament_id: 'cup' }, [{ data: null, error: { message: 'timeout' } }], 'db_game'],
+  ])('%s: nei, og raden er uendret', async (_what, links, reads, error) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { setPlayerTeam, suggestTeamAssignment } = await import('./flightActions');
+    for (const move of [() => setPlayerTeam(GAME_ID, 'ola', 2), () => suggestTeamAssignment(GAME_ID)]) {
+      authedAdmin();
+      adminMock = buildSupabaseMock([{ data: { ...BEST_BALL_GAME, ...links }, error: null }, ...reads]);
+      await expect(move()).rejects.toBeInstanceOf(RedirectError);
+      expect(lastRedirect()).toBe(`/admin/games/${GAME_ID}?error=${error}`);
+      expect(adminMock.__fromCalls.some((c) => c.method === 'update')).toBe(false);
+    }
+    expect(adminMock.__fromCalls.find((c) => c.method === 'select')!.args[0]).toMatch(/tournament_id, is_round_card, source_game_id/);
+  });
+
   it('laget er fullt (team_size 2) → redirect til ?error=team_full', async () => {
     authedAdmin();
 
