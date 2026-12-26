@@ -85,6 +85,7 @@ describe('MixedRoundResultView', () => {
     showResult({ withdrawn: ['b'] });
     expect(screen.queryByTestId('mixed-round-place-b')).toBeNull();
     expect(places()).toHaveLength(3);
+    expect(screen.getByTestId('mixed-round-hero')).toHaveTextContent('Byttelag · 3 spillere');
     expect(screen.getByText('Trukket').closest('li')).toHaveTextContent(/^AkselTrukket\d/);
   });
 });

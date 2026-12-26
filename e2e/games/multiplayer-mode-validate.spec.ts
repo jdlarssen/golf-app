@@ -12,6 +12,7 @@ import {
   cleanupTestGame,
   type EphemeralPlayer,
 } from '../_helpers/games';
+import { MIXED_ROUND_READY_SETUPS } from '@/lib/games/mixedRound';
 import { playerFirstName } from '@/lib/names/playerName';
 
 /**
@@ -324,5 +325,33 @@ test.describe('Multiplayer finish-and-validate (#848)', () => {
     await expect(scoreInRank(list, 4)).toHaveText('3');
     // Winner identity: A (admin) leads with 27.
     await expect(list.locator('li').first()).toContainText(adminName);
+  });
+
+  // #3209: the frame clips, so a column that grows with the text would hide the
+  // points with no way to scroll to them.
+  test('mixed_round: the points stay on a narrow phone with 200 % text @lifecycle', async () => {
+    test.slow();
+    const roster = [adminId, playerId, ephemerals[0].id, ephemerals[1].id];
+    const { id } = await seedFinishedModeGame({
+      nameSuffix: 'mixed-round',
+      gameMode: 'mixed_round',
+      modeConfig: { ...MIXED_ROUND_READY_SETUPS.three_by_six },
+      players: roster.map((userId, i) => ({ userId, courseHandicap: HCP, teamNumber: i + 1 })),
+      scoresByHole: flatMatrix(18, Object.fromEntries(roster.map((userId, i) => [userId, 3 + i]))),
+    });
+    gameIds.push(id);
+
+    const before = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto(`/games/${id}/leaderboard`);
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    for (const userId of roster) {
+      const points = page.getByTestId(`mixed-round-place-${userId}`).locator('td').last();
+      await expect(points).toBeVisible();
+      const box = (await points.boundingBox())!;
+      expect(box.width).toBeGreaterThan(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+    }
+    if (before) await page.setViewportSize(before);
   });
 });
