@@ -25,6 +25,7 @@ import { getRoundScoresForGames } from '../../../../lib/games/getRoundScoresForG
 import { computeRoundScore } from '../../../../lib/games/roundScore';
 import { finishedCupBlocksPlay } from '../../../../lib/cup/finishedCup';
 import { mergePairState } from '../../../../lib/games/pairActiveCard';
+import { leftRoundOf } from '../../../../lib/cup/cupWithdrawalOutcome';
 import { pairSplitDayGames } from '../../../../lib/games/splitDayPairing';
 import { localDayKey } from '../lib/homeDates';
 import { holeRangeForGame, type HoleRange } from '../../../../lib/scoring/holeSegment';
@@ -95,6 +96,8 @@ export interface HomeCard {
   cupName?: string | null;
   /** #2752: spilleren er trukket. En halvdel du er trukket fra, står for seg. */
   withdrawn?: boolean;
+  /** #3174: halvdelen matchen startet uten. Den er avgjort og spilles ikke. */
+  leftRoundId?: string | null;
   /**
    * #2752: andre halvdel, når kortet står for hele den delte cup-dagen. Kortet er
    * da første halvdel, for runden starter på hull 1 (`splitHomeCards`).
@@ -209,6 +212,7 @@ export async function fetchHomeCards(userId: string): Promise<HomeList> {
       tournamentId: row.games.tournament_id ?? null,
       cupName: row.games.tournament?.name ?? null,
       withdrawn: row.withdrawn_at != null,
+      leftRoundId: leftRoundOf(row.games.mode_config),
     }));
 
   return {
@@ -332,6 +336,7 @@ function foldSplitDays(cards: readonly HomeCard[]): HomeCard[] {
       holeRange: card.holeRange,
       dayAnchor: new Date(card.scheduledTeeOffAt ?? card.createdAt),
       pairEligible: card.withdrawn !== true,
+      leftRoundId: card.leftRoundId,
       data: card,
     })),
     localDayKey,

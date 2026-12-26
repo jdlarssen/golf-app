@@ -142,6 +142,20 @@ describe('pairSplitDayGames', () => {
     expect(entries.map((e) => e.kind)).toEqual(['single', 'single']);
   });
 
+  // #3174: the best ball is decided by a withdrawal, and the singles match on it
+  // started without it.
+  it('a half another game started without → that game takes its place in the pair', () => {
+    const entries = pairSplitDayGames([
+      g({ gameId: 'greensome', holeRange: { from: 1, to: 9 } }),
+      g({ gameId: 'best-ball', holeRange: { from: 10, to: 18 } }),
+      g({ gameId: 'singles', holeRange: { from: 10, to: 18 }, leftRoundId: 'best-ball' }),
+    ]);
+    expect(entries.map((e) => (e.kind === 'pair' ? [e.front9.gameId, e.back9.gameId] : e.game.gameId))).toEqual([
+      ['greensome', 'singles'],
+      'best-ball',
+    ]);
+  });
+
   it('preserves input order, anchoring the pair at its first-seen half', () => {
     const entries = pairSplitDayGames([
       g({ gameId: 'full', holeRange: { from: 1, to: 18 } }),
