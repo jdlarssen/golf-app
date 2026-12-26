@@ -85,6 +85,10 @@ describe('the home page and the questionnaire', () => {
     expect(await asks({ profile: 'updated' })).toBe(false);
     expect(await asks({ deleted: 'Onsdagsrunden' })).toBe(false);
     expect(await asks({ cancelled: 'Onsdagsrunden', told: '3' })).toBe(false);
+    expect(await asks({ invite_notice: 'cup_round' })).toBe(false);
+    expect(await asks({ invite_notice: 'game_started' })).toBe(false);
+    // An unknown notice shows nothing, so there is nothing to read first.
+    expect(await asks({ invite_notice: 'x' })).toBe(true);
   });
 
   it('opens what the rule says, and a failed read opens nothing and stops nothing', async () => {
