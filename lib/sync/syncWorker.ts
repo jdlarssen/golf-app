@@ -91,6 +91,7 @@ async function drainOnce(): Promise<DrainCounts> {
   let rejected = 0;
   let errored = 0;
   let abandoned = 0;
+  const settled = { abandoned: 0, 'server-wins': 0, errored: 0, 'edited-mid-flight': 0 };
 
   for (const item of queue) {
     // Quarantined (#668): a permanently-failing item we already gave up on.
@@ -144,15 +145,12 @@ async function drainOnce(): Promise<DrainCounts> {
       // #2211: a locked card (the INSERT's RLS violation, or the 0148
       // finished-game guard on an UPDATE) settles instead of just parking.
       if (decision === 'abandon' && isLockedCardError(error.message)) {
-        const settled = await settleLockedRefusal(
+        settled[await settleLockedRefusal(
           item,
           score,
           error.message,
           currentUserId,
-        );
-        if (settled === 'abandoned') abandoned++;
-        else if (settled === 'server-wins') rejected++;
-        else if (settled === 'errored') errored++;
+        )]++;
         continue;
       }
       const marked = await markScoreItemIfUnchanged(item, score, {
@@ -174,15 +172,12 @@ async function drainOnce(): Promise<DrainCounts> {
     // row with no error — this used to be dequeued as success, and the
     // phone kept a number the server never took.
     if (reply === 'refused') {
-      const settled = await settleLockedRefusal(
+      settled[await settleLockedRefusal(
         item,
         score,
         REFUSED_WRITE_ERROR,
         currentUserId,
-      );
-      if (settled === 'abandoned') abandoned++;
-      else if (settled === 'server-wins') rejected++;
-      else if (settled === 'errored') errored++;
+      )]++;
       continue;
     }
 
@@ -267,9 +262,9 @@ async function drainOnce(): Promise<DrainCounts> {
 
   return {
     pushed: pushed + tee.pushed,
-    rejected: rejected + tee.rejected,
-    errored: errored + tee.errored,
-    abandoned: abandoned + tee.abandoned,
+    rejected: rejected + settled['server-wins'] + tee.rejected,
+    errored: errored + settled.errored + tee.errored,
+    abandoned: abandoned + settled.abandoned + tee.abandoned,
   };
 }
 
