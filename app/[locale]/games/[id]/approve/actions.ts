@@ -197,9 +197,13 @@ export async function rejectScorecard(gameId: string, formData: FormData) {
   });
 
   // Same mapping as approveScorecard, but a card someone approved meanwhile
-  // says so: trying again would not help.
+  // says so, and so does a round that ended: trying again would not help.
   if (!result.ok) {
-    const code = result.alreadyApproved ? 'already_approved' : 'db';
+    const code = result.alreadyApproved
+      ? 'already_approved'
+      : result.reason === 'not_active'
+        ? 'not_active'
+        : 'db';
     redirect({ href: `/games/${gameId}/approve?error=${code}`, locale });
   }
   redirect({ href: `/games/${gameId}/approve?status=rejected`, locale });
