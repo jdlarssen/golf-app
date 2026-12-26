@@ -48,6 +48,7 @@ describe('the edit card of a scheduled game', () => {
     ['the same match, decided by a withdrawal', { source_game_id: 'card-1' }, { leftBehind: true, blockReason: 'decided_by_withdrawal' }, 'decided_by_withdrawal'],
     ['the same match, waiting for a choice about the partner', { source_game_id: 'card-1' }, { leftBehind: true, blockReason: 'play_on_pending' }, 'play_on_pending'],
     ['a match whose round a withdrawal decided', { source_game_id: 'card-1' }, { roundDecided: true }, 'match_round_decided'],
+    ['the same match, short of a player too', { source_game_id: 'card-1' }, { roundDecided: true, blockReason: 'incomplete_sides' }, 'match_round_decided_blocked'],
     ['the same match, in a finished cup', { source_game_id: 'card-1' }, { leftBehind: true, blockReason: 'cup_finished' }, 'finished_cup_time'],
     ['a match that waits for its round', { source_game_id: 'card-1' }, { blockReason: 'waits_for_round' }, 'derived_match_locked'],
     ['the scorecard, in a finished cup', { is_round_card: true }, { hasMatches: true, blockReason: 'cup_finished' }, 'finished_cup_time'],

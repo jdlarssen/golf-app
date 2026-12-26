@@ -109,15 +109,16 @@ export function decidedByWithdrawal(game: WithdrawalGame): boolean {
  * What a withdrawal means for a game that has not started, as the pages say it
  * (#3174). `play_on_pending`: the organiser has not chosen whether the partner
  * plays alone, so the match may still be played. The choice is made in a cup
- * under way. The start itself answers `decided_by_withdrawal` to both: app
+ * under way, and not after the round the match reads is finished. The start itself answers `decided_by_withdrawal` to both: app
  * builds in use know that code only.
  */
 export function withdrawalStop(
   game: WithdrawalGame,
   cupStatus: string | null | undefined,
+  roundStatus?: string | null,
 ): 'play_on_pending' | 'decided_by_withdrawal' | null {
   if (!decidedByWithdrawal(game)) return null;
-  return cupStatus === 'active' && isPlayOnChoicePending(withdrawalInput(game), game.modeConfig)
+  return cupStatus === 'active' && roundStatus !== 'finished' && isPlayOnChoicePending(withdrawalInput(game), game.modeConfig)
     ? 'play_on_pending'
     : 'decided_by_withdrawal';
 }

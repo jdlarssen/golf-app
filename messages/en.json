@@ -4822,6 +4822,7 @@
         "match_left_behind": "The round started without this match. You can start it here with «Start round now».",
         "match_left_behind_blocked": "The round started without this match. It can't start until the issue above is sorted out.",
         "match_round_decided": "The round this match belongs to was decided when a player withdrew. Start the match here with “Start round now”.",
+        "match_round_decided_blocked": "The round this match belongs to was decided when a player withdrew. The match can't start until the issue above is sorted out.",
         "bundle_host_locked": "Other matches in the cup use the strokes from this round, so you can't change the time, course, tee or players here alone. Until the cup starts, change the time, course and tee in the cup setup. Once the cup has started, you can set the start time of the round, and all the matches follow.",
         "card_time_in_setup": "The cup hasn't started yet. Change the start time of the round in the cup setup.",
         "finished_cup_time": "The cup is finished, so the start time of the round can't be changed.",
