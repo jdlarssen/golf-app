@@ -8,6 +8,7 @@ import {
   surveyClosedBody,
   surveyEnds,
   surveyEstimate,
+  surveyNotNowHint,
   surveyOptionLabel,
   surveyProgress,
   surveyTimeLeft,
@@ -58,6 +59,7 @@ it('fristen er dagen i Norge, uansett telefonens klokke', () => {
     '12 spørsmål om ligaen og Tørny. Det tar omtrent 3 minutter. Du kan svare til 11. april.',
   );
   expect(surveyClosedBody(closesAt)).toBe('Det stengte 11. april.');
+  expect(surveyNotNowHint(closesAt)).toBe('Du kan svare til 11. april. Du finner skjemaet i innboksen i Tørny.');
 });
 
 it('et mislykket forsøk sier at svarene ikke er lagret', () => {

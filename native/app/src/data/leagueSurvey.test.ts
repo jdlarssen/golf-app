@@ -75,3 +75,24 @@ describe('sendLeagueSurvey', () => {
     expect(mockFetch).not.toHaveBeenCalled();
   });
 });
+
+describe('claimSurveyOpening', () => {
+  useWebRoute();
+
+  it.each([true, false])('gir serverens svar: %s', async (open) => {
+    respondWith(200, { open });
+    expect(await data().claimSurveyOpening('l1')).toBe(open);
+    expect(mockFetch).toHaveBeenCalledWith(`${URL}/vist`, expect.objectContaining({ method: 'POST' }));
+  });
+
+  it.each([401, 404, 500])('%i er nei', async (status) => {
+    respondWith(status, { error: 'whatever', open: true });
+    expect(await data().claimSurveyOpening('l1')).toBe(false);
+  });
+
+  it('uten nett er det nei, og ingenting sendes', async () => {
+    mockNetwork.online = false;
+    expect(await data().claimSurveyOpening('l1')).toBe(false);
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+});

@@ -11,6 +11,7 @@ import { LEAGUE_SURVEY } from '../../../../lib/league/survey';
 import type { LeagueSurveyResult, LeagueSurveySendResult } from '../data/leagueSurvey';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import type { RootStackParamList } from '../navigation';
+import { expectTouchTarget } from '../test/touchTarget';
 import { LeagueSurvey } from './LeagueSurvey';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
@@ -34,7 +35,7 @@ const ref = createNavigationContainerRef<RootStackParamList>();
 const Stub = () => <View />;
 const stack = () => ref.getRootState()?.routes.map((r) => r.name);
 
-async function open() {
+async function open(params: Partial<RootStackParamList['LeagueSurvey']> = {}) {
   await render(
     <NavigationContainer ref={ref}>
       <Stack.Navigator>
@@ -45,7 +46,7 @@ async function open() {
     </NavigationContainer>,
   );
   await act(async () => ref.navigate('League', { leagueId: 'l1' }));
-  await act(async () => ref.navigate('LeagueSurvey', { leagueId: 'l1' }));
+  await act(async () => ref.navigate('LeagueSurvey', { leagueId: 'l1', ...params }));
 }
 
 const press = (id: string) => fireEvent.press(screen.getByTestId(id));
@@ -69,7 +70,7 @@ describe('skjemaet', () => {
   it('det første spørsmålet har tittelen, anslaget og løftet, og må besvares', async () => {
     await open();
     at(1);
-    expect(useMarkVisitRead).toHaveBeenCalledWith('leagueSurvey', 'l1');
+    expect(useMarkVisitRead).toHaveBeenCalledWith('leagueSurvey', 'l1', true);
     expect(screen.getByText('Vinterligaen')).toBeTruthy();
     expect(screen.getByText('Det tar omtrent 3 minutter.')).toBeTruthy();
     expect(screen.getByTestId('survey-privacy')).toBeTruthy();
@@ -247,4 +248,68 @@ it('en ny henting som feiler, tar ikke skjemaet og svarene', async () => {
   await act(async () => ref.goBack());
   expect(fetchLeagueSurvey).toHaveBeenCalledTimes(2);
   at(2);
+});
+
+describe('når skjemaet åpnet seg selv', () => {
+  const marks = () => (useMarkVisitRead as jest.Mock).mock.calls.map(([, , enabled]) => enabled);
+
+  it('«Ikke nå» står bare da, og fristen bare på det første spørsmålet', async () => {
+    await open();
+    expect(screen.queryByTestId('survey-not-now')).toBeNull();
+    expect(screen.queryByTestId('survey-not-now-hint')).toBeNull();
+    await screen.unmount();
+
+    await open({ selfOpened: true });
+    expectTouchTarget(screen.getByTestId('survey-not-now').props);
+    expect(screen.getByText('Du kan svare til 11. april. Du finner skjemaet i innboksen i Tørny.')).toBeTruthy();
+    await press('survey-option-4');
+    await press('survey-forward');
+    expect(screen.getByTestId('survey-not-now')).toBeTruthy();
+    expect(screen.queryByTestId('survey-not-now-hint')).toBeNull();
+  });
+
+  it.each([1, 5])('«Ikke nå» på spørsmål %i går rett til Hjem', async (n) => {
+    await open({ selfOpened: true });
+    await press('survey-option-4');
+    for (let i = 1; i < n; i += 1) await press('survey-forward');
+    at(n);
+    await press('survey-not-now');
+    expect(stack()).toEqual(['Home']);
+    expect(sendLeagueSurvey).not.toHaveBeenCalled();
+  });
+
+  it('vanlig tilbake går fortsatt ett spørsmål', async () => {
+    await open({ selfOpened: true });
+    await press('survey-option-4');
+    await press('survey-forward');
+    await goBack();
+    at(1);
+  });
+
+  it('«Ikke nå» er av mens svarene sendes', async () => {
+    let finish: (result: LeagueSurveySendResult) => void = () => {};
+    sendLeagueSurvey.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    await open({ selfOpened: true });
+    await toTheLast();
+    await press('survey-forward');
+    expect(screen.getByTestId('survey-not-now')).toBeDisabled();
+    await act(async () => finish({ ok: false, reason: 'network' }));
+    expect(screen.getByTestId('survey-not-now')).toBeEnabled();
+  });
+
+  it('varselet står ulest fra første tegning og til svarene er lagret', async () => {
+    await open({ selfOpened: true });
+    await toTheLast();
+    expect(new Set(marks())).toEqual(new Set([false]));
+    await press('survey-forward');
+    expect(screen.getByTestId('survey-receipt')).toBeTruthy();
+    expect(marks().at(-1)).toBe(true);
+  });
+
+  it('er skjemaet alt stengt, blir varselet lest', async () => {
+    fetchLeagueSurvey.mockResolvedValue(page('closed'));
+    await open({ selfOpened: true });
+    expect(marks()[0]).toBe(false);
+    expect(marks().at(-1)).toBe(true);
+  });
 });
