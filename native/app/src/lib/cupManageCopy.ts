@@ -76,9 +76,9 @@ export const SWAP_TEXT = {
   cancelButton: 'Avbryt',
   noReserves: 'Alle du kan bytte inn står allerede i kampen.',
   otherGroup: 'Gruppe {n}',
-  alsoPlays: '{name} spiller også i gruppe {n}. Bytt hen ut der også.',
-  otherStarted: '{name} spiller i gruppe {n}, som har startet.',
-  otherWithdrawal: '{name} spiller i gruppe {n}, der noen har trukket seg.',
+  alsoPlays: '{name} spiller også i gruppe {n}. Husk å bytte hen ut der etterpå.',
+  otherStarted: '{name} spiller i gruppe {n}, som har startet. Der kan du ikke bytte hen ut.',
+  otherWithdrawal: '{name} spiller i gruppe {n}, der noen har trukket seg. Der kan du ikke bytte hen ut.',
 } as const;
 
 /** Under navnet til en som kan gå inn (#3174). */

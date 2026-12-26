@@ -16,9 +16,19 @@ export function missingHoles(stored: StoredLink): number[] {
   );
 }
 
-/** The holes to enter again after a change of the round, until nobody lacks a number there. */
+/**
+ * The holes to enter again after a change of the round, while a row that is not
+ * locked lacks a number there. Not `missingHoles`: it can wait for a row that is
+ * locked, and nobody can enter a stroke on that one.
+ */
 export function redoHoles(stored: StoredLink): number[] {
-  return missingHoles(stored).filter((hole) => stored.redo?.includes(hole));
+  const card = cardOf(stored.link);
+  if (!card) return [];
+  return HOLES.filter(
+    (hole) =>
+      stored.redo?.includes(hole) &&
+      rowsOn(card, hole).some((row) => !row.delivered && !strokeOn(stored, row.ownerId, hole)),
+  );
 }
 
 /** The sum on a player's card, with the team's strokes where the team shares a ball. */

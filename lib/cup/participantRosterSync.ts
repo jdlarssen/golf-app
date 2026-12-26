@@ -15,6 +15,11 @@
  * in the cup's matches. The reserve is enrolled because she now plays; the
  * withdrawn player is dropped only when she plays no match in the cup any more
  * (a split cup day, #1441 D3, can leave her standing in another bundle).
+ *
+ * After the cup has started, a swap never takes anyone off the list (#3174), with
+ * an account or a guest: signup is closed, so nobody could put them back, and
+ * they may go in again. The limit on players is not checked then either: a swap
+ * adds nobody to the matches, and the organiser cannot remove anyone.
  */
 
 import { exceedsPersonalPlayerCap } from './limits';
@@ -36,6 +41,7 @@ export type ParticipantRosterSyncInput = {
    * Default `false` = dagens oppførsel for alle cuper uten kapteiner.
    */
   outHasPersistentRole?: boolean;
+  cupHasStarted?: boolean;
   /**
    * `game_players.user_id` for radene til de to byttede spillerne, på tvers av
    * cupens matcher, lest ETTER byttet. Kun `outUserId`/`inUserId` avgjør noe
@@ -63,7 +69,7 @@ export type ParticipantRosterSyncPlan = {
 export function planParticipantRosterSync(
   input: ParticipantRosterSyncInput,
 ): ParticipantRosterSyncPlan {
-  const { outUserId, inUserId, rosterUserIds, outHasPersistentRole } = input;
+  const { outUserId, inUserId, rosterUserIds, outHasPersistentRole, cupHasStarted } = input;
 
   // Ukjent roster: reserven meldes likevel på (upserten er idempotent, og hun
   // ble nettopp skrevet inn i matchen), men INGEN slettes uten bevis for at
@@ -78,7 +84,7 @@ export function planParticipantRosterSync(
     // #1884: en varig lag-/kapteinsrolle overstyrer match-derivasjonen. Uten
     // rolle er regelen som før — ute av alle matcher, av lista.
     removeParticipantId:
-      roster.has(outUserId) || outHasPersistentRole ? null : outUserId,
+      roster.has(outUserId) || outHasPersistentRole || cupHasStarted ? null : outUserId,
   };
 }
 
