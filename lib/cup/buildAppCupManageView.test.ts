@@ -105,12 +105,15 @@ describe('avslutningen', () => {
         match('mangler', { status: 'active', allScorecardsSubmitted: false }),
         match('avledet', { status: 'active', sourceGameId: 'levert' }),
         match('ferdig', { status: 'finished' }),
+        // #3174: left open when its round was finished, so nobody else ends it.
+        match('gjenglemt', { status: 'active', sourceGameId: 'ferdig', allScorecardsSubmitted: true }),
         match('planlagt', { status: 'scheduled' }),
       ]),
     );
     expect(body.finish.activeMatches).toEqual([
-      { gameId: 'levert', label: 'levert', side1: 'Ola', side2: 'Kari', blocksFinish: false },
+      { gameId: 'levert', label: 'levert', side1: 'Ola', side2: 'Kari', blocksFinish: false, matchesOnIt: { playing: 1, neverStarted: [] } },
       { gameId: 'mangler', label: 'mangler', side1: 'Ola', side2: 'Kari', blocksFinish: true },
+      { gameId: 'gjenglemt', label: 'gjenglemt', side1: 'Ola', side2: 'Kari', blocksFinish: false },
     ]);
   });
 
@@ -125,8 +128,31 @@ describe('avslutningen', () => {
       ),
     );
     expect(body.finish.activeMatches).toEqual([
-      { gameId: 'Gruppe 1', label: 'Gruppe 1', side1: 'Ola', side2: 'Kari', blocksFinish: true },
+      { gameId: 'Gruppe 1', label: 'Gruppe 1', side1: 'Ola', side2: 'Kari', blocksFinish: true, matchesOnIt: { playing: 1, neverStarted: [] } },
     ]);
+  });
+});
+
+// #3174: a match that never started gives no points, and nobody had said so.
+describe('matchene som følger med, og de som aldri startet', () => {
+  const withdrawal = { outcome: 'walkover', winnerSide: 2, withdrawnSide: 1, withdrawnUserIds: ['ola'], late: true };
+  const matches = [
+    match('Singel 1', { status: 'active', sourceGameId: 'Gruppe 1' }),
+    match('Singel 2', { status: 'active', sourceGameId: 'Gruppe 1' }),
+    match('Singel 3', { status: 'scheduled', sourceGameId: 'Gruppe 1' }),
+    match('Singel 4', { status: 'scheduled', sourceGameId: 'Gruppe 1', withdrawal }),
+    match('Singel 5', { status: 'finished', sourceGameId: 'Gruppe 1' }),
+    match('Singel 6', { status: 'scheduled' }),
+  ];
+  const { finish } = view(snapshot('active', matches, [], [], [match('Gruppe 1', { status: 'active' })]));
+
+  it('runden sier hvor mange som avsluttes med den, og hvem som aldri startet', () => {
+    expect(finish.activeMatches).toHaveLength(1);
+    expect(finish.activeMatches[0]!.matchesOnIt).toEqual({ playing: 2, neverStarted: ['Singel 3'] });
+  });
+
+  it('cupen sier hvilke som ikke gir poeng: ikke dem et trekk har avgjort', () => {
+    expect(finish.unstarted).toEqual(['Singel 3', 'Singel 6']);
   });
 });
 
@@ -184,7 +210,7 @@ describe('spillerne', () => {
 
   // A match the withdrawal decided stays `scheduled` after the group is done (#3174).
   it('gruppas scorekort er ferdig: trekket kan ikke angres', () => {
-    const body = view(snapshot('active', [match('a', { sourceGameId: 'kort', cardFinished: true })], ['ola']));
+    const body = view(snapshot('active', [match('a', { sourceGameId: 'kort', neverPlayed: true })], ['ola']));
     expect(body.players.some((p) => p.canAct)).toBe(false);
   });
 
@@ -249,7 +275,7 @@ describe('makkervalget', () => {
   it.each([
     ['ikke fourball', { gameMode: 'foursomes_matchplay' }],
     ['ikke planlagt', { status: 'draft' }],
-    ['gruppas scorekort er ferdig (#3174)', { cardFinished: true }],
+    ['gruppas scorekort er ferdig (#3174)', { neverPlayed: true }],
     ['ingen makker igjen', { team1UserIds: ['ola'] }],
     ['begge sider trukket', { withdrawal: { outcome: 'halved', withdrawnSide: 'both', withdrawnUserIds: ['ola', 'kari'] } }],
   ])('%s: ingen valg', (_case, overrides) => {
@@ -316,6 +342,18 @@ describe('kandidatene til et bytte', () => {
     expect(view(snap).matches.map((m) => [m.gameId, m.canSwap])).toEqual([
       ['vert', false],
       ['avledet', false],
+    ]);
+  });
+
+  it('trekket er angret, og best ballen er avgjort: singelen kan byttes, best ballen ikke (#3174)', () => {
+    const snap = snapshot('active', [
+      match('best', { neverPlayed: true, team1UserIds: ['ola', 'tapp'], withdrawal: { outcome: 'halved', withdrawnSide: 1, withdrawnUserIds: ['ola'] } }),
+      match('singel', { sourceGameId: 'best' }),
+    ]);
+    expect(swap(snap, 'singel')).toMatchObject({ blocked: null, out: [{ userId: 'ola' }, { userId: 'kari' }] });
+    expect(view(snap).matches.map((m) => [m.gameId, m.canSwap])).toEqual([
+      ['best', false],
+      ['singel', true],
     ]);
   });
 

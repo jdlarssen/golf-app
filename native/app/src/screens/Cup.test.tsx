@@ -723,6 +723,22 @@ describe('Cup — en bygget runde mens den spilles', () => {
     expect(navigate).toHaveBeenCalledWith('GameHome', { gameId: 'card' });
   });
 
+  it.each([
+    ['en bygget runde med to matcher', () => round(2, 'draft'), 'cup-start-locks'],
+    ['en bygget runde med én match', () => round(1, 'draft'), 'cup-start-hint'],
+    ['vanlige matcher', () => ({ ...round(2, 'draft'), live: null }), null],
+  ])('linja under «Start cupen», %s', async (_what, view, line) => {
+    answer({ ok: true, view: { ...view(), canManage: true } });
+    await renderCup();
+    await screen.findByTestId('cup-start');
+    expect(['cup-start-locks', 'cup-start-hint'].filter((id) => screen.queryByTestId(id))).toEqual(line ? [line] : []);
+    if (line === 'cup-start-locks') {
+      expect(screen.getByTestId(line)).toHaveTextContent(
+        'Etterpå kan du ikke endre bane, spill eller grupper. Du kan fortsatt bytte spillere til runden starter.',
+      );
+    }
+  });
+
   it('den som styrer cupen, får føringslenkene til gruppene, også før start', async () => {
     answer({ ok: true, view: { ...round(2, 'draft'), canManage: true } });
     const { navigate } = await renderCup();

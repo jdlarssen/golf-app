@@ -4,6 +4,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- modulene hentes per test, etter jest.resetModules() (se harness.ts) */
 import { useFreshModules } from '../test/harness';
 import { homeBundle, homePlayer } from '../test/homeFixtures';
+import type { RoundCardMatch } from '../../../../lib/cup/matchStanding';
 import type { BundleTeeRatings, GameBundle } from './gameBundle';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
@@ -46,7 +47,7 @@ function scheduled(opts: Parameters<typeof homeBundle>[0], tee: BundleTeeRatings
 }
 
 describe('startBlockInput', () => {
-  it('gir serverens input: alle ni rating-feltene, hasUser på hver rad, ukjent cup-status', () => {
+  it('gir serverens input: alle ni rating-feltene, hasUser på hver rad, cupens status når den er kjent', () => {
     const bundle = scheduled({
       players: [
         homePlayer({ userId: 'u1', teeGender: 'mens' }),
@@ -88,6 +89,8 @@ describe('startBlockInput', () => {
       ],
       pendingUserIds: ['u1'],
     });
+    const inCup = scheduled({ game: { tournamentId: 'cup-1', cupStatus: 'finished' }, players: [] });
+    expect(subject().startBlockInput(inCup, []).tournamentStatus).toBe('finished');
   });
 
   // #3105: spillerens egen tee går til kjernen som rating-sett på raden.
@@ -120,6 +123,28 @@ describe('startBlockInput', () => {
     });
   });
 
+  // #3174: samme svar som serveren (`playersOutsideMatches`) på et rundekort.
+  describe('en spiller på runden som ikke er med i noen match', () => {
+    const match = (...ids: string[]) =>
+      ({ players: ids.map((userId) => ({ userId, withdrawnAt: WITHDREW_EARLY })) }) as unknown as RoundCardMatch;
+    const card = (jonWithdrew: string | null, matches: RoundCardMatch[] | null): GameBundle => ({
+      ...scheduled({
+        game: { isRoundCard: true, tournamentId: 'cup-1' },
+        players: [homePlayer({ userId: 'kari' }), homePlayer({ userId: 'jon', withdrawnAt: jonWithdrew })],
+      }),
+      roundMatches: matches && { cupName: 'Vårcupen', matches },
+    });
+
+    it.each<[string, string | null, RoundCardMatch[] | null, boolean | undefined]>([
+      ['Jon er ikke med i noen match', null, [match('kari')], true],
+      ['alle er med, også den som er trukket fra matchen', null, [match('kari'), match('jon')], false],
+      ['Jon er trukket fra runden', WITHDREW_EARLY, [match('kari')], false],
+      ['matchene er ikke lest', null, null, undefined],
+    ])('%s', (_what, jonWithdrew, matches, expected) => {
+      expect(subject().startBlockInput(card(jonWithdrew, matches), []).playerOutsideMatches).toBe(expected);
+    });
+  });
+
   it('uten tee-rating i bundelen er teen null', () => {
     expect(subject().startBlockInput(scheduled({ players: [] }, null), []).tee).toBeNull();
   });
@@ -127,6 +152,15 @@ describe('startBlockInput', () => {
 
 describe('fetchStartBlock', () => {
   useFreshModules();
+
+  it('#3174: Jon på rundekortet er ikke med i noen match: oppsettet må ordnes', async () => {
+    mocks().supabase.rpc.mockResolvedValue({ data: [], error: null });
+    const bundle: GameBundle = {
+      ...scheduled({ game: { isRoundCard: true, tournamentId: 'cup-1' }, players: [homePlayer({ userId: 'jon' })] }),
+      roundMatches: { cupName: 'Vårcupen', matches: [{ players: [{ userId: 'kari' }] } as unknown as RoundCardMatch] },
+    };
+    expect(await subject().fetchStartBlock(bundle)).toBe('structural');
+  });
 
   it('en dame på en tee uten damerating stopper runden: oppsettet må ordnes', async () => {
     mocks().supabase.rpc.mockResolvedValue({ data: [], error: null });
@@ -201,7 +235,8 @@ describe('fetchStartBlock', () => {
     expect(await subject().fetchStartBlock(bundle)).toBeUndefined();
   });
 
-  it('en cup-kamp avgjort ved trekk blir ikke spilt', async () => {
+  // At kampen ikke blir spilt, vet `startStateOf` fra bundelen (#3174).
+  it('en cup-kamp avgjort ved trekk mangler ingenting i oppsettet', async () => {
     mocks().supabase.rpc.mockResolvedValue({ data: [], error: null });
     const bundle = scheduled({
       game: {
@@ -215,7 +250,7 @@ describe('fetchStartBlock', () => {
       ],
     });
 
-    expect(await subject().fetchStartBlock(bundle)).toBe('will_not_play');
+    expect(await subject().fetchStartBlock(bundle)).toBeNull();
   });
 
   it('et rundekort der én har trukket seg, starter for de andre (#3174)', async () => {
@@ -237,7 +272,7 @@ describe('fetchStartBlock', () => {
     expect(await subject().fetchStartBlock(bundle)).toBeNull();
   });
 
-  it('en fourball der arrangøren ikke har valgt om makkeren spiller alene, venter på oppsettet', async () => {
+  it('en fourball der arrangøren ikke har valgt om makkeren spiller alene, mangler ingenting i oppsettet', async () => {
     mocks().supabase.rpc.mockResolvedValue({ data: [], error: null });
     const bundle = scheduled({
       game: {
@@ -253,6 +288,6 @@ describe('fetchStartBlock', () => {
       ],
     });
 
-    expect(await subject().fetchStartBlock(bundle)).toBe('structural');
+    expect(await subject().fetchStartBlock(bundle)).toBeNull();
   });
 });

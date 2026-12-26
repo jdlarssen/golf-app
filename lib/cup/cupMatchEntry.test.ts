@@ -199,6 +199,20 @@ describe('buildCupMatchEntry — prestasjons-input (#1508)', () => {
 });
 
 describe('buildCupMatchEntry — avledet kamp leser host-ens scores', () => {
+  // #3174: Kari og Per har startet singelen sin uten best ballen. Den og singelen
+  // til Ola og Nina står planlagt, og poengene deres er de samme.
+  it.each([
+    ['best ballen', { game_mode: 'best_ball' }],
+    ['singelen til den som trakk seg', { game_mode: 'singles_matchplay', source_game_id: 'best-ball' }],
+  ])('%s gir de samme poengene også når den andre singelen er i gang', (_what, over) => {
+    const base = entryInput();
+    const players = [base.players[0]!, { ...base.players[2]!, withdrawn_at: '2026-09-09T20:00:00.000Z' }];
+    const input = entryInput({ game: { ...base.game, hole_from: 10, status: 'scheduled', ...over }, players, scores: [] });
+    const before = buildCupMatchEntry(input).match;
+    expect(before.withdrawal).toMatchObject({ outcome: 'halved' });
+    expect(buildCupMatchEntry({ ...input, neverPlayed: false }).match).toEqual(before);
+  });
+
   it('singles på back9 av host-ens scorer bygger et resultat', () => {
     const { match } = buildCupMatchEntry(
       entryInput({
@@ -321,10 +335,10 @@ describe('buildCupMatchEntry — trukne rader og scoring (#1814)', () => {
     ['ingen nøkkel, men rundekortet er ferdig (#3174)', undefined, false, true],
     ['eksplisitt nei — arrangøren har valgt regelen', false, false, false],
     ['eksplisitt ja — makkeren spiller alene', true, false, false],
-  ] as const)('playOnChoicePending: %s', (_name, flag, expected, sourceFinished) => {
+  ] as const)('playOnChoicePending: %s', (_name, flag, expected, neverPlayed) => {
     const { match } = buildCupMatchEntry(
       entryInput({
-        sourceFinished,
+        neverPlayed,
         game: {
           id: 'g1',
           status: 'scheduled',

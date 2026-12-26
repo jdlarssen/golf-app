@@ -358,7 +358,7 @@ export function describeRosterFailure(reason: RosterActionFailure): string {
     case 'game-finished':
       return 'Spillet er ferdig. Du kan ikke endre spillerne.';
     case 'cup-roster-locked':
-      return 'Dette er en cupkamp. Bytt spilleren på cupsiden i stedet.';
+      return 'Dette er en cupkamp. Bytt spilleren på cupsiden før runden starter.';
     case 'roster-full':
       return 'Formatet har ikke plass til flere spillere.';
     case 'not-active':
@@ -434,11 +434,15 @@ export function describeStartRefusal(refusal: StartRoundRefusal): string {
       return 'Noen på spillerlista har ikke fullført registreringen ennå. De må logge inn og fylle inn navn + HCP før spillet kan startes.';
     case 'incomplete_sides':
       return 'En eller begge sider mangler spillere. Alle spillere må ha en side og begge sider må være fulltallige før spillet kan startes.';
+    case 'waits_for_round':
+      return 'Matchen starter sammen med runden sin. Start runden, så starter matchen også.';
+    case 'player_outside_matches':
+      return 'Noen på runden er ikke med i noen av matchene. Fjern dem fra spillerlista før du starter runden.';
     case 'decided_by_withdrawal':
       return 'Kampen er allerede avgjort uten spill — noen trakk seg. Kan ikke startes.';
     // #2214: en avsluttet cup står fast, så kampen starter aldri.
     case 'cup_finished':
-      return 'Cupen er avsluttet. Kampen kan ikke startes eller gjenåpnes.';
+      return 'Cupen er avsluttet. Spillet kan ikke startes eller gjenåpnes.';
     case 'unassigned_teams':
       return 'Noen spillere står uten lag. Fordel dem på lag før du starter runden.';
     // #2569: et lag utenfor lagstørrelsene formatet tillater (4/4/2 à 4).

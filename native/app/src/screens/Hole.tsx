@@ -169,6 +169,7 @@ import {
   cardModeFor,
   filledHolesForOwner,
   findMyTeamCard,
+  lockedHolesFor,
   myTeamCaptainId,
   showsTeeStarterPicker,
   teamExtraForHole,
@@ -662,6 +663,9 @@ function HoleView({
   // lagets stempel som gjelder: leverer én makker, er kortet frosset for alle.
   const mySubmittedAt = collapsed && !scribe ? (myCard?.submittedAt ?? null) : me.submitted_at;
   const locked = bundle.game.status !== 'active' || mySubmittedAt != null;
+  // #3174: leverer hver spiller sitt eget kort, låser makkerens levering bare
+  // slagene. Veien til levering følger mitt eget kort.
+  const canDeliver = !locked || (bundle.game.status === 'active' && !deliveryCoversWholeTeam(mode) && me.submitted_at == null);
   // Badgen hentes fra motoren, og bare når vi faktisk skal tegne lagrader.
   // Wolf og BBB kollapser aldri (`modeCollapsesToTeamCard` dekker
   // scramble-familien, alternate shot og patsome fra hull 7), så dette
@@ -1050,7 +1054,9 @@ function HoleView({
     return () => clearTimeout(timer);
   }, [countdownOn, holeNumber, goToHole]);
 
-  const allHolesFilled = ownHoles.every((n) => myFilled.includes(n));
+  // Et hull en lagkamerats levering har låst, er ferdig for meg (#3174).
+  const lockedForMe = lockedHolesFor(roster, userId, cardMode, ownHoles);
+  const allHolesFilled = ownHoles.every((n) => myFilled.includes(n) || lockedForMe.has(n));
   // Telleren over radene: seter på skinna, spillere i kortformatene.
   const rowCount = usesRail ? seats.length : flight.length;
   const enteredCount = usesRail
@@ -1171,6 +1177,8 @@ function HoleView({
               ? 'Spillet er ikke aktivt. Føringen er låst.'
               : scribe
                 ? 'Alle kortene i gruppa er levert. Føringen er låst.'
+              : canDeliver
+                ? 'Laget har levert, så slagene er låst. Du må fortsatt levere ditt eget kort.'
               : collapsed
                 ? `Lagkortet er levert. Føringen er låst. ${reopenHint(isGameOrganiser(bundle.game, userId))}`
                 : `Kortet ditt er levert. Føringen er låst. ${reopenHint(isGameOrganiser(bundle.game, userId))}`}
@@ -1309,10 +1317,10 @@ function HoleView({
           />
         ) : null}
 
-        {/* #1954 Del B: et låst hull har ingenting å levere. Nettsiden sender et
+        {/* #1954 Del B: et levert kort har ingenting mer å levere. Nettsiden sender et
             ferdig spill og et levert kort til spillsiden; her står forklaringen
             over («Føringen er låst»), uten knappen. */}
-        {!locked && (holeNumber === lastOwnHole || allHolesFilled) ? (
+        {canDeliver && (holeNumber === lastOwnHole || allHolesFilled) ? (
           bridge ? (
             <Tap
               style={ui.button}
@@ -1330,6 +1338,11 @@ function HoleView({
               </Text>
             </Tap>
           )
+        ) : locked && canDeliver ? (
+          // Skinna med «Neste hull» står ikke på et låst hull.
+          <Tap style={ui.button} onPress={() => goToHole(holeNumber + 1)} testID="hole-next">
+            <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.buttonText}>Neste hull</Text>
+          </Tap>
         ) : null}
         {boundary ? (
           <Tap

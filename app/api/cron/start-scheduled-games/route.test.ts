@@ -81,6 +81,7 @@ import { startScheduledGame } from '@/lib/games/startScheduledGame';
 import { startDerivedGames } from '@/lib/games/syncDerivedGamesStatus';
 import { maybeNotifyAutoStartBlocked } from '@/lib/notifications/autoStartBlocked';
 import { notifyPlayersGameStarted } from '@/lib/notifications/events';
+import { maybeNotifyAutoStartBlocked } from '@/lib/notifications/autoStartBlocked';
 import { POST } from './route';
 
 const startScheduledGameMock = vi.mocked(startScheduledGame);
@@ -164,6 +165,27 @@ describe('POST /api/cron/start-scheduled-games', () => {
     });
   });
 
+  // #3174: Nina trakk seg, så best ballen starter aldri. Singelen gikk ut av den
+  // i starten, og ingen annen runde sier fra for den.
+  it('en singel som forlot runden sin, varsler Kari og Per én gang hver', async () => {
+    const pair = [{ user_id: 'kari' }, { user_id: 'per' }];
+    rosters.set('g-single', pair);
+    dueReturnsMock.mockResolvedValue({
+      data: [
+        dueGame({ id: 'g-back', tournament_id: 'cup-1', hole_from: 10 }),
+        dueGame({ id: 'g-single', tournament_id: 'cup-1', hole_from: 10, source_game_id: 'g-back' }),
+      ],
+      error: null,
+    });
+    startScheduledGameMock.mockImplementation(async (_client, id) =>
+      id === 'g-back' ? { ok: false, reason: 'decided_by_withdrawal' } : { ok: true, started: true, leftRound: true },
+    );
+
+    await POST(cronRequest());
+
+    expect(notifyStartedMock.mock.calls.map(([players, game]) => [players, game.id, game.sourceGameId])).toEqual([[pair, 'g-single', null]]);
+  });
+
   it('en annen start-vei vant flippen (started:false) → ingen varsel', async () => {
     rosters.set('g1', [{ user_id: 'p1' }]);
     dueReturnsMock.mockResolvedValue({ data: [dueGame({ id: 'g1' })], error: null });
@@ -230,5 +252,15 @@ describe('POST /api/cron/start-scheduled-games', () => {
 
     expect(notifyStartedMock).toHaveBeenCalledTimes(1);
     expect(notifyStartedMock.mock.calls[0][1].id).toBe('g1');
+  });
+
+  it('en match venter på runden sin (#3174): ingen start og ingen melding til arrangøren', async () => {
+    dueReturnsMock.mockResolvedValue({ data: [dueGame({ id: 'g-match', tournament_id: 'cup-1', source_game_id: 'g-back' })], error: null });
+    startScheduledGameMock.mockResolvedValue({ ok: false, reason: 'waits_for_round' });
+
+    await expect((await POST(cronRequest())).json()).resolves.toMatchObject({ started: [], blocked: [{ id: 'g-match', reason: 'waits_for_round' }] });
+
+    expect(maybeNotifyAutoStartBlocked).not.toHaveBeenCalled();
+    expect(startDerivedGamesMock).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { getServerClient } from '@/lib/supabase/server';
+import { inviteNoticeKey } from '@/lib/auth/inviteNotice';
 import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import { AppShell } from '@/components/ui/AppShell';
 import { Banner } from '@/components/ui/Banner';
@@ -56,6 +57,10 @@ export default async function CompleteProfile({
   const echoHcpIndex = first(params.hcp_index) ?? '';
   const echoHcpPlus = first(params.hcp_plus) === 'on';
 
+  // verifyCode lands an invitee here when the invitation gave no place.
+  const notice = first(params.invite_notice);
+  const inviteNotice = inviteNoticeKey(notice);
+
   // If the user has already completed their profile, send them on. The trigger
   // pre-creates a placeholder row with profile_completed_at = NULL, so the row
   // existing is not enough on its own.
@@ -66,7 +71,8 @@ export default async function CompleteProfile({
     .maybeSingle();
 
   if (existing?.profile_completed_at) {
-    redirect(next);
+    // The invitation is used up, so the home page says why there is no place.
+    redirect(inviteNotice && next === '/' ? `/?invite_notice=${notice}` : next);
   }
 
   // #2350: the round the player came from (`next=/games/<id>`, via the
@@ -77,11 +83,6 @@ export default async function CompleteProfile({
 
   const errorCode = resolveErrorCode(first(params.error), KNOWN_ERROR_CODES, 'unknown');
   const errorMessage = errorCode ? t(`errors.${errorCode}`) : undefined;
-
-  // #2212: verifyCode lands an invitee here when the round they were invited
-  // to had already started. Only the flag travels in the URL — never a game
-  // name — so nobody can craft a link that renders arbitrary text.
-  const showGameStartedNotice = first(params.invite_notice) === 'game_started';
 
   // Artboard «Profilstart-forslag»: the page lays out its own edges (text 20 px
   // from the side, the game card 16 px), and the column fills the screen so
@@ -101,11 +102,11 @@ export default async function CompleteProfile({
 
         {game && <OnboardingGameCard game={game} />}
 
-        {(showGameStartedNotice || errorMessage) && (
+        {(inviteNotice || errorMessage) && (
           <div className="flex flex-col gap-3 px-5 pt-5">
-            {showGameStartedNotice && (
-              <Banner tone="info" testId="invite-notice-game-started">
-                {t('inviteNoticeGameStarted')}
+            {inviteNotice && (
+              <Banner tone="info" testId={notice === 'cup_round' ? 'invite-notice-cup-round' : 'invite-notice-game-started'}>
+                {t(inviteNotice)}
               </Banner>
             )}
             {errorMessage && <Banner tone="error">{errorMessage}</Banner>}

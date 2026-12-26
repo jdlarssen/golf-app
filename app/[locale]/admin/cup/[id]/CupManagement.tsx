@@ -18,7 +18,7 @@ import { activeCupHosts, matchBlocksOneTapFinish } from '@/lib/cup/matchSubmissi
 import { formatPoints } from '@/lib/cup/formatPoints';
 import { unregisteredSideAwards } from '@/lib/cup/sideAwardsRegistered';
 import { pendingPlayOnChoices } from '@/lib/cup/pendingPlayOnChoices';
-import { isOpenForWithdrawal } from '@/lib/cup/cupWithdrawalOutcome';
+import { isOpenForWithdrawal, losesItsPointsAtFinish } from '@/lib/cup/cupWithdrawalOutcome';
 import { SideAwardsPanel, type SideAwardRosterOption } from './SideAwardsPanel';
 import { CupMatchList } from './CupMatchList';
 import { CupActionsSection } from './CupActionsSection';
@@ -217,6 +217,7 @@ export async function CupManagement({
     player_withdrawn: t('manage.statusMessages.player_withdrawn'),
     player_withdrawn_partial: t('manage.statusMessages.player_withdrawn_partial'),
     withdrawal_undone: t('manage.statusMessages.withdrawal_undone'),
+    withdrawal_undone_partial: t('manage.statusMessages.withdrawal_undone_partial'),
     play_on_saved: t('manage.statusMessages.play_on_saved'),
   };
   const errorMessage = errorCode ? errorMessageMap[errorCode] : undefined;
@@ -479,6 +480,9 @@ export async function CupManagement({
         missingAwardsList={missingAwardsList}
         notSubmittedMatchesList={notSubmittedMatchesList}
         failedMatchesList={failedMatchesList}
+        unstartedMatches={leaderboard.matches
+          .filter(losesItsPointsAtFinish)
+          .map((m) => m.matchLabel ?? t('matchFallback'))}
         errorCode={errorCode}
         deleteHref={roomHref('slett')}
         lockedGameIds={activeHostMatches.map((m) => m.gameId)}

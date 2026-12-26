@@ -145,6 +145,17 @@ describe('syncDerivedGamesStatus', () => {
     expect(supabase.patchedIds.mock.calls).toEqual([[['d1']]]);
   });
 
+  it('a match that never started is not opened with the round (#3174)', async () => {
+    const supabase = makeSupabase({
+      lookupResult: { data: [derivedRow('d1', { status: 'finished' }), derivedRow('d2', { status: 'scheduled' })], error: null },
+      updateResult: { data: [{ id: 'd1' }], error: null },
+    });
+
+    await syncDerivedGamesStatus(supabase, HOST, { status: 'active', ended_at: null });
+
+    expect(supabase.patchedIds.mock.calls).toEqual([[['d1']]]);
+  });
+
   it('swallows a 0-row UPDATE on a non-empty derived set instead of throwing (#667/#704 pattern)', async () => {
     const supabase = makeSupabase({
       lookupResult: { data: [derivedRow('d1')], error: null },
@@ -153,7 +164,7 @@ describe('syncDerivedGamesStatus', () => {
 
     const result = await syncDerivedGamesStatus(supabase, HOST, { status: 'finished' });
 
-    expect(result).toEqual({ count: 0 });
+    expect(result).toEqual({ count: 0, failed: true });
   });
 });
 
@@ -288,6 +299,16 @@ describe('finishDerivedGames', () => {
 
     expect(supabase.patchedIds.mock.calls).toEqual([[['d1']]]);
     expect(persistResultSummariesMock).toHaveBeenCalledTimes(1);
+    expect(persistScoreDifferentialsMock.mock.calls).toEqual([['d1']]);
+  });
+
+  it('a match that never started stays scheduled; one finished alone follows (#3174)', async () => {
+    const supabase = makeSupabase({
+      lookupResult: { data: [derivedRow('d1', { status: 'finished' }), derivedRow('d2', { status: 'scheduled' })], error: null },
+      updateResult: { data: [{ id: 'd1' }], error: null },
+    });
+    await finishDerivedGames(supabase, HOST, '2026-08-06T12:00:00.000Z');
+    expect(supabase.patchedIds.mock.calls).toEqual([[['d1']]]);
     expect(persistScoreDifferentialsMock.mock.calls).toEqual([['d1']]);
   });
 

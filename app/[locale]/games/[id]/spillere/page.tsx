@@ -46,7 +46,7 @@ import { CreatorRosterClient } from './CreatorRosterClient';
 import type { PlayerForHole } from '@/lib/games/getGameWithPlayers';
 import type { AppLocale } from '@/i18n/routing';
 import { localizeGameName } from '@/lib/games/autoGameName';
-import { inBundle, playersOutsideMatches } from '@/lib/games/roundBundle';
+import { bundleLock, inBundle, playersOutsideMatches, withRoundDeliveries } from '@/lib/games/roundBundle';
 import { holeCountForRange } from '@/lib/games/holeScope';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 
@@ -182,7 +182,7 @@ export default async function CreatorSpillerePage({
   const [modeRes, pendingRes] = await Promise.all([
     supabase
       .from('games')
-      .select('registration_mode, group_id, status, signups_closed_at, signup_deadline, short_id, source_game_id')
+      .select('registration_mode, group_id, status, signups_closed_at, signup_deadline, short_id, tournament_id, is_round_card, source_game_id')
       .eq('id', gameId)
       .maybeSingle<{
         registration_mode: 'invite_only' | 'manual_approval' | 'open';
@@ -193,6 +193,8 @@ export default async function CreatorSpillerePage({
         short_id: string;
         // K11-2b (#3042): a derived cup match keeps its strokes under the host.
         source_game_id: string | null;
+        tournament_id: string | null;
+        is_round_card: boolean;
       }>(),
     supabase
       .from('game_registration_requests')
@@ -221,7 +223,7 @@ export default async function CreatorSpillerePage({
       status: game.status,
       registrationMode: modeRow.registration_mode,
       groupId: modeRow.group_id,
-      tournamentId: game.tournament_id,
+      cup: modeRow,
       pendingCount,
     });
   // #2570: an organiser without the admin role shares the signup link from
@@ -231,7 +233,8 @@ export default async function CreatorSpillerePage({
   const status = game.status;
   // #2289: the organiser's way to the Startlista, where they split the players
   // into flights. Same guard as the page itself and the game page's row.
-  const showStartlistaLink = hasStartlista(
+  // Not for a scorecard or a match on a cup round: their flights are set in the cup.
+  const showStartlistaLink = bundleLock(game) === null && hasStartlista(
     status,
     game.game_mode,
     expectedTeamSize(game.mode_config),
@@ -246,7 +249,7 @@ export default async function CreatorSpillerePage({
   const bundled = isPreStart && (await inBundle(getAdminClient(), gameId, game));
   const isCupRosterLocked = bundled || (game.tournament_id !== null && !role.isAdmin);
   // #3174: but one who is in none of its matches can only leave from here.
-  const outside = bundled ? await playersOutsideMatches(getAdminClient(), gameId, game) : new Set<string>();
+  const outside = isPreStart && isCupRosterLocked ? await playersOutsideMatches(getAdminClient(), gameId, game) : new Set<string>();
   const canRemove = (id: string) => isPreStart && (!isCupRosterLocked || outside.has(id));
   const isActive = status === 'active';
   const canWithdraw = supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config));
@@ -378,6 +381,10 @@ export default async function CreatorSpillerePage({
     </Banner>
   ) : null;
 
+  // #3174: the players of a match deliver on the round, so the state line reads
+  // it there. The buttons stay with the rows of this game.
+  const cards = await withRoundDeliveries(getAdminClient(), game, players);
+
   // Pending approvals across all flights (override use-case: a peer vanished).
   const awaitingApproval =
     isActive && game.require_peer_approval
@@ -500,7 +507,8 @@ export default async function CreatorSpillerePage({
             <p className="px-1 text-sm text-muted">{t('noPlayers')}</p>
           ) : (
             <ul className="space-y-2">
-              {players.map((p) => {
+              {players.map((p, i) => {
+                const card = cards[i];
                 const wd = !!p.withdrawn_at;
                 // #2213: no Trekk/Angre on a non-admin organiser's own row.
                 // 0168's guard, clause (c), refuses a player changing their own
@@ -511,17 +519,16 @@ export default async function CreatorSpillerePage({
                 const canWithdrawRow =
                   canWithdraw && (role.isAdmin || p.user_id !== role.userId);
                 const submitted = !!p.submitted_at;
-                const approved = !!p.approved_at;
                 // #2200: «Levert av …» when the scorekeeper delivered the card.
                 const deliverer =
-                  p.submitted_by_user_id != null && p.submitted_by_user_id !== p.user_id
-                    ? players.find((q) => q.user_id === p.submitted_by_user_id)
+                  card.submitted_by_user_id != null && card.submitted_by_user_id !== p.user_id
+                    ? players.find((q) => q.user_id === card.submitted_by_user_id)
                     : undefined;
                 const pendingProfile = pendingProfileIds.has(p.user_id);
                 const state = rowState({
-                  withdrawn: wd,
-                  approved,
-                  submitted,
+                  withdrawn: !!card.withdrawn_at,
+                  approved: !!card.approved_at,
+                  submitted: !!card.submitted_at,
                   delivererName: deliverer ? playerName(deliverer) : null,
                   pendingProfile,
                   isActive,

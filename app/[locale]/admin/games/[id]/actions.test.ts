@@ -1217,6 +1217,23 @@ describe('reopenGame', () => {
     );
   });
 
+  it('#3174: the matches on the round stayed finished: the admin is told, and the round is open', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true, name: 'Per' }, error: null }, // requireAdmin
+      { data: { id: 'game-1', name: 'Vinter-cup', status: 'finished' }, error: null },
+      { data: [{ id: 'game-1' }], error: null }, // the round is opened
+      { data: null, error: { message: 'timeout' } }, // the matches are not found
+      { data: [{ user_id: 'user-a' }], error: null },
+    ]);
+    (supabaseMock.auth.getUser as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { user: { id: 'admin-1' } } });
+
+    const { reopenGame } = await import('./actions');
+    await expect(reopenGame('game-1')).rejects.toBeInstanceOf(RedirectError);
+    expect(lastRedirect()).toBe('/admin/games/game-1?error=matches_not_reopened');
+    expect(notifyMock).toHaveBeenCalledTimes(1);
+  });
+
   it('#1856: nulls finish_pipeline_at on the host AND on every derived game', async () => {
     // The marker is the finish tail's at-most-once claim. Reopening a game to
     // correct a score and finishing it again must re-run that tail — the
@@ -1296,6 +1313,30 @@ describe('reopenGame', () => {
       redirect: lastRedirect(),
       updates: supabaseMock.__fromCalls.filter((c) => c.method === 'update').length,
     }).toEqual({ redirect: '/admin/games/game-1?error=cup_finished', updates: 0 });
+  });
+
+  it.each([
+    ['finished', { data: { status: 'finished' }, error: null }, 'error=reopen_round', 0],
+    ['being played', { data: { status: 'active' }, error: null }, 'status=game_reopened', 1],
+    ['unreadable', { data: null, error: { message: 'timeout' } }, 'error=db_game', 0],
+  ])('#3174: a match whose round is %s → %s', async (_what, round, answer, updates) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    supabaseMock = buildSupabaseMock([], {}, {
+      byTable: {
+        users: [{ data: { is_admin: true, name: 'Admin' }, error: null }],
+        games: [
+          { data: { id: 'game-1', name: 'Singel 1', status: 'finished', source_game_id: 'round-1' }, error: null },
+          round,
+          { data: [{ id: 'game-1' }], error: null },
+        ],
+      },
+    });
+    (supabaseMock.auth.getUser as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { user: { id: 'admin-1' } } });
+    const { reopenGame } = await import('./actions');
+    await expect(reopenGame('game-1')).rejects.toBeInstanceOf(RedirectError);
+    expect(lastRedirect()).toBe(`/admin/games/game-1?${answer}`);
+    expect(supabaseMock.__fromCalls.filter((c) => c.method === 'update')).toHaveLength(updates);
+    expect(supabaseMock.__fromCalls.find((c) => c.table === 'games' && c.method === 'select')!.args[0]).toContain('source_game_id');
   });
 
   it('#2293: a status flip that hits 0 rows is db_game — no derived sync, audit or varsel', async () => {
@@ -1378,7 +1419,9 @@ describe('startScheduledGameAction (#2207)', () => {
   it.each([
     ['scheduled', '/games/game-1?error=derived_match_locked', 0],
     ['active', '/games/game-1?status=started', 1],
+    [null, '/games/game-1?error=db_game', 0], // the read of the round failed
   ])('a match that reads a %s round lands on %s', async (roundStatus, url, starts) => {
+    if (!roundStatus) vi.spyOn(console, 'error').mockImplementation(() => {});
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: true, name: 'Jørgen' }, error: null }, // requireAdminOrCreator
     ]);
@@ -1387,7 +1430,7 @@ describe('startScheduledGameAction (#2207)', () => {
     });
     adminSupabaseMock = buildSupabaseMock([
       { data: { source_game_id: 'card-1' }, error: null },
-      { data: { status: roundStatus }, error: null },
+      roundStatus ? { data: { status: roundStatus, game_players: [] }, error: null } : { data: null, error: { message: 'timeout' } },
     ]);
     startScheduledGameMock.mockResolvedValue({ ok: true, started: true });
 

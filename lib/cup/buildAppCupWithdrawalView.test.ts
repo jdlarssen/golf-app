@@ -16,6 +16,7 @@ const match = (gameId: string, overrides: Partial<CupWithdrawalMatchView> = {}):
   opponentLabel: 'Kari',
   side: 1,
   alreadyWithdrawn: false,
+  stopsSharedRound: false,
   outcome: { outcome: 'halved' } as CupWithdrawalMatchView['outcome'],
   ...overrides,
 });
@@ -32,6 +33,7 @@ const context = (pending: CupWithdrawalMatchView[], untouched: CupWithdrawalMatc
   player: { userId: 'ola', name: 'Ola Kompis' },
   pending,
   untouched,
+  decided: untouched.filter((row) => row.alreadyWithdrawn),
 });
 
 describe('utfallene', () => {
@@ -75,4 +77,12 @@ describe('hva skjermen er', () => {
     expect(body.alreadyWithdrawn).toBe(false);
     expect(body.untouched).toEqual([{ gameId: 'i-gang', label: 'i-gang' }]);
   });
+});
+
+// #3174: dag 1 er avgjort av trekket. Den gjør ikke skjermen om til en angring.
+it('en avgjort kamp står for seg, og spilleren regnes ikke som trukket', () => {
+  const body = buildAppCupWithdrawalView(context([match('dag-2')], [match('dag-1', { alreadyWithdrawn: true })]), { isSelf: false });
+  expect(body.alreadyWithdrawn).toBe(false);
+  expect(body.matches.map((m) => m.gameId)).toEqual(['dag-2']);
+  expect(body.decided).toEqual([{ gameId: 'dag-1', label: 'dag-1' }]);
 });

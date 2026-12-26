@@ -70,6 +70,10 @@ vi.mock('./tournamentGameDeletion', () => ({
   planTournamentGameDeletion: (...args: unknown[]) => deletionPlanMock(...args),
 }));
 
+// Boundary mock for deleteTournament (#3174): its own rows are archive.test.ts's business.
+const archiveMock = vi.fn(async (..._a: unknown[]) => 0);
+vi.mock('@/lib/notifications/archive', () => ({ archiveNotificationsAbout: (...a: unknown[]) => archiveMock(...a) }));
+
 // Boundary mocks for startTournament's varsel-vifte (#1902). All three open
 // their own clients or reach Resend; their own behaviour is covered where they
 // live. Here they only have to not eat queue entries — and
@@ -428,6 +432,28 @@ describe('swapCupMatchPlayer — happy path (#1473)', () => {
       ['maybeSingle'],
     ]);
   });
+});
+
+// #3174: best ballen er avgjort av et trekk som er angret. Singelen står igjen.
+it('swapCupMatchPlayer skriver bare singelen når best ballen aldri blir spilt', async () => {
+  const played = readsUpToRoster({
+    games: [...SPLIT_GAMES, { id: 'g-left', status: 'active', source_game_id: null, mode_config: { left_round_id: 'g-host' } }],
+  });
+  const roster = SPLIT_PLAYERS.map((row) => ({ ...row, withdrawn_at: row.game_id === 'g-host' && row.user_id === 'out' ? '2026-09-09T20:00:00.000Z' : null }));
+  adminMock = buildSupabaseMock([
+    ...played.map((step) => (step.data === SPLIT_PLAYERS ? { data: roster, error: null } : step)),
+    { data: [outRow('g-derived')], error: null },
+    { data: null, error: null },
+    { data: [{ id: 'g-derived', status: 'scheduled' }], error: null },
+    { data: ROSTER_AFTER_SWAP, error: null },
+  ]);
+  supabaseMock = buildSupabaseMock([cupAdminUser]);
+  setUser('admin-1');
+
+  const { swapCupMatchPlayer } = await import('./actions');
+  await swapCupMatchPlayer(swapForm()).catch(() => {});
+
+  expect(gamePlayerCalls('insert').map((c) => (c.args[0] as { game_id: string }).game_id)).toEqual(['g-derived']);
 });
 
 /**
@@ -1217,8 +1243,8 @@ describe('club cup: any club admin can delete and start it (#2214)', () => {
   it('deletes the never-played matches with the admin client, scoped to the cup', async () => {
     deletionPlanMock.mockResolvedValue({
       hostIdsToDelete: ['g1', 'g2'],
-      derivedIdsRidingAlong: [],
-      totalGames: 2,
+      derivedIdsRidingAlong: ['m1'],
+      totalGames: 3,
     });
     adminMock = buildSupabaseMock([
       { data: { group_id: 'club-1' }, error: null }, // gate
@@ -1251,9 +1277,14 @@ describe('club cup: any club admin can delete and start it (#2214)', () => {
         ['in', 'id', ['g1', 'g2']],
         ['eq', 'tournament_id', 'cup-1'],
         ['neq', 'status', 'finished'],
+        ['eq', 'tournament_id', 'cup-1'], // the games that stay
       ],
       requestGamesDelete: false,
     });
+    // #3174: nothing points at the cup or its games afterwards, also not at the match that rode along.
+    const { revalidateTag } = await import('next/cache');
+    expect(vi.mocked(revalidateTag).mock.calls.map(([tag]) => tag)).toEqual(expect.arrayContaining(['game-g1', 'game-g2', 'game-m1']));
+    expect(archiveMock.mock.calls).toEqual([['game_id', ['g1', 'g2', 'm1']], ['tournament_id', ['cup-1']]]);
   });
 
   it('fewer rows deleted than planned → delete_failed, and the cup row stays', async () => {
@@ -1285,6 +1316,7 @@ describe('club cup: any club admin can delete and start it (#2214)', () => {
       redirect: '/klubber/club-1/cup/cup-1/slett?error=delete_failed',
       cupDeleted: false,
     });
+    expect(archiveMock).not.toHaveBeenCalled();
   });
 
   it('a cup row delete that touches no row is delete_failed, never cup_deleted', async () => {

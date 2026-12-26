@@ -6,9 +6,10 @@
 // hentes med `incomplete_profile_ids` (SECURITY DEFINER, gitt til
 // `authenticated`, 0185) med appens egen klient. Bare lesing.
 //
-// To ting appen ikke vet like godt som serveren, og det er akseptert:
-// - Cupens status står ikke i bundelen (`tournamentStatus: null` = ukjent, som
-//   i kjernen), så en kamp i en avsluttet cup gir ingen sperre her.
+// #3174: cupens status, trekkene og runden en match leser, står i bundelen.
+// `startStateOf` svarer for dem uten nett, så venterommet spør ikke hit om dem.
+//
+// Én ting vet appen ikke like godt som serveren, og det er akseptert:
 // - `hasUser` er alltid sann. Bundelen slår `users`-embeden sammen til
 //   navn/kallenavn og kan ikke skille «RLS skjulte raden» fra «ingen bruker».
 //   FK-en garanterer brukerraden, og serveren leser med service-rolle, der
@@ -19,11 +20,6 @@
 // tilbake til «Starter snart» fordi ett kall feilet.
 import { startBlockReason, type StartBlockInput } from '../../../../lib/games/startBlockReason';
 import { STRUCTURAL_BLOCK_REASONS } from '../../../../lib/games/startBlockReasons';
-import {
-  isPlayOnChoicePending,
-  readWithdrawalPlayOn,
-  type CupWithdrawalInput,
-} from '../../../../lib/cup/cupWithdrawalOutcome';
 import type { TeeBoxRatings, TeeGender } from '../../../../lib/games/teeRating';
 import type { WaitingRoomBlock } from '../lib/waitingRoom';
 import { supabase } from '../supabase';
@@ -49,6 +45,17 @@ export function toTeeBoxRatings(tee: BundleTeeRatings | null | undefined): TeeBo
   };
 }
 
+/**
+ * #3174: står det en spiller på rundekortet som ikke er med i noen match? Som
+ * `playersOutsideMatches` på serveren: bare de som ikke er trukket fra runden, og
+ * en som er trukket fra matchen, er fortsatt med i den. Ikke lest: `undefined`.
+ */
+function outsideMatches({ game, players, roundMatches }: GameBundle): boolean | undefined {
+  if (!game.isRoundCard || !roundMatches) return undefined;
+  const inMatch = new Set(roundMatches.matches.flatMap((match) => match.players.map((p) => p.userId)));
+  return players.some((p) => p.withdrawnAt == null && !inMatch.has(p.userId));
+}
+
 /** Bundelen som `startBlockReason`-input. Ren, så testen kan låse den. */
 export function startBlockInput(bundle: GameBundle, pendingUserIds: string[]): StartBlockInput {
   const { game } = bundle;
@@ -59,8 +66,9 @@ export function startBlockInput(bundle: GameBundle, pendingUserIds: string[]): S
     teeBoxId: game.teeBoxId,
     tee: toTeeBoxRatings(bundle.teeRatings),
     tournamentId: game.tournamentId,
-    tournamentStatus: null,
+    tournamentStatus: game.cupStatus ?? null,
     scheduledTeeOffAt: game.scheduledTeeOffAt,
+    playerOutsideMatches: outsideMatches(bundle),
     roster: bundle.players.map((p) => ({
       userId: p.userId,
       teeGender: p.teeGender as TeeGender,
@@ -76,27 +84,7 @@ export function startBlockInput(bundle: GameBundle, pendingUserIds: string[]): S
 }
 
 /**
- * Venter cup-kampen på arrangørens valg om makkeren spiller alene (#1967)?
- * Kjernen svarer `decided_by_withdrawal` også da, men kampen kan bli spilt.
- * Samme bygging som `lib/cup/cupWaitingRoomWithdrawalState.ts`. Webben krever
- * i tillegg at cupen er i gang; bundelen har ikke cup-status.
- */
-function playOnChoicePending(bundle: GameBundle): boolean {
-  const { game } = bundle;
-  const input: CupWithdrawalInput = {
-    status: game.status as CupWithdrawalInput['status'],
-    gameMode: game.gameMode,
-    scheduledTeeOffAt: game.scheduledTeeOffAt,
-    playOn: readWithdrawalPlayOn(game.modeConfig),
-    players: bundle.players
-      .filter((p) => p.teamNumber === 1 || p.teamNumber === 2)
-      .map((p) => ({ userId: p.userId, side: p.teamNumber as 1 | 2, withdrawnAt: p.withdrawnAt })),
-  };
-  return isPlayOnChoicePending(input, game.modeConfig);
-}
-
-/**
- * Hva venterommet skal si om sperren. `null` = ingen sperre. `undefined` =
+ * Må arrangøren ordne noe før runden kan starte? `null` = nei. `undefined` =
  * ukjent (feil eller offline), og da står forrige svar.
  */
 export async function fetchStartBlock(
@@ -113,12 +101,7 @@ export async function fetchStartBlock(
       pendingUserIds = (data as { id: string }[]).map((row) => row.id);
     }
     const block = startBlockReason(startBlockInput(bundle, pendingUserIds));
-    if (!block) return null;
-    if (STRUCTURAL_BLOCK_REASONS.has(block.reason)) return 'structural';
-    if (block.reason === 'decided_by_withdrawal') {
-      return playOnChoicePending(bundle) ? 'structural' : 'will_not_play';
-    }
-    return null;
+    return block && STRUCTURAL_BLOCK_REASONS.has(block.reason) ? 'structural' : null;
   } catch {
     return undefined;
   }

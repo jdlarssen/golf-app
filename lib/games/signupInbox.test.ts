@@ -291,6 +291,10 @@ describe('signupInboxState', () => {
     // Eiersvar 5: klubbrunde med «bare inviterte» er åpen for medlemmene.
     { name: 'klubbrunde, bare inviterte', game: { ...base, registration_mode: 'invite_only' as const, group_id: 'g' }, expected: 'open' },
     { name: 'klubbrunde, bare inviterte, stengt', game: { ...base, registration_mode: 'invite_only' as const, group_id: 'g', signups_closed_at: CLOSED }, expected: 'closed' },
+    // #3174: the players are set in the cup, whatever the round's own setting says.
+    { name: 'runde i en cup', game: { ...base, tournament_id: 'cup' }, expected: 'cup' },
+    { name: 'scorekort i en slettet cup, bare inviterte', game: { ...base, registration_mode: 'invite_only' as const, is_round_card: true }, expected: 'cup' },
+    { name: 'cuprunde som pågår', game: { ...base, status: 'active' as const, tournament_id: 'cup' }, expected: 'locked' },
   ])('$name → $expected', ({ game, expected }) => {
     expect(signupInboxState(game)).toBe(expected);
   });
@@ -306,7 +310,11 @@ describe('canToggleSignups', () => {
     ['active', 'manual_approval', null, false],
     ['finished', 'invite_only', 'group-1', false],
   ] as const)('%s / %s / gruppe %s → %s', (status, mode, groupId, expected) => {
-    expect(canToggleSignups(status, mode, groupId)).toBe(expected);
+    expect(canToggleSignups(status, mode, groupId, {})).toBe(expected);
+  });
+
+  it.each([{ tournament_id: 'cup' }, { is_round_card: true }, { source_game_id: 'card' }])('aldri i en cup (#3174): %j', (cup) => {
+    expect(canToggleSignups('scheduled', 'open', null, cup)).toBe(false);
   });
 });
 
@@ -315,7 +323,7 @@ describe('showsSignupsLink («Påmeldinger» på «Styr spillere»)', () => {
     status: 'scheduled' as const,
     registrationMode: 'invite_only' as const,
     groupId: null as string | null,
-    tournamentId: null as string | null,
+    cup: {},
     pendingCount: 0 as number | null,
   };
 
@@ -328,8 +336,10 @@ describe('showsSignupsLink («Påmeldinger» på «Styr spillere»)', () => {
     { name: 'ferdig, ingen ventende', round: { ...round, status: 'finished' as const }, expected: false },
     { name: 'ferdig med ventende forespørsel (#1060)', round: { ...round, status: 'finished' as const, pendingCount: 1 }, expected: true },
     { name: 'pågår, tellingen feilet', round: { ...round, status: 'active' as const, pendingCount: null }, expected: false },
-    { name: 'cupkamp før start', round: { ...round, tournamentId: 'cup-1' }, expected: false },
-    { name: 'cupkamp med ventende', round: { ...round, tournamentId: 'cup-1', pendingCount: 2 }, expected: false },
+    { name: 'cupkamp før start', round: { ...round, cup: { tournament_id: 'cup-1' } }, expected: false },
+    { name: 'cupkamp med ventende (#3174)', round: { ...round, cup: { tournament_id: 'cup-1' }, pendingCount: 2 }, expected: true },
+    { name: 'scorekort i en slettet cup (#3174)', round: { ...round, cup: { is_round_card: true } }, expected: false },
+    { name: 'scorekort i en slettet cup med ventende', round: { ...round, cup: { is_round_card: true }, pendingCount: 1 }, expected: true },
   ])('$name → $expected', ({ round: r, expected }) => {
     expect(showsSignupsLink(r)).toBe(expected);
   });

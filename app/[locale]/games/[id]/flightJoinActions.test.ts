@@ -106,6 +106,29 @@ describe('joinFlight', () => {
     expect(adminMock.from).toHaveBeenCalledTimes(1);
   });
 
+  it('en runde i en cup → flight_bound_to_team uten skriving (#3174)', async () => {
+    adminMock = buildSupabaseMock([
+      { data: { user_id: USER_ID, withdrawn_at: null, flight_number: 1, team_number: null }, error: null },
+      { data: { status: 'scheduled', game_mode: 'solo_strokeplay', mode_config: null, tournament_id: 'cup', is_round_card: true }, error: null },
+    ]);
+    const { joinFlight } = await import('./flightJoinActions');
+    expect(await joinFlight(GAME_ID, 2)).toEqual({ ok: false, error: 'flight_bound_to_team' });
+    expect(adminMock.__fromCalls.some((c) => c.method === 'update')).toBe(false);
+    expect(adminMock.__fromCalls.filter((c) => c.method === 'select')[1]!.args[0]).toMatch(/tournament_id, is_round_card, source_game_id/);
+  });
+
+  it('matchene på runden kan ikke leses → db_error uten skriving (#3174)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    adminMock = buildSupabaseMock([
+      { data: { user_id: USER_ID, withdrawn_at: null, flight_number: 1, team_number: null }, error: null },
+      { data: { ...SOLO_GAME, tournament_id: 'cup', is_round_card: false, source_game_id: null }, error: null },
+      { data: null, error: { message: 'timeout' } },
+    ]);
+    const { joinFlight } = await import('./flightJoinActions');
+    expect(await joinFlight(GAME_ID, 2)).toEqual({ ok: false, error: 'db_error' });
+    expect(adminMock.__fromCalls.some((c) => c.method === 'update')).toBe(false);
+  });
+
   it('spiller uten lag i Texas → flight_bound_to_team uten skriving (#2290)', async () => {
     // Solo-påmelding i et lagformat: laget er ikke fordelt ennå, men flighten
     // er fortsatt laget. Et valg her ville blitt stående når lagene fordeles.

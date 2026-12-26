@@ -27,7 +27,7 @@ export function buildAppCupWithdrawalView(
   context: CupWithdrawalContext,
   opts: { isSelf: boolean },
 ): AppCupWithdrawalView {
-  const { tournament, player, pending, untouched } = context;
+  const { tournament, player, pending, untouched, decided } = context;
   const teamNames = { team1: tournament.team_1_name, team2: tournament.team_2_name };
   const matches = pending
     .filter((match) => !match.alreadyWithdrawn)
@@ -42,6 +42,7 @@ export function buildAppCupWithdrawalView(
         canPlayOn: match.canPlayOn,
         playOn: match.playOn,
         partnerName: match.partnerName,
+        stopsSharedRound: match.stopsSharedRound,
       }),
     );
   return {
@@ -56,5 +57,6 @@ export function buildAppCupWithdrawalView(
     alreadyWithdrawn: pending.some((match) => match.alreadyWithdrawn),
     matches,
     untouched: untouched.map((match) => ({ gameId: match.gameId, label: match.matchLabel })),
+    decided: decided.map((match) => ({ gameId: match.gameId, label: match.matchLabel })),
   };
 }

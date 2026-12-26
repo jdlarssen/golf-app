@@ -92,6 +92,11 @@ Typed clients (#672) make wrong column names a compile error — treat a red squ
   only the round's organiser sets it. A tee a player uses is archived, not deleted, by a course
   save (`planTeeRemovals`).
 
+- **Side and flight in a bundle are changed by the server** (0283, #3174):
+  `guard_game_players_bundle_grouping` refuses a signed-in non-admin that changes `team_number` or
+  `flight_number` on a game in a bundle (`game_in_bundle`, see `games`). Writing the same value
+  again passes, and an INSERT is not checked.
+
 - **Guard trigger `guard_game_players_self_update`** (migrations 0103/0106, #670/#704):
   - A player cannot self-approve their own scorecard or change their own `course_handicap` post-start.
   - A peer may only touch approval columns on another player's row. Since 0191 the peer allowlist
@@ -206,6 +211,11 @@ Do **not** assume one shape across the three. `games.status` is a typed enum; th
   (`can_manage_tournament`, the mirror of the tournaments UPDATE policy; a derived game's source
   must be in the same cup), and `group_id` only from a club member. Changing a link to `NULL`
   is never checked (ON DELETE SET NULL). Service role and global admins pass.
+- **A game in a bundle is started by the server** (0283, #3174): `guard_games_bundle_start` refuses
+  a signed-in non-admin that sets `status` to `active` on a round card, a match that reads a round,
+  or a cup game that a match reads (`game_in_bundle`, the mirror of `inBundle` in
+  `lib/games/roundBundle.ts`; `lib/games/roundBundleDbRule.test.ts` holds the two alike). Finish,
+  name and course are not checked here. The sides and flights have the same rule on `game_players`.
 - **Guard trigger `guard_games_league_round_id`** (0186, #2207): a non-null, new or changed
   `league_round_id` only from the service role or a global admin; the flight start inserts
   through the admin client. Clearing it is never checked.

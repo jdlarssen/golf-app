@@ -2,7 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
 import { allSettledInBatches } from '@/lib/async/allSettledInBatches';
-import { withdrawalOfGameRow } from '@/lib/cup/cupWithdrawalOutcome';
+import { isNotStartedCupMatch } from '@/lib/cup/cupWithdrawalOutcome';
 import { expectAffected } from '@/lib/supabase/affectedRows';
 import { isSilentBlockReason } from '@/lib/notifications/autoStartBlocked';
 import { expireGameCache } from './expireGameCache';
@@ -74,10 +74,10 @@ type DerivedGameRow = {
 
 /**
  * The derived games that follow the host when it finishes and reopens: all but
- * the matches a withdrawal decided before the start. The cup derives their
- * points from «not started» and `withdrawn_at` (#1814), so a match marked
- * finished or active would lose them. A round card starts with such a match on
- * it (#3174).
+ * the matches that never started (#3174). One a withdrawal decided gets its cup
+ * points from «not started» and `withdrawn_at` (#1814) and would lose them, and
+ * one the start left behind has no course handicaps to count with. A match
+ * already finished alone does follow.
  */
 async function findPlayedDerivedGames(
   supabase: SupabaseClient<Database>,
@@ -93,7 +93,7 @@ async function findPlayedDerivedGames(
   if (error) {
     throw new Error(`findPlayedDerivedGames: ${error.message}`);
   }
-  return (data ?? []).filter((game) => withdrawalOfGameRow(game, game.game_players) === null);
+  return (data ?? []).filter((game) => !isNotStartedCupMatch(game.status));
 }
 
 /**
@@ -119,12 +119,13 @@ async function findPlayedDerivedGames(
  * `notifyAchievementUnlocks`): every failure is caught and logged here so
  * a fan-out problem can never roll back or block the host's own status
  * change, which has already committed by the time this runs.
+ * `failed` tells the caller, who says so to the one who reopened (#3174).
  */
 export async function syncDerivedGamesStatus(
   supabase: SupabaseClient<Database>,
   hostGameId: string,
   patch: DerivedStatusPatch,
-): Promise<{ count: number }> {
+): Promise<{ count: number; failed?: true }> {
   try {
     const derived = await findPlayedDerivedGames(supabase, hostGameId);
     if (derived.length === 0) return { count: 0 };
@@ -147,7 +148,7 @@ export async function syncDerivedGamesStatus(
       patch,
       err,
     });
-    return { count: 0 };
+    return { count: 0, failed: true };
   }
 }
 
@@ -225,10 +226,11 @@ export async function finishDerivedGames(
  * Since F3d (#1441 owner-QA), a cup with a start time gives EVERY generated
  * match a `scheduled_tee_off_at` — both passes, hosts and derived alike (see
  * `resolveScheduledTeeOffAt` and its call site in the cup match generator).
- * A derived game can therefore also be picked up on its own by the cron
- * sweep or the E1 page-visit fallback; this fan-out just normally gets there
- * first, since the host and its derived games share the same tee-off minute.
- * Whoever wins, the flip is idempotent and optimistic-locked.
+ * The cron sweep and the E1 page-visit fallback therefore also try a derived
+ * game on its own, but the start answers `waits_for_round` until the round has
+ * started (#3174). The exception is a round decided by a withdrawal: it never
+ * starts, so its matches do not wait for it. The flip is idempotent and
+ * optimistic-locked.
  *
  * Derived games started here deliberately fan out NO `game_started` varsel
  * (#1450): the host owns the cup-start notification, and a derived match's

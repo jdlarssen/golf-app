@@ -13,6 +13,7 @@ import {
   gameInviteExpiresAtFromNow,
   inviteExpiresAtFromNow,
 } from '@/lib/auth/inviteExpiry';
+import { inBundle, readFailed } from '@/lib/games/roundBundle';
 import { isRosterLocked } from '@/lib/games/status';
 import {
   extendAndMailInvitation,
@@ -162,7 +163,7 @@ export async function resendInvitation(formData: FormData) {
   if (inv.game_id) {
     const { data: game, error: gameError } = await supabase
       .from('games')
-      .select('name, game_mode, status')
+      .select('name, game_mode, status, tournament_id, is_round_card, source_game_id')
       .eq('id', inv.game_id)
       .maybeSingle();
     if (gameError) {
@@ -171,6 +172,11 @@ export async function resendInvitation(formData: FormData) {
     }
     if (!game || isRosterLocked(game.status)) {
       redirect({ href: '/admin/spillere?error=resend_game_locked', locale });
+    }
+    // #3174: the login gives no roster spot on a cup round (afterLogin).
+    const bundled = await inBundle(getAdminClient(), inv.game_id, game).catch(readFailed);
+    if (bundled !== false) {
+      redirect({ href: `/admin/spillere?error=${bundled ? 'resend_cup_round' : 'resend_failed'}`, locale });
     }
     // #2445 (orchestrator's decision 03.10): a draft holds its e-mail
     // invitations. Nothing is extended and nothing is mailed here:

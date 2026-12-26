@@ -3,7 +3,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { COURSE_HOLES_SELECT, SCORES_SELECT } from '@/lib/supabase/queryFragments';
 import type { CupPerformanceGame } from './computeCupAwards';
 import type { CupRound } from './cupLive';
-import { withdrawalOfGameRow } from './cupWithdrawalOutcome';
+import { neverPlayedMatches, withdrawalOfGameRow } from './cupWithdrawalOutcome';
 import { computeSubmissionStatusByGame } from './matchSubmissionStatus';
 import { buildCupRoster, type CupRoster, type CupRosterPlayer } from './cupRoster';
 import {
@@ -98,6 +98,7 @@ export type CupSnapshot = {
 
 type GameRow = CupMatchGameRow & {
   name: string;
+  started_at: string | null;
   course_id: string | null;
   tee_box_id: string | null;
   created_at: string;
@@ -210,7 +211,7 @@ export async function getCupSnapshot(
   const { data: gameRows, error: gErr } = await supabase
     .from('games')
     .select(
-      'id, name, status, game_mode, mode_config, tournament_match_label, course_id, tee_box_id, created_at, created_by, hole_from, hole_to, source_game_id, is_round_card, cup_win_points, cup_tie_points, score_visibility, scheduled_tee_off_at',
+      'id, name, status, game_mode, mode_config, tournament_match_label, course_id, tee_box_id, created_at, created_by, hole_from, hole_to, source_game_id, is_round_card, cup_win_points, cup_tie_points, score_visibility, scheduled_tee_off_at, started_at',
     )
     .eq('tournament_id', tournamentId)
     .order('created_at', { ascending: true });
@@ -296,11 +297,16 @@ export async function getCupSnapshot(
 
   // Roster: distinct players grouped by team_number across all matches, i
   // kamp-rekkefølge (created_at asc) — sidepoeng-mappingen under slår opp i det.
+  const neverPlayed = neverPlayedMatches(games);
   const roster = buildCupRoster(
-    games.map((g) => ({ status: g.status, players: playersByGame.get(g.id) ?? [] })),
+    games.map((g) => ({
+      status: g.status,
+      players: playersByGame.get(g.id) ?? [],
+      neverPlayed: neverPlayed.has(g.id),
+      startedAt: g.started_at,
+    })),
   );
 
-  const finishedIds = new Set(games.filter((g) => g.status === 'finished').map((g) => g.id));
   const matchInputs: CupMatchInput[] = [];
   const performanceInputs: CupPerformanceGame[] = [];
 
@@ -319,7 +325,7 @@ export async function getCupSnapshot(
       // #1502/#1488 (K4/K5): «Scorekort levert» + helt-trukket-flagget. Avledede
       // kamper arver host-statusen; se pre-passet over.
       submission: submissionStatusByGame.get(game.id)!,
-      sourceFinished: game.source_game_id !== null && finishedIds.has(game.source_game_id),
+      neverPlayed: neverPlayed.has(game.id),
       unknownLabel,
     });
     matchInputs.push(match);

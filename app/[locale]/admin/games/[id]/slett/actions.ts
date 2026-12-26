@@ -9,7 +9,7 @@ import { requireAdminOrCreator } from '@/lib/admin/auth';
 import { safeParsePrizes } from '@/lib/games/prizes';
 import { removeUnusedSponsorLogos } from '@/lib/games/sponsorLogoCleanup';
 import type { GameStatus } from '@/lib/games/status';
-import { matchIdsOn } from '@/lib/games/roundBundle';
+import { matchIdsOn, readFailed } from '@/lib/games/roundBundle';
 import { canCancelWithNotice } from '@/lib/games/gameCancellation';
 import { normalizeCancelMessage } from '@/lib/games/cancelMessage';
 import {
@@ -17,7 +17,7 @@ import {
   type CancellationRecipient,
 } from '@/lib/games/gameCancellation.server';
 import { notify } from '@/lib/notifications/notify';
-import { archiveNotificationsForGame } from '@/lib/notifications/archive';
+import { archiveNotificationsAbout } from '@/lib/notifications/archive';
 import type { NotificationPayload } from '@/lib/notifications/types';
 import { sendGameCancelledNotification } from '@/lib/mail/gameCancelledNotification';
 import { getPrivateUserFields } from '@/lib/users/privateUserFields';
@@ -102,7 +102,8 @@ export async function deleteGame(formData: FormData) {
 
   // #3174: the matches on a cup round go with it, and their pages are cached too.
   // Also when the cup is gone. Service role: a match may be somebody else's.
-  const matchIds = await matchIdsOn(getAdminClient(), gameId);
+  const matchIds = await matchIdsOn(getAdminClient(), gameId).catch(readFailed);
+  if (!matchIds) redirect({ href: `${slettHref}?error=delete_failed`, locale });
 
   // Delete the game row. FK ON DELETE CASCADE handles game_players, scores and
   // invitations (0001). Cascade actions bypass child-table RLS, so a creator's
@@ -121,9 +122,9 @@ export async function deleteGame(formData: FormData) {
     redirect({ href: `${slettHref}?error=delete_failed`, locale });
   }
 
-  // #2481: the game's old notices (invite, player_added, …) leave every inbox,
-  // for any delete. Best-effort, never throws.
-  await archiveNotificationsForGame(gameId);
+  // #2481: the old notices (invite, player_added, …) leave every inbox, for any
+  // delete, also those of the matches that went along. Best-effort, never throws.
+  await archiveNotificationsAbout('game_id', [gameId, ...matchIds]);
 
   if (notice) {
     await sendCancellationNotices(game, notice, ctx.name);

@@ -24,6 +24,7 @@ import type { EndRoundFailure } from '../data/endGame';
 // kompileringen, så koden her er fortsatt ren tekst.
 import type { ReminderFailure } from '../data/remind';
 import { formatNameList } from './display';
+import { FINISH_DOOR_TEXT } from './finishDoor';
 import { GENERIC_DB, OFFLINE_NOTE } from './rosterCopy';
 import { fillCopy } from './sideTournamentCopy';
 import { WEB_LINK_TEXT } from './webLink';
@@ -60,6 +61,8 @@ export function describeEndRoundFailure(
       return 'Fant ikke runden. Den er kanskje slettet.';
     case 'cup-game':
       return 'Denne runden hører til en cup. Den avslutter du fra cupen.';
+    case 'match-on-round':
+      return FINISH_DOOR_TEXT.web.body;
     case 'cup-not-manager':
       return 'Det er arrangøren av cupen som avslutter kampene.';
     case 'not-active':
@@ -279,6 +282,8 @@ export const END_GAME_TEXT = {
   nextHeading: 'Så skjer dette',
   nextLocked: 'Runden låses, og resultatene står som de er.',
   nextBoard: 'Du kommer rett til tavla med sluttresultatet.',
+  /** #3174: rundekortet har ingen egen tavle. */
+  nextCup: 'Du kommer rett til cupen.',
   // Sant fordi appen bare flipper status: «Resultatet er klart» og resten av
   // halen sendes av `app/api/cron/finish-pipeline` (pg_cron hvert minutt).
   nextNotified: 'Spillerne får beskjed om at resultatet er klart, som regel innen et minutt.',

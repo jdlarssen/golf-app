@@ -192,7 +192,7 @@ describe('startboden (#2254)', () => {
       ...ROW,
       result_summary: null,
       flight_number: 2,
-      games: { ...ROW.games, game_mode: 'texas_scramble', hole_from: 1, hole_to: 18, ended_at: null },
+      games: { ...ROW.games, game_mode: 'texas_scramble', hole_from: 1, hole_to: 18, ended_at: null, mode_config: { left_round_id: 'best' } },
     };
     routeFrom({ game_players: [queryStub({ data: [active], error: null })] });
 
@@ -206,6 +206,7 @@ describe('startboden (#2254)', () => {
       endedAt: null,
       resultSummary: null,
       flightNumber: 2,
+      leftRoundId: 'best',
     });
   });
 
@@ -434,6 +435,26 @@ describe('splitHomeCards', () => {
       const started = home().splitHomeCards([half('front', FRONT9), half('back', BACK9, scheduled)]);
       expect(started.active.map((c) => c.gameId)).toEqual(['front']);
       expect(started.scheduled).toEqual([]);
+    });
+
+    it('en singel som startet uten best ballen, tar plassen dens (#3174)', () => {
+      const { active, scheduled } = home().splitHomeCards([
+        half('front', FRONT9),
+        half('best', BACK9, { status: 'scheduled', state: null }),
+        half('singel', BACK9, { leftRoundId: 'best' }),
+      ]);
+      expect(active.map((c) => [c.gameId, c.pairedGameId])).toEqual([['front', 'singel']]);
+      expect(scheduled.map((c) => c.gameId)).toEqual(['best']);
+    });
+
+    it('singelen står for seg når første halvdel aldri starter (#3174)', () => {
+      const { active, scheduled } = home().splitHomeCards([
+        half('front', FRONT9, { status: 'scheduled', state: null }),
+        half('best', BACK9, { status: 'scheduled', state: null }),
+        half('singel', BACK9, { leftRoundId: 'best' }),
+      ]);
+      expect(active.map((c) => [c.gameId, c.pairedGameId, c.holeRange])).toEqual([['singel', undefined, BACK9]]);
+      expect(scheduled.map((c) => c.gameId)).toEqual(['front', 'best']);
     });
 
     it('kortet er levert først når begge halvdelene er det', () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createAdminClientMock, type QueryOp } from '@/lib/supabase/testing/adminClientMock';
 import en from '@/messages/en.json';
 import no from '@/messages/no.json';
-import { ROUND_BUNDLE_CODES, bundleLock, cupTimeLock, inBundle, matchIdsOn, openRoundOf, removalLocked, scheduledDoors, waitsForItsRound } from './roundBundle';
+import { ROUND_BUNDLE_CODES, bundleLock, cupTimeLock, inBundle, matchIdsOn, openRoundOf, removalLocked, scheduledDoors, waitsForItsRound, withRoundDeliveries } from './roundBundle';
 
 // #3174: a cup group's scorecard and the matches that read its strokes change
 // together. Every refusal says where the change is made instead.
@@ -39,7 +39,7 @@ describe('a round and the matches that read it', () => {
 });
 
 describe('what a game is to its round', () => {
-  type Row = { id: string; status?: string; source_game_id?: string | null; tournaments?: { status: string } };
+  type Row = { id: string; status?: string; source_game_id?: string | null; tournaments?: { status: string } } & Record<string, unknown>;
   /** Answers as the table would: by id, or the games that read `source_game_id`. */
   function games(rows: Row[], error: { message: string } | null = null) {
     const fake = createAdminClientMock({
@@ -52,8 +52,19 @@ describe('what a game is to its round', () => {
     });
     return { client: fake.client as never, ops: fake.ops };
   }
-  const HOST = { id: 'front-9' };
-  const BACK = { id: 'back-9', source_game_id: 'front-9' };
+  const HOST = {
+    id: 'front-9',
+    game_mode: 'best_ball',
+    mode_config: { team_size: 2 },
+    is_round_card: false,
+    tournament_id: 'cup',
+    scheduled_tee_off_at: null,
+    game_players: [
+      { user_id: 'kari', team_number: 1, withdrawn_at: null },
+      { user_id: 'nina', team_number: 2, withdrawn_at: null as string | null },
+    ],
+  };
+  const BACK = { ...HOST, id: 'back-9', game_mode: 'singles_matchplay', mode_config: { team_size: 1 }, source_game_id: 'front-9' };
 
   it('the matches on a round are the games that read its strokes', async () => {
     expect(await matchIdsOn(games([HOST, BACK, { id: 'x', source_game_id: 'other' }]).client, 'front-9')).toEqual(['back-9']);
@@ -95,10 +106,10 @@ describe('what a game is to its round', () => {
   });
 
   it.each([
-    ['a round in a cup under way', 'front-9', 'active', { start: true, time: true }],
-    ['a round in a cup that is a draft', 'front-9', 'draft', { start: true, time: false }],
-    ['a round in a finished cup', 'front-9', 'finished', { start: true, time: false }],
-    ['a match that waits for its round', 'back-9', 'active', { start: false, time: true }],
+    ['a round in a cup under way', 'front-9', 'active', { start: true, time: true, closed: null, roundPlanned: false }],
+    ['a round in a cup that is a draft', 'front-9', 'draft', { start: true, time: false, closed: null, roundPlanned: false }],
+    ['a round in a finished cup', 'front-9', 'finished', { start: false, time: false, closed: 'cup_finished', roundPlanned: false }],
+    ['a match that waits for its round', 'back-9', 'active', { start: false, time: true, closed: null, roundPlanned: true }],
   ])('%s: what the organiser can do with it now', async (_what, id, cup, doors) => {
     const inCup = { status: 'scheduled', tournaments: { status: cup } };
     expect(await scheduledDoors(games([{ ...HOST, ...inCup }, { ...BACK, ...inCup }]).client, id)).toEqual(doors);
@@ -106,7 +117,55 @@ describe('what a game is to its round', () => {
 
   it('a match left behind by a round under way can be started, and has no time to set', async () => {
     const db = games([{ ...HOST, status: 'active' }, { ...BACK, status: 'scheduled', tournaments: { status: 'active' } }]);
-    expect(await scheduledDoors(db.client, 'back-9')).toEqual({ start: true, time: false });
+    expect(await scheduledDoors(db.client, 'back-9')).toEqual({ start: true, time: false, closed: null, roundPlanned: false });
+  });
+
+  it('a match a withdrawal decided is never started', async () => {
+    const [kari, nina] = BACK.game_players;
+    const decided = { ...BACK, source_game_id: null, status: 'scheduled', tournaments: { status: 'active' }, game_players: [kari, { ...nina, withdrawn_at: '2026-12-20T10:00:00Z' }] };
+    expect(await scheduledDoors(games([decided]).client, 'back-9')).toMatchObject({ start: false, closed: 'decided_by_withdrawal' });
+  });
+
+  // Nina withdrew from a four-ball. Whether Jon plays on alone is the organiser's
+  // choice, and until it is made nobody says that the match is decided.
+  it.each([
+    ['no choice yet', {}, 'active', 'jon', { start: false, closed: 'play_on_pending' }],
+    ['the partner plays alone', { withdrawal_play_on: true }, 'active', 'jon', { start: true, closed: null }],
+    ['the organiser said no', { withdrawal_play_on: false }, 'active', 'jon', { start: false, closed: 'decided_by_withdrawal' }],
+    ['no partner is left', {}, 'active', null, { start: false, closed: 'decided_by_withdrawal' }],
+    // The choice is made in a cup under way.
+    ['the cup is a draft', {}, 'draft', 'jon', { start: false, closed: 'decided_by_withdrawal' }],
+  ])('a four-ball with a withdrawal, %s', async (_what, config, cup, partner, doors) => {
+    const row = (user_id: string, team_number: number, withdrawn_at: string | null = null) => ({ user_id, team_number, withdrawn_at });
+    const fourball = {
+      ...BACK, source_game_id: null, status: 'scheduled', tournaments: { status: cup }, game_mode: 'fourball_matchplay', mode_config: { team_size: 2, ...config },
+      game_players: [row('per', 1), row('ola', 1), row('nina', 2, '2026-12-20T10:00:00Z'), row('jon', 2, partner ? null : '2026-12-20T10:00:00Z')],
+    };
+    expect(await scheduledDoors(games([fourball]).client, 'back-9')).toMatchObject(doors);
+  });
+
+  it('the round the four-ball reads is finished: the choice is gone (#3174)', async () => {
+    const row = (user_id: string, team_number: number, withdrawn_at: string | null = null) => ({ user_id, team_number, withdrawn_at });
+    const fourball = {
+      ...BACK, status: 'scheduled', tournaments: { status: 'active' }, game_mode: 'fourball_matchplay', mode_config: { team_size: 2 },
+      game_players: [row('per', 1), row('ola', 1), row('nina', 2, '2026-12-20T10:00:00Z'), row('jon', 2)],
+    };
+    const doors = (status: string) => scheduledDoors(games([{ ...HOST, status }, fourball]).client, 'back-9');
+    expect((await doors('active')).closed).toBe('play_on_pending');
+    expect((await doors('finished')).closed).toBe('decided_by_withdrawal');
+  });
+
+  // Nina withdrew before the start. The best ball is decided and never starts, so
+  // the other match on it is started on its own.
+  it('a match whose round a withdrawal decided: started on its own, and its time follows the round', async () => {
+    const [kari, nina] = HOST.game_players;
+    const decided = { ...HOST, status: 'scheduled', game_players: [kari, { ...nina, withdrawn_at: '2026-12-20T10:00:00Z' }] };
+    const back = { ...BACK, status: 'scheduled', tournaments: { status: 'active' } };
+    const db = games([decided, back]);
+    expect(await waitsForItsRound(db.client, 'back-9')).toBe(false);
+    expect(await scheduledDoors(db.client, 'back-9')).toEqual({ start: true, time: true, closed: null, roundPlanned: true });
+    // The scorecard of a group starts for those who are left.
+    expect(await waitsForItsRound(games([{ ...decided, is_round_card: true }, back]).client, 'back-9')).toBe(true);
   });
 
   // Kari signed up on a cup round and is in none of its matches. The round can
@@ -163,11 +222,37 @@ describe('what a game is to its round', () => {
       expect(await locked({}, ['match'], [OLA, { ...PER_IN_MATCH, user_id: 'ola' }], 'ola', false)).toBe(true);
     });
 
-    it('a cup match nobody reads: an admin only, and outside a cup everybody', async () => {
-      expect(await locked({}, [], [KARI, PER], 'kari', false)).toBe(true);
+    it('a cup match nobody reads: an admin, and the organiser only one without a side; outside a cup everybody', async () => {
+      expect(await locked({}, [], [KARI, PER], 'kari', false)).toBe(false);
+      expect(await locked({}, [], [KARI, PER], 'per', false)).toBe(true);
+      // Moved to team 3, still the match's player.
+      expect(await locked({}, [], [OLA, PER], 'ola', false)).toBe(true);
       expect(await locked({}, [], [KARI, PER], 'per', true)).toBe(false);
       expect(await locked({ tournament_id: null }, [], [PER], 'per', false)).toBe(false);
     });
+  });
+
+  // The rows of a match never carry a delivery.
+  it('the deliveries of a match are those of its round; an ordinary game keeps its own', async () => {
+    const own = (user_id: string, withdrawn_at: string | null = null) => ({ user_id, submitted_at: null as string | null, withdrawn_at, name: user_id });
+    const fake = (error: { message: string } | null = null) =>
+      createAdminClientMock({
+        tokens: {},
+        respond: () => ({ data: [{ user_id: 'kari', submitted_at: 'T1', approved_at: 'T2' }, { user_id: 'nina', submitted_at: null, withdrawn_at: 'W1' }, { user_id: 'ola', withdrawn_at: null }], error }),
+      });
+    const match = fake();
+    expect(await withRoundDeliveries(match.client as never, { source_game_id: 'round' }, [own('kari'), own('nina'), own('ola', 'W2')])).toEqual([
+      { ...own('kari'), submitted_at: 'T1', approved_at: 'T2' },
+      // Withdrawn on the round or on the match: out of the match either way.
+      own('nina', 'W1'),
+      own('ola', 'W2'),
+    ]);
+    expect(match.ops[0].filters).toMatchObject([{ column: 'game_id', value: 'round' }]);
+
+    const ordinary = fake();
+    expect(await withRoundDeliveries(ordinary.client as never, { source_game_id: null }, [own('kari')])).toEqual([own('kari')]);
+    expect(ordinary.ops).toEqual([]);
+    await expect(withRoundDeliveries(fake({ message: 'timeout' }).client as never, { source_game_id: 'round' }, [])).rejects.toMatchObject({ message: 'timeout' });
   });
 
   it('a failed read of the round is an error, not «no round»', async () => {

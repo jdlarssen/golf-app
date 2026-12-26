@@ -17,6 +17,7 @@ import {
   type StartlistaStartTimes,
 } from './StartlistaClient';
 import { hasStartlista } from '@/lib/games/flightScope';
+import { bundleLock } from '@/lib/games/roundBundle';
 import { expectedTeamSize } from '@/lib/games/teamScope';
 import { buildStartlist } from '@/lib/games/startlist';
 import { startTimesAllowed } from '@/lib/games/flightTeeTimes';
@@ -48,6 +49,7 @@ type GameRow = {
   tournament_id: string | null;
   league_round_id: string | null;
   source_game_id: string | null;
+  is_round_card: boolean;
   // #624 — banenavn for re-lokalisering av auto-genererte spillnavn.
   courses: { name: string } | null;
 };
@@ -77,6 +79,7 @@ const ERROR_CODES = [
   'db_game',
   'not_found',
   'player_missing',
+  'cup_roster_locked',
 ] as const;
 
 const HEADING_ID = 'startlista-heading';
@@ -114,7 +117,7 @@ export default async function StartlistaPage({
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, status, game_mode, mode_config, scheduled_tee_off_at, timezone, tee_interval_minutes, tournament_id, league_round_id, source_game_id, courses(name)',
+      'id, name, status, game_mode, mode_config, scheduled_tee_off_at, timezone, tee_interval_minutes, tournament_id, league_round_id, source_game_id, is_round_card, courses(name)',
     )
     .eq('id', id)
     .maybeSingle<GameRow>();
@@ -138,7 +141,7 @@ export default async function StartlistaPage({
   if (rosterError) throw rosterError;
   const roster = rows ?? [];
 
-  if (!hasStartlista(game.status, game.game_mode, expectedTeamSize(game.mode_config), roster)) {
+  if (bundleLock(game) || !hasStartlista(game.status, game.game_mode, expectedTeamSize(game.mode_config), roster)) {
     redirect({ href: gameHref, locale });
   }
 

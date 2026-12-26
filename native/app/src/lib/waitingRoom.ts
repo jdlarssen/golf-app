@@ -10,6 +10,8 @@
 // #2204: står runden fast etter tee-off, sier venterommet hvorfor i stedet for
 // «Starter snart». `fetchStartBlock` (`data/startBlock.ts`) avgjør sperren.
 import { formatCountdown } from '../../../../lib/format/countdown';
+import { describeStartRefusal } from './rosterCopy';
+import type { StartState } from './startState';
 
 export const WAITING_ROOM_TEXT = {
   opensAtTeeOff: 'Scorekortet åpner ved tee-off.',
@@ -18,13 +20,32 @@ export const WAITING_ROOM_TEXT = {
   // `game.home.matchWillNotBePlayed`.
   opensWhenFixed: 'Scorekortet åpner når oppsettet er i orden.',
   willNotBePlayed: 'Denne kampen blir ikke spilt.',
+  /** #3174: første setning i webbens `admin.game.errors.waits_for_round`. */
+  startsWithRound: 'Matchen starter sammen med runden sin.',
 } as const;
+
+/** Hva arrangøren leser der startknappen ellers står (#3174). */
+export const NO_START_TEXT: Record<StartState, string> = {
+  cup_finished: describeStartRefusal({ ok: false, reason: 'cup_finished' }),
+  // Nettets `admin.game.errors.play_on_pending`.
+  play_on_pending: 'Noen har trukket seg. Velg i cupen om makkeren skal spille alene.',
+  decided_by_withdrawal: describeStartRefusal({ ok: false, reason: 'decided_by_withdrawal' }),
+  waits_for_round: WAITING_ROOM_TEXT.startsWithRound,
+};
 
 /**
  * Hvorfor runden ikke starter (#2204). `'structural'`: noe arrangøren må ordne.
- * `'will_not_play'`: en cup-kamp avgjort ved trekk. `null`: ingen sperre kjent.
+ * De andre er grunnene bundelen alt vet (`startStateOf`, #3174). `null`: ingen
+ * sperre kjent.
  */
-export type WaitingRoomBlock = 'structural' | 'will_not_play' | null;
+export type WaitingRoomBlock = 'structural' | StartState | null;
+
+/** Sperrene som gjelder hele tiden: setningen står uten nedtelling, også før tee-off. */
+const NO_COUNTDOWN: Partial<Record<NonNullable<WaitingRoomBlock>, string>> = {
+  ...NO_START_TEXT,
+  play_on_pending: WAITING_ROOM_TEXT.opensWhenFixed,
+  decided_by_withdrawal: WAITING_ROOM_TEXT.willNotBePlayed,
+};
 
 export interface WaitingRoomView {
   headline: string;
@@ -43,9 +64,10 @@ export function waitingRoomView(
   block: WaitingRoomBlock = null,
 ): WaitingRoomView {
   const teeOffMs = teeOffAt == null ? Number.NaN : Date.parse(teeOffAt);
-  if (block === 'will_not_play') {
+  const headline = block && NO_COUNTDOWN[block];
+  if (headline) {
     return {
-      headline: WAITING_ROOM_TEXT.willNotBePlayed,
+      headline,
       countdown: null,
       teeOffPassed: !Number.isNaN(teeOffMs) && teeOffMs - nowMs <= 0,
     };

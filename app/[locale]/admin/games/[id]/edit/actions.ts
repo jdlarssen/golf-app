@@ -50,7 +50,7 @@ import {
   readTeeTimeSnapshot,
 } from '@/lib/notifications/notifyTeeTimeChanged';
 import { isTeeOffMove } from '@/lib/games/moveGameChoices';
-import { bundleLock, cupTimeLock, hasMatchesOnIt } from '@/lib/games/roundBundle';
+import { bundleLock, cupTimeLock, hasMatchesOnIt, readFailed } from '@/lib/games/roundBundle';
 import { isClubTournament } from '@/lib/games/registration';
 import { canRepeatWeekly } from '@/lib/games/weeklyRepeat';
 import { isStandaloneRound } from '@/lib/games/flightTeeTimes';
@@ -214,13 +214,20 @@ async function updateGameInternal(
   const teeIntervalAllowed = isStandaloneRound(links);
   // #3198: a cup day's own stretch is kept, whatever the form posted.
   const holeRule = storedRoundHoles(existing, existing.game_mode as GameMode, links);
-  const payload = buildGameInsertPayload(formData, payloadMode, {
+  const payloadOpts = {
     clubScoped,
     repeatAllowed,
     teeIntervalAllowed,
     holeRule,
     nineHoles: await postedNineHoles(supabase, formData, holeRule),
-  });
+  };
+  let payload = buildGameInsertPayload(formData, payloadMode, payloadOpts);
+  // #3174: the form has no player part for a round that matches read (`EditNav.playersLocked`).
+  if (payload.errorCode && mode === 'update_scheduled') {
+    const host = await hasMatchesOnIt(getAdminClient(), gameId).catch(readFailed);
+    if (host === undefined) redirect({ href: editHref({ error: 'db_game' }), locale });
+    if (host) payload = buildGameInsertPayload(formData, payloadMode, { ...payloadOpts, rosterLocked: true });
+  }
 
   if (payload.errorCode) {
     redirect({ href: editHref({ error: payload.errorCode }), locale });
@@ -436,9 +443,10 @@ async function updateGameInternal(
     courseChanged ||
     existing.tee_box_id !== payload.tee_box_id ||
     touchesCupRoster(plan) ||
-    plan.updates.some((u) => 'tee_gender' in u.patch || 'tee_box_id' in u.patch);
-  if (existing.tournament_id != null && changesShared && (await hasMatchesOnIt(supabase, gameId))) {
-    redirect({ href: `${detailBase}?error=bundle_host_locked`, locale });
+    plan.updates.some((u) => 'tee_gender' in u.patch || 'tee_box_id' in u.patch || 'flight_number' in u.patch);
+  if (existing.tournament_id != null && changesShared) {
+    const host = await hasMatchesOnIt(supabase, gameId).catch(readFailed);
+    if (host !== false) redirect({ href: `${detailBase}?error=${host ? 'bundle_host_locked' : 'db_game'}`, locale });
   }
 
   // #2482 (U12): a cap below the seats taken is refused; nobody is put off

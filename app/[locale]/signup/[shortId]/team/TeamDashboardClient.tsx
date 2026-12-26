@@ -84,6 +84,8 @@ type TeamProps = {
    * round has started.
    */
   signupsClosed: boolean;
+  /** #3174: closed because the players are set in the cup. */
+  inCup: boolean;
   /** The round has started or finished. */
   started: boolean;
   /** The captain's friends for «Velg en venn»; null for a teammate. */
@@ -175,6 +177,8 @@ export function TeamDashboardClient(props: Props) {
         return t('errors.teamDashNotPending');
       case 'team_changed':
         return t('errors.teamDashChanged');
+      case 'cup_round':
+        return t('errors.cup_round');
       // #1343: attach-action-en stoppet fordi den ikke fant laget.
       case 'team_unknown':
         return t('errors.teamDashTeamUnknown');
@@ -451,7 +455,9 @@ function TeamView({
       {props.started ? (
         <Banner tone="info">{t('teamDashStartedBanner')}</Banner>
       ) : (
-        props.signupsClosed && <Banner tone="info">{t('teamDashSignupsClosedBanner')}</Banner>
+        props.signupsClosed && (
+          <Banner tone="info">{t(props.inCup ? 'signupsClosedCupBanner' : 'teamDashSignupsClosedBanner')}</Banner>
+        )
       )}
       {banners}
 

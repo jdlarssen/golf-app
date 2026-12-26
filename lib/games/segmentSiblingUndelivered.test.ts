@@ -54,6 +54,21 @@ describe('undeliveredBack9SiblingUserIds', () => {
     await expect(undeliveredBack9SiblingUserIds(admin(), front9)).resolves.toEqual(new Set(['kari']));
   });
 
+  // #3174: Nina trakk seg, så best ballen spilles aldri. Ola er bare med på hull
+  // 1–9 og purres der. Kari har singelen sin på hull 10–18.
+  it('en best ball et trekk har avgjort, er ikke den andre halvdelen for noen', async () => {
+    reset();
+    const back = { scheduled_tee_off_at: TEE, created_at: null, tournament_id: 'cup-1', mode_config: {}, is_round_card: false };
+    db.hosts = { data: [
+      { ...back, id: 'best-ball', status: 'scheduled', game_mode: 'best_ball', game_players: [
+        { user_id: 'ola', team_number: 1, withdrawn_at: null }, { user_id: 'nina', team_number: 2, withdrawn_at: '2026-09-28T08:00:00Z' },
+      ] },
+      { ...back, id: 'single', status: 'active', game_mode: 'singles_matchplay', game_players: [] },
+    ] };
+    await expect(undeliveredBack9SiblingUserIds(admin(), front9)).resolves.toEqual(new Set(['kari']));
+    expect(fake.ops.find((op) => op.table === 'game_players')?.filters.find((f) => f.column === 'game_id')?.value).toEqual(['single']);
+  });
+
   it('en feilet lesing av back9-vertene kaster', async () => {
     reset();
     db.hosts = { error: { message: 'connection reset' } };

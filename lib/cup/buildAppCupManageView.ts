@@ -1,9 +1,9 @@
 import { preferredName } from './computeCupPlayerPoints';
-import type { AppCupManageMatch, AppCupManageView, AppCupSwapCandidates } from './appCupManageView';
+import type { AppCupFinishMatch, AppCupManageMatch, AppCupManageView, AppCupSwapCandidates } from './appCupManageView';
 import { cupMatchStatusKey, cupMatchStatusValues } from './cupMatchStatusLabel';
 import { remainingPartnerName } from './cupSoloPartner';
 import { cupProgress } from './cupRoomRows';
-import { isNotStartedCupMatch, isOpenForWithdrawal } from './cupWithdrawalOutcome';
+import { isNotStartedCupMatch, isOpenForWithdrawal, losesItsPointsAtFinish } from './cupWithdrawalOutcome';
 import { activeCupHosts, matchBlocksOneTapFinish } from './matchSubmissionStatus';
 import { unregisteredSideAwards } from './sideAwardsRegistered';
 import type { CupSideReportsResult } from './cupSideReports';
@@ -20,6 +20,13 @@ function bundleOf(matches: readonly Match[], match: Match): Match[] {
   return matches.filter((other) => (other.sourceGameId ?? other.gameId) === root);
 }
 
+/** What the organiser must know about the matches before the round is finished (#3174). */
+function matchesOnIt(matches: readonly Match[]): Pick<AppCupFinishMatch, 'matchesOnIt'> {
+  const playing = matches.filter((match) => match.status === 'active').length;
+  const neverStarted = matches.filter(losesItsPointsAtFinish).map((match) => match.matchLabel);
+  return playing + neverStarted.length > 0 ? { matchesOnIt: { playing, neverStarted } } : {};
+}
+
 /**
  * Why a bundle cannot be swapped, in the same order and with the same codes as
  * `validateMatchSwap`: the whole bundle must be scheduled, and a withdrawal frees
@@ -27,7 +34,7 @@ function bundleOf(matches: readonly Match[], match: Match): Match[] {
  */
 function swapBlock(bundle: readonly Match[]): AppCupSwapCandidates['blocked'] {
   if (bundle.some((match) => match.status !== 'scheduled')) return 'already_started';
-  return bundle.some(hasWithdrawal) ? 'match_has_withdrawal' : null;
+  return bundle.some((match) => match.neverPlayed !== true && hasWithdrawal(match)) ? 'match_has_withdrawal' : null;
 }
 
 function nameLookup(snapshot: CupSnapshot, unknownLabel: string) {
@@ -101,7 +108,7 @@ export function buildAppCupManageView(
       status: match.playOnChoicePending === true && showChoice ? 'playOnPending' : statusKey,
       withdrawnName: values.name,
       walkoverTeam: values.team,
-      canSwap: swapBlock(bundleOf(leaderboard.matches, match)) === null,
+      canSwap: match.neverPlayed !== true && swapBlock(bundleOf(leaderboard.matches, match)) === null,
       choice: showChoice
         ? {
             partnerName: partnerName as string,
@@ -155,7 +162,9 @@ export function buildAppCupManageView(
         side1: match.team1PlayerName,
         side2: match.team2PlayerName,
         blocksFinish: matchBlocksOneTapFinish(match),
+        ...matchesOnIt(leaderboard.matches.filter((other) => other.sourceGameId === match.gameId)),
       })),
+      unstarted: leaderboard.matches.filter(losesItsPointsAtFinish).map((match) => match.matchLabel),
     },
   };
 }
@@ -182,11 +191,10 @@ export function buildAppCupSwapCandidates(
 
   const bundle = bundleOf(leaderboard.matches, match);
   const team1 = new Set(bundle.flatMap((other) => other.team1UserIds ?? []));
-  const inBundle = [
-    ...new Set(
-      bundle.flatMap((other) => [...(other.team1UserIds ?? []), ...(other.team2UserIds ?? [])]),
-    ),
+  const idsIn = (matches: readonly Match[]) => [
+    ...new Set(matches.flatMap((other) => [...(other.team1UserIds ?? []), ...(other.team2UserIds ?? [])])),
   ];
+  const inBundle = idsIn(bundle);
 
   return {
     gameId: match.gameId,
@@ -195,7 +203,7 @@ export function buildAppCupSwapCandidates(
     side2: match.team2PlayerName,
     blocked: swapBlock(bundle),
     bundled: bundle.length > 1,
-    out: inBundle.map((userId) => ({
+    out: idsIn(bundle.filter((other) => other.neverPlayed !== true)).map((userId) => ({
       userId,
       name: nameOf(userId),
       teamName: team1.has(userId) ? tournament.team_1_name : tournament.team_2_name,

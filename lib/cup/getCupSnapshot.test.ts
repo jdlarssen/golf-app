@@ -533,3 +533,53 @@ describe('getCupSnapshot — rundekort med kamper på hver sine hull (#3174)', (
     expect(snap!.roundCards.map((c) => [c.gameId, c.allScorecardsSubmitted])).toEqual([['kort', true]]);
   });
 });
+
+/**
+ * #3174: Nina withdrew before the best ball, the other singles match started
+ * without it, and the withdrawal is undone. The best ball stays decided.
+ */
+it('getCupSnapshot: the best ball is never played, and Nina is back in the cup', async () => {
+  const game = (id: string, extra: object) => ({
+    id, name: id, status: 'scheduled', game_mode: 'singles_matchplay', mode_config: { kind: 'singles_matchplay', team_size: 1, teams_count: 2 },
+    tournament_match_label: id, course_id: 'c1', tee_box_id: 'tb1', created_at: '2026-12-01T10:00:00Z', hole_from: 10, hole_to: 18,
+    source_game_id: null, is_round_card: false, cup_win_points: null, cup_tie_points: null, score_visibility: 'live', scheduled_tee_off_at: null, started_at: null, ...extra,
+  });
+  const row = (game_id: string, user_id: string, team_number: number, withdrawn_at: string | null = null) => ({
+    game_id, user_id, team_number, course_handicap: 0, submitted_at: null, withdrawn_at, users: { name: user_id, nickname: null },
+  });
+  supabaseMock = buildSupabaseMock([
+    {
+      data: {
+        id: 't1', name: 'Cup', team_1_name: 'Lag A', team_2_name: 'Lag B', points_to_win: null, status: 'active', winner_team: null, created_by: 'admin',
+        created_at: '2026-12-01T10:00:00Z', started_at: null, finished_at: null, group_id: null, win_points: 1, tie_points: 0.5,
+      },
+    },
+    {
+      data: [
+        game('best', { game_mode: 'best_ball', mode_config: { kind: 'best_ball', team_size: 2, teams_count: 2 } }),
+        game('kari-per', { status: 'active', mode_config: { kind: 'singles_matchplay', team_size: 1, teams_count: 2, left_round_id: 'best' } }),
+        // Started after the withdrawal: what shows that Nina came back.
+        game('ola-nina', { source_game_id: 'best', status: 'finished', started_at: '2026-12-01T10:00:00Z' }),
+      ],
+    },
+    { data: [] },
+    {
+      data: [
+        row('best', 'kari', 1), row('best', 'ola', 1), row('best', 'per', 2), row('best', 'nina', 2, '2026-12-01T09:00:00Z'),
+        row('kari-per', 'kari', 1), row('kari-per', 'per', 2), row('ola-nina', 'ola', 1), row('ola-nina', 'nina', 2),
+      ],
+    },
+    { data: [] },
+    { data: [] },
+  ]);
+
+  const { getCupSnapshot } = await import('@/lib/cup/getCupSnapshot');
+  const snap = await getCupSnapshot('t1', 'Ukjent spiller');
+
+  expect(snap!.leaderboard.matches.map((m) => [m.gameId, m.neverPlayed])).toEqual([
+    ['best', true],
+    ['kari-per', false],
+    ['ola-nina', false],
+  ]);
+  expect(snap!.roster.team2.map((p) => [p.userId, p.withdrawn])).toEqual([['per', false], ['nina', false]]);
+});

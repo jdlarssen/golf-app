@@ -513,6 +513,7 @@ describe('returnsToList', () => {
     'not-found': false,
     'cup-not-manager': false,
     'cup-game': false,
+    'match-on-round': true,
     'not-active': false,
     'no-players': false,
     'not-all-submitted': false,

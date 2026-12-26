@@ -118,8 +118,8 @@ import {
 import { teeFigureForRound } from '@/lib/games/parDisplay';
 import { nonPlayerGameDoor } from '@/lib/games/nonPlayerGameDoor';
 import { START_REFUSAL_CODES, startErrorMessageArgs } from '@/lib/games/startErrorMessage';
-import { ROUND_BUNDLE_CODES, scheduledDoors } from '@/lib/games/roundBundle';
-import { isGroupScorecard } from '@/lib/games/groupScorecard';
+import { ROUND_BUNDLE_CODES, roundStatus, scheduledDoors } from '@/lib/games/roundBundle';
+import { isGroupScorecard, resultPlace } from '@/lib/games/groupScorecard';
 import { ChevronRightIcon } from '@/components/icons';
 import { playerName } from '@/lib/names/playerName';
 import { embedSnippetHeight } from '@/lib/embed/embedHeight';
@@ -244,17 +244,6 @@ export default async function GameHomePage({
     ? undefined
     : (STATUS_BANNER_KEYS[statusCode] ??
       (SHARED_STATUS_BANNER_CODES.has(statusCode) ? statusCode : undefined));
-  const statusBanner = !statusBannerKey
-    ? undefined
-    : STATUS_BANNER_KEYS[statusCode]
-      ? t(statusBannerKey as Parameters<typeof t>[0])
-      : tGameBanners(statusBannerKey as Parameters<typeof tGameBanners>[0]);
-  // Rendered in the default return, the scheduled view and the organiser view.
-  const statusBannerNode = statusBanner ? (
-    <div className="mb-4" data-testid={`game-status-${statusBannerKey}`}>
-      <Banner tone="success">{statusBanner}</Banner>
-    </div>
-  ) : null;
   // Rendered in BOTH returns below and in the organiser view: the scheduled
   // early return has no other banner slot, and ?error=not_active is reachable
   // on a scheduled game.
@@ -340,6 +329,18 @@ export default async function GameHomePage({
     tee_boxes: joinsRes.data.tee_boxes,
   };
 
+  const statusBanner = !statusBannerKey
+    ? undefined
+    : STATUS_BANNER_KEYS[statusCode]
+      ? t(statusBannerKey as Parameters<typeof t>[0])
+      : tGameBanners(statusBannerKey as Parameters<typeof tGameBanners>[0], { result: resultPlace(game) } as never);
+  // Rendered in the default return, the scheduled view and the organiser view.
+  const statusBannerNode = statusBanner ? (
+    <div className="mb-4" data-testid={`game-status-${statusBannerKey}`}>
+      <Banner tone="success">{statusBanner}</Banner>
+    </div>
+  ) : null;
+
   // #427: the game's creator gets an «Avslutt spill»-affordance on game-home
   // (admins finish from Sekretariatet). Read from the immutable created_by on
   // the cached game row: the auto-start refetch below only selects the
@@ -352,11 +353,11 @@ export default async function GameHomePage({
     gwp.game.league_round_id && (await readSimulatorLeagueFlight(id)),
   );
   const isCreator = gwp.game.created_by === userId && !simulatorFlight;
-  // #3174: a cup game may wait for its round, or have its time set in the cup.
+  // #3174: a cup game or a match may wait for its round, or have its time set in the cup.
   const doors =
-    isCreator && gwp.game.status === 'scheduled' && gwp.game.tournament_id
+    isCreator && gwp.game.status === 'scheduled' && (gwp.game.tournament_id || gwp.game.source_game_id)
       ? await scheduledDoors(getAdminClient(), id)
-      : { start: true, time: true };
+      : { start: true, time: true, closed: null, roundPlanned: false };
   // #2712, #2850: the prize-giving crowns a winner, so a league flight has
   // none; owner 22.11 («Skjul den»): nor a game nobody won. Only the
   // organiser sees the entry (the creator on the page, or the organiser view
@@ -559,8 +560,8 @@ export default async function GameHomePage({
           notifyPlayersGameStarted(
             playersToNotify,
             // #1450: a derived match never announces itself — its host owns
-            // the cup-start varsel.
-            { id, name: game.name, sourceGameId: game.source_game_id },
+            // the cup-start varsel. A match that left its round (#3174) does.
+            { id, name: game.name, sourceGameId: result.leftRound ? null : game.source_game_id },
             'auto-start',
           ),
         );
@@ -805,6 +806,9 @@ export default async function GameHomePage({
       modeConfig: gwp.game.mode_config,
       players: gwp.players,
       cup: cupRow,
+      roundStatus: gwp.players.some((p) => p.withdrawn_at != null)
+        ? await roundStatus(getAdminClient(), gwp.game.source_game_id)
+        : null,
       nameOf: cupPlayerName,
       teamFallback: (side) => t('teamValue', { number: side }),
     });
@@ -921,6 +925,7 @@ export default async function GameHomePage({
         startBlock.reason === 'tee_missing_rating' ||
         startBlock.reason === 'tee_missing' ||
         startBlock.reason === 'no_players' ||
+        startBlock.reason === 'player_outside_matches' ||
         startBlock.reason === 'uneven_teams')
         ? tInbox(`blockReasons.${startBlock.reason}`)
         : null;
@@ -1465,6 +1470,7 @@ export default async function GameHomePage({
                   tournamentId={game.tournament_id}
                   gameMode={game.game_mode}
                   modeConfig={game.mode_config}
+                  myTeam={me.team_number == null ? [] : gwp.players.filter((p) => p.team_number === me.team_number)}
                   teamScoreOwnerId={
                     // #1624: row ownership is a property of the team (#1538) —
                     // resolved from the already-loaded roster, null = own rows.
@@ -1759,7 +1765,7 @@ export default async function GameHomePage({
         {/* #427: arrangør-kontroll — kun synlig for den som opprettet spillet.
             Understated (under score-CTA + leaderboard), egen forklaring så det
             er tydelig hvorfor nettopp du ser den. */}
-        {isActive && isCreator && <FinishGameCard gameId={id} />}
+        {isActive && isCreator && <FinishGameCard gameId={id} result={resultPlace(game)} />}
 
         {/* #938: live-følg — kun for oppretter på aktive spill. Lar oppretteren
             dele en offentlig live-lenke uten at tilskuere trenger konto. */}

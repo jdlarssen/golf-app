@@ -112,11 +112,15 @@ describe('addGuestRows', () => {
     [403, 'not_guest'],
     [409, 'game_full'],
     [409, 'game_locked'],
-    [409, 'cup_roster_locked'],
     [404, 'not_found'],
   ])('%s %s gir koden videre', async (status, code) => {
     respondWith(status, { error: code });
     expect(await api().addGuestRows(GAME_ID, [ROW])).toEqual({ ok: false, reason: code });
+  });
+
+  it('cupen er i gang: ruta sender den nye koden i reason (#3174)', async () => {
+    respondWith(409, { error: 'game_locked', reason: 'cup_roster_locked' });
+    expect(await api().addGuestRows(GAME_ID, [ROW])).toEqual({ ok: false, reason: 'cup_roster_locked' });
   });
 
   it('en kode vi ikke kjenner, blir db_players', async () => {

@@ -168,6 +168,14 @@ describe('arrangøren trekker en spiller', () => {
     expect((await screen.findByTestId('cup-withdraw-choice-yes-fb')).props.accessibilityState.selected).toBe(true);
   });
 
+  // #3174: best ballen i en splittet cup-dag er scorekortet til singlene.
+  it.each([true, false])('trekket stopper en runde andre kamper leser: %s', async (stopsSharedRound) => {
+    mockView = { ok: true, view: asAdmin({ matches: [{ ...view().matches[0]!, stopsSharedRound }] }) };
+    await renderWithdraw('ola');
+    expect(await screen.findByTestId('cup-withdraw-consequences')).toBeTruthy();
+    expect(screen.queryByText(/best ballen ikke spilles/) !== null).toBe(stopsSharedRound);
+  });
+
   it('serveren sier nei: nettets setning, og du blir på skjermen', async () => {
     mockView = { ok: true, view: asAdmin() };
     mockAction = { ok: false, reason: 'no_pending_matches' };
@@ -190,6 +198,23 @@ describe('angringen', () => {
     expect(data().undoCupWithdrawal).toHaveBeenCalledWith('cup-1', 'ola');
     expect(navigation.popTo).toHaveBeenCalledWith('CupManage', { cupId: 'cup-1', notice: 'withdrawal_undone' });
   });
+});
+
+// #3174: trekket avgjorde en kamp for godt.
+it('angringen sier hvilke kamper som ikke spilles, og kvitteringen gjentar det', async () => {
+  mockView = { ok: true, view: asAdmin({ alreadyWithdrawn: true, matches: [], decided: [{ gameId: 'bb', label: 'Best ball 1' }] }) };
+  mockAction = { ok: true, partial: true };
+  const navigation = await renderWithdraw('ola');
+  expect(await screen.findByTestId('cup-withdraw-decided')).toHaveTextContent(/Best ball 1/);
+  await fireEvent.press(screen.getByTestId('cup-withdraw-undo'));
+  expect(navigation.popTo).toHaveBeenCalledWith('CupManage', { cupId: 'cup-1', notice: 'withdrawal_undone_partial' });
+});
+
+it('etter angringen viser skjermen skjemaet for et nytt trekk', async () => {
+  mockView = { ok: true, view: asAdmin({ decided: [{ gameId: 'bb', label: 'Best ball 1' }] }) };
+  await renderWithdraw('ola');
+  expect(await screen.findByTestId('cup-withdraw-submit')).toBeTruthy();
+  expect(screen.queryByTestId('cup-withdraw-decided')).toBeNull();
 });
 
 describe('avbryt og feil', () => {

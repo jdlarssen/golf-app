@@ -35,6 +35,14 @@ export type PairableGame<T> = {
    * `true`.
    */
   pairEligible?: boolean;
+  /**
+   * The half this game started without (`leftRoundOf`, #3174). That half is decided
+   * and will not be played. This game takes its place in the pair once the other
+   * half has started: the same withdrawal can have decided that one too.
+   */
+  leftRoundId?: string | null;
+  /** `games.status`, read together with `leftRoundId`. */
+  status?: string;
   data: T;
 };
 
@@ -98,6 +106,8 @@ export function candidatesOnSameSplitDay<T extends SplitDayAnchored>(
   });
 }
 
+const hasStarted = (game: PairableGame<unknown>) => game.status === 'active' || game.status === 'finished';
+
 // Separator between a bucket's tournament id and its Oslo day key. `::` is safe
 // and greppable: a UUID tournament id and a `YYYY-MM-DD` day key can neither
 // contain a colon, so the first `::` is unambiguously the separator. (Was a
@@ -121,8 +131,9 @@ export function pairSplitDayGames<T>(
 ): SplitDayEntry<T>[] {
   // Bucket the pair-eligible halves by (tournament, Oslo day).
   const buckets = new Map<string, PairableGame<T>[]>();
+  const left = new Set(games.map((game) => game.leftRoundId));
   for (const game of games) {
-    if (game.pairEligible === false) continue;
+    if (game.pairEligible === false || left.has(game.gameId)) continue;
     if (game.tournamentId == null || game.dayAnchor == null) continue;
     if (halfForRange(game.holeRange) == null) continue;
     const key = `${game.tournamentId}${BUCKET_KEY_SEP}${dayKeyOf(game.dayAnchor)}`;
@@ -145,6 +156,8 @@ export function pairSplitDayGames<T>(
     if (front9s.length !== 1 || back9s.length !== 1) continue;
     const front9 = front9s[0];
     const back9 = back9s[0];
+    if (back9.leftRoundId != null && !hasStarted(front9)) continue;
+    if (front9.leftRoundId != null && !hasStarted(back9)) continue;
     const dayKey = key.slice(key.indexOf(BUCKET_KEY_SEP) + BUCKET_KEY_SEP.length);
     const anchorId =
       (orderIndex.get(front9.gameId) ?? 0) <= (orderIndex.get(back9.gameId) ?? 0)

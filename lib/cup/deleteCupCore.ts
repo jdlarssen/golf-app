@@ -2,6 +2,8 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
 import { revalidatePath } from '@/lib/i18n/revalidateLocalePath';
+import { expireGameCache } from '@/lib/games/expireGameCache';
+import { archiveNotificationsAbout } from '@/lib/notifications/archive';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { planTournamentGameDeletion } from './tournamentGameDeletion';
 
@@ -37,7 +39,10 @@ export async function deleteCupCore(caller: SupabaseClient<Database>, id: string
   // `.neq('status', 'finished')` verner mot en kamp som ble ferdig etter planen
   // ble lest (TOCTOU). Alle planlagte rader må gå: ellers stopper vi FØR
   // cup-raden slettes, så ingen kamp strandes, og et nytt forsøk lager en ny plan.
-  const plan = await planTournamentGameDeletion(id);
+  const plan = await planTournamentGameDeletion(id).catch((err: unknown) => {
+    console.error('[cup] deleteTournament plan failed', { id, err });
+  });
+  if (!plan) return { ok: false, error: 'delete_failed' };
   if (plan.hostIdsToDelete.length > 0) {
     const { data: deleted, error: deleteError } = await getAdminClient()
       .from('games')
@@ -55,7 +60,14 @@ export async function deleteCupCore(caller: SupabaseClient<Database>, id: string
       });
       return { ok: false, error: 'delete_failed' };
     }
+    const gone = [...plan.hostIdsToDelete, ...plan.derivedIdsRidingAlong];
+    gone.forEach(expireGameCache);
+    await archiveNotificationsAbout('game_id', gone);
   }
+
+  // The board of a game that stays sends a group's scorecard to the cup's page.
+  const { data: staying, error: stayingError } = await getAdminClient().from('games').select('id').eq('tournament_id', id);
+  if (stayingError) console.error('[cup] deleteTournament staying games failed', { id, error: stayingError });
 
   // FK på games.tournament_id er ON DELETE SET NULL — de GJENVÆRENDE matchene
   // (reell spilling, eller status='finished') blir frittstående spill, ikke
@@ -67,6 +79,8 @@ export async function deleteCupCore(caller: SupabaseClient<Database>, id: string
     return { ok: false, error: 'delete_failed' };
   }
 
+  (staying ?? []).forEach((game) => expireGameCache(game.id));
+  await archiveNotificationsAbout('tournament_id', [id]);
   return { ok: true, name: cup.name };
 }
 

@@ -14,7 +14,7 @@ import { ownEntry } from './ownEntry';
 export const ROUND_TEXT = {
   door: 'Sett opp matchene',
   templateTitle: 'Hva skal dere spille?',
-  templateSub: 'Du kan endre alt fram til runden starter.',
+  templateSub: 'Du kan endre alt fram til cupen eller runden starter.',
   buildOwn: 'Bygg selv',
   buildOwnDescription: 'Velg hull, matcher og poeng selv.',
   templateTotals: '{matches} · {points} per gruppe',

@@ -103,6 +103,7 @@ function respond(op: QueryOp): QueryResponse {
   if (op.table === 'games' && op.single) {
     if (db.gameLookupThrows) throw new Error('connection reset');
     if (db.readError === 'game') return READ_ERROR;
+    if (value('id') === MATCH.id) return { data: MATCH };
     return { data: value('id') === GAME_ID ? db.game : null };
   }
   // Eneste andre games-spørring er #1466-oppslaget etter back9-verter.
@@ -123,6 +124,9 @@ function respond(op: QueryOp): QueryResponse {
   }
   throw new Error(`uventet spørring: ${op.kind} ${op.table}`);
 }
+
+/** #3174: a match that reads the round, delivered there. */
+const MATCH = { id: 'match-1', name: 'Singel 1', status: 'active', game_mode: 'singles_matchplay', hole_from: 1, hole_to: 18, source_game_id: GAME_ID };
 
 const fake = createAdminClientMock({ respond: (op) => respond(op) });
 
@@ -430,6 +434,22 @@ describe('sendReminders — stempling', () => {
       '[remindUnsubmittedPlayers] stamped 0/1 deliver_reminder_sent_at rows',
       null,
     );
+  });
+});
+
+describe('a match that reads a round (#3174)', () => {
+  it('reminds on the round, and only who has not delivered there', async () => {
+    db.stamp = { data: [{ user_id: 'ferdig' }] };
+    await expect(sendReminders(MATCH.id)).resolves.toEqual({ ok: true, reminded: 1 });
+    expect(remindedUserIds()).toEqual(['ferdig']);
+    expect(reminderMock.mock.calls[0][0].game.id).toBe(GAME_ID);
+    expect(writes()[0].filters).toContainEqual(expect.objectContaining({ column: 'game_id', value: GAME_ID }));
+  });
+
+  it('reminds nobody when the round is finished: no card can be delivered', async () => {
+    db.game = { ...db.game!, status: 'finished' };
+    await expect(sendReminders(MATCH.id)).resolves.toEqual({ ok: false, reason: 'not_active' });
+    expect(remindedUserIds()).toEqual([]);
   });
 });
 

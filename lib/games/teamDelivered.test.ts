@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { rowsOn } from '@/lib/scoringLink/cardRows';
 import type { LinkCard } from '@/lib/scoringLink/types';
-import { teamDeliveredAt } from './teamDelivered';
+import { nextUnfilledHole } from './nextHole';
+import { holesLockedByTeam, teamDeliveredAt } from './teamDelivered';
 
 // #3174: a team's strokes are locked once an active player on the team has
 // delivered. The hole pages (web and app) ask `teamDeliveredAt`; the scoring
@@ -32,5 +33,30 @@ describe('a team is locked when an active player on it has delivered (#3174)', (
       holeGames: [['foursomes']],
     };
     expect(rowsOn(card, 1)[0]!.delivered).toBe(expected !== null);
+  });
+});
+
+describe('the next hole when a teammate has delivered (#3174)', () => {
+  const ALL = Array.from({ length: 18 }, (_, i) => i + 1);
+  const FRONT = { mode: 'solo_strokeplay' as const, teamBall: [{ from: 1, to: 9, format: 'greensome_matchplay' as const }] };
+
+  it.each([
+    ['patsome: the shared holes', 'patsome' as const, [delivered, open], ALL.slice(6)],
+    ['a round card with team ball on 1–9', FRONT, [delivered, open], ALL.slice(0, 9)],
+    ['patsome, nobody has delivered', 'patsome' as const, [open, open], []],
+    ['patsome, the one who delivered has withdrawn', 'patsome' as const, [open, left], []],
+    ['own ball all the way', 'best_ball' as const, [delivered, open], []],
+  ])('%s', (_label, mode, team, locked) => {
+    expect([...holesLockedByTeam(mode, ALL, team)]).toEqual(locked);
+  });
+
+  it.each([
+    ['hole 5 is open and hole 14 is locked', ALL.filter((h) => h !== 5 && h !== 14), 'first_tee' as const, 5],
+    ['only a locked hole is left', ALL.filter((h) => h !== 14), 'first_tee' as const, null],
+    // The group started on hole 2: a locked hole is not a played one.
+    ['a shotgun keeps the start of the group', [2, 3], 'shotgun' as const, 4],
+  ])('%s', (_label, filled, start, next) => {
+    const locked = holesLockedByTeam('patsome', ALL, [delivered, open]);
+    expect(nextUnfilledHole({ from: 1, to: 18 }, new Set(filled), start, locked)).toBe(next);
   });
 });

@@ -1,11 +1,15 @@
 import { render } from '@testing-library/react';
+import { after } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getGameWithPlayers } from '@/lib/games/getGameWithPlayers';
+import { notifyPlayersGameStarted } from '@/lib/notifications/events';
+import { startScheduledGame } from '@/lib/games/startScheduledGame';
 import { buildSupabaseMock } from '@/tests/serverActionMocks';
 
 vi.mock('next/server', async (original) => ({ ...(await original<typeof import('next/server')>()), after: vi.fn() }));
 vi.mock('@/lib/games/getGameWithPlayers', () => ({ getGameWithPlayers: vi.fn() }));
-vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => buildSupabaseMock([]) }));
+const admin = vi.hoisted(() => ({ games: [] as unknown[] }));
+vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => buildSupabaseMock([], {}, { byTable: { games: admin.games as never } }) }));
 const joins = { courses: { name: 'Bogstad' }, tee_boxes: null, hcp_allowance_pct: 100, hcp_max_strokes: null };
 vi.mock('./gameContext', () => ({
   getGameContext: async () => ({
@@ -18,8 +22,15 @@ vi.mock('./gameContext', () => ({
     }),
   }),
 }));
+vi.mock('@/lib/games/readCreatorStartBlock', () => ({ readCreatorStartBlock: async () => null }));
 vi.mock('./LiveFollowControl', () => ({ LiveFollowControl: () => <i data-testid="live-follow" /> }));
+vi.mock('@/lib/games/startScheduledGame', () => ({ startScheduledGame: vi.fn() }));
+vi.mock('@/lib/notifications/events', () => ({ notifyPlayersGameStarted: vi.fn() }));
+vi.mock('@/lib/games/syncDerivedGamesStatus', () => ({ startDerivedGames: vi.fn() }));
 vi.mock('./FinishGameCard', () => ({ FinishGameCard: () => null }));
+vi.mock('./ScheduledActionsCard', () => ({ ScheduledActionsCard: () => null }));
+vi.mock('../GameStartListener', () => ({ GameStartListener: () => null }));
+vi.mock('./FlightRoster', () => ({ FlightRoster: () => null, FlightRosterSkeleton: () => null }));
 vi.mock('./CupStandingsLink', () => ({ CupStandingsLink: () => null }));
 
 import GameHomePage from './page';
@@ -62,11 +73,66 @@ describe('the links to a ranking on the game page', () => {
   ])('an organiser who does not play, on %s being played', async (_what, over, hrefs, live) => {
     const { container, queryByTestId } = render(
       await OrganiserGameView({
-        id: 'g1', game: game('active', over) as never, locale: 'no', spectateToken: null, embed: { compact: false, height: 400 }, doors: { start: true, time: true },
+        id: 'g1', game: game('active', over) as never, locale: 'no', spectateToken: null, embed: { compact: false, height: 400 }, doors: { start: true, time: true, closed: null, roundPlanned: false },
         ceremonyOpen: false, errorBanner: null, statusBanner: null,
       }),
     );
     expect(rankings(container)).toEqual(hrefs);
     expect(queryByTestId('live-follow') !== null).toBe(live);
+  });
+});
+
+// #3174: the match starts with its round, also when the cup they came from is deleted.
+describe('«Start runden nå» on the game page', () => {
+  it.each([
+    ['an ordinary round', {}, true],
+    ['a match whose cup is deleted', { source_game_id: 'card-1' }, false],
+  ])('the organiser of %s, planned', async (_what, over, start) => {
+    admin.games = [
+      { data: { source_game_id: 'card-1', tournaments: null, game_players: [] }, error: null },
+      { data: { status: 'scheduled', game_players: [] }, error: null },
+    ];
+    vi.mocked(getGameWithPlayers).mockResolvedValue({
+      game: game('scheduled', { created_by: 'me', ...over }), players: [{ ...me, submitted_at: null }],
+    } as never);
+    const { queryByTestId } = render(await GameHomePage({ params: Promise.resolve({ id: 'g1', locale: 'no' }), searchParams: Promise.resolve({}) } as never));
+    expect(queryByTestId('start-scheduled-game') !== null).toBe(start);
+  });
+
+  it.each([
+    ['a match in a finished cup', 'finished', null, 'Cupen ble avsluttet før kampen var spilt.'],
+    ['a match a withdrawal decided', 'active', '2026-12-20T10:00:00Z', 'Kampen er allerede avgjort uten spill — noen trakk seg. Kan ikke startes.'],
+    ['a planned match', 'active', null, null],
+  ])('an organiser who does not play, on %s: the button, or the reason', async (_what, cup, withdrawn_at, reason) => {
+    const roster = [{ user_id: 'ola', team_number: 1, withdrawn_at }, { user_id: 'per', team_number: 2, withdrawn_at: null }];
+    admin.games = [{
+      data: { status: 'scheduled', source_game_id: null, tournament_id: 'cup', game_mode: 'singles_matchplay', mode_config: {}, tournaments: { status: cup }, game_players: roster },
+      error: null,
+    }];
+    vi.mocked(getGameWithPlayers).mockResolvedValue({
+      game: game('scheduled', { created_by: 'me', tournament_id: 'cup' }), players: [{ ...me, user_id: 'kari', submitted_at: null }],
+    } as never);
+    const { queryByTestId } = render(await GameHomePage({ params: Promise.resolve({ id: 'g1', locale: 'no' }), searchParams: Promise.resolve({}) } as never)
+      .then((page: { type: (p: object) => Promise<React.ReactElement>; props: object }) => page.type(page.props)));
+    expect(queryByTestId('start-scheduled-game') !== null).toBe(reason === null);
+    expect(queryByTestId('start-closed-banner')?.textContent ?? null).toBe(reason);
+  });
+});
+
+// #3174: the visit read the link before the start took the match off its round.
+describe('a visit after the start time starts a match that reads a round', () => {
+  it.each([
+    ['left the round: no other game tells the players', { leftRound: true }, null],
+    ['is still on it: the round tells them', {}, 'best-ball'],
+  ])('the match %s', async (_what, result, sourceGameId) => {
+    vi.clearAllMocks();
+    vi.mocked(startScheduledGame).mockResolvedValue({ ok: true, started: true, ...result });
+    vi.mocked(getGameWithPlayers).mockResolvedValue({
+      game: game('scheduled', { source_game_id: 'best-ball', tournament_id: 'cup', scheduled_tee_off_at: '2026-12-20T10:00:00Z' }),
+      players: [me, { ...me, user_id: 'per' }],
+    } as never);
+    render(await GameHomePage({ params: Promise.resolve({ id: 'g1', locale: 'no' }), searchParams: Promise.resolve({}) } as never));
+    for (const [task] of vi.mocked(after).mock.calls) if (String(task).includes('notifyPlayersGameStarted')) await (task as () => unknown)();
+    expect(vi.mocked(notifyPlayersGameStarted).mock.calls.map(([players, started]) => [players.map((p) => p.user_id), started.sourceGameId])).toEqual([[['per'], sourceGameId]]);
   });
 });

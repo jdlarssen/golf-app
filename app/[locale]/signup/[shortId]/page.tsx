@@ -4,6 +4,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import type { AppLocale } from '@/i18n/routing';
 import { getServerClient } from '@/lib/supabase/server';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { inBundle } from '@/lib/games/roundBundle';
 import { getGameByShortId } from '@/lib/games/getGameByShortId';
 import { readSeatFacts } from '@/lib/games/loadSignupFacts';
 import { localizeGameName } from '@/lib/games/autoGameName';
@@ -15,7 +16,7 @@ import { Banner } from '@/components/ui/Banner';
 import { LinkButton } from '@/components/ui/Button';
 import { gameModeSupportsTeams } from '@/lib/games/registration';
 import { signupView, type SignupView } from '@/lib/games/signupOffer';
-import { signupClosure } from '@/lib/games/signupClosed';
+import { isCupRound, signupClosure } from '@/lib/games/signupClosed';
 import { formatOsloDateTimeLocal } from '@/lib/games/gamePayload';
 import { formatTeeOffLongDate } from '@/lib/format/teeOff';
 import { SeatsLine } from './SeatsLine';
@@ -268,6 +269,9 @@ export default async function PåmeldingPage({
   //    Pekeren krever i tillegg et sikkert lag-treff (#1425, under).
   // Ren SELECT via admin-client, ingen sideeffekter; `users.email` er NOT NULL
   // så oppslaget for alle modi gir ingen ny null-flate.
+  // #3174: on a cup round with matches an invitation gives no place, and a
+  // request can only be declined.
+  const setInCup = await inBundle(admin, game.id, game);
   let hasPendingInvitation = false;
   let hasCertainTeamInvitation = false;
   if (profile.email) {
@@ -287,7 +291,7 @@ export default async function PåmeldingPage({
       .order('created_at', { ascending: false })
       .returns<{ id: string; invited_by: string }[]>();
     const openInvitations = invitationRows ?? [];
-    hasPendingInvitation = openInvitations.length > 0;
+    hasPendingInvitation = openInvitations.length > 0 && !setInCup;
 
     // #1425: lag-pekeren krever et SIKKERT lag-treff — inviteren må selv være
     // kaptein i spillet. Er invitasjonen fra arrangøren, vet vi ikke hvilket
@@ -471,6 +475,7 @@ export default async function PåmeldingPage({
               isFull,
             }),
             hasCertainTeamInvitation,
+            setInCup,
             ownTeam,
             teamForm,
             matchplaySideData,
@@ -540,6 +545,7 @@ function renderBody({
   game,
   view,
   hasCertainTeamInvitation,
+  setInCup,
   ownTeam,
   teamForm,
   matchplaySideData,
@@ -553,6 +559,8 @@ function renderBody({
   /** Which branch: the rule's one home is `lib/games/signupOffer.ts` (#2748). */
   view: SignupView;
   hasCertainTeamInvitation: boolean;
+  /** #3174: the players are set in the cup, so the organiser can only decline a request. */
+  setInCup: boolean;
   /** Your team in the round when you have a team page (`hasTeamPage`), else null. */
   ownTeam: { name: string | null } | null;
   /** Null when the team form is not rendered (`willRenderTeamForm`). */
@@ -565,9 +573,11 @@ function renderBody({
 }) {
   const seatsLine = seats?.kind === 'capped' ? <SeatsLine seats={seats} /> : null;
   // #2482: an open round with the waiting list on («Venteliste når det er fullt»).
-  const hasWaitlist = game.registration_mode === 'open' && game.waitlist_enabled === true;
+  const hasWaitlist = game.registration_mode === 'open' && game.waitlist_enabled === true && !isCupRound(game);
   // #3164: for «Hent appen» under the receipts.
   const testLinks = readTestLinks();
+  const cupBanner = <Banner tone="info" testId="signups-closed-cup">{t('signupsClosedCupBanner')}</Banner>;
+  if (setInCup && (view === 'captain_invited' || view === 'self_request' || view === 'team_awaiting_approval')) return cupBanner;
   switch (view) {
     case 'already_registered':
       return (
@@ -630,6 +640,7 @@ function renderBody({
     // #2482: past the deadline the banner says when the signup closed.
     case 'closed': {
       const closure = signupClosure(game);
+      if (closure?.reason === 'cup') return cupBanner;
       const when =
         closure?.reason === 'deadline'
           ? formatTeeOffLongDate(formatOsloDateTimeLocal(closure.at), locale)
@@ -682,14 +693,9 @@ function renderBody({
 
     case 'invite_has_invitation':
       return (
-        <div className="space-y-4">
-          <Banner tone="info">
-            {t('inviteHasPendingBanner')}
-          </Banner>
-          <LinkButton href="/innboks" full variant="secondary">
-            {t('goToInboxButton')}
-          </LinkButton>
-        </div>
+        <Banner tone="info">
+          {t('inviteHasPendingBanner')}
+        </Banner>
       );
 
     // Lag-spill via invitasjon (#685): invite_only er den private modusen, så en

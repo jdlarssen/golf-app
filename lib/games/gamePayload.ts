@@ -2595,6 +2595,9 @@ function validatorMode(
  * the stored `registration_mode` never changes: a club tournament stays
  * `invite_only`.
  *
+ * `opts.rosterLocked` (#3174): matches read this round, so the save can not
+ * change its players, and they are not judged.
+ *
  * Returns the parsed payload with `errorCode` set on the first failure;
  * callers should redirect with that code as a query param.
  */
@@ -2692,11 +2695,9 @@ export function buildGameInsertPayload(
   // spillere på best-ball, balansert lag-fordeling osv.) hoppes over.
   // Duplikat-sjekk og bad-team/bad-flight håndheves fortsatt siden de
   // gjelder enhver innsendt rad.
-  const effectiveMode = validatorMode(mode, {
-    registrationMode,
-    registrationType,
-    clubScoped: opts.clubScoped === true,
-  });
+  const effectiveMode = opts.rosterLocked
+    ? 'draft'
+    : validatorMode(mode, { registrationMode, registrationType, clubScoped: opts.clubScoped === true });
   const modeResult = modeValidators[gameMode](formData, effectiveMode);
   if (!modeResult.ok) {
     return errorPayload(modeResult.errorCode);

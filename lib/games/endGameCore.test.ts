@@ -98,8 +98,12 @@ vi.mock('@/lib/admin/auditLog', () => ({
 
 // #3174: the round a match ends with. `null`: finished on its own.
 const openRoundOfMock = vi.fn<(...a: unknown[]) => Promise<string | null>>(async () => null);
+/** Whose cards count: the rows as they are, but for a match those of its round. */
+const deliveriesMock = vi.fn(async (...args: unknown[]) => args[2]);
 vi.mock('@/lib/games/roundBundle', () => ({
+  readFailed: () => undefined,
   openRoundOf: (...args: unknown[]) => openRoundOfMock(...args),
+  withRoundDeliveries: (...args: unknown[]) => deliveriesMock(...args),
 }));
 
 // ─── Reveal signals (the two things `suppressPerGameNotifications` gates) ───
@@ -482,6 +486,29 @@ describe('endGameCore — a match on another round', () => {
     expect(openRoundOfMock).toHaveBeenCalledWith(client, expect.objectContaining({ source_game_id: 'card-1' }));
     expect(client.__fromCalls.some((c) => c.table === 'game_players')).toBe(false);
     expect(client.__fromCalls.filter((c) => ['update', 'upsert'].includes(c.method))).toEqual([]);
+  });
+
+  it('its round can not be read → db_finish, and nothing is written', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    openRoundOfMock.mockRejectedValueOnce(new Error('timeout'));
+    const client = buildSupabaseMock([gameRow({ source_game_id: 'card-1' })]);
+    expect(await endGameCore(client as never, GAME_ID, ACTOR)).toEqual({ ok: false, reason: 'db_finish' });
+    expect(client.__fromCalls.filter((c) => ['update', 'upsert'].includes(c.method))).toEqual([]);
+  });
+
+  // Left open when its round was finished. Its own rows carry no delivery.
+  it.each([
+    ['everybody delivered on the round', async () => [PLAYER_A, PLAYER_B], { ok: true }],
+    ['one did not', async () => [PLAYER_A, player({ user_id: 'user-b', submitted_at: null })], { ok: false, reason: 'not_all_submitted' }],
+    ['the round can not be read', async () => { throw new Error('timeout'); }, { ok: false, reason: 'db_finish' }],
+  ])('%s', async (_what, deliveries, answer) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    deliveriesMock.mockImplementationOnce(deliveries as never);
+    const rows = [player({ submitted_at: null }), player({ user_id: 'user-b', submitted_at: null })];
+    const client = buildSupabaseMock([gameRow({ source_game_id: 'card-1' }), playersRows(rows), FLIP_WON]);
+    expect(await endGameCore(client as never, GAME_ID, ACTOR)).toMatchObject(answer);
+    expect(client.__fromCalls.some((c) => c.method === 'update')).toBe(answer.ok);
+    expect(deliveriesMock).toHaveBeenLastCalledWith(client, expect.objectContaining({ source_game_id: 'card-1' }), rows);
   });
 });
 

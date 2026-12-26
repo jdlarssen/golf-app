@@ -8,7 +8,8 @@ import { TopBar } from '@/components/ui/TopBar';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { RemindMissing } from '@/components/games/RemindMissing';
 import { formatRevealName } from '@/lib/names/formatRevealName';
-import { openRoundOf } from '@/lib/games/roundBundle';
+import { matchesFinishNote } from '@/lib/games/matchesFinishNote';
+import { openRoundOf, withRoundDeliveries } from '@/lib/games/roundBundle';
 import type { GameStatus } from '@/lib/games/status';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { localizeGameName } from '@/lib/games/autoGameName';
@@ -99,7 +100,7 @@ export default async function AvsluttPage({
     redirect({ href: `/admin/games/${gameId}`, locale });
   }
 
-  const { data: gamePlayers, error: gamePlayersError } = await supabase
+  const { data: ownRows, error: gamePlayersError } = await supabase
     .from('game_players')
     .select(
       'user_id, flight_number, submitted_at, approved_at, withdrawn_at, users!game_players_user_id_fkey(name, nickname)',
@@ -118,13 +119,14 @@ export default async function AvsluttPage({
     >();
   // Audit 2026-11-20: a failed roster read is not «nobody missing».
   if (gamePlayersError) throw gamePlayersError;
+  const gamePlayers = await withRoundDeliveries(supabase, game, ownRows ?? []);
 
   // #2284: withdrawn players are neither missing nor winner candidates. The
   // lists come from the finish gate (`finishGate`, #2222); this page reads only
   // `active` and `missing`, but gets the real peer flag so the split never
   // carries a hard-coded guess.
   const roster = splitFinishRoster(
-    gamePlayers ?? [],
+    gamePlayers,
     stampsFromRow,
     game.require_peer_approval,
   );
@@ -152,6 +154,8 @@ export default async function AvsluttPage({
   // after the gate above; a failed read shows a line in the box, never breaks
   // the finish.
   const sideSlots = await loadSideSlotViews(gameId, game, gamePlayers);
+
+  const matchesNote = await matchesFinishNote(gameId);
 
   return (
     <AdminShell>
@@ -199,6 +203,7 @@ export default async function AvsluttPage({
           />
         </div>
       )}
+      {matchesNote && <p data-testid="matches-finish-note" className="mb-4 text-sm text-muted">{matchesNote}</p>}
       <SideWinnersForm
         gameId={gameId}
         lockGameIds={lockScopeGameIds(game)}

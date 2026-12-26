@@ -35,9 +35,16 @@ type Invitation = {
 let invitations: Invitation[];
 let roster: Array<{ game_id: string; user_id: string }>;
 
-const GAMES: Record<string, { status: string; registration_type: string; short_id: string }> = {
+const CUP = '55555555-5555-4555-8555-555555555555';
+/** A game in a cup whose matches can not be read. */
+const UNREAD = '66666666-6666-4666-8666-666666666666';
+const CUP_TOKEN = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+
+const GAMES: Record<string, { status: string; registration_type: string; short_id: string; is_round_card?: boolean; tournament_id?: string }> = {
   [SOLO]: { status: 'scheduled', registration_type: 'solo', short_id: 'solo0001' },
   [TEAM]: { status: 'scheduled', registration_type: 'team', short_id: 'team0001' },
+  [CUP]: { status: 'scheduled', registration_type: 'solo', short_id: 'cup00001', is_round_card: true },
+  [UNREAD]: { status: 'scheduled', registration_type: 'solo', short_id: 'cup00002', tournament_id: 'cup' },
 };
 
 const filter = (op: QueryOp, column: string) => op.filters.find((f) => f.column === column)?.value;
@@ -48,6 +55,7 @@ function respond(op: QueryOp): QueryResponse {
     if (token) return { data: invitations.find((i) => i.token === token) ?? null };
     return { data: invitations.filter((i) => i.accepted_at === null) };
   }
+  if (op.table === 'games' && filter(op, 'source_game_id')) return { data: null, error: { message: 'timeout' } };
   if (op.table === 'games') return { data: GAMES[filter(op, 'id') as string] ?? null };
   if (op.table === 'users') return op.kind === 'select' ? { data: { id: ME } } : { data: [] };
   if (op.table === 'game_players') {
@@ -87,6 +95,7 @@ vi.mock('@/lib/games/joinTeeGenders', () => ({
   joinTeeGenders: async (_gameId: string, ids: string[]) => Object.fromEntries(ids.map((id) => [id, 'mens'])),
 }));
 
+import { afterLogin } from './afterLogin';
 import { openInvitation } from './openInvitation';
 
 const open = (token: string) => openInvitation(client, { token, userId: ME, email: EMAIL });
@@ -136,5 +145,37 @@ describe('a player with both a solo and a team invitation', () => {
     expect(await open(TEAM_TOKEN)).toEqual({ status: 'no_game' });
     expect(notified).not.toHaveBeenCalled();
     expect(invitationFor(TEAM).accepted_at).toBeNull();
+  });
+});
+
+describe('an invitation to a round in a cup (#3174)', () => {
+  it('gives no spot and no greeting, is used up, and answers the same the next time', async () => {
+    invitations = [
+      { id: 'i-cup', token: CUP_TOKEN, email: EMAIL, game_id: CUP, invited_by: INVITER, accepted_at: null, expires_at: future },
+    ];
+    expect(await open(CUP_TOKEN)).toEqual({ status: 'no_game', inCup: true });
+    expect(await open(CUP_TOKEN)).toEqual({ status: 'no_game', inCup: true });
+    expect(roster).toEqual([]);
+    expect(notified).not.toHaveBeenCalled();
+    expect(invitationFor(CUP).accepted_at).not.toBeNull();
+  });
+
+  // Told on /complete-profile, or on the home page with a finished profile.
+  it('a login lands on the notice about the cup, and writes no roster row', async () => {
+    invitations = [
+      { id: 'i-cup', token: CUP_TOKEN, email: EMAIL, game_id: CUP, invited_by: INVITER, accepted_at: null, expires_at: future },
+    ];
+    expect(await afterLogin(client, { userId: ME, email: EMAIL })).toEqual({ landing: '/complete-profile?invite_notice=cup_round' });
+    expect(roster).toEqual([]);
+  });
+
+  it('whether matches read the round can not be read: the invitation stays open', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    invitations = [
+      { id: 'i-cup', token: CUP_TOKEN, email: EMAIL, game_id: UNREAD, invited_by: INVITER, accepted_at: null, expires_at: future },
+    ];
+    expect(await afterLogin(client, { userId: ME, email: EMAIL })).toEqual({ landing: null });
+    expect(roster).toEqual([]);
+    expect(invitationFor(UNREAD).accepted_at).toBeNull();
   });
 });

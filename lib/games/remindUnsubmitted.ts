@@ -1,5 +1,6 @@
 import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { openRoundOf } from '@/lib/games/roundBundle';
 import { sendDeliveryReminder } from '@/lib/notifications/deliveryReminder';
 import {
   countUnremindable,
@@ -49,6 +50,7 @@ type GameRow = {
   tournament_id: string | null;
   scheduled_tee_off_at: string | null;
   created_at: string | null;
+  source_game_id: string | null;
 };
 
 type PlayerRow = {
@@ -141,7 +143,7 @@ async function loadReminderContext(
   const { data: game, error: gameError } = await admin
     .from('games')
     .select(
-      'id, name, status, game_mode, mode_config, hole_from, hole_to, tournament_id, scheduled_tee_off_at, created_at',
+      'id, name, status, game_mode, mode_config, hole_from, hole_to, tournament_id, scheduled_tee_off_at, created_at, source_game_id',
     )
     .eq('id', gameId)
     .maybeSingle<GameRow>();
@@ -152,6 +154,12 @@ async function loadReminderContext(
   if (gameError) throw gameError;
   if (!game) return { ok: false, reason: 'not_found' };
   if (game.status !== 'active') return { ok: false, reason: 'not_active' };
+  // #3174: the cards of a match are delivered on the round it reads, and only
+  // while that is being played.
+  if (game.source_game_id) {
+    const round = await openRoundOf(admin, game);
+    return round ? loadReminderContext(admin, round) : { ok: false, reason: 'not_active' };
+  }
 
   // #1441: front9/back9-spill er «ferdig» ved 9 hull, ikke 18.
   const expectedHoles = holeCountForRange(holeRangeForGame(game));
@@ -288,7 +296,7 @@ export async function sendReminders(gameId: string): Promise<ReminderResult> {
     const { data: stamped, error } = await admin
       .from('game_players')
       .update({ deliver_reminder_sent_at: new Date().toISOString() })
-      .eq('game_id', gameId)
+      .eq('game_id', game.id)
       .in(
         'user_id',
         landed.map((t) => t.user_id),

@@ -16,6 +16,7 @@ import { SignupRoster } from './SignupRoster';
 import type { RequestStatus, RequestRow, RosterEntry, TabKey } from './types';
 import { toggleSignupsClosed } from '../flightActions';
 import { localizeGameName } from '@/lib/games/autoGameName';
+import { inBundle } from '@/lib/games/roundBundle';
 import type { AppLocale } from '@/i18n/routing';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import type { RegistrationMode } from '@/lib/games/registration';
@@ -68,6 +69,9 @@ type GameRow = {
   group_id: string | null;
   // #624 — banenavn for re-lokalisering av auto-genererte spillnavn.
   courses: { name: string } | null;
+  tournament_id: string | null;
+  is_round_card: boolean;
+  source_game_id: string | null;
 };
 
 type RawRequestRow = {
@@ -219,7 +223,7 @@ export default async function PåmeldingerPage({
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, short_id, status, registration_mode, registration_type, game_mode, mode_config, scheduled_tee_off_at, timezone, signups_closed_at, signup_deadline, registration_cap, waitlist_enabled, group_id, courses(name)',
+      'id, name, short_id, status, registration_mode, registration_type, game_mode, mode_config, scheduled_tee_off_at, timezone, signups_closed_at, signup_deadline, registration_cap, waitlist_enabled, group_id, tournament_id, is_round_card, source_game_id, courses(name)',
     )
     .eq('id', id)
     .maybeSingle<GameRow>();
@@ -237,11 +241,12 @@ export default async function PåmeldingerPage({
   // #2482: the organiser's cap when it is lower than the format's.
   const cap = effectiveRegistrationCap(game.game_mode, game.mode_config, game.registration_cap);
   const capacity = signupCapacity({ cap, rosterCount: counts.rosterCount, queued: counts.queued });
+  const state = signupInboxState(game);
   // #2482: the waiting list as its own row, by the signup page's count
   // (`registration_waitlist`). Null when the round has no list, or the count
-  // failed (best-effort, as on the lists).
+  // failed (best-effort, as on the lists), or nobody moves up (#3174, a cup).
   const waitlist =
-    game.waitlist_enabled && game.registration_mode === 'open' ? await waitlistCount(game) : null;
+    state !== 'cup' && game.waitlist_enabled && game.registration_mode === 'open' ? await waitlistCount(game) : null;
   const historyCounts = Object.fromEntries(
     HISTORY.map((s) => [s, historyGroups(requests, s).reduce((n, g) => n + g.length, 0)]),
   ) as Record<HistoryStatus, number>;
@@ -254,12 +259,13 @@ export default async function PåmeldingerPage({
   const { statusBanner, errorMessage } = await bannerTexts(first(sp.status), first(sp.error));
 
   const gameLocked = game.status === 'active' || game.status === 'finished';
+  // #3174: a request to a round in a cup is only declined.
+  const bundled = !gameLocked && (await inBundle(getAdminClient(), id, game));
   const gameName = localizeGameName(game.name, game.courses?.name ?? null, locale);
   // The admin game page is admin-only; the organiser came from «Styr spillere».
   const gameHref = role.isAdmin ? `/admin/games/${id}` : `/games/${id}/spillere`;
   const inboxHref = `/admin/games/${id}/signups`;
 
-  const state = signupInboxState(game);
   const statusLine = await statusLineText(game, state, locale);
 
   const rosterEntries = rosterView(roster, unknownPlayer, locale);
@@ -272,7 +278,7 @@ export default async function PåmeldingerPage({
     locale,
   );
 
-  const canToggle = canToggleSignups(game.status, game.registration_mode, game.group_id);
+  const canToggle = canToggleSignups(game.status, game.registration_mode, game.group_id, game);
   const signupsClosed = game.signups_closed_at != null;
 
   // The history line (owner's answer 2026-10-12, «Bare lenkene»): the way to
@@ -322,6 +328,7 @@ export default async function PåmeldingerPage({
         requests={requests}
         view={view}
         locked={gameLocked}
+        canApprove={!bundled}
         capacity={capacity}
         activeRosterUserIds={counts.activeRosterUserIds}
         headingCount={inInbox ? counts.queued : historyCounts[view as HistoryStatus]}
@@ -380,7 +387,7 @@ async function statusLineText(
   const t = await getTranslations('admin.game.signups');
   const tStatus = await getTranslations('gameStatus');
   const stateLabel =
-    state === 'open' || state === 'closed' || state === 'inviteOnly'
+    state === 'open' || state === 'closed' || state === 'cup' || state === 'inviteOnly'
       ? t(`state.${state}`)
       : tStatus(game.status);
   if (!game.scheduled_tee_off_at) return stateLabel;

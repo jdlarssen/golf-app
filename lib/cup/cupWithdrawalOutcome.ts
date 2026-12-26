@@ -77,13 +77,48 @@ export function isNotStartedCupMatch(status: string): boolean {
 }
 
 /**
+ * A match that gives no points if the cup is finished now (#3174): it has not
+ * started, whether it was left behind or its time has not come. One that a
+ * withdrawal decided has its points.
+ */
+export function losesItsPointsAtFinish(match: { status: string; withdrawal?: object | null }): boolean {
+  return isNotStartedCupMatch(match.status) && !match.withdrawal;
+}
+
+/**
  * Can the organiser still undo a withdrawal here, or let the partner play
  * alone? A match the withdrawal decided keeps `scheduled` for good, so in a
  * built round (#3174) the status alone would offer both after the group has
  * finished its scorecard. The server refuses them then (`match_not_eligible`).
  */
-export function isOpenForWithdrawal(match: { status: string; cardFinished?: boolean }): boolean {
-  return isNotStartedCupMatch(match.status) && match.cardFinished !== true;
+export function isOpenForWithdrawal(match: { status: string; neverPlayed?: boolean }): boolean {
+  return isNotStartedCupMatch(match.status) && match.neverPlayed !== true;
+}
+
+/** The round this match started without, because a withdrawal had decided it (#3174). */
+export function leftRoundOf(modeConfig: unknown): string | null {
+  const id = (modeConfig as { left_round_id?: unknown } | null)?.left_round_id;
+  return typeof id === 'string' ? id : null;
+}
+
+/**
+ * The matches in a cup that a withdrawal leaves alone (#3174): the round they read
+ * is finished, or the other singles match started without the best ball
+ * (`left_round_id`). A withdrawal from one is not undone, a new one does not
+ * change it, and neither holds up the player's other matches. The organiser can
+ * still start a match its round started without.
+ */
+export function neverPlayedMatches(
+  games: readonly { id: string; status: string; mode_config: unknown; source_game_id: string | null }[],
+): ReadonlySet<string> {
+  const finished = new Set(games.filter((game) => game.status === 'finished').map((game) => game.id));
+  const left = new Set(games.map((game) => leftRoundOf(game.mode_config)));
+  return new Set(
+    games
+      .filter((game) => isNotStartedCupMatch(game.status))
+      .filter((game) => left.has(game.id) || (game.source_game_id !== null && finished.has(game.source_game_id)))
+      .map((game) => game.id),
+  );
 }
 
 /** Én spillerrad i kampen, redusert til det regelen faktisk trenger. */

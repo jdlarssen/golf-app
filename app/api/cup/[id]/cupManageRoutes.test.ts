@@ -163,6 +163,7 @@ beforeEach(() => {
     player: { userId: TARGET, name: 'Ola' },
     pending: [],
     untouched: [{ gameId: GAME, matchLabel: 'Singel 1' }],
+    decided: [],
   });
   core.withdrawCupPlayerCore.mockResolvedValue({ writtenGameIds: [GAME], skippedGameIds: [] });
   core.withdrawSelfFromCupCore.mockResolvedValue({
@@ -355,6 +356,7 @@ describe('bekreftelsen', () => {
       player: { userId: OUTSIDER, name: 'Ukjent' },
       pending: [],
       untouched: [],
+      decided: [],
     });
     expect((await withdrawal(request('token-fremmed', `/api/cup/${CUP}/withdrawal`), cupParams)).status).toBe(404);
   });

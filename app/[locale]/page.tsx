@@ -17,6 +17,7 @@ import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import { AppShell } from '@/components/ui/AppShell';
 import { Card } from '@/components/ui/Card';
 import { Banner } from '@/components/ui/Banner';
+import { inviteNoticeKey } from '@/lib/auth/inviteNotice';
 import { LinkButton } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { BrandMark } from '@/components/ui/BrandMark';
@@ -61,6 +62,7 @@ import type { ActiveCardState } from '@/lib/games/activeCardState';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import type { GameStatus } from '@/lib/games/status';
+import { leftRoundOf } from '@/lib/cup/cupWithdrawalOutcome';
 import { finishedCupBlocksPlay } from '@/lib/cup/finishedCup';
 import { routing, type AppLocale } from '@/i18n/routing';
 import { appLaunchFlag, appLaunchKey } from '@/lib/app/appLaunch';
@@ -83,6 +85,8 @@ type SearchParams = Promise<{
   // players were told (`/?cancelled=<spillnavn>&told=<n>`).
   cancelled?: string | string[];
   told?: string | string[];
+  // Set by /complete-profile for an invitation that gave no place.
+  invite_notice?: string | string[];
 }>;
 
 // Request-scoped Supabase client + verified user id. The user id is forwarded
@@ -139,8 +143,10 @@ export default async function Home({
   const profileUpdated = first(params.profile) === 'updated';
   const deletedGameName = first(params.deleted);
   const cancelledGameName = first(params.cancelled);
+  const inviteNotice = inviteNoticeKey(first(params.invite_notice));
 
   const t = await getTranslations('home');
+  const tOnboarding = await getTranslations('onboarding');
 
   return (
     <AppShell>
@@ -158,6 +164,12 @@ export default async function Home({
       <Suspense fallback={null}>
         <HomeNudges userId={userId} />
       </Suspense>
+
+      {inviteNotice && (
+        <div className="mb-4">
+          <Banner tone="info" testId="home-invite-notice">{tOnboarding(inviteNotice)}</Banner>
+        </div>
+      )}
 
       {profileUpdated && (
         <div className="mb-4">
@@ -345,6 +357,8 @@ async function HomeBody() {
           ? new Date(g.created_at)
           : null,
       pairEligible: g.withdrawn_at == null,
+      leftRoundId: leftRoundOf(g.mode_config),
+      status: g.status,
       data: g,
     })),
   );

@@ -106,6 +106,8 @@ describe('removePlayerFromGame', () => {
   it('cup-kamp før start + arrangør → cup_roster_locked uten DELETE', async () => {
     serverMock = buildSupabaseMock([
       { data: { status: 'scheduled', tournament_id: TOURNAMENT_ID }, error: null },
+      { data: [{ user_id: PLAYER_ID, team_number: 1 }], error: null },
+      { data: [], error: null }, // no match reads this one
     ]);
 
     const url = await runRemove();
@@ -125,7 +127,8 @@ describe('removePlayerFromGame', () => {
 
     const url = await runRemove();
 
-    expect(url).toBe(`/admin/games/${GAME_ID}?status=player_removed`);
+    // The players page the admin stood on, where the receipt is shown (#3174).
+    expect(url).toBe(`/games/${GAME_ID}/spillere?status=player_removed`);
     expect(deleteCalls()).toHaveLength(1);
   });
 
@@ -140,9 +143,18 @@ describe('removePlayerFromGame', () => {
     isAdmin = true;
     bundle(links, matches, { team_number: team });
 
-    expect(await runRemove()).toBe(`/admin/games/${GAME_ID}?error=cup_roster_locked`);
+    expect(await runRemove()).toBe(`/games/${GAME_ID}/spillere?error=cup_roster_locked`);
     expect(deleteCalls()).toHaveLength(0);
     expect(serverMock.__fromCalls.find((c) => c.method === 'select')?.args[0]).toMatch(/is_round_card.*source_game_id/);
+  });
+
+  it('the matches on the round can not be read → db_players uten DELETE', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    isAdmin = true;
+    bundle({}, [], { team_number: null });
+    adminMock = buildSupabaseMock([{ data: null, error: { message: 'timeout' } }]);
+    expect(await runRemove()).toBe(`/games/${GAME_ID}/spillere?error=db_players`);
+    expect(deleteCalls()).toHaveLength(0);
   });
 
   // A club member signed up on the round: no side, and in none of its matches.
@@ -154,7 +166,7 @@ describe('removePlayerFromGame', () => {
     isAdmin = admin;
     bundle(links, matches, { team_number: null }, [{ user_id: 'somebody-else' }], [{ user_id: PLAYER_ID }]);
 
-    expect(await runRemove()).toBe(`${admin ? '/admin/games/' + GAME_ID : '/games/' + GAME_ID + '/spillere'}?status=player_removed`);
+    expect(await runRemove()).toBe(`/games/${GAME_ID}/spillere?status=player_removed`);
     // RLS lets no organiser delete a cup row (0178), and would match 0 rows.
     expect([deleteCalls(adminMock!), deleteCalls()].map((c) => c.length)).toEqual(admin ? [0, 1] : [1, 0]);
   });
@@ -201,7 +213,7 @@ describe('removePlayerFromGame', () => {
   it.each([
     ['best_ball', false, `/games/${GAME_ID}/spillere?error=roster_locked`],
     ['mini_cup', false, `/games/${GAME_ID}/spillere?error=game_locked`],
-    ['mini_cup', true, `/admin/games/${GAME_ID}?error=game_locked`],
+    ['mini_cup', true, `/games/${GAME_ID}/spillere?error=game_locked`],
   ])('%s som startet i mellomtiden, admin: %s → %s', async (game_mode, admin, url) => {
     isAdmin = admin;
     serverMock = buildSupabaseMock([

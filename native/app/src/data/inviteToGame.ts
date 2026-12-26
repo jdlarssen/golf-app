@@ -28,7 +28,7 @@
 //
 // Vakt-rekkefølgen (nett → adresse → token → kall) og den trygge kropp-lesingen
 // er `webApi.ts` sin. Ingen bruker-tekst — `rosterCopy.ts` eier setningene.
-import { callWebRoute, type WebApiFailure } from './webApi';
+import { callWebRoute, refusalCode, type WebApiFailure } from './webApi';
 
 /**
  * Hvorfor invitasjonen ikke gikk gjennom.
@@ -116,7 +116,7 @@ function failureFor(status: number, body: Record<string, unknown>): InviteFailur
   if (status === 404) return 'not_found';
   if (status === 429) return 'rate_limited';
   if (status === 400 || status === 409) {
-    return readBodyCode(body.error) ?? 'invite_failed';
+    return readBodyCode(refusalCode(body)) ?? 'invite_failed';
   }
   return 'invite_failed';
 }

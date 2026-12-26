@@ -145,6 +145,8 @@ export interface BundleGame {
   scoreVisibility: string;
   /** Satt når spillet hører til en cup/turnering. N5 eier etikettene. */
   tournamentId: string | null;
+  /** #3174: statusen til cupen. `null`/mangler: ingen cup, eller ukjent. */
+  cupStatus?: string | null;
   /** Satt når spillet er en flight i en ligarunde; ingen spiller er da arrangør. */
   leagueRoundId: string | null;
   /**
@@ -376,6 +378,16 @@ export interface BundleHole {
   strokeIndex: number;
 }
 
+/** #3174: runden en match leser. Det den delte trekk-regelen og avslutningen trenger. */
+export interface SourceRound {
+  status: string;
+  gameMode: string;
+  modeConfig: unknown;
+  isRoundCard: boolean;
+  scheduledTeeOffAt: string | null;
+  roster: { userId: string; teamNumber: number | null; withdrawnAt: string | null }[];
+}
+
 export interface GameBundle {
   game: BundleGame;
   players: BundlePlayer[];
@@ -398,6 +410,11 @@ export interface GameBundle {
    * `null` for alle andre spill, og når raden ikke kunne leses.
    */
   sourceGameName?: string | null;
+  /**
+   * #3174: runden matchen leser slagene fra. `null` for alle andre spill, og når
+   * raden ikke kunne leses. Mangler på en bundel lagret av en eldre app: «ukjent».
+   */
+  sourceRound?: SourceRound | null;
   /**
    * #2749: når arrangøren huket av spilleren selv som betalt (`game_players.paid_at`
    * på egen rad), eller `null`. Hentes for seg, så `PLAYER_SELECT` (delt med
@@ -461,15 +478,16 @@ type AppGameRow = GameRow & {
   started_at?: string | null;
   timezone?: string | null;
   is_round_card?: boolean;
+  tournament?: { status: string } | null;
 };
-const APP_GAME_SELECT = `${GAME_SELECT}, started_at, timezone, is_round_card`;
+const APP_GAME_SELECT = `${GAME_SELECT}, started_at, timezone, is_round_card, tournament:tournaments(status)`;
 
 export function toBundle(
   game: AppGameRow,
   players: PlayerRow[],
   related: Pick<
     GameBundle,
-    'segmentSibling' | 'sourceGameName' | 'myPaidAt' | 'cupSideAwards' | 'roundMatches'
+    'segmentSibling' | 'sourceGameName' | 'sourceRound' | 'myPaidAt' | 'cupSideAwards' | 'roundMatches'
   >,
 ): GameBundle {
   return {
@@ -493,6 +511,7 @@ export function toBundle(
       createdBy: game.created_by,
       scoreVisibility: game.score_visibility,
       tournamentId: game.tournament_id,
+      cupStatus: game.tournament?.status ?? null,
       leagueRoundId: game.league_round_id,
       endedAt: game.ended_at,
       foursomesSide1TeeStarterUserId: game.foursomes_side1_tee_starter_user_id,
@@ -624,15 +643,29 @@ export async function fetchGameBundle(
 async function fetchRelated(
   game: GameRow,
   signal: AbortSignal | undefined,
-): Promise<Pick<GameBundle, 'segmentSibling' | 'sourceGameName'>> {
+): Promise<Pick<GameBundle, 'segmentSibling' | 'sourceGameName' | 'sourceRound'>> {
   const candidate = isSegmentSiblingCandidate({
     holeRange: holeRangeForGame(game),
     sourceGameId: game.source_game_id,
     tournamentId: game.tournament_id,
   });
+  const segmentSibling = candidate ? await fetchSegmentSibling(game.id) : null;
+  const round = game.source_game_id ? await fetchSourceRound(game.source_game_id, signal) : null;
   return {
-    segmentSibling: candidate ? await fetchSegmentSibling(game.id) : null,
-    sourceGameName: game.source_game_id ? await fetchGameName(game.source_game_id, signal) : null,
+    segmentSibling,
+    sourceGameName: round?.name ?? null,
+    sourceRound: round && {
+      status: round.status,
+      gameMode: round.game_mode,
+      modeConfig: round.mode_config,
+      isRoundCard: round.is_round_card,
+      scheduledTeeOffAt: round.scheduled_tee_off_at,
+      roster: round.game_players.map((row) => ({
+        userId: row.user_id,
+        teamNumber: row.team_number,
+        withdrawnAt: row.withdrawn_at,
+      })),
+    },
   };
 }
 
@@ -691,11 +724,26 @@ async function fetchCupSideAwards(
   return toCupSideAwards(data ?? []);
 }
 
-async function fetchGameName(gameId: string, signal: AbortSignal | undefined): Promise<string | null> {
-  let query = supabase.from('games').select('name').eq('id', gameId);
+interface SourceRoundRow {
+  name: string;
+  status: string;
+  game_mode: string;
+  mode_config: unknown;
+  is_round_card: boolean;
+  scheduled_tee_off_at: string | null;
+  game_players: { user_id: string; team_number: number | null; withdrawn_at: string | null }[];
+}
+
+async function fetchSourceRound(gameId: string, signal: AbortSignal | undefined): Promise<SourceRoundRow | null> {
+  let query = supabase
+    .from('games')
+    .select(
+      'name, status, game_mode, mode_config, is_round_card, scheduled_tee_off_at, game_players(user_id, team_number, withdrawn_at)',
+    )
+    .eq('id', gameId);
   if (signal) query = query.abortSignal(signal);
-  const { data } = await query.maybeSingle<{ name: string }>();
-  return data?.name ?? null;
+  const { data } = await query.maybeSingle<SourceRoundRow>();
+  return data;
 }
 
 /**

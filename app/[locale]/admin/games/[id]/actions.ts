@@ -7,14 +7,13 @@ import { revalidatePath } from '@/lib/i18n/revalidateLocalePath';
 import { getServerClient } from '@/lib/supabase/server';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { requireAdmin, requireAdminOrCreator } from '@/lib/admin/auth';
-import { waitsForItsRound } from '@/lib/games/roundBundle';
+import { readFailed, reopenBlock, waitsForItsRound } from '@/lib/games/roundBundle';
 import { startScheduledGame } from '@/lib/games/startScheduledGame';
 import { endGameCore } from '@/lib/games/endGameCore';
 import { syncDerivedGamesStatus } from '@/lib/games/syncDerivedGamesStatus';
 import { announceStartedGame } from '@/lib/games/announceStartedGame';
 import { logAdminEvent } from '@/lib/admin/auditLog';
 import type { GameStatus } from '@/lib/games/status';
-import { finishedCupBlocksPlay } from '@/lib/cup/finishedCup';
 import {
   cardModeOf,
   sharesBallOnSomeHole,
@@ -116,9 +115,8 @@ export async function startScheduledGameAction(gameId: string, returnTo?: 'game'
   const admin = getAdminClient();
 
   // #3174: a match that reads another round starts with it, never before.
-  if (await waitsForItsRound(admin, gameId)) {
-    redirect({ href: `${detailPath}?error=derived_match_locked`, locale });
-  }
+  const waits = await waitsForItsRound(admin, gameId).catch(readFailed);
+  if (waits !== false) redirect({ href: `${detailPath}?error=${waits ? 'derived_match_locked' : 'db_game'}`, locale });
   const result = await startScheduledGame(admin, gameId);
   if (!result.ok) {
     if (result.reason === 'pending_players' && result.pendingUserIds && toSekretariat) {
@@ -586,13 +584,14 @@ export async function reopenGame(gameId: string) {
 
   const { data: game } = await supabase
     .from('games')
-    .select('id, name, status, tournament_id, tournament:tournaments(status)')
+    .select('id, name, status, tournament_id, source_game_id, tournament:tournaments(status)')
     .eq('id', gameId)
     .single<{
       id: string;
       name: string;
       status: GameStatus;
       tournament_id: string | null;
+      source_game_id: string | null;
       tournament: { status: string } | null;
     }>();
   if (!game) redirect({ href: `${detailPath}?error=not_found`, locale });
@@ -603,9 +602,9 @@ export async function reopenGame(gameId: string) {
   // match in a finished cup and move the points under a winner who is already
   // named, so it is refused before any write. The caller is an admin
   // (loadAdminContext → requireAdmin), so is_admin() lets them read the cup.
-  if (game.tournament_id && finishedCupBlocksPlay(game.tournament?.status)) {
-    redirect({ href: `${detailPath}?error=cup_finished`, locale });
-  }
+  // #3174: and a match is opened with its round. The page asks the same rule.
+  const block = await reopenBlock(supabase, game).catch(readFailed);
+  if (block !== null) redirect({ href: `${detailPath}?error=${block ?? 'db_game'}`, locale });
 
   let failure: unknown = null;
   try {
@@ -653,8 +652,8 @@ export async function reopenGame(gameId: string) {
 
   // #1441 (D3): reopening the host reopens every derived game too — same
   // raw patch (no per-player computation needed, unlike a fresh start).
-  // Best-effort, see syncDerivedGamesStatus.
-  await syncDerivedGamesStatus(supabase, gameId, {
+  // Best-effort, see syncDerivedGamesStatus: the round stays open either way.
+  const matches = await syncDerivedGamesStatus(supabase, gameId, {
     status: 'active',
     ended_at: null,
     round_report: null,
@@ -704,6 +703,6 @@ export async function reopenGame(gameId: string) {
   revalidatePath(`/admin/games/${gameId}`);
   revalidatePath(`/games/${gameId}`);
   revalidatePath(`/games/${gameId}/leaderboard`);
-  redirect({ href: `${detailPath}?status=game_reopened`, locale });
+  redirect({ href: `${detailPath}?${matches.failed ? 'error=matches_not_reopened' : 'status=game_reopened'}`, locale });
 }
 

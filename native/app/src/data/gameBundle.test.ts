@@ -326,7 +326,7 @@ describe('gameBundle', () => {
       routeFrom({
         games: [
           queryStub({ data: { ...GAME_ROW, tournament_id: 'cup-1', source_game_id: 'host' }, error: null }),
-          queryStub({ data: { name: 'Fourball' }, error: null }),
+          queryStub({ data: { name: 'Fourball', game_players: [] }, error: null }),
         ],
         game_players: [queryStub({ data: PLAYER_ROWS, error: null })],
       });
@@ -544,6 +544,7 @@ describe('gameBundle', () => {
       createdBy: 'user-admin',
       scoreVisibility: 'live',
       tournamentId: null,
+      cupStatus: null,
       foursomesSide1TeeStarterUserId: null,
       foursomesSide2TeeStarterUserId: null,
       sideTournamentEnabled: true,
@@ -767,7 +768,7 @@ describe('gameBundle', () => {
       routeFrom({
         games: [
           queryStub({ data: { ...GAME_ROW, ...overrides }, error: null }),
-          queryStub({ data: { name: 'Best ball, flight 1' }, error: null }),
+          queryStub({ data: { name: 'Best ball, flight 1', game_players: [] }, error: null }),
         ],
         game_players: [queryStub({ data: PLAYER_ROWS, error: null })],
       });
@@ -781,9 +782,20 @@ describe('gameBundle', () => {
 
     it('en avledet kamp får navnet på kampen slagene føres i', async () => {
       const { queryStub, routeFrom } = mocks();
-      const nameQuery = queryStub({ data: { name: 'Best ball, flight 1' }, error: null });
+      const roundQuery = queryStub({
+        data: {
+          name: 'Best ball, flight 1',
+          status: 'scheduled',
+          game_mode: 'best_ball',
+          mode_config: { team_size: 2 },
+          is_round_card: false,
+          scheduled_tee_off_at: '2027-05-01T08:00:00.000Z',
+          game_players: [{ user_id: 'nina', team_number: 2, withdrawn_at: '2027-05-01T06:00:00.000Z' }],
+        },
+        error: null,
+      });
       routeFrom({
-        games: [queryStub({ data: { ...GAME_ROW, source_game_id: 'host' }, error: null }), nameQuery],
+        games: [queryStub({ data: { ...GAME_ROW, source_game_id: 'host' }, error: null }), roundQuery],
         game_players: [queryStub({ data: PLAYER_ROWS, error: null })],
       });
       const { refreshGameBundle } = bundleModule();
@@ -791,14 +803,50 @@ describe('gameBundle', () => {
       const fetched = await refreshGameBundle(GAME);
 
       expect(fetched.sourceGameName).toBe('Best ball, flight 1');
-      expect(nameQuery.steps).toContainEqual({ method: 'eq', args: ['id', 'host'] });
+      expect(roundQuery.steps).toContainEqual({ method: 'eq', args: ['id', 'host'] });
+      // #3174: runden matchen leser, med det den delte trekk-regelen trenger.
+      expect(fetched.sourceRound).toEqual({
+        status: 'scheduled',
+        gameMode: 'best_ball',
+        modeConfig: { team_size: 2 },
+        isRoundCard: false,
+        scheduledTeeOffAt: '2027-05-01T08:00:00.000Z',
+        roster: [{ userId: 'nina', teamNumber: 2, withdrawnAt: '2027-05-01T06:00:00.000Z' }],
+      });
+    });
+
+    it('cupens status står i bundelen, og er null når den ikke kan leses', async () => {
+      for (const [tournament, cupStatus] of [[{ status: 'finished' }, 'finished'], [null, null]] as const) {
+        riggFetch({ tournament_id: 'cup-1', tournament });
+        const { refreshGameBundle } = bundleModule();
+        expect((await refreshGameBundle(GAME)).game.cupStatus).toBe(cupStatus);
+      }
+    });
+
+    it('runden kan ikke leses: ukjent, og matchen åpnes likevel', async () => {
+      const { queryStub, routeFrom } = mocks();
+      routeFrom({
+        games: [
+          queryStub({ data: { ...GAME_ROW, source_game_id: 'host' }, error: null }),
+          queryStub({ data: null, error: { message: 'network' } }),
+        ],
+        game_players: [queryStub({ data: PLAYER_ROWS, error: null })],
+      });
+      const { refreshGameBundle } = bundleModule();
+
+      const fetched = await refreshGameBundle(GAME);
+
+      expect(fetched.sourceRound).toBeNull();
+      expect(fetched.sourceGameName).toBeNull();
     });
 
     it('et vanlig spill henter ikke noe navn', async () => {
       riggFetch();
       const { refreshGameBundle } = bundleModule();
 
-      expect((await refreshGameBundle(GAME)).sourceGameName).toBeNull();
+      const fetched = await refreshGameBundle(GAME);
+      expect(fetched.sourceGameName).toBeNull();
+      expect(fetched.sourceRound).toBeNull();
     });
   });
 

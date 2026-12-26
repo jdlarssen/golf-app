@@ -77,7 +77,7 @@ import { callScorecardRoute } from './playerActions';
 import { refreshWebCache } from './refreshWebCache';
 import { isDeviceOnline } from './syncTriggers';
 import { unlessNetwork } from './timedFetch';
-import { callWebRoute, type WebApiCall } from './webApi';
+import { callWebRoute, refusalCode, type WebApiCall } from './webApi';
 
 /**
  * Hvorfor en handling ikke gikk gjennom. Skjermen oversetter til norsk copy —
@@ -170,6 +170,7 @@ interface GameGateRow {
   tee_box_id: string | null;
   /** #3174: matchen leser slagene fra denne runden. */
   source_game_id: string | null;
+  is_round_card: boolean;
 }
 
 /**
@@ -193,7 +194,7 @@ async function loadGame(
 ): Promise<{ row: GameGateRow } | { error: RosterActionResult }> {
   const { data, error } = await supabase
     .from('games')
-    .select('status, tournament_id, game_mode, mode_config, tee_box_id, source_game_id')
+    .select('status, tournament_id, game_mode, mode_config, tee_box_id, source_game_id, is_round_card')
     // #1954 D2: bak en knapp; ett tidstak, ikke fire (postgrest prøver en GET
     // med nettfeil på nytt etter 1 + 2 + 4 s).
     .retry(false)
@@ -482,11 +483,12 @@ function addFailureFor(
   if (status === 403) return 'rls-denied';
   if (status === 404) return 'not-found';
   if (status === 409) {
-    if (body.error === 'game_locked') return 'game-locked';
-    if (body.error === 'cup_roster_locked') return 'cup-roster-locked';
-    if (body.error === 'game_full') return 'roster-full';
+    const code = refusalCode(body);
+    if (code === 'game_locked') return 'game-locked';
+    if (code === 'cup_roster_locked') return 'cup-roster-locked';
+    if (code === 'game_full') return 'roster-full';
     // Venne-/klubbporten. Samme setning som når RLS nekter: du har ikke lov.
-    if (body.error === 'invite_not_allowed') return 'rls-denied';
+    if (code === 'invite_not_allowed') return 'rls-denied';
   }
   return 'db';
 }
@@ -521,7 +523,10 @@ export async function removePlayerFromGame(
 
   const game = await loadGame(gameId);
   if ('error' in game) return game.error;
-  if (game.row.tournament_id !== null) return failed('cup-roster-locked');
+  // #3174: en match kan stå igjen etter en slettet cup. Den følger fortsatt runden.
+  if (game.row.source_game_id !== null || game.row.tournament_id !== null) {
+    return failed('cup-roster-locked');
+  }
   if (game.row.status !== 'draft' && game.row.status !== 'scheduled') {
     return removalLocked(game.row);
   }
@@ -589,6 +594,8 @@ export async function setPlayerTeam(
 
   const game = await loadGame(gameId);
   if ('error' in game) return game.error;
+  const refused = await refuseInBundle(gameId, game.row);
+  if (refused) return refused;
   if (game.row.status !== 'scheduled' && game.row.status !== 'active') {
     return failed('not-active');
   }
@@ -634,6 +641,15 @@ export async function setPlayerTeam(
       row?.team_number === teamNumber ? done(true) : failed('no-rows'),
     ),
   );
+}
+
+/** #3174: siden og flighten hører til en runde og matchene som leser den. De settes i cupen. */
+async function refuseInBundle(gameId: string, game: GameGateRow): Promise<RosterActionResult | null> {
+  if (game.is_round_card || game.source_game_id) return failed('cup-roster-locked');
+  if (game.tournament_id === null) return null;
+  const { data, error } = await supabase.from('games').select('id').retry(false).eq('source_game_id', gameId).limit(1);
+  if (error) return failed('db', error.message);
+  return data.length > 0 ? failed('cup-roster-locked') : null;
 }
 
 /**
@@ -815,6 +831,8 @@ export async function setPlayerFlight(
 
   const game = await loadGame(gameId);
   if ('error' in game) return game.error;
+  const refused = await refuseInBundle(gameId, game.row);
+  if (refused) return refused;
   if (game.row.status !== 'scheduled' && game.row.status !== 'active') {
     return failed('not-active');
   }

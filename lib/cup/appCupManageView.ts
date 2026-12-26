@@ -68,6 +68,8 @@ export type AppCupFinishMatch = {
   side2: string;
   /** Someone has not delivered, so finishing it takes «Avslutt likevel». */
   blocksFinish: boolean;
+  /** #3174: the matches finished with this round, as `matchesFinishNote` on the web. */
+  matchesOnIt?: { playing: number; neverStarted: (string | null)[] };
 };
 
 export type AppCupManageView = {
@@ -95,6 +97,8 @@ export type AppCupManageView = {
     progress: { played: number; total: number };
     missingAwards: { kind: 'ctp' | 'ld' | 'gir'; holeNumber: number }[];
     activeMatches: AppCupFinishMatch[];
+    /** #3174: the labels of the matches that give no points if the cup is finished now. */
+    unstarted?: (string | null)[];
   };
 };
 
@@ -113,6 +117,8 @@ export type AppCupWithdrawalMatch = {
   canPlayOn: boolean;
   playOn: boolean;
   partnerName: string | null;
+  /** #3174: other matches read this round. Absent on an older server. */
+  stopsSharedRound?: boolean;
 };
 
 /** One confirmation screen: the player's own, the organiser's, or the undo. */
@@ -131,6 +137,8 @@ export type AppCupWithdrawalView = {
   matches: AppCupWithdrawalMatch[];
   /** Started or finished: a withdrawal never touches them. */
   untouched: { gameId: string; label: string | null }[];
+  /** #3174: decided by the withdrawal for good. An undo does not bring them back. */
+  decided?: { gameId: string; label: string | null }[];
 };
 
 export type AppCupSwapOption = { userId: string; name: string; teamName?: string };

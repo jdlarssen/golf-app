@@ -1,8 +1,10 @@
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { finishedCupBlocksPlay } from '@/lib/cup/finishedCup';
 import {
+  isPlayOnChoicePending,
   readWithdrawalPlayOn,
   resolveCupMatchWithdrawal,
+  type CupWithdrawalInput,
 } from '@/lib/cup/cupWithdrawalOutcome';
 import { getRatingForGender, playerTee, type TeeBoxRatings, type TeeGender } from './teeRating';
 import { isMatchplayMode, isSideRosterComplete } from './matchplaySides';
@@ -57,6 +59,10 @@ export type StartBlockInput = {
   /** The cup's status. `null` = not in a cup, or the caller cannot read it. */
   tournamentStatus: string | null;
   scheduledTeeOffAt: string | null;
+  /** #3174: an active player is in no match. Absent = not read (the app). */
+  playerOutsideMatches?: boolean;
+  /** #3174: the round this match reads has not started. Absent = not read (the app). */
+  waitsForRound?: boolean;
   /** Every row, withdrawn ones included. */
   roster: StartBlockRosterRow[];
   /** Active players whose profile is not finished (`incomplete_profile_ids`). */
@@ -71,6 +77,51 @@ export type StartBlock = {
   /** #2207: set only for `pending_players`. Ids, never e-post. */
   pendingUserIds?: string[];
 };
+
+type WithdrawalGame = Pick<StartBlockInput, 'gameMode' | 'modeConfig' | 'isRoundCard' | 'tournamentId' | 'scheduledTeeOffAt'> & {
+  roster: readonly Pick<StartBlockRosterRow, 'userId' | 'teamNumber' | 'withdrawnAt'>[];
+};
+
+const withdrawalInput = (game: WithdrawalGame): CupWithdrawalInput => ({
+  status: 'scheduled',
+  gameMode: game.gameMode,
+  scheduledTeeOffAt: game.scheduledTeeOffAt,
+  playOn: readWithdrawalPlayOn(game.modeConfig),
+  players: game.roster
+    .filter((r) => r.teamNumber === 1 || r.teamNumber === 2)
+    .map((r) => ({ userId: r.userId, side: r.teamNumber as 1 | 2, withdrawnAt: r.withdrawnAt })),
+});
+
+/**
+ * Will a withdrawal keep this game from ever starting? A cup match is decided by
+ * the withdrawal rule (#1814). A round card (#3174) is the scorecard the group
+ * keeps, not a match: its matches are decided one by one, and the card starts
+ * for those who are left, so it stays behind only when nobody is.
+ */
+export function decidedByWithdrawal(game: WithdrawalGame): boolean {
+  const { roster } = game;
+  if (game.isRoundCard) return roster.length > 0 && roster.every((r) => r.withdrawnAt != null);
+  if (!game.tournamentId) return false;
+  return resolveCupMatchWithdrawal(withdrawalInput(game)) !== null;
+}
+
+/**
+ * What a withdrawal means for a game that has not started, as the pages say it
+ * (#3174). `play_on_pending`: the organiser has not chosen whether the partner
+ * plays alone, so the match may still be played. The choice is made in a cup
+ * under way, and not after the round the match reads is finished. The start itself answers `decided_by_withdrawal` to both: app
+ * builds in use know that code only.
+ */
+export function withdrawalStop(
+  game: WithdrawalGame,
+  cupStatus: string | null | undefined,
+  roundStatus?: string | null,
+): 'play_on_pending' | 'decided_by_withdrawal' | null {
+  if (!decidedByWithdrawal(game)) return null;
+  return cupStatus === 'active' && roundStatus !== 'finished' && isPlayOnChoicePending(withdrawalInput(game), game.modeConfig)
+    ? 'play_on_pending'
+    : 'decided_by_withdrawal';
+}
 
 /**
  * The first guard the game fails, in the start's order, or `null` when it can
@@ -103,29 +154,12 @@ export function startBlockReason(input: StartBlockInput): StartBlock | null {
   // Sjekken kommer FØR side-vakta under, ellers ville den samme kampen meldt
   // 'incomplete_sides' og utløst «auto-start blokkert»-varselet til arrangøren
   // for noe hen selv bestemte.
-  //
-  // #3174: a round card is the scorecard the group keeps, not a match. Its
-  // matches are decided one by one; the card starts for those who are left, and
-  // stays silent only when nobody is.
+  if (decidedByWithdrawal(input)) return { reason: 'decided_by_withdrawal' };
   const playOn = readWithdrawalPlayOn(input.modeConfig);
-  if (input.isRoundCard) {
-    if (roster.every((r) => r.withdrawnAt != null)) return { reason: 'decided_by_withdrawal' };
-  } else if (tournamentId) {
-    const decided = resolveCupMatchWithdrawal({
-      status: 'scheduled',
-      gameMode: input.gameMode,
-      scheduledTeeOffAt: input.scheduledTeeOffAt,
-      playOn,
-      players: roster
-        .filter((r) => r.teamNumber === 1 || r.teamNumber === 2)
-        .map((r) => ({
-          userId: r.userId,
-          side: r.teamNumber as 1 | 2,
-          withdrawnAt: r.withdrawnAt,
-        })),
-    });
-    if (decided) return { reason: 'decided_by_withdrawal' };
-  }
+
+  // #3174: before the side and team guards. They would ask for a team, and the
+  // way out is to take the player off the round.
+  if (input.playerOutsideMatches) return { reason: 'player_outside_matches' };
 
   const rows = roster.map((r) => ({
     user_id: r.userId,
@@ -211,5 +245,6 @@ export function startBlockReason(input: StartBlockInput): StartBlock | null {
     if (!own || !getRatingForGender(own, r.teeGender)) return { reason: 'tee_missing_rating' };
   }
 
-  return null;
+  // #3174: last, so a reason the organiser can fix is said first.
+  return input.waitsForRound ? { reason: 'waits_for_round' } : null;
 }
