@@ -5,6 +5,8 @@
 //
 // Ingen sortering her. Motoren har rangert radene; en `sort` til i render-laget
 // ville vært en andre og konkurrerende regel for hvem som leder.
+import { miniCupT } from '../../lib/miniCupCopy';
+import { MiniCupFinished, MiniCupLive } from './MiniCupBoard';
 import { showHolesColumn, teamHolesPlayed } from '../../../../../lib/leaderboard/holesColumn';
 import { headlineUnit, pointsHeadline, teamHeadline } from '../../../../../lib/leaderboard/vsPar';
 import type { ModeResult } from '../../../../../lib/scoring/modes/types';
@@ -519,14 +521,14 @@ export function ResultView({
         />
       );
 
-    // #3199: motoren kan minicupen, men tavla kommer i neste PR.
-    case 'mini_cup':
-      return (
-        <CalmNote
-          text={UNKNOWN_FORMAT_RESULT_MESSAGE}
-          testID="leaderboard-unknown-format"
-        />
+    case 'mini_cup': {
+      const text = { t: miniCupT, nameOf: shortName };
+      return status === 'finished' ? (
+        <MiniCupFinished result={result} text={text} viewerUserId={viewerUserId} onOpenCard={onOpenCard} />
+      ) : (
+        <MiniCupLive result={result} text={text} />
       );
+    }
 
     default: {
       // `never`-vakten er kompilefeilen; returen under er fallskjermen. En
