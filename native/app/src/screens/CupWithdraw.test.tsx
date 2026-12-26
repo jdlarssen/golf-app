@@ -173,7 +173,7 @@ describe('arrangøren trekker en spiller', () => {
     mockView = { ok: true, view: asAdmin({ matches: [{ ...view().matches[0]!, stopsSharedRound }] }) };
     await renderWithdraw('ola');
     expect(await screen.findByTestId('cup-withdraw-consequences')).toBeTruthy();
-    expect(screen.queryByText(/best ballen ikke spilles/) !== null).toBe(stopsSharedRound);
+    expect(screen.queryByText(/ikke best ball-matchen spilles/) !== null).toBe(stopsSharedRound);
   });
 
   it('serveren sier nei: nettets setning, og du blir på skjermen', async () => {

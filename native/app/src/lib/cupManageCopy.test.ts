@@ -229,7 +229,7 @@ describe('sidepoeng og avslutning (#2752)', () => {
   it('kampene som ikke er startet (#3174): fem navn, eller bare antallet over fem', () => {
     const names = (count: number) => Array.from({ length: count }, (_, i) => `Singel ${i + 1}`);
     expect(unstartedText(names(5))).toContain('Singel 1, Singel 2, Singel 3, Singel 4, Singel 5.');
-    expect(unstartedText(names(6))).toBe('6 kamper er ikke startet ennå. Avslutter du cupen nå, gir de ingen poeng.');
+    expect(unstartedText(names(6))).toBe('6 matcher er ikke startet ennå. Avslutter du cupen nå, gir de ingen poeng.');
     expect(unstartedText([null])).toContain('Ikke startet ennå: ');
     expect(unstartedText([])).toBeNull();
     expect(unstartedText(undefined)).toBeNull();
