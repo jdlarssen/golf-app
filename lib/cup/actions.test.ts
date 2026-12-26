@@ -1259,7 +1259,8 @@ describe('club cup: any club admin can delete and start it (#2214)', () => {
       requestGamesDelete: false,
     });
     // #3174: nothing points at the cup or its games afterwards, also not at the match that rode along.
-    expect(revalidateTagMock.mock.calls.map(([tag]) => tag)).toEqual(expect.arrayContaining(['game-g1', 'game-g2', 'game-m1']));
+    const { revalidateTag } = await import('next/cache');
+    expect(vi.mocked(revalidateTag).mock.calls.map(([tag]) => tag)).toEqual(expect.arrayContaining(['game-g1', 'game-g2', 'game-m1']));
     expect(archiveMock.mock.calls).toEqual([['game_id', ['g1', 'g2', 'm1']], ['tournament_id', ['cup-1']]]);
   });
 
