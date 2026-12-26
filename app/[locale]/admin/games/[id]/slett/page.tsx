@@ -5,6 +5,7 @@ import { redirect } from '@/i18n/navigation';
 import { getServerClient } from '@/lib/supabase/server';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { matchIdsOn } from '@/lib/games/roundBundle';
+import { hasScoringLink } from '@/lib/scoringLink/manageLinks';
 import { requireAdmin } from '@/lib/admin/auth';
 import { AdminShell } from '@/components/ui/AdminShell';
 import { TopBar } from '@/components/ui/TopBar';
@@ -83,6 +84,7 @@ export default async function DeleteGamePage({
   const gameName = localizeGameName(game.name, game.courses?.name ?? null, locale as AppLocale);
   // #3174: the matches that read this round are deleted with it.
   const matchCount = (await matchIdsOn(getAdminClient(), id)).length;
+  const linkGoes = matchCount > 0 && (await hasScoringLink(id));
   const cancelView = await adminCancelView(game, matchCount, gameName, ctx.userId, errorCode, tNav('klubbhus'));
   if (cancelView) return cancelView;
 
@@ -186,6 +188,7 @@ export default async function DeleteGamePage({
           {matchCount > 0 && (
             <li>{t('matches', { count: matchCount })}</li>
           )}
+          {linkGoes && <li>{t('scoringLink')}</li>}
           {invitationCount > 0 && (
             <li>{t('invitations', { count: invitationCount })}</li>
           )}
