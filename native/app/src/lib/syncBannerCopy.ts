@@ -23,7 +23,7 @@ export const SYNC_BANNER_TEXT = {
     'Tast slaget på nytt mens runden er i gang, så prøver appen å sende det igjen.',
   /** #2211: all karantene er låste avslag (levert kort / runden er over). */
   quarantineLockedHint:
-    'Kortet er levert eller runden er over, så endringen kom ikke med. Si fra til arrangøren hvis tallet må rettes.',
+    'Kortet er levert eller runden er over, så endringen kom ikke med. Arrangøren kan åpne kortet igjen så lenge runden er i gang.',
   quarantineDetailsTitle: 'Tekniske detaljer',
   quarantineDismiss: 'Fjern varselet',
   quarantineDismissConfirm: 'Vil du fjerne varselet? Da er tallene borte fra telefonen.',
