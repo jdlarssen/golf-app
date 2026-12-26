@@ -63,7 +63,7 @@ export interface MiniCupResult {
   tie: MiniCupTieRule;
   /** In the order they are set up: semifinals, final, bronze final. Empty on a broken setup. */
   matches: MiniCupMatchLine[];
-  /** By place; open places last, by seat. */
+  /** By place. An open place stands where the match for it is; without one, last by seat. */
   players: MiniCupPlayerLine[];
 }
 
@@ -97,22 +97,18 @@ export function compute(ctx: ScoringContext): MiniCupResult {
 /** `rawConfig` is `games.mode_config` as it is stored; a setup the engine can not play gives no matches. */
 export function computeMiniCup(rawConfig: unknown, input: MiniCupInput): MiniCupResult {
   const config = readMiniCupConfig(rawConfig);
-  const outcomes = new Map<MiniCupMatchId, MatchOutcome>();
-  const matches = config ? playMatches(config, input, outcomes) : [];
+  const matches = config ? playMatches(config, input) : [];
   return {
     kind: 'mini_cup',
     tie: config?.tie ?? MINI_CUP_DEFAULT_TIE,
     matches,
-    players: placedPlayers(input, outcomes),
+    players: placedPlayers(input, matches),
   };
 }
 
-/** The matches in the order they are set up. Each decided one is added to `outcomes`, for the matches after it. */
-function playMatches(
-  config: MiniCupConfig,
-  input: MiniCupInput,
-  outcomes: Map<MiniCupMatchId, MatchOutcome>,
-): MiniCupMatchLine[] {
+/** The matches in the order they are set up. Each decided one gives the players of the matches after it. */
+function playMatches(config: MiniCupConfig, input: MiniCupInput): MiniCupMatchLine[] {
+  const outcomes = new Map<MiniCupMatchId, MatchOutcome>();
   const playerBySeat = seatedPlayers(input);
   return config.matches.map((setup) => {
     const [side1, side2] = setup.sides.map((ref) => resolveMatchSide(ref, playerBySeat, outcomes));
@@ -270,13 +266,17 @@ function lowestHandicap({ sides }: SinglesMatchplayResult): TieBreak | null {
   return { winner: side1 < side2 ? 'side1' : 'side2', decision: { by: 'lowest_handicap' } };
 }
 
-/** The final gives places 1 and 2, the bronze final 3 and 4. */
+/**
+ * The final gives places 1 and 2, the bronze final 3 and 4. When the round stops
+ * with a final open, its two players have no place yet, but they stand above
+ * those of the bronze final: 1 and 2 are the places they play for.
+ */
 function placedPlayers(
   { players }: MiniCupInput,
-  outcomes: ReadonlyMap<MiniCupMatchId, MatchOutcome>,
+  matches: readonly MiniCupMatchLine[],
 ): MiniCupPlayerLine[] {
-  const final = outcomes.get('final');
-  const bronze = outcomes.get('bronze');
+  const final = matches.find((m) => m.id === 'final');
+  const bronze = matches.find((m) => m.id === 'bronze');
   const rankOf = (userId: string): MiniCupPlayerLine['rank'] => {
     if (userId === final?.winnerUserId) return 1;
     if (userId === final?.loserUserId) return 2;
@@ -284,7 +284,11 @@ function placedPlayers(
     if (userId === bronze?.loserUserId) return 4;
     return null;
   };
+  const isIn = (match: MiniCupMatchLine | undefined, userId: string) =>
+    match !== undefined && match.status !== 'waiting' && match.sides.includes(userId);
+  const orderOf = ({ userId, rank }: MiniCupPlayerLine) =>
+    rank ?? (isIn(final, userId) ? 2 : isIn(bronze, userId) ? 4 : 5);
   return players
     .map((p) => ({ userId: p.userId, seat: p.teamNumber ?? 0, rank: rankOf(p.userId) }))
-    .sort((a, b) => (a.rank ?? 5) - (b.rank ?? 5) || a.seat - b.seat);
+    .sort((a, b) => orderOf(a) - orderOf(b) || a.seat - b.seat);
 }
