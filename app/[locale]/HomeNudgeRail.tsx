@@ -14,6 +14,9 @@ import { KavalkadeHomeNudge } from '@/components/kavalkade/KavalkadeHomeNudge';
 import { AiConsentHomeNudge } from '@/components/aiConsent/AiConsentHomeNudge';
 import type { KavalkadeHomeSlot } from '@/lib/kavalkade/release';
 
+/** The slots the browser has to ask about. */
+type ProbedSlot = 'install' | 'push' | 'passkey';
+
 export type ProductUpdateNudge = {
   notificationId: string;
   title: string;
@@ -50,20 +53,15 @@ export function HomeNudgeRail({
   /** #2561: spilleren har ikke svart på spørsmålet om AI-tekster. */
   aiConsentUnanswered: boolean;
 }) {
-  const [statuses, setStatuses] = useState<NudgeSlotStatuses>({
-    // Server-decided, like kavalkade and productUpdate below.
-    aiConsent: aiConsentUnanswered ? 'yes' : 'no',
+  const [probes, setProbes] = useState<Pick<NudgeSlotStatuses, ProbedSlot>>({
     install: 'pending',
     push: 'pending',
-    // Server-decided slots start resolved — no client probe needed.
-    kavalkade: kavalkade ? 'yes' : 'no',
-    productUpdate: productUpdate ? 'yes' : 'no',
     passkey: passkeyEligible ? 'pending' : 'no',
   });
   const [latched, setLatched] = useState<NudgeSlotId | null>(null);
 
-  const report = useCallback((slot: NudgeSlotId, qualified: boolean) => {
-    setStatuses((prev) => {
+  const report = useCallback((slot: ProbedSlot, qualified: boolean) => {
+    setProbes((prev) => {
       const next = qualified ? 'yes' : 'no';
       if (prev[slot] === next) return prev;
       return { ...prev, [slot]: next };
@@ -80,7 +78,13 @@ export function HomeNudgeRail({
     [report],
   );
 
-  const resolved = resolveVisibleNudge(statuses);
+  const resolved = resolveVisibleNudge({
+    ...probes,
+    // Decided on the server: read from the props, which follow each visit.
+    aiConsent: aiConsentUnanswered ? 'yes' : 'no',
+    kavalkade: kavalkade ? 'yes' : 'no',
+    productUpdate: productUpdate ? 'yes' : 'no',
+  });
   // Render-adjust (React's «adjusting state during render» pattern) so the
   // latch lands in the same render that first resolves a winner — no
   // one-frame window where a later report could swap the visible slot.
@@ -102,6 +106,7 @@ export function HomeNudgeRail({
       )}
       {productUpdate && visible === 'productUpdate' && (
         <ProductUpdateBannerClient
+          key={productUpdate.notificationId}
           notificationId={productUpdate.notificationId}
           title={productUpdate.title}
           body={productUpdate.body}
