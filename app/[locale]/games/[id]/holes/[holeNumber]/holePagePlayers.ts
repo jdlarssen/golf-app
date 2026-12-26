@@ -15,6 +15,7 @@ import {
 import type { ScoringHole } from '@/lib/scoring/modes/types';
 import { nameInitials } from '@/lib/names/initials';
 import { resolveFlight as resolveFlightFor } from '@/lib/games/flightScope';
+import { isGroupScorecard } from '@/lib/games/groupScorecard';
 import { teamScoreOwnerId } from '@/lib/games/teamCaptain';
 import { teamDeliveredAt } from '@/lib/games/teamDelivered';
 import type { RoundRobinConstellationPlayer } from '@/lib/scoring/modes/roundRobin';
@@ -143,6 +144,9 @@ export function buildPlayersForClient(args: {
     // (audit 2026-11-20, #2997), so the whole roster goes in (not the
     // flight), as the engine reads it, with the unrounded course handicap.
     // #2941: with each tee and the holes in scope, for the par strokes.
+    // #3174: a cup group's scorecard has no strokes of its own. Each match on it
+    // gives them by its own allowance.
+    const groupCard = isGroupScorecard(game);
     const matchField = matchStrokeField(game.game_mode, allPlayers.map(matchRosterRow), scopeHoles);
     return flight.map((p) => {
       const name = playerName(p.users) ?? unknownPlayer;
@@ -161,7 +165,7 @@ export function buildPlayersForClient(args: {
         userId: p.user_id,
         name,
         initial: nameInitials(name),
-        extraStrokes: strokesForHole(ch, strokeIndex),
+        extraStrokes: groupCard ? 0 : strokesForHole(ch, strokeIndex),
         initialStrokes: scoreRow?.strokes ?? null,
         initialPutts: scoreRow?.putts ?? null,
         initialClientUpdatedAt: scoreRow?.client_updated_at ?? null,
