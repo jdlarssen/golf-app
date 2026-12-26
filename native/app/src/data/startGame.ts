@@ -135,6 +135,13 @@ function failureForStatus(status: number): StartRoundFailure {
 }
 
 /**
+ * Tidstaket for starten, i stedet for appens vanlige 15 s. Ruta svarer først når
+ * handicapet til hver spiller er låst og varslene er sendt, og det tar tid med et
+ * stort felt. Ruta har selv 60 s (`maxDuration`).
+ */
+const START_TIMEOUT_MS = 60_000;
+
+/**
  * Start en planlagt runde herfra.
  *
  * **200 ER kvitteringen.** Varslene på serversiden er best-effort, så ruta
@@ -148,6 +155,8 @@ export async function startRoundNow(gameId: string): Promise<StartRoundResult> {
   const call = await callWebRoute(
     `/api/games/${encodeURIComponent(gameId)}/start`,
     'POST',
+    undefined,
+    { timeoutMs: START_TIMEOUT_MS },
   );
   if (!call.ok) return call;
 

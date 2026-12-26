@@ -1,4 +1,5 @@
 import 'server-only';
+import { allSettledInBatches } from '@/lib/async/allSettledInBatches';
 import { getAdminClient } from '@/lib/supabase/admin';
 import {
   computeScoreDifferential,
@@ -25,7 +26,7 @@ import {
  * guard_game_players_score_differential-triggeren uten friksjon. Innloggede
  * spillere er blokkert av triggeren — de kan aldri PATCH-e kolonnen direkte.
  *
- * **Best-effort:** all feil svelges og logges (`Promise.allSettled` + console.error),
+ * **Best-effort:** all feil svelges og logges (`allSettledInBatches` + console.error),
  * akkurat som persistResultSummaries og Resend-helperne — en feil her skal ALDRI
  * blokkere at spillet avsluttes. Returnerer antall spillerrader som faktisk fikk
  * en differensial skrevet.
@@ -170,57 +171,55 @@ export async function persistScoreDifferentials(gameId: string): Promise<number>
     // way the backfill does, or leave the row without a differential.
     const recovered = await recoverFullCourseHandicaps(admin, game, players);
 
-    // Compute and write a differential per player. Best-effort via Promise.allSettled.
+    // Compute and write a differential per player. Best-effort, 20 at a time.
     // Each task resolves to true if a row was written, false if skipped (null differential
     // or missing data), and rejects on a DB error.
-    const writes = await Promise.allSettled(
-      players.map(async (player): Promise<boolean> => {
-        const differential = computePlayerDifferential({
-          tee: player.tee,
-          holes,
-          gender: player.tee_gender ?? 'mens',
-          scoresByHole: scoresByUser.get(player.user_id),
-          // F1 (NGF 3.1b, s. 31): the full course handicap (100 %) sets every
-          // net double bogey, not the playing handicap after the game's share
-          // and cap. Null and not recoverable gives no differential rather
-          // than a wrong one.
-          fullCourseHandicap: player.full_course_handicap ?? recovered.get(player.user_id) ?? null,
-        });
+    const writes = await allSettledInBatches(players, async (player): Promise<boolean> => {
+      const differential = computePlayerDifferential({
+        tee: player.tee,
+        holes,
+        gender: player.tee_gender ?? 'mens',
+        scoresByHole: scoresByUser.get(player.user_id),
+        // F1 (NGF 3.1b, s. 31): the full course handicap (100 %) sets every
+        // net double bogey, not the playing handicap after the game's share
+        // and cap. Null and not recoverable gives no differential rather
+        // than a wrong one.
+        fullCourseHandicap: player.full_course_handicap ?? recovered.get(player.user_id) ?? null,
+      });
 
-        if (differential === null) {
-          // Round doesn't qualify (< 18 scored holes, missing metadata or no
-          // frozen full course handicap).
-          return false;
-        }
+      if (differential === null) {
+        // Round doesn't qualify (< 18 scored holes, missing metadata or no
+        // frozen full course handicap).
+        return false;
+      }
 
-        // Write the frozen differential. Chain .select() to detect 0-row writes
-        // (trap #2: PostgREST returns error==null even on 0-row updates).
-        const result = await admin
-          .from('game_players')
-          .update(
-            recovered.has(player.user_id)
-              ? {
-                  score_differential: differential,
-                  full_course_handicap: recovered.get(player.user_id) as number,
-                }
-              : { score_differential: differential },
-          )
-          .eq('game_id', gameId)
-          .eq('user_id', player.user_id)
-          .select('user_id');
+      // Write the frozen differential. Chain .select() to detect 0-row writes
+      // (trap #2: PostgREST returns error==null even on 0-row updates).
+      const result = await admin
+        .from('game_players')
+        .update(
+          recovered.has(player.user_id)
+            ? {
+                score_differential: differential,
+                full_course_handicap: recovered.get(player.user_id) as number,
+              }
+            : { score_differential: differential },
+        )
+        .eq('game_id', gameId)
+        .eq('user_id', player.user_id)
+        .select('user_id');
 
-        if (result.error) {
-          throw result.error;
-        }
-        if (!result.data || result.data.length === 0) {
-          throw new Error(
-            `persistScoreDifferentials: 0-row write for user ${player.user_id} in game ${gameId}`,
-          );
-        }
+      if (result.error) {
+        throw result.error;
+      }
+      if (!result.data || result.data.length === 0) {
+        throw new Error(
+          `persistScoreDifferentials: 0-row write for user ${player.user_id} in game ${gameId}`,
+        );
+      }
 
-        return true;
-      }),
-    );
+      return true;
+    });
 
     let written = 0;
     for (const w of writes) {

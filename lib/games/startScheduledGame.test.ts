@@ -2370,3 +2370,75 @@ describe('startScheduledGame — spillerens egen tee (#3105)', () => {
     expect(frozen).toHaveLength(0);
   });
 });
+
+// ─── a whole field at once ───────────────────────────────────────────────────
+
+describe('startScheduledGame — the handicaps of a whole field are written in groups of 20', () => {
+  const FIELD = Array.from({ length: 45 }, (_, i) => ({
+    ...PLAYER(`user-${i}`, null),
+    flight_number: Math.floor(i / 4) + 1,
+  }));
+
+  /** The start of a 45-player round. The writes take a tick each and are counted while they are open. */
+  async function startField(writes: QueryResult[]) {
+    const supabase = buildSupabaseMock([], {}, {
+      byTable: {
+        games: [
+          { data: { ...makeGameRow('stableford', 1), mode_config: { kind: 'stableford', team_size: 1 } }, error: null },
+          { data: [{ id: 'game-id' }], error: null },
+        ],
+        game_players: [{ data: FIELD, error: null }, ...writes],
+      },
+    });
+    const seen = { open: 0, most: 0, done: 0, doneAtFlip: null as number | null };
+    type Builder = {
+      update: (patch: Record<string, unknown>) => Builder;
+      then: (ok?: (v: QueryResult) => unknown, bad?: (e: unknown) => unknown) => Promise<unknown>;
+    };
+    const client = supabase as unknown as { from: (table: string) => Builder };
+    const from = client.from;
+    client.from = (table) => {
+      const builder = from(table);
+      const update = builder.update;
+      const settle = builder.then;
+      builder.update = (patch) => {
+        if ('status' in patch) seen.doneAtFlip = seen.done;
+        if ('course_handicap' in patch) {
+          builder.then = async (ok, bad) => {
+            seen.open += 1;
+            seen.most = Math.max(seen.most, seen.open);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            seen.open -= 1;
+            seen.done += 1;
+            return settle(ok, bad);
+          };
+        }
+        return update(patch);
+      };
+      return builder;
+    };
+    const result = await startScheduledGame(supabase as never, 'game-id');
+    return { result, seen, supabase };
+  }
+
+  it('45 players: 20 writes at a time, all done before the round is active', async () => {
+    const { result, seen } = await startField(FIELD.map(() => WROTE_ROW));
+    expect(result).toEqual({ ok: true, started: true });
+    expect(seen).toEqual({ open: 0, most: 20, done: 45, doneAtFlip: 45 });
+  });
+
+  it('one of 45 hits no row: db_players, the player is named in the log, and the round stays scheduled', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    log.mockClear(); // earlier tests in this file leave the spy, with its calls
+    const { result, seen, supabase } = await startField(
+      FIELD.map((_, i) => (i === 30 ? { data: [], error: null } : WROTE_ROW)),
+    );
+    expect(result).toEqual({ ok: false, reason: 'db_players' });
+    expect(statusFlipWrites(supabase)).toHaveLength(0);
+    expect(seen.done).toBe(45);
+    expect(log.mock.calls.map((c) => c[1])).toEqual([
+      expect.objectContaining({ gameId: 'game-id', userId: 'user-30' }),
+    ]);
+    log.mockRestore();
+  });
+});

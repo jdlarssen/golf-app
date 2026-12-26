@@ -107,6 +107,29 @@ describe('startRoundNow', () => {
     expect(await startRoundNow(GAME_ID)).toEqual({ ok: false, reason: 'network' });
   });
 
+  it('venter på et stort felt: svar etter 20 s er fortsatt en start', async () => {
+    jest.useFakeTimers();
+    try {
+      mockFetch.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            setTimeout(
+              () => resolve(new Response(JSON.stringify({ alreadyRunning: false }), { status: 200 })),
+              20_000,
+            );
+          }),
+      );
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      const start = startRoundNow(GAME_ID);
+      await jest.advanceTimersByTimeAsync(20_000);
+
+      expect(await start).toEqual({ ok: true, alreadyRunning: false });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it.each([
     [401, 'unauthorized'],
     [403, 'forbidden'],

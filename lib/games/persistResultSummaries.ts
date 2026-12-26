@@ -1,4 +1,5 @@
 import 'server-only';
+import { allSettledInBatches } from '@/lib/async/allSettledInBatches';
 import { getAdminClient } from '@/lib/supabase/admin';
 import {
   buildModeResultForGame,
@@ -22,7 +23,7 @@ import {
  * (#2213: en spiller som trekkes etter gjenåpning skal ikke beholde gammel
  * plassering). Kaster lesingen, røres ingenting.
  *
- * **Best-effort:** all feil svelges og logges (`Promise.allSettled` + console.error),
+ * **Best-effort:** all feil svelges og logges (`allSettledInBatches` + console.error),
  * akkurat som Resend-helperne — en feil her skal ALDRI blokkere at spillet
  * avsluttes. Returnerer antall spiller-rader som faktisk fikk et sammendrag
  * (nullingen telles ikke med).
@@ -49,17 +50,16 @@ export async function persistResultSummaries(
     await clearStaleSummaries(admin, game.id, Array.from(summaries.keys()));
     if (summaries.size === 0) return 0;
 
-    const writes = await Promise.allSettled(
-      Array.from(summaries.entries()).map(([userId, summary]) =>
-        admin
+    const writes = await allSettledInBatches(
+      Array.from(summaries.entries()),
+      async ([userId, summary]) => {
+        const { error } = await admin
           .from('game_players')
           .update({ result_summary: summary })
           .eq('game_id', game.id)
-          .eq('user_id', userId)
-          .then(({ error }) => {
-            if (error) throw error;
-          }),
-      ),
+          .eq('user_id', userId);
+        if (error) throw error;
+      },
     );
 
     let written = 0;
