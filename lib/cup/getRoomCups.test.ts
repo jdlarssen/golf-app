@@ -73,6 +73,28 @@ describe('getRoomCups', () => {
     ]);
   });
 
+  it('works out five cups at a time, in the same order, and one that fails marks its own row', async () => {
+    const all = Array.from({ length: 12 }, (_, i) => `c${i}`);
+    ids = { ok: true, ids: all, playing: all };
+    tournaments = { data: all.map((id) => cup(id, 'active')), error: null };
+    let running = 0;
+    let most = 0;
+    getCupSnapshot.mockImplementation(async (id: string) => {
+      most = Math.max(most, ++running);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      running -= 1;
+      if (id === 'c6') throw new Error('boom');
+      return snapshot(Number(id.slice(1)), 0);
+    });
+
+    const res = await getRoomCups(ids, 'Ukjent');
+
+    expect(most).toBe(5);
+    expect(res.ok && res.live.map((c) => [c.id, c.progress?.played ?? null])).toEqual(
+      all.map((id, i) => [id, i === 6 ? null : i]),
+    );
+  });
+
   it('a cup gone between the status read and its snapshot is marked too, not shown as «no matches»', async () => {
     ids = { ok: true, ids: ['gone'], playing: ['gone'] };
     tournaments = { data: [cup('gone', 'active')], error: null };
