@@ -54,6 +54,7 @@ vi.mock('@/lib/games/getGameWithPlayers', () => ({
 }));
 
 import SubmitPage from './page';
+import { Banner } from '@/components/ui/Banner';
 import { SubmitForm } from './SubmitForm';
 
 /** The first element in the tree that `match` accepts, children and all. */
@@ -89,4 +90,6 @@ it.each([
   const content = await (body.type as (props: unknown) => Promise<ReactNode>)(body.props);
   expect(find(content, (element) => element.type === SubmitForm)!.props).toMatchObject({ missingHoles: 1 });
   expect(find(content, (element) => element.type === SubmitForm)!.props.matchNote).toBe(note);
+  const banner = find(content, (element) => element.type === Banner)!;
+  expect(Children.toArray(banner.props.children as ReactNode).join('').trim()).toBe(`missingHolesBanner${note ? ` ${note}` : ''}`);
 });
