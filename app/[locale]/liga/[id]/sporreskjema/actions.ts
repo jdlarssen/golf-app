@@ -15,8 +15,8 @@ import { isUuid } from '@/lib/url/isUuid';
  *
  * Once an answer is in, the page is read again and shows the receipt. Every
  * other outcome leaves the page alone, and the form says what happened. That
- * goes for `already_answered` too: the receipt would thank for answers that
- * were not kept.
+ * goes for `already_answered` too: the page's receipt says «lagret», and these
+ * answers were not.
  */
 export async function submitLeagueSurveyAction(
   leagueId: string,

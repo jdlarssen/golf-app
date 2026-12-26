@@ -123,7 +123,9 @@ function SurveyForm({
   const navigation = useNavigation();
   const { colors, ui } = useTheme();
   const bottom = useBottomInsetUnlessKeyboard();
-  const narrow = useWindowDimensions().width < NARROW;
+  const { width, fontScale } = useWindowDimensions();
+  const narrow = width < NARROW;
+  const stacked = fontScale > STACKED;
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<SurveyAnswers>({});
   const [error, setError] = useState<string | null>(null);
@@ -241,6 +243,7 @@ function SurveyForm({
       <View style={[styles.card, narrow ? styles.cardNarrow : null, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text
           ref={headingRef}
+          maxFontSizeMultiplier={QUESTION_MAX_SCALE}
           style={[styles.question, { color: colors.text }]}
           accessibilityRole="header"
           testID="survey-question"
@@ -304,14 +307,14 @@ function SurveyForm({
       ) : null}
       {isLast ? <Text style={[styles.note, { color: colors.muted }]}>{SURVEY_TEXT.finalNote}</Text> : null}
 
-      <View style={styles.actions}>
+      <View style={[styles.actions, stacked ? styles.stacked : null]}>
         {index > 0 ? (
           <Tap
             accessibilityRole="button"
             accessibilityState={{ disabled: sending }}
             disabled={sending}
             onPress={back}
-            style={[ui.buttonSecondary, styles.action, { borderColor: colors.border }]}
+            style={[ui.buttonSecondary, stacked ? styles.stackedAction : styles.action, { borderColor: colors.border }]}
             testID="survey-back"
           >
             <Text style={[ui.buttonSecondaryText, { color: colors.text }]}>{SURVEY_TEXT.back}</Text>
@@ -322,7 +325,7 @@ function SurveyForm({
           accessibilityState={{ disabled: sending, busy: sending }}
           disabled={sending}
           onPress={forward}
-          style={[ui.button, styles.action, sending ? styles.dimmed : null]}
+          style={[ui.button, stacked ? styles.stackedAction : styles.action, sending ? styles.dimmed : null]}
           testID="survey-forward"
         >
           <Text style={ui.buttonText}>
@@ -401,6 +404,10 @@ function Heading({ title, subtitle }: { title: string; subtitle: string }) {
 
 /** Smalere enn dette får kortet og de seks rutene mindre luft, så hver rute er minst 44 pt bred. */
 const NARROW = 390;
+/** Større skrift enn dette: knappene står under hverandre, så «svarene» ikke deles. */
+const STACKED = 1.9;
+/** Spørsmålet vokser hit. Større enn dette deles «oppsummeringen» på en telefon som er 360 bred. */
+const QUESTION_MAX_SCALE = 2.2;
 
 // Linjeboksen har egne marger (`theme.ts`); tegningens luft legges oppå.
 const SUBTITLE = interLine(14, 20, { multiline: true });
@@ -443,6 +450,8 @@ const styles = StyleSheet.create({
   note: { ...NOTE, fontFamily: FONTS.sans, marginTop: 20 + NOTE.marginTop },
   actions: { flexDirection: 'row', gap: 12, marginTop: 20 },
   action: { flex: 1, marginTop: 0 },
+  stacked: { flexDirection: 'column' },
+  stackedAction: { marginTop: 0 },
   dimmed: { opacity: 0.5 },
   notNow: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
   hint: { ...NOTE, fontFamily: FONTS.sans, textAlign: 'center', marginTop: 8 + NOTE.marginTop },
