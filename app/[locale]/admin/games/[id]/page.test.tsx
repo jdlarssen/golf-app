@@ -1,6 +1,6 @@
 import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { buildSupabaseMock } from '@/tests/serverActionMocks';
 
 /**
@@ -112,5 +112,8 @@ describe('the organiser desk', () => {
     expect(text).not.toContain('Alle spillere');
     expect(text).toContain('Flight 1 er på hull 12');
     expect(text).toContain('Flight 2 · Lag 2 · ');
+    // The column in the player table, and the card that lists the flights.
+    expect(screen.getByRole('columnheader', { name: 'Flight' })).toBeTruthy();
+    expect(screen.getByText('Flights')).toBeTruthy();
   });
 });
