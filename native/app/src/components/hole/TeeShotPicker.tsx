@@ -5,7 +5,7 @@
 // leveringslåsen og linja under knappene kommer fra lib/games/teeShots.ts;
 // setningene fra `teeShotsCopy.ts`. Skrivingen gjør skjermen (`onPick`), så
 // komponenten bare viser og melder trykket.
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Tap } from '../Tap';
 import type { GameMode } from '../../../../../lib/scoring/modes/types';
 import { deliveryCoversWholeTeam } from '../../../../../lib/games/teamDelivery';
@@ -86,6 +86,8 @@ function TeamBlock({
   onPick: (teamNumber: number, teeShotBy: string | null) => void;
 }) {
   const { colors } = useTheme();
+  // Fire i bredden er tegnet for vanlig skrift. Med større skrift står to og to.
+  const twoAcross = useWindowDimensions().fontScale > 1.2;
   const nameOf = teeShotNameOf(team);
   const { input, status } = teamTeeShotState(team, minimum, rows);
   const delivery = teamTeeShotDelivery(gameMode, team.members);
@@ -140,11 +142,11 @@ function TeamBlock({
               accessibilityHint={!canTap && line ? line : undefined}
               accessibilityState={{ selected: chosen, disabled: !canTap }}
               testID={`tee-shot-${player.userId}`}
-              style={[styles.button, { minHeight }, look]}
+              style={[styles.button, twoAcross && styles.half, { minHeight }, look]}
             >
               <Text maxFontSizeMultiplier={HOLE_TEXT_CAP}
                 style={[styles.name, { color: nameColor, fontFamily: canTap ? FONTS.sansSemiBold : FONTS.sansMedium }]}
-                numberOfLines={1}
+                numberOfLines={twoAcross ? 2 : 1}
               >
                 {name}
               </Text>
@@ -186,7 +188,7 @@ const styles = StyleSheet.create({
   headShamble: { paddingTop: 12 },
   question: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold, flexShrink: 1 },
   minimum: { ...interLine(12, 15), fontFamily: FONTS.sans },
-  grid: { flexDirection: 'row', gap: 8, paddingHorizontal: 16 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16 },
   button: {
     flex: 1,
     minWidth: 0,
@@ -197,7 +199,8 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 4,
   },
-  name: { ...interLine(14, 17), maxWidth: '100%' },
+  half: { flexBasis: '40%' },
+  name: { ...interLine(14, 17), maxWidth: '100%', textAlign: 'center' },
   countRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   count: { ...interLine(11, 14), fontVariant: ['tabular-nums'] },
   line: { ...interLine(12, 15), fontFamily: FONTS.sans, paddingTop: 8, paddingHorizontal: 20 },

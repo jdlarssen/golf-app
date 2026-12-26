@@ -28,6 +28,9 @@ import { EditProfile } from './EditProfile';
 import { GameReady } from './GameReady';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
+// Trykkene i testen kommer uten pause. Låsen mot dobbelttrykk har sin test i CreateGame.test.tsx.
+const mockOpenPage = { opened: () => undefined, isNew: () => false };
+jest.mock('../lib/pageLock', () => ({ usePageLock: () => mockOpenPage }));
 // #3097 PR 4: «Sist brukt» leses under RLS. Uten egen mock ville lesingen feilet
 // mot supabase-mocken og logget; kortene testes for seg (CourseStep.test.tsx).
 jest.mock('../data/recentCourses', () => ({

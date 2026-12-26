@@ -56,3 +56,13 @@ it('legger på systemlinja nederst, og hver fane er minst 56 pt høy', async () 
   const tab = StyleSheet.flatten(screen.getByTestId('tab-home').props.style) as { minHeight?: number };
   expect(tab.minHeight).toBeGreaterThanOrEqual(56);
 });
+
+it('ordene vokser til de fortsatt får plass på en 320 pt bred skjerm, ikke lenger', async () => {
+  await render(
+    <BottomNav tabs={['home', 'inbox', 'clubhouse', 'profile']} active="clubhouse" unread={0} onPress={jest.fn()} />,
+  );
+  const cap = screen.getByText('Klubbhuset').props.maxFontSizeMultiplier as number;
+  // «Klubbhuset» i halvfet Inter er 5,54 ganger skriftstørrelsen, målt i Chromium.
+  expect(11 * 5.54 * cap).toBeLessThanOrEqual(320 / 4);
+  expect(cap).toBeGreaterThan(1);
+});
