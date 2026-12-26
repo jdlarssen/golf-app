@@ -25,17 +25,18 @@ type MiniCupViewProps = {
   nameOf: (userId: string) => string;
 };
 
-/** The shared texts read by key, so next-intl's typed `t` is widened once. */
-function useMiniCupT() {
-  const t = useTranslations('miniCup');
-  const plain: MiniCupT = (key, values) => t(key as Parameters<typeof t>[0], values);
-  return { t, plain };
-}
+type MiniCupTranslations = ReturnType<typeof useTranslations<'miniCup'>>;
+
+/** The shared texts pick their key at runtime, so next-intl's typed `t` is widened here. */
+const byKey =
+  (t: MiniCupTranslations): MiniCupT =>
+  (key, values) =>
+    t(key as Parameters<MiniCupTranslations>[0], values);
 
 /** The four matches while the round is on (#3199, the drawing «Stillingen»). */
 export function MiniCupLiveView({ result, gameName, backHref, nameOf }: MiniCupViewProps): JSX.Element {
-  const { t, plain } = useMiniCupT();
-  const board = miniCupBoard(result, { t: plain, nameOf });
+  const t = useTranslations('miniCup');
+  const board = miniCupBoard(result, { t: byKey(t), nameOf });
   return (
     <LeaderboardShell>
       <LeaderboardHeader gameName={gameName} backHref={backHref} />
@@ -70,10 +71,10 @@ export function MiniCupResultView({
   inTabs?: boolean;
   footerSlot?: ReactNode;
 }): JSX.Element {
-  const { t, plain } = useMiniCupT();
+  const t = useTranslations('miniCup');
   const tShare = useTranslations('leaderboard.shareCard');
   const tCommon = useTranslations('leaderboard.common');
-  const text = { t: plain, nameOf };
+  const text = { t: byKey(t), nameOf };
   const winner = result.players.find((p) => p.rank === 1);
   const finalLine = miniCupFinalLine(result, text);
 
