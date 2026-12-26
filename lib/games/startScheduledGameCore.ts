@@ -516,7 +516,14 @@ export async function startScheduledGameCore(
   //    game's. Supabase returns numerics as strings in some configs, hence
   //    the Number() coercion on hcp_index.
   const frozenPlayers: GreensomeStartPlayer[] = [];
-  const freezes: { userId: string; allowed: number; fullCourseHandicap: number; raw: number }[] = [];
+  const freezes: {
+    userId: string;
+    allowed: number;
+    fullCourseHandicap: number;
+    raw: number;
+    /** #3174: the round's tee, written on a match's row. Empty in any other game. */
+    tee: { tee_box_id?: string | null; tee_gender?: TeeGender };
+  }[] = [];
   for (const row of roster) {
     if (!row.users) continue; // defensive — FK constraint should prevent this
     // Defensive: `startBlockReason` already refused a missing tee or rating.
@@ -547,7 +554,13 @@ export async function startScheduledGameCore(
       effectiveHcpAllowancePct(game.game_mode, game.hcp_allowance_pct),
       effectiveHcpMaxStrokes(game.game_mode, game.hcp_max_strokes ?? null),
     );
-    freezes.push({ userId: row.user_id, allowed, fullCourseHandicap, raw });
+    freezes.push({
+      userId: row.user_id,
+      allowed,
+      fullCourseHandicap,
+      raw,
+      tee: row.teeFromRound ? { tee_box_id: row.tee_box_id, tee_gender: row.tee_gender } : {},
+    });
   }
 
   // In groups, not one by one: a club round has up to 150 players, and the
@@ -555,7 +568,7 @@ export async function startScheduledGameCore(
   // one that failed leaves the round scheduled. A retry writes the same numbers.
   const frozen = await allSettledInBatches(
     freezes,
-    async ({ userId, allowed, fullCourseHandicap, raw }) =>
+    async ({ userId, allowed, fullCourseHandicap, raw, tee }) =>
       expectOne(
         await supabase
           .from('game_players')
@@ -567,7 +580,7 @@ export async function startScheduledGameCore(
             course_handicap: allowed,
             full_course_handicap: fullCourseHandicap,
             raw_course_handicap: raw,
-            ...(row.teeFromRound && { tee_box_id: row.tee_box_id, tee_gender: row.tee_gender }),
+            ...tee,
           })
           .eq('game_id', gameId)
           .eq('user_id', userId)
