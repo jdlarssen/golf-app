@@ -29,6 +29,7 @@
 // men `compute()` er en tynn rotasjons-+aggregerings-wrapper rundt fourball-motoren.
 // Se «Key Architectural Decision 2» i .forge/contracts/280-round-robin.md.
 
+import { FOUR_SEAT_PAIRINGS, SEATS_BY_PAIRING } from '@/lib/games/fourSeats';
 import { strokeBasis } from '../courseHandicap';
 import { matchDifferenceStrokes } from '../matchStrokes';
 import { parDifferenceStrokes, usesParDifference, withParDifference } from '../parDifference';
@@ -69,14 +70,7 @@ function segmentForHole(holeNumber: number): 1 | 2 | 3 {
 function slotPairingsForSegment(
   segment: 1 | 2 | 3,
 ): [[number, number], [number, number]] {
-  switch (segment) {
-    case 1:
-      return [[1, 2], [3, 4]];
-    case 2:
-      return [[1, 3], [2, 4]];
-    case 3:
-      return [[1, 4], [2, 3]];
-  }
+  return SEATS_BY_PAIRING[FOUR_SEAT_PAIRINGS[segment - 1]];
 }
 
 /**
