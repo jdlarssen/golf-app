@@ -59,6 +59,8 @@ export type StartBlockInput = {
   scheduledTeeOffAt: string | null;
   /** #3174: an active player is in no match. Absent = not read (the app). */
   playerOutsideMatches?: boolean;
+  /** #3174: the round this match reads has not started. Absent = not read (the app). */
+  waitsForRound?: boolean;
   /** Every row, withdrawn ones included. */
   roster: StartBlockRosterRow[];
   /** Active players whose profile is not finished (`incomplete_profile_ids`). */
@@ -216,5 +218,6 @@ export function startBlockReason(input: StartBlockInput): StartBlock | null {
     if (!own || !getRatingForGender(own, r.teeGender)) return { reason: 'tee_missing_rating' };
   }
 
-  return null;
+  // #3174: last, so a reason the organiser can fix is said first.
+  return input.waitsForRound ? { reason: 'waits_for_round' } : null;
 }
