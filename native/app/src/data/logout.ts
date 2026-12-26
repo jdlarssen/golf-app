@@ -176,7 +176,8 @@ async function signOutAndConfirm(): Promise<boolean> {
     if (event === 'SIGNED_OUT') removed = true;
   });
   try {
-    const { error } = await supabase.auth.signOut();
+    // Bare denne telefonen: standarden logger ut alle enhetene til spilleren.
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
     if (!error) return true;
     console.error('[logOut] signOut svarte med feil', error);
     return removed;

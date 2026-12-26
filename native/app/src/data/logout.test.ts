@@ -124,6 +124,11 @@ async function queueLength(): Promise<number> {
 describe('logOut', () => {
   useFreshModules();
 
+  it('logger ut denne telefonen, ikke de andre enhetene dine', async () => {
+    await logout().logOut();
+    expect(mocks().supabase.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+  });
+
   beforeEach(() => {
     mockClearExport.mockClear();
     mockCalls.length = 0;
