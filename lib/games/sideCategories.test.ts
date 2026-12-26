@@ -6,6 +6,7 @@ import {
   hasSideTournament,
   longestDriveForHoles,
   longestDriveWhenOn,
+  longestDriveWithPrizes,
   sideCategoriesOff,
   sideTournamentNeedsContest,
   sideTournamentRange,
@@ -110,6 +111,18 @@ describe('the switch on the organiser\'s form (#3198)', () => {
     expect(longestDriveForHoles(raised, FULL)).toEqual({ sideLdCount: 0, sideLdRaised: false });
     expect(longestDriveForHoles(raised, BACK)).toBe(raised);
     expect(longestDriveForHoles(own, FULL)).toBe(own);
+  });
+
+  it.each([
+    ['a prize for the first', { ld_1: { description: 'Ny driver' } }, false],
+    ['a prize for the second', { ld_2: { description: 'Baller' } }, false],
+    ['only spaces', { ld_1: { description: '  ' } }, true],
+    ['a prize for closest to the pin', { ctp_1: { description: 'Ny putter' } }, true],
+  ])('a raised count is the organiser\'s own after %s: raised %s', (_name, prizes, raised) => {
+    expect(longestDriveWithPrizes({ sideLdCount: 1, sideLdRaised: true }, prizes)).toEqual({
+      sideLdCount: 1,
+      sideLdRaised: raised,
+    });
   });
 
   it('asks for a contest only when it is on and nothing counts', () => {

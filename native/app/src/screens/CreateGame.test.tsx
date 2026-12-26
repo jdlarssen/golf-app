@@ -1943,6 +1943,19 @@ describe('CreateGame: «Hvor og når?» (#3097 PR 4)', () => {
         expect(ldSelected(1)).toBe(true);
       });
 
+      it('står når arrangøren har skrevet en premie for den, og premien går med til publiseringen', async () => {
+        publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g-1' });
+        await raisedOnNine();
+        await fireEvent.changeText(screen.getByTestId('create-prize-ld_1-desc'), 'Ny driver');
+        await backToAll18();
+        expect(ldSelected(1)).toBe(true);
+        await fireEvent.press(screen.getByTestId('create-publish'));
+        await waitFor(() => expect(publishGameMock).toHaveBeenCalled());
+        const { sideLdCount, prizes } = publishGameMock.mock.calls.at(-1)![0];
+        expect([sideLdCount, prizes.ld_1.description]).toEqual([1, 'Ny driver']);
+        publishGameMock.mockClear();
+      });
+
       it('står når antallet tømmer formatet en stund, og matchen kommer tilbake', async () => {
         await raisedOnNine();
         await fireEvent.press(screen.getByTestId('ready-row-format'));

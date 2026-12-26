@@ -11,6 +11,7 @@
  */
 
 import type { HoleRule } from './holeChoice';
+import type { PrizeSlotKey } from './prizes';
 import { FULL_ROUND, isFullRound, type HoleRange } from '../scoring/holeSegment';
 import { ALL_CATEGORY_IDS, type SideCategoryId } from '../scoring/sideTournamentConfig';
 
@@ -75,4 +76,16 @@ export function longestDriveWhenOn(
  */
 export function longestDriveForHoles<T extends LongestDrive>(drive: T, range: HoleRange): T {
   return drive.sideLdRaised && isFullRound(range) ? { ...drive, sideLdCount: 0, sideLdRaised: false } : drive;
+}
+
+/**
+ * Longest drive after a prize was written: one for this contest makes the count the
+ * organiser's own, so the prize is still saved when the round is 18 holes again.
+ */
+export function longestDriveWithPrizes<T extends LongestDrive>(
+  drive: T,
+  prizes: Partial<Record<PrizeSlotKey, { description: string }>>,
+): T {
+  const written = [prizes.ld_1, prizes.ld_2].some((prize) => !!prize?.description.trim());
+  return drive.sideLdRaised && written ? { ...drive, sideLdRaised: false } : drive;
 }

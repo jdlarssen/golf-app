@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { GameForm, type CourseOption, type PlayerOption } from './GameForm';
+import { parsePrizesFromFormData } from '@/lib/games/gamePayload';
 import { buildEditFormInitialValues, type EditGameRow } from '@/lib/games/editGameInitialValues';
 import { setTeeOff } from '@/tests/courseAndTimeDriver';
 
@@ -2539,6 +2540,22 @@ describe('GameForm — «Hull» (#3198)', () => {
     expect(screen.queryByText('Dere spiller banen to ganger.')).not.toBeInTheDocument();
   });
 
+  it('in a format without the hole choice a nine-hole course is played twice', () => {
+    const nine = [{ ...COURSES[0]!, nineHoles: true }];
+    render(
+      <GameForm
+        courses={nine}
+        players={EIGHT_PLAYERS.slice(0, 2)}
+        mode={{ kind: 'create', createDraftAction: NO_OP, createAndPublishAction: NO_OP }}
+        initialValues={{ game_mode: 'stableford', course_id: nine[0]!.id }}
+      />,
+    );
+    fireEvent.focus(screen.getByTestId('course-search'));
+    expect(screen.getByTestId('course-search-option').textContent).toBe(
+      `${nine[0]!.name} · 9 hull, spilles to ganger`,
+    );
+  });
+
   it('the course part posts the longest drive a round cut to nine gets, though the settings are hidden', () => {
     const { container } = render(
       <GameForm
@@ -2586,9 +2603,10 @@ describe('GameForm — «Hull» (#3198)', () => {
   // The pill the form chose is already checked, and a native radio fires no
   // change event then. The press still makes the count the organiser's own.
   it.each([
-    ['not pressed: back to 0', false, '0'],
-    ['pressed: stays 1', true, '1'],
-  ])('the longest drive the form raised, after «Alle 18», %s', (_name, press, expected) => {
+    ['nothing: back to 0', null, '0'],
+    ['a press on 1: stays 1', 'press', '1'],
+    ['a prize for it: stays 1', 'prize', '1'],
+  ])('the longest drive the form raised, after «Alle 18» and %s', (_name, does, expected) => {
     const { container } = render(
       <GameForm
         courses={COURSES}
@@ -2605,13 +2623,22 @@ describe('GameForm — «Hull» (#3198)', () => {
     const holes = within(screen.getByRole('radiogroup', { name: 'Hull' }));
     fireEvent.click(holes.getByRole('radio', { name: 'Første ni' }));
     expect(posted()).toEqual(['1']);
-    if (press) {
+    if (does === 'press') {
       fireEvent.click(
         within(screen.getByRole('radiogroup', { name: /lengste drive/i })).getByRole('radio', { name: '1' }),
       );
     }
+    if (does === 'prize') {
+      fireEvent.click(screen.getByTestId('prizes-toggle'));
+      fireEvent.change(screen.getByTestId('prize-ld_1-desc'), { target: { value: 'Ny driver' } });
+    }
     fireEvent.click(holes.getByRole('radio', { name: 'Alle 18' }));
     expect(posted()).toEqual([expected]);
+    if (does === 'prize') {
+      const fd = new FormData(container.querySelector('form')!);
+      const shape = { hasPodium: false, ldCount: Number(posted()[0]), ctpCount: 0 };
+      expect(parsePrizesFromFormData(fd, shape)).toEqual([expect.objectContaining({ category: 'longest_drive', description: 'Ny driver' })]);
+    }
   });
 
   it('a cup match over 1–9 keeps a side hole outside its stretch, as a whole round does', () => {

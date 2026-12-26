@@ -158,7 +158,7 @@ import {
   modeHasHoleChoice,
   type HoleChoice,
 } from '../../../../lib/games/holeChoice';
-import { hasSideTournament, longestDriveForHoles, longestDriveWhenOn } from '../../../../lib/games/sideCategories';
+import { hasSideTournament, longestDriveForHoles, longestDriveWhenOn, longestDriveWithPrizes } from '../../../../lib/games/sideCategories';
 import { slotHolesWithin } from '../../../../lib/games/sideSlotHoles';
 import { isFullRound } from '../../../../lib/scoring/holeSegment';
 import {
@@ -333,6 +333,12 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     prizes: emptyPrizeDraft(),
     prizesOpen: false,
   }));
+  /** En premie for lengste drive gjør antallet til arrangørens eget (#3198), som et valgt hull. */
+  const changeFee = (patch: Partial<FeeDraft>) => {
+    setFee((prev) => ({ ...prev, ...patch }));
+    const { prizes } = patch;
+    if (prizes) setCommon((prev) => longestDriveWithPrizes(prev, prizes));
+  };
   const [courseId, setCourseId] = useState<string | null>(null);
   const [teeBoxId, setTeeBoxId] = useState<string | null>(null);
   // #3097 PR 4: «Senere» med nettets standard, første lørdag 09:00. Tee-off
@@ -1268,7 +1274,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
                 text={setupText}
                 onText={(patch) => setSetupText((prev) => ({ ...prev, ...patch }))}
                 fee={fee}
-                onFee={(patch) => setFee((prev) => ({ ...prev, ...patch }))}
+                onFee={changeFee}
                 playerCount={intent === 'kompis' ? playerCount : null}
               />
             ) : null
@@ -1455,7 +1461,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
                 text={setupText}
                 onText={(patch) => setSetupText((prev) => ({ ...prev, ...patch }))}
                 fee={fee}
-                onFee={(patch) => setFee((prev) => ({ ...prev, ...patch }))}
+                onFee={changeFee}
               />
             ),
           })}
