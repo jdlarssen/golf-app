@@ -240,6 +240,15 @@ export function wizardDraftContext(input: {
 }
 
 /**
+ * The part of an address that says what the wizard was filled in from: the round, or
+ * the suggestion (`linkSource` and `resolveWizardDeepLink` read the same parameters).
+ */
+export function wizardDraftLink(search: string): string {
+  const params = new URLSearchParams(search);
+  return ['fra', 'sist', 'format', 'antall', 'oppsett'].map((name) => params.get(name) ?? '').join('|');
+}
+
+/**
  * Bygg utkastet fra live state. Ren funksjon — leser bare verdier, aldri
  * settere eller derivater.
  */
@@ -502,11 +511,16 @@ export function saveWizardDraft(
  * korrupt, fra en annen versjon, eller eldre enn TTL-en. Et utkast fra en annen
  * mount-kontekst gir også `null`, men blir liggende: det venter på sin egen lenke.
  * Aldri et unntak, aldri et halvt utkast.
+ *
+ * `link` is the address that asks (`wizardDraftLink`). A draft from before the source
+ * was stored has a context without one, and Home still shows it: it counts when the
+ * link it was left on has the same source.
  */
 export function loadWizardDraft(
   key: string,
   context: string,
   now: number = Date.now(),
+  link?: string,
 ): WizardDraft | null {
   const store = storage();
   if (!store) return null;
@@ -524,7 +538,11 @@ export function loadWizardDraft(
     clearWizardDraft(key);
     return null;
   }
-  return envelope.context === context ? envelope.draft : null;
+  if (envelope.context === context) return envelope.draft;
+  const withoutSource =
+    envelope.context.split('|').length === 5 && context.startsWith(`${envelope.context}|`);
+  const storedLink = envelope.resume && wizardDraftLink(envelope.resume.href.split('?')[1] ?? '');
+  return withoutSource && link !== undefined && storedLink === link ? envelope.draft : null;
 }
 
 function parseEnvelope(raw: string): StoredEnvelope | null {
