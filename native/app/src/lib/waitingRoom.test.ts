@@ -12,6 +12,17 @@ const NOW = Date.parse('2026-09-29T08:00:00.000Z');
 const MINUTE = 60_000;
 
 describe('waitingRoomView', () => {
+  // #3174: starttiden har kommet eller ikke, setningen er den samme, og ingen teller ned.
+  it.each([
+    ['waits_for_round', WAITING_ROOM_TEXT.startsWithRound],
+    ['cup_finished', source.admin.game.errors.cup_finished],
+  ] as const)('%s: setningen, og ingen nedtelling', (block, headline) => {
+    for (const minutes of [12, -5]) {
+      const teeOff = new Date(NOW + minutes * MINUTE).toISOString();
+      expect(waitingRoomView(teeOff, NOW, block)).toEqual({ headline, countdown: null, teeOffPassed: minutes < 0 });
+    }
+  });
+
   it.each<[string, string | null, ReturnType<typeof waitingRoomView>]>([
     [
       'uten tee-off',
@@ -105,6 +116,7 @@ describe('waitingRoomView', () => {
       opensWhenOrganizerStarts: source.game.home.scorecardOpensWhenOrganizerStarts,
       opensWhenFixed: source.game.home.scorecardOpensWhenFixed,
       willNotBePlayed: source.game.home.matchWillNotBePlayed,
+      startsWithRound: source.admin.game.errors.waits_for_round.split('. ')[0] + '.',
     });
   });
 });

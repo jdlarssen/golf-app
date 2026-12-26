@@ -6,9 +6,10 @@
 // hentes med `incomplete_profile_ids` (SECURITY DEFINER, gitt til
 // `authenticated`, 0185) med appens egen klient. Bare lesing.
 //
-// To ting appen ikke vet like godt som serveren, og det er akseptert:
-// - Cupens status står ikke i bundelen (`tournamentStatus: null` = ukjent, som
-//   i kjernen), så en kamp i en avsluttet cup gir ingen sperre her.
+// #3174: cupens status og runden en match leser, står i bundelen. `startStateOf`
+// svarer for dem uten nett, så venterommet spør ikke hit om dem.
+//
+// Én ting vet appen ikke like godt som serveren, og det er akseptert:
 // - `hasUser` er alltid sann. Bundelen slår `users`-embeden sammen til
 //   navn/kallenavn og kan ikke skille «RLS skjulte raden» fra «ingen bruker».
 //   FK-en garanterer brukerraden, og serveren leser med service-rolle, der
@@ -70,7 +71,7 @@ export function startBlockInput(bundle: GameBundle, pendingUserIds: string[]): S
     teeBoxId: game.teeBoxId,
     tee: toTeeBoxRatings(bundle.teeRatings),
     tournamentId: game.tournamentId,
-    tournamentStatus: null,
+    tournamentStatus: game.cupStatus ?? null,
     scheduledTeeOffAt: game.scheduledTeeOffAt,
     playerOutsideMatches: outsideMatches(bundle),
     roster: bundle.players.map((p) => ({

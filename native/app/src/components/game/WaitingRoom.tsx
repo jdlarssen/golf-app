@@ -32,6 +32,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { GameBundle } from '../../data/gameBundle';
 import { subscribeGameStatus } from '../../data/realtime';
 import { fetchStartBlock } from '../../data/startBlock';
+import { startStateOf } from '../../lib/startState';
 import { waitingRoomView, type WaitingRoomBlock } from '../../lib/waitingRoom';
 import { FONTS, useTheme } from '../../theme';
 
@@ -92,7 +93,9 @@ export function WaitingRoom({
     [gameId, onChanged],
   );
 
-  const view = waitingRoomView(teeOffAt, now, block);
+  // #3174: står i bundelen, så svaret trenger ikke nett og gjelder også før tee-off.
+  const state = bundle ? startStateOf(bundle) : null;
+  const view = waitingRoomView(teeOffAt, now, state === 'waits_for_round' || state === 'cup_finished' ? state : block);
 
   return (
     <View style={styles.room} testID="waiting-room">

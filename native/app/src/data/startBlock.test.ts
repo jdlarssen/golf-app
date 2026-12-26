@@ -47,7 +47,7 @@ function scheduled(opts: Parameters<typeof homeBundle>[0], tee: BundleTeeRatings
 }
 
 describe('startBlockInput', () => {
-  it('gir serverens input: alle ni rating-feltene, hasUser på hver rad, ukjent cup-status', () => {
+  it('gir serverens input: alle ni rating-feltene, hasUser på hver rad, cupens status når den er kjent', () => {
     const bundle = scheduled({
       players: [
         homePlayer({ userId: 'u1', teeGender: 'mens' }),
@@ -89,6 +89,8 @@ describe('startBlockInput', () => {
       ],
       pendingUserIds: ['u1'],
     });
+    const inCup = scheduled({ game: { tournamentId: 'cup-1', cupStatus: 'finished' }, players: [] });
+    expect(subject().startBlockInput(inCup, []).tournamentStatus).toBe('finished');
   });
 
   // #3105: spillerens egen tee går til kjernen som rating-sett på raden.
