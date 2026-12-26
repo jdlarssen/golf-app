@@ -36,13 +36,14 @@ function makeRequest(overrides: Partial<RequestRow> = {}): RequestRow {
 
 type View = 'pending' | 'approved' | 'rejected' | 'withdrawn';
 
-function renderClient(requests: RequestRow[], view: View = 'pending', locked = false) {
+function renderClient(requests: RequestRow[], view: View = 'pending', locked = false, canApprove = true) {
   return render(
     <PåmeldingerClient
       gameId={GAME_ID}
       requests={requests}
       view={view}
       locked={locked}
+      canApprove={canApprove}
       capacity={null}
       activeRosterUserIds={[]}
       headingCount={requests.length}
@@ -56,6 +57,12 @@ beforeEach(() => {
 });
 
 describe('PåmeldingerClient — innkurven', () => {
+  it('en runde i en cup (#3174): bare «Avvis …»', () => {
+    renderClient([makeRequest()], 'pending', false, false);
+    expect(screen.queryByTestId('approve-request')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Avvis …' })).toBeInTheDocument();
+  });
+
   it('viser kortet med Godkjenn og Avvis …, og Godkjenn peker på søkeren', () => {
     renderClient([makeRequest({ displayName: 'Anna Hansen' })]);
     const card = screen.getByRole('listitem');
@@ -202,6 +209,7 @@ describe('PåmeldingerClient — gjør til kaptein (#2358)', () => {
         requests={requests}
         view="approved"
         locked={false}
+        canApprove
         capacity={null}
         activeRosterUserIds={[captain.userId, mate.userId, guest.userId]}
         headingCount={2}

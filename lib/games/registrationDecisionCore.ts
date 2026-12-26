@@ -3,6 +3,7 @@ import { getRoleContext } from '@/lib/admin/auth';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { joinTeeGenders } from '@/lib/games/joinTeeGenders';
 import { isMiniCupRosterLocked } from '@/lib/games/miniCupGuard';
+import { inBundle, type BundleLinks } from '@/lib/games/roundBundle';
 import { isGuestRequest } from '@/lib/games/broughtGuests';
 import { REJECTION_REASON_MAX } from '@/lib/games/registration';
 import { notifyExpiredSignups } from '@/lib/games/startScheduledGame';
@@ -43,7 +44,8 @@ type GameSnapshot = {
   name: string;
   status: 'draft' | 'scheduled' | 'active' | 'finished';
   created_by: string | null;
-};
+  tournament_id: string | null;
+} & BundleLinks;
 
 /** The requester's guest flag, embedded on the request (#2607). */
 type GuestFlag = { users?: { is_guest: boolean } | null };
@@ -85,6 +87,7 @@ export type LoadFailureResult = { ok: false; reason: LoadFailure; gameId: string
 export type DecisionFailure =
   | LoadFailure
   | 'not_pending'
+  | 'cup_roster_locked'
   | 'reason_too_long'
   | 'no_team_slot'
   | 'db_cascade'
@@ -141,7 +144,7 @@ export async function loadRegistrationDecision(
 
   const { data: game, error: gameError } = await admin
     .from('games')
-    .select('id, name, status, created_by')
+    .select('id, name, status, created_by, tournament_id, is_round_card, source_game_id')
     .eq('id', request.game_id)
     .maybeSingle<GameSnapshot>();
   if (gameError) {
@@ -278,6 +281,9 @@ export async function approveRegistrationCore(
   if (request.status !== 'pending') return fail('not_pending', ctx);
 
   const admin = getAdminClient();
+
+  // #3174: the players of a cup round are set in the cup. A read error throws.
+  if (await inBundle(admin, game.id, game)) return fail('cup_roster_locked', ctx);
 
   // Every request row to approve. Captain: captain + all team children. Solo
   // or a single team member: just the one row.

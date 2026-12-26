@@ -314,6 +314,42 @@ describe('approveRegistrationCore', () => {
     expect(await approveRegistrationCore(loaded.ctx)).toMatchObject({ ok: false, reason: 'not_pending' });
   });
 
+  // #3174: Kari has asked to join a cup round, and Per answers.
+  it.each([
+    ['a scorecard', { tournament_id: 'cup', is_round_card: true }, []],
+    ['a round matches read', { tournament_id: 'cup' }, [{ data: [{ id: 'match' }], error: null }]],
+    ['a match in a deleted cup', { tournament_id: null, source_game_id: 'card' }, []],
+  ])('%s: approving is refused with nothing written, and declining goes through', async (_what, links, readBy) => {
+    const inCup = { ...game(), data: { ...game().data, ...links } };
+    adminMock = buildSupabaseMock([soloRequest(), inCup, ...readBy]);
+    let loaded = await load();
+    if (!loaded.ok) throw new Error('load failed');
+    const { approveRegistrationCore, rejectRegistrationCore } = await import('./registrationDecisionCore');
+    expect(await approveRegistrationCore(loaded.ctx)).toEqual({ ok: false, reason: 'cup_roster_locked', gameId: GAME_ID });
+    expect(adminMock.__fromCalls.some((c) => WRITE_METHODS.has(c.method))).toBe(false);
+    expect(notifyMock).not.toHaveBeenCalled();
+    expect(adminMock.__fromCalls.filter((c) => c.method === 'select')[1]!.args[0]).toMatch(/tournament_id, is_round_card, source_game_id/);
+
+    adminMock = buildSupabaseMock([soloRequest(), inCup, { data: [{ id: SOLO_REQ }], error: null }]);
+    loaded = await load();
+    if (!loaded.ok) throw new Error('load failed');
+    expect(await rejectRegistrationCore(loaded.ctx, '')).toMatchObject({ ok: true, outcome: 'rejected' });
+  });
+
+  it('a cup match nobody reads: the organiser still seats the player', async () => {
+    adminMock = buildSupabaseMock([
+      soloRequest(),
+      { ...game(), data: { ...game().data, tournament_id: 'cup' } },
+      { data: [], error: null },
+      { data: [{ id: SOLO_REQ }], error: null },
+      { data: [{ user_id: SOLO_USER }], error: null },
+    ]);
+    const loaded = await load();
+    if (!loaded.ok) throw new Error('load failed');
+    const { approveRegistrationCore } = await import('./registrationDecisionCore');
+    expect(await approveRegistrationCore(loaded.ctx)).toMatchObject({ ok: true, outcome: 'approved' });
+  });
+
   it('#712, #3192: the request was decided in the meantime (0 rows) → not_pending, no seat, no varsel', async () => {
     adminMock = buildSupabaseMock([soloRequest(), game(), { data: [], error: null }]);
     const loaded = await load();

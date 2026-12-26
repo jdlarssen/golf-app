@@ -186,7 +186,7 @@ describe('decideRegistration', () => {
     expect(archiveMock).not.toHaveBeenCalled();
   });
 
-  it.each(['no_team_slot', 'db_update', 'db_players', 'db_cascade', 'db_team_slot'] as const)(
+  it.each(['no_team_slot', 'cup_roster_locked', 'db_update', 'db_players', 'db_cascade', 'db_team_slot'] as const)(
     '%s (core) → reason, varsel untouched',
     async (reason) => {
       loadMock.mockResolvedValueOnce({ ok: true, ctx: CTX });
