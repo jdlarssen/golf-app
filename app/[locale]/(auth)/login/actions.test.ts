@@ -100,7 +100,7 @@ let adminGameLookup: {
  */
 let adminGamesById: Record<
   string,
-  { registration_type: string; short_id?: string; status?: string }
+  { registration_type: string; short_id?: string; status?: string; is_round_card?: boolean }
 > = {};
 /**
  * #2223: the games lookup fails outright (network blip, timeout). Every id
@@ -1286,6 +1286,23 @@ describe('verifyCode — #2212 startet eller ferdig runde', () => {
       p_inviter: INVITER,
     });
     expect(lastRedirect()).toBe('/complete-profile?invite_notice=game_started');
+  });
+
+  // #3174: the players of a cup round are set in the cup.
+  it('planlagt cuprunde: ingen plass, invitasjonen forbrukes, og beskjeden sier at runden hører til en cup', async () => {
+    verifyOtpMock.mockResolvedValue({ error: null });
+    pendingInvitations = [{ id: 'inv-cup', game_id: G_SCHEDULED, invited_by: INVITER, expires_at: FUTURE_EXPIRY }];
+    adminUserLookup = { id: 'nina' };
+    adminGamesById = { [G_SCHEDULED]: { registration_type: 'solo', status: 'scheduled', is_round_card: true } };
+    supabaseMock = buildSupabaseMock([{ data: null, error: null }]);
+
+    const { verifyCode } = await import('./actions');
+    await expect(verifyCode(fd({ email: 'nina@example.com', token: '123456' }))).rejects.toBeInstanceOf(RedirectError);
+
+    expect(adminGamePlayersInsertMock).not.toHaveBeenCalled();
+    expect(notifyInvitedToGameMock).not.toHaveBeenCalled();
+    expect(consumedInviteIds()).toEqual(['id', ['inv-cup']]);
+    expect(lastRedirect()).toBe('/complete-profile?invite_notice=cup_round');
   });
 
   it('ferdig runde, allerede på lista (gjest får resultatet, #1009): ingen insert, ingen varsel, lander på runden', async () => {

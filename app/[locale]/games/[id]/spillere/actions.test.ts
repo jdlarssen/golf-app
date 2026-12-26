@@ -106,6 +106,8 @@ describe('removePlayerFromGame', () => {
   it('cup-kamp før start + arrangør → cup_roster_locked uten DELETE', async () => {
     serverMock = buildSupabaseMock([
       { data: { status: 'scheduled', tournament_id: TOURNAMENT_ID }, error: null },
+      { data: [{ user_id: PLAYER_ID, team_number: 1 }], error: null },
+      { data: [], error: null }, // no match reads this one
     ]);
 
     const url = await runRemove();

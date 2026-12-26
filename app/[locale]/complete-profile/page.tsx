@@ -79,9 +79,11 @@ export default async function CompleteProfile({
   const errorMessage = errorCode ? t(`errors.${errorCode}`) : undefined;
 
   // #2212: verifyCode lands an invitee here when the round they were invited
-  // to had already started. Only the flag travels in the URL — never a game
+  // to had already started, or belongs to a cup (#3174). Only the flag travels in the URL — never a game
   // name — so nobody can craft a link that renders arbitrary text.
-  const showGameStartedNotice = first(params.invite_notice) === 'game_started';
+  const notice = first(params.invite_notice);
+  const inviteNotice =
+    notice === 'game_started' ? 'inviteNoticeGameStarted' : notice === 'cup_round' ? 'inviteNoticeCupRound' : null;
 
   // Artboard «Profilstart-forslag»: the page lays out its own edges (text 20 px
   // from the side, the game card 16 px), and the column fills the screen so
@@ -101,11 +103,11 @@ export default async function CompleteProfile({
 
         {game && <OnboardingGameCard game={game} />}
 
-        {(showGameStartedNotice || errorMessage) && (
+        {(inviteNotice || errorMessage) && (
           <div className="flex flex-col gap-3 px-5 pt-5">
-            {showGameStartedNotice && (
-              <Banner tone="info" testId="invite-notice-game-started">
-                {t('inviteNoticeGameStarted')}
+            {inviteNotice && (
+              <Banner tone="info" testId={notice === 'cup_round' ? 'invite-notice-cup-round' : 'invite-notice-game-started'}>
+                {t(inviteNotice)}
               </Banner>
             )}
             {errorMessage && <Banner tone="error">{errorMessage}</Banner>}
