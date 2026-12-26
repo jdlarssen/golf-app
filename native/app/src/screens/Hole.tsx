@@ -84,6 +84,7 @@ import {
 import {
   firstEntryStrokes,
   nextStrokes,
+  type StrokeEntry,
 } from '../../../../lib/scorecard/strokeEntry';
 import { deliveryCoversWholeTeam } from '../../../../lib/games/teamDelivery';
 import type { GameMode, ScoringGender } from '../../../../lib/scoring/modes/types';
@@ -900,13 +901,14 @@ function HoleView({
   // Alle slag-veiene skriver likt: SLAG alene (putter utelates, så mergen i
   // writeScore beholder dem), så les tilbake og drain køen.
   // `null` er «Angre»/X, med sin egen setning hvis den feiler.
-  const writeStrokes = (playerUserId: string, strokes: number | null): Promise<boolean> =>
+  // En regel i stedet for et tall («−»/«+») regnes ut inne i skrivingen.
+  const writeStrokes = (playerUserId: string, strokes: StrokeEntry | null): Promise<boolean> =>
     saveLocally(
       {
         gameId,
         userId: playerUserId,
         holeNumber,
-        strokes,
+        ...(typeof strokes === 'function' ? { strokesFrom: strokes } : { strokes }),
         enteredBy: userId,
       },
       strokes === null ? 'clear' : 'strokes',
@@ -914,7 +916,7 @@ function HoleView({
 
   // Skinna skriver via setet. Et låst sete avvises også her, ikke bare i
   // knappene: et ark som sto åpent, eller et sent trykk, skal ikke nå fram.
-  const setSeatScore = async (seatId: string, strokes: number): Promise<boolean> => {
+  const setSeatScore = async (seatId: string, strokes: StrokeEntry): Promise<boolean> => {
     const seat = seatOf(seatId);
     if (!seat || seat.locked) return false;
     return writeStrokes(seat.owner, strokes);
@@ -951,6 +953,7 @@ function HoleView({
   const railPutts = capturesPutts && putts.enabled && !sunlight;
   const rail = useScoreRail({
     seats,
+    loaded: scoresLoaded,
     mySeatId: collapsed ? (myCard?.captainId ?? null) : userId,
     par,
     puttsTracking: railPutts,
@@ -1444,7 +1447,7 @@ function HoleView({
           if (sheetSeatId != null) rail.pickFor(sheetSeatId, value);
         }}
         onClear={() => {
-          if (sheetSeatId != null) void clearSeatScore(sheetSeatId);
+          if (sheetSeatId != null) rail.clear(sheetSeatId);
         }}
         onClose={() => setSheetSeatId(null)}
         strike={sheetStrike}

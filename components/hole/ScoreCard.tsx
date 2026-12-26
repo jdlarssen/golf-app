@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { scoreTone, type ScoreTone } from '@/lib/scoring/scoreTone';
 import { scoreShape, type ScoreShape as ScoreShapeKind } from '@/lib/scoring/scoreShape';
 import { ScoreShape } from '@/components/scoring/ScoreShape';
-import { firstEntryStrokes, nextStrokes } from '@/lib/scorecard/strokeEntry';
+import { firstEntryStrokes, stepFrom, type StrokeEntry } from '@/lib/scorecard/strokeEntry';
 import { strokesOnHole } from '@/lib/scorecard/scoreRail';
 
 export interface ScoreCardProps {
@@ -21,7 +21,7 @@ export interface ScoreCardProps {
    * the name; the card itself is locked through `disabled`.
    */
   submitted?: boolean;
-  onSetScore: (playerId: string, next: number) => void;
+  onSetScore: (playerId: string, next: StrokeEntry) => void;
   onLongPress: (playerId: string) => void;
   /**
    * Nullstiller scoren for current spiller i ett trykk (tilbake til
@@ -92,13 +92,13 @@ export function ScoreCard(props: ScoreCardProps): JSX.Element {
   function onStepperPlus(e: React.MouseEvent) {
     e.stopPropagation();
     if (disabled) return;
-    onSetScore(playerId, nextStrokes({ current: score, par, delta: 1 }));
+    onSetScore(playerId, stepFrom({ shown: score, par, delta: 1 }));
   }
 
   function onStepperMinus(e: React.MouseEvent) {
     e.stopPropagation();
     if (disabled) return;
-    onSetScore(playerId, nextStrokes({ current: score, par, delta: -1 }));
+    onSetScore(playerId, stepFrom({ shown: score, par, delta: -1 }));
   }
 
   function onStepperMore(e: React.MouseEvent) {

@@ -1431,10 +1431,14 @@ describe('Hole', () => {
         gameId: GAME_ID,
         userId: 'me',
         holeNumber: 5,
-        strokes: 7,
+        strokesFrom: expect.any(Function),
         enteredBy: 'me',
       });
     });
+    // «me» har ingen egen rad på hullet ennå, så «+» regner fra tallet på
+    // skjermen (6). Står det et tall på raden hans, gjelder det.
+    const { strokesFrom } = (writeScore as jest.Mock).mock.calls[0][0];
+    expect([strokesFrom(null), strokesFrom(7)]).toEqual([7, 8]);
     // Den trukne raden kan ikke skrives til, og skal ikke prøves.
     expect(
       (writeScore as jest.Mock).mock.calls.map(([args]) => args.userId),

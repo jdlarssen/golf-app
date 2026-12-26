@@ -165,6 +165,26 @@ describe('writeScore', () => {
     );
   });
 
+  // Two quick taps on «+»: both used to work out 6 from the 5 on the screen.
+  it('strokesFrom works from the stored strokes, read inside the transaction', async () => {
+    const { writeScore } = await import('./writeScore');
+    const plusOne = (stored: number | null) => (stored ?? 4) + 1;
+    const key = { gameId: 'g1', userId: 'u1', holeNumber: 3, enteredBy: 'u1' };
+    await writeScore({ ...key, strokes: 5, putts: 2 });
+    // One transaction at a time, as Dexie runs two writes to the same tables.
+    let last: Promise<unknown> = Promise.resolve();
+    mockTransaction.mockImplementation((_mode, _t1, _t2, fn: () => Promise<void>) => {
+      const run = last.then(fn);
+      last = run;
+      return run;
+    });
+    await Promise.all([
+      writeScore({ ...key, strokesFrom: plusOne }),
+      writeScore({ ...key, strokesFrom: plusOne }),
+    ]);
+    expect(fakeScores.get('g1:u1:3')).toMatchObject({ strokes: 7, putts: 2 });
+  });
+
   it('does NOT bump when no prior row exists', async () => {
     const { writeScore } = await import('./writeScore');
     const before = new Date().toISOString();

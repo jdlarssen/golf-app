@@ -41,6 +41,27 @@ export function nextStrokes({
   return clamp((current ?? par) + delta);
 }
 
+/** Et valgt tall, eller regelen for tallet ut fra det som er lagret når det skrives. */
+export type StrokeEntry = number | ((stored: number | null) => number);
+
+/**
+ * «+» eller «−» som regel i stedet for tall: to raske tapp er tegnet med samme
+ * tall på skjermen, så hvert av dem må regne fra det som er lagret når det
+ * skrives. `shown` er tallet på skjermen, og brukes bare når raden mangler eller
+ * er tom (et lagkort kan vise raden til en tidligere kaptein).
+ */
+export function stepFrom({
+  shown,
+  par,
+  delta,
+}: {
+  shown: number | null;
+  par: number;
+  delta: number;
+}): (stored: number | null) => number {
+  return (stored) => nextStrokes({ current: stored ?? shown, par, delta });
+}
+
 /**
  * Tallet et tapp på selve kortet skal sette når ingen score er ført ennå.
  *
