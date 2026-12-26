@@ -21,6 +21,7 @@ import { TICKET_TEXT } from '../lib/ticketCopy';
 import type { ScreenProps } from '../navigation';
 import { stackNavigation } from '../test/stackNavigation';
 import { holeScores, homeBundle, homePlayer } from '../test/homeFixtures';
+import { THREE_BY_SIX } from '../test/mixedRoundFixtures';
 import { roundMatch } from '../test/roundCardFixtures';
 import { fireForeground } from '../test/syncTriggersMock';
 import { GameHome, RosterRow } from './GameHome';
@@ -1298,6 +1299,61 @@ describe('GameHome — en spiller trekker seg (#1954 A1)', () => {
     expect(navigation.navigate).not.toHaveBeenCalled();
     expect(withdrawSelf).toHaveBeenCalledWith('game-1');
     alert.mockRestore();
+  });
+
+  // #3209: poengene som er vunnet, står. Uten nett kan telefonen mangle slag de
+  // andre har ført, og da nevnes ingen hull.
+  describe('trekk i Byttelag', () => {
+    const open = async (over: { createdBy: string; offline?: boolean }) => {
+      const { seedGameScores } = require('../data/seedScores') as { seedGameScores: jest.Mock };
+      if (over.offline) seedGameScores.mockRejectedValueOnce(new Error('offline'));
+      const four = ['me', 'ola', 'kari', 'nina'];
+      mockState.bundle = homeBundle({
+        game: { id: 'game-1', status: 'active', createdBy: over.createdBy, gameMode: 'mixed_round', modeConfig: THREE_BY_SIX },
+        players: four.map((userId, i) => homePlayer({ userId, teamNumber: i + 1 })),
+      });
+      mockState.scores = holeScores('game-1', 'ola', 3, 4);
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      alert.mockClear();
+      const reads = (require('../data/db') as { listScoresForGame: jest.Mock }).listScoresForGame;
+      reads.mockClear();
+      await render(
+        <GameHome
+          {...({
+            route: { params: { gameId: 'game-1' } },
+            navigation: { navigate: jest.fn(), setOptions: jest.fn() },
+          } as unknown as ScreenProps<'GameHome'>)}
+        />,
+      );
+      // Ved åpning, og en gang til når hentingen har svart.
+      await waitFor(() => expect(reads.mock.calls.length).toBeGreaterThan(1));
+      return alert;
+    };
+    afterEach(() => {
+      jest.restoreAllMocks();
+      mockState.scores = [];
+    });
+
+    it.each([
+      [false, true],
+      [true, false],
+    ])('spilleren selv (uten nett: %s): hull nevnes: %s', async (offline, named) => {
+      const alert = await open({ createdBy: 'ola', offline });
+      await fireEvent.press(await screen.findByTestId('player-withdraw'));
+      const body = alert.mock.calls[0]![1] as string;
+      expect(body).toContain('Poengene du har vunnet, står');
+      expect(body).not.toContain('teller ikke');
+      expect(body.includes('mangler score på hull')).toBe(named);
+    });
+
+    it('arrangøren uten nett: hullene nevnes ikke', async () => {
+      const alert = await open({ createdBy: 'me', offline: true });
+      await fireEvent.press(await screen.findByTestId('organiser-line-kari'));
+      await fireEvent.press(await screen.findByTestId('organiser-withdraw-kari'));
+      const body = alert.mock.calls[0]![1] as string;
+      expect(body).toContain('Poengene som er vunnet, står');
+      expect(body).not.toContain('mangler score');
+    });
   });
 
   it('under runden: advarselen for et pågående spill, og spilleren blir på siden', async () => {

@@ -65,6 +65,27 @@ describe('useScoreCatchUp', () => {
     expect(reloadTeeShots).toHaveBeenCalledTimes(1);
   });
 
+  // #3209: avslutningen nevner hull som mangler score, og må vite at slagene er med.
+  it('slagene er ferske når en henting har lyktes OG de lokale er lest på nytt, ikke etter en som feilet', async () => {
+    let read: () => void = () => undefined;
+    const reload = jest.fn(() => new Promise<void>((resolve) => (read = resolve)));
+    const { result } = await renderHook(() => useScoreCatchUp(GAME, reload));
+    // Slik skjermene i Byttelag leser svaret.
+    const fresh = () => result.current.scoresState === 'fetched' && !result.current.seedFailed;
+    expect(fresh()).toBe(false);
+
+    await act(async () => mockFocus.callback?.());
+    await waitFor(() => expect(reload).toHaveBeenCalled());
+    expect(fresh()).toBe(false);
+    await act(async () => read());
+    expect(fresh()).toBe(true);
+
+    mockSeedScores.mockRejectedValueOnce(new Error('offline'));
+    await act(async () => mockFocus.callback?.());
+    await act(async () => read());
+    expect(fresh()).toBe(false);
+  });
+
   it('uten live åpnes ingen kanal, men utslagene hentes fortsatt ved fokus', async () => {
     const reloadTeeShots = jest.fn(async () => undefined);
     await renderHook(() => useScoreCatchUp(GAME, jest.fn(async () => undefined), { reloadTeeShots }));

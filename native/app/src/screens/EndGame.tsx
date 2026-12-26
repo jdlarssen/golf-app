@@ -199,9 +199,9 @@ function RoundScores({
   children: (scores: readonly LocalScore[]) => ReactNode;
 }) {
   const { scores, reload } = useLocalScores(gameId);
-  const { seedFailed } = useScoreCatchUp(gameId, reload);
-  // Uten nett kan telefonen mangle slag de andre har ført. Da sies ingenting om hull.
-  return children(seedFailed ? [] : scores);
+  const { scoresState, seedFailed } = useScoreCatchUp(gameId, reload);
+  // Før hentingen har lyktes kan telefonen mangle slag de andre har ført. Da sies ingenting om hull.
+  return children(scoresState === 'fetched' && !seedFailed ? scores : []);
 }
 
 export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
