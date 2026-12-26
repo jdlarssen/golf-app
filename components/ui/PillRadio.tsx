@@ -12,6 +12,7 @@ export function PillRadio({
   value,
   checked,
   onChange,
+  onClick,
   disabled = false,
   sizeClassName = 'px-3.5',
   children,
@@ -21,6 +22,8 @@ export function PillRadio({
   value: string;
   checked: boolean;
   onChange: () => void;
+  /** Every press, also on the chosen pill: a native radio says nothing about that one through `onChange`. */
+  onClick?: () => void;
   disabled?: boolean;
   /**
    * The pill's horizontal padding and width. The format helper's count pills
@@ -43,6 +46,7 @@ export function PillRadio({
         value={value}
         checked={checked}
         onChange={onChange}
+        onClick={onClick}
         disabled={disabled}
         className="sr-only"
       />

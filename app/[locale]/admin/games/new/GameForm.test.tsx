@@ -2582,4 +2582,54 @@ describe('GameForm — «Hull» (#3198)', () => {
     expect(posted()).toEqual(['0']);
     expect(screen.getByTestId('side-needs-contest')).toBeInTheDocument();
   });
+
+  // The pill the form chose is already checked, and a native radio fires no
+  // change event then. The press still makes the count the organiser's own.
+  it.each([
+    ['not pressed: back to 0', false, '0'],
+    ['pressed: stays 1', true, '1'],
+  ])('the longest drive the form raised, after «Alle 18», %s', (_name, press, expected) => {
+    const { container } = render(
+      <GameForm
+        courses={COURSES}
+        players={EIGHT_PLAYERS.slice(0, 2)}
+        mode={{ kind: 'edit-scheduled', gameId: 'game-1', updateAction: async () => {} }}
+        initialValues={{
+          game_mode: 'singles_matchplay',
+          course_id: COURSES[0]!.id,
+          side_tournament_enabled: true,
+        }}
+      />,
+    );
+    const posted = () => new FormData(container.querySelector('form')!).getAll('side_ld_count');
+    const holes = within(screen.getByRole('radiogroup', { name: 'Hull' }));
+    fireEvent.click(holes.getByRole('radio', { name: 'Første ni' }));
+    expect(posted()).toEqual(['1']);
+    if (press) {
+      fireEvent.click(
+        within(screen.getByRole('radiogroup', { name: /lengste drive/i })).getByRole('radio', { name: '1' }),
+      );
+    }
+    fireEvent.click(holes.getByRole('radio', { name: 'Alle 18' }));
+    expect(posted()).toEqual([expected]);
+  });
+
+  it('a cup match over 1–9 keeps a side hole outside its stretch, as a whole round does', () => {
+    const { container } = render(
+      <GameForm
+        courses={COURSES}
+        players={EIGHT_PLAYERS.slice(0, 2)}
+        mode={{ kind: 'edit-scheduled', gameId: 'game-1', updateAction: async () => {} }}
+        initialValues={{
+          game_mode: 'singles_matchplay',
+          course_id: COURSES[0]!.id,
+          hole_rule: { kind: 'fixed', range: { from: 1, to: 9 } },
+          side_tournament_enabled: true,
+          side_ctp_count: 1,
+          side_ctp_holes: [14],
+        }}
+      />,
+    );
+    expect(new FormData(container.querySelector('form')!).getAll('side_ctp_hole_1')).toEqual(['14']);
+  });
 });
