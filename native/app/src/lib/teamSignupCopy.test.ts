@@ -153,6 +153,7 @@ describe('feilene', () => {
     ['team_full', TEAM_SIGNUP_TEXT.teamFull],
     ['duplicate_members', TEAM_SIGNUP_TEXT.duplicateMembers],
     ['wrong_mode', ROUND_INVITE_TEXT.wrongMode],
+    ['request_rejected', ROUND_INVITE_TEXT.requestRejected],
     // #3019: tegning 14 sin form, med feltets navn først.
     ['blocked_word', blockedWordLine('Lagnavnet')],
     ['offline', OFFLINE_NOTE],
