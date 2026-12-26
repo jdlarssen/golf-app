@@ -11,6 +11,9 @@ import { LEAGUE_SURVEY } from '../../../../lib/league/survey';
 import type { LeagueSurveyResult, LeagueSurveySendResult } from '../data/leagueSurvey';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import type { RootStackParamList } from '../navigation';
+import { SurveyCard } from '../components/league/SurveyCard';
+import { expectDescenderRoom } from '../test/descenderRoom';
+import { bottomPadding, setBottomInset } from '../test/safeAreaMock';
 import { expectTouchTarget } from '../test/touchTarget';
 import { LeagueSurvey } from './LeagueSurvey';
 
@@ -349,5 +352,30 @@ describe('når skjemaet åpnet seg selv', () => {
     await open({ selfOpened: true });
     expect(marks()[0]).toBe(false);
     expect(marks().at(-1)).toBe(true);
+  });
+});
+
+describe('plassen rundt teksten på Android', () => {
+  afterEach(() => setBottomInset(0));
+
+  it('«Neste» kan rulles opp over knapperaden', async () => {
+    setBottomInset(48);
+    await open();
+    expect(bottomPadding('survey-form')).toBe(48 + 24);
+  });
+
+  it('halen på «g» får plass i overskriftene med stor tekst', async () => {
+    await open();
+    expectDescenderRoom(screen.getByText('Hva syntes du om ligaen?'));
+    await screen.unmount();
+
+    fetchLeagueSurvey.mockResolvedValue(page('closed'));
+    await open();
+    expectDescenderRoom(screen.getByText('Hva syntes du om ligaen?'));
+    expectDescenderRoom(screen.getByText('Skjemaet er stengt'));
+    await screen.unmount();
+
+    await render(<SurveyCard closesAt="2027-04-11T21:59:59.000Z" onOpen={jest.fn()} />);
+    expectDescenderRoom(screen.getByText('Hva syntes du om ligaen?'));
   });
 });
