@@ -68,6 +68,10 @@ export interface MixedRoundPartMatch {
   decided: boolean;
   /** The holes that are neither won nor level. */
   openHoles: number;
+  /** The holes each side has won, in the order of `sides`. */
+  holesWon: number[];
+  /** The holes that can still give points. Unlike `openHoles` without those a withdrawal took them off. */
+  holesLeft: number;
 }
 
 export interface MixedRoundPartLine {
@@ -232,7 +236,7 @@ function playPart(
 
   const holes: MixedRoundHoleLine[] = [];
   /** The holes each player has won, alone or on the team. */
-  const holesWon = zeroFor(round.players);
+  const wonByPlayer = zeroFor(round.players);
   for (let holeNumber = part.from; holeNumber <= part.to; holeNumber++) {
     const carriedPoints = carriedFrom(part, holes.at(-1));
     const hole = playHole(round, matches, holeNumber);
@@ -244,7 +248,7 @@ function playPart(
         matches[m].sides[side].map((p) => p.userId).filter((id) => round.sharesIn(id, holeNumber));
       if (contest.status === 'won') {
         for (const id of sharing(contest.side)) {
-          holesWon[id] += 1;
+          wonByPlayer[id] += 1;
           points[id] += ownPoints + (carriedPoints ?? 0);
         }
       } else if (contest.status === 'tied' && tieRuleOf(part) === 'half') {
@@ -274,17 +278,19 @@ function playPart(
       const sum = decided ? part.points : level && tieRuleOf(part) === 'half' ? part.points / 2 : 0;
       for (const { userId } of leaders.flatMap((side) => matches[m].sides[side])) {
         // A withdrawn player shares in a part they won a hole in, or played to the end.
-        if (holesWon[userId] > 0 || round.sharesIn(userId, part.to)) points[userId] += sum;
+        if (wonByPlayer[userId] > 0 || round.sharesIn(userId, part.to)) points[userId] += sum;
       }
     });
   }
 
   const line = {
     part,
-    matches: results.map(({ decided, openHoles }, m) => ({
+    matches: results.map(({ decided, openHoles, holesWon, holesLeft }, m) => ({
       sides: userIds(matches[m]),
       decided,
       openHoles,
+      holesWon,
+      holesLeft,
     })),
     points,
   };
@@ -346,16 +352,19 @@ function playHole(
 function partMatch(
   { sides }: Match,
   contests: readonly HoleContest[],
-): { decided: boolean; openHoles: number; leaders: number[] } {
-  const wins = sides.map(
+): Omit<MixedRoundPartMatch, 'sides'> & { leaders: number[] } {
+  const holesWon = sides.map(
     (_, side) => contests.filter((c) => c.status === 'won' && c.side === side).length,
   );
-  const openHoles = contests.filter((c) => c.status === 'open' || c.status === 'none').length;
-  const [most, nextMost] = [...wins].sort((a, b) => b - a);
+  const holesLeft = contests.filter((c) => c.status === 'open').length;
+  const openHoles = holesLeft + contests.filter((c) => c.status === 'none').length;
+  const [most, nextMost] = [...holesWon].sort((a, b) => b - a);
   return {
     decided: most - nextMost > openHoles,
     openHoles,
-    leaders: wins.flatMap((won, side) => (won === most ? [side] : [])),
+    holesWon,
+    holesLeft,
+    leaders: holesWon.flatMap((won, side) => (won === most ? [side] : [])),
   };
 }
 
