@@ -9,9 +9,11 @@ import type { AppCupManageView, AppCupSideAward } from '../../../../lib/cup/appC
 import { girReportsFor, slotReportsFor, type CupSideReportsResult } from '../../../../lib/cup/cupSideReports';
 import { registerGirCounts, registerSideAwardWinner } from '../data/cupManage';
 import type { ScreenProps } from '../navigation';
+import { fireForeground } from '../test/syncTriggersMock';
 import { CupSideAwards } from './CupSideAwards';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
+jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 jest.mock('../data/cupManage', () => ({
   fetchCupManage: jest.fn(async () => mockResults.shift() ?? mockLast),
   registerGirCounts: jest.fn(async () => ({ ok: true })),
@@ -128,7 +130,8 @@ describe('nærmest pinnen og lengste drive', () => {
   });
 
   it('«Ingen kvalifiserte» sendes som null', async () => {
-    answer({ ok: true, view: room([ctp()]) });
+    // Ved åpning, rett før lagringen og etter den.
+    answer({ ok: true, view: room([ctp()]) }, { ok: true, view: room([ctp()]) }, { ok: true, view: room([ctp({ noWinner: true })]) });
     await renderAwards();
 
     await fireEvent.press(screen.getByTestId('side-award-option-ctp-none'));
@@ -215,6 +218,87 @@ describe('GIR', () => {
     await fireEvent.press(screen.getByTestId('side-award-register-gir'));
 
     expect(screen.getByTestId('side-award-error-gir')).toHaveTextContent('Tallet må være mellom 0 og 4.');
+  });
+});
+
+// Siden ligger levende i lomma mens en annen arrangør registrerer. Serveren skriver
+// begge lagene, så et tall som ikke er rørt her, skal være det som står der nå.
+describe('en annen arrangør har registrert imens', () => {
+  const wake = () => act(async () => fireForeground());
+  const count = (team: 1 | 2) => screen.getByTestId(`gir-count-${team}-gir`).props.value as string;
+  const selected = (id: string) => screen.getByTestId(`side-award-option-ctp-${id}`).props.accessibilityState.selected as boolean;
+  const views = (...awards: AppCupSideAward[]) => answer(...awards.map((award) => ({ ok: true as const, view: room([award]) })));
+
+  it('GIR: et urørt lag følger serveren når appen våkner, og det nye tallet sendes', async () => {
+    views(gir({ team1Count: 4, team2Count: 5 }), gir({ team1Count: 4, team2Count: 7 }));
+    await renderAwards();
+    await wake();
+    await fireEvent.changeText(screen.getByTestId('gir-count-1-gir'), '5');
+    await fireEvent.press(screen.getByTestId('side-award-register-gir'));
+    expect(registerGirCounts).toHaveBeenCalledWith('cup-1', 'gir', 5, 7);
+  });
+
+  it('GIR: endret i det «Registrer» trykkes: det nye tallet vises, og ingenting lagres før neste trykk', async () => {
+    views(gir({ team1Count: 4, team2Count: 5 }), gir({ team1Count: 4, team2Count: 7 }));
+    await renderAwards();
+    await fireEvent.changeText(screen.getByTestId('gir-count-1-gir'), '5');
+    await fireEvent.press(screen.getByTestId('side-award-register-gir'));
+    expect(registerGirCounts).not.toHaveBeenCalled();
+    expect([count(1), count(2)]).toEqual(['5', '7']);
+    await fireEvent.press(screen.getByTestId('side-award-register-gir'));
+    expect(registerGirCounts).toHaveBeenCalledWith('cup-1', 'gir', 5, 7);
+  });
+
+  it('GIR: tallet du har skrevet, står når appen våkner', async () => {
+    views(gir({ team1Count: 4, team2Count: 5 }), gir({ team1Count: 6, team2Count: 7 }));
+    await renderAwards();
+    await fireEvent.changeText(screen.getByTestId('gir-count-1-gir'), '3');
+    await wake();
+    expect([count(1), count(2)]).toEqual(['3', '7']);
+  });
+
+  it('GIR: kvitteringen står etter lagring, og feltet følger serveren igjen', async () => {
+    views(gir({ team1Count: 4, team2Count: 5 }), gir({ team1Count: 4, team2Count: 5 }), gir({ team1Count: 6, team2Count: 5 }), gir({ team1Count: 8, team2Count: 5 }));
+    await renderAwards();
+    await fireEvent.changeText(screen.getByTestId('gir-count-1-gir'), '6');
+    await fireEvent.press(screen.getByTestId('side-award-register-gir'));
+    expect(screen.getByTestId('side-award-saved-gir')).toBeTruthy();
+    await wake();
+    expect(count(1)).toBe('8');
+  });
+
+  it('lagret, men hentingen etterpå feilet: det du valgte, står, ikke det gamle', async () => {
+    const before = { ok: true as const, view: room([ctp({ winnerUserId: 'ola' })]) };
+    answer(before, before, { ok: false, reason: 'offline' });
+    await renderAwards();
+    await fireEvent.press(screen.getByTestId('side-award-option-ctp-kari'));
+    await fireEvent.press(screen.getByTestId('side-award-register-ctp'));
+    expect(registerSideAwardWinner).toHaveBeenCalledWith('cup-1', 'ctp', 'kari');
+    expect([selected('ola'), selected('kari')]).toEqual([false, true]);
+  });
+
+  it('vinneren: den som er registrert nå, står valgt når appen våkner', async () => {
+    views(ctp({ winnerUserId: 'ola' }), ctp({ winnerUserId: 'kari' }));
+    await renderAwards();
+    await wake();
+    expect([selected('ola'), selected('kari')]).toEqual([false, true]);
+  });
+
+  it('vinneren: et urørt valg som er rettet av en annen, lagres ikke tilbake', async () => {
+    views(ctp({ winnerUserId: 'ola' }), ctp({ winnerUserId: 'kari' }));
+    await renderAwards();
+    await fireEvent.press(screen.getByTestId('side-award-register-ctp'));
+    expect(registerSideAwardWinner).not.toHaveBeenCalled();
+    expect(selected('kari')).toBe(true);
+  });
+
+  it('uten nett til å lese: feilen står, og ingenting lagres', async () => {
+    answer({ ok: true, view: room([ctp()]) }, { ok: false, reason: 'offline' });
+    await renderAwards();
+    await fireEvent.press(screen.getByTestId('side-award-option-ctp-ola'));
+    await fireEvent.press(screen.getByTestId('side-award-register-ctp'));
+    expect(registerSideAwardWinner).not.toHaveBeenCalled();
+    expect(screen.getByTestId('side-award-error-ctp')).toBeTruthy();
   });
 });
 
