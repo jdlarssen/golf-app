@@ -125,6 +125,44 @@ describe('DeleteAccountForm', () => {
     await waitFor(() => expect(deleteOwnAccount).toHaveBeenCalledTimes(1));
   });
 
+  // Next keeps this page on the screen until the next one is fetched.
+  it.each([
+    ['a link', () => fireEvent.click(screen.getByText('Avbryt'))],
+    ['the browser’s back', () => fireEvent.popState(window)],
+    ['the browser freezes the page', () => fireEvent(window, new Event('pagehide'))],
+  ])('%s while the strokes are sent, and the page still stands: nothing is deleted', async (_name, leave) => {
+    let answer: (left: number) => void = () => {};
+    unsentAfterDrainBrowser.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    deleteOwnAccount.mockResolvedValue({ ok: true });
+    renderForm();
+    render(
+      <a href="#neste" onClick={(event) => event.preventDefault()}>
+        <span>Avbryt</span>
+      </a>,
+    );
+    submit();
+    await waitFor(() => expect(unsentAfterDrainBrowser).toHaveBeenCalled());
+    leave();
+    await act(async () => answer(0));
+    expect(deleteOwnAccount).not.toHaveBeenCalled();
+    expect(screen.getByRole('button')).toBeEnabled();
+
+    submit();
+    await waitFor(() => expect(deleteOwnAccount).toHaveBeenCalledTimes(1));
+  });
+
+  it('without network: says so, and nothing is started', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    renderForm();
+    submit();
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Du er uten nett, og kontoen er ikke slettet. Koble til og prøv igjen.',
+    );
+    online.mockRestore();
+    expect(unsentAfterDrainBrowser).not.toHaveBeenCalled();
+    expect(deleteOwnAccount).not.toHaveBeenCalled();
+  });
+
   // Defensive: Next rejects the action promise on a server redirect (covered by
   // the throw case below), but a resolve without `ok` must not wipe either.
   it('action resolves without ok → never wipes, never navigates', async () => {
