@@ -60,7 +60,7 @@ export const TICKET_TEXT = {
   finishedNoResult: 'Runden er avsluttet.',
   notPlayer: 'Du står ikke oppført som spiller her.',
   submittedPending: 'Kortet er levert. Nå venter det på en makker.',
-  /** Ingen makker kan godkjenne kortet (`peersForApproval`), så ingen nevnes. */
+  /** Ingen makker kan godkjenne kortet (`someoneCanApproveCard`), så ingen nevnes. */
   submittedPendingNoPeer: 'Kortet er levert og venter på godkjenning.',
   /** #2688: i en ligaflight er det markøren som svarer, ikke en makker. */
   submittedPendingMarker: 'Kortet er levert. Nå venter det på markøren.',

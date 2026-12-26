@@ -177,6 +177,20 @@ export function peersForApproval(
 }
 
 /**
+ * True when a fellow player can approve this card. The game screens ask here and
+ * not `peersForApproval`: there `is_guest` is optional, and a screen that forgets
+ * it counts the guests in.
+ */
+export function someoneCanApproveCard(
+  players: (FlightPlayer & { is_guest: boolean })[],
+  gameMode: GameMode,
+  cardUserId: string,
+  submittedBy: string | null,
+): boolean {
+  return peersForApproval(players, gameMode, cardUserId, submittedBy).length > 0;
+}
+
+/**
  * True when someone other than the organiser can approve at least one of these
  * cards as a fellow player. «En medspiller må godkjenne» is only true then, on
  * the web and in the app. The organiser is left out: that line asks for someone

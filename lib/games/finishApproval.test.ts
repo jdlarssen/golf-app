@@ -61,6 +61,11 @@ describe('finishApproval', () => {
     });
   });
 
+  it('a simulator league: counts the cards that wait for a marker, without the own card', () => {
+    const players = [PER, 'kari', 'ola'].map((id) => player(id, { marker_user_id: 'm' }));
+    expect(state(players, [PER, 'kari', 'ola']).markerCards).toBe(2);
+  });
+
   it('a simulator league, only the own card: its own line says it', () => {
     const players = [player(PER, { marker_user_id: 'm' }), player('kari', { marker_user_id: 'm' })];
     expect(state(players, [PER])).toMatchObject({ ownCardRow: 'card_awaits_marker', markerCards: 0 });
