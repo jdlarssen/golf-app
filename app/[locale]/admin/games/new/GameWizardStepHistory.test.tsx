@@ -1015,6 +1015,57 @@ describe('GameWizard — a link with another round starts on that round', () => 
     open('round-1', 'course-1');
     await waitFor(() => expect(course()).toBe('course-2'));
   });
+
+  it('a look at another link, long enough for the suggested name, leaves the draft alone', async () => {
+    searchString = 'fra=round-1&step=3';
+    const first = open('round-1', 'course-1');
+    chooseCourse('course-2');
+    fireEvent(window, new Event('pagehide'));
+    first.unmount();
+
+    searchString = 'sist=round-1';
+    const look = open('sist:round-1', 'course-1');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+    fireEvent(window, new Event('pagehide'));
+    look.unmount();
+
+    searchString = 'fra=round-1&step=3';
+    open('round-1', 'course-1');
+    await waitFor(() => expect(course()).toBe('course-2'));
+  });
+
+  describe('a draft from before the source was stored', () => {
+    const storeOld = async (href: string) => {
+      const { saveWizardDraft, wizardDraftContext, wizardDraftStorageKey } = await import('./wizardStatePersistence');
+      saveWizardDraft(
+        wizardDraftStorageKey('user-1', '/admin/games/new'),
+        {
+          intent: 'kompis',
+          expectedPlayerCount: 4,
+          nameTouched: false,
+          values: { game_mode: 'stableford', team_size: 1, course_id: 'course-2', tee_box_id: 'tee-2' },
+        },
+        wizardDraftContext({ initialIntent: 'kompis', initialValues: { game_mode: 'stableford' } }),
+        Date.now(),
+        {
+          href,
+          summary: { step: 4, formatLabel: 'Stableford', courseName: 'Byneset Golfklubb', selectedCount: 0, expectedCount: 4, title: null, sourceScreen: false },
+        },
+      );
+    };
+
+    it.each([
+      ['its own link', 'fra=round-1&step=4', 'round-1', 'course-2'],
+      ['another round', 'fra=round-2', 'round-2', 'course-1'],
+      ['«Som sist» of the same round', 'sist=round-1', 'sist:round-1', 'course-1'],
+    ])('%s', async (_link, search, source, expected) => {
+      await storeOld('/admin/games/new?fra=round-1&step=4');
+      searchString = search;
+      open(source, 'course-1');
+      await act(async () => {});
+      expect(course()).toBe(expected);
+    });
+  });
 });
 
 // #2459: «Fortsett» åpner nøyaktig lenka som ble lagret, med kontekst-parametrene

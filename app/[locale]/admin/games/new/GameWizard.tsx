@@ -132,6 +132,7 @@ import {
   reconcileWizardDraft,
   saveWizardDraft,
   wizardDraftContext,
+  wizardDraftLink,
   wizardDraftFromState,
   wizardDraftStorageKey,
   withUrlCourse,
@@ -381,6 +382,7 @@ export function GameWizard(props: Props) {
     defaultGroupId: props.defaultGroupId,
     prefillSource: props.prefillSource,
   });
+  const draftLink = wizardDraftLink(searchParamsString);
   const [draft, setDraft] = useState<WizardDraft | null>(null);
   // #1383: reset skjer maks én gang per mount. `?step` er borte etter
   // replace-en, så steg-guarden under stopper uansett en ny runde — men
@@ -415,13 +417,14 @@ export function GameWizard(props: Props) {
   const [startedOver, setStartedOver] = useState(0);
   useEffect(
     () => () => {
-      hadDraft.current = storageKey && loadWizardDraft(storageKey, draftContext) ? draftContext : null;
+      const had = storageKey && loadWizardDraft(storageKey, draftContext, Date.now(), draftLink);
+      hadDraft.current = had ? draftContext : null;
     },
-    [storageKey, draftContext],
+    [storageKey, draftContext, draftLink],
   );
   useEffect(() => {
     if (resumingServerDraft) return;
-    const found = storageKey ? loadWizardDraft(storageKey, draftContext) : null;
+    const found = storageKey ? loadWizardDraft(storageKey, draftContext, Date.now(), draftLink) : null;
     if (found) {
       // setState i en effekt er poenget her: vi henter EKSTERN tilstand
       // (localStorage) som ikke kan leses under render. React-linteren
@@ -954,7 +957,14 @@ function WizardBody({
       sourceScreen: step === 4 && !showTeamsScreen && showsPlayerSource,
     },
   };
-  const draftJson = JSON.stringify({ draft: draftSnapshot, resume });
+  // The suggested name is not the organiser's change. It comes after the first render, so
+  // with it a look at one link would write over the draft from another.
+  const draftJson = JSON.stringify({
+    draft: state.nameTouched
+      ? draftSnapshot
+      : { ...draftSnapshot, values: { ...draftSnapshot.values, name: '' } },
+    resume,
+  });
   // #2459: bare et nytt oppsett lagres lokalt. Et serverutkast (edit-draft) og
   // de øvrige redigeringsflatene har raden i databasen som fasit.
   const persists = storageKey !== null && mode.kind === 'create';
