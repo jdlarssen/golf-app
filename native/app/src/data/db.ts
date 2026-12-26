@@ -18,6 +18,7 @@ import type {
   SyncQueueItem,
   TeeShotQueueItem,
 } from '../../../../lib/sync/db';
+import { forgetSeenFinals } from '../lib/seenFinals';
 
 export type { ConflictRecord, LocalScore, LocalTeeShot, SyncQueueItem, TeeShotQueueItem };
 
@@ -373,6 +374,8 @@ export async function wipeLocalData(): Promise<void> {
   });
   // Valg som ikke ble lagret, står bare i minnet. De skal heller ikke møte neste bruker.
   clearUnsavedChoices();
+  // Finalistene i en minicup (#3199) står i AsyncStorage, og er spillernes id-er.
+  await forgetSeenFinals();
 }
 
 // ---------------------------------------------------------------------------

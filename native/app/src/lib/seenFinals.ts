@@ -8,7 +8,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const keyFor = (gameId: string) => `torny:finals:${gameId}`;
+const KEY_PREFIX = 'torny:finals:';
+const keyFor = (gameId: string) => KEY_PREFIX + gameId;
 
 const memory = new Map<string, string | null>();
 const listeners = new Set<() => void>();
@@ -32,6 +33,17 @@ async function load(gameId: string): Promise<void> {
 export function rememberFinals(gameId: string, finals: string): void {
   remember(gameId, finals);
   AsyncStorage.setItem(keyFor(gameId), finals).catch(() => undefined);
+}
+
+/** Glemmer finalistene i alle runder, for neste bruker av telefonen. Kaster aldri. */
+export async function forgetSeenFinals(): Promise<void> {
+  memory.clear();
+  try {
+    const keys = (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(KEY_PREFIX));
+    if (keys.length > 0) await AsyncStorage.removeMany(keys);
+  } catch {
+    // Som ellers her: lagringen er best-effort.
+  }
 }
 
 /** `undefined` til telefonen er lest, `null` når den ikke har noen finalister for runden. */
