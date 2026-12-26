@@ -192,7 +192,7 @@ export function Profile({ navigation, route }: ScreenProps<'Profile'>) {
         trend={extras === undefined ? 'loading' : extras.trend}
         friendQr={friendQr}
       />
-      {loadFailed ? (
+      {loadFailed && !profile ? (
         <Text style={[ui.error, styles.note]} testID="profile-load-error">
           {PROFILE_TEXT.loadFailedNote}
         </Text>
