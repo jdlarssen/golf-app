@@ -215,6 +215,67 @@ describe('POST /api/cron/start-scheduled-games', () => {
     error.mockRestore();
   });
 
+  describe('en cuprunde som ikke startet, gir arrangøren ett varsel', () => {
+    /** Ett rundekort og to matcher på det. Matchene står først i svaret fra basen. */
+    const card = dueGame({ id: 'g-card', tournament_id: 'cup-1' });
+    const matches = ['g-single', 'g-best-ball'].map((id) =>
+      dueGame({ id, tournament_id: 'cup-1', source_game_id: 'g-card' }),
+    );
+    const blockedFor = (reasons: Record<string, string>) =>
+      startScheduledGameMock.mockImplementation(async (_client, id) =>
+        reasons[id]
+          ? ({ ok: false, reason: reasons[id] } as Awaited<ReturnType<typeof startScheduledGame>>)
+          : { ok: true, started: true },
+      );
+    const noticed = () => blockedNoticeMock.mock.calls.map(([o]) => [o.gameId, o.reason]);
+
+    beforeEach(() => {
+      vi.spyOn(console, 'log').mockImplementation(() => {});
+      dueReturnsMock.mockResolvedValue({ data: [...matches, card], error: null });
+    });
+
+    it('Nina spiller fra en tee uten kvinnerating: bare rundekortet varsles', async () => {
+      blockedFor({ 'g-card': 'tee_missing_rating', 'g-single': 'tee_missing_rating', 'g-best-ball': 'tee_missing_rating' });
+
+      const res = await POST(cronRequest());
+
+      expect(noticed()).toEqual([['g-card', 'tee_missing_rating']]);
+      // Svaret fra sveipen viser fortsatt alle tre.
+      await expect(res.json()).resolves.toMatchObject({
+        blocked: [{ id: 'g-single' }, { id: 'g-best-ball' }, { id: 'g-card' }],
+      });
+    });
+
+    it('en match med en egen grunn gir sitt eget varsel', async () => {
+      blockedFor({ 'g-card': 'tee_missing_rating', 'g-single': 'incomplete_sides', 'g-best-ball': 'tee_missing_rating' });
+
+      await POST(cronRequest());
+
+      expect(noticed()).toEqual([
+        ['g-single', 'incomplete_sides'],
+        ['g-card', 'tee_missing_rating'],
+      ]);
+    });
+
+    it('runden startet, men matchen gjorde det ikke: matchen varsles', async () => {
+      blockedFor({ 'g-single': 'tee_missing_rating' });
+
+      await POST(cronRequest());
+
+      expect(noticed()).toEqual([['g-single', 'tee_missing_rating']]);
+    });
+
+    it('en runde som kaster, stopper ikke varselet om en runde før den', async () => {
+      startScheduledGameMock
+        .mockResolvedValueOnce({ ok: false, reason: 'no_players' })
+        .mockRejectedValueOnce(new Error('boom'));
+
+      await expect(POST(cronRequest())).rejects.toThrow('boom');
+
+      expect(noticed()).toEqual([['g-single', 'no_players']]);
+    });
+  });
+
   it('kast midt i løkka varsler fortsatt spillene som rakk å starte (finally)', async () => {
     rosters.set('g1', [{ user_id: 'p1' }]);
     rosters.set('g2', [{ user_id: 'p2' }]);
