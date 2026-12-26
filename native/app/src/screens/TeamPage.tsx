@@ -272,7 +272,9 @@ function TeamView({
     team.game.started
       ? TEAM_PAGE_TEXT.started
       : team.kind === 'captain' && team.game.signupsClosed
-        ? ROUND_INVITE_TEXT.closed
+        ? team.game.inCup
+          ? ROUND_INVITE_TEXT.closedCup
+          : ROUND_INVITE_TEXT.closed
         : isClosedTeam(team)
           ? null
           : team.kind === 'member'

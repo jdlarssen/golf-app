@@ -28,6 +28,7 @@ type Shown =
 const OUTCOME_TEXT: Record<InvitationLinkOutcome, string> = {
   started: INVITATION_LINK_TEXT.started,
   no_game: INVITATION_LINK_TEXT.noGame,
+  cup_round: INVITATION_LINK_TEXT.cupRound,
   other_account: INVITATION_LINK_TEXT.otherAccount,
   not_found: INVITATION_LINK_TEXT.notFound,
 };

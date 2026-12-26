@@ -31,7 +31,7 @@ import { isUuid } from '@/lib/url/isUuid';
 //     403 { error: 'forbidden' }
 //     404 { error: 'not_found' }
 //     409 { error: 'not_pending' | 'request_not_found' | 'game_not_found'
-//                  | 'game_locked' | 'no_team_slot'
+//                  | 'game_locked' | 'no_team_slot' | 'cup_roster_locked'
 //                  | 'proposal_not_found' | 'course_not_found' | 'hole_count_locked'
 //                  | 'course_changed' | 'bad_payload' }
 //     500 { error: 'failed' }

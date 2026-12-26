@@ -42,6 +42,11 @@ describe('openInvitationLink', () => {
     expect(await link().openInvitationLink(INVITE)).toEqual({ ok: false, outcome: status });
   });
 
+  it('#3174: no_game på en cuprunde har sin egen grunn', async () => {
+    respondWith(200, { status: 'no_game', inCup: true });
+    expect(await link().openInvitationLink(INVITE)).toEqual({ ok: false, outcome: 'cup_round' });
+  });
+
   it('404 er et endelig svar', async () => {
     respondWith(404, { error: 'not_found' });
     expect(await link().openInvitationLink(INVITE)).toEqual({ ok: false, outcome: 'not_found' });

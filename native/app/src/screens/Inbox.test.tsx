@@ -501,6 +501,7 @@ describe('«Godta» og «Avslå»', () => {
 
   it.each([
     ['no_team_slot', 'Spillet har ingen ledige lag igjen.'],
+    ['cup_roster_locked', 'Runden hører til en cup, og spillerne settes der. Du kan bare avslå forespørselen.'],
     ['forbidden', 'Du har ikke tilgang til å svare på denne påmeldingen.'],
     ['failed', 'Fikk ikke lagret — prøv igjen.'],
     ['offline', 'Fikk ikke lagret — prøv igjen.'],
@@ -510,6 +511,7 @@ describe('«Godta» og «Avslå»', () => {
     await fireEvent.press(screen.getByTestId('inbox-approve'));
     expect(await screen.findByTestId('inbox-action-error')).toHaveTextContent(text);
     expect(screen.getByTestId('inbox-approve')).toBeTruthy();
+    expect(screen.getByTestId('inbox-reject')).toBeEnabled();
     expect(loadMock).toHaveBeenCalledTimes(1);
   });
 });
