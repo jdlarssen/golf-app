@@ -135,14 +135,27 @@ describe('hele cupen', () => {
     expect(screen.queryByTestId('cup-finish-match-matches')).toBeNull();
   });
 
-  it('#3174: «Avslutt kampen» på en runde sier hva som skjer med matchene', async () => {
+  it('#3174: «Avslutt runden» på en runde sier hva som skjer med matchene', async () => {
     const card = { ...levert, matchesOnIt: { playing: 3, neverStarted: ['Singel 4'] } };
-    answer({ ok: true, view: room({ activeMatches: [card] }) });
+    answer({ ok: true, view: room({ activeMatches: [card] }) }, { ok: true, view: room() });
     await renderFinish();
+    expect(screen.getByTestId('cup-finish-open-match-levert')).toHaveTextContent('Avslutt runden');
+    expect(screen.getByLabelText('Avslutt runden: Singel 1')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
     expect(screen.getByTestId('cup-finish-match-matches')).toHaveTextContent(
       'De 3 matchene på runden avsluttes samtidig. Denne matchen startet aldri og gir ingen poeng: Singel 4.',
       { exact: false },
+    );
+    expect(screen.getByTestId('cup-finish-match-submit')).toHaveTextContent('Avslutt runden');
+    await fireEvent.press(screen.getByTestId('cup-finish-match-submit'));
+    expect(screen.getByTestId('cup-finish-match-done')).toHaveTextContent('Runden er avsluttet.');
+    await screen.unmount();
+
+    answer({ ok: true, view: room({ activeMatches: [{ ...card, blocksFinish: true }] }) });
+    await renderFinish();
+    await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
+    expect(screen.getByTestId('cup-finish-match-missing')).toHaveTextContent(
+      'Noen har ikke levert scorekort i Singel 1. Du kan avslutte runden likevel. Slagene deres teller fortsatt.',
     );
   });
 
@@ -245,8 +258,10 @@ describe('én kamp', () => {
     );
     await renderFinish();
 
+    expect(screen.getByTestId('cup-finish-open-match-levert')).toHaveTextContent('Avslutt kampen');
     await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
     expect(screen.getByTestId('cup-finish-match-title')).toHaveTextContent('Avslutt Singel 1?');
+    expect(screen.getByTestId('cup-finish-match-submit')).toHaveTextContent('Avslutt kampen');
     expect(finishCupMatch).not.toHaveBeenCalled();
 
     await fireEvent.press(screen.getByTestId('cup-finish-match-submit'));

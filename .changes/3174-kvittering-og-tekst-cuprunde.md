@@ -2,4 +2,4 @@
 type: fix
 issue: 3174
 ---
-Arrangørsiden for en cuprunde sier det som gjelder akkurat den runden. Fjerner du en spiller, står kvitteringen på spillersiden også for administrator.
+Arrangørens side for en cuprunde lover ikke lenger en start eller endringer som ikke går. Når du har fjernet en spiller, står beskjeden på siden med spillerne, også for administrator.

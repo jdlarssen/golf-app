@@ -276,7 +276,7 @@ describe('OrganiserSection — laget i en bunt (#3174)', () => {
     expect(screen.queryByTestId(`organiser-team-${MATE}-1`)).toBeNull();
     expect(screen.queryByTestId('organiser-adjust-toggle')).toBeNull();
     expect(screen.queryByText(/Uten lag/)).toBeNull();
-    expect(screen.getByTestId('organiser-cup-roster')).toHaveTextContent('Dette er en cupkamp. Bytt spilleren på cupsiden før runden starter.');
+    expect(screen.getByTestId('organiser-cup-roster')).toHaveTextContent('Runden hører til en cup. Spillere bytter du der du styrer cupen, før runden starter.');
   });
 
   // Der ingenting starter, er et bytte av spiller heller ikke veien videre.

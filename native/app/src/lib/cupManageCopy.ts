@@ -2,6 +2,7 @@
 // ordlyden nettets (`cup.manage`, `cup.withdraw`, `cup.swap` i messages/no.json),
 // låst i `cupManageCopy.test.ts`. Det som er nytt i appen, står i `MANAGE_APP_TEXT`.
 import type {
+  AppCupFinishMatch,
   AppCupManageMatch,
   AppCupSideAward,
   AppCupSwapReserve,
@@ -16,6 +17,7 @@ import {
 } from '../../../../lib/cup/cupSideReports';
 import { undecidedNote, type UndecidedMatch, type UndecidedText } from '../../../../lib/cup/undecidedNote';
 import { MAX_PERSONAL_CUP_PLAYERS } from '../../../../lib/cup/limits';
+import { FINISH_DOOR_TEXT } from './finishDoor';
 import { formatMessage } from './kavalkadeCopy';
 import { CUP_TEXT, matchStatusLabel } from './cupCopy';
 import { reportedDistance } from './endGameCopy';
@@ -47,7 +49,7 @@ export const WITHDRAW_TEXT = {
   cancelButton: 'Avbryt',
   selfNote: 'Arrangøren ser trekket på cupsiden med en gang.',
   sharedRoundNote:
-    'Når den andre singelen i gruppa har startet, kan best ballen ikke spilles. Det gjelder også om du angrer trekket.',
+    'Når den andre singelen i gruppa har startet, kan ikke best ball-matchen spilles. Det hjelper ikke å angre trekket.',
   undoHeading: 'Angre trekket for {name}?',
   undoBody:
     'Kampene som ennå ikke har startet spilles som normalt igjen. Har tee-tiden passert, starter de i løpet av et minutt.',
@@ -153,8 +155,8 @@ export const FINISH_TEXT = {
   sideAwardsHint: 'Registrer alle sidepoeng før du kan avslutte cupen: {awards}',
   notSubmitted:
     'Noen kamper mangler leverte scorekort: {matches}. Du kan avslutte cupen likevel. Slagene til dem som ikke har levert, teller fortsatt.',
-  unstarted: 'Ikke startet ennå: {matches}. Avslutter du cupen nå, gir {count, plural, one {kampen} other {kampene}} ingen poeng.',
-  unstartedMany: '{count} kamper er ikke startet ennå. Avslutter du cupen nå, gir de ingen poeng.',
+  unstarted: 'Ikke startet ennå: {matches}. Avslutter du cupen nå, gir {count, plural, one {matchen} other {matchene}} ingen poeng.',
+  unstartedMany: '{count} matcher er ikke startet ennå. Avslutter du cupen nå, gir de ingen poeng.',
   anywayButton: 'Avslutt likevel',
   anywayPending: 'Avslutter …',
   failed:
@@ -260,6 +262,18 @@ export const FINISH_APP_TEXT = {
   boardOffline: 'Fikk ikke tak i tavla. Sjekk nettet og prøv igjen.',
   boardNotFound: 'Fant ikke kampen. Tavla åpner når kampen er ferdig.',
 } as const;
+
+/** The same words for a round with matches on it, as on the round's own page (#3174). */
+const FINISH_ROUND_TEXT = {
+  matchLink: FINISH_DOOR_TEXT.EndGame.button,
+  matchButton: FINISH_DOOR_TEXT.EndGame.button,
+  matchNotSubmitted:
+    'Noen har ikke levert scorekort i {match}. Du kan avslutte runden likevel. Slagene deres teller fortsatt.',
+  matchFinished: 'Runden er avsluttet.',
+} as const;
+
+export const finishTextOf = ({ matchesOnIt }: Pick<AppCupFinishMatch, 'matchesOnIt'>) =>
+  matchesOnIt ? FINISH_ROUND_TEXT : FINISH_APP_TEXT;
 
 const MATCH_FINISH_ERRORS: Record<string, string> = {
   not_found: 'Fant ikke kampen.',

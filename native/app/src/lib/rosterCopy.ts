@@ -358,7 +358,7 @@ export function describeRosterFailure(reason: RosterActionFailure): string {
     case 'game-finished':
       return 'Spillet er ferdig. Du kan ikke endre spillerne.';
     case 'cup-roster-locked':
-      return 'Dette er en cupkamp. Bytt spilleren på cupsiden før runden starter.';
+      return 'Runden hører til en cup. Spillere bytter du der du styrer cupen, før runden starter.';
     case 'roster-full':
       return 'Formatet har ikke plass til flere spillere.';
     case 'not-active':
