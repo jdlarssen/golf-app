@@ -55,8 +55,10 @@ vi.mock('@/lib/supabase/server', () => ({
 // the per-player modes below never touch it.
 let adminSupabaseMock: ReturnType<typeof buildSupabaseMock>;
 vi.mock('@/lib/supabase/admin', () => ({
-  getAdminClient: () => adminSupabaseMock,
+  getAdminClient: () => ({ ...adminSupabaseMock, rpc: rejectSharedCardRpc }),
 }));
+// `reject_shared_card` (0287) opens the whole team in one transaction.
+const rejectSharedCardRpc = vi.fn();
 // #2661: an ordinary game unless a test says so (lib/league/__mocks__).
 vi.mock('@/lib/league/leagueFlight');
 const markerReviewAccessMock = vi.fn();
@@ -596,7 +598,7 @@ describe('rejectScorecard', () => {
     // Texas scramble: the captain (lex-min) owns every shared row. Rejecting
     // one card used to clear only that row, so the captain's row stayed
     // submitted — the hole page kept the team card locked and RLS refused the
-    // correction. Now the whole active team reopens in one service-role UPDATE.
+    // correction. Now the whole active team reopens in one transaction.
     // The rejecter plays on the team here: their card reopens too (shared
     // card), but they are not notified about their own action.
     const CAPTAIN = 'a-captain';
@@ -618,11 +620,11 @@ describe('rejectScorecard', () => {
         ],
         error: null,
       }, // admin roster
-      {
-        data: [{ user_id: CAPTAIN }, { user_id: REJECTER }, { user_id: MATE }],
-        error: null,
-      }, // admin game_players.update → the whole team
     ]);
+    rejectSharedCardRpc.mockResolvedValue({
+      data: [{ user_id: CAPTAIN }, { user_id: REJECTER }, { user_id: MATE }],
+      error: null,
+    });
     (supabaseMock.auth.getUser as ReturnType<typeof vi.fn>).mockResolvedValue({
       data: { user: { id: REJECTER } },
     });
@@ -634,20 +636,17 @@ describe('rejectScorecard', () => {
     ).rejects.toBeInstanceOf(RedirectError);
     expect(lastRedirect()).toBe('/games/game-1/approve?status=rejected');
 
-    const admin = adminSupabaseMock.__fromCalls;
-    expect(
-      admin.some((c) => c.table === 'game_players' && c.method === 'update'),
-    ).toBe(true);
-    expect(admin).toContainEqual({
-      table: 'game_players',
-      method: 'in',
-      args: ['user_id', [CAPTAIN, REJECTER, MATE]],
-    });
-    expect(admin).toContainEqual({
-      table: 'game_players',
-      method: 'not',
-      args: ['submitted_at', 'is', null],
-    });
+    expect(rejectSharedCardRpc.mock.calls).toEqual([
+      [
+        'reject_shared_card',
+        {
+          p_game_id: 'game-1',
+          p_player_id: MATE,
+          p_user_ids: [CAPTAIN, REJECTER, MATE],
+          p_reason: 'Feil sum',
+        },
+      ],
+    ]);
     // The request-scoped (RLS) client writes nothing on the team path.
     expect(
       supabaseMock.__fromCalls.some((c) => c.method === 'update'),
@@ -704,8 +703,11 @@ describe('rejectScorecard', () => {
         ],
         error: null,
       }, // admin roster
-      { data: [{ user_id: 'a-captain' }, { user_id: 'u-mate' }], error: null }, // admin update
     ]);
+    rejectSharedCardRpc.mockResolvedValue({
+      data: [{ user_id: 'a-captain' }, { user_id: 'u-mate' }],
+      error: null,
+    });
     (supabaseMock.auth.getUser as ReturnType<typeof vi.fn>).mockResolvedValue({
       data: { user: { id: 'z-admin' } },
     });
@@ -714,10 +716,31 @@ describe('rejectScorecard', () => {
 
     await expect(rejectScorecard('game-1', makeFormData('u-mate'))).rejects.toBeInstanceOf(RedirectError);
     expect(lastRedirect()).toBe('/games/game-1/approve?status=rejected');
-    expect(adminSupabaseMock.__fromCalls).toContainEqual({
-      table: 'game_players',
-      method: 'in',
-      args: ['user_id', ['a-captain', 'u-mate']],
+    expect(rejectSharedCardRpc.mock.calls[0][1]).toMatchObject({
+      p_user_ids: ['a-captain', 'u-mate'],
     });
+  });
+
+  it('a team card in a round that ended meanwhile: the page says so, and nobody is told', async () => {
+    supabaseMock = buildSupabaseMock([
+      { data: { status: 'active', game_mode: 'texas_scramble' }, error: null }, // games (loadAndAuthorize)
+      { data: { is_admin: true }, error: null }, // users.is_admin
+    ]);
+    adminSupabaseMock = buildSupabaseMock([
+      { data: [{ user_id: 'u-mate', team_number: 1, withdrawn_at: null }], error: null }, // admin roster
+    ]);
+    rejectSharedCardRpc.mockResolvedValue({
+      data: null,
+      error: { code: 'P0001', message: 'game_not_active' },
+    });
+    (supabaseMock.auth.getUser as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: { user: { id: 'z-admin' } },
+    });
+
+    const { rejectScorecard } = await import('./actions');
+
+    await expect(rejectScorecard('game-1', makeFormData('u-mate'))).rejects.toBeInstanceOf(RedirectError);
+    expect(lastRedirect()).toBe('/games/game-1/approve?error=not_active');
+    expect(notifyMock).not.toHaveBeenCalled();
   });
 });

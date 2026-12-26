@@ -317,6 +317,52 @@ describe('Approve', () => {
     });
   });
 
+  describe('serveren sa nei, og kortet er ute av lista uten å være godkjent', () => {
+    const actions = require('../data/playerActions') as { approveScorecard: jest.Mock; rejectScorecard: jest.Mock };
+    const other = player({ userId: 'tredje', name: 'Tor Tredje', teamNumber: 3, submittedAt: '2026-09-17T12:10:00.000Z', submittedByUserId: 'tredje' });
+    const change = (game: Partial<BundleGame>, card: Partial<BundlePlayer>, extra: BundlePlayer[]) => {
+      const bundle = mockState.bundle as GameBundle;
+      mockState.bundle = {
+        ...bundle,
+        game: { ...bundle.game, ...game },
+        players: [...bundle.players.map((p) => (p.userId === 'ny-kaptein' ? { ...p, ...card } : p)), ...extra],
+      };
+    };
+    const answer = async (action: 'approve' | 'reject', reason: string) => {
+      const call = action === 'approve' ? actions.approveScorecard : actions.rejectScorecard;
+      call.mockResolvedValueOnce({ ok: false, reason });
+      await fireEvent.press(screen.getByTestId(`${action}-ny-kaptein`));
+      if (action === 'reject') await fireEvent.press(screen.getByTestId('reject-submit'));
+    };
+    const OPENED = 'Kortet til Nora Ny venter ikke på godkjenning lenger. Ingenting ble endret.';
+    const ENDED = 'Spillet er ikke aktivt lenger. Kortet til Nora Ny ble ikke endret.';
+
+    it.each([
+      ['approve', []],
+      ['reject', []],
+      ['approve', [other]],
+      ['reject', [other]],
+    ] as const)('%s: kortet er åpnet igjen av en annen (%#)', async (action, extra) => {
+      rigPending();
+      await renderApprove();
+      await screen.findByTestId('approve-ny-kaptein');
+      change({}, { submittedAt: null, submittedByUserId: null }, [...extra]);
+      await answer(action, 'no-rows');
+      expect(await screen.findByText(OPENED)).toBeTruthy();
+      expect(screen.queryByTestId('approve-ny-kaptein')).toBeNull();
+      expect(screen.queryByTestId('approve-tredje') !== null).toBe(extra.length > 0);
+    });
+
+    it('runden er avsluttet i mellomtiden', async () => {
+      rigPending();
+      await renderApprove();
+      await screen.findByTestId('approve-ny-kaptein');
+      change({ status: 'finished' }, {}, []);
+      await answer('approve', 'not-active');
+      expect(await screen.findByText(ENDED)).toBeTruthy();
+    });
+  });
+
   it('viser hullene en trukket kaptein førte på den nye kapteinens kort', async () => {
     rigPending();
     await renderApprove();

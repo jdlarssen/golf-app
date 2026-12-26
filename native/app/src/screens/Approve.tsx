@@ -54,6 +54,7 @@ import {
   alreadyApprovedLine,
   approvedLine,
   deliveredLine,
+  noLongerWaitingLine,
   notifiedLine,
   pendingHeading,
   positionLabel,
@@ -203,15 +204,26 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
     return grid.totals.played === 0 ? null : grid.totals.brutto;
   };
 
-  // Kortet som fikk nei, kan være godkjent av en annen. Da er det ute av lista, og linja sier hvorfor.
+  // Kortet som fikk nei, kan være ute av lista etter den nye hentingen. Da har det ingen
+  // plass til `error.text`, så linja øverst nevner kortet og sier hvordan det står.
   const refused = error ? findInRoster(roster, error.userId) : undefined;
-  const approvedMeanwhile = refused?.approved_at ? (
+  const stillWaiting =
+    state.kind === 'pending' && state.pending.some((entry) => entry.user_id === error?.userId);
+  const refusedText =
+    error == null || stillWaiting
+      ? null
+      : refused?.approved_at
+        ? alreadyApprovedLine(displayName(refused.player))
+        : refused
+          ? noLongerWaitingLine(displayName(refused.player), bundle.game.status !== 'active')
+          : error.text;
+  const refusedLine = refusedText ? (
     // Den tomme tavla har luft på sidene selv (`ui.scroll`).
     <Text
-      style={[ui.body, styles.approvedMeanwhile, state.kind === 'empty' && styles.flush]}
-      testID="approve-already-approved"
+      style={[ui.body, styles.refusedLine, state.kind === 'empty' && styles.flush]}
+      testID="approve-refused"
     >
-      {alreadyApprovedLine(displayName(refused.player))}
+      {refusedText}
     </Text>
   ) : null;
 
@@ -232,7 +244,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
     return (
       // #1954 D3: luften under står over systemlinja, som baren lenger ned.
       <ScrollView contentContainerStyle={[ui.scroll, { paddingBottom: 20 + insets.bottom }]} testID="approve-screen">
-        {approvedMeanwhile}
+        {refusedLine}
         <Text style={ui.body} testID="approve-empty">
           {APPROVE_TEXT.empty}
         </Text>
@@ -263,7 +275,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
             </Text>
             <Text style={[styles.intro, { color: colors.muted }]}>{APPROVE_TEXT.intro}</Text>
           </View>
-          {approvedMeanwhile}
+          {refusedLine}
           {teeShotNotice}
 
           <View style={styles.nameRow}>
@@ -446,7 +458,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
             </Text>
           ) : null}
         </View>
-        {approvedMeanwhile}
+        {refusedLine}
         {teeShotNotice}
 
         {approvedRows.length > 0 ? (
@@ -633,7 +645,7 @@ const styles = StyleSheet.create({
   headingBlock: { paddingTop: 4, paddingHorizontal: 20, paddingBottom: 14 },
   // #2580: arrangørens utslagslinjer, med skjermens 20 pt fra kanten.
   teeShotNotice: { paddingHorizontal: 20, paddingBottom: 14 },
-  approvedMeanwhile: { paddingHorizontal: 20, paddingBottom: 14 },
+  refusedLine: { paddingHorizontal: 20, paddingBottom: 14 },
   flush: { paddingHorizontal: 0 },
   heading: { ...fraunces(500, 26, 31.2, { multiline: true }) },
   intro: { ...INTRO_LINE, fontFamily: FONTS.sans, marginTop: INTRO_LINE.marginTop + 4 },
