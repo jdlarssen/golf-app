@@ -15,6 +15,7 @@ import {
   offeredTeamNumbers,
   type TeamPlayer,
   flightIsGroup,
+  namedFlightCount,
 } from './teamScope';
 import type { GameMode } from '@/lib/scoring/modes/types';
 
@@ -222,6 +223,24 @@ describe('flightIsGroup (#3199)', () => {
     ['solo_strokeplay', 1, 'cup-1', true, false],
   ])('%s, team of %i, cup %s, round card %s → %s', (game_mode, team_size, tournament_id, is_round_card, group) => {
     expect(flightIsGroup({ game_mode, mode_config: { team_size }, tournament_id, is_round_card })).toBe(group);
+  });
+});
+
+describe('namedFlightCount', () => {
+  const game = (game_mode: GameMode, team_size: number) => ({
+    game_mode,
+    mode_config: { team_size },
+    tournament_id: null,
+    is_round_card: false,
+  });
+
+  it.each<[string, GameMode, number, (number | null)[], number]>([
+    ['a match between two, where the flight is the side', 'singles_matchplay', 1, [1, 2], 0],
+    ['scramble, where the flight is the team', 'texas_scramble', 2, [1, 1, 2, 2], 0],
+    ['stroke play in three flights, one player not placed yet', 'solo_strokeplay', 1, [1, 1, 2, 3, null], 3],
+    ['stroke play in one flight', 'solo_strokeplay', 1, [1, 1], 1],
+  ])('%s', (_label, mode, teamSize, flights, count) => {
+    expect(namedFlightCount(game(mode, teamSize), flights)).toBe(count);
   });
 });
 

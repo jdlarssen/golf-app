@@ -136,6 +136,17 @@ export function flightIsGroup(
 }
 
 /**
+ * How many flights a line about the round names («12 spillere · 3 flighter»): the
+ * different numbers its players have, or 0 when the number is not a group on the course.
+ */
+export function namedFlightCount(
+  game: Parameters<typeof flightIsGroup>[0],
+  flightNumbers: readonly (number | null | undefined)[],
+): number {
+  return flightIsGroup(game) ? new Set(flightNumbers.filter((flight) => flight != null)).size : 0;
+}
+
+/**
  * Returnerer aktive spillere uten `team_number`. Brukes av start-vakta og
  * Lag-seksjonen for å vise hvem som mangler lag.
  */

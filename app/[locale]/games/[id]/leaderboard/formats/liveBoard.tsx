@@ -7,6 +7,7 @@ import { LiveBoard } from '../LiveBoard';
 import { FollowMemory } from '../../../../spectate/[token]/FollowMemory';
 import { buildFollowView, followSubtitle } from '@/lib/leaderboard/followPlayer';
 import { parseStartType } from '@/lib/games/startType';
+import { namedFlightCount } from '@/lib/games/teamScope';
 import {
   liveBoardStripAction,
   type LiveBoard as LiveBoardData,
@@ -111,11 +112,10 @@ export async function renderLiveBoard(opts: {
   ]);
 
   const onBoard = new Set(board.rows.map((r) => r.userId));
-  const flights = new Set(
-    players
-      .filter((p) => onBoard.has(p.user_id) && p.flight_number != null)
-      .map((p) => p.flight_number),
-  ).size;
+  const flights = namedFlightCount(
+    game,
+    players.filter((p) => onBoard.has(p.user_id)).map((p) => p.flight_number),
+  );
 
   const viewerUserId = opts.publicView ? '' : (opts.viewerUserId ?? '');
   const viewer = viewerUserId ? players.find((p) => p.user_id === viewerUserId) : undefined;

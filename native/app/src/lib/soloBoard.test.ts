@@ -34,6 +34,16 @@ describe('boardBand', () => {
     });
   });
 
+  it('a match between two names no flights: the number is the side', () => {
+    const band = boardBand(
+      homeBundle({
+        game: { gameMode: 'singles_matchplay', modeConfig: { kind: 'singles_matchplay', team_size: 1 } },
+        players: [homePlayer({ userId: 'a' }), homePlayer({ userId: 'b', flightNumber: 2 })],
+      }),
+    );
+    expect(band.subtitle).toBe('Matchplay · 2 spillere');
+  });
+
   it('leaves out one flight and a withdrawn player', () => {
     const band = boardBand(
       homeBundle({
