@@ -33,10 +33,6 @@ import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
  * pending game-invite.
  */
 
-function detailPathFor(isAdmin: boolean, gameId: string): string {
-  return isAdmin ? `/admin/games/${gameId}` : `/games/${gameId}/spillere`;
-}
-
 /**
  * Remove a player from a game's roster before it starts. Only draft/scheduled —
  * once a round is active, a player leaves via withdrawal (#386), not deletion,
@@ -71,7 +67,8 @@ export async function removePlayerFromGame(
   const locale = await getLocale();
   const supabase = await getServerClient();
   const ctx = await requireAdminOrCreator(supabase, gameId);
-  const detailPath = detailPathFor(ctx.isAdmin, gameId);
+  // The page the form is on, also for an admin: the receipt belongs there.
+  const detailPath = `/games/${gameId}/spillere`;
 
   const playerUserId = String(formData.get('user_id') ?? '').trim();
   if (!playerUserId) {
@@ -191,7 +188,7 @@ export async function cancelGameInvitation(
   const locale = await getLocale();
   const supabase = await getServerClient();
   const ctx = await requireAdminOrCreator(supabase, gameId);
-  const detailPath = detailPathFor(ctx.isAdmin, gameId);
+  const detailPath = `/games/${gameId}/spillere`;
 
   const invitationId = String(formData.get('invitation_id') ?? '').trim();
   if (!invitationId) {
