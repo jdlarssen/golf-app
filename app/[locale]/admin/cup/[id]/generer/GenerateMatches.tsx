@@ -15,6 +15,7 @@ import { SmartLink } from '@/components/ui/SmartLink';
 import { getCupSnapshot } from '@/lib/cup/getCupSnapshot';
 import { getRoleContext } from '@/lib/admin/auth';
 import { MAX_PERSONAL_CUP_MATCHES } from '@/lib/cup/limits';
+import { countCupMatches } from '@/lib/cup/generateMatchesCore';
 import { loadCupGenerateInput } from '@/lib/cup/loadCupGenerateInput';
 import type { WizardTeeBox } from '@/lib/cup/matchPlan';
 import { type WizardPlayer } from '@/lib/cup/getCupCandidatePlayers';
@@ -125,15 +126,14 @@ export async function GenerateMatches({
   // #2752: planen og de påmeldte leses av samme funksjon som appens rute.
   // planReady krever at planen finnes, har bane+tee, OG at de faktisk resolver
   // (arkivert/slettet tee → ufullstendig).
-  const {
-    participants,
-    planCourseName,
-    planTeeName,
-    selectedTee,
-    presetId,
-    customSessions,
-    strategy,
-  } = await loadCupGenerateInput(supabase, admin, tournamentId, unknownLabel);
+  const [
+    { participants, planCourseName, planTeeName, selectedTee, presetId, customSessions, strategy },
+    existingMatchCount,
+  ] = await Promise.all([
+    loadCupGenerateInput(supabase, admin, tournamentId, unknownLabel),
+    countCupMatches(tournamentId),
+  ]);
+  const otherMatchCount = existingMatchCount - roundMatchCount;
   const planReady = selectedTee !== undefined;
 
   let clubName: string | null = null;
@@ -202,12 +202,20 @@ export async function GenerateMatches({
           </Banner>
         </div>
       )}
+      {otherMatchCount > 0 && (
+        <div className="mb-4">
+          <Banner tone="info" testId="cup-has-matches">
+            {t('generate.hasMatches', { count: otherMatchCount })}
+          </Banner>
+        </div>
+      )}
       <GenerateMatchesWizard
         tournamentId={tournamentId}
         team1Name={tournament.team_1_name}
         team2Name={tournament.team_2_name}
         players={participants}
         matchCap={matchCap}
+        existingMatchCount={existingMatchCount}
         planCourseName={planCourseName}
         planTeeName={planTeeName}
         selectedTee={selectedTee}

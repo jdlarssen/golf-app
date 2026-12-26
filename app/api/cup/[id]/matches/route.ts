@@ -2,7 +2,6 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { cupActionFailure, jsonObject, requireCupManager } from '@/lib/cup/cupRouteGate';
 import { generateCupMatchesCore, revalidateCupGenerated } from '@/lib/cup/generateMatchesCore';
 import { parseCupBatchMatches } from '@/lib/cup/parseCupBatchMatches';
-import { getAdminClient } from '@/lib/supabase/admin';
 
 // Oppretter kampene fra appen (#2752), med samme kjerne og samme regler som nettets
 // `createCupMatchesFromPlan`. Kampene skrives med arrangørens egen klient, og en feil
@@ -34,22 +33,12 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
       return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
     }
 
-    // En generering legger til kamper. Kom kallet to ganger fordi svaret på det første
-    // gikk tapt, ville alle blitt laget på nytt. Admin-klienten: games-RLS lar bare den
-    // som laget kampen se den (#2214).
-    const { count, error: countError } = await getAdminClient()
-      .from('games')
-      .select('id', { head: true, count: 'exact' })
-      .eq('tournament_id', id)
-      .eq('is_round_card', false);
-    if (countError) throw countError;
-    if ((count ?? 0) !== expected) return cupActionFailure('matches_changed', 'insert_failed');
-
     const outcome = await generateCupMatchesCore(gate.caller, {
       tournamentId: id,
       userId: gate.userId,
       isAdmin: gate.isAdmin,
       matches,
+      expectedExisting: expected,
     });
     if ('error' in outcome) return cupActionFailure(outcome.error, 'insert_failed');
 

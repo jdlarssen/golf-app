@@ -27,16 +27,42 @@ function isNonNegativeInteger(n: unknown): n is number {
 }
 
 /**
+ * How many matches the cup has, without the scorecards of a built round. The admin
+ * client: games-RLS shows a match only to the one who made it (#2214). Throws when
+ * the count did not come, so it never reads as an empty cup.
+ */
+export async function countCupMatches(tournamentId: string): Promise<number> {
+  const { count, error } = await getAdminClient()
+    .from('games')
+    .select('id', { head: true, count: 'exact' })
+    .eq('tournament_id', tournamentId)
+    .eq('is_round_card', false);
+  if (error) throw error;
+  if (count === null) throw new Error('countCupMatches: no count');
+  return count;
+}
+
+/**
  * Selve genereringen, under veiviserens regler (#2752): tak-vakter, lesingen av den
  * lagrede planen og skrivingen. Nettets `createCupMatchesFromPlan` og appens rute
  * `POST /api/cup/{id}/matches` kaller denne etter sin egen gate. `caller` er
  * arrangørens egen klient, se kommentaren ved skrivingen.
+ *
+ * `expectedExisting` is how many matches the organiser's screen showed. The new ones
+ * come on top, so with another number in the cup nothing is written: a co-organiser
+ * or a lost answer got there first.
  */
 export async function generateCupMatchesCore(
   caller: SupabaseClient<Database>,
-  input: { tournamentId: string; userId: string; isAdmin: boolean; matches: CupBatchMatch[] },
+  input: {
+    tournamentId: string;
+    userId: string;
+    isAdmin: boolean;
+    matches: CupBatchMatch[];
+    expectedExisting: number;
+  },
 ): Promise<{ ok: true; groupId: string | null } | CupBatchError> {
-  const { tournamentId, userId, isAdmin, matches } = input;
+  const { tournamentId, userId, isAdmin, matches, expectedExisting } = input;
 
   if (!matches || matches.length === 0) return { error: 'no_matches' };
 
@@ -49,6 +75,13 @@ export async function generateCupMatchesCore(
     if (!isNonNegativeInteger(team1) || !isNonNegativeInteger(team2)) {
       return { error: 'invalid_team_strokes_override' };
     }
+  }
+
+  try {
+    if ((await countCupMatches(tournamentId)) !== expectedExisting) return { error: 'matches_changed' };
+  } catch (err) {
+    console.error('[cup] generateMatches count failed', { tournamentId, err });
+    return { error: 'insert_failed' };
   }
 
   // The wizard can be drawn from an older list than the cup has now.

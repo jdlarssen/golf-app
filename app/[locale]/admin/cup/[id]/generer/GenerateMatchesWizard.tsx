@@ -61,6 +61,8 @@ type WizardProps = {
   // #526: maks antall matcher for personlig cup (ikke-admin). undefined =
   // uncapped (admin/klubb-cup).
   matchCap?: number;
+  /** How many matches the cup had when the page was drawn. The server makes none if it has changed. */
+  existingMatchCount: number;
   // #1472: bane/tee/format kommer fra den lagrede planen (Oppsett-rommet),
   // ikke lenger wizard-steg. Navn til recap-visning; `selectedTee` bærer
   // rating-settet greensomens regnehjelp (D10) trenger.
@@ -484,6 +486,7 @@ function Step2Confirm({
   planCourseName,
   planTeeName,
   tournamentId,
+  existingMatchCount,
   onError,
   t,
 }: {
@@ -491,6 +494,7 @@ function Step2Confirm({
   planCourseName: string;
   planTeeName: string;
   tournamentId: string;
+  existingMatchCount: number;
   onError: (msg: string) => void;
   t: ReturnType<typeof useTranslations<'cup'>>;
 }) {
@@ -510,11 +514,16 @@ function Step2Confirm({
     startTransition(async () => {
       // Ved suksess redirecter actionen (kaster NEXT_REDIRECT som propagerer og
       // navigerer bort) — ingen draft-rydding lenger (#1472: ingen localStorage).
-      const result = await createCupMatchesFromPlan({ tournamentId, matches });
+      const result = await createCupMatchesFromPlan({
+        tournamentId,
+        matches,
+        expectedExisting: existingMatchCount,
+      });
       if (result?.error) {
         const errorMap: Record<string, string> = {
           not_draft: t('generate.errors.not_draft'),
           not_members: t('generate.errors.not_members'),
+          matches_changed: t('generate.errors.matches_changed'),
           missing_plan: t('generate.errors.missing_plan'),
           plan_tee: t('generate.errors.plan_tee'),
           no_matches: t('generate.errors.no_matches'),
@@ -899,6 +908,7 @@ function WizardSteps({
   team2Name,
   players,
   matchCap,
+  existingMatchCount,
   planCourseName,
   planTeeName,
   selectedTee,
@@ -1135,6 +1145,7 @@ function WizardSteps({
               planCourseName={planCourseName}
               planTeeName={planTeeName}
               tournamentId={tournamentId}
+              existingMatchCount={existingMatchCount}
               t={t}
               onError={onError}
             />
