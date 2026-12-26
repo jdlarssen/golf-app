@@ -97,7 +97,7 @@ Typed clients (#672) make wrong column names a compile error — treat a red squ
   - A peer may only touch approval columns on another player's row. Since 0191 the peer allowlist
     is `approved_at`, `approved_by_user_id`, `rejection_reason`, `submitted_at`, `submitted_by_user_id`.
   - A peer may not approve a card they delivered themselves (0191, #2200): someone else in the
-    flight, or the organiser, approves it. Clearing an approval stays allowed. The rule reads the
+    flight, or the organiser, approves it. The rule reads the
     end state, so approving first and delivering after, or writing the deliverer in as approver,
     is refused too.
   - No signed-in player (a peer, or the card's owner on their own row) may leave an approval
@@ -111,6 +111,9 @@ Typed clients (#672) make wrong column names a compile error — treat a red squ
 - `approved_by_user_id` is owned by trigger `game_players_set_approved_by` (BEFORE INSERT OR
   UPDATE, 0191): the signed-in caller who approves is recorded as the approver, the value stays
   while the approval does, and it clears with `approved_at`. The service role keeps what it wrote.
+- `guard_game_players_approved_card` (BEFORE UPDATE, 0287): on an approved card, only the round's
+  creator, a global admin and the service role change `submitted_at`, `approved_at` or
+  `rejection_reason`. A card that waits is still sent back by a peer.
 - `guard_game_players_insert` (BEFORE INSERT, 0191): a signed-in non-admin cannot insert a row
   that is already approved.
   - The game **creator** is explicitly exempted so roster editing still works.
