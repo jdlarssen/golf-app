@@ -4,6 +4,10 @@
 //
 // Er ingen slag ført i finalene ennå, er byttet ikke noe å si fra om. Er en
 // semifinale åpen igjen, venter varselet til begge finalene er kjent.
+//
+// Bare skjermen øverst sier fra og lagrer. Skjermene leser slagene hver for seg, og to
+// som var uenige et øyeblikk, lagret over hverandre til React Native kastet.
+import { useIsFocused } from '@react-navigation/native';
 import { useEffect, useMemo } from 'react';
 import { StyleSheet, Text, View, type TextStyle } from 'react-native';
 import type { LocalScore } from '../data/db';
@@ -35,9 +39,10 @@ function Notice({ bundle, scores, textCap }: Props) {
   const { colors, hole } = useTheme();
   const gameId = bundle.game.id;
   const seen = useSeenFinals(gameId);
+  const focused = useIsFocused();
   const finals = useMemo(() => finalsOf(bundle, scores), [bundle, scores]);
   const now = finals?.ids.join(',');
-  const changed = now !== undefined && seen !== undefined && seen !== now;
+  const changed = focused && now !== undefined && seen !== undefined && seen !== now;
   const tell = changed && seen !== null && finals?.started === true;
 
   useEffect(() => {
