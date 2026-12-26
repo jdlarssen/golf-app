@@ -45,7 +45,7 @@ import { CreatorRosterClient } from './CreatorRosterClient';
 import type { PlayerForHole } from '@/lib/games/getGameWithPlayers';
 import type { AppLocale } from '@/i18n/routing';
 import { localizeGameName } from '@/lib/games/autoGameName';
-import { inBundle, playersOutsideMatches, withRoundDeliveries } from '@/lib/games/roundBundle';
+import { bundleLock, inBundle, playersOutsideMatches, withRoundDeliveries } from '@/lib/games/roundBundle';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 type Params = Promise<{ id: string }>;
@@ -268,7 +268,8 @@ export default async function CreatorSpillerePage({
   const status = game.status;
   // #2289: the organiser's way to the Startlista, where they split the players
   // into flights. Same guard as the page itself and the game page's row.
-  const showStartlistaLink = hasStartlista(
+  // Not for a scorecard or a match on a cup round: their flights are set in the cup.
+  const showStartlistaLink = bundleLock(game) === null && hasStartlista(
     status,
     game.game_mode,
     expectedTeamSize(game.mode_config),

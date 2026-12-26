@@ -235,7 +235,8 @@ describe('fetchStartBlock', () => {
     expect(await subject().fetchStartBlock(bundle)).toBeUndefined();
   });
 
-  it('en cup-kamp avgjort ved trekk blir ikke spilt', async () => {
+  // At kampen ikke blir spilt, vet `startStateOf` fra bundelen (#3174).
+  it('en cup-kamp avgjort ved trekk mangler ingenting i oppsettet', async () => {
     mocks().supabase.rpc.mockResolvedValue({ data: [], error: null });
     const bundle = scheduled({
       game: {
@@ -249,7 +250,7 @@ describe('fetchStartBlock', () => {
       ],
     });
 
-    expect(await subject().fetchStartBlock(bundle)).toBe('will_not_play');
+    expect(await subject().fetchStartBlock(bundle)).toBeNull();
   });
 
   it('et rundekort der én har trukket seg, starter for de andre (#3174)', async () => {
@@ -271,7 +272,7 @@ describe('fetchStartBlock', () => {
     expect(await subject().fetchStartBlock(bundle)).toBeNull();
   });
 
-  it('en fourball der arrangøren ikke har valgt om makkeren spiller alene, venter på oppsettet', async () => {
+  it('en fourball der arrangøren ikke har valgt om makkeren spiller alene, mangler ingenting i oppsettet', async () => {
     mocks().supabase.rpc.mockResolvedValue({ data: [], error: null });
     const bundle = scheduled({
       game: {
@@ -287,6 +288,6 @@ describe('fetchStartBlock', () => {
       ],
     });
 
-    expect(await subject().fetchStartBlock(bundle)).toBe('structural');
+    expect(await subject().fetchStartBlock(bundle)).toBeNull();
   });
 });

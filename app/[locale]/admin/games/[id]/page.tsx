@@ -1328,8 +1328,9 @@ async function buildSections({
             gameId={gameId}
             game={game}
             startsByItself={teeOffLabel != null && !startBlock}
-            blockReason={startBlock?.reason}
-            leftBehind={game.source_game_id !== null && doors.start}
+            blockReason={doors.closed ?? startBlock?.reason}
+            leftBehind={game.source_game_id !== null && doors.start && !doors.roundPlanned}
+            roundDecided={doors.start && doors.roundPlanned}
             hasMatches={bundled}
             errorCode={errorCode}
             canSetTime={doors.time}
