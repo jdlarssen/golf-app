@@ -25,6 +25,8 @@ export type CupWaitingRoomWithdrawalInput = {
   }[];
   /** The cup's `tournaments` row, or `null` when the lookup found nothing. */
   cup: { status: string; team_1_name: string; team_2_name: string } | null;
+  /** The status of the round the match reads: a finished one leaves no choice (#3174). */
+  roundStatus?: string | null;
   /** Display name for a player, fallback included. */
   nameOf: (userId: string) => string;
   /** Called only when the winning side's team name is missing or blank. */
@@ -60,6 +62,7 @@ export function cupWaitingRoomWithdrawalState({
   modeConfig,
   players,
   cup,
+  roundStatus,
   nameOf,
   teamFallback,
 }: CupWaitingRoomWithdrawalInput): CupWaitingRoomWithdrawalState {
@@ -96,6 +99,7 @@ export function cupWaitingRoomWithdrawalState({
     cupRuleInput &&
     cupWithdrawalDecision &&
     cup?.status === 'active' &&
+    roundStatus !== 'finished' &&
     isPlayOnChoicePending(cupRuleInput, modeConfig)
       ? remainingPartnerName(
           {
