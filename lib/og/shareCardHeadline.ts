@@ -13,8 +13,7 @@ export type HeadlineSpec =
   | { kind: 'shared'; names: string[]; result: ShareCardScore }
   /** A shared win with too many names for the headline: «Delt seier med …». */
   | { kind: 'sharedMany'; result: ShareCardScore }
-  /** `margin` is `null` when a tie rule found the winner (#3199): the headline names no margin. */
-  | { kind: 'matchWon'; names: string[]; margin: string | null }
+  | { kind: 'matchWon'; names: string[]; margin: string }
   /** #3199: «Selma vant minicupen». */
   | { kind: 'cupWon'; name: string }
   | { kind: 'tied' }
@@ -49,9 +48,10 @@ export function headlineSpec(
   if (isUnplacedLeagueCard(model, opts.leagueFlight ?? false)) return { kind: 'approved' };
 
   if (model.cupPlaces) {
-    const winner = model.cupPlaces.find((place) => place.rank === 1);
-    if (!winner) return { kind: 'finished' };
-    return { kind: 'cupWon', name: headlineNames(winner.memberNames)[0] };
+    const winner = model.cupPlaces.findIndex((place) => place.rank === 1);
+    if (winner < 0) return { kind: 'finished' };
+    // All four stand in the rows below, so the name must tell the winner from each of them.
+    return { kind: 'cupWon', name: headlineNames(model.cupPlaces.map((place) => place.name))[winner] };
   }
 
   if (model.band === 'matchplay') {
@@ -60,12 +60,10 @@ export function headlineSpec(
     switch (match.headline.kind) {
       case 'winner': {
         const winner = match.sides.find((s) => s.won);
-        if (!winner) return { kind: 'finished' };
-        return {
-          kind: 'matchWon',
-          names: headlineNames(winner.memberNames),
-          margin: match.headline.margin,
-        };
+        const { margin } = match.headline;
+        // Only a minicup's final is won without a margin, and it returned above.
+        if (!winner || margin === null) return { kind: 'finished' };
+        return { kind: 'matchWon', names: headlineNames(winner.memberNames), margin };
       }
       case 'tied':
         return { kind: 'tied' };

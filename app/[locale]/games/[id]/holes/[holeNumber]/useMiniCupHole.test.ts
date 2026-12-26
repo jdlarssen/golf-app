@@ -68,11 +68,13 @@ describe('useMiniCupHole', () => {
   });
 
   it('says so when the setup is unknown, and stays out of other formats', () => {
-    expect(hole({ setup: 'unknown' }, 3)?.line).toEqual({
-      title: 'Nettsiden kjenner ikke dette oppsettet ennå',
+    const title = 'Nettsiden kjenner ikke dette oppsettet ennå';
+    expect(hole({ setup: 'unknown', canEnterStrokes: true }, 3)?.line).toEqual({
+      title,
       sub: 'Du kan fortsatt føre slag.',
       side: null,
     });
+    expect(hole({ setup: 'unknown', canEnterStrokes: false }, 3)?.line).toEqual({ title, sub: null, side: null });
     expect(hole(null, 3)).toBeNull();
   });
 });
