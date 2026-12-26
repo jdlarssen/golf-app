@@ -92,8 +92,8 @@ export function isBlockingItem(
  * - Quarantined (#668): never drains.
  * - Refused as its last attempt (`isLockedCardError`: the RPC's all-NULL row
  *   or an RLS refusal): the server said no, and waiting changes nothing. The
- *   phone may have lost the right to write for a mate (withdrawn, or the mate
- *   moved to another flight). Holding the lock back for it would hold it back
+ *   phone may have lost the right to write for a mate (the mate moved to
+ *   another flight). Holding the lock back for it would hold it back
  *   for good. Once the card is locked, the drain settles it as a confirmed lock
  *   (#2211), and the banner explains it.
  *
@@ -108,9 +108,10 @@ export function canStillReachServer(item: QueueItemBase): boolean {
 /**
  * K11-2 (#3042): true when the item must hold back an action that locks every
  * card in `gameIds` — finishing the round, the cup or a cup match, and
- * «Trekk meg»: withdrawing takes the device's right to write for its mates
- * (`can_score_for` needs the writer active), so every stroke this phone typed
- * for the game must be out first, not only its own.
+ * «Trekk meg». Withdrawing locks the player's own card, so their own strokes
+ * must be out first. Strokes for the mates still go through afterwards
+ * (`can_enter_strokes_for`, 0286), but the button waits for the whole game: the
+ * player then leaves the round with nothing unsent.
  */
 export function isBlockingLock(
   item: QueueItemBase,

@@ -17,6 +17,8 @@
  * Erstatter den null-only-grenen i 0088 (coscore_flightless_small_games):
  * RLS-hjelperne `can_score_for` og `same_flight_or_solo` oppdateres i
  * migrasjon 0095 til å tillate på tvers av sider/lag ved ≤4 aktive ELLER wolf.
+ * Slagene har siden 0286 sin egen hjelper, `can_enter_strokes_for`: samme
+ * gruppe, men den som fører, kan ha trukket seg.
  */
 
 import { isSoloFormat, type GameMode } from '@/lib/scoring/modes/types';
@@ -314,8 +316,8 @@ export function pendingApprovalsFor<
  * always one group.
  *
  * In the team formats and matchplay the flight is the team or the side. The
- * validators set it, and the RLS helper `can_score_for` grants writes within
- * the flight, so a team player moved to another flight could score for the
+ * validators set it, and the RLS helper `can_enter_strokes_for` grants strokes
+ * within the flight, so a team player moved to another flight could score for the
  * wrong team. This is the one rule every surface reads: the admin page, the
  * waiting-room picker, the organiser actions on the web, `joinFlight` and the
  * app.

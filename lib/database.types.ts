@@ -3274,6 +3274,10 @@ export type Database = {
         Args: { p_game_id: string; p_player: string }
         Returns: boolean
       }
+      can_enter_strokes_for: {
+        Args: { p_game_id: string; p_other_user: string }
+        Returns: boolean
+      }
       can_manage_tournament: {
         Args: { p_tournament_id: string }
         Returns: boolean

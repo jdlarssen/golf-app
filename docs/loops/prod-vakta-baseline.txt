@@ -273,3 +273,12 @@ authenticated_security_definer_function_executable_public_can_see_proposed_tee_p
 #     (can_edit_course_directly) - ingen vilkårlig parameter styrer hvem sitt
 #     forslag som lagres. anon revoked, kun authenticated.
 authenticated_security_definer_function_executable_public_propose_course_change_p_course_id uuid, p_payload jsonb
+#
+# 0286 - can_enter_strokes_for: RLS-helper for de to flight-policyene på scores
+#     ("scores insert by flight", "scores update by flight"). Samme grupperegel
+#     som can_score_for, men den som fører, kan ha trukket seg fra runden.
+#     Svarer bare true/false om kalleren selv (auth.uid()) er med i gruppa -
+#     aldri en vilkårlig parameter alene. search_path låst, anon og public
+#     revoked, kun authenticated: policyene gjelder bare authenticated, så
+#     ingen annen rolle når funksjonen.
+authenticated_security_definer_function_executable_public_can_enter_strokes_for_p_game_id uuid, p_other_user uuid

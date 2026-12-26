@@ -848,6 +848,9 @@ describe('HoleClient — score rail (#2251)', () => {
     expect(writeScoreMock).not.toHaveBeenCalled();
   });
 
+  // The others' rows stay open on purpose: whoever keeps score for the group may
+  // go on after withdrawing, and the server takes the strokes
+  // (`can_enter_strokes_for`, 0286). Only my own card is locked.
   it('when I have withdrawn, the rail starts on the first empty seat that is not mine', () => {
     cardsFrom({ rows: empty() });
     render(<HoleClient {...baseProps({ withdrawn: true })} />);

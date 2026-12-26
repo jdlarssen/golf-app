@@ -6,7 +6,7 @@
 // i runden, merkes det ikke her.
 //
 // Å taste for en makker er lov (`enteredBy` = meg): flighten fører for
-// hverandre på banen, og `can_score_for` (0095/0106) er porten som avgjør om
+// hverandre på banen, og `can_enter_strokes_for` (0286) er porten som avgjør om
 // skrivingen står seg på serveren.
 //
 // N4 (#1828): i lag-formatene som slår ÉN ball — scramble-familien og
