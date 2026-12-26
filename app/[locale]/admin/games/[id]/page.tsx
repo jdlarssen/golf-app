@@ -338,7 +338,16 @@ export default async function GameDetailPage({
 
   // #3174: a match on a round that is being played is followed and finished there.
   const round = game.status === 'active' ? await openRoundOf(supabase, game) : null;
-  if (round) redirect({ href: `/admin/games/${round}${errorCode ? `?error=${encodeURIComponent(errorCode)}` : ''}`, locale: await getLocale() });
+  if (round) {
+    // The receipt or the refusal follows. That the match is locked is not said
+    // on the round, where it can be changed.
+    const receipt = new URLSearchParams();
+    for (const key of ['status', 'team', 'count', 'missing', 'error', 'mode', 'pending'] as const) {
+      const value = first(sp[key]);
+      if (value && value !== 'derived_match_locked') receipt.set(key, value);
+    }
+    redirect({ href: `/admin/games/${round}${receipt.size > 0 ? `?${receipt}` : ''}`, locale: await getLocale() });
+  }
 
   // #2204: the start card already gives the reason a scheduled round would not
   // start; a refused «Start runden nå» with the same reason would say it twice.
@@ -1320,6 +1329,9 @@ async function buildSections({
             gameId={gameId}
             game={game}
             startsByItself={teeOffLabel != null && !startBlock}
+            blockReason={startBlock?.reason}
+            leftBehind={game.source_game_id !== null && doors.start}
+            hasMatches={bundled}
             errorCode={errorCode}
             canSetTime={doors.time}
           />

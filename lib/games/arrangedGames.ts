@@ -235,8 +235,7 @@ export type ArrangedRoundKind = 'live' | 'upcoming' | 'draft';
 /**
  * Where a row leads. An admin goes to the Sekretariat (a live round there is
  * the organiser's desk, #2268, and a draft opens the wizard's «Klar?» step);
- * an organiser goes to the game's own pages. `detailPathFor` in
- * `app/[locale]/games/[id]/spillere/actions.ts` carries the same role rule.
+ * an organiser goes to the game's own pages.
  */
 export function arrangedRoundHref(
   kind: ArrangedRoundKind,
