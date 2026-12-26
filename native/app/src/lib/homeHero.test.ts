@@ -5,6 +5,7 @@
 // (`computeLiveBoard` + `viewerStanding`). Testene låser at heltekortet faktisk
 // spør dem, med tall som kan regnes for hånd: par 4 på alle hull og
 // banehandicap 0, så 4 slag gir 2 poeng, 3 slag gir 3 og 5 slag gir 1.
+import { cupBundle, cupScores, SEMIFINALS, UNKNOWN_SETUP } from '../test/miniCupFixtures';
 import {
   holeScores,
   homeBundle,
@@ -304,6 +305,46 @@ describe('buildHeroModel', () => {
 // #2712, #2850 (eieren 12.11): en ligaflight har ingen plass på Hjem, alene
 // eller med andre. Etiketten «Venter på markøren» er en egen sjekk: den gjelder
 // bare flighten med én spiller.
+describe('buildHeroModel — minicup (#3199)', () => {
+  const FINAL = { ...SEMIFINALS, tuva: [2, 11] };
+  const model = (scores: ReturnType<typeof cupScores>, game = {}) =>
+    buildHeroModel({ bundle: cupBundle({ game }), scores, userId: 'selma' });
+
+  it('matchen på hullet jeg skal til, og hvordan den står', () => {
+    expect(model(cupScores({ through: 13, lost: FINAL }))).toMatchObject({
+      nextHole: 14,
+      standing: null,
+      match: { title: 'Finale mot Tuva', sub: '1 opp etter hull 13' },
+    });
+  });
+
+  it('når alle hull er ført, står utfallet av finalen', () => {
+    const done = model(cupScores({ through: 18, lost: FINAL }));
+    expect(done.action).toEqual({ kind: 'submit' });
+    expect(done.match?.title).toBe('Du vant finalen');
+  });
+
+  it('et oppsett appen ikke kjenner, sies rett ut, og knappen fører videre til hullet', () => {
+    expect(model(cupScores({ through: 4 }), { modeConfig: UNKNOWN_SETUP })).toMatchObject({
+      match: { title: 'Appen kjenner ikke dette oppsettet ennå', sub: 'Du kan fortsatt føre slag.' },
+      action: { kind: 'hole', holeNumber: 5 },
+    });
+  });
+
+  it('et ukjent oppsett sier ikke at slag kan føres når kortet er levert', () => {
+    const bundle = cupBundle({ game: { modeConfig: UNKNOWN_SETUP } });
+    const players = bundle.players.map((p) => ({ ...p, submittedAt: '2026-12-26T12:00:00.000Z' }));
+    expect(
+      buildHeroModel({ bundle: { ...bundle, players }, scores: cupScores({ through: 18 }), userId: 'selma' }).match,
+    ).toEqual({ title: 'Appen kjenner ikke dette oppsettet ennå', sub: null, side: null });
+  });
+
+  it('andre formater har ingen match', () => {
+    const bundle = homeBundle({ players: [homePlayer({ userId: ME })] });
+    expect(buildHeroModel({ bundle, scores: [], userId: ME }).match).toBeNull();
+  });
+});
+
 describe('buildHeroModel — ligaflight (#2712, #2850)', () => {
   const solo = [homePlayer({ userId: ME })];
   const scores = holeScores('g-live', ME, 7, 4);

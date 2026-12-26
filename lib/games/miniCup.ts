@@ -138,6 +138,22 @@ export function isMiniCupSeat(seat: number): boolean {
   return Number.isInteger(seat) && seat >= 1 && seat <= MINI_CUP_PLAYERS;
 }
 
+/** Whether a reader who meets an unknown setup can enter strokes: a player in the round, not yet done with it. */
+export function canEnterStrokes(
+  status: string,
+  me: { submitted_at?: string | null; withdrawn_at?: string | null } | null | undefined,
+): boolean {
+  return status === 'active' && me != null && me.submitted_at == null && me.withdrawn_at == null;
+}
+
+/**
+ * A minicup with a setup this build cannot read. Home, the hole page and the
+ * board say so; strokes are entered as before, since each player has a ball.
+ */
+export function isUnknownMiniCupSetup(gameMode: string, modeConfig: unknown): boolean {
+  return gameMode === 'mini_cup' && readMiniCupConfig(modeConfig) === null;
+}
+
 /**
  * The setup from raw JSON, or `null` when it is not one the engine can play.
  *

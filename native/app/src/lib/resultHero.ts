@@ -37,9 +37,12 @@ import {
 } from '../../../../lib/og/shareCardLayout';
 import { matchRows, placementRows, type CardRow } from '../../../../lib/og/shareCardRows';
 import type { GameMode, GameModeConfig, ModeResult } from '../../../../lib/scoring/modes/types';
+import { miniCupFinalLine } from '../../../../lib/leaderboard/miniCupText';
 import type { GameBundle } from '../data/gameBundle';
 import { formatNameList } from './display';
 import { formatMessage } from './kavalkadeCopy';
+import { MINI_CUP_TEXT } from './miniCupCopy';
+import { miniCupTextOptions } from './miniCupGame';
 import { RESULT_APP_TEXT, RESULT_CARD_TEXT, RESULT_MODE_TEXT } from './resultCardCopy';
 import { teamMembers } from './teamBoard';
 import { teamNameOf } from './teamDisplay';
@@ -60,6 +63,8 @@ export type ResultHeroModel = {
   lines: Word[][];
   /** Gull i kursiv, som på kortet; marginen i matchplay («3&2») står rett. */
   goldItalic: boolean;
+  /** #3199: linja under setningen i en minicup, «Finalen: 1 opp mot Tuva». `null`: båndets egen linje står. */
+  subtitle: string | null;
   /** Lagets medlemmer under setningen, når ett lag vant. */
   members: string | null;
   /** Noen vant: konfettien kan fyre. */
@@ -104,6 +109,8 @@ function cardWords(spec: HeadlineSpec): Word[] {
       return templateWords(t.approved);
     case 'matchWon':
       return matchWonWords(spec);
+    case 'cupWon':
+      return cupWonWords(spec.name);
     case 'won':
     case 'shared':
     case 'sharedMany': {
@@ -114,13 +121,12 @@ function cardWords(spec: HeadlineSpec): Word[] {
   }
 }
 
-/** «Marte vant 3&2», eller bare «Marte vant» når regelen ved likt avgjorde (#3199). */
-function matchWonWords({ names, margin }: Extract<HeadlineSpec, { kind: 'matchWon' }>): Word[] {
-  const name = formatNameList(names);
-  return margin === null
-    ? templateWords(RESULT_CARD_TEXT.winnerWonOnTie, { name })
-    : templateWords(RESULT_CARD_TEXT.winnerWon, { name, margin });
-}
+/** «Marte vant 3&2». */
+const matchWonWords = ({ names, margin }: Extract<HeadlineSpec, { kind: 'matchWon' }>): Word[] =>
+  templateWords(RESULT_CARD_TEXT.winnerWon, { name: formatNameList(names), margin });
+
+/** «Selma vant minicupen» (#3199). */
+const cupWonWords = (name: string): Word[] => templateWords(MINI_CUP_TEXT.wonCup, { name });
 
 function templateFor(kind: 'won' | 'shared' | 'sharedMany', at: boolean): string {
   const t = RESULT_CARD_TEXT;
@@ -233,6 +239,13 @@ function sentenceFor(
         celebrates: true,
         resultInSentence: true,
       };
+    case 'cupWon':
+      return {
+        lines: headlineWordLines(cupWonWords(spec.name), spec),
+        goldItalic: false,
+        celebrates: true,
+        resultInSentence: true,
+      };
     case 'won':
     case 'shared':
     case 'sharedMany':
@@ -322,6 +335,7 @@ export function resultHeroFor(opts: {
     podium?.winners.length === 1 && podium.winners[0].teamNumber !== null ? podium.winners[0] : null;
   return {
     ...sentence,
+    subtitle: result.kind === 'mini_cup' ? miniCupFinalLine(result, miniCupTextOptions(bundle)) : null,
     members:
       sentence.celebrates && soleTeam
         ? formatNameList(teamMembers(bundle, soleTeam.memberIds, userId).names)

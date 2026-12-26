@@ -5,6 +5,8 @@
 //
 // Ingen sortering her. Motoren har rangert radene; en `sort` til i render-laget
 // ville vært en andre og konkurrerende regel for hvem som leder.
+import { miniCupT } from '../../lib/miniCupCopy';
+import { MiniCupFinished, MiniCupLive } from './MiniCupBoard';
 import { showHolesColumn, teamHolesPlayed } from '../../../../../lib/leaderboard/holesColumn';
 import { headlineUnit, pointsHeadline, teamHeadline } from '../../../../../lib/leaderboard/vsPar';
 import type { ModeResult } from '../../../../../lib/scoring/modes/types';
@@ -60,6 +62,7 @@ export function ResultView({
   patsomeBoard = null,
   resultInSentence = false,
   viewerUserId = null,
+  anyStrokes = false,
   shortNameOf,
   onOpenCard,
   cardOwnerOf = firstOf,
@@ -90,6 +93,8 @@ export function ResultView({
   resultInSentence?: boolean;
   /** Seeren: egen rad i Skins-stillingen heter «Deg» (#2317), og Nassau-kortene sier «Deg» (#2755). */
   viewerUserId?: string | null;
+  /** #3199: om noen har ført et slag. Bare minicupen spør. */
+  anyStrokes?: boolean;
   /** Fornavnet på Nassau-kortene (#2813). Uten den står fullt navn. */
   shortNameOf?: (userId: string) => string;
   /** #3113: raden på tavla og lagtavla åpner kortet til spilleren (avsluttet runde, deltaker). */
@@ -519,14 +524,14 @@ export function ResultView({
         />
       );
 
-    // #3199: motoren kan minicupen, men tavla kommer i neste PR.
-    case 'mini_cup':
-      return (
-        <CalmNote
-          text={UNKNOWN_FORMAT_RESULT_MESSAGE}
-          testID="leaderboard-unknown-format"
-        />
+    case 'mini_cup': {
+      const text = { t: miniCupT, nameOf: shortName };
+      return status === 'finished' ? (
+        <MiniCupFinished result={result} text={text} viewerUserId={viewerUserId} onOpenCard={onOpenCard} />
+      ) : (
+        <MiniCupLive result={result} text={text} anyStrokes={anyStrokes} />
       );
+    }
 
     default: {
       // `never`-vakten er kompilefeilen; returen under er fallskjermen. En

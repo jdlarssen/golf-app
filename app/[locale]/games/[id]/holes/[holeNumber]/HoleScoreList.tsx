@@ -100,6 +100,7 @@ export function HoleFlightList({
           active={!disabled && c.userId === activeSeatId}
           locked={isCardLocked(c, { pageDisabled: disabled, withdrawn, myUserId })}
           submitted={c.submitted}
+          matchLine={c.matchLine}
           onSelect={onSelect}
         />
       ))}

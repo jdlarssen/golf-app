@@ -37,7 +37,10 @@ function shareImageUrl(): string | null {
  * Kavalkadens card button. This component only decides which URL to prefetch
  * and how the button looks.
  */
-export function ShareResultButton() {
+export function ShareResultButton({ onStrong = false }: {
+  /** On the green top of the result (#3199): linen, left in the band. */
+  onStrong?: boolean;
+} = {}) {
   const t = useTranslations('leaderboard.common');
   // Lazy initializer: runs once, after hydration on the client. The rendered
   // output is identical on both sides (`ready` starts false → nothing), so
@@ -53,28 +56,34 @@ export function ShareResultButton() {
   if (!ready) return null;
 
   return (
-    <div className="flex justify-center px-6 pb-6 pt-2">
+    <div className={onStrong ? 'mt-3.5 flex' : 'flex justify-center px-6 pb-6 pt-2'}>
       <button
         type="button"
         onClick={() => void share()}
         disabled={busy}
-        className="inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-white transition-[background-color,transform,opacity] duration-100 hover:bg-primary-hover disabled:opacity-60 dark:text-bg"
+        className={`inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 py-2.5 text-sm transition-[background-color,transform,opacity] duration-100 disabled:opacity-60 ${
+          onStrong
+            ? 'bg-on-strong font-semibold text-surface-strong'
+            : 'bg-primary font-medium text-white hover:bg-primary-hover dark:text-bg'
+        }`}
       >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7" />
-          <path d="M12 3v13" />
-          <path d="m7 8 5-5 5 5" />
-        </svg>
+        {!onStrong && (
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7" />
+            <path d="M12 3v13" />
+            <path d="m7 8 5-5 5 5" />
+          </svg>
+        )}
         {t('shareResult')}
       </button>
     </div>

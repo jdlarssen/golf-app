@@ -1,0 +1,157 @@
+// #3199 (tegningene «Stillingen» og «Resultatet»). Type B: matchene og plassene
+// på skjermen, og toppen over dem. Setningene er dekket i `miniCupText.test.ts`.
+/* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
+import { render, screen, waitFor, within } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
+import type { ScreenProps } from '../navigation';
+import { cupBundle, cupScores, SEMIFINALS, UNKNOWN_SETUP } from '../test/miniCupFixtures';
+import { stackNavigation } from '../test/stackNavigation';
+import { Leaderboard } from './Leaderboard';
+
+const mockScreen: { bundle: unknown; scores: unknown[] } = { bundle: null, scores: [] };
+
+jest.mock('../supabase', () => require('../test/supabaseMock'));
+const mockSession = { userId: 'selma', email: null };
+jest.mock('../session', () => ({ useSession: () => mockSession }));
+jest.mock('react-native-safe-area-context', () => require('../test/safeAreaMock').safeAreaMock());
+jest.mock('../lib/useMarkVisitRead');
+jest.mock('../data/gameBundle', () => ({
+  loadGameBundle: jest.fn(async () => mockScreen.bundle),
+  refreshGameBundle: jest.fn(async () => mockScreen.bundle),
+}));
+jest.mock('../data/seedScores', () => ({ seedGameScores: jest.fn(async () => 0) }));
+jest.mock('../data/realtime', () => ({
+  subscribeGameScores: jest.fn(() => () => undefined),
+  subscribeGameStatus: jest.fn(() => () => undefined),
+}));
+jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
+jest.mock('../data/db', () => ({
+  getDb: jest.fn(async () => ({})),
+  listScoresForGame: jest.fn(async () => mockScreen.scores),
+}));
+jest.mock('@react-navigation/native', () => ({
+  useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
+  useIsFocused: () => true,
+}));
+
+type Header = (props: object) => ReactElement<{ kicker?: string; pill?: { text: string } }>;
+
+async function show(bundle: ReturnType<typeof cupBundle>, scores: ReturnType<typeof cupScores>) {
+  mockScreen.bundle = bundle;
+  mockScreen.scores = scores;
+  const setOptions = jest.fn();
+  await render(
+    <Leaderboard
+      {...({
+        route: { params: { gameId: bundle.game.id } },
+        navigation: { ...stackNavigation([{ name: 'Leaderboard', params: { gameId: bundle.game.id } }]), setOptions },
+      } as unknown as ScreenProps<'Leaderboard'>)}
+    />,
+  );
+  await waitFor(() => expect(screen.getByTestId('leaderboard-screen')).toBeTruthy());
+  return { header: () => setOptions.mock.calls.at(-1)?.[0] as { title?: string; header?: Header } };
+}
+
+const sections = () =>
+  screen.getAllByTestId(/^mini-cup-section-/).map((node) => String(node.props.testID).replace('mini-cup-section-', ''));
+
+afterEach(() => {
+  mockSession.userId = 'selma';
+});
+
+describe('stillingen i en minicup', () => {
+  it('finalene øverst når de er i gang, og hvordan hver match står', async () => {
+    const { header } = await show(
+      cupBundle(),
+      cupScores({ through: 13, lost: { ...SEMIFINALS, aksel: [3, 6, 11, 12] } }),
+    );
+    expect(screen.getByRole('header', { name: 'Stillingen' })).toBeTruthy();
+    expect(screen.getByTestId('mini-cup-after')).toHaveTextContent('Etter hull 13');
+    expect(sections()).toEqual(['final', 'bronze', 'semifinals']);
+    expect(screen.getByTestId('mini-cup-match-bronze')).toHaveTextContent('Aksel mot Even2 oppEven leder etter hull 13');
+    expect(screen.getByTestId('mini-cup-match-sf2')).toHaveTextContent(/Likt.*Tuva gikk videre/);
+    // Spillnavnet står i toppen, ikke en gang til på siden.
+    expect(header().title).toBe('Stillingen');
+    expect(screen.queryByText('Lørdagsrunden')).toBeNull();
+    expect(screen.queryByTestId('result-hero')).toBeNull();
+  });
+
+  it('før første slag står semifinalene, og når finalene kommer', async () => {
+    await show(cupBundle(), []);
+    expect(screen.getByTestId('mini-cup-after')).toHaveTextContent('Ingen hull er spilt ennå');
+    expect(screen.getByTestId('mini-cup-match-sf1')).toHaveTextContent('Selma mot AkselStarter på hull 1');
+    expect(screen.getByTestId('mini-cup-section-finals')).toHaveTextContent(/settes opp når begge semifinalene er avgjort/);
+  });
+
+  it('en arrangør som ikke spiller, får ikke vite at ingen hull er spilt', async () => {
+    mockSession.userId = 'arrangor';
+    await show(cupBundle(), []);
+    expect(screen.getByTestId('leaderboard-empty')).toHaveTextContent(
+      'Du spiller ikke denne kampen, og her står ingen slag.',
+    );
+    expect(screen.queryByTestId('mini-cup-board')).toBeNull();
+  });
+
+  it('slag bare på siste ni: ingen linje om hvor langt dere er kommet', async () => {
+    await show(cupBundle(), cupScores({ through: 12 }).filter((row) => row.holeNumber > 9));
+    expect(screen.getByTestId('mini-cup-board')).toBeTruthy();
+    expect(screen.queryByTestId('mini-cup-after')).toBeNull();
+  });
+
+  it('et oppsett appen ikke kjenner: ingen matcher, og slagene kan føres', async () => {
+    await show(cupBundle({ game: { modeConfig: UNKNOWN_SETUP } }), cupScores({ through: 4 }));
+    expect(screen.getByTestId('leaderboard-unknown-setup')).toHaveTextContent(
+      'Appen kjenner ikke dette oppsettet ennå. Du kan fortsatt føre slag.',
+    );
+    expect(screen.queryByTestId('mini-cup-board')).toBeNull();
+  });
+
+  it('et ukjent oppsett sier ikke at en som ikke spiller, kan føre slag', async () => {
+    mockSession.userId = 'arrangor';
+    await show(cupBundle({ game: { modeConfig: UNKNOWN_SETUP } }), cupScores({ through: 4 }));
+    expect(screen.getByTestId('leaderboard-unknown-setup')).toHaveTextContent(/^Appen kjenner ikke dette oppsettet ennå\.$/);
+  });
+});
+
+describe('resultatet av en minicup', () => {
+  const finished = { status: 'finished', endedAt: '2026-12-26T13:52:00.000Z' };
+  const FINAL = { ...SEMIFINALS, tuva: [2, 18], aksel: [3, 6, 10, 11, 12] };
+
+  it('vinneren øverst, plass 1–4, og de fire matchene', async () => {
+    const { header } = await show(cupBundle({ game: finished }), cupScores({ through: 18, lost: FINAL }));
+    await waitFor(() => expect(screen.getByTestId('result-hero')).toBeTruthy());
+    expect(screen.getByTestId('result-hero-sentence')).toHaveTextContent(/Selma vant\s*minicupen/);
+    expect(screen.getByTestId('result-hero')).toHaveTextContent(/Finalen: 1 opp mot Tuva/);
+    expect(screen.getByTestId('share-result')).toBeTruthy();
+    const places = screen.getAllByTestId(/^mini-cup-place-/).map((row) => row.props.accessibilityLabel);
+    expect(places).toEqual(['Plass 1, Selma, Du', 'Plass 2, Tuva', 'Plass 3, Even', 'Plass 4, Aksel']);
+    expect(sections()).toEqual(['finals', 'semifinals']);
+    expect(screen.getByLabelText('Finaler, hull 10–18')).toHaveTextContent('Finaler · hull 10–18');
+    expect(within(screen.getByTestId('mini-cup-section-finals')).getByTestId('mini-cup-match-bronze')).toHaveTextContent(
+      'Aksel mot Even3&2Bronsefinale',
+    );
+    expect(header().header?.({ navigation: {} }).props.pill?.text).toBe('Sluttresultat · 18 hull');
+  });
+
+  it('avsluttet før finalen er avgjort: ingen vinner, og strek for plassene som mangler', async () => {
+    await show(cupBundle({ game: finished }), cupScores({ through: 12 }));
+    await waitFor(() => expect(screen.getByTestId('result-hero')).toBeTruthy());
+    expect(screen.getByTestId('result-hero-sentence')).toHaveTextContent('Spillet er ferdig');
+    expect(screen.getByTestId('mini-cup-place-selma')).toHaveTextContent(/^–Selma/);
+    expect(screen.getByTestId('mini-cup-place-selma').props.accessibilityLabel).toBe('Ikke avgjort, Selma, Du');
+  });
+
+  it('avsluttet med en leder i finalen: raden sier hvem som ledet', async () => {
+    await show(cupBundle({ game: finished }), cupScores({ through: 12, lost: { ...SEMIFINALS, tuva: [2, 11] } }));
+    await waitFor(() => expect(screen.getByTestId('result-hero')).toBeTruthy());
+    expect(screen.getByTestId('mini-cup-match-final')).toHaveTextContent(
+      'Selma mot TuvaFinale. Selma 1 opp · Ikke avgjort',
+    );
+  });
+
+  it('et ukjent oppsett i en ferdig runde sier ikke at slag kan føres', async () => {
+    await show(cupBundle({ game: { ...finished, modeConfig: UNKNOWN_SETUP } }), cupScores({ through: 18 }));
+    expect(screen.getByTestId('leaderboard-unknown-setup')).toHaveTextContent('Appen kjenner ikke dette oppsettet ennå.');
+    expect(screen.queryByTestId('result-hero')).toBeNull();
+  });
+});

@@ -30,6 +30,7 @@ import { HomeNudges } from './HomeNudges';
 import { ResumeDraftCard } from './ResumeDraftCard';
 import { TeamFlightLine } from './TeamFlightLine';
 import { SurveyAutoOpen } from './SurveyAutoOpen';
+import { UnknownSetupNotice } from './UnknownSetupNotice';
 import { HandicapChip } from '@/components/handicap/HandicapChip';
 import { StreakChip } from '@/components/stats/StreakChip';
 import { getUserStreak } from '@/lib/stats/getUserStreak';
@@ -614,6 +615,7 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
             </div>
           }
         />
+        <UnknownSetupNotice round={g} />
         {extras.pendingApprovalsForMe > 0 && (
           <SmartLink
             href={`/games/${g.id}/approve`}

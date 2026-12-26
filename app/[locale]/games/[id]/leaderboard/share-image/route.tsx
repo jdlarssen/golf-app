@@ -53,6 +53,7 @@ import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 /** The `leaderboard.shareCard` translator, resolved on the request locale (#971). */
 type ShareT = Awaited<ReturnType<typeof getTranslations>>;
+type CupT = Awaited<ReturnType<typeof getTranslations<'miniCup'>>>;
 
 /** Muted light text on the green: the kicker, the labels and the tagline. */
 const ON_STRONG_MUTED = 'rgba(236,229,210,0.8)';
@@ -65,6 +66,7 @@ const ON_STRONG_META = 'rgba(236,229,210,0.85)';
 function headlineNode(
   spec: HeadlineSpec,
   t: ShareT,
+  tCup: CupT,
   locale: AppLocale,
   gold: (chunks: ReactNode) => ReactNode,
 ): ReactNode {
@@ -78,12 +80,10 @@ function headlineNode(
       return t('tied');
     case 'approved':
       return t('approved');
-    case 'matchWon': {
-      const name = list.format(spec.names);
-      return spec.margin === null
-        ? t('winnerWonOnTie', { name })
-        : t.rich('winnerWon', { name, margin: spec.margin, gold });
-    }
+    case 'matchWon':
+      return t.rich('winnerWon', { name: list.format(spec.names), margin: spec.margin, gold });
+    case 'cupWon':
+      return tCup.rich('wonCup', { name: spec.name, gold });
     case 'won':
     case 'shared':
     case 'sharedMany': {
@@ -167,7 +167,8 @@ function notFound(): Response {
  * recipients never hit the auth wall a shared *link* would.
  *
  * A fixed 1080×1350 portrait on forest green (#2319): who won in the headline,
- * and just the podium (three rows, two sides in matchplay) under it. The card
+ * and just the podium (three rows, two sides in matchplay, all four in a
+ * minicup) under it. The card
  * is the same for everyone who fetches it — it has no row for the person who
  * shares and no side-prize badges, so nothing on it depends on the session.
  * The session only opens the gate (#2312): a participant or not, `?p=` is
@@ -190,9 +191,10 @@ export async function GET(
   const resolvedLocale: AppLocale = hasLocale(routing.locales, locale)
     ? locale
     : routing.defaultLocale;
-  const [t, tModes] = await Promise.all([
+  const [t, tModes, tCup] = await Promise.all([
     getTranslations({ locale: resolvedLocale, namespace: 'leaderboard.shareCard' }),
     getTranslations({ locale: resolvedLocale, namespace: 'modes' }),
+    getTranslations({ locale: resolvedLocale, namespace: 'miniCup' }),
   ]);
   const playerFallback = t('playerFallback');
   // Gate: signed in + finished game, on purpose — owner choice B in #1632, the
@@ -287,7 +289,7 @@ export async function GET(
   const gold = (chunks: ReactNode) => <Gold>{chunks}</Gold>;
   // The headline breaks before its preposition when that fits the artboard's
   // 116px on three lines; otherwise it runs as one wrapping block.
-  const headlineWords = inlineWords(headlineNode(spec, t, resolvedLocale, gold));
+  const headlineWords = inlineWords(headlineNode(spec, t, tCup, resolvedLocale, gold));
   const headlineVariants = [headlineWordLines(headlineWords, spec), [headlineWords]];
   const headlineChoice = chooseHeadline(headlineVariants.map(lineText));
   const headlineLines = headlineVariants[headlineChoice.index];
@@ -439,12 +441,12 @@ export async function GET(
   );
 }
 
-/** The medallion's fill: gold for a winner, silver for 2, bronze for 3. */
+/** The medallion's fill: gold for a winner, silver for 2, bronze for 3. A minicup's fourth place gets none. */
 function medallionFill(rank: number, winner: boolean): Record<string, string> {
   if (winner) return { background: CHAMP };
   if (rank === 2) return { backgroundImage: MEDAL_SILVER };
-  if (rank >= 3) return { backgroundImage: MEDAL_BRONZE };
-  // Rank 1 without a winner (a skins round nobody won): a plain disc, no gold.
+  if (rank === 3) return { backgroundImage: MEDAL_BRONZE };
+  // Rank 1 without a winner (a skins round nobody won), or fourth: a plain disc.
   return { background: 'rgba(236,229,210,0.18)' };
 }
 
@@ -479,8 +481,8 @@ function ResultRow({ row, serif }: { row: CardRow; serif: string }) {
               fontFamily: serif,
               fontSize: 36,
               fontWeight: 600,
-              // The plain disc of a skins round nobody won is dark: light digit there.
-              color: row.winner || row.rank >= 2 ? MEDAL_INK : ON_STRONG,
+              // The plain disc is dark: light digit there.
+              color: row.winner || row.rank === 2 || row.rank === 3 ? MEDAL_INK : ON_STRONG,
             }}
           >
             {row.rank}

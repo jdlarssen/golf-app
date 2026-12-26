@@ -3,8 +3,8 @@
 // med 38 poeng»), formatlinja og «Del resultat», på skogflaten under pila og
 // pillen i navigatorens topp. Toppen ruller bort med resten.
 //
-// Tre varianter, som `RoundReportQuote`: solo-tavla (de siste 8 pt går bak
-// tavleflaten), lagtavla og formatene uten egen tavle.
+// Fire varianter: solo-tavla (de siste 8 pt går bak tavleflaten), lagtavla,
+// minicupen (#3199, 10 pt bak flaten med plassene) og formatene uten egen tavle.
 import { StyleSheet, Text, View } from 'react-native';
 import { ACCENT_ON_STRONG } from '../../../../../lib/og/palette';
 import type { ResultHeroModel } from '../../lib/resultHero';
@@ -13,15 +13,13 @@ import { ResultConfetti } from './ResultConfetti';
 import { RESULT_TEXT_CAP } from './resultTextCap';
 import { ShareResultButton } from './ShareResultButton';
 
-export type ResultHeroVariant = 'solo' | 'team' | 'plain';
+export type ResultHeroVariant = 'solo' | 'team' | 'cup' | 'plain';
 
-
-
-/** Tavleflaten går 8 pt opp i båndet i tegningen; sitatet gjør det selv når det står under. */
-const SOLO_OVERLAP = 8;
+/** Hvor langt flaten under går opp i båndet i tegningen; sitatet gjør det selv når det står under. */
+const OVERLAP = { solo: 8, team: 0, cup: 10, plain: 0 } as const;
 /** Luften mot sitatets hårstrek er delt med `RoundReportQuote` (14 pt i alt). */
-const BOTTOM_TO_QUOTE = { solo: 12, team: 16, plain: 16 } as const;
-const BOTTOM_ALONE = { solo: 20, team: 16, plain: 20 } as const;
+const BOTTOM_TO_QUOTE = { solo: 12, team: 16, cup: 12, plain: 16 } as const;
+const BOTTOM_ALONE = { solo: 20, team: 16, cup: 28, plain: 20 } as const;
 const SENTENCE = fraunces(500, 36, 40, { multiline: true });
 const DESCENDER_ROOM = 10;
 
@@ -45,13 +43,14 @@ export function ResultHero({
   const team = variant === 'team';
   const ink = team ? colors.onStrongWarm : colors.onStrong;
   const soft = withAlpha(ink, team ? 0.8 : 0.85);
+  const kickerColor = team ? soft : variant === 'cup' ? ACCENT_ON_STRONG : colors.accent;
   return (
     <View
       style={[
         styles.band,
         { backgroundColor: colors.surfaceStrong },
         { paddingTop: team ? 4 : 0, paddingBottom: (hasQuote ? BOTTOM_TO_QUOTE : BOTTOM_ALONE)[variant] },
-        variant === 'solo' && !hasQuote ? { marginBottom: -SOLO_OVERLAP } : null,
+        hasQuote ? null : { marginBottom: -OVERLAP[variant] },
       ]}
       testID="result-hero"
     >
@@ -60,7 +59,7 @@ export function ResultHero({
           maxFontSizeMultiplier={RESULT_TEXT_CAP}
           numberOfLines={1}
           ellipsizeMode="tail"
-          style={[styles.kicker, { color: team ? soft : colors.accent }]}
+          style={[styles.kicker, { color: kickerColor }]}
           testID="result-hero-kicker"
         >
           {kicker}

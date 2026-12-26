@@ -18,6 +18,10 @@ import type {
   ScoringHoleScore,
   WolfHoleChoice,
 } from '@/lib/scoring/modes/types';
+import { canEnterStrokes, isUnknownMiniCupSetup } from '@/lib/games/miniCup';
+import { teeShotNames } from '@/lib/games/teeShotNames';
+import { buildMiniCupContext } from '@/lib/scoring/context/buildMiniCupContext';
+import type { MiniCupHoleProps } from './useMiniCupHole';
 import type { GameForHole, PlayerForHole } from '@/lib/games/getGameWithPlayers';
 import type { HolePageData } from './holePageData';
 import { playerName } from '@/lib/names/playerName';
@@ -157,6 +161,45 @@ export function computeWolfContext(args: {
     stake: wolfStakeForHole(result.holes, holeNumber),
     turn: row?.wolfUserId ? { userId: row.wolfUserId, catchUp: row.catchUp } : undefined,
     rule,
+  };
+}
+
+/**
+ * Minicup (#3199): what the client needs to compute the matches, or that the
+ * setup is unknown to this build. `null` for every other format.
+ */
+export function buildMiniCupHoleProps(args: {
+  game: GameForHole;
+  allPlayers: PlayerForHole[];
+  me: PlayerForHole;
+  unknownPlayer: string;
+  holes: HolePageData['parHoles'];
+  scores: HolePageData['miniCupScores'];
+}): MiniCupHoleProps | null {
+  const { game, allPlayers, me, unknownPlayer, holes, scores } = args;
+  if (game.game_mode !== 'mini_cup') return null;
+  if (isUnknownMiniCupSetup(game.game_mode, game.mode_config)) {
+    return { setup: 'unknown', canEnterStrokes: canEnterStrokes(game.status, me) };
+  }
+  const ctx = buildMiniCupContext({
+    gameId: game.id,
+    modeConfig: game.mode_config,
+    players: allPlayers,
+    holesRows: holes,
+    scoresRows: [],
+  });
+  return {
+    setup: 'known',
+    config: game.mode_config,
+    players: ctx.players,
+    holes: ctx.holes,
+    strokes: scores.map((s) => ({
+      userId: s.user_id,
+      holeNumber: s.hole_number,
+      strokes: s.strokes,
+      clientUpdatedAt: s.client_updated_at,
+    })),
+    names: Object.fromEntries(teeShotNames(allPlayers, unknownPlayer)),
   };
 }
 

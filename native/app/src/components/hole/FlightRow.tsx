@@ -24,6 +24,7 @@
 // brutto. Formen regnes av slagene mot par, ikke netto: Martes 4 med ett slag
 // på par 4 er par, uten form. Ingen poeng på raden, heller ikke i sollys.
 import { StyleSheet, Text, View } from 'react-native';
+import { spokenText } from '../../../../../lib/leaderboard/miniCupText';
 import { Tap } from '../Tap';
 import {
   scoreShape,
@@ -65,7 +66,8 @@ export type FlightRowProps = {
   /**
    * #3174: på et rundekort har hver match sine slag, så raden får teksten ferdig
    * («Får 1 slag i 4 av 5 matcher»). `null` = ingen slag på hullet, eller ikke
-   * klart ennå. Utelatt på alle andre spill.
+   * klart ennå. #3199: i en minicup er det matchen, «Møter deg · får 1 slag».
+   * Utelatt på alle andre spill.
    */
   matchStrokes?: string | null;
   score: number | null;
@@ -221,7 +223,7 @@ export function FlightRow({
   const waiting = !active && score == null;
   const a11yLabel = `${
     score == null ? `${spoken}: ingen score ennå` : `${spoken}: ${score} slag`
-  }${submitted ? ', levert' : ''}${matchStrokes ? `, ${matchStrokes}` : ''}${
+  }${submitted ? ', levert' : ''}${matchStrokes ? `, ${spokenText(matchStrokes)}` : ''}${
     roundStrokes ? `, ${roundTotalPhrase(roundStrokes, false)}` : ''
   }`;
   const common = {

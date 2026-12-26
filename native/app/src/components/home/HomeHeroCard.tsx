@@ -183,6 +183,21 @@ function Ring({
 function Standing({ model }: { model: HeroModel }) {
   const { colors } = useTheme();
   const ink = { color: colors.onStrong };
+  if (model.match) {
+    // #3199: i en minicup er det matchen din som teller, ikke en plass.
+    return (
+      <>
+        <Text maxFontSizeMultiplier={MATCH_TEXT_CAP} style={[styles.match, ink]} testID="home-hero-match">
+          {model.match.title}
+        </Text>
+        {model.match.sub ? (
+          <Text style={[styles.detail, ink]} testID="home-hero-match-detail">
+            {model.match.sub}
+          </Text>
+        ) : null}
+      </>
+    );
+  }
   if (!model.standing || !model.unit) {
     // Uten neste hull sier ringens etikett alt det samme, så linja skjules for
     // skjermleseren i stedet for å bli lest to ganger.
@@ -293,6 +308,9 @@ const RING_BOX = 104;
 /** Toppraden er rundt 15 pt høy; 15 pt over og under gir 44 pt å treffe på. */
 const HEAD_SLOP = { top: 15, bottom: 15 };
 
+/** Setningen om matchen er stor fra før; over dette fyller den kortet. */
+const MATCH_TEXT_CAP = 1.5;
+
 const styles = StyleSheet.create({
   card: { borderRadius: 22, padding: 18, gap: 14, marginTop: 8 },
   head: {
@@ -326,6 +344,8 @@ const styles = StyleSheet.create({
   place: {
     ...fraunces(500, 26, 28.6),
   },
+  // Matchen er en setning og kan gå over to linjer, så den er mindre enn plassen.
+  match: { ...fraunces(500, 20, 25, { multiline: true }) },
   // To linjer Inter 13 med nettleserens `normal` (16) mellom dem, som i designet.
   detail: {
     ...interLine(13, 16, { multiline: true }),

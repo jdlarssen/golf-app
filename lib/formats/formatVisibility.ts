@@ -17,6 +17,11 @@ export const PUBLIC_FORMAT_SLUGS: readonly GameMode[] = (
   Object.keys(MODE_LABELS) as GameMode[]
 ).filter((mode) => !NOT_PLAYABLE_YET.has(mode));
 
+/** The rules page of a format, or `undefined` when it has none to link to. */
+export function rulesPageHref(mode: GameMode): string | undefined {
+  return PUBLIC_FORMAT_SLUGS.includes(mode) ? `/spillformater/${mode}` : undefined;
+}
+
 /**
  * Formats that are set up in the app only. The web shows their boards, but its
  * wizard has no controls for the setup, also when the format is on in the
