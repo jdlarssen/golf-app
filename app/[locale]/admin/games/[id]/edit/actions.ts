@@ -846,8 +846,8 @@ async function writeRosterPlan(
       .filter(({ user_id }) => patched.has(user_id))
       .flatMap(({ user_id, patch }) =>
         // The columns of the patch and no others: a start that landed in between
-        // has worked out the handicaps. It read the roster at its top, so before
-        // the patch, and the tee that goes back is the one it counted from.
+        // has worked out the handicaps. It read the roster at its top, so as a
+        // rule before the patch, and the tee that goes back is the one it used.
         undoRosterPatches(patch, priorById.get(user_id)!).map((back) =>
           admin.from('game_players').update(back).eq('game_id', gameId).eq('user_id', user_id),
         ),
