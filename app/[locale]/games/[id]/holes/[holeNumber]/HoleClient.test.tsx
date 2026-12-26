@@ -1117,6 +1117,28 @@ describe('HoleClient — a tap never lands on another player', () => {
     expect(screen.queryByTestId('score-rail-skip')).toBeNull();
   });
 
+  it('a tap on «Neste» meanwhile goes to the player it named, though they have a score by now', async () => {
+    const { holder, props, rerender } = open();
+    holder.rows = [undefined, { strokes: 6 }, undefined, undefined];
+    rerender(<HoleClient {...props} />);
+    await tap(screen.getByTestId('score-rail-skip'));
+    expect(activeRowId()).toBe('u2');
+    expect(screen.getByTestId('rail-undo')).toBeInTheDocument();
+  });
+
+  it('gives the active player their own full second when «Neste» changed first', async () => {
+    const { holder, props, rerender } = open();
+    holder.rows = [undefined, { strokes: 6 }, undefined, undefined];
+    rerender(<HoleClient {...props} />);
+    await waitHold(RAIL_HOLD_MS - 100);
+    holder.rows = [{ strokes: 5 }, { strokes: 6 }, undefined, undefined];
+    rerender(<HoleClient {...props} />);
+    await waitHold(RAIL_HOLD_MS - 1);
+    expect(activeRowId()).toBe('u1');
+    await waitHold(1);
+    expect(activeRowId()).toBe('u3');
+  });
+
   it('writes nothing when the active card is locked in the same moment', async () => {
     const { holder, props, rerender } = open();
     holder.rows = olaIn();

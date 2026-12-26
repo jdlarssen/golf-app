@@ -140,11 +140,15 @@ export function useScoreRail({
   ) {
     setStanding({ ...next, seatId: standsAt, sel });
   }
+  // «Neste» kan ha startet sekundet. Mister den aktive plassen, eller kommer
+  // raden med «−» og «+» imens, får det sitt eget hele sekund.
+  const seatMoves = held && standing.seatId !== next.seatId;
+  const rowMoves = held && (standing.score == null) !== (next.score == null);
   useEffect(() => {
     if (!held) return;
     const timer = setTimeout(() => setStanding(null), RAIL_HOLD_MS);
     return () => clearTimeout(timer);
-  }, [held]);
+  }, [held, seatMoves, rowMoves]);
 
   const { seatId: activeSeatId, skipTo: skipToSeatId } = held ? standing : next;
   const activeCard = cards.find((c) => c.userId === activeSeatId);
@@ -232,7 +236,10 @@ export function useScoreRail({
   }
 
   function skip() {
-    if (skipToSeatId != null) setSel({ seatId: skipToSeatId, mode: 'auto' });
+    const to = cards.find((c) => c.userId === skipToSeatId);
+    if (to == null) return;
+    // Setet kan ha fått et tall mens skinna sto stille. «auto» ville gått forbi det.
+    setSel({ seatId: to.userId, mode: scoreOf(to) == null ? 'auto' : 'pinned' });
   }
 
   function selectRow(seatId: string) {
