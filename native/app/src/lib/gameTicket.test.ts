@@ -184,6 +184,24 @@ describe('ticketHeaderLine', () => {
     ).toBe('4');
   });
 
+  it('#3198: en cupmatch over 13–18 før start sier ikke hvilke hull, men teller slagene på dem', () => {
+    const bundle = bundleWith(
+      {
+        gameMode: 'singles_matchplay',
+        modeConfig: { kind: 'singles_matchplay', team_size: 1, teams_count: 2 },
+        status: 'scheduled',
+        holeRange: { from: 13, to: 18 },
+        tournamentId: 'cup-1',
+      },
+      [homePlayer({ userId: 'me', courseHandicap: null, teamNumber: 1 })],
+    );
+    expect(ticketHeaderLine(bundle)).toBe('Gul tee · Matchplay');
+    // 13 slag, ett på indeks 1–13, og indeksen er hullnummeret: bare hull 13.
+    expect(
+      ticketStrokes({ bundle, me: bundle.players[0], profileHcpIndex: 12.4, teamMode: false, teamHandicap: null }),
+    ).toBe('1');
+  });
+
   it('uten tee og ukjent format står det som finnes', () => {
     const bundle = { ...bundleWith({ gameMode: 'ukjent' }, []), teeBoxName: null };
     expect(ticketHeaderLine(bundle)).toBe('');
