@@ -26,6 +26,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -35,18 +36,35 @@ import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebLinkButton } from '../components/WebLinkButton';
 import { deleteAccount, fetchDeleteStatus, type AccountDeleteStatus } from '../data/account';
+import { unsentAfterDrain } from '../data/logout';
 import {
   ACCOUNT_TEXT,
   DISPLAY_NAME_FALLBACK,
   deleteBlockWebLink,
   describeDeleteBlock,
   describeDeleteFailure,
+  unsentLostWarning,
   type AccountDeleteFailure,
 } from '../lib/accountCopy';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { supabase } from '../supabase';
 import { FONTS, useTheme } from '../theme';
+
+/** Spørsmålet kan ikke lukkes uten svar, som ved utlogging: ellers ble knappen stående av. */
+function askAboutUnsent(unsent: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    Alert.alert(
+      ACCOUNT_TEXT.unsentTitle,
+      unsentLostWarning(unsent),
+      [
+        { text: ACCOUNT_TEXT.cancelButton, style: 'cancel', onPress: () => resolve(false) },
+        { text: ACCOUNT_TEXT.unsentConfirm, style: 'destructive', onPress: () => resolve(true) },
+      ],
+      { cancelable: false },
+    );
+  });
+}
 
 export function DeleteAccount({ navigation }: ScreenProps<'DeleteAccount'>) {
   const { userId, email } = useSession();
@@ -108,6 +126,14 @@ export function DeleteAccount({ navigation }: ScreenProps<'DeleteAccount'>) {
     setPending(true);
     setNotice(null);
     try {
+      // Slettingen tømmer telefonen: send det som ligger her først, og spør
+      // hvis noe blir igjen.
+      const unsent = await unsentAfterDrain('kontosletting');
+      if (unsent && !(await askAboutUnsent(unsent))) {
+        deleting.current = false;
+        setPending(false);
+        return;
+      }
       const result = await deleteAccount();
       if (result.ok) return;
       setNotice(result.reason);

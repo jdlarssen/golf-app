@@ -129,6 +129,31 @@ describe('logOut', () => {
     expect(mocks().supabase.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
   });
 
+  it('et valg av hvem som slår ut, som ikke er sendt, teller med', async () => {
+    const { getDb, insertTeeStarterIfAbsent } = db();
+    await insertTeeStarterIfAbsent(await getDb(), GAME, 1, ME);
+    mocks().supabase.rpc.mockResolvedValue({ data: null, error: { message: 'Network request failed' } });
+
+    expect(await logout().logOut()).toEqual({ ok: false, reason: 'unsent', pending: 1 });
+    expect(mockCalls).toEqual([]);
+  });
+
+  describe('unsentAfterDrain', () => {
+    it('prøver å sende, og svarer med det som ligger igjen', async () => {
+      await typeStroke(4);
+      mocks().supabase.rpc.mockResolvedValueOnce({ data: null, error: { message: 'Network request failed' } });
+      expect(await logout().unsentAfterDrain('kontosletting')).toBe(1);
+      expect(mocks().supabase.rpc).toHaveBeenCalled();
+      expect(await queueLength()).toBe(1);
+    });
+
+    it('en base som ikke svarer, gir null: spilleren skal ikke stoppes', async () => {
+      (db().getDb as jest.Mock).mockRejectedValue(new Error('locked'));
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+      expect(await logout().unsentAfterDrain('kontosletting')).toBeNull();
+    });
+  });
+
   beforeEach(() => {
     mockClearExport.mockClear();
     mockCalls.length = 0;
