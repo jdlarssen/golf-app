@@ -8,6 +8,7 @@ import {
   formatHoleList,
   quarantineHolesText,
   quarantineOtherGameText,
+  refusedPlayerText,
 } from './syncBannerCopy';
 
 const WEB = source.SyncBanner;
@@ -33,12 +34,21 @@ const TEXT_MAP = {
   conflictNoticeTeamDelivered: 'conflictNoticeTeamDelivered',
   conflictTeamDeliveredHint: 'conflictTeamDeliveredHint',
   conflictDismiss: 'conflictDismiss',
+  refusedPlayer: 'refusedPlayer',
+  refusedPlayerHint: 'refusedPlayerHint',
+  refusedUnknownPlayer: 'refusedUnknownPlayer',
+  refusedStrokes: 'refusedStrokes',
+  refusedPuttsOne: 'refusedPutts',
+  refusedPuttsOther: 'refusedPutts',
+  refusedCleared: 'refusedCleared',
 } as const satisfies Record<keyof typeof SYNC_BANNER_TEXT, WebKey>;
 
 /** ICU-flertall: appens tekst er én gren av webbens melding. */
 const PLURAL_BRANCH: Partial<Record<keyof typeof SYNC_BANNER_TEXT, 'one' | 'other'>> = {
   quarantineOtherGameOne: 'one',
   quarantineOtherGameOther: 'other',
+  refusedPuttsOne: 'one',
+  refusedPuttsOther: 'other',
 };
 
 /** Nøkler under `SyncBanner` appen med vilje IKKE viser, med grunnen. */
@@ -52,6 +62,7 @@ const WEB_ONLY: Partial<Record<WebKey, string>> = {
   queueWaiting: 'aktiv-kø-varianten',
   loginAction: 'aktiv-kø-varianten; appen logger inn på sin egen skjerm',
   quarantineGlobalGame: 'den globale varianten; appens banner er alltid knyttet til ett spill',
+  refusedGlobal: 'den globale varianten; appens banner er alltid knyttet til ett spill',
   quarantineOpenHole: 'lenker til hullene; appen navngir hullene uten lenke',
   quarantineOpenGame: 'lenke til en annen runde; appen navngir den uten lenke',
   ownerWipeFailed: 'speilet i ownerGateCopy.ts (eier-porten)',
@@ -89,6 +100,25 @@ describe('utfylling', () => {
   it('bøyer antallet slag fra andre runder', () => {
     expect(quarantineOtherGameText(1)).toBe('Ett slag fra en annen runde ble ikke lagret.');
     expect(quarantineOtherGameText(3)).toBe('3 slag fra en annen runde ble ikke lagret.');
+  });
+
+  it('nevner alle hullene med tall, putter og tømte hull', () => {
+    const ola = {
+      userId: 'ola',
+      strokes: [
+        ...[1, 2, 3, 4, 5, 6].map((n) => ({ holeNumber: n, strokes: 4, putts: null })),
+        { holeNumber: 7, strokes: null, putts: null },
+        { holeNumber: 8, strokes: null, putts: 1 },
+        { holeNumber: 9, strokes: null, putts: 2 },
+      ],
+    };
+    expect(refusedPlayerText(ola, [{ userId: 'ola', name: 'Ola', locked: false }])).toEqual({
+      message:
+        'Du kan ikke lenger føre for Ola. Ikke sendt: 4 på hull 1, 4 på hull 2, 4 på hull 3, 4 på hull 4, ' +
+        '4 på hull 5, 4 på hull 6, tomt på hull 7, 1 putt på hull 8 og 2 putter på hull 9.',
+      hint: 'Gi tallene til den som fører for Ola nå.',
+    });
+    expect(refusedPlayerText(ola, []).hint).toBe('Gi tallene til den som fører for en medspiller nå.');
   });
 
   it('fyller hullene inn i meldingen for hver grunn', () => {

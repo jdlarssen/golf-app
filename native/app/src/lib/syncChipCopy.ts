@@ -8,6 +8,7 @@
 // Karantenen forklares med SyncBanners egne tekster (`SYNC_BANNER_TEXT`), så et
 // slag som ikke kom fram beskrives likt begge steder.
 import type { SyncCellState, SyncChipState } from '../../../../lib/sync/roundSyncState';
+import type { RefusedPlayer } from '../../../../lib/sync/refusedStrokes';
 import { formatHoleList } from './syncBannerCopy';
 
 export const SYNC_CHIP_TEXT = {
@@ -76,6 +77,13 @@ export function pendingText({
   return waitingForNetwork
     ? `${subject} er lagret på telefonen og sendes av seg selv når nettet er tilbake.`
     : `${subject} er lagret på telefonen. Appen prøver å sende ${one ? 'det' : 'dem'} igjen.`;
+}
+
+/** Tittelen når serveren sier nei. Et tømt hull eller bare putter er ikke et slag. */
+export function refusedTitle(refused: readonly RefusedPlayer[]): string {
+  const strokes = refused.flatMap((player) => player.strokes);
+  if (strokes.some((s) => s.strokes == null)) return 'Ikke alt er sendt';
+  return strokes.length === 1 ? 'Ett slag er ikke sendt' : `${strokes.length} slag er ikke sendt`;
 }
 
 export function retakeHoleText(hole: number): string {

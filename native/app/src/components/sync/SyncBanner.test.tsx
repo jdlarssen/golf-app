@@ -9,7 +9,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { Alert } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import type { ConflictRecord, SyncQueueItem, TeeShotQueueItem } from '../../data/db';
+import type { ConflictRecord, LocalScore, SyncQueueItem, TeeShotQueueItem } from '../../data/db';
 import { REFUSED_TEE_SHOT_ERROR, REFUSED_WRITE_ERROR } from '../../../../../lib/sync/classifyError';
 import { SyncBanner } from './SyncBanner';
 
@@ -17,7 +17,18 @@ const GAME = 'game-1';
 const OTHER = 'game-2';
 const ME = 'user-me';
 
-const mockState: { queue: SyncQueueItem[]; teeShots: TeeShotQueueItem[]; conflicts: ConflictRecord[] } = {
+const PEOPLE = [
+  { userId: ME, name: 'Meg', locked: false },
+  { userId: 'ola', name: 'Ola', locked: false },
+];
+
+const mockState: {
+  queue: SyncQueueItem[];
+  teeShots: TeeShotQueueItem[];
+  conflicts: ConflictRecord[];
+  scores: LocalScore[];
+} = {
+  scores: [],
   queue: [],
   teeShots: [],
   conflicts: [],
@@ -30,6 +41,7 @@ jest.mock('../../data/db', () => ({
   withTxn: require('../../test/txnPassthrough').txnPassthrough(),
   listQueue: jest.fn(async () => mockState.queue),
   listTeeShotQueue: jest.fn(async () => mockState.teeShots),
+  listScoresForGame: jest.fn(async () => mockState.scores),
   // #2751: et utslagsvalg i køen. Banneret skal ikke lese det.
   listPendingTeeStarters: jest.fn(async () => [
     { gameId: 'game-1', teamNumber: 1, teeStarterId: 'me', pending: true, attemptCount: 0 },
@@ -86,17 +98,50 @@ beforeEach(() => {
   mockState.queue = [];
   mockState.teeShots = [];
   mockState.conflicts = [];
+  mockState.scores = [];
 });
 
 describe('SyncBanner', () => {
+  it('slag serveren sier nei til for en medspiller: navn, hull og tall, og ingen knapp som fjerner dem', async () => {
+    mockState.queue = [4, 5, 6].map((hole) => ({
+      ...item(`ola${hole}`, GAME, hole, false),
+      scoreId: `${GAME}:ola:${hole}`,
+      lastError: hole === 6 ? 'Network request failed' : 'new row violates row-level security policy for table "scores"',
+    }));
+    mockState.scores = [
+      [4, 5],
+      [5, 4],
+      [6, 6],
+    ].map(([holeNumber, strokes]) => ({
+      id: `${GAME}:ola:${holeNumber}`,
+      gameId: GAME,
+      userId: 'ola',
+      holeNumber,
+      strokes,
+      putts: null,
+      enteredBy: ME,
+      clientUpdatedAt: '2026-09-21T10:00:00.000Z',
+      serverUpdatedAt: null,
+    }));
+    await render(<SyncBanner gameId={GAME} viewerId={ME} people={PEOPLE} />);
+    expect(
+      await screen.findByText('Du kan ikke lenger føre for Ola. Ikke sendt: 5 på hull 4, 4 på hull 5 og 6 på hull 6.'),
+    ).toBeTruthy();
+    expect(screen.getByText('Gi tallene til den som fører for Ola nå.')).toBeTruthy();
+    expect(screen.queryByTestId('quarantine-dismiss')).toBeNull();
+    await fireEvent.press(screen.getByTestId('refused-retry'));
+    expect(drainQueue).toHaveBeenCalledTimes(1);
+    expect(deleteQueueItem).not.toHaveBeenCalled();
+  });
+
   it('tegner ingenting når køen er tom og ingen konflikter finnes', async () => {
-    await render(<SyncBanner gameId={GAME} />);
+    await render(<SyncBanner gameId={GAME} viewerId={ME} people={PEOPLE} />);
     await waitFor(() => expect(require('../../data/db').listQueue).toHaveBeenCalled());
     expect(screen.queryByTestId('sync-banner')).toBeNull();
   });
 
   it('et utslagsvalg som venter, er ikke noe banneret sier fra om', async () => {
-    await render(<SyncBanner gameId={GAME} />);
+    await render(<SyncBanner gameId={GAME} viewerId={ME} people={PEOPLE} />);
     await waitFor(() => expect(require('../../data/db').listQueue).toHaveBeenCalled());
     expect(require('../../data/db').listPendingTeeStarters).not.toHaveBeenCalled();
     expect(screen.queryByTestId('sync-banner')).toBeNull();
@@ -114,7 +159,7 @@ describe('SyncBanner', () => {
       confirm = buttons?.find((b) => b.style === 'destructive')?.onPress as () => void;
     });
 
-    await render(<SyncBanner gameId={GAME} />);
+    await render(<SyncBanner gameId={GAME} viewerId={ME} people={PEOPLE} />);
 
     await waitFor(() =>
       expect(screen.getByTestId('quarantine-holes')).toHaveTextContent(
@@ -182,7 +227,7 @@ describe('SyncBanner', () => {
     ];
     const alert = jest.spyOn(Alert, 'alert');
 
-    await render(<SyncBanner gameId={GAME} />);
+    await render(<SyncBanner gameId={GAME} viewerId={ME} people={PEOPLE} />);
 
     await waitFor(() => expect(screen.getByTestId('quarantine-holes')).toHaveTextContent('Hull 7 ble ikke lagret.'));
     expect(screen.getByTestId('quarantine-locked-hint')).toBeTruthy();
@@ -209,7 +254,7 @@ describe('SyncBanner', () => {
       },
     ];
 
-    await render(<SyncBanner gameId={GAME} />);
+    await render(<SyncBanner gameId={GAME} viewerId={ME} people={PEOPLE} />);
 
     await waitFor(() =>
       expect(
@@ -228,7 +273,7 @@ describe('SyncBanner', () => {
     });
     mockState.conflicts = [late(10), late(7)];
 
-    await render(<SyncBanner gameId={GAME} />);
+    await render(<SyncBanner gameId={GAME} viewerId={ME} people={PEOPLE} />);
 
     await waitFor(() => expect(screen.getByText(/^Hull 7 og 10: Laget har levert/)).toBeTruthy());
     await fireEvent.press(screen.getByTestId('conflict-dismiss'));
@@ -242,7 +287,7 @@ describe('SyncBanner', () => {
     };
     mockState.conflicts = [late];
 
-    await render(<SyncBanner gameId={GAME} />);
+    await render(<SyncBanner gameId={GAME} viewerId={ME} people={PEOPLE} />);
 
     await waitFor(() =>
       expect(

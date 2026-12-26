@@ -1,7 +1,7 @@
 // native/app/src/lib/syncChipCopy.test.ts
 // #2348: tekstene i lagringsbrikka og arket. Tallet i brikka er slag, ikke hull,
 // og «når nettet er tilbake» står bare når det er nettet som mangler.
-import { SYNC_CHIP_TEXT, cellA11yLabel, pendingText, retakeHoleText, syncChipText } from './syncChipCopy';
+import { SYNC_CHIP_TEXT, cellA11yLabel, pendingText, refusedTitle, retakeHoleText, syncChipText } from './syncChipCopy';
 
 describe('syncChipText', () => {
   it.each([
@@ -48,4 +48,16 @@ it('arket, lenka og skjermleseren', () => {
   expect(retakeHoleText(7)).toBe('Tast hull 7 på nytt');
   expect(cellA11yLabel(7, 'pending')).toBe('Hull 7: på telefonen');
   expect(cellA11yLabel(2, 'empty')).toBe('Hull 2: ikke tastet');
+});
+
+describe('refusedTitle', () => {
+  const player = (...strokes: (number | null)[]) => ({
+    userId: 'ola',
+    strokes: strokes.map((n, i) => ({ holeNumber: i + 1, strokes: n, putts: null })),
+  });
+  it('teller slag, og sier bare «Ikke alt er sendt» når et hull er tømt', () => {
+    expect(refusedTitle([player(5)])).toBe('Ett slag er ikke sendt');
+    expect(refusedTitle([player(5, 4), player(6)])).toBe('3 slag er ikke sendt');
+    expect(refusedTitle([player(5, null)])).toBe('Ikke alt er sendt');
+  });
 });

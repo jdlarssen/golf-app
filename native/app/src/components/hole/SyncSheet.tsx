@@ -20,13 +20,15 @@ import {
   type RoundSyncState,
   type SyncCellState,
 } from '../../../../../lib/sync/roundSyncState';
+import type { RefusedPlayer, SyncPerson } from '../../../../../lib/sync/refusedStrokes';
 import { drainQueue } from '../../data/syncWorker';
-import { SYNC_BANNER_TEXT, quarantineHolesText } from '../../lib/syncBannerCopy';
+import { SYNC_BANNER_TEXT, quarantineHolesText, refusedPlayerText } from '../../lib/syncBannerCopy';
 import {
   SYNC_CELL_TEXT,
   SYNC_CHIP_TEXT,
   cellA11yLabel,
   pendingText,
+  refusedTitle,
   retakeHoleText,
 } from '../../lib/syncChipCopy';
 import {
@@ -70,6 +72,9 @@ function chunk<T>(items: readonly T[], size: number): T[][] {
 export function SyncSheet({
   open,
   state,
+  refused,
+  waiting,
+  people,
   scoredHoles,
   holes,
   online,
@@ -80,6 +85,10 @@ export function SyncSheet({
 }: {
   open: boolean;
   state: RoundSyncState;
+  /** Slag serveren sier nei til for en medspiller, og `state` uten dem (`useRoundSyncState`). */
+  refused: readonly RefusedPlayer[];
+  waiting: RoundSyncState;
+  people: readonly SyncPerson[];
   scoredHoles: ReadonlySet<number>;
   /** Spillets egne hull (`gameHoleNumbers`); køen og slagene gjelder bare dem. */
   holes: readonly number[];
@@ -100,7 +109,9 @@ export function SyncSheet({
   const quarantined = state.quarantinedHoles.length > 0;
   const retakeHoles = state.quarantinedHoles.filter((n) => !state.quarantineLockedHoles.includes(n));
   const pending = state.pendingScoreCount + state.pendingTeeShotCount > 0;
-  const waitingForNetwork = !online || state.lastErrorIsNetwork;
+  // Det som sendes av seg selv: alt som venter, unntatt det serveren sier nei til.
+  const others = waiting.pendingScoreCount + waiting.pendingTeeShotCount > 0;
+  const waitingForNetwork = !online || waiting.lastErrorIsNetwork;
 
   const retry = async () => {
     if (retrying) return;
@@ -117,6 +128,15 @@ export function SyncSheet({
   const present = CELL_ORDER.filter((s) => cells.some((cell) => cell.state === s));
   // Sollys: hvite flater med svart kant, som resten av hullsiden.
   const edge = sunlight ? { borderWidth: hole.borderW, borderColor: colors.border } : null;
+
+  const refusedTexts = refused.map((player) => {
+    const { message, hint } = refusedPlayerText(player, people);
+    return (
+      <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} key={player.userId} style={[styles.body, { color: colors.muted }]} testID="sync-sheet-refused">
+        {`${message} ${hint}`}
+      </Text>
+    );
+  });
 
   return (
     <Modal transparent visible animationType="none" onRequestClose={onClose}>
@@ -149,21 +169,26 @@ export function SyncSheet({
           <View style={[styles.handle, { backgroundColor: sheetGrabber(scheme) }]} />
           <View>
             <Text maxFontSizeMultiplier={HOLE_TEXT_CAP}
-              style={[styles.title, { color: quarantined ? colors.danger : colors.text }]}
+              style={[styles.title, { color: quarantined || refused.length > 0 ? colors.danger : colors.text }]}
               accessibilityRole="header"
               testID="sync-sheet-title"
             >
-              {quarantined ? quarantineHolesText(state.quarantinedHoles) : SYNC_CHIP_TEXT.sheetTitle}
+              {quarantined
+                ? quarantineHolesText(state.quarantinedHoles)
+                : refused.length > 0
+                  ? refusedTitle(refused)
+                  : SYNC_CHIP_TEXT.sheetTitle}
             </Text>
-            {pending || !quarantined ? (
+            {quarantined ? null : refusedTexts}
+            {others || (!quarantined && refused.length === 0) ? (
               <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.body, { color: colors.muted }]} testID="sync-sheet-body">
-                {pending
+                {others
                   ? `${online ? '' : `${SYNC_CHIP_TEXT.noCoverage} `}${pendingText({
                       // Slagene nevner bare hull med slag; står bare utslagsvalg
                       // igjen, er det de hullene.
-                      holes: state.pendingScoreCount > 0 ? state.pendingScoreHoles : state.pendingHoles,
-                      pendingScoreCount: state.pendingScoreCount,
-                      pendingTeeShotCount: state.pendingTeeShotCount,
+                      holes: waiting.pendingScoreCount > 0 ? waiting.pendingScoreHoles : waiting.pendingHoles,
+                      pendingScoreCount: waiting.pendingScoreCount,
+                      pendingTeeShotCount: waiting.pendingTeeShotCount,
                       waitingForNetwork,
                     })}`
                   : `${online ? '' : `${SYNC_CHIP_TEXT.noCoverage} `}${SYNC_CHIP_TEXT.allSent}`}
@@ -192,6 +217,9 @@ export function SyncSheet({
               ))}
             </View>
           ) : null}
+
+          {/* Hullene over har sin egen forklaring; medspillerens slag kommer etter den. */}
+          {quarantined && refused.length > 0 ? <View>{refusedTexts}</View> : null}
 
           <View style={styles.grid} testID="sync-grid">
             {chunk(cells, COLUMNS).map((row) => (
@@ -249,7 +277,7 @@ export function SyncSheet({
 
           {/* Løftet om at slagene blir liggende og sendes, gjelder bare det som venter.
               Karantene sendes aldri av seg selv. */}
-          {pending ? (
+          {others ? (
             <View style={[styles.noteBox, { backgroundColor: colors.trackBg }, edge]} testID="sync-sheet-note">
               <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.note, { color: colors.muted }]}>{SYNC_CHIP_TEXT.keepGoing}</Text>
             </View>

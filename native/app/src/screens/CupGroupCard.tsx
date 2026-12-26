@@ -14,6 +14,7 @@ import { Card, OutlinedButton, PageHead, Pills, text } from '../components/cup/r
 import { SpecificValueSheet } from '../components/hole/SpecificValueSheet';
 import { kickerHeader } from '../components/KickerHeader';
 import { SyncBanner } from '../components/sync/SyncBanner';
+import { bundleSyncPeople } from '../lib/syncPeople';
 import { Tap } from '../components/Tap';
 import type { LocalScore } from '../data/db';
 import { fetchScoringLinks } from '../data/scoringLinks';
@@ -209,7 +210,7 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
       testID="cup-group-card-screen"
     >
       {/* Et avvist slag forsvinner fra ruta. Her står hvorfor. */}
-      <SyncBanner gameId={gameId} />
+      <SyncBanner gameId={gameId} viewerId={userId} people={bundleSyncPeople(bundle)} />
       <PageHead title={title} />
       {shown.some(({ holeNumber: hole }) => cellsOn(hole).some(({ userId: id }) => canWrite({ userId: id, hole }))) ? (
         <Text style={[text.p14, styles.hint, { color: colors.muted }]}>{GROUP_CARD_TEXT.hint}</Text>
