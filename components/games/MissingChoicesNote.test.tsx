@@ -14,6 +14,7 @@ vi.mock('@/lib/scoring/buildModeResultForGame', () => ({
 }));
 
 import { buildModeResultForGame } from '@/lib/scoring/buildModeResultForGame';
+import { miniCupRound } from '@/lib/games/__fixtures__/miniCupRound';
 import { MissingChoicesNote } from './MissingChoicesNote';
 
 const wolfRows = (...missing: number[]) => ({
@@ -26,7 +27,7 @@ const wolfRows = (...missing: number[]) => ({
 });
 const strokes = Array.from({ length: 18 }, (_, i) => ({ hole_number: i + 1, strokes: 4 }));
 
-async function note(gameMode: 'wolf' | 'skins' = 'wolf') {
+async function note(gameMode: 'wolf' | 'skins' | 'mini_cup' = 'wolf') {
   const element = await MissingChoicesNote({ gameId: crypto.randomUUID(), gameMode });
   render(<>{element}</>);
   return screen.queryByTestId('missing-choices')?.textContent ?? null;
@@ -56,6 +57,19 @@ describe('MissingChoicesNote', () => {
   it('lists several holes', async () => {
     result.current = wolfRows(5, 9, 14);
     expect(await note()).toBe('Hull 5, 9 og 14 mangler Wolf-valget. Hullene gir ingen poeng.');
+  });
+
+  // #3199: the same note tells that a final has no winner yet.
+  it('names the finals without a winner in a minicup, and is quiet when both have one', async () => {
+    result.current = miniCupRound({ through: 12 });
+    expect(await note('mini_cup')).toBe(
+      'Finalen og bronsefinalen har ingen vinner ennå. Avslutter du nå, står de uten vinner.',
+    );
+  });
+
+  it('a minicup where both finals are won: nothing', async () => {
+    result.current = miniCupRound();
+    expect(await note('mini_cup')).toBeNull();
   });
 
   it('says nothing when the choices could not be read, and the page still opens', async () => {

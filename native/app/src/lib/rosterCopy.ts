@@ -21,6 +21,7 @@ import type { InviteFailure } from '../data/inviteToGame';
 import type { RosterActionFailure } from '../data/rosterActions';
 import type { SelfWithdrawFailure } from '../data/withdrawSelf';
 import type { StartRoundRefusal } from '../data/startGame';
+import { APP_MODE_LABELS } from './appFormats';
 import { WEB_LINK_TEXT } from './webLink';
 
 /**
@@ -462,7 +463,7 @@ export function describeStartRefusal(refusal: StartRoundRefusal): string {
         return `Acey Deucey trenger nøyaktig 4 spillere for å starte. Nå er ${count} påmeldt.`;
       }
       if (refusal.rotationMode === 'mini_cup') {
-        return `Minicup trenger nøyaktig 4 spillere for å starte. Nå er ${count} påmeldt.`;
+        return `${APP_MODE_LABELS.mini_cup} trenger nøyaktig 4 spillere for å starte. Nå er ${count} påmeldt.`;
       }
       if (refusal.rotationMode === 'nines') {
         return `Nines trenger nøyaktig 3 spillere for å starte. Nå er ${count} påmeldt.`;
