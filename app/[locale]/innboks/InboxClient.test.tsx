@@ -179,6 +179,7 @@ function inbox(rows: InboxRow[]) {
       signupErrorText={{
         game_locked: 'Spillet er startet eller avsluttet. Påmeldinger kan ikke endres lenger.',
         no_team_slot: 'Spillet har ingen ledige lag igjen.',
+        cup_roster_locked: 'Runden hører til en cup.',
       }}
     />
   );
@@ -447,13 +448,17 @@ describe('InboxClient', () => {
       expect(screen.getByTestId('inbox-section-today')).toHaveTextContent('Kristian meldte seg på');
     });
 
-    it('ingen ledig lagplass → tilbake, med påmeldingssidens tekst', async () => {
-      decideMock.mockResolvedValue({ ok: false, reason: 'no_team_slot' });
+    // The cup round's request can still be declined (#3174), so it waits too.
+    it.each([
+      ['no_team_slot', 'Spillet har ingen ledige lag igjen.'],
+      ['cup_roster_locked', 'Runden hører til en cup.'],
+    ])('%s → tilbake, med påmeldingssidens tekst', async (reason, text) => {
+      decideMock.mockResolvedValue({ ok: false, reason });
       renderInbox([makeRequest('r')]);
       await act(async () => {
         fireEvent.click(screen.getByRole('button', { name: 'Godta' }));
       });
-      expect(screen.getByTestId('inbox-action-error')).toHaveTextContent('Spillet har ingen ledige lag igjen.');
+      expect(screen.getByTestId('inbox-action-error')).toHaveTextContent(text);
       expect(screen.getByRole('button', { name: 'Godta' })).toBeInTheDocument();
     });
   });
