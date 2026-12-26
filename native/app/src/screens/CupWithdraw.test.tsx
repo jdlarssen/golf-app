@@ -168,6 +168,14 @@ describe('arrangøren trekker en spiller', () => {
     expect((await screen.findByTestId('cup-withdraw-choice-yes-fb')).props.accessibilityState.selected).toBe(true);
   });
 
+  // #3174: best ballen i en splittet cup-dag er scorekortet til singlene.
+  it.each([true, false])('trekket stopper en runde andre kamper leser: %s', async (stopsSharedRound) => {
+    mockView = { ok: true, view: asAdmin({ matches: [{ ...view().matches[0]!, stopsSharedRound }] }) };
+    await renderWithdraw('ola');
+    expect(await screen.findByTestId('cup-withdraw-consequences')).toBeTruthy();
+    expect(screen.queryByText(/best ballen ikke spilles/) !== null).toBe(stopsSharedRound);
+  });
+
   it('serveren sier nei: nettets setning, og du blir på skjermen', async () => {
     mockView = { ok: true, view: asAdmin() };
     mockAction = { ok: false, reason: 'no_pending_matches' };

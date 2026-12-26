@@ -45,6 +45,8 @@ export const WITHDRAW_TEXT = {
   withdrawPending: 'Registrerer …',
   cancelButton: 'Avbryt',
   selfNote: 'Arrangøren ser trekket på cupsiden med en gang.',
+  sharedRoundNote:
+    'Når den andre singelen i gruppa har startet, kan best ballen ikke spilles. Det gjelder også om du angrer trekket.',
   undoHeading: 'Angre trekket for {name}?',
   undoBody:
     'Kampene som ennå ikke har startet spilles som normalt igjen. Har tee-tiden passert, starter de i løpet av et minutt.',

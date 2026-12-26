@@ -27,7 +27,7 @@ import {
   type StartBlockInput,
 } from './startBlockReason';
 import type { StartBlockReason } from './startBlockReasons';
-import { holdsItsMatches, inBundle, playersOutsideMatches } from './roundBundle';
+import { inBundle, playersOutsideMatches, roundBeforeStart } from './roundBundle';
 import { isCupRound } from './signupClosed';
 
 /**
@@ -94,6 +94,8 @@ export type StartScheduledGameCoreResult =
       started: boolean;
       gameName: string;
       expiredSignups: ExpiredSignup[];
+      /** #3174: the start took it off the round it read. The caller read the link before. */
+      leftRound?: boolean;
     }
   | StartScheduledGameFailure;
 
@@ -151,6 +153,8 @@ export type ReadStartInputsResult =
       game: StartGameRow;
       roster: StartRosterRow[];
       input: StartBlockInput;
+      /** #3174: the round it reads was decided by a withdrawal, so it starts on its own. */
+      leavesRound: boolean;
     }
   // Already started (or finished) by someone else.
   | { ok: true; status: 'active' | 'finished'; gameName: string }
@@ -219,13 +223,14 @@ export async function readStartInputs(
   // whose round has not started.
   let playerOutsideMatches = false;
   let waitsForRound = false;
+  let leavesRound = false;
   if (isCupRound(game)) {
     try {
       const active = roster.filter((r) => r.withdrawn_at == null);
       // An ordinary match has its sides on the page, and its own message about them.
       playerOutsideMatches =
         (await playersOutsideMatches(supabase, gameId, game, active)).size > 0 && (await inBundle(supabase, gameId, game));
-      waitsForRound = await holdsItsMatches(supabase, game.source_game_id);
+      ({ waits: waitsForRound, leaves: leavesRound } = await roundBeforeStart(supabase, game.source_game_id));
     } catch (err) {
       console.error('[startScheduledGame] cup round read failed', { gameId, error: err });
       return { ok: false, reason: 'db_players' };
@@ -268,6 +273,7 @@ export async function readStartInputs(
     status: 'scheduled',
     game,
     roster,
+    leavesRound,
     input: {
       gameMode: game.game_mode,
       modeConfig: game.mode_config,
@@ -350,7 +356,7 @@ export async function startScheduledGameCore(
   if (read.status !== 'scheduled') {
     return { ok: true, started: false, gameName: read.gameName, expiredSignups: [] };
   }
-  const { game, roster } = read;
+  const { game, roster, leavesRound } = read;
 
   // 2. Every guard, in one place (#2204): the pages that explain a stuck round
   //    ask the same function. Nothing is written before it passes.
@@ -528,9 +534,19 @@ export async function startScheduledGameCore(
   //    makes this a no-op — that's fine, the end state is what we want.
   //    `.select('id')` reveals who won: the winner gets the updated row
   //    back, no-op losers get an empty array (drives `started`).
+  //    #3174: a match whose round never starts leaves it in the same write, and
+  //    gets its own scorecard. `left_round_id` tells the undo of the withdrawal
+  //    that the round can not be played any more.
   const { data: flipped, error: flipError } = await supabase
     .from('games')
-    .update({ status: 'active', started_at: new Date().toISOString() })
+    .update({
+      status: 'active',
+      started_at: new Date().toISOString(),
+      ...(leavesRound && {
+        source_game_id: null,
+        mode_config: { ...(game.mode_config as Record<string, Json>), left_round_id: game.source_game_id },
+      }),
+    })
     .eq('id', gameId)
     .eq('status', 'scheduled')
     .select('id');
@@ -557,7 +573,7 @@ export async function startScheduledGameCore(
       )
     : [];
 
-  return { ok: true, started, gameName: game.name, expiredSignups };
+  return { ok: true, started, gameName: game.name, expiredSignups, leftRound: leavesRound };
 }
 
 /**
