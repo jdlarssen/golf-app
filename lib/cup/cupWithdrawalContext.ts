@@ -49,6 +49,12 @@ export type CupWithdrawalMatchView = {
    * bare i en fourball der makkeren spiller videre alene.
    */
   outcome: CupMatchWithdrawal | null;
+  /**
+   * #3174: trekket avgjør en runde som andre kamper leser slagene fra (best
+   * ballen i en splittet cup-dag). Når en av dem har startet uten den, kan den
+   * ikke spilles, heller ikke om trekket angres.
+   */
+  stopsSharedRound: boolean;
 };
 
 export type CupWithdrawalContext = {
@@ -72,6 +78,7 @@ type GameRow = {
   status: 'draft' | 'scheduled' | 'active' | 'finished';
   game_mode: string;
   mode_config: unknown;
+  source_game_id: string | null;
   tournament_match_label: string | null;
   scheduled_tee_off_at: string | null;
   created_at: string;
@@ -117,7 +124,7 @@ export async function loadCupWithdrawalContext(args: {
   const { data: gameRows, error: gErr } = await admin
     .from('games')
     .select(
-      'id, status, game_mode, mode_config, tournament_match_label, scheduled_tee_off_at, created_at',
+      'id, status, game_mode, mode_config, source_game_id, tournament_match_label, scheduled_tee_off_at, created_at',
     )
     .eq('tournament_id', tournamentId)
     // #3174: rundekortet er ingen kamp. Trekket skrives på det også, men siden
@@ -212,6 +219,7 @@ export async function loadCupWithdrawalContext(args: {
       side,
       alreadyWithdrawn: me.withdrawn_at != null,
       outcome,
+      stopsSharedRound: outcome !== null && games.some((other) => other.source_game_id === game.id),
     };
 
     // E3: startede og ferdige kamper røres aldri av et trekk.

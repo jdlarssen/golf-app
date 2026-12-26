@@ -12,7 +12,8 @@ export type StartScheduledGameResult =
   // Konkurrerende callere (cron-sweep, E1-fallback, admin-knapp) får
   // ok:true/started:false når en annen var først — varsel-fan-out skal
   // kun skje hos vinneren, ellers dobles game_started-varslene (#502).
-  | { ok: true; started: boolean }
+  // `leftRound`: se kjernen (#3174).
+  | { ok: true; started: boolean; leftRound?: boolean }
   // Avslags-formen (med hele reason-unionen) bor i kjernen — se
   // `startScheduledGameCore.ts`. Den er uendret herfra sett.
   | StartScheduledGameFailure;
@@ -51,7 +52,7 @@ export async function startScheduledGame(
     await notifyExpiredSignups(gameId, result.gameName, result.expiredSignups);
   }
 
-  return { ok: true, started: result.started };
+  return { ok: true, started: result.started, ...(result.leftRound && { leftRound: true }) };
 }
 
 /**

@@ -117,6 +117,8 @@ export type AppCupWithdrawalMatch = {
   canPlayOn: boolean;
   playOn: boolean;
   partnerName: string | null;
+  /** #3174: other matches read this round. Absent on an older server. */
+  stopsSharedRound?: boolean;
 };
 
 /** One confirmation screen: the player's own, the organiser's, or the undo. */
