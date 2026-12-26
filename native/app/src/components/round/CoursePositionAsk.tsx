@@ -19,6 +19,7 @@ import * as Location from 'expo-location';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { roundCanReportPosition } from '../../../../../lib/geo/reportWindow';
+import { roundPosition } from '../../../../../lib/geo/roundPosition';
 import { courseConfirmedByPlayers, sendCoursePositionReport } from '../../data/coursePositionReport';
 import { COURSE_POSITION_TEXT } from '../../lib/coursePositionCopy';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
@@ -45,11 +46,11 @@ async function remember(courseId: string, answer: Answer): Promise<void> {
   }
 }
 
-/** Telefonens omtrentlige posisjon nå, én gang, eller `null` når den ikke kom. Aldri en gammel posisjon. */
+/** Telefonens omtrentlige posisjon nå, én gang og avrundet til rundt 1 km, eller `null` når den ikke kom. Aldri en gammel posisjon. */
 async function approximatePosition(): Promise<{ lat: number; lng: number } | null> {
   try {
     const fix = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low });
-    return { lat: fix.coords.latitude, lng: fix.coords.longitude };
+    return roundPosition({ lat: fix.coords.latitude, lng: fix.coords.longitude });
   } catch {
     return null;
   }

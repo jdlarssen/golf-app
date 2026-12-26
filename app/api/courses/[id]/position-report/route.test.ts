@@ -144,10 +144,10 @@ describe('POST /api/courses/[id]/position-report', () => {
     expect(writes()).toEqual([]);
   });
 
-  it('keeps the report rounded to 3 decimals, with the caller from the token', async () => {
+  it('keeps the report rounded to 2 decimals, with the caller from the token', async () => {
     await call({ lat: 63.817349, lng: 11.414549, accuracyM: 1200 });
     const upsert = fake.ops.find((op) => op.kind === 'upsert');
-    expect(upsert?.rows?.[0]).toMatchObject({ course_id: COURSE, user_id: 'spiller', lat: 63.817, lng: 11.415 });
+    expect(upsert?.rows?.[0]).toMatchObject({ course_id: COURSE, user_id: 'spiller', lat: 63.82, lng: 11.41 });
     // The accuracy is not kept: the approved privacy text does not name it.
     expect(upsert?.rows?.[0]).not.toHaveProperty('accuracy_m');
     expect(upsert?.onConflict).toBe('course_id,user_id');

@@ -8,7 +8,7 @@
 //     404 { error: 'not_found' } · 500 { error: 'failed' }
 //
 // Ingen feil vises: et svar som ikke er 200, er bare en bekreftelse som ikke
-// kom fram. Serveren avrunder posisjonen til 3 desimaler før den lagres.
+// kom fram. Posisjonen avrundes til 2 desimaler i appen og på serveren.
 import { supabase } from '../supabase';
 import { callWebRoute } from './webApi';
 

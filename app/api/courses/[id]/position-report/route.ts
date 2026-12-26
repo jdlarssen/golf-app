@@ -2,13 +2,14 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { authenticatedUserId } from '@/lib/api/appAuth';
 import { roundCanReportPosition } from '@/lib/geo/reportWindow';
 import { resolveCoursePosition, type CoursePlace } from '@/lib/geo/resolveCoursePosition';
+import { roundPosition } from '@/lib/geo/roundPosition';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { expectAffected } from '@/lib/supabase/affectedRows';
 import { isUuid } from '@/lib/url/isUuid';
 
 // #2464 part 3: a player on the course says «Ja, bruk posisjonen», and the app
-// sends the phone's approximate place once. The server keeps it rounded to 3
-// decimals (about 100 m) in course_position_reports (0273) and lets
+// sends the phone's approximate place once. The server keeps it rounded to 2
+// decimals (about 1 km) in course_position_reports (0273) and lets
 // `resolveCoursePosition` confirm or correct the course's place.
 //
 // Only a player in a round that is going on at this course today, outside a
@@ -26,8 +27,6 @@ import { isUuid } from '@/lib/url/isUuid';
 //     403 { error: 'not_playing' }   no round today at this course for the caller (also a uuid that is no course)
 //     404 { error: 'not_found' }     not a uuid
 //     500 { error: 'failed' }
-
-const round3 = (n: number) => Math.round(n * 1e3) / 1e3;
 
 function readBody(body: unknown): { lat: number; lng: number } | null {
   if (body === null || typeof body !== 'object') return null;
@@ -106,8 +105,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           {
             course_id: id,
             user_id: userId,
-            lat: round3(report.lat),
-            lng: round3(report.lng),
+            ...roundPosition(report),
             created_at: new Date().toISOString(),
           },
           { onConflict: 'course_id,user_id' },
