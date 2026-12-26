@@ -74,6 +74,7 @@ import { showsNetTotal } from '../../../../lib/scorecard/netTotal';
 import { resolveScorecardStamp } from '../../../../lib/scorecard/scorecardStamp';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 import type { QueueItemBase } from '../../../../lib/sync/db';
+import { groupConflicts, type ConflictGroup } from '../../../../lib/sync/conflictGroups';
 import { isBlockingDelivery, isBlockingItem } from '../../../../lib/sync/queueScope';
 import {
   ScorecardGrid,
@@ -99,7 +100,9 @@ import {
 } from '../components/scorecard/ScorecardStamp';
 import { ScorecardTotals } from '../components/scorecard/ScorecardTotals';
 import { SyncBanner } from '../components/sync/SyncBanner';
-import { getDb, listQueue, listTeeShotQueue } from '../data/db';
+import { getDb, listConflictsForGame, listQueue, listTeeShotQueue } from '../data/db';
+import { onStrokeReplaced } from '../data/strokeReplaced';
+import { conflictText } from '../lib/syncBannerCopy';
 import { refreshGameBundle } from '../data/gameBundle';
 import { submitCard } from '../data/submitCard';
 import { fetchMarkerOptions } from '../data/marker';
@@ -249,7 +252,8 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   }, [bundleKnown, gameId, frozenSibling]);
 
   // K11-3 (#3042): kortene leveringen låser, mitt og makkerkortene i `alsoFor`
-  // (samme utregning som `sendCard` sender). Et avslag på et annet kort når
+  // (samme utregning som `sendCard` sender), og hullene laget deler, på raden til
+  // en lagkamerat (`spiller:hull`, #3174). Et avslag på et annet kort når
   // aldri serveren ved å vente, og sperrer bare til en tømming er ferdig etter
   // fokus (`drainedSince`): da har det som regel fått ett forsøk til. Låser leveringen et
   // helt lagkort, her eller i første halvdel av en delt cup-dag, teller alt som
@@ -274,6 +278,10 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   // Når skjermen sist fikk fokus. `null` før første fokus, og da teller alt.
   const focusedAt = useRef<number | null>(null);
 
+  // #3174: hullene som mistet et slag fordi laget hadde levert. Spørsmålet under
+  // «Lever» sier det; da er varselet øverst ute av syne.
+  const [refused, setRefused] = useState<readonly ConflictGroup[]>([]);
+
   // Slagene som ventet sist køen ble lest. `null` til første lesing.
   const waitingStrokes = useRef<number | null>(null);
 
@@ -296,12 +304,16 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
       // Feilet lesingen, står tallet, og neste runde prøver igjen.
       const settled = waitingStrokes.current == null || strokes < waitingStrokes.current;
       if (settled && !(await reload())) return;
+      setRefused(groupConflicts(await listConflictsForGame(db, gameId), gameId));
       waitingStrokes.current = strokes;
       setQueueCounts({ strokes, teeShots: teeShotItems.filter(blocks).length });
     } catch (err: unknown) {
       console.error('[Scorecard] listQueue', err);
     }
-  }, [reload]);
+  }, [reload, gameId]);
+
+  // #3174: køen byttet ut et slag: noen på laget kan ha levert. Som på hullsiden.
+  useEffect(() => onStrokeReplaced(gameId, () => void refresh()), [gameId, refresh]);
 
   // Svaret på hvilke spill og kort som teller, er nytt: les køen med en gang.
   useEffect(() => {
@@ -701,6 +713,9 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
       void doSubmit();
       return;
     }
+    const lostHoles = (refused.find((group) => group.gameId === gameId && group.reason === 'team-delivered')?.holes ?? [])
+      .filter((hole) => rows.some((row) => row.holeNumber === hole && row.strokes == null));
+    const why = lostHoles.length > 0 ? `${conflictText({ reason: 'team-delivered', holes: lostHoles })}\n\n` : '';
     // A second fast tap would open a second dialog.
     confirming.current = true;
     const closed = () => {
@@ -711,8 +726,8 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     Alert.alert(
       teamMode ? 'Lever lagets kort?' : 'Lever scorekortet?',
       teamMode
-        ? `${missing} hull står uten slag. De blir stående som ikke spilt for hele laget. Dette kan bare angres av arrangøren.`
-        : `${missing} hull står uten slag. De blir stående som ikke spilt. Dette kan bare angres av arrangøren.`,
+        ? `${why}${missing} hull står uten slag. De blir stående som ikke spilt for hele laget. Dette kan bare angres av arrangøren.`
+        : `${why}${missing} hull står uten slag. De blir stående som ikke spilt. Dette kan bare angres av arrangøren.`,
       [
         { text: 'Avbryt', style: 'cancel', onPress: closed },
         {
