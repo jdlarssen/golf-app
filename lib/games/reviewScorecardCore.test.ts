@@ -469,6 +469,14 @@ describe('rejectScorecardCore', () => {
       expect(notifyMock).not.toHaveBeenCalled();
     });
 
+    it('en annen feil med samme ord er ikke et svar fra funksjonen: db', async () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      rpcMock.mockResolvedValueOnce({ data: null, error: { code: 'XX000', message: 'card_open' } });
+      await expect(reject('Feil sum', 'texas_scramble')).resolves.toEqual({ ok: false, reason: 'db' });
+      expect(notifyMock).not.toHaveBeenCalled();
+      errorSpy.mockRestore();
+    });
+
     it('funksjonen svarer ikke: db, og ingenting skrives utenom den', async () => {
       db.updateFails = true;
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});

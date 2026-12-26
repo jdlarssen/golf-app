@@ -78,12 +78,12 @@ describe('approvalHelpFor', () => {
     expect([help(players, [PER]), help(players, [KARI])]).toEqual(['own_card', 'on_behalf']);
   });
 
-  it('a card that waits for a marker is not the organiser to approve: the old line stands', () => {
+  it('a card that waits for its marker: neither a fellow player nor the organiser is named', () => {
     const players = [
       player(PER, { submittedByUserId: PER, markerUserId: 'marker' }),
       player(KARI, { submittedByUserId: PER, markerUserId: 'marker' }),
     ];
-    expect([help(players, [KARI]), help(players, [PER]), help(players, [PER, KARI])]).toEqual(['peer', 'peer', 'peer']);
+    expect([help(players, [KARI]), help(players, [PER]), help(players, [PER, KARI])]).toEqual(['marker', 'marker', 'marker']);
   });
 
   it('the own card and others, and no fellow player can approve any: each card has its own way out', () => {

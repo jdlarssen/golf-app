@@ -106,6 +106,18 @@ describe('describeEndRoundFailure', () => {
     expect(describeEndRoundFailure('not-all-approved', ['Per'], 'own_card')).toBe(END_GAME_TEXT.ownCardNoPeer);
   });
 
+  it('kort som venter på markøren: teksten nevner markøren, ikke en medspiller', () => {
+    expect(describeEndRoundFailure('not-all-approved', ['Kari'], 'marker')).toBe(
+      'Kortet til Kari mangler godkjenning. Markøren må godkjenne før du avslutter.',
+    );
+  });
+
+  it('eget kort og andres uten noen medspiller som kan godkjenne: lista sier veien ut på hvert kort', () => {
+    expect(describeEndRoundFailure('not-all-approved', ['Per', 'Kari'], 'per_card')).toBe(
+      'Kortene til Per og Kari mangler godkjenning, og ingen medspiller kan godkjenne dem. Se hva du kan gjøre på hvert kort i lista.',
+    );
+  });
+
   it('K9-3: flere kort som mangler godkjenning, står i flertall', () => {
     const onBehalf = describeEndRoundFailure('not-all-approved', ['Kari', 'Ola'], 'on_behalf');
     expect(onBehalf).toContain('Kortene til Kari og Ola mangler godkjenning');

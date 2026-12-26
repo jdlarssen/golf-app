@@ -11,11 +11,13 @@
 // det på skjermen, fanger at skjermen igjen leser rå rader.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { Platform } from 'react-native';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { bottomPadding, setBottomInset } from '../test/safeAreaMock';
 import type { BundleGame, BundlePlayer, GameBundle } from '../data/gameBundle';
 import type { ScreenProps } from '../navigation';
 import { stackNavigation } from '../test/stackNavigation';
+import { fireOnline } from '../test/syncTriggersMock';
+import { OFFLINE_NOTE } from '../lib/rosterCopy';
 import { Approve } from './Approve';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
@@ -360,6 +362,29 @@ describe('Approve', () => {
       change({ status: 'finished' }, {}, []);
       await answer('approve', 'not-active');
       expect(await screen.findByText(ENDED)).toBeTruthy();
+    });
+
+    it('runden er avsluttet, og kortet ble godkjent først: ingen kan åpne det nå', async () => {
+      rigPending();
+      await renderApprove();
+      await screen.findByTestId('approve-ny-kaptein');
+      change({ status: 'finished' }, { approvedAt: '2026-09-17T12:30:00.000Z', approvedByUserId: 'rival-b' }, []);
+      await answer('reject', 'not-active');
+      expect(await screen.findByText(ENDED)).toBeTruthy();
+      expect(screen.queryByText(/må arrangøren åpne det/)).toBeNull();
+    });
+
+    it('ikke noe svar fra serveren: skjermen påstår ikke at ingenting ble endret', async () => {
+      rigPending();
+      await renderApprove();
+      await screen.findByTestId('approve-ny-kaptein');
+      await answer('reject', 'offline');
+      await screen.findByText(OFFLINE_NOTE);
+      change({}, { submittedAt: null, submittedByUserId: null }, []);
+      await act(async () => fireOnline());
+      await waitFor(() => expect(screen.queryByTestId('approve-ny-kaptein')).toBeNull());
+      expect(screen.queryByText(OPENED)).toBeNull();
+      expect(screen.getByText(OFFLINE_NOTE)).toBeTruthy();
     });
   });
 

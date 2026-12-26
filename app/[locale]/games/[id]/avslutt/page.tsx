@@ -159,7 +159,7 @@ export default async function CreatorAvsluttPage({
     stampsFromRow,
     game.require_peer_approval,
   );
-  const { anyCanApprove, ownCardRow, fellowCanApprove } = finishApproval(
+  const { anyCanApprove, ownCardRow, fellowCanApprove, markerMustApprove } = finishApproval(
     // A guest cannot log in, so a guest never approves the organiser's card.
     (gamePlayers ?? []).map((gp) => ({ ...gp, is_guest: gp.users?.is_guest === true })),
     game.game_mode,
@@ -231,9 +231,14 @@ export default async function CreatorAvsluttPage({
               {t('unapprovedNote')}
             </p>
           )}
+          {markerMustApprove && (
+            <p data-testid="cards-await-marker" className="mt-2 text-text">
+              {t('markersNote')}
+            </p>
+          )}
           {anyCanApprove && (
             <p className="mt-2 text-text">
-              {t(fellowCanApprove ? 'approveOverrideNote' : 'approveOnlyOrganiserNote')}
+              {t(fellowCanApprove || markerMustApprove ? 'approveOverrideNote' : 'approveOnlyOrganiserNote')}
             </p>
           )}
           {ownCardRow === 'own_card_needs_peer' && (

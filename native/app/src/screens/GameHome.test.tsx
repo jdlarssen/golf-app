@@ -1549,10 +1549,10 @@ describe('GameHome — spillet finnes ikke', () => {
 
 // #2688: den som starter en ligaflight er `created_by`, men ikke arrangør.
 describe('GameHome i en ligaflight (#2688)', () => {
-  async function renderFlight(game: Partial<BundleGame>, mePlayer: Partial<BundlePlayer> = {}) {
+  async function renderFlight(game: Partial<BundleGame>, mePlayer: Partial<BundlePlayer> = {}, mate: Partial<BundlePlayer> = {}) {
     mockState.bundle = homeBundle({
       game: { createdBy: 'me', ...game },
-      players: [homePlayer({ userId: 'me', ...mePlayer }), homePlayer({ userId: 'ola' })],
+      players: [homePlayer({ userId: 'me', ...mePlayer }), homePlayer({ userId: 'ola', ...mate })],
     });
     mockState.scores = [];
     await render(
@@ -1612,6 +1612,16 @@ describe('GameHome i en ligaflight (#2688)', () => {
     const delivered = { submittedAt: at, submittedByUserId: 'me' };
     await renderFlight({ requirePeerApproval: true }, delivered);
     expect(screen.getByTestId('submitted-banner')).toHaveTextContent('Kortet er levert. Nå venter det på en makker.');
+  });
+
+  it.each([
+    ['makkeren er gjest', 'me', { isGuest: true }],
+    ['makkeren leverte kortet', 'ola', {}],
+    ['makkeren har trukket seg', 'me', { withdrawnAt: '2026-09-29T08:00:00.000Z' }],
+  ])('nevner ingen makker når ingen kan godkjenne kortet: %s', async (_case, submittedByUserId, mate) => {
+    const delivered = { submittedAt: '2026-09-29T09:00:00.000Z', submittedByUserId };
+    await renderFlight({ requirePeerApproval: true }, delivered, mate);
+    expect(screen.getByTestId('submitted-banner')).toHaveTextContent('Kortet er levert og venter på godkjenning.');
   });
 });
 

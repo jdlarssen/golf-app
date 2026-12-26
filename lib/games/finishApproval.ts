@@ -23,6 +23,8 @@ export type FinishApproval = {
    * too (#2661): the marker approves there, not the flight.
    */
   fellowCanApprove: boolean;
+  /** Someone else's card waits for its marker (#2661). The own card has its own line. */
+  markerMustApprove: boolean;
 };
 
 export function finishApproval(
@@ -39,5 +41,11 @@ export function finishApproval(
     anyCanApprove: rows.some((r) => r.row === 'can_approve'),
     ownCardRow: rows.find((r) => r.userId === viewer.userId)?.row,
     fellowCanApprove: fellowPlayerCanApprove(players, gameMode, viewer.userId, unapprovedUserIds),
+    markerMustApprove: players.some(
+      (p) =>
+        p.marker_user_id != null &&
+        p.user_id !== viewer.userId &&
+        unapprovedUserIds.includes(p.user_id),
+    ),
   };
 }

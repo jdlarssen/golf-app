@@ -51,6 +51,7 @@ export function TicketStub({
   onNavigate,
   onOpenGame,
   bundle,
+  canBeApprovedByPeer = true,
   roundCard,
 }: {
   stub: TicketStubModel;
@@ -82,6 +83,8 @@ export function TicketStub({
   roundCard?: { strokes: number; progress: boolean };
   /** #2204: venterommet sier hvorfor runden står fast etter tee-off. */
   bundle?: GameBundle;
+  /** En makker kan godkjenne kortet mitt, etter den delte `peersForApproval`. */
+  canBeApprovedByPeer?: boolean;
 }) {
   const { colors, ui } = useTheme();
 
@@ -185,6 +188,7 @@ export function TicketStub({
           onNavigate={onNavigate}
           holeHeader={bundle ? bundleHoleHeader(bundle) : undefined}
           leagueFlight={bundle?.game.leagueRoundId != null}
+          canBeApprovedByPeer={canBeApprovedByPeer}
           roundCard={roundCard}
         />
       );
@@ -201,6 +205,7 @@ function ActiveStub({
   onNavigate,
   holeHeader,
   leagueFlight,
+  canBeApprovedByPeer,
   roundCard,
 }: {
   stub: Extract<TicketStubModel, { kind: 'active' }>;
@@ -212,6 +217,7 @@ function ActiveStub({
   holeHeader?: { gameName: string; topLine: string };
   /** #2688: en ligaflight, der markøren (ikke en makker) svarer på kortet. */
   leagueFlight: boolean;
+  canBeApprovedByPeer: boolean;
   roundCard?: { strokes: number; progress: boolean };
 }) {
   const { colors, ui } = useTheme();
@@ -248,7 +254,9 @@ function ActiveStub({
             {stub.state === 'submitted_pending_approval'
               ? leagueFlight
                 ? TICKET_TEXT.submittedPendingMarker
-                : TICKET_TEXT.submittedPending
+                : canBeApprovedByPeer
+                  ? TICKET_TEXT.submittedPending
+                  : TICKET_TEXT.submittedPendingNoPeer
               : TICKET_TEXT.submittedApproved}
           </Text>
         </View>
