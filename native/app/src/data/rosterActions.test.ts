@@ -303,6 +303,7 @@ describe('rosterActions', () => {
 
     it.each<[number, Record<string, unknown>, string]>([
       [409, { error: 'game_locked' }, 'game-locked'],
+      [409, { error: 'game_locked', reason: 'cup_roster_locked' }, 'cup-roster-locked'],
       [409, { error: 'game_full' }, 'roster-full'],
       [409, { error: 'invite_not_allowed' }, 'rls-denied'],
       [403, { error: 'forbidden' }, 'rls-denied'],
