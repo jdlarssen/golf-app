@@ -256,7 +256,8 @@ describe('GenerateMatchesWizard: back after the cup was changed', () => {
     const { rerender } = render(<GenerateMatchesWizard {...BASE} players={SAVED} />);
     fireEvent.click(screen.getByTestId('cup-wizard-next'));
     fireEvent.click(screen.getByTestId('cup-wizard-generate'));
-    const text = 'Spillerne i cupen er endret. Se gjennom lagene, og prøv igjen.';
+    const text =
+      'Noen av spillerne er ikke med i cupen eller klubben lenger. Sjekk lista under «Spillere», og prøv igjen.';
     expect(await screen.findByText(text)).toBeInTheDocument();
     rerender(<GenerateMatchesWizard {...BASE} players={SAVED.filter((p) => p.id !== 'p2')} />);
     expect(screen.queryByTestId('cup-wizard-step2')).not.toBeInTheDocument();
