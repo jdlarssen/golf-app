@@ -158,7 +158,10 @@ describe('SurveyForm', () => {
       'the sign-in gate stops the call',
       () => {
         action.mockRejectedValueOnce(new Error('An unexpected response was received from the server.'));
-        gate.mockResolvedValueOnce({ type: 'opaqueredirect' });
+        // Followed, or asked about a page that is open to all, the redirect is lost.
+        gate.mockImplementationOnce(async (url, init) => ({
+          type: url === window.location.href && init?.redirect === 'manual' && init.method === 'HEAD' ? 'opaqueredirect' : 'basic',
+        }));
       },
     ],
   ])('signed out (%s): says so, points to the sign-in, and keeps the answers', async (_name, setUp) => {
@@ -169,7 +172,7 @@ describe('SurveyForm', () => {
     expect(await screen.findByTestId('survey-error')).toHaveTextContent('Du er logget ut');
     expect(screen.getByRole('link', { name: 'Logg inn' })).toHaveAttribute(
       'href',
-      expect.stringContaining(`/login?next=/liga/${LEAGUE}/sporreskjema`),
+      `/login?next=/liga/${LEAGUE}/sporreskjema`,
     );
     expect(window.sessionStorage).toHaveLength(1);
   });
