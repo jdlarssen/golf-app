@@ -4,6 +4,7 @@
 // spilleren uten bane midt i en runde. Derfor er «feil rører ikke forrige
 // oppføring» like viktig som selve rundturen.
 /* eslint-disable @typescript-eslint/no-require-imports -- modulene hentes per test, etter jest.resetModules() (se harness.ts) */
+import { bundleSyncPeople } from '../lib/syncPeople';
 import { useFreshModules } from '../test/harness';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
@@ -326,7 +327,7 @@ describe('gameBundle', () => {
       routeFrom({
         games: [
           queryStub({ data: { ...GAME_ROW, tournament_id: 'cup-1', source_game_id: 'host' }, error: null }),
-          queryStub({ data: { name: 'Fourball', game_players: [] }, error: null }),
+          queryStub({ data: { name: 'Fourball', status: 'active', game_players: [] }, error: null }),
         ],
         game_players: [queryStub({ data: PLAYER_ROWS, error: null })],
       });
@@ -768,7 +769,7 @@ describe('gameBundle', () => {
       routeFrom({
         games: [
           queryStub({ data: { ...GAME_ROW, ...overrides }, error: null }),
-          queryStub({ data: { name: 'Best ball, flight 1', game_players: [] }, error: null }),
+          queryStub({ data: { name: 'Best ball, flight 1', status: 'active', game_players: [] }, error: null }),
         ],
         game_players: [queryStub({ data: PLAYER_ROWS, error: null })],
       });
@@ -782,15 +783,23 @@ describe('gameBundle', () => {
 
     it('en avledet kamp får navnet på kampen slagene føres i', async () => {
       const { queryStub, routeFrom } = mocks();
+      const seat = (user_id: string, name: string, submitted_at: string | null = null) => ({
+        user_id,
+        team_number: null,
+        submitted_at,
+        withdrawn_at: null,
+        users: { name, nickname: null },
+      });
+      const onCard = [seat('kari', 'Kari Berg'), seat('ola', 'Ola Lie'), seat('jon', 'Jon Moe', '2026-12-26T12:00:00Z')];
       const roundQuery = queryStub({
         data: {
           name: 'Best ball, flight 1',
-          status: 'scheduled',
+          status: 'active',
           game_mode: 'best_ball',
           mode_config: { team_size: 2 },
           is_round_card: false,
           scheduled_tee_off_at: '2027-05-01T08:00:00.000Z',
-          game_players: [{ user_id: 'nina', team_number: 2, withdrawn_at: '2027-05-01T06:00:00.000Z' }],
+          game_players: [{ ...seat('nina', 'Nina Moen'), team_number: 2, withdrawn_at: '2027-05-01T06:00:00.000Z' }, ...onCard],
         },
         error: null,
       });
@@ -806,13 +815,23 @@ describe('gameBundle', () => {
       expect(roundQuery.steps).toContainEqual({ method: 'eq', args: ['id', 'host'] });
       // #3174: runden matchen leser, med det den delte trekk-regelen trenger.
       expect(fetched.sourceRound).toEqual({
-        status: 'scheduled',
+        status: 'active',
         gameMode: 'best_ball',
         modeConfig: { team_size: 2 },
         isRoundCard: false,
         scheduledTeeOffAt: '2027-05-01T08:00:00.000Z',
-        roster: [{ userId: 'nina', teamNumber: 2, withdrawnAt: '2027-05-01T06:00:00.000Z' }],
+        roster: [
+          { userId: 'nina', teamNumber: 2, withdrawnAt: '2027-05-01T06:00:00.000Z' },
+          ...['kari', 'ola', 'jon'].map((userId) => ({ userId, teamNumber: null, withdrawnAt: null })),
+        ],
       });
+      // The notices about lost strokes name everybody on the card, not only this match's players.
+      expect(bundleSyncPeople(fetched).map((p) => [p.userId, p.locked])).toEqual([
+        ['nina', true],
+        ['kari', false],
+        ['ola', false],
+        ['jon', true],
+      ]);
     });
 
     it('cupens status står i bundelen, og er null når den ikke kan leses', async () => {
@@ -840,13 +859,25 @@ describe('gameBundle', () => {
       expect(fetched.sourceGameName).toBeNull();
     });
 
+    it('kortet kan ikke leses: varslene bruker kampens egne spillere', async () => {
+      const { queryStub, routeFrom } = mocks();
+      routeFrom({
+        games: [queryStub({ data: { ...GAME_ROW, source_game_id: 'host' }, error: null }), queryStub({ data: null, error: null })],
+        game_players: [queryStub({ data: PLAYER_ROWS, error: null })],
+      });
+      const fetched = await bundleModule().refreshGameBundle(GAME);
+
+      expect(bundleSyncPeople(fetched).map((p) => p.userId)).toEqual(PLAYER_ROWS.map((p) => p.user_id));
+    });
+
     it('et vanlig spill henter ikke noe navn', async () => {
       riggFetch();
       const { refreshGameBundle } = bundleModule();
-
       const fetched = await refreshGameBundle(GAME);
+
       expect(fetched.sourceGameName).toBeNull();
       expect(fetched.sourceRound).toBeNull();
+      expect(bundleSyncPeople(fetched).map((p) => p.userId)).toEqual(PLAYER_ROWS.map((p) => p.user_id));
     });
   });
 
