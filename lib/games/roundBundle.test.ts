@@ -39,7 +39,7 @@ describe('a round and the matches that read it', () => {
 });
 
 describe('what a game is to its round', () => {
-  type Row = { id: string; status?: string; source_game_id?: string | null; tournaments?: { status: string } };
+  type Row = { id: string; status?: string; source_game_id?: string | null; tournaments?: { status: string } } & Record<string, unknown>;
   /** Answers as the table would: by id, or the games that read `source_game_id`. */
   function games(rows: Row[], error: { message: string } | null = null) {
     const fake = createAdminClientMock({
@@ -52,7 +52,18 @@ describe('what a game is to its round', () => {
     });
     return { client: fake.client as never, ops: fake.ops };
   }
-  const HOST = { id: 'front-9' };
+  const HOST = {
+    id: 'front-9',
+    game_mode: 'best_ball',
+    mode_config: { team_size: 2 },
+    is_round_card: false,
+    tournament_id: 'cup',
+    scheduled_tee_off_at: null,
+    game_players: [
+      { user_id: 'kari', team_number: 1, withdrawn_at: null },
+      { user_id: 'nina', team_number: 2, withdrawn_at: null as string | null },
+    ],
+  };
   const BACK = { id: 'back-9', source_game_id: 'front-9' };
 
   it('the matches on a round are the games that read its strokes', async () => {
@@ -107,6 +118,19 @@ describe('what a game is to its round', () => {
   it('a match left behind by a round under way can be started, and has no time to set', async () => {
     const db = games([{ ...HOST, status: 'active' }, { ...BACK, status: 'scheduled', tournaments: { status: 'active' } }]);
     expect(await scheduledDoors(db.client, 'back-9')).toEqual({ start: true, time: false, cupFinished: false });
+  });
+
+  // Nina withdrew before the start. The best ball is decided and never starts, so
+  // the other match on it is started on its own.
+  it('a match whose round a withdrawal decided: started on its own, and its time follows the round', async () => {
+    const [kari, nina] = HOST.game_players;
+    const decided = { ...HOST, status: 'scheduled', game_players: [kari, { ...nina, withdrawn_at: '2026-12-20T10:00:00Z' }] };
+    const back = { ...BACK, status: 'scheduled', tournaments: { status: 'active' } };
+    const db = games([decided, back]);
+    expect(await waitsForItsRound(db.client, 'back-9')).toBe(false);
+    expect(await scheduledDoors(db.client, 'back-9')).toEqual({ start: true, time: true, cupFinished: false });
+    // The scorecard of a group starts for those who are left.
+    expect(await waitsForItsRound(games([{ ...decided, is_round_card: true }, back]).client, 'back-9')).toBe(true);
   });
 
   // Kari signed up on a cup round and is in none of its matches. The round can
