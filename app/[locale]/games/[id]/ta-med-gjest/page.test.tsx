@@ -7,9 +7,15 @@ import { buildSupabaseMock } from '@/tests/serverActionMocks';
 // gjesten» (screen 3). The gate is `bringGuestBlock`'s own test.
 
 vi.mock('@/lib/auth/userId', () => ({ getProxyVerifiedUserId: async () => HOST }));
-// redirect only runs without a logged-in user; the gate's 404 is not reached
-// in these cases.
+// redirect only runs without a logged-in user.
 vi.mock('@/i18n/navigation', () => ({ redirect: () => {} }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/',
+  notFound: () => {
+    throw new Error('404');
+  },
+}));
 vi.mock('./actions', () => ({ bringGuest: vi.fn(), removeBroughtGuest: vi.fn() }));
 
 let serverMock: ReturnType<typeof buildSupabaseMock>;
@@ -70,5 +76,34 @@ describe('/games/[id]/ta-med-gjest', () => {
         el.textContent?.trim(),
       ).filter(Boolean),
     ).toMatchSnapshot();
+  });
+
+  // #3199: «Fjern gjesten» refused because the round had started sends the
+  // player here, where the page used to be a 404.
+  it.each([
+    ['active', { withdrawn_at: null }, 'game_locked', true],
+    ['finished', { withdrawn_at: null }, 'game_locked', true],
+    ['active', { withdrawn_at: null }, undefined, false],
+    ['active', null, 'game_locked', false],
+  ])('a round that is %s, seat %o, error %s → told why: %s', async (status, seat, error, told) => {
+    serverMock = buildSupabaseMock([{ data: { ...game, status }, error: null }]);
+    adminMock = buildSupabaseMock([], {}, {
+      byTable: {
+        game_players: [{ data: seat, error: null }],
+        users: [{ data: { is_guest: false }, error: null }],
+        game_registration_requests: [{ data: [], error: null }],
+      },
+    });
+    const { default: Page } = await import('./page');
+    const page = Page({ params: Promise.resolve({ id: GAME }), searchParams: Promise.resolve({ error }) });
+    if (!told) {
+      await expect(page).rejects.toThrow('404');
+      return;
+    }
+    render(await page);
+    expect(screen.getByTestId('bring-guest-page-error').textContent).toBe(
+      'Runden er i gang eller ferdig, så du kan ikke endre gjesten nå.',
+    );
+    expect(screen.queryByTestId('bring-guest-card')).toBeNull();
   });
 });
