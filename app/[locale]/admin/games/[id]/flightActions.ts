@@ -158,17 +158,7 @@ export async function suggestFlightAssignment(gameId: string): Promise<void> {
   const { admin, userId, startlistaPath: detailPath } = await loadFlightContext(gameId);
 
   // Verifiser at spillet er scheduled/active og trenger inndeling.
-  const game = await readActionGame<FlightGameRow>(
-    admin,
-    gameId,
-    'id, status, game_mode, mode_config',
-    'suggestFlightAssignment',
-    detailPath,
-    locale,
-  );
-  if (game.status !== 'scheduled' && game.status !== 'active') {
-    redirect({ href: `${detailPath}?error=not_active`, locale });
-  }
+  const game = await loadGroupingGame(admin, gameId, 'suggestFlightAssignment', detailPath, locale);
 
   // Error (if any) is logged at source in fetchFlightPlayers — the call site
   // only sees null, so logging here would add nothing but a `null`.
@@ -259,17 +249,7 @@ export async function setPlayerFlight(
     redirect({ href: `${detailPath}?error=bad_flight`, locale });
   }
 
-  const game = await readActionGame<FlightGameRow>(
-    admin,
-    gameId,
-    'id, status, game_mode, mode_config',
-    'setPlayerFlight',
-    detailPath,
-    locale,
-  );
-  if (game.status !== 'scheduled' && game.status !== 'active') {
-    redirect({ href: `${detailPath}?error=not_active`, locale });
-  }
+  const game = await loadGroupingGame(admin, gameId, 'setPlayerFlight', detailPath, locale);
 
   const players = await fetchFlightPlayers(admin, gameId);
   if (!players) redirect({ href: `${detailPath}?error=db_roster`, locale });
@@ -394,28 +374,24 @@ async function fetchTeamPlayers(
 }
 
 /**
- * Leser spillet og verifiserer at det er et lag-format i scheduled/active.
- * Redirecter ved avvik; returnerer formatet og lagstørrelsen når alt er i
- * orden.
- *
- * Delt av begge lag-actionene så UI-gaten (`modeRequiresTeamNumber` i
- * page.tsx) og skrive-gaten ikke kan divergere. Wolf og Round Robin bruker
- * `team_number` som rotasjons-slot — de må aldri skrives av disse actionene.
+ * Reads the game the flight and team actions write to, and redirects unless it
+ * is scheduled or active.
  *
  * #3174: a player's side and flight on a round that matches read belong to the
  * matches too, so they are not set on one of the games.
  */
-async function loadTeamGame(
+async function loadGroupingGame(
   admin: ReturnType<typeof getAdminClient>,
   gameId: string,
+  action: string,
   detailPath: string,
   locale: Awaited<ReturnType<typeof getLocale>>,
-): Promise<{ mode: GameMode; status: string; teamSize: number; shambleCount?: number }> {
+): Promise<FlightGameRow> {
   const game = await readActionGame<FlightGameRow & BundleLinks & { tournament_id: string | null }>(
     admin,
     gameId,
     'id, status, game_mode, mode_config, tournament_id, is_round_card, source_game_id',
-    'loadTeamGame',
+    action,
     detailPath,
     locale,
   );
@@ -423,12 +399,30 @@ async function loadTeamGame(
     redirect({ href: `${detailPath}?error=not_active`, locale });
   }
   const bundled = await inBundle(admin, gameId, game).catch((err: unknown) => {
-    console.error('[loadTeamGame] bundle read failed', err);
+    console.error(`[${action}] bundle read failed`, err);
     return null;
   });
   if (bundled !== false) {
     redirect({ href: `${detailPath}?error=${bundled ? 'cup_roster_locked' : 'db_game'}`, locale });
   }
+  return game;
+}
+
+/**
+ * `loadGroupingGame` for et lag-format; returnerer formatet og lagstørrelsen
+ * når alt er i orden.
+ *
+ * Delt av begge lag-actionene så UI-gaten (`modeRequiresTeamNumber` i
+ * page.tsx) og skrive-gaten ikke kan divergere. Wolf og Round Robin bruker
+ * `team_number` som rotasjons-slot — de må aldri skrives av disse actionene.
+ */
+async function loadTeamGame(
+  admin: ReturnType<typeof getAdminClient>,
+  gameId: string,
+  detailPath: string,
+  locale: Awaited<ReturnType<typeof getLocale>>,
+): Promise<{ mode: GameMode; status: string; teamSize: number; shambleCount?: number }> {
+  const game = await loadGroupingGame(admin, gameId, 'loadTeamGame', detailPath, locale);
   const teamSize = expectedTeamSize(game.mode_config);
   if (!modeRequiresTeamNumber(game.game_mode, teamSize)) {
     // Solo-format eller matchplay — ingen lag å tildele her.

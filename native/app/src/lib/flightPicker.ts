@@ -96,6 +96,8 @@ export function flightPickerVisible(
   stubKind: TicketStub['kind'],
 ): boolean {
   if (stubKind !== 'scheduled') return false;
+  // #3174: flightene på en cuprunde settes i cupen.
+  if (bundle.game.isRoundCard || bundle.game.sourceGameId) return false;
   const me = bundle.players.find((player) => player.userId === userId);
   if (!me || me.teamNumber != null) return false;
   return eligibleForFlightAssignment(
