@@ -1,4 +1,4 @@
 ---
 type: fix
 ---
-Tørny slipper gjennom flere innloggingskoder fra samme nett. Når grensen er nådd, står det at du må vente et kvarter, ikke at koden er feil.
+Tørny slipper gjennom flere innloggingskoder fra samme nett. Når grensen er nådd, står det hvor lenge du må vente, ikke at koden er feil.
