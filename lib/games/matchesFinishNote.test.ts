@@ -4,6 +4,9 @@ import { createAdminClientMock } from '@/lib/supabase/testing/adminClientMock';
 const { db } = vi.hoisted(() => ({ db: { client: null as unknown } }));
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => db.client }));
 
+const { getCupSnapshot } = vi.hoisted(() => ({ getCupSnapshot: vi.fn() }));
+vi.mock('@/lib/cup/getCupSnapshot', () => ({ getCupSnapshot }));
+
 import { matchesFinishNote } from './matchesFinishNote';
 
 describe('what the finish of a round says about its matches (#3174)', () => {
@@ -42,5 +45,42 @@ describe('what the finish of a round says about its matches (#3174)', () => {
     db.client = fake.client;
     expect(await matchesFinishNote('round-1')).toBe(text);
     expect(fake.ops[0].filters).toMatchObject([{ column: 'source_game_id', value: 'round-1' }, { column: 'status' }]);
+  });
+
+  const undecided = (matchLabel: string, undecidedHoles: number[] | null, over: object = {}) => ({
+    gameId: matchLabel, matchLabel, sourceGameId: 'round-1', status: 'active', undecidedHoles, ...over,
+  });
+  const ONE = 'Ikke avgjort: Singel 1 (hull 18 mangler slag). Avslutter du nå, gir matchen ingen poeng. Skal den telle, må hullene føres først. Er kortet levert, må du åpne det igjen.';
+  it.each<[string, unknown, object[], string | null]>([
+    ['a match on the round', { status: 'active' }, [undecided('Singel 1', [18]), undecided('Singel 2', null), undecided('Singel 9', [18], { sourceGameId: 'round-2' })], ONE],
+    ['the game is the match, in a cup not started', { status: 'draft' }, [undecided('Singel 1', [18], { gameId: 'round-1', sourceGameId: null })], ONE],
+    ['the round is stopped already', { status: 'active' }, [undecided('Singel 1', [18], { status: 'finished' })], `${ONE} Er runden avsluttet, må en administrator åpne den først.`],
+    ['a player withdrew', { status: 'active' }, [undecided('Singel 1', [])], 'Ikke avgjort: Singel 1. Avslutter du nå, gir matchen ingen poeng.'],
+    [
+      'seven of them',
+      { status: 'active' },
+      [1, 2, 3, 4, 5, 6, 7].map((n) => undecided(`M${n}`, [])),
+      'Ikke avgjort: M1, M2, M3, M4, M5 og 2 til. Avslutter du nå, gir matchene ingen poeng.',
+    ],
+    ['a finished cup', { status: 'finished' }, [undecided('Singel 1', [18])], null],
+  ])('the matches without a result: %s', async (_what, tournament, matches, text) => {
+    const fake = createAdminClientMock({
+      tokens: {},
+      respond: (op) => ({ data: op.filters.some((f) => f.column === 'id') ? { tournament_id: 'cup', tournament } : [], error: null }),
+    });
+    db.client = fake.client;
+    getCupSnapshot.mockResolvedValue({ leaderboard: { matches } });
+    expect(await matchesFinishNote('round-1')).toBe(text);
+  });
+
+  it('a cup that cannot be read leaves the rest of the note', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    db.client = createAdminClientMock({
+      tokens: {},
+      respond: (op) => ({ data: op.filters.some((f) => f.column === 'id') ? { tournament_id: 'cup', tournament: null } : [playing], error: null }),
+    }).client;
+    getCupSnapshot.mockRejectedValue(new Error('timeout'));
+    expect(await matchesFinishNote('round-1')).toBe('Matchen på runden avsluttes samtidig.');
+    expect(log).toHaveBeenCalledTimes(1);
   });
 });

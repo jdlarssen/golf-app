@@ -159,6 +159,28 @@ describe('hele cupen', () => {
     );
   });
 
+  it('#3174: matchene uten resultat nevnes for cupen og for den ene matchen. En eldre server sier ingenting', async () => {
+    const undecided = [{ label: 'Singel 1', holes: [18], finished: false }];
+    answer({ ok: true, view: room({ activeMatches: [{ ...levert, undecided }], undecided: [...undecided, { label: null, holes: [], finished: true }] }) });
+    await renderFinish();
+    expect(screen.getByTestId('cup-finish-undecided')).toHaveTextContent(
+      'Ikke avgjort: Singel 1 (hull 18 mangler slag), Match. Avslutter du nå, gir matchene ingen poeng.',
+      { exact: false },
+    );
+    await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
+    expect(screen.getByTestId('cup-finish-match-undecided')).toHaveTextContent(
+      'Ikke avgjort: Singel 1 (hull 18 mangler slag). Avslutter du nå, gir matchen ingen poeng.',
+      { exact: false },
+    );
+    await screen.unmount();
+
+    answer({ ok: true, view: room({ activeMatches: [levert] }) });
+    await renderFinish();
+    expect(screen.queryByTestId('cup-finish-undecided')).toBeNull();
+    await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
+    expect(screen.queryByTestId('cup-finish-match-undecided')).toBeNull();
+  });
+
   it('sidepoeng som mangler: knappen er stengt og sier hvorfor, med vei til registreringen', async () => {
     answer({ ok: true, view: room({ missingAwards: [{ kind: 'ctp', holeNumber: 7 }] }) });
     const navigation = await renderFinish();

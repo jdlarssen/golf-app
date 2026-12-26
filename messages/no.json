@@ -6546,6 +6546,14 @@
   },
   "cup": {
     "matchFallback": "Match",
+    "undecided": {
+      "item": "{match} (hull {holes} mangler slag)",
+      "itemMany": "{match} ({count} hull mangler slag)",
+      "more": "og {count} til",
+      "finish": "Ikke avgjort: {matches}. Avslutter du nå, gir {count, plural, one {matchen} other {matchene}} ingen poeng.",
+      "fix": "Skal {count, plural, one {den} other {de}} telle, må hullene føres først. Er kortet levert, må du åpne det igjen.",
+      "fixFinished": "Er runden avsluttet, må en administrator åpne den først."
+    },
     "withdraw": {
       "kicker": "Trekk fra cupen",
       "headingAdmin": "Trekk {name} fra {cup}?",
