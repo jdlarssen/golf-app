@@ -1237,7 +1237,7 @@ describe('HoleClient — Byttelag (#3209)', () => {
     setup: 'known',
     // Singles on every hole: u1 meets u2, and u3 meets u4.
     config: buildMixedRoundConfig({
-      parts: [{ from: 1, to: 18, game: 'singles', pairing: '12-34', per: 'hole', tie: 'carry', points: 1 }],
+      parts: [{ from: 1, to: 18, game: 'singles', pairing: '12-34', per: 'hole', tie: 'none', points: 1 }],
     }),
     players: ids.map((userId, i) => ({
       userId,
@@ -1274,7 +1274,9 @@ describe('HoleClient — Byttelag (#3209)', () => {
   it('closes the entry when the setup is unknown', () => {
     render(<HoleClient {...props({ mixedRound: { setup: 'unknown' } })} />);
     expect(screen.getByTestId('mini-cup-line')).toHaveTextContent('Nettsiden kjenner ikke dette oppsettet ennå');
-    expect(screen.queryByTestId('rail-dock')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Tast inn scoren din' })).toBeDisabled();
+    fireEvent.click(screen.getAllByTestId('flight-row')[0]);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it.each([
