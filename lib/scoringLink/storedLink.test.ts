@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { missingHoles, totalStrokes } from './cardProgress';
+import { missingHoles, redoHoles, totalStrokes } from './cardProgress';
 import {
   readStoredLink,
   strokeOn,
@@ -62,7 +62,8 @@ describe('withAnswer', () => {
     ['saved', { waiting: 0, notSaved: 0 }],
     ['newer_exists', { waiting: 0, notSaved: 0 }],
     ['locked', { waiting: 0, notSaved: 1 }],
-    ['not_in_group', { waiting: 0, notSaved: 1 }],
+    // Not a locked card: the hole is to be entered again.
+    ['not_in_group', { waiting: 0, notSaved: 0 }],
     ['bad_hole', { waiting: 0, notSaved: 1 }],
     ['not_started', { waiting: 1, notSaved: 0 }],
     ['finished', { waiting: 1, notSaved: 0 }],
@@ -131,11 +132,20 @@ describe('the organiser saves the round again while strokes wait', () => {
   it('a hole that is played otherwise now: its strokes are not sent, and the group has to enter it again', () => {
     const next = withLink(waiting, card('card-2', false));
     expect(next.waiting.map((entry) => entry.hole)).toEqual([9]);
-    expect(next.redo).toEqual([1, 2]);
-    // Said until the hole has a number again, also after the next answer.
-    const entered = withStroke(withLink(next, card('card-2', false)), stroke(4, 1), T0 + 9);
-    expect(entered.redo).toEqual([2]);
-    expect(entered.waiting.map((entry) => entry.hole)).toEqual([9, 1]);
+    expect(redoHoles(next)).toEqual([1, 2]);
+    // Said until nobody lacks a number on the hole, whichever phone it comes from.
+    const one = withStroke(withLink(next, card('card-2', false)), stroke(4, 1), T0 + 9);
+    expect(redoHoles(one)).toEqual([2]);
+    expect(one.waiting.map((entry) => entry.hole)).toEqual([9, 1]);
+    const other = card('card-2', false);
+    if (other.state === 'active') other.card.players[0]!.strokes = { 2: { strokes: 5, at: iso(0) } };
+    expect(redoHoles(withLink(one, other))).toEqual([]);
+  });
+
+  it('says nothing about the holes once the card is delivered', () => {
+    const delivered = card('card-2', false);
+    if (delivered.state === 'active') delivered.card.players[0]!.delivered = true;
+    expect(redoHoles(withLink(waiting, delivered))).toEqual([]);
   });
 
   it('the same balls on the new card: every stroke is sent', () => {
@@ -147,6 +157,39 @@ describe('the organiser saves the round again while strokes wait', () => {
   it('the old card is not on the phone any more: nothing says how the strokes were entered', () => {
     expect(withLink(withLink(waiting, { state: 'link_off' }), card('card-2', true)).redo).toEqual([1, 2, 9]);
     expect(withLink(withLink(waiting, { state: 'link_off' }), card('card-1', true)).waiting).toHaveLength(3);
+  });
+});
+
+describe('the organiser swaps a player while strokes wait', () => {
+  /** The card keeps its id. Only the first player is another one. */
+  const swapped = (): LinkState => {
+    const link = active();
+    if (link.state !== 'active') return link;
+    const [even, selma] = link.card.players;
+    return { state: 'active', card: { ...link.card, players: [{ ...even!, id: 'jon' }, { ...selma!, delivered: false }] } };
+  };
+  const both = withStroke(
+    withStroke(withLink(null, active()), stroke(5), T0),
+    { playerId: 'selma', hole: 1, strokes: 4 },
+    T0 + 1,
+  );
+
+  it('the strokes of the one who went out are not sent, and the others are', () => {
+    const next = withLink(both, swapped());
+    expect(next.waiting.map((entry) => entry.playerId)).toEqual(['selma']);
+    expect(redoHoles(next)).toEqual([1]);
+  });
+
+  it('the server answers first: the hole is to be entered again, and no card is locked', () => {
+    const next = withAnswer(both, both.waiting, {
+      outcomes: [
+        { playerId: 'even', hole: 1, outcome: 'not_in_group' },
+        { playerId: 'selma', hole: 1, outcome: 'saved' },
+      ],
+      link: swapped(),
+    });
+    expect(next).toMatchObject({ waiting: [], notSaved: 0 });
+    expect(redoHoles(next)).toEqual([1]);
   });
 });
 

@@ -21,9 +21,9 @@ export type StoredLink = {
   link: LinkState;
   /** At most one per player and hole. */
   waiting: StrokeEntry[];
-  /** Strokes the server refused because the card was delivered by then. */
+  /** Strokes the server refused, nearly always because the card was delivered by then. */
   notSaved: number;
-  /** Holes whose waiting strokes were dropped: the round is played otherwise there now. */
+  /** Holes whose strokes were dropped after a change of the round. `redoHoles` has those that still lack a number. */
   redo?: number[];
   /** The hole the page showed last. */
   hole: number | null;
@@ -40,22 +40,28 @@ export function cardOf(link: LinkState): LinkCard | null {
 const ballsOn = (card: LinkCard, hole: number) =>
   card.players.map(({ id }) => `${id}:${rowOwner(card, id, hole)}`).sort().join();
 
+const union = (a: readonly number[] = [], b: readonly number[]) => [...new Set([...a, ...b])].sort((x, y) => x - y);
+
 /**
  * The card as the server gave it. What waits on the phone stays, unless a new
  * card has other balls on the hole: the number would be saved for someone else.
+ * A swap keeps the card's id, and there only the one who went out is dropped.
  */
 export function withLink(stored: StoredLink | null, link: LinkState): StoredLink {
   const card = cardOf(link);
   const before = stored && cardOf(stored.link);
-  const stands = ({ hole }: StrokeEntry) =>
-    !card || card.id === stored?.cardId || (before !== null && ballsOn(before, hole) === ballsOn(card, hole));
+  const stands = ({ playerId, hole }: StrokeEntry) => {
+    if (!card) return true;
+    if (card.id === stored?.cardId) return card.players.some((player) => player.id === playerId);
+    return before !== null && ballsOn(before, hole) === ballsOn(card, hole);
+  };
   const dropped = (stored?.waiting ?? []).filter((entry) => !stands(entry)).map((entry) => entry.hole);
   return {
     version: 1,
     cardId: card?.id ?? stored?.cardId ?? null,
     link,
     waiting: (stored?.waiting ?? []).filter(stands),
-    redo: [...new Set([...(stored?.redo ?? []), ...dropped])].sort((a, b) => a - b),
+    redo: union(stored?.redo, dropped),
     notSaved: stored?.notSaved ?? 0,
     hole: stored?.hole ?? null,
   };
@@ -87,7 +93,6 @@ export function withStroke(
       ...stored.waiting.filter((other) => !sameSlot(other, entry)),
       { ...entry, at: new Date(Math.max(nowMs, after)).toISOString() },
     ],
-    redo: stored.redo?.filter((hole) => hole !== entry.hole),
     notSaved: 0,
   };
 }
@@ -109,12 +114,16 @@ export function withAnswer(
     const found = answer.outcomes.find((outcome) => sameSlot(entry, outcome));
     return found && !KEEP_WAITING.includes(found.outcome) ? [{ entry, outcome: found.outcome }] : [];
   });
+  // The one who was swapped out: nothing is locked, and the hole is to be entered again.
+  const gone = decided.filter(({ outcome }) => outcome === 'not_in_group');
+  const next = withLink(stored, answer.link);
   return {
-    ...withLink(stored, answer.link),
-    waiting: stored.waiting.filter(
+    ...next,
+    waiting: next.waiting.filter(
       (entry) => !decided.some(({ entry: done }) => sameSlot(entry, done) && entry.at === done.at),
     ),
-    notSaved: stored.notSaved + decided.filter(({ outcome }) => !TAKEN.includes(outcome)).length,
+    redo: union(next.redo, gone.map(({ entry }) => entry.hole)),
+    notSaved: stored.notSaved + decided.filter(({ outcome }) => !TAKEN.includes(outcome)).length - gone.length,
   };
 }
 

@@ -348,6 +348,19 @@ describe('kandidatene til et bytte', () => {
     expect(swap(snap, 'a')?.in[1]).toEqual({ userId: 'anne', name: 'Anne', otherGroup: 2, otherGroupBlocked: code });
   });
 
+  it.each([
+    ['før start', 'scheduled', 'match_has_withdrawal'],
+    ['etter start', 'active', 'already_started'],
+  ])('makkeren spiller alene %s: matchen har ikke noe trekk, men rundekortet har (#3174)', (_hva, status, code) => {
+    const other = card('kort-2', 'Gruppe 2', ['anne'], { status });
+    other.players.push({ userId: 'berit', withdrawnAt: '2026-05-08T10:00:00Z' } as never);
+    const rounds = [card('kort-1', 'Gruppe 1', ['ola', 'kari']), other];
+    expect(swap(snapshot('active', [match('a', { sourceGameId: 'kort-1' })], [], [], [], rounds), 'a')?.in).toEqual([
+      { userId: 'anne', name: 'Anne', otherGroup: 2, otherGroupBlocked: code },
+      { userId: 'berit', name: 'Berit', withdrawn: true },
+    ]);
+  });
+
   it('en som har trukket seg, er merket og står etter de ledige (#3174)', () => {
     const snap = snapshot('active', [match('a', { team1UserIds: ['tapp'] })], ['ola']);
     const people = [{ id: 'ola', displayName: 'Alf' }, { id: 'selma', displayName: 'Selma' }];
