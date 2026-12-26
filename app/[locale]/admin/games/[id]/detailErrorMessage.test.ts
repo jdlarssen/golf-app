@@ -37,6 +37,13 @@ describe.each(['no', 'en'] as const)('detailErrorMessage (%s)', (lang) => {
     expect(await message('roster_locked')).toBe(roster.roster_locked);
   });
 
+  // A refused withdrawal, approval or reopening.
+  it('a round not in progress reads as on the roster page, and nothing about ending it', async () => {
+    expect(await message('not_active', 'finished')).toBe(
+      (lang === 'no' ? no : en).game.players.errorMessages.not_active,
+    );
+  });
+
   it('no code, or an unknown one, gives nothing', async () => {
     expect(await message(undefined)).toBeUndefined();
     expect(await message('made_up')).toBeUndefined();
