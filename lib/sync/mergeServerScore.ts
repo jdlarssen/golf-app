@@ -1,5 +1,5 @@
 import { localDb, scoreKey, type ConflictRecord, type LocalScore } from './db';
-import { conflictRecordFor, noticeAfterMerge, resolveConflict } from './conflict';
+import { conflictRecordFor, noticeAfterMerge, typedHereAfter, resolveConflict } from './conflict';
 
 /** A scores row as it comes back from the server, in local field names. */
 export interface ServerScoreRow {
@@ -125,7 +125,7 @@ export async function mergeServerScores(
           enteredBy: incoming.enteredBy,
           clientUpdatedAt: incoming.clientUpdatedAt,
           serverUpdatedAt: incoming.serverUpdatedAt,
-          typedHere: false,
+          typedHere: typedHereAfter(existing, incoming.strokes, notice),
         };
         current.set(id, row);
         puts.set(id, row);

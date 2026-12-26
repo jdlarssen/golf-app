@@ -8,7 +8,7 @@
 // varsel?» — én definisjon, aldri to (#1611).
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { conflictRecordFor, noticeAfterMerge, resolveConflict } from '../../../../lib/sync/conflict';
+import { conflictRecordFor, noticeAfterMerge, typedHereAfter, resolveConflict } from '../../../../lib/sync/conflict';
 import type {
   MergeOutcome,
   ServerScoreRow,
@@ -162,7 +162,7 @@ async function applyServerScore(
     enteredBy: incoming.enteredBy,
     clientUpdatedAt: incoming.clientUpdatedAt,
     serverUpdatedAt: incoming.serverUpdatedAt,
-    typedHere: false,
+    typedHere: typedHereAfter(existing, incoming.strokes, notice),
   });
 
   // En ventende opplasting for denne raden (karantene inkludert) gjaldt en

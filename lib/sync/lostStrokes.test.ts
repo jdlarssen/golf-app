@@ -246,6 +246,36 @@ describe('a notice is only about a number typed on this phone', () => {
     expect(fake.conflicts.get(MINE)).toMatchObject({ localStrokes: 4, serverStrokes: 5, forOwnScore: true });
   });
 
+  // The mark follows the number: the same number from another phone is still the one typed here.
+  it.each([
+    ['the mate types the same number, then corrects it', async () => { await merge(4, 1, 'ola'); await merge(5, 2, 'ola'); }, 4],
+    ['the scoring link does it in the player\'s name', async () => { await merge(4, 1); await merge(5, 2); }, 4],
+    ['the drain gets the same number back with a newer stamp', async () => {
+      typed(4, null, 'me');
+      rpc.mockResolvedValue({ data: [{ was_applied: false, ...CARD, client_updated_at: '2026-12-26T11:01:00+00:00' }], error: null });
+      await drain();
+      await merge(5, 2, 'ola');
+    }, 4],
+    ['the card gets the typed number after a notice, then another', async () => {
+      typed(6, null, 'me');
+      await merge(4, 1, 'ola');
+      await merge(6, 2, 'ola');
+      expect(fake.conflicts.size).toBe(0);
+      await merge(5, 3, 'ola');
+    }, 6],
+    ['the locked card has the typed number, then the organiser corrects it', async () => {
+      typed(4, null, 'me');
+      await refusedWith(CARD);
+      await merge(5, 2, 'org');
+    }, 4],
+  ])('%s: the notice', async (_label, replace, localStrokes) => {
+    typed(4, null, 'me');
+    rpc.mockResolvedValue({ data: [{ was_applied: true, ...CARD, client_updated_at: TYPED }], error: null });
+    await drain();
+    await replace();
+    expect(fake.conflicts.get(MINE)).toMatchObject({ localStrokes, serverStrokes: 5 });
+  });
+
   it('the team lock refused a hole the server has nothing on, and the notice is removed: nobody cleared the hole', async () => {
     typed(6);
     rpc.mockImplementation(async (name) => name === 'team_has_delivered'

@@ -122,3 +122,8 @@ export function noticeAfterMerge(
   if (!stored || typedSince || (existing?.strokes ?? null) !== stored.serverStrokes) return fresh;
   return stored.localStrokes === incomingStrokes ? 'over' : { ...stored, serverStrokes: incomingStrokes };
 }
+
+/** The row's mark after the server's number: it follows the number the player typed. `notice` is `noticeAfterMerge`'s answer. */
+export function typedHereAfter(existing: LocalScore | undefined, strokes: number | null, notice: ConflictRecord | 'over' | null): boolean | undefined {
+  return existing?.strokes === strokes ? existing.typedHere : notice === 'over';
+}
