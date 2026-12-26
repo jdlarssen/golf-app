@@ -39,9 +39,6 @@ export interface LocalTeeStarter {
 /** Eksportert for migrasjonstesten — filnavnet er skjemaets identitet. */
 export const DATABASE_NAME = 'torny.db';
 
-/** Bumpes når skjemaet endres; styrer `PRAGMA user_version`-migrasjonen. */
-const SCHEMA_VERSION = 9;
-
 /**
  * Nøkkelen for én score-rad. Speiler `scoreKey` i `lib/sync/db.ts` — den kan
  * ikke importeres som verdi, for den fila instansierer Dexie på modulnivå.
@@ -218,6 +215,19 @@ UPDATE conflicts SET server_strokes = (SELECT strokes FROM scores WHERE scores.i
 DELETE FROM conflicts WHERE local_strokes IS server_strokes AND id NOT IN (SELECT id FROM sync_queue);
 `;
 
+/** Steg n løfter skjemaet til versjon n (`PRAGMA user_version`). Et nytt steg legges sist. */
+const MIGRATIONS = [
+  MIGRATION_V1,
+  MIGRATION_V2,
+  MIGRATION_V3,
+  MIGRATION_V4,
+  MIGRATION_V5,
+  MIGRATION_V6,
+  MIGRATION_V7,
+  MIGRATION_V8,
+  MIGRATION_V9,
+];
+
 /** Verdiene `device_settings` hadde da v4 fjernet den, til noen tar dem. */
 const legacyDeviceSettings = new Map<string, string>();
 
@@ -251,24 +261,29 @@ async function openAndMigrate(): Promise<SQLite.SQLiteDatabase> {
   // Skrittene rører aldri spillernes data: 1–3, 5 og 6 legger til tabeller, 7
   // og 8 legger til en kolonne, og 4 fjerner bare `device_settings`, etter at
   // verdiene i den er lest.
-  if (current < 1) await db.execAsync(MIGRATION_V1);
-  if (current < 2) await db.execAsync(MIGRATION_V2);
-  if (current < 3) await db.execAsync(MIGRATION_V3);
-  if (current < 4) {
-    await readLegacyDeviceSettings(db);
-    await db.execAsync(MIGRATION_V4);
-  }
-  if (current < 5) await db.execAsync(MIGRATION_V5);
-  if (current < 6) await db.execAsync(MIGRATION_V6);
-  if (current < 7) await db.execAsync(MIGRATION_V7);
-  if (current < 8) await db.execAsync(MIGRATION_V8);
-  if (current < 9) await db.execAsync(MIGRATION_V9);
-  if (current < SCHEMA_VERSION) {
-    // PRAGMA tar ikke bind-parametre; SCHEMA_VERSION er en tallkonstant i denne
-    // fila, aldri brukerdata.
-    await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
+  for (const [index, step] of MIGRATIONS.entries()) {
+    const version = index + 1;
+    if (current >= version) continue;
+    if (version === 4) await readLegacyDeviceSettings(db);
+    await migrateTo(db, version, step);
   }
   return db;
+}
+
+/**
+ * Ett steg og versjonstallet i samme transaksjon (#3174). Appen kan bli stoppet
+ * når som helst. Sto kolonnen fra steg 7 eller 8 mens tallet var det gamle, ville
+ * `ADD COLUMN` feilet ved hver senere start, og de usendte slagene blitt liggende.
+ */
+async function migrateTo(db: SQLite.SQLiteDatabase, version: number, step: string): Promise<void> {
+  try {
+    // PRAGMA tar ikke bind-parametre; tallet er plassen i lista over, aldri brukerdata.
+    await db.execAsync(`BEGIN IMMEDIATE;${step}PRAGMA user_version = ${version};COMMIT;`);
+  } catch (err: unknown) {
+    // Feilet alt BEGIN, finnes det ingenting å rulle tilbake, og den første feilen gjelder.
+    await db.execAsync('ROLLBACK;').catch(() => undefined);
+    throw err;
+  }
 }
 
 /**
