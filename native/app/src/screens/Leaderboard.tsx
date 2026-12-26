@@ -53,6 +53,7 @@ import { TeamStrip } from '../components/leaderboard/TeamBoard';
 import { CalmNote, LeaderTable } from '../components/leaderboard/Table';
 import { boardHeader, kickerHeader } from '../components/KickerHeader';
 import { WebLinkButton } from '../components/WebLinkButton';
+import { SyncBanner } from '../components/sync/SyncBanner';
 import type { LocalScore } from '../data/db';
 import type { GameBundle } from '../data/gameBundle';
 import { openOrReturn } from '../lib/backTo';
@@ -106,6 +107,7 @@ import { choicesNotYetHere, useGameChoices } from '../lib/useChoices';
 import { GameLoadFailed } from '../components/GameLoadFailed';
 import { CHOICES_MISSING_BOARD_TEXT, SEED_FAILED_TEXT } from '../lib/seedCopy';
 import { scoresGameId } from '../lib/segmentRound';
+import { bundleSyncPeople } from '../lib/syncPeople';
 import { useGameBundle, useLocalScores, useTeamScores } from '../lib/useGameData';
 import { useRoundReportArrival } from '../lib/useRoundReportArrival';
 import { useScoreCatchUp } from '../lib/useScoreCatchUp';
@@ -504,6 +506,17 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
     }
   };
 
+  // Slag som ikke kom med på kortet, øverst: uten dette fikk ingen vite det når runden
+  // var over. Boksen står i toppens grønne bånd der tavla har et.
+  const notice = (onBand: boolean) => (
+    <SyncBanner
+      gameId={gameId}
+      viewerId={userId}
+      people={bundleSyncPeople(bundle)}
+      style={onBand ? [styles.noticeOnBand, { backgroundColor: colors.surfaceStrong }] : undefined}
+    />
+  );
+
   if (teamFormat) {
     const teamModel = teamBoard ?? patsomeBoard;
     const strip = teamModel?.strip ?? null;
@@ -519,6 +532,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
           ]}
           testID="leaderboard-screen"
         >
+          {notice(true)}
           {seedFailed && !hasHero ? (
             <Text style={[ui.muted, styles.boardSeed]} testID="leaderboard-seed-failed">
               {SEED_FAILED_TEXT}
@@ -570,6 +584,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
           ]}
           testID="leaderboard-screen"
         >
+          {notice(true)}
           {/* Båndets siste 8 pt, bak tavleflatens øvre kant (tegningens -8). */}
           <View style={[styles.bandTail, { backgroundColor: colors.surfaceStrong }]} />
           {seedFailed && !hasHero ? (
@@ -618,6 +633,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
           contentContainerStyle={[styles.boardScroll, { paddingBottom: 20 + insets.bottom }]}
           testID="leaderboard-screen"
         >
+          {notice(true)}
           <View onLayout={onBodyLayout}>
             <LeaderboardBody
               bundle={bundle}
@@ -646,6 +662,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
         contentContainerStyle={[ui.scroll, { paddingBottom: 20 + insets.bottom }]}
         testID="leaderboard-screen"
       >
+        {notice(false)}
         <Text style={ui.title}>{bundle.game.name}</Text>
         <Text style={ui.muted} testID="leaderboard-subtitle">
           {bundle.game.status === 'finished' ? 'Sluttresultat' : 'Slik står det nå'}
@@ -954,6 +971,7 @@ function GrossOnlyTable({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   boardScroll: { flexGrow: 1 },
+  noticeOnBand: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12, marginBottom: 0 },
   bandTail: { position: 'absolute', top: 0, left: 0, right: 0, height: 8 },
   boardSeed: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 },
   // Notene og tomtilstanden får skjermens vanlige luft (`ui.scroll`).
