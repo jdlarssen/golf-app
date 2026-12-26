@@ -201,17 +201,23 @@ jobs:
             test -f "$ANDROID_HOME/$file" || { echo "::error::$file is missing. A licence may be missing."; exit 1; }
           done
 
+      # The second phone starts when the first proofs are done, so they have the machine alone.
       - name: Start the emulator
         run: |
+          cat > "$RUNNER_TEMP/phone.sh" <<'EOF'
+          # phone.sh <name> <port>
+          set -e
           mkdir -p "$ANDROID_AVD_HOME"
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name prove --package "system-images;android-34;default;x86_64" --device pixel_6
-          { echo hw.keyboard=yes; echo hw.ramSize=3072; echo hw.cpu.ncore=4; echo disk.dataPartition.size=4G; } >> "$ANDROID_AVD_HOME/prove.avd/config.ini"
-          nohup "$ANDROID_HOME/emulator/emulator" -avd prove -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -camera-back none -gpu swiftshader_indirect > "$LOGS/emulator.txt" 2>&1 &
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name "$1" --package "system-images;android-34;default;x86_64" --device pixel_6
+          { echo hw.keyboard=yes; echo hw.ramSize=2560; echo hw.cpu.ncore=4; echo disk.dataPartition.size=4G; } >> "$ANDROID_AVD_HOME/$1.avd/config.ini"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd "$1" -port "$2" -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -camera-back none -gpu swiftshader_indirect > "$LOGS/emulator-$1.txt" 2>&1 &
           for _ in $(seq 150); do
-            [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ] && exit 0
+            [ "$("$ANDROID_HOME/platform-tools/adb" -s "emulator-$2" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ] && exit 0
             sleep 2
           done
-          tail -20 "$LOGS/emulator.txt"; echo "::error::the emulator did not start"; exit 1
+          tail -20 "$LOGS/emulator-$1.txt"; echo "::error::emulator $1 did not start"; exit 1
+          EOF
+          bash "$RUNNER_TEMP/phone.sh" kari 5554
 
       - name: Fetch the app
         id: apk
@@ -223,18 +229,39 @@ jobs:
 
       - name: Install the app on the phone
         run: |
-          "$ANDROID_HOME/platform-tools/adb" install -r "$APK"
+          "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 install -r "$APK"
 
       - name: 'Proof: Home'
         env:
           OUT: test-results/app/hjem
         run: node e2e/proof/app/hjem.mjs
 
+      - name: 'Proof: strokes, with and without network'
+        if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
+        env:
+          OUT: test-results/app/slag
+        run: node e2e/proof/app/slag.mjs
+
+      - name: Start the second phone
+        if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
+        run: |
+          free -m | head -2
+          bash "$RUNNER_TEMP/phone.sh" ola 5556
+          "$ANDROID_HOME/platform-tools/adb" -s emulator-5556 install -r "$APK"
+
+      - name: 'Proof: two phones in the same round'
+        if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
+        env:
+          OUT: test-results/app/to-telefoner
+        run: node e2e/proof/app/to-telefoner.mjs
+
       # Keys and sign-ins are worth nothing outside this machine. They are taken out all the same.
       - name: Clean the logs
         if: ${{ !cancelled() }}
         run: |
-          "$ANDROID_HOME/platform-tools/adb" logcat -d -s ReactNativeJS:V ReactNative:W AndroidRuntime:E > "$LOGS/telefon.txt" 2> /dev/null || true
+          for port in 5554 5556; do
+            "$ANDROID_HOME/platform-tools/adb" -s "emulator-$port" logcat -d -s ReactNativeJS:V ReactNative:W AndroidRuntime:E > "$LOGS/telefon-$port.txt" 2> /dev/null || true
+          done
           sed -i -E 's/eyJ[A-Za-z0-9._-]+/<token>/g; s/sb_(publishable|secret)_[A-Za-z0-9_-]+/<key>/g' "$LOGS"/*.txt || true
 
       - name: Upload pictures and logs

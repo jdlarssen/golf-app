@@ -7,9 +7,9 @@
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
-import { cast, check, db, end, isLocal, must, note, out } from '../lib.mjs';
+import { cast, check, db, end, finish, isLocal, must, note, out, tee } from '../lib.mjs';
 
-export { cast, check, db, end, must, note, out };
+export { cast, check, db, end, finish, must, note, out };
 
 if (!isLocal) throw new Error('An app proof runs on a local database only (127.0.0.1).');
 for (const name of ['EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_WEB_BASE_URL', 'BASE']) {
@@ -29,8 +29,31 @@ export async function passordFor(userId) {
   return password;
 }
 
-/** One phone. `target` is a testID, or `{ text }` for a line that contains the text. */
-export function telefon(serial = 'emulator-5554') {
+/** Reads until `done` likes what it got, or the time is up. Gives back the last answer. */
+export async function til(read, done, seconds = 30) {
+  for (const until = Date.now() + seconds * 1000; ; await wait(700)) {
+    const got = await read();
+    if (done(got) || Date.now() > until) return got;
+  }
+}
+
+/** A round under way that Kari arranges, with everyone in one flight. The proof finishes it. */
+export async function runde(name, players, by) {
+  const t = await tee(); const at = new Date().toISOString();
+  const id = must(await db.from('games').insert({
+    name: `TEST-${name}-${Date.now()}`, course_id: t.course_id, tee_box_id: t.id, status: 'active', started_at: at, created_by: by.id,
+    game_mode: 'stableford', mode_config: { kind: 'stableford', team_size: 1, points_table: 'standard' }, registration_mode: 'invite_only', registration_type: 'solo',
+  }).select('id').single()).id;
+  must(await db.from('game_players').insert(players.map((u) => ({ game_id: id, user_id: u.id, flight_number: 1, course_handicap: 18, accepted_at: at }))).select('user_id'));
+  return id;
+}
+/** The strokes in the database, or undefined. */
+export const slag = async (game, user, hole) =>
+  must(await db.from('scores').select('strokes').eq('game_id', game).eq('user_id', user.id).eq('hole_number', hole).maybeSingle())?.strokes;
+
+/** One phone. `target` is a testID, or `{ text }` for a line that contains the text. `navn` goes first in its file names. */
+export function telefon(serial = 'emulator-5554', navn = '') {
+  let size = { w: 1080, h: 2400 };
   // The arguments may hold a password, so an error never repeats them.
   const adb = (args, options = {}) => {
     try {
@@ -48,7 +71,7 @@ export function telefon(serial = 'emulator-5554') {
     return [...xml.matchAll(/<node ([^>]*?)\/?>/g)].map(([, line]) => {
       const a = Object.fromEntries([...line.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, k, v]) => [k, plain(v)]));
       const [x1, y1, x2, y2] = (a.bounds?.match(/-?\d+/g) ?? [0, 0, 0, 0]).map(Number);
-      return { id: a['resource-id'] ?? '', text: a.password === 'true' ? '' : a.text || a['content-desc'] || '', app: a.package, x: (x1 + x2) / 2, y: (y1 + y2) / 2, seen: x2 > x1 && y2 > y1 };
+      return { id: a['resource-id'] ?? '', text: a.password === 'true' ? '' : a.text || a['content-desc'] || '', app: a.package, x1, y1, x2, y2, x: (x1 + x2) / 2, y: (y1 + y2) / 2, seen: x2 > x1 && y2 > y1 };
     });
   };
   const hit = (target) => (n) => n.seen && (typeof target === 'string' ? n.id === target : n.text.includes(target.text));
@@ -82,6 +105,11 @@ export function telefon(serial = 'emulator-5554') {
   const phone = {
     shell, nodes, vent, ventEn,
     ser: (target) => nodes().some(hit(target)),
+    /** The words inside a target, also those in the views it is made of. */
+    tekstI: (target) => {
+      const all = nodes(); const box = all.find(hit(target));
+      return box ? all.filter((n) => n.seen && n.text && n.x1 >= box.x1 && n.x2 <= box.x2 && n.y1 >= box.y1 && n.y2 <= box.y2).map((n) => n.text).join(' ') : '';
+    },
     tekst: () => nodes().filter((n) => n.seen && n.text).map((n) => n.text).join('\n'),
     trykk: async (target, seconds) => { const n = await vent(target, seconds); shell(`input tap ${n.x} ${n.y}`); },
     hold: async (target, ms) => { const n = await vent(target); shell(`input swipe ${n.x} ${n.y} ${n.x} ${n.y} ${ms}`); },
@@ -97,21 +125,43 @@ export function telefon(serial = 'emulator-5554') {
     rull: async (target, times = 8) => {
       for (let i = 0; i <= times; i++) {
         if (phone.ser(target)) return true;
-        shell('input swipe 540 1700 540 900 400');
+        shell(`input swipe ${size.w / 2} ${size.h * 0.7} ${size.w / 2} ${size.h * 0.4} 400`);
         await wait(900);
       }
       return false;
     },
-    bilde: (file) => writeFileSync(`${out}/${file}.png`, adb(['exec-out', 'screencap', '-p'])),
+    bilde: (file) => writeFileSync(`${out}/${navn}${file}.png`, adb(['exec-out', 'screencap', '-p'])),
 
-    /** Empties the app and starts it. Metro is on the machine that runs the emulator. */
+    /** Empties the app and starts it on an ordinary phone: light, plain text, whole screen, with network. */
     start: async () => {
-      const prefs = '<map><string name="debug_http_host">10.0.2.2:8081</string><boolean name="js_dev_mode_debug" value="false" /><boolean name="js_minify_debug" value="false" /></map>';
+      // `localhost` is the cable (adb reverse), so Metro answers also when the phone has no network.
+      const prefs = '<map><string name="debug_http_host">localhost:8081</string><boolean name="js_dev_mode_debug" value="false" /><boolean name="js_minify_debug" value="false" /></map>';
+      adb(['reverse', 'tcp:8081', 'tcp:8081']);
       shell(`pm clear ${APP}`);
       shell(`run-as ${APP} mkdir -p shared_prefs`);
       adb(['shell', `run-as ${APP} sh -c 'cat > shared_prefs/${APP}_preferences.xml'`], { input: prefs, stdio: ['pipe', 'pipe', 'pipe'] });
       for (const kind of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) shell(`settings put global ${kind} 0`);
+      await phone.nett(true);
+      await phone.skjerm();
+      await phone.apne();
+    },
+    /** Starts the app again. What it had stored is still there. */
+    apne: async () => {
+      shell(`am force-stop ${APP}`);
       shell(`am start -W -n ${APP}/.MainActivity`, 120000);
+    },
+    /** How the phone shows things. What is not named goes back to the ordinary. The app must be opened again after it. */
+    skjerm: async ({ mork = false, skrift = 1, liten = false } = {}) => {
+      size = liten ? { w: 720, h: 1280 } : { w: 1080, h: 2400 };
+      shell(liten ? 'wm size 720x1280; wm density 320' : 'wm size reset; wm density reset');
+      shell(`cmd uimode night ${mork ? 'yes' : 'no'}; settings put system font_scale ${skrift}`);
+      await wait(1500);
+    },
+    /** The network of this phone only. The machine and the other phones keep theirs. */
+    nett: async (on) => {
+      shell(`cmd connectivity airplane-mode ${on ? 'disable' : 'enable'}`);
+      const answers = () => shell('ping -c 1 -W 2 10.0.2.2 >/dev/null 2>&1 && echo yes || echo no').trim() === 'yes';
+      if ((await til(answers, (yes) => yes === on, 40)) !== on) throw new Error(`The network did not go ${on ? 'on' : 'off'}`);
     },
 
     /** Signs in with e-mail and password, answers what stands before Home, and stops on Home. */
@@ -124,12 +174,15 @@ export function telefon(serial = 'emulator-5554') {
       check('adressen kom inn i feltet', nodes().find(hit('email-input'))?.text, email);
       await phone.skriv('password-input', password);
       await phone.trykk('password-login-button');
-      // The screens that may stand before Home, and the button that leads on.
+      await phone.tilHjem(email);
+    },
+    /** Answers the screens that may stand before Home, and stops on Home. */
+    tilHjem: async (email = '') => {
       const doors = { 'terms-screen': 'terms-accept', 'ai-consent-screen': 'ai-consent-no', 'new-version-sheet': 'new-version-later' };
       for (let n = 0; n < 5; n++) {
         const { target } = await ventEn(['home-date', ...Object.keys(doors), 'home-error', 'login-error'], 60);
         if (target === 'home-date') return;
-        if (target.endsWith('-error')) throw new Error(`Stopped at ${target}: ${phone.tekst().replaceAll(email, '<adresse>').slice(0, 300)}`);
+        if (target.endsWith('-error')) throw new Error(`Stopped at ${target}: ${phone.tekst().replaceAll(email || ' ', ' ').slice(0, 300)}`);
         console.log(`  før Hjem: ${target}`);
         phone.bilde(`for-hjem-${target}`);
         await phone.rull(doors[target]);
@@ -138,10 +191,34 @@ export function telefon(serial = 'emulator-5554') {
       }
       throw new Error('Home did not come after five screens');
     },
+    /** From Home to the hole the big card leads to: the first one without the player's strokes. */
+    tilHull: async () => {
+      // The card comes a little after the date. On a small screen it may stand below the edge.
+      await vent('home-hero-cta', 20).catch(() => phone.rull('home-hero-cta'));
+      await phone.trykk('home-hero-cta');
+      await vent('rail-dock', 60);
+    },
+    /** Chooses a player on the hole and presses a number. */
+    for: async (user, strokes) => {
+      const row = `flight-row-${user.id}`;
+      await vent(row);
+      // The numbers lie on top of the lowest rows until the hole is scrolled.
+      for (let i = 0; i < 4; i++) {
+        const all = nodes(); const dock = all.find(hit('rail-dock')); const at = all.find(hit(row));
+        if (dock && at && at.y < dock.y1 - 20) break;
+        shell(`input swipe ${size.w / 2} ${size.h * 0.45} ${size.w / 2} ${size.h * 0.3} 400`);
+        await wait(900);
+      }
+      await phone.trykk(row);
+      await wait(500);
+      await phone.trykk(`rail-option-${strokes}`);
+    },
+    /** What the hole shows for a player, when it has become `strokes` or the time is up. */
+    viser: async (user, strokes, seconds = 45) => til(() => phone.tekstI(`flight-row-${user.id}-score`), (text) => text.split(' ').includes(String(strokes)), seconds),
 
     /** The last picture and every word on the screen, for whoever reads a red proof. */
     siste: () => {
-      for (const keep of [() => phone.bilde('siste'), () => writeFileSync(`${out}/siste.txt`, nodes().filter((n) => n.seen && (n.id || n.text)).map((n) => `${n.id}\t${n.text}`).join('\n'))]) {
+      for (const keep of [() => phone.bilde('siste'), () => writeFileSync(`${out}/${navn}siste.txt`, nodes().filter((n) => n.seen && (n.id || n.text)).map((n) => `${n.id}\t${n.text}`).join('\n'))]) {
         try { keep(); } catch (e) { console.log(`  ${e.message}`); }
       }
     },
