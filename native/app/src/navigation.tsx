@@ -89,7 +89,7 @@ import { Hole } from './screens/Hole';
 import { HoleByHole } from './screens/HoleByHole';
 import { Home } from './screens/Home';
 import { InvitationLink } from './screens/InvitationLink';
-import { Leaderboard } from './screens/Leaderboard';
+import { Leaderboard, resultsTopOptions } from './screens/Leaderboard';
 import { Cup } from './screens/Cup';
 import { CupManage } from './screens/CupManage';
 import { CreateCup } from './screens/CreateCup';
@@ -602,7 +602,7 @@ export function RootNavigator() {
           <Stack.Screen
             name="Leaderboard"
             component={Leaderboard}
-            options={{ title: 'Resultater' }}
+            options={resultsTopOptions}
           />
           <Stack.Screen
             name="HoleByHole"
