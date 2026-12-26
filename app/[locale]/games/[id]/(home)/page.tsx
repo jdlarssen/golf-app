@@ -352,9 +352,9 @@ export default async function GameHomePage({
     gwp.game.league_round_id && (await readSimulatorLeagueFlight(id)),
   );
   const isCreator = gwp.game.created_by === userId && !simulatorFlight;
-  // #3174: a cup game may wait for its round, or have its time set in the cup.
+  // #3174: a cup game or a match may wait for its round, or have its time set in the cup.
   const doors =
-    isCreator && gwp.game.status === 'scheduled' && gwp.game.tournament_id
+    isCreator && gwp.game.status === 'scheduled' && (gwp.game.tournament_id || gwp.game.source_game_id)
       ? await scheduledDoors(getAdminClient(), id)
       : { start: true, time: true };
   // #2712, #2850: the prize-giving crowns a winner, so a league flight has

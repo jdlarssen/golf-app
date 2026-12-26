@@ -91,10 +91,12 @@ beforeEach(() => {
 it.each([
   ['active', `/admin/games/${GAME_ID}?error=derived_match_locked`],
   ['finished', null],
+  ['unreadable', `/admin/games/${GAME_ID}?error=db_players`],
 ])('a match whose round is %s: withdrawals are written only when the round is over', async (status, landing) => {
+  if (status === 'unreadable') vi.spyOn(console, 'error').mockImplementation(() => {});
   const run = await asAdmin(
     [
-      { data: { status }, error: null },
+      status === 'unreadable' ? { data: null, error: { message: 'timeout' } } : { data: { status }, error: null },
       { data: [unsubmitted('u1')], error: null },
       { data: [unsubmitted('u1')], error: null },
       { data: [{ user_id: 'u1' }], error: null },

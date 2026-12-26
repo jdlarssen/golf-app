@@ -446,8 +446,9 @@ async function updateGameInternal(
     existing.tee_box_id !== payload.tee_box_id ||
     touchesCupRoster(plan) ||
     plan.updates.some((u) => 'tee_gender' in u.patch || 'tee_box_id' in u.patch);
-  if (existing.tournament_id != null && changesShared && (await hasMatchesOnIt(supabase, gameId))) {
-    redirect({ href: `${detailBase}?error=bundle_host_locked`, locale });
+  if (existing.tournament_id != null && changesShared) {
+    const host = await hasMatchesOnIt(supabase, gameId).catch(readFailed);
+    if (host !== false) redirect({ href: `${detailBase}?error=${host ? 'bundle_host_locked' : 'db_players'}`, locale });
   }
 
   // #2482 (U12): a cap below the seats taken is refused; nobody is put off

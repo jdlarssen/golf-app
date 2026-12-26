@@ -148,6 +148,15 @@ describe('removePlayerFromGame', () => {
     expect(serverMock.__fromCalls.find((c) => c.method === 'select')?.args[0]).toMatch(/is_round_card.*source_game_id/);
   });
 
+  it('the matches on the round can not be read → db_players uten DELETE', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    isAdmin = true;
+    bundle({}, [], { team_number: null });
+    adminMock = buildSupabaseMock([{ data: null, error: { message: 'timeout' } }]);
+    expect(await runRemove()).toBe(`/games/${GAME_ID}/spillere?error=db_players`);
+    expect(deleteCalls()).toHaveLength(0);
+  });
+
   // A club member signed up on the round: no side, and in none of its matches.
   it.each([
     [false, 'the host', {}, [{ id: 'back-9' }]],
