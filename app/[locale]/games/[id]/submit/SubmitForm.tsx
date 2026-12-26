@@ -132,6 +132,11 @@ export function SubmitForm({
   const answered = useRef(false);
   // The second half of a double tap on «Lever» may land on «Lever likevel».
   const openedAt = useRef(0);
+  // The line is from when the page was built. Never without a network: a refresh
+  // that fails loads the whole page, and the offline page takes the sheet's place.
+  const readLineAgain = () => {
+    if (navigator.onLine !== false) router.refresh();
+  };
   // The choice was made while the sheet stood open: close it for good.
   if (asking && !missingChoices) setAsking(false);
   const [marker, setMarker] = useState<string | null>(null);
@@ -220,9 +225,9 @@ export function SubmitForm({
           event.preventDefault();
           setAsking(true);
           openedAt.current = Date.now();
-          // The line is from when the page was built. Not `startRefresh`: that
-          // would hold «Lever likevel» for as long as the read takes.
-          router.refresh();
+          // Not `startRefresh`: that would hold «Lever likevel» for as long as
+          // the read takes.
+          readLineAgain();
           return;
         }
         // #1793: a complete card submits without a confirm — the review screen
@@ -284,7 +289,7 @@ export function SubmitForm({
           setAsking(false);
           // Only the wolf can make the choice, on their own phone. Read it again,
           // so the next tap does not say it still lacks.
-          router.refresh();
+          readLineAgain();
         }}
       >
         <div id="missing-choices-ask" className="space-y-3 text-[15px] text-text" data-testid="missing-choices-ask">
