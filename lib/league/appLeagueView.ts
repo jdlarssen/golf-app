@@ -53,6 +53,11 @@ export type AppLeagueListResponse = {
    * yet. Absent from a server older than #2839.
    */
   joinable: AppLeagueSummary[];
+  /**
+   * #3044: the league whose questionnaire should open by itself on the home
+   * screen, or `null`. Absent from an older server.
+   */
+  surveyToOpen?: string | null;
 };
 
 export type AppLeagueRound = {
