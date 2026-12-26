@@ -2615,6 +2615,7 @@ export function buildGameInsertPayload(
     teeIntervalAllowed?: boolean;
     holeRule?: HoleRule;
     nineHoles?: boolean;
+    rosterLocked?: boolean;
   } = {},
 ): ParsedPayload {
   const base = parseBase(formData);
