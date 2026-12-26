@@ -27,6 +27,7 @@ const PROOFS: readonly { name: string; about: string; minutes: number }[] = [
   { name: 'valg-mangler', about: 'levering når et hull mangler Wolf- eller bingovalget', minutes: 6 },
   { name: 'cup-delt', about: 'splittet cup-dag fra oppsettet til resultatet', minutes: 6 },
   { name: 'cup-rundekort', about: 'fire cupmatcher som leser ett rundekort', minutes: 6 },
+  { name: 'forespoersler', about: 'forespørsler om å bli med: trekke, avslag, kaptein med lag, sent svar og start', minutes: 6 },
 ];
 
 async function node(script: string, out: string, minutes: number): Promise<{ code: number | null; log: string }> {
