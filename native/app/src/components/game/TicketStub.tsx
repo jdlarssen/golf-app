@@ -21,6 +21,7 @@ import {
 } from '../../lib/gameTicket';
 import { bundleHoleHeader } from '../../lib/holeHeader';
 import { HOME_TEXT, continueOnHole } from '../../lib/homeCopy';
+import { MINI_CUP_TEXT } from '../../lib/miniCupCopy';
 import { WITHDRAW_SELF, describeSelfWithdrawFailure } from '../../lib/rosterCopy';
 import { startStateOf, type StartState } from '../../lib/startState';
 import { useStackedText } from '../../lib/useStackedText';
@@ -227,6 +228,12 @@ export function TicketStub({
           leagueFlight={bundle?.game.leagueRoundId != null}
           roundCard={roundCard}
         />
+      );
+    case 'unknownSetup':
+      return (
+        <View style={styles.block} testID="unknown-setup">
+          <Text style={[styles.text, { color: colors.muted }]}>{`${MINI_CUP_TEXT.unknownSetup}.`}</Text>
+        </View>
       );
     case 'none':
       return null;

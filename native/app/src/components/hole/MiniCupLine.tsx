@@ -1,13 +1,20 @@
 // #3199 (tegningen «Hullsiden»): linja under hullnummeret i en minicup. Til
 // venstre hvem du møter og hvordan matchen står, til høyre hva som venter på
 // hull 10, eller den andre matchen. Ordene velges i `lib/leaderboard/miniCupText.ts`.
+// Byttelag (#3209) har den samme linja, med ordene fra `mixedRoundText.ts`.
 import { StyleSheet, Text, View } from 'react-native';
-import type { MiniCupHoleLine } from '../../../../../lib/leaderboard/miniCupText';
+import { spokenText, type MiniCupHoleLine } from '../../../../../lib/leaderboard/miniCupText';
 import { useStackedText } from '../../lib/useStackedText';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
 import { HOLE_TEXT_CAP } from './holeTextCap';
 
-export function MiniCupLine({ line }: { line: MiniCupHoleLine }) {
+export function MiniCupLine({
+  line,
+  testID = 'mini-cup-line',
+}: {
+  line: MiniCupHoleLine;
+  testID?: string;
+}) {
   const { colors, hole } = useTheme();
   // Med stor tekst går høyre del ned på egen linje.
   const stacked = useStackedText();
@@ -15,15 +22,16 @@ export function MiniCupLine({ line }: { line: MiniCupHoleLine }) {
   return (
     <View
       accessible
-      accessibilityLabel={[line.title, line.sub?.replace(/\.$/, ''), line.side?.join(' ')]
-        .filter(Boolean)
+      accessibilityLabel={[line.title, line.sub?.replace(/\.$/, '').replace('\n', ', '), line.side?.join(' ')]
+        .filter((part) => part != null)
+        .map(spokenText)
         .join('. ')}
       style={[
         styles.row,
         stacked && styles.stacked,
         { borderBottomWidth: hole.borderW, borderBottomColor: colors.border },
       ]}
-      testID="mini-cup-line"
+      testID={testID}
     >
       <View style={stacked ? null : styles.main}>
         <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.title, { color: colors.text }]}>
@@ -39,7 +47,7 @@ export function MiniCupLine({ line }: { line: MiniCupHoleLine }) {
         <Text
           maxFontSizeMultiplier={HOLE_TEXT_CAP}
           style={[styles.side, muted, stacked ? styles.sideStacked : styles.sideBeside]}
-          testID="mini-cup-line-side"
+          testID={`${testID}-side`}
         >
           {line.side.join(stacked ? ' ' : '\n')}
         </Text>

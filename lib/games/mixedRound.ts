@@ -191,6 +191,14 @@ export function matchupsForPart(part: MixedRoundPart): SeatSide[][] {
 }
 
 /**
+ * A round of Byttelag with a setup this build cannot read. The screens say so,
+ * and take no strokes: only the setup knows whether a player has their own ball.
+ */
+export function isUnknownMixedRoundSetup(gameMode: string, modeConfig: unknown): boolean {
+  return gameMode === 'mixed_round' && readMixedRoundConfig(modeConfig) === null;
+}
+
+/**
  * The setup from raw JSON, or `null` when it is not one the engine can play.
  *
  * A key or a value it does not know is refused, at every level, so an older app

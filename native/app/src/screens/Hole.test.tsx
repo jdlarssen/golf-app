@@ -22,6 +22,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { NativeStackHeaderProps } from '@react-navigation/native-stack';
 import { rememberFinals } from '../lib/seenFinals';
 import { ballSetup, cupBundle, cupScores, UNKNOWN_SETUP } from '../test/miniCupFixtures';
+import { mixedBundle, THREE_BY_SIX, UNKNOWN_MIXED_SETUP } from '../test/mixedRoundFixtures';
 import { roundMatch } from '../test/roundCardFixtures';
 import { useMemo, useState, type ReactNode } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
@@ -2534,6 +2535,65 @@ describe('hullsiden i en minicup', () => {
     await renderHole(5);
     await waitFor(() => expect(screen.getByTestId('flight-row-me')).toBeTruthy());
     expect(screen.queryByTestId('mini-cup-line')).toBeNull();
+  });
+});
+
+// #3209 (tegningen «Hullsiden»). Setningene er dekket i `mixedRoundText.test.ts`.
+describe('hullsiden i Byttelag', () => {
+  const show = async (hole: number, game: object, scores: ReturnType<typeof cupScores>) => {
+    const own = (id: string) => (id === 'selma' ? 'me' : id);
+    const bundle = mixedBundle({ game: { ...game, id: GAME_ID } });
+    mockState.scores = scores.map((row) => ({ ...row, gameId: GAME_ID, userId: own(row.userId) }));
+    mockState.bundle = { ...bundle, players: bundle.players.map((p) => ({ ...p, userId: own(p.userId) })) };
+    await renderHole(hole);
+    await waitFor(() => expect(screen.getByTestId('flight-row-me')).toBeTruthy());
+  };
+
+  it('linja under hullnummeret, makkeren og hva som kommer', async () => {
+    await show(9, {}, cupScores({ through: 8, lost: {} }));
+    const line = screen.getByTestId('mixed-round-line');
+    expect(line).toHaveTextContent(/Du spiller med Tuva.*Best ball mot Aksel og Even · 1 poeng/);
+    expect(line.props.accessibilityLabel).toBe(
+      'Du spiller med Tuva. Best ball mot Aksel og Even, 1 poeng. Hull 10: singler',
+    );
+    expect(screen.getByTestId('mixed-round-line-side')).toHaveTextContent(/Hull 10:\s*singler/);
+    expect(screen.getByTestId('flight-row-tuva')).toHaveTextContent(/På laget ditt/);
+    expect(screen.queryByTestId('mixed-round-hint')).toBeNull();
+  });
+
+  it('hintet under radene når en i matchen mangler score', async () => {
+    await show(4, {}, cupScores({ through: 3, next: ['aksel'] }));
+    expect(screen.getByTestId('mixed-round-hint')).toHaveTextContent(/^Hullet gir poeng når alle har score/);
+  });
+
+  it('skjult stilling: poeng som er flyttet hit, røper ikke hullet før', async () => {
+    const carry = {
+      ...THREE_BY_SIX,
+      parts: THREE_BY_SIX.parts.map((part) => (part.game === 'all' ? { ...part, tie: 'carry' } : part)),
+    };
+    const level = cupScores({ through: 4, lost: {} });
+    await show(5, { modeConfig: carry }, level);
+    expect(screen.getByTestId('mixed-round-line')).toHaveTextContent(/2 poeng, 1 fra hull 4/);
+    await screen.unmount();
+    await show(5, { modeConfig: carry, scoreVisibility: 'reveal' }, level);
+    expect(screen.getByTestId('mixed-round-line')).toHaveTextContent(/· 1 poeng/);
+  });
+
+  it('et oppsett appen ikke kjenner: føringen er stengt, og linja sier hvorfor', async () => {
+    await show(5, { modeConfig: UNKNOWN_MIXED_SETUP }, cupScores({ through: 4 }));
+    expect(screen.getByTestId('mixed-round-line')).toHaveTextContent(/^Appen kjenner ikke dette oppsettet ennå.*Oppdater appen\.$/);
+    expect(screen.queryByTestId('rail-dock')).toBeNull();
+    expect(screen.queryByTestId('hole-locked')).toBeNull();
+    (writeScore as jest.Mock).mockClear();
+    await fireEvent.press(screen.getByTestId('flight-row-me'));
+    expect(writeScore).not.toHaveBeenCalled();
+  });
+
+  it('et oppsett appen ikke kjenner: på siste hull står veien til levering én gang, i lista', async () => {
+    await show(18, { modeConfig: UNKNOWN_MIXED_SETUP }, cupScores({ through: 18 }));
+    expect(screen.queryByTestId('rail-dock')).toBeNull();
+    expect(screen.getAllByText(/^Lever/)).toHaveLength(1);
+    expect(screen.getByTestId('hole-submit')).toBeTruthy();
   });
 });
 

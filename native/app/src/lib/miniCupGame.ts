@@ -16,17 +16,16 @@ export function miniCupTextOptions(bundle: Pick<GameBundle, 'players'>): MiniCup
 }
 
 /**
- * Teksten for et oppsett appen ikke kjenner, og hva spilleren skal gjøre. Slagene kan føres som før, men det
- * sies bare til en som fortsatt kan føre dem.
+ * Teksten for et oppsett appen ikke kjenner, og hva spilleren skal gjøre. I et sluttspill kan slagene føres
+ * som før, men det sies bare til en som fortsatt kan føre dem. I Byttelag (#3209) er føringen stengt.
  */
 export function unknownSetupLine(bundle: GameBundle, userId: string | null): MiniCupHoleLine {
   const me = bundle.players.find((p) => p.userId === userId);
   const card = me && { submitted_at: me.submittedAt, withdrawn_at: me.withdrawnAt };
+  const canEnter = bundle.game.gameMode === 'mini_cup' && canEnterStrokes(bundle.game.status, card);
   return {
     title: miniCupT('unknownSetup'),
-    sub: [miniCupT('unknownSetupUpdate'), canEnterStrokes(bundle.game.status, card) && miniCupT('unknownSetupBody')]
-      .filter(Boolean)
-      .join(' '),
+    sub: [miniCupT('unknownSetupUpdate'), canEnter && miniCupT('unknownSetupBody')].filter(Boolean).join(' '),
     side: null,
   };
 }

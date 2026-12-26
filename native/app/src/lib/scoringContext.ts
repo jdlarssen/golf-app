@@ -36,6 +36,7 @@
 //     leaderboard-skjerm som krasjer midt i runden er verre enn en som sier at
 //     tabellen kommer på nettsiden.
 import { isUnknownMiniCupSetup } from '../../../../lib/games/miniCup';
+import { isUnknownMixedRoundSetup } from '../../../../lib/games/mixedRound';
 import { computeLeaderboard } from '../../../../lib/scoring';
 import {
   matchStrokeField,
@@ -73,8 +74,8 @@ import { gameHoleNumbers, gameHoles } from './segmentRound';
  *                       bare MANGLER (`{}`, som er kolonnens egen default) er
  *                       ikke dette: den utledes fra `game_mode`, slik webben
  *                       gjør (#1976).
- *  - `unknown-setup`  — en minicup med et oppsett denne app-versjonen ikke
- *                       kjenner (`readMiniCupConfig` avviser det hele, #3199).
+ *  - `unknown-setup`  — en minicup (#3199) eller Byttelag (#3209) med et oppsett
+ *                       denne app-versjonen ikke kjenner.
  *                       Et senere oppsett skal ikke bli til gale matcher her.
  *  - `missing-choices`— wolf/BBB: halve regnestykket bor i per-hull-tabeller,
  *                       og kalleren har ikke tredd dem inn. Se `ScoringExtras`
@@ -161,8 +162,6 @@ interface ContextScoreRow {
   strokes: number | null;
 }
 
-// `mixed_round` (#3209) står ikke her: appen har ingen tavle for det ennå, og sier
-// at den ikke kjenner formatet.
 const KNOWN_MODES: readonly GameMode[] = [
   'best_ball',
   'stableford',
@@ -187,6 +186,7 @@ const KNOWN_MODES: readonly GameMode[] = [
   'shamble',
   'patsome',
   'mini_cup',
+  'mixed_round',
 ];
 
 const GENDERS: readonly ScoringGender[] = ['mens', 'ladies', 'juniors'];
@@ -266,12 +266,15 @@ export function asModeConfig(mode: GameMode, raw: unknown): GameModeConfig | nul
 }
 
 /**
- * En minicup med et oppsett denne app-versjonen ikke kjenner (#3199). Hjem,
- * hullsiden og tavla sier det rett ut; slagene kan føres som før, for hver
- * spiller har sin egen ball.
+ * En minicup (#3199) eller Byttelag (#3209) med et oppsett denne app-versjonen
+ * ikke kjenner. Hjem, hullsiden og tavla sier det rett ut. I en minicup kan
+ * slagene føres som før, for hver spiller har sin egen ball. I Byttelag kan en ny
+ * del ha én ball per lag, så der er føringen stengt.
  */
 export function hasUnknownSetup(game: Pick<BundleGame, 'gameMode' | 'modeConfig'>): boolean {
-  return isUnknownMiniCupSetup(game.gameMode, game.modeConfig);
+  return (
+    isUnknownMiniCupSetup(game.gameMode, game.modeConfig) || isUnknownMixedRoundSetup(game.gameMode, game.modeConfig)
+  );
 }
 
 /**
