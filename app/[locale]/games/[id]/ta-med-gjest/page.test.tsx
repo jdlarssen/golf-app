@@ -7,9 +7,15 @@ import { buildSupabaseMock } from '@/tests/serverActionMocks';
 // gjesten» (screen 3). The gate is `bringGuestBlock`'s own test.
 
 vi.mock('@/lib/auth/userId', () => ({ getProxyVerifiedUserId: async () => HOST }));
-// redirect only runs without a logged-in user; the gate's 404 is not reached
-// in these cases.
+// redirect only runs without a logged-in user.
 vi.mock('@/i18n/navigation', () => ({ redirect: () => {} }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/',
+  notFound: () => {
+    throw new Error('404');
+  },
+}));
 vi.mock('./actions', () => ({ bringGuest: vi.fn(), removeBroughtGuest: vi.fn() }));
 
 let serverMock: ReturnType<typeof buildSupabaseMock>;
@@ -70,5 +76,49 @@ describe('/games/[id]/ta-med-gjest', () => {
         el.textContent?.trim(),
       ).filter(Boolean),
     ).toMatchSnapshot();
+  });
+
+  // #3199: the page is where «Fjern gjesten» sends the player, whatever has
+  // happened to the round since they opened it, while they can still read it.
+  const LOCKED = 'Runden er i gang eller ferdig, så du kan ikke endre gjesten nå.';
+  const GONE = 'Gjesten er alt fjernet eller står ikke lenger på lista.';
+  const CLOSED = { signups_closed_at: '2026-10-30T10:00:00Z' };
+  const STARTED = { status: 'active' };
+  const SEAT = { withdrawn_at: null };
+  it.each<[string, Record<string, unknown>, object | null, object[], Record<string, string>, string | null, boolean]>([
+    ['removed while signup was open', {}, SEAT, [], { status: 'removed' }, 'Gjesten er fjernet.', false],
+    ['removed after signup closed', CLOSED, SEAT, [], { status: 'removed' }, 'Gjesten er fjernet.', false],
+    ['removed, and the round starts meanwhile', STARTED, SEAT, [], { status: 'removed' }, 'Gjesten er fjernet.', false],
+    ['refused, the round has started', STARTED, SEAT, [hilde], { error: 'game_locked' }, LOCKED, false],
+    ['refused, the round is finished', { status: 'finished' }, SEAT, [], { error: 'game_locked' }, LOCKED, false],
+    ['a failed removal after the start', STARTED, SEAT, [hilde], { error: 'db_error' }, LOCKED, false],
+    ['the guest was gone already, after the start', STARTED, SEAT, [], { error: 'not_your_guest' }, GONE, false],
+    ['a failed removal after signup closed', CLOSED, SEAT, [hilde], { error: 'db_error' }, 'Klarte ikke å fullføre handlingen. Prøv igjen om litt.', true],
+    ['the guest was gone already, after signup closed', CLOSED, SEAT, [], { error: 'not_your_guest' }, GONE, false],
+    ['the organiser took both out of a round the player can still read', {}, null, [], { error: 'not_your_guest' }, GONE, false],
+    ['a reload after signup closed, with the guest', CLOSED, SEAT, [hilde], {}, null, true],
+    ['a reload after signup closed, without one', CLOSED, SEAT, [], {}, 'Påmeldingen er stengt. Arrangøren gjør de siste justeringene.', false],
+    ['a failed removal after the organiser closed the round to others', { registration_mode: 'invite_only' }, SEAT, [hilde], { error: 'db_error' }, 'Klarte ikke å fullføre handlingen. Prøv igjen om litt.', true],
+    ['a started round with nothing to answer', STARTED, SEAT, [], {}, '404', false],
+    ['somebody who is not in the round', {}, null, [], {}, '404', false],
+  ])('%s', async (_label, over, seat, brought, query, says, canRemove) => {
+    serverMock = buildSupabaseMock([{ data: { ...game, ...over }, error: null }]);
+    adminMock = buildSupabaseMock([], {}, {
+      byTable: {
+        game_players: [{ data: seat, error: null }],
+        users: [{ data: { is_guest: false }, error: null }],
+        game_registration_requests: [{ data: brought, error: null }],
+      },
+    });
+    const { default: Page } = await import('./page');
+    const page = Page({ params: Promise.resolve({ id: GAME }), searchParams: Promise.resolve(query) });
+    if (says === '404') {
+      await expect(page).rejects.toThrow('404');
+      return;
+    }
+    render(await page);
+    const banner = screen.queryByTestId(/^bring-guest-(receipt|page-error|page-answer)$/);
+    expect(banner?.textContent ?? null).toBe(says);
+    expect(screen.queryByTestId('bring-guest-remove') !== null).toBe(canRemove);
   });
 });

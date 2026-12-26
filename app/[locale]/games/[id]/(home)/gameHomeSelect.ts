@@ -51,7 +51,8 @@ export type GameRow = {
     | 'round_robin'
     | 'acey_deucey'
     | 'shamble'
-    | 'patsome';
+    | 'patsome'
+    | 'mini_cup';
   /**
    * Mode-spesifikk config fra `games.mode_config` (JSONB). Type-en speilet
    * fra `GameForHole` slik at scorecardTitle() kan resolve riktig tittel/

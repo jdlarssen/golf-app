@@ -761,7 +761,8 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
             {bundle.players.map((player) => (
               <RosterRow
                 key={player.userId}
-                player={player}
+                // I en cup er flighten 1 for alle gruppene, så den vises ikke (#3199).
+                player={game.tournamentId != null ? { ...player, flightNumber: null } : player}
                 isMe={player.userId === userId}
                 gameMode={mode}
                 players={bundle.players}
@@ -801,21 +802,19 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
         />
       ) : null}
 
-      {withdrawKind ? (
-        <PlayerWithdraw
-          gameId={gameId}
-          scoresGameId={scoresId}
-          gameName={game.name}
-          kind={withdrawKind}
-          onChanged={refresh}
-          onLeft={() => backTo(navigation, 'Home')}
-          onCup={() =>
-            game.tournamentId
-              ? openOrReturn(navigation, 'CupWithdraw', { cupId: game.tournamentId })
-              : undefined
-          }
-        />
-      ) : null}
+      <PlayerWithdraw
+        gameId={gameId}
+        scoresGameId={scoresId}
+        gameName={game.name}
+        kind={withdrawKind}
+        onChanged={refresh}
+        onLeft={() => backTo(navigation, 'Home')}
+        onCup={() =>
+          game.tournamentId
+            ? openOrReturn(navigation, 'CupWithdraw', { cupId: game.tournamentId })
+            : undefined
+        }
+      />
 
       {/* Arrangør-seksjonen henger på `created_by`, ikke på et admin-flagg:
           appen er arrangørens flate, Sekretariatet bor på nettsiden. I en

@@ -83,10 +83,9 @@ function withdrawSelfPath(gameId: string): string {
  *
  * Statusen er klassen. Bare 409 bærer flere koder (#2358): «ikke nå, ikke fra
  * deg» — rundens tilstand, et trekk arrangøren satte, eller en kaptein med et
- * lag som har takket ja. Der leses `error` for å si hvorfor; alt annet i
- * kroppen, og en kropp som ikke lar seg lese, faller tilbake på `game_locked`.
- * Et eldre bygg som bare leser statusen, viser dermed en tekst som fortsatt
- * stemmer.
+ * lag som har takket ja. Der leses `error` for å si hvorfor. Ruta gir i dag bare
+ * fire koder med 409, og `game_locked` er den fjerde, så alt annet leses som den.
+ * En ny kode må inn her: setningen sier at spillet er i gang eller ferdig.
  */
 function failureForStatus(
   status: number,

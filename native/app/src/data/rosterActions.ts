@@ -50,6 +50,8 @@ import {
   MAX_FLIGHT_SIZE,
   flightIsFreeGrouping,
 } from '../../../../lib/games/flightScope';
+import { isMiniCupRosterLocked } from '../../../../lib/games/miniCupGuard';
+import { softWithdrawOpen } from '../../../../lib/games/softWithdrawRule';
 import {
   expectedTeamSize,
   flightForTeam,
@@ -89,8 +91,15 @@ export type RosterActionFailure =
   | 'no-web-base-url'
   /** Spillet finnes ikke, eller er ikke synlig for oss. */
   | 'not-found'
-  /** Legge til / fjerne krever `draft` eller `scheduled`. */
+  /** En fjerning når runden er i gang og formatet kjenner frafall: trekk spilleren i stedet. */
   | 'roster-locked'
+  /**
+   * Runden er i gang (#3199): en ny spiller, en ny tee eller kategori, eller en
+   * fjerning i et format uten frafall. Et lag- eller flightbytte går fortsatt.
+   */
+  | 'game-locked'
+  /** Det samme som de to over når runden er ferdig. Et trekk, et lagbytte og et flightbytte får `not-active`. */
+  | 'game-finished'
   /** Cupkamper byttes på cupsiden, aldri ved å fjerne en rad (#1937). */
   | 'cup-roster-locked'
   /** Formatet tar ikke flere spillere (`maxPlayersForMode`, eller rutas `game_full`). */
@@ -195,6 +204,17 @@ async function loadGame(
   return { row: data };
 }
 
+/** Runden er i gang eller ferdig, så spillerne står (#3199). */
+function rosterLocked(game: GameGateRow): RosterActionResult {
+  return failed(game.status === 'finished' ? 'game-finished' : 'game-locked');
+}
+
+/** Det samme for en fjerning, der webbens regel sier om spilleren kan trekkes i stedet. */
+function removalLocked(game: GameGateRow): RosterActionResult {
+  const mode = cardModeOf(game.game_mode as GameMode, game.mode_config);
+  return softWithdrawOpen({ status: game.status, mode }) ? failed('roster-locked') : rosterLocked(game);
+}
+
 /**
  * Les svaret på en skriving og gi den ene sannheten tilbake: traff den rader?
  *
@@ -207,11 +227,16 @@ function readWriteResult<T>(
   context: string,
 ):
   | { ok: true; rows: T[] }
-  | { ok: false; error: 'rls-denied' | 'no-rows' | 'db'; message?: string } {
+  | { ok: false; error: 'rls-denied' | 'game-locked' | 'no-rows' | 'db'; message?: string } {
   if (result.error) {
     return {
       ok: false,
-      error: result.error.code === RLS_DENIED_CODE ? 'rls-denied' : 'db',
+      error:
+        result.error.code === RLS_DENIED_CODE
+          ? 'rls-denied'
+          : isMiniCupRosterLocked(result.error)
+            ? 'game-locked'
+            : 'db',
       message: result.error.message,
     };
   }
@@ -418,7 +443,7 @@ export async function addPlayerToGame(
   if ('error' in game) return game.error;
   // Aktiv/ferdig runde: rosteret er låst. Webben redirecter `game_locked`.
   if (game.row.status !== 'draft' && game.row.status !== 'scheduled') {
-    return failed('roster-locked');
+    return rosterLocked(game.row);
   }
 
   // Taket er det samme som veiviserens (`maxPlayersForMode`, N6a) — ikke et
@@ -457,7 +482,7 @@ function addFailureFor(
   if (status === 403) return 'rls-denied';
   if (status === 404) return 'not-found';
   if (status === 409) {
-    if (body.error === 'game_locked') return 'roster-locked';
+    if (body.error === 'game_locked') return 'game-locked';
     if (body.error === 'cup_roster_locked') return 'cup-roster-locked';
     if (body.error === 'game_full') return 'roster-full';
     // Venne-/klubbporten. Samme setning som når RLS nekter: du har ikke lov.
@@ -498,7 +523,7 @@ export async function removePlayerFromGame(
   if ('error' in game) return game.error;
   if (game.row.tournament_id !== null) return failed('cup-roster-locked');
   if (game.row.status !== 'draft' && game.row.status !== 'scheduled') {
-    return failed('roster-locked');
+    return removalLocked(game.row);
   }
 
   const deleted = readWriteResult(
@@ -514,12 +539,17 @@ export async function removePlayerFromGame(
   if (deleted.error !== 'no-rows') return failed(deleted.error, deleted.message);
 
   // Borte = i mål. Fortsatt der = RLS nektet slettingen.
-  return afterWrite(
-    gameId,
-    await resolveZeroRows(gameId, playerUserId, 'user_id', (row) =>
-      row === null ? done(true) : failed('no-rows'),
-    ),
+  const outcome = await resolveZeroRows(gameId, playerUserId, 'user_id', (row) =>
+    row === null ? done(true) : failed('no-rows'),
   );
+  // #3199: startet runden mellom lesingen og slettingen, er det svaret.
+  if (!outcome.ok && outcome.reason === 'no-rows') {
+    const now = await loadGame(gameId);
+    if ('row' in now && now.row.status !== 'draft' && now.row.status !== 'scheduled') {
+      return removalLocked(now.row);
+    }
+  }
+  return afterWrite(gameId, outcome);
 }
 
 // -----------------------------------------------------------------------------
@@ -653,7 +683,7 @@ export async function setPlayerTeeGender(
 
   const game = await loadGame(gameId);
   if ('error' in game) return game.error;
-  if (game.row.status !== 'scheduled') return failed('roster-locked');
+  if (game.row.status !== 'scheduled') return rosterLocked(game.row);
   const targets = await teeTargets(gameId, game.row);
   if ('error' in targets) return targets.error;
 
@@ -724,7 +754,7 @@ export async function setPlayerTee(
 
   const game = await loadGame(gameId);
   if ('error' in game) return game.error;
-  if (game.row.status !== 'scheduled') return failed('roster-locked');
+  if (game.row.status !== 'scheduled') return rosterLocked(game.row);
   const targets = await teeTargets(gameId, game.row);
   if ('error' in targets) return targets.error;
 

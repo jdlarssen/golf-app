@@ -156,6 +156,8 @@ interface ContextScoreRow {
   strokes: number | null;
 }
 
+// `mini_cup` mangler med vilje (#3199): uten tavle og hullside i appen skal
+// runden si at appen ikke kjenner formatet, ikke vise halve svar.
 const KNOWN_MODES: readonly GameMode[] = [
   'best_ball',
   'stableford',
@@ -272,7 +274,7 @@ export function asModeConfig(mode: GameMode, raw: unknown): GameModeConfig | nul
  * til forskjellen i par.
  *
  * `null` = ukjent: configen peker på et annet format, og motoren ville ikke
- * regnet. Samme «ukjent er null, aldri 0» som lagkortene. Et manglende
+ * regnet. Eller en minicup, der slagene hører til hver match (#3199). Samme «ukjent er null, aldri 0» som lagkortene. Et manglende
  * banehandicap regnes derimot som 0, som webben gjør.
  */
 export function playerExtraForHole(
@@ -285,7 +287,7 @@ export function playerExtraForHole(
   const cfg = asModeConfig(mode, game.modeConfig);
   if (cfg === null) return null;
   const playing = matchStrokeHandicap(mode, cfg, player, matchBases);
-  return strokesForHole(playing, strokeIndex);
+  return playing === null ? null : strokesForHole(playing, strokeIndex);
 }
 
 /**

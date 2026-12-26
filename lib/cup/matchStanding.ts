@@ -198,10 +198,8 @@ export function matchStrokesOnHole(
   }
   const roster = match.players.map((p) => ({ ...p, teamNumber: p.team }));
   const field = matchStrokeField(mode, roster, holesForRange(courseHoles, match.holes));
-  return strokesForHole(
-    matchStrokeHandicap(mode, match.modeConfig as GameModeConfig, player, field),
-    strokeIndex,
-  );
+  const handicap = matchStrokeHandicap(mode, match.modeConfig as GameModeConfig, player, field);
+  return handicap === null ? null : strokesForHole(handicap, strokeIndex);
 }
 
 /**

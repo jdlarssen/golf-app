@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { computeLeaderboard } from '@/lib/scoring';
 import { strokesForHole } from './strokeAllocation';
 import { MIXED_PAR_18 } from './__fixtures__/mixedPar';
+import { buildMiniCupConfig } from '@/lib/games/miniCup';
+import { compute as computeMiniCupRound, miniCupStrokesOnHole } from './modes/miniCup';
 import {
   alternateShotSideExtras,
   matchStrokeBases,
@@ -249,7 +251,7 @@ describe('matchStrokeHandicap — paritet mot motorene', () => {
 
     for (const c of compared) {
       const expected = strokesForHole(
-        matchStrokeHandicap(mode, config, byUser.get(c.userId)!, matchBases),
+        matchStrokeHandicap(mode, config, byUser.get(c.userId)!, matchBases)!,
         c.strokeIndex,
       );
       expect({ userId: c.userId, si: c.strokeIndex, strokes: c.gross! - c.effective! }).toEqual({
@@ -257,6 +259,34 @@ describe('matchStrokeHandicap — paritet mot motorene', () => {
         si: c.strokeIndex,
         strokes: expected,
       });
+    }
+  });
+
+  // #3199: the strokes follow the match the hole belongs to. The helper gives
+  // one number for the whole round, so for a minicup it says nothing, and the
+  // views never show strokes the engine does not count.
+  it('minicup: hjelperen gir aldri et tall motoren ikke bruker på hvert hull', () => {
+    const config = buildMiniCupConfig();
+    const ctx = ctxFor('mini_cup', config, 'slots');
+    const result = computeMiniCupRound(ctx);
+    const field = matchStrokeField(
+      'mini_cup',
+      ctx.players.map((p) => ({ ...p, teamNumber: p.teamNumber })),
+      HOLES,
+    );
+    const engine = (userId: string) => HOLES.map((h) => miniCupStrokesOnHole(result, userId, h.number));
+
+    // The engine does give strokes: 10 in the semifinal to the player on 20.
+    expect(engine('p1').slice(0, 9)).toEqual(Array(9).fill(1));
+    for (const p of ctx.players) {
+      for (const handicap of [
+        matchStrokeHandicap('mini_cup', config, p, field),
+        playerStrokeHandicap('mini_cup', config, p.courseHandicap, p.rawCourseHandicap),
+      ]) {
+        const shown = handicap === null ? null : HOLES.map((h) => strokesForHole(handicap, h.strokeIndex));
+        if (shown !== null) expect(shown).toEqual(engine(p.userId));
+        expect(handicap).toBeNull();
+      }
     }
   });
 
@@ -318,7 +348,7 @@ describe('matchStrokeHandicap — paritet mot motorene', () => {
   it('fourball 85 % gir banehandicap 20 → 17, altså ingen slag på SI 18', () => {
     const hcp = playerStrokeHandicap('fourball_matchplay', { ...FOURBALL, allowance_pct: 85 }, 20);
     expect(hcp).toBe(17);
-    expect(strokesForHole(hcp, 18)).toBe(0);
+    expect(strokesForHole(hcp!, 18)).toBe(0);
   });
 });
 
@@ -468,7 +498,7 @@ describe('ulik par: visningene gir de samme tilleggsslagene som motorene (#2941,
     expect(compared.length).toBeGreaterThan(0);
 
     for (const c of compared) {
-      const expected = strokesForHole(matchStrokeHandicap(mode, config, byUser.get(c.userId)!, field), c.strokeIndex);
+      const expected = strokesForHole(matchStrokeHandicap(mode, config, byUser.get(c.userId)!, field)!, c.strokeIndex);
       expect({ userId: c.userId, si: c.strokeIndex, strokes: c.gross! - c.effective! }).toEqual({
         userId: c.userId,
         si: c.strokeIndex,

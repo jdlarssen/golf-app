@@ -50,6 +50,7 @@ import { NinesSetup } from './sections/NinesSetup';
 import { ShambleSetup } from './sections/ShambleSetup';
 import { PatsomeSetup } from './sections/PatsomeSetup';
 import { TeeShotSection } from './sections/TeeShotSection';
+import type { MiniCupPairing, MiniCupTieRule } from '@/lib/games/miniCup';
 import type { StartType } from '@/lib/games/startType';
 import { HOLE_CHOICE_FIELD, type HoleRule } from '@/lib/games/holeChoice';
 import type { EditSection } from '@/lib/games/editSections';
@@ -146,6 +147,8 @@ export type InitialValues = {
    * those links in an edit.
    */
   tee_interval_linked?: boolean;
+  /** #3199: the stored game is in a cup, so best ball has no flight to choose. */
+  cup_linked?: boolean;
   /**
    * #2479: the teams' names as stored (team number → name). Omitted = a new
    * round, where every team is «Lag N» until the organiser names it.
@@ -365,6 +368,12 @@ export type InitialValues = {
    * fra DB i edit-flyt; nye spill defaulter til 'nines' i useGameFormState.
    */
   nines_variant?: 'nines' | 'split_sixes';
+  /**
+   * Minicup (#3199): who meets in the semifinals, and what decides a match that
+   * ends all square. Set in the app; the web only carries them on.
+   */
+  mini_cup_pairing?: MiniCupPairing;
+  mini_cup_tie?: MiniCupTieRule;
   /**
    * Nines / Split Sixes (#278): scoring-modus ('gross' eller 'net'). Pre-fylles
    * fra DB i edit-flyt; nye spill defaulter til 'net' i useGameFormState.
@@ -778,6 +787,12 @@ export function GameForm({
           <input type="hidden" name="shamble_count" value={String(state.shambleCount)} />
           <input type="hidden" name="shamble_scoring" value={state.shambleScoring} />
           <input type="hidden" name="shamble_team_size" value={String(teamSize)} />
+        </>
+      )}
+      {gameMode === 'mini_cup' && (
+        <>
+          <input type="hidden" name="mini_cup_pairing" value={state.miniCupPairing ?? ''} />
+          <input type="hidden" name="mini_cup_tie" value={state.miniCupTie ?? ''} />
         </>
       )}
       {state.isPatsome && (

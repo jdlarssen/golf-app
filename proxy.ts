@@ -7,7 +7,7 @@ import { routing } from '@/i18n/routing';
 import { resolveLocale } from '@/lib/i18n/resolveLocale';
 import { createMiddlewareClient } from '@/lib/supabase/middleware';
 import { OFF_APP_THRESHOLD_MS } from '@/lib/notifications/thresholds';
-import { MODE_LABELS } from '@/lib/scoring/modes/types';
+import { PUBLIC_FORMAT_SLUGS } from '@/lib/formats/formatVisibility';
 import { courseSlugGuard } from '@/lib/courses/slugGuard';
 import { ARRANGE_AUDIENCES } from '@/lib/seo/arrangeAudiences';
 import { clearVerifiedUser, setVerifiedUser } from '@/lib/auth/proxyIdentity';
@@ -75,12 +75,12 @@ const PUBLIC_PATH_PATTERN =
 const AUTH_OPTIONAL_PATH_PATTERN =
   /^\/$|^\/(finn-turneringer|spillformater|arranger-golfturnering|hvorfor-torny)(\/|$)|^\/liga\/bli-med\/[^/]+$/;
 
-// #1286: gyldige spillformat-detalj-slugs = MODE_LABELS-nøklene. SAMME kilde
+// #1286: gyldige spillformat-detalj-slugs = PUBLIC_FORMAT_SLUGS. SAMME kilde
 // som detaljsiden (`app/[locale]/spillformater/[slug]/page.tsx:17`), så guarden
 // og siden aldri driver ut av synk — en ny GameMode blir gyldig begge steder
-// samtidig (trap 4: én hjemme-regel). MODE_LABELS er en ren TS-konstant uten
+// samtidig (trap 4: én hjemme-regel). Lista er en ren TS-konstant uten
 // klient-avhengigheter, trygg å importere i proxy-konteksten.
-const VALID_SPILLFORMAT_SLUGS = new Set<string>(Object.keys(MODE_LABELS));
+const VALID_SPILLFORMAT_SLUGS = new Set<string>(PUBLIC_FORMAT_SLUGS);
 
 // Matcher NØYAKTIG /spillformater/<slug> (ett segment, ingen trailing slash,
 // ingen nesting): `[^/]+` krever minst ett ikke-slash-tegn og `$` anker, så

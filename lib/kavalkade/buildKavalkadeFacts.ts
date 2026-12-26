@@ -31,7 +31,7 @@
  * Ren og I/O-fri (Type A, jf. `lib/scoring/AGENTS.md`). Lasteren
  * (`loadKavalkadeInput.ts`) eier all databasekontakt.
  */
-import { computeRoundScore } from '@/lib/games/roundScore';
+import { computeRoundScore, strokesBelongToMatches } from '@/lib/games/roundScore';
 import { playerFirstName } from '@/lib/names/playerName';
 import type { ResultSummary } from '@/lib/scoring/resultSummary';
 import type { CardMode, GameMode } from '@/lib/scoring/modes/types';
@@ -724,7 +724,7 @@ function buildFormPeak(mine: MyRound[]): FormPeakFact {
       if (holes.length !== COMPLETE_ROUND_HOLES) return null;
       const { brutto, netto } = computeRoundScore(
         holes.map((h) => h.strokes),
-        me.courseHandicap,
+        strokesBelongToMatches(game.cardMode ?? game.gameMode) ? null : me.courseHandicap,
       );
       if (brutto == null) return null;
       return { brutto, netto, playedAt: game.playedAt };

@@ -1013,6 +1013,11 @@
         "pitch": "Fire spillere bytter partner hvert sjette hull, så du spiller både med og mot alle de andre.",
         "choose": "Velg round robin"
       },
+      "mini_cup": {
+        "line": "To semifinaler, så finale og bronsefinale",
+        "pitch": "Fire spillere møtes to og to på de første ni hullene. Vinnerne spiller finale på de siste ni, og de to andre spiller om bronse.",
+        "choose": "Velg minicup"
+      },
       "acey_deucey": {
         "line": "Lavest score tar poeng fra de andre",
         "pitch": "Den med lavest score på hullet tar tre poeng, ett fra hver av de andre. Den med høyest gir fra seg tre. For akkurat fire spillere.",
@@ -1605,6 +1610,7 @@
         "bingo_bango_bongo": "Bingo Bango Bongo",
         "nines": "Nines / Split Sixes",
         "round_robin": "Round Robin",
+        "mini_cup": "Minicup",
         "acey_deucey": "Acey Deucey",
         "shamble": "Shamble / Champagne Scramble",
         "patsome": "Patsome"
@@ -1732,6 +1738,7 @@
         "rrTooMany": "for mange spillere — Round Robin krever nøyaktig 4",
         "rrHandicap": "gyldig handicap-prosent (0-100)",
         "aceyTooMany": "for mange spillere — Acey Deucey krever nøyaktig 4",
+        "miniCupTooMany": "for mange spillere — Minicup krever nøyaktig 4",
         "patsomeUnderMin": "{remaining, plural, one {minst 1 spiller til} other {minst {remaining} spillere til}}",
         "patsomeOdd": "partall antall spillere (lag à 2)",
         "patsomeAssign": "lagfordeling (lag à 2)",
@@ -1929,6 +1936,8 @@
       "too_many_players_for_mode": "Du har valgt flere spillere enn formatet tar. Ta bort noen før du publiserer.",
       "mode_locked_after_publish": "Spillformen kan ikke endres etter at spillet er publisert. Slett spillet og opprett et nytt hvis du vil bytte spillform.",
       "invalid_game_mode": "Den valgte spillformen er ikke tilgjengelig. Velg en annen spillform og prøv igjen.",
+      "mini_cup_setup_unreadable": "Nettsiden kjenner ikke oppsettet på denne minicupen, så endringene ble ikke lagret.",
+      "mini_cup_hidden_standings": "Minicup kan ikke spilles med «Avslør på slutten». Velg «Vis alt under runden» og prøv igjen.",
       "bad_registration_mode": "Valget for hvem som kan melde seg på er ugyldig. Sett det på nytt under «Hvem kan melde seg på?».",
       "bad_registration_type": "Typen påmelding er ugyldig. Velg «Individuelt» eller «Lag».",
       "team_registration_unsupported_mode": "Lagpåmelding funker ikke med dette formatet. Velg «Individuelt», eller bytt til et format som spilles i lag.",
@@ -2518,6 +2527,17 @@
         "long": "Fire spillere, og partnerne skifter hvert sjette hull. Slik spiller du med og mot alle de andre i løpet av runden. Hull 1–6 er segment 1, hull 7–12 segment 2, hull 13–18 segment 3 — konstellasjonene er fastlagte og deterministiske. Hvert hull spilles som best ball matchplay: lagets beste netto teller, og det laget med lavest beste netto vinner hullet og får ett poeng hver. Delt hull gir ingen poeng til noen.",
         "example": "Segment 1 (hull 1–6): A og B mot C og D. Hull 3: A netto 4, B netto 5 → lag A best er 4. C netto 3, D netto 5 → lag C best er 3. C-siden vinner → C og D får 1 poeng hver. Hull 6 delt → ingen poeng. Segment 2 (hull 7–12): A og C mot B og D. A er nå på lag med C som var motspilleren hans i segment 1."
       },
+      "mini_cup": {
+        "summary": "Fire spillere spiller to semifinaler på de første ni hullene. På de siste ni møtes vinnerne i finalen, og de to andre spiller bronsefinale.",
+        "points": [
+          "Hver match spilles hull for hull. Færrest slag vinner hullet, og slagene du får på handicap er med.",
+          "Står det likt etter ni hull, vinner den som vant et hull sist. Arrangøren kan la færrest slag avgjøre i stedet.",
+          "Er det fortsatt likt, gjelder den andre av de to reglene. Etter det vinner den med lavest spillehandicap, og til slutt den som står først i oppsettet.",
+          "Dere bruker ett scorekort hele runden. Finalen er klar så snart begge semifinalene er avgjort."
+        ],
+        "long": "Fire spillere møtes to og to i semifinaler på hull 1–9. Vinnerne spiller finale på hull 10–18, og de to andre spiller bronsefinale på de samme hullene. Hver match er matchplay over ni hull: den som har færrest nettoslag på et hull, vinner hullet. I hver match får den med høyest handicap slag for forskjellen, så du kan få slag i semifinalen og ingen i finalen. Står det likt etter ni hull, vinner den som vant et hull sist, eller den med færrest nettoslag hvis arrangøren har valgt det. Er det fortsatt likt, gjelder den andre av de to reglene. Hjelper ikke det heller, vinner den med lavest spillehandicap. Har begge samme handicap, vinner den som står først i oppsettet. Etter runden har alle en plass fra 1 til 4.",
+        "example": "Hull 1–9: A møter B, og C møter D. A leder med to hull når det er ett igjen, og vinner 2&1. C og D står likt etter hull 9. C vant hull 8, og hull 9 ble delt, så C går videre. Hull 10–18: A og C spiller finale, og B og D spiller bronsefinale."
+      },
       "acey_deucey": {
         "summary": "Fire spillere. På hvert hull tar den med lavest score tre poeng, ett fra hver av de andre. Den med høyest gir tre poeng fra seg.",
         "points": [
@@ -2580,6 +2600,7 @@
       "bingo_bango_bongo": "Ingen handicap — Bingo Bango Bongo-poeng teller uavhengig av slag.",
       "nines": "Ingen handicap — lavest bruttoscore per hull gir flest poeng.",
       "round_robin": "Ingen handicap — besteball matchplay bruker bruttoscore per hull.",
+      "mini_cup": "Ingen handicap. Hver match spilles på bruttoscore.",
       "acey_deucey": "Ingen handicap — per-hull-poeng bruker bruttoscore.",
       "shamble": "Ingen handicap — de laveste bruttoscorene per hull teller for laget.",
       "patsome": "Ingen handicap — stableford-poeng regnes på bruttoscore i alle tre segmentene."
@@ -2614,6 +2635,7 @@
     "shamble": "Shamble / Champagne Scramble",
     "patsome": "Patsome",
     "gruesome_matchplay": "Gruesome",
+    "mini_cup": "Minicup",
     "modeVariants": {
       "stableford_team": "4BBB Stableford",
       "modified_stableford_team": "4BBB Modifisert Stableford",
@@ -2808,10 +2830,10 @@
       "unknownCourse": "(ukjent bane)",
       "teePrefix": "Tee: ",
       "parPrefix": " · Par ",
-      "soloInfo": "Individuell stableford · CH ",
+      "soloInfo": "Individuell stableford",
       "teamInfo": "Lag ",
-      "flightInfo": " · Flight ",
-      "chInfo": " · CH ",
+      "flightInfo": "Flight ",
+      "chInfo": "CH ",
       "myCard": "Ditt kort",
       "colHole": "#",
       "colPar": "Par",
@@ -3017,7 +3039,8 @@
       "errors": {
         "withdraw_failed": "Klarte ikke å trekke deg fra spillet. Prøv igjen, eller si fra til arrangøren.",
         "captain_has_team": "Du er kaptein, og noen på laget har takket ja. Gi kapteinsbindet til en lagkamerat før du trekker deg.",
-        "card_delivered": "Kortet ditt er levert. Da kan du ikke trekke deg fra runden."
+        "card_delivered": "Kortet ditt er levert. Da kan du ikke trekke deg fra runden.",
+        "game_locked": "Spillet er i gang eller ferdig. Du kan ikke trekke deg nå."
       },
       "captainHasTeamBody": "Du er kaptein, og noen på laget har takket ja. Gi kapteinsbindet til en av dem på lagsiden først. Da kan du trekke deg.",
       "captainHasTeamLink": "Til lagsiden",
@@ -3064,6 +3087,7 @@
       "guestMeta": "HCP {hcp} · {tee}",
       "remove": "Fjern gjesten",
       "removePending": "Fjerner …",
+      "removed": "Gjesten er fjernet.",
       "receiptIn": "{name} er med.",
       "receiptPending": "{name} venter på svar fra arrangøren.",
       "organiserMessage": "Gjest, tatt med av {host}",
@@ -3154,6 +3178,7 @@
         "invite_not_allowed": "Du kan bare legge til venner og folk du har spilt med. Inviter andre med e-post.",
         "remove_missing_user": "Fant ikke spilleren.",
         "game_locked": "Spillet er i gang. Du kan ikke endre spillerne nå.",
+        "game_finished": "Spillet er ferdig. Du kan ikke endre spillerne.",
         "roster_locked": "Spillet er i gang. Trekk spilleren i stedet for å fjerne.",
         "cup_roster_locked": "Dette er en cupkamp. Bytt spilleren på cupsiden i stedet.",
         "game_full": "Spillet er fullt ({max} spillere).",
@@ -3164,6 +3189,7 @@
         "mail_failed": "Invitasjonen ble lagret, men e-posten kom ikke fram.",
         "cancel_failed": "Kunne ikke trekke invitasjonen.",
         "not_found": "Fant ikke spillet.",
+        "not_active": "Spillet er ikke i gang. Da kan du ikke gjøre dette.",
         "guest_invalid_name": "Gjesten trenger et navn (maks 60 tegn).",
         "blocked_word": "Navnet har et ord som ikke er lov i Tørny. Velg et annet.",
         "guest_invalid_hcp": "Handicapet må være et tall mellom 0 og 54. Plusshandicap tastes med + foran.",
@@ -3598,6 +3624,7 @@
       "finalResult": "Sluttresultat",
       "gameFinished": "Spillet er ferdig",
       "winnerWon": "{name} vant <gold>{margin}</gold>",
+      "winnerWonOnTie": "{name} vant",
       "tied": "Uavgjort",
       "approved": "Godkjent",
       "headlineWon": "{names} vant med <gold>{result}</gold>",
@@ -3643,6 +3670,7 @@
       "unknownPlayer": "(ukjent)",
       "teamLabel": "Lag {number}",
       "noPlayers": "(uten spillere)",
+      "unknownFormat": "Nettsiden kan ikke vise stillingen i dette formatet ennå.",
       "netto": "Netto",
       "brutto": "Brutto",
       "modeToggleAriaLabel": "Modus",
@@ -4810,6 +4838,7 @@
         "bad_team": "Ugyldig lagnummer. Velg et lag fra listen.",
         "rotation_player_count_wolf": "Wolf trenger 3–5 spillere for å starte. Nå er {count} påmeldt.",
         "rotation_player_count_round_robin": "Round Robin trenger nøyaktig 4 spillere for å starte. Nå er {count} påmeldt.",
+        "rotation_player_count_mini_cup": "Minicup trenger nøyaktig 4 spillere for å starte. Nå er {count} påmeldt.",
         "rotation_player_count_acey_deucey": "Acey Deucey trenger nøyaktig 4 spillere for å starte. Nå er {count} påmeldt.",
         "rotation_player_count_nines": "Nines trenger nøyaktig 3 spillere for å starte. Nå er {count} påmeldt.",
         "rotation_player_count_nassau": "Nassau trenger 2–16 spillere for å starte. Nå er {count} påmeldt.",
@@ -7262,6 +7291,7 @@
     },
     "teeOffSeparator": "kl.",
     "teamFlight": "Lag {teamNumber} · Flight {flightNumber}",
+    "teamOnly": "Lag {teamNumber}",
     "archiveMetaTitle": "Avsluttede spill",
     "archiveBackHome": "Hjem",
     "archiveKicker": "Spill-arkiv",

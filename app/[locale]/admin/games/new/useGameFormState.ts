@@ -776,6 +776,7 @@ export function useGameFormState({
     setTeamNames((cur) => ({ ...cur, [team]: name }));
   }, []);
   const teamNamesAllowed = !initialValues?.tournament_id;
+  const isCupMatch = Boolean(initialValues?.tournament_id || initialValues?.cup_linked);
   const initialScoreVisibility: 'live' | 'reveal' =
     initialValues?.score_visibility === 'reveal' ? 'reveal' : 'live';
   const lockScoreVisibility = initialValues?.lock_score_visibility ?? false;
@@ -1585,6 +1586,9 @@ export function useGameFormState({
         // henger igjen som «zombie»-data om admin senere re-velger spilleren.
         // Færre valgte kan krympe rutenettet, så resten tilpasses det (#2079).
         const remaining = prev.filter((id) => id !== playerId);
+        // #3199: i en minicup er tallet plassen arrangøren trakk, ikke et lag.
+        // Den settes ikke her, så en spiller som hukes av igjen, får den tilbake.
+        if (gameMode === 'mini_cup') return remaining;
         setTeamByPlayer((tp) => {
           const without = { ...tp };
           delete without[playerId];
@@ -1897,6 +1901,15 @@ export function useGameFormState({
         flight_number: null as number | null,
       }));
     }
+    if (gameMode === 'mini_cup') {
+      // #3199: plassene settes i appen. En redigering her sender dem tilbake som
+      // de er. En spiller uten plass lagres uten, og starten deler ut de ledige.
+      return selectedPlayerIds.map((pid) => ({
+        user_id: pid,
+        team_number: teamByPlayer[pid] ?? null,
+        flight_number: null as number | null,
+      }));
+    }
     if (isMatchplay) {
       const rows: {
         user_id: string;
@@ -1949,7 +1962,7 @@ export function useGameFormState({
       }
     }
     return rows;
-  }, [isMatchplay, isWolf, isRoundRobin, requiresTeams, selectedPlayerIds, playersByTeam, teamByPlayer, flightByPlayer, isParStableford, isTexas, isAmbrose, isShamble, isPatsome, isTeamMatchplay]);
+  }, [gameMode, isMatchplay, isWolf, isRoundRobin, requiresTeams, selectedPlayerIds, playersByTeam, teamByPlayer, flightByPlayer, isParStableford, isTexas, isAmbrose, isShamble, isPatsome, isTeamMatchplay]);
 
   // #2210: selected players the payload leaves out — no team in a team
   // format, no side in matchplay (in practice; wolf, round robin and the solo
@@ -2331,6 +2344,7 @@ export function useGameFormState({
     teamNames,
     setTeamName,
     teamNamesAllowed,
+    isCupMatch,
     // The names are posted only while the team cards with fields show, so a
     // name from a team format never follows a switch to singles or solo.
     teamNamesInPlay: teamNamesAllowed && teamsPartShown,
@@ -2416,6 +2430,9 @@ export function useGameFormState({
     setSkinsScoring,
     ninesVariant,
     setNinesVariant,
+    // #3199: no control on the web, so the game's own values or nothing.
+    miniCupPairing: initialValues?.mini_cup_pairing,
+    miniCupTie: initialValues?.mini_cup_tie,
     ninesScoring,
     setNinesScoring,
     aceyDeuceyScoring,

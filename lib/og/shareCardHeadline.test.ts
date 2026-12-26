@@ -151,6 +151,12 @@ describe('headlineSpec — matchplay', () => {
     ).toEqual({ kind: 'matchWon', names: ['Marte', 'Jonas'], margin: '3&2' });
   });
 
+  it('a match the tie rule decided has a winner and no margin (#3199)', () => {
+    expect(
+      headlineSpec(match({ kind: 'winner', winnerName: 'x', margin: null }, [false, true])),
+    ).toEqual({ kind: 'matchWon', names: ['Ola'], margin: null });
+  });
+
   it('side 2 can win', () => {
     expect(
       headlineSpec(match({ kind: 'winner', winnerName: 'x', margin: '2up' }, [false, true])),

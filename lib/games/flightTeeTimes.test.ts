@@ -136,7 +136,7 @@ describe('startGroupFor', () => {
     }
   });
 
-  it('matchplay, wolf, round robin, acey deucey and nines are always one group', () => {
+  it('matchplay, wolf, round robin, acey deucey, nines and minicup are always one group', () => {
     const one: [GameMode, number][] = [
       ['singles_matchplay', 1],
       ['fourball_matchplay', 2],
@@ -148,6 +148,7 @@ describe('startGroupFor', () => {
       ['round_robin', 1],
       ['acey_deucey', 1],
       ['nines', 1],
+      ['mini_cup', 1],
     ];
     for (const [gameMode, teamSize] of one) {
       expect(startGroupFor({ gameMode, teamSize, flightNumber: 2, teamNumber: 2 })).toBe(1);

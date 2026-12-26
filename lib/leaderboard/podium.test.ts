@@ -202,7 +202,7 @@ describe('podiumFor: the rows', () => {
 });
 
 describe('podiumFor: no top to show', () => {
-  it.each(['singles_matchplay', 'fourball_matchplay', 'foursomes_matchplay'])('%s', (kind) => {
+  it.each(['singles_matchplay', 'fourball_matchplay', 'foursomes_matchplay', 'mini_cup'])('%s', (kind) => {
     expect(podiumFor({ kind } as unknown as ModeResult)).toBeNull();
   });
 

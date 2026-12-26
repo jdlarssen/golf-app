@@ -88,6 +88,9 @@ export const WITHDRAW_SELF = {
   withdrawnByOrganiser: 'Arrangøren har trukket deg fra dette spillet. Er det feil, si fra til arrangøren.',
 } as const;
 
+/** Ruta svarer det samme i en ferdig runde, så setningen er sann for begge. */
+export const GAME_LOCKED = 'Spillet er i gang eller ferdig. Du kan ikke endre spillerne nå.';
+
 /**
  * En vanlig spiller trekker seg fra spillets side (#1954 A1).
  *
@@ -105,6 +108,8 @@ export const PLAYER_WITHDRAW = {
   confirmCta: 'Trekk meg fra spillet',
   /** Webbens `game.withdraw.errors.withdraw_failed`. */
   failed: 'Klarte ikke å trekke deg fra spillet. Prøv igjen, eller si fra til arrangøren.',
+  /** Webbens `game.withdraw.errors.game_locked`. */
+  locked: 'Spillet er i gang eller ferdig. Du kan ikke trekke deg nå.',
   /** Webbens `game.withdraw.captainHasTeamBody`: serverens nei for en kaptein med et lag som har takket ja. */
   captainHasTeam:
     'Du er kaptein, og noen på laget har takket ja. Gi kapteinsbindet til en av dem på lagsiden først. Da kan du trekke deg.',
@@ -115,8 +120,8 @@ const CARD_DELIVERED = 'Kortet ditt er levert. Da kan du ikke trekke deg fra run
 
 /**
  * Hvorfor en spillers eget trekk ikke gikk (#1954 A1), med webbens ord der
- * webben har dem: kapteinens nei får `captainHasTeamBody`, alle andre avslag
- * fra ruta webbens generelle feiltekst (webben viser bare de to). Det bare
+ * webben har dem: kapteinens nei får `captainHasTeamBody`, en startet runde
+ * `errors.game_locked`, og resten av ruta webbens generelle feiltekst. Det bare
  * appen kan møte (ingen nett, ingen sesjon, manglende adresse i bygget) har
  * ingen webbtekst og får appens egne setninger.
  */
@@ -134,9 +139,10 @@ export function describePlayerWithdrawFailure(reason: SelfWithdrawFailure): stri
     // #2712: webbens `game.withdraw.errors.card_delivered`, ordrett.
     case 'card_delivered':
       return CARD_DELIVERED;
+    case 'game_locked':
+      return PLAYER_WITHDRAW.locked;
     case 'not_registered':
     case 'not_found':
-    case 'game_locked':
     case 'withdrawn_by_other':
     case 'withdraw_failed':
       return PLAYER_WITHDRAW.failed;
@@ -303,7 +309,7 @@ export function describeInviteFailure(reason: InviteFailure): string {
     // Runden rakk å bli startet mellom tegningen og trykket. Kortet vises bare
     // før start, så dette er et kappløp, ikke en vanlig vei.
     case 'game_locked':
-      return 'Runden er i gang. Nå kan du ikke invitere flere.';
+      return GAME_LOCKED;
     case 'cup_roster_locked':
       return describeRosterFailure('cup-roster-locked');
     case 'game_full':
@@ -317,6 +323,17 @@ export function describeInviteFailure(reason: InviteFailure): string {
       return 'Fikk ikke sendt invitasjonen. Prøv igjen.';
   }
 }
+
+/**
+ * Rundens status når et avslag gjelder den (#3199). Setningen skal bort når runden
+ * har fått en annen status (`useNotice`).
+ */
+export const ROSTER_FAILURE_STATUS: Partial<Record<RosterActionFailure, readonly string[]>> = {
+  'roster-locked': ['active'],
+  'game-locked': ['active'],
+  'game-finished': ['finished'],
+  'not-active': ['draft', 'scheduled', 'finished'],
+};
 
 /**
  * Roster-skrivingene: legg til, fjern, lag, flight, trekk og angre.
@@ -337,12 +354,16 @@ export function describeRosterFailure(reason: RosterActionFailure): string {
       return 'Fant ikke spilleren i denne runden.';
     case 'roster-locked':
       return 'Runden er i gang. Nå trekker du spillere i stedet for å fjerne dem.';
+    case 'game-locked':
+      return 'Spillet er i gang. Du kan ikke endre spillerne nå.';
+    case 'game-finished':
+      return 'Spillet er ferdig. Du kan ikke endre spillerne.';
     case 'cup-roster-locked':
       return 'Dette er en cupkamp. Bytt spilleren på cupsiden i stedet.';
     case 'roster-full':
       return 'Formatet har ikke plass til flere spillere.';
     case 'not-active':
-      return 'Dette kan du ikke gjøre slik runden står nå.';
+      return 'Spillet er ikke i gang. Da kan du ikke gjøre dette.';
     case 'no-team-mode':
       return 'Dette formatet har ingen lag å fordele spillerne på.';
     case 'withdrawal-unsupported':
@@ -436,6 +457,9 @@ export function describeStartRefusal(refusal: StartRoundRefusal): string {
       }
       if (refusal.rotationMode === 'acey_deucey') {
         return `Acey Deucey trenger nøyaktig 4 spillere for å starte. Nå er ${count} påmeldt.`;
+      }
+      if (refusal.rotationMode === 'mini_cup') {
+        return `Minicup trenger nøyaktig 4 spillere for å starte. Nå er ${count} påmeldt.`;
       }
       if (refusal.rotationMode === 'nines') {
         return `Nines trenger nøyaktig 3 spillere for å starte. Nå er ${count} påmeldt.`;
