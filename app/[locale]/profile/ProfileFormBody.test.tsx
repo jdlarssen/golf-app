@@ -1,3 +1,4 @@
+import { Activity } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
@@ -82,6 +83,31 @@ describe('ProfileFormBody — a refused save keeps the typed values (audit 2026-
     expect(action).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText('Navn')).toHaveValue('Per Ny');
     expect(screen.getByLabelText('Handicap')).toHaveValue(60);
+  });
+});
+
+describe('ProfileFormBody — back to a page Next kept hidden', () => {
+  const page = (mode: 'visible' | 'hidden', hcpIndex: string) => (
+    <Activity mode={mode}>
+      <ProfileFormBody email="per@example.com" initial={{ ...baseInitial, hcpIndex }} action={IDLE} />
+    </Activity>
+  );
+
+  it('shows the handicap that was saved elsewhere, and has nothing to save', () => {
+    const { rerender } = render(page('visible', '18'));
+    rerender(page('hidden', '18'));
+    rerender(page('hidden', '12'));
+    rerender(page('visible', '12'));
+    expect(screen.getByLabelText('Handicap')).toHaveValue(12);
+    expect(screen.getByRole('button', { name: 'Lagre' })).toBeDisabled();
+  });
+
+  it('keeps what was typed when the saved values are the same', () => {
+    const { rerender } = render(page('visible', '18'));
+    fireEvent.change(screen.getByLabelText('Navn'), { target: { value: 'Per Ny' } });
+    rerender(page('hidden', '18'));
+    rerender(page('visible', '18'));
+    expect(screen.getByLabelText('Navn')).toHaveValue('Per Ny');
   });
 });
 
