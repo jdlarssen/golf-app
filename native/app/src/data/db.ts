@@ -581,6 +581,11 @@ export async function listScoresForGame(
   return rows.map(toLocalScore);
 }
 
+export async function getQueueItem(db: SQLite.SQLiteDatabase, id: string): Promise<SyncQueueItem | undefined> {
+  const row = await db.getFirstAsync<QueueRow>('SELECT * FROM sync_queue WHERE id = $id;', { $id: id });
+  return row ? toQueueItem(row) : undefined;
+}
+
 /**
  * Hele køen i `createdAt`-rekkefølge — samme rekkefølge som webbens
  * `syncQueue.orderBy('createdAt')`. Køen er global (ett kø-rom for alle spill),
