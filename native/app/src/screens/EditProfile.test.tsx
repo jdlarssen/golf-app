@@ -322,6 +322,21 @@ describe('EditProfile: profilen er endret et annet sted', () => {
     expect(screen.getByTestId('edit-profile-save')).toBeEnabled();
   });
 
+  it('mens det lagres, kan ingenting endres: det ville ikke blitt med', async () => {
+    await renderScreen();
+    await fireEvent.changeText(screen.getByTestId('edit-profile-nickname'), 'Kari');
+    readBeforeSaveMock.mockReturnValue(new Promise(() => {}));
+    await fireEvent.press(screen.getByTestId('edit-profile-save'));
+    for (const id of ['edit-profile-name', 'edit-profile-nickname', 'edit-profile-hcp']) {
+      await fireEvent.changeText(screen.getByTestId(id), '11,5');
+      expect(field(id)).not.toBe('11,5');
+    }
+    for (const id of ['edit-profile-gender-ladies', 'edit-profile-level-senior', 'edit-profile-hcp-plus']) {
+      await fireEvent.press(screen.getByTestId(id));
+      expect(screen.getByTestId(id)).not.toBeSelected();
+    }
+  });
+
   it('feiler en ny henting, står skjemaet', async () => {
     const quiet = jest.spyOn(console, 'error').mockImplementation(() => {});
     await renderScreen();
