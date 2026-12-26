@@ -414,6 +414,7 @@ export function buildEditInitialValues(
     // så feltet vises tomt (av) i stedet for «0» (og revansje ikke drar det med).
     entry_fee_kr: (game.entry_fee_kr ?? 0) > 0 ? game.entry_fee_kr : undefined,
     payment_link: game.payment_link ?? undefined,
+    ...(game.tournament_id ? { cup_linked: true } : {}),
     // #2482: pre-fyller «Plasser og frist». Fristen som Oslo-`datetime-local`.
     // Utelatt (revansjen) → som et nytt spill.
     ...(game.waitlist_enabled !== undefined

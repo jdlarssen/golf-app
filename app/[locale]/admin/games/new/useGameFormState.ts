@@ -776,6 +776,7 @@ export function useGameFormState({
     setTeamNames((cur) => ({ ...cur, [team]: name }));
   }, []);
   const teamNamesAllowed = !initialValues?.tournament_id;
+  const isCupMatch = Boolean(initialValues?.tournament_id || initialValues?.cup_linked);
   const initialScoreVisibility: 'live' | 'reveal' =
     initialValues?.score_visibility === 'reveal' ? 'reveal' : 'live';
   const lockScoreVisibility = initialValues?.lock_score_visibility ?? false;
@@ -2343,6 +2344,7 @@ export function useGameFormState({
     teamNames,
     setTeamName,
     teamNamesAllowed,
+    isCupMatch,
     // The names are posted only while the team cards with fields show, so a
     // name from a team format never follows a switch to singles or solo.
     teamNamesInPlay: teamNamesAllowed && teamsPartShown,

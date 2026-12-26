@@ -44,6 +44,17 @@ describe('teamsAssignmentParts', () => {
     });
   });
 
+  it('best ball in a cup: no flights part, and the tee choice in its own part (#3199)', () => {
+    expect(
+      teamsAssignmentParts({ ...BEST_BALL, selectedPlayerIds: ids(4), teamsComplete: true, isCupMatch: true }),
+    ).toEqual({ sides: false, teams: true, flights: false, tee: true });
+    // Singles matchplay carries the side, so that choice stays.
+    const singles = { ...BEST_BALL, isBestBall: false, requiresTeams: false, isMatchplay: true };
+    expect(
+      teamsAssignmentParts({ ...singles, selectedPlayerIds: ids(2), teamsComplete: false, isCupMatch: true }),
+    ).toEqual({ sides: true, teams: false, flights: false, tee: true });
+  });
+
   it('scramble shows teams from one full team; singles matchplay shows sides', () => {
     expect(teamsAssignmentParts({ ...TEXAS4, selectedPlayerIds: ids(3), teamsComplete: false }).teams).toBe(false);
     expect(teamsAssignmentParts({ ...TEXAS4, selectedPlayerIds: ids(4), teamsComplete: false }).teams).toBe(true);

@@ -6,6 +6,7 @@ import { useGameFormState, type GameFormState } from '../useGameFormState';
 import type { CourseOption, PlayerOption } from '../GameForm';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import type { TeamSize } from '../TeamSizeSelector';
+import { buildEditFormInitialValues, type EditGamePlayerRow, type EditGameRow } from '@/lib/games/editGameInitialValues';
 
 // Type B render-test (#2148): the team grid grows with the selected players,
 // up to the player cap, instead of stopping at four teams.
@@ -940,5 +941,39 @@ describe('TeamsAssignmentSection — lagnavn (#2479)', () => {
       for (let i = 0; i < 4; i++) latest.togglePlayer(`p${i + 1}`);
     });
     expect(screen.queryByTestId('team-name-input')).toBeNull();
+  });
+});
+
+// #3199: a cup stores flight 1 for every player, so «Rediger» has no flight there.
+describe('TeamsAssignmentSection — best ball i en cup', () => {
+  const row = (tournament_id: string | null) =>
+    ({ game_mode: 'best_ball', mode_config: { kind: 'best_ball', team_size: 2, teams_count: 2 }, tournament_id }) as EditGameRow;
+  const roster = ['p1', 'p2', 'p3', 'p4'].map(
+    (user_id, i) =>
+      ({ user_id, team_number: i < 2 ? 1 : 2, flight_number: 1, tee_gender: 'mens', withdrawn_at: null }) as EditGamePlayerRow,
+  );
+  function Edit({ cup }: { cup: string | null }) {
+    const state = useGameFormState({
+      players: PLAYERS,
+      courses: COURSES,
+      initialValues: buildEditFormInitialValues(row(cup), roster),
+    });
+    return (
+      <>
+        <TeamsAssignmentSection state={state} players={PLAYERS} hideNumbering />
+        <output>{state.orderedPayload.map((p) => p.flight_number).join()}</output>
+      </>
+    );
+  }
+
+  it.each<[string, string | null, boolean]>([
+    ['in a cup', 'cup-1', false],
+    ['outside a cup', null, true],
+  ])('%s', (_label, cup, flights) => {
+    const { container } = render(<Edit cup={cup} />);
+    expect(container.textContent!.includes('Flight 1')).toBe(flights);
+    expect(screen.queryAllByTestId(/^flight-select-/)).toHaveLength(flights ? 4 : 0);
+    expect(screen.getAllByTestId(/^category-chip-/)).toHaveLength(4);
+    expect(container.querySelector('output')!.textContent).toBe('1,1,1,1');
   });
 });
