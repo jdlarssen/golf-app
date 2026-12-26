@@ -23,6 +23,7 @@ import { getRoundScoresForGames } from '../../../../lib/games/getRoundScoresForG
 import { computeRoundScore } from '../../../../lib/games/roundScore';
 import { finishedCupBlocksPlay } from '../../../../lib/cup/finishedCup';
 import { mergePairState } from '../../../../lib/games/pairActiveCard';
+import { leftRoundOf } from '../../../../lib/cup/cupWithdrawalOutcome';
 import { pairSplitDayGames } from '../../../../lib/games/splitDayPairing';
 import { localDayKey } from '../lib/homeDates';
 import { holeRangeForGame, type HoleRange } from '../../../../lib/scoring/holeSegment';
@@ -91,6 +92,8 @@ export interface HomeCard {
   cupName?: string | null;
   /** #2752: spilleren er trukket. En halvdel du er trukket fra, står for seg. */
   withdrawn?: boolean;
+  /** #3174: halvdelen matchen startet uten. Den er avgjort og spilles ikke. */
+  leftRoundId?: string | null;
   /**
    * #2752: andre halvdel, når kortet står for hele den delte cup-dagen. Kortet er
    * da første halvdel, for runden starter på hull 1 (`splitHomeCards`).
@@ -131,6 +134,7 @@ interface HomeRow {
     name: string;
     status: string;
     game_mode: string;
+    mode_config?: unknown;
     hole_from: number;
     hole_to: number;
     created_at: string;
@@ -148,7 +152,7 @@ interface HomeRow {
 }
 
 const HOME_SELECT =
-  'game_id, submitted_at, withdrawn_at, approved_at, result_summary, flight_number, games!inner(id, name, status, game_mode, hole_from, hole_to, created_at, ended_at, started_at, scheduled_tee_off_at, timezone, require_peer_approval, league_round_id, tournament_id, courses(name), tournament:tournaments(status, name))';
+  'game_id, submitted_at, withdrawn_at, approved_at, result_summary, flight_number, games!inner(id, name, status, game_mode, mode_config, hole_from, hole_to, created_at, ended_at, started_at, scheduled_tee_off_at, timezone, require_peer_approval, league_round_id, tournament_id, courses(name), tournament:tournaments(status, name))';
 
 /**
  * Statusene en spiller har noe å gjøre med. `draft` er admin-eid og usynlig.
@@ -203,6 +207,7 @@ export async function fetchHomeCards(userId: string): Promise<HomeList> {
       tournamentId: row.games.tournament_id ?? null,
       cupName: row.games.tournament?.name ?? null,
       withdrawn: row.withdrawn_at != null,
+      leftRoundId: leftRoundOf(row.games.mode_config),
     }));
 
   return {
@@ -326,6 +331,7 @@ function foldSplitDays(cards: readonly HomeCard[]): HomeCard[] {
       holeRange: card.holeRange,
       dayAnchor: new Date(card.scheduledTeeOffAt ?? card.createdAt),
       pairEligible: card.withdrawn !== true,
+      leftRoundId: card.leftRoundId,
       data: card,
     })),
     localDayKey,
