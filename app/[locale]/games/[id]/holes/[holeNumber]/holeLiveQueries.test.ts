@@ -176,11 +176,13 @@ describe('usePendingSyncCount', () => {
     ['only this round’s items', 'me', [item('g2:me:5'), item('g1:me:3')], { waiting: 1, refused: 0 }],
     // Waiting does not send a refused stroke.
     ['a refused stroke apart from one that waits', 'me', [item('g1:ola:5', REFUSED_WRITE_ERROR), item('g1:kari:5')], { waiting: 1, refused: 1 }],
+    ['a notice about a stroke the card refused, not a replaced number', 'me', [], { waiting: 0, refused: 2 },
+      [{ gameId: 'g1', locked: 'closed' }, { gameId: 'g1', teamDelivered: true }, { gameId: 'g1' }, { gameId: 'g2', locked: 'closed' }]],
     ['nobody signed in: a lost session is no refusal', null, [item('g1:ola:5', REFUSED_WRITE_ERROR)], { waiting: 1, refused: 0 }],
     ['no network and an expired token: the refusal stands', undefined, [item('g1:ola:5', REFUSED_WRITE_ERROR)], { waiting: 0, refused: 1 }],
-  ])('%s', async (_label, viewerId, strokes, expected) => {
+  ])('%s', async (_label, viewerId, strokes, expected, conflicts: unknown[] = []) => {
     viewer.mockResolvedValue(viewerId);
-    liveQuery.mockReturnValue({ strokes, teeShots: [] });
+    liveQuery.mockReturnValue({ strokes, teeShots: [], conflicts });
     const { result } = renderHook(() => usePendingSyncCount('g1', 'me'));
     await act(async () => {});
     expect(result.current).toEqual(expected);
@@ -188,7 +190,7 @@ describe('usePendingSyncCount', () => {
 
   it('a stroke counts as waiting at once, before the phone has said who is signed in', () => {
     viewer.mockReturnValue(new Promise(() => {}));
-    liveQuery.mockReturnValue({ strokes: [item('g1:kari:5')], teeShots: [] });
+    liveQuery.mockReturnValue({ strokes: [item('g1:kari:5')], teeShots: [], conflicts: [] });
     const { result } = renderHook(() => usePendingSyncCount('g1', 'me'));
     expect(result.current).toEqual({ waiting: 1, refused: 0 });
   });

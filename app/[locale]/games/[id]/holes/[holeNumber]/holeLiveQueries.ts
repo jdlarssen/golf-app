@@ -11,6 +11,7 @@ import { useViewerId } from '@/components/sync/useViewerId';
 import { localDb, scoreKey, type LocalScore, type LocalTeeShot } from '@/lib/sync/db';
 import { isLockedCardError } from '@/lib/sync/classifyError';
 import { belongsToGame, isActiveForGame } from '@/lib/sync/queueScope';
+import { isRefusedByCard } from '@/lib/sync/conflictGroups';
 import { refusedItems } from '@/lib/sync/refusedStrokes';
 import { scoredHoleNumbers, scoreOwnerUserIds } from '@/lib/games/scoreOwner';
 import type { CardMode } from '@/lib/scoring/modes/types';
@@ -188,23 +189,26 @@ export function useSiblingScoredHoles(args: {
  * an unsynced stroke from another round used to show up here as "waiting".
  * The whole queue is read in one go and filtered in JS: syncQueue has no
  * gameId index (db.ts). A stroke the server refuses is counted apart: waiting
- * does not send it, and the banner says so (`refusedItems`).
+ * does not send it, and the banner says so (`refusedItems`). So is a stroke the card
+ * did not take, until its notice is removed.
  */
 export function usePendingSyncCount(gameId: string, myUserId: string): PendingSync {
   const queued = useLiveQuery(async () => {
     // #2580: tee shots waiting in their own queue count too.
-    const [strokes, teeShots] = await Promise.all([
+    const [strokes, teeShots, conflicts] = await Promise.all([
       localDb.syncQueue.toArray(),
       localDb.teeShotQueue.toArray(),
+      localDb.conflicts.toArray(),
     ]);
-    return { strokes, teeShots };
+    return { strokes, teeShots, conflicts };
   }, []);
   // Outside the query: without network the session answer can take half a minute.
   const viewerId = useViewerId(queued, myUserId);
   if (!queued) return NOTHING_PENDING;
   const refused = refusedItems(queued.strokes, { gameId, viewerId }).length;
   const active = [...queued.strokes, ...queued.teeShots].filter((item) => isActiveForGame(item, gameId)).length;
-  return { waiting: active - refused, refused };
+  const lost = queued.conflicts.filter((c) => c.gameId === gameId && isRefusedByCard(c)).length;
+  return { waiting: active - refused, refused: refused + lost };
 }
 
 export interface PendingSync {
