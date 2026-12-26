@@ -71,6 +71,8 @@ import { PlayerTeeSigns, playerTeeOf } from '../create/TeeSign';
 import { TeeDot } from '../create/TeeDot';
 import { teeDotColor } from '../../../../../lib/courses/teeColors';
 import { finishDoorOf, type FinishDoor } from '../../lib/finishDoor';
+import { startStateOf } from '../../lib/startState';
+import { WAITING_ROOM_TEXT } from '../../lib/waitingRoom';
 import { teamNameOf } from '../../lib/teamDisplay';
 import { CATEGORY_TEXT, TEAMS_TEXT } from '../../lib/teamsCopy';
 import { teeAvailability } from '../../lib/teeChoice';
@@ -456,6 +458,8 @@ export function OrganiserSection({
   // som garantert svarer «nei» er verre enn en setning som sier hvor det gjøres.
   const isCupGame = game.tournamentId !== null;
   const finishDoor = finishDoorOf(bundle);
+  // #3174: `null` når «Start runden nå» kan virke.
+  const startState = startStateOf(bundle);
   // #1917: her sto en note om at trekk-knappen manglet på egen rad. Nå står
   // knappen. Vakt (c) i 0147/0168 nekter fortsatt appen å SKRIVE frafallet selv
   // — den går via `/api/games/[id]/withdraw-self`, som skriver med service-role
@@ -941,7 +945,15 @@ export function OrganiserSection({
         </View>
       ) : null}
 
-      {scheduled ? (
+      {startState === 'waits_for_round' || startState === 'cup_finished' ? (
+        <Text style={ui.muted} testID="organiser-no-start">
+          {startState === 'cup_finished'
+            ? describeStartRefusal({ ok: false, reason: 'cup_finished' })
+            : WAITING_ROOM_TEXT.startsWithRound}
+        </Text>
+      ) : null}
+
+      {scheduled && !startState ? (
         <Tap
           style={ui.button}
           disabled={busy}

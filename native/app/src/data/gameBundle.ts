@@ -145,6 +145,8 @@ export interface BundleGame {
   scoreVisibility: string;
   /** Satt når spillet hører til en cup/turnering. N5 eier etikettene. */
   tournamentId: string | null;
+  /** #3174: statusen til cupen. `null`/mangler: ingen cup, eller ukjent. */
+  cupStatus?: string | null;
   /** Satt når spillet er en flight i en ligarunde; ingen spiller er da arrangør. */
   leagueRoundId: string | null;
   /**
@@ -474,8 +476,9 @@ type AppGameRow = GameRow & {
   started_at?: string | null;
   timezone?: string | null;
   is_round_card?: boolean;
+  tournament?: { status: string } | null;
 };
-const APP_GAME_SELECT = `${GAME_SELECT}, started_at, timezone, is_round_card`;
+const APP_GAME_SELECT = `${GAME_SELECT}, started_at, timezone, is_round_card, tournament:tournaments(status)`;
 
 export function toBundle(
   game: AppGameRow,
@@ -506,6 +509,7 @@ export function toBundle(
       createdBy: game.created_by,
       scoreVisibility: game.score_visibility,
       tournamentId: game.tournament_id,
+      cupStatus: game.tournament?.status ?? null,
       leagueRoundId: game.league_round_id,
       endedAt: game.ended_at,
       foursomesSide1TeeStarterUserId: game.foursomes_side1_tee_starter_user_id,
