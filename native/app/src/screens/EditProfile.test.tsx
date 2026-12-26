@@ -337,6 +337,19 @@ describe('EditProfile: profilen er endret et annet sted', () => {
     }
   });
 
+  it('en eldre henting som svarer sent, legger ikke det gamle tallet tilbake', async () => {
+    await renderScreen();
+    await fireEvent.changeText(screen.getByTestId('edit-profile-nickname'), 'Kari');
+    let late = (_: unknown) => {};
+    fetchOwnProfileMock.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    await act(async () => fireForeground());
+    readBeforeSaveMock.mockResolvedValue({ ok: true, profile: row(11.1) });
+    saveProfileMock.mockResolvedValue({ ok: false, reason: 'network' });
+    await fireEvent.press(screen.getByTestId('edit-profile-save'));
+    await act(async () => late(row(18.4)));
+    expect(field('edit-profile-hcp')).toBe('11,1');
+  });
+
   it('feiler en ny henting, står skjemaet', async () => {
     const quiet = jest.spyOn(console, 'error').mockImplementation(() => {});
     await renderScreen();
