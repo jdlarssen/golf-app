@@ -232,7 +232,14 @@ som arrangør av demo-rundene, ikke review-kontoen — den er bare deltaker. Pri
 er at demo-rundene ligger blant dine egne runder i appen. Det er en avtalt
 kostnad, ikke en feil.
 
-Kjør samme kommando som i steg 3 på nytt, for den butikken det gjelder: Apple-kontoen
+**Kjør med `--vis` først, og les lista (#3041).** Legg `--vis` bakerst i kommandoen
+under. Da skriver skriptet hvilke runder, cuper og ligaer kontrolløren har laget selv,
+hvilke baner kontoen har svart på posisjonsspørsmålet for, og om «Del sjeldne slag med
+alle» er på. Det endrer ingenting. Står det `STOPP` i lista, er noen andre med i noe av
+det. Da stopper også den vanlige kjøringen før den skriver, og radene må ryddes for
+hånd. Ser lista riktig ut, kjører du kommandoen uten `--vis`.
+
+Kjør så samme kommando som i steg 3 på nytt, for den butikken det gjelder: Apple-kontoen
 **før hver innsending til Apple, og etter hver review der kontoen kan ha blitt
 slettet**. Google-kontoen **før det lukkede sporet og produksjonen sendes til
 vurdering**, og sjekk etter hver vurdering at innloggingen fortsatt virker, fordi
@@ -271,6 +278,13 @@ Kjøringen rydder opp etter alt revieweren kan ha gjort:
   (runde 1 åpen i 90 dager, runde 2 etter) og medlemmene er igjen review-kontoen,
   Emma, Jonas og Nora. Skriptet stempler rundevarslene som sendt, så cronen ikke
   pusher til review-kontoen.
+- **Laget egne runder, cuper eller ligaer (#3041)?** De slettes. En åpen runde, cup eller
+  liga ville ellers sperret «Slett konto» for neste reviewer. Demo-rundene og
+  demo-ligaen røres ikke her, for de kjennes igjen på navnet.
+- **Svart «Ja, bruk posisjonen» på en bane (#3041)?** Svaret slettes. Har det kanskje
+  flyttet banen, sier lista hvilken bane det er. Skriptet retter ikke stedet selv.
+- **«Del sjeldne slag med alle» (#3041)** slås av for kontoen og Sam Parker ved hver
+  kjøring. Ellers ville 1 slag på et hull gitt alle brukere varsel om hole-in-one.
 - **Rundene står på feil person?** De flyttes til arrangøren. Det gjelder også
   gamle demo-runder som fortsatt står på review-kontoen. Står scramble-runden på
   en annen bane enn stableford-runden, flyttes den til samme bane.

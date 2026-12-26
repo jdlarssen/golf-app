@@ -1,0 +1,108 @@
+/**
+ * What the reviewer made themselves (#3041): rounds, cups, leagues and position answers.
+ * An open round would block «Slett konto» for the next reviewer.
+ */
+
+/** Throws on any PostgREST error, and on a page that may be cut (1000 rows). */
+export function ok(label, { data, error }) {
+  if (error) throw new Error(`${label}: ${error.message}${error.details ? ` — ${error.details}` : ''}`);
+  if ((data?.length ?? 0) >= 1000) throw new Error(`${label}: 1000 rader eller flere, lista kan være kuttet`);
+  return data ?? [];
+}
+
+const ids = (rows) => rows.map((r) => r.id);
+
+/** Which rows go, and why the reset must stop. The demo rows are never among them. */
+export function planCleanup({ reviewUserId, allowedIds, demoNames, knownRoundIds, games, cups, leagues, members }) {
+  const own = (rows) => rows.filter((r) => !(r.created_by === reviewUserId && demoNames.includes(r.name)));
+  const plan = { games: own(games), cups: own(cups), leagues: own(leagues), stops: [] };
+  for (const r of [...plan.games, ...plan.cups, ...plan.leagues]) {
+    let reason = null;
+    if (r.created_by !== reviewUserId) reason = 'laget av en annen enn kontrolløren';
+    else if (members.some((m) => m.of === r.id && !allowedIds.has(m.user_id))) reason = 'andre enn kontrolløren, demo-spilleren og gjester er med';
+    else if (r.tournament_id && !ids(plan.cups).includes(r.tournament_id)) reason = 'hører til en cup kontrolløren ikke eier';
+    else if (r.league_round_id && !knownRoundIds.has(r.league_round_id)) reason = 'hører til en liga kontrolløren ikke eier';
+    if (reason) plan.stops.push({ id: r.id, reason });
+  }
+  return plan;
+}
+
+/** Reads everything `planCleanup` and `--vis` need. Writes nothing. */
+export async function loadCleanup(db, { reviewUserId, demoPlayerId, organizerId, demoNames }) {
+  const made = async (table, columns = 'id, name, status, created_by') =>
+    ok(`les ${table}`, await db.from(table).select(columns).eq('created_by', reviewUserId));
+  const cups = await made('tournaments');
+  const leagues = await made('leagues');
+  const demoLeagues = ok('les demo-ligaen', await db.from('leagues').select('id').eq('created_by', organizerId).in('name', demoNames));
+  const rounds = ok('les league_rounds', await db.from('league_rounds').select('id, league_id').in('league_id', ids([...leagues, ...demoLeagues])));
+  const ownRounds = rounds.filter((r) => ids(leagues).includes(r.league_id));
+
+  // Also what others made in these cups, leagues and rounds: a delete would reach it.
+  const columns = 'id, name, status, created_by, tournament_id, league_round_id, source_game_id';
+  const games = new Map((await made('games', columns)).map((g) => [g.id, g]));
+  for (const [column, parents] of [['tournament_id', ids(cups)], ['league_round_id', ids(ownRounds)], ['source_game_id', [...games.keys()]]]) {
+    for (const g of ok(`les games på ${column}`, await db.from('games').select(columns).in(column, parents))) games.set(g.id, g);
+  }
+
+  const members = [];
+  for (const [table, key, parents] of [
+    ['game_players', 'game_id', [...games.keys()]],
+    ['game_registration_requests', 'game_id', [...games.keys()]],
+    ['tournament_participants', 'tournament_id', ids(cups)],
+    ['league_players', 'league_id', ids(leagues)],
+  ]) {
+    const rows = ok(`les ${table}`, await db.from(table).select(`${key}, user_id`).in(key, parents));
+    members.push(...rows.map((r) => ({ of: r[key], user_id: r.user_id })));
+  }
+  const users = ok('les deltakerne', await db.from('users').select('id, is_guest').in('id', [...new Set(members.map((m) => m.user_id))]));
+  const allowedIds = new Set([reviewUserId, demoPlayerId, ...ids(users.filter((u) => u.is_guest))]);
+  const positions = ok(
+    'les posisjonssvarene',
+    await db.from('course_position_reports').select('course_id, created_at, courses(name, position_source, position_checked_at)').eq('user_id', reviewUserId),
+  );
+  const knownRoundIds = new Set(ids(rounds));
+  const plan = planCleanup({ reviewUserId, allowedIds, demoNames, knownRoundIds, games: [...games.values()], cups, leagues, members });
+  const off = ok('les del sjeldne slag', await db.from('notification_preferences').select('user_id').eq('share_rare_shots', false).in('user_id', [...allowedIds].filter(Boolean)));
+  return { plan, positions, rareShots: { reviewer: !off.some((r) => r.user_id === reviewUserId), demoPlayer: !off.some((r) => r.user_id === demoPlayerId) } };
+}
+
+/** The list, for `--vis` and for the log. A place the players settled after an answer may be the reviewer's. */
+export function cleanupLines({ plan, positions, rareShots }) {
+  const lines = [['Runde', plan.games], ['Cup', plan.cups], ['Liga', plan.leagues]].flatMap(([kind, rows]) => rows.map((r) => `${kind}: «${r.name}» (${r.id}), ${r.status}`));
+  for (const { course_id: id, created_at: at, courses: c } of positions) {
+    const moved = c?.position_source === 'players' && new Date(c.position_checked_at) >= new Date(at);
+    lines.push(`Posisjonssvar: ${c?.name} (${id})${moved ? ' — svaret kan ha flyttet banen, sjekk stedet for hånd' : ''}`);
+  }
+  if (lines.length === 0) lines.push('Kontrolløren har ikke laget noe. Ingenting å slette.');
+  lines.push(`Del sjeldne slag: kontrolløren ${rareShots.reviewer ? 'på' : 'av'}, demo-spilleren ${rareShots.demoPlayer ? 'på' : 'av'}`);
+  return [...lines, ...plan.stops.map((s) => `STOPP: ${s.id}, ${s.reason}`)];
+}
+
+/** Same order as the app: the rounds, then the cup or the league (deleteCupCore, deleteLeague). */
+export async function deleteOwned(db, plan, reviewUserId) {
+  if (plan.stops.length > 0) throw new Error(`Sletter ingenting: ${plan.stops.map((s) => `${s.id} (${s.reason})`).join(', ')}`);
+  // Matches made from a round follow it (FK cascade, 0151).
+  const hosts = plan.games.filter((g) => !ids(plan.games).includes(g.source_game_id));
+  for (const [table, rows] of [['games', hosts], ['tournaments', plan.cups], ['leagues', plan.leagues]]) {
+    if (rows.length === 0) continue;
+    const gone = ok(`slett ${table}`, await db.from(table).delete().in('id', ids(rows)).eq('created_by', reviewUserId).select('id'));
+    if (gone.length !== rows.length) throw new Error(`slett ${table}: traff ${gone.length} rader, forventet ${rows.length}`);
+  }
+  ok('slett posisjonssvarene', await db.from('course_position_reports').delete().eq('user_id', reviewUserId).select('course_id'));
+  // As `archiveNotificationsForGame`: no notice points at a round that is gone.
+  const now = new Date().toISOString();
+  for (const { id } of plan.games) {
+    ok('arkiver varsler', await db.from('notifications').update({ archived_at: now, read_at: now }).eq('payload->>game_id', id).is('archived_at', null).select('user_id'));
+  }
+}
+
+/** A hole in one by the reviewer must not notify every user (notifyEveryoneOfRareShots). */
+export async function turnOffRareShots(db, userIds) {
+  const users = ok('les kontoene', await db.from('users').select('id, is_guest').in('id', userIds));
+  const accounts = userIds.filter((id) => !users.some((u) => u.id === id && u.is_guest));
+  const rows = accounts.map((id) => ({ user_id: id, share_rare_shots: false }));
+  ok('slå av del sjeldne slag', await db.from('notification_preferences').upsert(rows, { onConflict: 'user_id' }).select('user_id'));
+  const saved = ok('les del sjeldne slag', await db.from('notification_preferences').select('user_id, share_rare_shots').in('user_id', accounts));
+  const stillOn = accounts.filter((id) => !saved.some((s) => s.user_id === id && s.share_rare_shots === false));
+  if (stillOn.length > 0) throw new Error(`del sjeldne slag står fortsatt på for ${stillOn.join(', ')}`);
+}
