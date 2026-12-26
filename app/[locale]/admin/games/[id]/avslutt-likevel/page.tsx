@@ -16,7 +16,7 @@ import {
   END_ANYWAY_FORM_ID,
   MissingPlayersWithdrawList,
 } from '@/components/games/MissingPlayersWithdrawList';
-import { openRoundOf } from '@/lib/games/roundBundle';
+import { openRoundOf, withRoundDeliveries } from '@/lib/games/roundBundle';
 import type { GameStatus } from '@/lib/games/status';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import { supportsWithdrawal } from '@/lib/scoring';
@@ -112,7 +112,7 @@ export default async function AvsluttLikevelPage({
     redirect({ href: `${detailPath}/avslutt`, locale });
   }
 
-  const { data: gamePlayers, error: gamePlayersError } = await getAdminClient()
+  const { data: ownRows, error: gamePlayersError } = await getAdminClient()
     .from('game_players')
     .select(
       'user_id, submitted_at, approved_at, withdrawn_at, users!game_players_user_id_fkey(name, nickname, email)',
@@ -134,6 +134,7 @@ export default async function AvsluttLikevelPage({
   // Audit 2026-11-20: a failed read throws to the error screen; before, it
   // looked like «nobody missing» and silently redirected (#1445).
   if (gamePlayersError) throw gamePlayersError;
+  const gamePlayers = await withRoundDeliveries(getAdminClient(), game, ownRows ?? []);
 
   // Allerede trukne er allerede ute av rangeringen — filtrer dem vekk.
   // endGame hopper over dem automatisk (#386). Lista er sperrens egen
@@ -144,7 +145,7 @@ export default async function AvsluttLikevelPage({
       u?.nickname,
     );
   const missing = splitFinishRoster(
-    gamePlayers ?? [],
+    gamePlayers,
     stampsFromRow,
     game.require_peer_approval,
   ).missing.map((gp) => ({ userId: gp.user_id, displayName: nameOf(gp) }));
@@ -193,16 +194,19 @@ export default async function AvsluttLikevelPage({
         />
 
         {/* Purreknappen (#1889): den ikke-destruktive veien videre, rett under
-            lista over hvem som mangler — før «avslutt likevel»-forklaringen. */}
-        <RemindMissing
-          gameId={gameId}
-          remindAction={remindMissingPlayers.bind(
-            null,
-            gameId,
-            'avslutt-likevel',
-          )}
-          justReminded={notice === 'reminded'}
-        />
+            lista over hvem som mangler — før «avslutt likevel»-forklaringen.
+            #3174: not on a match, whose cards are delivered on its round. */}
+        {!game.source_game_id && (
+          <RemindMissing
+            gameId={gameId}
+            remindAction={remindMissingPlayers.bind(
+              null,
+              gameId,
+              'avslutt-likevel',
+            )}
+            justReminded={notice === 'reminded'}
+          />
+        )}
 
         <LeagueFinishNote gameId={gameId} players={gamePlayers ?? []} nameOf={nameOf} allowWd={allowWd}>
           <p className="text-sm text-muted">

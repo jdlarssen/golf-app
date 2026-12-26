@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createAdminClientMock, type QueryOp } from '@/lib/supabase/testing/adminClientMock';
 import en from '@/messages/en.json';
 import no from '@/messages/no.json';
-import { ROUND_BUNDLE_CODES, bundleLock, cupTimeLock, inBundle, matchIdsOn, openRoundOf, removalLocked, scheduledDoors, waitsForItsRound } from './roundBundle';
+import { ROUND_BUNDLE_CODES, bundleLock, cupTimeLock, inBundle, matchIdsOn, openRoundOf, removalLocked, scheduledDoors, waitsForItsRound, withRoundDeliveries } from './roundBundle';
 
 // #3174: a cup group's scorecard and the matches that read its strokes change
 // together. Every refusal says where the change is made instead.
@@ -171,6 +171,27 @@ describe('what a game is to its round', () => {
       expect(await locked({}, [], [KARI, PER], 'per', true)).toBe(false);
       expect(await locked({ tournament_id: null }, [], [PER], 'per', false)).toBe(false);
     });
+  });
+
+  // The rows of a match never carry a delivery.
+  it('the deliveries of a match are those of its round; an ordinary game keeps its own', async () => {
+    const own = (user_id: string) => ({ user_id, submitted_at: null as string | null, withdrawn_at: null, name: user_id });
+    const fake = (error: { message: string } | null = null) =>
+      createAdminClientMock({
+        tokens: {},
+        respond: () => ({ data: [{ user_id: 'kari', submitted_at: 'T1', approved_at: 'T2' }, { user_id: 'nina', submitted_at: null }], error }),
+      });
+    const match = fake();
+    expect(await withRoundDeliveries(match.client as never, { source_game_id: 'round' }, ['kari', 'nina'].map(own))).toEqual([
+      { ...own('kari'), submitted_at: 'T1', approved_at: 'T2' },
+      own('nina'),
+    ]);
+    expect(match.ops[0].filters).toMatchObject([{ column: 'game_id', value: 'round' }]);
+
+    const ordinary = fake();
+    expect(await withRoundDeliveries(ordinary.client as never, { source_game_id: null }, [own('kari')])).toEqual([own('kari')]);
+    expect(ordinary.ops).toEqual([]);
+    await expect(withRoundDeliveries(fake({ message: 'timeout' }).client as never, { source_game_id: 'round' }, [])).rejects.toMatchObject({ message: 'timeout' });
   });
 
   it('a failed read of the round is an error, not «no round»', async () => {

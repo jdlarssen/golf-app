@@ -96,6 +96,7 @@ it.each([
     [
       { data: { status }, error: null },
       { data: [unsubmitted('u1')], error: null },
+      { data: [unsubmitted('u1')], error: null },
       { data: [{ user_id: 'u1' }], error: null },
     ],
     { ...ACTIVE_GAME, source_game_id: 'card-1' },
@@ -109,6 +110,19 @@ it.each([
     expect(rosterWrites()).toHaveLength(1);
     expect(endGameMock).toHaveBeenCalled();
   }
+});
+
+it('a player who delivered on the round is not withdrawn from the match', async () => {
+  const run = await asAdmin(
+    [
+      { data: { status: 'finished' }, error: null },
+      { data: [unsubmitted('u1')], error: null },
+      { data: [{ user_id: 'u1', submitted_at: '2026-12-25T10:00:00Z' }], error: null },
+    ],
+    { ...ACTIVE_GAME, source_game_id: 'card-1' },
+  );
+  await expect(run(GAME_ID, tickedForm('u1'))).rejects.toMatchObject({ url: ROSTER_CHANGED });
+  expect(rosterWrites()).toEqual([]);
 });
 
 /**
