@@ -98,8 +98,8 @@ function recordOf({ existing, incomingStrokes, currentUserId }: ConflictRecordIn
  * already has the same number, or when only the putts were typed.
  */
 export function lockedNotice(input: ConflictRecordInput, locked: 'closed' | 'withdrawn'): ConflictRecord | null {
-  const { existing, incomingStrokes } = input;
-  return existing.typedHere === false || existing.strokes === incomingStrokes ? null : { ...recordOf(input), locked };
+  const mine = input.existing.typedHere !== false && input.existing.strokes !== input.incomingStrokes;
+  return mine ? { ...recordOf(input), locked } : null;
 }
 
 /**

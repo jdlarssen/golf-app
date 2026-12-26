@@ -187,6 +187,29 @@ describe('a number typed after the notice', () => {
     expect(rpc).toHaveBeenCalledTimes(1);
   });
 
+  it('the locked card already has the number typed since: the old notice is over', async () => {
+    typed(6);
+    await refusedWith(CARD);
+    typed(5);
+    await refusedWith({ ...CARD, strokes: 5 });
+    expect(fake.syncQueue.size).toBe(0);
+    expect(fake.conflicts.size).toBe(0);
+  });
+
+  // An old quarantined item without a stroke; the hole is typed while the drain reads.
+  it('a hole typed between the drain\'s two reads keeps its place in the queue', async () => {
+    typed(5);
+    const [row, item] = [fake.scores.get(KARI)!, fake.syncQueue.get(KARI)!];
+    fake.scores.clear();
+    fake.localDb.syncQueue.get.mockImplementationOnce(async () => {
+      fake.scores.set(KARI, row);
+      return item;
+    });
+    rpc.mockResolvedValue({ data: null, error: { message: 'Failed to fetch' } });
+    await (await import('./syncWorker')).drainQueue();
+    expect(fake.syncQueue.has(KARI)).toBe(true);
+  });
+
   it('the server already has the typed number: the old notice is over', async () => {
     typed(6);
     await refusedWith(CARD);

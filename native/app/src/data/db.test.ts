@@ -326,6 +326,34 @@ describe('lokalt skjema', () => {
     expect(await listConflictsForGame(db, 'en-annen-runde')).toMatchObject([{ holeNumber: 5 }]);
   });
 
+  // Bygg 18 lot varselet stå når tallet på hullet endret seg. v9 retter det én gang.
+  it('løfter en v7-base til v9: et ulest varsel har tallet som står på hullet nå', async () => {
+    const { DATABASE_NAME, MIGRATION_V1, MIGRATION_V2, MIGRATION_V5, MIGRATION_V6, MIGRATION_V7 } = require('./db') as Db;
+    const { openDatabaseAsync } = require('../test/sqliteMock') as SqliteMock;
+    const existing = await openDatabaseAsync(DATABASE_NAME);
+    for (const step of [MIGRATION_V1, MIGRATION_V2, MIGRATION_V5, MIGRATION_V6, MIGRATION_V7]) await existing.execAsync(step);
+    await existing.execAsync('PRAGMA user_version = 7;');
+    const at = '2026-12-25T09:00:00.000Z';
+    // Alle varslene sier «du førte 6. Nå står det 4.» Hull 5 har 6 nå, hull 6 har 5, og hull 7 og 8 venter i køen.
+    for (const [hole, strokes] of [[5, 6], [6, 5], [7, 6], [8, 5]]) {
+      const id = `${GAME}:${ME}:${hole}`;
+      await existing.runAsync(
+        `INSERT INTO conflicts (id, game_id, user_id, hole_number, local_strokes, server_strokes, resolved_at, for_own_score)
+         VALUES ('${id}', '${GAME}', '${ME}', ${hole}, 6, 4, '${at}', 1);`);
+      await existing.runAsync(
+        `INSERT INTO scores (id, game_id, user_id, hole_number, strokes, entered_by, client_updated_at)
+         VALUES ('${id}', '${GAME}', '${ME}', ${hole}, ${strokes}, '${ME}', '${at}');`);
+      if (hole! > 6) await existing.runAsync(`INSERT INTO sync_queue (id, score_id, created_at) VALUES ('${id}', '${id}', '${at}');`);
+    }
+
+    const { getDb, getScore, listConflicts, listQueue } = require('./db') as Db;
+    const db = await getDb();
+    const notices = (await listConflicts(db)).map((c) => [c.holeNumber, c.localStrokes, c.serverStrokes]);
+    expect(notices.sort()).toEqual([[6, 6, 5], [7, 6, 4], [8, 6, 4]]);
+    expect((await getScore(db, `${GAME}:${ME}:5`))!.typedHere).toBeUndefined();
+    expect(await listQueue(db)).toHaveLength(2);
+  });
+
   // Revisjonen 20.11 (p18): «Fjern varselet» merker et usendt slag i stedet for
   // å slette det. v7 legger til kolonnen og beholder hver rad i begge køene.
   it('løfter en v6-base til v7 og kan merke et avvist varsel i begge køene', async () => {

@@ -1,7 +1,8 @@
 // native/app/src/components/home/LostStrokesNotice.tsx
 // Hjem: én linje per runde med slag som ikke kom med på kortet, eller som en annen
-// telefon byttet ut, og én per runde med slag serveren sier nei til. Linja åpner runden, der varselet har hullene og tallene
-// (`SyncBanner`). Uten den fikk en spiller som ikke åpnet runden igjen, aldri vite det.
+// telefon byttet ut, og én per runde med slag serveren sier nei til. Linja åpner runden,
+// der varselet har hullene og tallene (`SyncBanner`). Uten den fikk en spiller som ikke
+// åpnet runden igjen, aldri vite det.
 //
 // Leses mens Hjem er framme, i samme takt som SyncBanner: køen gjør opp slagene i
 // bakgrunnen, også uten at noen rører skjermen.
