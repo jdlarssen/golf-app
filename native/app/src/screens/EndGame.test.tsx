@@ -34,7 +34,7 @@ import { Alert } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { bottomPadding, setBottomInset } from '../test/safeAreaMock';
 import { finishCupRound, finishRound } from '../data/endGame';
-import type { BundleGame, BundlePlayer, GameBundle } from '../data/gameBundle';
+import type { BundleGame, BundlePlayer, GameBundle, SourceRound } from '../data/gameBundle';
 import { refreshGameBundle } from '../data/gameBundle';
 import { approveScorecard } from '../data/playerActions';
 import { reportedBoxView } from '../../../../lib/games/sideClaimReports';
@@ -84,6 +84,15 @@ function player(
     ...overrides,
   };
 }
+
+const SOURCE_ROUND: SourceRound = {
+  status: 'active',
+  gameMode: 'best_ball',
+  modeConfig: { team_size: 2 },
+  isRoundCard: false,
+  scheduledTeeOffAt: null,
+  roster: [],
+};
 
 let mockBundle: GameBundle;
 
@@ -230,12 +239,22 @@ function landedOnBoard(): boolean {
   return viaReplace || viaDispatch;
 }
 
+/** Stakken skjermen står i: spillet, og så avslutningen av det. */
+const STACK = {
+  index: 2,
+  routes: [
+    { name: 'Home' },
+    { name: 'GameHome', params: { gameId: GAME_ID } },
+    { name: 'EndGame', params: { gameId: GAME_ID } },
+  ],
+};
+
 async function renderScreen() {
   await render(
     <EndGame
       {...({
         route: { params: { gameId: GAME_ID } },
-        navigation: { replace, dispatch, setOptions, goBack: jest.fn(), isFocused: () => true },
+        navigation: { replace, dispatch, setOptions, goBack: jest.fn(), isFocused: () => true, getState: () => STACK },
       } as unknown as ScreenProps<'EndGame'>)}
     />,
   );
@@ -281,6 +300,81 @@ describe('EndGame', () => {
     jest.clearAllMocks();
     landed.length = 0;
     mockFocus.all.clear();
+  });
+
+  // #3174: leveringene til en match står på runden den leser. Skjemaet på matchen
+  // ville derfor sagt «Ikke levert» om alle.
+  describe('en match som leser en runde', () => {
+    const DELIVERED = '2026-09-01T09:00:00.000Z';
+    const match = (round: Partial<SourceRound> | null, overrides: Partial<BundleGame> = {}) => {
+      setBundle([player({ userId: mockMe }), player({ userId: MATE })], {
+        gameMode: 'singles_matchplay',
+        sourceGameId: 'round-1',
+        tournamentId: 'cup-1',
+        ...overrides,
+      });
+      mockBundle.sourceRound = round && { ...SOURCE_ROUND, ...round };
+    };
+
+    const noList = () => {
+      expect(screen.queryByTestId('end-game-submit')).toBeNull();
+      expect(screen.queryByText(END_GAME_TEXT.notSubmitted)).toBeNull();
+      expect(screen.queryByText(END_GAME_TEXT.missingHeading)).toBeNull();
+    };
+
+    it('runden er i gang: ingen egen liste, og knappen går til avslutningen av runden', async () => {
+      match({ status: 'active' });
+      await renderScreen();
+
+      noList();
+      expect(screen.getByTestId('finish-door')).toHaveTextContent('Denne matchen avsluttes sammen med runden.', { exact: false });
+      await fireEvent.press(screen.getByTestId('finish-door-open'));
+      expect(landed).toEqual([{ name: 'EndGame', params: { gameId: 'round-1' } }]);
+    });
+
+    it.each([
+      ['runden er ferdig', { status: 'finished' }],
+      ['runden er planlagt', { status: 'scheduled' }],
+      ['runden kan ikke leses', null],
+    ])('%s: knappen går til avslutningen av cupen', async (_what, round) => {
+      match(round);
+      await renderScreen();
+
+      noList();
+      await fireEvent.press(screen.getByTestId('finish-door-open'));
+      expect(landed).toEqual([{ name: 'CupFinish', params: { cupId: 'cup-1' } }]);
+    });
+
+    it('cupen er slettet og runden ferdig: nettlenken, og ingen skriving', async () => {
+      match({ status: 'finished' }, { tournamentId: null });
+      await renderScreen();
+
+      noList();
+      expect(screen.queryByTestId('finish-door-open')).toBeNull();
+      expect(screen.getByTestId('finish-door-web')).toBeTruthy();
+      expect(finishRound).not.toHaveBeenCalled();
+      expect(finishCupRound).not.toHaveBeenCalled();
+    });
+
+    it('på runden selv viser lista bare den som mangler, og et fullt sett ber ikke om å hoppe over kort', async () => {
+      setBundle(
+        [player({ userId: mockMe, submittedAt: DELIVERED }), player({ userId: MATE, name: 'Nina Moen' })],
+        { gameMode: 'best_ball', tournamentId: 'cup-1' },
+      );
+      await renderScreen();
+      expect(screen.queryByTestId('finish-door')).toBeNull();
+      expect(screen.getAllByText('Nina Moen').length).toBeGreaterThan(0);
+      expect(screen.getByTestId('end-game-submit')).toBeTruthy();
+      await screen.unmount();
+
+      setBundle(
+        [player({ userId: mockMe, submittedAt: DELIVERED }), player({ userId: MATE, submittedAt: DELIVERED })],
+        { gameMode: 'best_ball', tournamentId: 'cup-1' },
+      );
+      await renderScreen();
+      await submitAndConfirm();
+      await waitFor(() => expect(finishCupRound).toHaveBeenCalledWith('cup-1', GAME_ID, false));
+    });
   });
 
   it('linja om Wolf- og bingovalg står på skjermen, både mens kort mangler og når alt er inne', async () => {
@@ -1259,22 +1353,6 @@ describe('EndGame: køsperren (K11-2a)', () => {
     await submitAndConfirm();
 
     await waitFor(() => expect(finishRound).toHaveBeenCalledTimes(1));
-  });
-
-  it('en avledet cup-kamp venter på slagene under vertsspillet, der telefonen lagrer dem', async () => {
-    // Evaluatoren på K11-2a: `finishCupRound` avslutter vertsspillet for en avledet
-    // kamp (`finishCupMatchCore`), og slagene ligger under vertens id (`scoresGameId`).
-    setBundle(
-      [player({ userId: mockMe, submittedAt: '2026-09-01T09:00:00.000Z' })],
-      { tournamentId: 'cup-1', gameMode: 'singles_matchplay', sourceGameId: 'host-1' },
-    );
-    mockQueueState.strokes = [queuedStroke(`host-1:${mockMe}:9`)];
-    await renderScreen();
-
-    await waitFor(() => expect(screen.getByTestId('end-game-submit')).toBeDisabled());
-    await fireEvent.press(screen.getByTestId('end-game-submit'));
-    expect(screen.queryByTestId('end-game-confirm')).toBeNull();
-    expect(finishCupRound).not.toHaveBeenCalled();
   });
 
   it('«Trekk meg»: et slag som kommer i køen etter siste lesing, holder trekket igjen', async () => {
