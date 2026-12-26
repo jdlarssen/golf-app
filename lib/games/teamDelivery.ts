@@ -1,6 +1,8 @@
 import {
+  cardModeOf,
   isAlternateShotMatchplay,
   isScrambleFamily,
+  modeCollapsesToTeamCard,
   type GameMode,
 } from '@/lib/scoring/modes/types';
 import { halfForRange, type HoleRange } from '@/lib/scoring/holeSegment';
@@ -32,18 +34,22 @@ export function deliveryCoversWholeTeam(mode: GameMode): boolean {
  *   halvdel, og hele laget der når søskenet er et énball-lagformat og jeg har
  *   lag. Lagets slag der ligger på kapteinens id, ikke på kortene under.
  *
- * Ellers: mitt kort og makkerkortene i leveringen (`alsoFor`). Nett og app
- * spør begge her.
+ * Ellers: mitt kort og makkerkortene i leveringen (`alsoFor`), og hullene der
+ * laget deler ball (#3174). Der kan lagets slag ligge på en lagkamerats rad, så
+ * hullet står som «spiller:hull». Nett og app spør begge her.
  */
 export function queueGateCards(args: {
   userId: string;
   gameMode: GameMode;
+  /** Kolonnen som den er: et rundekort sier her hvilke hull laget deler. */
+  modeConfig: unknown;
   holeRange: HoleRange;
-  myTeamNumber: number | null;
+  /** Alle på laget mitt, også jeg; tom uten lag. */
+  teamIds: readonly string[];
   sibling: { gameMode: GameMode; myTeamNumber: number | null } | null;
   mateIds: readonly string[];
 }): string[] | null {
-  if (deliveryCoversWholeTeam(args.gameMode) && args.myTeamNumber != null) return null;
+  if (deliveryCoversWholeTeam(args.gameMode) && args.teamIds.length > 0) return null;
   const sibling = args.sibling;
   if (
     halfForRange(args.holeRange) === 'back9' &&
@@ -53,5 +59,8 @@ export function queueGateCards(args: {
   ) {
     return null;
   }
-  return [args.userId, ...args.mateIds];
+  const mode = cardModeOf(args.gameMode, args.modeConfig);
+  const shared = Array.from({ length: 18 }, (_, i) => i + 1).filter((hole) => modeCollapsesToTeamCard(mode, hole));
+  const teammates = args.teamIds.filter((id) => id !== args.userId);
+  return [args.userId, ...args.mateIds, ...teammates.flatMap((id) => shared.map((hole) => `${id}:${hole}`))];
 }

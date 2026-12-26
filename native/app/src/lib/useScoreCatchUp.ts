@@ -31,7 +31,7 @@ import { useOnResume } from './useOnResume';
  */
 export function useScoreCatchUp(
   gameId: string,
-  reload: () => Promise<void>,
+  reload: () => Promise<unknown>,
   opts: { live?: boolean; reloadTeeShots?: () => Promise<void> } = {},
 ): { seedFailed: boolean } {
   const live = opts.live ?? false;

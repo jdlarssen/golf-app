@@ -413,6 +413,19 @@ describe('Hole', () => {
     expect(seedGameScores).toHaveBeenLastCalledWith(GAME_ID);
   });
 
+  // #3174: noen på laget kan ha levert, og da er hullet låst.
+  it('henter spillet på nytt når køen har byttet ut et slag i runden', async () => {
+    const { announceStrokeReplaced } = require('../data/strokeReplaced') as typeof import('../data/strokeReplaced');
+    const { refreshGameBundle } = require('../data/gameBundle') as { refreshGameBundle: jest.Mock };
+    await render(holeElement(1, { setParams: jest.fn(), navigate: jest.fn(), setOptions: jest.fn() }));
+    await waitFor(() => expect(refreshGameBundle).toHaveBeenCalledTimes(1));
+
+    await act(async () => announceStrokeReplaced('et-annet-spill'));
+    expect(refreshGameBundle).toHaveBeenCalledTimes(1);
+    await act(async () => announceStrokeReplaced(GAME_ID));
+    expect(refreshGameBundle).toHaveBeenCalledTimes(2);
+  });
+
   it('henter slagene og spillet på nytt i forgrunnen, ved nett tilbake og ved hullbytte (#1980, #2219)', async () => {
     const navigation = { setParams: jest.fn(), navigate: jest.fn(), setOptions: jest.fn() };
     const { rerender } = await render(holeElement(1, navigation));
