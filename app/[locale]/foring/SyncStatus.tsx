@@ -30,6 +30,7 @@ export function SyncStatus({ stored, lost }: { stored: StoredLink; lost: boolean
       {replaced.length > 0 && (
         <p className="mt-2 text-sm text-text">
           {t('replaced', {
+            count: replaced.length,
             holes: new Intl.ListFormat(locale === 'en' ? 'en' : 'nb', { type: 'conjunction' }).format(replaced.map(String)),
           })}
         </p>
