@@ -573,10 +573,11 @@ describe('notifyPlayersGameStarted (#502, #1134)', () => {
   });
 });
 
-describe('a whole field is told in groups of 20', () => {
+describe('a whole field is told at the same time', () => {
   const FIELD = Array.from({ length: 45 }, (_, i) => ({ user_id: `p-${i}` }));
+  const EVERYONE = FIELD.map((p) => p.user_id);
 
-  it.each([
+  const senders: Array<[string, () => Promise<unknown>]> = [
     ['notifyPlayersGameFinished', () => notifyPlayersGameFinished(FIELD, { id: 'g', name: 'X' }, 'test')],
     [
       'notifyPlayersGameStarted',
@@ -586,26 +587,40 @@ describe('a whole field is told in groups of 20', () => {
       'notifyPlayersGameReopened',
       () => notifyPlayersGameReopened(FIELD, { id: 'g', name: 'X', actorName: null }, 'test'),
     ],
-  ])('%s: 20 at a time, everyone is told, and one failure stops nobody', async (_name, send) => {
+  ];
+
+  it.each(senders)('%s: one push that hangs holds nobody else back', async (_name, send) => {
+    const told: string[] = [];
+    notifyMock.mockImplementation((arg) => {
+      const { userId } = arg as { userId: string };
+      told.push(userId);
+      return userId === 'p-3'
+        ? new Promise(() => {})
+        : Promise.resolve({ shouldAlsoSendMail: false });
+    });
+
+    // Not awaited: with p-3 hanging, the call itself never settles.
+    void send();
+    for (let turn = 0; turn < 5; turn += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+
+    expect(told).toEqual(EVERYONE);
+  });
+
+  it.each(senders)('%s: one notice that fails stops nobody, and is logged once', async (_name, send) => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    let open = 0;
-    let most = 0;
     const told: string[] = [];
     notifyMock.mockImplementation(async (arg) => {
       const { userId } = arg as { userId: string };
-      told.push(userId);
-      open += 1;
-      most = Math.max(most, open);
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      open -= 1;
       if (userId === 'p-3') throw new Error('insert failed');
+      told.push(userId);
       return { shouldAlsoSendMail: false };
     });
 
     await send();
 
-    expect(most).toBe(20);
-    expect(told).toEqual(FIELD.map((p) => p.user_id));
+    expect(told).toEqual(EVERYONE.filter((id) => id !== 'p-3'));
     expect(log).toHaveBeenCalledTimes(1);
     log.mockRestore();
   });
