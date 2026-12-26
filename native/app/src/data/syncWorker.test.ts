@@ -1535,6 +1535,42 @@ describe('drainQueue: tall som ikke kom med', () => {
       expect((await state()).conflicts).toMatchObject([{ localStrokes: 4, serverStrokes: 5, forOwnScore: true }]);
     });
 
+    // Merket følger tallet: det samme tallet fra en annen telefon er fortsatt det som ble tastet her.
+    it.each([
+      ['medspilleren fører det samme, og retter det så', async () => { await merge(4, 11, MATE); await merge(5, 12, MATE); }, 4],
+      ['føringslenken gjør det i spillerens navn', async () => { await merge(4, 11, ME); await merge(5, 12, ME); }, 4],
+      ['drainen får det samme tallet tilbake med nyere stempel', async () => {
+        await typeStroke(4);
+        mocks().supabase.rpc.mockResolvedValue(appliedRow({ strokes: 4, was_applied: false, client_updated_at: '2026-08-30T11:00:00+00:00' }));
+        await drain();
+        await merge(5, 12, MATE);
+      }, 4],
+      ['kortet får det tastede tallet etter et varsel, og så et annet', async () => {
+        await typeStroke(6);
+        await merge(4, 11, MATE);
+        await merge(6, 12, MATE);
+        expect((await state()).conflicts).toEqual([]);
+        await merge(5, 13, MATE);
+      }, 6],
+      ['det låste kortet har det tastede tallet, og så retter arrangøren det', async () => {
+        await typeStroke(4);
+        const { supabase, queryStub, routeFrom } = mocks();
+        supabase.rpc.mockResolvedValue({ data: REFUSED_REPLY_FIXTURE, error: null });
+        routeFrom({
+          scores: [queryStub({ data: { strokes: 4, putts: null, entered_by: ME, client_updated_at: '2026-08-30T09:00:00+00:00', updated_at: SERVER_TIME }, error: null })],
+          game_players: [queryStub({ data: { submitted_at: FROZEN, withdrawn_at: null, games: { status: 'active' } }, error: null })],
+        });
+        await drain();
+        await merge(5, 12, MATE);
+      }, 4],
+    ])('%s: varsel', async (_label, replace, localStrokes) => {
+      await typeStroke(4);
+      mocks().supabase.rpc.mockResolvedValue(appliedRow({ strokes: 4 }));
+      await drain();
+      await replace();
+      expect((await state()).conflicts).toMatchObject([{ localStrokes, serverStrokes: 5 }]);
+    });
+
     it('basen hadde ikke noe på hullet, og varselet er fjernet: ingen tømte hullet', async () => {
       await typeStroke(6, 1, MATE);
       mocks().supabase.rpc.mockResolvedValue(appliedRow({ strokes: null, was_applied: false, entered_by: ME, client_updated_at: '2026-08-30T11:00:00+00:00' }));

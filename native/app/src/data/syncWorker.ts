@@ -15,7 +15,7 @@ import {
   syncRetryDecision,
 } from '../../../../lib/sync/classifyError';
 import { SERVER_TEE_SHOT_COLUMNS } from '../../../../lib/sync/teeShotRow';
-import { lockedNotice, noticeAfterMerge } from '../../../../lib/sync/conflict';
+import { lockedNotice, noticeAfterMerge, typedHereAfter } from '../../../../lib/sync/conflict';
 import { interpretScoreReply, interpretUpsertReply } from '../../../../lib/sync/upsertReply';
 import { isConfirmedLock, isTeamDelivery, LOCK_STATE_COLUMNS, type LockStateRow } from '../../../../lib/sync/lockedCard';
 import { isOwnTeam, noticeForReplacedStroke, noticeForTeamDelivery } from '../../../../lib/sync/teamDelivered';
@@ -280,7 +280,7 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
         // - 'kept-local': samme øyeblikk og tall — ekkoet av en skriving som alt er
         //   lagret, men der svaret gikk tapt. Behold lokal, ta den ut av køen.
         if (reply === 'server-wins' && row) {
-          await settleNotice(txn, score, conflict, row.strokes);
+          const typedHere = await settleNotice(txn, score, conflict, row.strokes);
 
           await putScore(txn, {
             ...current,
@@ -291,7 +291,7 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
             enteredBy: row.entered_by ?? current.enteredBy,
             clientUpdatedAt: row.client_updated_at,
             serverUpdatedAt: row.updated_at,
-            typedHere: false,
+            typedHere,
           });
           await deleteQueueItem(txn, item.id);
           return 'server-wins' as const;
@@ -528,8 +528,8 @@ async function settleLockedRefusal(
     if (!current || current.clientUpdatedAt !== score.clientUpdatedAt) {
       return 'edited-mid-flight' as const;
     }
-    await takeServerScore(txn, current, serverRow);
-    await settleNotice(txn, score, notice, replaced.incomingStrokes);
+    const typedHere = await settleNotice(txn, score, notice, replaced.incomingStrokes);
+    await takeServerScore(txn, current, serverRow, typedHere);
     if (onlyPuttsLost) {
       await markQueueAbandoned(txn, item.id, {
         attemptCount: item.attemptCount + 1,
@@ -547,15 +547,16 @@ async function settleLockedRefusal(
 
 type Txn = Parameters<Parameters<typeof withTxn>[0]>[0];
 
-/** Hullets varsel etter at serverens tall tok over for `sent` (`noticeAfterMerge`). */
-async function settleNotice(txn: Txn, sent: LocalScore, fresh: ConflictRecord | null, strokes: number | null): Promise<void> {
+/** Hullets varsel etter at serverens tall tok over for `sent`, og radens nye merke. */
+async function settleNotice(txn: Txn, sent: LocalScore, fresh: ConflictRecord | null, strokes: number | null): Promise<boolean | undefined> {
   const notice = noticeAfterMerge(await getConflict(txn, sent.id), fresh, sent, strokes, true);
   if (notice === 'over') await deleteConflict(txn, sent.id);
   else if (notice) await putConflict(txn, notice);
+  return typedHereAfter(sent, strokes, notice);
 }
 
 /** Lokal rad ← serverens rad, eller borte når serveren ikke har noen. */
-async function takeServerScore(txn: Txn, current: LocalScore, row: ServerScoreRow | null): Promise<void> {
+async function takeServerScore(txn: Txn, current: LocalScore, row: ServerScoreRow | null, typedHere?: boolean): Promise<void> {
   if (!row) return deleteScore(txn, current.id);
   await putScore(txn, {
     ...current,
@@ -564,7 +565,7 @@ async function takeServerScore(txn: Txn, current: LocalScore, row: ServerScoreRo
     enteredBy: row.entered_by,
     clientUpdatedAt: row.client_updated_at,
     serverUpdatedAt: row.updated_at,
-    typedHere: false,
+    typedHere,
   });
 }
 

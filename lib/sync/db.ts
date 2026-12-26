@@ -17,7 +17,7 @@ export interface LocalScore {
   clientUpdatedAt: string;
   serverUpdatedAt: string | null; // null until first successful sync of this client_updated_at
   // The strokes were typed on this phone. `enteredBy` cannot say it: the scoring link and
-  // the player's other phone save the same id. False from the server, missing on old rows.
+  // the player's other phone save the same id. Follows the number (`typedHereAfter`), missing on old rows.
   typedHere?: boolean;
 }
 

@@ -19,7 +19,7 @@ import { SERVER_TEE_SHOT_COLUMNS } from './writeTeeShot';
 import { currentDeviceUserId } from './currentUser';
 import { isOwnerWipeBlocked } from './ownerWipeBlock';
 import { interpretScoreReply, interpretUpsertReply } from './upsertReply';
-import { lockedNotice, noticeAfterMerge } from './conflict';
+import { lockedNotice, noticeAfterMerge, typedHereAfter } from './conflict';
 import { isConfirmedLock, isTeamDelivery, LOCK_STATE_COLUMNS, type LockStateRow } from './lockedCard';
 import { isOwnTeam, noticeForReplacedStroke, noticeForTeamDelivery } from './teamDelivered';
 
@@ -252,7 +252,7 @@ async function drainOnce(): Promise<DrainCounts> {
         // device AND strokes actually differ, write a ConflictRecord so
         // SyncBanner can surface the silent overwrite (#688 Part 2).
         if (reply === 'server-wins') {
-          await settleNotice(score, conflict, row.strokes);
+          const typedHere = await settleNotice(score, conflict, row.strokes);
 
           await localDb.scores.update(item.scoreId, {
             strokes: row.strokes,
@@ -262,7 +262,7 @@ async function drainOnce(): Promise<DrainCounts> {
             enteredBy: row.entered_by ?? current.enteredBy,
             clientUpdatedAt: row.client_updated_at,
             serverUpdatedAt: row.updated_at,
-            typedHere: false,
+            typedHere,
           });
           await localDb.syncQueue.delete(item.id);
           return 'server-wins' as const;
@@ -475,8 +475,8 @@ async function settleLockedRefusal(
       if (!current || current.clientUpdatedAt !== score.clientUpdatedAt) {
         return 'edited-mid-flight' as const;
       }
-      await takeServerScore(item.scoreId, serverRow);
-      await settleNotice(score, notice, replaced.incomingStrokes);
+      const typedHere = await settleNotice(score, notice, replaced.incomingStrokes);
+      await takeServerScore(item.scoreId, serverRow, typedHere);
       if (onlyPuttsLost) {
         await localDb.syncQueue.update(item.id, {
           attemptCount: item.attemptCount + 1,
@@ -492,15 +492,16 @@ async function settleLockedRefusal(
   );
 }
 
-/** The hole's notice after the server's number replaced `sent` (`noticeAfterMerge`). Inside a transaction. */
-async function settleNotice(sent: LocalScore, fresh: ConflictRecord | null, strokes: number | null): Promise<void> {
+/** The hole's notice after the server's number replaced `sent`, and the row's new mark. Inside a transaction. */
+async function settleNotice(sent: LocalScore, fresh: ConflictRecord | null, strokes: number | null): Promise<boolean | undefined> {
   const notice = noticeAfterMerge(await localDb.conflicts.get(sent.id), fresh, sent, strokes, true);
   if (notice === 'over') await localDb.conflicts.delete(sent.id);
   else if (notice) await localDb.conflicts.put(notice);
+  return typedHereAfter(sent, strokes, notice);
 }
 
 /** Local row ← the server's row, or gone when the server has none. Inside a transaction. */
-async function takeServerScore(scoreId: string, row: ServerScoreRow | null): Promise<void> {
+async function takeServerScore(scoreId: string, row: ServerScoreRow | null, typedHere?: boolean): Promise<void> {
   if (!row) return localDb.scores.delete(scoreId);
   await localDb.scores.update(scoreId, {
     strokes: row.strokes,
@@ -508,7 +509,7 @@ async function takeServerScore(scoreId: string, row: ServerScoreRow | null): Pro
     enteredBy: row.entered_by,
     clientUpdatedAt: row.client_updated_at,
     serverUpdatedAt: row.updated_at,
-    typedHere: false,
+    typedHere,
   });
 }
 
