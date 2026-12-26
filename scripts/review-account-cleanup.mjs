@@ -12,15 +12,14 @@ export function ok(label, { data, error }) {
 
 const ids = (rows) => rows.map((r) => r.id);
 
-/** Which rows go, and why the reset must stop. The demo rows are never among them. */
-export function planCleanup({ reviewUserId, allowedIds, demoNames, knownRoundIds, games, cups, leagues, members }) {
-  const own = (rows) => rows.filter((r) => !(r.created_by === reviewUserId && demoNames.includes(r.name)));
-  const plan = { games: own(games), cups: own(cups), leagues: own(leagues), stops: [] };
-  for (const r of [...plan.games, ...plan.cups, ...plan.leagues]) {
+/** Which rows go, and why the reset must stop. A demo name exempts nothing. */
+export function planCleanup({ reviewUserId, allowedIds, knownRoundIds, games, cups, leagues, members }) {
+  const plan = { games, cups, leagues, stops: [] };
+  for (const r of [...games, ...cups, ...leagues]) {
     let reason = null;
     if (r.created_by !== reviewUserId) reason = 'laget av en annen enn kontrolløren';
-    else if (members.some((m) => m.of === r.id && !allowedIds.has(m.user_id))) reason = 'andre enn kontrolløren, demo-spilleren og gjester er med';
-    else if (r.tournament_id && !ids(plan.cups).includes(r.tournament_id)) reason = 'hører til en cup kontrolløren ikke eier';
+    else if (members.some((m) => m.of === r.id && !allowedIds.has(m.user_id))) reason = 'andre enn kontrolløren, demo-spilleren og gjester er med eller invitert';
+    else if (r.tournament_id && !ids(cups).includes(r.tournament_id)) reason = 'hører til en cup kontrolløren ikke eier';
     else if (r.league_round_id && !knownRoundIds.has(r.league_round_id)) reason = 'hører til en liga kontrolløren ikke eier';
     if (reason) plan.stops.push({ id: r.id, reason });
   }
@@ -54,26 +53,32 @@ export async function loadCleanup(db, { reviewUserId, demoPlayerId, organizerId,
     const rows = ok(`les ${table}`, await db.from(table).select(`${key}, user_id`).in(key, parents));
     members.push(...rows.map((r) => ({ of: r[key], user_id: r.user_id })));
   }
-  const users = ok('les deltakerne', await db.from('users').select('id, is_guest').in('id', [...new Set(members.map((m) => m.user_id))]));
-  const allowedIds = new Set([reviewUserId, demoPlayerId, ...ids(users.filter((u) => u.is_guest))]);
+  const users = ok('les deltakerne', await db.from('users').select('id, is_guest, email').in('id', [...new Set(members.map((m) => m.user_id))]));
+  // A guest who was sent the result has a real address (lib/games/guestEmail.ts), and is somebody.
+  const guests = users.filter((u) => u.is_guest && u.email.toLowerCase().endsWith('@guest.tornygolf.no'));
+  const allowedIds = new Set([reviewUserId, demoPlayerId, ...ids(guests)]);
+  const invited = ok('les invitasjonene', await db.from('invitations').select('game_id').in('game_id', [...games.keys()]));
+  members.push(...invited.map((r) => ({ of: r.game_id, user_id: 'invitert' })));
   const positions = ok(
     'les posisjonssvarene',
     await db.from('course_position_reports').select('course_id, created_at, courses(name, position_source, position_checked_at)').eq('user_id', reviewUserId),
   );
   const knownRoundIds = new Set(ids(rounds));
-  const plan = planCleanup({ reviewUserId, allowedIds, demoNames, knownRoundIds, games: [...games.values()], cups, leagues, members });
+  const plan = planCleanup({ reviewUserId, allowedIds, knownRoundIds, games: [...games.values()], cups, leagues, members });
   const off = ok('les del sjeldne slag', await db.from('notification_preferences').select('user_id').eq('share_rare_shots', false).in('user_id', [...allowedIds].filter(Boolean)));
-  return { plan, positions, rareShots: { reviewer: !off.some((r) => r.user_id === reviewUserId), demoPlayer: !off.some((r) => r.user_id === demoPlayerId) } };
+  const clubBlocks = ok('les klubbene', await db.rpc('is_sole_club_owner', { p_user_id: reviewUserId })) === true;
+  return { plan, positions, clubBlocks, rareShots: { reviewer: !off.some((r) => r.user_id === reviewUserId), demoPlayer: !off.some((r) => r.user_id === demoPlayerId) } };
 }
 
 /** The list, for `--vis` and for the log. A place the players settled after an answer may be the reviewer's. */
-export function cleanupLines({ plan, positions, rareShots }) {
+export function cleanupLines({ plan, positions, clubBlocks, rareShots }) {
   const lines = [['Runde', plan.games], ['Cup', plan.cups], ['Liga', plan.leagues]].flatMap(([kind, rows]) => rows.map((r) => `${kind}: «${r.name}» (${r.id}), ${r.status}`));
   for (const { course_id: id, created_at: at, courses: c } of positions) {
     const moved = c?.position_source === 'players' && new Date(c.position_checked_at) >= new Date(at);
     lines.push(`Posisjonssvar: ${c?.name} (${id})${moved ? ' — svaret kan ha flyttet banen, sjekk stedet for hånd' : ''}`);
   }
   if (lines.length === 0) lines.push('Kontrolløren har ikke laget noe. Ingenting å slette.');
+  if (clubBlocks) lines.push('Klubb: kontrolløren er eneste eier av en klubb med andre medlemmer. «Slett konto» er sperret til det er ryddet.');
   lines.push(`Del sjeldne slag: kontrolløren ${rareShots.reviewer ? 'på' : 'av'}, demo-spilleren ${rareShots.demoPlayer ? 'på' : 'av'}`);
   return [...lines, ...plan.stops.map((s) => `STOPP: ${s.id}, ${s.reason}`)];
 }
@@ -81,6 +86,11 @@ export function cleanupLines({ plan, positions, rareShots }) {
 /** Same order as the app: the rounds, then the cup or the league (deleteCupCore, deleteLeague). */
 export async function deleteOwned(db, plan, reviewUserId) {
   if (plan.stops.length > 0) throw new Error(`Sletter ingenting: ${plan.stops.map((s) => `${s.id} (${s.reason})`).join(', ')}`);
+  // First, as the next run no longer knows the rounds (`archiveNotificationsForGame`).
+  const now = new Date().toISOString();
+  for (const { id } of plan.games) {
+    ok('arkiver varsler', await db.from('notifications').update({ archived_at: now, read_at: now }).eq('payload->>game_id', id).is('archived_at', null).select('user_id'));
+  }
   // Matches made from a round follow it (FK cascade, 0151).
   const hosts = plan.games.filter((g) => !ids(plan.games).includes(g.source_game_id));
   for (const [table, rows] of [['games', hosts], ['tournaments', plan.cups], ['leagues', plan.leagues]]) {
@@ -89,11 +99,6 @@ export async function deleteOwned(db, plan, reviewUserId) {
     if (gone.length !== rows.length) throw new Error(`slett ${table}: traff ${gone.length} rader, forventet ${rows.length}`);
   }
   ok('slett posisjonssvarene', await db.from('course_position_reports').delete().eq('user_id', reviewUserId).select('course_id'));
-  // As `archiveNotificationsForGame`: no notice points at a round that is gone.
-  const now = new Date().toISOString();
-  for (const { id } of plan.games) {
-    ok('arkiver varsler', await db.from('notifications').update({ archived_at: now, read_at: now }).eq('payload->>game_id', id).is('archived_at', null).select('user_id'));
-  }
 }
 
 /** A hole in one by the reviewer must not notify every user (notifyEveryoneOfRareShots). */
