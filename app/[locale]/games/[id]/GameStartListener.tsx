@@ -76,7 +76,7 @@ export function GameStartListener({ gameId }: { gameId: string }) {
   }, [gameId, router]);
 
   // The game can have started while another page covered this one.
-  useOnReturn(() => router.refresh());
+  useOnReturn(`game-status:${gameId}`, () => router.refresh());
 
   return null;
 }

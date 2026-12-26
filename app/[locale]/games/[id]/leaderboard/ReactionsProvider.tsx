@@ -120,8 +120,8 @@ export function ReactionsProvider({
     };
   }, [gameId, refetch]);
 
-  // `initial` is read only on the first showing.
-  useOnReturn(() => void refetch());
+  // `initial` is read only once, so fresh props after a link are not enough.
+  useOnReturn(`reactions:${gameId}`, () => void refetch(), { alsoAfterLink: true });
 
   const getRow = useCallback(
     (targetUserId: string): RowReactionState => summary[targetUserId] ?? EMPTY_ROW,
