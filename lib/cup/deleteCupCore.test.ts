@@ -50,6 +50,15 @@ describe('deleteCupCore', () => {
     expect(fake.ops).toHaveLength(0);
   });
 
+  it('planen kan ikke leses: `delete_failed`, og ingenting slettes (#3174)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    plan.planTournamentGameDeletion.mockRejectedValue(new Error('timeout'));
+    const { caller, result } = run([CUP_ROW]);
+    expect(await result).toEqual({ ok: false, error: 'delete_failed' });
+    expect(caller.__fromCalls.filter((c: { method: string }) => c.method === 'delete')).toHaveLength(0);
+    expect(fake.ops).toHaveLength(0);
+  });
+
   it('ingen rad er `not_found`', async () => {
     const { result } = run([{ data: null, error: null }]);
     expect(await result).toEqual({ ok: false, error: 'not_found' });

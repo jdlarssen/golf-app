@@ -164,7 +164,7 @@ describe('syncDerivedGamesStatus', () => {
 
     const result = await syncDerivedGamesStatus(supabase, HOST, { status: 'finished' });
 
-    expect(result).toEqual({ count: 0 });
+    expect(result).toEqual({ count: 0, failed: true });
   });
 });
 
