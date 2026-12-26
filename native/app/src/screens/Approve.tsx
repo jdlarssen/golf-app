@@ -51,6 +51,7 @@ import { approveScorecard, rejectScorecard } from '../data/playerActions';
 import { describeFailure } from '../lib/actionFeedback';
 import {
   APPROVE_TEXT,
+  alreadyApprovedLine,
   approvedLine,
   deliveredLine,
   notifiedLine,
@@ -137,8 +138,13 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
     const result = await action();
     if (next.action === 'reject') setRejectUserId(null);
     if (!result.ok) {
-      setBusy(null);
       setError({ userId: next.userId, text: describeFailure(result) });
+      // Serveren sa nei til kortet, så lista her er gammel. Les den på nytt før knappene låses opp.
+      try {
+        if (result.reason === 'no-rows' || result.reason === 'not-active') await refresh();
+      } finally {
+        setBusy(null);
+      }
       return;
     }
     if (next.action === 'reject') setReasonDraft(null);
@@ -197,6 +203,18 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
     return grid.totals.played === 0 ? null : grid.totals.brutto;
   };
 
+  // Kortet som fikk nei, kan være godkjent av en annen. Da er det ute av lista, og linja sier hvorfor.
+  const refused = error ? findInRoster(roster, error.userId) : undefined;
+  const approvedMeanwhile = refused?.approved_at ? (
+    // Den tomme tavla har luft på sidene selv (`ui.scroll`).
+    <Text
+      style={[ui.body, styles.approvedMeanwhile, state.kind === 'empty' && styles.flush]}
+      testID="approve-already-approved"
+    >
+      {alreadyApprovedLine(displayName(refused.player))}
+    </Text>
+  ) : null;
+
   // #2580: «Per har 2 av 4 utslag» på laget for hver spiller under minimum.
   const teeShotNotice =
     minTeeShots != null && teeShots.loaded ? (
@@ -214,6 +232,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
     return (
       // #1954 D3: luften under står over systemlinja, som baren lenger ned.
       <ScrollView contentContainerStyle={[ui.scroll, { paddingBottom: 20 + insets.bottom }]} testID="approve-screen">
+        {approvedMeanwhile}
         <Text style={ui.body} testID="approve-empty">
           {APPROVE_TEXT.empty}
         </Text>
@@ -244,6 +263,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
             </Text>
             <Text style={[styles.intro, { color: colors.muted }]}>{APPROVE_TEXT.intro}</Text>
           </View>
+          {approvedMeanwhile}
           {teeShotNotice}
 
           <View style={styles.nameRow}>
@@ -426,6 +446,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
             </Text>
           ) : null}
         </View>
+        {approvedMeanwhile}
         {teeShotNotice}
 
         {approvedRows.length > 0 ? (
@@ -612,6 +633,8 @@ const styles = StyleSheet.create({
   headingBlock: { paddingTop: 4, paddingHorizontal: 20, paddingBottom: 14 },
   // #2580: arrangørens utslagslinjer, med skjermens 20 pt fra kanten.
   teeShotNotice: { paddingHorizontal: 20, paddingBottom: 14 },
+  approvedMeanwhile: { paddingHorizontal: 20, paddingBottom: 14 },
+  flush: { paddingHorizontal: 0 },
   heading: { ...fraunces(500, 26, 31.2, { multiline: true }) },
   intro: { ...INTRO_LINE, fontFamily: FONTS.sans, marginTop: INTRO_LINE.marginTop + 4 },
   // Kortet har selv 4 pt over seg (`ScorecardGrid`), så raden tar 4 av designets 8.

@@ -86,7 +86,8 @@ export async function rejectAsMarker(leagueId: string, gameId: string, formData:
     playerUserId,
     rawReason: String(formData.get('reason') ?? ''),
   });
-  if (!result.ok) redirect({ href: `${here}?error=db`, locale });
+  // Approved between the gate's read and the write: the same answer as the gate.
+  if (!result.ok) redirect({ href: `${here}?error=${result.reason}`, locale });
   revalidatePath(`/liga/${leagueId}`);
   redirect({ href: `${here}?status=rejected`, locale });
 }

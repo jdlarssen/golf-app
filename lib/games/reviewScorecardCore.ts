@@ -47,11 +47,14 @@ type CoreClient = SupabaseClient<Database>;
  * `alreadyDone` = kortet sto alt slik handlingen ville satt det (dobbelttrykk,
  * to telefoner). Det er suksess, men uten nytt varsel. `not_pending` = 0 rader
  * og kortet står IKKE slik: tilgang nektet under RLS, eller kortet er ikke
- * levert (godkjenn) / finnes ikke (avvis).
+ * levert (godkjenn) / finnes ikke eller er alt godkjent (avvis).
+ *
+ * `alreadyApproved` follows a refused reject when the card is approved, so the
+ * page can say why instead of asking the player to try again.
  */
 export type ReviewScorecardResult =
   | { ok: true; alreadyDone: boolean }
-  | { ok: false; reason: 'not_pending' | 'db' };
+  | { ok: false; reason: 'not_pending' | 'db'; alreadyApproved?: true };
 
 /**
  * Utfallet av «åpne igjen». 0 rader er idempotent suksess her (kortet var
@@ -220,6 +223,9 @@ export async function approveScorecardCore(opts: {
  * Idempotent siden #1395 — en ny avvisning av samme kort er en no-op som
  * fortsatt er suksess, men sender ikke et nytt varsel.
  *
+ * Only a card that waits for approval is sent back. An approved card answers
+ * `not_pending`; opening it is the organiser's action (`reopenScorecardCore`).
+ *
  * #2213: i ett-balls-lagformatene åpner avvisningen hele det aktive laget via
  * service-role (`rejectSharedCard`), siden hvert kort der leser kapteinens
  * rader. Alle andre moduser beholder én-rads-skrivingen med kallerens klient.
@@ -263,6 +269,7 @@ export async function rejectScorecardCore(opts: {
         // dobbelttrykk (eller en re-post av skjemaet) fortsatt 1 rad og fyrte et
         // nytt scorecard_rejected-varsel + push til spilleren.
         .not('submitted_at', 'is', null)
+        .is('approved_at', null)
         .select('user_id');
 
   if (error) {
@@ -281,19 +288,25 @@ export async function rejectScorecardCore(opts: {
   //   • raden synlig med submitted_at = null → kortet er allerede avvist (eller
   //     aldri levert) → idempotent suksess, og INGEN nytt varsel.
   //   • raden usynlig/borte → tilgang nektet → `not_pending`.
+  //   • kortet er godkjent → `not_pending` med `alreadyApproved`.
   if (!updated || updated.length === 0) {
     const { data: existing } = await client
       .from('game_players')
-      .select('submitted_at')
+      .select('submitted_at, approved_at')
       .eq('game_id', gameId)
       .eq('user_id', playerUserId)
-      .maybeSingle<{ submitted_at: string | null }>();
+      .maybeSingle<{ submitted_at: string | null; approved_at: string | null }>();
 
     if (existing && existing.submitted_at === null) {
       // Allerede avvist — idempotent. Tøm cachen så et stakkars «venter på
       // godkjenning»-UI ikke blir hengende, men ikke varsle på nytt.
       expireReviewedGame(gameId);
       return { ok: true, alreadyDone: true };
+    }
+    if (existing?.approved_at) {
+      // The page that offered the button is old; let the next read be new.
+      expireReviewedGame(gameId);
+      return { ok: false, reason: 'not_pending', alreadyApproved: true };
     }
     return { ok: false, reason: 'not_pending' };
   }
@@ -416,6 +429,9 @@ async function cardDeliverer(
  * (admin, or `canApproveScorecardFor` on the rejected card) has already let the
  * caller through.
  *
+ * An approved card is not sent back. Only the card that was tapped decides: a
+ * teammate's approved card opens with the rest, since the whole team must.
+ *
  * Returns the same shape as the one-row UPDATE, so the 0-row guard
  * (#704/#1395) and the notifications read both paths alike.
  */
@@ -433,12 +449,15 @@ async function rejectSharedCard(
   const admin = getAdminClient();
   const { data: roster, error: rosterError } = await admin
     .from('game_players')
-    .select('user_id, team_number, withdrawn_at')
+    .select('user_id, team_number, withdrawn_at, approved_at')
     .eq('game_id', gameId)
-    .returns<SharedCardRosterRow[]>();
+    .returns<(SharedCardRosterRow & { approved_at: string | null })[]>();
   // A failed roster read is an error (`db`), not a cue to reopen just one
   // card — that would silently shrink the cascade back into the bug.
   if (rosterError) return { data: null, error: rosterError };
+  if ((roster ?? []).some((row) => row.user_id === playerUserId && row.approved_at)) {
+    return { data: [], error: null };
+  }
   return admin
     .from('game_players')
     .update(patch)

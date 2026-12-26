@@ -32,6 +32,10 @@ jest.mock('../data/realtime', () => ({
   subscribeGameScores: jest.fn(() => () => undefined),
 }));
 jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
+jest.mock('../data/playerActions', () => ({
+  approveScorecard: jest.fn(async () => ({ ok: true, alreadyDone: false })),
+  rejectScorecard: jest.fn(async () => ({ ok: true, alreadyDone: false })),
+}));
 jest.mock('../data/db', () => ({
   getDb: jest.fn(async () => ({})),
   listScoresForGame: jest.fn(async () => mockState.scores),
@@ -267,6 +271,50 @@ describe('Approve', () => {
     });
     expect(screen.getByText(/Mona Makker/)).toBeTruthy();
     expect(screen.getByText(/78/)).toBeTruthy();
+  });
+
+  describe('kortet er godkjent av en annen mens skjermen sto åpen', () => {
+    const { rejectScorecard } = require('../data/playerActions') as { rejectScorecard: jest.Mock };
+    const LINE = 'Kortet til Nora Ny er alt godkjent. Skal det endres, må arrangøren åpne det for redigering.';
+    const approvedMeanwhile = (extra: BundlePlayer[] = []) => {
+      const bundle = mockState.bundle as GameBundle;
+      mockState.bundle = {
+        ...bundle,
+        players: [
+          ...bundle.players.map((p) =>
+            p.userId === 'ny-kaptein' ? { ...p, approvedAt: '2026-09-17T12:30:00.000Z', approvedByUserId: 'rival-b' } : p,
+          ),
+          ...extra,
+        ],
+      };
+    };
+    const sendBack = async () => {
+      await fireEvent.press(await screen.findByTestId('reject-ny-kaptein'));
+      rejectScorecard.mockResolvedValueOnce({ ok: false, reason: 'no-rows' });
+      await fireEvent.press(screen.getByTestId('reject-submit'));
+    };
+
+    it('ingen flere kort venter: lista er lest på nytt, og linja sier at kortet er godkjent', async () => {
+      rigPending();
+      await renderApprove();
+      await screen.findByTestId('reject-ny-kaptein');
+      approvedMeanwhile();
+      await sendBack();
+      expect(await screen.findByText(LINE)).toBeTruthy();
+      expect(screen.queryByTestId('reject-ny-kaptein')).toBeNull();
+    });
+
+    it('et annet kort venter: det står åpent, og linja sier hvilket kort som er godkjent', async () => {
+      rigPending();
+      await renderApprove();
+      await screen.findByTestId('reject-ny-kaptein');
+      approvedMeanwhile([
+        player({ userId: 'tredje', name: 'Tor Tredje', teamNumber: 3, submittedAt: '2026-09-17T12:10:00.000Z', submittedByUserId: 'tredje' }),
+      ]);
+      await sendBack();
+      expect(await screen.findByText(LINE)).toBeTruthy();
+      expect(screen.getByTestId('reject-tredje')).toBeTruthy();
+    });
   });
 
   it('viser hullene en trukket kaptein førte på den nye kapteinens kort', async () => {

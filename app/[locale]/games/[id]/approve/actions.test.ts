@@ -464,6 +464,32 @@ describe('rejectScorecard', () => {
     expect(notifyMock).not.toHaveBeenCalled();
   });
 
+  it('a card approved meanwhile is not sent back, and the page says it is approved', async () => {
+    supabaseMock = buildSupabaseMock([
+      { data: { status: 'active', game_mode: 'singles_matchplay' }, error: null }, // games
+      { data: { is_admin: false }, error: null }, // users.is_admin
+      {
+        data: [
+          { user_id: 'side1', flight_number: 1, withdrawn_at: null },
+          { user_id: 'side2', flight_number: 2, withdrawn_at: null },
+        ],
+        error: null,
+      }, // game_players for attestant-regelen
+      { data: { submitted_by_user_id: null }, error: null }, // #2200: who delivered
+      { data: [], error: null }, // game_players.update → 0 rows
+      { data: { submitted_at: '2026-12-26T10:00:00Z', approved_at: '2026-12-26T10:05:00Z' }, error: null },
+    ]);
+    (supabaseMock.auth.getUser as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: { user: { id: 'side2' } },
+    });
+
+    const { rejectScorecard } = await import('./actions');
+
+    await expect(rejectScorecard('game-1', makeFormData('side1'))).rejects.toBeInstanceOf(RedirectError);
+    expect(lastRedirect()).toBe('/games/game-1/approve?error=already_approved');
+    expect(notifyMock).not.toHaveBeenCalled();
+  });
+
   it('#1395: already rejected → idempotent ?status=rejected, no second notification', async () => {
     // Double-tapping «Avvis» used to hit 1 row again (the UPDATE was unfiltered)
     // and fire a second scorecard_rejected notification + push. With the

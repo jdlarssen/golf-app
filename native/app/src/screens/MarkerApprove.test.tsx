@@ -9,7 +9,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import type { MarkerCardResponse } from '../../../../lib/league/appLeagueView';
 import type { ScreenProps } from '../navigation';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
-import { approveScorecard } from '../data/playerActions';
+import { approveScorecard, rejectScorecard } from '../data/playerActions';
 import { fireForeground } from '../test/syncTriggersMock';
 import { MarkerApprove } from './MarkerApprove';
 
@@ -112,7 +112,7 @@ describe('markøren kommer tilbake til kortet', () => {
   const wake = () => act(async () => fireForeground());
 
   it('kortet er levert på nytt etter «Send tilbake»: «Godkjenn» står der igjen', async () => {
-    mockCards = [card('pending'), card('not_delivered'), card('pending')];
+    mockCards = [card('pending'), card('pending'), card('not_delivered'), card('pending')];
     await render(element());
     await fireEvent.press(await screen.findByTestId('marker-reject'));
     await fireEvent.press(screen.getByTestId('reject-submit'));
@@ -164,6 +164,44 @@ describe('markøren kommer tilbake til kortet', () => {
     expect(approveScorecard).not.toHaveBeenCalled();
   });
 
+  describe('«Send tilbake» leser kortet på nytt først', () => {
+    const sendBack = async () => {
+      await fireEvent.press(await screen.findByTestId('marker-reject'));
+      await fireEvent.press(screen.getByTestId('reject-submit'));
+    };
+    beforeEach(() => (rejectScorecard as jest.Mock).mockClear());
+
+    it('en annen har godkjent imens: det står, arket er lukket, og ingenting sendes', async () => {
+      mockCards = [card('pending'), card('approved')];
+      await render(element());
+      await sendBack();
+      expect(screen.getByTestId('marker-state-approved')).toBeTruthy();
+      expect(screen.queryByTestId('reject-submit')).toBeNull();
+      expect(rejectScorecard).not.toHaveBeenCalled();
+    });
+
+    it('slagene er rettet imens: de nye står, og kortet sendes først på neste trykk', async () => {
+      mockCards = [withStrokes(5), withStrokes(9), withStrokes(9), card('not_delivered')];
+      await render(element());
+      await sendBack();
+      expect(screen.queryAllByText('9').length).toBeGreaterThan(0);
+      expect(screen.getByTestId('marker-action-error')).toHaveTextContent('Kortet er endret. Se gjennom det før du sender det tilbake.');
+      expect(rejectScorecard).not.toHaveBeenCalled();
+      await sendBack();
+      expect(rejectScorecard).toHaveBeenCalledTimes(1);
+      expect(await screen.findByTestId('marker-state-not_delivered')).toBeTruthy();
+    });
+
+    it('godkjent mellom lesingen og svaret: serveren sier nei, og skjermen viser at kortet er godkjent', async () => {
+      mockCards = [card('pending'), card('pending'), card('approved')];
+      await render(element());
+      (rejectScorecard as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'no-rows' });
+      await sendBack();
+      expect(await screen.findByTestId('marker-state-approved')).toBeTruthy();
+      expect(screen.queryByTestId('marker-action-error')).toBeNull();
+    });
+  });
+
   it('kortet kan ikke leses før «Godkjenn»: feilen står, og ingenting godkjennes', async () => {
     (approveScorecard as jest.Mock).mockClear();
     mockCards = [card('pending')];
@@ -180,7 +218,9 @@ describe('markøren kommer tilbake til kortet', () => {
     mockCards = [card('pending')];
     await render(element());
     await fireEvent.press(await screen.findByTestId('marker-reject'));
-    fetchMarkerCard.mockResolvedValueOnce({ ok: false, reason: 'network' });
+    fetchMarkerCard
+      .mockResolvedValueOnce({ ok: true, card: card('pending') })
+      .mockResolvedValueOnce({ ok: false, reason: 'network' });
     await fireEvent.press(screen.getByTestId('reject-submit'));
     expect(await screen.findByText('Kortet er sendt tilbake. Spilleren får beskjed med grunnen.')).toBeTruthy();
     expect(screen.queryByTestId('marker-approve')).toBeNull();
