@@ -209,8 +209,12 @@ async function drainOnce(): Promise<DrainCounts> {
           return 'edited-mid-flight' as const;
         }
 
-        // #3174: the number on this phone is saved, so an older refusal of it is over.
-        if (reply !== 'server-wins') await localDb.conflicts.delete(item.scoreId);
+        // #3174: a stroke entered on this phone is saved, so an older notice about
+        // the hole is over. Is the item gone from the queue, the catch-up put
+        // another phone's number here meanwhile, and its notice is unread.
+        if (reply !== 'server-wins' && (await localDb.syncQueue.get(item.id))) {
+          await localDb.conflicts.delete(item.scoreId);
+        }
 
         if (reply === 'applied') {
           await localDb.scores.update(item.scoreId, {
