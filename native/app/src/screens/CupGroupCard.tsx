@@ -75,7 +75,8 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
   const [ownHalf, setOwnHalf] = useState<Half | null>(null);
   const [cell, setCell] = useState<{ userId: string; hole: number } | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
-  const sync = useRoundSyncState(gameId, localScores);
+  const people = useMemo(() => bundleSyncPeople(bundle), [bundle]);
+  const sync = useRoundSyncState(gameId, localScores, { viewerId: userId, people });
   const chipState = syncChipState(sync.state);
   const online = useDeviceOnline();
   const [syncOpen, setSyncOpen] = useState(false);
@@ -233,7 +234,7 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
         />
       ) : null}
       {/* Et avvist slag forsvinner fra ruta. Her står hvorfor. */}
-      <SyncBanner gameId={gameId} viewerId={userId} people={bundleSyncPeople(bundle)} />
+      <SyncBanner gameId={gameId} viewerId={userId} people={people} />
       <PageHead title={title} />
       {shown.some(({ holeNumber: hole }) => cellsOn(hole).some(({ userId: id }) => canWrite({ userId: id, hole }))) ? (
         <Text style={[text.p14, styles.hint, { color: colors.muted }]}>{GROUP_CARD_TEXT.hint}</Text>
@@ -344,6 +345,9 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
       <SyncSheet
         open={syncOpen}
         state={sync.state}
+        refused={sync.refused}
+        waiting={sync.waiting}
+        people={people}
         scoredHoles={sync.scoredHoles}
         holes={holes.map((hole) => hole.holeNumber)}
         online={online}
