@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { Activity, type ComponentProps } from 'react';
 import type { CourseOption, PlayerOption } from './GameForm';
 import type { CreateGameResult } from './actions';
@@ -890,6 +890,45 @@ describe('GameWizard — #2485 ?bane= velger banen og forsvinner fra adressen', 
     expect(searchString).toContain('banevalg=1');
     await waitFor(() => expect(courseInput().value).toBe('course-2'));
     expect(gameModeInput().value).toBe('stableford');
+  });
+
+  // The page stays alive, hidden, while the organiser deletes the draft from Home.
+  describe('tilbake til en skjult veiviser', () => {
+    const page = (mode: 'visible' | 'hidden') => <Activity mode={mode}>{element()}</Activity>;
+    const stored = () => Object.keys(window.localStorage).length;
+
+    async function leaveAndReturn(whileAway: () => void) {
+      await seedDraft();
+      searchString = 'step=3';
+      const { rerender } = render(page('visible'));
+      await waitFor(() => expect(courseInput().value).toBe('course-1'));
+      rerender(page('hidden'));
+      whileAway();
+      searchString = '';
+      rerender(page('hidden'));
+      rerender(page('visible'));
+      // Past the 400 ms the wizard waits before it stores what it holds.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+    }
+
+    it('utkastet er slettet: veiviseren er tom, og utkastet blir ikke skrevet tilbake', async () => {
+      await leaveAndReturn(() => window.localStorage.clear());
+      expect(courseInput().value).toBe('');
+      expect(gameModeInput()?.value ?? '').not.toBe('stableford');
+      expect(stored()).toBe(0);
+    });
+
+    it('utkastet er der fortsatt: valgene står', async () => {
+      await leaveAndReturn(() => {});
+      expect(courseInput().value).toBe('course-1');
+      expect(stored()).toBe(1);
+    });
+
+    it('steget følger adressen den vises på, og adressen blir stående', async () => {
+      await leaveAndReturn(() => {});
+      expect(searchString).toBe('');
+      expect(replace).not.toHaveBeenCalled();
+    });
   });
 
   // Round-2 evaluator: a stale `?bane=X&step=5` with no draft resets to step 1.
