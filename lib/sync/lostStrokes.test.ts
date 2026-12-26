@@ -110,6 +110,50 @@ describe('a stroke the locked card refused', () => {
   });
 });
 
+describe('«Logg ut» while the player has not seen the notice', () => {
+  const logOut = async () => (await import('./localDataCleanup')).prepareLogoutBrowser();
+
+  it.each([
+    ['the drain on the way out finds the locked card', async () => typed(6)],
+    ['the notice is there from before', async () => { typed(6); await refusedWith(CARD); }],
+  ])('%s: the phone keeps everything', async (_label, given) => {
+    await given();
+    rpc.mockResolvedValue({ data: REFUSED_REPLY_FIXTURE, error: null });
+    read.mockImplementation(async (table) => ({ data: table === 'scores' ? CARD : DELIVERED, error: null }));
+
+    expect(await logOut()).toBe('kept');
+    expect(fake.syncQueue.size).toBe(0);
+    expect(fake.conflicts.get(KARI)).toMatchObject({ localStrokes: 6 });
+  });
+});
+
+describe('a number typed after the notice', () => {
+  const merged = async (strokes: number) => {
+    const at = '2026-12-26T11:00:00+00:00';
+    return (await import('./mergeServerScore')).mergeServerScore(
+      { gameId: 'g1', userId: 'kari', holeNumber: 5, strokes, putts: null, enteredBy: 'kari', clientUpdatedAt: at, serverUpdatedAt: at }, 'me');
+  };
+
+  // The notice says «du førte 6. Kortet har 4.»; the player types 4 themselves, without network.
+  it.each([[6], [8]])('another phone saves %i: the notice has the last typed number', async (strokes) => {
+    typed(6);
+    await refusedWith(CARD);
+    typed(4);
+    await merged(strokes);
+    expect(fake.conflicts.get(KARI)).toMatchObject({ localStrokes: 4, serverStrokes: strokes });
+  });
+
+  it('the server already has the typed number: the old notice is over', async () => {
+    typed(6);
+    await refusedWith(CARD);
+    typed(5);
+    rpc.mockResolvedValue({ data: [{ was_applied: false, ...CARD, strokes: 5, client_updated_at: '2026-12-26T11:00:00+00:00' }], error: null });
+    await (await import('./syncWorker')).drainQueue();
+    expect(fake.scores.get(KARI)!.strokes).toBe(5);
+    expect(fake.conflicts.size).toBe(0);
+  });
+});
+
 describe('the server answers with the same instant', () => {
   const answer = (strokes: number) =>
     rpc.mockResolvedValue({ data: [{ was_applied: false, ...CARD, strokes, client_updated_at: '2026-12-26T10:00:00+00:00' }], error: null });
@@ -176,6 +220,43 @@ describe('the player removes a notice about strokes that never came through', ()
     await discard();
     expect(fake.scores.get(KARI)!.strokes).toBe(5);
     expect(fake.syncQueue.has(KARI)).toBe(true);
+  });
+
+  describe('a tee shot', () => {
+    const TEE = 'g1:1:7';
+    const SHOT = { tee_shot_by: 'kari' as string | null, entered_by: 'kari', client_updated_at: CARD.client_updated_at, updated_at: CARD.updated_at };
+    const tapped = (teeShotBy: string, abandonedAt: string | null) => {
+      fake.teeShots.set(TEE, { id: TEE, gameId: 'g1', teamNumber: 1, holeNumber: 7, teeShotBy, enteredBy: 'me', clientUpdatedAt: TYPED, serverUpdatedAt: null });
+      fake.teeShotQueue.set(TEE, { id: TEE, teeShotId: TEE, attemptCount: 5, lastError: CHECK, createdAt: TYPED, abandonedAt });
+    };
+    const discardShot = async () => (await import('./syncWorker')).discardUnsent([...fake.teeShotQueue.values()]);
+
+    it.each([
+      ['the server has a choice', SHOT, 'kari'],
+      ['the server has none', null, undefined],
+    ])('%s: the hole takes it', async (_label, row, teeShotBy) => {
+      tapped('me', TYPED);
+      read.mockResolvedValue({ data: row, error: null });
+      expect(await discardShot()).toBe(true);
+      expect(fake.teeShots.get(TEE)?.teeShotBy).toBe(teeShotBy);
+      expect(fake.teeShotQueue.size).toBe(0);
+    });
+
+    it('no network, or chosen again meanwhile: the choice stays in the queue', async () => {
+      tapped('me', TYPED);
+      read.mockResolvedValueOnce({ data: null, error: { message: 'Failed to fetch' } });
+      expect(await discardShot()).toBe(false);
+      expect(fake.teeShots.get(TEE)!.teeShotBy).toBe('me');
+      expect(fake.teeShotQueue.size).toBe(1);
+
+      read.mockImplementationOnce(async () => {
+        tapped('ola', null);
+        return { data: SHOT, error: null };
+      });
+      await discardShot();
+      expect(fake.teeShots.get(TEE)!.teeShotBy).toBe('ola');
+      expect(fake.teeShotQueue.size).toBe(1);
+    });
   });
 
   it('a refusal that is already settled goes without asking the server', async () => {

@@ -259,11 +259,16 @@ export function SyncBanner({
   // without depending on Dexie writes (queue can sit unchanged for minutes).
   const [now, setNow] = useState(() => Date.now());
   const [retrying, setRetrying] = useState(false);
-  const [dismissFailed, setDismissFailed] = useState(false);
+  // The items the server could not be asked about when the player last removed the notice.
+  const [notDismissed, setNotDismissed] = useState<readonly string[]>([]);
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
+    return () => {
+      clearInterval(id);
+      // Next keeps the page hidden when the player leaves it: the answer belongs to that visit.
+      setNotDismissed([]);
+    };
   }, []);
 
   // A refusal on the reader's own card is another matter.
@@ -354,7 +359,7 @@ export function SyncBanner({
         ) {
           return;
         }
-        setDismissFailed(!(await discardUnsent(abandoned)));
+        setNotDismissed((await discardUnsent(abandoned)) ? [] : abandoned.map((i) => i.id));
       };
 
       return (
@@ -412,7 +417,7 @@ export function SyncBanner({
               </ul>
             </Disclosure>
           )}
-          {dismissFailed && (
+          {abandoned.every((i) => notDismissed.includes(i.id)) && (
             <p data-testid="quarantine-dismiss-failed" className="mt-1 text-sm font-medium">
               {t('quarantineDismissOffline')}
             </p>

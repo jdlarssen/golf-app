@@ -44,6 +44,15 @@ export function groupConflicts(conflicts: readonly ConflictRecord[], gameId: str
   });
 }
 
+/**
+ * Strokes a card did not take, with the notice unread. The typed number is only
+ * on this phone, so «Logg ut» counts them with the queue. The id is the hole's
+ * (`scoreKey`), as in the queue.
+ */
+export function unreadLostIds(conflicts: readonly ConflictRecord[]): string[] {
+  return conflicts.filter((conflict) => reasonOf(conflict) !== 'replaced').map((conflict) => conflict.id);
+}
+
 /** #1368: a record from before the field has no `forOwnScore`, and those were always own scores. */
 export function isOwnRecord({ forOwnScore }: ConflictRecord): boolean {
   return forOwnScore !== false;
