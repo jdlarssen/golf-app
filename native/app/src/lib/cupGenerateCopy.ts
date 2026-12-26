@@ -84,6 +84,8 @@ export const START_TEXT = {
   button: 'Start cupen',
   pending: 'Starter …',
   hint: 'Du må opprette minst 2 matcher før du kan starte cupen.',
+  /** #3174: oppsettet er åpent til cupen startes (`setupCore`, `generateMatchesCore`). */
+  locks: 'Etterpå kan du ikke endre bane, spill eller grupper. Du kan fortsatt bytte spillere til runden starter.',
   started: 'Cupen er startet. Spillerne får varsel.',
   matchesGenerated: 'Matchene er opprettet. Se gjennom listen under.',
 } as const;
