@@ -29,6 +29,7 @@ import { PultHeader } from './_pult/PultHeader';
 import { MissingPlayersWithdrawList } from '@/components/games/MissingPlayersWithdrawList';
 import { RemindMissing } from '@/components/games/RemindMissing';
 import { NeedsYouList } from './_pult/NeedsYouList';
+import { ReopenDoor } from './ReopenDoor';
 import { ReopenGameButton } from './ReopenGameButton';
 import { StartScheduledGameButton } from './StartScheduledGameButton';
 import FinishPage from './avslutt/page';
@@ -214,21 +215,27 @@ describe('the pages of a match that reads another round', () => {
   });
 
   it.each([
-    ['whose round is finished', 'host-1', false],
-    ['nobody else is on', null, true],
-  ])('a finished match %s: «Gjenåpne» %s', async (_what, source, button) => {
+    ['whose round is finished', 'host-1', 'active', 'Runden matchen hører til, er ferdig. Gjenåpne runden, så åpnes matchen også.'],
+    // The action refuses with the cup first, and the round is not opened in it either.
+    ['in a finished cup', 'host-1', 'finished', 'Cupen er avsluttet. Kampen kan ikke startes eller gjenåpnes.'],
+    ['nobody else is on', null, 'active', null],
+  ])('a finished match %s: the button, or the reason of the action', async (_what, source, cup, reason) => {
     const game = {
       id: 'match-1', name: 'Singel 1', status: 'finished', created_at: '2026-12-25T10:00:00Z', source_game_id: source, is_round_card: false,
-      tournament_id: 'cup-1', game_mode: 'singles_matchplay', mode_config: { kind: 'singles_matchplay', team_size: 1 },
+      tournament_id: 'cup-1', tournament: { status: cup }, game_mode: 'singles_matchplay', mode_config: { kind: 'singles_matchplay', team_size: 1 },
       registration_mode: 'invite_only', hole_from: 10, hole_to: 18, course_id: 'c1', courses: null, tee_boxes: null, prizes: [],
     };
-    client.current = buildSupabaseMock([], {}, {
+    const mock = buildSupabaseMock([], {}, {
       byTable: { games: [{ data: game, error: null }, { data: { status: 'finished' }, error: null }], game_players: [{ data: [], error: null }] },
     });
+    client.current = mock;
     const page = await DeskPage({ params: Promise.resolve({ id: 'match-1' }), searchParams: Promise.resolve({}) } as never);
     const sections = elements(page).find((el) => typeof el.type === 'function' && el.type.name === 'PlayersSections');
     const body = await (sections?.type as (props: unknown) => Promise<ReactNode>)(sections?.props);
-    expect(elements(body).some((el) => el.type === ReopenGameButton)).toBe(button);
+    const door = await ReopenDoor(elements(body).find((el) => el.type === ReopenDoor)!.props as Parameters<typeof ReopenDoor>[0]);
+    expect(door.type === ReopenGameButton).toBe(reason === null);
+    if (reason) expect(door.props).toMatchObject({ children: reason });
+    expect(mock.__fromCalls.find((c) => c.method === 'select')!.args[0]).toContain('tournament:tournaments(status)');
   });
 
   // The row of every match goes with the round, so the page says how many.
