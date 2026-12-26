@@ -183,4 +183,16 @@ describe('TeamRegistrationForm (#2840 del 5)', () => {
       'teammate_not_friend',
     );
   });
+
+  it.each([
+    ['db_error', 'Klarte ikke å fullføre handlingen. Prøv igjen om litt.'],
+    ['cup_round', 'Runden hører til en cup. Spillerne settes i cupen.'],
+  ])('%s is said in the form, and the team stays (#3174)', async (error, text) => {
+    submitTeamRegistrationMock.mockResolvedValue({ ok: false, error });
+    renderForm(2);
+    fireEvent.click(row('u1'));
+    fireEvent.click(submitButton());
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    await waitFor(() => expect(submitButton()).toBeEnabled());
+  });
 });

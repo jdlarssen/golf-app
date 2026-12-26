@@ -2,4 +2,4 @@
 type: fix
 issue: 3174
 ---
-Avslutter du en runde eller en cup der en match aldri ble startet, ser du hvilken match det gjelder først.
+Før du avslutter en runde eller en cup, ser du hvilke matcher som ikke er startet og derfor ikke gir poeng.
