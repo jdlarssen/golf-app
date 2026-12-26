@@ -77,6 +77,7 @@ export function buildAppLeagueView(
       teeName: r.teeName,
       courseName: r.courseName,
       delivered: r.deliveredUserIds,
+      notCounting: r.notCountingUserIds,
       inProgress: r.inProgressUserIds,
       awaitingMarker: r.awaitingMarker,
       simSettings: r.simSettings,

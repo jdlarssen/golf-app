@@ -25,6 +25,7 @@ const mkRound = (id: string, sequence: number): LeagueRoundView => ({
   flaggedFlights: 0,
   flightCount: 1,
   deliveredUserIds: [],
+  notCountingUserIds: [],
   inProgressUserIds: [],
   awaitingMarker: [],
   teeName: null,

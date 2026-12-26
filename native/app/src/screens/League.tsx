@@ -316,6 +316,10 @@ function LeagueRoom({ navigation, route }: ScreenProps<'League'>) {
       const marker = v.participants.find((p) => p.userId === myWait.markerUserId)?.name;
       return { kind: 'note', text: awaitingMarkerLine(marker ?? MARKER_TEXT.unknownPlayer) };
     }
+    if (round.notCounting?.includes(me.userId)) {
+      const opens = nextRound ? nextRoundOpens(nextRound.opensAt) : null;
+      return { kind: 'note', text: [LEAGUE_TEXT.notCountingYou, opens].filter(Boolean).join(' ') };
+    }
     if (round.delivered.includes(me.userId)) {
       return { kind: 'delivered', nextOpens: nextRound ? nextRoundOpens(nextRound.opensAt) : null };
     }
