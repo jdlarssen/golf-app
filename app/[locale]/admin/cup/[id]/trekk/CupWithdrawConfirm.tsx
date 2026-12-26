@@ -102,6 +102,7 @@ export async function CupWithdrawConfirm({
   const cupActive = ctx.tournament.status === 'active';
   // Allerede trukket → angre-varianten (E7).
   const isUndo = ctx.pending.some((m) => m.alreadyWithdrawn);
+  const untouched = isUndo ? ctx.untouched.filter((m) => !ctx.decided.includes(m)) : ctx.untouched;
   const toWrite = ctx.pending.filter((m) => !m.alreadyWithdrawn);
   const errorMessage = (() => {
     if (!errorCode) return undefined;
@@ -160,6 +161,19 @@ export async function CupWithdrawConfirm({
           <p className="font-sans text-[13px] leading-relaxed text-text">
             {t('withdraw.undoBody')}
           </p>
+          {ctx.decided.length > 0 && (
+            <div className="mt-3" data-testid="cup-withdraw-decided">
+              <p className="mb-2 font-sans text-xs font-semibold text-muted">
+                {t('withdraw.undoDecidedHeading')}
+              </p>
+              <ul className="space-y-1 font-sans text-[13px] text-text">
+                {ctx.decided.map((m) => (
+                  <li key={m.gameId}>{m.matchLabel ?? t('matchFallback')}</li>
+                ))}
+              </ul>
+              <p className="mt-2 font-sans text-[12px] leading-relaxed text-muted">{t('withdraw.undoDecidedNote')}</p>
+            </div>
+          )}
         </div>
       ) : toWrite.length === 0 ? (
         <div className="mt-5 rounded-xl border border-border bg-surface px-4 py-3.5">
@@ -183,13 +197,13 @@ export async function CupWithdrawConfirm({
         </div>
       )}
 
-      {ctx.untouched.length > 0 && (
+      {untouched.length > 0 && (
         <div className="mt-4 rounded-xl border border-border bg-surface px-4 py-3.5">
           <p className="mb-2 font-sans text-xs font-semibold text-muted">
             {t('withdraw.untouchedHeading')}
           </p>
           <ul className="space-y-1 font-sans text-[13px] text-muted">
-            {ctx.untouched.map((m) => (
+            {untouched.map((m) => (
               <li key={m.gameId}>{m.matchLabel ?? t('matchFallback')}</li>
             ))}
           </ul>

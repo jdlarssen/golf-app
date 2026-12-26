@@ -210,7 +210,7 @@ describe('buildCupMatchEntry — avledet kamp leser host-ens scores', () => {
     const input = entryInput({ game: { ...base.game, hole_from: 10, status: 'scheduled', ...over }, players, scores: [] });
     const before = buildCupMatchEntry(input).match;
     expect(before.withdrawal).toMatchObject({ outcome: 'halved' });
-    expect(buildCupMatchEntry({ ...input, sourceFinished: false }).match).toEqual(before);
+    expect(buildCupMatchEntry({ ...input, neverPlayed: false }).match).toEqual(before);
   });
 
   it('singles på back9 av host-ens scorer bygger et resultat', () => {
@@ -335,10 +335,10 @@ describe('buildCupMatchEntry — trukne rader og scoring (#1814)', () => {
     ['ingen nøkkel, men rundekortet er ferdig (#3174)', undefined, false, true],
     ['eksplisitt nei — arrangøren har valgt regelen', false, false, false],
     ['eksplisitt ja — makkeren spiller alene', true, false, false],
-  ] as const)('playOnChoicePending: %s', (_name, flag, expected, sourceFinished) => {
+  ] as const)('playOnChoicePending: %s', (_name, flag, expected, neverPlayed) => {
     const { match } = buildCupMatchEntry(
       entryInput({
-        sourceFinished,
+        neverPlayed,
         game: {
           id: 'g1',
           status: 'scheduled',

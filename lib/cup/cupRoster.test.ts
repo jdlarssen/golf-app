@@ -190,6 +190,14 @@ describe('buildCupRoster — «Trukket»-merket (#1814)', () => {
     expect(roster.team1[0].withdrawn).toBe(true);
   });
 
+  it('teller ikke et trekk i en kamp som aldri blir spilt (#3174)', () => {
+    const roster = buildCupRoster([
+      { ...match([withdrawnPlayer('a1', 1)]), neverPlayed: true },
+      match([player('a1', 1)]),
+    ]);
+    expect(roster.team1[0].withdrawn).toBe(false);
+  });
+
   it('et trekk i en pågående kamp skygger ikke for et i en kommende', () => {
     const roster = buildCupRoster([
       match([withdrawnPlayer('a1', 1)], 'active'),

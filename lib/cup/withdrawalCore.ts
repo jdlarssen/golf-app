@@ -8,6 +8,7 @@ import { cupBasePath } from './cupPaths';
 import {
   hasWithdrawalPlayOnChoice,
   isNotStartedCupMatch,
+  neverPlayedMatches,
   isPlayOnAvailable,
   readWithdrawalPlayOn,
 } from './cupWithdrawalOutcome';
@@ -83,6 +84,7 @@ async function readCupTarget(
       myGameIds: string[];
       /** Spill-ID-ene der spilleren alt er trukket. */
       withdrawnGameIds: string[];
+      neverPlayed: ReadonlySet<string>;
     }
 > {
   const { data: tournament, error: tErr } = await admin
@@ -137,6 +139,7 @@ async function readCupTarget(
     games,
     myGameIds: sorted.map((r) => r.game_id),
     withdrawnGameIds: sorted.filter((r) => r.withdrawn_at != null).map((r) => r.game_id),
+    neverPlayed: neverPlayedMatches(games),
   };
 }
 
@@ -350,6 +353,7 @@ export async function withdrawCupPlayerCore(
   const pending = target.games.filter(
     (g) =>
       isNotStartedCupMatch(g.status) &&
+      !target.neverPlayed.has(g.id) &&
       target.myGameIds.includes(g.id) &&
       !target.withdrawnGameIds.includes(g.id),
   );
@@ -402,6 +406,7 @@ export async function withdrawSelfFromCupCore(
   const pending = target.games.filter(
     (g) =>
       isNotStartedCupMatch(g.status) &&
+      !target.neverPlayed.has(g.id) &&
       target.myGameIds.includes(g.id) &&
       !target.withdrawnGameIds.includes(g.id),
   );
@@ -443,7 +448,7 @@ export async function withdrawSelfFromCupCore(
 export async function undoCupWithdrawalCore(
   admin: SupabaseClient<Database>,
   args: { tournamentId: string; userId: string },
-): Promise<CupWithdrawalError | { undoneGameIds: string[] }> {
+): Promise<CupWithdrawalError | { undoneGameIds: string[]; partial: boolean }> {
   const { tournamentId, userId } = args;
 
   const target = await readCupTarget(admin, tournamentId, userId);
@@ -453,11 +458,7 @@ export async function undoCupWithdrawalCore(
   const notStarted = withdrawn.filter((g) => isNotStartedCupMatch(g.status));
   if (!notStarted.some(isMatch)) return { error: 'not_withdrawn' };
 
-  const cardStatus = new Map(target.games.filter((g) => !isMatch(g)).map((g) => [g.id, g.status]));
-  const leftRounds = new Set(target.games.map((g) => baseConfig(g.mode_config).left_round_id));
-  const playable = notStarted.filter(
-    (g) => !leftRounds.has(g.id) && (g.source_game_id == null || cardStatus.get(g.source_game_id) !== 'finished'),
-  );
+  const playable = notStarted.filter((g) => !target.neverPlayed.has(g.id));
   if (!playable.some(isMatch)) return { error: 'match_not_eligible' };
   const startedCards = target.games.filter(
     (g) => !isMatch(g) && g.status === 'active' && playable.some((m) => m.source_game_id === g.id),
@@ -519,7 +520,7 @@ export async function undoCupWithdrawalCore(
 
   for (const card of startedCards) await startDerivedGames(admin, card.id);
 
-  return { undoneGameIds: toUndo.map((g) => g.id) };
+  return { undoneGameIds: toUndo.map((g) => g.id), partial: playable.length < notStarted.length };
 }
 
 /**

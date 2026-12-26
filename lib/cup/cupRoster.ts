@@ -69,6 +69,8 @@ export type CupRoster = {
 export type CupRosterGame = {
   status: 'draft' | 'scheduled' | 'active' | 'finished';
   players: readonly CupNamedPlayerRow[];
+  /** `neverPlayedMatches`: et trekk her sier ikke at spilleren er ute av cupen. */
+  neverPlayed?: boolean;
 };
 
 function preferredName(
@@ -121,7 +123,7 @@ export function buildCupRoster(
     // Samme grense som `withdrawalActions` og `cupWithdrawalContext` trekker
     // (#1964, `isNotStartedCupMatch`): en kamp som er i gang eller ferdigspilt
     // er ikke lenger noe å trekke seg fra.
-    const notStarted = isNotStartedCupMatch(g.status);
+    const notStarted = isNotStartedCupMatch(g.status) && g.neverPlayed !== true;
     for (const p of g.players) {
       if (p.team_number === 1 && !team1Map.has(p.user_id)) {
         team1Map.set(p.user_id, toRosterPlayer(p));

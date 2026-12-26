@@ -100,7 +100,7 @@ export async function undoCupWithdrawal(formData: FormData): Promise<CupWithdraw
   if ('error' in result) return { error: result.error };
 
   revalidateCup(tournamentId, actor.groupId, result.undoneGameIds);
-  redirect(`${cupBasePath(tournamentId, actor.groupId)}?status=withdrawal_undone`);
+  redirect(`${cupBasePath(tournamentId, actor.groupId)}?status=${result.partial ? 'withdrawal_undone_partial' : 'withdrawal_undone'}`);
 }
 
 /** Arrangøren velger om makkeren spiller alene (E4). Se `setFourballWithdrawalChoiceCore`. */
