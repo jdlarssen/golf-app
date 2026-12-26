@@ -19,7 +19,7 @@ it.each([
   expect(screen.getByTestId('pult-end-bar')).toHaveTextContent('3 matcher avsluttes samtidig.');
   expect(screen.getByTestId('pult-end-bar')).toHaveTextContent(line);
   // The question behind the button says it too.
-  expect(screen.getByTestId('finish-button')).toHaveTextContent(result);
+  expect(screen.getByTestId('finish')).toHaveTextContent(result);
 });
 
 // The league note belongs to the button that finishes straight from the desk.

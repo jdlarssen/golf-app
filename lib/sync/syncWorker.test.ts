@@ -1005,6 +1005,28 @@ describe('drainQueue — a stroke refused because a teammate has delivered (#317
     expect(fake.conflicts.size).toBe(0);
   });
 
+  // A catch-up between the two would leave its notice deleted, unread.
+  it('the look in the queue and the removal of the notice are one transaction', async () => {
+    seedScore(6, '2026-12-25T10:05:00.000Z');
+    rpcMock.mockResolvedValue({ data: [{ was_applied: true, updated_at: '2026-12-25T10:05:01+00:00' }], error: null });
+    const { transaction, syncQueue, conflicts } = fake.localDb;
+    const run = transaction.getMockImplementation()!;
+    const seen: string[] = [];
+    transaction.mockImplementationOnce((...args) => {
+      const [looked, removed] = [syncQueue.get.mock.calls.length, conflicts.delete.mock.calls.length];
+      return Promise.resolve(run(...args)).then((result) => {
+        if (syncQueue.get.mock.calls.length > looked) seen.push('looked');
+        if (conflicts.delete.mock.calls.length > removed) seen.push('removed');
+        expect(args).toEqual(expect.arrayContaining(['rw', syncQueue, conflicts]));
+        return result;
+      });
+    });
+    const { drainQueue } = await import('./syncWorker');
+    await drainQueue();
+    expect(seen).toEqual(['looked', 'removed']);
+    expect(conflicts.delete).toHaveBeenCalledTimes(1);
+  });
+
   // The queue has read its list, so it sends the number the catch-up brought in.
   it('a teammate\'s newer number came in while an earlier stroke was sent: the notice stays', async () => {
     const hole = (n: number, strokes: number) => {
