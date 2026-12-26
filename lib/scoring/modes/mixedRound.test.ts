@@ -667,17 +667,27 @@ describe('points that are won stand when players withdraw', () => {
     }
     const withdrawn = NAMES.filter(() => next() < 0.35);
     const last = int(1, 18);
+    // Every other round has all its scores and no strokes, so more parts end level.
+    const plain = seed % 2 === 0;
     const card: Card = {};
     for (let hole = 1; hole <= last; hole++) {
       card[hole] = NAMES.map((name) =>
-        (hole === last && withdrawn.includes(name)) || next() > 0.2 ? int(3, 6) : null,
+        (hole === last && withdrawn.includes(name)) || plain || next() > 0.2 ? int(3, 4) : null,
       );
     }
-    const players = PLAYERS.map((p) => ({ ...p, courseHandicap: int(-3, 36) }));
+    const players = PLAYERS.map((p) => ({ ...p, courseHandicap: plain ? 0 : int(-3, 36) }));
     return { parts, card, withdrawn, players };
   }
 
+  const hasWonAHole = ({ holes }: MixedRoundResult, partIndex: number, name: string) =>
+    holes
+      .filter((hole) => hole.partIndex === partIndex)
+      .flatMap((hole) => hole.matches)
+      .some(({ sides, contest }) => contest.status === 'won' && sides[contest.side].includes(name));
+
   it.each([['play on', PLAY_ON], ['no points', STOP]])('over 1500 rounds, with «%s»', (_name, { config }) => {
+    // Rounds where a withdrawn player keeps half of a level part without a won hole.
+    let halvesKept = 0;
     for (let seed = 1; seed <= 1500; seed++) {
       const { parts, card, withdrawn, players } = randomRound(seed);
       const before = play(parts, card, { config, players });
@@ -693,7 +703,15 @@ describe('points that are won stand when players withdraw', () => {
           .map((line) => ({ seed, name, part: line.part.from })),
       ]);
       expect(lost).toStrictEqual([]);
+
+      after.parts.forEach(({ part, points }, i) => {
+        if (part.per !== 'part') return;
+        halvesKept += withdrawn.filter(
+          (name) => points[name] === part.points / 2 && !hasWonAHole(after, i, name),
+        ).length;
+      });
     }
+    expect(halvesKept).toBeGreaterThan(10);
   });
 });
 
