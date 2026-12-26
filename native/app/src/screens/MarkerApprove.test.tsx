@@ -48,7 +48,8 @@ let mockCards: MarkerCardResponse[] = [];
 let mockLast: MarkerCardResponse = card('pending');
 
 it('viser kortet, godkjenner gjennom scorekort-ruta og viser hvor kortet står etterpå', async () => {
-  mockCards = [card('pending'), card('approved')];
+  // Ved åpning, rett før godkjenningen og etter den.
+  mockCards = [card('pending'), card('pending'), card('approved')];
   mockLast = card('approved');
   const props = {
     navigation: { setOptions: jest.fn() },
@@ -71,7 +72,7 @@ it('viser kortet, godkjenner gjennom scorekort-ruta og viser hvor kortet står e
   expect(screen.queryByTestId('marker-approve')).toBeNull();
 });
 
-it('godkjent, men kortet kunne ikke leses på nytt: kortet står, ingen lastefeil', async () => {
+it('godkjent, men kortet kunne ikke leses på nytt: kortet står med kvitteringen, ingen lastefeil', async () => {
   const { fetchMarkerCard } = jest.requireMock('../data/marker') as { fetchMarkerCard: jest.Mock };
   mockCards = [card('pending')];
   const props = {
@@ -82,12 +83,16 @@ it('godkjent, men kortet kunne ikke leses på nytt: kortet står, ingen lastefei
   await waitFor(() => expect(screen.getByTestId('marker-screen')).toBeTruthy());
 
   const readsBefore = fetchMarkerCard.mock.calls.length;
-  fetchMarkerCard.mockResolvedValueOnce({ ok: false, reason: 'network' });
+  fetchMarkerCard
+    .mockResolvedValueOnce({ ok: true, card: card('pending') })
+    .mockResolvedValueOnce({ ok: false, reason: 'network' });
   await fireEvent.press(screen.getByTestId('marker-approve'));
 
-  await waitFor(() => expect(fetchMarkerCard).toHaveBeenCalledTimes(readsBefore + 1));
+  await waitFor(() => expect(fetchMarkerCard).toHaveBeenCalledTimes(readsBefore + 2));
   expect(screen.getByTestId('marker-screen')).toBeTruthy();
   expect(screen.queryByTestId('marker-error')).toBeNull();
+  expect(screen.queryByTestId('marker-approve')).toBeNull();
+  expect(screen.getByText('Kortet er godkjent.')).toBeTruthy();
 });
 
 describe('markøren kommer tilbake til kortet', () => {
@@ -122,6 +127,49 @@ describe('markøren kommer tilbake til kortet', () => {
     expect(screen.queryAllByText('9')).toHaveLength(0);
     await wake();
     expect(screen.queryAllByText('9').length).toBeGreaterThan(0);
+  });
+
+  it('slagene er rettet mens kortet sto åpent: «Godkjenn» viser de nye, og godkjenner først på neste trykk', async () => {
+    (approveScorecard as jest.Mock).mockClear();
+    mockCards = [withStrokes(5), withStrokes(9), withStrokes(9), card('approved')];
+    await render(element());
+    await fireEvent.press(await screen.findByTestId('marker-approve'));
+    expect(screen.queryAllByText('9').length).toBeGreaterThan(0);
+    expect(approveScorecard).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('marker-approve'));
+    expect(approveScorecard).toHaveBeenCalledTimes(1);
+    expect(await screen.findByTestId('marker-state-approved')).toBeTruthy();
+  });
+
+  it('en annen har godkjent imens: det står, og ingenting sendes', async () => {
+    (approveScorecard as jest.Mock).mockClear();
+    mockCards = [card('pending'), card('approved')];
+    await render(element());
+    await fireEvent.press(await screen.findByTestId('marker-approve'));
+    expect(screen.getByTestId('marker-state-approved')).toBeTruthy();
+    expect(approveScorecard).not.toHaveBeenCalled();
+  });
+
+  it('kortet kan ikke leses før «Godkjenn»: feilen står, og ingenting godkjennes', async () => {
+    (approveScorecard as jest.Mock).mockClear();
+    mockCards = [card('pending')];
+    await render(element());
+    await screen.findByTestId('marker-screen');
+    fetchMarkerCard.mockResolvedValueOnce({ ok: false, reason: 'network' });
+    await fireEvent.press(screen.getByTestId('marker-approve'));
+    expect(screen.getByTestId('marker-action-error')).toHaveTextContent('Du er uten nett. Prøv igjen når nettet er tilbake.');
+    expect(approveScorecard).not.toHaveBeenCalled();
+    expect(screen.getByTestId('marker-approve')).toBeEnabled();
+  });
+
+  it('sendt tilbake, men kortet kunne ikke leses på nytt: kvitteringen står', async () => {
+    mockCards = [card('pending')];
+    await render(element());
+    await fireEvent.press(await screen.findByTestId('marker-reject'));
+    fetchMarkerCard.mockResolvedValueOnce({ ok: false, reason: 'network' });
+    await fireEvent.press(screen.getByTestId('reject-submit'));
+    expect(await screen.findByText('Kortet er sendt tilbake. Spilleren får beskjed med grunnen.')).toBeTruthy();
+    expect(screen.queryByTestId('marker-approve')).toBeNull();
   });
 
   it('hentingen feiler: kortet står', async () => {
