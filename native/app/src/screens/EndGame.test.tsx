@@ -407,6 +407,24 @@ describe('EndGame', () => {
     expect(await confirm(null)).toEqual([]);
   });
 
+  // Gruppa har ingen egen tavle: resultatet er cupens.
+  it.each([
+    ['et rundekort i en cup', { isRoundCard: true, tournamentId: 'cup-1' }, 'Du kommer rett til cupen.'],
+    ['en best ball i en cup', { gameMode: 'best_ball', tournamentId: 'cup-1' }, 'Du kommer rett til tavla med sluttresultatet.'],
+    [
+      'et rundekort etter en slettet cup',
+      { gameMode: 'solo_strokeplay', modeConfig: { team_size: 1, team_ball: [{ from: 1, to: 9, format: 'greensome_matchplay' }] } },
+      null,
+    ],
+  ])('#3174: bekreftelsen for %s sier hvor du kommer', async (_what, game, line) => {
+    setBundle([player({ userId: mockMe, submittedAt: '2026-09-01T09:00:00.000Z' })], game as Parameters<typeof setBundle>[1]);
+    await renderScreen();
+    await fireEvent.press(screen.getByTestId('end-game-submit'));
+    expect(screen.queryAllByText(/Du kommer rett til/).map((el) => String(el.props.children))).toEqual(line ? [line] : []);
+    // Det siste kortet sender heller ingen beskjed om et resultat.
+    expect(screen.queryAllByText(/Spillerne får beskjed/)).toHaveLength(line ? 1 : 0);
+  });
+
   it('linja om Wolf- og bingovalg står på skjermen, både mens kort mangler og når alt er inne', async () => {
     setMissing(1);
     await renderScreen();

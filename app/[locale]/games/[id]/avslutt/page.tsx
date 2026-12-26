@@ -26,6 +26,7 @@ import {
   type FlightPlayer,
   type OrganizerApprovalRow,
 } from '@/lib/games/flightScope';
+import { resultPlace } from '@/lib/games/groupScorecard';
 import { matchesFinishNote } from '@/lib/games/matchesFinishNote';
 import { openRoundOf, withRoundDeliveries } from '@/lib/games/roundBundle';
 import type { GameStatus } from '@/lib/games/status';
@@ -127,7 +128,7 @@ export default async function CreatorAvsluttPage({
   const { data: game } = await supabase
     .from('games')
     .select(
-      'id, name, status, require_peer_approval, game_mode, mode_config, side_tournament_enabled, side_ld_count, side_ctp_count, side_ld_holes, side_ctp_holes, source_game_id, courses(name)',
+      'id, name, status, require_peer_approval, game_mode, mode_config, side_tournament_enabled, side_ld_count, side_ctp_count, side_ld_holes, side_ctp_holes, source_game_id, is_round_card, tournament_id, courses(name)',
     )
     .eq('id', gameId)
     .single<{
@@ -136,6 +137,8 @@ export default async function CreatorAvsluttPage({
       status: GameStatus;
       // K11-2b (#3042): a derived cup match keeps its strokes under the host.
       source_game_id: string | null;
+      is_round_card: boolean;
+      tournament_id: string | null;
       require_peer_approval: boolean;
       game_mode: GameMode;
       // #2580: for the tee-shot notice.
@@ -158,6 +161,7 @@ export default async function CreatorAvsluttPage({
   if (round) redirect({ href: `/games/${round}/avslutt`, locale });
   // K11-2b (#3042): the queued strokes finishing would lock.
   const lockGameIds = lockScopeGameIds(game);
+  const result = resultPlace(game);
 
   // #2213: roster via service-role. The `users` SELECT policy has no organiser
   // branch, so a non-playing organiser got empty names in every list below.
@@ -232,7 +236,7 @@ export default async function CreatorAvsluttPage({
         ))}
       </ul>
       <div className="mt-2 text-text">
-        <LeagueFinishNote gameId={gameId} players={gamePlayers ?? []} nameOf={displayName}>
+        <LeagueFinishNote gameId={gameId} players={gamePlayers} nameOf={displayName}>
           <p>{t('missingNote')}</p>
         </LeagueFinishNote>
       </div>
@@ -364,9 +368,9 @@ export default async function CreatorAvsluttPage({
           note={(userId) => <HolesFilledNote gameId={gameId} userId={userId} />}
         />
         {remindBlock}
-        <LeagueFinishNote gameId={gameId} players={gamePlayers ?? []} nameOf={displayName} allowWd={allowWd}>
+        <LeagueFinishNote gameId={gameId} players={gamePlayers} nameOf={displayName} allowWd={allowWd}>
           <p className="text-sm text-muted">
-            {allowWd ? t('explanationAllowWd') : t('explanationNoWd')}
+            {allowWd ? t('explanationAllowWd', { result }) : t('explanationNoWd', { result })}
           </p>
         </LeagueFinishNote>
         <HolesLeftNote gameId={gameId} />
@@ -394,9 +398,9 @@ export default async function CreatorAvsluttPage({
     const finishAction = endGame.bind(null, gameId, false);
     body = (
       <div className="space-y-4 px-1">
-        <LeagueFinishNote gameId={gameId} players={gamePlayers ?? []} nameOf={displayName} />
+        <LeagueFinishNote gameId={gameId} players={gamePlayers} nameOf={displayName} />
         <p className="text-sm text-muted">
-          {t('allSubmittedNote')}
+          {t('allSubmittedNote', { result })}
         </p>
         <form action={finishAction}>
           <QueueGatedSubmitButton
@@ -428,7 +432,7 @@ export default async function CreatorAvsluttPage({
         subtitle={
           sideOn
             ? t('subtitleSide', { name: localizeGameName(game.name, game.courses?.name ?? null, locale) })
-            : t('subtitlePlain', { name: localizeGameName(game.name, game.courses?.name ?? null, locale) })
+            : t('subtitlePlain', { result, name: localizeGameName(game.name, game.courses?.name ?? null, locale) })
         }
       />
       {/* #1986: endGameMarkingWithdrawals lost a race. Rendered outside the

@@ -16,6 +16,7 @@ import {
   END_ANYWAY_FORM_ID,
   MissingPlayersWithdrawList,
 } from '@/components/games/MissingPlayersWithdrawList';
+import { resultPlace } from '@/lib/games/groupScorecard';
 import { matchesFinishNote } from '@/lib/games/matchesFinishNote';
 import { openRoundOf, withRoundDeliveries } from '@/lib/games/roundBundle';
 import type { GameStatus } from '@/lib/games/status';
@@ -79,7 +80,7 @@ export default async function AvsluttLikevelPage({
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, status, game_mode, mode_config, require_peer_approval, side_tournament_enabled, side_ld_count, side_ctp_count, source_game_id, courses(name)',
+      'id, name, status, game_mode, mode_config, require_peer_approval, side_tournament_enabled, side_ld_count, side_ctp_count, source_game_id, is_round_card, tournament_id, courses(name)',
     )
     .eq('id', gameId)
     .single<{
@@ -88,6 +89,8 @@ export default async function AvsluttLikevelPage({
       status: GameStatus;
       // K11-2b (#3042): a derived cup match keeps its strokes under the host.
       source_game_id: string | null;
+      is_round_card: boolean;
+      tournament_id: string | null;
       game_mode: GameMode;
       // #2580: for the tee-shot notice.
       mode_config: unknown;
@@ -211,14 +214,16 @@ export default async function AvsluttLikevelPage({
           />
         )}
 
-        <LeagueFinishNote gameId={gameId} players={gamePlayers ?? []} nameOf={nameOf} allowWd={allowWd}>
+        <LeagueFinishNote gameId={gameId} players={gamePlayers} nameOf={nameOf} allowWd={allowWd}>
           <p className="text-sm text-muted">
             {allowWd
               ? t.rich('bodyWithWd', {
+                  result: resultPlace(game),
                   notDelivered: (chunks) => <strong>{chunks}</strong>,
                   withdrawn: (chunks) => <strong>{chunks}</strong>,
                 })
               : t.rich('bodyNoWd', {
+                  result: resultPlace(game),
                   notDelivered: (chunks) => <strong>{chunks}</strong>,
                 })}
           </p>
