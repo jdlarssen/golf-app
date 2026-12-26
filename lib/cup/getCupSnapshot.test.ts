@@ -583,3 +583,51 @@ it('getCupSnapshot: the best ball is never played, and Nina is back in the cup',
   ]);
   expect(snap!.roster.team2.map((p) => [p.userId, p.withdrawn])).toEqual([['per', false], ['nina', false]]);
 });
+
+/** #3174: the withdrawal stays on the finished card, and the next round shows that Ola is back. */
+it('getCupSnapshot: an undone withdrawal is marked on the scorecard that keeps it', async () => {
+  const game = (id: string, extra: object) => ({
+    id, name: id, status: 'scheduled', game_mode: 'singles_matchplay', mode_config: { kind: 'singles_matchplay', team_size: 1, teams_count: 2 },
+    tournament_match_label: id, course_id: 'c1', tee_box_id: 'tb1', created_at: '2026-12-01T10:00:00Z', hole_from: 1, hole_to: 18,
+    source_game_id: null, is_round_card: false, cup_win_points: null, cup_tie_points: null, score_visibility: 'live', scheduled_tee_off_at: null, started_at: null, ...extra,
+  });
+  const row = (game_id: string, user_id: string, team_number: number, withdrawn_at: string | null = null) => ({
+    game_id, user_id, team_number, course_handicap: 0, submitted_at: null, withdrawn_at, users: { name: user_id, nickname: null },
+  });
+  const gone = '2026-12-01T09:00:00Z';
+  supabaseMock = buildSupabaseMock([
+    {
+      data: {
+        id: 't1', name: 'Cup', team_1_name: 'Lag A', team_2_name: 'Lag B', points_to_win: null, status: 'active', winner_team: null, created_by: 'admin',
+        created_at: '2026-12-01T10:00:00Z', started_at: null, finished_at: null, group_id: null, win_points: 1, tie_points: 0.5,
+      },
+    },
+    {
+      data: [
+        game('card-1', { is_round_card: true, status: 'finished', started_at: '2026-12-01T10:00:00Z' }),
+        game('match-1', { source_game_id: 'card-1' }),
+        game('card-2', { is_round_card: true }),
+        game('match-2', { source_game_id: 'card-2' }),
+      ],
+    },
+    { data: [] },
+    {
+      data: [
+        // Kari withdrew too, and stays out.
+        ...['card-1', 'match-1'].flatMap((id) => [row(id, 'ola', 1, gone), row(id, 'kari', 2, gone)]),
+        ...['card-2', 'match-2'].flatMap((id) => [row(id, 'ola', 1), row(id, 'kari', 2, gone)]),
+      ],
+    },
+    { data: [] },
+    { data: [] },
+  ]);
+
+  const { getCupSnapshot } = await import('@/lib/cup/getCupSnapshot');
+  const snap = await getCupSnapshot('t1', 'Ukjent spiller');
+
+  expect(snap!.rounds.map((round) => round.players.map((p) => [p.userId, p.withdrawnAt, p.withdrawalUndone]))).toEqual([
+    [['ola', gone, true], ['kari', gone, undefined]],
+    [['ola', null, undefined], ['kari', gone, undefined]],
+  ]);
+  expect([...snap!.roster.team1, ...snap!.roster.team2].map((p) => [p.userId, p.withdrawn])).toEqual([['ola', false], ['kari', true]]);
+});

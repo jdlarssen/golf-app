@@ -408,6 +408,19 @@ describe('kandidatene til et bytte', () => {
     ]);
   });
 
+  it('trekket er angret, men står på det ferdige rundekortet: gruppa vises, og ikke «Trukket» (#3174)', () => {
+    const played = card('kort-1', 'Gruppe 1', []);
+    const gone = { withdrawnAt: '2026-05-08T10:00:00Z' };
+    played.players.push({ userId: 'ola', ...gone, withdrawalUndone: true } as never, { userId: 'anne', ...gone } as never);
+    const rounds = [played, card('kort-2', 'Gruppe 2', ['ola']), card('kort-3', 'Gruppe 3', ['kari'])];
+    const snap = snapshot('active', [match('a', { sourceGameId: 'kort-3', team1UserIds: ['tapp'] })], [], [], [], rounds);
+    expect(swap(snap, 'a')?.in).toEqual([
+      { userId: 'berit', name: 'Berit' },
+      { userId: 'ola', name: 'Ola Kompis', otherGroup: 2 },
+      { userId: 'anne', name: 'Anne', withdrawn: true },
+    ]);
+  });
+
   it('en som har trukket seg, er merket og står etter de ledige (#3174)', () => {
     const snap = snapshot('active', [match('a', { team1UserIds: ['tapp'] })], ['ola']);
     const people = [{ id: 'ola', displayName: 'Alf' }, { id: 'selma', displayName: 'Selma' }];
