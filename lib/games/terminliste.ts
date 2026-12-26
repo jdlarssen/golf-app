@@ -8,7 +8,7 @@
  * many seats are taken) — this module only shapes it.
  */
 
-import { isSignupClosed } from './signupClosed';
+import { isSignupClosed, type CupLinks } from './signupClosed';
 import { osloParts } from '@/lib/format/teeOff';
 import {
   osloDateKey,
@@ -135,7 +135,7 @@ export type ClubRoundEntry = TerminEntry & {
   mine: 'joined' | 'organizer' | null;
 };
 
-export type ClubRoundGame = TerminGame & {
+export type ClubRoundGame = TerminGame & CupLinks & {
   created_by: string | null;
   signups_closed_at: string | null;
   /** #2482: a passed deadline drops the round as closing by hand does. */
