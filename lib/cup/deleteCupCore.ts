@@ -2,6 +2,8 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
 import { revalidatePath } from '@/lib/i18n/revalidateLocalePath';
+import { expireGameCache } from '@/lib/games/expireGameCache';
+import { archiveNotificationsAbout } from '@/lib/notifications/archive';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { planTournamentGameDeletion } from './tournamentGameDeletion';
 
@@ -55,6 +57,9 @@ export async function deleteCupCore(caller: SupabaseClient<Database>, id: string
       });
       return { ok: false, error: 'delete_failed' };
     }
+    const gone = [...plan.hostIdsToDelete, ...plan.derivedIdsRidingAlong];
+    gone.forEach(expireGameCache);
+    await archiveNotificationsAbout('game_id', gone);
   }
 
   // FK på games.tournament_id er ON DELETE SET NULL — de GJENVÆRENDE matchene
@@ -67,6 +72,7 @@ export async function deleteCupCore(caller: SupabaseClient<Database>, id: string
     return { ok: false, error: 'delete_failed' };
   }
 
+  await archiveNotificationsAbout('tournament_id', [id]);
   return { ok: true, name: cup.name };
 }
 

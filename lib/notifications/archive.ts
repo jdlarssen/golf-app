@@ -144,7 +144,8 @@ export async function archiveStaleNotifications(
 }
 
 /**
- * Arkiver alle varsler som peker på et spill som nettopp ble slettet (#2481).
+ * Arkiver alle varsler som peker på spill eller en cup som nettopp ble slettet
+ * (#2481, #3174).
  *
  * Ellers blir invitasjonen («Bli med»), «lagt til i spillet» og de andre
  * liggende i innboksen til alle spillerne og lenker til en side som ikke
@@ -157,31 +158,30 @@ export async function archiveStaleNotifications(
  * raden skjules fra lista uansett.
  *
  * Admin-klienten (service-role): radene tilhører andre brukere, og ingen
- * policy lar en arrangør oppdatere dem. Kalles bare fra `deleteGame` etter
- * `requireAdminOrCreator` og en vellykket sletting. Nye `game_cancelled`-
- * varsler har ingen `game_id` og treffes ikke.
+ * policy lar en arrangør oppdatere dem. Kalles bare fra `deleteGame` og
+ * `deleteCupCore`, etter tilgangssjekken og en vellykket sletting. Nye
+ * `game_cancelled`-varsler har ingen `game_id` og treffes ikke.
  *
- * Best-effort: kaster aldri. 0 rader er gyldig (ingen hadde varsler om
- * spillet). Returnerer antallet arkiverte rader, eller `null` ved feil.
+ * Best-effort: kaster aldri. 0 rader er gyldig (ingen hadde varsler). Returnerer antallet arkiverte rader, eller `null` ved feil.
  */
-export async function archiveNotificationsForGame(gameId: string): Promise<number | null> {
+export async function archiveNotificationsAbout(key: 'game_id' | 'tournament_id', ids: string[]): Promise<number | null> {
   try {
     const nowIso = new Date().toISOString();
-    const { data, error } = await getAdminClient()
-      .from('notifications')
-      .update({ archived_at: nowIso, read_at: nowIso })
-      .eq('payload->>game_id', gameId)
-      .is('archived_at', null)
-      .select('user_id');
-    if (error) {
-      console.error('[notifications] archive for deleted game failed', { gameId, error });
-      return null;
+    let count = 0;
+    for (const slice of chunkIds(ids)) {
+      const { data, error } = await getAdminClient()
+        .from('notifications')
+        .update({ archived_at: nowIso, read_at: nowIso })
+        .in(`payload->>${key}`, slice)
+        .is('archived_at', null)
+        .select('user_id');
+      if (error) throw error;
+      count += data.length;
     }
-    const rows = (data ?? []) as { user_id: string }[];
-    console.info('[notifications] archived notices for deleted game', { gameId, count: rows.length });
-    return rows.length;
+    console.info('[notifications] archived notices about what was deleted', { key, ids, count });
+    return count;
   } catch (err) {
-    console.error('[notifications] archive for deleted game failed', { gameId, err });
+    console.error('[notifications] archive about what was deleted failed', { key, ids, err });
     return null;
   }
 }
