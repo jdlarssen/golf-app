@@ -6876,6 +6876,7 @@
       "formatGruesome": "Gruesome",
       "formatBestBall": "Best ball",
       "step3ZeroMatchesMsg": "Valgt format krever minst 2 spillere per lag.",
+      "hasRound": "Cupen har allerede en runde med {count, plural, one {# match} other {# matcher}}. Matchene du lager her, kommer i tillegg. Runden endrer du i appen.",
       "emptyStateNoPlan": "Bane, tee og format er ikke satt ennå. Det ordner du i oppsettet først.",
       "emptyStateNoPlanLink": "Åpne oppsettet",
       "emptyStateNoParticipants": "Ingen spillere er meldt på cupen ennå. Legg dem til, så fordeler du dem på lag her.",

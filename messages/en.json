@@ -6876,6 +6876,7 @@
       "formatGruesome": "Gruesome",
       "formatBestBall": "Best ball",
       "step3ZeroMatchesMsg": "The selected format requires at least 2 players per team.",
+      "hasRound": "The cup already has a round with {count, plural, one {# match} other {# matches}}. The matches you create here are added to it. You change the round in the app.",
       "emptyStateNoPlan": "Course, tee and format aren't set yet. Sort that out in Setup first.",
       "emptyStateNoPlanLink": "Open Setup",
       "emptyStateNoParticipants": "No players are signed up for the cup yet. Add them, then split them into teams here.",
