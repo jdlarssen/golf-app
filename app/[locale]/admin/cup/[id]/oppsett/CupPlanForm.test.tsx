@@ -43,7 +43,7 @@ describe('CupPlanForm', () => {
     const { container, rerender } = render(form(INITIAL, 'before'));
     fireEvent.click(screen.getByTestId('cup-plan-strategy-random'));
     fireEvent.submit(container.querySelector('form')!);
-    const message = /En annen arrangør har endret oppsettet/;
+    const message = /Oppsettet er endret etter at du åpnet siden/;
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(vi.mocked(saveCupPlan).mock.lastCall![0].get('seen_updated_at')).toBe('before');
     rerender(form(NEW, 'after'));
@@ -51,6 +51,18 @@ describe('CupPlanForm', () => {
     expect(course()).toBe('c2');
     fireEvent.submit(container.querySelector('form')!);
     expect(vi.mocked(saveCupPlan).mock.lastCall![0].get('seen_updated_at')).toBe('after');
+  });
+
+  it('the other save changed nothing: the fields show what is saved, as the message says', async () => {
+    vi.mocked(saveCupPlan).mockResolvedValue({ error: 'plan_changed' });
+    const { container, rerender } = render(form(INITIAL, 'before'));
+    fireEvent.change(screen.getByTestId('cup-plan-course'), { target: { value: 'c2' } });
+    fireEvent.submit(container.querySelector('form')!);
+    const message = /Her er det nye oppsettet/;
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    rerender(form(INITIAL, 'after'));
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(course()).toBe('c1');
   });
 
   it('the setup is saved, but not the matches: the message stands over the saved setup', async () => {
