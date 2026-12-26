@@ -35,8 +35,9 @@ export type StructuralBlockReason =
  * - `decided_by_withdrawal` (#1814): a cup match the withdrawal rule already
  *   decided (halved / walkover). The organiser registered the withdrawal.
  * - `cup_finished` (#2214): the match belongs to a cup the organiser finished.
+ * - `waits_for_round` (#3174): the match starts with the round it reads.
  */
-export type SilentBlockReason = 'decided_by_withdrawal' | 'cup_finished';
+export type SilentBlockReason = 'decided_by_withdrawal' | 'cup_finished' | 'waits_for_round';
 
 export type StartBlockReason = StructuralBlockReason | SilentBlockReason;
 
@@ -54,6 +55,7 @@ const BLOCK_REASON_KIND: Record<StartBlockReason, 'structural' | 'silent'> = {
   tee_missing_rating: 'structural',
   decided_by_withdrawal: 'silent',
   cup_finished: 'silent',
+  waits_for_round: 'silent',
 };
 
 const reasonsOfKind = (kind: 'structural' | 'silent'): ReadonlySet<string> =>

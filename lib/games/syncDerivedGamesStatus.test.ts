@@ -291,6 +291,16 @@ describe('finishDerivedGames', () => {
     expect(persistScoreDifferentialsMock.mock.calls).toEqual([['d1']]);
   });
 
+  it('a match that never started stays scheduled; one finished alone follows (#3174)', async () => {
+    const supabase = makeSupabase({
+      lookupResult: { data: [derivedRow('d1', { status: 'finished' }), derivedRow('d2', { status: 'scheduled' })], error: null },
+      updateResult: { data: [{ id: 'd1' }], error: null },
+    });
+    await finishDerivedGames(supabase, HOST, '2026-08-06T12:00:00.000Z');
+    expect(supabase.patchedIds.mock.calls).toEqual([[['d1']]]);
+    expect(persistScoreDifferentialsMock.mock.calls).toEqual([['d1']]);
+  });
+
   it('writes nothing when every match was decided by a withdrawal', async () => {
     const supabase = makeSupabase({ lookupResult: { data: [decidedRow('d1')], error: null } });
     expect(await finishDerivedGames(supabase, HOST, '2026-08-06T12:00:00.000Z')).toEqual({ count: 0 });

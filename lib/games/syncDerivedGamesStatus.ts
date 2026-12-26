@@ -2,7 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
 import { allSettledInBatches } from '@/lib/async/allSettledInBatches';
-import { withdrawalOfGameRow } from '@/lib/cup/cupWithdrawalOutcome';
+import { isNotStartedCupMatch } from '@/lib/cup/cupWithdrawalOutcome';
 import { expectAffected } from '@/lib/supabase/affectedRows';
 import { isSilentBlockReason } from '@/lib/notifications/autoStartBlocked';
 import { expireGameCache } from './expireGameCache';
@@ -74,10 +74,10 @@ type DerivedGameRow = {
 
 /**
  * The derived games that follow the host when it finishes and reopens: all but
- * the matches a withdrawal decided before the start. The cup derives their
- * points from «not started» and `withdrawn_at` (#1814), so a match marked
- * finished or active would lose them. A round card starts with such a match on
- * it (#3174).
+ * the matches that never started (#3174). One a withdrawal decided gets its cup
+ * points from «not started» and `withdrawn_at` (#1814) and would lose them, and
+ * one the start left behind has no course handicaps to count with. A match
+ * already finished alone does follow.
  */
 async function findPlayedDerivedGames(
   supabase: SupabaseClient<Database>,
@@ -93,7 +93,7 @@ async function findPlayedDerivedGames(
   if (error) {
     throw new Error(`findPlayedDerivedGames: ${error.message}`);
   }
-  return (data ?? []).filter((game) => withdrawalOfGameRow(game, game.game_players) === null);
+  return (data ?? []).filter((game) => !isNotStartedCupMatch(game.status));
 }
 
 /**

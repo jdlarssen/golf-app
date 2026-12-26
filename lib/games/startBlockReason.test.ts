@@ -172,6 +172,12 @@ describe('startBlockReason — the start order', () => {
       'player_outside_matches',
     ],
     [
+      'a reason to fix beats waits_for_round (#3174)',
+      input({ roster: [row('u1'), row('u2')], pendingUserIds: ['u2'], waitsForRound: true }),
+      'pending_players',
+    ],
+    ['nothing to fix: waits_for_round', input({ waitsForRound: true }), 'waits_for_round'],
+    [
       'decided_by_withdrawal beats player_outside_matches',
       singlesCup({
         roster: [
