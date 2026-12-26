@@ -975,6 +975,22 @@ describe('drainQueue — a stroke refused because a teammate has delivered (#317
     expect(fake.syncQueue.get(ID)).toMatchObject({ abandonedAt: expect.any(String) });
   });
 
+  // The card is opened again, and the hole is typed once more.
+  it.each([
+    ['a new stroke that is saved', { data: [{ was_applied: true, updated_at: '2026-12-25T10:01:00+00:00' }], error: null }, 0],
+    ['a new stroke that is refused', { data: [LOCKED], error: null }, 1],
+  ])('%s decides if the old notice stays', async (_label, reply, notices) => {
+    await drain(LOCKED, () => ({ data: true, error: null }));
+    expect(fake.conflicts.size).toBe(1);
+
+    seedScore(6, LOCKED.client_updated_at.replace('.001+00:00', '.000Z'));
+    rpcMock.mockImplementation(async (name) => (name === 'team_has_delivered' ? { data: true, error: null } : reply));
+    const { drainQueue } = await import('./syncWorker');
+    await drainQueue();
+    expect(fake.syncQueue.size).toBe(0);
+    expect(fake.conflicts.size).toBe(notices);
+  });
+
   it('a stroke on the teammate\'s row asks about that row', async () => {
     await drain(LOCKED, () => ({ data: true, error: null }), 'mate');
 
