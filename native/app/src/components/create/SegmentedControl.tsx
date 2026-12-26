@@ -5,6 +5,7 @@
 // valgte i 16 pt og det andre i 14, så «Senere» og «Annen dag» ble større.
 import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
+import { useStackedText } from '../../lib/useStackedText';
 import { FONTS, TAP, interLine, useTheme } from '../../theme';
 
 export interface SegmentOption<T extends string> {
@@ -30,8 +31,10 @@ export function SegmentedControl<T extends string>({
   role?: 'button' | 'radio';
 }) {
   const { colors } = useTheme();
+  // #3198: tre på rad deler ordene midt i («Fø-rst-e») når teksten er stor.
+  const stacked = useStackedText();
   return (
-    <View style={styles.row} testID={testID} accessibilityRole={role === 'radio' ? 'radiogroup' : undefined}>
+    <View style={stacked ? styles.column : styles.row} testID={testID} accessibilityRole={role === 'radio' ? 'radiogroup' : undefined}>
       {options.map((option) => {
         const active = option.value === value;
         const disabled = option.disabled === true;
@@ -47,6 +50,7 @@ export function SegmentedControl<T extends string>({
             onPress={() => onChange(option.value)}
             style={[
               styles.segment,
+              stacked ? styles.stacked : styles.side,
               disabled && styles.disabled,
               active
                 ? { backgroundColor: colors.chosenFill, borderColor: colors.primary }
@@ -70,8 +74,10 @@ export function SegmentedControl<T extends string>({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8 },
+  column: { gap: 8 },
+  side: { flex: 1 },
+  stacked: { paddingVertical: 8 },
   segment: {
-    flex: 1,
     minHeight: TAP,
     borderRadius: 999,
     borderWidth: 1,
