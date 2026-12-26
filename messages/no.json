@@ -3347,7 +3347,7 @@
       "sending": "Sender…",
       "savedAt": "Lagret · {time}",
       "savedRecently": "Lagret nylig",
-      "waitingForNetwork": "Lagret på telefonen · sendes når nettet er tilbake"
+      "waitingForNetwork": "Åpne runden igjen når du har nett, så sendes slagene."
     },
     "distance": {
       "line": "~{m} m til green",

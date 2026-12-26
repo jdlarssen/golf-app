@@ -291,6 +291,28 @@ describe('sw.js — offline documents', () => {
     expect(html).toContain('data-testid="offline-retry"');
     expect(html).toContain('data-testid="offline-fallback"');
   });
+
+  // The page itself can send nothing: the round's page does, once it is loaded.
+  it.each([
+    ['offline.html', 'Åpne runden igjen når du har nett, så sendes slagene.'],
+    ['offline-en.html', "Open the round again when you're back online, and the strokes will be sent."],
+  ])('public/%s loads the round again when the network is back, and says how to do it later', (file, text) => {
+    const html = readFileSync(path.resolve(__dirname, '../../public', file), 'utf8');
+    expect(html).toContain(text);
+
+    const script = /<script>([\s\S]*?)<\/script>/.exec(html)![1]!;
+    const page = new EventTarget();
+    const reload = vi.fn();
+    new Function('window', 'document', 'history', 'location', script)(
+      page,
+      { getElementById: () => ({ hidden: true, addEventListener() {} }) },
+      { length: 1 },
+      { reload },
+    );
+    expect(reload).not.toHaveBeenCalled();
+    page.dispatchEvent(new Event('online'));
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
 });
 
 // Audit 2026-11-20: sw.js is the same file on every deploy, so the worker never

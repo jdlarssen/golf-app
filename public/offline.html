@@ -37,7 +37,7 @@ button[hidden]{display:none}
 </head>
 <body data-testid="offline-fallback">
 <h1>Du er uten nett</h1>
-<p>Slagene du har tastet ligger på telefonen. De sendes så snart nettet er tilbake.</p>
+<p>Slagene du har tastet ligger på telefonen. Åpne runden igjen når du har nett, så sendes slagene.</p>
 <div class="actions">
   <!-- href="" = this document's own URL. The SW serves the page on the failing
        route, so this is a plain, JS-free retry of exactly that navigation. -->
@@ -52,6 +52,8 @@ button[hidden]{display:none}
     b.hidden = false;
     b.addEventListener('click', function () { history.back(); });
   }
+  // Then the round's page is loaded, and it sends the strokes.
+  window.addEventListener('online', function () { location.reload(); });
 </script>
 </body>
 </html>
