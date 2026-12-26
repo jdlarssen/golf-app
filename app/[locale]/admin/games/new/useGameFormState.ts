@@ -294,6 +294,8 @@ type UseGameFormStateInput = {
   // (GameForm's edit-scheduled). The guest stop is a publish rule, so it
   // never greys out «Lagre endringer» there. Left out = the form publishes.
   publishes?: boolean;
+  /** #3174: matches read this round, so its players are not changed or judged here. */
+  playersLocked?: boolean;
 };
 
 /** #2439: stabil standard for `clubIds`. */
@@ -359,6 +361,7 @@ export function useGameFormState({
   initialExpectedPlayerCount,
   initialInviteEmails,
   publishes = true,
+  playersLocked = false,
 }: UseGameFormStateInput) {
   const tMissing = useTranslations('wizard.form.missing');
 
@@ -2228,14 +2231,14 @@ export function useGameFormState({
     clubChoiceValid &&
     courseId !== '' &&
     teeBoxId !== '' &&
-    (playersStepOptional || playersValidForMode) &&
+    (playersLocked || playersStepOptional || playersValidForMode) &&
     teamHandicapPctValid &&
     (isRoundRobin
       ? roundRobinAllowancePctValid
       : !hcpAllowanceInPlay(gameMode, shambleScoring) || allowanceValid) &&
     !teeOffMissing &&
     !teeOffInPast &&
-    playersWithUnratedCategory.length === 0 &&
+    (playersLocked || playersWithUnratedCategory.length === 0) &&
     guestOnly !== 'block';
 
   // Human-readable list of what's still missing for a publish. Mode-aware:
@@ -2264,14 +2267,14 @@ export function useGameFormState({
   // `!teeOffInPast`, and BasicsSection shows the inline error at the field (#928).
   // #721: backstop — kategori uten tee-rating bør aldri nå hit takket være
   // klem-ved-tee-bytte, men pre-eksisterende edit-data kan ha ugyldig tilstand.
-  if (playersWithUnratedCategory.length > 0)
+  if (!playersLocked && playersWithUnratedCategory.length > 0)
     pushMissing('players', tMissing('categoryMissingRating'));
   // Når selv-påmelding er på, eller i en klubb-turnering med individuell
   // påmelding (#2433), er spillerlisten valgfri ved publish; vi
   // hopper over per-modus completeness-meldingene helt. Lag-handicap- og
   // hcp_allowance-sjekkene etter kjeden gjelder fortsatt fordi de er
   // konfig-verdier, ikke spiller-liste-valideringer (#2566).
-  if (!playersStepOptional) {
+  if (!playersLocked && !playersStepOptional) {
     // #3097: the format's player items come from `stepFourPlayers` (one home
     // with the app). Round Robin's own percent stays here.
     if (stepFour.missing) {
