@@ -114,6 +114,7 @@ const START_REASON_MAP = {
   // #2207: a fixed sentence without a list — its own test below.
   pending_players: null,
   incomplete_sides: 'incomplete_sides',
+  player_outside_matches: 'player_outside_matches',
   decided_by_withdrawal: 'decided_by_withdrawal',
   // #2214: a match in a finished cup never starts.
   cup_finished: 'cup_finished',

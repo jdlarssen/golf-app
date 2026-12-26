@@ -28,6 +28,7 @@ import { ownerChanges, teamWithStrokes } from '@/lib/games/strokeOwnerMove';
 import { recountGroup, revertRows, type RevertRow } from '@/lib/games/flightMoveGuard';
 import { offeredFlightNumbers } from '@/lib/games/startlist';
 import { canToggleSignups } from '@/lib/games/signupInbox';
+import { inBundle, type BundleLinks } from '@/lib/games/roundBundle';
 import {
   FLIGHT_PLAYER_SELECT,
   FLIGHT_TEAM_SELECT,
@@ -400,6 +401,9 @@ async function fetchTeamPlayers(
  * Delt av begge lag-actionene så UI-gaten (`modeRequiresTeamNumber` i
  * page.tsx) og skrive-gaten ikke kan divergere. Wolf og Round Robin bruker
  * `team_number` som rotasjons-slot — de må aldri skrives av disse actionene.
+ *
+ * #3174: a player's side and flight on a round that matches read belong to the
+ * matches too, so they are not set on one of the games.
  */
 async function loadTeamGame(
   admin: ReturnType<typeof getAdminClient>,
@@ -407,16 +411,23 @@ async function loadTeamGame(
   detailPath: string,
   locale: Awaited<ReturnType<typeof getLocale>>,
 ): Promise<{ mode: GameMode; status: string; teamSize: number; shambleCount?: number }> {
-  const game = await readActionGame<FlightGameRow>(
+  const game = await readActionGame<FlightGameRow & BundleLinks & { tournament_id: string | null }>(
     admin,
     gameId,
-    'id, status, game_mode, mode_config',
+    'id, status, game_mode, mode_config, tournament_id, is_round_card, source_game_id',
     'loadTeamGame',
     detailPath,
     locale,
   );
   if (game.status !== 'scheduled' && game.status !== 'active') {
     redirect({ href: `${detailPath}?error=not_active`, locale });
+  }
+  const bundled = await inBundle(admin, gameId, game).catch((err: unknown) => {
+    console.error('[loadTeamGame] bundle read failed', err);
+    return null;
+  });
+  if (bundled !== false) {
+    redirect({ href: `${detailPath}?error=${bundled ? 'cup_roster_locked' : 'db_game'}`, locale });
   }
   const teamSize = expectedTeamSize(game.mode_config);
   if (!modeRequiresTeamNumber(game.game_mode, teamSize)) {

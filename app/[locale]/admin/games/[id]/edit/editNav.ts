@@ -55,6 +55,7 @@ export async function buildEditNav({
   }));
   return {
     ...hrefs,
+    playersHref: `/games/${gameId}/spillere`,
     playersLocked,
     flightCount: new Set(
       activePlayers(roster).flatMap((p) => (p.flight_number == null ? [] : [p.flight_number])),
