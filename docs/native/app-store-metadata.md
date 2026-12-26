@@ -39,8 +39,9 @@ Etiketten følger Apples egne definisjoner på
   advertising measurement purposes», eller å dele dem med en datamegler. Det gjør vi
   ikke.
 
-Alt appen samler, unntatt Kavalkade-tellingen, er for at appen skal virke (App
-Functionality). Kavalkade-tellingen har formålet Analytics (raden Product Interaction).
+Alt appen samler, unntatt Kavalkade-tellingen og svarene på spørreskjemaet om en liga, er
+for at appen skal virke (App Functionality). Kavalkade-tellingen har formålet Analytics
+(raden Product Interaction). Svarene har begge formålene (raden Other User Content).
 Alt er koblet til kontoen, og ingenting brukes til sporing. Lest på nytt 2026-11-27
 mot bygg 1.2.0 (15), `1fc9a089d`.
 
@@ -56,12 +57,12 @@ Så hakes disse av, én rad per datatype:
 | Contact Info | **Phone Number** | Vipps-nummeret arrangøren legger inn som betalingsmåte for startkontingenten (`native/app/src/components/create/FeeAndPrizes.tsx`, feltet `create-payment-link`; `wizardPayload.ts`, `payment_link`). Feltet er fritekst, og et telefonnummer er bruken det er laget for. Arrangøren velger selv om kontingent og nummer settes (valgfritt). Spillerne i runden ser nummeret på kontingentkortet (`PaymentCard.tsx`). I en runde som er åpen for påmelding ser alle som har påmeldingslenka det også, uten innlogging (`app/[locale]/signup/[shortId]/page.tsx`, nettsiden). | App Functionality | **Yes** | **No** |
 | Purchases | **Purchase History** | At arrangøren har krysset av for at en spiller har betalt startkontingenten (`game_players.paid_at`; `native/app/src/data/payments.ts`, `PaymentStatus.tsx`). Betalingen skjer utenfor appen, og appen ser den aldri; avkrysningen er arrangørens liste. Vi oppgir den likevel, fordi en etikett som rapporterer for lite er en avvisningsgrunn. Se tolkningen under. | App Functionality | **Yes** | **No** |
 | Contacts | **Contacts** | Vennelista, e-postadressene spilleren taster for å legge til eller invitere en venn (`native/app/src/data/friends.ts`, `addFriendByEmail` og `inviteFriend`), og adressene arrangøren inviterer inn i en runde (`OrganiserSection.tsx`, `inviteToGame`). Apple regner en «social graph» som kontakter. Appen leser aldri kontaktene på telefonen. | App Functionality | **Yes** | **No** |
-| Location | **Coarse Location** | Fra første appbygg etter #2464 del 3: telefonens omtrentlige posisjon, én gang per bane, når spilleren trykker «Ja, bruk posisjonen» på kortet «Står du på <bane>?» i en runde (`native/app/src/components/round/CoursePositionAsk.tsx` → `app/api/courses/[id]/position-report`). Serveren lagrer den avrundet til 3 desimaler i `course_position_reports` med konto-id-en og bruker den til å bekrefte banens sted, så været stemmer. Andre spillere ser den ikke. iPhone gir bare omtrentlig posisjon (`NSLocationDefaultAccuracyReduced`). | App Functionality | **Yes** | **No** |
+| Location | **Coarse Location** | Fra første appbygg etter #2464 del 3: telefonens omtrentlige posisjon, én gang per bane, når spilleren trykker «Ja, bruk posisjonen» på kortet «Står du på <bane>?» i en runde (`native/app/src/components/round/CoursePositionAsk.tsx` → `app/api/courses/[id]/position-report`). Serveren lagrer den avrundet til 2 desimaler (rundt 1 km) i `course_position_reports` med konto-id-en og bruker den til å bekrefte banens sted, så været stemmer. Andre spillere ser den ikke. iPhone gir bare omtrentlig posisjon (`NSLocationDefaultAccuracyReduced`). | App Functionality | **Yes** | **No** |
 | Identifiers | **User ID** | Konto-id-en radene i databasen henger på (Supabase Auth). | App Functionality | **Yes** | **No** |
 | Identifiers | **Device ID** | Varsel-tokenet fra Apple, som `turnOnPush` lagrer i `apns_tokens` sammen med konto-id-en og iOS-versjonen («Tørny-appen iOS …», `userAgent()`), bare når spilleren slår på varsler (`native/app/src/data/pushDevice.ts:110-137`). Se tolkningen under. | App Functionality | **Yes** | **No** |
 | User Content | **Gameplay Content** | Slagene, resultatene og handicapet poengregningen bygger på, og hvem som spiller i hvilken runde (`lib/scoring/`, `CompleteProfile.tsx`, feltet `complete-profile-hcp`). Apple: «Such as saved games, multiplayer matching or gameplay logic, or user-generated content in-game». | App Functionality | **Yes** | **No** |
-| User Content | **Other User Content** | Navnet arrangøren gir runden (`native/app/src/components/create/SetupStep.tsx`, feltet `create-name`), og grunnen en makker eller arrangøren skriver når et scorekort sendes tilbake (`Approve.tsx`), som spilleren ser på spillsiden (`GameHome.tsx:268`). Fra bygg 15 også premie- og sponsorteksten på premiebordet (`FeeAndPrizes.tsx`, `PrizeTable.tsx`), lagnavnet kapteinen skriver når laget meldes på (`TeamSignupForm.tsx`) eller en cup settes opp (`CreateCup.tsx`), den valgfrie hilsenen til arrangøren i en påmelding (`RoundInvite.tsx`), og reaksjonene på tavla (`RowReactions.tsx`, en fast palett med seks emojier). Fra første bygg etter #3044 også svarene på spørreskjemaet om en liga (`LeagueSurvey.tsx`), med fire valgfrie tekstfelt. Apple: «Any other user-generated content». | App Functionality | **Yes** | **No** |
-| Usage Data | **Product Interaction** | At spilleren delte et kort fra Kavalkaden, hvilket kort og hvilket år, og når (`ShareKavalkadeCardButton.tsx` → `logKavalkadeShare` → tabellen `kavalkade_shares`). Vi bruker det bare til å telle hvor mange spillere som har delt (`lib/kavalkade/countKavalkadeSharers.ts`). Apple: «other information about how the user interacts with the app». | Analytics | **Yes** | **No** |
+| User Content | **Other User Content** | Navnet arrangøren gir runden (`native/app/src/components/create/SetupStep.tsx`, feltet `create-name`), og grunnen en makker eller arrangøren skriver når et scorekort sendes tilbake (`Approve.tsx`), som spilleren ser på spillsiden (`GameHome.tsx:268`). Fra bygg 15 også premie- og sponsorteksten på premiebordet (`FeeAndPrizes.tsx`, `PrizeTable.tsx`), lagnavnet kapteinen skriver når laget meldes på (`TeamSignupForm.tsx`) eller en cup settes opp (`CreateCup.tsx`) og den valgfrie hilsenen til arrangøren i en påmelding (`RoundInvite.tsx`). Fra første bygg etter #3044 også svarene på spørreskjemaet om en liga (`LeagueSurvey.tsx`), med fire valgfrie tekstfelt. Apple: «Any other user-generated content». | App Functionality, Analytics | **Yes** | **No** |
+| Usage Data | **Product Interaction** | At spilleren delte et kort fra Kavalkaden, hvilket kort og hvilket år, og når (`ShareKavalkadeCardButton.tsx` → `logKavalkadeShare` → tabellen `kavalkade_shares`). Vi bruker det bare til å telle hvor mange spillere som har delt (`lib/kavalkade/countKavalkadeSharers.ts`). Fra første bygg etter #3044 også når et spørreskjema om en liga først var åpent hos spilleren, så det ikke åpner seg to ganger. Apple: «other information about how the user interacts with the app». | Analytics, App Functionality | **Yes** | **No** |
 | Other Data | **Other Data Types** | Kjønn (herre eller dame) og spillerklasse (junior, voksen eller senior) fra «Rediger profil» (`EditProfile.tsx`, `GENDER_OPTIONS` og `LEVEL_OPTIONS`). De velger tee for spilleren (`lib/games/joinTeeGenders.ts`). Se tolkningen under. | App Functionality | **Yes** | **No** |
 
 **Varsel-tokenet er en tolkning.** Apple har ingen regel som nevner varsel-tokens ved
@@ -100,8 +101,9 @@ Dette hakes **ikke** av, og her er grunnen:
   aldri nøyaktig, og aldri i bakgrunnen. «Vis på kart» på startbilletten åpner Kart med
   banens navn (`TicketStub.tsx`, `mapSearchUrl`), ikke med telefonens posisjon.
 - **Resten av Usage Data, og Diagnostics.** Appen har ingen analyse- eller krasj-SDK.
-  `expo-network` sier bare om telefonen har nett, og sender ingenting. Det eneste vi
-  teller, er delte Kavalkade-kort (raden Product Interaction).
+  `expo-network` sier bare om telefonen har nett, og sender ingenting. Vi teller delte
+  Kavalkade-kort, og vi lagrer når et spørreskjema om en liga først ble åpnet (raden Product
+  Interaction).
 - **Kalenderen.** «Legg til i kalender» åpner iOS sitt eget ark for ny hendelse
   (`native/app/src/lib/addToCalendar.ts`). Hendelsen blir på telefonen, og vi får
   ingenting tilbake, så den er ikke samlet inn.
@@ -129,8 +131,8 @@ Siste spørsmål, «Do you use this data to track you or your device across apps
 websites owned by other companies?», er **No** for alle radene.
 
 Etterpå skal oppsummeringen på siden vise **Data Linked to You** med Contact Info,
-Purchases, Contacts, Identifiers, Usage Data, User Content og Other Data, og **Data Not
-Used to Track You**.
+Purchases, Contacts, Location, Identifiers, Usage Data, User Content og Other Data, og
+**Data Not Used to Track You**.
 
 **Grunnen når et kort sendes tilbake** står under Other User Content hos Apple, men
 under «Other in-app messages» hos Google. Apples meldingstype er «Emails or Text
@@ -143,9 +145,8 @@ behavior, including to understand the effectiveness of existing product features
 Vi teller delinger for å vite om Kavalkaden blir brukt, og personvernerklæringen sier
 det (`legal.privacy.analyticsBody`).
 
-**Endring fra #1284-utkastet:** posisjon er tatt ut. Utkastet hadde et forbehold om
-green-pins (#1210); den funksjonen bor på nettsiden, og native-appen leser ikke
-posisjon i det hele tatt. **Name** er lagt til i Contact Info: profilen krever navn,
+**Endring fra #1284-utkastet:** posisjon var tatt ut til #2464 del 3, og står nå som
+Coarse Location. **Name** er lagt til i Contact Info: profilen krever navn,
 og en etikett som underrapporterer er en avvisningsgrunn.
 
 **Endring i #2561:** **Contacts** er lagt til (vennene kom i appen med #2256), og
@@ -157,12 +158,12 @@ appen også ved forrige innsending, men sto ikke på etiketten.
 
 **Endring i #2561 G2 (27.11):** **Phone Number** (Vipps-nummeret) og **Purchase
 History** (at arrangøren har krysset av for betalt) er lagt til, og **Other User
-Content** er utvidet med premie- og sponsortekst, lagnavn, hilsenen i en påmelding og
-reaksjonene på tavla. Kildene står i tabellen. Face ID-låsen og bildet som lagres i
+Content** er utvidet med premie- og sponsortekst, lagnavn og hilsenen i en påmelding.
+Reaksjonene på tavla sto her til de ble tatt ut av appen 18.12 (`f4367f077`). Kildene står i tabellen. Face ID-låsen og bildet som lagres i
 Bilder gir ingen rader: se «Dette hakes **ikke** av».
 
 **Endring i #3044:** svarene på spørreskjemaet om en liga er ført under **Other User
-Content**. Typen var alt oppgitt, så etiketten i App Store Connect endres ikke. Svarene
+Content**. Typen var alt oppgitt, så datatypen er den samme, men formålet Analytics legges til. Svarene
 lagres uten navn. At spilleren har svart, lagres på kontoen, så raden blir stående som
 «Linked to You».
 
@@ -185,7 +186,9 @@ Skjemaet ble revidert i 2025: aldersgrensene er nå 4+, 9+, 13+, 16+ og 18+, og 
 apper måtte svare på de nye spørsmålene innen 31. januar 2026
 (<https://developer.apple.com/news/?id=ks775ehf>). Spørsmålene om sosiale medier kom
 9. juli 2026 og kreves for nye apper og oppdateringer fra september 2026
-(<https://developer.apple.com/news/?id=tlur8uvi>). Definisjonene og hvilken
+(<https://developer.apple.com/news/?id=tlur8uvi>). «Shared Location» og «Dating and
+Relationships» kom 16. november 2026. De må besvares når en oppdatering sendes inn, og
+senest 12. januar 2027 (<https://developer.apple.com/news/?id=yxkh08us>). Definisjonene og hvilken
 aldersgrense hvert svar gir, står på
 <https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions>
 (lest 2026-10-18, og definisjonene for brukerinnhold, sosiale medier, meldinger, konkurranser og pengespill lest på nytt 2026-11-27; siden viser ingen «sist oppdatert»-dato, og ordlyden er lest to ganger 27.11, av byggeren og av evaluatoren i #2561 G2).
@@ -206,14 +209,16 @@ Velg det som betyr «ingen».
 | In-App Controls: Parental Controls | Ikke valgt | Appen har ingen foreldrekontroll. |
 | In-App Controls: Age Assurance | Ikke valgt | Appen sjekker ikke alder. |
 | Capabilities: Unrestricted Web Access | Ikke valgt | Appen har ingen nettleser. Lenker til tornygolf.no åpnes i Safari, utenfor appen (`native/app/src/lib/webLink.ts`, `Linking.openURL`). Verken `react-native-webview` eller `expo-web-browser` er avhengigheter. |
-| Capabilities: User-Generated Content | **Valgt** | Apples definisjon: «Includes the broad distribution of content created by users as a component of the app's intended user experience». Fra bygg 15 viser terminlista «Finn turneringer» og den delte påmeldingslenka rundenavnet og klubbnavnet arrangøren skriver til alle innloggede spillere, også folk utenfor vennelista (`TerminRow.tsx`, `RoundInvite.tsx`; arrangørens navn vises ikke). Premiebordet ser spillerne i runden, og i en runde som er åpen for påmelding også alle som har påmeldingslenka, uten innlogging (nettsiden, `signup/[shortId]/page.tsx`). Lagnavn og reaksjonene ser bare spillerne i runden. Apple oppgir at svaret gir 4+, så det flytter ikke aldersgrensen. Regel 1.2 (#3019): et ordfilter stopper stygge ord i navn, rundenavn, premier, baner, cuper og lag; spillerne godtar vilkårene én gang («Før første utslag»); «Rapporter eller blokker» står på vennesiden, startbilletten og påmeldingen; «Kontakt oss» står under «Personvern og konto». Notatet til revieweren sier hvor (`app-store-review-konto.md`, «USER CONTENT»). |
-| Capabilities: Social Media | Ikke valgt | Spørsmålene om sosiale medier er påkrevd fra september 2026. Apples definisjon er «Redistribution, amplification, or interaction with user-generated content through a social feed or similar discovery method that visibly spreads content to many users» (lest 2026-11-27). Terminlista er en liste over arrangementer med dato, bane og ledige plasser. Den sprer ikke innhold fra brukerne, og ingen strøm gir visninger, likes, kommentarer eller deling videre. Reaksjonene på tavla er en fast palett på seks emojier, bare for spillerne i runden. Vennelista viser bare egne venner (`native/app/src/data/friends.ts`). |
+| Capabilities: User-Generated Content | **Valgt** | Apples definisjon: «Includes the broad distribution of content created by users as a component of the app's intended user experience». Fra bygg 15 viser terminlista «Finn turneringer» og den delte påmeldingslenka rundenavnet og klubbnavnet arrangøren skriver til alle innloggede spillere, også folk utenfor vennelista (`TerminRow.tsx`, `RoundInvite.tsx`; arrangørens navn vises ikke). Premiebordet ser spillerne i runden, og i en runde som er åpen for påmelding også alle som har påmeldingslenka, uten innlogging (nettsiden, `signup/[shortId]/page.tsx`). Lagnavn ser bare spillerne i runden. Apple oppgir at svaret gir 4+, så det flytter ikke aldersgrensen. Regel 1.2 (#3019): et ordfilter stopper stygge ord i navn, rundenavn, premier, baner, cuper og lag; spillerne godtar vilkårene én gang («Før første utslag»); «Rapporter eller blokker» står på vennesiden og startbilletten, og «Rapporter runden» på påmeldingen; «Kontakt oss» står under «Personvern og konto». Notatet til revieweren sier hvor (`app-store-review-konto.md`, «USER CONTENT»). |
+| Capabilities: Social Media | Ikke valgt | Spørsmålene om sosiale medier er påkrevd fra september 2026. Apples definisjon er «Redistribution, amplification, or interaction with user-generated content through a social feed or similar discovery method that visibly spreads content to many users» (lest 2026-11-27). Terminlista er en liste over arrangementer med dato, bane og ledige plasser. Den sprer ikke innhold fra brukerne, og ingen strøm gir visninger, likes, kommentarer eller deling videre. Vennelista viser bare egne venner (`native/app/src/data/friends.ts`). |
 | Capabilities: Social Media Disabled for Users Under 13 | Ikke valgt | Gjelder bare apper med sosiale medier. |
 | Capabilities: Messaging and Chat | **Valgt** | Apples definisjon: «Users can directly communicate with one another through features within the app». En makker eller arrangøren kan sende et scorekort tilbake med en grunn i fritekst, og spilleren leser den på spillsiden (`Approve.tsx`, `GameHome.tsx:268`). Det er en kort melding fra én spiller til en annen. Den valgfrie hilsenen til arrangøren i en påmelding (`RoundInvite.tsx`, høyst 200 tegn) er en melding til én person. Valgt gir 4+. |
+| Capabilities: Shared Location | Ikke valgt | Nytt spørsmål fra 16. november 2026. Apples definisjon: «Sharing of real-world location with another person or group» (lest 2026-12-26). Ingen spiller ser posisjonen til en annen. Den omtrentlige posisjonen går bare til oss (raden Coarse Location) og brukes til å bekrefte hvor banen ligger. |
 | Capabilities: Advertising | Ikke valgt | Appen har ingen reklame. |
 | Mature Themes: Profanity or Crude Humor | None | Ingen. |
 | Mature Themes: Horror/Fear Themes | None | Ingen. |
 | Mature Themes: Alcohol, Tobacco, or Drug Use or References | None | Appen nevner det ikke (`native/app/src` har null treff på «baren» og «alkohol»). Beskrivelsen sa før «i baren etterpå»; nå står det «i klubbhuset», så butikkteksten heller ikke nevner alkohol. |
+| Mature Themes: Dating and Relationships | None / No | Nytt spørsmål fra 16. november 2026. Apples definisjon: «Features that enable dating or relationship connections between real people and/or a virtual companion that engages a user in sexual or romantic content» (lest 2026-12-26). Vennelista er for golfkompiser, og appen har ingen matching. Et ja gir 18+. |
 | Medical or Wellness: Medical or Treatment Information | None / No | Ingen. |
 | Medical or Wellness: Health or Wellness Topics | None / No | Appen gir ingen råd om trening eller helse. Handicapet er et golfmål. |
 | Sexuality or Nudity (alle) | None | Ingen. |
@@ -326,11 +331,13 @@ dokumentasjon og er ikke sjekket i konsollen; sjekk den før du limer.
   (`APP_SUPPORTED_MODES` i `native/app/src/lib/appFormats.ts` på `1fc9a089d`; filas egen
   kommentar sier «15 etter #2753»). Det er tallet vi lover, og beskrivelsen lister dem
   ved navn. Kontrakten fra 12.11 skrev 14, men Nassau (#2755) kom 13.11. VERIFICATION GAP:
-  hvilke av dem veiviseren faktisk viser, avgjøres også av `formats.is_active` og
-  `format_intent_mapping` i databasen, og det er ikke lest.
+  hvilke av dem veiviseren faktisk viser, avgjøres også av `format_intent_mapping` i
+  databasen, og det er ikke lest. Alle 15 er slått på i prod (`formats.is_active`, lest av
+  orkestratoren 26.12.2026).
 - **Varsler som noe appen gjør av seg selv.** Beskrivelsen sier «slå på varsler hvis du
-  vil», fordi appen bare spør når spilleren slår dem på under «Varsler og tema»
-  (`NotificationsAndTheme.tsx` → `turnOnPush`). «Resultatet er klart»-mailen kommer fra
+  vil», fordi telefonen bare spør etter et trykk: på «Slå på varsler» på kortet på Hjem
+  (`PushPromptCard.tsx`) eller på bryteren under «Varsler og tema» (`NotificationsAndTheme.tsx`).
+  Begge går gjennom `turnOnPush`. «Resultatet er klart»-mailen kommer fra
   serveren, ikke fra appen, og er derfor ikke et app-løfte. Android har varsler fra
   bygg 15 (#2758), så teksten gjelder begge plattformene.
 - **Pengeoppgjør.** Skins og Wolf spilles ofte om penger, men appen viser ikke
@@ -379,20 +386,26 @@ dokumentasjon og er ikke sjekket i konsollen; sjekk den før du limer.
 ## Nytt i denne versjonen («What's New in This Version», maks 4000 tegn)
 
 Kreves for en oppdatering, og 1.1.0 (3) er alt godkjent. Alt i lista er kommet i appen
-etter 1.1.0 (3), som ble bygget 2026-09-06 (taggen `native-ios/v1.1.0-3`), og er med i
-bygg 1.2.0 (15), `1fc9a089d`.
+etter 1.1.0 (3), som ble bygget 2026-09-06 (taggen `native-ios/v1.1.0-3`). Punktene om cup
+med gjester og lenke, fem steg og bunnmeny, været, slagene til gruppa, påminnelsen, og
+rapportering kom etter bygg 1.2.0 (15), `1fc9a089d`. De krever første bygg etter 24.12.2026.
 
 ```text
 Nytt i denne versjonen:
 - Terminlista: se turneringene denne helga og i klubben din, meld deg på, be om plass når runden er full, og meld på laget ditt.
 - Du kan sette opp flere formater selv: Slagspill, Patsome, Texas scramble, Florida scramble, Ambrose, Shamble og Nassau.
 - Klubbturneringer: lag dem og meld deg på i appen.
-- Cup: sett opp en lagkamp mot kompisene og spill den ferdig i appen.
+- Cup: sett opp en lagkamp mot kompisene, bygg runden hull for hull, ta med gjester og la en gruppe føre slag med en lenke, uten konto.
+- Nytt oppsett av runden i fem steg, og en meny nederst på skjermen.
+- Se været ved tee-off når du setter opp runden.
+- Se hvor mange slag alle i gruppa får når runden er i gang, og åpne scorekortet til alle når den er ferdig.
+- Minn gjengen på runden kvelden før.
 - Startkontingent med Vipps-nummer eller betalingslenke, og et premiebord. Arrangøren ser hvem som har betalt og kan minne resten på det.
 - Ligaen: følg sesongtabellen, meld deg på og start runden rett fra appen.
-- Reaksjoner på tavla, og et resultatkort du kan dele.
+- Et resultatkort du kan dele.
+- Rapporter eller blokker en spiller, og ta kontakt med oss fra appen.
 - Innboksen samler det som venter på deg.
-- Varsler når du blir invitert, når et scorekort venter på deg og når resultatet er klart. Du velger selv hva du får.
+- Varsler når du blir invitert, når et scorekort venter på deg og når resultatet er klart. Varsler om scorekort, venner og påmeldinger kan du slå av.
 - Lås appen med Face ID.
 - Venner: legg til venner og se hvor mange runder dere har spilt sammen.
 - Legg runden inn i kalenderen med ett trykk, og del lenka så andre kan følge tavla live.
@@ -402,15 +415,20 @@ Nytt i denne versjonen:
 
 Lista nevner ikke Android: Apples regel 2.3.10 sier at metadata ikke skal nevne andre mobilplattformer. Punktet om varsler gjelder derfor bare «varsler». Android-varslene (#2758) står i Play-teksten og i personvernerklæringen.
 
-Kildene (fil og dato, alle på `1fc9a089d`):
+Kildene (fil og dato på `1fc9a089d`, og commit for det som kom senere):
 
 - Terminlista (`Terminliste.tsx`, 2026-11-12), åpen runde (`RoundInvite.tsx`, 2026-11-02) og «be om plass» (`564f37ed8`, 2026-11-12); lagpåmeldingen (#2840): `TeamSignupForm.tsx` (2026-11-12).
 - Formatene: `appFormats.ts` (slagspill og Patsome 2026-11-12, scramble-familien og shamble 2026-11-12, Nassau 2026-11-13).
 - Klubbturneringer: `CreateGame.tsx` (typen «klubb») og `bec3ca209`/`5c1a2a7c8` (2026-11-12).
-- Cup: `CreateCup.tsx`, `Cup.tsx` (2026-11-01 og 2026-11-02).
+- Cup: `CreateCup.tsx`, `Cup.tsx` (2026-11-01 og 2026-11-02). Runden hull for hull `a52c8d304` (2026-12-23), gjester og føringslenke `7f092929b` (2026-12-24).
+- Fem steg `4371e503d` (2026-12-18) og bunnmenyen `f4dcdd049` (2026-12-19).
+- Været ved tee-off `b2f16fde5` (2026-12-20).
+- Slagene til hele gruppa `d91f07bd9` (2026-12-23), og kortet til alle etter runden `22c0eec4a` (2026-12-18).
+- «Minn gjengen på runden» `bc63f2a8d` (2026-12-22).
+- Rapportering og blokkering `f3c7a2992`, «Kontakt oss» `eebc01a1d` (2026-11-28).
 - Kontingent og premiebord: `FeeAndPrizes.tsx`, `PaymentCard.tsx`, `PaymentStatus.tsx`, `PrizeTable.tsx` (2026-11-10).
 - Ligaen: `League.tsx` (2026-10-28); påmelding til en åpen klubbliga fra ligasiden, Hjem og terminlista (`87fd721e1` og `910ab7c48`, 2026-11-12; `LeagueJoin.tsx` selv kom 2026-11-01).
-- Reaksjoner og resultatkort: `RowReactions.tsx`, `ResultShareCard.tsx` (2026-11-04). Reaksjonene finnes i noen formater, ikke i alle (`reactions.ts`).
+- Resultatkortet: `ResultShareCard.tsx` (2026-11-04). Reaksjonene på tavla ble tatt ut av appen 2026-12-18 (`f4367f077`) og loves derfor ikke.
 - Innboksen: `Inbox.tsx` (2026-11-04).
 - Varsler: `pushDevice.ts` (iPhone 2026-09-30, Android 2026-11-02).
 - Face ID-låsen (#2841): `AppLockGate.tsx` (2026-11-12).

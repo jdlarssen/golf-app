@@ -158,7 +158,7 @@ stopper opplastingen.
 | | `http://`: hvert treff må stå på lista over kjente bibliotek-strenger i skriptet (zod sin JSON-Schema-URL, Metros `localhost:8081/` (React Natives `getDevServer`-fallback; det som følger er nabo-strengen), SVG-navnerommet `www.w3.org/2000/svg` fra qrcode, auth-js sin `localhost:9999`, phoenix sin bare `http://`). `localhost` har sin egen regel (raden over). Alt annet → FAIL med kontekst. Phoenix-literalen har ingen vert selv, så det som følger i den pakkede tabellen er nabo-strengen; den godtas når halen ikke er en vert (et ord uten punktum, kolon eller skråstrek, eller en annen URL-literal). |
 | `Info.plist` | `CFBundleIdentifier = no.tornygolf.app`, versjon og build satt, `ITSAppUsesNonExemptEncryption = false`, og norsk språk: `CFBundleDevelopmentRegion = nb` og `nb` i `CFBundleLocalizations` (#2561). |
 | Entitlements (`codesign -d --entitlements`) | **KREV** `aps-environment` = `development` eller `production`, fordi appen har varsler på iOS (#2561). Verdien skrives i bevis-fila. Arkivet kreves ikke å ha `production`: pluginen skriver `development` når `mode` ikke er satt, og beviset kjører på arkivet før eksporten. Om det opplastede bygget har `production`, vises i en lokal eksport (se «Varsler (push) fra appen»). **KREV** `com.apple.developer.associated-domains` = nøyaktig `applinks:tornygolf.no` og `applinks:www.tornygolf.no` (#2627, #2748, se «Lenkene som åpner appen»). Et annet domene, flere verdier, én av dem alene eller ingen verdi gir FAIL. Reglene står i `entitlements-proof.sh` og testes uten arkiv (`entitlements-proof.test.js`). |
-| Personvern (`Info.plist`, `PrivacyInfo.xcprivacy`) | **KREV** `NSPhotoLibraryAddUsageDescription` i Info.plist (uten teksten skjuler iOS lagre-handlingen i delearket; observert i simulatoren, ingen krasj) og `NSFaceIDUsageDescription` (låsen på appen, #2841; uten teksten krasjer appen første gang den spør om Face ID; `faceid_rules` i `privacy-proof.sh`), og `NSPrivacyAccessedAPICategoryDiskSpace` med grunnkode i app-manifestet når binærene importerer disk-API-er: `statfs`/`fstatfs`, `statvfs`, `getattrlist`-familien, `NSFileSystemFreeSize`/`NSFileSystemSize` og `NSURLVolume*Capacity*` (#2561). Kallerne i dag er SQLite i `expo-sqlite` (`statfs`/`fstatfs` når databasen åpnes) og ExpoFileSystem (ledig plass). Apples required-reason-krav gjelder ([Describing use of required reason API](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api)), og ITMS-91053 kan komme som e-post etter opplasting; 1.1.0 (3) og 1.2.0 (5) kom gjennom uten, så regelen er forebygging. Alle binærene skannes (hovedfila og hvert rammeverk, navnet fra rammeverkets egen Info.plist); FAIL gir en binær som mangler, et rammeverk uten `CFBundleExecutable`, en `nm -u` som feiler og en tom `nm -u`-utskrift, og en skannefeil gjør DiskSpace påkrevd. Hvor mange binærer som ble skannet, står i PASS-linja. Begge nøklene settes i `app.json` (`ios.infoPlist`, `ios.privacyManifests`). Grunnkoden er `E174.1`, nærmeste godkjente grunn. Upstream `expo-file-system` oppgir både `E174.1` og `85F4.1`; appen tar bare `E174.1` fordi den ikke viser diskplass til brukeren. Expo skriver bare DiskSpace; FileTimestamp, UserDefaults og SystemBootTime kommer fra React Natives `pod install`-aggregering, styrt av `apple.privacyManifestAggregationEnabled` i Podfile.properties.json, som aldri må settes til `false`. Samme rad krever `CFBundleDevelopmentRegion` = `nb` og `nb` i `CFBundleLocalizations` (`app.json`): uten det står Info.plist på `en`, og delearket og tekstfeltene viser engelske systemtekster. Reglene står i `privacy-proof.sh` og testes uten arkiv (`privacy-proof.test.js`). |
+| Personvern (`Info.plist`, `PrivacyInfo.xcprivacy`) | **KREV** `NSPhotoLibraryAddUsageDescription` i Info.plist (uten teksten skjuler iOS lagre-handlingen i delearket; observert i simulatoren, ingen krasj) og `NSFaceIDUsageDescription` (låsen på appen, #2841; uten teksten krasjer appen første gang den spør om Face ID; `faceid_rules` i `privacy-proof.sh`), `NSLocationWhenInUseUsageDescription` og `NSMotionUsageDescription` (#3041; `expo-location` har kode for begge, og Apple kan stoppe opplastingen med ITMS-90683 når en av tekstene mangler; `location_rules`. Sett derfor aldri `motionUsagePermission` eller `remindersPermission` til `false` i `app.json`), og `NSPrivacyAccessedAPICategoryDiskSpace` med grunnkode i app-manifestet når binærene importerer disk-API-er: `statfs`/`fstatfs`, `statvfs`, `getattrlist`-familien, `NSFileSystemFreeSize`/`NSFileSystemSize` og `NSURLVolume*Capacity*` (#2561). Kallerne i dag er SQLite i `expo-sqlite` (`statfs`/`fstatfs` når databasen åpnes) og ExpoFileSystem (ledig plass). Apples required-reason-krav gjelder ([Describing use of required reason API](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api)), og ITMS-91053 kan komme som e-post etter opplasting; 1.1.0 (3) og 1.2.0 (5) kom gjennom uten, så regelen er forebygging. Alle binærene skannes (hovedfila og hvert rammeverk, navnet fra rammeverkets egen Info.plist); FAIL gir en binær som mangler, et rammeverk uten `CFBundleExecutable`, en `nm -u` som feiler og en tom `nm -u`-utskrift, og en skannefeil gjør DiskSpace påkrevd. Hvor mange binærer som ble skannet, står i PASS-linja. Begge nøklene settes i `app.json` (`ios.infoPlist`, `ios.privacyManifests`). Grunnkoden er `E174.1`, nærmeste godkjente grunn. Upstream `expo-file-system` oppgir både `E174.1` og `85F4.1`; appen tar bare `E174.1` fordi den ikke viser diskplass til brukeren. Expo skriver bare DiskSpace; FileTimestamp, UserDefaults og SystemBootTime kommer fra React Natives `pod install`-aggregering, styrt av `apple.privacyManifestAggregationEnabled` i Podfile.properties.json, som aldri må settes til `false`. Samme rad krever `CFBundleDevelopmentRegion` = `nb` og `nb` i `CFBundleLocalizations` (`app.json`): uten det står Info.plist på `en`, og delearket og tekstfeltene viser engelske systemtekster. Reglene står i `privacy-proof.sh` og testes uten arkiv (`privacy-proof.test.js`). |
 | App-ikonet (#1975) | **Kilden:** `native/app/assets/icon.png` må ha samme sha256 som `native/assets/appstore-1024.png`, og aldri Expo-malens hash (den nevnes ved navn i FAIL-en). **Arkivet:** `Assets.car` må ha `App-Icon-1024x1024@1x.png`, og `.app`-en `AppIcon60x60@2x.png`. To regler fordi `Assets.car` er kompilert — kildens byte finnes ikke igjen der, så arkiv-regelen beviser bare at *et* ikon ble kompilert inn. **`--upload-only` leser dagens kilde**, ikke den arkivet ble bygget fra; i den vanlige kjeden (prebuild → archive → bevis) henger de sammen. |
 
 Lista over kjente bibliotek-strenger ble seedet fra `expo export` av begge varianter
@@ -269,13 +269,16 @@ et steg, skriv hva du ser i saken og vent på svar. Ikke gjett.
 
 1. **Les statusen før noe annet.** App Store Connect → Tørny → App Store-fanen. Les statusen til
    versjon 1.1.0 (3) i sidemenyen under iOS App (14.10 sto den som «Ready for Distribution»,
-   men tatt ut av salg). Åpne så Pricing and Availability og les appens tilgjengelighet. Skriv
-   begge i saken med dato. Står noe annet enn «1.1.0 er ute av salg», stopp og spør. Ikke slå
+   men tatt ut av salg). Åpne så Pricing and Availability og les appens tilgjengelighet. Den
+   21.12.2026 var ingen land valgt: siden viste bare «Set Up Availability». Skriv begge i saken
+   med dato. Står noe annet enn «1.1.0 er ute av salg», stopp og spør. Ikke slå
    salget på for å få det til å passe.
 2. **Lag versjon 1.2.0** hvis den ikke finnes: «+» ved iOS App i sidemenyen, skriv `1.2.0`.
 3. **Sjekk hvert felt mot `app-store-metadata.md`.** Tekst: undertittel, nøkkelord, promotekst,
    beskrivelse og «What's New». Så skjermbildene, App Privacy og aldersgrensen. Samme felt, samme
-   rekkefølge som filen. Avviker konsollen fra filen, skriv avviket i saken. Teksten i repoet er
+   rekkefølge som filen. Aldersgrensen har to nye spørsmål, «Shared Location» og «Dating and
+   Relationships». Svaret er nei på begge, og Apples frist er 12.01.2027. Les at resultatet fortsatt
+   er 13+. Avviker konsollen fra filen, skriv avviket i saken. Teksten i repoet er
    fasiten, men ingenting endres før eieren har sagt ja.
 4. **Velg bygget.** Seksjonen Build → «+» → velg bygget fra TestFlight. Les at buildnummeret er
    det samme som i `native/app/app.config.ts`.
@@ -285,13 +288,19 @@ et steg, skriv hva du ser i saken og vent på svar. Ikke gjett.
    `app-store-review-konto.md` §«Notes-mal». Mål teksten først: `pbpaste | wc -c` skal gi
    under 4 000 byte. Adressen og passordet står aldri i saken eller i repoet.
 6. **Version Release.** Velg «Manually release this version». Ikke «Automatically».
-7. **Rør ikke tilgjengeligheten.** Den står på bare Norge (`app-store-metadata.md`). Salget slås
-   på 1. mars, og først etter at eieren har trykket «Release This Version». Slik kommer 1.1.0
-   aldri ut.
+7. **Tilgjengeligheten er ikke satt, og hva vi gjør, avklares.** Den 21.12.2026 var ingen land
+   valgt. Målet er bare Norge (`app-store-metadata.md`). Apple skriver: «Before submitting your app
+   for review on the App Store, you must set its availability»
+   (<https://developer.apple.com/help/app-store-connect/manage-your-apps-availability/manage-availability-for-your-app-on-the-app-store>,
+   lest 26.12.2026). Om et valgt land legger 1.1.0 ut igjen, er ikke kjent. Det avklares i App
+   Store Connect 29.12. Ikke velg land før det er avklart. Appen skal ut 1. mars, etter at eieren
+   har trykket «Release This Version».
 8. **Send inn.** Trykk «Add for Review», så «Submit to App Review». Eieren trykker selv eller
    sier ja i økta rett før. Skriv ordlyden av jaet og datoen i saken.
 9. **Les statusen etterpå.** Versjonen skal stå som «Waiting for Review». Skriv statusen med dato
    og klokkeslett i saken.
+10. **Hev verken `minBuild` eller `latestBuild` for iPhone over det innsendte bygget mens Apple ser
+    på appen.** Et høyere `latestBuild` gir kontrolløren arket om ny versjon.
 
 Før innsendingen i desember: les <https://developer.apple.com/news/> og skriv i saken om Apple
 har varslet stengte dager. App Review tar da lengre tid.
@@ -328,12 +337,14 @@ enn det som kjører. Under arket står nyhetene som punkter. Etter «Senere» st
 profil-pillen og raden «Oppdater appen» på Profil til appen er oppdatert. Alt dette kommer fra
 `lib/app/latestBuild.ts`, og `/api/app/min-version` viser det.
 
-1. Vent til bygget er ute hos gruppa «Vennegjengen» i TestFlight. Ikke hev tallet når
+1. Er et bygg hos Apple til vurdering, vent til svaret er kommet (steg 10 i klikklista).
+   Vent til bygget er ute hos gruppa «Vennegjengen» i TestFlight. Ikke hev tallet når
    bump-PR-en merges: da finnes ikke bygget hos testerne ennå.
 2. Lag en egen PR som endrer `lib/app/latestBuild.ts`:
    - `ios.latestBuild` til det nye buildnummeret, og `latestVersion` til `STORE_VERSION`;
    - `ios.notes` til nyhetene i bygget, én linje per punkt. Bruk samme tekst som testerne
-     får i TestFlight. Høyst 500 tegn til sammen, samme grense som Play.
+     får i TestFlight. Ta med linja «Åpne appen én gang med nett etter oppdateringen, før du går
+     ut på banen.» Høyst 500 tegn til sammen, samme grense som Play.
    Android har sitt eget tall (`play-store-release.md`), så hev bare det som er ute.
 3. Etter deployen: åpne `https://tornygolf.no/api/app/min-version` og sjekk tallet. Svaret kan
    caches i 5 minutter.
