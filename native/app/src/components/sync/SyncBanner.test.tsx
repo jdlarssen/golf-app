@@ -48,6 +48,7 @@ jest.mock('../../data/db', () => ({
     { gameId: 'game-1', teamNumber: 1, teeStarterId: 'me', pending: true, attemptCount: 0 },
   ]),
   listConflictsForGame: jest.fn(async () => mockState.conflicts),
+  getConflict: jest.fn(async (_db: unknown, id: string) => mockState.conflicts.find((c) => c.id === id)),
   deleteConflict: jest.fn(async (_db: unknown, id: string) => {
     mockState.conflicts = mockState.conflicts.filter((c) => c.id !== id);
   }),
@@ -259,8 +260,8 @@ describe('SyncBanner', () => {
       ).toBeTruthy(),
     );
     await fireEvent.press(screen.getByTestId('conflict-dismiss'));
-    expect(deleteConflict).toHaveBeenCalledWith({ txn: true }, 'k1');
     await waitFor(() => expect(screen.queryByTestId('sync-banner')).toBeNull());
+    expect(deleteConflict).toHaveBeenCalledWith({ txn: true }, 'k1');
   });
 
   const notice = (holeNumber: number, over: Partial<ConflictRecord>): ConflictRecord => ({
@@ -298,6 +299,18 @@ describe('SyncBanner', () => {
     answer.confirm();
     await waitFor(() => expect(screen.queryByTestId('sync-banner')).toBeNull());
     expect(deleteConflict.mock.calls.map((call) => call[1])).toEqual(['k5', 'k7', 'k14']);
+    answer.restore();
+  });
+
+  it('et nytt tap på hullet mens spørsmålet står, blir ikke fjernet', async () => {
+    mockState.conflicts = [notice(5, {}), notice(7, {})];
+    const answer = answerDismiss();
+    await render(<SyncBanner gameId={GAME} viewerId={ME} people={PEOPLE} />);
+    await fireEvent.press(await screen.findByTestId('lost-dismiss'));
+    mockState.conflicts = [notice(5, { localStrokes: 7, serverStrokes: 3, resolvedAt: '2026-12-26T10:01:00.000Z' }), notice(7, {})];
+    answer.confirm();
+    expect(await screen.findByText('Hull 5: du førte 7. Kortet har 3.')).toBeTruthy();
+    await waitFor(() => expect(deleteConflict.mock.calls.map((call) => call[1])).toEqual(['k7']));
     answer.restore();
   });
 
