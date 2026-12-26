@@ -320,6 +320,29 @@ describe('resendInvitation — a game invitation keeps the game terms (#2212)', 
     expect(sendInviteNotificationMock).not.toHaveBeenCalled();
   });
 
+  // #3174: the login gives no roster spot on a round that matches read.
+  it.each([
+    ['a round that matches read', { data: [{ id: 'match-1' }] }, '/admin/spillere?error=resend_cup_round', 0],
+    ['an ordinary cup match', { data: [] }, '/admin/spillere?status=resent&email=spiller%40example.com', 1],
+    ['a round whose matches can not be read', { data: null, error: { message: 'timeout' } }, '/admin/spillere?error=resend_failed', 0],
+  ])('%s', async (_what, matches, target, sent) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    adminClientMock.mockReturnValue(buildSupabaseMock([{ error: null, ...matches }]));
+    supabaseMock = buildSupabaseMock([
+      gameInviteRow,
+      { data: { name: 'Dag 1', game_mode: 'stableford', status: 'scheduled', tournament_id: 'cup-1', is_round_card: false, source_game_id: null }, error: null },
+      { data: { name: 'Kari' }, error: null },
+      { data: [{ id: 'inv-g' }], error: null },
+    ]);
+    const { resendInvitation } = await import('./actions');
+    await expect(resendInvitation(fd({ id: 'inv-g' }))).rejects.toBeInstanceOf(RedirectError);
+
+    expect(lastRedirect()).toBe(target);
+    expect(sendInviteNotificationMock).toHaveBeenCalledTimes(sent);
+    expect(supabaseMock.__fromCalls.filter((c) => c.method === 'update')).toHaveLength(sent);
+    expect(supabaseMock.__fromCalls.find((c) => c.table === 'games')?.args[0]).toMatch(/tournament_id, is_round_card, source_game_id/);
+  });
+
   it('a draft: resend_held, with no write and no mail (#2445)', async () => {
     // The invitation is held until the game is published; sendHeldGameInvites
     // gives it a new deadline and mails it then.
