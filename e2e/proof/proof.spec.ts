@@ -21,6 +21,8 @@ const PROOFS: readonly { name: string; about: string; minutes: number }[] = [
   { name: 'to-varsler', about: 'to varsler samtidig på den minste telefonen', minutes: 8 },
   { name: 'minicup-nett', about: 'minicupen på nettet: hull, scorekort, stilling og resultat', minutes: 8 },
   { name: 'resultat-topp', about: 'toppen på resultatsiden i tre formater', minutes: 8 },
+  { name: 'foring', about: 'føringslenken fra åpning til levering, også når et slag blir avslått', minutes: 6 },
+  { name: 'utlogging', about: 'tilbake-knappen etter utlogging, med og uten nettleserens lager', minutes: 6 },
 ];
 
 async function node(script: string, out: string, minutes: number): Promise<{ code: number | null; log: string }> {
