@@ -32,6 +32,7 @@ vi.mock('@/lib/sync/localDataCleanup', () => ({
 }));
 
 import { DeleteAccountForm } from './DeleteAccountForm';
+import { LeavablePage } from './leavePageHarness';
 
 /**
  * Type C (#1987): the local base is wiped ONLY after the server confirmed the
@@ -53,7 +54,9 @@ function renderForm() {
   return render(
     <NextIntlClientProvider locale="no" messages={messages}>
       <Boundary>
-        <DeleteAccountForm label="Slett kontoen min for alltid" pendingLabel="Sletter …" />
+        <LeavablePage>
+          <DeleteAccountForm label="Slett kontoen min for alltid" pendingLabel="Sletter …" />
+        </LeavablePage>
       </Boundary>
     </NextIntlClientProvider>,
   );
@@ -105,15 +108,21 @@ describe('DeleteAccountForm', () => {
     expect(unsentAfterDrainBrowser).toHaveBeenCalledTimes(1);
   });
 
-  it('the player leaves the page while the strokes are sent: nothing is deleted', async () => {
+  it('the player leaves the page while the strokes are sent: nothing is deleted, and the button works on return', async () => {
     let answer: (left: number) => void = () => {};
     unsentAfterDrainBrowser.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
-    const { unmount } = renderForm();
+    deleteOwnAccount.mockResolvedValue({ ok: true });
+    renderForm();
     submit();
     await waitFor(() => expect(unsentAfterDrainBrowser).toHaveBeenCalled());
-    unmount();
+    expect(screen.getByRole('button')).toBeDisabled();
+    await act(async () => void fireEvent.click(screen.getByText('Hjem')));
     await act(async () => answer(0));
     expect(deleteOwnAccount).not.toHaveBeenCalled();
+
+    await act(async () => void fireEvent.click(screen.getByText('Tilbake')));
+    submit();
+    await waitFor(() => expect(deleteOwnAccount).toHaveBeenCalledTimes(1));
   });
 
   // Defensive: Next rejects the action promise on a server redirect (covered by

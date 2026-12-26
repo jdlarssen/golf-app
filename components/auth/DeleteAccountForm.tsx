@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Banner } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
 import { useRouter } from '@/i18n/navigation';
+import { NewOnReturn } from './NewOnReturn';
 import { deleteOwnAccount } from '@/app/[locale]/profile/slett-konto/actions';
 
 /**
@@ -32,19 +33,25 @@ import { deleteOwnAccount } from '@/app/[locale]/profile/slett-konto/actions';
  * wipe leaves behind are cleared by the owner guard at the next login
  * (`ensureLocalDataOwner`).
  *
+ * The strokes are sent BEFORE the transition starts: React holds back every
+ * navigation until a transition ends, so «Avbryt» would wait for the deletion.
+ *
  * `onSubmit` + `startTransition` instead of `<form action>`: React 19 resets a
  * form action on submit, and the client needs control after the success.
  */
-export function DeleteAccountForm({
-  label,
-  pendingLabel,
-}: {
-  label: string;
-  pendingLabel: string;
-}) {
+export function DeleteAccountForm(props: { label: string; pendingLabel: string }) {
+  return (
+    <NewOnReturn>
+      <Form {...props} />
+    </NewOnReturn>
+  );
+}
+
+function Form({ label, pendingLabel }: { label: string; pendingLabel: string }) {
   const router = useRouter();
   const t = useTranslations('profile.deleteAccount');
   const [unsent, setUnsent] = useState(0);
+  const [sending, setSending] = useState(false);
   const [isPending, startTransition] = useTransition();
   // A ref, not `isPending`: a second tap can land before the re-render.
   const submitting = useRef(false);
@@ -57,13 +64,15 @@ export function DeleteAccountForm({
         event.preventDefault();
         if (submitting.current) return;
         submitting.current = true;
-        startTransition(async () => {
+        setSending(true);
+        void (async () => {
           let cleanup: typeof import('@/lib/sync/localDataCleanup') | null = null;
           try {
             cleanup = await import('@/lib/sync/localDataCleanup');
             const left = unsent > 0 ? 0 : await cleanup.unsentAfterDrainBrowser();
             if (left > 0) {
               setUnsent(left);
+              setSending(false);
               submitting.current = false;
               return;
             }
@@ -72,29 +81,32 @@ export function DeleteAccountForm({
           }
           // The player went back while the strokes were sent: that is a no.
           if (!formRef.current) return;
-          let result: Awaited<ReturnType<typeof deleteOwnAccount>>;
-          try {
-            result = await deleteOwnAccount();
-          } catch (error) {
-            setUnsent(0);
-            submitting.current = false;
-            throw error;
-          }
-          if (result?.ok !== true) {
-            setUnsent(0);
-            submitting.current = false;
-            return;
-          }
-          // The account IS deleted from here on. Whatever the cleanup does,
-          // the user leaves for login.
-          try {
-            cleanup ??= await import('@/lib/sync/localDataCleanup');
-            await cleanup.finishAccountDeletionBrowser();
-          } catch (error) {
-            console.error('[DeleteAccountForm] local cleanup after deletion failed', error);
-          }
-          router.replace('/login?melding=konto_slettet');
-        });
+          setSending(false);
+          startTransition(async () => {
+            let result: Awaited<ReturnType<typeof deleteOwnAccount>>;
+            try {
+              result = await deleteOwnAccount();
+            } catch (error) {
+              setUnsent(0);
+              submitting.current = false;
+              throw error;
+            }
+            if (result?.ok !== true) {
+              setUnsent(0);
+              submitting.current = false;
+              return;
+            }
+            // The account IS deleted from here on. Whatever the cleanup does,
+            // the user leaves for login.
+            try {
+              cleanup ??= await import('@/lib/sync/localDataCleanup');
+              await cleanup.finishAccountDeletionBrowser();
+            } catch (error) {
+              console.error('[DeleteAccountForm] local cleanup after deletion failed', error);
+            }
+            router.replace('/login?melding=konto_slettet');
+          });
+        })();
       }}
     >
       {unsent > 0 && (
@@ -107,7 +119,7 @@ export function DeleteAccountForm({
         data-testid="delete-account-submit"
         className="w-full"
         style={{ background: 'var(--danger-deep)', borderColor: 'var(--danger-deep)' }}
-        pending={isPending}
+        pending={sending || isPending}
         pendingLabel={pendingLabel}
       >
         {unsent > 0 ? t('deleteAnyway') : label}
