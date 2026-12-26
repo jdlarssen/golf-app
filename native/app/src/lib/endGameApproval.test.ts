@@ -69,6 +69,15 @@ describe('approvalHelpFor', () => {
     expect(help(players, [PER])).toBe('own_card');
   });
 
+  it('the organiser plays with guests only: nobody can approve the own card, and the guest card is approved on behalf of the group', () => {
+    const players = [
+      player(PER, { submittedByUserId: PER }),
+      player(KARI, { submittedByUserId: PER, isGuest: true }),
+      player(OLA, { submittedByUserId: PER, isGuest: true }),
+    ];
+    expect([help(players, [PER]), help(players, [KARI])]).toEqual(['own_card', 'on_behalf']);
+  });
+
   it('a card that waits for a marker is not the organiser to approve: the old line stands', () => {
     const players = [
       player(PER, { submittedByUserId: PER, markerUserId: 'marker' }),

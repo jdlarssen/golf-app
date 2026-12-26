@@ -58,7 +58,7 @@ type SearchParams = Promise<{ error?: string; status?: string }>;
  * anyway.
  */
 function unapprovedApprovalState(
-  players: (FlightPlayer & { submitted_by_user_id: string | null })[],
+  players: (FlightPlayer & { submitted_by_user_id: string | null; is_guest: boolean })[],
   gameMode: GameMode,
   viewer: { userId: string; isAdmin: boolean },
   unapprovedUserIds: string[],
@@ -170,7 +170,7 @@ export default async function CreatorAvsluttPage({
   const { data: ownRows } = await getAdminClient()
     .from('game_players')
     .select(
-      'user_id, flight_number, submitted_at, submitted_by_user_id, marker_user_id, approved_at, withdrawn_at, users!game_players_user_id_fkey(name, nickname)',
+      'user_id, flight_number, submitted_at, submitted_by_user_id, marker_user_id, approved_at, withdrawn_at, users!game_players_user_id_fkey(name, nickname, is_guest)',
     )
     .eq('game_id', gameId)
     .returns<
@@ -184,7 +184,7 @@ export default async function CreatorAvsluttPage({
         marker_user_id: string | null;
         approved_at: string | null;
         withdrawn_at: string | null;
-        users: { name: string | null; nickname: string | null } | null;
+        users: { name: string | null; nickname: string | null; is_guest: boolean } | null;
       }[]
     >();
 
@@ -204,7 +204,8 @@ export default async function CreatorAvsluttPage({
     game.require_peer_approval,
   );
   const { anyCanApprove, ownCardRow, allOwnCardNoPeer } = unapprovedApprovalState(
-    gamePlayers,
+    // A guest cannot log in, so a guest never approves the organiser's card.
+    gamePlayers.map((gp) => ({ ...gp, is_guest: gp.users?.is_guest === true })),
     game.game_mode,
     role,
     unapproved.map((gp) => gp.user_id),

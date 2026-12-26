@@ -40,6 +40,8 @@ export interface RosterEntry extends FlightPlayer {
   /** Hvem som leverte kortet (#2200). Den kan ikke også godkjenne det. */
   submitted_by_user_id: string | null;
   approved_at: string | null;
+  /** A guest cannot log in, and never counts as one who can approve a card. */
+  is_guest: boolean;
   player: BundlePlayer;
 }
 
@@ -53,6 +55,7 @@ export function toRoster(players: readonly BundlePlayer[]): RosterEntry[] {
     // #2661: a card that names a marker has no attestant in the flight.
     marker_user_id: player.markerUserId ?? null,
     approved_at: player.approvedAt,
+    is_guest: player.isGuest,
     player,
   }));
 }
