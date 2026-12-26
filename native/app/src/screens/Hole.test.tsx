@@ -924,6 +924,17 @@ describe('Hole', () => {
       expect(screen.queryByTestId('hole-screen')).toBeNull();
     });
 
+    it('en avledet kamp blir lest mens en annen skjerm ligger øverst: den blir stående til du er tilbake', async () => {
+      mockState.bundle = halfBundle('back9', null, 'host-game');
+      mockFocus.value = false;
+      const nav = { ...stackNavigation([{ name: 'GameHome', params: { gameId: GAME_ID } }, { name: 'Hole', params: { gameId: GAME_ID } }]), setParams: jest.fn(), setOptions: jest.fn() };
+      const { rerender } = await render(holeElement(10, nav));
+      expect(nav.popTo).not.toHaveBeenCalled();
+      mockFocus.value = true;
+      await rerender(holeElement(10, nav));
+      expect(nav.popTo).toHaveBeenCalledWith('GameHome', { gameId: GAME_ID });
+    });
+
     it('et vanlig spill merker ingenting av dette', async () => {
       const nav = await openOn(12);
 

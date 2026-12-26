@@ -363,10 +363,13 @@ function HoleScreen({ route, navigation }: ScreenProps<'Hole'>) {
   const derived = bundle != null && isDerivedGame(bundle.game);
   const ownHoles = bundle ? gameHoleNumbers(bundle.game) : null;
   const firstOwnHole = ownHoles && !ownHoles.includes(holeNumber) ? ownHoles[0] : null;
+  // `backTo` flytter skjermen som står øverst, så den venter til det er denne.
+  const focused = useIsFocused();
   useEffect(() => {
-    if (derived) backTo(navigation, 'GameHome', { gameId });
-    else if (firstOwnHole !== null) navigation.setParams({ holeNumber: firstOwnHole });
-  }, [derived, firstOwnHole, navigation, gameId]);
+    if (derived) {
+      if (focused) backTo(navigation, 'GameHome', { gameId });
+    } else if (firstOwnHole !== null) navigation.setParams({ holeNumber: firstOwnHole });
+  }, [derived, firstOwnHole, navigation, gameId, focused]);
 
   // #2385 (designlerretet): toppen har spillnavnet i gull med «format · bane»
   // under, og Sollys og pokalen til høyre. I sollys står ingen tittel, som på

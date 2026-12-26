@@ -38,6 +38,7 @@ import { FILTER_FIELDS, firstBlockedWordLine } from '../lib/moderationCopy';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import { useOnReturn } from '../lib/useOnReturn';
+import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { FONTS, interLine, TAP, useTheme } from '../theme';
@@ -168,6 +169,8 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
 
   const stepIndex = steps.indexOf(step);
   const leaving = useRef(false);
+  // Lagringen kan bli ferdig mens en annen skjerm ligger øverst.
+  const leaveWhenFocused = useLeaveWhenFocused(navigation);
   // Knappen er deaktivert først når `busy` er tegnet. Refen stopper trykk nummer to før det.
   const sending = useRef(false);
 
@@ -342,8 +345,10 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
       if (stopped !== null) {
         setError(stopped);
       } else if (awardsOnly) {
-        leaving.current = true;
-        backTo(navigation, 'CupGenerate', { cupId });
+        leaveWhenFocused(() => {
+          leaving.current = true;
+          backTo(navigation, 'CupGenerate', { cupId });
+        });
         return;
       } else {
         setStep(step === 'plan' ? 'awards' : 'players');

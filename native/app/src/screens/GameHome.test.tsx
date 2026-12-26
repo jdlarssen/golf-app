@@ -100,8 +100,19 @@ jest.mock('../data/profile', () => ({
   readBeforeSave: (...args: unknown[]) => mockReadBeforeSave(...args),
   saveHandicap: (...args: unknown[]) => mockSaveHandicap(...args),
 }));
+const mockFocusEffects = new Set<() => void>();
 jest.mock('@react-navigation/native', () => ({
-  useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
+  useFocusEffect: (callback: () => void) => {
+    // Skjermen har flere: alle kjører når den får fokus igjen, som i navigasjonen.
+    require('react').useEffect(() => {
+      mockFocusEffects.add(callback);
+      const stop = callback() as (() => void) | undefined;
+      return () => {
+        mockFocusEffects.delete(callback);
+        stop?.();
+      };
+    }, [callback]);
+  },
   useIsFocused: () => true,
 }));
 // #2840 del 3: raden til lagsiden har egne tester (`TeamLink.test.tsx`).
@@ -1183,6 +1194,34 @@ describe('GameHome — «Hull for hull»-flisa (#2255 PR 3a)', () => {
 });
 
 describe('GameHome — en spiller trekker seg (#1954 A1)', () => {
+  it('før start, og svaret kommer mens en annen skjerm ligger øverst: den blir stående, og spillet lukkes når du er tilbake', async () => {
+    mockState.bundle = homeBundle({
+      game: { id: 'game-1', status: 'scheduled', modeConfig: { kind: 'stableford', team_size: 1 } },
+      players: [homePlayer({ userId: 'me' }), homePlayer({ userId: 'ola' })],
+    });
+    mockState.scores = [];
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const navigation = {
+      ...stackNavigation([{ name: 'Home' }, { name: 'GameHome', params: { gameId: 'game-1' } }]),
+      setOptions: jest.fn(),
+    };
+    const { withdrawSelf } = require('../data/withdrawSelf') as { withdrawSelf: jest.Mock };
+    withdrawSelf.mockResolvedValueOnce({ ok: true, kept: false });
+    await render(<GameHome {...({ route: { params: { gameId: 'game-1' } }, navigation } as unknown as ScreenProps<'GameHome'>)} />);
+    await fireEvent.press(await screen.findByTestId('player-withdraw'));
+    const buttons = alert.mock.calls[0]![2] as { text: string; onPress?: () => void }[];
+    navigation.isFocused.mockReturnValue(false);
+    await act(async () => buttons.find((b) => b.text === 'Trekk meg fra spillet')!.onPress!());
+    expect(withdrawSelf).toHaveBeenCalledWith('game-1');
+    expect(navigation.popTo).not.toHaveBeenCalled();
+
+    navigation.isFocused.mockReturnValue(true);
+    await act(async () => mockFocusEffects.forEach((run) => run()));
+    expect(navigation.popTo).toHaveBeenCalledWith('Home', undefined);
+    alert.mockRestore();
+    withdrawSelf.mockClear();
+  });
+
   it('før start: lenka spør med webbens ord, trekker spilleren via ruta og går til Hjem', async () => {
     mockState.bundle = homeBundle({
       game: { id: 'game-1', status: 'scheduled', modeConfig: { kind: 'stableford', team_size: 1 } },
