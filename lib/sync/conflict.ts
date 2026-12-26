@@ -52,13 +52,10 @@ export interface ConflictRecordInput {
  *
  * Two conditions, both inherited unchanged from #688/#1368:
  * - strokes actually differ (a putts-only change is not worth a notice), and
- * - the number being replaced was typed on THIS device. That is
- *   `enteredBy === currentUserId`, not `enteredBy === userId`: keeping score
- *   for a flight-mate (marker role) writes rows with enteredBy = you and
- *   userId = the mate, so the old comparison never matched and the mate's
- *   device could wipe your number in silence. Without a session we cannot
- *   tell who "you" are, so we keep the pre-#1368 proxy — it only ever matches
- *   a player's own rows, which is also why such a record is own-score.
+ * - the number being replaced was typed on THIS device: the row says so
+ *   (`typedHere`). A row from before that field falls back to
+ *   `enteredBy === currentUserId`, and without a session to the pre-#1368 proxy
+ *   `enteredBy === userId`, which only ever matches a player's own rows.
  */
 export function conflictRecordFor({
   existing,
@@ -67,15 +64,22 @@ export function conflictRecordFor({
 }: ConflictRecordInput): ConflictRecord | null {
   const strokesChanged = existing.strokes !== incomingStrokes;
   const enteredOnThisDevice =
-    currentUserId != null
+    existing.typedHere ??
+    (currentUserId != null
       ? existing.enteredBy === currentUserId
-      : existing.enteredBy === existing.userId;
+      : existing.enteredBy === existing.userId);
 
   if (!strokesChanged || !enteredOnThisDevice) return null;
   return recordOf({ existing, incomingStrokes, currentUserId });
 }
 
+/** Who holds this phone. A lost session does not hide it when the number was typed here. */
+export function readerOf({ existing, currentUserId }: Pick<ConflictRecordInput, 'existing' | 'currentUserId'>): string | null {
+  return currentUserId ?? (existing.typedHere ? existing.enteredBy : null);
+}
+
 function recordOf({ existing, incomingStrokes, currentUserId }: ConflictRecordInput): ConflictRecord {
+  const reader = readerOf({ existing, currentUserId });
   return {
     id: existing.id,
     gameId: existing.gameId,
@@ -84,24 +88,25 @@ function recordOf({ existing, incomingStrokes, currentUserId }: ConflictRecordIn
     localStrokes: existing.strokes,
     serverStrokes: incomingStrokes,
     resolvedAt: new Date().toISOString(),
-    forOwnScore: currentUserId == null || existing.userId === currentUserId,
+    forOwnScore: reader == null || existing.userId === reader,
   };
 }
 
 /**
  * The notice when a locked card refused a stroke from the queue. A stroke in the
  * queue was typed on this phone, so `entered_by` is not asked. Null when the card
- * already has the same number.
+ * already has the same number, or when only the putts were typed.
  */
 export function lockedNotice(input: ConflictRecordInput, locked: 'closed' | 'withdrawn'): ConflictRecord | null {
-  return input.existing.strokes === input.incomingStrokes ? null : { ...recordOf(input), locked };
+  const { existing, incomingStrokes } = input;
+  return existing.typedHere === false || existing.strokes === incomingStrokes ? null : { ...recordOf(input), locked };
 }
 
 /**
  * A notice says what the server has now, so it follows when a merge brings a newer
  * number. The new record, `'over'` when the server got the number the player typed,
- * or null when the merge does not concern `stored`. A number typed here since
- * (`typedSince`: the hole waits in the queue, or `existing` differs from the
+ * or null when the merge does not concern `stored`. A number typed here since (the
+ * hole waits in the queue with more than putts, or `existing` differs from the
  * notice) is a new loss: `fresh` is its notice. Did the server get that number, the
  * old notice is over too.
  */
@@ -110,8 +115,9 @@ export function noticeAfterMerge(
   fresh: ConflictRecord | null,
   existing: LocalScore | undefined,
   incomingStrokes: number | null,
-  typedSince: boolean,
+  waiting: boolean,
 ): ConflictRecord | 'over' | null {
+  const typedSince = waiting && existing?.typedHere !== false;
   if (stored && typedSince && existing?.strokes === incomingStrokes) return 'over';
   if (!stored || typedSince || (existing?.strokes ?? null) !== stored.serverStrokes) return fresh;
   return stored.localStrokes === incomingStrokes ? 'over' : { ...stored, serverStrokes: incomingStrokes };

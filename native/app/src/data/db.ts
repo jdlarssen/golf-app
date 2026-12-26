@@ -205,9 +205,13 @@ export const MIGRATION_V8 = `
 ALTER TABLE conflicts ADD COLUMN team_delivered INTEGER;
 `;
 
-/** Konfliktvarselet vet om kortet var låst, og hvorfor (`closed` eller `withdrawn`). Rent additivt, som over. */
+/**
+ * Konfliktvarselet vet om kortet var låst, og hvorfor (`closed` eller `withdrawn`),
+ * og raden vet om slagene er tastet på denne telefonen. Rent additivt, som over.
+ */
 export const MIGRATION_V9 = `
 ALTER TABLE conflicts ADD COLUMN locked TEXT;
+ALTER TABLE scores ADD COLUMN typed_here INTEGER;
 `;
 
 /** Verdiene `device_settings` hadde da v4 fjernet den, til noen tar dem. */
@@ -367,6 +371,7 @@ interface ScoreRow {
   entered_by: string;
   client_updated_at: string;
   server_updated_at: string | null;
+  typed_here: number | null;
 }
 
 interface TeeShotRow {
@@ -448,6 +453,7 @@ function toLocalScore(row: ScoreRow): LocalScore {
     enteredBy: row.entered_by,
     clientUpdatedAt: row.client_updated_at,
     serverUpdatedAt: row.server_updated_at,
+    typedHere: row.typed_here == null ? undefined : row.typed_here === 1,
   };
 }
 
@@ -545,9 +551,9 @@ export async function putScore(
 ): Promise<void> {
   await db.runAsync(
     `INSERT OR REPLACE INTO scores
-       (id, game_id, user_id, hole_number, strokes, putts, entered_by, client_updated_at, server_updated_at)
+       (id, game_id, user_id, hole_number, strokes, putts, entered_by, client_updated_at, server_updated_at, typed_here)
      VALUES
-       ($id, $game_id, $user_id, $hole_number, $strokes, $putts, $entered_by, $client_updated_at, $server_updated_at);`,
+       ($id, $game_id, $user_id, $hole_number, $strokes, $putts, $entered_by, $client_updated_at, $server_updated_at, $typed_here);`,
     {
       $id: score.id,
       $game_id: score.gameId,
@@ -558,6 +564,7 @@ export async function putScore(
       $entered_by: score.enteredBy,
       $client_updated_at: score.clientUpdatedAt,
       $server_updated_at: score.serverUpdatedAt,
+      $typed_here: score.typedHere == null ? null : Number(score.typedHere),
     },
   );
 }
@@ -733,6 +740,11 @@ export async function deleteCacheEntry(
   key: string,
 ): Promise<void> {
   await db.runAsync('DELETE FROM cache_entries WHERE key = $key;', { $key: key });
+}
+
+export async function getConflict(db: SQLite.SQLiteDatabase, id: string): Promise<ConflictRecord | undefined> {
+  const row = await db.getFirstAsync<ConflictRow>('SELECT * FROM conflicts WHERE id = $id;', { $id: id });
+  return row ? toConflictRecord(row) : undefined;
 }
 
 /** Alle konfliktpostene på telefonen, fra alle runder. */
