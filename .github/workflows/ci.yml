@@ -27,14 +27,22 @@ on:
       - '**.md'
       - 'docs/**'
       - '.forge/**'
-  # Manual trigger so the full gate can run against staging on demand — e.g. to
-  # verify main directly after several PRs land. CI otherwise only runs on
-  # pull_request, so main itself is never re-gated post-merge.
+  # Manual trigger. CI otherwise only runs on pull_request, so main itself is
+  # never re-gated post-merge. `staging` runs the browser tests against the
+  # shared test database: after a migration is applied there, and before the app
+  # goes to the store (docs/staging-testing.md).
   workflow_dispatch:
+    inputs:
+      target:
+        description: Which database the browser tests use
+        type: choice
+        options: [local, staging]
+        default: local
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A staging run is never cut off: its specs clean up after themselves.
+  group: ci-${{ github.ref }}-${{ inputs.target || 'local' }}
+  cancel-in-progress: ${{ inputs.target != 'staging' }}
 
 jobs:
   verify:
@@ -130,51 +138,41 @@ jobs:
           EXPO_NO_TELEMETRY: '1'
         run: npx expo export --platform ios
 
-  # Authenticated e2e gate (#674): the golden-path scoring loop + cup/liga
-  # lifecycle smoke — the flows where #641/#642/#647 lived. These run against the
-  # torny-staging Supabase (testing moved OFF prod — #717/PR #719 repointed the
-  # secrets below to staging; prod is never written by tests), so they need
-  # service-role secrets + two pre-seeded test users. They self-skip without the
-  # env (see e2e/_helpers/games.ts), but booting the dev server still needs the
-  # public Supabase keys — so this whole job is gated OFF until activated.
+  # Authenticated e2e gate (#674): the golden-path scoring loop, the cup and liga
+  # smoke, and the signup and invitation specs (`npm run e2e:gate`, the @gate
+  # tag). The flows where #641/#642/#647 lived.
   #
-  # OWNER ACTION TO ACTIVATE (Settings → Secrets and variables → Actions):
-  #   1. Add repository SECRETS: NEXT_PUBLIC_SUPABASE_URL,
-  #      NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY,
-  #      E2E_ADMIN_EMAIL (an is_admin user), E2E_PLAYER_EMAIL (a separate
-  #      profile-complete user).
-  #   2. Add repository VARIABLE RUN_E2E = true.
-  # Until RUN_E2E is set this job is skipped (never red), so it can't block a PR.
-  # Activated 2026-06-17: all 5 secrets + RUN_E2E=true are configured (#674).
+  # The database is a Supabase started on this machine, with the PR's own
+  # migrations and two players and one course from .github/scripts/seed-e2e.mjs.
+  # Every run has its own, so PRs never wait for each other, and nothing here
+  # needs a secret. Green says nothing about staging: a migration still has to be
+  # applied there.
   #
-  # Scope: `npm run e2e:gate` runs the @gate-tagged specs — the three #674 tests
-  # (golden-path + cup + the liga finished-flight #647 reproducer) plus the five
-  # signup/invitation specs brought in by #698 (Resend stubbed via
-  # RESEND_STUB_SEND + selfreg limit disabled below, norsk-copy asserts swapped
-  # for data-testid). Still excluded: the older #453 liga create/empty-state
-  # tests (flaky).
+  # `target: staging` (manual only) runs the same specs against torny-staging,
+  # with the five repository secrets, and the heavier lifecycle lanes.
+  #
+  # No `if` on the job: `e2e` is a required check, and a skipped job counts as
+  # passed. lib/loops/prCard.test.ts locks that, and where the secrets may stand.
   e2e:
-    if: ${{ vars.RUN_E2E == 'true' }}
     runs-on: ubuntu-latest
-    # #1709: a hang must release the shared e2e-staging slot — GitHub's default
-    # is 6 hours, which blocks every other PR's e2e for the duration (#1708).
-    # Worst observed run 6m51s (dispatch w/ lifecycle lane), PR-p95 5m18s.
+    # #1709: a hang must not hold a runner for GitHub's default of 6 hours.
     timeout-minutes: 20
-    # #1272: serialize e2e across ALL PRs. The @gate suite runs against the
-    # shared torny-staging DB with the SAME two test users (E2E_ADMIN_EMAIL /
-    # E2E_PLAYER_EMAIL). Two PRs running e2e at once collided on those users and
-    # flaked (near-proof: PR #1254 + #1257 both red ~22:00, both green on
-    # sequential re-run). A fixed group name (NOT github.ref) forces one e2e run
-    # at a time across every branch; cancel-in-progress: false lets the running
-    # one finish rather than being killed mid-flight. Tradeoff: GitHub keeps at
-    # most ONE pending run per group — with 3+ concurrent PRs a queued slot can
-    # be dropped and need a manual re-run. Accepted for solo-dev PR volume;
-    # per-run unique users is the scale-triggered escalation if this bites.
+    # #1272: two runs against staging collide on the two shared test players, so
+    # those go one at a time. A local run gets a group of its own.
     concurrency:
-      group: e2e-staging
+      group: ${{ inputs.target == 'staging' && 'e2e-staging' || format('e2e-local-{0}', github.run_id) }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
+
+      # realtime and storage stay: the app listens to one and the migrations
+      # write to the other.
+      - uses: ./.github/actions/local-supabase
+        if: inputs.target != 'staging'
+        timeout-minutes: 10
+        with:
+          github-token: ${{ github.token }}
+          exclude: studio,imgproxy,edge-runtime,logflare,vector,mailpit,postgres-meta
 
       - uses: actions/setup-node@v4
         with:
@@ -226,14 +224,46 @@ jobs:
         # Browser version follows the locked @playwright/test (package-lock.json); no separate pin.
         run: npx playwright install --with-deps chromium
 
-      - name: Authenticated e2e (golden-path + cup/liga smoke)
-        run: npm run e2e:gate
+      # The build inside e2e:gate bakes these in, so they go to GITHUB_ENV, which
+      # the NEXT step sees. The keys are made up by the CLI for this machine.
+      - name: Point at the local database
+        if: inputs.target != 'staging'
+        run: |
+          supabase status -o env \
+            --override-name api.url=NEXT_PUBLIC_SUPABASE_URL \
+            --override-name auth.anon_key=NEXT_PUBLIC_SUPABASE_ANON_KEY \
+            --override-name auth.service_role_key=SUPABASE_SERVICE_ROLE_KEY \
+            > "$RUNNER_TEMP/supabase.env" || echo "::warning::supabase status exited with $?"
+          for name in NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY SUPABASE_SERVICE_ROLE_KEY; do
+            value=$(sed -n "s/^$name=//p" "$RUNNER_TEMP/supabase.env" | head -n 1 | tr -d "\"'")
+            if [ -z "$value" ]; then echo "::error::supabase status gave no $name"; exit 1; fi
+            if [ "$name" = NEXT_PUBLIC_SUPABASE_URL ]; then echo "Database: $value"; else echo "::add-mask::$value"; fi
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+          echo "E2E_ADMIN_EMAIL=e2e-admin@example.test" >> "$GITHUB_ENV"
+          echo "E2E_PLAYER_EMAIL=e2e-player@example.test" >> "$GITHUB_ENV"
+
+      - name: Seed the local database
+        if: inputs.target != 'staging'
+        run: node .github/scripts/seed-e2e.mjs
+
+      # The only step in this job that may name a secret.
+      - name: Point at staging (manual only)
+        if: inputs.target == 'staging'
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
           E2E_PLAYER_EMAIL: ${{ secrets.E2E_PLAYER_EMAIL }}
+        run: |
+          for name in NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY SUPABASE_SERVICE_ROLE_KEY E2E_ADMIN_EMAIL E2E_PLAYER_EMAIL; do
+            echo "$name=${!name}" >> "$GITHUB_ENV"
+          done
+
+      - name: Authenticated e2e (golden-path + cup/liga smoke)
+        run: npm run e2e:gate
+        env:
           # Stub Resend in CI so the invite-notification path reaches status=sent
           # without a real API key. Prod never sets this variable (#698).
           RESEND_STUB_SEND: 'true'
@@ -250,16 +280,12 @@ jobs:
       # Quota trim (#1195): on-demand only (workflow_dispatch). It was a
       # non-blocking informational lane on every PR and the single biggest
       # minute consumer; the night runner covers these flows locally per #1183.
+      # Staging only: the seed above covers the @gate specs, not these.
       - name: Authenticated e2e — lifecycle (on-demand only, non-blocking)
-        if: ${{ github.event_name == 'workflow_dispatch' }}
+        if: inputs.target == 'staging'
         continue-on-error: true
         run: npm run e2e:lifecycle
         env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
-          E2E_PLAYER_EMAIL: ${{ secrets.E2E_PLAYER_EMAIL }}
           RESEND_STUB_SEND: 'true'
           SELFREG_RATE_LIMIT_DISABLED: 'true'
 
@@ -269,9 +295,9 @@ jobs:
       # root-cause hunt per #1073). `!cancelled()` runs this even after the gate
       # step fails (the case we care about) and after the continue-on-error
       # lifecycle lane; `if-no-files-found: ignore` keeps a green run (no traces)
-      # from failing here.
+      # from failing here. Not for staging runs.
       - name: Upload Playwright report + traces (#1132)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && inputs.target != 'staging' }}
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report

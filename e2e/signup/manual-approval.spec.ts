@@ -77,10 +77,10 @@ test.describe('Påmelding · manual_approval-modus (full flow) @gate', () => {
         .getByLabel('Valgfri hilsen til arrangøren')
         .fill(hilsen);
       await playerPage.getByRole('button', { name: 'Send forespørsel' }).click();
-      // Suksess-banner vises i stedet for redirect. Bruk data-testid (ikkje
-      // norsk copy) per test-disiplin D.
+      // Skjemaets kvittering står bare til siden er lest på nytt. Da står
+      // sidens egen der, og på en rask base er den først.
       await expect(
-        playerPage.getByTestId('request-sent-banner'),
+        playerPage.getByTestId('request-sent-banner').or(playerPage.getByTestId('request-pending')),
       ).toBeVisible({ timeout: 15_000 });
     });
 
