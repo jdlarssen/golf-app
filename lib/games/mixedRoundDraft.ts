@@ -50,15 +50,32 @@ export function draftForTemplate(
 
 /** The holes without a game. In 9 + 9 the two halves are always two stretches. */
 export function emptyStretches({ template, parts }: Pick<MixedRoundDraft, 'template' | 'parts'>): HoleStretch[] {
-  const empty: HoleStretch[] = [];
-  for (let hole = 1; hole <= MIXED_ROUND_HOLES; hole += 1) {
-    if (parts.some((part) => part.from <= hole && hole <= part.to)) continue;
-    const last = empty.at(-1);
-    if (last?.to === hole - 1 && !(template === 'nine_nine' && hole === 10)) last.to = hole;
-    else empty.push({ from: hole, to: hole });
-  }
-  return empty;
+  return stretchesOf(parts, false, template === 'nine_nine' ? 10 : null);
 }
+
+/** The holes that have a game. Neighbours are one stretch, whatever they play. */
+export const filledStretches = (parts: readonly MixedRoundPart[]): HoleStretch[] => stretchesOf(parts, true, null);
+
+/** `breakAt`: a new stretch always starts on this hole. */
+function stretchesOf(parts: readonly MixedRoundPart[], filled: boolean, breakAt: number | null): HoleStretch[] {
+  const stretches: HoleStretch[] = [];
+  for (let hole = 1; hole <= MIXED_ROUND_HOLES; hole += 1) {
+    if (parts.some((part) => part.from <= hole && hole <= part.to) !== filled) continue;
+    const last = stretches.at(-1);
+    if (last?.to === hole - 1 && hole !== breakAt) last.to = hole;
+    else stretches.push({ from: hole, to: hole });
+  }
+  return stretches;
+}
+
+/** The holes marked on the page. `open`: the first is tapped, and the last is still to come. */
+export type HoleMark = HoleStretch & { open?: boolean };
+
+/** One tap marks a hole, the next makes the stretch, also backwards, and a third starts over. */
+export const markHole = (mark: HoleMark | null, hole: number): HoleMark =>
+  mark?.open
+    ? { from: Math.min(mark.from, hole), to: Math.max(mark.to, hole), open: false }
+    : { from: hole, to: hole, open: true };
 
 export const isDraftReady = (draft: MixedRoundDraft): boolean => emptyStretches(draft).length === 0;
 

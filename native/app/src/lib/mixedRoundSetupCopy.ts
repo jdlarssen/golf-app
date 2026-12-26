@@ -1,13 +1,15 @@
 // #3209: ordene i oppsettet av Byttelag, og setningene som settes sammen av en del
 // og navnene. De bor bare her: nettet har ikke oppsettet, så `messages/no.json` har
 // dem ikke. Navnene på spillene deles med hullsiden (`mixedRoundCopy.ts`).
-import { matchupsForPart, type MixedRoundPart, type MixedRoundScoring } from '../../../../lib/games/mixedRound';
-import type {
-  HoleStretch,
-  MixedRoundFact,
-  MixedRoundTemplate,
-  MixedRoundTie,
+import { matchupsForPart, MIXED_ROUND_HOLES, type MixedRoundPart, type MixedRoundScoring, type MixedRoundWithdrawal } from '../../../../lib/games/mixedRound';
+import {
+  filledStretches,
+  type HoleStretch,
+  type MixedRoundFact,
+  type MixedRoundTemplate,
+  type MixedRoundTie,
 } from '../../../../lib/games/mixedRoundDraft';
+import { formatNameList } from './display';
 import { formatNumberNb } from './kavalkadeCopy';
 import { MIXED_ROUND_TEXT } from './mixedRoundCopy';
 
@@ -32,15 +34,21 @@ export const MIXED_SETUP_TEXT = {
   shuffle: 'Bland lagene',
   shuffled: 'Lagene er byttet.',
   pickGame: 'Velg spill',
+  ownEmpty: 'Del opp de 18 hullene som dere vil.',
+  addPart: 'Legg til del',
   bothNeedGame: 'Begge delene må ha et spill før du går videre.',
   allNeedGame: 'Alle 18 hull må ha et spill før du går videre.',
   pressToChange: 'Trykk på en del for å endre den.',
+  // «Velg hull»
+  pickHoles: 'Velg hull',
+  pickHolesSub: 'Trykk på første og siste hull.',
   // «Hva spiller dere?»
   gameSub: 'Hva spiller dere?',
   bestBallLine: 'To mot to, beste score på laget teller',
   singlesLine: 'Én mot én, to matcher',
   // Arket
   game: 'Spill',
+  holes: 'Hull',
   save: 'Lagre',
   whoTogether: 'Hvem spiller sammen?',
   whoMeets: 'Hvem møter hvem?',
@@ -57,6 +65,21 @@ export const MIXED_SETUP_TEXT = {
   // «Klar?»
   setupRow: 'Oppsett',
   lockedAfterPublish: 'Oppsettet kan ikke endres etter publisering.',
+  handicap: 'Handicap',
+  scoring: { net: 'Netto', gross: 'Brutto' } satisfies Record<MixedRoundScoring, string>,
+  shareBestBall: 'Andel i best ball',
+  shareOwn: 'Andel i singler og alle mot alle',
+  whenWithdrawn: 'Hvis noen trekker seg',
+  withdrawal: {
+    play_on: {
+      label: 'Dere andre spiller videre',
+      hint: 'Makkeren spiller alene. I singler vinner motstanderen hullet. I alle mot alle spiller resten videre.',
+    },
+    stop: {
+      label: 'Hullene gir ingen poeng',
+      hint: 'Resten av hullene gir ingen poeng til noen. Poengene dere har vunnet, står.',
+    },
+  } satisfies Record<MixedRoundWithdrawal, { label: string; hint: string }>,
 } as const;
 
 /** Navnet på oppsettet (`draftName`), på kortet, over delene og på «Klar?». */
@@ -108,6 +131,14 @@ export function tieText(tie: MixedRoundTie, { points, to }: MixedRoundPart): { l
   if (tie === 'none') return { label: 'Ingen får poeng' };
   if (tie === 'half') return { label: `${formatNumberNb(points / 2)} poeng til hver som står likt` };
   return { label: 'Poenget flyttes til neste hull', hint: `Er hull ${to} også likt, får ingen poeng.` };
+}
+
+/** Linja over delene i «Bygg din egen» til alle hullene har et spill. */
+export function progressText(parts: readonly MixedRoundPart[]): string {
+  const filled = filledStretches(parts);
+  if (filled.length === 0) return MIXED_SETUP_TEXT.ownEmpty;
+  const left = filled.reduce((sum, { from, to }) => sum - (to - from + 1), MIXED_ROUND_HOLES);
+  return `Hull ${formatNameList(filled.map(stretchText))} er satt opp. ${left} hull igjen.`;
 }
 
 /** Setningen under delene (`draftFact`). */

@@ -2869,6 +2869,59 @@ describe('CreateGame: Byttelag (#3209)', () => {
     await act(async () => answer({ ok: true, gameId: 'g-1' }));
   });
 
+  it('«Bygg din egen» fra tomt til publisert: tre deler, hull 12 for seg, og reglene på «Klar?»', async () => {
+    publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g-1' });
+    await toPlayers(['p2', 'p3', 'p4']);
+    await press('create-next');
+    await press('mixed-template-own');
+    await press('mixed-next');
+    /** «Legg til del» på et tomt felt, hullene, spillet og «Lagre». */
+    const add = async (field: number, from: number, to: number, game: string) => {
+      await press(`mixed-empty-${field}`);
+      expect(title()).toBe('Velg hull');
+      expect(isDisabled('mixed-next')).toBe(true);
+      await press(`mixed-hole-${from}`);
+      await press(`mixed-hole-${to}`);
+      await press('mixed-next');
+      await press(`mixed-game-${game}`);
+      await press('mixed-save');
+    };
+    await add(1, 1, 4, 'best_ball');
+    await add(5, 9, 5, 'all');
+    await add(10, 10, 18, 'singles');
+    expect(screen.getByTestId('mixed-setup-name')).toHaveTextContent('Eget oppsett');
+
+    // Hull 12 ut av 10–18: ingenting er skrevet før «Lagre».
+    await press('mixed-part-10');
+    await press('mixed-row-holes');
+    await press('mixed-hole-3');
+    await pressBack();
+    expect(title()).toBe('Hull 10–18');
+    await press('mixed-row-holes');
+    await press('mixed-hole-12');
+    await press('mixed-next');
+    expect(title()).toBe('Hull 12');
+    await press('mixed-save');
+    await press('mixed-next');
+
+    await press('create-advanced-toggle');
+    await press('mixed-share-best-ball-minus');
+    await press('mixed-withdrawal-stop');
+    await press('create-publish');
+    const { payload } = buildDraftPayload(publishGameMock.mock.calls[0]![0]);
+    expect(payload.mode_config).toMatchObject({
+      allowance: { best_ball: 85, own: 100 },
+      withdrawal: 'stop',
+      parts: [
+        { from: 1, to: 4, game: 'best_ball' },
+        { from: 5, to: 9, game: 'all' },
+        { from: 10, to: 11, game: 'singles' },
+        { from: 12, to: 12, game: 'singles' },
+        { from: 13, to: 18, game: 'singles' },
+      ],
+    });
+  });
+
   it('tre spillere gir grå knapp', async () => {
     await toPlayers(['p2', 'p3']);
     expect(isDisabled('create-next')).toBe(true);

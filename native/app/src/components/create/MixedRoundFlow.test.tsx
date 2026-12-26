@@ -6,7 +6,9 @@ import type { MixedRoundPart } from '../../../../../lib/games/mixedRound';
 import { draftForTemplate } from '../../../../../lib/games/mixedRoundDraft';
 import { mixedRoundBack } from './MixedRoundFlow';
 import { MixedRoundGamePicker } from './MixedRoundGamePicker';
+import { MixedRoundHolesPage } from './MixedRoundHolesPage';
 import { MixedRoundPartSheet } from './MixedRoundPartSheet';
+import { MixedRoundRules } from './MixedRoundRules';
 import { MixedRoundStep } from './MixedRoundStep';
 import { MixedRoundTemplates } from './MixedRoundTemplates';
 
@@ -26,7 +28,7 @@ describe('«Velg oppsett»', () => {
     const onChoose = jest.fn();
     await render(<MixedRoundTemplates chosen="nine_nine" onChoose={onChoose} onNext={jest.fn()} />);
     const checked = screen.getAllByRole('radio').map((card) => card.props.accessibilityState.checked);
-    expect(checked).toEqual([true, false, false]);
+    expect(checked).toEqual([true, false, false, false]);
     await fireEvent.press(screen.getByTestId('mixed-template-three_by_six'));
     expect(onChoose).toHaveBeenCalledWith('three_by_six');
     expect(disabled('mixed-next')).toBe(false);
@@ -86,6 +88,27 @@ describe('«Oppsettet for runden»', () => {
     announce.mockRestore();
   });
 
+  it.each<[string, MixedRoundPart[], string]>([
+    ['tomt', [], 'Del opp de 18 hullene som dere vil.'],
+    ['én del', [part({ ...BEST_BALL, to: 4 })], 'Hull 1–4 er satt opp. 14 hull igjen.'],
+    [
+      'to strekk, og naboer er ett',
+      [part({ ...BEST_BALL, to: 2 }), part({ ...ALL, from: 3, to: 4 }), part({ ...ALL, from: 10, to: 12 })],
+      'Hull 1–4 og 10–12 er satt opp. 11 hull igjen.',
+    ],
+    ['ferdig', [BEST_BALL, part({ ...ALL, from: 10, to: 18 })], '9 + 9'],
+  ])('«Bygg din egen», %s: linja sier hva som er satt opp', async (_name, parts, line) => {
+    await render(step({ ...draftForTemplate('own'), parts }));
+    expect(screen.getByTestId('mixed-setup-name')).toHaveTextContent(line);
+    expect(disabled('mixed-next')).toBe(line !== '9 + 9');
+  });
+
+  it('«Bygg din egen» er ett tomt felt med «Legg til del»', async () => {
+    await render(step(draftForTemplate('own')));
+    expect(screen.getByLabelText('Hull 1–18. Legg til del')).toBeTruthy();
+    expect(screen.getByTestId('mixed-missing')).toHaveTextContent(/Alle 18 hull/);
+  });
+
   it('stor tekst setter hullene over blokka', async () => {
     const directionOf = () => {
       const row = screen.getByTestId('mixed-part-1').parent!.parent!;
@@ -112,9 +135,86 @@ describe('«Hva spiller dere?»', () => {
   });
 });
 
+describe('«Velg hull»', () => {
+  const holes = (mark: Parameters<typeof MixedRoundHolesPage>[0]['mark'], onMark = jest.fn()) => (
+    <MixedRoundHolesPage mark={mark} onMark={onMark} onNext={jest.fn()} />
+  );
+
+  it('18 ruter i rader på seks, og «Neste» er grå til et hull er valgt', async () => {
+    const { rerender } = await render(holes(null));
+    expect(screen.getAllByLabelText(/^Hull \d+$/)).toHaveLength(18);
+    expect(screen.getByTestId('mixed-holes').children).toHaveLength(3);
+    expect(disabled('mixed-next')).toBe(true);
+    await rerender(holes({ from: 4, to: 4, open: true }));
+    expect(disabled('mixed-next')).toBe(false);
+  });
+
+  it('rutene sier om de er valgt, og strekket leses opp når det endres', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    const onMark = jest.fn();
+    await render(holes({ from: 4, to: 4, open: true }, onMark));
+    const chosen = () => screen.getAllByLabelText(/^Hull \d+$/).filter((h) => h.props.accessibilityState.selected);
+    expect(chosen().map((h) => h.props.accessibilityLabel)).toEqual(['Hull 4']);
+    await fireEvent.press(screen.getByTestId('mixed-hole-2'));
+    expect(onMark).toHaveBeenCalledWith({ from: 2, to: 4, open: false });
+    expect(announce).toHaveBeenCalledWith('Hull 2–4');
+    announce.mockRestore();
+  });
+
+  it.each([
+    [320, 4],
+    [375, 8],
+  ])('på %s bredde er mellomrommet %s, så rutene er minst 44', async (width, gap) => {
+    Dimensions.set({ window: { ...window, width, fontScale: 1 }, screen: { ...window, width, fontScale: 1 } });
+    await render(holes(null));
+    const row = screen.getByTestId('mixed-hole-1').parent!;
+    expect(StyleSheet.flatten(row.props.style).gap).toBe(gap);
+    expect((width - 32 - 5 * gap) / 6).toBeGreaterThanOrEqual(44);
+  });
+});
+
+describe('reglene på «Klar?»', () => {
+  const RULES = draftForTemplate('nine_nine');
+
+  it('netto viser andelene, og de går fra 0 til 100 i steg på 5', async () => {
+    const onChange = jest.fn();
+    const { rerender } = await render(<MixedRoundRules rules={RULES} onChange={onChange} />);
+    expect(screen.getByTestId('mixed-share-best-ball')).toHaveTextContent('90 %');
+    expect(screen.getByTestId('mixed-share-own')).toHaveTextContent('100 %');
+    expect(disabled('mixed-share-own-plus')).toBe(true);
+    await fireEvent.press(screen.getByTestId('mixed-share-best-ball-minus'));
+    expect(onChange).toHaveBeenCalledWith({ allowance: { best_ball: 85, own: 100 } });
+    await rerender(<MixedRoundRules rules={{ ...RULES, allowance: { best_ball: 0, own: 100 } }} onChange={onChange} />);
+    expect(disabled('mixed-share-best-ball-minus')).toBe(true);
+  });
+
+  it('brutto skjuler andelene uten å endre dem', async () => {
+    const onChange = jest.fn();
+    const { rerender } = await render(<MixedRoundRules rules={RULES} onChange={onChange} />);
+    await fireEvent.press(screen.getByTestId('mixed-scoring-gross'));
+    expect(onChange).toHaveBeenCalledWith({ scoring: 'gross' });
+    await rerender(<MixedRoundRules rules={{ ...RULES, scoring: 'gross' }} onChange={onChange} />);
+    expect(screen.queryByTestId('mixed-share-own')).toBeNull();
+  });
+
+  it('når noen trekker seg, spiller dere videre til noe annet er valgt', async () => {
+    const onChange = jest.fn();
+    await render(<MixedRoundRules rules={RULES} onChange={onChange} />);
+    expect(screen.getAllByRole('radio').map((row) => row.props.accessibilityState.checked)).toEqual([true, false]);
+    await fireEvent.press(screen.getByTestId('mixed-withdrawal-stop'));
+    expect(onChange).toHaveBeenCalledWith({ withdrawal: 'stop' });
+  });
+
+  it('stor tekst setter andelene under hverandre', async () => {
+    Dimensions.set({ window: { ...window, fontScale: 2 }, screen: { ...window, fontScale: 2 } });
+    await render(<MixedRoundRules rules={RULES} onChange={jest.fn()} />);
+    expect(StyleSheet.flatten(screen.getByTestId('mixed-shares').props.style).flexDirection).toBe('column');
+  });
+});
+
 describe('arket', () => {
   const sheet = (p: MixedRoundPart, onChange = jest.fn()) => (
-    <MixedRoundPartSheet part={p} names={NAMES} scoring="net" onChange={onChange} onGame={jest.fn()} onSave={jest.fn()} />
+    <MixedRoundPartSheet part={p} names={NAMES} scoring="net" onChange={onChange} onGame={jest.fn()} onHoles={jest.fn()} onSave={jest.fn()} />
   );
   const choices = () => screen.getAllByRole('radio').map((row) => row.props.testID.replace('mixed-', ''));
   const PAIRS = ['pairing-12-34', 'pairing-13-24', 'pairing-14-23'];
@@ -134,6 +234,11 @@ describe('arket', () => {
     await render(sheet(p));
     expect(choices()).toEqual(expected);
     expect(screen.queryByText(/Er det likt til slutt/) !== null).toBe(p.game === 'best_ball' && p.per === 'part');
+  });
+
+  it('raden «Hull» sier hvilke hull delen har', async () => {
+    await render(sheet(SINGLES));
+    expect(screen.getByLabelText('Hull: 1–9')).toBeTruthy();
   });
 
   it('halve poengsummen følger poengene, og stegvelgeren går fra 1 til 5', async () => {
@@ -163,7 +268,13 @@ describe('ett steg tilbake', () => {
   const fresh = { part: BEST_BALL, saved: null };
   const same = { part: BEST_BALL, saved: BEST_BALL };
   const changed = { part: part({ ...BEST_BALL, points: 2 }), saved: BEST_BALL };
+  const mark = { from: 2, to: 5 };
+  it('i «Bygg din egen» går spillene fra et tomt felt til hullene', () => {
+    expect(mixedRoundBack({ at: 'game', stretch, edit: null }, 'own')).toEqual({ at: 'holes', mark: stretch, edit: null });
+  });
   it.each<[string, Parameters<typeof mixedRoundBack>[0], ReturnType<typeof mixedRoundBack>]>([
+    ['hullene fra et tomt felt går til oppsettet', { at: 'holes', mark, edit: null }, { at: 'setup' }],
+    ['hullene fra arket forkaster markeringen', { at: 'holes', mark, edit: same }, { at: 'part', edit: same }],
     ['«Velg oppsett» går til spillerlista', { at: 'templates' }, null],
     ['oppsettet går til kortene', { at: 'setup' }, { at: 'templates' }],
     ['spillene fra et tomt felt', { at: 'game', stretch, edit: null }, { at: 'setup' }],
@@ -172,6 +283,6 @@ describe('ett steg tilbake', () => {
     ['en urørt del går til oppsettet', { at: 'part', edit: same }, { at: 'setup' }],
     ['en endret del spør først', { at: 'part', edit: changed }, { at: 'part', edit: changed, asking: true }],
   ])('%s', (_name, page, back) => {
-    expect(mixedRoundBack(page)).toEqual(back);
+    expect(mixedRoundBack(page, 'nine_nine')).toEqual(back);
   });
 });

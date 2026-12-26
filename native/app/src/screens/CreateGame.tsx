@@ -30,6 +30,7 @@ import { CourseStep } from '../components/create/CourseStep';
 import { FormatStep } from '../components/create/FormatStep';
 import { PlayersStep, teeChoiceNote } from '../components/create/PlayersStep';
 import { playerTeeOf } from '../components/create/TeeSign';
+import { MixedRoundRules } from '../components/create/MixedRoundRules';
 import { PlayerTray } from '../components/create/PlayerTray';
 import { TeamsStep } from '../components/create/TeamsStep';
 import { MixedRoundFlow, mixedRoundBack, usePageLock, type MixedRoundPage } from '../components/create/MixedRoundFlow';
@@ -1161,7 +1162,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     if (leavingRef.current) navigation.dispatch(data.action);
     else if (busy) return;
     else if (showTeamsScreen) setTeamsScreen(false);
-    else if (mixedPage) setMixedPage(mixedRoundBack(mixedPage));
+    else if (mixedPage) setMixedPage(mixedRoundBack(mixedPage, mixedRoundDraftOf(setup).template));
     else {
       const prev = STEPS[stepIndex - 1]!;
       setTeamsScreen(prev === 'players' && teamsScreenApplies);
@@ -1170,7 +1171,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     }
   });
   // #3097: toppen følger steget. Før tegningen, så kickeren aldri står ett steg bak.
-  const onMixedPart = mixedPage?.at === 'game' || mixedPage?.at === 'part';
+  const onMixedPart = mixedPage !== null && mixedPage.at !== 'templates' && mixedPage.at !== 'setup';
   useLayoutEffect(() => {
     navigation.setOptions(onMixedPart ? MIXED_PART_TOP : wizardTopOptions(stepIndex));
   }, [navigation, onMixedPart, stepIndex]);
@@ -1505,6 +1506,14 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
                   }
                 : null,
           })}
+          rules={
+            gameMode === 'mixed_round' ? (
+              <MixedRoundRules
+                rules={mixedRoundDraftOf(setup)}
+                onChange={(change) => changeSetup({ mixedRound: { ...mixedRoundDraftOf(setup), ...change } })}
+              />
+            ) : undefined
+          }
           checklistNote={gameMode === 'mixed_round' ? MIXED_SETUP_TEXT.lockedAfterPublish : undefined}
           seats={
             showsSeatsAndDeadline(registration.mode, intent === 'klubb') ? (
