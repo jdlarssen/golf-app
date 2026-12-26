@@ -13,8 +13,8 @@
 
   Palette mirrors app/globals.css (forest + champagne + linen), same precedent
   as the hand-written 404 response in proxy.ts.
-  NB: bump CACHE_VERSION in public/sw.js when this file changes — it is only
-  re-fetched when a new service worker installs.
+  NB: change the "Last changed" line in public/sw.js when this file changes (it
+  is only re-fetched when a new service worker installs). Leave CACHE_VERSION.
 -->
 <html lang="nb">
 <head>
@@ -39,9 +39,11 @@ button[hidden]{display:none}
 <h1>Du er uten nett</h1>
 <p>Slagene du har tastet ligger på telefonen. Åpne runden igjen når du har nett, så sendes slagene.</p>
 <div class="actions">
-  <!-- href="" = this document's own URL. The SW serves the page on the failing
-       route, so this is a plain, JS-free retry of exactly that navigation. -->
-  <a href="" data-testid="offline-retry">Prøv igjen</a>
+  <!-- The SW serves this page on the failing route, so a reload retries exactly
+       that navigation. The script below does it: following href="" drops what is
+       after #, which is the key of a scoring link. href="" is the fallback if the
+       script does not run. -->
+  <a href="" id="retry" data-testid="offline-retry">Prøv igjen</a>
   <button type="button" id="back" data-testid="offline-back" hidden>Tilbake</button>
 </div>
 <script>
@@ -52,6 +54,10 @@ button[hidden]{display:none}
     b.hidden = false;
     b.addEventListener('click', function () { history.back(); });
   }
+  document.getElementById('retry').addEventListener('click', function (e) {
+    e.preventDefault();
+    location.reload();
+  });
   // Then the round's page is loaded, and it sends the strokes.
   window.addEventListener('online', function () { location.reload(); });
 </script>
