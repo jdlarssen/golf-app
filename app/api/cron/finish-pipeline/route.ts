@@ -30,7 +30,7 @@ import { runFinishPipelineForGame } from '@/lib/games/runFinishPipeline';
 // non-idempotent varsler and bills an Anthropic call. A `ran: false` therefore
 // means "another runner owns this game" — an ordinary outcome, not a failure.
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 // `finishPipeline`, not the template's `cron/<route-name>`: every line this sweep
 // produces — from this file and from inside runFinishPipeline — then carries one
@@ -49,7 +49,7 @@ const LOG_PREFIX = 'finishPipeline';
 // What IS bounded is the batch, and the claim-first design is precisely why it
 // has to be: a game claimed and then cut off by the platform's `maxDuration`
 // loses its tail for good. One tail can bill an Anthropic round-report call, so
-// five per pass keeps even a slow loop inside the 60s budget while still
+// five per pass keeps even a slow loop inside the 300 s budget while still
 // draining 300 games/hour after an outage. Oldest finish first, so nothing at
 // the back of a backlog starves. The one step whose time grows with Tørny's
 // size, the notice to everyone about a hole-in-one (#2894, measured ~95 per

@@ -35,7 +35,7 @@ import {
 // `player_evening_reminder_sent_at is null`) gjør at hvert varsel går én gang
 // per runde, også når to kjøringer møtes.
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 const LOG_PREFIX = 'eveningBefore';
 
@@ -43,7 +43,7 @@ const LOG_PREFIX = 'eveningBefore';
 // `eveningSweepWindow`), og en runde som aldri blir «due» (en solorunde),
 // blir stående som kandidat. Tidligst tee-off først, så morgendagens runder
 // kommer før overmorgens. 50 × (spillerliste + krav) holder seg godt innenfor
-// 60 s.
+// 300 s.
 const SWEEP_BATCH_LIMIT = 50;
 
 // #2450: spillernes pass sender ett varsel per spiller, ikke per runde, så
@@ -52,7 +52,7 @@ const PLAYERS_BATCH_LIMIT = 20;
 
 // #2450: ingen ny runde startes når kjøringen har gått så lenge. En klubbrunde
 // med 150 spillere og e-post til de fleste tar sin tid, og funksjonen stoppes
-// etter 60 s (`maxDuration`) med stempelet alt satt. Resten tas i neste kjøring.
+// etter 300 s (`maxDuration`) med stempelet alt satt. Resten tas i neste kjøring.
 const PLAYERS_TIME_BUDGET_MS = 30_000;
 
 export async function POST(request: NextRequest) {
