@@ -2,6 +2,7 @@
 
 import { redirect } from '@/i18n/navigation';
 import { getLocale } from 'next-intl/server';
+import { revalidatePath } from '@/lib/i18n/revalidateLocalePath';
 import { getServerClient } from '@/lib/supabase/server';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { requireAdmin } from '@/lib/admin/auth';
@@ -203,5 +204,7 @@ export async function updateUser(formData: FormData) {
     console.error('[admin/spillere] course-handicap recompute threw', err);
   }
 
+  // Empties what the browser's «back» reads, so the form gets the new values.
+  revalidatePath(`/admin/spillere/${id}`);
   redirect({ href: `/admin/spillere/${id}?status=updated`, locale });
 }

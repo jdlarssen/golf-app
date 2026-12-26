@@ -7,7 +7,7 @@ import { isValidElement, type ComponentType, type ReactElement, type ReactNode }
  */
 export async function findMount<P>(
   node: ReactNode,
-  target: ComponentType<P>,
+  target: ComponentType<P> | string,
   body?: string,
 ): Promise<ReactElement<P> | null> {
   if (Array.isArray(node)) {
