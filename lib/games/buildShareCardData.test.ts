@@ -1231,11 +1231,17 @@ describe('solo_strokeplay — a league flight of four (#2850)', () => {
   });
 });
 
-describe('mini_cup — the final is the match on the card (#3199)', () => {
+describe('mini_cup — the four places, and the final as the match (#3199)', () => {
   const nameByUserId = names(['a', 'Alice'], ['b', 'Bob'], ['c', 'Charlie'], ['d', 'Dave']);
   const card = (result: ModeResult, sharerId: string | null = null) =>
     // Seats are not teams: a stray team name must not name a finalist.
     buildShareCardData({ result, nameByUserId, sharerId, parByHole: PAR_72, sideWinners: [], teamNames: { 1: 'Lag 1' } });
+
+  it('the four places in order, open ones without a rank', () => {
+    const places = (result: ModeResult) => card(result).cupPlaces?.map((p) => [p.rank, p.name]);
+    expect(places(miniCupRound())).toEqual([[1, 'Alice'], [2, 'Charlie'], [3, 'Dave'], [4, 'Bob']]);
+    expect(places(miniCupRound({ through: 3 }))?.map(([rank]) => rank)).toEqual([null, null, null, null]);
+  });
 
   it('the finalists, the winner and the margin', () => {
     const { band, match } = card(miniCupRound({ finalHole10: 5 }), 'c');
