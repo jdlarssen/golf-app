@@ -26,8 +26,10 @@ import { openOrReturn } from '../lib/backTo';
 import { LINEUP_TEXT, lineupFailureText, lineupLoadFailureText } from '../lib/cupLineupCopy';
 import { SETUP_APP_TEXT, setupLoadFailureText } from '../lib/cupSetupCopy';
 import { useLatestLoad } from '../lib/useLatestLoad';
+import { useOnResume } from '../lib/useOnResume';
 import type { ScreenProps } from '../navigation';
 import { FONTS, interLine, TAP, useTheme } from '../theme';
+import { deliveredTeams } from './CupDeleteSession';
 
 /** Hvilken knapp siste handling kom fra: feilen skal stå der (#2087). */
 type Target = { sessionId: string | null; team: 1 | 2 | null; form: 'planned' | 'open' | null };
@@ -58,6 +60,7 @@ export function CupLineup({ route, navigation }: ScreenProps<'CupLineup'>) {
     }
   }, [cupId, latest]);
 
+  useOnResume(load);
   useFocusEffect(
     useCallback(() => {
       void load();
@@ -121,7 +124,7 @@ export function CupLineup({ route, navigation }: ScreenProps<'CupLineup'>) {
         sessionId,
         format: session.format,
         slotCount: session.slotCount,
-        delivered: session.teams.filter((team) => team.submittedAt !== null).length as 0 | 1 | 2,
+        delivered: deliveredTeams(session),
       });
     },
   };
