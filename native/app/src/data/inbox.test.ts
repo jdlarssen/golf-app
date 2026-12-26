@@ -169,6 +169,15 @@ describe('decideRegistration', () => {
     expect(await inbox().decideRegistration('n1', 'reject')).toEqual({ ok: false, reason });
   });
 
+  // #3174: serveren sender en kode alle apper kjenner, og grunnen ved siden av.
+  it.each([
+    [{ error: 'game_locked', reason: 'cup_roster_locked' }, 'cup_roster_locked'],
+    [{ error: 'game_locked' }, 'game_locked'],
+  ])('%j leses som %s', async (body, reason) => {
+    respondWith(409, body);
+    expect(await inbox().decideRegistration('n1', 'approve')).toEqual({ ok: false, reason });
+  });
+
   it('uten nett går kallet ikke ut', async () => {
     mockNetwork.online = false;
     expect(await inbox().decideRegistration('n1', 'approve')).toEqual({ ok: false, reason: 'offline' });

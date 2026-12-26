@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { authenticatedUserId, callerScopedClient } from '@/lib/api/appAuth';
+import { refusalBody } from '@/lib/api/refusalBody';
 import { decideFromInbox } from '@/lib/notifications/decideFromInbox';
 import { inboxPerson } from '@/lib/notifications/inboxSections';
 import { getInboxTranslator } from '@/lib/notifications/inboxTranslator';
@@ -31,9 +32,11 @@ import { isUuid } from '@/lib/url/isUuid';
 //     403 { error: 'forbidden' }
 //     404 { error: 'not_found' }
 //     409 { error: 'not_pending' | 'request_not_found' | 'game_not_found'
-//                  | 'game_locked' | 'no_team_slot' | 'cup_roster_locked'
+//                  | 'game_locked' | 'no_team_slot'
 //                  | 'proposal_not_found' | 'course_not_found' | 'hole_count_locked'
 //                  | 'course_changed' | 'bad_payload' }
+//         { error: 'game_locked', reason: 'cup_roster_locked' } for en runde i en cup:
+//         `reason` er for apper som kjenner koden (`refusalBody`)
 //     500 { error: 'failed' }
 
 export async function POST(
@@ -120,7 +123,7 @@ export async function POST(
 /** 403 for no access, 500 for an error, 409 for the rest: the matter is settled or cannot be taken in. */
 function failure(reason: string) {
   if (reason === 'error') return NextResponse.json({ error: 'failed' }, { status: 500 });
-  return NextResponse.json({ error: reason }, { status: reason === 'forbidden' ? 403 : 409 });
+  return NextResponse.json(refusalBody(reason), { status: reason === 'forbidden' ? 403 : 409 });
 }
 
 async function readDecision(request: NextRequest): Promise<'approve' | 'reject' | null> {
