@@ -10,10 +10,12 @@ import { buildSupabaseMock } from '@/tests/serverActionMocks';
  */
 
 let gamesDeleted: unknown[] = [];
+/** The database takes the cup off its games when the cup goes. */
+let cupGone = () => false;
 
 function respond(op: QueryOp): QueryResponse {
   if (op.table !== 'games') throw new Error(`admin-klienten rører ikke ${op.table}`);
-  return { data: gamesDeleted, error: null };
+  return { data: cupGone() ? [] : gamesDeleted, error: null };
 }
 const fake = createAdminClientMock({ tokens: {}, respond });
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => fake.client }));
@@ -29,6 +31,7 @@ const { deleteCupCore } = await import('./deleteCupCore');
 const CUP_ROW = { data: { id: 'cup', name: 'Klubbmesterskapet' }, error: null };
 const run = (queue: QueryResponse[]) => {
   const caller = buildSupabaseMock(queue);
+  cupGone = () => caller.__fromCalls.some((c) => c.table === 'tournaments' && c.method === 'delete');
   return { caller, result: deleteCupCore(caller as never, 'cup') };
 };
 
