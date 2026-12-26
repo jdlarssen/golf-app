@@ -924,6 +924,17 @@ describe('GameWizard — #2485 ?bane= velger banen og forsvinner fra adressen', 
       expect(stored()).toBe(1);
     });
 
+    it.each(['klubb', 'cup'] as const)('en titt innom lenken for %s sletter ikke utkastet', async (intent) => {
+      await seedDraft();
+      const { unmount } = render(wizardElement({ courses: COURSES_TWO, initialIntent: intent }));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+      expect(courseInput()?.value ?? '').toBe('');
+      unmount();
+      searchString = 'step=3';
+      render(element());
+      await waitFor(() => expect(courseInput().value).toBe('course-1'));
+    });
+
     it('steget følger adressen den vises på, og adressen blir stående', async () => {
       await leaveAndReturn(() => {});
       expect(searchString).toBe('');
