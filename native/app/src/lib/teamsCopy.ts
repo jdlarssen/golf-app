@@ -13,6 +13,7 @@
 // humanizer-sjekken.
 import type { PickerSubtitle, StepFourInstruction } from '../../../../lib/wizard/pickerSubtitle';
 import type { StepFourMissing, StepFourMissingKey } from '../../../../lib/wizard/stepFourPlayers';
+import { APP_MODE_LABELS } from './appFormats';
 import { formatNameList } from './display';
 import { lineupTranslator } from './formatPickCopy';
 import type { TeeGenderUi } from './wizardPayload';
@@ -230,7 +231,7 @@ export const MISSING_TEXT: Record<StepFourMissingKey, (v: { count?: number; rema
   rrUnderMin: (v) => `${v.remaining} ${plural(v.remaining!, 'spiller til', 'spillere til')}`,
   rrTooMany: () => 'for mange spillere — Round Robin krever nøyaktig 4',
   aceyTooMany: () => 'for mange spillere — Acey Deucey krever nøyaktig 4',
-  miniCupTooMany: () => 'for mange spillere — Minicup krever nøyaktig 4',
+  miniCupTooMany: () => `for mange spillere — ${APP_MODE_LABELS.mini_cup} krever nøyaktig 4`,
   patsomeUnderMin: (v) => plural(v.remaining!, 'minst 1 spiller til', `minst ${v.remaining} spillere til`),
   patsomeOdd: () => 'partall antall spillere (lag à 2)',
   patsomeAssign: () => 'lagfordeling (lag à 2)',

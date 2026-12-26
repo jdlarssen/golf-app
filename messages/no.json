@@ -1936,7 +1936,7 @@
       "too_many_players_for_mode": "Du har valgt flere spillere enn formatet tar. Ta bort noen før du publiserer.",
       "mode_locked_after_publish": "Spillformen kan ikke endres etter at spillet er publisert. Slett spillet og opprett et nytt hvis du vil bytte spillform.",
       "invalid_game_mode": "Den valgte spillformen er ikke tilgjengelig. Velg en annen spillform og prøv igjen.",
-      "mini_cup_setup_unreadable": "Nettsiden kjenner ikke oppsettet på denne minicupen, så endringene ble ikke lagret.",
+      "mini_cup_setup_unreadable": "Nettsiden kjenner ikke oppsettet av denne runden, så endringene ble ikke lagret.",
       "mini_cup_shotgun": "Minicup må starte på hull 1. Ta bort «Shotgun-start» og prøv igjen.",
       "mini_cup_hidden_standings": "Minicup kan ikke spilles med «Avslør på slutten». Velg «Vis alt under runden» og prøv igjen.",
       "bad_registration_mode": "Valget for hvem som kan melde seg på er ugyldig. Sett det på nytt under «Hvem kan melde seg på?».",
@@ -9333,6 +9333,7 @@
       "lowest_handicap": "{name} {match, select, semifinal {gikk videre} other {vant}} med lavest handicap.",
       "setup_order": "{name} {match, select, semifinal {gikk videre} other {vant}}. Alt var likt, og {name} står først i oppsettet."
     },
+    "openFinals": "{match, select, final {Finalen har ingen vinner ennå. Avslutter du nå, står den uten vinner.} bronze {Bronsefinalen har ingen vinner ennå. Avslutter du nå, står den uten vinner.} other {Finalen og bronsefinalen har ingen vinner ennå. Avslutter du nå, står de uten vinner.}}",
     "wonCup": "{name} vant <gold>minicupen</gold>",
     "finalSummary": "Finalen: {margin} mot {name}",
     "finalSummaryLevel": "Finalen: likt mot {name}",

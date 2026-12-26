@@ -2,10 +2,35 @@ import 'server-only';
 import { cache } from 'react';
 import { playerShortName } from '@/lib/names/playerName';
 import { buildModeResultForGame, type GameForScoring } from '@/lib/scoring/buildModeResultForGame';
+import type { MiniCupResult } from '@/lib/scoring/modes/miniCup';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { selectAllRows } from '@/lib/supabase/selectAllRows';
 import { missingChoices, type MissingChoices } from './missingChoices';
+
+type AdminClient = ReturnType<typeof getAdminClient>;
+
+async function readGame(admin: AdminClient, gameId: string): Promise<GameForScoring> {
+  const { data, error } = await admin
+    .from('games')
+    .select('id, game_mode, mode_config, course_id, hole_from, hole_to, source_game_id')
+    .eq('id', gameId)
+    .single<GameForScoring>();
+  if (error) throw error;
+  return data;
+}
+
+/** The matches of a minicup, for the pages that finish it (#3199). `null` when a read failed: then we say nothing. */
+export async function readMiniCupResult(gameId: string): Promise<MiniCupResult | null> {
+  try {
+    const admin = getAdminClient();
+    const result = await buildModeResultForGame(admin, await readGame(admin, gameId));
+    return result?.kind === 'mini_cup' ? result : null;
+  } catch (err) {
+    console.error('[readMiniCupResult] read failed', err);
+    return null;
+  }
+}
 
 /**
  * `missingChoices` for a page: the holes, and the short name of each wolf.
@@ -24,12 +49,7 @@ export const readMissingChoices = cache(
     if (gameMode !== 'wolf' && gameMode !== 'bingo_bango_bongo') return null;
     try {
       const admin = getAdminClient();
-      const { data: game, error } = await admin
-        .from('games')
-        .select('id, game_mode, mode_config, course_id, hole_from, hole_to, source_game_id')
-        .eq('id', gameId)
-        .single<GameForScoring>();
-      if (error) throw error;
+      const game = await readGame(admin, gameId);
 
       const [result, scores] = await Promise.all([
         buildModeResultForGame(admin, game),

@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react-native';
+import { buildMiniCupConfig } from '../../../../lib/games/miniCup';
 import type { GameBundle } from '../data/gameBundle';
 import { MissingChoicesNotice } from './MissingChoicesNotice';
 
@@ -23,6 +24,7 @@ jest.mock('../data/choices', () => ({
       .map((holeNumber) => ({ holeNumber, wolfUserId: mockIds[(holeNumber - 1) % 4], choice: 'lone', partnerUserId: null })),
   ),
 }));
+const { listScoresForGame } = jest.requireMock('../data/db') as { listScoresForGame: jest.Mock };
 const { seedGameScores } = jest.requireMock('../data/seedScores') as { seedGameScores: jest.Mock };
 
 const bundle = (gameMode: string) =>
@@ -50,6 +52,30 @@ describe('MissingChoicesNotice', () => {
     await waitFor(() => expect(log).toHaveBeenCalled());
     expect(screen.queryByTestId('missing-choices')).toBeNull();
     log.mockRestore();
+  });
+
+  // #3199: slagene i mocken stopper på hull 9, så ingen av finalene er spilt.
+  describe('Minicup', () => {
+    const miniCup = () => {
+      const base = bundle('mini_cup');
+      const holes = Array.from({ length: 18 }, (_, i) => ({ ...base.holes[0]!, holeNumber: i + 1, strokeIndex: i + 1 }));
+      return { ...base, game: { ...base.game, modeConfig: buildMiniCupConfig(), holeRange: { from: 1, to: 18 } }, holes } as unknown as GameBundle;
+    };
+
+    it('sier at finalene ikke har noen vinner, også til en arrangør som ikke spiller', async () => {
+      await render(<MissingChoicesNotice bundle={miniCup()} userId="arrangør" />);
+      expect(await screen.findByTestId('missing-choices')).toHaveTextContent(
+        'Finalen og bronsefinalen har ingen vinner ennå. Avslutter du nå, står de uten vinner.',
+      );
+    });
+
+    it('uten et eneste slag vet vi ikke, og da står det ingenting', async () => {
+      seedGameScores.mockClear();
+      listScoresForGame.mockResolvedValueOnce([]);
+      await render(<MissingChoicesNotice bundle={miniCup()} userId="ada" />);
+      await waitFor(() => expect(listScoresForGame).toHaveBeenCalled());
+      expect(screen.queryByTestId('missing-choices')).toBeNull();
+    });
   });
 
   it('henter ingenting i et format uten valg', async () => {

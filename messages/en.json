@@ -1936,7 +1936,7 @@
       "too_many_players_for_mode": "You have picked more players than the format takes. Remove some before you publish.",
       "mode_locked_after_publish": "The game mode cannot be changed after the game is published. Delete the game and create a new one if you want to switch modes.",
       "invalid_game_mode": "The selected game mode is not available. Choose another mode and try again.",
-      "mini_cup_setup_unreadable": "The website does not know the setup of this minicup, so your changes were not saved.",
+      "mini_cup_setup_unreadable": "The website does not know the setup of this round, so your changes were not saved.",
       "mini_cup_shotgun": "A minicup must start on hole 1. Turn off \"Shotgun start\" and try again.",
       "mini_cup_hidden_standings": "A minicup cannot be played with \"Reveal at the end\". Choose \"Show everything during the round\" and try again.",
       "bad_registration_mode": "The sign-up setting is invalid. Set it again under \"Who can sign up?\".",
@@ -9332,6 +9332,7 @@
       "lowest_handicap": "{name} {match, select, semifinal {went through} other {won}} on the lowest handicap.",
       "setup_order": "{name} {match, select, semifinal {went through} other {won}}. Everything was equal, and {name} is first in the setup."
     },
+    "openFinals": "{match, select, final {The final has no winner yet. If you finish now, it stays that way.} bronze {The bronze final has no winner yet. If you finish now, it stays that way.} other {The final and the bronze final have no winner yet. If you finish now, it stays that way.}}",
     "wonCup": "{name} won <gold>the minicup</gold>",
     "finalSummary": "Final: {margin} against {name}",
     "finalSummaryLevel": "Final: all square against {name}",
