@@ -1163,14 +1163,20 @@ describe('spørreskjemaet som åpner seg selv', () => {
     await waitFor(() => expect(navigate).toHaveBeenCalledWith(...SURVEY));
   });
 
-  it('åpner ikke over en skjerm du har gått videre til', async () => {
+  // Serveren sier ja bare én gang, så et ja som ikke kan brukes nå, må ikke gå tapt.
+  it('åpner ikke over en skjerm du har gått videre til, men når du er tilbake på Hjem', async () => {
     let answer: (open: boolean) => void = () => {};
-    claim.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-    const { navigate, isFocused, view } = renderHome();
+    claim.mockReturnValueOnce(new Promise((resolve) => (answer = resolve))).mockResolvedValue(false);
+    const { navigate, isFocused, listeners, view } = renderHome();
     await view;
     await waitFor(() => expect(claim).toHaveBeenCalled());
     isFocused.mockReturnValue(false);
     await act(async () => answer(true));
     expect(navigate).not.toHaveBeenCalled();
+
+    isFocused.mockReturnValue(true);
+    await act(async () => listeners.focus?.());
+    await act(async () => listeners.focus?.());
+    expect(navigate.mock.calls).toEqual([SURVEY]);
   });
 });
