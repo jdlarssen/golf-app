@@ -73,6 +73,7 @@ export function toStampPlayers(players: readonly BundlePlayer[]): StampPlayer[] 
     name: player.name,
     nickname: player.nickname,
     marker_user_id: player.markerUserId ?? null,
+    is_guest: player.isGuest,
   }));
 }
 

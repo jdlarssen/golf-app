@@ -90,6 +90,8 @@ export function stampCopy(stamp: Stamp, ownerFullName: string | null): StampCopy
         return 'Godkjent';
       case 'pending':
         return 'Venter på at noen i flighten godkjenner';
+      case 'pending_no_peer':
+        return 'Venter på godkjenning';
       // #2712: simulatorligaens markør står som regel utenfor flighten.
       case 'league_marker':
         return 'Godkjent av markøren';

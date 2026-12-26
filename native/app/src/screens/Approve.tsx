@@ -96,7 +96,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
   const sending = useRef(false);
   // Feilen hører til kortet den kom fra. Åpner et annet kort seg (et trykk, eller
   // fordi kortet forsvant fra lista ved en ny henting), står den ikke der.
-  const [error, setError] = useState<{ userId: string; text: string | null } | null>(null);
+  const [error, setError] = useState<{ userId: string; text: string | null; saidNo: boolean } | null>(null);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [rejectUserId, setRejectUserId] = useState<string | null>(null);
   // Grunnen står igjen hvis kallet feilet og arket åpnes for samme kort på nytt.
@@ -139,10 +139,11 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
     const result = await action();
     if (next.action === 'reject') setRejectUserId(null);
     if (!result.ok) {
-      setError({ userId: next.userId, text: describeFailure(result) });
+      const saidNo = result.reason === 'no-rows' || result.reason === 'not-active';
+      setError({ userId: next.userId, text: describeFailure(result), saidNo });
       // Serveren sa nei til kortet, så lista her er gammel. Les den på nytt før knappene låses opp.
       try {
-        if (result.reason === 'no-rows' || result.reason === 'not-active') await refresh();
+        if (saidNo) await refresh();
       } finally {
         setBusy(null);
       }
@@ -206,17 +207,19 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
 
   // Kortet som fikk nei, kan være ute av lista etter den nye hentingen. Da har det ingen
   // plass til `error.text`, så linja øverst nevner kortet og sier hvordan det står.
-  const refused = error ? findInRoster(roster, error.userId) : undefined;
+  // Bare når serveren har svart nei: uten svar (nettet falt) vet vi ikke om kortet ble endret.
+  const refused = error?.saidNo ? findInRoster(roster, error.userId) : undefined;
+  const roundOver = bundle.game.status !== 'active';
   const stillWaiting =
     state.kind === 'pending' && state.pending.some((entry) => entry.user_id === error?.userId);
   const refusedText =
     error == null || stillWaiting
       ? null
-      : refused?.approved_at
-        ? alreadyApprovedLine(displayName(refused.player))
-        : refused
-          ? noLongerWaitingLine(displayName(refused.player), bundle.game.status !== 'active')
-          : error.text;
+      : !refused
+        ? error.text
+        : refused.approved_at && !roundOver
+          ? alreadyApprovedLine(displayName(refused.player))
+          : noLongerWaitingLine(displayName(refused.player), roundOver);
   const refusedLine = refusedText ? (
     // Den tomme tavla har luft på sidene selv (`ui.scroll`).
     <Text
