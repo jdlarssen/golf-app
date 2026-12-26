@@ -84,7 +84,7 @@ import { backTo } from '../lib/backTo';
 import { CUP_TEXT } from '../lib/cupCopy';
 import { matchesFinishLines, undecidedText } from '../lib/cupManageCopy';
 import { finishDoorOf } from '../lib/finishDoor';
-import { isGroupCard } from '../lib/groupCard';
+import { isGroupCard, resultPlaceOf } from '../lib/groupCard';
 import { displayName, formatClock, formatNameList } from '../lib/display';
 import { HOLES_LEFT_NOTE, leagueFinishLines, withHoles } from '../lib/finishGapsCopy';
 import {
@@ -95,6 +95,7 @@ import {
   describeEndRoundFailure,
   describeReminderFailure,
   describeReminderPreviewFailure,
+  ALL_READY_TEXT,
   END_GAME_TEXT,
   endGameKicker,
   ofTotal,
@@ -702,7 +703,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
               {allDeliveredLine(counts.total)}
             </Text>
             <Text style={[styles.strongBody, { color: colors.onStrong }]}>
-              {END_GAME_TEXT.allReady}
+              {ALL_READY_TEXT[resultPlaceOf(game)]}
             </Text>
             {game.leagueRoundId !== null ? <CardHoles gameId={gameId} onHoles={setHoles} /> : null}
             {leagueLines ? (
