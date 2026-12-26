@@ -65,6 +65,7 @@ import { STATUS_LABELS, type GameStatus } from '../../../../lib/games/status';
 import type { AppCupSummary } from '../../../../lib/cup/appCupView';
 import type { AppLeagueSummary } from '../../../../lib/league/appLeagueView';
 import { KavalkadeHomeBanner } from '../components/kavalkade/KavalkadeDoors';
+import { LostStrokesNotice } from '../components/home/LostStrokesNotice';
 import { RareShotBanner } from '../components/home/RareShotBanner';
 import { LeagueHomeRow } from '../components/league/LeagueHomeRow';
 import { MarkerQueueCard } from '../components/league/MarkerQueueCard';
@@ -519,6 +520,8 @@ export function Home({ navigation, route }: ScreenProps<'Home'>) {
           unread={unread}
           onInbox={envelope ? () => navigation.navigate('Inbox') : null}
         />
+
+        <LostStrokesNotice viewerId={userId} names={list.cards} onOpen={openGame} />
 
         {/* #2758: spørsmålet om varsler, aldri midt i en runde. */}
         <PushPromptCard roundInProgress={(split?.active.length ?? 0) > 0} />

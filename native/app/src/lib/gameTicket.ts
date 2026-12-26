@@ -421,7 +421,8 @@ export type TicketStub =
   | { kind: 'notPlayer' }
   /** #2752: en avledet kamp i gang. Slagene føres i kampen den er avledet av. */
   | { kind: 'derived'; hostGameId: string; hostName: string | null }
-  | { kind: 'withdrawn'; bySelf: boolean; canUndo: boolean }
+  /** `mateHole`: hullet «Før for de andre» åpner, når noen i gruppa har et åpent kort. */
+  | { kind: 'withdrawn'; bySelf: boolean; canUndo: boolean; mateHole?: number }
   /** Trukket fra en cup-kamp før start: bare arrangøren kan angre (#2752, E7). */
   | { kind: 'cupWithdrawn'; bySelf: boolean }
   | { kind: 'draft' }
@@ -468,6 +469,8 @@ export function ticketStub(opts: {
   requirePeerApproval: boolean;
   /** #2712: spillet er en ligaflight (det står «Godkjent», ikke plass eller «Du vant»). */
   leagueFlight?: boolean;
+  /** Trukket: hullet der resten av gruppa mangler slag (`mateHoleFor`), ellers null. */
+  mateHole?: number | null;
   /** #2752: spillet er en kamp i en cup. */
   cupGame?: boolean;
   /** #2752: formatet, som avgjør om et trekk kan angres. */
@@ -494,6 +497,7 @@ export function ticketStub(opts: {
       kind: 'withdrawn',
       bySelf,
       canUndo: bySelf && softWithdrawOpen({ status, mode: cardModeOf((opts.gameMode ?? '') as GameMode, opts.modeConfig) }),
+      ...(status === 'active' && opts.mateHole != null ? { mateHole: opts.mateHole } : {}),
     };
   }
   if (status === 'draft') return { kind: 'draft' };

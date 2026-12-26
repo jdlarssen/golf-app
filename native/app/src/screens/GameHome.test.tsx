@@ -46,12 +46,15 @@ jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 jest.mock('../data/realtime', () => ({
   subscribeGameStatus: jest.fn(() => () => undefined),
 }));
+// Tall som ikke kom med på kortet (`SyncBanner`).
+const mockConflicts: { rows: unknown[] } = { rows: [] };
 jest.mock('../data/db', () => ({
   getDb: jest.fn(async () => ({})),
   listScoresForGame: jest.fn(async () => mockState.scores),
   // K11-2a: køsperren foran «Trekk meg» og arrangørens «Trekk» leser køen.
   listQueue: jest.fn(async () => []),
   listTeeShotQueue: jest.fn(async () => []),
+  listConflictsForGame: jest.fn(async () => mockConflicts.rows),
 }));
 jest.mock('../data/syncWorker', () => require('../test/queueGateMock').drainMock());
 jest.mock('../session', () => ({
@@ -1468,6 +1471,22 @@ describe('GameHome — spillet finnes ikke', () => {
     await renderMissing();
     await waitFor(() => expect(screen.getByTestId('game-not-found')).toBeTruthy());
     expect(screen.queryByTestId('game-error')).toBeNull();
+  });
+
+  it('er spillet borte, står tallene som ikke kom med på kortet der likevel', async () => {
+    const { refreshGameBundle } = require('../data/gameBundle') as { refreshGameBundle: jest.Mock };
+    const { GameNotFoundError } = require('../data/gameNotFound') as typeof import('../data/gameNotFound');
+    mockState.bundle = null;
+    mockConflicts.rows = [{
+      id: 'k5', gameId: 'borte', userId: 'mate', holeNumber: 5, localStrokes: 6, serverStrokes: 4,
+      resolvedAt: '2026-12-26T10:00:00.000Z', forOwnScore: false, locked: 'closed',
+    }];
+    refreshGameBundle.mockRejectedValueOnce(new GameNotFoundError('borte'));
+    await renderMissing();
+    expect(await screen.findByText('Hull 5: du førte 6. Kortet har 4.')).toBeTruthy();
+    expect(screen.getByTestId('lost-dismiss')).toBeTruthy();
+    expect(screen.getByTestId('game-not-found')).toBeTruthy();
+    mockConflicts.rows = [];
   });
 
   it('et spill som er borte, er borte også når en eldre kopi ligger lagret', async () => {

@@ -31,7 +31,7 @@
 // #2297: før runden står «Sjekk handicapet ditt» over billetten når handicapet
 // er fire uker gammelt. «Oppdater» åpner arket med linjalen, og etter lagring
 // står kvitteringen der kortet sto.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -80,6 +80,8 @@ import { backTo, openOrReturn } from '../lib/backTo';
 import { isGameOrganiser } from '../lib/gameOrganiser';
 import { DelIcon, HakeIcon } from '../components/icons/Icons';
 import { SyncBanner } from '../components/sync/SyncBanner';
+import { bundleSyncPeople } from '../lib/syncPeople';
+import { mateHoleFor } from '../lib/mateHole';
 import type { BundlePlayer } from '../data/gameBundle';
 import type { TeamNames } from '../../../../lib/games/teamNames';
 import { fetchOwnProfile, saveHandicap, type OwnProfile } from '../data/profile';
@@ -148,6 +150,20 @@ import { useSession } from '../session';
 import { FONTS, useTheme } from '../theme';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { useIsAdmin } from '../lib/useIsAdmin';
+
+/**
+ * Runden kan ikke vises. Slag som ikke kom fram, vises likevel: linja på Hjem åpner
+ * denne skjermen, og tallene står bare på telefonen.
+ */
+function NoRound({ gameId, viewerId, children }: { gameId: string; viewerId: string; children: ReactNode }) {
+  const { colors, ui } = useTheme();
+  return (
+    <ScrollView {...KEYBOARD_SCROLL_PROPS} style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.noRound}>
+      <SyncBanner gameId={gameId} viewerId={viewerId} people={[]} style={styles.noRoundNotice} />
+      <View style={ui.centered}>{children}</View>
+    </ScrollView>
+  );
+}
 
 export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   const { colors, ui } = useTheme();
@@ -300,9 +316,9 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   // kopi skal ikke tegnes.
   if (notFound) {
     return (
-      <View style={ui.centered}>
+      <NoRound gameId={gameId} viewerId={userId}>
         <GameLoadFailed notFound />
-      </View>
+      </NoRound>
     );
   }
 
@@ -317,9 +333,9 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     // Hentingen feilet eller ga opp (GAME_BUNDLE_TIMEOUT_MS), og ingenting er
     // lagret. Fokus og forgrunn henter på nytt; knappen lar spilleren gjøre det nå.
     return (
-      <View style={ui.centered}>
+      <NoRound gameId={gameId} viewerId={userId}>
         <GameLoadFailed onRetry={() => void refresh()} />
-      </View>
+      </NoRound>
     );
   }
 
@@ -406,6 +422,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     status: game.status,
     gate: gated,
     me: me?.player,
+    mateHole: mateHoleFor(bundle, localScores, userId),
     filled,
     holes,
     locked: lockedHolesFor(roster, userId, cardModeFor(game), holes),
@@ -560,7 +577,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
       testID="game-home-screen"
     >
       {/* #1980: slag som strandet i køen, synlig også i butikkbygget. */}
-      <SyncBanner gameId={gameId} />
+      <SyncBanner gameId={scoresId} viewerId={userId} people={bundleSyncPeople(bundle)} />
 
       {/* #2464 del 3: «Står du på <bane>?», bare mens runden pågår. */}
       <CoursePositionAsk
@@ -914,6 +931,8 @@ export function RosterRow({
 }
 
 const styles = StyleSheet.create({
+  noRound: { flexGrow: 1 },
+  noRoundNotice: { padding: 20 },
   // Tegning 9: 12 pt under reglene.
   moderationLink: { marginTop: 12 },
   headerButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },

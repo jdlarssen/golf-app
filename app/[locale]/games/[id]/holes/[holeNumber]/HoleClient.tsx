@@ -278,7 +278,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
     holeStripSibling,
     myUserId,
   });
-  const pendingCount = usePendingSyncCount(gameId);
+  const pending = usePendingSyncCount(gameId, myUserId);
 
   const [valueSheetFor, setValueSheetFor] = useState<string | null>(null);
 
@@ -468,6 +468,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
       isLastHole={currentHole === lastHoleForRange(holeRange)}
       nextHole={currentHole + 1}
       disabled={gameInactive || (mySeatSubmitted && !lockedByTeammate)}
+      withdrawn={withdrawn}
       broBridge={broBridge}
       segmentSibling={segmentSibling}
     />
@@ -602,7 +603,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
         <HoleSyncFooter
           syncing={syncPulse.syncing}
           savedAt={syncPulse.savedAt}
-          pendingCount={pendingCount}
+          pending={pending}
           courseId={courseId}
           currentHole={currentHole}
           scoredThisSession={scoredThisSession}

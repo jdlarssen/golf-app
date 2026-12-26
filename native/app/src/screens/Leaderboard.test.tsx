@@ -148,9 +148,14 @@ jest.mock('../data/realtime', () => ({
   subscribeGameStatus: (...args: unknown[]) => mockSubscribeGameStatus(...args),
 }));
 jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
+// Tall som ikke kom med på kortet (`SyncBanner`).
+const mockConflicts: { rows: unknown[] } = { rows: [] };
 jest.mock('../data/db', () => ({
   getDb: jest.fn(async () => ({})),
   listScoresForGame: jest.fn(async () => (mockNoScores.on ? [] : mockLocalScores)),
+  listQueue: jest.fn(async () => []),
+  listTeeShotQueue: jest.fn(async () => []),
+  listConflictsForGame: jest.fn(async () => mockConflicts.rows),
   // #2751: et utslagsvalg i køen. Tavla skal ikke lese det.
   listPendingTeeStarters: jest.fn(async () => [
     { gameId: 'game-1', teamNumber: 1, teeStarterId: 'me', pending: true, attemptCount: 0 },
@@ -451,6 +456,22 @@ describe('Leaderboard — ferdig tavle (#2579)', () => {
     expect(screen.getByTestId('board-strip-action')).toBeTruthy();
     const { listPendingTeeStarters } = require('../data/db') as { listPendingTeeStarters: jest.Mock };
     expect(listPendingTeeStarters).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['tavla', {}],
+    ['et format uten egen tavle', { gameMode: 'skins', modeConfig: { kind: 'skins', team_size: 1, skins_scoring: 'net' } }],
+    ['lagtavla', { gameMode: 'patsome', modeConfig: { kind: 'patsome', team_size: 2, teams_count: 2, patsome_scoring: 'net' } }],
+  ])('tall som ikke kom med på kortet, står øverst når runden er over: %s', async (_label, game) => {
+    mockConflicts.rows = [{
+      id: 'k5', gameId: GAME_ID, userId: 'mate', holeNumber: 5, localStrokes: 6, serverStrokes: 4,
+      resolvedAt: '2026-12-26T10:00:00.000Z', forOwnScore: false, locked: 'closed',
+    }];
+    mockBundleOverride.current = { ...mockBundle, game: { ...bundleGame, status: 'finished', ...game } };
+    await renderLeaderboard();
+    const scroll = within(await screen.findByTestId('leaderboard-screen'));
+    expect(await scroll.findByText('Hull 5: du førte 6. Kortet har 4.')).toBeTruthy();
+    mockConflicts.rows = [];
   });
 
   it('stripas knapp åpner scorekortet', async () => {

@@ -16,6 +16,9 @@ export interface LocalScore {
   enteredBy: string;
   clientUpdatedAt: string;
   serverUpdatedAt: string | null; // null until first successful sync of this client_updated_at
+  // The strokes were typed on this phone. `enteredBy` cannot say it: the scoring link and
+  // the player's other phone save the same id. Follows the number (`typedHereAfter`), missing on old rows.
+  typedHere?: boolean;
 }
 
 export interface SyncQueueItem {
@@ -116,6 +119,11 @@ export interface ConflictRecord {
    * team shares a ball, so the notice says that. Non-indexed, like the field above.
    */
   teamDelivered?: boolean;
+  /**
+   * The card did not take the stroke: it is delivered or the round is over
+   * (`closed`), or the player is withdrawn. Non-indexed, like the fields above.
+   */
+  locked?: 'closed' | 'withdrawn';
 }
 
 class GolfDb extends Dexie {

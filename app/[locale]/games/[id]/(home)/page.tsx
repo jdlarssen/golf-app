@@ -70,8 +70,7 @@ import { GetTheApp } from '@/components/app/GetTheApp';
 import { readTestLinks } from '@/lib/app/testLinks';
 import { GameStartListener } from '../GameStartListener';
 import { GAME_HOME_JOINS_SELECT, GAME_HOME_SELECT, type GameRow } from './gameHomeSelect';
-import { softWithdrawOpen } from '@/lib/games/softWithdrawRule';
-import { WithdrawnBanner } from './WithdrawnBanner';
+import { WithdrawnSection } from './WithdrawnSection';
 import { ScheduledActionsCard } from './ScheduledActionsCard';
 import { bringGuestBlock } from '@/lib/games/bringGuest';
 import { readMyBroughtGuest } from '@/lib/games/broughtGuests';
@@ -1451,11 +1450,9 @@ export default async function GameHomePage({
             ) : me.withdrawn_at ? (
               // WD — viser banneret i stedet for scorekort-CTA (#386). Angre
               // bare for den som trakk seg selv (#2358).
-              <WithdrawnBanner
-                gameId={id}
-                selfWithdrawn={me.withdrawn_by_user_id === userId}
-                canUndo={softWithdrawOpen({ status: game.status, mode: cardModeOf(game.game_mode, game.mode_config) })}
-              />
+              <Suspense fallback={<PrimaryCtaSkeleton />}>
+                <WithdrawnSection gwp={gwp} userId={userId} selfWithdrawn={me.withdrawn_by_user_id === userId} />
+              </Suspense>
             ) : (
               <Suspense fallback={<PrimaryCtaSkeleton />}>
                 <PrimaryCtaSection

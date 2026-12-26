@@ -7,9 +7,12 @@
 
 import { useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { useViewerId } from '@/components/sync/useViewerId';
 import { localDb, scoreKey, type LocalScore, type LocalTeeShot } from '@/lib/sync/db';
 import { isLockedCardError } from '@/lib/sync/classifyError';
 import { belongsToGame, isActiveForGame } from '@/lib/sync/queueScope';
+import { isRefusedByCard } from '@/lib/sync/conflictGroups';
+import { refusedItems } from '@/lib/sync/refusedStrokes';
 import { scoredHoleNumbers, scoreOwnerUserIds } from '@/lib/games/scoreOwner';
 import type { CardMode } from '@/lib/scoring/modes/types';
 import type { ClientPlayer, HoleStripSibling } from './holeClientProps';
@@ -185,21 +188,34 @@ export function useSiblingScoredHoles(args: {
  * queued but unsynced. #1370: scoped to THIS round — the queue is global, so
  * an unsynced stroke from another round used to show up here as "waiting".
  * The whole queue is read in one go and filtered in JS: syncQueue has no
- * gameId index (db.ts).
+ * gameId index (db.ts). A stroke the server refuses is counted apart: waiting
+ * does not send it, and the banner says so (`refusedItems`). So is an unread lost stroke.
  */
-export function usePendingSyncCount(gameId: string): number {
-  // #2580: tee shots waiting in their own queue count too.
+export function usePendingSyncCount(gameId: string, myUserId: string): PendingSync {
   const queued = useLiveQuery(async () => {
-    const [strokes, teeShots] = await Promise.all([
+    // #2580: tee shots waiting in their own queue count too.
+    const [strokes, teeShots, conflicts] = await Promise.all([
       localDb.syncQueue.toArray(),
       localDb.teeShotQueue.toArray(),
+      localDb.conflicts.toArray(),
     ]);
-    return [...strokes, ...teeShots];
+    return { strokes, teeShots, conflicts };
   }, []);
-  return (queued ?? []).filter(
-    (item) => item != null && isActiveForGame(item, gameId),
-  ).length;
+  // Outside the query: without network the session answer can take half a minute.
+  const viewerId = useViewerId(queued, myUserId);
+  if (!queued) return NOTHING_PENDING;
+  const refused = refusedItems(queued.strokes, { gameId, viewerId }).length;
+  const active = [...queued.strokes, ...queued.teeShots].filter((item) => isActiveForGame(item, gameId)).length;
+  const lost = queued.conflicts.filter((c) => c.gameId === gameId && isRefusedByCard(c)).length;
+  return { waiting: active - refused, refused: refused + lost };
 }
+
+export interface PendingSync {
+  waiting: number;
+  refused: number;
+}
+
+const NOTHING_PENDING: PendingSync = { waiting: 0, refused: 0 };
 
 /**
  * Live-query #5 — #2580: the game's tee-shot choices from Dexie, filled by
@@ -229,15 +245,15 @@ export function useGivenUpTeeShotCount(gameId: string): number | undefined {
 
 /**
  * #3174: when the server last refused a stroke in this round because a card is
- * delivered (ISO, '' for never): my own team's is a notice, any other card's stands
- * in quarantine. `undefined` until Dexie has answered.
+ * delivered (ISO, '' for never): the stroke has a notice, and lost putts stand in
+ * quarantine. `undefined` until Dexie has answered.
  */
 export function useLastDeliveredRefusal(gameId: string): string | undefined {
   return useLiveQuery(async () => {
     const notices = await localDb.conflicts.where('gameId').equals(gameId).toArray();
     const items = await localDb.syncQueue.toArray();
     return [
-      ...notices.filter((notice) => notice.teamDelivered).map((notice) => notice.resolvedAt),
+      ...notices.filter((notice) => notice.teamDelivered || notice.locked).map((notice) => notice.resolvedAt),
       ...items
         .filter((item) => belongsToGame(item.scoreId, gameId) && isLockedCardError(item.lastError))
         .map((item) => item.abandonedAt ?? ''),

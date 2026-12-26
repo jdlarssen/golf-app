@@ -9,12 +9,14 @@
 import {
   isFutureClockError,
   isLockedCardError,
+  lastErrorAfter,
   REFUSED_TEE_SHOT_ERROR,
   REFUSED_WRITE_ERROR,
   syncRetryDecision,
 } from '../../../../lib/sync/classifyError';
 import { SERVER_TEE_SHOT_COLUMNS } from '../../../../lib/sync/teeShotRow';
-import { interpretUpsertReply } from '../../../../lib/sync/upsertReply';
+import { lockedNotice, noticeAfterMerge, typedHereAfter } from '../../../../lib/sync/conflict';
+import { interpretScoreReply, interpretUpsertReply } from '../../../../lib/sync/upsertReply';
 import { isConfirmedLock, isTeamDelivery, LOCK_STATE_COLUMNS, type LockStateRow } from '../../../../lib/sync/lockedCard';
 import { isOwnTeam, noticeForReplacedStroke, noticeForTeamDelivery } from '../../../../lib/sync/teamDelivered';
 import { currentDeviceUserId, supabase } from '../supabase';
@@ -25,7 +27,9 @@ import {
   deleteTeeShot,
   deleteTeeShotQueueItem,
   deleteTeeStarter,
+  getConflict,
   getDb,
+  getQueueItem,
   getScore,
   getTeeShot,
   listPendingTeeStarters,
@@ -42,6 +46,7 @@ import {
   putTeeShot,
   settleTeeStarter,
   withTxn,
+  type ConflictRecord,
   type LocalScore,
   type LocalTeeShot,
   type LocalTeeStarter,
@@ -115,15 +120,24 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
     // av køen venter på neste utløser (nett tilbake, forgrunn, neste tasting).
     let networkDown = false;
 
-    for (const item of queue) {
+    for (const listed of queue) {
+      // Leses på nytt når turen kommer, og etter slaget: en henting kan ha byttet
+      // hullet siden køen ble listet, og tok elementet ut i samme steg. Tallet er da
+      // en annen telefons, og skal ikke gjøres opp som tastet her.
+      const score = await getScore(db, listed.scoreId);
+      const item = await getQueueItem(db, listed.id);
+      if (!item) continue;
+
       // Karantene (#668): et permanent feilende element vi allerede har gitt
       // opp. Hopp over det, så det aldri går inn i retry-løkka igjen; raden
       // blir stående som spor av feilen.
       if (item.abandonedAt) continue;
 
-      const score = await getScore(db, item.scoreId);
       if (!score) {
-        await withTxn((txn) => deleteQueueItem(txn, item.id));
+        // Hullet kan være tastet mellom de to lesingene over.
+        await withTxn(async (txn) => {
+          if (!(await getScore(txn, item.scoreId))) await deleteQueueItem(txn, item.id);
+        });
         continue;
       }
 
@@ -185,7 +199,7 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
                 lastError: error.message,
                 abandonedAt: new Date().toISOString(),
               }
-            : { attemptCount: item.attemptCount + 1, lastError: error.message },
+            : { attemptCount: item.attemptCount + 1, lastError: lastErrorAfter(item.lastError, error.message) },
         );
         if (marked && decision === 'abandon') abandoned++;
         else if (marked) errored++;
@@ -197,7 +211,7 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
       }
 
       const row = Array.isArray(data) ? data[0] : data;
-      const reply = interpretUpsertReply(row, score.clientUpdatedAt);
+      const reply = interpretScoreReply(row, score);
 
       // #2211: kortet er låst (levert / trukket / runden ikke aktiv). RLS
       // filtrerte UPDATE-en til 0 rader, og RPC-en svarte med en NULL-rad uten
@@ -242,7 +256,8 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
         // #3174: et slag ført på denne telefonen er lagret, så et eldre varsel om
         // hullet er over. Er elementet borte fra køen, la hentingen inn tallet fra en
         // annen telefon imens, og varselet om det er ikke lest.
-        if (reply !== 'server-wins' && (await listQueue(txn)).some((queued) => queued.id === item.id)) {
+        // Er bare puttene tastet, gjelder varselet fortsatt slagene, og står.
+        if (reply !== 'server-wins' && score.typedHere !== false && (await getQueueItem(txn, item.id))) {
           await deleteConflict(txn, item.scoreId);
         }
 
@@ -262,10 +277,10 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
         // Serveren beholdt en nyere-eller-lik rad (`interpretUpsertReply`):
         //
         // - 'server-wins': skriv server-raden over den lokale (ekte LWW).
-        // - 'kept-local': samme øyeblikk — ekkoet av en skriving som alt er
+        // - 'kept-local': samme øyeblikk og tall — ekkoet av en skriving som alt er
         //   lagret, men der svaret gikk tapt. Behold lokal, ta den ut av køen.
         if (reply === 'server-wins' && row) {
-          if (conflict && conflict !== 'other-team') await putConflict(txn, conflict);
+          const typedHere = await settleNotice(txn, score, conflict, row.strokes);
 
           await putScore(txn, {
             ...current,
@@ -276,11 +291,8 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
             enteredBy: row.entered_by ?? current.enteredBy,
             clientUpdatedAt: row.client_updated_at,
             serverUpdatedAt: row.updated_at,
+            typedHere,
           });
-          if (conflict === 'other-team') {
-            await markQueueAbandoned(txn, item.id, quarantined(item, REFUSED_WRITE_ERROR));
-            return 'abandoned' as const;
-          }
           await deleteQueueItem(txn, item.id);
           return 'server-wins' as const;
         }
@@ -293,8 +305,7 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
       if (outcome === 'edited-mid-flight') continue;
       if (outcome === 'applied') pushed++;
       else if (outcome === 'server-wins') rejected++;
-      else if (outcome === 'abandoned') abandoned++;
-      if (outcome === 'server-wins' || outcome === 'abandoned') announceStrokeReplaced(score.gameId);
+      if (outcome === 'server-wins') announceStrokeReplaced(score.gameId);
     }
 
     const tee = networkDown ? EMPTY_TEE : await drainTeeShots(teeShotQueue, currentUserId);
@@ -456,10 +467,12 @@ async function markTeeShotItemIfUnchanged(
  *   karantene før telefonen har rettet seg etter serveren.
  * - Raden er redigert mens RPC-en var i lufta (#1457): rør ingenting.
  * - Ellers: lokal rad ← serverens rad (eller slettet når serveren ikke har
- *   noen), og elementet settes i karantene med `lastError`. Ingen konfliktpost;
- *   karantenebanneret er varselet.
+ *   noen). Elementet går ut av køen, og varselet er en konfliktpost med tallet
+ *   som ble tastet, og kortets (`lockedNotice`).
+ * - Er bare puttene ulike: ingen konfliktpost, for den gjelder slag. Elementet
+ *   settes i karantene, og karantenebanneret er varselet.
  * - #3174: låst fordi leserens eget lag har levert (`isTeamDelivery`, `isOwnTeam`):
- *   elementet går ut av køen, og varselet er en konfliktpost som sier det.
+ *   konfliktposten sier det.
  */
 async function settleLockedRefusal(
   item: SyncQueueItem,
@@ -487,6 +500,7 @@ async function settleLockedRefusal(
   // kanskje ikke lenger for en makker), lar det usendte slaget stå, «ikke
   // sendt», og prøver igjen.
   let teamDelivered: boolean;
+  let withdrawn: boolean;
   try {
     const { data, error } = await supabase
       .from('game_players')
@@ -496,47 +510,147 @@ async function settleLockedRefusal(
       .maybeSingle();
     const lock = data as LockStateRow | null;
     if (error || !isConfirmedLock(lock)) return keepForRetry();
+    withdrawn = lock.withdrawn_at != null;
     teamDelivered = isTeamDelivery(lock, score.holeNumber) && (await isOwnTeam(supabase, score, currentUserId));
   } catch {
     return keepForRetry();
   }
+  const replaced = { existing: score, incomingStrokes: serverRow?.strokes ?? null, currentUserId };
   // #3174: gjøres opp som et slag laglåsen avviste (0279).
-  const teamNotice = teamDelivered
-    ? noticeForTeamDelivery({ existing: score, incomingStrokes: serverRow?.strokes ?? null, currentUserId })
-    : null;
+  const notice = teamDelivered
+    ? noticeForTeamDelivery(replaced)
+    : lockedNotice(replaced, withdrawn ? 'withdrawn' : 'closed');
+  const onlyPuttsLost =
+    !teamDelivered && notice == null && (score.putts ?? null) !== (serverRow?.putts ?? null);
 
   const settled = await withTxn(async (txn) => {
     const current = await getScore(txn, item.scoreId);
     if (!current || current.clientUpdatedAt !== score.clientUpdatedAt) {
       return 'edited-mid-flight' as const;
     }
-    if (serverRow) {
-      await putScore(txn, {
-        ...current,
-        strokes: serverRow.strokes,
-        putts: serverRow.putts ?? null,
-        enteredBy: serverRow.entered_by,
-        clientUpdatedAt: serverRow.client_updated_at,
-        serverUpdatedAt: serverRow.updated_at,
+    const typedHere = await settleNotice(txn, score, notice, replaced.incomingStrokes);
+    await takeServerScore(txn, current, serverRow, typedHere);
+    if (onlyPuttsLost) {
+      await markQueueAbandoned(txn, item.id, {
+        attemptCount: item.attemptCount + 1,
+        lastError,
+        abandonedAt: new Date().toISOString(),
       });
-    } else {
-      await deleteScore(txn, item.scoreId);
+      return 'abandoned' as const;
     }
-    if (teamDelivered) {
-      if (teamNotice) await putConflict(txn, teamNotice);
-      await deleteQueueItem(txn, item.id);
-      return 'server-wins' as const;
-    }
-    await markQueueAbandoned(txn, item.id, quarantined(item, lastError));
-    return 'abandoned' as const;
+    await deleteQueueItem(txn, item.id);
+    return 'server-wins' as const;
   });
   if (settled !== 'edited-mid-flight') announceStrokeReplaced(score.gameId);
   return settled;
 }
 
-/** Køelementet etter et avslag som er gjort opp: det står bare for varselet. */
-function quarantined(item: SyncQueueItem, lastError: string) {
-  return { attemptCount: item.attemptCount + 1, lastError, abandonedAt: new Date().toISOString() };
+type Txn = Parameters<Parameters<typeof withTxn>[0]>[0];
+
+/** Hullets varsel etter at serverens tall tok over for `sent`, og radens nye merke. */
+async function settleNotice(txn: Txn, sent: LocalScore, fresh: ConflictRecord | null, strokes: number | null): Promise<boolean | undefined> {
+  const notice = noticeAfterMerge(await getConflict(txn, sent.id), fresh, sent, strokes, true);
+  if (notice === 'over') await deleteConflict(txn, sent.id);
+  else if (notice) await putConflict(txn, notice);
+  return typedHereAfter(sent, strokes, notice);
+}
+
+/** Lokal rad ← serverens rad, eller borte når serveren ikke har noen. */
+async function takeServerScore(txn: Txn, current: LocalScore, row: ServerScoreRow | null, typedHere?: boolean): Promise<void> {
+  if (!row) return deleteScore(txn, current.id);
+  await putScore(txn, {
+    ...current,
+    strokes: row.strokes,
+    putts: row.putts ?? null,
+    enteredBy: row.entered_by,
+    clientUpdatedAt: row.client_updated_at,
+    serverUpdatedAt: row.updated_at,
+    typedHere,
+  });
+}
+
+/** `takeServerScore` for et utslag (#2580). */
+async function takeServerTeeShot(txn: Txn, current: LocalTeeShot, row: ServerTeeShot | null): Promise<void> {
+  if (!row) return deleteTeeShot(txn, current.id);
+  await putTeeShot(txn, {
+    ...current,
+    teeShotBy: row.tee_shot_by,
+    enteredBy: row.entered_by,
+    clientUpdatedAt: row.client_updated_at,
+    serverUpdatedAt: row.updated_at,
+  });
+}
+
+/**
+ * Spilleren fjerner varselet om elementer i karantene. Hvert element går ut av
+ * køen, så «Logg ut» ikke teller det, og hullet får serverens verdi i samme steg:
+ * et hull ser aldri sendt ut med et tall serveren ikke har. Et avslag på et låst
+ * kort har alt gjort det. Usann når serveren ikke kunne spørres om ett eller flere:
+ * de står, med varselet. Et element som er tastet på nytt siden, er ikke i
+ * karantene lenger og står også. Speiler webbens `discardUnsent`.
+ */
+export async function discardUnsent(items: readonly (SyncQueueItem | TeeShotQueueItem)[]): Promise<boolean> {
+  const db = await getDb();
+  const signedIn = (await currentDeviceUserId()) != null;
+  let all = true;
+  for (const item of items) {
+    const settled = isLockedCardError(item.lastError);
+    if ('teeShotId' in item) {
+      const shot = settled ? undefined : await getTeeShot(db, item.teeShotId);
+      const read = !shot ? null : signedIn ? await readServerTeeShot(shot) : { ok: false as const };
+      if (read && !read.ok) {
+        all = false;
+        continue;
+      }
+      await withTxn(async (txn) => {
+        const queued = (await listTeeShotQueue(txn)).find((q) => q.id === item.id);
+        if (queued?.abandonedAt == null) return;
+        if (shot && read) await takeServerTeeShot(txn, shot, read.row);
+        await deleteTeeShotQueueItem(txn, item.id);
+      });
+      continue;
+    }
+    const score = settled ? undefined : await getScore(db, item.scoreId);
+    const read = !score ? null : signedIn ? await readServerScore(score) : { ok: false as const };
+    if (read && !read.ok) {
+      all = false;
+      continue;
+    }
+    await withTxn(async (txn) => {
+      const queued = (await listQueue(txn)).find((q) => q.id === item.id);
+      if (queued?.abandonedAt == null) return;
+      if (score && read) await takeServerScore(txn, score, read.row);
+      await deleteQueueItem(txn, item.id);
+    });
+    if (score) announceStrokeReplaced(score.gameId);
+  }
+  return all;
+}
+
+type ServerTeeShot = {
+  tee_shot_by: string | null;
+  entered_by: string;
+  client_updated_at: string;
+  updated_at: string;
+};
+
+/** `readServerScore` for et utslag (#2580). */
+async function readServerTeeShot(
+  shot: LocalTeeShot,
+): Promise<{ ok: true; row: ServerTeeShot | null } | { ok: false }> {
+  try {
+    const { data, error } = await supabase
+      .from('team_tee_shots')
+      .select(SERVER_TEE_SHOT_COLUMNS)
+      .eq('game_id', shot.gameId)
+      .eq('team_number', shot.teamNumber)
+      .eq('hole_number', shot.holeNumber)
+      .maybeSingle();
+    if (error) return { ok: false };
+    return { ok: true, row: data };
+  } catch {
+    return { ok: false };
+  }
 }
 
 /**
@@ -659,40 +773,13 @@ async function settleRefusedTeeShot(
 
   if (currentUserId == null) return keepForRetry();
 
-  let serverRow: {
-    tee_shot_by: string | null;
-    entered_by: string;
-    client_updated_at: string;
-    updated_at: string;
-  } | null;
-  try {
-    const { data, error } = await supabase
-      .from('team_tee_shots')
-      .select(SERVER_TEE_SHOT_COLUMNS)
-      .eq('game_id', shot.gameId)
-      .eq('team_number', shot.teamNumber)
-      .eq('hole_number', shot.holeNumber)
-      .maybeSingle();
-    if (error) return keepForRetry();
-    serverRow = data;
-  } catch {
-    return keepForRetry();
-  }
+  const read = await readServerTeeShot(shot);
+  if (!read.ok) return keepForRetry();
 
   return withTxn(async (txn) => {
     const current = await getTeeShot(txn, item.teeShotId);
     if (!current || current.clientUpdatedAt !== shot.clientUpdatedAt) return 'edited-mid-flight' as const;
-    if (serverRow) {
-      await putTeeShot(txn, {
-        ...current,
-        teeShotBy: serverRow.tee_shot_by,
-        enteredBy: serverRow.entered_by,
-        clientUpdatedAt: serverRow.client_updated_at,
-        serverUpdatedAt: serverRow.updated_at,
-      });
-    } else {
-      await deleteTeeShot(txn, item.teeShotId);
-    }
+    await takeServerTeeShot(txn, current, read.row);
     await markTeeShotQueueAbandoned(txn, item.id, {
       attemptCount: item.attemptCount + 1,
       lastError: REFUSED_TEE_SHOT_ERROR,

@@ -33,14 +33,14 @@ function incoming(overrides: Partial<ServerScoreRow> = {}): ServerScoreRow {
   };
 }
 
-async function typeStroke(strokes: number, enteredBy = ME): Promise<void> {
+async function typeStroke(strokes: number): Promise<void> {
   const { writeScore } = require('./writeScore') as typeof import('./writeScore');
   await writeScore({
     gameId: GAME,
     userId: ME,
     holeNumber: 1,
     strokes,
-    enteredBy,
+    enteredBy: ME,
   });
 }
 
@@ -108,8 +108,8 @@ describe('mergeServerScore', () => {
   it('varsler ikke når tallet som overskrives ble tastet på en annen enhet', async () => {
     // Raden ligger lokalt fordi en flight-makker tastet den; da er det ikke
     // denne spillerens tall som forsvinner.
-    await typeStroke(4, MATE);
     const { mergeServerScore } = require('./realtime') as typeof import('./realtime');
+    await mergeServerScore(incoming({ strokes: 4, clientUpdatedAt: FROZEN }), ME);
 
     const outcome = await mergeServerScore(incoming(), ME);
 

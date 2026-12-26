@@ -1,5 +1,6 @@
 import {
   localDb,
+  type ConflictRecord,
   type LocalScore,
   type LocalTeeShot,
   type SyncQueueItem,
@@ -9,6 +10,7 @@ import { getBrowserClient } from '@/lib/supabase/client';
 import {
   isFutureClockError,
   isLockedCardError,
+  lastErrorAfter,
   REFUSED_TEE_SHOT_ERROR,
   REFUSED_WRITE_ERROR,
   syncRetryDecision,
@@ -16,7 +18,8 @@ import {
 import { SERVER_TEE_SHOT_COLUMNS } from './writeTeeShot';
 import { currentDeviceUserId } from './currentUser';
 import { isOwnerWipeBlocked } from './ownerWipeBlock';
-import { interpretUpsertReply } from './upsertReply';
+import { interpretScoreReply, interpretUpsertReply } from './upsertReply';
+import { lockedNotice, noticeAfterMerge, typedHereAfter } from './conflict';
 import { isConfirmedLock, isTeamDelivery, LOCK_STATE_COLUMNS, type LockStateRow } from './lockedCard';
 import { isOwnTeam, noticeForReplacedStroke, noticeForTeamDelivery } from './teamDelivered';
 
@@ -93,15 +96,24 @@ async function drainOnce(): Promise<DrainCounts> {
   let abandoned = 0;
   const settled = { abandoned: 0, 'server-wins': 0, errored: 0, 'edited-mid-flight': 0 };
 
-  for (const item of queue) {
+  for (const listed of queue) {
+    // Read again when its turn comes, and after the score: a merge may have replaced
+    // the hole since the queue was listed, and took the item out in the same step.
+    // The number is then another phone's, and must not be settled as typed here.
+    const score = await localDb.scores.get(listed.scoreId);
+    const item = await localDb.syncQueue.get(listed.id);
+    if (!item) continue;
+
     // Quarantined (#668): a permanently-failing item we already gave up on.
     // Skip it so it never re-enters the retry loop; it stays in the queue as
     // a record of failure that SyncBanner surfaces to the player.
     if (item.abandonedAt) continue;
 
-    const score = await localDb.scores.get(item.scoreId);
     if (!score) {
-      await localDb.syncQueue.delete(item.id);
+      // The hole may have been typed between the two reads above.
+      await localDb.transaction('rw', localDb.scores, localDb.syncQueue, async () => {
+        if (!(await localDb.scores.get(item.scoreId))) await localDb.syncQueue.delete(item.id);
+      });
       continue;
     }
 
@@ -155,7 +167,7 @@ async function drainOnce(): Promise<DrainCounts> {
       }
       const marked = await markScoreItemIfUnchanged(item, score, {
         attemptCount: item.attemptCount + 1,
-        lastError: error.message,
+        lastError: lastErrorAfter(item.lastError, error.message),
         ...(decision === 'abandon' ? { abandonedAt: new Date().toISOString() } : {}),
       });
       if (!marked) continue;
@@ -165,7 +177,7 @@ async function drainOnce(): Promise<DrainCounts> {
     }
 
     const row = Array.isArray(data) ? data[0] : data;
-    const reply = interpretUpsertReply(row, score.clientUpdatedAt);
+    const reply = interpretScoreReply(row, score);
 
     // #2211: the card is locked (submitted / withdrawn / round not active).
     // RLS filtered the UPDATE to 0 rows and the RPC answered an all-NULL
@@ -212,7 +224,8 @@ async function drainOnce(): Promise<DrainCounts> {
         // #3174: a stroke entered on this phone is saved, so an older notice about
         // the hole is over. Is the item gone from the queue, the catch-up put
         // another phone's number here meanwhile, and its notice is unread.
-        if (reply !== 'server-wins' && (await localDb.syncQueue.get(item.id))) {
+        // Only the putts were typed: the notice is about the strokes, and stands.
+        if (reply !== 'server-wins' && score.typedHere !== false && (await localDb.syncQueue.get(item.id))) {
           await localDb.conflicts.delete(item.scoreId);
         }
 
@@ -231,7 +244,7 @@ async function drainOnce(): Promise<DrainCounts> {
         // The server kept a newer-or-equal entry (`interpretUpsertReply`):
         //
         // - 'server-wins': overwrite local with the server row (genuine LWW).
-        // - 'kept-local': the same instant — the echo of a write that already
+        // - 'kept-local': the same instant and number — the echo of a write that already
         //   landed but whose reply was lost, or a second tab draining the
         //   same item. Keep local, just dequeue.
         //
@@ -239,7 +252,7 @@ async function drainOnce(): Promise<DrainCounts> {
         // device AND strokes actually differ, write a ConflictRecord so
         // SyncBanner can surface the silent overwrite (#688 Part 2).
         if (reply === 'server-wins') {
-          if (conflict && conflict !== 'other-team') await localDb.conflicts.put(conflict);
+          const typedHere = await settleNotice(score, conflict, row.strokes);
 
           await localDb.scores.update(item.scoreId, {
             strokes: row.strokes,
@@ -249,11 +262,8 @@ async function drainOnce(): Promise<DrainCounts> {
             enteredBy: row.entered_by ?? current.enteredBy,
             clientUpdatedAt: row.client_updated_at,
             serverUpdatedAt: row.updated_at,
+            typedHere,
           });
-          if (conflict === 'other-team') {
-            await localDb.syncQueue.update(item.id, quarantined(item, REFUSED_WRITE_ERROR));
-            return 'abandoned' as const;
-          }
           await localDb.syncQueue.delete(item.id);
           return 'server-wins' as const;
         }
@@ -267,7 +277,6 @@ async function drainOnce(): Promise<DrainCounts> {
     if (outcome === 'edited-mid-flight') continue;
     if (outcome === 'applied') pushed++;
     else if (outcome === 'server-wins') rejected++;
-    else if (outcome === 'abandoned') abandoned++;
   }
 
   const tee = await drainTeeShots(teeShotQueue, currentUserId);
@@ -399,12 +408,12 @@ async function markTeeShotItemIfUnchanged(
  * - The row was edited while the RPC was in the air (#1457): touch nothing.
  *   `writeScore` already re-queued it for the newer value.
  * - Otherwise: local row ← server row (or deleted when the server has none,
- *   a refused first stroke), and the item is quarantined with `lastError`,
- *   which `summarizeQuarantine` recognises as locked. No ConflictRecord — the
- *   quarantine banner is the notice.
+ *   a refused first stroke). The item leaves the queue, and the notice is a
+ *   ConflictRecord with the typed number and the card's (`lockedNotice`).
+ * - Only the putts differ: no ConflictRecord, which is about strokes. The item is
+ *   quarantined, and the quarantine banner is the notice.
  * - #3174: a card locked because the reader's own team has delivered
- *   (`isTeamDelivery`, `isOwnTeam`): the item leaves the queue, and the notice is a
- *   ConflictRecord that says so.
+ *   (`isTeamDelivery`, `isOwnTeam`): the ConflictRecord says so.
  */
 async function settleLockedRefusal(
   item: SyncQueueItem,
@@ -432,6 +441,7 @@ async function settleLockedRefusal(
   // may no longer score for a flight-mate) keeps the unsent stroke, «not
   // sent», and tries again.
   let teamDelivered: boolean;
+  let withdrawn: boolean;
   try {
     const { data, error } = await getBrowserClient()
       .from('game_players')
@@ -441,15 +451,19 @@ async function settleLockedRefusal(
       .maybeSingle();
     const lock = data as LockStateRow | null;
     if (error || !isConfirmedLock(lock)) return keepForRetry();
+    withdrawn = lock.withdrawn_at != null;
     teamDelivered =
       isTeamDelivery(lock, score.holeNumber) && (await isOwnTeam(getBrowserClient(), score, currentUserId));
   } catch {
     return keepForRetry();
   }
+  const replaced = { existing: score, incomingStrokes: serverRow?.strokes ?? null, currentUserId };
   // #3174: settled like a stroke the team lock refused (0279).
-  const teamNotice = teamDelivered
-    ? noticeForTeamDelivery({ existing: score, incomingStrokes: serverRow?.strokes ?? null, currentUserId })
-    : null;
+  const notice = teamDelivered
+    ? noticeForTeamDelivery(replaced)
+    : lockedNotice(replaced, withdrawn ? 'withdrawn' : 'closed');
+  const onlyPuttsLost =
+    !teamDelivered && notice == null && (score.putts ?? null) !== (serverRow?.putts ?? null);
 
   return localDb.transaction(
     'rw',
@@ -461,31 +475,121 @@ async function settleLockedRefusal(
       if (!current || current.clientUpdatedAt !== score.clientUpdatedAt) {
         return 'edited-mid-flight' as const;
       }
-      if (serverRow) {
-        await localDb.scores.update(item.scoreId, {
-          strokes: serverRow.strokes,
-          putts: serverRow.putts ?? null,
-          enteredBy: serverRow.entered_by,
-          clientUpdatedAt: serverRow.client_updated_at,
-          serverUpdatedAt: serverRow.updated_at,
+      const typedHere = await settleNotice(score, notice, replaced.incomingStrokes);
+      await takeServerScore(item.scoreId, serverRow, typedHere);
+      if (onlyPuttsLost) {
+        await localDb.syncQueue.update(item.id, {
+          attemptCount: item.attemptCount + 1,
+          lastError,
+          abandonedAt: new Date().toISOString(),
+          dismissedAt: null,
         });
-      } else {
-        await localDb.scores.delete(item.scoreId);
+        return 'abandoned' as const;
       }
-      if (teamDelivered) {
-        if (teamNotice) await localDb.conflicts.put(teamNotice);
-        await localDb.syncQueue.delete(item.id);
-        return 'server-wins' as const;
-      }
-      await localDb.syncQueue.update(item.id, quarantined(item, lastError));
-      return 'abandoned' as const;
+      await localDb.syncQueue.delete(item.id);
+      return 'server-wins' as const;
     },
   );
 }
 
-/** The queue item after a refusal that is settled: it stays only for the notice. */
-function quarantined(item: SyncQueueItem, lastError: string) {
-  return { attemptCount: item.attemptCount + 1, lastError, abandonedAt: new Date().toISOString(), dismissedAt: null };
+/** The hole's notice after the server's number replaced `sent`, and the row's new mark. Inside a transaction. */
+async function settleNotice(sent: LocalScore, fresh: ConflictRecord | null, strokes: number | null): Promise<boolean | undefined> {
+  const notice = noticeAfterMerge(await localDb.conflicts.get(sent.id), fresh, sent, strokes, true);
+  if (notice === 'over') await localDb.conflicts.delete(sent.id);
+  else if (notice) await localDb.conflicts.put(notice);
+  return typedHereAfter(sent, strokes, notice);
+}
+
+/** Local row ← the server's row, or gone when the server has none. Inside a transaction. */
+async function takeServerScore(scoreId: string, row: ServerScoreRow | null, typedHere?: boolean): Promise<void> {
+  if (!row) return localDb.scores.delete(scoreId);
+  await localDb.scores.update(scoreId, {
+    strokes: row.strokes,
+    putts: row.putts ?? null,
+    enteredBy: row.entered_by,
+    clientUpdatedAt: row.client_updated_at,
+    serverUpdatedAt: row.updated_at,
+    typedHere,
+  });
+}
+
+/** `takeServerScore` for a tee shot (#2580). */
+async function takeServerTeeShot(teeShotId: string, row: ServerTeeShot | null): Promise<void> {
+  if (!row) return localDb.teeShots.delete(teeShotId);
+  await localDb.teeShots.update(teeShotId, {
+    teeShotBy: row.tee_shot_by,
+    enteredBy: row.entered_by,
+    clientUpdatedAt: row.client_updated_at,
+    serverUpdatedAt: row.updated_at,
+  });
+}
+
+/**
+ * The player removes the notice about quarantined items. Each leaves the queue, so
+ * «Logg ut» does not count it, and the hole takes the server's value in the same
+ * step: a hole never looks sent with a number the server does not have. A refusal
+ * on a locked card has done that already. False when the server could not be asked
+ * about one or more: those stay, with the notice. An item typed again since is not
+ * quarantined any more, and stays.
+ */
+export async function discardUnsent(items: readonly (SyncQueueItem | TeeShotQueueItem)[]): Promise<boolean> {
+  const signedIn = (await currentDeviceUserId()) != null;
+  let all = true;
+  for (const item of items) {
+    const settled = isLockedCardError(item.lastError);
+    if ('teeShotId' in item) {
+      const shot = await localDb.teeShots.get(item.teeShotId);
+      const read = settled || !shot ? null : signedIn ? await readServerTeeShot(shot) : { ok: false as const };
+      if (read && !read.ok) {
+        all = false;
+        continue;
+      }
+      await localDb.transaction('rw', localDb.teeShots, localDb.teeShotQueue, async () => {
+        if ((await localDb.teeShotQueue.get(item.id))?.abandonedAt == null) return;
+        if (read) await takeServerTeeShot(item.teeShotId, read.row);
+        await localDb.teeShotQueue.delete(item.id);
+      });
+      continue;
+    }
+    const score = await localDb.scores.get(item.scoreId);
+    const read = settled || !score ? null : signedIn ? await readServerScore(score) : { ok: false as const };
+    if (read && !read.ok) {
+      all = false;
+      continue;
+    }
+    await localDb.transaction('rw', localDb.scores, localDb.syncQueue, async () => {
+      if ((await localDb.syncQueue.get(item.id))?.abandonedAt == null) return;
+      if (read) await takeServerScore(item.scoreId, read.row);
+      await localDb.syncQueue.delete(item.id);
+    });
+  }
+  return all;
+}
+
+type ServerTeeShot = {
+  tee_shot_by: string | null;
+  entered_by: string;
+  client_updated_at: string;
+  updated_at: string;
+};
+
+/** `readServerScore` for a tee shot (#2580). */
+async function readServerTeeShot(
+  shot: LocalTeeShot,
+): Promise<{ ok: true; row: ServerTeeShot | null } | { ok: false }> {
+  try {
+    const { data, error } = await getBrowserClient()
+      .from('team_tee_shots')
+      .select(SERVER_TEE_SHOT_COLUMNS)
+      .eq('game_id', shot.gameId)
+      .eq('team_number', shot.teamNumber)
+      .eq('hole_number', shot.holeNumber)
+      .maybeSingle();
+    if (error) return { ok: false };
+    return { ok: true, row: data };
+  } catch {
+    return { ok: false };
+  }
 }
 
 /**
@@ -602,41 +706,15 @@ async function settleRefusedTeeShot(
 
   if (currentUserId == null) return keepForRetry();
 
-  let serverRow: {
-    tee_shot_by: string | null;
-    entered_by: string;
-    client_updated_at: string;
-    updated_at: string;
-  } | null;
-  try {
-    const { data, error } = await getBrowserClient()
-      .from('team_tee_shots')
-      .select(SERVER_TEE_SHOT_COLUMNS)
-      .eq('game_id', shot.gameId)
-      .eq('team_number', shot.teamNumber)
-      .eq('hole_number', shot.holeNumber)
-      .maybeSingle();
-    if (error) return keepForRetry();
-    serverRow = data;
-  } catch {
-    return keepForRetry();
-  }
+  const read = await readServerTeeShot(shot);
+  if (!read.ok) return keepForRetry();
 
   return localDb.transaction('rw', localDb.teeShots, localDb.teeShotQueue, async () => {
     const current = await localDb.teeShots.get(item.teeShotId);
     if (!current || current.clientUpdatedAt !== shot.clientUpdatedAt) {
       return 'edited-mid-flight' as const;
     }
-    if (serverRow) {
-      await localDb.teeShots.update(item.teeShotId, {
-        teeShotBy: serverRow.tee_shot_by,
-        enteredBy: serverRow.entered_by,
-        clientUpdatedAt: serverRow.client_updated_at,
-        serverUpdatedAt: serverRow.updated_at,
-      });
-    } else {
-      await localDb.teeShots.delete(item.teeShotId);
-    }
+    await takeServerTeeShot(item.teeShotId, read.row);
     await localDb.teeShotQueue.update(item.id, {
       attemptCount: item.attemptCount + 1,
       lastError: REFUSED_TEE_SHOT_ERROR,

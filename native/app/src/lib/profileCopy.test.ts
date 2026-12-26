@@ -369,10 +369,10 @@ describe('formatHcpNb', () => {
 describe('unsentStrokesWarning', () => {
   it('bøyer setningen riktig for ett slag og for flere', () => {
     expect(unsentStrokesWarning(1)).toBe(
-      '1 slag er ikke sendt ennå. Logger du ut nå, blir det liggende på telefonen til du logger inn igjen, med mindre noen andre logger inn før deg.',
+      '1 slag er ikke lagret i Tørny. Logger du ut nå, blir det liggende på telefonen til du logger inn igjen, med mindre noen andre logger inn før deg.',
     );
     expect(unsentStrokesWarning(3)).toBe(
-      '3 slag er ikke sendt ennå. Logger du ut nå, blir de liggende på telefonen til du logger inn igjen, med mindre noen andre logger inn før deg.',
+      '3 slag er ikke lagret i Tørny. Logger du ut nå, blir de liggende på telefonen til du logger inn igjen, med mindre noen andre logger inn før deg.',
     );
     expect(unsentStrokesWarning(1)).not.toBe(unsentStrokesWarning(3));
   });
