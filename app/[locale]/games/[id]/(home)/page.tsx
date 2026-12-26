@@ -920,6 +920,7 @@ export default async function GameHomePage({
         startBlock.reason === 'tee_missing_rating' ||
         startBlock.reason === 'tee_missing' ||
         startBlock.reason === 'no_players' ||
+        startBlock.reason === 'player_outside_matches' ||
         startBlock.reason === 'uneven_teams')
         ? tInbox(`blockReasons.${startBlock.reason}`)
         : null;

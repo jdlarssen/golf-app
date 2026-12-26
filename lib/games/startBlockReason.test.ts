@@ -162,6 +162,27 @@ describe('startBlockReason — the start order', () => {
     ],
     ['tee_missing beats no_players', input({ tee: null, roster: [] }), 'tee_missing'],
     [
+      'player_outside_matches beats the team guard (#3174)',
+      input({
+        gameMode: 'best_ball',
+        modeConfig: { kind: 'best_ball', team_size: 2 },
+        roster: [row('u1'), row('u2')],
+        playerOutsideMatches: true,
+      }),
+      'player_outside_matches',
+    ],
+    [
+      'decided_by_withdrawal beats player_outside_matches',
+      singlesCup({
+        roster: [
+          row('a1', { teamNumber: 1 }),
+          row('b1', { teamNumber: 2, withdrawnAt: WITHDREW_EARLY }),
+        ],
+        playerOutsideMatches: true,
+      }),
+      'decided_by_withdrawal',
+    ],
+    [
       'decided_by_withdrawal beats incomplete_sides',
       singlesCup({
         roster: [

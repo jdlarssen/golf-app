@@ -27,6 +27,8 @@ import {
   type StartBlockInput,
 } from './startBlockReason';
 import type { StartBlockReason } from './startBlockReasons';
+import { playersOutsideMatches } from './roundBundle';
+import { isCupRound } from './signupClosed';
 
 /**
  * Import-pure core of the scheduled→active start (#1855). Every write and the
@@ -107,6 +109,8 @@ type StartGameRow = {
   game_mode: string;
   /** #3174: the group's scorecard in a built cup round, and no match. */
   is_round_card: boolean;
+  /** #3174: the round a match reads its strokes from. */
+  source_game_id: string | null;
   // #1814: cup-kamper avgjøres av konvoluttregelen når noen har trukket
   // seg; begge feltene er input til den (`tournament_id` avgrenser regelen
   // til cup, `scheduled_tee_off_at` er 30-minutters-fristen).
@@ -170,7 +174,7 @@ export async function readStartInputs(
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, status, hcp_allowance_pct, hcp_max_strokes, tee_box_id, game_mode, is_round_card, mode_config, tournament_id, scheduled_tee_off_at, tee_boxes(slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors), tournament:tournaments(status)',
+      'id, name, status, hcp_allowance_pct, hcp_max_strokes, tee_box_id, game_mode, is_round_card, source_game_id, mode_config, tournament_id, scheduled_tee_off_at, tee_boxes(slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors), tournament:tournaments(status)',
     )
     .eq('id', gameId)
     .maybeSingle<StartGameRow>();
@@ -210,6 +214,18 @@ export async function readStartInputs(
     .returns<StartRosterRow[]>();
   if (rosterError) return { ok: false, reason: 'db_players' };
   const roster = rosterData ?? [];
+
+  // #3174: a player on a cup round who is in none of its matches.
+  let playerOutsideMatches = false;
+  if (isCupRound(game)) {
+    try {
+      const active = roster.filter((r) => r.withdrawn_at == null);
+      playerOutsideMatches = (await playersOutsideMatches(supabase, gameId, game, active)).size > 0;
+    } catch (err) {
+      console.error('[startScheduledGame] match players read failed', { gameId, error: err });
+      return { ok: false, reason: 'db_players' };
+    }
+  }
 
   // The unfinished profiles among the active players: the handicap is needed
   // from the freeze on. #2441: the start is the only gate. A game may be
@@ -256,6 +272,7 @@ export async function readStartInputs(
       tournamentId: game.tournament_id,
       tournamentStatus: game.tournament?.status ?? null,
       scheduledTeeOffAt: game.scheduled_tee_off_at,
+      playerOutsideMatches,
       roster: roster.map((r) => ({
         userId: r.user_id,
         teeGender: r.tee_gender,
