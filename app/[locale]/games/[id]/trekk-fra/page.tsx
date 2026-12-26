@@ -62,6 +62,8 @@ type GameRow = {
   tournament_id: string | null;
   /** K11-2b (#3042): a derived cup match keeps its strokes under the host. */
   source_game_id: string | null;
+  /** #3174: a cup group's scorecard, also after the cup is deleted. */
+  is_round_card: boolean;
   signups_closed_at: string | null;
   signup_deadline: string | null;
   courses: { name: string } | null;
@@ -92,7 +94,7 @@ export default async function TrekkFraPage({
 
   const { data: game } = await supabase
     .from('games')
-    .select('id, name, short_id, status, game_mode, mode_config, scheduled_tee_off_at, tournament_id, source_game_id, signups_closed_at, signup_deadline, courses(name)')
+    .select('id, name, short_id, status, game_mode, mode_config, scheduled_tee_off_at, tournament_id, source_game_id, is_round_card, signups_closed_at, signup_deadline, courses(name)')
     .eq('id', id)
     .maybeSingle<GameRow>();
 
