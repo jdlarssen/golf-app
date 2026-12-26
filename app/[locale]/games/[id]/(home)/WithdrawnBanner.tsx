@@ -53,6 +53,11 @@ export async function WithdrawnBanner({
               ? t('withdrawnBodyNoUndo')
               : t('withdrawnByOrganiserBody')}
       </p>
+      {offerUndo && pointsStand && (
+        <p className="mb-4 font-sans text-[12px] leading-relaxed text-muted">
+          {tMixed('withdraw.undo', { who: 'you', name: '' })}
+        </p>
+      )}
       {offerUndo && (
         <form action={submitUndoWithdraw}>
           <input type="hidden" name="gameId" value={gameId} />
