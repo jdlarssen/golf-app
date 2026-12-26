@@ -17,6 +17,7 @@ import {
 import { ChapmanPhaseReminder } from './ChapmanPhaseReminder';
 import { playerFirstName } from '@/lib/names/playerName';
 import { asksForTeeStarter } from '@/lib/games/foursomesTeeOrder';
+import { teamDeliveredAt } from '@/lib/games/teamDelivered';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 type PartnerOption = { userId: string; displayName: string };
@@ -104,6 +105,8 @@ function patsomeTeeSlot(args: {
     return null;
   }
   const partners = toPartnerOptions(myPatsomeTeam, playerFallback);
+  // #3174: a teammate has delivered, so the team's strokes and this answer are settled.
+  if (patsomeTeeStarterUserId == null && teamDeliveredAt(myPatsomeTeam) != null) return null;
   return patsomeTeeStarterUserId == null ? (
     <PatsomeTeeStarterBanner
       gameId={gameId}

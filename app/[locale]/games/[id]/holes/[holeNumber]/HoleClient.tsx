@@ -32,7 +32,7 @@ import {
   lastHoleForRange,
   positionInRange,
 } from '@/lib/games/holeScope';
-import { deliveryCoversWholeTeam } from '@/lib/games/teamDelivery';
+import { holeLockOf } from '@/lib/games/teamDelivery';
 import { WolfChoiceModal } from './WolfChoiceModal';
 import { BingoBangoBongoEntry } from './BingoBangoBongoEntry';
 import { HoleSideContests } from './HoleSideContests';
@@ -337,13 +337,18 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
   // safety net for non-active states reached via stale client state.
   const gameInactive = gameStatus !== 'active';
   const mySeatSubmitted = isMySeatSubmitted(players, seatLookup);
-  const disabled = gameInactive || mySeatSubmitted;
   // #3174: where each player delivers their own card (patsome, a round card with
-  // team ball), it is a teammate's delivery that locks the strokes here. A player
+  // team ball), a teammate's delivery locks our row and nothing else. A player
   // who has delivered never reaches this page, so the way on stays open, also
   // from a hole the team left without a score.
-  const lockedByTeammate =
-    mySeatSubmitted && isTeamCollapsedMode && !deliveryCoversWholeTeam(gameMode);
+  const { hole: disabled, ownTeam: lockedByTeammate } = holeLockOf({
+    gameMode,
+    active: !gameInactive,
+    teamRows: isTeamCollapsedMode,
+    ownDelivered: !isTeamCollapsedMode && mySeatSubmitted,
+    ownRowDelivered: mySeatSubmitted,
+    rowsDelivered: players.map((p) => p.submitted),
+  });
 
   // #1210: chip-triggeren er TASTINGS-ØKTEN — minst ett onSetScore-kall på
   // hullet, uansett hvilket kort det gjelder (alle kall tastes av brukeren

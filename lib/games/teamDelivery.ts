@@ -24,6 +24,39 @@ export function deliveryCoversWholeTeam(mode: GameMode): boolean {
 }
 
 /**
+ * #3174: hva er låst på et hull? Det ene hjemmet; hullsiden på nett og i app spør her.
+ *
+ * En levering låser raden til den som leverte, og på et hull med felles ball
+ * raden til laget. `hole` er hele hullet: runden er ikke i gang, mitt eget kort
+ * er levert, eller alle radene er levert. `ownTeam`: en lagkamerat har levert,
+ * men ikke jeg, så raden til laget er låst og kortet mitt er fortsatt åpent.
+ *
+ * Leverer én for hele laget (`deliveryCoversWholeTeam`), er lagets levering min.
+ */
+export function holeLockOf(args: {
+  gameMode: GameMode;
+  /** Runden er i gang. */
+  active: boolean;
+  /** Hullet har én rad per lag (`modeCollapsesToTeamCard`). */
+  teamRows: boolean;
+  /** Mitt eget kort er levert. */
+  ownDelivered: boolean;
+  /** Raden til laget mitt er levert. Leses bare når `teamRows` er sann. */
+  ownRowDelivered: boolean;
+  /** Hver rad på hullet: levert eller ikke. */
+  rowsDelivered: readonly boolean[];
+}): { hole: boolean; ownTeam: boolean } {
+  const { gameMode, active, teamRows, ownDelivered, ownRowDelivered, rowsDelivered } = args;
+  if (!active) return { hole: true, ownTeam: false };
+  if (teamRows && deliveryCoversWholeTeam(gameMode)) return { hole: ownRowDelivered, ownTeam: false };
+  if (ownDelivered) return { hole: true, ownTeam: false };
+  return {
+    hole: rowsDelivered.length > 0 && rowsDelivered.every(Boolean),
+    ownTeam: teamRows && ownRowDelivered,
+  };
+}
+
+/**
  * K11-3 (#3042): kortene «Lever scorekort» venter på etter eier, når et slag
  * serveren har avvist, ikke lenger skal sperre for andre spilleres kort. `null`
  * når leveringen låser et helt lagkort, og da teller hvert slag i køen som før.

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { GameMode } from '@/lib/scoring/modes/types';
-import { deliveryCoversWholeTeam, queueGateCards } from './teamDelivery';
+import { deliveryCoversWholeTeam, holeLockOf, queueGateCards } from './teamDelivery';
 
 // Type A (#1453, #2200): in which formats one delivery marks the whole team.
 // The delivery core's team cascade and the delivery-reminder sweep ask the
@@ -77,5 +77,39 @@ describe('queueGateCards (K11-3)', () => {
     ['own ball all the way: a teammate\'s card is not mine', { ...base, gameMode: 'best_ball' as GameMode, teamIds: ['me', 'other'] }, ['me', 'mate']],
   ])('%s', (_label, args, expected) => {
     expect(queueGateCards(args)).toEqual(expected);
+  });
+});
+
+// Type A (#3174): what a delivered card locks on a hole. The hole pages on the web
+// and in the app both ask this, so a team that is still playing can be scored.
+describe('holeLockOf', () => {
+  const lock = (over: Partial<Parameters<typeof holeLockOf>[0]>) =>
+    holeLockOf({
+      gameMode: 'solo_strokeplay',
+      active: true,
+      teamRows: true,
+      ownDelivered: false,
+      ownRowDelivered: false,
+      rowsDelivered: [false, false],
+      ...over,
+    });
+  const mateDelivered = { ownRowDelivered: true, rowsDelivered: [true, false] };
+
+  it.each<[string, Partial<Parameters<typeof holeLockOf>[0]>, ReturnType<typeof holeLockOf>]>([
+    ['round card with team ball, my team has delivered', mateDelivered, { hole: false, ownTeam: true }],
+    ['round card with team ball, the other team has delivered', { rowsDelivered: [false, true] }, { hole: false, ownTeam: false }],
+    ['round card with team ball, both teams have delivered', { ownRowDelivered: true, rowsDelivered: [true, true] }, { hole: true, ownTeam: true }],
+    ['round card with team ball, I have delivered myself', { ...mateDelivered, ownDelivered: true }, { hole: true, ownTeam: false }],
+    ['patsome, my team has delivered', { ...mateDelivered, gameMode: 'patsome' }, { hole: false, ownTeam: true }],
+    ['scramble, one delivers for the team', { ...mateDelivered, gameMode: 'texas_scramble' }, { hole: true, ownTeam: false }],
+    ['greensome, one delivers for the team', { ...mateDelivered, gameMode: 'greensome_matchplay' }, { hole: true, ownTeam: false }],
+    ['scramble, a withdrawn viewer and every team has delivered', { gameMode: 'texas_scramble', rowsDelivered: [true, true] }, { hole: false, ownTeam: false }],
+    ['own ball, a flight-mate has delivered', { teamRows: false, rowsDelivered: [false, true, false] }, { hole: false, ownTeam: false }],
+    ['own ball, I have delivered', { teamRows: false, ownDelivered: true, ownRowDelivered: true, rowsDelivered: [true, false] }, { hole: true, ownTeam: false }],
+    ['own ball, a withdrawn viewer and every card is in', { teamRows: false, rowsDelivered: [true, true] }, { hole: true, ownTeam: false }],
+    ['the round is not active', { active: false }, { hole: true, ownTeam: false }],
+    ['no rows', { rowsDelivered: [] }, { hole: false, ownTeam: false }],
+  ])('%s', (_name, over, expected) => {
+    expect(lock(over)).toEqual(expected);
   });
 });
