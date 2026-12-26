@@ -109,6 +109,19 @@
   <text x="362" y="621" font-size="12" fill="#8A7333">Plasser og frist: antall plasser, frist og venteliste ved påmelding (NY #2482)</text>
   <line x1="610" y1="633" x2="610" y2="641" stroke="#8A6D27" stroke-width="1.6" marker-end="url(#a)"/>
 
+  <!-- NEW (#3209): Byttelag, set up in the app between the list and «Klar?». Left
+       column, beside step 4. -->
+  <line x1="270" y1="446" x2="290" y2="462" stroke="#C9A961" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <g>
+    <rect x="70" y="380" width="200" height="106" rx="14" fill="#FBF6EA" stroke="#C9A961" stroke-width="1.8"/>
+    <text x="84" y="404" font-size="13" font-weight="700" fill="#7A5E13">NY: Byttelag</text>
+    <rect x="208" y="390" width="52" height="20" rx="10" fill="#C9A961"/><text x="234" y="404" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">#3209</text>
+    <text x="84" y="424" font-size="11.5" fill="#6B5526">fire spillere, bare i appen</text>
+    <text x="84" y="441" font-size="11.5" fill="#6B5526">lista → «Velg oppsett»</text>
+    <text x="84" y="458" font-size="11.5" fill="#6B5526">hull, spill, lag og poeng</text>
+    <text x="84" y="476" font-size="11" fill="#8A7333">alle 18 hull må ha et spill</text>
+  </g>
+
   <!-- NEW (#2460): «Gjenta hver uke» on «Klar?», Kompis and Solo only. Left
        column: the right one holds #2446/#2459. -->
   <line x1="290" y1="600" x2="232" y2="632" stroke="#C9A961" stroke-width="1.4" stroke-dasharray="4 3"/>

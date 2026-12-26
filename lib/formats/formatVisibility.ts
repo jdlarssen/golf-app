@@ -8,8 +8,9 @@ import { MODE_LABELS, type GameMode } from '@/lib/scoring/modes/types';
 /**
  * Formats nobody can play yet: the engine knows them, but no app build in the
  * shops can set one up. They have no public rules page, no row in the format
- * guide and no sitemap entry. The minicup leaves the list with its setup screen,
- * and so does Byttelag (#3209).
+ * guide and no sitemap entry. The minicup leaves the list with its setup screen.
+ * Byttelag (#3209) leaves it when the format is switched on in the catalogue, not
+ * with its screens.
  */
 const NOT_PLAYABLE_YET: ReadonlySet<GameMode> = new Set<GameMode>(['mini_cup', 'mixed_round']);
 
