@@ -119,6 +119,12 @@ describe('startRoundNow', () => {
     expect(await startRoundNow(GAME_ID)).toEqual({ ok: false, reason });
   });
 
+  // #3174: `error` er koden bygg 18 kjenner. `reason` er den egentlige grunnen.
+  it.each(['player_outside_matches', 'derived_match_locked', 'waits_for_round'])('leser reason foran error: %s', async (reason) => {
+    respondWith(409, { error: 'not_scheduled', reason });
+    expect(await startRoundNow(GAME_ID)).toEqual({ ok: false, reason });
+  });
+
   it('sender kjernens avslagskode videre fra en 409', async () => {
     respondWith(409, { error: 'unassigned_teams' });
 
