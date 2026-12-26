@@ -34,10 +34,10 @@ export function MissingChoicesNotice({ bundle, userId }: { bundle: GameBundle; u
       let current = true;
       void (async () => {
         try {
-          await seedGameScores(gameId);
+          const fromServer = await seedGameScores(gameId);
           const scores = await listScoresForGame(await getDb(), gameId);
-          // Uten et eneste slag vet vi ikke om runden er tom eller lesingen kom tomhendt.
-          const cup = isMiniCup && scores.length > 0 ? miniCupResultFor(bundle, scores) : null;
+          // Gir serveren ingen slag, vet vi ikke om runden er tom eller lesingen kom tomhendt.
+          const cup = isMiniCup && fromServer > 0 ? miniCupResultFor(bundle, scores) : null;
           const missing = isMiniCup ? null : await readMissingChoices(bundle, scores, userId);
           if (!current) return;
           setLine(cup ? miniCupOpenFinalsLine(cup, miniCupT) : missing && missingChoicesLine(missing, bundle.players));

@@ -111,7 +111,7 @@ function Option({
     <Tap
       testID={testID}
       accessibilityRole="radio"
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, checked: selected }}
       onPress={onPress}
       style={[styles.option, first ? null : { borderTopWidth: 1, borderTopColor: colors.divider }]}
     >
@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
   intro: { marginTop: 4 },
   note: { marginTop: 8 },
   label: { ...interLine(13, 16, { multiline: true }), fontFamily: FONTS.sansSemiBold, marginTop: 16, marginBottom: 6 },
-  card: { borderWidth: 1, borderRadius: 14 },
+  card: { borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
   option: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, paddingVertical: 7, paddingHorizontal: 12 },
   optionText: { flex: 1 },
   dot: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5 },
