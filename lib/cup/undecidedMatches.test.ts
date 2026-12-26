@@ -3,7 +3,10 @@ import { buildCupMatchEntry, type CupMatchEntryInput, type CupMatchPlayerRow } f
 import { computeSubmissionStatusByGame } from './matchSubmissionStatus';
 import { buildAppCupManageView } from './buildAppCupManageView';
 import type { CupSnapshot } from './getCupSnapshot';
+import en from '@/messages/en.json';
+import { createTranslator } from 'next-intl';
 import { undecidedMatches } from './undecidedMatches';
+import { undecidedNote } from './undecidedNote';
 
 /**
  * Type A (#3174): the started matches without a result, and the holes they lack.
@@ -157,4 +160,12 @@ it('the app is told the same matches and holes as the web', () => {
     ['Gruppe 1', [singel]],
     ['Best ball', [bestBall]],
   ]);
+});
+
+it.each([
+  [[18], 'Singel 1 (no score on hole 18)'],
+  [[17, 18], 'Singel 1 (no score on holes 17, 18)'],
+])('the English text for the holes %j', (missing, text) => {
+  const say = createTranslator({ locale: 'en', messages: en, namespace: 'cup.undecided' });
+  expect(undecidedNote([{ label: 'Singel 1', holes: missing, finished: false }], 'Match', say)).toContain(text);
 });

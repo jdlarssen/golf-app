@@ -2276,7 +2276,7 @@
           },
           {
             "heading": "How the match is settled",
-            "body": "Greensomes match play runs hole by hole. The team with the lower team score wins the hole, a tied hole is halved, and the state of the match is kept in holes up. The match is over when a team leads by more holes than are left to play, so 3 and 2 means three holes up with two to play. The total number of strokes counts for nothing: a hole you lose by four shots costs exactly the same as one you lose by one. So you can write a hole off early, pick up and move on having lost nothing but that one hole. Enter the score you would have had, or the hole counts as not played. It keeps the pace up and the mood with it."
+            "body": "Greensomes match play runs hole by hole. The team with the lower team score wins the hole, a tied hole is halved, and the state of the match is kept in holes up. The match is over when a team leads by more holes than are left to play, so 3 and 2 means three holes up with two to play. The total number of strokes counts for nothing: a hole you lose by four shots costs exactly the same as one you lose by one. So you can write a hole off early, pick up and move on having lost nothing but that one hole. It keeps the pace up and the mood with it. Enter the score you would have had, or the hole counts as not played."
           },
           {
             "heading": "Handicap in greensomes",
@@ -6548,7 +6548,7 @@
   "cup": {
     "matchFallback": "Match",
     "undecided": {
-      "item": "{match} (no score on hole {holes})",
+      "item": "{match} (no score on {count, plural, one {hole} other {holes}} {holes})",
       "itemMany": "{match} (no score on {count} holes)",
       "more": "and {count} more",
       "finish": "Not decided: {matches}. If you finish now, {count, plural, one {the match gives} other {the matches give}} no points.",
