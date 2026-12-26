@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { redoHoles } from '@/lib/scoringLink/cardProgress';
 import type { StoredLink } from '@/lib/scoringLink/storedLink';
 
 /**
@@ -10,7 +11,7 @@ import type { StoredLink } from '@/lib/scoringLink/storedLink';
 export function SyncStatus({ stored, lost }: { stored: StoredLink; lost: boolean }) {
   const t = useTranslations('scoringLink');
   const count = stored.waiting.length;
-  const redo = stored.redo ?? [];
+  const redo = redoHoles(stored);
   return (
     <div role="status">
       {stored.notSaved > 0 && (

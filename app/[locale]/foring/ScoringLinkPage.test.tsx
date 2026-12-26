@@ -120,6 +120,25 @@ it('says which holes to enter again when the round was changed under strokes tha
   expect(screen.getByRole('status')).not.toHaveTextContent('Alle slag er sendt.');
 });
 
+it('the tap on deliver is the first to hear that the round was changed: nothing is delivered, and the page says why', async () => {
+  const teams = [{ name: 'Furu', ownerId: 'Even', playerIds: ['Even', 'Selma'] }];
+  const teeOffAt = '2026-05-08T08:00:00.000Z';
+  await open({ state: 'not_started', card: { ...card, teeOffAt, teams, holeGames: Array(18).fill(['foursomes']) } });
+  cleanup();
+  // No network the whole round. The page opens by itself at tee-off.
+  await open('offline');
+  fireEvent.click(within(screen.getAllByRole('listitem')[0]).getAllByRole('button')[1]!);
+  for (let hole = 1; hole <= 18; hole++) fireEvent.click(screen.getAllByRole('button').at(-1)!);
+  expect(screen.queryByText(/på nytt/)).toBeNull();
+
+  answer = { state: 'active', card: { ...card, id: 'new', teams, holeGames: Array(18).fill(['singles']) } };
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: /Lever/ }));
+  });
+  expect(screen.getByRole('status')).toHaveTextContent('Før hull 1 på nytt');
+  expect(screen.getByRole('alert')).toHaveTextContent('Kortet er ikke levert ennå');
+});
+
 it('one row per team where the team shares a ball, and says when it stops', async () => {
   const shared: LinkCard = {
     ...card,
