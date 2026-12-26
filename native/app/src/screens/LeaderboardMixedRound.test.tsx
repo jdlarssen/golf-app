@@ -3,7 +3,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
-import { Dimensions } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import type { ScreenProps } from '../navigation';
 import { cupScores } from '../test/miniCupFixtures';
 import { mixedBundle, THREE_BY_SIX, UNKNOWN_MIXED_SETUP } from '../test/mixedRoundFixtures';
@@ -59,16 +59,17 @@ const labels = (id: RegExp) => screen.getAllByTestId(id).map((row) => row.props.
 const places = () => labels(/^mixed-round-place-/);
 const parts = () => labels(/^mixed-round-part-/);
 
-const withdraw = (bundle: ReturnType<typeof mixedBundle>, userId: string) => ({
+const withdraw = (bundle: ReturnType<typeof mixedBundle>, ...userIds: string[]) => ({
   ...bundle,
-  players: bundle.players.map((p) => (p.userId === userId ? { ...p, withdrawnAt: '2026-12-26T12:00:00.000Z' } : p)),
+  players: bundle.players.map((p) => (userIds.includes(p.userId) ? { ...p, withdrawnAt: '2026-12-26T12:00:00.000Z' } : p)),
 });
 
 /** Selma og Aksel vinner hull 1, og Selma vinner hull 4 alene. */
 const LOST = { aksel: [4], tuva: [1, 4], even: [1, 4] };
 
 /** React Natives jest-oppsett har `fontScale: 2`; vanlig tekst er 1. */
-const textSize = (fontScale: number) => Dimensions.set({ window: { ...Dimensions.get('window'), fontScale } });
+const textSize = (fontScale: number, width = 375) =>
+  Dimensions.set({ window: { ...Dimensions.get('window'), width, fontScale } });
 
 beforeEach(() => {
   textSize(1);
@@ -158,6 +159,24 @@ describe('stillingen i Byttelag', () => {
     expect(screen.getByTestId('leaderboard-unknown-setup')).toHaveTextContent(/^Appen kjenner ikke dette oppsettet ennå\.$/);
   });
 
+  // Fire kolonner på 40 pt kuttet vanlige navn. Da står navnet foran tallet.
+  it.each([
+    ['375 pt', 375, ['Kristian Berg', 'Kristian Lie', 'Thomas Moe', 'Anders Vik'], /Kristian Berg 1Kristian Lie 1Thomas –Anders –/],
+    ['320 pt', 320, ['Selma', 'Aksel', 'Tuva', 'Even'], /Selma 1Aksel 1Tuva –Even –/],
+  ])('navn som ikke får plass i kolonnene på %s, står hele i hver del', async (_width, width, names, text) => {
+    textSize(1, width);
+    const bundle = mixedBundle();
+    const players = bundle.players.map((p, i) => ({ ...p, name: names[i] }));
+    await show({ ...bundle, players }, cupScores({ through: 3, lost: LOST }));
+    expect(screen.getByTestId('mixed-round-part-1–3')).toHaveTextContent(text);
+  });
+
+  it('når alle fire har trukket seg, står de bare under «Trukne spillere»', async () => {
+    await show(withdraw(mixedBundle(), 'selma', 'aksel', 'tuva', 'even'), cupScores({ through: 5, lost: LOST }));
+    expect(screen.queryByTestId('leaderboard-table')).toBeNull();
+    expect(screen.getAllByTestId(/^withdrawn-player-/)).toHaveLength(4);
+  });
+
   it('stor tekst: navnet står foran tallet i hver del', async () => {
     textSize(2);
     await show(mixedBundle(), cupScores({ through: 3, lost: LOST }));
@@ -180,6 +199,23 @@ describe('resultatet av Byttelag', () => {
     expect(parts().at(-1)).toMatch(/Ingen fikk poeng i denne delen$/);
     expect(screen.queryByTestId('mixed-round-after')).toBeNull();
     expect(header().header?.({ navigation: {} }).props.pill?.text).toBe('Sluttresultat · 18 hull');
+  });
+
+  it.each([
+    [1, 'row'],
+    [2, 'column'],
+  ])('tekststørrelse %s: «Du» og navnet står i retning %s', async (fontScale, direction) => {
+    textSize(fontScale);
+    await show(mixedBundle({ game: finished }), cupScores({ through: 18, lost: LOST }));
+    await waitFor(() => expect(screen.getByTestId('result-hero')).toBeTruthy());
+    expect(StyleSheet.flatten(screen.getByTestId('mixed-round-name-selma').props.style).flexDirection).toBe(direction);
+  });
+
+  it('når alle fire har trukket seg, er det ingen mørk flate', async () => {
+    await show(withdraw(mixedBundle({ game: finished }), 'selma', 'aksel', 'tuva', 'even'), cupScores({ through: 5, lost: LOST }));
+    await waitFor(() => expect(screen.getByTestId('result-hero')).toBeTruthy());
+    expect(screen.queryByTestId('leaderboard-table')).toBeNull();
+    expect(screen.getAllByTestId(/^withdrawn-player-/)).toHaveLength(4);
   });
 
   it('alle på 0: ingen vinner, og ingen plass', async () => {
