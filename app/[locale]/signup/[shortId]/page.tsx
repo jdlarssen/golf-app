@@ -15,7 +15,7 @@ import { Banner } from '@/components/ui/Banner';
 import { LinkButton } from '@/components/ui/Button';
 import { gameModeSupportsTeams } from '@/lib/games/registration';
 import { signupView, type SignupView } from '@/lib/games/signupOffer';
-import { signupClosure } from '@/lib/games/signupClosed';
+import { isCupRound, signupClosure } from '@/lib/games/signupClosed';
 import { formatOsloDateTimeLocal } from '@/lib/games/gamePayload';
 import { formatTeeOffLongDate } from '@/lib/format/teeOff';
 import { SeatsLine } from './SeatsLine';
@@ -565,7 +565,7 @@ function renderBody({
 }) {
   const seatsLine = seats?.kind === 'capped' ? <SeatsLine seats={seats} /> : null;
   // #2482: an open round with the waiting list on («Venteliste når det er fullt»).
-  const hasWaitlist = game.registration_mode === 'open' && game.waitlist_enabled === true;
+  const hasWaitlist = game.registration_mode === 'open' && game.waitlist_enabled === true && !isCupRound(game);
   // #3164: for «Hent appen» under the receipts.
   const testLinks = readTestLinks();
   switch (view) {
@@ -631,6 +631,7 @@ function renderBody({
     // #2482: past the deadline the banner says when the signup closed.
     case 'closed': {
       const closure = signupClosure(game);
+      if (closure?.reason === 'cup') return <Banner tone="info">{t('signupsClosedCupBanner')}</Banner>;
       const when =
         closure?.reason === 'deadline'
           ? formatTeeOffLongDate(formatOsloDateTimeLocal(closure.at), locale)

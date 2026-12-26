@@ -73,11 +73,13 @@ type GameRow = {
   signup_deadline: string | null;
   registration_cap: number | null;
   tournament_id: string | null;
+  is_round_card: boolean;
+  source_game_id: string | null;
   league_round_id: string | null;
   tee_boxes: TeeBoxRatings | null;
 };
 
-const GAME_SELECT = `id, name, status, created_by, game_mode, mode_config, registration_mode, registration_type, signups_closed_at, signup_deadline, registration_cap, tournament_id, league_round_id, ${TEE_EMBED}`;
+const GAME_SELECT = `id, name, status, created_by, game_mode, mode_config, registration_mode, registration_type, signups_closed_at, signup_deadline, registration_cap, tournament_id, is_round_card, source_game_id, league_round_id, ${TEE_EMBED}`;
 
 /** The guard's refusals (0230) that the page has words for. */
 const GUARD_CODES = ['brought_guest_limit', 'host_not_on_roster'] as const;

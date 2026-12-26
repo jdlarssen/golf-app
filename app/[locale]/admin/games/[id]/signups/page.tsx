@@ -241,11 +241,12 @@ export default async function PåmeldingerPage({
   // #2482: the organiser's cap when it is lower than the format's.
   const cap = effectiveRegistrationCap(game.game_mode, game.mode_config, game.registration_cap);
   const capacity = signupCapacity({ cap, rosterCount: counts.rosterCount, queued: counts.queued });
+  const state = signupInboxState(game);
   // #2482: the waiting list as its own row, by the signup page's count
   // (`registration_waitlist`). Null when the round has no list, or the count
-  // failed (best-effort, as on the lists).
+  // failed (best-effort, as on the lists), or nobody moves up (#3174, a cup).
   const waitlist =
-    game.waitlist_enabled && game.registration_mode === 'open' ? await waitlistCount(game) : null;
+    state !== 'cup' && game.waitlist_enabled && game.registration_mode === 'open' ? await waitlistCount(game) : null;
   const historyCounts = Object.fromEntries(
     HISTORY.map((s) => [s, historyGroups(requests, s).reduce((n, g) => n + g.length, 0)]),
   ) as Record<HistoryStatus, number>;
@@ -265,7 +266,6 @@ export default async function PåmeldingerPage({
   const gameHref = role.isAdmin ? `/admin/games/${id}` : `/games/${id}/spillere`;
   const inboxHref = `/admin/games/${id}/signups`;
 
-  const state = signupInboxState(game);
   const statusLine = await statusLineText(game, state, locale);
 
   const rosterEntries = rosterView(roster, unknownPlayer, locale);
@@ -278,7 +278,7 @@ export default async function PåmeldingerPage({
     locale,
   );
 
-  const canToggle = canToggleSignups(game.status, game.registration_mode, game.group_id);
+  const canToggle = canToggleSignups(game.status, game.registration_mode, game.group_id, game);
   const signupsClosed = game.signups_closed_at != null;
 
   // The history line (owner's answer 2026-10-12, «Bare lenkene»): the way to
@@ -387,7 +387,7 @@ async function statusLineText(
   const t = await getTranslations('admin.game.signups');
   const tStatus = await getTranslations('gameStatus');
   const stateLabel =
-    state === 'open' || state === 'closed' || state === 'inviteOnly'
+    state === 'open' || state === 'closed' || state === 'cup' || state === 'inviteOnly'
       ? t(`state.${state}`)
       : tStatus(game.status);
   if (!game.scheduled_tee_off_at) return stateLabel;

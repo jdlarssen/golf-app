@@ -236,6 +236,17 @@ describe('getPublicDiscoverableGames', () => {
           signups_closed_at: '2026-07-01T10:00:00Z',
           courses: null,
         },
+        {
+          id: 'leak-cup',
+          name: 'Cuprunde',
+          short_id: 'lk000005',
+          scheduled_tee_off_at: null,
+          registration_mode: 'open',
+          status: 'scheduled',
+          signups_closed_at: null,
+          tournament_id: 'cup',
+          courses: null,
+        },
       ],
     });
 

@@ -45,6 +45,9 @@ type ReceiptRow = {
   registration_mode: 'invite_only' | 'manual_approval' | 'open';
   signups_closed_at: string | null;
   signup_deadline: string | null;
+  tournament_id: string | null;
+  is_round_card: boolean;
+  source_game_id: string | null;
   courses: { name: string } | null;
 };
 
@@ -67,7 +70,7 @@ export default async function PublishReceiptPage({ params }: { params: Params })
     getGameWithPlayers(id),
     supabase
       .from('games')
-      .select('status, short_id, registration_mode, signups_closed_at, signup_deadline, courses(name)')
+      .select('status, short_id, registration_mode, signups_closed_at, signup_deadline, tournament_id, is_round_card, source_game_id, courses(name)')
       .eq('id', id)
       .maybeSingle<ReceiptRow>(),
     supabase
