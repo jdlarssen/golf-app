@@ -142,16 +142,16 @@ export async function sendCode(formData: FormData) {
   redirect(`/login?${qs.toString()}`);
 }
 
-// Step 2: verify the 8-digit code, set the session cookie, mark any
-// pending invitation rows for this email as accepted (replaces the
-// side-effect that lived in /auth/callback), and redirect to next
-// destination.
 function verifyErrorCode(error: { message?: string; code?: string }): string {
   // Supabase's limit per IP: the code was never checked, so it is not wrong.
   if (error.code === 'over_request_rate_limit') return 'rate_limited';
   return error.message?.toLowerCase().includes('expired') ? 'code_expired' : 'code_invalid';
 }
 
+// Step 2: verify the 8-digit code, set the session cookie, mark any
+// pending invitation rows for this email as accepted (replaces the
+// side-effect that lived in /auth/callback), and redirect to next
+// destination.
 export async function verifyCode(formData: FormData) {
   const email = String(formData.get('email') ?? '').trim().toLowerCase();
   const token = String(formData.get('token') ?? '').trim();
