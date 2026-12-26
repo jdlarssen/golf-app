@@ -124,11 +124,18 @@ export function withStroke(
   const replaces = strokeOn(stored, entry.playerId, entry.hole);
   const after = replaces ? Date.parse(replaces.at) + 1 : 0;
   const stamped = { ...entry, at: new Date(Math.max(nowMs, after)).toISOString() };
-  const others = <T extends StrokeEntry>(entries: T[] = []) => entries.filter((other) => !sameSlot(other, entry));
+  // What the phone tells is per row: a team's row may have had another owner.
+  const card = cardOf(stored.link);
+  const owner = (playerId: string) => (card ? rowOwner(card, playerId, entry.hole) : playerId);
+  const otherRows = (told: NamedStroke[] = []) =>
+    told.filter((other) => other.hole !== entry.hole || owner(other.playerId) !== owner(entry.playerId));
+  const refused = otherRows(stored.refused);
   return {
     ...stored,
-    waiting: [...others(stored.waiting), stamped],
-    entered: [...others(stored.entered), { ...stamped, name: nameOn(cardOf(stored.link), stamped) }],
+    waiting: [...stored.waiting.filter((other) => !sameSlot(other, entry)), stamped],
+    entered: [...otherRows(stored.entered), { ...stamped, name: nameOn(card, stamped) }],
+    refused,
+    notSaved: stored.notSaved - ((stored.refused?.length ?? 0) - refused.length),
   };
 }
 
@@ -166,21 +173,31 @@ export function withAnswer(
   );
   const isIn = (list: { entry: StrokeEntry }[], stroke: StrokeEntry) =>
     list.some(({ entry }) => sameSlot(entry, stroke) && entry.at === stroke.at);
-  const locked = refused.filter((item) => !gone.includes(item));
+  // Not worth telling: the card has the number already, or a newer one waits.
+  const locked = refused.filter(
+    (item) =>
+      !gone.includes(item) &&
+      players?.find((player) => player.id === item.entry.playerId)?.strokes[item.entry.hole]?.strokes !==
+        item.entry.strokes,
+  );
+  const waiting = next.waiting.filter((entry) => !isIn(decided, entry));
+  const toldBefore = next.refused ?? [];
+  const newerThan = (entry: StrokeEntry) => (other: StrokeEntry) => sameSlot(other, entry) && other.at > entry.at;
+  const told = locked
+    .filter(({ entry }) => ![...waiting, ...toldBefore].some(newerThan(entry)))
+    .map(({ entry }) => ({
+      ...entry,
+      name: stored.entered?.find((other) => sameSlot(other, entry))?.name ?? nameOn(cardOf(stored.link), entry),
+    }));
+  const kept = toldBefore.filter((old) => !told.some((entry) => sameSlot(entry, old)));
   return {
     ...next,
-    waiting: next.waiting.filter((entry) => !isIn(decided, entry)),
-    entered: next.entered?.filter((entry) => !isIn(refused, entry)),
-    refused: [
-      ...(next.refused ?? []),
-      ...locked.map(({ entry }) => ({
-        ...entry,
-        name: stored.entered?.find((other) => sameSlot(other, entry))?.name ?? nameOn(cardOf(stored.link), entry),
-      })),
-    ],
+    waiting,
+    entered: next.entered?.filter((entry) => !isIn([...gone, ...locked], entry)),
+    refused: [...kept, ...told],
     redo: union(next.redo, gone.map(({ entry }) => entry.hole)),
     dropped: (next.dropped ?? 0) + gone.length,
-    notSaved: stored.notSaved + locked.length,
+    notSaved: stored.notSaved + told.length - (toldBefore.length - kept.length),
   };
 }
 
