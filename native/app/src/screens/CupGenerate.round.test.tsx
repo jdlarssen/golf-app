@@ -467,11 +467,30 @@ describe('lagringen', () => {
     await ready();
     await press('round-save');
     expect(text('round-error')).toHaveTextContent(/du får ikke to runder/);
-    // Runden kom fram likevel, og en ny lesing viser den. Skjermen later ikke som den så den.
+    await press('round-save');
+    expect(sent(1)).toEqual(sent(0));
+  });
+
+  it('nettbrudd, men runden kom fram: neste trykk sender ikke en til', async () => {
+    (saveCupRound as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
+    const navigation = await ready();
+    await press('round-save');
+    // En ny lesing viser runden. Skjermen later ikke som den så den.
     answer(view({ round: { cardIds: ['kort-1'], started: false, groups: [] } }));
     await act(async () => mockFocus.run?.());
     await press('round-save');
-    expect(sent(1)).toEqual(sent(0));
+    expect(saveCupRound).toHaveBeenCalledTimes(1);
+    expect(navigation.popTo).toHaveBeenCalledWith('Cup', { cupId: 'cup-1', notice: 'round_changed' });
+  });
+
+  it('kan ikke cupen leses rett før lagring, sendes ingenting, og oppsettet står', async () => {
+    await ready();
+    (fetchCupGenerate as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'offline' });
+    await press('round-save');
+    expect(saveCupRound).not.toHaveBeenCalled();
+    expect(text('round-error')).toBeTruthy();
+    await press('round-save');
+    expect(saveCupRound).toHaveBeenCalledTimes(1);
   });
 
   it('cupen har alt en runde: tilbake til cupen med en rolig beskjed', async () => {
@@ -539,6 +558,20 @@ describe('en runde som er laget før', () => {
       { side1: ['s'], side2: ['t'] },
       { side1: ['a'], side2: ['e'] },
     ]);
+  });
+
+  const swapped = round();
+  swapped.groups = [{ ...swapped.groups[0], team1: ['a', 'o'] }];
+  it.each([
+    ['byttet en spiller på samme kort', { round: swapped }],
+    ['flyttet en spiller til en annen gruppe', { round: round(), players: FOUR.map((p) => (p.id === 's' ? { ...p, groupNumber: 2 } : p)) }],
+  ])('en annen har %s etter at skjermen ble åpnet: ingenting sendes', async (_, theirs) => {
+    answer(view({ round: round() }));
+    const navigation = await renderScreen();
+    answer(view(theirs));
+    await press('round-save');
+    expect(saveCupRound).not.toHaveBeenCalled();
+    expect(navigation.popTo).toHaveBeenCalledWith('Cup', { cupId: 'cup-1', notice: 'round_changed' });
   });
 
   it('en lenke som er slått av, står i kvitteringen (#3174)', async () => {

@@ -24,7 +24,7 @@ import {
   type DraftGroup,
   type DraftKind,
 } from '../../../../../../lib/cup/roundDraft';
-import { saveCupRound } from '../../../data/cupSetup';
+import { fetchCupGenerate, saveCupRound } from '../../../data/cupSetup';
 import { formatNameList, shortNamesByUserId } from '../../../lib/display';
 import { formatMessage } from '../../../lib/kavalkadeCopy';
 import { ROUND_TEXT, groupCount, groupsReadyLine, matchCount, roundFailureText, roundSubtitle, swapQuestion } from '../../../lib/roundSetupCopy';
@@ -77,6 +77,14 @@ function groupsAfterNumbers(
       });
   return groupsFromNumbers(groups, numbered(1), numbered(2), plan.strategy, seeded(seed));
 }
+
+/** Det lagringen skriver over: kortene med spillerne og matchene, og gruppene under «Spillere». */
+const writtenOver = (round: AppCupGenerateView['round'], players: AppCupGenerateView['players']) =>
+  JSON.stringify([
+    round?.cardIds ?? [],
+    round?.groups ?? [],
+    players.flatMap((p) => (p.groupNumber ? [`${p.id}:${p.groupNumber}`] : [])).sort(),
+  ]);
 
 const sameGame = (a: DraftGame, b: DraftGame) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -234,10 +242,14 @@ export function RoundSetupFlow({
     sending.current = true;
     setBusy(true);
     setError(null);
-    const result = await saveCupRound(view.id, {
-      setup: toRoundSetup(games, groups),
-      replaces: saved?.cardIds ?? [],
-    });
+    // Et bytte beholder kortet, så serveren ser det ikke. Derfor leses cupen rett før.
+    const now = await fetchCupGenerate(view.id);
+    const changed = now.ok && writtenOver(now.view.round, now.view.players) !== writtenOver(saved, view.players);
+    const result = !now.ok
+      ? { ...now, message: undefined }
+      : changed
+        ? { ok: false as const, reason: 'round_changed', message: undefined }
+        : await saveCupRound(view.id, { setup: toRoundSetup(games, groups), replaces: saved?.cardIds ?? [] });
     sending.current = false;
     setBusy(false);
     if (result.ok) {
