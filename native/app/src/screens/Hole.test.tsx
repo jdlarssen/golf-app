@@ -1970,7 +1970,7 @@ describe('hullsiden i Byttelag', () => {
 
   it('hintet under radene når en i matchen mangler score', async () => {
     await show(4, {}, cupScores({ through: 3, next: ['aksel'] }));
-    expect(screen.getByTestId('mixed-round-hint')).toHaveTextContent(/^Hullet gir poeng når alle har score/);
+    expect(screen.getByTestId('mixed-round-hint')).toHaveTextContent(/^Hullet teller når alle har score/);
   });
 
   it('skjult stilling: poeng som er flyttet hit, røper ikke hullet før', async () => {

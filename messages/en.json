@@ -9014,22 +9014,25 @@
     "figure": "{n, plural, other {#}}",
     "playWith": "You play with {name}",
     "playAgainst": "You play {name}",
-    "all": "Everyone against everyone",
+    "playAlone": "You play alone",
+    "hasWithdrawn": "{count, plural, one {{names} has withdrawn} other {{names} have withdrawn}}",
+    "all": "All against all",
     "bestBallAgainst": "Best ball against {names}",
     "single": "Singles",
     "lowestNet": "Lowest net wins the hole",
     "lowestGross": "Lowest score wins the hole",
-    "points": "{n, plural, one {# point} other {# points}}",
-    "pointsForPart": "{n, plural, one {# point} other {# points}} for holes {holes}",
-    "pointsMoved": "{n, plural, one {# point} other {# points}}, {moved, plural, other {#}} from {count, plural, one {hole} other {holes}} {holes}",
+    "points": "{n, plural, one {# point} other {# points}}",
+    "pointsForPart": "{n, plural, one {# point} other {# points}} for holes {holes}",
+    "pointsMoved": "{n, plural, one {# point} other {# points}}, {moved, plural, other {#}} from {count, plural, one {hole} other {holes}} {holes}",
     "noPointsOnHole": "This hole gives no points.",
-    "needsAllScores": "The hole gives points when everyone has a score. If you picked up, enter the score you would have made.",
+    "needsAllScores": "The hole counts when {game, select, singles {you both have} other {everyone has}} a score. If you picked up, enter the score you would have made.",
     "holeLabel": "Hole {hole}:",
     "next": {
       "teams": "new teams",
+      "opponent": "new opponent",
       "best_ball": "best ball",
       "singles": "singles",
-      "all": "everyone against everyone"
+      "all": "all against all"
     },
     "seat": {
       "partner": "On your team",
@@ -9037,9 +9040,9 @@
       "gets": "gets {n, plural, one {# stroke} other {# strokes}}",
       "getsAlone": "Gets {n, plural, one {# stroke} other {# strokes}}"
     },
-    "place": "Place {rank}",
-    "placeShared": "Shared place {rank}",
-    "ofPlayers": "of {size} players",
+    "place": "{rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place",
+    "placeShared": "Tied for {rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place",
+    "ofPlayers": "of {size, plural, one {# player} other {# players}}",
     "pointsAfter": "{n, plural, one {# point} other {# points}} after {holes, plural, one {# hole} other {# holes}}",
     "afterHoles": "After {n, plural, one {# hole} other {# holes}}",
     "noHoles": "No holes played yet",
@@ -9052,9 +9055,10 @@
     "game": {
       "best_ball": "Best ball",
       "singles": "Singles",
-      "all": "Everyone against everyone"
+      "all": "All against all"
     },
-    "missing": "{count, plural, one {Hole {holes} is missing a score and gives no points.} other {Holes {holes} are missing a score and give no points.}}",
+    "missing": "{count, plural, one {Hole {holes} is missing a score and does not count.} other {Holes {holes} are missing a score and do not count.}}",
+    "missingInOne": "{count, plural, one {Hole {holes} is missing a score in one of the singles and does not count there.} other {Holes {holes} are missing a score in one of the singles and do not count there.}}",
     "partWithoutPoints": "Nobody won points in this part.",
     "standing": {
       "leads": "{names} {count, plural, one {leads} other {lead}} by {n, plural, one {# hole} other {# holes}}. {left, plural, one {# hole} other {# holes}} left.",
