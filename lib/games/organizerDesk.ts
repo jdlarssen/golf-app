@@ -333,6 +333,8 @@ const SETUP_CODES = new Set([
   'team_updated',
   'bad_team',
   'team_full',
+  'team_has_strokes',
+  'db_scores',
   'db_roster',
   'player_missing',
 ]);

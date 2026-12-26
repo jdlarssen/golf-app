@@ -23,6 +23,8 @@ import {
   type TeamPlayer,
 } from '@/lib/games/teamScope';
 import { expectAffected } from '@/lib/supabase/affectedRows';
+import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
+import { ownerChanges, teamWithStrokes } from '@/lib/games/strokeOwnerMove';
 import { recountGroup, revertRows, type RevertRow } from '@/lib/games/flightMoveGuard';
 import { offeredFlightNumbers } from '@/lib/games/startlist';
 import { canToggleSignups } from '@/lib/games/signupInbox';
@@ -31,7 +33,7 @@ import {
   FLIGHT_TEAM_SELECT,
   FLIGHT_PLAYER_ORDER,
 } from './flightPlayerColumns';
-import type { GameMode } from '@/lib/scoring/modes/types';
+import { sharesBallOnSomeHole, type GameMode } from '@/lib/scoring/modes/types';
 import { isTeeInterval, startTimesAllowed } from '@/lib/games/flightTeeTimes';
 import {
   notifyTeeTimeChanged,
@@ -404,7 +406,7 @@ async function loadTeamGame(
   gameId: string,
   detailPath: string,
   locale: Awaited<ReturnType<typeof getLocale>>,
-): Promise<{ mode: GameMode; teamSize: number; shambleCount?: number }> {
+): Promise<{ mode: GameMode; status: string; teamSize: number; shambleCount?: number }> {
   const game = await readActionGame<FlightGameRow>(
     admin,
     gameId,
@@ -421,7 +423,47 @@ async function loadTeamGame(
     // Solo-format eller matchplay — ingen lag å tildele her.
     redirect({ href: detailPath, locale });
   }
-  return { mode: game.game_mode, teamSize, shambleCount: readShambleCount(game.mode_config) };
+  return {
+    mode: game.game_mode,
+    status: game.status,
+    teamSize,
+    shambleCount: readShambleCount(game.mode_config),
+  };
+}
+
+/**
+ * The `?error=` that stops a team move, or `null` when it can go through. In a
+ * running round where the team shares a ball, a move must not part a team from
+ * its strokes (`strokeOwnerMove.ts`). A failed read stops the move too.
+ */
+async function strokesStopMove(
+  admin: ReturnType<typeof getAdminClient>,
+  gameId: string,
+  game: { mode: GameMode; status: string },
+  players: readonly TeamPlayer[],
+  moves: readonly { user_id: string; team_number: number }[],
+): Promise<string | null> {
+  if (game.status !== 'active' || !sharesBallOnSomeHole(game.mode)) return null;
+  const changes = ownerChanges(players, moves);
+  if (changes.length === 0) return null;
+
+  const { data: scores, error } = await selectAllRowsResult(
+    (from, to) =>
+      admin
+        .from('scores')
+        .select('user_id, hole_number, strokes')
+        .eq('game_id', gameId)
+        .in('user_id', changes.flatMap((change) => change.ownerIds))
+        .order('id')
+        .range(from, to),
+    'strokesStopMove',
+  );
+  if (error || !scores) {
+    console.error('[strokesStopMove] scores read failed', error);
+    return 'db_scores';
+  }
+  const team = teamWithStrokes(changes, scores, game.mode);
+  return team === null ? null : `team_has_strokes&team=${team}`;
 }
 
 /**
@@ -435,7 +477,8 @@ export async function suggestTeamAssignment(gameId: string): Promise<void> {
   const locale = await getLocale();
   const { admin, userId, detailPath } = await loadFlightContext(gameId);
 
-  const { mode, teamSize, shambleCount } = await loadTeamGame(admin, gameId, detailPath, locale);
+  const game = await loadTeamGame(admin, gameId, detailPath, locale);
+  const { mode, teamSize, shambleCount } = game;
 
   // Error (if any) is logged at source in fetchTeamPlayers — the call site
   // only sees null, so logging here would add nothing but a `null`.
@@ -447,6 +490,8 @@ export async function suggestTeamAssignment(gameId: string): Promise<void> {
     // Alle har allerede lag — ingenting å gjøre.
     redirect({ href: detailPath, locale });
   }
+  const stop = await strokesStopMove(admin, gameId, game, players, assignments);
+  if (stop) redirect({ href: `${detailPath}?error=${stop}`, locale });
 
   const previousRow = new Map(
     players.map((p) => [p.user_id, { team_number: p.team_number, flight_number: p.flight_number }]),
@@ -516,7 +561,8 @@ export async function setPlayerTeam(
     redirect({ href: `${detailPath}?error=bad_team`, locale });
   }
 
-  const { mode, teamSize } = await loadTeamGame(admin, gameId, detailPath, locale);
+  const game = await loadTeamGame(admin, gameId, detailPath, locale);
+  const { mode, teamSize } = game;
 
   // The whole roster: the flight depends on who is already in the target team.
   const players = await fetchTeamPlayers(admin, gameId);
@@ -541,6 +587,10 @@ export async function setPlayerTeam(
   if ((existingCount ?? 0) >= teamSize) {
     redirect({ href: `${detailPath}?error=team_full`, locale });
   }
+  const stop = await strokesStopMove(admin, gameId, game, players, [
+    { user_id: targetUserId, team_number: targetTeam },
+  ]);
+  if (stop) redirect({ href: `${detailPath}?error=${stop}`, locale });
 
   // The CHECK (0030/0095) needs a flight once there is a team, and the
   // flight follows the team (#2290).

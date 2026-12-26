@@ -874,6 +874,136 @@ describe('setPlayerTeam', () => {
   });
 });
 
+// ─── strokes on a shared ball stay with their team (#3174) ───────────────────
+
+/**
+ * The rows both team actions read before they write in a running round where the
+ * team shares a ball:
+ *   setPlayerTeam:         game, roster, capacity count, scores, then the write
+ *   suggestTeamAssignment: game, roster, scores, then the writes
+ * No `scores` read when no team gets another owner, or before the start.
+ */
+describe('a move that would part a team from its strokes', () => {
+  const RUNNING_TEXAS = { ...TEXAS_GAME, status: 'active' };
+  /** Kari has the lowest id, so team 1's strokes stand on her rows. */
+  const ROSTER = [
+    teamRow('a-kari', 1, 1),
+    teamRow('b-ola', 1, 1),
+    teamRow('c-per', 1, 1),
+    teamRow('d-jon', 2, 2),
+    teamRow('e-nina', 2, 2),
+  ];
+  const strokes = (user_id: string, holes: (number | null)[], from = 1) =>
+    holes.map((n, i) => ({ user_id, hole_number: from + i, strokes: n }));
+  const written = () => adminMock.__fromCalls.filter((c) => c.method === 'update').map((c) => c.args[0]);
+  const readScores = () => adminMock.__fromCalls.some((c) => c.method === 'from' && c.args[0] === 'scores');
+
+  async function move(userId: string, team: number, queue: Parameters<typeof buildSupabaseMock>[0]) {
+    authedAdmin();
+    adminMock = buildSupabaseMock(queue);
+    const { setPlayerTeam } = await import('./flightActions');
+    await expect(setPlayerTeam(GAME_ID, userId, team)).rejects.toBeInstanceOf(RedirectError);
+  }
+  const MOVED = [{ data: [{ user_id: 'x' }], error: null }, countResult(3)];
+
+  it('Texas in play, Kari holds holes 1-3 → refused, nothing written', async () => {
+    await move('a-kari', 2, [
+      { data: RUNNING_TEXAS, error: null },
+      { data: ROSTER, error: null },
+      countResult(2),
+      { data: strokes('a-kari', [4, 5, 3]), error: null },
+    ]);
+    expect(lastRedirect()).toBe(`/admin/games/${GAME_ID}?error=team_has_strokes&team=1`);
+    expect(written()).toEqual([]);
+  });
+
+  it('the team she comes to has strokes on its old owner → refused, and names that team', async () => {
+    await move('a-kari', 2, [
+      { data: RUNNING_TEXAS, error: null },
+      { data: ROSTER, error: null },
+      countResult(2),
+      { data: strokes('d-jon', [4]), error: null },
+    ]);
+    expect(lastRedirect()).toBe(`/admin/games/${GAME_ID}?error=team_has_strokes&team=2`);
+    expect(written()).toEqual([]);
+  });
+
+  it('the strokes can not be read → refused, nothing written', async () => {
+    silence('error');
+    await move('a-kari', 2, [
+      { data: RUNNING_TEXAS, error: null },
+      { data: ROSTER, error: null },
+      countResult(2),
+      { data: null, error: { message: 'boom' } },
+    ]);
+    expect(lastRedirect()).toBe(`/admin/games/${GAME_ID}?error=db_scores`);
+    expect(written()).toEqual([]);
+  });
+
+  it('cleared holes are not strokes → moved', async () => {
+    await move('a-kari', 2, [
+      { data: RUNNING_TEXAS, error: null },
+      { data: ROSTER, error: null },
+      countResult(2),
+      { data: strokes('a-kari', [null, null]), error: null },
+      ...MOVED,
+    ]);
+    expect(lastRedirect()).toBe(`/admin/games/${GAME_ID}?status=team_updated`);
+    expect(written()).toEqual([{ team_number: 2, flight_number: 2 }]);
+  });
+
+  it.each([
+    { name: 'a player who owns no rows and gets none', userId: 'e-nina', team: 1, game: RUNNING_TEXAS },
+    { name: 'a planned round', userId: 'a-kari', team: 2, game: TEXAS_GAME },
+    {
+      name: 'a format where each player has their own ball',
+      userId: 'a-kari',
+      team: 2,
+      game: { ...RUNNING_TEXAS, game_mode: 'best_ball', mode_config: { kind: 'best_ball', team_size: 3 } },
+    },
+  ])('$name → moved as before, no strokes read', async ({ userId, team, game }) => {
+    await move(userId, team, [
+      { data: game, error: null },
+      { data: ROSTER, error: null },
+      countResult(2),
+      ...MOVED,
+    ]);
+    expect(lastRedirect()).toBe(`/admin/games/${GAME_ID}?status=team_updated`);
+    expect(written()).toHaveLength(1);
+    expect(readScores()).toBe(false);
+  });
+
+  it.each([
+    { hole: 6, outcome: 'status=team_updated' },
+    { hole: 7, outcome: 'error=team_has_strokes&team=1' },
+  ])('Patsome shares the ball from hole 7: strokes on hole $hole → $outcome', async ({ hole, outcome }) => {
+    await move('a-kari', 2, [
+      { data: { ...RUNNING_TEXAS, game_mode: 'patsome', mode_config: { kind: 'patsome', team_size: 3 } }, error: null },
+      { data: ROSTER, error: null },
+      countResult(2),
+      { data: strokes('a-kari', [4], hole), error: null },
+      ...MOVED,
+    ]);
+    expect(lastRedirect()).toBe(`/admin/games/${GAME_ID}?${outcome}`);
+  });
+
+  it.each([
+    { name: 'takes over the rows of a team with strokes', id: 'a-kari', outcome: 'error=team_has_strokes&team=1', writes: 0 },
+    { name: 'takes over no rows', id: 'z-siri', outcome: 'status=team_suggested', writes: 1 },
+  ])('«Foreslå lag»: a player who $name → $outcome', async ({ id, outcome, writes }) => {
+    authedAdmin();
+    adminMock = buildSupabaseMock([
+      { data: RUNNING_TEXAS, error: null },
+      { data: [teamRow('b-ola', 1, 1), teamRow('c-per', 1, 1), teamRow(id, null, null)], error: null },
+      ...(writes === 0 ? [{ data: strokes('b-ola', [4, 5]), error: null }] : [{ data: [{ user_id: id }], error: null }]),
+    ]);
+    const { suggestTeamAssignment } = await import('./flightActions');
+    await expect(suggestTeamAssignment(GAME_ID)).rejects.toBeInstanceOf(RedirectError);
+    expect(lastRedirect()).toBe(`/admin/games/${GAME_ID}?${outcome}`);
+    expect(written()).toHaveLength(writes);
+  });
+});
+
 // ─── toggleSignupsClosed ─────────────────────────────────────────────────────
 
 describe('toggleSignupsClosed', () => {

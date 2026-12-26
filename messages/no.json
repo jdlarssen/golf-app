@@ -4750,6 +4750,8 @@
         "bad_flight": "Ugyldig flight-nummer. Velg en flight fra listen.",
         "bad_interval": "Velg 8, 10 eller 12 minutter mellom flightene.",
         "team_full": "Det laget er fullt. Velg et annet lag.",
+        "team_has_strokes": "Lagene kan ikke endres nå, for lag {team} har alt ført slag.",
+        "db_scores": "Klarte ikke å lese slagene, så lagene er ikke endret. Prøv igjen.",
         "bad_team": "Ugyldig lagnummer. Velg et lag fra listen.",
         "rotation_player_count_wolf": "Wolf trenger 3–5 spillere for å starte. Nå er {count} påmeldt.",
         "rotation_player_count_round_robin": "Round Robin trenger nøyaktig 4 spillere for å starte. Nå er {count} påmeldt.",

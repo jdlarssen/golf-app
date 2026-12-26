@@ -540,6 +540,8 @@ describe('pultInitialTab', () => {
     [{ error: 'flight_full' }, 'live'],
     [{ error: 'bad_team' }, 'setup'],
     [{ error: 'team_full' }, 'setup'],
+    [{ error: 'team_has_strokes' }, 'setup'],
+    [{ error: 'db_scores' }, 'setup'],
     [{ error: 'db_roster' }, 'setup'],
     [{ error: 'player_missing' }, 'setup'],
     [{ status: 'admin_approved' }, 'live'],
