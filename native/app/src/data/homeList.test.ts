@@ -447,6 +447,16 @@ describe('splitHomeCards', () => {
       expect(scheduled.map((c) => c.gameId)).toEqual(['best']);
     });
 
+    it('singelen står for seg når første halvdel aldri starter (#3174)', () => {
+      const { active, scheduled } = home().splitHomeCards([
+        half('front', FRONT9, { status: 'scheduled', state: null }),
+        half('best', BACK9, { status: 'scheduled', state: null }),
+        half('singel', BACK9, { leftRoundId: 'best' }),
+      ]);
+      expect(active.map((c) => [c.gameId, c.pairedGameId, c.holeRange])).toEqual([['singel', undefined, BACK9]]);
+      expect(scheduled.map((c) => c.gameId)).toEqual(['front', 'best']);
+    });
+
     it('kortet er levert først når begge halvdelene er det', () => {
       const { active } = home().splitHomeCards([
         half('front', FRONT9, { state: 'submitted' }),
