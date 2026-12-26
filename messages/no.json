@@ -2241,7 +2241,7 @@
           },
           {
             "heading": "Slik avgjøres matchen",
-            "body": "Greensome matchplay går hull for hull. Laget med lavest lagscore vinner hullet, likt hull deles, og stillingen føres i antall hull opp. Matchen er over når et lag leder med flere hull enn det er igjen å spille, så 3/2 betyr tre hull opp med to igjen. Totalt antall slag betyr ingenting: et hull dere mister med fire slag koster nøyaktig like mye som et dere mister med ett. Derfor kan dere skrive av et hull tidlig, plukke opp og gå videre uten å ha tapt annet enn det ene hullet. Før scoren dere ville fått, ellers regnes hullet som ikke spilt. Det holder tempoet oppe og humøret med."
+            "body": "Greensome matchplay går hull for hull. Laget med lavest lagscore vinner hullet, likt hull deles, og stillingen føres i antall hull opp. Matchen er over når et lag leder med flere hull enn det er igjen å spille, så 3/2 betyr tre hull opp med to igjen. Totalt antall slag betyr ingenting: et hull dere mister med fire slag koster nøyaktig like mye som et dere mister med ett. Derfor kan dere skrive av et hull tidlig, plukke opp og gå videre uten å ha tapt annet enn det ene hullet. Det holder tempoet oppe og humøret med. Før scoren dere ville fått, ellers regnes hullet som ikke spilt."
           },
           {
             "heading": "Handicap i greensome",
@@ -8104,7 +8104,7 @@
     "strokes": "{count, plural, one {# slag} other {# slag}}",
     "noStrokes": "Ikke ført",
     "allSent": "Alle slag er sendt.",
-    "replaced": "Hull {holes}: En annen i gruppa har ført et nyere tall. Det er det som gjelder.",
+    "replaced": "{count, plural, one {Hull {holes}: En annen i gruppa har ført et nyere tall. Det er det som gjelder.} other {Hull {holes}: En annen i gruppa har ført nyere tall. Det er de som gjelder.}}",
     "sending": "Sender slag …",
     "waitingTitle": "{count, plural, one {# slag venter på nett} other {# slag venter på nett}}",
     "waitingBody": "Du kan føre videre. Vi sender dem når nettet er tilbake.",

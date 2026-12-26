@@ -26,7 +26,7 @@ export function undecidedNote(
     if (holes.length === 0) return match;
     return holes.length > MAX_HOLES
       ? say('itemMany', { match, count: holes.length })
-      : say('item', { match, holes: holes.join(', ') });
+      : say('item', { match, count: holes.length, holes: holes.join(', ') });
   });
   const list = named.join(', ') + (count > MAX_NAMED ? ` ${say('more', { count: count - MAX_NAMED })}` : '');
   return [
