@@ -335,11 +335,10 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
               });
         if (result.ok) {
           // A screen opened on top (a push notification) stays in front; the
-          // board opens when this screen is in front again.
-          leaveWhenFocused(() => {
-            leavingRef.current = true;
-            navigation.replace('Leaderboard', { gameId });
-          });
+          // board opens when this screen is in front again. The lock is off from
+          // here, so «Til Hjem» on that screen can take this one away with it.
+          leavingRef.current = true;
+          leaveWhenFocused(() => navigation.replace('Leaderboard', { gameId }));
           return;
         }
         const text = describeEndRoundFailure(

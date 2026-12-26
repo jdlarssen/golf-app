@@ -3,6 +3,7 @@
 // `createCourse.test.ts`. Her er koblingen: knappen følger utkastet, feil blir
 // stående med tastet innhold, og lagret bane går tilbake med `backTo`.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
+import { usePreventRemove } from '@react-navigation/native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ScrollView } from 'react-native';
 import { createCourse } from '../data/createCourse';
@@ -111,6 +112,21 @@ describe('CreateCourse', () => {
     expect(parsed.teeBoxes[0].course_rating_mens).toBe(70.5);
     expect(navigation.popTo).toHaveBeenCalledWith('CreateGame', { createdCourseId: 'new-course' });
     expect(navigation.replace).not.toHaveBeenCalled();
+  });
+
+  it('banen er lagret mens en annen skjerm ligger øverst: «Til Hjem» derfra virker', async () => {
+    saveMock.mockResolvedValueOnce({ ok: true, courseId: 'new-course' });
+    const { navigation, view } = renderScreen();
+    await view;
+    await fillValidCourse();
+    navigation.isFocused.mockReturnValue(false);
+    await fireEvent.press(screen.getByTestId('course-save'));
+    expect(navigation.popTo).not.toHaveBeenCalled();
+
+    const home = { type: 'POP_TO_TOP' };
+    const [, blocked] = jest.mocked(usePreventRemove).mock.lastCall!;
+    blocked({ data: { action: home } } as unknown as Parameters<typeof blocked>[0]);
+    expect(navigation.dispatch).toHaveBeenCalledWith(home);
   });
 
   // #3019, tegning 14: feltets navn først, der lagringens feil står.

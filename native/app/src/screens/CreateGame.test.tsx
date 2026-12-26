@@ -2262,6 +2262,25 @@ describe('CreateGame', () => {
     expect(navigation.dispatch).toHaveBeenCalledWith(replaceAction);
   });
 
+  it('runden er publisert mens en annen skjerm ligger øverst: «Til Hjem» derfra virker', async () => {
+    const { navigation } = await renderWizard();
+    await fireEvent.press(await screen.findByTestId('create-format-stableford'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+    await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(await screen.findByTestId('create-player-p2'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    jest.mocked(navigation.isFocused).mockReturnValue(false);
+    publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'new-game-1' });
+    await fireEvent.press(screen.getByTestId('create-publish'));
+    expect(navigation.replace).not.toHaveBeenCalled();
+
+    const home = { type: 'POP_TO_TOP' };
+    await act(async () => mockPreventRemove.callback!({ data: { action: home } }));
+    expect(navigation.dispatch).toHaveBeenCalledWith(home);
+  });
+
   // #2746 (`docs/user-flows.md` §Tilbake): pila, sveipet og Android-tilbake
   // går ett steg, som «Tilbake»-knappen. På første steg står ingen sperre, så
   // skjermen lukkes.

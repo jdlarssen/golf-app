@@ -345,10 +345,10 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
       if (stopped !== null) {
         setError(stopped);
       } else if (awardsOnly) {
-        leaveWhenFocused(() => {
-          leaving.current = true;
-          backTo(navigation, 'CupGenerate', { cupId });
-        });
+        // Saved: from here nothing holds the screen back, also when «Til Hjem» on
+        // a screen on top takes this one away with it.
+        leaving.current = true;
+        leaveWhenFocused(() => backTo(navigation, 'CupGenerate', { cupId }));
         return;
       } else {
         setStep(step === 'plan' ? 'awards' : 'players');

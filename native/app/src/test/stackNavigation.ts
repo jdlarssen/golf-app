@@ -14,5 +14,6 @@ export function stackNavigation(routes: StackRoute[]) {
     replace: jest.fn(),
     navigate: jest.fn(),
     reset: jest.fn(),
+    dispatch: jest.fn(),
   };
 }

@@ -974,12 +974,11 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         // §Tilbake): en ferdig veiviser ligger aldri igjen i stacken, og
         // tilbake fra spillet gir kvitteringen. A screen opened on top (a push
         // notification) stays in front; the receipt opens when the wizard is
-        // in front again.
+        // in front again. The lock is off from here, so «Til Hjem» on that
+        // screen can take the wizard away with it.
         const createdGameId = result.gameId;
-        leaveWhenFocused(() => {
-          leavingRef.current = true;
-          backTo(navigation, 'GameReady', { gameId: createdGameId });
-        });
+        leavingRef.current = true;
+        leaveWhenFocused(() => backTo(navigation, 'GameReady', { gameId: createdGameId }));
         return;
       }
       setFailure({
