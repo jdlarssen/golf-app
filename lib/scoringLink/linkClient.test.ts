@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { redoHoles } from './cardProgress';
 import { createLinkClient } from './linkClient';
-import { strokeOn, writeStoredLink } from './storedLink';
+import { replacedStrokes, strokeOn, writeStoredLink } from './storedLink';
 import type { LinkState, StrokeEntry } from './types';
 
 /**
@@ -17,6 +17,8 @@ let online = true;
 let state: LinkState['state'] = 'active';
 let saved = new Map<string, StrokeEntry>();
 let locked = false;
+/** Holes somebody emptied on another phone, later than any stroke here. */
+let emptied: number[] = [];
 /** The round the organiser saved last. With `teamBall`, hole 1 is one ball for Even and Selma. */
 let round = { id: 'card-1', teamBall: false };
 let calls: { path: string; authorization: string | null; ok: boolean }[] = [];
@@ -57,6 +59,7 @@ const server = vi.fn((path: string, init: RequestInit) => {
   if (path === '/api/foring/lever') return json({ delivered: body.playerIds, link: link() });
   const outcomes = body.strokes!.map((entry) => {
     if (locked) return { playerId: entry.playerId, hole: entry.hole, outcome: 'locked' };
+    if (emptied.includes(entry.hole)) return { playerId: entry.playerId, hole: entry.hole, outcome: 'newer_exists' };
     saved.set(`${entry.playerId}:${entry.hole}`, entry);
     return { playerId: entry.playerId, hole: entry.hole, outcome: 'saved' };
   });
@@ -66,6 +69,7 @@ const server = vi.fn((path: string, init: RequestInit) => {
 beforeEach(() => {
   online = true;
   locked = false;
+  emptied = [];
   round = { id: 'card-1', teamBall: false };
   state = 'active';
   saved = new Map();
@@ -356,6 +360,22 @@ describe('the end of a link', () => {
     expect(calls.some((call) => call.path === '/api/foring/lever')).toBe(false);
     expect(strokeOn(client.getSnapshot().stored!, 'even', 6)!.strokes).toBe(6);
     expect(await client.deliver(['even'])).toBe('delivered');
+  });
+
+  it.each([
+    ['their own ball', false, 'even'],
+    ['a ball the team shares: the number is on the other player', true, 'selma'],
+  ])('does not deliver when the hole was emptied on another phone: %s', async (_name, teamBall, playerId) => {
+    round = { id: 'card-1', teamBall };
+    const client = createLinkClient(KEY);
+    await client.sync();
+    client.enter('even', 1, 5);
+    emptied = [1];
+
+    expect(await client.deliver([playerId])).toBe('refused');
+    expect(calls.some((call) => call.path === '/api/foring/lever')).toBe(false);
+    expect(replacedStrokes(client.getSnapshot().stored!)).toMatchObject([{ hole: 1, strokes: 5, now: null }]);
+    expect(await client.deliver([playerId])).toBe('delivered');
   });
 
   it('does not deliver when the same tap is the first to hear that the round was changed', async () => {

@@ -8178,7 +8178,7 @@
     "strokeLineNoName": "Hole {hole}: {count, plural, one {# stroke} other {# strokes}}",
     "replaced": "{count, plural, one {A score you entered has changed} other {# scores you entered have changed}}",
     "replacedLine": "{name}, hole {hole}: changed from {strokes} to {now}",
-    "replacedEmpty": "{name}, hole {hole}: {strokes} was removed",
+    "replacedEmpty": "{name}, hole {hole} is empty now. You entered {strokes}.",
     "replacedBody": "The newest one counts.",
     "close": "OK",
     "notSaved": "{count, plural, one {# stroke was not saved} other {# strokes were not saved}}",

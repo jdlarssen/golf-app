@@ -8178,7 +8178,7 @@
     "strokeLineNoName": "Hull {hole}: {count, plural, one {# slag} other {# slag}}",
     "replaced": "{count, plural, one {Et tall du førte, er endret} other {# tall du førte, er endret}}",
     "replacedLine": "{name}, hull {hole}: endret fra {strokes} til {now}",
-    "replacedEmpty": "{name}, hull {hole}: {strokes} slag er fjernet",
+    "replacedEmpty": "{name}, hull {hole} er tomt nå. Du førte {strokes}.",
     "replacedBody": "Det nyeste gjelder.",
     "close": "OK",
     "notSaved": "{count, plural, one {# slag ble ikke lagret} other {# slag ble ikke lagret}}",
