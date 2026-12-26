@@ -104,6 +104,7 @@ export default async function PrivacyPage() {
             <li>{t('s1Item15')}</li>
             <li>{t('s1Item16')}</li>
             <li>{t('s1Item17')}</li>
+            <li>{t('s1Item18')}</li>
           </ul>
         </section>
 
