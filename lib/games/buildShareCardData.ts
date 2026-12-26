@@ -96,6 +96,9 @@ export type ShareCardMatch = {
   sides: [ShareCardMatchSide, ShareCardMatchSide];
 };
 
+/** A player's place in a minicup (#3199); `null` while the match that gives it is open. */
+export type ShareCardCupPlace = { rank: number | null; name: string; memberNames: string[] };
+
 export type ShareCardModel = {
   band: ShareCardBand;
   /** Top 3 (or fewer) by rank. Empty for the matchplay band. */
@@ -110,6 +113,11 @@ export type ShareCardModel = {
   sharerStrip: ShareCardRow | null;
   /** Matchplay band only; null otherwise. */
   match: ShareCardMatch | null;
+  /**
+   * #3199: a minicup's four places, by place. The card shows these, and `match`
+   * is the final, for the round report. Only set for a minicup.
+   */
+  cupPlaces?: ShareCardCupPlace[];
   /** Resolved side-tournament winners; pass-through with isSharer computed. */
   sideTournaments: ShareCardSide[];
 };
@@ -380,12 +388,16 @@ export function buildShareCardData(opts: {
     }
 
     // -----------------------------------------------------------------------
-    // Minicup (#3199) → the final, as the singles match it is
+    // Minicup (#3199) → the four places, and the final as the singles match it is
     // -----------------------------------------------------------------------
     case 'mini_cup': {
       const final = miniCupFinal(result);
-      if (final) return buildShareCardData({ ...opts, result: final });
-      return { band: 'matchplay', podium: [], winners: [], sharerStrip: null, match: null, sideTournaments };
+      const match = final ? buildShareCardData({ ...opts, result: final }).match : null;
+      const cupPlaces = result.players.map(({ userId, rank }) => {
+        const name = nameByUserId.get(userId) ?? playerFallback;
+        return { rank, name, memberNames: [name] };
+      });
+      return { band: 'matchplay', podium: [], winners: [], sharerStrip: null, match, cupPlaces, sideTournaments };
     }
 
     default: {

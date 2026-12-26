@@ -55,14 +55,32 @@ describe('setningen', () => {
     expect(model.a11y).toBe('Marte vant med 38 poeng');
   });
 
-  it('minicup: en lik finale har en vinner, men ingen vinner «AS» (#3199)', () => {
+  it('minicup: vinneren og finalen på linja under, og alle fire på kortet (#3199)', () => {
     const b = bundle(['a', 'b', 'c', 'd'], { gameMode: 'mini_cup' });
-    const onTheRule = hero(miniCupRound(), b);
-    expect(text(onTheRule.lines)).toEqual(['Marte vant']);
-    expect(onTheRule.a11y).toBe('Marte vant');
-    expect(onTheRule.celebrates).toBe(true);
-    expect(JSON.stringify(onTheRule.card)).not.toContain('AS');
-    expect(text(hero(miniCupRound({ finalHole10: 5 }), b).lines)).toEqual(['Marte vant 1up']);
+    const won = hero(miniCupRound({ finalHole10: 5 }), b);
+    expect(text(won.lines)).toEqual(['Marte vant', 'minicupen']);
+    expect(won.lines[1]).toEqual([{ text: 'minicupen', gold: true }]);
+    expect(won).toMatchObject({
+      a11y: 'Marte vant minicupen',
+      celebrates: true,
+      goldItalic: false,
+      subtitle: 'Finalen: 1 opp mot Sigrid',
+    });
+    expect(text(won.card.headline.lines)).toEqual(['Marte vant', 'minicupen']);
+    expect(won.card.rows.map((row) => [row.rank, row.name, row.winner])).toEqual([
+      [1, 'Marte L.', true],
+      [2, 'Sigrid A.', false],
+      [3, 'Kari M.', false],
+      [4, 'Jonas B.', false],
+    ]);
+    expect(hero(miniCupRound(), b).subtitle).toBe('Finalen: likt mot Sigrid');
+  });
+
+  it('minicup avsluttet før finalen er avgjort: ingen vinner og ingen konfetti (#3199)', () => {
+    const open = hero(miniCupRound({ through: 12 }), bundle(['a', 'b', 'c', 'd'], { gameMode: 'mini_cup' }));
+    expect(text(open.lines)).toEqual(['Spillet er ferdig']);
+    expect(open).toMatchObject({ celebrates: false, subtitle: null });
+    expect(open.card.rows).toHaveLength(4);
   });
 
   it('delt seier: navnene, «delte seieren» og tallet på hver sin linje', () => {
