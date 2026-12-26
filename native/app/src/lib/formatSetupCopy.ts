@@ -3,6 +3,7 @@
 // (`wizard.sections.*` i `messages/no.json`). Paritetstesten ved siden av låser
 // dem tegn for tegn.
 import { teamSizeFit } from '../../../../lib/games/teamFormatLimits';
+import { buildMiniCupConfig, type MiniCupPairing, type MiniCupTieRule } from '../../../../lib/games/miniCup';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 
 /** `wizard.sections.patsome`. */
@@ -166,3 +167,36 @@ export const SHAMBLE_TEXT = {
   allowanceLabel: 'Handicap-andel (%)',
   allowanceHint: 'Andel av spillerens handicap som teller. 100 = fullt banehandicap (standard).',
 } as const;
+
+/**
+ * Oppsettet av en Minicup (#3199), fra tegningen. Nettet har ikke skjermen, så
+ * tekstene bor bare her. Navnet på spillformen står i `APP_MODE_LABELS`.
+ */
+export const MINI_CUP_SETUP_TEXT = {
+  next: 'Neste: semifinalene',
+  intro: 'Hull 1–9: to semifinaler. Hull 10–18: vinnerne spiller finale, og de to andre bronsefinale.',
+  pairingLabel: 'Hvem møter hvem i semifinalene?',
+  notFourYet:
+    'Dere er ikke fire ennå. Nummer 1 møter nummer 2, og nummer 3 møter nummer 4. De som kommer til, får plass i den rekkefølgen de bekrefter.',
+  tieLabel: 'Hva skjer når en match ender likt?',
+  ties: {
+    last_hole_won: { title: 'Sist vunnet hull', hint: 'Den som vant et hull sist, vinner matchen.' },
+    fewest_strokes: { title: 'Færrest slag', hint: 'Den med færrest slag netto på matchens hull vinner.' },
+  } satisfies Record<MiniCupTieRule, { title: string; hint: string }>,
+  tieNote: 'Regelen gjelder alle fire matchene.',
+  /** Raden og linja under på «Klar?». */
+  readyLabel: 'Semifinaler',
+  readyBySeat: '1 mot 2 og 3 mot 4',
+  readyNote: 'Semifinalene kan ikke endres etter publisering.',
+} as const;
+
+/**
+ * «Selma mot Aksel, Tuva mot Even». `names` har de fire i listas rekkefølge:
+ * plass n er `names[n - 1]`, som den delte byggeren gir plassene.
+ */
+export function semifinalsLine(pairing: MiniCupPairing, names: readonly string[]): string {
+  return buildMiniCupConfig({ pairing })
+    .matches.slice(0, 2)
+    .map(({ sides }) => sides.map((side) => ('seat' in side ? names[side.seat - 1] : '')).join(' mot '))
+    .join(', ');
+}

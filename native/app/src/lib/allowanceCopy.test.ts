@@ -47,6 +47,7 @@ describe('hasHcpAllowanceField', () => {
   it('gjelder de fire formatene webben viser feltet for, ikke greensome', () => {
     expect(hasHcpAllowanceField('stableford')).toBe(true);
     expect(hasHcpAllowanceField('best_ball')).toBe(true);
+    expect(hasHcpAllowanceField('mini_cup')).toBe(true);
     expect(hasHcpAllowanceField('greensome_matchplay')).toBe(false);
     expect(hasHcpAllowanceField('wolf')).toBe(false);
   });

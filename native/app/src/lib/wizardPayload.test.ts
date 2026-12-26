@@ -11,6 +11,7 @@
 // en regel driftet, og et spill opprettet i appen ville fått en annen rad enn
 // det samme spillet opprettet på nettsiden.
 import { buildGameInsertPayload, parsePrizesFromFormData } from '../../../../lib/games/gamePayload';
+import { buildMiniCupConfig, MINI_CUP_PAIRINGS } from '../../../../lib/games/miniCup';
 import { parseSideTournamentFromFormData } from '../../../../lib/games/sideTournamentPayload';
 import { formPlayerTeeBox } from '../../../../lib/games/teeChoice';
 import {
@@ -78,6 +79,13 @@ const CASES: {
       { user_id: 'b', team_number: null, flight_number: null },
       { user_id: 'c', team_number: null, flight_number: null },
     ],
+  },
+  // #3199: uten valg møter nummer 1 nummer 2, og siste vunne hull avgjør.
+  {
+    mode: 'mini_cup',
+    draft: draft({ gameMode: 'mini_cup', players: solo('a', 'b', 'c', 'd') }),
+    modeConfig: buildMiniCupConfig({ pairing: '12-34', tie: 'last_hole_won' }),
+    players: ['a', 'b', 'c', 'd'].map((user_id, i) => ({ user_id, team_number: i + 1, flight_number: 1 })),
   },
   {
     mode: 'modified_stableford',
@@ -489,6 +497,42 @@ describe('payload-paritet for alle modiene appen lager', () => {
       registration_type: 'solo',
       let_friends_skip_gate: false,
     });
+  });
+});
+
+describe('Minicup (#3199)', () => {
+  const miniCup = (over: Partial<GameDraft>) =>
+    buildDraftPayload(draft({ gameMode: 'mini_cup', players: solo('a', 'b', 'c', 'd'), ...over })).payload;
+
+  it.each(MINI_CUP_PAIRINGS)('semifinalene %s og færrest slag blir med', (miniCupPairing) => {
+    const payload = miniCup({ setup: { miniCupPairing, miniCupTie: 'fewest_strokes' } });
+    expect(payload.errorCode).toBeUndefined();
+    expect(payload.mode_config).toMatchObject(buildMiniCupConfig({ pairing: miniCupPairing, tie: 'fewest_strokes' }));
+  });
+
+  it('skjult stilling, shotgun og et tak på plassene fra et annet format følger ikke med', () => {
+    const payload = miniCup({
+      scoreVisibility: 'reveal',
+      startType: 'shotgun',
+      registrationMode: 'open',
+      registrationCap: 2,
+    });
+    expect(payload.errorCode).toBeUndefined();
+    expect(payload).toMatchObject({ score_visibility: 'live', start_type: 'first_tee', registration_cap: null });
+  });
+
+  it('andre format beholder de tre valgene', () => {
+    const payload = buildDraftPayload(
+      draft({
+        gameMode: 'stableford',
+        players: solo('a', 'b', 'c', 'd'),
+        scoreVisibility: 'reveal',
+        startType: 'shotgun',
+        registrationMode: 'open',
+        registrationCap: 2,
+      }),
+    ).payload;
+    expect(payload).toMatchObject({ score_visibility: 'reveal', start_type: 'shotgun', registration_cap: 2 });
   });
 });
 

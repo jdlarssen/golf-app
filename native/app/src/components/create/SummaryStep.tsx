@@ -61,6 +61,7 @@ export function SummaryStep({
   name,
   onName,
   checklist,
+  checklistNote = null,
   seats = null,
   settings,
   repeatWeekly = null,
@@ -78,6 +79,8 @@ export function SummaryStep({
   name: string;
   onName: (name: string) => void;
   checklist: readonly ChecklistRow[];
+  /** En rolig linje rett under sjekklista (#3199). */
+  checklistNote?: string | null;
   /** «Plasser og frist», bare ved åpen påmelding og godkjenning. */
   seats?: ReactNode;
   settings: readonly SettingsEntry[];
@@ -116,6 +119,7 @@ export function SummaryStep({
       {/* Tegningen: kortene står 16 fra kanten, tittelen og kickerne 20. */}
       <View style={styles.body}>
         <Checklist rows={checklist} />
+        {checklistNote ? <Text style={[ui.muted, styles.note]}>{checklistNote}</Text> : null}
 
         {selfPending && onEditProfile ? (
           <Tap
@@ -242,6 +246,7 @@ const styles = StyleSheet.create({
   title: { ...fraunces(500, 26, 29.9) },
   body: { marginHorizontal: -4, marginTop: 14 },
   profile: { marginTop: 12 },
+  note: { marginTop: 8, marginHorizontal: 4 },
   // 14 inni; første felt har ingen luft over seg (`first`), så toppen er også 14.
   advancedCard: { borderWidth: 1, borderRadius: 16, padding: 14, marginTop: 12 },
   repeat: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingBottom: 12, marginTop: 18 },

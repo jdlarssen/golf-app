@@ -36,6 +36,7 @@ import {
   isStandaloneRound,
   type TeeInterval,
 } from '../../../../lib/games/flightTeeTimes';
+import type { MiniCupPairing, MiniCupTieRule } from '../../../../lib/games/miniCup';
 import { canRepeatWeekly } from '../../../../lib/games/weeklyRepeatRule';
 import {
   DEFAULT_HOLE_CHOICE,
@@ -141,6 +142,25 @@ export interface ModeSetup {
   shambleVariant?: 'shamble' | 'champagne';
   shambleCount?: 1 | 2 | 3;
   shambleScoring?: 'gross' | 'net';
+  /** Minicup (#3199): hvem som møtes i semifinalene, og regelen når en match ender likt. */
+  miniCupPairing?: MiniCupPairing;
+  miniCupTie?: MiniCupTieRule;
+}
+
+/**
+ * Fire spillere i én gruppe, med stillingen synlig hele veien (#3199). Shotgun,
+ * skjult stilling og et tak på plassene finnes ikke her: semifinalene er hull 1–9,
+ * og runden starter bare med fire. Skjermen skjuler valgene.
+ */
+export function isFixedGroupOfFour(mode: AppGameMode): boolean {
+  return mode === 'mini_cup';
+}
+
+/** Utkastet uten valgene formatet ikke har, så et valg fra et annet format ikke følger med. */
+export function withoutUnusedChoices(draft: GameDraft): GameDraft {
+  return isFixedGroupOfFour(draft.gameMode)
+    ? { ...draft, scoreVisibility: 'live', startType: 'first_tee', registrationCap: null }
+    : draft;
 }
 
 /** Feltprefikset den delte byggeren leser for scramble-familien. */
@@ -521,7 +541,8 @@ export function teamsWithPlayers(players: readonly DraftPlayer[]): Set<number> {
  * appen laster ikke opp logoer. Feltene appen IKKE setter (`group_id`,
  * `tournament_id`) faller til webbens defaults: ingen klubb-/cup-kobling.
  */
-export function draftToFormData(draft: GameDraft): WizardFormData {
+export function draftToFormData(input: GameDraft): WizardFormData {
+  const draft = withoutUnusedChoices(input);
   const form = new WizardFormData();
   const setup = draft.setup ?? {};
 
@@ -638,6 +659,13 @@ export function draftToFormData(draft: GameDraft): WizardFormData {
     form.set('shamble_variant', setup.shambleVariant ?? DEFAULT_SHAMBLE_SETUP.variant);
     form.set('shamble_count', setup.shambleCount ?? DEFAULT_SHAMBLE_SETUP.count);
     form.set('shamble_scoring', setup.shambleScoring ?? DEFAULT_SHAMBLE_SETUP.scoring);
+  }
+
+  // #3199: utelatt gir standarden i den delte byggeren. Plassene sendes ikke:
+  // byggeren gir 1–4 i listas rekkefølge.
+  if (draft.gameMode === 'mini_cup') {
+    form.set('mini_cup_pairing', setup.miniCupPairing ?? null);
+    form.set('mini_cup_tie', setup.miniCupTie ?? null);
   }
 
   form.set('entry_fee_kr', draft.entryFeeKr ?? 0);

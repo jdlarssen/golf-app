@@ -48,6 +48,8 @@ import { playerTarget } from '../../../../lib/wizard/playerTarget';
 import { DEFAULT_TEE_INTERVAL_MINUTES, type TeeInterval } from '../../../../lib/games/flightTeeTimes';
 import { fetchFriends } from '../data/friends';
 import { RegistrationChoice } from '../components/create/RegistrationChoice';
+import { MiniCupSetup } from '../components/create/MiniCupSetup';
+import { MINI_CUP_SETUP_TEXT, semifinalsLine } from '../lib/formatSetupCopy';
 import { SummaryStep, type SettingsEntry } from '../components/create/SummaryStep';
 import { SeatsAndDeadline, type ChecklistRow } from '../components/create/ReadyParts';
 import {
@@ -149,6 +151,7 @@ import {
 import { resolveTeeGender, teeAvailability } from '../lib/teeChoice';
 import { defaultTeeOffDate } from '../lib/teeOffChoice';
 import { WHERE_WHEN_TEXT } from '../lib/whereWhenCopy';
+import { MINI_CUP_DEFAULT_TIE, MINI_CUP_PAIRINGS, MINI_CUP_PLAYERS, type MiniCupPairing } from '../../../../lib/games/miniCup';
 import type { StartType } from '../../../../lib/games/startType';
 import {
   DEFAULT_HOLE_CHOICE,
@@ -166,12 +169,14 @@ import {
   draftNeedsTeamAssignment,
   draftRegistration,
   effectiveTeamSize,
+  isFixedGroupOfFour,
   isParStableford,
   isScrambleFamily,
   resolveRegistration,
   rosterForRegistration,
   teamsWithPlayers,
   teeOffInstant,
+  withoutUnusedChoices,
   type DraftPlayer,
   type GameDraft,
   type ModeSetup,
@@ -380,6 +385,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // #3097 PR 5: steg 4s andre skjerm (nettets `skjerm=lag`), og «Tid mellom
   // flightene», 10 fra start som nettets veiviser.
   const [teamsScreen, setTeamsScreen] = useState(false);
+  // #3199: semifinalene arrangøren valgte, med de fire de ble valgt for. Er lista
+  // en annen nå, gjelder det første forslaget igjen.
+  const [semifinals, setSemifinals] = useState<{ roster: string; pairing: MiniCupPairing } | null>(null);
   const [teeInterval, setTeeInterval] = useState<TeeInterval>(DEFAULT_TEE_INTERVAL_MINUTES);
   // #2479: the names typed on the team cards, raw. The shared builder trims
   // them and keeps only the teams with players.
@@ -390,6 +398,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   const clearTeams = useCallback(() => {
     setPicked((prev) => prev.map((p) => ({ ...p, teamNumber: null, flightNumber: null })));
     setTeamNames({});
+    setSemifinals(null);
   }, []);
   const [busy, setBusy] = useState(false);
   // #1954 D2: runde-id-en lages én gang per veiviser. Når publiseringen når
@@ -779,9 +788,13 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // skriver `hcp_allowance_pct` (#1980). Teksten nullstilles ved formatbytte.
   const allowancePct =
     setupText.allowance === '' ? undefined : Number(setupText.allowance);
+  const rosterKey = players.map((p) => p.userId).join();
   const resolvedSetup = useMemo<ModeSetup>(
     () => ({
       ...setup,
+      ...(gameMode === 'mini_cup' && semifinals?.roster === rosterKey
+        ? { miniCupPairing: semifinals.pairing }
+        : {}),
       greensomeAllowancePct:
         gameMode === 'greensome_matchplay' && setupText.allowance !== ''
           ? Number(setupText.allowance)
@@ -802,7 +815,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           ? Number(setupText.allowance)
           : undefined,
     }),
-    [gameMode, setup, setupText],
+    [gameMode, rosterKey, semifinals, setup, setupText],
   );
 
   // #2460: bare Kompis, aldri en klubbturnering, en cup eller «Nå»
@@ -876,7 +889,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
 
   const draft = useMemo<GameDraft | null>(() => {
     if (!gameMode) return null;
-    return {
+    return withoutUnusedChoices({
       name: common.name,
       gameMode,
       courseId,
@@ -921,7 +934,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       ),
       signupDeadlineAt: signupDeadline ? teeOffInstant(signupDeadline) : null,
       waitlistEnabled,
-    };
+    });
   }, [allowancePct, clubId, common, courseId, eveningReminder, fee, gameMode, holeChoice, intent, players, registration, registrationCap, repeatWeekly, resolvedSetup, sentInviteEmails, signupDeadline, startType, teamNames, teeBoxId, teeInterval, teeOff, teeOffNow, waitlistEnabled]);
 
   // #3097 PR 2: en passert tee-off gjør Tee-off-raden rød og knappen grå, som
@@ -1053,6 +1066,14 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     teamModel !== null &&
     (teamModel.parts.sides || teamModel.parts.teams || teamModel.parts.flights || teamModel.parts.tee);
   const showTeamsScreen = step === 'players' && teamsScreen && hasTeamsScreen && teamsScreenHasContent;
+  // #3199: Minicup har semifinalene der lagformatene har lagene. Ikke
+  // `hasTeamsScreen`: den tar bort valget av tee per spiller på velgeren.
+  const isMiniCup = gameMode === 'mini_cup';
+  const showMiniCupScreen = step === 'players' && teamsScreen && isMiniCup;
+  const secondScreen = showTeamsScreen || showMiniCupScreen;
+  const miniCupNames = players.map((p) => shortNameOf(p.userId) || (p.userId === userId ? 'Deg' : 'Ukjent spiller'));
+  const miniCupPairing = resolvedSetup.miniCupPairing ?? MINI_CUP_PAIRINGS[0];
+  const miniCupTie = resolvedSetup.miniCupTie ?? MINI_CUP_DEFAULT_TIE;
   // #3097: nettets regel for steg 4 (`stepFourPlayers`): «Neste» er grå med
   // «Mangler: …» når lista ikke stemmer med formatet. En valgfri lista og en tom
   // liste slipper gjennom, som nettets `canAdvance`.
@@ -1071,7 +1092,11 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           ),
         })
       : null;
-  const playersOk = rosterOptional || players.length === 0 || (stepFour?.valid ?? true);
+  // #3199: en Minicup med fem kan aldri starte, så der stopper for mange også når
+  // lista er valgfri.
+  const tooManyForMiniCup = isMiniCup && players.length > MINI_CUP_PLAYERS;
+  const playersOk =
+    (rosterOptional && !tooManyForMiniCup) || players.length === 0 || (stepFour?.valid ?? true);
   const playersBlock = playersOk ? null : stepFour?.missing ? missingLine(stepFour.missing) : '';
   // #2479: a name on a team card follows the signup's rule (3–40 characters),
   // checked before «Neste» like the rest of the screen. Teams without players
@@ -1095,7 +1120,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // Linja under tittelen, som nettets: velgeren «Best ball · 4 spillere, 2 lag à 2»
   // (`pickerSubtitle`), lagskjermen «Velg …» (`stepFourInstruction`).
   const stepSubtitle =
-    step !== 'players' || !gameMode || !teamModel
+    step !== 'players' || !gameMode || !teamModel || showMiniCupScreen
       ? null
       : showTeamsScreen
         ? (() => {
@@ -1107,7 +1132,8 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             pickerSubtitle({ gameMode, target: pickTarget, teamSize: teamModel.format.teamSize }),
           );
   // Tilbake fra «Klar?» går til lagskjermen når den gjelder, som nettets `goPrev`.
-  const teamsScreenApplies = hasTeamsScreen && teamsScreenHasContent && organiserOnRoster;
+  const teamsScreenApplies =
+    (hasTeamsScreen && teamsScreenHasContent && organiserOnRoster) || (isMiniCup && players.length > 0);
 
   // #2746 (`docs/user-flows.md` §Tilbake): pila, sveipet og Android-tilbake går
   // ett steg tilbake, som «Tilbake»-knappen. På første steg står ingen sperre,
@@ -1120,7 +1146,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   usePreventRemove(stepIndex > 0, ({ data }) => {
     if (leavingRef.current) navigation.dispatch(data.action);
     else if (busy) return;
-    else if (showTeamsScreen) setTeamsScreen(false);
+    else if (secondScreen) setTeamsScreen(false);
     else {
       const prev = STEPS[stepIndex - 1]!;
       setTeamsScreen(prev === 'players' && teamsScreenApplies);
@@ -1138,7 +1164,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   const [trayHeight, setTrayHeight] = useState(0);
   useLayoutEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
-  }, [step, showTeamsScreen]);
+  }, [step, secondScreen]);
   const clubChosen = isValidClubChoice({
     intent: intent === 'klubb' ? 'klubb' : 'kompis',
     groupId: clubId,
@@ -1174,7 +1200,8 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // innhold eller lista er påkrevd, ellers «Neste: Klar?».
   const trayToTeams =
     hasTeamsScreen && players.length > 0 && (teamsScreenHasContent || !rosterOptional);
-  const showTray = step === 'players' && gameMode !== null && !showTeamsScreen && organiserOnRoster;
+  const trayToMiniCup = isMiniCup && players.length > 0;
+  const showTray = step === 'players' && gameMode !== null && !secondScreen && organiserOnRoster;
   // #3097 tillegg 5, punkt 12: på Android krymper KeyboardInset roten til rett over
   // tastaturet, og brettet (`position: absolute`, bunn 0) legger seg da over de
   // nederste dp-ene av rullefeltet, der Android ruller det fokuserte feltet til.
@@ -1194,9 +1221,11 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         ? WIZARD_TEXT.formatTitle
         : step === 'course'
           ? WHERE_WHEN_TEXT.title
-          : step === 'players' && (showTeamsScreen || !registrationShown)
-            ? PLAYERS_TEXT.title
-            : null;
+          : showMiniCupScreen
+            ? APP_MODE_LABELS.mini_cup
+            : step === 'players' && (showTeamsScreen || !registrationShown)
+              ? PLAYERS_TEXT.title
+              : null;
 
   // Belte og seler, som webbens #721-backstop: ingen skal kunne publiseres på et
   // tee-sett teen ikke rater — banehandicapet fryses fra det settet ved start.
@@ -1220,7 +1249,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     >
       {stepTitle ? (
         <Text
-          style={[styles.stepTitle, { color: colors.text }]}
+          style={[styles.stepTitle, showMiniCupScreen && styles.miniCupTitle, { color: colors.text }]}
           accessibilityRole="header"
           testID="create-step-title"
         >
@@ -1304,7 +1333,11 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           onRetry={courses.reload}
           recentCourses={recentCourses.data ?? []}
           teeOffNow={teeOffNowAllowed ? { value: teeOffNow, onChange: setTeeOffNowChoice } : undefined}
-          shotgun={{ value: startType === 'shotgun', onChange: (on) => setStartType(on ? 'shotgun' : 'first_tee') }}
+          shotgun={
+            gameMode && isFixedGroupOfFour(gameMode)
+              ? undefined
+              : { value: startType === 'shotgun', onChange: (on) => setStartType(on ? 'shotgun' : 'first_tee') }
+          }
           holes={
             gameMode && modeHasHoleChoice(gameMode) ? { value: holeChoice, onChange: chooseHoles } : undefined
           }
@@ -1354,7 +1387,17 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         />
       ) : null}
 
-      {step === 'players' && gameMode && !showTeamsScreen ? (
+      {showMiniCupScreen ? (
+        <MiniCupSetup
+          names={miniCupNames}
+          pairing={miniCupPairing}
+          tie={miniCupTie}
+          onPairing={(pairing) => setSemifinals({ roster: rosterKey, pairing })}
+          onTie={(tie) => changeSetup({ miniCupTie: tie })}
+        />
+      ) : null}
+
+      {step === 'players' && gameMode && !secondScreen ? (
         <PlayersStep
           candidates={rosterSource}
           failed={intent === 'klubb' ? false : candidates.failed}
@@ -1429,7 +1472,22 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
               (selfPending && draft.players.some((p) => p.userId === userId) ? 1 : 0) +
               othersPendingCount(draft, rosterSource, userId),
             goTo: (target) => setStep(target),
+            semifinals: isMiniCup
+              ? {
+                  value: [
+                    players.length === MINI_CUP_PLAYERS
+                      ? semifinalsLine(miniCupPairing, miniCupNames)
+                      : MINI_CUP_SETUP_TEXT.readyBySeat,
+                    MINI_CUP_SETUP_TEXT.ties[miniCupTie].title,
+                  ].join(SEPARATOR),
+                  onEdit: () => {
+                    setTeamsScreen(true);
+                    setStep('players');
+                  },
+                }
+              : null,
           })}
+          checklistNote={isMiniCup ? MINI_CUP_SETUP_TEXT.readyNote : null}
           seats={
             showsSeatsAndDeadline(registration.mode, intent === 'klubb') ? (
               <SeatsAndDeadlineFor
@@ -1534,13 +1592,15 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             ? teamModel?.format.requiresTeams
               ? FOOTER_TEXT.nextTeams
               : FOOTER_TEXT.nextSides
-            : FOOTER_TEXT.nextReady
+            : trayToMiniCup
+              ? MINI_CUP_SETUP_TEXT.next
+              : FOOTER_TEXT.nextReady
         }
         canAdvance={trayToTeams ? teamsScreenHasContent : playersOk}
         // Nettets `nextDisabledHint`: «Mangler: …» fra `stepFourPlayers`.
         disabledHint={playersBlock || null}
         onNext={() => {
-          if (trayToTeams) setTeamsScreen(true);
+          if (trayToTeams || trayToMiniCup) setTeamsScreen(true);
           else goNext();
         }}
         bottomInset={bottomInset}
@@ -1652,6 +1712,7 @@ export function readyChecklistRows({
   warnings,
   pendingProfiles,
   goTo,
+  semifinals = null,
 }: {
   draft: GameDraft;
   mode: AppGameMode;
@@ -1664,6 +1725,8 @@ export function readyChecklistRows({
   /** Valgte spillere med uferdig profil, deg selv medregnet (nettets `pendingProfileCount`). */
   pendingProfiles: number;
   goTo: (step: 'format' | 'course' | 'players') => void;
+  /** #3199: semifinalene i en Minicup og regelen ved likt. */
+  semifinals?: { value: string; onEdit: () => void } | null;
 }): ChecklistRow[] {
   const { course, tee } = draftCourse(draft, courses);
 
@@ -1755,6 +1818,9 @@ export function readyChecklistRows({
       value: formatValue,
       onEdit: () => goTo('format'),
     },
+    ...(semifinals
+      ? [{ key: 'semifinals' as const, label: MINI_CUP_SETUP_TEXT.readyLabel, status: 'ok' as const, ...semifinals }]
+      : []),
     // `Nyttspill-5-klar`: banen og teen er hver sin rad, begge til steget med banen.
     {
       key: 'course',
@@ -1917,7 +1983,8 @@ function SeatsAndDeadlineFor({
   onWaitlist: (waitlist: boolean) => void;
 }) {
   const modeConfig = { team_size: effectiveTeamSizeFor(mode, draft.setup) };
-  const bounds = organizerCapBounds(mode, modeConfig);
+  // #3199: et tak på 2 eller 3 ville gjort at runden aldri kunne starte.
+  const bounds = isFixedGroupOfFour(mode) ? null : organizerCapBounds(mode, modeConfig);
   const registration = draftRegistration(draft);
   const deadlineIso = deadline ? teeOffInstant(deadline) : null;
   const local = deadline
@@ -1995,6 +2062,8 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   // `Nyttspill-*`: tittelen 14 under stripen (skjermen har 20 øverst), Fraunces 26/500.
   stepTitle: { ...fraunces(500, 26, 29.9, { multiline: true }), marginTop: -6 },
+  // `oppsettet.png`: tittelen står 16 fra kanten, over kortene.
+  miniCupTitle: { marginHorizontal: -4 },
   // Nettets undertekst på steg 4: 13 pt dempet, 4 under tittelen.
   stepSubtitle: { ...interLine(13, 17, { multiline: true }), fontFamily: FONTS.sans, marginTop: 4 },
   next: { height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', marginTop: 18, marginHorizontal: -4 },
