@@ -163,6 +163,8 @@ type Props = {
   // #442: forhåndsvalgt klubb-id (fra ?klubb= search-param). Sendes videre
   // til useGameFormState som defaultGroupId.
   defaultGroupId?: string;
+  /** What filled the wizard in: the round's id, or the suggestion link's key. A draft belongs to it. */
+  prefillSource?: string;
   /**
    * #464: ids til spillere som er venner av arrangøren. Picker-kilden for
    * kompis/cup-intent (og klubb uten valgt klubb) filtreres ned til disse +
@@ -377,6 +379,7 @@ export function GameWizard(props: Props) {
     initialIntent: props.initialIntent,
     initialValues: props.initialValues,
     defaultGroupId: props.defaultGroupId,
+    prefillSource: props.prefillSource,
   });
   const [draft, setDraft] = useState<WizardDraft | null>(null);
   // #1383: reset skjer maks én gang per mount. `?step` er borte etter
