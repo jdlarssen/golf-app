@@ -1255,6 +1255,7 @@ describe('club cup: any club admin can delete and start it (#2214)', () => {
         ['in', 'id', ['g1', 'g2']],
         ['eq', 'tournament_id', 'cup-1'],
         ['neq', 'status', 'finished'],
+        ['eq', 'tournament_id', 'cup-1'], // the games that stay
       ],
       requestGamesDelete: false,
     });
