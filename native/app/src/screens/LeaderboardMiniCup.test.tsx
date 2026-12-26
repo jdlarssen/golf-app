@@ -3,6 +3,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
+import { Dimensions, StyleSheet } from 'react-native';
 import type { ScreenProps } from '../navigation';
 import { cupBundle, cupScores, SEMIFINALS, UNKNOWN_SETUP } from '../test/miniCupFixtures';
 import { stackNavigation } from '../test/stackNavigation';
@@ -131,6 +132,26 @@ describe('resultatet av en minicup', () => {
       'Aksel mot Even3&2Bronsefinale',
     );
     expect(header().header?.({ navigation: {} }).props.pill?.text).toBe('Sluttresultat · 18 hull');
+  });
+
+  it('stor skrift: alle fire navnene får to linjer, og «Du» står under navnet', async () => {
+    const before = Dimensions.get('window');
+    const look = () =>
+      screen.getAllByTestId(/^mini-cup-name-/).map((cell) => ({
+        lines: within(cell).getAllByText(/./)[0]!.props.numberOfLines,
+        direction: StyleSheet.flatten(cell.props.style).flexDirection,
+      }));
+    try {
+      Dimensions.set({ window: { ...before, fontScale: 1.35 } });
+      await show(cupBundle({ game: finished }), cupScores({ through: 18, lost: FINAL }));
+      expect(look()).toEqual(Array(4).fill({ lines: 2, direction: 'column' }));
+      await screen.unmount();
+      Dimensions.set({ window: { ...before, fontScale: 1 } });
+      await show(cupBundle({ game: finished }), cupScores({ through: 18, lost: FINAL }));
+      expect(look()).toEqual(Array(4).fill({ lines: 1, direction: 'row' }));
+    } finally {
+      Dimensions.set({ window: before });
+    }
   });
 
   it('avsluttet før finalen er avgjort: ingen vinner, og strek for plassene som mangler', async () => {
