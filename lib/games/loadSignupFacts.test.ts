@@ -130,6 +130,17 @@ describe('loadSignupFacts', () => {
     expect(Date.parse(String(expiry?.value))).toBeGreaterThanOrEqual(before);
   });
 
+  // #3174: it gives a place in an ordinary cup match, and none on a round with matches.
+  it.each([
+    ['an ordinary cup match', { tournament_id: 'cup' }, [], true],
+    ['a round that matches read', { tournament_id: 'cup' }, [{ id: 'match' }], false],
+    ["a group's scorecard", { tournament_id: 'cup', is_round_card: true }, [], false],
+  ])('an open invitation to %s', async (_what, links, matches, expected) => {
+    answers.invitations = { data: [{ id: 'inv' }] };
+    answers.games = { data: matches };
+    expect((await loadSignupFacts({ ...GAME, ...links }, ME)).hasPendingInvitation).toBe(expected);
+  });
+
   it('a request and a captain row get their view; the captain is asked only for an approved child', async () => {
     answers.game_registration_requests = { data: { status: 'pending', team_request_id: null } };
     expect((await loadSignupFacts(GAME, ME)).requestView).toBe('self_request');

@@ -925,3 +925,28 @@ describe('#2445: utkast → game_not_found, uten skriving', () => {
     expect(sendRegistrationRequestMailMock).not.toHaveBeenCalled();
   });
 });
+
+describe('what the form is told when the answer is not about the player (#3174)', () => {
+  const each = [
+    ['registerForOpenGame', 'open'],
+    ['requestApproval', 'manual_approval'],
+  ] as const;
+
+  it.each(each)('%s: the round can not be read → db_error in the form, nothing written', async (action) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    authedAsUser();
+    getGameByShortIdMock.mockRejectedValue(new Error('timeout'));
+    const actions = await import('./actions');
+    expect(await actions[action](fd({ shortId: SHORT_ID }))).toEqual({ ok: false, error: 'db_error' });
+    expect(adminMock.from).not.toHaveBeenCalled();
+    expect(adminMock.rpc).not.toHaveBeenCalled();
+  });
+
+  it.each(each)('%s: the round became a cup round → the reason is the cup', async (action, mode) => {
+    authedAsUser();
+    getGameByShortIdMock.mockResolvedValue(makeGame({ registration_mode: mode, tournament_id: 'cup-1' }));
+    const actions = await import('./actions');
+    expect(await actions[action](fd({ shortId: SHORT_ID }))).toEqual({ ok: false, error: 'cup_round' });
+    expect(adminMock.from).not.toHaveBeenCalled();
+  });
+});
