@@ -5,6 +5,7 @@ import { joinTeeGenders } from '@/lib/games/joinTeeGenders';
 import { isMiniCupRosterLocked } from '@/lib/games/miniCupGuard';
 import { isGuestRequest } from '@/lib/games/broughtGuests';
 import { REJECTION_REASON_MAX } from '@/lib/games/registration';
+import { notifyExpiredSignups } from '@/lib/games/startScheduledGame';
 // #2061: the cascades read both statuses; the inbox groups by the same pair.
 import { CASCADE_STATUSES } from '@/lib/games/signupInbox';
 import { sendRegistrationApprovedMail } from '@/lib/mail/registrationApproved';
@@ -199,7 +200,7 @@ async function loadCascade(
  * roster and no varsel sent, and a retry found it «already decided». Filtered
  * on the status this attempt set, so a row someone else changed since is left
  * alone. Best-effort: a failed compensation is logged loudly and the caller
- * still reports the original failure.
+ * still reports the original failure. Returns the ids it changed.
  */
 async function revertDecision(
   ids: string[],
@@ -207,7 +208,7 @@ async function revertDecision(
   logPrefix: string,
   /** The round started meanwhile: closed as the start closes the ones that wait. */
   started = false,
-): Promise<void> {
+): Promise<string[]> {
   const { data, error } = await getAdminClient()
     .from('game_registration_requests')
     .update({
@@ -226,6 +227,7 @@ async function revertDecision(
       error,
     });
   }
+  return (data ?? []).map((row) => row.id);
 }
 
 /**
@@ -392,7 +394,11 @@ export async function approveRegistrationCore(
   if (insertError) {
     console.error('[approveRequest] game_players insert failed', insertError);
     const started = isMiniCupRosterLocked(insertError);
-    await revertDecision([...updatedIds], 'approved', 'approveRequest', started);
+    const changedIds = await revertDecision([...updatedIds], 'approved', 'approveRequest', started);
+    if (started) {
+      const closed = seatRows.filter((row) => changedIds.includes(row.id));
+      await notifyExpiredSignups(game.id, game.name, closed.map((row) => ({ userId: row.user_id })));
+    }
     return fail(started ? 'game_locked' : 'db_players', ctx);
   }
   const insertedUserIds = (insertedPlayers ?? []).map((r) => r.user_id);

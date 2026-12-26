@@ -655,14 +655,20 @@ describe('compensation when a later step fails', () => {
     expect(notifyMock).not.toHaveBeenCalled();
   });
 
-  it('approve: the minicup started meanwhile → closed as at the start, never pending again (#3199)', async () => {
+  const expired = { userId: SOLO_USER, kind: 'registration_expired', payload: { game_id: GAME_ID, game_name: 'Onsdagsgolfen' } };
+  it.each([
+    ['closed as at the start, and the player is told', [{ id: SOLO_REQ }], [[expired]], false],
+    ['the notification fails: the same answer', [{ id: SOLO_REQ }], [[expired]], true],
+    ['somebody else closed it meanwhile: no notification', [], [], false],
+  ])('approve: the minicup started meanwhile → %s, never pending again (#3199)', async (_what, closed, told, fails) => {
+    if (fails) notifyMock.mockRejectedValueOnce(new Error('connection reset'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
     adminMock = buildSupabaseMock([
       soloRequest(),
       game(),
       { data: [{ id: SOLO_REQ }], error: null },
       { data: null, error: { message: 'mini_cup_roster_locked' } },
-      { data: [{ id: SOLO_REQ }], error: null },
+      { data: closed, error: null },
     ]);
     const loaded = await load();
     if (!loaded.ok) throw new Error('load failed');
@@ -671,7 +677,7 @@ describe('compensation when a later step fails', () => {
     expect(await approveRegistrationCore(loaded.ctx)).toMatchObject({ ok: false, reason: 'game_locked' });
     const updates = adminMock.__fromCalls.filter((c) => c.method === 'update');
     expect(updates[1]!.args[0]).toEqual({ status: 'rejected', decided_at: expect.any(String), decided_by_user_id: null });
-    expect(notifyMock).not.toHaveBeenCalled();
+    expect(notifyMock.mock.calls).toEqual(told);
   });
 
   it('approve a captain: the team-number update fails → inserted players removed, requests pending again', async () => {

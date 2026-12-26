@@ -66,10 +66,10 @@ export async function startScheduledGame(
  * side-effect would be worse than a missing varsel. Same reasoning as
  * `notifyAchievementUnlocks` and the Resend mail helpers.
  */
-async function notifyExpiredSignups(
+export async function notifyExpiredSignups(
   gameId: string,
   gameName: string,
-  expiredSignups: ExpiredSignup[],
+  expiredSignups: Pick<ExpiredSignup, 'userId'>[],
 ): Promise<void> {
   const results = await allSettledInBatches(expiredSignups, (s) =>
     notify({
