@@ -18,6 +18,7 @@ export async function findMount<P>(
     return null;
   }
   if (!isValidElement<{ children?: ReactNode }>(node)) return null;
+  // The comparison is the proof that the props are P; TypeScript cannot follow it.
   if (node.type === target) return node as unknown as ReactElement<P>;
   if (typeof node.type === 'function' && node.type.name === body) {
     const draw = node.type as (props: unknown) => Promise<ReactNode>;
