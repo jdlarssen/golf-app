@@ -1040,7 +1040,8 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
           </>
         )}
 
-        {noticeText ? (
+        {/* Har en annen levert kortet imens, er «ikke levert» ikke sant lenger. */}
+        {noticeText && (canSubmit || noticeText !== CHOICES_CHECK_TEXT.stopped) ? (
           <Text style={ui.muted} testID="submit-partial">
             {noticeText}
           </Text>
