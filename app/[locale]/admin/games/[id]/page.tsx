@@ -105,7 +105,9 @@ import { NeedsYouList, type NeedsYouGap } from './_pult/NeedsYouList';
 import { FlightProgressList } from './_pult/FlightProgressList';
 import { EndGameBar } from './_pult/EndGameBar';
 import { ceremonyOpenFor } from '@/app/[locale]/games/[id]/premieutdeling/ceremonyData';
+import { formatRevealName } from '@/lib/names/formatRevealName';
 import { playerNameWithNicknameAfter } from '@/lib/names/playerName';
+import { LeagueFinishNote } from '@/components/games/FinishGaps';
 import { embedSnippetHeight } from '@/lib/embed/embedHeight';
 import { lockScopeGameIds } from '@/lib/sync/queueScope';
 
@@ -1653,6 +1655,15 @@ async function PultBody({
           ctpCount: game.side_ctp_count,
         }}
         forceEndHref={forceEndHref}
+        readyNote={
+          game.league_round_id && (
+            <LeagueFinishNote
+              gameId={game.id}
+              players={players}
+              nameOf={(p) => formatRevealName(p.users?.name ?? '', p.users?.nickname ?? null)}
+            />
+          )
+        }
       />
     </>
   );
