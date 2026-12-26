@@ -3,12 +3,16 @@ import { cardOf, strokeOn, type StoredLink } from './storedLink';
 
 const HOLES = Array.from({ length: 18 }, (_, index) => index + 1);
 
-/** The holes where someone who has not delivered lacks strokes, in order. */
+/**
+ * The holes where someone who has not delivered lacks strokes, in order. A team
+ * hole a delivery has locked still counts: the open cards on the team go in
+ * without it.
+ */
 export function missingHoles(stored: StoredLink): number[] {
   const card = cardOf(stored.link);
   if (!card) return [];
   return HOLES.filter((hole) =>
-    rowsOn(card, hole).some((row) => !row.delivered && !strokeOn(stored, row.ownerId, hole)),
+    rowsOn(card, hole).some((row) => !row.finished && !strokeOn(stored, row.ownerId, hole)),
   );
 }
 

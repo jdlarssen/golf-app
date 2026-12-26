@@ -57,3 +57,23 @@ it('a card kept on the phone from before team ball has one row per player', () =
   expect(missingHoles(old)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   expect(totalStrokes(old, 'selma')).toBe(54);
 });
+
+it('a team hole without a stroke is missing until the whole team has delivered', () => {
+  const delivered = (...ids: string[]) =>
+    missingHoles(
+      stored(
+        card({
+          players: card().players.map((p) =>
+            p.id === 'even' ? player('even', own(5), ids.includes('even')) : { ...p, delivered: ids.includes(p.id) },
+          ),
+        }),
+      ),
+    );
+  expect(delivered('tuva')).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  expect(delivered('even', 'tuva')).toEqual([]);
+});
+
+it('an own-ball hole is missing only for a player who has not delivered', () => {
+  const players = card().players.map((p) => (p.id === 'tuva' ? player('tuva', {}, true) : p));
+  expect(missingHoles(stored(card({ players })))).toEqual([]);
+});
