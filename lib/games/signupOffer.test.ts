@@ -4,6 +4,7 @@ import { isMatchplayMode } from '@/lib/games/matchplaySides';
 import { gameModeSupportsTeams } from '@/lib/games/registration';
 import { SIGNUP_FACTS_MATRIX_ROWS, signupFactsMatrix } from '@/lib/games/testing/signupFactsMatrix';
 import {
+  hasWayIn,
   isDirectJoinView,
   offerForView,
   signupOffer,
@@ -208,5 +209,35 @@ describe('teamSignupFor', () => {
       const view = signupView(facts);
       if (teamSignupFor(view) !== null) expect(offerForView(view, facts.game)).toBe('web');
     }
+  });
+});
+
+describe('hasWayIn (#3192)', () => {
+  it('has an answer for every view the page can show', () => {
+    const unplaced = new Set<SignupView>();
+    let wayIn = 0;
+    for (const facts of signupFactsMatrix()) {
+      const view = signupView(facts);
+      const answer: unknown = hasWayIn(view, facts.game);
+      if (typeof answer !== 'boolean') unplaced.add(view);
+      // What the app can do itself is always a way in; «locked» and «closed» never are.
+      const offer = offerForView(view, facts.game);
+      if ((offer === 'join' || offer === 'request') && answer !== true) expect.fail(view);
+      if ((offer === 'locked' || offer === 'closed') && answer !== false) expect.fail(view);
+      if (answer === true) wayIn += 1;
+    }
+    expect([...unplaced]).toEqual([]);
+    expect(wayIn).toBeGreaterThan(0);
+  });
+
+  it.each<[string, RowOverrides, boolean]>([
+    ['a team form', { game: { registration_type: 'team', game_mode: 'best_ball' } }, true],
+    ['an invitation waits', { hasPendingInvitation: true, game: { registration_mode: 'invite_only' } }, true],
+    ['only invited teams', { game: { registration_mode: 'invite_only', registration_type: 'team', game_mode: 'best_ball' } }, false],
+    ['a request form the server refuses', { game: { registration_mode: 'invite_only', registration_type: 'both', game_mode: 'best_ball' } }, false],
+    ['a team round on a format without teams', { game: { registration_type: 'team' } }, false],
+  ])('%s → %s', (_label, over, expected) => {
+    const facts = row(over);
+    expect(hasWayIn(signupView(facts), facts.game)).toBe(expected);
   });
 });

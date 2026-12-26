@@ -1,5 +1,6 @@
 // #2840 del 3: tekstene på lagsiden (Type A). Tegningen v3.1, «3. Lagsiden», står ordrett.
 import type { AppTeamPageMember, AppTeamPageTeam } from '../../../../lib/games/appRoundInviteView';
+import source from '../../../../messages/no.json';
 import { ROUND_INVITE_TEXT } from './roundInviteCopy';
 import {
   TEAM_PAGE_TEXT,
@@ -74,6 +75,16 @@ describe('tegningens ord', () => {
     expect(teamMetaLine(value)).toBe('Onsdagsgolfen · venter på arrangøren · 2 plasser ledig');
   });
 
+  it.each(['rejected', 'withdrawn'] as const)('#3192: kapteinens forespørsel er %s: nettets setning, uten plasser', (status) => {
+    const captain = { requestId: 'r-meg', userId: 'u-meg', displayName: 'Martin Berg', status };
+    expect(teamMetaLine(team({ myStatus: status, captain, members: [] }))).toBe('Onsdagsgolfen · laget er ikke påmeldt');
+    expect(TEAM_PAGE_TEXT.metaCaptainOut).toBe(source.signup.teamPage.captainOut.toLowerCase());
+  });
+
+  it('#3192: serverens nei til en ny kaptein er nettets setning', () => {
+    expect(describeTeamPageFailure('not_approved')).toBe(source.signup.errors.teamDashNotApproved);
+  });
+
   it.each([
     ['approved', 'Onsdagsgolfen · du er med på laget'],
     ['pending', 'Onsdagsgolfen · du har ikke svart ennå'],
@@ -84,6 +95,11 @@ describe('tegningens ord', () => {
 
   it('raden på runden: «Laget ditt · 2 av 3 har svart ja»', () => {
     expect(teamLinkLine(team())).toBe('Laget ditt · 2 av 3 har svart ja');
+  });
+
+  it('#3192: raden for et lag arrangøren har avslått, sier det i stedet for «0 av 0»', () => {
+    const captain = { requestId: 'r-kari', userId: 'u-kari', displayName: 'Kari Nord', status: 'rejected' as const };
+    expect(teamLinkLine(team({ myStatus: 'rejected', captain, members: [] }))).toBe('Laget ditt · laget er ikke påmeldt');
   });
 
   it('velgeren: «Birdie-jegerne · 1 plass ledig» og «Legg Ingrid til på laget»', () => {

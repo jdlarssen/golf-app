@@ -10,6 +10,7 @@ import {
   declineTeamInviteCore,
   submitTeamRegistrationCore,
   type AcceptDeclineResult as CoreAcceptDeclineResult,
+  type TeamInviteAnswerResult as CoreTeamInviteAnswerResult,
   type TeamRegistrationError as CoreTeamRegistrationError,
   type TeamRegistrationResult as CoreTeamRegistrationResult,
   type TeamSlotFailReason as CoreTeamSlotFailReason,
@@ -23,6 +24,7 @@ import {
   transferCaptaincyCore,
   type AddTeamMemberResult as CoreAddTeamMemberResult,
   type AttachTeamResult as CoreAttachTeamResult,
+  type ManageTeammateResult as CoreManageTeammateResult,
   type TransferCaptaincyResult as CoreTransferCaptaincyResult,
 } from '@/lib/games/teamDashboardCore';
 import { formAnswer, type CupRefusal } from './formAnswer';
@@ -43,7 +45,9 @@ export type TeamSlotResult = CoreTeamSlotResult;
 export type TeamRegistrationResult = CoreTeamRegistrationResult | CupRefusal;
 export type TeamRegistrationError = CoreTeamRegistrationError;
 export type AcceptDeclineResult = CoreAcceptDeclineResult | CupRefusal;
+export type TeamInviteAnswerResult = CoreTeamInviteAnswerResult | CupRefusal;
 export type AttachTeamResult = CoreAttachTeamResult | CupRefusal;
+export type ManageTeammateResult = CoreManageTeammateResult | CupRefusal;
 export type TransferCaptaincyResult = CoreTransferCaptaincyResult | CupRefusal;
 export type AddTeamMemberResult = CoreAddTeamMemberResult | CupRefusal;
 
@@ -155,7 +159,7 @@ export async function submitTeamRegistration(
 export async function acceptTeamInvite(
   requestId: string,
   shortId: string,
-): Promise<AcceptDeclineResult> {
+): Promise<TeamInviteAnswerResult> {
   if (!SHORT_ID.test(shortId)) {
     return { ok: false, error: 'not_found' };
   }
@@ -169,7 +173,7 @@ export async function acceptTeamInvite(
 export async function declineTeamInvite(
   requestId: string,
   shortId: string,
-): Promise<AcceptDeclineResult> {
+): Promise<TeamInviteAnswerResult> {
   if (!SHORT_ID.test(shortId)) {
     return { ok: false, error: 'not_found' };
   }
@@ -183,7 +187,7 @@ export async function declineTeamInvite(
 export async function removeTeamMember(
   childRequestId: string,
   shortId: string,
-): Promise<AcceptDeclineResult> {
+): Promise<ManageTeammateResult> {
   if (!SHORT_ID.test(shortId)) {
     return { ok: false, error: 'not_found' };
   }
@@ -215,7 +219,7 @@ export async function attachToCaptainTeam(
 export async function resendTeamInvite(
   childRequestId: string,
   shortId: string,
-): Promise<AcceptDeclineResult> {
+): Promise<ManageTeammateResult> {
   if (!SHORT_ID.test(shortId)) {
     return { ok: false, error: 'not_found' };
   }

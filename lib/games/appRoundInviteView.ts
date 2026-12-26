@@ -155,6 +155,20 @@ export type AppTeamPagePerson = {
 export type AppTeamPageMember = AppTeamPagePerson & {
   /** #2607: no captaincy for a guest; an unknown user reads as a guest. */
   isGuest: boolean;
+  /**
+   * #3192: somebody else turned this teammate down (`wasTurnedDown`). The row
+   * stays: no «Bytt med en venn», and it holds no seat. Absent otherwise.
+   */
+  turnedDown?: true;
+  /**
+   * #3192: on the team by the seat the organiser gave them, not by an open
+   * request to it. `status` is then `approved`, and the captain cannot change
+   * them. Without any request to the team, `requestId` is the user's id. Absent
+   * otherwise.
+   */
+  seatOnly?: true;
+  /** #3192: in the round now. A new captain must be (0228). Absent otherwise. */
+  hasSeat?: true;
 };
 
 export type AppTeamPageGame = {

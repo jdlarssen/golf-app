@@ -155,11 +155,10 @@ function respond(op: QueryOp): QueryResponse {
 
   if (op.table === 'game_registration_requests') {
     const rows = db.signups[String(value('game_id'))] ?? [];
-    if (op.kind === 'update') {
-      const ids = value('id') as string[];
-      return { data: ids.map((id) => ({ id })) };
-    }
-    return { data: rows };
+    // #3192: the start picks the requests in the write itself, by status.
+    if (op.kind !== 'update') throw new Error('uventet lesing av påmeldinger');
+    const hit = rows.filter((r) => r.status === value('status'));
+    return { data: hit.map((r) => ({ id: r.id, user_id: r.user_id, is_team_captain: false })) };
   }
 
   if (op.table === 'users') {

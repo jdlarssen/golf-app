@@ -746,6 +746,8 @@ describe('POST /api/pamelding/[shortId]: the team intents (#2840)', () => {
     ['not_found', 404, { error: 'not_found' }],
     ['game_locked', 409, { error: 'game_locked' }],
     ['signup_closed', 409, { error: 'signup_closed' }],
+    // #3192: the app fetches the view again on not_found, in every build.
+    ['not_pending', 404, { error: 'not_found' }],
     ['db_error', 500, { error: 'db_error' }],
   ])('accept_team and decline_team: %s', async (error, status, body) => {
     for (const [intent, core] of [['accept_team', acceptTeamMock], ['decline_team', declineTeamMock]] as const) {
