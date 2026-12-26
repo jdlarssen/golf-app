@@ -234,7 +234,8 @@ export default async function SubmitPage({
       ? []
       : players.filter((p) => p.team_number === me.team_number);
 
-  // K11-3: the cards «Lever» waits on when my own card is already in. No
+  // K11-3: the cards «Lever» waits on when my own card is already in, and the
+  // holes my team shares, `player:hole` on a teammate's row (#3174). No
   // sibling is passed: FlightOnlyBody's gate covers this game only
   // (`blockingGameIds={[gameId]}`), so a front9 stroke is outside it either
   // way, and inside this game the delivery locks [me, ...mates]. ReviewBody
