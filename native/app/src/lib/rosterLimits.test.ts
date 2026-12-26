@@ -71,6 +71,7 @@ const CASES: [label: string, mode: AppGameMode, setup: ModeSetup][] = [
   ['skins', 'skins', {}],
   ['nassau', 'nassau', {}],
   ['bingo_bango_bongo', 'bingo_bango_bongo', {}],
+  ['mini_cup', 'mini_cup', {}],
   // #2753 D3: de seks nye formatene, med hver lagstørrelse som gir et annet tak.
   ['solo_strokeplay', 'solo_strokeplay', {}],
   ['patsome', 'patsome', {}],
