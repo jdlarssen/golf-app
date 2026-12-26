@@ -6,7 +6,9 @@
 
 import type { JSX } from 'react';
 import { useTranslations } from 'next-intl';
+import { Banner } from '@/components/ui/Banner';
 import { SmartLink } from '@/components/ui/SmartLink';
+import type { LocalSaveAction } from './useLocalScoreSave';
 
 /**
  * WD-banner: vises øverst i score-lista når innlogget spiller er
@@ -71,6 +73,26 @@ export function WithdrawnBanner({
           {t('banners.withdrawnUndo')}
         </SmartLink>
       )}
+    </div>
+  );
+}
+
+/**
+ * Nettleseren fikk ikke lagret et trykk. Samme setninger som appen
+ * (`LOCAL_SAVE_FAILED`), og banneret står til neste skriving som går gjennom.
+ */
+export function SaveFailedBanner({
+  action,
+}: {
+  action: LocalSaveAction | null;
+}): JSX.Element | null {
+  const t = useTranslations('holes');
+  if (action == null) return null;
+  return (
+    <div style={{ margin: '0 14px 8px' }}>
+      <Banner tone="error" testId="hole-save-error">
+        {t(`saveFailed.${action}`)}
+      </Banner>
     </div>
   );
 }

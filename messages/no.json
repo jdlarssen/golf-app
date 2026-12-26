@@ -3365,6 +3365,11 @@
       "undoScoreAriaLabel": "Nullstill scoren for {name}",
       "specificScoreCaption": "Trykk for å sette. X fjerner."
     },
+    "saveFailed": {
+      "strokes": "Fikk ikke lagret scoren. Trykk på tallet én gang til.",
+      "putts": "Fikk ikke lagret puttene. Trykk på tallet én gang til.",
+      "clear": "Fikk ikke fjernet scoren. Prøv én gang til."
+    },
     "scoreRail": {
       "headingWithStrokes": "{name} · får {n} slag",
       "strokesGet": "Får {n} slag",

@@ -124,6 +124,27 @@ export function nextRailSeat({
   return null;
 }
 
+/** Så lenge blir skinna stående når den ville flyttet seg av seg selv. */
+export const RAIL_HOLD_MS = 1000;
+
+/**
+ * Skal skinna bli stående på `standing` litt til, i stedet for å gå til `next`?
+ * Ja når det var noe utenfra som flyttet den: tallet til den aktive kom fra en
+ * annen telefon, eller kortet ble låst. Ellers treffer et trykk som alt er på
+ * vei, neste spiller. Kalleren spør ikke når flyttingen var brukerens eget valg.
+ */
+export function railSeatHeld({
+  standing,
+  next,
+  seatIds,
+}: {
+  standing: string | null;
+  next: string | null;
+  seatIds: readonly string[];
+}): boolean {
+  return standing != null && standing !== next && seatIds.includes(standing);
+}
+
 /**
  * #2635: slagene setet får på hullet, som hullsiden sier dem: «Får 1 slag»,
  * eller «Mister 1 slag» når setet gir slag tilbake (plusshandicap). Én regel

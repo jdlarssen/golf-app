@@ -12,6 +12,7 @@ import {
   describeChoiceFailure,
   describeFailure,
   describeSubmitFailure,
+  LOCAL_SAVE_FAILED,
 } from './actionFeedback';
 import source from '../../../../messages/no.json';
 import { OFFLINE_NOTE } from './rosterCopy';
@@ -142,4 +143,10 @@ describe('describeFailure', () => {
     expect(describeFailure({ ok: true, alreadyDone: false })).toBeNull();
     expect(describeFailure({ ok: true, alreadyDone: true })).toBeNull();
   });
+});
+
+// Nettet sier det samme når et trykk på hullsiden ikke ble lagret.
+it('teksten når telefonen ikke fikk lagret, er den samme på nettet', () => {
+  const { strokes, putts, clear } = LOCAL_SAVE_FAILED;
+  expect(source.holes.saveFailed).toEqual({ strokes, putts, clear });
 });

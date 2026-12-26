@@ -95,6 +95,7 @@ vi.mock('./useSideClaims', () => ({
 
 import { writeScore } from '@/lib/sync/writeScore';
 import { drainQueue } from '@/lib/sync/syncWorker';
+import { RAIL_HOLD_MS } from '@/lib/scorecard/scoreRail';
 import { HoleClient, type HoleClientProps, ONBOARDING_KEY } from './HoleClient';
 import {
   useHoleCards,
@@ -179,6 +180,13 @@ function railButton(strokes: number): HTMLElement {
   return button;
 }
 
+/** The second the rail stands still after a score from outside (fake timers). */
+async function waitHold(ms = RAIL_HOLD_MS) {
+  await act(async () => {
+    vi.advanceTimersByTime(ms);
+  });
+}
+
 async function tap(element: HTMLElement) {
   await act(async () => {
     fireEvent.click(element);
@@ -201,6 +209,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.clearAllMocks();
 });
 
@@ -885,15 +894,18 @@ describe('HoleClient — score rail (#2251)', () => {
   });
 
   it('a realtime score moves the rail on from a seat it chose, but not from a row the user picked', async () => {
+    vi.useFakeTimers();
     const holder = { rows: empty() };
     cardsFrom(holder);
     const props = baseProps();
     const { rerender } = render(<HoleClient {...props} />);
     expect(activeRowId()).toBe('u1');
 
-    // A flight-mate's phone enters u1 — the rail chose u1 itself, so it moves.
+    // A flight-mate's phone enters u1 — the rail chose u1 itself, so it moves,
+    // after the second it stands still.
     holder.rows = [{ strokes: 5 }, undefined, undefined, undefined];
     rerender(<HoleClient {...props} />);
+    await waitHold();
     expect(activeRowId()).toBe('u2');
 
     // I pick u3's row; a score for u3 arrives — the rail stays on my choice.
@@ -912,8 +924,9 @@ describe('HoleClient — score rail (#2251)', () => {
     expect(activeRowId()).toBe('u1');
     await tap(screen.getByRole('button', { name: '-1 for Player 1' }));
     expect(writeScoreMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ userId: 'u1', strokes: 4 }),
+      expect.objectContaining({ userId: 'u1', strokesFrom: expect.any(Function) }),
     );
+    expect(writeScoreMock.mock.lastCall![0].strokesFrom(5)).toBe(4);
     await tap(screen.getByRole('button', { name: 'Nullstill scoren for Player 1' }));
     expect(writeScoreMock).toHaveBeenLastCalledWith(
       expect.objectContaining({ userId: 'u1', strokes: null }),
@@ -1022,6 +1035,110 @@ describe('HoleClient — score rail (#2251)', () => {
     for (const row of screen.getAllByTestId('flight-row')) {
       expect((row as HTMLButtonElement).disabled).toBe(true);
     }
+  });
+});
+
+// The active player's own phone sends his score while I am on my way down to the
+// button. The rail stands on him for a second, so the tap goes to the one I saw.
+describe('HoleClient — a tap never lands on another player', () => {
+  const empty = (): LocalRow[] => [undefined, undefined, undefined, undefined];
+  const olaIn = (): LocalRow[] => [{ strokes: 5 }, undefined, undefined, undefined];
+
+  function open() {
+    vi.useFakeTimers();
+    const holder = { rows: empty() };
+    cardsFrom(holder);
+    const props = baseProps();
+    const { rerender } = render(<HoleClient {...props} />);
+    expect(activeRowId()).toBe('u1');
+    return { holder, props, rerender };
+  }
+
+  it('a tap right after the score arrived goes to the same player', async () => {
+    const { holder, props, rerender } = open();
+    holder.rows = olaIn();
+    rerender(<HoleClient {...props} />);
+    expect(activeRowId()).toBe('u1');
+    // No «−», «+» or «Angre» yet: they would push the buttons under the thumb.
+    expect(screen.queryByTestId('rail-undo')).toBeNull();
+
+    await tap(railButton(5));
+    expect(writeScoreMock.mock.calls.map(([a]) => [a.userId, a.strokes])).toEqual([['u1', 5]]);
+    // My own tap moves the rail at once.
+    expect(activeRowId()).toBe('u2');
+  });
+
+  it('moves on after one second, counted from the first change', async () => {
+    const { holder, props, rerender } = open();
+    holder.rows = olaIn();
+    rerender(<HoleClient {...props} />);
+    await waitHold(RAIL_HOLD_MS - 1);
+    holder.rows = [{ strokes: 5 }, undefined, { strokes: 6 }, undefined];
+    rerender(<HoleClient {...props} />);
+    expect(activeRowId()).toBe('u1');
+    await waitHold(1);
+    expect(activeRowId()).toBe('u2');
+  });
+
+  it('writes nothing when the active card is locked in the same moment', async () => {
+    const { holder, props, rerender } = open();
+    holder.rows = olaIn();
+    const players = makePlayers();
+    players[0] = { ...players[0], submitted: true };
+    // I am u2 here, so the page itself stays open.
+    rerender(<HoleClient {...props} myUserId="u2" players={players} />);
+    await tap(railButton(5));
+    expect(writeScoreMock).not.toHaveBeenCalled();
+    await waitHold();
+    expect(activeRowId()).toBe('u2');
+  });
+
+  it('two quick taps on «+» give two strokes', async () => {
+    withLocalRows([{ strokes: 5 }, undefined, undefined, undefined]);
+    render(<HoleClient {...baseProps()} />);
+    await tap(screen.getAllByTestId('flight-row')[0]);
+    const plus = screen.getByTestId('rail-step-up');
+    await act(async () => {
+      fireEvent.click(plus);
+      fireEvent.click(plus);
+    });
+    // Each tap works from what is stored when it is written.
+    const stored = writeScoreMock.mock.calls.reduce(
+      (n, [a]) => (a.strokesFrom ? a.strokesFrom(n) : a.strokes),
+      5,
+    );
+    expect(stored).toBe(7);
+  });
+
+  it('a save that fails says so, and the rail stays on the player', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    withLocalRows(empty());
+    render(<HoleClient {...baseProps()} />);
+    writeScoreMock.mockRejectedValueOnce(new Error('QuotaExceededError'));
+    await tap(railButton(5));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Fikk ikke lagret scoren. Trykk på tallet én gang til.',
+    );
+    expect(activeRowId()).toBe('u1');
+    expect(drainQueueMock).not.toHaveBeenCalled();
+    expect(logged).toHaveBeenCalled();
+    logged.mockRestore();
+
+    // The next tap is stored: the line goes away and the rail moves on.
+    await tap(railButton(5));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(activeRowId()).toBe('u2');
+  });
+
+  it('«Angre» that fails says so too', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    withLocalRows(olaIn());
+    render(<HoleClient {...baseProps()} />);
+    await tap(screen.getAllByTestId('flight-row')[0]);
+    writeScoreMock.mockRejectedValueOnce(new Error('QuotaExceededError'));
+    await tap(screen.getByTestId('rail-undo'));
+    expect(screen.getByRole('alert')).toHaveTextContent('Fikk ikke fjernet scoren. Prøv én gang til.');
+    logged.mockRestore();
   });
 });
 

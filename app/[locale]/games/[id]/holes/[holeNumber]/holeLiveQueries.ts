@@ -18,6 +18,8 @@ import type { ClientPlayer, HoleStripSibling } from './holeClientProps';
 export type HoleCard = ClientPlayer & {
   score: number | null;
   putts: number | null;
+  /** `false` until Dexie has answered and the server's score, if any, is in. */
+  loaded?: boolean;
 };
 
 /**
@@ -44,7 +46,8 @@ export function useHoleCards(
     const row = localRows?.[i];
     const score = row?.strokes ?? null;
     const putts = row?.putts ?? null; // #939
-    return { ...p, score, putts };
+    const loaded = localRows !== undefined && (row !== undefined || p.initialStrokes == null);
+    return { ...p, score, putts, loaded };
   });
 }
 

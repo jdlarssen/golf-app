@@ -3365,6 +3365,11 @@
       "undoScoreAriaLabel": "Reset the score for {name}",
       "specificScoreCaption": "Tap to set. X clears."
     },
+    "saveFailed": {
+      "strokes": "Couldn't save the score. Tap the number again.",
+      "putts": "Couldn't save the putts. Tap the number again.",
+      "clear": "Couldn't clear the score. Try again."
+    },
     "scoreRail": {
       "headingWithStrokes": "{name} · gets {n, plural, one {# stroke} other {# strokes}}",
       "strokesGet": "Gets {n, plural, one {# stroke} other {# strokes}}",

@@ -4,10 +4,8 @@ import { useEffect, useState, type CSSProperties, type JSX } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { SmartLink } from '@/components/ui/SmartLink';
 import { softWithdrawOpen } from '@/lib/games/softWithdrawRule';
-import { writeScore } from '@/lib/sync/writeScore';
 import { currentDeviceUserId } from '@/lib/sync/currentUser';
 import { mergeServerScore } from '@/lib/sync/mergeServerScore';
-import { drainQueue } from '@/lib/sync/syncWorker';
 import { HoleStrip } from '@/components/hole/HoleStrip';
 import { HoleHero } from '@/components/hole/HoleHero';
 import { DistanceToGreen } from '@/components/hole/DistanceToGreen';
@@ -20,6 +18,7 @@ import {
   strikeStrokes,
   strokeTerm,
 } from '@/lib/scorecard/scoreRail';
+import type { StrokeEntry } from '@/lib/scorecard/strokeEntry';
 import { PokalIcon } from '@/components/icons';
 import {
   isStablefordFamily,
@@ -53,6 +52,7 @@ import {
   isCardLocked,
   type MySeatLookup,
 } from './holeCards';
+import { useLocalScoreSave } from './useLocalScoreSave';
 import { useScoreRail } from './useScoreRail';
 import { useWolfHole } from './useWolfHole';
 import { useBingoBangoBongoHoles } from './useBingoBangoBongoHoles';
@@ -72,6 +72,7 @@ import {
 import { HoleBottomCta } from './HoleBottomCta';
 import {
   MissingFlightScoresHint,
+  SaveFailedBanner,
   WithdrawnBanner,
 } from './HoleNotices';
 import { isFullRound } from '@/lib/scoring/holeSegment';
@@ -342,19 +343,20 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
       : disabled;
   }
 
-  async function onSetScore(playerId: string, value: number) {
-    if (isLocked(playerId)) return;
-    await writeScore({
-      gameId,
-      userId: playerId,
-      holeNumber: currentHole,
-      strokes: value,
-      enteredBy: myUserId,
-    });
+  const localSave = useLocalScoreSave({
+    gameId,
+    holeNumber: currentHole,
+    enteredBy: myUserId,
+    onSaved: syncPulse.pulse,
+  });
+
+  async function onSetScore(playerId: string, value: StrokeEntry): Promise<boolean> {
+    if (isLocked(playerId)) return false;
+    const fields = typeof value === 'function' ? { strokesFrom: value } : { strokes: value };
+    if (!(await localSave.save(playerId, fields, 'strokes'))) return false;
     setScoredThisSession(true);
-    syncPulse.pulse();
-    void drainQueue();
     if (hint.visible) hint.dismiss();
+    return true;
   }
 
   function onLongPress(playerId: string) {
@@ -364,17 +366,9 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
 
   // #939: writes only the putts field — writeScore merges, so the stroke score
   // is preserved. `next === null` clears the recorded putt count.
-  async function onSetPutts(playerId: string, next: number | null) {
-    if (isLocked(playerId)) return;
-    await writeScore({
-      gameId,
-      userId: playerId,
-      holeNumber: currentHole,
-      putts: next,
-      enteredBy: myUserId,
-    });
-    syncPulse.pulse();
-    void drainQueue();
+  async function onSetPutts(playerId: string, next: number | null): Promise<boolean> {
+    if (isLocked(playerId)) return false;
+    return localSave.save(playerId, { putts: next }, 'putts');
   }
 
   function onPickValue(value: number) {
@@ -386,17 +380,9 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
     setValueSheetFor(null);
   }
 
-  async function clearScoreFor(playerId: string) {
-    if (isLocked(playerId)) return;
-    await writeScore({
-      gameId,
-      userId: playerId,
-      holeNumber: currentHole,
-      strokes: null,
-      enteredBy: myUserId,
-    });
-    syncPulse.pulse();
-    void drainQueue();
+  async function clearScoreFor(playerId: string): Promise<boolean> {
+    if (isLocked(playerId)) return false;
+    return localSave.save(playerId, { strokes: null }, 'clear');
   }
 
   // ⋯-arkets X-knapp: nullstiller for spilleren arket er åpnet for.
@@ -545,6 +531,8 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
         onDismiss={hint.dismiss}
         variant={usesRail ? 'rail' : 'cards'}
       />
+
+      <SaveFailedBanner key={localSave.failure?.id} action={localSave.failure?.action ?? null} />
 
       <WithdrawnBanner
         withdrawn={withdrawn}

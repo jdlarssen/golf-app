@@ -11,6 +11,7 @@ import { FlightRow } from '@/components/hole/FlightRow';
 import { SyncStatusLine } from '@/components/hole/SyncStatusLine';
 import { GreenPinChip } from '@/components/hole/GreenPinChip';
 import { PIN_GATE_MAX_PINS } from '@/lib/geo/pinRules';
+import type { StrokeEntry } from '@/lib/scorecard/strokeEntry';
 import type { HoleCard } from './holeLiveQueries';
 import { isCardLocked } from './holeCards';
 
@@ -29,7 +30,7 @@ export function HoleScoreCardList({
   disabled: boolean;
   withdrawn: boolean;
   myUserId: string;
-  onSetScore: (playerId: string, value: number) => void;
+  onSetScore: (playerId: string, value: StrokeEntry) => void;
   onLongPress: (playerId: string) => void;
   onClear: (playerId: string) => void;
 }): JSX.Element {
