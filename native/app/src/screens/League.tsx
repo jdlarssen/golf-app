@@ -15,7 +15,6 @@
 // ned. Ingen lagring på disk i v1 (kontrakten): uten nett står det skjermen
 // alt har hentet, med merknaden fra tegning 6 og «Spill runden» dempet; uten
 // noe hentet står feilen med «Prøv igjen».
-import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
@@ -30,7 +29,9 @@ import { MarkerQueueCard } from '../components/league/MarkerQueueCard';
 import { StatusPill } from '../components/league/LeaguePills';
 import { SurveyCard } from '../components/league/SurveyCard';
 import { fetchLeague, joinClubLeague, type LeagueLoadFailure } from '../data/league';
+import { useLatestLoad } from '../lib/useLatestLoad';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
+import { useOnReturn } from '../lib/useOnReturn';
 import { openOrReturn } from '../lib/backTo';
 import { MARKER_TEXT, awaitingMarkerLine, waitsForLine } from '../lib/markerCopy';
 import { markerQueues, type QueuedCard } from '../../../../lib/league/markerQueues';
@@ -86,9 +87,12 @@ function LeagueRoom({ navigation, route }: ScreenProps<'League'>) {
   const [selfError, setSelfError] = useState<string | null>(null);
   const joinInFlight = useRef(false);
 
+  const latest = useLatestLoad();
   const load = useCallback(async () => {
+    const token = latest.begin();
     setLoading(true);
     const result = await fetchLeague(leagueId);
+    if (!latest.isCurrent(token)) return;
     setNow(new Date());
     if (result.ok) {
       setView(result.view);
@@ -100,13 +104,9 @@ function LeagueRoom({ navigation, route }: ScreenProps<'League'>) {
     }
     setLoading(false);
     setPulling(false);
-  }, [leagueId]);
+  }, [leagueId, latest]);
 
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
-  );
+  useOnReturn(load);
 
   const onPull = useCallback(() => {
     setPulling(true);

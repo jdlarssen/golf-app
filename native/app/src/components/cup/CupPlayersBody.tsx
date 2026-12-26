@@ -6,7 +6,6 @@
 // #3174 (`11-gjester`): radene viser lag og gruppe, og et trykk åpner arket der begge
 // endres. Under står skjemaet for en gjest uten konto. Etter en ny gjest viser siden
 // kvitteringen, lista og «Legg til gjest», så neste gjest er ett trykk unna.
-import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Share, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
@@ -14,6 +13,7 @@ import type { AppCupEnrolled, AppCupParticipantsView, CupGuestBody } from '../..
 import { PICKER_VISIBLE_ROWS, pickerRows } from '../../../../../lib/league/pickerRows';
 import { addCupGuest, addCupParticipant, fetchCupParticipants, setCupParticipantRole } from '../../data/cupSetup';
 import { useLatestLoad } from '../../lib/useLatestLoad';
+import { useOnReturn } from '../../lib/useOnReturn';
 import {
   GUEST_TEXT,
   guestAddedLine,
@@ -85,11 +85,7 @@ export function CupPlayersBody({
     }
   }, [cupId, latest]);
 
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
-  );
+  useOnReturn(load);
 
   const name = view?.name;
   useEffect(() => {
