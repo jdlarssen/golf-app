@@ -187,6 +187,14 @@ Helper functions er `SECURITY DEFINER` for å unngå rekursjons-feller.
 - Hvilke hull som deles, har to hjem som endres sammen: `team_shares_ball_on_hole` i databasen og `modeCollapsesToTeamCard` i `lib/scoring/modes/types.ts`. `lib/scoring/modes/teamBallDbRule.test.ts` holder dem like.
 - Fasit: `supabase/tests/team_card_locked_when_one_delivers_test.sql`.
 
+## En cuprunde og matchene på den — serveren starter og flytter (0283)
+
+- En runde og matchene som leser slagene fra den, er en bunt. En innlogget arrangør kan ikke starte et spill i en bunt eller endre side og flight på det med sin egen klient. Serveren gjør det for hele bunten. Global admin slipper gjennom.
+- Skriv derfor `status = 'active'`, `team_number` og `flight_number` i en bunt med tjenesteklienten, etter at ruta har sjekket arrangøren.
+- Hvilke spill som er i en bunt, har to hjem som endres sammen: `game_in_bundle` i databasen og `inBundle` i `lib/games/roundBundle.ts`. `lib/games/roundBundleDbRule.test.ts` holder dem like.
+- `INSERT` sjekkes ikke: arrangørens egen klient legger inn spillerne når cuprunden opprettes.
+- Fasit: `supabase/tests/bundle_start_and_grouping_test.sql`.
+
 ## Føringslenken — skriving uten innlogging (0275)
 
 - `scores` har fortsatt ingen policy for `anon`. En gruppe uten konto skriver gjennom `/api/foring/*`, som kaller `save_scoring_link_strokes` med tjenesteklienten. Funksjonen sjekker nøkkel, runde, gruppe, hull og levert kort i samme transaksjon som den skriver.
