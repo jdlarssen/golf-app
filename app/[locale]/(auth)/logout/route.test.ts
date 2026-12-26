@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 let error: { status: number } | null = null;
+let user: { id: string } | null = { id: 'me' };
 const signOut = vi.fn(async () => ({ error }));
-vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => ({ auth: { signOut } }) }));
+vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => ({ auth: { signOut, getUser: async () => ({ data: { user } }) } }) }));
 vi.mock('next/headers', () => ({
   cookies: async () => ({
     getAll: () => ['sb-x-auth-token.0', 'sb-x-auth-token.1', 'NEXT_LOCALE'].map((name) => ({ name, value: 'v' })),
@@ -24,6 +25,7 @@ async function post(scope?: string) {
 beforeEach(() => {
   signOut.mockClear();
   error = null;
+  user = { id: 'me' };
 });
 
 it.each([
@@ -33,6 +35,12 @@ it.each([
 ])('%s, and goes to login', async (_name, field, scope) => {
   expect(await post(field)).toEqual({ status: 303, to: 'https://tornygolf.no/login', removed: [] });
   expect(signOut.mock.calls).toEqual([[{ scope }]]);
+});
+
+it('all devices, but this browser is logged out already: the others were not reached', async () => {
+  user = null;
+  expect((await post('global')).to).toBe('https://tornygolf.no/profile?logout=failed');
+  expect((await post()).to).toBe('https://tornygolf.no/login');
 });
 
 describe('Supabase answers with an error, and the session is still there', () => {
