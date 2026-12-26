@@ -275,6 +275,12 @@ describe('lockstep mot .github/workflows', () => {
       expect(keys).toEqual(['runs-on', 'timeout-minutes', 'concurrency', 'steps']);
     });
 
+    it('runs the @gate specs in a step that cannot be skipped or hide a red', () => {
+      const gate = steps.filter((step) => /^ {8}run: npm run e2e:gate$/m.test(step));
+      expect(gate).toHaveLength(1);
+      expect(gate[0]).not.toMatch(/^ {8}(if|continue-on-error):/m);
+    });
+
     it('names secrets in one step, which runs on the manual staging run only', () => {
       const naming = steps.filter((step) => step.includes('secrets.'));
       expect(naming).toHaveLength(1);
