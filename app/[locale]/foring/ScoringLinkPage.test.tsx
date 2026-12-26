@@ -109,6 +109,17 @@ it('says that strokes wait when the round turns out not to have started', async 
   expect([...lines].at(-1)).toHaveTextContent(/1/);
 });
 
+it('says which holes to enter again when the round was changed under strokes that wait', async () => {
+  const teams = [{ name: 'Furu', ownerId: 'Even', playerIds: ['Even', 'Selma'] }];
+  await open({ state: 'active', card: { ...card, teams, holeGames: Array(18).fill(['foursomes']) } });
+  answer = 'offline';
+  fireEvent.click(within(screen.getAllByRole('listitem')[0]).getAllByRole('button')[1]!);
+  cleanup();
+  await open({ state: 'active', card: { ...card, id: 'new', teams, holeGames: Array(18).fill(['singles']) } });
+  expect(screen.getByRole('status')).toHaveTextContent('Før hull 1 på nytt');
+  expect(screen.getByRole('status')).not.toHaveTextContent('Alle slag er sendt.');
+});
+
 it('one row per team where the team shares a ball, and says when it stops', async () => {
   const shared: LinkCard = {
     ...card,

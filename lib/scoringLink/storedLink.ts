@@ -1,3 +1,4 @@
+import { rowOwner } from './cardRows';
 import type { LinkCard, LinkState, LinkStroke, SaveStrokesAnswer, StrokeEntry, StrokeOutcome } from './types';
 
 /**
@@ -22,6 +23,8 @@ export type StoredLink = {
   waiting: StrokeEntry[];
   /** Strokes the server refused because the card was delivered by then. */
   notSaved: number;
+  /** Holes whose waiting strokes were dropped: the round is played otherwise there now. */
+  redo?: number[];
   /** The hole the page showed last. */
   hole: number | null;
 };
@@ -33,13 +36,26 @@ export function cardOf(link: LinkState): LinkCard | null {
   return 'card' in link ? link.card : null;
 }
 
-/** The card as the server gave it. What waits on the phone stays. */
+/** Whose row has each player's strokes on a hole. */
+const ballsOn = (card: LinkCard, hole: number) =>
+  card.players.map(({ id }) => `${id}:${rowOwner(card, id, hole)}`).sort().join();
+
+/**
+ * The card as the server gave it. What waits on the phone stays, unless a new
+ * card has other balls on the hole: the number would be saved for someone else.
+ */
 export function withLink(stored: StoredLink | null, link: LinkState): StoredLink {
+  const card = cardOf(link);
+  const before = stored && cardOf(stored.link);
+  const stands = ({ hole }: StrokeEntry) =>
+    !card || card.id === stored?.cardId || (before !== null && ballsOn(before, hole) === ballsOn(card, hole));
+  const dropped = (stored?.waiting ?? []).filter((entry) => !stands(entry)).map((entry) => entry.hole);
   return {
     version: 1,
-    cardId: cardOf(link)?.id ?? stored?.cardId ?? null,
+    cardId: card?.id ?? stored?.cardId ?? null,
     link,
-    waiting: stored?.waiting ?? [],
+    waiting: (stored?.waiting ?? []).filter(stands),
+    redo: [...new Set([...(stored?.redo ?? []), ...dropped])].sort((a, b) => a - b),
     notSaved: stored?.notSaved ?? 0,
     hole: stored?.hole ?? null,
   };
@@ -71,6 +87,7 @@ export function withStroke(
       ...stored.waiting.filter((other) => !sameSlot(other, entry)),
       { ...entry, at: new Date(Math.max(nowMs, after)).toISOString() },
     ],
+    redo: stored.redo?.filter((hole) => hole !== entry.hole),
     notSaved: 0,
   };
 }
