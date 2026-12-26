@@ -164,6 +164,9 @@
   --medal-bronze: radial-gradient(circle at 50% 38%, #e8c3a4 0%, #b07c52 100%);
   --medal-ink: #1a2e1f;
   --score-under-ring: #1f6b3a;
+  /* The dark board under the minicup's result (#3199), the app's `boardSlab`.
+   * The same in both modes; at night the board gets a border instead. */
+  --board-slab: #14201a;
   /* The follow page (#2286), artboard values. The LIVE dot on the green head
    * and the number on the leader's gold disc sit on --surface-strong and
    * --accent in both modes, so they keep one value at night: the dot its pale
@@ -705,6 +708,7 @@
   --color-save-disabled-fg: var(--save-disabled-fg);
   --color-surface-strong: var(--surface-strong);
   --color-on-strong: var(--on-strong);
+  --color-board-slab: var(--board-slab);
   --color-accent-on-strong: var(--accent-on-strong);
   --color-tv-bg: var(--tv-bg);
   --color-tv-board: var(--tv-board);

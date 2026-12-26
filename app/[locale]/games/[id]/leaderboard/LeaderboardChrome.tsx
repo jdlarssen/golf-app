@@ -39,6 +39,13 @@ export interface LeaderboardShellProps {
    * at path-parsingen tilfeldigvis returnerer null.
    */
   live?: boolean;
+  /**
+   * #3199: the content lays out its own edges (a green top out to the sides), so
+   * `AppShell` gets no side or top padding.
+   */
+  flush?: boolean;
+  /** `false` when the view draws «Del resultat» itself, so there is one button. */
+  shareAtFoot?: boolean;
 }
 
 /**
@@ -107,6 +114,8 @@ export function LeaderboardShell({
   chromeless = false,
   footerSlot,
   live = true,
+  flush = false,
+  shareAtFoot = true,
 }: LeaderboardShellProps): JSX.Element {
   // Spill-koblede sidemontasjer — droppes helt når `live={false}` (demoen).
   // `LeaderboardRealtime` er den eneste som kan åpne et nettverkskall; de to
@@ -115,7 +124,7 @@ export function LeaderboardShell({
   const floatingCtas = live ? (
     <>
       {/* Self-gating: only renders on finished games (#942). */}
-      <ShareResultButton />
+      {shareAtFoot && <ShareResultButton />}
       {/* Renders only when the authed page mounts MyScorecardCtaProvider (#1289). */}
       <MyScorecardCta />
       {/* Renders only when the authed page mounts RevansjeCtaProvider (#1020). */}
@@ -135,8 +144,8 @@ export function LeaderboardShell({
     );
   }
   return (
-    <AppShell>
-      <div className={`relative isolate pb-12 ${DECOR_CLIP_INSET}`}>
+    <AppShell flush={flush}>
+      <div className={`relative isolate pb-12 ${flush ? DECOR_CLIP : DECOR_CLIP_INSET}`}>
         {live && <LeaderboardRealtime />}
         <LeaderboardBackdrop />
         <div className="relative">{children}</div>
