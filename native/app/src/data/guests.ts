@@ -26,7 +26,7 @@
 // Vakt-rekkefølgen (nett → adresse → token → kall) er `webApi.ts` sin. Ingen
 // bruker-tekst her: `guestCopy.ts` eier setningene.
 import { parseGuestProfile, type GuestTee } from '../../../../lib/games/guestProfile';
-import { callWebRoute, type WebApiFailure } from './webApi';
+import { callWebRoute, refusalCode, type WebApiFailure } from './webApi';
 
 /** En gjest arrangøren nettopp har laget. Feltene er `RosterCandidate` sine. */
 export interface CreatedGuest {
@@ -174,5 +174,5 @@ export async function addGuestRows(
   if (!call.ok) return call;
   if (call.status === 200) return { ok: true };
   if (call.status === 401) return { ok: false, reason: 'unauthorized' };
-  return { ok: false, reason: readRouteCode(call.body.error) ?? 'db_players' };
+  return { ok: false, reason: readRouteCode(refusalCode(call.body)) ?? 'db_players' };
 }
