@@ -9,7 +9,7 @@
 // Kortet er det klassiske scorekortet, UT og INN med PAR og SLAG og BRUTTO
 // under, som på godkjenningsskjermen. «Send tilbake» åpner det samme arket med
 // valgfri grunn. Markøren endrer aldri et slag; spilleren retter selv.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,13 +23,16 @@ import { fetchMarkerCard } from '../data/marker';
 import { approveScorecard, rejectScorecard } from '../data/playerActions';
 import { describeFailure } from '../lib/actionFeedback';
 import { APPROVE_TEXT } from '../lib/approveCopy';
+import { OFFLINE_NOTE } from '../lib/rosterCopy';
 import {
   MARKER_TEXT,
   markerCardHeading,
   markerCardSubtitle,
   organizerNote,
 } from '../lib/markerCopy';
+import { useLatestLoad } from '../lib/useLatestLoad';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
+import { useOnReturn } from '../lib/useOnReturn';
 import type { ScreenProps } from '../navigation';
 import { FONTS, fraunces, interLine, useTheme } from '../theme';
 
@@ -43,7 +46,16 @@ const STATE_TEXT: Record<Exclude<MarkerCardResponse['state'], 'pending'>, string
   closed: MARKER_TEXT.closed,
 };
 
-export function MarkerApprove({ route, navigation }: ScreenProps<'MarkerApprove'>) {
+/** Det markøren godkjenner: slagene og hvor kortet står. */
+const reviewKey = (card: MarkerCardResponse) => JSON.stringify([card.state, card.holes.map((h) => [h.number, h.strokes])]);
+
+/** Ett kort per spiller: et varsel om en annen i samme runde skal ikke vise det forrige kortet. */
+export function MarkerApprove(props: ScreenProps<'MarkerApprove'>) {
+  const { gameId, userId } = props.route.params;
+  return <MarkerCard key={`${gameId}-${userId}`} {...props} />;
+}
+
+function MarkerCard({ route, navigation }: ScreenProps<'MarkerApprove'>) {
   const { colors, ui } = useTheme();
   const insets = useSafeAreaInsets();
   const { leagueId, gameId, userId: playerUserId } = route.params;
@@ -60,40 +72,28 @@ export function MarkerApprove({ route, navigation }: ScreenProps<'MarkerApprove'
   // `busy` is drawn one render late; the ref stops a second tap before that.
   const answering = useRef(false);
 
-  /**
-   * Reads the card again. After an answer the save went through, so a failed
-   * read keeps the card and its «sendt» line instead of a load error.
-   */
-  const reload = useCallback(
-    async ({ keepCard = false }: { keepCard?: boolean } = {}) => {
-      const result = await fetchMarkerCard(leagueId, gameId, playerUserId);
-      setLoad((was) =>
-        result.ok
-          ? { status: 'ready', card: result.card }
-          : keepCard && was.status === 'ready'
-            ? was
-            : { status: 'failed' },
-      );
-    },
-    [leagueId, gameId, playerUserId],
-  );
+  const latest = useLatestLoad();
+  /** Reads the card. A failed read keeps the card that stands, instead of a load error. */
+  const reload = useCallback(async () => {
+    const token = latest.begin();
+    const result = await fetchMarkerCard(leagueId, gameId, playerUserId);
+    if (!latest.isCurrent(token)) return;
+    // Delivered again after «Send tilbake»: the line about the old answer is over.
+    if (result.ok && result.card.state === 'pending') setSent(null);
+    // Venter ikke kortet lenger, sier tilstanden det, og linja om å godkjenne igjen er over.
+    else if (result.ok) setError(null);
+    setLoad((was) =>
+      result.ok ? { status: 'ready', card: result.card } : was.status === 'ready' ? was : { status: 'failed' },
+    );
+  }, [latest, leagueId, gameId, playerUserId]);
+  // Not while an answer is sent: it reads the card itself afterwards.
+  useOnReturn(useCallback(() => (answering.current ? undefined : reload()), [reload]));
 
   /** «Prøv igjen»: the spinner shows while it asks again. */
   const retry = () => {
     setLoad({ status: 'loading' });
     void reload();
   };
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const result = await fetchMarkerCard(leagueId, gameId, playerUserId);
-      if (!cancelled) setLoad(result.ok ? { status: 'ready', card: result.card } : { status: 'failed' });
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [leagueId, gameId, playerUserId]);
 
   const card = load.status === 'ready' ? load.card : null;
   useLayoutEffect(() => {
@@ -113,6 +113,21 @@ export function MarkerApprove({ route, navigation }: ScreenProps<'MarkerApprove'
   const sendAnswer = async (decision: 'approve' | 'reject', reason?: string) => {
     setBusy(decision);
     setError(null);
+    if (decision === 'approve') {
+      // Spilleren kan ha rettet kortet mens det sto åpent her. Da vises det nye først.
+      latest.begin();
+      const now = await fetchMarkerCard(leagueId, gameId, playerUserId);
+      const changed = now.ok && card !== null && reviewKey(now.card) !== reviewKey(card);
+      if (now.ok && changed) {
+        setLoad({ status: 'ready', card: now.card });
+        if (now.card.state === 'pending') setError(MARKER_TEXT.changed);
+      }
+      if (!now.ok) setError(now.reason === 'offline' || now.reason === 'network' ? OFFLINE_NOTE : MARKER_TEXT.loadFailed);
+      if (!now.ok || changed) {
+        setBusy(null);
+        return;
+      }
+    }
     const result =
       decision === 'approve'
         ? await approveScorecard(gameId, playerUserId)
@@ -127,7 +142,7 @@ export function MarkerApprove({ route, navigation }: ScreenProps<'MarkerApprove'
     if (decision === 'reject') setReasonDraft('');
     // Hent kortet på nytt: det er serveren som sier hvor kortet står nå.
     try {
-      await reload({ keepCard: true });
+      await reload();
     } finally {
       setBusy(null);
     }
@@ -164,7 +179,8 @@ export function MarkerApprove({ route, navigation }: ScreenProps<'MarkerApprove'
     pointsFn: null,
   });
   const name = card.player.name ?? MARKER_TEXT.unknownPlayer;
-  const pending = card.state === 'pending';
+  // Er svaret sendt, venter ikke kortet lenger, også når det ikke kunne leses på nytt.
+  const pending = card.state === 'pending' && sent === null;
   const locked = busy != null;
 
   return (
@@ -226,8 +242,8 @@ export function MarkerApprove({ route, navigation }: ScreenProps<'MarkerApprove'
           </View>
         ) : (
           <Text style={[ui.body, styles.state]} testID={`marker-state-${card.state}`}>
-            {sent === 'rejected' && card.state === 'not_delivered'
-              ? MARKER_TEXT.rejected
+            {sent !== null && (card.state === 'pending' || (sent === 'rejected' && card.state === 'not_delivered'))
+              ? MARKER_TEXT[sent]
               : STATE_TEXT[card.state as Exclude<MarkerCardResponse['state'], 'pending'>]}
           </Text>
         )}

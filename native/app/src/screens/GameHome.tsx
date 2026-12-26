@@ -82,7 +82,7 @@ import { DelIcon, HakeIcon } from '../components/icons/Icons';
 import { SyncBanner } from '../components/sync/SyncBanner';
 import type { BundlePlayer } from '../data/gameBundle';
 import type { TeamNames } from '../../../../lib/games/teamNames';
-import { fetchOwnProfile, saveHandicap, type OwnProfile } from '../data/profile';
+import { fetchOwnProfile, readBeforeSave, saveHandicap, type OwnProfile } from '../data/profile';
 import { confirmParticipation } from '../data/rosterActions';
 import { displayName } from '../lib/display';
 import { MODERATION_TEXT } from '../lib/moderationCopy';
@@ -147,6 +147,8 @@ import { useSession } from '../session';
 import { FONTS, useTheme } from '../theme';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { useIsAdmin } from '../lib/useIsAdmin';
+import { useLatestLoad } from '../lib/useLatestLoad';
+import { useOnReturn } from '../lib/useOnReturn';
 
 export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   const { colors, ui } = useTheme();
@@ -171,8 +173,6 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   const rulesHeadingRef = useRef<ComponentRef<typeof Text>>(null);
   const rulesY = useRef<number | null>(null);
   const [profile, setProfile] = useState<OwnProfile | null>(null);
-  // #2297: øker etter en lagring, så profilen hentes på nytt.
-  const [profileVersion, setProfileVersion] = useState(0);
   // #2297: arket, «Ja, stemmer» som lagrer, og kvitteringen. Arket holder
   // profilen fra da det ble åpnet: etter lagringen er kortet borte, men arket
   // skal fortsatt gli ut. Ny `opening` monterer det på nytt, så det starter på
@@ -233,19 +233,18 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   // #2297: før runden trengs profilen også til handicapkortet.
   const needsProfile =
     myRow != null && (myRow.courseHandicap == null || bundle?.game.status === 'scheduled');
-  useEffect(() => {
+  const latestProfile = useLatestLoad();
+  const takeProfile = useCallback((fresh: OwnProfile) => {
+    setProfile(fresh);
+    setSheet((current) => (current.open ? { ...current, profile: fresh } : current));
+  }, []);
+  const loadProfile = useCallback(async () => {
     if (!needsProfile) return;
-    let live = true;
-    void fetchOwnProfile(userId).then(
-      (fresh) => {
-        if (live) setProfile(fresh);
-      },
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [needsProfile, userId, profileVersion]);
+    const token = latestProfile.begin();
+    const fresh = await fetchOwnProfile(userId).catch(() => null);
+    if (fresh && latestProfile.isCurrent(token)) takeProfile(fresh);
+  }, [needsProfile, userId, latestProfile, takeProfile]);
+  useOnReturn(loadProfile);
 
   // #2297: fokus etter arket. Lukket uten lagring står det på «Oppdater»,
   // etter lagring på kvitteringen. iOS flytter det når arket har glidd ut
@@ -486,11 +485,21 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     setConfirming(true);
     let result: Awaited<ReturnType<typeof saveHandicap>>;
     try {
-      result = await saveHandicap(hcpCard.profile, hcpCard.hcp);
+      // Ruta skriver hele raden, så den leses rett før.
+      latestProfile.begin();
+      const read = await readBeforeSave(userId);
+      if (read.ok && read.profile.hcpIndex !== hcpCard.hcp) {
+        // Endret et annet sted. Vis tallet, og la spilleren svare på det.
+        setProfile(read.profile);
+        return;
+      }
+      result = read.ok ? await saveHandicap(read.profile, hcpCard.hcp) : read;
+    } catch {
+      result = { ok: false, reason: 'network' };
     } finally {
       confirmingHcp.current = false;
+      setConfirming(false);
     }
-    setConfirming(false);
     if (!result.ok) {
       Alert.alert(describeHandicapSaveFailure(result.reason));
       return;
@@ -498,7 +507,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     // Ruta har stemplet tidspunktet. Kortet går bort med én gang, og profilen
     // hentes på nytt bak det.
     setProfile({ ...hcpCard.profile, handicapUpdatedAt: new Date().toISOString() });
-    setProfileVersion((version) => version + 1);
+    void loadProfile();
   };
 
   const sheetProfile = sheet.profile;
@@ -507,10 +516,27 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     setSheet((current) => ({ ...current, open: false }));
   };
 
+  /** Arket endrer bare tallet. Resten av raden sendes slik den står nå. */
+  const saveSheet = async (signed: number) => {
+    try {
+      latestProfile.begin();
+      const read = await readBeforeSave(userId);
+      if (!read.ok) return read;
+      // Urørt her og endret et annet sted: vis tallet, som «Ja, stemmer».
+      if (signed === sheetProfile?.hcpIndex && signed !== read.profile.hcpIndex) {
+        takeProfile(read.profile);
+        return null;
+      }
+      return await saveHandicap(read.profile, signed);
+    } catch {
+      return { ok: false as const, reason: 'network' as const };
+    }
+  };
+
   const onHandicapSaved = (signed: number) => {
     if (profile) setProfile({ ...profile, hcpIndex: signed, handicapUpdatedAt: new Date().toISOString() });
     setReceipt(true);
-    setProfileVersion((version) => version + 1);
+    void loadProfile();
     closeSheet('receipt');
   };
 
@@ -608,7 +634,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
           open={sheet.open}
           stored={sheetProfile.hcpIndex}
           updatedAt={sheetProfile.handicapUpdatedAt}
-          onSave={(signed) => saveHandicap(sheetProfile, signed)}
+          onSave={saveSheet}
           onSaved={onHandicapSaved}
           onCancel={() => closeSheet('update')}
           onDismissed={moveFocusAfterSheet}
