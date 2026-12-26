@@ -47,6 +47,7 @@ export const INBOX_TEXT = {
   forbidden: 'Du har ikke tilgang til å svare på denne påmeldingen.',
   gameLocked: 'Spillet er startet eller avsluttet. Påmeldinger kan ikke endres lenger.',
   noTeamSlot: 'Spillet har ingen ledige lag igjen.',
+  cupRosterLocked: 'Runden hører til en cup, og spillerne settes der. Du kan bare avslå forespørselen.',
   // #3104: a course proposal the admin cannot take in as it stands.
   courseForbidden: 'Bare admin kan svare på forslag til baner.',
   courseChanged: 'Banen er endret etter at forslaget kom. Avvis det, så kan spilleren sende et nytt.',

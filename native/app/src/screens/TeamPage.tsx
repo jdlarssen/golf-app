@@ -273,7 +273,9 @@ function TeamView({
       : team.kind === 'member'
         ? TEAM_PAGE_TEXT.memberNote
         : team.game.signupsClosed
-          ? ROUND_INVITE_TEXT.closed
+          ? team.game.inCup
+            ? ROUND_INVITE_TEXT.closedCup
+            : ROUND_INVITE_TEXT.closed
           : TEAM_PAGE_TEXT.captainNote;
 
   return (

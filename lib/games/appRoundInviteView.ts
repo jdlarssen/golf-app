@@ -48,7 +48,8 @@ export type AppRoundInviteView = {
   hasTeamPage?: boolean;
   /**
    * #2482: at `closed`, why and since when: by hand, or the organiser's
-   * deadline. Optional: an older server sends none, and an older build ignores
+   * deadline. At `pending` too (#3174), `null` while the signup is open: in a
+   * cup the request can never be approved. Optional: an older server sends none, and an older build ignores
    * it (the app's text for this is the next build's).
    */
   closure?: SignupClosure | null;
@@ -263,6 +264,6 @@ export function buildAppRoundInviteView(
     signupPath: `/signup/${game.short_id}`,
     teamSignup: team.teamSignup,
     hasTeamPage: team.hasTeamPage,
-    ...(offer === 'closed' ? { closure: signupClosure(game) } : {}),
+    ...(offer === 'closed' || offer === 'pending' ? { closure: signupClosure(game) } : {}),
   };
 }
