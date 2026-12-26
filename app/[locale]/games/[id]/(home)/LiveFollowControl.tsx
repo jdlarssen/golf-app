@@ -45,6 +45,12 @@ export function LiveFollowControl({
 }) {
   const t = useTranslations('spectate');
   const [token, setToken] = useState<string | null>(initialToken);
+  // Live follow can be switched on another page or phone.
+  const [followedToken, setFollowedToken] = useState(initialToken);
+  if (followedToken !== initialToken) {
+    setFollowedToken(initialToken);
+    setToken(initialToken);
+  }
   const [isPending, startTransition] = useTransition();
   const [copied, setCopied] = useState(false);
   const [embedCopied, setEmbedCopied] = useState(false);
