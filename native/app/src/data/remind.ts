@@ -130,7 +130,7 @@ function readUnremindable(body: Record<string, unknown>): UnremindableCounts | n
 /** Hulltallene, eller `undefined` når ett av dem er uleselig: skjermen viser aldri et gjettet tall. */
 function readHoles(value: unknown): HoleCounts | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
-  const { total, byUser } = value as { total?: unknown; byUser?: unknown };
+  const { total, byUser, shortCards } = value as { total?: unknown; byUser?: unknown; shortCards?: unknown };
   const count = readCount(total);
   if (count === undefined || typeof byUser !== 'object' || byUser === null) return undefined;
   const read: Record<string, number> = {};
@@ -139,7 +139,8 @@ function readHoles(value: unknown): HoleCounts | undefined {
     if (filled === undefined) return undefined;
     read[userId] = filled;
   }
-  return { total: count, byUser: read };
+  const short = Array.isArray(shortCards) && shortCards.every((id): id is string => typeof id === 'string');
+  return { total: count, byUser: read, ...(short ? { shortCards } : {}) };
 }
 
 /** Tidsstempelet som streng, eller `null` for både `null` og alt uleselig. */

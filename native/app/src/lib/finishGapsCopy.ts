@@ -20,24 +20,36 @@ export function withHoles(text: string, holes: HoleCounts | null, userId: string
 export function leagueFinishLines(
   players: readonly BundlePlayer[],
   game: { leagueRoundId: string | null; requirePeerApproval: boolean },
+  /** De som har levert et kort som mangler hull, fra purrerutas svar. */
+  shortIds: readonly string[] = [],
 ): string | null {
   if (game.leagueRoundId === null) return null;
   // Bare en simulatorliga krever at markøren godkjenner (#2661).
-  const { notDelivered, tooFew } = leagueFinishGap(
+  const { notDelivered, shortCards, tooFew } = leagueFinishGap(
     players.map((p) => ({
+      user_id: p.userId,
       name: displayName(p),
       submitted_at: p.submittedAt,
       approved_at: p.approvedAt,
       withdrawn_at: p.withdrawnAt,
     })),
     game.requirePeerApproval,
+    shortIds,
   );
   const missing = formatNameList(notDelivered.map((p) => p.name));
+  const short = formatNameList(shortCards.map((p) => p.name));
   const alone = formatNameList(tooFew.map((p) => p.name));
   const lines: string[] = [];
   if (missing) {
     const whom = notDelivered.length === 1 ? missing : 'dem';
     lines.push(`${missing} har ikke levert, så runden teller ikke for ${whom} i ligaen.`);
+  }
+  if (short) {
+    lines.push(
+      shortCards.length === 1
+        ? `Kortet til ${short} mangler hull, så runden teller ikke for ${short} i ligaen. Skal den telle, må du åpne kortet igjen før du avslutter.`
+        : `Kortene til ${short} mangler hull, så runden teller ikke for dem i ligaen. Skal den telle, må du åpne kortene igjen før du avslutter.`,
+    );
   }
   if (alone) {
     lines.push(

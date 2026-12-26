@@ -93,7 +93,8 @@ export type ReminderPreview =
       unremindable: UnremindableCounts;
       lastRemindedAt: string | null;
       /**
-       * Holes entered by each active player without a card, for the finish pages.
+       * Holes entered by each active player without a card, and who has delivered
+       * a card that lacks holes, for the finish pages.
        * Left out for a cup match that reads another round's strokes: it has no
        * rows of its own, and counting them would say «0 av 18».
        */
@@ -239,6 +240,10 @@ async function loadReminderContext(
                 .filter((p) => p.submitted_at == null && p.withdrawn_at == null)
                 .map((p) => [p.user_id, filledByUser.get(p.user_id) ?? 0]),
             ),
+            shortCards: players
+              .filter((p) => p.submitted_at != null && p.withdrawn_at == null)
+              .filter((p) => (filledByUser.get(p.user_id) ?? 0) < expectedHoles)
+              .map((p) => p.user_id),
           },
   };
 }

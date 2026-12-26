@@ -13,12 +13,13 @@ const flight = vi.mocked(readLeagueFlight);
 type Preview = Awaited<ReturnType<typeof previewReminder>>;
 type Flight = Awaited<ReturnType<typeof readLeagueFlight>>;
 
-const holes = (total: number, byUser: Record<string, number>) =>
-  preview.mockResolvedValue({ ok: true, holes: { total, byUser } } as Preview);
+const holes = (total: number, byUser: Record<string, number>, shortCards: string[] = []) =>
+  preview.mockResolvedValue({ ok: true, holes: { total, byUser, shortCards } } as Preview);
 const league = (isSimulator: boolean) => flight.mockResolvedValue({ isSimulator } as Flight);
 
 const AT = '2026-12-26T12:00:00Z';
 const row = (name: string, submitted_at: string | null) => ({
+  user_id: name,
   name,
   submitted_at,
   approved_at: null,
@@ -27,6 +28,7 @@ const row = (name: string, submitted_at: string | null) => ({
 
 beforeEach(() => {
   preview.mockReset();
+  holes(18, {});
   flight.mockReset();
 });
 
@@ -124,6 +126,38 @@ describe('a league flight', () => {
     expect(container).toHaveTextContent(
       'Runden teller ikke for Jon i ligaen. En ligarunde må ha minst to leverte kort.',
     );
+  });
+
+  it('a delivered card that lacks holes is named, also when everyone has delivered', async () => {
+    league(false);
+    holes(18, {}, ['Kari']);
+    const one = await note([row('Ola', AT), row('Kari', AT)]);
+    expect(one.container).toHaveTextContent(
+      'Kortet til Kari mangler hull, så runden teller ikke for Kari i ligaen. ' +
+        'Skal den telle, må du åpne kortet igjen før du avslutter.',
+    );
+    expect(one.container).not.toHaveTextContent('Ola');
+    one.unmount();
+    holes(18, {}, ['Kari', 'Jon']);
+    const two = await note([row('Ola', AT), row('Kari', AT), row('Jon', AT)]);
+    expect(two.container).toHaveTextContent(
+      'Kortene til Kari og Jon mangler hull, så runden teller ikke for dem i ligaen. ' +
+        'Skal den telle, må du åpne kortene igjen før du avslutter.',
+    );
+  });
+
+  it('names nobody for lacking holes when the read failed', async () => {
+    league(false);
+    preview.mockRejectedValue(new Error('read failed'));
+    const { container } = await note([row('Ola', AT), row('Kari', AT)]);
+    expect(container).toHaveTextContent(/^teller fortsatt$/);
+  });
+
+  it('does not ask for the league when there is nothing to say', async () => {
+    flight.mockRejectedValue(new Error('read failed'));
+    const { container } = await note([row('Ola', AT), row('Kari', AT)]);
+    expect(container).toHaveTextContent(/^teller fortsatt$/);
+    expect(flight).not.toHaveBeenCalled();
   });
 
   it('keeps the usual text outside a league, and when every card counts', async () => {

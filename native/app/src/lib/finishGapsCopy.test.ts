@@ -61,6 +61,19 @@ describe('leagueFinishLines', () => {
     );
   });
 
+  it('a delivered card that lacks holes', () => {
+    const kari = player('Kari', { submittedAt: AT });
+    expect(leagueFinishLines([jon, kari], LEAGUE, ['kari'])).toBe(
+      'Kortet til Kari mangler hull, så runden teller ikke for Kari i ligaen. ' +
+        'Skal den telle, må du åpne kortet igjen før du avslutter.',
+    );
+    expect(leagueFinishLines([player('Ola', { submittedAt: AT }), kari, jon], LEAGUE, ['kari', 'jon'])).toBe(
+      'Kortene til Kari og Jon mangler hull, så runden teller ikke for dem i ligaen. ' +
+        'Skal den telle, må du åpne kortene igjen før du avslutter.',
+    );
+    expect(leagueFinishLines([jon, kari], { ...LEAGUE, leagueRoundId: null }, ['kari'])).toBeNull();
+  });
+
   it('says nothing outside a league, or when every card counts', () => {
     expect(leagueFinishLines([jon, even], { ...LEAGUE, leagueRoundId: null })).toBeNull();
     expect(leagueFinishLines([jon, player('Kari', { submittedAt: AT })], LEAGUE)).toBeNull();
@@ -70,6 +83,8 @@ describe('leagueFinishLines', () => {
     expect(web).toMatchObject({
       leagueMissing:
         '{count, plural, one {{names} har ikke levert, så runden teller ikke for {names} i ligaen.} other {{names} har ikke levert, så runden teller ikke for dem i ligaen.}}',
+      leagueShort:
+        '{count, plural, one {Kortet til {names} mangler hull, så runden teller ikke for {names} i ligaen. Skal den telle, må du åpne kortet igjen før du avslutter.} other {Kortene til {names} mangler hull, så runden teller ikke for dem i ligaen. Skal den telle, må du åpne kortene igjen før du avslutter.}}',
       leagueTooFewToo:
         'Den teller heller ikke for {names}, for en ligarunde må ha minst to leverte kort.',
       leagueTooFew:

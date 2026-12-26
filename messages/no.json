@@ -2951,6 +2951,7 @@
       "holesFilled": "{filled} av {total} hull ført",
       "holesLeft": "Slagene kan ligge på en telefon uten nett. Be den som førte, åpne Tørny med nett først.",
       "leagueMissing": "{count, plural, one {{names} har ikke levert, så runden teller ikke for {names} i ligaen.} other {{names} har ikke levert, så runden teller ikke for dem i ligaen.}}",
+      "leagueShort": "{count, plural, one {Kortet til {names} mangler hull, så runden teller ikke for {names} i ligaen. Skal den telle, må du åpne kortet igjen før du avslutter.} other {Kortene til {names} mangler hull, så runden teller ikke for dem i ligaen. Skal den telle, må du åpne kortene igjen før du avslutter.}}",
       "leagueTooFewToo": "Den teller heller ikke for {names}, for en ligarunde må ha minst to leverte kort.",
       "leagueTooFew": "Runden teller ikke for {names} i ligaen. En ligarunde må ha minst to leverte kort.",
       "leagueTick": "Spillere med hake markeres som Trukket.",

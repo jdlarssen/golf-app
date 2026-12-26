@@ -89,6 +89,17 @@ describe('purring', () => {
       }
     });
 
+    it('leser hvem som har levert et kort som mangler hull, og tier når det er uleselig', async () => {
+      const holes = { total: 18, byUser: {}, shortCards: ['kari'] };
+      respondWith(200, { targets: 0, holes });
+      expect(await remind().fetchReminderPreview(GAME_ID)).toMatchObject({ holes });
+      for (const bad of [undefined, 'kari', [1]]) {
+        respondWith(200, { targets: 0, holes: { ...holes, shortCards: bad } });
+        const answer = await remind().fetchReminderPreview(GAME_ID);
+        expect(answer.ok && answer.holes).toEqual({ total: 18, byUser: {} });
+      }
+    });
+
     it('spør med GET og Bearer-token, uten kropp og uten query', async () => {
       respondWith(200, { targets: 0, lastRemindedAt: null });
 

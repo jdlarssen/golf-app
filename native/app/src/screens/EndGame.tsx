@@ -169,7 +169,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; at: NoticeAt } | null>(null);
   const [confirming, setConfirming] = useState(false);
-  // Førte hull per spiller uten kort, fra purrerutas svar. Null = vi vet det ikke.
+  // Førte hull, og leverte kort som mangler hull, fra purrerutas svar. Null = vi vet det ikke.
   const [holes, setHoles] = useState<HoleCounts | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [sheetSlot, setSheetSlot] = useState<FinishSlot | null>(null);
@@ -559,7 +559,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   const minTeeShots = teeShotMinimum(bundle.game);
   const anyWithdrawable = plan.missing.some((entry) => entry.withdrawable);
   // I en ligarunde teller bare leverte kort, så «Slagene teller fortsatt» gjelder ikke der.
-  const leagueLines = leagueFinishLines(bundle.players, game);
+  const leagueLines = leagueFinishLines(bundle.players, game, holes?.shortCards);
   const ownMissing = plan.missing.some((entry) => entry.player.userId === userId);
   const ownUnapproved = plan.unapproved.some((player) => player.userId === userId);
 
@@ -650,6 +650,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
             <Text style={[styles.strongBody, { color: colors.onStrong }]}>
               {END_GAME_TEXT.allReady}
             </Text>
+            {game.leagueRoundId !== null ? <CardHoles gameId={gameId} onHoles={setHoles} /> : null}
             {leagueLines ? (
               <Text style={[styles.strongBody, { color: colors.onStrong }]} testID="end-game-league-note">
                 {leagueLines}
@@ -1254,6 +1255,44 @@ function ConfirmStep({
   );
 }
 
+/** Spør purreruta. Svaret går til `onAnswer`, og `ask` spør en gang til. */
+function useReminderPreview(gameId: string, onAnswer: (result: ReminderPreview) => void): () => Promise<void> {
+  // Bare det siste svaret gjelder: en henting kan starte mens en annen er ute.
+  const asked = useRef(0);
+
+  // `.catch` fanger det datalaget ikke forutså: en skjerm som bare ble stående
+  // tom ville vært den stille feilen guardrailen finnes for.
+  const ask = useCallback(async () => {
+    const mine = ++asked.current;
+    const result = await fetchReminderPreview(gameId).catch(
+      (): ReminderPreview => ({ ok: false, reason: 'remind_failed' }),
+    );
+    if (mine === asked.current) onAnswer(result);
+  }, [onAnswer, gameId]);
+
+  // Ved hvert fokus, og når appen eller nettet kommer tilbake: arrangøren ber
+  // noen åpne Tørny, og da skal tallet følge med. Ved blur forkastes svaret.
+  useFocusEffect(
+    useCallback(() => {
+      void ask();
+      return () => {
+        asked.current += 1;
+      };
+    }, [ask]),
+  );
+  useOnResume(ask);
+  return ask;
+}
+
+/** Hulltallene når alle har levert, og purrefeltet ikke står. Feiler lesingen, står ingenting. */
+function CardHoles({ gameId, onHoles }: { gameId: string; onHoles: (holes: HoleCounts | null) => void }) {
+  useReminderPreview(
+    gameId,
+    useCallback((result) => onHoles(result.ok ? (result.holes ?? null) : null), [onHoles]),
+  );
+  return null;
+}
+
 /**
  * Purreknappen og alt som hører til den (#1889).
  *
@@ -1290,9 +1329,6 @@ function ReminderPanel({
   const [sendProblem, setSendProblem] = useState<string | null>(null);
   const problem = sendProblem ?? askProblem;
 
-  // Bare det siste svaret gjelder: en henting kan starte mens en annen er ute.
-  const asked = useRef(0);
-
   /**
    * Ta imot et GET-svar.
    *
@@ -1319,27 +1355,7 @@ function ReminderPanel({
     setAskProblem(describeReminderPreviewFailure(result.reason));
   }, [onHoles]);
 
-  // `.catch` fanger det datalaget ikke forutså: en skjerm som bare ble stående
-  // tom ville vært den stille feilen guardrailen finnes for.
-  const ask = useCallback(async () => {
-    const mine = ++asked.current;
-    const result = await fetchReminderPreview(gameId).catch(
-      (): ReminderPreview => ({ ok: false, reason: 'remind_failed' }),
-    );
-    if (mine === asked.current) applyPreview(result);
-  }, [applyPreview, gameId]);
-
-  // Ved hvert fokus, og når appen eller nettet kommer tilbake: arrangøren ber
-  // noen åpne Tørny, og da skal tallet følge med. Ved blur forkastes svaret.
-  useFocusEffect(
-    useCallback(() => {
-      void ask();
-      return () => {
-        asked.current += 1;
-      };
-    }, [ask]),
-  );
-  useOnResume(ask);
+  const ask = useReminderPreview(gameId, applyPreview);
 
   /**
    * Purr, og hent antallet på nytt etterpå.

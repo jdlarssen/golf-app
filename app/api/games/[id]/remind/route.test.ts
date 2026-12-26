@@ -274,7 +274,7 @@ describe('GET — hva purringen ville truffet', () => {
       unfinished: 1,
       guests: 0,
       splitDay: 0,
-      holes: { total: 18, byUser: { ferdig: 18, 'midt-i': 11 } },
+      holes: { total: 18, byUser: { ferdig: 18, 'midt-i': 11 }, shortCards: [] },
     });
     // Ren forhåndsvisning: ingenting sendes, ingenting skrives.
     expect(reminderMock).not.toHaveBeenCalled();

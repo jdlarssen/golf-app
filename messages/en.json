@@ -2951,6 +2951,7 @@
       "holesFilled": "{filled} of {total} holes entered",
       "holesLeft": "The strokes may be on a phone that's offline. Ask whoever entered them to open Tørny while online first.",
       "leagueMissing": "{count, plural, one {{names} hasn't submitted a card, so the round won't count for {names} in the league.} other {{names} haven't submitted a card, so the round won't count for them in the league.}}",
+      "leagueShort": "{count, plural, one {{names}'s card is missing holes, so the round won't count for {names} in the league. If it should count, reopen the card before you finish.} other {The cards of {names} are missing holes, so the round won't count for them in the league. If it should count, reopen the cards before you finish.}}",
       "leagueTooFewToo": "It won't count for {names} either, because a league round needs at least two submitted cards.",
       "leagueTooFew": "The round won't count for {names} in the league. A league round needs at least two submitted cards.",
       "leagueTick": "Players you tick are marked as Withdrawn.",
