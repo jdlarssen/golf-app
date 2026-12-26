@@ -74,6 +74,7 @@ function gameRow(overrides: Record<string, unknown> = {}) {
       game_mode: 'stableford',
       require_peer_approval: false,
       tournament_id: null,
+      source_game_id: null,
       ...overrides,
     },
     error: null,
@@ -201,6 +202,15 @@ describe('finishRound', () => {
         reason: 'cup-game',
       });
       // Ett oppslag, null skriv: porten står før alt annet.
+      expect(tablesTouched()).toEqual(['games']);
+    });
+
+    // #3174: cupen kan være slettet, men matchen leser fortsatt runden.
+    it.each(['active', 'finished'])('avviser en match som leser en runde (%s), uten å skrive', async (status) => {
+      const { queryStub, routeFrom } = mocks();
+      routeFrom({ games: [queryStub(gameRow({ status, source_game_id: 'round-1' }))] });
+
+      expect(await endGame().finishRound(GAME)).toEqual({ ok: false, reason: 'match-on-round' });
       expect(tablesTouched()).toEqual(['games']);
     });
 
