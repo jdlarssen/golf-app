@@ -95,6 +95,12 @@ Eierbeslutning 2026-07-07 (#1104): behold alle tre nivåer — de fanger ulike t
   **Env-vakt (#2226):** de autentiserte specene hopper over seg selv (`test.skip(!envReady, …)`) når én av `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `E2E_ADMIN_EMAIL` eller `E2E_PLAYER_EMAIL` mangler. Uten vakt ga det exit 0 med alle kjerneflytene hoppet over, og den påkrevde `e2e`-sjekken ble grønn. Nå nekter `e2e/global-setup.ts` hele kjøringen før første spec (regelen bor i `e2e/_helpers/envGate.ts`), i CI og lokalt. Utbedringen står i meldingen: `set -a && source .env.staging.local && set +a`. En utvikler som bevisst vil kjøre bare de offentlige specene lokalt, setter `E2E_ALLOW_ENV_SKIP=1`. Den virker ikke i CI. En agent setter den **aldri** i en kjøring som brukes som bevis (gate, staging-verify, nattkjøreren Steg 4), og en kjøring med den er aldri staging-bevis.
   **Målvakt (gjennomgangen 20.11):** før env-vakta sjekker `e2e/global-setup.ts` hvilken database kjøringen står mot. Bare staging (`snwmueecmfqqdurxedxv`) eller en lokal database slipper gjennom; prod og enhver ukjent vert stopper kjøringen før første spec, også med `E2E_ALLOW_ENV_SKIP=1`. `adminClient()` i `e2e/_helpers/games.ts` gjør samme sjekk før den lager en klient, så skjermbilde-skriptet er dekket. Regelen bor i `lib/supabaseTarget.ts`.
 
+### Nettlesermiljø: `.test.tsx` har det, `.test.ts` har det ikke
+
+En `.test.ts` kjører i Node. Bruker den nettleserkode (`window`, `document`, `navigator`, `localStorage`, `sessionStorage`, `matchMedia`), også gjennom en modul den importerer, blir `tests/vitestEnvironment.test.ts` rød og skriver hvilken fil det gjelder. Legg den fila på `JSDOM_LOGIC_TESTS` i `vitest.config.ts`. Ikke bruk `@vitest-environment jsdom` i testfila; vakten leser bare lista.
+
+Grunnen: kode som starter med `typeof window === 'undefined'`, hopper ut i Node. Da er testen grønn uten å ha prøvd noe.
+
 ---
 
 ## Beslutningstre — når en endring kommer

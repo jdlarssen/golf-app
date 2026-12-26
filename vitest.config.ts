@@ -24,6 +24,7 @@ const JSDOM_LOGIC_TESTS = [
   'app/[locale]/admin/games/[id]/status/page.test.ts',
   'app/[locale]/admin/games/new/useGameFormState.test.ts',
   'app/[locale]/admin/games/new/wizardStatePersistence.test.ts',
+  'app/[locale]/admin/liga/[id]/sporreskjema/actions.test.ts',
   'app/[locale]/cup/[id]/badLink.test.ts',
   'app/[locale]/games/[id]/flytt/page.test.ts',
   'app/[locale]/games/[id]/holes/[holeNumber]/holeLiveQueries.test.ts',
