@@ -359,6 +359,7 @@ async function HomeBody() {
           : null,
       pairEligible: g.withdrawn_at == null,
       leftRoundId: leftRoundOf(g.mode_config),
+      status: g.status,
       data: g,
     })),
   );

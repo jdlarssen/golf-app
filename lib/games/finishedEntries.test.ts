@@ -71,6 +71,21 @@ describe('toFinishedEntries', () => {
     expect(entries).toEqual([]);
   });
 
+  // #3174: the withdrawal decided the first half too, so no sibling ever finishes.
+  it('shows a finished match that started without its round, alone or in the cup day', () => {
+    const singles = game({
+      id: 's',
+      hole_from: 10,
+      hole_to: 18,
+      tournament_id: 't1',
+      tournament: CUP,
+      mode_config: { kind: 'singles_matchplay', team_size: 1, teams_count: 2, left_round_id: 'best' } as FinishedGame['mode_config'],
+    });
+    const front = game({ id: 'f', hole_from: 1, hole_to: 9, tournament_id: 't1', tournament: CUP });
+    expect(toFinishedEntries([singles])).toEqual([expect.objectContaining({ kind: 'game', game: singles })]);
+    expect(toFinishedEntries([singles, front]).map((e) => e.kind)).toEqual(['cupDay']);
+  });
+
   it('a full-segment cup match (not split) stays a plain game entry', () => {
     const entries = toFinishedEntries([
       game({ id: 'm', hole_from: 1, hole_to: 18, tournament_id: 't1', tournament: CUP }),
