@@ -135,6 +135,7 @@ import { inboxPerson } from '../../../../lib/notifications/inboxPerson';
 import { summarizeFlightMates } from '../../../../lib/games/eveningBeforeRules';
 import { backTo, openOrReturn } from '../lib/backTo';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
+import { useOnResume } from '../lib/useOnResume';
 import { FILTER_FIELDS, firstBlockedWordLine } from '../lib/moderationCopy';
 import {
   createFailureBelongsOnWeb,
@@ -462,7 +463,14 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   useEffect(() => {
     if (createdCourseId) navigation.setParams({ createdCourseId: undefined });
   }, [createdCourseId, navigation]);
-  const candidates = useRemote(fetchRosterCandidates);
+  // En som sto i lista, blir stående når den hentes på nytt: hen kan være valgt.
+  const seenPlayers = useRef(new Map<string, RosterCandidate>());
+  const candidates = useRemote(
+    useCallback(async () => {
+      for (const c of await fetchRosterCandidates()) seenPlayers.current.set(c.id, c);
+      return [...seenPlayers.current.values()];
+    }, []),
+  );
   // #3097 PR 5: «sist spilt først» på spillersteget, fra vennelista. Best-effort:
   // feiler den, står kortene etter navn (`orderPickerPlayers`).
   const friends = useRemote(fetchFriends);
@@ -511,11 +519,16 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // Tilbake fra «Rediger profil» (#2441): `EditProfile` går tilbake med
   // `goBack()`, så veiviseren står montert og henter ikke av seg selv. Uten ny
   // henting ville merknaden om din profil stått igjen etter at du fylte den ut.
-  // `addListener` gir avmeldingen tilbake.
-  useEffect(
-    () => navigation.addListener('focus', profile.reload),
-    [navigation, profile.reload],
-  );
+  // `addListener` gir avmeldingen tilbake. Spillerlista følger med: en ny venn
+  // godtas i Venner, som åpnes oppå veiviseren.
+  const { reload: reloadProfile } = profile;
+  const { reload: reloadCandidates } = candidates;
+  const reloadPeople = useCallback(() => {
+    reloadProfile();
+    reloadCandidates();
+  }, [reloadCandidates, reloadProfile]);
+  useEffect(() => navigation.addListener('focus', reloadPeople), [navigation, reloadPeople]);
+  useOnResume(reloadPeople);
 
   // Din egen profil er ikke fullført (#2441). Leses fra din egen rad:
   // `roster_candidates` gir aldri kalleren tilbake. Mens profilen hentes, eller
@@ -1357,7 +1370,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       {step === 'players' && gameMode && !showTeamsScreen ? (
         <PlayersStep
           candidates={rosterSource}
-          failed={intent === 'klubb' ? false : candidates.failed}
+          failed={intent !== 'klubb' && candidates.failed && candidates.data === null}
           meId={userId}
           selfPending={selfPending}
           mode={gameMode}
