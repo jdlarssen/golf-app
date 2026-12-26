@@ -130,6 +130,8 @@ pg:23505
 # anon har fulle tabell-grants (RLS er porten); revoke ville gitt "permission
 # denied for function" på anon-spørringer FØR RLS rekker å nekte.
 # email_is_invited er pre-login shouldCreateUser-gaten (anon MÅ beholde).
+# can_score_for: ingen {public}-policy bruker den etter 0286. Grant-en står til
+# noen fjerner den i en egen migrasjon.
 anon_security_definer_function_executable_public_email_is_invited_check_email text
 anon_security_definer_function_executable_public_is_admin_
 anon_security_definer_function_executable_public_is_in_game_p_game_id uuid

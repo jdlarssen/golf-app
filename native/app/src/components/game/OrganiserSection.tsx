@@ -176,8 +176,7 @@ export function OrganiserSection({
   const [busy, setBusy] = useState(false);
   // K11-2a (#3042): et trekk låser kort. Et slag i telefonens kø for et slikt kort
   // avvises etterpå og er tapt, så knappene venter til det er sendt. «Trekk meg»
-  // venter på hele runden: trekket tar fra telefonen retten til å føre for
-  // makkerne. «Trekk» på en annen spiller venter bare på den spillerens slag.
+  // venter på hele runden (`isBlockingLock`). «Trekk» på en annen spiller venter bare på den spillerens slag.
   // En avledet cup-kamp lagrer slagene under vertsspillet (`scoresGameId`).
   const { counts: queueCountsFor, confirmClear } = useQueueGate([
     ...new Set([bundle.game.id, scoresGameId(bundle.game)]),

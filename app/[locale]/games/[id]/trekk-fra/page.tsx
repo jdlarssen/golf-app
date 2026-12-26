@@ -201,8 +201,9 @@ export default async function TrekkFraPage({
         ) : (
           <form action={submitWithdraw} data-testid="withdraw-form">
             <input type="hidden" name="gameId" value={game.id} />
-            {/* K11-2b (#3042): withdrawing takes this device's right to write
-                for the flight, so every stroke queued for the game must be out. */}
+            {/* K11-2b (#3042): withdrawing locks my card and refuses my tee shot
+                choices. Everything queued for the game must be out first
+                (`isBlockingLock`). */}
             <QueueGatedSubmitButton
               gameIds={lockScopeGameIds(game)}
               className="w-full"

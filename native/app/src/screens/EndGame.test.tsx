@@ -1112,7 +1112,7 @@ describe('EndGame: køsperren (K11-2a)', () => {
     expect(withdrawSelf).not.toHaveBeenCalled();
   });
 
-  it('«Trekk meg» venter også på et slag tastet for makkeren: trekket tar retten til å føre for andre', async () => {
+  it('«Trekk meg» venter også på et slag tastet for makkeren: hele rundens kø skal være sendt', async () => {
     autoConfirmApprove();
     setBundle([player({ userId: mockMe }), player({ userId: MATE })]);
     mockQueueState.strokes = [queuedStroke(`${GAME_ID}:${MATE}:4`)];

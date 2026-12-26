@@ -74,7 +74,7 @@ export function CupWithdraw({ route, navigation }: ScreenProps<'CupWithdraw'>) {
   // K11-2a (#3042): trekket låser kortene i kampene på lista. Et slag i
   // telefonens kø for dem avvises etterpå og er tapt, så knappen venter til det
   // er sendt. Spilleren som trekker seg selv, venter på hvert slag telefonen har
-  // i kampene: trekket tar retten til å føre for makkerne. Arrangøren venter bare
+  // i kampene (`isBlockingLock`). Arrangøren venter bare
   // på spillerens egne. Angringen låser ingenting. Kampene på lista er ikke
   // startet (`isNotStartedCupMatch`), og RLS nekter slag i et spill som ikke er
   // aktivt. En avledet kamp kan derfor stå med sin egen id her, ikke vertens.

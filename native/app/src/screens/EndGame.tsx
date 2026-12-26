@@ -187,8 +187,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
 
   // K11-2a (#3042): avslutningen og «Trekk meg» låser kort. Et slag som står i
   // telefonens kø for runden, avvises etterpå og er tapt, så begge venter til det
-  // er sendt. «Trekk meg» venter på hele runden: trekket tar fra telefonen retten
-  // til å føre for makkerne. En avledet cup-kamp lagrer slagene under vertsspillet
+  // er sendt. «Trekk meg» venter på hele runden (`isBlockingLock`). En avledet cup-kamp lagrer slagene under vertsspillet
   // (`scoresGameId`), og `finishCupRound` avslutter verten, så begge id-ene teller.
   // Før bundelen er kjent, er alt sperret.
   const { counts: queueCountsFor, confirmClear } = useQueueGate(
