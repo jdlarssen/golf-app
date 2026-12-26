@@ -33,8 +33,10 @@ const LOCALE_COOKIE = 'NEXT_LOCALE';
 // card there. Exactly the one path, with nothing below it. The page shows
 // nothing by itself: the key after `#` opens the card, and the browser never
 // sends that part here.
+// `logout` always reaches its route, also with a dead session: only the route
+// removes the cookies, and /logout is never a page to open after the next login.
 const PUBLIC_PATH_PATTERN =
-  /^\/(login|register|review-login|foring)$|^\/(legal|signup|spectate|baner|embed|demo|opengraph-image|invitasjon|runde|pamelding)(\/|$)/;
+  /^\/(login|register|review-login|foring|logout)$|^\/(legal|signup|spectate|baner|embed|demo|opengraph-image|invitasjon|runde|pamelding)(\/|$)/;
 
 // #1185: auth-optional routes. The proxy STILL resolves the user here (so a
 // logged-in visitor keeps their verified-user header — and thus their

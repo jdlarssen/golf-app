@@ -39,6 +39,7 @@ export function LogoutForm({
   const [cleaning, setCleaning] = useState(false);
   const [unsent, setUnsent] = useState(0);
   const [everywhere, setEverywhere] = useState(false);
+  const [offline, setOffline] = useState(false);
 
   return (
     <form
@@ -48,6 +49,9 @@ export function LogoutForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (cleaning) return;
+        // The logout happens on the server. Before anything is cleaned up.
+        setOffline(!navigator.onLine);
+        if (!navigator.onLine) return;
         setCleaning(true);
         void (async () => {
           try {
@@ -64,6 +68,8 @@ export function LogoutForm({
                 setCleaning(false);
                 return;
               }
+              // The player has left the page, and stays logged in.
+              if (!formRef.current) return;
             }
             await cleanup.prepareLogoutBrowser(() =>
               push.disablePush(
@@ -79,9 +85,9 @@ export function LogoutForm({
       }}
     >
       {everywhere && <input type="hidden" name="scope" value="global" />}
-      {unsent > 0 && (
+      {(offline || unsent > 0) && (
         <div className="mb-3">
-          <Banner tone="warning">{t('logoutUnsent', { count: unsent })}</Banner>
+          <Banner tone="warning">{offline ? t('logoutOffline') : t('logoutUnsent', { count: unsent })}</Banner>
         </div>
       )}
       {/* Button direkte (ikke SubmitButton): useFormStatus fyrer aldri for en
