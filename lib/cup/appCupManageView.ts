@@ -68,6 +68,8 @@ export type AppCupFinishMatch = {
   side2: string;
   /** Someone has not delivered, so finishing it takes «Avslutt likevel». */
   blocksFinish: boolean;
+  /** #3174: the matches finished with this round, as `matchesFinishNote` on the web. */
+  matchesOnIt?: { playing: number; neverStarted: (string | null)[] };
 };
 
 export type AppCupManageView = {
@@ -95,6 +97,8 @@ export type AppCupManageView = {
     progress: { played: number; total: number };
     missingAwards: { kind: 'ctp' | 'ld' | 'gir'; holeNumber: number }[];
     activeMatches: AppCupFinishMatch[];
+    /** #3174: the labels of the matches that give no points if the cup is finished now. */
+    unstarted?: (string | null)[];
   };
 };
 

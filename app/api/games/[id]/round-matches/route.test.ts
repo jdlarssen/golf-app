@@ -46,6 +46,7 @@ async function call(token?: string, id = CARD) {
 
 const match = (id: string, over: Record<string, unknown> = {}) => ({
   id,
+  tournament_match_label: `Singel ${id}`,
   game_mode: 'singles_matchplay',
   mode_config: { kind: 'singles_matchplay' },
   hole_from: 4,
@@ -85,7 +86,7 @@ describe('GET /api/games/[id]/round-matches', () => {
     expect(body.cupName).toBe('Vårcupen');
     expect(body.teamNames).toEqual({ 1: 'Furu', 2: 'Gran' });
     expect(body.matches).toHaveLength(2);
-    expect(body.matches[0]).toMatchObject({ id: 'm1', holes: { from: 4, to: 6 }, winPoints: 1, tiePoints: 0.5 });
+    expect(body.matches[0]).toMatchObject({ id: 'm1', label: 'Singel m1', holes: { from: 4, to: 6 }, winPoints: 1, tiePoints: 0.5 });
     expect(body.matches[1]).toMatchObject({ id: 'm2', winPoints: 2, tiePoints: 1 });
     // A handicap that is not set stays unset: 0 would read as «gets no strokes».
     expect(body.matches[0].players).toMatchObject([

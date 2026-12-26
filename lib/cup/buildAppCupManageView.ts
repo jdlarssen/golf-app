@@ -1,9 +1,9 @@
 import { preferredName } from './computeCupPlayerPoints';
-import type { AppCupManageMatch, AppCupManageView, AppCupSwapCandidates } from './appCupManageView';
+import type { AppCupFinishMatch, AppCupManageMatch, AppCupManageView, AppCupSwapCandidates } from './appCupManageView';
 import { cupMatchStatusKey, cupMatchStatusValues } from './cupMatchStatusLabel';
 import { remainingPartnerName } from './cupSoloPartner';
 import { cupProgress } from './cupRoomRows';
-import { isNotStartedCupMatch, isOpenForWithdrawal } from './cupWithdrawalOutcome';
+import { isNotStartedCupMatch, isOpenForWithdrawal, losesItsPointsAtFinish } from './cupWithdrawalOutcome';
 import { activeCupHosts, matchBlocksOneTapFinish } from './matchSubmissionStatus';
 import { unregisteredSideAwards } from './sideAwardsRegistered';
 import type { CupSideReportsResult } from './cupSideReports';
@@ -18,6 +18,13 @@ function hasWithdrawal(match: Match): boolean {
 function bundleOf(matches: readonly Match[], match: Match): Match[] {
   const root = match.sourceGameId ?? match.gameId;
   return matches.filter((other) => (other.sourceGameId ?? other.gameId) === root);
+}
+
+/** What the organiser must know about the matches before the round is finished (#3174). */
+function matchesOnIt(matches: readonly Match[]): Pick<AppCupFinishMatch, 'matchesOnIt'> {
+  const playing = matches.filter((match) => match.status === 'active').length;
+  const neverStarted = matches.filter(losesItsPointsAtFinish).map((match) => match.matchLabel);
+  return playing + neverStarted.length > 0 ? { matchesOnIt: { playing, neverStarted } } : {};
 }
 
 /**
@@ -155,7 +162,9 @@ export function buildAppCupManageView(
         side1: match.team1PlayerName,
         side2: match.team2PlayerName,
         blocksFinish: matchBlocksOneTapFinish(match),
+        ...matchesOnIt(leaderboard.matches.filter((other) => other.sourceGameId === match.gameId)),
       })),
+      unstarted: leaderboard.matches.filter(losesItsPointsAtFinish).map((match) => match.matchLabel),
     },
   };
 }
