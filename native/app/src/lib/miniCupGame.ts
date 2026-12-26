@@ -67,7 +67,12 @@ export function miniCupHoleFor(
   }
   const text = miniCupTextOptions(bundle);
   return {
-    line: miniCupHoleLine(result, { ...text, userId, holeNumber }),
+    line: miniCupHoleLine(result, {
+      ...text,
+      userId,
+      holeNumber,
+      finished: bundle.game.status === 'finished',
+    }),
     seatLine: (seatUserId) =>
       miniCupSeatLine(result, { ...text, userId: seatUserId, viewerId: userId, holeNumber }),
     strokes: (seatUserId) => miniCupStrokesOnHole(result, seatUserId, holeNumber),

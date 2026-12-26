@@ -28,7 +28,7 @@ const sections = () =>
 
 describe('MiniCupLiveView', () => {
   it('has the finals on top once they have started', () => {
-    render(<MiniCupLiveView {...shared} result={miniCupRound({ through: 13 })} />);
+    render(<MiniCupLiveView {...shared} result={miniCupRound({ through: 13 })} anyStrokes />);
     expect(screen.getByRole('heading', { level: 1, name: 'Stillingen' })).toBeInTheDocument();
     expect(screen.getByTestId('mini-cup-after')).toHaveTextContent('Etter hull 13');
     expect(sections()).toEqual(['final', 'bronze', 'semifinals']);
@@ -36,9 +36,15 @@ describe('MiniCupLiveView', () => {
   });
 
   it('has the semifinals and a note before the finals are set up', () => {
-    render(<MiniCupLiveView {...shared} result={miniCupRound({ through: 0 })} />);
+    render(<MiniCupLiveView {...shared} result={miniCupRound({ through: 0 })} anyStrokes={false} />);
     expect(sections()).toEqual(['semifinals', 'finals']);
+    expect(screen.getByTestId('mini-cup-after')).toHaveTextContent('Ingen hull er spilt ennå');
     expect(screen.getByTestId('mini-cup-section-finals')).toHaveTextContent('Finalene settes opp når');
+  });
+
+  it('does not say that no hole is played when there are strokes', () => {
+    render(<MiniCupLiveView {...shared} result={miniCupRound({ through: 0 })} anyStrokes />);
+    expect(screen.queryByTestId('mini-cup-after')).toBeNull();
   });
 });
 
