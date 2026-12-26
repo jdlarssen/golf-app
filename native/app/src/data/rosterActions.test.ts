@@ -73,6 +73,7 @@ function gameRow(
       mode_config: modeConfig,
       tee_box_id: teeBoxId,
       source_game_id: null as string | null,
+      is_round_card: false,
     },
     error: null,
   };
@@ -1284,6 +1285,47 @@ describe('rosterActions', () => {
 });
 
 // #3097 tillegg 2: «Endre tee» under «Styr spillere».
+describe('laget og flighten i en bunt (#3174)', () => {
+  useWebRoute();
+  beforeEach(() => {
+    mocks().currentDeviceUserId.mockResolvedValue(ME);
+    respondWith(200, {});
+  });
+
+  const inCup = (mode: string, links: { is_round_card?: boolean; source_game_id?: string | null } = {}) => {
+    const row = gameRow('scheduled', mode, { team_size: mode === 'best_ball' ? 2 : 1 }, 'cup-1');
+    return mocks().queryStub({ ...row, data: { ...row.data, ...links } });
+  };
+  const write = { setPlayerTeam: () => actions().setPlayerTeam(GAME, MATE, 2), setPlayerFlight: () => actions().setPlayerFlight(GAME, MATE, 2) };
+
+  it.each([
+    ['setPlayerTeam', 'et rundekort', 'best_ball', { is_round_card: true }, null, 'cup-roster-locked'],
+    ['setPlayerTeam', 'en match som leser en runde', 'best_ball', { source_game_id: 'r-1' }, null, 'cup-roster-locked'],
+    ['setPlayerTeam', 'en runde som matcher leser', 'best_ball', {}, { data: [{ id: 'm-1' }], error: null }, 'cup-roster-locked'],
+    ['setPlayerTeam', 'en runde der spørringen feiler', 'best_ball', {}, { data: null, error: { message: 'boom' } }, 'db'],
+    ['setPlayerFlight', 'et rundekort', 'solo_strokeplay', { is_round_card: true }, null, 'cup-roster-locked'],
+    ['setPlayerFlight', 'en match som leser en runde', 'solo_strokeplay', { source_game_id: 'r-1' }, null, 'cup-roster-locked'],
+    ['setPlayerFlight', 'en runde som matcher leser', 'solo_strokeplay', {}, { data: [{ id: 'm-1' }], error: null }, 'cup-roster-locked'],
+  ] as const)('%s skriver ikke i %s', async (action, _what, mode, links, readers, reason) => {
+    const { queryStub, routeFrom } = mocks();
+    const found = readers ? [queryStub(readers as unknown as StubResult)] : [];
+    routeFrom({ games: [inCup(mode, links), ...found], game_players: [] });
+
+    expect(await write[action]()).toMatchObject({ ok: false, reason });
+    expect(mocks().supabase.from.mock.calls.flat()).not.toContain('game_players');
+    for (const read of found) expect(filtersOf(read)).toContain(`eq(source_game_id,${GAME})`);
+  });
+
+  it('en vanlig cupmatch skriver som før', async () => {
+    const { queryStub, routeFrom } = mocks();
+    const update = queryStub(ONE_ROW);
+    routeFrom({ games: [inCup('best_ball'), queryStub({ data: [], error: null })], game_players: [queryStub({ data: [groupingRow(MATE, 1, 1)], error: null }), update] });
+
+    expect(await write.setPlayerTeam()).toEqual({ ok: true, alreadyDone: false });
+    expect(patchOf(update, 'update')).toMatchObject({ team_number: 2 });
+  });
+});
+
 describe('setPlayerTeeGender', () => {
   useWebRoute();
 
