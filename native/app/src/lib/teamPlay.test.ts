@@ -296,7 +296,7 @@ describe('CTA-en på spill-hjem for et lagkort', () => {
     const filled = filledHolesForOwner(scores, SCRAMBLE, 'bjorn', 'anna');
 
     expect(filled).toEqual([1, 2, 3]);
-    expect(nextUnfilledHole(filled)).toBe(4);
+    expect(nextUnfilledHole(filled).nextHole).toBe(4);
   });
 
   it('leverer én på laget, står CTA-en som levert for alle', () => {
@@ -355,7 +355,7 @@ describe('foldLocalScores — kapteinen har slettet kontoen (#2067)', () => {
 
     expect(ownerId).toBe('bjorn');
     expect(filled).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
-    expect(nextUnfilledHole(filled)).toBe(10);
+    expect(nextUnfilledHole(filled).nextHole).toBe(10);
     // Lag 2 har ingen trukne: radene er de samme objektene.
     expect(folded.filter((row) => row.userId === 'cato')).toEqual(
       scores.filter((row) => row.userId === 'cato'),

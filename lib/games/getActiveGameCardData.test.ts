@@ -269,6 +269,25 @@ describe('getActiveGameCardData — team-collapsed rounds count the captain’s 
     expect(result.get('g1')?.nextHole).toBe(4);
   });
 
+  it.each([
+    ['hole 5 is open: there', [5, 14], '/games/g1/holes/5'],
+    ['only locked holes are left: the delivery', [14], '/games/g1/submit'],
+  ])('#3174 patsome, the teammate has delivered and hole 14 is empty, %s', async (_what, empty, href) => {
+    const filled = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i).filter((h) => !empty.includes(h));
+    const result = await getActiveGameCardData(
+      fakeSupabase(
+        [...holes('g1', filled(1, 6), 'u2'), ...holes('g1', filled(7, 18), 'u1')],
+        [
+          { game_id: 'g1', user_id: 'u1', team_number: 1, submitted_at: '2026-12-25T10:00:00Z', withdrawn_at: null },
+          { game_id: 'g1', user_id: 'u2', team_number: 1, submitted_at: null, withdrawn_at: null },
+        ],
+      ),
+      'u2',
+      [baseGame({ id: 'g1', game_mode: 'patsome', hole_from: 1, hole_to: 18 })],
+    );
+    expect(result.get('g1')?.href).toBe(href);
+  });
+
   it('withdrawn captain is skipped — the next active member owns the card', async () => {
     // Theoretical admin path (withdrawal is not offered in these modes), but
     // the owner rule must not hand the card to a withdrawn member.
