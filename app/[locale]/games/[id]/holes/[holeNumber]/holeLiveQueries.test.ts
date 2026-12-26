@@ -5,6 +5,14 @@ import { renderHook } from '@testing-library/react';
 // useLiveQuery exactly once, so a plain mockReturnValue stands in for the
 // Dexie read — no call counter. HoleClient.test.tsx mocks these hooks by name
 // and only tests how the page reacts to what they return.
+const { equals, sortBy } = vi.hoisted(() => {
+  const sortBy = vi.fn();
+  return { sortBy, equals: vi.fn(() => ({ sortBy })) };
+});
+vi.mock('@/lib/sync/db', async (original) => ({
+  ...(await original<typeof import('@/lib/sync/db')>()),
+  localDb: { conflicts: { where: () => ({ equals }) } },
+}));
 vi.mock('dexie-react-hooks', () => ({
   useLiveQuery: vi.fn(),
 }));
@@ -12,6 +20,7 @@ vi.mock('dexie-react-hooks', () => ({
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   useHoleCards,
+  useLastTeamDeliveryNotice,
   useMyScoredHoles,
   usePendingSyncCount,
   useSiblingScoredHoles,
@@ -152,5 +161,22 @@ describe('usePendingSyncCount', () => {
     liveQuery.mockReturnValue([item('g2:u1:5'), item('g1:u1:3')]);
     const { result } = renderHook(() => usePendingSyncCount('g1'));
     expect(result.current).toBe(1);
+  });
+});
+
+describe('useLastTeamDeliveryNotice', () => {
+  const notice = (resolvedAt: string, teamDelivered?: boolean) => ({ resolvedAt, teamDelivered });
+  it.each([
+    ['only a newer number from another phone', [notice('2026-12-25T10:00:00.000Z')], ''],
+    [
+      'the latest one because the team has delivered',
+      [notice('2026-12-25T10:01:00.000Z', true), notice('2026-12-25T10:02:00.000Z', true), notice('2026-12-25T10:03:00.000Z')],
+      '2026-12-25T10:02:00.000Z',
+    ],
+  ])('%s', async (_label, notices, expected) => {
+    sortBy.mockResolvedValue(notices);
+    renderHook(() => useLastTeamDeliveryNotice('g1'));
+    await expect(liveQuery.mock.calls[0]![0]()).resolves.toBe(expected);
+    expect(equals).toHaveBeenCalledWith('g1');
   });
 });
