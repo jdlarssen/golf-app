@@ -20,7 +20,8 @@ const patientGoto = (page) => {
   const goto = page.goto.bind(page);
   page.goto = async (...args) => {
     try { return await goto(...args); } catch (e) {
-      if (!/interrupted by another navigation/.test(String(e?.message))) throw e;
+      if (!/interrupted/i.test(String(e?.message))) throw e;
+      await page.waitForTimeout(1000);
       await page.waitForLoadState().catch(() => {});
       return goto(...args);
     }

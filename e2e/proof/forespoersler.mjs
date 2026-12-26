@@ -46,7 +46,8 @@ const ask = async (g) => { const p = await go(kari, `/signup/${g.short_id}`); aw
 const withdraw = async (p) => { await p.getByTestId('withdraw-submit').click(); await p.waitForURL((u) => !u.pathname.endsWith('/trekk-fra'), { timeout: 30000 }); };
 const answered = (p, word) => p.waitForURL((u) => u.searchParams.get('status') === word, { timeout: 30000 });
 const approve = async (g) => { const p = await go(per, `/admin/games/${g.id}/signups`); await p.getByTestId('approve-request').first().click(); await answered(p, 'approved'); return p; };
-const reject = async (g) => { const p = await go(per, `/admin/games/${g.id}/signups`); await p.getByRole('button', { name: 'Avvis …', exact: true }).first().click(); await p.getByRole('dialog').getByRole('button', { name: 'Avvis påmelding', exact: true }).click(); await answered(p, 'rejected'); return p; };
+/** The buttons say «Avslå» in the collected branch and «Avvis» on main. */
+const reject = async (g) => { const p = await go(per, `/admin/games/${g.id}/signups`); await p.getByRole('button', { name: /^(Avslå|Avvis) …$/ }).first().click(); await p.getByRole('dialog').getByRole('button', { name: /^(Avslå påmeldingen|Avvis påmelding)$/ }).click(); await answered(p, 'rejected'); return p; };
 /** One story. If it stops, the others still run. */
 const story = async (name, f) => {
   console.log(`\n${name}`);
