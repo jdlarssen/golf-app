@@ -35,6 +35,7 @@
 //     appen ikke kjenner igjen gir et typet «nei» tilbake, ikke et unntak. En
 //     leaderboard-skjerm som krasjer midt i runden er verre enn en som sier at
 //     tabellen kommer på nettsiden.
+import { readMiniCupConfig } from '../../../../lib/games/miniCup';
 import { computeLeaderboard } from '../../../../lib/scoring';
 import {
   matchStrokeField,
@@ -72,6 +73,9 @@ import { gameHoleNumbers, gameHoles } from './segmentRound';
  *                       bare MANGLER (`{}`, som er kolonnens egen default) er
  *                       ikke dette: den utledes fra `game_mode`, slik webben
  *                       gjør (#1976).
+ *  - `unknown-setup`  — en minicup med et oppsett denne app-versjonen ikke
+ *                       kjenner (`readMiniCupConfig` avviser det hele, #3199).
+ *                       Et senere oppsett skal ikke bli til gale matcher her.
  *  - `missing-choices`— wolf/BBB: halve regnestykket bor i per-hull-tabeller,
  *                       og kalleren har ikke tredd dem inn. Se `ScoringExtras`
  *                       for hvorfor svaret er «nei» og ikke en tom liste.
@@ -85,6 +89,7 @@ import { gameHoleNumbers, gameHoles } from './segmentRound';
 export type ScoringContextProblem =
   | 'unknown-mode'
   | 'missing-config'
+  | 'unknown-setup'
   | 'missing-choices'
   | 'no-course'
   | 'no-players';
@@ -156,8 +161,6 @@ interface ContextScoreRow {
   strokes: number | null;
 }
 
-// `mini_cup` mangler med vilje (#3199): uten tavle og hullside i appen skal
-// runden si at appen ikke kjenner formatet, ikke vise halve svar.
 const KNOWN_MODES: readonly GameMode[] = [
   'best_ball',
   'stableford',
@@ -181,6 +184,7 @@ const KNOWN_MODES: readonly GameMode[] = [
   'acey_deucey',
   'shamble',
   'patsome',
+  'mini_cup',
 ];
 
 const GENDERS: readonly ScoringGender[] = ['mens', 'ladies', 'juniors'];
@@ -257,6 +261,15 @@ export function asModeConfig(mode: GameMode, raw: unknown): GameModeConfig | nul
   const kind = (raw as { kind?: unknown }).kind;
   if (kind === undefined || kind === null) return derived;
   return kind === mode ? (raw as GameModeConfig) : null;
+}
+
+/**
+ * En minicup med et oppsett denne app-versjonen ikke kjenner (#3199). Hjem,
+ * hullsiden og tavla sier det rett ut; slagene kan føres som før, for hver
+ * spiller har sin egen ball.
+ */
+export function hasUnknownSetup(game: Pick<BundleGame, 'gameMode' | 'modeConfig'>): boolean {
+  return game.gameMode === 'mini_cup' && readMiniCupConfig(game.modeConfig) === null;
 }
 
 /**
@@ -396,6 +409,7 @@ export function buildScoringContext(
 ): ScoringContextOutcome {
   const mode = asGameMode(bundle.game.gameMode);
   if (mode === null) return { ok: false, problem: 'unknown-mode' };
+  if (hasUnknownSetup(bundle.game)) return { ok: false, problem: 'unknown-setup' };
 
   const modeConfig = asModeConfig(mode, bundle.game.modeConfig);
   if (modeConfig === null) return { ok: false, problem: 'missing-config' };
