@@ -119,12 +119,13 @@ async function findPlayedDerivedGames(
  * `notifyAchievementUnlocks`): every failure is caught and logged here so
  * a fan-out problem can never roll back or block the host's own status
  * change, which has already committed by the time this runs.
+ * `failed` tells the caller, who says so to the one who reopened (#3174).
  */
 export async function syncDerivedGamesStatus(
   supabase: SupabaseClient<Database>,
   hostGameId: string,
   patch: DerivedStatusPatch,
-): Promise<{ count: number }> {
+): Promise<{ count: number; failed?: true }> {
   try {
     const derived = await findPlayedDerivedGames(supabase, hostGameId);
     if (derived.length === 0) return { count: 0 };
@@ -147,7 +148,7 @@ export async function syncDerivedGamesStatus(
       patch,
       err,
     });
-    return { count: 0 };
+    return { count: 0, failed: true };
   }
 }
 

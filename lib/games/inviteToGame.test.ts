@@ -196,6 +196,22 @@ describe('avvisninger før noe skrives', () => {
     expect(read).toContain('source_game_id');
   });
 
+  it('whether matches read the round can not be read → db_players, nothing written, by e-mail and from the list (#3174)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const queue = () => [gameRow({ tournament_id: 'cup-1' }), { data: null, error: { message: 'timeout' } }];
+    const { result, client } = await invite(queue());
+    const other = buildSupabaseMock(queue());
+    const added = addExistingPlayerToGameCore({
+      client: other as unknown as SupabaseClient<Database>,
+      gameId: GAME_ID,
+      inviterUserId: INVITER_ID,
+      isAdmin: true,
+      recipientUserId: RECIPIENT_ID,
+    });
+    expect([result, await added]).toEqual([{ ok: false, reason: 'db_players' }, { ok: false, reason: 'db_players' }]);
+    for (const mock of [client, other]) expect(mock.__fromCalls.filter((c) => c.method === 'insert')).toEqual([]);
+  });
+
   it('the round other matches in the cup read → cup_roster_locked, by e-mail and from the list (#3174)', async () => {
     const queue = () => [gameRow({ tournament_id: 'cup-1' }), { data: [{ id: 'back-9' }], error: null }];
     const { result, client } = await invite(queue());

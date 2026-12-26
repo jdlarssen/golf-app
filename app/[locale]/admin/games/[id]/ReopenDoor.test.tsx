@@ -10,7 +10,7 @@ vi.mock('./ReopenGameButton', () => ({ ReopenGameButton: () => <button type="but
 
 import { ReopenDoor } from './ReopenDoor';
 
-const CUP = 'Cupen er avsluttet. Kampen kan ikke startes eller gjenåpnes.';
+const CUP = 'Cupen er avsluttet. Spillet kan ikke startes eller gjenåpnes.';
 const ROUND = 'Runden matchen hører til, er ferdig. Gjenåpne runden, så åpnes matchen også.';
 
 it.each([
