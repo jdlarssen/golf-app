@@ -27,7 +27,6 @@ jest.mock('../data/cupSetup', () => ({
   unlockCupLineup: jest.fn(async () => ({ ok: true })),
   retryCupLineupReveal: jest.fn(async () => ({ ok: true })),
 }));
-// `run` er å forlate skjermen og komme tilbake: oppryddingen først, så lesingen.
 // Skjermen får fokus igjen: hver effekt rydder og kjører på nytt, som i den ekte.
 const mockEffects = new Set<() => void>();
 const mockFocus = { run: () => mockEffects.forEach((again) => again()) };

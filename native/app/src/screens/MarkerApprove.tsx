@@ -9,7 +9,7 @@
 // Kortet er det klassiske scorekortet, UT og INN med PAR og SLAG og BRUTTO
 // under, som på godkjenningsskjermen. «Send tilbake» åpner det samme arket med
 // valgfri grunn. Markøren endrer aldri et slag; spilleren retter selv.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,7 +29,9 @@ import {
   markerCardSubtitle,
   organizerNote,
 } from '../lib/markerCopy';
+import { useLatestLoad } from '../lib/useLatestLoad';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
+import { useOnReturn } from '../lib/useOnReturn';
 import type { ScreenProps } from '../navigation';
 import { FONTS, fraunces, interLine, useTheme } from '../theme';
 
@@ -43,7 +45,13 @@ const STATE_TEXT: Record<Exclude<MarkerCardResponse['state'], 'pending'>, string
   closed: MARKER_TEXT.closed,
 };
 
-export function MarkerApprove({ route, navigation }: ScreenProps<'MarkerApprove'>) {
+/** Ett kort per spiller: et varsel om en annen i samme runde skal ikke vise det forrige kortet. */
+export function MarkerApprove(props: ScreenProps<'MarkerApprove'>) {
+  const { gameId, userId } = props.route.params;
+  return <MarkerCard key={`${gameId}-${userId}`} {...props} />;
+}
+
+function MarkerCard({ route, navigation }: ScreenProps<'MarkerApprove'>) {
   const { colors, ui } = useTheme();
   const insets = useSafeAreaInsets();
   const { leagueId, gameId, userId: playerUserId } = route.params;
@@ -60,40 +68,26 @@ export function MarkerApprove({ route, navigation }: ScreenProps<'MarkerApprove'
   // `busy` is drawn one render late; the ref stops a second tap before that.
   const answering = useRef(false);
 
-  /**
-   * Reads the card again. After an answer the save went through, so a failed
-   * read keeps the card and its «sendt» line instead of a load error.
-   */
-  const reload = useCallback(
-    async ({ keepCard = false }: { keepCard?: boolean } = {}) => {
-      const result = await fetchMarkerCard(leagueId, gameId, playerUserId);
-      setLoad((was) =>
-        result.ok
-          ? { status: 'ready', card: result.card }
-          : keepCard && was.status === 'ready'
-            ? was
-            : { status: 'failed' },
-      );
-    },
-    [leagueId, gameId, playerUserId],
-  );
+  const latest = useLatestLoad();
+  /** Reads the card. A failed read keeps the card that stands, instead of a load error. */
+  const reload = useCallback(async () => {
+    const token = latest.begin();
+    const result = await fetchMarkerCard(leagueId, gameId, playerUserId);
+    if (!latest.isCurrent(token)) return;
+    // Delivered again after «Send tilbake»: the line about the old answer is over.
+    if (result.ok && result.card.state === 'pending') setSent(null);
+    setLoad((was) =>
+      result.ok ? { status: 'ready', card: result.card } : was.status === 'ready' ? was : { status: 'failed' },
+    );
+  }, [latest, leagueId, gameId, playerUserId]);
+  // Not while an answer is sent: it reads the card itself afterwards.
+  useOnReturn(useCallback(() => (answering.current ? undefined : reload()), [reload]));
 
   /** «Prøv igjen»: the spinner shows while it asks again. */
   const retry = () => {
     setLoad({ status: 'loading' });
     void reload();
   };
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const result = await fetchMarkerCard(leagueId, gameId, playerUserId);
-      if (!cancelled) setLoad(result.ok ? { status: 'ready', card: result.card } : { status: 'failed' });
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [leagueId, gameId, playerUserId]);
 
   const card = load.status === 'ready' ? load.card : null;
   useLayoutEffect(() => {
@@ -127,7 +121,7 @@ export function MarkerApprove({ route, navigation }: ScreenProps<'MarkerApprove'
     if (decision === 'reject') setReasonDraft('');
     // Hent kortet på nytt: det er serveren som sier hvor kortet står nå.
     try {
-      await reload({ keepCard: true });
+      await reload();
     } finally {
       setBusy(null);
     }
