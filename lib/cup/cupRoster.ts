@@ -111,6 +111,22 @@ export function formatSideLabel(
   return sidePlayers.map((p) => preferredName(p.users, unknownLabel)).join('/');
 }
 
+/** The names on each side of a match, or `null` when a side lacks one (#3174). */
+export function matchSides(players: readonly CupNamedPlayerRow[]): [string, string] | null {
+  const [one, two] = [1, 2].map((team) => players.filter((p) => p.team_number === team));
+  if (![one, two].every((side) => side.length > 0 && side.every((p) => p.users && playerName(p.users)))) return null;
+  return [formatSideLabel(one, ''), formatSideLabel(two, '')];
+}
+
+/**
+ * «Selma mot Nina · Singel · hull 10–18» (#3174): two matches can have the same
+ * name, so a list that asks somebody to act says who plays. Without the names it
+ * is the match's own, and `null` when that is missing too.
+ */
+export function matchTitle(label: string | null, sides: readonly [string, string] | null | undefined, versus: string): string | null {
+  return [sides && `${sides[0]} ${versus} ${sides[1]}`, label].filter(Boolean).join(' · ') || null;
+}
+
 function toRosterPlayer(p: CupNamedPlayerRow): CupRosterPlayer {
   const u = p.users;
   return {
