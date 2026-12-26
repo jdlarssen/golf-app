@@ -8,6 +8,7 @@
  */
 import type { AppCupMatchStatus, AppCupStatus } from './appCupView';
 import type { CupSideReportsResult } from './cupSideReports';
+import type { UndecidedMatch } from './undecidedNote';
 
 /** A fourball where a partner can play on alone. `pending`: nobody has answered. */
 export type AppCupPlayOnChoice = {
@@ -70,6 +71,8 @@ export type AppCupFinishMatch = {
   blocksFinish: boolean;
   /** #3174: the matches finished with this round, as `matchesFinishNote` on the web. */
   matchesOnIt?: { playing: number; neverStarted: (string | null)[] };
+  /** #3174: it, or a match on it, has no result yet. Absent on an older server. */
+  undecided?: UndecidedMatch[];
 };
 
 export type AppCupManageView = {
@@ -99,6 +102,8 @@ export type AppCupManageView = {
     activeMatches: AppCupFinishMatch[];
     /** #3174: the labels of the matches that give no points if the cup is finished now. */
     unstarted?: (string | null)[];
+    /** #3174: every started match without a result. Absent on an older server. */
+    undecided?: UndecidedMatch[];
   };
 };
 

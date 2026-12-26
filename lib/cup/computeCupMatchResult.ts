@@ -5,7 +5,7 @@ import { compute as computeGreensomeMatchplay } from '@/lib/scoring/modes/greens
 import { compute as computeChapmanMatchplay } from '@/lib/scoring/modes/chapmanMatchplay';
 import { compute as computeGruesomeMatchplay } from '@/lib/scoring/modes/gruesomeMatchplay';
 import { asScoringGender } from '@/lib/scoring/modes/parResolver';
-import type { GameMode, GameModeConfig, ScoringContext } from '@/lib/scoring/modes/types';
+import type { GameMode, GameModeConfig, MatchplayHoleResult, ScoringContext } from '@/lib/scoring/modes/types';
 import type { CupMatchInput } from './computeCupLeaderboard';
 
 /**
@@ -32,6 +32,8 @@ export type CupMatchplayRun = {
   /** Holes side 1 is ahead; negative = side 2. */
   holesUp: number;
   holesPlayed: number;
+  /** Every hole of the match; `unplayed` = a side has no score there. */
+  holes: readonly { holeNumber: number; result: MatchplayHoleResult }[];
   result: { winner: 'side1' | 'side2' | 'tied'; marginUp: number; formatted: string } | null;
 };
 
