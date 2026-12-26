@@ -6691,6 +6691,7 @@
       "addHeading": "Add players",
       "addButton": "Add",
       "allAdded": "Every available player is enrolled.",
+      "roundMade": "The matches are made. If you change the players, save the setup again in the app.",
       "emptyCandidates": "No players to add yet. Invite players and they'll show up here.",
       "emptyCandidatesLink": "Open the player list",
       "emptyCandidatesLinkClub": "Open the club",
