@@ -5,7 +5,7 @@
 --
 -- Rules 1 and 2 are probed as the service role, since the start and the guest
 -- rows are its writes and it passes every older rule. Rule 3 is probed as a
--- signed-in player and as an admin.
+-- signed-in player, as an organiser who is no admin, and as an admin.
 --
 -- Two connections at once cannot be tested here. Case 6 holds the half that
 -- can: a roster write before the start locks the game row.
