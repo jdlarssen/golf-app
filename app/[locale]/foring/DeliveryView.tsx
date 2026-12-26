@@ -62,7 +62,8 @@ export function DeliveryView({
       </h1>
       {missing.length > 0 && (
         <p className="mb-1 text-sm text-text">
-          {t('missingBody', {
+          {/* Without a card to deliver here, only which holes. */}
+          {t(toDeliver.length > 0 ? 'missingBody' : 'missingHoles', {
             count: missing.length,
             holes: new Intl.ListFormat(locale === 'en' ? 'en' : 'nb', { type: 'conjunction' }).format(
               missing.map(String),
