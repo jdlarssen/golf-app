@@ -1,3 +1,4 @@
+import { Activity } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import {
@@ -203,6 +204,63 @@ describe('GenerateMatchesWizard', () => {
     expect(
       screen.getAllByTestId(/^cup-wizard-match-singles_matchplay-/),
     ).toHaveLength(1);
+  });
+});
+
+// Next keeps the page alive while it is hidden, with the teams and the matches it
+// had. A change under «Spillere» or «Oppsett» starts the wizard over.
+describe('GenerateMatchesWizard: back after the cup was changed', () => {
+  const withTeams = (teams: (1 | 2 | null)[]) => PLAYERS.map((p, i) => ({ ...p, teamNumber: teams[i] }));
+  const SAVED = withTeams([1, 1, 2, 2]);
+  type Shown = Partial<React.ComponentProps<typeof GenerateMatchesWizard>>;
+
+  function leaveAndReturn(before: Shown, after: Shown) {
+    const page = (mode: 'visible' | 'hidden', shown: Shown) => (
+      <Activity mode={mode}>
+        <GenerateMatchesWizard {...BASE} players={SAVED} {...shown} />
+      </Activity>
+    );
+    const { rerender } = render(page('visible', before));
+    if (!screen.getByTestId('cup-wizard-next').hasAttribute('disabled')) {
+      fireEvent.click(screen.getByTestId('cup-wizard-next'));
+      expect(screen.getByTestId('cup-wizard-step2')).toBeInTheDocument();
+    }
+    rerender(page('hidden', before));
+    rerender(page('hidden', after));
+    rerender(page('visible', after));
+  }
+
+  it('a player who left the cup is not in the matches: step 1 again', () => {
+    leaveAndReturn({}, { players: SAVED.filter((p) => p.id !== 'p2') });
+    expect(screen.queryByTestId('cup-wizard-step2')).not.toBeInTheDocument();
+    expect(screen.getByText(/steg 1 av 2/i)).toBeInTheDocument();
+  });
+
+  it('a new format in «Oppsett»: step 1 again, not the old matches', () => {
+    leaveAndReturn({}, { presetId: 'splittet-cup-dag' });
+    expect(screen.queryByTestId('cup-wizard-step2')).not.toBeInTheDocument();
+  });
+
+  it('a team saved under «Spillere» is the one the player stands on', () => {
+    leaveAndReturn({ players: withTeams([1, null, 2, 2]) }, { players: SAVED });
+    expect(screen.getByTestId('cup-wizard-next')).toBeEnabled();
+  });
+
+  it('the same cup in another order keeps the matches', () => {
+    leaveAndReturn({}, { players: [...SAVED].reverse() });
+    expect(screen.getByTestId('cup-wizard-step2')).toBeInTheDocument();
+  });
+
+  it('the server says the players have changed: the message stands over the new list', async () => {
+    vi.mocked(createCupMatchesFromPlan).mockResolvedValueOnce({ error: 'not_members' });
+    const { rerender } = render(<GenerateMatchesWizard {...BASE} players={SAVED} />);
+    fireEvent.click(screen.getByTestId('cup-wizard-next'));
+    fireEvent.click(screen.getByTestId('cup-wizard-generate'));
+    const text = 'Spillerne i cupen er endret. Se gjennom lagene, og prøv igjen.';
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    rerender(<GenerateMatchesWizard {...BASE} players={SAVED.filter((p) => p.id !== 'p2')} />);
+    expect(screen.queryByTestId('cup-wizard-step2')).not.toBeInTheDocument();
+    expect(screen.getByText(text)).toBeInTheDocument();
   });
 });
 
