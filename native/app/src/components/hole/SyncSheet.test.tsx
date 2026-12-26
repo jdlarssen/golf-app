@@ -2,7 +2,7 @@
 // skjermleserens navn på dem, dekningssetningen bare uten nett, «nettet er
 // tilbake» mot «prøver å sende dem igjen», karantene med og uten lenke, og
 // knappene. Arket leser bare: «Prøv å sende nå» starter en drain og ingenting mer.
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { RoundSyncState } from '../../../../../lib/sync/roundSyncState';
 import { drainQueue } from '../../data/syncWorker';
 import { SyncSheet } from './SyncSheet';
@@ -71,6 +71,15 @@ describe('SyncSheet', () => {
     },
   ];
   const OLA = 'Du kan ikke lenger føre for Ola. Ikke sendt: 5 på hull 7 og 4 på hull 8. Gi tallene til den som fører for Ola nå.';
+
+  it('teksten ruller, og knappene står utenfor rullingen', async () => {
+    await renderSheet({ refused }).result;
+    const scroll = within(screen.getByTestId('sync-sheet-scroll'));
+    expect(scroll.getByText(OLA)).toBeTruthy();
+    expect(scroll.queryByTestId('sync-sheet-retry')).toBeNull();
+    expect(screen.getByTestId('sync-sheet-retry')).toBeTruthy();
+    expect(scroll.queryByTestId('sync-sheet-continue')).toBeNull();
+  });
 
   it('bare slag serveren sier nei til: lover aldri at de sendes', async () => {
     await renderSheet({ refused, waiting: NOTHING, online: true }).result;
