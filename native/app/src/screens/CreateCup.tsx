@@ -92,6 +92,9 @@ const NEW_PLAN: CupSetupPlanBody = {
   bestBallAllowancePct: null,
 };
 
+/** Svarene der serveren likevel kan ha lagret. Alt annet er et nei. */
+const MAYBE_SAVED = ['network', 'load_failed', 'save_failed', 'plan_save_failed', 'plan_matches_not_updated'];
+
 /** Ett steg som tekst, så det kan sammenlignes. Samme rekkefølge uansett hvor det kom fra. */
 const planKey = (plan: CupSetupPlanBody) =>
   JSON.stringify([plan.courseId, plan.teeBoxId, plan.teeOffAt, plan.presetId, plan.customSessions, plan.strategy, plan.bestBallAllowancePct]);
@@ -296,10 +299,14 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
     }
     unsure.current[part] = [...sent, now[part]];
     const result = part === 'plan' ? await saveCupPlan(id, plan) : await saveCupSideAwards(id, awards.map(toAward));
-    if (!result.ok) return failureText(result.reason);
+    if (!result.ok) {
+      if (!MAYBE_SAVED.includes(result.reason)) unsure.current[part] = sent;
+      return failureText(result.reason);
+    }
     unsure.current[part] = [];
     server.current = { ...server.current, [part]: now[part] };
-    return null;
+    // Tidshjulet kan stoppe etter trykket. Da står du her med den nye tiden, uten en feil.
+    return shown.current[part] === now[part] ? null : '';
   };
 
   const submit = async () => {
