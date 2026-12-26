@@ -17,6 +17,8 @@ import { recomputeCourseHandicapForUser } from '@/lib/games/recomputeCourseHandi
  * «lagret», and a changed auth email must be rolled back.
  */
 
+const { revalidatePath } = vi.hoisted(() => ({ revalidatePath: vi.fn() }));
+vi.mock('next/cache', () => ({ revalidatePath }));
 const redirectMock = makeLocaleRedirectMock();
 vi.mock('@/i18n/navigation', () => ({
   redirect: (arg: { href: string; locale?: string } | string) =>
@@ -192,6 +194,8 @@ describe('updateUser — the users write must hit the row (#2054)', () => {
     ]);
     expect(await run(validForm())).toBe(`/admin/spillere/${ID}?status=updated`);
     expect(recomputeCourseHandicapForUser).toHaveBeenCalledWith(ID, 12.5);
+    // «Back» reads the page from Next's own store, and this empties it.
+    expect(revalidatePath).toHaveBeenCalledWith(`/admin/spillere/${ID}`);
     expect(updateUserByIdMock).not.toHaveBeenCalled();
     const selectAfterUpdate = supabaseMock.__fromCalls.findLastIndex((c) => c.method === 'select');
     const update = supabaseMock.__fromCalls.findIndex((c) => c.method === 'update');
