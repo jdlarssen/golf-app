@@ -4,6 +4,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
 import type { GameForHole } from '@/lib/games/getGameWithPlayers';
 import { FULL_ROUND, type HoleRange } from '@/lib/scoring/holeSegment';
+import type { SideCategoryId } from '@/lib/scoring/sideTournamentConfig';
+import { sideCategoriesOff } from '@/lib/games/sideCategories';
 
 const { rows } = vi.hoisted(() => ({
   rows: { players: [] as unknown[], course_holes: [] as unknown[], scores: [] as unknown[] },
@@ -62,7 +64,7 @@ beforeEach(() => {
 });
 
 /** A finished best ball. Over nine holes it is the half of a split cup day. */
-async function renderBoard(range: HoleRange, ldCount: number) {
+async function renderBoard(range: HoleRange, off: SideCategoryId[]) {
   const game = {
     id: 'g1',
     name: 'Cupdagen',
@@ -76,9 +78,9 @@ async function renderBoard(range: HoleRange, ldCount: number) {
     score_visibility: 'live',
     scheduled_tee_off_at: null,
     side_tournament_enabled: true,
-    side_ld_count: ldCount,
+    side_ld_count: 0,
     side_ctp_count: 0,
-    side_disabled_categories: [],
+    side_disabled_categories: off,
     prizes: [],
     team_names: null,
     round_report: null,
@@ -96,18 +98,13 @@ async function renderBoard(range: HoleRange, ldCount: number) {
   );
 }
 
-describe('best ball board: the side tournament of a round that is not 18 holes (#3198)', () => {
-  it('nine holes without a hole contest: the board has no side tab', async () => {
-    await renderBoard({ from: 1, to: 9 }, 0);
-    expect(screen.getAllByTestId('bb-team')).toHaveLength(2);
-    expect(screen.queryByRole('tab')).toBeNull();
-  });
-
+describe('best ball board: the side tournament is what the round stored (#3198)', () => {
   it.each([
-    ['nine holes with a longest drive: only the hole contests count', { from: 1, to: 9 }, 1, false],
-    ['18 holes without a contest: the other categories count', FULL_ROUND, 0, true],
-  ])('%s', async (_label, range, ldCount, mainPrizes) => {
-    await renderBoard(range, ldCount);
+    ['half a cup day, no contest and nothing switched off: every category counts', { from: 1, to: 9 }, [], true],
+    ['18 holes: every category counts', FULL_ROUND, [], true],
+    ['the save switched the others off: only the hole contests', { from: 1, to: 9 }, sideCategoriesOff([], { from: 1, to: 9 }), false],
+  ])('%s', async (_label, range, off, mainPrizes) => {
+    await renderBoard(range, off);
     fireEvent.click(screen.getByRole('tab', { name: 'Sideturnering' }));
     const panel = screen.getByRole('tabpanel');
     expect((panel.textContent ?? '').includes('Hovedkonkurranser')).toBe(mainPrizes);

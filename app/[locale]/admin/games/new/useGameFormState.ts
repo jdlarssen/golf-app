@@ -19,6 +19,7 @@ import {
   hasSideTournament,
   ldCountWhenSwitchedOn,
   sideTournamentNeedsContest,
+  sideTournamentRange,
 } from '@/lib/games/sideCategories';
 import { normalizeSlotHoles, slotHolesWithin, withSlotHole } from '@/lib/games/sideSlotHoles';
 import { clampMinTeeShots, type MinTeeShots } from '@/lib/games/teeShots';
@@ -1416,12 +1417,14 @@ export function useGameFormState({
     holeChoiceShown && !isFullRound(holeRange) ? holeChoiceLabelKey(holeChoice, nineHoles) : null;
   // Whether the summaries may say the side tournament is on. Nine holes without a
   // hole contest have none, and are saved without one (`parseSideTournamentFromFormData`).
+  // A cup match keeps the side tournament of a whole round.
+  const sideRange = sideTournamentRange(holeRule, holeRange);
   const sideSetup = { enabled: sideEnabled, ldCount: sideLdCount, ctpCount: sideCtpCount };
-  const sideTournamentCounts = hasSideTournament(sideSetup, holeRange);
-  const sideNeedsContest = sideTournamentNeedsContest(sideSetup, holeRange);
+  const sideTournamentCounts = hasSideTournament(sideSetup, sideRange);
+  const sideNeedsContest = sideTournamentNeedsContest(sideSetup, sideRange);
   const switchSideTournament = (on: boolean) => {
     setSideEnabled(on);
-    if (on) setSideLdCount(ldCountWhenSwitchedOn(sideSetup, holeRange));
+    if (on) setSideLdCount(ldCountWhenSwitchedOn(sideSetup, sideRange));
   };
   const chooseHoles = (next: HoleChoice) => {
     setHoleChoice(next);
@@ -1431,9 +1434,9 @@ export function useGameFormState({
     setSideLdCount(ldCountWhenSwitchedOn(sideSetup, range));
   };
   // A side hole the round no longer plays goes back to «Velg hull senere».
-  const ldHolesInRange = slotHolesWithin(sideLdHoles, holeRange);
+  const ldHolesInRange = slotHolesWithin(sideLdHoles, sideRange);
   if (ldHolesInRange !== sideLdHoles) setSideLdHoles(ldHolesInRange);
-  const ctpHolesInRange = slotHolesWithin(sideCtpHoles, holeRange);
+  const ctpHolesInRange = slotHolesWithin(sideCtpHoles, sideRange);
   if (ctpHolesInRange !== sideCtpHoles) setSideCtpHoles(ctpHolesInRange);
 
   // Filtrert spiller-liste — case-insensitive substring-match på
@@ -2423,6 +2426,7 @@ export function useGameFormState({
     switchSideTournament,
     sideTournamentCounts,
     sideNeedsContest,
+    sideRange,
     sideLdCount,
     setSideLdCount,
     sideCtpCount,

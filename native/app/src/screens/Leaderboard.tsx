@@ -33,7 +33,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { reportQuote } from '../../../../lib/games/roundReportExcerpt';
-import { hasSideTournament } from '../../../../lib/games/sideCategories';
 import type { GameMode, ModeResult } from '../../../../lib/scoring/modes/types';
 import { settlementForResult } from '../../../../lib/scoring/settlement';
 import {
@@ -106,7 +105,7 @@ import {
 import { choicesNotYetHere, useGameChoices } from '../lib/useChoices';
 import { GameLoadFailed } from '../components/GameLoadFailed';
 import { CHOICES_MISSING_BOARD_TEXT, SEED_FAILED_TEXT } from '../lib/seedCopy';
-import { gameRange, scoresGameId } from '../lib/segmentRound';
+import { scoresGameId } from '../lib/segmentRound';
 import { useGameBundle, useLocalScores, useTeamScores } from '../lib/useGameData';
 import { useRoundReportArrival } from '../lib/useRoundReportArrival';
 import { useScoreCatchUp } from '../lib/useScoreCatchUp';
@@ -154,10 +153,7 @@ function sideTournamentVisible(bundle: GameBundle | null): boolean {
   const { game } = bundle;
   return (
     game.status === 'finished' &&
-    hasSideTournament(
-      { enabled: game.sideTournamentEnabled, ldCount: game.sideLdCount, ctpCount: game.sideCtpCount },
-      gameRange(game),
-    ) &&
+    game.sideTournamentEnabled &&
     gateReason(game) === null
   );
 }
