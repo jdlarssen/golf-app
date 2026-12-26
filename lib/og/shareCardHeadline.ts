@@ -15,6 +15,8 @@ export type HeadlineSpec =
   | { kind: 'sharedMany'; result: ShareCardScore }
   /** `margin` is `null` when a tie rule found the winner (#3199): the headline names no margin. */
   | { kind: 'matchWon'; names: string[]; margin: string | null }
+  /** #3199: «Selma vant minicupen». */
+  | { kind: 'cupWon'; name: string }
   | { kind: 'tied' }
   | { kind: 'finished' }
   /** #2712: a league flight has no place and no win. */
@@ -45,6 +47,12 @@ export function headlineSpec(
 ): HeadlineSpec {
   if (model === null) return { kind: 'finished' };
   if (isUnplacedLeagueCard(model, opts.leagueFlight ?? false)) return { kind: 'approved' };
+
+  if (model.cupPlaces) {
+    const winner = model.cupPlaces.find((place) => place.rank === 1);
+    if (!winner) return { kind: 'finished' };
+    return { kind: 'cupWon', name: headlineNames(winner.memberNames)[0] };
+  }
 
   if (model.band === 'matchplay') {
     const match = model.match;
@@ -134,13 +142,15 @@ export function keepGoldTogether(words: Word[]): Word[] {
 
 /**
  * The headline's words in lines. A result headline breaks before its
- * preposition, as the artboard does («Marte vant» / «med 38 poeng»); the other
- * headlines run as one block that wraps on width.
+ * preposition, as the artboard does («Marte vant» / «med 38 poeng»), and a
+ * minicup before what was won («Selma vant» / «minicupen»); the other headlines
+ * run as one block that wraps on width.
  */
 export function headlineWordLines(words: Word[], spec: HeadlineSpec): Word[][] {
   const resultHeadline =
     spec.kind === 'won' || spec.kind === 'shared' || spec.kind === 'sharedMany';
   const gold = words.findIndex((w) => w.gold);
+  if (spec.kind === 'cupWon' && gold > 0) return [words.slice(0, gold), words.slice(gold)];
   if (!resultHeadline || gold < 1) return [words];
   return [words.slice(0, gold - 1), words.slice(gold - 1)];
 }
