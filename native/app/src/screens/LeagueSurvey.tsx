@@ -10,9 +10,13 @@
 // første forlater du det. Kvitteringen bytter ut skjemaet på samme skjerm, så
 // tilbake derfra er ligaen.
 //
+// Åpnet skjemaet seg selv fra Hjem (`selfOpened`), står «Ikke nå» på hvert
+// spørsmål og går rett til Hjem. Varselet blir da stående ulest til skjemaet er
+// besvart eller stengt: spilleren ba ikke om å få se det.
+//
 // Svarene ligger bare på skjermen til de er sendt. Ingenting lagres på
 // telefonen (kontrakten). Uten nett står de der, og «Send svarene» prøver igjen.
-import { useFocusEffect, usePreventRemove } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, usePreventRemove } from '@react-navigation/native';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LEAGUE_SURVEY, SURVEY_TEXT_MAX, type SurveyAnswers } from '../../../../lib/league/survey';
@@ -30,6 +34,7 @@ import {
   describeSurveySendFailure,
   surveyClosedBody,
   surveyEstimate,
+  surveyNotNowHint,
   surveyProgress,
   surveyTimeLeft,
 } from '../lib/surveyCopy';
@@ -45,9 +50,10 @@ export function LeagueSurvey(props: ScreenProps<'LeagueSurvey'>) {
 }
 
 function SurveyRoom({ navigation, route }: ScreenProps<'LeagueSurvey'>) {
-  const { leagueId } = route.params;
-  useMarkVisitRead('leagueSurvey', leagueId);
+  const { leagueId, selfOpened = false } = route.params;
   const [survey, setSurvey] = useState<LeagueSurveyPage | null>(null);
+  const seen = !selfOpened || (survey !== null && survey.state !== 'open');
+  useMarkVisitRead('leagueSurvey', leagueId, seen);
   const [failure, setFailure] = useState<LeagueLoadFailure | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -87,7 +93,9 @@ function SurveyRoom({ navigation, route }: ScreenProps<'LeagueSurvey'>) {
     return (
       <SurveyForm
         leagueId={leagueId}
+        closesAt={survey.closesAt}
         onSaved={() => setSurvey({ ...survey, state: 'answered' })}
+        onNotNow={selfOpened ? () => backTo(navigation, 'Home') : undefined}
       />
     );
   }
@@ -96,11 +104,17 @@ function SurveyRoom({ navigation, route }: ScreenProps<'LeagueSurvey'>) {
 
 function SurveyForm({
   leagueId,
+  closesAt,
   onSaved,
+  onNotNow,
 }: {
   leagueId: string;
+  closesAt: string;
   onSaved: () => void;
+  /** «Ikke nå», bare når skjemaet åpnet seg selv. */
+  onNotNow?: () => void;
 }) {
+  const navigation = useNavigation();
   const { colors, ui } = useTheme();
   const bottom = useBottomInsetUnlessKeyboard();
   const [index, setIndex] = useState(0);
@@ -120,7 +134,17 @@ function SurveyForm({
     setError(null);
     setIndex(index - 1);
   };
-  usePreventRemove(index > 0, back);
+  // «Ikke nå» er også en fjerning. Refen slipper den gjennom, som i `CreateGame.tsx`.
+  const leaving = useRef(false);
+  usePreventRemove(index > 0, ({ data }) => {
+    if (leaving.current) navigation.dispatch(data.action);
+    else back();
+  });
+  const notNow = () => {
+    if (inFlight.current) return;
+    leaving.current = true;
+    onNotNow?.();
+  };
 
   // Et nytt spørsmål bytter ut det gamle på samme sted: start øverst, og la
   // skjermleseren lese det. Ikke på det første, som ingen har bedt om å flytte til.
@@ -289,6 +313,23 @@ function SurveyForm({
           </Text>
         </Tap>
       </View>
+      {onNotNow ? (
+        <Tap
+          accessibilityRole="button"
+          accessibilityState={{ disabled: sending }}
+          disabled={sending}
+          onPress={notNow}
+          style={[styles.notNow, sending ? styles.dimmed : null]}
+          testID="survey-not-now"
+        >
+          <Text style={[ui.buttonSecondaryText, { color: colors.text }]}>{SURVEY_TEXT.notNow.button}</Text>
+        </Tap>
+      ) : null}
+      {onNotNow && index === 0 ? (
+        <Text style={[styles.hint, { color: colors.muted }]} testID="survey-not-now-hint">
+          {surveyNotNowHint(closesAt)}
+        </Text>
+      ) : null}
     </ScrollView>
   );
 }
@@ -372,6 +413,8 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 12, marginTop: 20 },
   action: { flex: 1, marginTop: 0 },
   dimmed: { opacity: 0.5 },
+  notNow: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+  hint: { ...NOTE, fontFamily: FONTS.sans, textAlign: 'center', marginTop: 8 + NOTE.marginTop },
   doneCard: { borderRadius: 16, borderWidth: 1, padding: 24, marginTop: 24 },
   doneTitle: { ...fraunces(500, 24, 31.2, { multiline: true }), letterSpacing: -0.48 },
   doneBody: { ...DONE_BODY, fontFamily: FONTS.sans, marginTop: 8 + DONE_BODY.marginTop },

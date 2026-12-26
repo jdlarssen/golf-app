@@ -23,6 +23,11 @@ vi.mock('@/lib/league/getMyLeagues', () => ({
   getMyLeagues: (...args: unknown[]) => getMyLeagues(...args),
 }));
 
+const surveyToOpen = vi.fn();
+vi.mock('@/lib/league/surveyOpening', () => ({
+  surveyToOpen: (...args: unknown[]) => surveyToOpen(...args),
+}));
+
 import { NextRequest } from 'next/server';
 import { GET } from './route';
 
@@ -37,6 +42,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, 'error').mockImplementation(() => {});
   getMyLeagues.mockResolvedValue({ leagues: [], joinable: [] });
+  surveyToOpen.mockResolvedValue(null);
 });
 
 describe('GET /api/liga', () => {
@@ -51,8 +57,23 @@ describe('GET /api/liga', () => {
   it('reads the leagues of the token’s user only, whatever the query says', async () => {
     const res = await call('token-meg', `?userId=99999999-9999-4999-8999-999999999999`);
     expect({ res, args: getMyLeagues.mock.calls[0] }).toEqual({
-      res: { status: 200, body: { leagues: [], joinable: [] } },
+      res: { status: 200, body: { leagues: [], joinable: [], surveyToOpen: null } },
       args: [ME],
+    });
+  });
+
+  it('#3044: names the league whose questionnaire should open, for the token’s user', async () => {
+    surveyToOpen.mockResolvedValue('liga-1');
+    expect((await call('token-meg')).body.surveyToOpen).toBe('liga-1');
+    expect(surveyToOpen).toHaveBeenCalledExactlyOnceWith(fake.client, ME);
+  });
+
+  it('#3044: the leagues come also when the questionnaire cannot be read', async () => {
+    getMyLeagues.mockResolvedValue({ leagues: [{ id: 'liga-1' }], joinable: [] });
+    surveyToOpen.mockRejectedValue(new Error('boom'));
+    expect(await call('token-meg')).toEqual({
+      status: 200,
+      body: { leagues: [{ id: 'liga-1' }], joinable: [], surveyToOpen: null },
     });
   });
 

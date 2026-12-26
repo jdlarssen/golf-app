@@ -98,6 +98,7 @@ import { openOrReturn } from '../lib/backTo';
 import type { AppTerminEntry } from '../../../../lib/games/appTerminView';
 import { fetchInboxUnreadCount } from '../data/inbox';
 import { fetchMyLeagues } from '../data/league';
+import { claimSurveyOpening } from '../data/leagueSurvey';
 import { fetchOwnProfile, type OwnProfile } from '../data/profile';
 import { startSyncTriggers } from '../data/syncTriggers';
 import { KonvoluttIcon, PinFlagHero } from '../components/icons/Icons';
@@ -166,9 +167,22 @@ export function Home({ navigation, route }: ScreenProps<'Home'>) {
   useEffect(() => navigation.addListener('blur', () => navigation.setParams({ deletedCup: undefined })), [navigation]);
   // Hjem står montert der du forlot den, ofte langt nede ved «Cupene dine». Kvitteringen er øverst.
   const homeScroll = useRef<ScrollView>(null);
+  const receiptShows = useRef(false);
   useEffect(() => {
+    receiptShows.current = deletedCup !== undefined;
     if (deletedCup) homeScroll.current?.scrollTo({ y: 0, animated: false });
   }, [deletedCup]);
+
+  // Spørreskjemaet om en ferdig liga åpner seg selv én gang (#3044), bare når
+  // Hjem står fremst. Står kvitteringen der, venter det til neste besøk.
+  const openSurvey = useCallback(
+    async (leagueId: string) => {
+      if (receiptShows.current || !navigation.isFocused()) return;
+      const open = await claimSurveyOpening(leagueId);
+      if (open && navigation.isFocused()) openOrReturn(navigation, 'LeagueSurvey', { leagueId, selfOpened: true });
+    },
+    [navigation],
+  );
 
   const [unread, setUnread] = useState(0);
   const latestUnread = useRef(0);
@@ -192,6 +206,7 @@ export function Home({ navigation, route }: ScreenProps<'Home'>) {
       (result) => {
         setLeagues(result.ok ? result.leagues : []);
         setJoinableLeagues(result.ok ? result.joinable : []);
+        if (result.ok && result.surveyToOpen) void openSurvey(result.surveyToOpen);
       },
       () => {
         setLeagues([]);
@@ -239,7 +254,7 @@ export function Home({ navigation, route }: ScreenProps<'Home'>) {
     } finally {
       setRefreshing(false);
     }
-  }, [userId, envelope]);
+  }, [userId, envelope, openSurvey]);
 
   // Cachen først, så nettet. To effekter fordi cachen bare skal leses én gang.
   useEffect(() => {
