@@ -256,7 +256,7 @@ export async function approveRegistrationCore(
 
   // #3174: the players of a cup round are set in the cup.
   const bundled = await inBundle(admin, game.id, game).catch(readFailed);
-  if (bundled !== false) return fail(bundled ? 'cup_roster_locked' : 'db_cascade', ctx);
+  if (bundled !== false) return fail(bundled ? 'cup_roster_locked' : 'db_update', ctx);
 
   // Every request row to approve. Captain: captain + all team children. Solo
   // or a single team member: just the one row.
