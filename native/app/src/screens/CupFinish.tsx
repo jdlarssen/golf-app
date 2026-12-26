@@ -21,6 +21,7 @@ import {
   FINISH_TEXT,
   MANAGE_APP_TEXT,
   cupFinishFailureText,
+  finishTextOf,
   manageLoadFailureText,
   matchFinishFailureText,
   matchesFinishLines,
@@ -45,7 +46,7 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
   const sending = useRef(false);
   const leaveWhenFocused = useLeaveWhenFocused(navigation);
   const [error, setError] = useState<string | null>(null);
-  const [matchDone, setMatchDone] = useState(false);
+  const [matchDone, setMatchDone] = useState<string | null>(null);
 
   const latest = useLatestLoad();
   const load = useCallback(async () => {
@@ -132,7 +133,7 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
   const sendCupFinish = async () => {
     setBusy(true);
     setError(null);
-    setMatchDone(false);
+    setMatchDone(null);
     // K11-2a: køen én gang til rett før kallet.
     if (!(await confirmClear())) {
       setBusy(false);
@@ -173,7 +174,7 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
     const result = await finishCupMatch(cupId, match.gameId, match.blocksFinish);
     if (result.ok) {
       setConfirming(null);
-      setMatchDone(true);
+      setMatchDone(finishTextOf(match).matchFinished);
     } else if (result.reason !== 'not_all_submitted') {
       setError(matchFinishFailureText(result.reason));
     }
@@ -200,7 +201,7 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
         </View>
         {current.blocksFinish ? (
           <Warning
-            text={formatMessage(FINISH_APP_TEXT.matchNotSubmitted, { match: labelOf(current) })}
+            text={formatMessage(finishTextOf(current).matchNotSubmitted, { match: labelOf(current) })}
             testID="cup-finish-match-missing"
           />
         ) : null}
@@ -236,7 +237,7 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
                   ? queueSyncingLabel(matchQueue)
                   : current.blocksFinish
                     ? FINISH_TEXT.anywayButton
-                    : FINISH_APP_TEXT.matchButton}
+                    : finishTextOf(current).matchButton}
             </Text>
           </Tap>
           <Tap
@@ -271,7 +272,7 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
       </View>
 
       {stale ? <Note text={FINISH_APP_TEXT.stale} testID="cup-finish-stale" /> : null}
-      {matchDone ? <Note text={FINISH_APP_TEXT.matchFinished} testID="cup-finish-match-done" /> : null}
+      {matchDone ? <Note text={matchDone} testID="cup-finish-match-done" /> : null}
       {error ? (
         <Text style={[styles.error, { color: colors.danger }]} testID="cup-finish-error">
           {error}
@@ -331,17 +332,17 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
               {stale ? null : (
                 <Tap
                   accessibilityRole="button"
-                  accessibilityLabel={`${FINISH_APP_TEXT.matchLink}: ${labelOf(match)}`}
+                  accessibilityLabel={`${finishTextOf(match).matchLink}: ${labelOf(match)}`}
                   disabled={busy}
                   onPress={() => {
                     setConfirming(match.gameId);
-                    setMatchDone(false);
+                    setMatchDone(null);
                     setError(null);
                   }}
                   style={styles.link}
                   testID={`cup-finish-open-match-${match.gameId}`}
                 >
-                  <Text style={[styles.linkText, { color: colors.primary }]}>{FINISH_APP_TEXT.matchLink}</Text>
+                  <Text style={[styles.linkText, { color: colors.primary }]}>{finishTextOf(match).matchLink}</Text>
                 </Tap>
               )}
             </View>
