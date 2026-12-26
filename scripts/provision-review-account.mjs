@@ -701,7 +701,11 @@ async function main() {
     : null;
   for (const line of cleanup ? cleanupLines(cleanup) : ['Kontoen finnes ikke ennå.']) console.log(`0. ${line}`);
   if (showOnly) return;
-  if (cleanup?.plan.stops.length) throw new Error('Stoppet før noe ble skrevet. Rydd radene over for hånd.');
+  if (cleanup?.plan.stops.length) throw new Error('Stoppet før noe ble skrevet. Se «Står det STOPP?» i docs/native/app-store-review-konto.md.');
+  if (cleanup) {
+    await deleteOwned(db, cleanup.plan, reviewUserId);
+    console.log('0. Det kontrolløren laget selv, er slettet.');
+  }
 
   // ------------------------------------------------------- 1. auth-brukeren
   let created = false;
@@ -740,6 +744,7 @@ async function main() {
     reviewUserId,
     {
       name: REVIEW_USER_NAME,
+      nickname: null,
       hcp_index: REVIEW_HCP_INDEX,
       handicap_updated_at: stamp,
       profile_completed_at: stamp,
@@ -795,8 +800,7 @@ async function main() {
   const friendship = await ensureFriendship(db, reviewUserId, demoPlayerId);
   console.log(`2e. Demo-spilleren ${DEMO_PLAYER.name} er klar; vennskapet ${friendship}.`);
   await turnOffRareShots(db, [reviewUserId, demoPlayerId]);
-  if (cleanup) await deleteOwned(db, cleanup.plan, reviewUserId);
-  console.log('2f. «Del sjeldne slag med alle» er av, og det kontrolløren laget selv, er slettet.');
+  console.log('2f. «Del sjeldne slag med alle» er av.');
 
   // ----------------------------------------------------------- 3–5. rundene
   // Hver butikk får to runder (#2561): stableford og scramble. Hver runde har
@@ -811,8 +815,8 @@ async function main() {
     const teamOf = (key) => (round.teams ? round.teams[key] : null);
     console.log(`── Runde: ${round.name} ──`);
     // -------------------------------------------------------- 3. demo-spillet
-    // Oppslag på NAVN, ikke på creator: arrangøren kan ha blitt flyttet (og et
-    // spill fra før #1909 står fortsatt på review-kontoen). Nyeste vinner.
+    // Oppslag på NAVN, ikke på creator, så gården under kan si fra om et fremmed
+    // spill. Det som sto på review-kontoen, er slettet i steg 0. Nyeste vinner.
     const existingGames = ok(
       'les games',
       await db
@@ -829,40 +833,17 @@ async function main() {
       // eneste som peker ut spillet, og «Demo Round — Tørny» er ikke reservert:
       // en ekte bruker kan kalle runden sin det samme. Steg 4-5 under sletter
       // alle scores og feier rosteret, så et feiltreff er uopprettelig. Vi
-      // godtar derfor bare et spill som ALT tilhører review-kontoen eller
-      // arrangøren — alt annet stopper med en melding som ber om opprydding for
-      // hånd, i stedet for å skrive blindt.
-      if (
-        game.created_by !== organizer.id &&
-        game.created_by !== reviewUserId
-      ) {
+      // godtar derfor bare et spill arrangøren eier — alt annet stopper med en
+      // melding som ber om opprydding for hånd, i stedet for å skrive blindt.
+      if (game.created_by !== organizer.id) {
         throw new Error(
-          `Fant et spill som heter «${round.name}» (${game.id}), men det eies ` +
-            `verken av review-kontoen eller arrangøren. Skriptet rører det ikke — ` +
-            `det ville slettet scorene og rosteret til noen andre. Sjekk spillet i ` +
+          `Fant en runde som heter «${round.name}» (${game.id}), men den eies ` +
+            `ikke av arrangøren. Skriptet rører den ikke — ` +
+            `det ville slettet scorene og rosteret til noen andre. Sjekk runden i ` +
             `databasen og rydd opp for hånd, eller gi demo-spillet et annet navn.`,
         );
       }
       console.log(`3. Demo-spillet fantes (${game.id}).`);
-      if (game.created_by !== organizer.id) {
-        // PostgREST svarer error == null på en update som ikke traff noe
-        // (AGENTS.md trap 2) — radtellingen er det eneste ekte suksess-signalet.
-        const reparented = ok(
-          'flytt demo-spillet til arrangøren',
-          await db
-            .from('games')
-            .update({ created_by: organizer.id })
-            .eq('id', game.id)
-            .select('id'),
-        );
-        if (reparented.length !== 1) {
-          throw new Error(
-            `flytt demo-spillet til arrangøren: traff ${reparented.length} rader, forventet 1`,
-          );
-        }
-        game.created_by = organizer.id;
-        console.log(`   Arrangør flyttet til ${organizerLabel}.`);
-      }
 
       // Formatoppsettet repareres på gjenkjøring (#1976). Runden i prod ble
       // opprettet med `mode_config: {}` av en eldre versjon av dette skriptet,
@@ -1290,10 +1271,10 @@ async function main() {
   );
   let league = existingLeagues[0] ?? null;
   if (league) {
-    if (league.created_by !== organizer.id && league.created_by !== reviewUserId) {
+    if (league.created_by !== organizer.id) {
       throw new Error(
         `Fant en liga som heter «${store.leagueName}» (${league.id}), men den eies ` +
-          `verken av review-kontoen eller arrangøren. Skriptet rører den ikke — ` +
+          `ikke av arrangøren. Skriptet rører den ikke — ` +
           `det ville slettet flightene og medlemmene til noen andre. Sjekk ligaen i ` +
           `databasen og rydd opp for hånd, eller gi demo-ligaen et annet navn.`,
       );
