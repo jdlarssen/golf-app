@@ -558,7 +558,8 @@ it('getCupSnapshot: the best ball is never played, and Nina is back in the cup',
       data: [
         game('best', { game_mode: 'best_ball', mode_config: { kind: 'best_ball', team_size: 2, teams_count: 2 } }),
         game('kari-per', { status: 'active', mode_config: { kind: 'singles_matchplay', team_size: 1, teams_count: 2, left_round_id: 'best' } }),
-        game('ola-nina', { source_game_id: 'best' }),
+        // Started after the withdrawal: what shows that Nina came back.
+        game('ola-nina', { source_game_id: 'best', status: 'finished', started_at: '2026-12-01T10:00:00Z' }),
       ],
     },
     { data: [] },
