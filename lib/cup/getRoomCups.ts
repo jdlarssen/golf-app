@@ -18,7 +18,7 @@ export type RoomCupRead = {
   playing: boolean;
   /**
    * «X av N kamper spilt» from the cup snapshot; `null` = no snapshot: the
-   * read failed, or the cup was gone by the time it ran.
+   * read failed, the cup was gone by the time it ran, or a skipped draft.
    */
   progress: { played: number; total: number } | null;
   /**
@@ -56,6 +56,8 @@ type CupStatusRow = {
 export async function getRoomCups(
   idsRes: Awaited<ReturnType<typeof getMyCupIds>>,
   unknownLabel: string,
+  /** The app's Home says «Ikke startet ennå» on a draft, without numbers. */
+  { skipDrafts = false } = {},
 ): Promise<
   | {
       ok: true;
@@ -89,7 +91,7 @@ export async function getRoomCups(
   // the ones that are not finished.
   const snapshots = await allSettledInBatches(
     live,
-    (cup) => getCupSnapshot(cup.id, unknownLabel),
+    async (cup) => (skipDrafts && cup.status === 'draft' ? null : getCupSnapshot(cup.id, unknownLabel)),
     CUPS_AT_A_TIME,
   );
   const playing = new Set(idsRes.playing);
