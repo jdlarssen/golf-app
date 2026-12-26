@@ -589,8 +589,8 @@ export async function fetchGameBundle(
   if (playersRes.error) throw new Error(playersRes.error.message);
   if (!gameRes.data) {
     // #1954 Del B: 0 rader betyr «borte eller skjult av RLS» bare når spørringen
-    // gikk som spilleren. Utløper tokenet og fornyelsen feiler, går den med
-    // anon-nøkkelen, og RLS svarer 0 rader uten feil. Da er det en feil.
+    // gikk som spilleren. Et kall uten spillerens innlogging stoppes i
+    // `supabase.ts` (#3044). Mangler innloggingen når svaret er her, er det en feil.
     if (!(await currentDeviceUserId())) {
       throw new Error(`Spillet ${gameId} ble hentet uten økt`);
     }
