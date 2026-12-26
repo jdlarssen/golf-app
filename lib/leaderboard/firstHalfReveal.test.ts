@@ -53,6 +53,7 @@ describe('tableClipsToFirstHalf', () => {
     'acey_deucey',
     'round_robin',
     'mini_cup',
+    'mixed_round',
     'chapman_matchplay',
     'gruesome_matchplay',
   ])('klipper ikke %s', (mode) => {
@@ -127,15 +128,16 @@ describe('revealActiveTable', () => {
     ['shamble', 'hidden'],
     ['patsome', 'hidden'],
     ['mini_cup', 'hidden'],
+    ['mixed_round', 'hidden'],
   ])('%s → %s', (mode, expected) => {
     expect(revealActiveTable(mode)).toBe(expected);
   });
 
   it('dekker hvert format i GameMode', () => {
-    // Lista over har 23 rader. Får GameMode et 24. medlem, stopper
+    // Lista over har 24 rader. Får GameMode et 25. medlem, stopper
     // kompilatoren REVEAL_ACTIVE_TABLE; denne raden stopper testlista.
     expect(Object.keys(REVEAL_ACTIVE_TABLE).sort()).toEqual(Object.keys(MODE_LABELS).sort());
-    expect(Object.keys(MODE_LABELS)).toHaveLength(23);
+    expect(Object.keys(MODE_LABELS)).toHaveLength(24);
   });
 
   it('skjuler et format den ikke kjenner', () => {

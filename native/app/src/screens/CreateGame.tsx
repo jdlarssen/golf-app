@@ -165,7 +165,8 @@ import { DRAW_TEXT, guestBallText, KNOCKOUT_READY_TEXT, round1Text, round2ForTex
 import { playerCountChoices, type KnockoutPlayers } from '../../../../lib/knockout/playerCounts';
 import { ballGameName, ballTeeOffs } from '../../../../lib/knockout/roundPlan';
 import { KNOCKOUT_DEFAULT_ROUND2_FOR, type KnockoutRound2For } from '../../../../lib/knockout/setup';
-import { MINI_CUP_DEFAULT_TIE, MINI_CUP_PAIRINGS, MINI_CUP_PLAYERS, type MiniCupPairing } from '../../../../lib/games/miniCup';
+import { FOUR_SEAT_PAIRINGS, type FourSeatPairing } from '../../../../lib/games/fourSeats';
+import { MINI_CUP_DEFAULT_TIE, MINI_CUP_PLAYERS } from '../../../../lib/games/miniCup';
 import type { StartType } from '../../../../lib/games/startType';
 import {
   DEFAULT_HOLE_CHOICE,
@@ -402,7 +403,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   const [teamsScreen, setTeamsScreen] = useState(false);
   // #3199: semifinalene arrangøren valgte, med de fire de ble valgt for. Er lista
   // en annen nå, gjelder det første forslaget igjen.
-  const [semifinals, setSemifinals] = useState<{ roster: string; pairing: MiniCupPairing } | null>(null);
+  const [semifinals, setSemifinals] = useState<{ roster: string; pairing: FourSeatPairing } | null>(null);
   // #3199: et Sluttspill for åtte eller seksten. Trekningen gjelder spillerne den
   // ble trukket for: er lista en annen nå, trekkes det på nytt.
   const [knockoutPlayers, setKnockoutPlayers] = useState<KnockoutPlayers>(4);
@@ -1191,7 +1192,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   const miniCupNames = players.map(
     (p) => knockoutNameOf(p.userId),
   );
-  const miniCupPairing = resolvedSetup.miniCupPairing ?? MINI_CUP_PAIRINGS[0];
+  const miniCupPairing = resolvedSetup.miniCupPairing ?? FOUR_SEAT_PAIRINGS[0];
   const miniCupTie = resolvedSetup.miniCupTie ?? MINI_CUP_DEFAULT_TIE;
   // #3097: nettets regel for steg 4 (`stepFourPlayers`): «Neste» er grå med
   // «Mangler: …» når lista ikke stemmer med formatet. En valgfri lista og en tom

@@ -55,7 +55,8 @@ import { NinesSetup } from './sections/NinesSetup';
 import { ShambleSetup } from './sections/ShambleSetup';
 import { PatsomeSetup } from './sections/PatsomeSetup';
 import { TeeShotSection } from './sections/TeeShotSection';
-import type { MiniCupPairing, MiniCupTieRule } from '@/lib/games/miniCup';
+import type { FourSeatPairing } from '@/lib/games/fourSeats';
+import type { MiniCupTieRule } from '@/lib/games/miniCup';
 import type { StartType } from '@/lib/games/startType';
 import { HOLE_CHOICE_FIELD, type HoleRule } from '@/lib/games/holeChoice';
 import type { EditSection } from '@/lib/games/editSections';
@@ -384,8 +385,10 @@ export type InitialValues = {
    * Minicup (#3199): who meets in the semifinals, and what decides a match that
    * ends all square. Set in the app; the web only carries them on.
    */
-  mini_cup_pairing?: MiniCupPairing;
+  mini_cup_pairing?: FourSeatPairing;
   mini_cup_tie?: MiniCupTieRule;
+  /** Byttelag (#3209): the setup as JSON. Set in the app; the web only carries it on. */
+  mixed_round_setup?: string;
   /**
    * Nines / Split Sixes (#278): scoring-modus ('gross' eller 'net'). Pre-fylles
    * fra DB i edit-flyt; nye spill defaulter til 'net' i useGameFormState.
@@ -832,6 +835,9 @@ export function GameForm({
           <input type="hidden" name="mini_cup_pairing" value={state.miniCupPairing ?? ''} />
           <input type="hidden" name="mini_cup_tie" value={state.miniCupTie ?? ''} />
         </>
+      )}
+      {gameMode === 'mixed_round' && (
+        <input type="hidden" name="mixed_round_setup" value={state.mixedRoundSetup ?? ''} />
       )}
       {state.isPatsome && (
         <>

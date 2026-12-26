@@ -34,6 +34,7 @@ const ALL_MODES: GameMode[] = [
   'patsome',
   'gruesome_matchplay',
   'mini_cup',
+  'mixed_round',
 ];
 
 const IN_SCOPE: GameMode[] = [
@@ -41,6 +42,8 @@ const IN_SCOPE: GameMode[] = [
   'stableford',
   'modified_stableford',
   'solo_strokeplay',
+  // The points a player has won stand, and they get no place (#3209).
+  'mixed_round',
 ];
 
 describe('supportsWithdrawal', () => {
@@ -70,7 +73,7 @@ describe('supportsWithdrawal', () => {
     expect(supportsWithdrawal('future_mode' as unknown as GameMode)).toBe(false);
   });
 
-  it('exactly four formats are in scope for v1', () => {
+  it('exactly five formats are in scope', () => {
     const supported = ALL_MODES.filter((m) => supportsWithdrawal(m));
     expect(supported.sort()).toEqual([...IN_SCOPE].sort());
   });

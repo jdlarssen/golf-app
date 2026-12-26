@@ -5,6 +5,7 @@
 // hvilke spillere som er med, hvilket par som følger hvilket kjønn, at slag
 // blir til gross, og at et spill vi ikke kan regne på svarer «nei» i stedet
 // for å kaste.
+import { MIXED_ROUND_SETUP } from '../../../../lib/games/__fixtures__/mixedRound';
 import { buildMiniCupConfig } from '../../../../lib/games/miniCup';
 import { determineWolfForHole } from '../../../../lib/wolf/wolfRotation';
 import type { LocalScore } from '../data/db';
@@ -280,6 +281,11 @@ describe('buildScoringContext', () => {
       { game: { ...bundle().game, gameMode: 'kølleskrekk' } },
       'unknown-mode',
     ],
+    ...(['active', 'finished'] as const).map((status): [string, Partial<GameBundle>, string] => [
+      `Byttelag (${status}): appen har ingen tavle for det ennå (#3209)`,
+      { game: { ...bundle().game, status, gameMode: 'mixed_round', modeConfig: MIXED_ROUND_SETUP } },
+      'unknown-mode',
+    ]),
     [
       'minicup med et oppsett denne app-versjonen ikke kjenner (#3199)',
       { game: { ...bundle().game, gameMode: 'mini_cup', modeConfig: { ...buildMiniCupConfig(), rounds: 2 } } },
@@ -554,6 +560,13 @@ describe('playerExtraForHole', () => {
   // #3199: slagene hører til matchen hullet er i, så ett tall finnes ikke.
   it('minicup: ukjent, aldri fullt handicap', () => {
     const game = { gameMode: 'mini_cup', modeConfig: { kind: 'mini_cup' } };
+    expect(playerExtraForHole(game, ch(20), 1, [])).toBeNull();
+    expect(playerStrokeHandicapFor(game, 20)).toBeNull();
+  });
+
+  // #3209: det samme i Byttelag, der slagene følger delen.
+  it('Byttelag: ukjent, aldri fullt handicap', () => {
+    const game = { gameMode: 'mixed_round', modeConfig: MIXED_ROUND_SETUP };
     expect(playerExtraForHole(game, ch(20), 1, [])).toBeNull();
     expect(playerStrokeHandicapFor(game, 20)).toBeNull();
   });

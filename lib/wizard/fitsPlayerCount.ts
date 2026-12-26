@@ -66,6 +66,7 @@ export function fitsPlayerCount(gameMode: GameMode, n: number): boolean {
     case 'skins':
     case 'bingo_bango_bongo':
     case 'mini_cup':
+    case 'mixed_round':
       return fitsStartCount(gameMode, n);
 
     // ── Nøyaktig 4 (2v2-matchplay) ──────────────────────────────────────────

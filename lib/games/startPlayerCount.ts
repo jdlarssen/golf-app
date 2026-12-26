@@ -1,4 +1,5 @@
 import { MINI_CUP_PLAYERS } from './miniCup';
+import { MIXED_ROUND_PLAYERS } from './mixedRound';
 
 /**
  * Player-count limits for the formats with a fixed roster size (#969, #2071,
@@ -32,6 +33,7 @@ export const START_COUNT_MODES = [
   'skins',
   'bingo_bango_bongo',
   'mini_cup',
+  'mixed_round',
 ] as const;
 
 export type StartCountMode = (typeof START_COUNT_MODES)[number];
@@ -47,6 +49,7 @@ export const START_COUNT_RANGES = {
   skins: { min: 2, max: 16 },
   bingo_bango_bongo: { min: 2, max: 4 },
   mini_cup: { min: MINI_CUP_PLAYERS, max: MINI_CUP_PLAYERS },
+  mixed_round: { min: MIXED_ROUND_PLAYERS, max: MIXED_ROUND_PLAYERS },
 } as const satisfies Record<StartCountMode, { min: number; max: number }>;
 
 export function isStartCountMode(gameMode: string): gameMode is StartCountMode {

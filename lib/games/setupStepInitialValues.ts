@@ -15,7 +15,9 @@
  * GameForm module.
  */
 import type { GameModeConfig } from '@/lib/scoring/modes/types';
-import { miniCupPairingOf, readMiniCupConfig, type MiniCupPairing, type MiniCupTieRule } from './miniCup';
+import type { FourSeatPairing } from './fourSeats';
+import { miniCupPairingOf, readMiniCupConfig, type MiniCupTieRule } from './miniCup';
+import { readMixedRoundConfig } from './mixedRound';
 
 export type SetupStepInitialValues = {
   wolf_scoring?: 'gross' | 'net';
@@ -39,8 +41,10 @@ export type SetupStepInitialValues = {
    */
   patsome_fourball_allowance_pct?: number | null;
   /** #3199: set in the app. The web form shows neither and only sends them on. */
-  mini_cup_pairing?: MiniCupPairing;
+  mini_cup_pairing?: FourSeatPairing;
   mini_cup_tie?: MiniCupTieRule;
+  /** #3209: the whole setup as JSON, set in the app. The web form only sends it on. */
+  mixed_round_setup?: string;
 };
 
 /**
@@ -112,6 +116,11 @@ export function buildSetupStepInitialValues(
       const setup = readMiniCupConfig(modeConfig);
       return setup ? { mini_cup_pairing: miniCupPairingOf(setup), mini_cup_tie: setup.tie } : {};
     }
+
+    case 'mixed_round':
+      return readMixedRoundConfig(modeConfig)
+        ? { mixed_round_setup: JSON.stringify(modeConfig) }
+        : {};
 
     default:
       return {};

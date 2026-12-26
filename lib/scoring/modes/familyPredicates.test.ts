@@ -46,6 +46,7 @@ const ALL_MODES: GameMode[] = [
   'patsome',
   'gruesome_matchplay',
   'mini_cup',
+  'mixed_round',
 ];
 
 // ---------------------------------------------------------------------------

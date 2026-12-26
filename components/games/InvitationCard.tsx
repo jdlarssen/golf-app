@@ -12,8 +12,8 @@ import { SocialProofText } from '@/components/games/SocialProofText';
 
 export type InvitationCardVariant = 'invite' | 'public' | 'member';
 
-/** Wolf and Round Robin are `team_size: 1`, but you play with a partner. */
-const NO_PLAY_STYLE: ReadonlySet<GameMode> = new Set(['wolf', 'round_robin']);
+/** Wolf, Round Robin and Byttelag are `team_size: 1`, but you play with a partner. */
+const NO_PLAY_STYLE: ReadonlySet<GameMode> = new Set(['wolf', 'round_robin', 'mixed_round']);
 
 const TERM =
   'text-xs leading-[normal] font-semibold text-muted';

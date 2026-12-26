@@ -3,8 +3,9 @@
 // and the two others the bronze final.
 //
 // This module owns the setup in `games.mode_config`: its shape, its limits, the
-// default and the three ways to draw the semifinals (AGENTS.md trap 4). The
-// validator, the engine and the app all read it from here. Who plays the
+// default (AGENTS.md trap 4). The three ways to draw the semifinals are the
+// pairings in `fourSeats.ts`; the first is the default. The validator, the engine
+// and the app all read it from here. Who plays the
 // finals is never stored: the engine finds it from the card
 // (`lib/scoring/modes/miniCup.ts`).
 //
@@ -16,6 +17,8 @@ import {
   knockoutBallCount,
   type KnockoutBracket,
 } from '@/lib/knockout/setup';
+
+import { FOUR_SEAT_PAIRINGS, isFourSeat, SEATS_BY_PAIRING, type FourSeatPairing } from './fourSeats';
 
 /**
  * The player on one side of a match: a seat (`game_players.team_number`, 1–4),
@@ -88,25 +91,15 @@ const AWARD_KEYS: readonly string[] = ['match', 'seat'] satisfies (keyof MiniCup
 /** The keys each kind of side has. */
 const SIDE_KEYS = { seat: ['seat'], winner_of: ['winner_of'], loser_of: ['loser_of'] } as const;
 
-/** The three ways four seats can meet in two semifinals. The first is the default. */
-export const MINI_CUP_PAIRINGS = ['12-34', '13-24', '14-23'] as const;
-export type MiniCupPairing = (typeof MINI_CUP_PAIRINGS)[number];
-
-const SEATS_BY_PAIRING: Record<MiniCupPairing, [[number, number], [number, number]]> = {
-  '12-34': [[1, 2], [3, 4]],
-  '13-24': [[1, 3], [2, 4]],
-  '14-23': [[1, 4], [2, 3]],
-};
-
 const SEMIFINAL_HOLES = { from: 1, to: 9 } as const;
 const FINAL_HOLES = { from: 10, to: 18 } as const;
 const WHOLE_ROUND = { from: 1, to: 18 } as const;
 
 /** The setup for a new minicup. Without a choice: 1 against 2, 3 against 4, last hole won. */
 export function buildMiniCupConfig(
-  choice: { pairing?: MiniCupPairing; tie?: MiniCupTieRule } = {},
+  choice: { pairing?: FourSeatPairing; tie?: MiniCupTieRule } = {},
 ): MiniCupConfig {
-  const [first, second] = SEATS_BY_PAIRING[choice.pairing ?? MINI_CUP_PAIRINGS[0]];
+  const [first, second] = SEATS_BY_PAIRING[choice.pairing ?? FOUR_SEAT_PAIRINGS[0]];
   return {
     kind: 'mini_cup',
     team_size: 1,
@@ -150,38 +143,10 @@ function twoMatches(): MiniCupMatch[] {
 }
 
 /** Which of the three draws a valid setup is: who seat 1 meets. */
-export function miniCupPairingOf(config: MiniCupConfig): MiniCupPairing {
+export function miniCupPairingOf(config: MiniCupConfig): FourSeatPairing {
   const semifinal = config.matches.find((m) => seatsOf(m).includes(1));
   const opponent = semifinal && seatsOf(semifinal).find((seat) => seat !== 1);
   return opponent === 3 ? '13-24' : opponent === 4 ? '14-23' : '12-34';
-}
-
-/**
- * Seats the players for a minicup. A player who has a seat keeps it; the others
- * get the free ones in the order of the list, so a list nobody has touched is
- * seats 1–4 from the top. A player past the fourth gets none.
- *
- * All four are one group on the course, so the flight is always 1. The two
- * columns are set together or not at all (`game_players_team_flight_consistency`).
- */
-export function seatMiniCupPlayers<T extends { team_number: number | null }>(
-  players: readonly T[],
-): (T & { team_number: number | null; flight_number: number | null })[] {
-  const taken = new Set<number>();
-  const kept = players.map(({ team_number: seat }) => {
-    if (seat === null || !isMiniCupSeat(seat) || taken.has(seat)) return null;
-    taken.add(seat);
-    return seat;
-  });
-  const free = [1, 2, 3, 4].filter((seat) => !taken.has(seat));
-  return players.map((player, i) => {
-    const seat = kept[i] ?? free.shift() ?? null;
-    return { ...player, team_number: seat, flight_number: seat === null ? null : 1 };
-  });
-}
-
-export function isMiniCupSeat(seat: number): boolean {
-  return Number.isInteger(seat) && seat >= 1 && seat <= MINI_CUP_PLAYERS;
 }
 
 /**
@@ -287,7 +252,7 @@ function areAwards(raw: unknown, matches: readonly MiniCupMatch[]): boolean {
   return raw.every((award: unknown) => {
     if (!isRecord(award) || !hasOnlyKeys(award, AWARD_KEYS) || decided.has(award.match)) return false;
     decided.add(award.match);
-    const isSeat = typeof award.seat === 'number' && isMiniCupSeat(award.seat);
+    const isSeat = typeof award.seat === 'number' && isFourSeat(award.seat);
     return isSeat && matches.some((match) => match.id === award.match);
   });
 }

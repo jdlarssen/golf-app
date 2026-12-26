@@ -104,6 +104,7 @@ export type RevealActiveTable = 'gross' | 'hidden';
  *    skins, BBB, nines, round robin, acey-deucey, shamble og patsome →
  *    venterommet bak `isRevealHidden` i hver sin `*View.tsx`. Minicup kan ikke
  *    lages med skjult stilling, og har ingen tavle på nettsiden (#3199).
+ *    Byttelag kan ha skjult stilling, og følger round robin (#3209).
  *
  * (Stiene over er relative til `app/[locale]/games/[id]/leaderboard/`.)
  *
@@ -137,6 +138,7 @@ export const REVEAL_ACTIVE_TABLE: Record<GameMode, RevealActiveTable> = {
   patsome: 'hidden',
   gruesome_matchplay: 'hidden',
   mini_cup: 'hidden',
+  mixed_round: 'hidden',
 };
 
 /**

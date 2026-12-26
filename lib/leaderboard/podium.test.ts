@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { mixedRoundResult } from '@/lib/games/__fixtures__/mixedRound';
 import { buildShareCardData } from '@/lib/games/buildShareCardData';
 import { PLACE_TIER, medalRank, nobodyWon, podiumFor, podiumPlace, type PodiumRow } from './podium';
 import { soloResultBoard, teamResultBoard } from './resultBoard';
@@ -198,6 +199,27 @@ describe('podiumFor: the rows', () => {
   it('one or two rows give one or two rows, and nothing empty', () => {
     expect(podiumFor(solo([['a', 38, 1]]))!.rows).toHaveLength(1);
     expect(podiumFor(solo([['a', 38, 1], ['b', 34, 2]]))!.rows).toHaveLength(2);
+  });
+});
+
+describe('podiumFor: Byttelag (#3209)', () => {
+  const lines = (withdrawn: string[] = []) =>
+    podiumFor(mixedRoundResult({ withdrawn }))!.rows.map((r) => [r.memberIds[0], r.rank, r.tied, r.total, r.unit]);
+
+  it('the points with their half, and two with the same points share the place', () => {
+    expect(lines()).toEqual([
+      ['a', 1, false, 7.5, 'points'],
+      ['c', 2, true, 5, 'points'],
+      ['d', 2, true, 5, 'points'],
+    ]);
+  });
+
+  it('a withdrawn player keeps the points and is not on it', () => {
+    expect(lines(['a'])).toEqual([
+      ['c', 1, true, 5, 'points'],
+      ['d', 1, true, 5, 'points'],
+      ['b', 3, false, 2.5, 'points'],
+    ]);
   });
 });
 

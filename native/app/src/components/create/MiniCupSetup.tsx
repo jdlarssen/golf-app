@@ -5,12 +5,11 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import {
-  MINI_CUP_PAIRINGS,
   MINI_CUP_PLAYERS,
   MINI_CUP_TIE_RULES,
-  type MiniCupPairing,
   type MiniCupTieRule,
 } from '../../../../../lib/games/miniCup';
+import { FOUR_SEAT_PAIRINGS, type FourSeatPairing } from '../../../../../lib/games/fourSeats';
 import { MINI_CUP_SETUP_TEXT, semifinalsLine } from '../../lib/formatSetupCopy';
 import { FONTS, interLine, useTheme } from '../../theme';
 import { Tap } from '../Tap';
@@ -24,9 +23,9 @@ export function MiniCupSetup({
 }: {
   /** Kortnavnene i listas rekkefølge. Bare med fire kan semifinalene velges. */
   names: readonly string[];
-  pairing: MiniCupPairing;
+  pairing: FourSeatPairing;
   tie: MiniCupTieRule;
-  onPairing: (pairing: MiniCupPairing) => void;
+  onPairing: (pairing: FourSeatPairing) => void;
   onTie: (tie: MiniCupTieRule) => void;
 }) {
   const { colors } = useTheme();
@@ -36,7 +35,7 @@ export function MiniCupSetup({
 
       <Question label={MINI_CUP_SETUP_TEXT.pairingLabel}>
         {names.length === MINI_CUP_PLAYERS
-          ? MINI_CUP_PAIRINGS.map((option, i) => (
+          ? FOUR_SEAT_PAIRINGS.map((option, i) => (
               <Option
                 key={option}
                 first={i === 0}

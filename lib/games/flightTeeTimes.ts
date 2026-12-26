@@ -38,7 +38,7 @@ export function isTeeInterval(value: unknown): value is TeeInterval {
 /**
  * Formats that always go out as one group, whatever the flight number says:
  * matchplay (the flight is the side, and no side goes out after the other),
- * wolf, round robin, acey deucey and nines.
+ * and the formats for one group of three to five players.
  */
 const ONE_GROUP_MODES: ReadonlySet<GameMode> = new Set<GameMode>([
   'singles_matchplay',
@@ -52,6 +52,7 @@ const ONE_GROUP_MODES: ReadonlySet<GameMode> = new Set<GameMode>([
   'acey_deucey',
   'nines',
   'mini_cup',
+  'mixed_round',
 ]);
 
 /**

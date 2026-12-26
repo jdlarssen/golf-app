@@ -6,6 +6,8 @@ import {
   stampNewMatchConfig,
 } from './modeConfigEdit';
 import { buildKnockoutBallConfig, buildMiniCupConfig } from './miniCup';
+import { MIXED_ROUND_SETUP } from './__fixtures__/mixedRound';
+import { readMixedRoundConfig } from './mixedRound';
 import type { GameModeConfig } from '@/lib/scoring/modes/types';
 
 /**
@@ -448,5 +450,22 @@ describe('mini_cup (#3199)', () => {
   it('a draft that switches to minicup is stamped', () => {
     const stableford = { kind: 'stableford', team_size: 1, points_table: 'standard' } as GameModeConfig;
     expect(editedModeConfig(stableford, buildMiniCupConfig())).toEqual({ ...buildMiniCupConfig(), ...stamps });
+  });
+});
+
+describe('mixed_round (#3209)', () => {
+  // The reader refuses a key it does not know, so a stamp here would make every
+  // new round unreadable.
+  it('a new round has no stamps, and can be read', () => {
+    const created = stampNewGameModeConfig(MIXED_ROUND_SETUP);
+    expect(created).toEqual(MIXED_ROUND_SETUP);
+    expect(readMixedRoundConfig(created)).not.toBeNull();
+  });
+
+  it('an edit saves the setup it was sent, and it can still be read', () => {
+    const sent = { ...MIXED_ROUND_SETUP, withdrawal: 'stop' } as const;
+    const saved = editedModeConfig(MIXED_ROUND_SETUP, sent);
+    expect(saved).toEqual(sent);
+    expect(readMixedRoundConfig(saved)).not.toBeNull();
   });
 });

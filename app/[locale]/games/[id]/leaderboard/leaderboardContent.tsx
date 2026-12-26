@@ -107,6 +107,7 @@ const BOARD_BY_MODE: Record<GameMode, 'own' | 'best_ball' | 'none'> = {
   shamble: 'own',
   patsome: 'own',
   mini_cup: 'own',
+  mixed_round: 'none',
 };
 
 export type LeaderboardContentOpts = {
