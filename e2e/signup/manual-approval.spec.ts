@@ -172,7 +172,10 @@ test.describe('Påmelding · manual_approval-modus (full flow) @gate', () => {
       await signInViaOtp(page, PLAYER_EMAIL!);
       await expect(page).toHaveURL(new RegExp(`/signup/${again.shortId}`), { timeout: 15_000 });
       await page.getByRole('button', { name: 'Send forespørsel' }).click();
-      await expect(page.getByTestId('request-sent-banner')).toBeVisible({ timeout: 15_000 });
+      // En av de to kvitteringene, som i testen over.
+      await expect(
+        page.getByTestId('request-sent-banner').or(page.getByTestId('request-pending')),
+      ).toBeVisible({ timeout: 15_000 });
 
       // Samme rad venter på svar igjen, uten den gamle avgjørelsen.
       const { data: row } = await admin
