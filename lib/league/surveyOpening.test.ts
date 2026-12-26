@@ -12,10 +12,11 @@ const OTHER = '55555555-5555-4555-8555-555555555555';
 const NOW = Date.parse('2027-04-02T12:00:00Z');
 const OPEN = '2027-04-11T21:59:59+00:00';
 
-type Notice = { id: string; payload: Record<string, unknown> };
+type Notice = { id: string; created_at: string; payload: Record<string, unknown> };
 /** `new_key`: from a newer build. The write must not drop it. */
 const notice = (id: string, extra = {}): Notice => ({
   id,
+  created_at: '2027-03-28T10:00:00+00:00',
   payload: { league_id: LEAGUE, league_name: 'Vinterligaen', closes_at: OPEN, reminder: false, new_key: 1, ...extra },
 });
 
@@ -124,6 +125,21 @@ describe('markSurveyShown and claimSurveyOpening', () => {
       ['eq', 'user_id', ME],
       ['is', 'payload->>shown_at', null],
     ]);
+  });
+
+  it('reads this league’s first notices only', async () => {
+    await markSurveyShown(admin, ME, LEAGUE, { now: NOW });
+    expect(filtersOf(opsOn('notifications')[0])).toContainEqual(['eq', 'payload->>league_id', LEAGUE]);
+  });
+
+  it('with two first notices, always writes on the oldest, whatever the order they come in', async () => {
+    const newer = { ...notice('a-newer'), created_at: '2027-03-29T10:00:00+00:00' };
+    for (const rows of [[newer, notice('oldest'), notice('z-same-time')], [notice('z-same-time'), notice('oldest'), newer]]) {
+      fake.reset();
+      notices = rows;
+      await markSurveyShown(admin, ME, LEAGUE, { now: NOW });
+      expect(filtersOf(opsOn('notifications', 'update')[0])).toContainEqual(['eq', 'id', 'oldest']);
+    }
   });
 
   it('opening by itself also puts the notice back in the inbox', async () => {
