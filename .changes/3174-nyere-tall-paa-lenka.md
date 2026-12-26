@@ -2,4 +2,4 @@
 type: fix
 issue: 3174
 ---
-Fører to i gruppa ulike tall på samme hull, sier føringslenka nå fra når et nyere tall har tatt over for ditt.
+Var du uten nett da en annen i gruppa førte et nyere tall på samme hull, sier føringslenka nå fra når slaget ditt sendes.

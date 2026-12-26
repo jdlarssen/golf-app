@@ -192,7 +192,7 @@ it.each<[string, Partial<StoredLink>, RegExp]>([
   [
     'two players on hole 6 and one on 2, while a stroke is sent',
     { replaced: [{ playerId: 'Even', hole: 6 }, { playerId: 'Selma', hole: 6 }, { playerId: 'Even', hole: 2 }], waiting: [{ playerId: 'Even', hole: 7, strokes: 4, at: '2026-05-08T10:00:00.000Z' }] },
-    /^Sender slag.*Hull 2 og 6: En annen/,
+    /^Sender slag.*Hull 2 og 6: En annen i gruppa har ført nyere tall\. Det er de som gjelder\.$/,
   ],
   ['a refused stroke too', { replaced: [{ playerId: 'Even', hole: 6 }], notSaved: 1 }, /^1 slag ble ikke lagret.*Hull 6: En annen/],
   ['a card stored before this', {}, /^Alle slag er sendt\.$/],
