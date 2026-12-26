@@ -89,6 +89,7 @@ export async function spawnWeeklyRepeat(
       groupId: source.group_id,
       teeOffNow: false,
       isKnockoutBall: isKnockoutBall(source.mode_config),
+      gameMode: source.game_mode,
     })
   ) {
     return { spawned: false, reason: 'not_standalone' };

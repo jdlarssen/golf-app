@@ -17,12 +17,16 @@ export type CanRepeatWeeklyInput = {
   teeOffNow: boolean;
   /** One ball in a knockout for eight or sixteen (`isKnockoutBall`, #3199): a copy of it would have no knockout. */
   isKnockoutBall: boolean;
+  /** Null: not judged here (the form asks again with the format on screen). */
+  gameMode: string | null;
 };
 
 /**
  * May this round repeat weekly? Only a standalone round: no cup match, no
  * league round, no derived game, no club tournament (`isClubTournament`), no
- * tee-off «Nå» and no ball in a knockout. The one home of the rule (AGENTS.md trap #4): the wizard
+ * tee-off «Nå», no ball in a knockout and no byttelag: its setup names exactly
+ * four, and the next round leaves out whoever withdrew or is blocked (#3209).
+ * The one home of the rule (AGENTS.md trap #4): the wizard
  * shows the switch by it, the server forces `false` by it, and the finish tail
  * checks it again. The DB's `games_repeat_weekly_standalone` CHECK (0240)
  * covers the first three; `weeklyRepeat.test.ts` holds the two together.
@@ -34,10 +38,11 @@ export function canRepeatWeekly({
   groupId,
   teeOffNow,
   isKnockoutBall,
+  gameMode,
 }: CanRepeatWeeklyInput): boolean {
   if (tournamentId || leagueRoundId || sourceGameId || isKnockoutBall) return false;
   if (isClubTournament({ groupId, tournamentId })) return false;
-  return !teeOffNow;
+  return !teeOffNow && gameMode !== 'mixed_round';
 }
 
 const LOCAL_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;

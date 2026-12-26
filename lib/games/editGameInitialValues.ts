@@ -221,6 +221,8 @@ function repeatWeeklyValues(
       groupId: null,
       teeOffNow: false,
       isKnockoutBall: isKnockoutBall(game.mode_config),
+      // The links only: a draft can change its format in the form.
+      gameMode: null,
     }),
   };
 }

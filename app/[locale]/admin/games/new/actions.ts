@@ -130,6 +130,7 @@ async function createGameInternal(
     teeOffNow: formData.get('tee_off_now') === '1',
     // The balls of a knockout are never made from this form.
     isKnockoutBall: false,
+    gameMode: String(formData.get('game_mode') ?? ''),
   });
   // #2451: start times per flight for a standalone round, never a cup match.
   // The raw cup id again: it can only make the server stricter.

@@ -203,6 +203,7 @@ async function updateGameInternal(
     groupId: savedGroupId,
     teeOffNow: formData.get('tee_off_now') === '1',
     isKnockoutBall: isKnockoutBall(existing.mode_config),
+    gameMode: String(formData.get('game_mode') ?? ''),
   });
   // #2451: start times per flight only for a standalone round, judged from
   // the stored links like repeatAllowed: a cup match, a league round and a
