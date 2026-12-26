@@ -4,6 +4,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { MAX_FLIGHT_SIZE, flightIsFreeGrouping } from '@/lib/games/flightScope';
 import { offeredFlightNumbers } from '@/lib/games/startlist';
 import { expectedTeamSize } from '@/lib/games/teamScope';
+import { inBundle } from '@/lib/games/roundBundle';
 import { expectAffected, NoRowsAffectedError } from '@/lib/supabase/affectedRows';
 import { recountGroup, revertRows } from '@/lib/games/flightMoveGuard';
 import type { GameMode } from '@/lib/scoring/modes/types';
@@ -109,12 +110,15 @@ export async function joinFlightCore(
 
   const { data: game, error: gameError } = await admin
     .from('games')
-    .select('status, game_mode, mode_config')
+    .select('status, game_mode, mode_config, tournament_id, is_round_card, source_game_id')
     .eq('id', gameId)
     .maybeSingle<{
       status: string;
       game_mode: GameMode;
       mode_config: { team_size?: number } | null;
+      tournament_id: string | null;
+      is_round_card: boolean;
+      source_game_id: string | null;
     }>();
 
   if (gameError) {
@@ -123,6 +127,14 @@ export async function joinFlightCore(
   }
   if (!game || game.status !== 'scheduled') {
     return { ok: false, error: 'game_not_scheduled' };
+  }
+
+  // #3174: the flights of a cup round are set with its matches.
+  try {
+    if (await inBundle(admin, gameId, game)) return { ok: false, error: 'flight_bound_to_team' };
+  } catch (err) {
+    console.error('[joinFlight] bundle read failed', err);
+    return { ok: false, error: 'db_error' };
   }
 
   // #2290: the format decides, not just whether the player has a team yet.
