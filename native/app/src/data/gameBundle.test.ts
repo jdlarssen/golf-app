@@ -544,6 +544,7 @@ describe('gameBundle', () => {
       createdBy: 'user-admin',
       scoreVisibility: 'live',
       tournamentId: null,
+      cupStatus: null,
       foursomesSide1TeeStarterUserId: null,
       foursomesSide2TeeStarterUserId: null,
       sideTournamentEnabled: true,
@@ -812,6 +813,14 @@ describe('gameBundle', () => {
         scheduledTeeOffAt: '2027-05-01T08:00:00.000Z',
         roster: [{ userId: 'nina', teamNumber: 2, withdrawnAt: '2027-05-01T06:00:00.000Z' }],
       });
+    });
+
+    it('cupens status står i bundelen, og er null når den ikke kan leses', async () => {
+      for (const [tournament, cupStatus] of [[{ status: 'finished' }, 'finished'], [null, null]] as const) {
+        riggFetch({ tournament_id: 'cup-1', tournament });
+        const { refreshGameBundle } = bundleModule();
+        expect((await refreshGameBundle(GAME)).game.cupStatus).toBe(cupStatus);
+      }
     });
 
     it('runden kan ikke leses: ukjent, og matchen åpnes likevel', async () => {
