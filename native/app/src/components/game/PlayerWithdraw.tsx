@@ -42,7 +42,8 @@ export function PlayerWithdraw({
   /** Spillet slagene lagres under: vertsspillet for en avledet cup-kamp. */
   scoresGameId?: string;
   gameName: string;
-  kind: PlayerWithdrawKind;
+  /** `null`: nothing to withdraw from here. Only the answer to a refused try still stands (#3199). */
+  kind: PlayerWithdrawKind | null;
   onChanged: () => Promise<void>;
   onLeft: () => void;
   /** `kind: 'cup'`: åpner cupens egen skjerm. */
@@ -55,7 +56,7 @@ export function PlayerWithdraw({
   // kortet avvises etterpå og er tapt, så lenka venter til hele rundens kø er tom (`isBlockingLock`). Cup-lenka åpner bare cupens
   // egen skjerm, som har sin egen sperre.
   const { counts: queueCountsFor, confirmClear } = useQueueGate(
-    kind === 'cup' ? [] : [...new Set([gameId, scoresGameId ?? gameId])],
+    kind === 'cup' || kind === null ? [] : [...new Set([gameId, scoresGameId ?? gameId])],
   );
   const queue = queueCountsFor();
   const queueBlocked = isQueueBlocked(queue);
@@ -97,6 +98,13 @@ export function PlayerWithdraw({
     );
   };
 
+  const noticeLine = notice ? (
+    <Text style={ui.error} testID="player-withdraw-notice">
+      {notice}
+    </Text>
+  ) : null;
+  if (kind === null) return noticeLine && <View style={styles.wrap}>{noticeLine}</View>;
+
   return (
     <View style={styles.wrap}>
       <Tap
@@ -119,11 +127,7 @@ export function PlayerWithdraw({
           {queueGuardText(queue)}
         </Text>
       ) : null}
-      {notice ? (
-        <Text style={ui.error} testID="player-withdraw-notice">
-          {notice}
-        </Text>
-      ) : null}
+      {noticeLine}
     </View>
   );
 }

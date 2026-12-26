@@ -120,7 +120,16 @@ export default async function TrekkFraPage({
     game.status === 'active' && supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config));
 
   if (!isPreStart && !isActiveWithdrawable) {
-    redirect({ href: `/games/${id}`, locale });
+    if (errorCode !== 'game_locked') redirect({ href: `/games/${id}`, locale });
+    // #3199: the round started before the withdrawal went through.
+    return (
+      <AppShell>
+        <TopBar backHref={`/games/${id}`} backLabel={t('backToGame')} kicker={t('kicker')} />
+        <Banner tone="error" testId="withdraw-locked">
+          {errorMessage}
+        </Banner>
+      </AppShell>
+    );
   }
 
   // #2358: samme regel som kjernen (`lib/games/teamCaptaincy.ts`). Laget er
