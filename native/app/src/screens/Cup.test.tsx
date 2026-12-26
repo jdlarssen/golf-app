@@ -12,9 +12,11 @@ import type { CupResult } from '../data/cup';
 import type { ScreenProps } from '../navigation';
 import { cupMatch, finishedCup, liveCup, ME, RESULTS } from '../test/cupFixtures';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
+import { fireForeground } from '../test/syncTriggersMock';
 import { Cup } from './Cup';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
+jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 jest.mock('../lib/useMarkVisitRead');
 jest.mock('../session', () => ({
   useSession: () => ({ userId: 'user-me', email: 'meg@example.test' }),
@@ -741,4 +743,11 @@ describe('Cup — en bygget runde mens den spilles', () => {
     await screen.findByTestId('cup-name');
     expect(screen.queryByTestId('cup-open-links')).toBeNull();
   });
+});
+
+it('cupen vises på nytt når telefonen våkner', async () => {
+  answer({ ok: true, view: liveCup() }, { ok: true, view: liveCup({ name: 'Nytt navn' }) });
+  await renderCup();
+  await act(async () => fireForeground());
+  expect(screen.getByTestId('cup-name')).toHaveTextContent('Nytt navn');
 });
