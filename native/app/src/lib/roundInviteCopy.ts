@@ -24,6 +24,7 @@ export const ROUND_INVITE_TEXT = {
   messageLabel: 'Valgfri hilsen til arrangøren',
   messagePlaceholder: '«Hei! Jeg er kompis av Per — håper det er plass.»',
   closed: 'Påmeldingen er stengt. Arrangøren gjør de siste justeringene før start.',
+  closedCup: 'Runden hører til en cup. Spillerne settes i cupen, så du kan ikke melde deg på her.',
   locked: 'Spillet er startet eller avsluttet — påmelding er stengt.',
   notFound: 'Fant ikke spillet. Lenken kan være feil.',
   wrongMode: 'Påmelding er ikke åpen for dette spillet.',

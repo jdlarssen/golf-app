@@ -47,6 +47,7 @@ describe('paritet mot messages/no.json', () => {
     expect(INBOX_TEXT.forbidden).toBe(web.status.forbidden);
     expect(INBOX_TEXT.gameLocked).toBe(signups.game_locked);
     expect(INBOX_TEXT.noTeamSlot).toBe(signups.no_team_slot);
+    expect(INBOX_TEXT.cupRosterLocked).toBe(signups.cup_roster_locked);
     expect(INBOX_TEXT.courseForbidden).toBe(web.status.courseForbidden);
     expect(INBOX_TEXT.courseChanged).toBe(web.status.courseChanged);
     expect(INBOX_TEXT.courseHoleCountLocked).toBe(web.status.courseHoleCountLocked);
