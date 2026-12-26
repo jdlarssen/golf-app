@@ -16,6 +16,7 @@ import {
   type WizardDraft,
 } from './wizardStatePersistence';
 import { chooseCourse, chooseTee, setTeeOff } from '@/tests/courseAndTimeDriver';
+import { MIXED_ROUND_SETUP } from '@/lib/games/__fixtures__/mixedRound';
 
 // #1380: veiviseren speiler nå utfyllingen til sessionStorage. Nullstill
 // mellom testene så et utkast fra én test ikke gjenopprettes i den neste.
@@ -2534,5 +2535,15 @@ describe('GameWizard → Hjem-kortet — #2459 steg 1 alene gir ikke kort', () =
     fireEvent(window, new Event('pagehide'));
     render(<ResumeDraftCard userId={USER_ID} />);
     expect(await screen.findByTestId('resume-draft-card')).toBeInTheDocument();
+  });
+});
+
+describe('GameWizard — Byttelag (#3209)', () => {
+  it('sender oppsettet uendret videre, som i en revansje', () => {
+    const { container } = renderWizard({
+      initialValues: { game_mode: 'mixed_round', mixed_round_setup: JSON.stringify(MIXED_ROUND_SETUP) },
+    });
+    const sent = new FormData(container.querySelector('form')!).get('mixed_round_setup');
+    expect(JSON.parse(String(sent))).toEqual(MIXED_ROUND_SETUP);
   });
 });

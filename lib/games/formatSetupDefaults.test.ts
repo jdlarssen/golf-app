@@ -22,6 +22,8 @@ describe('formatSetupDefaults', () => {
     ['shamble', 4],
     ['patsome', 2],
     ['solo_strokeplay', 1],
+    ['mini_cup', 1],
+    ['mixed_round', 1],
   ] as const)('%s starter på lag à %i', (mode, size) => {
     expect(defaultTeamSizeForMode(mode)).toBe(size);
   });

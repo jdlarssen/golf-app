@@ -5,10 +5,11 @@ import {
   deriveDefaultGenders,
   validateTeamSizeFormat,
 } from './useGameFormState';
-import type { CourseOption, PlayerOption } from './GameForm';
+import type { CourseOption, InitialValues, PlayerOption } from './GameForm';
 import type { TeamSize } from './TeamSizeSelector';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { teamGridShape } from '@/lib/games/teamFormatLimits';
+import { MIXED_ROUND_SETUP } from '@/lib/games/__fixtures__/mixedRound';
 import { wizardDraftFromState } from './wizardStatePersistence';
 
 // #3099: a new round's clock is the device's zone (`browserTimeZone`). The
@@ -3378,5 +3379,17 @@ describe('the tee-off clock\'s zone (#3099)', () => {
     } finally {
       device.zone = 'Europe/Oslo';
     }
+  });
+});
+
+describe('useGameFormState — Byttelag (#3209)', () => {
+  it('oppsettet overlever lagring og gjenopptak av et utkast', () => {
+    const mixed_round_setup = JSON.stringify(MIXED_ROUND_SETUP);
+    const open = (initialValues: Partial<InitialValues>) =>
+      renderHook(() =>
+        useGameFormState({ players: PLAYERS, courses: COURSES, initialValues: { game_mode: 'mixed_round', ...initialValues } }),
+      ).result.current;
+    const { values } = wizardDraftFromState({ state: open({ mixed_round_setup }), nameTouched: false });
+    expect(open({ ...values }).mixedRoundSetup).toBe(mixed_round_setup);
   });
 });

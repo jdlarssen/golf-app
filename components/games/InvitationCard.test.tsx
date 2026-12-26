@@ -104,6 +104,20 @@ describe('InvitationCard (#2266)', () => {
     expect(bare).not.toHaveTextContent(card.tee.replace('{name}', '').trim());
   });
 
+  // #3209: you play with a partner on some holes, so it is not «hver for seg».
+  it('Byttelag has no play style', () => {
+    render(
+      <InvitationCard
+        {...base}
+        gameMode="mixed_round"
+        modeConfig={{ kind: 'mixed_round', team_size: 1 } as unknown as typeof base.modeConfig}
+      />,
+    );
+    const invitation = screen.getByTestId('invitation-card');
+    expect(invitation).not.toHaveTextContent(card.playStyle.solo);
+    expect(invitation).not.toHaveTextContent(card.playStyle.team);
+  });
+
   it('a Dubai round shows its own clock with «lokal tid» under it; an Oslo round has no note (#3099)', () => {
     // 06:00Z on 20 Dec is 10:00 in Dubai (UTC+4), 07:00 in Oslo.
     const dubai = render(

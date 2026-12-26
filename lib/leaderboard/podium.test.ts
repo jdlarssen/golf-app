@@ -220,6 +220,8 @@ describe('podiumFor: Byttelag (#3209)', () => {
       ['d', 1, true, 5, 'points'],
       ['b', 3, false, 2.5, 'points'],
     ]);
+    expect(podiumFor(mixedRoundResult({ withdrawn: ['a'] }))!.winners.map((r) => r.memberIds[0])).toEqual(['c', 'd']);
+    expect(lines(['a', 'c']).map(([id]) => id)).toEqual(['d', 'b']);
   });
 });
 
