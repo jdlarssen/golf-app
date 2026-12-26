@@ -99,7 +99,7 @@ export function DeliveryView({
       )}
 
       <div className="mt-auto pt-[18px]">
-        <div role="alert">{problem && <Note body={t(problem === 'refused' ? 'deliverRefused' : 'deliverFailed')} />}</div>
+        <div role="alert">{problem && toDeliver.length > 0 && <Note body={t(problem === 'refused' ? 'deliverRefused' : 'deliverFailed')} />}</div>
         {toDeliver.length > 0 && (
           <Button
             size="large"
