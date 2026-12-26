@@ -15,6 +15,7 @@ import { getCupSnapshot, type CupRosterPlayer } from '@/lib/cup/getCupSnapshot';
 import { loadCupSideReports } from '@/lib/cup/loadCupSideReports';
 import type { CupMatchSummary } from '@/lib/cup/computeCupLeaderboard';
 import { activeCupHosts, matchBlocksOneTapFinish } from '@/lib/cup/matchSubmissionStatus';
+import { matchTitle } from '@/lib/cup/cupRoster';
 import { undecidedMatches } from '@/lib/cup/undecidedMatches';
 import { undecidedNote } from '@/lib/cup/undecidedNote';
 import { formatPoints } from '@/lib/cup/formatPoints';
@@ -486,9 +487,9 @@ export async function CupManagement({
         failedMatchesList={failedMatchesList}
         unstartedMatches={leaderboard.matches
           .filter(losesItsPointsAtFinish)
-          .map((m) => m.matchLabel ?? t('matchFallback'))}
+          .map((m) => matchTitle(m.matchLabel, m.sides, t('manage.mot')) ?? t('matchFallback'))}
         undecidedNote={undecidedNote(
-          undecidedMatches(leaderboard.matches, { all: errorCode === 'matches_not_submitted' }),
+          undecidedMatches(leaderboard.matches, { all: errorCode === 'matches_not_submitted', versus: t('manage.mot') }),
           t('matchFallback'),
           (key, values) => t(`undecided.${key}`, values),
         )}

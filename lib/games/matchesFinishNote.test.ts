@@ -20,6 +20,10 @@ describe('what the finish of a round says about its matches (#3174)', () => {
     ],
   });
   const playing = match('Singel 1', 'active');
+  const named = (one: string, two: string) => {
+    const row = match('Singel', 'scheduled');
+    return { ...row, game_players: row.game_players.map((p, i) => ({ ...p, users: { name: [one, two][i], nickname: null } })) };
+  };
 
   it.each([
     ['three matches', [playing, playing, playing], null, 'De 3 matchene på runden avsluttes samtidig.'],
@@ -35,6 +39,12 @@ describe('what the finish of a round says about its matches (#3174)', () => {
       [match('Singel 1', 'scheduled'), match(null, 'draft')],
       null,
       'Disse matchene startet aldri og gir ingen poeng: Singel 1, Match. Skal de telle, må du starte dem først.',
+    ],
+    [
+      'two with the same name that never started',
+      [named('Kari', 'Per'), named('Selma', 'Nina')],
+      null,
+      'Disse matchene startet aldri og gir ingen poeng: Kari mot Per · Singel, Selma mot Nina · Singel. Skal de telle, må du starte dem først.',
     ],
     ['a match decided by a withdrawal', [playing, match('Singel 2', 'scheduled', '2026-12-20T10:00:00Z')], null, 'Matchen på runden avsluttes samtidig.'],
     ['an ordinary game', [], null, null],
@@ -62,6 +72,7 @@ describe('what the finish of a round says about its matches (#3174)', () => {
       [1, 2, 3, 4, 5, 6, 7].map((n) => undecided(`M${n}`, [])),
       'Ikke avgjort: M1, M2, M3, M4, M5 og 2 til. Avslutter du nå, gir matchene ingen poeng.',
     ],
+    ['the players say which match', { status: 'active' }, [undecided('Singel', [], { sides: ['Selma', 'Nina'] })], 'Ikke avgjort: Selma mot Nina · Singel. Avslutter du nå, gir matchen ingen poeng.'],
     ['a finished cup', { status: 'finished' }, [undecided('Singel 1', [18])], null],
   ])('the matches without a result: %s', async (_what, tournament, matches, text) => {
     const fake = createAdminClientMock({
