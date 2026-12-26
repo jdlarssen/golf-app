@@ -92,6 +92,17 @@ it('enters par first, locks a delivered card, and delivers for the guest only', 
   expect(screen.getAllByRole('button')[0]).toHaveTextContent('Even');
 });
 
+it.each([
+  ['a guest can deliver', false, 2],
+  ['the guest has delivered, and a player with an account has holes left', true, 1],
+])('%s: what a delivery does is said only while there is a card to deliver', async (_, delivered, sentences) => {
+  await open({ state: 'active', card: { ...card, players: [player('Selma', false, false), player('Even', true, delivered)] } });
+  for (let hole = 1; hole <= 18; hole++) fireEvent.click(screen.getAllByRole('button').at(-1)!);
+  const missing = screen.getByRole('heading').nextElementSibling!.textContent!;
+  expect(missing).toMatch(/^Hull 1, 2,.* og 18 mangler slag\./);
+  expect(missing.match(/\./g)).toHaveLength(sentences);
+});
+
 it('stays on the hole when its last player gets a number', async () => {
   await open({ state: 'active', card });
   const heading = screen.getByRole('heading').textContent;
