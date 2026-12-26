@@ -118,10 +118,12 @@ try {
     phone.bilde(`${kind}-1`);
     await press('survey-option-4');
     phone.bilde(`${kind}-2`);
+    check(`${kind}: «Neste» kan rulles opp over telefonens knapper`, await phone.rull('survey-forward'), true);
+    phone.bilde(`${kind}-3-neste`);
     await press('survey-forward');
     check(`${kind}: spørsmål 2 kommer`, await at(2), 'Spørsmål 2 av 12');
     await phone.rull('survey-forward');
-    phone.bilde(`${kind}-3`);
+    phone.bilde(`${kind}-4`);
   }
 } finally {
   phone.siste();

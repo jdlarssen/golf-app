@@ -52,8 +52,8 @@ export const slag = async (game, user, hole) =>
   must(await db.from('scores').select('strokes').eq('game_id', game).eq('user_id', user.id).eq('hole_number', hole).maybeSingle())?.strokes;
 
 /** One phone. `target` is a testID, or `{ text }` for a line that contains the text. `navn` goes first in its file names. */
-export function telefon(serial = 'emulator-5554', navn = '') {
-  let size = { w: 1080, h: 2400 };
+export function telefon(serial = 'emulator-5554', navn = '', { stopWhenGone = false } = {}) {
+  let size = { w: 1080, h: 2400, bar: 126 };
   // The arguments may hold a password, so an error never repeats them.
   const adb = (args, options = {}) => {
     try {
@@ -88,13 +88,36 @@ export function telefon(serial = 'emulator-5554', navn = '') {
 
   /** Everything typed into the phone, so it can be taken out of the log. */
   const typed = new Set();
+  const clean = (text) => [...typed].reduce((all, word) => all.replaceAll(word, '<typed>'), text).replace(/eyJ[\w.-]+/g, '<token>').replace(/sb_(publishable|secret)_[\w-]+/g, '<key>');
   /** The phone's whole log: the app, its JavaScript, crashes, and what the system did to the app (events). */
   const keepLog = (file) => {
     try {
-      let log = adb(['logcat', '-d', '-v', 'threadtime', '-b', 'main,system,crash,events'], { timeout: 60000 }).toString();
-      for (const text of typed) log = log.replaceAll(text, '<typed>');
-      writeFileSync(`${out}/${navn}telefon-${file}.txt`, log.replace(/eyJ[\w.-]+/g, '<token>').replace(/sb_(publishable|secret)_[\w-]+/g, '<key>'));
+      const log = adb(['logcat', '-d', '-v', 'threadtime', '-b', 'main,system,crash,events'], { timeout: 60000 }).toString();
+      writeFileSync(`${out}/${navn}telefon-${file}.txt`, clean(log));
     } catch (e) { console.log(`  ${e.message}`); }
+  };
+
+  /** Android's own account of why the app's processes ended, newest first. */
+  const exits = () => shell(`dumpsys activity exit-info ${APP}`);
+  /** The reports of crashes in machine code. The parts that show memory are left out. */
+  const tombstones = () => shell("su 0 sh -c 'cd /data/tombstones && ls -la && for f in $(ls -t | grep -v pb | head -3); do echo \"== $f\"; sed \"/^memory near/,\\$d\" $f | head -150; done'", 60000);
+  /** All that can tell a crash in machine code, a stop by Android and a close by the app from each other. */
+  const keepTraces = (file) => {
+    const parts = {
+      'process id now (empty: no process)': () => shell(`pidof ${APP} || true`),
+      'exit-info': exits,
+      tombstones,
+      'crash buffer': () => shell('logcat -d -v threadtime -b crash | tail -300', 60000),
+      activities: () => shell('dumpsys activity activities | head -80'),
+      memory: () => shell('cat /proc/meminfo | head -8; dumpsys activity lru | head -30'),
+    };
+    let text = '';
+    for (const [title, read] of Object.entries(parts)) {
+      try { text += `\n##### ${title}\n${read()}\n`; } catch (e) { text += `\n##### ${title}\nNOT READ: ${e.message}\n`; }
+    }
+    writeFileSync(`${out}/${navn}android-${file}.txt`, clean(text));
+    try { phone.bilde(file); } catch (e) { console.log(`  ${e.message}`); }
+    keepLog(file);
   };
 
   /**
@@ -104,7 +127,8 @@ export function telefon(serial = 'emulator-5554', navn = '') {
   let gone = 0;
   const appIsGone = async () => {
     check('appen holder seg på skjermen', false, true);
-    keepLog('forsvant');
+    keepTraces('forsvant');
+    if (stopWhenGone) throw new Error('The app went away');
     try {
       const lines = shell('logcat -d -v time -s ActivityManager:I ActivityTaskManager:I Zygote:I DEBUG:V libc:F lowmemorykiller:I AndroidRuntime:E ReactNative:W').split('\n');
       for (const line of lines.filter((l) => / (DEBUG|libc|lowmemorykiller|AndroidRuntime|Zygote)/.test(l) || /[A-Z]\/(DEBUG|libc|lowmemorykiller|AndroidRuntime|Zygote)/.test(l) || l.includes(APP)).slice(-40)) console.log(`  telefonen: ${line.slice(0, 220)}`);
@@ -131,7 +155,7 @@ export function telefon(serial = 'emulator-5554', navn = '') {
   const vent = async (target, seconds) => (await ventEn([target], seconds)).node;
 
   const phone = {
-    shell, nodes, vent, ventEn,
+    shell, nodes, vent, ventEn, exits, tombstones,
     ser: (target) => nodes().some(hit(target)),
     /** The words inside a target, also those in the views it is made of. */
     tekstI: (target) => {
@@ -139,7 +163,12 @@ export function telefon(serial = 'emulator-5554', navn = '') {
       return box ? all.filter((n) => n.seen && n.text && n.x1 >= box.x1 && n.x2 <= box.x2 && n.y1 >= box.y1 && n.y2 <= box.y2).map((n) => n.text).join(' ') : '';
     },
     tekst: () => nodes().filter((n) => n.seen && n.text).map((n) => n.text).join('\n'),
-    trykk: async (target, seconds) => { const n = await vent(target, seconds); shell(`input tap ${n.x} ${n.y}`); },
+    trykk: async (target, seconds) => {
+      const n = await vent(target, seconds);
+      // A tap there would hit the phone's own buttons, and Home puts the app away.
+      if (n.app === APP && n.y > size.h - size.bar) throw new Error(`${name(target)} lies behind the phone's buttons: scroll first`);
+      shell(`input tap ${n.x} ${n.y}`);
+    },
     hold: async (target, ms) => { const n = await vent(target); shell(`input swipe ${n.x} ${n.y} ${n.x} ${n.y} ${ms}`); },
     /** Letters, digits and @ . + - _ only: the line passes through two shells. */
     skriv: async (target, text) => {
@@ -150,10 +179,11 @@ export function telefon(serial = 'emulator-5554', navn = '') {
       shell(`input text '${text}'`);
       await wait(500);
     },
-    /** Scrolls down until the target is on the screen. */
+    /** Scrolls down until the whole target stands above the phone's own buttons (48 dp). */
     rull: async (target, times = 8) => {
       for (let i = 0; i <= times; i++) {
-        if (phone.ser(target)) return true;
+        const node = nodes().find(hit(target));
+        if (node && node.y2 <= size.h - size.bar) return true;
         shell(`input swipe ${size.w / 2} ${size.h * 0.7} ${size.w / 2} ${size.h * 0.4} 400`);
         await wait(900);
       }
@@ -184,7 +214,7 @@ export function telefon(serial = 'emulator-5554', navn = '') {
     },
     /** How the phone shows things. What is not named goes back to the ordinary. The app must be opened again after it. */
     skjerm: async ({ mork = false, skrift = 1, liten = false } = {}) => {
-      size = liten ? { w: 720, h: 1280 } : { w: 1080, h: 2400 };
+      size = liten ? { w: 720, h: 1280, bar: 96 } : { w: 1080, h: 2400, bar: 126 };
       shell(liten ? 'wm size 720x1280; wm density 320' : 'wm size reset; wm density reset');
       shell(`cmd uimode night ${mork ? 'yes' : 'no'}; settings put system font_scale ${skrift}`);
       await wait(1500);
