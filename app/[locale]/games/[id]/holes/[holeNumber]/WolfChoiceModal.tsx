@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useState, type CSSProperties, type JSX } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties, type JSX } from 'react';
 import { useTranslations } from 'next-intl';
 import { useModalFocus } from '@/hooks/useModalFocus';
+import { useUnsavedChoices } from '@/hooks/useUnsavedChoices';
+import { dismissUnsavedChoices, startChoiceSave, unsavedError } from '@/lib/choices/unsavedChoices';
 import { setWolfChoice, type SetWolfChoiceError } from '@/lib/wolf/setWolfChoice';
 import type { WolfChoice, WolfHoleChoice } from '@/lib/scoring/modes/types';
 import type { WolfPayout } from '@/lib/wolf/wolfPayout';
@@ -136,7 +138,7 @@ const buttonAccentStyle: CSSProperties = {
 const currentStyle: CSSProperties = {
   border: '2px solid var(--primary)',
   // Plass til merket «Valgt nå» til høyre, også ved lange navn.
-  padding: '11px 84px 11px 15px',
+  padding: '11px 72px 11px 15px',
   background: 'color-mix(in srgb, var(--primary) 28%, var(--surface))',
 };
 
@@ -222,6 +224,7 @@ const closeButtonStyle: CSSProperties = {
 
 export function WolfChoiceModal(props: WolfChoiceModalProps): JSX.Element | null {
   const t = useTranslations('holes.wolf');
+  const tUnsaved = useTranslations('holes.unsavedChoice');
   const {
     isOpen,
     gameId,
@@ -238,7 +241,16 @@ export function WolfChoiceModal(props: WolfChoiceModalProps): JSX.Element | null
   } = props;
 
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // Feilen bor utenfor vinduet, så neste hull kan si fra om den.
+  const error = unsavedError(useUnsavedChoices(), gameId, holeNumber, (key) => key === 'wolf');
+
+  // Alle veier ut av vinduet. Med et lagret valg nøyer ulven seg med det, og en
+  // feil gjelder ikke lenger. Uten valg står feilen til ulven har valgt.
+  const settles = current !== null;
+  const close = useCallback(() => {
+    if (settles) dismissUnsavedChoices(gameId, holeNumber, 'wolf');
+    onClose();
+  }, [settles, gameId, holeNumber, onClose]);
 
   // Fokus inn på første valg-knapp ved åpning, og Tab holdes i modalen (#1357).
   // Fokus-retur er best-effort: modalen åpner seg selv når du er Wolf, så det
@@ -260,11 +272,11 @@ export function WolfChoiceModal(props: WolfChoiceModalProps): JSX.Element | null
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !submitting) onClose();
+      if (e.key === 'Escape' && !submitting) close();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, submitting, onClose]);
+  }, [isOpen, submitting, close]);
 
   if (!isOpen) return null;
 
@@ -292,7 +304,7 @@ export function WolfChoiceModal(props: WolfChoiceModalProps): JSX.Element | null
   ) {
     if (submitting) return;
     setSubmitting(true);
-    setError(null);
+    const save = startChoiceSave({ gameId, holeNumber, keys: ['wolf'], what: tUnsaved('wolf') });
     try {
       const result = await setWolfChoice({
         gameId,
@@ -302,16 +314,17 @@ export function WolfChoiceModal(props: WolfChoiceModalProps): JSX.Element | null
         partnerUserId,
       });
       if (result.ok) {
+        save.saved();
         onChoiceSaved(choice, partnerUserId);
         onClose();
       } else {
         // The fallback is for a code this bundle does not know: an older tab
         // talking to a newer server.
-        setError(t(WOLF_ERROR_KEYS[result.error] ?? 'errors.unknown'));
+        save.failed(t(WOLF_ERROR_KEYS[result.error] ?? 'errors.unknown'));
       }
     } catch (e) {
       console.error('[WolfChoiceModal] setWolfChoice threw', e);
-      setError(t('errors.unknown'));
+      save.failed(t('errors.unknown'));
     } finally {
       setSubmitting(false);
     }
@@ -325,7 +338,7 @@ export function WolfChoiceModal(props: WolfChoiceModalProps): JSX.Element | null
       data-testid="wolf-choice-modal"
       style={backdropStyle}
       onClick={(e) => {
-        if (e.target === e.currentTarget && !submitting) onClose();
+        if (e.target === e.currentTarget && !submitting) close();
       }}
     >
       {/* tabIndex={-1}: fokus må kunne parkeres på kortet mens alle knappene
@@ -435,7 +448,7 @@ export function WolfChoiceModal(props: WolfChoiceModalProps): JSX.Element | null
             data-testid="wolf-modal-close"
             style={closeButtonStyle}
             disabled={submitting}
-            onClick={onClose}
+            onClick={close}
           >
             {t('closeButton')}
           </button>

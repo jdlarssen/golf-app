@@ -16,9 +16,9 @@
 //
 // The press-hold rule is `SideContestEntry`'s, kept per player here: a save on
 // one ball never makes an old tap on another ball count again.
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useUnsavedChoices } from '@/hooks/useUnsavedChoices';
-import { startChoiceSave, unsavedError } from '@/lib/choices/unsavedChoices';
+import { failedAsHit, startChoiceSave, unsavedError } from '@/lib/choices/unsavedChoices';
 import type { GirClaim, SideClaimWriteResult } from '@/lib/games/sideClaims';
 import type { HoleContest } from '@/lib/games/sideContest';
 import { recordGirClaims } from './sideClaimActions';
@@ -50,6 +50,9 @@ export interface GirBallLine {
  * ball has its own tap.
  */
 type Pending = { hit: boolean; save: number; holdUntil: number | null };
+
+/** One entry per ball on the list of choices that were not saved. */
+const girKeys = (userIds: readonly string[]) => userIds.map((userId) => `gir:${userId}`);
 
 export function GirContestEntry({
   gameId,
@@ -90,15 +93,9 @@ export function GirContestEntry({
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<ReadonlyMap<string, Pending>>(new Map());
   // The error lives outside the card, so it stands when the sheet is closed or the hole is left.
-  const error = unsavedError(useUnsavedChoices(), gameId, holeNumber, (key) => key.startsWith('gir:'));
+  const unsavedChoices = useUnsavedChoices();
+  const error = unsavedError(unsavedChoices, gameId, holeNumber, (key) => key.startsWith('gir:'));
 
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
   const chain = useRef<Promise<void>>(Promise.resolve());
   const latest = useRef(0);
 
@@ -163,9 +160,12 @@ export function GirContestEntry({
     const unsaved = startChoiceSave({
       gameId,
       holeNumber,
-      keys: userIds.map((userId) => `gir:${userId}`),
+      keys: girKeys(userIds),
+      hit,
       what: text.title('gir'),
     });
+    // The answer is applied also when the player has gone on: Next keeps the last
+    // holes hidden with their state, so a tap that failed must snap back there too.
     chain.current = chain.current.then(async () => {
       let result: SideClaimWriteResult;
       try {
@@ -176,7 +176,6 @@ export function GirContestEntry({
       }
       if (result.ok) unsaved.saved();
       else unsaved.failed(text.describeFailure(result.error, contest));
-      if (!alive.current) return;
       if (result.ok) {
         // Saved: the taps stand until a read that starts now or later has answered.
         const holdUntil = startedSeq();
@@ -202,7 +201,8 @@ export function GirContestEntry({
 
   const toggle = (ball: GirBallLine) => {
     if (!online || !loaded) return;
-    save(ball.userIds, !ballHit(ball));
+    // A tap that failed as «hit» is sent as «hit» again, whatever the screen shows now.
+    save(ball.userIds, failedAsHit(unsavedChoices, gameId, holeNumber, girKeys(ball.userIds)) || !ballHit(ball));
   };
 
   const noneHit = () => {

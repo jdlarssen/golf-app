@@ -6,7 +6,8 @@
 // there the card shows the error itself.
 //
 // The notice goes away when the choice is saved or the player closes it. It
-// sends nothing again: the player goes to the hole and chooses once more. The
+// sends nothing again: the player goes to the hole and chooses once more.
+//
 // It shows every round on the list, not only the one on the page: a split cup
 // day is two games, and hole 9 can fail after the player is on hole 10. The
 // list lives in this tab's memory only, so it holds what was just played. The

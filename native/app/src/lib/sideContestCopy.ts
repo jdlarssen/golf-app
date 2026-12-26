@@ -34,7 +34,7 @@ export const SIDE_CONTEST_TEXT = {
 } as const;
 
 /** Etter «Ikke lagret» på raden: svaret flighten har fra før. */
-export const answerStands = (answer: string) => `${answer} gjelder`;
+export const answerStands = (answer: string) => `Nå: ${answer}`;
 
 const TITLE: Record<HoleContestCategory, string> = {
   closest_to_pin: 'Nærmest pinnen',

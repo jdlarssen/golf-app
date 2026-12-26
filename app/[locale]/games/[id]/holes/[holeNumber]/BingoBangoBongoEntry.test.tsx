@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { Activity } from 'react';
 import { clearUnsavedChoices } from '@/lib/choices/unsavedChoices';
 import { BingoBangoBongoEntry } from './BingoBangoBongoEntry';
 
@@ -249,5 +250,23 @@ describe('BingoBangoBongoEntry', () => {
     );
     fireEvent.click(screen.getByTestId('bbb-chip-bangoUserId-u2'));
     await waitFor(() => expect(screen.queryByTestId('bbb-error')).toBeNull());
+  });
+
+  it('a save that fails while the hole is hidden: the chip has snapped back when the player returns', async () => {
+    let answer!: (a: unknown) => void;
+    setBingoBangoBongoHoleMock.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const hole = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <BingoBangoBongoEntry {...defaultProps()} />
+      </Activity>
+    );
+    const { rerender } = render(hole('visible'));
+    fireEvent.click(screen.getByTestId('bbb-chip-bangoUserId-u2'));
+    rerender(hole('hidden'));
+    await act(async () => answer({ ok: false, error: 'rls_denied' }));
+    rerender(hole('visible'));
+    expect(screen.getByTestId('bbb-chip-bangoUserId-u2')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('bbb-chip-bangoUserId-u2')).toBeEnabled();
+    expect(screen.getByTestId('bbb-error')).toBeInTheDocument();
   });
 });
