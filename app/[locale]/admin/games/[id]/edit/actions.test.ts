@@ -2132,6 +2132,7 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
     it.each([
       ['a round that matches read', { tournament_id: 'cup-1' }, [{ id: 'back-9' }], '/admin/games/game-1?status=updated'],
       ['an ordinary game', { tournament_id: null }, [], '/admin/games/game-1/edit?error=team_balance'],
+      ['a round whose matches can not be read', { tournament_id: 'cup-1' }, null, '/admin/games/game-1/edit?error=db_game'],
     ])('with a player short, %s: the name is judged without the players only when they are locked', async (_what, stored, matches, target) => {
       const { parseOsloDateTimeLocal } = await import('@/lib/games/gamePayload');
       supabaseMock = buildSupabaseMock([
@@ -2143,7 +2144,7 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
           },
           error: null,
         },
-        { data: matches, error: null },
+        { data: matches, error: matches ? null : { message: 'timeout' } },
         { data: BEST_BALL_IDS.slice(0, 7).map((_, i) => storedBestBallRow(i)), error: null },
         { data: { id: 'game-1' }, error: null },
       ]);
