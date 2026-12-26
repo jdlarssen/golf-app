@@ -321,6 +321,9 @@ describe('lokalt skjema', () => {
     expect(old).toMatchObject({ holeNumber: 5, forOwnScore: true, teamDelivered: undefined });
     await putConflict(db, { ...old!, teamDelivered: true });
     expect(await listConflictsForGame(db, GAME)).toMatchObject([{ teamDelivered: true }]);
+    // En annen runde: bare slaget som kom etter at laget leverte.
+    await putConflict(db, { ...old!, id: 'vanlig', holeNumber: 6 });
+    expect(await listConflictsForGame(db, 'en-annen-runde')).toMatchObject([{ holeNumber: 5 }]);
   });
 
   // Revisjonen 20.11 (p18): «Fjern varselet» merker et usendt slag i stedet for

@@ -4,6 +4,7 @@ import type { ConflictRecord } from './db';
 export type ConflictReason = 'team-delivered' | 'marker' | 'own';
 
 export interface ConflictGroup {
+  gameId: string;
   reason: ConflictReason;
   /** Ascending, each hole once. */
   holes: number[];
@@ -18,13 +19,19 @@ function reasonOf({ teamDelivered, forOwnScore }: ConflictRecord): ConflictReaso
   return forOwnScore === false ? 'marker' : 'own';
 }
 
-/** One notice per reason, naming the holes. Shared by the web and app banners. */
-export function groupConflicts(conflicts: readonly ConflictRecord[]): ConflictGroup[] {
-  const groups = new Map<ConflictReason, ConflictGroup>();
+/**
+ * One notice per reason, naming the holes. Shared by the web and app banners.
+ * From another round than `gameId` (null: no round on screen) only the strokes
+ * that came after the team delivered: the player entered them, and they are gone.
+ */
+export function groupConflicts(conflicts: readonly ConflictRecord[], gameId: string | null): ConflictGroup[] {
+  const groups = new Map<string, ConflictGroup>();
   for (const conflict of conflicts) {
     const reason = reasonOf(conflict);
-    const group = groups.get(reason) ?? { reason, holes: [], ids: [] };
-    groups.set(reason, group);
+    if (conflict.gameId !== gameId && reason !== 'team-delivered') continue;
+    const key = `${conflict.gameId}:${reason}`;
+    const group = groups.get(key) ?? { gameId: conflict.gameId, reason, holes: [], ids: [] };
+    groups.set(key, group);
     group.ids.push(conflict.id);
     if (!group.holes.includes(conflict.holeNumber)) group.holes.push(conflict.holeNumber);
   }
