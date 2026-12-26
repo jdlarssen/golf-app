@@ -62,7 +62,7 @@ import { remindMissingScore } from './pultActions';
 import { markReadOnVisit } from '@/lib/notifications/markRead';
 import { InviteToGameSection } from './InviteToGameSection';
 import { ScheduledEditActions } from './ScheduledEditActions';
-import { inBundle, openRoundOf, scheduledDoors } from '@/lib/games/roundBundle';
+import { inBundle, openRoundOf, reopensWithItsRound, scheduledDoors } from '@/lib/games/roundBundle';
 import { isGroupScorecard } from '@/lib/games/groupScorecard';
 import { UnconfirmedBadge } from '@/components/ui/UnconfirmedBadge';
 import { PlayerTeeBadge } from '@/components/ui/PlayerTeeBadge';
@@ -1344,7 +1344,11 @@ async function buildSections({
             {tCeremony('entryLink')}
           </SmartLink>
         )}
-        <ReopenGameButton reopenAction={reopenGameAction} />
+        {(await reopensWithItsRound(getAdminClient(), game)) ? (
+          <p className="text-sm text-muted">{tErrors('reopen_round')}</p>
+        ) : (
+          <ReopenGameButton reopenAction={reopenGameAction} />
+        )}
       </div>
     </SectionCard>
   );
