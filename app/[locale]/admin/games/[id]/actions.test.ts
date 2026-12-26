@@ -1298,6 +1298,30 @@ describe('reopenGame', () => {
     }).toEqual({ redirect: '/admin/games/game-1?error=cup_finished', updates: 0 });
   });
 
+  it.each([
+    ['finished', { data: { status: 'finished' }, error: null }, 'error=reopen_round', 0],
+    ['being played', { data: { status: 'active' }, error: null }, 'status=game_reopened', 1],
+    ['unreadable', { data: null, error: { message: 'timeout' } }, 'error=db_game', 0],
+  ])('#3174: a match whose round is %s → %s', async (_what, round, answer, updates) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    supabaseMock = buildSupabaseMock([], {}, {
+      byTable: {
+        users: [{ data: { is_admin: true, name: 'Admin' }, error: null }],
+        games: [
+          { data: { id: 'game-1', name: 'Singel 1', status: 'finished', source_game_id: 'round-1' }, error: null },
+          round,
+          { data: [{ id: 'game-1' }], error: null },
+        ],
+      },
+    });
+    (supabaseMock.auth.getUser as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { user: { id: 'admin-1' } } });
+    const { reopenGame } = await import('./actions');
+    await expect(reopenGame('game-1')).rejects.toBeInstanceOf(RedirectError);
+    expect(lastRedirect()).toBe(`/admin/games/game-1?${answer}`);
+    expect(supabaseMock.__fromCalls.filter((c) => c.method === 'update')).toHaveLength(updates);
+    expect(supabaseMock.__fromCalls.find((c) => c.table === 'games' && c.method === 'select')!.args[0]).toContain('source_game_id');
+  });
+
   it('#2293: a status flip that hits 0 rows is db_game — no derived sync, audit or varsel', async () => {
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: true, name: 'Jørgen' }, error: null }, // requireAdmin

@@ -23,6 +23,7 @@ import DeskPage from './page';
 import { InviteToGameSection } from './InviteToGameSection';
 import { LagSeksjon } from './LagSeksjon';
 import { NeedsYouList } from './_pult/NeedsYouList';
+import { ReopenGameButton } from './ReopenGameButton';
 import { StartScheduledGameButton } from './StartScheduledGameButton';
 import FinishPage from './avslutt/page';
 import FinishAnywayPage from './avslutt-likevel/page';
@@ -136,6 +137,24 @@ describe('the pages of a match that reads another round', () => {
     const sections = elements(page).find((el) => typeof el.type === 'function' && el.type.name === 'PlayersSections');
     const body = await (sections?.type as (props: unknown) => Promise<ReactNode>)(sections?.props);
     expect(elements(body).some((el) => el.type === StartScheduledGameButton)).toBe(starts);
+  });
+
+  it.each([
+    ['whose round is finished', 'host-1', false],
+    ['nobody else is on', null, true],
+  ])('a finished match %s: «Gjenåpne» %s', async (_what, source, button) => {
+    const game = {
+      id: 'match-1', name: 'Singel 1', status: 'finished', created_at: '2026-12-25T10:00:00Z', source_game_id: source, is_round_card: false,
+      tournament_id: 'cup-1', game_mode: 'singles_matchplay', mode_config: { kind: 'singles_matchplay', team_size: 1 },
+      registration_mode: 'invite_only', hole_from: 10, hole_to: 18, course_id: 'c1', courses: null, tee_boxes: null, prizes: [],
+    };
+    client.current = buildSupabaseMock([], {}, {
+      byTable: { games: [{ data: game, error: null }, { data: { status: 'finished' }, error: null }], game_players: [{ data: [], error: null }] },
+    });
+    const page = await DeskPage({ params: Promise.resolve({ id: 'match-1' }), searchParams: Promise.resolve({}) } as never);
+    const sections = elements(page).find((el) => typeof el.type === 'function' && el.type.name === 'PlayersSections');
+    const body = await (sections?.type as (props: unknown) => Promise<ReactNode>)(sections?.props);
+    expect(elements(body).some((el) => el.type === ReopenGameButton)).toBe(button);
   });
 
   // The row of every match goes with the round, so the page says how many.
