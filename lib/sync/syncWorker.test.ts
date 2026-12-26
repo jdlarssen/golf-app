@@ -890,14 +890,47 @@ describe('drainQueue — a stroke refused because a teammate has delivered (#317
 
   it.each([
     ['no teammate has delivered', () => ({ data: false, error: null })],
-    ['a database without the function', () => ({ data: null, error: { message: 'Could not find the function' } })],
-    ['no network', () => { throw new TypeError('Failed to fetch'); }],
   ])('%s: the usual notice', async (_label, answer) => {
     await drain(LOCKED, answer);
 
     expect(fake.syncQueue.has(ID)).toBe(false);
     expect(fake.conflicts.get(ID)).toMatchObject({ serverStrokes: 5 });
     expect(fake.conflicts.get(ID)).not.toHaveProperty('teamDelivered');
+  });
+
+  it.each([
+    ['the question fails', () => ({ data: null, error: { message: 'Could not find the function' } })],
+    ['no network', () => { throw new TypeError('Failed to fetch'); }],
+  ])('%s: the stamp says the team has delivered', async (_label, answer) => {
+    await drain(LOCKED, answer);
+
+    expect(fake.syncQueue.has(ID)).toBe(false);
+    expect(fake.conflicts.get(ID)).toMatchObject({ serverStrokes: 5, teamDelivered: true });
+  });
+
+  // The teammate who holds the row has delivered, so their own card refuses it.
+  it.each([
+    ['the server has a number', SERVER_ROW, 5],
+    ['the server has no row', null, undefined],
+  ])('refused by the delivered card of the row\'s player, %s: the same notice', async (_label, serverRow, strokes) => {
+    getSessionMock.mockResolvedValue({ data: { session: { user: { id: 'u1' } } }, error: null });
+    seedScore(4, '2026-12-25T10:00:00.000Z', { userId: 'mate', enteredBy: 'u1' });
+    rpcMock.mockResolvedValueOnce({ data: REFUSED_REPLY_FIXTURE, error: null });
+    maybeSingleMock.mockResolvedValueOnce({ data: serverRow, error: null });
+    maybeSingleMock.mockResolvedValueOnce({
+      data: {
+        submitted_at: '2026-12-25T09:59:00+00:00', withdrawn_at: null, team_number: 1,
+        games: { status: 'active', game_mode: 'greensome_matchplay', mode_config: {} },
+      },
+      error: null,
+    });
+    const { drainQueue } = await import('./syncWorker');
+    const res = await drainQueue();
+
+    expect(fake.scores.get(ID)?.strokes).toBe(strokes);
+    expect(fake.syncQueue.has(ID)).toBe(false);
+    expect(fake.conflicts.get(ID)).toMatchObject({ teamDelivered: true, forOwnScore: false });
+    expect(res).toMatchObject({ abandoned: 0, errored: 0, rejected: 1 });
   });
 
   it('a stroke on the teammate\'s row asks about that row', async () => {

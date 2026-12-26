@@ -869,19 +869,24 @@ describe('drainQueue: et avvist førstegangsslag slettes bare ved bekreftet lås
       scores: [queryStub({ data: null, error: null })],
       game_players: [queryStub({ data: lockState, error: null })],
     });
+    const { onStrokeReplaced } = require('./strokeReplaced') as typeof import('./strokeReplaced');
+    const told = jest.fn();
+    onStrokeReplaced(GAME, told);
     const { drainQueue } = require('./syncWorker') as typeof import('./syncWorker');
     const result = await drainQueue('test');
     const { getDb, getScore, listQueue, scoreKey } = require('./db') as Db;
     const db = await getDb();
-    return { result, score: await getScore(db, scoreKey(GAME, ME, 1)), queue: await listQueue(db) };
+    return { told, result, score: await getScore(db, scoreKey(GAME, ME, 1)), queue: await listQueue(db) };
   }
 
   it('levert kort: slaget går, og elementet settes i karantene', async () => {
-    const { score, queue } = await refuseWithoutServerRow({
+    const { told, score, queue } = await refuseWithoutServerRow({
       submitted_at: '2026-08-30T09:00:00+00:00',
       withdrawn_at: null,
       games: { status: 'active' },
     });
+    // Skjermene får vite at slaget er borte (#3174).
+    expect(told).toHaveBeenCalledTimes(1);
     expect(score).toBeUndefined();
     expect(queue[0]!.abandonedAt).not.toBeNull();
   });
@@ -1009,13 +1014,55 @@ describe('drainQueue: et slag avvist fordi makkeren har levert (#3174)', () => {
 
   it.each([
     ['ingen makker har levert', () => ({ data: false, error: null })],
-    ['databasen har ikke funksjonen', () => ({ data: null, error: { message: 'Could not find the function' } })],
-    ['uten nett', () => { throw new TypeError('Network request failed'); }],
   ])('%s: slaget er gjort opp, med det vanlige varselet', async (_label, answer) => {
     const { queue, conflicts } = await drain(LOCKED, answer);
 
     expect(queue).toHaveLength(0);
     expect(conflicts).toMatchObject([{ serverStrokes: 6, teamDelivered: undefined }]);
+  });
+
+  it.each([
+    ['spørsmålet feiler', () => ({ data: null, error: { message: 'Could not find the function' } })],
+    ['uten nett', () => { throw new TypeError('Network request failed'); }],
+  ])('%s: stempelet sier at laget har levert', async (_label, answer) => {
+    const { queue, conflicts } = await drain(LOCKED, answer);
+
+    expect(queue).toHaveLength(0);
+    expect(conflicts).toMatchObject([{ serverStrokes: 6, teamDelivered: true }]);
+  });
+
+  // Makkeren som eier raden, har levert, så det er hens eget kort som avviser.
+  it('avvist av det leverte kortet til den som eier raden: samme varsel', async () => {
+    const { supabase, queryStub, routeFrom } = mocks();
+    const { onStrokeReplaced } = require('./strokeReplaced') as typeof import('./strokeReplaced');
+    const told = jest.fn();
+    onStrokeReplaced(GAME, told);
+    await typeStroke(4, 1, MATE);
+    supabase.rpc.mockResolvedValue({ data: REFUSED_REPLY_FIXTURE, error: null });
+    routeFrom({
+      scores: [queryStub({ data: null, error: null })],
+      game_players: [
+        queryStub({
+          data: {
+            submitted_at: FROZEN,
+            withdrawn_at: null,
+            team_number: 1,
+            games: { status: 'active', game_mode: 'greensome_matchplay', mode_config: {} },
+          },
+          error: null,
+        }),
+      ],
+    });
+    const { drainQueue } = require('./syncWorker') as typeof import('./syncWorker');
+    const result = await drainQueue('test');
+    const { getDb, getScore, listConflictsForGame, listQueue, scoreKey } = require('./db') as Db;
+    const db = await getDb();
+
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(await getScore(db, scoreKey(GAME, MATE, 1))).toBeUndefined();
+    expect(await listQueue(db)).toHaveLength(0);
+    expect(await listConflictsForGame(db, GAME)).toMatchObject([{ teamDelivered: true, forOwnScore: false }]);
+    expect(result).toMatchObject({ abandoned: 0, errored: 0, rejected: 1 });
   });
 
   // Låsen gjelder ikke global admin, så et lag som har levert, er ikke grunnen.

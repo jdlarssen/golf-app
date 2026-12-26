@@ -17,8 +17,8 @@ import { SERVER_TEE_SHOT_COLUMNS } from './writeTeeShot';
 import { currentDeviceUserId } from './currentUser';
 import { isOwnerWipeBlocked } from './ownerWipeBlock';
 import { interpretUpsertReply } from './upsertReply';
-import { isConfirmedLock, LOCK_STATE_COLUMNS, type LockStateRow } from './lockedCard';
-import { noticeForReplacedStroke } from './teamDelivered';
+import { isConfirmedLock, isTeamDelivery, LOCK_STATE_COLUMNS, type LockStateRow } from './lockedCard';
+import { noticeForReplacedStroke, noticeForTeamDelivery } from './teamDelivered';
 
 let inFlight = false;
 // #2211: a call that lands while a drain is running used to return empty and
@@ -151,6 +151,7 @@ async function drainOnce(): Promise<DrainCounts> {
           currentUserId,
         );
         if (settled === 'abandoned') abandoned++;
+        else if (settled === 'server-wins') rejected++;
         else if (settled === 'errored') errored++;
         continue;
       }
@@ -180,6 +181,7 @@ async function drainOnce(): Promise<DrainCounts> {
         currentUserId,
       );
       if (settled === 'abandoned') abandoned++;
+      else if (settled === 'server-wins') rejected++;
       else if (settled === 'errored') errored++;
       continue;
     }
@@ -393,13 +395,15 @@ async function markTeeShotItemIfUnchanged(
  *   a refused first stroke), and the item is quarantined with `lastError`,
  *   which `summarizeQuarantine` recognises as locked. No ConflictRecord — the
  *   quarantine banner is the notice.
+ * - #3174: a card locked because the team has delivered (`isTeamDelivery`): the
+ *   item leaves the queue, and the notice is a ConflictRecord that says so.
  */
 async function settleLockedRefusal(
   item: SyncQueueItem,
   score: LocalScore,
   lastError: string,
   currentUserId: string | null,
-): Promise<'abandoned' | 'errored' | 'edited-mid-flight'> {
+): Promise<'abandoned' | 'server-wins' | 'errored' | 'edited-mid-flight'> {
   const keepForRetry = async () => {
     const marked = await markScoreItemIfUnchanged(item, score, {
       attemptCount: item.attemptCount + 1,
@@ -419,24 +423,30 @@ async function settleLockedRefusal(
   // confirmed (`isConfirmedLock`); a refusal that is not a lock (the device
   // may no longer score for a flight-mate) keeps the unsent stroke, «not
   // sent», and tries again.
-  {
-    try {
-      const { data, error } = await getBrowserClient()
-        .from('game_players')
-        .select(LOCK_STATE_COLUMNS)
-        .eq('game_id', score.gameId)
-        .eq('user_id', score.userId)
-        .maybeSingle();
-      if (error || !isConfirmedLock(data as LockStateRow | null)) return keepForRetry();
-    } catch {
-      return keepForRetry();
-    }
+  let teamDelivered: boolean;
+  try {
+    const { data, error } = await getBrowserClient()
+      .from('game_players')
+      .select(LOCK_STATE_COLUMNS)
+      .eq('game_id', score.gameId)
+      .eq('user_id', score.userId)
+      .maybeSingle();
+    const lock = data as LockStateRow | null;
+    if (error || !isConfirmedLock(lock)) return keepForRetry();
+    teamDelivered = isTeamDelivery(lock, score.holeNumber);
+  } catch {
+    return keepForRetry();
   }
+  // #3174: settled like a stroke the team lock refused (0279).
+  const teamNotice = teamDelivered
+    ? noticeForTeamDelivery({ existing: score, incomingStrokes: serverRow?.strokes ?? null, currentUserId })
+    : null;
 
   return localDb.transaction(
     'rw',
     localDb.scores,
     localDb.syncQueue,
+    localDb.conflicts,
     async () => {
       const current = await localDb.scores.get(item.scoreId);
       if (!current || current.clientUpdatedAt !== score.clientUpdatedAt) {
@@ -452,6 +462,11 @@ async function settleLockedRefusal(
         });
       } else {
         await localDb.scores.delete(item.scoreId);
+      }
+      if (teamDelivered) {
+        if (teamNotice) await localDb.conflicts.put(teamNotice);
+        await localDb.syncQueue.delete(item.id);
+        return 'server-wins' as const;
       }
       await localDb.syncQueue.update(item.id, {
         attemptCount: item.attemptCount + 1,
