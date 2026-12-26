@@ -110,6 +110,7 @@ type StartGameRow = {
   /** #2660: cap on the strokes after the percentage; null = no cap (league flights set it). */
   hcp_max_strokes: number | null;
   tee_box_id: string | null;
+  course_id: string | null;
   game_mode: string;
   /** #3174: the group's scorecard in a built cup round, and no match. */
   is_round_card: boolean;
@@ -148,7 +149,53 @@ type StartRosterRow = {
   /** #3105: the player's own tee; null = the game's. */
   tee_box_id: string | null;
   tee_box: TeeBoxRatings | null;
+  /** #3174: the tee is the round's, and the start writes it on the row. */
+  teeFromRound?: true;
 };
+
+/** The tees on the round a match reads its strokes from. */
+type RoundTeesRow = {
+  course_id: string | null;
+  tee_box_id: string | null;
+  tee_boxes: TeeBoxRatings | null;
+  game_players: Pick<StartRosterRow, 'user_id' | 'tee_gender' | 'tee_box_id' | 'tee_box'>[];
+};
+
+/**
+ * The roster of a match with the tees from its round (#3174). The two are played
+ * at once, and the organiser may have changed the tee on the round only. On
+ * another course, or for a player who is not on the round, the row stays.
+ */
+async function withRoundTees(
+  supabase: SupabaseClient<Database>,
+  game: StartGameRow,
+  roster: StartRosterRow[],
+): Promise<StartRosterRow[]> {
+  if (!game.source_game_id) return roster;
+  const { data: round, error } = await supabase
+    .from('games')
+    .select(
+      'course_id, tee_box_id, tee_boxes(slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors), game_players(user_id, tee_gender, tee_box_id, tee_box:tee_boxes!game_players_tee_box_id_fkey(slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors))',
+    )
+    .eq('id', game.source_game_id)
+    .maybeSingle<RoundTeesRow>();
+  if (error) throw error;
+  if (!round || round.course_id !== game.course_id) return roster;
+  return roster.map((row) => {
+    const onRound = round.game_players.find((player) => player.user_id === row.user_id);
+    const teeId = onRound?.tee_box_id ?? round.tee_box_id;
+    if (!onRound || !teeId) return row;
+    // Same tee as the match's own: the row says so with null (#3105).
+    const own = teeId !== game.tee_box_id;
+    return {
+      ...row,
+      tee_gender: onRound.tee_gender,
+      tee_box_id: own ? teeId : null,
+      tee_box: own ? playerTee(onRound.tee_box, round.tee_boxes) : null,
+      teeFromRound: true,
+    };
+  });
+}
 
 export type ReadStartInputsResult =
   | {
@@ -182,7 +229,7 @@ export async function readStartInputs(
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, status, hcp_allowance_pct, hcp_max_strokes, tee_box_id, game_mode, is_round_card, source_game_id, mode_config, tournament_id, scheduled_tee_off_at, tee_boxes(slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors), tournament:tournaments(status)',
+      'id, name, status, hcp_allowance_pct, hcp_max_strokes, tee_box_id, course_id, game_mode, is_round_card, source_game_id, mode_config, tournament_id, scheduled_tee_off_at, tee_boxes(slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors), tournament:tournaments(status)',
     )
     .eq('id', gameId)
     .maybeSingle<StartGameRow>();
@@ -221,7 +268,13 @@ export async function readStartInputs(
     .eq('game_id', gameId)
     .returns<StartRosterRow[]>();
   if (rosterError) return { ok: false, reason: 'db_players' };
-  const roster = rosterData ?? [];
+  let roster = rosterData ?? [];
+  try {
+    roster = await withRoundTees(supabase, game, roster);
+  } catch (err) {
+    console.error('[startScheduledGame] round tee read failed', { gameId, error: err });
+    return { ok: false, reason: 'db_players' };
+  }
 
   // #3174: a player on a cup round who is in none of its matches, and a match
   // whose round has not started.
@@ -463,7 +516,14 @@ export async function startScheduledGameCore(
   //    game's. Supabase returns numerics as strings in some configs, hence
   //    the Number() coercion on hcp_index.
   const frozenPlayers: GreensomeStartPlayer[] = [];
-  const freezes: { userId: string; allowed: number; fullCourseHandicap: number; raw: number }[] = [];
+  const freezes: {
+    userId: string;
+    allowed: number;
+    fullCourseHandicap: number;
+    raw: number;
+    /** #3174: the round's tee, written on a match's row. Empty in any other game. */
+    tee: { tee_box_id?: string | null; tee_gender?: TeeGender };
+  }[] = [];
   for (const row of roster) {
     if (!row.users) continue; // defensive — FK constraint should prevent this
     // Defensive: `startBlockReason` already refused a missing tee or rating.
@@ -494,7 +554,13 @@ export async function startScheduledGameCore(
       effectiveHcpAllowancePct(game.game_mode, game.hcp_allowance_pct),
       effectiveHcpMaxStrokes(game.game_mode, game.hcp_max_strokes ?? null),
     );
-    freezes.push({ userId: row.user_id, allowed, fullCourseHandicap, raw });
+    freezes.push({
+      userId: row.user_id,
+      allowed,
+      fullCourseHandicap,
+      raw,
+      tee: row.teeFromRound ? { tee_box_id: row.tee_box_id, tee_gender: row.tee_gender } : {},
+    });
   }
 
   // In groups, not one by one: a club round has up to 150 players, and the
@@ -502,7 +568,7 @@ export async function startScheduledGameCore(
   // one that failed leaves the round scheduled. A retry writes the same numbers.
   const frozen = await allSettledInBatches(
     freezes,
-    async ({ userId, allowed, fullCourseHandicap, raw }) =>
+    async ({ userId, allowed, fullCourseHandicap, raw, tee }) =>
       expectOne(
         await supabase
           .from('game_players')
@@ -514,6 +580,7 @@ export async function startScheduledGameCore(
             course_handicap: allowed,
             full_course_handicap: fullCourseHandicap,
             raw_course_handicap: raw,
+            ...tee,
           })
           .eq('game_id', gameId)
           .eq('user_id', userId)
