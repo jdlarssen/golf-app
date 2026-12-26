@@ -41,7 +41,8 @@ export const EMPTY_ACHIEVEMENTS: Achievements = {
 
 /** En notabel hendelse fra én runde — verdt et eget unlock-varsel (#947). */
 export type NotableMomentKind = 'hole_in_one' | 'eagle' | 'turkey' | 'snowman';
-export type NotableMoment = { kind: NotableMomentKind; count: number };
+/** `times`: hullene, én liste per gang det skjedde ([4] for en eagle, [4, 5, 6] for en turkey). */
+export type NotableMoment = { kind: NotableMomentKind; times: number[][] };
 
 /**
  * Plukker ut de notable «øyeblikkene» fra én runde for unlock-varselet (#947):
@@ -50,21 +51,26 @@ export type NotableMoment = { kind: NotableMomentKind; count: number };
  * er negativt ladet, og vi varsler ingen om egne tabber (surfaces ingen steder).
  *
  * Hver ace teller også som eagle i `countRoundAchievements` (underPar ≥ 2), så
- * vi trekker hole-in-one fra eagle-tallet her — ellers ville et hole-in-one
- * annonsert «Hole-in-one og Eagle» for ett og samme slag. En ekte ekstra eagle
- * (f.eks. på par-5) overlever, fordi den teller utover ace-en.
+ * en ace er aldri en eagle her — ellers ville et hole-in-one annonsert
+ * «Hole-in-one og Eagle» for ett og samme slag. En eagle på et annet hull
+ * overlever.
  *
- * Returnerer kun øyeblikk med count > 0, i fast rekkefølge
+ * Returnerer kun øyeblikk som har skjedd, med hullene, i fast rekkefølge
  * (hole-in-one → eagle → turkey) så varsel-copy blir forutsigbar.
  */
-export function selectNotableMoments(a: Achievements): NotableMoment[] {
-  const eagleSansAce = Math.max(0, a.eagle - a.holeInOne);
+export function selectNotableMoments(holes: HoleScore[]): NotableMoment[] {
+  const played = holes.filter(isPlayed).sort((a, b) => a.holeNumber - b.holeNumber);
   const moments: NotableMoment[] = [
-    { kind: 'hole_in_one', count: a.holeInOne },
-    { kind: 'eagle', count: eagleSansAce },
-    { kind: 'turkey', count: a.turkey },
+    { kind: 'hole_in_one', times: played.filter((h) => h.strokes === 1).map((h) => [h.holeNumber]) },
+    {
+      kind: 'eagle',
+      times: played
+        .filter((h) => h.strokes !== 1 && underParKind(h.strokes, h.par) === 'eagle')
+        .map((h) => [h.holeNumber]),
+    },
+    { kind: 'turkey', times: turkeyWindows(holes) },
   ];
-  return moments.filter((m) => m.count > 0);
+  return moments.filter((m) => m.times.length > 0);
 }
 
 /** Kjønns-riktig par for et bane-hull. Default (null/`mens`) → herre-par. */
@@ -135,32 +141,26 @@ function isPlayed(h: HoleScore): h is HoleScore & { strokes: number } {
 }
 
 /**
- * Antall ikke-overlappende «turkey»-vinduer i én runde: 3 sammenhengende hull
- * (stigende hull-nr, hver birdie-eller-bedre). Uspilt/manglende hull bryter
- * rekka. Teller per runde, aldri over rundegrenser.
+ * Ikke-overlappende «turkey»-vinduer i én runde, hvert med sine hull: 3
+ * sammenhengende hull (stigende hull-nr, hver birdie-eller-bedre).
+ * Uspilt/manglende hull bryter rekka. Per runde, aldri over rundegrenser.
  */
-function countTurkeys(holes: HoleScore[]): number {
+function turkeyWindows(holes: HoleScore[]): number[][] {
   const qualifying = holes
     .filter((h) => isPlayed(h) && underParKind(h.strokes!, h.par) !== null)
     .map((h) => h.holeNumber)
     .sort((a, b) => a - b);
 
-  let turkeys = 0;
-  let runLength = 0;
-  let prevHole: number | null = null;
+  const windows: number[][] = [];
+  let run: number[] = [];
   for (const holeNumber of qualifying) {
-    if (prevHole != null && holeNumber === prevHole + 1) {
-      runLength += 1;
-    } else {
-      runLength = 1;
-    }
-    prevHole = holeNumber;
-    if (runLength === 3) {
-      turkeys += 1;
-      runLength = 0; // non-overlapping window
+    run = run.at(-1) === holeNumber - 1 ? [...run, holeNumber] : [holeNumber];
+    if (run.length === 3) {
+      windows.push(run);
+      run = []; // non-overlapping window
     }
   }
-  return turkeys;
+  return windows;
 }
 
 /**
@@ -179,6 +179,6 @@ export function countRoundAchievements(holes: HoleScore[]): Achievements {
     if (kind === 'eagle') out.eagle += 1;
     else if (kind === 'birdie') out.birdie += 1;
   }
-  out.turkey = countTurkeys(holes);
+  out.turkey = turkeyWindows(holes).length;
   return out;
 }

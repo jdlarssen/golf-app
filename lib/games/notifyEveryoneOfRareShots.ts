@@ -15,6 +15,7 @@ import {
   rareShotMoments,
   rareShotRecipients,
 } from '@/lib/games/friendAchievements';
+import { withoutToldShots } from '@/lib/games/toldShots';
 
 const LOG = '[notifyEveryoneOfRareShots]';
 
@@ -40,9 +41,12 @@ const SCORER_COLUMNS = `id, name, nickname, ${BOARD_USER_COLUMNS}`;
  * Nothing is told about a player who turned off «Del sjeldne slag med alle»
  * (`share_rare_shots`), or who is a guest or deleted (`leftOffTheBoards`).
  *
- * Runs once per game, inside the finish pipeline's claim, as the last step of
+ * A round finished again tells only the shots it has not told
+ * (`withoutToldShots`).
+ *
+ * Runs once per finish, inside the finish pipeline's claim, as the last step of
  * the tail (after the weekly repeat). It never throws and fails closed: a failed
- * read of the opt-outs, the players, the league or the user list sends
+ * read of the opt-outs, the earlier notices, the players, the league or the user list sends
  * nothing, and a failed read of one player's friends or blocks costs only that
  * player's notices. One failed `notify` never stops the others. Returns the
  * number of `notify` calls that did not throw.
@@ -60,10 +64,12 @@ export async function notifyEveryoneOfRareShots(gameId: string): Promise<number>
 
     // Throws on a failed read: nobody is shared before we know who said no.
     const optOuts = await getRareShotOptOuts();
-    const sharing = scorers.filter((s) => !optOuts.has(s.userId));
-    if (sharing.length === 0) return 0;
+    const willing = scorers.filter((s) => !optOuts.has(s.userId));
+    if (willing.length === 0) return 0;
 
     const admin = getAdminClient();
+    const sharing = await withoutToldShots(admin, 'rare_shot_shared', gameId, willing);
+    if (sharing.length === 0) return 0;
     const [courseRes, scorersRes, league, everyoneRes] = await Promise.all([
       admin
         .from('courses')
@@ -123,6 +129,7 @@ export async function notifyEveryoneOfRareShots(gameId: string): Promise<number>
           gamePlayerIds: round.rosterIds,
         }).map((r) => r.userId);
         const payload: NotificationPayload<'rare_shot_shared'> = {
+          game_id: gameId,
           player_id: scorer.userId,
           player_name: formatPublicName(user),
           course_name: courseName,

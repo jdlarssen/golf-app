@@ -421,11 +421,12 @@ describe('parseNotificationPayload', () => {
       moments: [{ kind: 'hole_in_one', hole_number: 7 }],
     };
 
-    it('accepts a shot with or without names, and has no game id', () => {
+    it('accepts a shot with or without names, and an older notice without the game id', () => {
       expect(parseNotificationPayload('rare_shot_shared', base).payload).toEqual(base);
       const nameless = { ...base, player_name: null, course_name: null };
       expect(parseNotificationPayload('rare_shot_shared', nameless).payload).toEqual(nameless);
-      expect(parseNotificationPayload('rare_shot_shared', { ...base, game_id: id }).payload).not.toHaveProperty('game_id');
+      const withGame = { ...base, game_id: id };
+      expect(parseNotificationPayload('rare_shot_shared', withGame).payload).toEqual(withGame);
     });
 
     it('takes hole-in-one and albatross, never an eagle (the owner\'s answer 1)', () => {

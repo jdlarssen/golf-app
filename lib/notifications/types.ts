@@ -597,6 +597,9 @@ const autoStartBlockedSchema = z.object({
 // ÉTT varsel som oppsummerer alle øyeblikkene (`selectNotableMoments`). `moments`
 // er aldri tom — fire-helperen sender ikke uten minst ett øyeblikk. Birdie er
 // aldri med (for vanlig). Deeplinker til /profile/historikk (badge-veggen).
+// `hole_numbers` er hullene øyeblikkene kom på (tre per turkey). De vises ikke;
+// de gjør at en runde som avsluttes på nytt, ikke melder dem igjen
+// (`lib/games/toldShots.ts`). Eldre varsler har dem ikke.
 const achievementUnlockedSchema = z.object({
   game_id: uuid,
   game_name: z.string().min(1),
@@ -605,6 +608,7 @@ const achievementUnlockedSchema = z.object({
       z.object({
         kind: z.enum(['hole_in_one', 'eagle', 'turkey', 'snowman']),
         count: z.number().int().positive(),
+        hole_numbers: z.array(z.number().int().min(1).max(18)).min(1).optional(),
       }),
     )
     .min(1),
@@ -687,13 +691,15 @@ const friendAchievementSchema = z.object({
 // told to everyone in Tørny when the game is finished
 // (`notifyEveryoneOfRareShots`). Never to the player, anyone from the same
 // game, or anyone who gets `friend_achievement` about the same player
-// (`rareShotRecipients`). The recipient does not know the player, so there is
-// no game id and no link into the game: the card says it all, and the app
-// opens Æreslista. `player_name` is already the public form («Marte L.»,
+// (`rareShotRecipients`). The recipient does not know the player and cannot
+// open the game (RLS, #1542), so there is no link into it: the card says it
+// all, and the app opens Æreslista. `game_id` is what a round finished again
+// knows its told shots by (`lib/games/toldShots.ts`); older notices have none. `player_name` is already the public form («Marte L.»,
 // `formatPublicName`); `player_id` is what deleting the account scrubs the
 // name by (0253). One notice per player per recipient per round: `moments`
 // holds every hole, sorted, never empty. Eagle is never told to everyone.
 const rareShotSharedSchema = z.object({
+  game_id: uuid.optional(),
   player_id: uuid,
   player_name: z.string().min(1).nullable(),
   course_name: z.string().min(1).nullable(),
