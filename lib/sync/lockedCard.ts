@@ -36,6 +36,7 @@ export function isConfirmedLock(row: LockStateRow | null | undefined): row is Lo
 /**
  * #3174: did a delivery lock the team's strokes? On a hole with a shared ball they
  * are on one player's row, and that player's own card refuses before 0279 does.
+ * Whose team it is, is `isOwnTeam`'s question.
  */
 export function isTeamDelivery(row: LockStateRow, holeNumber: number): boolean {
   return (

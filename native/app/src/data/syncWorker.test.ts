@@ -19,6 +19,7 @@ const MATE = 'user-mate';
 const FROZEN = '2026-08-30T10:00:00.000Z';
 const SERVER_TIME = '2026-08-30T10:00:09.000Z';
 
+type StubResult = import('../test/supabaseMock').StubResult;
 type Mocks = typeof import('../test/supabaseMock');
 type Db = typeof import('./db');
 
@@ -958,11 +959,19 @@ describe('drainQueue: et slag avvist fordi makkeren har levert (#3174)', () => {
   /** Svaret 0279 gir: det serveren har, stemplet 1 ms etter telefonens. */
   const LOCKED = { was_applied: false, strokes: 6 as number | null, putts: null, entered_by: MATE as string | null, updated_at: FROZEN };
 
-  async function drain(reply: typeof LOCKED, teamHasDelivered: () => unknown, owner = ME, laterMs = 1) {
+  const teamsOf = (...numbers: number[]): StubResult => ({ data: numbers.map((team_number) => ({ team_number })), error: null });
+  const SAME_TEAM = teamsOf(1, 1);
+  const OTHER_TEAM: [string, StubResult][] = [
+    ['et annet lag', teamsOf(1, 2)],
+    ['et lag som ikke kan leses', { data: null, error: { message: 'Network request failed' } }],
+  ];
+
+  async function drain(reply: typeof LOCKED, teamHasDelivered: () => unknown, owner = ME, laterMs = 1, teams?: StubResult) {
     const { supabase } = mocks();
     const { onStrokeReplaced } = require('./strokeReplaced') as typeof import('./strokeReplaced');
     const told = jest.fn();
     onStrokeReplaced(GAME, told);
+    if (teams) mocks().routeFrom({ game_players: [mocks().queryStub(teams)] });
     await typeStroke(4, 1, owner);
     supabase.rpc.mockImplementation(async (name: string, args: { p_client_updated_at: string }) =>
       name === 'team_has_delivered'
@@ -1004,12 +1013,23 @@ describe('drainQueue: et slag avvist fordi makkeren har levert (#3174)', () => {
   });
 
   it('lagets slag ligger på makkerens rad: spørsmålet gjelder den raden', async () => {
-    const { supabase, score, queue, conflicts } = await drain(LOCKED, () => ({ data: true, error: null }), MATE);
+    const { supabase, score, queue, conflicts } = await drain(LOCKED, () => ({ data: true, error: null }), MATE, 1, SAME_TEAM);
 
     expect(supabase.rpc).toHaveBeenCalledWith('team_has_delivered', { p_game_id: GAME, p_player: MATE, p_hole: 1 });
     expect(score).toMatchObject({ userId: MATE, strokes: 6 });
     expect(queue).toHaveLength(0);
     expect(conflicts).toMatchObject([{ teamDelivered: true, forOwnScore: false }]);
+  });
+
+  // «Laget har levert» gjelder leserens eget lag.
+  it.each(OTHER_TEAM)('slag ført for %s: serverens tall, og varselet om et levert kort', async (_label, teams) => {
+    const { told, result, score, queue, conflicts } = await drain(LOCKED, () => ({ data: true, error: null }), MATE, 1, teams);
+
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(score).toMatchObject({ strokes: 6 });
+    expect(conflicts).toHaveLength(0);
+    expect(queue).toMatchObject([{ lastError: REFUSED_WRITE_ERROR, abandonedAt: expect.any(String) }]);
+    expect(result).toMatchObject({ abandoned: 1, errored: 0, rejected: 0 });
   });
 
   it.each([
@@ -1032,7 +1052,10 @@ describe('drainQueue: et slag avvist fordi makkeren har levert (#3174)', () => {
   });
 
   // Makkeren som eier raden, har levert, så det er hens eget kort som avviser.
-  it('avvist av det leverte kortet til den som eier raden: samme varsel', async () => {
+  it.each<[string, StubResult, number]>([
+    ['mitt lag', SAME_TEAM, 1],
+    ...OTHER_TEAM.map(([label, teams]): [string, StubResult, number] => [label, teams, 0]),
+  ])('avvist av det leverte kortet til den som eier raden, på %s', async (_label, teams, notices) => {
     const { supabase, queryStub, routeFrom } = mocks();
     const { onStrokeReplaced } = require('./strokeReplaced') as typeof import('./strokeReplaced');
     const told = jest.fn();
@@ -1051,6 +1074,7 @@ describe('drainQueue: et slag avvist fordi makkeren har levert (#3174)', () => {
           },
           error: null,
         }),
+        queryStub(teams),
       ],
     });
     const { drainQueue } = require('./syncWorker') as typeof import('./syncWorker');
@@ -1060,9 +1084,11 @@ describe('drainQueue: et slag avvist fordi makkeren har levert (#3174)', () => {
 
     expect(told).toHaveBeenCalledTimes(1);
     expect(await getScore(db, scoreKey(GAME, MATE, 1))).toBeUndefined();
-    expect(await listQueue(db)).toHaveLength(0);
-    expect(await listConflictsForGame(db, GAME)).toMatchObject([{ teamDelivered: true, forOwnScore: false }]);
-    expect(result).toMatchObject({ abandoned: 0, errored: 0, rejected: 1 });
+    expect(await listQueue(db)).toHaveLength(1 - notices);
+    const conflicts = await listConflictsForGame(db, GAME);
+    expect(conflicts).toHaveLength(notices);
+    for (const conflict of conflicts) expect(conflict).toMatchObject({ teamDelivered: true, forOwnScore: false });
+    expect(result).toMatchObject({ abandoned: 1 - notices, errored: 0, rejected: notices });
   });
 
   // Låsen gjelder ikke global admin, så et lag som har levert, er ikke grunnen.

@@ -7955,6 +7955,7 @@
     "conflictNotice": "Hull {holes} ble endret av en medspiller. Det nyeste tallet gjelder nå.",
     "conflictNoticeMarker": "Hull {holes}: tallet du førte for en medspiller ble endret. Det nyeste gjelder nå.",
     "conflictNoticeTeamDelivered": "Hull {holes}: Laget har levert, så endringen kom ikke med. Har du et eget kort som ikke er levert, må du fortsatt levere det.",
+    "conflictTeamDeliveredHint": "Laget har levert, så endringen kom ikke med. Har du et eget kort som ikke er levert, må du fortsatt levere det.",
     "conflictDismiss": "OK",
     "errorNetwork": "Mistet nettforbindelsen",
     "errorAuth": "Innloggingen er utløpt — logg inn på nytt",
