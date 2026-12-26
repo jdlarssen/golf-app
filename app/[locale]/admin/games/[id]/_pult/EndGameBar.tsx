@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { MissingChoicesNote } from '@/components/games/MissingChoicesNote';
 import { SmartLink } from '@/components/ui/SmartLink';
+import type { resultPlace } from '@/lib/games/groupScorecard';
 import type { EndGameReadiness } from '@/lib/games/organizerDesk';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { EndGameButton } from '../EndGameButton';
@@ -28,6 +29,7 @@ export async function EndGameBar({
   total,
   requirePeerApproval,
   matchesNote,
+  result,
   gameId,
   gameMode,
   lockGameIds,
@@ -41,6 +43,8 @@ export async function EndGameBar({
   requirePeerApproval: boolean;
   /** `matchesFinishNote`: this bar finishes without opening a page that says it. */
   matchesNote: string | null;
+  /** Where the result is read, for the texts. */
+  result: ReturnType<typeof resultPlace>;
   gameId: string;
   gameMode: GameMode;
   /** K11-2b (#3042): the games whose queued strokes the finish waits for. */
@@ -68,6 +72,7 @@ export async function EndGameBar({
           <MissingChoicesNote gameId={gameId} gameMode={gameMode} className="" />
           <p className="text-[12px] text-muted">
             {tCta('allReadyBody', {
+              result,
               andApproved: requirePeerApproval ? tCta('allReadyAndApproved') : '',
             })}{' '}
             {matchesNote}
@@ -78,6 +83,7 @@ export async function EndGameBar({
             lockGameIds={lockGameIds}
             sideTournament={sideTournament}
             size="bar"
+            result={result}
           />
         </>
       ) : (
