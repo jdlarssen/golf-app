@@ -27,7 +27,8 @@ export function MatchStandings({
   // Med stor tekst står rutene under hverandre.
   const stacked = useStackedText();
   const [open, setOpen] = useState(false);
-  useReportSheet(open, onSheet);
+  // Arket står bare i den kompakte visningen, og en trukket match kan ta den bort.
+  useReportSheet(open && matches.compact, onSheet);
   const rule = { borderBottomWidth: hole.borderW, borderBottomColor: colors.border };
 
   if (matches.compact) {
