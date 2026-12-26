@@ -113,15 +113,17 @@ describe('addGuestToGame — a cup group\'s scorecard and its matches (#3174)', 
     [{ is_round_card: true }, []],
     [{ source_game_id: 'card-1' }, []],
     [{ tournament_id: 'cup-1' }, [{ id: 'back-9' }]],
+    [{ tournament_id: 'cup-1' }, null], // the read failed
   ])('%o, read by %o, takes no guest on its own', async (links, matches) => {
+    if (!matches) vi.spyOn(console, 'error').mockImplementation(() => {});
     const row = gameRow('solo_strokeplay', {});
-    supabaseMock = buildSupabaseMock([ADMIN_ROLE_READ, { ...row, data: { ...row.data, ...links } }, { data: matches, error: null }]);
+    supabaseMock = buildSupabaseMock([ADMIN_ROLE_READ, { ...row, data: { ...row.data, ...links } }, { data: matches, error: matches ? null : { message: 'timeout' } }]);
     authedAsAdmin();
 
     const { addGuestToGame } = await import('./guestPlayerActions');
     await expect(addGuestToGame(GAME_ID, guestForm())).rejects.toBeInstanceOf(RedirectError);
 
-    expect(lastRedirect()).toBe(`/admin/games/${GAME_ID}?error=cup_roster_locked`);
+    expect(lastRedirect()).toBe(`/admin/games/${GAME_ID}?error=${matches ? 'cup_roster_locked' : 'db_players'}`);
     expect(createGuestPlayerMock).not.toHaveBeenCalled();
   });
 });

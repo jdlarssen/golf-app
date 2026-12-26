@@ -30,7 +30,8 @@ let db: {
   status: string;
   links: { is_round_card?: boolean; source_game_id?: string; tournament_id?: string };
   /** The games that read this round's strokes. */
-  readers: { id: string }[];
+  /** The games that read this one; `null`: the read fails. */
+  readers: { id: string }[] | null;
   gameMode: string;
   teamSize: number | null;
   /** Ratings on the round's tee; `null` = the tee rates every category. */
@@ -50,7 +51,7 @@ function respond(op: QueryOp): QueryResponse {
   const value = (column: string) => op.filters.find((f) => f.column === column)?.value;
 
   if (op.table === 'games') {
-    if (value('source_game_id') === GAME_ID) return { data: db.readers };
+    if (value('source_game_id') === GAME_ID) return db.readers ? { data: db.readers } : { error: { message: 'timeout' } };
     if (!db.gameExists || value('id') !== GAME_ID) return { data: null };
     if (op.columns === 'created_by, league_round_id') {
       return { data: { created_by: ORGANISER, league_round_id: null } };
@@ -166,6 +167,14 @@ describe('the gate', () => {
       expect(read?.columns).toMatch(/is_round_card.*source_game_id/);
     },
   );
+
+  it('whether matches read the round can not be read → 500 db_players, nothing written', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    db.links = { tournament_id: 'cup-1' };
+    db.readers = null;
+    expect(await post()).toEqual({ status: 500, body: { error: 'db_players' } });
+    expect(db.upserts).toHaveLength(0);
+  });
 
   it('without a token: 401, and nothing is read', async () => {
     expect(await post({ token: null })).toEqual({ status: 401, body: { error: 'unauthorized' } });
