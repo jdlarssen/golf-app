@@ -66,11 +66,13 @@ runs:
         mkdir supabase/migrations
         args=()
         if [ -n "$EXCLUDE" ]; then args+=(--exclude "$EXCLUDE"); fi
+        # The table it ends with holds the keys of this stack. Keep them out of the log.
+        start() { supabase start "${args[@]}" | sed -E '/Secret|Access Key|Publishable/d'; }
         # One more try: a slow image registry must not red a required check.
-        supabase start "${args[@]}" || {
+        start || {
           echo "::warning::supabase start failed, trying once more"
           supabase stop --no-backup || true
-          supabase start "${args[@]}"
+          start
         }
         rmdir supabase/migrations
         mv /tmp/torny_migrations supabase/migrations
