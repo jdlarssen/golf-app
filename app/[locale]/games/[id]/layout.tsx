@@ -29,6 +29,9 @@ export default async function GameLayout({
   // leaderboard, etc.) so this layout adds zero network round-trips.
   const gwp = await getGameWithPlayers(id);
   const viewerId = await getProxyVerifiedUserId();
+  // A cup match that reads a round card: its strokes are queued under the card's id.
+  const scoresId = gwp?.game.source_game_id ?? id;
+  const scoresFrom = scoresId === id ? gwp : ((await getGameWithPlayers(scoresId)) ?? gwp);
   const playable =
     gwp?.game.status === 'active' || gwp?.game.status === 'finished';
   return (
@@ -43,9 +46,9 @@ export default async function GameLayout({
       )}
       <SyncBoot />
       <SyncBanner
-        gameId={id}
+        gameId={scoresId}
         viewerId={viewerId}
-        people={peopleForViewer(gwp, viewerId)}
+        people={peopleForViewer(scoresFrom, viewerId)}
       />
       <UnsavedChoiceNotice gameId={id} />
       {children}
