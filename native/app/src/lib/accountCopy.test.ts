@@ -107,6 +107,8 @@ const WEB_ONLY: Partial<Record<WebKey, string>> = {
   blockedBackLink: 'webbens egen lenke fra sperre-visningen; appen har tilbake-knappen',
   // Webbens oversatte reservenavn; appen er bare norsk og har det som DISPLAY_NAME_FALLBACK.
   accountFallback: 'appen bruker DISPLAY_NAME_FALLBACK',
+  // Appen sier det samme med sin egen felles tekst (`describeDeleteFailure('offline')`).
+  offline: 'appen bruker OFFLINE_NOTE',
 };
 
 describe('describeDeleteBlock', () => {

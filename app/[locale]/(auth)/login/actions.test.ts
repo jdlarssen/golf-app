@@ -722,8 +722,11 @@ describe('error redirects keep the login context (#1345)', () => {
     [
       'the limit for the network',
       { message: 'Request rate limit reached', code: 'over_request_rate_limit' },
-      'rate_limited',
+      'verify_rate_limited',
     ],
+    ['Supabase is down, so the code was not checked', { message: 'Service unavailable', status: 503 }, 'unknown'],
+    ['Supabase did not answer', { message: 'fetch failed', status: 0 }, 'unknown'],
+    ['a refused code, with its status', { message: 'Invalid token', status: 403 }, 'code_invalid'],
   ])('verifyCode: %s keeps step, email, next and invite', async (_name, error, code) => {
     verifyOtpMock.mockResolvedValue({ error });
 

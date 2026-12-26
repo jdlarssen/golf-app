@@ -142,9 +142,11 @@ export async function sendCode(formData: FormData) {
   redirect(`/login?${qs.toString()}`);
 }
 
-function verifyErrorCode(error: { message?: string; code?: string }): string {
-  // Supabase's limit per IP: the code was never checked, so it is not wrong.
-  if (error.code === 'over_request_rate_limit') return 'rate_limited';
+function verifyErrorCode(error: { message?: string; code?: string; status?: number }): string {
+  // «Wrong code» only when Supabase has checked the code and refused it.
+  // Its limit per IP refills all the time (guides/auth/rate-limits).
+  if (error.code === 'over_request_rate_limit') return 'verify_rate_limited';
+  if (error.status === 0 || (error.status ?? 0) >= 500) return 'unknown';
   return error.message?.toLowerCase().includes('expired') ? 'code_expired' : 'code_invalid';
 }
 

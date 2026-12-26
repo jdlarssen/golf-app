@@ -591,6 +591,7 @@
       "deletePending": "Deleting …",
       "unsent": "{count, plural, one {# stroke has not been sent and will be lost if you delete now.} other {# strokes have not been sent and will be lost if you delete now.}}",
       "deleteAnyway": "Delete anyway",
+      "offline": "You are offline, and your account was not deleted. Connect and try again.",
       "cancelButton": "Cancel",
       "errors": {
         "active_games": "You're still organising something that hasn't finished. Finish it, and you can delete your account.",
@@ -4318,10 +4319,13 @@
     "tryDemoDivider": "or",
     "tryDemo": "Try Tørny in 60 seconds",
     "tryDemoLaunched": "Get the app",
+    "accountDeleted": "Your account has been deleted.",
     "errors": {
       "rate_limited": "You have requested a lot of codes in a short time. Wait fifteen minutes and try again.",
       "rate_limited_minute": "You can request a new code in a minute.",
       "rate_limited_quota": "We can't send more codes right now. Try again later.",
+      "verify_rate_limited": "Many people are signing in right now. Wait a minute and try again. Your code still works.",
+      "other_devices_kept": "Your other devices were not logged out. Sign in and try again.",
       "user_not_found": "This email isn't registered. Ask the organiser for an invitation.",
       "invite_expired": "Your invitation has expired. Ask the organiser to send a new one.",
       "disposable_email": "Disposable emails don't work here. Use a regular address and you're good to go.",

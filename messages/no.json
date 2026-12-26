@@ -591,6 +591,7 @@
       "deletePending": "Sletter …",
       "unsent": "{count, plural, one {# slag er ikke sendt og blir borte hvis du sletter nå.} other {# slag er ikke sendt og blir borte hvis du sletter nå.}}",
       "deleteAnyway": "Slett likevel",
+      "offline": "Du er uten nett, og kontoen er ikke slettet. Koble til og prøv igjen.",
       "cancelButton": "Avbryt",
       "errors": {
         "active_games": "Du arrangerer fortsatt noe som ikke er avsluttet. Avslutt det, så kan du slette kontoen.",
@@ -4318,10 +4319,13 @@
     "tryDemoDivider": "eller",
     "tryDemo": "Prøv Tørny på 60 sekunder",
     "tryDemoLaunched": "Hent appen",
+    "accountDeleted": "Kontoen din er slettet.",
     "errors": {
       "rate_limited": "Du har bedt om mange koder på kort tid. Vent et kvarter og prøv igjen.",
       "rate_limited_minute": "Du kan be om ny kode om ett minutt.",
       "rate_limited_quota": "Vi får ikke sendt flere koder akkurat nå. Prøv igjen senere.",
+      "verify_rate_limited": "Mange logger inn akkurat nå. Vent et minutt og prøv igjen. Koden din gjelder fortsatt.",
+      "other_devices_kept": "De andre enhetene ble ikke logget ut. Logg inn og prøv igjen.",
       "user_not_found": "Denne e-posten er ikke registrert. Be arrangøren om en invitasjon.",
       "invite_expired": "Invitasjonen din er utløpt. Be arrangøren om å sende en ny.",
       "disposable_email": "Engangs-e-post går ikke. Bruk en vanlig e-postadresse, så er du i gang.",
