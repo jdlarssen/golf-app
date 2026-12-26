@@ -93,6 +93,7 @@ import {
   pultInitialTab,
   type ProgressLabel,
 } from '@/lib/games/organizerDesk';
+import { matchesFinishNote } from '@/lib/games/matchesFinishNote';
 import { previewReminder } from '@/lib/games/remindUnsubmitted';
 import { firstName } from '@/lib/firstName';
 import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
@@ -1668,6 +1669,7 @@ async function PultBody({
         readiness={endGameReadiness(counts)}
         total={counts.total}
         requirePeerApproval={game.require_peer_approval}
+        matchesNote={await matchesFinishNote(game.id)}
         gameId={game.id}
         gameMode={game.game_mode}
         lockGameIds={lockScopeGameIds(game)}

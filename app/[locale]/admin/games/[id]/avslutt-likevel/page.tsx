@@ -16,6 +16,7 @@ import {
   END_ANYWAY_FORM_ID,
   MissingPlayersWithdrawList,
 } from '@/components/games/MissingPlayersWithdrawList';
+import { matchesFinishNote } from '@/lib/games/matchesFinishNote';
 import { openRoundOf, withRoundDeliveries } from '@/lib/games/roundBundle';
 import type { GameStatus } from '@/lib/games/status';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
@@ -161,6 +162,8 @@ export default async function AvsluttLikevelPage({
 
   const endAnywayAction = endGameMarkingWithdrawals.bind(null, gameId);
 
+  const matchesNote = await matchesFinishNote(gameId);
+
   return (
     <AdminShell>
       <TopBar
@@ -221,6 +224,8 @@ export default async function AvsluttLikevelPage({
           </p>
         </LeagueFinishNote>
         <HolesLeftNote gameId={gameId} />
+
+        {matchesNote && <p data-testid="matches-finish-note" className="text-sm text-muted">{matchesNote}</p>}
 
         <form id={END_ANYWAY_FORM_ID} action={endAnywayAction}>
           {/* K11-2b (#3042): finishing locks every card in the game. */}

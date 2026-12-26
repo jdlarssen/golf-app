@@ -4986,6 +4986,7 @@
         "scheduledMoveButton": "Flytt runden",
         "setTeeOffButton": "Sett starttid",
         "allReadyBody": "Alle spillere har levert{andApproved} scorekort. Spillet kan avsluttes — leaderboard blir åpen for alle deltakere.",
+        "matchesFinishToo": "{count, plural, one {Matchen} other {De # matchene}} på runden avsluttes samtidig.",
         "allReadyAndApproved": " og godkjent",
         "endingGame": "Avslutter …",
         "forceEndButton": "Avslutt likevel",
