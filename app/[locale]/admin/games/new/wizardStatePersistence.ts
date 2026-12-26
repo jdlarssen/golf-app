@@ -265,7 +265,9 @@ export function wizardDraftFromState({
     nameTouched,
     inviteEmails: state.inviteEmails,
     values: {
-      name: state.name,
+      // The suggested name is worked out again from the course and the time. It comes after
+      // the first render, so with it a look at one link would write over another's draft.
+      name: nameTouched ? state.name : '',
       course_id: state.courseId,
       tee_box_id: state.teeBoxId,
       scheduled_tee_off_at: state.scheduledTeeOffAt,
