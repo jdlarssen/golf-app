@@ -51,7 +51,7 @@ import { WithdrawnPlayers } from '../components/leaderboard/WithdrawnPlayers';
 import { BoardStrip } from '../components/leaderboard/SoloBoard';
 import { TeamStrip } from '../components/leaderboard/TeamBoard';
 import { CalmNote, LeaderTable } from '../components/leaderboard/Table';
-import { boardHeader } from '../components/KickerHeader';
+import { boardHeader, kickerHeader } from '../components/KickerHeader';
 import { WebLinkButton } from '../components/WebLinkButton';
 import type { LocalScore } from '../data/db';
 import type { GameBundle } from '../data/gameBundle';
@@ -80,6 +80,7 @@ import {
 } from '../lib/scoringContext';
 import { bundleHoleHeader } from '../lib/holeHeader';
 import { RESULT_CARD_TEXT } from '../lib/resultCardCopy';
+import { MINI_CUP_TEXT } from '../lib/miniCupCopy';
 import { resultHeroFor, type ResultHeroModel } from '../lib/resultHero';
 import { roundCardAwaitsAdmin, roundCardOpen } from '../lib/roundCardChoices';
 import { SETTLEMENT_TEXT } from '../lib/settlementCopy';
@@ -105,7 +106,8 @@ import {
 import { choicesNotYetHere, useGameChoices } from '../lib/useChoices';
 import { GameLoadFailed } from '../components/GameLoadFailed';
 import { CHOICES_MISSING_BOARD_TEXT, SEED_FAILED_TEXT } from '../lib/seedCopy';
-import { scoresGameId } from '../lib/segmentRound';
+import { gameHoleNumbers, scoresGameId } from '../lib/segmentRound';
+import { formatMessage } from '../lib/kavalkadeCopy';
 import { useGameBundle, useLocalScores, useTeamScores } from '../lib/useGameData';
 import { useRoundReportArrival } from '../lib/useRoundReportArrival';
 import { useScoreCatchUp } from '../lib/useScoreCatchUp';
@@ -115,7 +117,7 @@ import { useSideWinners, type SideWinnersState } from '../lib/useSideWinners';
 import type { ScreenProps } from '../navigation';
 import { useIsAdmin } from '../lib/useIsAdmin';
 import { useSession } from '../session';
-import { useTheme } from '../theme';
+import { fraunces, useTheme } from '../theme';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 
 /** Samme takt som hull-siden — en drain eller en merge skjer utenfor React. */
@@ -183,6 +185,8 @@ const PROBLEM_MESSAGES: Record<ScoringContextProblem, string> = {
   // `mode_config` mangler eller peker på et annet format enn `game_mode`. Det
   // er en mangel ved SELVE runden, ikke ved app-versjonen.
   'missing-config': 'Formatet er ikke satt opp for denne runden.',
+  // #3199: en minicup fra en nyere app. Slagene kan føres som før.
+  'unknown-setup': `${MINI_CUP_TEXT.unknownSetup}.`,
   // Wolf og BBB uten valgene: ærlig melding, ALDRI en tabell der hvert hull
   // står uavgjort. Den ville sett like autoritativ ut som en ekte stilling.
   'missing-choices': CHOICES_MISSING_BOARD_TEXT,
@@ -198,6 +202,7 @@ const PROBLEM_MESSAGES: Record<ScoringContextProblem, string> = {
 const PROBLEM_TEST_IDS: Record<ScoringContextProblem, string> = {
   'unknown-mode': 'leaderboard-unknown-format',
   'missing-config': 'leaderboard-missing-config',
+  'unknown-setup': 'leaderboard-unknown-setup',
   'missing-choices': 'leaderboard-missing-choices',
   'no-course': 'leaderboard-no-course',
   'no-players': 'leaderboard-no-players',
@@ -255,11 +260,22 @@ function boardView(bundle: GameBundle, scores: readonly LocalScore[], extras: Sc
   // ni første hullene skal si «ingen slag ført ennå», ikke tegne en tabell av
   // bare streker. (I praksis innebærer en åpen port at slagene finnes, men de
   // to må uansett være enige om hvilke slag de snakker om.)
-  if (game.gameMode !== 'bingo_bango_bongo' && !hasAnyStroke(scope.scores)) {
+  //
+  // #3199: en minicup i gang har fire matcher før første slag, og tavla sier hvem
+  // som møter hvem.
+  const showsBeforeStrokes =
+    game.gameMode === 'bingo_bango_bongo' || (game.gameMode === 'mini_cup' && game.status === 'active');
+  if (!showsBeforeStrokes && !hasAnyStroke(scope.scores)) {
     return { kind: 'empty', result: outcome.result };
   }
 
   return { kind: 'table', result: outcome.result };
+}
+
+/** «Sluttresultat · 18 hull» (#3199, tegningen «Resultatet»). */
+function miniCupPill(bundle: GameBundle): string {
+  const holes = formatMessage(RESULT_CARD_TEXT.holes, { n: gameHoleNumbers(bundle.game).length });
+  return `${RESULT_CARD_TEXT.finalResult} · ${holes}`;
 }
 
 /** Skjermens beskjed om resultatets topp, ferdig regnet. */
@@ -360,13 +376,18 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
   }, [bundle, groupCard, scores, extras, userId]);
   const hasHero = heroModel !== null;
   const pill = (soloBoard ?? teamBoard ?? patsomeBoard)?.pill ?? null;
-  const pillText = pill?.text ?? (hasHero ? RESULT_CARD_TEXT.finalResult : null);
+  const miniCup = bundle?.game.gameMode === 'mini_cup';
+  const pillText =
+    pill?.text ?? (hasHero ? (miniCup ? miniCupPill(bundle) : RESULT_CARD_TEXT.finalResult) : null);
   const pillLive = pill?.live ?? false;
   useLayoutEffect(() => {
     if (!bundle) return;
     if (!boardFormat && !hasHero) {
       // Formatene uten tavle har navigatorens egen topp til resultatet er klart.
-      navigation.setOptions({ header: undefined });
+      // Minicupen har pila og spillnavnet, som tegningen (#3199).
+      navigation.setOptions(
+        miniCup ? kickerHeader(bundle.game.name, MINI_CUP_TEXT.boardTitle) : { header: undefined },
+      );
       return;
     }
     const band = teamBand ?? boardBand(bundle);
@@ -383,7 +404,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
         variant: teamBand ? teamBandVariant(bundle.game) : 'solo',
       }),
     );
-  }, [navigation, bundle, boardFormat, hasHero, teamBand, pillText, pillLive]);
+  }, [navigation, bundle, boardFormat, hasHero, teamBand, pillText, pillLive, miniCup]);
   const [stripHeight, setStripHeight] = useState(STRIP_ESTIMATE);
   // #3113: raden åpner kortet til spilleren. Kroppen spør porten
   // (`roundCardOpen`) før den gir funksjonen til tavla. #3042 K16-4: en admin
@@ -449,7 +470,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
     return {
       hero: heroModel,
       kicker: band.kicker,
-      subtitle: band.subtitle,
+      subtitle: heroModel.subtitle ?? band.subtitle,
       note: seedFailed ? SEED_FAILED_TEXT : null,
     };
   };
@@ -618,8 +639,9 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
               extras={extras}
               sideWinners={sideWinners}
               resultHero={heroFor()}
-              // Sitatet står i samme bånd som toppen, med lagtavlas krem.
-              roundReport={reportFor('team')}
+              // Sitatet står i samme bånd som toppen, med lagtavlas krem. Under
+              // en minicup går flaten med plassene opp i båndet, som solo-tavla.
+              roundReport={reportFor(miniCup ? 'solo' : 'team')}
               onReadMore={readMore}
               onReportLayout={onReportLayout}
               onOpenCard={openCard}
@@ -636,13 +658,26 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
       {/* #1954 D3: formatene uten egen tavle; luften under står over systemlinja. */}
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={[ui.scroll, { paddingBottom: 20 + insets.bottom }]}
+        contentContainerStyle={
+          miniCup
+            ? { paddingTop: 8, paddingHorizontal: 16, paddingBottom: 40 + insets.bottom }
+            : [ui.scroll, { paddingBottom: 20 + insets.bottom }]
+        }
         testID="leaderboard-screen"
       >
-        <Text style={ui.title}>{bundle.game.name}</Text>
-        <Text style={ui.muted} testID="leaderboard-subtitle">
-          {bundle.game.status === 'finished' ? 'Sluttresultat' : 'Slik står det nå'}
-        </Text>
+        {miniCup ? (
+          // Spillnavnet står i toppen (tegningen «Stillingen»).
+          <Text accessibilityRole="header" style={[styles.cupTitle, { color: colors.text }]}>
+            {bundle.game.status === 'finished' ? RESULT_CARD_TEXT.finalResult : MINI_CUP_TEXT.boardTitle}
+          </Text>
+        ) : (
+          <>
+            <Text style={ui.title}>{bundle.game.name}</Text>
+            <Text style={ui.muted} testID="leaderboard-subtitle">
+              {bundle.game.status === 'finished' ? 'Sluttresultat' : 'Slik står det nå'}
+            </Text>
+          </>
+        )}
         {seedFailed ? (
           <Text style={ui.muted} testID="leaderboard-seed-failed">
             {SEED_FAILED_TEXT}
@@ -780,7 +815,11 @@ export function LeaderboardBody({
     // sidepoengene til feil lag.
     return (
       <CalmNote
-        text={PROBLEM_MESSAGES[view.problem]}
+        text={
+          view.problem === 'unknown-setup' && game.status === 'active'
+            ? `${PROBLEM_MESSAGES[view.problem]} ${MINI_CUP_TEXT.unknownSetupBody}`
+            : PROBLEM_MESSAGES[view.problem]
+        }
         testID={PROBLEM_TEST_IDS[view.problem]}
       />
     );
@@ -843,8 +882,9 @@ export function LeaderboardBody({
   }
 
   const teamModel = teamBoard ?? patsomeBoard;
-  const plainTop = resultHero !== null && !soloBoard && !teamModel;
-  const cardMargin = teamModel ? 16 : soloBoard ? 12 : plainTop ? 20 : 0;
+  const miniCup = resultHero !== null && result.kind === 'mini_cup';
+  const plainTop = resultHero !== null && !soloBoard && !teamModel && !miniCup;
+  const cardMargin = teamModel || miniCup ? 16 : soloBoard ? 12 : plainTop ? 20 : 0;
   const table = (
     <>
       <ResultView
@@ -865,14 +905,14 @@ export function LeaderboardBody({
       {/* #1954 A3: «Trukne spillere» rett under hovedresultatet, som på
           nettsiden, med samme sidemarg som sideturneringen. */}
       {withdrawnSection ? (
-        <View style={soloBoard ? styles.boardSide : teamModel ? styles.teamSide : null}>
+        <View style={soloBoard ? styles.boardSide : teamModel || miniCup ? styles.teamSide : null}>
           {withdrawnSection}
         </View>
       ) : null}
       {/* Under tavla står sideturneringen 12 pt fra sidene, under lagtavla 16,
           som i tegningene. */}
-      {(soloBoard || teamModel) && sideSection ? (
-        <View style={teamModel ? styles.teamSide : styles.boardSide}>{sideSection}</View>
+      {(soloBoard || teamModel || miniCup) && sideSection ? (
+        <View style={soloBoard ? styles.boardSide : styles.teamSide}>{sideSection}</View>
       ) : (
         sideSection
       )}
@@ -885,7 +925,7 @@ export function LeaderboardBody({
           hero={resultHero.hero}
           kicker={resultHero.kicker}
           subtitle={resultHero.subtitle}
-          variant={soloBoard ? 'solo' : teamModel ? 'team' : 'plain'}
+          variant={soloBoard ? 'solo' : teamModel ? 'team' : miniCup ? 'cup' : 'plain'}
           hasQuote={roundReport !== null}
           note={resultHero.note}
         />
@@ -953,6 +993,7 @@ const styles = StyleSheet.create({
   plainBody: { padding: 20, gap: 8 },
   // Tabellen under resultatets topp, som i `Resultat-B-skins`.
   plainTable: { paddingTop: 16, paddingHorizontal: 20, gap: 8 },
+  cupTitle: { ...fraunces(500, 26, 31) },
   boardSide: { marginTop: 12, marginHorizontal: 12 },
   teamSide: { marginTop: 12, marginHorizontal: 16 },
 });
