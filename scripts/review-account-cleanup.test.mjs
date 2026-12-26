@@ -1,81 +1,142 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { cleanupLines, deleteOwned, planCleanup, turnOffRareShots } from './review-account-cleanup.mjs';
+import { cleanupLines, deleteOwned, loadCleanup, ok, planCleanup, turnOffRareShots } from './review-account-cleanup.mjs';
 
 /**
  * Type A (#3041): which rows the reset of a review account may delete, when it
- * stops, and that «share rare shots» is off afterwards. No database: the reads
- * are tried against staging with `--vis`.
+ * stops, and that «share rare shots» is off afterwards. The stand-in below keeps
+ * rows in memory and applies the filters, so a lost filter turns a test red. The
+ * queries themselves are tried against staging with `--vis`.
  */
 
 const REVIEW = 'review';
-const base = {
-  reviewUserId: REVIEW,
-  allowedIds: new Set([REVIEW, 'sam', 'guest']),
-  demoNames: ['Demo Round', 'Demo League'],
-  knownRoundIds: new Set(['demo-league-round']),
-  games: [],
-  cups: [],
-  leagues: [],
-  members: [],
-};
+const SAM = 'sam';
+const WITH_OTHERS = 'andre enn kontrolløren, demo-spilleren og gjester er med eller invitert';
+
 const game = (id, over = {}) => ({
   id,
   name: `Runde ${id}`,
+  status: 'active',
   created_by: REVIEW,
   tournament_id: null,
   league_round_id: null,
   source_game_id: null,
   ...over,
 });
-const row = (id, over = {}) => ({ id, name: id, created_by: REVIEW, ...over });
+const row = (id, over = {}) => ({ id, name: id, status: 'active', created_by: REVIEW, ...over });
 const ids = (rows) => rows.map((r) => r.id);
 
-describe('planCleanup', () => {
-  it('takes the rounds, cups and leagues the account made, with the demo player and guests in them', () => {
-    const plan = planCleanup({
-      ...base,
-      games: [game('g1'), game('g2', { tournament_id: 'c1' })],
-      cups: [row('c1')],
-      leagues: [row('l1')],
-      members: [
-        { of: 'g1', user_id: REVIEW },
-        { of: 'g1', user_id: 'guest' },
-        { of: 'c1', user_id: 'sam' },
-      ],
-    });
-    expect(ids(plan.games)).toEqual(['g1', 'g2']);
-    expect(ids(plan.cups)).toEqual(['c1']);
-    expect(ids(plan.leagues)).toEqual(['l1']);
-    expect(plan.stops).toEqual([]);
-  });
+const TABLES = [
+  'games',
+  'tournaments',
+  'leagues',
+  'league_rounds',
+  'game_players',
+  'game_registration_requests',
+  'tournament_participants',
+  'league_players',
+  'invitations',
+  'users',
+  'course_position_reports',
+  'notification_preferences',
+  'notifications',
+];
+const USERS = [
+  { id: REVIEW, is_guest: false, email: 'review@example.test' },
+  { id: SAM, is_guest: false, email: 'sam@example.test' },
+  { id: 'kari', is_guest: false, email: 'kari@example.test' },
+  { id: 'guest', is_guest: true, email: 'gjest+1@Guest.tornygolf.no' },
+  { id: 'nina', is_guest: true, email: 'nina@example.test' },
+];
 
-  it('never takes the demo rounds or the demo league, also when they still stand on the account', () => {
-    const plan = planCleanup({
-      ...base,
-      games: [game('d', { name: 'Demo Round' })],
-      leagues: [row('dl', { name: 'Demo League' })],
-    });
-    expect(plan).toEqual({ games: [], cups: [], leagues: [], stops: [] });
+/** Real rows in memory. `eq`, `in` and `is` filter reads, updates and deletes. */
+function memoryDb(seed = {}, { failOn, soleClubOwner = false } = {}) {
+  const tables = { ...Object.fromEntries(TABLES.map((t) => [t, []])), users: [...USERS], ...seed };
+  const value = (r, column) => (column === 'payload->>game_id' ? r.payload?.game_id : r[column]);
+  const from = (table) => {
+    if (!tables[table]) throw new Error(`ukjent tabell ${table}`);
+    const filters = [];
+    let run = (hit) => hit;
+    const add = (filter) => {
+      filters.push(filter);
+      return query;
+    };
+    const query = {
+      select: () => query,
+      eq: (column, wanted) => add((r) => value(r, column) === wanted),
+      in: (column, wanted) => add((r) => wanted.includes(value(r, column))),
+      is: (column, wanted) => add((r) => (value(r, column) ?? null) === wanted),
+      update: (patch) => {
+        run = (hit) => hit.map((r) => Object.assign(r, patch));
+        return query;
+      },
+      delete: () => {
+        run = (hit) => {
+          if (failOn === table) return null;
+          tables[table] = tables[table].filter((r) => !hit.includes(r));
+          // FK cascade (0151): matches made from a round follow it.
+          if (table === 'games') tables.games = tables.games.filter((g) => !ids(hit).includes(g.source_game_id));
+          return hit;
+        };
+        return query;
+      },
+      upsert: (rows) => {
+        run = () => {
+          const kept = tables[table].filter((r) => !rows.some((n) => n.user_id === r.user_id));
+          tables[table] = [...kept, ...rows];
+          return rows;
+        };
+        return query;
+      },
+      then: (done) => {
+        const data = run(tables[table].filter((r) => filters.every((f) => f(r))));
+        done(data ? { data, error: null } : { data: null, error: { message: 'nettet falt ut' } });
+      },
+    };
+    return query;
+  };
+  const rpc = async (name, args) => {
+    if (name !== 'is_sole_club_owner' || args.p_user_id !== REVIEW) throw new Error(`ukjent kall ${name}`);
+    return { data: soleClubOwner, error: null };
+  };
+  return { db: { from, rpc }, tables };
+}
+
+const load = (db) =>
+  loadCleanup(db, { reviewUserId: REVIEW, demoPlayerId: SAM, organizerId: 'admin', demoNames: ['Demo Round', 'Demo League'] });
+
+describe('ok', () => {
+  it('throws on a page that may be cut', () => {
+    expect(() => ok('les games', { data: Array(1000).fill({}), error: null })).toThrow('1000 rader');
+    expect(ok('les games', { data: Array(999).fill({}), error: null })).toHaveLength(999);
   });
+});
+
+describe('planCleanup', () => {
+  const base = {
+    reviewUserId: REVIEW,
+    allowedIds: new Set([REVIEW, SAM, 'guest']),
+    knownRoundIds: new Set(['demo-league-round']),
+    games: [],
+    cups: [],
+    leagues: [],
+    members: [],
+    // The rule must not look at the names, whoever passes them.
+    demoNames: ['Demo Round', 'Demo League'],
+  };
 
   it.each([
-    ['round', { games: [game('x')] }],
-    ['cup', { cups: [row('x')] }],
-    ['league', { leagues: [row('x')] }],
-  ])('stops when somebody else is in the %s', (_kind, rows) => {
-    const plan = planCleanup({ ...base, ...rows, members: [{ of: 'x', user_id: 'stranger' }] });
-    expect(plan.stops).toEqual([{ id: 'x', reason: 'andre enn kontrolløren, demo-spilleren og gjester er med' }]);
-  });
-
-  it('stops on a match somebody else made in the cup of the account', () => {
-    const plan = planCleanup({
-      ...base,
-      cups: [row('c1')],
-      games: [game('g1', { created_by: 'stranger', tournament_id: 'c1' })],
-    });
-    expect(plan.stops).toEqual([{ id: 'g1', reason: 'laget av en annen enn kontrolløren' }]);
+    ['round', 'games', game('d', { name: 'Demo Round' })],
+    ['league', 'leagues', row('d', { name: 'Demo League' })],
+  ])('treats a %s the account gave a demo name as any other', (_kind, key, demo) => {
+    const alone = planCleanup({ ...base, [key]: [demo] });
+    expect(ids(alone[key])).toEqual(['d']);
+    expect(alone.stops).toEqual([]);
+    const withOther = planCleanup({ ...base, [key]: [demo], members: [{ of: 'd', user_id: 'stranger' }] });
+    expect(withOther.stops).toEqual([{ id: 'd', reason: WITH_OTHERS }]);
   });
 
   it('stops on a round in a cup or a league the account does not own', () => {
@@ -83,17 +144,87 @@ describe('planCleanup', () => {
       ...base,
       games: [game('g1', { tournament_id: 'theirs' }), game('g2', { league_round_id: 'theirs' })],
     });
-    expect(ids(plan.stops)).toEqual(['g1', 'g2']);
+    expect(plan.stops).toEqual([
+      { id: 'g1', reason: 'hører til en cup kontrolløren ikke eier' },
+      { id: 'g2', reason: 'hører til en liga kontrolløren ikke eier' },
+    ]);
+  });
+});
+
+describe('loadCleanup', () => {
+  it('takes what the account made, with the demo player and a guest in it', async () => {
+    const { db } = memoryDb({
+      games: [game('g1'), game('g2', { tournament_id: 'c1' }), game('theirs', { created_by: 'kari' })],
+      tournaments: [row('c1')],
+      leagues: [row('l1')],
+      game_players: [
+        { game_id: 'g1', user_id: REVIEW },
+        { game_id: 'g1', user_id: 'guest' },
+        { game_id: 'theirs', user_id: 'kari' },
+      ],
+      tournament_participants: [{ tournament_id: 'c1', user_id: SAM }],
+    });
+    const { plan } = await load(db);
+    expect([ids(plan.games), ids(plan.cups), ids(plan.leagues), plan.stops]).toEqual([['g1', 'g2'], ['c1'], ['l1'], []]);
   });
 
-  it('takes a flight the account started in the demo league', () => {
-    const plan = planCleanup({ ...base, games: [game('g1', { league_round_id: 'demo-league-round' })] });
-    expect(ids(plan.games)).toEqual(['g1']);
-    expect(plan.stops).toEqual([]);
+  it.each([
+    ['game_players', { game_id: 'g1' }, 'g1'],
+    ['game_registration_requests', { game_id: 'g1' }, 'g1'],
+    ['tournament_participants', { tournament_id: 'c1' }, 'c1'],
+    ['league_players', { league_id: 'l1' }, 'l1'],
+  ])('stops on a real player in %s', async (table, parent, id) => {
+    const { db } = memoryDb({
+      games: [game('g1')],
+      tournaments: [row('c1')],
+      leagues: [row('l1')],
+      [table]: [{ ...parent, user_id: 'kari' }],
+    });
+    expect((await load(db)).plan.stops).toEqual([{ id, reason: WITH_OTHERS }]);
   });
 
-  it('finds nothing the second time', () => {
-    expect(planCleanup(base)).toEqual({ games: [], cups: [], leagues: [], stops: [] });
+  it('stops on a guest whose result went to a real address, and never prints it', async () => {
+    const { db } = memoryDb({
+      games: [game('g1'), game('g2')],
+      game_players: [
+        { game_id: 'g1', user_id: 'nina' },
+        { game_id: 'g2', user_id: 'guest' },
+      ],
+    });
+    const result = await load(db);
+    expect(result.plan.stops).toEqual([{ id: 'g1', reason: WITH_OTHERS }]);
+    expect(cleanupLines(result).join('\n')).not.toContain('@');
+  });
+
+  it('stops on a round somebody is invited to', async () => {
+    const { db } = memoryDb({ games: [game('g1'), game('g2')], invitations: [{ game_id: 'g1' }, { game_id: 'theirs' }] });
+    expect((await load(db)).plan.stops).toEqual([{ id: 'g1', reason: WITH_OTHERS }]);
+  });
+
+  it('stops on a match somebody else made in the cup of the account', async () => {
+    const { db } = memoryDb({ tournaments: [row('c1')], games: [game('g1', { created_by: 'kari', tournament_id: 'c1' })] });
+    expect((await load(db)).plan.stops).toEqual([{ id: 'g1', reason: 'laget av en annen enn kontrolløren' }]);
+  });
+
+  it('takes a flight the account started in the demo league', async () => {
+    const { db } = memoryDb({
+      leagues: [row('demo', { name: 'Demo League', created_by: 'admin' })],
+      league_rounds: [{ id: 'r1', league_id: 'demo' }],
+      games: [game('g1', { league_round_id: 'r1' })],
+    });
+    const { plan } = await load(db);
+    expect([ids(plan.games), plan.leagues, plan.stops]).toEqual([['g1'], [], []]);
+  });
+
+  it.each([true, false])('says whether a club blocks «Slett konto» (%s)', async (soleClubOwner) => {
+    const { db } = memoryDb({}, { soleClubOwner });
+    const lines = cleanupLines(await load(db));
+    expect(lines[0]).toBe('Kontrolløren har ikke laget noe. Ingenting å slette.');
+    expect(lines.filter((line) => line.startsWith('Klubb:'))).toEqual(
+      soleClubOwner
+        ? ['Klubb: kontrolløren er eneste eier av en klubb med andre medlemmer. «Slett konto» er sperret til det er ryddet.']
+        : [],
+    );
   });
 });
 
@@ -104,7 +235,13 @@ describe('cleanupLines', () => {
     cleanupLines({
       plan: empty,
       rareShots,
-      positions: [{ course_id: 'b1', created_at: '2026-12-26T10:00:00Z', courses: { name: 'Banen', position_source: 'players', position_checked_at: '2026-12-26T10:00:01Z', ...course } }],
+      positions: [
+        {
+          course_id: 'b1',
+          created_at: '2026-12-26T10:00:00Z',
+          courses: { name: 'Banen', position_source: 'players', position_checked_at: '2026-12-26T10:00:01Z', ...course },
+        },
+      ],
     });
 
   it('names the course the answer may have moved', () => {
@@ -116,89 +253,95 @@ describe('cleanupLines', () => {
     expect(lines({ position_source: 'osm' })[0]).toBe('Posisjonssvar: Banen (b1)');
   });
 
-  it('says so when there is nothing to delete, and what the rare shot choice is', () => {
-    expect(cleanupLines({ plan: empty, positions: [], rareShots })).toEqual([
-      'Kontrolløren har ikke laget noe. Ingenting å slette.',
+  it('lists the rows, the rare shot choice and why it stops', () => {
+    const plan = { ...empty, games: [game('g1')], stops: [{ id: 'g1', reason: 'grunn' }] };
+    expect(cleanupLines({ plan, positions: [], rareShots })).toEqual([
+      'Runde: «Runde g1» (g1), active',
       'Del sjeldne slag: kontrolløren på, demo-spilleren av',
+      'STOPP: g1, grunn',
     ]);
-  });
-
-  it('lists the rows and why it stops', () => {
-    const plan = { ...empty, games: [{ ...game('g1'), status: 'active' }], stops: [{ id: 'g1', reason: 'grunn' }] };
-    const text = cleanupLines({ plan, positions: [], rareShots });
-    expect(text[0]).toBe('Runde: «Runde g1» (g1), active');
-    expect(text.at(-1)).toBe('STOPP: g1, grunn');
-  });
-});
-
-/** A tiny stand-in: records every write, and answers each table with its rows. */
-function fakeDb(tables) {
-  const writes = [];
-  const from = (table) => {
-    let result = tables[table] ?? [];
-    const query = {
-      select: () => query,
-      in: () => query,
-      eq: () => query,
-      is: () => query,
-      upsert: (rows) => {
-        writes.push({ table, rows });
-        return query;
-      },
-      update: () => query,
-      delete: () => {
-        writes.push({ table, deleted: true });
-        result = tables[`${table}:deleted`] ?? [];
-        return query;
-      },
-      then: (resolve) => resolve({ data: result, error: null }),
-    };
-    return query;
-  };
-  return { db: { from }, writes };
-}
-
-describe('turnOffRareShots', () => {
-  const users = [
-    { id: REVIEW, is_guest: false },
-    { id: 'sam', is_guest: false },
-    { id: 'guest', is_guest: true },
-  ];
-  const off = (id) => ({ user_id: id, share_rare_shots: false });
-
-  it('turns it off for the account and the demo player, and skips a guest', async () => {
-    const { db, writes } = fakeDb({ users, notification_preferences: [off(REVIEW), off('sam')] });
-    await turnOffRareShots(db, [REVIEW, 'sam', 'guest']);
-    expect(writes).toEqual([{ table: 'notification_preferences', rows: [off(REVIEW), off('sam')] }]);
-  });
-
-  it.each([
-    ['no row', [off(REVIEW)]],
-    ['a row still on', [off(REVIEW), { user_id: 'sam', share_rare_shots: true }]],
-  ])('stops when the write left %s', async (_what, rows) => {
-    const { db } = fakeDb({ users, notification_preferences: rows });
-    await expect(turnOffRareShots(db, [REVIEW, 'sam'])).rejects.toThrow('sam');
   });
 });
 
 describe('deleteOwned', () => {
-  const plan = { games: [game('g1'), game('half', { source_game_id: 'g1' })], cups: [row('c1')], leagues: [row('l1')], stops: [] };
+  const notice = (user_id, game_id) => ({ user_id, payload: { game_id }, archived_at: null, read_at: null });
+  const seed = () => ({
+    games: [game('g1'), game('half', { source_game_id: 'g1' }), game('theirs', { created_by: 'kari' })],
+    tournaments: [row('c1'), row('theirs', { created_by: 'kari' })],
+    leagues: [row('l1'), row('theirs', { created_by: 'kari' })],
+    course_position_reports: [
+      { course_id: 'b1', user_id: REVIEW, created_at: '2026-12-26T10:00:00Z', courses: { name: 'Banen' } },
+      { course_id: 'b1', user_id: 'kari', created_at: '2026-12-26T10:00:00Z', courses: { name: 'Banen' } },
+    ],
+    notifications: [notice(SAM, 'g1'), notice('kari', 'theirs')],
+  });
 
-  it('deletes the rounds first, then the cups, the leagues and the position answers', async () => {
-    const { db, writes } = fakeDb({ 'games:deleted': [{ id: 'g1' }], 'tournaments:deleted': [{ id: 'c1' }], 'leagues:deleted': [{ id: 'l1' }] });
-    await deleteOwned(db, plan, REVIEW);
-    expect(writes.map((w) => w.table)).toEqual(['games', 'tournaments', 'leagues', 'course_position_reports']);
+  it('leaves the rows of others, and finds nothing the second time', async () => {
+    const { db, tables } = memoryDb(seed());
+    await deleteOwned(db, (await load(db)).plan, REVIEW);
+    for (const table of ['games', 'tournaments', 'leagues']) expect(ids(tables[table])).toEqual(['theirs']);
+    expect(tables.course_position_reports.map((r) => r.user_id)).toEqual(['kari']);
+    expect(tables.notifications.map((n) => n.archived_at !== null)).toEqual([true, false]);
+    const again = await load(db);
+    expect(again.plan).toEqual({ games: [], cups: [], leagues: [], stops: [] });
+    expect(again.positions).toEqual([]);
+  });
+
+  it('never deletes a row the account does not own, also when the plan names it', async () => {
+    const { db, tables } = memoryDb(seed());
+    const plan = { games: [game('theirs')], cups: [], leagues: [], stops: [] };
+    await expect(deleteOwned(db, plan, REVIEW)).rejects.toThrow('slett games: traff 0 rader, forventet 1');
+    expect(ids(tables.games)).toContain('theirs');
   });
 
   it('writes nothing when the plan has a stop', async () => {
-    const { db, writes } = fakeDb({});
-    await expect(deleteOwned(db, { ...plan, stops: [{ id: 'g1', reason: 'x' }] }, REVIEW)).rejects.toThrow('g1');
-    expect(writes).toEqual([]);
+    const { db, tables } = memoryDb({ ...seed(), game_players: [{ game_id: 'g1', user_id: 'kari' }] });
+    await expect(deleteOwned(db, (await load(db)).plan, REVIEW)).rejects.toThrow('g1');
+    expect(tables.games).toHaveLength(3);
+    expect(tables.notifications.every((n) => n.archived_at === null)).toBe(true);
   });
 
-  it('stops when a delete hit fewer rows than planned, before the next table', async () => {
-    const { db, writes } = fakeDb({ 'games:deleted': [] });
-    await expect(deleteOwned(db, plan, REVIEW)).rejects.toThrow('games');
-    expect(writes.map((w) => w.table)).toEqual(['games']);
+  it('archives the notices first, so a delete that fails later does not leave them', async () => {
+    const { db, tables } = memoryDb(seed(), { failOn: 'tournaments' });
+    await expect(deleteOwned(db, (await load(db)).plan, REVIEW)).rejects.toThrow('slett tournaments');
+    expect(ids(tables.games)).toEqual(['theirs']);
+    expect(tables.notifications[0].archived_at).not.toBeNull();
+  });
+});
+
+describe('turnOffRareShots', () => {
+  it('turns it off for the account and the demo player, and skips a guest', async () => {
+    const { db, tables } = memoryDb({ notification_preferences: [{ user_id: REVIEW, share_rare_shots: true }] });
+    await turnOffRareShots(db, [REVIEW, SAM, 'guest']);
+    expect(tables.notification_preferences).toEqual([
+      { user_id: REVIEW, share_rare_shots: false },
+      { user_id: SAM, share_rare_shots: false },
+    ]);
+  });
+
+  it('stops when the write did not reach a row', async () => {
+    const { db } = memoryDb();
+    const from = (table) => {
+      const query = db.from(table);
+      return { ...query, upsert: () => query };
+    };
+    await expect(turnOffRareShots({ from }, [REVIEW, SAM])).rejects.toThrow('står fortsatt på for review, sam');
+  });
+});
+
+describe('provision-review-account.mjs', () => {
+  const source = readFileSync(resolve(process.cwd(), 'scripts/provision-review-account.mjs'), 'utf8');
+  const main = source.slice(source.indexOf('async function main()'));
+
+  it('returns for --vis, then stops, then deletes, all before the first other write', () => {
+    const order = ['if (showOnly) return', 'plan.stops.length', 'await deleteOwned(', 'updateUserById('].map((s) => main.indexOf(s));
+    expect(order).not.toContain(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it('takes only a demo round and a demo league the organiser owns', () => {
+    expect(main).toContain('if (game.created_by !== organizer.id) {');
+    expect(main).toContain('if (league.created_by !== organizer.id) {');
+    expect(main).not.toContain('created_by !== reviewUserId');
   });
 });
