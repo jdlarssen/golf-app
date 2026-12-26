@@ -216,8 +216,10 @@ describe('sendLoginCode', () => {
       'rate_limited_minute',
     ],
     ['Noe helt annet', 'unknown'],
-  ] as const)('GoTrue sier «%s» → %s', async (message, code) => {
-    signInWithOtpMock.mockResolvedValue({ error: { message } });
+    // Grensen per nett: et kvarter å vente, ikke ett minutt.
+    ['Request rate limit reached', 'rate_limited', 'over_request_rate_limit'],
+  ] as const)('GoTrue sier «%s» → %s', async (message, code, errorCode?: string) => {
+    signInWithOtpMock.mockResolvedValue({ error: { message, code: errorCode } });
 
     expect(await send('spiller@example.com')).toEqual({ ok: false, code });
   });
@@ -234,6 +236,7 @@ describe('sendLoginCode', () => {
     expect(consumeLoginRateLimitMock).toHaveBeenCalledWith({
       email: 'ny@example.test',
       ip: IP,
+      ipMax: 200,
     });
     expect(signInWithOtpMock.mock.calls[0]?.[0]?.email).toBe('ny@example.test');
   });

@@ -79,6 +79,8 @@ describe('classifyVerifyError', () => {
     ['Token has expired', '', 'code_expired'],
     ['Invalid token', 'validation_failed', 'code_invalid'],
     ['Noe helt annet fra serveren', '', 'code_invalid'],
+    // Mange på samme nett: koden kan være riktig, så «feil kode» ville vært galt.
+    ['Request rate limit reached', 'over_request_rate_limit', 'rate_limited'],
     // Nett-sjekken går FØRST: en forespørsel som aldri kom fram har ingen kode.
     ['Network request failed', '', 'network'],
     ['Failed to fetch', '', 'network'],

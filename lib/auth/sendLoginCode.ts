@@ -33,6 +33,9 @@ export function selfRegistrationOpen(): boolean {
   return process.env.NEXT_PUBLIC_ALLOW_SELF_REGISTRATION === 'true';
 }
 
+/** 150 spillere på klubbens nett deler én IP, og noen trenger mer enn én kode. */
+const CODES_PER_IP = 200;
+
 /**
  * Be GoTrue sende en innloggingskode til `email`, bak nettsidens sperrer.
  *
@@ -57,7 +60,7 @@ export async function sendLoginCode({
   // so we don't pay Supabase quota on a known-abusive sender. Both bucket
   // trips map to the same `rate_limited` error code so the response doesn't
   // leak which limit hit.
-  const rl = await consumeLoginRateLimit({ email, ip });
+  const rl = await consumeLoginRateLimit({ email, ip, ipMax: CODES_PER_IP });
   if (!rl.ok) return { ok: false, code: 'rate_limited' };
 
   // Self-registration is gated by an env flag so we can ramp it carefully
@@ -101,6 +104,9 @@ export async function sendLoginCode({
       // the only discriminator, and this check MUST come before the generic
       // heuristic: the quota string itself contains "rate".
       code = 'rate_limited_quota';
+    } else if (error.code === 'over_request_rate_limit') {
+      // Supabase's limit per IP: a wait like our own bucket's, not a minute.
+      code = 'rate_limited';
     } else if (
       msg.includes('rate') ||
       msg.includes('too many') ||
@@ -109,8 +115,6 @@ export async function sendLoginCode({
       // #1347: Supabase's own OTP throttle is a 60-second gap between mails —
       // a different wait from our 15-minute bucket above, which trips before
       // this call. Separate code so the copy can name the actual wait.
-      // (One known impostor remains: Supabase's IP-level
-      // `over_request_rate_limit` — "Too many requests…" — still matches.)
       code = 'rate_limited_minute';
     } else if (
       msg.includes('not found') ||

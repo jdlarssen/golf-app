@@ -173,6 +173,9 @@ export function classifyVerifyError(error: LoginErrorLike): LoginErrorCode {
   // Også tidstaket (#1954 D2): et kall som henger, avvises som en nettfeil.
   if (isNetworkFailureMessage(msg)) return 'network';
 
+  // Supabases grense per nett: koden ble aldri sjekket, så den er ikke feil.
+  if (code === 'over_request_rate_limit') return 'rate_limited';
+
   // GoTrue svarer likt på en feiltastet og en utløpt kode («Token has
   // expired or is invalid», `otp_expired`). Webben lander derfor på
   // `code_expired` også for en ren tastefeil, og teksten dekker begge
