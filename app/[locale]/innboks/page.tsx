@@ -50,6 +50,7 @@ export default async function InboxPage() {
         signupErrorText={{
           game_locked: tSignups('errors.game_locked'),
           no_team_slot: tSignups('errors.no_team_slot'),
+          cup_roster_locked: tSignups('errors.cup_roster_locked'),
         }}
       />
     </AppShell>
