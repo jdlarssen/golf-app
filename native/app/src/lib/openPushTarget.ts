@@ -66,6 +66,10 @@ export function openScreenTarget(navigation: BackNavigation, target: ScreenTarge
   } else if (target.name === 'LeagueRoundStart') {
     league(target.params.leagueId);
     openOrReturn(navigation, 'LeagueRoundStart', target.params);
+  } else if (target.name === 'LeagueSurvey') {
+    // #3044: spørreskjemaet om ligaen.
+    league(target.params.leagueId);
+    openOrReturn(navigation, 'LeagueSurvey', target.params);
   } else {
     league(target.params.leagueId);
     openOrReturn(navigation, 'MarkerApprove', target.params);

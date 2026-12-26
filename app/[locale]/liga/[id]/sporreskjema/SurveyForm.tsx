@@ -5,17 +5,32 @@ import { useTranslations } from 'next-intl';
 import { Banner } from '@/components/ui/Banner';
 import { Button, LinkButton } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { TopBar } from '@/components/ui/TopBar';
+import { useRouter } from '@/i18n/navigation';
 import {
   LEAGUE_SURVEY,
   SURVEY_MINUTES,
+  SURVEY_SEND_AFTER_MS,
   SURVEY_TEXT_MAX,
   surveyMinutesLeft,
 } from '@/lib/league/survey';
 import { submitLeagueSurveyAction } from './actions';
+import { SurveyDone } from './SurveyDone';
 import { SurveyTiles } from './SurveyTiles';
 import { useSurveyDraft } from './useSurveyDraft';
 
 const { questions } = LEAGUE_SURVEY;
+
+/**
+ * Why the call never got an answer. A player who is signed out is stopped by
+ * the sign-in gate (`proxy.ts`), before the action can say so. Asking for this
+ * same page tells the two apart: the gate redirects, a lost connection throws.
+ */
+const whyNoAnswer = () =>
+  fetch(window.location.href, { method: 'HEAD', redirect: 'manual' }).then(
+    (page) => (page.type === 'opaqueredirect' ? 'signed_out' : 'failed') as 'signed_out' | 'failed',
+    () => 'failed' as const,
+  );
 
 /**
  * #3044: the questionnaire, one question at a time (the owner's choice 25.12),
@@ -23,14 +38,32 @@ const { questions } = LEAGUE_SURVEY;
  * keeps the answers until they are sent, through «Tilbake», a reload and a
  * failed send. When they are saved, the page itself is read again and shows the
  * receipt.
+ *
+ * One that opened by itself (`selfOpened`) has «Ikke nå» on every question.
  */
-export function SurveyForm({ leagueId, playerId }: { leagueId: string; playerId: string }) {
+export function SurveyForm({
+  leagueId,
+  leagueName,
+  playerId,
+  backHref,
+  selfOpened,
+  closesAt,
+}: {
+  leagueId: string;
+  leagueName: string;
+  playerId: string;
+  backHref: string;
+  selfOpened: boolean;
+  closesAt: number;
+}) {
   const t = useTranslations('leagueSurvey');
+  const router = useRouter();
   const { index, answers, ...draft } = useSurveyDraft(leagueId, playerId);
   const [failure, setFailure] = useState<{
     index: number;
     kind: 'required' | 'failed' | 'signed_out' | 'closed' | 'not_participant';
   } | null>(null);
+  const [already, setAlready] = useState(false);
   const [pending, startTransition] = useTransition();
 
   const question = questions[index]!;
@@ -45,9 +78,11 @@ export function SurveyForm({ leagueId, playerId }: { leagueId: string; playerId:
   // screen reader read it. Not on the first render, which nobody asked to move.
   const headingRef = useRef<HTMLHeadingElement>(null);
   const shownIndex = useRef(index);
+  const shownAt = useRef(0);
   useEffect(() => {
     if (shownIndex.current === index) return;
     shownIndex.current = index;
+    shownAt.current = Date.now();
     window.scrollTo({ top: 0 });
     headingRef.current?.focus({ preventScroll: true });
   }, [index]);
@@ -61,10 +96,11 @@ export function SurveyForm({ leagueId, playerId }: { leagueId: string; playerId:
     setFailure(null);
     startTransition(async () => {
       // A dropped connection rejects the call; the answers stay in the form.
-      const result = await submitLeagueSurveyAction(leagueId, answers).catch(() => 'failed' as const);
+      const result = await submitLeagueSurveyAction(leagueId, playerId, answers).catch(whyNoAnswer);
       if (result === 'saved' || result === 'already_answered') {
         // Not in the transition: the form must stand still before the history moves.
         draft.finish();
+        startTransition(() => setAlready(result === 'already_answered'));
         return;
       }
       // Not saved: the answers stay, and the player is told why.
@@ -77,15 +113,40 @@ export function SurveyForm({ leagueId, playerId }: { leagueId: string; playerId:
 
   function forward() {
     if (question.required && answer === undefined) setFailure({ index, kind: 'required' });
-    else if (isLast) send();
-    else {
+    else if (isLast) {
+      if (Date.now() - shownAt.current >= SURVEY_SEND_AFTER_MS) send();
+    } else {
       setFailure(null);
       draft.forward();
     }
   }
 
+  const topBar = (
+    // The arrow leads nowhere while it is sending: a player who had left would
+    // never hear that it failed. The menu at the bottom is the way out.
+    <div
+      className="contents"
+      onClickCapture={(e) => {
+        if (!pending) return;
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+    >
+      <TopBar backHref={backHref} kicker={leagueName} kickerOneLine />
+    </div>
+  );
+  if (already) {
+    return (
+      <>
+        {topBar}
+        <SurveyDone state="already" leagueId={leagueId} closesAt={closesAt} />
+      </>
+    );
+  }
+
   return (
     <div data-testid="survey-form">
+      {topBar}
       <div className="mb-2 flex justify-between gap-3 text-[13px] font-medium tabular-nums">
         <span className="text-muted" data-testid="survey-progress">
           {t('progress', { current: index + 1, total: questions.length })}
@@ -110,7 +171,7 @@ export function SurveyForm({ leagueId, playerId }: { leagueId: string; playerId:
         <h1 className="sr-only">{t('title')}</h1>
       )}
 
-      <Card className="px-5 py-5 sm:px-5 sm:py-5">
+      <Card className="px-5 py-5 max-[390px]:px-4 sm:px-5 sm:py-5">
         <h2
           id={headingId}
           ref={headingRef}
@@ -165,7 +226,7 @@ export function SurveyForm({ leagueId, playerId }: { leagueId: string; playerId:
             {t(`errors.${error}`)}
           </Banner>
           {error === 'signed_out' && (
-            <LinkButton href={`/login?next=/liga/${leagueId}/sporreskjema`} variant="secondary" className="mt-3 w-full">
+            <LinkButton href={`/login?next=/liga/${leagueId}/sporreskjema${selfOpened ? '%3Fapnet%3D1' : ''}`} variant="secondary" className="mt-3 w-full">
               {t('signIn')}
             </LinkButton>
           )}
@@ -196,6 +257,24 @@ export function SurveyForm({ leagueId, playerId }: { leagueId: string; playerId:
           {t(isLast ? 'submit' : 'next')}
         </Button>
       </div>
+      {selfOpened && (
+        // Off while it is sending, as the arrow is.
+        <Button
+          type="button"
+          variant="ghost"
+          className="mt-3 w-full"
+          disabled={pending}
+          onClick={() => router.replace('/')}
+          data-testid="survey-not-now"
+        >
+          {t('notNow.button')}
+        </Button>
+      )}
+      {selfOpened && index === 0 && (
+        <p className="mt-2 text-center text-sm text-muted" data-testid="survey-not-now-hint">
+          {t('notNow.hint', { closesAt })}
+        </p>
+      )}
     </div>
   );
 }
