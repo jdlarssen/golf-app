@@ -73,7 +73,7 @@ export const supabase = createClient<Database>(url, anonKey, {
 export async function currentDeviceUserId(): Promise<string | null> {
   try {
     const { data } = await supabase.auth.getSession();
-    if (data.session) return data.session.user.id;
+    if (data.session?.user.id) return data.session.user.id;
   } catch {
     // Reads as no player, below.
   }
