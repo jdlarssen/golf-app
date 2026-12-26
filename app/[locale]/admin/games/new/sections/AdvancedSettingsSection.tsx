@@ -104,7 +104,7 @@ export function AdvancedSettingsSection({
     setSideLdHole,
     sideCtpHoles,
     setSideCtpHole,
-    holeRange,
+    sideRange,
     sideTournamentSupported,
     lockSideTournament,
   } = state;
@@ -208,7 +208,7 @@ export function AdvancedSettingsSection({
                     name={ownName}
                     count={sideLdCount}
                     holes={sideLdHoles}
-                    range={holeRange}
+                    range={sideRange}
                     onChange={setSideLdHole}
                     disabled={lockSideTournament}
                   />
@@ -225,7 +225,7 @@ export function AdvancedSettingsSection({
                     name={ownName}
                     count={sideCtpCount}
                     holes={sideCtpHoles}
-                    range={holeRange}
+                    range={sideRange}
                     onChange={setSideCtpHole}
                     disabled={lockSideTournament}
                   />

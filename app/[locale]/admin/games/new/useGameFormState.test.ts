@@ -3489,6 +3489,18 @@ describe('useGameFormState — «Hull» (#3198)', () => {
     expect(state.current.sideLdHoles).toEqual([12]);
   });
 
+  it('a cup match over nine has the side tournament of a whole round', () => {
+    const state = setup({
+      hole_rule: { kind: 'fixed', range: { from: 1, to: 9 } },
+      side_ctp_holes: [14],
+    });
+    act(() => state.current.switchSideTournament(true));
+    expect(state.current.sideLdCount).toBe(0);
+    expect(state.current.sideTournamentCounts).toBe(true);
+    expect(state.current.sideNeedsContest).toBe(false);
+    expect(state.current.sideCtpHoles).toEqual([14]);
+  });
+
   it('the choice is in the wizard draft and comes back from it', () => {
     const state = setup();
     act(() => state.current.setHoleChoice('back9'));

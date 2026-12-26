@@ -7,6 +7,7 @@ import {
   ldCountWhenSwitchedOn,
   sideCategoriesOff,
   sideTournamentNeedsContest,
+  sideTournamentRange,
 } from './sideCategories';
 
 const FULL = { from: 1, to: 18 };
@@ -41,7 +42,7 @@ function resultOver(range: HoleRange) {
   });
 }
 
-describe('the side tournament of a round that is not 18 holes', () => {
+describe('a side tournament saved for a round that is not 18 holes', () => {
   it.each([
     ['the front nine', FRONT],
     ['the back nine', BACK],
@@ -65,6 +66,13 @@ describe('sideCategoriesOff', () => {
     expect(sideCategoriesOff(stored, FULL)).toEqual(['longest_drive']);
     const on = ALL_CATEGORY_IDS.filter((id) => !sideCategoriesOff(stored, BACK).includes(id));
     expect(on).toEqual(['closest_to_pin']);
+  });
+});
+
+describe('sideTournamentRange', () => {
+  it('is the nine the organiser picked, and all 18 for a stretch that is kept (a cup match)', () => {
+    expect(sideTournamentRange({ kind: 'choice', choice: 'back9' }, BACK)).toEqual(BACK);
+    expect(sideTournamentRange({ kind: 'fixed', range: BACK }, BACK)).toEqual(FULL);
   });
 });
 

@@ -529,20 +529,17 @@ describe('Leaderboard — historien fra pressetribunen (#2632)', () => {
     ]);
   });
 
-  it.each([
-    ['uten hullkonkurranser har ingen sideturnering', 0, false],
-    ['med lengste drive har sideturneringen', 1, true],
-  ])('#3198: en runde over ni hull %s', async (_label, sideLdCount, shown) => {
+  it('#3198: en cupmatch over ni hull uten hullkonkurranser har sideturneringen sin', async () => {
     mockBundleOverride.current = finished({
       sideTournamentEnabled: true,
-      sideLdCount,
+      sideLdCount: 0,
       sideCtpCount: 0,
       sideDisabledCategories: [],
       holeRange: { from: 1, to: 9 },
     });
     await renderLeaderboard();
     await waitFor(() => expect(screen.getByTestId('round-report')).toBeTruthy());
-    expect(screen.queryByTestId('side-tournament-section') !== null).toBe(shown);
+    await waitFor(() => expect(screen.getByTestId('side-tournament-section')).toBeTruthy());
   });
 
   it('lenka under sitatet ruller til kortet', async () => {

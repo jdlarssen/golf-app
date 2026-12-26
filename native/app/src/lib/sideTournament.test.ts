@@ -5,6 +5,7 @@
 // med, hvordan de samles til lag, at netto regnes med riktig slag-indeks, at
 // to LD-slots til samme spiller gir to premier, og at inputen vi bygger er den
 // samme som et håndbygd kall til motoren.
+import { sideCategoriesOff } from '../../../../lib/games/sideCategories';
 import type { ModeResult } from '../../../../lib/scoring/modes/types';
 import {
   calculateSideTournament,
@@ -611,13 +612,17 @@ describe('engine parity', () => {
 // 7. Konfig-feltene ut igjen
 // ---------------------------------------------------------------------------
 
-describe('en match som ikke er 18 hull (#3198)', () => {
-  it('deler bare ut hullkonkurransene, og sier fra hvilke kategorier som er av', () => {
-    const data = buildSideTournament({
+// Resultatet leser det runden lagret (#3198): lagringen slår av kategorier i en
+// match arrangøren lager over ni hull, aldri i en cupmatch.
+describe('en match over siste ni (#3198)', () => {
+  const back = { from: 10, to: 18 };
+  const awards = (sideDisabledCategories: string[]) => {
+    const { result } = buildSideTournament({
       bundle: bundle({
         gameMode: 'singles_matchplay',
-        holeRange: { from: 10, to: 18 },
+        holeRange: back,
         sideLdCount: 1,
+        sideDisabledCategories,
         players: [player({ teamNumber: 1 }), player({ userId: 'user-b', teamNumber: 2 })],
       }),
       scores: [
@@ -627,10 +632,15 @@ describe('en match som ikke er 18 hull (#3198)', () => {
       sideWinnerRows: [ldWinner(1, 'user-b')],
       result: BEST_BALL,
     });
-    const awards = data.result.teamStandings.flatMap((team) => team.awards.map((award) => award.category));
-    expect(awards).toEqual(['longest_drive']);
-    expect(data.disabledCategories).toContain('best_netto_18');
-    expect(data.disabledCategories).not.toContain('longest_drive');
+    return result.teamStandings.flatMap((team) => team.awards.map((award) => award.category));
+  };
+
+  it('en cupmatch har alle kategoriene', () => {
+    expect(awards([])).toEqual(expect.arrayContaining(['longest_drive', 'hole_win']));
+  });
+
+  it('en egen match har bare hullkonkurransene', () => {
+    expect(awards(sideCategoriesOff([], back))).toEqual(['longest_drive']);
   });
 });
 

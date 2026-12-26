@@ -33,6 +33,7 @@ import { resolveTimeZone } from '@/lib/format/zoneTime';
 import { holeColumns, storedRoundHoles } from '@/lib/games/holeChoice';
 import { postedNineHoles } from '@/lib/games/postedNineHoles';
 import { parseSideTournamentFromFormData } from '@/lib/games/sideTournamentPayload';
+import { sideTournamentRange } from '@/lib/games/sideCategories';
 import { isMatchplayFamily, type GameMode } from '@/lib/scoring/modes/types';
 import { registrationSeatTeamSize } from '@/lib/games/teamFormatLimits';
 import { isEditSection } from '@/lib/games/editSections';
@@ -263,7 +264,7 @@ async function updateGameInternal(
   }
   // Side-tournament config (parsed up front; persisted below only if the row
   // is still in an editable state).
-  const sideResult = parseSideTournamentFromFormData(formData, payload.hole_range);
+  const sideResult = parseSideTournamentFromFormData(formData, sideTournamentRange(holeRule, payload.hole_range));
   if (!sideResult.ok) {
     redirect({ href: editHref({ error: sideResult.errorCode }), locale });
   }
