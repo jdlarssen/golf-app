@@ -80,6 +80,7 @@ import { backTo, openOrReturn } from '../lib/backTo';
 import { isGameOrganiser } from '../lib/gameOrganiser';
 import { DelIcon, HakeIcon } from '../components/icons/Icons';
 import { SyncBanner } from '../components/sync/SyncBanner';
+import { bundleSyncPeople } from '../lib/syncPeople';
 import { UnsavedChoiceNotice } from '../components/UnsavedChoiceNotice';
 import type { BundlePlayer } from '../data/gameBundle';
 import type { TeamNames } from '../../../../lib/games/teamNames';
@@ -586,7 +587,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
       testID="game-home-screen"
     >
       {/* #1980: slag som strandet i køen, synlig også i butikkbygget. */}
-      <SyncBanner gameId={gameId} />
+      <SyncBanner gameId={gameId} viewerId={userId} people={bundleSyncPeople(bundle)} />
       <UnsavedChoiceNotice
         gameId={gameId}
         siblingGameId={bundle.segmentSibling?.gameId}

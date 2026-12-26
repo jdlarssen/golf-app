@@ -12,6 +12,7 @@
 // `loaded` usann: da vet ingen om noe venter, og brikka skal ikke si noe.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { roundSyncState, type RoundSyncState } from '../../../../lib/sync/roundSyncState';
+import { refusedItems, refusedPlayers, type RefusedPlayer, type SyncPerson } from '../../../../lib/sync/refusedStrokes';
 import { getDb, listQueue, listTeeShotQueue, type LocalScore, type SyncQueueItem, type TeeShotQueueItem } from '../data/db';
 import { isNetworkFailureMessage } from '../data/timedFetch';
 
@@ -39,8 +40,13 @@ function signature({ scores, teeShots }: Queues): string {
 export function useRoundSyncState(
   gameId: string,
   localScores: readonly LocalScore[],
+  { viewerId, people }: { viewerId: string; people: readonly SyncPerson[] },
 ): {
   state: RoundSyncState;
+  /** Slag serveren sier nei til for en medspiller, med tallene. */
+  refused: RefusedPlayer[];
+  /** `state` uten dem: det som sendes av seg selv. */
+  waiting: RoundSyncState;
   /** Køene er lest minst én gang for dette spillet. */
   loaded: boolean;
   /** Hull med minst ett lokalt slag i dette spillet. */
@@ -105,25 +111,31 @@ export function useRoundSyncState(
     };
   }, [gameId, apply]);
 
-  const state = useMemo(
-    () =>
+  const { state, waiting, refused } = useMemo(() => {
+    const stateOf = (scoreItems: readonly SyncQueueItem[]) =>
       roundSyncState({
-        scoreItems: queues.scores,
+        scoreItems,
         teeShotItems: queues.teeShots,
         gameId,
         nowMs,
         isNetworkError: isNetworkFailureMessage,
-      }),
-    [queues, gameId, nowMs],
-  );
+      });
+    const items = refusedItems(queues.scores, { gameId, viewerId, people });
+    const all = stateOf(queues.scores);
+    return {
+      state: all,
+      waiting: items.length === 0 ? all : stateOf(queues.scores.filter((i) => !items.includes(i))),
+      refused: refusedPlayers(items, localScores),
+    };
+  }, [queues, gameId, nowMs, viewerId, people, localScores]);
 
   // Klokka trengs bare mens noe venter og ennå ikke har satt seg.
-  const waiting = state.pendingScoreCount + state.pendingTeeShotCount > 0 && !state.settled;
+  const unsettled = state.pendingScoreCount + state.pendingTeeShotCount > 0 && !state.settled;
   useEffect(() => {
-    if (!waiting) return;
+    if (!unsettled) return;
     const interval = setInterval(() => setNowMs(Date.now()), TICK_MS);
     return () => clearInterval(interval);
-  }, [waiting]);
+  }, [unsettled]);
 
   const scoredHoles = useMemo(
     () =>
@@ -135,5 +147,5 @@ export function useRoundSyncState(
     [localScores, gameId],
   );
 
-  return { state, loaded, scoredHoles, reload };
+  return { state, refused, waiting, loaded, scoredHoles, reload };
 }

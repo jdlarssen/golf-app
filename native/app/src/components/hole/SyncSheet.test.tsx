@@ -41,6 +41,9 @@ function renderSheet(overrides: Partial<Parameters<typeof SyncSheet>[0]> = {}) {
   const props = {
     open: true,
     state: PENDING,
+    refused: [],
+    waiting: overrides.state ?? PENDING,
+    people: [{ userId: 'ola', name: 'Ola', locked: false }],
     scoredHoles: SCORED,
     holes: NINE,
     online: false,
@@ -56,6 +59,37 @@ function renderSheet(overrides: Partial<Parameters<typeof SyncSheet>[0]> = {}) {
 describe('SyncSheet', () => {
   beforeEach(() => {
     (drainQueue as jest.Mock).mockClear();
+  });
+
+  const refused = [
+    {
+      userId: 'ola',
+      strokes: [
+        { holeNumber: 7, strokes: 5, putts: null },
+        { holeNumber: 8, strokes: 4, putts: null },
+      ],
+    },
+  ];
+  const OLA = 'Du kan ikke lenger føre for Ola. Ikke sendt: 5 på hull 7 og 4 på hull 8. Gi tallene til den som fører for Ola nå.';
+
+  it('bare slag serveren sier nei til: lover aldri at de sendes', async () => {
+    await renderSheet({ refused, waiting: NOTHING, online: true }).result;
+    expect(screen.getByTestId('sync-sheet-title')).toHaveTextContent('2 slag er ikke sendt');
+    expect(screen.getByText(OLA)).toBeTruthy();
+    expect(screen.queryByTestId('sync-sheet-body')).toBeNull();
+    expect(screen.queryByTestId('sync-sheet-note')).toBeNull();
+    expect(screen.getByTestId('sync-sheet-retry')).toBeTruthy();
+  });
+
+  it('venter det også et vanlig slag, står dagens linje om det etterpå', async () => {
+    const waiting = { ...PENDING, pendingScoreCount: 1, pendingHoles: [9], pendingScoreHoles: [9] };
+    await renderSheet({ refused, waiting, online: true }).result;
+    expect(screen.getByTestId('sync-sheet-title')).toHaveTextContent('2 slag er ikke sendt');
+    expect(screen.getByText(OLA)).toBeTruthy();
+    expect(screen.getByTestId('sync-sheet-body')).toHaveTextContent(
+      'Slaget fra hull 9 er lagret på telefonen. Appen prøver å sende det igjen.',
+    );
+    expect(screen.getByTestId('sync-sheet-note')).toBeTruthy();
   });
 
   it('uten nett: artboardets tekst, ● på hull 7–9 og ✓ på resten', async () => {
@@ -92,6 +126,9 @@ describe('SyncSheet', () => {
     expect(screen.getByTestId('sync-sheet-note')).toBeTruthy();
     const props = {
       open: true,
+      refused: [],
+      waiting: NOTHING,
+      people: [],
       scoredHoles: SCORED,
       holes: NINE,
       online: true,
@@ -192,6 +229,9 @@ describe('SyncSheet', () => {
       <SyncSheet
         open={false}
         state={NOTHING}
+        refused={[]}
+        waiting={NOTHING}
+        people={[]}
         scoredHoles={SCORED}
         holes={holes}
         online
