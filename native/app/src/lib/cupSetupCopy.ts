@@ -165,6 +165,7 @@ export const GUEST_TEXT = {
   noGroup: 'Ingen gruppe ennå',
   add: 'Legg til gjest',
   adding: 'Legger til …',
+  locked: 'Hent lista på nytt først.',
   added: '{name} er lagt til på {team}, i gruppe {group}.',
   addedNoGroup: '{name} er lagt til på {team}.',
   rowGroup: 'gruppe {group}',

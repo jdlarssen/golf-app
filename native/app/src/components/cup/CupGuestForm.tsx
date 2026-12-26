@@ -14,10 +14,10 @@ import {
 } from '../../../../../lib/cup/cupGroups';
 import { parseGuestProfile, type GuestTee } from '../../../../../lib/games/guestProfile';
 import { PLAYER_NAME_MAX } from '../../../../../lib/moderation/textLimits';
-import { GUEST_TEXT, participantFailureText } from '../../lib/cupSetupCopy';
+import { GUEST_TEXT, participantFailureText, SETUP_APP_TEXT } from '../../lib/cupSetupCopy';
 import { FONTS, interLine, useTheme } from '../../theme';
 import { GroupSelect } from './GroupSelect';
-import { Label, Pills, PrimaryButton, SectionLabel, text } from './round/parts';
+import { Label, OutlinedButton, Pills, PrimaryButton, SectionLabel, text } from './round/parts';
 
 const TEES: readonly { value: GuestTee; label: string; testID: string }[] = [
   { value: 'M', label: GUEST_TEXT.teeMens, testID: 'cup-guest-tee-M' },
@@ -32,6 +32,7 @@ export function CupGuestForm({
   usesGroups,
   busy,
   locked,
+  onRetry,
   onAdd,
 }: {
   members: readonly GroupMember[];
@@ -42,6 +43,8 @@ export function CupGuestForm({
   busy: boolean;
   /** Lista er ikke hentet. Kom gjesten med uten at svaret gjorde det, ville et nytt trykk laget to. */
   locked: boolean;
+  /** Henter lista. Knappen står her også, for den øverst er utenfor skjermen i en lang liste. */
+  onRetry: () => void;
   /** Setningen når det ikke gikk, ellers `null`. Da er skjemaet borte. */
   onAdd: (guest: CupGuestBody) => Promise<string | null>;
 }) {
@@ -140,6 +143,12 @@ export function CupGuestForm({
             {error}
           </Text>
         ) : null}
+        {locked && !busy ? (
+          <View style={styles.locked} testID="cup-guest-locked">
+            <Text style={[text.p13, { color: colors.text }]}>{GUEST_TEXT.locked}</Text>
+            <OutlinedButton label={SETUP_APP_TEXT.retry} onPress={onRetry} testID="cup-guest-retry" />
+          </View>
+        ) : null}
         <View style={styles.submit}>
           <PrimaryButton
             label={busy ? GUEST_TEXT.adding : GUEST_TEXT.add}
@@ -162,5 +171,6 @@ const styles = StyleSheet.create({
   label: { ...interLine(13, 16, { multiline: true }), fontFamily: FONTS.sansSemiBold, marginBottom: 6 },
   input: { minHeight: 50, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, fontSize: 16, fontFamily: FONTS.sans },
   error: { marginTop: 12 },
+  locked: { marginTop: 12, gap: 8 },
   submit: { marginTop: 16 },
 });
