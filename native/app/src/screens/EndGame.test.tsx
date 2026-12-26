@@ -774,7 +774,7 @@ describe('EndGame', () => {
     });
     await renderScreen();
     await waitFor(() =>
-      expect(screen.getByTestId('end-game-missing-hint')).toHaveTextContent(
+      expect(screen.getByTestId('end-game-league-note')).toHaveTextContent(
         /Da teller ikke runden for Makker Makkersen i ligaen\. Da teller runden heller ikke for Meg Selv\./,
       ),
     );
