@@ -2885,6 +2885,30 @@ describe('CreateGame: Byttelag (#3209)', () => {
     expect(title()).toBe('Oppsettet for runden');
   });
 
+  it('det andre trykket i et dobbelttrykk treffer ingen valg på siden som åpnes', async () => {
+    const again = (id: string) => fireEvent.press(screen.getByTestId(id));
+    await toPlayers(['p2', 'p3', 'p4']);
+    await press('create-next');
+    await press('mixed-next');
+    await press('mixed-empty-1');
+    await press('mixed-game-all');
+    await again('mixed-per-part');
+    expect(screen.getByTestId('mixed-per-hole').props.accessibilityState.checked).toBe(true);
+    // Raske trykk på samme side teller alle.
+    clock += 1000;
+    await again('mixed-points-plus');
+    await again('mixed-points-plus');
+    expect(screen.getByTestId('mixed-points')).toHaveTextContent('3');
+    // «Neste» og «Lagre» står på samme sted.
+    await press('mixed-save');
+    await fill(10, 'singles');
+    await again('mixed-next');
+    expect(title()).toBe('Oppsettet for runden');
+    await press('mixed-part-10');
+    await again('mixed-save');
+    expect(title()).toBe('Hull 10–18');
+  });
+
   it('tilbake går ett steg om gangen, og radene på «Klar?» går til oppsettet og spillerlista', async () => {
     await toPlayers(['p2', 'p3', 'p4']);
     await press('create-next');
@@ -2952,6 +2976,11 @@ describe('CreateGame: Byttelag (#3209)', () => {
     for (const id of ['p2', 'p3', 'p4']) await press(`create-player-${id}`);
     await press('create-next');
     await press('seats-more');
+    await press('deadline-row');
+    await fireEvent(screen.getByTestId('deadline-picker'), 'change', {
+      nativeEvent: { timestamp: clock + 3_600_000, utcOffset: 0 },
+    });
+    expect(screen.getByTestId('deadline-value')).not.toHaveTextContent('Ingen frist');
     await press('create-repeat-weekly');
 
     await press('ready-row-format');
@@ -2971,6 +3000,7 @@ describe('CreateGame: Byttelag (#3209)', () => {
     expect(buildDraftPayload(publishGameMock.mock.calls[0]![0]).payload).toMatchObject({
       registration_mode: 'invite_only',
       registration_cap: null,
+      signup_deadline: null,
       start_type: 'first_tee',
       repeat_weekly: false,
     });

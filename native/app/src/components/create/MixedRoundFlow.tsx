@@ -1,7 +1,7 @@
 // #3209: sidene i oppsettet av Byttelag, på steg 4 i «Nytt spill» etter spillerlista,
 // og veien mellom dem. Veiviseren eier tilstanden, for pila, sveipet og Android-tilbake
 // går gjennom sperra der (`mixedRoundBack`).
-import { useCallback, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import type { MixedRoundPart } from '../../../../../lib/games/mixedRound';
 import {
   changePart,
@@ -54,17 +54,21 @@ export function mixedRoundBack(page: MixedRoundPage): MixedRoundPage | null {
 const DOUBLE_TAP_MS = 300;
 
 /**
- * Svarer nei når siden nettopp ble byttet. «Neste» og «Lagre» står på samme sted, så
- * det andre trykket i et dobbelttrykk ville ellers hoppet over en side.
+ * Det andre trykket i et dobbelttrykk treffer siden som nettopp ble åpnet, og ville endret
+ * et valg der uten at noen så det. `opened` kalles ved hvert sidebytte, og mens `isNew`
+ * er sann, tar siden ikke imot noe.
  */
-export function usePageLock(): () => boolean {
+export function usePageLock(): { opened: () => void; isNew: () => boolean } {
   const openedAt = useRef(0);
-  return useCallback(() => {
-    const now = Date.now();
-    if (now - openedAt.current < DOUBLE_TAP_MS) return false;
-    openedAt.current = now;
-    return true;
-  }, []);
+  return useMemo(
+    () => ({
+      opened: () => {
+        openedAt.current = Date.now();
+      },
+      isNew: () => Math.abs(Date.now() - openedAt.current) < DOUBLE_TAP_MS,
+    }),
+    [],
+  );
 }
 
 export function MixedRoundFlow({
@@ -76,7 +80,8 @@ export function MixedRoundFlow({
   onDone,
 }: {
   page: MixedRoundPage;
-  onPage: (page: MixedRoundPage) => void;
+  /** `draft`: oppsettet som skrives i samme trykk, så enten går begge gjennom eller ingen. */
+  onPage: (page: MixedRoundPage, draft?: MixedRoundDraft) => void;
   draft: MixedRoundDraft;
   onDraft: (draft: MixedRoundDraft) => void;
   /** Plassene 1–4. */
@@ -131,8 +136,7 @@ export function MixedRoundFlow({
             onChange={(change) => onPage({ at: 'part', edit: { ...edit, part: changePart(edit.part, change, others) } })}
             onGame={() => onPage({ at: 'game', stretch: edit.part, edit })}
             onSave={() => {
-              onDraft({ ...draft, parts: putPart(draft.parts, edit.part) });
-              onPage({ at: 'setup' });
+              onPage({ at: 'setup' }, { ...draft, parts: putPart(draft.parts, edit.part) });
             }}
           />
           {asking ? (

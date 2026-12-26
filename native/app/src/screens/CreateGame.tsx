@@ -34,7 +34,7 @@ import { PlayerTray } from '../components/create/PlayerTray';
 import { TeamsStep } from '../components/create/TeamsStep';
 import { MixedRoundFlow, mixedRoundBack, usePageLock, type MixedRoundPage } from '../components/create/MixedRoundFlow';
 import { seatFourPlayers } from '../../../../lib/games/fourSeats';
-import { draftName } from '../../../../lib/games/mixedRoundDraft';
+import { draftName, type MixedRoundDraft } from '../../../../lib/games/mixedRoundDraft';
 import { MIXED_SETUP_TEXT, SETUP_NAME } from '../lib/mixedRoundSetupCopy';
 import {
   applyAssignment,
@@ -392,7 +392,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   const [teamsScreen, setTeamsScreen] = useState(false);
   // #3209: siden i oppsettet av Byttelag, også på steg 4. `null` er spillerlista.
   const [mixedPageState, setMixedPage] = useState<MixedRoundPage | null>(null);
-  const takePage = usePageLock();
+  const mixedLock = usePageLock();
   const [teeInterval, setTeeInterval] = useState<TeeInterval>(DEFAULT_TEE_INTERVAL_MINUTES);
   // #2479: the names typed on the team cards, raw. The shared builder trims
   // them and keeps only the teams with players.
@@ -1074,9 +1074,11 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       const id = players.find((p) => p.teamNumber === seat)?.userId ?? '';
       return shortNameOf(id) || (id === userId ? MIXED_SETUP_TEXT.you : MIXED_SETUP_TEXT.unknown);
     });
-  /** Fram i oppsettet. Et valg på samme side går alltid gjennom. */
-  const openMixedPage = (next: MixedRoundPage | 'ready') => {
-    if ((next === 'ready' || next.at !== mixedPage?.at) && !takePage()) return;
+  /** Fram i oppsettet, eller et valg på siden som står. */
+  const openMixedPage = (next: MixedRoundPage | 'ready', mixedRound?: MixedRoundDraft) => {
+    if (mixedLock.isNew()) return;
+    if (mixedRound) changeSetup({ mixedRound });
+    if (next === 'ready' || next.at !== mixedPage?.at) mixedLock.opened();
     if (next === 'ready') goNext();
     else setMixedPage(next);
   };
@@ -1405,7 +1407,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           page={mixedPage}
           onPage={openMixedPage}
           draft={mixedRoundDraftOf(setup)}
-          onDraft={(mixedRound) => changeSetup({ mixedRound })}
+          onDraft={(mixedRound) => {
+            if (!mixedLock.isNew()) changeSetup({ mixedRound });
+          }}
           names={mixedNames()}
           onDone={() => openMixedPage('ready')}
         />
@@ -1494,6 +1498,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
                 ? {
                     value: SETUP_NAME[draftName(mixedRoundDraftOf(setup))],
                     onEdit: () => {
+                      mixedLock.opened();
                       setMixedPage({ at: 'setup' });
                       setStep('players');
                     },
