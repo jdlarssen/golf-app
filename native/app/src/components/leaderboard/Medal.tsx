@@ -21,12 +21,15 @@ export function Medal({
 }) {
   const [centre, edge] = rank === 2 ? MEDAL_SILVER_STOPS : MEDAL_BRONZE_STOPS;
   const id = `medal-${rank}`;
+  // Hele punkter: en flate på 25,33 (delebildet) rundes ned og klipper sirkelen.
+  // Sirkelen står der den står.
+  const surface = Math.ceil(size);
   return (
     <View
       style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
       testID={`board-medal-${rank}`}
     >
-      <Svg width={size} height={size} style={{ position: 'absolute', left: 0, top: 0 }}>
+      <Svg width={surface} height={surface} style={{ position: 'absolute', left: 0, top: 0 }}>
         <Defs>
           {/* `radial-gradient(circle at 50% 38%, …)`: radien går til det fjerneste hjørnet. */}
           <RadialGradient id={id} cx="50%" cy="38%" r="79.6%" fx="50%" fy="38%">

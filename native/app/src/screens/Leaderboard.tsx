@@ -51,7 +51,7 @@ import { WithdrawnPlayers } from '../components/leaderboard/WithdrawnPlayers';
 import { BoardStrip } from '../components/leaderboard/SoloBoard';
 import { TeamStrip } from '../components/leaderboard/TeamBoard';
 import { CalmNote, LeaderTable } from '../components/leaderboard/Table';
-import { boardHeader } from '../components/KickerHeader';
+import { boardHeader, kickerHeader } from '../components/KickerHeader';
 import { WebLinkButton } from '../components/WebLinkButton';
 import type { LocalScore } from '../data/db';
 import type { GameBundle } from '../data/gameBundle';
@@ -270,6 +270,13 @@ type HeroView = {
   note: string | null;
 };
 
+/**
+ * Toppen til runden er lest, og for formatene uten egen tavle. Den er vår egen
+ * som på de andre sidene: iPhonens topp tar plass fra skjermen, så et bytte fra
+ * den til vår ville endret høyden på skjermen mens den åpner seg.
+ */
+export const resultsTopOptions = kickerHeader('Resultater', 'Resultater');
+
 export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
   const { colors, ui } = useTheme();
   const { userId } = useSession();
@@ -365,8 +372,8 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
   useLayoutEffect(() => {
     if (!bundle) return;
     if (!boardFormat && !hasHero) {
-      // Formatene uten tavle har navigatorens egen topp til resultatet er klart.
-      navigation.setOptions({ header: undefined });
+      // Formatene uten tavle beholder toppen siden åpnet med til resultatet er klart.
+      navigation.setOptions(resultsTopOptions);
       return;
     }
     const band = teamBand ?? boardBand(bundle);
