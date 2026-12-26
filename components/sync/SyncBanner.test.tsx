@@ -95,6 +95,30 @@ function stroke(userId: string, hole: number, strokes: number | null, putts: num
   };
 }
 
+const notice = (holeNumber: number, over: Partial<ConflictRecord> = {}): ConflictRecord => ({
+  id: `g1:ola:${holeNumber}`, gameId: 'g1', userId: 'ola', holeNumber, localStrokes: 6, serverStrokes: 4,
+  resolvedAt: '2026-12-26T10:00:00.000Z', forOwnScore: false, ...over,
+});
+
+// The bar follows the page when it scrolls, so what it stands on must not show through.
+describe('SyncBanner: the page never shows through a notice', () => {
+  it.each<[string, SyncQueueItem[], ConflictRecord[]]>([
+    ['refused strokes', [refused('ola', 4)], []],
+    ['strokes in quarantine', [qItem({ scoreId: 'g1:me:7', lastError: 'permission denied' })], []],
+    ['a stroke that failed', [refused('me', 3, { lastError: 'Load failed' })], []],
+    ['strokes on their way', [refused('me', 3, { lastError: null, attemptCount: 0 })], []],
+    ['a number somebody else replaced', [], [notice(4)]],
+    ['a stroke the card did not take', [], [notice(4, { locked: 'closed' })]],
+  ])('%s', async (_name, queue, conflicts) => {
+    mockDexieData(queue, conflicts, [stroke('ola', 4, 5)]);
+    render(<SyncBanner gameId="g1" people={PEOPLE} />);
+    const boxes = [...(await screen.findByRole('status')).children];
+    expect(boxes).toHaveLength(1);
+    expect(boxes[0].className).toMatch(/\bbg-/);
+    expect(boxes[0].className).not.toMatch(/\bbg-[\w-]+\/|transparent/);
+  });
+});
+
 describe('SyncBanner: strokes the server refuses for another player', () => {
   it('names the player, the holes and the numbers, and does not say «Du mangler tilgang»', async () => {
     mockDexieData(
@@ -338,11 +362,6 @@ describe('SyncBanner — karantene-varianten', () => {
  * setter `forOwnScore` testes i `lib/sync/syncWorker.test.ts` (Type A).
  */
 describe('SyncBanner — konflikt-varsel', () => {
-  const notice = (holeNumber: number, over: Partial<ConflictRecord> = {}): ConflictRecord => ({
-    id: `g1:ola:${holeNumber}`, gameId: 'g1', userId: 'ola', holeNumber, localStrokes: 6, serverStrokes: 4,
-    resolvedAt: '2026-12-26T10:00:00.000Z', forOwnScore: false, ...over,
-  });
-
   it('byttet ut av en annen telefon: hvem, hullet og begge tallene', async () => {
     const cleared = notice(7, { id: 'g1:me:7', userId: 'me', localStrokes: null, forOwnScore: true });
     mockDexieData([], [cleared, notice(5)]);
