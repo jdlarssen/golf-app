@@ -28,25 +28,33 @@ import { useOnResume } from './useOnResume';
  *   spørres det aldri etter utslag.
  * @returns `seedFailed`: siste henting feilet (typisk uten nett). Tavla sier
  *   det med en linje, så et resultat fra bare telefonens slag ikke ser ferdig ut.
+ *   `fresh` (#3209): siste henting lyktes, og de lokale slagene er lest på nytt
+ *   etterpå. Bare da kan en skjerm si hvilke hull som mangler score.
  */
 export function useScoreCatchUp(
   gameId: string,
   reload: () => Promise<void>,
   opts: { live?: boolean; reloadTeeShots?: () => Promise<void> } = {},
-): { seedFailed: boolean } {
+): { seedFailed: boolean; fresh: boolean } {
   const live = opts.live ?? false;
   const reloadTeeShots = opts.reloadTeeShots;
   const [seedFailed, setSeedFailed] = useState(false);
+  const [fresh, setFresh] = useState(false);
 
   // Kjeden avviser aldri: en feilet henting lar de lokale radene stå, og
   // basen leses uansett.
   const seed = useCallback(() => {
     void Promise.all([seedGameScores(gameId), reloadTeeShots ? seedGameTeeShots(gameId) : null])
       .then(
-        () => setSeedFailed(false),
-        () => setSeedFailed(true),
+        () => true,
+        () => false,
       )
-      .then(() => Promise.all([reload(), reloadTeeShots?.()]))
+      .then(async (ok) => {
+        setSeedFailed(!ok);
+        if (!ok) setFresh(false);
+        await Promise.all([reload(), reloadTeeShots?.()]);
+        if (ok) setFresh(true);
+      })
       .catch((err: unknown) => {
         console.error('[useScoreCatchUp] reload', err);
       });
@@ -78,5 +86,5 @@ export function useScoreCatchUp(
   useFocusEffect(seed);
   useOnResume(seed);
 
-  return { seedFailed };
+  return { seedFailed, fresh };
 }

@@ -956,6 +956,21 @@ describe('EndGame', () => {
     await waitFor(() => expect(screen.queryByTestId('end-game-missing-scores')).toBeNull());
   });
 
+  it('Byttelag: ingen hull nevnes før slagene er hentet på nytt', async () => {
+    let answer: (count: number) => void = () => undefined;
+    mockSeed.mockReturnValueOnce(new Promise<number>((resolve) => (answer = resolve)));
+    setBundle([player({ userId: mockMe, submittedAt: '2026-09-01T09:00:00.000Z' }), player({ userId: MATE })], {
+      gameMode: 'mixed_round',
+      modeConfig: THREE_BY_SIX,
+    });
+    mockScores.rows = holeScores(GAME_ID, mockMe, 9, 4);
+    await renderScreen();
+    await fireEvent.press(screen.getByTestId(`end-game-check-${MATE}`));
+    expect(screen.queryByTestId('end-game-missing-scores')).toBeNull();
+    await act(async () => answer(0));
+    expect(await screen.findByTestId('end-game-missing-scores')).toHaveTextContent(/^Makker mangler score på hull 1–9\./);
+  });
+
   it('lar arrangøren trekke seg selv herfra', async () => {
     // `guard_game_players_self_update` (0147) nekter arrangøren å SKRIVE
     // frafallet på egen rad. Hinten sa «på nettsiden»; #1891 la veien dit, og

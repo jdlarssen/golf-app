@@ -211,7 +211,9 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   // Hent ned det serveren har hver gang skjermen åpnes, når appen kommer i
   // forgrunnen og når nettet er tilbake, og les lokalt etterpå (#2228). Feiler
   // seeden (offline), står de lokale radene som de var.
-  useScoreCatchUp(scoresId, reload);
+  const { fresh } = useScoreCatchUp(scoresId, reload);
+  // #3209: trekkdialogene nevner hull uten score, og bare når alles slag er hentet.
+  const freshScores = fresh ? localScores : [];
 
   // Bekreft plassen min ved å ÅPNE spillet (#463) — samme modell som webben,
   // og bevisst uten UI: arrangøren ser bare at merket dukker opp i rosteret.
@@ -773,7 +775,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
         scoresGameId={scoresId}
         gameName={game.name}
         kind={withdrawKind}
-        bodyActive={mixedRoundWithdrawText(bundle, localScores)?.self(userId)}
+        bodyActive={mixedRoundWithdrawText(bundle, freshScores)?.self(userId)}
         onChanged={refresh}
         onLeft={() => backTo(navigation, 'Home')}
         onCup={() =>
@@ -790,7 +792,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
       {isOrganiser ? (
         <OrganiserSection
           bundle={bundle}
-          scores={localScores}
+          scores={freshScores}
           userId={userId}
           onChanged={refresh}
           onFinish={() => navigation.navigate('EndGame', { gameId })}
