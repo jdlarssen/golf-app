@@ -20,6 +20,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { NativeStackHeaderProps } from '@react-navigation/native-stack';
+import { cupBundle, cupScores, UNKNOWN_SETUP } from '../test/miniCupFixtures';
 import { roundMatch } from '../test/roundCardFixtures';
 import { useMemo, useState, type ReactNode } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
@@ -1887,6 +1888,59 @@ describe('hullsiden på et rundekort', () => {
     expect(screen.getByTestId('hole-matches-line')).toHaveTextContent(/3 matcher på hullet/);
     await fireEvent.press(screen.getByTestId('hole-matches-line'));
     expect(screen.getByTestId('match-sheet-row-singles_matchplay-1-6-mate')).toBeTruthy();
+  });
+});
+
+// #3199 (tegningen «Hullsiden»). Setningene er dekket i `miniCupText.test.ts`.
+describe('hullsiden i en minicup', () => {
+  const show = async (opts: { hole: number; bundle: ReturnType<typeof cupBundle>; scores: ReturnType<typeof cupScores> }) => {
+    const own = (id: string) => (id === 'selma' ? 'me' : id);
+    mockState.scores = opts.scores.map((row) => ({ ...row, gameId: GAME_ID, userId: own(row.userId) }));
+    mockState.bundle = {
+      ...opts.bundle,
+      game: { ...opts.bundle.game, id: GAME_ID },
+      players: opts.bundle.players.map((player) => ({ ...player, userId: own(player.userId) })),
+    };
+    await renderHole(opts.hole);
+    await waitFor(() => expect(screen.getByTestId('flight-row-me')).toBeTruthy());
+  };
+
+  it('linja under hullnummeret, og hvem hver spiller møter', async () => {
+    await show({
+      hole: 5,
+      bundle: cupBundle({ handicaps: { aksel: 15 } }),
+      // Aksel får slag på hull 1–5, så par netto er 5.
+      scores: cupScores({ through: 4, lost: { aksel: [1, 2, 3, 3, 4], even: [1] } }),
+    });
+    const line = screen.getByTestId('mini-cup-line');
+    expect(line).toHaveTextContent(/Semifinale mot Aksel/);
+    expect(line).toHaveTextContent(/Du leder med 1 hull etter hull 4/);
+    expect(screen.getByTestId('mini-cup-line-side')).toHaveTextContent(/Hull 10:\s*finaler/);
+    expect(screen.getByTestId('flight-row-me')).toHaveTextContent(/Tast scoren nedenfor/);
+    expect(screen.getByTestId('flight-row-aksel')).toHaveTextContent(/Møter deg · får 1 slag/);
+    expect(screen.getByTestId('flight-row-tuva')).toHaveTextContent(/Møter Even/);
+  });
+
+  it('linja er én setning for skjermleseren', async () => {
+    await show({ hole: 9, bundle: cupBundle(), scores: cupScores({ through: 8 }) });
+    expect(screen.getByTestId('mini-cup-line').props.accessibilityLabel).toBe(
+      'Du er i finalen. Du vant semifinalen 2&1 på hull 8. Hull 10: finale',
+    );
+  });
+
+  it('et oppsett appen ikke kjenner, sies rett ut, og slagene kan føres', async () => {
+    await show({ hole: 5, bundle: cupBundle({ game: { modeConfig: UNKNOWN_SETUP } }), scores: cupScores({ through: 4 }) });
+    expect(screen.getByTestId('mini-cup-line')).toHaveTextContent(/Appen kjenner ikke dette oppsettet ennå/);
+    await fireEvent.press(screen.getByTestId('rail-option-4'));
+    expect(writeScore).toHaveBeenCalledWith(expect.objectContaining({ userId: 'me', holeNumber: 5, strokes: 4 }));
+  });
+
+  it('andre formater har ikke linja', async () => {
+    mockState.scores = [];
+    mockState.bundle = mockSoloBundle;
+    await renderHole(5);
+    await waitFor(() => expect(screen.getByTestId('flight-row-me')).toBeTruthy());
+    expect(screen.queryByTestId('mini-cup-line')).toBeNull();
   });
 });
 
