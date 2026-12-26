@@ -1802,5 +1802,18 @@ describe('Scorecard — hull uten Wolf-valg', () => {
     expect(submit.submitCard).not.toHaveBeenCalled();
     expect(alert).not.toHaveBeenCalled();
     mockState.queue = Promise.resolve([]);
+
+    // En makker leverer for meg: kortet er levert, og beskjeden gjelder ikke lenger.
+    mockState.bundle = {
+      ...wolfBundle,
+      players: wolfBundle.players.map((p) =>
+        p.userId === 'me' ? { ...p, submittedAt: '2026-09-01T12:32:00.000Z' } : p,
+      ),
+    };
+    await act(async () => {
+      for (const focus of [...mockFocus.all]) focus();
+    });
+    await waitFor(() => expect(screen.queryByTestId('submit-scorecard')).toBeNull());
+    expect(screen.queryByText(stopped)).toBeNull();
   });
 });
