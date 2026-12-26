@@ -207,13 +207,14 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
 
   // Kortet som fikk nei, kan være ute av lista etter den nye hentingen. Da har det ingen
   // plass til `error.text`, så linja øverst nevner kortet og sier hvordan det står.
-  // Bare når serveren har svart nei: uten svar (nettet falt) vet vi ikke om kortet ble endret.
-  const refused = error?.saidNo ? findInRoster(roster, error.userId) : undefined;
+  // Bare når serveren har svart nei. Uten svar (nettet falt) kan kortet være godkjent likevel,
+  // og da er det lista som viser hvordan det gikk.
+  const refused = error ? findInRoster(roster, error.userId) : undefined;
   const roundOver = bundle.game.status !== 'active';
   const stillWaiting =
     state.kind === 'pending' && state.pending.some((entry) => entry.user_id === error?.userId);
   const refusedText =
-    error == null || stillWaiting
+    !error?.saidNo || stillWaiting
       ? null
       : !refused
         ? error.text

@@ -2944,7 +2944,7 @@
       "missingNote": "If you finish now, these players will be recorded as not submitted. Their scores still count in the results.",
       "unapprovedCount": "{count, plural, one {Waiting for 1 scorecard to be approved:} other {Waiting for # scorecards to be approved:}}",
       "unapprovedNote": "A co-player must approve before you can finish. Ask them to open the game and approve, then you can finish here.",
-      "markersNote": "The markers must approve the cards before you can finish.",
+      "markersNote": "{count, plural, one {The marker must approve the card before you can finish.} other {The markers must approve the cards before you can finish.}}",
       "approveOverrideNote": "If you can't reach them, you can approve on behalf of the group as the organiser under “Manage players”.",
       "approveOnlyOrganiserNote": "No co-player can approve here. As the organiser, you approve on behalf of the group under “Manage players”.",
       "approveOverrideCta": "Approve on behalf of the group",

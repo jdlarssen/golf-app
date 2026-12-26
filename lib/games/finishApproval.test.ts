@@ -29,7 +29,7 @@ describe('finishApproval', () => {
       anyCanApprove: true,
       ownCardRow: 'own_card_no_peer',
       fellowCanApprove: false,
-      markerMustApprove: false,
+      markerCards: 0,
     });
     expect(state(players, ['gjest-a'])).toMatchObject({ anyCanApprove: true, fellowCanApprove: false });
   });
@@ -40,7 +40,7 @@ describe('finishApproval', () => {
       anyCanApprove: true,
       ownCardRow: 'own_card_needs_peer',
       fellowCanApprove: true,
-      markerMustApprove: false,
+      markerCards: 0,
     });
   });
 
@@ -57,18 +57,18 @@ describe('finishApproval', () => {
       anyCanApprove: false,
       ownCardRow: 'card_awaits_marker',
       fellowCanApprove: false,
-      markerMustApprove: true,
+      markerCards: 1,
     });
   });
 
   it('a simulator league, only the own card: its own line says it', () => {
     const players = [player(PER, { marker_user_id: 'm' }), player('kari', { marker_user_id: 'm' })];
-    expect(state(players, [PER])).toMatchObject({ ownCardRow: 'card_awaits_marker', markerMustApprove: false });
+    expect(state(players, [PER])).toMatchObject({ ownCardRow: 'card_awaits_marker', markerCards: 0 });
   });
 
   it('a simulator league, an admin: the marker first, and the admin can approve instead', () => {
     const players = [player(PER, { marker_user_id: 'm' }), player('kari', { marker_user_id: 'm' })];
-    expect(state(players, [PER, 'kari'], true)).toMatchObject({ anyCanApprove: true, markerMustApprove: true });
+    expect(state(players, [PER, 'kari'], true)).toMatchObject({ anyCanApprove: true, markerCards: 1 });
   });
 
   it('the one who delivered the card does not count as someone who can approve it', () => {

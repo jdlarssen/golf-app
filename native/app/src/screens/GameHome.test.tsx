@@ -1607,6 +1607,12 @@ describe('GameHome i en ligaflight (#2688)', () => {
     expect(screen.getByTestId('submitted-banner')).toHaveTextContent('Kortet er levert. Nå venter det på markøren.');
   });
 
+  it('sier «markøren» også når ingen i flighten kan godkjenne kortet', async () => {
+    const delivered = { submittedAt: '2026-09-29T09:00:00.000Z', submittedByUserId: 'me' };
+    await renderFlight({ requirePeerApproval: true, leagueRoundId: 'round-1' }, delivered, { isGuest: true });
+    expect(screen.getByTestId('submitted-banner')).toHaveTextContent('Kortet er levert. Nå venter det på markøren.');
+  });
+
   it('sier «en makker» for det samme kortet i et vanlig spill', async () => {
     const at = '2026-09-29T09:00:00.000Z';
     const delivered = { submittedAt: at, submittedByUserId: 'me' };
