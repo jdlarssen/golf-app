@@ -4,6 +4,7 @@
 // spilleren uten bane midt i en runde. Derfor er «feil rører ikke forrige
 // oppføring» like viktig som selve rundturen.
 /* eslint-disable @typescript-eslint/no-require-imports -- modulene hentes per test, etter jest.resetModules() (se harness.ts) */
+import { bundleSyncPeople } from '../lib/syncPeople';
 import { useFreshModules } from '../test/harness';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
@@ -326,7 +327,7 @@ describe('gameBundle', () => {
       routeFrom({
         games: [
           queryStub({ data: { ...GAME_ROW, tournament_id: 'cup-1', source_game_id: 'host' }, error: null }),
-          queryStub({ data: { name: 'Fourball' }, error: null }),
+          queryStub({ data: { name: 'Fourball', status: 'active', game_players: [] }, error: null }),
         ],
         game_players: [queryStub({ data: PLAYER_ROWS, error: null })],
       });
@@ -767,7 +768,7 @@ describe('gameBundle', () => {
       routeFrom({
         games: [
           queryStub({ data: { ...GAME_ROW, ...overrides }, error: null }),
-          queryStub({ data: { name: 'Best ball, flight 1' }, error: null }),
+          queryStub({ data: { name: 'Best ball, flight 1', status: 'active', game_players: [] }, error: null }),
         ],
         game_players: [queryStub({ data: PLAYER_ROWS, error: null })],
       });
@@ -781,7 +782,17 @@ describe('gameBundle', () => {
 
     it('en avledet kamp får navnet på kampen slagene føres i', async () => {
       const { queryStub, routeFrom } = mocks();
-      const nameQuery = queryStub({ data: { name: 'Best ball, flight 1' }, error: null });
+      const seat = (user_id: string, name: string, submitted_at: string | null = null) => ({
+        user_id,
+        submitted_at,
+        withdrawn_at: null,
+        users: { name, nickname: null },
+      });
+      const onCard = [seat('kari', 'Kari Berg'), seat('ola', 'Ola Lie'), seat('jon', 'Jon Moe', '2026-12-26T12:00:00Z')];
+      const nameQuery = queryStub({
+        data: { name: 'Best ball, flight 1', status: 'active', game_players: onCard },
+        error: null,
+      });
       routeFrom({
         games: [queryStub({ data: { ...GAME_ROW, source_game_id: 'host' }, error: null }), nameQuery],
         game_players: [queryStub({ data: PLAYER_ROWS, error: null })],
@@ -791,14 +802,33 @@ describe('gameBundle', () => {
       const fetched = await refreshGameBundle(GAME);
 
       expect(fetched.sourceGameName).toBe('Best ball, flight 1');
+      // The notices about lost strokes name everybody on the card, not only this match's players.
+      expect(bundleSyncPeople(fetched).map((p) => [p.userId, p.locked])).toEqual([
+        ['kari', false],
+        ['ola', false],
+        ['jon', true],
+      ]);
       expect(nameQuery.steps).toContainEqual({ method: 'eq', args: ['id', 'host'] });
+    });
+
+    it('kortet kan ikke leses: varslene bruker kampens egne spillere', async () => {
+      const { queryStub, routeFrom } = mocks();
+      routeFrom({
+        games: [queryStub({ data: { ...GAME_ROW, source_game_id: 'host' }, error: null }), queryStub({ data: null, error: null })],
+        game_players: [queryStub({ data: PLAYER_ROWS, error: null })],
+      });
+      const fetched = await bundleModule().refreshGameBundle(GAME);
+
+      expect(bundleSyncPeople(fetched).map((p) => p.userId)).toEqual(PLAYER_ROWS.map((p) => p.user_id));
     });
 
     it('et vanlig spill henter ikke noe navn', async () => {
       riggFetch();
       const { refreshGameBundle } = bundleModule();
+      const fetched = await refreshGameBundle(GAME);
 
-      expect((await refreshGameBundle(GAME)).sourceGameName).toBeNull();
+      expect(fetched.sourceGameName).toBeNull();
+      expect(bundleSyncPeople(fetched).map((p) => p.userId)).toEqual(PLAYER_ROWS.map((p) => p.user_id));
     });
   });
 
