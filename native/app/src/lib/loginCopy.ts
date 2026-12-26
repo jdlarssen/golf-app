@@ -175,7 +175,7 @@ export function classifyVerifyError(error: LoginErrorLike): LoginErrorCode {
   if (isNetworkFailureMessage(msg)) return 'network';
 
   // Supabases grense per nett: koden ble aldri sjekket, så den er ikke feil.
-  if (code === 'over_request_rate_limit') return 'verify_rate_limited';
+  if (code === 'over_request_rate_limit' || error.status === 429) return 'verify_rate_limited';
   // Supabase svarte ikke, eller sviktet: heller ikke da er koden sjekket.
   if (error.status === 0 || (error.status ?? 0) >= 500) return 'unknown';
 

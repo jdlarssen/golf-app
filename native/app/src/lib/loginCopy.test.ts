@@ -93,6 +93,7 @@ describe('classifyVerifyError', () => {
 
   it.each<[number | undefined, LoginErrorCode]>([
     // Koden ble aldri sjekket, så den er ikke feil.
+    [429, 'verify_rate_limited'],
     [503, 'unknown'],
     [500, 'unknown'],
     [0, 'unknown'],
