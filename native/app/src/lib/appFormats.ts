@@ -41,6 +41,8 @@ export const APP_SUPPORTED_MODES = [
   'ambrose',
   'florida_scramble',
   'shamble',
+  // #3199: fire spillere, to semifinaler og to finaler på ett kort.
+  'mini_cup',
 ] as const satisfies readonly GameMode[];
 
 export type AppGameMode = (typeof APP_SUPPORTED_MODES)[number];
@@ -62,6 +64,7 @@ export const APP_MODE_LABELS: Record<AppGameMode, string> = {
   ambrose: 'Ambrose',
   florida_scramble: 'Florida Scramble',
   shamble: 'Shamble / Champagne Scramble',
+  mini_cup: 'Minicup',
 };
 
 const SUPPORTED = new Set<string>(APP_SUPPORTED_MODES);
@@ -78,6 +81,9 @@ export function isAppSupportedMode(slug: string): slug is AppGameMode {
  * den aktive rosteren (#969, `assignRotationSlots` — N6b), så et wolf-spill
  * publiseres med `team_number: null` på hver rad. Setter veiviseren en verdi
  * her, blir den overskrevet ved start — og fram til da lyver skjermen.
+ *
+ * **Heller ikke Minicup** (#3199): `team_number` er en plass 1–4, ikke et lag.
+ * Byggeren gir plassene i listas rekkefølge.
  *
  * De øvrige (stableford, modified_stableford, skins, nassau, bingo_bango_bongo)
  * er solo-formater uten lag-begrep i det hele tatt.
