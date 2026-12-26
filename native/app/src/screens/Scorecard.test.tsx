@@ -953,6 +953,31 @@ describe('Scorecard', () => {
       alert.mockRestore();
     });
 
+    // Bare en levering på mitt lag, i denne runden, forklarer hullene uten slag.
+    it.each([
+      ['makkeren har levert', { makker: { submittedAt: '2026-09-01T09:50:00.000Z' } }, GAME_ID, LOCKED_TEXT],
+      ['makkeren leverte og har trukket seg', { makker: { submittedAt: '2026-09-01T09:50:00.000Z', withdrawnAt: '2026-09-01T09:55:00.000Z' } }, GAME_ID, PLAIN_TEXT],
+      ['en motstander har levert', { 'rival-a': { submittedAt: '2026-09-01T09:50:00.000Z' } }, GAME_ID, PLAIN_TEXT],
+      ['makkeren har levert, og avslaget er fra en annen runde', { makker: { submittedAt: '2026-09-01T09:50:00.000Z' } }, 'en-annen-runde', PLAIN_TEXT],
+    ])('spørsmålet under «Lever», eget kort: %s', async (_label, changed: Record<string, object>, refusedIn, text) => {
+      const { Alert } = require('react-native');
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      mockState.bundle = {
+        ...mockBundle,
+        game: { ...mockBundle.game, gameMode: 'patsome', modeConfig: { kind: 'patsome', team_size: 2, teams_count: 2, patsome_scoring: 'net' } },
+        players: mockBundle.players.map((player) => ({ ...player, ...changed[player.userId] })),
+      };
+      mockState.scores = strokes(13).map((row) => (row.holeNumber < 7 ? { ...row, id: `${GAME_ID}:me:${row.holeNumber}`, userId: 'me' } : row));
+      mockState.conflicts = [14, 15].map((holeNumber) => ({
+        id: `c${holeNumber}`, gameId: refusedIn, userId: 'makker', holeNumber, teamDelivered: true, forOwnScore: false, resolvedAt: '2026-09-01T09:55:00.000Z',
+      }));
+      await render(scorecardElement(GAME_ID, jest.fn()));
+      await waitFor(() => expect(screen.getByTestId('submit-scorecard')).toBeEnabled());
+      await fireEvent.press(screen.getByTestId('submit-scorecard'));
+      expect(alert.mock.calls[0]![1]).toMatch(text);
+      alert.mockRestore();
+    });
+
     // Rundekortet sier i `modeConfig` hvilke hull laget deler.
     it.each([
       ['på et hull laget deler: fortsatt sperret', 17, false],
