@@ -262,6 +262,31 @@ describe('OrganiserSection — Juster (#1875)', () => {
   });
 });
 
+describe('OrganiserSection — laget i en bunt (#3174)', () => {
+  const show = (game: Partial<GameBundle['game']>) =>
+    render(<OrganiserSection bundle={bundle('scheduled', game)} userId={ME} onChanged={jest.fn()} onFinish={jest.fn()} onOpenPayments={jest.fn()} />);
+
+  it.each<[string, Partial<GameBundle['game']>]>([
+    ['en best ball-runde i en cup', { tournamentId: 'cup-1' }],
+    ['en match som leser en runde', { tournamentId: 'cup-1', gameMode: 'texas_scramble', sourceGameId: 'r-1' }],
+    ['et rundekort', { tournamentId: 'cup-1', gameMode: 'texas_scramble', isRoundCard: true }],
+  ])('%s: ingen lagvalg, bare veien til cupsiden', async (_what, game) => {
+    await show(game);
+    await openLine(MATE);
+    expect(screen.queryByTestId(`organiser-team-${MATE}-1`)).toBeNull();
+    expect(screen.queryByTestId('organiser-adjust-toggle')).toBeNull();
+    expect(screen.queryByText(/Uten lag/)).toBeNull();
+    expect(screen.getByTestId('organiser-cup-roster')).toHaveTextContent('Dette er en cupkamp. Bytt spilleren på cupsiden før runden starter.');
+  });
+
+  it('en vanlig best ball-runde viser dem', async () => {
+    await show({});
+    await openLine(MATE);
+    expect(screen.getByTestId(`organiser-team-${MATE}-1`)).toBeTruthy();
+    expect(screen.queryByTestId('organiser-cup-roster')).toBeNull();
+  });
+});
+
 describe('OrganiserSection — flight i lagformater (#2290)', () => {
   // I lagformatene er flighten laget. Flight-brikker per spiller lot arrangøren
   // flytte én lagspiller til en annen flight, og da kunne hen taste for feil lag.
