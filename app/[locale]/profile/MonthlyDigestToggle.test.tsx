@@ -32,4 +32,19 @@ describe('MonthlyDigestToggle', () => {
     rerender(<MonthlyDigestToggle initialOptIn={false} />);
     expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
   });
+
+  it('a second press while the first is being saved does nothing', async () => {
+    vi.mocked(toggleProductUpdates).mockClear();
+    let answer: (result: { ok: true }) => void = () => {};
+    vi.mocked(toggleProductUpdates).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    render(<MonthlyDigestToggle initialOptIn={false} />);
+    const toggle = screen.getByRole('switch');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    expect(toggleProductUpdates).toHaveBeenCalledTimes(1);
+    await act(async () => answer({ ok: true }));
+    expect(toggle).not.toHaveAttribute('aria-disabled');
+  });
 });
