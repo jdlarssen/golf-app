@@ -10,9 +10,8 @@ type Proof = { name: string; about: string; minutes: number; noWorker?: true };
  * database. Green here never sets `staging-verified` (docs/staging-testing.md).
  */
 const PROOFS: readonly Proof[] = [
-  { name: 'gv', about: 'gamle verdier PR 1: profilen og tilbake-knappen', minutes: 4 },
-  { name: 'gv2', about: 'gamle verdier PR 1: skjemaene viser det som er lagret, og valgene i «Fordel & generer» står', minutes: 8 },
-  { name: 'etter-matchene', about: 'tilbake til «Fordel & generer» etter at matchene er laget (målinger)', minutes: 6 },
+  // gv, gv2 and etter-matchene ran on 43551fe77 (run 52080677618).
+  { name: 'matchene-igjen', about: 'å lage matchene en gang til i et cuputkast (målinger)', minutes: 4 },
 ];
 
 type Engine = 'chromium' | 'webkit';
