@@ -216,6 +216,18 @@ function placesSoFar(size: KnockoutSize, round2For: KnockoutRound2For, balls: Kn
 }
 
 /**
+ * Whether the organiser can say who won. Nobody has won it on the course, both
+ * players are known, and round 2 is not made from it. The server has the same
+ * rule, word by word (`awardMatch.ts`).
+ */
+export function canDecideMatch(view: KnockoutView, ball: KnockoutBallView, match: KnockoutMatchView): boolean {
+  const isStarted = ball.status === 'active' || ball.status === 'finished';
+  const isLocked = view.balls.some((other) => other.round > ball.round);
+  const isWonOnTheCourse = match.status === 'decided' && match.decision?.by !== 'organiser';
+  return isStarted && !isLocked && !match.sides.includes(null) && !isWonOnTheCourse;
+}
+
+/**
  * Only the organiser and a global admin run a knockout. A player in it is told
  * so. Anybody else gets the answer for one that does not exist, as when they read it.
  */

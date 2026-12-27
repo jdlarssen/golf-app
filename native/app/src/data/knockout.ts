@@ -1,0 +1,81 @@
+// #3199: sluttspillet for åtte og seksten, via rutene under `/api/sluttspill`.
+//
+// Serveren leser hele sluttspillet og avgjør hvem som får se det og endre det.
+// Appen viser svaret og regner ingenting selv.
+//
+// **Wire-kontrakten** er `lib/knockout/wire.ts` og `roundPlan.ts`, delt med rutene.
+// Utfallene er typede koder, aldri bruker-tekst (`lib/knockoutCopy.ts` har ordene).
+import type { RoundPlan } from '../../../../lib/knockout/roundPlan';
+import type { KnockoutSize } from '../../../../lib/knockout/setup';
+import type { KnockoutView } from '../../../../lib/knockout/view';
+import type { AwardMatchRequest, KnockoutResponse, MyKnockout } from '../../../../lib/knockout/wire';
+import { callWebRoute, type WebApiCall, type WebApiFailure } from './webApi';
+
+const PATH = '/api/sluttspill';
+const pathTo = (id: string, action = '') => `${PATH}/${encodeURIComponent(id)}${action}`;
+/** Serveren lager alle ballene i ett kall, og bruker inntil 60 s på det. */
+const ROUND_TIMEOUT_MS = 60_000;
+
+/** Serverens ord for avslaget, eller hvorfor kallet ikke nådde fram. */
+export type KnockoutFailure = WebApiFailure | (string & {});
+
+const wordOf = (call: Extract<WebApiCall, { ok: true }>, fallback: string): KnockoutFailure =>
+  call.status !== 200 && typeof call.body.error === 'string' ? call.body.error : fallback;
+
+/**
+ * Sluttspillene som spilles nå, og hvor mange et nytt kan ha. Feiler lesingen, er
+ * begge tomme: Hjem viser ingen rad, og veiviseren tilbyr bare fire.
+ */
+export async function fetchMyKnockouts(): Promise<{
+  ok: boolean;
+  knockouts: MyKnockout[];
+  sizes: readonly KnockoutSize[];
+}> {
+  const call = await callWebRoute(PATH, 'GET');
+  const body = call.ok && call.status === 200 ? call.body : {};
+  return Array.isArray(body.knockouts) && Array.isArray(body.sizes)
+    ? { ok: true, knockouts: body.knockouts as MyKnockout[], sizes: body.sizes as KnockoutSize[] }
+    : { ok: false, knockouts: [], sizes: [] };
+}
+
+export type KnockoutRead = ({ ok: true } & KnockoutResponse) | { ok: false; reason: KnockoutFailure };
+
+export async function fetchKnockout(id: string): Promise<KnockoutRead> {
+  const call = await callWebRoute(pathTo(id), 'GET');
+  if (!call.ok) return call;
+  const knockout = call.body.knockout as KnockoutView | undefined;
+  return call.status === 200 && Array.isArray(knockout?.balls)
+    ? { ok: true, knockout, canManage: call.body.canManage === true }
+    : { ok: false, reason: wordOf(call, 'load_failed') };
+}
+
+export type AwardMatchAnswer = { ok: true; resultUpdated: boolean } | { ok: false; reason: KnockoutFailure };
+
+/** Arrangøren sier hvem som går videre i en match uten vinner. */
+export async function awardMatch(id: string, choice: AwardMatchRequest): Promise<AwardMatchAnswer> {
+  const call = await callWebRoute(pathTo(id, '/award'), 'POST', choice, { timeoutMs: ROUND_TIMEOUT_MS });
+  if (!call.ok) return call;
+  return typeof call.body.resultUpdated === 'boolean'
+    ? { ok: true, resultUpdated: call.body.resultUpdated }
+    : { ok: false, reason: wordOf(call, 'save_failed') };
+}
+
+export type SetUpRound2Answer =
+  /** Arrangøren avgjør matchene i ballene som bare har gjester. */
+  | { ok: true; guestOnlyBalls: number[] }
+  /** `userIds` og `balls`: hvem og hvilke baller avslaget gjelder. */
+  | { ok: false; reason: KnockoutFailure; userIds: string[]; balls: number[] };
+
+/** Det samme kallet en gang til etter et tapt svar gir samme runde, ikke en ny. */
+export async function setUpRound2(id: string, plan: RoundPlan): Promise<SetUpRound2Answer> {
+  const call = await callWebRoute(pathTo(id, '/next-round'), 'POST', plan, { timeoutMs: ROUND_TIMEOUT_MS });
+  if (!call.ok) return { ...call, userIds: [], balls: [] };
+  const { guestOnlyBalls, userIds, balls } = call.body;
+  if (call.status === 200 && Array.isArray(guestOnlyBalls)) return { ok: true, guestOnlyBalls: guestOnlyBalls as number[] };
+  return {
+    ok: false,
+    reason: wordOf(call, 'save_failed'),
+    userIds: Array.isArray(userIds) ? (userIds as string[]) : [],
+    balls: Array.isArray(balls) ? (balls as number[]) : [],
+  };
+}
