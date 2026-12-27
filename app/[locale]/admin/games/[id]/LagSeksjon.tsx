@@ -182,7 +182,8 @@ export function LagSeksjon({
                 const moveAction = setPlayerTeam.bind(null, gameId, player.user_id);
                 return (
                   <form
-                    key={player.user_id}
+                    // Next keeps the page alive, hidden: a team changed elsewhere starts the row over.
+                    key={`${player.user_id} ${player.team_number}`}
                     className="flex items-center gap-2.5 min-h-[44px]"
                     data-testid={`team-move-${player.user_id}`}
                     onSubmit={(e) => {
