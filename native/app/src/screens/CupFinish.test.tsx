@@ -476,13 +476,15 @@ describe('kampen er borte fra lista mens spørsmålet om den står', () => {
   });
 
   it('#3174: en runde som er borte, sier ikke lenger hva som skjer med matchene', async () => {
-    const round = { ...levert, matchesOnIt: { playing: 3, neverStarted: [] } };
+    const round = { ...levert, matchesOnIt: { playing: 3, neverStarted: [] }, undecided: [{ label: 'Singel 1', holes: [18], finished: false }] };
     answer({ ok: true, view: room({ activeMatches: [round] }) }, { ok: true, view: room({ activeMatches: [] }) });
     await renderFinish();
     await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
     expect(screen.getByTestId('cup-finish-match-matches')).toBeTruthy();
+    expect(screen.getByTestId('cup-finish-match-undecided')).toBeTruthy();
     await act(async () => fireForeground());
     expect(screen.queryByTestId('cup-finish-match-matches')).toBeNull();
+    expect(screen.queryByTestId('cup-finish-match-undecided')).toBeNull();
     await expectOnlyTheWayBack();
   });
 
