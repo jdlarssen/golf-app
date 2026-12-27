@@ -1,6 +1,7 @@
 // #2752: bekreftelsen før en økt i uttaket slettes (Type C).
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 import { deleteCupLineupSession, fetchCupLineup } from '../data/cupSetup';
 import type { ScreenProps } from '../navigation';
 import { fireForeground } from '../test/syncTriggersMock';
@@ -52,6 +53,7 @@ beforeEach(() => {
   server(2);
 });
 
+const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
 const CHANGED = 'Antall lag som har levert, er endret. Se over før du sletter økten.';
 
 describe('CupDeleteSession', () => {
@@ -153,6 +155,7 @@ describe('CupDeleteSession', () => {
     await act(async () => fireForeground());
     expect(screen.getByTestId('cup-delete-session-delivered')).toHaveTextContent('Ett lag har levert. Uttaket blir borte.');
     expect(screen.getByTestId('cup-delete-session-error')).toHaveTextContent(CHANGED);
+    expect(spoken.mock.calls).toEqual([[CHANGED]]);
   });
 
   it('feiler lesingen ved trykket, slettes ingenting', async () => {

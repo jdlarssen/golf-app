@@ -38,6 +38,7 @@ import { FILTER_FIELDS, firstBlockedWordLine } from '../lib/moderationCopy';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import { useOnReturn } from '../lib/useOnReturn';
+import { useReadAloud } from '../lib/useReadAloud';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { FONTS, interLine, TAP, useTheme } from '../theme';
@@ -139,6 +140,7 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
   const [step, setStep] = useState<Step>(steps[0]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useReadAloud(error);
   const [loadFailure, setLoadFailure] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<AppCupSetupView | null>(null);
 

@@ -1937,8 +1937,13 @@ describe('GameHome — handicapkortet før runden (#2297)', () => {
     await renderHome();
     await screen.findByTestId('hcp-card');
     mockFetchOwnProfile.mockResolvedValue(ownProfile(0, 15));
+    // iOS har ingen live region: linja leses opp med en kunngjøring.
+    const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    spoken.mockClear();
     await fireEvent.press(screen.getByTestId('hcp-card-confirm'));
     expect(await screen.findByTestId('hcp-receipt')).toHaveTextContent('Handicapet ditt er nå 15,0.');
+    expect(spoken.mock.calls).toEqual([['Handicapet ditt er nå 15,0.']]);
+    spoken.mockRestore();
     expect(screen.queryByTestId('hcp-card')).toBeNull();
     expect(mockSaveHandicap).not.toHaveBeenCalled();
     // Endres det en gang til, følger linja med.
