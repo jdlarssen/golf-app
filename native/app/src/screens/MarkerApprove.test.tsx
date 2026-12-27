@@ -16,7 +16,9 @@ import { MarkerApprove } from './MarkerApprove';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
 jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
+let mockFocused = true;
 jest.mock('@react-navigation/native', () => ({
+  useIsFocused: () => mockFocused,
   useFocusEffect: (callback: () => (() => void) | void) => require('react').useEffect(callback, [callback]),
 }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
@@ -224,6 +226,18 @@ describe('markøren kommer tilbake til kortet', () => {
     await fireEvent.press(screen.getByTestId('marker-approve'));
     await wake();
     expect(screen.getByTestId('marker-action-error')).toHaveTextContent('Spillet er ikke aktivt lenger.');
+  });
+
+  it('en annen skjerm ligger oppå når svaret kommer: beskjeden leses ikke opp der', async () => {
+    mockCards = [withStrokes(5), withStrokes(9)];
+    await render(element());
+    await screen.findByTestId('marker-screen');
+    spoken.mockClear();
+    mockFocused = false;
+    await fireEvent.press(screen.getByTestId('marker-approve'));
+    mockFocused = true;
+    expect(screen.getByTestId('marker-action-error')).toHaveTextContent(CHANGED);
+    expect(spoken).not.toHaveBeenCalled();
   });
 
   it('sendt tilbake, men kortet kunne ikke leses på nytt: kvitteringen står', async () => {
