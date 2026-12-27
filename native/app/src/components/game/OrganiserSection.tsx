@@ -180,8 +180,9 @@ export function OrganiserSection({
   const { colors, ui } = useTheme();
   const [notice, setNotice] = useNotice(bundle.game.status);
   const [busy, setBusy] = useState(false);
-  // `busy` er først låst når den er tegnet; refen stopper trykk nummer to før det.
-  const sending = useRef(false);
+  // `busy` er først låst når den er tegnet. Til da stopper dette det samme trykket en
+  // gang til, og bare det: en annen handling skal aldri utebli uten beskjed.
+  const sending = useRef(new Set<string>());
   // K11-2a (#3042): et trekk låser kort. Et slag i telefonens kø for et slikt kort
   // avvises etterpå og er tapt, så knappene venter til det er sendt. «Trekk meg»
   // venter på hele runden (`isBlockingLock`). «Trekk» på en annen spiller venter bare på den spillerens slag.
@@ -255,12 +256,14 @@ export function OrganiserSection({
    * `successNotice` er kvitteringen for skrivinger som ellers ikke synes
    * (#2220): gjenåpningsknappen forsvinner når bundelen er hentet på nytt, og
    * uten en setning ville arrangøren ikke visst at noe skjedde.
+   *
+   * `key` er handlingen og hvem den gjelder, se `sending`.
    */
   const run = useCallback(
-    async (write: () => Promise<RosterActionResult>, successNotice?: string) => {
+    async (key: string, write: () => Promise<RosterActionResult>, successNotice?: string) => {
       Keyboard.dismiss();
-      if (sending.current) return;
-      sending.current = true;
+      if (sending.current.has(key)) return;
+      sending.current.add(key);
       setBusy(true);
       setNotice(null);
       try {
@@ -271,7 +274,7 @@ export function OrganiserSection({
         setNotice(describeRosterFailure('db'));
       } finally {
         await onChanged();
-        sending.current = false;
+        sending.current.delete(key);
         setBusy(false);
       }
     },
@@ -288,8 +291,8 @@ export function OrganiserSection({
    */
   const start = useCallback(async () => {
     Keyboard.dismiss();
-    if (sending.current) return;
-    sending.current = true;
+    if (sending.current.has('start')) return;
+    sending.current.add('start');
     setBusy(true);
     setNotice(null);
     try {
@@ -299,7 +302,7 @@ export function OrganiserSection({
       setNotice(describeStartRefusal({ ok: false, reason: 'db_game' }));
     } finally {
       await onChanged();
-      sending.current = false;
+      sending.current.delete('start');
       setBusy(false);
     }
   }, [game.id, onChanged, setNotice]);
@@ -343,7 +346,7 @@ export function OrganiserSection({
   const withdrawOther = useCallback(
     async (playerUserId: string) => {
       if (!(await confirmClear({ playerId: playerUserId }))) return;
-      await run(() => withdrawPlayer(game.id, playerUserId));
+      await run(`withdraw:${playerUserId}`, () => withdrawPlayer(game.id, playerUserId));
     },
     [confirmClear, game.id, run],
   );
@@ -362,8 +365,8 @@ export function OrganiserSection({
    */
   const sendInvite = useCallback(async () => {
     Keyboard.dismiss();
-    if (sending.current) return;
-    sending.current = true;
+    if (sending.current.has('invite')) return;
+    sending.current.add('invite');
     setBusy(true);
     setNotice(null);
     try {
@@ -378,7 +381,7 @@ export function OrganiserSection({
       setNotice(describeInviteFailure('invite_failed'));
     } finally {
       await onChanged();
-      sending.current = false;
+      sending.current.delete('invite');
       setBusy(false);
     }
   }, [game.id, inviteEmail, onChanged, setNotice]);
@@ -674,7 +677,7 @@ export function OrganiserSection({
                         fallbackRatings={playerRatings}
                         disabled={busy}
                         onTeeBox={(teeId) =>
-                          void run(async () => {
+                          void run(`tee:${player.userId}:${teeId}`, async () => {
                             const moved = await setPlayerTee(game.id, player.userId, teeId);
                             if (!moved.ok) return moved;
                             // Kategorien klemmes mot den nye teen, som nettets
@@ -687,7 +690,11 @@ export function OrganiserSection({
                               : setPlayerTeeGender(game.id, player.userId, current, newAvail);
                           })
                         }
-                        onCategory={(g) => void run(() => setPlayerTeeGender(game.id, player.userId, g, rowAvail))}
+                        onCategory={(g) =>
+                          void run(`category:${player.userId}:${g}`, () =>
+                            setPlayerTeeGender(game.id, player.userId, g, rowAvail),
+                          )
+                        }
                       />
                     </View>
                   ) : null}
@@ -701,7 +708,7 @@ export function OrganiserSection({
                       testIDPrefix={`organiser-team-${player.userId}`}
                       onPick={(n) => {
                         setAdjusting(true);
-                        void run(() => setPlayerTeam(game.id, player.userId, n));
+                        void run(`team:${player.userId}:${n}`, () => setPlayerTeam(game.id, player.userId, n));
                       }}
                     />
                   ) : null}
@@ -715,7 +722,7 @@ export function OrganiserSection({
                       testIDPrefix={`organiser-flight-${player.userId}`}
                       onPick={(n) => {
                         setAdjusting(true);
-                        void run(() => setPlayerFlight(game.id, player.userId, n));
+                        void run(`flight:${player.userId}:${n}`, () => setPlayerFlight(game.id, player.userId, n));
                       }}
                     />
                   ) : null}
@@ -737,7 +744,10 @@ export function OrganiserSection({
                               'Fjern spilleren?',
                               `Du tar ${displayName(player)} ut av runden.`,
                               'Fjern',
-                              () => void run(() => removePlayerFromGame(game.id, player.userId)),
+                              () =>
+                                void run(`remove:${player.userId}`, () =>
+                                  removePlayerFromGame(game.id, player.userId),
+                                ),
                             )
                           }
                         >
@@ -779,7 +789,10 @@ export function OrganiserSection({
                               'Angre frafallet?',
                               `${displayName(player)} teller med i resultatene igjen.`,
                               'Angre',
-                              () => void run(() => undoWithdrawPlayer(game.id, player.userId)),
+                              () =>
+                                void run(`undo-withdraw:${player.userId}`, () =>
+                                  undoWithdrawPlayer(game.id, player.userId),
+                                ),
                             )
                           }
                         >
@@ -804,6 +817,7 @@ export function OrganiserSection({
                               REOPEN_SCORECARD.confirmCta,
                               () =>
                                 void run(
+                                  `reopen:${player.userId}`,
                                   () => reopenScorecard(game.id, player.userId),
                                   REOPEN_SCORECARD.done,
                                 ),
@@ -897,7 +911,7 @@ export function OrganiserSection({
                 style={[ui.buttonSecondary, styles.rowButton]}
                 disabled={busy}
                 testID={`organiser-candidate-${candidate.id}`}
-                onPress={() => void run(() => addPlayerToGame(game.id, candidate))}
+                onPress={() => void run(`add:${candidate.id}`, () => addPlayerToGame(game.id, candidate))}
               >
                 <Text style={ui.buttonSecondaryText}>{displayName(candidate)}</Text>
               </Tap>
