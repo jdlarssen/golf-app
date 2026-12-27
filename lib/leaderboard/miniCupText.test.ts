@@ -2,6 +2,7 @@ import { createTranslator } from 'next-intl';
 import { describe, expect, it } from 'vitest';
 import no from '@/messages/no.json';
 import { buildMiniCupConfig, type MiniCupTieRule } from '@/lib/games/miniCup';
+import { knockoutBall } from '@/lib/games/__fixtures__/miniCupRound';
 import { stampNewGameModeConfig } from '@/lib/games/modeConfigEdit';
 import { computeMiniCup, type MiniCupResult } from '@/lib/scoring/modes/miniCup';
 import {
@@ -403,6 +404,75 @@ describe('miniCupResultSections', () => {
       note: 'Finalene ble ikke satt opp. Semifinalene ble ikke avgjort.',
       rows: [],
     });
+  });
+});
+
+describe('a match the organiser decided', () => {
+  // Bo went home after hole 3, and the organiser let Anna through. Cato beats Dina.
+  const PLAYERS: Record<string, string> = { a: 'Anna', b: 'Bo', c: 'Cato', d: 'Dina' };
+  const words = { t, nameOf: (id: string) => PLAYERS[id] };
+  const lastRound = knockoutBall({
+    bracket: { size: 8, round: 2, ball: 1 },
+    awarded: [{ match: 'final', seat: 1 }],
+  });
+  const round1 = knockoutBall({
+    bracket: { size: 16, round: 2, ball: 1 },
+    awarded: [{ match: 'sf1', seat: 1 }, { match: 'bronze', seat: 4 }],
+  });
+
+  it('says so on the board and on the result, without a margin', () => {
+    const live = miniCupBoard(round1, { ...words, anyStrokes: true });
+    const semifinal = live.sections.find((s) => s.id === 'semifinals')!.rows[0];
+    expect([semifinal.result, semifinal.why]).toEqual([null, 'Avgjort av arrangøren']);
+    expect(semifinal.sides.map((s) => s.won)).toEqual([true, false]);
+
+    const final = miniCupResultSections(lastRound, words)[0].rows[0];
+    expect([final.result, final.why]).toEqual([null, 'Finale. Avgjort av arrangøren']);
+    expect(miniCupFinalLine(lastRound, words)).toBe('Finalen mot Bo: avgjort av arrangøren');
+  });
+
+  it('a screen reader hears who won it, and who decided', () => {
+    expect(miniCupResultSections(lastRound, words)[0].rows[0].label).toBe(
+      'Anna mot Bo. Anna vant. Finale. Avgjort av arrangøren',
+    );
+  });
+
+  it('says so to both players on the hole page', () => {
+    const line = (userId: string, holeNumber: number, finished = false) =>
+      miniCupHoleLine(round1, { ...words, userId, holeNumber, finished });
+    expect(line('a', 9)).toMatchObject({ title: 'Du vant semifinalen', sub: 'Avgjort av arrangøren' });
+    expect(line('b', 9, true)).toMatchObject({ title: 'Du tapte semifinalen', sub: 'Avgjort av arrangøren' });
+    expect(line('d', 12)).toMatchObject({ title: 'Du vant bronsefinalen', sub: 'Avgjort av arrangøren' });
+  });
+
+  it('before the final it says so to the one who goes through, and the opponent sees that the match starts', () => {
+    const before = knockoutBall({
+      bracket: { size: 16, round: 1, ball: 1 },
+      awarded: [{ match: 'sf1', seat: 2 }],
+    });
+    expect(miniCupHoleLine(before, { ...words, userId: 'b', holeNumber: 9 })).toMatchObject({
+      title: 'Du er i finalen',
+      sub: 'Avgjort av arrangøren',
+    });
+    expect(miniCupHoleLine(before, { ...words, userId: 'c', holeNumber: 10 })?.sub).toBe('Matchen starter nå');
+  });
+
+  it('no sentence says that the match was level, or names a tie rule', () => {
+    const said = [round1, lastRound].flatMap((ball) => [
+      miniCupBoard(ball, { ...words, anyStrokes: true }).sections,
+      miniCupResultSections(ball, words),
+      miniCupFinalLine(ball, words),
+      ['a', 'b', 'c', 'd'].flatMap((userId) =>
+        Array.from({ length: 18 }, (_, i) => i + 1).flatMap((holeNumber) => [
+          miniCupHoleLine(ball, { ...words, userId, holeNumber }),
+          miniCupHoleLine(ball, { ...words, userId, holeNumber, finished: true }),
+          miniCupHomeLine(ball, { ...words, userId, holeNumber }),
+          miniCupSeatLine(ball, { ...words, userId, viewerId: 'a', holeNumber }),
+        ]),
+      ),
+    ]);
+    // The matches that were played ended with a margin, so nothing here is level.
+    expect(JSON.stringify(said)).not.toMatch(/endte likt|sist|færrest slag|lavest handicap|oppsettet/);
   });
 });
 

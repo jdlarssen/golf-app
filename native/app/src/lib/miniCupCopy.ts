@@ -52,6 +52,7 @@ export const MINI_CUP_TEXT = {
   ownSemifinalLacks: 'Semifinalen din mangler slag på hull {hole}.',
   semifinalLacks: 'Semifinalen mellom {a} og {b} mangler slag på hull {hole}.',
   notDecided: 'Ikke avgjort',
+  byOrganiser: 'Avgjort av arrangøren',
   seat: {
     meets: 'Møter {who, select, you {deg} other {{name}}}',
     won: 'Vant mot {who, select, you {deg} other {{name}}}',
@@ -90,6 +91,7 @@ export const MINI_CUP_TEXT = {
   wonCup: '{name} vant <gold>sluttspillet</gold>',
   finalSummary: 'Finalen: {margin} mot {name}',
   finalSummaryLevel: 'Finalen: likt mot {name}',
+  finalSummaryOrganiser: 'Finalen mot {name}: avgjort av arrangøren',
   place: 'Plass',
   player: 'Spiller',
   you: 'Du',
