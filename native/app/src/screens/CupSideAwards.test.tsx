@@ -376,6 +376,77 @@ describe('en annen arrangør har registrert imens', () => {
     expect(screen.getByTestId('side-award-error-ctp')).toHaveTextContent(CHANGED);
   });
 
+  // Du valgte Kari, men trykket ikke «Registrer». Imens registrerte en annen Ola.
+  describe('et valg som ikke er lagret', () => {
+    const none = ctp();
+    const ola = ctp({ winnerUserId: 'ola' });
+    const register = (id: 'ctp' | 'gir') => fireEvent.press(screen.getByTestId(`side-award-register-${id}`));
+    const pick = (id: string) => fireEvent.press(screen.getByTestId(`side-award-option-ctp-${id}`));
+
+    it.each([false, true])('vinneren: stopper en gang og viser den andres (appen våknet først: %s)', async (woke) => {
+      views(none, ola);
+      await renderAwards();
+      await pick('kari');
+      if (woke) {
+        await wake();
+        expect(selected('kari')).toBe(true);
+        await pick('kari');
+      }
+      await register('ctp');
+      expect(registerSideAwardWinner).not.toHaveBeenCalled();
+      expect(selected('ola')).toBe(true);
+      expect(screen.getByTestId('side-award-error-ctp')).toHaveTextContent(CHANGED);
+      await pick('kari');
+      await register('ctp');
+      expect(registerSideAwardWinner).toHaveBeenCalledWith('cup-1', 'ctp', 'kari');
+    });
+
+    it('vinneren: den andre valgte det samme, så det lagres', async () => {
+      views(none, ola);
+      await renderAwards();
+      await pick('ola');
+      await register('ctp');
+      expect(registerSideAwardWinner).toHaveBeenCalledWith('cup-1', 'ctp', 'ola');
+    });
+
+    it('GIR: tallet en annen har rettet, vises, og tallet du skrev for det andre laget, står', async () => {
+      views(gir({ team1Count: 4, team2Count: 5 }), gir({ team1Count: 6, team2Count: 5 }));
+      await renderAwards();
+      await fireEvent.changeText(screen.getByTestId('gir-count-1-gir'), '3');
+      await fireEvent.changeText(screen.getByTestId('gir-count-2-gir'), '8');
+      await register('gir');
+      expect(registerGirCounts).not.toHaveBeenCalled();
+      expect([count(1), count(2)]).toEqual(['6', '8']);
+      expect(screen.getByTestId('side-award-error-gir')).toHaveTextContent(CHANGED);
+      await register('gir');
+      expect(registerGirCounts).toHaveBeenCalledWith('cup-1', 'gir', 6, 8);
+    });
+
+    it('din egen lagring uten svar er ikke en annens endring', async () => {
+      const kari = ctp({ winnerUserId: 'kari' });
+      views(none, none, kari);
+      (registerSideAwardWinner as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
+      await renderAwards();
+      await pick('kari');
+      await register('ctp');
+      await pick('ola');
+      await register('ctp');
+      expect(registerSideAwardWinner).toHaveBeenLastCalledWith('cup-1', 'ctp', 'ola');
+    });
+
+    it('GIR: din egen lagring uten svar er ikke en annens endring', async () => {
+      const before = gir({ team1Count: 4, team2Count: 5 });
+      views(before, before, gir({ team1Count: 6, team2Count: 5 }));
+      (registerGirCounts as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
+      await renderAwards();
+      await fireEvent.changeText(screen.getByTestId('gir-count-1-gir'), '6');
+      await register('gir');
+      await fireEvent.changeText(screen.getByTestId('gir-count-1-gir'), '7');
+      await register('gir');
+      expect(registerGirCounts).toHaveBeenLastCalledWith('cup-1', 'gir', 7, 5);
+    });
+  });
+
   it('uten nett til å lese: feilen står, og ingenting lagres', async () => {
     answer({ ok: true, view: room([ctp()]) }, { ok: false, reason: 'offline' });
     await renderAwards();
