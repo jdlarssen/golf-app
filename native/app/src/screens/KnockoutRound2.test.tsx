@@ -67,7 +67,14 @@ afterEach(() => jest.useRealTimers());
 // En rad som kan brytes, legger linja øverst når ingenting sier noe annet.
 it('teksten står midt i raden', async () => {
   await open();
-  expect(StyleSheet.flatten(screen.getByTestId('knockout-round2-day').props.style)).toMatchObject({ flexWrap: 'wrap', alignContent: 'center' });
+  expect(StyleSheet.flatten(screen.getByTestId('knockout-round2-day-words').props.style)).toMatchObject({ flexWrap: 'wrap', alignContent: 'center' });
+});
+
+// På største skrift ble «Velg tid» klemt til én bokstav per linje. Får ikke
+// svaret plass ved siden av, skal det ned på en egen linje i full bredde.
+it('svaret i en rad klemmes ikke, det går ned på neste linje', async () => {
+  await open();
+  expect(StyleSheet.flatten(screen.getByText('Velg tid').props.style)).toMatchObject({ flexShrink: 0, maxWidth: '100%' });
 });
 
 it('banen og teen er foreslått, og når dag og tid er valgt, sendes ballene fra runde 1', async () => {
@@ -107,6 +114,8 @@ it('en som ikke kan bli med: arrangøren velger en annen, og valget sendes', asy
 
   await fireEvent.press(screen.getByTestId('knockout-other-geir'));
   await waitFor(() => screen.getByTestId('knockout-player-siri'));
+  // Handicapet klemmer ikke navnet: får det ikke plass, går det ned på neste linje.
+  expect(StyleSheet.flatten(screen.getByText('Siri Aa').props.style)).toMatchObject({ flexShrink: 0, maxWidth: '100%' });
   expect(screen.getByText('Spilleren får plassen til nr. 3 i ball B og møter Cato.')).toBeTruthy();
   // De som alt spiller, og den som ikke kan bli med, står ikke i lista.
   for (const id of ['anna', 'eva', 'geir']) expect(screen.queryByTestId(`knockout-player-${id}`)).toBeNull();
