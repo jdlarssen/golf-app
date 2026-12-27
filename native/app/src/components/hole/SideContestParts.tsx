@@ -12,7 +12,7 @@
 //   av delene, og arket kopierer det ikke.
 // - **Avstanden** (bare nærmest pinnen) har tekstfelt, og arket står derfor i
 //   en `KeyboardAvoidingView`, som handicaparket (`game/HandicapSheet.tsx`).
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   KeyboardAvoidingView,
@@ -27,8 +27,8 @@ import {
 } from 'react-native';
 import { Tap } from '../Tap';
 import { useWindowInsets } from '../windowInsets';
-import { parseClaimDistance } from '../../../../../lib/games/sideContest';
-import { answerStands, formatDistance, SIDE_CONTEST_TEXT, stepDistance } from '../../lib/sideContestCopy';
+import { answerStands, formatDistance, SIDE_CONTEST_TEXT } from '../../lib/sideContestCopy';
+import { stepTyped } from '../../lib/typedDistance';
 import { FONTS, fraunces, frauncesFamily, interLine, sheetScrim, TAP, useTheme } from '../../theme';
 import {
   AvstandIcon,
@@ -39,6 +39,7 @@ import {
   UtenNettIcon,
   UtslagHakeIcon,
 } from '../icons/Icons';
+import { KEYBOARD_TAP_PROPS, useKeyboardGuard } from '../KeyboardInset';
 import { HOLE_TEXT_CAP } from './holeTextCap';
 
 /** Hva raden viser til høyre, og om den kan åpnes. */
@@ -110,8 +111,9 @@ export function ContestRow({
 export type SheetNotice = { kind: 'offline' | 'error'; text: string } | null;
 
 /**
- * Arket: kicker, tittel og lukk, varsel, innhold, status og «Ferdig». «Ferdig»
- * lukker bare; hvert trykk på en linje er alt lagret.
+ * Arket: kicker, tittel og lukk, varsel, innhold, status og «Ferdig». Hvert trykk på
+ * en linje er alt lagret. Alle veiene ut går gjennom `onClose`, der nærmest pinnen
+ * også lagrer en avstand som står skrevet i feltet.
  */
 export function ContestSheet({
   open,
@@ -139,6 +141,7 @@ export function ContestSheet({
   const { colors, scheme } = useTheme();
   const insets = useWindowInsets();
   const { height: windowHeight } = useWindowDimensions();
+  const keyboardGuard = useKeyboardGuard();
 
   // iOS har ingen live region: et nytt varsel (uten nett, feil) eller en ny
   // status leses opp med en kunngjøring. Android leser `accessibilityLiveRegion`
@@ -166,7 +169,10 @@ export function ContestSheet({
         <Tap
           feedback="none"
           style={[StyleSheet.absoluteFill, { backgroundColor: sheetScrim(colors, scheme) }]}
-          onPress={onClose}
+          // Med tastaturet oppe lukker første trykk bare det.
+          onPress={() => {
+            if (!keyboardGuard()) onClose();
+          }}
           accessible={false}
           testID={`${testID}-scrim`}
         />
@@ -184,7 +190,7 @@ export function ContestSheet({
             accessibilityViewIsModal
             onAccessibilityEscape={onClose}
           >
-            <ScrollView bounces={false} keyboardShouldPersistTaps="handled">
+            <ScrollView bounces={false} {...KEYBOARD_TAP_PROPS}>
               <View style={[styles.handle, { backgroundColor: colors.border }]} />
               <View style={styles.head}>
                 <View style={styles.headText}>
@@ -384,36 +390,31 @@ function Checkbox({ checked }: { checked: boolean }) {
 }
 
 /**
- * «Hvor nær?» med − og + i halve meter, og tallet som kan skrives inn («2,4»
- * og «2.4»). `onCommit` får den nye avstanden når den er gyldig og endret.
+ * «Hvor nær?» med − og + i halve meter, og tallet som kan skrives inn («2,4» og
+ * «2.4»). Feltet holder ikke noe selv: kortet eier det skrevne tallet
+ * (`useTypedDistance`), for knappene i arket virker mens tastaturet er oppe.
  */
 export function DistanceField({
   value,
+  typed,
   disabled,
-  onCommit,
+  onType,
+  onStep,
+  onLeave,
   testID,
 }: {
   value: number | null;
+  /** Det spilleren har skrevet og ikke lagret, eller `null`: da viser feltet `value`. */
+  typed: string | null;
   disabled: boolean;
-  onCommit: (distanceM: number | null) => void;
+  onType: (text: string) => void;
+  onStep: (direction: -1 | 1) => void;
+  /** Redigeringen er slutt. Kan komme etter at tallet alt er lagret av et trykk. */
+  onLeave: () => void;
   testID: string;
 }) {
   const { colors } = useTheme();
-  const [text, setText] = useState(value == null ? '' : formatDistance(value));
-  const [editing, setEditing] = useState(false);
-  // Et svar utenfra (lagret, eller en flightkamerat) skal stå i feltet, men
-  // ikke mens spilleren skriver.
-  const shown = editing ? text : value == null ? '' : formatDistance(value);
-
-  const step = (direction: -1 | 1) => {
-    const next = stepDistance(value, direction);
-    if (next != null) onCommit(next);
-  };
-  const commitText = () => {
-    setEditing(false);
-    const parsed = parseClaimDistance(text);
-    if (parsed.ok && parsed.distanceM !== value) onCommit(parsed.distanceM);
-  };
+  const shown = typed ?? (value == null ? '' : formatDistance(value));
 
   return (
     <View
@@ -425,21 +426,17 @@ export function DistanceField({
         <View style={styles.stepper}>
           <StepButton
             plus={false}
-            disabled={disabled || stepDistance(value, -1) == null}
-            onPress={() => step(-1)}
+            disabled={disabled || stepTyped(typed, value, -1) == null}
+            onPress={() => onStep(-1)}
             testID={`${testID}-minus`}
           />
           <View style={styles.distanceValue}>
             <TextInput
               value={shown}
               editable={!disabled}
-              onFocus={() => {
-                setText(value == null ? '' : formatDistance(value));
-                setEditing(true);
-              }}
-              onChangeText={setText}
-              onEndEditing={commitText}
-              onSubmitEditing={commitText}
+              onChangeText={onType}
+              onEndEditing={onLeave}
+              onSubmitEditing={onLeave}
               keyboardType="decimal-pad"
               inputMode="decimal"
               accessibilityLabel={SIDE_CONTEST_TEXT.metreField}
@@ -452,8 +449,8 @@ export function DistanceField({
           </View>
           <StepButton
             plus
-            disabled={disabled || stepDistance(value, 1) == null}
-            onPress={() => step(1)}
+            disabled={disabled || stepTyped(typed, value, 1) == null}
+            onPress={() => onStep(1)}
             testID={`${testID}-plus`}
           />
         </View>

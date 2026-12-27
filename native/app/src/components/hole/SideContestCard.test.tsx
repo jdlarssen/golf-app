@@ -11,6 +11,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { useEffect, type ComponentProps } from 'react';
 import { StyleSheet } from 'react-native';
+import { mockKeyboard } from '../../test/keyboardMock';
 import { resetServer, server, sideClaimsModule, writeSideAs } from '../../test/sideClaimsServer';
 import { clearUnsavedChoices } from '../../../../../lib/choices/unsavedChoices';
 import { useSideClaims } from '../../lib/useSideClaims';
@@ -362,5 +363,158 @@ describe('SideContestCard', () => {
     expect(screen.getByTestId(`${ID}-subtitle`)).toHaveTextContent('Ikke lagret. Uten nett. Meld inn senere.');
     expect(screen.getByTestId(ID).props.accessibilityLabel).toContain('Ikke lagret. Uten nett. Meld inn senere.');
     expect(screen.getByTestId(ID).props.accessibilityState).toEqual({ disabled: true });
+  });
+});
+
+// Knappene i arket virker på første trykk mens tastaturet er oppe, så tallet som står i
+// feltet, er ikke lagret ennå når trykket kommer. RN sender `endEditing` når tastaturet
+// går ned eller feltet forsvinner, altså etter trykket.
+describe('SideContestCard: et tall skrevet i avstanden', () => {
+  let keyboard: ReturnType<typeof mockKeyboard>;
+  beforeEach(() => {
+    keyboard = mockKeyboard();
+  });
+  afterEach(() => keyboard.restore());
+
+  const input = () => screen.getByTestId(`${ID}-distance-input`);
+  const press = (id: string) => fireEvent.press(screen.getByTestId(`${ID}-${id}`));
+  const isOpen = () => screen.queryByTestId(`${ID}-sheet`) !== null;
+
+  /** Marte er valgt, med avstanden `saved`, og `text` står i feltet med tastaturet oppe. */
+  async function typed(text: string, saved: number | null = null) {
+    writeSideAs('tore', { category: 'closest_to_pin', holeNumber: 7, winnerUserId: 'marte', distanceM: saved });
+    const view = await renderLoaded();
+    await openSheet();
+    await fireEvent(input(), 'focus');
+    await keyboard.up();
+    await fireEvent.changeText(input(), text);
+    return view;
+  }
+
+  it('2,4 og + lagrer 2,9 én gang og viser det, også når redigeringen slutter etterpå', async () => {
+    await typed('2,4');
+    await press('distance-plus');
+    expect(field()).toBe('2,9');
+    await fireEvent(input(), 'endEditing');
+    expect(distances()).toEqual([2.9]);
+    expect(field()).toBe('2,9');
+  });
+
+  it('2,4 og − gir 1,9 uten lagret avstand, og knappene er grå ut fra det skrevne', async () => {
+    await typed('2,4');
+    expect(screen.getByTestId(`${ID}-distance-minus`)).toBeEnabled();
+    await press('distance-minus');
+    expect(distances()).toEqual([1.9]);
+    await fireEvent.changeText(input(), '');
+    expect(screen.getByTestId(`${ID}-distance-minus`)).toBeDisabled();
+    await press('distance-plus');
+    expect(distances()).toEqual([1.9, 0.5]);
+  });
+
+  it('skriver du videre etter + uten å trykke i feltet på nytt, teller det du skriver', async () => {
+    await typed('2,4');
+    await press('distance-plus');
+    await fireEvent.changeText(input(), '3,5');
+    expect(field()).toBe('3,5');
+    await fireEvent(input(), 'endEditing');
+    expect(distances()).toEqual([2.9, 3.5]);
+  });
+
+  it('+ regner fra det siste tegnet, også når trykket kommer før feltet er tegnet på nytt', async () => {
+    await typed('2');
+    const plus = screen.getByTestId(`${ID}-distance-plus`);
+    await act(async () => {
+      fireEvent.changeText(input(), '2,4');
+      fireEvent.press(plus);
+    });
+    expect(distances()).toEqual([2.9]);
+  });
+
+  it.each(['jonas', 'none'])('et nytt valg (%s) forkaster tallet: det lagres verken på den nye eller den gamle', async (who) => {
+    await typed('4,2', 2);
+    await press(`line-${who}`);
+    const left = screen.queryByTestId(`${ID}-distance-input`);
+    if (left) await fireEvent(left, 'endEditing');
+    expect(record.mock.calls.map(([w]) => [w.winnerUserId, w.distanceM])).toEqual([[who === 'none' ? null : who, null]]);
+    if (left) expect(field()).toBe('');
+  });
+
+  it('en flightkamerat som setter en ny vinner, forkaster tallet for godt', async () => {
+    await typed('4,2', 2);
+    writeSideAs('tore', { category: 'closest_to_pin', holeNumber: 7, winnerUserId: 'jonas', distanceM: 3 });
+    await act(() => harness.poll());
+    expect(field()).toBe('3,0');
+    writeSideAs('tore', { category: 'closest_to_pin', holeNumber: 7, winnerUserId: 'marte', distanceM: 2 });
+    await act(() => harness.poll());
+    expect(field()).toBe('2,0');
+    await fireEvent(input(), 'endEditing');
+    await press('sheet-done');
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it('en flightkamerat som endrer avstanden mens feltet bare har fokus, overskrives ikke', async () => {
+    await typed('2,0', 2);
+    await fireEvent(input(), 'endEditing');
+    await fireEvent(input(), 'focus');
+    writeSideAs('tore', { category: 'closest_to_pin', holeNumber: 7, winnerUserId: 'marte', distanceM: 1.2 });
+    await act(() => harness.poll());
+    await fireEvent(input(), 'endEditing');
+    expect(record).not.toHaveBeenCalled();
+    expect(field()).toBe('1,2');
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ['«Ferdig»', () => press('sheet-done')],
+    ['✕', () => press('sheet-close')],
+    ['tilbake på Android', () => fireEvent(screen.getByTestId(`${ID}-sheet`), 'requestClose')],
+    ['skjermleserens lukkebevegelse', () => fireEvent(screen.getByTestId(`${ID}-sheet-done`), 'accessibilityEscape')],
+  ])('%s lagrer tallet og lukker på første trykk, uten å vente på at redigeringen slutter', async (_name, leave) => {
+    await typed('3,1', 2);
+    await leave();
+    expect(isOpen()).toBe(false);
+    expect(distances()).toEqual([3.1]);
+    expect(screen.getByTestId(`${ID}-subtitle`)).toHaveTextContent('Marte · 3,1 m');
+  });
+
+  it('«Ferdig» lagrer én gang, også når redigeringen slutter mens arket lukkes', async () => {
+    await typed('3,1', 2);
+    const leaving = input();
+    const done = screen.getByTestId(`${ID}-sheet-done`);
+    await act(async () => {
+      fireEvent.press(done);
+      fireEvent(leaving, 'endEditing');
+    });
+    expect(isOpen()).toBe(false);
+    expect(distances()).toEqual([3.1]);
+  });
+
+  it('bakteppet lukker bare tastaturet først, og tallet lagres én gang', async () => {
+    await typed('3,1');
+    await press('sheet-scrim');
+    expect(keyboard.dismiss).toHaveBeenCalledTimes(1);
+    expect(isOpen()).toBe(true);
+    await fireEvent(input(), 'endEditing');
+    expect(distances()).toEqual([3.1]);
+    await press('sheet-scrim');
+    expect(isOpen()).toBe(false);
+    expect(distances()).toEqual([3.1]);
+  });
+
+  it('et ugyldig tall: arket blir stående med det lagrede tallet, og neste trykk lukker', async () => {
+    await typed('120', 2);
+    await press('sheet-done');
+    expect(isOpen()).toBe(true);
+    expect(field()).toBe('2,0');
+    await press('sheet-done');
+    expect(isOpen()).toBe(false);
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it('uten nett lagres ikke tallet, og «Ferdig» lukker', async () => {
+    const view = await typed('120', 2);
+    await view.rerender(<Harness online={false} />);
+    await press('sheet-done');
+    expect(isOpen()).toBe(false);
+    expect(record).not.toHaveBeenCalled();
   });
 });

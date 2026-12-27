@@ -100,6 +100,7 @@ import {
   wolfPointsBeforeHole,
   wolfRotationRule,
 } from '../../../../lib/scoring/modes/wolfTurn';
+import { KEYBOARD_TAP_PROPS } from '../components/KeyboardInset';
 import { kickerHeader } from '../components/KickerHeader';
 import { BingoBangoBongoCard } from '../components/hole/BingoBangoBongoCard';
 import { FlightRow } from '../components/hole/FlightRow';
@@ -1093,6 +1094,8 @@ function HoleView({
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]} testID="hole-screen">
       <ScrollView
+        // Arket for nærmest pinnen over skjermen har et tekstfelt.
+        {...KEYBOARD_TAP_PROPS}
         contentContainerStyle={[
           styles.scroll,
           { paddingBottom: (usesRail && !locked ? railHeight : insets.bottom) + 8 },
