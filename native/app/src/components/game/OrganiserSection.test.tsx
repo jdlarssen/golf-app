@@ -1293,6 +1293,26 @@ describe('OrganiserSection — trykk med tastaturet oppe', () => {
     expect(dismiss).toHaveBeenCalled();
   });
 
+  it('«Trekk» uteblir ikke når en annen handling lagres i mellomtiden', async () => {
+    let finish: (result: { ok: true }) => void = () => undefined;
+    jest.mocked(reopenScorecard).mockImplementationOnce(() => new Promise((resolve) => (finish = resolve as never)));
+    const b = bundle('active');
+    b.players = b.players.map((p) => ({ ...p, submittedAt: '2026-06-01T12:00:00Z' })) as never;
+    await renderIt(b);
+    await openLine(MATE);
+    await waitFor(() => expect(screen.getByTestId(`organiser-withdraw-${MATE}`)).toBeEnabled());
+    const [withdraw, reopen] = ['withdraw', 'reopen'].map((a) => screen.getByTestId(`organiser-${a}-${MATE}`));
+    // Trekket leser slagkøen først. Gjenåpningen kommer imens.
+    await act(async () => {
+      fireEvent.press(withdraw);
+      fireEvent.press(reopen);
+    });
+    expect(reopenScorecard).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(withdrawPlayer).toHaveBeenCalledWith('game-1', MATE));
+    await act(async () => finish({ ok: true }));
+    expect(withdrawPlayer).toHaveBeenCalledTimes(1);
+  });
+
   it('gjesteskjemaet: to raske trykk lager én gjest', async () => {
     jest.mocked(createGuest).mockResolvedValue({ ok: true, guest: { id: 'g1', tee: 'M' } } as never);
     jest.mocked(addGuestRows).mockResolvedValue({ ok: true } as never);

@@ -777,3 +777,14 @@ it('to raske trykk på «Legg til» sender spilleren én gang, og et nytt trykk 
   await fireEvent.press(screen.getByTestId('cup-candidate-add-per'));
   expect(addCupParticipant).toHaveBeenCalledTimes(2);
 });
+
+it('to spillere trykket raskt etter hverandre blir lagt til begge to', async () => {
+  const [per] = room().candidates;
+  answer({ ok: true, view: room({ candidates: [per, { ...per, userId: 'kari', name: 'Kari Kølle' }] }) });
+  await renderList();
+  const adds = ['per', 'kari'].map((id) => screen.getByTestId(`cup-candidate-add-${id}`));
+  await act(async () => {
+    for (const add of adds) fireEvent.press(add);
+  });
+  expect(addCupParticipant).toHaveBeenCalledTimes(2);
+});

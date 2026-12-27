@@ -69,8 +69,9 @@ export function CupPlayersBody({
   const [view, setView] = useState<AppCupParticipantsView | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  // `busy` er først låst når den er tegnet; refen stopper trykk nummer to før det.
-  const sending = useRef(false);
+  // `busy` er først låst når den er tegnet. Til da stopper dette det samme trykket en
+  // gang til, men ikke et trykk på en annen spiller.
+  const sending = useRef(new Set<string>());
   const [error, setError] = useState<string | null>(null);
   // Arket for en spiller, og neiet det fikk. Neiet står i arket, der valget er.
   const [openId, setOpenId] = useState<string | null>(null);
@@ -160,8 +161,8 @@ export function CupPlayersBody({
   const topError = error ?? (selected ? null : placeError);
 
   const add = async (userId: string) => {
-    if (sending.current) return;
-    sending.current = true;
+    if (sending.current.has(userId)) return;
+    sending.current.add(userId);
     setBusy(userId);
     setError(null);
     setOwnReceipt(null);
@@ -174,7 +175,7 @@ export function CupPlayersBody({
       setError(participantFailureText(result.reason, view.cap ?? 0));
     }
     await load();
-    sending.current = false;
+    sending.current.delete(userId);
     setBusy(null);
   };
 
