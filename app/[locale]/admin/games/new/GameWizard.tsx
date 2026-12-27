@@ -732,7 +732,6 @@ function WizardBody({
   // (goNext/goPrev/hopp-til-steg) skriver URL-en selv og setter dette flagget,
   // som effekten leser og nullstiller, så adressen ikke skrives to ganger.
   const appInitiatedStepNav = useRef(false);
-  const shownRef = useRef<string | null>(null);
 
   /** #1837: satt av `handleIntentSelect`, lest av fokus-effekten under. */
   const autoAdvancedRef = useRef(false);
@@ -763,14 +762,14 @@ function WizardBody({
   // (ikke push) — en normalisering er ikke en navigasjon arrangøren gjorde, og
   // skal ikke kunne nås med back.
   useEffect(() => {
-    // Shown again with the step it was left on: the address decides, not this step.
-    const shownAgain = shownRef.current === `${step}|${teamsScreen}`;
-    shownRef.current = `${step}|${teamsScreen}`;
     if (appInitiatedStepNav.current) {
       appInitiatedStepNav.current = false;
       return;
     }
-    if (shownAgain) return;
+    // The address names another step, as when a hidden page is shown again: it decides, and the
+    // effect above takes its step.
+    const named = new URLSearchParams(searchParamsString);
+    if (parseStepFromSearch(named) !== step || parseTeamsScreenFromSearch(named) !== teamsScreen) return;
     const nextUrl = urlForStep(step, teamsScreen);
     const currentQs = searchParamsString;
     const currentUrl = currentQs ? `${pathname}?${currentQs}` : pathname;
