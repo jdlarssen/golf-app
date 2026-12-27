@@ -750,7 +750,7 @@ select is(torny_rls.ko_seat(
   $$ update public.games set tournament_id = '00000000-0000-4000-a000-0000002890c1' where id = torny_rls.ko_ball(1, 3) $$),
   'accepted', 'G12: and joins a cup as before');
 
--- The start time of a ball that has started belongs to its setup.
+-- The start time of a ball belongs to its setup from the moment it is set.
 select is(torny_rls.ko_seat(torny_rls.ko_set($$ status = 'active', started_at = now() $$)),
   'accepted', 'G14: the organiser starts the ball');
 select is(torny_rls.ko_seat(
