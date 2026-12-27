@@ -180,9 +180,8 @@ describe('kapteinen', () => {
     expect(fetchCupLineup).toHaveBeenCalledTimes(2);
   });
 
-  // Et avdekket uttak kan ikke låses opp igjen. Med tastaturet oppe for et annet felt
-  // på siden lukker første trykk bare tastaturet.
-  it('med tastaturet oppe leverer ikke første trykk på «Lever uttaket», men det neste gjør det', async () => {
+  // Et annet felt på siden kan ha tastaturet oppe. Det lukkes i samme trykk, så svaret synes.
+  it('med tastaturet oppe leverer ett trykk på «Lever uttaket»', async () => {
     const keyboard = mockKeyboard();
     try {
       await renderScreen();
@@ -190,11 +189,8 @@ describe('kapteinen', () => {
       await pick('0-1', 0, 1, 'tapp');
       await keyboard.up();
       await fireEvent.press(screen.getByTestId('cup-lineup-submit-0-1'));
-      expect(submitCupLineup).not.toHaveBeenCalled();
-      expect(keyboard.dismiss).toHaveBeenCalledTimes(1);
-
-      await fireEvent.press(screen.getByTestId('cup-lineup-submit-0-1'));
       expect(submitCupLineup).toHaveBeenCalledTimes(1);
+      expect(keyboard.dismiss).toHaveBeenCalledTimes(1);
     } finally {
       keyboard.restore();
     }

@@ -39,7 +39,7 @@
 // `automaticallyAdjustKeyboardInsets`, so the two never add up.
 //
 // The same props also let the first tap through while the keyboard is up, on both
-// platforms (KEYBOARD_TAP_PROPS). A button that cannot be undone asks
+// platforms (KEYBOARD_TAP_PROPS). The backdrop of a sheet with a text field asks
 // `useKeyboardGuard` first, so there the first tap still only closes the keyboard.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
@@ -101,9 +101,9 @@ export function useKeyboardShown(): boolean {
 const KEYBOARD_EVENTS_RELIABLE_FROM = 30;
 
 /**
- * For a button the player cannot undo («Lever»), and for the backdrop of a sheet
- * with a text field: while the keyboard is up, the first tap only closes it. Call
- * the returned function first in the handler, and stop when it answers `true`.
+ * For the backdrop of a sheet with a text field: while the keyboard is up, the
+ * first tap only closes it, so what the player typed is not lost. Call the returned
+ * function first in the handler, and stop when it answers `true`.
  *
  * It reads at the tap, with the rule RN's ScrollView uses (`_keyboardIsDismissible`):
  * a field has focus, and the keyboard is up or may be. Without a focused field there

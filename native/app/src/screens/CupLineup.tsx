@@ -6,13 +6,13 @@
 // tapt, står handlingen kanskje likevel, og skjermen skal vise det som faktisk er.
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Keyboard, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import type { AppCupLineupView } from '../../../../lib/cup/appCupLineupView';
 import { Note } from '../components/create/primitives';
 import { OpenSessionCard, PlannedCountCard } from '../components/cup/lineup/LineupForms';
 import { LineupSessionCard, type LineupActions } from '../components/cup/lineup/LineupSessionCard';
-import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard, useKeyboardGuard } from '../components/KeyboardInset';
+import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
 import {
   fetchCupLineup,
   openCupLineupSession,
@@ -38,7 +38,6 @@ type Target = { sessionId: string | null; team: 1 | 2 | null; form: 'planned' | 
 export function CupLineup({ route, navigation }: ScreenProps<'CupLineup'>) {
   const { colors, ui } = useTheme();
   const bottomInset = useBottomInsetUnlessKeyboard();
-  const keyboardGuard = useKeyboardGuard();
   const { cupId } = route.params;
   const [view, setView] = useState<AppCupLineupView | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -130,9 +129,8 @@ export function CupLineup({ route, navigation }: ScreenProps<'CupLineup'>) {
 
   const actions: LineupActions = {
     onSubmit: (sessionId, team, slots) => {
-      // Et avdekket uttak kan ikke låses opp igjen: med tastaturet oppe for et annet
-      // felt på siden lukker første trykk bare tastaturet.
-      if (keyboardGuard()) return;
+      // Et annet felt på siden kan ha tastaturet oppe, og det ville dekket svaret.
+      Keyboard.dismiss();
       void run({ sessionId, team, form: null }, () => submitCupLineup(cupId, sessionId, team, slots));
     },
     onUnlock: (sessionId, team) => void run({ sessionId, team, form: null }, () => unlockCupLineup(cupId, sessionId, team)),
