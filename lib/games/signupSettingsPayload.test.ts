@@ -43,6 +43,20 @@ describe('parseSignupSettings', () => {
     ).toMatchObject({ registration_cap: null, waitlist_enabled: true });
   });
 
+  // #3199: the same bound as − and + show (`organizerCapBounds`).
+  it('mini_cup: 2 and 3 seats are refused, four or no limit is saved, and the list stays', () => {
+    const save = (cap: string) =>
+      parseSignupSettings(form({ registration_cap: cap, waitlist_enabled: '1' }), {
+        ...OPEN,
+        gameMode: 'mini_cup',
+        modeConfig: { team_size: 1 },
+      });
+    expect(save('2')).toEqual({ errorCode: 'bad_registration_cap' });
+    expect(save('3')).toEqual({ errorCode: 'bad_registration_cap' });
+    expect(save('4')).toMatchObject({ registration_cap: 4, waitlist_enabled: true });
+    expect(save('')).toMatchObject({ registration_cap: null, waitlist_enabled: true });
+  });
+
   it('manual approval keeps cap and deadline but never the list', () => {
     expect(
       parseSignupSettings(form({ registration_cap: '8', waitlist_enabled: '1' }), {

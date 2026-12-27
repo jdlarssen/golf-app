@@ -1998,8 +1998,7 @@ function SeatsAndDeadlineFor({
   onWaitlist: (waitlist: boolean) => void;
 }) {
   const modeConfig = { team_size: effectiveTeamSizeFor(mode, draft.setup) };
-  // #3199: et tak på 2 eller 3 ville gjort at runden aldri kunne starte.
-  const bounds = isFixedGroupOfFour(mode) ? null : organizerCapBounds(mode, modeConfig);
+  const bounds = organizerCapBounds(mode, modeConfig);
   const registration = draftRegistration(draft);
   const deadlineIso = deadline ? teeOffInstant(deadline) : null;
   const local = deadline
