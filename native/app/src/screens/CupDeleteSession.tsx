@@ -62,6 +62,8 @@ export function CupDeleteSession({ route, navigation }: ScreenProps<'CupDeleteSe
       setCount(now.count);
       if (shown.current !== null && shown.current !== now.count) setError(SESSION_DELETE_TEXT.deliveredChanged);
     }
+    // Serveren svarte. Da er linja om nettet over. Andre beskjeder står.
+    if (now.ok) setError((was) => (was === lineupFailureText('network') ? null : was));
     setAnswered(true);
   }, [latest, read]);
   useOnReturn(load);
