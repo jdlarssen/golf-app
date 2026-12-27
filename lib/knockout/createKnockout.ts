@@ -48,6 +48,7 @@ export async function createKnockout(args: {
     round: 1,
     plan: request,
     allowancePct: request.allowancePct,
+    eveningReminder: request.eveningReminder,
     actorId,
     guestIds,
     link: { p_knockout: { name, created_by: actorId, size, tie, draw, round2_for: round2For } },
@@ -89,7 +90,7 @@ async function sameIdBefore(actorId: string, request: KnockoutRequest): Promise<
     stored.tie === request.tie &&
     stored.draw === request.draw &&
     stored.round2_for === request.round2For;
-  const found = await findRound({ knockoutId: id, round: 1, plan: request, allowancePct: request.allowancePct });
+  const found = await findRound({ knockoutId: id, round: 1, plan: request, choices: request });
   if (!isSameKnockout || !found?.isSame) return { ok: false, reason: 'other_setup' };
   await announceBalls(found.gameIds, actorId);
   return { ok: true, id };

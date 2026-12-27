@@ -42,7 +42,7 @@ const plan = {
   balls: [[1, 2, 3, 4].map(id), [5, 6, 7, 8].map(id)],
   courseId: id(50), teeBoxId: id(51), firstTeeOffAt: '2099-05-01T08:00:00.000Z', intervalMinutes: 10, timezone: 'Europe/Oslo',
 };
-const knockout = { ...plan, id: K, name: 'Vårcupen', tie: 'last_hole_won', draw: 'random', round2For: 'all', allowancePct: 100 };
+const knockout = { ...plan, id: K, name: 'Vårcupen', tie: 'last_hole_won', draw: 'random', round2For: 'all', allowancePct: 100, eveningReminder: true };
 const choice = { gameId: id(60), matchId: 'final', winnerUserId: id(1), shownWinnerUserId: null };
 
 const request = (token: string | null, body?: unknown) =>

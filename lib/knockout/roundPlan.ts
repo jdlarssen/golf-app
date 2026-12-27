@@ -41,6 +41,8 @@ export type KnockoutRequest = RoundPlan & {
   round2For: KnockoutRound2For;
   /** The share of the handicap, the same in every ball. */
   allowancePct: number;
+  /** The players hear about their ball the evening before. */
+  eveningReminder: boolean;
 };
 
 /** The balls have letters in round 1 and numbers in round 2, so «ball A» is always from round 1. */
@@ -78,11 +80,11 @@ export function readKnockoutRequest(body: Record<string, unknown>): KnockoutRequ
   const round2For = KNOCKOUT_ROUND2_FOR.find((choice) => choice === body.round2For);
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   const id = readId(body.id);
-  const { allowancePct } = body;
+  const { allowancePct, eveningReminder } = body;
   if (!plan || !size || !tie || !draw || !round2For || !name || !id) return null;
   if (typeof allowancePct !== 'number' || !Number.isInteger(allowancePct)) return null;
-  if (allowancePct < 0 || allowancePct > 100) return null;
-  return { ...plan, id, name, size, tie, draw, round2For, allowancePct };
+  if (allowancePct < 0 || allowancePct > 100 || typeof eveningReminder !== 'boolean') return null;
+  return { ...plan, id, name, size, tie, draw, round2For, allowancePct, eveningReminder };
 }
 
 /** An id the way the database writes it, so two of them can be compared. `null` for anything else. */

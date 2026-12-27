@@ -27,6 +27,7 @@ const request = (size: 8 | 16 = 8, over: Partial<KnockoutRequest> = {}): Knockou
   draw: 'random',
   round2For: 'all',
   allowancePct: 85,
+  eveningReminder: false,
   balls: Array.from({ length: size / 4 }, (_, i) => PLAYERS.slice(i * 4, i * 4 + 4)) as KnockoutRequest['balls'],
   courseId: 'course',
   teeBoxId: 'tee',
@@ -68,7 +69,7 @@ describe('a new knockout', () => {
         status: 'scheduled', created_by: 'p1', game_mode: 'mini_cup', hcp_allowance_pct: 85,
         course_id: 'course', tee_box_id: 'tee', timezone: 'Europe/Oslo',
         registration_mode: 'invite_only', waitlist_enabled: false, signup_deadline: null, registration_cap: null,
-        repeat_weekly: false,
+        repeat_weekly: false, evening_reminder: false,
       });
       const config = readMiniCupConfig(game.mode_config);
       expect(config).toMatchObject({ tie: 'fewest_strokes', bracket: { size: 8, round: 1, ball: i + 1 } });
@@ -223,6 +224,7 @@ describe('the same id again', () => {
     ['another zone', { timezone: 'Europe/London' }],
     ['another name', { name: 'Høstcupen' }],
     ['another share', { allowancePct: 100 }],
+    ['the reminder on', { eveningReminder: true }],
     ['another rule', { tie: 'last_hole_won' }],
     ['another draw', { draw: 'handicap' }],
     ['another round 2', { round2For: 'top_four' }],

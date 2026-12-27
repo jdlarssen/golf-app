@@ -1,6 +1,6 @@
 import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
-import { ballTeeOffs, type RoundPlan } from './roundPlan';
+import { ballTeeOffs, type KnockoutRequest, type RoundPlan } from './roundPlan';
 import type { KnockoutRound } from './setup';
 
 /**
@@ -14,7 +14,7 @@ export async function findRound(args: {
   knockoutId: string;
   round: KnockoutRound;
   plan: RoundPlan;
-  allowancePct: number;
+  choices: Pick<KnockoutRequest, 'allowancePct' | 'eveningReminder'>;
 }): Promise<{ gameIds: string[]; isSame: boolean } | null> {
   const { plan } = args;
   const admin = getAdminClient();
@@ -30,7 +30,7 @@ export async function findRound(args: {
   const [games, players] = await Promise.all([
     admin
       .from('games')
-      .select('id, course_id, tee_box_id, timezone, scheduled_tee_off_at, hcp_allowance_pct')
+      .select('id, course_id, tee_box_id, timezone, scheduled_tee_off_at, hcp_allowance_pct, evening_reminder')
       .in('id', gameIds),
     admin.from('game_players').select('game_id, user_id, team_number').in('game_id', gameIds),
   ]);
@@ -46,7 +46,8 @@ export async function findRound(args: {
       game.course_id === plan.courseId &&
       game.tee_box_id === plan.teeBoxId &&
       game.timezone === plan.timezone &&
-      game.hcp_allowance_pct === args.allowancePct &&
+      game.hcp_allowance_pct === args.choices.allowancePct &&
+      game.evening_reminder === args.choices.eveningReminder &&
       // The database writes the same moment in another way.
       game.scheduled_tee_off_at !== null &&
       Date.parse(game.scheduled_tee_off_at) === Date.parse(teeOffs[i]) &&
