@@ -231,7 +231,7 @@ const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImp
 // begge lagene, så et tall som ikke er rørt her, skal være det som står der nå.
 describe('en annen arrangør har registrert imens', () => {
   const CHANGED =
-    'Sidepoenget er endret av en annen. Se gjennom det, og trykk «Registrer» igjen.';
+    'En annen har endret sidepoenget, og valget ditt er ikke lagret. Gjør det på nytt hvis du vil bruke det.';
   const wake = () => act(async () => fireForeground());
   const count = (team: 1 | 2) => screen.getByTestId(`gir-count-${team}-gir`).props.value as string;
   const selected = (id: string) => screen.getByTestId(`side-award-option-ctp-${id}`).props.accessibilityState.selected as boolean;
