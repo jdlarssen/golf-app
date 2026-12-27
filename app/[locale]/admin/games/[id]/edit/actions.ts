@@ -80,8 +80,8 @@ function formTeeGender(
 /**
  * What the form gets back when it must be put right before it can be saved. The page stays, so
  * what was typed stands: a redirect started the form over with what is stored. A save that went
- * through redirects, as in «Opprett spill» (`CreateGameResult`), and so does one this form cannot
- * put right (`not_editable`, a round that other matches read). `held` goes with
+ * through redirects, as in «Opprett spill» (`CreateGameResult`), and so does one for a round this
+ * form cannot change at all (`not_editable`, `bundleLock`). `held` goes with
  * `registration_cap_below_held`. The codes have their texts under `wizard.errors`.
  */
 export type EditGameResult = { error: string; held?: number };
@@ -425,7 +425,7 @@ async function updateGameInternal(
     isTeeOffMove(existing.scheduled_tee_off_at, scheduledTeeOffAt);
   // Only the finished cup: a draft cup's ordinary match still gets its time here.
   if (changesTime && cupTimeLock(existing) === 'finished_cup_time') {
-    redirect({ href: `${detailBase}?error=finished_cup_time`, locale });
+    return { error: 'finished_cup_time' };
   }
   const changesShared =
     changesTime ||
@@ -434,7 +434,7 @@ async function updateGameInternal(
     touchesCupRoster(plan) ||
     plan.updates.some((u) => 'tee_gender' in u.patch || 'tee_box_id' in u.patch);
   if (existing.tournament_id != null && changesShared && (await hasMatchesOnIt(supabase, gameId))) {
-    redirect({ href: `${detailBase}?error=bundle_host_locked`, locale });
+    return { error: 'bundle_host_locked' };
   }
 
   // #2482 (U12): a cap below the seats taken is refused; nobody is put off
