@@ -25,7 +25,7 @@ import type {
 } from '@/lib/scoring/modes/types';
 
 import { FLAGGED_POINTS } from './__fixtures__/flaggedPointsGames';
-import { miniCupRound } from './__fixtures__/miniCupRound';
+import { knockoutBall, miniCupRound } from './__fixtures__/miniCupRound';
 import { buildShareCardData } from './buildShareCardData';
 
 // ---------------------------------------------------------------------------
@@ -1250,6 +1250,16 @@ describe('mini_cup — the final is the match on the card (#3199)', () => {
     expect(won?.headline).toEqual({ kind: 'winner', winnerName: 'Alice', margin: null });
     expect(won?.sharerOutcome).toEqual({ kind: 'won', margin: null });
     expect(card(miniCupRound(), 'c').match?.sharerOutcome).toEqual({ kind: 'lost', margin: null });
+  });
+
+  it('a final the organiser decided names the winner, and no margin', () => {
+    const ball = (seat: 1 | 2) =>
+      card(knockoutBall({ bracket: { size: 8, round: 2, ball: 1 }, awarded: [{ match: 'final', seat }] }), 'b').match;
+    // Bob went home, and Alice goes through.
+    expect(ball(1)?.sides.map((s) => [s.name, s.won])).toEqual([['Alice', true], ['Bob', false]]);
+    expect(ball(1)?.headline).toEqual({ kind: 'winner', winnerName: 'Alice', margin: null });
+    expect(ball(1)?.sharerOutcome).toEqual({ kind: 'lost', margin: null });
+    expect(ball(2)?.headline).toEqual({ kind: 'winner', winnerName: 'Bob', margin: null });
   });
 
   it('no match while the finalists are unknown', () => {

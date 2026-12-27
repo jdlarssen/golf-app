@@ -29,7 +29,7 @@ import type {
 } from '@/lib/scoring/modes/types';
 
 import { FLAGGED_POINTS } from './__fixtures__/flaggedPointsGames';
-import { miniCupRound } from './__fixtures__/miniCupRound';
+import { knockoutBall, miniCupRound } from './__fixtures__/miniCupRound';
 import { formatRevealName } from '@/lib/names/formatRevealName';
 import type { FlightLeagueFacts } from '@/lib/league/flightLeagueFacts';
 import {
@@ -1327,6 +1327,17 @@ describe('mini_cup — the report is about the final (#3199)', () => {
       decidedByTiebreak: true,
       matchplay: { undecided: false, winnerName: 'Alice', margin: null },
     });
+  });
+
+  it('a final the organiser decided has a winner, no margin, and no tie to speak of', () => {
+    const decided = facts(
+      knockoutBall({ bracket: { size: 8, round: 2, ball: 1 }, awarded: [{ match: 'final', seat: 1 }] }),
+    );
+    expect(decided).toMatchObject({
+      winnerName: 'Alice',
+      matchplay: { undecided: false, winnerName: 'Alice', margin: null, decidedAtHole: null },
+    });
+    expect(decided.decidedByTiebreak).toBeUndefined();
   });
 
   it('a finalist without «ja» keeps the final out, a semifinalist does not', () => {
