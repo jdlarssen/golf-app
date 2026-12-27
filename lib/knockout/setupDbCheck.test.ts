@@ -91,7 +91,7 @@ describe('numbers that stand in more than one place', () => {
     const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     const isTaken = (allowancePct: number) =>
       readKnockoutRequest({
-        id: id(1), name: 'Vårcupen', tie: 'last_hole_won', draw: 'random', round2For: 'all', allowancePct,
+        id: id(1), name: 'Vårcupen', tie: 'last_hole_won', draw: 'random', round2For: 'all', allowancePct, eveningReminder: true,
         balls: [[1, 2, 3, 4].map(id), [5, 6, 7, 8].map(id)], courseId: id(9), teeBoxId: id(10),
         firstTeeOffAt: '2099-05-01T08:00:00.000Z', intervalMinutes: 10, timezone: 'Europe/Oslo',
       }) !== null;

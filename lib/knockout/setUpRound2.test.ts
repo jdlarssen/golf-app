@@ -61,7 +61,7 @@ describe('round 2', () => {
       ['Vårcupen, runde 2, ball 2', '2099-05-02T08:08:00.000Z', 'scheduled'],
     ]);
     games.forEach((game, i) => {
-      expect(game).toMatchObject({ created_by: 'a1', hcp_allowance_pct: 85 });
+      expect(game).toMatchObject({ created_by: 'a1', hcp_allowance_pct: 85, evening_reminder: false });
       expect(readMiniCupConfig(game.mode_config)).toMatchObject({ tie: 'last_hole_won', bracket: { size: 8, round: 2, ball: i + 1 } });
       expect(db.rows('game_players').filter((p) => p.game_id === game.id).map((p) => p.user_id)).toEqual(BALLS[i]);
     });

@@ -16,7 +16,7 @@ import { buildKnockoutView, type KnockoutView } from './view';
 // with `can_view_knockout` (0289), the two that change it with `organiserRefusal`.
 
 const GAME_COLUMNS =
-  'id, status, scheduled_tee_off_at, ended_at, game_mode, mode_config, course_id, hole_from, hole_to, source_game_id, hcp_allowance_pct';
+  'id, status, scheduled_tee_off_at, ended_at, game_mode, mode_config, course_id, hole_from, hole_to, source_game_id, hcp_allowance_pct, evening_reminder';
 
 /** What round 2 needs from a ball besides the view: the row exactly as it was read. */
 export type ReadBall = { gameId: string; round: KnockoutRound; ball: number } & GameRow;

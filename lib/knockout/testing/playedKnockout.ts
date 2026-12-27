@@ -62,6 +62,7 @@ export function seedBall(db: FakeKnockoutDb, size: KnockoutSize, ball: BallInPla
     game_mode: 'mini_cup',
     mode_config: ball.awarded ? { ...config, awarded: ball.awarded } : config,
     hcp_allowance_pct: 85,
+    evening_reminder: false,
     course_id: 'course',
     source_game_id: null,
     hole_from: 1,

@@ -29,6 +29,7 @@ export type NewRound = {
   round: KnockoutRound;
   plan: RoundPlan;
   allowancePct: number;
+  eveningReminder: boolean;
   /** The one who asks. An admin can set up a round for the one who made the knockout. */
   actorId: string;
   guestIds: ReadonlySet<string>;
@@ -111,6 +112,7 @@ async function writeDrafts(round: NewRound, gameIds: string[]): Promise<WriteErr
           }),
         ),
         hcp_allowance_pct: round.allowancePct,
+        evening_reminder: round.eveningReminder,
         course_id: plan.courseId,
         tee_box_id: plan.teeBoxId,
         scheduled_tee_off_at: teeOffs[i],

@@ -70,8 +70,7 @@ export async function setUpRound2(args: {
     },
     round: 2,
     plan,
-    // 0289 holds every ball in the knockout to one share.
-    allowancePct: read.balls[0].hcp_allowance_pct,
+    ...choicesFromRound1(read.balls),
     actorId,
     guestIds,
     link: { p_previous: previousRound(view, read.balls) },
@@ -104,6 +103,11 @@ function previousRound(view: KnockoutView, rows: readonly ReadBall[]) {
     .sort((a, b) => a.game_id.localeCompare(b.game_id));
 }
 
+/** What the organiser chose for the whole knockout. Every ball has the same. */
+function choicesFromRound1([ball]: readonly ReadBall[]) {
+  return { allowancePct: ball.hcp_allowance_pct, eveningReminder: ball.evening_reminder };
+}
+
 /** The answer when round 2 is there: a second try gets the round from the first. */
 async function sameRoundBefore(
   { view, balls }: { view: KnockoutView; balls: readonly ReadBall[] },
@@ -111,8 +115,7 @@ async function sameRoundBefore(
   actorId: string,
 ): Promise<SetUpRound2Result | null> {
   if (!view.balls.some((ball) => ball.round === 2)) return null;
-  const allowancePct = balls[0].hcp_allowance_pct;
-  const found = await findRound({ knockoutId: view.id, round: 2, plan, allowancePct });
+  const found = await findRound({ knockoutId: view.id, round: 2, plan, choices: choicesFromRound1(balls) });
   if (!found?.isSame) return { ok: false, reason: 'round_exists' };
   const guestIds = await guestsAmong(plan.balls.flat());
   await announceBalls(found.gameIds, actorId);

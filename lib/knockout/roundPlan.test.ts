@@ -20,6 +20,7 @@ const knockout = {
   draw: 'random',
   round2For: 'all',
   allowancePct: 85,
+  eveningReminder: false,
 };
 
 describe('the name and the tee time of each ball', () => {
@@ -83,6 +84,7 @@ describe('what the app sends', () => {
     ['another round 2', { round2For: 'top_two' }],
     ['a share above 100', { allowancePct: 101 }],
     ['half a percent', { allowancePct: 0.5 }],
+    ['no answer about the reminder', { eveningReminder: undefined }],
   ])('%s is not taken', (_name, wrong) => {
     expect(readKnockoutRequest({ ...knockout, ...wrong })).toBeNull();
   });
