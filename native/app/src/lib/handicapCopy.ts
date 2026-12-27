@@ -101,6 +101,11 @@ export function handicapCardBody(
   };
 }
 
+/** Der kortet sto, når handicapet nettopp er endret et annet sted: tallet som gjelder. */
+export function handicapNowLine(hcp: number): string {
+  return `Handicapet ditt er nå ${formatHcpNb(hcp)}.`;
+}
+
 /** «Sist oppdatert 22. august · 14,2» under arkets tittel. */
 export function sheetSubtitle(updatedAt: string, stored: number): string {
   return `Sist oppdatert ${formatLongDateNb(updatedAt)} · ${formatHcpNb(stored)}`;
