@@ -452,7 +452,10 @@ export function buildEditFormInitialValues(
   game: EditGameRow,
   playerRows: EditGamePlayerRow[],
 ): InitialValues {
-  const values = buildEditInitialValues(game, playerRows);
+  const values = {
+    ...buildEditInitialValues(game, playerRows),
+    ...(isKnockoutBall(game.mode_config) ? { knockout_ball: true } : {}),
+  };
   if (
     isClubTournament({ groupId: game.group_id, tournamentId: game.tournament_id }) &&
     game.registration_mode === 'invite_only'
