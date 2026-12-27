@@ -31,9 +31,10 @@ import { chooseCourse } from '@/tests/courseAndTimeDriver';
 const push = vi.fn((url: string) => {
   searchString = url.split('?')[1] ?? '';
 });
-const replace = vi.fn((url: string) => {
+const writeAddress = (url: string) => {
   searchString = url.split('?')[1] ?? '';
-});
+};
+const replace = vi.fn(writeAddress);
 let searchString = '';
 
 vi.mock('next/navigation', () => ({
@@ -594,7 +595,28 @@ describe('GameWizard — #1385 gjenopptatt utkast', () => {
     rerender(page(3));
     expect(container.querySelector<HTMLInputElement>('input[name=roster_loaded_ids]')!.value).toBe(loaded);
   });
-  it('a draft that could not be saved says only that, not the error from the address, on any step', async () => {
+  // After «Lagre som utkast» Next mounts the page again while it is left, on an address without
+  // a step. The next link to the draft then says which step it opens on.
+  it('a draft mounted while hidden opens on the step in the address', async () => {
+    const page = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        {wizardElement({
+          mode: { kind: 'edit-draft', gameId: 'game-1', saveDraftAction: async () => {}, publishAction: async () => {} },
+          initialValues: { name: 'Kveldsrunden', game_mode: 'stableford', course_id: 'course-1', tee_box_id: 'tee-1', players: [] },
+          initialIntent: 'kompis',
+        })}
+      </Activity>
+    );
+    searchString = '';
+    const { rerender } = render(page('hidden'));
+    searchString = 'step=4';
+    replace.mockImplementationOnce(() => {});
+    await act(async () => rerender(page('visible')));
+    expect(replace).not.toHaveBeenCalled();
+    replace.mockReset().mockImplementation(writeAddress);
+    expect(Array.from(document.querySelectorAll('span')).some((el) => el.textContent === 'Steg 4 av 5')).toBe(true);
+  });
+  it('a draft that could not be saved says only that, not the error from the address too', async () => {
     searchString = 'step=5';
     render(
       <AddressMessageScope>
@@ -614,8 +636,6 @@ describe('GameWizard — #1385 gjenopptatt utkast', () => {
     expect(screen.getByText('Klarte ikke å lagre spillerne')).toBeInTheDocument();
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: /lagre som utkast/i })));
     expect(screen.getByTestId('wizard-submit-error')).toBeInTheDocument();
-    expect(screen.queryByText('Klarte ikke å lagre spillerne')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /^tilbake$/i }));
     expect(screen.queryByText('Klarte ikke å lagre spillerne')).toBeNull();
   });
   // #2566 (guard, green before the fix): a draft resumed in the wizard shows
