@@ -81,8 +81,11 @@ import {
 } from '../lib/scoringContext';
 import { bundleHoleHeader } from '../lib/holeHeader';
 import { RESULT_CARD_TEXT } from '../lib/resultCardCopy';
-import { MINI_CUP_TEXT } from '../lib/miniCupCopy';
+import { MINI_CUP_TEXT, miniCupT } from '../lib/miniCupCopy';
 import { unknownSetupLine } from '../lib/miniCupGame';
+import { KNOCKOUT_TEXT } from '../lib/knockoutCopy';
+import { useBallKnockout } from '../lib/useBallKnockout';
+import { OutlinedButton } from '../components/cup/round/parts';
 import { resultHeroFor, type ResultHeroModel } from '../lib/resultHero';
 import { roundCardAwaitsAdmin, roundCardOpen } from '../lib/roundCardChoices';
 import { SETTLEMENT_TEXT } from '../lib/settlementCopy';
@@ -296,6 +299,8 @@ type HeroView = {
   hero: ResultHeroModel;
   kicker: string;
   subtitle: string;
+  /** #3199: linja gjelder deg og er det viktigste på siden: halvfet. */
+  subtitleIsYours: boolean;
   note: string | null;
 };
 
@@ -395,6 +400,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
     return view.kind === 'table' ? resultHeroFor({ bundle, result: view.result, userId }) : null;
   }, [bundle, groupCard, scores, extras, userId]);
   const hasHero = heroModel !== null;
+  const { knockoutId, sharedPlace } = useBallKnockout(bundle?.game ?? null, userId);
   const pill = (soloBoard ?? teamBoard ?? patsomeBoard)?.pill ?? null;
   const miniCup = bundle?.game.gameMode === 'mini_cup';
   const pillText =
@@ -490,7 +496,9 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
     return {
       hero: heroModel,
       kicker: band.kicker,
-      subtitle: heroModel.subtitle ?? band.subtitle,
+      subtitle:
+        sharedPlace !== null ? miniCupT('hero.done', { place: sharedPlace }) : (heroModel.subtitle ?? band.subtitle),
+      subtitleIsYours: sharedPlace !== null,
       note: seedFailed ? SEED_FAILED_TEXT : null,
     };
   };
@@ -659,6 +667,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
               extras={extras}
               sideWinners={sideWinners}
               resultHero={heroFor()}
+              onOpenKnockout={knockoutId ? () => openOrReturn(navigation, 'Knockout', { knockoutId }) : undefined}
               // Sitatet står i samme bånd som toppen, med lagtavlas krem. Under
               // en minicup går flaten med plassene opp i båndet, som solo-tavla.
               roundReport={reportFor(miniCup ? 'solo' : 'team')}
@@ -743,6 +752,7 @@ export function LeaderboardBody({
   onReadMore,
   onReportLayout,
   onOpenCard,
+  onOpenKnockout,
   viewerIsAdmin = null,
 }: {
   bundle: GameBundle;
@@ -779,6 +789,8 @@ export function LeaderboardBody({
    * eller er admin).
    */
   onOpenCard?: (userId: string) => void;
+  /** #3199: «Se hele sluttspillet» under resultatet av en ball. */
+  onOpenKnockout?: () => void;
   /** #3042 K16-4: adminsvaret fra skjermen (`useIsAdmin`). `null` = ikke kjent. */
   viewerIsAdmin?: boolean | null;
 }) {
@@ -951,6 +963,7 @@ export function LeaderboardBody({
           hero={resultHero.hero}
           kicker={resultHero.kicker}
           subtitle={resultHero.subtitle}
+          subtitleIsYours={resultHero.subtitleIsYours}
           variant={soloBoard ? 'solo' : teamModel ? 'team' : miniCup ? 'cup' : 'plain'}
           hasQuote={roundReport !== null}
           note={resultHero.note}
@@ -964,6 +977,11 @@ export function LeaderboardBody({
         />
       ) : null}
       {plainTop ? <View style={styles.plainTable}>{table}</View> : table}
+      {onOpenKnockout ? (
+        <View style={styles.knockout}>
+          <OutlinedButton label={KNOCKOUT_TEXT.seeAll} onPress={onOpenKnockout} small testID="open-knockout" />
+        </View>
+      ) : null}
       {roundReport ? (
         <RoundReportCard
           report={roundReport.report}
@@ -1022,4 +1040,5 @@ const styles = StyleSheet.create({
   cupTitle: { ...fraunces(500, 26, 31) },
   boardSide: { marginTop: 12, marginHorizontal: 12 },
   teamSide: { marginTop: 12, marginHorizontal: 16 },
+  knockout: { marginTop: 18, marginHorizontal: 16 },
 });

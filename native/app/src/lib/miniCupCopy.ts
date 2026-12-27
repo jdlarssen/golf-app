@@ -122,6 +122,7 @@ export const MINI_CUP_TEXT = {
     won: '{name} vant\nsluttspillet',
     next: '{name} er\n{match, select, final {i finalen} other {i semifinalen}}',
     place: '{name} fikk\n{place}. plass',
+    done: 'Du er ferdig. Delt {place}. plass',
   },
   place: 'Plass',
   player: 'Spiller',
