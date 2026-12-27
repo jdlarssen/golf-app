@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import type { AppLocale } from '@/i18n/routing';
 import { formatNumber } from '@/lib/i18n/format';
 import {
+  FIT_ROUNDS,
   formatRoundCell,
   formatSeasonValue,
   roundCellValue,
@@ -22,7 +23,7 @@ export function localeDecimal(locale: AppLocale): FormatDecimal {
 }
 
 /**
- * #3042: only the rounds scroll. The place, the name and the sum are locked:
+ * #3042: from four opened rounds (`FIT_ROUNDS`), only the rounds scroll. The place, the name and the sum are locked:
  * 28 + 110 + 60 = 198 px at the narrowest, and each round is 34 px. When the
  * table is wider than that, the name takes the rest.
  */
@@ -44,7 +45,6 @@ function lockedCell(column: keyof typeof LOCKED_LEFT, isFirst = false): CSSPrope
     background: isFirst
       ? `linear-gradient(${FIRST_PLACE}, ${FIRST_PLACE}) padding-box, ${surface}`
       : surface,
-    ...(isFirst ? { color: 'var(--accent-text)' } : {}),
   };
 }
 
@@ -176,6 +176,11 @@ export function LeagueStandingsTable({
     { key: 'notRankedYet', label: t('groupNotRankedYet'), rows: notRankedYet },
   ].filter((g) => g.rows.length > 0);
   const columnCount = 3 + rounds.length;
+  const locked = rounds.length > FIT_ROUNDS;
+  const cellStyle = (column: keyof typeof LOCKED_LEFT, isFirst = false): CSSProperties | undefined => {
+    const color = isFirst ? { color: 'var(--accent-text)' } : undefined;
+    return locked ? { ...lockedCell(column, isFirst), ...color } : color;
+  };
 
   const valueHeader =
     standingsModel === 'points'
@@ -213,23 +218,31 @@ export function LeagueStandingsTable({
           isLast ? '' : 'border-b border-border',
           isFirst ? 'rounded-lg' : '',
         ].join(' ')}
-        style={isFirst ? { background: FIRST_PLACE } : undefined}
+        style={
+          isFirst
+            ? {
+                background: locked
+                  ? FIRST_PLACE
+                  : 'linear-gradient(90deg, rgba(201,169,97,0.08), rgba(201,169,97,0.03))',
+              }
+            : undefined
+        }
       >
         {/* Rank: empty for rows that are not ranked */}
         <td
-          className={`${LOCKED_CLASS} py-2.5 pr-1 font-serif tabular-nums text-sm`}
-          style={lockedCell('rank', isFirst)}
+          className={`${locked ? LOCKED_CLASS : 'w-7'} py-2.5 pr-1 font-serif tabular-nums text-sm`}
+          style={cellStyle('rank', isFirst)}
         >
           {isUnranked ? '' : (row.rank ?? '')}
         </td>
 
         {/* Name */}
         <td
-          className={`${LOCKED_CLASS} py-2.5 pr-2 font-sans text-sm font-medium`}
-          style={lockedCell('name', isFirst)}
+          className={`${locked ? `${LOCKED_CLASS} ` : ''}py-2.5 pr-2 font-sans text-sm font-medium`}
+          style={cellStyle('name', isFirst)}
         >
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-            <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
+          <div className={locked ? 'flex flex-wrap items-center gap-x-1.5 gap-y-1' : 'flex items-center gap-1.5'}>
+            <span className={locked ? 'min-w-0 [overflow-wrap:anywhere]' : undefined}>{name}</span>
             {participant?.acceptedAt == null && (
               <UnconfirmedBadge />
             )}
@@ -239,11 +252,11 @@ export function LeagueStandingsTable({
         {/* Season value */}
         <td
           className={[
-            LOCKED_CLASS,
+            locked ? LOCKED_CLASS : 'w-[52px]',
             'py-2.5 pr-1.5 text-right font-serif tabular-nums text-sm font-semibold',
             isUnranked ? 'text-muted' : '',
           ].join(' ')}
-          style={lockedCell('value', isFirst)}
+          style={cellStyle('value', isFirst)}
         >
           {formatSeasonValue(row.value, standingsModel, pointsBased, localeDecimal(locale))}
         </td>
@@ -276,25 +289,25 @@ export function LeagueStandingsTable({
 
   return (
     // The scroll padding keeps a focused card link clear of the locked columns.
-    <div className="w-full overflow-x-auto -mx-1" style={{ scrollPaddingLeft: LOCKED_WIDTH }}>
+    <div className="w-full overflow-x-auto -mx-1" style={locked ? { scrollPaddingLeft: LOCKED_WIDTH } : undefined}>
       <table
         data-testid="liga-standings"
-        className="w-full table-fixed border-collapse text-sm"
+        className={`w-full ${locked ? 'table-fixed ' : ''}border-collapse text-sm`}
         // Room for the name next to the other columns, so many rounds scroll sideways
         // instead of squeezing the name.
-        style={{ minWidth: LOCKED_WIDTH + ROUND_WIDTH * rounds.length }}
+        style={{ minWidth: (locked ? LOCKED_WIDTH : 190) + ROUND_WIDTH * rounds.length }}
       >
         <thead>
           <tr className="border-b border-border">
-            <th className={`${LOCKED_CLASS} w-7 py-2 pr-1 text-left ${headClass}`} style={lockedCell('rank')}>
+            <th className={`${locked ? `${LOCKED_CLASS} ` : ''}w-7 py-2 pr-1 text-left ${headClass}`} style={cellStyle('rank')}>
               {t('colRank')}
             </th>
-            <th className={`${LOCKED_CLASS} py-2 pr-2 text-left ${headClass}`} style={lockedCell('name')}>
+            <th className={`${locked ? `${LOCKED_CLASS} ` : ''}py-2 pr-2 text-left ${headClass}`} style={cellStyle('name')}>
               {t('colPlayer')}
             </th>
             <th
-              className={`${LOCKED_CLASS} w-[60px] whitespace-nowrap py-2 pr-1.5 text-right ${headClass}`}
-              style={lockedCell('value')}
+              className={`${locked ? `${LOCKED_CLASS} w-[60px]` : 'w-[52px]'} whitespace-nowrap py-2 pr-1.5 text-right ${headClass}`}
+              style={cellStyle('value')}
             >
               {valueHeader}
             </th>
@@ -326,7 +339,7 @@ export function LeagueStandingsTable({
               <tr data-testid={`liga-standings-group-${g.key}`}>
                 <th colSpan={columnCount} scope="colgroup" className={`pb-2 pt-4 text-left ${headClass}`}>
                   {/* The heading cell is as wide as the table, so the text is what stands still. */}
-                  <span className="sticky left-0 inline-block">{g.label}</span>
+                  {locked ? <span className="sticky left-0 inline-block">{g.label}</span> : g.label}
                 </th>
               </tr>
               {g.rows.map((row, i) => renderRow(row, { isLast: i === g.rows.length - 1 }))}
