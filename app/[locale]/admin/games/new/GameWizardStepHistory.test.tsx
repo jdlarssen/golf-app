@@ -4,6 +4,7 @@ import { Activity, type ComponentProps } from 'react';
 import type { CourseOption, PlayerOption } from './GameForm';
 import type { CreateGameResult } from './actions';
 import type { FormatForIntent } from '@/lib/formats/getFormatsForIntent';
+import { AddressMessage, AddressMessageScope } from '@/components/ui/AddressMessage';
 import { chooseCourse } from '@/tests/courseAndTimeDriver';
 
 // #1380: URL-en skrives av to ulike grunner, og det er nettopp skillet som må
@@ -592,6 +593,30 @@ describe('GameWizard — #1385 gjenopptatt utkast', () => {
     }
     rerender(page(3));
     expect(container.querySelector<HTMLInputElement>('input[name=roster_loaded_ids]')!.value).toBe(loaded);
+  });
+  it('a draft that could not be saved says only that, not the error from the address, on any step', async () => {
+    searchString = 'step=5';
+    render(
+      <AddressMessageScope>
+        {wizardElement({
+          mode: {
+            kind: 'edit-draft',
+            gameId: 'game-1',
+            saveDraftAction: async () => ({ error: 'db_game' }),
+            publishAction: async () => {},
+          },
+          initialValues: { name: 'Kveldsrunden', game_mode: 'stableford', course_id: 'course-1', tee_box_id: 'tee-1', players: [] },
+          initialIntent: 'kompis',
+          notice: <AddressMessage>Klarte ikke å lagre spillerne</AddressMessage>,
+        })}
+      </AddressMessageScope>,
+    );
+    expect(screen.getByText('Klarte ikke å lagre spillerne')).toBeInTheDocument();
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: /lagre som utkast/i })));
+    expect(screen.getByTestId('wizard-submit-error')).toBeInTheDocument();
+    expect(screen.queryByText('Klarte ikke å lagre spillerne')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^tilbake$/i }));
+    expect(screen.queryByText('Klarte ikke å lagre spillerne')).toBeNull();
   });
   // #2566 (guard, green before the fix): a draft resumed in the wizard shows
   // the stored team handicap (% of the sum) as % of the team average on «Klar?»,

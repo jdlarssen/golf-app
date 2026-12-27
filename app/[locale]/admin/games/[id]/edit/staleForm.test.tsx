@@ -1,6 +1,7 @@
-import { Activity, Fragment, useState, type ReactElement } from 'react';
+import { Activity, Fragment, useState, type ReactElement, type ReactNode } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AddressMessage, AddressMessageScope } from '@/components/ui/AddressMessage';
 import { findMount, readsByTable } from '@/tests/pageMount';
 import { StoredRound } from './StoredRound';
 import type { EditGamePlayerRow, EditGameRow } from '@/lib/games/editGameInitialValues';
@@ -39,7 +40,7 @@ const { state, Form, Wizard } = vi.hoisted(() => {
   };
 });
 
-vi.mock('next-intl/server', () => ({ getLocale: async () => 'no', getTranslations: async () => (key: string) => key }));
+vi.mock('next-intl/server', () => ({ getLocale: async () => 'no', getTranslations: async () => Object.assign((key: string) => key, { has: () => true }) }));
 vi.mock('@/lib/auth/userId', () => ({ getProxyVerifiedUserId: async () => 'org' }));
 vi.mock('@/lib/admin/auth', () => ({
   requireAdmin: async () => ({ userId: 'org' }),
@@ -230,5 +231,16 @@ describe.each([
     const before = await mounted(game, OLA_KARI, wizard);
     const after = await mounted(game, [...OLA_KARI].reverse(), wizard);
     expect(leaveAndReturn(before, after)).toBe('Kveldsrunden: kari ola');
+  });
+
+  // The forms report a refusal (EditOverview.test, GameWizardStepHistory.test); the page keeps its old message in here.
+  it.each(FORMS)('%s: the error from the address is one a refused save takes away', async (_what, game, wizard) => {
+    state.client = readsByTable((table) => (table === 'games' ? { ...GAME, ...game } : table === 'game_players' ? OLA_KARI : []));
+    state.resume = wizard ? { wizardData: { players: [] }, plan: { intent: 'solo', groupId: null }, playerRows: OLA_KARI } : null;
+    const page = await Page({ params: Promise.resolve({ id: 'g1' }), searchParams: Promise.resolve({ error: 'db_players' }) });
+    expect(page.type).toBe(AddressMessageScope);
+    const notice = wizard ? (await findMount<{ notice?: ReactNode }>(page, Wizard as never))!.props.notice : page;
+    render(await findMount(notice, AddressMessage));
+    expect(screen.getByTestId('edit-error-banner')).toBeInTheDocument();
   });
 });

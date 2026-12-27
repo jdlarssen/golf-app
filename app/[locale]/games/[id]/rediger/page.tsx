@@ -8,6 +8,7 @@ import { AppShell } from '@/components/ui/AppShell';
 import { TopBar } from '@/components/ui/TopBar';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Card } from '@/components/ui/Card';
+import { AddressMessage, AddressMessageScope } from '@/components/ui/AddressMessage';
 import { Banner } from '@/components/ui/Banner';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { GameForm, type GameFormView } from '@/app/[locale]/admin/games/new/GameForm';
@@ -64,13 +65,13 @@ type SearchParams = Promise<{
   status?: string | string[];
 }>;
 
-export default async function CreatorEditGamePage({
-  params,
-  searchParams,
-}: {
-  params: Params;
-  searchParams: SearchParams;
-}) {
+type PageProps = { params: Params; searchParams: SearchParams };
+
+export default async function CreatorEditGamePage(props: PageProps) {
+  return <AddressMessageScope>{await draw(props)}</AddressMessageScope>;
+}
+
+async function draw({ params, searchParams }: PageProps) {
   const { id } = await params;
   const sp = await searchParams;
   const t = await getTranslations('game.edit');
@@ -173,9 +174,11 @@ export default async function CreatorEditGamePage({
               notice={
                 <div className="mt-4 space-y-2">
                   {errorMessage && (
-                    <Banner tone="error" testId="edit-error-banner">
-                      {errorMessage}
-                    </Banner>
+                    <AddressMessage>
+                      <Banner tone="error" testId="edit-error-banner">
+                        {errorMessage}
+                      </Banner>
+                    </AddressMessage>
                   )}
                   <Banner tone="info">{t('draftBanner')}</Banner>
                 </div>
@@ -212,18 +215,20 @@ export default async function CreatorEditGamePage({
         {(errorMessage || saved) && (
           // The overview pulls its title 24 px up under the top bar
           // (EditOverview), so the banner keeps 16 px to it with mb-10.
-          <div className={`${view === 'overview' ? 'mb-10' : 'mb-4'} space-y-2`}>
-            {errorMessage && (
-              <Banner tone="error" testId="edit-error-banner">
-                {errorMessage}
-              </Banner>
-            )}
-            {saved && (
-              <Banner tone="success" testId="edit-saved-banner">
-                {tBanners('updated')}
-              </Banner>
-            )}
-          </div>
+          <AddressMessage>
+            <div className={`${view === 'overview' ? 'mb-10' : 'mb-4'} space-y-2`}>
+              {errorMessage && (
+                <Banner tone="error" testId="edit-error-banner">
+                  {errorMessage}
+                </Banner>
+              )}
+              {saved && (
+                <Banner tone="success" testId="edit-saved-banner">
+                  {tBanners('updated')}
+                </Banner>
+              )}
+            </div>
+          </AddressMessage>
         )}
         {view === 'overview' ? body : <Card>{body}</Card>}
       </AppShell>
@@ -237,9 +242,11 @@ export default async function CreatorEditGamePage({
 
       <div className="space-y-2">
         {errorMessage && (
-          <Banner tone="error" testId="edit-error-banner">
-            {errorMessage}
-          </Banner>
+          <AddressMessage>
+            <Banner tone="error" testId="edit-error-banner">
+              {errorMessage}
+            </Banner>
+          </AddressMessage>
         )}
         <Banner tone="info">{t('draftBanner')}</Banner>
       </div>
