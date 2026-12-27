@@ -193,12 +193,15 @@ export function telefon(serial = 'emulator-5554', navn = '', { stopWhenGone = fa
       shell(`input text '${text}'`);
       await wait(500);
     },
-    /** Scrolls down until the whole target stands above the phone's own buttons (48 dp). */
-    rull: async (target, times = 8) => {
+    /**
+     * Scrolls down until the whole target stands above the phone's own buttons (48 dp). With the keyboard up
+     * the swipe must start above it (`from` 0.5): a swipe on the keyboard does not move the page.
+     */
+    rull: async (target, times = 8, from = 0.7) => {
       for (let i = 0; i <= times; i++) {
         const node = nodes().find(hit(target));
         if (node && node.y2 <= size.h - size.bar) return true;
-        shell(`input swipe ${size.w / 2} ${size.h * 0.7} ${size.w / 2} ${size.h * 0.4} 400`);
+        shell(`input swipe ${size.w / 2} ${size.h * from} ${size.w / 2} ${size.h * (from - 0.3)} 400`);
         await wait(900);
       }
       return false;
