@@ -103,7 +103,10 @@ function previousRound(view: KnockoutView, rows: readonly ReadBall[]) {
     .sort((a, b) => a.game_id.localeCompare(b.game_id));
 }
 
-/** What the organiser chose for the whole knockout. Every ball has the same. */
+/**
+ * What the organiser chose for the whole knockout. The share is the same in every
+ * ball; the reminder can be changed in one, and round 2 follows ball A.
+ */
 function choicesFromRound1([ball]: readonly ReadBall[]) {
   return { allowancePct: ball.hcp_allowance_pct, eveningReminder: ball.evening_reminder };
 }
