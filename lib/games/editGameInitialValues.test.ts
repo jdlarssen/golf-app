@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { buildKnockoutBallConfig, buildMiniCupConfig } from './miniCup';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
 import {
   EDIT_FORM_COLUMNS,
@@ -219,6 +220,13 @@ describe('buildEditInitialValues — «Gjenta hver uke»', () => {
     const values = buildEditInitialValues(row(stableford, overrides), []);
     expect(values.repeat_weekly).toBe(repeat);
     expect(values.repeat_weekly_linked).toBe(linked);
+  });
+
+  it('a ball in a knockout is linked, a minicup for four is not (#3199)', () => {
+    const linked = (config: GameModeConfig) =>
+      buildEditInitialValues(row(config, {}), []).repeat_weekly_linked;
+    expect(linked(buildKnockoutBallConfig({ bracket: { size: 16, round: 2, ball: 3 } }))).toBe(true);
+    expect(linked(buildMiniCupConfig())).toBe(false);
   });
 });
 

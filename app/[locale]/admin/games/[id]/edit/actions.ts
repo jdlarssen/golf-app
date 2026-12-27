@@ -20,7 +20,7 @@ import {
   parsePrizesFromFormData,
 } from '@/lib/games/gamePayload';
 import { editedModeConfig } from '@/lib/games/modeConfigEdit';
-import { readMiniCupConfig } from '@/lib/games/miniCup';
+import { isKnockoutBall, readMiniCupConfig } from '@/lib/games/miniCup';
 import { isValidActiveGameMode } from '@/lib/formats/validateGameMode';
 import {
   formOwnsFlight,
@@ -198,6 +198,7 @@ async function updateGameInternal(
     sourceGameId: existing.source_game_id,
     groupId: savedGroupId,
     teeOffNow: formData.get('tee_off_now') === '1',
+    isKnockoutBall: isKnockoutBall(existing.mode_config),
   });
   // #2451: start times per flight only for a standalone round, judged from
   // the stored links like repeatAllowed: a cup match, a league round and a

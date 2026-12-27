@@ -1,5 +1,6 @@
 import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { isKnockoutBall } from '@/lib/games/miniCup';
 import { findGuestIds } from '@/lib/games/createGuestPlayer';
 import { notifyRosterInvites } from '@/lib/games/notifyRosterInvites';
 import { expireGameCache } from '@/lib/games/expireGameCache';
@@ -87,6 +88,7 @@ export async function spawnWeeklyRepeat(
       sourceGameId: source.source_game_id,
       groupId: source.group_id,
       teeOffNow: false,
+      isKnockoutBall: isKnockoutBall(source.mode_config),
     })
   ) {
     return { spawned: false, reason: 'not_standalone' };

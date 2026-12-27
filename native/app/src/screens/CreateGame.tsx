@@ -828,6 +828,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       sourceGameId: null,
       groupId: null,
       teeOffNow,
+      isKnockoutBall: false,
     });
   const repeatWeekly = repeatWeeklyAllowed && repeatWeeklyChoice;
   // #2450: rundene fra «Nytt spill» er alltid frittstående (cuper og ligaer

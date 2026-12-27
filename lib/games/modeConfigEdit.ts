@@ -1,3 +1,4 @@
+import { isKnockoutBall } from '@/lib/games/miniCup';
 import type { GameModeConfig } from '@/lib/scoring/modes/types';
 import { supportsNetToParRanking, supportsRulebookCountback } from '@/lib/scoring/tiebreaker';
 
@@ -140,6 +141,9 @@ export function stampNewGameModeConfig(config: GameModeConfig): GameModeConfig {
  * (`carryPreservedModeConfigKeys`), and an edit never adds the flag to a game
  * created without it. Only a draft can switch format (the edit action's
  * mode-lock).
+ *
+ * A ball in a knockout for eight or sixteen (#3199) keeps its setup as it is
+ * stored: the form would build the matches of a knockout for four.
  */
 export function editedModeConfig(existing: unknown, next: GameModeConfig): GameModeConfig {
   const previousKind =
@@ -149,6 +153,7 @@ export function editedModeConfig(existing: unknown, next: GameModeConfig): GameM
   if (previousKind !== undefined && previousKind !== next.kind) {
     return stampNewGameModeConfig(next);
   }
+  if (isKnockoutBall(existing)) return existing as GameModeConfig;
   return carryPreservedModeConfigKeys(existing, next);
 }
 
