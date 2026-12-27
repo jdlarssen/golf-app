@@ -27,6 +27,7 @@ export function ResultHero({
   hero,
   kicker,
   subtitle,
+  subtitleIsYours = false,
   variant,
   hasQuote,
   note,
@@ -34,6 +35,8 @@ export function ResultHero({
   hero: ResultHeroModel;
   kicker: string;
   subtitle: string;
+  /** Halvfet og i full farge: linja sier hvordan det gikk med deg. */
+  subtitleIsYours?: boolean;
   variant: ResultHeroVariant;
   hasQuote: boolean;
   /** «Sluttresultatet er fra telefonen» når innhentingen feilet. */
@@ -82,7 +85,11 @@ export function ResultHero({
             {hero.members}
           </Text>
         ) : null}
-        <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.subtitle, { color: soft }]}>
+        <Text
+          maxFontSizeMultiplier={RESULT_TEXT_CAP}
+          style={[styles.subtitle, { color: soft }, subtitleIsYours && [styles.yours, { color: ink }]]}
+          testID="result-hero-subtitle"
+        >
           {subtitle}
         </Text>
         {note ? (
@@ -113,4 +120,5 @@ const styles = StyleSheet.create({
   goldItalic: { color: ACCENT_ON_STRONG, fontFamily: 'FrauncesItalic500O36' },
   members: { ...interLine(14, 17), fontFamily: FONTS.sansMedium, marginTop: 4 },
   subtitle: { ...interLine(13, 16), fontFamily: FONTS.sans, marginTop: 4 },
+  yours: { fontFamily: FONTS.sansSemiBold },
 });
