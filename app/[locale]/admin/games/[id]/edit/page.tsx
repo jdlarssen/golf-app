@@ -233,7 +233,7 @@ async function draw({ params, searchParams }: PageProps) {
   // overview draws its own title, so the ribbon and h1 are only there for an
   // open part.
   if (game.status === 'scheduled') {
-    const view: GameFormView = await editViewOf(id, first(sp.del));
+    const view: GameFormView = await editViewOf(id, first(sp.del), game.mode_config);
     const tOverview = await getTranslations('wizard.form.overview');
     const tBanners = await getTranslations('admin.game.banners');
     const saved = first(sp.status) === 'updated';
