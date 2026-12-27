@@ -54,6 +54,9 @@ import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { centeredLineTop, FONTS, fraunces, interLine, TAP, useTheme } from '../theme';
 
+/** Det skjermen viser. «Kunne ikke leses» (`undefined`) finnes bare i svaret fra hentingen. */
+type ShownExtras = { [K in keyof BagTagExtras]: Exclude<BagTagExtras[K], undefined> };
+
 export function Profile({ navigation, route }: ScreenProps<'Profile'>) {
   const { userId, email } = useSession();
   const { ui, colors } = useTheme();
@@ -61,9 +64,9 @@ export function Profile({ navigation, route }: ScreenProps<'Profile'>) {
 
   const [profile, setProfile] = useState<OwnProfile | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  // Klubben og sesongen (#2256). `undefined` mens de lastes; hver del kan
-  // være `null` for seg når oppslaget feilet (`data/bagTag.ts`).
-  const [extras, setExtras] = useState<BagTagExtras | undefined>(undefined);
+  // Klubben, sesongen og kurven (#2256). `undefined` mens de lastes; hver del er
+  // `null` for seg når den ikke finnes, eller aldri har kunnet leses.
+  const [extras, setExtras] = useState<ShownExtras | undefined>(undefined);
 
   // Kvitteringen `EditProfile` kommer tilbake med. Banneret er RENT avledet av
   // ruteparameteren — ingen egen state, ingen setState i en effekt — og
@@ -93,8 +96,14 @@ export function Profile({ navigation, route }: ScreenProps<'Profile'>) {
         if (latest.isCurrent(token)) setLoadFailed(true);
       });
     void fetchBagTagExtras(userId, new Date()).then((next) => {
-      // `season` er `null` bare når den ikke kunne leses.
-      if (latest.isCurrent(token)) setExtras((was) => (was && next.season === null ? was : next));
+      if (!latest.isCurrent(token)) return;
+      // Hver del for seg: det som ikke kunne leses, står som det sto. `season` er `null` bare da.
+      setExtras((was) => ({
+        year: was && next.season === null ? was.year : next.year,
+        season: next.season ?? was?.season ?? null,
+        club: next.club === undefined ? (was?.club ?? null) : next.club,
+        trend: next.trend === undefined ? (was?.trend ?? null) : next.trend,
+      }));
     });
     void fetchFriendCode().then((code) => {
       if (latest.isCurrent(token)) setFriendCode((was) => code ?? was ?? null);
