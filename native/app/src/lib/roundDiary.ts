@@ -16,6 +16,8 @@
 import { finishedResultBadge } from '../../../../lib/games/finishedResultBadge';
 import { MODE_LABELS, isMatchplayFamily } from '../../../../lib/scoring/modes/types';
 import type { ResultSummary } from '../../../../lib/scoring/resultSummary';
+import type { KnockoutBracket } from '../../../../lib/knockout/setup';
+import { MINI_CUP_TEXT } from './miniCupCopy';
 import { HISTORY_TEXT, placementSpoken, pointsShort } from './historyCopy';
 import { HOME_TEXT, bruttoText, finishedResultText, pointsText } from './homeCopy';
 import { formatWeekdayDayMonth } from './homeDates';
@@ -87,8 +89,10 @@ export function medalForRank(rank: number): DiaryMedal | null {
  */
 export function diaryResult(
   summary: ResultSummary | null,
-  opts: { leagueFlight?: boolean } = {},
+  opts: { leagueFlight?: boolean; bracket?: KnockoutBracket | null } = {},
 ): DiaryResult | null {
+  // #3199: plassen kommer i runde 2.
+  if (opts.bracket?.round === 1) return { kind: 'text', text: MINI_CUP_TEXT.roundOneOfTwo };
   if (summary == null) return null;
   // #2712 (eieren 31.10): en ligaflight har ingen plass, bare «Godkjent».
   const badge = finishedResultBadge(summary, { leagueFlight: opts.leagueFlight ?? false });
@@ -145,7 +149,7 @@ export function diarySubline(round: HistoryRound, points: number | null | undefi
  */
 export function diaryRowLabel(round: HistoryRound, points: number | null | undefined): string {
   const date = roundDate(round);
-  const result = diaryResult(round.resultSummary, { leagueFlight: round.leagueFlight });
+  const result = diaryResult(round.resultSummary, round);
   return [
     date ? formatWeekdayDayMonth(date) : null,
     round.name,

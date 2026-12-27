@@ -22,6 +22,8 @@
 import { computeRoundScore, strokesBelongToMatches } from '../../../../lib/games/roundScore';
 import type { TeeBoxRatings } from '../../../../lib/games/teeRating';
 import type { HoleRange } from '../../../../lib/scoring/holeSegment';
+import { knockoutBallOf } from '../../../../lib/games/miniCup';
+import type { KnockoutBracket } from '../../../../lib/knockout/setup';
 import type { ResultSummary } from '../../../../lib/scoring/resultSummary';
 import {
   cardModeOf,
@@ -109,6 +111,8 @@ export interface HistoryRound {
   courseName: string | null;
   courseId: string | null;
   gameMode: GameMode;
+  /** #3199: ballen i et sluttspill for åtte eller seksten. */
+  bracket?: KnockoutBracket | null;
   holeRange: HoleRange;
   /** Tidsstempelet runden dateres av (planlagt utslag, ellers avslutning). */
   date: string | null;
@@ -189,6 +193,7 @@ export function buildHistoryRounds(
         courseName: game.courseName,
         courseId: game.courseId,
         gameMode: game.gameMode,
+        bracket: knockoutBallOf(game.modeConfig),
         holeRange: game.holeRange,
         date: roundIso(game),
         year: date?.getFullYear() ?? null,

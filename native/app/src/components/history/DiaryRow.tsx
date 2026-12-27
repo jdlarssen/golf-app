@@ -5,8 +5,9 @@
 //
 // Skjermleseren leser hele raden som én setning (`diaryRowLabel`), så dato,
 // tall og medaljong er skjult hver for seg.
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Tap } from '../Tap';
+import { ballTitle } from '../../lib/ballTitle';
 import { diaryResult, diaryRowLabel, diarySubline } from '../../lib/roundDiary';
 import { formatDiaryDay } from '../../lib/homeDates';
 import type { HistoryRound } from '../../lib/roundHistory';
@@ -30,9 +31,11 @@ export function DiaryRow({
   onPress: () => void;
 }) {
   const { colors } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const { bracket } = round;
   const date = round.date ? new Date(round.date) : null;
   const day = date ? formatDiaryDay(date) : null;
-  const result = diaryResult(round.resultSummary, { leagueFlight: round.leagueFlight });
+  const result = diaryResult(round.resultSummary, round);
 
   return (
     <Tap
@@ -54,8 +57,8 @@ export function DiaryRow({
         ) : null}
       </View>
       <View style={styles.middle}>
-        <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
-          {round.name}
+        <Text style={[styles.name, { color: colors.text }]} numberOfLines={bracket ? undefined : 1}>
+          {bracket ? ballTitle(round.name, bracket, width - BESIDE_NAME, fontScale) : round.name}
         </Text>
         <Text
           style={[styles.subline, { color: colors.muted }]}
@@ -69,6 +72,9 @@ export function DiaryRow({
     </Tap>
   );
 }
+
+/** Alt på raden utenom navnet: skjermens kanter, radens luft, datoen, mellomrommene og «Runde 1 av 2». */
+const BESIDE_NAME = 32 + 28 + 40 + 24 + 85;
 
 const styles = StyleSheet.create({
   row: {

@@ -100,3 +100,17 @@ it('ligaflight alene: «Godkjent» og poengene, uten plass', async () => {
   expect(screen.getByTestId('home-last-round-medal', HIDDEN)).not.toHaveTextContent('1');
 });
 
+it('#3199: runde 1 av et sluttspill har «Runde 1 av 2» og ingen pokal', async () => {
+  const card = homeCard({
+    gameId: 'ball',
+    name: 'Helgecupen, runde 1, ball A',
+    status: 'finished',
+    gameMode: 'mini_cup',
+    bracket: { size: 8, round: 1, ball: 1 },
+  });
+  const score = { gameId: 'ball', brutto: 84, netto: 72, teamBall: false };
+  await render(<LastRoundCard card={card} score={score} points={null} onPress={jest.fn()} />);
+  expect(screen.getByTestId('home-last-round-line-ball')).toHaveTextContent('Runde 1 av 2 · 84 brutto');
+  expect(screen.getByText('Helgecupen, runde 1, ball\u00A0A')).toBeTruthy();
+  expect(screen.queryByTestId('home-last-round-medal', HIDDEN)).toBeNull();
+});

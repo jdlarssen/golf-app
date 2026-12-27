@@ -1,6 +1,8 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import { FinishedGameCard } from './FinishedGameCard';
+import { buildKnockoutBallConfig } from '@/lib/games/miniCup';
+import { stampNewGameModeConfig } from '@/lib/games/modeConfigEdit';
 import type { FinishedGame } from '@/lib/games/getFinishedGamesForUser';
 import type { ResultSummary } from '@/lib/scoring/resultSummary';
 
@@ -52,6 +54,23 @@ describe('FinishedGameCard', () => {
     const muted = container.querySelector('span.text-muted.font-medium');
     expect(muted?.textContent).toContain('2. plass av 4');
     expect(container.querySelector('.text-accent-text')).toBeNull();
+  });
+
+  it('en ball i runde 1 av et sluttspill → «Runde 1 av 2», ingen pokal, og ballen står for seg i navnet (#3199)', () => {
+    const { container, getByText } = render(
+      <FinishedGameCard
+        game={{
+          ...makeGame(null),
+          name: 'Helgecupen, runde 1, ball A',
+          game_mode: 'mini_cup',
+          mode_config: stampNewGameModeConfig(buildKnockoutBallConfig({ bracket: { size: 8, round: 1, ball: 1 } })),
+        }}
+      />,
+    );
+    expect(getByText('Runde 1 av 2')).toBeTruthy();
+    expect(getByText('Helgecupen').className).toContain('truncate');
+    expect(getByText(', runde 1, ball A').className).toContain('shrink-0');
+    expect(container.querySelector('[data-testid="finished-card-trophy"]')).toBeNull();
   });
 
   it('manglende summary → den tegnede pokalen, ingen emoji', () => {

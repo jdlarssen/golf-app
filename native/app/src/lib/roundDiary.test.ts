@@ -212,3 +212,17 @@ describe('diaryResult — ligaflight (#2712, #2850)', () => {
   });
 });
 
+// #3199: plassen i et sluttspill for åtte eller seksten kommer i runde 2.
+it('en ball i et sluttspill: «Runde 1 av 2», og så plassen blant alle', () => {
+  const ball = (nr: 1 | 2, rank: number | null) =>
+    round({
+      gameId: 'ball',
+      name: 'Helgecupen',
+      gameMode: 'mini_cup',
+      bracket: { size: 8, round: nr, ball: 1 },
+      resultSummary: rank === null ? null : { kind: 'placement', rank, fieldSize: 8, isTeam: false },
+    });
+  expect(diaryResult(null, ball(1, null))).toEqual({ kind: 'text', text: 'Runde 1 av 2' });
+  expect(diaryRowLabel(ball(1, null), null)).toContain('Runde 1 av 2');
+  expect(diaryResult(ball(2, 1).resultSummary, ball(2, 1))).toMatchObject({ rank: 1, fieldSize: 8, medal: 'gold' });
+});

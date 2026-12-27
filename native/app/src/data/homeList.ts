@@ -15,6 +15,8 @@
 // #2254 (startboden) leser mer fra samme rad: formatet og segmentet (heltekortet
 // og billetten), avslutningstiden (hvilken runde som er «forrige»), plassen fra
 // `result_summary` og flighten. Brutto for forrige runde hentes i samme bølge.
+import { knockoutBallOf } from '../../../../lib/games/miniCup';
+import type { KnockoutBracket } from '../../../../lib/knockout/setup';
 import {
   resolveActiveCardState,
   type ActiveCardState,
@@ -85,6 +87,8 @@ export interface HomeCard {
   flightNumber: number | null;
   /** #2712: ligarunden spillet er en flight i, eller null. */
   leagueRoundId: string | null;
+  /** #3199: ballen i et sluttspill for åtte eller seksten. Valgfri: en eldre cache mangler den. */
+  bracket?: KnockoutBracket | null;
   /** #2752: cupen spillet hører til, eller null. Delte cup-dager pares på den. */
   tournamentId?: string | null;
   /** #2752: cupens navn, som står på kortet for en delt cup-dag. */
@@ -131,6 +135,7 @@ interface HomeRow {
     name: string;
     status: string;
     game_mode: string;
+    mode_config?: unknown;
     hole_from: number;
     hole_to: number;
     created_at: string;
@@ -148,7 +153,7 @@ interface HomeRow {
 }
 
 const HOME_SELECT =
-  'game_id, submitted_at, withdrawn_at, approved_at, result_summary, flight_number, games!inner(id, name, status, game_mode, hole_from, hole_to, created_at, ended_at, started_at, scheduled_tee_off_at, timezone, require_peer_approval, league_round_id, tournament_id, courses(name), tournament:tournaments(status, name))';
+  'game_id, submitted_at, withdrawn_at, approved_at, result_summary, flight_number, games!inner(id, name, status, game_mode, mode_config, hole_from, hole_to, created_at, ended_at, started_at, scheduled_tee_off_at, timezone, require_peer_approval, league_round_id, tournament_id, courses(name), tournament:tournaments(status, name))';
 
 /**
  * Statusene en spiller har noe å gjøre med. `draft` er admin-eid og usynlig.
@@ -200,6 +205,7 @@ export async function fetchHomeCards(userId: string): Promise<HomeList> {
       resultSummary: row.result_summary ?? null,
       flightNumber: row.flight_number,
       leagueRoundId: row.games.league_round_id ?? null,
+      bracket: knockoutBallOf(row.games.mode_config),
       tournamentId: row.games.tournament_id ?? null,
       cupName: row.games.tournament?.name ?? null,
       withdrawn: row.withdrawn_at != null,

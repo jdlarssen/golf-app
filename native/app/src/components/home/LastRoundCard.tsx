@@ -12,10 +12,12 @@
 // Hjem v2 (#2385): medaljongen er designets hevede sølvskive (`MedalDisc`), og
 // i formatene der tavla viser poeng står poengene dine i stedet for brutto,
 // som «34 poeng» i designet. Poengene regnes på telefonen (`lastRoundPoints`).
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Tap } from '../Tap';
 import { finishedResultBadge } from '../../../../../lib/games/finishedResultBadge';
 import type { HomeCard, LastRoundScore } from '../../data/homeList';
+import { ballTitle } from '../../lib/ballTitle';
+import { MINI_CUP_TEXT } from '../../lib/miniCupCopy';
 import { HOME_TEXT, bruttoText, finishedResultText, pointsText } from '../../lib/homeCopy';
 import { FONTS, fraunces, TAP, useTheme } from '../../theme';
 import { ChevronIcon, MedalDisc, PokalIcon } from '../icons/Icons';
@@ -41,6 +43,10 @@ export function LastRoundCard({
   onPress: () => void;
 }) {
   const { colors, scheme } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const { bracket } = card;
+  // #3199: runde 1 av et sluttspill gir ingen plass, og da er det ingen pokal å vise.
+  const roundOne = bracket?.round === 1;
   const badge = card.resultSummary
     ? finishedResultBadge(card.resultSummary, { leagueFlight: card.leagueRoundId != null })
     : null;
@@ -50,7 +56,7 @@ export function LastRoundCard({
   const own = score && score.gameId === card.gameId ? score : null;
 
   const parts = [
-    badge ? finishedResultText(badge) : null,
+    badge ? finishedResultText(badge) : roundOne ? MINI_CUP_TEXT.roundOneOfTwo : null,
     own?.teamBall ? HOME_TEXT.teamRound : null,
     points !== null
       ? pointsText(points)
@@ -69,36 +75,38 @@ export function LastRoundCard({
       style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
       testID={`home-last-round-${card.gameId}`}
     >
-      <View
-        style={[styles.medal, win ? { backgroundColor: colors.accent } : null]}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        testID={win ? 'home-last-round-gold' : 'home-last-round-medal'}
-      >
-        {win ? null : (
-          <MedalDisc
-            // Lysest i midten, så skiva ser hevet ut: designets hvitt mot
-            // #E5E0D3 (flaten og kanten). Designet har ingen mørk drakt; der er
-            // kanten lysere enn flaten, så rekkefølgen snus.
-            highlight={scheme === 'dark' ? colors.border : colors.surface}
-            edge={scheme === 'dark' ? colors.surface : colors.border}
-            ring={colors.scoreUnsetFg}
-            size={MEDAL}
-          />
-        )}
-        {rank !== null ? (
-          <Text
-            style={[styles.medalText, { color: win ? colors.onAccent : colors.text }]}
-          >
-            {rank}
-          </Text>
-        ) : (
-          <PokalIcon color={colors.muted} size={20} />
-        )}
-      </View>
+      {roundOne ? null : (
+        <View
+          style={[styles.medal, win ? { backgroundColor: colors.accent } : null]}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          testID={win ? 'home-last-round-gold' : 'home-last-round-medal'}
+        >
+          {win ? null : (
+            <MedalDisc
+              // Lysest i midten, så skiva ser hevet ut: designets hvitt mot
+              // #E5E0D3 (flaten og kanten). Designet har ingen mørk drakt; der er
+              // kanten lysere enn flaten, så rekkefølgen snus.
+              highlight={scheme === 'dark' ? colors.border : colors.surface}
+              edge={scheme === 'dark' ? colors.surface : colors.border}
+              ring={colors.scoreUnsetFg}
+              size={MEDAL}
+            />
+          )}
+          {rank !== null ? (
+            <Text
+              style={[styles.medalText, { color: win ? colors.onAccent : colors.text }]}
+            >
+              {rank}
+            </Text>
+          ) : (
+            <PokalIcon color={colors.muted} size={20} />
+          )}
+        </View>
+      )}
       <View style={styles.text}>
-        <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
-          {card.name}
+        <Text style={[styles.name, { color: colors.text }]} numberOfLines={bracket ? undefined : 2}>
+          {bracket ? ballTitle(card.name, bracket, width - BESIDE_NAME, fontScale) : card.name}
         </Text>
         {line ? (
           <Text
@@ -115,6 +123,8 @@ export function LastRoundCard({
 }
 
 const MEDAL = 36;
+/** Alt på raden utenom navnet: skjermens kanter, kortets luft, medaljongen, pila og mellomrommene. */
+const BESIDE_NAME = 32 + 28 + MEDAL + 12 + 12 + 16;
 
 const styles = StyleSheet.create({
   row: {

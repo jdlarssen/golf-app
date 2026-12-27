@@ -9,6 +9,7 @@ import { Card } from '@/components/ui/Card';
 import { formatShortDayMonthLocale, formatNumber } from '@/lib/i18n/format';
 import { formatDisplayLabelKey } from '@/lib/games/formatLabel';
 import { finishedResultBadge } from '@/lib/games/finishedResultBadge';
+import { knockoutBallOf } from '@/lib/games/miniCup';
 import { computeRoundScore, strokesBelongToMatches } from '@/lib/games/roundScore';
 import { GameHistoryRow } from '@/components/stats/GameHistoryRow';
 import {
@@ -128,6 +129,7 @@ export default async function HistorikkPage() {
   const tModes = await getTranslations('modes');
   const tFinished = await getTranslations('finishedCard');
   const tHome = await getTranslations('home');
+  const tCup = await getTranslations('miniCup');
   const userId = await getProxyVerifiedUserId();
   if (!userId) redirect({ href: '/login', locale });
 
@@ -536,7 +538,9 @@ export default async function HistorikkPage() {
                 badge.key as Parameters<typeof tFinished>[0],
                 badge.values as Parameters<typeof tFinished>[1],
               )
-            : null;
+            : knockoutBallOf(game.mode_config)?.round === 1
+              ? tCup('roundOneOfTwo')
+              : null;
           const dateObj = effectiveDate(game);
           return (
             <GameHistoryRow
