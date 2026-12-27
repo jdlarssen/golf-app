@@ -6,6 +6,8 @@ import {
   REGISTRATION_CAP_MIN,
   registrationPlayerCap,
 } from './fitsPlayerCount';
+import { capInBounds, capStep } from './seatsAndDeadlineRules';
+import { startPlayerCountRange } from '@/lib/games/startPlayerCount';
 
 /**
  * #2482: the cap self-registration enforces is the lower of the format's cap
@@ -60,6 +62,26 @@ describe('organizerCapBounds — the − and + on «Antall plasser»', () => {
     const formatCap = registrationPlayerCap('wolf', null)!;
     expect(organizerCapBounds('wolf', null)).toEqual({ min: 2, max: formatCap });
   });
+
+  // #3199: fewer seats than the round starts with would fill it before it can start.
+  it('mini_cup: the lowest cap is the four it starts with, and «no limit» stays', () => {
+    const bounds = organizerCapBounds('mini_cup', { team_size: 1 })!;
+    expect(bounds).toEqual(startPlayerCountRange('mini_cup'));
+    expect(bounds.min).toBe(4);
+    expect(capStep(null, 1, bounds)).toBe(4);
+    expect(capStep(4, -1, bounds)).toBeNull();
+    expect(capInBounds(3, bounds)).toBe(4);
+    expect(capInBounds(null, bounds)).toBeNull();
+  });
+
+  // A round of these can have a cap of 2 saved. A higher bound would move that
+  // number when the organiser saves something else.
+  it.each(['wolf', 'nines', 'round_robin', 'acey_deucey'] as const)(
+    '%s: a saved cap of 2 is left as it is',
+    (mode) => {
+      expect(capInBounds(2, organizerCapBounds(mode, null))).toBe(2);
+    },
+  );
 
   it('matchplay has no organiser cap', () => {
     expect(organizerCapBounds('singles_matchplay', { team_size: 1 })).toBeNull();
