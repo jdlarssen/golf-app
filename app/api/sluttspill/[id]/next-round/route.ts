@@ -7,7 +7,7 @@ import { setUpRound2 } from '@/lib/knockout/setUpRound2';
 // Sets up round 2 of a knockout (#3199).
 //
 //   POST  RoundPlan, with the balls the screen showed
-//         200 { ok } · 400 invalid_request · 401 unauthorized · 500 save_failed
+//         200 { guestOnlyBalls } · 400 invalid_request · 401 unauthorized · 500 save_failed
 //         a refusal from `setUpRound2`: { error, userIds?, balls? }, see `knockoutRoute.ts`
 //
 // The same POST once more is safe, and another plan for a round that is there is refused. The invitations go out before the answer.
@@ -26,6 +26,6 @@ export function POST(request: NextRequest, ctx: { params: Promise<{ id: string }
       knockoutId: id,
       plan,
     });
-    return result.ok ? NextResponse.json({ ok: true }) : refused(result);
+    return result.ok ? NextResponse.json({ guestOnlyBalls: result.guestOnlyBalls }) : refused(result);
   });
 }

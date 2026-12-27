@@ -7,7 +7,7 @@ import type { TextGuardError } from '@/lib/moderation/textGuardError';
 import { announceBalls, linkRound } from './linkRound';
 import { readKnockoutWithRows, type ReadBall } from './readKnockout';
 import { ROUND_EXISTS, ROUND_REFUSED, wordFor } from './refusals';
-import { playersWhoCannotGoOn, roundRefusal, type RoundRefusal } from './roundAccess';
+import { guestOnlyBalls, playersWhoCannotGoOn, roundRefusal, type RoundRefusal } from './roundAccess';
 import type { RoundPlan } from './roundPlan';
 import { findRound } from './sameRound';
 import { organiserRefusal, type KnockoutView } from './view';
@@ -17,7 +17,8 @@ import { organiserRefusal, type KnockoutView } from './view';
 // player from round 1 cannot go on.
 
 export type SetUpRound2Result =
-  | { ok: true }
+  /** `guestOnlyBalls`: nobody can enter a score there, so the organiser decides the matches. */
+  | { ok: true; guestOnlyBalls: number[] }
   | ({ ok: false } & (
       | RoundRefusal
       | { reason: 'not_found' | 'not_organiser' | 'ball_deleted' | 'round_exists' | 'write_failed' | TextGuardError }
@@ -56,7 +57,7 @@ export async function setUpRound2(args: {
   const fromRound1 = new Set(playersInRound1(view));
   const newPlayers = plan.balls.flat().filter((id) => !fromRound1.has(id));
   const guestIds = await findGuestIds(plan.balls.flat());
-  const roundIsRefused = await roundRefusal({ actorId, isAdmin, caller, plan, newPlayers, guestIds });
+  const roundIsRefused = await roundRefusal({ round: 2, actorId, isAdmin, caller, plan, newPlayers, guestIds });
   if (roundIsRefused) return { ok: false, ...roundIsRefused };
 
   const linked = await linkRound({
@@ -78,7 +79,7 @@ export async function setUpRound2(args: {
   });
   if (linked.ok) {
     await announceBalls(linked.gameIds, actorId);
-    return { ok: true };
+    return { ok: true, guestOnlyBalls: guestOnlyBalls(plan, guestIds) };
   }
   // Another call set it up first.
   if (linked.refusal === ROUND_EXISTS) {
@@ -115,7 +116,7 @@ async function sameRoundBefore(
   const found = await findRound({ knockoutId: view.id, round: 2, plan, allowancePct });
   if (!found?.isSame) return { ok: false, reason: 'round_exists' };
   await announceBalls(found.gameIds, actorId);
-  return { ok: true };
+  return { ok: true, guestOnlyBalls: guestOnlyBalls(plan, await findGuestIds(plan.balls.flat())) };
 }
 
 /** Every seat is either the player the results give, or somebody else for one who cannot go on. */

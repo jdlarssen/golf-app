@@ -43,7 +43,7 @@ beforeEach(() => {
 describe('round 2', () => {
   it('those who won go together, and the order in round 1 is locked with it', async () => {
     seedKnockout(db, { balls: round1() });
-    expect(await setUp()).toEqual({ ok: true });
+    expect(await setUp()).toEqual({ ok: true, guestOnlyBalls: [] });
 
     const games = newGames();
     expect(games.map((g) => [g.name, g.scheduled_tee_off_at, g.status])).toEqual([
@@ -71,22 +71,32 @@ describe('round 2', () => {
     expect(notify).toHaveBeenCalledTimes(2);
   });
 
+  it('a ball with only guests is set up, since the results put them there, and the answer says which', async () => {
+    seedKnockout(db, { balls: round1() });
+    for (const user of db.rows('users')) user.is_guest = BALLS[1].includes(user.id as string);
+    expect(await setUp()).toEqual({ ok: true, guestOnlyBalls: [2] });
+    expect(newGames()).toHaveLength(2);
+    // The second try, after an answer that never came, says the same.
+    expect(await setUp()).toEqual({ ok: true, guestOnlyBalls: [2] });
+    expect(newGames()).toHaveLength(2);
+  });
+
   it('only the top four: one ball', async () => {
     seedKnockout(db, { round2For: 'top_four', balls: round1() });
-    expect(await setUp({ plan: plan(BALLS.slice(0, 1)) })).toEqual({ ok: true });
+    expect(await setUp({ plan: plan(BALLS.slice(0, 1)) })).toEqual({ ok: true, guestOnlyBalls: [] });
     expect(newGames()).toHaveLength(1);
   });
 
   it('sixteen: four balls, and those with the same place go together', async () => {
     seedKnockout(db, { size: 16, balls: playersOf(16).map((players, i) => ({ round: 1, ball: i + 1, players })) });
     const balls = [1, 3, 2, 4].map((n) => ['a', 'b', 'c', 'd'].map((ball) => `${ball}${n}`)) as RoundPlan['balls'];
-    expect(await setUp({ plan: plan(balls) })).toEqual({ ok: true });
+    expect(await setUp({ plan: plan(balls) })).toEqual({ ok: true, guestOnlyBalls: [] });
     expect(newGames()).toHaveLength(4);
   });
 
   it('an admin sets it up: the balls belong to the one who made the knockout', async () => {
     seedKnockout(db, { balls: round1() });
-    expect(await setUp({ actorId: 'admin', isAdmin: true })).toEqual({ ok: true });
+    expect(await setUp({ actorId: 'admin', isAdmin: true })).toEqual({ ok: true, guestOnlyBalls: [] });
     expect(newGames().map((g) => g.created_by)).toEqual(['a1', 'a1']);
   });
 
@@ -94,7 +104,7 @@ describe('round 2', () => {
     seedKnockout(db, { balls: round1() });
     await setUp();
     notify.mockClear();
-    expect(await setUp()).toEqual({ ok: true });
+    expect(await setUp()).toEqual({ ok: true, guestOnlyBalls: [] });
     expect(newGames()).toHaveLength(2);
     expect(notify).toHaveBeenCalledTimes(2);
   });
@@ -109,14 +119,14 @@ describe('round 2', () => {
     db.beforeNext('rpc link_knockout_round', () => {
       seedKnockoutRound2();
     });
-    expect(await setUp()).toEqual({ ok: true });
+    expect(await setUp()).toEqual({ ok: true, guestOnlyBalls: [] });
     expect(newGames().map((g) => g.id)).toEqual([gameIdOf(2, 1), gameIdOf(2, 2)]);
   });
 
   it('it was set up, but the answer was lost: it stands', async () => {
     seedKnockout(db, { balls: round1() });
     db.failNext('rpc link_knockout_round', { how: 'lost' });
-    expect(await setUp()).toEqual({ ok: true });
+    expect(await setUp()).toEqual({ ok: true, guestOnlyBalls: [] });
     expect(newGames()).toHaveLength(2);
   });
 
@@ -125,7 +135,7 @@ describe('round 2', () => {
     db.failNext('rpc link_knockout_round');
     expect(await setUp()).toEqual({ ok: false, reason: 'write_failed' });
     expect(newGames()).toEqual([]);
-    expect(await setUp()).toEqual({ ok: true });
+    expect(await setUp()).toEqual({ ok: true, guestOnlyBalls: [] });
   });
 });
 
@@ -149,13 +159,6 @@ describe('what the server refuses', () => {
   it('a tee the one who asks may not see', async () => {
     seedKnockout(db, { balls: round1() });
     expect(await setUp({ caller: createFakeKnockoutDb().client as never })).toEqual({ ok: false, reason: 'tee_unavailable' });
-  });
-
-  it('a ball where nobody can log in, and says which', async () => {
-    seedKnockout(db, { balls: round1() });
-    for (const user of db.rows('users')) user.is_guest = BALLS[1].includes(user.id as string);
-    expect(await setUp()).toEqual({ ok: false, reason: 'only_guests', balls: [2] });
-    expect(newGames()).toEqual([]);
   });
 
   it('a knockout that does not exist', async () => {
@@ -221,7 +224,7 @@ describe('a player who cannot go on', () => {
     expect(await setUp()).toEqual({ ok: false, reason: 'pick_another', userIds: ['a3'] });
     expect(newGames()).toEqual([]);
     db.rows('users').push({ id: 'new', name: 'Ny', is_guest: false, deleted_at: null });
-    expect(await setUp({ plan: plan(swapped('a3', 'new')) })).toEqual({ ok: true });
+    expect(await setUp({ plan: plan(swapped('a3', 'new')) })).toEqual({ ok: true, guestOnlyBalls: [] });
   });
 
   it('the one who made it has no account any more: an admin sets it up with somebody else', async () => {
@@ -230,7 +233,7 @@ describe('a player who cannot go on', () => {
     db.rows('users').push({ id: 'new', name: 'Ny', is_guest: false, deleted_at: null });
     const admin = { actorId: 'admin', isAdmin: true };
     expect(await setUp(admin)).toEqual({ ok: false, reason: 'pick_another', userIds: ['a1'] });
-    expect(await setUp({ ...admin, plan: plan(swapped('a1', 'new')) })).toEqual({ ok: true });
+    expect(await setUp({ ...admin, plan: plan(swapped('a1', 'new')) })).toEqual({ ok: true, guestOnlyBalls: [] });
   });
 
   it('the block is with the one who made it, also when an admin sets up the round', async () => {
@@ -251,13 +254,13 @@ describe('a player who cannot go on', () => {
     gone['there is a block']();
     eligible.mockResolvedValue(new Set());
     db.rows('users').push({ id: 'new', name: 'Ny', is_guest: false, deleted_at: null });
-    expect(await setUp({ actorId: 'admin', isAdmin: true, plan: plan(swapped('a3', 'new')) })).toEqual({ ok: true });
+    expect(await setUp({ actorId: 'admin', isAdmin: true, plan: plan(swapped('a3', 'new')) })).toEqual({ ok: true, guestOnlyBalls: [] });
   });
 
   it('a player from round 1 may take the seat without being a friend of the organiser', async () => {
     seedKnockout(db, { round2For: 'top_four', balls: round1() });
     gone['there is a block']();
-    expect(await setUp({ plan: plan([['a1', 'b1', 'b2', 'b3']]) })).toEqual({ ok: true });
+    expect(await setUp({ plan: plan([['a1', 'b1', 'b2', 'b3']]) })).toEqual({ ok: true, guestOnlyBalls: [] });
   });
 
   it('it cannot be read: an error, and nothing is written', async () => {
