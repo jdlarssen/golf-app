@@ -167,11 +167,13 @@ describe('markøren kommer tilbake til kortet', () => {
     (approveScorecard as jest.Mock).mockClear();
     mockCards = [withStrokes(5), withStrokes(9), withStrokes(9), card('approved')];
     await render(element());
-    await fireEvent.press(await screen.findByTestId('marker-approve'));
+    await screen.findByTestId('marker-screen');
+    spoken.mockClear();
+    await fireEvent.press(screen.getByTestId('marker-approve'));
     expect(screen.queryAllByText('9').length).toBeGreaterThan(0);
     expect(approveScorecard).not.toHaveBeenCalled();
     expect(screen.getByTestId('marker-action-error')).toHaveTextContent(CHANGED);
-    expect(spoken).toHaveBeenLastCalledWith(CHANGED);
+    expect(spoken.mock.calls).toEqual([[CHANGED]]);
     await fireEvent.press(screen.getByTestId('marker-approve'));
     expect(approveScorecard).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('marker-action-error')).toBeNull();
