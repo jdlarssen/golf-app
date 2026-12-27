@@ -1,6 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["arn1"],
+  "git": {
+    "deploymentEnabled": {
+      "claude/uten-visning-*": false
+    }
+  },
   "crons": [
     {
       "path": "/api/cron/product-update-digest",

@@ -84,7 +84,7 @@ export function e2eEnvGateFailure(env: E2eEnv): string | null {
     'so the gate could go green without running the core flows (#2226).',
     '',
     ...(inCi
-      ? ['In CI: check the repository secrets the e2e job maps into its env.', '']
+      ? ['In CI: check the step in the e2e job (ci.yml) that points at a database.', '']
       : []),
     'Locally: load the staging env into this shell and re-run:',
     '',

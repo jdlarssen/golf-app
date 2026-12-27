@@ -38,6 +38,8 @@ export default defineConfig({
   // for the same few test users at once, and allow one retry to absorb a
   // transient prod-DB/network blip. Locally these stay at Playwright defaults.
   workers: process.env.CI ? 1 : undefined,
+  // A committed `test.only` would run one spec and turn the required check green.
+  forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   // #1272: on CI give each `expect` web-assertion 10s (local keeps the 5s
   // default). A cold/contended Turbopack compile on the shared Actions runner

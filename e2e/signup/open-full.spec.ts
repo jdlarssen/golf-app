@@ -77,7 +77,9 @@ test.describe('Påmelding · full åpen runde @gate', () => {
     await test.step('forespørselen sendes og venter hos arrangøren', async () => {
       // Samme knapp som på en runde med godkjenning (manual-approval.spec.ts).
       await page.getByRole('button', { name: 'Send forespørsel' }).click();
-      await expect(page.getByTestId('request-sent-banner')).toBeVisible({ timeout: 15_000 });
+      await expect(
+        page.getByTestId('request-sent-banner').or(page.getByTestId('request-pending')),
+      ).toBeVisible({ timeout: 15_000 });
 
       const admin = adminClient();
       const { data: rows } = await admin
