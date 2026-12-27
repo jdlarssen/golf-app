@@ -202,6 +202,24 @@ describe('markøren kommer tilbake til kortet', () => {
     expect(screen.getByTestId('marker-approve')).toBeEnabled();
   });
 
+  it('nettet er tilbake, og kortet er hentet på nytt: linja om nett er borte, en annen feil står', async () => {
+    mockCards = [card('pending')];
+    await render(element());
+    await screen.findByTestId('marker-screen');
+    for (const reason of ['network', 'server']) {
+      fetchMarkerCard.mockResolvedValueOnce({ ok: false, reason });
+      await fireEvent.press(screen.getByTestId('marker-approve'));
+      expect(screen.getByTestId('marker-action-error')).toBeTruthy();
+      mockLast = card('pending');
+      await wake();
+      expect(screen.queryByTestId('marker-action-error')).toBeNull();
+    }
+    (approveScorecard as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'not-active' });
+    await fireEvent.press(screen.getByTestId('marker-approve'));
+    await wake();
+    expect(screen.getByTestId('marker-action-error')).toHaveTextContent('Spillet er ikke aktivt lenger.');
+  });
+
   it('sendt tilbake, men kortet kunne ikke leses på nytt: kvitteringen står', async () => {
     mockCards = [card('pending')];
     await render(element());
