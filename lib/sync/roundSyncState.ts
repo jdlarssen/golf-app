@@ -1,5 +1,4 @@
-import type { ConflictRecord, SyncQueueItem, TeeShotQueueItem } from './db';
-import { isRefusedByCard } from './conflictGroups';
+import type { SyncQueueItem, TeeShotQueueItem } from './db';
 import { isActiveForGame, queueItemKey } from './queueScope';
 import { isLockedCardError } from './classifyError';
 import { parseRowKey, summarizeQuarantine } from './quarantineSummary';
@@ -38,14 +37,14 @@ export interface RoundSyncState {
   settled: boolean;
   /** The latest error among the active items is a network failure. */
   lastErrorIsNetwork: boolean;
-  /** Holes with quarantined items (#668) or an unread notice about a refused stroke in this game, sorted, deduped. */
+  /** Holes with quarantined items in this game (#668), sorted, deduped. */
   quarantinedHoles: number[];
   /**
-   * Those holes where every item is a locked-card refusal (#2211). Typing
+   * Quarantined holes where every item is a locked-card refusal (#2211). Typing
    * such a hole again cannot help, so the sheet offers no link for it.
    */
   quarantineLockedHoles: number[];
-  /** All of them are such holes. */
+  /** Every quarantined item in this game is a locked-card refusal (#2211). */
   quarantineLockedOnly: boolean;
 }
 
@@ -54,15 +53,12 @@ type QueueItem = SyncQueueItem | TeeShotQueueItem;
 export function roundSyncState({
   scoreItems,
   teeShotItems,
-  conflicts,
   gameId,
   nowMs,
   isNetworkError,
 }: {
   scoreItems: readonly SyncQueueItem[];
   teeShotItems: readonly TeeShotQueueItem[];
-  /** The unread notices. A refused stroke has left the queue, and is not saved. */
-  conflicts: readonly ConflictRecord[];
   gameId: string;
   nowMs: number;
   /**
@@ -97,15 +93,13 @@ export function roundSyncState({
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
   const latestError = failed[failed.length - 1]?.lastError;
 
-  // The game's own quarantine only: another round's refusal says nothing about this one.
+  // The game's own quarantine only: `summarizeQuarantine.lockedOnly` spans
+  // every game, and another round's refusal says nothing about this one.
   const ownQuarantine = [...scoreItems, ...teeShotItems].filter(
     (item) => item.abandonedAt != null && parseRowKey(queueItemKey(item))?.gameId === gameId,
   );
-  // Typed again since the notice: that stroke is waiting, not lost.
-  const waiting = new Set(activeScores.map(queueItemKey));
-  const lostHoles = conflicts.filter((c) => c.gameId === gameId && isRefusedByCard(c) && !waiting.has(c.id)).map((c) => c.holeNumber);
-  const queuedHoles = summarizeQuarantine(ownQuarantine, gameId).currentGame?.holes ?? [];
-  const quarantinedHoles = [...new Set([...queuedHoles, ...lostHoles])].sort((a, b) => a - b);
+  const quarantine = summarizeQuarantine(ownQuarantine, gameId);
+  const quarantinedHoles = quarantine.currentGame?.holes ?? [];
   const quarantineLockedHoles = quarantinedHoles.filter((hole) =>
     ownQuarantine
       .filter((item) => parseRowKey(queueItemKey(item))?.holeNumber === hole)
@@ -121,7 +115,7 @@ export function roundSyncState({
     lastErrorIsNetwork: latestError != null && isNetworkError(latestError),
     quarantinedHoles,
     quarantineLockedHoles,
-    quarantineLockedOnly: quarantinedHoles.length > 0 && quarantineLockedHoles.length === quarantinedHoles.length,
+    quarantineLockedOnly: quarantine.currentGame != null && quarantine.lockedOnly,
   };
 }
 

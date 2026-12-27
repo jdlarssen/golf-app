@@ -11,9 +11,8 @@ import { PreStartWithdrawItems } from './PreStartWithdrawItems';
 async function items(
   captain: Parameters<typeof PreStartWithdrawItems>[0]['captain'],
   guestNames: string[] = [],
-  requestStays: boolean | null = false,
 ) {
-  render(await PreStartWithdrawItems({ captain, guestNames, requestStays }));
+  render(await PreStartWithdrawItems({ captain, guestNames }));
   return Array.from(
     screen.getByTestId('withdraw-pre-start-items').querySelectorAll('li'),
     (li) => li.textContent,
@@ -55,16 +54,6 @@ describe('PreStartWithdrawItems', () => {
         "Gjesten din, Hilde Moen, trekkes også",
       ]
     `);
-  });
-
-  it.each([
-    ['somebody turned the player down', true],
-    ['the request could not be read', null],
-  ])('#3192: %s: no line that says the request is deleted', async (_label, requestStays) => {
-    expect(await items(null, [], requestStays)).toEqual([
-      'Påmeldingen din slettes',
-      'Lag-medlemmer og kaptein får varsel hvis du var på lag',
-    ]);
   });
 
   it('a player who is not a captain: no guest line', async () => {

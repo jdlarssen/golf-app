@@ -13,8 +13,7 @@
 // er startet.
 //
 // **Wire-kontrakten** (rutene og denne fila endres i samme PR):
-//   GET  /api/liga                         200 { leagues: AppLeagueSummary[], joinable: AppLeagueSummary[],
-//                                                surveyToOpen: string | null } · 401 · 500
+//   GET  /api/liga                         200 { leagues: AppLeagueSummary[], joinable: AppLeagueSummary[] } · 401 · 500
 //   GET  /api/liga/{id}                    200 AppLeagueView · 401 · 404 · 500
 //   POST /api/liga/rounds/{roundId}/start  { coPlayerIds: string[] }
 //        200 { gameId } · 400 · 401 · 404 · 409 { error: LeagueStartRefusal } · 500
@@ -43,8 +42,7 @@ export type LeagueLoadFailure = WebApiFailure | 'not_found' | 'load_failed';
 
 export type MyLeaguesResult =
   // `joinable` (#2839): draft-klubbligaer du kan melde deg på. Tom fra en server uten feltet.
-  // `surveyToOpen` (#3044): ligaen der spørreskjemaet skal åpne seg selv, eller `null`.
-  | { ok: true; leagues: AppLeagueSummary[]; joinable: AppLeagueSummary[]; surveyToOpen?: string | null }
+  | { ok: true; leagues: AppLeagueSummary[]; joinable: AppLeagueSummary[] }
   | { ok: false; reason: LeagueLoadFailure };
 
 export type LeagueResult =
@@ -94,10 +92,8 @@ const REFUSALS: Record<LeagueStartRefusal, true> = {
   start_no_players: true,
   start_pending_players: true,
   start_incomplete_sides: true,
-  start_player_outside_matches: true,
   start_decided_by_withdrawal: true,
   start_cup_finished: true,
-  start_waits_for_round: true,
   start_unassigned_teams: true,
   start_uneven_teams: true,
   start_unassigned_flights: true,
@@ -128,9 +124,9 @@ export async function fetchMyLeagues(): Promise<MyLeaguesResult> {
   const call = await callWebRoute('/api/liga', 'GET');
   if (!call.ok) return call;
   if (call.status !== 200) return { ok: false, reason: loadFailureFor(call.status) };
-  const { leagues, joinable, surveyToOpen } = call.body as Partial<AppLeagueListResponse>;
+  const { leagues, joinable } = call.body as Partial<AppLeagueListResponse>;
   return Array.isArray(leagues)
-    ? { ok: true, leagues, joinable: Array.isArray(joinable) ? joinable : [], surveyToOpen: surveyToOpen ?? null }
+    ? { ok: true, leagues, joinable: Array.isArray(joinable) ? joinable : [] }
     : { ok: false, reason: 'load_failed' };
 }
 

@@ -92,7 +92,6 @@ function readGame(value: unknown): AppTeamPageGame | null {
     // An older server sends no `started`; its `signupsClosed` then covers only
     // the deadline.
     started: value.started === true,
-    ...(value.inCup === true ? { inCup: true } : {}),
     // En eldre server sender ingen av dem: da står ingen ledige plasser og ingen tid.
     teamSize: typeof value.teamSize === 'number' && value.teamSize >= 2 ? value.teamSize : null,
     teeOffAt: str(value.teeOffAt),
@@ -112,15 +111,7 @@ function readPerson(value: unknown): AppTeamPagePerson | null {
 function readMember(value: unknown): AppTeamPageMember[] {
   const person = readPerson(value);
   if (!person || !isRecord(value)) return [];
-  return [
-    {
-      ...person,
-      isGuest: value.isGuest !== false,
-      // #3192: hva «•••» kan tilby (`menuActions`).
-      ...(value.seatOnly === true ? { seatOnly: true as const } : {}),
-      ...(value.hasSeat === true ? { hasSeat: true as const } : {}),
-    },
-  ];
+  return [{ ...person, isGuest: value.isGuest !== false }];
 }
 
 /** Visningen, eller `null` når den har feil form. */

@@ -20,8 +20,6 @@ export async function CupActionsSection({
   missingAwardsList,
   notSubmittedMatchesList,
   failedMatchesList,
-  unstartedMatches,
-  undecidedNote,
   errorCode,
   deleteHref,
   lockedGameIds,
@@ -34,10 +32,6 @@ export async function CupActionsSection({
   missingAwardsList: string;
   notSubmittedMatchesList: string;
   failedMatchesList: string;
-  /** #3174: the names of the matches that have not started and no withdrawal decided. */
-  unstartedMatches: readonly string[];
-  /** #3174: the started matches without a result, and the holes they lack. */
-  undecidedNote: string | null;
   errorCode?: string;
   deleteHref: string;
   /**
@@ -76,12 +70,6 @@ export async function CupActionsSection({
             </Banner>
           )}
 
-          {undecidedNote && (
-            <Banner tone="warning" testId="cup-finish-undecided">
-              {undecidedNote}
-            </Banner>
-          )}
-
           {/* #1501: uleverte kort — stopp med kampliste + «Avslutt likevel».
               Peer-godkjenning relaxes aldri; likevel-varianten kjører kun
               allowMissing per kamp. */}
@@ -112,16 +100,6 @@ export async function CupActionsSection({
           {errorCode === 'match_finish_failed' && (
             <Banner tone="error" testId="cup-finish-failed">
               {t('manage.finishFailed', { matches: failedMatchesList })}
-            </Banner>
-          )}
-
-          {unstartedMatches.length > 0 && (
-            <Banner tone="info" testId="cup-finish-unstarted">
-              {/* A round can hold 81 matches, and nobody reads 81 names. */}
-              {t(unstartedMatches.length > 5 ? 'manage.finishUnstartedMany' : 'manage.finishUnstarted', {
-                count: unstartedMatches.length,
-                matches: unstartedMatches.join(', '),
-              })}
             </Banner>
           )}
 

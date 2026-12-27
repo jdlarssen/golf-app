@@ -2,7 +2,6 @@
 // ordlyden nettets (`cup.manage`, `cup.withdraw`, `cup.swap` i messages/no.json),
 // låst i `cupManageCopy.test.ts`. Det som er nytt i appen, står i `MANAGE_APP_TEXT`.
 import type {
-  AppCupFinishMatch,
   AppCupManageMatch,
   AppCupSideAward,
   AppCupSwapReserve,
@@ -15,9 +14,7 @@ import {
   type CupReportMatch,
   type CupSlotReports,
 } from '../../../../lib/cup/cupSideReports';
-import { undecidedNote, type UndecidedMatch, type UndecidedText } from '../../../../lib/cup/undecidedNote';
 import { MAX_PERSONAL_CUP_PLAYERS } from '../../../../lib/cup/limits';
-import { FINISH_DOOR_TEXT } from './finishDoor';
 import { formatMessage } from './kavalkadeCopy';
 import { CUP_TEXT, matchStatusLabel } from './cupCopy';
 import { reportedDistance } from './endGameCopy';
@@ -31,7 +28,7 @@ export const WITHDRAW_TEXT = {
   warning: 'Det kommer ingen inn i stedet. Kampene under spilles ikke.',
   matchesHeading: 'Dette skjer med kampene',
   untouchedHeading: 'Disse røres ikke',
-  untouchedNote: 'Kamper som er i gang, ferdigspilt eller avgjort, står som de står.',
+  untouchedNote: 'Kamper som er i gang eller ferdigspilt står som de står.',
   outcomeHalved: 'halveres',
   outcomeWalkover: 'walkover til {team} — under 30 minutter før start',
   outcomePlayOn: '{partner} spiller alene',
@@ -48,13 +45,9 @@ export const WITHDRAW_TEXT = {
   withdrawPending: 'Registrerer …',
   cancelButton: 'Avbryt',
   selfNote: 'Arrangøren ser trekket på cupsiden med en gang.',
-  sharedRoundNote:
-    'Når den andre singelen i gruppa har startet, kan ikke best ball-matchen spilles. Det hjelper ikke å angre trekket.',
   undoHeading: 'Angre trekket for {name}?',
   undoBody:
     'Kampene som ennå ikke har startet spilles som normalt igjen. Har tee-tiden passert, starter de i løpet av et minutt.',
-  undoDecidedHeading: 'Avgjort, spilles ikke',
-  undoDecidedNote: 'Resultatet står, også etter at du angrer trekket.',
   undoButton: 'Angre trekket',
   undoPending: 'Angrer …',
 } as const;
@@ -124,7 +117,6 @@ export const MANAGE_TEXT = {
   playerWithdrawn: 'Trekket er registrert. Hvert kampkort viser hva som skjedde med kampen.',
   playerWithdrawnPartial: 'Trekket er registrert. Kamper som rakk å starte, spilles som normalt.',
   withdrawalUndone: 'Trekket er angret. Kampene står som før.',
-  withdrawalUndonePartial: 'Trekket er angret. Kamper som alt er avgjort, spilles ikke.',
   playOnSaved: 'Valget er lagret.',
 } as const;
 
@@ -155,8 +147,6 @@ export const FINISH_TEXT = {
   sideAwardsHint: 'Registrer alle sidepoeng før du kan avslutte cupen: {awards}',
   notSubmitted:
     'Noen kamper mangler leverte scorekort: {matches}. Du kan avslutte cupen likevel. Slagene til dem som ikke har levert, teller fortsatt.',
-  unstarted: 'Ikke startet ennå: {matches}. Avslutter du cupen nå, gir {count, plural, one {matchen} other {matchene}} ingen poeng.',
-  unstartedMany: '{count} matcher er ikke startet ennå. Avslutter du cupen nå, gir de ingen poeng.',
   anywayButton: 'Avslutt likevel',
   anywayPending: 'Avslutter …',
   failed:
@@ -165,45 +155,6 @@ export const FINISH_TEXT = {
   alreadyFinished: 'Cupen er allerede avsluttet.',
   finishedNotice: 'Cupen er avsluttet. Resultatet er sendt til alle deltakere.',
 } as const;
-
-/** `admin.game.cta`: matchene som følger runden når den avsluttes (#3174). */
-export const MATCHES_FINISH_TEXT = {
-  finishToo: '{count, plural, one {Matchen} other {De # matchene}} på runden avsluttes samtidig.',
-  neverStarted:
-    '{count, plural, one {Denne matchen} other {Disse matchene}} startet aldri og gir ingen poeng: {matches}. Skal {count, plural, one {den} other {de}} telle, må du starte {count, plural, one {den} other {dem}} først.',
-} as const;
-
-const matchNames = (labels: readonly (string | null)[]) => labels.map((label) => label ?? CUP_TEXT.matchFallback).join(', ');
-
-/** Nettets `matchesFinishNote`, én linje per setning. */
-export function matchesFinishLines({ playing, neverStarted }: { playing: number; neverStarted: readonly (string | null)[] }): string[] {
-  const count = neverStarted.length;
-  return [
-    ...(playing > 0 ? [formatMessage(MATCHES_FINISH_TEXT.finishToo, { count: playing })] : []),
-    ...(count > 0 ? [formatMessage(MATCHES_FINISH_TEXT.neverStarted, { count, matches: matchNames(neverStarted) })] : []),
-  ];
-}
-
-/** Kampene som mister poengene når cupen avsluttes nå. Over fem: bare antallet, som på nettet. */
-export function unstartedText(labels: readonly (string | null)[] | undefined): string | null {
-  if (!labels || labels.length === 0) return null;
-  const template = labels.length > 5 ? FINISH_TEXT.unstartedMany : FINISH_TEXT.unstarted;
-  return formatMessage(template, { count: labels.length, matches: matchNames(labels) });
-}
-
-/** `cup.undecided`: startede matcher uten resultat (#3174). */
-export const UNDECIDED_TEXT: Record<UndecidedText, string> = {
-  item: '{match} (hull {holes} mangler slag)',
-  itemMany: '{match} ({count} hull mangler slag)',
-  more: 'og {count} til',
-  finish: 'Ikke avgjort: {matches}. Avslutter du nå, gir {count, plural, one {matchen} other {matchene}} ingen poeng.',
-  fix: 'Skal {count, plural, one {den} other {de}} telle, må hullene føres først. Er kortet levert, må du åpne det igjen.',
-  fixFinished: 'Er runden avsluttet, må en administrator åpne den først.',
-};
-
-export function undecidedText(matches: readonly UndecidedMatch[] | undefined): string | null {
-  return undecidedNote(matches, CUP_TEXT.matchFallback, (key, values) => formatMessage(UNDECIDED_TEXT[key], values));
-}
 
 /** `cup.sideAwards`: registreringen etter runden. */
 export const SIDE_AWARD_TEXT = {
@@ -252,30 +203,21 @@ export const FINISH_APP_TEXT = {
     'Noen har ikke levert scorekort i {match}. Du kan avslutte kampen likevel. Slagene deres teller fortsatt.',
   matchFinished: 'Kampen er avsluttet.',
   cancel: 'Avbryt',
+  back: 'Tilbake',
   registerLink: 'Registrer sidepoeng',
   notRunning: 'Cupen er ikke i gang.',
   stale: 'Viser lagret cup. Fikk ikke kontakt med serveren. Du trenger nett for å registrere og avslutte.',
   girOfMax: 'av {max}',
   /** «Registrer» stoppet: en annen har registrert noe annet imens. Valget er tatt bort, og det andre står. Som `planned_changed`. */
   awardChanged: 'En annen har endret sidepoenget, og valget ditt er ikke lagret. Gjør det på nytt hvis du vil bruke det.',
+  /** Som `awardChanged`, for GIR: bare tallet den andre har endret, er byttet ut. Det du skrev for det andre laget, står. */
+  girChanged: 'En annen har endret GIR-tallene. Tallet ditt kan være byttet ut, og ingenting er lagret ennå. Se over tallene, og trykk «Registrer» igjen.',
   boardFinal: 'Sluttresultat',
   boardLoading: 'Henter tavla …',
   boardFailed: 'Fikk ikke tak i tavla. Prøv igjen.',
   boardOffline: 'Fikk ikke tak i tavla. Sjekk nettet og prøv igjen.',
   boardNotFound: 'Fant ikke kampen. Tavla åpner når kampen er ferdig.',
 } as const;
-
-/** The same words for a round with matches on it, as on the round's own page (#3174). */
-const FINISH_ROUND_TEXT = {
-  matchLink: FINISH_DOOR_TEXT.EndGame.button,
-  matchButton: FINISH_DOOR_TEXT.EndGame.button,
-  matchNotSubmitted:
-    'Noen har ikke levert scorekort i {match}. Du kan avslutte runden likevel. Slagene deres teller fortsatt.',
-  matchFinished: 'Runden er avsluttet.',
-} as const;
-
-export const finishTextOf = ({ matchesOnIt }: Pick<AppCupFinishMatch, 'matchesOnIt'>) =>
-  matchesOnIt ? FINISH_ROUND_TEXT : FINISH_APP_TEXT;
 
 const MATCH_FINISH_ERRORS: Record<string, string> = {
   not_found: 'Fant ikke kampen.',
@@ -290,7 +232,6 @@ export type CupManageNotice =
   | 'player_withdrawn'
   | 'player_withdrawn_partial'
   | 'withdrawal_undone'
-  | 'withdrawal_undone_partial'
   | 'play_on_saved'
   | 'player_swapped'
   | 'player_swapped_links_off';
@@ -299,7 +240,6 @@ const NOTICES: Record<CupManageNotice, string> = {
   player_withdrawn: MANAGE_TEXT.playerWithdrawn,
   player_withdrawn_partial: MANAGE_TEXT.playerWithdrawnPartial,
   withdrawal_undone: MANAGE_TEXT.withdrawalUndone,
-  withdrawal_undone_partial: MANAGE_TEXT.withdrawalUndonePartial,
   play_on_saved: MANAGE_TEXT.playOnSaved,
   player_swapped: MANAGE_TEXT.playerSwapped,
   player_swapped_links_off: `${MANAGE_TEXT.playerSwapped} ${ROUND_TEXT.linksOff}`,

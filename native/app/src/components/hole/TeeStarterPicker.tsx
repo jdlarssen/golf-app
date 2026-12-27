@@ -39,7 +39,7 @@ export function TeeStarterPicker({
             style={[styles.button, { backgroundColor: colors.bg, borderColor: colors.border }]}
             testID={`tee-starter-${option.userId}`}
           >
-            <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.name, { color: colors.text }]}>
+            <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.name, { color: colors.text }]} numberOfLines={1}>
               {option.name}
             </Text>
           </Tap>
@@ -73,8 +73,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 8,
-    paddingVertical: 8,
   },
-  name: { ...interLine(14, 17, { multiline: true }), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
+  name: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold },
   error: { ...ERROR_LINE, fontFamily: FONTS.sans, marginTop: ERROR_LINE.marginTop + 8 },
 });

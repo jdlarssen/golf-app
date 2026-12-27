@@ -35,7 +35,6 @@ import {
 } from '../../../../lib/leaderboard/liveBoard';
 import { deliveryCoversWholeTeam } from '../../../../lib/games/teamDelivery';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
-import { miniCupHomeLine } from '../../../../lib/leaderboard/miniCupText';
 import type { LocalScore } from '../data/db';
 import type { GameBundle } from '../data/gameBundle';
 import type { HomeCard } from '../data/homeList';
@@ -43,8 +42,7 @@ import { gateReason, type GateReason } from './formatGate';
 import { nameLookup } from './leaderboardModel';
 import { nextUnfilledHole } from './primaryCtaState';
 import { findInRoster, pendingApprovals, toRoster } from './roster';
-import { miniCupResultFor, miniCupTextOptions, unknownSetupLine } from './miniCupGame';
-import { asModeConfig, hasUnknownSetup, toHoleRows, toPlayerRows, toScoreRows } from './scoringContext';
+import { asModeConfig, toHoleRows, toPlayerRows, toScoreRows } from './scoringContext';
 import { bridgeHole, gameHoleNumbers, isDerivedGame } from './segmentRound';
 import {
   buildTeamCards,
@@ -52,7 +50,6 @@ import {
   findMyTeamCard,
   cardModeFor,
   foldLocalScores,
-  lockedHolesFor,
   myTeamCaptainId,
 } from './teamPlay';
 import { teamNameOf } from './teamDisplay';
@@ -109,8 +106,6 @@ export interface HeroModel {
   standing: ViewerStanding | null;
   /** Hva totalen teller: poeng, netto mot par eller netto slag. */
   unit: LiveBoardUnit | null;
-  /** #3199: matchen min i en minicup, i stedet for en plass. `null` ellers. */
-  match: { title: string; sub: string | null } | null;
   /** Kort som venter på godkjenningen min (samme regel som spillets side). */
   approvals: number;
   /**
@@ -225,12 +220,11 @@ function heroProgress(opts: HeroInput) {
   const own = new Set(holes);
   const filled = filledHolesForOwner(scores, cardMode, userId, captainId).filter((hole) => own.has(hole));
   const played = filled.length;
-  const { nextHole, nothingLeft } = nextUnfilledHole(filled, holes, game.startType, lockedHolesFor(roster, userId, cardMode, holes));
+  const nextHole = nextUnfilledHole(filled, holes, game.startType);
 
   const cta = computePrimaryCtaState({
     strokesCount: played,
     totalHoles: holes.length,
-    nothingLeft,
     submittedAt: teamCard ? teamCard.submittedAt : (me?.player.submittedAt ?? null),
     approvedAt: teamCard ? teamCard.approvedAt : (me?.player.approvedAt ?? null),
     requirePeerApproval: game.requirePeerApproval,
@@ -295,23 +289,6 @@ function foldSplitRound(
   };
 }
 
-/**
- * #3199: hvem jeg møter på hullet jeg skal til, og hvordan matchen står. Når
- * alle hull er ført, er det finalen. Et oppsett appen ikke kjenner, sies rett ut.
- */
-function matchLine(
-  bundle: GameBundle,
-  scores: readonly LocalScore[],
-  userId: string,
-  action: HeroAction,
-): HeroModel['match'] {
-  if (hasUnknownSetup(bundle.game)) return unknownSetupLine(bundle, userId);
-  const result = miniCupResultFor(bundle, scores);
-  if (!result) return null;
-  const holeNumber = action?.kind === 'hole' ? action.holeNumber : bundle.game.holeRange.to;
-  return miniCupHomeLine(result, { ...miniCupTextOptions(bundle), userId, holeNumber });
-}
-
 export function buildHeroModel(opts: HeroInput & { sibling?: HeroSibling | null }): HeroModel {
   const { bundle, userId } = opts;
   const progress = heroProgress(opts);
@@ -334,8 +311,6 @@ export function buildHeroModel(opts: HeroInput & { sibling?: HeroSibling | null 
     action: round.action,
     standing: live?.standing ?? null,
     unit: live?.unit ?? null,
-    match:
-      playable && round.state !== 'withdrawn' ? matchLine(bundle, scores, userId, round.action) : null,
     approvals: me
       ? pendingApprovals(roster, bundle.game, userId).length +
         (opts.sibling ? approvalsOn(opts.sibling) : 0)

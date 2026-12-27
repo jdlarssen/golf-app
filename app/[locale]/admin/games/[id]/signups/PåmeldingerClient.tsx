@@ -34,8 +34,6 @@ type Props = {
   /** The inbox, or one of the history views (`?tab=`). */
   view: 'pending' | HistoryStatus;
   locked: boolean;
-  /** #3174: false on a round in a cup, whose players are set in the cup. */
-  canApprove: boolean;
   /** `signupCapacity`, or null when the format has no cap. */
   capacity: SignupCapacity | null;
   /** `inboxCounts().activeRosterUserIds` — who already has a seat. */
@@ -52,7 +50,7 @@ const RING = 'shadow-[0_0_0_2px_var(--surface)]';
 
 /**
  * The signups cards (#2288, artboard «Forslag: påmeldingene»): one card per
- * request, a team as one card. The inbox has «Godkjenn» and «Avslå …» in the
+ * request, a team as one card. The inbox has «Godkjenn» and «Avvis …» in the
  * card; the history views show the same cards without them, and «Gjør til
  * kaptein» on approved team members (#2358). Which rows go in, the seats and
  * the flags all come from `lib/games/signupInbox` — no rules here.
@@ -62,7 +60,6 @@ export function PåmeldingerClient({
   requests,
   view,
   locked,
-  canApprove,
   capacity,
   activeRosterUserIds,
   headingCount,
@@ -280,11 +277,10 @@ export function PåmeldingerClient({
                         </span>
                         {/* #2358: arrangøren utpeker ny kaptein blant dem som står
                             på laget — bare godkjente lagmedlemmer, bare før start.
-                            #2607: aldri en gjest. #3192: bare en som har plass (0228). */}
+                            #2607: aldri en gjest. */}
                         {view === 'approved' &&
                           row.status === 'approved' &&
                           !row.isGuest &&
-                          activeRosterUserIds.includes(row.userId) &&
                           !locked &&
                           idx > 0 &&
                           (captainFor === row.id ? (
@@ -332,18 +328,16 @@ export function PåmeldingerClient({
 
                 {inInbox && !locked && (
                   <div className="flex gap-2">
-                    {canApprove && (
-                      <button
-                        type="button"
-                        data-testid="approve-request"
-                        data-request-id={lead.id}
-                        aria-describedby={describedBy}
-                        onClick={() => handleApprove(lead)}
-                        className="h-11 grow rounded-full bg-primary text-[14px] font-semibold leading-[normal] text-white transition-colors hover:bg-primary-hover dark:text-bg"
-                      >
-                        {isTeam ? t('approveTeamButton') : t('approveButton')}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      data-testid="approve-request"
+                      data-request-id={lead.id}
+                      aria-describedby={describedBy}
+                      onClick={() => handleApprove(lead)}
+                      className="h-11 grow rounded-full bg-primary text-[14px] font-semibold leading-[normal] text-white transition-colors hover:bg-primary-hover dark:text-bg"
+                    >
+                      {isTeam ? t('approveTeamButton') : t('approveButton')}
+                    </button>
                     <button
                       type="button"
                       aria-describedby={describedBy}

@@ -12,7 +12,6 @@ import type { TeamFriendPickerData, TeamPickerFriend } from '@/lib/games/teamFri
 import {
   answeredYes,
   freeSlotCount,
-  isTeamClosed,
   memberState,
   menuActions,
   orderedMembers,
@@ -44,12 +43,6 @@ type MemberDisplay = {
   status: Status;
   /** #2607: a guest has no login and can never take the captaincy. */
   isGuest: boolean;
-  /** #3192: somebody else turned them down. No swap, and no seat held. */
-  turnedDown?: true;
-  /** #3192: the organiser gave them the seat; the captain cannot change them. */
-  seatOnly?: true;
-  /** #3192: in the round now; only then can they take the captaincy. */
-  hasSeat?: true;
 };
 
 type PersonDisplay = {
@@ -84,8 +77,6 @@ type TeamProps = {
    * round has started.
    */
   signupsClosed: boolean;
-  /** #3174: closed because the players are set in the cup. */
-  inCup: boolean;
   /** The round has started or finished. */
   started: boolean;
   /** The captain's friends for «Velg en venn»; null for a teammate. */
@@ -144,12 +135,6 @@ export function TeamDashboardClient(props: Props) {
         const res = await action();
         if (!res.ok) {
           setError(mapError(res.error));
-          // #3192: somebody decided first. Fetch the team, so the page shows it.
-          if (res.error === 'not_pending') router.refresh();
-          if (res.error === 'team_changed') {
-            onDone?.();
-            router.refresh();
-          }
         } else {
           setSuccess(successMessage);
           onDone?.();
@@ -173,12 +158,6 @@ export function TeamDashboardClient(props: Props) {
         return t('errors.teamDashGameLocked');
       case 'signup_closed':
         return t('errors.teamDashSignupClosed');
-      case 'not_pending':
-        return t('errors.teamDashNotPending');
-      case 'team_changed':
-        return t('errors.teamDashChanged');
-      case 'cup_round':
-        return t('errors.cup_round');
       // #1343: attach-action-en stoppet fordi den ikke fant laget.
       case 'team_unknown':
         return t('errors.teamDashTeamUnknown');
@@ -259,17 +238,6 @@ export function TeamDashboardClient(props: Props) {
   );
 }
 
-/**
- * #3192: «Fjern fra laget» and «Send på nytt» start from a row on the page. If
- * the server does not find it, the team has changed since the page was drawn.
- */
-async function onListedRow<R extends { ok: true } | { ok: false; error: string }>(
-  action: Promise<R>,
-): Promise<R | { ok: false; error: 'team_changed' }> {
-  const res = await action;
-  return !res.ok && res.error === 'not_found' ? { ok: false, error: 'team_changed' } : res;
-}
-
 type RunAction = (
   key: string,
   action: () => Promise<{ ok: true } | { ok: false; error: string }>,
@@ -322,17 +290,9 @@ function TeamView({
   }, [isPending]);
 
   const isCaptain = props.mode === 'captain';
-  // #3192: a captain whose request is closed has no seats to fill.
-  const teamClosed = isTeamClosed(isCaptain ? { status: props.myStatus } : props.captain);
-  const canEdit = isCaptain && !props.signupsClosed && !teamClosed;
+  const canEdit = isCaptain && !props.signupsClosed;
   const members = orderedMembers(props.members);
-  const seated = members.filter((m) => !m.turnedDown);
-  const free = teamClosed ? 0 : freeSlotCount(props.teamSize, seated.length);
-  // As the server counts (`addTeamMemberCore`): a swap needs a seat too.
-  const canSwap =
-    canEdit &&
-    (props.teamSize === null ||
-      members.filter((m) => memberState(m.status) !== 'declined').length < props.teamSize - 1);
+  const free = freeSlotCount(props.teamSize, props.members.length);
   const go = (next: Screen) => {
     clearMessages();
     setMenuFor(null);
@@ -354,7 +314,7 @@ function TeamView({
           if (screen.action === 'remove') {
             runAction(
               `remove:${m.requestId}`,
-              () => onListedRow(removeTeamMember(m.requestId, props.shortId)),
+              () => removeTeamMember(m.requestId, props.shortId),
               tt('removed', { firstName: who }),
               () => setScreen({ kind: 'team' }),
             );
@@ -400,14 +360,11 @@ function TeamView({
 
   const { yes, of } = answeredYes(props.captain, props.members);
   const ownState = memberState(props.myStatus);
-  const captainMeta = teamClosed
-    ? tt('captainOut')
-    : [
+  const meta = isCaptain
+    ? [
         props.myStatus === 'approved' ? tt('captainIn') : tt('captainWaiting'),
         free > 0 ? tt('freeSeats', { count: free }) : tt('progress', { yes, of }),
-      ].join(' · ');
-  const meta = isCaptain
-    ? captainMeta
+      ].join(' · ')
     : ownState === 'approved'
       ? tt('memberIn')
       : ownState === 'pending'
@@ -420,10 +377,7 @@ function TeamView({
     ...(props.captain
       ? [{ key: props.captain.requestId, person: props.captain, captain: true, faded: false }]
       : []),
-    // Your own row always shows, also when it holds no seat.
-    ...members
-      .filter((m) => !m.turnedDown || m.requestId === props.myRowId)
-      .map((m) => ({ key: m.requestId, person: m, captain: false, faded: m.status !== 'approved' })),
+    ...members.map((m) => ({ key: m.requestId, person: m, captain: false, faded: m.status !== 'approved' })),
   ];
   const isMe = (requestId: string) =>
     requestId === props.myRowId || (isCaptain && requestId === props.captain?.requestId);
@@ -455,9 +409,7 @@ function TeamView({
       {props.started ? (
         <Banner tone="info">{t('teamDashStartedBanner')}</Banner>
       ) : (
-        props.signupsClosed && (
-          <Banner tone="info">{t(props.inCup ? 'signupsClosedCupBanner' : 'teamDashSignupsClosedBanner')}</Banner>
-        )
+        props.signupsClosed && <Banner tone="info">{t('teamDashSignupsClosedBanner')}</Banner>
       )}
       {banners}
 
@@ -529,7 +481,7 @@ function TeamView({
                   {t(`memberStatus.${state === 'declined' ? 'rejected' : state}` as Parameters<typeof t>[0])}
                 </span>
               </span>
-              {canSwap && state === 'declined' && !m.turnedDown && props.picker && (
+              {canEdit && state === 'declined' && props.picker && (
                 <Button
                   type="button"
                   variant="outline"
@@ -554,7 +506,7 @@ function TeamView({
                       refocusMenu.current = m.requestId;
                       runAction(
                         `resend:${m.requestId}`,
-                        () => onListedRow(resendTeamInvite(m.requestId, props.shortId)),
+                        () => resendTeamInvite(m.requestId, props.shortId),
                         tt('resent', { firstName: firstName(m.displayName) ?? m.displayName }),
                       );
                     } else {
@@ -585,7 +537,7 @@ function TeamView({
         ))}
       </ul>
 
-      {!props.signupsClosed && !teamClosed && (
+      {!props.signupsClosed && (
         <p className="rounded-2xl bg-surface px-3.5 py-3 text-sm leading-snug text-muted">
           {isCaptain ? tt('captainNote') : tt('memberNote')}
         </p>

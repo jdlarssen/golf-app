@@ -64,9 +64,7 @@ export function GreenPinChip({
 
   useEffect(() => {
     return () => {
-      if (!thanksTimerRef.current) return;
-      clearTimeout(thanksTimerRef.current);
-      setState('gone');
+      if (thanksTimerRef.current) clearTimeout(thanksTimerRef.current);
     };
   }, []);
 
@@ -109,8 +107,7 @@ export function GreenPinChip({
           lat: p.coords.latitude,
           lng: p.coords.longitude,
           accuracyM,
-          // The call itself breaks without a network.
-        }).catch(() => ({ ok: false as const, error: 'failed' as const }));
+        });
         if (res.ok) {
           setState('thanks');
           thanksTimerRef.current = setTimeout(() => setState('gone'), THANKS_MS);

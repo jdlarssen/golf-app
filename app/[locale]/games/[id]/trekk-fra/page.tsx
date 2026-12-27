@@ -17,8 +17,6 @@ import { supportsWithdrawal } from '@/lib/scoring';
 import { cardModeOf } from '@/lib/scoring/modes/types';
 import { formatTeeOffDateLocale } from '@/lib/i18n/format';
 import { getAdminClient } from '@/lib/supabase/admin';
-import { afterWithdrawal } from '@/lib/games/afterWithdrawal';
-import { isSignupClosed } from '@/lib/games/signupClosed';
 import { captainWithdrawalState } from '@/lib/games/teamCaptaincy';
 import { guestNamesOf, readBroughtGuests } from '@/lib/games/broughtGuests';
 import { submitWithdraw } from './actions';
@@ -39,8 +37,7 @@ import { PreStartWithdrawItems } from './PreStartWithdrawItems';
  *   - Bruker må være påmeldt (game_players-rad finnes).
  *   - Spillet må være pre-active (draft / scheduled).
  *   - #2358: en kaptein med lagkamerater som har takket ja får ingen
- *     trekk-knapp, men en lenke til lagsida, eller beskjed om at arrangøren må
- *     hjelpe når laget ikke kan endres (#3192).
+ *     trekk-knapp, men en lenke til lagsida for å gi kapteinsbindet videre.
  *
  * Hvis noen av disse failer, redirecter vi tilbake til `/games/[id]` med
  * en error-param — fronten viser ikke en stillstands-side fordi
@@ -62,10 +59,6 @@ type GameRow = {
   tournament_id: string | null;
   /** K11-2b (#3042): a derived cup match keeps its strokes under the host. */
   source_game_id: string | null;
-  /** #3174: a cup group's scorecard, also after the cup is deleted. */
-  is_round_card: boolean;
-  signups_closed_at: string | null;
-  signup_deadline: string | null;
   courses: { name: string } | null;
 };
 
@@ -94,7 +87,7 @@ export default async function TrekkFraPage({
 
   const { data: game } = await supabase
     .from('games')
-    .select('id, name, short_id, status, game_mode, mode_config, scheduled_tee_off_at, tournament_id, source_game_id, is_round_card, signups_closed_at, signup_deadline, courses(name)')
+    .select('id, name, short_id, status, game_mode, mode_config, scheduled_tee_off_at, tournament_id, source_game_id, courses(name)')
     .eq('id', id)
     .maybeSingle<GameRow>();
 
@@ -146,10 +139,9 @@ export default async function TrekkFraPage({
   // #2358: samme regel som kjernen (`lib/games/teamCaptaincy.ts`). Laget er
   // lest med tjenesteklienten: lagkameratenes påmeldinger er ikke synlige for
   // kapteinen under RLS.
-  const captainRead = isPreStart
+  const captain = isPreStart
     ? await captainWithdrawalState(getAdminClient(), game.id, userId)
     : null;
-  const captain = captainRead === 'unread' ? null : captainRead;
   // #2607: a player who signed up alone may have brought a guest («Ta med en
   // gjest»), who leaves too. A failed read names nobody; the trigger still
   // takes the guest.
@@ -157,11 +149,6 @@ export default async function TrekkFraPage({
     isPreStart && !captain ? await readBroughtGuests(getAdminClient(), game.id, userId) : null;
   const guestNames =
     captain?.guestNames ?? (soloGuests?.ok ? guestNamesOf(soloGuests.guests) : []);
-
-  // #3192: a request somebody turned down stays, so the page must not promise
-  // a new signup it would refuse. Nor anything when it is unread whether the
-  // player is a captain.
-  const after = isPreStart && captainRead === null ? await afterWithdrawal(getAdminClient(), game, userId) : null;
 
   const teeOffDate = game.scheduled_tee_off_at
     ? formatTeeOffDateLocale(new Date(game.scheduled_tee_off_at), locale)
@@ -213,26 +200,17 @@ export default async function TrekkFraPage({
           </>
         ) : (
           <>
-            <PreStartWithdrawItems
-              captain={captain}
-              guestNames={guestNames}
-              requestStays={after?.requestStays ?? null}
-            />
-            {(captain !== null || after?.canSignUpAgain != null) && (
-              <p className="mt-3 font-sans text-[12px] leading-relaxed text-muted">
-                {after?.canSignUpAgain ? t('preStartNote') : t('captainPreStartNote')}
-              </p>
-            )}
+            <PreStartWithdrawItems captain={captain} guestNames={guestNames} />
+            <p className="mt-3 font-sans text-[12px] leading-relaxed text-muted">
+              {captain ? t('captainPreStartNote') : t('preStartNote')}
+            </p>
           </>
         )}
       </div>
 
       <div className="mt-6 flex flex-col gap-2.5">
         {captain?.blocked ? (
-          <CaptainHasTeamNotice
-            shortId={game.short_id}
-            canEditTeam={captain.marksRequest && game.status === 'scheduled' && !isSignupClosed(game)}
-          />
+          <CaptainHasTeamNotice shortId={game.short_id} />
         ) : (
           <form action={submitWithdraw} data-testid="withdraw-form">
             <input type="hidden" name="gameId" value={game.id} />

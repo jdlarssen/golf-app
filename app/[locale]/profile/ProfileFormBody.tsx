@@ -71,17 +71,7 @@ function splitInitialHcp(signed: string): { magnitude: string; isPlus: boolean }
   return { magnitude: String(magnitude), isPlus };
 }
 
-/**
- * Next keeps the page alive while it is hidden, with the fields as they were. A
- * new saved value starts the form over; otherwise the next save would write the
- * old handicap back over the new one.
- */
-export function ProfileFormBody(props: Props) {
-  const { name, nickname, hcpIndex, gender, level } = props.initial;
-  return <ProfileFormFields key={JSON.stringify([name, nickname, hcpIndex, gender, level])} {...props} />;
-}
-
-function ProfileFormFields({
+export function ProfileFormBody({
   email,
   initial,
   action,

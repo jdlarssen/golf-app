@@ -114,7 +114,6 @@ export default async function DeleteAccountInfoPage() {
             <li>{t('keptItem4')}</li>
             <li>{t('keptItem5')}</li>
             <li>{t('keptItem6')}</li>
-            <li>{t('keptItem7')}</li>
           </ul>
         </section>
 

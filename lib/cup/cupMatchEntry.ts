@@ -4,13 +4,12 @@ import { computeCupMatchDisplayResult } from './cupMatchDisplayResult';
 import { foldTeamScoreRows } from '@/lib/scoring/context/foldTeamRows';
 import { cardModeOf, rowModeOf, teamBallOnHole, type GameMode } from '@/lib/scoring/modes/types';
 import { toCupMatchGameMode } from './cupMatchGameMode';
-import { formatSideLabel, matchSides, type CupNamedPlayerRow } from './cupRoster';
+import { formatSideLabel, type CupNamedPlayerRow } from './cupRoster';
 import {
   isPlayOnChoicePending,
   readWithdrawalPlayOn,
   resolveCupMatchWithdrawal,
 } from './cupWithdrawalOutcome';
-import { undecidedHoles } from './undecidedMatches';
 import type { CupMatchInput } from './computeCupLeaderboard';
 import type { MatchSubmissionStatus } from './matchSubmissionStatus';
 
@@ -83,10 +82,10 @@ export type CupMatchEntryInput = {
   /** Fra `computeSubmissionStatusByGame` (#1488 K4 — avledet arver host). */
   submission: MatchSubmissionStatus;
   /**
-   * #3174: kampen har ikke startet, og blir aldri spilt (`neverPlayedMatches`).
-   * Da er arrangørens valg borte.
+   * #3174: spillet kampen leser slagene fra, er ferdig. Da er det ingen igjen til
+   * å spille en kamp som ikke har startet, og arrangørens valg er borte.
    */
-  neverPlayed?: boolean;
+  sourceFinished?: boolean;
   unknownLabel: string;
 };
 
@@ -193,7 +192,7 @@ export function buildCupMatchEntry(input: CupMatchEntryInput): CupMatchEntry {
   // #1967: the rule lives in `isPlayOnChoicePending`, so the waiting room asks
   // exactly the same question.
   const playOnChoicePending =
-    !input.neverPlayed && isPlayOnChoicePending(ruleInput, game.mode_config);
+    !input.sourceFinished && isPlayOnChoicePending(ruleInput, game.mode_config);
 
   // Kampen SKAL spilles, men står én mot to fordi arrangøren valgte det (E4).
   // Kortet må si hvorfor — ellers ser en fourball med tre navn ut som en feil.
@@ -246,7 +245,7 @@ export function buildCupMatchEntry(input: CupMatchEntryInput): CupMatchEntry {
     mode: rowModeOf(game.game_mode as GameMode, game.source_game_id !== null),
     onto: 'teamCaptain',
   });
-  const resultInput = {
+  const result = computeCupMatchDisplayResult({
     gameId: game.id,
     gameMode: game.game_mode,
     status: game.status,
@@ -260,9 +259,7 @@ export function buildCupMatchEntry(input: CupMatchEntryInput): CupMatchEntry {
       holeNumber: s.hole_number,
       gross: s.strokes,
     })),
-  };
-  const result = computeCupMatchDisplayResult(resultInput);
-  const started = game.status === 'active' || game.status === 'finished';
+  });
 
   return {
     match: {
@@ -273,17 +270,9 @@ export function buildCupMatchEntry(input: CupMatchEntryInput): CupMatchEntry {
       // side rendres som `unknownLabel` via formatSideLabel.
       team1PlayerName: formatSideLabel(side1Players, unknownLabel),
       team2PlayerName: formatSideLabel(side2Players, unknownLabel),
-      sides: matchSides(players),
       gameMode: toCupMatchGameMode(game.game_mode),
       status: game.status,
       result,
-      undecidedHoles:
-        started && !game.is_round_card
-          ? undecidedHoles({
-              ...resultInput,
-              withdrawnDuringMatch: input.submission.anyPlayerWithdrawn === true && soloPlayOn === null,
-            })
-          : null,
       sourceGameId: game.source_game_id,
       createdBy: game.created_by ?? null,
       // #1502/#1488 (K4/K5): «Scorekort levert» + helt-trukket-flagget.
@@ -302,7 +291,7 @@ export function buildCupMatchEntry(input: CupMatchEntryInput): CupMatchEntry {
       winPoints: game.cup_win_points ?? null,
       tiePoints: game.cup_tie_points ?? null,
       isRoundCard: game.is_round_card ?? false,
-      neverPlayed: input.neverPlayed ?? false,
+      cardFinished: input.sourceFinished ?? false,
     },
     performance: buildPerformanceGame(input, holes),
   };

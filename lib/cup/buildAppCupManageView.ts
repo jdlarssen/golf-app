@@ -1,26 +1,17 @@
 import { preferredName } from './computeCupPlayerPoints';
-import type { AppCupFinishMatch, AppCupManageMatch, AppCupManageView, AppCupSwapCandidates } from './appCupManageView';
+import type { AppCupManageMatch, AppCupManageView, AppCupSwapCandidates } from './appCupManageView';
 import { cupMatchStatusKey, cupMatchStatusValues } from './cupMatchStatusLabel';
 import { remainingPartnerName } from './cupSoloPartner';
 import { cupProgress } from './cupRoomRows';
 import { withOtherGroup } from './otherGroups';
-import { matchTitle } from './cupRoster';
-import { isNotStartedCupMatch, isOpenForWithdrawal, losesItsPointsAtFinish } from './cupWithdrawalOutcome';
+import { isNotStartedCupMatch, isOpenForWithdrawal } from './cupWithdrawalOutcome';
 import { activeCupHosts, matchBlocksOneTapFinish } from './matchSubmissionStatus';
-import { undecidedMatches } from './undecidedMatches';
 import { unregisteredSideAwards } from './sideAwardsRegistered';
 import type { CupSideReportsResult } from './cupSideReports';
 import type { CupSwapCandidate } from './cupSwapCandidates';
 import type { CupSnapshot } from './getCupSnapshot';
 
 type Match = CupSnapshot['leaderboard']['matches'][number];
-
-/** `cup.manage.mot`. The app has Norwegian text only. */
-const VERSUS = 'mot';
-
-/** The matches that give no points when it is finished now, as the app names them. */
-const losingPoints = (matches: readonly Match[]) =>
-  matches.filter(losesItsPointsAtFinish).map((match) => matchTitle(match.matchLabel, match.sides, VERSUS));
 
 function hasWithdrawal(match: Match): boolean {
   return match.withdrawal != null || match.soloPlayOn != null;
@@ -31,22 +22,6 @@ function bundleOf(matches: readonly Match[], match: Match): Match[] {
   return matches.filter((other) => (other.sourceGameId ?? other.gameId) === root);
 }
 
-/** What the organiser must know about the matches before the round is finished (#3174). */
-function matchesOnIt(matches: readonly Match[]): Pick<AppCupFinishMatch, 'matchesOnIt'> {
-  const playing = matches.filter((match) => match.status === 'active').length;
-  const neverStarted = losingPoints(matches);
-  return playing + neverStarted.length > 0 ? { matchesOnIt: { playing, neverStarted } } : {};
-}
-
-/** The game itself, when it is a match, and the matches on it that have no result yet. */
-function undecidedOn(matches: readonly Match[], gameId: string): Pick<AppCupFinishMatch, 'undecided'> {
-  const undecided = undecidedMatches(
-    matches.filter((match) => match.gameId === gameId || match.sourceGameId === gameId),
-    { all: true, versus: VERSUS },
-  );
-  return undecided.length > 0 ? { undecided } : {};
-}
-
 /**
  * Why a bundle cannot be swapped, in the same order and with the same codes as
  * `validateMatchSwap`: the whole bundle must be scheduled, and a withdrawal frees
@@ -54,7 +29,7 @@ function undecidedOn(matches: readonly Match[], gameId: string): Pick<AppCupFini
  */
 function swapBlock(bundle: readonly Match[]): AppCupSwapCandidates['blocked'] {
   if (bundle.some((match) => match.status !== 'scheduled')) return 'already_started';
-  return bundle.some((match) => match.neverPlayed !== true && hasWithdrawal(match)) ? 'match_has_withdrawal' : null;
+  return bundle.some(hasWithdrawal) ? 'match_has_withdrawal' : null;
 }
 
 function nameLookup(snapshot: CupSnapshot, unknownLabel: string) {
@@ -128,7 +103,7 @@ export function buildAppCupManageView(
       status: match.playOnChoicePending === true && showChoice ? 'playOnPending' : statusKey,
       withdrawnName: values.name,
       walkoverTeam: values.team,
-      canSwap: match.neverPlayed !== true && swapBlock(bundleOf(leaderboard.matches, match)) === null,
+      canSwap: swapBlock(bundleOf(leaderboard.matches, match)) === null,
       choice: showChoice
         ? {
             partnerName: partnerName as string,
@@ -182,11 +157,7 @@ export function buildAppCupManageView(
         side1: match.team1PlayerName,
         side2: match.team2PlayerName,
         blocksFinish: matchBlocksOneTapFinish(match),
-        ...matchesOnIt(leaderboard.matches.filter((other) => other.sourceGameId === match.gameId)),
-        ...undecidedOn(leaderboard.matches, match.gameId),
       })),
-      unstarted: losingPoints(leaderboard.matches),
-      undecided: undecidedMatches(leaderboard.matches, { all: true, versus: VERSUS }),
     },
   };
 }
@@ -213,10 +184,11 @@ export function buildAppCupSwapCandidates(
 
   const bundle = bundleOf(leaderboard.matches, match);
   const team1 = new Set(bundle.flatMap((other) => other.team1UserIds ?? []));
-  const idsIn = (matches: readonly Match[]) => [
-    ...new Set(matches.flatMap((other) => [...(other.team1UserIds ?? []), ...(other.team2UserIds ?? [])])),
+  const inBundle = [
+    ...new Set(
+      bundle.flatMap((other) => [...(other.team1UserIds ?? []), ...(other.team2UserIds ?? [])]),
+    ),
   ];
-  const inBundle = idsIn(bundle);
 
   return {
     gameId: match.gameId,
@@ -225,7 +197,7 @@ export function buildAppCupSwapCandidates(
     side2: match.team2PlayerName,
     blocked: swapBlock(bundle),
     bundled: bundle.length > 1,
-    out: idsIn(bundle.filter((other) => other.neverPlayed !== true)).map((userId) => ({
+    out: inBundle.map((userId) => ({
       userId,
       name: nameOf(userId),
       teamName: team1.has(userId) ? tournament.team_1_name : tournament.team_2_name,

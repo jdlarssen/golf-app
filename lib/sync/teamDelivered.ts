@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
-import { conflictRecordFor, lockedNotice, readerOf, type ConflictRecordInput } from './conflict';
+import { conflictRecordFor, type ConflictRecordInput } from './conflict';
 import type { ConflictRecord } from './db';
 
 /**
@@ -13,12 +13,13 @@ import type { ConflictRecord } from './db';
  * notice. Any other stamp is a newer number, which the lock had no part in: a
  * global admin passes the lock.
  *
- * A stroke kept for another team gets the notice about a delivered card.
+ * `'other-team'`: the lock refused a stroke kept for another team. The queue puts
+ * the item in quarantine, where the notice says that the card is delivered.
  */
 export async function noticeForReplacedStroke(
   client: SupabaseClient<Database>,
   { serverStamp, ...input }: ConflictRecordInput & { serverStamp: string },
-): Promise<ConflictRecord | null> {
+): Promise<ConflictRecord | 'other-team' | null> {
   const notice = conflictRecordFor(input);
   if (!notice) return null;
   if (Date.parse(serverStamp) !== Date.parse(input.existing.clientUpdatedAt) + 1) return notice;
@@ -32,7 +33,7 @@ export async function noticeForReplacedStroke(
   } catch {
     // No answer: the stamp has said it.
   }
-  if (!(await isOwnTeam(client, notice, readerOf(input)))) return lockedNotice(input, 'closed');
+  if (!(await isOwnTeam(client, notice, input.currentUserId))) return 'other-team';
   return { ...notice, teamDelivered: true };
 }
 
@@ -44,8 +45,8 @@ export function noticeForTeamDelivery(input: ConflictRecordInput): ConflictRecor
 
 /**
  * Is the row on the team of the one holding this phone? «Laget har levert» is about
- * the reader's own team, so no answer means no. Is the reader unknown (`readerOf`), the
- * notice is about their own row (`conflictRecordFor`).
+ * the reader's own team, so no answer means no. Without a session a notice is only
+ * ever about the reader's own row (`conflictRecordFor`).
  */
 export async function isOwnTeam(
   client: SupabaseClient<Database>,

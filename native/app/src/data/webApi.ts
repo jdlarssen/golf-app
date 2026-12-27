@@ -68,23 +68,19 @@ export type WebApiCall =
   | { ok: false; reason: WebApiFailure };
 
 /**
- * Bearer-tokenet for denne enheten, eller hvorfor vi ikke har det.
+ * Bearer-tokenet for denne enheten, eller `null` når vi ikke har en sesjon.
  *
  * Samme form som `currentDeviceUserId` i `supabase.ts`: `getSession` leser
  * lokalt lager og svarer også uten nett, og et kast skal aldri velte flyten —
  * det leses som «ingen sesjon», og kalleren stopper med `unauthorized` i stedet
  * for å sende et kall uten token.
- *
- * Er tokenet utløpt, fornyer `getSession` det på nettet. Når ikke fornyelsen
- * fram, er spilleren fortsatt innlogget (#3044): da er svaret `network`.
  */
-async function accessToken(): Promise<{ token: string } | { reason: 'unauthorized' | 'network' }> {
+async function accessToken(): Promise<string | null> {
   try {
-    const { data, error } = await supabase.auth.getSession();
-    if (data.session) return { token: data.session.access_token };
-    return { reason: error?.name === 'AuthRetryableFetchError' ? 'network' : 'unauthorized' };
+    const { data } = await supabase.auth.getSession();
+    return data.session?.access_token ?? null;
   } catch {
-    return { reason: 'unauthorized' };
+    return null;
   }
 }
 
@@ -134,10 +130,10 @@ export async function callWebRoute(
   const target = webUrl(path);
   if (!target.ok) return { ok: false, reason: target.reason };
 
-  const access = await accessToken();
-  if ('reason' in access) return { ok: false, reason: access.reason };
+  const token = await accessToken();
+  if (!token) return { ok: false, reason: 'unauthorized' };
 
-  return send(target.url, path, method, { Authorization: `Bearer ${access.token}` }, body, options?.timeoutMs);
+  return send(target.url, path, method, { Authorization: `Bearer ${token}` }, body, options?.timeoutMs);
 }
 
 /**
@@ -189,12 +185,4 @@ async function send(
     console.error(`[webApi] ${method} ${path} feilet`, err);
     return { ok: false, reason: 'network' };
   }
-}
-
-/**
- * Koden i et avslag. `reason` er en grunn eldre apper ikke kjenner; de leser
- * `error`, som alltid er en kode de har (`lib/api/refusalBody.ts`, #3174).
- */
-export function refusalCode(body: Record<string, unknown>): unknown {
-  return body.reason ?? body.error;
 }

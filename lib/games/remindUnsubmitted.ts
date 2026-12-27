@@ -1,7 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
 import { getAdminClient } from '@/lib/supabase/admin';
-import { openRoundOf } from '@/lib/games/roundBundle';
 import { sendDeliveryReminder } from '@/lib/notifications/deliveryReminder';
 import {
   countUnremindable,
@@ -96,9 +95,10 @@ export type ReminderPreview =
       /**
        * Holes entered by each active player without a card, and who has delivered
        * a card that lacks holes, for the finish pages.
-       * For a cup match they are the round's: that is where its strokes are.
+       * Left out for a cup match that reads another round's strokes: it has no
+       * rows of its own, and counting them would say «0 av 18».
        */
-      holes: HoleCounts;
+      holes?: HoleCounts;
     }
   | ReminderBlocked;
 
@@ -110,7 +110,7 @@ type ReminderContext = {
   targets: PlayerRow[];
   unremindable: UnremindableCounts;
   lastRemindedAt: string | null;
-  holes: HoleCounts;
+  holes?: HoleCounts;
 };
 
 /**
@@ -163,12 +163,6 @@ async function loadReminderContext(
   if (gameError) throw gameError;
   if (!game) return { ok: false, reason: 'not_found' };
   if (game.status !== 'active') return { ok: false, reason: 'not_active' };
-  // #3174: the cards of a match are delivered on the round it reads, and only
-  // while that is being played.
-  if (game.source_game_id) {
-    const round = await openRoundOf(admin, game);
-    return round ? loadReminderContext(admin, round) : { ok: false, reason: 'not_active' };
-  }
 
   // #1441: front9/back9-spill er «ferdig» ved 9 hull, ikke 18.
   const range = holeRangeForGame(game);
@@ -236,18 +230,21 @@ async function loadReminderContext(
     targets: selectDeliveryReminderTargets(selection),
     unremindable: countUnremindable(selection),
     lastRemindedAt: latestReminder(players),
-    holes: {
-      total: expectedHoles,
-      byUser: Object.fromEntries(
-        players
-          .filter((p) => p.submitted_at == null && p.withdrawn_at == null)
-          .map((p) => [p.user_id, filledByUser.get(p.user_id) ?? 0]),
-      ),
-      shortCards: players
-        .filter((p) => p.submitted_at != null && p.withdrawn_at == null)
-        .filter((p) => (filledByUser.get(p.user_id) ?? 0) < expectedHoles)
-        .map((p) => p.user_id),
-    },
+    holes:
+      game.source_game_id != null
+        ? undefined
+        : {
+            total: expectedHoles,
+            byUser: Object.fromEntries(
+              players
+                .filter((p) => p.submitted_at == null && p.withdrawn_at == null)
+                .map((p) => [p.user_id, filledByUser.get(p.user_id) ?? 0]),
+            ),
+            shortCards: players
+              .filter((p) => p.submitted_at != null && p.withdrawn_at == null)
+              .filter((p) => (filledByUser.get(p.user_id) ?? 0) < expectedHoles)
+              .map((p) => p.user_id),
+          },
   };
 }
 
@@ -321,7 +318,7 @@ export async function sendReminders(gameId: string): Promise<ReminderResult> {
     const { data: stamped, error } = await admin
       .from('game_players')
       .update({ deliver_reminder_sent_at: new Date().toISOString() })
-      .eq('game_id', game.id)
+      .eq('game_id', gameId)
       .in(
         'user_id',
         landed.map((t) => t.user_id),

@@ -16,6 +16,7 @@ export function GroupSelect({
   team,
   value,
   onChange,
+  disabled,
   testID,
 }: {
   /** Alle på lista unntatt spilleren selv. */
@@ -23,6 +24,7 @@ export function GroupSelect({
   team: CupTeam;
   value: number | null;
   onChange: (group: number | null) => void;
+  disabled?: boolean;
   testID: string;
 }) {
   const { colors } = useTheme();
@@ -43,8 +45,9 @@ export function GroupSelect({
         accessibilityRole="button"
         accessibilityLabel={`${GUEST_TEXT.group}: ${label(value)}`}
         accessibilityState={{ expanded: open }}
+        disabled={disabled}
         onPress={() => setOpen((now) => !now)}
-        style={[styles.field, { backgroundColor: colors.surface, borderColor: colors.fieldBorder }]}
+        style={[styles.field, { backgroundColor: colors.surface, borderColor: colors.fieldBorder }, disabled && styles.dimmed]}
         testID={testID}
       >
         <Text style={[styles.value, { color: colors.text }]}>{label(value)}</Text>
@@ -57,11 +60,12 @@ export function GroupSelect({
               key={group ?? 'none'}
               accessibilityRole="radio"
               accessibilityState={{ selected: group === value }}
+              disabled={disabled}
               onPress={() => {
                 onChange(group);
                 setOpen(false);
               }}
-              style={[styles.option, i > 0 && [styles.ruled, { borderTopColor: colors.divider }]]}
+              style={[styles.option, i > 0 && [styles.ruled, { borderTopColor: colors.divider }], disabled && styles.dimmed]}
               testID={`${testID}-${group ?? 'none'}`}
             >
               <RadioMark on={group === value} />
@@ -89,5 +93,6 @@ const styles = StyleSheet.create({
   options: { marginTop: 8 },
   option: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 8 },
   ruled: { borderTopWidth: 1 },
+  dimmed: { opacity: 0.45 },
   optionText: { ...interLine(14, 20, { multiline: true }), fontFamily: FONTS.sans, flex: 1 },
 });

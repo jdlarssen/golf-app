@@ -3,7 +3,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
 import { afterLogin } from '@/lib/auth/afterLogin';
 import { isInviteToken } from '@/lib/auth/getInviteLoginContext';
-import { inBundle } from '@/lib/games/roundBundle';
 import { isRosterLocked } from '@/lib/games/status';
 import { getAdminClient } from '@/lib/supabase/admin';
 
@@ -27,9 +26,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
  */
 export type OpenInvitationResult =
   | { status: 'in_game'; gameId: string }
-  | { status: 'started' | 'other_account' }
-  /** `inCup`: the round is in a cup, where the players are set (#3174). */
-  | { status: 'no_game'; inCup?: true };
+  | { status: 'started' | 'no_game' | 'other_account' };
 
 type InvitationRow = {
   email: string;
@@ -76,9 +73,9 @@ export async function openInvitation(
 
   const { data: game, error: gameError } = await admin
     .from('games')
-    .select('status, registration_type, tournament_id, is_round_card, source_game_id')
+    .select('status, registration_type')
     .eq('id', gameId)
-    .maybeSingle();
+    .maybeSingle<{ status: string; registration_type: string }>();
   if (gameError) throw new Error(`openInvitation: game read failed: ${gameError.message}`);
 
   // Same test as `afterLogin`: `both` counts as a team game there.
@@ -92,6 +89,5 @@ export async function openInvitation(
   // A draft is hidden from everyone but the organiser, also with a roster spot (#2445).
   if (!game || game.status === 'draft') return { status: 'no_game' };
   if (onRoster) return { status: 'in_game', gameId };
-  if (isRosterLocked(game.status)) return { status: 'started' };
-  return (await inBundle(admin, gameId, game)) ? { status: 'no_game', inCup: true } : { status: 'no_game' };
+  return isRosterLocked(game.status) ? { status: 'started' } : { status: 'no_game' };
 }

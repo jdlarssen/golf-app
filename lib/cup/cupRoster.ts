@@ -69,24 +69,7 @@ export type CupRoster = {
 export type CupRosterGame = {
   status: 'draft' | 'scheduled' | 'active' | 'finished';
   players: readonly CupNamedPlayerRow[];
-  /** `neverPlayedMatches`: et trekk her står også etter at det er angret. */
-  neverPlayed?: boolean;
-  startedAt?: string | null;
 };
-
-/**
- * #3174: er trekket fra en kamp som aldri blir spilt, angret? En angring lar
- * raden stå, men spilleren har da en kamp uten trekk som ikke har startet, eller
- * som startet etter trekket.
- */
-export function wasUndone(games: ReadonlyArray<CupRosterGame>, userId: string, withdrawnAt: string): boolean {
-  return games.some(
-    (g) =>
-      g.neverPlayed !== true &&
-      (isNotStartedCupMatch(g.status) || (g.startedAt != null && Date.parse(g.startedAt) > Date.parse(withdrawnAt))) &&
-      g.players.some((p) => p.user_id === userId && p.withdrawn_at == null),
-  );
-}
 
 function preferredName(
   p: { name: string | null; nickname: string | null } | null,
@@ -109,22 +92,6 @@ export function formatSideLabel(
   if (sidePlayers.length === 0) return unknownLabel;
   if (sidePlayers.length === 1) return preferredName(sidePlayers[0].users, unknownLabel);
   return sidePlayers.map((p) => preferredName(p.users, unknownLabel)).join('/');
-}
-
-/** The names on each side of a match, or `null` when a side lacks one (#3174). */
-export function matchSides(players: readonly CupNamedPlayerRow[]): [string, string] | null {
-  const [one, two] = [1, 2].map((team) => players.filter((p) => p.team_number === team));
-  if (![one, two].every((side) => side.length > 0 && side.every((p) => p.users && playerName(p.users)))) return null;
-  return [formatSideLabel(one, ''), formatSideLabel(two, '')];
-}
-
-/**
- * «Selma mot Nina · Singel · hull 10–18» (#3174): two matches can have the same
- * name, so a list that asks somebody to act says who plays. Without the names it
- * is the match's own, and `null` when that is missing too.
- */
-export function matchTitle(label: string | null, sides: readonly [string, string] | null | undefined, versus: string): string | null {
-  return [sides && `${sides[0]} ${versus} ${sides[1]}`, label].filter(Boolean).join(' · ') || null;
 }
 
 function toRosterPlayer(p: CupNamedPlayerRow): CupRosterPlayer {
@@ -165,11 +132,7 @@ export function buildCupRoster(
       // #1814: «Trukket» settes av enhver trukket rad i en kamp som ennå ikke
       // har startet — ikke bare det første treffet over; den første kampen i
       // rekkefølgen kan godt være en hen alt har spilt.
-      if (
-        notStarted &&
-        p.withdrawn_at != null &&
-        !(g.neverPlayed === true && wasUndone(gamesInOrder, p.user_id, p.withdrawn_at))
-      ) {
+      if (notStarted && p.withdrawn_at != null) {
         const row =
           p.team_number === 1
             ? team1Map.get(p.user_id)

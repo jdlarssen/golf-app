@@ -25,7 +25,6 @@ import {
   resolveSiblingScoreData,
 } from './holePageData';
 import {
-  buildMiniCupHoleProps,
   computeSkinsStake,
   computeWolfContext,
 } from './holePageScoring';
@@ -205,7 +204,6 @@ export default async function HolePage({ params }: { params: Params }) {
   const isBBB = game.game_mode === 'bingo_bango_bongo';
   const isPatsome = game.game_mode === 'patsome';
   const isRoundRobin = game.game_mode === 'round_robin';
-  const isMiniCup = game.game_mode === 'mini_cup';
 
   const data = await fetchHolePageData({
     supabase,
@@ -219,7 +217,7 @@ export default async function HolePage({ params }: { params: Params }) {
     myFormerTeamRowOwnerIds,
     flightFormerRowOwnerIds,
     siblingMatch,
-    modes: { isWolf, isSkins, isBBB, isPatsome, isMiniCup },
+    modes: { isWolf, isSkins, isBBB, isPatsome },
     // #2283: whether the hole's side-contest claims are read at all.
     canReportSideClaims: canReportSideClaims({ game, allPlayers, userId }),
   });
@@ -401,14 +399,6 @@ export default async function HolePage({ params }: { params: Params }) {
         broBridge={broBridge}
         teeShots={buildTeeShotTeams({ game, allPlayers, flight, unknownPlayer })}
         sideContest={sideContest}
-        miniCup={buildMiniCupHoleProps({
-          game,
-          allPlayers,
-          me,
-          unknownPlayer,
-          holes: data.parHoles,
-          scores: data.miniCupScores,
-        })}
         players={playersForClient}
       />
     </main>

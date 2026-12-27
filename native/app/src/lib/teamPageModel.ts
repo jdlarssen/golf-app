@@ -11,16 +11,12 @@
 //    takket nei), og av dem de som har sagt ja. Kapteinen har meldt på laget og teller
 //    som et ja.
 //  - «•••» står for den som har sagt ja eller ikke har svart. «Send på nytt» bare for
-//    den som ikke har svart, «Gi kapteinsrollen» bare for den som har sagt ja, har
-//    plass i runden og ikke er gjest (0228), og «Fjern fra laget» for begge. En spiller
-//    arrangøren har satt på laget (`seatOnly`), har ingen meny (#3192).
-//  - Er kapteinens forespørsel lukket, er laget ikke påmeldt: ingen ledige plasser og
-//    ingenting å endre (`isClosedTeam`, #3192).
+//    den som ikke har svart, «Gi kapteinsrollen» bare for den som har sagt ja og ikke er
+//    gjest (0228), og «Fjern fra laget» for begge.
 import type { AppTeamPageTeam } from '../../../../lib/games/appRoundInviteView';
 import {
   answeredYes as answeredYesOf,
   freeSlotCount as freeSlotsOf,
-  isTeamClosed,
   memberState,
   menuActions,
   orderedMembers,
@@ -31,14 +27,8 @@ import {
 export { memberState, menuActions, orderedMembers };
 export type { MemberState, MenuAction } from '../../../../lib/games/teamPageModel';
 
-/** Kapteinens forespørsel er lukket, så laget er ikke påmeldt. */
-export function isClosedTeam(team: Pick<AppTeamPageTeam, 'captain'>): boolean {
-  return isTeamClosed(team.captain);
-}
-
-/** Plassene ingen rad holder. 0 når formatet ikke har en lagstørrelse, og når laget ikke er påmeldt. */
-export function freeSlotCount(team: Pick<AppTeamPageTeam, 'game' | 'captain' | 'members'>): number {
-  if (isClosedTeam(team)) return 0;
+/** Plassene ingen rad holder. 0 når formatet ikke har en lagstørrelse. */
+export function freeSlotCount(team: Pick<AppTeamPageTeam, 'game' | 'members'>): number {
   return freeSlotsOf(team.game.teamSize, team.members.length);
 }
 
@@ -97,9 +87,8 @@ export function teamLineup(team: AppTeamPageTeam): LineupEntry[] {
 
 /**
  * Kan kapteinen endre laget nå? Ikke når påmeldingen er stengt, fristen er ute
- * eller runden har startet (`signupsClosed` dekker alle tre fra serveren), og ikke
- * når kapteinens egen forespørsel er lukket (#3192).
+ * eller runden har startet (`signupsClosed` dekker alle tre fra serveren).
  */
-export function canEditTeam(team: Pick<AppTeamPageTeam, 'kind' | 'game' | 'captain'>): boolean {
-  return team.kind === 'captain' && !team.game.signupsClosed && !isClosedTeam(team);
+export function canEditTeam(team: Pick<AppTeamPageTeam, 'kind' | 'game'>): boolean {
+  return team.kind === 'captain' && !team.game.signupsClosed;
 }

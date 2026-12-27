@@ -59,13 +59,6 @@ it('trukket av seg selv der spillet ikke lar det angres: ingen knapp som alltid 
   expect(screen.queryByTestId('withdrawn-undo')).toBeNull();
 });
 
-it('trukket mens gruppa spiller videre: «Før for de andre» åpner hullet, og angring står under', async () => {
-  const { onNavigate } = await renderStub({ kind: 'withdrawn', bySelf: true, canUndo: true, mateHole: 4 });
-  await fireEvent.press(screen.getByRole('button', { name: 'Før for de andre' }));
-  expect(onNavigate).toHaveBeenCalledWith('Hole', { gameId: 'g1', holeNumber: 4 });
-  expect(screen.getByTestId('withdrawn-undo')).toBeTruthy();
-});
-
 it('trukket fra en cup-kamp før start: sier hvem som kan angre, og tilbyr ingen angring (#2752)', async () => {
   await renderStub({ kind: 'cupWithdrawn', bySelf: true });
   expect(screen.getByTestId('cup-withdrawn-banner')).toHaveTextContent(/må arrangøren angre trekket/);
@@ -263,11 +256,4 @@ it.each<[string, TicketStubModel, string]>([
   // Første tekst i blokken er setningen; knapper kommer etter den.
   const [sentence] = within(screen.getByTestId(testID)).getAllByText(/./);
   expect(sentence).toHaveStyle({ fontSize: 13, color: PALETTES.light.muted });
-});
-
-it('hovedknappen har luft rundt teksten når den går over flere linjer', async () => {
-  await renderStub({ kind: 'active', state: 'in_progress', played: 13, total: 18, nextHole: 14 });
-  // Hjørnet er halve høyden med vanlig skrift, og vokser ikke inn i teksten når knappen gjør det.
-  expect(screen.getByTestId('primary-cta')).toHaveStyle({ paddingVertical: 8, paddingHorizontal: 24, borderRadius: 28 });
-  expect(screen.getByText('Fortsett på hull 14')).toHaveStyle({ textAlign: 'center' });
 });

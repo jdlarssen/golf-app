@@ -112,16 +112,6 @@ describe('TeamRegistrationForm (#2840 del 5)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('the way to «Venner» closes the sheet, so it is not open on the way back', () => {
-    renderForm(2);
-    fireEvent.click(screen.getByTestId('add-friend'));
-    const link = screen.getByRole('link', { name: 'Gå til Venner' });
-    // jsdom cannot navigate.
-    link.addEventListener('click', (e) => e.preventDefault());
-    fireEvent.click(link);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
   it('without friends: the note and a whole «Legg til en venn»', () => {
     renderForm(4, []);
     expect(screen.getByTestId('team-no-friends')).toHaveTextContent(
@@ -182,17 +172,5 @@ describe('TeamRegistrationForm (#2840 del 5)', () => {
       'data-error-code',
       'teammate_not_friend',
     );
-  });
-
-  it.each([
-    ['db_error', 'Klarte ikke å fullføre handlingen. Prøv igjen om litt.'],
-    ['cup_round', 'Påmeldingen er stengt. Runden hører til en cup, og arrangøren velger spillerne der.'],
-  ])('%s is said in the form, and the team stays (#3174)', async (error, text) => {
-    submitTeamRegistrationMock.mockResolvedValue({ ok: false, error });
-    renderForm(2);
-    fireEvent.click(row('u1'));
-    fireEvent.click(submitButton());
-    expect(await screen.findByText(text)).toBeInTheDocument();
-    await waitFor(() => expect(submitButton()).toBeEnabled());
   });
 });

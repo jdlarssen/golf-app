@@ -12,7 +12,7 @@ import { getServerClient } from '@/lib/supabase/server';
 import { requireAdminOrCreator } from '@/lib/admin/auth';
 import { expectAffected } from '@/lib/supabase/affectedRows';
 import type { GameStatus } from '@/lib/games/status';
-import { readFailed, removalLocked } from '@/lib/games/roundBundle';
+import { removalLocked } from '@/lib/games/roundBundle';
 import { getAdminClient } from '@/lib/supabase/admin';
 import {
   expectedTeamSize,
@@ -32,6 +32,10 @@ import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
  * are creator-surface-specific: pre-start roster removal and cancelling a
  * pending game-invite.
  */
+
+function detailPathFor(isAdmin: boolean, gameId: string): string {
+  return isAdmin ? `/admin/games/${gameId}` : `/games/${gameId}/spillere`;
+}
 
 /**
  * Remove a player from a game's roster before it starts. Only draft/scheduled —
@@ -67,8 +71,7 @@ export async function removePlayerFromGame(
   const locale = await getLocale();
   const supabase = await getServerClient();
   const ctx = await requireAdminOrCreator(supabase, gameId);
-  // The page the form is on, also for an admin: the receipt belongs there.
-  const detailPath = `/games/${gameId}/spillere`;
+  const detailPath = detailPathFor(ctx.isAdmin, gameId);
 
   const playerUserId = String(formData.get('user_id') ?? '').trim();
   if (!playerUserId) {
@@ -88,8 +91,9 @@ export async function removePlayerFromGame(
       mode_config: unknown;
     }>();
   if (!game) redirect({ href: rosterErrorHref(detailPath, 'not_found'), locale });
-  const locked = await removalLocked(getAdminClient(), gameId, game, playerUserId, ctx.isAdmin).catch(readFailed);
-  if (locked !== false) redirect({ href: rosterErrorHref(detailPath, locked ? 'cup_roster_locked' : 'db_players'), locale });
+  if (await removalLocked(getAdminClient(), gameId, game, playerUserId, ctx.isAdmin)) {
+    redirect({ href: rosterErrorHref(detailPath, 'cup_roster_locked'), locale });
+  }
   const lockedCode = removalLockedCode(cardModeOf(game.game_mode, game.mode_config));
   if (game.status !== 'draft' && game.status !== 'scheduled') {
     // Active/finished: removal isn't allowed — use withdrawal where there is one.
@@ -186,8 +190,8 @@ export async function cancelGameInvitation(
 ): Promise<void> {
   const locale = await getLocale();
   const supabase = await getServerClient();
-  await requireAdminOrCreator(supabase, gameId);
-  const detailPath = `/games/${gameId}/spillere`;
+  const ctx = await requireAdminOrCreator(supabase, gameId);
+  const detailPath = detailPathFor(ctx.isAdmin, gameId);
 
   const invitationId = String(formData.get('invitation_id') ?? '').trim();
   if (!invitationId) {

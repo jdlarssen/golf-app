@@ -1,7 +1,6 @@
 import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { isPubliclyViewable } from './publicSignupVisibility';
-import { outsideCups } from './signupClosed';
 import type { DiscoverableOpenGame } from './getDiscoverableGames';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
 import type { StartType } from './startType';
@@ -34,11 +33,11 @@ export async function getPublicDiscoverableGames(): Promise<
   const admin = getAdminClient();
   const now = new Date();
 
-  const { data, error } = await outsideCups(admin
+  const { data, error } = await admin
     .from('games')
     .select(
-      'id, name, short_id, scheduled_tee_off_at, registration_mode, status, signups_closed_at, signup_deadline, tournament_id, is_round_card, source_game_id, game_mode, mode_config, hole_segment, hole_from, hole_to, start_type, timezone, courses(name)',
-    ))
+      'id, name, short_id, scheduled_tee_off_at, registration_mode, status, signups_closed_at, signup_deadline, game_mode, mode_config, hole_segment, hole_from, hole_to, start_type, timezone, courses(name)',
+    )
     // Påmeldingsmåten ER synligheten (#357): open + manual_approval er
     // oppdagbare, invite_only er privat. Speiler isPubliclyViewable.
     .eq('status', 'scheduled')
@@ -69,7 +68,14 @@ export async function getPublicDiscoverableGames(): Promise<
 
   return (data ?? [])
     .filter((row) => !isPastTerminDay(row.scheduled_tee_off_at, now))
-    .filter((row) => isPubliclyViewable(row))
+    .filter((row) =>
+      isPubliclyViewable({
+        status: row.status,
+        registration_mode: row.registration_mode,
+        signups_closed_at: row.signups_closed_at,
+        signup_deadline: row.signup_deadline,
+      }),
+    )
     .map((row) => {
       const course = row.courses;
       return {

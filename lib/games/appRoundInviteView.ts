@@ -48,8 +48,7 @@ export type AppRoundInviteView = {
   hasTeamPage?: boolean;
   /**
    * #2482: at `closed`, why and since when: by hand, or the organiser's
-   * deadline. At `pending` too (#3174), `null` while the signup is open: in a
-   * cup the request can never be approved. Optional: an older server sends none, and an older build ignores
+   * deadline. Optional: an older server sends none, and an older build ignores
    * it (the app's text for this is the next build's).
    */
   closure?: SignupClosure | null;
@@ -155,20 +154,6 @@ export type AppTeamPagePerson = {
 export type AppTeamPageMember = AppTeamPagePerson & {
   /** #2607: no captaincy for a guest; an unknown user reads as a guest. */
   isGuest: boolean;
-  /**
-   * #3192: somebody else turned this teammate down (`wasTurnedDown`). The row
-   * stays: no «Bytt med en venn», and it holds no seat. Absent otherwise.
-   */
-  turnedDown?: true;
-  /**
-   * #3192: on the team by the seat the organiser gave them, not by an open
-   * request to it. `status` is then `approved`, and the captain cannot change
-   * them. Without any request to the team, `requestId` is the user's id. Absent
-   * otherwise.
-   */
-  seatOnly?: true;
-  /** #3192: in the round now. A new captain must be (0228). Absent otherwise. */
-  hasSeat?: true;
 };
 
 export type AppTeamPageGame = {
@@ -185,8 +170,6 @@ export type AppTeamPageGame = {
   signupsClosed: boolean;
   /** The round has started or finished (`status !== 'scheduled'`). */
   started: boolean;
-  /** #3174: closed because the round belongs to a cup. Optional: an older server sends none. */
-  inCup?: boolean;
   /**
    * #2840: players per team, the captain included (`resolveTeamSize`), so the
    * app can show the free seats. Null when the format has no team size.
@@ -278,6 +261,6 @@ export function buildAppRoundInviteView(
     signupPath: `/signup/${game.short_id}`,
     teamSignup: team.teamSignup,
     hasTeamPage: team.hasTeamPage,
-    ...(offer === 'closed' || offer === 'pending' ? { closure: signupClosure(game) } : {}),
+    ...(offer === 'closed' ? { closure: signupClosure(game) } : {}),
   };
 }

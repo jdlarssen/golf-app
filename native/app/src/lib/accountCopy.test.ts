@@ -45,12 +45,12 @@ type WebKey = Exclude<keyof typeof web, 'errors'>;
 type WebErrorKey = keyof typeof web.errors;
 
 // Kartet, ikke lista, er porten: en ny kode i unionen uten rad her gir rød `tsc`.
-// Verdien er webbens banner for samme årsak, eller `null` der appen har sin egen tekst.
+// Verdien er webbens banner for samme årsak.
 const BLOCK_REASON_MAP = {
   admin_account: 'adminBanner',
-  active_engagements: null,
+  active_engagements: 'blockedBanner',
   sole_club_owner: 'soleClubOwnerBanner',
-} as const satisfies Record<DeleteBlockReason, WebKey | null>;
+} as const satisfies Record<DeleteBlockReason, WebKey>;
 
 const BLOCK_REASONS = Object.keys(BLOCK_REASON_MAP) as readonly DeleteBlockReason[];
 
@@ -109,8 +109,6 @@ const WEB_ONLY: Partial<Record<WebKey, string>> = {
   accountFallback: 'appen bruker DISPLAY_NAME_FALLBACK',
   // Appen sier det samme med sin egen felles tekst (`describeDeleteFailure('offline')`).
   offline: 'appen bruker OFFLINE_NOTE',
-  // #3041: appens setning sier hva som avsluttes i appen og hva på nettsiden.
-  blockedBanner: 'appen har sin egen tekst, låst i testen under describeDeleteBlock',
 };
 
 describe('describeDeleteBlock', () => {
@@ -118,22 +116,12 @@ describe('describeDeleteBlock', () => {
     expect(isFinishedSentence(describeDeleteBlock(reason))).toBe(true);
   });
 
-  it.each(
-    (Object.entries(BLOCK_REASON_MAP) as [DeleteBlockReason, WebKey | null][]).filter(
-      (entry): entry is [DeleteBlockReason, WebKey] => entry[1] !== null,
-    ),
-  )('viser webbens banner for «%s»', (reason, webKey) => {
-    expect(describeDeleteBlock(reason)).toBe(web[webKey]);
-  });
-
-  // #3041: en runde som ikke har startet, har ingen «Avslutt runden» i appen.
-  it('sier hvor hver ting avsluttes, også en runde som ikke har startet', () => {
-    const text = describeDeleteBlock('active_engagements');
-    expect(text).toContain('Avslutt runder og cuper i appen, og ligaer på nettsiden.');
-    expect(text).toContain(
-      'En runde som ikke har startet, kan du avlyse på nettsiden, eller starte og avslutte i appen.',
-    );
-  });
+  it.each(Object.entries(BLOCK_REASON_MAP) as [DeleteBlockReason, WebKey][])(
+    'viser webbens banner for «%s»',
+    (reason, webKey) => {
+      expect(describeDeleteBlock(reason)).toBe(web[webKey]);
+    },
+  );
 });
 
 describe('describeDeleteFailure', () => {
@@ -178,6 +166,7 @@ describe('describeDeleteFailure', () => {
 describe('de to kartene', () => {
   it('bruker ULIKE setninger for «active_engagements» før og etter innsending', () => {
     // Det er nettopp her det er lett å ta feil: samme kode, to nøkler på web.
+    expect(describeDeleteBlock('active_engagements')).toBe(web.blockedBanner);
     expect(describeDeleteFailure('active_engagements')).toBe(webErrors.active_games);
     expect(describeDeleteBlock('active_engagements')).not.toBe(
       describeDeleteFailure('active_engagements'),
@@ -251,7 +240,7 @@ describe('deleteBlockWebLink', () => {
 });
 
 describe('regnskapet mot webben (#1904)', () => {
-  it.each([1, 6])('spør med webbens ord om %s slag som ikke er lagret', (count) => {
+  it.each([1, 6])('spør med webbens ord om %s slag som ikke er sendt', (count) => {
     expect(web.unsent).toContain(`{${unsentLostWarning(count).replace(String(count), '#')}}`);
   });
 
@@ -263,7 +252,7 @@ describe('regnskapet mot webben (#1904)', () => {
       'confirmParagraph',
       // Dekket av testen under.
       'unsent',
-      ...Object.values(BLOCK_REASON_MAP).filter((key) => key !== null),
+      ...Object.values(BLOCK_REASON_MAP),
       ...Object.keys(WEB_ONLY),
     ]);
     const webStrings = Object.keys(web)

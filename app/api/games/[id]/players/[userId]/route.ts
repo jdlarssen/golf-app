@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { authenticatedUserId, gameOrganiserAccess } from '@/lib/api/appAuth';
-import { refusalBody } from '@/lib/api/refusalBody';
 import { getAdminClient } from '@/lib/supabase/admin';
 import {
   addExistingPlayerToGameCore,
@@ -33,8 +32,7 @@ import {
 //     200 { alreadyOnRoster: boolean }
 //     401 { error: 'unauthorized' }   403 { error: 'forbidden' }
 //     404 { error: 'not_found' }
-//     409 { error: 'game_locked' | 'game_full' | 'invite_not_allowed' }
-//         ('cup_roster_locked' sendes som { error: 'game_locked', reason }, `refusalBody`)
+//     409 { error: 'game_locked' | 'cup_roster_locked' | 'game_full' | 'invite_not_allowed' }
 //     500 { error: 'add_failed' }
 //
 // 409 bærer flere koder, så appen leser `error` fra kroppen. 404 for et ukjent
@@ -108,7 +106,7 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
 
     if (!result.ok) {
       const { status, error } = REFUSAL[result.reason];
-      return NextResponse.json(refusalBody(error), { status });
+      return NextResponse.json({ error }, { status });
     }
 
     return NextResponse.json({ alreadyOnRoster: result.alreadyOnRoster });

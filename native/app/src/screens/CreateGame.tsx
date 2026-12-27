@@ -137,7 +137,6 @@ import { backTo, openOrReturn } from '../lib/backTo';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import { useOnResume } from '../lib/useOnResume';
 import { FILTER_FIELDS, firstBlockedWordLine } from '../lib/moderationCopy';
-import { usePageLock } from '../lib/pageLock';
 import {
   createFailureBelongsOnWeb,
   describeCreateGameFailure,
@@ -956,13 +955,12 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   const leavingRef = useRef(false);
   // `busy` is drawn one render late; the ref stops a second tap before that.
   const publishing = useRef(false);
-  const pageLock = usePageLock();
   const leaveWhenFocused = useLeaveWhenFocused(navigation);
 
   const publish = useCallback(async () => {
     // Dobbelttrykk-låsen står FØRST: to gjennomkjøringer samtidig ville kjempet
-    // om den samme raden. Et dobbelttrykk på «Neste: Klar?» treffer også hit.
-    if (busy || publishing.current || !draft || pageLock.isNew()) return;
+    // om den samme raden.
+    if (busy || publishing.current || !draft) return;
     // #3019: ordfilteret før skrivingen, med feltets navn (tegning 14). Linja står
     // der publiseringens andre feil står.
     const blocked = blockedWordInDraft(draft);
@@ -1008,7 +1006,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     // Bevisst utenfor `finally`: på suksess er skjermen borte, og knappen skal
     // ikke låses opp igjen på vei ut.
     setBusy(false);
-  }, [busy, draft, gameId, navigation, leaveWhenFocused, pageLock]);
+  }, [busy, draft, gameId, navigation, leaveWhenFocused]);
 
   const stepIndex = STEPS.indexOf(step);
 
@@ -1153,8 +1151,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   const [trayHeight, setTrayHeight] = useState(0);
   useLayoutEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
-    pageLock.opened();
-  }, [step, showTeamsScreen, pageLock]);
+  }, [step, showTeamsScreen]);
   const clubChosen = isValidClubChoice({
     intent: intent === 'klubb' ? 'klubb' : 'kompis',
     groupId: clubId,
@@ -1444,9 +1441,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             pendingProfiles:
               (selfPending && draft.players.some((p) => p.userId === userId) ? 1 : 0) +
               othersPendingCount(draft, rosterSource, userId),
-            goTo: (target) => {
-              if (!pageLock.isNew()) setStep(target);
-            },
+            goTo: (target) => setStep(target),
           })}
           seats={
             showsSeatsAndDeadline(registration.mode, intent === 'klubb') ? (
@@ -1487,9 +1482,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             repeatWeeklyAllowed
               ? {
                   value: repeatWeekly,
-                  onChange: (on: boolean) => {
-                    if (!pageLock.isNew()) setRepeatWeekly(on);
-                  },
+                  onChange: setRepeatWeekly,
                   nextText: repeatWeeklyNextText(draft.teeOffAt),
                 }
               : null
@@ -1498,9 +1491,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             eveningReminderAllowed
               ? {
                   value: eveningReminder,
-                  onChange: (on: boolean) => {
-                    if (!pageLock.isNew()) setEveningReminder(on);
-                  },
+                  onChange: setEveningReminder,
                   preview: eveningReminderPreview(draft),
                 }
               : null

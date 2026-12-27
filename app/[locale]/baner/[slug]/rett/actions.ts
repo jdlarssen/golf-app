@@ -2,7 +2,6 @@
 
 import { redirect } from '@/i18n/navigation';
 import { getLocale } from 'next-intl/server';
-import { revalidatePath } from '@/lib/i18n/revalidateLocalePath';
 import { getServerClient } from '@/lib/supabase/server';
 import { MAX_TEE_BOXES } from '@/lib/courses/constants';
 import { parseCourseHolesAndTees, type ParsedCourseForm } from '@/lib/courses/parseCourseForm';
@@ -56,8 +55,6 @@ export async function changeCourseAction(
     };
   }
 
-  // Empties what the browser's «back» reads, so the form gets the new values.
-  revalidatePath(`/baner/${slug}/rett`);
   const safeNext = safeInternalPath(next);
   const query = new URLSearchParams({ status: result.mode });
   if (safeNext) query.set('next', safeNext);

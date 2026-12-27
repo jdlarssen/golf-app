@@ -6,7 +6,6 @@
 import type { RegistrationMode } from '@/lib/games/registration';
 import { isRosterLocked, type GameStatus } from '@/lib/games/status';
 import { isOpenForSignups } from '@/lib/games/publicSignupVisibility';
-import { isCupRound, type CupLinks } from '@/lib/games/signupClosed';
 import { isRosterFull } from '@/lib/games/teamFormatLimits';
 import { osloDayNumber } from '@/lib/format/osloCalendar';
 import { firstName } from '@/lib/firstName';
@@ -195,15 +194,15 @@ export function inboxCounts({
   return { rosterCount: activeRosterUserIds.length, activeRosterUserIds, queued };
 }
 
-export type SignupInboxState = 'open' | 'closed' | 'cup' | 'inviteOnly' | 'draft' | 'locked';
+export type SignupInboxState = 'open' | 'closed' | 'inviteOnly' | 'draft' | 'locked';
 
 /**
  * The status line at the top. First match wins: a started or finished game is
- * locked, a draft is a draft, a round in a cup is the cup's (#3174), an invite-only game outside a club is
+ * locked, a draft is a draft, an invite-only game outside a club is
  * invite-only, then open or closed by `isOpenForSignups` — a club round on
  * «bare inviterte» is open to its members (owner's answer 2026-10-12).
  */
-export function signupInboxState(game: CupLinks & {
+export function signupInboxState(game: {
   status: GameStatus;
   registration_mode: RegistrationMode;
   signups_closed_at: string | null;
@@ -213,7 +212,6 @@ export function signupInboxState(game: CupLinks & {
 }): SignupInboxState {
   if (isRosterLocked(game.status)) return 'locked';
   if (game.status === 'draft') return 'draft';
-  if (isCupRound(game)) return 'cup';
   if (game.registration_mode === 'invite_only' && game.group_id == null) return 'inviteOnly';
   return isOpenForSignups(game) ? 'open' : 'closed';
 }
@@ -221,41 +219,40 @@ export function signupInboxState(game: CupLinks & {
 /**
  * Can the organiser close or reopen signups? Only a scheduled game, and only
  * where someone can sign up: open, manual approval, or a club round on
- * «bare inviterte», and never in a cup (#3174). The action's guard and the pages read this one rule.
+ * «bare inviterte». The action's guard and the pages read this one rule.
  */
 export function canToggleSignups(
   status: GameStatus | string,
   registrationMode: RegistrationMode,
   groupId: string | null,
-  cup: CupLinks,
 ): boolean {
-  if (status !== 'scheduled' || isCupRound(cup)) return false;
+  if (status !== 'scheduled') return false;
   if (registrationMode === 'open' || registrationMode === 'manual_approval') return true;
   return registrationMode === 'invite_only' && groupId != null;
 }
 
 /**
- * Does «Styr spillere» show the «Påmeldinger» link (#2288)? Always while
- * requests are pending (#1060): the signups page is the only way to them, also
- * on a cup match (#3174). Without any, never on a cup match, whose roster the
- * cup owns, and otherwise only before the start, on rounds that take requests
- * (manual approval, or invite-only, #368) or whose signups can be closed.
+ * Does «Styr spillere» show the «Påmeldinger» link (#2288)? Never on a cup
+ * match, whose roster the cup owns. Otherwise before the start, on rounds
+ * that take requests (manual approval, or invite-only, #368) or whose signups
+ * can be closed; and after the start only while requests are still pending
+ * (#1060), since the signups page is then the only way to them.
  * `pendingCount` is null when the count failed.
  */
 export function showsSignupsLink(round: {
   status: GameStatus | string;
   registrationMode: RegistrationMode;
   groupId: string | null;
-  cup: CupLinks;
+  tournamentId: string | null;
   pendingCount: number | null;
 }): boolean {
+  if (round.tournamentId != null) return false;
   if (round.pendingCount != null && round.pendingCount > 0) return true;
-  if (round.cup.tournament_id != null) return false;
-  if ((round.status !== 'draft' && round.status !== 'scheduled') || isCupRound(round.cup)) return false;
+  if (round.status !== 'draft' && round.status !== 'scheduled') return false;
   return (
     round.registrationMode === 'manual_approval' ||
     round.registrationMode === 'invite_only' ||
-    canToggleSignups(round.status, round.registrationMode, round.groupId, round.cup)
+    canToggleSignups(round.status, round.registrationMode, round.groupId)
   );
 }
 

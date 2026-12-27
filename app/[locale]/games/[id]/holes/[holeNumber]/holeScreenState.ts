@@ -117,8 +117,6 @@ export function useSyncPulse(locale: AppLocale): SyncPulse {
   useEffect(() => {
     return () => {
       if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
-      // Next keeps the hole alive, hidden: without the timer nothing else ends «Sender…».
-      setSyncing(false);
     };
   }, []);
 

@@ -23,7 +23,6 @@ const PROPS = {
   shortId: 'abc123',
   signupsClosedAt: null as string | null,
   signupDeadline: null as string | null,
-  cup: {} as { tournament_id?: string },
   selfRegisteredCount: 0,
 };
 
@@ -60,7 +59,6 @@ describe('RegistrationOverviewSection', () => {
     { name: 'planlagt, åpen påmelding', props: { registrationMode: 'open' as never }, shown: true },
     { name: 'påmeldingen stengt', props: { signupsClosedAt: '2026-10-18T10:00:00Z' }, shown: false },
     { name: 'bare inviterte', props: { registrationMode: 'invite_only' as never }, shown: false },
-    { name: 'runde i en cup (#3174)', props: { cup: { tournament_id: 'cup' } }, shown: false },
     { name: 'utkast', props: { gameStatus: 'draft' as never }, shown: false },
   ])('$name → delelenke $shown', async ({ props, shown }) => {
     serverMock = buildSupabaseMock([{ data: null, error: null, count: 0 }]);
@@ -68,6 +66,5 @@ describe('RegistrationOverviewSection', () => {
     render(await RegistrationOverviewSection({ ...PROPS, ...props }));
     expect(screen.queryByTestId('poster-link') !== null).toBe(shown);
     expect(screen.queryByDisplayValue('https://tornygolf.no/pamelding/abc123') !== null).toBe(shown);
-    expect(screen.queryByText('Spillerne settes i cupen') !== null).toBe(props.cup !== undefined);
   });
 });

@@ -8,7 +8,7 @@ import type { AppTeamPageTeam } from '../../../../lib/games/appRoundInviteView';
 import type { TeamPageActionFailure, TeamPageLoadFailure } from '../data/teamPage';
 import { ROUND_INVITE_TEXT, describeRoundInviteLoadFailure } from './roundInviteCopy';
 import { OFFLINE_NOTE } from './rosterCopy';
-import { answeredYes, freeSlotCount, isClosedTeam, memberState, type MemberState } from './teamPageModel';
+import { answeredYes, freeSlotCount, memberState, type MemberState } from './teamPageModel';
 import { TEAM_SIGNUP_TEXT, firstName } from './teamSignupCopy';
 import { WEB_LINK_TEXT } from './webLink';
 
@@ -49,8 +49,7 @@ export const TEAM_PAGE_TEXT = {
   transferring: 'Gir bort kapteinsrollen …',
   adding: 'Legger til …',
   resending: 'Sender …',
-  /** Nettets `teamDashNotApproved`, ordrett (#3192). */
-  notApproved: 'Bare en lagkamerat som står på spillerlisten, kan bli kaptein.',
+  notApproved: 'Bare en som har sagt ja, kan bli kaptein.',
   captainIsGuest: 'En gjest kan ikke være kaptein.',
   friendTaken: 'Vennen er alt påmeldt i runden.',
   changed: 'Laget har endret seg. Se over det og prøv igjen.',
@@ -61,8 +60,6 @@ export const TEAM_PAGE_TEXT = {
   /** Under lagnavnet, etter rundens navn. */
   metaCaptainIn: 'påmeldt',
   metaCaptainWaiting: 'venter på arrangøren',
-  /** Nettets `captainOut`, med liten forbokstav inne i linja. */
-  metaCaptainOut: 'laget er ikke påmeldt',
   metaMemberIn: 'du er med på laget',
   metaMemberPending: 'du har ikke svart ennå',
   metaMemberDeclined: 'du takket nei',
@@ -97,7 +94,6 @@ export function teamProgressLine(team: Pick<AppTeamPageTeam, 'game' | 'captain' 
  */
 export function teamMetaLine(team: AppTeamPageTeam): string {
   if (team.kind === 'captain') {
-    if (isClosedTeam(team)) return [team.game.name, TEAM_PAGE_TEXT.metaCaptainOut].join(' · ');
     const own = team.myStatus === 'approved' ? TEAM_PAGE_TEXT.metaCaptainIn : TEAM_PAGE_TEXT.metaCaptainWaiting;
     return [team.game.name, own, teamProgressLine(team)].join(' · ');
   }
@@ -111,10 +107,9 @@ export function teamMetaLine(team: AppTeamPageTeam): string {
   return [team.game.name, own].join(' · ');
 }
 
-/** Raden på runden og påmeldingen: «Laget ditt · 2 av 3 har svart ja». Et avslått lag har ingen tall (#3192). */
+/** Raden på runden og påmeldingen: «Laget ditt · 2 av 3 har svart ja». */
 export function teamLinkLine(team: Pick<AppTeamPageTeam, 'game' | 'captain' | 'members'>): string {
-  const line = isClosedTeam(team) ? TEAM_PAGE_TEXT.metaCaptainOut : teamProgressLine(team);
-  return `${TEAM_PAGE_TEXT.yourTeam} · ${line}`;
+  return `${TEAM_PAGE_TEXT.yourTeam} · ${teamProgressLine(team)}`;
 }
 
 /** Lagnavnet, eller rundens navn når laget ikke har noe. */

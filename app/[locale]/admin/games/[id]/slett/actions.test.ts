@@ -54,12 +54,11 @@ vi.mock('@/lib/supabase/server', () => ({
 }));
 
 const storageRemoveMock = vi.fn();
-/** `null`: the read fails. */
-let matchRows: { id: string }[] | null = [];
+let matchRows: { id: string }[] = [];
 vi.mock('@/lib/supabase/admin', () => ({
   getAdminClient: () => ({
     // Only the matches that read the round (#3174) are read with it.
-    from: () => ({ select: () => ({ eq: async () => ({ data: matchRows, error: matchRows ? null : { message: 'timeout' } }) }) }),
+    from: () => ({ select: () => ({ eq: async () => ({ data: matchRows, error: null }) }) }),
     storage: { from: () => ({ remove: storageRemoveMock }) },
   }),
 }));
@@ -86,11 +85,11 @@ vi.mock('@/lib/notifications/notify', () => ({
     return notifyMock(...args);
   },
 }));
-const archiveMock = vi.fn();
+const archiveForGameMock = vi.fn();
 vi.mock('@/lib/notifications/archive', () => ({
-  archiveNotificationsAbout: (...args: unknown[]) => {
+  archiveNotificationsForGame: (...args: unknown[]) => {
     steps.push('archive');
-    return archiveMock(...args);
+    return archiveForGameMock(...args);
   },
 }));
 const mailMock = vi.fn();
@@ -128,7 +127,7 @@ const DELETED = { data: [{ id: 'game-1' }], error: null }; // games.delete().sel
 beforeEach(() => {
   vi.clearAllMocks();
   steps.length = 0;
-  archiveMock.mockResolvedValue(0);
+  archiveForGameMock.mockResolvedValue(0);
   notifyMock.mockResolvedValue({ shouldAlsoSendMail: false });
   mailMock.mockResolvedValue(undefined);
   privateFieldsMock.mockResolvedValue(new Map());
@@ -154,7 +153,7 @@ describe('deleteGame — a match that reads another round (#3174)', () => {
     expect(lastRedirect()).toBe(`${detail}?error=derived_match_locked`);
     expect(supabaseMock.__fromCalls.find((c) => String(c.args[0]).includes('prizes'))?.args[0]).toContain('source_game_id');
     expect(deleteCalls()).toEqual([]);
-    expect(archiveMock).not.toHaveBeenCalled();
+    expect(archiveForGameMock).not.toHaveBeenCalled();
   });
 });
 
@@ -174,24 +173,7 @@ describe('deleteGame — a round other matches read (#3174)', () => {
     await expect(deleteGame(fd('game-1'))).rejects.toBeInstanceOf(RedirectError);
     expect(deleteCalls()).toHaveLength(1);
     expect(revalidateTagMock.mock.calls.map(([tag]) => tag).sort()).toEqual(['game-game-1', 'game-single-1', 'game-single-2']);
-    expect(archiveMock.mock.calls).toEqual([['game_id', ['game-1', 'single-1', 'single-2']]]);
   });
-});
-
-// The matches go with the round: without them nothing is deleted or tidied up after.
-it('deleteGame — the matches on the round can not be read (#3174): back to the page, nothing deleted', async () => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
-  matchRows = null;
-  supabaseMock = buildSupabaseMock([
-    { data: { is_admin: true }, error: null },
-    { data: { id: 'game-1', name: 'Gruppe 1', status: 'draft', tournament_id: 'cup-1', source_game_id: null }, error: null },
-    DELETED,
-  ]);
-  signIn('user-1');
-  const { deleteGame } = await import('./actions');
-  await expect(deleteGame(fd('game-1'))).rejects.toBeInstanceOf(RedirectError);
-  expect(lastRedirect()).toBe('/admin/games/game-1/slett?error=delete_failed');
-  expect(deleteCalls()).toEqual([]);
 });
 
 describe('deleteGame — admin', () => {
@@ -483,7 +465,7 @@ describe('deleteGame — «Avlys og si fra» (#2481)', () => {
 
     expect(lastRedirect()).toBe('/games/game-1/slett?error=delete_failed');
     expect(notifyMock).not.toHaveBeenCalled();
-    expect(archiveMock).not.toHaveBeenCalled();
+    expect(archiveForGameMock).not.toHaveBeenCalled();
     consoleErr.mockRestore();
   });
 
@@ -570,7 +552,7 @@ describe('deleteGame — «Avlys og si fra» (#2481)', () => {
 
     expect(loadRecipientsMock).not.toHaveBeenCalled();
     expect(notifyMock).not.toHaveBeenCalled();
-    expect(archiveMock).toHaveBeenCalledWith('game_id', ['game-1']);
+    expect(archiveForGameMock).toHaveBeenCalledWith('game-1');
     expect(lastRedirect()).toBe('/admin/games?status=deleted&name=L%C3%B8rdagsrunden');
   });
 });

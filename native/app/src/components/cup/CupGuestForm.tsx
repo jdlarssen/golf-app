@@ -41,7 +41,7 @@ export function CupGuestForm({
   /** Et oppsett uten grupper viser ikke valget. */
   usesGroups: boolean;
   busy: boolean;
-  /** Lista er ikke hentet. Kom gjesten med uten at svaret gjorde det, ville et nytt trykk laget to. */
+  /** Lista er ikke hentet. Skjemaet venter til arrangøren ser hvem som står der. */
   locked: boolean;
   /** Henter lista. Knappen står her også, for den øverst er utenfor skjermen i en lang liste. */
   onRetry: () => void;

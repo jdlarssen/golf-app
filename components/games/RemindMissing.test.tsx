@@ -61,21 +61,21 @@ describe('RemindMissing (#1889)', () => {
   });
 
   it('bytter knappen mot én setning per grunn når ingen kan purres (#1933)', async () => {
-    // Én er en ferdig gjest, og to spiller resten av dagen i en annen match.
+    // To står midt i runden og én er en ferdig gjest. Gjesten skal kalles
+    // gjest — ikke en som «ikke har ført alle hullene».
     preview.mockResolvedValue({
       ok: true,
       targets: 0,
       targetUserIds: [],
-      unremindable: { unfinished: 0, guests: 1, splitDay: 2 },
+      unremindable: { unfinished: 2, guests: 1, splitDay: 0 },
       lastRemindedAt: null,
-      holes: { total: 18, byUser: {} },
     });
 
     await renderBlock();
 
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByTestId('remind-missing-none').textContent).toBe(
-      `${t('guests', { count: 1 })} ${t('splitDay', { count: 2 })}`,
+      `${t('unfinished', { count: 2 })} ${t('guests', { count: 1 })}`,
     );
     expect(
       screen.queryByText(noMessages.game.remind.sent),

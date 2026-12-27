@@ -138,8 +138,7 @@ export default async function AdminKlubbDetailPage({
             </span>
           </div>
 
-          {/* The fields read these only when they are mounted: new terms, a new form. */}
-          <form key={`${club.member_cap}|${currentDateStr}`} action={updateClubTerms} className="space-y-5">
+          <form action={updateClubTerms} className="space-y-5">
             <input type="hidden" name="group_id" value={club.id} />
 
             <Input

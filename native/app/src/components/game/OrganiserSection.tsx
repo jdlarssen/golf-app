@@ -62,7 +62,6 @@ import {
   type GameMode,
 } from '../../../../../lib/scoring/modes/types';
 import { ChevronIcon, PlussIcon } from '../icons/Icons';
-import { FinishDoorView } from '../FinishDoorView';
 import { WebLinkButton } from '../WebLinkButton';
 import { GuestForm } from '../create/GuestForm';
 import { teeAvailabilityOf, teeChoiceFromDb } from '../../../../../lib/games/teeChoice';
@@ -70,9 +69,6 @@ import { clampGenderToTee } from '../../../../../lib/games/clampGenderToTee';
 import { PlayerTeeSigns, playerTeeOf } from '../create/TeeSign';
 import { TeeDot } from '../create/TeeDot';
 import { teeDotColor } from '../../../../../lib/courses/teeColors';
-import { finishDoorOf, type FinishDoor } from '../../lib/finishDoor';
-import { startStateOf } from '../../lib/startState';
-import { NO_START_TEXT } from '../../lib/waitingRoom';
 import { teamNameOf } from '../../lib/teamDisplay';
 import { CATEGORY_TEXT, TEAMS_TEXT } from '../../lib/teamsCopy';
 import { teeAvailability } from '../../lib/teeChoice';
@@ -175,9 +171,8 @@ export function OrganiserSection({
    *
    * Sendes inn i stedet for at seksjonen navigerer selv: den kjenner ingen
    * ruter i dag, og avslutningen skal ikke være grunnen til at den begynner.
-   * #3174: en match som leser en runde, avsluttes der `finishDoorOf` sier.
    */
-  onFinish: (door: FinishDoor) => void;
+  onFinish: () => void;
   /** #2749: åpne «Hvem har betalt?». Sendes inn av samme grunn som `onFinish`. */
   onOpenPayments: () => void;
 }) {
@@ -443,18 +438,13 @@ export function OrganiserSection({
   // Nå: mangler noen, står radene framme (påkrevd arbeid — starten er blokkert).
   // Er alle fordelt, ligger de bak «Juster», og arrangøren bestemmer selv når
   // lista lukkes igjen.
-  // #3174: på en cuprunde settes sidene og flightene i cupen. Bundelen sier ikke
-  // om matcher leser en best ball-runde, så der gjelder det hele cupen.
-  const setInCup = game.isRoundCard || game.sourceGameId != null || (mode === 'best_ball' && game.tournamentId != null);
-  const teamRowsApply = scheduled && modeRequiresTeamNumber(mode, teamSize);
-  const hasTeamRows = teamRowsApply && !setInCup;
+  const hasTeamRows = scheduled && modeRequiresTeamNumber(mode, teamSize);
   // #2290: in the team formats the flight is the team. A player there moves
   // to another team, never to another flight alone.
-  const flightRowsApply =
+  const hasFlightRows =
     scheduled && eligibleForFlightAssignment(mode, teamSize, teamPlayers);
-  const hasFlightRows = flightRowsApply && !setInCup;
-  const teamsMissing = hasTeamRows && needsTeamAssignment(mode, teamSize, teamPlayers);
-  const flightsMissing = hasFlightRows && needsFlightAssignment(mode, teamPlayers);
+  const teamsMissing = scheduled && needsTeamAssignment(mode, teamSize, teamPlayers);
+  const flightsMissing = scheduled && needsFlightAssignment(mode, teamPlayers);
   const showTeams = hasTeamRows && (teamsMissing || adjusting);
   const showFlights = hasFlightRows && (flightsMissing || adjusting);
   // Knappen finnes bare når det ikke er noe påkrevd igjen: så lenge noen mangler
@@ -477,12 +467,6 @@ export function OrganiserSection({
   // demper per-spill-varslene. `finishRound` avviser dem uansett — men en knapp
   // som garantert svarer «nei» er verre enn en setning som sier hvor det gjøres.
   const isCupGame = game.tournamentId !== null;
-  const finishDoor = finishDoorOf(bundle);
-  // #3174: `null` når «Start runden nå» kan virke.
-  const startState = startStateOf(bundle);
-  // En match som leser en runde, er i en bunt også etter at cupen er slettet
-  // (`inBundle` på serveren): ingen legges til eller fjernes på den alene.
-  const rosterOpen = scheduled && !isCupGame && game.sourceGameId == null;
   // #1917: her sto en note om at trekk-knappen manglet på egen rad. Nå står
   // knappen. Vakt (c) i 0147/0168 nekter fortsatt appen å SKRIVE frafallet selv
   // — den går via `/api/games/[id]/withdraw-self`, som skriver med service-role
@@ -537,15 +521,10 @@ export function OrganiserSection({
         </Tap>
       ) : null}
 
-      {setInCup && (teamRowsApply || flightRowsApply) && (!startState || startState === 'waits_for_round') ? (
-        <Text style={ui.muted} testID="organiser-cup-roster">
-          {describeRosterFailure('cup-roster-locked')}
-        </Text>
-      ) : null}
-
       <View style={[ui.card, styles.list]}>
         {inStableOrder(bundle.players).map((player, index) => {
           const isMe = player.userId === userId;
+          const canRemove = scheduled && !isCupGame;
           const canPull = canWithdraw && !isMe && player.withdrawnAt == null;
           const canUndo = canWithdraw && !isMe && player.withdrawnAt != null;
           const canReopen = active && player.submittedAt != null;
@@ -722,9 +701,9 @@ export function OrganiserSection({
                     />
                   ) : null}
 
-                  {rosterOpen || canPull || canUndo || canReopen ? (
+                  {canRemove || canPull || canUndo || canReopen ? (
                     <View style={styles.actions}>
-                      {rosterOpen ? (
+                      {canRemove ? (
                         // Ingen vakt mot å fjerne seg selv — hverken webbens action
                         // eller RLS har en, og to flater med hver sin regel er verre
                         // enn regelen selv. Cupkamper har ingen knapp: RLS (0178)
@@ -851,7 +830,7 @@ export function OrganiserSection({
         </Tap>
       ) : null}
 
-      {rosterOpen ? (
+      {scheduled && !isCupGame ? (
         <Tap
           style={ui.buttonSecondary}
           disabled={busy}
@@ -968,13 +947,7 @@ export function OrganiserSection({
         </View>
       ) : null}
 
-      {startState ? (
-        <Text style={ui.muted} testID="organiser-no-start">
-          {NO_START_TEXT[startState]}
-        </Text>
-      ) : null}
-
-      {scheduled && !startState ? (
+      {scheduled ? (
         <Tap
           style={ui.button}
           disabled={busy}
@@ -993,28 +966,18 @@ export function OrganiserSection({
         </Tap>
       ) : null}
 
-      {active && finishDoor ? <FinishDoorView door={finishDoor} onOpen={onFinish} /> : null}
-
-      {active && !finishDoor ? (
+      {active ? (
         <Tap
           style={ui.button}
           disabled={busy}
           testID="organiser-finish"
-          onPress={() => onFinish({ to: 'EndGame', gameId: game.id })}
+          onPress={onFinish}
         >
           <Text style={ui.buttonText}>Avslutt runden</Text>
         </Tap>
       ) : null}
 
       {noticeLine}
-      {/* #3174: en cuprunde har ingen «Fjern» her, så veien ut er nettsiden. */}
-      {notice?.text === describeStartRefusal({ ok: false, reason: 'player_outside_matches' }) ? (
-        <WebLinkButton
-          label="Åpne spillerlista på nettsiden"
-          path={`/games/${encodeURIComponent(game.id)}/spillere`}
-          testID="organiser-outside-link"
-        />
-      ) : null}
     </View>
   );
 }

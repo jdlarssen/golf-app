@@ -15,6 +15,7 @@ import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import { CUP_TEXT, matchesSummary } from '../lib/cupCopy';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import { useOnResume } from '../lib/useOnResume';
+import { useReadAloud } from '../lib/useReadAloud';
 import { queueGuardText, queueSyncingLabel } from '../lib/teeShotsCopy';
 import { isQueueBlocked, useQueueGate } from '../lib/useQueueGate';
 import {
@@ -22,18 +23,15 @@ import {
   FINISH_TEXT,
   MANAGE_APP_TEXT,
   cupFinishFailureText,
-  finishTextOf,
   manageLoadFailureText,
   matchFinishFailureText,
-  matchesFinishLines,
   missingAwardsLine,
-  undecidedText,
-  unstartedText,
 } from '../lib/cupManageCopy';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import type { ScreenProps } from '../navigation';
 import { FONTS, fraunces, interLine, TAP, useTheme, withAlpha } from '../theme';
 
+const isNetFailure = (reason: string) => reason === 'network' || reason === 'offline';
 const labelOf = (match: AppCupFinishMatch) => match.label ?? CUP_TEXT.matchFallback;
 
 export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
@@ -42,19 +40,21 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
   const { cupId } = route.params;
   const [view, setView] = useState<AppCupManageView | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState<string | null>(null);
+  // Kampen slik den var da spørsmålet kom, så siden står også når kampen er borte fra lista.
+  const [confirming, setConfirming] = useState<AppCupFinishMatch | null>(null);
   const [busy, setBusy] = useState(false);
   // `busy` is drawn one render late; the ref stops a second tap before that.
   const sending = useRef(false);
   /** Telefonen våknet mens et trykk ble sendt. Hentingen venter, så den ikke kaster svaret etter trykket. */
   const wokeWhileSending = useRef(false);
   const leaveWhenFocused = useLeaveWhenFocused(navigation);
-  const [error, setError] = useState<string | null>(null);
-  const [matchDone, setMatchDone] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; net: boolean } | null>(null);
+  const [matchDone, setMatchDone] = useState(false);
 
   const latest = useLatestLoad();
   const shown = useRef(false);
-  const load = useCallback(async (woke = false) => {
+  /** `afterSend`: hentingen ventet på et trykk. Svaret på trykket er nytt, så linja om nettet står mens cupen er i gang. */
+  const load = useCallback(async ({ woke = false, afterSend = false } = {}) => {
     const token = latest.begin();
     const result = await fetchCupManage(cupId);
     if (!latest.isCurrent(token)) return result.ok ? result.view : null;
@@ -62,10 +62,12 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
       shown.current = true;
       setView(result.view);
       setFailure(null);
+      // Nå er det nett. Andre feil står.
+      if (!afterSend || result.view.status !== 'active') setError((was) => (was?.net ? null : was));
       return result.view;
     }
     const gone = result.reason === 'not_found' || result.reason === 'not_manager';
-    // Våknet telefonen uten svar, står skjermen. Her finnes ingen «Prøv igjen», og serveren avgjør ved trykket.
+    // Våknet telefonen uten svar, står skjermen. Her finnes ingen «Prøv igjen», så skjermen står til neste henting.
     if (woke && shown.current && !gone) return null;
     if (gone) {
       shown.current = false;
@@ -86,7 +88,7 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
   useOnResume(
     useCallback(() => {
       if (sending.current) wokeWhileSending.current = true;
-      else void load(true);
+      else void load({ woke: true });
     }, [load]),
   );
   useFocusEffect(
@@ -94,6 +96,14 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
       void load();
     }, [load]),
   );
+
+  const listed = view?.finish.activeMatches.find((match) => match.gameId === confirming?.gameId);
+  // Mens trykket er underveis, kan kampen være borte fordi du selv avslutter den. Svaret sier hva som gjelder.
+  const active = listed ?? (busy ? confirming : null);
+  const matchGone = confirming !== null && active === null;
+  // Bare det som står på skjermen, leses opp.
+  const shownText = matchGone ? matchFinishFailureText('not_active') : (error?.text ?? null);
+  useReadAloud(view === null ? null : shownText);
 
   if (view === null && failure === null) {
     return (
@@ -130,10 +140,7 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
   const anyway = blocking.length > 0;
   const awardsOpen = missingAwards.length > 0;
   const running = view.status === 'active';
-  const unstarted = unstartedText(view.finish.unstarted);
-  const undecided = undecidedText(view.finish.undecided);
-  const current = activeMatches.find((match) => match.gameId === confirming) ?? null;
-  const matchUndecided = undecidedText(current?.undecided);
+  const current = active ?? confirming;
   const cupQueue = queueCountsFor();
   const cupQueueBlocked = isQueueBlocked(cupQueue);
   const cupQueueSyncing = cupQueue != null && cupQueueBlocked;
@@ -144,7 +151,7 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
     sending.current = false;
     if (!wokeWhileSending.current) return;
     wokeWhileSending.current = false;
-    void load(true);
+    void load({ woke: true, afterSend: true });
   };
 
   const submitCup = async () => {
@@ -160,7 +167,7 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
   const sendCupFinish = async () => {
     setBusy(true);
     setError(null);
-    setMatchDone(null);
+    setMatchDone(false);
     // K11-2a: køen én gang til rett før kallet.
     if (!(await confirmClear())) {
       setBusy(false);
@@ -174,9 +181,11 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
     const fresh = await load();
     // De to første betyr at skjermen er utdatert: den nye lista sier hva som mangler.
     // Feilen navngir kampene som fortsatt pågår, som på nettet: de andre rakk det.
-    if (result.reason !== 'side_awards_missing' && result.reason !== 'matches_not_submitted') {
+    // Kom bare svaret bort, sier siden alt at cupen er avsluttet.
+    const done = isNetFailure(result.reason) && fresh?.status === 'finished';
+    if (!done && result.reason !== 'side_awards_missing' && result.reason !== 'matches_not_submitted') {
       const left = fresh?.finish.activeMatches ?? activeMatches;
-      setError(cupFinishFailureText(result.reason, left.map(labelOf).join(', ')));
+      setError({ text: cupFinishFailureText(result.reason, left.map(labelOf).join(', ')), net: isNetFailure(result.reason) });
     }
     setBusy(false);
   };
@@ -201,11 +210,12 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
     const result = await finishCupMatch(cupId, match.gameId, match.blocksFinish);
     if (result.ok) {
       setConfirming(null);
-      setMatchDone(finishTextOf(match).matchFinished);
-    } else if (result.reason !== 'not_all_submitted') {
-      setError(matchFinishFailureText(result.reason));
+      setMatchDone(true);
     }
     await load();
+    if (!result.ok && result.reason !== 'not_all_submitted') {
+      setError({ text: matchFinishFailureText(result.reason), net: isNetFailure(result.reason) });
+    }
     setBusy(false);
   };
 
@@ -226,48 +236,47 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
             {current.side1} {CUP_TEXT.mot} {current.side2}
           </Text>
         </View>
-        {current.blocksFinish ? (
+        {active ? null : <Note text={matchFinishFailureText('not_active')} testID="cup-finish-match-gone" />}
+        {active?.blocksFinish ? (
           <Warning
-            text={formatMessage(finishTextOf(current).matchNotSubmitted, { match: labelOf(current) })}
+            text={formatMessage(FINISH_APP_TEXT.matchNotSubmitted, { match: labelOf(current) })}
             testID="cup-finish-match-missing"
           />
         ) : null}
-        {current.matchesOnIt ? (
-          <Note text={matchesFinishLines(current.matchesOnIt).join(' ')} testID="cup-finish-match-matches" />
-        ) : null}
-        {matchUndecided ? <Warning text={matchUndecided} testID="cup-finish-match-undecided" /> : null}
-        {error ? (
+        {active && error ? (
           <Text style={[styles.error, { color: colors.danger }]} testID="cup-finish-error">
-            {error}
+            {error.text}
           </Text>
         ) : null}
-        {matchQueueSyncing ? (
+        {active && matchQueueSyncing ? (
           <Text style={[styles.line, { color: colors.muted }]} testID="cup-finish-match-queue-guard">
             {queueGuardText(matchQueue)}
           </Text>
         ) : null}
         <View style={styles.actions}>
-          <Tap
-            accessibilityRole="button"
-            disabled={busy || stale || matchQueueBlocked}
-            style={[
-              ui.button,
-              current.blocksFinish ? { backgroundColor: colors.danger } : null,
-              stale || matchQueueBlocked ? styles.dimmed : null,
-            ]}
-            onPress={() => void submitMatch(current)}
-            testID="cup-finish-match-submit"
-          >
-            <Text style={ui.buttonText}>
-              {busy
-                ? FINISH_APP_TEXT.matchPending
-                : matchQueueSyncing
-                  ? queueSyncingLabel(matchQueue)
-                  : current.blocksFinish
-                    ? FINISH_TEXT.anywayButton
-                    : finishTextOf(current).matchButton}
-            </Text>
-          </Tap>
+          {active ? (
+            <Tap
+              accessibilityRole="button"
+              disabled={busy || stale || matchQueueBlocked}
+              style={[
+                ui.button,
+                active.blocksFinish ? { backgroundColor: colors.danger } : null,
+                stale || matchQueueBlocked ? styles.dimmed : null,
+              ]}
+              onPress={() => void submitMatch(active)}
+              testID="cup-finish-match-submit"
+            >
+              <Text style={ui.buttonText}>
+                {busy
+                  ? FINISH_APP_TEXT.matchPending
+                  : matchQueueSyncing
+                    ? queueSyncingLabel(matchQueue)
+                    : active.blocksFinish
+                      ? FINISH_TEXT.anywayButton
+                      : FINISH_APP_TEXT.matchButton}
+              </Text>
+            </Tap>
+          ) : null}
           <Tap
             accessibilityRole="button"
             disabled={busy}
@@ -278,7 +287,7 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
             }}
             testID="cup-finish-match-cancel"
           >
-            <Text style={ui.buttonSecondaryText}>{FINISH_APP_TEXT.cancel}</Text>
+            <Text style={ui.buttonSecondaryText}>{active ? FINISH_APP_TEXT.cancel : FINISH_APP_TEXT.back}</Text>
           </Tap>
         </View>
       </ScrollView>
@@ -300,10 +309,10 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
       </View>
 
       {stale ? <Note text={FINISH_APP_TEXT.stale} testID="cup-finish-stale" /> : null}
-      {matchDone ? <Note text={matchDone} testID="cup-finish-match-done" /> : null}
+      {matchDone ? <Note text={FINISH_APP_TEXT.matchFinished} testID="cup-finish-match-done" /> : null}
       {error ? (
         <Text style={[styles.error, { color: colors.danger }]} testID="cup-finish-error">
-          {error}
+          {error.text}
         </Text>
       ) : null}
 
@@ -335,9 +344,6 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
         />
       ) : null}
 
-      {running && undecided ? <Warning text={undecided} testID="cup-finish-undecided" /> : null}
-      {running && unstarted ? <Note text={unstarted} testID="cup-finish-unstarted" /> : null}
-
       {running && activeMatches.length > 0 ? (
         <View testID="cup-finish-active">
           <Text accessibilityRole="header" style={[styles.heading, { color: colors.muted }]}>
@@ -361,17 +367,17 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
               {stale ? null : (
                 <Tap
                   accessibilityRole="button"
-                  accessibilityLabel={`${finishTextOf(match).matchLink}: ${labelOf(match)}`}
+                  accessibilityLabel={`${FINISH_APP_TEXT.matchLink}: ${labelOf(match)}`}
                   disabled={busy}
                   onPress={() => {
-                    setConfirming(match.gameId);
-                    setMatchDone(null);
+                    setConfirming(match);
+                    setMatchDone(false);
                     setError(null);
                   }}
                   style={styles.link}
                   testID={`cup-finish-open-match-${match.gameId}`}
                 >
-                  <Text style={[styles.linkText, { color: colors.primary }]}>{finishTextOf(match).matchLink}</Text>
+                  <Text style={[styles.linkText, { color: colors.primary }]}>{FINISH_APP_TEXT.matchLink}</Text>
                 </Tap>
               )}
             </View>

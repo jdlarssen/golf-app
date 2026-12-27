@@ -1,6 +1,5 @@
 'use server';
 
-import { refresh } from 'next/cache';
 import { redirect } from '@/i18n/navigation';
 import { getLocale } from 'next-intl/server';
 import { getServerClient } from '@/lib/supabase/server';
@@ -55,11 +54,7 @@ export async function createCupMatchesFromPlan(
   );
 
   const outcome = await generateCupMatchesCore(supabase, { tournamentId, userId, isAdmin, matches });
-  if ('error' in outcome) {
-    // The wizard is drawn from an older list, so the answer brings the new one.
-    if (outcome.error === 'not_members') refresh();
-    return outcome;
-  }
+  if ('error' in outcome) return outcome;
   const { groupId } = outcome;
 
   revalidateCupGenerated(tournamentId, groupId);

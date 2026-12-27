@@ -5,7 +5,6 @@ import { SmartLink } from '@/components/ui/SmartLink';
 import { CopyShareLinkButton } from './CopyShareLinkButton';
 import type { GameStatus } from '@/lib/games/status';
 import { isPubliclyViewable, signupShareUrl } from '@/lib/games/publicSignupVisibility';
-import { isCupRound, type CupLinks } from '@/lib/games/signupClosed';
 
 type Props = {
   gameId: string;
@@ -16,8 +15,6 @@ type Props = {
   signupsClosedAt: string | null;
   /** #2482: past the deadline the share link is gone, as after closing by hand. */
   signupDeadline: string | null;
-  /** #3174: a round in a cup takes no signups. */
-  cup: CupLinks;
   selfRegisteredCount: number;
 };
 
@@ -40,7 +37,6 @@ export async function RegistrationOverviewSection({
   shortId,
   signupsClosedAt,
   signupDeadline,
-  cup,
   selfRegisteredCount,
 }: Props) {
   const supabase = await getServerClient();
@@ -77,11 +73,9 @@ export async function RegistrationOverviewSection({
     registration_mode: registrationMode,
     signups_closed_at: signupsClosedAt,
     signup_deadline: signupDeadline,
-    ...cup,
   });
-  const modeLabel = isCupRound(cup)
-    ? t('modeCup')
-    : registrationMode === 'open'
+  const modeLabel =
+    registrationMode === 'open'
       ? t('modeFreeSignup')
       : registrationMode === 'invite_only'
         ? t('modeInviteOnly')

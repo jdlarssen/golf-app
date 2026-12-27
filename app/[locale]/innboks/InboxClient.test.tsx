@@ -1,4 +1,3 @@
-import { Activity } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { InboxClient } from './InboxClient';
@@ -167,8 +166,8 @@ function makeWithdrew(id: string): InboxRow {
   };
 }
 
-function inbox(rows: InboxRow[]) {
-  return (
+function renderInbox(rows: InboxRow[]) {
+  return render(
     <InboxClient
       initialNotifications={rows}
       teeOffByGame={{}}
@@ -179,13 +178,10 @@ function inbox(rows: InboxRow[]) {
       signupErrorText={{
         game_locked: 'Spillet er startet eller avsluttet. Påmeldinger kan ikke endres lenger.',
         no_team_slot: 'Spillet har ingen ledige lag igjen.',
-        cup_roster_locked: 'Runden hører til en cup.',
       }}
-    />
+    />,
   );
 }
-
-const renderInbox = (rows: InboxRow[]) => render(inbox(rows));
 
 describe('InboxClient', () => {
   // #2480: a row of a kind this code does not know yet (a newer kind written by
@@ -389,30 +385,6 @@ describe('InboxClient', () => {
     expect(screen.getByTestId('inbox-action-error')).toBeInTheDocument();
   });
 
-  describe('a new list from the server', () => {
-    it('back to an inbox Next kept hidden: the request that came meanwhile is there', () => {
-      const page = (mode: 'visible' | 'hidden', rows: InboxRow[]) => <Activity mode={mode}>{inbox(rows)}</Activity>;
-      const none: InboxRow[] = [];
-      const one = [makeRequest('r')];
-      const { rerender } = render(page('visible', none));
-      rerender(page('hidden', none));
-      rerender(page('hidden', one));
-      rerender(page('visible', one));
-      expect(screen.getByRole('button', { name: 'Godta' })).toBeInTheDocument();
-    });
-
-    it('the status line after «Godta» stands when the new list lands', async () => {
-      decideMock.mockResolvedValue({ ok: true, outcome: 'approved', gameName: 'Onsdagsgolfen', teamName: null });
-      const { rerender } = renderInbox([makeRequest('r')]);
-      await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: 'Godta' }));
-      });
-      rerender(inbox([makeInvite('i')]));
-      expect(screen.getByTestId('inbox-status')).toHaveTextContent('Kristian er med i Onsdagsgolfen');
-      expect(screen.getByText(/Hauger Open/)).toBeInTheDocument();
-    });
-  });
-
   describe('Godta / Avslå', () => {
     it('«Godta» svarer på forespørselen og sier hvem som er med', async () => {
       decideMock.mockResolvedValue({ ok: true, outcome: 'approved', gameName: 'Onsdagsgolfen', teamName: null });
@@ -448,17 +420,13 @@ describe('InboxClient', () => {
       expect(screen.getByTestId('inbox-section-today')).toHaveTextContent('Kristian meldte seg på');
     });
 
-    // The cup round's request can still be declined (#3174), so it waits too.
-    it.each([
-      ['no_team_slot', 'Spillet har ingen ledige lag igjen.'],
-      ['cup_roster_locked', 'Runden hører til en cup.'],
-    ])('%s → tilbake, med påmeldingssidens tekst', async (reason, text) => {
-      decideMock.mockResolvedValue({ ok: false, reason });
+    it('ingen ledig lagplass → tilbake, med påmeldingssidens tekst', async () => {
+      decideMock.mockResolvedValue({ ok: false, reason: 'no_team_slot' });
       renderInbox([makeRequest('r')]);
       await act(async () => {
         fireEvent.click(screen.getByRole('button', { name: 'Godta' }));
       });
-      expect(screen.getByTestId('inbox-action-error')).toHaveTextContent(text);
+      expect(screen.getByTestId('inbox-action-error')).toHaveTextContent('Spillet har ingen ledige lag igjen.');
       expect(screen.getByRole('button', { name: 'Godta' })).toBeInTheDocument();
     });
   });

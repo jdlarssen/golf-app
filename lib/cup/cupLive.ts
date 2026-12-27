@@ -33,15 +33,7 @@ export type CupRound = {
   label: string | null;
   /** Who owns the scores: the team on the holes with team ball. */
   mode: CardMode;
-  players: {
-    userId: string;
-    team: number | null;
-    name: string | null;
-    nickname: string | null;
-    withdrawnAt: string | null;
-    /** The card keeps `withdrawnAt`, but the player is back in the cup (`wasUndone`). */
-    withdrawalUndone?: boolean;
-  }[];
+  players: { userId: string; team: number | null; name: string | null; nickname: string | null; withdrawnAt: string | null }[];
   holes: StandingHole[];
   scores: StandingScore[];
   matches: RoundCardMatch[];

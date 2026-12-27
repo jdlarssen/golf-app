@@ -7,9 +7,8 @@ import {
   type GameMode,
 } from '@/lib/scoring/modes/types';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
-import { holeNumbersForRange } from './holeScope';
+import { lastHoleForRange } from './holeScope';
 import { nextUnfilledHole } from './nextHole';
-import { holesLockedByTeam } from './teamDelivered';
 import type { StartType } from './startType';
 import { pendingApprovalsFor } from './flightScope';
 import { formerTeamRowOwnerIds, teamScoreOwnerId } from './teamCaptain';
@@ -245,15 +244,7 @@ export async function getActiveGameCardData(
     let nextHole: number | null = null;
     if (state === 'continue') {
       const filled = filledByGame.get(g.id) ?? new Set<number>();
-      const range = holeRangeForGame(g);
-      const roster = matesByGame.get(g.id) ?? [];
-      const team = roster.find((r) => r.user_id === userId)?.team_number;
-      const locked = holesLockedByTeam(
-        cardModeOf(g.game_mode, g.mode_config),
-        holeNumbersForRange(range),
-        team == null ? [] : roster.filter((r) => r.team_number === team),
-      );
-      const next = nextUnfilledHole(range, filled, g.start_type, locked);
+      const next = nextUnfilledHole(holeRangeForGame(g), filled, g.start_type);
       if (next === null) {
         href = `/games/${g.id}/submit`;
       } else {

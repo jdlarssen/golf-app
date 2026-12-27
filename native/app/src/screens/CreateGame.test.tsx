@@ -30,6 +30,7 @@ import { TEAM_HANDICAP_TEXT } from '../lib/formatSetupCopy';
 import type { ScreenProps } from '../navigation';
 import { SessionProvider } from '../session';
 import { setBottomInset, bottomPadding } from '../test/safeAreaMock';
+import { fireForeground } from '../test/syncTriggersMock';
 import { buildDraftPayload } from '../lib/wizardPayload';
 import { blockedWordLine } from '../lib/moderationCopy';
 import { CreateGame, blockedWordInDraft, readySettings } from './CreateGame';
@@ -47,19 +48,6 @@ jest.mock('../data/recentCourses', () => ({
   ...jest.requireActual('../data/recentCourses'),
   fetchRecentCourses: jest.fn(async () => []),
 }));
-// Et trykk i testen kommer med en gang. Låsen mot dobbelttrykk er derfor av, unntatt i
-// testen som handler om den.
-const mockFastTaps = { on: false };
-jest.mock('../lib/pageLock', () => {
-  const { useMemo } = require('react') as typeof import('react');
-  const actual = jest.requireActual<typeof import('../lib/pageLock')>('../lib/pageLock');
-  return {
-    usePageLock: () => {
-      const lock = actual.usePageLock();
-      return useMemo(() => ({ opened: lock.opened, isNew: () => mockFastTaps.on && lock.isNew() }), [lock]);
-    },
-  };
-});
 // #2746: sperra som gjør pila, sveipet og Android-tilbake til ett steg tilbake.
 // Testen holder på det siste skjermen meldte, og trykker «tilbake» ved å kalle
 // tilbakekallet slik navigatoren gjør når skjermen er i ferd med å fjernes.
@@ -373,23 +361,6 @@ async function goToCourseStep() {
   await fireEvent.press(await screen.findByTestId('create-format-stableford'));
   await fireEvent.press(screen.getByTestId('create-next'));
 }
-
-// Bare Date er falsk når klokka låses: løftene og skjermens egne tidtakere går som vanlig.
-const REAL_TIMERS = [
-  'setTimeout',
-  'clearTimeout',
-  'setInterval',
-  'clearInterval',
-  'setImmediate',
-  'clearImmediate',
-  'nextTick',
-  'queueMicrotask',
-  'requestAnimationFrame',
-  'cancelAnimationFrame',
-  'requestIdleCallback',
-  'cancelIdleCallback',
-  'performance',
-] as const;
 
 describe('CreateGame: hva slags arrangement (#2753)', () => {
   it('starter med Kompis-runde og Cup, uten Klubb-turnering og «Solo / test»', async () => {
@@ -1277,10 +1248,8 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
   // #3097 PR 4: hjulet tar ikke en passert tid, så tiden passerer mens
   // arrangøren står på spillersteget.
   it('en passert tee-off gjør Tee-off-raden rød og knappen grå', async () => {
-    // Bare Date er falsk, og klokka står midt på dagen: ti minutter før
-    // midnatt er «om ti minutter» i morgen, og med «I dag» en passert tid.
-    const start = new Date(2026, 10, 12, 12, 0).getTime();
-    jest.useFakeTimers({ now: start, doNotFake: [...REAL_TIMERS] });
+    const start = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(start);
     try {
       await renderWizard();
       await fireEvent.press(await screen.findByTestId('create-format-stableford'));
@@ -1293,7 +1262,7 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
       await fireEvent.press(screen.getByTestId('create-teeoff-time'));
       await fireEvent(screen.getByTestId('create-teeoff-wheel'), 'valueChange', {}, new Date(start + 10 * 60 * 1000));
       await fireEvent.press(screen.getByTestId('create-next'));
-      jest.setSystemTime(start + 60 * 60 * 1000);
+      clock.mockReturnValue(start + 60 * 60 * 1000);
       await fireEvent.press(screen.getByTestId('create-next'));
 
       const row = screen.getByTestId('ready-row-teeOff');
@@ -1313,7 +1282,7 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
         'Rett tee-off-tiden. Den kan ikke være i fortiden.',
       );
     } finally {
-      jest.useRealTimers();
+      clock.mockRestore();
     }
   });
 
@@ -1542,33 +1511,6 @@ describe('CreateGame: «Minn gjengen på runden» (#2450)', () => {
     expect(screen.getByTestId('create-evening-reminder-preview')).toHaveTextContent(
       'TTørnyfre. kl. 20:00I morgen: Texas scramble09:00 på Losby Golfklubb. Gul tee, og du går ut i flight 1 med Ada, Ola og Per.',
     );
-  });
-});
-
-describe('CreateGame: dobbelttrykk på «Neste: Klar?»', () => {
-  afterEach(() => {
-    mockFastTaps.on = false;
-    jest.restoreAllMocks();
-    publishGameMock.mockClear();
-  });
-
-  it('publiserer ikke og endrer ingenting på «Klar?» de første 300 ms', async () => {
-    publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g-1' });
-    let now = Date.now();
-    jest.spyOn(Date, 'now').mockImplementation(() => now);
-    mockFastTaps.on = true;
-    await renderWizard();
-    await goToReady('stableford');
-
-    now += 299;
-    await fireEvent.press(screen.getByTestId('create-publish'));
-    await fireEvent.press(screen.getByTestId('ready-row-players'));
-    expect(publishGameMock).not.toHaveBeenCalled();
-    expect(screen.getByTestId('create-publish')).toBeTruthy();
-
-    now += 1;
-    await fireEvent.press(screen.getByTestId('create-publish'));
-    expect(publishGameMock).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -2827,6 +2769,15 @@ describe('CreateGame: tee-tegnet per spiller (#3105)', () => {
     await fireEvent.press(screen.getByTestId('create-next'));
     expect(screen.getByTestId('create-tee-chip-p2')).toHaveTextContent('Gul');
   });
+});
+
+it('en ny venn står i spillerlista når telefonen våkner', async () => {
+  await renderWizard();
+  await formatToPlayers('stableford');
+  await screen.findByTestId('create-player-p2');
+  fetchRosterCandidatesMock.mockResolvedValueOnce([{ ...mockCandidates[0]!, id: 'ny-venn', name: 'Ny Venn' }]);
+  await act(async () => fireForeground());
+  expect(await screen.findByTestId('create-player-ny-venn')).toBeTruthy();
 });
 
 it('en ny venn står i lista når arrangøren kommer tilbake, og den som var valgt, er det fortsatt', async () => {

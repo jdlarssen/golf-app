@@ -107,7 +107,6 @@ const PARENT: Partial<Record<keyof RootStackParamList, keyof RootStackParamList>
   MarkerApprove: 'League',
   LeagueCard: 'League',
   LeagueLeave: 'League',
-  LeagueSurvey: 'League',
   Profile: 'Home',
   EditProfile: 'Profile',
   Inbox: 'Home',

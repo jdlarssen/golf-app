@@ -3,6 +3,7 @@
 // ingenting kan gjøres uten nett.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 import type { AppCupManageView } from '../../../../lib/cup/appCupManageView';
 import { fetchCupManage, finishCup, finishCupMatch } from '../data/cupManage';
 import type { ScreenProps } from '../navigation';
@@ -21,6 +22,7 @@ jest.mock('../data/cupManage', () => ({
 }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('@react-navigation/native', () => ({
+  useIsFocused: () => true,
   useFocusEffect: (callback: () => void) => {
     mockFocus = callback;
     require('react').useEffect(callback, [callback]);
@@ -124,65 +126,6 @@ describe('hele cupen', () => {
     expect(finishCup).toHaveBeenCalledWith('cup-1', true);
   });
 
-  it('#3174: kampene som ikke er startet, nevnes før du avslutter. En eldre server sier ingenting', async () => {
-    answer({ ok: true, view: room({ activeMatches: [levert], unstarted: ['Singel 3'] }) });
-    await renderFinish();
-    expect(screen.getByTestId('cup-finish-unstarted')).toHaveTextContent('Ikke startet ennå: Singel 3.', { exact: false });
-    await screen.unmount();
-
-    answer({ ok: true, view: room({ activeMatches: [levert] }) });
-    await renderFinish();
-    expect(screen.queryByTestId('cup-finish-unstarted')).toBeNull();
-    await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
-    expect(screen.queryByTestId('cup-finish-match-matches')).toBeNull();
-  });
-
-  it('#3174: «Avslutt runden» på en runde sier hva som skjer med matchene', async () => {
-    const card = { ...levert, matchesOnIt: { playing: 3, neverStarted: ['Singel 4'] } };
-    answer({ ok: true, view: room({ activeMatches: [card] }) }, { ok: true, view: room() });
-    await renderFinish();
-    expect(screen.getByTestId('cup-finish-open-match-levert')).toHaveTextContent('Avslutt runden');
-    expect(screen.getByLabelText('Avslutt runden: Singel 1')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
-    expect(screen.getByTestId('cup-finish-match-matches')).toHaveTextContent(
-      'De 3 matchene på runden avsluttes samtidig. Denne matchen startet aldri og gir ingen poeng: Singel 4.',
-      { exact: false },
-    );
-    expect(screen.getByTestId('cup-finish-match-submit')).toHaveTextContent('Avslutt runden');
-    await fireEvent.press(screen.getByTestId('cup-finish-match-submit'));
-    expect(screen.getByTestId('cup-finish-match-done')).toHaveTextContent('Runden er avsluttet.');
-    await screen.unmount();
-
-    answer({ ok: true, view: room({ activeMatches: [{ ...card, blocksFinish: true }] }) });
-    await renderFinish();
-    await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
-    expect(screen.getByTestId('cup-finish-match-missing')).toHaveTextContent(
-      'Noen har ikke levert scorekort i Singel 1. Du kan avslutte runden likevel. Slagene deres teller fortsatt.',
-    );
-  });
-
-  it('#3174: matchene uten resultat nevnes for cupen og for den ene matchen. En eldre server sier ingenting', async () => {
-    const undecided = [{ label: 'Singel 1', holes: [18], finished: false }];
-    answer({ ok: true, view: room({ activeMatches: [{ ...levert, undecided }], undecided: [...undecided, { label: null, holes: [], finished: true }] }) });
-    await renderFinish();
-    expect(screen.getByTestId('cup-finish-undecided')).toHaveTextContent(
-      'Ikke avgjort: Singel 1 (hull 18 mangler slag), Match. Avslutter du nå, gir matchene ingen poeng.',
-      { exact: false },
-    );
-    await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
-    expect(screen.getByTestId('cup-finish-match-undecided')).toHaveTextContent(
-      'Ikke avgjort: Singel 1 (hull 18 mangler slag). Avslutter du nå, gir matchen ingen poeng.',
-      { exact: false },
-    );
-    await screen.unmount();
-
-    answer({ ok: true, view: room({ activeMatches: [levert] }) });
-    await renderFinish();
-    expect(screen.queryByTestId('cup-finish-undecided')).toBeNull();
-    await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
-    expect(screen.queryByTestId('cup-finish-match-undecided')).toBeNull();
-  });
-
   it('sidepoeng som mangler: knappen er stengt og sier hvorfor, med vei til registreringen', async () => {
     answer({ ok: true, view: room({ missingAwards: [{ kind: 'ctp', holeNumber: 7 }] }) });
     const navigation = await renderFinish();
@@ -260,10 +203,8 @@ describe('én kamp', () => {
     );
     await renderFinish();
 
-    expect(screen.getByTestId('cup-finish-open-match-levert')).toHaveTextContent('Avslutt kampen');
     await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
     expect(screen.getByTestId('cup-finish-match-title')).toHaveTextContent('Avslutt Singel 1?');
-    expect(screen.getByTestId('cup-finish-match-submit')).toHaveTextContent('Avslutt kampen');
     expect(finishCupMatch).not.toHaveBeenCalled();
 
     await fireEvent.press(screen.getByTestId('cup-finish-match-submit'));
@@ -435,6 +376,148 @@ it('kampene som mangler kort, hentes på nytt når telefonen våkner', async () 
   expect(screen.getByTestId('cup-finish-not-submitted')).toBeTruthy();
   await act(async () => fireForeground());
   expect(screen.queryByTestId('cup-finish-not-submitted')).toBeNull();
+});
+
+const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+
+describe('kampen er borte fra lista mens spørsmålet om den står', () => {
+  const openMatch = async (...next: Load[]) => {
+    answer({ ok: true, view: room({ activeMatches: [levert] }) }, ...next);
+    await renderFinish();
+    await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
+  };
+  const expectOnlyTheWayBack = async () => {
+    expect(screen.getByTestId('cup-finish-match-title')).toHaveTextContent('Avslutt Singel 1?');
+    const gone = 'Kampen er ikke i gang lenger. Noen andre rakk kanskje å avslutte den.';
+    expect(screen.getByTestId('cup-finish-match-gone')).toHaveTextContent(gone);
+    expect(spoken.mock.calls).toEqual([[gone]]);
+    expect(screen.queryByTestId('cup-finish-submit')).toBeNull();
+    expect(screen.queryByTestId('cup-finish-match-submit')).toBeNull();
+    expect(screen.queryByTestId('cup-finish-error')).toBeNull();
+
+    expect(screen.getByTestId('cup-finish-match-cancel')).toHaveTextContent('Tilbake');
+    await fireEvent.press(screen.getByTestId('cup-finish-match-cancel'));
+    expect(screen.getByTestId('cup-finish-screen')).toBeTruthy();
+    expect(screen.queryByTestId('cup-finish-error')).toBeNull();
+  };
+
+  it('svaret kom aldri, og hentingen etterpå har ikke kampen', async () => {
+    await openMatch({ ok: true, view: room({ activeMatches: [] }) });
+    (finishCupMatch as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
+    await fireEvent.press(screen.getByTestId('cup-finish-match-submit'));
+    await expectOnlyTheWayBack();
+  });
+
+  it('telefonen våkner, og kampen er avsluttet av en annen', async () => {
+    await openMatch({ ok: true, view: room({ activeMatches: [] }) });
+    await act(async () => fireForeground());
+    await expectOnlyTheWayBack();
+  });
+
+  it('linja om nettet står etter trykket når kampen er i gang, og går ved neste henting', async () => {
+    await openMatch();
+    (finishCupMatch as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
+    await fireEvent.press(screen.getByTestId('cup-finish-match-submit'));
+    const line = 'Du trenger nett for å gjøre dette. Sjekk nettet og prøv igjen.';
+    expect(screen.getByTestId('cup-finish-error')).toHaveTextContent(line);
+    expect(spoken.mock.calls).toEqual([[line]]);
+    await act(async () => fireForeground());
+    expect(screen.queryByTestId('cup-finish-error')).toBeNull();
+    expect(screen.getByTestId('cup-finish-match-submit')).toBeEnabled();
+  });
+
+  it('et nei som ikke handler om nettet, står også etter neste henting', async () => {
+    await openMatch();
+    (finishCupMatch as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'not_all_approved' });
+    await fireEvent.press(screen.getByTestId('cup-finish-match-submit'));
+    await act(async () => fireForeground());
+    expect(screen.getByTestId('cup-finish-error')).toHaveTextContent(/venter på godkjenning/);
+  });
+});
+
+describe('kampen går ut av lista mens ditt eget trykk er underveis', () => {
+  const GONE = 'Kampen er ikke i gang lenger. Noen andre rakk kanskje å avslutte den.';
+  const pressDuringWake = async () => {
+    answer({ ok: true, view: room({ activeMatches: [levert] }) });
+    await renderFinish();
+    await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
+    let read: (result: Load) => void = () => {};
+    (fetchCupManage as jest.Mock).mockImplementationOnce(() => new Promise((resolve) => (read = resolve)));
+    await act(async () => fireForeground());
+    let finish: (result: { ok: true; alreadyFinished: boolean } | { ok: false; reason: string }) => void = () => {};
+    (finishCupMatch as jest.Mock).mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    await fireEvent.press(screen.getByTestId('cup-finish-match-submit'));
+    answer({ ok: true, view: room({ activeMatches: [] }) });
+    await act(async () => read({ ok: true, view: room({ activeMatches: [] }) }));
+    expect(screen.queryByTestId('cup-finish-match-gone')).toBeNull();
+    expect(screen.getByTestId('cup-finish-match-submit')).toHaveTextContent('Avslutter …');
+    expect(spoken).not.toHaveBeenCalled();
+    return (result: Parameters<typeof finish>[0]) => act(async () => finish(result));
+  };
+
+  it('svaret er ja: «Kampen er avsluttet.», og ingenting om noen andre', async () => {
+    const answered = await pressDuringWake();
+    await answered({ ok: true, alreadyFinished: false });
+    expect(screen.getByTestId('cup-finish-match-done')).toHaveTextContent('Kampen er avsluttet.');
+    expect(spoken).not.toHaveBeenCalled();
+  });
+
+  it.each(['not_active', 'network'])('svaret er %s: da kommer beskjeden, og den leses opp', async (reason) => {
+    const answered = await pressDuringWake();
+    await answered({ ok: false, reason });
+    expect(screen.getByTestId('cup-finish-match-gone')).toHaveTextContent(GONE);
+    expect(spoken.mock.calls).toEqual([[GONE]]);
+  });
+});
+
+it.each(['cup', 'match'] as const)('%s: er cupen borte når du trykker, leses ikke en feil som ikke står på skjermen', async (kind) => {
+  answer({ ok: true, view: room({ activeMatches: [levert] }) }, { ok: false, reason: 'not_found' });
+  await renderFinish();
+  if (kind === 'match') await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
+  ((kind === 'cup' ? finishCup : finishCupMatch) as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'not_found' });
+  await fireEvent.press(screen.getByTestId(kind === 'cup' ? 'cup-finish-submit' : 'cup-finish-match-submit'));
+  expect(screen.getByTestId('cup-finish-failed')).toHaveTextContent(/^Fant ikke cupen\./);
+  expect(spoken).not.toHaveBeenCalled();
+});
+
+describe('telefonen våkner mens trykket sendes, og svaret kommer aldri', () => {
+  const loseAnswer = async (kind: 'cup' | 'match', ...next: Load[]) => {
+    answer({ ok: true, view: room({ activeMatches: [levert] }) }, ...next);
+    await renderFinish();
+    if (kind === 'match') await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
+    let lose: (result: { ok: false; reason: string }) => void = () => {};
+    ((kind === 'cup' ? finishCup : finishCupMatch) as jest.Mock).mockImplementationOnce(
+      () => new Promise((resolve) => (lose = resolve)),
+    );
+    await fireEvent.press(screen.getByTestId(kind === 'cup' ? 'cup-finish-submit' : 'cup-finish-match-submit'));
+    await act(async () => fireForeground());
+    await act(async () => lose({ ok: false, reason: 'network' }));
+    // Åpningen, hentingen etter trykket og den som ventet.
+    expect(fetchCupManage).toHaveBeenCalledTimes(3);
+  };
+
+  it.each(['match', 'cup'] as const)('%s: fortsatt i gang, så linja om nettet står til neste henting', async (kind) => {
+    await loseAnswer(kind);
+    expect(screen.getByTestId('cup-finish-error')).toBeTruthy();
+    await act(async () => fireForeground());
+    expect(screen.queryByTestId('cup-finish-error')).toBeNull();
+  });
+
+  it('cup: den siste hentingen sier at cupen er avsluttet, så linja er borte', async () => {
+    const running: Load = { ok: true, view: room({ activeMatches: [levert] }) };
+    await loseAnswer('cup', running, { ok: true, view: room({}, 'finished') });
+    expect(screen.getByTestId('cup-finish-already')).toBeTruthy();
+    expect(screen.queryByTestId('cup-finish-error')).toBeNull();
+  });
+});
+
+it('hele cupen: svaret kom aldri, men cupen er avsluttet, så linja om nettet er borte', async () => {
+  answer({ ok: true, view: room({ activeMatches: [levert] }) }, { ok: true, view: room({}, 'finished') });
+  (finishCup as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
+  await renderFinish();
+  await fireEvent.press(screen.getByTestId('cup-finish-submit'));
+  expect(screen.getByTestId('cup-finish-already')).toBeTruthy();
+  expect(screen.queryByTestId('cup-finish-error')).toBeNull();
 });
 
 it.each([

@@ -65,7 +65,6 @@ import { STATUS_LABELS, type GameStatus } from '../../../../lib/games/status';
 import type { AppCupSummary } from '../../../../lib/cup/appCupView';
 import type { AppLeagueSummary } from '../../../../lib/league/appLeagueView';
 import { KavalkadeHomeBanner } from '../components/kavalkade/KavalkadeDoors';
-import { LostStrokesNotice } from '../components/home/LostStrokesNotice';
 import { RareShotBanner } from '../components/home/RareShotBanner';
 import { LeagueHomeRow } from '../components/league/LeagueHomeRow';
 import { MarkerQueueCard } from '../components/league/MarkerQueueCard';
@@ -100,7 +99,6 @@ import { openOrReturn } from '../lib/backTo';
 import type { AppTerminEntry } from '../../../../lib/games/appTerminView';
 import { fetchInboxUnreadCount } from '../data/inbox';
 import { fetchMyLeagues } from '../data/league';
-import { claimSurveyOpening } from '../data/leagueSurvey';
 import { fetchOwnProfile, type OwnProfile } from '../data/profile';
 import { startSyncTriggers } from '../data/syncTriggers';
 import { KonvoluttIcon, PinFlagHero } from '../components/icons/Icons';
@@ -169,31 +167,9 @@ export function Home({ navigation, route }: ScreenProps<'Home'>) {
   useEffect(() => navigation.addListener('blur', () => navigation.setParams({ deletedCup: undefined })), [navigation]);
   // Hjem står montert der du forlot den, ofte langt nede ved «Cupene dine». Kvitteringen er øverst.
   const homeScroll = useRef<ScrollView>(null);
-  const receiptShows = useRef(false);
   useEffect(() => {
-    receiptShows.current = deletedCup !== undefined;
     if (deletedCup) homeScroll.current?.scrollTo({ y: 0, animated: false });
   }, [deletedCup]);
-
-  // Spørreskjemaet om en ferdig liga åpner seg selv én gang (#3044), bare når
-  // Hjem står fremst. Står kvitteringen der, venter det til neste besøk. Serveren
-  // sier ja én gang, så et ja som kom etter at du gikk videre, blir husket her.
-  const waitingSurvey = useRef<string | null>(null);
-  const showWaitingSurvey = useCallback(() => {
-    const leagueId = waitingSurvey.current;
-    if (!leagueId || receiptShows.current || !navigation.isFocused()) return;
-    waitingSurvey.current = null;
-    openOrReturn(navigation, 'LeagueSurvey', { leagueId, selfOpened: true });
-  }, [navigation]);
-  useEffect(() => navigation.addListener('focus', showWaitingSurvey), [navigation, showWaitingSurvey]);
-  const openSurvey = useCallback(
-    async (leagueId: string) => {
-      if (receiptShows.current || !navigation.isFocused()) return;
-      if (await claimSurveyOpening(leagueId)) waitingSurvey.current = leagueId;
-      showWaitingSurvey();
-    },
-    [navigation, showWaitingSurvey],
-  );
 
   const [unread, setUnread] = useState(0);
   const latestUnread = useRef(0);
@@ -217,7 +193,6 @@ export function Home({ navigation, route }: ScreenProps<'Home'>) {
       (result) => {
         setLeagues(result.ok ? result.leagues : []);
         setJoinableLeagues(result.ok ? result.joinable : []);
-        if (result.ok && result.surveyToOpen) void openSurvey(result.surveyToOpen);
       },
       () => {
         setLeagues([]);
@@ -265,7 +240,7 @@ export function Home({ navigation, route }: ScreenProps<'Home'>) {
     } finally {
       setRefreshing(false);
     }
-  }, [userId, envelope, openSurvey]);
+  }, [userId, envelope]);
 
   // Cachen først, så nettet. To effekter fordi cachen bare skal leses én gang.
   useEffect(() => {
@@ -520,8 +495,6 @@ export function Home({ navigation, route }: ScreenProps<'Home'>) {
           unread={unread}
           onInbox={envelope ? () => navigation.navigate('Inbox') : null}
         />
-
-        <LostStrokesNotice viewerId={userId} names={list.cards} onOpen={openGame} />
 
         {/* #2758: spørsmålet om varsler, aldri midt i en runde. */}
         <PushPromptCard roundInProgress={(split?.active.length ?? 0) > 0} />

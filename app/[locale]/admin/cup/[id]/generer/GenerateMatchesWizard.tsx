@@ -514,7 +514,6 @@ function Step2Confirm({
       if (result?.error) {
         const errorMap: Record<string, string> = {
           not_draft: t('generate.errors.not_draft'),
-          not_members: t('generate.errors.not_members'),
           missing_plan: t('generate.errors.missing_plan'),
           plan_tee: t('generate.errors.plan_tee'),
           no_matches: t('generate.errors.no_matches'),
@@ -874,26 +873,7 @@ function Step2BundlePreview({
 
 // ─── Main wizard ──────────────────────────────────────────────────────────────
 
-/**
- * Next keeps the page alive while it is hidden, with the teams and the matches it
- * had. A new player, team or format in the cup starts the wizard over; the error
- * stands, since the server can send the new list together with its refusal.
- */
-export function GenerateMatchesWizard(props: WizardProps) {
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const { players, presetId, customSessions, strategy } = props;
-  const teams = players.map((p) => `${p.id}:${p.teamNumber ?? ''}`).sort();
-  return (
-    <WizardSteps
-      key={JSON.stringify([teams, presetId, customSessions, strategy])}
-      {...props}
-      errorMsg={errorMsg}
-      onError={setErrorMsg}
-    />
-  );
-}
-
-function WizardSteps({
+export function GenerateMatchesWizard({
   tournamentId,
   team1Name,
   team2Name,
@@ -905,9 +885,7 @@ function WizardSteps({
   presetId,
   customSessions,
   strategy,
-  errorMsg,
-  onError,
-}: WizardProps & { errorMsg: string | null; onError: (msg: string | null) => void }) {
+}: WizardProps) {
   const t = useTranslations('cup');
   const TOTAL_STEPS = 2;
 
@@ -938,6 +916,9 @@ function WizardSteps({
   // `swapFlightPlayer`). Effektiv verdi (vist OG sendt inn) via
   // `effectiveStrokes` — «what you see is what the engine uses», D10.
   const [teamStrokesInputs, setTeamStrokesInputs] = useState<TeamStrokesInputs>({});
+
+  // Feil fra createCupMatchesFromPlan (steg 2)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // #1472: bane/tee/preset/strategi kommer fra den lagrede planen (props), ikke
   // lenger wizard-steg + localStorage-utkast. Ett lagringslag (server) i stedet
@@ -985,7 +966,6 @@ function WizardSteps({
     if (step === 1) {
       // Generate matches when entering step 2
       runGenerate();
-      onError(null);
     }
     setStep((s) => Math.min(s + 1, TOTAL_STEPS) as Step);
   }
@@ -1136,7 +1116,7 @@ function WizardSteps({
               planTeeName={planTeeName}
               tournamentId={tournamentId}
               t={t}
-              onError={onError}
+              onError={setErrorMsg}
             />
           </div>
         )}

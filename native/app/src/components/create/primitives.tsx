@@ -325,12 +325,14 @@ export function ToggleRow({
   onChange,
   testID,
   first = false,
+  disabled = false,
 }: {
   label: string;
   hint?: string;
   value: boolean;
   onChange: (value: boolean) => void;
   testID: string;
+  disabled?: boolean;
   /** Øverst i et kort: ingen luft over (se `Field`). */
   first?: boolean;
 }) {
@@ -343,7 +345,7 @@ export function ToggleRow({
         <DesignSwitch
           testID={testID}
           value={value}
-          disabled={false}
+          disabled={disabled}
           onValueChange={onChange}
           label={label}
           onColor={colors.primary}

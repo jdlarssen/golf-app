@@ -1,6 +1,6 @@
 import { roundInviteLinkPath } from '@/lib/appLinks/appLinkPaths';
 import type { RegistrationMode } from './registration';
-import { isSignupClosed, type CupLinks } from './signupClosed';
+import { isSignupClosed } from './signupClosed';
 import type { GameStatus } from './status';
 
 /**
@@ -13,7 +13,6 @@ import type { GameStatus } from './status';
  *     og skal aldri eksponere spilldata uten innlogging)
  *   - signups_closed_at ikke satt (#543 — arrangøren har ikke stengt manuelt)
  *     og fristen ikke passert (#2482, `isSignupClosed`)
- *   - spillet hører ikke til en cup (#3174, samme regel)
  *
  * Alt annet beholder dagens oppførsel for uinnloggede: redirect til /login
  * med next-param (#559 — aldri 404 på en lenke som kan være gyldig etter
@@ -25,11 +24,11 @@ import type { GameStatus } from './status';
  * three drop the viewer's own games with `isOrganisedBy`.
  */
 /**
- * The fields the rule reads, as `ShortIdGame` has them. Spelled out
+ * The four fields the rule reads, as `ShortIdGame` has them. Spelled out
  * instead of picked from `getGameByShortId`, which is `server-only`: the native
  * app reads this rule too (#3097, the receipt after «Publiser»).
  */
-export type PublicSignupVisibilityInput = CupLinks & {
+export type PublicSignupVisibilityInput = {
   status: GameStatus;
   registration_mode: RegistrationMode;
   signups_closed_at: string | null;
@@ -44,7 +43,7 @@ export type PublicSignupVisibilityInput = CupLinks & {
  * goes through `isPubliclyViewable`, which adds the registration mode.
  */
 export function isSignupWindowOpen(
-  game: Omit<PublicSignupVisibilityInput, 'registration_mode'>,
+  game: Pick<PublicSignupVisibilityInput, 'status' | 'signups_closed_at' | 'signup_deadline'>,
 ): boolean {
   return game.status === 'scheduled' && !isSignupClosed(game);
 }

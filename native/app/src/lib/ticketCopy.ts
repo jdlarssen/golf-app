@@ -153,7 +153,3 @@ export function bridgeLabel(hole: number): string {
 
 /** #2752: webbens `game.submit.wholeRoundNotice`, uten tankestreken. */
 export const WHOLE_ROUND_NOTICE = 'Denne leveringen gjelder hele runden: både hull 1–9 og 10–18.';
-
-/** `game.submit.emptyHoleInMatch` (#3174): et hull uten slag på et kort i en cup. */
-export const EMPTY_HOLE_IN_MATCH =
-  'Har den ene siden i en match ingen slag på et hull, regnes hullet som ikke spilt, og matchen kan bli stående uten vinner. Plukket noen opp ballen, fører du scoren de ville fått.';

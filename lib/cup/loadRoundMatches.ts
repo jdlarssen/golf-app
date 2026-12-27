@@ -26,7 +26,7 @@ export async function loadRoundMatches(
     admin
       .from('games')
       .select(
-        'id, tournament_match_label, game_mode, mode_config, hole_from, hole_to, status, score_visibility, cup_win_points, cup_tie_points, scheduled_tee_off_at',
+        'id, game_mode, mode_config, hole_from, hole_to, status, score_visibility, cup_win_points, cup_tie_points, scheduled_tee_off_at',
       )
       .eq('source_game_id', card.gameId)
       .order('created_at')
@@ -76,7 +76,6 @@ export async function loadRoundMatches(
     teamNames: { 1: cupRes.data.team_1_name, 2: cupRes.data.team_2_name },
     matches: games.map((g) => ({
       id: g.id,
-      label: g.tournament_match_label,
       gameMode: g.game_mode,
       modeConfig: g.mode_config,
       holes: holeRangeForGame(g),

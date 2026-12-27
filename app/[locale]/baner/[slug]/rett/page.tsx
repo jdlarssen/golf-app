@@ -8,7 +8,7 @@ import { Banner } from '@/components/ui/Banner';
 import { LinkButton } from '@/components/ui/Button';
 import { CourseForm } from '@/app/[locale]/admin/courses/CourseForm';
 import { getServerClient } from '@/lib/supabase/server';
-import { courseFormErrorMessages, courseFormKey } from '@/lib/courses/courseFormState';
+import { courseFormErrorMessages } from '@/lib/courses/courseFormState';
 import { loadCourseForEdit, ownPendingProposal } from '@/lib/courses/courseChange';
 import { loadCourseLayout } from '@/lib/courses/courseProposals';
 import { listPublicCourseSlugs } from '@/lib/courses/publicCourses';
@@ -113,8 +113,6 @@ export default async function CourseFixPage({
     return t.has(key) ? t(key) : undefined;
   }, t('errors.db_course'));
 
-  const initialData = toCourseFormInitialData(layout.course);
-
   return (
     <AppShell>
       <TopBar backHref={backHref} kicker={t('rett.kicker')} />
@@ -133,12 +131,11 @@ export default async function CourseFixPage({
 
       <div className="mt-3.5">
         <CourseForm
-          key={courseFormKey(initialData)}
           action={changeCourseAction.bind(null, course.id, slug, next ?? null, course.updatedAt)}
           errorMessages={errorMessages}
           submitLabel={mode === 'direct' ? t('rett.saveLabel') : t('rett.sendLabel')}
           usedInGamesCount={usedInGamesCount}
-          initialData={initialData}
+          initialData={toCourseFormInitialData(layout.course)}
         />
       </div>
     </AppShell>

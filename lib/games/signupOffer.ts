@@ -1,7 +1,7 @@
 import type { PendingRequestView } from '@/app/[locale]/signup/[shortId]/pendingRequestView';
 import { resolveRegistrationTypeView } from '@/app/[locale]/signup/[shortId]/registrationTypeView';
 import { isMatchplayMode } from '@/lib/games/matchplaySides';
-import { signupClosure, type CupLinks } from '@/lib/games/signupClosed';
+import { isSignupClosed } from '@/lib/games/signupClosed';
 import {
   gameModeSupportsTeams,
   type RegistrationMode,
@@ -27,7 +27,7 @@ export type SignupFacts = {
     /** #2482: the organiser's deadline; past it the signup is closed. */
     signup_deadline?: string | null;
     let_friends_skip_gate: boolean;
-  } & CupLinks;
+  };
   /** A withdrawn player's row counts: the page sends them to the game. */
   isAlreadyRegistered: boolean;
   requestView: PendingRequestView;
@@ -90,9 +90,7 @@ function formView(facts: SignupFacts): SignupView {
   if (game.status === 'active' || game.status === 'finished') return 'locked';
   // #543: closed by hand comes after locked, so a started round never says «closed».
   // #2482: so does a deadline that has passed (`isSignupClosed`).
-  const closure = signupClosure(game);
-  // #3174: an invitation to a match in a cup still gives a place at login.
-  if (closure) return closure.reason === 'cup' && hasPendingInvitation ? 'invite_has_invitation' : 'closed';
+  if (isSignupClosed(game)) return 'closed';
 
   // #442: club membership IS the invitation, whatever the mode. Solo only; a
   // club round with teams falls through to the team logic below.
@@ -127,36 +125,6 @@ function formView(facts: SignupFacts): SignupView {
 /** The forms that sign you up directly. On matchplay they also ask for a side. */
 export function isDirectJoinView(view: SignupView): boolean {
   return view === 'club_member_form' || view === 'friend_form' || view === 'solo_open_form';
-}
-
-/**
- * #3192: the page has a way in from here for the player: a form of their own, or
- * a yes to give. The rest needs the organiser, or the player is already in or
- * asked. No `default`, so a new view does not compile before it has a place.
- */
-export function hasWayIn(view: SignupView, game: Parameters<typeof offerForView>[1]): boolean {
-  switch (view) {
-    case 'club_member_form':
-    case 'friend_form':
-    case 'solo_open_form':
-    case 'solo_open_full':
-    case 'solo_manual_form':
-    case 'team_form':
-    case 'captain_invited':
-    case 'invite_has_invitation':
-      return true;
-    // The form the solo gate refuses is no way in (see `offerForView`).
-    case 'invite_request_form':
-      return offerForView(view, game) === 'request';
-    case 'already_registered':
-    case 'self_request':
-    case 'team_awaiting_approval':
-    case 'locked':
-    case 'closed':
-    case 'invite_team_only':
-    case 'team_unsupported_mode':
-      return false;
-  }
 }
 
 export function offerForView(

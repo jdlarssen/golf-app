@@ -47,7 +47,7 @@ import { fetchScorecardReviewData } from '@/lib/games/scorecardReviewData';
 import { cardModeOf, type ScoringGender } from '@/lib/scoring/modes/types';
 import { holeCountForRange } from '@/lib/games/holeScope';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
-import { ReopenDoor } from './ReopenDoor';
+import { ReopenGameButton } from './ReopenGameButton';
 import { RegistrationOverviewSection } from './RegistrationOverviewSection';
 import { BetalingOverviewSection } from './BetalingOverviewSection';
 import {
@@ -63,8 +63,8 @@ import { remindMissingScore } from './pultActions';
 import { markReadOnVisit } from '@/lib/notifications/markRead';
 import { InviteToGameSection } from './InviteToGameSection';
 import { ScheduledEditActions } from './ScheduledEditActions';
-import { inBundle, openRoundOf, scheduledDoors, withRoundDeliveries } from '@/lib/games/roundBundle';
-import { isGroupScorecard, resultPlace } from '@/lib/games/groupScorecard';
+import { inBundle, openRoundOf, scheduledDoors } from '@/lib/games/roundBundle';
+import { isGroupScorecard } from '@/lib/games/groupScorecard';
 import { UnconfirmedBadge } from '@/components/ui/UnconfirmedBadge';
 import { PlayerTeeBadge } from '@/components/ui/PlayerTeeBadge';
 import { FlighterSeksjon } from './FlighterSeksjon';
@@ -93,7 +93,6 @@ import {
   pultInitialTab,
   type ProgressLabel,
 } from '@/lib/games/organizerDesk';
-import { matchesFinishNote } from '@/lib/games/matchesFinishNote';
 import { previewReminder } from '@/lib/games/remindUnsubmitted';
 import { firstName } from '@/lib/firstName';
 import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
@@ -135,7 +134,6 @@ type GameRow = {
   /** #2712: a league flight has no prize-giving. */
   league_round_id: string | null;
   tournament_id: string | null;
-  tournament: { status: string } | null;
   // Epic #43 — diskriminator for stableford-varianter (solo vs par/4BBB).
   // Lar Spillform-cardet skille «Stableford» fra «Par-stableford» og lar
   // lag/flight-flatene tilpasse seg for par-stableford (flight = team mekanisk).
@@ -267,6 +265,21 @@ export default async function GameDetailPage({
   const tBanners = await getTranslations('admin.game.banners');
   const tDetail = await getTranslations('admin.game.detail');
   const statusCode = first(sp.status) ?? '';
+  // #1067: admin_approved skips the top banner. The redirect now lands (or,
+  // via ScrollToAnchorOnStatus, scrolls) straight to «Leverte scorekort»
+  // further down the page — a banner up here would force a scroll-to-top
+  // that undoes the whole point of the anchor jump.
+  const statusBanner =
+    statusCode &&
+    statusCode !== 'admin_approved' &&
+    tBanners.has(statusCode as Parameters<typeof tBanners>[0])
+      ? tBanners(statusCode as never, {
+          // #2569: the team a removal left short, and how many are left.
+          team: Number(first(sp.team) ?? 0),
+          count: Number(first(sp.count) ?? 0),
+          missing: Number(first(sp.missing) ?? 1),
+        } as never)
+      : undefined;
   const errorCode = first(sp.error);
   const errorMode = first(sp.mode);
 
@@ -288,7 +301,7 @@ export default async function GameDetailPage({
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, status, game_mode, league_round_id, tournament_id, source_game_id, is_round_card, mode_config, hcp_allowance_pct, require_peer_approval, course_id, tee_box_id, hole_from, hole_to, start_type, started_at, ended_at, scheduled_tee_off_at, timezone, created_at, side_tournament_enabled, side_ld_count, side_ctp_count, registration_mode, registration_type, short_id, signups_closed_at, signup_deadline, entry_fee_kr, spectate_token, prizes, created_by, courses(name), tee_boxes(name), tournament:tournaments(status)',
+      'id, name, status, game_mode, league_round_id, tournament_id, source_game_id, is_round_card, mode_config, hcp_allowance_pct, require_peer_approval, course_id, tee_box_id, hole_from, hole_to, start_type, started_at, ended_at, scheduled_tee_off_at, timezone, created_at, side_tournament_enabled, side_ld_count, side_ctp_count, registration_mode, registration_type, short_id, signups_closed_at, signup_deadline, entry_fee_kr, spectate_token, prizes, created_by, courses(name), tee_boxes(name)',
     )
     .eq('id', id)
     .maybeSingle<GameRow>();
@@ -304,35 +317,9 @@ export default async function GameDetailPage({
     notFound();
   }
 
-  // #1067: admin_approved skips the top banner. The redirect now lands (or,
-  // via ScrollToAnchorOnStatus, scrolls) straight to «Leverte scorekort»
-  // further down the page — a banner up here would force a scroll-to-top
-  // that undoes the whole point of the anchor jump.
-  const statusBanner =
-    statusCode &&
-    statusCode !== 'admin_approved' &&
-    tBanners.has(statusCode as Parameters<typeof tBanners>[0])
-      ? tBanners(statusCode as never, {
-          // #2569: the team a removal left short, and how many are left.
-          team: Number(first(sp.team) ?? 0),
-          count: Number(first(sp.count) ?? 0),
-          missing: Number(first(sp.missing) ?? 1),
-          result: resultPlace(game),
-        } as never)
-      : undefined;
-
   // #3174: a match on a round that is being played is followed and finished there.
   const round = game.status === 'active' ? await openRoundOf(supabase, game) : null;
-  if (round) {
-    // The receipt or the refusal follows. That the match is locked is not said
-    // on the round, where it can be changed.
-    const receipt = new URLSearchParams();
-    for (const key of ['status', 'team', 'count', 'missing', 'error', 'mode', 'pending'] as const) {
-      const value = first(sp[key]);
-      if (value && value !== 'derived_match_locked') receipt.set(key, value);
-    }
-    redirect({ href: `/admin/games/${round}${receipt.size > 0 ? `?${receipt}` : ''}`, locale: await getLocale() });
-  }
+  if (round) redirect({ href: `/admin/games/${round}${errorCode ? `?error=${encodeURIComponent(errorCode)}` : ''}`, locale: await getLocale() });
 
   // #2207: the start gate sends ids (`pending=`), never addresses; they are
   // turned back into addresses only here, after requireAdmin.
@@ -588,16 +575,14 @@ async function CreatedAtFooter({ createdAt }: { createdAt: string }) {
 
 // game_players has two FKs to users (user_id and approved_by_user_id), so
 // we must disambiguate via the named constraint.
-async function fetchRoster(game: GameRow) {
-  const res = await getAdminClient()
+function fetchRoster(gameId: string) {
+  return getAdminClient()
     .from('game_players')
     .select(
       'user_id, team_number, flight_number, course_handicap, submitted_at, approved_at, withdrawn_at, accepted_at, paid_at, tee_gender, users!game_players_user_id_fkey(name, nickname, hcp_index, email, is_guest), tee_box_id, tee_box:tee_boxes!game_players_tee_box_id_fkey(name)',
     )
-    .eq('game_id', game.id)
+    .eq('game_id', gameId)
     .returns<GamePlayerRow[]>();
-  // #3174: a match is delivered on the round it reads.
-  return res.error ? res : { ...res, data: await withRoundDeliveries(getAdminClient(), game, res.data) };
 }
 
 // Live progress: hole_number and user_id only (NO strokes — avoid spoilers).
@@ -822,7 +807,6 @@ async function buildSections({
       shortId={game.short_id}
       signupsClosedAt={game.signups_closed_at}
       signupDeadline={game.signup_deadline}
-      cup={game}
       selfRegisteredCount={players.length}
     />
   ) : (
@@ -961,17 +945,12 @@ async function buildSections({
     </SectionCard>
   );
 
-  // #3174: the players of a cup round are set in the cup, for all its matches:
-  // nobody is added here, and no side or flight is set here.
-  const bundled =
-    game.status !== 'finished' && (await inBundle(getAdminClient(), gameId, game));
-
   // #1669: Lag-seksjon for lag-formater — scheduled og active. Solo-
   // selvpåmelding gir team_number = null, og uten denne seksjonen fantes
   // det ingen vei til å fordele dem etter publisering.
   // modeRequiresTeamNumber er den delte sannhetskilden med start-vakta.
   const lagSeksjon = (() => {
-    if (bundled || (game.status !== 'scheduled' && game.status !== 'active')) return null;
+    if (game.status !== 'scheduled' && game.status !== 'active') return null;
     const teamSize = expectedTeamSize(game.mode_config);
     if (!modeRequiresTeamNumber(game.game_mode, teamSize)) return null;
     const activePlayers = players.filter((p) => !p.withdrawn_at);
@@ -1005,7 +984,6 @@ async function buildSections({
       withdrawn_at: p.withdrawn_at,
     }));
     if (
-      bundled ||
       !hasStartlista(game.status, game.game_mode, expectedTeamSize(game.mode_config), flightPlayers)
     ) {
       return null;
@@ -1153,8 +1131,9 @@ async function buildSections({
     </SectionCard>
   );
 
+  // #3174: a player is added to a cup round from the cup, for all its matches.
   const open = game.status === 'draft' || game.status === 'scheduled';
-  const invite = open && !bundled && (
+  const invite = open && !(await inBundle(getAdminClient(), gameId, game)) && (
     <InviteToGameSection
       gameId={gameId}
       status={game.status}
@@ -1165,8 +1144,7 @@ async function buildSections({
     />
   );
 
-  // #3174: the card of a match is approved and opened on the round it reads.
-  const submittedCard = game.status === 'active' && !game.source_game_id && review && (() => {
+  const submittedCard = game.status === 'active' && review && (() => {
     const submitted = players.filter((p) => p.submitted_at != null);
     if (submitted.length === 0) return null;
     return (
@@ -1294,16 +1272,7 @@ async function buildSections({
           {startBlockedMessage ? (
             <div className="mb-3">
               <Banner tone="warning" testId="scheduled-start-blocked">
-                {tCta('scheduledStartBlockedLead')} {startBlockedMessage}{' '}
-                {startBlock?.reason === 'player_outside_matches' && (
-                  <SmartLink
-                    href={`/games/${gameId}/spillere`}
-                    data-testid="start-blocked-players-link"
-                    className="tap-extend underline underline-offset-2 [--tap-extend:-14px_-4px]"
-                  >
-                    {tCta('playersLink')}
-                  </SmartLink>
-                )}
+                {tCta('scheduledStartBlockedLead')} {startBlockedMessage}
               </Banner>
             </div>
           ) : (
@@ -1327,10 +1296,6 @@ async function buildSections({
             gameId={gameId}
             game={game}
             startsByItself={teeOffLabel != null && !startBlock}
-            blockReason={doors.closed ?? startBlock?.reason}
-            leftBehind={game.source_game_id !== null && doors.start && !doors.roundPlanned}
-            roundDecided={doors.start && doors.roundPlanned}
-            hasMatches={bundled}
             errorCode={errorCode}
             canSetTime={doors.time}
           />
@@ -1359,7 +1324,7 @@ async function buildSections({
             {tCeremony('entryLink')}
           </SmartLink>
         )}
-        <ReopenDoor game={game} reopenAction={reopenGameAction} />
+        <ReopenGameButton reopenAction={reopenGameAction} />
       </div>
     </SectionCard>
   );
@@ -1397,7 +1362,7 @@ async function PlayersSections({
   locale: string;
   errorCode: string | undefined;
 }) {
-  const playersRes = await fetchRoster(game);
+  const playersRes = await fetchRoster(gameId);
   if (playersRes.error) throw playersRes.error;
   const s = await buildSections({
     gameId,
@@ -1459,7 +1424,7 @@ async function PultBody({
   const { supabase } = await getAdminGameContext();
   // #3174: a match that reads another round has no strokes of its own.
   const scoresId = game.source_game_id ?? game.id;
-  const rosterP = fetchRoster(game);
+  const rosterP = fetchRoster(game.id);
   // #1586: leverte kort skal kunne åpnes og leses før godkjenning/gjenåpning.
   // The review fetch needs the roster, so it chains on the roster's promise
   // and runs alongside the progress and reminder reads instead of after all
@@ -1681,10 +1646,7 @@ async function PultBody({
         readiness={endGameReadiness(counts)}
         total={counts.total}
         requirePeerApproval={game.require_peer_approval}
-        matchesNote={endGameReadiness(counts) === 'ready' ? await matchesFinishNote(game.id) : null}
-        result={resultPlace(game)}
         gameId={game.id}
-        gameMode={game.game_mode}
         lockGameIds={lockScopeGameIds(game)}
         endAction={endGame.bind(null, game.id)}
         sideTournament={{

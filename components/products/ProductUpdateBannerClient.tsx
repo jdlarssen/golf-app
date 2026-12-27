@@ -5,9 +5,6 @@ import { useTranslations } from 'next-intl';
 import { markOneAsRead } from '@/app/[locale]/innboks/actions';
 import { SmartLink } from '@/components/ui/SmartLink';
 
-/** News closed since the app was opened: on the browser's way back, Next shows the page as it was. */
-const closed = new Set<string>();
-
 /**
  * Dismissible in-app banner for new product updates (issue #202).
  *
@@ -35,32 +32,27 @@ export function ProductUpdateBannerClient({
   ctaLabel: string | null;
 }) {
   const t = useTranslations('inbox');
-  const [dismissed, setDismissed] = useState(() => closed.has(notificationId));
+  const [dismissed, setDismissed] = useState(false);
   const [failed, setFailed] = useState(false);
   const [, startTransition] = useTransition();
 
   if (dismissed) return null;
 
-  function reopen() {
-    closed.delete(notificationId);
-    setDismissed(false);
-    setFailed(true);
-  }
-
   function handleDismiss() {
-    closed.add(notificationId);
     setDismissed(true);
     startTransition(async () => {
       try {
         const result = await markOneAsRead(notificationId);
         if (!result?.ok) {
-          reopen();
+          setDismissed(false);
+          setFailed(true);
           return;
         }
         if (failed) setFailed(false);
       } catch (err) {
         console.error('[products] product update banner dismiss failed', err);
-        reopen();
+        setDismissed(false);
+        setFailed(true);
       }
     });
   }

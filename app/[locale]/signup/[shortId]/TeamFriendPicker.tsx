@@ -305,7 +305,7 @@ export function AddFriendSheet({
           {copied ? tFriends('copiedLabel') : t('sheetCopy')}
         </Button>
       )}
-      <LinkButton href="/profile/venner" variant="outline" size="large" full onClick={onClose}>
+      <LinkButton href="/profile/venner" variant="outline" size="large" full>
         {t('sheetGoToFriends')}
       </LinkButton>
     </BottomSheet>

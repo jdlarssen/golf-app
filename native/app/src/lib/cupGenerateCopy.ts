@@ -56,8 +56,6 @@ const GENERATE_FAILURES: Record<string, string> = {
   missing_plan: 'Cupen mangler oppsett. Velg bane, tee og format i oppsettet først.',
   plan_tee: 'Teen finnes ikke lenger. Åpne oppsettet og velg tee på nytt.',
   no_matches: 'Ingen matcher å opprette.',
-  not_members:
-    'Noen av spillerne er ikke med i cupen eller klubben lenger. Sjekk lista under «Spillere», og prøv igjen.',
   insert_failed: 'Klarte ikke å opprette matchene. Prøv igjen.',
   profile_read_failed: 'Fikk ikke tak i spillerdataene, så matchene ble ikke laget. Prøv igjen.',
   too_many_matches: 'En personlig cup tar maks {max} matcher. Vil du ha flere, lag en klubb-cup.',
@@ -86,8 +84,6 @@ export const START_TEXT = {
   button: 'Start cupen',
   pending: 'Starter …',
   hint: 'Du må opprette minst 2 matcher før du kan starte cupen.',
-  /** #3174: oppsettet er åpent til cupen startes (`setupCore`, `generateMatchesCore`). */
-  locks: 'Etterpå kan du ikke endre bane, spill eller grupper. Du kan fortsatt bytte spillere til runden starter.',
   started: 'Cupen er startet. Spillerne får varsel.',
   matchesGenerated: 'Matchene er opprettet. Se gjennom listen under.',
 } as const;

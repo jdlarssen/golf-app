@@ -14,15 +14,15 @@ adresse, sitt eget passord og sine egne demo-runder (stableford og scramble) og 
 
 Bygget i #1284 (del 1) for skallet. Fra N8 (#1954, P1b) er det native-appen som
 sendes inn, og inngangen revieweren bruker er langtrykket på innloggingsskjermen
-beskrevet under. Nettsida `/review-login` bruker samme konto og passord. Notatet til Apple
-nevner den, fordi noen lenker i appen åpner nettsiden, og den kontoen får ikke koden på e-post.
+beskrevet under — ikke lenger nettsida `/review-login` (den består, men er
+webbens egen).
 
 ## Slik henger det sammen
 
 | Del | Hvor | Hva den gjør |
 |-----|------|--------------|
 | Inngangen i appen | Innloggingsskjermen: hold overskriften («Tørny») inne i 1,5 s | Et passordfelt og knappen «Logg inn med passord» dukker opp under e-postfeltet. Ingen synlig lenke, ingen env-gate. |
-| Innloggingssida (web) | `/review-login` (`/en/review-login` for engelsk) | E-post + passord. Ulenket, `noindex`. For lenkene i appen som åpner nettsiden. |
+| Innloggingssida (web) | `/review-login` (`/en/review-login` for engelsk) | E-post + passord. Ulenket, `noindex`. Gjelder nettsida, ikke app-innsendingen. |
 | Env-porten (web) | `REVIEW_ACCOUNT_EMAIL` i Vercel | Er den ikke satt, svarer web-sida «finnes ikke». Appen har ingen slik port — se sikkerhetsmodellen. |
 | Provisjonering | `scripts/provision-review-account.mjs [--store apple\|google]` | Lager kontoen, demo-rundene, demo-ligaen og medspillerne for én butikk. Apple: `REVIEW_ACCOUNT_EMAIL`/`REVIEW_ACCOUNT_PASSWORD`, «Demo Round — Tørny» og «Demo Scramble — Tørny» og ligaen «Demo League — Tørny». Google: `REVIEW_ACCOUNT_EMAIL_GOOGLE`/`REVIEW_ACCOUNT_PASSWORD_GOOGLE`, «Demo Round (Google Play) — Tørny», «Demo Scramble (Google Play) — Tørny» og ligaen «Demo League (Google Play) — Tørny». Samme adresse for begge stopper skriptet. |
 | Arrangør-porten | `REVIEW_DEMO_ORGANIZER_EMAIL` (valgfri, kun når skriptet kjører) | Peker ut hvem demo-rundene skal stå på når det ikke finnes nøyaktig én admin-konto. |
@@ -113,8 +113,7 @@ Etter første kjøring brukes flagget aldri, med mindre passordet skal byttes me
 
 ### 2. Sett env-varen i Vercel (kun for web-sida)
 
-Innloggingen i appen trenger ikke dette steget, men notatet til Apple sender kontrolløren til
-nettsida når en lenke åpner den. Skal `/review-login` på nettsida virke, gå til
+Appen trenger ikke dette steget. Skal `/review-login` på nettsida virke, gå til
 **Vercel → prosjektet `golf-app` → Settings → Environment Variables**.
 
 - **Key:** `REVIEW_ACCOUNT_EMAIL`
@@ -181,10 +180,9 @@ nøkkelringen. Bytt det der først, og lim det nye inn i butikken etterpå (steg
 konto som finnes fra før, gir «✅ Allerede provisjonert — resatt til frisk demo.»)
 og så en `Liga`-linje og to blokker, én per runde, hver med `Spill` og `Kortnavn`:
 stableford-runden har `Spillere: 5, scores: 27` (med demo-spilleren Sam Parker), og
-scramble-runden har `Spillere: 4, scores: 9, utslag: 9`. Først står linjene `0.` (det
-kontrolløren har laget selv). Før rundene står linjene
-`2c` (blokkeringer slettet), `2d` (vilkårs-svaret), `2e` (demo-spilleren og
-vennskapet) og `2f` («Del sjeldne slag med alle»). Til slutt kommer `Arrangør` og `Innlogging`.
+scramble-runden har `Spillere: 4, scores: 9, utslag: 9`. Før rundene står linjene
+`2c` (blokkeringer slettet), `2d` (vilkårs-svaret) og `2e` (demo-spilleren og
+vennskapet). Til slutt kommer `Arrangør` og `Innlogging`.
 E-postadressene står maskert i utskriften (bare domenet). Linja `Butikk:`
 øverst viser hvilken butikk og hvilke demo-runder kjøringen gjelder. Feiler noe,
 stopper skriptet med «❌» og en forklaring. En ny runde lages som «draft» og
@@ -217,13 +215,6 @@ står «Ligaene dine» med «Demo League — Tørny» (Google: «Demo League (Go
 åpne den, og runde 1 er åpen med «Spill runden». Feil passord skal gi
 «Feil e-post eller passord.» og ingenting annet.
 
-**Prøv også nettsiden.** Før innsending: logg inn på `https://tornygolf.no/en/review-login` med
-Apple-kontoen. Virker det ikke, bytt setningen i notatet med:
-
-```text
-Some links open our website, which needs an email code. You do not need them.
-```
-
 ## Reset før hver innsending — og etter hver review
 
 **Revieweren kan slette review-kontoen.** Det er meningen: Apple krever
@@ -232,33 +223,6 @@ lenge de ikke arrangerer noe som pågår. Derfor er det admin-kontoen din som st
 som arrangør av demo-rundene, ikke review-kontoen — den er bare deltaker. Prisen
 er at demo-rundene ligger blant dine egne runder i appen. Det er en avtalt
 kostnad, ikke en feil.
-
-**Les lista først (#3041).** Mot den ekte databasen trenger du to ja fra eieren. `--vis`
-bruker også opp en godkjenning. Hver godkjenning gjelder én kommando i 10 minutter.
-
-1. Be eieren om ja til å lese lista.
-2. Kjør kommandoen under med `--vis` bakerst. Den endrer ingenting.
-3. Vis eieren lista.
-4. Be om et nytt ja til selve kjøringen.
-5. Kjør kommandoen uten `--vis`.
-
-Lista viser rundene, cupene og ligaene kontrolløren har laget, banene kontoen har svart
-på posisjonsspørsmålet for, og om «Del sjeldne slag med alle» er på.
-
-**Står det `STOPP`?** Da endrer heller ikke den vanlige kjøringen noe. Ikke slett rader
-i databasen, og ikke ta spilleren ut av runden. `STOPP` kommer når andre er med eller
-invitert, også når de har trukket seg. Det kommer også når en annen har laget raden, og
-når runden hører til en cup eller liga kontrolløren ikke eier.
-
-1. Vis eieren id-en, navnet og grunnen.
-2. Har en ekte spiller ført slag, avgjør eieren hva som skal skje.
-3. Ellers sletter eieren runden, cupen eller ligaen på nettsiden som admin. En planlagt
-   runde blir avlyst, og spillerne får beskjed.
-4. Kjør `--vis` på nytt.
-
-**Står det at en liste har 1000 rader eller flere, eller at nettet falt ut?** Stopper
-den mens lista leses, er ingenting endret. Kjør på nytt. Kommer det igjen om 1000 rader,
-si fra til eieren.
 
 Kjør samme kommando som i steg 3 på nytt, for den butikken det gjelder: Apple-kontoen
 **før hver innsending til Apple, og etter hver review der kontoen kan ha blitt
@@ -281,19 +245,11 @@ Har databasen flere admin-kontoer, stopper kjøringen før første skriving og b
 `REVIEW_DEMO_ORGANIZER_EMAIL`, som i steg 3. Legg den foran kommandoen over. Staging
 har fem admin-kontoer og trengte den 28.11 (#3019).
 
-**Fra innsending til svar:** sjekk hver dag at passordet virker, og at begge demo-rundene og
-ligarunden kan spilles. Kjør skriptet på nytt når kontoen er slettet eller brukt opp, også mens
-statusen er «In Review».
-
-Kjøringen rydder opp etter dette:
+Kjøringen rydder opp etter alt revieweren kan ha gjort:
 
 - **Slettet kontoen?** Adressen blir frigitt når kontoen anonymiseres, så
   kjøringen lager kontoen på nytt med samme adresse og passordet fra nøkkelringen,
   altså det som står i butikken.
-  Det den slettede kontoen laget, ryddes ikke: avsluttede runder, cuper og ligaer blir
-  stående. Posisjonssvaret er borte, så `--vis` kan ikke si om en bane er flyttet. Sjekk
-  det med
-  `select id, name, lat, lng, position_checked_at from courses where position_source = 'players' and position_checked_at >= '<dagen vurderingen startet>'`.
 - **Står det en «Slettet bruker» igjen i en runde?** Den raden fjernes. Etterpå er
   rosteret i scramble-runden nøyaktig fire: review-kontoen, Emma, Jonas og Nora.
   Stableford-runden har i tillegg demo-spilleren Sam Parker, så rosteret der er fem.
@@ -303,21 +259,8 @@ Kjøringen rydder opp etter dette:
   (runde 1 åpen i 90 dager, runde 2 etter) og medlemmene er igjen review-kontoen,
   Emma, Jonas og Nora. Skriptet stempler rundevarslene som sendt, så cronen ikke
   pusher til review-kontoen.
-  Er en ekte person med i en flight, blir det `STOPP`, også når kontoen som startet den,
-  er slettet.
-- **Sendt resultatet til en gjest (#3041)?** Da tilhører gjesten en ekte person. Skriptet
-  bruker ikke gjesten igjen, men lager en ny med samme navn. Den gamle plassen i
-  demo-rundene og demo-ligaen fjernes.
-- **Laget egne runder, cuper eller ligaer (#3041)?** De slettes. En åpen runde, cup eller
-  liga ville ellers sperret «Slett konto» for neste reviewer. Demo-rundene og
-  demo-ligaen røres ikke her, for arrangøren eier dem. En runde kontrolløren selv har
-  gitt et demo-navn, slettes som de andre.
-- **Svart «Ja, bruk posisjonen» på en bane (#3041)?** Svaret slettes. Har det kanskje
-  flyttet banen, sier lista hvilken bane det er. Skriptet retter ikke stedet selv.
-- **«Del sjeldne slag med alle» (#3041)** slås av for kontoen og Sam Parker ved hver
-  kjøring. Ellers ville 1 slag på et hull gitt alle brukere varsel om hole-in-one.
-- **Står en gammel demo-runde på review-kontoen?** Den slettes, og kjøringen lager en ny
-  som arrangøren eier. Står scramble-runden på
+- **Rundene står på feil person?** De flyttes til arrangøren. Det gjelder også
+  gamle demo-runder som fortsatt står på review-kontoen. Står scramble-runden på
   en annen bane enn stableford-runden, flyttes den til samme bane.
 - **Svart på spørsmålet om AI-tekster?** Svaret slettes, så neste reviewer får
   spørsmålet når hen logger inn. På en telefon der appen alt har sett et svar,
@@ -326,13 +269,8 @@ Kjøringen rydder opp etter dette:
   review-kontoens blokkeringer slettes, så neste reviewer møter «Før første
   utslag» og kan blokkere Sam Parker igjen. Vennskapet med ham lages på nytt,
   fordi en blokkering fjerner det. Rapportene står: de har gått til admin på
-  e-post, og du merker dem som behandlet på admin-sida «Rapporter».
-  Unntaket er en rapport på en runde kontrolløren laget selv. Den slettes sammen med
-  runden. Samme forbehold om telefonen som for AI-svaret gjelder vilkårene.
-- **Dette blir liggende:** baner og baneforslag kontrolløren har lagt inn, klubber,
-  venner utenom Sam Parker, gjester kontrolløren har laget, varsler om slettede cuper og
-  ligaer, og plassen i runder, cuper og ligaer andre har laget. Nettsiden kan vise en
-  slettet runde i opptil 15 minutter.
+  e-post, og du merker dem som behandlet på admin-sida «Rapporter». Samme
+  forbehold om telefonen som for AI-svaret gjelder vilkårene.
 
 Den begynner med «✅ Allerede provisjonert — resatt til frisk demo.» og slutter med en
 `Arrangør`-linje som viser hvem rundene står på. Les den linja — det er den som
@@ -400,74 +338,68 @@ inn som den er, med adressen og passordet til **Apple-kontoen** i feltene over �
 notatet nevner ingen av delene selv. Google Play har sin egen konto og sin egen
 tekst (`play-store-metadata.md`, «App-tilgang»).
 
-**Lengden:** Apples Notes-felt tar maks 4 000 byte. Malen er 3 943 byte, målt med
+**Lengden:** Apples Notes-felt tar maks 4 000 byte. Malen er 3 940 byte, målt med
 `wc -c` på teksten i blokka (med linjeskift til slutt). Linjene er ikke brutt, så det du
 limer inn, er det som er målt. Mål på nytt med `wc -c` hvis du endrer noe, og hold den
 under 3 950.
-
-**Banen i notatet** er «Miklagard Golfbane». Kontrolløren svarer kanskje ja på «Står du på banen?»
-fra et annet land, og svaret går til den ekte databasen. Reglene for banen:
-
-- Stedet kommer fra kartet (`position_source = 'osm'`). Da endrer ett svar langt unna ingenting
-  (`lib/geo/resolveCoursePosition.ts`). En bane uten kjent sted får stedet fra det første svaret.
-- Apple og Google får hver sin bane, fordi to svar innen 3 km fra hverandre kan flytte en bane.
-  Skal Googles instruksjoner nevne en bane, er det «Trondheim Golfklubb». I dag nevner de ingen.
-
-Begge ble lest i prod 26.12.2026. Les `position_source` på nytt før hver innsending.
 
 Navnene står med de tegnene appen faktisk viser («Tørny», «Demo Round — Tørny»).
 Anmelderen skal lete etter det som står på skjermen, ikke etter en forenklet
 skrivemåte.
 
 ```text
-Tørny is a Norwegian golf tournament app. Sign-in normally uses a one-time code sent by email, so this account has a password instead.
+Tørny is a Norwegian golf tournament app. Sign-in normally uses a one-time code sent by email, so this review account has a password instead.
 
 HOW TO SIGN IN
-1. Press and hold the title "Tørny" for about two seconds. A password field and "Logg inn med passord" (Sign in with password) appear.
-2. Paste the user name and password from the fields above and tap "Logg inn med passord".
+1. Open the app. The sign-in screen is titled "Tørny".
+2. Press and hold the title for about two seconds. A password field and "Logg inn med passord" (Sign in with password) appear.
+3. Paste the user name and password from the fields above and tap "Logg inn med passord".
 
 AFTER SIGN-IN
-Our terms: tap "Jeg godtar" (I accept).
-Then "Kan AI-en skrive om deg?" (Can the AI write about you?). Claude from Anthropic writes a report after each round and a year summary.
-- "Ja, det er greit" (Yes): the name can appear, and Anthropic receives names, results, game and course names and dates.
+First "Før første utslag" (Before the first tee shot): our terms. Tap "Jeg godtar" (I accept).
+Then "Kan AI-en skrive om deg?" (Can the AI write about you?). Tørny writes a report after each round and a year summary at Christmas, using Claude from Anthropic.
+- "Ja, det er greit" (Yes): the player's name can appear, and Anthropic receives names, results, game and course names and dates.
 - "Nei takk" (No thanks): the name is left out of new texts; numbers without names may still be used.
-Change it under "Profil" (Profile) > "Personvern og konto" > "AI-tekster om meg".
+Both answers open the app. Change it under "Profil" > "Personvern og konto" > "AI-tekster om meg".
+A finished round shows the AI report "Fra pressetribunen" under "Resultater", naming only players who said yes. The demo rounds are not finished.
+
+WORDS YOU WILL NEED
+"Profil" = Profile (top right on home)
+"Fortsett runden" = Continue the round
+"Lever scorekort" = Submit scorecard
+"Resultater" = Results
 
 WHAT YOU WILL SEE
-Two active rounds and one league, set up by another account.
-- "Demo Scramble — Tørny" is the big card on home: a Texas scramble, you and Emma are team 1. Each hole asks whose tee shot was used. It cannot be submitted yet.
-- "Demo Round — Tørny" is below, under "Flere runder i gang" (More active rounds). Open it and tap "Fortsett på hull 4" (Continue on hole 4). "Tavla" shows the results. To submit early: "Scorekort", "Lever scorekort", "Lever likevel" (Submit anyway).
-- "Demo League — Tørny" is under "Ligaene dine" (Your leagues). Tap "Spill runden", pick Emma, then "Start runden".
-
-NEW IN THIS VERSION
-- Location: a round played today can ask "Står du på <course>?" (Are you at the course?). If you agree, iOS asks, and approximate location is read once, so the weather fits the course. The demo rounds never ask. To see it: at the bottom of home tap "Opprett spill" > "Kompis-runde" > "Stableford" > course Miklagard Golfbane and a tee > the line "Tee-off" > "Nå" (Now). Publish; you can play alone. Tap "Gå til spillet".
-- Cup: a team match over one or more rounds. The organiser can share a web link to a group's scorecard. Anyone with the link can enter strokes in a browser, without an account.
-- When a league ends, its players may get an optional survey. The demo league has not ended.
-- Also new: club rounds, leagues, scrambles, nine-hole match play, friends, notifications, Face ID lock, entry fee and prize table.
+Two active rounds and one league, set up by another account. Home shows "Demo Scramble — Tørny" as the big card and "Demo Round — Tørny" under "Flere runder i gang" (More rounds in progress).
+"Demo Round — Tørny" has four co-players. Open it, continue on hole 4, watch "Resultater" update, and submit with "Lever scorekort".
+"Demo Scramble — Tørny" is a Texas scramble; you are on team 1 with Emma. Each hole asks "Hvem sitt utslag ble brukt?" (whose tee shot was used). Its card cannot be submitted yet.
+"Demo League — Tørny" is under "Ligaene dine" (Your leagues) on home. To play: "Spill runden", pick a co-player such as Emma, then "Start runden".
 
 ACCOUNT DELETION (5.1.1(v))
-"Profil" > "Personvern og konto" > "Slett konto" (Delete account). Please test it last.
-End what you created or started first, also a league round. Round: open it, tap "Start runden nå" if you see it, then "Avslutt runden" (End the round), tick everyone under "Mangler kort" and confirm. Cup: "Slett cupen" before it starts, "Styr cupen" > "Avslutt cupen" after.
+"Profil" > "Personvern og konto" > "Slett konto" (Delete account) > confirm. Please test it last. It signs you out. This account is for Apple review only, and we restore it before every submission.
+If you created a round that is still open, end it first: open it, tap "Avslutt runden" (End the round), tick every player under "Mangler kort" and confirm. Do not use "Åpne Klubbhuset" there: it opens our website, which needs an email code.
 
 USER CONTENT (1.2)
 A word filter refuses offensive words in names, round names and prizes. The terms forbid offensive content and harassment.
-Report or block: "Profil" > "Venner" > "Sam Parker" > "Rapporter eller blokker", or the link at the bottom of a round. We answer within 24 hours. Undo a block under "Personvern og konto" > "Blokkerte". "Kontakt oss" (Contact us) is there too.
+Report or block: "Profil" > "Venner" > "Sam Parker" > "Rapporter eller blokker" (Report or block), or the link at the bottom of a round. Reports email us at once; we answer within 24 hours. Undo a block under "Profil" > "Personvern og konto" > "Blokkerte". "Kontakt oss" (Contact us) is there too.
+
+OFFLINE
+Scores entered in Airplane Mode sync when the phone is back online.
 
 NOTIFICATIONS
-iOS asks only after a tap: the switch "Denne telefonen" under "Profil" > "Varsler og tema", or a card on home when no round is active.
+The app asks only when the player turns on "Varsler på denne telefonen" under "Profil" > "Varsler og tema".
 
 ENTRY FEE AND PRIZES
-An organiser can set an entry fee for a real golf event. Players pay the organiser directly, outside the app. The app takes no payment and no cut. Prizes are handed out by the organiser at the club. Tørny does not run, fund or award any contest or prize, and Apple is not a sponsor.
+An organiser can set an entry fee for a real golf event and add a Vipps number or payment link. Players pay the organiser directly, outside the app. The app takes no payment and no cut, and only shows who has paid. The prize table lists prizes the organiser hands out at the club. Tørny does not run, fund or award any contest or prize, and Apple is not a sponsor; the app says so under the prize table.
 
 NOT IN THE APP
-- No money between players. Skins, Wolf and Nassau only count points.
+- No location access.
+- No money between players: points and results only. Skins, Wolf, Nassau and similar are ways of counting points.
 - No purchases, ads or third-party tracking.
+- The app creates 15 formats and also plays rounds set up on our website. Some cup rounds open on our website in Safari.
 
-Some links open our website. Sign in first at https://tornygolf.no/en/review-login with the same user name and password.
-Norway only. The demo data is not real. Public lists can show real rounds and players: please do not join them.
+Norway only. The account holds no real player data.
 ```
-
-Er #3208 ikke med i bygget, stryk «nine-hole match play».
 
 ## Hva som bevisst IKKE ligger i repoet
 

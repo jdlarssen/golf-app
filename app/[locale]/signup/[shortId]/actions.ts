@@ -10,7 +10,6 @@ import {
 } from '@/lib/games/selfRegistration';
 import { REGISTRATION_MESSAGE_MAX } from '@/lib/games/registration';
 import { getClientIp } from '@/lib/admin/rateLimit';
-import { formAnswer } from './formAnswer';
 
 /**
  * Public selv-påmeldings-actions (#199 chunks 6+7). Skrivingen og vaktene bor i
@@ -45,7 +44,7 @@ export type ActionResult =
 // A plain alias on purpose: `export type { X }` compiles and passes every test,
 // but in a 'use server' file the transform keeps it as a runtime export, and the
 // signup page crashes with «ActionError is not defined».
-export type ActionError = CoreActionError | 'cup_round';
+export type ActionError = CoreActionError;
 
 /**
  * Verifiser auth + profil. Returnerer userId hvis OK, ellers gjør redirect
@@ -96,16 +95,13 @@ export async function registerForOpenGame(
 
   const userId = await requireAuthedUser(shortId);
 
-  const ip = await getClientIp();
-  const result = await formAnswer(shortId, () =>
-    registerForOpenGameCore({
-      shortId,
-      userId,
-      ip,
-      side: Number(formData.get('side') ?? ''),
-      src: String(formData.get('src') ?? '') || null,
-    }),
-  );
+  const result = await registerForOpenGameCore({
+    shortId,
+    userId,
+    ip: await getClientIp(),
+    side: Number(formData.get('side') ?? ''),
+    src: String(formData.get('src') ?? '') || null,
+  });
   if (!result.ok) return result;
 
   const locale = await getLocale();
@@ -144,6 +140,10 @@ export async function requestApproval(
 
   const userId = await requireAuthedUser(shortId);
 
-  const ip = await getClientIp();
-  return formAnswer(shortId, () => requestApprovalCore({ shortId, userId, ip, message: rawMessage }));
+  return requestApprovalCore({
+    shortId,
+    userId,
+    ip: await getClientIp(),
+    message: rawMessage,
+  });
 }

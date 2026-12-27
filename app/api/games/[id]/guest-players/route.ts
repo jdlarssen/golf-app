@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { authenticatedUserId } from '@/lib/api/appAuth';
-import { refusalBody } from '@/lib/api/refusalBody';
 import {
   addGuestRowsCore,
   parseGuestRows,
@@ -22,8 +21,7 @@ import {
 //     400 { error: 'invalid_body' }   401 { error: 'unauthorized' }
 //     403 { error: 'forbidden' | 'not_guest' | 'foreign_guest' }
 //     404 { error: 'not_found' }
-//     409 { error: 'game_locked' | 'game_full' }
-//         ('cup_roster_locked' goes out as { error: 'game_locked', reason }, `refusalBody`)
+//     409 { error: 'game_locked' | 'cup_roster_locked' | 'game_full' }
 //     500 { error: 'db_players' }
 
 /** The core's refusals as HTTP. Exhaustive: a new code fails tsc here. */
@@ -61,7 +59,7 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
 
     const result = await addGuestRowsCore({ gameId, actorUserId: userId, players });
     if (!result.ok) {
-      return NextResponse.json(refusalBody(result.reason), { status: REFUSAL_STATUS[result.reason] });
+      return NextResponse.json({ error: result.reason }, { status: REFUSAL_STATUS[result.reason] });
     }
     return NextResponse.json({ added: result.added });
   } catch (err) {

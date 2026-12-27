@@ -39,8 +39,6 @@ export type RoundCardMatchPlayer = {
 export type RoundCardMatch = {
   /** The match's own game id. */
   id: string;
-  /** «Singel 1». Absent from an older server, which the app may still have stored. */
-  label?: string | null;
   gameMode: string;
   modeConfig: unknown;
   holes: HoleRange;

@@ -494,9 +494,8 @@ export function saveWizardDraft(
 
 /**
  * Les utkastet. Returnerer `null` — og rydder nøkkelen — når payloaden er
- * korrupt, fra en annen versjon, eller eldre enn TTL-en. Et utkast fra en annen
- * mount-kontekst gir også `null`, men blir liggende: det venter på sin egen lenke.
- * Aldri et unntak, aldri et halvt utkast.
+ * korrupt, fra en annen versjon, fra en annen mount-kontekst, eller eldre enn
+ * TTL-en. Aldri et unntak, aldri et halvt utkast.
  */
 export function loadWizardDraft(
   key: string,
@@ -514,12 +513,16 @@ export function loadWizardDraft(
   if (raw === null) return null;
 
   const envelope = parseEnvelope(raw);
-  const age = envelope ? now - envelope.savedAt : -1;
-  if (!envelope || age < 0 || age > WIZARD_DRAFT_TTL_MS) {
+  if (!envelope || envelope.context !== context) {
     clearWizardDraft(key);
     return null;
   }
-  return envelope.context === context ? envelope.draft : null;
+  const age = now - envelope.savedAt;
+  if (age < 0 || age > WIZARD_DRAFT_TTL_MS) {
+    clearWizardDraft(key);
+    return null;
+  }
+  return envelope.draft;
 }
 
 function parseEnvelope(raw: string): StoredEnvelope | null {

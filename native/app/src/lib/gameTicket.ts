@@ -421,8 +421,7 @@ export type TicketStub =
   | { kind: 'notPlayer' }
   /** #2752: en avledet kamp i gang. Slagene føres i kampen den er avledet av. */
   | { kind: 'derived'; hostGameId: string; hostName: string | null }
-  /** `mateHole`: hullet «Før for de andre» åpner, når noen i gruppa har et åpent kort. */
-  | { kind: 'withdrawn'; bySelf: boolean; canUndo: boolean; mateHole?: number }
+  | { kind: 'withdrawn'; bySelf: boolean; canUndo: boolean }
   /** Trukket fra en cup-kamp før start: bare arrangøren kan angre (#2752, E7). */
   | { kind: 'cupWithdrawn'; bySelf: boolean }
   | { kind: 'draft' }
@@ -455,8 +454,6 @@ export function ticketStub(opts: {
   filled: readonly number[];
   /** Hullene spillet eier: alle 18, eller segmentets (#2752). */
   holes: readonly number[];
-  /** #3174: hullene en lagkamerats levering har låst (`lockedHolesFor`). */
-  locked?: ReadonlySet<number>;
   /** Shotgun: «Fortsett på hull N» følger flightens egen start. */
   startType?: StartType;
   /** #2752: broen til hull 10 (`bridgeHole`), ellers `null`. */
@@ -469,8 +466,6 @@ export function ticketStub(opts: {
   requirePeerApproval: boolean;
   /** #2712: spillet er en ligaflight (det står «Godkjent», ikke plass eller «Du vant»). */
   leagueFlight?: boolean;
-  /** Trukket: hullet der resten av gruppa mangler slag (`mateHoleFor`), ellers null. */
-  mateHole?: number | null;
   /** #2752: spillet er en kamp i en cup. */
   cupGame?: boolean;
   /** #2752: formatet, som avgjør om et trekk kan angres. */
@@ -497,7 +492,6 @@ export function ticketStub(opts: {
       kind: 'withdrawn',
       bySelf,
       canUndo: bySelf && softWithdrawOpen({ status, mode: cardModeOf((opts.gameMode ?? '') as GameMode, opts.modeConfig) }),
-      ...(status === 'active' && opts.mateHole != null ? { mateHole: opts.mateHole } : {}),
     };
   }
   if (status === 'draft') return { kind: 'draft' };
@@ -511,11 +505,9 @@ export function ticketStub(opts: {
   }
   if (status !== 'active') return { kind: 'none' };
 
-  const { nextHole, nothingLeft } = nextUnfilledHole(opts.filled, opts.holes, opts.startType, opts.locked);
   const state = computePrimaryCtaState({
     strokesCount: opts.filled.length,
     totalHoles: opts.holes.length,
-    nothingLeft,
     submittedAt: opts.submittedAt,
     approvedAt: opts.approvedAt,
     requirePeerApproval: opts.requirePeerApproval,
@@ -525,7 +517,7 @@ export function ticketStub(opts: {
     state,
     played: opts.filled.length,
     total: opts.holes.length,
-    nextHole,
+    nextHole: nextUnfilledHole(opts.filled, opts.holes, opts.startType),
     ...(opts.bridge ? { bridge: opts.bridge } : {}),
   };
 }

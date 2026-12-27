@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { authenticatedUserId, gameOrganiserAccess } from '@/lib/api/appAuth';
-import { refusalBody } from '@/lib/api/refusalBody';
 import { consumeAdminInviteRateLimit, getClientIp } from '@/lib/admin/rateLimit';
 import { getAdminClient } from '@/lib/supabase/admin';
 import {
@@ -43,8 +42,7 @@ import {
 //     400 { error: 'invalid_email' | 'disposable_email' }
 //     401 { error: 'unauthorized' }   403 { error: 'forbidden' }
 //     404 { error: 'not_found' }
-//     409 { error: 'game_locked' | 'game_full' | 'invite_not_allowed' }
-//         ('cup_roster_locked' sendes som { error: 'game_locked', reason }, `refusalBody`)
+//     409 { error: 'game_locked' | 'cup_roster_locked' | 'game_full' | 'invite_not_allowed' }
 //     429 { error: 'rate_limited' }   500 { error: 'invite_failed' }
 //
 // `held: true` (#2445): spillet er et utkast. Raden er lagret, men e-posten går
@@ -200,7 +198,7 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
 
     if (!result.ok) {
       return NextResponse.json(
-        refusalBody(REFUSAL_CODE[result.reason]),
+        { error: REFUSAL_CODE[result.reason] },
         { status: REFUSAL_STATUS[result.reason] },
       );
     }

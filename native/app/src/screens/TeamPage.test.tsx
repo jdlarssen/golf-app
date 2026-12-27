@@ -12,7 +12,6 @@ import type {
   AppTeamPageTeam,
 } from '../../../../lib/games/appRoundInviteView';
 import type { TeamPageActionResult, TeamPageLoadResult } from '../data/teamPage';
-import { ROUND_INVITE_TEXT } from '../lib/roundInviteCopy';
 import { TEAM_PAGE_TEXT } from '../lib/teamPageCopy';
 import type { ScreenProps } from '../navigation';
 import { stackNavigation } from '../test/stackNavigation';
@@ -59,7 +58,6 @@ const member = (id: string, status: AppTeamPageMember['status'], isGuest = false
   displayName: `${id} Kompis`,
   status,
   isGuest,
-  ...(status === 'approved' ? { hasSeat: true as const } : {}),
 });
 
 /** Tegningen, «Kapteinen»: Ola har sagt ja, Kari venter, Per takket nei. */
@@ -121,29 +119,6 @@ describe('kapteinen', () => {
     await openMenu(requestId);
     for (const id of shown) expect(screen.getByTestId(id)).toBeTruthy();
     for (const id of hidden) expect(screen.queryByTestId(id)).toBeNull();
-  });
-
-  it('#3192: en spiller arrangøren har satt på laget, står på laget uten «•••» og uten bytte', async () => {
-    show(captainView({ members: [{ ...member('Ola', 'approved'), seatOnly: true }] }));
-    await renderPage();
-    expect(screen.getByTestId('team-page-row-r-Ola-status')).toHaveTextContent(TEAM_PAGE_TEXT.approved);
-    expect(screen.queryByTestId('team-page-row-r-Ola-menu')).toBeNull();
-    expect(screen.queryByTestId('team-page-row-r-Ola-swap')).toBeNull();
-  });
-
-  it('#3192: et lag arrangøren har avslått, kan ikke endres, og siden sier det', async () => {
-    show(
-      captainView({
-        myStatus: 'rejected',
-        captain: { requestId: 'r-meg', userId: 'u-meg', displayName: 'Martin Berg', status: 'rejected' },
-        members: [member('Per', 'rejected')],
-      }),
-    );
-    await renderPage();
-    expect(screen.getByTestId('team-page-meta')).toHaveTextContent('Onsdagsgolfen · laget er ikke påmeldt');
-    expect(screen.queryByTestId('team-page-row-r-Per-swap')).toBeNull();
-    expect(screen.queryByTestId('team-page-free-0-pick')).toBeNull();
-    expect(screen.queryByTestId('team-page-note')).toBeNull();
   });
 
   it('en gjest kan ikke få kapteinsrollen', async () => {
@@ -220,15 +195,6 @@ describe('kapteinen', () => {
       'TeamSlotPicker',
       expect.objectContaining({ open: 1, replaceRequestId: null }),
     );
-  });
-
-  it.each([
-    [true, ROUND_INVITE_TEXT.closedCup],
-    [undefined, ROUND_INVITE_TEXT.closed],
-  ])('#3174: stengt med inCup %s sier den riktige grunnen til kapteinen', async (inCup, text) => {
-    show(captainView({ game: { ...GAME, signupsClosed: true, ...(inCup ? { inCup } : {}) } }));
-    await renderPage();
-    expect(screen.getByText(text)).toBeTruthy();
   });
 
   it('etter at påmeldingen er stengt, står laget uten knapper', async () => {

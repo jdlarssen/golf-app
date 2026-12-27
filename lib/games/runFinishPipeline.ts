@@ -9,7 +9,6 @@ import { notifyFriendsOfAchievements } from '@/lib/games/notifyFriendsOfAchievem
 import { notifyEveryoneOfRareShots } from '@/lib/games/notifyEveryoneOfRareShots';
 import { generateAndPersistRoundReport } from '@/lib/games/generateRoundReport';
 import { reportStart } from '@/lib/games/roundReportExcerpt';
-import { isGroupScorecard } from '@/lib/games/groupScorecard';
 import { finishDerivedGames } from '@/lib/games/syncDerivedGamesStatus';
 import { spawnWeeklyRepeat } from '@/lib/games/spawnWeeklyRepeat';
 import { sendGameFinishedNotification } from '@/lib/mail/gameFinishedNotification';
@@ -119,8 +118,7 @@ export type RunFinishPipelineInput = {
    * `game_finished` + «Resultatet er klart»-mail). Every persistence step still
    * runs. Cup-ness is ALWAYS caller-supplied — never derived from
    * `tournament_id` in here, because the same game row is finished by two
-   * callers with two different notification contracts. A cup group's scorecard
-   * never sends them, whoever finishes it: it has no result of its own (#3174).
+   * callers with two different notification contracts.
    */
   suppressPerGameNotifications?: boolean;
   /** Extra fields merged into the `game.finished` audit payload. */
@@ -304,8 +302,8 @@ async function runSlowTail(input: RunFinishPipelineInput): Promise<void> {
 
   // #1501: cup-avslutningen undertrykker de to reveal-signalene per kamp —
   // cup-mailen er reveal-signalet der. Vanlig enkeltspill-avslutning kjører
-  // begge som før. Et rundekort har ingen egen tavle, så det sender dem aldri (#3174).
-  if (!suppressPerGameNotifications && !isGroupScorecard(game)) {
+  // begge som før.
+  if (!suppressPerGameNotifications) {
     // Best-effort in-app `game_finished`-varsel til hver deltaker. Loopen fyres
     // parallelt med mail-blasten lenger ned. Phase 4-gating: aktive spillere
     // (last_seen_at < 5 min) får kun in-app; off-app-spillere får mail som

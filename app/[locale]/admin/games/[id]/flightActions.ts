@@ -28,7 +28,6 @@ import { ownerChanges, teamWithStrokes } from '@/lib/games/strokeOwnerMove';
 import { recountGroup, revertRows, type RevertRow } from '@/lib/games/flightMoveGuard';
 import { offeredFlightNumbers } from '@/lib/games/startlist';
 import { canToggleSignups } from '@/lib/games/signupInbox';
-import { inBundle, type BundleLinks } from '@/lib/games/roundBundle';
 import {
   FLIGHT_PLAYER_SELECT,
   FLIGHT_TEAM_SELECT,
@@ -158,7 +157,17 @@ export async function suggestFlightAssignment(gameId: string): Promise<void> {
   const { admin, userId, startlistaPath: detailPath } = await loadFlightContext(gameId);
 
   // Verifiser at spillet er scheduled/active og trenger inndeling.
-  const game = await loadGroupingGame(admin, gameId, 'suggestFlightAssignment', detailPath, locale);
+  const game = await readActionGame<FlightGameRow>(
+    admin,
+    gameId,
+    'id, status, game_mode, mode_config',
+    'suggestFlightAssignment',
+    detailPath,
+    locale,
+  );
+  if (game.status !== 'scheduled' && game.status !== 'active') {
+    redirect({ href: `${detailPath}?error=not_active`, locale });
+  }
 
   // Error (if any) is logged at source in fetchFlightPlayers — the call site
   // only sees null, so logging here would add nothing but a `null`.
@@ -249,7 +258,17 @@ export async function setPlayerFlight(
     redirect({ href: `${detailPath}?error=bad_flight`, locale });
   }
 
-  const game = await loadGroupingGame(admin, gameId, 'setPlayerFlight', detailPath, locale);
+  const game = await readActionGame<FlightGameRow>(
+    admin,
+    gameId,
+    'id, status, game_mode, mode_config',
+    'setPlayerFlight',
+    detailPath,
+    locale,
+  );
+  if (game.status !== 'scheduled' && game.status !== 'active') {
+    redirect({ href: `${detailPath}?error=not_active`, locale });
+  }
 
   const players = await fetchFlightPlayers(admin, gameId);
   if (!players) redirect({ href: `${detailPath}?error=db_roster`, locale });
@@ -374,43 +393,9 @@ async function fetchTeamPlayers(
 }
 
 /**
- * Reads the game the flight and team actions write to, and redirects unless it
- * is scheduled or active.
- *
- * #3174: a player's side and flight on a round that matches read belong to the
- * matches too, so they are not set on one of the games.
- */
-async function loadGroupingGame(
-  admin: ReturnType<typeof getAdminClient>,
-  gameId: string,
-  action: string,
-  detailPath: string,
-  locale: Awaited<ReturnType<typeof getLocale>>,
-): Promise<FlightGameRow> {
-  const game = await readActionGame<FlightGameRow & BundleLinks & { tournament_id: string | null }>(
-    admin,
-    gameId,
-    'id, status, game_mode, mode_config, tournament_id, is_round_card, source_game_id',
-    action,
-    detailPath,
-    locale,
-  );
-  if (game.status !== 'scheduled' && game.status !== 'active') {
-    redirect({ href: `${detailPath}?error=not_active`, locale });
-  }
-  const bundled = await inBundle(admin, gameId, game).catch((err: unknown) => {
-    console.error(`[${action}] bundle read failed`, err);
-    return null;
-  });
-  if (bundled !== false) {
-    redirect({ href: `${detailPath}?error=${bundled ? 'cup_roster_locked' : 'db_game'}`, locale });
-  }
-  return game;
-}
-
-/**
- * `loadGroupingGame` for et lag-format; returnerer formatet og lagstørrelsen
- * når alt er i orden.
+ * Leser spillet og verifiserer at det er et lag-format i scheduled/active.
+ * Redirecter ved avvik; returnerer formatet og lagstørrelsen når alt er i
+ * orden.
  *
  * Delt av begge lag-actionene så UI-gaten (`modeRequiresTeamNumber` i
  * page.tsx) og skrive-gaten ikke kan divergere. Wolf og Round Robin bruker
@@ -422,7 +407,17 @@ async function loadTeamGame(
   detailPath: string,
   locale: Awaited<ReturnType<typeof getLocale>>,
 ): Promise<{ mode: GameMode; status: string; teamSize: number; shambleCount?: number }> {
-  const game = await loadGroupingGame(admin, gameId, 'loadTeamGame', detailPath, locale);
+  const game = await readActionGame<FlightGameRow>(
+    admin,
+    gameId,
+    'id, status, game_mode, mode_config',
+    'loadTeamGame',
+    detailPath,
+    locale,
+  );
+  if (game.status !== 'scheduled' && game.status !== 'active') {
+    redirect({ href: `${detailPath}?error=not_active`, locale });
+  }
   const teamSize = expectedTeamSize(game.mode_config);
   if (!modeRequiresTeamNumber(game.game_mode, teamSize)) {
     // Solo-format eller matchplay — ingen lag å tildele her.
@@ -740,16 +735,12 @@ export async function toggleSignupsClosed(
     status: string;
     registration_mode: 'invite_only' | 'manual_approval' | 'open';
     group_id: string | null;
-    tournament_id: string | null;
-    is_round_card: boolean;
-    source_game_id: string | null;
-  }>(admin, gameId, 'id, status, registration_mode, group_id, tournament_id, is_round_card, source_game_id', 'toggleSignupsClosed', signupsPath, locale);
+  }>(admin, gameId, 'id, status, registration_mode, group_id', 'toggleSignupsClosed', signupsPath, locale);
   if (game.status !== 'scheduled') redirect({ href: `${signupsPath}?error=signups_not_scheduled`, locale });
-  if (!canToggleSignups(game.status, game.registration_mode, game.group_id, game)) {
+  if (!canToggleSignups(game.status, game.registration_mode, game.group_id)) {
     // Only open, manual approval and club rounds can be closed. An invite-only
     // round outside a club takes requests from anyone with the link (#368),
-    // one at a time, and has no signup window to close. A round in a cup is
-    // closed for good (#3174).
+    // one at a time, and has no signup window to close.
     redirect({ href: signupsPath, locale });
   }
 

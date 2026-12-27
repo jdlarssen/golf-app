@@ -54,23 +54,17 @@ import {
 } from 'react-native';
 import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { matchSides, matchTitle } from '../../../../lib/cup/cupRoster';
-import { losesItsPointsAtFinish } from '../../../../lib/cup/cupWithdrawalOutcome';
-import type { RoundCardMatch } from '../../../../lib/cup/matchStanding';
 import { anyHolesLeft, type HoleCounts } from '../../../../lib/games/finishGaps';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 import { WinnerSheet } from '../components/endGame/WinnerSheet';
-import { FinishDoorView } from '../components/FinishDoorView';
 import { GameLoadFailed } from '../components/GameLoadFailed';
 import { ChevronIcon, HakeIcon, LaasIcon } from '../components/icons/Icons';
 import { kickerHeader } from '../components/KickerHeader';
 import { PageTitle } from '../components/PageTitle';
-import { MissingChoicesNotice } from '../components/MissingChoicesNotice';
 import { TeeShotOrganizerNoticeLive } from '../components/TeeShotOrganizerNotice';
 import { teamNameOf } from '../lib/teamDisplay';
 import { fetchSideClaimsForFinish, finishCupRound, finishRound, type FinishClaim } from '../data/endGame';
-import type { BundlePlayer, GameBundle } from '../data/gameBundle';
-import { fetchCupManage } from '../data/cupManage';
+import type { BundlePlayer } from '../data/gameBundle';
 import { approveScorecard } from '../data/playerActions';
 import {
   fetchReminderPreview,
@@ -80,11 +74,6 @@ import {
 } from '../data/remind';
 import { withdrawSelf } from '../data/withdrawSelf';
 import { describeFailure } from '../lib/actionFeedback';
-import { backTo } from '../lib/backTo';
-import { CUP_TEXT } from '../lib/cupCopy';
-import { matchesFinishLines, undecidedText } from '../lib/cupManageCopy';
-import { finishDoorOf } from '../lib/finishDoor';
-import { isGroupCard } from '../lib/groupCard';
 import { displayName, formatClock, formatNameList } from '../lib/display';
 import { HOLES_LEFT_NOTE, leagueFinishLines, withHoles } from '../lib/finishGapsCopy';
 import {
@@ -149,6 +138,7 @@ import { approvalHelpFor } from '../lib/endGameApproval';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import { queueGuardText, queueSyncingLabel } from '../lib/teeShotsCopy';
 import { isQueueBlocked, useQueueGate } from '../lib/useQueueGate';
+import { scoresGameId } from '../lib/segmentRound';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { useOnResume } from '../lib/useOnResume';
 import type { ScreenProps } from '../navigation';
@@ -202,12 +192,11 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
 
   // K11-2a (#3042): avslutningen og «Trekk meg» låser kort. Et slag som står i
   // telefonens kø for runden, avvises etterpå og er tapt, så begge venter til det
-  // er sendt. «Trekk meg» venter på hele runden (`isBlockingLock`): trekket tar fra
-  // telefonen retten til å føre for makkerne. En match som leser en runde, avsluttes
-  // ikke her (`finishDoorOf`), så id-en er alltid spillets egen. Før bundelen er
-  // kjent, er alt sperret.
+  // er sendt. «Trekk meg» venter på hele runden (`isBlockingLock`). En avledet cup-kamp lagrer slagene under vertsspillet
+  // (`scoresGameId`), og `finishCupRound` avslutter verten, så begge id-ene teller.
+  // Før bundelen er kjent, er alt sperret.
   const { counts: queueCountsFor, confirmClear } = useQueueGate(
-    bundle ? [gameId] : null,
+    bundle ? [...new Set([gameId, scoresGameId(bundle.game)])] : null,
   );
   const queueCounts = queueCountsFor();
   const queueBlocked = isQueueBlocked(queueCounts);
@@ -231,24 +220,6 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   // avgjør hvor skjermen havner. Satt under render (React sitt mønster for
   // tilstand avledet av props), ikke i en effekt.
   if (confirming && !confirmable && !busy) setConfirming(false);
-
-  // #3174: matchene uten resultat kjenner bare serveren. Knappen venter ikke på
-  // svaret, og uten svar står bekreft-steget som før.
-  const cupId = game?.tournamentId ?? null;
-  const [undecided, setUndecided] = useState<string | null>(null);
-  useEffect(() => {
-    if (!confirming || cupId === null) return;
-    let cancelled = false;
-    void fetchCupManage(cupId).then((answer) => {
-      if (cancelled) return;
-      const row = answer.ok ? answer.view.finish.activeMatches?.find((match) => match.gameId === gameId) : undefined;
-      setUndecided(undecidedText(row?.undecided));
-    });
-    return () => {
-      cancelled = true;
-      setUndecided(null);
-    };
-  }, [confirming, cupId, gameId]);
 
   // Bekreft-steget: pila, sveip tilbake og Android-tilbake går til lista i
   // stedet for å forlate skjermen. `replace` til tavla er også en fjerning, så
@@ -470,28 +441,6 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
     );
   }
 
-  const door = finishDoorOf(bundle);
-  if (door) {
-    return (
-      <ScrollView
-        style={{ backgroundColor: colors.bg }}
-        contentContainerStyle={[styles.scroll, { paddingBottom: 20 + stateInsets.bottom }]}
-        testID="end-game-screen"
-      >
-        <TitleBlock title={END_GAME_TEXT.heading} />
-        <Card style={styles.stateCard}>
-          <FinishDoorView
-            door={door}
-            onOpen={(to) => {
-              if (to.to === 'EndGame') backTo(navigation, 'EndGame', { gameId: to.gameId });
-              if (to.to === 'CupFinish') backTo(navigation, 'CupFinish', { cupId: to.cupId });
-            }}
-          />
-        </Card>
-      </ScrollView>
-    );
-  }
-
   const plan = buildFinishPlan(bundle, userId);
   // #2284: bare valg som peker på en som kan kåres, teller. En vinner som trakk
   // seg etter at hen ble valgt, er borte fra velgeren etter neste henting, og
@@ -509,8 +458,6 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
     return (
       <ConfirmStep
         inCup={game.tournamentId !== null}
-        groupCard={isGroupCard(game)}
-        matchLines={[...roundMatchLines(bundle), ...(undecided ? [undecided] : [])]}
         resultText={resultLine(summary.resultCount, summary.deliveredCount)}
         rows={[
           ...summary.winners.map((row) => ({
@@ -685,7 +632,6 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
             />
           </View>
         ) : null}
-        <MissingChoicesNotice bundle={bundle} userId={userId} />
 
         {allIn ? (
           <View
@@ -1172,29 +1118,12 @@ function SectionHeading({
   );
 }
 
-/** En match uten `label` kommer fra en eldre server: da nevnes den ikke. */
-function roundMatchLines({ roundMatches, players }: GameBundle): string[] {
-  const matches = roundMatches?.matches ?? [];
-  const sides = (match: RoundCardMatch) =>
-    matchSides(
-      match.players.map((p) => ({ user_id: p.userId, team_number: p.team, users: players.find((row) => row.userId === p.userId) ?? null })),
-    );
-  return matchesFinishLines({
-    playing: matches.filter((match) => match.status === 'active').length,
-    neverStarted: matches.flatMap((match) =>
-      losesItsPointsAtFinish(match) && match.label !== undefined ? [matchTitle(match.label, sides(match), CUP_TEXT.mot)] : [],
-    ),
-  });
-}
-
 /**
  * Bekreft-steget (#2578): det som lagres, det som skjer etterpå, og hvem som
  * kan åpne runden igjen. Ingenting skrives før «Ja, avslutt runden».
  */
 function ConfirmStep({
   inCup,
-  groupCard,
-  matchLines,
   resultText,
   rows,
   isAdmin,
@@ -1206,10 +1135,6 @@ function ConfirmStep({
   onCancel,
 }: {
   inCup: boolean;
-  /** #3174: rundekortet til en cupgruppe. Resultatet er cupens. */
-  groupCard: boolean;
-  /** #3174: hva som skjer med matchene på rundekortet. */
-  matchLines: string[];
   resultText: string;
   rows: { key: string; label: string; value: string }[];
   isAdmin: boolean;
@@ -1229,11 +1154,8 @@ function ConfirmStep({
   ];
   const next = [
     END_GAME_TEXT.nextLocked,
-    ...matchLines,
-    ...(groupCard ? [] : [END_GAME_TEXT.nextBoard]),
-    ...(groupCard && inCup ? [END_GAME_TEXT.nextCup] : []),
-    // Uten cup har rundekortet verken tavle eller resultatvarsel.
-    ...(inCup ? [END_GAME_TEXT.nextNotifiedCup] : groupCard ? [] : [END_GAME_TEXT.nextNotified]),
+    END_GAME_TEXT.nextBoard,
+    inCup ? END_GAME_TEXT.nextNotifiedCup : END_GAME_TEXT.nextNotified,
   ];
   return (
     <View style={[styles.fill, { backgroundColor: colors.bg }]} testID="end-game-confirm">

@@ -168,7 +168,8 @@ jobs:
           RESEND_STUB_SEND: 'true'
           SELFREG_RATE_LIMIT_DISABLED: 'true'
         run: |
-          nohup npx next start -p 3000 > "$LOGS/nettside.txt" 2>&1 &
+          nohup npx next start -p 3001 > "$LOGS/nettside.txt" 2>&1 &
+          nohup node e2e/proof/app/treg-tjener.mjs > "$LOGS/treg-tjener.txt" 2>&1 &
           for _ in $(seq 60); do curl -sf http://localhost:3000/api/health > /dev/null && exit 0; sleep 1; done
           echo "::error::the website did not answer"; exit 1
 
@@ -254,17 +255,19 @@ jobs:
           OUT: test-results/app/gamle-verdier-3
         run: node e2e/proof/app/gamle-verdier-3.mjs
 
+      - name: 'Proof: old values, part 2, while the app waits'
+        if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
+        env:
+          OUT: test-results/app/gamle-verdier-4
+        run: node e2e/proof/app/gamle-verdier-4.mjs
+
       - name: 'Proof: strokes, with and without network'
         if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
         env:
           OUT: test-results/app/slag
         run: node e2e/proof/app/slag.mjs
 
-      - name: 'Proof: the questionnaire'
-        if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
-        env:
-          OUT: test-results/app/skjema
-        run: node e2e/proof/app/skjema.mjs
+      # The questionnaire (skjema.mjs) is not in the code that is tried here.
 
       # 28 minutes. It runs when the last commit's message asks for it.
       - name: 'Proof: thirty restarts'

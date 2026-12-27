@@ -8,7 +8,6 @@
  */
 import type { AppCupMatchStatus, AppCupStatus } from './appCupView';
 import type { CupSideReportsResult } from './cupSideReports';
-import type { UndecidedMatch } from './undecidedNote';
 
 /** A fourball where a partner can play on alone. `pending`: nobody has answered. */
 export type AppCupPlayOnChoice = {
@@ -69,10 +68,6 @@ export type AppCupFinishMatch = {
   side2: string;
   /** Someone has not delivered, so finishing it takes «Avslutt likevel». */
   blocksFinish: boolean;
-  /** #3174: the matches finished with this round, as `matchesFinishNote` on the web. */
-  matchesOnIt?: { playing: number; neverStarted: (string | null)[] };
-  /** #3174: it, or a match on it, has no result yet. Absent on an older server. */
-  undecided?: UndecidedMatch[];
 };
 
 export type AppCupManageView = {
@@ -100,10 +95,6 @@ export type AppCupManageView = {
     progress: { played: number; total: number };
     missingAwards: { kind: 'ctp' | 'ld' | 'gir'; holeNumber: number }[];
     activeMatches: AppCupFinishMatch[];
-    /** #3174: the names (`matchTitle`) of the matches that give no points if the cup is finished now. */
-    unstarted?: (string | null)[];
-    /** #3174: every started match without a result. Absent on an older server. */
-    undecided?: UndecidedMatch[];
   };
 };
 
@@ -122,8 +113,6 @@ export type AppCupWithdrawalMatch = {
   canPlayOn: boolean;
   playOn: boolean;
   partnerName: string | null;
-  /** #3174: other matches read this round. Absent on an older server. */
-  stopsSharedRound?: boolean;
 };
 
 /** One confirmation screen: the player's own, the organiser's, or the undo. */
@@ -142,8 +131,6 @@ export type AppCupWithdrawalView = {
   matches: AppCupWithdrawalMatch[];
   /** Started or finished: a withdrawal never touches them. */
   untouched: { gameId: string; label: string | null }[];
-  /** #3174: decided by the withdrawal for good. An undo does not bring them back. */
-  decided?: { gameId: string; label: string | null }[];
 };
 
 /** `team`: the side in the match, or the fixed team on the cup's list. */

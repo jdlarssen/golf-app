@@ -18,7 +18,6 @@ import type {
   SyncQueueItem,
   TeeShotQueueItem,
 } from '../../../../lib/sync/db';
-import { forgetSeenFinals } from '../lib/seenFinals';
 
 export type { ConflictRecord, LocalScore, LocalTeeShot, SyncQueueItem, TeeShotQueueItem };
 
@@ -38,6 +37,9 @@ export interface LocalTeeStarter {
 
 /** Eksportert for migrasjonstesten — filnavnet er skjemaets identitet. */
 export const DATABASE_NAME = 'torny.db';
+
+/** Bumpes når skjemaet endres; styrer `PRAGMA user_version`-migrasjonen. */
+const SCHEMA_VERSION = 8;
 
 /**
  * Nøkkelen for én score-rad. Speiler `scoreKey` i `lib/sync/db.ts` — den kan
@@ -203,31 +205,6 @@ export const MIGRATION_V8 = `
 ALTER TABLE conflicts ADD COLUMN team_delivered INTEGER;
 `;
 
-/**
- * Konfliktvarselet vet om kortet var låst, og hvorfor (`closed` eller `withdrawn`),
- * og raden om slagene er tastet på denne telefonen. Varsler fra før v9 kan ha feil tall
- * for kortet: venter ikke hullet i køen, får de tallet som står der, eller er over.
- */
-export const MIGRATION_V9 = `
-ALTER TABLE conflicts ADD COLUMN locked TEXT;
-ALTER TABLE scores ADD COLUMN typed_here INTEGER;
-UPDATE conflicts SET server_strokes = (SELECT strokes FROM scores WHERE scores.id = conflicts.id) WHERE id NOT IN (SELECT id FROM sync_queue);
-DELETE FROM conflicts WHERE local_strokes IS server_strokes AND id NOT IN (SELECT id FROM sync_queue);
-`;
-
-/** Steg n løfter skjemaet til versjon n (`PRAGMA user_version`). Et nytt steg legges sist. */
-const MIGRATIONS = [
-  MIGRATION_V1,
-  MIGRATION_V2,
-  MIGRATION_V3,
-  MIGRATION_V4,
-  MIGRATION_V5,
-  MIGRATION_V6,
-  MIGRATION_V7,
-  MIGRATION_V8,
-  MIGRATION_V9,
-];
-
 /** Verdiene `device_settings` hadde da v4 fjernet den, til noen tar dem. */
 const legacyDeviceSettings = new Map<string, string>();
 
@@ -256,34 +233,28 @@ async function openAndMigrate(): Promise<SQLite.SQLiteDatabase> {
     'PRAGMA user_version;',
   );
   const current = versionRow?.user_version ?? 0;
-  // Sekvensielt, ett steg om gangen: en fersk installasjon går 0 → 1 → … → 9,
-  // en enhet som alt kjørte N2 går 1 → 2 → … → 9 og beholder radene sine.
+  // Sekvensielt, ett steg om gangen: en fersk installasjon går 0 → 1 → … → 8,
+  // en enhet som alt kjørte N2 går 1 → 2 → … → 8 og beholder radene sine.
   // Skrittene rører aldri spillernes data: 1–3, 5 og 6 legger til tabeller, 7
-  // og 8 legger til en kolonne, 9 legger til to og retter tallene i gamle varsler,
-  // og 4 fjerner bare `device_settings`, etter at verdiene i den er lest.
-  for (const [index, step] of MIGRATIONS.entries()) {
-    const version = index + 1;
-    if (current >= version) continue;
-    if (version === 4) await readLegacyDeviceSettings(db);
-    await migrateTo(db, version, step);
+  // og 8 legger til en kolonne, og 4 fjerner bare `device_settings`, etter at
+  // verdiene i den er lest.
+  if (current < 1) await db.execAsync(MIGRATION_V1);
+  if (current < 2) await db.execAsync(MIGRATION_V2);
+  if (current < 3) await db.execAsync(MIGRATION_V3);
+  if (current < 4) {
+    await readLegacyDeviceSettings(db);
+    await db.execAsync(MIGRATION_V4);
+  }
+  if (current < 5) await db.execAsync(MIGRATION_V5);
+  if (current < 6) await db.execAsync(MIGRATION_V6);
+  if (current < 7) await db.execAsync(MIGRATION_V7);
+  if (current < 8) await db.execAsync(MIGRATION_V8);
+  if (current < SCHEMA_VERSION) {
+    // PRAGMA tar ikke bind-parametre; SCHEMA_VERSION er en tallkonstant i denne
+    // fila, aldri brukerdata.
+    await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
   }
   return db;
-}
-
-/**
- * Ett steg og versjonstallet i samme transaksjon (#3174). Appen kan bli stoppet
- * når som helst. Sto kolonnen fra steg 7 eller 8 mens tallet var det gamle, ville
- * `ADD COLUMN` feilet ved hver senere start, og de usendte slagene blitt liggende.
- */
-async function migrateTo(db: SQLite.SQLiteDatabase, version: number, step: string): Promise<void> {
-  try {
-    // PRAGMA tar ikke bind-parametre; tallet er plassen i lista over, aldri brukerdata.
-    await db.execAsync(`BEGIN IMMEDIATE;${step}PRAGMA user_version = ${version};COMMIT;`);
-  } catch (err: unknown) {
-    // Feilet alt BEGIN, finnes det ingenting å rulle tilbake, og den første feilen gjelder.
-    await db.execAsync('ROLLBACK;').catch(() => undefined);
-    throw err;
-  }
 }
 
 /**
@@ -374,8 +345,6 @@ export async function wipeLocalData(): Promise<void> {
   });
   // Valg som ikke ble lagret, står bare i minnet. De skal heller ikke møte neste bruker.
   clearUnsavedChoices();
-  // Finalistene i en minicup (#3199) står i AsyncStorage, og er spillernes id-er.
-  await forgetSeenFinals();
 }
 
 // ---------------------------------------------------------------------------
@@ -392,7 +361,6 @@ interface ScoreRow {
   entered_by: string;
   client_updated_at: string;
   server_updated_at: string | null;
-  typed_here: number | null;
 }
 
 interface TeeShotRow {
@@ -460,7 +428,6 @@ interface ConflictRow {
   resolved_at: string;
   for_own_score: number | null;
   team_delivered: number | null;
-  locked: ConflictRecord['locked'] | null;
 }
 
 function toLocalScore(row: ScoreRow): LocalScore {
@@ -474,7 +441,6 @@ function toLocalScore(row: ScoreRow): LocalScore {
     enteredBy: row.entered_by,
     clientUpdatedAt: row.client_updated_at,
     serverUpdatedAt: row.server_updated_at,
-    typedHere: row.typed_here == null ? undefined : row.typed_here === 1,
   };
 }
 
@@ -546,7 +512,6 @@ function toConflictRecord(row: ConflictRow): ConflictRecord {
     // fantes (samme «undefined»-semantikk som webbens Dexie-rader).
     forOwnScore: row.for_own_score == null ? undefined : row.for_own_score === 1,
     teamDelivered: row.team_delivered == null ? undefined : row.team_delivered === 1,
-    locked: row.locked ?? undefined,
   };
 }
 
@@ -572,9 +537,9 @@ export async function putScore(
 ): Promise<void> {
   await db.runAsync(
     `INSERT OR REPLACE INTO scores
-       (id, game_id, user_id, hole_number, strokes, putts, entered_by, client_updated_at, server_updated_at, typed_here)
+       (id, game_id, user_id, hole_number, strokes, putts, entered_by, client_updated_at, server_updated_at)
      VALUES
-       ($id, $game_id, $user_id, $hole_number, $strokes, $putts, $entered_by, $client_updated_at, $server_updated_at, $typed_here);`,
+       ($id, $game_id, $user_id, $hole_number, $strokes, $putts, $entered_by, $client_updated_at, $server_updated_at);`,
     {
       $id: score.id,
       $game_id: score.gameId,
@@ -585,7 +550,6 @@ export async function putScore(
       $entered_by: score.enteredBy,
       $client_updated_at: score.clientUpdatedAt,
       $server_updated_at: score.serverUpdatedAt,
-      $typed_here: score.typedHere == null ? null : Number(score.typedHere),
     },
   );
 }
@@ -610,11 +574,6 @@ export async function listScoresForGame(
     { $game_id: gameId },
   );
   return rows.map(toLocalScore);
-}
-
-export async function getQueueItem(db: SQLite.SQLiteDatabase, id: string): Promise<SyncQueueItem | undefined> {
-  const row = await db.getFirstAsync<QueueRow>('SELECT * FROM sync_queue WHERE id = $id;', { $id: id });
-  return row ? toQueueItem(row) : undefined;
 }
 
 /**
@@ -700,15 +659,33 @@ export async function markQueueAbandoned(
   );
 }
 
+/**
+ * Revisjonen 20.11 (p18): spilleren fjernet varselet for et slag som aldri kom
+ * fram. Elementet står, så hullet fortsatt sier «ikke lagret»; varselet viser
+ * det ikke mer. Et nytt trykk legger elementet i køen på nytt uten merket.
+ */
+export async function markQueueDismissed(
+  db: SQLite.SQLiteDatabase,
+  id: string,
+  dismissedAt: string,
+): Promise<void> {
+  // Bare et element som FORTSATT står i karantene: et hull som er tastet på
+  // nytt, er aktivt igjen, og et merke på det ville skjult neste karantene.
+  await db.runAsync('UPDATE sync_queue SET dismissed_at = $dismissed_at WHERE id = $id AND abandoned_at IS NOT NULL;', {
+    $id: id,
+    $dismissed_at: dismissedAt,
+  });
+}
+
 export async function putConflict(
   db: SQLite.SQLiteDatabase,
   record: ConflictRecord,
 ): Promise<void> {
   await db.runAsync(
     `INSERT OR REPLACE INTO conflicts
-       (id, game_id, user_id, hole_number, local_strokes, server_strokes, resolved_at, for_own_score, team_delivered, locked)
+       (id, game_id, user_id, hole_number, local_strokes, server_strokes, resolved_at, for_own_score, team_delivered)
      VALUES
-       ($id, $game_id, $user_id, $hole_number, $local_strokes, $server_strokes, $resolved_at, $for_own_score, $team_delivered, $locked);`,
+       ($id, $game_id, $user_id, $hole_number, $local_strokes, $server_strokes, $resolved_at, $for_own_score, $team_delivered);`,
     {
       $id: record.id,
       $game_id: record.gameId,
@@ -720,7 +697,6 @@ export async function putConflict(
       $for_own_score:
         record.forOwnScore == null ? null : record.forOwnScore ? 1 : 0,
       $team_delivered: record.teamDelivered ? 1 : null,
-      $locked: record.locked ?? null,
     },
   );
 }
@@ -763,23 +739,13 @@ export async function deleteCacheEntry(
   await db.runAsync('DELETE FROM cache_entries WHERE key = $key;', { $key: key });
 }
 
-export async function getConflict(db: SQLite.SQLiteDatabase, id: string): Promise<ConflictRecord | undefined> {
-  const row = await db.getFirstAsync<ConflictRow>('SELECT * FROM conflicts WHERE id = $id;', { $id: id });
-  return row ? toConflictRecord(row) : undefined;
-}
-
-/** Alle konfliktpostene på telefonen, fra alle runder. */
-export async function listConflicts(db: SQLite.SQLiteDatabase): Promise<ConflictRecord[]> {
-  return (await db.getAllAsync<ConflictRow>('SELECT * FROM conflicts ORDER BY resolved_at DESC;')).map(toConflictRecord);
-}
-
-/** Konfliktene i runden, og slag fra andre runder som ikke kom med på kortet. */
+/** Konfliktene i runden, og slag fra andre runder som kom etter at laget hadde levert. */
 export async function listConflictsForGame(
   db: SQLite.SQLiteDatabase,
   gameId: string,
 ): Promise<ConflictRecord[]> {
   const rows = await db.getAllAsync<ConflictRow>(
-    'SELECT * FROM conflicts WHERE game_id = $game_id OR team_delivered = 1 OR locked IS NOT NULL ORDER BY resolved_at DESC;',
+    'SELECT * FROM conflicts WHERE game_id = $game_id OR team_delivered = 1 ORDER BY resolved_at DESC;',
     { $game_id: gameId },
   );
   return rows.map(toConflictRecord);
@@ -900,6 +866,18 @@ export async function markTeeShotQueueAbandoned(
       WHERE id = $id;`,
     { $id: id, $attempt_count: patch.attemptCount, $last_error: patch.lastError, $abandoned_at: patch.abandonedAt },
   );
+}
+
+/** `markQueueDismissed` for utslagskøen (p18). */
+export async function markTeeShotQueueDismissed(
+  db: SQLite.SQLiteDatabase,
+  id: string,
+  dismissedAt: string,
+): Promise<void> {
+  await db.runAsync('UPDATE tee_shot_queue SET dismissed_at = $dismissed_at WHERE id = $id AND abandoned_at IS NOT NULL;', {
+    $id: id,
+    $dismissed_at: dismissedAt,
+  });
 }
 
 // ---------------------------------------------------------------------------

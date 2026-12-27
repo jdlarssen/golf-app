@@ -51,7 +51,6 @@ function tableOf<T extends { id: string }>(rows: Map<string, T>) {
     bulkGet: vi.fn(async (ids: string[]) => ids.map((id) => rows.get(id))),
     orderBy: vi.fn(() => ({ toArray: async () => [...rows.values()] })),
     toArray: vi.fn(async () => [...rows.values()]),
-    count: vi.fn(async () => rows.size),
     put: vi.fn(async (row: T) => {
       rows.set(row.id, row);
     }),
@@ -103,8 +102,6 @@ function buildLocalDb(
     },
     syncQueue: {
       get: vi.fn(async (id: string) => syncQueue.get(id)),
-      bulkGet: vi.fn(async (ids: string[]) => ids.map((id) => syncQueue.get(id))),
-      toArray: vi.fn(async () => [...syncQueue.values()]),
       orderBy: vi.fn(() => ({ toArray: async () => [...syncQueue.values()] })),
       put: vi.fn(async (item: SyncQueueItem) => {
         syncQueue.set(item.id, item);
@@ -125,8 +122,6 @@ function buildLocalDb(
     },
     conflicts: {
       get: vi.fn(async (id: string) => conflicts.get(id)),
-      toArray: vi.fn(async () => [...conflicts.values()]),
-      bulkGet: vi.fn(async (ids: string[]) => ids.map((id) => conflicts.get(id))),
       put: vi.fn(async (row: ConflictRecord) => {
         conflicts.set(row.id, row);
       }),

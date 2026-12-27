@@ -8,13 +8,10 @@ type Question = (typeof LEAGUE_SURVEY.questions)[number];
 type TileQuestion = Exclude<Question, { kind: 'text' }>;
 type Value = number | string;
 
-/**
- * The tiles in a row. The platforms have long names and stand under each other.
- * Six in a row stand closer on a narrow phone, so each is at least 44 px wide.
- */
+/** The tiles in a row. The platforms have long names and stand under each other. */
 function columns(question: TileQuestion): string {
   if (question.kind === 'choice') return question.key === 'platform' ? 'grid-cols-1' : 'grid-cols-3';
-  return question.max - question.min + 1 > 5 ? 'grid-cols-6 max-[390px]:gap-1' : 'grid-cols-5';
+  return question.max - question.min + 1 > 5 ? 'grid-cols-6' : 'grid-cols-5';
 }
 
 /**

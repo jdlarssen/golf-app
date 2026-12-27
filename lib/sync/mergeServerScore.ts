@@ -1,5 +1,5 @@
 import { localDb, scoreKey, type ConflictRecord, type LocalScore } from './db';
-import { conflictRecordFor, noticeAfterMerge, typedHereAfter, resolveConflict } from './conflict';
+import { conflictRecordFor, resolveConflict } from './conflict';
 
 /** A scores row as it comes back from the server, in local field names. */
 export interface ServerScoreRow {
@@ -76,12 +76,7 @@ export async function mergeServerScores(
       });
 
       const puts = new Map<string, LocalScore>();
-      const notices = new Map<string, ConflictRecord | undefined>();
-      (await localDb.conflicts.bulkGet(ids)).forEach((notice, i) => notices.set(ids[i]!, notice));
-      const changed = new Map<string, ConflictRecord | 'over'>();
-      const waiting = new Set(
-        (await localDb.syncQueue.bulkGet(ids)).flatMap((item) => (item && item.abandonedAt == null ? [item.id] : [])),
-      );
+      const conflicts = new Map<string, ConflictRecord>();
 
       const outcomes = rows.map((incoming, i): MergeOutcome => {
         const id = ids[i]!;
@@ -109,11 +104,7 @@ export async function mergeServerScores(
               currentUserId,
             })
           : null;
-        const notice = noticeAfterMerge(notices.get(id), conflict, existing, incoming.strokes, waiting.delete(id));
-        if (notice) {
-          changed.set(id, notice);
-          notices.set(id, notice === 'over' ? undefined : notice);
-        }
+        if (conflict) conflicts.set(conflict.id, conflict);
 
         const row: LocalScore = {
           id,
@@ -125,7 +116,6 @@ export async function mergeServerScores(
           enteredBy: incoming.enteredBy,
           clientUpdatedAt: incoming.clientUpdatedAt,
           serverUpdatedAt: incoming.serverUpdatedAt,
-          typedHere: typedHereAfter(existing, incoming.strokes, notice),
         };
         current.set(id, row);
         puts.set(id, row);
@@ -142,10 +132,7 @@ export async function mergeServerScores(
         // dequeues on server-wins for the same reason.
         await localDb.syncQueue.bulkDelete([...puts.keys()]);
       }
-      if (changed.size > 0) {
-        await localDb.conflicts.bulkPut([...changed.values()].filter((n) => n !== 'over'));
-        await localDb.conflicts.bulkDelete([...changed].filter(([, n]) => n === 'over').map(([id]) => id));
-      }
+      if (conflicts.size > 0) await localDb.conflicts.bulkPut([...conflicts.values()]);
 
       return outcomes;
     },

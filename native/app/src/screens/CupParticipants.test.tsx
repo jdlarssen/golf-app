@@ -2,7 +2,7 @@
 // låses hva lista viser, hva knappene sender, og at en startet cup er låst.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { Share } from 'react-native';
+import { AccessibilityInfo, Share } from 'react-native';
 import type { AppCupParticipantsView } from '../../../../lib/cup/appCupSetupView';
 import { addCupGuest, addCupParticipant, fetchCupParticipants, setCupParticipantRole } from '../data/cupSetup';
 import type { ScreenProps } from '../navigation';
@@ -24,6 +24,7 @@ jest.mock('../data/cupSetup', () => ({
   setCupParticipantRole: jest.fn(async () => ({ ok: true })),
 }));
 jest.mock('@react-navigation/native', () => ({
+  useIsFocused: () => true,
   useFocusEffect: (callback: () => void) => {
     mockFocus = callback;
     require('react').useEffect(callback, [callback]);
@@ -334,14 +335,15 @@ describe('CupParticipants', () => {
       await fireEvent.press(screen.getByTestId('cup-player-save'));
       expect(screen.getByTestId('cup-player-error')).toHaveTextContent('Laget har allerede en kaptein.');
       expect(screen.queryByTestId('cup-players-error')).toBeNull();
-      expect((fetchCupParticipants as jest.Mock).mock.calls.length).toBe(reads + 1);
+      // Rett før lagringen og etterpå.
+      expect((fetchCupParticipants as jest.Mock).mock.calls.length).toBe(reads + 2);
     });
 
     it.each([
       ['cupen er startet i mellomtiden', { ok: true, view: room({ status: 'active' }) } as const],
       ['spilleren er borte', { ok: true, view: room({ participants: [] }) } as const],
     ])('%s: arket er borte, så neiet står øverst', async (_when, next) => {
-      answer({ ok: true, view: room() }, next);
+      answer({ ok: true, view: room() }, { ok: true, view: room() }, next);
       (setCupParticipantRole as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'team_taken' });
       await renderList();
       await openPlayer();
@@ -352,7 +354,8 @@ describe('CupParticipants', () => {
     });
 
     it('uten nett: arket står med valget og feilen, og et nytt trykk sender det samme', async () => {
-      answer({ ok: true, view: room() }, { ok: false, reason: 'offline' });
+      const read: Load = { ok: true, view: room() };
+      answer(read, read, { ok: false, reason: 'offline' }, read);
       (setCupParticipantRole as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
       await renderList();
       await openPlayer();
@@ -375,6 +378,217 @@ describe('CupParticipants', () => {
       await fireEvent.press(screen.getByTestId('cup-player-team-2'));
       await fireEvent.press(screen.getByTestId('cup-player-save'));
       expect(setCupParticipantRole).toHaveBeenCalledWith('cup-1', 'ola', { teamNumber: 2, isCaptain: true });
+    });
+  });
+
+  describe('arket når en annen endrer den samme spilleren', () => {
+    const [ola] = room().participants;
+    const row = (over: Partial<NonNullable<typeof ola>> = {}): Load => ({
+      ok: true,
+      view: room({ participants: [{ ...ola!, isCaptain: false, ...over }, { ...ola!, userId: 'kari', name: 'Kari', isCaptain: false }] }),
+    });
+    const save = () => fireEvent.press(screen.getByTestId('cup-player-save'));
+    const pickGroup = async (group: number) => {
+      await fireEvent.press(screen.getByTestId('cup-player-group'));
+      await fireEvent.press(screen.getByTestId(`cup-player-group-${group}`));
+    };
+
+    it('flyttet til et annet lag imens: bare kapteinen er endret her, så det nye laget sendes', async () => {
+      answer(row(), row({ teamNumber: 2 }));
+      await renderList();
+      await openPlayer();
+      await fireEvent.press(screen.getByTestId('cup-player-captain'));
+      await save();
+      expect(setCupParticipantRole).toHaveBeenCalledWith('cup-1', 'ola', { teamNumber: 2, isCaptain: true, groupNumber: 1 });
+      expect(screen.queryByTestId('cup-player-sheet')).toBeNull();
+    });
+
+    it('våkner telefonen med en endret rad, står gruppa du valgte, på det nye laget', async () => {
+      answer(row(), row({ teamNumber: 2 }));
+      await renderList();
+      await openPlayer();
+      await pickGroup(2);
+      await act(async () => fireForeground());
+      expect(screen.getByTestId('cup-player-group')).toHaveTextContent('Gruppe 2, 0 av 4 plasser tatt');
+      await save();
+      expect(setCupParticipantRole).toHaveBeenCalledWith('cup-1', 'ola', { teamNumber: 2, isCaptain: false, groupNumber: 2 });
+    });
+
+    it('samme felt endret av en annen: ingenting lagres før neste trykk, og beskjeden leses opp', async () => {
+      const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+      answer(row(), row({ teamNumber: null, groupNumber: null }));
+      await renderList();
+      await openPlayer();
+      await fireEvent.press(screen.getByTestId('cup-player-team-2'));
+      await save();
+      expect(setCupParticipantRole).not.toHaveBeenCalled();
+      const message =
+        'En annen har endret spilleren. Nå står det: Uten lag. Valget ditt er ikke lagret ennå. Trykk «Lagre» igjen hvis du vil bruke det.';
+      expect(screen.getByTestId('cup-player-error')).toHaveTextContent(message);
+      expect(spoken).toHaveBeenCalledWith(message);
+      await save();
+      expect(setCupParticipantRole).toHaveBeenCalledWith('cup-1', 'ola', { teamNumber: 2, isCaptain: false, groupNumber: null });
+      spoken.mockRestore();
+    });
+
+    it('beskjeden sier lag, kaptein og gruppe slik de står nå', async () => {
+      answer(row(), row({ teamNumber: 2, isCaptain: true, groupNumber: 2 }));
+      await renderList();
+      await openPlayer();
+      await fireEvent.press(screen.getByTestId('cup-player-team-0'));
+      await save();
+      expect(screen.getByTestId('cup-player-error')).toHaveTextContent(/Nå står det: Team Sør · kaptein · gruppe 2\./);
+    });
+
+    it('tatt av laget imens: kapteinen du valgte, kan ikke lagres uten lag', async () => {
+      answer(row(), row({ teamNumber: null, groupNumber: null }));
+      await renderList();
+      await openPlayer();
+      await fireEvent.press(screen.getByTestId('cup-player-captain'));
+      await save();
+      expect(setCupParticipantRole).not.toHaveBeenCalled();
+      expect(screen.getByTestId('cup-player-error')).toHaveTextContent(
+        'En annen har tatt spilleren av laget, og valget ditt er ikke lagret. Velg et lag først.',
+      );
+      expect(screen.getByTestId('cup-player-save')).toBeDisabled();
+      await fireEvent.press(screen.getByTestId('cup-player-team-1'));
+      expect(screen.queryByTestId('cup-player-error')).toBeNull();
+    });
+
+    it('«Fjern» etter et stopp: beskjeden om «Lagre» følger ikke med ut av arket', async () => {
+      answer(row(), row({ teamNumber: null, groupNumber: null }));
+      await renderList();
+      await openPlayer();
+      await fireEvent.press(screen.getByTestId('cup-player-team-2'));
+      await save();
+      expect(screen.getByTestId('cup-player-error')).toBeTruthy();
+      await fireEvent.press(screen.getByTestId('cup-player-remove'));
+      expect(screen.queryByTestId('cup-player-sheet')).toBeNull();
+      expect(screen.queryByTestId('cup-players-error')).toBeNull();
+    });
+
+    it('mens «Lagre» sender, tar arket ikke imot nye valg, men kan lukkes', async () => {
+      answer(row());
+      await renderList();
+      await openPlayer();
+      await fireEvent.press(screen.getByTestId('cup-player-team-2'));
+      let read: (result: Load) => void = () => {};
+      (fetchCupParticipants as jest.Mock).mockImplementationOnce(() => new Promise((resolve) => (read = resolve)));
+      await save();
+      const chosen = (team: 0 | 1 | 2) => screen.getByTestId(`cup-player-team-${team}`).props.accessibilityState.selected;
+      await fireEvent.press(screen.getByTestId('cup-player-team-0'));
+      expect([chosen(2), chosen(0)]).toEqual([true, false]);
+      await fireEvent.press(screen.getByTestId('cup-player-sheet-scrim', { includeHiddenElements: true }));
+      expect(screen.queryByTestId('cup-player-sheet')).toBeNull();
+      await act(async () => read(row()));
+      expect(setCupParticipantRole).toHaveBeenCalledWith('cup-1', 'ola', { teamNumber: 2, isCaptain: false, groupNumber: 1 });
+    });
+
+    describe('mens «Lagre» sender', () => {
+      const LOCKED = ['team-1', 'team-2', 'team-0', 'group', 'captain', 'remove'].map((id) => `cup-player-${id}`);
+      const press = async () => {
+        answer(row());
+        const navigation = await renderList();
+        await openPlayer();
+        await fireEvent.press(screen.getByTestId('cup-player-team-2'));
+        for (const id of LOCKED) expect(screen.getByTestId(id)).toBeEnabled();
+        let read: (result: Load) => void = () => {};
+        (fetchCupParticipants as jest.Mock).mockImplementationOnce(() => new Promise((resolve) => (read = resolve)));
+        await save();
+        return { navigation, release: (result: Load) => act(async () => read(result)) };
+      };
+
+      it('valgene og «Fjern» er sperret, og åpne igjen når lagringen har feilet', async () => {
+        const { release } = await press();
+        for (const id of LOCKED) expect(screen.getByTestId(id)).toBeDisabled();
+        await release({ ok: false, reason: 'offline' });
+        for (const id of LOCKED) expect(screen.getByTestId(id)).toBeEnabled();
+      });
+
+      it('er lagringen ferdig, er valgene åpne når arket åpnes igjen', async () => {
+        const { release } = await press();
+        expect(screen.getByTestId('cup-player-team-1')).toBeDisabled();
+        await release(row());
+        await openPlayer();
+        for (const id of LOCKED) expect(screen.getByTestId(id)).toBeEnabled();
+      });
+
+      it('«Fjern» åpner ikke bekreftelsen', async () => {
+        const { navigation, release } = await press();
+        await fireEvent.press(screen.getByTestId('cup-player-remove'));
+        expect(navigation.navigate).not.toHaveBeenCalled();
+        expect(screen.getByTestId('cup-player-sheet')).toBeTruthy();
+        await release(row());
+      });
+
+      it('en åpen gruppeliste tar ikke imot et trykk', async () => {
+        answer(row());
+        await renderList();
+        await openPlayer();
+        await fireEvent.press(screen.getByTestId('cup-player-captain'));
+        await fireEvent.press(screen.getByTestId('cup-player-group'));
+        let read: (result: Load) => void = () => {};
+        (fetchCupParticipants as jest.Mock).mockImplementationOnce(() => new Promise((resolve) => (read = resolve)));
+        await save();
+        expect(screen.getByTestId('cup-player-group-2')).toBeDisabled();
+        await fireEvent.press(screen.getByTestId('cup-player-group-2'));
+        expect(screen.getByTestId('cup-player-group-2')).toBeTruthy();
+        await act(async () => read(row()));
+      });
+    });
+
+    it('cupen er startet i det «Lagre» trykkes: ingenting lagres, og det står øverst', async () => {
+      answer(row(), { ok: true, view: room({ status: 'active' }) });
+      await renderList();
+      await openPlayer();
+      await fireEvent.press(screen.getByTestId('cup-player-team-2'));
+      await save();
+      expect(setCupParticipantRole).not.toHaveBeenCalled();
+      expect(screen.getByTestId('cup-players-error')).toHaveTextContent('Cupen har startet, så spillerlista er låst.');
+    });
+
+    it('din egen lagring uten svar er ikke en annens endring', async () => {
+      answer(row(), row(), row({ teamNumber: 2 }));
+      (setCupParticipantRole as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
+      await renderList();
+      await openPlayer();
+      await fireEvent.press(screen.getByTestId('cup-player-team-2'));
+      await save();
+      await fireEvent.press(screen.getByTestId('cup-player-team-0'));
+      await save();
+      expect(setCupParticipantRole).toHaveBeenLastCalledWith('cup-1', 'ola', { teamNumber: null, isCaptain: false, groupNumber: null });
+    });
+
+    it('kan ikke lista leses rett før lagringen, lagres ingenting, og valget står', async () => {
+      answer(row(), { ok: false, reason: 'offline' }, row());
+      await renderList();
+      await openPlayer();
+      await fireEvent.press(screen.getByTestId('cup-player-team-2'));
+      await save();
+      expect(setCupParticipantRole).not.toHaveBeenCalled();
+      expect(screen.getByTestId('cup-player-error')).toBeTruthy();
+      await save();
+      expect(setCupParticipantRole).toHaveBeenCalledWith('cup-1', 'ola', expect.objectContaining({ teamNumber: 2 }));
+    });
+
+    it('lukket uten å lagre: arket åpnes med det som gjelder', async () => {
+      answer(row());
+      await renderList();
+      await openPlayer();
+      await fireEvent.press(screen.getByTestId('cup-player-team-2'));
+      await fireEvent.press(screen.getByTestId('cup-player-sheet-scrim', { includeHiddenElements: true }));
+      await openPlayer();
+      expect(screen.getByTestId('cup-player-save')).toBeDisabled();
+    });
+
+    it('spilleren er borte: ingenting lagres, og det står øverst', async () => {
+      answer(row(), { ok: true, view: room({ participants: [] }) });
+      await renderList();
+      await openPlayer();
+      await fireEvent.press(screen.getByTestId('cup-player-team-2'));
+      await save();
+      expect(setCupParticipantRole).not.toHaveBeenCalled();
+      expect(screen.getByTestId('cup-players-error')).toHaveTextContent('Spilleren står ikke på deltakerlista.');
     });
   });
 
@@ -519,4 +733,20 @@ it('våkner telefonen uten nett, står det arrangøren har skrevet om en gjest',
   answer({ ok: false, reason: 'offline' });
   await act(async () => fireForeground());
   expect(screen.getByTestId('cup-guest-name').props.value).toBe('Gjest Hansen');
+  // Skjermen står som før: ingen linje om nettet, og knappene virker.
+  expect(screen.queryByTestId('cup-players-stale')).toBeNull();
+  expect(screen.getByTestId('cup-candidate-add-per')).toBeTruthy();
+});
+
+it('våkner telefonen mens en spiller legges til, hentes lista bare etterpå', async () => {
+  answer({ ok: true, view: room() });
+  await renderList();
+  let added: (result: { ok: true }) => void = () => {};
+  (addCupParticipant as jest.Mock).mockImplementationOnce(() => new Promise((resolve) => (added = resolve)));
+  await fireEvent.press(screen.getByTestId('cup-candidate-add-per'));
+  (fetchCupParticipants as jest.Mock).mockClear();
+  await act(async () => fireForeground());
+  expect(fetchCupParticipants).not.toHaveBeenCalled();
+  await act(async () => added({ ok: true }));
+  expect(fetchCupParticipants).toHaveBeenCalledTimes(1);
 });

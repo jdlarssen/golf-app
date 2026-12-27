@@ -51,9 +51,10 @@ beforeEach(() => {
  * #1055: når denne calleren vinner flippen (started: true), avslår
  * startScheduledGame automatisk alle fortsatt-pending
  * game_registration_requests for spillet og fyrer ett
- * registration_expired-varsel per søker. #3192: ingen lesing først. En
- * `{ok: true, started: true}`-test kan ha ett kø-innslag på slutten, UPDATE-en
- * av de ventende (tom kø = ingen rader), og ett til når en kaptein utløper.
+ * registration_expired-varsel per søker. Alle eksisterende
+ * `{ok: true, started: true}`-tester under må derfor ha to ekstra
+ * kø-innslag på slutten: (a) SELECT av pending-requests → tom liste (ingen
+ * ventende forespørsler i disse fixturene), og notify() kalles aldri.
  */
 
 // Gyldige tee-box-rader (alle tre ratingssett). Brukes i success-path der
@@ -509,16 +510,6 @@ describe('startScheduledGame — started-flagg', () => {
 // ─── auto-reject pending signup requests (#1055) ─────────────────────────────
 
 describe('startScheduledGame — auto-reject pending signup requests (#1055)', () => {
-  /** The filters of each update of the requests, in order. */
-  function rejectFilters(all: Array<{ table: string; method: string; args: unknown[] }>) {
-    return all.flatMap((c, i) => {
-      if (c.table !== 'game_registration_requests' || c.method !== 'update') return [];
-      const rest = all.slice(i + 1);
-      const end = rest.findIndex((f) => !['in', 'eq', 'not'].includes(f.method));
-      return [rest.slice(0, end).map((f) => f.args)];
-    });
-  }
-
   const SOLO_GAME = {
     id: 'game-id',
     name: 'Lørdagsrunden',
@@ -540,9 +531,9 @@ describe('startScheduledGame — auto-reject pending signup requests (#1055)', (
   ];
 
   it('vinneren av flippen avslår ventende forespørsler og varsler hver søker', async () => {
-    const expired = [
-      { id: 'req-1', user_id: 'applicant-1', is_team_captain: false },
-      { id: 'req-2', user_id: 'applicant-2', is_team_captain: false },
+    const pendingRequests = [
+      { id: 'req-1', user_id: 'applicant-1', status: 'pending', team_request_id: null },
+      { id: 'req-2', user_id: 'applicant-2', status: 'pending', team_request_id: null },
     ];
 
     const supabase = buildSupabaseMock([
@@ -552,8 +543,10 @@ describe('startScheduledGame — auto-reject pending signup requests (#1055)', (
       WROTE_ROW,
       // status flip — denne calleren vant
       { data: [{ id: 'game-id' }], error: null },
+      // #1055: SELECT pending game_registration_requests
+      { data: pendingRequests, error: null },
       // #1055: UPDATE → rejected
-      { data: expired, error: null },
+      { data: pendingRequests.map((r) => ({ id: r.id })), error: null },
     ]);
 
     const result = await startScheduledGame(supabase as never, 'game-id');
@@ -568,9 +561,7 @@ describe('startScheduledGame — auto-reject pending signup requests (#1055)', (
     const rejectUpdate = fromCalls.find(
       (c) => c.table === 'game_registration_requests' && c.method === 'update',
     );
-    // #3192: ingen har avgjort en forespørsel som utløper, heller ikke søkeren.
-    expect(rejectUpdate?.args[0]).toMatchObject({ status: 'rejected', decided_by_user_id: null });
-    expect(rejectFilters(fromCalls)).toEqual([[['game_id', 'game-id'], ['status', 'pending']]]);
+    expect(rejectUpdate?.args[0]).toMatchObject({ status: 'rejected' });
 
     expect(notifyMock).toHaveBeenCalledTimes(2);
     expect(notifyMock).toHaveBeenCalledWith({
@@ -586,13 +577,19 @@ describe('startScheduledGame — auto-reject pending signup requests (#1055)', (
   });
 
   it('150 søkere avslås: høyst 20 varsler om gangen, og alle får sitt', async () => {
-    const requests = Array.from({ length: 150 }, (_, i) => ({ id: `req-${i}`, user_id: `applicant-${i}` }));
+    const requests = Array.from({ length: 150 }, (_, i) => ({
+      id: `req-${i}`,
+      user_id: `applicant-${i}`,
+      status: 'pending',
+      team_request_id: null,
+    }));
     const supabase = buildSupabaseMock([
       { data: SOLO_GAME, error: null },
       { data: SOLO_ROSTER, error: null },
       WROTE_ROW,
       { data: [{ id: 'game-id' }], error: null },
       { data: requests, error: null },
+      { data: requests.map((r) => ({ id: r.id })), error: null },
     ]);
     let inFlight = 0;
     let most = 0;
@@ -609,82 +606,81 @@ describe('startScheduledGame — auto-reject pending signup requests (#1055)', (
     expect(notifyMock).toHaveBeenCalledTimes(150);
   });
 
-  // The organiser put the captain on the roster by hand, and nobody answered the
-  // request. It closes with the start, the teammate without a seat hears about
-  // it, and the captain is in the round and hears nothing.
-  it('#3192: a waiting player with a seat is not told, but their team without seats is', async () => {
-    const supabase = buildSupabaseMock([
-      { data: SOLO_GAME, error: null },
-      { data: SOLO_ROSTER, error: null },
-      WROTE_ROW,
-      { data: [{ id: 'game-id' }], error: null },
-      { data: [{ id: 'cap-req', user_id: 'user-1', is_team_captain: true }], error: null },
-      { data: [{ id: 'mate-req', user_id: 'mate-1' }], error: null },
-    ]);
-    expect(await startScheduledGame(supabase as never, 'game-id')).toEqual({ ok: true, started: true });
-    expect(notifyMock).toHaveBeenCalledTimes(1);
-    expect(notifyMock).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: 'mate-1', kind: 'registration_expired' }),
-    );
-  });
+  // #1867: RLS kan filtrere auto-avslaget ned til null rader, og PostgREST
+  // svarer `error == null` på det. Før talte kjernen ikke rader og returnerte
+  // alle søkerne som «utløpt» — wrapperen sendte da registration_expired for
+  // forespørsler som fortsatt sto `pending` i databasen.
+  it('0 rader tilbake fra auto-avslaget → ingen notify, starten står', async () => {
+    const pendingRequests = [
+      { id: 'req-1', user_id: 'applicant-1', status: 'pending', team_request_id: null },
+      { id: 'req-2', user_id: 'applicant-2', status: 'pending', team_request_id: null },
+    ];
 
-  // #1867/#3192: null rader er et lovlig svar. Ingen ventet, eller arrangøren
-  // avgjorde den siste rett før. Ingen varsles, og ingenting logges som feil.
-  it('0 rader fra auto-avslaget → ingen notify, ingen feil i loggen, starten står', async () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    errorSpy.mockClear();
     const supabase = buildSupabaseMock([
       { data: SOLO_GAME, error: null },
       { data: SOLO_ROSTER, error: null },
       WROTE_ROW,
       { data: [{ id: 'game-id' }], error: null },
+      // #1055: SELECT pending game_registration_requests
+      { data: pendingRequests, error: null },
+      // #1867: UPDATE traff null rader — ingen feil, men ingenting skjedde
       { data: [], error: null },
     ]);
 
     const result = await startScheduledGame(supabase as never, 'game-id');
     expect(result).toEqual({ ok: true, started: true });
     expect(notifyMock).not.toHaveBeenCalled();
-    expect(errorSpy).not.toHaveBeenCalled();
-    const { __fromCalls } = supabase as unknown as {
-      __fromCalls: Array<{ table: string; method: string; args: unknown[] }>;
-    };
-    expect(rejectFilters(__fromCalls)).toHaveLength(1);
   });
 
-  it('auto-avslaget feiler → logget, ingen notify, starten står', async () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  // Samme vakt, delvis utslag: flippet én rad av to, så nøyaktig én søker skal
+  // få beskjed. Den andre står fortsatt `pending` og skal ikke varsles.
+  it('delvis flipp → kun søkeren hvis rad faktisk ble avslått varsles', async () => {
+    const pendingRequests = [
+      { id: 'req-1', user_id: 'applicant-1', status: 'pending', team_request_id: null },
+      { id: 'req-2', user_id: 'applicant-2', status: 'pending', team_request_id: null },
+    ];
+
     const supabase = buildSupabaseMock([
       { data: SOLO_GAME, error: null },
       { data: SOLO_ROSTER, error: null },
       WROTE_ROW,
       { data: [{ id: 'game-id' }], error: null },
-      { data: null, error: { message: 'boom' } },
+      { data: pendingRequests, error: null },
+      // Kun req-2 kom tilbake fra UPDATE-en.
+      { data: [{ id: 'req-2' }], error: null },
     ]);
-    expect(await startScheduledGame(supabase as never, 'game-id')).toEqual({ ok: true, started: true });
-    expect(notifyMock).not.toHaveBeenCalled();
-    expect(errorSpy).toHaveBeenCalledWith(
-      '[startScheduledGame] pending signup requests not updated',
-      expect.objectContaining({ gameId: 'game-id' }),
-    );
+
+    const result = await startScheduledGame(supabase as never, 'game-id');
+    expect(result).toEqual({ ok: true, started: true });
+    expect(notifyMock).toHaveBeenCalledTimes(1);
+    expect(notifyMock).toHaveBeenCalledWith({
+      userId: 'applicant-2',
+      kind: 'registration_expired',
+      payload: { game_id: 'game-id', game_name: 'Lørdagsrunden' },
+    });
   });
 
   // #2061: a teammate who said yes before the organiser approved the captain
   // waits off the roster with an approved row. When the round starts with the
   // captain still pending, the team expires — the teammate with it.
   it('medspiller som har godtatt et lag med ventende kaptein avslås og varsles også', async () => {
+    const openRequests = [
+      { id: 'cap-req', user_id: 'captain-1', status: 'pending', team_request_id: null },
+      { id: 'mate-req', user_id: 'mate-1', status: 'approved', team_request_id: 'cap-req' },
+      // Old data: a teammate who already sits on the roster keeps their place.
+      { id: 'onroster-req', user_id: 'user-1', status: 'approved', team_request_id: 'cap-req' },
+      // A teammate of an approved team without a row (removed by the organiser)
+      // is not expired: the team was decided.
+      { id: 'other-req', user_id: 'other-1', status: 'approved', team_request_id: 'approved-cap' },
+    ];
+
     const supabase = buildSupabaseMock([
       { data: SOLO_GAME, error: null },
       { data: SOLO_ROSTER, error: null },
       WROTE_ROW,
       { data: [{ id: 'game-id' }], error: null },
-      {
-        data: [
-          { id: 'cap-req', user_id: 'captain-1', is_team_captain: true },
-          { id: 'solo-req', user_id: 'solo-1', is_team_captain: false },
-        ],
-        error: null,
-      },
-      { data: [{ id: 'mate-req', user_id: 'mate-1' }], error: null },
+      { data: openRequests, error: null },
+      { data: [{ id: 'cap-req' }, { id: 'mate-req' }], error: null },
     ]);
 
     const result = await startScheduledGame(supabase as never, 'game-id');
@@ -695,24 +691,19 @@ describe('startScheduledGame — auto-reject pending signup requests (#1055)', (
         __fromCalls: Array<{ table: string; method: string; args: unknown[] }>;
       }
     ).__fromCalls;
-    // #3192: the write itself picks the teammates, by the captains who expired
-    // here. So a yes given a moment ago goes with the team, a team the organiser
-    // approved is left alone, and a teammate on the roster keeps their place.
-    expect(rejectFilters(fromCalls)).toEqual([
-      [['game_id', 'game-id'], ['status', 'pending']],
-      [
-        ['game_id', 'game-id'],
-        ['team_request_id', ['cap-req']],
-        ['status', ['pending', 'approved']],
-        ['user_id', 'in', '(user-1)'],
-      ],
+    const updateIdx = fromCalls.findIndex(
+      (c) => c.table === 'game_registration_requests' && c.method === 'update',
+    );
+    const chain = fromCalls.slice(updateIdx + 1, updateIdx + 4);
+    expect(chain.find((c) => c.method === 'in' && c.args[0] === 'id')?.args[1]).toEqual([
+      'cap-req',
+      'mate-req',
     ]);
-    // A teammate's own yes is not left as the one who decided the rejection.
-    for (const c of fromCalls.filter((c) => c.table === 'game_registration_requests' && c.method === 'update')) {
-      expect(c.args[0]).toMatchObject({ status: 'rejected', decided_by_user_id: null });
-    }
+    expect(chain).toContainEqual(
+      expect.objectContaining({ method: 'in', args: ['status', ['pending', 'approved']] }),
+    );
 
-    expect(notifyMock).toHaveBeenCalledTimes(3);
+    expect(notifyMock).toHaveBeenCalledTimes(2);
     expect(notifyMock).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'mate-1', kind: 'registration_expired' }),
     );
@@ -721,18 +712,34 @@ describe('startScheduledGame — auto-reject pending signup requests (#1055)', (
     );
   });
 
-  it('medspillerne kan ikke skrives → de som ble avslått, varsles likevel', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+  it('ingen ventende forespørsler → ingen UPDATE, ingen notify', async () => {
     const supabase = buildSupabaseMock([
       { data: SOLO_GAME, error: null },
       { data: SOLO_ROSTER, error: null },
       WROTE_ROW,
       { data: [{ id: 'game-id' }], error: null },
-      { data: [{ id: 'cap-req', user_id: 'captain-1', is_team_captain: true }], error: null },
-      { data: null, error: { message: 'AbortError' } },
+      // #1055: SELECT pending → tom liste
+      { data: [], error: null },
     ]);
-    expect(await startScheduledGame(supabase as never, 'game-id')).toEqual({ ok: true, started: true });
-    expect(notifyMock.mock.calls.map((c) => (c[0] as { userId: string }).userId)).toEqual(['captain-1']);
+
+    const result = await startScheduledGame(supabase as never, 'game-id');
+    expect(result).toEqual({ ok: true, started: true });
+    expect(notifyMock).not.toHaveBeenCalled();
+
+    const fromCalls = (
+      supabase as unknown as {
+        __fromCalls: Array<{ table: string; method: string; args: unknown[] }>;
+      }
+    ).__fromCalls;
+    expect(
+      fromCalls.some((c) => c.table === 'game_registration_requests'),
+    ).toBe(true);
+    // Ingen UPDATE mot game_registration_requests siden queryen ikke fant noe.
+    expect(
+      fromCalls.filter(
+        (c) => c.table === 'game_registration_requests' && c.method === 'update',
+      ),
+    ).toHaveLength(0);
   });
 
   it('taper av flippen (started: false) → ingen auto-reject, ingen notify', async () => {
@@ -759,9 +766,9 @@ describe('startScheduledGame — auto-reject pending signup requests (#1055)', (
   });
 
   it('notify-feil for én søker stopper ikke resten, og starten forblir ok', async () => {
-    const expired = [
-      { id: 'req-1', user_id: 'applicant-1', is_team_captain: false },
-      { id: 'req-2', user_id: 'applicant-2', is_team_captain: false },
+    const pendingRequests = [
+      { id: 'req-1', user_id: 'applicant-1', status: 'pending', team_request_id: null },
+      { id: 'req-2', user_id: 'applicant-2', status: 'pending', team_request_id: null },
     ];
 
     const supabase = buildSupabaseMock([
@@ -769,7 +776,8 @@ describe('startScheduledGame — auto-reject pending signup requests (#1055)', (
       { data: SOLO_ROSTER, error: null },
       WROTE_ROW,
       { data: [{ id: 'game-id' }], error: null },
-      { data: expired, error: null },
+      { data: pendingRequests, error: null },
+      { data: pendingRequests.map((r) => ({ id: r.id })), error: null },
     ]);
 
     notifyMock.mockRejectedValueOnce(new Error('insert failed'));
@@ -1759,191 +1767,6 @@ describe('startScheduledGame — decided_by_withdrawal (#1814)', () => {
     // Uten cup-regelen faller den tilbake til den vanlige side-vakta.
     const result = await startScheduledGame(supabase as never, 'game-id');
     expect(result).toEqual({ ok: false, reason: 'incomplete_sides' });
-  });
-});
-
-// #3174: Jon signed up on the round and is in none of its matches.
-describe('startScheduledGame — a player in no match of the round', () => {
-  const card = (links = {}) => ({
-    data: { ...cupGameRow({ game_mode: 'solo_strokeplay', team_size: 1, scheduled_tee_off_at: null }), is_round_card: true, source_game_id: null, ...links },
-    error: null,
-  });
-  const roster = (withdrawn: string | null = null) => ({
-    data: [PLAYER('kari'), { ...PLAYER('jon', null), withdrawn_at: withdrawn }],
-    error: null,
-  });
-  const inMatches = [{ data: [{ id: 'match-1' }], error: null }, { data: [{ user_id: 'kari' }], error: null }];
-
-  it('holds the start, and writes nothing', async () => {
-    const supabase = buildSupabaseMock([card(), roster(), ...inMatches, { data: [], error: null }]);
-    expect(await startScheduledGame(supabase as never, 'game-1')).toEqual({ ok: false, reason: 'player_outside_matches' });
-    expect(supabase.__fromCalls.some((c) => c.method === 'update')).toBe(false);
-    expect(supabase.__fromCalls.find((c) => c.method === 'select')!.args[0]).toContain('source_game_id');
-  });
-
-  it.each([
-    ['who has withdrawn does not hold it', card(), roster('2026-12-20T10:00:00Z'), inMatches],
-    ['on an ordinary round is not asked about', card({ is_round_card: false, tournament_id: null }), roster(), []],
-  ])('a player %s', async (_what, game, players, reads) => {
-    const supabase = buildSupabaseMock([game, players, ...reads, { data: [], error: null }]);
-    expect(await startScheduledGame(supabase as never, 'game-1')).not.toMatchObject({ reason: 'player_outside_matches' });
-    expect(supabase.__fromCalls.filter((c) => c.method === 'eq' && c.args[0] === 'source_game_id').length > 0).toBe(reads.length > 0);
-  });
-
-  // An ordinary cup match has its sides on the page, so the message is about them.
-  it('without a side in an ordinary cup match: the message is about the sides', async () => {
-    const single = card({ is_round_card: false, game_mode: 'singles_matchplay', mode_config: { kind: 'singles_matchplay', team_size: 1 } });
-    const supabase = buildSupabaseMock([], {}, {
-      byTable: {
-        games: [single, { data: [], error: null }, { data: [], error: null }],
-        game_players: [{ data: [PLAYER('kari', 1), PLAYER('jon', null)], error: null }],
-      },
-    });
-    expect(await startScheduledGame(supabase as never, 'game-1')).toEqual({ ok: false, reason: 'incomplete_sides' });
-  });
-
-  // The start time of the match has passed, whoever asks: the cron, the button
-  // or a visit to the page. The start reads the round twice: its tees, and
-  // whether it has started.
-  const match = card({ is_round_card: false, source_game_id: 'round', game_mode: 'singles_matchplay', mode_config: { kind: 'singles_matchplay', team_size: 1 } });
-  const sides = { data: [PLAYER('kari', 1), PLAYER('nina', 2)], error: null };
-  const round = (status: string, withdrawn_at: string | null = null, links = {}) => ({
-    data: {
-      status,
-      game_mode: 'best_ball',
-      mode_config: { kind: 'best_ball', team_size: 2 },
-      is_round_card: false,
-      tournament_id: 'cup-1',
-      scheduled_tee_off_at: null,
-      game_players: [{ user_id: 'kari', team_number: 1, withdrawn_at: null }, { user_id: 'nina', team_number: 2, withdrawn_at }],
-      ...links,
-    },
-    error: null,
-  });
-  const WITHDREW = '2026-12-20T10:00:00Z';
-  it.each([
-    ['the round is scheduled', round('scheduled'), 'waits_for_round'],
-    ['the round was decided by a withdrawal', round('scheduled', WITHDREW), null],
-    ['the round is a scorecard with one of its players left', round('scheduled', WITHDREW, { is_round_card: true }), 'waits_for_round'],
-    ['the round is being played', round('active'), null],
-  ])('a match, when %s', async (_what, read, reason) => {
-    const supabase = buildSupabaseMock([], { incomplete_profile_ids: [] }, {
-      byTable: { games: [match, read, read, WROTE_ROW, WROTE_ROW], game_players: [sides, WROTE_ROW, WROTE_ROW] },
-    });
-    const result = await startScheduledGame(supabase as never, 'game-1');
-    if (reason) expect(result).toEqual({ ok: false, reason });
-    else expect(result).not.toMatchObject({ reason: 'waits_for_round' });
-    expect(statusFlipWrites(supabase).length > 0).toBe(!reason);
-  });
-
-  // A split cup day: the best ball is both a match and the scorecard. Decided, it
-  // never starts, so Kari and Per keep the strokes on their own singles match.
-  const LEFT = { source_game_id: null, mode_config: { kind: 'singles_matchplay', team_size: 1, left_round_id: 'round' } };
-  it.each([
-    ['decided by a withdrawal: the match leaves it', round('scheduled', WITHDREW), LEFT],
-    ['already being played when the player withdrew', round('active', WITHDREW), null],
-    ['a scorecard everybody has left', round('scheduled', WITHDREW, { is_round_card: true, game_players: [{ user_id: 'nina', team_number: 2, withdrawn_at: WITHDREW }] }), null],
-  ])('the round is %s', async (_what, read, left) => {
-    const supabase = buildSupabaseMock([], { incomplete_profile_ids: [] }, {
-      byTable: { games: [match, read, read, WROTE_ROW, WROTE_ROW], game_players: [sides, WROTE_ROW, WROTE_ROW] },
-    });
-    expect(await startScheduledGame(supabase as never, 'game-1')).toEqual({ ok: true, started: true, ...(left && { leftRound: true }) });
-    const writes = supabase.__fromCalls.filter((c) => c.table === 'games' && c.method === 'update');
-    expect(writes.map((c) => c.args[0])).toEqual([{ status: 'active', started_at: expect.any(String), ...left }]);
-  });
-
-  it('the write fails: the match is still planned, and still on its round', async () => {
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const supabase = buildSupabaseMock([], { incomplete_profile_ids: [] }, {
-      byTable: { games: [match, round('scheduled', WITHDREW), round('scheduled', WITHDREW), { data: null, error: { message: 'timeout' } }], game_players: [sides, WROTE_ROW, WROTE_ROW] },
-    });
-    expect(await startScheduledGame(supabase as never, 'game-1')).toEqual({ ok: false, reason: 'db_game' });
-    // One write takes both the status and the link, so none of them stands alone.
-    expect(supabase.__fromCalls.filter((c) => c.table === 'games' && c.method === 'update')).toHaveLength(1);
-    spy.mockRestore();
-  });
-
-  it('a failed read of the matches is a database error, not a start', async () => {
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const supabase = buildSupabaseMock([card(), roster(), { data: null, error: { message: 'timeout' } }]);
-    expect(await startScheduledGame(supabase as never, 'game-1')).toEqual({ ok: false, reason: 'db_players' });
-    spy.mockRestore();
-  });
-});
-
-// #3174: the organiser may have changed the tee on the round only (an older app
-// writes nothing on the match), and the two are played at once.
-describe('startScheduledGame — the match takes the tee from its round', () => {
-  // HI 10: 14 on the match's own tee (REAL_TEE, #1691), 10 on RED for men, 12 for women.
-  const RED = { ...REAL_TEE, slope_mens: 113, course_rating_mens: 72, slope_ladies: 113, course_rating_ladies: 74 };
-  const match = (over = {}) => ({
-    data: {
-      ...cupGameRow({ game_mode: 'singles_matchplay', team_size: 1, scheduled_tee_off_at: null }),
-      hcp_allowance_pct: 100, course_id: 'course', tee_box_id: 'yellow', tee_boxes: REAL_TEE, source_game_id: 'round', ...over,
-    },
-    error: null,
-  });
-  type OnRound = { user_id: string; tee_gender: string; tee_box_id: string | null; tee_box: object | null };
-  const onRound = (user_id: string, over: Partial<OnRound> = {}): OnRound => ({ user_id, tee_gender: 'mens', tee_box_id: null, tee_box: null, ...over });
-  const round = (players: OnRound[], over = {}) => ({
-    data: { status: 'active', course_id: 'course', tee_box_id: 'yellow', tee_boxes: REAL_TEE, game_players: players, ...over },
-    error: null,
-  });
-  const row = (id: string, side: number, over = {}) => ({ ...PLAYER(id, side), tee_box_id: null, tee_box: null, ...over });
-
-  async function start(read: object, { rows = [row('ola', 1), row('kari', 2)], game = match() } = {}) {
-    const supabase = buildSupabaseMock([], { incomplete_profile_ids: [] }, {
-      byTable: { games: [game, read, read, WROTE_ROW], game_players: [{ data: rows, error: null }, WROTE_ROW, WROTE_ROW] },
-    });
-    const result = await startScheduledGame(supabase as never, 'game-1');
-    const written = supabase.__fromCalls
-      .filter((c) => c.table === 'game_players' && c.method === 'update')
-      .map((c) => c.args[0] as Record<string, unknown>);
-    return { result, written, flips: statusFlipWrites(supabase).length };
-  }
-  const STARTED = { ok: true, started: true };
-
-  it.each<[string, object, object]>([
-    ['the tee of one player', round([onRound('ola', { tee_box_id: 'red', tee_box: RED }), onRound('kari')]), { course_handicap: 10, tee_box_id: 'red', tee_gender: 'mens' }],
-    ['the tee of the whole round', round([onRound('ola'), onRound('kari', { tee_box_id: 'yellow', tee_box: REAL_TEE })], { tee_box_id: 'red', tee_boxes: RED }), { course_handicap: 10, tee_box_id: 'red', tee_gender: 'mens' }],
-    ['the category', round([onRound('ola', { tee_box_id: 'red', tee_box: RED, tee_gender: 'ladies' }), onRound('kari')]), { course_handicap: 12, tee_box_id: 'red', tee_gender: 'ladies' }],
-  ])('changed on the round only: %s', async (_what, read, ola) => {
-    const { result, written } = await start(read);
-    expect(result).toEqual(STARTED);
-    expect(written[0]).toMatchObject(ola);
-    // The match's own tee stands as null on the row (#3105).
-    expect(written[1]).toMatchObject({ course_handicap: 14, tee_box_id: null, tee_gender: 'mens' });
-  });
-
-  it('a start that stopped half-way gives the same numbers again', async () => {
-    const read = round([onRound('ola', { tee_box_id: 'red', tee_box: RED }), onRound('kari')]);
-    const first = await start(read);
-    const again = await start(read, { rows: [row('ola', 1, { tee_box_id: 'red', tee_box: RED }), row('kari', 2)] });
-    expect(again.written).toEqual(first.written);
-    expect(again.written[0]).toMatchObject({ course_handicap: 10 });
-  });
-
-  it('the tee on the round has no rating for the player: the start says so and writes nothing', async () => {
-    const read = round([onRound('ola', { tee_box_id: 'red', tee_box: { ...RED, slope_mens: null } }), onRound('kari')]);
-    expect(await start(read)).toEqual({ result: { ok: false, reason: 'tee_missing_rating' }, written: [], flips: 0 });
-  });
-
-  it('a failed read of the round is a database error, not a start', async () => {
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(await start({ data: null, error: { message: 'timeout' } })).toEqual({ result: { ok: false, reason: 'db_players' }, written: [], flips: 0 });
-    spy.mockRestore();
-  });
-
-  const red = onRound('ola', { tee_box_id: 'red', tee_box: RED });
-  it.each<[string, object, ReturnType<typeof match>]>([
-    ['the round is on another course', round([red, onRound('kari')], { course_id: 'other' }), match()],
-    ['the player is not on the round', round([onRound('kari')]), match()],
-    ['the match reads no round', round([red]), match({ source_game_id: null })],
-  ])('the row keeps its own tee: %s', async (_what, read, game) => {
-    const { written } = await start(read, { game });
-    expect(written[0]).toMatchObject({ course_handicap: 14 });
-    expect(written[0]).not.toHaveProperty('tee_box_id');
-    expect(written[0]).not.toHaveProperty('tee_gender');
   });
 });
 

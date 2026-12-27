@@ -12,7 +12,6 @@ import { StyleSheet } from 'react-native';
 import type { CardBundle } from '../data/homeHero';
 import { fetchAeresliste } from '../data/aeresliste';
 import { fetchKavalkadeStatus } from '../data/kavalkade';
-import { claimSurveyOpening } from '../data/leagueSurvey';
 import { localDayKey } from '../lib/homeDates';
 import type { HomeList } from '../data/homeList';
 import type { OwnProfile } from '../data/profile';
@@ -31,14 +30,6 @@ jest.mock('../data/homeList', () => ({
     if (mockState.online) return mockState.list;
     throw new Error('offline');
   }),
-}));
-// Linjene om slag som ikke kom med: hvilke runder køen og konfliktpostene gir.
-const mockLost: { queue: unknown[]; conflicts: unknown[] } = { queue: [], conflicts: [] };
-jest.mock('../data/db', () => ({
-  ...jest.requireActual('../data/db'),
-  getDb: jest.fn(async () => ({})),
-  listQueue: jest.fn(async () => mockLost.queue),
-  listConflicts: jest.fn(async () => mockLost.conflicts),
 }));
 jest.mock('../data/homeHero', () => ({
   loadCardBundle: jest.fn(async (gameId: string) => mockState.bundles[gameId] ?? null),
@@ -82,8 +73,6 @@ jest.mock('../data/inbox', () => ({ fetchInboxUnreadCount: jest.fn(async () => m
 jest.mock('../data/league', () => ({
   fetchMyLeagues: jest.fn(async () => mockState.leagues),
 }));
-// #3044: om spørreskjemaet kan åpne seg selv. Bare serveren vet det.
-jest.mock('../data/leagueSurvey', () => ({ claimSurveyOpening: jest.fn(async () => false) }));
 jest.mock('../data/cup', () => ({
   fetchMyCups: jest.fn(async () => mockState.cups),
 }));
@@ -122,7 +111,7 @@ const mockState: {
   list: { version: 5, cards: [], lastRound: null, fetchedAt: '' },
   cached: undefined,
   bundles: {},
-  leagues: { ok: true, joinable: [], leagues: [], surveyToOpen: null },
+  leagues: { ok: true, joinable: [], leagues: [] },
   cups: { ok: true, cups: [] },
   termin: { ok: true, view: { entries: [], pendingRequests: [] } },
   profile: {
@@ -207,16 +196,13 @@ function renderHome(params?: { deletedCup?: string }) {
     return () => {};
   };
   // `getState` for `openOrReturn` (#2753): tom stakk, så den åpner som `navigate`.
-  const isFocused = jest.fn(() => true);
-  const navigation = { navigate, addListener, setParams, isFocused, getState: () => undefined };
+  const navigation = { navigate, addListener, setParams, getState: () => undefined };
   const props = (next?: { deletedCup?: string }) =>
     ({ navigation, route: { key: 'home', name: 'Home', params: next } }) as unknown as ScreenProps<'Home'>;
-  return { navigate, isFocused, listeners, setParams, props, view: render(<Home {...props(params)} />) };
+  return { navigate, listeners, setParams, props, view: render(<Home {...props(params)} />) };
 }
 
 beforeEach(() => {
-  mockLost.queue = [];
-  mockLost.conflicts = [];
   mockInsets = { top: 0, right: 0, bottom: 0, left: 0 };
   (fetchKavalkadeStatus as jest.Mock).mockResolvedValue(null);
   (fetchAeresliste as jest.Mock).mockResolvedValue({ ok: false, reason: 'offline' });
@@ -224,7 +210,7 @@ beforeEach(() => {
   mockState.list = LIST;
   mockState.cached = undefined;
   mockState.bundles = { new: HERO_BUNDLE };
-  mockState.leagues = { ok: true, joinable: [], leagues: [], surveyToOpen: null };
+  mockState.leagues = { ok: true, joinable: [], leagues: [] };
   mockState.cups = { ok: true, cups: [] };
   mockState.termin = { ok: true, view: { entries: [], pendingRequests: [] } };
   mockState.unread = 0;
@@ -517,28 +503,6 @@ it('forrige runde i slagspill henter ingenting ekstra og viser brutto', async ()
 });
 
 describe('kortet om varsler (#2758)', () => {
-  it('slag som ikke kom med: én linje per runde, øverst, og den åpner runden', async () => {
-    mockLost.conflicts = [5, 6].map((holeNumber) => ({
-      id: `last:kari:${holeNumber}`, gameId: 'last', userId: 'kari', holeNumber, localStrokes: 6, serverStrokes: 4,
-      resolvedAt: '2026-12-26T10:00:00.000Z', forOwnScore: false, locked: 'closed',
-    }));
-    mockLost.queue = [{
-      id: 'new:ola:3', scoreId: 'new:ola:3', attemptCount: 1, createdAt: '2026-12-26T10:00:00.000Z', abandonedAt: null,
-      lastError: 'new row violates row-level security policy for table "scores"',
-    }];
-    const { navigate, view } = renderHome();
-    await view;
-    const lines = await screen.findAllByTestId('home-lost-strokes');
-    expect(lines.map((line) => line.props.accessibilityLabel)).toEqual([
-      'Høstpokalen: 2 slag kom ikke med. Se hvilke.',
-      'Torsdagsrunden: 1 slag er ikke sendt. Se hvilke.',
-    ]);
-    const order = testIdsInOrder();
-    expect(order.indexOf('home-lost-strokes')).toBeLessThan(order.indexOf('push-prompt-stub'));
-    await fireEvent.press(lines[0]);
-    expect(navigate).toHaveBeenCalledWith('GameHome', { gameId: 'last' });
-  });
-
   it('sier fra til kortet når en runde pågår', async () => {
     const { view } = renderHome();
     await view;
@@ -976,7 +940,7 @@ describe('«Ligaene dine» (#2638, tegning 1)', () => {
 
   it('uten liga står tomtilstanden som før', async () => {
     mockState.list = { ...LIST, cards: [], lastRound: null };
-    mockState.leagues = { ok: true, joinable: [], leagues: [], surveyToOpen: null };
+    mockState.leagues = { ok: true, joinable: [], leagues: [] };
     const { view } = renderHome();
     await view;
 
@@ -1160,70 +1124,4 @@ it('#3042 K7-5: «Flere runder i gang» viser når runden ble startet', async ()
   const { view } = renderHome();
   await view;
   expect(await screen.findByTestId('game-card-old')).toHaveTextContent(/01\.09\. kl\. 21:15/);
-});
-
-// #3044: spørreskjemaet om en ferdig liga åpner seg selv én gang.
-describe('spørreskjemaet som åpner seg selv', () => {
-  const claim = claimSurveyOpening as jest.Mock;
-  const SURVEY = ['LeagueSurvey', { leagueId: 'l1', selfOpened: true }];
-
-  beforeEach(() => {
-    claim.mockReset().mockResolvedValue(true);
-    mockState.leagues = { ok: true, joinable: [], leagues: [], surveyToOpen: 'l1' };
-  });
-
-  it('åpner når serveren sier ja', async () => {
-    const { navigate, view } = renderHome();
-    await view;
-    await waitFor(() => expect(navigate).toHaveBeenCalledWith(...SURVEY));
-    expect(claim).toHaveBeenCalledWith('l1');
-  });
-
-  it('blir på Hjem når serveren sier nei', async () => {
-    claim.mockResolvedValue(false);
-    const { navigate, view } = renderHome();
-    await view;
-    await waitFor(() => expect(claim).toHaveBeenCalled());
-    expect(navigate).not.toHaveBeenCalled();
-  });
-
-  it('spør ikke når det ikke er noe skjema, eller når Hjem ikke står fremst', async () => {
-    const hidden = renderHome();
-    hidden.isFocused.mockReturnValue(false);
-    await hidden.view;
-    await screen.findByTestId('home-date');
-    await screen.unmount();
-    mockState.leagues = { ok: true, joinable: [], leagues: [], surveyToOpen: null };
-    await renderHome().view;
-    await screen.findByTestId('home-date');
-    expect(claim).not.toHaveBeenCalled();
-  });
-
-  it('venter mens kvitteringen for en slettet cup står der', async () => {
-    const { navigate, props, view } = renderHome({ deletedCup: 'Klubbmesterskapet' });
-    const { rerender } = await view;
-    await screen.findByTestId('home-date');
-    expect(claim).not.toHaveBeenCalled();
-    // Neste besøk: kvitteringen er borte.
-    await rerender(<Home {...props()} />);
-    await act(async () => fireForeground());
-    await waitFor(() => expect(navigate).toHaveBeenCalledWith(...SURVEY));
-  });
-
-  // Serveren sier ja bare én gang, så et ja som ikke kan brukes nå, må ikke gå tapt.
-  it('åpner ikke over en skjerm du har gått videre til, men når du er tilbake på Hjem', async () => {
-    let answer: (open: boolean) => void = () => {};
-    claim.mockReturnValueOnce(new Promise((resolve) => (answer = resolve))).mockResolvedValue(false);
-    const { navigate, isFocused, listeners, view } = renderHome();
-    await view;
-    await waitFor(() => expect(claim).toHaveBeenCalled());
-    isFocused.mockReturnValue(false);
-    await act(async () => answer(true));
-    expect(navigate).not.toHaveBeenCalled();
-
-    isFocused.mockReturnValue(true);
-    await act(async () => listeners.focus?.());
-    await act(async () => listeners.focus?.());
-    expect(navigate.mock.calls).toEqual([SURVEY]);
-  });
 });

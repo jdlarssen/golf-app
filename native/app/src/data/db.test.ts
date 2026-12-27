@@ -7,10 +7,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- modulene hentes per test, etter jest.resetModules() (se harness.ts) */
 import { useFreshModules } from '../test/harness';
 
-jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest'),
-);
-
 type Db = typeof import('./db');
 type SqliteMock = typeof import('../test/sqliteMock');
 
@@ -52,7 +48,7 @@ describe('lokalt skjema', () => {
 
     expect(
       await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;'),
-    ).toEqual({ user_version: 9 });
+    ).toEqual({ user_version: 8 });
     expect(await tableNames(db)).not.toContain('device_settings');
     expect(await tableNames(db)).toEqual(expect.arrayContaining(['tee_shots', 'tee_shot_queue', 'tee_starters']));
 
@@ -95,7 +91,7 @@ describe('lokalt skjema', () => {
 
     expect(
       await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;'),
-    ).toEqual({ user_version: 9 });
+    ).toEqual({ user_version: 8 });
 
     // Slaget står, uendret.
     expect(await listScoresForGame(db, GAME)).toEqual([
@@ -144,7 +140,7 @@ describe('lokalt skjema', () => {
 
     expect(
       await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;'),
-    ).toEqual({ user_version: 9 });
+    ).toEqual({ user_version: 8 });
     expect(await getCacheEntry(db, 'home')).toMatchObject({ payload: '{"cards":[]}' });
     expect(await tableNames(db)).not.toContain('device_settings');
     expect(takeLegacyDeviceSetting('theme')).toBeUndefined();
@@ -182,7 +178,7 @@ describe('lokalt skjema', () => {
 
     expect(
       await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;'),
-    ).toEqual({ user_version: 9 });
+    ).toEqual({ user_version: 8 });
     expect(await tableNames(db)).not.toContain('device_settings');
     expect(await countRows(db, ['scores', 'sync_queue', 'cache_entries'])).toEqual({
       scores: 1,
@@ -230,7 +226,7 @@ describe('lokalt skjema', () => {
 
     expect(
       await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;'),
-    ).toEqual({ user_version: 9 });
+    ).toEqual({ user_version: 8 });
     expect(await countRows(db, ['scores', 'sync_queue', 'conflicts', 'cache_entries', 'tee_shots', 'tee_shot_queue'])).toEqual({
       scores: 1,
       sync_queue: 1,
@@ -291,7 +287,7 @@ describe('lokalt skjema', () => {
 
     expect(
       await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;'),
-    ).toEqual({ user_version: 9 });
+    ).toEqual({ user_version: 8 });
     expect(
       await countRows(db, ['scores', 'sync_queue', 'conflicts', 'cache_entries', 'tee_shots', 'tee_shot_queue', 'tee_starters']),
     ).toEqual({
@@ -330,97 +326,6 @@ describe('lokalt skjema', () => {
     expect(await listConflictsForGame(db, 'en-annen-runde')).toMatchObject([{ holeNumber: 5 }]);
   });
 
-  // #3174: appen kan stoppe midt i et løft. Et steg og versjonstallet står eller
-  // faller sammen, ellers feiler `ADD COLUMN` ved hver senere start og slagene i
-  // køen kommer aldri ut.
-  const STEPS = (db: Db) => [
-    db.MIGRATION_V1, db.MIGRATION_V2, db.MIGRATION_V3, db.MIGRATION_V4, db.MIGRATION_V5, db.MIGRATION_V6, db.MIGRATION_V7,
-    db.MIGRATION_V8,
-  ];
-  const hasColumn = async (db: Awaited<ReturnType<Db['getDb']>>, table: string, column: string) =>
-    (await db.getAllAsync<{ name: string }>(`SELECT name FROM pragma_table_info('${table}');`)).some(({ name }) => name === column);
-
-  it.each<[string, number, string, number, string, string]>([
-    ['steg 9, etter at varslene er rettet', 8, 'PRAGMA user_version = 9;', 8, 'scores', 'typed_here'],
-    ['steg 8, etter kolonnen', 7, 'PRAGMA user_version = 8;', 7, 'conflicts', 'team_delivered'],
-    ['steg 7 på en ny installasjon, mellom de to kolonnene', 0, 'ALTER TABLE tee_shot_queue', 6, 'sync_queue', 'dismissed_at'],
-  ])('et løft som stopper i %s: ingenting av steget står, og neste åpning går bra', async (_hvor, from, before, stands, table, column) => {
-    const db = require('./db') as Db;
-    const { openDatabaseAsync } = require('../test/sqliteMock') as SqliteMock;
-    const existing = await openDatabaseAsync(db.DATABASE_NAME);
-    for (const step of STEPS(db).slice(0, from)) await existing.execAsync(step);
-    await existing.execAsync(`PRAGMA user_version = ${from};`);
-
-    // Motoren er ekte: en setning som feiler, stopper kjøringen akkurat der.
-    const execAsync = existing.execAsync.bind(existing);
-    const stop = jest.spyOn(existing, 'execAsync').mockImplementation((source) => execAsync(source.replace(before, `SELECT * FROM stoppet; ${before}`)));
-    await expect(db.getDb()).rejects.toThrow('no such table: stoppet');
-    stop.mockRestore();
-    expect(await existing.getFirstAsync('PRAGMA user_version;')).toEqual({ user_version: stands });
-    expect(await hasColumn(existing as never, table, column)).toBe(false);
-
-    const opened = await db.getDb();
-    expect(await opened.getFirstAsync('PRAGMA user_version;')).toEqual({ user_version: 9 });
-    expect(await hasColumn(opened, table, column)).toBe(true);
-  });
-
-  it('en v7-telefon med usendte slag beholder hver rad', async () => {
-    const db = require('./db') as Db;
-    const { openDatabaseAsync } = require('../test/sqliteMock') as SqliteMock;
-    const existing = await openDatabaseAsync(db.DATABASE_NAME);
-    for (const step of STEPS(db).slice(0, 7)) await existing.execAsync(step);
-    await existing.execAsync(`PRAGMA user_version = 7;
-      INSERT INTO scores (id, game_id, user_id, hole_number, strokes, putts, entered_by, client_updated_at, server_updated_at)
-        VALUES ('${GAME}:${ME}:5', '${GAME}', '${ME}', 5, 3, 1, '${ME}', '2026-12-25T09:00:00.000Z', NULL),
-               ('${GAME}:${ME}:6', '${GAME}', '${ME}', 6, 4, NULL, '${ME}', '2026-12-25T09:10:00.000Z', NULL);
-      INSERT INTO sync_queue (id, score_id, attempt_count, last_error, created_at, abandoned_at, dismissed_at)
-        VALUES ('${GAME}:${ME}:5', '${GAME}:${ME}:5', 2, 'nett', '2026-12-25T09:00:01.000Z', NULL, NULL),
-               ('${GAME}:${ME}:6', '${GAME}:${ME}:6', 0, NULL, '2026-12-25T09:10:01.000Z', NULL, '2026-12-25T09:11:00.000Z');
-      INSERT INTO tee_shots (id, game_id, team_number, hole_number, tee_shot_by, entered_by, client_updated_at, server_updated_at)
-        VALUES ('${GAME}:1:5', '${GAME}', 1, 5, '${ME}', '${ME}', '2026-12-25T09:00:02.000Z', NULL);
-      INSERT INTO tee_shot_queue (id, tee_shot_id, attempt_count, last_error, created_at, abandoned_at, dismissed_at)
-        VALUES ('${GAME}:1:5', '${GAME}:1:5', 1, NULL, '2026-12-25T09:00:02.000Z', NULL, NULL);
-      INSERT INTO tee_starters (game_id, team_number, tee_starter_id) VALUES ('${GAME}', 1, '${ME}');`);
-    const tables = ['scores', 'sync_queue', 'tee_shots', 'tee_shot_queue', 'tee_starters'];
-    const rows = () => Promise.all(tables.map((table) => existing.getAllAsync(`SELECT * FROM "${table}" ORDER BY 1;`)));
-    const before = await rows();
-    expect(before.map(({ length }) => length)).toEqual([2, 2, 1, 1, 1]);
-
-    const opened = await db.getDb();
-    expect(await opened.getFirstAsync('PRAGMA user_version;')).toEqual({ user_version: 9 });
-    // Steg 9 gir slagene en ny kolonne. Ellers er hver rad som før.
-    before[0] = before[0]!.map((row) => ({ ...(row as object), typed_here: null }));
-    expect(await rows()).toEqual(before);
-  });
-
-  // Bygg 18 lot varselet stå når tallet på hullet endret seg. v9 retter det én gang.
-  it('løfter en v7-base til v9: et ulest varsel har tallet som står på hullet nå', async () => {
-    const { DATABASE_NAME, MIGRATION_V1, MIGRATION_V2, MIGRATION_V5, MIGRATION_V6, MIGRATION_V7 } = require('./db') as Db;
-    const { openDatabaseAsync } = require('../test/sqliteMock') as SqliteMock;
-    const existing = await openDatabaseAsync(DATABASE_NAME);
-    for (const step of [MIGRATION_V1, MIGRATION_V2, MIGRATION_V5, MIGRATION_V6, MIGRATION_V7]) await existing.execAsync(step);
-    await existing.execAsync('PRAGMA user_version = 7;');
-    const at = '2026-12-25T09:00:00.000Z';
-    // Alle varslene sier «du førte 6. Nå står det 4.» Hull 5 har 6 nå, hull 6 har 5, og hull 7 og 8 venter i køen.
-    for (const [hole, strokes] of [[5, 6], [6, 5], [7, 6], [8, 5]]) {
-      const id = `${GAME}:${ME}:${hole}`;
-      await existing.runAsync(
-        `INSERT INTO conflicts (id, game_id, user_id, hole_number, local_strokes, server_strokes, resolved_at, for_own_score)
-         VALUES ('${id}', '${GAME}', '${ME}', ${hole}, 6, 4, '${at}', 1);`);
-      await existing.runAsync(
-        `INSERT INTO scores (id, game_id, user_id, hole_number, strokes, entered_by, client_updated_at)
-         VALUES ('${id}', '${GAME}', '${ME}', ${hole}, ${strokes}, '${ME}', '${at}');`);
-      if (hole! > 6) await existing.runAsync(`INSERT INTO sync_queue (id, score_id, created_at) VALUES ('${id}', '${id}', '${at}');`);
-    }
-
-    const { getDb, getScore, listConflicts, listQueue } = require('./db') as Db;
-    const db = await getDb();
-    const notices = (await listConflicts(db)).map((c) => [c.holeNumber, c.localStrokes, c.serverStrokes]);
-    expect(notices.sort()).toEqual([[6, 6, 5], [7, 6, 4], [8, 6, 4]]);
-    expect((await getScore(db, `${GAME}:${ME}:5`))!.typedHere).toBeUndefined();
-    expect(await listQueue(db)).toHaveLength(2);
-  });
-
   // Revisjonen 20.11 (p18): «Fjern varselet» merker et usendt slag i stedet for
   // å slette det. v7 legger til kolonnen og beholder hver rad i begge køene.
   it('løfter en v6-base til v7 og kan merke et avvist varsel i begge køene', async () => {
@@ -447,16 +352,18 @@ describe('lokalt skjema', () => {
       listQueue,
       listTeeShotQueue,
       markQueueAbandoned,
+      markQueueDismissed,
       markTeeShotQueueAbandoned,
+      markTeeShotQueueDismissed,
       putQueueItem,
     } = require('./db') as Db;
     const db = await getDb();
 
-    expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;')).toEqual({ user_version: 9 });
+    expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;')).toEqual({ user_version: 8 });
     expect(await listQueue(db)).toEqual([expect.objectContaining({ id: `${GAME}:${ME}:5`, dismissedAt: null })]);
 
-    // Merket en eldre versjon av appen satte da spilleren fjernet varselet.
-    await db.execAsync("UPDATE sync_queue SET dismissed_at = '2026-11-20T10:00:00.000Z'; UPDATE tee_shot_queue SET dismissed_at = '2026-11-20T10:00:00.000Z';");
+    await markQueueDismissed(db, `${GAME}:${ME}:5`, '2026-11-20T10:00:00.000Z');
+    await markTeeShotQueueDismissed(db, `${GAME}:1:7`, '2026-11-20T10:00:00.000Z');
     expect((await listQueue(db))[0]).toMatchObject({
       abandonedAt: '2026-11-20T09:01:00.000Z',
       dismissedAt: '2026-11-20T10:00:00.000Z',
@@ -486,6 +393,11 @@ describe('lokalt skjema', () => {
       createdAt: '2026-11-20T10:01:00.000Z',
     });
     expect((await listQueue(db))[0]).toMatchObject({ abandonedAt: null, dismissedAt: null });
+
+    // Merket lander bare på et element som FORTSATT står i karantene: et hull
+    // som er tastet på nytt, er aktivt igjen og skal ikke merkes.
+    await markQueueDismissed(db, `${GAME}:${ME}:5`, '2026-11-20T10:02:00.000Z');
+    expect((await listQueue(db))[0]).toMatchObject({ dismissedAt: null });
   });
 
   // #2751: første valg står også på telefonen, og raden gir ikke etter for et nytt trykk.
@@ -690,22 +602,6 @@ describe('wipeLocalData', () => {
     );
   });
 
-  // #3199: finalistene er spillernes id-er, og neste bruker skal få varselet selv.
-  it('glemmer finalistene, og lar telefonens innstillinger stå', async () => {
-    const storage = require('@react-native-async-storage/async-storage').default;
-    const { rememberFinals } = require('../lib/seenFinals') as typeof import('../lib/seenFinals');
-    const { getDb, wipeLocalData } = require('./db') as Db;
-    await getDb();
-    rememberFinals(GAME, 'a,b,c,d');
-    await storage.setItem('torny-sunlight', '1');
-
-    await wipeLocalData();
-    expect(await storage.getAllKeys()).toEqual(['torny-sunlight']);
-
-    jest.spyOn(storage, 'getAllKeys').mockRejectedValueOnce(new Error('full disk'));
-    await expect(wipeLocalData()).resolves.toBeUndefined();
-  });
-
   it('lar skjemaet stå, så neste innlogging skriver rett videre', async () => {
     const { getCacheEntry, getDb, putCacheEntry, wipeLocalData } =
       require('./db') as Db;
@@ -721,7 +617,7 @@ describe('wipeLocalData', () => {
     // Ingen ny migrasjonsrunde, ingen død forbindelse: samme `getDb()` svarer.
     expect(
       await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;'),
-    ).toEqual({ user_version: 9 });
+    ).toEqual({ user_version: 8 });
     expect(await getCacheEntry(db, 'home')).toBeUndefined();
 
     await putCacheEntry(db, {

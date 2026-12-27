@@ -235,7 +235,6 @@ describe('rullefeltet på skjermer med tekstfelt', () => {
       'screens/CupSideAwards.tsx',
       'screens/EditProfile.tsx',
       'screens/Friends.tsx',
-      'screens/LeagueSurvey.tsx',
       'screens/Login.tsx',
       'screens/RoundInvite.tsx',
     ]);

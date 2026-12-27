@@ -262,8 +262,7 @@ export type GameValidationErrorCode =
   | 'team_name_too_long'
   // #3199: a minicup sent with hidden standings. The players need to know who
   // plays the final when they stand on hole 10.
-  | 'mini_cup_hidden_standings'
-  | 'mini_cup_shotgun';
+  | 'mini_cup_hidden_standings';
 
 export type ParsedPayload = {
   name: string;
@@ -2470,10 +2469,6 @@ function validateMiniCup(
   if (String(formData.get('score_visibility') ?? '').trim() === 'reveal') {
     return { ok: false, errorCode: 'mini_cup_hidden_standings' };
   }
-  // The semifinals are holes 1–9, and they decide who meets on hole 10.
-  if (parseStartType(formData.get('start_type')) === 'shotgun') {
-    return { ok: false, errorCode: 'mini_cup_shotgun' };
-  }
 
   const playersResult = parseSoloPlayers(formData, FIXED_COUNT_SLOTS);
   if (!playersResult.ok) return playersResult;
@@ -2600,9 +2595,6 @@ function validatorMode(
  * the stored `registration_mode` never changes: a club tournament stays
  * `invite_only`.
  *
- * `opts.rosterLocked` (#3174): matches read this round, so the save can not
- * change its players, and they are not judged.
- *
  * Returns the parsed payload with `errorCode` set on the first failure;
  * callers should redirect with that code as a query param.
  */
@@ -2615,7 +2607,6 @@ export function buildGameInsertPayload(
     teeIntervalAllowed?: boolean;
     holeRule?: HoleRule;
     nineHoles?: boolean;
-    rosterLocked?: boolean;
   } = {},
 ): ParsedPayload {
   const base = parseBase(formData);
@@ -2701,9 +2692,11 @@ export function buildGameInsertPayload(
   // spillere på best-ball, balansert lag-fordeling osv.) hoppes over.
   // Duplikat-sjekk og bad-team/bad-flight håndheves fortsatt siden de
   // gjelder enhver innsendt rad.
-  const effectiveMode = opts.rosterLocked
-    ? 'draft'
-    : validatorMode(mode, { registrationMode, registrationType, clubScoped: opts.clubScoped === true });
+  const effectiveMode = validatorMode(mode, {
+    registrationMode,
+    registrationType,
+    clubScoped: opts.clubScoped === true,
+  });
   const modeResult = modeValidators[gameMode](formData, effectiveMode);
   if (!modeResult.ok) {
     return errorPayload(modeResult.errorCode);

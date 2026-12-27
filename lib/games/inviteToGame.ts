@@ -20,7 +20,7 @@ import { expireGameCache } from '@/lib/games/expireGameCache';
 import { isRosterLocked } from '@/lib/games/status';
 import { emailMatchPattern } from '@/lib/supabase/emailMatch';
 import { isPlausibleInviteEmail, normalizeInviteEmail } from '@/lib/games/inviteEmail';
-import { inBundle, readFailed, type BundleLinks } from '@/lib/games/roundBundle';
+import { inBundle, type BundleLinks } from '@/lib/games/roundBundle';
 import { getBlockedPairIds } from '@/lib/moderation/blockedPairs';
 import { getCoPlayerIds } from '@/lib/users/getCoPlayerIds';
 
@@ -179,8 +179,7 @@ export async function inviteEmailToGameCore(params: {
     return { ok: false, reason: 'game_locked' };
   }
   // #3174: a player on the card alone is in none of its matches.
-  const bundled = await inBundle(client, gameId, game).catch(readFailed);
-  if (bundled !== false) return { ok: false, reason: bundled ? 'cup_roster_locked' : 'db_players' };
+  if (await inBundle(client, gameId, game)) return { ok: false, reason: 'cup_roster_locked' };
 
   if (await isFull(client, game)) {
     return { ok: false, reason: 'game_full' };
@@ -282,8 +281,7 @@ export async function addExistingPlayerToGameCore(params: {
     return { ok: false, reason: 'game_locked' };
   }
   // #3174: a player on the card alone is in none of its matches.
-  const bundled = await inBundle(client, gameId, game).catch(readFailed);
-  if (bundled !== false) return { ok: false, reason: bundled ? 'cup_roster_locked' : 'db_players' };
+  if (await inBundle(client, gameId, game)) return { ok: false, reason: 'cup_roster_locked' };
 
   const allowed = await mayAddExistingUser({
     inviterUserId,

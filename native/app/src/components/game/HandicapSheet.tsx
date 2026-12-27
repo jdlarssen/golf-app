@@ -50,6 +50,9 @@ import { HcpRuler } from './HcpRuler';
 /** Så langt ned toppen av arket må dras før det lukkes. */
 const DRAG_CLOSE = 100;
 
+/** Det lagrede tallet er ikke et valg: da følger arket det som er lagret. */
+const chosenFrom = (next: number, stored: number) => (next === stored ? null : next);
+
 export function HandicapSheet({
   open,
   stored,
@@ -80,7 +83,7 @@ export function HandicapSheet({
   const min = rulerMin(stored);
   // Bare det spilleren har valgt selv. Ellers følger arket det lagrede tallet.
   const [chosen, setChosen] = useState<number | null>(null);
-  const choose = (next: number) => setChosen(next === stored ? null : next);
+  const choose = (next: number) => setChosen(chosenFrom(next, stored));
   const value = chosen ?? stored;
   // Tallet linjalen ble tegnet for. Har spilleren dratt den, står den når det lagrede tallet endres.
   const [ruledFor, setRuledFor] = useState(stored);
@@ -136,7 +139,7 @@ export function HandicapSheet({
   useEffect(() => {
     if (!typing) return undefined;
     const sub = Keyboard.addListener('keyboardDidHide', () => {
-      if (written !== null && typed !== null) setChosen(typed === stored ? null : typed);
+      if (written !== null && typed !== null) setChosen(chosenFrom(typed, stored));
       setTyping(false);
       setWritten(null);
     });

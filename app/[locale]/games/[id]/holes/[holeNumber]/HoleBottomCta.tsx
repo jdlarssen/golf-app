@@ -39,7 +39,6 @@ export function HoleBottomCta({
   isLastHole,
   nextHole,
   disabled,
-  withdrawn,
   broBridge,
   segmentSibling,
 }: {
@@ -52,10 +51,8 @@ export function HoleBottomCta({
   isLastHole: boolean;
   /** Hull-nummeret «Neste hull · N» peker på. */
   nextHole: number;
-  /** Spillet er ikke aktivt, eller mitt eget kort er allerede levert. */
+  /** Spillet er ikke aktivt, eller kortet er allerede levert. */
   disabled: boolean;
-  /** The viewer has withdrawn and keeps score for the others: no card of their own to wait for or deliver. */
-  withdrawn: boolean;
   broBridge: SegmentSiblingLink | null;
   segmentSibling: SegmentSiblingLink | null;
 }): JSX.Element {
@@ -90,15 +87,6 @@ export function HoleBottomCta({
     : `/games/${gameId}/submit`;
 
   function resolveBottomAction(): { label: string; href: string | undefined } {
-    if (withdrawn) {
-      if (!isLastHole) {
-        return { label: t('entry.nextHole', { next: nextHole }), href: `/games/${gameId}/holes/${nextHole}` };
-      }
-      return broBridge
-        ? { label: submitOrBridgeLabel, href: submitOrBridgeHref }
-        : { label: t('entry.backToGame'), href: `/games/${gameId}` };
-    }
-
     const label = roundComplete
       ? submitOrBridgeLabel
       : !myScoreEntered
@@ -125,7 +113,7 @@ export function HoleBottomCta({
       <BottomActionBar
         label={bottom.label}
         href={bottom.href}
-        disabled={(!withdrawn && !roundComplete && !myScoreEntered) || disabled}
+        disabled={(!roundComplete && !myScoreEntered) || disabled}
       />
 
       {/* #1441 (owner-QA finding B): seamless bridge to the OTHER half of a

@@ -5,7 +5,6 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { emailMatchPattern } from '@/lib/supabase/emailMatch';
 import { notifyInvitedToGame } from '@/lib/notifications/notifyInvitedToGame';
 import { distinctInviterIds } from '@/lib/friends/friendGraph';
-import { inBundle } from '@/lib/games/roundBundle';
 import { isRosterLocked } from '@/lib/games/status';
 import { withoutReceiptInvitations } from './invitationConsume';
 import { joinTeeGenders } from '@/lib/games/joinTeeGenders';
@@ -125,15 +124,12 @@ export async function afterLogin(
         gameScoped.map(async (inv) => {
           const { data: gameRow, error: gameError } = await admin
             .from('games')
-            .select('registration_type, short_id, status, tournament_id, is_round_card, source_game_id')
+            .select('registration_type, short_id, status')
             .eq('id', inv.game_id!)
             .maybeSingle<{
               registration_type: string;
               short_id: string;
               status: string;
-              tournament_id: string | null;
-              is_round_card: boolean;
-              source_game_id: string | null;
             }>();
           if (gameError) {
             console.error('[afterLogin] game lookup failed', {
@@ -143,16 +139,6 @@ export async function afterLogin(
             });
             return null;
           }
-          // #3174: the players of a cup round are set in the cup, so an
-          // invitation to it gives no roster spot. A failed read drops the
-          // invitation out here, as a failed game lookup does.
-          let inCupRound = false;
-          try {
-            inCupRound = gameRow != null && (await inBundle(admin, inv.game_id!, gameRow));
-          } catch (err) {
-            console.error('[afterLogin] cup round lookup failed', { gameId: inv.game_id, error: err });
-            return null;
-          }
           const isTeamScoped =
             gameRow?.registration_type === 'team' ||
             gameRow?.registration_type === 'both';
@@ -160,8 +146,7 @@ export async function afterLogin(
             inv,
             isTeamScoped,
             shortId: gameRow?.short_id ?? null,
-            isLocked: gameRow != null && (inCupRound || isRosterLocked(gameRow.status)),
-            inCupRound,
+            isLocked: gameRow != null && isRosterLocked(gameRow.status),
             // #2445: a draft is hidden from the invitee, so it is never the
             // landing. The roster spot and the consume are unchanged.
             isDraft: gameRow?.status === 'draft',
@@ -349,8 +334,8 @@ export async function afterLogin(
       //   /signup/[shortId]/team so the attach flow finds the still-pending
       //   invitation and shows "Bli med på lag".
       // - No joinable, no team-scoped, and at least one solo invitation to a
-      //   started or finished round, or to a cup round (#3174): →
-      //   /complete-profile with a notice that says which.
+      //   started or finished round: → /complete-profile with a notice that
+      //   the round had already started.
       // - Anything else (mixed or multiple): fall back to `next` (ambiguous).
       // - #2445: a draft is never joinable or team-scoped here. The invitee
       //   keeps the roster spot, but the draft 404s for them, so they fall
@@ -382,7 +367,7 @@ export async function afterLogin(
         teamScopedInvites.length === 0 &&
         lockedOut.length > 0
       ) {
-        landing = `/complete-profile?invite_notice=${lockedOut.some((r) => r.inCupRound) ? 'cup_round' : 'game_started'}`;
+        landing = '/complete-profile?invite_notice=game_started';
       }
     }
   } catch (err) {

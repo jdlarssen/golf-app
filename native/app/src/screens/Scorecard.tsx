@@ -72,7 +72,6 @@ import { deliveryCoversWholeTeam, queueGateCards } from '../../../../lib/games/t
 import { halfForRange } from '../../../../lib/scoring/holeSegment';
 import { showsNetTotal } from '../../../../lib/scorecard/netTotal';
 import { resolveScorecardStamp } from '../../../../lib/scorecard/scorecardStamp';
-import { firstHoleToFix, type MissingChoices } from '../../../../lib/games/missingChoices';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 import type { ConflictRecord, QueueItemBase } from '../../../../lib/sync/db';
 import { groupConflicts } from '../../../../lib/sync/conflictGroups';
@@ -100,15 +99,11 @@ import {
   ScorecardStatusList,
 } from '../components/scorecard/ScorecardStamp';
 import { ScorecardTotals } from '../components/scorecard/ScorecardTotals';
-import { FinalsChangedNotice } from '../components/FinalsChangedNotice';
 import { SyncBanner } from '../components/sync/SyncBanner';
-import { bundleSyncPeople } from '../lib/syncPeople';
 import { getDb, listConflictsForGame, listQueue, listTeeShotQueue } from '../data/db';
 import { onStrokeReplaced } from '../data/strokeReplaced';
-import { emptyHoleCanLeaveMatchOpen } from '../../../../lib/games/emptyHoleInMatch';
-import { teamDeliveredText } from '../lib/syncBannerCopy';
+import { conflictText } from '../lib/syncBannerCopy';
 import { refreshGameBundle } from '../data/gameBundle';
-import { readMissingChoices } from '../data/missingChoices';
 import { submitCard } from '../data/submitCard';
 import { fetchMarkerOptions } from '../data/marker';
 import { KEYBOARD_SCROLL_PROPS } from '../components/KeyboardInset';
@@ -118,7 +113,6 @@ import type { MarkerOptionsResponse } from '../../../../lib/league/appLeagueView
 import { drainQueue } from '../data/syncWorker';
 import { describeSubmitFailure } from '../lib/actionFeedback';
 import { backTo, openOrReturn } from '../lib/backTo';
-import { choiceSourceFor } from '../lib/choiceSource';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import {
   bridgeHole,
@@ -126,7 +120,7 @@ import {
   gameLastHole,
   isDerivedGame,
 } from '../lib/segmentRound';
-import { bridgeLabel, EMPTY_HOLE_IN_MATCH, WHOLE_ROUND_NOTICE } from '../lib/ticketCopy';
+import { bridgeLabel, WHOLE_ROUND_NOTICE } from '../lib/ticketCopy';
 import { isScoringSupported } from '../lib/formatGate';
 import { bundleHoleHeader } from '../lib/holeHeader';
 import {
@@ -156,7 +150,6 @@ import {
   teeShotTeam,
   teamTeeShotState,
 } from '../lib/teeShotTeams';
-import { CHOICES_CHECK_TEXT, goToHoleLabel, MISSING_CHOICES_TEXT, missingChoicesLine } from '../lib/missingChoicesCopy';
 import { queueGuardText, queueSyncingLabel, teeShotBoxText, teeShotCountText } from '../lib/teeShotsCopy';
 import { GAME_BUNDLE_TIMEOUT_MS, useGameBundle, useLocalScores, useTeamScores } from '../lib/useGameData';
 import { drainedSince } from '../lib/useQueueGate';
@@ -187,7 +180,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   // står til kortet er levert, så besøket merker ingenting.
   useMarkVisitRead('gameSubmit', gameId);
   const { bundle, loading, refresh, notFound } = useGameBundle(gameId);
-  const { scores: localScores, reload } = useLocalScores(gameId, QUEUE_POLL_MS);
+  const { scores: localScores, reload } = useLocalScores(gameId);
   // #2067: hullene en trukket kaptein førte, teller for laget. Foldes inn før
   // noe annet leser slagene.
   const scores = useTeamScores(localScores, bundle);
@@ -211,8 +204,6 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   const [busy, setBusy] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [noticeText, setNoticeText] = useState<string | null>(null);
-  // Valgene hentes før leveringen (`onSubmitPress`). Ingenting er sendt ennå.
-  const [checking, setChecking] = useState(false);
   // #2299: «Se over og lever scorekortet» ruller hit, til toppen av scorekortet.
   const scrollRef = useRef<ScrollView>(null);
   // A card on its way to the server: a second tap (or a second «Lever likevel»
@@ -299,13 +290,12 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
 
   // En feil lar `queued` stå: står den på `null`, er knappen fortsatt sperret,
   // og intervallet prøver igjen.
-  // Svarer hvor mange som sperrer, eller `null` når vi ikke vet.
-  const refreshQueue = useCallback(async (): Promise<number | null> => {
+  const refreshQueue = useCallback(async () => {
     try {
       const db = await getDb();
       const [items, teeShotItems] = await Promise.all([listQueue(db), listTeeShotQueue(db)]);
       const blocking = blockingGames.current;
-      if (!blocking) return null;
+      if (!blocking) return;
       const delivered = deliveredIds.current;
       const blocks = (item: QueueItemBase) =>
         delivered != null && drainedSince(focusedAt.current)
@@ -316,15 +306,12 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
       // spør leveringen ikke om hullene som ble tomme.
       // Feilet lesingen, står tallet, og neste runde prøver igjen.
       const settled = waitingStrokes.current == null || strokes < waitingStrokes.current;
-      if (settled && !(await reload())) return null;
+      if (settled && !(await reload())) return;
       const conflicts = await listConflictsForGame(db, gameId);
       waitingStrokes.current = strokes;
-      const teeShots = teeShotItems.filter(blocks).length;
-      setQueueCounts({ strokes, teeShots, refused: conflicts.filter((c) => c.gameId === gameId && c.teamDelivered) });
-      return strokes + teeShots;
+      setQueueCounts({ strokes, teeShots: teeShotItems.filter(blocks).length, refused: conflicts.filter((c) => c.gameId === gameId && c.teamDelivered) });
     } catch (err: unknown) {
       console.error('[Scorecard] listQueue', err);
-      return null;
     }
   }, [reload, gameId]);
 
@@ -725,40 +712,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   const onSubmitPress = () => {
     if (queueBlocked || busy || submitting.current || confirming.current) return;
     if (teeShotLock || markerBlocked) return;
-    if (choiceSourceFor(mode) === null) {
-      askOrSubmit(null);
-      return;
-    }
-    // Wolf og Bingo Bango Bongo: valgene ligger på serveren, og hentes nå.
-    // Knappen står opptatt så lenge, og svarer ikke nettet i tide, spør vi ikke.
-    void (async () => {
-      confirming.current = true;
-      setBusy(true);
-      setChecking(true);
-      setNoticeText(null);
-      const focus = focusedAt.current;
-      let choices: MissingChoices | null;
-      let waiting: number | null;
-      try {
-        choices = await readMissingChoices(bundle, localScores, userId);
-        waiting = await refreshQueue();
-      } finally {
-        confirming.current = false;
-        setBusy(false);
-        setChecking(false);
-      }
-      // Har spilleren gått videre, også om hen er tilbake, er trykket gammelt. Et
-      // slag rettet imens står i køen, og et levert kort ville avvist det.
-      if (!navigation.isFocused() || focusedAt.current !== focus || waiting !== 0) {
-        setNoticeText(CHOICES_CHECK_TEXT.stopped);
-        return;
-      }
-      askOrSubmit(choices);
-    })();
-  };
-
-  const askOrSubmit = (choices: MissingChoices | null) => {
-    if (missing === 0 && choices === null) {
+    if (missing === 0) {
       void doSubmit();
       return;
     }
@@ -772,55 +726,19 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     );
     const lostHoles = (groupConflicts(refused, gameId)[0]?.holes ?? [])
       .filter((hole) => rows.some((row) => row.holeNumber === hole && row.strokes == null));
-    const matchNote =
-      emptyHoleCanLeaveMatchOpen({ ...bundle.game, gameMode: mode }) ? `\n\n${EMPTY_HOLE_IN_MATCH}` : '';
-    const why = lostHoles.length > 0 ? `${teamDeliveredText(lostHoles)}\n\n` : '';
+    const why = lostHoles.length > 0 ? `${conflictText({ reason: 'team-delivered', holes: lostHoles })}\n\n` : '';
     // A second fast tap would open a second dialog.
     confirming.current = true;
     const closed = () => {
       confirming.current = false;
     };
-    const emptyHoles = `${missing} hull står uten slag. ${missing === 1 ? 'Det' : 'De'} blir stående som ikke spilt`;
-    if (choices !== null) {
-      const withoutStrokes = rows.filter((row) => row.strokes == null).map((row) => row.holeNumber);
-      const firstHole = firstHoleToFix(choices, userId, withoutStrokes);
-      Alert.alert(
-        'Lever scorekortet?',
-        [
-          ...(missing > 0
-            ? [`${emptyHoles}.`]
-            : []),
-          missingChoicesLine(choices, bundle.players),
-          MISSING_CHOICES_TEXT.undo,
-        ].join('\n\n'),
-        [
-          {
-            text: goToHoleLabel(firstHole),
-            onPress: () => {
-              closed();
-              openHole(firstHole);
-            },
-          },
-          {
-            text: MISSING_CHOICES_TEXT.deliverAnyway,
-            onPress: () => {
-              closed();
-              void doSubmit();
-            },
-          },
-          { text: 'Avbryt', style: 'cancel', onPress: closed },
-        ],
-        { cancelable: false, onDismiss: closed },
-      );
-      return;
-    }
     // Siste setning er webbens `game.submit.confirmBase` (#2220): bare
     // arrangøren kan åpne et levert kort igjen.
     Alert.alert(
       teamMode ? 'Lever lagets kort?' : 'Lever scorekortet?',
       teamMode
-        ? `${why}${emptyHoles} for hele laget. Dette kan bare angres av arrangøren.${matchNote}`
-        : `${why}${emptyHoles}. Dette kan bare angres av arrangøren.${matchNote}`,
+        ? `${why}${missing} hull står uten slag. De blir stående som ikke spilt for hele laget. Dette kan bare angres av arrangøren.`
+        : `${why}${missing} hull står uten slag. De blir stående som ikke spilt. Dette kan bare angres av arrangøren.`,
       [
         { text: 'Avbryt', style: 'cancel', onPress: closed },
         {
@@ -898,8 +816,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
         testID="scorecard-screen"
       >
         {/* Et avvist slag forsvinner fra kortet. Her står hvorfor (#3174). */}
-        <SyncBanner gameId={gameId} viewerId={userId} people={bundleSyncPeople(bundle)} />
-        <FinalsChangedNotice bundle={bundle} scores={scores} />
+        <SyncBanner gameId={gameId} />
         <UnsavedChoiceNotice
           gameId={gameId}
           siblingGameId={bundle.segmentSibling?.gameId}
@@ -985,7 +902,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
             >
               <Text style={ui.buttonText}>
                 {busy
-                  ? checking ? CHOICES_CHECK_TEXT.checking : 'Leverer …'
+                  ? 'Leverer …'
                   : syncing
                     ? syncingLabel
                     : submitLabel}
@@ -1047,8 +964,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
           </>
         )}
 
-        {/* Har en annen levert kortet imens, er «ikke levert» ikke sant lenger. */}
-        {noticeText && (canSubmit || noticeText !== CHOICES_CHECK_TEXT.stopped) ? (
+        {noticeText ? (
           <Text style={ui.muted} testID="submit-partial">
             {noticeText}
           </Text>

@@ -31,7 +31,6 @@ import {
   type PlayerRow,
   type TeeBoxRow,
 } from '../../../../lib/games/gameBundleRows';
-import { syncPeople, type SyncPerson } from '../../../../lib/sync/refusedStrokes';
 import { currentDeviceUserId, supabase } from '../supabase';
 import { deleteCacheEntry, getCacheEntry, getDb, putCacheEntry, withTxn } from './db';
 import { GameNotFoundError } from './gameNotFound';
@@ -146,8 +145,6 @@ export interface BundleGame {
   scoreVisibility: string;
   /** Satt når spillet hører til en cup/turnering. N5 eier etikettene. */
   tournamentId: string | null;
-  /** #3174: statusen til cupen. `null`/mangler: ingen cup, eller ukjent. */
-  cupStatus?: string | null;
   /** Satt når spillet er en flight i en ligarunde; ingen spiller er da arrangør. */
   leagueRoundId: string | null;
   /**
@@ -379,16 +376,6 @@ export interface BundleHole {
   strokeIndex: number;
 }
 
-/** #3174: runden en match leser. Det den delte trekk-regelen og avslutningen trenger. */
-export interface SourceRound {
-  status: string;
-  gameMode: string;
-  modeConfig: unknown;
-  isRoundCard: boolean;
-  scheduledTeeOffAt: string | null;
-  roster: { userId: string; teamNumber: number | null; withdrawnAt: string | null }[];
-}
-
 export interface GameBundle {
   game: BundleGame;
   players: BundlePlayer[];
@@ -411,16 +398,6 @@ export interface GameBundle {
    * `null` for alle andre spill, og når raden ikke kunne leses.
    */
   sourceGameName?: string | null;
-  /**
-   * #3174: runden matchen leser slagene fra. `null` for alle andre spill, og når
-   * raden ikke kunne leses. Mangler på en bundel lagret av en eldre app: «ukjent».
-   */
-  sourceRound?: SourceRound | null;
-  /**
-   * Spillerne på kortet slagene føres i, når spillet er en avledet kamp. Varslene om slag
-   * gjelder kortet, og det kan ha flere spillere enn kampen. `null` som for navnet.
-   */
-  sourcePeople?: SyncPerson[] | null;
   /**
    * #2749: når arrangøren huket av spilleren selv som betalt (`game_players.paid_at`
    * på egen rad), eller `null`. Hentes for seg, så `PLAYER_SELECT` (delt med
@@ -484,16 +461,15 @@ type AppGameRow = GameRow & {
   started_at?: string | null;
   timezone?: string | null;
   is_round_card?: boolean;
-  tournament?: { status: string } | null;
 };
-const APP_GAME_SELECT = `${GAME_SELECT}, started_at, timezone, is_round_card, tournament:tournaments(status)`;
+const APP_GAME_SELECT = `${GAME_SELECT}, started_at, timezone, is_round_card`;
 
 export function toBundle(
   game: AppGameRow,
   players: PlayerRow[],
   related: Pick<
     GameBundle,
-    'segmentSibling' | 'sourceGameName' | 'sourceRound' | 'sourcePeople' | 'myPaidAt' | 'cupSideAwards' | 'roundMatches'
+    'segmentSibling' | 'sourceGameName' | 'myPaidAt' | 'cupSideAwards' | 'roundMatches'
   >,
 ): GameBundle {
   return {
@@ -517,7 +493,6 @@ export function toBundle(
       createdBy: game.created_by,
       scoreVisibility: game.score_visibility,
       tournamentId: game.tournament_id,
-      cupStatus: game.tournament?.status ?? null,
       leagueRoundId: game.league_round_id,
       endedAt: game.ended_at,
       foursomesSide1TeeStarterUserId: game.foursomes_side1_tee_starter_user_id,
@@ -649,35 +624,15 @@ export async function fetchGameBundle(
 async function fetchRelated(
   game: GameRow,
   signal: AbortSignal | undefined,
-): Promise<Pick<GameBundle, 'segmentSibling' | 'sourceGameName' | 'sourceRound' | 'sourcePeople'>> {
+): Promise<Pick<GameBundle, 'segmentSibling' | 'sourceGameName'>> {
   const candidate = isSegmentSiblingCandidate({
     holeRange: holeRangeForGame(game),
     sourceGameId: game.source_game_id,
     tournamentId: game.tournament_id,
   });
-  const segmentSibling = candidate ? await fetchSegmentSibling(game.id) : null;
-  const round = game.source_game_id ? await fetchSourceRound(game.source_game_id, signal) : null;
   return {
-    segmentSibling,
-    sourceGameName: round?.name ?? null,
-    sourceRound: round && {
-      status: round.status,
-      gameMode: round.game_mode,
-      modeConfig: round.mode_config,
-      isRoundCard: round.is_round_card,
-      scheduledTeeOffAt: round.scheduled_tee_off_at,
-      roster: round.game_players.map((row) => ({
-        userId: row.user_id,
-        teamNumber: row.team_number,
-        withdrawnAt: row.withdrawn_at,
-      })),
-    },
-    sourcePeople:
-      round &&
-      syncPeople(
-        round.game_players.map(({ users, ...row }) => ({ ...row, name: users?.name, nickname: users?.nickname })),
-        round.status,
-      ),
+    segmentSibling: candidate ? await fetchSegmentSibling(game.id) : null,
+    sourceGameName: game.source_game_id ? await fetchGameName(game.source_game_id, signal) : null,
   };
 }
 
@@ -736,32 +691,11 @@ async function fetchCupSideAwards(
   return toCupSideAwards(data ?? []);
 }
 
-type SourcePlayerRow = Pick<PlayerRow, 'user_id' | 'submitted_at' | 'withdrawn_at'> & {
-  team_number: number | null;
-  users: { name: string | null; nickname: string | null } | null;
-};
-
-interface SourceRoundRow {
-  name: string;
-  status: string;
-  game_mode: string;
-  mode_config: unknown;
-  is_round_card: boolean;
-  scheduled_tee_off_at: string | null;
-  game_players: SourcePlayerRow[];
-}
-
-/** Runden en avledet kamp leser slagene fra, og spillerne på den. */
-async function fetchSourceRound(gameId: string, signal: AbortSignal | undefined): Promise<SourceRoundRow | null> {
-  let query = supabase
-    .from('games')
-    .select(
-      'name, status, game_mode, mode_config, is_round_card, scheduled_tee_off_at, game_players(user_id, team_number, submitted_at, withdrawn_at, users!game_players_user_id_fkey(name, nickname))',
-    )
-    .eq('id', gameId);
+async function fetchGameName(gameId: string, signal: AbortSignal | undefined): Promise<string | null> {
+  let query = supabase.from('games').select('name').eq('id', gameId);
   if (signal) query = query.abortSignal(signal);
-  const { data } = await query.maybeSingle<SourceRoundRow>();
-  return data;
+  const { data } = await query.maybeSingle<{ name: string }>();
+  return data?.name ?? null;
 }
 
 /**

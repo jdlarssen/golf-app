@@ -106,7 +106,6 @@ import { HoleHero } from '../components/hole/HoleHero';
 import { HoleSideContests } from '../components/hole/HoleSideContests';
 import { HoleStrip, type StripMeasure } from '../components/hole/HoleStrip';
 import { MatchStandings } from '../components/hole/MatchStandings';
-import { MiniCupLine } from '../components/hole/MiniCupLine';
 import { PatsomeSegmentBanner } from '../components/hole/PatsomeSegmentBanner';
 import {
   ScoreRail,
@@ -122,7 +121,6 @@ import { TeeStarterPicker } from '../components/hole/TeeStarterPicker';
 import { WolfChoiceCard } from '../components/hole/WolfChoiceCard';
 import { WolfOrderStrip } from '../components/hole/WolfOrderStrip';
 import { PokalHankerIcon } from '../components/icons/Icons';
-import { FinalsChangedNotice } from '../components/FinalsChangedNotice';
 import { SyncBanner } from '../components/sync/SyncBanner';
 import { UnsavedChoiceNotice } from '../components/UnsavedChoiceNotice';
 import type { LocalScore, LocalTeeShot } from '../data/db';
@@ -136,7 +134,6 @@ import { LOCAL_SAVE_FAILED, type LocalSaveAction } from '../lib/actionFeedback';
 import { landingTap } from '../lib/haptics';
 import { backTo, openOrReturn } from '../lib/backTo';
 import { bundleHoleHeader, holeTopLine } from '../lib/holeHeader';
-import { miniCupHoleFor } from '../lib/miniCupGame';
 import { filledByGroup, holeMatches, ownSideFirst, roundTeams, seatStrokes } from '../lib/roundMatches';
 import { seatStrokesText } from '../lib/roundMatchesCopy';
 import {
@@ -174,7 +171,6 @@ import {
   cardModeFor,
   filledHolesForOwner,
   findMyTeamCard,
-  lockedHolesFor,
   myTeamCaptainId,
   showsTeeStarterPicker,
   teamExtraForHole,
@@ -205,8 +201,6 @@ import { FONTS, interLine, SUNLIGHT_THEME, TAP, ThemeScope, useTheme } from '../
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { useDeviceOnline } from '../lib/useDeviceOnline';
 import { useRoundSyncState } from '../lib/useRoundSyncState';
-import { bundleSyncPeople } from '../lib/syncPeople';
-import type { SyncPerson } from '../../../../lib/sync/refusedStrokes';
 import { syncChipText } from '../lib/syncChipCopy';
 import { GameLoadFailed } from '../components/GameLoadFailed';
 import { HOLE_TEXT_CAP } from '../components/hole/holeTextCap';
@@ -270,8 +264,7 @@ function HoleScreen({ route, navigation }: ScreenProps<'Hole'>) {
   // #2348: lagringsbrikka leser køene her, over `HoleView` som monteres på nytt
   // per hull. Ellers startet hvert hull med tom kø og sa «Alt er lagret» til
   // første lesing svarte, også mens slag ventet.
-  const people = useMemo(() => bundleSyncPeople(bundle), [bundle]);
-  const sync = useRoundSyncState(gameId, localScores, { viewerId: userId, people });
+  const sync = useRoundSyncState(gameId, localScores);
   // Wolf/BBB henter valgene sine fra serveren. De elleve andre formatene
   // svarer `null` på kilde-spørsmålet og koster ikke et eneste nettkall — og
   // før bundelen har landet vet vi ikke formatet, så vi spør ikke da heller.
@@ -452,16 +445,13 @@ function HoleScreen({ route, navigation }: ScreenProps<'Hole'>) {
       }
       siblingFilled={siblingFilled}
       sync={sync}
-      people={people}
       goToHole={goToHole}
       stripMeasure={stripMeasure}
       onStripMeasure={rememberStrip}
       onSubmit={() =>
         scribe
           ? openOrReturn(navigation, 'CupGroupCard', { ...scribe, gameId })
-          : me.withdrawn_at != null
-            ? backTo(navigation, 'GameHome', { gameId })
-            : openOrReturn(navigation, 'Scorecard', { gameId })
+          : openOrReturn(navigation, 'Scorecard', { gameId })
       }
     />
   );
@@ -512,8 +502,6 @@ type HoleSeat = ScoreRailSeat & {
   roundStrokes: number | null;
   /** #3174: slagene på et rundekort, over matchene på hullet. Utelatt ellers. */
   matchStrokes?: { text: string; label: string } | null;
-  /** #3199: hvem setet møter i minicupen, og slagene det får der. Utelatt ellers. */
-  matchLine?: string | null;
   submitted: boolean;
   note: string | null;
   /** Raden slagene skrives til (`scoreOwnerForHole` i lagformatene). */
@@ -536,7 +524,6 @@ function HoleView({
   teeShots,
   siblingFilled,
   sync,
-  people,
   goToHole,
   stripMeasure,
   onStripMeasure,
@@ -565,8 +552,6 @@ function HoleView({
   siblingFilled: readonly number[];
   /** #2348: rundens køer (`useRoundSyncState`), lest i hullskjermen. */
   sync: ReturnType<typeof useRoundSyncState>;
-  /** Rundens spillere, for varselet om slag serveren sier nei til. */
-  people: readonly SyncPerson[];
   goToHole: (next: number) => void;
   /** #3042 K9-2: hullstripas siste målinger, og hvor nye meldes. */
   stripMeasure: StripMeasure | null;
@@ -629,18 +614,15 @@ function HoleView({
   );
   // Kollapser dette hullet til ett lagkort? Spørsmålet er per HULL (patsome
   // bytter halvveis, og et rundekort har egne strekk), og laget mitt må faktisk ha
-  // en aktiv kaptein. Arrangøren som fører, har ikke noe lag og ser begge. Den som
-  // er trukket, fører for de andre, også når hele laget hens er trukket.
+  // en aktiv kaptein. Arrangøren som fører, har ikke noe lag og ser begge.
   const myCaptainId = myTeamCaptainId(roster, userId);
-  const collapsed = (scribe || me.withdrawn_at != null || myCaptainId != null) && modeCollapsesToTeamCard(cardMode, holeNumber);
+  const collapsed = (scribe || myCaptainId != null) && modeCollapsesToTeamCard(cardMode, holeNumber);
   const roundTeamBall = collapsed && bundle.game.isRoundCard === true;
   // Delte hull er ikke det samme som felles levering: i Patsome deler laget hull
   // 7–18, men hver spiller leverer sitt eget kort (#2751).
   const teamDelivers = myCaptainId != null && deliveryCoversWholeTeam(mode);
   // Arrangøren leverer ikke for gruppa. Siste hull fører til gruppas scorekort.
-  // Den som er trukket, fører for de andre og har ikke noe kort å levere.
-  const withdrawn = !scribe && me.withdrawn_at != null;
-  const deliverLabel = withdrawn ? 'Tilbake til spillet' : scribe ? 'Til scorekortet' : teamDelivers ? 'Lever lagets kort' : 'Lever scorekort';
+  const deliverLabel = scribe ? 'Til scorekortet' : teamDelivers ? 'Lever lagets kort' : 'Lever scorekort';
   const nameOf = nameLookup(bundle.players);
   // #2580: lagene i flighten med utslagsvalg (scramble: ett per lagkort,
   // shamble: flightens lag), i samme rekkefølge som på nettet. Lagkortets
@@ -682,9 +664,6 @@ function HoleView({
   // lagets stempel som gjelder: leverer én makker, er kortet frosset for alle.
   const mySubmittedAt = collapsed && !scribe ? (myCard?.submittedAt ?? null) : me.submitted_at;
   const locked = bundle.game.status !== 'active' || mySubmittedAt != null;
-  // #3174: leverer hver spiller sitt eget kort, låser makkerens levering bare
-  // slagene. Veien til levering følger mitt eget kort.
-  const canDeliver = !locked || (bundle.game.status === 'active' && !deliveryCoversWholeTeam(mode) && me.submitted_at == null);
   // Badgen hentes fra motoren, og bare når vi faktisk skal tegne lagrader.
   // Wolf og BBB kollapser aldri (`modeCollapsesToTeamCard` dekker
   // scramble-familien, alternate shot og patsome fra hull 7), så dette
@@ -755,8 +734,6 @@ function HoleView({
   // #3097: i sollys-visningen og «hopp til» står kortnavnet alene; to Ola i
   // flighten skal ikke begge stå som «Ola».
   const flightShortNames = shortNamesByUserId(flight.map((entry) => entry.player));
-  // #3199: matchene i en minicup, regnet av de lokale slagene.
-  const cup = miniCupHoleFor(bundle, scores, userId, holeNumber);
   const seats: HoleSeat[] = collapsed
     ? teamCards.map((card) => {
         const row = byUserHole.get(`${card.captainId}#${holeNumber}`);
@@ -816,15 +793,9 @@ function HoleView({
           a11yName: entry.user_id === userId ? `${name} (deg)` : name,
           initial: nameInitials(entry.player.name),
           // `null` = configen peker på et annet format: da vises ingen badge.
-          // I en minicup gir matchen på hullet slagene (#3199).
-          extraStrokes: cup
-            ? cup.strokes(entry.user_id)
-            : inMatches === undefined
-              ? extraOn(hole.strokeIndex)
-              : null,
+          extraStrokes: inMatches === undefined ? extraOn(hole.strokeIndex) : null,
           scratchRound: inMatches === undefined && noStrokesOnRound((_n, si) => extraOn(si)),
           matchStrokes: inMatches === undefined ? undefined : seatStrokesText(inMatches),
-          matchLine: cup ? cup.seatLine(entry.user_id) : undefined,
           roundStrokes: roundSum((_n, si) => extraOn(si)),
           submitted: entry.submitted_at != null,
           note: null,
@@ -1083,9 +1054,7 @@ function HoleView({
     return () => clearTimeout(timer);
   }, [countdownOn, holeNumber, goToHole]);
 
-  // Et hull en lagkamerats levering har låst, er ferdig for meg (#3174).
-  const lockedForMe = lockedHolesFor(roster, userId, cardMode, ownHoles);
-  const allHolesFilled = ownHoles.every((n) => myFilled.includes(n) || lockedForMe.has(n));
+  const allHolesFilled = ownHoles.every((n) => myFilled.includes(n));
   // Telleren over radene: seter på skinna, spillere i kortformatene.
   const rowCount = usesRail ? seats.length : flight.length;
   const enteredCount = usesRail
@@ -1134,8 +1103,7 @@ function HoleView({
         ) : null}
         {/* #1980: slag som strandet i køen, synlig også i butikkbygget. */}
         <View style={styles.pad}>
-          <SyncBanner gameId={gameId} viewerId={userId} people={people} />
-          <FinalsChangedNotice bundle={bundle} scores={scores} textCap={HOLE_TEXT_CAP} />
+          <SyncBanner gameId={gameId} />
           <UnsavedChoiceNotice
             gameId={gameId}
             siblingGameId={bundle.segmentSibling?.gameId}
@@ -1173,7 +1141,6 @@ function HoleView({
           />
         </HoleSwipe>
         {matchesHere ? <MatchStandings holeNumber={holeNumber} matches={matchesHere} /> : null}
-        {cup?.line ? <MiniCupLine line={cup.line} /> : null}
         {/* #2228 (designlerretet): telefonen fikk ikke lagret et trykk. Rett
             under hull-hodet, over flighten. */}
         {saveFailed ? (
@@ -1214,8 +1181,6 @@ function HoleView({
               ? 'Spillet er ikke aktivt. Føringen er låst.'
               : scribe
                 ? 'Alle kortene i gruppa er levert. Føringen er låst.'
-              : canDeliver
-                ? 'Laget har levert, så slagene er låst. Du må fortsatt levere ditt eget kort.'
               : collapsed
                 ? `Lagkortet er levert. Føringen er låst. ${reopenHint(isGameOrganiser(bundle.game, userId))}`
                 : `Kortet ditt er levert. Føringen er låst. ${reopenHint(isGameOrganiser(bundle.game, userId))}`}
@@ -1278,9 +1243,7 @@ function HoleView({
                 extraStrokes={seat.extraStrokes}
                 scratchRound={seat.scratchRound}
                 roundStrokes={seat.roundStrokes}
-                matchStrokes={
-                  seat.matchStrokes === undefined ? seat.matchLine : (seat.matchStrokes?.text ?? null)
-                }
+                matchStrokes={seat.matchStrokes === undefined ? undefined : (seat.matchStrokes?.text ?? null)}
                 score={seat.score}
                 par={par}
                 active={!locked && seat.id === rail.activeSeatId}
@@ -1356,10 +1319,10 @@ function HoleView({
           />
         ) : null}
 
-        {/* #1954 Del B: et levert kort har ingenting mer å levere. Nettsiden sender et
+        {/* #1954 Del B: et låst hull har ingenting å levere. Nettsiden sender et
             ferdig spill og et levert kort til spillsiden; her står forklaringen
             over («Føringen er låst»), uten knappen. */}
-        {canDeliver && (holeNumber === lastOwnHole || (allHolesFilled && !withdrawn)) ? (
+        {!locked && (holeNumber === lastOwnHole || allHolesFilled) ? (
           bridge ? (
             <Tap
               style={ui.button}
@@ -1377,11 +1340,6 @@ function HoleView({
               </Text>
             </Tap>
           )
-        ) : locked && canDeliver ? (
-          // Skinna med «Neste hull» står ikke på et låst hull.
-          <Tap style={ui.button} onPress={() => goToHole(holeNumber + 1)} testID="hole-next">
-            <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.buttonText}>Neste hull</Text>
-          </Tap>
         ) : null}
         {boundary ? (
           <Tap
@@ -1461,9 +1419,6 @@ function HoleView({
       <SyncSheet
         open={syncSheetOpen}
         state={sync.state}
-        refused={sync.refused}
-        waiting={sync.waiting}
-        people={people}
         scoredHoles={sync.scoredHoles}
         // Spillets egne hull: køen og slagene leses for dette spillet, så den
         // andre halvdelen av en delt cupdag ville stått som «ikke tastet».

@@ -1,6 +1,5 @@
 import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
-import { DECIDED_COLUMNS, decidedBeforeStart, type DecidedRow } from './roundBundle';
 import { candidatesOnSameSplitDay } from './splitDayPairing';
 import {
   isSegmentSiblingCandidate,
@@ -44,7 +43,7 @@ type SiblingMembership = {
  * A HOST half fetched while resolving a sibling: enough to identify the opposite
  * half, day-scope it (#1449 finding 1), and carry its mode into the match.
  */
-type SegmentHostRow = DecidedRow & {
+type SegmentHostRow = {
   id: string;
   game_mode: GameMode;
   hole_from: number;
@@ -135,10 +134,9 @@ export async function findSegmentSibling(
   // resolve — the back9→front9 cascade and the self-heal after a rejected front9
   // card both target an active (not finished) sibling, so filtering on status
   // would risk dropping a legitimately-resolvable sibling for no correctness gain.
-  // #3174: a half a withdrawal decided is never played, so it is nobody's sibling.
   const { data: hostRows, error: hostsError } = await supabase
     .from('games')
-    .select(`id, hole_from, hole_to, created_at, ${DECIDED_COLUMNS}`)
+    .select('id, game_mode, hole_from, hole_to, scheduled_tee_off_at, created_at')
     .eq('tournament_id', game.tournamentId)
     .is('source_game_id', null)
     .in('hole_segment', ['front9', 'back9'])
@@ -150,7 +148,7 @@ export async function findSegmentSibling(
   if (!source) return null; // defensive: source row not found → no bridge
   const candidates = candidatesOnSameSplitDay(
     source,
-    hosts.filter((h) => halfForRange(holeRangeForGame(h)) === targetHalf && h.id !== game.gameId && !decidedBeforeStart(h)),
+    hosts.filter((h) => halfForRange(holeRangeForGame(h)) === targetHalf && h.id !== game.gameId),
   );
   if (candidates.length === 0) return null;
   // #1535: NO candidate-count bail here. A cup with N flights has N
@@ -217,16 +215,16 @@ export async function undeliveredBack9SiblingUserIds(
   const back9 = rangeForSegment('back9');
   const { data: back9Hosts, error: hostsError } = await admin
     .from('games')
-    .select(`id, created_at, ${DECIDED_COLUMNS}`)
+    .select('id, scheduled_tee_off_at, created_at')
     .eq('tournament_id', game.tournament_id)
     .eq('hole_from', back9.from)
     .eq('hole_to', back9.to)
     .is('source_game_id', null)
     .returns<
-      (DecidedRow & { id: string; created_at: string | null })[]
+      { id: string; scheduled_tee_off_at: string | null; created_at: string | null }[]
     >();
   if (hostsError) throw new Error(`undeliveredBack9SiblingUserIds hosts: ${hostsError.message}`);
-  const back9Ids = candidatesOnSameSplitDay(game, (back9Hosts ?? []).filter((g) => !decidedBeforeStart(g))).map((g) => g.id);
+  const back9Ids = candidatesOnSameSplitDay(game, back9Hosts ?? []).map((g) => g.id);
   if (back9Ids.length === 0) return undefined;
   const { data: undelivered, error: undeliveredError } = await admin
     .from('game_players')

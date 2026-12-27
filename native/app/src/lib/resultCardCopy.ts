@@ -17,6 +17,7 @@ export const RESULT_CARD_TEXT = {
   finalResult: 'Sluttresultat',
   gameFinished: 'Spillet er ferdig',
   winnerWon: '{name} vant <gold>{margin}</gold>',
+  winnerWonOnTie: '{name} vant',
   tied: 'Uavgjort',
   approved: 'Godkjent',
   headlineWon: '{names} vant med <gold>{result}</gold>',

@@ -78,7 +78,6 @@ export const WITHDRAW_SELF = {
   // fortsatt åpne sitt eget kort.
   confirmBody: 'Du teller ikke med i resultatene. Slagene blir liggende.',
   confirmCta: 'Trekk meg',
-  scoreMates: 'Før for de andre',
   undoLabel: 'Angre trekk',
   undoTitle: 'Angre frafallet?',
   undoBody: 'Du teller med i resultatene igjen.',
@@ -111,12 +110,9 @@ export const PLAYER_WITHDRAW = {
   failed: 'Klarte ikke å trekke deg fra spillet. Prøv igjen, eller si fra til arrangøren.',
   /** Webbens `game.withdraw.errors.game_locked`. */
   locked: 'Spillet er i gang eller ferdig. Du kan ikke trekke deg nå.',
-  /**
-   * Webbens `game.withdraw.captainHasTeamBody`: serverens nei for en kaptein med et lag som har takket ja.
-   * Den siste setningen er appens: nettet har en egen tekst når påmeldingen er stengt, appen har én for begge.
-   */
+  /** Webbens `game.withdraw.captainHasTeamBody`: serverens nei for en kaptein med et lag som har takket ja. */
   captainHasTeam:
-    'Du er kaptein, og noen på laget har takket ja. På lagsiden kan du gi kapteinsrollen til en av dem som har plass i runden, eller fjerne dem fra laget. Da kan du trekke deg. Er påmeldingen stengt, må arrangøren ta deg ut av runden.',
+    'Du er kaptein, og noen på laget har takket ja. Gi kapteinsbindet til en av dem på lagsiden først. Da kan du trekke deg.',
 } as const;
 
 /** #2712: et levert kort i en simulatorliga (`game.withdraw.errors.card_delivered`). */
@@ -244,8 +240,9 @@ export function describeSelfWithdrawFailure(
     // bilde av runden kan ha den fremme.
     case 'withdrawn_by_other':
       return 'Bare arrangøren kan angre dette trekket.';
+    // #2358: appen har ingen lagside ennå — den står på nettsiden.
     case 'captain_has_team':
-      return PLAYER_WITHDRAW.captainHasTeam;
+      return 'Du er kaptein, og noen på laget har takket ja. Gi kapteinsbindet til en lagkamerat først. Lagsiden finner du på nettsiden.';
     case 'network':
     case 'withdraw_failed':
       return action === 'undo'
@@ -362,7 +359,7 @@ export function describeRosterFailure(reason: RosterActionFailure): string {
     case 'game-finished':
       return 'Spillet er ferdig. Du kan ikke endre spillerne.';
     case 'cup-roster-locked':
-      return 'Runden hører til en cup. Spillere bytter du der du styrer cupen, før runden starter.';
+      return 'Dette er en cupkamp. Bytt spilleren på cupsiden i stedet.';
     case 'roster-full':
       return 'Formatet har ikke plass til flere spillere.';
     case 'not-active':
@@ -438,15 +435,11 @@ export function describeStartRefusal(refusal: StartRoundRefusal): string {
       return 'Noen på spillerlista har ikke fullført registreringen ennå. De må logge inn og fylle inn navn + HCP før spillet kan startes.';
     case 'incomplete_sides':
       return 'En eller begge sider mangler spillere. Alle spillere må ha en side og begge sider må være fulltallige før spillet kan startes.';
-    case 'waits_for_round':
-      return 'Matchen starter sammen med runden sin. Start runden, så starter matchen også.';
-    case 'player_outside_matches':
-      return 'Noen på runden er ikke med i noen av matchene. Fjern dem fra spillerlista før du starter runden.';
     case 'decided_by_withdrawal':
       return 'Kampen er allerede avgjort uten spill — noen trakk seg. Kan ikke startes.';
     // #2214: en avsluttet cup står fast, så kampen starter aldri.
     case 'cup_finished':
-      return 'Cupen er avsluttet. Spillet kan ikke startes eller gjenåpnes.';
+      return 'Cupen er avsluttet. Kampen kan ikke startes eller gjenåpnes.';
     case 'unassigned_teams':
       return 'Noen spillere står uten lag. Fordel dem på lag før du starter runden.';
     // #2569: et lag utenfor lagstørrelsene formatet tillater (4/4/2 à 4).

@@ -51,6 +51,23 @@ export async function runde(name, players, by) {
 export const slag = async (game, user, hole) =>
   must(await db.from('scores').select('strokes').eq('game_id', game).eq('user_id', user.id).eq('hole_number', hole).maybeSingle())?.strokes;
 
+/**
+ * Keeps one kind of call from the app waiting (treg-tjener.mjs). `after`: the website has done its work, and only the
+ * answer waits. The app gives up after 15 seconds, so let go before that.
+ */
+export async function hold(method, path, side = 'before') {
+  const ask = async (url, body) => (await fetch(`http://127.0.0.1:3002${url}`, body ? { method: 'POST', body: JSON.stringify(body) } : {})).json();
+  const { id } = await ask('/hold', { method, path, side });
+  return {
+    /** Waits until the app has made the call. */
+    caught: async (seconds = 20) => {
+      for (const until = Date.now() + seconds * 1000; Date.now() < until; await wait(100)) if ((await ask('/holds'))[id].caught > 0) return true;
+      throw new Error(`The app did not ask for ${method} ${path.split('/').at(-1)}`);
+    },
+    release: () => ask('/release', { id }),
+  };
+}
+
 /** One phone. `target` is a testID, or `{ text }` for a line that contains the text. `navn` goes first in its file names. */
 export function telefon(serial = 'emulator-5554', navn = '', { stopWhenGone = false } = {}) {
   let size = { w: 1080, h: 2400, bar: 126 };

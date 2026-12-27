@@ -3,7 +3,6 @@
 import { Link } from '@/i18n/navigation';
 import { useTranslations } from 'next-intl';
 import { QueueGatedSubmitButton } from '@/components/sync/QueueGatedSubmitButton';
-import type { resultPlace } from '@/lib/games/groupScorecard';
 import { buttonClasses } from '@/components/ui/Button';
 
 type SideTournamentConfig = {
@@ -28,8 +27,6 @@ type Props = {
   // size, 52 px at 16 px / 600. The default keeps the pill every other
   // surface draws.
   size?: 'default' | 'bar';
-  /** Where the result is read, for the question. */
-  result: ReturnType<typeof resultPlace>;
 };
 
 // Pill-shape + min-height match the primary <Button> styling so the Link
@@ -46,7 +43,6 @@ export function EndGameButton({
   disabled = false,
   sideTournament,
   size = 'default',
-  result,
 }: Props) {
   const t = useTranslations('admin.game.buttons');
   const needsWizard =
@@ -70,7 +66,7 @@ export function EndGameButton({
     <form
       action={endAction}
       onSubmit={(event) => {
-        const ok = window.confirm(t('endGameConfirm', { result }));
+        const ok = window.confirm(t('endGameConfirm'));
         if (!ok) {
           event.preventDefault();
         }

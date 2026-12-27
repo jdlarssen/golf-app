@@ -1,6 +1,5 @@
 import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
-import { finishedCupBlocksPlay } from '@/lib/cup/finishedCup';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { emailMatchPattern } from '@/lib/supabase/emailMatch';
 
@@ -59,8 +58,7 @@ export type DeleteAccountResult =
  *
  * Sperren treffer kun den som ARRANGERER noe uavsluttet: `created_by` på et
  * spill som er i gang eller planlagt (draft teller ikke — det er ikke satt i
- * gang), eller på en cup/liga som ikke er avsluttet. Unntaket er en planlagt
- * match i en avsluttet cup: den kan aldri startes (#3041). `created_by` er én
+ * gang), eller på en cup/liga som ikke er avsluttet. `created_by` er én
  * person og det finnes ingen med-arrangør-rolle, så arrangøren er alltid den
  * eneste som kan avslutte — en anonymisert arrangør ville etterlatt
  * turneringen uten styring (auto-start-cron ville f.eks. varslet en konto
@@ -117,9 +115,10 @@ export async function getDeleteBlockReason(
   const [games, cups, leagues, soleClubOwner] = await Promise.all([
     admin
       .from('games')
-      .select('id, status, source_game_id, tournament:tournaments(status)')
+      .select('id')
       .eq('created_by', userId)
-      .in('status', ['active', 'scheduled']),
+      .in('status', ['active', 'scheduled'])
+      .limit(1),
     admin
       .from('tournaments')
       .select('id')
@@ -153,31 +152,8 @@ export async function getDeleteBlockReason(
     return 'check_failed';
   }
 
-  // #3041: en planlagt match i en avsluttet cup kan aldri startes, så den er
-  // ikke noe arrangøren kan avslutte. Et spill i gang teller alltid. Ingen
-  // `limit` på spørringen: matchen kunne ellers skjult en runde som teller.
-  const openGames = (games.data ?? []).filter(
-    (game) => game.status === 'active' || !finishedCupBlocksPlay(game.tournament?.status),
-  );
-  // Slettes cupen, står en match som aldri startet, igjen uten cup. Er runden
-  // den leser, ferdig, kan bare en administrator fjerne matchen.
-  const sourceIds = [
-    ...new Set(openGames.flatMap((g) => (g.status === 'scheduled' && g.source_game_id ? [g.source_game_id] : []))),
-  ];
-  const finishedRounds = new Set<string>();
-  if (sourceIds.length > 0) {
-    const { data: rounds, error } = await admin.from('games').select('id, status').in('id', sourceIds);
-    if (error) {
-      console.error('[getDeleteBlockReason] rundene matchene leser, kunne ikke leses — blokkerer', { userId, error });
-      return 'check_failed';
-    }
-    for (const round of rounds) if (round.status === 'finished') finishedRounds.add(round.id);
-  }
-  const hasOpenGame = openGames.some(
-    (game) => game.status === 'active' || !finishedRounds.has(game.source_game_id ?? ''),
-  );
   const organisesSomethingOpen =
-    hasOpenGame ||
+    (games.data?.length ?? 0) > 0 ||
     (cups.data?.length ?? 0) > 0 ||
     (leagues.data?.length ?? 0) > 0;
   if (organisesSomethingOpen) return 'active_engagements';

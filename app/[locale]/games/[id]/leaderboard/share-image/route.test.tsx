@@ -207,7 +207,7 @@ describe('share-image route gate (#2312)', () => {
 
   // #3199: an all square final has a winner, but nobody wins «AS».
   describe('a minicup', () => {
-    /** The card's words: the text of every leaf, the headline's lines and the names on the rows. */
+    /** The headline's words: the text of every leaf in the rendered card. */
     const words = (node: unknown): string[] => {
       if (typeof node === 'string') return [node];
       if (Array.isArray(node)) return node.flatMap(words);
@@ -215,8 +215,7 @@ describe('share-image route gate (#2312)', () => {
       const { props } = node as { props?: Record<string, unknown> };
       if (!props) return [];
       const lines = props.lines as { text: string }[][] | undefined;
-      const row = props.row as { name: string } | undefined;
-      return [...(row ? [row.name] : []), ...(lines ?? []).map((line) => line.map((w) => w.text).join(' ')), ...words(props.children)];
+      return [...(lines ?? []).map((line) => line.map((w) => w.text).join(' ')), ...words(props.children)];
     };
     const headlineOf = async (finalHole10?: number) => {
       vi.mocked(getProxyVerifiedUserId).mockResolvedValue('user-a');
@@ -231,14 +230,14 @@ describe('share-image route gate (#2312)', () => {
       return words(rendered.element);
     };
 
-    it.each([
-      ['won on the course', 5],
-      ['decided by the tie rule', undefined],
-    ])('says who won the minicup, and lists all four, on a final %s', async (_how, finalHole10) => {
-      const text = await headlineOf(finalHole10);
-      expect(text).toEqual(expect.arrayContaining(['Anna vant', 'minicupen']));
-      expect(text).toEqual(expect.arrayContaining(['Anna L.', 'Cato M.', 'Dina V.', 'Bjørn A.']));
-      expect(text.join(' ')).not.toMatch(/\bAS\b|1up/);
+    it('a final won on the course says by how much', async () => {
+      expect(await headlineOf(5)).toContain('Anna vant 1up');
+    });
+
+    it('a final the tie rule decided says who won, and never «AS»', async () => {
+      const text = await headlineOf();
+      expect(text).toContain('Anna vant');
+      expect(text.join(' ')).not.toMatch(/\bAS\b/);
     });
   });
 

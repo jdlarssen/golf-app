@@ -12,7 +12,7 @@ vi.mock('./actions', () => ({
 
 const GAME_ID = '11111111-1111-1111-1111-111111111111';
 const RENDERED_AT = '2026-05-26T12:00:00Z';
-const REJECT = /^Avslå/;
+const REJECT = /^Avvis/;
 
 function makeRequest(overrides: Partial<RequestRow> = {}): RequestRow {
   return {
@@ -36,14 +36,13 @@ function makeRequest(overrides: Partial<RequestRow> = {}): RequestRow {
 
 type View = 'pending' | 'approved' | 'rejected' | 'withdrawn';
 
-function renderClient(requests: RequestRow[], view: View = 'pending', locked = false, canApprove = true) {
+function renderClient(requests: RequestRow[], view: View = 'pending', locked = false) {
   return render(
     <PåmeldingerClient
       gameId={GAME_ID}
       requests={requests}
       view={view}
       locked={locked}
-      canApprove={canApprove}
       capacity={null}
       activeRosterUserIds={[]}
       headingCount={requests.length}
@@ -57,13 +56,7 @@ beforeEach(() => {
 });
 
 describe('PåmeldingerClient — innkurven', () => {
-  it('en runde i en cup (#3174): bare «Avslå …»', () => {
-    renderClient([makeRequest()], 'pending', false, false);
-    expect(screen.queryByTestId('approve-request')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Avslå …' })).toBeInTheDocument();
-  });
-
-  it('viser kortet med Godkjenn og Avslå …, og Godkjenn peker på søkeren', () => {
+  it('viser kortet med Godkjenn og Avvis …, og Godkjenn peker på søkeren', () => {
     renderClient([makeRequest({ displayName: 'Anna Hansen' })]);
     const card = screen.getByRole('listitem');
     expect(within(card).getByText('Anna Hansen')).toBeInTheDocument();
@@ -96,10 +89,10 @@ describe('PåmeldingerClient — innkurven', () => {
     expect(approve).toHaveAccessibleDescription('Lag: Albatross Kaptein Per og Medspiller Kari');
   });
 
-  it('åpner avvis-dialogen når Avslå … trykkes', () => {
+  it('åpner avvis-dialogen når Avvis … trykkes', () => {
     renderClient([makeRequest({ displayName: 'Anna Hansen' })]);
     fireEvent.click(screen.getByRole('button', { name: REJECT }));
-    expect(screen.getByText(/Avslå påmeldingen fra Anna Hansen/)).toBeInTheDocument();
+    expect(screen.getByText(/Avvis påmelding fra Anna Hansen/)).toBeInTheDocument();
     expect(screen.getByLabelText(/Valgfri begrunnelse/i)).toBeInTheDocument();
   });
 
@@ -112,7 +105,7 @@ describe('PåmeldingerClient — innkurven', () => {
     });
     renderClient([captain, makeRequest({ teamRequestId: 'cap-1' })]);
     fireEvent.click(screen.getByRole('button', { name: REJECT }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('Hele laget «Albatross» blir avslått samtidig.');
+    expect(screen.getByRole('dialog')).toHaveTextContent('Hele laget «Albatross» blir avvist samtidig.');
   });
 
   it('avvis-dialogen tar fokus og lukkes med Escape (#1590)', () => {
@@ -139,7 +132,7 @@ describe('PåmeldingerClient — innkurven', () => {
 });
 
 describe('PåmeldingerClient — historikken', () => {
-  it('godkjente kort har verken Godkjenn eller Avslå …', () => {
+  it('godkjente kort har verken Godkjenn eller Avvis …', () => {
     renderClient(
       [makeRequest({ status: 'approved', displayName: 'Anna Hansen', decidedAt: '2026-05-26T11:00:00Z' })],
       'approved',
@@ -159,7 +152,7 @@ describe('PåmeldingerClient — historikken', () => {
 });
 
 describe('PåmeldingerClient — låst', () => {
-  it('skjuler Godkjenn og Avslå … når spillet er låst', () => {
+  it('skjuler Godkjenn og Avvis … når spillet er låst', () => {
     renderClient([makeRequest({ status: 'pending' })], 'pending', true);
     expect(screen.getByText('Anna Hansen')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Godkjenn' })).toBeNull();
@@ -195,28 +188,19 @@ describe('PåmeldingerClient — gjør til kaptein (#2358)', () => {
       teamRequestId: 'req-cap',
       isGuest: true,
     });
-    // #3192: said yes, but has no seat, so the server would refuse.
-    const waiting = makeRequest({
-      id: 'req-vent',
-      status: 'approved',
-      displayName: 'Vera',
-      teamName: 'Bjørka',
-      teamRequestId: 'req-cap',
-    });
     const view = (requests: RequestRow[]) => (
       <PåmeldingerClient
         gameId={GAME_ID}
         requests={requests}
         view="approved"
         locked={false}
-        canApprove
         capacity={null}
-        activeRosterUserIds={[captain.userId, mate.userId, guest.userId]}
+        activeRosterUserIds={[]}
         headingCount={2}
         renderedAt={RENDERED_AT}
       />
     );
-    const { rerender } = render(view([captain, mate, guest, waiting]));
+    const { rerender } = render(view([captain, mate, guest]));
 
     expect(screen.getAllByTestId('make-captain')).toHaveLength(1);
     fireEvent.click(screen.getByTestId('make-captain'));
@@ -229,7 +213,7 @@ describe('PåmeldingerClient — gjør til kaptein (#2358)', () => {
 
     // Serveren svarer med en ny rendering (omdirigering med ?status eller
     // ?error). Da skal knappen være klar igjen, ikke stå fast på «Lagrer …».
-    rerender(view([{ ...captain }, { ...mate }, { ...guest }, { ...waiting }]));
+    rerender(view([{ ...captain }, { ...mate }, { ...guest }]));
     expect(screen.queryByTestId('make-captain-confirm')).toBeNull();
     expect(screen.getAllByTestId('make-captain')).toHaveLength(1);
   });

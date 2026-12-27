@@ -79,7 +79,7 @@ describe('hvor menyen står', () => {
       .filter(([, shows]) => !shows)
       .map(([route]) => route)
       .sort();
-    expect(hidden).toEqual(['CreateCourse', 'CreateCup', 'CreateGame', 'CupGenerate', 'EndGame', 'GameReady', 'Hole', 'LeagueSurvey']);
+    expect(hidden).toEqual(['CreateCourse', 'CreateCup', 'CreateGame', 'CupGenerate', 'EndGame', 'GameReady', 'Hole']);
   });
 
   it('ligger en skjerm med sperre under, står ingen meny (veiviseren under «Rediger profil»)', () => {
@@ -120,7 +120,6 @@ describe('hvor menyen står', () => {
       'screens/CreateGame.tsx',
       'screens/CupGenerate.tsx',
       'screens/EndGame.tsx',
-      'screens/LeagueSurvey.tsx',
     ]);
     const routes = [
       ...new Set(users.map((file) => SCREEN_OF[file] ?? file.replace('screens/', '').replace('.tsx', ''))),

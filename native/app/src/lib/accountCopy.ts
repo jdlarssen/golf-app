@@ -32,8 +32,6 @@
 // tegn. `accountCopy.test.ts` leser den fila og sammenligner: rettes en setning
 // på web uten at appen følger etter, blir testen rød. Uten den porten ville en
 // spiller fått to ulike forklaringer på samme regel, avhengig av flate.
-// Unntaket er sperren for den som arrangerer noe (#3041): appen må si hva som
-// avsluttes her og hva som avsluttes på nettsiden, og nettsiden trenger det ikke.
 // Resten (nett, utløpt sesjon, manglende server-adresse) er app-egne koder uten
 // fasit, skrevet i husets stemme.
 
@@ -87,11 +85,11 @@ export function describeDeleteBlock(reason: DeleteBlockReason): string {
     // = profile.deleteAccount.adminBanner
     case 'admin_account':
       return 'Admin-kontoen kan ikke slettes herfra.';
-    // Appens egen tekst (#3041), ikke `profile.deleteAccount.blockedBanner`:
-    // i appen må den si hvor hver ting avsluttes. En runde som ikke har
-    // startet, har bare «Start runden nå» her og avlyses på nettsiden.
+    // = profile.deleteAccount.blockedBanner. Merk at banneret ramser opp
+    // veien ut per ting, mens feilmeldingen under bare sier «avslutt det» —
+    // to nøkler, to setninger.
     case 'active_engagements':
-      return 'Du arrangerer noe som ikke er avsluttet ennå. Avslutt runder og cuper i appen, og ligaer på nettsiden. En runde som ikke har startet, kan du avlyse på nettsiden, eller starte og avslutte i appen. Etterpå kan du slette kontoen.';
+      return 'Du arrangerer noe som ikke er avsluttet ennå. Runder avslutter du i appen eller på nettsiden, cup og liga på nettsiden. Etterpå kan du slette kontoen.';
     // = profile.deleteAccount.soleClubOwnerBanner (#1910)
     case 'sole_club_owner':
       return 'Du er eneste eier av en klubb som har andre medlemmer. Gjør et annet medlem til eier på klubbsiden. Etterpå kan du slette kontoen.';
@@ -101,10 +99,9 @@ export function describeDeleteBlock(reason: DeleteBlockReason): string {
 /**
  * Knappen til siden på nettsiden der du løser sperren (#2216), eller `null`.
  *
- * Banneret sier «gjør et annet medlem til eier på klubbsiden» og «avslutt
- * ligaer på nettsiden». Runder og cuper avslutter du i appen (`EndGame`, `CupFinish`),
- * men den har ingen klubbside og kan ikke avslutte en liga. En setning uten
- * knapp er en blindvei (#1891). `/klubber` er «Klubbene dine»;
+ * Banneret sier «gjør et annet medlem til eier på klubbsiden» og «cup og liga
+ * på nettsiden», men appen har ingen klubbside og ingen cup-administrasjon. En
+ * setning uten knapp er en blindvei (#1891). `/klubber` er «Klubbene dine»;
  * `/admin` er Klubbhuset, som for en vanlig spiller samler det du arrangerer.
  *
  * Tar hele `AccountDeleteFailure`, ikke bare sperre-grunnene: samme knapp står
@@ -183,9 +180,9 @@ export function describeDeleteFailure(reason: AccountDeleteFailure): string {
  */
 export const DISPLAY_NAME_FALLBACK = 'kontoen din';
 
-/** Spørsmålet når det ligger slag på telefonen som ikke er lagret i Tørny. Kalles aldri på 0. */
+/** Spørsmålet når det ligger slag på telefonen som ikke er sendt. Kalles aldri på 0. */
 export function unsentLostWarning(count: number): string {
-  return `${count} slag er ikke lagret i Tørny og blir borte hvis du sletter nå.`;
+  return `${count} slag er ikke sendt og blir borte hvis du sletter nå.`;
 }
 
 /** Tekstene slette-skjermen viser. Samlet her, ikke strødd i JSX-en. */
@@ -220,7 +217,7 @@ export const ACCOUNT_TEXT = {
   deleteButton: 'Slett kontoen min for alltid',
   deletePending: 'Sletter …',
   // App-egne: spørsmålet over (`unsentLostWarning`).
-  unsentTitle: 'Slag som ikke er lagret',
+  unsentTitle: 'Slag som ikke er sendt',
   unsentConfirm: 'Slett likevel',
   cancelButton: 'Avbryt',
 } as const;

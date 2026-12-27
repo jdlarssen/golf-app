@@ -97,7 +97,7 @@ export function InboxClient({
    * (owner's answer 13: the same texts). Read on the server, so the heavy
    * `admin` namespace stays off this route's client bundle (#2227).
    */
-  signupErrorText: Record<'game_locked' | 'no_team_slot' | 'cup_roster_locked', string>;
+  signupErrorText: Record<'game_locked' | 'no_team_slot', string>;
 }) {
   const t = useTranslations('inbox');
   const tFinished = useTranslations('finishedCard');
@@ -111,14 +111,6 @@ export function InboxClient({
   const [items, setItems] = useState<InboxRowData[]>(() =>
     initialNotifications.filter((n) => isKnownKind(n.kind)),
   );
-  // Next keeps the inbox alive while it is hidden, so a new list from the server
-  // replaces the one it opened with. The status line stands: the list can land
-  // together with the answer to «Godta».
-  const [serverList, setServerList] = useState(initialNotifications);
-  if (serverList !== initialNotifications) {
-    setServerList(initialNotifications);
-    setItems(initialNotifications.filter((n) => isKnownKind(n.kind)));
-  }
   const [filter, setFilter] = useState<InboxFilter>('all');
   const [status, setStatus] = useState<Status>(null);
 
@@ -229,8 +221,8 @@ export function InboxClient({
       }
       setItems(snapshot);
       const text =
-        result.reason === 'no_team_slot' || result.reason === 'cup_roster_locked'
-          ? signupErrorText[result.reason]
+        result.reason === 'no_team_slot'
+          ? signupErrorText.no_team_slot
           : result.reason === 'forbidden'
             ? t('status.forbidden')
             : t('actionFailed');

@@ -123,9 +123,6 @@ export default async function NewGamePage({
           cupContext={cupContext}
           initialIntent={initialIntent}
           defaultGroupId={first(sp.klubb)}
-          // The wizard reads the link only at mount, and Next keeps one page for every link here.
-          // Only what the address says: a lookup can fail on the way from one step to the next.
-          wizardKey={[tournamentIdParam, first(sp.game_mode), parseIntent(first(sp.intent)), first(sp.klubb)].join('|')}
           notice={notice}
         />
       </Suspense>
@@ -274,13 +271,11 @@ async function GameFormBody({
   cupContext,
   initialIntent,
   defaultGroupId,
-  wizardKey,
   notice,
 }: {
   cupContext: CupContext | null;
   initialIntent: Intent | undefined;
   defaultGroupId: string | undefined;
-  wizardKey: string;
   notice: ReactNode;
 }) {
   // #1385: oppsettet veiviseren mountes med er delt med gjenoppta-utkast-
@@ -301,7 +296,6 @@ async function GameFormBody({
 
   return (
     <GameWizard
-      key={wizardKey}
       courses={courses}
       players={players}
       mode={{

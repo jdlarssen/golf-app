@@ -65,7 +65,6 @@ import { renderNines } from './formats/nines';
 import { renderRoundRobin } from './formats/roundRobin';
 import { renderAceyDeucey } from './formats/aceyDeucey';
 import { renderShamble } from './formats/shamble';
-import { renderMiniCup } from './formats/miniCup';
 import { renderPatsome } from './formats/patsome';
 import { renderState3 } from './formats/state3';
 import { renderTeamLiveBoard } from './formats/teamLiveBoard';
@@ -106,7 +105,7 @@ const BOARD_BY_MODE: Record<GameMode, 'own' | 'best_ball' | 'none'> = {
   acey_deucey: 'own',
   shamble: 'own',
   patsome: 'own',
-  mini_cup: 'own',
+  mini_cup: 'none',
 };
 
 export type LeaderboardContentOpts = {
@@ -506,21 +505,6 @@ export async function renderLeaderboardContent({
       rawHolesRows: scopedHolesRows,
       rawScoresRows: scopedScoresRows,
       backHref,
-      prizeAwardsNode,
-    });
-  }
-
-  // Minicup (#3199)
-  if (game.game_mode === 'mini_cup') {
-    return renderMiniCup({
-      gameId,
-      game,
-      gwp,
-      rawHolesRows: scopedHolesRows,
-      rawScoresRows: scopedScoresRows,
-      backHref,
-      courseName,
-      viewerUserId,
       prizeAwardsNode,
     });
   }

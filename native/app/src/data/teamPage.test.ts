@@ -52,11 +52,6 @@ describe('fetchTeamPage', () => {
     const started = await teamPage().fetchTeamPage(SHORT_ID);
     expect(started.ok && started.view.game).toMatchObject({ signupsClosed: true, started: true });
 
-    // #3174: en runde i en cup sier at det er derfor den er stengt.
-    respondWith(200, { ...CAPTAIN, game: { ...GAME, signupsClosed: true, inCup: true } });
-    const inCup = await teamPage().fetchTeamPage(SHORT_ID);
-    expect(inCup.ok && inCup.view.game).toMatchObject({ inCup: true });
-
     const { started: _dropped, ...olderGame } = GAME;
     respondWith(200, { ...CAPTAIN, game: olderGame });
     const older = await teamPage().fetchTeamPage(SHORT_ID);
@@ -110,16 +105,6 @@ describe('fetchTeamPage', () => {
     const result = await teamPage().fetchTeamPage(SHORT_ID);
     expect(result.ok && result.view.kind === 'captain' && result.view.members).toEqual([
       { requestId: 'r3', userId: 'u3', displayName: null, status: 'approved', isGuest: true },
-    ]);
-  });
-
-  it('#3192: en spiller med plass, og en arrangøren har satt på laget, beholder merkene sine', async () => {
-    const ola = { requestId: 'r3', userId: 'u3', displayName: 'Ola', status: 'approved', isGuest: false };
-    respondWith(200, { ...CAPTAIN, members: [{ ...ola, hasSeat: true, seatOnly: true }, { ...ola, hasSeat: 'ja', seatOnly: 1 }] });
-    const result = await teamPage().fetchTeamPage(SHORT_ID);
-    expect(result.ok && result.view.kind === 'captain' && result.view.members).toEqual([
-      { ...ola, hasSeat: true, seatOnly: true },
-      ola,
     ]);
   });
 

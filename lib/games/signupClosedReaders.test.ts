@@ -69,10 +69,6 @@ const READERS: Record<string, { kind: 'gate' | 'manual'; reason: string }> = {
   'app/[locale]/games/[id]/(home)/gameHomeSelect.ts': { kind: 'gate', reason: 'selects both for the page above' },
   'app/[locale]/games/[id]/ta-med-gjest/page.tsx': { kind: 'gate', reason: '«Ta med en gjest»' },
   'app/[locale]/games/[id]/ta-med-gjest/actions.ts': { kind: 'gate', reason: '«Ta med en gjest»' },
-  'app/[locale]/games/[id]/trekk-fra/page.tsx': {
-    kind: 'gate',
-    reason: 'points a captain at the team page only while the team can be changed (#3192)',
-  },
   'app/[locale]/games/[id]/klar/page.tsx': { kind: 'gate', reason: 'the share link: isPubliclyViewable' },
   'app/[locale]/games/[id]/spillere/page.tsx': { kind: 'gate', reason: 'the share link: isPubliclyViewable' },
   'native/app/src/data/gameReceipt.ts': { kind: 'gate', reason: "selects both for the app's receipt (#3097)" },
@@ -86,8 +82,6 @@ const ROOT = join(__dirname, '..', '..');
 const DIRS = ['app', 'lib', 'native/app/src'];
 /** One of these in a gate file = it sees the deadline. */
 const DEADLINE_TOKENS = ['signup_deadline', 'isSignupClosed', 'signupClosure'];
-/** One of these in a gate file = it sees that the round is in a cup (#3174). */
-const CUP_TOKENS = ['is_round_card', 'isSignupClosed', 'signupClosure', 'CupLinks'];
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -122,15 +116,6 @@ describe('signups_closed_at readers see the deadline (#2482)', () => {
       .filter(([, { kind }]) => kind === 'gate')
       .map(([file]) => file)
       .filter((file) => !DEADLINE_TOKENS.some((token) => sources[file]?.includes(token)));
-    expect(blind).toEqual([]);
-  });
-
-  // The app's own reads wait for its next part (PR 8).
-  it('every gate on the web also reads the links to a cup (#3174)', () => {
-    const blind = Object.entries(READERS)
-      .filter(([file, { kind }]) => kind === 'gate' && !file.startsWith('native/'))
-      .map(([file]) => file)
-      .filter((file) => !CUP_TOKENS.some((token) => sources[file]?.includes(token)));
     expect(blind).toEqual([]);
   });
 });

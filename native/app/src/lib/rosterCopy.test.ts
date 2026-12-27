@@ -114,11 +114,9 @@ const START_REASON_MAP = {
   // #2207: a fixed sentence without a list — its own test below.
   pending_players: null,
   incomplete_sides: 'incomplete_sides',
-  player_outside_matches: 'player_outside_matches',
   decided_by_withdrawal: 'decided_by_withdrawal',
   // #2214: a match in a finished cup never starts.
   cup_finished: 'cup_finished',
-  waits_for_round: 'waits_for_round',
   unassigned_teams: 'unassigned_teams',
   uneven_teams: 'uneven_teams',
   unassigned_flights: 'unassigned_flights',
@@ -410,10 +408,9 @@ describe('PLAYER_WITHDRAW', () => {
 
   it('feiler trekket, er tekstene webbens (game.withdraw.errors og captainHasTeamBody)', () => {
     // Serverens nei for en kaptein med et lag som har takket ja får webbens
-    // forklaring og én setning til, for appen har én tekst også når påmeldingen
-    // er stengt; alle andre avslag fra ruta får webbens generelle feiltekst.
+    // forklaring; alle andre avslag fra ruta får webbens generelle feiltekst.
     expect(describePlayerWithdrawFailure('captain_has_team')).toBe(
-      `${source.game.withdraw.captainHasTeamBody} Er påmeldingen stengt, må arrangøren ta deg ut av runden.`,
+      source.game.withdraw.captainHasTeamBody,
     );
     // #3199: runden har startet, og da hjelper det ikke å prøve igjen.
     expect(describePlayerWithdrawFailure('game_locked')).toBe(source.game.withdraw.errors.game_locked);

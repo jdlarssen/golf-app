@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { GameForm, type CourseOption, type InitialValues, type PlayerOption } from './GameForm';
 import type { EditNav } from './EditOverview';
 
@@ -52,7 +52,6 @@ const NAV: EditNav = {
   baseHref: '/games/game-1/rediger',
   deleteHref: '/games/game-1/slett',
   startlistHref: '/admin/games/game-1/startlista',
-  playersHref: '/games/game-1/spillere',
   startBlock: null,
   flightCount: 3,
   title: 'Lørdagsrunden',
@@ -150,13 +149,6 @@ describe('EditOverview (#2322)', () => {
     expect(screen.getByTestId('edit-overview-autostart')).toHaveTextContent(/ 10:00 lokal tid$/);
   });
 
-  it('#3174: a match in a finished cup says why there is no start, and promises none', () => {
-    renderOverview({ ...NAV, startClosed: 'Cupen ble avsluttet før kampen var spilt.' });
-    expect(screen.getByTestId('edit-overview-start-closed')).toHaveTextContent('Cupen ble avsluttet før kampen var spilt.');
-    expect(screen.queryByTestId('start-scheduled-game')).toBeNull();
-    expect(screen.queryByTestId('edit-overview-autostart')).toBeNull();
-  });
-
   it('players without a flight: the amber line and the Startlista link on Spillere, and no autostart', () => {
     renderOverview({
       ...NAV,
@@ -175,18 +167,6 @@ describe('EditOverview (#2322)', () => {
     expect(screen.getByTestId('start-scheduled-game')).toHaveTextContent('Start runden nå');
   });
 
-  // #3174: «Spillere» is not among the parts of a cup round, so the way out is a link.
-  it('a player in no match: the sentence and the link to the players', () => {
-    renderOverview({
-      ...NAV,
-      playersLocked: true,
-      startBlock: { reason: 'player_outside_matches', message: 'Noen er ikke med.', unassignedCount: 0 },
-    });
-    const block = screen.getByTestId('edit-overview-block');
-    expect(within(block).getByText('Noen er ikke med.')).toBeInTheDocument();
-    expect(within(block).getByRole('link', { name: 'Åpne spillerlista' })).toHaveAttribute('href', expect.stringContaining('/games/game-1/spillere'));
-  });
-
   it('another reason to stop the start sits on the row it belongs to', () => {
     renderOverview({
       ...NAV,
@@ -195,38 +175,4 @@ describe('EditOverview (#2322)', () => {
     expect(within(screen.getByTestId('edit-row-bane')).getByText('Teen mangler rating.')).toBeInTheDocument();
     expect(within(screen.getByTestId('edit-row-spillere')).queryByText('Teen mangler rating.')).toBeNull();
   });
-});
-
-// React resets the form when the save ends, also a refused one: the next save then
-// sent what was stored before, while the cards still showed the new choice.
-describe('a refused save in «Rediger spill»', () => {
-  it.each(['brutto', 'require_peer_approval', 'reveal', 'side_tournament_enabled', 'repeat_weekly'])(
-    '%s: the choice stands, and the next save sends it',
-    async (choice) => {
-      const sent: string[][] = [];
-      const { container } = render(
-        <GameForm
-          courses={COURSES}
-          players={PLAYERS}
-          initialValues={INITIAL}
-          mode={{
-            kind: 'edit-scheduled',
-            gameId: 'game-1',
-            updateAction: async (_id, data) => void sent.push([...data].map(([name, value]) => `${name}=${value}`)),
-          }}
-          view="full"
-        />,
-      );
-      const field = () =>
-        container.querySelector<HTMLInputElement>(`input[type=radio][value=${choice}], input[type=checkbox][name=${choice}]`)!;
-      const save = () => act(async () => void fireEvent.click(screen.getByTestId('save-changes')));
-      const before = field().checked;
-      fireEvent.click(field());
-      await save();
-      expect(field().checked).toBe(!before);
-      await save();
-      expect(sent).toHaveLength(2);
-      expect(sent[1]).toEqual(sent[0]);
-    },
-  );
 });

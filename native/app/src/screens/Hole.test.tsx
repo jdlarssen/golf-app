@@ -20,8 +20,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { NativeStackHeaderProps } from '@react-navigation/native-stack';
-import { rememberFinals } from '../lib/seenFinals';
-import { cupBundle, cupScores, UNKNOWN_SETUP } from '../test/miniCupFixtures';
 import { roundMatch } from '../test/roundCardFixtures';
 import { useMemo, useState, type ReactNode } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
@@ -175,7 +173,6 @@ const mockState: {
   teeStarters: unknown[];
   /** #2348: slagkøen lagringsbrikka leser. */
   queue: unknown[];
-  conflicts: unknown[];
 } = {
   bundle: mockSoloBundle,
   scores: [],
@@ -183,7 +180,6 @@ const mockState: {
   teeShotQueue: [],
   teeStarters: [],
   queue: [],
-  conflicts: [],
 };
 
 // #2751: Patsome, 2 lag à 2. «makker» er lex-min og kaptein på lag 1. Lag 1 har
@@ -282,7 +278,6 @@ jest.mock('../data/db', () => ({
   listTeeShotsForGame: jest.fn(async () => mockState.teeShots),
   listTeeShotQueue: jest.fn(async () => mockState.teeShotQueue),
   listQueue: jest.fn(async () => mockState.queue),
-  listConflictsForGame: jest.fn(async () => mockState.conflicts),
   listTeeStartersForGame: jest.fn(async () => mockState.teeStarters),
 }));
 jest.mock('../session', () => ({
@@ -390,7 +385,6 @@ describe('Hole', () => {
     mockState.teeShotQueue = [];
     mockState.teeStarters = [];
     mockState.queue = [];
-    mockState.conflicts = [];
     // #2348: en test kan la lesingen av køen henge; neste test leser som vanlig.
     (require('../data/db') as { listQueue: jest.Mock }).listQueue.mockImplementation(async () => mockState.queue);
     mockScheme.value = 'light';
@@ -769,30 +763,6 @@ describe('Hole', () => {
       expect(screen.getByTestId('hole-submit')).toBeTruthy();
     });
     expect(screen.queryByTestId('hole-locked')).toBeNull();
-  });
-
-  it('trukket: fører for de andre, og blir aldri tilbudt å levere', async () => {
-    mockState.bundle = {
-      ...mockSoloBundle,
-      players: mockSoloBundle.players.map((p) =>
-        p.userId === 'me' ? { ...p, withdrawnAt: '2026-08-30T09:30:00.000Z' } : p,
-      ),
-    };
-    await renderHole(18);
-    await waitFor(() => expect(screen.getByTestId('hole-submit')).toHaveTextContent('Tilbake til spillet'));
-    expect(screen.queryByText('Lever scorekort')).toBeNull();
-  });
-
-  it('hele siden min er trukket: motstanderne har fortsatt ett kort for den felles ballen', async () => {
-    mockState.bundle = {
-      ...mockTeamBundle,
-      players: mockTeamBundle.players.map((p) =>
-        p.teamNumber === 1 ? { ...p, withdrawnAt: '2026-08-30T09:30:00.000Z' } : p,
-      ),
-    };
-    await renderHole(5);
-    await waitFor(() => expect(screen.getByTestId('flight-row-rival-a')).toBeTruthy());
-    expect(screen.queryByTestId('flight-row-rival-b')).toBeNull();
   });
 
   // #2752: delt cup-dag. Reglene er `segmentRound.test.ts` sine; her låses at
@@ -1603,65 +1573,6 @@ describe('Hole', () => {
       });
     });
 
-    // #3174: slagene er låst, men kortet er mitt eget, så veien videre er åpen.
-    it.each([
-      ['bare makkeren har levert', ['makker'], true],
-      ['jeg har levert selv', ['makker', 'me'], false],
-    ])('hull 18, %s: slagene er låst, og «Lever scorekort» følger mitt eget kort', async (_what, delivered, canDeliver) => {
-      mockState.bundle = {
-        ...mockPatsomeBundle,
-        players: mockPatsomeBundle.players.map((p) =>
-          delivered.includes(p.userId) ? { ...p, submittedAt: '2026-08-30T12:00:00.000Z' } : p,
-        ),
-      };
-      await renderHole(18);
-      await waitFor(() => {
-        expect(screen.getByTestId('hole-locked')).toBeTruthy();
-      });
-      expect(screen.queryByTestId('score-rail')).toBeNull();
-      expect(screen.queryByTestId('hole-submit') !== null).toBe(canDeliver);
-    });
-
-    // Lagkortet er de aktives. En trukket spiller har ikke noe lagkort, og lagets
-    // levering ber derfor ikke den spilleren om å levere sitt eget (#3174).
-    it('jeg er trukket, og makkeren har levert: ingen beskjed om å levere mitt eget kort', async () => {
-      mockState.bundle = {
-        ...mockPatsomeBundle,
-        players: mockPatsomeBundle.players.map((p) =>
-          p.userId === 'makker'
-            ? { ...p, submittedAt: '2026-08-30T12:00:00.000Z' }
-            : p.userId === 'me'
-              ? { ...p, withdrawnAt: '2026-08-30T10:00:00.000Z' }
-              : p,
-        ),
-      };
-      await renderHole(14);
-      expect(await screen.findByTestId('hole-screen')).toBeTruthy();
-      expect(screen.queryByText(/Du må fortsatt levere ditt eget kort/)).toBeNull();
-    });
-
-    // Hull 7–18 ble levert av makkeren, også de tomme. Bare hull 1–6 er mine å føre.
-    it.each([
-      ['alle hullene mine er ført', [1, 2, 3, 4, 5, 6], 'hole-submit', 'hole-next'],
-      ['hull 6 står åpent', [1, 2, 3, 4, 5], 'hole-next', 'hole-submit'],
-    ])('et låst, tomt hull 14, og %s: teksten sier hva som gjenstår, og veien videre er åpen', async (_what, filled, shown, hidden) => {
-      mockState.bundle = {
-        ...mockPatsomeBundle,
-        players: mockPatsomeBundle.players.map((p) =>
-          p.userId === 'makker' ? { ...p, submittedAt: '2026-08-30T12:00:00.000Z' } : p,
-        ),
-      };
-      mockState.scores = filled.map((n) => localScore('me', 4, null, n));
-      await renderHole(14);
-      await waitFor(() => {
-        expect(screen.getByTestId(shown)).toBeTruthy();
-      });
-      expect(screen.queryByTestId(hidden)).toBeNull();
-      expect(screen.getByTestId('hole-locked')).toHaveTextContent(
-        'Laget har levert, så slagene er låst. Du må fortsatt levere ditt eget kort.',
-      );
-    });
-
     it('velgeren står på hull 13, ikke på hull 12, og et trykk gjelder laget mitt', async () => {
       const navigation = { setParams: jest.fn(), navigate: jest.fn(), setOptions: jest.fn() };
       const { rerender } = await render(holeElement(12, navigation));
@@ -1728,20 +1639,6 @@ describe('Hole', () => {
       expect(writeScore).toHaveBeenCalled();
       error.mockRestore();
     });
-  });
-
-  // Lagets levering gjelder begge, så det er ingenting igjen å levere.
-  it('et format der laget leverer samlet: teksten om lagkortet, uten knapp', async () => {
-    mockState.bundle = {
-      ...mockTeamBundle,
-      players: mockTeamBundle.players.map((p) => (p.userId === 'makker' ? { ...p, submittedAt: '2026-08-30T12:00:00.000Z' } : p)),
-    };
-    await renderHole(14);
-    await waitFor(() => {
-      expect(screen.getByTestId('hole-locked')).toHaveTextContent('Lagkortet er levert.', { exact: false });
-    });
-    expect(screen.queryByTestId('hole-submit')).toBeNull();
-    expect(screen.queryByTestId('hole-next')).toBeNull();
   });
 
   it('et format der laget leverer samlet, sier «Lever lagets kort» på hull 18', async () => {
@@ -1853,16 +1750,6 @@ describe('Hole', () => {
       expect(screen.getByTestId('sync-chip-dot-saved')).toBeTruthy();
     });
     expect(screen.getByText('Alt er lagret')).toBeTruthy();
-  });
-
-  it('et ulest varsel om et slag kortet ikke tok: brikka sier ikke at alt er lagret', async () => {
-    mockState.conflicts = [{
-      id: `${GAME_ID}:me:5`, gameId: GAME_ID, userId: 'me', holeNumber: 5, localStrokes: 6, serverStrokes: 4,
-      resolvedAt: '2026-12-26T10:00:00.000Z', forOwnScore: true, locked: 'closed',
-    }];
-    await renderHole();
-    await waitFor(() => expect(screen.getByTestId('sync-chip-dot-quarantined')).toBeTruthy());
-    expect(screen.queryByTestId('sync-chip-dot-saved')).toBeNull();
   });
 
   it('lagringsbrikka (#2348): ingen brikke før køen er lest, heller ikke «Alt er lagret»', async () => {
@@ -2068,65 +1955,6 @@ describe('hullsiden på et rundekort', () => {
     expect(screen.getByTestId('hole-matches-line')).toHaveTextContent(/3 matcher på hullet/);
     await fireEvent.press(screen.getByTestId('hole-matches-line'));
     expect(screen.getByTestId('match-sheet-row-singles_matchplay-1-6-mate')).toBeTruthy();
-  });
-});
-
-// #3199 (tegningen «Hullsiden»). Setningene er dekket i `miniCupText.test.ts`.
-describe('hullsiden i en minicup', () => {
-  const show = async (opts: { hole: number; bundle: ReturnType<typeof cupBundle>; scores: ReturnType<typeof cupScores> }) => {
-    const own = (id: string) => (id === 'selma' ? 'me' : id);
-    mockState.scores = opts.scores.map((row) => ({ ...row, gameId: GAME_ID, userId: own(row.userId) }));
-    mockState.bundle = {
-      ...opts.bundle,
-      game: { ...opts.bundle.game, id: GAME_ID },
-      players: opts.bundle.players.map((player) => ({ ...player, userId: own(player.userId) })),
-    };
-    await renderHole(opts.hole);
-    await waitFor(() => expect(screen.getByTestId('flight-row-me')).toBeTruthy());
-  };
-
-  it('linja under hullnummeret, og hvem hver spiller møter', async () => {
-    await show({
-      hole: 5,
-      bundle: cupBundle({ handicaps: { aksel: 15 } }),
-      // Aksel får slag på hull 1–5, så par netto er 5.
-      scores: cupScores({ through: 4, lost: { aksel: [1, 2, 3, 3, 4], even: [1] } }),
-    });
-    const line = screen.getByTestId('mini-cup-line');
-    expect(line).toHaveTextContent(/Semifinale mot Aksel/);
-    expect(line).toHaveTextContent(/Du leder med 1 hull etter hull 4/);
-    expect(screen.getByTestId('mini-cup-line-side')).toHaveTextContent(/Hull 10:\s*finaler/);
-    expect(screen.getByTestId('flight-row-me')).toHaveTextContent(/Tast scoren nedenfor/);
-    expect(screen.getByTestId('flight-row-aksel')).toHaveTextContent(/Møter deg · får 1 slag/);
-    expect(screen.getByTestId('flight-row-tuva')).toHaveTextContent(/Møter Even/);
-  });
-
-  it('linja er én setning for skjermleseren', async () => {
-    await show({ hole: 9, bundle: cupBundle(), scores: cupScores({ through: 8 }) });
-    expect(screen.getByTestId('mini-cup-line').props.accessibilityLabel).toBe(
-      'Du er i finalen. Du vant semifinalen 2&1 på hull 8. Hull 10: finale',
-    );
-  });
-
-  it('et oppsett appen ikke kjenner, sies rett ut, og slagene kan føres', async () => {
-    await show({ hole: 5, bundle: cupBundle({ game: { modeConfig: UNKNOWN_SETUP } }), scores: cupScores({ through: 4 }) });
-    expect(screen.getByTestId('mini-cup-line')).toHaveTextContent(/Appen kjenner ikke dette oppsettet ennå/);
-    await fireEvent.press(screen.getByTestId('rail-option-4'));
-    expect(writeScore).toHaveBeenCalledWith(expect.objectContaining({ userId: 'me', holeNumber: 5, strokes: 4 }));
-  });
-
-  it('varselet når en retting har byttet finalistene', async () => {
-    rememberFinals(GAME_ID, 'aksel,tuva,me,even');
-    await show({ hole: 8, bundle: cupBundle(), scores: cupScores({ through: 11 }) });
-    await waitFor(() => expect(screen.getByTestId('finals-changed')).toHaveTextContent(/Nå møtes Selma og Tuva i finalen/));
-  });
-
-  it('andre formater har ikke linja', async () => {
-    mockState.scores = [];
-    mockState.bundle = mockSoloBundle;
-    await renderHole(5);
-    await waitFor(() => expect(screen.getByTestId('flight-row-me')).toBeTruthy());
-    expect(screen.queryByTestId('mini-cup-line')).toBeNull();
   });
 });
 

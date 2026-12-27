@@ -5,7 +5,7 @@ import {
   playingHandicapFromRaw,
   roundHalfUp,
 } from '@/lib/scoring/courseHandicap';
-import { expectOne } from '@/lib/supabase/affectedRows';
+import { expectAffected, expectOne } from '@/lib/supabase/affectedRows';
 import { allSettledInBatches } from '@/lib/async/allSettledInBatches';
 import { isMiniCupNeedsFourSeats } from './miniCupGuard';
 import type { GameStatus } from './status';
@@ -29,8 +29,6 @@ import {
   type StartBlockInput,
 } from './startBlockReason';
 import type { StartBlockReason } from './startBlockReasons';
-import { inBundle, playersOutsideMatches, roundBeforeStart } from './roundBundle';
-import { isCupRound } from './signupClosed';
 
 /**
  * Import-pure core of the scheduled→active start (#1855). Every write and the
@@ -96,8 +94,6 @@ export type StartScheduledGameCoreResult =
       started: boolean;
       gameName: string;
       expiredSignups: ExpiredSignup[];
-      /** #3174: the start took it off the round it read. The caller read the link before. */
-      leftRound?: boolean;
     }
   | StartScheduledGameFailure;
 
@@ -110,12 +106,9 @@ type StartGameRow = {
   /** #2660: cap on the strokes after the percentage; null = no cap (league flights set it). */
   hcp_max_strokes: number | null;
   tee_box_id: string | null;
-  course_id: string | null;
   game_mode: string;
   /** #3174: the group's scorecard in a built cup round, and no match. */
   is_round_card: boolean;
-  /** #3174: the round a match reads its strokes from. */
-  source_game_id: string | null;
   // #1814: cup-kamper avgjøres av konvoluttregelen når noen har trukket
   // seg; begge feltene er input til den (`tournament_id` avgrenser regelen
   // til cup, `scheduled_tee_off_at` er 30-minutters-fristen).
@@ -149,53 +142,7 @@ type StartRosterRow = {
   /** #3105: the player's own tee; null = the game's. */
   tee_box_id: string | null;
   tee_box: TeeBoxRatings | null;
-  /** #3174: the tee is the round's, and the start writes it on the row. */
-  teeFromRound?: true;
 };
-
-/** The tees on the round a match reads its strokes from. */
-type RoundTeesRow = {
-  course_id: string | null;
-  tee_box_id: string | null;
-  tee_boxes: TeeBoxRatings | null;
-  game_players: Pick<StartRosterRow, 'user_id' | 'tee_gender' | 'tee_box_id' | 'tee_box'>[];
-};
-
-/**
- * The roster of a match with the tees from its round (#3174). The two are played
- * at once, and the organiser may have changed the tee on the round only. On
- * another course, or for a player who is not on the round, the row stays.
- */
-async function withRoundTees(
-  supabase: SupabaseClient<Database>,
-  game: StartGameRow,
-  roster: StartRosterRow[],
-): Promise<StartRosterRow[]> {
-  if (!game.source_game_id) return roster;
-  const { data: round, error } = await supabase
-    .from('games')
-    .select(
-      'course_id, tee_box_id, tee_boxes(slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors), game_players(user_id, tee_gender, tee_box_id, tee_box:tee_boxes!game_players_tee_box_id_fkey(slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors))',
-    )
-    .eq('id', game.source_game_id)
-    .maybeSingle<RoundTeesRow>();
-  if (error) throw error;
-  if (!round || round.course_id !== game.course_id) return roster;
-  return roster.map((row) => {
-    const onRound = round.game_players.find((player) => player.user_id === row.user_id);
-    const teeId = onRound?.tee_box_id ?? round.tee_box_id;
-    if (!onRound || !teeId) return row;
-    // Same tee as the match's own: the row says so with null (#3105).
-    const own = teeId !== game.tee_box_id;
-    return {
-      ...row,
-      tee_gender: onRound.tee_gender,
-      tee_box_id: own ? teeId : null,
-      tee_box: own ? playerTee(onRound.tee_box, round.tee_boxes) : null,
-      teeFromRound: true,
-    };
-  });
-}
 
 export type ReadStartInputsResult =
   | {
@@ -204,8 +151,6 @@ export type ReadStartInputsResult =
       game: StartGameRow;
       roster: StartRosterRow[];
       input: StartBlockInput;
-      /** #3174: the round it reads was decided by a withdrawal, so it starts on its own. */
-      leavesRound: boolean;
     }
   // Already started (or finished) by someone else.
   | { ok: true; status: 'active' | 'finished'; gameName: string }
@@ -229,7 +174,7 @@ export async function readStartInputs(
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, status, hcp_allowance_pct, hcp_max_strokes, tee_box_id, course_id, game_mode, is_round_card, source_game_id, mode_config, tournament_id, scheduled_tee_off_at, tee_boxes(slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors), tournament:tournaments(status)',
+      'id, name, status, hcp_allowance_pct, hcp_max_strokes, tee_box_id, game_mode, is_round_card, mode_config, tournament_id, scheduled_tee_off_at, tee_boxes(slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors), tournament:tournaments(status)',
     )
     .eq('id', gameId)
     .maybeSingle<StartGameRow>();
@@ -268,31 +213,7 @@ export async function readStartInputs(
     .eq('game_id', gameId)
     .returns<StartRosterRow[]>();
   if (rosterError) return { ok: false, reason: 'db_players' };
-  let roster = rosterData ?? [];
-  try {
-    roster = await withRoundTees(supabase, game, roster);
-  } catch (err) {
-    console.error('[startScheduledGame] round tee read failed', { gameId, error: err });
-    return { ok: false, reason: 'db_players' };
-  }
-
-  // #3174: a player on a cup round who is in none of its matches, and a match
-  // whose round has not started.
-  let playerOutsideMatches = false;
-  let waitsForRound = false;
-  let leavesRound = false;
-  if (isCupRound(game)) {
-    try {
-      const active = roster.filter((r) => r.withdrawn_at == null);
-      // An ordinary match has its sides on the page, and its own message about them.
-      playerOutsideMatches =
-        (await playersOutsideMatches(supabase, gameId, game, active)).size > 0 && (await inBundle(supabase, gameId, game));
-      ({ waits: waitsForRound, leaves: leavesRound } = await roundBeforeStart(supabase, game.source_game_id));
-    } catch (err) {
-      console.error('[startScheduledGame] cup round read failed', { gameId, error: err });
-      return { ok: false, reason: 'db_players' };
-    }
-  }
+  const roster = rosterData ?? [];
 
   // The unfinished profiles among the active players: the handicap is needed
   // from the freeze on. #2441: the start is the only gate. A game may be
@@ -330,7 +251,6 @@ export async function readStartInputs(
     status: 'scheduled',
     game,
     roster,
-    leavesRound,
     input: {
       gameMode: game.game_mode,
       modeConfig: game.mode_config,
@@ -340,8 +260,6 @@ export async function readStartInputs(
       tournamentId: game.tournament_id,
       tournamentStatus: game.tournament?.status ?? null,
       scheduledTeeOffAt: game.scheduled_tee_off_at,
-      playerOutsideMatches,
-      waitsForRound,
       roster: roster.map((r) => ({
         userId: r.user_id,
         teeGender: r.tee_gender,
@@ -451,7 +369,7 @@ export async function startScheduledGameCore(
   if (read.status !== 'scheduled') {
     return { ok: true, started: false, gameName: read.gameName, expiredSignups: [] };
   }
-  const { game, roster, leavesRound } = read;
+  const { game, roster } = read;
 
   // 2. Every guard, in one place (#2204): the pages that explain a stuck round
   //    ask the same function. Nothing is written before it passes.
@@ -516,14 +434,7 @@ export async function startScheduledGameCore(
   //    game's. Supabase returns numerics as strings in some configs, hence
   //    the Number() coercion on hcp_index.
   const frozenPlayers: GreensomeStartPlayer[] = [];
-  const freezes: {
-    userId: string;
-    allowed: number;
-    fullCourseHandicap: number;
-    raw: number;
-    /** #3174: the round's tee, written on a match's row. Empty in any other game. */
-    tee: { tee_box_id?: string | null; tee_gender?: TeeGender };
-  }[] = [];
+  const freezes: { userId: string; allowed: number; fullCourseHandicap: number; raw: number }[] = [];
   for (const row of roster) {
     if (!row.users) continue; // defensive — FK constraint should prevent this
     // Defensive: `startBlockReason` already refused a missing tee or rating.
@@ -554,13 +465,7 @@ export async function startScheduledGameCore(
       effectiveHcpAllowancePct(game.game_mode, game.hcp_allowance_pct),
       effectiveHcpMaxStrokes(game.game_mode, game.hcp_max_strokes ?? null),
     );
-    freezes.push({
-      userId: row.user_id,
-      allowed,
-      fullCourseHandicap,
-      raw,
-      tee: row.teeFromRound ? { tee_box_id: row.tee_box_id, tee_gender: row.tee_gender } : {},
-    });
+    freezes.push({ userId: row.user_id, allowed, fullCourseHandicap, raw });
   }
 
   // In groups, not one by one: a club round has up to 150 players, and the
@@ -568,7 +473,7 @@ export async function startScheduledGameCore(
   // one that failed leaves the round scheduled. A retry writes the same numbers.
   const frozen = await allSettledInBatches(
     freezes,
-    async ({ userId, allowed, fullCourseHandicap, raw, tee }) =>
+    async ({ userId, allowed, fullCourseHandicap, raw }) =>
       expectOne(
         await supabase
           .from('game_players')
@@ -580,7 +485,6 @@ export async function startScheduledGameCore(
             course_handicap: allowed,
             full_course_handicap: fullCourseHandicap,
             raw_course_handicap: raw,
-            ...tee,
           })
           .eq('game_id', gameId)
           .eq('user_id', userId)
@@ -646,19 +550,9 @@ export async function startScheduledGameCore(
   //    makes this a no-op — that's fine, the end state is what we want.
   //    `.select('id')` reveals who won: the winner gets the updated row
   //    back, no-op losers get an empty array (drives `started`).
-  //    #3174: a match whose round never starts leaves it in the same write, and
-  //    gets its own scorecard. `left_round_id` tells the undo of the withdrawal
-  //    that the round can not be played any more.
   const { data: flipped, error: flipError } = await supabase
     .from('games')
-    .update({
-      status: 'active',
-      started_at: new Date().toISOString(),
-      ...(leavesRound && {
-        source_game_id: null,
-        mode_config: { ...(game.mode_config as Record<string, Json>), left_round_id: game.source_game_id },
-      }),
-    })
+    .update({ status: 'active', started_at: new Date().toISOString() })
     .eq('id', gameId)
     .eq('status', 'scheduled')
     .select('id');
@@ -691,37 +585,33 @@ export async function startScheduledGameCore(
       )
     : [];
 
-  return { ok: true, started, gameName: game.name, expiredSignups, leftRound: leavesRound };
+  return { ok: true, started, gameName: game.name, expiredSignups };
 }
 
 /**
- * Best-effort: turn down every still-`pending` game_registration_requests row
- * for `gameId` (#1055) — plus, since #2061, every teammate who said yes to a
- * team whose captain expires here: their row is `approved` but they wait off
- * the roster for the team, so the team's expiry is theirs too. A teammate
- * already on the roster (`rosterUserIds`) is left alone. Returns the rows that
- * changed, without the players on the roster, so the caller can fire one
- * `registration_expired` notification each: someone in the round is not told
- * that they did not get in. Their waiting request still closes, because nobody
- * can answer it once the round runs. Called once, only by the caller that won the scheduled→active flip
- * (mirrors the `game_started` fan-out contract).
+ * Best-effort: flip every still-`pending` game_registration_requests row for
+ * `gameId` to `rejected` — plus, since #2061, every teammate who said yes to a
+ * team whose captain is still pending: their row is `approved` but they wait
+ * off the roster for the team, so the team's expiry is theirs too. A teammate
+ * already on the roster (`rosterUserIds`) is left alone. Returns the affected
+ * applicants so the caller can
+ * fire one `registration_expired` notification each (#1055). Called once, only
+ * by the caller that won the scheduled→active flip (mirrors the `game_started`
+ * fan-out contract).
  *
- * #3192: there is no read first. Each write picks its rows itself, in this
- * game, by status and by the captains the first write turned down, so an answer given a moment
- * ago counts: a team the organiser approved stands, and a teammate who said yes
- * goes with an expired captain. `decided_by_user_id` is null, because nobody
- * decided: a teammate's own yes must not read as their own no
- * (`wasTurnedDown`).
+ * The status UPDATE itself is not best-effort — a DB error is logged loudly
+ * so it surfaces in Vercel logs — but it never throws: the round has already
+ * started at this point, and rolling back the start over a notification
+ * side-effect would be worse than leaving a few requests pending for a retry.
+ * Same reasoning as `notifyAchievementUnlocks` (best-effort, wrapped, never
+ * throws) and the Resend mail helpers. Every failure path therefore returns an
+ * empty list — nothing to notify, start unharmed.
  *
- * It never throws, and it runs only here: the round has already started, and
- * rolling the start back over these requests would be worse. Nothing runs it
- * again. If the first write is refused, no request changes, and the result is
- * empty. If the second is refused, the teammates of an expired captain stay
- * open without a notice, and those already turned down are still returned. If
- * an answer is lost on the way, the requests may be closed without a notice.
- * Every failure is logged.
+ * «Affected» is literal since #1867: the UPDATE chains `.select('id')` and the
+ * returned rows are the ones that actually flipped, so an applicant whose row a
+ * policy filtered away is never told their request expired.
  *
- * RLS: the writes are legal for the organiser too, not just service-role — the
+ * RLS: the write is legal for the organiser too, not just service-role — the
  * `game_reg_requests admin update` policy (0092) allows
  * `is_game_creator_or_admin(game_id)` — so an app build from before #2215 can
  * run this same step with its user-scoped client (#1855).
@@ -732,50 +622,69 @@ async function autoRejectPendingSignups(
   rosterUserIds: Set<string>,
 ): Promise<ExpiredSignup[]> {
   try {
-    const expiry = {
-      status: 'rejected' as const,
-      decided_at: new Date().toISOString(),
-      decided_by_user_id: null,
-    };
-    // 0 rows is a legal answer, so no `expectAffected`: nobody waited, or the
-    // organiser decided the last one just now. `.select()` names the rows that
-    // changed, and only those are notified (#1867).
-    const { data: expired, error } = await supabase
+    const { data: open, error: pendingError } = await supabase
       .from('game_registration_requests')
-      .update(expiry)
+      .select('id, user_id, status, team_request_id')
       .eq('game_id', gameId)
-      .eq('status', 'pending')
-      .select('id, user_id, is_team_captain');
-    if (error) {
-      console.error('[startScheduledGame] pending signup requests not updated', { gameId, error });
+      .in('status', ['pending', 'approved'])
+      .returns<
+        {
+          id: string;
+          user_id: string;
+          status: 'pending' | 'approved';
+          team_request_id: string | null;
+        }[]
+      >();
+    if (pendingError) {
+      console.error(
+        '[startScheduledGame] pending signup-requests fetch failed',
+        { gameId, error: pendingError },
+      );
       return [];
     }
-    const changed: { id: string; user_id: string }[] = [...(expired ?? [])];
+    const rows = open ?? [];
+    const pendingIds = new Set(
+      rows.filter((r) => r.status === 'pending').map((r) => r.id),
+    );
+    const pending = rows.filter(
+      (r) =>
+        r.status === 'pending' ||
+        (r.team_request_id != null &&
+          pendingIds.has(r.team_request_id) &&
+          !rosterUserIds.has(r.user_id)),
+    );
+    if (pending.length === 0) return [];
 
-    const captainIds = (expired ?? []).filter((r) => r.is_team_captain).map((r) => r.id);
-    if (captainIds.length > 0) {
-      let mates = supabase
+    const decidedAt = new Date().toISOString();
+    // #1867: trap 2 (`docs/bug-prevention.md`) in its plain form — PostgREST
+    // answers `error == null` for an UPDATE that RLS filtered down to zero
+    // rows. Without `.select()` this step reported every applicant as expired
+    // and the wrapper fired `registration_expired` for requests still sitting
+    // `pending` in the database. `.select('id')` names the rows that actually
+    // flipped: only those are notified, and a 0-row result throws into the
+    // catch below (logged, empty list, start unharmed).
+    //
+    // Not a live bug today — every current caller is service-role or the
+    // organiser, and `game_reg_requests admin update` (0092) lets the organiser
+    // through on both `using` and `with check`. It is hardening, because the
+    // core stopped having exactly three callers with guaranteed write access
+    // when it became shared code (#1855).
+    const rejected = expectAffected(
+      await supabase
         .from('game_registration_requests')
-        .update(expiry)
-        .eq('game_id', gameId)
-        .in('team_request_id', captainIds)
-        // `pending` too: a teammate added after the first write.
-        .in('status', ['pending', 'approved']);
-      if (rosterUserIds.size > 0) {
-        mates = mates.not('user_id', 'in', `(${[...rosterUserIds].join(',')})`);
-      }
-      const { data: expiredMates, error: matesError } = await mates.select('id, user_id');
-      if (matesError) {
-        console.error('[startScheduledGame] teammates of an expired team not updated', {
-          gameId,
-          error: matesError,
-        });
-      }
-      changed.push(...(expiredMates ?? []));
-    }
+        .update({ status: 'rejected', decided_at: decidedAt })
+        .in(
+          'id',
+          pending.map((r) => r.id),
+        )
+        .in('status', ['pending', 'approved'])
+        .select('id'),
+      'autoRejectPendingSignups',
+    );
+    const rejectedIds = new Set(rejected.map((r) => r.id));
 
-    return changed
-      .filter((r) => !rosterUserIds.has(r.user_id))
+    return pending
+      .filter((r) => rejectedIds.has(r.id))
       .map((r) => ({ requestId: r.id, userId: r.user_id }));
   } catch (err) {
     console.error('[startScheduledGame] autoRejectPendingSignups failed', {

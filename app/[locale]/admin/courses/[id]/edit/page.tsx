@@ -13,7 +13,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { CourseForm } from '../../CourseForm';
 import { isTeeColor } from '@/lib/courses/teeColors';
 import { updateCourse } from './actions';
-import { courseFormErrorMessages, courseFormKey } from '@/lib/courses/courseFormState';
+import { courseFormErrorMessages } from '@/lib/courses/courseFormState';
 import { SmartLink } from '@/components/ui/SmartLink';
 import {
   ArchivedTeesSection,
@@ -415,11 +415,20 @@ async function EditCourseFormBody({
   // FormData payload — keeps CourseForm reusable across create + edit.
   const updateAction = updateCourse.bind(null, courseId);
 
-  const initialData = { name: courseName, nineHoles, holes: initialHoles, teeBoxes: initialTees };
+  // Key on the active tee-id set so React unmounts + remounts CourseForm
+  // when the set changes (archive or restore). Without this, the client
+  // component's useState(initialTees) stays seeded with the old list even
+  // after a server re-render — and a subsequent Lagre would send the stale
+  // form state, causing updateCourse to treat the just-restored tee as
+  // "removed" and re-archive it. See PR #228 fix.
+  const teeSetKey = initialTees
+    .map((t) => t.id)
+    .sort()
+    .join('|');
 
   return (
     <CourseForm
-      key={courseFormKey(initialData)}
+      key={teeSetKey}
       action={updateAction}
       errorMessages={courseFormErrorMessages((code) => {
         const key = `errors.${code}` as Parameters<typeof tEdit>[0];
@@ -428,7 +437,12 @@ async function EditCourseFormBody({
       submitLabel={submitLabel}
       usedInGamesCount={usedInGamesCount}
       tone="admin"
-      initialData={initialData}
+      initialData={{
+        name: courseName,
+        nineHoles,
+        holes: initialHoles,
+        teeBoxes: initialTees,
+      }}
     />
   );
 }

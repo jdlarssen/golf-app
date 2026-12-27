@@ -59,6 +59,12 @@ export const ROLE_TEXT = {
   captain: '{name} er kaptein',
   saveRoleLabel: 'Lagre lag og kaptein for {name}',
   unassigned: '—',
+  noTeam: 'Uten lag',
+  /** «Lagre» stoppet: en annen har endret det samme. Valget står, og neste trykk lagrer det. */
+  placeChanged:
+    'En annen har endret spilleren. Nå står det: {place}. Valget ditt er ikke lagret ennå. Trykk «Lagre» igjen hvis du vil bruke det.',
+  /** «Lagre» stoppet: spilleren står ikke på noe lag lenger, og kaptein og gruppe krever et. */
+  teamGone: 'En annen har tatt spilleren av laget, og valget ditt er ikke lagret. Velg et lag først.',
 } as const;
 
 /** Dørene og kortet i cup-rommet (`cup.manage.doors.*`, `cup.public.*`). */
@@ -122,12 +128,22 @@ export function playerLine(
   teamName: string | null,
   showGroup: boolean,
 ): string {
+  return [hcpLine(player.hcpIndex), teamName, ...roleParts(player, showGroup)].filter(Boolean).join(' · ');
+}
+
+function roleParts(player: Pick<AppCupEnrolled, 'isCaptain' | 'groupNumber'>, showGroup: boolean): (string | null)[] {
   return [
-    hcpLine(player.hcpIndex),
-    teamName,
     player.isCaptain ? ROLE_TEXT.captainBadge.toLowerCase() : null,
     showGroup && player.groupNumber !== null ? formatMessage(GUEST_TEXT.rowGroup, { group: player.groupNumber }) : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  ];
+}
+
+/** Hvor spilleren står nå, når en annen har endret det arrangøren holdt på med. */
+export function placeChangedText(
+  player: Pick<AppCupEnrolled, 'isCaptain' | 'groupNumber'>,
+  teamName: string | null,
+  showGroup: boolean,
+): string {
+  const place = [teamName ?? ROLE_TEXT.noTeam, ...roleParts(player, showGroup)].filter(Boolean).join(' · ');
+  return formatMessage(ROLE_TEXT.placeChanged, { place });
 }

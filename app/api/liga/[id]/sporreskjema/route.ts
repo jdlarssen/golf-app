@@ -1,9 +1,8 @@
-import { after, NextResponse, type NextRequest } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 import { authenticatedUserId } from '@/lib/api/appAuth';
 import { getAdminClient } from '@/lib/supabase/admin';
 import type { AppLeagueSurvey } from '@/lib/league/appLeagueView';
 import { loadPlayerSurvey } from '@/lib/league/leagueSurveyStore';
-import { markSurveyVisited } from '@/lib/league/surveyOpening';
 import { submitLeagueSurvey, type SubmitSurveyResult } from '@/lib/league/submitSurveyCore';
 import { isUuid } from '@/lib/url/isUuid';
 
@@ -38,10 +37,8 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
     if (!userId) return fail('unauthorized', 401);
     if (!isUuid(id)) return fail('not_found', 404);
 
-    const admin = getAdminClient();
-    const survey = await loadPlayerSurvey(admin, id, userId);
+    const survey = await loadPlayerSurvey(getAdminClient(), id, userId);
     if (!survey) return fail('not_found', 404);
-    if (survey.state === 'open') after(() => markSurveyVisited(admin, userId, id));
     const body: AppLeagueSurvey & { leagueName: string } = survey;
     return NextResponse.json(body);
   } catch (err) {

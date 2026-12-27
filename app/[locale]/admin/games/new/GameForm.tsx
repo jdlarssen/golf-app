@@ -2,7 +2,6 @@
 
 import { Fragment, useId, useState, type ReactNode } from 'react';
 import { rosterLoadedIdsValue } from '@/lib/games/rosterEdit';
-import { keepOnReset } from '@/components/ui/keepOnReset';
 import { Button, LinkButton } from '@/components/ui/Button';
 import type { SideCategoryId } from '@/lib/scoring/sideTournamentConfig';
 import { isScrambleFamily, isStablefordFamily, type GameMode } from '@/lib/scoring/modes/types';
@@ -590,7 +589,6 @@ export function GameForm({
     players,
     courses,
     publishes: mode.kind !== 'edit-scheduled',
-    playersLocked: editNav?.playersLocked,
   });
   // #2485: back from «Opprett ny bane» with the course chosen.
   useCourseFromUrl({
@@ -741,7 +739,7 @@ export function GameForm({
       .join(' ') || undefined;
 
   return (
-    <form ref={keepOnReset} className="space-y-6" data-testid="game-form">
+    <form className="space-y-6" data-testid="game-form">
       {/* Modus + lagstørrelse — hidden inputs slik at server-action mottar
           eksakt det admin valgte i tile-en. `team_size` er teknisk redundant
           (modus + ENABLED_COMBOS gir det back-end), men sender den med

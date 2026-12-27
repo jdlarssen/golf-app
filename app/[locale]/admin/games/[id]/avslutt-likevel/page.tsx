@@ -16,9 +16,7 @@ import {
   END_ANYWAY_FORM_ID,
   MissingPlayersWithdrawList,
 } from '@/components/games/MissingPlayersWithdrawList';
-import { resultPlace } from '@/lib/games/groupScorecard';
-import { matchesFinishNote } from '@/lib/games/matchesFinishNote';
-import { openRoundOf, withRoundDeliveries } from '@/lib/games/roundBundle';
+import { openRoundOf } from '@/lib/games/roundBundle';
 import type { GameStatus } from '@/lib/games/status';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import { supportsWithdrawal } from '@/lib/scoring';
@@ -29,7 +27,6 @@ import { endGameMarkingWithdrawals } from './actions';
 // (`requireAdmin`), og `surface` sier bare hvor brukeren skal tilbake (#1889).
 import { remindMissingPlayers } from '../avslutt/actions';
 import { getAdminClient } from '@/lib/supabase/admin';
-import { MissingChoicesNote } from '@/components/games/MissingChoicesNote';
 import { TeeShotOrganizerNotice } from '@/components/games/TeeShotOrganizerNotice';
 import { playerNameWithNicknameAfter } from '@/lib/names/playerName';
 
@@ -80,7 +77,7 @@ export default async function AvsluttLikevelPage({
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, status, game_mode, mode_config, require_peer_approval, side_tournament_enabled, side_ld_count, side_ctp_count, source_game_id, is_round_card, tournament_id, courses(name)',
+      'id, name, status, game_mode, mode_config, require_peer_approval, side_tournament_enabled, side_ld_count, side_ctp_count, source_game_id, courses(name)',
     )
     .eq('id', gameId)
     .single<{
@@ -89,8 +86,6 @@ export default async function AvsluttLikevelPage({
       status: GameStatus;
       // K11-2b (#3042): a derived cup match keeps its strokes under the host.
       source_game_id: string | null;
-      is_round_card: boolean;
-      tournament_id: string | null;
       game_mode: GameMode;
       // #2580: for the tee-shot notice.
       mode_config: unknown;
@@ -116,7 +111,7 @@ export default async function AvsluttLikevelPage({
     redirect({ href: `${detailPath}/avslutt`, locale });
   }
 
-  const { data: ownRows, error: gamePlayersError } = await getAdminClient()
+  const { data: gamePlayers, error: gamePlayersError } = await getAdminClient()
     .from('game_players')
     .select(
       'user_id, submitted_at, approved_at, withdrawn_at, users!game_players_user_id_fkey(name, nickname, email)',
@@ -138,7 +133,6 @@ export default async function AvsluttLikevelPage({
   // Audit 2026-11-20: a failed read throws to the error screen; before, it
   // looked like «nobody missing» and silently redirected (#1445).
   if (gamePlayersError) throw gamePlayersError;
-  const gamePlayers = await withRoundDeliveries(getAdminClient(), game, ownRows ?? []);
 
   // Allerede trukne er allerede ute av rangeringen — filtrer dem vekk.
   // endGame hopper over dem automatisk (#386). Lista er sperrens egen
@@ -149,7 +143,7 @@ export default async function AvsluttLikevelPage({
       u?.nickname,
     );
   const missing = splitFinishRoster(
-    gamePlayers,
+    gamePlayers ?? [],
     stampsFromRow,
     game.require_peer_approval,
   ).missing.map((gp) => ({ userId: gp.user_id, displayName: nameOf(gp) }));
@@ -165,8 +159,6 @@ export default async function AvsluttLikevelPage({
 
   const endAnywayAction = endGameMarkingWithdrawals.bind(null, gameId);
 
-  const matchesNote = await matchesFinishNote(gameId);
-
   return (
     <AdminShell>
       <TopBar
@@ -181,7 +173,6 @@ export default async function AvsluttLikevelPage({
       <div className="space-y-4 px-1">
         {/* #2580: who lacks tee shots; «Avslutt likevel» still ends the game. */}
         <TeeShotOrganizerNotice gameId={gameId} gameMode={game.game_mode} modeConfig={game.mode_config} className="" />
-        <MissingChoicesNote gameId={gameId} gameMode={game.game_mode} className="" />
         {error === 'roster_changed' && (
           <Banner tone="error" testId="roster-changed-banner">
             {t('rosterChanged')}
@@ -200,37 +191,30 @@ export default async function AvsluttLikevelPage({
         />
 
         {/* Purreknappen (#1889): den ikke-destruktive veien videre, rett under
-            lista over hvem som mangler — før «avslutt likevel»-forklaringen.
-            #3174: not on a match, whose cards are delivered on its round. */}
-        {!game.source_game_id && (
-          <RemindMissing
-            gameId={gameId}
-            remindAction={remindMissingPlayers.bind(
-              null,
-              gameId,
-              'avslutt-likevel',
-            )}
-            justReminded={notice === 'reminded'}
-          />
-        )}
+            lista over hvem som mangler — før «avslutt likevel»-forklaringen. */}
+        <RemindMissing
+          gameId={gameId}
+          remindAction={remindMissingPlayers.bind(
+            null,
+            gameId,
+            'avslutt-likevel',
+          )}
+          justReminded={notice === 'reminded'}
+        />
 
-        <LeagueFinishNote gameId={gameId} players={gamePlayers} nameOf={nameOf} allowWd={allowWd}>
+        <LeagueFinishNote gameId={gameId} players={gamePlayers ?? []} nameOf={nameOf} allowWd={allowWd}>
           <p className="text-sm text-muted">
             {allowWd
               ? t.rich('bodyWithWd', {
-                  result: resultPlace(game),
                   notDelivered: (chunks) => <strong>{chunks}</strong>,
                   withdrawn: (chunks) => <strong>{chunks}</strong>,
                 })
               : t.rich('bodyNoWd', {
-                  result: resultPlace(game),
                   notDelivered: (chunks) => <strong>{chunks}</strong>,
                 })}
           </p>
         </LeagueFinishNote>
         <HolesLeftNote gameId={gameId} />
-
-        {matchesNote && <p data-testid="matches-finish-note" className="text-sm text-muted">{matchesNote}</p>}
 
         <form id={END_ANYWAY_FORM_ID} action={endAnywayAction}>
           {/* K11-2b (#3042): finishing locks every card in the game. */}

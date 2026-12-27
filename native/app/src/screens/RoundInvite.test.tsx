@@ -315,25 +315,11 @@ describe('svar som stopper skjemaet', () => {
     ['game_locked', ROUND_INVITE_TEXT.locked],
     ['signup_closed', ROUND_INVITE_TEXT.closed],
   ] as const)('%s bytter til teksten om stengt', async (reason, text) => {
-    mockAnswer = () => {
-      answer({ ok: true, view: view({ offer: reason === 'signup_closed' ? 'closed' : 'locked' }) });
-      return { ok: false, reason };
-    };
+    mockAnswer = () => ({ ok: false, reason });
     await renderInvite();
     await fireEvent.press(screen.getByTestId('round-invite-button'));
     expect(screen.getByText(text)).toBeTruthy();
     expect(screen.queryByTestId('round-invite-button')).toBeNull();
-  });
-
-  it('#3174: runden ble lagt i en cup mens siden sto åpen: siden sier det etter svaret', async () => {
-    mockAnswer = () => {
-      answer({ ok: true, view: view({ offer: 'closed', closure: { reason: 'cup' } }) });
-      return { ok: false, reason: 'signup_closed' };
-    };
-    await renderInvite();
-    await fireEvent.press(screen.getByTestId('round-invite-button'));
-    expect(await screen.findByText(ROUND_INVITE_TEXT.closedCup)).toBeTruthy();
-    expect(screen.queryByText(ROUND_INVITE_TEXT.closed)).toBeNull();
   });
 
   it('use_web bytter til knappen for nettsiden', async () => {
@@ -376,23 +362,6 @@ describe('tilstandene uten skjema', () => {
     expect(screen.getByTestId(`round-invite-${offer}`)).toBeTruthy();
     expect(screen.getByText(text)).toBeTruthy();
     expect(screen.queryByTestId('round-invite-button')).toBeNull();
-  });
-
-  it('#3174: en cuprunde sier hvorfor den er stengt', async () => {
-    answer({ ok: true, view: view({ offer: 'closed', closure: { reason: 'cup' } }) });
-    await renderInvite();
-    expect(screen.getByText(ROUND_INVITE_TEXT.closedCup)).toBeTruthy();
-    expect(screen.queryByText(ROUND_INVITE_TEXT.closed)).toBeNull();
-  });
-
-  it.each([
-    [{ reason: 'cup' } as const, ROUND_INVITE_TEXT.closedCup],
-    [undefined, ROUND_INVITE_TEXT.sentBody],
-  ])('#3174: en forespørsel som venter, med closure %j: teksten, og den kan fortsatt trekkes', async (closure, text) => {
-    answer({ ok: true, view: view({ offer: 'pending', canCancelRequest: true, closure }) });
-    await renderInvite();
-    expect(screen.getByText(text)).toBeTruthy();
-    expect(screen.getByTestId('round-invite-cancel')).toBeEnabled();
   });
 
   it('lag og sidevalg åpner nettsiden, med kilden', async () => {
@@ -721,6 +690,24 @@ describe('lag', () => {
     answer({ ok: true, view: view({ offer: 'web', teamSignup: FORM }) });
     await act(async () => mockFocus());
     expect(screen.queryByTestId('stub-team-sent')).toBeNull();
+  });
+
+  it('en henting som går når laget sendes, tar ikke bort «Laget er sendt»', async () => {
+    answer({ ok: true, view: view({ offer: 'web', teamSignup: FORM }) });
+    await renderInvite();
+    let finish: (result: RoundInviteLoadResult) => void = () => {};
+    fetchRoundInvite.mockImplementationOnce(
+      () =>
+        new Promise<RoundInviteLoadResult>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await act(async () => mockFocus());
+    await act(async () => {
+      (mockTeamProps.onRegistered as (effect: string, sent: unknown) => void)('approval', { teamName: 'X', rows: [] });
+    });
+    await act(async () => finish({ ok: true, view: view({ offer: 'web', teamSignup: FORM }) }));
+    expect(screen.getByTestId('stub-team-sent')).toBeTruthy();
   });
 
   it('«Se laget» etter sendingen åpner lagsiden', async () => {

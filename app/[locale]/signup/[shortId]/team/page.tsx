@@ -190,7 +190,6 @@ export default async function TeamDashboardPage({
         gameName={gameName}
         teamSize={view.game.teamSize}
         signupsClosed={view.game.signupsClosed}
-        inCup={view.game.inCup === true}
         started={view.game.started}
         picker={picker}
         captain={

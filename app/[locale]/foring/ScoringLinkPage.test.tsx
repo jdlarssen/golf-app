@@ -1,9 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { LinkCard, LinkState, StrokeEntry } from '@/lib/scoringLink/types';
-import { withLink, type StoredLink } from '@/lib/scoringLink/storedLink';
 import { ScoringLinkPage } from './ScoringLinkPage';
-import { SyncStatus } from './SyncStatus';
 
 /**
  * Type C (#3174, artboard 09): which of the page's screens a state gives, and
@@ -100,16 +98,14 @@ it('enters par first, locks a delivered card, and delivers for the guest only', 
 });
 
 it.each([
-  ['a guest can deliver', false, 4],
-  ['the guest has delivered, and a player with an account has holes left', true, 3],
+  ['a guest can deliver', false, 2],
+  ['the guest has delivered, and a player with an account has holes left', true, 1],
 ])('%s: what a delivery does is said only while there is a card to deliver', async (_, delivered, sentences) => {
   await open({ state: 'active', card: { ...card, players: [player('Selma', false, false), player('Even', true, delivered)] } });
   for (let hole = 1; hole <= 18; hole++) fireEvent.click(screen.getAllByRole('button').at(-1)!);
   const missing = screen.getByRole('heading').nextElementSibling!.textContent!;
   expect(missing).toMatch(/^Hull 1, 2,.* og 18 mangler slag\./);
   expect(missing.match(/\./g)).toHaveLength(sentences);
-  // #3174: the card belongs to a cup round, so an empty hole can leave a match open.
-  expect(missing).toContain('matchen kan bli stående uten vinner. Plukket noen opp ballen, fører du scoren de ville fått.');
 });
 
 it('stays on the hole when its last player gets a number', async () => {

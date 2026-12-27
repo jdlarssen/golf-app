@@ -60,9 +60,8 @@ type Game = {
   source_game_id: string | null;
   game_mode: string;
   tee_box_id: string | null;
-  tournament_id?: string;
 };
-type Player = { user_id: string; withdrawn_at: string | null; team_number?: number };
+type Player = { user_id: string; withdrawn_at: string | null };
 type Signup = { id: string; user_id: string; status: string; team_request_id: string | null };
 
 let db: {
@@ -117,11 +116,10 @@ function respond(op: QueryOp): QueryResponse {
     return {
       data: row
         ? {
-            tournament_id: null,
             ...row,
             hcp_allowance_pct: 100,
             mode_config: null,
-            game_players: (db.players[row.id] ?? []).map((p) => ({ tee_gender: 'mens', ...p })),
+            tournament_id: null,
             scheduled_tee_off_at: null,
             tee_boxes: row.tee_box_id ? TEE : null,
           }
@@ -144,8 +142,7 @@ function respond(op: QueryOp): QueryResponse {
         .map((r) => ({
           user_id: r.user_id,
           tee_gender: 'mens',
-          // A match that reads a round has its players on a side (#3174).
-          team_number: db.games[String(value('game_id'))]?.source_game_id ? 1 : null,
+          team_number: null,
           flight_number: null,
           withdrawn_at: r.withdrawn_at,
           users: { hcp_index: 10 },
@@ -155,10 +152,11 @@ function respond(op: QueryOp): QueryResponse {
 
   if (op.table === 'game_registration_requests') {
     const rows = db.signups[String(value('game_id'))] ?? [];
-    // #3192: the start picks the requests in the write itself, by status.
-    if (op.kind !== 'update') throw new Error('uventet lesing av påmeldinger');
-    const hit = rows.filter((r) => r.status === value('status'));
-    return { data: hit.map((r) => ({ id: r.id, user_id: r.user_id, is_team_captain: false })) };
+    if (op.kind === 'update') {
+      const ids = value('id') as string[];
+      return { data: ids.map((id) => ({ id })) };
+    }
+    return { data: rows };
   }
 
   if (op.table === 'users') {
@@ -264,22 +262,8 @@ describe('a match that reads another round (#3174)', () => {
     db.games[OTHER_GAME] = game({ id: OTHER_GAME, status: roundStatus });
     const res = await POST(request({ token: `Bearer ${ORGANISER_TOKEN}` }), ctx());
     expect(res.status).toBe(status);
-    if (status === 409) expect(await res.json()).toEqual({ error: 'not_scheduled', reason: 'derived_match_locked' });
+    if (status === 409) expect(await res.json()).toEqual({ error: 'derived_match_locked' });
     expect(db.games[GAME_ID].status).toBe(status === 409 ? 'scheduled' : 'active');
-  });
-
-  // Nina withdrew: the best ball is decided and never starts, so the other match
-  // on it starts here.
-  it('the round was decided by a withdrawal: 200', async () => {
-    db.games[GAME_ID] = game({ id: GAME_ID, source_game_id: OTHER_GAME });
-    db.games[OTHER_GAME] = game({ id: OTHER_GAME, game_mode: 'best_ball', tournament_id: 'cup-1' });
-    db.players[OTHER_GAME] = [
-      { user_id: 'kari', team_number: 1, withdrawn_at: null },
-      { user_id: 'nina', team_number: 2, withdrawn_at: '2026-12-20T10:00:00Z' },
-    ];
-    expect((await POST(request({ token: `Bearer ${ORGANISER_TOKEN}` }), ctx())).status).toBe(200);
-    expect(db.games[GAME_ID].status).toBe('active');
-    expect(db.games[OTHER_GAME].status).toBe('scheduled');
   });
 });
 

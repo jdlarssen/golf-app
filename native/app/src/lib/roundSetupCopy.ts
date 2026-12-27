@@ -14,7 +14,7 @@ import { ownEntry } from './ownEntry';
 export const ROUND_TEXT = {
   door: 'Sett opp matchene',
   templateTitle: 'Hva skal dere spille?',
-  templateSub: 'Du kan endre alt fram til cupen eller runden starter.',
+  templateSub: 'Du kan endre alt fram til runden starter.',
   buildOwn: 'Bygg selv',
   buildOwnDescription: 'Velg hull, matcher og poeng selv.',
   templateTotals: '{matches} · {points} per gruppe',
@@ -283,8 +283,7 @@ export function roundSubtitle(teeOffAt: string | null, courseName: string, group
 
 const ROUND_FAILURES: Record<string, string> = {
   round_started: ROUND_TEXT.started,
-  not_members:
-    'Noen av spillerne har byttet lag, eller er ikke med i cupen eller klubben lenger. Se gjennom gruppene, og prøv igjen.',
+  not_members: 'Spillerne i cupen er endret. Se gjennom gruppene, og prøv igjen.',
   offline: SETUP_APP_TEXT.needsNet,
   network: 'Nettet forsvant før vi fikk svar. Prøv igjen, du får ikke to runder av det.',
 };

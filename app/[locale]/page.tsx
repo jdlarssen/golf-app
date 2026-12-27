@@ -17,7 +17,6 @@ import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import { AppShell } from '@/components/ui/AppShell';
 import { Card } from '@/components/ui/Card';
 import { Banner } from '@/components/ui/Banner';
-import { inviteNoticeKey } from '@/lib/auth/inviteNotice';
 import { LinkButton } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { BrandMark } from '@/components/ui/BrandMark';
@@ -29,8 +28,6 @@ import { PinFlag } from '@/components/icons/PinFlag';
 import { HomeNudges } from './HomeNudges';
 import { ResumeDraftCard } from './ResumeDraftCard';
 import { TeamFlightLine } from './TeamFlightLine';
-import { SurveyAutoOpen } from './SurveyAutoOpen';
-import { UnknownSetupNotice } from './UnknownSetupNotice';
 import { HandicapChip } from '@/components/handicap/HandicapChip';
 import { StreakChip } from '@/components/stats/StreakChip';
 import { getUserStreak } from '@/lib/stats/getUserStreak';
@@ -64,7 +61,6 @@ import type { ActiveCardState } from '@/lib/games/activeCardState';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import type { GameStatus } from '@/lib/games/status';
-import { leftRoundOf } from '@/lib/cup/cupWithdrawalOutcome';
 import { finishedCupBlocksPlay } from '@/lib/cup/finishedCup';
 import { routing, type AppLocale } from '@/i18n/routing';
 import { appLaunchFlag, appLaunchKey } from '@/lib/app/appLaunch';
@@ -87,8 +83,6 @@ type SearchParams = Promise<{
   // players were told (`/?cancelled=<spillnavn>&told=<n>`).
   cancelled?: string | string[];
   told?: string | string[];
-  // Set by /complete-profile for an invitation that gave no place.
-  invite_notice?: string | string[];
 }>;
 
 // Request-scoped Supabase client + verified user id. The user id is forwarded
@@ -145,10 +139,8 @@ export default async function Home({
   const profileUpdated = first(params.profile) === 'updated';
   const deletedGameName = first(params.deleted);
   const cancelledGameName = first(params.cancelled);
-  const inviteNotice = inviteNoticeKey(first(params.invite_notice));
 
   const t = await getTranslations('home');
-  const tOnboarding = await getTranslations('onboarding');
 
   return (
     <AppShell>
@@ -166,12 +158,6 @@ export default async function Home({
       <Suspense fallback={null}>
         <HomeNudges userId={userId} />
       </Suspense>
-
-      {inviteNotice && (
-        <div className="mb-4">
-          <Banner tone="info" testId="home-invite-notice">{tOnboarding(inviteNotice)}</Banner>
-        </div>
-      )}
 
       {profileUpdated && (
         <div className="mb-4">
@@ -197,9 +183,7 @@ export default async function Home({
       )}
 
       <Suspense fallback={<HomeBodySkeleton />}>
-        <HomeBody
-          hasReceipt={Boolean(inviteNotice) || profileUpdated || Boolean(deletedGameName) || Boolean(cancelledGameName)}
-        />
+        <HomeBody />
       </Suspense>
     </AppShell>
   );
@@ -232,7 +216,7 @@ const activeGamesQuery = (
 
 type GameRow = QueryData<ReturnType<typeof activeGamesQuery>>[number];
 
-async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
+async function HomeBody() {
   const { supabase, userId } = await getHomeContext();
   const locale = await getLocale();
   const t = await getTranslations('home');
@@ -361,8 +345,6 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
           ? new Date(g.created_at)
           : null,
       pairEligible: g.withdrawn_at == null,
-      leftRoundId: leftRoundOf(g.mode_config),
-      status: g.status,
       data: g,
     })),
   );
@@ -441,18 +423,9 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
     discoveryData.friendGames.length > 0 ||
     discoveryData.pendingRequests.length > 0;
 
-  // #3044: a receipt at the top is read first; the questionnaire waits for the
-  // next visit.
-  const surveyAutoOpen = !hasReceipt && (
-    <Suspense fallback={null}>
-      <SurveyAutoOpen userId={userId!} />
-    </Suspense>
-  );
-
   if (isEmptyState) {
     return (
       <>
-        {surveyAutoOpen}
         <section className="flex flex-col items-center text-center">
           <ChampagneMedallion className="mb-7">
             <PinFlag size={72} className="text-primary dark:text-text" />
@@ -617,7 +590,6 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
             </div>
           }
         />
-        <UnknownSetupNotice round={g} />
         {extras.pendingApprovalsForMe > 0 && (
           <SmartLink
             href={`/games/${g.id}/approve`}
@@ -754,7 +726,6 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
 
   return (
     <>
-      {surveyAutoOpen}
       <PageHeader
         title={dateTitle}
         action={headerAction}

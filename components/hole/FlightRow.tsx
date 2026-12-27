@@ -2,7 +2,6 @@
 
 import type { CSSProperties, JSX } from 'react';
 import { useTranslations } from 'next-intl';
-import { spokenText } from '@/lib/leaderboard/miniCupText';
 import { scoreTone } from '@/lib/scoring/scoreTone';
 import { scoreShape, type ScoreShape as ScoreShapeKind } from '@/lib/scoring/scoreShape';
 import { ScoreShape } from '@/components/scoring/ScoreShape';
@@ -20,11 +19,6 @@ export interface FlightRowProps {
   /** #2211: submitted, withdrawn or the page is locked — read-only row. */
   locked: boolean;
   submitted?: boolean;
-  /**
-   * #3199: who the player meets in a minicup, with the strokes in the match. It
-   * takes the place of the stroke badge; `null` = no match on this hole yet.
-   */
-  matchLine?: string | null;
   onSelect: (playerId: string) => void;
 }
 
@@ -99,11 +93,10 @@ export function FlightRow(props: FlightRowProps): JSX.Element {
     active,
     locked,
     submitted = false,
-    matchLine,
     onSelect,
   } = props;
 
-  const strokes = matchLine === undefined ? strokesOnHole(extraStrokes) : null;
+  const strokes = strokesOnHole(extraStrokes);
   const shape = scoreShape(score, par);
   const initialChars = initial && initial.length > 0 ? initial : '?';
 
@@ -135,9 +128,9 @@ export function FlightRow(props: FlightRowProps): JSX.Element {
       data-active={active ? 'true' : 'false'}
       aria-pressed={active}
       aria-label={
-        (score == null
+        score == null
           ? t('scoreRail.rowAriaLabelEmpty', { name })
-          : t('scoreRail.rowAriaLabelScored', { name, score })) + (matchLine ? `. ${spokenText(matchLine)}` : '')
+          : t('scoreRail.rowAriaLabelScored', { name, score })
       }
       disabled={locked}
       onClick={() => onSelect(playerId)}
@@ -157,8 +150,7 @@ export function FlightRow(props: FlightRowProps): JSX.Element {
           minWidth: 0,
           display: 'flex',
           alignItems: 'baseline',
-          columnGap: 8,
-          rowGap: matchLine ? 0 : 8,
+          gap: 8,
           flexWrap: 'wrap',
         }}
       >
@@ -174,14 +166,6 @@ export function FlightRow(props: FlightRowProps): JSX.Element {
         {submitted && (
           <span data-testid="flight-row-submitted" style={{ ...badgeStyle, color: 'var(--text-muted)' }}>
             {t('scoreCard.submittedBadge')}
-          </span>
-        )}
-        {matchLine && (
-          <span
-            data-testid="flight-row-match"
-            style={{ ...badgeStyle, flexBasis: '100%', fontWeight: 400, color: 'var(--text-muted)', whiteSpace: 'normal' }}
-          >
-            {matchLine}
           </span>
         )}
       </span>

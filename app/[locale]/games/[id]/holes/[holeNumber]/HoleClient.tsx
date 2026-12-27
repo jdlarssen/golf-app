@@ -8,7 +8,6 @@ import { currentDeviceUserId } from '@/lib/sync/currentUser';
 import { mergeServerScore } from '@/lib/sync/mergeServerScore';
 import { HoleStrip } from '@/components/hole/HoleStrip';
 import { HoleHero } from '@/components/hole/HoleHero';
-import { MiniCupLine } from '@/components/hole/MiniCupLine';
 import { DistanceToGreen } from '@/components/hole/DistanceToGreen';
 import { OnboardingBanner } from '@/components/hole/OnboardingBanner';
 import { SpecificValueSheet } from '@/components/hole/SpecificValueSheet';
@@ -32,7 +31,6 @@ import {
   lastHoleForRange,
   positionInRange,
 } from '@/lib/games/holeScope';
-import { deliveryCoversWholeTeam } from '@/lib/games/teamDelivery';
 import { WolfChoiceModal } from './WolfChoiceModal';
 import { BingoBangoBongoEntry } from './BingoBangoBongoEntry';
 import { HoleSideContests } from './HoleSideContests';
@@ -56,7 +54,6 @@ import {
 } from './holeCards';
 import { useLocalScoreSave } from './useLocalScoreSave';
 import { useScoreRail } from './useScoreRail';
-import { useMiniCupHole } from './useMiniCupHole';
 import { useWolfHole } from './useWolfHole';
 import { useBingoBangoBongoHoles } from './useBingoBangoBongoHoles';
 import {
@@ -193,7 +190,6 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
     broBridge,
     teeShots,
     sideContest,
-    miniCup,
     players,
   } = resolveHoleClientProps(rawProps);
 
@@ -268,13 +264,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
     };
   }, [gameId, currentHole, players]);
 
-  const cup = useMiniCupHole({ miniCup, gameId, myUserId, currentHole });
-  const seatCards = useHoleCards(gameId, currentHole, players);
-  // #3199: in a minicup the strokes belong to the match of the hole, and the
-  // row says who the player meets.
-  const cards = cup
-    ? seatCards.map((c) => ({ ...c, extraStrokes: cup.strokes(c.userId) ?? 0, matchLine: cup.seatLine(c.userId) }))
-    : seatCards;
+  const cards = useHoleCards(gameId, currentHole, players);
   const scoredHoles = useMyScoredHoles({
     gameId,
     cardMode,
@@ -287,7 +277,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
     holeStripSibling,
     myUserId,
   });
-  const pending = usePendingSyncCount(gameId, myUserId);
+  const pendingCount = usePendingSyncCount(gameId);
 
   const [valueSheetFor, setValueSheetFor] = useState<string | null>(null);
 
@@ -336,14 +326,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
   // Defensive disable — server already redirects on submitted, but keep a
   // safety net for non-active states reached via stale client state.
   const gameInactive = gameStatus !== 'active';
-  const mySeatSubmitted = isMySeatSubmitted(players, seatLookup);
-  const disabled = gameInactive || mySeatSubmitted;
-  // #3174: where each player delivers their own card (patsome, a round card with
-  // team ball), it is a teammate's delivery that locks the strokes here. A player
-  // who has delivered never reaches this page, so the way on stays open, also
-  // from a hole the team left without a score.
-  const lockedByTeammate =
-    mySeatSubmitted && isTeamCollapsedMode && !deliveryCoversWholeTeam(gameMode);
+  const disabled = gameInactive || isMySeatSubmitted(players, seatLookup);
 
   // #1210: chip-triggeren er TASTINGS-ØKTEN — minst ett onSetScore-kall på
   // hullet, uansett hvilket kort det gjelder (alle kall tastes av brukeren
@@ -475,11 +458,10 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
       isStableford={isStableford}
       isTexas={isTexas}
       roundComplete={roundComplete}
-      myScoreEntered={myScoreEntered || lockedByTeammate}
+      myScoreEntered={myScoreEntered}
       isLastHole={currentHole === lastHoleForRange(holeRange)}
       nextHole={currentHole + 1}
-      disabled={gameInactive || (mySeatSubmitted && !lockedByTeammate)}
-      withdrawn={withdrawn}
+      disabled={disabled}
       broBridge={broBridge}
       segmentSibling={segmentSibling}
     />
@@ -546,7 +528,6 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
         }
         distanceLine={<DistanceToGreen center={greenCenter} />}
       />
-      {cup?.line && <MiniCupLine line={cup.line} />}
 
       <OnboardingBanner
         visible={hint.visible}
@@ -615,7 +596,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
         <HoleSyncFooter
           syncing={syncPulse.syncing}
           savedAt={syncPulse.savedAt}
-          pending={pending}
+          pendingCount={pendingCount}
           courseId={courseId}
           currentHole={currentHole}
           scoredThisSession={scoredThisSession}

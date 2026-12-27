@@ -232,6 +232,8 @@ const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImp
 describe('en annen arrangør har registrert imens', () => {
   const CHANGED =
     'En annen har endret sidepoenget, og valget ditt er ikke lagret. Gjør det på nytt hvis du vil bruke det.';
+  const GIR_CHANGED =
+    'En annen har endret GIR-tallene. Tallet ditt kan være byttet ut, og ingenting er lagret ennå. Se over tallene, og trykk «Registrer» igjen.';
   const wake = () => act(async () => fireForeground());
   const count = (team: 1 | 2) => screen.getByTestId(`gir-count-${team}-gir`).props.value as string;
   const selected = (id: string) => screen.getByTestId(`side-award-option-ctp-${id}`).props.accessibilityState.selected as boolean;
@@ -253,8 +255,8 @@ describe('en annen arrangør har registrert imens', () => {
     await fireEvent.press(screen.getByTestId('side-award-register-gir'));
     expect(registerGirCounts).not.toHaveBeenCalled();
     expect([count(1), count(2)]).toEqual(['5', '7']);
-    expect(screen.getByTestId('side-award-error-gir')).toHaveTextContent(CHANGED);
-    expect(spoken.mock.calls).toEqual([[CHANGED]]);
+    expect(screen.getByTestId('side-award-error-gir')).toHaveTextContent(GIR_CHANGED);
+    expect(spoken.mock.calls).toEqual([[GIR_CHANGED]]);
     await fireEvent.press(screen.getByTestId('side-award-register-gir'));
     expect(screen.queryByTestId('side-award-error-gir')).toBeNull();
     expect(registerGirCounts).toHaveBeenCalledWith('cup-1', 'gir', 5, 7);
@@ -439,7 +441,7 @@ describe('en annen arrangør har registrert imens', () => {
       await register('gir');
       expect(registerGirCounts).not.toHaveBeenCalled();
       expect([count(1), count(2)]).toEqual(['6', '8']);
-      expect(screen.getByTestId('side-award-error-gir')).toHaveTextContent(CHANGED);
+      expect(screen.getByTestId('side-award-error-gir')).toHaveTextContent(GIR_CHANGED);
       await register('gir');
       expect(registerGirCounts).toHaveBeenCalledWith('cup-1', 'gir', 6, 8);
     });

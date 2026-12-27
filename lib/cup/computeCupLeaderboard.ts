@@ -26,8 +26,6 @@ export type CupMatchInput = {
   matchLabel: string | null;
   team1PlayerName: string;
   team2PlayerName: string;
-  /** #3174: `matchSides`, for the lists that name a match to whoever finishes it. */
-  sides?: [string, string] | null;
   /**
    * Game-mode for matchen. Brukes av cup-UI for å velge mellom spiller-fokusert
    * («3&2 til Per») og lag-fokusert («3&2 til Lag Skog») result-tekst. Singles
@@ -47,12 +45,6 @@ export type CupMatchInput = {
     | 'best_ball';
   status: 'draft' | 'scheduled' | 'active' | 'finished';
   result: { winnerSide: 1 | 2 | 'tied'; formatted: string } | null;
-  /**
-   * #3174: the holes that keep a started match without a result (`undecidedHoles`),
-   * hidden matches too. `null` = decided or not started. For the organiser only:
-   * the views the players read leave it out.
-   */
-  undecidedHoles?: number[] | null;
   /**
    * Host-kamp (`source_game_id IS NULL`) vs. avledet kamp (#1441, splittet
    * cup-dag). Optional for pre-#1501 call-sites/tester; `getCupSnapshot` setter
@@ -123,8 +115,8 @@ export type CupMatchInput = {
    * holder det utenfor radene, tellingene og poengene.
    */
   isRoundCard?: boolean;
-  /** #3174: it has not started and never will (`neverPlayedMatches`). */
-  neverPlayed?: boolean;
+  /** #3174: the scorecard this match reads is finished, so it can no longer be played. */
+  cardFinished?: boolean;
 };
 
 /**

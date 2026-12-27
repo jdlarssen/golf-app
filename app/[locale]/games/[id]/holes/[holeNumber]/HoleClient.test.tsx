@@ -98,8 +98,6 @@ vi.mock('./useSideClaims', () => ({
   }),
 }));
 
-import { buildMiniCupConfig } from '@/lib/games/miniCup';
-import { stampNewGameModeConfig } from '@/lib/games/modeConfigEdit';
 import { writeScore } from '@/lib/sync/writeScore';
 import { clearUnsavedChoices } from '@/lib/choices/unsavedChoices';
 import { readWolfChoices } from '@/lib/wolf/readWolfChoices';
@@ -115,9 +113,7 @@ import {
   usePendingSyncCount,
   useSiblingScoredHoles,
 } from './holeLiveQueries';
-import { HoleSyncFooter } from './HoleScoreList';
 import { useRefreshOnRise } from './useRefreshOnRise';
-import { cardModeOf } from '@/lib/scoring/modes/types';
 
 const writeScoreMock = writeScore as unknown as Mock;
 const readWolfChoicesMock = readWolfChoices as unknown as Mock;
@@ -220,7 +216,7 @@ beforeEach(() => {
     (args) => new Set(args.myScoredHoles),
   );
   vi.mocked(useSiblingScoredHoles).mockReturnValue(null);
-  vi.mocked(usePendingSyncCount).mockReturnValue({ waiting: 0, refused: 0 });
+  vi.mocked(usePendingSyncCount).mockReturnValue(0);
 });
 
 afterEach(() => {
@@ -286,22 +282,6 @@ describe('HoleClient — bottom CTA', () => {
     render(<HoleClient {...baseProps({ currentHole: 18 })} />);
     const link = screen.getByRole('link', { name: 'Lever scorekort' });
     expect(link.getAttribute('href')).toBe('/games/g1/submit');
-  });
-
-  it('withdrawn: goes on to the next hole without waiting for a score of my own', () => {
-    render(<HoleClient {...baseProps({ currentHole: 7, withdrawn: true })} />);
-    expect(screen.getByRole('link', { name: 'Neste hull · 8' })).toHaveAttribute('href', '/games/g1/holes/8');
-    expect(screen.queryByRole('button', { name: 'Tast inn scoren din' })).toBeNull();
-  });
-
-  it('withdrawn on hole 18, or with every hole of my own filled: never «Lever scorekort»', () => {
-    const { unmount } = render(<HoleClient {...baseProps({ currentHole: 18, withdrawn: true })} />);
-    expect(screen.getByRole('link', { name: 'Tilbake til spillet' })).toHaveAttribute('href', '/games/g1');
-    unmount();
-    const all = Array.from({ length: 18 }, (_, i) => i + 1);
-    render(<HoleClient {...baseProps({ currentHole: 7, withdrawn: true, myScoredHoles: all })} />);
-    expect(screen.getByRole('link', { name: 'Neste hull · 8' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Lever scorekort' })).toBeNull();
   });
 
   it('still activates the CTA when literally everyone has entered a score', () => {
@@ -525,30 +505,10 @@ describe('HoleClient — sync status line (#744)', () => {
     // The UI side of #1370: HoleClient shows whatever usePendingSyncCount
     // gives. That the count leaves out other rounds' queue items is tested
     // in holeLiveQueries.test.ts.
-    vi.mocked(usePendingSyncCount).mockReturnValue({ waiting: 1, refused: 0 });
+    vi.mocked(usePendingSyncCount).mockReturnValue(1);
     render(<HoleClient {...baseProps({ gameId: 'g1' })} />);
-    expect(vi.mocked(usePendingSyncCount)).toHaveBeenCalledWith('g1', expect.any(String));
+    expect(vi.mocked(usePendingSyncCount)).toHaveBeenCalledWith('g1');
     expect(screen.getByTestId('sync-dot')).toBeInTheDocument();
-  });
-
-  it.each([
-    ['only refused strokes in the queue: neither «waiting» nor «saved»', { waiting: 0, refused: 1 }, 0],
-    ['one waits beside a refused one', { waiting: 1, refused: 1 }, 1],
-    ['nothing in the queue', { waiting: 0, refused: 0 }, 1],
-  ])('%s', (_label, pending, lines) => {
-    render(
-      <HoleSyncFooter
-        syncing={false}
-        savedAt="14.05"
-        pending={pending}
-        courseId={null}
-        currentHole={1}
-        scoredThisSession={false}
-        freshPinCount={0}
-        gameInactive={false}
-      />,
-    );
-    expect(screen.queryAllByTestId('sync-dot')).toHaveLength(lines);
   });
 });
 
@@ -751,54 +711,6 @@ describe('HoleClient — deliver CTA for a non-captain (#1577)', () => {
     );
     const link = screen.getByRole('link', { name: 'Lever scorekort' });
     expect(link.getAttribute('href')).toBe('/games/g1/submit');
-  });
-
-  // #3174: a teammate has delivered, which locks the strokes the team shares.
-  // The player's own card is still open, and it is that card they deliver.
-  describe('a teammate has delivered, and I have not', () => {
-    const lockedCard = [{ ...teamCard[0], submitted: true }];
-    const atHole = (currentHole: number, overrides: Partial<HoleClientProps> = {}) =>
-      render(
-        <HoleClient
-          {...baseProps({
-            gameMode: 'patsome',
-            currentHole,
-            players: lockedCard,
-            myUserId: 'u-viewer',
-            myTeamNumber: 1,
-            myTeamScoreOwnerId: 'a-captain',
-            ...overrides,
-          })}
-        />,
-      );
-
-    it('patsome, hole 12 without a score: on to the next hole, with the strokes locked', () => {
-      atHole(12);
-      expect(screen.getByRole('link', { name: /Neste hull/ }).getAttribute('href')).toBe('/games/g1/holes/13');
-      expect(screen.getByTestId('flight-row')).toBeDisabled();
-    });
-
-    it('patsome, hole 18 without a score: deliver', () => {
-      atHole(18);
-      expect(screen.getByRole('link', { name: 'Lever scorekort' }).getAttribute('href')).toBe('/games/g1/submit');
-      expect(screen.getByTestId('flight-row')).toBeDisabled();
-    });
-
-    it('a round card with team ball follows the same rule', () => {
-      atHole(3, {
-        gameMode: 'solo_strokeplay',
-        cardMode: cardModeOf('solo_strokeplay', { team_ball: [{ from: 1, to: 9, format: 'greensome_matchplay' }] }),
-      });
-      expect(screen.getByRole('link', { name: /Neste hull/ })).toBeInTheDocument();
-    });
-
-    it.each<[string, Partial<HoleClientProps>]>([
-      ['the round is finished', { gameStatus: 'finished' }],
-      ['texas_scramble, where one delivers for the team', { gameMode: 'texas_scramble' }],
-    ])('stays closed when %s', (_name, overrides) => {
-      atHole(18, overrides);
-      expect(screen.queryByRole('link', { name: /Lever/ })).not.toBeInTheDocument();
-    });
   });
 });
 
@@ -1565,53 +1477,4 @@ it('reads the page again when the queue replaced a stroke because the team deliv
   render(<HoleClient {...baseProps()} />);
   expect(useRefreshOnRise).toHaveBeenCalledWith('2026-12-25T10:00:00.000Z');
   notice.mockReturnValue('');
-});
-
-describe('HoleClient — a minicup (#3199)', () => {
-  const ids = ['u1', 'u2', 'u3', 'u4'];
-  const miniCup = (last: number): HoleClientProps['miniCup'] => ({
-    setup: 'known',
-    config: stampNewGameModeConfig(buildMiniCupConfig()),
-    // u2 gets a stroke on hole 1–5 in the semifinal against u1.
-    players: ids.map((userId, i) => ({
-      userId,
-      teamNumber: i + 1,
-      flightNumber: 1,
-      courseHandicap: userId === 'u2' ? 15 : 10,
-    })),
-    holes: Array.from({ length: 18 }, (_, i) => ({ number: i + 1, par: 4, strokeIndex: i + 1 })),
-    strokes: ids.flatMap((userId) =>
-      Array.from({ length: last }, (_, i) => ({ userId, holeNumber: i + 1, strokes: 4, clientUpdatedAt: null })),
-    ),
-    names: { u1: 'Selma', u2: 'Aksel', u3: 'Tuva', u4: 'Even' },
-  });
-
-  it('says who you meet under the hole number, and in every row', () => {
-    render(<HoleClient {...baseProps({ gameMode: 'mini_cup', currentHole: 2, miniCup: miniCup(1) })} />);
-    expect(screen.getByTestId('mini-cup-line')).toHaveTextContent('Semifinale mot Aksel');
-    expect(screen.getByTestId('mini-cup-line-side')).toHaveTextContent('Hull 10: finaler');
-    const rows = screen.getAllByTestId('flight-row');
-    expect(rows.map((r) => r.querySelector('[data-testid="flight-row-match"]')?.textContent)).toEqual([
-      'Møter Aksel',
-      'Møter deg · får 1 slag',
-      'Møter Even',
-      'Møter Tuva',
-    ]);
-    // Read out with a comma: a screen reader says the middle dot.
-    expect(rows[1].getAttribute('aria-label')).toMatch(/Møter deg, får 1 slag$/);
-    expect(rows[1]).toHaveAttribute('data-extra-strokes', '1');
-    expect(screen.queryByTestId('flight-row-strokes')).toBeNull();
-  });
-
-  it('an unknown setup is said straight out, and strokes can still be entered', () => {
-    render(<HoleClient {...baseProps({ gameMode: 'mini_cup', miniCup: { setup: 'unknown', canEnterStrokes: true } })} />);
-    expect(screen.getByTestId('mini-cup-line')).toHaveTextContent('Nettsiden kjenner ikke dette oppsettet ennå');
-    expect(screen.getAllByTestId('flight-row').every((r) => !(r as HTMLButtonElement).disabled)).toBe(true);
-    expect(screen.getByTestId('rail-dock')).toBeInTheDocument();
-  });
-
-  it('no line in other formats', () => {
-    render(<HoleClient {...baseProps()} />);
-    expect(screen.queryByTestId('mini-cup-line')).toBeNull();
-  });
 });

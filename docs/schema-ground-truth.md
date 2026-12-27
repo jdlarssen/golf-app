@@ -25,7 +25,7 @@ Typed clients (#672) make wrong column names a compile error — treat a red squ
 
 ## `course_position_reports` (0273, #2464)
 
-- One row per player and course (`primary key (course_id, user_id)`): where the phone was, rounded to 2 decimals, when the player said «Ja, bruk posisjonen» in a round on that course today. Only the server writes (`app/api/courses/[id]/position-report`); a signed-in player reads own rows (RLS «course position reports read own»); anon has no rights. `lib/geo/resolveCoursePosition.ts` turns the reports into the course's place (`position_source = 'players'`). `anonymize_user` deletes the rows.
+- One row per player and course (`primary key (course_id, user_id)`): where the phone was, rounded to 3 decimals, when the player said «Ja, bruk posisjonen» in a round on that course today. Only the server writes (`app/api/courses/[id]/position-report`); a signed-in player reads own rows (RLS «course position reports read own»); anon has no rights. `lib/geo/resolveCoursePosition.ts` turns the reports into the course's place (`position_source = 'players'`). `anonymize_user` deletes the rows.
 
 ## `courses` place (0269, #2464)
 
@@ -92,11 +92,6 @@ Typed clients (#672) make wrong column names a compile error — treat a red squ
   only the round's organiser sets it. A tee a player uses is archived, not deleted, by a course
   save (`planTeeRemovals`).
 
-- **Side and flight in a bundle are changed by the server** (0283, #3174):
-  `guard_game_players_bundle_grouping` refuses a signed-in non-admin that changes `team_number` or
-  `flight_number` on a game in a bundle (`game_in_bundle`, see `games`). Writing the same value
-  again passes, and an INSERT is not checked.
-
 - **Guard trigger `guard_game_players_self_update`** (migrations 0103/0106, #670/#704):
   - A player cannot self-approve their own scorecard or change their own `course_handicap` post-start.
   - A peer may only touch approval columns on another player's row. Since 0191 the peer allowlist
@@ -146,14 +141,6 @@ Typed clients (#672) make wrong column names a compile error — treat a red squ
 - **A stroke keeps its `game_id`, `user_id` and `hole_number`** (0276): `guard_scores_self_update` refuses a signed-in non-admin that changes one of them (42501). A policy cannot hold this rule, because it never sees the old and the new row together.
 - **Second write path: `save_scoring_link_strokes`** (0275): service role only, one outcome per stroke. `entered_by` is the player's own id.
 - **A team's strokes are locked once one of the team has delivered** (0279, #3174), on the holes where the team shares a ball. `team_has_delivered(game, player, hole)` is asked by two restrictive policies (INSERT and UPDATE, global admins pass) and by `save_scoring_link_strokes`, which answers `locked`. `upsert_score_if_newer` answers this one refusal as a stroke that lost to a newer one (`was_applied` false, the stored strokes, a stamp 1 ms after the phone's), so every queue settles it. The policies decide the right to write first: without it the answer is the one above. The link answers `locked` only for a stroke that would have changed the row. A delivered card on such a team is opened by the round's creator, a global admin or the server, and by the creator only for the whole active team in one statement (trigger `guard_shared_card_reopen`). Which holes are shared is `team_shares_ball_on_hole`, the mirror of `modeCollapsesToTeamCard`; `lib/scoring/modes/teamBallDbRule.test.ts` holds the two alike.
-
----
-
-## Requests to join: `group_join_requests` and `game_registration_requests` (0278, 0280, #3192)
-
-- A request keeps what it is for and whom it is for (0278). A withdrawn or rejected request does not change, and none goes back to `pending` (0280). `team_request_id` points at a request in the same game. Triggers: `guard_group_join_requests_self_update` and `guard_game_registration_requests_self_update`.
-- A player who asks to join a game sets the game, themself and the message; `guard_game_registration_requests_self_insert` (0280) writes over the rest. The club twin is `guard_group_join_requests_self_insert` (0255).
-- `decide_join_request` locks the request while it decides (0280). The service role and global admins pass the guards, so server code filters on status in the write itself.
 
 ---
 
@@ -212,11 +199,6 @@ Do **not** assume one shape across the three. `games.status` is a typed enum; th
   (`can_manage_tournament`, the mirror of the tournaments UPDATE policy; a derived game's source
   must be in the same cup), and `group_id` only from a club member. Changing a link to `NULL`
   is never checked (ON DELETE SET NULL). Service role and global admins pass.
-- **A game in a bundle is started by the server** (0283, #3174): `guard_games_bundle_start` refuses
-  a signed-in non-admin that sets `status` to `active` on a round card, a match that reads a round,
-  or a cup game that a match reads (`game_in_bundle`, the mirror of `inBundle` in
-  `lib/games/roundBundle.ts`; `lib/games/roundBundleDbRule.test.ts` holds the two alike). Finish,
-  name and course are not checked here. The sides and flights have the same rule on `game_players`.
 - **Guard trigger `guard_games_league_round_id`** (0186, #2207): a non-null, new or changed
   `league_round_id` only from the service role or a global admin; the flight start inserts
   through the admin client. Clearing it is never checked.
