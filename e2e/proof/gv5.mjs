@@ -29,7 +29,9 @@ const game = async (name, status, players, extra = {}) => {
 };
 const join = async (id, keys) => must(await db.from('game_players').insert(keys.map((k) => ({ game_id: id, user_id: who[k].id, flight_number: 1, accepted_at: stamp() }))).select('user_id'));
 const roster = async (id) => { const ids = must(await db.from('game_players').select('user_id').eq('game_id', id)).map((r) => r.user_id); return Object.keys(who).filter((k) => ids.includes(who[k].id)).sort().join(', '); };
-const add = async (p, k) => { await p.locator('label:visible', { hasText: who[k].name }).locator('input[type="checkbox"]').first().click(); await p.waitForTimeout(600); };
+/** A tap on the name: the box itself lies under its own label. */
+const tile = (p, k) => p.locator('label:visible', { hasText: who[k].name, has: p.locator('input[type="checkbox"]') }).first();
+const add = async (p, k) => { await tile(p, k).click(); await p.waitForTimeout(600); };
 const chip = (p, k) => p.locator('button:visible[aria-label^="Fjern "]', { hasText: who[k].name });
 
 await walk(1, 'Et avslag i «Rediger spill»', async () => {
@@ -51,14 +53,14 @@ await walk(1, 'Et avslag i «Rediger spill»', async () => {
 await walk(2, 'Et avslag på siden for en spiller', async () => {
   const id = who.tuva.id; const read = async () => must(await db.from('users').select('nickname, email').eq('id', id).single()); const first = await read();
   undo.push(async () => must(await db.from('users').update({ nickname: first.nickname }).eq('id', id).select('id').single()));
-  const page = await enter(who.anne.email); const form = seen(page, 'admin-player-form'); const nick = form.locator('input[name="nickname"]'); const mail = form.locator('input[name="email"]'); const save = form.locator('button[type="submit"]');
-  await go(page, `/admin/spillere/${id}`); await nick.fill('Skrevet nå'); await form.locator('input[name="level"][value="senior"]').check();
+  const page = await enter(who.anne.email); const form = seen(page, 'admin-player-form'); const nick = form.locator('input[name="nickname"]'); const mail = form.locator('input[name="email"]'); const save = form.locator('button[type="submit"]'); const level = (name) => form.locator('label', { hasText: name }).click();
+  await go(page, `/admin/spillere/${id}`); await nick.fill('Skrevet nå'); await level('Senior');
   // «a@b» is an address to the browser, not to the server.
   await mail.fill('a@b'); await save.click(); await seen(page, 'admin-player-form-error').waitFor({ timeout: 40000 }); await page.waitForTimeout(2000);
   console.log('  setningen:', (await seen(page, 'admin-player-form-error').innerText()).trim());
   say('kallenavnet står etter avslaget', await nick.inputValue(), 'Skrevet nå'); say('klassen står', await form.locator('input[name="level"]:checked').getAttribute('value'), 'senior');
   say('ingenting er lagret', (await read()).nickname, first.nickname); await shot(page, '2-avslag');
-  await form.locator('input[name="level"][value="normal"]').check(); await mail.fill(first.email); await save.click(); await page.waitForURL(/status=updated/, { timeout: 60000 }); await page.waitForTimeout(2500);
+  await level('Voksen'); await mail.fill(first.email); await save.click(); await page.waitForURL(/status=updated/, { timeout: 60000 }); await page.waitForTimeout(2500);
   say('adressen er rettet: kallenavnet er lagret', (await read()).nickname, 'Skrevet nå'); say('setningen er borte', await seen(page, 'admin-player-form-error').count(), 0);
 });
 
@@ -69,16 +71,17 @@ await walk(3, 'Et utkast: legg til, lagre, åpne igjen, fjern, lagre', async () 
     await page.locator('button:visible', { hasText: 'Lagre utkast' }).last().click(); await page.waitForURL(/status=updated/, { timeout: 60000 }); await page.waitForTimeout(2000);
   };
   await go(page, step4); await add(page, 'aksel'); await save(); say('Aksel er lagt til', await roster(id), 'aksel, kari, ola');
-  await go(page, step4); say('åpnet igjen: Aksel står i lista', await chip(page, 'aksel').count(), 1); await shot(page, '3-aapnet-igjen');
-  await chip(page, 'aksel').click(); await page.waitForTimeout(600); await save(); say('Aksel er fjernet', await roster(id), 'kari, ola');
+  await go(page, step4); say('åpnet igjen: Aksel er krysset av', await tile(page, 'aksel').locator('input').isChecked(), true); await shot(page, '3-aapnet-igjen');
+  await tile(page, 'aksel').click(); await page.waitForTimeout(600); await save(); say('Aksel er fjernet', await roster(id), 'kari, ola');
 });
 
 await walk(4, 'En planlagt runde: legg til, lagre, åpne igjen, fjern, lagre', async () => {
   const id = await game(`TEST-Spillerliste-${n}`, 'scheduled', ['kari', 'ola']); const page = await enter(who.kari.email); const part = `/games/${id}/rediger?del=spillere`;
   const save = async () => { await seen(page, 'save-changes').click(); await page.waitForURL(/status=updated/, { timeout: 60000 }); await page.waitForTimeout(2500); };
-  await go(page, `/games/${id}/rediger`); await go(page, part); await add(page, 'aksel'); await save(); say('Aksel er lagt til', await roster(id), 'aksel, kari, ola');
-  await go(page, '/profile'); await go(page, part); say('åpnet igjen: Aksel står i lista', await chip(page, 'aksel').count(), 1); await shot(page, '4-aapnet-igjen');
-  await chip(page, 'aksel').click(); await page.waitForTimeout(600); await save(); say('Aksel er fjernet', await roster(id), 'kari, ola');
+  // The list on a planned round has the players Kari shares a round or a club with: Per, not Aksel.
+  await go(page, `/games/${id}/rediger`); await go(page, part); await add(page, 'per'); await save(); say('Per er lagt til', await roster(id), 'kari, ola, per');
+  await go(page, '/profile'); await go(page, part); say('åpnet igjen: Per står i lista', await chip(page, 'per').count(), 1); await shot(page, '4-aapnet-igjen');
+  await chip(page, 'per').click(); await page.waitForTimeout(600); await save(); say('Per er fjernet', await roster(id), 'kari, ola');
 });
 
 await walk(5, 'Noen melder seg på mens arrangøren har «Rediger spill» åpen', async () => {

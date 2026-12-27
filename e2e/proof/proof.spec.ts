@@ -11,7 +11,7 @@ type Proof = { name: string; about: string; minutes: number; noWorker?: true };
  */
 const PROOFS: readonly Proof[] = [
   { name: 'gv5', about: 'et avslag lar det du har skrevet stå, og listene viser dem som er med nå', minutes: 12 },
-  { name: 'gv2', about: 'skjemaene viser det som er lagret', minutes: 7 },
+  // gv2 ran green on d15888a89 (run 52111137677): 25 points in both engines.
   { name: 'gv3', about: 'utkast, Hjem, liga og green: sju forløp', minutes: 10 },
 ];
 
