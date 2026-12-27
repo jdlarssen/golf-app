@@ -43,6 +43,21 @@ const NONE = 'none';
 const winnerOf = (award: WinnerAward) => (award.noWinner ? NONE : (award.winnerUserId ?? ''));
 const countText = (count: number | null) => (count === null ? '' : String(count));
 
+/**
+ * Det arrangøren har valgt eller skrevet, men ikke lagret. `known` er det serveren kan ha uten at
+ * en annen har endret noe: verdien da valget ble gjort, og det du selv har sendt uten å få svar.
+ */
+type Draft = { value: string; known: string[] };
+const draftOf = (was: Draft | null | undefined, value: string, stored: string): Draft => ({
+  value,
+  known: was?.known ?? [stored],
+});
+const sentWithoutAnswer = (was: Draft | null | undefined): Draft | null =>
+  was ? { ...was, known: [...was.known, was.value] } : null;
+/** Har en annen registrert noe annet enn det som står her? */
+const changedByOther = (now: string, shown: string, draft: Draft | null | undefined) =>
+  now !== shown && !(draft?.known ?? []).includes(now);
+
 export function CupSideAwards({ route }: ScreenProps<'CupSideAwards'>) {
   const { colors, ui } = useTheme();
   const bottomInset = useBottomInsetUnlessKeyboard();
@@ -183,8 +198,8 @@ function WinnerCard({
 }) {
   const { colors, ui } = useTheme();
   // Bare det arrangøren har valgt selv. Ellers følger kortet serveren.
-  const [draft, setDraft] = useState<string | null>(null);
-  const choice = draft ?? winnerOf(award);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const choice = draft?.value ?? winnerOf(award);
   const [search, setSearch] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -202,7 +217,7 @@ function WinnerCard({
   });
 
   const pick = (value: string) => {
-    setDraft(value);
+    setDraft((was) => draftOf(was, value, winnerOf(award)));
     setSaved(null);
     setError(null);
   };
@@ -219,8 +234,9 @@ function WinnerCard({
         setError(sideAwardFailureText(now.reason));
         return;
       }
-      // Rettet av en annen imens, og ikke valgt her: vis det nye, og lagre ikke.
-      if (draft === null && now.award && now.award.kind !== 'gir' && winnerOf(now.award) !== choice) {
+      // Rettet av en annen imens: vis det nye, og lagre ikke før neste trykk.
+      if (now.award && now.award.kind !== 'gir' && changedByOther(winnerOf(now.award), choice, draft)) {
+        setDraft(null);
         setError(FINISH_APP_TEXT.awardChanged);
         return;
       }
@@ -230,6 +246,7 @@ function WinnerCard({
         setDraft(null);
         setSaved(choice);
       } else {
+        setDraft(sentWithoutAnswer);
         setError(sideAwardFailureText(result.reason));
       }
     } finally {
@@ -310,6 +327,8 @@ function WinnerCard({
   );
 }
 
+const NO_COUNTS = { team1: null, team2: null };
+
 function GirCard({
   cupId,
   award,
@@ -329,9 +348,9 @@ function GirCard({
 }) {
   const { colors, ui } = useTheme();
   // Bare tallene arrangøren har skrevet selv. Ellers følger feltene serveren.
-  const [draft, setDraft] = useState<{ team1?: string; team2?: string }>({});
-  const team1 = draft.team1 ?? countText(award.team1Count);
-  const team2 = draft.team2 ?? countText(award.team2Count);
+  const [draft, setDraft] = useState<{ team1: Draft | null; team2: Draft | null }>(NO_COUNTS);
+  const team1 = draft.team1?.value ?? countText(award.team1Count);
+  const team2 = draft.team2?.value ?? countText(award.team2Count);
   const [busy, setBusy] = useState(false);
   // `busy` is drawn one render late; the ref stops a second tap before that.
   const sending = useRef(false);
@@ -354,9 +373,10 @@ function GirCard({
       }
       // Begge lagene skrives. Et tall en annen har rettet imens, vises først.
       if (now.award?.kind === 'gir') {
-        const next1 = draft.team1 ?? countText(now.award.team1Count);
-        const next2 = draft.team2 ?? countText(now.award.team2Count);
-        if (next1 !== team1 || next2 !== team2) {
+        const other1 = changedByOther(countText(now.award.team1Count), countText(Number(team1)), draft.team1);
+        const other2 = changedByOther(countText(now.award.team2Count), countText(Number(team2)), draft.team2);
+        if (other1 || other2) {
+          setDraft((was) => ({ team1: other1 ? null : was.team1, team2: other2 ? null : was.team2 }));
           setError(FINISH_APP_TEXT.awardChanged);
           return;
         }
@@ -364,9 +384,10 @@ function GirCard({
       const result = await registerGirCounts(cupId, award.id, Number(team1), Number(team2));
       if (result.ok) {
         onSaved({ ...award, team1Count: Number(team1), team2Count: Number(team2) });
-        setDraft({});
+        setDraft(NO_COUNTS);
         setSaved({ team1: countText(Number(team1)), team2: countText(Number(team2)) });
       } else {
+        setDraft((was) => ({ team1: sentWithoutAnswer(was.team1), team2: sentWithoutAnswer(was.team2) }));
         setError(sideAwardFailureText(result.reason, award.maxPerTeam));
       }
     } finally {
@@ -376,6 +397,8 @@ function GirCard({
   };
 
   const field = (team: 1 | 2, name: string, value: string) => {
+    const key = team === 1 ? 'team1' : 'team2';
+    const stored = countText(team === 1 ? award.team1Count : award.team2Count);
     const label = formatMessage(SIDE_AWARD_TEXT.girCount, { team: name });
     return (
       <View style={styles.girField}>
@@ -384,7 +407,7 @@ function GirCard({
           <TextInput
             value={value}
             onChangeText={(next) => {
-              setDraft((was) => ({ ...was, [`team${team}`]: next.replace(/\D/g, '') }));
+              setDraft((was) => ({ ...was, [key]: draftOf(was[key], next.replace(/\D/g, ''), stored) }));
               setSaved(null);
               setError(null);
             }}
