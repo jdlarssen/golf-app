@@ -54,7 +54,7 @@ const measure = (page) => page.evaluate(() => {
   const fits = (cell) => { const range = document.createRange(); range.selectNodeContents(cell); const text = range.getBoundingClientRect(); const c = cell.getBoundingClientRect(); return text.left >= c.left - 0.5 && text.right <= c.right + 0.5; };
   const locked = lines.flatMap((r) => [...r.children].slice(0, 3));
   return {
-    left: rows.map((r) => (r.children.length > 1 ? [...r.children].slice(0, 3).map(x) : [x(r.querySelector('span'))]).join('/')).join(' '),
+    left: rows.map((r) => (r.children.length > 1 ? [...r.children].slice(0, 3).map(x) : [x(r.querySelector('span') ?? r.children[0])]).join('/')).join(' '),
     groups: rows.filter((r) => r.children.length === 1).map((r) => r.innerText.trim()).join(', '), scrolled: box.scrollLeft, scrolls: box.scrollWidth > box.clientWidth + 1,
     heads: head.map((h) => h.innerText.trim()).join(' '), headsFit: head.slice(0, 3).every(fits),
     lastRound: head.at(-1).getBoundingClientRect().right <= box.getBoundingClientRect().right + 1,
@@ -116,6 +116,7 @@ try {
   await open(page, `/liga/${three.id}`);
   const small = await measure(page);
   check('tre runder: tabellen ruller ikke, og overskriftene får plass', `${small.scrolls} ${small.headsFit}`, 'false true');
+  check('tre runder: ingen celle er låst', await page.getByTestId('liga-standings').locator('.sticky').count(), 0);
   await page.screenshot({ path: `${out}/3-tre-runder.png` });
 
   await open(page, `/embed/liga/${total.spectate_token}`);
