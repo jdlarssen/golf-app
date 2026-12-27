@@ -177,6 +177,16 @@ Helper functions er `SECURITY DEFINER` for å unngå rekursjons-feller.
 - `users.guest_created_by` er ikke lesbar for klienter (ingen kolonnerettighet, som `email`), og skrives bare av tjenesteklienten og global admin (`guard_users_guest_created_by`).
 - Fasit: `supabase/tests/round_and_own_row_rules_test.sql`.
 
+## Sluttspill over to runder — hvem leser og skriver (0289)
+
+- `knockouts` og `knockout_balls` leses gjennom `can_view_knockout`: den som laget det, en spiller i en koblet ball som ikke er utkast, og global admin. Slagene i en annen ball åpnes ikke. Skal en side vise dem, leser serveren med tjenesterollen etter at `can_view_knockout` har svart ja, spurt med innloggingen til den som spør. Med tjenesterollen er `auth.uid()` tom, og svaret er nei.
+- Ingen innlogget klient skriver til de to tabellene, og det finnes ingen policy for det. `link_knockout_round` og `award_knockout_match` skriver, og bare tjenesterollen kaller dem. Ruta sjekker hvem som spør, før den kaller.
+- Koblingen til en ball står i `knockout_balls` og aldri på `games`, for arrangøren kan skrive til sitt eget spill.
+- En koblet ball beholder oppsettet sitt. Andelen av handicap er låst for alle (`knockout_allowance_locked`), `mode_config` og `game_mode` for alle innloggede (`knockout_setup_locked`). En lagring som sender dem uendret, går gjennom. Alt annet i redigeringen kan lagres som før.
+- En spiller står i én ball per runde (`knockout_player_twice`), også for tjenesterollen. Skal en spiller flyttes, tar du raden ut av den ene ballen før du legger den inn i den andre.
+- Lås i samme rekkefølge som `link_knockout_round`: først `knockouts`, så radene i `games` sortert på id. Triggeren `guard_knockout_ball_roster` må hete noe som kommer før `guard_mini_cup_roster` i alfabetet, for den siste låser `games`.
+- Fasit: `supabase/tests/knockouts_test.sql`.
+
 ## Lagets slag låses når én på laget har levert (0279)
 
 - På et hull der laget deler én ball, tar databasen ikke imot slag for laget når en aktiv makker har levert. Det gjelder vanlig føring, arrangøren og føringslenken. Global admin slipper gjennom, som på et levert kort.
