@@ -85,8 +85,8 @@ export function HandicapCard({
   );
 }
 
-/** «Handicapet ditt er oppdatert.» der kortet sto. Målene er «Startkontingent betalt». */
-export function HandicapReceipt({ receiptRef }: { receiptRef?: Ref<View> }) {
+/** «Handicapet ditt er oppdatert.», eller tallet som gjelder nå, der kortet sto. Målene er «Startkontingent betalt». */
+export function HandicapReceipt({ text, receiptRef }: { text: string; receiptRef?: Ref<View> }) {
   const { colors } = useTheme();
   return (
     <View
@@ -98,7 +98,7 @@ export function HandicapReceipt({ receiptRef }: { receiptRef?: Ref<View> }) {
       testID="hcp-receipt"
     >
       <HakeIcon color={colors.scoreUnderFg} size={18} strokeWidth={2.2} />
-      <Text style={[styles.receiptText, { color: colors.scoreUnderFg }]}>{HANDICAP_TEXT.receipt}</Text>
+      <Text style={[styles.receiptText, { color: colors.scoreUnderFg }]}>{text}</Text>
     </View>
   );
 }

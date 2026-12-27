@@ -1942,10 +1942,28 @@ describe('GameHome — handicapkortet før runden (#2297)', () => {
     mockFetchOwnProfile.mockResolvedValue(ownProfile(30, 11.1));
     await fireEvent.press(screen.getByTestId('hcp-card-confirm'));
     await waitFor(() => expect(screen.getByTestId('hcp-card-body')).toHaveTextContent(/11,1/));
+    expect(screen.queryByTestId('hcp-receipt')).toBeNull();
     expect(mockSaveHandicap).not.toHaveBeenCalled();
     // Knappen er ikke låst: spilleren kan svare på det nye tallet.
     await fireEvent.press(screen.getByTestId('hcp-card-confirm'));
     await waitFor(() => expect(mockSaveHandicap).toHaveBeenCalledWith(expect.anything(), 11.1));
+  });
+
+  // Lagringen et annet sted flyttet datoen også, så kortet har ingenting å spørre om lenger.
+  it('«Ja, stemmer» når tallet nettopp er endret et annet sted: kortet går bort, og det nye tallet står der', async () => {
+    mockFetchOwnProfile.mockResolvedValue(ownProfile(35));
+    setBundle('scheduled');
+    await renderHome();
+    await screen.findByTestId('hcp-card');
+    mockFetchOwnProfile.mockResolvedValue(ownProfile(0, 15));
+    await fireEvent.press(screen.getByTestId('hcp-card-confirm'));
+    expect(await screen.findByTestId('hcp-receipt')).toHaveTextContent('Handicapet ditt er nå 15,0.');
+    expect(screen.queryByTestId('hcp-card')).toBeNull();
+    expect(mockSaveHandicap).not.toHaveBeenCalled();
+    // Endres det en gang til, følger linja med.
+    mockFetchOwnProfile.mockResolvedValue(ownProfile(0, -1.2));
+    await act(async () => fireForeground());
+    expect(screen.getByTestId('hcp-receipt')).toHaveTextContent('Handicapet ditt er nå +1,2.');
   });
 
   it('en eldre henting som svarer sent, legger ikke det gamle tallet tilbake på kortet', async () => {
