@@ -445,7 +445,7 @@ describe('en annen arrangør har registrert imens', () => {
       views(before, before, gir({ team1Count: 6, team2Count: 5 }));
       (registerGirCounts as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
       await renderAwards();
-      await fireEvent.changeText(screen.getByTestId('gir-count-1-gir'), '6');
+      await fireEvent.changeText(screen.getByTestId('gir-count-1-gir'), '06');
       await register('gir');
       await fireEvent.changeText(screen.getByTestId('gir-count-1-gir'), '7');
       await register('gir');
