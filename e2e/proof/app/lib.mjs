@@ -71,7 +71,7 @@ export function telefon(serial = 'emulator-5554', navn = '', { stopWhenGone = fa
     return [...xml.matchAll(/<node ([^>]*?)\/?>/g)].map(([, line]) => {
       const a = Object.fromEntries([...line.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, k, v]) => [k, plain(v)]));
       const [x1, y1, x2, y2] = (a.bounds?.match(/-?\d+/g) ?? [0, 0, 0, 0]).map(Number);
-      return { id: a['resource-id'] ?? '', text: a.password === 'true' ? '' : a.text || a['content-desc'] || '', app: a.package, x1, y1, x2, y2, x: (x1 + x2) / 2, y: (y1 + y2) / 2, seen: x2 > x1 && y2 > y1 };
+      return { id: a['resource-id'] ?? '', text: a.password === 'true' ? '' : a.text || a['content-desc'] || '', app: a.package, x1, y1, x2, y2, x: (x1 + x2) / 2, y: (y1 + y2) / 2, seen: x2 > x1 && y2 > y1, on: a.selected === 'true' || a.checked === 'true', enabled: a.enabled === 'true' };
     });
   };
   const hit = (target) => (n) => n.seen && (typeof target === 'string' ? n.id === target : n.text.includes(target.text));
@@ -208,12 +208,31 @@ export function telefon(serial = 'emulator-5554', navn = '', { stopWhenGone = fa
     },
     /** The phone's own back button. */
     tilbake: async () => { shell('input keyevent 4'); await wait(900); },
-    /** The phone's Home button, then the app again. The app lives on behind, unlike in `apne`. */
-    bortOgTilbake: async () => {
+    /** Up to the top of the page again. */
+    topp: async (times = 5) => {
+      for (let i = 0; i < times; i++) { shell(`input swipe ${size.w / 2} ${size.h * 0.35} ${size.w / 2} ${size.h * 0.8} 250`); await wait(400); }
+      await wait(600);
+    },
+    /** Empties a field and leaves the cursor in it. */
+    tom: async (target) => {
+      await phone.trykk(target);
+      await wait(500);
+      shell(`input keyevent 123 ${'67 '.repeat(30)}`);
+      await wait(400);
+    },
+    /** A link to a page of the run's website, opened in the app, on top of what stands there. */
+    lenke: async (path) => {
+      if (!/^\/[\w/-]+$/.test(path)) throw new Error('lenke() takes a plain path only');
+      shell(`am start -W -n ${APP}/.MainActivity -a android.intent.action.VIEW -d '${process.env.EXPO_PUBLIC_WEB_BASE_URL}${path}'`, 120000);
+      await wait(1500);
+    },
+    /** The phone's Home button, then the app again. The app lives on behind, unlike in `apne`. `mens` runs while it is away. */
+    bortOgTilbake: async (mens = async () => {}) => {
       const pid = shell(`pidof ${APP}`).trim();
       shell('input keyevent 3');
       const away = await til(() => nodes().some((n) => n.app?.startsWith('com.android.launcher')), Boolean, 15);
       if (!away) throw new Error('The app did not go to the background');
+      await mens();
       shell(`am start -W -n ${APP}/.MainActivity`, 120000);
       if (shell(`pidof ${APP}`).trim() !== pid) throw new Error('The app was started again, it did not come back');
     },
@@ -316,4 +335,32 @@ export function telefon(serial = 'emulator-5554', navn = '', { stopWhenGone = fa
     },
   };
   return phone;
+}
+
+/** What the proofs of old values share: a part that stops is a red point, and the next one is still tried. */
+export function deler(phone) {
+  const now = (id) => til(() => phone.tekstI(id), (text) => text !== '', 10);
+  const node = (id) => phone.nodes().find((n) => n.seen && n.id === id);
+  const find = async (id, from) => {
+    if (await phone.rull(id, 6, from)) return true;
+    await phone.topp();
+    return phone.rull(id, 10, from);
+  };
+  return {
+    now, node, find,
+    press: async (id) => { if (!(await find(id))) throw new Error(`${id} did not come into view`); await phone.trykk(id); },
+    /** Is the choice on? Waits a little, for an answer from the server may be on its way. */
+    valgt: (id, seconds = 20) => til(() => node(id)?.on ?? false, Boolean, seconds),
+    /** Waits until the target says exactly this, and gives back what it said last. */
+    sier: (id, want, seconds = 25) => til(() => phone.tekstI(id), (text) => text === want, seconds),
+    /** Waits until the target is gone while `still` stands: an empty reading is not a target that went away. */
+    borte: (id, still, seconds = 25) => til(() => { const all = phone.nodes().filter((n) => n.seen); return all.some((n) => n.id === still) && !all.some((n) => n.id === id); }, Boolean, seconds),
+    part: async (title, run) => {
+      try { await run(); } catch (e) {
+        check(`${title}: kjørte til slutt`, e.message, true);
+        try { phone.bilde(`stopp-${title}`); } catch (x) { console.log(`  ${x.message}`); }
+        try { await phone.nett(true); } catch (x) { console.log(`  ${x.message}`); }
+      }
+    },
+  };
 }

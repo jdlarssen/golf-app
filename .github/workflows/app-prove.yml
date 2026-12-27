@@ -242,6 +242,18 @@ jobs:
           OUT: test-results/app/gamle-verdier
         run: node e2e/proof/app/gamle-verdier.mjs
 
+      - name: 'Proof: old values, part 2, the cup'
+        if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
+        env:
+          OUT: test-results/app/gamle-verdier-2
+        run: node e2e/proof/app/gamle-verdier-2.mjs
+
+      - name: 'Proof: old values, part 2, the rest'
+        if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
+        env:
+          OUT: test-results/app/gamle-verdier-3
+        run: node e2e/proof/app/gamle-verdier-3.mjs
+
       - name: 'Proof: strokes, with and without network'
         if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
         env:
