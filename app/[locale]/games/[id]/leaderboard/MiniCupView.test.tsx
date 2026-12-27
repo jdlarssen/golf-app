@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { miniCupRound } from '@/lib/games/__fixtures__/miniCupRound';
+import { knockoutBall, miniCupRound } from '@/lib/games/__fixtures__/miniCupRound';
 import type { MiniCupResult } from '@/lib/scoring/modes/miniCup';
 import { MiniCupLiveView, MiniCupResultView } from './MiniCupView';
 
@@ -74,5 +74,46 @@ describe('MiniCupResultView', () => {
   it('says who led when the final was never finished', () => {
     showResult(miniCupRound({ through: 12, finalHole10: 5 }));
     expect(screen.getByTestId('mini-cup-match-final')).toHaveTextContent('Finale. Selma 1 opp · Ikke avgjort');
+  });
+});
+
+// The drawings «Resultatet» and «Stillingen» for eight and sixteen players.
+describe('a ball in a knockout', () => {
+  const ball = (size: 8 | 16, round: 1 | 2, number: number) =>
+    knockoutBall({ bracket: { size, round, ball: number }, bLeavesAfter: 18 });
+  const places = () => screen.getAllByTestId(/^mini-cup-place-/).map((row) => row.textContent);
+  const winners = () => screen.getAllByTestId(/^mini-cup-place-/).filter((row) => row.dataset.winner === 'true');
+
+  it('round 1 says who goes on, and shows no place in the knockout', () => {
+    showResult(ball(8, 1, 1));
+    const title = screen.getByRole('heading', { level: 1 });
+    expect(title).toHaveTextContent(/^Selma er\s*i finalen$/);
+    expect(title.querySelector('.text-accent-on-strong')).toBeNull();
+    expect(screen.getByTestId('mini-cup-hero')).toHaveTextContent('Runde 1 av 2');
+    expect(screen.getByTestId('mini-cup-hero')).not.toHaveTextContent('Sluttresultat');
+    expect(screen.getByTestId('mini-cup-final-line')).toHaveTextContent('Tuva er nr. 2 i ball A');
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Nr.', 'Spiller i ball A']);
+    expect(places()).toEqual(['1SelmaDu', '2Tuva', '3Even', '4Aksel']);
+    expect(winners()).toHaveLength(0);
+    expect(sections()).toEqual(['finals', 'semifinals']);
+  });
+
+  it('only the ball with the final has a winner in gold', () => {
+    const { unmount } = showResult(ball(8, 2, 1));
+    expect(screen.getByRole('heading', { level: 1 }).querySelector('.text-accent-on-strong')).toHaveTextContent('sluttspillet');
+    expect(winners()).toHaveLength(1);
+    expect(sections()).toEqual(['finals']);
+    unmount();
+    showResult(ball(16, 2, 3));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Selma fikk\s*9\. plass$/);
+    expect(places()).toEqual(['9SelmaDu', '10Tuva', '11Even', '12Aksel']);
+    expect(winners()).toHaveLength(0);
+  });
+
+  it('two matches over 18 holes stand in one part on the board', () => {
+    render(<MiniCupLiveView {...shared} result={ball(8, 2, 2)} anyStrokes />);
+    expect(sections()).toEqual(['finals']);
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Hull 1–18');
+    expect(screen.getByTestId('mini-cup-match-final')).toHaveTextContent('Om 5. plass');
   });
 });

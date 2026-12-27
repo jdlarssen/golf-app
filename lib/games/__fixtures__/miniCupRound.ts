@@ -54,9 +54,12 @@ export function knockoutBall(opts: {
   bracket: KnockoutBracket;
   awarded?: MiniCupAward[];
   bLeavesAfter?: number;
+  /** Cuts the round short for all four. */
+  through?: number;
 }): MiniCupResult {
-  const { bracket, awarded = [], bLeavesAfter = 3 } = opts;
+  const { bracket, awarded = [], bLeavesAfter = 3, through = 18 } = opts;
   const gross = (id: string, hole: number) => {
+    if (hole > through) return null;
     if (id === 'b') return hole > bLeavesAfter ? null : 5;
     if (id === 'd') return hole === 1 || hole === 10 ? 5 : 4;
     return id === 'a' ? 3 : 4;

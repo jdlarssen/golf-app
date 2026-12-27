@@ -4,14 +4,16 @@ import { LeaderboardBackLink } from '@/components/ui/LeaderboardBackLink';
 import { CHAMP } from '@/lib/og/palette';
 import {
   miniCupBoard,
-  miniCupFinalLine,
+  miniCupHero,
+  miniCupPlaces,
   miniCupResultSections,
   spokenText,
   type MiniCupMatchRow,
+  type MiniCupPlaces,
   type MiniCupSection,
   type MiniCupT,
 } from '@/lib/leaderboard/miniCupText';
-import type { MiniCupPlayerLine, MiniCupResult } from '@/lib/scoring/modes/miniCup';
+import type { MiniCupResult } from '@/lib/scoring/modes/miniCup';
 import { LeaderboardHeader, LeaderboardShell } from './LeaderboardChrome';
 import { ShareResultButton } from './ShareResultButton';
 
@@ -34,7 +36,7 @@ const byKey =
   (key, values) =>
     t(key as Parameters<MiniCupTranslations>[0], values);
 
-/** The four matches while the round is on (#3199, the drawing «Stillingen»). */
+/** The matches while the round is on (#3199, the drawing «Stillingen»). */
 export function MiniCupLiveView({
   result,
   gameName,
@@ -59,8 +61,9 @@ export function MiniCupLiveView({
 }
 
 /**
- * The finished minicup (the drawing «Resultatet»): the winner on green, places
- * 1–4 on the dark board, and the four matches. Only the winner is gold.
+ * The finished minicup (the drawing «Resultatet»): the winner on green, the
+ * places on the dark board, and the matches. Only the one who won it all is gold,
+ * so a ball in round 1 of a knockout has no gold.
  */
 export function MiniCupResultView({
   result,
@@ -84,8 +87,8 @@ export function MiniCupResultView({
   const tShare = useTranslations('leaderboard.shareCard');
   const tCommon = useTranslations('leaderboard.common');
   const text = { t: byKey(t), nameOf };
-  const winner = result.players.find((p) => p.rank === 1);
-  const finalLine = miniCupFinalLine(result, text);
+  const hero = miniCupHero(result, text);
+  const places = miniCupPlaces(result, text.t);
 
   return (
     <LeaderboardShell chromeless={inTabs} flush footerSlot={footerSlot} shareAtFoot={false}>
@@ -98,23 +101,27 @@ export function MiniCupResultView({
             <LeaderboardBackLink href={backHref} label={tCommon('backAriaLabel')} tone="onStrong" />
           )}
           <span className="inline-flex min-h-[26px] items-center rounded-full border border-on-strong/35 px-2.5 py-1 text-xs font-semibold tabular-nums">
-            {`${tShare('finalResult')} · ${tShare('holes', { n: holeCount })}`}
+            {result.bracket?.round === 1
+              ? t('roundOneOfTwo')
+              : `${tShare('finalResult')} · ${tShare('holes', { n: holeCount })}`}
           </span>
         </div>
         <p className="truncate text-xs font-semibold text-accent-on-strong">
           {[gameName, courseName].filter(Boolean).join(' · ')}
         </p>
         <h1 className="mt-1.5 break-words font-serif text-[min(2.25rem,14vw)]/[1.11] font-medium">
-          {winner
-            ? t.rich('wonCup', {
-                name: nameOf(winner.userId),
-                gold: (chunks) => <span className="block text-accent-on-strong">{chunks}</span>,
-              })
-            : tShare('gameFinished')}
+          {hero ? (
+            <>
+              {hero.lines[0]}{' '}
+              <span className={`block ${hero.wonAll ? 'text-accent-on-strong' : ''}`}>{hero.lines[1]}</span>
+            </>
+          ) : (
+            tShare('gameFinished')
+          )}
         </h1>
-        {finalLine && (
+        {hero?.sub && (
           <p data-testid="mini-cup-final-line" className="mt-1 text-[0.8125rem]/[1.385] opacity-85">
-            {finalLine}
+            {hero.sub}
           </p>
         )}
         <ShareResultButton onStrong />
@@ -124,17 +131,17 @@ export function MiniCupResultView({
         <table className="w-full border-separate border-spacing-0">
           <thead>
             <tr className="text-xs font-semibold">
-              <th scope="col" className="w-[2.875rem] pr-1.5 text-center font-semibold">{t('place')}</th>
-              <th scope="col" className="pl-1 text-left font-semibold">{t('player')}</th>
+              <th scope="col" className="w-[2.875rem] pr-1.5 text-center font-semibold">{places.place}</th>
+              <th scope="col" className="pl-1 text-left font-semibold">{places.player}</th>
             </tr>
           </thead>
           <tbody>
-            {result.players.map((player) => (
+            {places.rows.map((row) => (
               <PlaceRow
-                key={player.userId}
-                player={player}
-                name={nameOf(player.userId)}
-                you={player.userId === viewerUserId ? t('you') : null}
+                key={row.userId}
+                row={row}
+                name={nameOf(row.userId)}
+                you={row.userId === viewerUserId ? t('you') : null}
                 openLabel={t('notDecided')}
               />
             ))}
@@ -150,24 +157,24 @@ export function MiniCupResultView({
 }
 
 function PlaceRow({
-  player,
+  row,
   name,
   you,
   openLabel,
 }: {
-  player: MiniCupPlayerLine;
+  row: MiniCupPlaces['rows'][number];
   name: string;
   you: string | null;
   openLabel: string;
 }): JSX.Element {
-  const winner = player.rank === 1;
+  const winner = row.isChampion;
   const cell = `flex items-center rounded-[7px] bg-surface text-text ${winner ? 'min-h-[3.125rem] border-[1.5px]' : 'min-h-[2.75rem]'}`;
   const ring = winner ? { borderColor: CHAMP } : undefined;
   return (
-    <tr data-testid={`mini-cup-place-${player.userId}`} data-winner={winner}>
+    <tr data-testid={`mini-cup-place-${row.userId}`} data-winner={winner}>
       <td className="pr-1.5 pt-1.5">
         <span className={`${cell} justify-center font-serif text-[1.375rem]/[1.27] font-medium tabular-nums`} style={ring}>
-          {player.rank ?? (
+          {row.place ?? (
             <>
               <span aria-hidden="true">{NO_PLACE}</span>
               <span className="sr-only">{openLabel}</span>
