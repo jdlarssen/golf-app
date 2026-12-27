@@ -660,7 +660,7 @@ describe('oppsettet er endret av en annen imens', () => {
       expect(screen.getByTestId('create-cup-awards')).toBeTruthy();
     });
 
-    it('hjulet stoppet mens planen ble lagret: du blir stående, og neste trykk sender den nye tiden', async () => {
+    it('hjulet stoppet mens planen ble lagret: du blir stående, det står hvorfor, og neste trykk sender den nye tiden', async () => {
       await renderWizard({ cupId: 'utkast' });
       await touchPlan();
       await fireEvent.press(screen.getByTestId('create-teeoff-line'));
@@ -673,9 +673,12 @@ describe('oppsettet er endret av en annen imens', () => {
       const sent = planWithTime();
       await act(async () => answer({ ok: true }));
       expect(screen.getByTestId('create-cup-plan')).toBeTruthy();
-      expect(screen.queryByTestId('create-cup-error')).toBeNull();
+      expect(screen.getByTestId('create-cup-error')).toHaveTextContent(
+        'Du endret starttiden mens planen ble lagret. Trykk «Neste» igjen, så lagres den nye tiden.',
+      );
       theirs({ plan: sent });
       await next();
+      expect(screen.queryByTestId('create-cup-error')).toBeNull();
       expect(saveCupPlan).toHaveBeenCalledTimes(2);
       expect(new Date(planWithTime().teeOffAt!).getHours()).toBe(14);
       expect(screen.getByTestId('create-cup-awards')).toBeTruthy();
