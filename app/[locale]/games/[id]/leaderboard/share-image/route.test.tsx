@@ -16,7 +16,8 @@ import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import { getGameWithPlayers } from '@/lib/games/getGameWithPlayers';
 import { buildModeResultForGame } from '@/lib/scoring/buildModeResultForGame';
 import type { SoloStrokeplayResult } from '@/lib/scoring/modes/types';
-import { miniCupRound } from '@/lib/games/__fixtures__/miniCupRound';
+import type { MiniCupResult } from '@/lib/scoring/modes/miniCup';
+import { knockoutBall, miniCupRound } from '@/lib/games/__fixtures__/miniCupRound';
 
 vi.mock('@/lib/auth/userId', () => ({ getProxyVerifiedUserId: vi.fn() }));
 vi.mock('@/lib/games/getGameWithPlayers', () => ({ getGameWithPlayers: vi.fn() }));
@@ -218,18 +219,27 @@ describe('share-image route gate (#2312)', () => {
       const row = props.row as { name: string } | undefined;
       return [...(row ? [row.name] : []), ...(lines ?? []).map((line) => line.map((w) => w.text).join(' ')), ...words(props.children)];
     };
-    const headlineOf = async (finalHole10?: number) => {
+    const wordsFor = async (result: MiniCupResult, name = 'Minicupen') => {
       vi.mocked(getProxyVerifiedUserId).mockResolvedValue('user-a');
-      mockGame({ name: 'Minicupen', game_mode: 'mini_cup' }, [
+      mockGame({ name, game_mode: 'mini_cup' }, [
         ['a', 'Anna Lie'],
         ['b', 'Bjørn Aas'],
         ['c', 'Cato Moe'],
         ['d', 'Dina Vik'],
       ]);
-      vi.mocked(buildModeResultForGame).mockResolvedValue(miniCupRound({ finalHole10 }));
+      vi.mocked(buildModeResultForGame).mockResolvedValue(result);
       await callRoute();
       return words(rendered.element);
     };
+    const headlineOf = (finalHole10?: number) => wordsFor(miniCupRound({ finalHole10 }));
+
+    it('a ball in round 1 of a knockout: its name, the order in the ball, and no result yet', async () => {
+      const round1 = knockoutBall({ bracket: { size: 8, round: 1, ball: 2 }, bLeavesAfter: 18 });
+      const text = await wordsFor(round1, 'Helgecupen, runde 1, ball B');
+      expect(text).toEqual(expect.arrayContaining(['Runde 1 av 2', 'Rekkefølgen i ball B', 'Anna er', 'i finalen']));
+      expect(text.find((word) => word.startsWith('Helgecupen'))).toMatch(/^Helgecupen, runde 1, ball B/);
+      expect(text.join(' ')).toMatch(/· 8 /);
+    });
 
     it.each([
       ['won on the course', 5],

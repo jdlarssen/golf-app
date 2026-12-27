@@ -107,6 +107,14 @@ export type KnockoutMatchName =
  */
 export function knockoutMatchName(
   bracket: KnockoutBracket | null | undefined,
+  matchId: 'final' | 'bronze',
+): KnockoutMatchName;
+export function knockoutMatchName(
+  bracket: KnockoutBracket | null | undefined,
+  matchId: MiniCupMatchId,
+): KnockoutMatchName | null;
+export function knockoutMatchName(
+  bracket: KnockoutBracket | null | undefined,
   matchId: MiniCupMatchId,
 ): KnockoutMatchName | null {
   const isFirstNine = matchId === 'sf1' || matchId === 'sf2';
@@ -122,6 +130,11 @@ export function knockoutMatchName(
   }
   if (isFirstNine) return { name: 'semifinal' };
   return { name: matchId === 'final' ? 'final' : 'bronze_final' };
+}
+
+/** What the winner of a ball in round 1 plays next. */
+export function matchAfterRound1(size: KnockoutSize): 'final' | 'semifinal' {
+  return size === 8 ? 'final' : 'semifinal';
 }
 
 /** The place in the whole knockout, from the place in the ball. Round 1 gives none. */

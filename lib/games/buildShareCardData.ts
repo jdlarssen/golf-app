@@ -12,6 +12,8 @@
  */
 
 import type { TeamNames } from '@/lib/games/teamNames';
+import { knockoutPlace } from '@/lib/knockout/bracket';
+import type { KnockoutBracket } from '@/lib/knockout/setup';
 import { miniCupFinal, type MiniCupResult } from '@/lib/scoring/modes/miniCup';
 import type { MatchplayMatchResult, ModeResult, ShambleHoleRow, SoloStrokeplayHoleRow } from '@/lib/scoring/modes/types';
 import { vsParOverPlayed } from '@/lib/leaderboard/vsPar';
@@ -96,7 +98,10 @@ export type ShareCardMatch = {
   sides: [ShareCardMatchSide, ShareCardMatchSide];
 };
 
-/** A player's place in a minicup (#3199); `null` while the match that gives it is open. */
+/**
+ * A player's place in a minicup (#3199); `null` while the match that gives it is
+ * open. In round 1 of a knockout it is only the order in the ball.
+ */
 export type ShareCardCupPlace = { rank: number | null; name: string; memberNames: string[] };
 
 export type ShareCardModel = {
@@ -118,6 +123,8 @@ export type ShareCardModel = {
    * is the final, for the round report. Only set for a minicup.
    */
   cupPlaces?: ShareCardCupPlace[];
+  /** #3199: which ball in a knockout for eight or sixteen this is. */
+  cupBall?: KnockoutBracket;
   /** Resolved side-tournament winners; pass-through with isSharer computed. */
   sideTournaments: ShareCardSide[];
 };
@@ -393,11 +400,22 @@ export function buildShareCardData(opts: {
     case 'mini_cup': {
       const final = miniCupFinalWithWinner(result);
       const match = final ? buildShareCardData({ ...opts, result: final }).match : null;
+      const { bracket } = result;
       const cupPlaces = result.players.map(({ userId, rank }) => {
         const name = nameByUserId.get(userId) ?? playerFallback;
-        return { rank, name, memberNames: [name] };
+        const place = bracket?.round === 2 ? knockoutPlace(bracket, rank) : rank;
+        return { rank: place, name, memberNames: [name] };
       });
-      return { band: 'matchplay', podium: [], winners: [], sharerStrip: null, match, cupPlaces, sideTournaments };
+      return {
+        band: 'matchplay',
+        podium: [],
+        winners: [],
+        sharerStrip: null,
+        match,
+        cupPlaces,
+        ...(bracket ? { cupBall: bracket } : {}),
+        sideTournaments,
+      };
     }
 
     default: {

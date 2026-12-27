@@ -1243,6 +1243,19 @@ describe('mini_cup — the four places, and the final as the match (#3199)', () 
     expect(places(miniCupRound({ through: 3 }))?.map(([rank]) => rank)).toEqual([null, null, null, null]);
   });
 
+  it('a ball in a knockout has the places in the whole knockout, and in round 1 the order in the ball', () => {
+    const ranks = (round: 1 | 2, ball: number) => {
+      const bracket = { size: 16, round, ball } as const;
+      const model = card(knockoutBall({ bracket, bLeavesAfter: 18 }));
+      expect(model.cupBall).toEqual(bracket);
+      return model.cupPlaces?.map((p) => p.rank);
+    };
+    expect(ranks(1, 3)).toEqual([1, 2, 3, 4]);
+    expect(ranks(2, 1)).toEqual([1, 2, 3, 4]);
+    expect(ranks(2, 3)).toEqual([9, 10, 11, 12]);
+    expect(card(miniCupRound()).cupBall).toBeUndefined();
+  });
+
   it('the finalists, the winner and the margin', () => {
     const { band, match } = card(miniCupRound({ finalHole10: 5 }), 'c');
     expect(band).toBe('matchplay');

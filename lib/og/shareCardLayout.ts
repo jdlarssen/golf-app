@@ -1,5 +1,7 @@
 import type { ShareCardModel } from '@/lib/games/buildShareCardData';
 import { isAutoGameName } from '@/lib/games/autoGameName';
+import { splitBallName } from '@/lib/knockout/roundPlan';
+import type { KnockoutBracket } from '@/lib/knockout/setup';
 
 /**
  * Every measure of the result card (`leaderboard/share-image`, #942) in one
@@ -79,6 +81,56 @@ export function cardKicker(gameName: string, courseName: string | null): string 
     : text;
 }
 
+/** The kicker's line: the card's width between its margins, in px. */
+const KICKER_WIDTH = 936;
+
+/**
+ * How wide a text is in the kicker's type at most, in px: the widest letter of
+ * each group in Inter 600 at 26px. Anything outside Latin counts as an emoji.
+ */
+function kickerWidth(text: string): number {
+  return Array.from(text).reduce((sum, char) => {
+    if (/[ .,:;·|’'!iIjl]/.test(char)) return sum + 9;
+    if (/[ftr()/-]/.test(char)) return sum + 13;
+    if (/[mwMW@%ÆæŒœ…–—©¼½¾]/.test(char)) return sum + 27;
+    if (/[^\u0020-\u017f]/.test(char)) return sum + 36;
+    return sum + (/\p{Lu}/u.test(char) ? 21 : 18);
+  }, 0);
+}
+
+/**
+ * The kicker for a ball in a knockout (#3199). The card that says who won it all
+ * has the name of the knockout, every other card the name of the ball. When the
+ * line is too long the course is cut first and then the name: which ball it is
+ * always shows.
+ */
+export function knockoutKicker(
+  gameName: string,
+  courseName: string | null,
+  bracket: KnockoutBracket,
+): string {
+  const split = splitBallName(gameName.trim(), bracket);
+  const ball = bracket.round === 2 && bracket.ball === 1 ? '' : split.ball;
+  const course = courseName?.trim() ?? '';
+  const repeats = course !== '' && isAutoGameName(split.name, course);
+  if (repeats && ball === '') return cardKicker(split.name, course);
+
+  const fits = (text: string) => kickerWidth(text) <= KICKER_WIDTH;
+  /** `text` cut to the longest that fits between the two others, or `null` when under four characters do. */
+  const cut = (before: string, text: string, after: string): string | null => {
+    const chars = Array.from(text);
+    if (fits(before + text + after)) return before + text + after;
+    for (let n = chars.length - 1; n >= 4; n -= 1) {
+      const line = `${before}${chars.slice(0, n).join('').trimEnd()}…${after}`;
+      if (fits(line)) return line;
+    }
+    return null;
+  };
+  const name = `${split.name}${ball}`;
+  const withCourse = course === '' || repeats ? null : cut(`${name} · `, course, '');
+  return withCourse ?? cut('', split.name, ball) ?? name;
+}
+
 /** The first word of a name: «Marte L.» → «Marte». */
 export function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? '';
@@ -149,6 +201,8 @@ const HEADLINE_GAP = 20;
 const META_GAP = 20;
 const META_LINE = 37;
 const ROWS_GAP = 60;
+/** «Rekkefølgen i ball A» over the rows, with the air under it. */
+const ROWS_HEADING = 32 + 20;
 const ROW_GAP = 20;
 const ROW_FRAME = 52; // 24 + 24 padding, 2 + 2 border
 const MEDALLION = 76;
@@ -190,7 +244,7 @@ export function shareCardHeight(
   h += HEADLINE_GAP + opts.headlineLines * Math.ceil(opts.headlineFontSize * 1.02);
   h += META_GAP + metaLines * META_LINE;
   if (names.length > 0) {
-    h += ROWS_GAP + (names.length - 1) * ROW_GAP;
+    h += ROWS_GAP + (names.length - 1) * ROW_GAP + (model?.cupBall?.round === 1 ? ROWS_HEADING : 0);
     for (const name of names) {
       h += ROW_FRAME + Math.max(MEDALLION, estimateLines(name, CHARS_PER_LINE.row) * ROW_LINE);
     }
