@@ -102,6 +102,15 @@ export function formatStubDate(iso: string | null, zone?: string | null): string
   return `${capitalize(WEEKDAYS_SHORT[p.weekday])} ${formatShortDateNb(roundDayDate(date, zone))}`;
 }
 
+/** Dagen inne i en setning: «søndag 10.10» (#3199). På rundens egen klokke, som {@link formatStubDate}. */
+export function formatWeekdayNumeric(iso: string | null, zone?: string | null): string | null {
+  const date = parse(iso);
+  if (!date) return null;
+  const p = wallParts(date, zone);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${WEEKDAYS[p.weekday]} ${pad(p.day)}.${pad(p.month + 1)}`;
+}
+
 /**
  * Kalenderdatoen i enhetens lokaltid (#2265): ukesrekka i Rundedagboka leser
  * uker og år med den i stedet for webbens `osloParts` (se toppen av fila).

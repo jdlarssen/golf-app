@@ -93,6 +93,9 @@ const VARIANT_BY_ROUTE = {
   LeagueRoundStart: 'default',
   MarkerApprove: 'default',
   LeagueCard: 'default',
+  Knockout: 'default',
+  KnockoutDecide: 'default',
+  KnockoutRound2: 'default',
   SyncLab: 'default',
 } as const satisfies Record<keyof RootStackParamList, ErrorBoundaryVariant>;
 
