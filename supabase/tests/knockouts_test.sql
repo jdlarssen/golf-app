@@ -32,7 +32,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 create extension if not exists pgrowlocks with schema extensions;
 
-select plan(158);
+select plan(164);
 
 \ir fixtures/rls_helpers.psql
 
@@ -749,6 +749,30 @@ select is(torny_rls.ko_seat(
 select is(torny_rls.ko_seat(
   $$ update public.games set tournament_id = '00000000-0000-4000-a000-0000002890c1' where id = torny_rls.ko_ball(1, 3) $$),
   'accepted', 'G12: and joins a cup as before');
+
+-- The start time of a ball that has started belongs to its setup.
+select is(torny_rls.ko_seat(torny_rls.ko_set($$ status = 'active', started_at = now() $$)),
+  'accepted', 'G14: the organiser starts the ball');
+select is(torny_rls.ko_seat(
+  torny_rls.ko_set($$ started_at = now() $$),
+  torny_rls.ko_set($$ status = 'active', started_at = now() - interval '1 hour' $$)),
+  'knockout_setup_locked', 'G15: the start time stands from then on');
+select is(torny_rls.ko_seat(
+  torny_rls.ko_set('started_at = null'),
+  torny_rls.ko_set($$ status = 'active', started_at = now() - interval '1 hour' $$)),
+  'knockout_setup_locked', 'G16: and is not taken away');
+select is(torny_rls.ko_seat(
+  torny_rls.ko_set('started_at = started_at, tournament_id = null'),
+  torny_rls.ko_set($$ status = 'active', started_at = now() - interval '1 hour',
+                      tournament_id = '00000000-0000-4000-a000-0000002890c1' $$)),
+  'accepted', 'G17: the same start time sent once more goes through');
+select is(torny_rls.ko_seat('select 1',
+  torny_rls.ko_set($$ status = 'active', started_at = now() - interval '1 hour' $$) || ';' || torny_rls.ko_set('started_at = now()')),
+  'accepted', 'G18: the service role can set it again');
+select is(torny_rls.ko_seat(
+  $$ update public.games set started_at = now() where id = torny_rls.ko_ball(1, 3) $$,
+  $$ update public.games set status = 'active', started_at = now() - interval '1 hour' where id = torny_rls.ko_ball(1, 3) $$),
+  'accepted', 'G19: a game outside a knockout is as before');
 
 -- A game outside a knockout: no row in `knockouts` is locked, and the game only by the
 -- foreign key. seed_active_game() is another format.

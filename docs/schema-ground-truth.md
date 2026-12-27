@@ -260,7 +260,7 @@ Do **not** assume one shape across the three. `games.status` is a typed enum; th
   for every writer (`knockout_allowance_locked`), `mode_config` and `game_mode` for everybody signed
   in (`knockout_setup_locked`). Sending the same value again goes through. Nor does anybody signed in
   turn on `repeat_weekly` or set `tournament_id`, `source_game_id` or `league_round_id` there (same
-  word); the links can be cleared.
+  word); the links can be cleared. `started_at` stands once it is set.
 - A player is in one ball per round (`guard_knockout_ball_roster` on `game_players`, every writer,
   `knockout_player_twice`). Who withdrew after the ball started still counts there. To move a player
   between two balls before they start, take them out of the first one first.
