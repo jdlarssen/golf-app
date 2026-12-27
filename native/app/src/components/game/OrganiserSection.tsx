@@ -365,8 +365,9 @@ export function OrganiserSection({
    */
   const sendInvite = useCallback(async () => {
     Keyboard.dismiss();
-    if (sending.current.has('invite')) return;
-    sending.current.add('invite');
+    const key = `invite:${inviteEmail.trim()}`;
+    if (sending.current.has(key)) return;
+    sending.current.add(key);
     setBusy(true);
     setNotice(null);
     try {
@@ -381,7 +382,7 @@ export function OrganiserSection({
       setNotice(describeInviteFailure('invite_failed'));
     } finally {
       await onChanged();
-      sending.current.delete('invite');
+      sending.current.delete(key);
       setBusy(false);
     }
   }, [game.id, inviteEmail, onChanged, setNotice]);

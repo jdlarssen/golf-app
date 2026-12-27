@@ -1293,6 +1293,31 @@ describe('OrganiserSection — trykk med tastaturet oppe', () => {
     expect(dismiss).toHaveBeenCalled();
   });
 
+  it('et navn i lista: feiler det, virker et nytt trykk på samme navn', async () => {
+    jest.mocked(addPlayerToGame).mockResolvedValueOnce({ ok: false, reason: 'db' } as never);
+    await openList();
+    await fireEvent.press(screen.getByTestId('organiser-candidate-user-new'));
+    await fireEvent.press(screen.getByTestId('organiser-candidate-user-new'));
+    expect(addPlayerToGame).toHaveBeenCalledTimes(2);
+  });
+
+  it('en invitasjon til en ny adresse går også mens den forrige er på vei', async () => {
+    let finish: (result: never) => void = () => undefined;
+    jest.mocked(inviteToGame).mockImplementationOnce(() => new Promise((resolve) => (finish = resolve as never)));
+    await openList();
+    await fireEvent.changeText(screen.getByTestId('organiser-invite-email'), 'en@example.com');
+    // Navnet blir ferdig først og åpner knappene igjen.
+    const [invite, name] = ['organiser-invite-submit', 'organiser-candidate-user-new'].map((id) => screen.getByTestId(id));
+    await act(async () => {
+      fireEvent.press(invite);
+      fireEvent.press(name);
+    });
+    await fireEvent.changeText(screen.getByTestId('organiser-invite-email'), 'to@example.com');
+    await fireEvent.press(screen.getByTestId('organiser-invite-submit'));
+    expect(jest.mocked(inviteToGame).mock.calls.map(([, email]) => email)).toEqual(['en@example.com', 'to@example.com']);
+    await act(async () => finish({ ok: true, kind: 'sent' } as never));
+  });
+
   it('«Trekk» uteblir ikke når en annen handling lagres i mellomtiden', async () => {
     let finish: (result: { ok: true }) => void = () => undefined;
     jest.mocked(reopenScorecard).mockImplementationOnce(() => new Promise((resolve) => (finish = resolve as never)));
