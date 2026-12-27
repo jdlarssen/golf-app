@@ -331,6 +331,25 @@ describe('GenerateMatchesWizard: back after the cup was changed', () => {
     expect(singles(1)).toHaveTextContent('3 av 3');
   });
 
+  it('new sessions in the same format: the numbers start over', () => {
+    const custom = (first: 'fourball_matchplay' | 'singles_matchplay') => (
+      <GenerateMatchesWizard {...BASE} presetId="tilpasset" customSessions={[first, 'singles_matchplay']} players={SIX} />
+    );
+    const { rerender } = render(custom('fourball_matchplay'));
+    lowerSingles(1);
+    rerender(custom('singles_matchplay'));
+    expect(singles(1)).toHaveTextContent('3 av 3');
+  });
+
+  it('a player who leaves and comes back: the number is held down by the smaller team, and returns', () => {
+    const { rerender } = render(<GenerateMatchesWizard {...BASE} players={SIX} />);
+    fireEvent.click(screen.getByTestId('cup-session-minus-2'));
+    rerender(<GenerateMatchesWizard {...BASE} players={SIX.filter((p) => p.id !== 'p5')} />);
+    expect(singles(2)).toHaveTextContent('2 av 2');
+    rerender(<GenerateMatchesWizard {...BASE} players={SIX} />);
+    expect(singles(2)).toHaveTextContent('2 av 3');
+  });
+
   it('the same cup in another order keeps the matches', () => {
     leaveAndReturn({}, { players: [...SAVED].reverse() });
     expect(screen.getByTestId('cup-wizard-step2')).toBeInTheDocument();

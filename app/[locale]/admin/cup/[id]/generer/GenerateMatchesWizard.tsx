@@ -876,9 +876,10 @@ function Step2BundlePreview({
 
 /**
  * Next keeps the page alive while it is hidden, with the teams and the matches it
- * had. A new player, team or format in the cup starts the steps over. The teams the
- * organiser chose stand, except for a player with a new team saved under «Spillere»,
- * and so do the numbers of matches, until the format is another. The error stands too:
+ * had. The steps start over when a player joins or leaves, and when a saved team, the
+ * format, its sessions or the way of pairing is another. The teams the organiser chose
+ * stand, except for a player with a new team saved under «Spillere», and so do the
+ * numbers of matches, until the format or its sessions are others. The error stands too:
  * the server can send the new list together with its refusal.
  */
 export function GenerateMatchesWizard(props: WizardProps) {
@@ -909,8 +910,8 @@ export function GenerateMatchesWizard(props: WizardProps) {
   }
 
   // #1883: organisatorens nedjusteringer av matchantall per økt, nøklet på
-  // øktas posisjon i den effektive sesjonslista. Engangs-input som lag-
-  // delingen — lagres ikke; regenerering senere starter fra derivert antall.
+  // øktas posisjon i den effektive sesjonslista. De lagres ikke i databasen, og
+  // står til formatet eller øktene endres, eller siden lastes på nytt.
   const sessionsKey = JSON.stringify([presetId, customSessions]);
   const [counts, setCounts] = useState<{ sessionsKey: string; overrides: Record<number, number> }>(
     { sessionsKey, overrides: {} },
