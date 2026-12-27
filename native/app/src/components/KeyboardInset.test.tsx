@@ -237,8 +237,8 @@ it('KEYBOARD_SCROLL_PROPS slipper også trykket fram, så hver skjerm med tekstf
   });
 });
 
-// Vakten på knappene som ikke kan angres («Lever») og på bakteppet til et ark med
-// felt. Regelen er rullefeltets egen (`_keyboardIsDismissible` i RN).
+// Vakten på bakteppet til et ark med felt. Regelen er rullefeltets egen
+// (`_keyboardIsDismissible` i RN).
 describe('useKeyboardGuard: første trykk lukker bare tastaturet', () => {
   const setup = async (os: 'ios' | 'android', version?: number) => {
     jest.replaceProperty(Platform, 'OS', os);
