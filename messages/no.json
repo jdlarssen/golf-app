@@ -9312,6 +9312,7 @@
     "roundOneOfTwo": "Runde 1 av 2",
     "orderInBall": "Nr.",
     "playerInBall": "Spiller i ball {ball}",
+    "orderHeading": "Rekkefølgen i ball {ball}",
     "you": "Du"
   }
 }

@@ -16,9 +16,11 @@ import { formatDisplayLabelKey } from '../../../../lib/games/formatLabel';
 import { isHoleInRange } from '../../../../lib/games/holeScope';
 import { formatVsPar } from '../../../../lib/leaderboard/vsPar';
 import { nobodyWon, podiumFor, type Podium, type PodiumRow } from '../../../../lib/leaderboard/podium';
+import { ballLabel } from '../../../../lib/knockout/roundPlan';
 import { formatPublicName } from '../../../../lib/names/formatPublicName';
 import {
   MAX_SHARED_NAMES,
+  brokenLines,
   headlineSpec,
   headlineWordLines,
   keepGoldTogether,
@@ -32,6 +34,7 @@ import {
 } from '../../../../lib/og/shareCardHeadline';
 import {
   cardKicker,
+  knockoutKicker,
   chooseHeadline,
   shareCardHeight,
 } from '../../../../lib/og/shareCardLayout';
@@ -41,7 +44,7 @@ import { miniCupHero } from '../../../../lib/leaderboard/miniCupText';
 import type { GameBundle } from '../data/gameBundle';
 import { formatNameList } from './display';
 import { formatMessage } from './kavalkadeCopy';
-import { MINI_CUP_TEXT } from './miniCupCopy';
+import { MINI_CUP_TEXT, miniCupT } from './miniCupCopy';
 import { miniCupTextOptions } from './miniCupGame';
 import { RESULT_APP_TEXT, RESULT_CARD_TEXT, RESULT_MODE_TEXT } from './resultCardCopy';
 import { teamMembers } from './teamBoard';
@@ -52,6 +55,10 @@ export type ResultCardModel = {
   kicker: string;
   headline: { lines: Word[][]; fontSize: number };
   meta: string;
+  /** Øverst til høyre: «Sluttresultat», eller «Runde 1 av 2» (#3199). */
+  label: string;
+  /** «Rekkefølgen i ball A» over radene i runde 1 av et sluttspill (#3199). */
+  rowsHeading: string | null;
   rows: CardRow[];
   tagline: Word[];
   /** Bildets høyde i rutas piksler; bredden er alltid 1080. */
@@ -111,6 +118,9 @@ function cardWords(spec: HeadlineSpec): Word[] {
       return matchWonWords(spec);
     case 'cupWon':
       return cupWonWords(spec.name);
+    case 'cupNext':
+    case 'cupPlace':
+      return cupBallLines(spec).flat();
     case 'won':
     case 'shared':
     case 'sharedMany': {
@@ -127,6 +137,14 @@ const matchWonWords = ({ names, margin }: Extract<HeadlineSpec, { kind: 'matchWo
 
 /** «Selma vant minicupen» (#3199). */
 const cupWonWords = (name: string): Word[] => templateWords(MINI_CUP_TEXT.wonCup, { name });
+
+/** «Anna er» «i finalen», eller «Cato fikk» «5. plass» (#3199). */
+const cupBallLines = (spec: Extract<HeadlineSpec, { kind: 'cupNext' | 'cupPlace' }>): Word[][] =>
+  brokenLines(
+    spec.kind === 'cupNext'
+      ? miniCupT('hero.next', { name: spec.name, match: spec.match })
+      : miniCupT('hero.place', { name: spec.name, place: spec.place }),
+  );
 
 function templateFor(kind: 'won' | 'shared' | 'sharedMany', at: boolean): string {
   const t = RESULT_CARD_TEXT;
@@ -147,14 +165,19 @@ export function modeLabel(mode: string, config: unknown): string {
 function cardModel(bundle: GameBundle, model: ShareCardModel, spec: HeadlineSpec): ResultCardModel {
   const { game } = bundle;
   const holes = bundle.holes.filter((hole) => isHoleInRange(hole.holeNumber, game.holeRange));
-  const kicker = cardKicker(game.name, bundle.courseName);
+  const { cupBall } = model;
+  const kicker = cupBall
+    ? knockoutKicker(game.name, bundle.courseName, cupBall)
+    : cardKicker(game.name, bundle.courseName);
   const words = cardWords(spec);
-  const variants = [headlineWordLines(words, spec), [words]];
+  const broken =
+    spec.kind === 'cupNext' || spec.kind === 'cupPlace' ? cupBallLines(spec) : headlineWordLines(words, spec);
+  const variants = [broken, [words]];
   const choice = chooseHeadline(variants.map(lineText));
   const active = bundle.players.filter((player) => player.withdrawnAt == null).length;
   const meta = [
     modeLabel(game.gameMode, game.modeConfig),
-    formatMessage(RESULT_CARD_TEXT.players, { n: active }),
+    formatMessage(RESULT_CARD_TEXT.players, { n: cupBall?.size ?? active }),
     osloDate(game.endedAt, 'nb-NO'),
     holes.length === 9 ? formatMessage(RESULT_CARD_TEXT.holes, { n: holes.length }) : null,
   ]
@@ -168,12 +191,15 @@ function cardModel(bundle: GameBundle, model: ShareCardModel, spec: HeadlineSpec
       fontSize: choice.fontSize,
     },
     meta,
+    label: cupBall?.round === 1 ? MINI_CUP_TEXT.roundOneOfTwo : RESULT_CARD_TEXT.finalResult,
+    rowsHeading: cupBall?.round === 1 ? miniCupT('orderHeading', { ball: ballLabel(1, cupBall.ball) }) : null,
     rows: model.band === 'matchplay' ? matchRows(model) : placementRows(model, unplaced),
     tagline: keepGoldTogether(templateWords(RESULT_CARD_TEXT.taglinePun)),
     height: shareCardHeight(model, {
       headlineLines: choice.lines,
       headlineFontSize: choice.fontSize,
-      kicker,
+      // `knockoutKicker` gir alltid én linje.
+      kicker: cupBall ? undefined : kicker,
       meta,
       unplaced,
     }),
@@ -246,6 +272,10 @@ function sentenceFor(
         celebrates: true,
         resultInSentence: true,
       };
+    // #3199: en ball i et sluttspill får setningen fra `miniCupHero`, med «Du»-navnene.
+    case 'cupNext':
+    case 'cupPlace':
+      return { ...CALM, lines: cupBallLines(spec), resultInSentence: true };
     case 'won':
     case 'shared':
     case 'sharedMany':

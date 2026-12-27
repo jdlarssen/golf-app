@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { FLAGGED_POINTS } from '@/lib/games/__fixtures__/flaggedPointsGames';
 import { buildShareCardData, type ShareCardModel, type ShareCardRow } from '@/lib/games/buildShareCardData';
+import type { KnockoutBracket } from '@/lib/knockout/setup';
 import type { ModeResult } from '@/lib/scoring/modes/types';
 
 import { createTranslator } from 'next-intl';
 import messages from '@/messages/no.json';
 
-import { headlineSpec, resultWords, scoreFigure, signedCount, type ShareResultT } from './shareCardHeadline';
+import { brokenLines, headlineSpec, resultWords, scoreFigure, signedCount, type ShareResultT } from './shareCardHeadline';
 
 function row(rank: number, members: string[], score: ShareCardRow['score']): ShareCardRow {
   return { rank, name: members.join(' / '), memberNames: members, score, isSharer: false };
@@ -281,5 +282,41 @@ describe('headlineSpec — a minicup (#3199)', () => {
     expect(headlineSpec(cup(['Selma L.', 'Tuva M.', 'Even A.', 'Aksel B.'], [null, null, 3, 4]))).toEqual({
       kind: 'finished',
     });
+  });
+});
+
+// The drawing «Delekortet» for eight and sixteen (#3199).
+describe('headlineSpec: a ball in a knockout', () => {
+  const ball = (cupBall: KnockoutBracket, ranks: (number | null)[]): ShareCardModel => ({
+    ...placement([]),
+    band: 'matchplay',
+    cupPlaces: ['Anna L.', 'Bo M.', 'Cato A.', 'Dina B.'].map((name, i) => ({ rank: ranks[i], name, memberNames: [name] })),
+    cupBall,
+  });
+
+  it('round 1 says what number 1 goes on to, and nobody has won', () => {
+    expect(headlineSpec(ball({ size: 8, round: 1, ball: 1 }, [1, 2, 3, 4]))).toEqual({ kind: 'cupNext', name: 'Anna', match: 'final' });
+    expect(headlineSpec(ball({ size: 16, round: 1, ball: 3 }, [1, 2, 3, 4]))).toEqual({
+      kind: 'cupNext',
+      name: 'Anna',
+      match: 'semifinal',
+    });
+  });
+
+  it('round 2 says who won the knockout, or which place number 1 in the ball got', () => {
+    expect(headlineSpec(ball({ size: 8, round: 2, ball: 1 }, [1, 2, 3, 4]))).toEqual({ kind: 'cupWon', name: 'Anna' });
+    expect(headlineSpec(ball({ size: 16, round: 2, ball: 4 }, [13, 14, 15, 16]))).toEqual({
+      kind: 'cupPlace',
+      name: 'Anna',
+      place: 13,
+    });
+    expect(headlineSpec(ball({ size: 16, round: 2, ball: 4 }, [null, null, 15, 16]))).toEqual({ kind: 'finished' });
+  });
+
+  it('breaks where the text says', () => {
+    expect(brokenLines('Anna er\ni semifinalen').map((line) => line.map((w) => w.text))).toEqual([
+      ['Anna', 'er'],
+      ['i', 'semifinalen'],
+    ]);
   });
 });

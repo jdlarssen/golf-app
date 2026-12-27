@@ -15,7 +15,16 @@ export type CardRow = {
   /** The figure on the right; null on a losing or halved matchplay side, and in a minicup. */
   figure: string | null;
   winner: boolean;
+  /** The number is only the order in the ball (#3199), so it gets no medal. */
+  plain?: true;
 };
+
+/** The medal behind the number; `null` is a plain disc. */
+export function medalOf({ rank, winner, plain }: CardRow): 'gold' | 'silver' | 'bronze' | null {
+  if (winner) return 'gold';
+  if (plain) return null;
+  return rank === 2 ? 'silver' : rank === 3 ? 'bronze' : null;
+}
 
 /** `unplaced` (#2712, #2850): a league flight, so no place, no medallion and no gold. */
 export function placementRows(model: ShareCardModel, unplaced: boolean): CardRow[] {
@@ -33,11 +42,13 @@ export function placementRows(model: ShareCardModel, unplaced: boolean): CardRow
 export function matchRows(model: ShareCardModel): CardRow[] {
   // #3199: a minicup is four matches, so the card shows who came where.
   if (model.cupPlaces) {
+    const inBall = model.cupBall?.round === 1;
     return model.cupPlaces.map((place) => ({
       rank: place.rank,
       name: cardRowName(place),
       figure: null,
-      winner: place.rank === 1,
+      winner: place.rank === 1 && !inBall,
+      ...(inBall ? { plain: true as const } : {}),
     }));
   }
   const match = model.match;

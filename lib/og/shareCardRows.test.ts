@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ShareCardModel, ShareCardRow } from '@/lib/games/buildShareCardData';
-import { matchRows, placementRows } from './shareCardRows';
+import { matchRows, medalOf, placementRows } from './shareCardRows';
 import { headlineWordLines, keepGoldTogether, lineText, osloDate, type Word } from './shareCardHeadline';
 
 // Type A (#2756): the card's rules, moved out of the PNG route so the app reads
@@ -69,6 +69,14 @@ describe('matchRows — a minicup (#3199)', () => {
       { rank: null, name: 'Even A.', figure: null, winner: false },
       { rank: null, name: 'Aksel B.', figure: null, winner: false },
     ]);
+  });
+
+  it('in round 1 of a knockout the numbers are only the order in the ball, so there is no gold and no medal', () => {
+    const cupPlaces = [place(1, 'Selma L.'), place(2, 'Tuva M.')];
+    const rows = (cupBall: ShareCardModel['cupBall']) =>
+      matchRows(model({ band: 'matchplay', cupPlaces, cupBall })).map((r) => [r.rank, r.winner, medalOf(r)]);
+    expect(rows({ size: 8, round: 1, ball: 1 })).toEqual([[1, false, null], [2, false, null]]);
+    expect(rows({ size: 8, round: 2, ball: 1 })).toEqual([[1, true, 'gold'], [2, false, 'silver']]);
   });
 });
 

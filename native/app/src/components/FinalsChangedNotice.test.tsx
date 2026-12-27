@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { Context } from 'react';
 import type { GameBundle } from '../data/gameBundle';
-import { cupBundle, cupScores } from '../test/miniCupFixtures';
+import { ballSetup, cupBundle, cupScores } from '../test/miniCupFixtures';
 import { FinalsChangedNotice } from './FinalsChangedNotice';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -61,6 +61,17 @@ describe('varselet om at finalen er endret', () => {
     await page.show(card(4, 11));
     expect(screen.getByText(CHANGED)).toBeTruthy();
     expect(screen.getByText('Et tall på hull 1–9 er endret.')).toBeTruthy();
+  });
+
+  it.each([
+    [8, 1, 1, 'Semifinalen er endret. Nå møtes Aksel og Tuva i semifinalen, og Selma og Even i plasskampen.'],
+    [16, 1, 3, 'Kvartfinalen er endret. Nå møtes Aksel og Tuva i kvartfinalen, og Selma og Even i plasskampen.'],
+    [16, 2, 1, CHANGED],
+    [16, 2, 2, 'Matchen om 5. plass er endret. Nå møtes Aksel og Tuva i matchen om 5. plass, og Selma og Even i matchen om 7. plass.'],
+  ] as const)('i et sluttspill for %i, runde %i, ball %i har matchene sine egne navn', async (size, nr, ball, text) => {
+    const page = await open(newRound({ game: { modeConfig: ballSetup(size, nr, ball) } }), card(6, 11));
+    await page.show(card(4, 11));
+    expect(screen.getByText(text)).toBeTruthy();
   });
 
   it('tier når ingen har ført hull 10, også etterpå', async () => {

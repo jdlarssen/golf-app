@@ -14,7 +14,7 @@
  */
 
 import { findWeekday, numbersNotIn, sanitizeNarrative } from '@/lib/ai/narrative';
-import type { RoundReportFacts } from './roundReportFacts';
+import { WON_KNOCKOUT, type RoundReportFacts } from './roundReportFacts';
 
 export type RoundReportPrompt = {
   system: string;
@@ -63,6 +63,7 @@ function buildSystemPrompt(facts: RoundReportFacts): string {
     'Unngå ordene «viste at», «understreker», «markerer», «imponerende», og unngå passiv form og engelske ord.',
     // #2561 PR B: players without AI consent are left out of the facts.
     'Noen spillere kan mangle i fakta-objektet fordi de selv har sagt nei til tekster fra språkmodellen. Nevn bare spillerne som står der, og antyd aldri at noen mangler. Er winnerName null, kårer du ingen vinner. Er gameName null, nevner du ikke navnet på spillet.',
+    ...knockoutRule(facts),
     ...flightRules(facts),
   ].join(' ');
 }
@@ -76,6 +77,17 @@ function nameRule(facts: RoundReportFacts): string {
     ? 'Navn: bruk navnet NØYAKTIG slik det står i fakta-objektet, hver gang. Aldri fullt navn, aldri kallenavn, aldri anførselstegn rundt navn.'
     : 'Fullt navn maks én gang per spiller, deretter bare kallenavnet. Kallenavn skrives med «anførselstegn» (selv om fakta-objektet bruker rette).';
 }
+
+/** #3199: a ball in a knockout is one of several, so its winner has seldom won it all. */
+function knockoutRule(facts: RoundReportFacts): string[] {
+  if (!facts.knockoutMatch) return [];
+  return [
+    'Runden er én ball i et sluttspill over to runder. knockoutMatch.name er matchen vinneren vant, og knockoutMatch.winner er det seieren ga. Skriv det slik det står, og lov aldri mer. Skriv bare at noen vant sluttspillet når knockoutMatch.winner sier det.',
+  ];
+}
+
+/** #3199: words that say the whole knockout has a winner. */
+const CROWNS_KNOCKOUT = /vant (hele )?sluttspillet|vinner(en)? av (hele )?sluttspillet|sluttspillvinner/i;
 
 /** #2983: the rules for a flight of one and for the league block, only when the facts have them. */
 function flightRules(facts: RoundReportFacts): string[] {
@@ -149,6 +161,10 @@ export function checkRoundReport(raw: string, facts: RoundReportFacts): RoundRep
     if (unknown.length > 0) {
       faults.push(`Utkastet inneholdt tall som ikke står i fakta-objektet: ${unknown.join(', ')}.`);
     }
+  }
+  const { knockoutMatch } = facts;
+  if (knockoutMatch && knockoutMatch.winner !== WON_KNOCKOUT && CROWNS_KNOCKOUT.test(text)) {
+    faults.push(`Utkastet sa at noen vant sluttspillet. Runden handler bare om ${knockoutMatch.name}.`);
   }
   return faults.length > 0 ? { report: null, fault: faults.join(' ') } : { report: text, fault: null };
 }

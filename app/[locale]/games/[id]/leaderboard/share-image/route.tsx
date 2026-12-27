@@ -23,9 +23,11 @@ import {
   SHARE_CARD_WIDTH,
   cardKicker,
   chooseHeadline,
+  knockoutKicker,
   shareCardHeight,
 } from '@/lib/og/shareCardLayout';
 import {
+  brokenLines,
   headlineSpec,
   headlineWordLines,
   keepGoldTogether,
@@ -35,7 +37,8 @@ import {
   type HeadlineSpec,
   type Word,
 } from '@/lib/og/shareCardHeadline';
-import { matchRows, placementRows, type CardRow } from '@/lib/og/shareCardRows';
+import { matchRows, medalOf, placementRows, type CardRow } from '@/lib/og/shareCardRows';
+import { ballLabel } from '@/lib/knockout/roundPlan';
 import { isUnplacedLeagueCard } from '@/lib/games/finishedResultBadge';
 import { OgWordmark } from '@/lib/og/wordmark';
 import {
@@ -84,6 +87,10 @@ function headlineNode(
       return t.rich('winnerWon', { name: list.format(spec.names), margin: spec.margin, gold });
     case 'cupWon':
       return tCup.rich('wonCup', { name: spec.name, gold });
+    case 'cupNext':
+      return tCup('hero.next', { name: spec.name, match: spec.match });
+    case 'cupPlace':
+      return tCup('hero.place', { name: spec.name, place: spec.place });
     case 'won':
     case 'shared':
     case 'sharedMany': {
@@ -246,7 +253,6 @@ export async function GET(
   const holeCount = holeRows.length;
   const dateLabel = osloDate(gameMetaRes.data?.ended_at ?? null, resolvedLocale === 'en' ? 'en-GB' : 'nb-NO');
   const gameName = localizeGameName(game.name, courseName, resolvedLocale);
-  const kicker = cardKicker(gameName, courseName);
 
   // Public names («Marte L.»), the same as the sign-up page shows (#2319).
   const nameByUserId = new Map<string, string>();
@@ -285,19 +291,25 @@ export async function GET(
           teamNames: parseTeamNames(gwp.game.team_names),
         });
 
+  const cupBall = model?.cupBall;
+  const kicker = cupBall ? knockoutKicker(gameName, courseName, cupBall) : cardKicker(gameName, courseName);
   const spec = headlineSpec(model, { leagueFlight });
   const gold = (chunks: ReactNode) => <Gold>{chunks}</Gold>;
   // The headline breaks before its preposition when that fits the artboard's
   // 116px on three lines; otherwise it runs as one wrapping block.
-  const headlineWords = inlineWords(headlineNode(spec, t, tCup, resolvedLocale, gold));
-  const headlineVariants = [headlineWordLines(headlineWords, spec), [headlineWords]];
+  const headline = headlineNode(spec, t, tCup, resolvedLocale, gold);
+  const headlineWords = inlineWords(headline);
+  // A plain text with a break in it breaks there.
+  const headlineBroken =
+    typeof headline === 'string' ? brokenLines(headline) : headlineWordLines(headlineWords, spec);
+  const headlineVariants = [headlineBroken, [headlineWords]];
   const headlineChoice = chooseHeadline(headlineVariants.map(lineText));
   const headlineLines = headlineVariants[headlineChoice.index];
 
   const activePlayers = players.filter((p) => !p.withdrawn_at).length;
   const metaParts = [
     tModes(formatDisplayLabelKey(game.game_mode, game.mode_config) as Parameters<typeof tModes>[0]),
-    t('players', { n: activePlayers }),
+    t('players', { n: cupBall?.size ?? activePlayers }),
     dateLabel,
     holeCount === 9 ? t('holes', { n: holeCount }) : null,
   ].filter(Boolean);
@@ -313,7 +325,8 @@ export async function GET(
   const cardHeight = shareCardHeight(model, {
     headlineLines: headlineChoice.lines,
     headlineFontSize: headlineChoice.fontSize,
-    kicker,
+    // `knockoutKicker` always gives one line.
+    kicker: cupBall ? undefined : kicker,
     meta,
     unplaced,
   });
@@ -367,7 +380,7 @@ export async function GET(
               color: ON_STRONG_MUTED,
             }}
           >
-            {t('finalResult')}
+            {cupBall?.round === 1 ? tCup('roundOneOfTwo') : t('finalResult')}
           </span>
         </div>
 
@@ -405,6 +418,11 @@ export async function GET(
         {/* The podium: up to three rows, two sides in matchplay */}
         {rows.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', marginTop: 60, gap: 20 }}>
+            {cupBall?.round === 1 && (
+              <span style={{ fontSize: 26, fontWeight: 600, color: ON_STRONG_META }}>
+                {tCup('orderHeading', { ball: ballLabel(1, cupBall.ball) })}
+              </span>
+            )}
             {rows.map((row, i) => (
               <ResultRow key={i} row={row} serif={serif} />
             ))}
@@ -441,16 +459,16 @@ export async function GET(
   );
 }
 
-/** The medallion's fill: gold for a winner, silver for 2, bronze for 3. A minicup's fourth place gets none. */
-function medallionFill(rank: number, winner: boolean): Record<string, string> {
-  if (winner) return { background: CHAMP };
-  if (rank === 2) return { backgroundImage: MEDAL_SILVER };
-  if (rank === 3) return { backgroundImage: MEDAL_BRONZE };
-  // Rank 1 without a winner (a skins round nobody won), or fourth: a plain disc.
-  return { background: 'rgba(236,229,210,0.18)' };
-}
+/** The medallion's fill. Rank 1 without a winner (a skins round nobody won), fourth and down: a plain disc. */
+const MEDALLION_FILL: Record<'gold' | 'silver' | 'bronze' | 'none', Record<string, string>> = {
+  gold: { background: CHAMP },
+  silver: { backgroundImage: MEDAL_SILVER },
+  bronze: { backgroundImage: MEDAL_BRONZE },
+  none: { background: 'rgba(236,229,210,0.18)' },
+};
 
 function ResultRow({ row, serif }: { row: CardRow; serif: string }) {
+  const medal = medalOf(row);
   return (
     <div
       style={{
@@ -473,7 +491,7 @@ function ResultRow({ row, serif }: { row: CardRow; serif: string }) {
             borderRadius: 999,
             flexShrink: 0,
             marginRight: 28,
-            ...medallionFill(row.rank, row.winner),
+            ...MEDALLION_FILL[medal ?? 'none'],
           }}
         >
           <span
@@ -482,7 +500,7 @@ function ResultRow({ row, serif }: { row: CardRow; serif: string }) {
               fontSize: 36,
               fontWeight: 600,
               // The plain disc is dark: light digit there.
-              color: row.winner || row.rank === 2 || row.rank === 3 ? MEDAL_INK : ON_STRONG,
+              color: medal ? MEDAL_INK : ON_STRONG,
             }}
           >
             {row.rank}

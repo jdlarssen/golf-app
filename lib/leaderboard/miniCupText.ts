@@ -18,7 +18,7 @@ import type {
 } from '@/lib/scoring/modes/miniCup';
 import type { MatchplayHoleRow } from '@/lib/scoring/modes/types';
 import type { MiniCupMatchId } from '@/lib/games/miniCup';
-import { knockoutMatchName, knockoutPlace } from '@/lib/knockout/bracket';
+import { knockoutMatchName, knockoutPlace, matchAfterRound1 } from '@/lib/knockout/bracket';
 import { ballLabel } from '@/lib/knockout/roundPlan';
 
 export type MiniCupT = (key: string, values?: Record<string, string | number>) => string;
@@ -451,8 +451,7 @@ export function miniCupHero(result: MiniCupResult, opts: MiniCupTextOptions): Mi
   const said = wonAll
     ? opts.t('hero.won', values)
     : bracket?.round === 1
-      ? // Number 1 has won both matches, so with eight there are two players left and with sixteen four.
-        opts.t('hero.next', { ...values, match: bracket.size === 8 ? 'final' : 'semifinal' })
+      ? opts.t('hero.next', { ...values, match: matchAfterRound1(bracket.size) })
       : opts.t('hero.place', values);
   const [first, second] = said.split('\n') as [string, string];
   return { userId, lines: [first, second], wonAll, sub: miniCupFinalLine(result, opts) };

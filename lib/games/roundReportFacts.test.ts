@@ -30,6 +30,7 @@ import type {
 
 import { FLAGGED_POINTS } from './__fixtures__/flaggedPointsGames';
 import { knockoutBall, miniCupRound } from './__fixtures__/miniCupRound';
+import type { KnockoutBracket } from '@/lib/knockout/setup';
 import { formatRevealName } from '@/lib/names/formatRevealName';
 import type { FlightLeagueFacts } from '@/lib/league/flightLeagueFacts';
 import {
@@ -1354,5 +1355,35 @@ describe('mini_cup — the report is about the final (#3199)', () => {
       scoredHoles: 3,
       matchplay: { undecided: true },
     });
+  });
+});
+
+describe('a ball in a knockout for eight or sixteen — the facts say which match it is, and what it gave (#3199)', () => {
+  const nameByUserId = names(['a', 'Alice'], ['b', 'Bob'], ['c', 'Charlie'], ['d', 'Dave']);
+  const match = (size: KnockoutBracket['size'], round: KnockoutBracket['round'], ball: number, through?: number) =>
+    buildRoundReportFacts({
+      result: knockoutBall({ bracket: { size, round, ball }, bLeavesAfter: 18, through }),
+      nameByUserId,
+      gameMode: 'mini_cup',
+      ...BASE,
+    }).knockoutMatch;
+
+  it.each([
+    [8, 1, 1, 'semifinalen', 'er videre til finalen i runde 2'],
+    [16, 1, 4, 'kvartfinalen', 'er videre til semifinalen i runde 2'],
+    [8, 2, 1, 'finalen', 'vant hele sluttspillet'],
+    [8, 2, 2, 'matchen om 5. plass', 'fikk 5. plass i sluttspillet'],
+    [16, 2, 4, 'matchen om 13. plass', 'fikk 13. plass i sluttspillet'],
+  ] as const)('%i players, round %i, ball %i', (size, round, ball, name, winner) => {
+    expect(match(size, round, ball)).toEqual({ name, winner });
+  });
+
+  it('a match without a winner says only which match it is', () => {
+    expect(match(8, 1, 1, 3)).toEqual({ name: 'semifinalen', winner: null });
+  });
+
+  it('a knockout for four has none', () => {
+    const four = buildRoundReportFacts({ result: miniCupRound(), nameByUserId, gameMode: 'mini_cup', ...BASE });
+    expect(four).not.toHaveProperty('knockoutMatch');
   });
 });
