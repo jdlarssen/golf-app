@@ -19,7 +19,7 @@ import {
   type Level,
 } from '@/lib/users/profileInput';
 import type { TablesUpdate } from '@/lib/database.types';
-import { textGuardError } from '@/lib/moderation/textGuardError';
+import { textGuardError, type TextGuardError } from '@/lib/moderation/textGuardError';
 
 /**
  * auth.users already carries the new email when the public.users write fails —
@@ -55,7 +55,24 @@ async function emailConflict(email: string): Promise<'free' | 'taken' | 'failed'
   return inPublic.data || inAuth.data ? 'taken' : 'free';
 }
 
-export async function updateUser(formData: FormData) {
+/** Why a save was refused; the texts are under `admin.players.profile.errors`. Empty: nothing refused. */
+export type UpdateUserResult = {
+  error:
+    | ''
+    | 'name_required'
+    | 'hcp_out_of_range'
+    | 'email_invalid'
+    | 'gender_required'
+    | 'level_invalid'
+    | 'update_failed'
+    | 'email_update_failed'
+    | 'email_change_blocked_active_game'
+    | 'email_in_use'
+    | TextGuardError;
+};
+
+/** Answers a refusal, so what was typed stands. A save that went through redirects. */
+export async function updateUser(_prev: UpdateUserResult, formData: FormData): Promise<UpdateUserResult> {
   const locale = await getLocale();
   const id = String(formData.get('id') ?? '');
   const name = String(formData.get('name') ?? '').trim();
@@ -66,7 +83,7 @@ export async function updateUser(formData: FormData) {
   const levelRaw = String(formData.get('level') ?? 'normal').trim();
 
   if (!id) redirect({ href: '/admin/spillere?error=unknown', locale });
-  if (!name) redirect({ href: `/admin/spillere/${id}?error=name_required`, locale });
+  if (!name) return { error: 'name_required' };
 
   // Samme formatsjekk og grenser som profilen (#2048). Feltet her er SIGNERT
   // (ingen pluss-knapp): «-2» betyr pluss 2, så fortegnet skrelles av før
@@ -75,20 +92,20 @@ export async function updateUser(formData: FormData) {
   const magnitude = parseHcpMagnitude(isPlus ? hcpRaw.slice(1) : hcpRaw);
   const hcp = magnitude === null ? NaN : toSignedHcp(magnitude, isPlus);
   if (!Number.isFinite(hcp) || hcp < HCP_MIN || hcp > HCP_MAX) {
-    redirect({ href: `/admin/spillere/${id}?error=hcp_out_of_range`, locale });
+    return { error: 'hcp_out_of_range' };
   }
 
   if (!emailRaw || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw)) {
-    redirect({ href: `/admin/spillere/${id}?error=email_invalid`, locale });
+    return { error: 'email_invalid' };
   }
 
   if (!GENDERS.includes(genderRaw as Gender)) {
-    redirect({ href: `/admin/spillere/${id}?error=gender_required`, locale });
+    return { error: 'gender_required' };
   }
   const gender = genderRaw as Gender;
 
   if (!LEVELS.includes(levelRaw as Level)) {
-    redirect({ href: `/admin/spillere/${id}?error=level_invalid`, locale });
+    return { error: 'level_invalid' };
   }
   const level = levelRaw as Level;
 
@@ -107,7 +124,7 @@ export async function updateUser(formData: FormData) {
     .maybeSingle<{ email: string }>();
   if (currentError || !current) {
     console.error('[admin/spillere] current email read failed', currentError ?? 'no row');
-    redirect({ href: `/admin/spillere/${id}?error=update_failed`, locale });
+    return { error: 'update_failed' };
   }
 
   const emailChanged = current.email.toLowerCase() !== emailRaw;
@@ -126,20 +143,20 @@ export async function updateUser(formData: FormData) {
       .limit(1);
     if (openRoundsError) {
       console.error('[admin/spillere] open-round check failed', openRoundsError);
-      redirect({ href: `/admin/spillere/${id}?error=email_update_failed`, locale });
+      return { error: 'email_update_failed' };
     }
     if ((openRounds ?? []).length > 0) {
-      redirect({ href: `/admin/spillere/${id}?error=email_change_blocked_active_game`, locale });
+      return { error: 'email_change_blocked_active_game' };
     }
 
     // Check both public.users and auth.users for conflicts. A failed check
     // stops the change.
     const conflict = await emailConflict(emailRaw);
     if (conflict === 'failed') {
-      redirect({ href: `/admin/spillere/${id}?error=email_update_failed`, locale });
+      return { error: 'email_update_failed' };
     }
     if (conflict === 'taken') {
-      redirect({ href: `/admin/spillere/${id}?error=email_in_use`, locale });
+      return { error: 'email_in_use' };
     }
 
     // Update auth.users first (service-role). If this fails we abort before
@@ -151,7 +168,7 @@ export async function updateUser(formData: FormData) {
     );
     if (authError) {
       console.error('[admin/spillere] auth email update failed', authError);
-      redirect({ href: `/admin/spillere/${id}?error=email_update_failed`, locale });
+      return { error: 'email_update_failed' };
     }
   }
 
@@ -174,7 +191,7 @@ export async function updateUser(formData: FormData) {
 
   // Trap 2 (#2054): a write that matched 0 rows is a failure, not «lagret».
   // Only the write sits in the try — `redirect` throws and must not be caught.
-  let updateFailed: 'update_failed' | 'blocked_word' | 'text_too_long' | null = null;
+  let updateFailed: 'update_failed' | TextGuardError | null = null;
   try {
     expectOne(
       await supabase.from('users').update(updatePayload).eq('id', id).select('id'),
@@ -189,7 +206,7 @@ export async function updateUser(formData: FormData) {
 
   if (updateFailed) {
     if (emailChanged && current) await revertAuthEmail(id, current.email);
-    redirect({ href: `/admin/spillere/${id}?error=${updateFailed}`, locale });
+    return { error: updateFailed };
   }
 
   // Samme recompute som `completeProfile` (#1176) og `updateProfile`: retter
