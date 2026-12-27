@@ -97,9 +97,13 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
     }, [load]),
   );
 
-  const matchGone =
-    view !== null && confirming !== null && !view.finish.activeMatches.some((match) => match.gameId === confirming.gameId);
-  useReadAloud(matchGone ? matchFinishFailureText('not_active') : (error?.text ?? null));
+  const listed = view?.finish.activeMatches.find((match) => match.gameId === confirming?.gameId);
+  // Mens trykket er underveis, kan kampen være borte fordi du selv avslutter den. Svaret sier hva som gjelder.
+  const active = listed ?? (busy ? confirming : null);
+  const matchGone = confirming !== null && active === null;
+  // Bare det som står på skjermen, leses opp.
+  const shownText = matchGone ? matchFinishFailureText('not_active') : (error?.text ?? null);
+  useReadAloud(view === null ? null : shownText);
 
   if (view === null && failure === null) {
     return (
@@ -136,7 +140,6 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
   const anyway = blocking.length > 0;
   const awardsOpen = missingAwards.length > 0;
   const running = view.status === 'active';
-  const active = activeMatches.find((match) => match.gameId === confirming?.gameId);
   const current = active ?? confirming;
   const cupQueue = queueCountsFor();
   const cupQueueBlocked = isQueueBlocked(cupQueue);
