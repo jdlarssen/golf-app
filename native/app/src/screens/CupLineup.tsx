@@ -27,6 +27,7 @@ import { LINEUP_TEXT, lineupFailureText, lineupLoadFailureText } from '../lib/cu
 import { SETUP_APP_TEXT, setupLoadFailureText } from '../lib/cupSetupCopy';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import { useOnResume } from '../lib/useOnResume';
+import { useReadAloud } from '../lib/useReadAloud';
 import type { ScreenProps } from '../navigation';
 import { FONTS, interLine, TAP, useTheme } from '../theme';
 import { deliveredTeams } from './CupDeleteSession';
@@ -60,6 +61,7 @@ export function CupLineup({ route, navigation }: ScreenProps<'CupLineup'>) {
     }
   }, [cupId, latest]);
 
+  useReadAloud(error);
   useOnResume(load);
   useFocusEffect(
     useCallback(() => {

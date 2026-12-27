@@ -3,6 +3,7 @@
 // oppstilling, og at et svar som kommer lar skjermen vise det som faktisk er.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 import type { AppCupLineupSession, AppCupLineupView } from '../../../../lib/cup/appCupLineupView';
 import {
   fetchCupLineup,
@@ -31,6 +32,7 @@ jest.mock('../data/cupSetup', () => ({
 const mockEffects = new Set<() => void>();
 const mockFocus = { run: () => mockEffects.forEach((again) => again()) };
 jest.mock('@react-navigation/native', () => ({
+  useIsFocused: () => true,
   useFocusEffect: (callback: () => (() => void) | void) => {
     require('react').useEffect(() => {
       let cleanup = callback();
@@ -439,7 +441,8 @@ describe('arrangøren', () => {
   });
 });
 
-it('har en annen endret planlagt antall, vises det nye, og ingenting lagres før neste trykk', async () => {
+it('har en annen endret planlagt antall, vises det nye, det leses opp, og ingenting lagres før neste trykk', async () => {
+  const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
   answer(organizer({ plannedMatchCount: 10, sessions: [] }));
   await renderScreen();
   await fireEvent.changeText(screen.getByTestId('cup-lineup-planned-input'), '11');
@@ -448,9 +451,10 @@ it('har en annen endret planlagt antall, vises det nye, og ingenting lagres før
   await fireEvent.press(screen.getByTestId('cup-lineup-planned-save'));
   expect(setCupPlannedMatchCount).not.toHaveBeenCalled();
   expect(screen.getByTestId('cup-lineup-planned-input').props.value).toBe('12');
-  expect(screen.getByTestId('cup-lineup-planned-error')).toHaveTextContent(
-    'En annen har endret antallet, og tallet ditt er ikke lagret. Skriv det på nytt hvis du vil bruke det.',
-  );
+  const message = 'En annen har endret antallet, og tallet ditt er ikke lagret. Skriv det på nytt hvis du vil bruke det.';
+  expect(screen.getByTestId('cup-lineup-planned-error')).toHaveTextContent(message);
+  expect(spoken).toHaveBeenCalledWith(message);
+  spoken.mockRestore();
 
   // Et svar som aldri kom fram, er ikke en annens endring.
   await fireEvent.changeText(screen.getByTestId('cup-lineup-planned-input'), '14');
