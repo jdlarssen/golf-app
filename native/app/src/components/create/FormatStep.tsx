@@ -23,6 +23,7 @@
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { resolveFormatContentKey } from '../../../../../lib/games/formatLabel';
+import { knockoutFitsCount, playerCountChoices, type KnockoutPlayers } from '../../../../../lib/knockout/playerCounts';
 import { formatPlayStyle } from '../../../../../lib/scoring/modes/types';
 import {
   recommendFormatForCount,
@@ -54,6 +55,7 @@ import {
   PLAYER_COUNT_TEXT,
 } from '../../lib/formatPickCopy';
 import { formatGuideFor } from '../../lib/formatGuideCopy';
+import { PLAYER_COUNT_CHOICE, wrongCountText } from '../../lib/knockoutSetupCopy';
 import { FORMAT_LINE_TEXT, questionsValueText } from '../../lib/formatStepCopy';
 import { FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
 import { ChevronIcon } from '../icons/Icons';
@@ -70,6 +72,13 @@ function SubKicker({ children }: { children: string }) {
   return <Text style={[styles.subKicker, { color: colors.muted }]}>{children}</Text>;
 }
 
+type KnockoutChoice = {
+  choices: readonly KnockoutPlayers[];
+  players: KnockoutPlayers;
+  onPlayers: (players: KnockoutPlayers) => void;
+};
+const FOUR_ONLY: KnockoutChoice = { choices: playerCountChoices([]), players: 4, onPlayers: () => {} };
+
 export function FormatStep({
   entries,
   failed,
@@ -80,6 +89,7 @@ export function FormatStep({
   playerCount,
   onPlayerCount,
   teamSize,
+  knockout = FOUR_ONLY,
   setup,
 }: {
   /** `null` mens hentingen pågår. */
@@ -95,6 +105,11 @@ export function FormatStep({
   onPlayerCount: (count: number) => void;
   /** Lagstørrelsen formatet står på, for forklaringen bak «Reglene» (4BBB). */
   teamSize: number;
+  /**
+   * #3199: hvor mange et Sluttspill kan ha, og størrelsen arrangøren valgte. Med
+   * bare fire å velge mellom står ikke spørsmålet.
+   */
+  knockout?: KnockoutChoice;
   /** Formatets eget oppsett, under det valgte formatet. */
   setup: ReactNode;
 }) {
@@ -125,9 +140,17 @@ export function FormatStep({
     playerCount ?? undefined,
     expanded ? undefined : (selected ?? undefined),
     suggestion?.mode,
+    knockoutFitsCount(knockout.choices),
   );
   // Forslaget kan være skjult i katalogen; da står kortet som vanlig anbefaling.
   const shown = suggestion !== null && split.recommended?.slug === suggestion.mode ? suggestion : null;
+
+  // Tekstene om semifinaler gjelder fire spillere.
+  const knockoutPlayers = selected === 'mini_cup' ? knockout.players : playerCount;
+  const isTwoRounds = (mode: AppGameMode) =>
+    mode === 'mini_cup' && knockout.choices.some((choice) => choice !== 4 && choice === knockoutPlayers);
+  const lineOf = (mode: AppGameMode) => (isTwoRounds(mode) ? PLAYER_COUNT_CHOICE.line : FORMAT_CARD_TEXT[mode].line);
+  const pitchOf = (mode: AppGameMode) => (isTwoRounds(mode) ? PLAYER_COUNT_CHOICE.pitch : FORMAT_CARD_TEXT[mode].pitch);
 
   const choose = (mode: AppGameMode) => {
     onSelect(mode);
@@ -169,13 +192,13 @@ export function FormatStep({
           testID={`create-format-${entry.slug}`}
           accessibilityRole="radio"
           accessibilityState={{ selected: active, checked: active }}
-          accessibilityLabel={`${entry.label}, ${FORMAT_CARD_TEXT[entry.slug].line}`}
+          accessibilityLabel={`${entry.label}, ${lineOf(entry.slug)}`}
           onPress={() => choose(entry.slug)}
           style={styles.rowTap}
         >
           <View style={styles.grow}>
             <Text style={[styles.rowName, { color: colors.text }]}>{entry.label}</Text>
-            <Text style={[styles.rowLine, { color: colors.muted }]}>{FORMAT_CARD_TEXT[entry.slug].line}</Text>
+            <Text style={[styles.rowLine, { color: colors.muted }]}>{lineOf(entry.slug)}</Text>
           </View>
           {active ? null : <ChevronIcon direction="right" color={colors.primary} size={18} strokeWidth={2} />}
         </Tap>
@@ -202,7 +225,7 @@ export function FormatStep({
       // har ikke noe navn her, og da står ikke linja.
       note = FORMAT_GRID_TEXT.notWithCount(APP_MODE_LABELS[shown.displaced], count);
     }
-    const pitch = shown ? (HELPER_WHY[entry.slug] ?? FORMAT_CARD_TEXT[entry.slug].pitch) : FORMAT_CARD_TEXT[entry.slug].pitch;
+    const pitch = shown ? (HELPER_WHY[entry.slug] ?? pitchOf(entry.slug)) : pitchOf(entry.slug);
     return (
       <View
         testID="create-format-recommended"
@@ -387,10 +410,13 @@ export function FormatStep({
             </FoldLine>
             {chosen && selected !== null ? (
               <Text style={[styles.rowLine, styles.chosenLine, { color: colors.muted }]}>
-                {FORMAT_CARD_TEXT[selected].line}
+                {lineOf(selected)}
               </Text>
             ) : null}
           </View>
+          {chosen && selected === 'mini_cup' && playerCount !== null && knockout.choices.length > 1 ? (
+            <KnockoutPlayersChoice {...knockout} count={playerCount} />
+          ) : null}
         </View>
       ) : null}
 
@@ -405,7 +431,10 @@ export function FormatStep({
         >
           <View style={styles.guide}>
             <Text style={ui.body}>{guide.summary}</Text>
-            {guide.points.map((point) => (
+            {[
+              ...guide.points,
+              ...(rulesFor === 'mini_cup' ? knockout.choices.flatMap((n) => (n === 4 ? [] : PLAYER_COUNT_CHOICE.rules[n])) : []),
+            ].map((point) => (
               <View key={point} style={styles.point}>
                 <View
                   style={[styles.dot, { backgroundColor: colors.primary }]}
@@ -418,6 +447,45 @@ export function FormatStep({
           </View>
         </SettingsSheet>
       ) : null}
+    </View>
+  );
+}
+
+/** «Antall spillere» (#3199). Telleren over kan stå på et annet tall, og da sier linja det. */
+function KnockoutPlayersChoice({ choices, players, onPlayers, count }: KnockoutChoice & { count: number }) {
+  const { colors } = useTheme();
+  const wrong = wrongCountText(players, count);
+  return (
+    <View testID="create-knockout-players">
+      <Text style={[styles.legend, styles.playersLegend, { color: colors.text }]}>{PLAYER_COUNT_CHOICE.label}</Text>
+      <View style={styles.answers} accessibilityRole="radiogroup" accessibilityLabel={PLAYER_COUNT_CHOICE.label}>
+        {choices.map((choice) => {
+          const on = choice === players;
+          return (
+            <Tap
+              key={choice}
+              testID={`create-knockout-players-${choice}`}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on, checked: on }}
+              onPress={() => onPlayers(choice)}
+              style={[
+                styles.playersPill,
+                on
+                  ? { backgroundColor: colors.chosenFill, borderColor: colors.primary, borderWidth: 1.5 }
+                  : { backgroundColor: colors.bg, borderColor: colors.border },
+              ]}
+            >
+              <Text style={[styles.playersText, on && styles.playersOn, { color: colors.text }]}>{choice}</Text>
+            </Tap>
+          );
+        })}
+      </View>
+      {wrong ? (
+        <Text style={[styles.playersHint, { color: colors.danger }]} accessibilityLiveRegion="polite" testID="create-knockout-wrong-count">
+          {wrong}
+        </Text>
+      ) : null}
+      <Text style={[styles.playersHint, { color: colors.muted }]}>{PLAYER_COUNT_CHOICE.hints[players]}</Text>
     </View>
   );
 }
@@ -626,6 +694,11 @@ const styles = StyleSheet.create({
   // Pillene som `SegmentedControl`: 44 høye, 1 pt ramme valgt og ikke valgt.
   answer: { flex: 1, minHeight: TAP, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   answerText: { ...interLine(15, 18) },
+  playersLegend: { marginBottom: 6 },
+  playersPill: { flex: 1, minHeight: 48, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  playersText: { ...interLine(16, 20), fontFamily: FONTS.sansMedium, fontVariant: ['tabular-nums'] },
+  playersOn: { fontFamily: FONTS.sansSemiBold },
+  playersHint: { ...interLine(13, 18, { multiline: true }), fontFamily: FONTS.sans, marginTop: 6 },
   // ✓ i en sirkel på 24, foran navnet på den lukkede linja.
   check: { width: 24, height: 24, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   checkGlyph: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold },

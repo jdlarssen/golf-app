@@ -1,7 +1,9 @@
 // #3199: ordene på sidene for et helt sluttspill som bare appen har. Setningene om
 // matchene deler nettet og appen: `miniCup.list` i `miniCupCopy.ts`.
 import { seatName, type KnockoutListOptions } from '../../../../lib/knockout/listText';
+import type { KnockoutSize } from '../../../../lib/knockout/setup';
 import type { KnockoutView } from '../../../../lib/knockout/view';
+import { KNOCKOUT_NAME_MAX } from '../../../../lib/moderation/textLimits';
 import { playerShortName } from '../../../../lib/names/playerName';
 import type { KnockoutFailure, SetUpRound2Answer } from '../data/knockout';
 import { formatWeekdayNumeric, formatStubClock } from './homeDates';
@@ -121,6 +123,43 @@ export function decideFailure(reason: KnockoutFailure): string {
       return 'Matchen er endret siden du åpnet siden. Se over valget og prøv igjen.';
     default:
       return commonFailure(reason) ?? 'Valget ble ikke lagret. Prøv igjen.';
+  }
+}
+
+/** Hvorfor sluttspillet ikke ble laget. */
+export function createKnockoutFailure({
+  reason,
+  names,
+  size,
+}: {
+  reason: KnockoutFailure;
+  /** Navnene på dem avslaget gjelder. */
+  names: readonly string[];
+  size: KnockoutSize;
+}): string {
+  switch (reason) {
+    case 'size_not_allowed':
+      return `Sluttspill for ${size} kan ikke lages akkurat nå. Prøv igjen senere.`;
+    // Sier aldri hvorfor: grunnen er spillerens egen sak.
+    case 'player_not_allowed':
+      return names.length > 0
+        ? `Du kan ikke legge til ${names.join(' og ')}. Velg en annen spiller.`
+        : 'Du kan ikke legge til en av spillerne. Velg en annen.';
+    case 'only_guests':
+      return 'I en av ballene er alle gjester, så ingen kan føre slag der. Bytt to navn i trekningen.';
+    case 'tee_off_in_past':
+      return 'Tiden har passert. Velg en ny.';
+    case 'tee_unavailable':
+      return 'Teen kan ikke brukes lenger. Velg en annen.';
+    case 'text_too_long':
+      return `Navnet er for langt. Bruk høyst ${KNOCKOUT_NAME_MAX} tegn.`;
+    case 'blocked_word':
+      return 'Navnet har et ord som ikke er lov i Tørny. Velg et annet.';
+    // Forrige forsøk kom fram, men svaret ble borte.
+    case 'other_setup':
+      return 'Sluttspillet ble laget første gang du trykket, med valgene du hadde da. Du finner det på Hjem.';
+    default:
+      return commonFailure(reason) ?? 'Sluttspillet ble ikke laget. Prøv igjen.';
   }
 }
 

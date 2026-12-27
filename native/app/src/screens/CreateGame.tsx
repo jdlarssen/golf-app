@@ -48,6 +48,7 @@ import { playerTarget } from '../../../../lib/wizard/playerTarget';
 import { DEFAULT_TEE_INTERVAL_MINUTES, type TeeInterval } from '../../../../lib/games/flightTeeTimes';
 import { fetchFriends } from '../data/friends';
 import { RegistrationChoice } from '../components/create/RegistrationChoice';
+import { KnockoutDrawStep } from '../components/create/KnockoutDrawStep';
 import { MiniCupSetup } from '../components/create/MiniCupSetup';
 import { MINI_CUP_SETUP_TEXT, semifinalsLine } from '../lib/formatSetupCopy';
 import { SummaryStep, type SettingsEntry } from '../components/create/SummaryStep';
@@ -105,6 +106,7 @@ import {
 } from '../data/createGame';
 import { fetchClubOptions } from '../data/clubOptions';
 import { addTeeToCourse, fetchPendingProposalSince } from '../data/courseChange';
+import { createKnockout, fetchMyKnockouts } from '../data/knockout';
 import { fetchRecentCourses } from '../data/recentCourses';
 import type { CreatedGuest } from '../data/guests';
 import { fetchFormatCatalog, type FormatIntent } from '../data/formatCatalog';
@@ -152,6 +154,12 @@ import {
 import { resolveTeeGender, teeAvailability } from '../lib/teeChoice';
 import { defaultTeeOffDate } from '../lib/teeOffChoice';
 import { WHERE_WHEN_TEXT } from '../lib/whereWhenCopy';
+import { createKnockoutFailure } from '../lib/knockoutCopy';
+import { canDrawByHandicap, drawKnockout, kindOfDraw, swapInDraw, type Draw, type DrawWay } from '../lib/knockoutSetup';
+import { DRAW_TEXT, guestBallText, KNOCKOUT_READY_TEXT, round1Text, round2ForText, wrongCountText } from '../lib/knockoutSetupCopy';
+import { playerCountChoices, type KnockoutPlayers } from '../../../../lib/knockout/playerCounts';
+import { ballGameName, ballTeeOffs } from '../../../../lib/knockout/roundPlan';
+import { KNOCKOUT_DEFAULT_ROUND2_FOR, type KnockoutRound2For } from '../../../../lib/knockout/setup';
 import { MINI_CUP_DEFAULT_TIE, MINI_CUP_PAIRINGS, MINI_CUP_PLAYERS, type MiniCupPairing } from '../../../../lib/games/miniCup';
 import type { StartType } from '../../../../lib/games/startType';
 import {
@@ -389,6 +397,11 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // #3199: semifinalene arrangøren valgte, med de fire de ble valgt for. Er lista
   // en annen nå, gjelder det første forslaget igjen.
   const [semifinals, setSemifinals] = useState<{ roster: string; pairing: MiniCupPairing } | null>(null);
+  // #3199: et Sluttspill for åtte eller seksten. Trekningen gjelder spillerne den
+  // ble trukket for: er lista en annen nå, trekkes det på nytt.
+  const [knockoutPlayers, setKnockoutPlayers] = useState<KnockoutPlayers>(4);
+  const [drawn, setDrawn] = useState<{ roster: string; draw: Draw } | null>(null);
+  const [round2For, setRound2For] = useState<KnockoutRound2For>(KNOCKOUT_DEFAULT_ROUND2_FOR);
   const [teeInterval, setTeeInterval] = useState<TeeInterval>(DEFAULT_TEE_INTERVAL_MINUTES);
   // #2479: the names typed on the team cards, raw. The shared builder trims
   // them and keeps only the teams with players.
@@ -429,6 +442,14 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     useCallback(() => fetchFormatCatalog(formatIntent), [formatIntent]),
   );
   const courses = useRemote(fetchCourses);
+  // #3199: størrelsene serveren tillater. Uten svar er det bare fire.
+  const myKnockouts = useRemote(fetchMyKnockouts);
+  const knockoutChoices = useMemo(
+    () => playerCountChoices(formatIntent === 'kompis' ? (myKnockouts.data?.sizes ?? []) : []),
+    [formatIntent, myKnockouts.data],
+  );
+  /** `null` for fire, som er én runde og én ball, og for alle andre formater. */
+  const knockoutSize = gameMode === 'mini_cup' && knockoutPlayers !== 4 ? knockoutPlayers : null;
   // #2753: om du får «Klubb-turnering», og klubbene med medlemmene. Feiler
   // hentingen, står flisen ikke, som når oppslaget feiler på nettet.
   const clubOptions = useRemote(fetchClubOptions);
@@ -561,7 +582,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
 
   // #3097 PR 4: «Nå» er for gjengen på første tee: en kompisrunde, aldri en
   // klubbturnering (nettets `teeOffNowAllowed`).
-  const teeOffNowAllowed = intent === 'kompis';
+  const teeOffNowAllowed = intent === 'kompis' && knockoutSize === null;
   const teeOffNow = teeOffNowAllowed && teeOffNowChoice;
 
   const registration = useMemo(
@@ -569,12 +590,13 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       resolveRegistration({
         clubScoped: intent === 'klubb',
         gameMode,
-        mode: registrationModeChoice,
+        // Alle plassene trekkes før et sluttspill publiseres, så ingen kan melde seg på.
+        mode: knockoutSize === null ? registrationModeChoice : 'invite_only',
         type: registrationTypeChoice,
         letFriendsSkipGate,
         teeOffNow,
       }),
-    [gameMode, intent, letFriendsSkipGate, registrationModeChoice, registrationTypeChoice, teeOffNow],
+    [gameMode, intent, knockoutSize, letFriendsSkipGate, registrationModeChoice, registrationTypeChoice, teeOffNow],
   );
   // #2840 (eierens valg): med lagpåmelding via lenken står ikke arrangøren på lista.
   // Regelen bor i `organiserStartsOnRoster`. Raden din blir stående i `picked`, så du er
@@ -604,14 +626,16 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   const players = useMemo<DraftPlayer[]>(
     () =>
       rosterForRegistration(picked, registration).map((p) => {
-        const tee = playerTeeOf(courseTees, selectedTee, p.teeBoxId);
+        // #3199: alle i et sluttspill spiller fra rundens tee, med kategorien fra profilen.
+        const own = knockoutSize === null ? p : { teeBoxId: null, teeGender: null };
+        const tee = playerTeeOf(courseTees, selectedTee, own.teeBoxId);
         const ownTee = tee && tee.id !== selectedTee?.id ? tee.id : null;
         return {
           userId: p.userId,
           teamNumber: p.teamNumber,
           flightNumber: p.flightNumber ?? null,
           teeGender: resolveTeeGender(
-            p.teeGender,
+            own.teeGender,
             p.userId === userId
               ? profile.data
               : (knownPlayers.find((c) => c.id === p.userId) ?? null),
@@ -622,7 +646,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           ...(guestIds.has(p.userId) ? { isGuest: true } : {}),
         };
       }),
-    [registration, knownPlayers, guestIds, picked, profile.data, teeAvail, userId, courseTees, selectedTee],
+    [registration, knockoutSize, knownPlayers, guestIds, picked, profile.data, teeAvail, userId, courseTees, selectedTee],
   );
 
   // #2753: typebytte nullstiller formatet, klubben og spillerlista. Formatene,
@@ -645,6 +669,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       // Trykk paa formatet som ALLEREDE er valgt er en no-op. Uten denne
       // ville et uskyldig dobbelttrykk paa kortet kastet «Par», greensome-
       // andelen og kr-per-poeng uten at noe sa fra.
+      if (mode === 'mini_cup') setKnockoutPlayers(knockoutChoices.find((n) => n === playerCount) ?? 4);
       if (mode === gameMode) return;
       setGameMode(mode);
       // Lag betyr forskjellige ting per format (fire lag i best ball, to sider
@@ -666,7 +691,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         nameTouched ? prev : { ...prev, name: defaultGameName(mode) },
       );
     },
-    [clearTeams, gameMode, intent, nameTouched, playerCount],
+    [clearTeams, gameMode, intent, knockoutChoices, nameTouched, playerCount],
   );
 
   // #373, #2435: et nytt antall som formatet ikke går opp med, tar bort valget,
@@ -676,6 +701,8 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     (next: number) => {
       setPlayerCountRaw(next);
       if (!gameMode) return;
+      // #3199: + og − skifter aldri størrelsen på et sluttspill. «Neste» er grå til de stemmer.
+      if (gameMode === 'mini_cup' && knockoutChoices.length > 1) return;
       if (!fitsPlayerCount(gameMode, next)) {
         setGameMode(null);
         setSetup({});
@@ -692,8 +719,15 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         setSetupText((prev) => ({ ...prev, allowance: '' }));
       }
     },
-    [clearTeams, gameMode, setup],
+    [clearTeams, gameMode, knockoutChoices, setup],
   );
+  const chooseKnockoutPlayers = (next: KnockoutPlayers) => {
+    setKnockoutPlayers(next);
+    setPlayerCountRaw(next);
+  };
+  const rosterCap = gameMode
+    ? (knockoutSize ?? maxPlayersForMode(gameMode, effectiveTeamSize(gameMode, setup)))
+    : null;
 
   const togglePlayer = useCallback(
     (candidate: RosterCandidate) => {
@@ -703,15 +737,13 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         }
         // Taket teller lista slik den lagres (`rosterForRegistration`, #2840).
         const onRoster = rosterForRegistration(prev, registration).length;
-        if (gameMode && onRoster >= maxPlayersForMode(gameMode, effectiveTeamSize(gameMode, setup))) {
-          return prev;
-        }
+        if (rosterCap !== null && onRoster >= rosterCap) return prev;
         // `teeGender: null` — tas en spiller bort og legges til igjen, faller
         // hen tilbake på profilen sin. Samme som på web.
         return [...prev, { userId: candidate.id, teamNumber: null, teeGender: null }];
       });
     },
-    [gameMode, registration, setup],
+    [registration, rosterCap],
   );
 
   // #3097: en ny gjest står valgt i lista med kategorien fra skjemaet, som
@@ -733,13 +765,11 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       ]);
       setPicked((prev) => {
         const onRoster = rosterForRegistration(prev, registration).length;
-        if (gameMode && onRoster >= maxPlayersForMode(gameMode, effectiveTeamSize(gameMode, setup))) {
-          return prev;
-        }
+        if (rosterCap !== null && onRoster >= rosterCap) return prev;
         return [...prev, { userId: guest.id, teamNumber: null, teeGender: guest.tee }];
       });
     },
-    [gameMode, registration, setup],
+    [registration, rosterCap],
   );
 
   const addInviteEmail = useCallback((email: string) => {
@@ -841,7 +871,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       sourceGameId: null,
       groupId: null,
       teeOffNow,
-      isKnockoutBall: false,
+      isKnockoutBall: knockoutSize !== null,
     });
   const repeatWeekly = repeatWeeklyAllowed && repeatWeeklyChoice;
   // #2450: rundene fra «Nytt spill» er alltid frittstående (cuper og ligaer
@@ -862,13 +892,13 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   const teamSize = teamLayout?.size;
   const sentInviteEmails = useMemo(
     () =>
-      gameMode && organiserOnRoster
+      gameMode && organiserOnRoster && knockoutSize === null
         ? inviteEmails.slice(
             0,
             inviteEmailRoom({ cap: maxPlayersForMode(gameMode, teamSize), selected: players.length }),
           )
         : [],
-    [gameMode, inviteEmails, organiserOnRoster, players.length, teamSize],
+    [gameMode, inviteEmails, knockoutSize, organiserOnRoster, players.length, teamSize],
   );
 
   // #3198: valget følger formatet og banen, som i nettets `useGameFormState`: et
@@ -965,6 +995,11 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       inviteEmailCount: draft.inviteEmails?.length ?? 0,
     }) === 'block';
 
+  // #3199: trekningen som gjelder lista slik den er nå.
+  const drawRoster = players.map((p) => p.userId).sort().join();
+  const draw = knockoutSize !== null && drawn?.roster === drawRoster ? drawn.draw : null;
+  const guestBalls = (draw?.balls ?? []).flatMap((ball, i) => (ball.every((id) => guestIds.has(id)) ? [i + 1] : []));
+
   // Settes rett før veiviseren byttes ut med kvitteringen, så sperra under slipper den gjennom.
   const leavingRef = useRef(false);
   // `busy` is drawn one render late; the ref stops a second tap before that.
@@ -977,7 +1012,10 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     if (busy || publishing.current || !draft) return;
     // #3019: ordfilteret før skrivingen, med feltets navn (tegning 14). Linja står
     // der publiseringens andre feil står.
-    const blocked = blockedWordInDraft(draft);
+    const isKnockout = knockoutSize !== null;
+    const blocked = isKnockout
+      ? firstBlockedWordLine([{ field: FILTER_FIELDS.round, value: draft.name }])
+      : blockedWordInDraft(draft);
     if (blocked) {
       setFailure({ text: blocked, action: null });
       return;
@@ -992,6 +1030,36 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     setBusy(true);
     setFailure(null);
     try {
+      if (isKnockout) {
+        const { courseId, teeBoxId, teeOffAt, timezone } = draft;
+        if (!draw || !courseId || !teeBoxId || !teeOffAt || !timezone) throw new Error('knockout is not complete');
+        const answer = await createKnockout({
+          id: gameId,
+          name: draft.name,
+          tie: draft.setup?.miniCupTie ?? MINI_CUP_DEFAULT_TIE,
+          draw: kindOfDraw(draw),
+          round2For,
+          allowancePct: draft.hcpAllowancePct ?? 100,
+          eveningReminder,
+          balls: draw.balls,
+          courseId,
+          teeBoxId,
+          firstTeeOffAt: teeOffAt,
+          intervalMinutes: teeInterval,
+          timezone,
+        });
+        if (answer.ok) {
+          leaveWhenFocused(() => {
+            leavingRef.current = true;
+            backTo(navigation, 'Knockout', { knockoutId: answer.id });
+          });
+          return;
+        }
+        const names = answer.userIds.flatMap((id) => knownPlayers.find((p) => p.id === id)?.name || []);
+        setFailure({ text: createKnockoutFailure({ ...answer, names, size: knockoutSize }), action: null });
+        setBusy(false);
+        return;
+      }
       const result = await publishGame(draft, gameId);
       if (result.ok) {
         // #3097 PR 6: publiseringen lander på kvitteringen, som nettets
@@ -1020,7 +1088,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     // Bevisst utenfor `finally`: på suksess er skjermen borte, og knappen skal
     // ikke låses opp igjen på vei ut.
     setBusy(false);
-  }, [busy, draft, gameId, navigation, leaveWhenFocused]);
+  }, [busy, draft, draw, eveningReminder, gameId, knockoutSize, knownPlayers, navigation, leaveWhenFocused, round2For, teeInterval]);
 
   const stepIndex = STEPS.indexOf(step);
 
@@ -1083,10 +1151,22 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // #3199: Minicup har semifinalene der lagformatene har lagene. Ikke
   // `hasTeamsScreen`: den tar bort valget av tee per spiller på velgeren.
   const isMiniCup = gameMode === 'mini_cup';
-  const showMiniCupScreen = step === 'players' && teamsScreen && isMiniCup;
-  const secondScreen = showTeamsScreen || showMiniCupScreen;
+  const showMiniCupScreen = step === 'players' && teamsScreen && isMiniCup && knockoutSize === null;
+  const showDrawScreen = step === 'players' && teamsScreen && draw !== null;
+  const secondScreen = showTeamsScreen || showMiniCupScreen || showDrawScreen;
+  // Et ukjent handicap (profilen er ikke ferdig) kan ikke stå i rekkefølgen.
+  const drawPlayers = players.map((p) => ({ userId: p.userId, hcpIndex: hcpOf(p.userId) }));
+  const drawAgain = (way: DrawWay) => setDrawn({ roster: drawRoster, draw: drawKnockout(way, drawPlayers) });
+  /** Skjermen etter spillerlista: lagene, semifinalene eller trekningen. */
+  const openSecondScreen = () => {
+    if (knockoutSize !== null && draw === null) drawAgain(drawn?.draw.way ?? 'random');
+    setTeamsScreen(true);
+    setStep('players');
+  };
+  const knockoutNameOf = (id: string) =>
+    shortNameOf(id) || (id === userId ? MINI_CUP_SETUP_TEXT.you : MINI_CUP_SETUP_TEXT.unknownPlayer);
   const miniCupNames = players.map(
-    (p) => shortNameOf(p.userId) || (p.userId === userId ? MINI_CUP_SETUP_TEXT.you : MINI_CUP_SETUP_TEXT.unknownPlayer),
+    (p) => knockoutNameOf(p.userId),
   );
   const miniCupPairing = resolvedSetup.miniCupPairing ?? MINI_CUP_PAIRINGS[0];
   const miniCupTie = resolvedSetup.miniCupTie ?? MINI_CUP_DEFAULT_TIE;
@@ -1111,9 +1191,10 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // #3199: en Minicup med fem kan aldri starte, så der stopper for mange også når
   // lista er valgfri.
   const tooManyForMiniCup = isMiniCup && players.length > MINI_CUP_PLAYERS;
-  const playersOk =
+  const knockoutCountText = knockoutSize === null ? null : wrongCountText(knockoutSize, players.length);
+  const playersOk = knockoutSize !== null ? knockoutCountText === null :
     (rosterOptional && !tooManyForMiniCup) || players.length === 0 || (stepFour?.valid ?? true);
-  const playersBlock = playersOk ? null : stepFour?.missing ? missingLine(stepFour.missing) : '';
+  const playersBlock = playersOk ? null : knockoutCountText ? knockoutCountText : stepFour?.missing ? missingLine(stepFour.missing) : '';
   // #2479: a name on a team card follows the signup's rule (3–40 characters),
   // checked before «Neste» like the rest of the screen. Teams without players
   // are not saved, so their names do not block.
@@ -1127,7 +1208,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     return null;
   })();
   const pickTarget = gameMode
-    ? playerTarget({
+    ? knockoutSize ?? playerTarget({
         gameMode,
         intent: intent === 'klubb' ? 'klubb' : 'kompis',
         expectedPlayerCount: intent === 'kompis' ? playerCount : undefined,
@@ -1136,7 +1217,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // Linja under tittelen, som nettets: velgeren «Best ball · 4 spillere, 2 lag à 2»
   // (`pickerSubtitle`), lagskjermen «Velg …» (`stepFourInstruction`).
   const stepSubtitle =
-    step !== 'players' || !gameMode || !teamModel || showMiniCupScreen
+    step !== 'players' || !gameMode || !teamModel || showMiniCupScreen || showDrawScreen
       ? null
       : showTeamsScreen
         ? (() => {
@@ -1188,10 +1269,14 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   });
   // Steg 3: en passert tid stopper «Neste», som nettets `stepValid` (`teeOffInPast`).
   const stepTeeOffPast = !teeOffNow && isTeeOffInPast(teeOffInstant(teeOff));
+  // Setningen står rødt i steget, så her er den tom og bare gjør «Neste» grå.
+  const formatCountBlock =
+    step === 'format' && isMiniCup && knockoutChoices.length > 1 && wrongCountText(knockoutPlayers, playerCount) ? '' : null;
   const blocker =
     step === 'players'
-      ? (playersBlock ?? (showTeamsScreen ? teamNameBlock : null))
-      : stepBlocker(step, intent, gameMode, clubChosen, courseId, teeBoxId, stepTeeOffPast);
+      ? (playersBlock ??
+        (showTeamsScreen ? teamNameBlock : showDrawScreen && guestBalls.length > 0 ? guestBallText(guestBalls) : null))
+      : (formatCountBlock ?? stepBlocker(step, intent, gameMode, clubChosen, courseId, teeBoxId, stepTeeOffPast));
 
   // Cup lages i sin egen veiviser (#2752). Den legges oppå typevalget, så
   // tilbake derfra står du her igjen med Cup valgt.
@@ -1229,7 +1314,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // liste (lagpåmelding via lenken), har «Neste».
   const showNext =
     step === 'format' ? gameMode !== null : step === 'players' ? !showTray : step !== 'summary';
-  const registrationShown = !(intent === 'klubb' || teeOffNow);
+  const registrationShown = !(intent === 'klubb' || teeOffNow || knockoutSize !== null);
   const stepTitle =
     step === 'type'
       ? ARRANGEMENT_TEXT.title
@@ -1239,6 +1324,8 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           ? WHERE_WHEN_TEXT.title
           : showMiniCupScreen
             ? APP_MODE_LABELS.mini_cup
+            : showDrawScreen
+              ? null // `KnockoutDrawStep` har tittelen ved siden av knappen.
             : step === 'players' && (showTeamsScreen || !registrationShown)
               ? PLAYERS_TEXT.title
               : null;
@@ -1251,6 +1338,23 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   const everyoneOnRatedTee = players.every((p) =>
     p.teeBoxId ? teeAvailability(playerTeeOf(courseTees, selectedTee, p.teeBoxId))[p.teeGender] : teeAvail[p.teeGender],
   );
+
+  const setupSheet = (sections: readonly SetupSection[]) =>
+    gameMode ? (
+      <SetupStep
+        holeRange={holeRange}
+        sections={sections}
+        mode={gameMode}
+        common={common}
+        onCommon={(patch) => setCommon((prev) => ({ ...prev, ...patch }))}
+        setup={setup}
+        onSetup={changeSetup}
+        text={setupText}
+        onText={(patch) => setSetupText((prev) => ({ ...prev, ...patch }))}
+        fee={fee}
+        onFee={changeFee}
+      />
+    ) : null;
 
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]}>
@@ -1305,6 +1409,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           onRetry={formats.reload}
           playerCount={intent === 'kompis' ? playerCount : null}
           onPlayerCount={setPlayerCount}
+          knockout={{ choices: knockoutChoices, players: knockoutPlayers, onPlayers: chooseKnockoutPlayers }}
           teamSize={gameMode && isParStableford(gameMode, setup) ? 2 : gameMode ? effectiveTeamSizeFor(gameMode, setup) : 1}
           // Formatets eget oppsett står rett under det valgte formatet (#2454).
           setup={
@@ -1413,8 +1518,29 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         />
       ) : null}
 
+      {showDrawScreen && draw && knockoutSize !== null && draft?.teeOffAt ? (
+        <KnockoutDrawStep
+          size={knockoutSize}
+          draw={draw}
+          nameOf={knockoutNameOf}
+          canDrawByHandicap={canDrawByHandicap(drawPlayers)}
+          teeOffAt={draft.teeOffAt}
+          intervalMinutes={teeInterval}
+          tie={miniCupTie}
+          round2For={round2For}
+          allowancePct={draft.hcpAllowancePct ?? 100}
+          allowanceField={setupSheet(['handicap'])}
+          onDraw={drawAgain}
+          onSwap={(one, other) => setDrawn({ roster: drawRoster, draw: swapInDraw(draw, one, other) })}
+          onInterval={setTeeInterval}
+          onTie={(tie) => changeSetup({ miniCupTie: tie })}
+          onRound2For={setRound2For}
+        />
+      ) : null}
+
       {step === 'players' && gameMode && !secondScreen ? (
         <PlayersStep
+          knockoutSize={knockoutSize}
           candidates={rosterSource}
           failed={intent !== 'klubb' && candidates.failed && candidates.data === null}
           meId={userId}
@@ -1426,7 +1552,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           teeRatings={selectedTee?.ratings ?? null}
           tees={courseTees}
           roundTee={selectedTee}
-          teePerPlayer={!hasTeamsScreen}
+          teePerPlayer={!hasTeamsScreen && knockoutSize === null}
           lastPlayed={lastPlayed}
           self={profile.data ? { name: profile.data.name, nickname: profile.data.nickname, hcpIndex: profile.data.hcpIndex } : null}
           onToggle={togglePlayer}
@@ -1481,14 +1607,23 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             clubScoped: intent === 'klubb',
             // #3097: «Dere er N» fra steg 2 (bare kompis), som nettets `readyChecklist`.
             expectedPlayerCount: intent === 'kompis' ? playerCount : undefined,
-            warnings: summaryWarnings(draft, gameMode, { rosterOptional }),
+            warnings: knockoutSize === null ? summaryWarnings(draft, gameMode, { rosterOptional }) : [],
             // #2441, #2753: startsperren gjelder bare spillerne på lista. En arrangør
             // som ikke spiller en klubbturnering, stoppes ikke av egen profil.
             pendingProfiles:
               (selfPending && draft.players.some((p) => p.userId === userId) ? 1 : 0) +
               othersPendingCount(draft, rosterSource, userId),
             goTo: (target) => setStep(target),
-            semifinals: isMiniCup
+            knockout:
+              draw && draft.teeOffAt && knockoutSize !== null
+                ? {
+                    draw: [KNOCKOUT_READY_TEXT.drawn[kindOfDraw(draw)], MINI_CUP_SETUP_TEXT.ties[miniCupTie].title].join(SEPARATOR),
+                    round1: round1Text(teeOff, ballTeeOffs(draft.teeOffAt, teeInterval, draw.balls.length)),
+                    round2: round2ForText(knockoutSize)[round2For].title,
+                    onEdit: openSecondScreen,
+                  }
+                : null,
+            semifinals: isMiniCup && knockoutSize === null
               ? {
                   value: [
                     players.length === MINI_CUP_PLAYERS
@@ -1496,14 +1631,11 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
                       : MINI_CUP_SETUP_TEXT.readyBySeat,
                     MINI_CUP_SETUP_TEXT.ties[miniCupTie].title,
                   ].join(SEPARATOR),
-                  onEdit: () => {
-                    setTeamsScreen(true);
-                    setStep('players');
-                  },
+                  onEdit: openSecondScreen,
                 }
               : null,
           })}
-          checklistNote={isMiniCup ? MINI_CUP_SETUP_TEXT.readyNote : null}
+          checklistNote={knockoutSize !== null ? KNOCKOUT_READY_TEXT.note : isMiniCup ? MINI_CUP_SETUP_TEXT.readyNote : null}
           seats={
             showsSeatsAndDeadline(registration.mode, intent === 'klubb') ? (
               <SeatsAndDeadlineFor
@@ -1523,22 +1655,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             mode: gameMode,
             text: setupText,
             setup: resolvedSetup,
-            sheet: (sections) => (
-              <SetupStep
-                holeRange={holeRange}
-                sections={sections}
-                mode={gameMode}
-                common={common}
-                onCommon={(patch) => setCommon((prev) => ({ ...prev, ...patch }))}
-                setup={setup}
-                onSetup={changeSetup}
-                text={setupText}
-                onText={(patch) => setSetupText((prev) => ({ ...prev, ...patch }))}
-                fee={fee}
-                onFee={changeFee}
-              />
-            ),
-          })}
+            sheet: setupSheet,
+          // Et sluttspill lagres uten penger, sideturnering og godkjenning av scorekort.
+          }).filter((row) => knockoutSize === null || row.key === 'handicap')}
           repeatWeekly={
             repeatWeeklyAllowed
               ? {
@@ -1553,7 +1672,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
               ? {
                   value: eveningReminder,
                   onChange: setEveningReminder,
-                  preview: eveningReminderPreview(draft),
+                  preview: eveningReminderPreview(draw ? ballADraft(draft, draw) : draft),
                 }
               : null
           }
@@ -1573,7 +1692,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             course: draftCourse(draft, courses.data).course?.name ?? null,
           })}
           busy={busy}
-          canPublish={courseId !== null && teeBoxId !== null && everyoneOnRatedTee && !guestsOnly && !teeOffPast}
+          canPublish={courseId !== null && teeBoxId !== null && everyoneOnRatedTee && !guestsOnly && !teeOffPast && (knockoutSize === null || (draw !== null && guestBalls.length === 0))}
           onPublish={() => void publish()}
         />
       ) : null}
@@ -1609,14 +1728,14 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
               ? FOOTER_TEXT.nextTeams
               : FOOTER_TEXT.nextSides
             : trayToMiniCup
-              ? MINI_CUP_SETUP_TEXT.next
+              ? knockoutSize !== null ? DRAW_TEXT.next : MINI_CUP_SETUP_TEXT.next
               : FOOTER_TEXT.nextReady
         }
         canAdvance={trayToTeams ? teamsScreenHasContent : playersOk}
         // Nettets `nextDisabledHint`: «Mangler: …» fra `stepFourPlayers`.
         disabledHint={playersBlock || null}
         onNext={() => {
-          if (trayToTeams || trayToMiniCup) setTeamsScreen(true);
+          if (trayToTeams || trayToMiniCup) openSecondScreen();
           else goNext();
         }}
         bottomInset={bottomInset}
@@ -1658,6 +1777,15 @@ export function blockedWordInDraft(draft: GameDraft): string | null {
       { field: FILTER_FIELDS.sponsor, value: prize.sponsor },
     ]),
   ]);
+}
+
+/** Ball A i sluttspillet, slik varselet kvelden før skriver om den. */
+function ballADraft(draft: GameDraft, { balls }: Draw): GameDraft {
+  return {
+    ...draft,
+    name: ballGameName(draft.name, 1, 1),
+    players: balls[0]!.flatMap((id) => draft.players.find((p) => p.userId === id) ?? []),
+  };
 }
 
 /** Hva som mangler før steget er ferdig, eller `null` når det er det. */
@@ -1729,6 +1857,7 @@ export function readyChecklistRows({
   pendingProfiles,
   goTo,
   semifinals = null,
+  knockout = null,
 }: {
   draft: GameDraft;
   mode: AppGameMode;
@@ -1743,6 +1872,8 @@ export function readyChecklistRows({
   goTo: (step: 'format' | 'course' | 'players') => void;
   /** #3199: semifinalene i en Minicup og regelen ved likt. */
   semifinals?: { value: string; onEdit: () => void } | null;
+  /** #3199: trekningen og de to rundene i et Sluttspill for åtte eller seksten. */
+  knockout?: { draw: string; round1: string; round2: string; onEdit: () => void } | null;
 }): ChecklistRow[] {
   const { course, tee } = draftCourse(draft, courses);
 
@@ -1837,6 +1968,9 @@ export function readyChecklistRows({
     ...(semifinals
       ? [{ key: 'semifinals' as const, label: MINI_CUP_SETUP_TEXT.readyLabel, status: 'ok' as const, ...semifinals }]
       : []),
+    ...(knockout
+      ? [{ key: 'draw' as const, label: KNOCKOUT_READY_TEXT.draw, status: 'ok' as const, value: knockout.draw, onEdit: knockout.onEdit }]
+      : []),
     // `Nyttspill-5-klar`: banen og teen er hver sin rad, begge til steget med banen.
     {
       key: 'course',
@@ -1866,17 +2000,20 @@ export function readyChecklistRows({
     },
     {
       key: 'teeOff',
-      label: READY_TEXT.teeOffLabel,
+      label: knockout ? KNOCKOUT_READY_TEXT.round1 : READY_TEXT.teeOffLabel,
       status: status.teeOff,
       value: draft.teeOffNow
         ? READY_TEXT.teeOffNow
         : teeOffPast
           ? READY_TEXT.teeOffPast
           : when
-            ? withZoneLine(checklistTeeOffText(when), draft)
+            ? withZoneLine(knockout?.round1 ?? checklistTeeOffText(when), draft)
             : '',
       onEdit: () => goTo('course'),
     },
+    ...(knockout
+      ? [{ key: 'round2' as const, label: KNOCKOUT_READY_TEXT.round2, status: 'ok' as const, value: knockout.round2, onEdit: knockout.onEdit }]
+      : []),
     {
       key: 'players',
       label: READY_TEXT.playersLabel,
