@@ -657,6 +657,8 @@ export function GameForm({
     canPublish,
     missingForPublish,
   } = state;
+  // #3199: a draft that leaves Sluttspill for another format gets that format's own field.
+  const isKnockoutBallForm = gameMode === 'mini_cup' && initialValues?.knockout_ball === true;
 
   // The latest refusal, over the button that was pressed.
   const [refused, submit] = useActionState(
@@ -1204,13 +1206,13 @@ export function GameForm({
             emitter sin egen (ingen hideHiddenInput). State persisterer i
             useGameFormState via controlled-modus. #2570: shamble has its
             field under «Tellemåte» instead (ShambleSetup below). */}
-        {initialValues?.knockout_ball && (
+        {isKnockoutBallForm && (
           <FormSection legend={t('scoring.legend')}>
             <FormSectionText>{t('scoring.knockoutBall', { pct: hcpAllowance })}</FormSectionText>
             <input type="hidden" name="hcp_allowance_pct" value={String(hcpAllowance)} />
           </FormSection>
         )}
-        {showsGeneralAllowanceField(gameMode) && !initialValues?.knockout_ball && (
+        {showsGeneralAllowanceField(gameMode) && !isKnockoutBallForm && (
           <AllowanceField
             // #2942: a new default remounts the field, so Brutto → Netto after
             // a format switch lands on the new format's default.

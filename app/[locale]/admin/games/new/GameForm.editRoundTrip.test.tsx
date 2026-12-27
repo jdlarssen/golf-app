@@ -262,13 +262,13 @@ function storedRoster(f: Fixture): EditGamePlayerRow[] {
   }));
 }
 
-function saveAsItStands(f: Fixture) {
+function saveAsItStands(f: Fixture, changed: Partial<ReturnType<typeof buildEditFormInitialValues>> = {}) {
   const row = storedRow(f);
   const { container } = render(
     <GameForm
       courses={COURSES}
       players={PLAYERS}
-      initialValues={buildEditFormInitialValues(row, storedRoster(f))}
+      initialValues={{ ...buildEditFormInitialValues(row, storedRoster(f)), ...changed }}
       mode={{ kind: 'edit-scheduled', gameId: 'game-1', updateAction: async () => {} }}
     />,
   );
@@ -318,6 +318,13 @@ describe('«Rediger spill» keeps a scheduled game as it is (audit 20.11, p11)',
     const alone = saveAsItStands({ ...minicup, hcp: 85 }).container;
     expect(field(alone)).toBe(1);
     expect(alone.textContent).not.toContain('Alle ballene');
+    // No handicap at all is said in words, not as «0 %».
+    expect(saveAsItStands({ ...ball, hcp: 0 }).container.textContent).toContain('Alle ballene i sluttspillet spilles brutto.');
+    // Another format gets its own field, and the share is posted once.
+    const other = saveAsItStands(ball, { game_mode: 'stableford' }).container;
+    expect(other.textContent).not.toContain('Alle ballene');
+    expect(other.querySelectorAll('input[name="hcp_allowance_pct"]')).toHaveLength(1);
+    expect(field(other)).toBe(1);
   });
 
   it('mini_cup: a player taken off the list and put back keeps the seat (#3199)', () => {
