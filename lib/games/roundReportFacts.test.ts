@@ -1372,8 +1372,8 @@ describe('a ball in a knockout for eight or sixteen — the facts say which matc
     [8, 1, 1, 'semifinalen', 'er videre til finalen i runde 2'],
     [16, 1, 4, 'kvartfinalen', 'er videre til semifinalen i runde 2'],
     [8, 2, 1, 'finalen', 'vant hele sluttspillet'],
-    [8, 2, 2, 'matchen om 5. plass', 'fikk 5. plass i sluttspillet'],
-    [16, 2, 4, 'matchen om 13. plass', 'fikk 13. plass i sluttspillet'],
+    [8, 2, 2, 'kampen om 5. plass', 'fikk 5. plass i sluttspillet'],
+    [16, 2, 4, 'kampen om 13. plass', 'fikk 13. plass i sluttspillet'],
   ] as const)('%i players, round %i, ball %i', (size, round, ball, name, winner) => {
     expect(match(size, round, ball)).toEqual({ name, winner });
   });

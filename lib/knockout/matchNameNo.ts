@@ -11,5 +11,5 @@ const NAMES: Record<Exclude<KnockoutMatchName['name'], 'for_place'>, string> = {
 
 /** The match inside a Norwegian sentence, for the two texts that exist only in Norwegian (#3199): the round report and the app's own notice. */
 export function matchNameNo(match: KnockoutMatchName): string {
-  return match.name === 'for_place' ? `matchen om ${match.place}. plass` : NAMES[match.name];
+  return match.name === 'for_place' ? `kampen om ${match.place}. plass` : NAMES[match.name];
 }

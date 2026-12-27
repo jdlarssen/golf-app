@@ -67,7 +67,7 @@ describe('varselet om at finalen er endret', () => {
     [8, 1, 1, 'Semifinalen er endret. Nå møtes Aksel og Tuva i semifinalen, og Selma og Even i plasskampen.'],
     [16, 1, 3, 'Kvartfinalen er endret. Nå møtes Aksel og Tuva i kvartfinalen, og Selma og Even i plasskampen.'],
     [16, 2, 1, CHANGED],
-    [16, 2, 2, 'Matchen om 5. plass er endret. Nå møtes Aksel og Tuva i matchen om 5. plass, og Selma og Even i matchen om 7. plass.'],
+    [16, 2, 2, 'Kampen om 5. plass er endret. Nå møtes Aksel og Tuva i kampen om 5. plass, og Selma og Even i kampen om 7. plass.'],
   ] as const)('i et sluttspill for %i, runde %i, ball %i har matchene sine egne navn', async (size, nr, ball, text) => {
     const page = await open(newRound({ game: { modeConfig: ballSetup(size, nr, ball) } }), card(6, 11));
     await page.show(card(4, 11));
