@@ -7,6 +7,8 @@ import { BLOCKED_WORDS, LEET_FROM, LEET_TO } from './blockedWords';
 import {
   COURSE_NAME_MAX,
   GAME_NAME_MAX,
+  KNOCKOUT_NAME_MAX,
+  KNOCKOUT_NAME_STORED_MAX,
   NICKNAME_MAX,
   PLAYER_NAME_MAX,
   TEE_NAME_MAX,
@@ -42,7 +44,8 @@ describe('length caps in the database', () => {
   };
   const usersGuard = /function public\.guard_users_blocked_words\(\)[\s\S]*?\$\$;/;
   const gamesGuard = /function public\.guard_games_blocked_words\(\)[\s\S]*?\$\$;/;
-  const nameGuard = /function public\.guard_name_blocked_words\(\)[\s\S]*?\$\$;/;
+  // `returns trigger`: the definition, and not a later migration that puts the guard on a table.
+  const nameGuard = /function public\.guard_name_blocked_words\(\)\s+returns trigger[\s\S]*?\$\$;/;
 
   it('users.name and users.nickname', () => {
     expect(capFor('users.name', usersGuard)).toBe(PLAYER_NAME_MAX);
@@ -58,5 +61,15 @@ describe('length caps in the database', () => {
     const hit = match[0].match(/char_length\(new\.name\) > (\d+) then\s+raise exception 'text_too_long'/);
     expect(Number(hit![1])).toBe(COURSE_NAME_MAX);
     expect(TEE_NAME_MAX).toBe(COURSE_NAME_MAX);
+  });
+
+  it('knockouts.name goes through the same guard, and a ball name fits in games.name', () => {
+    const { match } = lastMigrationMatch(nameGuard);
+    const hit = match[0].match(/char_length\(new\.name\) > (\d+) then\s+raise exception 'text_too_long'/);
+    expect(Number(hit![1])).toBe(KNOCKOUT_NAME_STORED_MAX);
+    lastMigrationMatch(
+      /before insert or update of name on public\.knockouts\s+for each row\s+execute function public\.guard_name_blocked_words\(\)/,
+    );
+    expect(KNOCKOUT_NAME_MAX + ', runde 1, ball A'.length).toBe(GAME_NAME_MAX);
   });
 });
