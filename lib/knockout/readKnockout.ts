@@ -16,7 +16,7 @@ import { buildKnockoutView, type KnockoutView } from './view';
 // with `can_view_knockout` (0289), the two that change it with `organiserRefusal`.
 
 const GAME_COLUMNS =
-  'id, status, scheduled_tee_off_at, ended_at, game_mode, mode_config, course_id, hole_from, hole_to, source_game_id, hcp_allowance_pct, evening_reminder';
+  'id, status, scheduled_tee_off_at, timezone, ended_at, game_mode, mode_config, course_id, hole_from, hole_to, source_game_id, hcp_allowance_pct, evening_reminder';
 
 /** What round 2 needs from a ball besides the view: the row exactly as it was read. */
 export type ReadBall = { gameId: string; round: KnockoutRound; ball: number } & GameRow;
@@ -104,6 +104,7 @@ async function withResult(game: GameRow, link: LinkRow) {
       ...at,
       status: game.status,
       teeOffAt: game.scheduled_tee_off_at,
+      timeZone: game.timezone,
       // The CHECK on `places` holds it to four.
       lockedOrder: link.places as BallSeats | null,
       result: result && result.kind === 'mini_cup' ? result : null,

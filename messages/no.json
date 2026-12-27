@@ -9315,6 +9315,37 @@
     "orderInBall": "Nr.",
     "playerInBall": "Spiller i ball {ball}",
     "orderHeading": "Rekkefølgen i ball {ball}",
-    "you": "Du"
+    "you": "Du",
+    "list": {
+      "round": "Runde {round}",
+      "matchesDone": "{n, plural, one {1 match ferdig} other {{n} matcher ferdige}}",
+      "ball": "Ball {ball}",
+      "ballPlaces": "Ball {ball} · plass {from}–{to}",
+      "inBall": "ball {ball}",
+      "clock": "kl. {time}",
+      "meets": "Du møter {name} {match, select, round_of_16 {i åttedelsfinalen} quarter_final {i kvartfinalen} semifinal {i semifinalen} final {i finalen} placing {i plasskampen} for_place {om {place}. plass} other {i bronsefinalen}}",
+      "round2NotSet": "Runde 2 er ikke satt opp ennå",
+      "place": "Du fikk {place}. plass",
+      "shared": "Ferdig. Delt {place}. plass",
+      "waits": "Du er ferdig i ball {ball}",
+      "waitsWhy": "Resten er klart når ballen er avsluttet og alle matchene har en vinner.",
+      "noSeat": "Du har ingen match ennå",
+      "noSeatWhy": "Arrangøren må gi deg en plass.",
+      "out": "Du er ikke med i runde 2",
+      "outWhy": "En annen spiller har plassen.",
+      "winnerOf": "vinneren av ball {ball}",
+      "rankIn": "nr. {rank} i ball {ball}",
+      "winnersMeet": "vinnerne møtes",
+      "losersMeet": "taperne møtes",
+      "leads": "{name} leder med {n} hull",
+      "level": "likt",
+      "decide": "Avgjør matchen",
+      "changeDecision": "Endre valget",
+      "corrected": "Rettet etter at runde 2 ble satt opp",
+      "ballDeleted": "Ballen er slettet",
+      "round2BallDeleted": "En ball er slettet. Plassene i den ballen avgjøres ikke.",
+      "stopped": "En ball er slettet. Sluttspillet kan ikke fortsette.",
+      "organiserGone": "Arrangøren er ikke med lenger."
+    }
   }
 }
