@@ -145,6 +145,8 @@ insert into fk_coverage (tbl, col, handling) values
   ('cup_lineup_sessions',        'team_1_submitted_by',                 'kept_no_pii'),
   ('cup_lineup_sessions',        'team_2_submitted_by',                 'kept_no_pii'),
   ('game_players',               'withdrawn_by_user_id',                'kept_no_pii'),
+  -- 0289 (#3199): who made a knockout over two rounds, as games.created_by.
+  ('knockouts',                  'created_by',                          'kept_no_pii'),
   ('game_registration_requests', 'decided_by_user_id',                  'kept_no_pii'),
   -- #2607 (0230): the host's pre-start seat is deleted, and the trigger
   -- withdraws the guest; the guest's withdrawn request keeps the pointer.
