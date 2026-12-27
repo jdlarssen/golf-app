@@ -80,6 +80,15 @@ await walk(3, 'Et utkast: legg til, lagre, åpne igjen, fjern, lagre', async () 
   await go(page, step4); await add(page, 'aksel'); await save(); say('Aksel er lagt til', await roster(id), 'aksel, kari, ola');
   await go(page, step4); say('åpnet igjen: steget i adressen', new URL(page.url()).searchParams.get('step'), '4'); say('åpnet igjen: Aksel er krysset av', await tile(page, 'aksel').locator('input').isChecked(), true); await shot(page, '3-aapnet-igjen');
   await tile(page, 'aksel').click(); await page.waitForTimeout(600); await save(); say('Aksel er fjernet', await roster(id), 'kari, ola');
+  // An old error in the address, then a refusal on the last step: the format is not one the server knows. The page never sends that by itself.
+  const old = () => seen(page, 'edit-error-banner').count(); const refused = () => seen(page, 'wizard-submit-error').count(); const draftButton = () => page.locator('button:visible', { hasText: 'Lagre som utkast' }).last();
+  await go(page, '/profile'); await go(page, `/games/${id}/rediger?step=5&error=db_players`); await draftButton().waitFor({ timeout: 40000 }); say('veiviseren: den gamle feilen fra adressen står først', await old(), 1);
+  await inForm(page, 'game_mode', 'ukjent'); await draftButton().click(); await seen(page, 'wizard-submit-error').waitFor({ timeout: 40000 }); await page.waitForTimeout(1500);
+  console.log('  setningen:', (await seen(page, 'wizard-submit-error').innerText()).trim()); say('veiviseren: etter avslaget står bare avslaget', `${await refused()} ${await old()}`, '1 0');
+  await page.getByRole('button', { name: /^tilbake$/i }).first().click(); await page.waitForTimeout(2000); say('veiviseren: ett steg tilbake er den gamle feilen fortsatt borte', `${new URL(page.url()).searchParams.get('step')} ${await old()}`, '4 0'); await shot(page, '3-avslag-annet-steg');
+  for (let i = 0; i < 4 && !(await seen(page, 'wizard-publish').count()); i++) { await seen(page, 'wizard-next').last().click(); await page.waitForTimeout(2000); }
+  say('veiviseren: tilbake på «Klar?» står avslaget', `${await refused()} ${await old()}`, '1 0'); await shot(page, '3-avslag-klar');
+  await inForm(page, 'game_mode', 'stableford'); await save(); say('veiviseren: neste lagring går gjennom, og avslaget er borte', `${await refused()} ${await old()}`, '0 0'); say('veiviseren: spillerne står', await roster(id), 'kari, ola');
 });
 
 await walk(4, 'En planlagt runde: legg til, lagre, åpne igjen, fjern, lagre', async () => {
