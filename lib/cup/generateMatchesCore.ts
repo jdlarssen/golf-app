@@ -51,6 +51,20 @@ export async function generateCupMatchesCore(
     }
   }
 
+  // The wizard can be drawn from an older list than the cup has now.
+  const { data: signedUp, error: signedUpError } = await getAdminClient()
+    .from('tournament_participants')
+    .select('user_id')
+    .eq('tournament_id', tournamentId);
+  if (signedUpError) {
+    console.error('[cup] generateMatches players read failed', { tournamentId, error: signedUpError });
+    return { error: 'insert_failed' };
+  }
+  const onList = new Set(signedUp.map((p) => p.user_id));
+  if (matches.some((m) => [...m.side1, ...m.side2].some((id) => !onList.has(id)))) {
+    return { error: 'not_members' };
+  }
+
   const outcome = await writeCupGames(caller, { tournamentId, userId, isAdmin, matches });
   return 'error' in outcome ? outcome : { ok: true, groupId: outcome.groupId };
 }
@@ -257,11 +271,15 @@ async function writeCupGames(
   // basert og fanger ikke dette).
   const groupId = cup.group_id ?? null;
   if (groupId) {
-    const { data: memberRows } = await getAdminClient()
+    const { data: memberRows, error: membersError } = await getAdminClient()
       .from('group_members')
       .select('user_id')
       .eq('group_id', groupId);
-    const memberIds = new Set((memberRows ?? []).map((m) => m.user_id));
+    if (membersError) {
+      console.error('[cup] club members read failed', { tournamentId, error: membersError });
+      return { error: 'insert_failed' };
+    }
+    const memberIds = new Set(memberRows.map((m) => m.user_id));
     const outsiders = [...new Set(matches.flatMap((m) => [...m.side1, ...m.side2]))].filter(
       (uid) => !memberIds.has(uid),
     );

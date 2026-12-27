@@ -1,0 +1,164 @@
+import { Activity, useState, type ReactElement } from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { findMount, readsByTable } from '@/tests/pageMount';
+import { StoredRound } from './StoredRound';
+import type { EditGamePlayerRow, EditGameRow } from '@/lib/games/editGameInitialValues';
+
+// Next keeps the last pages alive while they are hidden, with what the form held.
+// Both edit pages mount their form in `StoredRound`, so a round that was changed
+// meanwhile starts the form over, and a new sign-up does not.
+
+type Values = { name: string; players: { user_id: string }[] };
+const { state, Form, Wizard } = vi.hoisted(() => {
+  // As the real forms: the first values stay until the form is mounted again.
+  const make = () =>
+    function Stub({ initialValues }: { initialValues: Values }) {
+      const [first] = useState(initialValues);
+      const [typed, setTyped] = useState('');
+      return (
+        <>
+          <button onClick={() => setTyped('Mine premier')}>Mine premier</button>
+          <output>{typed || `${first.name}: ${first.players.map((p) => p.user_id).join(' ')}`}</output>
+        </>
+      );
+    };
+  return { state: { client: null as unknown, resume: null as unknown }, Form: make(), Wizard: make() };
+});
+
+vi.mock('next-intl/server', () => ({ getLocale: async () => 'no', getTranslations: async () => (key: string) => key }));
+vi.mock('@/lib/auth/userId', () => ({ getProxyVerifiedUserId: async () => 'org' }));
+vi.mock('@/lib/admin/auth', () => ({
+  requireAdmin: async () => ({ userId: 'org' }),
+  requireAdminOrCreator: async () => ({ userId: 'org', isAdmin: false }),
+}));
+vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => state.client }));
+vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => state.client }));
+vi.mock('@/app/[locale]/admin/games/new/GameForm', () => ({ GameForm: Form }));
+vi.mock('@/app/[locale]/admin/games/new/GameWizard', () => ({ GameWizard: Wizard }));
+vi.mock('@/app/[locale]/admin/games/[id]/actions', () => ({ startScheduledGameAction: vi.fn() }));
+vi.mock('@/app/[locale]/admin/games/[id]/edit/actions', () => ({
+  saveDraftAction: vi.fn(),
+  publishFromDraftAction: vi.fn(),
+  updateScheduledAction: vi.fn(),
+}));
+vi.mock('@/app/[locale]/admin/games/[id]/edit/editNav', () => ({
+  editViewOf: async () => 'overview',
+  buildEditNav: async () => ({}),
+}));
+vi.mock('@/lib/wizard/getWizardMountData', () => ({
+  getCourseAndTimeData: async () => ({}),
+  getWizardMountData: vi.fn(),
+  getOrganiserWizardMountData: vi.fn(),
+}));
+vi.mock('@/lib/wizard/loadDraftResume', () => ({ loadDraftResume: async () => state.resume }));
+vi.mock('@/lib/games/newGameFormData', () => ({ getNewGameFormData: async () => ({ courses: [], players: [] }) }));
+vi.mock('@/lib/games/getRosterPlayerOptions', () => ({ withRosterPlayerOptions: async () => [] }));
+
+import AdminEditPage from './page';
+import CreatorEditPage from '@/app/[locale]/games/[id]/rediger/page';
+
+const GAME: EditGameRow = {
+  id: 'g1',
+  name: 'Kveldsrunden',
+  courses: null,
+  status: 'scheduled',
+  course_id: 'c1',
+  tee_box_id: 't1',
+  scheduled_tee_off_at: '2027-05-08T08:00:00.000Z',
+  hcp_allowance_pct: 100,
+  require_peer_approval: false,
+  score_visibility: 'live',
+  side_tournament_enabled: false,
+  side_ld_count: 0,
+  side_ctp_count: 0,
+  side_disabled_categories: [],
+  game_mode: 'stableford',
+  mode_config: { kind: 'stableford', team_size: 1, points_table: 'standard' },
+  registration_mode: 'open',
+  registration_type: 'solo',
+  let_friends_skip_gate: false,
+};
+const seat = (user_id: string): EditGamePlayerRow => ({
+  user_id,
+  team_number: null,
+  flight_number: null,
+  tee_gender: 'mens',
+  tee_box_id: `tee-${user_id}`,
+});
+const OLA_KARI = [seat('kari'), seat('ola')];
+
+const FORMS = [
+  ['the wizard of a draft', { status: 'draft' as const }, true],
+  ['the form of a draft', { status: 'draft' as const }, false],
+  ['the form of a planned round', {}, false],
+] as const;
+
+describe.each([
+  ['admin', AdminEditPage],
+  ['the organiser', CreatorEditPage],
+])('back to the edit page Next kept hidden: %s', (_who, Page) => {
+  beforeEach(() => vi.clearAllMocks());
+
+  async function mounted(game: Partial<EditGameRow>, players: EditGamePlayerRow[], wizard: boolean) {
+    state.client = readsByTable((table) =>
+      table === 'games' ? { ...GAME, ...game } : table === 'game_players' ? players : [],
+    );
+    state.resume = wizard ? { wizardData: { players: [] }, plan: { intent: 'solo', groupId: null }, playerRows: players } : null;
+    const page = await Page({ params: Promise.resolve({ id: 'g1' }), searchParams: Promise.resolve({}) });
+    const mount = await findMount(page, StoredRound, 'EditGameFormBody');
+    expect((mount!.props.children as ReactElement).type).toBe(wizard ? Wizard : Form);
+    return mount as ReactElement;
+  }
+
+  function leaveAndReturn(before: ReactElement, after: ReactElement, typed?: string) {
+    const { rerender } = render(<Activity mode="visible">{before}</Activity>);
+    if (typed) fireEvent.click(screen.getByRole('button', { name: typed }));
+    rerender(<Activity mode="hidden">{before}</Activity>);
+    rerender(<Activity mode="hidden">{after}</Activity>);
+    rerender(<Activity mode="visible">{after}</Activity>);
+    return screen.getByRole('status').textContent;
+  }
+
+  it.each(FORMS)('%s has the new name', async (_what, game, wizard) => {
+    const shown = leaveAndReturn(
+      await mounted(game, OLA_KARI, wizard),
+      await mounted({ ...game, name: 'Lørdagsrunden' }, OLA_KARI, wizard),
+    );
+    expect(shown).toBe('Lørdagsrunden: kari ola');
+  });
+
+  it.each(FORMS)('%s keeps what was typed when a player signs up', async (_what, game, wizard) => {
+    const before = await mounted(game, OLA_KARI, wizard);
+    const after = await mounted(game, [seat('nina'), ...OLA_KARI], wizard);
+    expect(leaveAndReturn(before, after, 'Mine premier')).toBe('Mine premier');
+  });
+
+  it.each([
+    ['a player who left', [seat('kari')], 'kari'],
+    ['a new team', [seat('kari'), { ...seat('ola'), team_number: 2 }], 'kari ola'],
+    ['a new flight', [seat('kari'), { ...seat('ola'), flight_number: 2 }], 'kari ola'],
+    ['another tee for a player', [seat('kari'), { ...seat('ola'), tee_box_id: 'red' }], 'kari ola'],
+    ['a new sign-up and a new team', [seat('kari'), { ...seat('ola'), team_number: 2 }, seat('nina')], 'kari ola nina'],
+  ])('%s starts the form over', async (_what, players, shown) => {
+    const before = await mounted({}, OLA_KARI, false);
+    const after = await mounted({}, players, false);
+    expect(leaveAndReturn(before, after, 'Mine premier')).toBe(`Kveldsrunden: ${shown}`);
+  });
+
+  it('a player who signed up, and then got a team while the form was open again', async () => {
+    const NINA = [...OLA_KARI, seat('nina')];
+    const { rerender } = render(await mounted({}, OLA_KARI, false));
+    rerender(await mounted({ name: 'Lørdagsrunden' }, NINA, false));
+    fireEvent.click(screen.getByRole('button', { name: 'Mine premier' }));
+    expect(screen.getByRole('status').textContent).toBe('Mine premier');
+    rerender(await mounted({ name: 'Lørdagsrunden' }, [...OLA_KARI, { ...seat('nina'), team_number: 2 }], false));
+    expect(screen.getByRole('status').textContent).toBe('Lørdagsrunden: kari ola nina');
+  });
+
+  it.each(FORMS)('%s stands when the same players come in another order', async (_what, game, wizard) => {
+    const before = await mounted(game, OLA_KARI, wizard);
+    const after = await mounted(game, [...OLA_KARI].reverse(), wizard);
+    expect(leaveAndReturn(before, after)).toBe('Kveldsrunden: kari ola');
+  });
+});

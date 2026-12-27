@@ -1,6 +1,6 @@
 # The app in an Android emulator, against the database of the run (#3044).
 #
-# This file lives on claude/uten-visning-app-prove only. It never goes to main, and
+# This file lives on claude/uten-visning-app-prove-tastatur only. It never goes to main, and
 # no pull request waits for it. It names no secret: the database is started on this
 # machine, and its people, passwords and keys are gone with the machine.
 #
@@ -15,14 +15,15 @@ name: App i emulator
 
 on:
   push:
-    branches: [claude/uten-visning-app-prove]
+    branches: [claude/uten-visning-app-prove-tastatur]
 
 permissions:
   contents: read
 
 concurrency:
-  group: app-prove
-  cancel-in-progress: true
+  group: app-prove-tastatur
+  # The run without the fix must finish before the one with it.
+  cancel-in-progress: false
 
 env:
   EXPO_NO_TELEMETRY: '1'
@@ -232,68 +233,16 @@ jobs:
         run: |
           "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 install -r "$APK"
 
-      - name: 'Proof: Home'
+      - name: 'Proof: one tap while the keyboard is up'
         env:
-          OUT: test-results/app/hjem
-        run: node e2e/proof/app/hjem.mjs
-
-      - name: 'Proof: old values are not saved over new ones'
-        if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
-        env:
-          OUT: test-results/app/gamle-verdier
-        run: node e2e/proof/app/gamle-verdier.mjs
-
-      - name: 'Proof: old values, part 2, the cup'
-        if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
-        env:
-          OUT: test-results/app/gamle-verdier-2
-        run: node e2e/proof/app/gamle-verdier-2.mjs
-
-      - name: 'Proof: old values, part 2, the rest'
-        if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
-        env:
-          OUT: test-results/app/gamle-verdier-3
-        run: node e2e/proof/app/gamle-verdier-3.mjs
-
-      - name: 'Proof: old values, part 2, while the app waits'
-        if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
-        env:
-          OUT: test-results/app/gamle-verdier-4
-        run: node e2e/proof/app/gamle-verdier-4.mjs
-
-      - name: 'Proof: strokes, with and without network'
-        if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
-        env:
-          OUT: test-results/app/slag
-        run: node e2e/proof/app/slag.mjs
-
-      # The questionnaire (skjema.mjs) is not in the code that is tried here.
-
-      # 28 minutes. It runs when the last commit's message asks for it.
-      - name: 'Proof: thirty restarts'
-        if: ${{ !cancelled() && steps.apk.outcome == 'success' && contains(github.event.head_commit.message, '[omstart]') }}
-        env:
-          OUT: test-results/app/omstart
-        run: node e2e/proof/app/omstart.mjs
-
-      - name: Start the second phone
-        if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
-        run: |
-          free -m | head -2
-          bash "$RUNNER_TEMP/phone.sh" ola 5556
-          "$ANDROID_HOME/platform-tools/adb" -s emulator-5556 install -r "$APK"
-
-      - name: 'Proof: two phones in the same round'
-        if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
-        env:
-          OUT: test-results/app/to-telefoner
-        run: node e2e/proof/app/to-telefoner.mjs
+          OUT: test-results/app/tastatur
+        run: node e2e/proof/app/tastatur.mjs
 
       # Keys and sign-ins are worth nothing outside this machine. They are taken out all the same.
       - name: Clean the logs
         if: ${{ !cancelled() }}
         run: |
-          for port in 5554 5556; do
+          for port in 5554; do
             "$ANDROID_HOME/platform-tools/adb" -s "emulator-$port" logcat -d -s ReactNativeJS:V ReactNative:W AndroidRuntime:E ActivityManager:I ActivityTaskManager:I Zygote:I DEBUG:V libc:F lowmemorykiller:I > "$LOGS/telefon-$port.txt" 2> /dev/null || true
           done
           sed -i -E 's/eyJ[A-Za-z0-9._-]+/<token>/g; s/sb_(publishable|secret)_[A-Za-z0-9_-]+/<key>/g' "$LOGS"/*.txt || true
@@ -302,7 +251,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: app-prove
+          name: app-prove-tastatur
           path: test-results/app/
           retention-days: 7
           if-no-files-found: warn

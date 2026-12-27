@@ -15,15 +15,26 @@ import { toggleProductUpdates } from './actions';
  * says so when the save did not go through (#1394): this is a consent signal,
  * and a switch left off while the database says on makes the user think they
  * unsubscribed when nothing was saved. The action checks the write itself
- * (0 rows = failure, trap 2).
+ * (0 rows = failure, trap 2). For the same reason it follows a new choice from
+ * the server (the link in the mail) instead of the one it mounted with, and it
+ * is locked while a save is under way.
  */
 export function MonthlyDigestToggle({ initialOptIn }: { initialOptIn: boolean }) {
   const t = useTranslations('profile');
   const [optIn, setOptIn] = useState(initialOptIn);
+  const [serverValue, setServerValue] = useState(initialOptIn);
   const [failed, setFailed] = useState(false);
-  const [, startTransition] = useTransition();
+  const [saving, startTransition] = useTransition();
+
+  // As in `AiConsentToggle`: a new choice on the server replaces the local one.
+  if (serverValue !== initialOptIn) {
+    setServerValue(initialOptIn);
+    setOptIn(initialOptIn);
+  }
 
   function toggle() {
+    // Locked while a save is under way (`busy` on the switch keeps focus).
+    if (saving) return;
     const previous = optIn;
     const next = !optIn;
     setOptIn(next);
@@ -58,7 +69,7 @@ export function MonthlyDigestToggle({ initialOptIn }: { initialOptIn: boolean })
           </p>
         )}
       </div>
-      <Switch checked={optIn} onToggle={toggle} label={t('monthlyDigestAriaLabel')} />
+      <Switch checked={optIn} onToggle={toggle} label={t('monthlyDigestAriaLabel')} busy={saving} />
     </div>
   );
 }

@@ -514,6 +514,7 @@ function Step2Confirm({
       if (result?.error) {
         const errorMap: Record<string, string> = {
           not_draft: t('generate.errors.not_draft'),
+          not_members: t('generate.errors.not_members'),
           missing_plan: t('generate.errors.missing_plan'),
           plan_tee: t('generate.errors.plan_tee'),
           no_matches: t('generate.errors.no_matches'),
@@ -873,7 +874,74 @@ function Step2BundlePreview({
 
 // ─── Main wizard ──────────────────────────────────────────────────────────────
 
-export function GenerateMatchesWizard({
+/**
+ * Next keeps the page alive while it is hidden, with the teams and the matches it
+ * had. The steps start over when a player joins or leaves, and when a saved team, the
+ * format, its sessions or the way of pairing is another. The teams the organiser chose
+ * stand, except for a player with a new team saved under «Spillere», and so do the
+ * numbers of matches, until the format or its sessions are others. The error stands too:
+ * the server can send the new list together with its refusal.
+ */
+export function GenerateMatchesWizard(props: WizardProps) {
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const { players, presetId, customSessions, strategy } = props;
+  const teams = players.map((p) => `${p.id}:${p.teamNumber ?? ''}`).sort();
+  const stepsKey = JSON.stringify([teams, presetId, customSessions, strategy]);
+
+  // Step 1: roster assignments
+  // #3042 K7-19: start from the teams saved under «Spillere».
+  const [roster, setRoster] = useState(() => ({
+    stepsKey,
+    saved: savedTeams(players),
+    assignments: initialTeamAssignments(players, {}),
+  }));
+  // Adjusting state during render: the choices are still true for the players who
+  // were here with the same saved team.
+  if (roster.stepsKey !== stepsKey) {
+    const saved = savedTeams(players);
+    const chosen = Object.entries(roster.assignments).filter(
+      ([id]) => saved[id] === roster.saved[id],
+    );
+    setRoster({
+      stepsKey,
+      saved,
+      assignments: initialTeamAssignments(players, Object.fromEntries(chosen)),
+    });
+  }
+
+  // #1883: organisatorens nedjusteringer av matchantall per økt, nøklet på
+  // øktas posisjon i den effektive sesjonslista. De lagres ikke i databasen, og
+  // står til formatet eller øktene endres, eller siden lastes på nytt.
+  const sessionsKey = JSON.stringify([presetId, customSessions]);
+  const [counts, setCounts] = useState<{ sessionsKey: string; overrides: Record<number, number> }>(
+    { sessionsKey, overrides: {} },
+  );
+  if (counts.sessionsKey !== sessionsKey) setCounts({ sessionsKey, overrides: {} });
+
+  return (
+    <WizardSteps
+      key={stepsKey}
+      {...props}
+      assignments={roster.assignments}
+      onAssign={(id, val) =>
+        setRoster((prev) => ({ ...prev, assignments: { ...prev.assignments, [id]: val } }))
+      }
+      sessionCountOverrides={counts.overrides}
+      onAdjustSession={(row, delta) =>
+        setCounts((prev) => ({ ...prev, overrides: adjustedSessionOverrides(prev.overrides, row, delta) }))
+      }
+      errorMsg={errorMsg}
+      onError={setErrorMsg}
+    />
+  );
+}
+
+/** The team each player is saved on under «Spillere», `null` for none. */
+function savedTeams(players: WizardPlayer[]): Record<string, number | null> {
+  return Object.fromEntries(players.map((p) => [p.id, p.teamNumber ?? null]));
+}
+
+function WizardSteps({
   tournamentId,
   team1Name,
   team2Name,
@@ -885,27 +953,28 @@ export function GenerateMatchesWizard({
   presetId,
   customSessions,
   strategy,
-}: WizardProps) {
+  assignments,
+  onAssign,
+  sessionCountOverrides,
+  onAdjustSession,
+  errorMsg,
+  onError,
+}: WizardProps & {
+  assignments: Record<string, TeamAssignment>;
+  onAssign: (id: string, val: TeamAssignment) => void;
+  sessionCountOverrides: Record<number, number>;
+  onAdjustSession: (row: SessionCountRow, delta: 1 | -1) => void;
+  errorMsg: string | null;
+  onError: (msg: string | null) => void;
+}) {
   const t = useTranslations('cup');
   const TOTAL_STEPS = 2;
 
   // Step
   const [step, setStep] = useState<Step>(1);
 
-  // Step 1: roster assignments
-  // #3042 K7-19: start from the teams saved under «Spillere».
-  const [assignments, setAssignments] = useState<Record<string, TeamAssignment>>(() =>
-    initialTeamAssignments(players, {}),
-  );
-
   // Step 2: generated matches
   const [matches, setMatches] = useState<PlanMatch[]>([]);
-  // #1883: organisatorens nedjusteringer av matchantall per økt, nøklet på
-  // øktas posisjon i den effektive sesjonslista. Engangs-input som lag-
-  // delingen — lagres ikke; regenerering senere starter fra derivert antall.
-  const [sessionCountOverrides, setSessionCountOverrides] = useState<
-    Record<number, number>
-  >({});
   // #1441 (D10, owner-QA F3d): greensomens manuelle lag-slag holdes som RÅ
   // tekst-input per match-id OG per lag, adskilt fra `matches`. Et felt som
   // aldri er rørt av organisatoren mangler helt fra kartet/objektet
@@ -916,9 +985,6 @@ export function GenerateMatchesWizard({
   // `swapFlightPlayer`). Effektiv verdi (vist OG sendt inn) via
   // `effectiveStrokes` — «what you see is what the engine uses», D10.
   const [teamStrokesInputs, setTeamStrokesInputs] = useState<TeamStrokesInputs>({});
-
-  // Feil fra createCupMatchesFromPlan (steg 2)
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // #1472: bane/tee/preset/strategi kommer fra den lagrede planen (props), ikke
   // lenger wizard-steg + localStorage-utkast. Ett lagringslag (server) i stedet
@@ -966,6 +1032,7 @@ export function GenerateMatchesWizard({
     if (step === 1) {
       // Generate matches when entering step 2
       runGenerate();
+      onError(null);
     }
     setStep((s) => Math.min(s + 1, TOTAL_STEPS) as Step);
   }
@@ -973,14 +1040,6 @@ export function GenerateMatchesWizard({
   function handleBack() {
     if (step === 1) return;
     setStep((s) => Math.max(s - 1, 1) as Step);
-  }
-
-  function handleAssignmentChange(id: string, val: TeamAssignment) {
-    setAssignments((prev) => ({ ...prev, [id]: val }));
-  }
-
-  function adjustSessionCount(row: SessionCountRow, delta: 1 | -1) {
-    setSessionCountOverrides((prev) => adjustedSessionOverrides(prev, row, delta));
   }
 
   function handleMatchChange(
@@ -1063,13 +1122,13 @@ export function GenerateMatchesWizard({
               team1Name={team1Name}
               team2Name={team2Name}
               assignments={assignments}
-              onChange={handleAssignmentChange}
+              onChange={onAssign}
               t={t}
             />
             {!isSplitDay && getSessionCountRows().length > 0 && (
               <Step1SessionCounts
                 rows={getSessionCountRows()}
-                onAdjust={adjustSessionCount}
+                onAdjust={onAdjustSession}
                 t={t}
               />
             )}
@@ -1116,7 +1175,7 @@ export function GenerateMatchesWizard({
               planTeeName={planTeeName}
               tournamentId={tournamentId}
               t={t}
-              onError={setErrorMsg}
+              onError={onError}
             />
           </div>
         )}

@@ -1,3 +1,4 @@
+import { Activity } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import {
@@ -203,6 +204,172 @@ describe('GenerateMatchesWizard', () => {
     expect(
       screen.getAllByTestId(/^cup-wizard-match-singles_matchplay-/),
     ).toHaveLength(1);
+  });
+});
+
+// Next keeps the page alive while it is hidden, with the teams and the matches it
+// had. A change under «Spillere» or «Oppsett» starts the wizard over.
+describe('GenerateMatchesWizard: back after the cup was changed', () => {
+  const withTeams = (teams: (1 | 2 | null)[]) => PLAYERS.map((p, i) => ({ ...p, teamNumber: teams[i] }));
+  const SAVED = withTeams([1, 1, 2, 2]);
+  type Shown = Partial<React.ComponentProps<typeof GenerateMatchesWizard>>;
+
+  function leaveAndReturn(before: Shown, after: Shown) {
+    const page = (mode: 'visible' | 'hidden', shown: Shown) => (
+      <Activity mode={mode}>
+        <GenerateMatchesWizard {...BASE} players={SAVED} {...shown} />
+      </Activity>
+    );
+    const { rerender } = render(page('visible', before));
+    if (!screen.getByTestId('cup-wizard-next').hasAttribute('disabled')) {
+      fireEvent.click(screen.getByTestId('cup-wizard-next'));
+      expect(screen.getByTestId('cup-wizard-step2')).toBeInTheDocument();
+    }
+    rerender(page('hidden', before));
+    rerender(page('hidden', after));
+    rerender(page('visible', after));
+  }
+
+  it('a player who left the cup is not in the matches: step 1 again', () => {
+    leaveAndReturn({}, { players: SAVED.filter((p) => p.id !== 'p2') });
+    expect(screen.queryByTestId('cup-wizard-step2')).not.toBeInTheDocument();
+    expect(screen.getByText(/steg 1 av 2/i)).toBeInTheDocument();
+  });
+
+  it('a new format in «Oppsett»: step 1 again, not the old matches', () => {
+    leaveAndReturn({}, { presetId: 'splittet-cup-dag' });
+    expect(screen.queryByTestId('cup-wizard-step2')).not.toBeInTheDocument();
+  });
+
+  it('a team saved under «Spillere» is the one the player stands on', () => {
+    leaveAndReturn({ players: withTeams([1, null, 2, 2]) }, { players: SAVED });
+    expect(screen.getByTestId('cup-wizard-next')).toBeEnabled();
+  });
+
+  // Teams the organiser chose here, not saved under «Spillere»: Kari is moved from hers.
+  const CHOSEN = { p1: 'team2', p2: 'team1', p3: 'team2', p4: 'team1' };
+  const teamOf = (id: string) =>
+    ['team1', 'unassigned', 'team2'].find((team) =>
+      screen.getByTestId(`cup-wizard-assign-${id}-${team}`).classList.contains('bg-primary'),
+    );
+
+  function chooseTeamsThen(after: WizardPlayer[]) {
+    const before = withTeams([1, null, null, null]);
+    const { rerender } = render(<GenerateMatchesWizard {...BASE} players={before} />);
+    for (const [id, team] of Object.entries(CHOSEN)) {
+      fireEvent.click(screen.getByTestId(`cup-wizard-assign-${id}-${team}`));
+    }
+    fireEvent.click(screen.getByTestId('cup-wizard-next'));
+    expect(screen.getByTestId('cup-wizard-step2')).toBeInTheDocument();
+    rerender(<GenerateMatchesWizard {...BASE} players={after} />);
+    expect(screen.queryByTestId('cup-wizard-step2')).not.toBeInTheDocument();
+    return (players: WizardPlayer[]) =>
+      rerender(<GenerateMatchesWizard {...BASE} players={players} />);
+  }
+
+  it('a new player in the cup: the others stand on the teams the organiser chose', () => {
+    const before = withTeams([1, null, null, null]);
+    chooseTeamsThen([...before, { id: 'p5', displayName: 'Selma Moe', hcpIndex: 15 }]);
+    expect(Object.fromEntries(before.map((p) => [p.id, teamOf(p.id)]))).toEqual(CHOSEN);
+    expect(teamOf('p5')).toBe('unassigned');
+  });
+
+  it('a player who left the cup: the others stand on the teams the organiser chose', () => {
+    const before = withTeams([1, null, null, null]);
+    const show = chooseTeamsThen(before.filter((p) => p.id !== 'p2'));
+    expect(['p1', 'p3', 'p4'].map(teamOf)).toEqual([CHOSEN.p1, CHOSEN.p3, CHOSEN.p4]);
+    expect(screen.queryByTestId('cup-wizard-assign-p2-team1')).not.toBeInTheDocument();
+    // Signed up again: a new player, without a team.
+    show(before);
+    expect(teamOf('p2')).toBe('unassigned');
+    expect(teamOf('p4')).toBe(CHOSEN.p4);
+  });
+
+  it('a team saved under «Spillere» wins over the one chosen here, for that player only', () => {
+    chooseTeamsThen(withTeams([1, 2, null, null]));
+    expect(Object.fromEntries(PLAYERS.map((p) => [p.id, teamOf(p.id)]))).toEqual({
+      ...CHOSEN,
+      p2: 'team2',
+    });
+  });
+
+  // Three on each team: singles are three matches, turned down to one.
+  const SIX: WizardPlayer[] = [
+    ...SAVED,
+    { id: 'p5', displayName: 'Selma Moe', hcpIndex: 15, teamNumber: 1 },
+    { id: 'p6', displayName: 'Aksel Lie', hcpIndex: 20, teamNumber: 2 },
+  ];
+  const singles = (index: number) => screen.getByTestId(`cup-session-count-${index}`);
+  const lowerSingles = (index: number) => {
+    fireEvent.click(screen.getByTestId(`cup-session-minus-${index}`));
+    fireEvent.click(screen.getByTestId(`cup-session-minus-${index}`));
+    expect(singles(index)).toHaveTextContent('1 av 3');
+  };
+
+  it.each<[string, Shown, string]>([
+    ['a new player', { players: [...SIX, { id: 'p7', displayName: 'Tuva Vik', hcpIndex: 9 }] }, '1 av 3'],
+    ['a player who left', { players: SIX.filter((p) => p.id !== 'p5') }, '1 av 2'],
+    ['a team saved under «Spillere»', { players: SIX.map((p) => (p.id === 'p5' ? { ...p, teamNumber: 2 } : p)) }, '1 av 2'],
+    ['another way to pair the players', { strategy: 'random' }, '1 av 3'],
+  ])('%s: the number of matches the organiser turned down stands', (_change, after, count) => {
+    const { rerender } = render(<GenerateMatchesWizard {...BASE} players={SIX} />);
+    lowerSingles(2);
+    rerender(<GenerateMatchesWizard {...BASE} players={SIX} {...after} />);
+    expect(singles(2)).toHaveTextContent(count);
+  });
+
+  // The numbers follow the place of the session in the list, so they mean nothing in another list.
+  it('a new format: the chosen teams stand, and the numbers start over', () => {
+    const { rerender } = render(<GenerateMatchesWizard {...BASE} presetId="fourball-singler" players={SIX} />);
+    fireEvent.click(screen.getByTestId('cup-wizard-assign-p1-team2'));
+    fireEvent.click(screen.getByTestId('cup-wizard-assign-p3-team1'));
+    lowerSingles(1);
+    rerender(
+      <GenerateMatchesWizard {...BASE} presetId="tilpasset" customSessions={['singles_matchplay', 'singles_matchplay']} players={SIX} />,
+    );
+    expect(['p1', 'p2', 'p3'].map(teamOf)).toEqual(['team2', 'team1', 'team1']);
+    expect(singles(1)).toHaveTextContent('3 av 3');
+  });
+
+  it('new sessions in the same format: the numbers start over', () => {
+    const custom = (first: 'fourball_matchplay' | 'singles_matchplay') => (
+      <GenerateMatchesWizard {...BASE} presetId="tilpasset" customSessions={[first, 'singles_matchplay']} players={SIX} />
+    );
+    const { rerender } = render(custom('fourball_matchplay'));
+    lowerSingles(1);
+    rerender(custom('singles_matchplay'));
+    expect(singles(1)).toHaveTextContent('3 av 3');
+  });
+
+  it('a player who leaves and comes back: the number is held down by the smaller team, and returns', () => {
+    const { rerender } = render(<GenerateMatchesWizard {...BASE} players={SIX} />);
+    fireEvent.click(screen.getByTestId('cup-session-minus-2'));
+    rerender(<GenerateMatchesWizard {...BASE} players={SIX.filter((p) => p.id !== 'p5')} />);
+    expect(singles(2)).toHaveTextContent('2 av 2');
+    rerender(<GenerateMatchesWizard {...BASE} players={SIX} />);
+    expect(singles(2)).toHaveTextContent('2 av 3');
+  });
+
+  it('the same cup in another order keeps the matches', () => {
+    leaveAndReturn({}, { players: [...SAVED].reverse() });
+    expect(screen.getByTestId('cup-wizard-step2')).toBeInTheDocument();
+  });
+
+  it('the server says the players have changed: the message stands over the new list', async () => {
+    vi.mocked(createCupMatchesFromPlan).mockResolvedValueOnce({ error: 'not_members' });
+    const { rerender } = render(<GenerateMatchesWizard {...BASE} players={SAVED} />);
+    fireEvent.click(screen.getByTestId('cup-wizard-next'));
+    fireEvent.click(screen.getByTestId('cup-wizard-generate'));
+    const text =
+      'Noen av spillerne er ikke med i cupen eller klubben lenger. Sjekk lista under «Spillere», og prøv igjen.';
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    rerender(<GenerateMatchesWizard {...BASE} players={SAVED.filter((p) => p.id !== 'p2')} />);
+    expect(screen.queryByTestId('cup-wizard-step2')).not.toBeInTheDocument();
+    expect(screen.getByText(text)).toBeInTheDocument();
+    // Read, and on to new matches: it has done its job.
+    rerender(<GenerateMatchesWizard {...BASE} players={withTeams([1, 2, 2, 1])} />);
+    fireEvent.click(screen.getByTestId('cup-wizard-next'));
+    expect(screen.queryByText(text)).not.toBeInTheDocument();
   });
 });
 
