@@ -1,0 +1,90 @@
+// A round of a knockout as the app sends it, and what each ball is called and
+// when it goes out (#3199). The server and the app read the same shape.
+//
+// Pure file, no server imports: the app bundles it through Metro.
+import { isTimeZone } from '@/lib/format/zoneTime';
+import { isTeeInterval, startGroupTeeOffAt, type TeeInterval } from '@/lib/games/flightTeeTimes';
+import { MINI_CUP_TIE_RULES, type MiniCupTieRule } from '@/lib/games/miniCup';
+import { isUuid } from '@/lib/url/isUuid';
+import type { BallSeats } from './bracket';
+import {
+  BALL_PLAYERS,
+  KNOCKOUT_DRAWS,
+  KNOCKOUT_ROUND2_FOR,
+  KNOCKOUT_SIZES,
+  type KnockoutDraw,
+  type KnockoutRound,
+  type KnockoutRound2For,
+  type KnockoutSize,
+} from './setup';
+
+/** Who plays in each ball, and where and when they play. */
+export type RoundPlan = {
+  /** Ball by ball, the players on seat 1–4. */
+  balls: BallSeats[];
+  courseId: string;
+  teeBoxId: string;
+  /** The first ball. The others follow, `intervalMinutes` apart. */
+  firstTeeOffAt: string;
+  intervalMinutes: TeeInterval;
+  timezone: string;
+};
+
+/** A new knockout with its first round. */
+export type KnockoutRequest = RoundPlan & {
+  /** Made on the phone, so a second tap finds the knockout from the first. */
+  id: string;
+  name: string;
+  size: KnockoutSize;
+  tie: MiniCupTieRule;
+  draw: KnockoutDraw;
+  round2For: KnockoutRound2For;
+  /** The share of the handicap, the same in every ball. */
+  allowancePct: number;
+};
+
+/** The balls have letters in round 1 and numbers in round 2, so «ball A» is always from round 1. */
+export function ballLabel(round: KnockoutRound, ball: number): string {
+  return round === 1 ? String.fromCharCode(64 + ball) : String(ball);
+}
+
+/** The name of the game a ball is. It stands in the invitation, on Home and in the history. */
+export function ballGameName(name: string, round: KnockoutRound, ball: number): string {
+  return `${name}, runde ${round}, ball ${ballLabel(round, ball)}`;
+}
+
+export function ballTeeOffs(firstTeeOffAt: string, intervalMinutes: TeeInterval, balls: number): string[] {
+  return Array.from({ length: balls }, (_, i) => startGroupTeeOffAt(firstTeeOffAt, i + 1, intervalMinutes));
+}
+
+/** `null` when something is missing or is not one of the choices: the app never sends that. */
+export function readRoundPlan(body: Record<string, unknown>): RoundPlan | null {
+  const { balls, courseId, teeBoxId, firstTeeOffAt, intervalMinutes, timezone } = body;
+  if (!Array.isArray(balls) || balls.length === 0 || !balls.every(isBall)) return null;
+  if (!isId(courseId) || !isId(teeBoxId)) return null;
+  if (typeof firstTeeOffAt !== 'string' || Number.isNaN(Date.parse(firstTeeOffAt))) return null;
+  if (!isTeeInterval(intervalMinutes) || !isTimeZone(timezone)) return null;
+  return { balls, courseId, teeBoxId, firstTeeOffAt, intervalMinutes, timezone };
+}
+
+export function readKnockoutRequest(body: Record<string, unknown>): KnockoutRequest | null {
+  const plan = readRoundPlan(body);
+  const size = KNOCKOUT_SIZES.find((s) => s === (plan?.balls.length ?? 0) * BALL_PLAYERS);
+  const tie = MINI_CUP_TIE_RULES.find((rule) => rule === body.tie);
+  const draw = KNOCKOUT_DRAWS.find((way) => way === body.draw);
+  const round2For = KNOCKOUT_ROUND2_FOR.find((choice) => choice === body.round2For);
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  const { id, allowancePct } = body;
+  if (!plan || !size || !tie || !draw || !round2For || !name || !isId(id)) return null;
+  if (typeof allowancePct !== 'number' || !Number.isInteger(allowancePct)) return null;
+  if (allowancePct < 0 || allowancePct > 100) return null;
+  return { ...plan, id, name, size, tie, draw, round2For, allowancePct };
+}
+
+function isBall(value: unknown): value is BallSeats {
+  return Array.isArray(value) && value.length === BALL_PLAYERS && value.every(isId);
+}
+
+function isId(value: unknown): value is string {
+  return typeof value === 'string' && isUuid(value);
+}

@@ -39,6 +39,11 @@ const INSERT_SITES: Record<string, { count: number; stamps: boolean; reason: str
     reason:
       '«Gjenta hver uke» (#2460) copies the finished round\'s mode_config as it is: the series keeps the rules it was created under, and the first round was stamped by the wizard',
   },
+  'lib/knockout/linkRound.ts': {
+    count: 1,
+    stamps: true,
+    reason: 'the balls of a knockout for eight or sixteen (#3199), always mini_cup',
+  },
   'native/app/src/data/createGame.ts': {
     count: 1,
     stamps: true,
