@@ -27,6 +27,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikkene heises over importene og må bruke require */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Platform } from 'react-native';
+import { seasonHandicapTrend } from '../../../../lib/stats/handicapTrend';
 import { fetchBagTagExtras } from '../data/bagTag';
 import { fetchFriendCode } from '../data/friends';
 import { fetchOwnProfile } from '../data/profile';
@@ -279,6 +280,50 @@ describe('Profile', () => {
     });
 
     expect(screen.getByTestId('profile-name')).toHaveTextContent(MY_NAME);
+  });
+
+  describe('klubben og handicapkurven når appen våkner', () => {
+    const season = { rounds: 3, bestRound: 82, wins: 1 };
+    const trend = seasonHandicapTrend(
+      [
+        { hcpIndex: 14.2, recordedAt: '2026-05-01T10:00:00.000Z' },
+        { hcpIndex: 12.1, recordedAt: '2026-08-01T10:00:00.000Z' },
+      ],
+      2026,
+    );
+    const kicker = () => screen.getByTestId('bag-tag-kicker');
+    const wakeWith = async (next: Record<string, unknown>) => {
+      fetchBagTagExtrasMock.mockResolvedValue({ year: 2026, club: 'Losby GK', season, trend });
+      await renderScreen();
+      expect(await screen.findByTestId('profile-hcp-change')).toBeTruthy();
+      fetchBagTagExtrasMock.mockResolvedValue({ year: 2026, ...next });
+      await act(async () => fireForeground());
+    };
+
+    it('kunne ikke leses denne gangen: de står, og sesongen følger med', async () => {
+      await wakeWith({ club: undefined, season: { ...season, rounds: 4 }, trend: undefined });
+      expect(kicker()).toHaveTextContent(/Losby GK/);
+      expect(screen.getByTestId('profile-hcp-change')).toBeTruthy();
+      expect(screen.getByTestId('season-tile-rounds')).toHaveTextContent(/4/);
+    });
+
+    it('sesongen kunne ikke leses: den nye klubben kommer likevel', async () => {
+      await wakeWith({ club: 'Bogstad', season: null, trend });
+      expect(kicker()).toHaveTextContent(/Bogstad/);
+      expect(screen.getByTestId('season-tile-rounds')).toHaveTextContent(/3/);
+    });
+
+    it('klubben kunne ikke leses første gang: «Tørny» står, ikke en tom linje', async () => {
+      fetchBagTagExtrasMock.mockResolvedValue({ year: 2026, club: undefined, season, trend: undefined });
+      await renderScreen();
+      expect(kicker()).toHaveTextContent(PROFILE_TEXT.bagTagFallbackKicker);
+    });
+
+    it('du er ikke i klubben lenger: den er borte', async () => {
+      await wakeWith({ club: null, season, trend: null });
+      expect(kicker()).toHaveTextContent(PROFILE_TEXT.bagTagFallbackKicker);
+      expect(screen.queryByTestId('profile-hcp-change')).toBeNull();
+    });
   });
 
   it('henter på nytt når appen våkner; en henting som feiler, lar tallene stå', async () => {
