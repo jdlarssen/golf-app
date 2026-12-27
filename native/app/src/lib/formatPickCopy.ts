@@ -197,7 +197,7 @@ export const FORMAT_CARD_TEXT: Record<AppGameMode, { line: string; pitch: string
     line: 'To semifinaler, så finale og bronsefinale',
     pitch:
       'Fire spillere møtes to og to på de første ni hullene. Vinnerne spiller finale på de siste ni, og de to andre spiller om bronse.',
-    choose: 'Velg minicup',
+    choose: 'Velg sluttspill',
   },
 };
 
