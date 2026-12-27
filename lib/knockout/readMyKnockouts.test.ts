@@ -16,6 +16,10 @@ const round2: BallInPlay[] = [
 ];
 
 beforeEach(() => db.reset());
+/** The places as they are stored when a ball ends. */
+const storePlaces = () => {
+  for (const p of db.rows('game_players')) if (String(p.game_id).startsWith('r2')) p.result_summary = { kind: 'placement', rank: 1 };
+};
 
 describe('the knockouts a player is in now', () => {
   it('a player gets the next match, with the name of the one they meet', async () => {
@@ -32,6 +36,9 @@ describe('the knockouts a player is in now', () => {
   it('nobody has a name to show for an opponent who is not known', async () => {
     seedKnockout(db, { balls: round1([{}, { status: 'active' }]) });
     expect((await readMyKnockouts('a1'))[0]).toMatchObject({ step: { opponent: { rank: 1, ball: 2 } }, opponentName: null });
+    db.reset();
+    seedKnockout(db, { balls: round1([{ status: 'active', holes: { a1: 9, a2: 9, a3: 2, a4: 2 } }]) });
+    expect((await readMyKnockouts('a1'))[0]).toMatchObject({ step: { opponent: { open: 'undecided' } }, opponentName: null });
   });
 
   it('the organiser is told that round 2 can be set up, also without playing', async () => {
@@ -48,7 +55,7 @@ describe('the knockouts a player is in now', () => {
   it.each<[string, () => void]>([
     ['nobody in it', () => seedKnockout(db, { balls: round1() })],
     ['every ball is deleted', () => seedKnockout(db, { balls: [] })],
-    ['the last round is finished', () => seedKnockout(db, { balls: [...round1(), ...round2] })],
+    ['the last round is finished', () => { seedKnockout(db, { balls: [...round1(), ...round2] }); storePlaces(); }],
   ])('not shown: %s', async (name, seed) => {
     seed();
     expect(await readMyKnockouts(name === 'nobody in it' ? 'stranger' : 'a1')).toEqual([]);
@@ -56,7 +63,26 @@ describe('the knockouts a player is in now', () => {
     expect(db.ops.some((op) => op.table === 'scores')).toBe(false);
   });
 
-  it.each(['select knockouts', 'select knockout_balls', 'select games'] as const)('%s fails: an error', async (step) => {
+  it('the last round is finished, but a match has no winner: it stands until somebody decides it', async () => {
+    seedKnockout(db, { balls: [...round1(), { ...round2[0], holes: { b1: 5 } }, round2[1]] });
+    storePlaces();
+    db.rows('game_players').find((p) => p.game_id === 'r2-1' && p.user_id === 'b1')!.result_summary = null;
+    expect(await readMyKnockouts('a1')).toMatchObject([{ id: 'k1', state: 'round2', step: { kind: 'waiting' } }]);
+  });
+
+  it('every match has a winner, but the places were not stored: it is over all the same', async () => {
+    seedKnockout(db, { balls: [...round1(), ...round2] });
+    expect(await readMyKnockouts('a1')).toEqual([]);
+  });
+
+  it('many knockouts are asked for in parts', async () => {
+    for (let i = 0; i < 101; i++) db.rows('knockouts').push({ id: `old${i}`, created_by: 'a1' });
+    expect(await readMyKnockouts('a1')).toEqual([]);
+    const lists = db.ops.flatMap((op) => op.filters.filter((f) => f.op === 'in').map((f) => (f.value as unknown[]).length));
+    expect(lists).toEqual([100, 1]);
+  });
+
+  it.each(['select knockouts', 'select knockout_balls'] as const)('%s fails: an error', async (step) => {
     seedKnockout(db, { balls: round1() });
     db.failNext(step);
     await expect(readMyKnockouts('a1')).rejects.toThrow();

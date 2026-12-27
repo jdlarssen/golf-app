@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { jsonObject } from '@/lib/cup/cupRouteGate';
 import { allowedKnockoutSizes } from '@/lib/knockout/allowedSizes';
 import { createKnockout } from '@/lib/knockout/createKnockout';
-import { answerError, forUser, isGlobalAdmin, refused } from '@/lib/knockout/knockoutRoute';
+import { answerError, asCaller, forUser, isGlobalAdmin, refused } from '@/lib/knockout/knockoutRoute';
 import { readMyKnockouts } from '@/lib/knockout/readMyKnockouts';
 import { readKnockoutRequest } from '@/lib/knockout/roundPlan';
 import type { KnockoutListResponse } from '@/lib/knockout/wire';
@@ -12,9 +12,10 @@ import type { KnockoutListResponse } from '@/lib/knockout/wire';
 //   GET   200 KnockoutListResponse · 401 unauthorized · 500 load_failed
 //   POST  KnockoutRequest without `size`: the balls say it
 //         200 { id } · 400 invalid_request · 401 unauthorized · 500 save_failed
-//         a refusal from `createKnockout`: { error, userIds? }, see `knockoutRoute.ts`
+//         a refusal from `createKnockout`: { error, userIds?, balls? }, see `knockoutRoute.ts`
 //
-// The same POST once more is safe: the id is made on the phone. Sixteen players
+// The same POST once more is safe: the id is made on the phone, and gives the
+// knockout from the first when it is the same one. Sixteen players
 // are invited before the answer, and that is why it may take a minute.
 export const maxDuration = 60;
 
@@ -32,6 +33,7 @@ export function POST(request: NextRequest) {
     const created = await createKnockout({
       actorId: userId,
       isAdmin: await isGlobalAdmin(userId),
+      caller: asCaller(request),
       allowedSizes: allowedKnockoutSizes(),
       request: knockout,
     });

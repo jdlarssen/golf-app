@@ -23,8 +23,9 @@ import {
  */
 export type BallSeats = [string, string, string, string];
 
-/** A place in one ball, 1–4. */
-export type BallRank = 1 | 2 | 3 | 4;
+/** The places in one ball. */
+export const BALL_RANKS = [1, 2, 3, 4] as const;
+export type BallRank = (typeof BALL_RANKS)[number];
 
 /**
  * Handicap numbers by seat, ball by ball. The two lowest can only meet in the
@@ -89,7 +90,7 @@ export function nextRoundBalls(
   if (orders.length !== size / BALL_PLAYERS) {
     throw new Error(`Round 1 has ${size / BALL_PLAYERS} balls, got ${orders.length}`);
   }
-  const byRank = [0, 1, 2, 3].flatMap((rank) => orders.map((order) => order[rank]));
+  const byRank = BALL_RANKS.flatMap((rank) => orders.map((order) => order[rank - 1]));
   const balls = inBalls(byRank);
   return round2For === 'top_four' ? balls.slice(0, 1) : balls;
 }

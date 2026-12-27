@@ -1,12 +1,16 @@
 import 'server-only';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '@/lib/database.types';
 import { findGuestIds } from '@/lib/games/createGuestPlayer';
 import type { MiniCupTieRule } from '@/lib/games/miniCup';
 import type { TextGuardError } from '@/lib/moderation/textGuardError';
 import { announceBalls, linkRound } from './linkRound';
 import { readKnockoutWithRows, type ReadBall } from './readKnockout';
+import { ROUND_EXISTS, ROUND_REFUSED, wordFor } from './refusals';
 import { playersWhoCannotGoOn, roundRefusal, type RoundRefusal } from './roundAccess';
 import type { RoundPlan } from './roundPlan';
-import { organiserRefusal, type KnockoutBallView, type KnockoutView } from './view';
+import { findRound } from './sameRound';
+import { organiserRefusal, type KnockoutView } from './view';
 
 // Round 2 of a knockout (#3199). The app sends the balls it showed, and the
 // server works them out again from the cards. A seat may only differ where the
@@ -25,28 +29,22 @@ export type SetUpRound2Result =
       | { reason: 'pick_another'; userIds: string[] }
     ));
 
-/** What `link_knockout_round` refuses with when something happened after the results were read. */
-const SINCE_WE_READ: Record<string, 'changed' | 'ball_deleted' | 'player_twice'> = {
-  knockout_previous_changed: 'changed',
-  knockout_previous_not_finished: 'changed',
-  knockout_ball_deleted: 'ball_deleted',
-  knockout_player_twice: 'player_twice',
-};
-
 export async function setUpRound2(args: {
   actorId: string;
   isAdmin: boolean;
+  /** Reads as the one who asks. */
+  caller: SupabaseClient<Database>;
   knockoutId: string;
   plan: RoundPlan;
 }): Promise<SetUpRound2Result> {
-  const { actorId, isAdmin, knockoutId, plan } = args;
+  const { actorId, isAdmin, caller, knockoutId, plan } = args;
   const read = await readKnockoutWithRows(knockoutId);
   if (!read) return { ok: false, reason: 'not_found' };
   const { view, knockout } = read;
   const notTheirs = organiserRefusal(view, args);
   if (notTheirs) return { ok: false, reason: notTheirs };
 
-  const earlier = await sameRoundBefore(view, plan, actorId);
+  const earlier = await sameRoundBefore(read, plan, actorId);
   if (earlier) return earlier;
   if (view.state === 'stopped') return { ok: false, reason: 'ball_deleted' };
   if (view.state !== 'round1_done') {
@@ -55,10 +53,10 @@ export async function setUpRound2(args: {
 
   const refused = await seatRefusal(view, plan);
   if (refused) return refused;
-  const fromRound1 = new Set(playersIn(view, 1).flat());
+  const fromRound1 = new Set(playersInRound1(view));
   const newPlayers = plan.balls.flat().filter((id) => !fromRound1.has(id));
   const guestIds = await findGuestIds(plan.balls.flat());
-  const roundIsRefused = await roundRefusal({ actorId, isAdmin, plan, newPlayers, guestIds });
+  const roundIsRefused = await roundRefusal({ actorId, isAdmin, caller, plan, newPlayers, guestIds });
   if (roundIsRefused) return { ok: false, ...roundIsRefused };
 
   const linked = await linkRound({
@@ -83,12 +81,12 @@ export async function setUpRound2(args: {
     return { ok: true };
   }
   // Another call set it up first.
-  if (linked.refusal === 'knockout_round_exists') {
+  if (linked.refusal === ROUND_EXISTS) {
     const now = await readKnockoutWithRows(knockoutId);
-    const other = now && (await sameRoundBefore(now.view, plan, actorId));
+    const other = now && (await sameRoundBefore(now, plan, actorId));
     if (other) return other;
   }
-  const since = linked.refusal ? SINCE_WE_READ[linked.refusal] : undefined;
+  const since = wordFor(ROUND_REFUSED, linked.refusal);
   if (since) return { ok: false, reason: since };
   if (linked.refusal) console.error('[setUpRound2] refused', { knockoutId, refusal: linked.refusal });
   return { ok: false, reason: linked.textGuard ?? 'write_failed' };
@@ -108,14 +106,15 @@ function previousRound(view: KnockoutView, rows: readonly ReadBall[]) {
 
 /** The answer when round 2 is there: a second try gets the round from the first. */
 async function sameRoundBefore(
-  view: KnockoutView,
+  { view, balls }: { view: KnockoutView; balls: readonly ReadBall[] },
   plan: RoundPlan,
   actorId: string,
 ): Promise<SetUpRound2Result | null> {
-  const balls = view.balls.filter((ball) => ball.round === 2);
-  if (balls.length === 0) return null;
-  if (!isSame(playersIn(view, 2), plan.balls)) return { ok: false, reason: 'round_exists' };
-  await announceBalls(balls.map((ball) => ball.gameId), actorId);
+  if (!view.balls.some((ball) => ball.round === 2)) return null;
+  const allowancePct = balls[0].hcp_allowance_pct;
+  const found = await findRound({ knockoutId: view.id, round: 2, plan, allowancePct });
+  if (!found?.isSame) return { ok: false, reason: 'round_exists' };
+  await announceBalls(found.gameIds, actorId);
   return { ok: true };
 }
 
@@ -126,20 +125,12 @@ async function seatRefusal(view: KnockoutView, plan: RoundPlan): Promise<SetUpRo
   const sent = plan.balls.flat();
   if (seats.length !== sent.length) return { ok: false, reason: 'changed' };
 
-  const round1 = playersIn(view, 1).flat();
-  const out = await playersWhoCannotGoOn(view.createdBy, round1);
+  const out = await playersWhoCannotGoOn(view.createdBy, playersInRound1(view));
   if (seats.some((userId, i) => sent[i] !== userId && !out.has(userId))) return { ok: false, reason: 'changed' };
   const needAnother = sent.filter((userId) => out.has(userId));
   return needAnother.length > 0 ? { ok: false, reason: 'pick_another', userIds: needAnother } : null;
 }
 
-/** Ball by ball, by seat. */
-function playersIn(view: KnockoutView, round: KnockoutBallView['round']): string[][] {
-  return view.balls
-    .filter((ball) => ball.round === round)
-    .map((ball) => [...ball.players].sort((a, b) => a.seat - b.seat).map((p) => p.userId));
-}
-
-function isSame(balls: string[][], others: readonly string[][]): boolean {
-  return JSON.stringify(balls) === JSON.stringify(others);
+function playersInRound1(view: KnockoutView): string[] {
+  return view.balls.filter((ball) => ball.round === 1).flatMap((ball) => ball.players.map((p) => p.userId));
 }

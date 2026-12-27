@@ -8,6 +8,12 @@ import { ballInRound2, knockoutMatchName, type BallRank, type KnockoutMatchName 
 import type { KnockoutRound } from './setup';
 import type { KnockoutBallView, KnockoutView, UpcomingSeat } from './view';
 
+/**
+ * The player, or the place in a ball that is still out. `undecided`: another match
+ * in the same ball decides it. `empty_seat`: somebody has to be put there.
+ */
+export type KnockoutOpponent = UpcomingSeat | { open: 'undecided' | 'empty_seat' };
+
 export type KnockoutStep =
   | {
       kind: 'match';
@@ -17,12 +23,13 @@ export type KnockoutStep =
       gameId: string | null;
       matchId: MiniCupMatchId;
       name: KnockoutMatchName;
-      /** `null`: another match in the same ball decides it. */
-      opponent: UpcomingSeat | null;
+      opponent: KnockoutOpponent;
     }
   /** The player has nothing left to play in the ball, and the ball is not decided. */
   | { kind: 'waiting' }
   | { kind: 'done'; place: number; shared: boolean }
+  /** In the ball, and in none of its matches: the organiser has to give them a seat. */
+  | { kind: 'no_seat' }
   /** Somebody else plays round 2 instead. */
   | { kind: 'out' }
   /** A ball the player needs is deleted. */
@@ -38,6 +45,7 @@ export function knockoutStepFor(view: KnockoutView, userId: string): KnockoutSte
   if (ended) return { kind: 'done', place: ended.place, shared: ended.shared };
   if (view.state === 'stopped') return { kind: 'stopped' };
   if (last.round === 1 && view.balls.some((b) => b.round === 2)) return notInRound2(view, last, userId);
+  if (last.matches.length > 0 && !last.matches.some((m) => m.sides.includes(userId))) return { kind: 'no_seat' };
   if (!last.order) return last.status === 'finished' ? { kind: 'waiting' } : openMatch(last, userId);
   return matchInRound2(view, userId) ?? { kind: 'waiting' };
 }
@@ -61,7 +69,7 @@ function openMatch(ball: KnockoutBallView, userId: string): KnockoutStep {
     gameId: ball.gameId,
     matchId: match.id,
     name: match.name,
-    opponent: other === null ? null : { userId: other },
+    opponent: other !== null ? { userId: other } : { open: match.isSeatEmpty ? 'empty_seat' : 'undecided' },
   };
 }
 

@@ -4,7 +4,11 @@
 import { describe, expect, it } from 'vitest';
 import { lastMigrationMatch } from '@/lib/__tests__/migrationCheck';
 import { MINI_CUP_PLAYERS, MINI_CUP_TIE_RULES } from '@/lib/games/miniCup';
+import { BALL_RANKS, ballInRound2, nextRoundBalls, type BallSeats } from './bracket';
+import { AWARD_REFUSED, ROUND_EXISTS, ROUND_REFUSED, UNEXPECTED_REFUSALS } from './refusals';
+import { readKnockoutRequest } from './roundPlan';
 import {
+  BALL_PLAYERS,
   KNOCKOUT_DEFAULT_ROUND2_FOR,
   KNOCKOUT_DRAWS,
   KNOCKOUT_ROUND2_FOR,
@@ -61,5 +65,48 @@ describe('balls per round', () => {
     [16, 2, 'top_four', 1],
   ] as const)('%i players, round %i, round 2 for %s: %i', (size, round, round2For, balls) => {
     expect(knockoutBallCount(size, round, round2For)).toBe(balls);
+  });
+});
+
+/** The words a function in the newest migration that has it refuses with. */
+function wordsIn(name: string): string[] {
+  const { match } = lastMigrationMatch(new RegExp(`create (?:or replace )?function public\\.${name}\\([\\s\\S]*?\\$\\$([\\s\\S]*?)\\$\\$`));
+  return [...new Set([...match[1].matchAll(/raise exception '(\w+)'/g)].map((m) => m[1]))].sort();
+}
+
+describe('the words the database refuses with', () => {
+  it('a round: each one has an answer here, or is one the server never gives cause for', () => {
+    const known = [ROUND_EXISTS, ...Object.keys(ROUND_REFUSED), ...UNEXPECTED_REFUSALS.round];
+    expect(wordsIn('link_knockout_round')).toEqual(known.sort());
+  });
+
+  it('a decided match', () => {
+    expect(wordsIn('award_knockout_match')).toEqual([...Object.keys(AWARD_REFUSED), ...UNEXPECTED_REFUSALS.award].sort());
+  });
+});
+
+describe('numbers that stand in more than one place', () => {
+  it('the share of the handicap goes as far as the database lets it', () => {
+    const { match } = lastMigrationMatch(/create table public\.games \([\s\S]*?check \(hcp_allowance_pct between (\d+) and (\d+)\)/i);
+    const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+    const isTaken = (allowancePct: number) =>
+      readKnockoutRequest({
+        id: id(1), name: 'Vårcupen', tie: 'last_hole_won', draw: 'random', round2For: 'all', allowancePct,
+        balls: [[1, 2, 3, 4].map(id), [5, 6, 7, 8].map(id)], courseId: id(9), teeBoxId: id(10),
+        firstTeeOffAt: '2099-05-01T08:00:00.000Z', intervalMinutes: 10, timezone: 'Europe/Oslo',
+      }) !== null;
+    const [low, high] = [Number(match[1]), Number(match[2])];
+    expect([low - 1, low, high, high + 1].map(isTaken)).toEqual([false, true, true, false]);
+  });
+
+  it('a ball has one place per player', () => {
+    expect(BALL_RANKS).toEqual(Array.from({ length: BALL_PLAYERS }, (_, i) => i + 1));
+  });
+
+  it.each(KNOCKOUT_SIZES)('%i: the ball a place leads to is the one round 2 puts the player in', (size) => {
+    const orders = Array.from({ length: size / BALL_PLAYERS }, (_, b) => BALL_RANKS.map((rank) => `${b}:${rank}`) as BallSeats);
+    nextRoundBalls(size, 'all', orders).forEach((ball, i) => {
+      for (const player of ball) expect(ballInRound2(size, Number(player.split(':')[1]) as 1)).toBe(i + 1);
+    });
   });
 });

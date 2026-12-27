@@ -54,16 +54,11 @@ export async function linkRound(round: NewRound): Promise<LinkRoundResult> {
     console.error('[linkRound] failed', { knockoutId: knockout.id, round: round.round, error: failure });
   }
   // A refusal wrote nothing. A call without an answer can have linked the balls, so
-  // that is read before anything is deleted, and again when some of it was not there.
+  // that is asked first, and again when a draft was not there to take away.
   const isRefusal = word !== null || textGuard !== null;
-  const linked = isRefusal ? 'no' : await areLinked(gameIds);
-  if (linked === 'yes') return { ok: true, gameIds };
-  if (linked === 'no') {
-    const removed = await removeDrafts(gameIds);
-    if (!isRefusal && removed < gameIds.length && (await areLinked(gameIds)) === 'yes') {
-      return { ok: true, gameIds };
-    }
-  }
+  if (!isRefusal && (await areLinked(gameIds))) return { ok: true, gameIds };
+  const removed = await removeDrafts(gameIds);
+  if (!isRefusal && removed < gameIds.length && (await areLinked(gameIds))) return { ok: true, gameIds };
   return { ok: false, textGuard, refusal: word };
 }
 
@@ -168,13 +163,14 @@ async function link(round: NewRound, gameIds: string[]): Promise<WriteError | nu
   return linked === gameIds.length ? null : { message: `${linked} of ${gameIds.length} balls linked` };
 }
 
-async function areLinked(gameIds: string[]): Promise<'yes' | 'no' | 'unknown'> {
+/** `false` also when it cannot be read: a ball that is linked is no draft, so it stands either way. */
+async function areLinked(gameIds: string[]): Promise<boolean> {
   const { data, error } = await getAdminClient().from('knockout_balls').select('game_id').in('game_id', gameIds);
   if (error) {
-    console.error('[linkRound] could not read whether the balls are linked, so they stand', { gameIds, error });
-    return 'unknown';
+    console.error('[linkRound] could not read whether the balls are linked', { gameIds, error });
+    return false;
   }
-  return data.length === gameIds.length ? 'yes' : 'no';
+  return data.length === gameIds.length;
 }
 
 /** How many drafts were taken away. The status is part of the question: a linked ball is scheduled. */

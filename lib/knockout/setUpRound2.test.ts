@@ -22,11 +22,11 @@ import type { RoundPlan } from './roundPlan';
 
 const BALLS: RoundPlan['balls'] = [['a1', 'b1', 'a3', 'b3'], ['a2', 'b2', 'a4', 'b4']];
 const plan = (balls = BALLS): RoundPlan => ({
-  balls, courseId: 'course', teeBoxId: 'tee', firstTeeOffAt: '2027-05-02T08:00:00.000Z', intervalMinutes: 8, timezone: 'Europe/Oslo',
+  balls, courseId: 'course', teeBoxId: 'tee', firstTeeOffAt: '2099-05-02T08:00:00.000Z', intervalMinutes: 8, timezone: 'Europe/Oslo',
 });
 const swapped = (from: string, to: string) => BALLS.map((ball) => ball.map((id) => (id === from ? to : id))) as RoundPlan['balls'];
 const setUp = (over: Partial<Parameters<typeof setUpRound2>[0]> = {}) =>
-  setUpRound2({ actorId: 'a1', isAdmin: false, knockoutId: 'k1', plan: plan(), ...over });
+  setUpRound2({ actorId: 'a1', isAdmin: false, caller: db.client as never, knockoutId: 'k1', plan: plan(), ...over });
 const round1 = (over: Partial<BallInPlay>[] = []): BallInPlay[] =>
   playersOf(8).map((players, i) => ({ round: 1, ball: i + 1, players, ...over[i] }));
 const newGames = () => db.rows('games').filter((g) => !String(g.id).startsWith('r1-'));
@@ -47,8 +47,8 @@ describe('round 2', () => {
 
     const games = newGames();
     expect(games.map((g) => [g.name, g.scheduled_tee_off_at, g.status])).toEqual([
-      ['Vårcupen, runde 2, ball 1', '2027-05-02T08:00:00.000Z', 'scheduled'],
-      ['Vårcupen, runde 2, ball 2', '2027-05-02T08:08:00.000Z', 'scheduled'],
+      ['Vårcupen, runde 2, ball 1', '2099-05-02T08:00:00.000Z', 'scheduled'],
+      ['Vårcupen, runde 2, ball 2', '2099-05-02T08:08:00.000Z', 'scheduled'],
     ]);
     games.forEach((game, i) => {
       expect(game).toMatchObject({ created_by: 'a1', hcp_allowance_pct: 85 });
@@ -63,7 +63,7 @@ describe('round 2', () => {
       p_round_no: 2,
       p_previous: [
         // The time is sent as it was read, to the microsecond.
-        { game_id: 'r1-1', ended_at: '2027-05-01T13:00:00.123456+00:00', mode_config: stored.mode_config, places: ['a1', 'a3', 'a2', 'a4'] },
+        { game_id: 'r1-1', ended_at: '2099-05-01T13:00:00.123456+00:00', mode_config: stored.mode_config, places: ['a1', 'a3', 'a2', 'a4'] },
         { game_id: 'r1-2', places: ['b1', 'b3', 'b2', 'b4'] },
       ],
     });
@@ -75,6 +75,13 @@ describe('round 2', () => {
     seedKnockout(db, { round2For: 'top_four', balls: round1() });
     expect(await setUp({ plan: plan(BALLS.slice(0, 1)) })).toEqual({ ok: true });
     expect(newGames()).toHaveLength(1);
+  });
+
+  it('sixteen: four balls, and those with the same place go together', async () => {
+    seedKnockout(db, { size: 16, balls: playersOf(16).map((players, i) => ({ round: 1, ball: i + 1, players })) });
+    const balls = [1, 3, 2, 4].map((n) => ['a', 'b', 'c', 'd'].map((ball) => `${ball}${n}`)) as RoundPlan['balls'];
+    expect(await setUp({ plan: plan(balls) })).toEqual({ ok: true });
+    expect(newGames()).toHaveLength(4);
   });
 
   it('an admin sets it up: the balls belong to the one who made the knockout', async () => {
@@ -106,6 +113,13 @@ describe('round 2', () => {
     expect(newGames().map((g) => g.id)).toEqual([gameIdOf(2, 1), gameIdOf(2, 2)]);
   });
 
+  it('it was set up, but the answer was lost: it stands', async () => {
+    seedKnockout(db, { balls: round1() });
+    db.failNext('rpc link_knockout_round', { how: 'lost' });
+    expect(await setUp()).toEqual({ ok: true });
+    expect(newGames()).toHaveLength(2);
+  });
+
   it('a step fails: nothing is left, and the next try goes through', async () => {
     seedKnockout(db, { balls: round1() });
     db.failNext('rpc link_knockout_round');
@@ -116,6 +130,34 @@ describe('round 2', () => {
 });
 
 describe('what the server refuses', () => {
+  it.each<[string, Partial<RoundPlan>]>([
+    ['another tee', { teeBoxId: 'other' }],
+    ['another time', { firstTeeOffAt: '2099-05-02T09:00:00.000Z' }],
+  ])('it is set up already with %s', async (_name, over) => {
+    seedKnockout(db, { balls: round1() });
+    await setUp();
+    expect(await setUp({ plan: { ...plan(), ...over } })).toEqual({ ok: false, reason: 'round_exists' });
+    expect(newGames()).toHaveLength(2);
+  });
+
+  it('a tee time that has passed', async () => {
+    seedKnockout(db, { balls: round1() });
+    expect(await setUp({ plan: { ...plan(), firstTeeOffAt: '2020-05-02T08:00:00.000Z' } })).toEqual({ ok: false, reason: 'tee_off_in_past' });
+    expect(newGames()).toEqual([]);
+  });
+
+  it('a tee the one who asks may not see', async () => {
+    seedKnockout(db, { balls: round1() });
+    expect(await setUp({ caller: createFakeKnockoutDb().client as never })).toEqual({ ok: false, reason: 'tee_unavailable' });
+  });
+
+  it('a ball where nobody can log in, and says which', async () => {
+    seedKnockout(db, { balls: round1() });
+    for (const user of db.rows('users')) user.is_guest = BALLS[1].includes(user.id as string);
+    expect(await setUp()).toEqual({ ok: false, reason: 'only_guests', balls: [2] });
+    expect(newGames()).toEqual([]);
+  });
+
   it('a knockout that does not exist', async () => {
     expect(await setUp()).toEqual({ ok: false, reason: 'not_found' });
   });
@@ -150,10 +192,17 @@ describe('what the server refuses', () => {
     expect(await setUp({ plan: sent })).toEqual({ ok: false, reason: 'changed' });
   });
 
-  it.each(['knockout_previous_changed', 'knockout_previous_not_finished'])('the database says it too: %s', async (word) => {
+  it.each([
+    ['knockout_previous_changed', 'changed'],
+    ['knockout_previous_not_finished', 'changed'],
+    ['knockout_ball_deleted', 'ball_deleted'],
+    ['knockout_player_twice', 'player_twice'],
+    ['knockout_not_found', 'not_found'],
+    ['knockout_ball_owner', 'write_failed'],
+  ])('the database says it too: %s', async (word, reason) => {
     seedKnockout(db, { balls: round1() });
     db.failNext('rpc link_knockout_round', { message: word, code: 'P0001' });
-    expect(await setUp()).toEqual({ ok: false, reason: 'changed' });
+    expect(await setUp()).toEqual({ ok: false, reason });
     expect(newGames()).toEqual([]);
   });
 });
@@ -161,7 +210,7 @@ describe('what the server refuses', () => {
 describe('a player who cannot go on', () => {
   const gone = {
     'the account is deleted': () => {
-      db.rows('users').find((u) => u.id === 'a3')!.deleted_at = '2027-05-01';
+      db.rows('users').find((u) => u.id === 'a3')!.deleted_at = '2099-05-01';
     },
     'there is a block': () => blocked.mockResolvedValue(new Set(['a3'])),
   };
@@ -175,6 +224,15 @@ describe('a player who cannot go on', () => {
     expect(await setUp({ plan: plan(swapped('a3', 'new')) })).toEqual({ ok: true });
   });
 
+  it('the one who made it has no account any more: an admin sets it up with somebody else', async () => {
+    seedKnockout(db, { balls: round1() });
+    db.rows('users').find((u) => u.id === 'a1')!.deleted_at = '2099-05-01';
+    db.rows('users').push({ id: 'new', name: 'Ny', is_guest: false, deleted_at: null });
+    const admin = { actorId: 'admin', isAdmin: true };
+    expect(await setUp(admin)).toEqual({ ok: false, reason: 'pick_another', userIds: ['a1'] });
+    expect(await setUp({ ...admin, plan: plan(swapped('a1', 'new')) })).toEqual({ ok: true });
+  });
+
   it('the block is with the one who made it, also when an admin sets up the round', async () => {
     seedKnockout(db, { balls: round1() });
     await setUp({ actorId: 'admin', isAdmin: true });
@@ -186,6 +244,14 @@ describe('a player who cannot go on', () => {
     gone['there is a block']();
     eligible.mockResolvedValue(new Set());
     expect(await setUp({ plan: plan(swapped('a3', 'new')) })).toEqual({ ok: false, reason: 'player_not_allowed', userIds: ['new'] });
+  });
+
+  it('somebody new follows the rule for every round: an admin may add anybody', async () => {
+    seedKnockout(db, { balls: round1() });
+    gone['there is a block']();
+    eligible.mockResolvedValue(new Set());
+    db.rows('users').push({ id: 'new', name: 'Ny', is_guest: false, deleted_at: null });
+    expect(await setUp({ actorId: 'admin', isAdmin: true, plan: plan(swapped('a3', 'new')) })).toEqual({ ok: true });
   });
 
   it('a player from round 1 may take the seat without being a friend of the organiser', async () => {
@@ -206,7 +272,9 @@ function seedKnockoutRound2() {
   BALLS.forEach((players, i) => {
     const id = gameIdOf(2, i + 1);
     const source = db.rows('games').find((g) => g.id === 'r1-1')!;
-    db.rows('games').push({ ...source, id, status: 'scheduled' });
+    db.rows('games').push({
+      ...source, id, status: 'scheduled', tee_box_id: 'tee', timezone: 'Europe/Oslo', scheduled_tee_off_at: `2099-05-02T08:0${i * 8}:00+00:00`,
+    });
     db.rows('knockout_balls').push({ knockout_id: 'k1', round_no: 2, ball_no: i + 1, game_id: id, places: null });
     players.forEach((user_id, seat) =>
       db.rows('game_players').push({

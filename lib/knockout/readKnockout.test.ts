@@ -52,7 +52,7 @@ describe('the whole knockout', () => {
     const [match] = (await read()).balls[0].matches;
     expect(match).toEqual({
       id: 'sf1', name: { name: 'quarter_final' }, from: 1, to: 9, status: 'decided', sides: ['a1', 'a2'],
-      winnerUserId: 'a1', decision: { by: 'play' },
+      winnerUserId: 'a1', decision: { by: 'play' }, isSeatEmpty: false,
       score: { holesUp: 9, holesPlayed: 9, holesRemaining: 0, result: '5&4' },
     });
   });
@@ -155,7 +155,7 @@ describe('the whole knockout', () => {
 
   it('the one who made it has no account any more', async () => {
     seedKnockout(db, { balls: round1() });
-    db.rows('users').find((u) => u.id === 'a1')!.deleted_at = '2027-05-02';
+    db.rows('users').find((u) => u.id === 'a1')!.deleted_at = '2099-05-02';
     expect((await read()).organiserGone).toBe(true);
   });
 
@@ -179,8 +179,8 @@ describe('what comes next for one player', () => {
 
   it('the semifinal, before the other match in the ball is decided', async () => {
     seedKnockout(db, { balls: round1([{ status: 'active', holes: { a1: 9, a2: 9, a3: 2, a4: 2 } }]) });
-    expect(await stepOf('a1')).toMatchObject({ kind: 'match', matchId: 'final', name: { name: 'semifinal' }, opponent: null });
-    expect(await stepOf('a2')).toMatchObject({ matchId: 'bronze', name: { name: 'placing' }, opponent: null });
+    expect(await stepOf('a1')).toMatchObject({ kind: 'match', matchId: 'final', name: { name: 'semifinal' }, opponent: { open: 'undecided' } });
+    expect(await stepOf('a2')).toMatchObject({ matchId: 'bronze', name: { name: 'placing' }, opponent: { open: 'undecided' } });
   });
 
   it('the final, while the other ball is out', async () => {
@@ -213,6 +213,40 @@ describe('what comes next for one player', () => {
   ])('%s: wait', async (_name, ball) => {
     seedKnockout(db, { balls: round1([ball]) });
     expect(await stepOf('a1')).toEqual({ kind: 'waiting' });
+  });
+
+  it('nobody sits on the other seat: that is not a match that waits for another', async () => {
+    seedKnockout(db, { balls: round1([{ status: 'scheduled' }]) });
+    db.rows('game_players').splice(db.rows('game_players').findIndex((p) => p.user_id === 'a2'), 1);
+    expect(await stepOf('a1')).toMatchObject({ kind: 'match', matchId: 'sf1', opponent: { open: 'empty_seat' } });
+    expect((await read()).balls[0].matches.map((m) => m.isSeatEmpty)).toEqual([true, false, false, false]);
+  });
+
+  it('the final for eight with an empty seat', async () => {
+    seedKnockout(db, { balls: [...round1(LOCKED), { ...FINAL_BALL, players: ['a1'], status: 'scheduled' }, PLACE_BALL] });
+    expect(await stepOf('a1')).toMatchObject({ matchId: 'final', opponent: { open: 'empty_seat' } });
+  });
+
+  it('a player who came in later has no seat yet', async () => {
+    seedKnockout(db, { balls: round1([{ status: 'scheduled' }]) });
+    db.rows('game_players').find((p) => p.user_id === 'a2')!.team_number = null;
+    expect(await stepOf('a2')).toEqual({ kind: 'no_seat' });
+  });
+
+  it('a player who takes a seat in the last four has one place, and it is not shared', async () => {
+    const stepIn = { ...FINAL_BALL, players: ['a1', 'b1', 'b2', 'b3'] };
+    seedKnockout(db, { round2For: 'top_four', balls: [...round1(LOCKED), { ...stepIn, status: 'active' }] });
+    expect(await stepOf('b2')).toMatchObject({ kind: 'match', round: 2, matchId: 'bronze', opponent: { userId: 'b3' } });
+    expect((await read()).places.map((p) => p.userId).sort()).toEqual(['a2', 'a4', 'b4']);
+    db.reset();
+    seedKnockout(db, { round2For: 'top_four', balls: [...round1(LOCKED), stepIn] });
+    expect(await stepOf('b2')).toEqual({ kind: 'done', place: 3, shared: false });
+    expect((await read()).places.filter((p) => p.userId === 'b2')).toHaveLength(1);
+  });
+
+  it('the ball in round 2 is deleted: it is not somebody else who plays', async () => {
+    seedKnockout(db, { balls: [...round1(LOCKED), PLACE_BALL] });
+    expect(await stepOf('a1')).toEqual({ kind: 'stopped' });
   });
 
   it('somebody else plays round 2 in the player’s place', async () => {

@@ -1,9 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { callerScopedClient } from '@/lib/api/appAuth';
-import { answerError, forUser, isGlobalAdmin } from '@/lib/knockout/knockoutRoute';
+import { answerError, asCaller, forUser, isGlobalAdmin } from '@/lib/knockout/knockoutRoute';
 import { readKnockout } from '@/lib/knockout/readKnockout';
+import { readId } from '@/lib/knockout/roundPlan';
 import type { KnockoutResponse } from '@/lib/knockout/wire';
-import { isUuid } from '@/lib/url/isUuid';
 
 // One knockout with every ball, match and place (#3199).
 //
@@ -15,11 +14,9 @@ export const maxDuration = 60;
 
 export function GET(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   return forUser(request, 'load_failed', async (userId) => {
-    const { id } = await ctx.params;
-    if (!isUuid(id)) return answerError('not_found', 404);
-    const caller = callerScopedClient(request);
-    if (!caller) throw new Error('caller-scoped client unavailable');
-    const { data: canView, error } = await caller.rpc('can_view_knockout', { p_knockout_id: id });
+    const id = readId((await ctx.params).id);
+    if (!id) return answerError('not_found', 404);
+    const { data: canView, error } = await asCaller(request).rpc('can_view_knockout', { p_knockout_id: id });
     if (error) throw new Error(`can_view_knockout: ${error.message}`);
     const knockout = canView === true ? await readKnockout(id) : null;
     if (!knockout) return answerError('not_found', 404);
