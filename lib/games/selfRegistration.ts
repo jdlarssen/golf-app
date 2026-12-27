@@ -19,6 +19,7 @@ import {
   type SignupView,
 } from '@/lib/games/signupOffer';
 import { isSignupClosed } from '@/lib/games/signupClosed';
+import { oldRequestTurnedDown } from '@/lib/games/oldRequestTurnedDown';
 import { promoteWaitlist } from '@/lib/games/promoteWaitlist';
 import { maxTeamsForSize, registrationSeatTeamSize } from '@/lib/games/teamFormatLimits';
 import { sendRegistrationRequestMail } from '@/lib/mail/registrationRequest';
@@ -48,6 +49,8 @@ export type ActionError =
   | 'signup_closed'
   | 'already_registered'
   | 'already_requested'
+  /** #3192: the organiser turned the player's request down, and that stands. */
+  | 'request_rejected'
   | 'message_too_long'
   | 'team_not_supported_yet'
   | 'rate_limited'
@@ -626,13 +629,14 @@ function updateOwnSoloRequest(
 
 /**
  * The request row, new or, when the player withdrew one, that one opened again
- * (#2837). Any other old row stands as it was: `already_requested`.
+ * (#2837). Any other old row stands as it was: `request_rejected` when the
+ * organiser turned it down (#3192), or else `already_requested`.
  */
 async function writeRequest(
   gameId: string,
   userId: string,
   message: string | null,
-): Promise<{ id: string } | 'already_requested' | 'db_error'> {
+): Promise<{ id: string } | 'already_requested' | 'request_rejected' | 'db_error'> {
   const { data: inserted, error: insertError } = await getAdminClient()
     .from('game_registration_requests')
     .insert({
@@ -653,7 +657,10 @@ async function writeRequest(
     // The unique key holds the request the player withdrew, so asking again
     // opens that row.
     const reopened = await reopenWithdrawnRequest(gameId, userId, message);
-    return reopened === 'not_withdrawn' ? 'already_requested' : reopened;
+    if (reopened !== 'not_withdrawn') return reopened;
+    const turnedDown = await oldRequestTurnedDown(gameId, userId, 'requestApproval');
+    if (turnedDown === null) return 'db_error';
+    return turnedDown ? 'request_rejected' : 'already_requested';
   }
   // AGENTS.md trap 2: an insert that returns no row is a failure, not a success.
   if (!inserted?.id) {

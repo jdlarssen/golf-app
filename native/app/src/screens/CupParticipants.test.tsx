@@ -1,14 +1,16 @@
 // #2752: spillerlista som skjerm (Type C). Serveren avgjør hvem som kan legges til; her
 // låses hva lista viser, hva knappene sender, og at en startet cup er låst.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Share } from 'react-native';
 import type { AppCupParticipantsView } from '../../../../lib/cup/appCupSetupView';
 import { addCupGuest, addCupParticipant, fetchCupParticipants, setCupParticipantRole } from '../data/cupSetup';
 import type { ScreenProps } from '../navigation';
+import { fireForeground } from '../test/syncTriggersMock';
 import { CupParticipants } from './CupParticipants';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
+jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('../lib/useMarkVisitRead', () => ({ useMarkVisitRead: (...args: unknown[]) => mockMarkRead(...args) }));
 jest.mock('../lib/webLink', () => ({
@@ -336,7 +338,6 @@ describe('CupParticipants', () => {
     });
 
     it.each([
-      ['lesingen etterpå feiler', { ok: false, reason: 'offline' } as const],
       ['cupen er startet i mellomtiden', { ok: true, view: room({ status: 'active' }) } as const],
       ['spilleren er borte', { ok: true, view: room({ participants: [] }) } as const],
     ])('%s: arket er borte, så neiet står øverst', async (_when, next) => {
@@ -348,6 +349,21 @@ describe('CupParticipants', () => {
       await fireEvent.press(screen.getByTestId('cup-player-save'));
       expect(screen.queryByTestId('cup-player-sheet')).toBeNull();
       expect(screen.getByTestId('cup-players-error')).toHaveTextContent('Laget har allerede en kaptein.');
+    });
+
+    it('uten nett: arket står med valget og feilen, og et nytt trykk sender det samme', async () => {
+      answer({ ok: true, view: room() }, { ok: false, reason: 'offline' });
+      (setCupParticipantRole as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
+      await renderList();
+      await openPlayer();
+      await fireEvent.press(screen.getByTestId('cup-player-team-2'));
+      await fireEvent.press(screen.getByTestId('cup-player-save'));
+      expect(screen.getByTestId('cup-player-error')).toBeTruthy();
+      await fireEvent.press(screen.getByTestId('cup-player-save'));
+      const sent = (setCupParticipantRole as jest.Mock).mock.calls;
+      expect(sent).toHaveLength(2);
+      expect(sent[1]).toEqual(sent[0]);
+      expect(sent[1][2].teamNumber).toBe(2);
     });
 
     it('en cup uten grupper: verken raden eller arket nevner dem, og de sendes ikke', async () => {
@@ -425,6 +441,24 @@ describe('CupParticipants', () => {
       );
     });
 
+    it('uten nett: det du skrev, står med feilen, og «Legg til gjest» venter til lista er hentet', async () => {
+      answer({ ok: true, view: room() }, { ok: false, reason: 'offline' }, { ok: true, view: room() });
+      (addCupGuest as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
+      await renderList();
+      await fill();
+      await fireEvent.press(screen.getByTestId('cup-guest-submit'));
+      expect(screen.getByTestId('cup-guest-name').props.value).toBe('Even');
+      expect(screen.getByTestId('cup-guest-hcp').props.value).toBe('10,9');
+      expect(screen.getByTestId('cup-guest-error')).toHaveTextContent(/Sjekk lista før du prøver igjen/);
+      expect(screen.getByTestId('cup-guest-submit')).toBeDisabled();
+      const form = within(screen.getByTestId('cup-guest-form'));
+      expect(form.getByTestId('cup-guest-locked')).toHaveTextContent(/^Hent lista på nytt først\./);
+      await fireEvent.press(form.getByTestId('cup-guest-retry'));
+      expect(screen.queryByTestId('cup-guest-locked')).toBeNull();
+      expect(screen.getByTestId('cup-guest-name').props.value).toBe('Even');
+      expect(screen.getByTestId('cup-guest-submit')).toBeEnabled();
+    });
+
     it('en cup uten grupper: gjesten får lag, uten gruppe', async () => {
       answer({ ok: true, view: room({ usesGroups: false }) });
       await renderList();
@@ -464,4 +498,25 @@ describe('CupParticipants', () => {
     expect(screen.getByTestId('cup-players-empty')).toBeTruthy();
     expect(screen.queryByTestId('cup-players-count')).toBeNull();
   });
+});
+
+it('en spiller en annen har flyttet, står på det nye laget når telefonen våkner, og lagres der', async () => {
+  const [ola] = room().participants;
+  answer({ ok: true, view: room() }, { ok: true, view: room({ participants: [{ ...ola!, teamNumber: 2, isCaptain: false }] }) });
+  await renderList();
+  await act(async () => fireForeground());
+  expect(screen.getByTestId('cup-player-ola')).toHaveTextContent(/Team Sør/);
+  await openPlayer();
+  await fireEvent.press(screen.getByTestId('cup-player-captain'));
+  await fireEvent.press(screen.getByTestId('cup-player-save'));
+  expect(setCupParticipantRole).toHaveBeenCalledWith('cup-1', 'ola', expect.objectContaining({ teamNumber: 2 }));
+});
+
+it('våkner telefonen uten nett, står det arrangøren har skrevet om en gjest', async () => {
+  answer({ ok: true, view: room() });
+  await renderList();
+  await fireEvent.changeText(screen.getByTestId('cup-guest-name'), 'Gjest Hansen');
+  answer({ ok: false, reason: 'offline' });
+  await act(async () => fireForeground());
+  expect(screen.getByTestId('cup-guest-name').props.value).toBe('Gjest Hansen');
 });

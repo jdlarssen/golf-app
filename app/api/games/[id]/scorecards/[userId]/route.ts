@@ -77,6 +77,7 @@ const FAILURE: Record<
   { status: number; error: string }
 > = {
   not_pending: { status: 422, error: 'not_pending' },
+  not_active: REFUSAL.not_active,
   db: { status: 500, error: 'review_failed' },
 };
 

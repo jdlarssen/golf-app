@@ -90,7 +90,7 @@ try {
   // A round of its own: the site keeps what it has read about a round for some minutes.
   const done = await round('ferdig'); await play(done, 1, 18); await finish(done);
   await go(`/games/${done}/leaderboard`, '[data-testid="mini-cup-hero"]');
-  check('resultatet: overskrift', await text(page.locator('h1:visible')), `${KARI} vant minicupen`);
+  check('resultatet: overskrift', await text(page.locator('h1:visible')), `${KARI} vant sluttspillet`);
   check('resultatet: finalen', await text(seen('mini-cup-final-line')), `Finalen: 1 opp mot ${PER}`);
   for (const [place, u] of [[1, who.kari], [2, who.per], [3, who.selma], [4, who.ola]]) check(`resultatet: plassen til ${short(u)}`, await text(page.locator(`[data-testid="mini-cup-place-${u.id}"]:visible td`)), place);
   check('resultatet: bare én er merket som vinner', await page.locator('[data-testid^="mini-cup-place-"][data-winner="true"]:visible').count(), 1);

@@ -32,11 +32,12 @@ import type { DeliveryCounts, FinishSlot } from './endGamePlan';
 
 /**
  * Veien ut når et kort mangler godkjenning (K7-18), fra `approvalHelpFor`:
- * `peer` en medspiller godkjenner, `on_behalf` bare arrangøren kan
+ * `peer` en medspiller godkjenner, `marker` markøren gjør det, `on_behalf` bare arrangøren kan
  * («Godkjenn på vegne av gruppa»), `own_card` arrangørens eget kort uten noen
- * som kan godkjenne det.
+ * som kan godkjenne det, `per_card` arrangørens eget kort og andres, uten noen
+ * medspiller som kan godkjenne: veien ut står på hvert kort i lista.
  */
-export type ApprovalHelp = 'peer' | 'on_behalf' | 'own_card';
+export type ApprovalHelp = 'peer' | 'marker' | 'on_behalf' | 'own_card' | 'per_card';
 
 /**
  * Hvorfor avslutningen ikke gikk gjennom.
@@ -82,7 +83,10 @@ export function describeEndRoundFailure(
         return `${cards} mangler godkjenning, og ingen medspiller kan godkjenne ${plural ? 'dem' : 'det'}. Trykk «${END_GAME_TEXT.approveOnBehalf}» i lista, så kan du avslutte.`;
       }
       if (approvalHelp === 'own_card') return END_GAME_TEXT.ownCardNoPeer;
-      return `${cards} mangler godkjenning. En medspiller må godkjenne før du avslutter.`;
+      if (approvalHelp === 'per_card') {
+        return `${cards} mangler godkjenning, og ingen medspiller kan godkjenne ${plural ? 'dem' : 'det'}. Se hva du kan gjøre på hvert kort i lista.`;
+      }
+      return `${cards} mangler godkjenning. ${approvalHelp === 'marker' ? 'Markøren' : 'En medspiller'} må godkjenne før du avslutter.`;
     }
     case 'withdrawal-unsupported':
       return 'I dette formatet kan du ikke trekke en spiller.';
@@ -182,6 +186,16 @@ export function reportedDistance(distanceM: number): string {
   return `${distanceM.toFixed(1).replace('.', ',')} m`;
 }
 
+/**
+ * Når alle har levert, etter hvor resultatet kan leses (`resultPlaceOf`). Et
+ * rundekort har bare cupen sin. Setningene er nettets `allSubmittedNote`.
+ */
+export const ALL_READY_TEXT = {
+  board: 'Alle har levert. Avslutter du nå, låses runden og resultatene åpnes for hele gjengen.',
+  cup: 'Alle har levert. Avslutter du nå, låses runden. Resultatet kommer når cupen avsluttes.',
+  none: 'Alle har levert. Avslutter du nå, låses runden.',
+} as const;
+
 /** Tekstene skjermen viser. Samlet her, ikke strødd i JSX-en. */
 export const END_GAME_TEXT = {
   heading: 'Avslutt runden',
@@ -203,8 +217,6 @@ export const END_GAME_TEXT = {
   // Små bokstaver: de står etter «Levert ·» (#2578, beslutning 2).
   approved: 'godkjent',
   awaitingApproval: 'venter på godkjenning',
-  allReady:
-    'Alle har levert. Avslutter du nå, låses runden og resultatene åpnes for hele gjengen.',
   missingHeading: 'Mangler kort',
   // Introen står over BEGGE radtypene, så den kan ikke si noe om hva slagene
   // gjør — de to radene svarer motsatt, og hver sin hint sier det selv.

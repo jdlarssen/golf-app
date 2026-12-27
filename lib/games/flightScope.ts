@@ -41,6 +41,12 @@ export type FlightPlayer = {
    * (`canApproveScorecardFor`).
    */
   marker_user_id?: string | null;
+  /**
+   * `users.is_guest` (#1009). A guest cannot log in, so nobody waits for one to
+   * approve a card (`peersForApproval`). Optional: only the approval surfaces
+   * read it, and `organizerApprovalRow` requires it.
+   */
+  is_guest?: boolean;
 };
 
 /** Returnerer bare aktive (ikke-trukkede) spillere. */
@@ -151,6 +157,9 @@ export function suggestFlightSplit(
  *   • Trukkede spillere ekskluderes alltid (de er ikke på banen).
  *   • `userId` selv ekskluderes alltid.
  *   • #2200: den som leverte kortet (`submittedBy`), ekskluderes også.
+ *   • Gjester ekskluderes: de kan ikke logge inn. `canApproveScorecardFor` vet
+ *     ikke om gjester, for den skal være lik regelen i basen. Leveringen
+ *     (`submitScorecardCore`) leser ikke feltet; `notify` hopper over gjester.
  */
 export function peersForApproval(
   players: FlightPlayer[],
@@ -159,10 +168,46 @@ export function peersForApproval(
   submittedBy: string | null = null,
 ): string[] {
   return activePlayers(players)
-    .filter((p) =>
-      canApproveScorecardFor(players, gameMode, p.user_id, userId, submittedBy),
+    .filter(
+      (p) =>
+        p.is_guest !== true &&
+        canApproveScorecardFor(players, gameMode, p.user_id, userId, submittedBy),
     )
     .map((p) => p.user_id);
+}
+
+/**
+ * True when a fellow player can approve this card. The game screens ask here and
+ * not `peersForApproval`: there `is_guest` is optional, and a screen that forgets
+ * it counts the guests in.
+ */
+export function someoneCanApproveCard(
+  players: (FlightPlayer & { is_guest: boolean })[],
+  gameMode: GameMode,
+  cardUserId: string,
+  submittedBy: string | null,
+): boolean {
+  return peersForApproval(players, gameMode, cardUserId, submittedBy).length > 0;
+}
+
+/**
+ * True when someone other than the organiser can approve at least one of these
+ * cards as a fellow player. «En medspiller må godkjenne» is only true then, on
+ * the web and in the app. The organiser is left out: that line asks for someone
+ * else. The cards are read together, since the line stands above all of them.
+ */
+export function fellowPlayerCanApprove(
+  players: (FlightPlayer & { submitted_by_user_id: string | null; is_guest: boolean })[],
+  gameMode: GameMode,
+  organiserUserId: string,
+  cardUserIds: readonly string[],
+): boolean {
+  return cardUserIds.some((cardUserId) => {
+    const card = players.find((p) => p.user_id === cardUserId);
+    return peersForApproval(players, gameMode, cardUserId, card?.submitted_by_user_id ?? null).some(
+      (peer) => peer !== organiserUserId,
+    );
+  });
 }
 
 /**
@@ -250,13 +295,14 @@ export type OrganizerApprovalRow =
  * godkjenning, så en knapp på egen rad ville alltid feilet. Global admin
  * slipper forbi vakta på `is_admin()`. Eget kort skiller mellom at en
  * medspiller kan godkjenne det (`peersForApproval`) og at ingen kan, for
- * eksempel når alle andre i flighten er trukket. Da er veien videre å åpne
- * kortet igjen og avslutte likevel.
+ * eksempel når alle andre i flighten er trukket eller er gjester. Da er veien
+ * videre å åpne kortet igjen og avslutte likevel.
  */
 export function organizerApprovalRow(
   // #2200: required, like on `pendingApprovalsFor`: a surface that forgets to
   // read the column fails tsc instead of offering an approval the guard refuses.
-  players: (FlightPlayer & { submitted_by_user_id: string | null })[],
+  // `is_guest` is required for the same reason.
+  players: (FlightPlayer & { submitted_by_user_id: string | null; is_guest: boolean })[],
   gameMode: GameMode,
   viewer: { userId: string; isAdmin: boolean },
   cardUserId: string,

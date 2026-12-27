@@ -197,4 +197,16 @@ describe('RegistrationForm — manual_approval-modus', () => {
       await screen.findByText(/allerede sendt/i),
     ).toBeInTheDocument();
   });
+
+  // #3192: the owner's words.
+  it('sier at arrangøren har sagt nei til en som er avslått', async () => {
+    requestApprovalMock.mockResolvedValue({ ok: false, error: 'request_rejected' });
+    render(<RegistrationForm mode="manual_approval" shortId={SHORT_ID} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send forespørsel' }));
+
+    expect(
+      await screen.findByText('Arrangøren har sagt nei til forespørselen din.'),
+    ).toBeInTheDocument();
+  });
 });

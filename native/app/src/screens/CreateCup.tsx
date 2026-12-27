@@ -38,6 +38,7 @@ import { FILTER_FIELDS, firstBlockedWordLine } from '../lib/moderationCopy';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import { useOnReturn } from '../lib/useOnReturn';
+import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { FONTS, interLine, TAP, useTheme } from '../theme';
@@ -168,6 +169,8 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
 
   const stepIndex = steps.indexOf(step);
   const leaving = useRef(false);
+  // Lagringen kan bli ferdig mens en annen skjerm ligger øverst.
+  const leaveWhenFocused = useLeaveWhenFocused(navigation);
   // Knappen er deaktivert først når `busy` er tegnet. Refen stopper trykk nummer to før det.
   const sending = useRef(false);
 
@@ -179,7 +182,8 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
   // Tilbake går ett steg, som i «Nytt spill». Fra første steg forlater du veiviseren. Navn og
   // lag er ikke et steg å gå tilbake til: cupen finnes da, og «Neste» der ville laget en til.
   // Derfra går tilbake til cupen, der utkastet står.
-  usePreventRemove(stepIndex > 0 || busy, ({ data }) => {
+  const locked = loaded !== null && loaded.status !== 'draft';
+  usePreventRemove(!locked && (stepIndex > 0 || busy), ({ data }) => {
     if (leaving.current) {
       navigation.dispatch(data.action);
       return;
@@ -342,8 +346,10 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
       if (stopped !== null) {
         setError(stopped);
       } else if (awardsOnly) {
+        // Saved: from here nothing holds the screen back, also when «Til Hjem» on
+        // a screen on top takes this one away with it.
         leaving.current = true;
-        backTo(navigation, 'CupGenerate', { cupId });
+        leaveWhenFocused(() => backTo(navigation, 'CupGenerate', { cupId }));
         return;
       } else {
         setStep(step === 'plan' ? 'awards' : 'players');
@@ -381,7 +387,7 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
       </View>
     );
   }
-  if (loaded && loaded.status !== 'draft') {
+  if (locked) {
     return (
       <View style={ui.centered} testID="create-cup-locked">
         <Text style={[styles.failure, { color: colors.text }]}>{SETUP_APP_TEXT.locked}</Text>

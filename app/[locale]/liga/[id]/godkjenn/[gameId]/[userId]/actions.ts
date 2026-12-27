@@ -86,7 +86,12 @@ export async function rejectAsMarker(leagueId: string, gameId: string, formData:
     playerUserId,
     rawReason: String(formData.get('reason') ?? ''),
   });
-  if (!result.ok) redirect({ href: `${here}?error=db`, locale });
+  // Approved between the gate's read and the write: the same answer as the gate.
+  // A round that ended meanwhile means the same here: the card no longer waits.
+  if (!result.ok) {
+    const code = result.reason === 'db' ? 'db' : 'not_pending';
+    redirect({ href: `${here}?error=${code}`, locale });
+  }
   revalidatePath(`/liga/${leagueId}`);
   redirect({ href: `${here}?status=rejected`, locale });
 }

@@ -90,9 +90,7 @@ beforeEach(() => {
   mockSettlement.on = false;
 });
 
-jest.mock('../data/syncTriggers', () => ({
-  isDeviceOnline: () => true,
-}));
+jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 
 jest.mock('../data/formatCatalog', () => ({
   ...jest.requireActual('../data/formatCatalog'),
@@ -2262,6 +2260,25 @@ describe('CreateGame', () => {
     expect(navigation.dispatch).toHaveBeenCalledWith(replaceAction);
   });
 
+  it('runden er publisert mens en annen skjerm ligger øverst: «Til Hjem» derfra virker', async () => {
+    const { navigation } = await renderWizard();
+    await fireEvent.press(await screen.findByTestId('create-format-stableford'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+    await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(await screen.findByTestId('create-player-p2'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    jest.mocked(navigation.isFocused).mockReturnValue(false);
+    publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'new-game-1' });
+    await fireEvent.press(screen.getByTestId('create-publish'));
+    expect(navigation.replace).not.toHaveBeenCalled();
+
+    const home = { type: 'POP_TO_TOP' };
+    await act(async () => mockPreventRemove.callback!({ data: { action: home } }));
+    expect(navigation.dispatch).toHaveBeenCalledWith(home);
+  });
+
   // #2746 (`docs/user-flows.md` §Tilbake): pila, sveipet og Android-tilbake
   // går ett steg, som «Tilbake»-knappen. På første steg står ingen sperre, så
   // skjermen lukkes.
@@ -2701,6 +2718,163 @@ describe('CreateGame: lagskjermen (#3097 PR 5)', () => {
   });
 });
 
+describe('CreateGame: Minicup (#3199)', () => {
+  const FOUR = [
+    ...mockCandidates,
+    { ...mockCandidates[1]!, id: 'p4', name: 'Kari Karlsen' },
+    { ...mockCandidates[1]!, id: 'p5', name: 'Nina Nes' },
+  ];
+  const state = (id: string) => screen.getByTestId(id).props.accessibilityState;
+  const draftSent = () => publishGameMock.mock.calls.at(-1)![0];
+
+  /** Fram til spillersteget. `first` er et format valgt før Minicup. */
+  async function toPlayers(slug = 'mini_cup') {
+    fetchRosterCandidatesMock.mockResolvedValueOnce(FOUR as never);
+    (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce([
+      entry('mini_cup', 'Sluttspill', true),
+      entry('stableford', 'Stableford'),
+    ]);
+    await renderWizard();
+    await fireEvent.press(await screen.findByTestId(`create-format-${slug}`));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+    await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await screen.findByTestId('create-player-p2');
+  }
+  const pick = async (...ids: string[]) => {
+    for (const id of ids) await fireEvent.press(screen.getByTestId(`create-player-${id}`));
+  };
+
+  it('tre på en fast liste stopper; fire kommer til semifinalene, og valgene går med til «Klar?» og publiseringen', async () => {
+    await toPlayers();
+    await pick('p2', 'p3');
+    expect(screen.getByTestId('create-next')).toHaveTextContent('Neste: semifinalene');
+    expect(state('create-next')).toMatchObject({ disabled: true });
+    await pick('p4');
+    await fireEvent.press(screen.getByTestId('create-next'));
+
+    expect(screen.getByTestId('create-step-title')).toHaveTextContent('Sluttspill');
+    expect(screen.queryByTestId('create-step-subtitle')).toBeNull();
+    expect(screen.queryByTestId('player-tray')).toBeNull();
+    expect(screen.getByTestId('mini-cup-pairing-12-34')).toHaveTextContent('Jørgen mot Ada, Ola mot Kari');
+    expect(state('mini-cup-pairing-12-34')).toMatchObject({ selected: true });
+    expect(state('mini-cup-tie-last_hole_won')).toMatchObject({ selected: true });
+    await fireEvent.press(screen.getByTestId('mini-cup-pairing-14-23'));
+    await fireEvent.press(screen.getByTestId('mini-cup-tie-fewest_strokes'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+
+    expect(screen.getByTestId('ready-row-semifinals')).toHaveTextContent(
+      rowPart('Semifinaler', 'Jørgen mot Kari, Ada mot Ola · Færrest slag'),
+    );
+    expect(screen.getByText('Semifinalene kan ikke endres etter publisering.')).toBeTruthy();
+
+    // Tilbake: semifinalene, så spillerne, med valgene beholdt.
+    await pressBack();
+    expect(state('mini-cup-pairing-14-23')).toMatchObject({ selected: true });
+    await pressBack();
+    expect(screen.getByTestId('create-player-grid')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(screen.getByTestId('ready-row-semifinals'));
+    expect(state('mini-cup-pairing-14-23')).toMatchObject({ selected: true });
+    expect(state('mini-cup-tie-fewest_strokes')).toMatchObject({ selected: true });
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(screen.getByTestId('create-publish'));
+    const { payload } = buildDraftPayload(draftSent());
+    expect(payload.errorCode).toBeUndefined();
+    // Navnene på raden og plassene som lagres, må peke på de samme fire.
+    expect(payload.players.map((p) => [p.user_id, p.team_number])).toEqual([['me', 1], ['p2', 2], ['p3', 3], ['p4', 4]]);
+    expect(payload.mode_config).toMatchObject({
+      tie: 'fewest_strokes',
+      matches: [{ sides: [{ seat: 1 }, { seat: 4 }] }, { sides: [{ seat: 2 }, { seat: 3 }] }, {}, {}],
+    });
+  });
+
+  it('et trykk på «Semifinaler» rett etter at «Klar?» åpnet, bytter ikke side', async () => {
+    let now = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockImplementation(() => now);
+    await toPlayers();
+    await pick('p2', 'p3', 'p4');
+    await fireEvent.press(screen.getByTestId('create-next'));
+    mockFastTaps.on = true;
+    try {
+      now += 1000;
+      await fireEvent.press(screen.getByTestId('create-next'));
+
+      now += 299;
+      await fireEvent.press(screen.getByTestId('ready-row-semifinals'));
+      expect(screen.getByTestId('create-publish')).toBeTruthy();
+
+      now += 1;
+      await fireEvent.press(screen.getByTestId('ready-row-semifinals'));
+      expect(screen.getByTestId('mini-cup-pairing-12-34')).toBeTruthy();
+    } finally {
+      mockFastTaps.on = false;
+      clock.mockRestore();
+    }
+  });
+
+  it('en byttet spiller gir den første raden igjen, og regelen ved likt står', async () => {
+    await toPlayers();
+    await pick('p2', 'p3', 'p4');
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(screen.getByTestId('mini-cup-pairing-14-23'));
+    await fireEvent.press(screen.getByTestId('mini-cup-tie-fewest_strokes'));
+    await pressBack();
+    await pick('p4', 'p5');
+    await fireEvent.press(screen.getByTestId('create-next'));
+    expect(state('mini-cup-pairing-12-34')).toMatchObject({ selected: true });
+    expect(screen.getByTestId('mini-cup-pairing-12-34')).toHaveTextContent('Jørgen mot Ada, Ola mot Nina');
+    expect(state('mini-cup-tie-fewest_strokes')).toMatchObject({ selected: true });
+  });
+
+  it('med åpen påmelding og bare deg på lista velger du regelen og kommer til «Klar?», uten tak på plassene', async () => {
+    await toPlayers();
+    await pickRegistration('open');
+    expect(state('create-next')).toMatchObject({ disabled: false });
+    await fireEvent.press(screen.getByTestId('create-next'));
+    expect(screen.queryByTestId('mini-cup-pairing-12-34')).toBeNull();
+    expect(screen.getByText(/^Dere er ikke fire ennå\./)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('create-next'));
+    expect(screen.getByTestId('ready-row-semifinals')).toHaveTextContent(
+      rowPart('Semifinaler', '1 mot 2 og 3 mot 4 · Sist vunnet hull'),
+    );
+    expect(screen.queryByTestId('create-cap-more')).toBeNull();
+  });
+
+  it('fem på lista stopper, også når den er valgfri', async () => {
+    await toPlayers('stableford');
+    await pick('p2', 'p3', 'p4', 'p5');
+    await pickRegistration('open');
+    await pressBack();
+    await pressBack();
+    await fireEvent.press(screen.getByTestId('create-format-change'));
+    await fireEvent.press(await screen.findByTestId('create-format-mini_cup'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    expect(state('create-next')).toMatchObject({ disabled: true });
+    expect(screen.getByText(/for mange spillere/)).toBeTruthy();
+  });
+
+  it('shotgun fra et annet format følger ikke med, og valget står ikke', async () => {
+    await toPlayers('stableford');
+    await pick('p2', 'p3', 'p4');
+    await pressBack();
+    await fireEvent.press(screen.getByTestId('create-shotgun'));
+    await pressBack();
+    await fireEvent.press(screen.getByTestId('create-format-change'));
+    await fireEvent.press(await screen.findByTestId('create-format-mini_cup'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    expect(screen.queryByTestId('create-shotgun')).toBeNull();
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(screen.getByTestId('create-publish'));
+    expect(draftSent()).toMatchObject({ gameMode: 'mini_cup', startType: 'first_tee' });
+  });
+});
+
 // #3097 tillegg 3: tee-tegnet per spiller på spillersteget (#3105). Komponenten
 // er dekket i `PlayersStep.test.tsx`; her står koblingen til utkastet.
 describe('CreateGame: tee-tegnet per spiller (#3105)', () => {
@@ -2829,4 +3003,17 @@ describe('CreateGame: tee-tegnet per spiller (#3105)', () => {
     await fireEvent.press(screen.getByTestId('create-next'));
     expect(screen.getByTestId('create-tee-chip-p2')).toHaveTextContent('Gul');
   });
+});
+
+it('en ny venn står i lista når arrangøren kommer tilbake, og den som var valgt, er det fortsatt', async () => {
+  const { focusListener } = await renderWizard();
+  await formatToPlayers('stableford');
+  await fireEvent.press(await screen.findByTestId('create-player-p2'));
+  fetchRosterCandidatesMock.mockResolvedValueOnce([{ ...mockCandidates[0]!, id: 'ny-venn', name: 'Ny Venn' }]);
+  await act(async () => focusListener()());
+  expect(await screen.findByTestId('create-player-ny-venn')).toBeTruthy();
+  expect(screen.getByTestId('create-player-p2').props.accessibilityState).toMatchObject({ checked: true });
+  fetchRosterCandidatesMock.mockRejectedValueOnce(new Error('offline'));
+  await act(async () => focusListener()());
+  expect(screen.queryByTestId('create-players-retry')).toBeNull();
 });

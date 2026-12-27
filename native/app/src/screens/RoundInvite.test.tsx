@@ -290,6 +290,7 @@ describe('du kan be om plass', () => {
 describe('svar som stopper skjemaet', () => {
   it.each([
     ['wrong_mode', ROUND_INVITE_TEXT.wrongMode],
+    ['request_rejected', ROUND_INVITE_TEXT.requestRejected],
   ] as const)('%s har sin tekst, ingen knapp som aldri virker, og vei til Hjem', async (reason, text) => {
     answer({ ok: true, view: view({ offer: 'request' }) });
     mockAnswer = () => ({ ok: false, reason });
@@ -716,6 +717,11 @@ describe('lag', () => {
     answer({ ok: true, view: view({ offer: 'pending' }) });
     await act(async () => mockFocus());
     expect(screen.getByTestId('stub-team-sent')).toBeTruthy();
+
+    // Arrangøren sa nei: skjermen viser det serveren sier.
+    answer({ ok: true, view: view({ offer: 'web', teamSignup: FORM }) });
+    await act(async () => mockFocus());
+    expect(screen.queryByTestId('stub-team-sent')).toBeNull();
   });
 
   it('«Se laget» etter sendingen åpner lagsiden', async () => {

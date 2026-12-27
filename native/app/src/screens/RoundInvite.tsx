@@ -72,7 +72,7 @@ import { useSession } from '../session';
  * Svarene som stopper skjemaet: et nytt forsøk gir det samme. `game_full` er ikke en av
  * dem lenger (#2837): noen tok siste plass, og skjermen spør på nytt og viser «Be om plass».
  */
-type StopReason = 'wrong_mode' | 'profile_incomplete';
+type StopReason = 'wrong_mode' | 'request_rejected' | 'profile_incomplete';
 
 export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
   const { colors, ui } = useTheme();
@@ -88,7 +88,7 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
   const { userId } = useSession();
   const [stop, setStop] = useState<StopReason | null>(null);
   const [error, setError] = useState<RoundInviteFailureWithText | null>(null);
-  // #2840: laget er sendt og venter på arrangøren. Står til du går fra skjermen.
+  // #2840: laget er sendt og venter på arrangøren. Står så lenge serveren sier at det venter.
   const [teamSent, setTeamSent] = useState<SentTeam | null>(null);
   // Knappen er deaktivert først når `busy` er tegnet. Refen stopper trykk nummer to før det.
   const sending = useRef(false);
@@ -119,6 +119,7 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
       if (navigation.isFocused()) backTo(navigation, 'GameHome', { gameId: result.view.gameId });
       return;
     }
+    if (result.view.offer !== 'pending') setTeamSent(null);
     setView(result.view);
     if (afterFull && result.view.offer === 'join') setError('game_full');
   }, [navigation, shortId]);
@@ -178,6 +179,7 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
           void load();
           return;
         case 'wrong_mode':
+        case 'request_rejected':
         case 'profile_incomplete':
           setStop(result.reason);
           return;
@@ -192,8 +194,11 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
   // så skjermen spør på nytt og følger `in_game`. Ved godkjenning står «Sendt».
   const onTeamRegistered = useCallback(
     (joinEffect: 'instant' | 'approval', sent: SentTeam) => {
-      if (joinEffect === 'approval') setTeamSent(sent);
-      else void load();
+      if (joinEffect === 'approval') {
+        // En henting fra før sendingen vet ikke om laget.
+        latestLoad.current += 1;
+        setTeamSent(sent);
+      } else void load();
     },
     [load],
   );

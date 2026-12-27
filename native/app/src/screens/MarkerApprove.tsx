@@ -113,20 +113,21 @@ function MarkerCard({ route, navigation }: ScreenProps<'MarkerApprove'>) {
   const sendAnswer = async (decision: 'approve' | 'reject', reason?: string) => {
     setBusy(decision);
     setError(null);
-    if (decision === 'approve') {
-      // Spilleren kan ha rettet kortet mens det sto åpent her. Da vises det nye først.
-      latest.begin();
-      const now = await fetchMarkerCard(leagueId, gameId, playerUserId);
-      const changed = now.ok && card !== null && reviewKey(now.card) !== reviewKey(card);
-      if (now.ok && changed) {
-        setLoad({ status: 'ready', card: now.card });
-        if (now.card.state === 'pending') setError(MARKER_TEXT.changed);
+    // Spilleren kan ha rettet kortet, eller en annen ha svart, mens det sto åpent her. Da vises det nye først.
+    latest.begin();
+    const now = await fetchMarkerCard(leagueId, gameId, playerUserId);
+    const changed = now.ok && card !== null && reviewKey(now.card) !== reviewKey(card);
+    if (now.ok && changed) {
+      setLoad({ status: 'ready', card: now.card });
+      if (now.card.state === 'pending') {
+        setError(decision === 'approve' ? MARKER_TEXT.changed : MARKER_TEXT.changedBeforeSendBack);
       }
-      if (!now.ok) setError(now.reason === 'offline' || now.reason === 'network' ? OFFLINE_NOTE : MARKER_TEXT.loadFailed);
-      if (!now.ok || changed) {
-        setBusy(null);
-        return;
-      }
+    }
+    if (!now.ok) setError(now.reason === 'offline' || now.reason === 'network' ? OFFLINE_NOTE : MARKER_TEXT.loadFailed);
+    if (!now.ok || changed) {
+      if (decision === 'reject') setRejecting(false);
+      setBusy(null);
+      return;
     }
     const result =
       decision === 'approve'
@@ -134,8 +135,13 @@ function MarkerCard({ route, navigation }: ScreenProps<'MarkerApprove'>) {
         : await rejectScorecard(gameId, playerUserId, reason);
     if (decision === 'reject') setRejecting(false);
     if (!result.ok) {
-      setBusy(null);
       setError(describeFailure(result));
+      // Serveren sa nei til kortet: les det på nytt, så skjermen viser hvor det står.
+      try {
+        if (result.reason === 'no-rows' || result.reason === 'not-active') await reload();
+      } finally {
+        setBusy(null);
+      }
       return;
     }
     setSent(decision === 'approve' ? 'approved' : 'rejected');

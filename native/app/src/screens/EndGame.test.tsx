@@ -31,7 +31,7 @@
 // er at riktig oversetter brukes på riktig sted.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { Alert } from 'react-native';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { bottomPadding, setBottomInset } from '../test/safeAreaMock';
 import { fetchCupManage } from '../data/cupManage';
 import { finishCupRound, finishRound } from '../data/endGame';
@@ -255,12 +255,12 @@ const STACK = {
   ],
 };
 
-async function renderScreen() {
+async function renderScreen(isFocused = () => true) {
   await render(
     <EndGame
       {...({
         route: { params: { gameId: GAME_ID } },
-        navigation: { replace, dispatch, setOptions, goBack: jest.fn(), isFocused: () => true, getState: () => STACK },
+        navigation: { replace, dispatch, setOptions, goBack: jest.fn(), isFocused, getState: () => STACK },
       } as unknown as ScreenProps<'EndGame'>)}
     />,
   );
@@ -381,6 +381,18 @@ describe('EndGame', () => {
       await submitAndConfirm();
       await waitFor(() => expect(finishCupRound).toHaveBeenCalledWith('cup-1', GAME_ID, false));
     });
+  });
+
+  // Et rundekort har ingen egen resultatliste, så teksten kan ikke love en (#3174).
+  it.each([
+    ['en vanlig runde', {}, 'Alle har levert. Avslutter du nå, låses runden og resultatene åpnes for hele gjengen.'],
+    ['et rundekort i en cup', { isRoundCard: true, tournamentId: 'cup-1' }, 'Alle har levert. Avslutter du nå, låses runden. Resultatet kommer når cupen avsluttes.'],
+    ['et rundekort uten cup', { isRoundCard: true }, 'Alle har levert. Avslutter du nå, låses runden.'],
+  ])('alle har levert, %s: teksten sier hvor resultatet kommer', async (_name, game, text) => {
+    const DELIVERED = '2026-09-01T09:00:00.000Z';
+    setBundle([player({ userId: mockMe, submittedAt: DELIVERED }), player({ userId: MATE, submittedAt: DELIVERED })], game);
+    await renderScreen();
+    expect(within(screen.getByTestId('end-game-all-ready')).getByText(/^Alle har levert/)).toHaveTextContent(text);
   });
 
   it('#3174: bekreftelsen for et rundekort sier hva som skjer med matchene', async () => {
@@ -753,6 +765,18 @@ describe('EndGame', () => {
     const note = await screen.findByTestId('end-game-unapproved-note');
     expect(note).toHaveTextContent(/Godkjenn på vegne av gruppa/);
     expect(note).not.toHaveTextContent(/En medspiller må godkjenne/);
+  });
+
+  it('arrangøren spiller bare med gjester, og alle kortene venter: hvert kort sier hva som kan gjøres, uten «En medspiller må godkjenne»', async () => {
+    setBundle([
+      player({ userId: mockMe, submittedAt: '2026-09-01T09:00:00.000Z', submittedByUserId: mockMe }),
+      player({ userId: MATE, submittedAt: '2026-09-01T09:00:00.000Z', submittedByUserId: MATE, isGuest: true }),
+    ], { requirePeerApproval: true });
+    await renderScreen();
+
+    expect(await screen.findByTestId('end-game-own-card-no-peer')).toBeTruthy();
+    expect(screen.getByTestId(`end-game-approve-${MATE}`)).toBeTruthy();
+    expect(screen.queryByTestId('end-game-unapproved-note')).toBeNull();
   });
 
   it('henter lista på nytt når en valgt vinner har trukket seg, og glemmer det valget (#2284)', async () => {
@@ -1276,6 +1300,20 @@ describe('EndGame', () => {
     await renderScreen();
 
     expect(screen.getByTestId('end-game-withdraw-self')).toBeTruthy();
+  });
+  it('runden er avsluttet mens en annen skjerm ligger øverst: «Til Hjem» derfra virker', async () => {
+    setBundle([
+      player({ userId: mockMe, submittedAt: '2026-09-01T09:00:00.000Z' }),
+      player({ userId: MATE, submittedAt: '2026-09-01T09:10:00.000Z' }),
+    ]);
+    await renderScreen(() => false);
+    await submitAndConfirm();
+    await waitFor(() => expect(finishRound).toHaveBeenCalled());
+    expect(replace).not.toHaveBeenCalled();
+
+    const home = { type: 'POP_TO_TOP' };
+    await act(async () => mockPrevent.current?.cb({ data: { action: home } }));
+    expect(dispatch).toHaveBeenCalledWith(home);
   });
   it('viser bekreft-steget, går tilbake med valgene i behold, og lander på tavla (#2578)', async () => {
     (fetchOwnProfile as jest.Mock).mockResolvedValueOnce({ isAdmin: true });

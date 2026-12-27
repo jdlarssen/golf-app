@@ -126,6 +126,7 @@ describe('notifyEveryoneOfRareShots', () => {
       userId: PER,
       kind: 'rare_shot_shared',
       payload: {
+        game_id: GAME,
         player_id: OLA,
         player_name: 'Ola N.',
         course_name: 'Bogstad',

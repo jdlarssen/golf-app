@@ -7,6 +7,7 @@ import {
   suggestFlightSplit,
   flightBuckets,
   peersForApproval,
+  someoneCanApproveCard,
   canApproveScorecardFor,
   isFlightMate,
   pendingApprovalsFor,
@@ -269,6 +270,26 @@ describe('suggestFlightSplit', () => {
     expect(result.find((r) => r.user_id === 'u1')?.flight_number).toBe(1);
     expect(result.find((r) => r.user_id === 'u4')?.flight_number).toBe(1);
     expect(result.find((r) => r.user_id === 'u5')?.flight_number).toBe(2);
+  });
+});
+
+// ─── someoneCanApproveCard ───────────────────────────────────────────────────
+
+describe('someoneCanApproveCard', () => {
+  const guest = (userId: string) => ({ ...p(userId, 1), is_guest: true });
+  const account = (userId: string) => ({ ...p(userId, 1), is_guest: false });
+
+  it.each([
+    ['two guests', [account('kari'), guest('gjest-1'), guest('gjest-2')], null, false],
+    ['a player with an account', [account('kari'), account('ola')], null, true],
+    ['the one who delivered the card', [account('kari'), account('ola')], 'ola', false],
+  ])('the others are %s', (_who, players, submittedBy, expected) => {
+    expect(someoneCanApproveCard(players, 'stableford', 'kari', submittedBy)).toBe(expected);
+  });
+
+  it('a roster without the guest field is refused by the type', () => {
+    // @ts-expect-error is_guest is required, so a screen cannot forget it.
+    someoneCanApproveCard([p('kari', 1)], 'stableford', 'kari', null);
   });
 });
 
@@ -580,14 +601,25 @@ describe('organizerApprovalRow (#2213)', () => {
       'own_card_no_peer',
     ],
   ])('%s', (_, players, viewer, card, expected) => {
-    const rows = players.map((row) => ({ ...row, submitted_by_user_id: null }));
+    const rows = players.map((row) => ({ ...row, submitted_by_user_id: null, is_guest: false }));
     expect(organizerApprovalRow(rows, stableford, viewer, card)).toBe(expected);
+  });
+
+  it('a guest cannot approve: own card with only guests has nobody, and one player with an account is enough', () => {
+    const row = (id: string, is_guest: boolean) => ({ ...p(id), submitted_by_user_id: null, is_guest });
+    const guests = [row('kari', false), row('nina', true), row('jon', true)];
+
+    expect(organizerApprovalRow(guests, stableford, organizer, 'kari')).toBe('own_card_no_peer');
+    expect(organizerApprovalRow([...guests, row('ola', false)], stableford, organizer, 'kari')).toBe('own_card_needs_peer');
+    expect(peersForApproval([...guests, row('ola', false)], stableford, 'kari')).toEqual(['ola']);
+    // The attestant rule stays equal to the database's `can_score_for`.
+    expect(canApproveScorecardFor(guests, stableford, 'nina', 'kari')).toBe(true);
   });
 
   it('#2661: a card that names a marker waits for the marker, own or not; admin still can', () => {
     const players = [
-      { ...p('kari'), submitted_by_user_id: null, marker_user_id: 'mia' },
-      { ...p('ola'), submitted_by_user_id: null, marker_user_id: 'mia' },
+      { ...p('kari'), submitted_by_user_id: null, is_guest: false, marker_user_id: 'mia' },
+      { ...p('ola'), submitted_by_user_id: null, is_guest: false, marker_user_id: 'mia' },
     ];
     expect([
       organizerApprovalRow(players, stableford, organizer, 'ola'),
@@ -606,8 +638,8 @@ describe('organizerApprovalRow (#2213)', () => {
 
   it('#2200: eget kort levert av eneste medspiller: ingen kan godkjenne', () => {
     const players = [
-      { ...p('kari'), submitted_by_user_id: 'ola' },
-      { ...p('ola'), submitted_by_user_id: null },
+      { ...p('kari'), submitted_by_user_id: 'ola', is_guest: false },
+      { ...p('ola'), submitted_by_user_id: null, is_guest: false },
     ];
     expect(organizerApprovalRow(players, stableford, organizer, 'kari')).toBe(
       'own_card_no_peer',

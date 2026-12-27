@@ -277,8 +277,9 @@ select ok(torny_rls.sw_insert(torny_rls.sw_gf(), torny_rls.sw_mate2(), 8), 'cont
 select is(public.record_side_claim(torny_rls.sw_gf(), 'closest_to_pin', 7, torny_rls.sw_mate(), 2.5),
   'ok', 'control: an active flight-mate registers closest to pin');
 select ok(torny_rls.sw_card('approve', torny_rls.sw_delivered()), 'control: an active flight-mate approves a card');
-select ok(torny_rls.sw_card('reopen', torny_rls.sw_delivered()), 'control: an active flight-mate reopens a card');
 select ok(torny_rls.sw_card('deliver', torny_rls.sw_mate()), 'control: an active flight-mate delivers a card');
+-- A card that waits. An approved one is opened by the organiser (0287).
+select ok(torny_rls.sw_card('reopen', torny_rls.sw_mate()), 'control: an active flight-mate reopens a card');
 
 -- ═════════════════════════════════════════════════════════════════════════════
 -- The round is over

@@ -24,7 +24,7 @@ import {
   type DraftGroup,
   type DraftKind,
 } from '../../../../../../lib/cup/roundDraft';
-import { saveCupRound } from '../../../data/cupSetup';
+import { fetchCupGenerate, saveCupRound } from '../../../data/cupSetup';
 import { formatNameList, shortNamesByUserId } from '../../../lib/display';
 import { formatMessage } from '../../../lib/kavalkadeCopy';
 import { ROUND_TEXT, groupCount, groupsReadyLine, matchCount, roundFailureText, roundSubtitle, swapQuestion } from '../../../lib/roundSetupCopy';
@@ -78,6 +78,32 @@ function groupsAfterNumbers(
   return groupsFromNumbers(groups, numbered(1), numbered(2), plan.strategy, seeded(seed));
 }
 
+// Lagringen skriver over to ting: kortene med spillerne og matchene, og gruppene under «Spillere».
+const roundKey = (round: AppCupGenerateView['round']) => JSON.stringify([round?.cardIds, round?.groups]);
+const placesKey = (players: readonly { id: string; groupNumber?: number | null }[]) =>
+  players
+    .flatMap((p) => (p.groupNumber ? [`${p.id}:${p.groupNumber}`] : []))
+    .sort()
+    .join();
+
+/**
+ * Har noen fått et nytt nummer, eller mistet det, skal det gjelde. Fletter de egne byttene dem et annet sted
+ * enn numrene alene ville gjort, ville neste lagring skrevet over endringen uten at den synes.
+ */
+function hidesNewNumbers(
+  merged: readonly DraftGroup[],
+  plain: readonly DraftGroup[],
+  players: AppCupGenerateView['players'],
+  before: AppCupGenerateView['players'],
+): boolean {
+  const old = new Map(before.map((p) => [p.id, p.groupNumber ?? null]));
+  const seat = (groups: readonly DraftGroup[], id: string) =>
+    groups.findIndex((g) => g.team1.includes(id) || g.team2.includes(id));
+  return players.some(
+    (p) => (p.groupNumber ?? null) !== (old.get(p.id) ?? null) && seat(merged, p.id) !== seat(plain, p.id),
+  );
+}
+
 const sameGame = (a: DraftGame, b: DraftGame) => JSON.stringify(a) === JSON.stringify(b);
 
 export function RoundSetupFlow({
@@ -129,14 +155,26 @@ export function RoundSetupFlow({
   const [swapping, setSwapping] = useState<DraftGame | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** De egne gruppebyttene falt bort. Beskjeden står til neste lagring, for den vises bare på oppsettsiden. */
+  const [tradesLost, setTradesLost] = useState(false);
   const sending = useRef(false);
+  /** Gruppene skjermen har sendt. Serveren lagrer dem før matchene, så de kan stå etter et nei. */
+  const sentPlaces = useRef<string[]>([]);
   const nextId = useRef(1);
 
   // Tilbake fra «Spillere» kan noen ha fått et annet lag eller en annen gruppe.
   const [readPlayers, setReadPlayers] = useState(view.players);
   if (readPlayers !== view.players) {
     setReadPlayers(view.players);
-    setOwnGroups(groupsAfterNumbers(ownGroups, view.players, touchedGroups ? readPlayers : null, plan, seed));
+    const plain = groupsAfterNumbers(ownGroups, view.players, null, plan, seed);
+    const merged = touchedGroups ? groupsAfterNumbers(ownGroups, view.players, readPlayers, plan, seed) : plain;
+    if (hidesNewNumbers(merged, plain, view.players, readPlayers)) {
+      setOwnGroups(plain);
+      setTouchedGroups(false);
+      setTradesLost(true);
+    } else {
+      setOwnGroups(merged);
+    }
   }
 
   const { groups, left, noTeam } = useMemo(() => {
@@ -234,10 +272,24 @@ export function RoundSetupFlow({
     sending.current = true;
     setBusy(true);
     setError(null);
-    const result = await saveCupRound(view.id, {
-      setup: toRoundSetup(games, groups),
-      replaces: saved?.cardIds ?? [],
-    });
+    setTradesLost(false);
+    // Et bytte beholder kortet, så serveren ser det ikke. Derfor leses cupen rett før.
+    const now = await fetchCupGenerate(view.id);
+    const stop = !now.ok
+      ? now.reason
+      : roundKey(now.view.round) !== roundKey(saved)
+        ? 'round_changed'
+        : [placesKey(view.players), ...sentPlaces.current].includes(placesKey(now.view.players))
+          ? null
+          : 'places_changed';
+    if (stop === null) {
+      const seats = groups.flatMap((g, i) => [...g.team1, ...g.team2].map((id) => ({ id, groupNumber: i + 1 })));
+      sentPlaces.current.push(placesKey(seats));
+    }
+    const result =
+      stop === null
+        ? await saveCupRound(view.id, { setup: toRoundSetup(games, groups), replaces: saved?.cardIds ?? [] })
+        : { ok: false as const, reason: stop, message: undefined };
     sending.current = false;
     setBusy(false);
     if (result.ok) {
@@ -250,7 +302,7 @@ export function RoundSetupFlow({
     }
     setError(roundFailureText(result.reason, result.message));
     // Lista eller cupen er en annen enn den skjermen viser.
-    if (result.reason === 'not_members' || result.reason === 'round_started') onReload();
+    if (['not_members', 'places_changed', 'round_started'].includes(result.reason)) onReload();
   };
 
   const total = draftTotals(games).matches * groups.length;
@@ -331,7 +383,7 @@ export function RoundSetupFlow({
             : ROUND_TEXT.awardsNone
         }
         notes={notes}
-        error={error}
+        error={tradesLost ? roundFailureText('places_changed') : error}
         saveLabel={saveLabel}
         blocked={games.length === 0 || overCap}
         busy={busy}

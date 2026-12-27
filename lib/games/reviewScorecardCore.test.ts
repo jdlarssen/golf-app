@@ -59,10 +59,16 @@ let db: {
   updated: { user_id: string }[];
   /** Settes for å la UPDATE-en feile. */
   updateFails: boolean;
+  /** The reason `reject_shared_card` (0287) refuses with, or null. */
+  sharedRefusal: string | null;
   /** Oppfølgings-lesingen etter 0 rader; `null` = raden er usynlig/borte. */
   existing: Record<string, unknown> | null;
   /** Rosteret lagkort-kaskaden leser. */
-  roster: { user_id: string; team_number: number | null; withdrawn_at: string | null }[];
+  roster: {
+    user_id: string;
+    team_number: number | null;
+    withdrawn_at: string | null;
+  }[];
   reviewerName: string | null;
   /** Who delivered the card (#2200), read before a reject. */
   deliverer: string | null;
@@ -74,7 +80,7 @@ function respond(op: QueryOp): QueryResponse {
       ? { error: { message: 'connection reset' } }
       : { data: db.updated };
   }
-  if (op.table === 'game_players' && op.columns === 'user_id, team_number, withdrawn_at') {
+  if (op.table === 'game_players' && op.columns?.startsWith('user_id, team_number, withdrawn_at')) {
     return { data: db.roster };
   }
   if (op.table === 'game_players' && op.columns === 'submitted_by_user_id') {
@@ -91,8 +97,17 @@ function respond(op: QueryOp): QueryResponse {
 
 const caller = createAdminClientMock({ respond: (op) => respond(op) });
 const admin = createAdminClientMock({ respond: (op) => respond(op) });
+// The function's own rules are tested in the database
+// (supabase/tests/approved_card_opened_by_organiser_test.sql).
+const rpcMock = vi.fn(async (..._args: unknown[]) =>
+  db.sharedRefusal
+    ? { data: null, error: { code: 'P0001', message: db.sharedRefusal } }
+    : db.updateFails
+      ? { data: null, error: { code: 'PGRST202', message: 'function not found' } }
+      : { data: db.updated, error: null },
+);
 vi.mock('@/lib/supabase/admin', () => ({
-  getAdminClient: () => admin.client,
+  getAdminClient: () => ({ ...admin.client, rpc: rpcMock }),
 }));
 
 import {
@@ -122,6 +137,7 @@ beforeEach(() => {
   db = {
     updated: [{ user_id: PLAYER }],
     updateFails: false,
+    sharedRefusal: null,
     existing: null,
     roster: [],
     reviewerName: 'Kari',
@@ -317,6 +333,7 @@ describe('rejectScorecardCore', () => {
       { op: 'eq', column: 'game_id', value: GAME_ID },
       { op: 'eq', column: 'user_id', value: PLAYER },
       { op: 'not', column: 'submitted_at', value: null },
+      { op: 'is', column: 'approved_at', value: null },
     ]);
     expect(notified()).toEqual([
       {
@@ -412,6 +429,64 @@ describe('rejectScorecardCore', () => {
     expect(revalidateTagMock).not.toHaveBeenCalled();
   });
 
+  it('kortet er alt godkjent: skrivingen krever et ugodkjent kort, svaret er not_pending, og ingen varsles', async () => {
+    db.updated = [];
+    db.existing = { submitted_at: '2026-12-26T10:00:00Z', approved_at: '2026-12-26T10:05:00Z' };
+
+    await expect(reject('Feil sum')).resolves.toEqual({
+      ok: false,
+      reason: 'not_pending',
+      alreadyApproved: true,
+    });
+
+    expect(updates(caller)[0].filters).toContainEqual({ op: 'is', column: 'approved_at', value: null });
+    expect(notifyMock).not.toHaveBeenCalled();
+    // The list on screen is old, so the pages read the card again.
+    expectCacheExpired();
+  });
+
+  describe('delt lagkort: basen leser kortet og runden i samme skriving', () => {
+    beforeEach(() => {
+      db.roster = [
+        { user_id: PLAYER, team_number: 1, withdrawn_at: null },
+        { user_id: 'lagkamerat', team_number: 1, withdrawn_at: null },
+      ];
+    });
+    const SENT = { submitted_at: '2026-12-26T10:00:00Z' };
+
+    it.each([
+      ['card_approved', { ...SENT, approved_at: '2026-12-26T10:05:00Z' }, { ok: false, reason: 'not_pending', alreadyApproved: true }],
+      ['game_not_active', { ...SENT, approved_at: '2026-12-26T10:05:00Z' }, { ok: false, reason: 'not_active' }],
+      ['card_not_found', null, { ok: false, reason: 'not_pending' }],
+      ['card_open', { submitted_at: null, approved_at: null }, { ok: true, alreadyDone: true }],
+    ])('%s: ingen varsles', async (refusal, existing, answer) => {
+      db.sharedRefusal = refusal;
+      db.existing = existing;
+
+      await expect(reject('Feil sum', 'texas_scramble')).resolves.toEqual(answer);
+      expect(rpcMock).toHaveBeenCalledTimes(1);
+      expect([updates(caller), updates(admin)]).toEqual([[], []]);
+      expect(notifyMock).not.toHaveBeenCalled();
+    });
+
+    it('en annen feil med samme ord er ikke et svar fra funksjonen: db', async () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      rpcMock.mockResolvedValueOnce({ data: null, error: { code: 'XX000', message: 'card_open' } });
+      await expect(reject('Feil sum', 'texas_scramble')).resolves.toEqual({ ok: false, reason: 'db' });
+      expect(notifyMock).not.toHaveBeenCalled();
+      errorSpy.mockRestore();
+    });
+
+    it('funksjonen svarer ikke: db, og ingenting skrives utenom den', async () => {
+      db.updateFails = true;
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      await expect(reject('Feil sum', 'texas_scramble')).resolves.toEqual({ ok: false, reason: 'db' });
+      expect(updates(admin)).toEqual([]);
+      expect(notifyMock).not.toHaveBeenCalled();
+      errorSpy.mockRestore();
+    });
+  });
+
   it('DB-feil: db og ingen varsel', async () => {
     db.updateFails = true;
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -421,7 +496,7 @@ describe('rejectScorecardCore', () => {
     errorSpy.mockRestore();
   });
 
-  it('#2213 delt lagkort: hele laget åpnes via admin-klienten, alle unntatt avviseren varsles', async () => {
+  it('#2213 delt lagkort: hele laget åpnes i ett kall, alle unntatt avviseren varsles', async () => {
     const CAPTAIN = 'a-kaptein';
     db.roster = [
       { user_id: CAPTAIN, team_number: 1, withdrawn_at: null },
@@ -436,15 +511,19 @@ describe('rejectScorecardCore', () => {
       alreadyDone: false,
     });
 
-    // Kallerens klient skriver ingenting på lag-stien.
-    expect(updates(caller)).toEqual([]);
-    const [write, ...extra] = updates(admin);
-    expect(extra).toEqual([]);
-    expect(write.filters).toContainEqual({
-      op: 'in',
-      column: 'user_id',
-      value: [CAPTAIN, REVIEWER, PLAYER],
-    });
+    // One call, with the whole team. Neither client writes a row itself.
+    expect([updates(caller), updates(admin)]).toEqual([[], []]);
+    expect(rpcMock.mock.calls).toEqual([
+      [
+        'reject_shared_card',
+        {
+          p_game_id: GAME_ID,
+          p_player_id: PLAYER,
+          p_user_ids: [CAPTAIN, REVIEWER, PLAYER],
+          p_reason: 'Feil sum',
+        },
+      ],
+    ]);
     expect(notified().map((n) => (n as { userId: string }).userId)).toEqual([
       CAPTAIN,
       PLAYER,

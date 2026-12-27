@@ -400,6 +400,34 @@ describe('submitTeamRegistrationCore — writes', () => {
     expect(await submit([FRIEND_A])).toEqual({ ok: false, error: 'already_registered' });
   });
 
+  // #3192: a captain the organiser turned down is not signed up.
+  it.each<[string, object, string]>([
+    [
+      'turned down by the organiser → request_rejected',
+      { data: { user_id: CAPTAIN_ID, status: 'rejected', decided_by_user_id: ADMIN_USER_ID }, error: null },
+      'request_rejected',
+    ],
+    [
+      'a no of their own → already_registered',
+      { data: { user_id: CAPTAIN_ID, status: 'rejected', decided_by_user_id: CAPTAIN_ID }, error: null },
+      'already_registered',
+    ],
+    ['cannot be read → db_error', { data: null, error: { message: 'boom' } }, 'db_error'],
+  ])('a captain with an old request: %s, and nothing is written', async (_name, oldRow, error) => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    getGameByShortIdMock.mockResolvedValue(makeGame({ mode_config: PAIRS }));
+    adminMock = buildSupabaseMock([
+      PROFILE_OK,
+      liveUsers(FRIEND_A),
+      { data: null, error: { code: '23505', message: 'duplicate' } },
+      oldRow,
+    ]);
+    expect(await submit([FRIEND_A])).toEqual({ ok: false, error });
+    expect(adminMock.__rpcCalls).toEqual([]);
+    expect(notifyMock).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
   it('a friend already in the round (child insert 23505) → slot alreadyRegistered, the rest goes on', async () => {
     getGameByShortIdMock.mockResolvedValue(makeGame({ mode_config: { ...PAIRS, team_size: 3 } }));
     adminMock = buildSupabaseMock(

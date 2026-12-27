@@ -21,11 +21,7 @@ import {
 } from '@/components/games/MissingPlayersWithdrawList';
 import { formatRevealName } from '@/lib/names/formatRevealName';
 import { supportsWithdrawal } from '@/lib/scoring';
-import {
-  organizerApprovalRow,
-  type FlightPlayer,
-  type OrganizerApprovalRow,
-} from '@/lib/games/flightScope';
+import { finishApproval } from '@/lib/games/finishApproval';
 import { resultPlace } from '@/lib/games/groupScorecard';
 import { matchesFinishNote } from '@/lib/games/matchesFinishNote';
 import { openRoundOf, withRoundDeliveries } from '@/lib/games/roundBundle';
@@ -49,39 +45,6 @@ type Params = Promise<{ id: string }>;
 // `status=reminded` er kvitteringen purre-action-en redirecter tilbake med
 // (#1889) — samme search-param-mønster som admin-status-siden bruker.
 type SearchParams = Promise<{ error?: string; status?: string }>;
-
-/**
- * What the wait-for-approval state can offer the organiser (#2213). A
- * non-admin organiser can't approve their own card (0168's guard), so the
- * approval override only helps for the other cards. When nobody can approve
- * the organiser's card, the way out is to reopen it on /spillere and finish
- * anyway.
- */
-function unapprovedApprovalState(
-  players: (FlightPlayer & { submitted_by_user_id: string | null })[],
-  gameMode: GameMode,
-  viewer: { userId: string; isAdmin: boolean },
-  unapprovedUserIds: string[],
-): {
-  anyCanApprove: boolean;
-  ownCardRow: OrganizerApprovalRow | undefined;
-  allOwnCardNoPeer: boolean;
-} {
-  const rows = unapprovedUserIds.map((userId) => ({
-    userId,
-    row: organizerApprovalRow(players, gameMode, viewer, userId),
-  }));
-  return {
-    anyCanApprove: rows.some((r) => r.row === 'can_approve'),
-    ownCardRow: rows.find((r) => r.userId === viewer.userId)?.row,
-    // #2661: also when every card waits for its marker in a simulator league:
-    // nobody in the flight approves there, so «a flightmate must approve»
-    // would point the player at someone who cannot.
-    allOwnCardNoPeer:
-      rows.length > 0 &&
-      rows.every((r) => r.row === 'own_card_no_peer' || r.row === 'card_awaits_marker'),
-  };
-}
 
 /**
  * Creator-facing «Avslutt spill»-flate (#427) — the non-admin mirror of the
@@ -170,7 +133,7 @@ export default async function CreatorAvsluttPage({
   const { data: ownRows } = await getAdminClient()
     .from('game_players')
     .select(
-      'user_id, flight_number, submitted_at, submitted_by_user_id, marker_user_id, approved_at, withdrawn_at, users!game_players_user_id_fkey(name, nickname)',
+      'user_id, flight_number, submitted_at, submitted_by_user_id, marker_user_id, approved_at, withdrawn_at, users!game_players_user_id_fkey(name, nickname, is_guest)',
     )
     .eq('game_id', gameId)
     .returns<
@@ -184,7 +147,7 @@ export default async function CreatorAvsluttPage({
         marker_user_id: string | null;
         approved_at: string | null;
         withdrawn_at: string | null;
-        users: { name: string | null; nickname: string | null } | null;
+        users: { name: string | null; nickname: string | null; is_guest: boolean } | null;
       }[]
     >();
 
@@ -203,8 +166,9 @@ export default async function CreatorAvsluttPage({
     stampsFromRow,
     game.require_peer_approval,
   );
-  const { anyCanApprove, ownCardRow, allOwnCardNoPeer } = unapprovedApprovalState(
-    gamePlayers,
+  const { anyCanApprove, ownCardRow, fellowCanApprove, markerCards } = finishApproval(
+    // A guest cannot log in, so a guest never approves the organiser's card.
+    gamePlayers.map((gp) => ({ ...gp, is_guest: gp.users?.is_guest === true })),
     game.game_mode,
     role,
     unapproved.map((gp) => gp.user_id),
@@ -271,14 +235,19 @@ export default async function CreatorAvsluttPage({
               <li key={gp.user_id}>{displayName(gp)}</li>
             ))}
           </ul>
-          {!allOwnCardNoPeer && (
+          {fellowCanApprove && (
             <p className="mt-2 text-text">
               {t('unapprovedNote')}
             </p>
           )}
+          {markerCards > 0 && (
+            <p data-testid="cards-await-marker" className="mt-2 text-text">
+              {t('markersNote', { count: markerCards })}
+            </p>
+          )}
           {anyCanApprove && (
             <p className="mt-2 text-text">
-              {t('approveOverrideNote')}
+              {t(fellowCanApprove || markerCards > 0 ? 'approveOverrideNote' : 'approveOnlyOrganiserNote')}
             </p>
           )}
           {ownCardRow === 'own_card_needs_peer' && (

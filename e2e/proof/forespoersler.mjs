@@ -81,7 +81,7 @@ try {
     await ask(g); check('ber om plass igjen', await waits(g, kari, 'pending'), 'pending');
 
     await reject(g); check('arrangøren avslår', await waits(g, kari, 'rejected'), 'rejected'); check('avslaget varsles én gang, til Kari', await poll(() => told(g, 'registration_rejected')), 'kari');
-    p = await ask(g); await sees(p, 'Kari ber på nytt etter avslaget', 'Du har allerede sendt en forespørsel.'); await shot(p, '2-avslag-staar');
+    p = await ask(g); await sees(p, 'Kari ber på nytt etter avslaget', 'Arrangøren har sagt nei til forespørselen din.'); await shot(p, '2-avslag-staar');
     check('avslaget står', await status(g, kari), 'rejected'); check('Kari har ikke plass', await seats(g, kari), 0);
     const desk = await app(per); const { error } = await desk.db.from(T).update({ status: 'pending' }).eq('id', (await request(g, kari)).id).select('id');
     check('databasen holder avslaget også for arrangøren', error?.message.includes('already_decided') ?? false, true); check('avslaget står fortsatt', await status(g, kari), 'rejected');

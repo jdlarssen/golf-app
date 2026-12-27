@@ -924,6 +924,17 @@ describe('Hole', () => {
       expect(screen.queryByTestId('hole-screen')).toBeNull();
     });
 
+    it('en avledet kamp blir lest mens en annen skjerm ligger øverst: den blir stående til du er tilbake', async () => {
+      mockState.bundle = halfBundle('back9', null, 'host-game');
+      mockFocus.value = false;
+      const nav = { ...stackNavigation([{ name: 'GameHome', params: { gameId: GAME_ID } }, { name: 'Hole', params: { gameId: GAME_ID } }]), setParams: jest.fn(), setOptions: jest.fn() };
+      const { rerender } = await render(holeElement(10, nav));
+      expect(nav.popTo).not.toHaveBeenCalled();
+      mockFocus.value = true;
+      await rerender(holeElement(10, nav));
+      expect(nav.popTo).toHaveBeenCalledWith('GameHome', { gameId: GAME_ID });
+    });
+
     it('et vanlig spill merker ingenting av dette', async () => {
       const nav = await openOn(12);
 
@@ -1107,6 +1118,42 @@ describe('Hole', () => {
     await fireEvent.press(screen.getByTestId('score-rail-next-hole'));
     expect(navigation.setParams).toHaveBeenCalledWith({ holeNumber: 3 });
   }, 10000);
+
+  // Et ark er en flate oppå siden, og hoppet ville tatt det med seg.
+  it.each([
+    ['«Nærmest pinnen»', 'side-contest-closest_to_pin', 'side-contest-closest_to_pin-sheet-close'],
+    ['«Trygt på telefonen»', 'sync-chip', 'sync-sheet-backdrop'],
+  ])('sollys: hoppet venter mens arket %s står åpent, og går når det lukkes', async (_name, opener, closer) => {
+    mockState.bundle = {
+      ...mockSoloBundle,
+      game: { ...mockSoloBundle.game, sideTournamentEnabled: true, sideCtpCount: 1, sideCtpHoles: [2] },
+    };
+    const navigation = await lastScoreInSunlight();
+    await waitFor(() => expect(screen.getByTestId('score-rail-countdown-text')).toBeTruthy());
+    await fireEvent.press(await screen.findByTestId(opener));
+    await wait(2800);
+    expect(navigation.setParams).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId(closer));
+    await waitFor(() => expect(navigation.setParams).toHaveBeenCalledWith({ holeNumber: 3 }), { timeout: 3500 });
+  }, 12000);
+
+  it('sollys: hoppet venter mens en annen skjerm ligger øverst', async () => {
+    await act(async () => setSunlight(true));
+    mockState.scores = [localScore('mate', 4, null, 2)];
+    const navigation = { setParams: jest.fn(), navigate: jest.fn(), setOptions: jest.fn() };
+    const { rerender } = await render(holeElement(2, navigation));
+    await waitFor(() => expect(screen.getByTestId('rail-option-4')).toBeTruthy());
+    mockState.scores = [localScore('mate', 4, null, 2), localScore('me', 4, null, 2)];
+    await fireEvent.press(screen.getByTestId('rail-option-4'));
+    await waitFor(() => expect(screen.getByTestId('score-rail-countdown-text')).toBeTruthy());
+    mockFocus.value = false;
+    await rerender(holeElement(2, navigation));
+    await wait(2800);
+    expect(navigation.setParams).not.toHaveBeenCalled();
+    mockFocus.value = true;
+    await rerender(holeElement(2, navigation));
+    await waitFor(() => expect(navigation.setParams).toHaveBeenCalledWith({ holeNumber: 3 }), { timeout: 3500 });
+  }, 12000);
 
   it('sollys: et trykk på et navn under varselet stopper hoppet, og rettingen lander på hull 2', async () => {
     const navigation = await lastScoreInSunlight();
@@ -1605,9 +1652,9 @@ describe('Hole', () => {
 
     // #3174: slagene er låst, men kortet er mitt eget, så veien videre er åpen.
     it.each([
-      ['bare makkeren har levert', ['makker'], true],
-      ['jeg har levert selv', ['makker', 'me'], false],
-    ])('hull 18, %s: slagene er låst, og «Lever scorekort» følger mitt eget kort', async (_what, delivered, canDeliver) => {
+      ['bare makkeren har levert, og det andre laget er åpent', ['makker'], true],
+      ['jeg har levert selv, og alt er låst', ['makker', 'me'], false],
+    ])('hull 18, %s: slagene til laget er låst, og «Lever scorekort» følger mitt eget kort', async (_what, delivered, canDeliver) => {
       mockState.bundle = {
         ...mockPatsomeBundle,
         players: mockPatsomeBundle.players.map((p) =>
@@ -1618,7 +1665,8 @@ describe('Hole', () => {
       await waitFor(() => {
         expect(screen.getByTestId('hole-locked')).toBeTruthy();
       });
-      expect(screen.queryByTestId('score-rail')).toBeNull();
+      expect(screen.getByTestId('flight-row-makker')).toBeDisabled();
+      expect(screen.queryByTestId('score-rail') !== null).toBe(canDeliver);
       expect(screen.queryByTestId('hole-submit') !== null).toBe(canDeliver);
     });
 
@@ -1658,7 +1706,7 @@ describe('Hole', () => {
       });
       expect(screen.queryByTestId(hidden)).toBeNull();
       expect(screen.getByTestId('hole-locked')).toHaveTextContent(
-        'Laget har levert, så slagene er låst. Du må fortsatt levere ditt eget kort.',
+        'Laget ditt har levert, så slagene til laget er låst. Du kan føre for de andre. Du må fortsatt levere ditt eget kort.',
       );
     });
 
@@ -2068,6 +2116,98 @@ describe('hullsiden på et rundekort', () => {
     expect(screen.getByTestId('hole-matches-line')).toHaveTextContent(/3 matcher på hullet/);
     await fireEvent.press(screen.getByTestId('hole-matches-line'));
     expect(screen.getByTestId('match-sheet-row-singles_matchplay-1-6-mate')).toBeTruthy();
+  });
+});
+
+// #3174: makkeren har levert, jeg har ikke, og det andre laget spiller fortsatt.
+// Bare raden til laget mitt er låst.
+describe('laget mitt har levert, og de andre spiller fortsatt', () => {
+  const AT = '2026-08-30T12:00:00.000Z';
+  const seat = (userId: string, teamNumber: number, over: object = {}) => ({
+    ...PLAYER_BASE, userId, name: `${userId[0].toUpperCase()}${userId.slice(1)} Moe`, teamNumber, flightNumber: 1, courseHandicap: 0, ...over,
+  });
+  type Over = Record<string, object>;
+  const roundCard = (format: 'greensome_matchplay' | 'foursomes_matchplay') => ({
+    ...mockSoloBundle.game,
+    isRoundCard: true,
+    tournamentId: 'cup-1',
+    modeConfig: { kind: 'solo_strokeplay', team_ball: [{ from: 1, to: 9, format }] },
+  });
+  const show = async (hole: number, game: object, over: Over = {}, scores: ReturnType<typeof localScore>[] = []) => {
+    mockState.scores = scores;
+    mockState.bundle = {
+      ...mockSoloBundle,
+      game,
+      players: [['kari', 1], ['me', 1], ['jon', 2], ['nina', 2]].map(([id, team]) =>
+        seat(id as string, team as number, { ...(id === 'kari' ? { submittedAt: AT } : {}), ...over[id as string] }),
+      ),
+      roundMatches: {
+        cupName: 'Vårcupen',
+        teamNames: { 1: 'Furu', 2: 'Gran' },
+        matches: [roundMatch('greensome_matchplay', 1, 9, ['kari', 'me'], ['jon', 'nina'])],
+      },
+    } as never;
+    await renderHole(hole);
+    await waitFor(() => expect(screen.getByTestId('flight-row-kari')).toBeTruthy());
+  };
+  afterEach(() => act(async () => setSunlight(false)));
+
+  const PATSOME = { ...GAME_BASE, gameMode: 'patsome', modeConfig: { kind: 'patsome', team_size: 2, teams_count: 2, patsome_scoring: 'net' }, patsomeTeeStarters: [] };
+  const OWN_TEAM = 'Laget ditt har levert, så slagene til laget er låst. Du kan føre for de andre.';
+
+  it.each([
+    ['greensome på et rundekort', 4, roundCard('greensome_matchplay'), {}, `${OWN_TEAM} Du må fortsatt levere ditt eget kort.`],
+    ['foursomes på et rundekort', 4, roundCard('foursomes_matchplay'), {}, `${OWN_TEAM} Du må fortsatt levere ditt eget kort.`],
+    ['patsome', 13, PATSOME, {}, `${OWN_TEAM} Du må fortsatt levere ditt eget kort.`],
+    ['jeg trakk meg før start', 4, roundCard('greensome_matchplay'), { me: { withdrawnAt: '2026-08-30T08:00:00.000Z' } }, OWN_TEAM],
+  ])('%s: raden er låst, og et trykk fører det andre laget', async (_what, hole, game, over, text) => {
+    await show(hole, game, over);
+    expect(screen.getByTestId('flight-row-kari')).toBeDisabled();
+    expect(screen.getByTestId('flight-row-jon')).toBeEnabled();
+    await fireEvent.press(screen.getByTestId('rail-option-4'));
+    expect(writeScore).toHaveBeenCalledWith(expect.objectContaining({ userId: 'jon', holeNumber: hole, strokes: 4 }));
+    expect(screen.getByTestId('hole-locked')).toHaveTextContent(text);
+    // Et tomt hull laget har levert, blir ikke ført, så det teller ikke med.
+    expect(screen.getByTestId('flight-count')).toHaveTextContent('0 av 1 tastet');
+    expect(screen.getByTestId('hole-next')).toBeTruthy();
+    expect(screen.queryByTestId('tee-starter-picker')).toBeNull();
+  });
+
+  it.each([
+    ['begge lagene har levert', { nina: { submittedAt: AT } }, 'Lagene har levert, så slagene er låst. Du må fortsatt levere ditt eget kort.'],
+    ['jeg har levert selv', { me: { submittedAt: AT } }, /^Lagkortet er levert\. Føringen er låst\./],
+  ])('%s: hele hullet er låst', async (_what, over, text) => {
+    await show(4, roundCard('greensome_matchplay'), over as Over);
+    expect(screen.getByTestId('flight-row-jon')).toBeDisabled();
+    expect(screen.queryByTestId('rail-dock')).toBeNull();
+    expect(screen.getByTestId('hole-locked')).toHaveTextContent(text);
+  });
+
+  it.each([
+    ['hver sin ball på et rundekort', 12, roundCard('greensome_matchplay')],
+    ['best ball', 4, { ...GAME_BASE, gameMode: 'best_ball', modeConfig: { kind: 'best_ball', team_size: 2, teams_count: 2 } }],
+  ])('%s: min egen rad er åpen', async (_what, hole, game) => {
+    await show(hole, game);
+    expect(screen.getByTestId('flight-row-kari')).toBeDisabled();
+    expect(screen.queryByTestId('hole-locked')).toBeNull();
+    await fireEvent.press(screen.getByTestId('rail-option-4'));
+    expect(writeScore).toHaveBeenCalledWith(expect.objectContaining({ userId: 'me', strokes: 4 }));
+  });
+
+  // Laget leverte uten score på hullet, så raden får aldri noen.
+  it('sollys: det andre laget er ferdig, og siden går videre', async () => {
+    await act(async () => setSunlight(true));
+    await show(4, roundCard('greensome_matchplay'));
+    expect(screen.queryByTestId('score-rail-countdown-text')).toBeNull();
+    mockState.scores = [localScore('jon', 5, null, 4)];
+    await fireEvent.press(screen.getByTestId('rail-option-5'));
+    await waitFor(() => expect(screen.getByTestId('score-rail-countdown-text')).toHaveTextContent('Går til hull 5 …'));
+  });
+
+  it('scramble: én leverer for laget, og hele hullet er låst som før', async () => {
+    await show(4, { ...GAME_BASE, gameMode: 'texas_scramble', modeConfig: { kind: 'texas_scramble', team_size: 2 } });
+    expect(screen.getByTestId('flight-row-jon')).toBeDisabled();
+    expect(screen.queryByTestId('rail-dock')).toBeNull();
   });
 });
 

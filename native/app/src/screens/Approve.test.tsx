@@ -11,11 +11,13 @@
 // det på skjermen, fanger at skjermen igjen leser rå rader.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { Platform } from 'react-native';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { bottomPadding, setBottomInset } from '../test/safeAreaMock';
 import type { BundleGame, BundlePlayer, GameBundle } from '../data/gameBundle';
 import type { ScreenProps } from '../navigation';
 import { stackNavigation } from '../test/stackNavigation';
+import { fireOnline } from '../test/syncTriggersMock';
+import { OFFLINE_NOTE } from '../lib/rosterCopy';
 import { Approve } from './Approve';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
@@ -32,6 +34,10 @@ jest.mock('../data/realtime', () => ({
   subscribeGameScores: jest.fn(() => () => undefined),
 }));
 jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
+jest.mock('../data/playerActions', () => ({
+  approveScorecard: jest.fn(async () => ({ ok: true, alreadyDone: false })),
+  rejectScorecard: jest.fn(async () => ({ ok: true, alreadyDone: false })),
+}));
 jest.mock('../data/db', () => ({
   getDb: jest.fn(async () => ({})),
   listScoresForGame: jest.fn(async () => mockState.scores),
@@ -267,6 +273,162 @@ describe('Approve', () => {
     });
     expect(screen.getByText(/Mona Makker/)).toBeTruthy();
     expect(screen.getByText(/78/)).toBeTruthy();
+  });
+
+  describe('kortet er godkjent av en annen mens skjermen sto åpen', () => {
+    const { rejectScorecard } = require('../data/playerActions') as { rejectScorecard: jest.Mock };
+    const LINE = 'Kortet til Nora Ny er alt godkjent. Skal det endres, må arrangøren åpne det for redigering.';
+    const approvedMeanwhile = (extra: BundlePlayer[] = []) => {
+      const bundle = mockState.bundle as GameBundle;
+      mockState.bundle = {
+        ...bundle,
+        players: [
+          ...bundle.players.map((p) =>
+            p.userId === 'ny-kaptein' ? { ...p, approvedAt: '2026-09-17T12:30:00.000Z', approvedByUserId: 'rival-b' } : p,
+          ),
+          ...extra,
+        ],
+      };
+    };
+    const sendBack = async () => {
+      await fireEvent.press(await screen.findByTestId('reject-ny-kaptein'));
+      rejectScorecard.mockResolvedValueOnce({ ok: false, reason: 'no-rows' });
+      await fireEvent.press(screen.getByTestId('reject-submit'));
+    };
+
+    it('ingen flere kort venter: lista er lest på nytt, og linja sier at kortet er godkjent', async () => {
+      rigPending();
+      await renderApprove();
+      await screen.findByTestId('reject-ny-kaptein');
+      approvedMeanwhile();
+      await sendBack();
+      expect(await screen.findByText(LINE)).toBeTruthy();
+      expect(screen.queryByTestId('reject-ny-kaptein')).toBeNull();
+    });
+
+    it('et annet kort venter: det står åpent, og linja sier hvilket kort som er godkjent', async () => {
+      rigPending();
+      await renderApprove();
+      await screen.findByTestId('reject-ny-kaptein');
+      approvedMeanwhile([
+        player({ userId: 'tredje', name: 'Tor Tredje', teamNumber: 3, submittedAt: '2026-09-17T12:10:00.000Z', submittedByUserId: 'tredje' }),
+      ]);
+      await sendBack();
+      expect(await screen.findByText(LINE)).toBeTruthy();
+      expect(screen.getByTestId('reject-tredje')).toBeTruthy();
+    });
+  });
+
+  describe('serveren sa nei, og kortet er ute av lista uten å være godkjent', () => {
+    const actions = require('../data/playerActions') as { approveScorecard: jest.Mock; rejectScorecard: jest.Mock };
+    const other = player({ userId: 'tredje', name: 'Tor Tredje', teamNumber: 3, submittedAt: '2026-09-17T12:10:00.000Z', submittedByUserId: 'tredje' });
+    const change = (game: Partial<BundleGame>, card: Partial<BundlePlayer>, extra: BundlePlayer[]) => {
+      const bundle = mockState.bundle as GameBundle;
+      mockState.bundle = {
+        ...bundle,
+        game: { ...bundle.game, ...game },
+        players: [...bundle.players.map((p) => (p.userId === 'ny-kaptein' ? { ...p, ...card } : p)), ...extra],
+      };
+    };
+    const answer = async (action: 'approve' | 'reject', reason: string) => {
+      const call = action === 'approve' ? actions.approveScorecard : actions.rejectScorecard;
+      call.mockResolvedValueOnce({ ok: false, reason });
+      await fireEvent.press(screen.getByTestId(`${action}-ny-kaptein`));
+      if (action === 'reject') await fireEvent.press(screen.getByTestId('reject-submit'));
+    };
+    const OPENED = 'Kortet til Nora Ny venter ikke på godkjenning lenger. Ingenting ble endret.';
+    const ENDED = 'Spillet er ikke aktivt lenger. Kortet til Nora Ny ble ikke endret.';
+
+    it.each([
+      ['approve', []],
+      ['reject', []],
+      ['approve', [other]],
+      ['reject', [other]],
+    ] as const)('%s: kortet er åpnet igjen av en annen (%#)', async (action, extra) => {
+      rigPending();
+      await renderApprove();
+      await screen.findByTestId('approve-ny-kaptein');
+      change({}, { submittedAt: null, submittedByUserId: null }, [...extra]);
+      await answer(action, 'no-rows');
+      expect(await screen.findByText(OPENED)).toBeTruthy();
+      expect(screen.queryByTestId('approve-ny-kaptein')).toBeNull();
+      expect(screen.queryByTestId('approve-tredje') !== null).toBe(extra.length > 0);
+    });
+
+    // Kortet venter fortsatt, bare ikke på meg: noen flyttet meg til en annen flight, eller jeg er trukket.
+    it.each([
+      ['approve', 'flyttet til en annen flight', {}],
+      ['reject', 'flyttet til en annen flight', {}],
+      ['approve', 'trukket', { withdrawnAt: '2026-09-17T12:20:00.000Z' }],
+    ] as const)('%s: jeg er %s, og kortet venter på noen andre', async (action, _why, me) => {
+      rigPending();
+      const eight = (mine: number, mineToo: Partial<BundlePlayer> = {}) => [
+        player({ userId: 'ny-kaptein', name: 'Nora Ny', flightNumber: 1, submittedAt: '2026-09-17T12:00:00.000Z', submittedByUserId: 'ny-kaptein' }),
+        player({ userId: 'rival-a', flightNumber: mine, ...mineToo }),
+        ...['c', 'd', 'e'].map((id) => player({ userId: id, flightNumber: 1 })),
+        ...['f', 'g', 'h'].map((id) => player({ userId: id, flightNumber: 2 })),
+      ];
+      const bundle = mockState.bundle as GameBundle;
+      const solo = { ...bundle.game, gameMode: 'stableford', modeConfig: { kind: 'stableford', team_size: 1 } } as BundleGame;
+      mockState.bundle = { ...bundle, game: solo, players: eight(1) };
+      await renderApprove();
+      await screen.findByTestId('approve-ny-kaptein');
+      mockState.bundle = { ...bundle, game: solo, players: eight('withdrawnAt' in me ? 1 : 2, me) };
+      await answer(action, 'no-rows');
+      expect(await screen.findByTestId('approve-refused')).toHaveTextContent(
+        'Du kan ikke godkjenne kortet til Nora Ny lenger. Ingenting ble endret.',
+      );
+      expect(screen.queryByText(/venter ikke på godkjenning lenger/)).toBeNull();
+      expect(screen.queryByText(/kortene er godkjent/)).toBeNull();
+    });
+
+    it('serveren sa nei, men kortet venter fortsatt på meg: bare linja ved kortet står', async () => {
+      rigPending();
+      await renderApprove();
+      await screen.findByTestId('approve-ny-kaptein');
+      await answer('approve', 'no-rows');
+      expect(await screen.findByTestId('approve-error')).toBeTruthy();
+      expect(screen.queryByTestId('approve-refused')).toBeNull();
+    });
+
+    it('runden er avsluttet i mellomtiden', async () => {
+      rigPending();
+      await renderApprove();
+      await screen.findByTestId('approve-ny-kaptein');
+      change({ status: 'finished' }, {}, []);
+      await answer('approve', 'not-active');
+      expect(await screen.findByText(ENDED)).toBeTruthy();
+    });
+
+    it('runden er avsluttet, og kortet ble godkjent først: ingen kan åpne det nå', async () => {
+      rigPending();
+      await renderApprove();
+      await screen.findByTestId('approve-ny-kaptein');
+      change({ status: 'finished' }, { approvedAt: '2026-09-17T12:30:00.000Z', approvedByUserId: 'rival-b' }, []);
+      await answer('reject', 'not-active');
+      expect(await screen.findByText(ENDED)).toBeTruthy();
+      expect(screen.queryByText(/må arrangøren åpne det/)).toBeNull();
+    });
+
+    it.each([
+      ['approve', 'offline', { approvedAt: '2026-09-17T12:30:00.000Z', approvedByUserId: 'me' }],
+      ['reject', 'offline', { submittedAt: null, submittedByUserId: null }],
+      ['approve', 'db', { approvedAt: '2026-09-17T12:30:00.000Z', approvedByUserId: 'me' }],
+    ] as const)('%s, svaret gikk tapt (%s), og kortet er ute av lista: ingen linje om det', async (action, reason, card) => {
+      rigPending();
+      await renderApprove();
+      await screen.findByTestId('approve-ny-kaptein');
+      await answer(action, reason);
+      await waitFor(() => expect(screen.getByTestId('approve-ny-kaptein')).toBeEnabled());
+      // Så lenge kortet står åpent, står linja ved det, og bare der.
+      expect(screen.getByTestId('approve-error')).toBeTruthy();
+      expect(screen.queryByTestId('approve-refused')).toBeNull();
+      change({}, card, []);
+      await act(async () => fireOnline());
+      await waitFor(() => expect(screen.queryByTestId('approve-ny-kaptein')).toBeNull());
+      expect(screen.queryByTestId('approve-refused')).toBeNull();
+      expect(screen.queryByText(OFFLINE_NOTE)).toBeNull();
+    });
   });
 
   it('viser hullene en trukket kaptein førte på den nye kapteinens kort', async () => {

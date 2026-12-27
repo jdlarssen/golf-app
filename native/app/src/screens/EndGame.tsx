@@ -84,7 +84,7 @@ import { backTo } from '../lib/backTo';
 import { CUP_TEXT } from '../lib/cupCopy';
 import { matchesFinishLines, undecidedText } from '../lib/cupManageCopy';
 import { finishDoorOf } from '../lib/finishDoor';
-import { isGroupCard } from '../lib/groupCard';
+import { isGroupCard, resultPlaceOf } from '../lib/groupCard';
 import { displayName, formatClock, formatNameList } from '../lib/display';
 import { HOLES_LEFT_NOTE, leagueFinishLines, withHoles } from '../lib/finishGapsCopy';
 import {
@@ -95,6 +95,7 @@ import {
   describeEndRoundFailure,
   describeReminderFailure,
   describeReminderPreviewFailure,
+  ALL_READY_TEXT,
   END_GAME_TEXT,
   endGameKicker,
   ofTotal,
@@ -334,11 +335,10 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
               });
         if (result.ok) {
           // A screen opened on top (a push notification) stays in front; the
-          // board opens when this screen is in front again.
-          leaveWhenFocused(() => {
-            leavingRef.current = true;
-            navigation.replace('Leaderboard', { gameId });
-          });
+          // board opens when this screen is in front again. The lock is off from
+          // here, so «Til Hjem» on that screen can take this one away with it.
+          leavingRef.current = true;
+          leaveWhenFocused(() => navigation.replace('Leaderboard', { gameId }));
           return;
         }
         const text = describeEndRoundFailure(
@@ -615,6 +615,14 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   const leagueLines = leagueFinishLines(bundle.players, game, holes?.shortCards);
   const ownMissing = plan.missing.some((entry) => entry.player.userId === userId);
   const ownUnapproved = plan.unapproved.some((player) => player.userId === userId);
+  // K7-18: same rule as the failure line. `per_card`: every card in the list says
+  // its own way out, so no line stands under them.
+  const unapprovedHelp = approvalHelpFor(
+    toRoster(bundle.players),
+    game.gameMode as GameMode,
+    userId,
+    plan.unapproved.map((player) => player.userId),
+  );
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.bg }]}>
@@ -702,7 +710,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
               {allDeliveredLine(counts.total)}
             </Text>
             <Text style={[styles.strongBody, { color: colors.onStrong }]}>
-              {END_GAME_TEXT.allReady}
+              {ALL_READY_TEXT[resultPlaceOf(game)]}
             </Text>
             {game.leagueRoundId !== null ? <CardHoles gameId={gameId} onHoles={setHoles} /> : null}
             {leagueLines ? (
@@ -820,6 +828,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
               })}
             </View>
             {(ownUnapproved && plan.unapproved.length === 1) ||
+            unapprovedHelp === 'per_card' ||
             noFlightmateApproves(
               toRoster(bundle.players),
               game.gameMode as GameMode,
@@ -828,13 +837,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
             ) ? null : (
               <View style={styles.noteBox}>
                 <Text style={[styles.note13, { color: colors.muted }]} testID="end-game-unapproved-note">
-                  {/* K7-18: same rule as the failure line (`approvalHelpFor`). */}
-                  {approvalHelpFor(
-                    toRoster(bundle.players),
-                    game.gameMode as GameMode,
-                    userId,
-                    plan.unapproved.map((player) => player.userId),
-                  ) === 'on_behalf'
+                  {unapprovedHelp === 'on_behalf'
                     ? END_GAME_TEXT.unapprovedNoteOnBehalf
                     : END_GAME_TEXT.unapprovedNote}
                 </Text>

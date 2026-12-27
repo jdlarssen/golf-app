@@ -80,7 +80,9 @@ import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../componen
 import type { ScreenProps } from '../navigation';
 import type { FriendPageRelation } from './FriendPage';
 import { FONTS, fraunces, interLine, TAP, useTheme } from '../theme';
+import { useLatestLoad } from '../lib/useLatestLoad';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
+import { useOnResume } from '../lib/useOnResume';
 
 type LoadState =
   | { state: 'loading' }
@@ -109,28 +111,33 @@ export function Friends({ navigation, route }: ScreenProps<'Friends'>) {
 
   // Første henting bor i effekten, med avbrudd hvis skjermen lukkes først.
   // Etter en handling og ved «Prøv igjen» hentes lista med `reload`.
+  const latest = useLatestLoad();
   useEffect(() => {
     let cancelled = false;
+    const token = latest.begin();
     void fetchFriends().then((result) => {
-      if (!cancelled) setLoad(toLoadState(result));
+      if (!cancelled && latest.isCurrent(token)) setLoad(toLoadState(result));
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [latest]);
 
   // Feiler hentingen etter en handling, står lista og svarlinja som de var:
   // handlingen gikk gjennom, bare oppfriskingen uteble. Feilvisningen er for
   // når det ikke finnes noen liste å vise.
   const reload = useCallback(async () => {
+    const token = latest.begin();
     const next = toLoadState(await fetchFriends());
+    if (!latest.isCurrent(token)) return;
     setLoad((prev) => (next.state === 'failed' && prev.state === 'ready' ? prev : next));
-  }, []);
+  }, [latest]);
 
   // #2381: tilbake fra vennesiden henter lista på nytt (godta og fjern skjer
   // der). Første visning hentes alt i effekten over.
   const focusedBefore = useRef(false);
   const acting = useRef(false);
+  useOnResume(reload);
   useFocusEffect(
     useCallback(() => {
       if (!focusedBefore.current) {

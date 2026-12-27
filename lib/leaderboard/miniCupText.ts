@@ -480,6 +480,16 @@ function finishedSemifinalWhy(line: MiniCupMatchLine, opts: MiniCupTextOptions):
   return lead === null ? t('notDecided') : `${nameOf(lead.userId)} ${t('up', { n: lead.n })} · ${t('notDecided')}`;
 }
 
+/**
+ * For the organiser, before the round is finished: which of the two finals has
+ * no winner. `null` when both have one, and for a setup nobody knows.
+ */
+export function miniCupOpenFinalsLine({ matches }: MiniCupResult, t: MiniCupT): string | null {
+  const open = matches.filter((m) => !isSemifinal(m.id) && m.status !== 'decided');
+  if (open.length === 0) return null;
+  return t('openFinals', { match: open.length === 1 ? kindOf(open[0]!.id) : 'both' });
+}
+
 /** The highest hole every match on it is done with: played, or over before it. */
 function boardThrough({ matches }: MiniCupResult): number | null {
   const last = Math.max(0, ...matches.map((m) => m.to));

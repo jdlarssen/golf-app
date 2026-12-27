@@ -438,3 +438,50 @@ describe('arrangøren', () => {
     expect(screen.getByTestId('cup-lineup-slots-0-1')).toHaveTextContent('1. Ukjent spiller');
   });
 });
+
+it('har en annen endret planlagt antall, vises det nye, og ingenting lagres før neste trykk', async () => {
+  answer(organizer({ plannedMatchCount: 10, sessions: [] }));
+  await renderScreen();
+  await fireEvent.changeText(screen.getByTestId('cup-lineup-planned-input'), '11');
+  answer(organizer({ plannedMatchCount: 12, sessions: [] }));
+  (setCupPlannedMatchCount as jest.Mock).mockClear();
+  await fireEvent.press(screen.getByTestId('cup-lineup-planned-save'));
+  expect(setCupPlannedMatchCount).not.toHaveBeenCalled();
+  expect(screen.getByTestId('cup-lineup-planned-input').props.value).toBe('12');
+  expect(screen.getByTestId('cup-lineup-planned-error')).toHaveTextContent(
+    'En annen har endret antallet, og tallet ditt er ikke lagret. Skriv det på nytt hvis du vil bruke det.',
+  );
+
+  // Et svar som aldri kom fram, er ikke en annens endring.
+  await fireEvent.changeText(screen.getByTestId('cup-lineup-planned-input'), '14');
+  answer(organizer({ plannedMatchCount: 14, sessions: [] }));
+  await fireEvent.press(screen.getByTestId('cup-lineup-planned-save'));
+  expect(setCupPlannedMatchCount).toHaveBeenCalledWith('cup-1', '14');
+});
+
+it('kan ikke antallet leses rett før lagring, lagres ingenting', async () => {
+  answer(organizer({ plannedMatchCount: 10, sessions: [] }));
+  await renderScreen();
+  await fireEvent.changeText(screen.getByTestId('cup-lineup-planned-input'), '11');
+  (fetchCupLineup as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'offline' });
+  (setCupPlannedMatchCount as jest.Mock).mockClear();
+  await fireEvent.press(screen.getByTestId('cup-lineup-planned-save'));
+  expect(setCupPlannedMatchCount).not.toHaveBeenCalled();
+  expect(screen.getByTestId('cup-lineup-planned-error')).toBeTruthy();
+});
+
+it('feiler hentingen etter at en annen endret antallet, står det nye i feltet, og neste trykk lagrer ditt', async () => {
+  answer(organizer({ plannedMatchCount: 10, sessions: [] }));
+  await renderScreen();
+  const theirs = { ok: true, view: organizer({ plannedMatchCount: 14, sessions: [] }) };
+  (setCupPlannedMatchCount as jest.Mock).mockClear();
+  await fireEvent.changeText(screen.getByTestId('cup-lineup-planned-input'), '16');
+  (fetchCupLineup as jest.Mock).mockResolvedValueOnce(theirs).mockResolvedValueOnce({ ok: false, reason: 'offline' });
+  await fireEvent.press(screen.getByTestId('cup-lineup-planned-save'));
+  expect(screen.getByTestId('cup-lineup-planned-input').props.value).toBe('14');
+  expect(screen.getByTestId('cup-lineup-planned-error')).toBeTruthy();
+  await fireEvent.changeText(screen.getByTestId('cup-lineup-planned-input'), '16');
+  (fetchCupLineup as jest.Mock).mockResolvedValue(theirs);
+  await fireEvent.press(screen.getByTestId('cup-lineup-planned-save'));
+  expect(setCupPlannedMatchCount).toHaveBeenCalledWith('cup-1', '16');
+});

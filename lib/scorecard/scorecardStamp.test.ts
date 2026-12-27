@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { GameMode } from '@/lib/scoring/modes/types';
-import { formatStampDate, resolveScorecardStamp, type StampPlayer } from './scorecardStamp';
+import { approvalPending, formatStampDate, resolveScorecardStamp, type StampPlayer } from './scorecardStamp';
 
 const SIGNED_AT = '2026-09-27T12:32:00Z';
 const WITHDRAWN_AT = '2026-09-27T11:00:00Z';
@@ -191,6 +191,18 @@ describe('resolveScorecardStamp — approval line', () => {
     const result = stamp(roster(), { gameStatus: 'finished', requirePeerApproval: true });
     expect(result?.approval).toEqual({ kind: 'none' });
     expect(result?.locked).toBe(true);
+  });
+});
+
+describe('resolveScorecardStamp — nobody in the flight can approve', () => {
+  it.each([
+    ['the others in the flight are guests', {}, { is_guest: true }],
+    ['the only other one delivered the card', { submitted_by_user_id: 'anders' }, {}],
+  ])('waits, but for nobody in the flight: %s', (_label, card, mate) => {
+    const players = [player('kari', 1, { submitted_at: SIGNED_AT, ...card }), player('anders', 1, mate)];
+    const result = stamp(players);
+    expect(result?.approval).toEqual({ kind: 'pending_no_peer' });
+    expect(approvalPending(result!.approval)).toBe(true);
   });
 });
 

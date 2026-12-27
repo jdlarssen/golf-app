@@ -50,6 +50,23 @@ export function approvedLine(clock: string | null): string {
   return clock ? `Godkjent ${clock}` : 'Godkjent';
 }
 
+/** Svaret ble nei fordi en annen alt har godkjent kortet. Samme ord som nettets `game.approve.errors.already_approved`. */
+export function alreadyApprovedLine(name: string): string {
+  return `Kortet til ${name} er alt godkjent. Skal det endres, må arrangøren åpne det for redigering.`;
+}
+
+/** Svaret ble nei, og kortet er ikke i lista lenger: åpnet igjen av en annen, eller runden er avsluttet. */
+export function noLongerWaitingLine(name: string, roundOver: boolean): string {
+  return roundOver
+    ? `Spillet er ikke aktivt lenger. Kortet til ${name} ble ikke endret.`
+    : `Kortet til ${name} venter ikke på godkjenning lenger. Ingenting ble endret.`;
+}
+
+/** Svaret ble nei, og kortet venter fortsatt, men på noen andre: jeg er flyttet til en annen flight eller trukket. */
+export function notMineToApproveLine(name: string): string {
+  return `Du kan ikke godkjenne kortet til ${name} lenger. Ingenting ble endret.`;
+}
+
 /**
  * Hvem som får beskjed om godkjenningen: «Marte får beskjed om at kortet er
  * godkjent.», eller flertall for flere. Navnene er `notifiedNames` fra

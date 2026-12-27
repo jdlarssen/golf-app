@@ -5,6 +5,7 @@ import { readFriendIds } from '@/lib/friends/getFriendIds';
 import { notify } from '@/lib/notifications/notify';
 import { readBragRound } from '@/lib/games/notifyAchievementUnlocks';
 import { achievementRecipients, friendWorthyMoments } from '@/lib/games/friendAchievements';
+import { withoutToldShots } from '@/lib/games/toldShots';
 
 type AdminClient = ReturnType<typeof getAdminClient>;
 
@@ -18,8 +19,9 @@ const LOG = '[notifyFriendsOfAchievements]';
  * league player's notice carries `league_id` and links the league; a friend
  * outside it links Venner. One `friend_achievement` notice per player per
  * recipient, with every moment of the round in it. Inbox and push only, no mail.
+ * A round finished again tells only the shots it has not told (`withoutToldShots`).
  *
- * Runs once per game, inside the finish pipeline's claim, right after the
+ * Runs once per finish, inside the finish pipeline's claim, right after the
  * player's own `notifyAchievementUnlocks` and on the same read
  * (`readBragRound`). It never throws: a failed read sends nothing, a failed
  * read of one player's friends costs only that player's notices, and one
@@ -31,12 +33,14 @@ export async function notifyFriendsOfAchievements(gameId: string): Promise<numbe
     const round = await readBragRound(gameId, 'notifyFriendsOfAchievements');
     if (!round) return 0;
 
-    const scorers = round.players
+    const all = round.players
       .map((p) => ({ userId: p.userId, moments: friendWorthyMoments(p.holes, round.game.game_mode) }))
       .filter((p) => p.moments.length > 0);
-    if (scorers.length === 0) return 0;
+    if (all.length === 0) return 0;
 
     const admin = getAdminClient();
+    const scorers = await withoutToldShots(admin, 'friend_achievement', gameId, all);
+    if (scorers.length === 0) return 0;
     const [courseRes, usersRes, league] = await Promise.all([
       admin
         .from('courses')

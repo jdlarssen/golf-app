@@ -23,6 +23,30 @@ const COMMON: CommonSetup = {
   sideCtpHoles: [],
 };
 
+// #3199: finalene bygger på semifinalene, så stillingen kan ikke skjules.
+it.each([
+  ['mini_cup', false],
+  ['stableford', true],
+] as const)('«Når ser spillerne stillingen?» for %s: %s', async (mode, shown) => {
+  await render(
+    <SetupStep
+      sections={['duringRound']}
+      mode={mode}
+      common={COMMON}
+      onCommon={() => {}}
+      setup={{}}
+      onSetup={() => {}}
+      text={{ allowance: '', krPerUnit: '' }}
+      onText={() => {}}
+      fee={{ entryFee: '', paymentLink: '', prizes: emptyPrizeDraft(), prizesOpen: false }}
+      onFee={() => {}}
+    />,
+  );
+  expect(screen.getByTestId('create-peer-approval')).toBeTruthy();
+  expect(screen.queryByTestId('create-visibility-live') !== null).toBe(shown);
+  expect(screen.queryByTestId('create-visibility-reveal') !== null).toBe(shown);
+});
+
 async function renderStep(mode: AppGameMode, setup: ModeSetup = {}) {
   await render(
     <SetupStep

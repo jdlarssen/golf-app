@@ -47,11 +47,15 @@ type CoreClient = SupabaseClient<Database>;
  * `alreadyDone` = kortet sto alt slik handlingen ville satt det (dobbelttrykk,
  * to telefoner). Det er suksess, men uten nytt varsel. `not_pending` = 0 rader
  * og kortet står IKKE slik: tilgang nektet under RLS, eller kortet er ikke
- * levert (godkjenn) / finnes ikke (avvis).
+ * levert (godkjenn) / finnes ikke eller er alt godkjent (avvis).
+ *
+ * `alreadyApproved` follows a refused reject when the card is approved, so the
+ * page can say why instead of asking the player to try again. `not_active`: the
+ * round ended between the caller's check and the write (a shared team card).
  */
 export type ReviewScorecardResult =
   | { ok: true; alreadyDone: boolean }
-  | { ok: false; reason: 'not_pending' | 'db' };
+  | { ok: false; reason: 'not_pending' | 'not_active' | 'db'; alreadyApproved?: true };
 
 /**
  * Utfallet av «åpne igjen». 0 rader er idempotent suksess her (kortet var
@@ -220,8 +224,11 @@ export async function approveScorecardCore(opts: {
  * Idempotent siden #1395 — en ny avvisning av samme kort er en no-op som
  * fortsatt er suksess, men sender ikke et nytt varsel.
  *
- * #2213: i ett-balls-lagformatene åpner avvisningen hele det aktive laget via
- * service-role (`rejectSharedCard`), siden hvert kort der leser kapteinens
+ * Only a card that waits for approval is sent back. An approved card answers
+ * `not_pending`; opening it is the organiser's action (`reopenScorecardCore`).
+ *
+ * #2213: i ett-balls-lagformatene åpner avvisningen hele det aktive laget i
+ * basen (`rejectSharedCard`), siden hvert kort der leser kapteinens
  * rader. Alle andre moduser beholder én-rads-skrivingen med kallerens klient.
  */
 export async function rejectScorecardCore(opts: {
@@ -253,7 +260,7 @@ export async function rejectScorecardCore(opts: {
   // team card notifies the whole team anyway.
   const deliverer = sharedCard ? null : await cardDeliverer(client, gameId, playerUserId);
   const { data: updated, error } = sharedCard
-    ? await rejectSharedCard(gameId, gameMode, playerUserId, rejectPatch)
+    ? await rejectSharedCard(gameId, gameMode, playerUserId, reason)
     : await client
         .from('game_players')
         .update(rejectPatch)
@@ -263,9 +270,17 @@ export async function rejectScorecardCore(opts: {
         // dobbelttrykk (eller en re-post av skjemaet) fortsatt 1 rad og fyrte et
         // nytt scorecard_rejected-varsel + push til spilleren.
         .not('submitted_at', 'is', null)
+        .is('approved_at', null)
         .select('user_id');
 
-  if (error) {
+  // The function refuses with a reason; anything else is a fault. A refused
+  // card falls through to the read below, which says how it stands.
+  const refusal = sharedCard && error ? sharedCardRefusal(error) : null;
+  if (refusal === 'game_not_active') {
+    expireReviewedGame(gameId);
+    return { ok: false, reason: 'not_active' };
+  }
+  if (error && !refusal) {
     console.error('[rejectScorecard] update failed', { gameId, playerUserId, error });
     return { ok: false, reason: 'db' };
   }
@@ -281,19 +296,25 @@ export async function rejectScorecardCore(opts: {
   //   • raden synlig med submitted_at = null → kortet er allerede avvist (eller
   //     aldri levert) → idempotent suksess, og INGEN nytt varsel.
   //   • raden usynlig/borte → tilgang nektet → `not_pending`.
+  //   • kortet er godkjent → `not_pending` med `alreadyApproved`.
   if (!updated || updated.length === 0) {
     const { data: existing } = await client
       .from('game_players')
-      .select('submitted_at')
+      .select('submitted_at, approved_at')
       .eq('game_id', gameId)
       .eq('user_id', playerUserId)
-      .maybeSingle<{ submitted_at: string | null }>();
+      .maybeSingle<{ submitted_at: string | null; approved_at: string | null }>();
 
     if (existing && existing.submitted_at === null) {
       // Allerede avvist — idempotent. Tøm cachen så et stakkars «venter på
       // godkjenning»-UI ikke blir hengende, men ikke varsle på nytt.
       expireReviewedGame(gameId);
       return { ok: true, alreadyDone: true };
+    }
+    if (existing?.approved_at) {
+      // The page that offered the button is old; let the next read be new.
+      expireReviewedGame(gameId);
+      return { ok: false, reason: 'not_pending', alreadyApproved: true };
     }
     return { ok: false, reason: 'not_pending' };
   }
@@ -404,31 +425,32 @@ async function cardDeliverer(
  * Clearing only the rejected card left the captain's row submitted, so the hole
  * page kept the team card locked (`teamDeliveredAt`) and RLS refused the
  * correction. The whole active team (`sharedCardUserIds`) reopens instead, in
- * ONE UPDATE, so the cascade is atomic (trap 5).
+ * one transaction, so the cascade is atomic (trap 5).
  *
  * The rejecter often plays on the team (in scramble with more than four players
  * flight = team), and their own card reopens too. That is deliberate: otherwise
  * one row on the team stays submitted and the lock stays. If their card was
  * approved, that approval is cleared as well, which a player cannot do on their
- * own row with the RLS client (the 0168 guard). Hence the service role. It
+ * own row with the RLS client (the 0168 guard). Hence the service role, which
+ * the triggers let through, so `reject_shared_card` (0287) holds the rule: the
+ * round is active and the card waits, read in the same transaction as the write. It
  * mirrors the delivery cascade (#1453) and sits behind the caller's gate:
  * `loadAndAuthorize` on the web or `scorecardReviewAccess` in the app route
  * (admin, or `canApproveScorecardFor` on the rejected card) has already let the
  * caller through.
  *
- * Returns the same shape as the one-row UPDATE, so the 0-row guard
- * (#704/#1395) and the notifications read both paths alike.
+ * An approved card is not sent back. Only the card that was tapped decides: a
+ * teammate's approved card opens with the rest, since the whole team must.
+ *
+ * Returns the cards it opened, in the shape of the one-row UPDATE, so the
+ * notifications read both paths alike. A refusal is an error with the reason
+ * (`sharedCardRefusal`), never an empty answer.
  */
 async function rejectSharedCard(
   gameId: string,
   mode: CardMode,
   playerUserId: string,
-  patch: {
-    submitted_at: null;
-    approved_at: null;
-    approved_by_user_id: null;
-    rejection_reason: string;
-  },
+  reason: string,
 ) {
   const admin = getAdminClient();
   const { data: roster, error: rosterError } = await admin
@@ -439,13 +461,23 @@ async function rejectSharedCard(
   // A failed roster read is an error (`db`), not a cue to reopen just one
   // card — that would silently shrink the cascade back into the bug.
   if (rosterError) return { data: null, error: rosterError };
-  return admin
-    .from('game_players')
-    .update(patch)
-    .eq('game_id', gameId)
-    .in('user_id', sharedCardUserIds(mode, roster ?? [], playerUserId))
-    .not('submitted_at', 'is', null)
-    .select('user_id');
+  return admin.rpc('reject_shared_card', {
+    p_game_id: gameId,
+    p_player_id: playerUserId,
+    p_user_ids: sharedCardUserIds(mode, roster ?? [], playerUserId),
+    p_reason: reason,
+  });
+}
+
+/** Why `reject_shared_card` (0287) opened nothing: P0001 with one of these as the message. */
+const SHARED_CARD_REFUSALS = ['game_not_active', 'card_not_found', 'card_open', 'card_approved'] as const;
+
+function sharedCardRefusal(error: {
+  code?: string;
+  message: string;
+}): (typeof SHARED_CARD_REFUSALS)[number] | null {
+  if (error.code !== 'P0001') return null;
+  return SHARED_CARD_REFUSALS.find((reason) => reason === error.message) ?? null;
 }
 
 /**

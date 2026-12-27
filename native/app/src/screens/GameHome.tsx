@@ -47,6 +47,7 @@ import { NO_REJECTION_REASON } from '../../../../lib/games/rejectionReason';
 import { STATUS_LABELS, type GameStatus } from '../../../../lib/games/status';
 import { scoreOwnerForHole } from '../../../../lib/games/scoreOwner';
 import { deliveryCoversWholeTeam } from '../../../../lib/games/teamDelivery';
+import { someoneCanApproveCard } from '../../../../lib/games/flightScope';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 import {
   wolfRotationRule,
@@ -77,6 +78,7 @@ import { TeamLink } from '../components/signup/TeamLink';
 import { TicketStub } from '../components/game/TicketStub';
 import { fetchCupIsRunning } from '../data/cupManage';
 import { backTo, openOrReturn } from '../lib/backTo';
+import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import { isGameOrganiser } from '../lib/gameOrganiser';
 import { DelIcon, HakeIcon } from '../components/icons/Icons';
 import { SyncBanner } from '../components/sync/SyncBanner';
@@ -278,6 +280,9 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   useEffect(() => {
     if (!sheet.open && Platform.OS !== 'ios') moveFocusAfterSheet();
   }, [sheet.open, moveFocusAfterSheet]);
+
+  // Svaret på «Trekk meg» kan komme etter at du åpnet en annen skjerm.
+  const leaveWhenFocused = useLeaveWhenFocused(navigation);
 
   // «Regler»-flisa hopper ned til forklaringen og gir den fokus for
   // skjermleseren. Uten animasjon: det er et hopp, ikke en reise.
@@ -592,6 +597,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
       // tilbake fra verten ville gått forbi kampen du kom fra (#2746, regel 1).
       onOpenGame={(id) => navigation.push('GameHome', { gameId: id })}
       bundle={bundle}
+      canBeApprovedByPeer={someoneCanApproveCard(roster, mode, userId, me?.submitted_by_user_id ?? null)}
       roundCard={roundCardActive ? { strokes: strokesSoFar, progress: !own?.many } : undefined}
     />
   );
@@ -827,7 +833,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
         gameName={game.name}
         kind={withdrawKind}
         onChanged={refresh}
-        onLeft={() => backTo(navigation, 'Home')}
+        onLeft={() => leaveWhenFocused(() => backTo(navigation, 'Home'))}
         onCup={() =>
           game.tournamentId
             ? openOrReturn(navigation, 'CupWithdraw', { cupId: game.tournamentId })

@@ -59,3 +59,22 @@ describe('HoleTopBanners, foursomes over the back nine', () => {
     expect(screen.getByTestId('foursomes-tee-hint')).toHaveTextContent(name);
   });
 });
+
+// #3174: the question about who tees off is about my team's own ball.
+it.each([
+  ['a teammate has delivered', '2026-08-30T12:00:00Z', false],
+  ['nobody has delivered', null, true],
+])('patsome, hole 13, %s', (_name, submittedAt, asked) => {
+  render(
+    <HoleTopBanners
+      game={{ game_mode: 'patsome', hole_from: 1, hole_to: 18 } as GameForHole}
+      me={ANNA}
+      flight={[ANNA, { ...BO, submitted_at: submittedAt }]}
+      gameId="g1"
+      holeNumber={13}
+      patsomeTeeStarterUserId={null}
+      playerFallback="Spiller"
+    />,
+  );
+  expect(screen.queryByRole('button', { name: 'Anna' }) !== null).toBe(asked);
+});

@@ -467,11 +467,166 @@ describe('lagringen', () => {
     await ready();
     await press('round-save');
     expect(text('round-error')).toHaveTextContent(/du får ikke to runder/);
-    // Runden kom fram likevel, og en ny lesing viser den. Skjermen later ikke som den så den.
+    await press('round-save');
+    expect(sent(1)).toEqual(sent(0));
+  });
+
+  it('nettbrudd, men runden kom fram: neste trykk sender ikke en til', async () => {
+    (saveCupRound as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
+    const navigation = await ready();
+    await press('round-save');
+    // En ny lesing viser runden. Skjermen later ikke som den så den.
     answer(view({ round: { cardIds: ['kort-1'], started: false, groups: [] } }));
     await act(async () => mockFocus.run?.());
     await press('round-save');
-    expect(sent(1)).toEqual(sent(0));
+    expect(saveCupRound).toHaveBeenCalledTimes(1);
+    expect(navigation.popTo).toHaveBeenCalledWith('Cup', { cupId: 'cup-1', notice: 'round_changed' });
+  });
+
+  // Serveren lagrer gruppene før matchene (`generateCupRoundCore`).
+  it('matchene feilet, men gruppene ble lagret: neste trykk sender, for numrene er dine egne', async () => {
+    (saveCupRound as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'insert_failed' });
+    await ready();
+    await press('round-save');
+    const mine = view({ players: FOUR.map((p) => ({ ...p, groupNumber: 1 })) });
+    answer(mine);
+    await press('round-save');
+    expect(saveCupRound).toHaveBeenCalledTimes(2);
+  });
+
+  const GROUPED = EIGHT.map((p) => ({ ...p, groupNumber: 'saet'.includes(p.id) ? 1 : 2 }));
+  it.each([
+    ['flyttet to spillere til en annen gruppe', GROUPED.map((p) => (p.id === 's' ? { ...p, groupNumber: 2 } : p.id === 'o' ? { ...p, groupNumber: 1 } : p))],
+    ['fjernet en spiller', GROUPED.filter((p) => p.id !== 's')],
+    ['byttet laget til en spiller', GROUPED.map((p) => (p.id === 's' ? { ...p, teamNumber: 2 as const, groupNumber: undefined } : p))],
+  ])('en annen har %s: du blir på siden med spillene dine, og neste trykk sender det nye', async (_, theirs) => {
+    const navigation = await ready({ players: GROUPED });
+    answer(view({ players: theirs }));
+    await press('round-save');
+    expect(saveCupRound).not.toHaveBeenCalled();
+    expect(navigation.popTo).not.toHaveBeenCalled();
+    expect(text('round-error')).toHaveTextContent('Noen har endret spillerne eller gruppene. Se gjennom «Hvem mot hvem», og prøv igjen.');
+    await press('round-save');
+    expect(summary(sent())).toHaveLength(6);
+    const seats = sent().setup.groups.map((g) => g.players.map((p) => p.userId));
+    const [first] = theirs.filter((p) => p.id === 's' && p.groupNumber);
+    if (first) expect(seats[1]).toContain('s');
+    else expect(seats[0]).not.toContain('s');
+  });
+
+  describe('du har selv flyttet s og o mellom gruppene, uten å lagre', () => {
+    const numbered = (one: string) => EIGHT.map((p) => ({ ...p, groupNumber: one.includes(p.id) ? 1 : 2 }));
+    const traded = async () => {
+      const navigation = await ready({ players: GROUPED });
+      await press('round-open-pairing');
+      await press('round-move-player');
+      await press('round-move-s');
+      await press('round-move-o');
+      await press('round-pairing-done');
+      return navigation;
+    };
+    const seats = () => sent().setup.groups.map((g) => g.players.map((p) => p.userId).sort().join(''));
+
+    it('en annen flytter s og k: du ser gruppene deres, og neste trykk sender dem', async () => {
+      await traded();
+      answer(view({ players: numbered('aket') }));
+      await press('round-save');
+      await press('round-save');
+      expect(saveCupRound).toHaveBeenCalledTimes(1);
+      expect(seats()).toEqual(['aekt', 'nops']);
+    });
+
+    it('en annen flytter s og k mens du er innom «Spillere»: gruppene deres gjelder, og siden sier det', async () => {
+      await traded();
+      answer(view({ players: numbered('aket') }));
+      await act(async () => mockFocus.run?.());
+      expect(text('round-error')).toHaveTextContent(/Noen har endret spillerne eller gruppene/);
+      await press('round-save');
+      expect(seats()).toEqual(['aekt', 'nops']);
+    });
+
+    it('en annen tar ut en spiller og setter inn reserven: ingen havner et annet sted enn der de står', async () => {
+      const jon = P('j', 'Jon', 11, 1);
+      await ready({ players: [...GROUPED, jon] });
+      await press('round-open-pairing');
+      await press('round-group-2');
+      await press('round-move-player');
+      await press('round-move-k');
+      await press('round-move-j');
+      await press('round-pairing-done');
+      answer(
+        view({
+          players: [
+            ...GROUPED.map((p) => (p.id === 'a' ? { ...p, groupNumber: undefined } : p)),
+            { ...jon, groupNumber: 1 },
+          ],
+        }),
+      );
+      await act(async () => mockFocus.run?.());
+      expect(text('round-error')).toHaveTextContent(/Noen har endret spillerne eller gruppene/);
+      await press('round-save');
+      expect(seats()).toEqual(['ejst', 'knop']);
+    });
+
+    it('kommer endringen mens du står på «Hvem mot hvem», står beskjeden også etter et nytt bytte', async () => {
+      await traded();
+      await press('round-open-pairing');
+      answer(view({ players: numbered('aket') }));
+      await act(async () => mockFocus.run?.());
+      await press('round-move-player');
+      await press('round-move-a');
+      await press('round-move-s');
+      await press('round-pairing-done');
+      expect(text('round-error')).toHaveTextContent(/Noen har endret spillerne eller gruppene/);
+      await press('round-save');
+      expect(seats()).toEqual(['ekst', 'anop']);
+    });
+
+    it('en eldre feil om nettet skjuler ikke at byttene dine er borte', async () => {
+      await traded();
+      (fetchCupGenerate as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'offline' });
+      await press('round-save');
+      expect(text('round-error')).not.toHaveTextContent(/Noen har endret/);
+      answer(view({ players: numbered('aket') }));
+      await act(async () => mockFocus.run?.());
+      expect(text('round-error')).toHaveTextContent(/Noen har endret spillerne eller gruppene/);
+    });
+
+    it('en annen flytter to du ikke har rørt: begge flyttingene gjelder', async () => {
+      await traded();
+      answer(view({ players: numbered('sapt') }));
+      await press('round-save');
+      await press('round-save');
+      expect(seats()).toEqual(['aopt', 'ekns']);
+    });
+  });
+
+  it('kom ikke de nye gruppene fram etter en tur innom «Spillere», blir du på siden', async () => {
+    const navigation = await ready({ players: GROUPED });
+    (fetchCupGenerate as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'offline' });
+    await act(async () => mockFocus.run?.());
+    answer(view({ players: GROUPED.map((p) => (p.id === 's' ? { ...p, groupNumber: 2 } : p.id === 'o' ? { ...p, groupNumber: 1 } : p)) }));
+    await press('round-save');
+    expect(navigation.popTo).not.toHaveBeenCalled();
+    expect(text('round-error')).toBeTruthy();
+  });
+
+  it('en egen tur innom «Spillere» stopper ikke lagringen', async () => {
+    await ready();
+    answer(view({ players: FOUR.map((p) => ({ ...p, groupNumber: 1 })) }));
+    await act(async () => mockFocus.run?.());
+    await press('round-save');
+    expect(saveCupRound).toHaveBeenCalledTimes(1);
+  });
+
+  it('kan ikke cupen leses rett før lagring, sendes ingenting, og oppsettet står', async () => {
+    await ready();
+    (fetchCupGenerate as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'offline' });
+    await press('round-save');
+    expect(saveCupRound).not.toHaveBeenCalled();
+    expect(text('round-error')).toBeTruthy();
+    await press('round-save');
+    expect(saveCupRound).toHaveBeenCalledTimes(1);
   });
 
   it('cupen har alt en runde: tilbake til cupen med en rolig beskjed', async () => {
@@ -541,6 +696,29 @@ describe('en runde som er laget før', () => {
     ]);
   });
 
+  const swapped = round();
+  swapped.groups = [{ ...swapped.groups[0], team1: ['a', 'o'] }];
+  it('en annen har byttet en spiller på samme kort etter at skjermen ble åpnet: ingenting sendes', async () => {
+    answer(view({ round: round() }));
+    const navigation = await renderScreen();
+    answer(view({ round: swapped }));
+    await press('round-save');
+    expect(saveCupRound).not.toHaveBeenCalled();
+    expect(navigation.popTo).toHaveBeenCalledWith('Cup', { cupId: 'cup-1', notice: 'round_changed' });
+  });
+
+  it('en annen har flyttet en spiller til en annen gruppe: du blir på siden, og neste trykk erstatter runden', async () => {
+    answer(view({ round: round() }));
+    const navigation = await renderScreen();
+    answer(view({ round: round(), players: FOUR.map((p) => (p.id === 's' ? { ...p, groupNumber: 2 } : p)) }));
+    await press('round-save');
+    expect(saveCupRound).not.toHaveBeenCalled();
+    expect(navigation.popTo).not.toHaveBeenCalled();
+    expect(text('round-error')).toBeTruthy();
+    await press('round-save');
+    expect(sent().replaces).toEqual(['kort-1']);
+  });
+
   it('en lenke som er slått av, står i kvitteringen (#3174)', async () => {
     answer(view({ round: round() }));
     (saveCupRound as jest.Mock).mockResolvedValueOnce({ ok: true, linksOff: 1 });
@@ -597,6 +775,22 @@ describe('tilbake', () => {
     expect(navigation.dispatch).not.toHaveBeenCalled();
     await press('round-discard-confirm');
     expect(navigation.dispatch).toHaveBeenCalledWith(backAction);
+  });
+
+  it('en ny runde er lagret mens en annen skjerm ligger øverst: «Til Hjem» derfra virker', async () => {
+    const navigation = await renderScreen();
+    await press('round-template-next');
+    await press('round-block-singler-1');
+    await press('round-game-remove');
+    navigation.isFocused.mockReturnValue(false);
+    await press('round-save');
+    expect(saveCupRound).toHaveBeenCalledTimes(1);
+    expect(navigation.popTo).not.toHaveBeenCalled();
+
+    const home = { type: 'POP_TO_TOP' };
+    await act(async () => mockPrevent.callback?.({ data: { action: home } }));
+    expect(navigation.dispatch).toHaveBeenCalledWith(home);
+    expect(text('round-title')).toHaveTextContent('Oppsettet for runden');
   });
 
   it('midt i lagringen skjer ingenting', async () => {

@@ -14,6 +14,7 @@ import { backTo, openOrReturn } from '../lib/backTo';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import { CUP_TEXT, matchesSummary } from '../lib/cupCopy';
 import { useLatestLoad } from '../lib/useLatestLoad';
+import { useOnResume } from '../lib/useOnResume';
 import { queueGuardText, queueSyncingLabel } from '../lib/teeShotsCopy';
 import { isQueueBlocked, useQueueGate } from '../lib/useQueueGate';
 import {
@@ -45,21 +46,31 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
   const [busy, setBusy] = useState(false);
   // `busy` is drawn one render late; the ref stops a second tap before that.
   const sending = useRef(false);
+  /** Telefonen våknet mens et trykk ble sendt. Hentingen venter, så den ikke kaster svaret etter trykket. */
+  const wokeWhileSending = useRef(false);
   const leaveWhenFocused = useLeaveWhenFocused(navigation);
   const [error, setError] = useState<string | null>(null);
   const [matchDone, setMatchDone] = useState<string | null>(null);
 
   const latest = useLatestLoad();
-  const load = useCallback(async () => {
+  const shown = useRef(false);
+  const load = useCallback(async (woke = false) => {
     const token = latest.begin();
     const result = await fetchCupManage(cupId);
     if (!latest.isCurrent(token)) return result.ok ? result.view : null;
     if (result.ok) {
+      shown.current = true;
       setView(result.view);
       setFailure(null);
       return result.view;
     }
-    if (result.reason === 'not_found' || result.reason === 'not_manager') setView(null);
+    const gone = result.reason === 'not_found' || result.reason === 'not_manager';
+    // Våknet telefonen uten svar, står skjermen. Her finnes ingen «Prøv igjen», og serveren avgjør ved trykket.
+    if (woke && shown.current && !gone) return null;
+    if (gone) {
+      shown.current = false;
+      setView(null);
+    }
     setFailure(result.reason);
     return null;
   }, [cupId, latest]);
@@ -72,6 +83,12 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
     view ? view.finish.activeMatches.map((match) => match.gameId) : null,
   );
 
+  useOnResume(
+    useCallback(() => {
+      if (sending.current) wokeWhileSending.current = true;
+      else void load(true);
+    }, [load]),
+  );
   useFocusEffect(
     useCallback(() => {
       void load();
@@ -123,13 +140,20 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
 
   const leave = () => backTo(navigation, 'CupManage', { cupId });
 
+  const sent = () => {
+    sending.current = false;
+    if (!wokeWhileSending.current) return;
+    wokeWhileSending.current = false;
+    void load(true);
+  };
+
   const submitCup = async () => {
     if (sending.current) return;
     sending.current = true;
     try {
       await sendCupFinish();
     } finally {
-      sending.current = false;
+      sent();
     }
   };
 
@@ -163,7 +187,7 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
     try {
       await sendMatchFinish(match);
     } finally {
-      sending.current = false;
+      sent();
     }
   };
 

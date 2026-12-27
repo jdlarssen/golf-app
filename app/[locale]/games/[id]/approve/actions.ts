@@ -196,9 +196,15 @@ export async function rejectScorecard(gameId: string, formData: FormData) {
     rawReason: String(formData.get('reason') ?? ''),
   });
 
-  // Same mapping as approveScorecard: both refusals share the `db` code.
+  // Same mapping as approveScorecard, but a card someone approved meanwhile
+  // says so, and so does a round that ended: trying again would not help.
   if (!result.ok) {
-    redirect({ href: `/games/${gameId}/approve?error=db`, locale });
+    const code = result.alreadyApproved
+      ? 'already_approved'
+      : result.reason === 'not_active'
+        ? 'not_active'
+        : 'db';
+    redirect({ href: `/games/${gameId}/approve?error=${code}`, locale });
   }
   redirect({ href: `/games/${gameId}/approve?status=rejected`, locale });
 }

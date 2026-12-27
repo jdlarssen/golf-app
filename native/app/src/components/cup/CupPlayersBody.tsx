@@ -7,13 +7,14 @@
 // endres. Under står skjemaet for en gjest uten konto. Etter en ny gjest viser siden
 // kvitteringen, lista og «Legg til gjest», så neste gjest er ett trykk unna.
 import { useFocusEffect } from '@react-navigation/native';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Share, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import type { AppCupEnrolled, AppCupParticipantsView, CupGuestBody } from '../../../../../lib/cup/appCupSetupView';
 import { PICKER_VISIBLE_ROWS, pickerRows } from '../../../../../lib/league/pickerRows';
 import { addCupGuest, addCupParticipant, fetchCupParticipants, setCupParticipantRole } from '../../data/cupSetup';
 import { useLatestLoad } from '../../lib/useLatestLoad';
+import { useOnResume } from '../../lib/useOnResume';
 import {
   GUEST_TEXT,
   guestAddedLine,
@@ -72,19 +73,29 @@ export function CupPlayersBody({
   const [showAll, setShowAll] = useState(false);
 
   const latest = useLatestLoad();
-  const load = useCallback(async () => {
+  const shown = useRef(false);
+  const load = useCallback(async (woke = false) => {
     const token = latest.begin();
     const result = await fetchCupParticipants(cupId);
     if (!latest.isCurrent(token)) return;
     if (result.ok) {
+      shown.current = true;
       setView(result.view);
       setFailure(null);
     } else {
-      if (result.reason === 'not_found' || result.reason === 'not_manager') setView(null);
+      const gone = result.reason === 'not_found' || result.reason === 'not_manager';
+      // Våknet telefonen uten nett, står lista og det arrangøren holder på å skrive.
+      if (woke && shown.current && !gone) return;
+      if (gone) {
+        shown.current = false;
+        setView(null);
+      }
       setFailure(result.reason);
     }
   }, [cupId, latest]);
 
+  // En lagring som er i gang, henter lista selv etterpå.
+  useOnResume(useCallback(() => (busy === null ? load(true) : undefined), [busy, load]));
   useFocusEffect(
     useCallback(() => {
       void load();
@@ -117,7 +128,8 @@ export function CupPlayersBody({
   }
 
   const stale = failure !== null;
-  const open = view.status === 'draft' && !stale;
+  const draft = view.status === 'draft';
+  const open = draft && !stale;
   // Bare en runde kan lages på nytt. I andre cuper legger «Sett opp matchene» til flere.
   const matchesMade = open && view.usesGroups && view.matchesMade;
   const url = cupJoinUrl(view.shortId);
@@ -128,8 +140,9 @@ export function CupPlayersBody({
   });
   const receipt = ownReceipt === undefined ? notice : ownReceipt;
   const teamName = (team: 1 | 2 | null) => (team === 1 ? view.team1Name : team === 2 ? view.team2Name : null);
-  const selected = open ? (view.participants.find((player) => player.userId === openId) ?? null) : null;
-  // Et nei på lag og gruppe står i arket. Er arket borte, fordi lista er låst eller spilleren er fjernet, står det øverst.
+  // Uten nett står arket og gjesteskjemaet, så valget og det som er skrevet, ikke blir borte.
+  const selected = draft ? (view.participants.find((player) => player.userId === openId) ?? null) : null;
+  // Et nei på lag og gruppe står i arket. Er arket borte, fordi cupen er startet eller spilleren er fjernet, står det øverst.
   const topError = error ?? (selected ? null : placeError);
 
   const add = async (userId: string) => {
@@ -223,13 +236,15 @@ export function CupPlayersBody({
         ))}
       </View>
 
-      {open && formOpen ? (
+      {draft && formOpen ? (
         <CupGuestForm
           members={view.participants}
           team1Name={view.team1Name}
           team2Name={view.team2Name}
           usesGroups={view.usesGroups === true}
           busy={busy !== null}
+          locked={stale}
+          onRetry={() => void load()}
           onAdd={addGuest}
         />
       ) : null}

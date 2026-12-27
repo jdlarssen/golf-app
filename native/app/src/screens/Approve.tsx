@@ -51,8 +51,11 @@ import { approveScorecard, rejectScorecard } from '../data/playerActions';
 import { describeFailure } from '../lib/actionFeedback';
 import {
   APPROVE_TEXT,
+  alreadyApprovedLine,
   approvedLine,
   deliveredLine,
+  noLongerWaitingLine,
+  notMineToApproveLine,
   notifiedLine,
   pendingHeading,
   positionLabel,
@@ -94,7 +97,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
   const sending = useRef(false);
   // Feilen hører til kortet den kom fra. Åpner et annet kort seg (et trykk, eller
   // fordi kortet forsvant fra lista ved en ny henting), står den ikke der.
-  const [error, setError] = useState<{ userId: string; text: string | null } | null>(null);
+  const [error, setError] = useState<{ userId: string; text: string | null; saidNo: boolean } | null>(null);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [rejectUserId, setRejectUserId] = useState<string | null>(null);
   // Grunnen står igjen hvis kallet feilet og arket åpnes for samme kort på nytt.
@@ -137,8 +140,14 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
     const result = await action();
     if (next.action === 'reject') setRejectUserId(null);
     if (!result.ok) {
-      setBusy(null);
-      setError({ userId: next.userId, text: describeFailure(result) });
+      const saidNo = result.reason === 'no-rows' || result.reason === 'not-active';
+      setError({ userId: next.userId, text: describeFailure(result), saidNo });
+      // Serveren sa nei til kortet, så lista her er gammel. Les den på nytt før knappene låses opp.
+      try {
+        if (saidNo) await refresh();
+      } finally {
+        setBusy(null);
+      }
       return;
     }
     if (next.action === 'reject') setReasonDraft(null);
@@ -197,6 +206,40 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
     return grid.totals.played === 0 ? null : grid.totals.brutto;
   };
 
+  // Kortet som fikk nei, kan være ute av lista etter den nye hentingen. Da har det ingen
+  // plass til `error.text`, så linja øverst nevner kortet og sier hvordan det står.
+  // Bare når serveren har svart nei. Uten svar (nettet falt) kan kortet være godkjent likevel,
+  // og da er det lista som viser hvordan det gikk.
+  const refused = error ? findInRoster(roster, error.userId) : undefined;
+  const roundOver = bundle.game.status !== 'active';
+  const stillWaiting =
+    state.kind === 'pending' && state.pending.some((entry) => entry.user_id === error?.userId);
+  const waitsForOthers =
+    !roundOver &&
+    refused != null &&
+    refused.submitted_at != null &&
+    refused.approved_at == null &&
+    refused.withdrawn_at == null;
+  const refusedText =
+    !error?.saidNo || stillWaiting
+      ? null
+      : !refused
+        ? error.text
+        : refused.approved_at && !roundOver
+          ? alreadyApprovedLine(displayName(refused.player))
+          : waitsForOthers
+            ? notMineToApproveLine(displayName(refused.player))
+            : noLongerWaitingLine(displayName(refused.player), roundOver);
+  const refusedLine = refusedText ? (
+    // Den tomme tavla har luft på sidene selv (`ui.scroll`).
+    <Text
+      style={[ui.body, styles.refusedLine, state.kind === 'empty' && styles.flush]}
+      testID="approve-refused"
+    >
+      {refusedText}
+    </Text>
+  ) : null;
+
   // #2580: «Per har 2 av 4 utslag» på laget for hver spiller under minimum.
   const teeShotNotice =
     minTeeShots != null && teeShots.loaded ? (
@@ -214,6 +257,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
     return (
       // #1954 D3: luften under står over systemlinja, som baren lenger ned.
       <ScrollView contentContainerStyle={[ui.scroll, { paddingBottom: 20 + insets.bottom }]} testID="approve-screen">
+        {refusedLine}
         <Text style={ui.body} testID="approve-empty">
           {APPROVE_TEXT.empty}
         </Text>
@@ -244,6 +288,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
             </Text>
             <Text style={[styles.intro, { color: colors.muted }]}>{APPROVE_TEXT.intro}</Text>
           </View>
+          {refusedLine}
           {teeShotNotice}
 
           <View style={styles.nameRow}>
@@ -426,6 +471,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
             </Text>
           ) : null}
         </View>
+        {refusedLine}
         {teeShotNotice}
 
         {approvedRows.length > 0 ? (
@@ -612,6 +658,8 @@ const styles = StyleSheet.create({
   headingBlock: { paddingTop: 4, paddingHorizontal: 20, paddingBottom: 14 },
   // #2580: arrangørens utslagslinjer, med skjermens 20 pt fra kanten.
   teeShotNotice: { paddingHorizontal: 20, paddingBottom: 14 },
+  refusedLine: { paddingHorizontal: 20, paddingBottom: 14 },
+  flush: { paddingHorizontal: 0 },
   heading: { ...fraunces(500, 26, 31.2, { multiline: true }) },
   intro: { ...INTRO_LINE, fontFamily: FONTS.sans, marginTop: INTRO_LINE.marginTop + 4 },
   // Kortet har selv 4 pt over seg (`ScorecardGrid`), så raden tar 4 av designets 8.

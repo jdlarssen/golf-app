@@ -31,9 +31,17 @@ jest.mock('../components/cup/CupPlayersBody', () => ({
     return <Text testID="players-body">{`${props.cupId} ${props.notice ?? ''}`}</Text>;
   },
 }));
+const mockFocusEffects = new Set<() => void>();
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (callback: () => void) => {
-    require('react').useEffect(callback, [callback]);
+    require('react').useEffect(() => {
+      mockFocusEffects.add(callback);
+      const stop = callback() as (() => void) | undefined;
+      return () => {
+        mockFocusEffects.delete(callback);
+        stop?.();
+      };
+    }, [callback]);
   },
   usePreventRemove: (enabled: boolean, callback: (event: { data: { action: { type: string } } }) => void) => {
     mockPrevent.enabled = enabled;
@@ -72,6 +80,7 @@ async function renderWizard(params?: Record<string, unknown>) {
     replace: jest.fn(),
     dispatch: jest.fn(),
     setParams: jest.fn(),
+    isFocused: jest.fn(() => true),
     getState: () => ({
       index: 2,
       routes: [{ name: 'Home' }, { name: 'Cup', params: { cupId: 'utkast' } }, { name: 'CreateCup', params }],
@@ -301,6 +310,25 @@ describe('et utkast', () => {
     expect(navigation.replace).toHaveBeenCalledWith('CupGenerate', { cupId: 'utkast' });
   });
 
+  it('sidepoengene lagres mens en annen skjerm ligger øverst: den blir stående, og oppsettet kommer når du er tilbake', async () => {
+    const navigation = await renderWizard({ cupId: 'utkast', only: 'awards' });
+    await touchAwards();
+    navigation.isFocused.mockReturnValue(false);
+    await next();
+    expect(saveCupSideAwards).toHaveBeenCalledTimes(1);
+    expect(navigation.replace).not.toHaveBeenCalled();
+
+    // «Til Hjem» på skjermen øverst fjerner også denne: svaret er kommet, så den slippes.
+    const home = { type: 'POP_TO_TOP' };
+    await act(async () => mockPrevent.callback?.({ data: { action: home } }));
+    expect(navigation.dispatch).toHaveBeenCalledWith(home);
+
+    navigation.isFocused.mockReturnValue(true);
+    await act(async () => mockFocusEffects.forEach((run) => run()));
+    expect(navigation.replace).toHaveBeenCalledWith('CupGenerate', { cupId: 'utkast' });
+    expect(saveCupSideAwards).toHaveBeenCalledTimes(1);
+  });
+
   it('starttiden er valgfri: slått på sendes den som UTC', async () => {
     await renderWizard({ cupId: 'utkast' });
     await fireEvent(screen.getByTestId('create-teeoff-toggle'), 'valueChange', true);
@@ -496,6 +524,16 @@ describe('et utkast', () => {
     await renderWizard({ cupId: 'utkast' });
     expect(screen.getByTestId('create-cup-locked')).toBeTruthy();
     expect(screen.queryByTestId('create-cup-next')).toBeNull();
+  });
+
+  it('startet av en annen mens du står på et senere steg: tilbake går rett ut', async () => {
+    await renderWizard({ cupId: 'utkast' });
+    await next();
+    expect(mockPrevent.enabled).toBe(true);
+    (fetchCupSetup as jest.Mock).mockResolvedValue({ ok: true, view: draft({ status: 'active' }) });
+    await act(async () => fireForeground());
+    expect(screen.getByTestId('create-cup-locked')).toBeTruthy();
+    expect(mockPrevent.enabled).toBe(false);
   });
 
   it('den som ikke styrer cupen: en setning, uten «Prøv igjen»', async () => {

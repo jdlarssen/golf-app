@@ -251,10 +251,10 @@ function CourseFormScreen({
       const parsed = parseCourseDraft(draft);
       const result = await (submit ?? create)(parsed);
       if (result.ok) {
-        leaveWhenFocused(() => {
-          leavingRef.current = true;
-          result.leave();
-        });
+        // The lock is off from here, so «Til Hjem» on a screen on top can take
+        // this one away with it.
+        leavingRef.current = true;
+        leaveWhenFocused(result.leave);
         return;
       }
       setFailure(result.message);

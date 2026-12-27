@@ -86,7 +86,7 @@ import {
   nextStrokes,
   type StrokeEntry,
 } from '../../../../lib/scorecard/strokeEntry';
-import { deliveryCoversWholeTeam } from '../../../../lib/games/teamDelivery';
+import { deliveryCoversWholeTeam, holeLockOf } from '../../../../lib/games/teamDelivery';
 import type { GameMode, ScoringGender } from '../../../../lib/scoring/modes/types';
 import { teeStarterToStore } from '../../../../lib/games/foursomesTeeOrder';
 import type { MatchStrokeField } from '../../../../lib/scoring/allocatedStrokes';
@@ -179,6 +179,7 @@ import {
   showsTeeStarterPicker,
   teamExtraForHole,
   teamExtraOutcome,
+  teamLockedText,
   teeStarterIdFor,
   type TeamCard,
 } from '../lib/teamPlay';
@@ -363,10 +364,13 @@ function HoleScreen({ route, navigation }: ScreenProps<'Hole'>) {
   const derived = bundle != null && isDerivedGame(bundle.game);
   const ownHoles = bundle ? gameHoleNumbers(bundle.game) : null;
   const firstOwnHole = ownHoles && !ownHoles.includes(holeNumber) ? ownHoles[0] : null;
+  // `backTo` flytter skjermen som står øverst, så den venter til det er denne.
+  const focused = useIsFocused();
   useEffect(() => {
-    if (derived) backTo(navigation, 'GameHome', { gameId });
-    else if (firstOwnHole !== null) navigation.setParams({ holeNumber: firstOwnHole });
-  }, [derived, firstOwnHole, navigation, gameId]);
+    if (derived) {
+      if (focused) backTo(navigation, 'GameHome', { gameId });
+    } else if (firstOwnHole !== null) navigation.setParams({ holeNumber: firstOwnHole });
+  }, [derived, firstOwnHole, navigation, gameId, focused]);
 
   // #2385 (designlerretet): toppen har spillnavnet i gull med «format · bane»
   // under, og Sollys og pokalen til høyre. I sollys står ingen tittel, som på
@@ -594,6 +598,9 @@ function HoleView({
   // hullskjermen (`sync`), så det står gjennom et hullbytte.
   const online = useDeviceOnline();
   const [syncSheetOpen, setSyncSheetOpen] = useState(false);
+  // Et ark en av radene eier (matchene, sidekonkurransen), er åpent.
+  const [rowSheetOpen, setRowSheetOpen] = useState(false);
+  const focused = useIsFocused();
 
   const roster = toRoster(bundle.players);
   const mode = bundle.game.gameMode as GameMode;
@@ -678,10 +685,22 @@ function HoleView({
   );
   // Defensivt, som på web: et levert kort eller et spill som ikke lenger er
   // aktivt skal ikke kunne tastes på. RLS stopper det uansett — dette er bare
-  // for at knappene ikke skal love noe de ikke kan holde. På et lagkort er det
-  // lagets stempel som gjelder: leverer én makker, er kortet frosset for alle.
-  const mySubmittedAt = collapsed && !scribe ? (myCard?.submittedAt ?? null) : me.submitted_at;
-  const locked = bundle.game.status !== 'active' || mySubmittedAt != null;
+  // for at knappene ikke skal love noe de ikke kan holde. `holeLockOf` skiller
+  // hele hullet fra raden til laget mitt.
+  // Er jeg trukket, står jeg ikke på kortet til laget, men raden er fortsatt lagets.
+  const myTeamRow = deliveryCoversWholeTeam(mode)
+    ? myCard
+    : teamCards.find((card) => card.teamNumber === me.player.teamNumber);
+  const { hole: locked, ownTeam: ownTeamLocked } = holeLockOf({
+    gameMode: mode,
+    active: bundle.game.status === 'active',
+    teamRows: collapsed,
+    ownDelivered: me.submitted_at != null,
+    ownRowDelivered: !scribe && myTeamRow?.submittedAt != null,
+    rowsDelivered: collapsed
+      ? teamCards.map((card) => card.submittedAt != null)
+      : flight.map((entry) => entry.submitted_at != null),
+  });
   // #3174: leverer hver spiller sitt eget kort, låser makkerens levering bare
   // slagene. Veien til levering følger mitt eget kort.
   const canDeliver = !locked || (bundle.game.status === 'active' && !deliveryCoversWholeTeam(mode) && me.submitted_at == null);
@@ -851,7 +870,7 @@ function HoleView({
       holeNumber,
       memberIds: myTeamEntries.map((entry) => entry.user_id),
       userId,
-      locked,
+      locked: locked || ownTeamLocked,
       range: gameRange(bundle.game),
     });
   // Lagret verdi er den som har oddetallshullene. I foursomes gjelder svaret hullet
@@ -1044,7 +1063,16 @@ function HoleView({
   // ikke ble lagret (rullet tilbake) stopper hoppet, så en retting aldri
   // lander på neste hull. «Bli her» stopper det for resten av besøket.
   // Skjermleseren hopper ikke: to sekunder rekker ikke å nå en knapp med den.
-  const everyoneScored = usesRail && seats.length > 0 && seats.every((seat) => seat.score != null);
+  // Står et ark åpent, eller ligger en annen skjerm øverst, venter hoppet. De to
+  // sekundene begynner på nytt når hullsiden er framme igjen.
+  //
+  // Et tomt hull laget har levert, blir aldri ført, så den raden regnes som
+  // ferdig, her og i telleren (#3174).
+  const seatsToFill =
+    collapsed && !locked && !deliveryCoversWholeTeam(mode)
+      ? seats.filter((seat) => seat.score != null || !seat.locked)
+      : seats;
+  const everyoneScored = usesRail && seats.length > 0 && seatsToFill.every((seat) => seat.score != null);
   const [scoredBefore, setScoredBefore] = useState<boolean | null>(
     scoresLoaded ? everyoneScored : null,
   );
@@ -1075,6 +1103,10 @@ function HoleView({
     jumpArmed &&
     rail.activeSeatId == null &&
     !stayHere &&
+    focused &&
+    !syncSheetOpen &&
+    !rowSheetOpen &&
+    sheetSeatId == null &&
     hasNext &&
     screenReader === false;
   useEffect(() => {
@@ -1087,9 +1119,9 @@ function HoleView({
   const lockedForMe = lockedHolesFor(roster, userId, cardMode, ownHoles);
   const allHolesFilled = ownHoles.every((n) => myFilled.includes(n) || lockedForMe.has(n));
   // Telleren over radene: seter på skinna, spillere i kortformatene.
-  const rowCount = usesRail ? seats.length : flight.length;
+  const rowCount = usesRail ? seatsToFill.length : flight.length;
   const enteredCount = usesRail
-    ? seats.filter((seat) => seat.score != null).length
+    ? seatsToFill.filter((seat) => seat.score != null).length
     : flight.filter((entry) => byUserHole.get(`${entry.user_id}#${holeNumber}`)?.strokes != null)
         .length;
 
@@ -1172,7 +1204,7 @@ function HoleView({
             sunlight={sunlight}
           />
         </HoleSwipe>
-        {matchesHere ? <MatchStandings holeNumber={holeNumber} matches={matchesHere} /> : null}
+        {matchesHere ? <MatchStandings holeNumber={holeNumber} matches={matchesHere} onSheet={setRowSheetOpen} /> : null}
         {cup?.line ? <MiniCupLine line={cup.line} /> : null}
         {/* #2228 (designlerretet): telefonen fikk ikke lagret et trykk. Rett
             under hull-hodet, over flighten. */}
@@ -1208,14 +1240,14 @@ function HoleView({
 
         {/* #2220: et levert kort i en runde som pågår får vite hvem som kan åpne
             det. Et avsluttet spill kan bare admin åpne, på nettsiden. */}
-        {locked ? (
+        {locked || ownTeamLocked ? (
           <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.muted} testID="hole-locked">
             {bundle.game.status !== 'active'
               ? 'Spillet er ikke aktivt. Føringen er låst.'
-              : scribe
+              : ownTeamLocked
+                ? teamLockedText({ others: !locked, teams: teamCards.length, withdrawn })
+              : scribe || canDeliver
                 ? 'Alle kortene i gruppa er levert. Føringen er låst.'
-              : canDeliver
-                ? 'Laget har levert, så slagene er låst. Du må fortsatt levere ditt eget kort.'
               : collapsed
                 ? `Lagkortet er levert. Føringen er låst. ${reopenHint(isGameOrganiser(bundle.game, userId))}`
                 : `Kortet ditt er levert. Føringen er låst. ${reopenHint(isGameOrganiser(bundle.game, userId))}`}
@@ -1247,6 +1279,7 @@ function HoleView({
             flight={flight}
             par={par}
             online={online}
+            onSheet={setRowSheetOpen}
           />
         )}
 
@@ -1377,8 +1410,9 @@ function HoleView({
               </Text>
             </Tap>
           )
-        ) : locked && canDeliver ? (
-          // Skinna med «Neste hull» står ikke på et låst hull.
+        ) : (locked || ownTeamLocked) && canDeliver ? (
+          // Skinna med «Neste hull» står ikke på et låst hull. Er bare laget mitt
+          // låst, skal jeg komme videre uten å føre for de andre.
           <Tap style={ui.button} onPress={() => goToHole(holeNumber + 1)} testID="hole-next">
             <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.buttonText}>Neste hull</Text>
           </Tap>

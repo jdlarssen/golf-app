@@ -5,6 +5,7 @@
 // camelCase kommer riktig inn i dem. Flight-utvalget på hull-siden
 // (`resolveFlight`) er en ren videresending og testes der regelen bor (#2228).
 import type { GameMode } from '../../../../lib/scoring/modes/types';
+import { resolveScorecardStamp } from '../../../../lib/scorecard/scorecardStamp';
 import type { LocalScore } from '../data/db';
 import type { BundlePlayer } from '../data/gameBundle';
 import {
@@ -20,6 +21,7 @@ import {
   rosterStatus,
   shouldConfirmParticipation,
   toRoster,
+  toStampPlayers,
 } from './roster';
 
 function player(overrides: Partial<BundlePlayer> & { userId: string }): BundlePlayer {
@@ -47,6 +49,26 @@ const SOLO: GameMode = 'solo_strokeplay';
 function idsOf(entries: { user_id: string }[]): string[] {
   return entries.map((e) => e.user_id);
 }
+
+describe('toStampPlayers', () => {
+  it.each([
+    [true, 'pending_no_peer'],
+    [false, 'pending'],
+  ])('stempelet vet om makkeren er gjest (%s): %s', (isGuest, kind) => {
+    const players = [
+      player({ userId: 'me', submittedAt: '2026-09-17T12:00:00.000Z', submittedByUserId: 'me' }),
+      player({ userId: 'mate', isGuest }),
+    ];
+    const stamp = resolveScorecardStamp({
+      ownerUserId: 'me',
+      players: toStampPlayers(players),
+      gameMode: SOLO,
+      gameStatus: 'active',
+      requirePeerApproval: true,
+    });
+    expect(stamp?.approval.kind).toBe(kind);
+  });
+});
 
 describe('pendingApprovals', () => {
   // #2220: lista finnes bare der webben viser godkjenn-beskjeden sin

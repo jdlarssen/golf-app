@@ -80,7 +80,11 @@ export function HandicapSheet({
   const min = rulerMin(stored);
   // Bare det spilleren har valgt selv. Ellers følger arket det lagrede tallet.
   const [chosen, setChosen] = useState<number | null>(null);
+  const choose = (next: number) => setChosen(next === stored ? null : next);
   const value = chosen ?? stored;
+  // Tallet linjalen ble tegnet for. Har spilleren dratt den, står den når det lagrede tallet endres.
+  const [ruledFor, setRuledFor] = useState(stored);
+  if (ruledFor !== stored && chosen === null) setRuledFor(stored);
   const [typing, setTyping] = useState(false);
   const [written, setWritten] = useState<string | null>(null);
   const text = written ?? formatHcpNb(value);
@@ -123,7 +127,7 @@ export function HandicapSheet({
   const stopTyping = () => {
     // Linjalen kommer tilbake på det skrevne tallet når det kan leses, ellers
     // på det siste gyldige.
-    if (written !== null && typed !== null) setChosen(typed);
+    if (written !== null && typed !== null) choose(typed);
     setTyping(false);
     setWritten(null);
   };
@@ -132,12 +136,12 @@ export function HandicapSheet({
   useEffect(() => {
     if (!typing) return undefined;
     const sub = Keyboard.addListener('keyboardDidHide', () => {
-      if (written !== null && typed !== null) setChosen(typed);
+      if (written !== null && typed !== null) setChosen(typed === stored ? null : typed);
       setTyping(false);
       setWritten(null);
     });
     return () => sub.remove();
-  }, [typing, typed, written]);
+  }, [stored, typing, typed, written]);
 
   // Dra ned fra toppen av arket. Rå berøringer, ikke en responder: ✕ i samme
   // rad skal fortsatt få trykket sitt. `pageY` er skjermens, så arket som
@@ -274,12 +278,12 @@ export function HandicapSheet({
                     <FromLast change={change.direction} line={fromLast} />
                   </View>
                   <HcpRuler
-                    // Linjalen leser bare startverdien.
-                    key={stored}
+                    // Linjalen leser bare startverdien, og den måler fra `min`.
+                    key={`${ruledFor}:${min}`}
                     value={value}
                     min={min}
                     stored={stored}
-                    onChange={setChosen}
+                    onChange={choose}
                     // Tallet som lagres står fast til svaret kommer.
                     disabled={pending}
                     accessibilityValueText={rulerA11yValue(value, change)}

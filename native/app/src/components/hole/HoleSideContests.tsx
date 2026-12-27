@@ -39,6 +39,7 @@ export function HoleSideContests({
   flight,
   par,
   online,
+  onSheet,
 }: {
   gameId: string;
   holeNumber: number;
@@ -49,6 +50,8 @@ export function HoleSideContests({
   flight: readonly RosterEntry[];
   par: number;
   online: boolean;
+  /** Sier fra når arket åpnes og lukkes. */
+  onSheet?: (open: boolean) => void;
 }) {
   const mode = bundle.game.gameMode as GameMode;
   const cardMode = cardModeFor(bundle.game);
@@ -125,6 +128,7 @@ export function HoleSideContests({
             refresh={claims.refresh}
             snapshotSeq={claims.snapshotSeq}
             startedSeq={claims.startedSeq}
+            onSheet={onSheet}
           />
         ) : (
           <SideContestCard
@@ -145,6 +149,7 @@ export function HoleSideContests({
             refresh={claims.refresh}
             snapshotSeq={claims.snapshotSeq}
             startedSeq={claims.startedSeq}
+            onSheet={onSheet}
           />
         ),
       )}

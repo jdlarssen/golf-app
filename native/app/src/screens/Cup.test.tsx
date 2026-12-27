@@ -12,9 +12,11 @@ import type { CupResult } from '../data/cup';
 import type { ScreenProps } from '../navigation';
 import { cupMatch, finishedCup, liveCup, ME, RESULTS } from '../test/cupFixtures';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
+import { fireForeground } from '../test/syncTriggersMock';
 import { Cup } from './Cup';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
+jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 jest.mock('../lib/useMarkVisitRead');
 jest.mock('../session', () => ({
   useSession: () => ({ userId: 'user-me', email: 'meg@example.test' }),
@@ -650,7 +652,7 @@ describe('fra utkast til start (#2752)', () => {
     ['cup_started', 'Cupen er startet. Spillerne får varsel.'],
     ['matches_generated', 'Matchene er opprettet. Se gjennom listen under.'],
     ['links_off', 'Matchene er opprettet. Se gjennom listen under. Noen føringslenker virker ikke lenger. Åpne «Føringslenker» på cupsiden, lag nye og del dem.'],
-    ['round_changed', 'Cupen har allerede en runde. Se gjennom matchene under.'],
+    ['round_changed', 'Runden er endret siden du åpnet oppsettet. Se gjennom matchene under.'],
     ['matches_changed', 'Antallet matcher i cupen er endret. Se gjennom listen under før du lager flere.'],
   ])('kvitteringen %s', async (notice, text) => {
     answer({ ok: true, view: draft({ matches: twoMatches }) });
@@ -757,4 +759,11 @@ describe('Cup — en bygget runde mens den spilles', () => {
     await screen.findByTestId('cup-name');
     expect(screen.queryByTestId('cup-open-links')).toBeNull();
   });
+});
+
+it('cupen vises på nytt når telefonen våkner', async () => {
+  answer({ ok: true, view: liveCup() }, { ok: true, view: liveCup({ name: 'Nytt navn' }) });
+  await renderCup();
+  await act(async () => fireForeground());
+  expect(screen.getByTestId('cup-name')).toHaveTextContent('Nytt navn');
 });

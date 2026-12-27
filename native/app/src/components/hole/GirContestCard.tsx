@@ -26,6 +26,7 @@ import {
   SIDE_CONTEST_TEXT,
   type SavedBy,
 } from '../../lib/sideContestCopy';
+import { useReportSheet } from '../../lib/useReportSheet';
 import { useUnsavedChoices } from '../../lib/useUnsavedChoices';
 import { GirIcon } from '../icons/Icons';
 import {
@@ -74,6 +75,7 @@ export function GirContestCard({
   refresh,
   snapshotSeq,
   startedSeq,
+  onSheet,
 }: {
   gameId: string;
   holeNumber: number;
@@ -93,8 +95,11 @@ export function GirContestCard({
   snapshotSeq: number;
   /** Løpenummeret til den siste hentingen som har gått ut. */
   startedSeq: () => number;
+  /** Sier fra når arket åpnes og lukkes. */
+  onSheet?: (open: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
+  useReportSheet(open, onSheet);
   const [pending, setPending] = useState<ReadonlyMap<string, Pending>>(new Map());
   // Feilen bor utenfor kortet, så den står når arket er lukket eller hullet er forlatt.
   const unsavedChoices = useUnsavedChoices();

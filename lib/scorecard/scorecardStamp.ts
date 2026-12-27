@@ -9,7 +9,7 @@
 // organizer or admin who approves from another flight, or from no flight at
 // all, gets «Godkjent av arrangøren». The flight part of that rule lives next to
 // the approval rule in `flightScope.ts`, so the two cannot disagree.
-import { isFlightMate, type FlightPlayer } from '../games/flightScope';
+import { isFlightMate, peersForApproval, type FlightPlayer } from '../games/flightScope';
 import type { GameMode } from '../scoring/modes/types';
 import { playerFirstName, playerName } from '../names/playerName';
 
@@ -34,6 +34,8 @@ export type StampApproval =
   | { kind: 'organizer' }
   | { kind: 'approved' }
   | { kind: 'pending' }
+  /** Waiting, and nobody in the flight can approve: the organiser does it. */
+  | { kind: 'pending_no_peer' }
   /** #2712: the league marker outside the flight approved (no name in the roster). */
   | { kind: 'league_marker' }
   /** #2712: waiting for the league marker, not for someone in the flight. */
@@ -60,11 +62,15 @@ export function formatStampDate({ day, month, hour, minute }: StampDateParts): s
 }
 
 /**
- * #2712: the approval still waits, for someone in the flight or for the league
- * marker. One home, so the checklist's ring and the copy cannot disagree.
+ * #2712: the approval still waits, for someone in the flight, for the organiser
+ * or for the league marker. One home, so the checklist's ring and the copy cannot disagree.
  */
 export function approvalPending(approval: StampApproval): boolean {
-  return approval.kind === 'pending' || approval.kind === 'league_marker_pending';
+  return (
+    approval.kind === 'pending' ||
+    approval.kind === 'pending_no_peer' ||
+    approval.kind === 'league_marker_pending'
+  );
 }
 
 export interface ScorecardStamp {
@@ -118,7 +124,10 @@ function resolveApproval(
   // A finished game waits for nobody: under «Resultatet er låst» a
   // «Venter på …» line would contradict the line below it.
   if (requirePeerApproval && !locked) {
-    return leagueMarker != null ? { kind: 'league_marker_pending' } : { kind: 'pending' };
+    if (leagueMarker != null) return { kind: 'league_marker_pending' };
+    return peersForApproval(players, gameMode, owner.user_id, owner.submitted_by_user_id).length > 0
+      ? { kind: 'pending' }
+      : { kind: 'pending_no_peer' };
   }
   return { kind: 'none' };
 }

@@ -13,6 +13,7 @@
 // assertion: en test som IKKE nevner `games` beviser at porten foran skrev
 // ingenting.
 /* eslint-disable @typescript-eslint/no-require-imports -- modulene hentes per test, etter jest.resetModules() (se harness.ts) */
+import { miniCupPairingOf, readMiniCupConfig } from '../../../../lib/games/miniCup';
 import { teeOffInstant, type GameDraft } from '../lib/wizardPayload';
 import { useFreshModules } from '../test/harness';
 import {
@@ -942,6 +943,43 @@ describe('publishGame', () => {
       });
       // Gjestene før varslene, så ruta ser hele lista.
       expect(calledUrls().indexOf(GUEST_URL)).toBeLessThan(calledUrls().indexOf(ROSTER_URL));
+    });
+
+    // #3199: plassene avgjør semifinalene, så gjesten må ha sin egen også.
+    it('Minicup: fire plasser i listas rekkefølge, gjesten medregnet, og oppsettet kan leses igjen', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const accounts = [ME, MATE, 'user-d'];
+      const insert = queryStub(GAME_ROW);
+      const players = queryStub({ data: accounts.map((user_id) => ({ user_id })), error: null });
+      routeFrom({
+        formats: [queryStub({ data: { slug: 'mini_cup' }, error: null })],
+        games: [insert],
+        game_players: [players],
+      });
+      routes({ [GUEST_URL]: [200, { added: 1 }] });
+      const row = (userId: string) => ({ userId, teeGender: 'M' as const, teamNumber: null });
+      expect(
+        await publish(
+          draft({
+            gameMode: 'mini_cup',
+            players: [row(ME), row(MATE), { ...row(GUEST), isGuest: true }, row('user-d')],
+            setup: { miniCupPairing: '14-23', miniCupTie: 'fewest_strokes' },
+          }),
+        ),
+      ).toEqual({ ok: true, gameId: GAME_ID });
+
+      const saved = stepArgs(insert, 'insert')[0]![0] as { mode_config: unknown };
+      const config = readMiniCupConfig(saved.mode_config);
+      expect(config && [miniCupPairingOf(config), config.tie]).toEqual(['14-23', 'fewest_strokes']);
+      const rows = stepArgs(players, 'insert')[0]![0] as { user_id: string; team_number: number; flight_number: number }[];
+      expect(rows.map((r) => [r.user_id, r.team_number, r.flight_number])).toEqual([
+        [ME, 1, 1],
+        [MATE, 2, 1],
+        ['user-d', 4, 1],
+      ]);
+      expect(bodyFor(GUEST_URL)).toEqual({
+        players: [{ user_id: GUEST, team_number: 3, flight_number: 1, tee: 'M' }],
+      });
     });
 
     // #3097 tillegg 4 (K14-1): ruta tar bare kategorien og klemmer den mot rundens
