@@ -555,9 +555,13 @@ describe('GameWizard — #1385 gjenopptatt utkast', () => {
   // «Rediger spill» starts over when a player has come to and nothing was typed. Going
   // through the steps is not typing: each draws its own fields, some with names.
   it.each([
-    ['only looked through the steps', false, 'u0,u1,u2'],
-    ['changed the name', true, 'u0,u1'],
-  ])('a draft where the organiser %s, and then a player came to', (_what, types, loaded) => {
+    ['only looked through the steps', 'stableford', 1, false, 'u0,u1,u2'],
+    ['only looked through the steps', 'stableford', 2, false, 'u0,u1,u2'],
+    ['only looked through the steps', 'wolf', 2, false, 'u0,u1,u2'],
+    ['only looked through the steps', 'skins', 2, false, 'u0,u1,u2'],
+    ['only looked through the steps', 'nassau', 2, false, 'u0,u1,u2'],
+    ['changed the name', 'stableford', 1, true, 'u0,u1'],
+  ] as const)('a draft where the organiser %s (%s, back to step %d), and then a player came to', (_what, mode, last, types, loaded) => {
     const ids = (n: number) => Array.from({ length: n }, (_, i) => `u${i}`);
     const four: PlayerOption[] = ids(4).map((id) => ({ ...PLAYERS[0], id, name: `Spiller ${id}` }));
     const page = (n: number) => (
@@ -568,7 +572,7 @@ describe('GameWizard — #1385 gjenopptatt utkast', () => {
           mode: { kind: 'edit-draft', gameId: 'game-1', saveDraftAction: async () => {}, publishAction: async () => {} },
           initialValues: {
             name: 'Kveldsrunden',
-            game_mode: 'stableford',
+            game_mode: mode,
             team_size: 1,
             course_id: 'course-1',
             tee_box_id: 'tee-1',
@@ -582,7 +586,7 @@ describe('GameWizard — #1385 gjenopptatt utkast', () => {
     searchString = 'step=5';
     const { container, rerender } = render(page(2));
     if (types) fireEvent.change(screen.getByLabelText(/^navn på runden$/i), { target: { value: 'Finalen' } });
-    for (const step of [4, 3, 2, 1]) {
+    for (const step of [4, 3, 2, 1].filter((n) => n >= last)) {
       fireEvent.click(screen.getByRole('button', { name: /^tilbake$/i }));
       expect(searchString).toBe(step === 1 ? '' : `step=${step}`);
     }

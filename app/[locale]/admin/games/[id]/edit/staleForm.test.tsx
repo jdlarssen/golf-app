@@ -25,6 +25,8 @@ const { state, Form, Wizard } = vi.hoisted(() => {
           <button type="button" onClick={() => setTyped('Mine premier')}>Mine premier</button>
           <button type="button" onClick={() => setAdded(['nina'])}>Legg til Nina</button>
           <input type="hidden" name="prizes" value={typed} />
+          <input aria-label="Gjest" />
+          <input type="search" />
           {ids.map((id, i) => <input key={id} type="hidden" name={`player_${i}_id`} value={id} />)}
           {shown}
         </form>
@@ -178,6 +180,21 @@ describe.each([
     rerender(<Fragment key="after the redirect">{before}</Fragment>);
     rerender(<Fragment key="after the redirect">{await mounted(game, [seat('nina'), ...OLA_KARI], wizard)}</Fragment>);
     expect(screen.getByRole('status').textContent).toBe('Kveldsrunden: nina kari ola');
+  });
+
+  // A guest's name, before «Legg til»: the form sends nothing of it, and it is still typed.
+  it.each(FORMS)('%s keeps a field that is not sent yet', async (_what, game, wizard) => {
+    const { rerender } = render(await mounted(game, OLA_KARI, wizard));
+    fireEvent.change(screen.getByLabelText('Gjest'), { target: { value: 'Selma' } });
+    rerender(await mounted(game, [...OLA_KARI, seat('nina')], wizard));
+    expect(screen.getByLabelText<HTMLInputElement>('Gjest').value).toBe('Selma');
+  });
+
+  it.each(FORMS)('%s shows a player who signed up after a search', async (_what, game, wizard) => {
+    const { rerender } = render(await mounted(game, OLA_KARI, wizard));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Per' } });
+    rerender(await mounted(game, [...OLA_KARI, seat('nina')], wizard));
+    expect(screen.getByRole('status').textContent).toBe('Kveldsrunden: kari ola nina');
   });
 
   it('the overview counts a player who came to', async () => {
