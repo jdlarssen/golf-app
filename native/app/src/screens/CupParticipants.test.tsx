@@ -451,6 +451,47 @@ describe('CupParticipants', () => {
         'En annen har tatt spilleren av laget, og valget ditt er ikke lagret. Velg et lag først.',
       );
       expect(screen.getByTestId('cup-player-save')).toBeDisabled();
+      await fireEvent.press(screen.getByTestId('cup-player-team-1'));
+      expect(screen.queryByTestId('cup-player-error')).toBeNull();
+    });
+
+    it('«Fjern» etter et stopp: beskjeden om «Lagre» følger ikke med ut av arket', async () => {
+      answer(row(), row({ teamNumber: null, groupNumber: null }));
+      await renderList();
+      await openPlayer();
+      await fireEvent.press(screen.getByTestId('cup-player-team-2'));
+      await save();
+      expect(screen.getByTestId('cup-player-error')).toBeTruthy();
+      await fireEvent.press(screen.getByTestId('cup-player-remove'));
+      expect(screen.queryByTestId('cup-player-sheet')).toBeNull();
+      expect(screen.queryByTestId('cup-players-error')).toBeNull();
+    });
+
+    it('mens «Lagre» sender, tar arket ikke imot nye valg, men kan lukkes', async () => {
+      answer(row());
+      await renderList();
+      await openPlayer();
+      await fireEvent.press(screen.getByTestId('cup-player-team-2'));
+      let read: (result: Load) => void = () => {};
+      (fetchCupParticipants as jest.Mock).mockImplementationOnce(() => new Promise((resolve) => (read = resolve)));
+      await save();
+      const chosen = (team: 0 | 1 | 2) => screen.getByTestId(`cup-player-team-${team}`).props.accessibilityState.selected;
+      await fireEvent.press(screen.getByTestId('cup-player-team-0'));
+      expect([chosen(2), chosen(0)]).toEqual([true, false]);
+      await fireEvent.press(screen.getByTestId('cup-player-sheet-scrim', { includeHiddenElements: true }));
+      expect(screen.queryByTestId('cup-player-sheet')).toBeNull();
+      await act(async () => read(row()));
+      expect(setCupParticipantRole).toHaveBeenCalledWith('cup-1', 'ola', { teamNumber: 2, isCaptain: false, groupNumber: 1 });
+    });
+
+    it('cupen er startet i det «Lagre» trykkes: ingenting lagres, og det står øverst', async () => {
+      answer(row(), { ok: true, view: room({ status: 'active' }) });
+      await renderList();
+      await openPlayer();
+      await fireEvent.press(screen.getByTestId('cup-player-team-2'));
+      await save();
+      expect(setCupParticipantRole).not.toHaveBeenCalled();
+      expect(screen.getByTestId('cup-players-error')).toHaveTextContent('Cupen har startet, så spillerlista er låst.');
     });
 
     it('din egen lagring uten svar er ikke en annens endring', async () => {
