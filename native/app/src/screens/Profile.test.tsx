@@ -292,10 +292,12 @@ describe('Profile', () => {
       2026,
     );
     const kicker = () => screen.getByTestId('bag-tag-kicker');
+    // Skjult for skjermleseren: handicapet sier det i ord.
+    const curve = () => screen.queryByTestId('profile-hcp-curve', { includeHiddenElements: true });
     const wakeWith = async (next: Record<string, unknown>) => {
       fetchBagTagExtrasMock.mockResolvedValue({ year: 2026, club: 'Losby GK', season, trend });
       await renderScreen();
-      expect(await screen.findByTestId('profile-hcp-change')).toBeTruthy();
+      await waitFor(() => expect(curve()).toBeTruthy());
       fetchBagTagExtrasMock.mockResolvedValue({ year: 2026, ...next });
       await act(async () => fireForeground());
     };
@@ -303,7 +305,7 @@ describe('Profile', () => {
     it('kunne ikke leses denne gangen: de står, og sesongen følger med', async () => {
       await wakeWith({ club: undefined, season: { ...season, rounds: 4 }, trend: undefined });
       expect(kicker()).toHaveTextContent(/Losby GK/);
-      expect(screen.getByTestId('profile-hcp-change')).toBeTruthy();
+      expect(curve()).toBeTruthy();
       expect(screen.getByTestId('season-tile-rounds')).toHaveTextContent(/4/);
     });
 
@@ -322,7 +324,7 @@ describe('Profile', () => {
     it('du er ikke i klubben lenger: den er borte', async () => {
       await wakeWith({ club: null, season, trend: null });
       expect(kicker()).toHaveTextContent(PROFILE_TEXT.bagTagFallbackKicker);
-      expect(screen.queryByTestId('profile-hcp-change')).toBeNull();
+      expect(curve()).toBeNull();
     });
   });
 
