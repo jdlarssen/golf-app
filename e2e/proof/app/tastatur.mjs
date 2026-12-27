@@ -235,8 +235,10 @@ try {
     await ett('6 en spiller i Start ligarunden', `round-start-player-${selma.id}`);
     check('6 Selma er valgt etter ett trykk', await valgt(`round-start-player-${selma.id}`, 8), true);
     check('6 tastaturet er borte', await down(4), true);
-    const start = await til(() => node('round-start-submit'), Boolean, 8);
-    check('6 «Start runden» er synlig og aktiv', Boolean(start?.enabled), true);
+    check('6 «Start runden» er synlig', Boolean(await til(() => node('round-start-submit'), Boolean, 8)), true);
+    // The button opens when the player has said that the simulator is set, as before.
+    await phone.trykk('round-start-confirm');
+    check('6 «Start runden» er aktiv etter avkrysningen', Boolean(await til(() => node('round-start-submit')?.enabled, Boolean, 8)), true);
     phone.bilde('p6-start-runden');
   });
 
