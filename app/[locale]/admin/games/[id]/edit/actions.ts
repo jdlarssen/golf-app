@@ -21,6 +21,7 @@ import {
 } from '@/lib/games/gamePayload';
 import { editedModeConfig } from '@/lib/games/modeConfigEdit';
 import { isKnockoutBall, readMiniCupConfig } from '@/lib/games/miniCup';
+import { isKnockoutBallLocked } from '@/lib/knockout/ballGuard';
 import { isValidActiveGameMode } from '@/lib/formats/validateGameMode';
 import {
   formOwnsFlight,
@@ -584,6 +585,10 @@ async function updateGameInternal(
     // organiser's to fix, so it goes back to the form with its message.
     const guard = textGuardError(updateError);
     if (guard) redirect({ href: editHref({ error: guard }), locale });
+    // #3199: a form from before the round became a ball in a knockout.
+    if (isKnockoutBallLocked(updateError)) {
+      redirect({ href: editHref({ error: 'knockout_setup_locked' }), locale });
+    }
     console.error('[updateGame] game update failed', {
       gameId,
       error: updateError,

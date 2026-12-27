@@ -1529,12 +1529,16 @@ describe('the cap against the players in the round (#2482 U12, #3199)', () => {
 
 describe('a format that is off (#3199)', () => {
   const MINI_CUP = stampNewGameModeConfig(buildMiniCupConfig({ pairing: '13-24' }));
-  const saveMiniCup = async (existing: Record<string, unknown>, fields: Record<string, string> = {}) => {
+  const saveMiniCup = async (
+    existing: Record<string, unknown>,
+    fields: Record<string, string> = {},
+    refused: { code: string; message: string } | null = null,
+  ) => {
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: true }, error: null }, // loadRole
       { data: { status: 'draft', ...existing }, error: null }, // games.select
       { data: [], error: null }, // game_players.select (prior roster)
-      { data: { id: 'draft-1' }, error: null }, // games.update
+      { data: refused ? null : { id: 'draft-1' }, error: refused }, // games.update
     ]);
     signIn('admin-1');
     const { saveDraftAction } = await import('./actions');
@@ -1635,6 +1639,15 @@ describe('a format that is off (#3199)', () => {
     expect(lastRedirect()).toContain('error=mini_cup_setup_unreadable');
     expect(writes()).toEqual([]);
   });
+
+  it.each(['knockout_allowance_locked', 'knockout_setup_locked'])(
+    'the database says %s: the organiser is back in the form with a sentence, and no player is written',
+    async (message) => {
+      await saveMiniCup({ game_mode: 'mini_cup', mode_config: MINI_CUP }, {}, { code: 'P0001', message });
+      expect(lastRedirect()).toBe('/admin/games/draft-1/edit?error=knockout_setup_locked&step=5');
+      expect(writes().filter((c) => c.table === 'game_players')).toEqual([]);
+    },
+  );
 
   it('an unreadable minicup can still be switched to another format', async () => {
     await saveMiniCup(
