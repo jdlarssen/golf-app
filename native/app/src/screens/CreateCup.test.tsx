@@ -33,6 +33,7 @@ jest.mock('../components/cup/CupPlayersBody', () => ({
   },
 }));
 jest.mock('@react-navigation/native', () => ({
+  useIsFocused: () => true,
   useFocusEffect: (callback: () => void) => {
     require('react').useEffect(callback, [callback]);
   },
