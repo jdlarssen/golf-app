@@ -188,16 +188,17 @@ try {
     await phone.vent('cup-finish-name', 40);
     await press(`cup-finish-open-match-${m}`);
     const button = 'cup-finish-match-submit';
+    const screen = () => til(() => phone.nodes().filter((n) => n.seen), (all) => all.some((n) => n.id.startsWith('cup-finish-')), 5);
+    // The button carries its words twice: on itself and on the line inside it.
+    const label = (all) => { const box = all.find((n) => n.id === button); return box ? all.filter((n) => n.text && n.y1 >= box.y1 - 2 && n.y2 <= box.y2 + 2).map((n) => n.text)[0] : 'borte'; };
     await phone.vent(button, 20);
-    check('kamp 6 før: knappen', await sier(button, 'Avslutt kampen'), 'Avslutt kampen');
     await til(() => node(button)?.enabled, Boolean, 15);
+    check('kamp 6 før: knappen', label(await screen()), 'Avslutt kampen');
     const at = node(button);
     phone.bilde('k6-for');
     // The phone wakes and reads the cup. That answer comes after the match is over and before the tap has its own answer.
     const woke = await hold('GET', `/api/cup/${d}/manage`); const tap = await hold('POST', `/api/cup/${d}/matches/${m}/finish`, 'after');
     const gone = (all) => all.some((n) => n.id === 'cup-finish-match-gone' || /ikke i gang lenger|Noen andre/.test(n.text));
-    const screen = () => til(() => phone.nodes().filter((n) => n.seen), (all) => all.some((n) => n.id.startsWith('cup-finish-')), 5);
-    const label = (all) => { const box = all.find((n) => n.id === button); return box ? all.filter((n) => n.text && n.y1 >= box.y1 - 2 && n.y2 <= box.y2 + 2).map((n) => n.text)[0] : 'borte'; };
     try {
       await phone.bortOgTilbake();
       await woke.caught();

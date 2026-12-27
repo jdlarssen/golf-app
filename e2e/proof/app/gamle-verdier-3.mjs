@@ -79,7 +79,8 @@ try {
     await phone.vent('game-home-screen', 40);
     const row = `organiser-candidate-${even.id}`;
     await press('organiser-add-toggle');
-    await phone.vent('organiser-candidate-search', 30);
+    // The list may open below the edge of the screen.
+    if (!(await find('organiser-candidate-search'))) throw new Error('the list to add a player from did not open');
     await searchEven('organiser-candidate-search');
     check('8 «Legg til spiller»: Even er ikke i lista', phone.ser(row), false);
     phone.bilde('p8-legg-til-for');
@@ -87,7 +88,7 @@ try {
     await press('organiser-add-toggle');
     await borte('organiser-candidate-search', 'game-home-screen');
     await press('organiser-add-toggle');
-    await phone.vent('organiser-candidate-search', 30);
+    if (!(await find('organiser-candidate-search'))) throw new Error('the list to add a player from did not open again');
     check('8 «Legg til spiller» åpnet igjen: Even er i lista', await til(() => phone.ser(row), Boolean, 25) || await find(row), true);
     phone.bilde('p8-legg-til-etter');
   });
