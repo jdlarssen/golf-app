@@ -1,5 +1,6 @@
-import { buildKnockoutBallConfig, buildMiniCupConfig, type KnockoutBracket, type MiniCupAward } from '../miniCup';
+import { buildKnockoutBallConfig, buildMiniCupConfig, type MiniCupAward } from '../miniCup';
 import { stampNewGameModeConfig } from '../modeConfigEdit';
+import type { KnockoutBracket } from '@/lib/knockout/setup';
 import { computeMiniCup, type MiniCupResult } from '@/lib/scoring/modes/miniCup';
 
 /** Par 4 on holes 1–18, one stroke index per hole. */

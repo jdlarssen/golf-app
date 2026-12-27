@@ -3,10 +3,10 @@ import {
   buildKnockoutBallConfig,
   buildMiniCupConfig,
   MINI_CUP_TIE_RULES,
-  type KnockoutBracket,
   type MiniCupAward,
   type MiniCupMatchId,
 } from '@/lib/games/miniCup';
+import type { KnockoutBracket } from '@/lib/knockout/setup';
 import { computeMiniCup, miniCupFinal, type MiniCupResult } from './miniCup';
 import type { ScoringHole, ScoringHoleScore, ScoringPlayer } from './types';
 

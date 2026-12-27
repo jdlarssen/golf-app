@@ -4,12 +4,16 @@ import {
   buildMiniCupConfig,
   MINI_CUP_TIE_RULES,
   readMiniCupConfig,
-  type KnockoutBracket,
   type MiniCupConfig,
 } from './miniCup';
 import { isUnknownMiniCupSetup as olderBuildCannotRead } from './__fixtures__/miniCupReaderBeforeBrackets';
 import { stampNewGameModeConfig } from './modeConfigEdit';
-import { KNOCKOUT_ROUNDS, KNOCKOUT_SIZES, knockoutBallCount } from '@/lib/knockout/setup';
+import {
+  KNOCKOUT_ROUNDS,
+  KNOCKOUT_SIZES,
+  knockoutBallCount,
+  type KnockoutBracket,
+} from '@/lib/knockout/setup';
 
 // A ball in a knockout for eight or sixteen (#3199): the setup of an ordinary
 // minicup with `bracket`, and `awarded` when the organiser decided a match.

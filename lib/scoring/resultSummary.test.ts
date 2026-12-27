@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { KnockoutBracket } from '@/lib/games/miniCup';
+import type { KnockoutBracket } from '@/lib/knockout/setup';
 import { computeResultSummaries } from './resultSummary';
 import type { ModeResult } from './modes/types';
 

@@ -9,8 +9,7 @@ import {
   swapPlayers,
   type BallSeats,
 } from './bracket';
-import type { KnockoutBracket } from '@/lib/games/miniCup';
-import { KNOCKOUT_ROUND2_FOR, KNOCKOUT_SIZES, knockoutBallCount } from './setup';
+import { KNOCKOUT_ROUND2_FOR, KNOCKOUT_SIZES, knockoutBallCount, type KnockoutBracket } from './setup';
 
 /** Players named by their number in the field: `p1` has the lowest handicap. */
 const field = (size: number) =>
