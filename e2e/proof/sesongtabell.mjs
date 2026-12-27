@@ -102,7 +102,12 @@ try {
   check('ligasiden: «Beste 10» og gruppeoverskriften står der', `${first.heads.includes('Beste 10')} ${first.groups}`, 'true Ikke rangert ennå');
   await drag(page, 9999);
   // A link that takes the focus must not end up behind the locked columns.
-  const clear = await page.evaluate(() => { const link = document.querySelector('[data-testid="liga-standings-card-link"]'); link.focus(); const sum = link.closest('tr').children[2].getBoundingClientRect(); return link.getBoundingClientRect().left >= sum.right - 1; });
+  // WebKit moves the box a little after the focus, so it is measured both at once and after a moment.
+  const place = () => page.evaluate(() => { const link = document.querySelector('[data-testid="liga-standings-card-link"]'); return { link: Math.round(link.getBoundingClientRect().left), sum: Math.round(link.closest('tr').children[2].getBoundingClientRect().right), scrolled: Math.round(link.closest('table').parentElement.scrollLeft), focused: document.activeElement === link }; });
+  await page.evaluate(() => document.querySelector('[data-testid="liga-standings-card-link"]').focus());
+  const atOnce = await place(); await page.waitForTimeout(800); const later = await place();
+  console.log('  fokus:', JSON.stringify({ atOnce, later }));
+  const clear = later.focused && later.link >= later.sum - 1;
   check('ligasiden: en lenke med fokus havner ikke bak de låste kolonnene', clear, true);
   await drag(page, 9999);
   await page.getByTestId('liga-standings-row').nth(1).getByTestId('liga-standings-card-link').last().click();
@@ -119,8 +124,10 @@ try {
   check('tre runder: ingen celle er låst', await page.getByTestId('liga-standings').locator('.sticky').count(), 0);
   await page.screenshot({ path: `${out}/3-tre-runder.png` });
 
-  await open(page, `/embed/liga/${total.spectate_token}`);
-  check('innbyggingen: begge gruppeoverskriftene står der', (await measure(page)).groups, 'Ikke rangert, Ikke rangert ennå');
-  await dragged(page, 'innbyggingen', '4-innbyggingen');
+  // Those who see the embed are not signed in, and have not chosen a language here.
+  const visitor = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, baseURL: BASE, locale: 'nb-NO' })).newPage();
+  await open(visitor, `/embed/liga/${total.spectate_token}`);
+  check('innbyggingen: begge gruppeoverskriftene står der', (await measure(visitor)).groups, 'Ikke rangert, Ikke rangert ennå');
+  await dragged(visitor, 'innbyggingen', '4-innbyggingen');
 } finally { await browser.close(); }
 end();
