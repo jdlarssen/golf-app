@@ -181,6 +181,19 @@ describe('LeagueStandingsTable — column order, open round and groups (#1378)',
     table.querySelectorAll('th, td').forEach((el) => expect(el.className).not.toMatch(/(^|\s)bg-/));
   });
 
+  // #3042: only the rounds scroll sideways.
+  it('locks the place, the name and the sum in every row, and no round', () => {
+    renderTable();
+    const table = screen.getByTestId('liga-standings');
+    const lines = [table.querySelector('thead tr')!, ...screen.getAllByTestId('liga-standings-row')];
+    for (const line of lines) {
+      const cells = [...line.children] as HTMLElement[];
+      const left = cells.map((c) => (c.classList.contains('sticky') ? c.style.left : null));
+      expect(left).toEqual(['0px', '28px', '138px', null, null]);
+    }
+    expect(within(screen.getByTestId('liga-standings-group-notRanked')).getByText('Ikke rangert')).toHaveClass('sticky');
+  });
+
   it('no open round: no dot', () => {
     renderTable({ openRoundId: null });
     expect(screen.queryByTestId('liga-standings-open-col')).toBeNull();
