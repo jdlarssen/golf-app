@@ -76,7 +76,7 @@ import { describeWebLinkFailure, friendLinkPath, webUrl } from '../lib/webLink';
 import { PageTitle } from '../components/PageTitle';
 import { Avatar, Pill, RowsCard, type AvatarTone } from '../components/friends/FriendParts';
 import { ChevronIcon } from '../components/icons/Icons';
-import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
+import { KEYBOARD_SCROLL_PROPS, KEYBOARD_TAP_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
 import type { ScreenProps } from '../navigation';
 import type { FriendPageRelation } from './FriendPage';
 import { FONTS, fraunces, interLine, TAP, useTheme } from '../theme';
@@ -458,6 +458,7 @@ export function Friends({ navigation, route }: ScreenProps<'Friends'>) {
           <View style={styles.section} testID="friends-suggestions">
             <Text style={[ui.kicker, styles.label]}>{FRIENDS_TEXT.suggestionsSection}</Text>
             <EdgeFadeScrollView
+              {...KEYBOARD_TAP_PROPS}
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.suggestionRow}
               testID="friends-suggestion-row"

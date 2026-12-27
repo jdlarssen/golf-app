@@ -127,6 +127,8 @@ describe('Friends', () => {
     fetchFriendsMock.mockResolvedValue({ ok: true, data: { ...FULL, suggestions: many } });
     await renderScreen();
     const row = await screen.findByTestId('friends-suggestion-row');
+    // Søkefeltet over kan ha tastaturet oppe: raden slipper første trykk fram.
+    expect(row.props.keyboardShouldPersistTaps).toBe('handled');
     await fireEvent(row, 'layout', { nativeEvent: { layout: { width: 358, height: 150 } } });
     await fireEvent(row, 'contentSizeChange', 548, 150);
     expect(screen.getByTestId('edge-fade-right', { hidden: true })).toBeTruthy();

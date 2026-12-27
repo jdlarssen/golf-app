@@ -394,6 +394,15 @@ it('sidepoengene i en cup, med tallfelt, sprer KEYBOARD_SCROLL_PROPS på rullefe
   expect(spreads(target[0])).toBe(true);
 });
 
+// Rullefelt uten eget tekstfelt, der et ark over dem har et, eller der tastaturet kan
+// være oppe når de vises. Trykket går gjennom hvert rullefelt over knappen i
+// React-treet, også når knappen står i en Modal.
+it.each([['screens/FriendPage.tsx', 1]])('%s sprer KEYBOARD_TAP_PROPS på rullefeltet (%i)', (file, count) => {
+  const vertical = scrollViewOpeners(read(file)).filter(isVertical);
+  expect(vertical).toHaveLength(count);
+  expect(vertical.filter((o) => !o.includes('{...KEYBOARD_TAP_PROPS}'))).toEqual([]);
+});
+
 describe('Android-halvdelen: roten er pakket inn', () => {
   const app = fs.readFileSync(path.join(SRC, '..', 'App.tsx'), 'utf8');
   const wrapped = (inner: string) =>
