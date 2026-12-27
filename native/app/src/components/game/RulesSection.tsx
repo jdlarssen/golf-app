@@ -7,9 +7,11 @@
 import type { ComponentRef, Ref } from 'react';
 import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { resolveFormatContentKey } from '../../../../../lib/games/formatLabel';
+import { knockoutBallOf } from '../../../../../lib/games/miniCup';
 import { expectedTeamSize } from '../../../../../lib/games/teamScope';
 import { MODE_LABELS, type GameMode } from '../../../../../lib/scoring/modes/types';
 import { formatGuideFor } from '../../lib/formatGuideCopy';
+import { KNOCKOUT_BALL_GUIDE } from '../../lib/knockoutSetupCopy';
 import { rulesHeading } from '../../lib/ticketCopy';
 import { useTheme } from '../../theme';
 
@@ -28,9 +30,12 @@ export function RulesSection({
   const { colors, ui } = useTheme();
   if (!Object.hasOwn(MODE_LABELS, gameMode)) return null;
   const mode = gameMode as GameMode;
-  const guide = formatGuideFor(
-    resolveFormatContentKey(mode, expectedTeamSize(modeConfig as { team_size?: number } | null)),
-  );
+  // #3199: formatets egen tekst handler om fire spillere og én runde.
+  const guide = mode === 'mini_cup' && knockoutBallOf(modeConfig)
+    ? KNOCKOUT_BALL_GUIDE
+    : formatGuideFor(
+        resolveFormatContentKey(mode, expectedTeamSize(modeConfig as { team_size?: number } | null)),
+      );
   if (!guide) return null;
 
   return (
