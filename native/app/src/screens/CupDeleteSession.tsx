@@ -49,7 +49,7 @@ export function CupDeleteSession({ route, navigation }: ScreenProps<'CupDeleteSe
     const session = result.view.sessions.find((one) => one.id === sessionId);
     return { ok: true as const, count: session ? deliveredTeams(session) : null };
   }, [cupId, sessionId]);
-  // Tallet som står på skjermen, etter at serveren har svart en gang.
+  // Tallet som står på skjermen når knappen virker. Før det er ingen endring å si fra om.
   const shown = useRef<number | null>(null);
   useEffect(() => {
     shown.current = answered ? count : null;
