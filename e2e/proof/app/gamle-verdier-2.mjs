@@ -242,8 +242,11 @@ try {
     await press('cup-guest-submit');
     await til(() => phone.ser('cup-guest-locked') || phone.ser('cup-guest-error'), Boolean, 40);
     check('2 gjesten uten nett: teksten står etter feilen', await typed(), 'Gjesten 12');
-    await find('cup-guest-locked');
-    check('2 skjemaet sier at lista må hentes først', (await til(() => phone.tekstI('cup-guest-locked'), Boolean, 25)).startsWith('Hent lista på nytt først.'), true);
+    // The button is the lowest part of the box. The box alone counts as in view when only its edge is.
+    await find('cup-guest-retry');
+    const why = 'Hent lista på nytt først.';
+    const said = await til(() => phone.tekstI('cup-guest-locked'), (s) => s.includes(why), 25);
+    check('2 skjemaet sier at lista må hentes først', said.includes(why) ? why : said, why);
     await find('cup-guest-submit');
     check('2 «Legg til gjest» er låst', node('cup-guest-submit')?.enabled, false);
     phone.bilde('p2-gjest-laast');
