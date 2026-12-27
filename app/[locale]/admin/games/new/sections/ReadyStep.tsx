@@ -44,7 +44,6 @@ import { InvitationPreviewCard } from './InvitationPreviewCard';
 import { ReadyChecklist, type ReadyChecklistItem } from './ReadyChecklist';
 import { ReadySettings } from './ReadySettings';
 import { settleSubmit } from '../submitOutcome';
-import { useRefusalMessage } from '../useRefusalMessage';
 import { RepeatWeeklyCard } from './RepeatWeeklyCard';
 import { EveningReminderCard, eveningReminderPreview } from './EveningReminderCard';
 import { SeatsAndDeadlineCard } from './SeatsAndDeadlineCard';
@@ -61,16 +60,8 @@ import {
   type ReadyRowTarget,
 } from '@/lib/wizard/readyChecklistRules';
 
-/** «Ingen feil»-formen; delt så useActionState-initen er referanse-stabil. */
+type SaveAction = (formData: FormData) => Promise<EditGameResult | void>;
 const NO_ERROR: EditGameResult = { error: '' };
-
-/**
- * Server-svaret pluss en stempel-teller. Publiser og «Lagre som utkast» har
- * hver sin useActionState, og uten en felles teller vet ikke banneret hvilket
- * av de to svarene som er det ferskeste.
- */
-type SubmitState = EditGameResult & { seq: number };
-const NO_SUBMIT: SubmitState = { error: '', seq: 0 };
 
 type Props = {
   state: GameFormState;
@@ -93,9 +84,13 @@ type Props = {
    * its local draft only on `true`.
    */
   onSubmitResult?: (ok: boolean) => void;
+  /** A refused save. GameWizard holds it, so it stands when the organiser leaves this step. */
+  onRefused: (answer: EditGameResult) => void;
+  /** The sentence for the latest refusal, or null. */
+  refusal: string | null;
 };
 
-export function ReadyStep({ state, mode, onGoToStep, onSubmitStart, onSubmitResult }: Props) {
+export function ReadyStep({ state, mode, onGoToStep, onSubmitStart, onSubmitResult, onRefused, refusal }: Props) {
   const t = useTranslations('wizard.ready');
   const tWizard = useTranslations('wizard');
   const tBasics = useTranslations('wizard.sections.basics');
@@ -183,38 +178,23 @@ export function ReadyStep({ state, mode, onGoToStep, onSubmitStart, onSubmitResu
   // slettet alt arrangøren hadde fylt ut. Samme mønster som CreateLigaForm.
   // Hookene kalles ubetinget (resolveActions kan gi null for edit-scheduled),
   // så guarden ligger inne i closuren.
-  // Stempel-teller delt av begge hookene: hvert svar som kommer i mål får et
-  // høyere tall enn det forrige, så banneret kan vise det ferskeste. Uten den
-  // låste en publiser-feil banneret for godt — et påfølgende utkast-forsøk
-  // som feilet med en ANNEN kode viste fortsatt publiser-teksten.
   // #1398: `isPending` er tredje element fra useActionState. Uten den sto
   // knappen helt uendret mens forsøket kjørte — arrangøren på steg 5 fikk
   // ingen kvittering på at noe skjedde, og kunne trykke om igjen.
-  const resultSeq = useRef(0);
-  const [publishResult, publishAction, publishPending] = useActionState(
-    async (_prev: SubmitState, formData: FormData): Promise<SubmitState> => {
+  const send =
+    (save: SaveAction | undefined) =>
+    async (_prev: null, formData: FormData): Promise<null> => {
       // Audit 20.11 (p11): a success redirects, and Next rejects the promise
       // with the redirect; settleSubmit reads that as the success it is.
-      const result = await settleSubmit(
-        async () => (await actions?.publish(formData)) ?? NO_ERROR,
+      const answer = await settleSubmit(
+        async () => (await save?.(formData)) ?? NO_ERROR,
         (ok) => onSubmitResult?.(ok),
       );
-      return { ...result, seq: ++resultSeq.current };
-    },
-    NO_SUBMIT,
-  );
-  const [draftResult, draftAction, draftPending] = useActionState(
-    async (_prev: SubmitState, formData: FormData): Promise<SubmitState> => {
-      // Audit 20.11 (p11): a success redirects, and Next rejects the promise
-      // with the redirect; settleSubmit reads that as the success it is.
-      const result = await settleSubmit(
-        async () => (await actions?.draft(formData)) ?? NO_ERROR,
-        (ok) => onSubmitResult?.(ok),
-      );
-      return { ...result, seq: ++resultSeq.current };
-    },
-    NO_SUBMIT,
-  );
+      if (answer.error) onRefused(answer);
+      return null;
+    };
+  const [, publishAction, publishPending] = useActionState(send(actions?.publish), null);
+  const [, draftAction, draftPending] = useActionState(send(actions?.draft), null);
 
   // #1400 (samme figur som #1397/CupSetup og #1475/CreateLigaForm): en
   // `formAction`-dispatch lar react-dom kjøre `requestFormReset` på formen —
@@ -243,10 +223,6 @@ export function ReadyStep({ state, mode, onGoToStep, onSubmitStart, onSubmitResu
     const formData = new FormData(form);
     startTransition(() => action(formData));
   }
-
-  const submitErrorMessage = useRefusalMessage(
-    draftResult.seq > publishResult.seq ? draftResult : publishResult,
-  );
 
   // ── Sjekklista ──────────────────────────────────────────────────────
   // En passert tee-off står bevisst utenfor missingForPublish (den er ugyldig,
@@ -497,9 +473,9 @@ export function ReadyStep({ state, mode, onGoToStep, onSubmitStart, onSubmitResu
           {/* #1379: serverfeilen står rett over knappen som utløste den —
               veiviseren er fortsatt montert, så alt arrangøren fylte ut er
               der. testId så e2e slipper å låse norsk copy. */}
-          {submitErrorMessage && (
+          {refusal && (
             <Banner tone="error" testId="wizard-submit-error">
-              {submitErrorMessage}
+              {refusal}
             </Banner>
           )}
           {/* #1398: mens ett forsøk kjører er BEGGE knappene ute av spill —

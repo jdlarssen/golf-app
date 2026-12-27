@@ -59,6 +59,7 @@
 
 import {
   Fragment,
+  startTransition,
   useEffect,
   useMemo,
   useRef,
@@ -118,6 +119,8 @@ import { ShambleSetup } from './sections/ShambleSetup';
 import { TeeShotSection } from './sections/TeeShotSection';
 import { PatsomeSetup } from './sections/PatsomeSetup';
 import { useTranslations } from 'next-intl';
+import { useRefusalMessage } from './useRefusalMessage';
+import type { EditGameResult } from '../[id]/edit/actions';
 import type {
   CourseOption,
   PlayerOption,
@@ -253,6 +256,7 @@ const NO_RECENT_COURSES: RecentCourse[] = [];
 
 /** #2439: stable default for `clubs`, so `validClubIds` is not recomputed every render. */
 const NO_CLUB_OPTIONS: ClubOption[] = [];
+const NO_REFUSAL: EditGameResult = { error: '' };
 
 /** Hvor lenge vi venter etter siste tastetrykk før utkastet skrives. */
 const DRAFT_WRITE_DEBOUNCE_MS = 400;
@@ -541,6 +545,11 @@ function WizardBody({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+
+  // The latest refused save, held here so it stands on every step: until the next answer, only
+  // that is said, and not an older error from the address.
+  const [refused, setRefused] = useState<EditGameResult>(NO_REFUSAL);
+  const refusal = useRefusalMessage(refused);
 
   // #498: format-arket. #2260: «Reglene» på kortet og på den valgte raden
   // åpner det på sitt format (focusKey = slug); «?»-knappen i toppen er borte.
@@ -1070,6 +1079,8 @@ function WizardBody({
     if (storageKey) clearWizardDraft(storageKey);
     lastWrittenRef.current = null;
     setSavedOk(false);
+    // Along with the redirect, so an old error in the address is not seen on the way.
+    startTransition(() => setRefused(NO_REFUSAL));
   }
 
   // Neste-knappen gates per steg. Mangel-tekst under knappen henter første
@@ -1564,6 +1575,8 @@ function WizardBody({
             onGoToStep={goToStep}
             onSubmitStart={handleSubmitStart}
             onSubmitResult={handleSubmitResult}
+            onRefused={setRefused}
+            refusal={refusal}
           />
         </div>
       )}
