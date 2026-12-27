@@ -167,10 +167,12 @@ export function ValueRow({
       style={[styles.valueRow, ruled && { borderTopWidth: 1, borderTopColor: colors.divider }]}
       testID={testID}
     >
-      <Text style={[text.p14, { color: colors.muted }]}>{label}</Text>
-      <Text style={[value ? text.b14 : text.p14, styles.value, { color: value ? colors.text : colors.muted }]}>
-        {value ?? empty}
-      </Text>
+      <View style={styles.valueWords} testID={`${testID}-words`}>
+        <Text style={[text.p14, { color: colors.muted }]}>{label}</Text>
+        <Text style={[value ? text.b14 : text.p14, styles.value, { color: value ? colors.text : colors.muted }]}>
+          {value ?? empty}
+        </Text>
+      </View>
       {disabled ? null : (
         <ChevronIcon direction={expanded ? 'down' : 'right'} color={colors.primary} size={18} strokeWidth={2} />
       )}
@@ -255,6 +257,8 @@ const styles = StyleSheet.create({
   },
   buttonText: { ...interLine(16, 20, { multiline: true }), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   busy: { opacity: 0.45 },
-  valueRow: { minHeight: 48, paddingVertical: 8, paddingHorizontal: 12, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', gap: 10 },
-  value: { flexGrow: 1, flexShrink: 1, textAlign: 'right' },
+  valueRow: { minHeight: 48, paddingVertical: 8, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  valueWords: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 10 },
+  // Får ikke svaret plass ved siden av, går det ned på neste linje. Krymper det, blir det én bokstav per linje på største skrift.
+  value: { flexGrow: 1, flexShrink: 0, maxWidth: '100%', textAlign: 'right' },
 });

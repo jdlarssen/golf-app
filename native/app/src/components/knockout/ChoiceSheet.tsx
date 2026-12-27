@@ -1,7 +1,7 @@
 // #3199: arket med én liste å velge fra: bane, tee, minutter mellom ballene, og en
 // annen spiller. Med `footer` velger et trykk bare raden, og knappen bekrefter.
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, Text, TextInput } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { FONTS, interLine, useTheme } from '../../theme';
 import { BottomSheet, Card, LinkButton, RadioMark, text } from '../cup/round/parts';
 import { Tap } from '../Tap';
@@ -77,8 +77,10 @@ export function ChoiceSheet({
                 testID={`${testID}-${choice.id}`}
               >
                 <RadioMark on={on} />
-                <Text style={[on ? text.b14 : text.p14, styles.grow, { color: colors.text }]}>{choice.title}</Text>
-                {choice.right ? <Text style={[text.p13, { color: colors.muted }]}>{choice.right}</Text> : null}
+                <View style={styles.words}>
+                  <Text style={[on ? text.b14 : text.p14, styles.title, { color: colors.text }]}>{choice.title}</Text>
+                  {choice.right ? <Text style={[text.p13, { color: colors.muted }]}>{choice.right}</Text> : null}
+                </View>
               </Tap>
             );
           })}
@@ -103,5 +105,6 @@ const styles = StyleSheet.create({
   },
   list: { marginTop: 10 },
   row: { minHeight: 48, paddingVertical: 7, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  grow: { flex: 1, minWidth: 0 },
+  words: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 12 },
+  title: { flexGrow: 1, flexShrink: 0, maxWidth: '100%' },
 });
