@@ -364,6 +364,8 @@ export function shouldConfirmParticipation(
  *  - **Matchplay (#1880):** `team_number` er en side i duellen, så det står
  *    «Side N» — og ingen Flight, for en duell er alltid flight 1. En side
  *    utenfor {1, 2} er utdatert data og får ingen merkelapp.
+ *  - **Sluttspill (#3199):** ingen merkelapp. `team_number` er plassen som sier
+ *    hvem som møter hvem, og ballen er alltid én gruppe på fire.
  *  - **Alt annet:** Flight og Lag som før.
  *
  * ⚠️ **n telles av `wolfRotationPlayers`, ikke av «aktive spillere».** Webbens
@@ -403,6 +405,8 @@ export function rosterPlacementMarks(
   // Hard space (U+00A0) between the word and its number (K8-9): at the largest
   // text size a normal space let the number wrap alone onto the next line.
   const marks: string[] = [];
+
+  if (gameMode === 'mini_cup') return marks;
 
   if (isMatchplayMode(gameMode)) {
     if (player.teamNumber === 1 || player.teamNumber === 2) {

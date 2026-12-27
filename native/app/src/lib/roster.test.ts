@@ -382,6 +382,15 @@ describe('rosterMarks', () => {
     expect(rosterMarks(players[1], 'round_robin', players)).toEqual([]);
   });
 
+  // #3199: in a Sluttspill `team_number` is the seat that says who meets whom.
+  // Everyone plays alone, and the ball is always one group of four.
+  it('viser verken lag eller flight i Sluttspill', () => {
+    const players = [1, 2, 3, 4].map((seat) =>
+      player({ userId: `p${seat}`, teamNumber: seat, flightNumber: 1 }),
+    );
+    for (const p of players) expect(rosterMarks(p, 'mini_cup', players)).toEqual([]);
+  });
+
   // K8-9: at the largest text size «Flight 1 · Lag 1» wrapped and left «1»
   // alone on the next line. The word and its number must not separate.
   it('holder ordet og tallet sammen med hardt mellomrom (K8-9)', () => {
