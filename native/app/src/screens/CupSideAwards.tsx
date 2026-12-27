@@ -239,6 +239,8 @@ function WinnerCard({
       // Rettet av en annen imens: vis det nye, og lagre ikke før neste trykk.
       if (now.award && now.award.kind !== 'gir' && changedByOther(winnerOf(now.award), choice, draft)) {
         setDraft(null);
+        // Under et søk vises bare treffene, og da kunne den andres vinner stått valgt uten å synes.
+        setSearch('');
         setError(FINISH_APP_TEXT.awardChanged);
         return;
       }
