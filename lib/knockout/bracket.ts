@@ -7,9 +7,11 @@
 // (`link_knockout_round`, 0289).
 //
 // Pure file, no server imports: the app bundles it through Metro.
-import { MINI_CUP_PLAYERS, type KnockoutBracket, type MiniCupMatchId } from '@/lib/games/miniCup';
+import type { MiniCupMatchId } from '@/lib/games/miniCup';
 import {
+  BALL_PLAYERS,
   KNOCKOUT_SIZES,
+  type KnockoutBracket,
   type KnockoutRound2For,
   type KnockoutSize,
 } from './setup';
@@ -84,8 +86,8 @@ export function nextRoundBalls(
   round2For: KnockoutRound2For,
   orders: readonly BallSeats[],
 ): BallSeats[] {
-  if (orders.length !== size / MINI_CUP_PLAYERS) {
-    throw new Error(`Round 1 has ${size / MINI_CUP_PLAYERS} balls, got ${orders.length}`);
+  if (orders.length !== size / BALL_PLAYERS) {
+    throw new Error(`Round 1 has ${size / BALL_PLAYERS} balls, got ${orders.length}`);
   }
   const byRank = [0, 1, 2, 3].flatMap((rank) => orders.map((order) => order[rank]));
   const balls = inBalls(byRank);
@@ -136,18 +138,18 @@ export function sharedPlaceAfterRound1(
   round2For: KnockoutRound2For,
   rank: BallRank,
 ): number | null {
-  const ballInRound2 = Math.ceil((rank * (size / MINI_CUP_PLAYERS)) / MINI_CUP_PLAYERS);
+  const ballInRound2 = Math.ceil((rank * (size / BALL_PLAYERS)) / BALL_PLAYERS);
   return round2For === 'all' || ballInRound2 === 1 ? null : placeInRound2(ballInRound2, 1);
 }
 
 function placeInRound2(ball: number, rank: BallRank): number {
-  return MINI_CUP_PLAYERS * (ball - 1) + rank;
+  return BALL_PLAYERS * (ball - 1) + rank;
 }
 
 function inBalls(userIds: readonly string[]): BallSeats[] {
   return Array.from(
-    { length: userIds.length / MINI_CUP_PLAYERS },
-    (_, i) => userIds.slice(i * MINI_CUP_PLAYERS, (i + 1) * MINI_CUP_PLAYERS) as BallSeats,
+    { length: userIds.length / BALL_PLAYERS },
+    (_, i) => userIds.slice(i * BALL_PLAYERS, (i + 1) * BALL_PLAYERS) as BallSeats,
   );
 }
 
