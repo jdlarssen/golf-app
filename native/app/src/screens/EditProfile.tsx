@@ -148,6 +148,12 @@ function valuesFrom(profile: {
   };
 }
 
+/** «15,0» og «15» er samme handicap. */
+const sameNumber = (a: string, b: string) => {
+  const [x, y] = [a, b].map((text) => text.trim().replace(',', '.'));
+  return x === y || (x !== '' && y !== '' && Number(x) === Number(y));
+};
+
 /**
  * Webbens `dirty`, felt for felt: står det noe i skjemaet som ikke er lagret? Trimmet på
  * tekstfeltene, for et mellomrom på slutten er ikke en endring parseren ville lagret uansett.
@@ -156,7 +162,7 @@ function hasUnsaved(values: FormValues, stored: FormValues): boolean {
   return (
     values.name.trim() !== stored.name.trim() ||
     values.nickname.trim() !== stored.nickname.trim() ||
-    values.magnitude.trim() !== stored.magnitude.trim() ||
+    !sameNumber(values.magnitude, stored.magnitude) ||
     values.isPlus !== stored.isPlus ||
     values.gender !== stored.gender ||
     values.level !== stored.level
@@ -183,9 +189,9 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
 
   const dirty = values !== null && stored !== null && hasUnsaved(values, stored);
   // Det som står i skjemaet nå, for svar som kommer etter at det ble tegnet.
-  const now = useRef({ touched, dirty });
+  const now = useRef({ touched, dirty, error });
   useEffect(() => {
-    now.current = { touched, dirty };
+    now.current = { touched, dirty, error };
   });
 
   const latest = useLatestLoad();
@@ -197,8 +203,12 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
       const fresh = valuesFrom(row);
       setStored(fresh);
       setLoadFailed(false);
-      // Lagringen kan ha nådd fram uten at svaret gjorde det. Er alt lagret, er feilen over.
-      if (!hasUnsaved({ ...fresh, ...now.current.touched }, fresh)) setError(null);
+      // Lagringen kan ha nådd fram uten at svaret gjorde det. Er alt lagret, er feilen over, og
+      // feltene følger serveren igjen.
+      if (now.current.error !== null && !hasUnsaved({ ...fresh, ...now.current.touched }, fresh)) {
+        setError(null);
+        setTouched({});
+      }
     } catch (err: unknown) {
       console.error('[EditProfile] profiloppslag feilet', err);
       if (latest.isCurrent(token)) setLoadFailed(true);
@@ -287,7 +297,10 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
           return;
         }
         // Svaret kom ikke fram, men en henting imens viste at alt er lagret.
-        if (result.reason === 'network' && !now.current.dirty) return;
+        if (result.reason === 'network' && !now.current.dirty) {
+          setTouched({});
+          return;
+        }
         setError(describeProfileSaveFailure(result.reason));
       })
       .catch((err: unknown) => {

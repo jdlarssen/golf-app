@@ -352,10 +352,10 @@ describe('EditProfile: profilen er endret et annet sted', () => {
 
   // Lagringen nådde fram, men svaret gjorde det ikke. `late`: svaret feiler først etter hentingen.
   describe.each([false, true])('svaret på lagringen kom ikke fram (hentingen kom først: %s)', (late) => {
-    const saveThenWake = async (now: ReturnType<typeof row>) => {
+    const saveThenWake = async (now: ReturnType<typeof row>, typed = '14,2') => {
       let fail = (_: unknown) => {};
       await renderScreen();
-      await fireEvent.changeText(screen.getByTestId('edit-profile-hcp'), '14,2');
+      await fireEvent.changeText(screen.getByTestId('edit-profile-hcp'), typed);
       saveProfileMock.mockReturnValueOnce(new Promise((resolve) => (fail = resolve)));
       await fireEvent.press(screen.getByTestId('edit-profile-save'));
       fetchOwnProfileMock.mockResolvedValue(now);
@@ -369,6 +369,22 @@ describe('EditProfile: profilen er endret et annet sted', () => {
       await saveThenWake(row(14.2));
       expect(screen.queryByTestId('edit-profile-error')).toBeNull();
       expect(screen.getByTestId('edit-profile-save')).toBeDisabled();
+    });
+
+    it.each([['14.2', 14.2], ['15,0', 15]])('skrevet «%s», lagret som %s: det er det samme tallet', async (typed, hcp) => {
+      await saveThenWake(row(hcp), typed);
+      expect(screen.queryByTestId('edit-profile-error')).toBeNull();
+      expect(screen.getByTestId('edit-profile-save')).toBeDisabled();
+    });
+
+    it('alt er lagret: endres tallet et annet sted etterpå, lagres ikke det gamle over det', async () => {
+      await saveThenWake(row(14.2));
+      fetchOwnProfileMock.mockResolvedValue(row(11.1));
+      await act(async () => fireForeground());
+      expect(field('edit-profile-hcp')).toBe('11,1');
+      await fireEvent.changeText(screen.getByTestId('edit-profile-nickname'), 'Kari');
+      await fireEvent.press(screen.getByTestId('edit-profile-save'));
+      await waitFor(() => expect(saveProfileMock).toHaveBeenLastCalledWith(expect.objectContaining({ hcpIndex: '11,1', nickname: 'Kari' })));
     });
 
     it('noe er ikke lagret: feillinja står, og «Lagre» kan trykkes', async () => {
