@@ -16,8 +16,9 @@ const round1 = (over: Partial<BallInPlay>[] = []): BallInPlay[] =>
 /** The final: b1 went home after hole 5, so nobody has won it. */
 const FINAL: BallInPlay = { round: 2, ball: 1, players: ['a1', 'b1', 'a3', 'b3'], holes: { b1: 5 } };
 const award = (over: Partial<Parameters<typeof awardMatch>[0]> = {}) =>
-  awardMatch({ actorId: 'a1', isAdmin: false, knockoutId: 'k1', gameId: gameIdOf(1, 1), matchId: 'sf1', winnerUserId: 'a2', ...over });
-const awardFinal = (winnerUserId = 'b1') => award({ gameId: gameIdOf(2, 1), matchId: 'final', winnerUserId });
+  awardMatch({ actorId: 'a1', isAdmin: false, knockoutId: 'k1', gameId: gameIdOf(1, 1), matchId: 'sf1', winnerUserId: 'a2', shownWinnerUserId: null, ...over });
+const awardFinal = (winnerUserId = 'b1', shownWinnerUserId: string | null = null) =>
+  award({ gameId: gameIdOf(2, 1), matchId: 'final', winnerUserId, shownWinnerUserId });
 const game = (round: number, ball: number) => db.rows('games').find((g) => g.id === gameIdOf(round, ball))!;
 const stored = (round: number, ball: number) =>
   Object.fromEntries(
@@ -42,8 +43,14 @@ describe('the organiser decides a match', () => {
 
   it('a new choice takes the place of the old one', async () => {
     seedKnockout(db, { balls: round1([{ status: 'active', holes: 3, awarded: [{ match: 'sf1', seat: 2 }] }]) });
-    expect(await award({ winnerUserId: 'a1' })).toEqual({ ok: true, resultUpdated: true });
+    expect(await award({ winnerUserId: 'a1', shownWinnerUserId: 'a2' })).toEqual({ ok: true, resultUpdated: true });
     expect(game(1, 1).mode_config).toMatchObject({ awarded: [{ match: 'sf1', seat: 1 }] });
+  });
+
+  it('one of them has left the round, and the other goes through', async () => {
+    seedKnockout(db, { balls: round1([{ status: 'active', holes: 3 }]) });
+    db.rows('game_players').find((p) => p.user_id === 'a1')!.withdrawn_at = '2099-05-01T09:00:00Z';
+    expect(await award()).toEqual({ ok: true, resultUpdated: true });
   });
 
   it('a global admin may too', async () => {
@@ -57,7 +64,7 @@ describe('the organiser decides a match', () => {
     expect(stored(2, 1)).toEqual({ b1: 1, a1: 2, a3: 3, b3: 4 });
     expect(game(2, 1).round_report).toBeNull();
     // Changed afterwards.
-    expect(await awardFinal('a1')).toEqual({ ok: true, resultUpdated: true });
+    expect(await awardFinal('a1', 'b1')).toEqual({ ok: true, resultUpdated: true });
     expect(stored(2, 1)).toMatchObject({ a1: 1, b1: 2 });
   });
 
@@ -70,7 +77,7 @@ describe('the organiser decides a match', () => {
 
   it('the places could not be stored: the choice stands, and the answer says so', async () => {
     seedKnockout(db, { balls: [...round1(LOCKED), FINAL] });
-    db.failNext('update game_players', { times: 9 });
+    db.failNext('update game_players', { times: 99 });
     expect(await awardFinal()).toEqual({ ok: true, resultUpdated: false });
     expect(game(2, 1).mode_config).toMatchObject({ awarded: [{ match: 'final', seat: 2 }] });
     expect(errors).toHaveBeenCalled();
@@ -87,8 +94,69 @@ describe('the organiser decides a match', () => {
   it('an old place left behind is not taken for the new one', async () => {
     seedKnockout(db, { balls: [...round1(LOCKED), FINAL] });
     await awardFinal('a1');
-    db.failNext('update game_players', { times: 9 });
-    expect(await awardFinal('b1')).toEqual({ ok: true, resultUpdated: false });
+    db.failNext('update game_players', { times: 99 });
+    expect(await awardFinal('b1', 'a1')).toEqual({ ok: true, resultUpdated: false });
+  });
+
+  it('the ball ends while the match is decided: the places follow the choice', async () => {
+    seedKnockout(db, { balls: [...round1(LOCKED), { ...FINAL, status: 'active' }] });
+    db.beforeNext('rpc award_knockout_match', () => {
+      Object.assign(game(2, 1), { status: 'finished', round_report: 'Finalen er åpen' });
+    });
+    expect(await awardFinal()).toEqual({ ok: true, resultUpdated: true });
+    expect(stored(2, 1)).toEqual({ b1: 1, a1: 2, a3: 3, b3: 4 });
+    expect(game(2, 1).round_report).toBeNull();
+  });
+
+  it('somebody else’s older places land in between: they are stored again', async () => {
+    seedKnockout(db, { balls: [...round1(LOCKED), FINAL] });
+    let writes = 0;
+    const land = () => {
+      writes += 1;
+      if (writes < 4) return db.beforeNext('update game_players', land);
+      for (const p of db.rows('game_players')) if (p.game_id === 'r2-1') p.result_summary = null;
+    };
+    db.beforeNext('update game_players', land);
+    expect(await awardFinal()).toEqual({ ok: true, resultUpdated: true });
+    expect(stored(2, 1)).toEqual({ b1: 1, a1: 2, a3: 3, b3: 4 });
+  });
+
+  it('somebody else chose another winner right after: the answer is not that this one stands', async () => {
+    seedKnockout(db, { balls: [...round1(LOCKED), FINAL] });
+    const write = db.rpcs.award_knockout_match;
+    db.rpcs.award_knockout_match = (args) => {
+      const answer = write(args);
+      write({ ...args, p_seat: 1 });
+      return answer;
+    };
+    expect(await awardFinal()).toEqual({ ok: false, reason: 'changed' });
+  });
+
+  it('the old report could not be taken away: the answer says so', async () => {
+    seedKnockout(db, { balls: [...round1(LOCKED), FINAL] });
+    db.failNext('update games');
+    expect(await awardFinal()).toEqual({ ok: true, resultUpdated: false });
+    expect(game(2, 1).round_report).toBe('Rapporten');
+  });
+
+  describe('sixteen: a first match in the last round moves the places', () => {
+    // a1 left after hole 2, so the first match was open when the ball ended.
+    const ball: BallInPlay = { round: 2, ball: 1, players: ['a1', 'b1', 'c1', 'd1'], strokes: { a1: 3, b1: 4, c1: 5, d1: 6 }, holes: { a1: 2 } };
+    const seed = () =>
+      seedKnockout(db, { size: 16, balls: [...playersOf(16).map((players, i) => ({ round: 1 as const, ball: i + 1, players })), ball] });
+    const awardFirst = () => award({ gameId: gameIdOf(2, 1), matchId: 'sf1', winnerUserId: 'b1' });
+
+    it('the final gets its players, and the places are stored', async () => {
+      seed();
+      expect(await awardFirst()).toEqual({ ok: true, resultUpdated: true });
+      expect(stored(2, 1)).toMatchObject({ b1: 1, c1: 2 });
+    });
+
+    it('they could not be stored: the answer says so', async () => {
+      seed();
+      db.failNext('update game_players', { times: 99 });
+      expect(await awardFirst()).toEqual({ ok: true, resultUpdated: false });
+    });
   });
 
   it('the database answers with nothing: that is not a choice that is stored', async () => {
@@ -122,6 +190,20 @@ describe('what the server refuses', () => {
     open();
     expect(await award(over)).toEqual({ ok: false, reason });
     expect(db.rpcCalls).toEqual([]);
+  });
+
+  it('the screen showed another winner than there is now', async () => {
+    seedKnockout(db, { balls: round1([{ status: 'active', holes: 3, awarded: [{ match: 'sf1', seat: 2 }] }]) });
+    expect(await award({ winnerUserId: 'a1', shownWinnerUserId: null })).toEqual({ ok: false, reason: 'changed' });
+    expect(await award({ winnerUserId: 'a1', shownWinnerUserId: 'a1' })).toEqual({ ok: false, reason: 'changed' });
+    expect(db.rpcCalls).toEqual([]);
+    // The same choice again is a second try, whatever the screen showed.
+    expect(await award({ winnerUserId: 'a2', shownWinnerUserId: null })).toEqual({ ok: true, resultUpdated: true });
+  });
+
+  it('the screen showed a winner, and the match is open again', async () => {
+    open();
+    expect(await award({ shownWinnerUserId: 'a1' })).toEqual({ ok: false, reason: 'changed' });
   });
 
   it('a match that was won on the course', async () => {

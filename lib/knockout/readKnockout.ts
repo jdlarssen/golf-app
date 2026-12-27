@@ -11,8 +11,9 @@ import { buildKnockoutView, type KnockoutView } from './view';
 // page and the server code for round 2 all ask here, so they agree on who meets
 // whom.
 //
-// It reads with the service role. The caller has checked that the one who asks
-// may see it (`can_view_knockout`, 0289, asked with their own client).
+// It reads with the service role, and does not ask who wants to know. A caller
+// answers that before anything from here is sent on: the route for one knockout
+// with `can_view_knockout` (0289), the two that change it with `organiserRefusal`.
 
 const GAME_COLUMNS =
   'id, status, scheduled_tee_off_at, ended_at, game_mode, mode_config, course_id, hole_from, hole_to, source_game_id, hcp_allowance_pct';

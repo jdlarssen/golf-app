@@ -8,7 +8,7 @@ const plan = {
   balls: [seats(1), seats(5)],
   courseId: id(50),
   teeBoxId: id(51),
-  firstTeeOffAt: '2027-05-01T08:00:00.000Z',
+  firstTeeOffAt: '2099-05-01T08:00:00.000Z',
   intervalMinutes: 10,
   timezone: 'Europe/Oslo',
 };
@@ -33,11 +33,11 @@ describe('the name and the tee time of each ball', () => {
   });
 
   it('ball by ball, as many minutes apart as the organiser chose', () => {
-    expect(ballTeeOffs('2027-05-01T08:00:00.000Z', 12, 4)).toEqual([
-      '2027-05-01T08:00:00.000Z',
-      '2027-05-01T08:12:00.000Z',
-      '2027-05-01T08:24:00.000Z',
-      '2027-05-01T08:36:00.000Z',
+    expect(ballTeeOffs('2099-05-01T08:00:00.000Z', 12, 4)).toEqual([
+      '2099-05-01T08:00:00.000Z',
+      '2099-05-01T08:12:00.000Z',
+      '2099-05-01T08:24:00.000Z',
+      '2099-05-01T08:36:00.000Z',
     ]);
   });
 });
@@ -45,6 +45,18 @@ describe('the name and the tee time of each ball', () => {
 describe('what the app sends', () => {
   it('a whole knockout, with the spaces around the name taken off', () => {
     expect(readKnockoutRequest(knockout)).toEqual({ ...knockout, name: 'Vårcupen', size: 8 });
+  });
+
+  it('the same id and the same time are written the same way', () => {
+    const upper = (value: string) => value.toUpperCase();
+    const mixed = 'abcdef00-0000-4000-8000-000000000001';
+    const sent = {
+      ...knockout, id: upper(mixed), courseId: upper(mixed), teeBoxId: upper(mixed),
+      balls: [[mixed, ...seats(2).slice(1)].map(upper), seats(5)], firstTeeOffAt: '2099-05-01T10:00:00+02:00',
+    };
+    expect(readKnockoutRequest(sent)).toMatchObject({
+      id: mixed, courseId: mixed, teeBoxId: mixed, balls: [[mixed, ...seats(2).slice(1)], seats(5)], firstTeeOffAt: '2099-05-01T08:00:00.000Z',
+    });
   });
 
   it('a round alone', () => {
@@ -59,6 +71,9 @@ describe('what the app sends', () => {
     ['no course', { courseId: null }],
     ['no tee', { teeBoxId: '' }],
     ['a time that is not one', { firstTeeOffAt: 'i morgen' }],
+    ['a number for a time', { firstTeeOffAt: '1' }],
+    ['a time without a zone', { firstTeeOffAt: '2099-05-01T08:00:00' }],
+    ['a day that is not one', { firstTeeOffAt: '2099-13-41T08:00:00Z' }],
     ['nine minutes', { intervalMinutes: 9 }],
     ['a zone that is not one', { timezone: 'Hjemme' }],
     ['an id that is not one', { id: 'x' }],

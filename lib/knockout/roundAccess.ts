@@ -1,36 +1,52 @@
 import 'server-only';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '@/lib/database.types';
+import { isTeeOffInPast } from '@/lib/games/gamePayload';
+import { guestOnlyRoster } from '@/lib/games/guestOnlyRoster';
 import { findForeignGuestIds } from '@/lib/games/guestOwnership';
 import { getInviteEligibleIds } from '@/lib/games/inviteEligibility';
 import { getBlockedPairIds } from '@/lib/moderation/blockedPairs';
 import { getAdminClient } from '@/lib/supabase/admin';
 import type { RoundPlan } from './roundPlan';
 
-// Who can be put in a ball, and on which tee (#3199). The balls are written with the service role,
-// so these questions are asked here, before anything is written.
+// Who can be put in a ball, when, and on which tee (#3199). The balls are written
+// with the service role, so these questions are asked here, before anything is
+// written. The rules are the ones for every round.
 
 export type RoundRefusal =
-  | { reason: 'player_twice' | 'tee_unavailable' }
+  | { reason: 'player_twice' | 'tee_off_in_past' | 'tee_unavailable' }
+  /** The balls where nobody has an account, so nobody could enter a score. */
+  | { reason: 'only_guests'; balls: number[] }
   | { reason: 'player_not_allowed'; userIds: string[] };
 
-/** What stops a round, the first or the next: the tee, or somebody who cannot be in it. */
+/** What stops a round, the first or the next: the time, the tee, or somebody who cannot be in it. */
 export async function roundRefusal(args: {
   actorId: string;
   isAdmin: boolean;
+  /** Reads as the one who asks. */
+  caller: SupabaseClient<Database>;
   plan: RoundPlan;
   /** Those the organiser chose now. A player who goes on from round 1 has another rule. */
   newPlayers: readonly string[];
   guestIds: ReadonlySet<string>;
 }): Promise<RoundRefusal | null> {
-  const { plan, newPlayers: userIds } = args;
+  const { plan, guestIds, newPlayers: userIds } = args;
   const all = plan.balls.flat();
   if (new Set(all).size !== all.length) return { reason: 'player_twice' };
-  if (!(await isTeeOpen(plan))) return { reason: 'tee_unavailable' };
+  // The first ball goes out first, so it answers for all of them.
+  if (isTeeOffInPast(plan.firstTeeOffAt)) return { reason: 'tee_off_in_past' };
+  if (!(await isTeeOpen(args.caller, plan))) return { reason: 'tee_unavailable' };
+  const onlyGuests = plan.balls.flatMap((playerIds, i) =>
+    guestOnlyRoster({ playerIds, guestIds, inviteEmailCount: 0 }) === 'block' ? i + 1 : [],
+  );
+  if (onlyGuests.length > 0) return { reason: 'only_guests', balls: onlyGuests };
   const notAllowed = await playersNotAllowed({ ...args, userIds });
   return notAllowed.length > 0 ? { reason: 'player_not_allowed', userIds: notAllowed } : null;
 }
 
-async function isTeeOpen({ courseId, teeBoxId }: RoundPlan): Promise<boolean> {
-  const { data, error } = await getAdminClient()
+/** Asked as the one who asks: a proposed tee is only there for those who may see it (0268). */
+async function isTeeOpen(caller: SupabaseClient<Database>, { courseId, teeBoxId }: RoundPlan): Promise<boolean> {
+  const { data, error } = await caller
     .from('tee_boxes')
     .select('id')
     .eq('id', teeBoxId)

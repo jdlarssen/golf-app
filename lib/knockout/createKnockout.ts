@@ -1,11 +1,15 @@
 import 'server-only';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '@/lib/database.types';
 import { findGuestIds } from '@/lib/games/createGuestPlayer';
 import type { TextGuardError } from '@/lib/moderation/textGuardError';
 import { KNOCKOUT_NAME_MAX } from '@/lib/moderation/textLimits';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { announceBalls, linkRound } from './linkRound';
+import { ROUND_EXISTS } from './refusals';
 import { roundRefusal, type RoundRefusal } from './roundAccess';
 import type { KnockoutRequest } from './roundPlan';
+import { findRound } from './sameRound';
 import type { KnockoutSize } from './setup';
 
 // A new knockout for eight or sixteen, with round 1 (#3199). The caller has
@@ -13,23 +17,30 @@ import type { KnockoutSize } from './setup';
 
 export type CreateKnockoutResult =
   | { ok: true; id: string }
-  | ({ ok: false } & (RoundRefusal | { reason: 'size_not_allowed' | 'id_taken' | 'write_failed' | TextGuardError }));
+  | ({ ok: false } & (
+      | RoundRefusal
+      | { reason: 'size_not_allowed' | 'write_failed' | TextGuardError }
+      /** The organiser has a knockout with this id, and it is another one than this. */
+      | { reason: 'other_setup' }
+    ));
 
 export async function createKnockout(args: {
   actorId: string;
   isAdmin: boolean;
+  /** Reads as the one who asks. */
+  caller: SupabaseClient<Database>;
   allowedSizes: readonly KnockoutSize[];
   request: KnockoutRequest;
 }): Promise<CreateKnockoutResult> {
-  const { actorId, isAdmin, request } = args;
-  const earlier = await sameIdBefore(request.id, actorId);
+  const { actorId, isAdmin, caller, request } = args;
+  if (!args.allowedSizes.includes(request.size)) return { ok: false, reason: 'size_not_allowed' };
+  const earlier = await sameIdBefore(actorId, request);
   if (earlier) return earlier;
 
-  if (!args.allowedSizes.includes(request.size)) return { ok: false, reason: 'size_not_allowed' };
   if (request.name.length > KNOCKOUT_NAME_MAX) return { ok: false, reason: 'text_too_long' };
   const userIds = request.balls.flat();
   const guestIds = await findGuestIds(userIds);
-  const refused = await roundRefusal({ actorId, isAdmin, plan: request, newPlayers: userIds, guestIds });
+  const refused = await roundRefusal({ actorId, isAdmin, caller, plan: request, newPlayers: userIds, guestIds });
   if (refused) return { ok: false, ...refused };
 
   const { id, name, size, tie, draw, round2For } = request;
@@ -47,28 +58,40 @@ export async function createKnockout(args: {
     return { ok: true, id };
   }
   // Another call with the same id came first.
-  if (linked.refusal === 'knockout_round_exists') {
-    const other = await sameIdBefore(id, actorId);
+  if (linked.refusal === ROUND_EXISTS) {
+    const other = await sameIdBefore(actorId, request);
     if (other) return other;
   }
   if (linked.refusal) console.error('[createKnockout] refused', { id, refusal: linked.refusal });
   return { ok: false, reason: linked.textGuard ?? 'write_failed' };
 }
 
-/** The answer for an id that is in use, or `null` for a new one. A second try gets the knockout from the first. */
-async function sameIdBefore(id: string, actorId: string): Promise<CreateKnockoutResult | null> {
-  const admin = getAdminClient();
-  const { data, error } = await admin.from('knockouts').select('created_by').eq('id', id).maybeSingle();
+/**
+ * The answer for an id that is in use, or `null` for a new one. A second try gets
+ * the knockout from the first, and only when it asks for the same one.
+ */
+async function sameIdBefore(actorId: string, request: KnockoutRequest): Promise<CreateKnockoutResult | null> {
+  const { id } = request;
+  const { data: stored, error } = await getAdminClient()
+    .from('knockouts')
+    .select('created_by, name, size, tie, draw, round2_for')
+    .eq('id', id)
+    .maybeSingle();
   if (error) throw new Error(`createKnockout: ${error.message}`);
-  if (!data) return null;
-  if (data.created_by !== actorId) return { ok: false, reason: 'id_taken' };
+  if (!stored) return null;
+  if (stored.created_by !== actorId) {
+    console.error('[createKnockout] the id cannot be used', { id });
+    return { ok: false, reason: 'write_failed' };
+  }
 
-  const { data: balls, error: ballsError } = await admin
-    .from('knockout_balls')
-    .select('game_id')
-    .eq('knockout_id', id)
-    .eq('round_no', 1);
-  if (ballsError) console.error('[createKnockout] could not read the balls to invite', { id, error: ballsError });
-  await announceBalls((balls ?? []).map((ball) => ball.game_id), actorId);
+  const isSameKnockout =
+    stored.name === request.name &&
+    stored.size === request.size &&
+    stored.tie === request.tie &&
+    stored.draw === request.draw &&
+    stored.round2_for === request.round2For;
+  const found = await findRound({ knockoutId: id, round: 1, plan: request, allowancePct: request.allowancePct });
+  if (!isSameKnockout || !found?.isSame) return { ok: false, reason: 'other_setup' };
+  await announceBalls(found.gameIds, actorId);
   return { ok: true, id };
 }

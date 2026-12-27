@@ -60,11 +60,14 @@ export function ballTeeOffs(firstTeeOffAt: string, intervalMinutes: TeeInterval,
 /** `null` when something is missing or is not one of the choices: the app never sends that. */
 export function readRoundPlan(body: Record<string, unknown>): RoundPlan | null {
   const { balls, courseId, teeBoxId, firstTeeOffAt, intervalMinutes, timezone } = body;
-  if (!Array.isArray(balls) || balls.length === 0 || !balls.every(isBall)) return null;
-  if (!isId(courseId) || !isId(teeBoxId)) return null;
-  if (typeof firstTeeOffAt !== 'string' || Number.isNaN(Date.parse(firstTeeOffAt))) return null;
+  if (!Array.isArray(balls) || balls.length === 0) return null;
+  const seats = balls.map(readBall).filter((ball) => ball !== null);
+  const course = readId(courseId);
+  const tee = readId(teeBoxId);
+  const time = readTime(firstTeeOffAt);
+  if (seats.length !== balls.length || !course || !tee || !time) return null;
   if (!isTeeInterval(intervalMinutes) || !isTimeZone(timezone)) return null;
-  return { balls, courseId, teeBoxId, firstTeeOffAt, intervalMinutes, timezone };
+  return { balls: seats, courseId: course, teeBoxId: tee, firstTeeOffAt: time, intervalMinutes, timezone };
 }
 
 export function readKnockoutRequest(body: Record<string, unknown>): KnockoutRequest | null {
@@ -74,17 +77,28 @@ export function readKnockoutRequest(body: Record<string, unknown>): KnockoutRequ
   const draw = KNOCKOUT_DRAWS.find((way) => way === body.draw);
   const round2For = KNOCKOUT_ROUND2_FOR.find((choice) => choice === body.round2For);
   const name = typeof body.name === 'string' ? body.name.trim() : '';
-  const { id, allowancePct } = body;
-  if (!plan || !size || !tie || !draw || !round2For || !name || !isId(id)) return null;
+  const id = readId(body.id);
+  const { allowancePct } = body;
+  if (!plan || !size || !tie || !draw || !round2For || !name || !id) return null;
   if (typeof allowancePct !== 'number' || !Number.isInteger(allowancePct)) return null;
   if (allowancePct < 0 || allowancePct > 100) return null;
   return { ...plan, id, name, size, tie, draw, round2For, allowancePct };
 }
 
-function isBall(value: unknown): value is BallSeats {
-  return Array.isArray(value) && value.length === BALL_PLAYERS && value.every(isId);
+/** An id the way the database writes it, so two of them can be compared. `null` for anything else. */
+export function readId(value: unknown): string | null {
+  return typeof value === 'string' && isUuid(value) ? value.toLowerCase() : null;
 }
 
-function isId(value: unknown): value is string {
-  return typeof value === 'string' && isUuid(value);
+/** A moment with its zone, as `toISOString` writes it. `null` for anything else. */
+function readTime(value: unknown): string | null {
+  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d.*(Z|[+-]\d\d:\d\d)$/.test(value)) return null;
+  const time = new Date(value);
+  return Number.isNaN(time.getTime()) ? null : time.toISOString();
+}
+
+function readBall(value: unknown): BallSeats | null {
+  if (!Array.isArray(value) || value.length !== BALL_PLAYERS) return null;
+  const ids = value.flatMap((id) => readId(id) ?? []);
+  return ids.length === BALL_PLAYERS ? (ids as BallSeats) : null;
 }

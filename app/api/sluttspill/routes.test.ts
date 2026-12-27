@@ -16,8 +16,9 @@ vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => db.client }));
 const canView = vi.fn();
 vi.mock('@/lib/api/appAuth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api/appAuth')>()),
-  callerScopedClient: () => ({ rpc: (name: string, args: unknown) => canView(name, args) }),
+  callerScopedClient: () => callerClient.value,
 }));
+const callerClient = vi.hoisted(() => ({ value: null as unknown }));
 const cores = vi.hoisted(() => ({
   createKnockout: vi.fn(),
   setUpRound2: vi.fn(),
@@ -39,10 +40,10 @@ import * as award from './[id]/award/route';
 
 const plan = {
   balls: [[1, 2, 3, 4].map(id), [5, 6, 7, 8].map(id)],
-  courseId: id(50), teeBoxId: id(51), firstTeeOffAt: '2027-05-01T08:00:00.000Z', intervalMinutes: 10, timezone: 'Europe/Oslo',
+  courseId: id(50), teeBoxId: id(51), firstTeeOffAt: '2099-05-01T08:00:00.000Z', intervalMinutes: 10, timezone: 'Europe/Oslo',
 };
 const knockout = { ...plan, id: K, name: 'Vårcupen', tie: 'last_hole_won', draw: 'random', round2For: 'all', allowancePct: 100 };
-const choice = { gameId: id(60), matchId: 'final', winnerUserId: id(1) };
+const choice = { gameId: id(60), matchId: 'final', winnerUserId: id(1), shownWinnerUserId: null };
 
 const request = (token: string | null, body?: unknown) =>
   new NextRequest('http://localhost/api/sluttspill', {
@@ -52,6 +53,8 @@ const request = (token: string | null, body?: unknown) =>
   });
 const ctx = (knockoutId = K) => ({ params: Promise.resolve({ id: knockoutId }) });
 const answer = async (response: Response) => [response.status, await response.json()];
+
+const CALLER = { rpc: (name: string, args: unknown) => canView(name, args) };
 
 const ROUTES = {
   list: (token: string | null) => collection.GET(request(token)),
@@ -66,6 +69,7 @@ beforeEach(() => {
   db.reset();
   db.rows('users').push({ id: ME, is_admin: false }, { id: BOSS, is_admin: true });
   canView.mockResolvedValue({ data: true, error: null });
+  callerClient.value = CALLER;
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
@@ -89,6 +93,12 @@ describe('every route', () => {
   it.each(['create', 'nextRound', 'award'] as const)('%s: whether the caller is an admin cannot be read, so nothing is done', async (name) => {
     db.failNext('select users');
     expect(await answer(await ROUTES[name]('me'))).toEqual([500, { error: 'save_failed' }]);
+    for (const core of Object.values(cores)) expect(core).not.toHaveBeenCalled();
+  });
+
+  it.each(['create', 'read', 'nextRound'] as const)('%s: nobody can ask with the caller’s own login, so nothing is done', async (name) => {
+    callerClient.value = null;
+    expect((await ROUTES[name]('me')).status).toBe(500);
     for (const core of Object.values(cores)) expect(core).not.toHaveBeenCalled();
   });
 
@@ -139,15 +149,31 @@ describe('writing', () => {
   it('the caller comes from the login and never from the body', async () => {
     cores.createKnockout.mockResolvedValue({ ok: true, id: K });
     expect(await answer(await ROUTES.create('me', { ...knockout, actorId: BOSS, isAdmin: true }))).toEqual([200, { id: K }]);
-    expect(cores.createKnockout).toHaveBeenCalledWith({ actorId: ME, isAdmin: false, allowedSizes: [8], request: { ...knockout, size: 8 } });
+    expect(cores.createKnockout).toHaveBeenCalledWith({ actorId: ME, isAdmin: false, caller: CALLER, allowedSizes: [8], request: { ...knockout, size: 8 } });
 
     cores.setUpRound2.mockResolvedValue({ ok: true });
     expect(await answer(await ROUTES.nextRound('boss'))).toEqual([200, { ok: true }]);
-    expect(cores.setUpRound2).toHaveBeenCalledWith({ actorId: BOSS, isAdmin: true, knockoutId: K, plan });
+    expect(cores.setUpRound2).toHaveBeenCalledWith({ actorId: BOSS, isAdmin: true, caller: CALLER, knockoutId: K, plan });
 
     cores.awardMatch.mockResolvedValue({ ok: true, resultUpdated: false });
     expect(await answer(await ROUTES.award('me'))).toEqual([200, { resultUpdated: false }]);
     expect(cores.awardMatch).toHaveBeenCalledWith({ actorId: ME, isAdmin: false, knockoutId: K, ...choice });
+  });
+
+  it('the ids in a choice are written the same way', async () => {
+    cores.awardMatch.mockResolvedValue({ ok: true, resultUpdated: true });
+    const mixed = 'abcdef00-0000-4000-8000-000000000001';
+    const upper = mixed.toUpperCase();
+    await ROUTES.award('me', { gameId: upper, matchId: 'sf1', winnerUserId: upper, shownWinnerUserId: upper });
+    expect(cores.awardMatch).toHaveBeenCalledWith(expect.objectContaining({ gameId: mixed, winnerUserId: mixed, shownWinnerUserId: mixed }));
+  });
+
+  it.each([
+    ['no word about what was shown', { shownWinnerUserId: undefined }],
+    ['a winner that is not an id', { winnerUserId: 'anna' }],
+    ['a match that is not text', { matchId: 1 }],
+  ])('a choice with %s is not taken', async (_name, wrong) => {
+    expect(await answer(await ROUTES.award('me', { ...choice, ...wrong }))).toEqual([400, { error: 'invalid_request' }]);
   });
 
   it.each([

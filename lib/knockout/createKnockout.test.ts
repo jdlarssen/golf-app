@@ -30,13 +30,13 @@ const request = (size: 8 | 16 = 8, over: Partial<KnockoutRequest> = {}): Knockou
   balls: Array.from({ length: size / 4 }, (_, i) => PLAYERS.slice(i * 4, i * 4 + 4)) as KnockoutRequest['balls'],
   courseId: 'course',
   teeBoxId: 'tee',
-  firstTeeOffAt: '2027-05-01T08:00:00.000Z',
+  firstTeeOffAt: '2099-05-01T08:00:00.000Z',
   intervalMinutes: 10,
   timezone: 'Europe/Oslo',
   ...over,
 });
 const create = (over: Partial<Parameters<typeof createKnockout>[0]> = {}) =>
-  createKnockout({ actorId: 'p1', isAdmin: false, allowedSizes: [8, 16], request: request(), ...over });
+  createKnockout({ actorId: 'p1', isAdmin: false, caller: db.client as never, allowedSizes: [8, 16], request: request(), ...over });
 const left = () => ({ games: db.rows('games').length, players: db.rows('game_players').length, knockouts: db.rows('knockouts').length });
 const NOTHING = { games: 0, players: 0, knockouts: 0 };
 
@@ -60,8 +60,8 @@ describe('a new knockout', () => {
 
     const games = db.rows('games');
     expect(games.map((g) => [g.name, g.scheduled_tee_off_at])).toEqual([
-      ['Vårcupen, runde 1, ball A', '2027-05-01T08:00:00.000Z'],
-      ['Vårcupen, runde 1, ball B', '2027-05-01T08:10:00.000Z'],
+      ['Vårcupen, runde 1, ball A', '2099-05-01T08:00:00.000Z'],
+      ['Vårcupen, runde 1, ball B', '2099-05-01T08:10:00.000Z'],
     ]);
     for (const [i, game] of games.entries()) {
       expect(game).toMatchObject({
@@ -138,13 +138,20 @@ describe('a step fails', () => {
     expect(left()).toEqual({ games: 2, players: 8, knockouts: 1 });
   });
 
-  it('nobody can say whether the balls were linked: nothing is taken away, and the next try finds them', async () => {
+  it('nobody can say whether the balls were linked: those that are stand, and the next try finds them', async () => {
     db.failNext('rpc link_knockout_round', { how: 'lost' });
-    db.failNext('select knockout_balls');
+    db.failNext('select knockout_balls', { times: 2 });
     expect(await create()).toEqual({ ok: false, reason: 'write_failed' });
     expect(left()).toEqual({ games: 2, players: 8, knockouts: 1 });
     expect(await create()).toEqual({ ok: true, id: 'k1' });
     expect(left().games).toBe(2);
+  });
+
+  it('nobody can say whether the balls were linked, and they were not: nothing is left', async () => {
+    db.failNext('rpc link_knockout_round');
+    db.failNext('select knockout_balls', { times: 2 });
+    expect(await create()).toEqual({ ok: false, reason: 'write_failed' });
+    expect(left()).toEqual(NOTHING);
   });
 
   it('the balls are linked while the server looks: they stand', async () => {
@@ -195,22 +202,96 @@ describe('the same id again', () => {
     expect(notify).toHaveBeenCalledTimes(2);
   });
 
-  it('from somebody else', async () => {
+  it('from somebody else: the answer is the one for anything that fails', async () => {
     await create();
-    expect(await create({ actorId: 'p2' })).toEqual({ ok: false, reason: 'id_taken' });
+    expect(await create({ actorId: 'p2' })).toEqual({ ok: false, reason: 'write_failed' });
     expect(left().games).toBe(2);
   });
 
-  it('two at once: one knockout, and the balls of the second are gone', async () => {
-    db.beforeNext('rpc link_knockout_round', () => {
-      db.rows('knockouts').push({ id: 'k1', created_by: 'p1' });
-    });
+  it('the size is asked for first, so the answer is the same for an id that is in use', async () => {
+    await create();
+    expect(await create({ actorId: 'p2', allowedSizes: [] })).toEqual({ ok: false, reason: 'size_not_allowed' });
+  });
+
+  it.each<[string, Partial<KnockoutRequest>]>([
+    ['a player on another seat', { balls: [['p2', 'p1', 'p3', 'p4'], ['p5', 'p6', 'p7', 'p8']] }],
+    ['another player', { balls: [['p1', 'p2', 'p3', 'p4'], ['p5', 'p6', 'p7', 'p9']] }],
+    ['another course', { courseId: 'other' }],
+    ['another tee', { teeBoxId: 'other' }],
+    ['another time', { firstTeeOffAt: '2099-05-01T09:00:00.000Z' }],
+    ['more minutes between', { intervalMinutes: 12 }],
+    ['another zone', { timezone: 'Europe/London' }],
+    ['another name', { name: 'Høstcupen' }],
+    ['another share', { allowancePct: 100 }],
+    ['another rule', { tie: 'last_hole_won' }],
+    ['another draw', { draw: 'handicap' }],
+    ['another round 2', { round2For: 'top_four' }],
+    ['another size', { ...request(16) }],
+  ])('with %s: it is not taken for the same one', async (_name, over) => {
+    await create();
+    expect(await create({ request: request(8, over) })).toEqual({ ok: false, reason: 'other_setup' });
+    expect(left()).toEqual({ games: 2, players: 8, knockouts: 1 });
+  });
+
+  it('the time comes back from the database in another shape', async () => {
+    await create();
+    for (const game of db.rows('games')) game.scheduled_tee_off_at = String(game.scheduled_tee_off_at).replace('.000Z', '+00:00');
     expect(await create()).toEqual({ ok: true, id: 'k1' });
-    expect(left()).toEqual({ games: 0, players: 0, knockouts: 1 });
+  });
+
+  it.each(['select knockouts', 'select knockout_balls', 'select games', 'select game_players'] as const)(
+    '%s fails: an error, and never «the same one»',
+    async (step) => {
+      await create();
+      db.failNext(step);
+      await expect(create()).rejects.toThrow();
+    },
+  );
+
+  it('two at once: one knockout, and the balls of the second are gone', async () => {
+    const { rpcs } = db;
+    const link = rpcs.link_knockout_round;
+    rpcs.link_knockout_round = (args) => {
+      // The other call wins: its balls are copies of these.
+      rpcs.link_knockout_round = link;
+      const ids = (args.p_game_ids as string[]).map((id) => `other-${id}`);
+      (args.p_game_ids as string[]).forEach((id, i) => {
+        db.rows('games').push({ ...db.rows('games').find((g) => g.id === id), id: ids[i] });
+        db.rows('game_players').push(...db.rows('game_players').filter((p) => p.game_id === id).map((p) => ({ ...p, game_id: ids[i] })));
+      });
+      link({ ...args, p_game_ids: ids });
+      return link(args);
+    };
+    expect(await create()).toEqual({ ok: true, id: 'k1' });
+    expect(left()).toEqual({ games: 2, players: 8, knockouts: 1 });
+    expect(db.rows('games').every((g) => String(g.id).startsWith('other-'))).toBe(true);
   });
 });
 
 describe('what the server refuses', () => {
+  it('a tee time that has passed, with the same few minutes as for every round', async () => {
+    const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+    expect(await create({ request: request(8, { firstTeeOffAt: at(-6) }) })).toEqual({ ok: false, reason: 'tee_off_in_past' });
+    expect(left()).toEqual(NOTHING);
+    expect(await create({ request: request(8, { firstTeeOffAt: at(-4) }) })).toEqual({ ok: true, id: 'k1' });
+  });
+
+  it('the same knockout again when its tee time has passed: the one that is there', async () => {
+    await create();
+    for (const game of db.rows('games')) game.scheduled_tee_off_at = String(game.scheduled_tee_off_at).replace('2099', '2020');
+    expect(await create({ request: request(8, { firstTeeOffAt: '2020-05-01T08:00:00.000Z' }) })).toEqual({ ok: true, id: 'k1' });
+  });
+
+  it('a tee the one who asks may not see', async () => {
+    const caller = createFakeKnockoutDb();
+    expect(await create({ caller: caller.client as never })).toEqual({ ok: false, reason: 'tee_unavailable' });
+  });
+
+  it('a ball where nobody can log in, and says which', async () => {
+    for (const user of db.rows('users')) if (['p5', 'p6', 'p7'].includes(user.id as string)) user.is_guest = true;
+    expect(await create()).toEqual({ ok: false, reason: 'only_guests', balls: [2] });
+    expect(left()).toEqual(NOTHING);
+  });
   it('a size that is not switched on', async () => {
     expect(await create({ allowedSizes: [] })).toEqual({ ok: false, reason: 'size_not_allowed' });
     expect(db.ops.filter((op) => op.kind !== 'select')).toEqual([]);

@@ -26,3 +26,12 @@ export type KnockoutListResponse = {
 };
 
 export type KnockoutResponse = { knockout: KnockoutView; canManage: boolean };
+
+/** The organiser's choice in a match nobody won. */
+export type AwardMatchRequest = {
+  gameId: string;
+  matchId: string;
+  winnerUserId: string;
+  /** The winner the screen shows now, or `null` when the match is open. */
+  shownWinnerUserId: string | null;
+};

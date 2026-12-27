@@ -1,6 +1,6 @@
 import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
-import { authenticatedUserId } from '@/lib/api/appAuth';
+import { authenticatedUserId, callerScopedClient } from '@/lib/api/appAuth';
 import { getAdminClient } from '@/lib/supabase/admin';
 import type { AwardMatchResult } from './awardMatch';
 import type { CreateKnockoutResult } from './createKnockout';
@@ -17,11 +17,13 @@ const STATUS: Record<Refusal['reason'], number> = {
   not_found: 404,
   not_organiser: 403,
   size_not_allowed: 409,
-  id_taken: 409,
+  other_setup: 409,
   player_twice: 409,
   player_not_allowed: 409,
   pick_another: 409,
+  tee_off_in_past: 409,
   tee_unavailable: 409,
+  only_guests: 409,
   blocked_word: 409,
   text_too_long: 409,
   round1_not_done: 409,
@@ -58,6 +60,13 @@ export async function forUser(
     console.error(`[api/sluttspill] ${fallback}`, error);
     return answerError(fallback, 500);
   }
+}
+
+/** A client that reads as the one who asks. Throws without one, so nothing is read as somebody else. */
+export function asCaller(request: NextRequest) {
+  const caller = callerScopedClient(request);
+  if (!caller) throw new Error('caller-scoped client unavailable');
+  return caller;
 }
 
 /** Global admin. Throws when it cannot be read, so nobody is refused or let in by an error. */

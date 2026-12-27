@@ -2,10 +2,11 @@
 // who meets whom next, and the places. Results only, never the strokes.
 //
 // Pure file, no server imports: the app bundles it through Metro.
-import type { MiniCupMatchId } from '@/lib/games/miniCup';
+import { buildKnockoutBallConfig, type MiniCupMatchId } from '@/lib/games/miniCup';
 import type { GameStatus } from '@/lib/games/status';
 import type { MiniCupDecision, MiniCupMatchLine, MiniCupResult } from '@/lib/scoring/modes/miniCup';
 import {
+  BALL_RANKS,
   knockoutMatchName,
   knockoutPlace,
   nextRoundBalls,
@@ -15,6 +16,7 @@ import {
   type KnockoutMatchName,
 } from './bracket';
 import {
+  BALL_PLAYERS,
   knockoutBallCount,
   type KnockoutBracket,
   type KnockoutRound,
@@ -29,6 +31,8 @@ export type KnockoutMatchView = {
   to: number;
   status: MiniCupMatchLine['status'];
   sides: [string | null, string | null];
+  /** Nobody sits where a player should be. The other `null` in `sides` is a match that is not decided. */
+  isSeatEmpty: boolean;
   winnerUserId: string | null;
   decision: MiniCupDecision | null;
   /** Counted over every hole played, also after the match was won. `result` is «2&1» when it was won on the course. */
@@ -136,21 +140,23 @@ function ballView(size: KnockoutSize, { result, lockedOrder, ...ball }: BallInpu
 
 /** The four by place, or `null` while a place is open. */
 function orderOf(players: MiniCupResult['players']): BallSeats | null {
-  const order = ([1, 2, 3, 4] as const).flatMap((rank) => players.find((p) => p.rank === rank)?.userId ?? []);
-  return order.length === 4 ? (order as BallSeats) : null;
+  const order = BALL_RANKS.flatMap((rank) => players.find((p) => p.rank === rank)?.userId ?? []);
+  return order.length === BALL_PLAYERS ? (order as BallSeats) : null;
 }
 
 function matchView(bracket: KnockoutBracket, line: MiniCupMatchLine): KnockoutMatchView[] {
   const name = knockoutMatchName(bracket, line.id);
   if (!name) return [];
-  const { id, from, to, status, sides, winnerUserId, decision, match } = line;
-  const score = match && {
-    holesUp: match.holesUp,
-    holesPlayed: match.holesPlayed,
-    holesRemaining: match.holesRemaining,
-    result: match.result?.formatted ?? null,
+  const { id, from, to, status, sides, winnerUserId, decision, match: played } = line;
+  const score = played && {
+    holesUp: played.holesUp,
+    holesPlayed: played.holesPlayed,
+    holesRemaining: played.holesRemaining,
+    result: played.result?.formatted ?? null,
   };
-  return [{ id, name, from, to, status, sides, winnerUserId, decision, score }];
+  const setup = buildKnockoutBallConfig({ bracket }).matches.find((match) => match.id === id);
+  const isSeatEmpty = sides.some((side, i) => side === null && setup !== undefined && 'seat' in setup.sides[i]);
+  return [{ id, name, from, to, status, sides, isSeatEmpty, winnerUserId, decision, score }];
 }
 
 /** The balls that should be there. Round 2 is asked for as soon as one of its balls is. */
@@ -174,7 +180,7 @@ function stateOf(balls: KnockoutBallView[], missing: KnockoutView['missing']): K
 function upcomingBalls(size: KnockoutSize, round2For: KnockoutRound2For, balls: KnockoutBallView[]): UpcomingSeat[][] {
   const seats = new Map<string, UpcomingSeat>();
   const orders = balls.map(({ ball, order }) =>
-    ([1, 2, 3, 4] as const).map((rank) => {
+    BALL_RANKS.map((rank) => {
       const key = `${ball}:${rank}`;
       seats.set(key, order ? { userId: order[rank - 1] } : { rank, ball });
       return key;
@@ -183,14 +189,18 @@ function upcomingBalls(size: KnockoutSize, round2For: KnockoutRound2For, balls: 
   return nextRoundBalls(size, round2For, orders as BallSeats[]).map((ball) => ball.map((key) => seats.get(key)!));
 }
 
-/** A place counts when the ball that gives it is finished. */
+/**
+ * A place counts when the ball that gives it is finished. A player who took a
+ * seat in round 2 plays for a place there, and shares none from round 1.
+ */
 function placesSoFar(size: KnockoutSize, round2For: KnockoutRound2For, balls: KnockoutBallView[]): KnockoutView['places'] {
+  const inRound2 = new Set(balls.filter((b) => b.round === 2).flatMap((b) => b.players.map((p) => p.userId)));
   return balls
     .flatMap(({ round, ball, order }) =>
       (order ?? []).flatMap((userId, i) => {
         const rank = (i + 1) as BallRank;
         const own = knockoutPlace({ size, round, ball }, rank);
-        const place = own ?? sharedPlaceAfterRound1(size, round2For, rank);
+        const place = own ?? (inRound2.has(userId) ? null : sharedPlaceAfterRound1(size, round2For, rank));
         return place === null ? [] : [{ userId, place, shared: own === null }];
       }),
     )
