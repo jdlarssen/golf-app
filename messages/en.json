@@ -9312,6 +9312,37 @@
     "orderInBall": "No.",
     "playerInBall": "Player in ball {ball}",
     "orderHeading": "The order in ball {ball}",
-    "you": "You"
+    "you": "You",
+    "list": {
+      "round": "Round {round}",
+      "matchesDone": "{n, plural, one {1 match done} other {{n} matches done}}",
+      "ball": "Ball {ball}",
+      "ballPlaces": "Ball {ball} · places {from}–{to}",
+      "inBall": "ball {ball}",
+      "clock": "{time}",
+      "meets": "You play {name} {match, select, round_of_16 {in the round of 16} quarter_final {in the quarterfinal} semifinal {in the semifinal} final {in the final} placing {in the placing match} for_place {for {place}th place} other {in the bronze final}}",
+      "round2NotSet": "Round 2 is not set up yet",
+      "place": "You got {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place",
+      "shared": "Done. Shared {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place",
+      "waits": "You are done in ball {ball}",
+      "waitsWhy": "The rest is ready when the ball is finished and every match has a winner.",
+      "noSeat": "You have no match yet",
+      "noSeatWhy": "The organiser has to give you a spot.",
+      "out": "You are not in round 2",
+      "outWhy": "Another player has the spot.",
+      "winnerOf": "the winner of ball {ball}",
+      "rankIn": "no. {rank} in ball {ball}",
+      "winnersMeet": "the winners meet",
+      "losersMeet": "the losers meet",
+      "leads": "{name} leads by {n}",
+      "level": "all square",
+      "decide": "Decide the match",
+      "changeDecision": "Change the choice",
+      "corrected": "Corrected after round 2 was set up",
+      "ballDeleted": "The ball is deleted",
+      "round2BallDeleted": "A ball is deleted. The places in that ball will not be decided.",
+      "stopped": "A ball is deleted. The knockout cannot go on.",
+      "organiserGone": "The organiser is no longer here."
+    }
   }
 }
