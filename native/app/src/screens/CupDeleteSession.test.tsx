@@ -52,6 +52,8 @@ beforeEach(() => {
   server(2);
 });
 
+const CHANGED = 'Antall lag som har levert, er endret. Se over før du sletter økten.';
+
 describe('CupDeleteSession', () => {
   it('sier hvilken økt det gjelder, og sletter først på knappen', async () => {
     await renderScreen();
@@ -135,16 +137,22 @@ describe('CupDeleteSession', () => {
     await fireEvent.press(screen.getByTestId('cup-delete-session-submit'));
     expect(deleteCupLineupSession).not.toHaveBeenCalled();
     expect(screen.getByTestId('cup-delete-session-delivered')).toHaveTextContent('Ett lag har levert. Uttaket blir borte.');
+    expect(screen.getByTestId('cup-delete-session-error')).toHaveTextContent(CHANGED);
     await fireEvent.press(screen.getByTestId('cup-delete-session-submit'));
     expect(deleteCupLineupSession).toHaveBeenCalledTimes(1);
   });
 
-  it('appen våkner: tallet hentes på nytt', async () => {
+  it('appen våkner: tallet hentes på nytt, og det står at det er endret', async () => {
     server(0);
-    await renderScreen({ delivered: 0 });
+    // Tavla sa noe annet. Det første svaret er ikke en endring.
+    await renderScreen({ delivered: 2 });
+    expect(screen.queryByTestId('cup-delete-session-error')).toBeNull();
+    await act(async () => fireForeground());
+    expect(screen.queryByTestId('cup-delete-session-error')).toBeNull();
     server(1);
     await act(async () => fireForeground());
     expect(screen.getByTestId('cup-delete-session-delivered')).toHaveTextContent('Ett lag har levert. Uttaket blir borte.');
+    expect(screen.getByTestId('cup-delete-session-error')).toHaveTextContent(CHANGED);
   });
 
   it('feiler lesingen ved trykket, slettes ingenting', async () => {
