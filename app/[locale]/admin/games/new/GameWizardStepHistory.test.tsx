@@ -616,7 +616,7 @@ describe('GameWizard — #1385 gjenopptatt utkast', () => {
     replace.mockReset().mockImplementation(writeAddress);
     expect(Array.from(document.querySelectorAll('span')).some((el) => el.textContent === 'Steg 4 av 5')).toBe(true);
   });
-  it('a draft that could not be saved says only that, not the error from the address too', async () => {
+  it('a draft that could not be saved says only that, not the error from the address, on any step', async () => {
     searchString = 'step=5';
     render(
       <AddressMessageScope>
@@ -635,6 +635,13 @@ describe('GameWizard — #1385 gjenopptatt utkast', () => {
     );
     expect(screen.getByText('Klarte ikke å lagre spillerne')).toBeInTheDocument();
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: /lagre som utkast/i })));
+    expect(screen.getByTestId('wizard-submit-error')).toBeInTheDocument();
+    expect(screen.queryByText('Klarte ikke å lagre spillerne')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^tilbake$/i }));
+    expect(screen.queryByTestId('wizard-submit-error')).toBeNull();
+    expect(screen.queryByText('Klarte ikke å lagre spillerne')).toBeNull();
+    // The refusal is still the latest answer when the organiser is back on «Klar?».
+    fireEvent.click(screen.getByRole('button', { name: /^neste/i }));
     expect(screen.getByTestId('wizard-submit-error')).toBeInTheDocument();
     expect(screen.queryByText('Klarte ikke å lagre spillerne')).toBeNull();
   });
