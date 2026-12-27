@@ -427,13 +427,13 @@ describe('a match the organiser decided', () => {
     expect(semifinal.sides.map((s) => s.won)).toEqual([true, false]);
 
     const final = miniCupResultSections(lastRound, words)[0].rows[0];
-    expect([final.result, final.why]).toEqual([null, 'Finale. Avgjort av arrangøren']);
+    expect([final.result, final.why]).toEqual([null, 'Finale · Avgjort av arrangøren']);
     expect(miniCupFinalLine(lastRound, words)).toBe('Finalen mot Bo: avgjort av arrangøren');
   });
 
   it('a screen reader hears who won it, and who decided', () => {
     expect(miniCupResultSections(lastRound, words)[0].rows[0].label).toBe(
-      'Anna mot Bo. Anna vant. Finale. Avgjort av arrangøren',
+      'Anna mot Bo. Anna vant. Finale, Avgjort av arrangøren',
     );
   });
 
@@ -445,13 +445,13 @@ describe('a match the organiser decided', () => {
     expect(line('d', 12)).toMatchObject({ title: 'Du vant bronsefinalen', sub: 'Avgjort av arrangøren' });
   });
 
-  it('before the final it says so to the one who goes through, and the opponent sees that the match starts', () => {
+  it('before the next match it says so to the one who goes through, and the opponent sees that the match starts', () => {
     const before = knockoutBall({
       bracket: { size: 16, round: 1, ball: 1 },
       awarded: [{ match: 'sf1', seat: 2 }],
     });
     expect(miniCupHoleLine(before, { ...words, userId: 'b', holeNumber: 9 })).toMatchObject({
-      title: 'Du er i finalen',
+      title: 'Du er i kvartfinalen',
       sub: 'Avgjort av arrangøren',
     });
     expect(miniCupHoleLine(before, { ...words, userId: 'c', holeNumber: 10 })?.sub).toBe('Matchen starter nå');
