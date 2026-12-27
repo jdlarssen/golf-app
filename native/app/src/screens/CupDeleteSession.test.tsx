@@ -10,6 +10,7 @@ import { CupDeleteSession } from './CupDeleteSession';
 jest.mock('../supabase', () => require('../test/supabaseMock'));
 jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 jest.mock('@react-navigation/native', () => ({
+  useIsFocused: () => true,
   useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
 }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
