@@ -1,4 +1,4 @@
-import { buildMiniCupConfig } from '../miniCup';
+import { buildKnockoutBallConfig, buildMiniCupConfig, type KnockoutBracket, type MiniCupAward } from '../miniCup';
 import { stampNewGameModeConfig } from '../modeConfigEdit';
 import { computeMiniCup, type MiniCupResult } from '@/lib/scoring/modes/miniCup';
 
@@ -42,4 +42,33 @@ export function miniCupRound(
       })),
     ),
   });
+}
+
+/**
+ * A ball in a knockout for eight or sixteen where a (seat 1) has the lowest score on every hole.
+ * b (seat 2) went home after hole `bLeavesAfter`, so the matches b is in stay
+ * open until `awarded` decides them. c beats d on hole 1 and on hole 10.
+ */
+export function knockoutBall(opts: {
+  bracket: KnockoutBracket;
+  awarded?: MiniCupAward[];
+  bLeavesAfter?: number;
+}): MiniCupResult {
+  const { bracket, awarded = [], bLeavesAfter = 3 } = opts;
+  const gross = (id: string, hole: number) => {
+    if (id === 'b') return hole > bLeavesAfter ? null : 5;
+    if (id === 'd') return hole === 1 || hole === 10 ? 5 : 4;
+    return id === 'a' ? 3 : 4;
+  };
+  const ids = ['a', 'b', 'c', 'd'];
+  return computeMiniCup(
+    { ...stampNewGameModeConfig(buildKnockoutBallConfig({ bracket })), awarded },
+    {
+      players: ids.map((userId, i) => ({ userId, teamNumber: i + 1, flightNumber: 1, courseHandicap: 10 })),
+      holes: HOLES,
+      scores: ids.flatMap((userId) =>
+        HOLES.map(({ number }) => ({ userId, holeNumber: number, gross: gross(userId, number) })),
+      ),
+    },
+  );
 }
