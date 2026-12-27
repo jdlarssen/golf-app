@@ -331,9 +331,14 @@ describe('«Rediger spill» keeps a scheduled game as it is (audit 20.11, p11)',
     const minicup = FIXTURES.find(({ mode }) => mode === 'mini_cup')!;
     const ball = { ...minicup, config: buildKnockoutBallConfig({ bracket: { size: 8, round: 1, ball: 1 } }) };
     // Every stored value is off the default, so a field that is not posted shows.
-    const stored = { registration_mode: 'open', registration_cap: 4, waitlist_enabled: true } as const;
-    const { container, payload } = saveAsItStands(ball, stored);
-    expect(payload).toMatchObject(stored);
+    // The type has one choice here: nobody plays a knockout in a team.
+    const both = { registration_type: 'solo', registration_cap: 4 } as const;
+    const stored = { ...both, registration_mode: 'open', waitlist_enabled: true, let_friends_skip_gate: false } as const;
+    const { container, payload } = saveAsItStands(ball, { ...stored, signup_deadline: '2099-06-01T18:00' });
+    expect(payload).toMatchObject({ ...stored, signup_deadline: '2099-06-01T16:00:00.000Z' });
+    // Friends go straight in only where the organiser says yes to the others.
+    const asked = { ...both, registration_mode: 'manual_approval', let_friends_skip_gate: true } as const;
+    expect(saveAsItStands(ball, asked).payload).toMatchObject(asked);
     expect(container.textContent).not.toMatch(/Påmelding|Venteliste|Gjenta hver uke/);
     // The control: four players alone have all three.
     const alone = saveAsItStands(minicup, stored).container.textContent;
