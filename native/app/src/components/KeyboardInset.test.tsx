@@ -170,7 +170,7 @@ const spreads = (opener: string) => opener.includes('{...KEYBOARD_SCROLL_PROPS}'
 
 // Hver komponent med et tekstfelt, og hvor feltet havner. En ny feltkomponent
 // faller ut av testen under til den står her.
-const FIELD_COMPONENTS: Record<string, { host: string; scrollTestID: string } | 'modal'> = {
+const FIELD_COMPONENTS: Record<string, { host: string; scrollTestID: string } | 'modal' | 'bottom-sheet'> = {
   'components/game/OrganiserSection.tsx': { host: 'screens/GameHome.tsx', scrollTestID: 'game-home-screen' },
   // #3138: e-postfeltet i «Send resultatet til gjesten», på en ferdig runde.
   'components/game/GuestResultSection.tsx': { host: 'screens/GameHome.tsx', scrollTestID: 'game-home-screen' },
@@ -204,6 +204,8 @@ const FIELD_COMPONENTS: Record<string, { host: string; scrollTestID: string } | 
   'components/hole/SideContestParts.tsx': 'modal',
   // #3019: «Fortell mer» i rapporten står i arket «Rapporter eller blokker».
   'components/moderation/ReportOrBlockSheet.tsx': 'modal',
+  // #3199: søket i «Velg en annen spiller», i det delte arket `BottomSheet`.
+  'components/knockout/ChoiceSheet.tsx': 'bottom-sheet',
   // #2675: søkefeltet over medspillerlista og over markørvalget.
   'components/PickerSearch.tsx': { host: 'screens/LeagueRoundStart.tsx', scrollTestID: 'round-start-scroll' },
   // #2840: lagnavnet og søket i lagskjemaet, i skjemaets eget rullefelt.
@@ -259,6 +261,7 @@ describe('rullefeltet på skjermer med tekstfelt', () => {
   // uten det (`undefined` på Android) lå «Legg til tee-en» under tastaturet.
   it.each([
     'components/create/SettingsSheet.tsx',
+    'components/cup/round/parts.tsx',
     ...Object.entries(FIELD_COMPONENTS)
       .filter(([, v]) => v === 'modal')
       .map(([file]) => file),
@@ -268,9 +271,17 @@ describe('rullefeltet på skjermer med tekstfelt', () => {
     expect(sheet).not.toMatch(/behavior=\{Platform\.OS/);
   });
 
+  it.each(
+    Object.entries(FIELD_COMPONENTS)
+      .filter(([, v]) => v === 'bottom-sheet')
+      .map(([file]) => file),
+  )('feltet i %s står i BottomSheet', (file) => {
+    expect(read(file)).toMatch(/<BottomSheet\b/);
+  });
+
   const hosts = [
     ...screensWithFields,
-    ...new Set(Object.values(FIELD_COMPONENTS).flatMap((v) => (v === 'modal' ? [] : [v.host]))),
+    ...new Set(Object.values(FIELD_COMPONENTS).flatMap((v) => (typeof v === 'string' ? [] : [v.host]))),
   ];
 
   it.each(hosts)('%s sprer KEYBOARD_SCROLL_PROPS på alle vertikale rullefelt', (file) => {
@@ -279,7 +290,7 @@ describe('rullefeltet på skjermer med tekstfelt', () => {
     expect(vertical.filter((o) => !spreads(o))).toEqual([]);
   });
 
-  it.each(Object.entries(FIELD_COMPONENTS).filter(([, v]) => v !== 'modal'))(
+  it.each(Object.entries(FIELD_COMPONENTS).filter(([, v]) => typeof v !== 'string'))(
     '%s havner i et rullefelt med KEYBOARD_SCROLL_PROPS',
     (_component, v) => {
       const { host, scrollTestID } = v as { host: string; scrollTestID: string };
