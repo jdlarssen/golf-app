@@ -105,6 +105,8 @@ export function createFakeKnockoutDb(opts: { tokens?: Record<string, string> } =
     foreign_guest_ids: () => ({ data: [] }),
   };
 
+  const own = { ...rpcs };
+
   const client = {
     ...base.client,
     rpc: async (name: string, args: Row): Promise<QueryResponse> => {
@@ -127,6 +129,7 @@ export function createFakeKnockoutDb(opts: { tokens?: Record<string, string> } =
     beforeNext: (name: FakeStep, run: () => void) => before.set(name, run),
     reset() {
       base.reset();
+      Object.assign(rpcs, own);
       for (const table of Object.keys(tables)) delete tables[table];
       failures.clear();
       before.clear();

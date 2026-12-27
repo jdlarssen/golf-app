@@ -21,8 +21,8 @@ import type { KnockoutRound, KnockoutSize } from './setup';
 // A step that fails takes the drafts away again. A ball that is linked is never a
 // draft, so what is deleted here is never a part of a knockout.
 //
-// Nobody is asked for permission here. The caller has checked who is asking and
-// who may be added; everything below is written with the service role.
+// Written with the service role, for a caller that has checked who is asking and
+// who may be added.
 
 export type NewRound = {
   knockout: { id: string; name: string; createdBy: string; size: KnockoutSize; tie: MiniCupTieRule };
@@ -45,7 +45,7 @@ export async function linkRound(round: NewRound): Promise<LinkRoundResult> {
   const { knockout, plan } = round;
   const gameIds = plan.balls.map(() => randomUUID());
 
-  const failure = (await writeDrafts(round, gameIds)) ?? (await link(round, gameIds));
+  const failure = await writeRound(round, gameIds);
   if (!failure) return { ok: true, gameIds };
 
   const word = refusalWord(failure);
@@ -85,6 +85,15 @@ export async function announceBalls(gameIds: readonly string[], actorId: string)
 }
 
 type WriteError = { message: string; code?: string };
+
+/** The error, or `null`. Something that throws is an error too, so the drafts are always taken away. */
+async function writeRound(round: NewRound, gameIds: string[]): Promise<WriteError | null> {
+  try {
+    return (await writeDrafts(round, gameIds)) ?? (await link(round, gameIds));
+  } catch (error) {
+    return { message: error instanceof Error ? error.message : String(error) };
+  }
+}
 
 /** The balls as drafts nobody hears about, with four players on each. The error, or `null`. */
 async function writeDrafts(round: NewRound, gameIds: string[]): Promise<WriteError | null> {
@@ -149,13 +158,14 @@ async function writeDrafts(round: NewRound, gameIds: string[]): Promise<WriteErr
 }
 
 async function link(round: NewRound, gameIds: string[]): Promise<WriteError | null> {
-  const { error } = await getAdminClient().rpc('link_knockout_round', {
+  const { data: linked, error } = await getAdminClient().rpc('link_knockout_round', {
     p_knockout_id: round.knockout.id,
     p_round_no: round.round,
     p_game_ids: gameIds,
     ...round.link,
   });
-  return error;
+  if (error) return error;
+  return linked === gameIds.length ? null : { message: `${linked} of ${gameIds.length} balls linked` };
 }
 
 async function areLinked(gameIds: string[]): Promise<'yes' | 'no' | 'unknown'> {
