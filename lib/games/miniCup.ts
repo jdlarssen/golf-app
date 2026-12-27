@@ -9,6 +9,7 @@
 // (`lib/scoring/modes/miniCup.ts`).
 //
 // Pure file, no server imports: the app bundles it through Metro.
+import type { KnockoutRound, KnockoutSize } from '@/lib/knockout/setup';
 
 /**
  * The player on one side of a match: a seat (`game_players.team_number`, 1–4),
@@ -29,6 +30,14 @@ export const MINI_CUP_DEFAULT_TIE: MiniCupTieRule = 'last_hole_won';
 export const MINI_CUP_PLAYERS = 4;
 
 // `type`, not `interface`: the config is written to a Json column.
+
+/** Which ball in a knockout this is, over two rounds. `ball` counts from 1: ball A in round 1 is 1. */
+export type KnockoutBracket = {
+  size: KnockoutSize;
+  round: KnockoutRound;
+  ball: number;
+};
+
 export type MiniCupMatch = {
   id: MiniCupMatchId;
   /** The first hole of the match, and the last (both included). */
