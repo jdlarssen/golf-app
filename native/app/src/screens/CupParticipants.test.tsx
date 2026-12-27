@@ -765,7 +765,7 @@ it('et trykk på en påmeldt spiller lukker tastaturet før arket åpnes', async
   }
 });
 
-it('to raske trykk på «Legg til» sender spilleren én gang', async () => {
+it('to raske trykk på «Legg til» sender spilleren én gang, og et nytt trykk etterpå virker', async () => {
   answer({ ok: true, view: room() });
   await renderList();
   const button = screen.getByTestId('cup-candidate-add-per');
@@ -774,4 +774,6 @@ it('to raske trykk på «Legg til» sender spilleren én gang', async () => {
     fireEvent.press(button);
   });
   expect(addCupParticipant).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByTestId('cup-candidate-add-per'));
+  expect(addCupParticipant).toHaveBeenCalledTimes(2);
 });

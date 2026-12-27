@@ -115,6 +115,13 @@ export function SideContestCard({
   const answer: Answer | null = live ?? (claim ? { winnerUserId: claim.winnerUserId, distanceM: claim.distanceM } : null);
   const loaded = claim !== undefined;
 
+  // Svaret som gjelder akkurat nå. To raske trykk kan komme før kortet er tegnet på
+  // nytt, og da skal det andre regne fra det første, ikke fra det som står tegnet.
+  const standing = useRef(answer);
+  useEffect(() => {
+    standing.current = answer;
+  });
+
   const savedBy: SavedBy | null = live
     ? { me: true }
     : claim
@@ -148,6 +155,7 @@ export function SideContestCard({
   }
 
   const save = (next: Answer) => {
+    standing.current = next;
     const mySave = ++latest.current;
     setPending({ ...next, save: mySave, holdUntil: null });
     const unsaved = startChoiceSave({ gameId, holeNumber, keys: [category], what: contestTitle(category) });
@@ -176,9 +184,10 @@ export function SideContestCard({
 
   const pick = (winnerUserId: string | null) => {
     if (!online || !loaded) return;
-    if (answer && answer.winnerUserId === winnerUserId) {
+    const now = standing.current;
+    if (now && now.winnerUserId === winnerUserId) {
       // Samme svar som står: bare etter en feil sendes det, så spilleren vet at det er lagret.
-      if (error !== null) save(answer);
+      if (error !== null) save(now);
       return;
     }
     // Avstanden hører til vinneren: en ny vinner starter uten, også uten tallet som
@@ -188,8 +197,9 @@ export function SideContestCard({
   };
 
   const commitDistance = (distanceM: number | null) => {
-    if (!online || !answer || answer.winnerUserId == null) return;
-    save({ winnerUserId: answer.winnerUserId, distanceM });
+    const now = standing.current;
+    if (!online || now?.winnerUserId == null) return;
+    save({ winnerUserId: now.winnerUserId, distanceM });
   };
 
   /**
@@ -197,15 +207,16 @@ export function SideContestCard({
    * var ugyldig, og feltet viser det lagrede igjen. Uten nett lagres ingenting.
    */
   const leaveDistance = (): boolean => {
-    const left = leaveTyped(typed.take(), answer?.distanceM ?? null);
+    const left = leaveTyped(typed.take(), standing.current?.distanceM ?? null);
     if (!online) return true;
     if (left.kind === 'save') commitDistance(left.distanceM);
     return left.kind !== 'invalid';
   };
 
   const stepBy = (direction: -1 | 1) => {
-    const next = stepTyped(typed.take(), answer?.distanceM ?? null, direction);
-    if (next != null && next !== answer?.distanceM) commitDistance(next);
+    const saved = standing.current?.distanceM ?? null;
+    const next = stepTyped(typed.take(), saved, direction);
+    if (next != null && next !== saved) commitDistance(next);
   };
 
   const closeSheet = () => {

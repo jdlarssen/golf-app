@@ -1304,6 +1304,17 @@ describe('OrganiserSection — trykk med tastaturet oppe', () => {
     expect(createGuest).toHaveBeenCalledTimes(1);
   });
 
+  it('gjesteskjemaet: feiler det, virker et nytt trykk', async () => {
+    jest.mocked(createGuest).mockResolvedValue({ ok: false, reason: 'db_error' } as never);
+    await openList();
+    await fireEvent.press(screen.getByTestId('organiser-guest-toggle'));
+    await fireEvent.changeText(screen.getByTestId('organiser-guest-form-name'), 'Hilde Moen');
+    await fireEvent.changeText(screen.getByTestId('organiser-guest-form-hcp'), '24');
+    await fireEvent.press(screen.getByTestId('organiser-guest-form-submit'));
+    await fireEvent.press(screen.getByTestId('organiser-guest-form-submit'));
+    expect(createGuest).toHaveBeenCalledTimes(2);
+  });
+
   // Et ark som åpnes mens tastaturet er oppe, løftes ikke over det.
   it('kategoritegnet og tee-tegnet lukker tastaturet før arket åpnes', async () => {
     const tee = (id: string, name: string): TeeOption => ({ id, name, color: null, ratings: null }) as never;
