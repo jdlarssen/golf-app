@@ -6,7 +6,7 @@ import type { ReactElement } from 'react';
 import { Dimensions, StyleSheet } from 'react-native';
 import type { ScreenProps } from '../navigation';
 import { rememberFinals } from '../lib/seenFinals';
-import { cupBundle, cupScores, SEMIFINALS, UNKNOWN_SETUP } from '../test/miniCupFixtures';
+import { ballSetup, cupBundle, cupScores, SEMIFINALS, UNKNOWN_SETUP } from '../test/miniCupFixtures';
 import { stackNavigation } from '../test/stackNavigation';
 import { Leaderboard } from './Leaderboard';
 
@@ -178,6 +178,46 @@ describe('resultatet av en minicup', () => {
     await show(cupBundle({ game: { ...finished, modeConfig: UNKNOWN_SETUP } }), cupScores({ through: 18 }));
     expect(screen.getByTestId('leaderboard-unknown-setup')).toHaveTextContent('Appen kjenner ikke dette oppsettet ennå.');
     expect(screen.queryByTestId('result-hero')).toBeNull();
+  });
+});
+
+// Tegningene «Resultatet» og «Hullsiden og tavla» for åtte og seksten.
+describe('en ball i et sluttspill over to runder', () => {
+  const FINAL = { ...SEMIFINALS, tuva: [2, 18], aksel: [3, 6, 10, 11, 12] };
+  const finishedBall = async (...setup: Parameters<typeof ballSetup>) => {
+    const view = await show(
+      cupBundle({ game: { status: 'finished', endedAt: '2026-12-26T13:52:00.000Z', modeConfig: ballSetup(...setup) } }),
+      cupScores({ through: 18, lost: FINAL }),
+    );
+    await waitFor(() => expect(screen.getByTestId('result-hero')).toBeTruthy());
+    return {
+      pill: view.header().header?.({ navigation: {} }).props.pill?.text,
+      places: screen.getAllByTestId(/^mini-cup-place-/).map((row) => row.props.accessibilityLabel),
+    };
+  };
+
+  it('runde 1 sier hvem som er videre, uten plass i sluttspillet', async () => {
+    const { pill, places } = await finishedBall(8, 1, 1);
+    expect(pill).toBe('Runde 1 av 2');
+    expect(screen.getByTestId('result-hero-sentence')).toHaveTextContent(/^Selma er\s*i finalen$/);
+    expect(screen.getByTestId('result-hero')).toHaveTextContent(/Tuva er nr\. 2 i ball A/);
+    expect(places).toEqual(['Nr. 1, Selma, Du', 'Nr. 2, Tuva', 'Nr. 3, Even', 'Nr. 4, Aksel']);
+    expect(screen.getByTestId('leaderboard-table')).toHaveTextContent(/^Nr\.Spiller i ball A/);
+    expect(screen.getByTestId('mini-cup-section-semifinals')).toHaveTextContent(/^Kvartfinaler · hull 1–9/);
+  });
+
+  it('runde 2, ball 2: plass 5–8, og ingen har vunnet sluttspillet', async () => {
+    const { pill, places } = await finishedBall(16, 2, 2);
+    expect(pill).toBe('Sluttresultat · 18 hull');
+    expect(screen.getByTestId('result-hero-sentence')).toHaveTextContent(/^Selma fikk\s*5\. plass$/);
+    expect(places[0]).toBe('Plass 5, Selma, Du');
+    expect(places[3]).toBe('Plass 8, Aksel');
+  });
+
+  it('to matcher over 18 hull står i én del på tavla', async () => {
+    await show(cupBundle({ game: { modeConfig: ballSetup(8, 2, 1) } }), cupScores({ through: 4, lost: { aksel: [3] } }));
+    expect(sections()).toEqual(['finals']);
+    expect(screen.getByTestId('mini-cup-match-final')).toHaveTextContent(/Finale · Selma leder etter hull 4/);
   });
 });
 
