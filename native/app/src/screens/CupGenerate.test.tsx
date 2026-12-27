@@ -504,6 +504,16 @@ it('et lag byttet under «Spillere» følger med når telefonen våkner, men ikk
   expect(screen.getByTestId('cup-generate-count-team1')).toHaveTextContent(String(teams.length));
 });
 
+it('våkner telefonen mens forslaget står, hentes ingenting', async () => {
+  await renderScreen();
+  await twoAgainstTwo();
+  await next();
+  expect(screen.getByTestId('cup-generate-submit')).toBeTruthy();
+  (fetchCupGenerate as jest.Mock).mockClear();
+  await act(async () => fireForeground());
+  expect(fetchCupGenerate).not.toHaveBeenCalled();
+});
+
 it('en henting som kommer etter «Neste», endrer ikke antallet matcher forslaget ble laget for', async () => {
   await renderScreen();
   await twoAgainstTwo();

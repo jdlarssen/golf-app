@@ -253,6 +253,19 @@ describe('HandicapSheet — tilbake fra feltet (iPhone har ingen Ferdig-tast)', 
     expect(screen.getByTestId('hcp-sheet-number')).toHaveTextContent('14,2');
   });
 
+  it('det lagrede tallet står i feltet når tastaturet går ned: arket følger det som er lagret', async () => {
+    const sheet = (stored: number) => (
+      <HandicapSheet open stored={stored} updatedAt={UPDATED} onSave={jest.fn()} onSaved={jest.fn()} onCancel={jest.fn()} />
+    );
+    const { rerender } = await render(sheet(12.4));
+    await step('increment', 3);
+    await fireEvent.press(screen.getByText('Skriv inn tallet'));
+    await fireEvent.changeText(screen.getByTestId('hcp-sheet-field'), '12,4');
+    await keyboardHides();
+    await rerender(sheet(11.9));
+    expect(save()).toHaveTextContent('Lagre 11,9');
+  });
+
   it('et tomt felt viser ingen «fra sist»', async () => {
     await renderSheet();
     await step('decrement', 4);
