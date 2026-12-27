@@ -1693,7 +1693,7 @@
       "scoring": {
         "legend": "Scoring",
         "description": "Controls what share of handicap is counted. Gross = no handicap, gross scores only.",
-        "knockoutBall": "Every group in the knockout uses {pct}% of the handicap. The share cannot be changed in one group.",
+        "knockoutBall": "{pct, plural, =0 {Every group in the knockout plays gross.} other {Every group in the knockout uses #% of the handicap.}} The share cannot be changed in one group.",
         "nettoHelper": "The share of the player's handicap that counts. NGF recommends 100% when everyone plays for themselves, and 85% in best ball and stableford in pairs."
       },
       "roundRobin": {
