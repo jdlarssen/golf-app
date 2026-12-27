@@ -1391,7 +1391,7 @@ export function GameForm({
       {/* Section 3b: Påmelding (#199) — to akser: hvem kan melde seg på, og
           hva man melder på. Defaultes til invite_only + solo så dagens flyt
           er uendret når admin ikke aktivt velger noe annet.
-          #3199: the draw fills a ball in a knockout, so nobody signs up for it.
+          #3199: the draw fills a ball in a knockout, so the form has no sign-up for it.
           The hidden fields above post what is stored. */}
       {!isKnockoutBallForm && (
         <Panel

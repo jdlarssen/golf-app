@@ -330,8 +330,8 @@ describe('«Rediger spill» keeps a scheduled game as it is (audit 20.11, p11)',
   it('a ball in a knockout has no sign-up, waiting list or weekly repeat, and saves what is stored (#3199)', () => {
     const minicup = FIXTURES.find(({ mode }) => mode === 'mini_cup')!;
     const ball = { ...minicup, config: buildKnockoutBallConfig({ bracket: { size: 8, round: 1, ball: 1 } }) };
-    // A stored value off the default, so a field that is not posted shows.
-    const stored = { registration_mode: 'open', registration_cap: 4, waitlist_enabled: false } as const;
+    // Every stored value is off the default, so a field that is not posted shows.
+    const stored = { registration_mode: 'open', registration_cap: 4, waitlist_enabled: true } as const;
     const { container, payload } = saveAsItStands(ball, stored);
     expect(payload).toMatchObject(stored);
     expect(container.textContent).not.toMatch(/Påmelding|Venteliste|Gjenta hver uke/);
