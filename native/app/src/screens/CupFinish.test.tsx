@@ -375,3 +375,15 @@ it('kampene som mangler kort, hentes på nytt når telefonen våkner', async () 
   await act(async () => fireForeground());
   expect(screen.queryByTestId('cup-finish-not-submitted')).toBeNull();
 });
+
+it.each([
+  ['hele cupen', 'cup-finish-submit'],
+  ['én kamp', 'cup-finish-match-submit'],
+])('våkner telefonen uten svar, kan %s fortsatt avsluttes', async (what, button) => {
+  answer({ ok: true, view: room({ activeMatches: [levert] }) }, { ok: false, reason: 'load_failed' });
+  await renderFinish();
+  if (what === 'én kamp') await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
+  await act(async () => fireForeground());
+  expect(screen.queryByTestId('cup-finish-stale')).toBeNull();
+  expect(screen.getByTestId(button)).toBeEnabled();
+});
