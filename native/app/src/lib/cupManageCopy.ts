@@ -203,6 +203,7 @@ export const FINISH_APP_TEXT = {
     'Noen har ikke levert scorekort i {match}. Du kan avslutte kampen likevel. Slagene deres teller fortsatt.',
   matchFinished: 'Kampen er avsluttet.',
   cancel: 'Avbryt',
+  back: 'Tilbake',
   registerLink: 'Registrer sidepoeng',
   notRunning: 'Cupen er ikke i gang.',
   stale: 'Viser lagret cup. Fikk ikke kontakt med serveren. Du trenger nett for å registrere og avslutte.',
