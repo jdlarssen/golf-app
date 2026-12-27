@@ -8,28 +8,8 @@
 # — the hostile-request RLS rig from #440 that npm's test:rls self-skips
 # without a local stack, so this is the suites' only automated gate.
 #
-# WHY migrations are applied with psql AS postgres and not by `supabase start`
-# (#1320): hosted projects apply migrations as the `postgres` role
-# (dashboard/MCP), and Supabase's default privileges are configured FOR ROLE
-# postgres — tables created that way get the platform's ALL-grants for
-# anon/authenticated/service_role, which later hardening migrations (e.g.
-# 0142) selectively revoke. The CLI's own apply runs as supabase_admin, so
-# those default grants never materialize and 12/17 suites failed with 42501.
-# The psql-as-postgres path is the one #440 verified green (19/19) — see
-# supabase/tests/README.md path B. The stack is booted with the migrations
-# dir temporarily empty to keep the CLI from applying them first.
-#
-# WHY the Supabase ports are reserved before anything else runs (#3026):
-# `supabase start` failed three times (2026-11-20, 11-21, 11-28) with
-# "failed to bind host port 0.0.0.0:54322/tcp: address already in use", green
-# on re-run with no code change. The db container is the first one the CLI
-# starts, so nothing of ours holds the port. Working hypothesis (not confirmed):
-# 54322 sits inside the kernel's ephemeral port range, and an outgoing
-# connection (image pull, registry retry, a socket in TIME_WAIT) was handed it
-# as a local port. Ports in ip_local_reserved_ports are never handed out that
-# way but can still be bound explicitly. The reserve step prints the range and
-# the reservation so the hypothesis can be checked in every run; the
-# port-diagnostics step prints who holds the ports if the signature returns.
+# How the database is started, and why the migrations run as `postgres`, is
+# written in .github/actions/local-supabase/action.yml.
 #
 # Quota (#1195): path-filtered to migration/test changes only — ordinary code
 # PRs never run this. The workflow file itself is in the paths list so the PR
@@ -44,6 +24,7 @@ on:
       - 'supabase/tests/**'
       - 'supabase/config.toml'
       - '.github/workflows/migrations-gate.yml'
+      - '.github/actions/local-supabase/**'
   workflow_dispatch:
 
 permissions:
@@ -64,22 +45,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # First on purpose (#3026): even the connections made by the steps below
-      # (setup-cli download, image pulls) must not be handed 54320-54329 as a
-      # local port. Covers db (54322) and shadow (54320) from supabase/config.toml
-      # plus the CLI's other defaults in the 5432x series.
-      - name: Reserve Supabase ports from the ephemeral range (#3026)
-        run: |
-          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
-          sysctl net.ipv4.ip_local_port_range net.ipv4.ip_local_reserved_ports
-
-      # Authenticated lookup of the latest CLI release: the unauthenticated
-      # limit (60/h per shared runner IP) makes this step flaky (#2015).
-      - uses: supabase/setup-cli@v1
-        with:
-          version: 3.2.0
-          github-token: ${{ github.token }}
-
       # The CLI's schema_migrations bookkeeping keys on the number prefix, so
       # duplicates break `supabase db` flows (#533). The psql apply below
       # wouldn't catch a duplicate — keep the invariant guarded here.
@@ -91,56 +56,11 @@ jobs:
             exit 1
           fi
 
-      # Boot the stack on an EMPTY migrations dir (see header — the CLI would
-      # apply them as supabase_admin, which skews grants vs prod).
-      - name: Boot bare local stack
-        run: |
-          mv supabase/migrations /tmp/torny_migrations
-          mkdir supabase/migrations
-          supabase start
-          rmdir supabase/migrations
-          mv /tmp/torny_migrations supabase/migrations
-
-      # If the bind-conflict signature returns despite the reservation (#3026),
-      # this names the holder of the port instead of leaving it to guesswork.
-      - name: Port diagnostics (#3026)
-        if: failure()
-        run: |
-          sudo ss -tanpo '( sport >= :54320 and sport <= :54329 )' || true
-          docker ps -a || true
-
-      # Hosted-parity default privileges (#1320, measured 2026-07-21): hosted
-      # projects ship ALTER DEFAULT PRIVILEGES for role postgres in schema
-      # public granting ALL on tables/sequences/functions to the API roles —
-      # the CLI image's bootstrap does not (its postgres-defacl carries only
-      # D/x/t on tables and no EXECUTE on functions; see run 29831991187's
-      # dump). Setting the hosted shape BEFORE the apply means every CREATE
-      # gets hosted-like grants and later hardening revokes (0142, 0140,
-      # 0137…) land on top in prod chronology. A blanket re-grant AFTER the
-      # apply would clobber exactly those revokes — do not "simplify" to that.
-      - name: Normalize default privileges to hosted shape (#1320)
-        run: |
-          PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d postgres \
-            -v ON_ERROR_STOP=1 <<'SQL'
-          alter default privileges for role postgres in schema public
-            grant all on tables to anon, authenticated, service_role;
-          alter default privileges for role postgres in schema public
-            grant all on sequences to anon, authenticated, service_role;
-          alter default privileges for role postgres in schema public
-            grant all on functions to anon, authenticated, service_role;
-          SQL
-
-      # Prod-parity apply: every migration in filename order, as postgres,
-      # ON_ERROR_STOP so the first failing statement reds the job with the
-      # file name in the log. Connection values from supabase/config.toml
-      # ([db] port 54322) + supabase/tests/README.md.
-      - name: Apply all migrations as postgres (prod-parity grants, #1320)
-        run: |
-          for f in $(ls supabase/migrations/*.sql | sort); do
-            echo "== $f"
-            PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d postgres \
-              -v ON_ERROR_STOP=1 -q -f "$f"
-          done
+      # Ports, CLI, an empty stack, hosted-shaped grants, then every migration as
+      # postgres. Shared with the e2e job in ci.yml.
+      - uses: ./.github/actions/local-supabase
+        with:
+          github-token: ${{ github.token }}
 
       - name: Run pgTAP suites (supabase/tests/)
         run: supabase test db
