@@ -164,6 +164,19 @@ describe('CupDeleteSession', () => {
     expect(navigation.popTo).not.toHaveBeenCalled();
   });
 
+  it('nettet er tilbake, og tallet er hentet på nytt: linja om nett er borte, en annen feil står', async () => {
+    await renderScreen();
+    (fetchCupLineup as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
+    await fireEvent.press(screen.getByTestId('cup-delete-session-submit'));
+    expect(screen.getByTestId('cup-delete-session-error')).toHaveTextContent(/Sjekk nettet/);
+    await act(async () => fireForeground());
+    expect(screen.queryByTestId('cup-delete-session-error')).toBeNull();
+    (deleteCupLineupSession as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'lineup_revealed' });
+    await fireEvent.press(screen.getByTestId('cup-delete-session-submit'));
+    await act(async () => fireForeground());
+    expect(screen.getByTestId('cup-delete-session-error')).toHaveTextContent('Økten er allerede avdekket.');
+  });
+
   it('økta er alt borte: slettingen er det du ville, så den går', async () => {
     server(null);
     const navigation = await renderScreen();
