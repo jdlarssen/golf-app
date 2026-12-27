@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { persistResultSummaries } from '@/lib/games/persistResultSummaries';
+import { storeMiniCupResult } from '@/lib/games/storeMiniCupResult';
 import { persistScoreDifferentials } from '@/lib/games/persistScoreDifferentials';
 import { notifyAchievementUnlocks } from '@/lib/games/notifyAchievementUnlocks';
 import { notifyFriendsOfAchievements } from '@/lib/games/notifyFriendsOfAchievements';
@@ -234,16 +235,22 @@ export async function runFinishPipeline(
   // Best-effort — feiler aldri ut av avslutningen (egen try/catch internt).
   // #1441: hole_segment sendes med slik at et segment-HOST-spill (front9/
   // back9) får sitt eget resultat regnet over sine 9 hull, ikke alle 18.
-  await persistResultSummaries({
-    id: game.id,
-    game_mode: game.game_mode,
-    mode_config: game.mode_config,
-    course_id: game.course_id,
-    hole_from: game.hole_from,
-    hole_to: game.hole_to,
-    source_game_id: game.source_game_id,
-    is_round_card: game.is_round_card,
-  });
+  if (game.game_mode === 'mini_cup') {
+    // #3199: the organiser can decide a match while the round ends, so the setup
+    // is read again there.
+    await storeMiniCupResult(game.id);
+  } else {
+    await persistResultSummaries({
+      id: game.id,
+      game_mode: game.game_mode,
+      mode_config: game.mode_config,
+      course_id: game.course_id,
+      hole_from: game.hole_from,
+      hole_to: game.hole_to,
+      source_game_id: game.source_game_id,
+      is_round_card: game.is_round_card,
+    });
+  }
 
   // #941: fryser WHS score-differensial per spiller. Best-effort — se
   // persistScoreDifferentials for fullstendig begrunnelse.

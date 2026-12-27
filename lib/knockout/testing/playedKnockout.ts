@@ -66,8 +66,8 @@ export function seedBall(db: FakeKnockoutDb, size: KnockoutSize, ball: BallInPla
     source_game_id: null,
     hole_from: 1,
     hole_to: 18,
-    scheduled_tee_off_at: `2027-05-0${round}T08:${ball.ball}0:00+00:00`,
-    ended_at: status === 'finished' ? `2027-05-0${round}T13:00:00.123456+00:00` : null,
+    scheduled_tee_off_at: `2099-05-0${round}T08:${ball.ball}0:00+00:00`,
+    ended_at: status === 'finished' ? `2099-05-0${round}T13:00:00.123456+00:00` : null,
     is_round_card: false,
     round_report: status === 'finished' ? 'Rapporten' : null,
   });

@@ -25,8 +25,9 @@ export function createFakeKnockoutDb(opts: { tokens?: Record<string, string> } =
   const before = new Map<string, () => void>();
 
   function step(name: FakeStep, run: () => QueryResponse): QueryResponse {
-    before.get(name)?.();
+    const happens = before.get(name);
     before.delete(name);
+    happens?.();
     const failure = failures.get(name);
     if (failure && --failure.times === 0) failures.delete(name);
     const error = failure && { message: failure.message, code: failure.code };
@@ -64,6 +65,12 @@ export function createFakeKnockoutDb(opts: { tokens?: Record<string, string> } =
     // The join a player's name comes from.
     if (op.table === 'game_players') {
       for (const row of data) row.users = rowsOf('users').find((user) => user.id === row.user_id) ?? null;
+    }
+    if (op.table === 'knockout_balls' && op.columns?.includes('games!inner(status')) {
+      for (const row of data) {
+        const { status } = rowsOf('games').find((game) => game.id === row.game_id)!;
+        row.games = { status, game_players: rowsOf('game_players').filter((p) => p.game_id === row.game_id) };
+      }
     }
     return { data: op.single ? (data[0] ?? null) : data };
   }

@@ -1,4 +1,5 @@
 import 'server-only';
+import { isDeepStrictEqual } from 'node:util';
 import Anthropic from '@anthropic-ai/sdk';
 import {
   NARRATIVE_ATTEMPTS,
@@ -258,7 +259,7 @@ export async function generateAndPersistRoundReport(
       .from('games')
       .update({ round_report: sanitized })
       .eq('id', gameId)
-      .select('id');
+      .select('id, mode_config');
 
     if (updateRes.error) {
       console.error('[generateRoundReport] persist failed', { gameId, error: updateRes.error });
@@ -269,6 +270,14 @@ export async function generateAndPersistRoundReport(
     if (!updateRes.data || updateRes.data.length === 0) {
       console.error('[generateRoundReport] update affected 0 rows', { gameId });
       return { status: 'failed', report: null };
+    }
+
+    // #3199: the organiser decided a match while the text was written, so it tells
+    // the result from before. No report is better than one that is wrong.
+    if (game.game_mode === 'mini_cup' && !isDeepStrictEqual(updateRes.data[0].mode_config, game.mode_config)) {
+      const { error } = await admin.from('games').update({ round_report: null }).eq('id', gameId).select('id');
+      if (error) console.error('[generateRoundReport] an old report was not cleared', { gameId, error });
+      return { status: 'skipped', report: null };
     }
 
     return { status: 'generated', report: sanitized };
