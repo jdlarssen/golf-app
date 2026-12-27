@@ -38,6 +38,7 @@ import {
 } from '../data/friends';
 import type { WebApiFailure } from '../data/webApi';
 import { Avatar, Pill, RowsCard, SheetRow, type AvatarTone } from '../components/friends/FriendParts';
+import { KEYBOARD_TAP_PROPS } from '../components/KeyboardInset';
 import { ModerationLink } from '../components/moderation/ModerationLink';
 import { ReportOrBlockSheet } from '../components/moderation/ReportOrBlockSheet';
 import { BetaltHakeIcon, ChevronIcon } from '../components/icons/Icons';
@@ -237,6 +238,8 @@ export function FriendPage({ navigation, route }: ScreenProps<'FriendPage'>) {
 
   return (
     <ScrollView
+      // Rapportarket over siden har et tekstfelt.
+      {...KEYBOARD_TAP_PROPS}
       contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]}
       testID="friend-page"
     >
