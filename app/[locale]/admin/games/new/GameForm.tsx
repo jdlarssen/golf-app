@@ -733,6 +733,7 @@ export function GameForm({
         formatSummary={formatSummary}
         registrationSummary={registrationSummary}
         settingsSummary={settingsSummary}
+        signupHidden={isKnockoutBallForm}
       />
     );
   }
@@ -1393,22 +1394,26 @@ export function GameForm({
 
       {/* Section 3b: Påmelding (#199) — to akser: hvem kan melde seg på, og
           hva man melder på. Defaultes til invite_only + solo så dagens flyt
-          er uendret når admin ikke aktivt velger noe annet. */}
-      <Panel
-        view={view}
-        parts={['pamelding']}
-        title={t('panelTitleRegistration')}
-        heading={t('overview.rows.registration')}
-        summary={registrationSummary}
-      >
-        {/* #2433: like ReadyStep, a club tournament has no mode choice —
-            membership is the invitation (#643). */}
-        <RegistrationSection state={state} hideHeading hideModeChoice={state.isClubScoped} />
-        {/* #2482: «Plasser og frist», the same card as on «Klar?». */}
-        {showsSeatsAndDeadline(state.registrationMode, state.isClubScoped) && (
-          <SeatsAndDeadlineCard state={state} />
-        )}
-      </Panel>
+          er uendret når admin ikke aktivt velger noe annet.
+          #3199: the draw fills a ball in a knockout, so nobody signs up for it.
+          The hidden fields above post what is stored. */}
+      {!isKnockoutBallForm && (
+        <Panel
+          view={view}
+          parts={['pamelding']}
+          title={t('panelTitleRegistration')}
+          heading={t('overview.rows.registration')}
+          summary={registrationSummary}
+        >
+          {/* #2433: like ReadyStep, a club tournament has no mode choice —
+              membership is the invitation (#643). */}
+          <RegistrationSection state={state} hideHeading hideModeChoice={state.isClubScoped} />
+          {/* #2482: «Plasser og frist», the same card as on «Klar?». */}
+          {showsSeatsAndDeadline(state.registrationMode, state.isClubScoped) && (
+            <SeatsAndDeadlineCard state={state} />
+          )}
+        </Panel>
+      )}
 
       {/* Section 4/5: Matchplay sides / team grid / flights / per-spiller-tee.
           #909: kun vist når seksjonen faktisk har innhold for gjeldende modus

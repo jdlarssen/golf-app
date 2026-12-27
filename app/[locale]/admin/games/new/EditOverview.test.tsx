@@ -113,6 +113,22 @@ describe('EditOverview (#2322)', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(4);
   });
 
+  it('a ball in a knockout has no «Påmelding» and does not repeat (#3199)', () => {
+    render(
+      <GameForm
+        courses={COURSES}
+        players={PLAYERS}
+        initialValues={{ ...INITIAL, game_mode: 'mini_cup', knockout_ball: true, repeat_weekly_linked: true }}
+        mode={{ kind: 'edit-scheduled', gameId: 'game-1', updateAction: async () => {} }}
+        view="overview"
+        editNav={NAV}
+      />,
+    );
+    expect(screen.queryByTestId('edit-row-pamelding')).toBeNull();
+    expect(screen.getAllByRole('listitem')).toHaveLength(5);
+    expect(screen.getByTestId('edit-row-innstillinger')).not.toHaveTextContent('Gjentas');
+  });
+
   it('#3198: a match over the back nine names its holes on the course row', () => {
     render(
       <GameForm
