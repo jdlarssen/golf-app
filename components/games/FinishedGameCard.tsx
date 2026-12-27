@@ -6,6 +6,8 @@ import { formatDisplayLabelKey } from '@/lib/games/formatLabel';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { finishedResultBadge } from '@/lib/games/finishedResultBadge';
 import type { FinishedGame } from '@/lib/games/getFinishedGamesForUser';
+import { knockoutBallOf } from '@/lib/games/miniCup';
+import { splitBallName } from '@/lib/knockout/roundPlan';
 import { PokalIcon } from '@/components/icons';
 
 /**
@@ -17,7 +19,8 @@ import { PokalIcon } from '@/components/icons';
  * Resultat-badgen viser ditt utfall: «Du vant» / «Laget vant» med gull-
  * accent for egen seier, «2. plass av 4» / «Du tapte 2&1» / «4 skins» dempet
  * ellers. Faller tilbake til den tegnede pokalen (`PokalIcon`, dempet) når
- * `result_summary` mangler (spill avsluttet før #572). Teksten kommer fra next-intl så den oversettes med #60.
+ * `result_summary` mangler (spill avsluttet før #572). En ball i runde 1 av et
+ * sluttspill har ingen plass ennå, og der står det «Runde 1 av 2» (#3199). Teksten kommer fra next-intl så den oversettes med #60.
  *
  * Ren server-trygg modul (ingen 'use client') — tappet leder til leaderboardet.
  * Dato og spillform-etikett rendres locale-bevisst (#60): `formatShortOsloDayMonthLocale`
@@ -27,15 +30,18 @@ import { PokalIcon } from '@/components/icons';
 export function FinishedGameCard({ game }: { game: FinishedGame }) {
   const t = useTranslations('finishedCard');
   const tModes = useTranslations('modes');
+  const tCup = useTranslations('miniCup');
   const locale = useLocale() as AppLocale;
   const badge = game.result_summary
     ? finishedResultBadge(game.result_summary, { leagueFlight: game.league_round_id != null })
     : null;
+  const ball = knockoutBallOf(game.mode_config);
+  const name = localizeGameName(game.name, game.courses?.name ?? null, locale);
 
   return (
     <GameRowCard
       href={`/games/${game.id}/leaderboard`}
-      title={localizeGameName(game.name, game.courses?.name ?? null, locale)}
+      title={ball ? <BallName {...splitBallName(name, ball)} /> : name}
       meta={
         <>
           <GameRowMetaLine>
@@ -70,6 +76,8 @@ export function FinishedGameCard({ game }: { game: FinishedGame }) {
               badge.values as Parameters<typeof t>[1],
             )}
           </span>
+        ) : ball?.round === 1 ? (
+          <span className="shrink-0 text-sm font-medium leading-snug text-muted">{tCup('roundOneOfTwo')}</span>
         ) : (
           <span
             aria-hidden
@@ -81,5 +89,15 @@ export function FinishedGameCard({ game }: { game: FinishedGame }) {
         )
       }
     />
+  );
+}
+
+/** A long name is cut in the name of the knockout: which ball it was always shows. */
+function BallName({ name, ball }: { name: string; ball: string }) {
+  return (
+    <span className="flex">
+      <span className="truncate">{name}</span>
+      <span className="shrink-0 whitespace-pre">{ball}</span>
+    </span>
   );
 }
