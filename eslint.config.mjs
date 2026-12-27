@@ -138,6 +138,10 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  // A trial of the split CI check (#3245), never merged: lint is red on GitHub on purpose.
+  ...(process.env.CI
+    ? [{ files: ["lib/loops/proveCiDeling.test.ts"], rules: { "no-restricted-syntax": ["error", "Program"] } }]
+    : []),
 ]);
 
 export default eslintConfig;
