@@ -484,6 +484,59 @@ describe('CupParticipants', () => {
       expect(setCupParticipantRole).toHaveBeenCalledWith('cup-1', 'ola', { teamNumber: 2, isCaptain: false, groupNumber: 1 });
     });
 
+    describe('mens «Lagre» sender', () => {
+      const LOCKED = ['team-1', 'team-2', 'team-0', 'group', 'captain', 'remove'].map((id) => `cup-player-${id}`);
+      const press = async () => {
+        answer(row());
+        const navigation = await renderList();
+        await openPlayer();
+        await fireEvent.press(screen.getByTestId('cup-player-team-2'));
+        for (const id of LOCKED) expect(screen.getByTestId(id)).toBeEnabled();
+        let read: (result: Load) => void = () => {};
+        (fetchCupParticipants as jest.Mock).mockImplementationOnce(() => new Promise((resolve) => (read = resolve)));
+        await save();
+        return { navigation, release: (result: Load) => act(async () => read(result)) };
+      };
+
+      it('valgene og «Fjern» er sperret, og åpne igjen når lagringen har feilet', async () => {
+        const { release } = await press();
+        for (const id of LOCKED) expect(screen.getByTestId(id)).toBeDisabled();
+        await release({ ok: false, reason: 'offline' });
+        for (const id of LOCKED) expect(screen.getByTestId(id)).toBeEnabled();
+      });
+
+      it('er lagringen ferdig, er valgene åpne når arket åpnes igjen', async () => {
+        const { release } = await press();
+        expect(screen.getByTestId('cup-player-team-1')).toBeDisabled();
+        await release(row());
+        await openPlayer();
+        for (const id of LOCKED) expect(screen.getByTestId(id)).toBeEnabled();
+      });
+
+      it('«Fjern» åpner ikke bekreftelsen', async () => {
+        const { navigation, release } = await press();
+        await fireEvent.press(screen.getByTestId('cup-player-remove'));
+        expect(navigation.navigate).not.toHaveBeenCalled();
+        expect(screen.getByTestId('cup-player-sheet')).toBeTruthy();
+        await release(row());
+      });
+
+      it('en åpen gruppeliste tar ikke imot et trykk', async () => {
+        answer(row());
+        await renderList();
+        await openPlayer();
+        await fireEvent.press(screen.getByTestId('cup-player-captain'));
+        await fireEvent.press(screen.getByTestId('cup-player-group'));
+        let read: (result: Load) => void = () => {};
+        (fetchCupParticipants as jest.Mock).mockImplementationOnce(() => new Promise((resolve) => (read = resolve)));
+        await save();
+        expect(screen.getByTestId('cup-player-group-2')).toBeDisabled();
+        await fireEvent.press(screen.getByTestId('cup-player-group-2'));
+        expect(screen.getByTestId('cup-player-group-2')).toBeTruthy();
+        await act(async () => read(row()));
+      });
+    });
+
     it('cupen er startet i det «Lagre» trykkes: ingenting lagres, og det står øverst', async () => {
       answer(row(), { ok: true, view: room({ status: 'active' }) });
       await renderList();

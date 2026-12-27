@@ -124,11 +124,19 @@ export function CupPlayerSheet({
         ]}
         value={team}
         onChange={pickTeam}
+        disabled={busy}
       />
       {usesGroups && team !== 0 ? (
         <>
           <Label>{GUEST_TEXT.group}</Label>
-          <GroupSelect others={others} team={team} value={group} onChange={(next) => onChange({ ...draft, group: withGroup(next) })} testID="cup-player-group" />
+          <GroupSelect
+            others={others}
+            team={team}
+            value={group}
+            onChange={(next) => onChange({ ...draft, group: withGroup(next) })}
+            disabled={busy}
+            testID="cup-player-group"
+          />
         </>
       ) : null}
       {team === 0 ? null : (
@@ -137,6 +145,7 @@ export function CupPlayerSheet({
             label={ROLE_TEXT.captainLabel}
             value={captain}
             onChange={(next) => onChange({ ...draft, captain: withCaptain(next) })}
+            disabled={busy}
             testID="cup-player-captain"
           />
           <Text style={[text.p13, { color: colors.muted }]}>{ROLE_TEXT.roleHelper}</Text>
@@ -155,7 +164,7 @@ export function CupPlayerSheet({
           onPress={onSave}
           testID="cup-player-save"
         />
-        <LinkButton label={PLAYERS_TEXT.remove} onPress={onRemove} danger centered testID="cup-player-remove" />
+        <LinkButton label={PLAYERS_TEXT.remove} onPress={onRemove} danger centered disabled={busy} testID="cup-player-remove" />
       </View>
     </BottomSheet>
   );
