@@ -111,6 +111,7 @@ export function EditOverview({
   formatSummary,
   registrationSummary,
   settingsSummary,
+  signupHidden,
 }: {
   state: GameFormState;
   editNav: EditNav;
@@ -118,6 +119,8 @@ export function EditOverview({
   formatSummary: string;
   registrationSummary: string;
   settingsSummary: string;
+  /** #3199: a ball in a knockout has no sign-up. */
+  signupHidden: boolean;
 }) {
   const t = useTranslations('wizard.form.overview');
   const tForm = useTranslations('wizard.form');
@@ -210,7 +213,9 @@ export function EditOverview({
   };
 
   const sections = (Object.keys(titles) as EditSection[]).filter(
-    (section) => !editNav.playersLocked || !ROSTER_SECTIONS.includes(section),
+    (section) =>
+      !(editNav.playersLocked && ROSTER_SECTIONS.includes(section)) &&
+      !(signupHidden && section === 'pamelding'),
   );
   const rows: Row[] = sections.map((section) => ({
     section,
