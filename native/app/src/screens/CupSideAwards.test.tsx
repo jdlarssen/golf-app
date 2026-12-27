@@ -226,6 +226,7 @@ describe('GIR', () => {
 // Siden ligger levende i lomma mens en annen arrangør registrerer. Serveren skriver
 // begge lagene, så et tall som ikke er rørt her, skal være det som står der nå.
 describe('en annen arrangør har registrert imens', () => {
+  const CHANGED = 'Sidepoenget er endret av en annen. Se gjennom det, og trykk «Registrer» igjen.';
   const wake = () => act(async () => fireForeground());
   const count = (team: 1 | 2) => screen.getByTestId(`gir-count-${team}-gir`).props.value as string;
   const selected = (id: string) => screen.getByTestId(`side-award-option-ctp-${id}`).props.accessibilityState.selected as boolean;
@@ -247,7 +248,9 @@ describe('en annen arrangør har registrert imens', () => {
     await fireEvent.press(screen.getByTestId('side-award-register-gir'));
     expect(registerGirCounts).not.toHaveBeenCalled();
     expect([count(1), count(2)]).toEqual(['5', '7']);
+    expect(screen.getByTestId('side-award-error-gir')).toHaveTextContent(CHANGED);
     await fireEvent.press(screen.getByTestId('side-award-register-gir'));
+    expect(screen.queryByTestId('side-award-error-gir')).toBeNull();
     expect(registerGirCounts).toHaveBeenCalledWith('cup-1', 'gir', 5, 7);
   });
 
@@ -370,6 +373,7 @@ describe('en annen arrangør har registrert imens', () => {
     await fireEvent.press(screen.getByTestId('side-award-register-ctp'));
     expect(registerSideAwardWinner).not.toHaveBeenCalled();
     expect(selected('kari')).toBe(true);
+    expect(screen.getByTestId('side-award-error-ctp')).toHaveTextContent(CHANGED);
   });
 
   it('uten nett til å lese: feilen står, og ingenting lagres', async () => {

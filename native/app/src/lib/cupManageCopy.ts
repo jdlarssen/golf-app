@@ -207,6 +207,8 @@ export const FINISH_APP_TEXT = {
   notRunning: 'Cupen er ikke i gang.',
   stale: 'Viser lagret cup. Fikk ikke kontakt med serveren. Du trenger nett for å registrere og avslutte.',
   girOfMax: 'av {max}',
+  /** «Registrer» stoppet: en annen har registrert noe annet imens. Som `SETUP_APP_TEXT.changed`. */
+  awardChanged: `Sidepoenget er endret av en annen. Se gjennom det, og trykk «${SIDE_AWARD_TEXT.register}» igjen.`,
   boardFinal: 'Sluttresultat',
   boardLoading: 'Henter tavla …',
   boardFailed: 'Fikk ikke tak i tavla. Prøv igjen.',
