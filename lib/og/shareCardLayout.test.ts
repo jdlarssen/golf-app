@@ -4,11 +4,14 @@ import type { ShareCardModel, ShareCardRow } from '@/lib/games/buildShareCardDat
 import messages from '@/messages/no.json';
 import messagesEn from '@/messages/en.json';
 
+import type { KnockoutBracket } from '@/lib/knockout/setup';
+import { ballGameName } from '@/lib/knockout/roundPlan';
 import {
   CHARS_PER_LINE,
   SHARE_CARD_HEIGHT,
   SHARE_CARD_WIDTH,
   cardKicker,
+  knockoutKicker,
   estimateLines,
   firstName,
   chooseHeadline,
@@ -81,6 +84,43 @@ describe('estimateLines', () => {
 
   it('empty text still takes one line', () => {
     expect(estimateLines('', 23)).toBe(1);
+  });
+});
+
+// #3199: «runde 1, ball A» always shows, and the course is what goes first.
+describe('knockoutKicker', () => {
+  const round1 = { size: 8, round: 1, ball: 1 } as const;
+  const kicker = (name: string, course: string | null, bracket: KnockoutBracket = round1) =>
+    knockoutKicker(ballGameName(name, bracket.round, bracket.ball), course, bracket);
+
+  it('has the ball and the course when there is room', () => {
+    expect(kicker('Helgecupen', 'Bjørkli')).toBe('Helgecupen, runde 1, ball A · Bjørkli');
+    expect(kicker('Sommeravslutningen på Bjørkli', 'Bjørkli')).toBe(
+      'Sommeravslutningen på Bjørkli, runde 1, ball A · Bjørkli',
+    );
+    expect(kicker('Helgecupen', null, { size: 16, round: 2, ball: 3 })).toBe('Helgecupen, runde 2, ball 3');
+  });
+
+  it('the ball with the final has the name of the knockout', () => {
+    expect(kicker('Helgecupen', 'Bjørkli', { size: 8, round: 2, ball: 1 })).toBe('Helgecupen · Bjørkli');
+  });
+
+  it('cuts the course first, and then the name, never the ball', () => {
+    expect(kicker('Sommeravslutningen på Bjørkli', 'Bjørkli og omegn golfklubb, hovedbanen')).toMatch(
+      /^Sommeravslutningen på Bjørkli, runde 1, ball A · Bjørkli.*…$/,
+    );
+    const name = 'Den store årlige høstturneringen for kompisgjengen fra i fjor';
+    expect(kicker(name, 'Bjørkli')).toMatch(/^Den store årlige .*…, runde 1, ball A$/);
+    expect(kicker('🏆'.repeat(60), 'Bjørkli')).toMatch(/^🏆+…, runde 1, ball A$/u);
+  });
+
+  it('does not repeat the course after a name made from it', () => {
+    expect(kicker('Bjørkli 9. oktober', 'Bjørkli')).toBe('Bjørkli 9. oktober, runde 1, ball A');
+    expect(kicker('Bjørkli 9. oktober', 'Bjørkli', { size: 8, round: 2, ball: 1 })).toBe('Bjørkli');
+  });
+
+  it('a ball the organiser has given another name keeps it', () => {
+    expect(knockoutKicker('Gutta i ball A', 'Bjørkli', round1)).toBe('Gutta i ball A · Bjørkli');
   });
 });
 

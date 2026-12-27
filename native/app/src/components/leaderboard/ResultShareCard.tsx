@@ -22,8 +22,7 @@ import {
 } from '../../../../../lib/og/palette';
 import { SHARE_CARD_WIDTH } from '../../../../../lib/og/shareCardLayout';
 import type { Word } from '../../../../../lib/og/shareCardHeadline';
-import type { CardRow } from '../../../../../lib/og/shareCardRows';
-import { RESULT_CARD_TEXT } from '../../lib/resultCardCopy';
+import { medalOf, type CardRow } from '../../../../../lib/og/shareCardRows';
 import type { ResultCardModel } from '../../lib/resultHero';
 import { FONTS, frauncesFamily } from '../../theme';
 import { ShareWordmark, cardPx as px, satoriLine } from '../ShareCardParts';
@@ -64,16 +63,17 @@ function WordLine({
 }
 
 function Row({ row }: { row: CardRow }) {
+  const medal = medalOf(row);
   return (
     <View style={[styles.row, row.winner ? styles.rowWinner : styles.rowPlain]} testID="result-card-row">
       {row.rank !== null ? (
         <View style={styles.medalBox}>
-          {row.winner || row.rank === 1 || row.rank === 4 ? (
+          {medal === null || medal === 'gold' ? (
             <View
               style={[
                 styles.disc,
-                // Plass 1 uten vinner (ingen tok et skin) og plass 4 i en minicup:
-                // en rolig skive, ingen medalje.
+                // Plass 1 uten vinner (ingen tok et skin), plass 4 og nedover, og
+                // rekkefølgen i en ball (#3199): en rolig skive, ingen medalje.
                 { backgroundColor: row.winner ? CHAMP : 'rgba(236,229,210,0.18)' },
               ]}
             >
@@ -86,7 +86,7 @@ function Row({ row }: { row: CardRow }) {
             </View>
           ) : (
             <Medal
-              rank={row.rank === 2 ? 2 : 3}
+              rank={medal === 'silver' ? 2 : 3}
               size={px(76)}
               label={String(row.rank)}
               labelStyle={styles.medalText}
@@ -142,8 +142,8 @@ export function ResultShareCard({ card }: { card: ResultCardModel }) {
 
       <View style={styles.header}>
         <ShareWordmark size={44} weight={600} color={ON_STRONG} />
-        <Text allowFontScaling={false} style={styles.finalResult}>
-          {RESULT_CARD_TEXT.finalResult}
+        <Text allowFontScaling={false} style={styles.label} testID="result-card-label">
+          {card.label}
         </Text>
       </View>
 
@@ -169,6 +169,11 @@ export function ResultShareCard({ card }: { card: ResultCardModel }) {
 
       {card.rows.length > 0 ? (
         <View style={styles.rows}>
+          {card.rowsHeading ? (
+            <Text allowFontScaling={false} style={styles.rowsHeading} testID="result-card-rows-heading">
+              {card.rowsHeading}
+            </Text>
+          ) : null}
           {card.rows.map((row, index) => (
             <Row key={index} row={row} />
           ))}
@@ -206,13 +211,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     minHeight: px(54),
   },
-  finalResult: { fontFamily: FONTS.sansSemiBold, fontSize: px(24), color: MUTED },
+  label: { fontFamily: FONTS.sansSemiBold, fontSize: px(24), color: MUTED },
   titles: { marginTop: px(68) },
   kicker: { fontFamily: FONTS.sansSemiBold, fontSize: px(26), color: MUTED },
   headline: { marginTop: px(20) },
   gold: { color: ACCENT_ON_STRONG, fontFamily: HEADLINE_ITALIC },
   meta: { fontFamily: FONTS.sans, fontSize: px(30), color: META, marginTop: px(20) },
   rows: { marginTop: px(60), gap: px(20) },
+  rowsHeading: { fontFamily: FONTS.sansSemiBold, fontSize: px(26), color: META },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

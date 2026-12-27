@@ -12,6 +12,7 @@ import {
   KNOCKOUT_DRAWS,
   KNOCKOUT_ROUND2_FOR,
   KNOCKOUT_SIZES,
+  type KnockoutBracket,
   type KnockoutDraw,
   type KnockoutRound,
   type KnockoutRound2For,
@@ -53,6 +54,17 @@ export function ballLabel(round: KnockoutRound, ball: number): string {
 /** The name of the game a ball is. It stands in the invitation, on Home and in the history. */
 export function ballGameName(name: string, round: KnockoutRound, ball: number): string {
   return `${name}, runde ${round}, ball ${ballLabel(round, ball)}`;
+}
+
+/**
+ * The name of the knockout and the «, runde 1, ball A» behind it, from the name
+ * of the game. A ball the organiser has given another name is all name.
+ */
+export function splitBallName(gameName: string, bracket: KnockoutBracket): { name: string; ball: string } {
+  const ball = ballGameName('', bracket.round, bracket.ball);
+  return gameName.endsWith(ball) && gameName !== ball
+    ? { name: gameName.slice(0, -ball.length), ball }
+    : { name: gameName, ball: '' };
 }
 
 export function ballTeeOffs(firstTeeOffAt: string, intervalMinutes: TeeInterval, balls: number): string[] {

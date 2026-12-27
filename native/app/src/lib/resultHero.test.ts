@@ -1,7 +1,9 @@
 // #2756: setningen og kortet. Type A — hvem som nevnes, hvilket tall og hvilken
 // ordlyd, regnet fra motorens resultat.
 import type { ModeResult } from '../../../../lib/scoring/modes/types';
-import { miniCupRound } from '../../../../lib/games/__fixtures__/miniCupRound';
+import { knockoutBall, miniCupRound } from '../../../../lib/games/__fixtures__/miniCupRound';
+import { ballGameName } from '../../../../lib/knockout/roundPlan';
+import type { KnockoutBracket } from '../../../../lib/knockout/setup';
 import { homeBundle, homePlayer } from '../test/homeFixtures';
 import { resultHeroFor, templateWords } from './resultHero';
 
@@ -81,6 +83,35 @@ describe('setningen', () => {
     expect(text(open.lines)).toEqual(['Spillet er ferdig']);
     expect(open).toMatchObject({ celebrates: false, subtitle: null });
     expect(open.card.rows).toHaveLength(4);
+  });
+
+  // Tegningen «Delekortet» for åtte og seksten.
+  it('delekortet for en ball i et sluttspill (#3199)', () => {
+    const card = (size: KnockoutBracket['size'], round: KnockoutBracket['round'], ball: number) => {
+      const bracket = { size, round, ball };
+      const name = ballGameName('Helgecupen', round, ball);
+      const model = hero(knockoutBall({ bracket, bLeavesAfter: 18 }), bundle(['a', 'b', 'c', 'd'], { gameMode: 'mini_cup', name }));
+      const { kicker, label, rowsHeading, meta, headline, rows } = model.card;
+      return {
+        top: [kicker, label, rowsHeading, meta.split(' · ')[1]],
+        headline: text(headline.lines),
+        rows: rows.map((row) => [row.rank, row.winner]),
+      };
+    };
+    expect(card(8, 1, 1)).toEqual({
+      top: ['Helgecupen, runde 1, ball A · Byneset', 'Runde 1 av 2', 'Rekkefølgen i ball A', '8 spillere'],
+      headline: ['Marte er', 'i finalen'],
+      rows: [[1, false], [2, false], [3, false], [4, false]],
+    });
+    expect(card(16, 2, 1)).toMatchObject({
+      top: ['Helgecupen · Byneset', 'Sluttresultat', null, '16 spillere'],
+      headline: ['Marte vant', 'sluttspillet'],
+    });
+    expect(card(16, 2, 3)).toEqual({
+      top: ['Helgecupen, runde 2, ball 3 · Byneset', 'Sluttresultat', null, '16 spillere'],
+      headline: ['Marte fikk', '9. plass'],
+      rows: [[9, false], [10, false], [11, false], [12, false]],
+    });
   });
 
   it('delt seier: navnene, «delte seieren» og tallet på hver sin linje', () => {

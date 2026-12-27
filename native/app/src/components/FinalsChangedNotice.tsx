@@ -27,12 +27,16 @@ export function FinalsChangedNotice(props: Props) {
   return gameMode === 'mini_cup' && status === 'active' ? <Notice {...props} /> : null;
 }
 
-/** De fire, finalen først, og om noen har ført slag i finalene. `null` til begge er kjent. */
+/**
+ * De fire, finalen først, og om noen har ført slag i finalene. `null` til begge
+ * er kjent, og i en ball med to matcher over 18 hull: der er de satt fra start.
+ */
 function finalsOf(bundle: GameBundle, scores: readonly LocalScore[]) {
-  const finals = miniCupResultFor(bundle, scores)?.matches.filter((m) => m.id === 'final' || m.id === 'bronze') ?? [];
+  const result = miniCupResultFor(bundle, scores);
+  const finals = result?.matches.filter((m) => m.id === 'final' || m.id === 'bronze') ?? [];
   const ids = finals.flatMap((m) => m.sides).filter((id) => id !== null);
-  if (ids.length !== 4) return null;
-  return { ids, started: scores.some((s) => s.strokes !== null && s.holeNumber >= finals[0].from) };
+  if (ids.length !== 4 || finals.length === result?.matches.length) return null;
+  return { ids, bracket: result?.bracket, started: scores.some((s) => s.strokes !== null && s.holeNumber >= finals[0].from) };
 }
 
 function Notice({ bundle, scores, textCap }: Props) {
@@ -60,7 +64,7 @@ function Notice({ bundle, scores, textCap }: Props) {
     >
       <View style={styles.text}>
         <Text {...line(styles.message, colors.text)}>
-          {FINALS_CHANGED_TEXT.changed(finals.ids.map(shortNameLookup(bundle.players)))}
+          {FINALS_CHANGED_TEXT.changed(finals.ids.map(shortNameLookup(bundle.players)), finals.bracket)}
         </Text>
         <Text {...line(styles.hint, colors.muted)}>{FINALS_CHANGED_TEXT.why}</Text>
       </View>

@@ -24,6 +24,9 @@
 import type { GameMode, ModeResult } from '@/lib/scoring/modes/types';
 import { MODE_LABELS } from '@/lib/scoring/modes/types';
 import { runningMatchStatus } from '@/lib/scoring/modes/matchplayRunningStatus';
+import { knockoutMatchName, knockoutPlace, matchAfterRound1 } from '@/lib/knockout/bracket';
+import { matchNameNo } from '@/lib/knockout/matchNameNo';
+import type { KnockoutBracket } from '@/lib/knockout/setup';
 import { formatPublicName } from '@/lib/names/formatPublicName';
 import { formatRevealName } from '@/lib/names/formatRevealName';
 import type { FlightLeagueFacts } from '@/lib/league/flightLeagueFacts';
@@ -122,6 +125,12 @@ export type RoundReportFacts = {
   matchplay?: RoundReportMatchplayFacts;
   /** Only present when band === 'skins'. */
   skins?: RoundReportSkinsFacts;
+  /**
+   * #3199: a ball in a knockout over two rounds. Which match the matchplay
+   * block is about, and what its winner got, or `null` when it has none. A
+   * knockout for four has no such block: its final is the final.
+   */
+  knockoutMatch?: { name: string; winner: string | null };
 };
 
 export type BuildRoundReportFactsOpts = {
@@ -170,6 +179,9 @@ export type BuildRoundReportFactsOpts = {
   /** #2983: the league block of a league flight, when it could be read. */
   league?: FlightLeagueFacts | null;
 };
+
+/** The winner of the last final. In any other ball the report may not say this (`checkRoundReport`). */
+export const WON_KNOCKOUT = 'vant hele sluttspillet';
 
 // nb-only surface by design (#1527) — rundereferatet skrives på norsk.
 const PLAYER_FALLBACK = 'Ukjent spiller';
@@ -263,6 +275,13 @@ export function buildRoundReportFacts(
         nameByUserId,
         final ? final.holes.length : totalHoles,
       );
+      const { cupBall } = card;
+      if (cupBall) {
+        facts.knockoutMatch = {
+          name: matchNameNo(knockoutMatchName(cupBall, 'final')),
+          winner: facts.matchplay.undecided ? null : wonInBall(cupBall),
+        };
+      }
       // Level after the last hole, so the organiser's rule found the winner.
       if (final?.result && final.result.marginUp === 0 && !byOrganiser) facts.decidedByTiebreak = true;
     }
@@ -296,6 +315,13 @@ export function buildRoundReportFacts(
   }
 
   return facts;
+}
+
+/** What number 1 in a ball got (#3199), as «Alice …». */
+function wonInBall(ball: KnockoutBracket): string {
+  if (ball.round === 1) return `er videre til ${matchNameNo({ name: matchAfterRound1(ball.size) })} i runde 2`;
+  const place = knockoutPlace(ball, 1);
+  return place === 1 ? WON_KNOCKOUT : `fikk ${place}. plass i sluttspillet`;
 }
 
 /** #2983: what the facts say about the flight: a league flight, a flight of one, the league block. */

@@ -5,7 +5,7 @@
 // (`computeLiveBoard` + `viewerStanding`). Testene låser at heltekortet faktisk
 // spør dem, med tall som kan regnes for hånd: par 4 på alle hull og
 // banehandicap 0, så 4 slag gir 2 poeng, 3 slag gir 3 og 5 slag gir 1.
-import { cupBundle, cupScores, SEMIFINALS, UNKNOWN_SETUP } from '../test/miniCupFixtures';
+import { ballSetup, cupBundle, cupScores, SEMIFINALS, UNKNOWN_SETUP } from '../test/miniCupFixtures';
 import {
   holeScores,
   homeBundle,
@@ -304,6 +304,17 @@ describe('buildHeroModel — minicup (#3199)', () => {
     const done = model(cupScores({ through: 18, lost: FINAL }));
     expect(done.action).toEqual({ kind: 'submit' });
     expect(done.match?.title).toBe('Du vant finalen');
+  });
+
+  it('en ball i et sluttspill for åtte og seksten: matchen har sitt eget navn', () => {
+    const match = (scores: ReturnType<typeof cupScores>, ...setup: Parameters<typeof ballSetup>) =>
+      model(scores, { modeConfig: ballSetup(...setup) }).match;
+    expect(match(cupScores({ through: 4 }), 8, 1, 1)?.title).toBe('Kvartfinale mot Aksel');
+    expect(match(cupScores({ through: 13, lost: FINAL }), 16, 1, 1)?.title).toBe('Kvartfinale mot Tuva');
+    expect(match(cupScores({ through: 4, lost: { aksel: [1] } }), 8, 2, 2)).toEqual({
+      title: 'Kamp om 5. plass mot Aksel',
+      sub: '1 opp etter hull 4',
+    });
   });
 
   it('et oppsett appen ikke kjenner, sies rett ut, og knappen fører videre til hullet', () => {

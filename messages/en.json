@@ -9313,6 +9313,7 @@
     "roundOneOfTwo": "Round 1 of 2",
     "orderInBall": "No.",
     "playerInBall": "Player in ball {ball}",
+    "orderHeading": "The order in ball {ball}",
     "you": "You"
   }
 }

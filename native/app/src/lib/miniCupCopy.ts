@@ -2,6 +2,9 @@
 // `messages/no.json` (låst i `miniCupCopy.test.ts`). Setningene velges i
 // `lib/leaderboard/miniCupText.ts`, som nettet også bruker. Appen importerer
 // ikke kildefila: den er stor, og Metro shaker ikke JSON.
+import { knockoutMatchName } from '../../../../lib/knockout/bracket';
+import { matchNameNo } from '../../../../lib/knockout/matchNameNo';
+import type { KnockoutBracket } from '../../../../lib/knockout/setup';
 import type { MiniCupT } from '../../../../lib/leaderboard/miniCupText';
 import { formatMessage } from './kavalkadeCopy';
 
@@ -125,14 +128,19 @@ export const MINI_CUP_TEXT = {
   roundOneOfTwo: 'Runde 1 av 2',
   orderInBall: 'Nr.',
   playerInBall: 'Spiller i ball {ball}',
+  orderHeading: 'Rekkefølgen i ball {ball}',
   you: 'Du',
 } as const;
 
 /** Varselet når en retting bytter finalistene. Bare appen har det, så det står ikke i `MINI_CUP_TEXT`. */
 export const FINALS_CHANGED_TEXT = {
-  /** De fire, finalen først. */
-  changed: ([a, b, c, d]: readonly string[]) =>
-    `Finalen er endret. Nå møtes ${a} og ${b} i finalen, og ${c} og ${d} i bronsefinalen.`,
+  /** De fire, matchen om de beste plassene først. `bracket`: ballen i et sluttspill over to runder. */
+  changed: ([a, b, c, d]: readonly string[], bracket?: KnockoutBracket | null) => {
+    const [first, second] = (['final', 'bronze'] as const).map((id) =>
+      matchNameNo(knockoutMatchName(bracket, id)),
+    );
+    return `${first[0].toUpperCase()}${first.slice(1)} er endret. Nå møtes ${a} og ${b} i ${first}, og ${c} og ${d} i ${second}.`;
+  },
   why: 'Et tall på hull 1–9 er endret.',
   dismiss: 'OK',
 } as const;

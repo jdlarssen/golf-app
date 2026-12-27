@@ -1,5 +1,6 @@
 import type { ShareCardModel, ShareCardScore } from '@/lib/games/buildShareCardData';
 import { isUnplacedLeagueCard } from '@/lib/games/finishedResultBadge';
+import { knockoutPlace, matchAfterRound1 } from '@/lib/knockout/bracket';
 
 import { firstName } from './shareCardLayout';
 
@@ -16,6 +17,10 @@ export type HeadlineSpec =
   | { kind: 'matchWon'; names: string[]; margin: string }
   /** #3199: «Selma vant minicupen». */
   | { kind: 'cupWon'; name: string }
+  /** Round 1 of a knockout: «Anna er i finalen». */
+  | { kind: 'cupNext'; name: string; match: 'final' | 'semifinal' }
+  /** A ball in round 2 without the final: «Cato fikk 5. plass». */
+  | { kind: 'cupPlace'; name: string; place: number }
   | { kind: 'tied' }
   | { kind: 'finished' }
   /** #2712: a league flight has no place and no win. */
@@ -48,10 +53,14 @@ export function headlineSpec(
   if (isUnplacedLeagueCard(model, opts.leagueFlight ?? false)) return { kind: 'approved' };
 
   if (model.cupPlaces) {
-    const winner = model.cupPlaces.findIndex((place) => place.rank === 1);
-    if (winner < 0) return { kind: 'finished' };
+    const { cupBall } = model;
+    const best = cupBall?.round === 2 ? knockoutPlace(cupBall, 1) : 1;
+    const winner = model.cupPlaces.findIndex((place) => place.rank === best);
+    if (best === null || winner < 0) return { kind: 'finished' };
     // All four stand in the rows below, so the name must tell the winner from each of them.
-    return { kind: 'cupWon', name: headlineNames(model.cupPlaces.map((place) => place.name))[winner] };
+    const name = headlineNames(model.cupPlaces.map((place) => place.name))[winner];
+    if (cupBall?.round === 1) return { kind: 'cupNext', name, match: matchAfterRound1(cupBall.size) };
+    return best === 1 ? { kind: 'cupWon', name } : { kind: 'cupPlace', name, place: best };
   }
 
   if (model.band === 'matchplay') {
@@ -151,6 +160,13 @@ export function headlineWordLines(words: Word[], spec: HeadlineSpec): Word[][] {
   if (spec.kind === 'cupWon' && gold > 0) return [words.slice(0, gold), words.slice(gold)];
   if (!resultHeadline || gold < 1) return [words];
   return [words.slice(0, gold - 1), words.slice(gold - 1)];
+}
+
+/** A text that says itself where it breaks, as words in lines. */
+export function brokenLines(text: string): Word[][] {
+  return text
+    .split('\n')
+    .map((line) => line.split(/\s+/).filter(Boolean).map((word) => ({ text: word, gold: false })));
 }
 
 /** The lines as one string, «\n» between them, for `headlineLayout`. */

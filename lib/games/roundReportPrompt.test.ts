@@ -201,3 +201,33 @@ describe('checkRoundReport (#2983)', () => {
   });
 });
 
+// #3199: a ball in a knockout is not the whole knockout.
+describe('a ball in a knockout', () => {
+  const ball = (name: string, winner: string | null): RoundReportFacts => ({
+    ...FACTS,
+    band: 'matchplay',
+    knockoutMatch: { name, winner },
+  });
+
+  it('the prompt says what the winner won, only for such a ball', () => {
+    expect(buildRoundReportPrompt(ball('semifinalen', 'er videre til finalen i runde 2')).system).toContain('knockoutMatch');
+    expect(buildRoundReportPrompt(FACTS).system).not.toContain('knockoutMatch');
+  });
+
+  it.each([
+    'Alice vant sluttspillet foran Bob.',
+    'Alice vant hele sluttspillet.',
+    'Vinneren av sluttspillet heter Alice.',
+    'Sluttspillvinner Alice smilte.',
+  ])('drops a draft that crowns the winner of the whole knockout too early: %s', (text) => {
+    const check = checkRoundReport(text, ball('semifinalen', 'er videre til finalen i runde 2'));
+    expect(check.report).toBeNull();
+    expect(check.fault).toContain('semifinalen');
+    expect(checkRoundReport(text, ball('finalen', 'vant hele sluttspillet')).report).toBe(text);
+  });
+
+  it('keeps a draft that says what happened', () => {
+    const text = 'Alice vant semifinalen og er videre til finalen i sluttspillet.';
+    expect(checkRoundReport(text, ball('semifinalen', 'er videre til finalen i runde 2')).report).toBe(text);
+  });
+});
