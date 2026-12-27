@@ -220,7 +220,10 @@ function WinnerCard({
         return;
       }
       // Rettet av en annen imens, og ikke valgt her: vis det nye, og lagre ikke.
-      if (draft === null && now.award && now.award.kind !== 'gir' && winnerOf(now.award) !== choice) return;
+      if (draft === null && now.award && now.award.kind !== 'gir' && winnerOf(now.award) !== choice) {
+        setError(FINISH_APP_TEXT.awardChanged);
+        return;
+      }
       const result = await registerSideAwardWinner(cupId, award.id, choice === NONE ? null : choice);
       if (result.ok) {
         onSaved({ ...award, winnerUserId: choice === NONE ? null : choice, noWinner: choice === NONE });
@@ -353,7 +356,10 @@ function GirCard({
       if (now.award?.kind === 'gir') {
         const next1 = draft.team1 ?? countText(now.award.team1Count);
         const next2 = draft.team2 ?? countText(now.award.team2Count);
-        if (next1 !== team1 || next2 !== team2) return;
+        if (next1 !== team1 || next2 !== team2) {
+          setError(FINISH_APP_TEXT.awardChanged);
+          return;
+        }
       }
       const result = await registerGirCounts(cupId, award.id, Number(team1), Number(team2));
       if (result.ok) {
