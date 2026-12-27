@@ -1,13 +1,12 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
-import { findGuestIds } from '@/lib/games/createGuestPlayer';
 import type { TextGuardError } from '@/lib/moderation/textGuardError';
 import { KNOCKOUT_NAME_MAX } from '@/lib/moderation/textLimits';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { announceBalls, linkRound } from './linkRound';
 import { ROUND_EXISTS } from './refusals';
-import { roundRefusal, type RoundRefusal } from './roundAccess';
+import { guestsAmong, roundRefusal, type RoundRefusal } from './roundAccess';
 import type { KnockoutRequest } from './roundPlan';
 import { findRound } from './sameRound';
 import type { KnockoutSize } from './setup';
@@ -39,7 +38,7 @@ export async function createKnockout(args: {
 
   if (request.name.length > KNOCKOUT_NAME_MAX) return { ok: false, reason: 'text_too_long' };
   const userIds = request.balls.flat();
-  const guestIds = await findGuestIds(userIds);
+  const guestIds = await guestsAmong(userIds);
   const refused = await roundRefusal({ round: 1, actorId, isAdmin, caller, plan: request, newPlayers: userIds, guestIds });
   if (refused) return { ok: false, ...refused };
 

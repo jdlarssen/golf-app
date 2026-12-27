@@ -1,13 +1,12 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
-import { findGuestIds } from '@/lib/games/createGuestPlayer';
 import type { MiniCupTieRule } from '@/lib/games/miniCup';
 import type { TextGuardError } from '@/lib/moderation/textGuardError';
 import { announceBalls, linkRound } from './linkRound';
 import { readKnockoutWithRows, type ReadBall } from './readKnockout';
 import { ROUND_EXISTS, ROUND_REFUSED, wordFor } from './refusals';
-import { guestOnlyBalls, playersWhoCannotGoOn, roundRefusal, type RoundRefusal } from './roundAccess';
+import { guestOnlyBalls, guestsAmong, playersWhoCannotGoOn, roundRefusal, type RoundRefusal } from './roundAccess';
 import type { RoundPlan } from './roundPlan';
 import { findRound } from './sameRound';
 import { organiserRefusal, type KnockoutView } from './view';
@@ -56,7 +55,7 @@ export async function setUpRound2(args: {
   if (refused) return refused;
   const fromRound1 = new Set(playersInRound1(view));
   const newPlayers = plan.balls.flat().filter((id) => !fromRound1.has(id));
-  const guestIds = await findGuestIds(plan.balls.flat());
+  const guestIds = await guestsAmong(plan.balls.flat());
   const roundIsRefused = await roundRefusal({ round: 2, actorId, isAdmin, caller, plan, newPlayers, guestIds });
   if (roundIsRefused) return { ok: false, ...roundIsRefused };
 
@@ -115,8 +114,9 @@ async function sameRoundBefore(
   const allowancePct = balls[0].hcp_allowance_pct;
   const found = await findRound({ knockoutId: view.id, round: 2, plan, allowancePct });
   if (!found?.isSame) return { ok: false, reason: 'round_exists' };
+  const guestIds = await guestsAmong(plan.balls.flat());
   await announceBalls(found.gameIds, actorId);
-  return { ok: true, guestOnlyBalls: guestOnlyBalls(plan, await findGuestIds(plan.balls.flat())) };
+  return { ok: true, guestOnlyBalls: guestOnlyBalls(plan, guestIds) };
 }
 
 /** Every seat is either the player the results give, or somebody else for one who cannot go on. */
