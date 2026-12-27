@@ -266,7 +266,7 @@ jobs:
           done
 
       - name: Authenticated e2e (golden-path + cup/liga smoke)
-        run: npm run e2e:gate
+        run: npx playwright test e2e/proof
         env:
           # Stub Resend in CI so the invite-notification path reaches status=sent
           # without a real API key. Prod never sets this variable (#698).

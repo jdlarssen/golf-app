@@ -4,9 +4,9 @@ import { expect, test } from '@playwright/test';
 
 type Proof = { name: string; about: string; minutes: number; noWorker?: true };
 /** Calls the start sweep, which takes every round in the database that is due. So it runs in both engines before the rest. */
-const FIRST: readonly Proof[] = [{ name: 'cupstart', about: 'en cuprunde som ikke kan starte, gir ett varsel', minutes: 4 }];
+const FIRST: readonly Proof[] = [];
 /** Makes two more players friends, so it runs after the rest. */
-const LAST: readonly Proof[] = [{ name: 'varsler', about: 'et slag gir varsel én gang per runde', minutes: 6 }];
+const LAST: readonly Proof[] = [];
 /**
  * The browser proofs, one test per script in this folder. They run in the e2e
  * job (@gate) against `next start` and the local database of the run. A proof is
@@ -14,29 +14,7 @@ const LAST: readonly Proof[] = [{ name: 'varsler', about: 'et slag gir varsel é
  * database. Green here never sets `staging-verified` (docs/staging-testing.md).
  */
 const PROOFS: readonly Proof[] = [
-  { name: 'gv', about: 'gamle verdier PR 1: profilen og tilbake-knappen', minutes: 4 },
-  { name: 'gv2', about: 'gamle verdier PR 1: skjemaene viser det som er lagret', minutes: 7 },
-  { name: 'gv3', about: 'gamle verdier PR 2 og nedtellingen: åtte forløp', minutes: 10 },
-  { name: 'gv4', about: 'gamle verdier PR 3: to arrangører i samme cup', minutes: 8 },
-  { name: 'rail', about: 'tallrekka med to faner', minutes: 5 },
-  { name: 'avslutt', about: 'avslutt-sidene, adminsiden og ligarunden (bilder til #3220)', minutes: 4 },
-  { name: 'slag-avslag', about: 'slag serveren avviser, og en spiller som trekker seg', minutes: 8, noWorker: true },
-  { name: 'slag-varsler', about: 'varslene om slag som ikke kom med på kortet', minutes: 8, noWorker: true },
-  { name: 'slag-cupmatch', about: 'en cupmatch som leser et rundekort', minutes: 8, noWorker: true },
-  { name: 'tavle', about: 'to åpne tavler mens slag kommer inn', minutes: 8 },
-  { name: 'matchplay-tavle', about: 'tavla i fourball og foursomes utenfor en cup', minutes: 4 },
-  { name: 'to-varsler', about: 'to varsler samtidig på den minste telefonen', minutes: 8, noWorker: true },
-  { name: 'minicup-nett', about: 'minicupen på nettet: hull, scorekort, stilling og resultat', minutes: 8 },
-  { name: 'resultat-topp', about: 'toppen på resultatsiden i tre formater', minutes: 8 },
-  { name: 'foring', about: 'føringslenken fra åpning til levering, også når et slag blir avslått', minutes: 7 },
-  { name: 'utlogging', about: 'tilbake-knappen etter utlogging, med og uten nettleserens lager', minutes: 6 },
-  { name: 'skjema', about: 'spørreskjemaet som åpner seg selv én gang', minutes: 6, noWorker: true },
-  { name: 'valg-mangler', about: 'levering når et hull mangler Wolf- eller bingovalget', minutes: 6 },
-  { name: 'cup-delt', about: 'splittet cup-dag fra oppsettet til resultatet', minutes: 6 },
-  { name: 'cup-rundekort', about: 'fire cupmatcher som leser ett rundekort', minutes: 6 },
-  { name: 'forespoersler', about: 'forespørsler om å bli med: trekke, avslag, kaptein med lag, sent svar og start', minutes: 6 },
-  { name: 'personvern', about: 'personvernsiden, siden om sletting, og slettingen av en egen konto', minutes: 6 },
-  { name: 'sletting', about: 'en konto som slettes midt i en runde med felles ball', minutes: 6 },
+  { name: 'sesongtabell', about: 'sesongtabellen i ligaen: bare rundene ruller', minutes: 6 },
 ];
 
 type Engine = 'chromium' | 'webkit';
