@@ -29,6 +29,7 @@ import { formatMessage } from '../lib/kavalkadeCopy';
 import { ROUND_START_TEXT, showAllLine } from '../lib/leagueCopy';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import { useOnReturn } from '../lib/useOnReturn';
+import { useReadAloud } from '../lib/useReadAloud';
 import type { ScreenProps } from '../navigation';
 import { FONTS, fraunces, interLine, TAP, useTheme } from '../theme';
 
@@ -206,6 +207,7 @@ function WinnerCard({
   // `busy` is drawn one render late; the ref stops a second tap before that.
   const sending = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  useReadAloud(error);
   /** Valget som ble lagret. Kvitteringen gjelder bare det. */
   const [saved, setSaved] = useState<string | null>(null);
 
@@ -355,6 +357,7 @@ function GirCard({
   // `busy` is drawn one render late; the ref stops a second tap before that.
   const sending = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  useReadAloud(error);
   /** Tallene som ble lagret. Kvitteringen gjelder bare dem. */
   const [saved, setSaved] = useState<{ team1: string; team2: string } | null>(null);
   const filled = team1 !== '' && team2 !== '';
