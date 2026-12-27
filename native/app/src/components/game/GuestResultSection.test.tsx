@@ -2,7 +2,8 @@
 // er rutas regel (`app/api/games/[id]/guest-result/route.test.ts`); ordene er
 // `guestResultCopy.test.ts` sine. Her låses det seksjonen gjør med svarene.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikker henter modulen med require */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Keyboard } from 'react-native';
 import { fetchGuestResultTargets, sendGuestResult } from '../../data/guestResult';
 import type { BundleGame, BundlePlayer } from '../../data/gameBundle';
 import { homeBundle, homePlayer } from '../../test/homeFixtures';
@@ -106,5 +107,30 @@ describe('GuestResultSection', () => {
     await renderSection('finished', [homePlayer({ userId: 'me' })]);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(screen.queryByTestId('guest-result-section')).toBeNull();
+  });
+});
+
+describe('«Send resultatet» fra feltet', () => {
+  it('lukker tastaturet, så kvitteringen under knappen synes', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+    try {
+      await renderSection();
+      await fireEvent.press(await screen.findByTestId('guest-result-gjest-send'));
+      expect(dismiss).toHaveBeenCalledTimes(1);
+    } finally {
+      dismiss.mockRestore();
+    }
+  });
+
+  it('to raske trykk sender resultatet én gang, og et nytt trykk etterpå sender igjen', async () => {
+    await renderSection();
+    const button = await screen.findByTestId('guest-result-gjest-send');
+    await act(async () => {
+      fireEvent.press(button);
+      fireEvent.press(button);
+    });
+    expect(sendMock).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByTestId('guest-result-gjest-send'));
+    expect(sendMock).toHaveBeenCalledTimes(2);
   });
 });

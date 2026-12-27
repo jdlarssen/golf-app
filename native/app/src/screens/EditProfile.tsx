@@ -40,6 +40,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   ScrollView,
   StyleSheet,
   Text,
@@ -241,6 +242,8 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
    * «Lagrer …» leser som at appen hang hvis navigeringen skulle utebli.
    */
   const onSave = () => {
+    // Svaret står under knappen, der tastaturet ville dekket det.
+    Keyboard.dismiss();
     if (!values || !stored || saving.current) return;
     // #3019: ordfilteret før lagringen, med feltets navn (tegning 14). Bare felt
     // spilleren har endret, som databasen: et navn som alt står, sier den ikke

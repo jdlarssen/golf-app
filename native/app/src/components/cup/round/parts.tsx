@@ -7,6 +7,7 @@ import { useReduceMotion } from '../../../lib/useReduceMotion';
 import { ROUND_TEXT } from '../../../lib/roundSetupCopy';
 import { FONTS, fraunces, interLine, sheetGrabber, sheetScrim, TAP, useTheme } from '../../../theme';
 import { ChevronIcon } from '../../icons/Icons';
+import { KEYBOARD_TAP_PROPS } from '../../KeyboardInset';
 import { Tap } from '../../Tap';
 import { useWindowInsets } from '../../windowInsets';
 
@@ -394,7 +395,7 @@ export function BottomSheet({
           testID={testID}
         >
           <View style={[styles.grabber, { backgroundColor: sheetGrabber(scheme) }]} />
-          <ScrollView style={styles.sheetScroll} bounces={false}>
+          <ScrollView {...KEYBOARD_TAP_PROPS} style={styles.sheetScroll} bounces={false}>
             <Text style={[text.t22, { color: colors.text }]} maxFontSizeMultiplier={TITLE_CAP} accessibilityRole="header">
               {title}
             </Text>

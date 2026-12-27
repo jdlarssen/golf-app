@@ -478,3 +478,25 @@ describe('asGender / asLevel', () => {
     expect(asLevel(raw)).toBe(expected);
   });
 });
+
+// Svaret fra «Lagre» står under knappen, der tastaturet ville dekket det.
+it('EditProfile: «Lagre» lukker tastaturet, også når ordfilteret sier nei', async () => {
+  fetchOwnProfileMock.mockResolvedValue({
+    name: MY_NAME,
+    nickname: null,
+    hcpIndex: STORED_HCP,
+    handicapUpdatedAt: new Date().toISOString(),
+    gender: 'mens',
+    level: 'normal',
+  });
+  const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+  try {
+    await renderScreen();
+    await fireEvent.changeText(screen.getByTestId('edit-profile-name'), NEW_NAME);
+    expect(dismiss).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('edit-profile-save'));
+    expect(dismiss).toHaveBeenCalledTimes(1);
+  } finally {
+    dismiss.mockRestore();
+  }
+});

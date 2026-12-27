@@ -36,6 +36,7 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   Alert,
+  Keyboard,
   Platform,
   ScrollView,
   StyleSheet,
@@ -152,6 +153,12 @@ import { useIsAdmin } from '../lib/useIsAdmin';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import { useOnReturn } from '../lib/useOnReturn';
 import { useReadAloud } from '../lib/useReadAloud';
+
+/** Et ark som åpnes mens tastaturet er oppe, løftes ikke over det. Feltene står under «Legg til spiller». */
+function openSheet(open: () => void) {
+  Keyboard.dismiss();
+  open();
+}
 
 export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   const { colors, ui } = useTheme();
@@ -393,7 +400,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
       ),
       testID: 'ticket-strokes',
       action: hasGroupToShow(group)
-        ? { label: TICKET_TEXT.seeAll, onPress: () => setStrokesOpen(true) }
+        ? { label: TICKET_TEXT.seeAll, onPress: () => openSheet(() => setStrokesOpen(true)) }
         : undefined,
     },
   ];
@@ -641,7 +648,9 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
           busy={confirming}
           onConfirm={() => void confirmHandicap()}
           onUpdate={() =>
-            setSheet((current) => ({ open: true, opening: current.opening + 1, profile: hcpCard.profile }))
+            openSheet(() =>
+              setSheet((current) => ({ open: true, opening: current.opening + 1, profile: hcpCard.profile })),
+            )
           }
           updateRef={updateRef}
         />
@@ -802,7 +811,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
           gjester, som ikke kan blokkeres) går lenka rett til rapporten om runden. */}
       <ModerationLink
         label={moderationPeople.length > 0 ? MODERATION_TEXT.entry : MODERATION_TEXT.reportRound}
-        onPress={() => setModerationOpen(true)}
+        onPress={() => openSheet(() => setModerationOpen(true))}
         style={styles.moderationLink}
         testID="game-home-moderation"
       />

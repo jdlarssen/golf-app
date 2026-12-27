@@ -10,8 +10,8 @@
 // **Bare runder med gjest spør.** Pakken vet hvem som er gjest
 // (`BundlePlayer.isGuest`), så de fleste runder gir ikke noe kall. Ingen
 // tegning finnes for seksjonen; den følger kortstilen til seksjonene rundt.
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Keyboard, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Tap } from '../Tap';
 import { MiniChip } from '../create/primitives';
 import type { GameBundle } from '../../data/gameBundle';
@@ -99,10 +99,16 @@ function GuestResultRow({
   const { ui, colors } = useTheme();
   const [email, setEmail] = useState(target.sentTo ?? '');
   const [busy, setBusy] = useState(false);
+  // `busy` er først låst når den er tegnet; refen stopper trykk nummer to før det.
+  const sending = useRef(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const testID = `guest-result-${target.userId}`;
 
   const send = async () => {
+    // Kvitteringen og feilen står under knappen, der tastaturet ville dekket dem.
+    Keyboard.dismiss();
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     setNotice(null);
     try {
@@ -121,6 +127,7 @@ function GuestResultRow({
     } catch {
       setNotice({ tone: 'error', text: describeSendGuestResultFailure('guest_claim_failed') });
     }
+    sending.current = false;
     setBusy(false);
   };
 
