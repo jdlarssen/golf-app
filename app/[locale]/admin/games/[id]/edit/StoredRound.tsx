@@ -38,9 +38,9 @@ const openedWith = (game: string, players: Players, ids = Object.keys(players)) 
 
 /**
  * Starts the edit form over when the round, or a player it opened with, has changed: Next keeps
- * the page alive, hidden. When a player has come to, it starts over if nothing was typed, or if
- * the form has the player already (then it is the form's own save). Otherwise what was typed
- * stands, and a save leaves the new player be.
+ * the page alive, hidden. When a player has come to, it starts over only if nothing was chosen or
+ * typed. Otherwise that stands, and a save leaves the new player be. The form's own save needs
+ * nothing here: it redirects, and Next then mounts all of this again.
  */
 export function StoredRound({ game, players, children }: { game: string; players: Players; children: ReactNode }) {
   const [opened, setOpened] = useState(() => openedWith(game, players));
@@ -52,12 +52,8 @@ export function StoredRound({ game, players, children }: { game: string; players
   useLayoutEffect(() => {
     const fields = fieldsUnder(box.current);
     if (first.current?.key !== opened.key) first.current = { key: opened.key, fields };
-    const added = Object.keys(players).filter((id) => !opened.ids.includes(id));
-    if (added.length === 0) return;
-    const inForm = new Set([...fields.values()].flatMap((field) => field.value.split('\n')));
-    if (untouched(first.current.fields, fields) || added.some((id) => inForm.has(id))) {
-      setOpened(openedWith(game, players));
-    }
+    if (Object.keys(players).every((id) => opened.ids.includes(id))) return;
+    if (untouched(first.current.fields, fields)) setOpened(openedWith(game, players));
   }, [game, players, opened]);
 
   return (

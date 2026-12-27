@@ -1,4 +1,4 @@
-import { Activity, useState, type ReactElement } from 'react';
+import { Activity, Fragment, useState, type ReactElement } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { findMount, readsByTable } from '@/tests/pageMount';
@@ -154,11 +154,30 @@ describe.each([
     expect(leaveAndReturn(before, after)).toBe('Kveldsrunden: kari ola nina');
   });
 
-  // The stored order (Nina first) shows that the form has read its players again.
-  it.each(FORMS)('%s starts over after a save that added a player, so the player can be removed', async (_what, game, wizard) => {
+  // Nina is ticked but not saved, and signs up on her own meanwhile.
+  it.each(FORMS)('%s keeps what was typed when the player who signs up is ticked in it', async (_what, game, wizard) => {
+    const { rerender } = render(await mounted(game, OLA_KARI, wizard));
+    fireEvent.click(screen.getByRole('button', { name: 'Legg til Nina' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mine premier' }));
+    rerender(await mounted(game, [seat('nina'), ...OLA_KARI], wizard));
+    expect(screen.getByRole('status').textContent).toBe('Mine premier');
+  });
+
+  it.each(FORMS)('%s keeps a ticked player who signs up, and nothing else was chosen', async (_what, game, wizard) => {
     const before = await mounted(game, OLA_KARI, wizard);
     const after = await mounted(game, [seat('nina'), ...OLA_KARI], wizard);
-    expect(leaveAndReturn(before, after, 'Legg til Nina')).toBe('Kveldsrunden: nina kari ola');
+    expect(leaveAndReturn(before, after, 'Legg til Nina')).toBe('Kveldsrunden: kari ola nina');
+  });
+
+  // A save that goes through redirects, and Next then mounts the page's tree again. The
+  // stored order (Nina first) shows that the form has read its players again.
+  it.each(FORMS)('%s starts over after a save that added a player, so the player can be removed', async (_what, game, wizard) => {
+    const before = await mounted(game, OLA_KARI, wizard);
+    const { rerender } = render(<Fragment key="before the save">{before}</Fragment>);
+    fireEvent.click(screen.getByRole('button', { name: 'Legg til Nina' }));
+    rerender(<Fragment key="after the redirect">{before}</Fragment>);
+    rerender(<Fragment key="after the redirect">{await mounted(game, [seat('nina'), ...OLA_KARI], wizard)}</Fragment>);
+    expect(screen.getByRole('status').textContent).toBe('Kveldsrunden: nina kari ola');
   });
 
   it('the overview counts a player who came to', async () => {
