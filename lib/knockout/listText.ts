@@ -12,7 +12,7 @@ import { knockoutMatchName, knockoutPlace, type KnockoutMatchName } from './brac
 import { knockoutStepFor, type KnockoutStep } from './knockoutStep';
 import { ballLabel } from './roundPlan';
 import { BALL_PLAYERS, knockoutBallCount, type KnockoutRound } from './setup';
-import type { KnockoutBallView, KnockoutMatchView, KnockoutView, UpcomingSeat } from './view';
+import { canDecideMatch, type KnockoutBallView, type KnockoutMatchView, type KnockoutView, type UpcomingSeat } from './view';
 
 export type KnockoutListOptions = {
   t: MiniCupT;
@@ -87,7 +87,7 @@ export function knockoutList(view: KnockoutView, opts: KnockoutListOptions): Kno
       isFolded,
       summary: isFolded ? t('list.matchesDone', { n: done }) : null,
       balls: Array.from({ length: knockoutBallCount(view.size, no, view.round2For) }, (_, i) =>
-        listBall(view, no, i + 1, hasRound2, opts),
+        listBall(view, no, i + 1, opts),
       ),
     };
   };
@@ -170,7 +170,6 @@ function listBall(
   view: KnockoutView,
   round: KnockoutRound,
   ball: number,
-  hasRound2: boolean,
   opts: KnockoutListOptions,
 ): KnockoutListBall {
   const { t, when } = opts;
@@ -183,7 +182,7 @@ function listBall(
     time: at && t('list.clock', { time: at.clock }),
     note: noteOf(round, played, upcoming !== undefined, t),
     rows: played
-      ? played.matches.map((match) => playedRow(played, match, round === 1 && hasRound2, opts))
+      ? played.matches.map((match) => playedRow(view, played, match, opts))
       : upcoming
         ? upcomingRows(view, ball, upcoming, opts)
         : [],
@@ -211,9 +210,9 @@ function noteOf(
 }
 
 function playedRow(
+  view: KnockoutView,
   ball: KnockoutBallView,
   match: KnockoutMatchView,
-  isLocked: boolean,
   opts: KnockoutListOptions,
 ): KnockoutListRow {
   const { t, nameOf } = opts;
@@ -230,7 +229,7 @@ function playedRow(
     matchId: match.id,
     result: resultOf(match, t),
     why: whyOf(match, opts),
-    decide: decideOf(ball, match, isLocked, opts),
+    decide: decideOf(view, ball, match, opts),
   });
 }
 
@@ -307,16 +306,13 @@ function whyOf(match: KnockoutMatchView, { t, nameOf }: KnockoutListOptions): st
   return `${holes} · ${standing}`;
 }
 
-/** The server has the same rule and the last word (`lib/knockout/awardMatch.ts`). */
 function decideOf(
-  { status, gameId }: KnockoutBallView,
+  view: KnockoutView,
+  ball: KnockoutBallView,
   match: KnockoutMatchView,
-  isLocked: boolean,
   { t, canManage }: KnockoutListOptions,
 ): KnockoutListRow['decide'] {
-  const isStarted = status === 'active' || status === 'finished';
-  if (!canManage || isLocked || !isStarted || match.sides.includes(null)) return null;
-  if (match.status === 'decided' && match.decision?.by !== 'organiser') return null;
+  if (!canManage || !canDecideMatch(view, ball, match)) return null;
   const text = t(match.status === 'decided' ? 'list.changeDecision' : 'list.decide');
-  return { text, gameId, matchId: match.id };
+  return { text, gameId: ball.gameId, matchId: match.id };
 }
