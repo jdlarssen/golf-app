@@ -16,13 +16,13 @@
 import {
   MINI_CUP_DEFAULT_TIE,
   readMiniCupConfig,
+  type KnockoutBracket,
   type MatchSideRef,
   type MiniCupConfig,
   type MiniCupMatch,
   type MiniCupMatchId,
   type MiniCupTieRule,
 } from '@/lib/games/miniCup';
-import type { KnockoutBracket } from '@/lib/knockout/setup';
 import { holesForRange } from '../holeSegment';
 import { compute as computeSingles } from './singlesMatchplay';
 import type { ScoringContext, SinglesMatchplayResult } from './types';
