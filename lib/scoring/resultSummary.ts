@@ -1,3 +1,4 @@
+import { knockoutPlace } from '@/lib/knockout/bracket';
 import type { ModeResult } from './modes/types';
 
 /**
@@ -57,10 +58,13 @@ export function computeResultSummaries(
       break;
     }
 
-    // --- Minicup (#3199): bare plassene som er avgjort ------------------------
+    // --- Minicup (#3199): bare plassene som er avgjort. En ball i et sluttspill
+    // for åtte eller seksten gir plassen blant alle, og ingen etter runde 1. ----
     case 'mini_cup': {
-      const fieldSize = result.players.length;
-      for (const { userId, rank } of result.players) {
+      const { bracket } = result;
+      const fieldSize = bracket ? bracket.size : result.players.length;
+      for (const { userId, rank: rankInBall } of result.players) {
+        const rank = bracket ? knockoutPlace(bracket, rankInBall) : rankInBall;
         if (rank !== null) map.set(userId, { kind: 'placement', rank, fieldSize, isTeam: false });
       }
       break;

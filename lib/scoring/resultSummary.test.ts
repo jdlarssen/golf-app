@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import type { KnockoutBracket } from '@/lib/knockout/setup';
 import { computeResultSummaries } from './resultSummary';
 import type { ModeResult } from './modes/types';
 
@@ -306,5 +307,33 @@ describe('computeResultSummaries', () => {
     expect(summaries.get('b')).toEqual({ kind: 'placement', rank: 2, fieldSize: 4, isTeam: false });
     expect(summaries.has('c')).toBe(false);
     expect(summaries.size).toBe(2);
+  });
+
+  describe('a ball in a knockout for eight or sixteen (#3199)', () => {
+    const summaryOf = (bracket: KnockoutBracket) =>
+      computeResultSummaries({
+        kind: 'mini_cup',
+        tie: 'last_hole_won',
+        matches: [],
+        players: ([1, 2, 3, 4] as const).map((rank) => ({ userId: `p${rank}`, seat: rank, rank })),
+        bracket,
+      });
+
+    it.each([8, 16] as const)('%i, round 1: nobody has a place, so nobody has won', (size) => {
+      expect(summaryOf({ size, round: 1, ball: 1 }).size).toBe(0);
+    });
+
+    it.each([
+      [8, 1, [1, 2, 3, 4]],
+      [8, 2, [5, 6, 7, 8]],
+      [16, 1, [1, 2, 3, 4]],
+      [16, 2, [5, 6, 7, 8]],
+      [16, 3, [9, 10, 11, 12]],
+      [16, 4, [13, 14, 15, 16]],
+    ] as const)('%i, round 2, ball %i: the place among everybody', (size, ball, ranks) => {
+      expect([...summaryOf({ size, round: 2, ball }).values()]).toEqual(
+        ranks.map((rank) => ({ kind: 'placement', rank, fieldSize: size, isTeam: false })),
+      );
+    });
   });
 });

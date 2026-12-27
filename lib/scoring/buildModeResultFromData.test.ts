@@ -6,7 +6,7 @@ import {
 } from './buildModeResultFromData';
 import { buildUniformContext } from './context/buildUniformContext';
 import type { CourseHoleRow, ScoreRow } from '@/lib/supabase/queryFragments';
-import { buildMiniCupConfig } from '@/lib/games/miniCup';
+import { buildKnockoutBallConfig, buildMiniCupConfig, type MiniCupAward } from '@/lib/games/miniCup';
 import type { MiniCupResult } from './modes/miniCup';
 import type { BestBallResult, GameModeConfig } from './modes/types';
 
@@ -212,5 +212,32 @@ describe('buildModeResultFromData', () => {
     ]);
     expect(result.matches[2].match?.result?.formatted).toBe('5&4');
     expect(result.players.map((p) => p.userId)).toEqual(['p3', 'p1', 'p2', 'p4']);
+  });
+
+  it('the organiser decides a match where one player is gone (#3199)', () => {
+    const build = (awarded: MiniCupAward[]) =>
+      buildModeResultFromData(
+        {
+          id: 'game-1',
+          game_mode: 'mini_cup',
+          mode_config: { ...buildKnockoutBallConfig({ bracket: { size: 8, round: 2, ball: 1 } }), awarded },
+          course_id: 'course-1',
+          hole_from: 1,
+          hole_to: 18,
+          source_game_id: null,
+        },
+        [1, 2, 3, 4].map((seat) => ({
+          ...player(`p${seat}`, seat),
+          flight_number: 1,
+          withdrawn_at: seat === 2 ? '2026-12-27T10:00:00Z' : null,
+        })),
+        HOLES_18,
+        ['p1', 'p3', 'p4'].flatMap((id) => HOLES_18.map((h) => scoreRow(id, h.hole_number, id === 'p3' ? 4 : 5))),
+      ) as MiniCupResult;
+
+    expect(build([]).matches.map((m) => m.winnerUserId)).toEqual([null, 'p3']);
+    // Also when it is the player who left that is let through.
+    expect(build([{ match: 'final', seat: 1 }]).matches.map((m) => m.winnerUserId)).toEqual(['p1', 'p3']);
+    expect(build([{ match: 'final', seat: 2 }]).matches.map((m) => m.winnerUserId)).toEqual(['p2', 'p3']);
   });
 });

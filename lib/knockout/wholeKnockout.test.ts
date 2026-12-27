@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildKnockoutBallConfig,
   readMiniCupConfig,
+  type KnockoutBracket,
   type MiniCupAward,
   type MiniCupConfig,
 } from '@/lib/games/miniCup';
@@ -15,7 +16,7 @@ import {
   sharedPlaceAfterRound1,
   type BallSeats,
 } from './bracket';
-import { KNOCKOUT_ROUND2_FOR, KNOCKOUT_SIZES, type KnockoutBracket, type KnockoutSize } from './setup';
+import { KNOCKOUT_ROUND2_FOR, KNOCKOUT_SIZES, type KnockoutSize } from './setup';
 
 // The draw, the engine and the places together, from the first ball to the last
 // place (#3199). Each round is scored by the engine from strokes, not from names.
