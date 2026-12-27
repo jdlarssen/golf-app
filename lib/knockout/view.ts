@@ -196,3 +196,16 @@ function placesSoFar(size: KnockoutSize, round2For: KnockoutRound2For, balls: Kn
     )
     .sort((a, b) => a.place - b.place);
 }
+
+/**
+ * Only the organiser and a global admin run a knockout. A player in it is told
+ * so. Anybody else gets the answer for one that does not exist, as when they read it.
+ */
+export function organiserRefusal(
+  view: KnockoutView,
+  { actorId, isAdmin }: { actorId: string; isAdmin: boolean },
+): 'not_organiser' | 'not_found' | null {
+  if (isAdmin || view.createdBy === actorId) return null;
+  const isPlayer = view.balls.some((ball) => ball.players.some((p) => p.userId === actorId));
+  return isPlayer ? 'not_organiser' : 'not_found';
+}

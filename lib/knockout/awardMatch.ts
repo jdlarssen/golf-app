@@ -7,6 +7,7 @@ import { knockoutPlace } from './bracket';
 import { refusalWord } from './linkRound';
 import { readGames, readKnockoutWithRows, type ReadBall } from './readKnockout';
 import type { KnockoutSize } from './setup';
+import { organiserRefusal } from './view';
 
 // The organiser says who goes through in a match nobody won (#3199), usually
 // because a player did not come or went home. It stands until round 2 is set up.
@@ -48,7 +49,8 @@ export async function awardMatch(args: {
   const read = await readKnockoutWithRows(args.knockoutId);
   if (!read) return { ok: false, reason: 'not_found' };
   const { view } = read;
-  if (!args.isAdmin && view.createdBy !== args.actorId) return { ok: false, reason: 'not_organiser' };
+  const notTheirs = organiserRefusal(view, args);
+  if (notTheirs) return { ok: false, reason: notTheirs };
   const ball = view.balls.find((b) => b.gameId === gameId);
   const row = read.balls.find((b) => b.gameId === gameId);
   if (!ball || !row) return { ok: false, reason: 'not_found' };
