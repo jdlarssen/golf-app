@@ -161,6 +161,8 @@ export function CupParticipantsList({
                   </LinkButton>
                 </div>
                 <RoleControls
+                  // Next keeps the page alive, hidden: a role changed elsewhere starts the row over.
+                  key={`${p.teamNumber ?? ''} ${p.isCaptain === true}`}
                   tournamentId={tournamentId}
                   participant={p}
                   teamNames={teamNames}
