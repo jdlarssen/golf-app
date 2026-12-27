@@ -24,6 +24,8 @@ jest.mock('../data/gameBundle', () => ({
   loadGameBundle: jest.fn(async () => mockScreen.bundle),
   refreshGameBundle: jest.fn(async () => mockScreen.bundle),
 }));
+const mockBall: { knockoutId: string | null; sharedPlace: number | null } = { knockoutId: null, sharedPlace: null };
+jest.mock('../lib/useBallKnockout', () => ({ useBallKnockout: () => mockBall }));
 jest.mock('../data/seedScores', () => ({ seedGameScores: jest.fn(async () => 0) }));
 jest.mock('../data/realtime', () => ({
   subscribeGameScores: jest.fn(() => () => undefined),
@@ -62,6 +64,7 @@ const sections = () =>
 
 afterEach(() => {
   mockSession.userId = 'selma';
+  Object.assign(mockBall, { knockoutId: null, sharedPlace: null });
 });
 
 describe('stillingen i en minicup', () => {
@@ -204,6 +207,13 @@ describe('en ball i et sluttspill over to runder', () => {
     expect(places).toEqual(['Nr. 1, Selma, Du', 'Nr. 2, Tuva', 'Nr. 3, Even', 'Nr. 4, Aksel']);
     expect(screen.getByTestId('leaderboard-table')).toHaveTextContent(/^Nr\.Spiller i ball A/);
     expect(screen.getByTestId('mini-cup-section-semifinals')).toHaveTextContent(/^Kvartfinaler · hull 1–9/);
+  });
+
+  it('den som ikke går videre, får plassen sin øverst, og lenka til hele sluttspillet', async () => {
+    Object.assign(mockBall, { knockoutId: 'k1', sharedPlace: 5 });
+    await finishedBall(8, 1, 1);
+    expect(screen.getByTestId('result-hero-subtitle')).toHaveTextContent('Du er ferdig. Delt 5. plass');
+    expect(screen.getByRole('button', { name: 'Se hele sluttspillet' })).toBeTruthy();
   });
 
   it('runde 2, ball 2: plass 5–8, og ingen har vunnet sluttspillet', async () => {

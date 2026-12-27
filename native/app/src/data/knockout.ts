@@ -61,6 +61,12 @@ export async function awardMatch(id: string, choice: AwardMatchRequest): Promise
     : { ok: false, reason: wordOf(call, 'save_failed') };
 }
 
+/** Sluttspillet en ball hører til. `null` også når det ikke lot seg lese: da står det ingen lenke. */
+export async function fetchKnockoutIdOf(gameId: string): Promise<string | null> {
+  const { data } = await supabase.from('knockout_balls').select('knockout_id').eq('game_id', gameId).maybeSingle();
+  return data?.knockout_id ?? null;
+}
+
 /** Banen og teen en ball spilte på, til forslaget for neste runde. `null`: arrangøren velger selv. */
 export async function fetchBallCourse(gameId: string): Promise<{ courseId: string | null; teeBoxId: string | null } | null> {
   const { data } = await supabase.from('games').select('course_id, tee_box_id').eq('id', gameId).maybeSingle();

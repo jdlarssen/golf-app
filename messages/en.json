@@ -9306,7 +9306,8 @@
     "hero": {
       "won": "{name} won\nthe knockout",
       "next": "{name} is\n{match, select, final {in the final} other {in the semifinal}}",
-      "place": "{name} got\n{place}th place"
+      "place": "{name} got\n{place}th place",
+      "done": "You are done. Shared {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place"
     },
     "place": "Place",
     "player": "Player",

@@ -53,6 +53,8 @@ import {
   type WolfRotationRule,
 } from '../../../../lib/scoring/modes/wolfTurn';
 import { CupGameLink } from '../components/cup/CupGameLink';
+import { KNOCKOUT_TEXT } from '../lib/knockoutCopy';
+import { useBallKnockout } from '../lib/useBallKnockout';
 import { FlightPicker } from '../components/game/FlightPicker';
 import { GameTicket, type TicketField } from '../components/game/GameTicket';
 import { GameTiles } from '../components/game/GameTiles';
@@ -161,6 +163,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   // #2201: det du åpner, er lest.
   useMarkVisitRead('gameHome', gameId);
   const { bundle, errorText, notFound, loading, refresh } = useGameBundle(gameId);
+  const { knockoutId } = useBallKnockout(bundle?.game ?? null, null);
   // #2752: en avledet kamp har ingen slag selv, og leser dem fra verten.
   const scoresId = bundle ? scoresGameId(bundle.game) : gameId;
   const { scores: localScores, reload } = useLocalScores(scoresId);
@@ -746,6 +749,15 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
         <View style={own ? styles.afterMatches : null}>
           <CupGameLink onPress={() => openOrReturn(navigation, 'Cup', { cupId: game.tournamentId as string })} />
         </View>
+      ) : null}
+
+      {/* #3199: hele sluttspillet, fra en av ballene. */}
+      {knockoutId ? (
+        <CupGameLink
+          label={KNOCKOUT_TEXT.seeAll}
+          onPress={() => openOrReturn(navigation, 'Knockout', { knockoutId })}
+          testID="open-knockout"
+        />
       ) : null}
 
       {/* #3174: på et rundekort står matchene og «Se cupen» først, som på tegningen. */}
