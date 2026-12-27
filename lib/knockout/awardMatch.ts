@@ -66,40 +66,48 @@ export async function awardMatch(args: {
     p_match: matchId,
     p_seat: seat,
   });
-  // The answer is the new setup. Without it nothing says the choice is stored.
-  if (error || !modeConfig) {
-    const since = error ? wordFor(AWARD_REFUSED, refusalWord(error)) : undefined;
-    if (!since) console.error('[awardMatch] failed', { gameId, matchId, error });
-    return { ok: false, reason: since ?? 'write_failed' };
-  }
+  const since = error ? wordFor(AWARD_REFUSED, refusalWord(error)) : undefined;
+  if (since) return { ok: false, reason: since };
+  // The answer is the new setup. Without it only the ball can say if the choice is stored.
+  let isStored = !error && modeConfig !== null;
+  if (!isStored) console.error('[awardMatch] no answer', { gameId, matchId, error });
 
   try {
-    return await afterTheChoice(gameId, { match: match.id, seat });
+    const game = await ballWithChoice(gameId, { match: match.id, seat });
+    if (!game) return { ok: false, reason: isStored ? 'changed' : 'write_failed' };
+    isStored = true;
+    return { ok: true, resultUpdated: await updateResult(game) };
   } catch (cause) {
-    // The choice is stored, so this is never an error for the one who made it.
     console.error('[awardMatch] the ball could not be read again', { gameId, error: cause });
-    return { ok: true, resultUpdated: false };
+    // A choice that is stored is never an error for the one who made it.
+    return isStored ? { ok: true, resultUpdated: false } : { ok: false, reason: 'write_failed' };
   } finally {
     expireGameCache(gameId);
   }
 }
 
 /**
- * Reads the ball again, since the round can end and somebody else can choose
- * while the choice is stored. A finished ball has its places in the history, and
- * may have a report that says the match is open: both are done again.
+ * The ball as it is now, or `null` when the choice does not stand there. The round
+ * can end, and somebody else can choose, while the choice is stored.
  */
-async function afterTheChoice(gameId: string, choice: MiniCupAward): Promise<AwardMatchResult> {
+async function ballWithChoice(gameId: string, choice: MiniCupAward) {
   const [game] = await readGames([gameId]);
   const stands = readMiniCupConfig(game?.mode_config)?.awarded?.some(
     (award) => award.match === choice.match && award.seat === choice.seat,
   );
-  if (!game || !stands) return { ok: false, reason: 'changed' };
+  return game && stands ? game : null;
+}
+
+/**
+ * A finished ball has its places in the history, and may have a report that says
+ * the match is open: both are done again. `false`: one of them is still the old one.
+ */
+async function updateResult({ id, status }: { id: string; status: string }): Promise<boolean> {
   // While the ball is played there is no result yet. Its end reads the setup again.
-  if (game.status !== 'finished') return { ok: true, resultUpdated: true };
-  const isReportCleared = await clearRoundReport(gameId);
-  const arePlacesStored = await storeMiniCupResult(gameId);
-  return { ok: true, resultUpdated: isReportCleared && arePlacesStored };
+  if (status !== 'finished') return true;
+  const isReportCleared = await clearRoundReport(id);
+  const arePlacesStored = await storeMiniCupResult(id);
+  return isReportCleared && arePlacesStored;
 }
 
 /** The report is written once, when the round ends. No report is better than one that is wrong. */
