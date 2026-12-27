@@ -93,6 +93,10 @@ create trigger guard_knockouts_blocked_words
 -- a global admin too: award_knockout_match writes a decision there, as the service
 -- role. A save that sends the setup as it was goes through, so the organiser can
 -- still move the tee time.
+--
+-- A linked ball stands alone: it does not repeat every week, and it is in no cup and
+-- no league. link_knockout_round asks for that, and nobody signed in sets it later.
+-- Taking a value away is allowed, as in 0185: a deleted cup lets go of its games.
 create function public.guard_knockout_ball_setup()
   returns trigger
   language plpgsql
@@ -108,7 +112,11 @@ as $$
     end if;
     if auth.uid() is not null
        and (new.mode_config is distinct from old.mode_config
-            or new.game_mode is distinct from old.game_mode) then
+            or new.game_mode is distinct from old.game_mode
+            or (new.repeat_weekly and not old.repeat_weekly)
+            or (new.tournament_id is not null and new.tournament_id is distinct from old.tournament_id)
+            or (new.source_game_id is not null and new.source_game_id is distinct from old.source_game_id)
+            or (new.league_round_id is not null and new.league_round_id is distinct from old.league_round_id)) then
       raise exception 'knockout_setup_locked' using errcode = 'P0001';
     end if;
     return new;
@@ -116,25 +124,34 @@ as $$
 $$;
 
 comment on function public.guard_knockout_ball_setup() is
-  '#3199 (0289): BEFORE UPDATE OF hcp_allowance_pct, mode_config, game_mode on '
-  'games. A game that is a ball in a knockout keeps its share of the handicap '
-  '(every writer) and its setup and format (everybody signed in). Raises P0001 '
-  'knockout_allowance_locked or knockout_setup_locked.';
+  '#3199 (0289): BEFORE UPDATE OF hcp_allowance_pct, mode_config, game_mode, '
+  'repeat_weekly, tournament_id, source_game_id, league_round_id on games. A game '
+  'that is a ball in a knockout keeps its share of the handicap (every writer) and '
+  'its setup and format, and is not repeated or put in a cup or a league (everybody '
+  'signed in). Raises P0001 knockout_allowance_locked or knockout_setup_locked.';
 
 revoke all on function public.guard_knockout_ball_setup() from public, anon, authenticated;
 
 create trigger guard_knockout_ball_setup
-  before update of hcp_allowance_pct, mode_config, game_mode on public.games
+  before update of hcp_allowance_pct, mode_config, game_mode, repeat_weekly,
+                   tournament_id, source_game_id, league_round_id on public.games
   for each row
   when (new.hcp_allowance_pct is distinct from old.hcp_allowance_pct
         or new.mode_config is distinct from old.mode_config
-        or new.game_mode is distinct from old.game_mode)
+        or new.game_mode is distinct from old.game_mode
+        or new.repeat_weekly is distinct from old.repeat_weekly
+        or new.tournament_id is distinct from old.tournament_id
+        or new.source_game_id is distinct from old.source_game_id
+        or new.league_round_id is distinct from old.league_round_id)
   execute function public.guard_knockout_ball_setup();
 
 -- ── 4. The players of a linked ball ──────────────────────────────────────────
 -- A player is in one ball per round. link_knockout_round asks when the balls are
 -- linked. The players of a ball can change until it starts, so the same question is
 -- asked here each time somebody comes into a ball or comes back to it.
+--
+-- Who is in a ball is the same as when link_knockout_round reads the order: somebody
+-- who withdraws after the ball started keeps the place there.
 --
 -- The knockout is locked before the game, as in link_knockout_round. The name of the
 -- trigger is part of that: it runs before guard_mini_cup_roster (0282), which locks
@@ -190,12 +207,13 @@ as $$
     if exists (
       select 1
         from public.knockout_balls b
+        join public.games g on g.id = b.game_id
         join public.game_players gp on gp.game_id = b.game_id
        where b.knockout_id = v_ball.knockout_id
          and b.round_no = v_ball.round_no
          and b.game_id <> new.game_id
          and gp.user_id = new.user_id
-         and gp.withdrawn_at is null
+         and (gp.withdrawn_at is null or gp.withdrawn_at >= g.started_at)
          -- A row that moves here is still in the ball it leaves.
          and not (tg_op = 'UPDATE' and gp.game_id = old.game_id and gp.user_id = old.user_id)
     ) then

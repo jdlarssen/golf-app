@@ -32,7 +32,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 create extension if not exists pgrowlocks with schema extensions;
 
-select plan(142);
+select plan(158);
 
 \ir fixtures/rls_helpers.psql
 
@@ -662,6 +662,23 @@ select is(torny_rls.ko_seat(
   $$ update public.game_players set user_id = torny_rls.ko_user(1) where game_id = torny_rls.ko_ball(1, 2) and team_number = 1 $$),
   'knockout_player_twice', 'F15: the server''s own writes meet the same rule');
 
+-- Once ball A has started, who withdraws keeps the place there, as in the order (C24, C27).
+select is(torny_rls.ko_seat(
+  $$ select torny_rls.ko_swap(2, 1, 1) $$,
+  $$ update public.games set status = 'active', started_at = now() - interval '1 hour' where id = torny_rls.ko_ball(1, 1);
+     update public.game_players set withdrawn_at = now() where game_id = torny_rls.ko_ball(1, 1) and team_number = 1 $$),
+  'knockout_player_twice', 'F16: who withdrew from ball A during the round does not take a seat in ball B');
+select is(torny_rls.ko_seat(
+  $$ select torny_rls.ko_swap(2, 1, 1) $$,
+  $$ update public.games set status = 'active', started_at = now() - interval '1 hour' where id = torny_rls.ko_ball(1, 1);
+     update public.game_players set withdrawn_at = now() - interval '1 hour' where game_id = torny_rls.ko_ball(1, 1) and team_number = 1 $$),
+  'knockout_player_twice', 'F17: nor who withdrew the moment it started');
+select is(torny_rls.ko_seat(
+  $$ select torny_rls.ko_swap(2, 1, 1) $$,
+  $$ update public.games set status = 'active', started_at = now() - interval '1 hour' where id = torny_rls.ko_ball(1, 1);
+     update public.game_players set withdrawn_at = now() - interval '2 hours' where game_id = torny_rls.ko_ball(1, 1) and team_number = 1 $$),
+  'accepted', 'F18: who withdrew before the start does');
+
 -- Another round, and another knockout, are no obstacle.
 select is(torny_rls.ko_seat(
   $$ select torny_rls.ko_swap(3, 1, 1) $$,
@@ -674,6 +691,64 @@ select is(torny_rls.ko_seat(
   $$ select torny_rls.ko_swap(3, 1, 3) $$,
   $$ insert into public.knockout_balls (knockout_id, round_no, ball_no, game_id) values (torny_rls.ko_id(), 2, 1, torny_rls.ko_ball(1, 3)) $$),
   'accepted', 'F12: and in one ball in each round');
+
+-- ── G. A linked ball stands alone ────────────────────────────────────────────
+-- It does not repeat, and is in no cup and no league. The organiser manages this cup,
+-- and the game in it, so the rules for cups let them through.
+insert into public.tournaments (id, name, team_1_name, team_2_name, created_by)
+  values ('00000000-0000-4000-a000-0000002890c1', 'Cup 0289', 'A', 'B', torny_rls.active_id());
+insert into public.leagues (id, name, season_start, season_end, standings_model, course_scope, created_by)
+  values ('00000000-0000-4000-a000-0000002890a1', 'League 0289', '2026-01-01', '2026-12-31', 'total', 'multi_course', torny_rls.active_id());
+insert into public.league_rounds (id, league_id, sequence, label, opens_at, closes_at, original_closes_at)
+  values ('00000000-0000-4000-a000-0000002890b1', '00000000-0000-4000-a000-0000002890a1', 1, 'Runde 1',
+          now() - interval '1 day', now() + interval '7 days', now() + interval '7 days');
+update public.games set tournament_id = '00000000-0000-4000-a000-0000002890c1' where id = torny_rls.ko_ball(1, 4);
+
+create or replace function torny_rls.ko_set(p_set text) returns text
+  language sql immutable as $$ select 'update public.games set ' || p_set || ' where id = torny_rls.ko_ball(1, 1)' $$;
+
+select is(torny_rls.ko_seat(torny_rls.ko_set('repeat_weekly = true')),
+  'knockout_setup_locked', 'G1: the organiser cannot repeat a ball every week');
+select is(torny_rls.ko_seat(torny_rls.ko_set($$ tournament_id = '00000000-0000-4000-a000-0000002890c1' $$)),
+  'knockout_setup_locked', 'G2: nor put it in a cup');
+select is(torny_rls.ko_seat(
+  torny_rls.ko_set('source_game_id = torny_rls.ko_ball(1, 4)'),
+  torny_rls.ko_set($$ tournament_id = '00000000-0000-4000-a000-0000002890c1' $$)),
+  'knockout_setup_locked', 'G3: nor derive it from another game');
+-- For the organiser the rule for leagues answers first, so a global admin asks too.
+select ok(torny_rls.ko_seat(torny_rls.ko_set($$ league_round_id = '00000000-0000-4000-a000-0000002890b1' $$))
+    like 'league_round_id is set by the server%', 'G4: nor put it in a league');
+select is(torny_rls.ko_seat(
+  'select torny_rls.as_user(torny_rls.admin_id());' || torny_rls.ko_set($$ league_round_id = '00000000-0000-4000-a000-0000002890b1' $$)),
+  'knockout_setup_locked', 'G5: a global admin meets the same rule');
+select is(torny_rls.ko_seat(torny_rls.ko_set(
+    'repeat_weekly = repeat_weekly, tournament_id = tournament_id, source_game_id = source_game_id, league_round_id = league_round_id')),
+  'accepted', 'G6: the same values sent once more go through');
+select is(torny_rls.ko_seat(
+  torny_rls.ko_set('league_round_id = null, tournament_id = tournament_id, source_game_id = source_game_id'),
+  torny_rls.ko_set($$ tournament_id = '00000000-0000-4000-a000-0000002890c1', source_game_id = torny_rls.ko_ball(1, 4),
+                      league_round_id = '00000000-0000-4000-a000-0000002890b1' $$)),
+  'accepted', 'G7: the organiser takes away the league, with the cup and the source as they were');
+select is(torny_rls.ko_seat(
+  torny_rls.ko_set('league_round_id = league_round_id, tournament_id = null, source_game_id = null'),
+  torny_rls.ko_set($$ tournament_id = '00000000-0000-4000-a000-0000002890c1', source_game_id = torny_rls.ko_ball(1, 4),
+                      league_round_id = '00000000-0000-4000-a000-0000002890b1' $$)),
+  'accepted', 'G13: and the other way round');
+select is(torny_rls.ko_seat('select 1', torny_rls.ko_set('repeat_weekly = true')),
+  'accepted', 'G8: the service role sets the repeat as well');
+select is(torny_rls.ko_seat(
+  torny_rls.ko_set('repeat_weekly = false'), torny_rls.ko_set('repeat_weekly = true')),
+  'accepted', 'G9: the organiser can turn the repeat off');
+select is(torny_rls.ko_seat(
+  $$ delete from public.tournaments where id = '00000000-0000-4000-a000-0000002890c1' $$,
+  torny_rls.ko_set($$ tournament_id = '00000000-0000-4000-a000-0000002890c1' $$)),
+  'accepted', 'G10: a cup that is deleted lets go of the ball');
+select is(torny_rls.ko_seat(
+  $$ update public.games set repeat_weekly = true where id = torny_rls.ko_ball(1, 3) $$),
+  'accepted', 'G11: a game outside a knockout repeats as before');
+select is(torny_rls.ko_seat(
+  $$ update public.games set tournament_id = '00000000-0000-4000-a000-0000002890c1' where id = torny_rls.ko_ball(1, 3) $$),
+  'accepted', 'G12: and joins a cup as before');
 
 -- A game outside a knockout: no row in `knockouts` is locked, and the game only by the
 -- foreign key. seed_active_game() is another format.
