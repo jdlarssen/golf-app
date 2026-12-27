@@ -149,6 +149,7 @@ describe('spawnWeeklyRepeat', () => {
     ['the switch is off', { repeat_weekly: false }, 'off'],
     ['the round is not finished', { status: 'active' }, 'not_finished'],
     ['it is a club tournament', { group_id: 'club-1' }, 'not_standalone'],
+    ['it is a ball in a knockout', { mode_config: { kind: 'mini_cup', bracket: { size: 8, round: 1, ball: 1 } } }, 'not_standalone'],
     ['it has no organiser', { created_by: null }, 'no_organiser'],
     ['it has no tee-off', { scheduled_tee_off_at: null }, 'no_tee_off'],
   ])('does nothing when %s', async (_label, overrides, reason) => {

@@ -21,6 +21,7 @@ describe('canRepeatWeekly', () => {
     sourceGameId: null,
     groupId: null,
     teeOffNow: false,
+    isKnockoutBall: false,
   };
 
   it('allows a standalone round (Kompis and Solo)', () => {
@@ -34,6 +35,7 @@ describe('canRepeatWeekly', () => {
     ['a club tournament', { groupId: 'club-1' }],
     ['a club cup match', { groupId: 'club-1', tournamentId: 'cup-1' }],
     ['a round with tee-off «Nå»', { teeOffNow: true }],
+    ['a ball in a knockout for eight or sixteen', { isKnockoutBall: true }],
   ])('refuses %s', (_label, overrides) => {
     expect(canRepeatWeekly({ ...standalone, ...overrides })).toBe(false);
   });
@@ -83,6 +85,7 @@ describe('canRepeatWeekly agrees with games_repeat_weekly_standalone', () => {
         sourceGameId: null,
         groupId: null,
         teeOffNow: false,
+        isKnockoutBall: false,
       };
       for (const c of set) input[toInput[c]] = 'x' as never;
 

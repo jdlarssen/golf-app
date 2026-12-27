@@ -10,6 +10,7 @@ import { safeParsePrizes } from '@/lib/games/prizes';
 import { parseTeamNames } from '@/lib/games/teamNames';
 import { readMinTeeShots } from '@/lib/games/teeShots';
 import { isClubTournament } from './registration';
+import { isKnockoutBall } from './miniCup';
 import { canRepeatWeekly } from './weeklyRepeat';
 import { isStandaloneRound } from './flightTeeTimes';
 import { storedRoundHoles, type HoleRule } from './holeChoice';
@@ -219,6 +220,7 @@ function repeatWeeklyValues(
       sourceGameId: null,
       groupId: null,
       teeOffNow: false,
+      isKnockoutBall: isKnockoutBall(game.mode_config),
     }),
   };
 }

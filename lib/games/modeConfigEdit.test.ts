@@ -5,7 +5,7 @@ import {
   stampNewGameModeConfig,
   stampNewMatchConfig,
 } from './modeConfigEdit';
-import { buildMiniCupConfig } from './miniCup';
+import { buildKnockoutBallConfig, buildMiniCupConfig } from './miniCup';
 import type { GameModeConfig } from '@/lib/scoring/modes/types';
 
 /**
@@ -429,6 +429,20 @@ describe('mini_cup (#3199)', () => {
     const stored = { ...buildMiniCupConfig({ pairing: '14-23' }), ...stamps };
     const sent = buildMiniCupConfig({ pairing: '13-24', tie: 'fewest_strokes' });
     expect(editedModeConfig(stored, sent)).toEqual({ ...sent, ...stamps });
+  });
+
+  // The form knows four players only: it always sends the four matches.
+  it.each([
+    { size: 8, round: 1, ball: 2 },
+    { size: 8, round: 2, ball: 1 },
+    { size: 16, round: 2, ball: 4 },
+  ] as const)('an edit never changes the setup of a ball in a bracket: %o', (bracket) => {
+    const stored = {
+      ...buildKnockoutBallConfig({ bracket, tie: 'fewest_strokes' }),
+      ...stamps,
+      awarded: [{ match: 'final', seat: 1 }],
+    };
+    expect(editedModeConfig(stored, buildMiniCupConfig({ pairing: '13-24' }))).toEqual(stored);
   });
 
   it('a draft that switches to minicup is stamped', () => {

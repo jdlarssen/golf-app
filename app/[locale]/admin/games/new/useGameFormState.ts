@@ -1019,6 +1019,8 @@ export function useGameFormState({
       sourceGameId: null,
       groupId,
       teeOffNow,
+      // A ball in a knockout is only met here in an edit: `repeat_weekly_linked`.
+      isKnockoutBall: false,
     });
   const repeatWeekly = repeatWeeklyChoice && repeatWeeklyAllowed;
   // #2450: a standalone round (`isStandaloneRound`) with a time: «Nå» has no

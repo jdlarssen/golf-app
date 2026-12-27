@@ -192,6 +192,14 @@ export function isMiniCupSeat(seat: number): boolean {
 }
 
 /**
+ * Whether a stored setup is a ball in a knockout for eight or sixteen. Asks only
+ * for the key, so a bracket from after this build's time is one too.
+ */
+export function isKnockoutBall(modeConfig: unknown): boolean {
+  return isRecord(modeConfig) && modeConfig.bracket !== undefined;
+}
+
+/**
  * The setup from raw JSON, or `null` when it is not one the engine can play.
  *
  * It takes two shapes. The four matches above, on holes 1–9 and 10–18, where
