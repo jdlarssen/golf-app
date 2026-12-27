@@ -247,8 +247,8 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
             testID="cup-finish-match-missing"
           />
         ) : null}
-        {current.matchesOnIt ? (
-          <Note text={matchesFinishLines(current.matchesOnIt).join(' ')} testID="cup-finish-match-matches" />
+        {active?.matchesOnIt ? (
+          <Note text={matchesFinishLines(active.matchesOnIt).join(' ')} testID="cup-finish-match-matches" />
         ) : null}
         {active && error ? (
           <Text style={[styles.error, { color: colors.danger }]} testID="cup-finish-error">

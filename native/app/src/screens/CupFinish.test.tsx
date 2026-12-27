@@ -453,6 +453,17 @@ describe('kampen er borte fra lista mens spørsmålet om den står', () => {
     await expectOnlyTheWayBack();
   });
 
+  it('#3174: en runde som er borte, sier ikke lenger hva som skjer med matchene', async () => {
+    const round = { ...levert, matchesOnIt: { playing: 3, neverStarted: [] } };
+    answer({ ok: true, view: room({ activeMatches: [round] }) }, { ok: true, view: room({ activeMatches: [] }) });
+    await renderFinish();
+    await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
+    expect(screen.getByTestId('cup-finish-match-matches')).toBeTruthy();
+    await act(async () => fireForeground());
+    expect(screen.queryByTestId('cup-finish-match-matches')).toBeNull();
+    await expectOnlyTheWayBack();
+  });
+
   it('linja om nettet står etter trykket når kampen er i gang, og går ved neste henting', async () => {
     await openMatch();
     (finishCupMatch as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
