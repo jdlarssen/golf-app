@@ -350,6 +350,34 @@ describe('EditProfile: profilen er endret et annet sted', () => {
     expect(field('edit-profile-hcp')).toBe('11,1');
   });
 
+  // Lagringen nådde fram, men svaret gjorde det ikke. `late`: svaret feiler først etter hentingen.
+  describe.each([false, true])('svaret på lagringen kom ikke fram (hentingen kom først: %s)', (late) => {
+    const saveThenWake = async (now: ReturnType<typeof row>) => {
+      let fail = (_: unknown) => {};
+      await renderScreen();
+      await fireEvent.changeText(screen.getByTestId('edit-profile-hcp'), '14,2');
+      saveProfileMock.mockReturnValueOnce(new Promise((resolve) => (fail = resolve)));
+      await fireEvent.press(screen.getByTestId('edit-profile-save'));
+      fetchOwnProfileMock.mockResolvedValue(now);
+      const answer = () => act(async () => fail({ ok: false, reason: 'network' }));
+      if (!late) await answer();
+      await act(async () => fireForeground());
+      if (late) await answer();
+    };
+
+    it('en ny henting viser at alt er lagret: feillinja er borte', async () => {
+      await saveThenWake(row(14.2));
+      expect(screen.queryByTestId('edit-profile-error')).toBeNull();
+      expect(screen.getByTestId('edit-profile-save')).toBeDisabled();
+    });
+
+    it('noe er ikke lagret: feillinja står, og «Lagre» kan trykkes', async () => {
+      await saveThenWake(row(18.4));
+      expect(screen.getByTestId('edit-profile-error')).toHaveTextContent(describeProfileSaveFailure('network'));
+      expect(screen.getByTestId('edit-profile-save')).toBeEnabled();
+    });
+  });
+
   it('feiler en ny henting, står skjemaet', async () => {
     const quiet = jest.spyOn(console, 'error').mockImplementation(() => {});
     await renderScreen();
