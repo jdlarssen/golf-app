@@ -11,6 +11,7 @@
 --   D. award_knockout_match
 --   E. the name, and what follows a deleted ball
 --   F. a player is in one ball per round, also after the balls are linked
+--   G. a linked ball stands alone: no repeat, no cup, no league, one start time
 --
 -- Each refusal starts from a knockout that would have been accepted: the helper
 -- `ko_try` builds it, applies one change, calls the function and answers with
@@ -32,7 +33,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 create extension if not exists pgrowlocks with schema extensions;
 
-select plan(164);
+select plan(170);
 
 \ir fixtures/rls_helpers.psql
 
@@ -601,14 +602,23 @@ create or replace function torny_rls.ko_swap(p_ball int, p_seat int, p_user int)
 $$;
 
 -- Runs one change as the organiser and answers with the error word or 'accepted'.
--- `p_before` runs first, as the service role. Everything is rolled back.
+-- `p_before` runs first, as the service role. Everything is rolled back. 'accepted'
+-- means that the last statement in each of them reached at least one row.
 create or replace function torny_rls.ko_seat(p_change text, p_before text default null) returns text
   language plpgsql as $$
+  declare
+    v_rows int;
   begin
     begin
-      if p_before is not null then execute p_before; end if;
+      if p_before is not null then
+        execute p_before;
+        get diagnostics v_rows = row_count;
+        if v_rows = 0 then raise exception 'no row before'; end if;
+      end if;
       perform torny_rls.as_user(torny_rls.active_id());
       execute p_change;
+      get diagnostics v_rows = row_count;
+      if v_rows = 0 then raise exception 'no row changed'; end if;
       raise exception 'accepted';
     exception when others then
       return sqlerrm;
@@ -678,6 +688,11 @@ select is(torny_rls.ko_seat(
   $$ update public.games set status = 'active', started_at = now() - interval '1 hour' where id = torny_rls.ko_ball(1, 1);
      update public.game_players set withdrawn_at = now() - interval '2 hours' where game_id = torny_rls.ko_ball(1, 1) and team_number = 1 $$),
   'accepted', 'F18: who withdrew before the start does');
+select is(torny_rls.ko_seat(
+  $$ update public.game_players set withdrawn_at = null where game_id = torny_rls.ko_ball(1, 1) and user_id = torny_rls.ko_user(1) and withdrawn_at is not null $$,
+  $$ update public.games set status = 'active', started_at = now() - interval '1 hour' where id = torny_rls.ko_ball(1, 1);
+     update public.game_players set withdrawn_at = now() where game_id = torny_rls.ko_ball(1, 1) and team_number = 1 $$),
+  'accepted', 'F19: who withdrew during the round comes back to the same ball');
 
 -- Another round, and another knockout, are no obstacle.
 select is(torny_rls.ko_seat(
@@ -693,14 +708,17 @@ select is(torny_rls.ko_seat(
   'accepted', 'F12: and in one ball in each round');
 
 -- ── G. A linked ball stands alone ────────────────────────────────────────────
--- It does not repeat, and is in no cup and no league. The organiser manages this cup,
--- and the game in it, so the rules for cups let them through.
+-- It does not repeat, and is in no cup and no league. The organiser manages
+-- these cups, so the refusal comes from the rule for linked balls.
 insert into public.tournaments (id, name, team_1_name, team_2_name, created_by)
-  values ('00000000-0000-4000-a000-0000002890c1', 'Cup 0289', 'A', 'B', torny_rls.active_id());
+  values ('00000000-0000-4000-a000-0000002890c1', 'Cup 0289', 'A', 'B', torny_rls.active_id()),
+         ('00000000-0000-4000-a000-0000002890c2', 'Other cup 0289', 'A', 'B', torny_rls.active_id());
 insert into public.leagues (id, name, season_start, season_end, standings_model, course_scope, created_by)
   values ('00000000-0000-4000-a000-0000002890a1', 'League 0289', '2026-01-01', '2026-12-31', 'total', 'multi_course', torny_rls.active_id());
 insert into public.league_rounds (id, league_id, sequence, label, opens_at, closes_at, original_closes_at)
   values ('00000000-0000-4000-a000-0000002890b1', '00000000-0000-4000-a000-0000002890a1', 1, 'Runde 1',
+          now() - interval '1 day', now() + interval '7 days', now() + interval '7 days'),
+         ('00000000-0000-4000-a000-0000002890b2', '00000000-0000-4000-a000-0000002890a1', 2, 'Runde 2',
           now() - interval '1 day', now() + interval '7 days', now() + interval '7 days');
 update public.games set tournament_id = '00000000-0000-4000-a000-0000002890c1' where id = torny_rls.ko_ball(1, 4);
 
@@ -715,7 +733,7 @@ select is(torny_rls.ko_seat(
   torny_rls.ko_set('source_game_id = torny_rls.ko_ball(1, 4)'),
   torny_rls.ko_set($$ tournament_id = '00000000-0000-4000-a000-0000002890c1' $$)),
   'knockout_setup_locked', 'G3: nor derive it from another game');
--- For the organiser the rule for leagues answers first, so a global admin asks too.
+-- Two rules refuse this. G4 meets the one for leagues, G5 the one for linked balls.
 select ok(torny_rls.ko_seat(torny_rls.ko_set($$ league_round_id = '00000000-0000-4000-a000-0000002890b1' $$))
     like 'league_round_id is set by the server%', 'G4: nor put it in a league');
 select is(torny_rls.ko_seat(
@@ -740,9 +758,30 @@ select is(torny_rls.ko_seat(
   torny_rls.ko_set('repeat_weekly = false'), torny_rls.ko_set('repeat_weekly = true')),
   'accepted', 'G9: the organiser can turn the repeat off');
 select is(torny_rls.ko_seat(
-  $$ delete from public.tournaments where id = '00000000-0000-4000-a000-0000002890c1' $$,
+  $$ delete from public.tournaments where id = '00000000-0000-4000-a000-0000002890c1';
+     select 1 from public.games where id = torny_rls.ko_ball(1, 1) and tournament_id is null $$,
   torny_rls.ko_set($$ tournament_id = '00000000-0000-4000-a000-0000002890c1' $$)),
   'accepted', 'G10: a cup that is deleted lets go of the ball');
+select is(torny_rls.ko_seat(
+  $$ select torny_rls.as_user(torny_rls.admin_id());
+     delete from public.leagues where id = '00000000-0000-4000-a000-0000002890a1';
+     select 1 from public.games where id = torny_rls.ko_ball(1, 1) and league_round_id is null $$,
+  torny_rls.ko_set($$ league_round_id = '00000000-0000-4000-a000-0000002890b1' $$)),
+  'accepted', 'G20: so does a league, deleted by a global admin');
+-- A link that is there is not exchanged for another either.
+select is(torny_rls.ko_seat(
+  torny_rls.ko_set($$ tournament_id = '00000000-0000-4000-a000-0000002890c2' $$),
+  torny_rls.ko_set($$ tournament_id = '00000000-0000-4000-a000-0000002890c1' $$)),
+  'knockout_setup_locked', 'G21: one cup is not changed to another');
+select is(torny_rls.ko_seat(
+  torny_rls.ko_set('source_game_id = torny_rls.ko_ball(1, 3)'),
+  $$ update public.games set tournament_id = '00000000-0000-4000-a000-0000002890c1' where id = torny_rls.ko_ball(1, 3); $$
+  || torny_rls.ko_set($$ tournament_id = '00000000-0000-4000-a000-0000002890c1', source_game_id = torny_rls.ko_ball(1, 4) $$)),
+  'knockout_setup_locked', 'G22: nor one source to another');
+select is(torny_rls.ko_seat(
+  'select torny_rls.as_user(torny_rls.admin_id());' || torny_rls.ko_set($$ league_round_id = '00000000-0000-4000-a000-0000002890b2' $$),
+  torny_rls.ko_set($$ league_round_id = '00000000-0000-4000-a000-0000002890b1' $$)),
+  'knockout_setup_locked', 'G23: nor one round in a league to another');
 select is(torny_rls.ko_seat(
   $$ update public.games set repeat_weekly = true where id = torny_rls.ko_ball(1, 3) $$),
   'accepted', 'G11: a game outside a knockout repeats as before');
@@ -761,6 +800,10 @@ select is(torny_rls.ko_seat(
   torny_rls.ko_set('started_at = null'),
   torny_rls.ko_set($$ status = 'active', started_at = now() - interval '1 hour' $$)),
   'knockout_setup_locked', 'G16: and is not taken away');
+select is(torny_rls.ko_seat(
+  'select torny_rls.as_user(torny_rls.admin_id());' || torny_rls.ko_set('started_at = now()'),
+  torny_rls.ko_set($$ status = 'active', started_at = now() - interval '1 hour' $$)),
+  'knockout_setup_locked', 'G24: a global admin meets the same rule');
 select is(torny_rls.ko_seat(
   torny_rls.ko_set('started_at = started_at, tournament_id = null'),
   torny_rls.ko_set($$ status = 'active', started_at = now() - interval '1 hour',
