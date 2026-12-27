@@ -39,12 +39,12 @@ import { fetchRoundHistory } from './roundHistory';
 export interface BagTagExtras {
   /** Sesongåret flisene gjelder (enhetens lokaltid). */
   year: number;
-  /** Den første klubben, eller `null` (ingen klubb, eller oppslaget feilet). */
-  club: string | null;
+  /** Den første klubben. `null`: ingen klubb. `undefined`: den kunne ikke leses. */
+  club: string | null | undefined;
   /** `null` når runde-lista ikke kunne leses — da vises ikke flisene. */
   season: ProfileSeason | null;
-  /** Sesongens handicap-kurve, eller `null` (under to punkter, eller feil). */
-  trend: HandicapTrend | null;
+  /** Sesongens handicap-kurve. `null`: under to punkter. `undefined`: den kunne ikke leses. */
+  trend: HandicapTrend | null | undefined;
 }
 
 type GroupEmbed = { name: string | null } | { name: string | null }[] | null;
@@ -112,8 +112,8 @@ export async function fetchBagTagExtras(userId: string, now: Date): Promise<BagT
   if (trend.status === 'rejected') console.error('[bagTag] handicap-kurven feilet', trend.reason);
   return {
     year,
-    club: club.status === 'fulfilled' ? club.value : null,
+    club: club.status === 'fulfilled' ? club.value : undefined,
     season: season.status === 'fulfilled' ? season.value : null,
-    trend: trend.status === 'fulfilled' ? trend.value : null,
+    trend: trend.status === 'fulfilled' ? trend.value : undefined,
   };
 }

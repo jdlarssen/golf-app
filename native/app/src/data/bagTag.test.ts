@@ -189,9 +189,10 @@ describe('fetchBagTagExtras', () => {
     });
 
     expect(await subject().fetchBagTagExtras(ME, NOW)).toMatchObject({
-      club: null,
+      // Ikke lest er ikke det samme som «ingen»: skjermen lar det som står, stå.
+      club: undefined,
       season: { rounds: 0 },
-      trend: null,
+      trend: undefined,
     });
     expect(await subject().fetchBagTagExtras(ME, NOW)).toMatchObject({
       club: 'Losby GK',
