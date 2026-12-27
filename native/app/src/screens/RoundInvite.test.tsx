@@ -5,6 +5,7 @@
 // tilbake-regelen, at hver feilkode har sin tekst, og at et dobbelt trykk bare er ett kall.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Keyboard } from 'react-native';
 import type { AppRoundInviteView } from '../../../../lib/games/appRoundInviteView';
 import type { RoundInviteAnswerResult, RoundInviteLoadResult } from '../data/roundInvite';
 import { ROUND_INVITE_TEXT } from '../lib/roundInviteCopy';
@@ -748,6 +749,20 @@ describe('lag', () => {
 // #3019 (tegning 7 og 8): «Rapporter runden» under påmeldingskortet. Påmeldingen
 // kjenner bare lenka, så rapporten går på kort-id-en.
 describe('rapporter runden (#3019)', () => {
+  // Et ark som åpnes mens tastaturet er oppe, løftes ikke over det.
+  it('lenka lukker tastaturet før arket åpnes', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+    try {
+      answer({ ok: true, view: view() });
+      await renderInvite();
+      await fireEvent.press(await screen.findByTestId('round-invite-report'));
+      expect(screen.getByTestId('moderation-sheet')).toBeTruthy();
+      expect(dismiss).toHaveBeenCalledTimes(1);
+    } finally {
+      dismiss.mockRestore();
+    }
+  });
+
   it.each([
     ['join', view()],
     ['closed', view({ offer: 'closed' })],

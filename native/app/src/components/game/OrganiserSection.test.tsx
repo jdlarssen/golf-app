@@ -25,7 +25,7 @@
 //     kvittering. Knappen forsvinner når bundelen er hentet på nytt, så uten
 //     kvitteringen ville arrangøren ikke visst at noe skjedde.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { Alert, StyleSheet } from 'react-native';
+import { Alert, Keyboard, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { BundlePlayer, GameBundle } from '../../data/gameBundle';
 import { addPlayerToGame, reopenScorecard, setPlayerTeam, setPlayerTee, setPlayerTeeGender, withdrawPlayer } from '../../data/rosterActions';
@@ -1218,5 +1218,101 @@ describe('OrganiserSection — avslag fordi runden har skiftet status (#3199)', 
     );
     await act(async () => undefined);
     expect(jest.mocked(listQueue).mock.calls.length > 0).toBe(read);
+  });
+});
+
+// Meldingen står nederst, der tastaturet ville dekket den. Kortet over er åpent for
+// neste trykk med en gang, så to raske trykk må stoppes før `busy` er tegnet.
+describe('OrganiserSection — trykk med tastaturet oppe', () => {
+  let dismiss: jest.SpyInstance;
+  const CANDIDATE = { id: 'user-new', name: 'Ny Spiller', nickname: null } as never;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+    jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => {
+      buttons?.find((b) => b.style === 'destructive')?.onPress?.();
+    });
+  });
+  afterEach(() => {
+    resetQueue();
+    jest.restoreAllMocks();
+  });
+
+  async function renderIt(b: GameBundle = bundle('scheduled')) {
+    await render(
+      <OrganiserSection bundle={b} userId={ME} onChanged={jest.fn()} onFinish={jest.fn()} onOpenPayments={jest.fn()} />,
+    );
+  }
+  async function openList() {
+    jest.mocked(fetchRosterCandidates).mockResolvedValueOnce([CANDIDATE]);
+    await renderIt();
+    await fireEvent.press(screen.getByTestId('organiser-add-toggle'));
+    await screen.findByTestId('organiser-candidate-user-new');
+  }
+  /** To trykk før knappen er tegnet på nytt. */
+  async function pressTwice(testID: string) {
+    const button = screen.getByTestId(testID);
+    await act(async () => {
+      fireEvent.press(button);
+      fireEvent.press(button);
+    });
+  }
+
+  it('et navn i lista: tastaturet lukkes, og to raske trykk legger til én gang', async () => {
+    await openList();
+    expect(dismiss).not.toHaveBeenCalled();
+    await pressTwice('organiser-candidate-user-new');
+    expect(dismiss).toHaveBeenCalled();
+    expect(addPlayerToGame).toHaveBeenCalledTimes(1);
+  });
+
+  it('invitasjonen: tastaturet lukkes, to raske trykk sender én gang, og et nytt trykk etterpå virker', async () => {
+    await openList();
+    await fireEvent.changeText(screen.getByTestId('organiser-invite-email'), 'ny@example.com');
+    await pressTwice('organiser-invite-submit');
+    expect(dismiss).toHaveBeenCalled();
+    expect(inviteToGame).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByTestId('organiser-invite-submit'));
+    expect(inviteToGame).toHaveBeenCalledTimes(2);
+  });
+
+  it('«Start runden nå»: tastaturet lukkes, og to raske svar starter én gang', async () => {
+    jest.mocked(startRoundNow).mockResolvedValue({ ok: true, alreadyRunning: false } as never);
+    await renderIt();
+    await pressTwice('organiser-start');
+    expect(dismiss).toHaveBeenCalled();
+    expect(startRoundNow).toHaveBeenCalledTimes(1);
+  });
+
+  it('«Trekk meg»: tastaturet lukkes', async () => {
+    await renderIt(bundle('active'));
+    await waitFor(() => expect(screen.getByTestId('organiser-withdraw-self')).toBeEnabled());
+    await fireEvent.press(screen.getByTestId('organiser-withdraw-self'));
+    await waitFor(() => expect(withdrawSelf).toHaveBeenCalled());
+    expect(dismiss).toHaveBeenCalled();
+  });
+
+  it('gjesteskjemaet: to raske trykk lager én gjest', async () => {
+    jest.mocked(createGuest).mockResolvedValue({ ok: true, guest: { id: 'g1', tee: 'M' } } as never);
+    jest.mocked(addGuestRows).mockResolvedValue({ ok: true } as never);
+    await openList();
+    await fireEvent.press(screen.getByTestId('organiser-guest-toggle'));
+    await fireEvent.changeText(screen.getByTestId('organiser-guest-form-name'), 'Hilde Moen');
+    await fireEvent.changeText(screen.getByTestId('organiser-guest-form-hcp'), '24');
+    await pressTwice('organiser-guest-form-submit');
+    expect(createGuest).toHaveBeenCalledTimes(1);
+  });
+
+  // Et ark som åpnes mens tastaturet er oppe, løftes ikke over det.
+  it('kategoritegnet og tee-tegnet lukker tastaturet før arket åpnes', async () => {
+    const tee = (id: string, name: string): TeeOption => ({ id, name, color: null, ratings: null }) as never;
+    jest.mocked(fetchCourseTees).mockResolvedValueOnce([tee('tee-1', 'Gul'), tee('tee-2', 'Rød')]);
+    await renderIt();
+    await openLine(MATE);
+    await fireEvent.press(screen.getByTestId(`organiser-tee-${MATE}`));
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    await fireEvent.press(await screen.findByTestId(`organiser-tee-chip-${MATE}`));
+    expect(dismiss).toHaveBeenCalledTimes(2);
   });
 });

@@ -30,7 +30,7 @@
 // et sendt skjema, så skjermen er borte fra tilbake-veien etterpå (`backTo`).
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import type { AppRoundInviteView } from '../../../../lib/games/appRoundInviteView';
 import { REGISTRATION_MESSAGE_MAX } from '../../../../lib/games/registration';
@@ -286,7 +286,11 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
     <>
       <ModerationLink
         label={MODERATION_TEXT.reportRound}
-        onPress={() => setReportOpen(true)}
+        onPress={() => {
+          // Et ark som åpnes mens tastaturet er oppe, løftes ikke over det.
+          Keyboard.dismiss();
+          setReportOpen(true);
+        }}
         style={styles.reportLink}
         testID="round-invite-report"
       />

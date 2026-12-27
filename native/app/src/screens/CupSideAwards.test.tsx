@@ -5,7 +5,7 @@
 // skjermen tegner dem på rett sted og lar valgene og tellerne stå tomme.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, Keyboard } from 'react-native';
 import type { AppCupManageView, AppCupSideAward } from '../../../../lib/cup/appCupManageView';
 import { girReportsFor, slotReportsFor, type CupSideReportsResult } from '../../../../lib/cup/cupSideReports';
 import { registerGirCounts, registerSideAwardWinner } from '../data/cupManage';
@@ -721,5 +721,32 @@ describe('det kampene har meldt inn (#2283, V3)', () => {
     answer({ ok: true, view: room([ctp({ holeNumber: 3 })], 'active', { slots: [], gir: [] }) });
     await renderAwards();
     expect(screen.queryByTestId('side-reports-ctp')).toBeNull();
+  });
+});
+
+// Kvitteringen og feilen står under knappen, der tastaturet ville dekket dem.
+describe('tastaturet lukkes når noe registreres', () => {
+  let dismiss: jest.SpyInstance;
+  beforeEach(() => {
+    dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+  });
+  afterEach(() => dismiss.mockRestore());
+
+  it('en vinner', async () => {
+    answer({ ok: true, view: room([ctp()]) });
+    await renderAwards();
+    await fireEvent.press(screen.getByTestId('side-award-option-ctp-ola'));
+    expect(dismiss).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('side-award-register-ctp'));
+    expect(dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('GIR', async () => {
+    answer({ ok: true, view: room([gir()]) });
+    await renderAwards();
+    await fireEvent.changeText(screen.getByTestId('gir-count-1-gir'), '2');
+    await fireEvent.changeText(screen.getByTestId('gir-count-2-gir'), '0');
+    await fireEvent.press(screen.getByTestId('side-award-register-gir'));
+    expect(dismiss).toHaveBeenCalledTimes(1);
   });
 });

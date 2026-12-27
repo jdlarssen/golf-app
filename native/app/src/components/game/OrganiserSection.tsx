@@ -34,10 +34,11 @@
 // en note der trekk-knappen skulle vært. Nå står knappen, og den går via
 // `/api/games/[id]/withdraw-self` — én rute, samme kjerne som nettsiden, og
 // vakta står urørt.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Keyboard,
   StyleSheet,
   Text,
   TextInput,
@@ -179,6 +180,8 @@ export function OrganiserSection({
   const { colors, ui } = useTheme();
   const [notice, setNotice] = useNotice(bundle.game.status);
   const [busy, setBusy] = useState(false);
+  // `busy` er først låst når den er tegnet; refen stopper trykk nummer to før det.
+  const sending = useRef(false);
   // K11-2a (#3042): et trekk låser kort. Et slag i telefonens kø for et slikt kort
   // avvises etterpå og er tapt, så knappene venter til det er sendt. «Trekk meg»
   // venter på hele runden (`isBlockingLock`). «Trekk» på en annen spiller venter bare på den spillerens slag.
@@ -241,6 +244,9 @@ export function OrganiserSection({
   /**
    * Kjør én roster-skriving.
    *
+   * Tastaturet lukkes først, her og i de tre under: meldingen står nederst, der
+   * tastaturet ville dekket den.
+   *
    * Bundelen hentes på nytt uansett utfall: et avslag betyr som regel at
    * virkeligheten har flyttet seg siden forrige henting (noen andre startet
    * runden, la til en spiller, fylte laget). Å bare vise feilen og la den
@@ -252,6 +258,9 @@ export function OrganiserSection({
    */
   const run = useCallback(
     async (write: () => Promise<RosterActionResult>, successNotice?: string) => {
+      Keyboard.dismiss();
+      if (sending.current) return;
+      sending.current = true;
       setBusy(true);
       setNotice(null);
       try {
@@ -262,6 +271,7 @@ export function OrganiserSection({
         setNotice(describeRosterFailure('db'));
       } finally {
         await onChanged();
+        sending.current = false;
         setBusy(false);
       }
     },
@@ -277,6 +287,9 @@ export function OrganiserSection({
    * det derfor ingen gren som viser en feilmelding for det utfallet.
    */
   const start = useCallback(async () => {
+    Keyboard.dismiss();
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     setNotice(null);
     try {
@@ -286,6 +299,7 @@ export function OrganiserSection({
       setNotice(describeStartRefusal({ ok: false, reason: 'db_game' }));
     } finally {
       await onChanged();
+      sending.current = false;
       setBusy(false);
     }
   }, [game.id, onChanged, setNotice]);
@@ -304,6 +318,7 @@ export function OrganiserSection({
    * `withdrawn_at` på egen rad, og vakta skal stå.
    */
   const withdrawMe = useCallback(async () => {
+    Keyboard.dismiss();
     setBusy(true);
     setNotice(null);
     try {
@@ -346,6 +361,9 @@ export function OrganiserSection({
    * `finally`, fordi `added`-grenen faktisk endrer rosteret.
    */
   const sendInvite = useCallback(async () => {
+    Keyboard.dismiss();
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     setNotice(null);
     try {
@@ -360,6 +378,7 @@ export function OrganiserSection({
       setNotice(describeInviteFailure('invite_failed'));
     } finally {
       await onChanged();
+      sending.current = false;
       setBusy(false);
     }
   }, [game.id, inviteEmail, onChanged, setNotice]);

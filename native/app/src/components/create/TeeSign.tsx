@@ -15,7 +15,7 @@
 // og rundens er valgt, som på nettet. Spillersteget, lagskjermen og «Styr
 // spillere» bruker den.
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Keyboard, StyleSheet, Text, View } from 'react-native';
 import { teeDotColor } from '../../../../../lib/courses/teeColors';
 import { getRatingForGender } from '../../../../../lib/games/teeRating';
 import { teeChoiceToDb } from '../../../../../lib/games/teeChoice';
@@ -76,7 +76,11 @@ export function TeeSign({
         accessibilityLabel={TEE_TEXT.chipAria(playerName, tee.name)}
         accessibilityState={{ disabled, expanded: open }}
         disabled={disabled}
-        onPress={() => setOpen(true)}
+        onPress={() => {
+          // Et ark som åpnes mens tastaturet er oppe, løftes ikke over det.
+          Keyboard.dismiss();
+          setOpen(true);
+        }}
         style={[
           styles.sign,
           deviates

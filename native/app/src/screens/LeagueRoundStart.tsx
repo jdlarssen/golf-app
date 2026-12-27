@@ -24,7 +24,7 @@
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AppLeagueParticipant, AppLeagueRound, AppLeagueView } from '../../../../lib/league/appLeagueView';
@@ -294,7 +294,11 @@ export function LeagueRoundStart({ navigation, route }: ScreenProps<'LeagueRound
                     checked={lock === null && selected.has(participant.userId)}
                     blocked={lock === null && !selected.has(participant.userId) && full}
                     first={index === 0}
-                    onToggle={() => toggle(participant.userId)}
+                    onToggle={() => {
+                      // «Start runden» står under lista, bak tastaturet fra søket.
+                      Keyboard.dismiss();
+                      toggle(participant.userId);
+                    }}
                   />
                 ))}
               </View>

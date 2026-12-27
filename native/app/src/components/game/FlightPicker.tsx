@@ -12,12 +12,13 @@
 // alt inni til ett element for VoiceOver.
 import { useRef, useState } from 'react';
 import {
+  Keyboard,
   Modal,
   ScrollView,
   StyleSheet,
   Text,
-  View,
   useWindowDimensions,
+  View,
 } from 'react-native';
 import { Tap } from '../Tap';
 import { useWindowInsets } from '../windowInsets';
@@ -31,6 +32,7 @@ import {
 } from '../../lib/flightPicker';
 import { FONTS, fraunces, interLine, sheetGrabber, sheetScrim, TAP, useTheme } from '../../theme';
 import { ChevronIcon, LukkIcon } from '../icons/Icons';
+import { KEYBOARD_TAP_PROPS } from '../KeyboardInset';
 
 /** Arket står høyst så langt fra toppen. 700 pt på tegningens 844. */
 const SHEET_TOP_GAP = 144;
@@ -60,6 +62,8 @@ export function FlightPicker({
   // Lista hentes på nytt når arket åpnes. En flight som ble ledig mens skjermen
   // sto åpen, skal ikke stå sperret til spilleren går ut og inn.
   const show = () => {
+    // Et ark som åpnes mens tastaturet er oppe, løftes ikke over det.
+    Keyboard.dismiss();
     setNotice(null);
     setOpen(true);
     void onChanged();
@@ -173,7 +177,11 @@ export function FlightPicker({
                 {model.hint}
               </Text>
             )}
-            <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+            <ScrollView
+              {...KEYBOARD_TAP_PROPS}
+              style={styles.list}
+              contentContainerStyle={styles.listContent}
+            >
               {model.sections.map((section) => (
                 <View key={section.key} style={styles.listContent}>
                   <Text
