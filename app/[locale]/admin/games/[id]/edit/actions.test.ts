@@ -5,7 +5,7 @@ import {
   makeRedirectMock,
   RedirectError,
 } from '@/tests/serverActionMocks';
-import { buildMiniCupConfig } from '@/lib/games/miniCup';
+import { buildKnockoutBallConfig, buildMiniCupConfig } from '@/lib/games/miniCup';
 import { stampNewGameModeConfig } from '@/lib/games/modeConfigEdit';
 
 /**
@@ -1565,6 +1565,16 @@ describe('a format that is off (#3199)', () => {
     await saveMiniCup({ game_mode: 'mini_cup', mode_config: MINI_CUP });
     expect(lastRedirect()).toBe('/admin/games/draft-1?status=updated');
     expect(writes()).toHaveLength(1);
+  });
+
+  it.each([
+    { size: 16, round: 1, ball: 3 },
+    { size: 8, round: 2, ball: 1 },
+  ] as const)('a ball in a knockout keeps its setup, and never repeats every week: %o', async (bracket) => {
+    const stored = stampNewGameModeConfig(buildKnockoutBallConfig({ bracket, tie: 'fewest_strokes' }));
+    await saveMiniCup({ game_mode: 'mini_cup', mode_config: stored }, { repeat_weekly: '1' });
+    expect(lastRedirect()).toBe('/admin/games/draft-1?status=updated');
+    expect(writes()[0].args[0]).toMatchObject({ mode_config: stored, repeat_weekly: false });
   });
 
   /** Saves a scheduled minicup where Kari has seat 3, Jon seat 1, and the other two none. */
