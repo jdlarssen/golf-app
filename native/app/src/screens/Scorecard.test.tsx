@@ -317,9 +317,8 @@ describe('Scorecard — markøren i en simulatorliga (#2661)', () => {
     await waitFor(() => expect(submitCard).toHaveBeenCalledWith(SIM_GAME, [], 'per'));
   });
 
-  // Bare arrangøren kan åpne et levert kort igjen. Etter et søk i markørvalget er
-  // tastaturet oppe, og da lukker første trykk på «Lever» bare tastaturet.
-  it('med tastaturet oppe velger ett trykk markøren, og «Lever» leverer først på neste trykk', async () => {
+  // Etter et søk i markørvalget er tastaturet oppe. Det lukkes i samme trykk, så svaret synes.
+  it('med tastaturet oppe velger ett trykk markøren, og ett trykk på «Lever» leverer', async () => {
     const { submitCard } = require('../data/submitCard') as { submitCard: jest.Mock };
     const keyboard = mockKeyboard();
     try {
@@ -331,17 +330,16 @@ describe('Scorecard — markøren i en simulatorliga (#2661)', () => {
       expect(keyboard.dismiss).not.toHaveBeenCalled();
 
       await fireEvent.press(screen.getByTestId('submit-scorecard'));
-      expect(submitCard).not.toHaveBeenCalled();
-      expect(keyboard.dismiss).toHaveBeenCalledTimes(1);
-
-      await fireEvent.press(screen.getByTestId('submit-scorecard'));
       await waitFor(() => expect(submitCard).toHaveBeenCalledTimes(1));
+      expect(submitCard).toHaveBeenCalledWith(SIM_GAME, [], 'per');
+      expect(keyboard.dismiss).toHaveBeenCalledTimes(1);
     } finally {
       keyboard.restore();
     }
   });
 
-  it('med tastaturet oppe og hull uten slag kommer ikke spørsmålet om å levere likevel', async () => {
+  it('med tastaturet oppe og hull uten slag spør «Lever» på første trykk, og leverer ikke før svaret', async () => {
+    const { submitCard } = require('../data/submitCard') as { submitCard: jest.Mock };
     mockState.scores = fullCard.slice(1);
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const keyboard = mockKeyboard();
@@ -352,9 +350,9 @@ describe('Scorecard — markøren i en simulatorliga (#2661)', () => {
       await waitFor(() => expect(screen.getByTestId('submit-scorecard')).toBeEnabled());
       await keyboard.up();
       await fireEvent.press(screen.getByTestId('submit-scorecard'));
-      expect(alert).not.toHaveBeenCalled();
-      await fireEvent.press(screen.getByTestId('submit-scorecard'));
       expect(alert).toHaveBeenCalledTimes(1);
+      expect(keyboard.dismiss).toHaveBeenCalledTimes(1);
+      expect(submitCard).not.toHaveBeenCalled();
     } finally {
       keyboard.restore();
       alert.mockRestore();
@@ -1152,13 +1150,15 @@ describe('Scorecard', () => {
     await waitFor(() => expect(screen.getByTestId('deliver-for-flight')).toBeEnabled());
     const fetchesBefore = refreshGameBundle.mock.calls.length;
 
-    // Med tastaturet oppe lukker første trykk bare tastaturet.
-    await keyboard.up();
-    await fireEvent.press(screen.getByTestId('deliver-for-flight'));
-    expect(submitCard).not.toHaveBeenCalled();
-    keyboard.restore();
-
-    await fireEvent.press(screen.getByTestId('deliver-for-flight'));
+    // Med tastaturet oppe leverer ett trykk, og tastaturet lukkes så beskjeden synes.
+    try {
+      await keyboard.up();
+      await fireEvent.press(screen.getByTestId('deliver-for-flight'));
+      expect(submitCard).toHaveBeenCalledTimes(1);
+      expect(keyboard.dismiss).toHaveBeenCalledTimes(1);
+    } finally {
+      keyboard.restore();
+    }
 
     await waitFor(() => expect(screen.getByTestId('submit-partial')).toBeTruthy());
     expect(refreshGameBundle.mock.calls.length).toBeGreaterThan(fetchesBefore);
