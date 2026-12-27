@@ -1,4 +1,4 @@
-import { Activity, type ReactElement } from 'react';
+import { Activity, Fragment, type ReactElement } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { AddressMessage, AddressMessageScope } from '@/components/ui/AddressMessage';
@@ -24,7 +24,7 @@ import { updateUser } from './actions';
 const NINA = {
   id: 'nina',
   name: 'Nina',
-  nickname: null,
+  nickname: null as string | null,
   email: 'nina@example.test',
   hcp_index: 18,
   is_admin: false,
@@ -98,4 +98,23 @@ it.each([
   await act(async () => void fireEvent.click(screen.getByRole('button')));
   expect(screen.getByTestId('admin-player-form-error')).toBeInTheDocument();
   expect(screen.queryByTestId(shown)).toBeNull();
+});
+
+// The save after a refusal goes through: the stored player is another, so the form is a new one.
+it('the receipt stands when the next save goes through', async () => {
+  vi.mocked(updateUser).mockResolvedValue({ error: 'email_in_use' });
+  const shown = async (row: Partial<typeof NINA>, address: { status?: string }) => {
+    const page = await drawn(row, address);
+    return (
+      <AddressMessageScope>
+        <Fragment key="message">{await findMount(page, AddressMessage)}</Fragment>
+        <Fragment key="form">{await findMount(page, PlayerForm)}</Fragment>
+      </AddressMessageScope>
+    );
+  };
+  const { rerender } = render(await shown({}, {}));
+  await act(async () => void fireEvent.click(screen.getByRole('button')));
+  expect(screen.getByTestId('admin-player-form-error')).toBeInTheDocument();
+  rerender(await shown({ nickname: 'Nina B' }, { status: 'updated' }));
+  expect(screen.getByTestId('admin-player-updated')).toBeInTheDocument();
 });
