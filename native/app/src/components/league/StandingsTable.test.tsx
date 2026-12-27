@@ -67,3 +67,15 @@ it('skjermleseren får raden på navnet, og kortene som handlinger', async () =>
   // Ingen av tallene leses en gang til.
   for (const text of ['74', '38', '1']) expect(screen.queryByText(text)).toBeNull();
 });
+
+it('en plass med to sifre står på én linje, så raden kan ha fast høyde', async () => {
+  const view = leagueView({
+    rounds: [leagueRound(1, -60), leagueRound(2, -46), leagueRound(3, -32), leagueRound(4, -4)],
+    participants: [participant('anna', 'Anna')],
+    standings: [row('anna', 20, 74, [38, 36])],
+    me: { userId: 'bo' },
+  });
+  await render(<StandingsTable view={view} now={new Date()} />);
+  const rank = screen.getByText('20', HIDDEN);
+  expect(rank.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+});
