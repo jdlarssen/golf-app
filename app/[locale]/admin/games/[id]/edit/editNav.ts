@@ -7,15 +7,22 @@ import type { StructuralBlockReason } from '@/lib/games/startBlockReasons';
 import type { EditGamePlayerRow } from '@/lib/games/editGameInitialValues';
 import type { EditNav } from '@/app/[locale]/admin/games/new/EditOverview';
 import { isEditSection, ROSTER_SECTIONS, type EditSection } from '@/lib/games/editSections';
+import { isKnockoutBall } from '@/lib/games/miniCup';
 import { hasMatchesOnIt } from '@/lib/games/roundBundle';
 import { getAdminClient } from '@/lib/supabase/admin';
 
 /**
  * Which part of the form `?del=` opens. A round that cup matches read keeps
- * their players (#3174), so «Spillere» and «Påmelding» are not parts of it.
+ * their players (#3174), so «Spillere» and «Påmelding» are not parts of it. A
+ * ball in a knockout has no sign-up (#3199).
  */
-export async function editViewOf(gameId: string, del: string | undefined): Promise<EditSection | 'overview'> {
+export async function editViewOf(
+  gameId: string,
+  del: string | undefined,
+  modeConfig: unknown,
+): Promise<EditSection | 'overview'> {
   if (!isEditSection(del)) return 'overview';
+  if (del === 'pamelding' && isKnockoutBall(modeConfig)) return 'overview';
   return ROSTER_SECTIONS.includes(del) && (await hasMatchesOnIt(getAdminClient(), gameId)) ? 'overview' : del;
 }
 
