@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Pre-push-gate for Tørny. BLOKKERENDE — speiler CI-ens `verify`-jobb.
+# Pre-push-gate for Tørny. BLOKKERENDE — speiler CI-ens `verify` (vitest) og de
+# to første sjekkene i `verify-rest` (typecheck og lint).
 #
 # Kjører de samme tre sjekkene som .github/workflows/ci.yml blokkerer på, FØR
 # koden forlater maskinen:
@@ -17,7 +18,7 @@
 # etter at repoet ble offentlig): protection stopper merge server-side, men
 # først ETTER at CI har brent minutter på en rød kjøring. Denne gaten fanger
 # rødt før pushen i det hele tatt forlater maskinen; main-protection krever
-# deretter grønn verify + e2e + scan før merge.
+# deretter grønn verify + verify-rest + e2e + scan før merge.
 #
 # Bevisst UTELATT: e2e (trenger live-env + er treg — kjøres kun i CI).
 #

@@ -23,7 +23,7 @@ docs-only-PR-er, som ikke kjører ci.yml, leser no-op-tvillingen
 forkastet: på en blandet PR blir tvillingen grønn før ci.yml er registrert.
 
 **Branch protection er backstop bak begge merge-veiene (#1477, fra 2026-08-07).**
-Main krever grønn `verify` + `e2e` + `scan` på head-SHA-en server-side, så verken
+Main krever grønn `verify` + `verify-rest` + `e2e` + `scan` på head-SHA-en server-side, så verken
 auto-merge-helperen (`PUT …/merge`) eller knapp-endepunktet KAN fullføre en merge
 hvis påkrevde checks mangler eller er røde — GitHub svarer 405. Kortets egne
 porter (re-verifisering mot `headSha`, `sha`-guarden) beholdes for presise utfall

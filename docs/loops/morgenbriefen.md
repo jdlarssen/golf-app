@@ -48,7 +48,7 @@ en eier som ikke leser kode: hver linje er én handling med lenke.
   er auto-merget rapporteres under «Skjedde i går» (verifisert merge), aldri som
   et åpent gjøremål.
 - **Branch protection dekker merge-porten (#1477, fra 2026-08-07).** Main nekter
-  server-side enhver merge uten grønn `verify` + `e2e` + `scan` på head-SHA-en
+  server-side enhver merge uten grønn `verify` + `verify-rest` + `e2e` + `scan` på head-SHA-en
   (docs-only-PR-er dekkes av no-op-tvillingene i `ci-docs-noop.yml`). En PR som
   ER merget har derfor beviselig hatt grønne porter — «Skjedde i går»-
   verifiseringen av en merge trenger bare bekrefte selve mergen, ikke re-lese
