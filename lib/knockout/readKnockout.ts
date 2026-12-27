@@ -76,7 +76,8 @@ export async function readKnockoutWithRows(
   return { view, knockout, balls: balls.map(({ row }) => row) };
 }
 
-async function readGames(ids: string[]) {
+/** The games as the engine and `link_knockout_round` need them. */
+export async function readGames(ids: string[]) {
   if (ids.length === 0) return [];
   const { data, error } = await getAdminClient()
     .from('games')

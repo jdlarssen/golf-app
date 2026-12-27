@@ -101,8 +101,10 @@ export type KnockoutInput = Pick<KnockoutView, 'id' | 'name' | 'createdBy' | 'si
 
 export function buildKnockoutView(input: KnockoutInput): KnockoutView {
   const { size, round2For, balls: rows, ...rest } = input;
+  // The lock belongs to round 2: when round 2 is deleted, the cards count again.
+  const isLocked = rows.some((row) => row.round === 2);
   const balls = rows
-    .map((row) => ballView(size, row))
+    .map((row) => ballView(size, isLocked ? row : { ...row, lockedOrder: null }))
     .sort((a, b) => a.round - b.round || a.ball - b.ball);
   const missing = missingBalls(size, round2For, balls);
   const state = stateOf(balls, missing);

@@ -14,7 +14,7 @@ import { createAdminClientMock, type QueryOp, type QueryResponse } from '@/lib/s
 type Row = Record<string, unknown>;
 export type FakeStep = `${QueryOp['kind']} ${string}` | `rpc ${string}`;
 /** `refused`: nothing was written. `lost`: it was written, and the answer never came. */
-type Failure = { how: 'refused' | 'lost'; message: string; code?: string };
+type Failure = { how: 'refused' | 'lost'; message: string; code?: string; times: number };
 
 export function createFakeKnockoutDb(opts: { tokens?: Record<string, string> } = {}) {
   const tables: Record<string, Row[]> = {};
@@ -28,7 +28,7 @@ export function createFakeKnockoutDb(opts: { tokens?: Record<string, string> } =
     before.get(name)?.();
     before.delete(name);
     const failure = failures.get(name);
-    failures.delete(name);
+    if (failure && --failure.times === 0) failures.delete(name);
     const error = failure && { message: failure.message, code: failure.code };
     if (failure?.how === 'refused') return { data: null, error };
     const answer = run();
@@ -52,9 +52,13 @@ export function createFakeKnockoutDb(opts: { tokens?: Record<string, string> } =
       tables[op.table] = rows.filter((row) => !hits.includes(row));
       if (op.table === 'games') cascade(hits.map((row) => row.id));
     }
-    if (op.single) return { data: hits[0] ?? null };
     const [from, to] = op.range ?? [0, hits.length];
-    return { data: structuredClone(hits.slice(from, to + 1)) };
+    const data = structuredClone(hits.slice(from, to + 1));
+    // The join a player's name comes from.
+    if (op.table === 'game_players') {
+      for (const row of data) row.users = rowsOf('users').find((user) => user.id === row.user_id) ?? null;
+    }
+    return { data: op.single ? (data[0] ?? null) : data };
   }
 
   function cascade(gameIds: unknown[]) {
@@ -89,7 +93,7 @@ export function createFakeKnockoutDb(opts: { tokens?: Record<string, string> } =
       const config = game.mode_config as { awarded?: Row[] };
       const others = (config.awarded ?? []).filter((a) => a.match !== p_match);
       game.mode_config = { ...config, awarded: [...others, { match: p_match, seat: p_seat }] };
-      return { data: structuredClone(game.mode_config) };
+      return { data: game.mode_config };
     },
     foreign_guest_ids: () => ({ data: [] }),
   };
@@ -110,9 +114,9 @@ export function createFakeKnockoutDb(opts: { tokens?: Record<string, string> } =
     rpcCalls,
     rows: rowsOf,
     rpcs,
-    /** The next time this step runs, it fails. */
+    /** The next time this step runs, it fails; `times` for more than once. */
     failNext: (name: FakeStep, failure: Partial<Failure> = {}) =>
-      failures.set(name, { how: 'refused', message: 'the connection broke', ...failure }),
+      failures.set(name, { how: 'refused', message: 'the connection broke', times: 1, ...failure }),
     beforeNext: (name: FakeStep, run: () => void) => before.set(name, run),
     reset() {
       base.reset();
@@ -135,6 +139,8 @@ function matches(row: Row, { op, column, value }: QueryOp['filters'][number]): b
   if (op === 'neq') return cell !== value;
   if (op === 'in') return (value as unknown[]).includes(cell);
   if (op === 'is') return cell === value;
+  // `.not(column, 'in', '(a,b)')` sends its list as text.
+  if (op === 'not' && typeof value === 'string') return !value.slice(1, -1).split(',').includes(String(cell));
   if (op === 'not') return cell !== value;
   throw new Error(`fakeKnockoutDb does not know the filter ${op}`);
 }

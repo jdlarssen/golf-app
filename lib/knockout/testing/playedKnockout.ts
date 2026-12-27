@@ -77,7 +77,7 @@ export function seedBall(db: FakeKnockoutDb, size: KnockoutSize, ball: BallInPla
   players.forEach((user_id, seat) => {
     db.rows('game_players').push({
       game_id: id, user_id, team_number: seat + 1, flight_number: 1, course_handicap: 0, raw_course_handicap: 0,
-      tee_gender: 'mens', withdrawn_at: null, users: { name: `Navn ${user_id}`, nickname: null }, result_summary: null,
+      tee_gender: 'mens', withdrawn_at: null, result_summary: null,
     });
     for (let hole = 1; hole <= holesOf(user_id); hole++) {
       db.rows('scores').push({

@@ -4,20 +4,16 @@ import type { TextGuardError } from '@/lib/moderation/textGuardError';
 import { KNOCKOUT_NAME_MAX } from '@/lib/moderation/textLimits';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { announceBalls, linkRound } from './linkRound';
-import { playersNotAllowed } from './playerAccess';
-import type { KnockoutRequest, RoundPlan } from './roundPlan';
+import { roundRefusal, type RoundRefusal } from './roundAccess';
+import type { KnockoutRequest } from './roundPlan';
 import type { KnockoutSize } from './setup';
 
 // A new knockout for eight or sixteen, with round 1 (#3199). The caller has
 // checked who is asking; this file checks what they ask for.
 
-export type RoundRefusal =
-  | { reason: 'player_twice' | 'tee_unavailable' | 'write_failed' }
-  | { reason: 'player_not_allowed'; userIds: string[] };
-
 export type CreateKnockoutResult =
   | { ok: true; id: string }
-  | ({ ok: false } & (RoundRefusal | { reason: 'size_not_allowed' | 'id_taken' | TextGuardError }));
+  | ({ ok: false } & (RoundRefusal | { reason: 'size_not_allowed' | 'id_taken' | 'write_failed' | TextGuardError }));
 
 export async function createKnockout(args: {
   actorId: string;
@@ -57,35 +53,6 @@ export async function createKnockout(args: {
   }
   if (linked.refusal) console.error('[createKnockout] refused', { id, refusal: linked.refusal });
   return { ok: false, reason: linked.textGuard ?? 'write_failed' };
-}
-
-/** What stops a round, the first or the next: the tee, or somebody who cannot be in it. */
-export async function roundRefusal(args: {
-  actorId: string;
-  isAdmin: boolean;
-  plan: RoundPlan;
-  /** Those the organiser chose now. A player who goes on from round 1 has another rule. */
-  newPlayers: readonly string[];
-  guestIds: ReadonlySet<string>;
-}): Promise<RoundRefusal | null> {
-  const { plan, newPlayers: userIds } = args;
-  const all = plan.balls.flat();
-  if (new Set(all).size !== all.length) return { reason: 'player_twice' };
-  if (!(await isTeeOpen(plan))) return { reason: 'tee_unavailable' };
-  const notAllowed = await playersNotAllowed({ ...args, userIds });
-  return notAllowed.length > 0 ? { reason: 'player_not_allowed', userIds: notAllowed } : null;
-}
-
-async function isTeeOpen({ courseId, teeBoxId }: RoundPlan): Promise<boolean> {
-  const { data, error } = await getAdminClient()
-    .from('tee_boxes')
-    .select('id')
-    .eq('id', teeBoxId)
-    .eq('course_id', courseId)
-    .is('archived_at', null)
-    .maybeSingle();
-  if (error) throw new Error(`isTeeOpen: ${error.message}`);
-  return data !== null;
 }
 
 /** The answer for an id that is in use, or `null` for a new one. A second try gets the knockout from the first. */
