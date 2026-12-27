@@ -1693,7 +1693,7 @@
       "scoring": {
         "legend": "Scoring",
         "description": "Styrer hvor stor andel av handicap som regnes med. Brutto = ingen handicap, bare bruttoscoren teller.",
-        "knockoutBall": "Alle ballene i sluttspillet bruker {pct} % av handicapet. Andelen kan ikke endres i én ball.",
+        "knockoutBall": "{pct, plural, =0 {Alle ballene i sluttspillet spilles brutto.} other {Alle ballene i sluttspillet bruker # % av handicapet.}} Andelen kan ikke endres i én ball.",
         "nettoHelper": "Andel av spillerens handicap som teller. NGF anbefaler 100 % når alle spiller for seg selv, og 85 % i best ball og stableford i par."
       },
       "roundRobin": {
@@ -1938,7 +1938,7 @@
       "mode_locked_after_publish": "Spillformen kan ikke endres etter at spillet er publisert. Slett spillet og opprett et nytt hvis du vil bytte spillform.",
       "invalid_game_mode": "Den valgte spillformen er ikke tilgjengelig. Velg en annen spillform og prøv igjen.",
       "mini_cup_setup_unreadable": "Nettsiden kjenner ikke oppsettet av denne runden, så endringene ble ikke lagret.",
-      "knockout_setup_locked": "Handicap, format og regel ved likt er de samme i hele sluttspillet. Endringene ble ikke lagret.",
+      "knockout_setup_locked": "Handicap, spillform og regel ved likt er de samme i hele sluttspillet. Endringene ble ikke lagret.",
       "mini_cup_shotgun": "Sluttspill må starte på hull 1. Ta bort «Shotgun-start» og prøv igjen.",
       "mini_cup_hidden_standings": "Sluttspill kan ikke spilles med «Avslør på slutten». Velg «Vis alt under runden» og prøv igjen.",
       "bad_registration_mode": "Valget for hvem som kan melde seg på er ugyldig. Sett det på nytt under «Hvem kan melde seg på?».",
