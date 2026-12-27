@@ -9,7 +9,7 @@
 // Kortet er det klassiske scorekortet, UT og INN med PAR og SLAG og BRUTTO
 // under, som på godkjenningsskjermen. «Send tilbake» åpner det samme arket med
 // valgfri grunn. Markøren endrer aldri et slag; spilleren retter selv.
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -72,6 +72,13 @@ function MarkerCard({ route, navigation }: ScreenProps<'MarkerApprove'>) {
   // `busy` is drawn one render late; the ref stops a second tap before that.
   const answering = useRef(false);
 
+  // Kortet markøren ser og kan godkjenne nå. Er svaret sendt, er det ingenting å sammenligne med.
+  const reviewing = useRef<string | null>(null);
+  useEffect(() => {
+    const waits = load.status === 'ready' && load.card.state === 'pending' && sent === null;
+    reviewing.current = waits ? reviewKey(load.card) : null;
+  });
+
   const latest = useLatestLoad();
   /** Reads the card. A failed read keeps the card that stands, instead of a load error. */
   const reload = useCallback(async () => {
@@ -79,7 +86,10 @@ function MarkerCard({ route, navigation }: ScreenProps<'MarkerApprove'>) {
     const result = await fetchMarkerCard(leagueId, gameId, playerUserId);
     if (!latest.isCurrent(token)) return;
     // Delivered again after «Send tilbake»: the line about the old answer is over.
-    if (result.ok && result.card.state === 'pending') setSent(null);
+    if (result.ok && result.card.state === 'pending') {
+      setSent(null);
+      if (reviewing.current !== null && reviewing.current !== reviewKey(result.card)) setError(MARKER_TEXT.changed);
+    }
     // Venter ikke kortet lenger, sier tilstanden det, og linja om å godkjenne igjen er over.
     else if (result.ok) setError(null);
     setLoad((was) =>

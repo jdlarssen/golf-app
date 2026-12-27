@@ -1,7 +1,7 @@
 // #2752: bekreftelsen før en økt i uttaket slettes. Destruktive flyter har egen skjerm, og
 // knappen sto rett under «Prøv igjen» (eierens svar 02.11). Er økta avdekket imens, sier
 // serveren nei. En økt som alt er borte, er det du ville.
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import type { AppCupLineupSession } from '../../../../lib/cup/appCupLineupView';
@@ -47,13 +47,21 @@ export function CupDeleteSession({ route, navigation }: ScreenProps<'CupDeleteSe
     const session = result.view.sessions.find((one) => one.id === sessionId);
     return { ok: true as const, count: session ? deliveredTeams(session) : null };
   }, [cupId, sessionId]);
+  // Tallet som står på skjermen, etter at serveren har svart en gang.
+  const shown = useRef<number | null>(null);
+  useEffect(() => {
+    shown.current = answered ? count : null;
+  });
   const latest = useLatestLoad();
   const load = useCallback(async () => {
     if (sending.current) return;
     const token = latest.begin();
     const now = await read();
     if (!latest.isCurrent(token)) return;
-    if (now.ok && now.count !== null) setCount(now.count);
+    if (now.ok && now.count !== null) {
+      setCount(now.count);
+      if (shown.current !== null && shown.current !== now.count) setError(SESSION_DELETE_TEXT.deliveredChanged);
+    }
     setAnswered(true);
   }, [latest, read]);
   useOnReturn(load);
@@ -71,7 +79,7 @@ export function CupDeleteSession({ route, navigation }: ScreenProps<'CupDeleteSe
     const changed = now.ok && now.count !== null && now.count !== count;
     if (!now.ok || changed) {
       if (now.ok) setCount(now.count ?? count);
-      else setError(lineupFailureText(now.reason));
+      setError(now.ok ? SESSION_DELETE_TEXT.deliveredChanged : lineupFailureText(now.reason));
       sending.current = false;
       setBusy(false);
       return;
