@@ -30,6 +30,8 @@ const LOCKED_LEFT = { rank: 0, name: 28, value: 138 } as const;
 const LOCKED_WIDTH = 198;
 const ROUND_WIDTH = 34;
 const LOCKED_CLASS = 'sticky z-10';
+/** The first place. One even colour: the locked cells stand still while the row moves behind them. */
+const FIRST_PLACE = 'rgba(201,169,97,0.08)';
 
 /**
  * The rounds pass behind a locked cell, so its background is opaque. It stops at
@@ -40,7 +42,7 @@ function lockedCell(column: keyof typeof LOCKED_LEFT, isFirst = false): CSSPrope
   return {
     left: LOCKED_LEFT[column],
     background: isFirst
-      ? `linear-gradient(rgba(201,169,97,0.08), rgba(201,169,97,0.08)) padding-box, ${surface}`
+      ? `linear-gradient(${FIRST_PLACE}, ${FIRST_PLACE}) padding-box, ${surface}`
       : surface,
     ...(isFirst ? { color: 'var(--accent-text)' } : {}),
   };
@@ -211,14 +213,7 @@ export function LeagueStandingsTable({
           isLast ? '' : 'border-b border-border',
           isFirst ? 'rounded-lg' : '',
         ].join(' ')}
-        style={
-          isFirst
-            ? {
-                background:
-                  'linear-gradient(90deg, rgba(201,169,97,0.08), rgba(201,169,97,0.03))',
-              }
-            : undefined
-        }
+        style={isFirst ? { background: FIRST_PLACE } : undefined}
       >
         {/* Rank: empty for rows that are not ranked */}
         <td
