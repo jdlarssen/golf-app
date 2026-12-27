@@ -15,6 +15,7 @@ import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import { CUP_TEXT, matchesSummary } from '../lib/cupCopy';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import { useOnResume } from '../lib/useOnResume';
+import { useReadAloud } from '../lib/useReadAloud';
 import { queueGuardText, queueSyncingLabel } from '../lib/teeShotsCopy';
 import { isQueueBlocked, useQueueGate } from '../lib/useQueueGate';
 import {
@@ -52,7 +53,8 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
 
   const latest = useLatestLoad();
   const shown = useRef(false);
-  const load = useCallback(async (woke = false) => {
+  /** `afterSend`: hentingen ventet på et trykk. Svaret på trykket er nytt, så linja om nettet står mens cupen er i gang. */
+  const load = useCallback(async ({ woke = false, afterSend = false } = {}) => {
     const token = latest.begin();
     const result = await fetchCupManage(cupId);
     if (!latest.isCurrent(token)) return result.ok ? result.view : null;
@@ -61,7 +63,7 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
       setView(result.view);
       setFailure(null);
       // Nå er det nett. Andre feil står.
-      setError((was) => (was?.net ? null : was));
+      if (!afterSend || result.view.status !== 'active') setError((was) => (was?.net ? null : was));
       return result.view;
     }
     const gone = result.reason === 'not_found' || result.reason === 'not_manager';
@@ -86,7 +88,7 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
   useOnResume(
     useCallback(() => {
       if (sending.current) wokeWhileSending.current = true;
-      else void load(true);
+      else void load({ woke: true });
     }, [load]),
   );
   useFocusEffect(
@@ -94,6 +96,10 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
       void load();
     }, [load]),
   );
+
+  const matchGone =
+    view !== null && confirming !== null && !view.finish.activeMatches.some((match) => match.gameId === confirming.gameId);
+  useReadAloud(matchGone ? matchFinishFailureText('not_active') : (error?.text ?? null));
 
   if (view === null && failure === null) {
     return (
@@ -142,7 +148,7 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
     sending.current = false;
     if (!wokeWhileSending.current) return;
     wokeWhileSending.current = false;
-    void load(true);
+    void load({ woke: true, afterSend: true });
   };
 
   const submitCup = async () => {

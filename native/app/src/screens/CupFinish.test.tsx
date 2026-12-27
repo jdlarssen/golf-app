@@ -3,6 +3,7 @@
 // ingenting kan gjøres uten nett.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 import type { AppCupManageView } from '../../../../lib/cup/appCupManageView';
 import { fetchCupManage, finishCup, finishCupMatch } from '../data/cupManage';
 import type { ScreenProps } from '../navigation';
@@ -21,6 +22,7 @@ jest.mock('../data/cupManage', () => ({
 }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('@react-navigation/native', () => ({
+  useIsFocused: () => true,
   useFocusEffect: (callback: () => void) => {
     mockFocus = callback;
     require('react').useEffect(callback, [callback]);
@@ -376,6 +378,8 @@ it('kampene som mangler kort, hentes på nytt når telefonen våkner', async () 
   expect(screen.queryByTestId('cup-finish-not-submitted')).toBeNull();
 });
 
+const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+
 describe('kampen er borte fra lista mens spørsmålet om den står', () => {
   const openMatch = async (...next: Load[]) => {
     answer({ ok: true, view: room({ activeMatches: [levert] }) }, ...next);
@@ -384,13 +388,14 @@ describe('kampen er borte fra lista mens spørsmålet om den står', () => {
   };
   const expectOnlyTheWayBack = async () => {
     expect(screen.getByTestId('cup-finish-match-title')).toHaveTextContent('Avslutt Singel 1?');
-    expect(screen.getByTestId('cup-finish-match-gone')).toHaveTextContent(
-      'Kampen er ikke i gang lenger. Noen andre rakk kanskje å avslutte den.',
-    );
+    const gone = 'Kampen er ikke i gang lenger. Noen andre rakk kanskje å avslutte den.';
+    expect(screen.getByTestId('cup-finish-match-gone')).toHaveTextContent(gone);
+    expect(spoken.mock.calls).toEqual([[gone]]);
     expect(screen.queryByTestId('cup-finish-submit')).toBeNull();
     expect(screen.queryByTestId('cup-finish-match-submit')).toBeNull();
     expect(screen.queryByTestId('cup-finish-error')).toBeNull();
 
+    expect(screen.getByTestId('cup-finish-match-cancel')).toHaveTextContent('Tilbake');
     await fireEvent.press(screen.getByTestId('cup-finish-match-cancel'));
     expect(screen.getByTestId('cup-finish-screen')).toBeTruthy();
     expect(screen.queryByTestId('cup-finish-error')).toBeNull();
@@ -413,7 +418,9 @@ describe('kampen er borte fra lista mens spørsmålet om den står', () => {
     await openMatch();
     (finishCupMatch as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
     await fireEvent.press(screen.getByTestId('cup-finish-match-submit'));
-    expect(screen.getByTestId('cup-finish-error')).toBeTruthy();
+    const line = 'Du trenger nett for å gjøre dette. Sjekk nettet og prøv igjen.';
+    expect(screen.getByTestId('cup-finish-error')).toHaveTextContent(line);
+    expect(spoken.mock.calls).toEqual([[line]]);
     await act(async () => fireForeground());
     expect(screen.queryByTestId('cup-finish-error')).toBeNull();
     expect(screen.getByTestId('cup-finish-match-submit')).toBeEnabled();
@@ -425,6 +432,37 @@ describe('kampen er borte fra lista mens spørsmålet om den står', () => {
     await fireEvent.press(screen.getByTestId('cup-finish-match-submit'));
     await act(async () => fireForeground());
     expect(screen.getByTestId('cup-finish-error')).toHaveTextContent(/venter på godkjenning/);
+  });
+});
+
+describe('telefonen våkner mens trykket sendes, og svaret kommer aldri', () => {
+  const loseAnswer = async (kind: 'cup' | 'match', ...next: Load[]) => {
+    answer({ ok: true, view: room({ activeMatches: [levert] }) }, ...next);
+    await renderFinish();
+    if (kind === 'match') await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
+    let lose: (result: { ok: false; reason: string }) => void = () => {};
+    ((kind === 'cup' ? finishCup : finishCupMatch) as jest.Mock).mockImplementationOnce(
+      () => new Promise((resolve) => (lose = resolve)),
+    );
+    await fireEvent.press(screen.getByTestId(kind === 'cup' ? 'cup-finish-submit' : 'cup-finish-match-submit'));
+    await act(async () => fireForeground());
+    await act(async () => lose({ ok: false, reason: 'network' }));
+    // Åpningen, hentingen etter trykket og den som ventet.
+    expect(fetchCupManage).toHaveBeenCalledTimes(3);
+  };
+
+  it.each(['match', 'cup'] as const)('%s: fortsatt i gang, så linja om nettet står til neste henting', async (kind) => {
+    await loseAnswer(kind);
+    expect(screen.getByTestId('cup-finish-error')).toBeTruthy();
+    await act(async () => fireForeground());
+    expect(screen.queryByTestId('cup-finish-error')).toBeNull();
+  });
+
+  it('cup: den siste hentingen sier at cupen er avsluttet, så linja er borte', async () => {
+    const running: Load = { ok: true, view: room({ activeMatches: [levert] }) };
+    await loseAnswer('cup', running, { ok: true, view: room({}, 'finished') });
+    expect(screen.getByTestId('cup-finish-already')).toBeTruthy();
+    expect(screen.queryByTestId('cup-finish-error')).toBeNull();
   });
 });
 
