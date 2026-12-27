@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import type { AppLocale } from '@/i18n/routing';
@@ -19,6 +19,31 @@ import { playerName } from '@/lib/names/playerName';
 export function localeDecimal(locale: AppLocale): FormatDecimal {
   return (value, decimals) =>
     formatNumber(value, locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+}
+
+/**
+ * #3042: only the rounds scroll. The place, the name and the sum are locked:
+ * 28 + 110 + 60 = 198 px at the narrowest, and each round is 34 px. When the
+ * table is wider than that, the name takes the rest.
+ */
+const LOCKED_LEFT = { rank: 0, name: 28, value: 138 } as const;
+const LOCKED_WIDTH = 198;
+const ROUND_WIDTH = 34;
+const LOCKED_CLASS = 'sticky z-10';
+
+/**
+ * The rounds pass behind a locked cell, so its background is opaque. It stops at
+ * the padding box: with collapsed borders it would otherwise cover the row line.
+ */
+function lockedCell(column: keyof typeof LOCKED_LEFT, isFirst = false): CSSProperties {
+  const surface = 'var(--surface) padding-box';
+  return {
+    left: LOCKED_LEFT[column],
+    background: isFirst
+      ? `linear-gradient(rgba(201,169,97,0.08), rgba(201,169,97,0.08)) padding-box, ${surface}`
+      : surface,
+    ...(isFirst ? { color: 'var(--accent-text)' } : {}),
+  };
 }
 
 function RoundCell({
@@ -197,19 +222,19 @@ export function LeagueStandingsTable({
       >
         {/* Rank: empty for rows that are not ranked */}
         <td
-          className="w-7 py-2.5 pr-1 font-serif tabular-nums text-sm"
-          style={isFirst ? { color: 'var(--accent-text)' } : undefined}
+          className={`${LOCKED_CLASS} py-2.5 pr-1 font-serif tabular-nums text-sm`}
+          style={lockedCell('rank', isFirst)}
         >
           {isUnranked ? '' : (row.rank ?? '')}
         </td>
 
         {/* Name */}
         <td
-          className="py-2.5 pr-2 font-sans text-sm font-medium"
-          style={isFirst ? { color: 'var(--accent-text)' } : undefined}
+          className={`${LOCKED_CLASS} py-2.5 pr-2 font-sans text-sm font-medium`}
+          style={lockedCell('name', isFirst)}
         >
-          <div className="flex items-center gap-1.5">
-            <span>{name}</span>
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
             {participant?.acceptedAt == null && (
               <UnconfirmedBadge />
             )}
@@ -219,10 +244,11 @@ export function LeagueStandingsTable({
         {/* Season value */}
         <td
           className={[
-            'w-[52px] py-2.5 pr-1.5 text-right font-serif tabular-nums text-sm font-semibold',
+            LOCKED_CLASS,
+            'py-2.5 pr-1.5 text-right font-serif tabular-nums text-sm font-semibold',
             isUnranked ? 'text-muted' : '',
           ].join(' ')}
-          style={isFirst ? { color: 'var(--accent-text)' } : undefined}
+          style={lockedCell('value', isFirst)}
         >
           {formatSeasonValue(row.value, standingsModel, pointsBased, localeDecimal(locale))}
         </td>
@@ -254,19 +280,29 @@ export function LeagueStandingsTable({
   };
 
   return (
-    <div className="w-full overflow-x-auto -mx-1">
+    // The scroll padding keeps a focused card link clear of the locked columns.
+    <div className="w-full overflow-x-auto -mx-1" style={{ scrollPaddingLeft: LOCKED_WIDTH }}>
       <table
         data-testid="liga-standings"
-        className="w-full border-collapse text-sm"
-        // Room for the name next to the fixed columns, so many rounds scroll sideways
-        // instead of squeezing the name (rank 28 + name ~110 + total 52 + 34 per round).
-        style={{ minWidth: `${190 + 34 * rounds.length}px` }}
+        className="w-full table-fixed border-collapse text-sm"
+        // Room for the name next to the other columns, so many rounds scroll sideways
+        // instead of squeezing the name.
+        style={{ minWidth: LOCKED_WIDTH + ROUND_WIDTH * rounds.length }}
       >
         <thead>
           <tr className="border-b border-border">
-            <th className={`w-7 py-2 pr-1 text-left ${headClass}`}>{t('colRank')}</th>
-            <th className={`py-2 pr-2 text-left ${headClass}`}>{t('colPlayer')}</th>
-            <th className={`w-[52px] whitespace-nowrap py-2 pr-1.5 text-right ${headClass}`}>{valueHeader}</th>
+            <th className={`${LOCKED_CLASS} w-7 py-2 pr-1 text-left ${headClass}`} style={lockedCell('rank')}>
+              {t('colRank')}
+            </th>
+            <th className={`${LOCKED_CLASS} py-2 pr-2 text-left ${headClass}`} style={lockedCell('name')}>
+              {t('colPlayer')}
+            </th>
+            <th
+              className={`${LOCKED_CLASS} w-[60px] whitespace-nowrap py-2 pr-1.5 text-right ${headClass}`}
+              style={lockedCell('value')}
+            >
+              {valueHeader}
+            </th>
             {rounds.map((r) => {
               const open = r.id === openRoundId;
               return (
@@ -294,7 +330,8 @@ export function LeagueStandingsTable({
             <Fragment key={g.key}>
               <tr data-testid={`liga-standings-group-${g.key}`}>
                 <th colSpan={columnCount} scope="colgroup" className={`pb-2 pt-4 text-left ${headClass}`}>
-                  {g.label}
+                  {/* The heading cell is as wide as the table, so the text is what stands still. */}
+                  <span className="sticky left-0 inline-block">{g.label}</span>
                 </th>
               </tr>
               {g.rows.map((row, i) => renderRow(row, { isLast: i === g.rows.length - 1 }))}
