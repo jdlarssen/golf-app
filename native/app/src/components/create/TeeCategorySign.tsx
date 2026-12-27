@@ -15,7 +15,7 @@
 // Spillersteget og «Styr spillere» bruker samme komponent: valget skrives av
 // den som eier det (utkastet eller `setPlayerTeeGender`).
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Keyboard, StyleSheet, Text, View } from 'react-native';
 import { calculateCourseHandicap } from '../../../../../lib/scoring/courseHandicap';
 import { getRatingForGender, type TeeBoxRatings } from '../../../../../lib/games/teeRating';
 import { teeChoiceToDb } from '../../../../../lib/games/teeChoice';
@@ -82,7 +82,11 @@ export function TeeCategorySign({
         accessibilityLabel={TEAMS_TEXT.categoryChipAria(playerName, label)}
         accessibilityState={{ disabled, expanded: open }}
         disabled={disabled}
-        onPress={() => setOpen(true)}
+        onPress={() => {
+          // Et ark som åpnes mens tastaturet er oppe, løftes ikke over det.
+          Keyboard.dismiss();
+          setOpen(true);
+        }}
         style={[styles.sign, { borderColor: colors.border, backgroundColor: colors.surface }, disabled && styles.dimmed]}
       >
         <Text style={[styles.signText, { color: colors.text }]}>{label}</Text>

@@ -3,7 +3,8 @@
 //
 // Flighten melder inn hvem som vant hullet; arrangøren kårer fortsatt vinneren
 // til slutt. Ett trykk på en linje lagrer for hele flighten (`record_side_claim`),
-// alle i flighten kan endre, og siste trykk gjelder. «Ferdig» lukker bare.
+// alle i flighten kan endre, og siste trykk gjelder. «Ferdig» lukker, og lagrer en
+// avstand som står skrevet i feltet.
 //
 // Serveren er fasit (eierens valg B, 15.11). Et trykk vises med en gang og
 // gjelder bare mens dets egen lagring pågår: det siste trykket som ennå ikke er
@@ -13,7 +14,7 @@
 // når en kamerat skrev rett etter deg. Feiler lagringen, hopper valget tilbake.
 // Lagringene går én om gangen, så raske trykk på + aldri lander i feil
 // rekkefølge, og hvert trykk regner fra forrige trykk.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { startChoiceSave, unsavedError } from '../../../../../lib/choices/unsavedChoices';
 import type { HoleContest, SideContestCategory } from '../../../../../lib/games/sideContest';
 import { recordSideClaim, type SideClaim } from '../../data/sideClaims';
@@ -29,6 +30,7 @@ import {
   SIDE_CONTEST_TEXT,
   type SavedBy,
 } from '../../lib/sideContestCopy';
+import { leaveTyped, stepTyped } from '../../lib/typedDistance';
 import { useUnsavedChoices } from '../../lib/useUnsavedChoices';
 import { DriveIcon, PinnenIcon } from '../icons/Icons';
 import {
@@ -40,6 +42,7 @@ import {
   SheetQuestion,
   type ContestRowState,
 } from './SideContestParts';
+import { useTypedDistance } from './useTypedDistance';
 
 /** En spiller i flighten, slik raden og arket viser henne. */
 export interface ContestPlayer {
@@ -112,6 +115,14 @@ export function SideContestCard({
   const answer: Answer | null = live ?? (claim ? { winnerUserId: claim.winnerUserId, distanceM: claim.distanceM } : null);
   const loaded = claim !== undefined;
 
+  // Svaret som gjelder akkurat nå. To raske trykk kan komme før kortet er tegnet på
+  // nytt, og da skal det andre regne fra det første, ikke fra det som står tegnet.
+  // Layout-effekt: et svar fra flighten gjelder fra det er tegnet, ikke litt etterpå.
+  const standing = useRef(answer);
+  useLayoutEffect(() => {
+    standing.current = answer;
+  });
+
   const savedBy: SavedBy | null = live
     ? { me: true }
     : claim
@@ -119,6 +130,8 @@ export function SideContestCard({
         ? { me: true }
         : { me: false, name: savedByName(claim.enteredBy) }
       : null;
+
+  const typed = useTypedDistance(answer?.winnerUserId ?? null);
 
   const winner = answer?.winnerUserId != null ? players.find((p) => p.userId === answer.winnerUserId) : undefined;
 
@@ -143,6 +156,7 @@ export function SideContestCard({
   }
 
   const save = (next: Answer) => {
+    standing.current = next;
     const mySave = ++latest.current;
     setPending({ ...next, save: mySave, holdUntil: null });
     const unsaved = startChoiceSave({ gameId, holeNumber, keys: [category], what: contestTitle(category) });
@@ -171,18 +185,43 @@ export function SideContestCard({
 
   const pick = (winnerUserId: string | null) => {
     if (!online || !loaded) return;
-    if (answer && answer.winnerUserId === winnerUserId) {
+    const now = standing.current;
+    if (now && now.winnerUserId === winnerUserId) {
       // Samme svar som står: bare etter en feil sendes det, så spilleren vet at det er lagret.
-      if (error !== null) save(answer);
+      if (error !== null) save(now);
       return;
     }
-    // Avstanden hører til vinneren: en ny vinner starter uten.
+    // Avstanden hører til vinneren: en ny vinner starter uten, også uten tallet som
+    // står skrevet i feltet.
+    typed.take();
     save({ winnerUserId, distanceM: null });
   };
 
   const commitDistance = (distanceM: number | null) => {
-    if (!online || !answer || answer.winnerUserId == null) return;
-    save({ winnerUserId: answer.winnerUserId, distanceM });
+    const now = standing.current;
+    if (!online || now?.winnerUserId == null) return;
+    save({ winnerUserId: now.winnerUserId, distanceM });
+  };
+
+  /**
+   * Det ene stedet et skrevet tall lagres, og det tømmes i samme slag. `false`: tallet
+   * var ugyldig, og feltet viser det lagrede igjen. Uten nett lagres ingenting.
+   */
+  const leaveDistance = (): boolean => {
+    const left = leaveTyped(typed.take(), standing.current?.distanceM ?? null);
+    if (!online) return true;
+    if (left.kind === 'save') commitDistance(left.distanceM);
+    return left.kind !== 'invalid';
+  };
+
+  const stepBy = (direction: -1 | 1) => {
+    const saved = standing.current?.distanceM ?? null;
+    const next = stepTyped(typed.take(), saved, direction);
+    if (next != null && next !== saved) commitDistance(next);
+  };
+
+  const closeSheet = () => {
+    if (leaveDistance()) setOpen(false);
   };
 
   const openSheet = () => {
@@ -208,7 +247,7 @@ export function SideContestCard({
       />
       <ContestSheet
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={closeSheet}
         kicker={sheetKicker(contest, holeNumber)}
         title={contestTitle(category)}
         notice={
@@ -251,8 +290,11 @@ export function SideContestCard({
         {category === 'closest_to_pin' && answer?.winnerUserId != null ? (
           <DistanceField
             value={answer.distanceM}
+            typed={typed.text}
             disabled={!online}
-            onCommit={commitDistance}
+            onType={typed.type}
+            onStep={stepBy}
+            onLeave={leaveDistance}
             testID={`${testID}-distance`}
           />
         ) : null}

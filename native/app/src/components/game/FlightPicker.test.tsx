@@ -6,6 +6,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
+import { Keyboard } from 'react-native';
 import { homeBundle, homePlayer } from '../../test/homeFixtures';
 import { PALETTES, ThemeScope, themeFor, type Scheme } from '../../theme';
 import { FlightPicker } from './FlightPicker';
@@ -234,4 +235,17 @@ describe('arket', () => {
       backgroundColor: PALETTES.light.surface2,
     });
   });
+});
+
+// Et ark som åpnes mens tastaturet er oppe, løftes ikke over det.
+it('raden lukker tastaturet før arket åpnes', async () => {
+  const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+  try {
+    await renderPicker(null);
+    expect(dismiss).not.toHaveBeenCalled();
+    await openSheet();
+    expect(dismiss).toHaveBeenCalledTimes(1);
+  } finally {
+    dismiss.mockRestore();
+  }
 });

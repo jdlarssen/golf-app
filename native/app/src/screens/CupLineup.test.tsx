@@ -14,6 +14,7 @@ import {
   unlockCupLineup,
 } from '../data/cupSetup';
 import type { ScreenProps } from '../navigation';
+import { mockKeyboard } from '../test/keyboardMock';
 import { fireForeground, foregroundListenerCount } from '../test/syncTriggersMock';
 import { CupLineup } from './CupLineup';
 
@@ -177,6 +178,26 @@ describe('kapteinen', () => {
     await fireEvent.press(screen.getByTestId('cup-lineup-submit-0-1'));
     expect(submitCupLineup).toHaveBeenCalledWith('cup-1', 'okt', 1, [{ slotIndex: 0, userIds: ['ola', 'tapp'] }]);
     expect(fetchCupLineup).toHaveBeenCalledTimes(2);
+  });
+
+  // Et avdekket uttak kan ikke låses opp igjen. Med tastaturet oppe for et annet felt
+  // på siden lukker første trykk bare tastaturet.
+  it('med tastaturet oppe leverer ikke første trykk på «Lever uttaket», men det neste gjør det', async () => {
+    const keyboard = mockKeyboard();
+    try {
+      await renderScreen();
+      await pick('0-1', 0, 0, 'ola');
+      await pick('0-1', 0, 1, 'tapp');
+      await keyboard.up();
+      await fireEvent.press(screen.getByTestId('cup-lineup-submit-0-1'));
+      expect(submitCupLineup).not.toHaveBeenCalled();
+      expect(keyboard.dismiss).toHaveBeenCalledTimes(1);
+
+      await fireEvent.press(screen.getByTestId('cup-lineup-submit-0-1'));
+      expect(submitCupLineup).toHaveBeenCalledTimes(1);
+    } finally {
+      keyboard.restore();
+    }
   });
 
   it('en plass kan tømmes igjen', async () => {

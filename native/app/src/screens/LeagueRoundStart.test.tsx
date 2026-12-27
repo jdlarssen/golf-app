@@ -7,6 +7,7 @@
 // erstatter skjermen etter start.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Keyboard } from 'react-native';
 import type { LeagueResult, LeagueStartResult } from '../data/league';
 import { fetchLeague, startLeagueRound } from '../data/league';
 import type { ScreenProps } from '../navigation';
@@ -402,4 +403,19 @@ describe('medspillerlista med søk og «Vis alle»', () => {
     expect(screen.queryByTestId('round-start-search')).toBeNull();
     expect(screen.queryByTestId('round-start-show-all')).toBeNull();
   });
+});
+
+// Søket står over lista, og «Start runden» under den. Med tastaturet oppe ville
+// knappen ligget bak det.
+it('et trykk på en medspiller velger spilleren og lukker tastaturet', async () => {
+  const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+  try {
+    await renderStart();
+    const row = screen.getAllByTestId(/^round-start-player-/).find((node) => !isDisabled(String(node.props.testID)))!;
+    await fireEvent.press(row);
+    expect(screen.getByTestId(String(row.props.testID)).props.accessibilityState).toMatchObject({ checked: true });
+    expect(dismiss).toHaveBeenCalledTimes(1);
+  } finally {
+    dismiss.mockRestore();
+  }
 });

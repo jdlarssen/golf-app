@@ -10,6 +10,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert, StyleSheet, type AlertButton } from 'react-native';
 import { blockUser } from '../../data/blocks';
 import { sendReport } from '../../data/reports';
+import { mockKeyboard } from '../../test/keyboardMock';
 import { ReportOrBlockSheet, type ReportOrBlockStart } from './ReportOrBlockSheet';
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -225,5 +226,42 @@ describe('ReportOrBlockSheet', () => {
     await fireEvent.press(screen.getByTestId('moderation-pick-p3'));
     expect(screen.getByText('Rapporter Spiller')).toBeTruthy();
     expect(screen.getByText('Blokker Spiller')).toBeTruthy();
+  });
+});
+
+// Med tastaturet oppe lukker første trykk på bakteppet bare tastaturet, så teksten i
+// rapporten ikke blir borte. «Avbryt» er et tydelig valg og lukker på første trykk.
+describe('ReportOrBlockSheet med tastaturet oppe', () => {
+  async function typing() {
+    const keyboard = mockKeyboard();
+    const onClose = await open({ kind: 'person', person: KRISTIAN });
+    await fireEvent.press(screen.getByTestId('moderation-choose-report'));
+    await keyboard.up();
+    await fireEvent.changeText(screen.getByTestId('moderation-note'), 'Sender stygge meldinger.');
+    return { keyboard, onClose };
+  }
+
+  it('bakteppet lar arket og teksten stå på første trykk, og lukker på det neste', async () => {
+    const { keyboard, onClose } = await typing();
+    await fireEvent.press(screen.getByTestId('moderation-backdrop'));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(keyboard.dismiss).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('moderation-note').props.value).toBe('Sender stygge meldinger.');
+
+    await fireEvent.press(screen.getByTestId('moderation-backdrop'));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('«Avbryt» lukker på første trykk, uten å sende', async () => {
+    const { onClose } = await typing();
+    await fireEvent.press(screen.getByTestId('moderation-cancel'));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(sendMock).not.toHaveBeenCalled();
+  });
+
+  it('«Send» sender på første trykk', async () => {
+    await typing();
+    await fireEvent.press(screen.getByTestId('moderation-send'));
+    expect(sendMock).toHaveBeenCalledTimes(1);
   });
 });

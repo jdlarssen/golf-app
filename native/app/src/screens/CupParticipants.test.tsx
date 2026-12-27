@@ -2,7 +2,7 @@
 // låses hva lista viser, hva knappene sender, og at en startet cup er låst.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { AccessibilityInfo, Share } from 'react-native';
+import { AccessibilityInfo, Keyboard, Share } from 'react-native';
 import type { AppCupParticipantsView } from '../../../../lib/cup/appCupSetupView';
 import { addCupGuest, addCupParticipant, fetchCupParticipants, setCupParticipantRole } from '../data/cupSetup';
 import type { ScreenProps } from '../navigation';
@@ -749,4 +749,42 @@ it('våkner telefonen mens en spiller legges til, hentes lista bare etterpå', a
   expect(fetchCupParticipants).not.toHaveBeenCalled();
   await act(async () => added({ ok: true }));
   expect(fetchCupParticipants).toHaveBeenCalledTimes(1);
+});
+
+// Et ark som åpnes mens tastaturet er oppe, løftes ikke over det.
+it('et trykk på en påmeldt spiller lukker tastaturet før arket åpnes', async () => {
+  answer({ ok: true, view: room() });
+  const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+  try {
+    await renderList();
+    await openPlayer();
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('cup-player-remove')).toBeTruthy();
+  } finally {
+    dismiss.mockRestore();
+  }
+});
+
+it('to raske trykk på «Legg til» sender spilleren én gang, og et nytt trykk etterpå virker', async () => {
+  answer({ ok: true, view: room() });
+  await renderList();
+  const button = screen.getByTestId('cup-candidate-add-per');
+  await act(async () => {
+    fireEvent.press(button);
+    fireEvent.press(button);
+  });
+  expect(addCupParticipant).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByTestId('cup-candidate-add-per'));
+  expect(addCupParticipant).toHaveBeenCalledTimes(2);
+});
+
+it('to spillere trykket raskt etter hverandre blir lagt til begge to', async () => {
+  const [per] = room().candidates;
+  answer({ ok: true, view: room({ candidates: [per, { ...per, userId: 'kari', name: 'Kari Kølle' }] }) });
+  await renderList();
+  const adds = ['per', 'kari'].map((id) => screen.getByTestId(`cup-candidate-add-${id}`));
+  await act(async () => {
+    for (const add of adds) fireEvent.press(add);
+  });
+  expect(addCupParticipant).toHaveBeenCalledTimes(2);
 });

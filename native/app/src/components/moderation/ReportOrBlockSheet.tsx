@@ -77,7 +77,7 @@ import {
   withAlpha,
 } from '../../theme';
 import { DesignSwitch, listSwitchOffColor } from '../DesignSwitch';
-import { useSheetBottomInsetUnlessKeyboard } from '../KeyboardInset';
+import { useKeyboardGuard, useSheetBottomInsetUnlessKeyboard } from '../KeyboardInset';
 import { Tap } from '../Tap';
 import { BetaltHakeIcon, BlokkerIcon, ChevronIcon, RapportFlaggIcon } from '../icons/Icons';
 
@@ -130,6 +130,7 @@ export function ReportOrBlockSheet({ start, blockerId, onClose }: ReportOrBlockS
   const { colors, scheme } = useTheme();
   const insets = useWindowInsets();
   const bottomInset = useSheetBottomInsetUnlessKeyboard();
+  const keyboardGuard = useKeyboardGuard();
   const { height: windowHeight } = useWindowDimensions();
 
   const [step, setStep] = useState<Step>(() => firstStep(start));
@@ -487,7 +488,10 @@ export function ReportOrBlockSheet({ start, blockerId, onClose }: ReportOrBlockS
         <Tap
           feedback="none"
           style={[StyleSheet.absoluteFill, { backgroundColor: sheetScrim(colors, scheme) }]}
-          onPress={close}
+          // Med tastaturet oppe lukker første trykk bare det, så teksten ikke blir borte.
+          onPress={() => {
+            if (!keyboardGuard()) close();
+          }}
           accessible={false}
           testID="moderation-backdrop"
         />

@@ -15,7 +15,7 @@
 // inni, feltene 50 høye, en valgt kategori fylt med skoggrønt, og knappen en
 // 48 pt pille med ramme. Overskriften over kortet står i setningsstil, ikke
 // versaler (DESIGN.md, eierens valg 31.10).
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
 import { clampGenderToTee } from '../../../../../lib/games/clampGenderToTee';
 import type { GuestTee } from '../../../../../lib/games/guestProfile';
@@ -57,6 +57,8 @@ export function GuestForm({
   const [tee, setTee] = useState<GuestTee>('M');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // `busy` er først låst når den er tegnet; refen stopper trykk nummer to før det.
+  const sending = useRef(false);
   // The guest made on a try whose next step failed. A new tap with the same
   // fields retries only that step, so no second guest account is made.
   const [made, setMade] = useState<{ key: string; guest: CreatedGuest } | null>(null);
@@ -67,7 +69,8 @@ export function GuestForm({
   const canAdd = !blocked && name.trim() !== '' && hcp.trim() !== '';
 
   async function add() {
-    if (!canAdd) return;
+    if (!canAdd || sending.current) return;
+    sending.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -90,6 +93,7 @@ export function GuestForm({
       setHcp('');
       setTee('M');
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }

@@ -6,7 +6,7 @@
 // forlate spillet. Arket tar ikke spillet som prop: det vet bare om handicapet,
 // så profilen og Hjem kan ta det i bruk senere.
 //
-// Lukking: ✕, et trykk på hinnen, dra ned fra toppen, tilbake på Android
+// Lukking: ✕, et trykk på hinnen (to når tastaturet er oppe), dra ned fra toppen, tilbake på Android
 // (`onRequestClose`) og VoiceOver-escape. Ingenting lagres da, og ingen av dem
 // virker mens lagringen pågår.
 //
@@ -44,7 +44,7 @@ import { formatHcpNb } from '../../lib/profileCopy';
 import { useDeviceOnline } from '../../lib/useDeviceOnline';
 import { FONTS, fraunces, interLine, sheetGrabber, sheetScrim, TAP, useTheme } from '../../theme';
 import { FormArrow, LukkIcon } from '../icons/Icons';
-import { useKeyboardShown } from '../KeyboardInset';
+import { useKeyboardGuard, useKeyboardShown } from '../KeyboardInset';
 import { HcpRuler } from './HcpRuler';
 
 /** Så langt ned toppen av arket må dras før det lukkes. */
@@ -79,6 +79,7 @@ export function HandicapSheet({
   const { colors, scheme } = useTheme();
   const insets = useWindowInsets();
   const keyboardShown = useKeyboardShown();
+  const keyboardGuard = useKeyboardGuard();
   const online = useDeviceOnline();
   const min = rulerMin(stored);
   // Bare det spilleren har valgt selv. Ellers følger arket det lagrede tallet.
@@ -185,7 +186,10 @@ export function HandicapSheet({
         <Tap
           feedback="none"
           style={[StyleSheet.absoluteFill, { backgroundColor: sheetScrim(colors, scheme) }]}
-          onPress={cancel}
+          // Med feltet oppe lukker første trykk bare tastaturet, og tallet står på linjalen.
+          onPress={() => {
+            if (!keyboardGuard()) cancel();
+          }}
           accessible={false}
           testID="hcp-sheet-backdrop"
         />

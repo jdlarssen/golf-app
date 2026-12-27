@@ -9,7 +9,14 @@
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
 import { Keyboard, Platform, Text } from 'react-native';
 import { themeFor } from '../theme';
-import { KEYBOARD_TAP_PROPS, KeyboardInset, useKeyboardShown } from './KeyboardInset';
+import { mockKeyboard } from '../test/keyboardMock';
+import {
+  KEYBOARD_SCROLL_PROPS,
+  KEYBOARD_TAP_PROPS,
+  KeyboardInset,
+  useKeyboardGuard,
+  useKeyboardShown,
+} from './KeyboardInset';
 
 type KeyboardEvent = { endCoordinates: { height: number; screenY: number } };
 type Listener = (e: KeyboardEvent) => void;
@@ -223,6 +230,69 @@ it('KEYBOARD_TAP_PROPS slipper et trykk fram med tastaturet oppe', () => {
   expect(KEYBOARD_TAP_PROPS).toEqual({ keyboardShouldPersistTaps: 'handled' });
 });
 
+it('KEYBOARD_SCROLL_PROPS slipper også trykket fram, så hver skjerm med tekstfelt gjør det', () => {
+  expect(KEYBOARD_SCROLL_PROPS).toEqual({
+    automaticallyAdjustKeyboardInsets: true,
+    keyboardShouldPersistTaps: 'handled',
+  });
+});
+
+// Vakten på knappene som ikke kan angres («Lever») og på bakteppet til et ark med
+// felt. Regelen er rullefeltets egen (`_keyboardIsDismissible` i RN).
+describe('useKeyboardGuard: første trykk lukker bare tastaturet', () => {
+  const setup = async (os: 'ios' | 'android', version?: number) => {
+    jest.replaceProperty(Platform, 'OS', os);
+    if (version !== undefined) jest.spyOn(Platform, 'Version', 'get').mockReturnValue(version);
+    const keyboard = mockKeyboard();
+    const { result } = await renderHook(() => useKeyboardGuard());
+    /** Et trykk på knappen: `true` = vakten tok det. */
+    const press = async () => {
+      let taken = false;
+      await act(async () => {
+        taken = result.current();
+      });
+      return taken;
+    };
+    return { keyboard, press };
+  };
+
+  it.each(['ios', 'android'] as const)('%s: tar første trykk, slipper det neste fram', async (os) => {
+    const { keyboard, press } = await setup(os, os === 'android' ? 36 : undefined);
+    await keyboard.up();
+    expect(await press()).toBe(true);
+    expect(keyboard.dismiss).toHaveBeenCalledTimes(1);
+    expect(await press()).toBe(false);
+    expect(keyboard.dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('slipper trykket fram når ingen felt har fokus', async () => {
+    const { keyboard, press } = await setup('ios');
+    await keyboard.upWithoutFocus();
+    expect(await press()).toBe(false);
+    expect(keyboard.dismiss).not.toHaveBeenCalled();
+  });
+
+  it('slipper trykket fram når feltet har fokus uten at tastaturet er oppe', async () => {
+    const { keyboard, press } = await setup('android', 36);
+    keyboard.focusOnly();
+    expect(await press()).toBe(false);
+  });
+
+  it('tror på RN når tastaturet kom opp før skjermen begynte å lytte', async () => {
+    const { keyboard, press } = await setup('ios');
+    jest.spyOn(Keyboard, 'isVisible').mockReturnValue(true);
+    keyboard.focusOnly();
+    expect(await press()).toBe(true);
+  });
+
+  it('Android eldre enn API 30 sier ikke sikkert fra om tastaturet, så fokus er nok', async () => {
+    const { keyboard, press } = await setup('android', 29);
+    keyboard.focusOnly();
+    expect(await press()).toBe(true);
+    expect(await press()).toBe(false);
+  });
+});
+
 describe('rullefeltet på skjermer med tekstfelt', () => {
   const screensWithFields = walkTsx('screens').filter((f) => read(f).includes('<TextInput'));
   const componentsWithFields = walkTsx('components').filter((f) => read(f).includes('<TextInput'));
@@ -322,6 +392,20 @@ it('sidepoengene i en cup, med tallfelt, sprer KEYBOARD_SCROLL_PROPS på rullefe
   );
   expect(target).toHaveLength(1);
   expect(spreads(target[0])).toBe(true);
+});
+
+// Rullefelt uten eget tekstfelt, der et ark over dem har et, eller der tastaturet kan
+// være oppe når de vises. Trykket går gjennom hvert rullefelt over knappen i
+// React-treet, også når knappen står i en Modal.
+it.each([
+  ['screens/FriendPage.tsx', 1],
+  ['screens/Hole.tsx', 1],
+  ['components/cup/round/parts.tsx', 1],
+  ['components/game/FlightPicker.tsx', 1],
+])('%s sprer KEYBOARD_TAP_PROPS på rullefeltet (%i)', (file, count) => {
+  const vertical = scrollViewOpeners(read(file)).filter(isVertical);
+  expect(vertical).toHaveLength(count);
+  expect(vertical.filter((o) => !o.includes('{...KEYBOARD_TAP_PROPS}'))).toEqual([]);
 });
 
 describe('Android-halvdelen: roten er pakket inn', () => {
