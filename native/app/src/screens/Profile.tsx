@@ -93,8 +93,14 @@ export function Profile({ navigation, route }: ScreenProps<'Profile'>) {
         if (latest.isCurrent(token)) setLoadFailed(true);
       });
     void fetchBagTagExtras(userId, new Date()).then((next) => {
-      // `season` er `null` bare når den ikke kunne leses.
-      if (latest.isCurrent(token)) setExtras((was) => (was && next.season === null ? was : next));
+      if (!latest.isCurrent(token)) return;
+      // Hver del for seg: det som ikke kunne leses, står som det sto. `season` er `null` bare da.
+      setExtras((was) => ({
+        year: was && next.season === null ? was.year : next.year,
+        season: next.season ?? was?.season ?? null,
+        club: next.club === undefined ? (was?.club ?? null) : next.club,
+        trend: next.trend === undefined ? (was?.trend ?? null) : next.trend,
+      }));
     });
     void fetchFriendCode().then((code) => {
       if (latest.isCurrent(token)) setFriendCode((was) => code ?? was ?? null);
