@@ -52,10 +52,12 @@ export function Pills<T extends string | number>({
   options,
   value,
   onChange,
+  disabled,
 }: {
   options: readonly { value: T; label: string; testID: string }[];
   value: T;
   onChange: (value: T) => void;
+  disabled?: boolean;
 }) {
   const { colors } = useTheme();
   return (
@@ -67,12 +69,14 @@ export function Pills<T extends string | number>({
             key={option.testID}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
+            disabled={disabled}
             onPress={() => onChange(option.value)}
             style={[
               styles.pill,
               on
                 ? { backgroundColor: colors.chosenFill, borderColor: colors.primary, borderWidth: 2, paddingHorizontal: 13 }
                 : { backgroundColor: colors.surface, borderColor: colors.fieldBorder },
+              disabled && styles.dimmed,
             ]}
             testID={option.testID}
           >
@@ -286,17 +290,25 @@ export function LinkButton({
   onPress,
   danger = false,
   centered = false,
+  disabled,
   testID,
 }: {
   label: string;
   onPress: () => void;
   danger?: boolean;
   centered?: boolean;
+  disabled?: boolean;
   testID: string;
 }) {
   const { colors } = useTheme();
   return (
-    <Tap accessibilityRole="button" onPress={onPress} style={[styles.link, centered && styles.linkCentered]} testID={testID}>
+    <Tap
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.link, centered && styles.linkCentered, disabled && styles.dimmed]}
+      testID={testID}
+    >
       <Text style={[styles.linkText, { color: danger ? colors.danger : colors.primary }]}>{label}</Text>
     </Tap>
   );
