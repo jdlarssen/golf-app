@@ -8,7 +8,7 @@
 // `capStep`) i `SummaryStep`.
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useState } from 'react';
-import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import type { ReadyRowStatus } from '../../../../../lib/wizard/readyChecklistRules';
 import { READY_TEXT, SEATS_TEXT, SUMMARY_TEXT } from '../../lib/readyCopy';
 import { FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
@@ -91,6 +91,9 @@ export interface ChecklistRow {
   onEdit: (() => void) | null;
 }
 
+/** Over dette går verdien ned på neste linje når den ikke får plass ved siden av etiketten. */
+const BESIDE_MAX_FONT_SCALE = 1.35;
+
 /**
  * Sammendraget øverst på «Klar?» (`Nyttspill-5-klar`): ett kort med en rad per
  * valg, etikett til venstre og verdien til høyre. Et trykk på en rad går til
@@ -99,6 +102,7 @@ export interface ChecklistRow {
  */
 export function Checklist({ rows }: { rows: readonly ChecklistRow[] }) {
   const { colors } = useTheme();
+  const large = useWindowDimensions().fontScale > BESIDE_MAX_FONT_SCALE;
   const word: Record<ReadyRowStatus, string> = {
     ok: READY_TEXT.statusOk,
     warn: READY_TEXT.statusWarn,
@@ -115,10 +119,10 @@ export function Checklist({ rows }: { rows: readonly ChecklistRow[] }) {
         const body = (
           <>
             <Text style={[styles.rowLabel, { color: colors.muted }]}>{row.label}</Text>
-            <Text style={[styles.rowValue, { color: ink[row.status] }]}>{row.value}</Text>
+            <Text style={[styles.rowValue, large ? styles.valueLarge : styles.valueBeside, { color: ink[row.status] }]}>{row.value}</Text>
           </>
         );
-        const style = [styles.row, i > 0 ? { borderTopWidth: 1, borderTopColor: colors.divider } : null];
+        const style = [styles.row, large && styles.rowLarge, i > 0 ? { borderTopWidth: 1, borderTopColor: colors.divider } : null];
         const label = `${word[row.status]} ${row.label} ${row.value}`;
         return row.onEdit ? (
           <Tap
@@ -443,7 +447,10 @@ const styles = StyleSheet.create({
   // Tegningen: 10 over og under, 14 til sidene, 12 mellom etikett og verdi; minst 44 høy (tap-mål).
   row: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, minHeight: TAP, paddingHorizontal: 14, paddingVertical: 10 },
   rowLabel: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold },
-  rowValue: { ...interLine(14, 18, { multiline: true }), fontFamily: FONTS.sans, flex: 1, minWidth: 0, textAlign: 'right' },
+  rowValue: { ...interLine(14, 18, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'right' },
+  valueBeside: { flex: 1, minWidth: 0 },
+  rowLarge: { flexWrap: 'wrap', rowGap: 2 },
+  valueLarge: { flexGrow: 1, flexShrink: 0, maxWidth: '100%' },
   nameField: { minHeight: 50, borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, ...interLine(16, 20), fontFamily: FONTS.sans },
   advanced: {
     minHeight: 52,
