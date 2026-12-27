@@ -55,7 +55,7 @@ beforeEach(() => {
 });
 
 const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
-const CHANGED = 'Antall lag som har levert, er endret. Se over før du sletter økten.';
+const CHANGED = 'Antallet lag som har levert, er endret. Se over før du sletter økten.';
 
 describe('CupDeleteSession', () => {
   it('sier hvilken økt det gjelder, og sletter først på knappen', async () => {
@@ -157,6 +157,14 @@ describe('CupDeleteSession', () => {
     expect(screen.getByTestId('cup-delete-session-delivered')).toHaveTextContent('Ett lag har levert. Uttaket blir borte.');
     expect(screen.getByTestId('cup-delete-session-error')).toHaveTextContent(CHANGED);
     expect(spoken.mock.calls).toEqual([[CHANGED]]);
+  });
+
+  it('beskjeden står under knappene, så de ikke flytter seg under fingeren', async () => {
+    await renderScreen();
+    server(1);
+    await act(async () => fireForeground());
+    const order = screen.getAllByTestId(/^cup-delete-session-(submit|cancel|error)$/).map((node) => node.props.testID as string);
+    expect(order).toEqual(['cup-delete-session-submit', 'cup-delete-session-cancel', 'cup-delete-session-error']);
   });
 
   it('feiler lesingen ved trykket, slettes ingenting', async () => {

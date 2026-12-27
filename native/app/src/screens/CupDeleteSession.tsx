@@ -119,12 +119,6 @@ export function CupDeleteSession({ route, navigation }: ScreenProps<'CupDeleteSe
         <Text style={[styles.small, { color: colors.muted }]}>{DELETE_TEXT.irreversibleNote}</Text>
       </View>
 
-      {error ? (
-        <Text style={[styles.error, { color: colors.danger }]} testID="cup-delete-session-error">
-          {error}
-        </Text>
-      ) : null}
-
       <View style={styles.actions}>
         <Tap
           accessibilityRole="button"
@@ -146,6 +140,13 @@ export function CupDeleteSession({ route, navigation }: ScreenProps<'CupDeleteSe
           <Text style={ui.buttonSecondaryText}>{DELETE_TEXT.cancel}</Text>
         </Tap>
       </View>
+
+      {/* Under knappene: beskjeden kan komme når appen våkner, og da skal ikke «Slett økten» flytte seg. */}
+      {error ? (
+        <Text style={[styles.error, { color: colors.danger }]} testID="cup-delete-session-error">
+          {error}
+        </Text>
+      ) : null}
     </ScrollView>
   );
 }
