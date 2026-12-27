@@ -2385,8 +2385,8 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
       ["a player's tee category", {}, BEST_BALL_IDS, { player_u0_gender: 'D' }],
       ["a player's tee", { rows: { 0: { tee_box_id: 'tee-red' } } }, BEST_BALL_IDS, { player_u0_tee_box: '' }],
     ] as [string, Parameters<typeof save>[0], string[], Record<string, string>?][])('refuses to change %s for that round alone', async (_what, stored, roster, form) => {
-      await save(stored, [{ id: 'back-9' }], form, roster);
-      expect(lastRedirect()).toBe('/admin/games/game-1?error=bundle_host_locked');
+      expect(await save(stored, [{ id: 'back-9' }], form, roster)).toEqual({ error: 'bundle_host_locked' });
+      expect(redirectMock).not.toHaveBeenCalled();
       expect(supabaseMock.__fromCalls.filter((c) => c.method === 'eq').map((c) => c.args)).toContainEqual(['source_game_id', 'game-1']);
       expect(writes()).toEqual([]);
     });
@@ -2404,11 +2404,20 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
 
     it('in a finished cup the time stays, also for a match nobody else reads; the name can change', async () => {
       const cup = { tournaments: { status: 'finished' } };
-      await save({ ...cup, scheduled_tee_off_at: new Date(Date.now() + 6 * 86_400_000).toISOString() }, []);
-      expect(lastRedirect()).toBe('/admin/games/game-1?error=finished_cup_time');
+      expect(await save({ ...cup, scheduled_tee_off_at: new Date(Date.now() + 6 * 86_400_000).toISOString() }, [])).toEqual({
+        error: 'finished_cup_time',
+      });
       expect(writes()).toEqual([]);
       await save(cup, []);
       expect(lastRedirect()).toBe('/admin/games/game-1?status=updated');
+    });
+
+    it.each(['no', 'en'])('both refusals say the same in the form as on the page of the round (%s)', async (locale) => {
+      const { wizard, admin } = (await import(`@/messages/${locale}.json`)).default;
+      for (const code of ['bundle_host_locked', 'finished_cup_time']) {
+        expect(wizard.errors[code]).toBeTruthy();
+        expect(wizard.errors[code]).toBe(admin.game.errors[code]);
+      }
     });
 
     it('saves a new name, and a new time when no match reads the round', async () => {
