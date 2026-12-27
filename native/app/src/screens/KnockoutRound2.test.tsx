@@ -1,0 +1,123 @@
+// #3199: «Sett opp runde 2» (Type C). Regnestykket er låst i `lib/knockoutRound2.test.ts`;
+// her låses skjermen: hva som sendes, og veien når en spiller ikke kan bli med.
+/* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fetchKnockout, setUpRound2, type SetUpRound2Answer } from '../data/knockout';
+import { backTo } from '../lib/backTo';
+import type { ScreenProps } from '../navigation';
+import { knockoutFixture, ROUND_1, ROUND_2, type FixtureBall } from '../test/knockoutFixtures';
+import { KnockoutRound2 } from './KnockoutRound2';
+
+jest.mock('../supabase', () => ({ ...require('../test/supabaseMock'), currentDeviceUserId: async () => 'anna' }));
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useFocusEffect: (run: () => void) => require('react').useEffect(run, [run]),
+}));
+jest.mock('../lib/backTo', () => ({ backTo: jest.fn() }));
+let mockAnswers: SetUpRound2Answer[] = [];
+jest.mock('../data/knockout', () => ({
+  fetchKnockout: jest.fn(),
+  fetchBallCourse: async () => ({ courseId: 'bjorkli', teeBoxId: 'gul' }),
+  setUpRound2: jest.fn(async () => mockAnswers.shift()),
+}));
+const mockTee = { id: 'gul', name: 'Gul', color: null, hasMens: true, hasLadies: true, hasJuniors: false };
+jest.mock('../data/createGame', () => ({
+  fetchCourses: async () => [
+    { id: 'bjorkli', name: 'Bjørkli', tees: [mockTee] },
+    { id: 'fjord', name: 'Fjord', tees: [{ ...mockTee, id: 'hvit', name: 'Hvit' }, { ...mockTee, id: 'rod', name: 'Rød' }] },
+  ],
+  fetchRosterCandidates: async () => [
+    { id: 'eva', name: 'Eva Dahl', hcpIndex: 9 },
+    { id: 'geir', name: 'Geir Nes', hcpIndex: 11 },
+    { id: 'siri', name: 'Siri Aa', hcpIndex: 14.2 },
+  ],
+}));
+jest.mock('../data/profile', () => ({ fetchOwnProfile: async () => ({ name: 'Anna Lie', hcpIndex: 8 }) }));
+
+const navigation = { setOptions: jest.fn(), isFocused: () => true };
+const open = async (balls: FixtureBall[] = ROUND_1) => {
+  jest.mocked(fetchKnockout).mockResolvedValue({ ok: true, knockout: knockoutFixture({ balls }), canManage: true });
+  await render(
+    <KnockoutRound2
+      {...({ navigation, route: { key: 'r', name: 'KnockoutRound2', params: { knockoutId: 'k1' } } } as unknown as ScreenProps<'KnockoutRound2'>)}
+    />,
+  );
+};
+const hint = () => screen.getByTestId('knockout-round2-hint');
+const pressSubmit = () => fireEvent.press(screen.getByTestId('knockout-round2-submit'));
+
+/** Dag og tid får forslaget når raden åpnes: dagen etter runde 1, på samme klokkeslett. */
+const chooseDayAndTime = async () => {
+  await fireEvent.press(screen.getByTestId('knockout-round2-day'));
+  await fireEvent.press(screen.getByTestId('knockout-round2-time'));
+};
+
+// Bare klokka står: «i dag» er dagen runde 1 ble spilt.
+beforeEach(() => {
+  jest.useFakeTimers({
+    now: new Date('2027-10-09T16:00:00Z'),
+    doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame'],
+  });
+  jest.clearAllMocks();
+});
+afterEach(() => jest.useRealTimers());
+
+it('banen og teen er foreslått, og når dag og tid er valgt, sendes ballene fra runde 1', async () => {
+  mockAnswers = [{ ok: true, guestOnlyBalls: [2] }];
+  await open();
+  await waitFor(() => screen.getByLabelText('Bane, Bjørkli'));
+  expect(screen.getByLabelText('Tee, Gul')).toBeTruthy();
+  expect(hint()).toHaveTextContent('Velg dag og tid først.');
+  expect(screen.getByTestId('knockout-round2-submit').props.accessibilityState.disabled).toBe(true);
+
+  await chooseDayAndTime();
+  expect(screen.getByLabelText('Dag, Søndag 10. oktober')).toBeTruthy();
+  expect(hint()).toHaveTextContent('Resultatet fra runde 1 låses.');
+  await pressSubmit();
+  expect(setUpRound2).toHaveBeenCalledWith('k1', {
+    balls: [['anna', 'eva', 'bo', 'finn'], ['cato', 'geir', 'dina', 'hanne']],
+    courseId: 'bjorkli',
+    teeBoxId: 'gul',
+    firstTeeOffAt: '2027-10-10T07:10:00.000Z',
+    intervalMinutes: 10,
+    timezone: expect.any(String),
+  });
+  await waitFor(() => expect(backTo).toHaveBeenCalledWith(navigation, 'Knockout', { knockoutId: 'k1', guestOnlyBalls: [2] }));
+});
+
+it('en som ikke kan bli med: arrangøren velger en annen, og valget sendes', async () => {
+  mockAnswers = [
+    { ok: false, reason: 'pick_another', userIds: ['geir'], balls: [] },
+    { ok: true, guestOnlyBalls: [] },
+  ];
+  await open();
+  await waitFor(() => screen.getByLabelText('Bane, Bjørkli'));
+  await chooseDayAndTime();
+  await pressSubmit();
+  await waitFor(() => screen.getByTestId('knockout-other-geir'));
+  expect(hint()).toHaveTextContent('Velg en spiller i ball 2 først.');
+
+  await fireEvent.press(screen.getByTestId('knockout-other-geir'));
+  await waitFor(() => screen.getByTestId('knockout-player-siri'));
+  expect(screen.getByText('Spilleren får plassen til nr. 3 i ball B og møter Cato.')).toBeTruthy();
+  // De som alt spiller, og den som ikke kan bli med, står ikke i lista.
+  for (const id of ['anna', 'eva', 'geir']) expect(screen.queryByTestId(`knockout-player-${id}`)).toBeNull();
+  await fireEvent.press(screen.getByTestId('knockout-player-siri'));
+  await fireEvent.press(screen.getByText('Velg Siri'));
+  await pressSubmit();
+  expect(jest.mocked(setUpRound2).mock.calls[1][1].balls[1]).toEqual(['cato', 'siri', 'dina', 'hanne']);
+});
+
+it('en ny bane tømmer teen, og en satt opp runde kan ikke settes opp igjen', async () => {
+  await open();
+  await waitFor(() => screen.getByLabelText('Bane, Bjørkli'));
+  await fireEvent.press(screen.getByTestId('knockout-round2-course'));
+  await fireEvent.press(screen.getByTestId('knockout-course-fjord'));
+  expect(screen.getByLabelText('Tee, Velg tee')).toBeTruthy();
+  await screen.unmount();
+
+  await open(ROUND_2);
+  await waitFor(() => screen.getByText('Runde 2 er satt opp.'));
+  expect(screen.queryByTestId('knockout-round2-submit')).toBeNull();
+});

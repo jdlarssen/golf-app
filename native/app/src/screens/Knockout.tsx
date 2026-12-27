@@ -11,7 +11,7 @@ import { ChevronIcon } from '../components/icons/Icons';
 import { BallCard, KnockoutLoading } from '../components/knockout/parts';
 import { PageTitle } from '../components/PageTitle';
 import { Tap } from '../components/Tap';
-import { KNOCKOUT_TEXT, knockoutLoadFailure, knockoutNames, knockoutWhen } from '../lib/knockoutCopy';
+import { guestOnlyText, KNOCKOUT_TEXT, knockoutLoadFailure, knockoutNames, knockoutWhen } from '../lib/knockoutCopy';
 import { miniCupT } from '../lib/miniCupCopy';
 import { useKnockout } from '../lib/useKnockout';
 import type { ScreenProps } from '../navigation';
@@ -21,7 +21,7 @@ import { FONTS, interLine, useTheme } from '../theme';
 export function Knockout({ route, navigation }: ScreenProps<'Knockout'>) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { knockoutId } = route.params;
+  const { knockoutId, guestOnlyBalls = [] } = route.params;
   const { loaded, failure, reload } = useKnockout(knockoutId);
   // Bare dra-ned viser hjulet; en henting ved fokus går stille.
   const [pulling, setPulling] = useState(false);
@@ -37,6 +37,12 @@ export function Knockout({ route, navigation }: ScreenProps<'Knockout'>) {
       cancelled = true;
     };
   }, []);
+
+  // Beskjeden om gjestene gjelder runden som nettopp ble satt opp, ikke neste besøk.
+  useEffect(
+    () => navigation.addListener('blur', () => navigation.setParams({ guestOnlyBalls: undefined })),
+    [navigation],
+  );
 
   if (!loaded) {
     return <KnockoutLoading failure={failure && knockoutLoadFailure(failure)} onRetry={() => void reload()} />;
@@ -72,7 +78,7 @@ export function Knockout({ route, navigation }: ScreenProps<'Knockout'>) {
           {knockoutLoadFailure(failure)}
         </Text>
       ) : null}
-      {[list.note, list.organiserGone].map((note) =>
+      {[guestOnlyBalls.length > 0 ? guestOnlyText(guestOnlyBalls) : null, list.note, list.organiserGone].map((note) =>
         note ? (
           <Card key={note} style={styles.noteCard}>
             <Text style={[text.p14, { color: colors.text }]}>{note}</Text>

@@ -1,11 +1,13 @@
 // #3199: ordene på sidene for et helt sluttspill som bare appen har. Setningene om
 // matchene deler nettet og appen: `miniCup.list` i `miniCupCopy.ts`.
-import type { KnockoutListOptions } from '../../../../lib/knockout/listText';
+import { seatName, type KnockoutListOptions } from '../../../../lib/knockout/listText';
 import type { KnockoutView } from '../../../../lib/knockout/view';
 import { playerShortName } from '../../../../lib/names/playerName';
-import type { KnockoutFailure } from '../data/knockout';
+import type { KnockoutFailure, SetUpRound2Answer } from '../data/knockout';
 import { formatWeekdayNumeric, formatStubClock } from './homeDates';
 import { BOARD_COMMON_TEXT } from './boardCopy';
+import type { OpenSeat } from './knockoutRound2';
+import { miniCupT } from './miniCupCopy';
 import { OFFLINE_NOTE } from './rosterCopy';
 import { WEB_LINK_TEXT } from './webLink';
 
@@ -13,6 +15,7 @@ export const KNOCKOUT_TEXT = {
   kicker: 'Sluttspill',
   loading: 'Henter sluttspillet …',
   retry: 'Prøv igjen',
+  loadingList: 'Henter lista …',
   seeAll: 'Se hele sluttspillet',
   setUpRound2: 'Sett opp runde 2',
   decide: 'Avgjør matchen',
@@ -21,6 +24,47 @@ export const KNOCKOUT_TEXT = {
   notOpen: 'Matchen kan ikke avgjøres nå.',
   notUpdated: 'Valget er lagret, men historikken viser fortsatt det gamle resultatet. Trykk en gang til for å prøve igjen.',
 } as const;
+
+/** «Sett opp runde 2» (tegningen). */
+export const ROUND_2_TEXT = {
+  sub: 'Resultatet fra runde 1 avgjør hvem som møtes.',
+  whenAndWhere: 'Når og hvor',
+  day: 'Dag',
+  chooseDay: 'Velg dag',
+  time: 'Ball 1 starter',
+  chooseTime: 'Velg tid',
+  interval: 'Mellom ballene',
+  minutes: (n: number) => `${n} minutter`,
+  course: 'Bane',
+  chooseCourse: 'Velg bane',
+  tee: 'Tee',
+  chooseTee: 'Velg tee',
+  chooseCourseFirst: 'Velg bane først',
+  locks: 'Resultatet fra runde 1 låses.',
+  submitting: 'Setter opp …',
+  notNow: 'Runde 2 kan ikke settes opp nå.',
+  isSetUp: 'Runde 2 er satt opp.',
+  choosePlayer: 'Velg en annen spiller',
+  search: 'Søk etter navn',
+  searchCourse: 'Søk etter bane',
+  noMatch: 'Ingen treff.',
+  listFailed: 'Fikk ikke hentet lista.',
+  addGuest: 'Legg til gjest',
+  hcp: (hcp: string) => `HCP ${hcp}`,
+  choose: (name: string) => `Velg ${name}`,
+} as const;
+
+/** «Spilleren får plassen til nr. 3 i ball B og møter Cato.» */
+export function takesSeatText({ seat, opponent }: OpenSeat, nameOf: (userId: string) => string): string {
+  const name = (s: typeof opponent) => seatName(s, { t: miniCupT, nameOf });
+  return `Spilleren får plassen til ${name(seat)} og møter ${name(opponent)}.`;
+}
+
+/** «I ball 2 er alle gjester. …» på siden for sluttspillet, rett etter at runden er satt opp. */
+export function guestOnlyText(balls: readonly number[]): string {
+  const where = [balls.slice(0, -1).join(', '), balls.at(-1)].filter(Boolean).join(' og ');
+  return `I ball ${where} er alle gjester, så ingen kan føre slag der. Du avgjør matchene selv når ballen har startet.`;
+}
 
 /** Fornavnet, eller hele navnet når to i sluttspillet heter det samme. */
 export function knockoutNames({ players }: Pick<KnockoutView, 'players'>): (userId: string) => string {
@@ -77,5 +121,37 @@ export function decideFailure(reason: KnockoutFailure): string {
       return 'Matchen er endret siden du åpnet siden. Se over valget og prøv igjen.';
     default:
       return commonFailure(reason) ?? 'Valget ble ikke lagret. Prøv igjen.';
+  }
+}
+
+export function round2Failure(
+  answer: Extract<SetUpRound2Answer, { ok: false }>,
+  nameOf: (userId: string) => string,
+): string {
+  const names = answer.userIds.map(nameOf).join(' og ');
+  switch (answer.reason) {
+    case 'not_organiser':
+      return 'Bare arrangøren kan sette opp runde 2.';
+    // Sier aldri hvorfor: grunnen er spillerens egen sak.
+    case 'pick_another':
+      return 'Én eller flere kan ikke bli med. Velg en annen på plassen.';
+    case 'player_not_allowed':
+      return `Du kan ikke legge til ${names}. Velg en annen spiller.`;
+    case 'player_twice':
+      return 'En spiller står på to plasser. Velg en annen på en av dem.';
+    case 'tee_off_in_past':
+      return 'Tiden har passert. Velg en ny.';
+    case 'tee_unavailable':
+      return 'Teen kan ikke brukes lenger. Velg en annen.';
+    case 'round1_not_done':
+      return 'Runde 1 er ikke ferdig ennå.';
+    case 'round_exists':
+      return 'Runde 2 er alt satt opp.';
+    case 'ball_deleted':
+      return 'En ball i runde 1 er slettet, så runde 2 kan ikke settes opp.';
+    case 'changed':
+      return 'Resultatet fra runde 1 er endret. Se over ballene og prøv igjen.';
+    default:
+      return commonFailure(answer.reason) ?? 'Runde 2 ble ikke satt opp. Prøv igjen.';
   }
 }
