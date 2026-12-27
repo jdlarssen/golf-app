@@ -54,6 +54,9 @@ import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { centeredLineTop, FONTS, fraunces, interLine, TAP, useTheme } from '../theme';
 
+/** Det skjermen viser. «Kunne ikke leses» (`undefined`) finnes bare i svaret fra hentingen. */
+type ShownExtras = { [K in keyof BagTagExtras]: Exclude<BagTagExtras[K], undefined> };
+
 export function Profile({ navigation, route }: ScreenProps<'Profile'>) {
   const { userId, email } = useSession();
   const { ui, colors } = useTheme();
@@ -61,9 +64,9 @@ export function Profile({ navigation, route }: ScreenProps<'Profile'>) {
 
   const [profile, setProfile] = useState<OwnProfile | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  // Klubben og sesongen (#2256). `undefined` mens de lastes; hver del kan
-  // være `null` for seg når oppslaget feilet (`data/bagTag.ts`).
-  const [extras, setExtras] = useState<BagTagExtras | undefined>(undefined);
+  // Klubben, sesongen og kurven (#2256). `undefined` mens de lastes; hver del er
+  // `null` for seg når den ikke finnes, eller aldri har kunnet leses.
+  const [extras, setExtras] = useState<ShownExtras | undefined>(undefined);
 
   // Kvitteringen `EditProfile` kommer tilbake med. Banneret er RENT avledet av
   // ruteparameteren — ingen egen state, ingen setState i en effekt — og
