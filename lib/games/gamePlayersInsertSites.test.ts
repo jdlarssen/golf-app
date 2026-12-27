@@ -86,6 +86,10 @@ const INSERT_SITES: Record<string, { count: number; reason: string }> = {
     count: 1,
     reason: "the next weekly round's roster copies each active player's tee_gender from the finished round",
   },
+  'lib/knockout/linkRound.ts': {
+    count: 1,
+    reason: 'the players of each ball in a knockout (#3199), joinTeeGenders for all of them',
+  },
   'lib/league/startLeagueRoundFlightCore.ts': {
     count: 1,
     reason: 'league round, teeGenderOf (out of scope for #2209, see the PR; moved from lib/league/actions.ts in #2638)',
