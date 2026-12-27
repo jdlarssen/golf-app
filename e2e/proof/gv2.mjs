@@ -1,5 +1,6 @@
 // The forms that must show what is stored when they are opened again: the course, a saved draft, a player, «Rett banen»,
-// «Rediger spill», «Flytt runden», the cup setup and «Fordel & generer». Makes its own courses, rounds and cup.
+// «Rediger spill», «Flytt runden», the cup setup and «Fordel & generer», and the teams chosen there when a player joins or
+// leaves. Makes its own courses, rounds and cup. The lines with MÅLT are measurements, not points.
 import { cast, check as say, chromium, db, end, finish, login, must, out, tee as anyTee } from './lib.mjs';
 const who = await cast(); const browser = await chromium.launch(); const n = Date.now();
 const A = `TEST-Bane-${n}`; const B = `${A}-ny`;
@@ -83,6 +84,44 @@ try {
   const team = () => kari.evaluate((id) => [...document.querySelectorAll(`[data-testid^="cup-wizard-assign-${id}-"]`)].find((e) => e.checkVisibility() && e.classList.contains('bg-primary'))?.dataset.testid.split('-').at(-1) ?? 'ikke der', who.selma.id);
   await again(kari, '«Fordel & generer», laget til Selma', `/admin/cup/${cup}/generer`, team, 'team2',
     async () => must(await db.from('tournament_participants').update({ team_number: 1 }).eq('tournament_id', cup).eq('user_id', who.selma.id).select('user_id').single()), 'team1', '8-generer');
+
+  // The teams Kari chooses in the wizard, all four others than the saved ones, stand when a player joins and leaves.
+  const generer = `/admin/cup/${cup}/generer`; const people = `/admin/cup/${cup}/spillere`; const four = { kari: 'team2', ola: 'team2', per: 'team1', selma: 'team2' };
+  const shown = (id) => kari.locator(`[data-testid="${id}"]:visible`);
+  const teams = (keys) => kari.evaluate((ids) => ids.map(([k, id]) => `${k} ${[...document.querySelectorAll(`[data-testid^="cup-wizard-assign-${id}-"]`)].find((e) => e.checkVisibility() && e.classList.contains('bg-primary'))?.dataset.testid.split('-').at(-1) ?? 'ikke der'}`).join(', '), keys.map((k) => [k, who[k].id]));
+  const want = Object.entries(four).map((pair) => pair.join(' ')).join(', ');
+  for (const [k, side] of Object.entries(four)) await shown(`cup-wizard-assign-${who[k].id}-${side}`).click();
+  say('«Fordel & generer»: Kari deler lagene selv', await teams(Object.keys(four)), want);
+  await jump(kari, people); await shown(`cup-participants-add-${who.aksel.id}`).click();
+  await shown(`cup-participants-remove-${who.aksel.id}`).waitFor({ timeout: 40000 }); await kari.waitForTimeout(2000);
+  // A save may leave its own page in the history, so it can take more than one step.
+  for (let step = 0; step < 3 && new URL(kari.url()).pathname !== generer; step++) { await kari.goBack(); await kari.waitForTimeout(2500); }
+  say('nettleserens tilbake går til «Fordel & generer»', new URL(kari.url()).pathname, generer);
+  say('Aksel er lagt til: de andre står på lagene hun valgte, Aksel uten lag', await teams([...Object.keys(four), 'aksel']), `${want}, aksel unassigned`); await kari.screenshot({ path: `${out}/9-lagt-til.png`, fullPage: true });
+  await jump(kari, people); await shown(`cup-participants-remove-${who.aksel.id}`).click(); await shown('cup-remove-confirm').click();
+  await shown(`cup-participants-add-${who.aksel.id}`).waitFor({ timeout: 40000 }); await kari.waitForTimeout(2000); await jump(kari, generer);
+  say('Aksel er tatt ut igjen: de andre står på lagene hun valgte', await teams([...Object.keys(four), 'aksel']), `${want}, aksel ikke der`); await kari.screenshot({ path: `${out}/10-tatt-ut.png`, fullPage: true });
+
+  // Not points: what the two forms show after a refusal. The real actions answer with a redirect, so the page is drawn again.
+  const measure = async (title, run) => console.log(`MÅLT ${title}: ${await run().catch((e) => `kom ikke i mål, ${String(e?.message ?? e).split('\n')[0].slice(0, 200)}`)}`);
+  await measure('«Rediger spill» etter et avslag', async () => {
+    const g = must(await db.from('games').insert({ ...round, name: `TEST-Avslag-${n}`, status: 'scheduled', scheduled_tee_off_at: at('08') }).select('id').single()).id; console.log('runde', g); undo.push(() => finish(g));
+    must(await db.from('game_players').insert(['kari', 'ola'].map((k) => ({ game_id: g, user_id: who[k].id, flight_number: 1, course_handicap: 18, accepted_at: new Date().toISOString() }))).select('user_id'));
+    await kari.goto(`/games/${g}/rediger?del=innstillinger`, { timeout: 60000 }); await shown('save-changes').waitFor({ timeout: 40000 }); await kari.waitForTimeout(2000);
+    const approval = () => kari.evaluate(() => [...document.querySelectorAll('input[name="require_peer_approval"]')].filter((e) => e.closest('form')?.checkVisibility()).at(-1)?.checked);
+    const stored = await approval(); await kari.evaluate(() => [...document.querySelectorAll('input[name="require_peer_approval"]')].filter((e) => e.closest('form')?.checkVisibility()).at(-1).click()); await kari.waitForTimeout(800); const chosen = await approval();
+    // Another format than the stored one is refused by the server; the round itself is not changed.
+    await kari.evaluate(() => { [...document.querySelectorAll('input[name="game_mode"]')].filter((e) => e.closest('form')?.checkVisibility()).at(-1).value = 'solo_strokeplay'; });
+    await shown('save-changes').click(); await kari.waitForURL(/error=/, { timeout: 40000 }); await kari.waitForTimeout(3000); await kari.screenshot({ path: `${out}/11-avslag-rediger.png`, fullPage: true });
+    return `lagret ${stored}, valgt ${chosen}, etter avslaget ${await approval()} (${new URL(kari.url()).search})`;
+  });
+  await measure('spillersiden etter et avslag', async () => {
+    await page.goto(player, { timeout: 60000 }); await nick.waitFor(); await page.waitForTimeout(2000); const stored = await nick.inputValue();
+    // «a@b» is an address to the browser, not to the server.
+    await nick.fill('Skrevet nå'); await page.locator('[data-testid="admin-player-form"]:visible input[name="email"]').fill('a@b'); await page.locator('[data-testid="admin-player-form"]:visible button[type="submit"]').click();
+    await page.waitForURL(/error=/, { timeout: 40000 }); await page.waitForTimeout(3000); await page.screenshot({ path: `${out}/12-avslag-spiller.png`, fullPage: true });
+    return `lagret ${stored}, skrevet Skrevet nå, etter avslaget ${await nick.inputValue()} (${new URL(page.url()).search})`;
+  });
 } catch (e) {
   say('skriptet kom i mål', String(e?.message ?? e).split('\n')[0].slice(0, 300), 'ja');
 } finally {
