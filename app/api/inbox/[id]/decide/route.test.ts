@@ -147,7 +147,7 @@ describe('POST /api/inbox/[id]/decide', () => {
 describe('POST /api/inbox/[id]/decide — a course proposal', () => {
   beforeEach(() => {
     caller = buildSupabaseMock([{ data: PROPOSAL_ROW, error: null }]);
-    decideMock.mockResolvedValue({ ok: true, outcome: 'approved', courseName: 'Losby', courseSlug: 'losby' });
+    decideMock.mockResolvedValue({ ok: true, outcome: 'approved', courseId: 'c1', courseName: 'Losby', courseSlug: 'losby' });
   });
 
   it('proposal_id in the body is never read: the varsel’s own goes to the core', async () => {
@@ -177,7 +177,7 @@ describe('POST /api/inbox/[id]/decide — a course proposal', () => {
   });
 
   it('a rejection says so', async () => {
-    decideMock.mockResolvedValue({ ok: true, outcome: 'rejected', courseName: 'Losby', courseSlug: 'losby' });
+    decideMock.mockResolvedValue({ ok: true, outcome: 'rejected', courseId: 'c1', courseName: 'Losby', courseSlug: 'losby' });
     const res = await post({ decision: 'reject' });
     expect((await res.json()).status).toBe('Endringen på Losby er avvist.');
   });
