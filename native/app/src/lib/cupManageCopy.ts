@@ -211,7 +211,7 @@ export const FINISH_APP_TEXT = {
   /** «Registrer» stoppet: en annen har registrert noe annet imens. Valget er tatt bort, og det andre står. Som `planned_changed`. */
   awardChanged: 'En annen har endret sidepoenget, og valget ditt er ikke lagret. Gjør det på nytt hvis du vil bruke det.',
   /** Som `awardChanged`, for GIR: bare tallet den andre har endret, er byttet ut. Det du skrev for det andre laget, står. */
-  girChanged: 'En annen har endret GIR-tallene, og ingenting er lagret ennå. Se over tallene, og trykk «Registrer» igjen.',
+  girChanged: 'En annen har endret GIR-tallene. Tallet ditt kan være byttet ut, og ingenting er lagret ennå. Se over tallene, og trykk «Registrer» igjen.',
   boardFinal: 'Sluttresultat',
   boardLoading: 'Henter tavla …',
   boardFailed: 'Fikk ikke tak i tavla. Prøv igjen.',
