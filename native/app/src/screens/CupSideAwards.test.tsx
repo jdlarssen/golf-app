@@ -5,6 +5,7 @@
 // skjermen tegner dem på rett sted og lar valgene og tellerne stå tomme.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 import type { AppCupManageView, AppCupSideAward } from '../../../../lib/cup/appCupManageView';
 import { girReportsFor, slotReportsFor, type CupSideReportsResult } from '../../../../lib/cup/cupSideReports';
 import { registerGirCounts, registerSideAwardWinner } from '../data/cupManage';
@@ -223,6 +224,8 @@ describe('GIR', () => {
   });
 });
 
+const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+
 // Siden ligger levende i lomma mens en annen arrangør registrerer. Serveren skriver
 // begge lagene, så et tall som ikke er rørt her, skal være det som står der nå.
 describe('en annen arrangør har registrert imens', () => {
@@ -249,6 +252,7 @@ describe('en annen arrangør har registrert imens', () => {
     expect(registerGirCounts).not.toHaveBeenCalled();
     expect([count(1), count(2)]).toEqual(['5', '7']);
     expect(screen.getByTestId('side-award-error-gir')).toHaveTextContent(CHANGED);
+    expect(spoken.mock.calls).toEqual([[CHANGED]]);
     await fireEvent.press(screen.getByTestId('side-award-register-gir'));
     expect(screen.queryByTestId('side-award-error-gir')).toBeNull();
     expect(registerGirCounts).toHaveBeenCalledWith('cup-1', 'gir', 5, 7);
@@ -374,6 +378,7 @@ describe('en annen arrangør har registrert imens', () => {
     expect(registerSideAwardWinner).not.toHaveBeenCalled();
     expect(selected('kari')).toBe(true);
     expect(screen.getByTestId('side-award-error-ctp')).toHaveTextContent(CHANGED);
+    expect(spoken.mock.calls).toEqual([[CHANGED]]);
   });
 
   // Du valgte Kari, men trykket ikke «Registrer». Imens registrerte en annen Ola.

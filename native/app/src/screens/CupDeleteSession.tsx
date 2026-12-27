@@ -11,6 +11,7 @@ import { backTo } from '../lib/backTo';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import { useOnReturn } from '../lib/useOnReturn';
+import { useReadAloud } from '../lib/useReadAloud';
 import { DELETE_TEXT, SESSION_DELETE_TEXT } from '../lib/cupDeleteCopy';
 import { FORMAT_LABELS } from '../lib/cupGenerateCopy';
 import { LINEUP_TEXT, lineupFailureText } from '../lib/cupLineupCopy';
@@ -34,6 +35,7 @@ export function CupDeleteSession({ route, navigation }: ScreenProps<'CupDeleteSe
   const { cupId, sessionId, format, slotCount, delivered } = route.params;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useReadAloud(error);
   const sending = useRef(false);
   const leaveWhenFocused = useLeaveWhenFocused(navigation);
 

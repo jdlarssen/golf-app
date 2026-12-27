@@ -33,6 +33,7 @@ import {
 import { useLatestLoad } from '../lib/useLatestLoad';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { useOnReturn } from '../lib/useOnReturn';
+import { useReadAloud } from '../lib/useReadAloud';
 import type { ScreenProps } from '../navigation';
 import { FONTS, fraunces, interLine, useTheme } from '../theme';
 
@@ -66,6 +67,7 @@ function MarkerCard({ route, navigation }: ScreenProps<'MarkerApprove'>) {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [busy, setBusy] = useState<'approve' | 'reject' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useReadAloud(error);
   const [sent, setSent] = useState<'approved' | 'rejected' | null>(null);
   const [rejecting, setRejecting] = useState(false);
   const [reasonDraft, setReasonDraft] = useState('');

@@ -2,6 +2,7 @@
 // steg sender, at et utkast hopper over navn og lag, og at serverens nei stopper steget.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 import type { AppCupSetupView } from '../../../../lib/cup/appCupSetupView';
 import { createCup, fetchCupSetup, saveCupPlan, saveCupSideAwards } from '../data/cupSetup';
 import { blockedWordLine } from '../lib/moderationCopy';
@@ -522,6 +523,8 @@ describe('et utkast', () => {
   });
 });
 
+const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+
 // Serveren skriver hele planen og hele lista med sidepoeng, og veiviseren ligger levende
 // i lomma mens en annen arrangør retter på nettet.
 describe('oppsettet er endret av en annen imens', () => {
@@ -574,6 +577,7 @@ describe('oppsettet er endret av en annen imens', () => {
     await next();
     expect(saveCupPlan).not.toHaveBeenCalled();
     expect(screen.getByTestId('create-cup-error')).toHaveTextContent(CHANGED);
+    expect(spoken).toHaveBeenLastCalledWith(CHANGED);
     expect(screen.getByTestId('create-cup-preset-tilpasset')).toBeTruthy();
     expect(teeOffOn()).toBe(false);
     await next();

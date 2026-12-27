@@ -153,6 +153,7 @@ import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { useIsAdmin } from '../lib/useIsAdmin';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import { useOnReturn } from '../lib/useOnReturn';
+import { useReadAloud } from '../lib/useReadAloud';
 
 /**
  * Runden kan ikke vises. Slag som ikke kom fram, vises likevel: linja på Hjem åpner
@@ -264,6 +265,10 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     if (fresh && latestProfile.isCurrent(token)) takeProfile(fresh);
   }, [needsProfile, userId, latestProfile, takeProfile]);
   useOnReturn(loadProfile);
+
+  const nowElsewhere = receipt === 'elsewhere' && profile?.hcpIndex != null ? handicapNowLine(profile.hcpIndex) : null;
+  // Linja har live region, som Android leser. iOS har ingen.
+  useReadAloud(Platform.OS === 'ios' ? nowElsewhere : null);
 
   // #2297: fokus etter arket. Lukket uten lagring står det på «Oppdater»,
   // etter lagring på kvitteringen. iOS flytter det når arket har glidd ut
@@ -532,7 +537,6 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     void loadProfile();
   };
 
-  const nowElsewhere = receipt === 'elsewhere' && profile?.hcpIndex != null ? handicapNowLine(profile.hcpIndex) : null;
   const receiptText = receipt === 'saved' ? HANDICAP_TEXT.receipt : nowElsewhere;
 
   const sheetProfile = sheet.profile;

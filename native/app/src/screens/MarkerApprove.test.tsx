@@ -6,6 +6,7 @@
 // serveren sier om kortet. Varselet om kortet er lest når skjermen er åpnet.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 import type { MarkerCardResponse } from '../../../../lib/league/appLeagueView';
 import type { ScreenProps } from '../navigation';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
@@ -42,6 +43,8 @@ const card = (state: MarkerCardResponse['state']): MarkerCardResponse => ({
     { number: 2, par: 3, strokeIndex: 2, strokes: 3 },
   ],
 });
+
+const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
 
 // Navnene må starte med `mock`: jest.mock-factoryene heises over importene.
 let mockCards: MarkerCardResponse[] = [];
@@ -140,9 +143,11 @@ describe('markøren kommer tilbake til kortet', () => {
     await screen.findByTestId('marker-screen');
     expect(screen.queryAllByText('9')).toHaveLength(0);
     expect(screen.queryByTestId('marker-action-error')).toBeNull();
+    spoken.mockClear();
     await wake();
     expect(screen.queryAllByText('9').length).toBeGreaterThan(0);
     expect(screen.getByTestId('marker-action-error')).toHaveTextContent(CHANGED);
+    expect(spoken.mock.calls).toEqual([[CHANGED]]);
     // Neste henting er lik. Beskjeden står til markøren har svart.
     await wake();
     expect(screen.getByTestId('marker-action-error')).toHaveTextContent(CHANGED);
@@ -164,6 +169,7 @@ describe('markøren kommer tilbake til kortet', () => {
     expect(screen.queryAllByText('9').length).toBeGreaterThan(0);
     expect(approveScorecard).not.toHaveBeenCalled();
     expect(screen.getByTestId('marker-action-error')).toHaveTextContent(CHANGED);
+    expect(spoken).toHaveBeenLastCalledWith(CHANGED);
     await fireEvent.press(screen.getByTestId('marker-approve'));
     expect(approveScorecard).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('marker-action-error')).toBeNull();
