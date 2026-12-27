@@ -242,11 +242,14 @@ try {
     await press('cup-guest-submit');
     await til(() => phone.ser('cup-guest-locked') || phone.ser('cup-guest-error'), Boolean, 40);
     check('2 gjesten uten nett: teksten står etter feilen', await typed(), 'Gjesten 12');
-    // The button is the lowest part of the box. The box alone counts as in view when only its edge is.
     await find('cup-guest-retry');
+    // The box has no margin of its own, so the line is looked for on the screen, right above the box's button.
     const why = 'Hent lista på nytt først.';
-    const said = await til(() => phone.tekstI('cup-guest-locked'), (s) => s.includes(why), 25);
-    check('2 skjemaet sier at lista må hentes først', said.includes(why) ? why : said, why);
+    const lines = () => { const all = phone.nodes().filter((n) => n.seen); return { box: all.find((n) => n.id === 'cup-guest-locked'), button: all.find((n) => n.id === 'cup-guest-retry'), line: all.find((n) => n.text === why) }; };
+    const { box, button, line } = await til(lines, (l) => Boolean(l.box && l.button && l.line), 25);
+    const at = (n) => (n ? `${n.x1},${n.y1},${n.x2},${n.y2}` : 'ikke lest');
+    console.log(`  boksen ${at(box)} · setningen ${at(line)} · knappen ${at(button)}`);
+    check('2 skjemaet sier at lista må hentes først, rett over «Prøv igjen»', Boolean(line && button && line.y2 <= button.y1 && button.y1 - line.y2 < 60), true);
     await find('cup-guest-submit');
     check('2 «Legg til gjest» er låst', node('cup-guest-submit')?.enabled, false);
     phone.bilde('p2-gjest-laast');
