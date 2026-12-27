@@ -230,7 +230,8 @@ const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImp
 // Siden ligger levende i lomma mens en annen arrangør registrerer. Serveren skriver
 // begge lagene, så et tall som ikke er rørt her, skal være det som står der nå.
 describe('en annen arrangør har registrert imens', () => {
-  const CHANGED = 'Sidepoenget er endret av en annen. Se gjennom det, og trykk «Registrer» igjen.';
+  const CHANGED =
+    'Sidepoenget er endret av en annen. Se gjennom det, og trykk «Registrer» igjen.';
   const wake = () => act(async () => fireForeground());
   const count = (team: 1 | 2) => screen.getByTestId(`gir-count-${team}-gir`).props.value as string;
   const selected = (id: string) => screen.getByTestId(`side-award-option-ctp-${id}`).props.accessibilityState.selected as boolean;
@@ -405,6 +406,21 @@ describe('en annen arrangør har registrert imens', () => {
       await pick('kari');
       await register('ctp');
       expect(registerSideAwardWinner).toHaveBeenCalledWith('cup-1', 'ctp', 'kari');
+    });
+
+    it('vinneren: står det tekst i søket, vises den andres vinner likevel', async () => {
+      const players = Array.from({ length: 30 }, (_, i) => ({
+        userId: `p${i}`, name: `Spiller ${i}`, team: 1 as const, withdrawn: false, canAct: true,
+      }));
+      const now = (award: AppCupSideAward) => ({ ok: true as const, view: { ...room([award]), players } });
+      answer(now(none), now(ctp({ winnerUserId: 'p20' })));
+      await renderAwards();
+      await fireEvent.changeText(screen.getByTestId('side-award-search-ctp'), 'Spiller 29');
+      await pick('p29');
+      await register('ctp');
+      expect(registerSideAwardWinner).not.toHaveBeenCalled();
+      expect(selected('p20')).toBe(true);
+      expect(screen.getByTestId('side-award-search-ctp').props.value).toBe('');
     });
 
     it('vinneren: den andre valgte det samme, så det lagres', async () => {
