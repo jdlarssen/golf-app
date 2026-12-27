@@ -11,6 +11,7 @@ import {
   type DecideCourseProposalResult as DecideCourseResult,
   type DecideRegistrationResult as DecideResult,
 } from '@/lib/notifications/decideFromInbox';
+import { revalidatePath } from '@/lib/i18n/revalidateLocalePath';
 import { getServerClient } from '@/lib/supabase/server';
 import { isUuid } from '@/lib/url/isUuid';
 
@@ -148,13 +149,18 @@ export async function decideCourseProposalFromInbox(
   ) {
     return { ok: false, reason: 'error' };
   }
-  return decideFromInbox({
+  const result = await decideFromInbox({
     client: await getServerClient(),
     userId,
     notificationId,
     proposalId,
     decision,
   });
+  // Empties what the browser's «back» reads, so the form gets the course as it is now.
+  if (result.ok && result.outcome === 'approved') {
+    revalidatePath(`/admin/courses/${result.courseId}/edit`);
+  }
+  return result;
 }
 
 /**

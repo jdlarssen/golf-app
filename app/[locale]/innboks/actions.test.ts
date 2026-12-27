@@ -38,6 +38,11 @@ vi.mock('@/lib/games/registrationDecisionCore', () => ({
   rejectRegistrationCore: (...args: unknown[]) => rejectMock(...args),
 }));
 
+const revalidatePath = vi.fn();
+vi.mock('@/lib/i18n/revalidateLocalePath', () => ({
+  revalidatePath: (...args: unknown[]) => revalidatePath(...args),
+}));
+
 const decideProposalMock = vi.fn();
 vi.mock('@/lib/courses/courseProposals', () => ({
   decideCourseProposal: (...args: unknown[]) => decideProposalMock(...args),
@@ -229,9 +234,12 @@ describe('decideCourseProposalFromInbox', () => {
     expect(await decideCourseProposalFromInbox(NOTE, PROPOSAL, decision)).toEqual({
       ok: true,
       outcome: decision === 'approve' ? 'approved' : 'rejected',
+      courseId: ID(9005),
       courseName: 'Losby',
       courseSlug: 'losby',
     });
+    // The browser's «back» must not show the course as it was before the proposal.
+    expect(revalidatePath.mock.calls).toEqual(decision === 'approve' ? [[`/admin/courses/${ID(9005)}/edit`]] : []);
     expect(decideProposalMock).toHaveBeenCalledWith({ client: SERVER_CLIENT, proposalId: PROPOSAL, decision });
     expect(archiveMock).not.toHaveBeenCalled();
     expect(markSettledMock).not.toHaveBeenCalled();
