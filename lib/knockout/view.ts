@@ -37,6 +37,8 @@ export type KnockoutMatchView = {
   decision: MiniCupDecision | null;
   /** Counted over every hole played, also after the match was won. `result` is «2&1» when it was won on the course. */
   score: { holesUp: number; holesPlayed: number; holesRemaining: number; result: string | null } | null;
+  /** The holes at least one of the two has no score on. Empty while a player is unknown. */
+  openHoles: number[];
 };
 
 export type KnockoutBallView = {
@@ -157,9 +159,12 @@ function matchView(bracket: KnockoutBracket, line: MiniCupMatchLine): KnockoutMa
     holesRemaining: played.holesRemaining,
     result: played.result?.formatted ?? null,
   };
+  const openHoles = (played?.holes ?? [])
+    .filter((hole) => hole.side1Gross === null || hole.side2Gross === null)
+    .map((hole) => hole.holeNumber);
   const setup = buildKnockoutBallConfig({ bracket }).matches.find((match) => match.id === id);
   const isSeatEmpty = sides.some((side, i) => side === null && setup !== undefined && 'seat' in setup.sides[i]);
-  return [{ id, name, from, to, status, sides, isSeatEmpty, winnerUserId, decision, score }];
+  return [{ id, name, from, to, status, sides, isSeatEmpty, winnerUserId, decision, score, openHoles }];
 }
 
 /** The balls that should be there. Round 2 is asked for as soon as one of its balls is. */
