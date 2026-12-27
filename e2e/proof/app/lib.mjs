@@ -208,6 +208,8 @@ export function telefon(serial = 'emulator-5554', navn = '', { stopWhenGone = fa
     },
     /** The phone's own back button. */
     tilbake: async () => { shell('input keyevent 4'); await wait(900); },
+    /** Puts the keyboard away if it is up. It comes back with the app when a field had the cursor. */
+    tastaturNed: async () => { if (/mInputShown=true/.test(shell('dumpsys input_method | grep mInputShown || true'))) await phone.tilbake(); },
     /** Up to the top of the page again. */
     topp: async (times = 5) => {
       for (let i = 0; i < times; i++) { shell(`input swipe ${size.w / 2} ${size.h * 0.35} ${size.w / 2} ${size.h * 0.8} 250`); await wait(400); }

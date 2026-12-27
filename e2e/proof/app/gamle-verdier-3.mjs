@@ -204,8 +204,10 @@ try {
     phone.bilde('p11-for');
     await setProfile({ hcp_index: 15, handicap_updated_at: iso() });
     const stored = (await profile()).handicap_updated_at;
+    // The box carries its line for the screen reader too, so the words inside it are read twice. The box alone is read.
+    const receipt = () => node('hcp-receipt')?.text ?? '';
     await press('hcp-card-confirm');
-    check('11 tallet er endret et annet sted: det nye står der kortet sto, ordrett', await sier('hcp-receipt', 'Handicapet ditt er nå 15,0.', 30), 'Handicapet ditt er nå 15,0.');
+    check('11 tallet er endret et annet sted: det nye står der kortet sto, ordrett', await til(receipt, (s) => s === 'Handicapet ditt er nå 15,0.', 30), 'Handicapet ditt er nå 15,0.');
     phone.bilde('p11-det-nye-tallet');
     await wait(2000);
     const after = await profile();

@@ -225,6 +225,7 @@ try {
     await phone.nett(false);
     await phone.bortOgTilbake();
     await wait(8000);
+    await phone.tastaturNed();
     check('2 gjesten uten nett: teksten står når appen er tilbake', await typed(), 'Gjesten 12');
     await press('cup-guest-submit');
     await til(() => phone.ser('cup-guest-locked') || phone.ser('cup-guest-error'), Boolean, 40);
