@@ -31,7 +31,7 @@ export type BackStep = 'popTo' | 'replace' | 'push';
  * Params som sier hvilken skjerm det er. Alt annet (hull, kvittering) er valg på samme skjerm.
  * `shortId` (#2840): påmeldingen og lagsiden til én runde er ikke den til en annen.
  */
-const IDENTITY_KEYS = ['gameId', 'leagueId', 'cupId', 'shortId'] as const;
+const IDENTITY_KEYS = ['gameId', 'leagueId', 'cupId', 'shortId', 'knockoutId'] as const;
 
 function sameIdentity(a: object | undefined, b: object | undefined): boolean {
   const left = (a ?? {}) as Record<string, unknown>;
@@ -106,6 +106,9 @@ const PARENT: Partial<Record<keyof RootStackParamList, keyof RootStackParamList>
   LeagueRoundStart: 'League',
   MarkerApprove: 'League',
   LeagueCard: 'League',
+  Knockout: 'Home',
+  KnockoutDecide: 'Knockout',
+  KnockoutRound2: 'Knockout',
   LeagueLeave: 'League',
   Profile: 'Home',
   EditProfile: 'Profile',

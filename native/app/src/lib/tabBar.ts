@@ -117,6 +117,9 @@ export const SHOWS_TAB_BAR: Record<RouteName, boolean> = {
   LeagueRoundStart: true,
   MarkerApprove: true,
   LeagueCard: true,
+  Knockout: true,
+  KnockoutDecide: true,
+  KnockoutRound2: true,
   SyncLab: true,
 };
 

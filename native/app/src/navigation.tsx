@@ -55,6 +55,7 @@ import { JOIN_TEXT, PLAYERS_TEXT, REMOVE_TEXT, SETUP_APP_TEXT } from './lib/cupS
 import { ROUND_TEXT } from './lib/roundSetupCopy';
 import { cardTitle, LINKS_TEXT } from './lib/cupLinksCopy';
 import { FINISH_TEXT, MANAGE_APP_TEXT, SIDE_AWARD_TEXT, SWAP_TEXT, WITHDRAW_TEXT, type CupManageNotice } from './lib/cupManageCopy';
+import { KNOCKOUT_TEXT } from './lib/knockoutCopy';
 import { LEAGUE_CARD_TEXT, LEAGUE_JOIN_TEXT, LEAGUE_TEXT } from './lib/leagueCopy';
 import { APP_NAME_FALLBACK } from './lib/loginCopy';
 import { FRIEND_LINK_TEXT, FRIENDS_TEXT, friendPageTopBar, friendsTopBar } from './lib/friendsCopy';
@@ -110,6 +111,8 @@ import { League } from './screens/League';
 import { LeagueJoin } from './screens/LeagueJoin';
 import { LeagueLeave } from './screens/LeagueLeave';
 import { MarkerApprove } from './screens/MarkerApprove';
+import { Knockout } from './screens/Knockout';
+import { KnockoutDecide } from './screens/KnockoutDecide';
 import { LeagueCard } from './screens/LeagueCard';
 import { LeagueRoundStart } from './screens/LeagueRoundStart';
 import { NotificationsAndTheme } from './screens/NotificationsAndTheme';
@@ -406,6 +409,12 @@ export type RootStackParamList = {
    * `GET /api/liga/[id]/kort/[gameId]/[userId]`. Åpnes fra tabellen på ligasiden.
    */
   LeagueCard: { leagueId: string; gameId: string; userId: string };
+  /** #3199: hele sluttspillet for åtte eller seksten, fra raden på Hjem og fra siden til en ball. */
+  Knockout: { knockoutId: string };
+  /** #3199: arrangøren sier hvem som går videre i en match som mangler slag. */
+  KnockoutDecide: { knockoutId: string; gameId: string; matchId: string };
+  /** #3199: arrangøren setter opp runde 2 når runde 1 er ferdig. */
+  KnockoutRound2: { knockoutId: string };
   SyncLab: undefined;
 };
 
@@ -905,6 +914,17 @@ export function RootNavigator() {
             name="LeagueCard"
             component={LeagueCard}
             options={kickerHeader(LEAGUE_TEXT.kicker, LEAGUE_CARD_TEXT.screenTitle)}
+          />
+          {/* #3199: sidene for ett sluttspill. De to under setter navnet i toppen selv. */}
+          <Stack.Screen
+            name="Knockout"
+            component={Knockout}
+            options={kickerHeader(KNOCKOUT_TEXT.kicker, KNOCKOUT_TEXT.kicker)}
+          />
+          <Stack.Screen
+            name="KnockoutDecide"
+            component={KnockoutDecide}
+            options={kickerHeader(KNOCKOUT_TEXT.kicker, KNOCKOUT_TEXT.decide)}
           />
           <Stack.Screen
             name="LeagueRoundStart"
