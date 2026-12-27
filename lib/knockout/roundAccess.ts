@@ -3,9 +3,43 @@ import { findForeignGuestIds } from '@/lib/games/guestOwnership';
 import { getInviteEligibleIds } from '@/lib/games/inviteEligibility';
 import { getBlockedPairIds } from '@/lib/moderation/blockedPairs';
 import { getAdminClient } from '@/lib/supabase/admin';
+import type { RoundPlan } from './roundPlan';
 
-// Who can be put in a ball (#3199). The balls are written with the service role,
+// Who can be put in a ball, and on which tee (#3199). The balls are written with the service role,
 // so these questions are asked here, before anything is written.
+
+export type RoundRefusal =
+  | { reason: 'player_twice' | 'tee_unavailable' }
+  | { reason: 'player_not_allowed'; userIds: string[] };
+
+/** What stops a round, the first or the next: the tee, or somebody who cannot be in it. */
+export async function roundRefusal(args: {
+  actorId: string;
+  isAdmin: boolean;
+  plan: RoundPlan;
+  /** Those the organiser chose now. A player who goes on from round 1 has another rule. */
+  newPlayers: readonly string[];
+  guestIds: ReadonlySet<string>;
+}): Promise<RoundRefusal | null> {
+  const { plan, newPlayers: userIds } = args;
+  const all = plan.balls.flat();
+  if (new Set(all).size !== all.length) return { reason: 'player_twice' };
+  if (!(await isTeeOpen(plan))) return { reason: 'tee_unavailable' };
+  const notAllowed = await playersNotAllowed({ ...args, userIds });
+  return notAllowed.length > 0 ? { reason: 'player_not_allowed', userIds: notAllowed } : null;
+}
+
+async function isTeeOpen({ courseId, teeBoxId }: RoundPlan): Promise<boolean> {
+  const { data, error } = await getAdminClient()
+    .from('tee_boxes')
+    .select('id')
+    .eq('id', teeBoxId)
+    .eq('course_id', courseId)
+    .is('archived_at', null)
+    .maybeSingle();
+  if (error) throw new Error(`isTeeOpen: ${error.message}`);
+  return data !== null;
+}
 
 /**
  * The players in `userIds` that `actorId` may not add. The rule is the one for
@@ -15,7 +49,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
  * Throws when nobody can say whose guest somebody is. The two other lookups
  * answer with fewer people when they fail, and those are refused.
  */
-export async function playersNotAllowed(args: {
+async function playersNotAllowed(args: {
   actorId: string;
   isAdmin: boolean;
   userIds: readonly string[];

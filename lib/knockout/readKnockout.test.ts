@@ -146,6 +146,11 @@ describe('the whole knockout', () => {
   it('every ball in round 2 is deleted: it can be set up again', async () => {
     seedKnockout(db, { balls: round1(LOCKED) });
     expect(await read()).toMatchObject({ state: 'round1_done', missing: [] });
+    db.reset();
+    // The lock goes with round 2, so a card that is corrected counts again.
+    seedKnockout(db, { balls: round1([{ ...LOCKED[0], strokes: { a1: 9 } }, LOCKED[1]]) });
+    const [ball] = (await read()).balls;
+    expect(ball).toMatchObject({ order: ['a2', 'a3', 'a4', 'a1'], changedAfterLock: false });
   });
 
   it('the one who made it has no account any more', async () => {
