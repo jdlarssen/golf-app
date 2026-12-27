@@ -2871,6 +2871,32 @@ describe('CreateGame: Sluttspill for åtte og seksten (#3199)', () => {
     expect(screen.queryByTestId('create-format-mini_cup')).toBeNull();
   });
 
+  it('feilet hentingen av størrelsene, sier steget det, og «Prøv igjen» henter dem', async () => {
+    mockSizes.allowed = [];
+    mockSizes.ok = false;
+    await toFormat();
+    expect(screen.queryByTestId('create-knockout-sizes-failed')).toBeNull();
+    await press('create-format-mini_cup');
+    expect(screen.getByTestId('create-knockout-sizes-failed')).toHaveTextContent(
+      'Fikk ikke hentet hvor mange dere kan være. Sjekk nettet og prøv igjen.',
+    );
+    // Fire går uansett.
+    expect(state('create-next')).toMatchObject({ disabled: false });
+
+    mockSizes.allowed = [8, 16];
+    mockSizes.ok = true;
+    await press('create-knockout-sizes-retry');
+    expect(await screen.findByTestId('create-knockout-players-8')).toBeTruthy();
+    expect(screen.queryByTestId('create-knockout-sizes-failed')).toBeNull();
+  });
+
+  it('er størrelsene av, står det ingen feil', async () => {
+    mockSizes.allowed = [];
+    await toFormat();
+    await press('create-format-mini_cup');
+    expect(screen.queryByTestId('create-knockout-sizes-failed')).toBeNull();
+  });
+
   it('regelteksten nevner størrelsene som er slått på', async () => {
     mockSizes.allowed = [8];
     await toFormat();
