@@ -510,15 +510,19 @@ describe('Minicup (#3199)', () => {
     expect(payload.mode_config).toMatchObject(buildMiniCupConfig({ pairing: miniCupPairing, tie: 'fewest_strokes' }));
   });
 
-  it('skjult stilling, shotgun og et tak på plassene fra et annet format følger ikke med', () => {
+  it('skjult stilling og shotgun fra et annet format følger ikke med', () => {
     const payload = miniCup({
       scoreVisibility: 'reveal',
       startType: 'shotgun',
       registrationMode: 'open',
-      registrationCap: 2,
+      registrationCap: 4,
     });
     expect(payload.errorCode).toBeUndefined();
-    expect(payload).toMatchObject({ score_visibility: 'live', start_type: 'first_tee', registration_cap: null });
+    expect(payload).toMatchObject({ score_visibility: 'live', start_type: 'first_tee', registration_cap: 4 });
+  });
+
+  it.each([2, 3])('%i plasser avvises som på nettet: runden kunne aldri startet', (registrationCap) => {
+    expect(miniCup({ registrationMode: 'open', registrationCap }).errorCode).toBe('bad_registration_cap');
   });
 
   it('andre format beholder de tre valgene', () => {
