@@ -5,7 +5,7 @@
   </defs>
   <rect width="1180" height="1200" fill="#F8F6F0"/>
   <text x="120" y="58" font-family="Georgia, serif" font-size="32" font-weight="600" fill="#1B4332">3 · Spille en runde — slik blir det</text>
-  <text x="121" y="88" font-size="15" fill="#6B7770">Denne flyten var nesten i mål alt. Det meste fungerer; fire ekte forbedringer (#360, #2200, #2800 og #3113).</text>
+  <text x="121" y="88" font-size="15" fill="#6B7770">Denne flyten var nesten i mål alt. Det meste fungerer; fem ekte forbedringer (#360, #2200, #2800, #3113 og #3199).</text>
   <g font-size="13">
     <rect x="118" y="104" width="34" height="20" rx="10" fill="#2D6A4F"/><text x="135" y="118" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">✓</text>
     <text x="160" y="119" fill="#6B7770">fungerer alt i dag</text>
@@ -91,6 +91,16 @@
   <text x="190" y="1050" font-size="15" font-weight="600" fill="#7A5E13">Se kortet til en annen spiller (appen)</text>
   <text x="190" y="1072" font-size="12.5" fill="#6B5526">NY: tavla → trykk på raden, eller «Scorekort» → trykk på et navn</text>
   <text x="190" y="1093" font-size="12.5" fill="#6B5526">bare til lesing, som Vinterliga-kortet · bare deltakerne i runden</text>
+
+  <!-- 9 a knockout over two rounds: what comes next, in the app (NY #3199) -->
+  <line x1="680" y1="1062" x2="736" y2="1062" stroke="#8A6D27" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#a)"/>
+  <rect x="740" y="976" width="340" height="132" rx="14" fill="#FBF6EA" stroke="#C9A961" stroke-width="1.8"/>
+  <rect x="1010" y="986" width="56" height="20" rx="10" fill="#C9A961"/><text x="1038" y="1000" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">#3199</text>
+  <text x="762" y="1001" font-size="15" font-weight="600" fill="#7A5E13">Sluttspill for 8 og 16 (appen)</text>
+  <text x="762" y="1024" font-size="12.5" fill="#6B5526">NY: resultatet → «Se hele sluttspillet»</text>
+  <text x="762" y="1045" font-size="12.5" fill="#6B5526">Hjem: «Du møter Eva i finalen», til runde 2</text>
+  <text x="762" y="1066" font-size="12.5" fill="#6B5526">er spilt · går du ikke videre, står plassen</text>
+  <text x="762" y="1087" font-size="12.5" fill="#6B5526">din der: «Ferdig. Delt 5. plass»</text>
 
   <!-- footnote -->
   <rect x="740" y="674" width="340" height="266" rx="16" fill="#FFFFFF" stroke="#D8D2C4" stroke-width="1.3"/>

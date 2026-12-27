@@ -163,6 +163,14 @@
   <text x="782" y="1185" font-size="12.5" fill="#6B5526">fra «Avsluttet» · arrangøren eller den som</text>
   <text x="782" y="1205" font-size="12.5" fill="#6B5526">tok med gjesten sender, i appen (flyt 1)</text>
 
+  <!-- after round 1 of a knockout: decide what is open, set up round 2, in the app (NY #3199) -->
+  <rect x="120" y="1121" width="560" height="106" rx="14" fill="#FBF6EA" stroke="#C9A961" stroke-width="1.8" stroke-dasharray="6 4"/>
+  <rect x="610" y="1131" width="56" height="20" rx="10" fill="#C9A961"/><text x="638" y="1145" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">#3199</text>
+  <text x="156" y="1147" font-size="14.5" font-weight="600" fill="#7A5E13">NY: Sluttspill for 8 og 16 går videre (appen)</text>
+  <text x="156" y="1170" font-size="12.5" fill="#6B5526">fra «Avsluttet» når alle ballene i runde 1 er ferdige · Hjem: «Sett opp runde 2»</text>
+  <text x="156" y="1190" font-size="12.5" fill="#6B5526">dag, bane og tid, og en annen spiller for den som ikke kan</text>
+  <text x="156" y="1210" font-size="12.5" fill="#6B5526">mangler en match en vinner? «Avgjør matchen» først</text>
+
   <!-- player parallel -->
   <text x="120" y="1252" font-size="13.5" font-weight="700" fill="#1B4332">Hva spilleren opplever parallelt</text>
   <text x="120" y="1278" font-size="13" fill="#46524B">Planlagt → «Du er påmeldt», varsel om runden flyttes eller avlyses · Pågående → taster slag, auto-purr når ferdig · Avsluttet → varsel + endelig leaderboard + «Revansje?».</text>
