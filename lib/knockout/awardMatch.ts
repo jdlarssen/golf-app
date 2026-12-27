@@ -61,13 +61,14 @@ export async function awardMatch(args: {
   const seat = ball.players.find((p) => p.userId === winnerUserId)?.seat;
   if (!match.sides.includes(winnerUserId) || seat === undefined) return { ok: false, reason: 'not_in_match' };
 
-  const { error } = await getAdminClient().rpc('award_knockout_match', {
+  const { data: modeConfig, error } = await getAdminClient().rpc('award_knockout_match', {
     p_game_id: gameId,
     p_match: matchId,
     p_seat: seat,
   });
-  if (error) {
-    const since = SINCE_WE_READ[refusalWord(error) ?? ''];
+  // The answer is the new setup. Without it nothing says the choice is stored.
+  if (error || !modeConfig) {
+    const since = error ? SINCE_WE_READ[refusalWord(error) ?? ''] : undefined;
     if (!since) console.error('[awardMatch] failed', { gameId, matchId, error });
     return { ok: false, reason: since ?? 'write_failed' };
   }

@@ -12,10 +12,8 @@ const notify = vi.fn();
 vi.mock('@/lib/games/notifyRosterInvites', () => ({ notifyRosterInvites: (...a: unknown[]) => notify(...a) }));
 const expire = vi.fn();
 vi.mock('@/lib/games/expireGameCache', () => ({ expireGameCache: (id: string) => expire(id) }));
-vi.mock('@/lib/games/joinTeeGenders', () => ({
-  joinTeeGenders: async (_game: string, ids: string[]) =>
-    Object.fromEntries(ids.map((id) => [id, id === 'p2' ? 'ladies' : 'mens'])),
-}));
+const teeGenders = vi.fn();
+vi.mock('@/lib/games/joinTeeGenders', () => ({ joinTeeGenders: (...a: unknown[]) => teeGenders(...a) }));
 
 import { createKnockout } from './createKnockout';
 import type { KnockoutRequest } from './roundPlan';
@@ -46,11 +44,13 @@ let errors: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   vi.clearAllMocks();
   db.reset();
-  db.rpcs.foreign_guest_ids = () => ({ data: [] });
   db.rows('tee_boxes').push({ id: 'tee', course_id: 'course', archived_at: null });
   db.rows('users').push(...PLAYERS.map((id) => ({ id, is_guest: id === 'p8', deleted_at: null })));
   eligible.mockResolvedValue(new Set(PLAYERS.filter((id) => id !== 'p8')));
   notify.mockResolvedValue({ ok: true, invited: 3 });
+  teeGenders.mockImplementation(async (_game: string, ids: string[]) =>
+    Object.fromEntries(ids.map((id) => [id, id === 'p2' ? 'ladies' : 'mens'])),
+  );
   errors = vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
@@ -113,6 +113,18 @@ describe('a step fails', () => {
       expect(left()).toEqual({ games: 2, players: 8, knockouts: 1 });
     },
   );
+
+  it('something throws between the drafts and their players: nothing is left', async () => {
+    teeGenders.mockRejectedValueOnce(new Error('down'));
+    expect(await create()).toEqual({ ok: false, reason: 'write_failed' });
+    expect(left()).toEqual(NOTHING);
+  });
+
+  it('the database answers with fewer balls than were sent: nobody is told it went well', async () => {
+    db.rpcs.link_knockout_round = () => ({ data: 0 });
+    expect(await create()).toEqual({ ok: false, reason: 'write_failed' });
+    expect(left()).toEqual(NOTHING);
+  });
 
   it.each(['insert games', 'insert game_players'] as const)('%s was stored, but the answer was lost: it is taken away', async (step) => {
     db.failNext(step, { how: 'lost' });

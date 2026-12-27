@@ -91,6 +91,12 @@ describe('the organiser decides a match', () => {
     expect(await awardFinal('b1')).toEqual({ ok: true, resultUpdated: false });
   });
 
+  it('the database answers with nothing: that is not a choice that is stored', async () => {
+    seedKnockout(db, { balls: round1([{ status: 'active', holes: 3 }]) });
+    db.rpcs.award_knockout_match = () => ({ data: null });
+    expect(await award()).toEqual({ ok: false, reason: 'write_failed' });
+  });
+
   it('the write fails: the same choice can be sent again', async () => {
     seedKnockout(db, { balls: round1([{ status: 'active', holes: 3 }]) });
     db.failNext('rpc award_knockout_match');
