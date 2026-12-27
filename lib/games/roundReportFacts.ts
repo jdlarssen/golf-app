@@ -23,12 +23,11 @@
 
 import type { GameMode, ModeResult } from '@/lib/scoring/modes/types';
 import { MODE_LABELS } from '@/lib/scoring/modes/types';
-import { miniCupFinal } from '@/lib/scoring/modes/miniCup';
 import { runningMatchStatus } from '@/lib/scoring/modes/matchplayRunningStatus';
 import { formatPublicName } from '@/lib/names/formatPublicName';
 import { formatRevealName } from '@/lib/names/formatRevealName';
 import type { FlightLeagueFacts } from '@/lib/league/flightLeagueFacts';
-import { buildShareCardData, winningMargin, type ShareCardBand, type ShareCardRow, type ShareCardScore } from './buildShareCardData';
+import { buildShareCardData, miniCupFinalWithWinner, winningMargin, type ShareCardBand, type ShareCardRow, type ShareCardScore } from './buildShareCardData';
 import { isUnplacedLeagueCard } from './finishedResultBadge';
 
 // ---------------------------------------------------------------------------
@@ -63,7 +62,7 @@ export type RoundReportMatchplayFacts =
       winnerName: string;
       /**
        * Golf-notation margin, e.g. '3&2', '2up', 'AS' — verbatim from ModeResult.
-       * `null` when a tie rule found the winner (`winningMargin`, #3199).
+       * `null` when a tie rule or the organiser found the winner (`winningMargin`, #3199).
        */
       margin: string | null;
       /** Only present when the match was decided before hole 18 (mat-em). */
@@ -198,7 +197,10 @@ export function buildRoundReportFacts(
   const isAllowed = (userId: string) => allowed === undefined || allowed.has(userId);
 
   // #3199: the card shows the final of a minicup, so the match facts are its too.
-  const final = opts.result.kind === 'mini_cup' ? miniCupFinal(opts.result) : null;
+  const final = opts.result.kind === 'mini_cup' ? miniCupFinalWithWinner(opts.result) : null;
+  const byOrganiser =
+    opts.result.kind === 'mini_cup' &&
+    opts.result.matches.some((m) => m.id === 'final' && m.decision?.by === 'organiser');
   const matchResult = final ?? result;
 
   const card = buildShareCardData({
@@ -262,7 +264,7 @@ export function buildRoundReportFacts(
         final ? final.holes.length : totalHoles,
       );
       // Level after the last hole, so the organiser's rule found the winner.
-      if (final?.result && final.result.marginUp === 0) facts.decidedByTiebreak = true;
+      if (final?.result && final.result.marginUp === 0 && !byOrganiser) facts.decidedByTiebreak = true;
     }
   } else if (card.band === 'skins' && result.kind === 'skins') {
     const skins = buildSkinsFacts(result, nameByUserId);

@@ -12,7 +12,7 @@
  */
 
 import type { TeamNames } from '@/lib/games/teamNames';
-import { miniCupFinal } from '@/lib/scoring/modes/miniCup';
+import { miniCupFinal, type MiniCupResult } from '@/lib/scoring/modes/miniCup';
 import type { MatchplayMatchResult, ModeResult, ShambleHoleRow, SoloStrokeplayHoleRow } from '@/lib/scoring/modes/types';
 import { vsParOverPlayed } from '@/lib/leaderboard/vsPar';
 
@@ -383,7 +383,7 @@ export function buildShareCardData(opts: {
     // Minicup (#3199) → the final, as the singles match it is
     // -----------------------------------------------------------------------
     case 'mini_cup': {
-      const final = miniCupFinal(result);
+      const final = miniCupFinalWithWinner(result);
       if (final) return buildShareCardData({ ...opts, result: final });
       return { band: 'matchplay', podium: [], winners: [], sharerStrip: null, match: null, sideTournaments };
     }
@@ -566,12 +566,32 @@ function vsParLabel(diff: number | null): string {
 
 /**
  * How much the winner won by, or `null` when the match ended all square and a
- * tie rule found the winner (the minicup's final, `miniCupFinal`, #3199).
+ * tie rule or the organiser found the winner (`miniCupFinalWithWinner`, #3199).
  */
 export function winningMargin(
   result: Pick<MatchplayMatchResult, 'winner' | 'marginUp' | 'formatted'>,
 ): string | null {
   return result.winner !== 'tied' && result.marginUp === 0 ? null : result.formatted;
+}
+
+/**
+ * The final as `miniCupFinal` has it, and with a winner also when the organiser
+ * decided it: no holes up, so `winningMargin` says none.
+ */
+export function miniCupFinalWithWinner(result: MiniCupResult): ReturnType<typeof miniCupFinal> {
+  const match = miniCupFinal(result);
+  const line = result.matches.find((m) => m.id === 'final');
+  if (!match || line?.decision?.by !== 'organiser') return match;
+  return {
+    ...match,
+    result: {
+      winner: match.sides[0].userId === line.winnerUserId ? 'side1' : 'side2',
+      marginUp: 0,
+      decidedAtHole: match.holes.length,
+      remainingAtDecision: 0,
+      formatted: '',
+    },
+  };
 }
 
 /**
