@@ -1412,7 +1412,12 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           onRetry={formats.reload}
           playerCount={intent === 'kompis' ? playerCount : null}
           onPlayerCount={setPlayerCount}
-          knockout={{ choices: knockoutChoices, players: knockoutPlayers, onPlayers: chooseKnockoutPlayers }}
+          knockout={{
+            choices: knockoutChoices,
+            players: knockoutPlayers,
+            onPlayers: chooseKnockoutPlayers,
+            onRetrySizes: formatIntent === 'kompis' && myKnockouts.data?.ok === false ? myKnockouts.reload : null,
+          }}
           teamSize={gameMode && isParStableford(gameMode, setup) ? 2 : gameMode ? effectiveTeamSizeFor(gameMode, setup) : 1}
           // Formatets eget oppsett står rett under det valgte formatet (#2454).
           setup={

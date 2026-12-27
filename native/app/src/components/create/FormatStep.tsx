@@ -76,6 +76,8 @@ type KnockoutChoice = {
   choices: readonly KnockoutPlayers[];
   players: KnockoutPlayers;
   onPlayers: (players: KnockoutPlayers) => void;
+  /** Hentingen av størrelsene feilet. Trykket henter dem på nytt. */
+  onRetrySizes?: (() => void) | null;
 };
 const FOUR_ONLY: KnockoutChoice = { choices: playerCountChoices([]), players: 4, onPlayers: () => {} };
 
@@ -417,6 +419,21 @@ export function FormatStep({
           {chosen && selected === 'mini_cup' && playerCount !== null && knockout.choices.length > 1 ? (
             <KnockoutPlayersChoice {...knockout} count={playerCount} />
           ) : null}
+          {chosen && selected === 'mini_cup' && playerCount !== null && knockout.onRetrySizes ? (
+            <View style={ui.banner}>
+              <Text style={ui.error} testID="create-knockout-sizes-failed">
+                {PLAYER_COUNT_CHOICE.sizesFailed}
+              </Text>
+              <Tap
+                onPress={knockout.onRetrySizes}
+                hitSlop={linkTarget().hitSlop}
+                testID="create-knockout-sizes-retry"
+                accessibilityRole="button"
+              >
+                <Text style={ui.linkText}>Prøv igjen</Text>
+              </Tap>
+            </View>
+          ) : null}
         </View>
       ) : null}
 
@@ -452,7 +469,7 @@ export function FormatStep({
 }
 
 /** «Antall spillere» (#3199). Telleren over kan stå på et annet tall, og da sier linja det. */
-function KnockoutPlayersChoice({ choices, players, onPlayers, count }: KnockoutChoice & { count: number }) {
+function KnockoutPlayersChoice({ choices, players, onPlayers, count }: Omit<KnockoutChoice, 'onRetrySizes'> & { count: number }) {
   const { colors } = useTheme();
   const wrong = wrongCountText(players, count);
   return (
