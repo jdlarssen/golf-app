@@ -2426,9 +2426,9 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
       ['a round that matches read', { tournament_id: 'cup-1' }, [{ id: 'back-9' }], '/admin/games/game-1?status=updated'],
       // #3198: the second build keeps the round's own stretch too.
       ['a round over hole 10 to 18 that matches read', { tournament_id: 'cup-1', hole_from: 10, hole_to: 18 }, [{ id: 'match' }], '/admin/games/game-1?status=updated'],
-      ['an ordinary game', { tournament_id: null }, [], '/admin/games/game-1/edit?error=team_balance'],
-      ['a round whose matches can not be read', { tournament_id: 'cup-1' }, null, '/admin/games/game-1/edit?error=db_game'],
-    ])('with a player short, %s: the name is judged without the players only when they are locked', async (_what, stored, matches, target) => {
+      ['an ordinary game', { tournament_id: null }, [], { error: 'team_balance' }],
+      ['a round whose matches can not be read', { tournament_id: 'cup-1' }, null, { error: 'db_game' }],
+    ])('with a player short, %s: the name is judged without the players only when they are locked', async (_what, stored, matches, outcome) => {
       const { parseOsloDateTimeLocal } = await import('@/lib/games/gamePayload');
       supabaseMock = buildSupabaseMock([
         { data: { is_admin: true }, error: null },
@@ -2447,8 +2447,8 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
       signIn('admin-1');
       const { updateScheduledAction } = await import('./actions');
       const form = fullBestBallFormData({ name: 'Nytt navn', player_7_id: '' });
-      await expect(updateScheduledAction('game-1', form)).rejects.toBeInstanceOf(RedirectError);
-      expect(lastRedirect()).toBe(target);
+      const answer = await settle(updateScheduledAction('game-1', form));
+      expect(answer ?? lastRedirect()).toEqual(outcome);
       if ('hole_from' in stored) {
         const update = supabaseMock.__fromCalls.find((c) => c.table === 'games' && c.method === 'update');
         expect(update?.args[0]).toMatchObject({ hole_from: 10, hole_to: 18, hole_segment: 'back9' });

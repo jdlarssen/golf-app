@@ -221,7 +221,7 @@ async function updateGameInternal(
   // #3174: the form has no player part for a round that matches read (`EditNav.playersLocked`).
   if (payload.errorCode && mode === 'update_scheduled') {
     const host = await hasMatchesOnIt(getAdminClient(), gameId).catch(readFailed);
-    if (host === undefined) redirect({ href: editHref({ error: 'db_game' }), locale });
+    if (host === undefined) return { error: 'db_game' };
     if (host) payload = buildGameInsertPayload(formData, payloadMode, { ...payloadOpts, rosterLocked: true });
   }
 
