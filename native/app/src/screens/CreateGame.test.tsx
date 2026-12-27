@@ -2729,7 +2729,7 @@ describe('CreateGame: Minicup (#3199)', () => {
     expect(state('mini-cup-tie-fewest_strokes')).toMatchObject({ selected: true });
   });
 
-  it('med åpen påmelding og bare deg på lista velger du regelen og kommer til «Klar?», uten tak på plassene', async () => {
+  it('med åpen påmelding og bare deg på lista velger du regelen og kommer til «Klar?», der plassene er fire eller uten grense', async () => {
     await toPlayers();
     await pickRegistration('open');
     expect(state('create-next')).toMatchObject({ disabled: false });
@@ -2740,7 +2740,17 @@ describe('CreateGame: Minicup (#3199)', () => {
     expect(screen.getByTestId('ready-row-semifinals')).toHaveTextContent(
       rowPart('Semifinaler', '1 mot 2 og 3 mot 4 · Sist vunnet hull'),
     );
-    expect(screen.queryByTestId('create-cap-more')).toBeNull();
+    // Færre plasser enn fire ville gjort at runden aldri kunne starte (`organizerCapBounds`).
+    expect(screen.getByTestId('seats-value')).toHaveTextContent('–');
+    await fireEvent.press(screen.getByTestId('seats-more'));
+    expect(screen.getByTestId('seats-value')).toHaveTextContent('4');
+    expect(state('seats-more')).toMatchObject({ disabled: true });
+    await fireEvent.press(screen.getByTestId('seats-less'));
+    expect(screen.getByTestId('seats-and-deadline')).toHaveTextContent(textPart('Ingen grense'));
+    expect(screen.getByTestId('waitlist-toggle')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('seats-more'));
+    await fireEvent.press(screen.getByTestId('create-publish'));
+    expect(buildDraftPayload(draftSent()).payload).toMatchObject({ registration_cap: 4, waitlist_enabled: true });
   });
 
   it('fem på lista stopper, også når den er valgfri', async () => {
