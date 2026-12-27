@@ -7,23 +7,34 @@ import type { EditGamePlayerRow, EditGameRow } from '@/lib/games/editGameInitial
 
 // Next keeps the last pages alive while they are hidden, with what the form held.
 // Both edit pages mount their form in `StoredRound`, so a round that was changed
-// meanwhile starts the form over, and a new sign-up does not.
+// meanwhile starts the form over, and so does a new player when nothing was typed.
 
 type Values = { name: string; players: { user_id: string }[] };
 const { state, Form, Wizard } = vi.hoisted(() => {
   // As the real forms: the first values stay until the form is mounted again.
   const make = () =>
-    function Stub({ initialValues }: { initialValues: Values }) {
+    function Stub({ initialValues, view }: { initialValues: Values; view?: string }) {
       const [first] = useState(initialValues);
       const [typed, setTyped] = useState('');
+      const [added, setAdded] = useState<string[]>([]);
+      const ids = [...first.players.map((p) => p.user_id), ...added];
+      const shown = <output>{typed || `${first.name}: ${ids.join(' ')}`}</output>;
+      if (view === 'overview') return shown;
       return (
-        <>
-          <button onClick={() => setTyped('Mine premier')}>Mine premier</button>
-          <output>{typed || `${first.name}: ${first.players.map((p) => p.user_id).join(' ')}`}</output>
-        </>
+        <form>
+          <button type="button" onClick={() => setTyped('Mine premier')}>Mine premier</button>
+          <button type="button" onClick={() => setAdded(['nina'])}>Legg til Nina</button>
+          <input type="hidden" name="prizes" value={typed} />
+          {ids.map((id, i) => <input key={id} type="hidden" name={`player_${i}_id`} value={id} />)}
+          {shown}
+        </form>
       );
     };
-  return { state: { client: null as unknown, resume: null as unknown }, Form: make(), Wizard: make() };
+  return {
+    state: { client: null as unknown, resume: null as unknown, view: 'full' },
+    Form: make(),
+    Wizard: make(),
+  };
 });
 
 vi.mock('next-intl/server', () => ({ getLocale: async () => 'no', getTranslations: async () => (key: string) => key }));
@@ -43,7 +54,7 @@ vi.mock('@/app/[locale]/admin/games/[id]/edit/actions', () => ({
   updateScheduledAction: vi.fn(),
 }));
 vi.mock('@/app/[locale]/admin/games/[id]/edit/editNav', () => ({
-  editViewOf: async () => 'overview',
+  editViewOf: async () => state.view,
   buildEditNav: async () => ({}),
 }));
 vi.mock('@/lib/wizard/getWizardMountData', () => ({
@@ -98,7 +109,10 @@ describe.each([
   ['admin', AdminEditPage],
   ['the organiser', CreatorEditPage],
 ])('back to the edit page Next kept hidden: %s', (_who, Page) => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.view = 'full';
+  });
 
   async function mounted(game: Partial<EditGameRow>, players: EditGamePlayerRow[], wizard: boolean) {
     state.client = readsByTable((table) =>
@@ -132,6 +146,26 @@ describe.each([
     const before = await mounted(game, OLA_KARI, wizard);
     const after = await mounted(game, [seat('nina'), ...OLA_KARI], wizard);
     expect(leaveAndReturn(before, after, 'Mine premier')).toBe('Mine premier');
+  });
+
+  it.each(FORMS)('%s shows a player who signed up when nothing was typed', async (_what, game, wizard) => {
+    const before = await mounted(game, OLA_KARI, wizard);
+    const after = await mounted(game, [...OLA_KARI, seat('nina')], wizard);
+    expect(leaveAndReturn(before, after)).toBe('Kveldsrunden: kari ola nina');
+  });
+
+  // The stored order (Nina first) shows that the form has read its players again.
+  it.each(FORMS)('%s starts over after a save that added a player, so the player can be removed', async (_what, game, wizard) => {
+    const before = await mounted(game, OLA_KARI, wizard);
+    const after = await mounted(game, [seat('nina'), ...OLA_KARI], wizard);
+    expect(leaveAndReturn(before, after, 'Legg til Nina')).toBe('Kveldsrunden: nina kari ola');
+  });
+
+  it('the overview counts a player who came to', async () => {
+    state.view = 'overview';
+    const before = await mounted({}, OLA_KARI, false);
+    const after = await mounted({}, [...OLA_KARI, seat('nina')], false);
+    expect(leaveAndReturn(before, after)).toBe('Kveldsrunden: kari ola nina');
   });
 
   it.each([
