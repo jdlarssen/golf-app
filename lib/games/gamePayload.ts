@@ -248,7 +248,7 @@ export type GameValidationErrorCode =
   | 'bad_registration_type'
   | 'team_registration_unsupported_mode'
   // #2482: «Plasser og frist».
-  // - bad_registration_cap: the organiser's cap outside 2..min(200, format cap).
+  // - bad_registration_cap: the organiser's cap outside `organizerCapBounds`.
   // - bad_signup_deadline: a deadline that is not a datetime.
   // - signup_deadline_after_tee_off: the deadline lies after the tee-off (U13).
   // - registration_cap_below_held: «Rediger» set a cap below the seats already
