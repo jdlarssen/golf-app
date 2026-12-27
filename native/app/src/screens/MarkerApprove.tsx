@@ -89,6 +89,8 @@ function MarkerCard({ route, navigation }: ScreenProps<'MarkerApprove'>) {
     if (result.ok && result.card.state === 'pending') {
       setSent(null);
       if (reviewing.current !== null && reviewing.current !== reviewKey(result.card)) setError(MARKER_TEXT.changed);
+      // Kortet kunne leses. Da er linja om at det ikke gikk, over. Andre beskjeder står.
+      else setError((was) => (was === OFFLINE_NOTE || was === MARKER_TEXT.loadFailed ? null : was));
     }
     // Venter ikke kortet lenger, sier tilstanden det, og linja om å godkjenne igjen er over.
     else if (result.ok) setError(null);
