@@ -205,6 +205,15 @@ export function telefon(serial = 'emulator-5554', navn = '', { stopWhenGone = fa
     },
     /** The phone's own back button. */
     tilbake: async () => { shell('input keyevent 4'); await wait(900); },
+    /** The phone's Home button, then the app again. The app lives on behind, unlike in `apne`. */
+    bortOgTilbake: async () => {
+      const pid = shell(`pidof ${APP}`).trim();
+      shell('input keyevent 3');
+      const away = await til(() => nodes().some((n) => n.app?.startsWith('com.android.launcher')), Boolean, 15);
+      if (!away) throw new Error('The app did not go to the background');
+      shell(`am start -W -n ${APP}/.MainActivity`, 120000);
+      if (shell(`pidof ${APP}`).trim() !== pid) throw new Error('The app was started again, it did not come back');
+    },
     bilde: (file) => writeFileSync(`${out}/${navn}${file}.png`, adb(['exec-out', 'screencap', '-p'])),
 
     /** Empties the app and starts it on an ordinary phone: light, plain text, whole screen, with network. */

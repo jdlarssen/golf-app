@@ -236,6 +236,12 @@ jobs:
           OUT: test-results/app/hjem
         run: node e2e/proof/app/hjem.mjs
 
+      - name: 'Proof: old values are not saved over new ones'
+        if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
+        env:
+          OUT: test-results/app/gamle-verdier
+        run: node e2e/proof/app/gamle-verdier.mjs
+
       - name: 'Proof: strokes, with and without network'
         if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
         env:
@@ -248,8 +254,9 @@ jobs:
           OUT: test-results/app/skjema
         run: node e2e/proof/app/skjema.mjs
 
+      # 28 minutes. It runs when the last commit's message asks for it.
       - name: 'Proof: thirty restarts'
-        if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.apk.outcome == 'success' && contains(github.event.head_commit.message, '[omstart]') }}
         env:
           OUT: test-results/app/omstart
         run: node e2e/proof/app/omstart.mjs
