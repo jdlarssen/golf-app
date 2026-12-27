@@ -66,6 +66,7 @@ vi.mock('@/lib/league/getLigaSnapshot', () => ({
 }));
 
 import { generateAndPersistRoundReport } from './generateRoundReport';
+import { buildKnockoutBallConfig } from './miniCup';
 
 const GAME_ID = '11111111-1111-1111-1111-111111111111';
 
@@ -401,6 +402,31 @@ describe('generateAndPersistRoundReport', () => {
     expect(result).toEqual({
       status: 'generated',
       report: 'Alice vant Lørdagscup med solid margin foran Bob.',
+    });
+  });
+
+  describe('a minicup where the organiser decides a match while the text is written (#3199)', () => {
+    const setup = (seat?: number) => ({
+      ...buildKnockoutBallConfig({ bracket: { size: 8, round: 2, ball: 1 }, tie: 'last_hole_won' }),
+      ...(seat ? { awarded: [{ match: 'final' as const, seat }] } : {}),
+    });
+    beforeEach(() => {
+      getGameWithPlayersMock.mockResolvedValue({
+        ...GAME_ROW,
+        game: { ...GAME_ROW.game, game_mode: 'mini_cup', mode_config: setup() },
+      });
+    });
+
+    it('the text is taken away again: it tells the result from before', async () => {
+      fixtures['games:update'] = { data: [{ id: GAME_ID, mode_config: setup(2) }], error: null };
+      expect(await generateAndPersistRoundReport(GAME_ID)).toEqual({ status: 'skipped', report: null });
+      expect(updateSpy.mock.calls.map(([, payload]) => payload)).toEqual([{ round_report: expect.any(String) }, { round_report: null }]);
+    });
+
+    it('nothing was decided: the text stands', async () => {
+      fixtures['games:update'] = { data: [{ id: GAME_ID, mode_config: setup() }], error: null };
+      expect(await generateAndPersistRoundReport(GAME_ID)).toMatchObject({ status: 'generated' });
+      expect(updateSpy).toHaveBeenCalledTimes(1);
     });
   });
 

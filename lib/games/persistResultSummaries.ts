@@ -40,11 +40,7 @@ export async function persistResultSummaries(
 ): Promise<number> {
   try {
     const admin = getAdminClient();
-    const result = isGroupScorecard(game) ? null : await buildModeResultForGame(admin, game);
-    const summaries =
-      result === null
-        ? new Map<string, ResultSummary>()
-        : computeResultSummaries(result);
+    const summaries = await resultSummariesOf(admin, game);
 
     // Runs before the writes, so it could never null a row written below.
     await clearStaleSummaries(admin, game.id, Array.from(summaries.keys()));
@@ -78,6 +74,15 @@ export async function persistResultSummaries(
     console.error('[persistResultSummaries] failed', { gameId: game.id, err });
     return 0;
   }
+}
+
+/** What each ranked player should have stored. A player who is not in it has `null`. */
+export async function resultSummariesOf(
+  admin: ReturnType<typeof getAdminClient>,
+  game: GameForScoring & { is_round_card: boolean },
+): Promise<Map<string, ResultSummary>> {
+  const result = isGroupScorecard(game) ? null : await buildModeResultForGame(admin, game);
+  return result === null ? new Map<string, ResultSummary>() : computeResultSummaries(result);
 }
 
 /**

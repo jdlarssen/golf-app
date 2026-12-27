@@ -37,6 +37,11 @@ vi.mock('@/lib/games/persistResultSummaries', () => ({
     persistResultSummariesMock(...args),
 }));
 
+const storeMiniCupResultMock = vi.fn<(...a: unknown[]) => Promise<boolean>>();
+vi.mock('@/lib/games/storeMiniCupResult', () => ({
+  storeMiniCupResult: (...args: unknown[]) => storeMiniCupResultMock(...args),
+}));
+
 const persistScoreDifferentialsMock =
   vi.fn<(...a: unknown[]) => Promise<unknown>>();
 vi.mock('@/lib/games/persistScoreDifferentials', () => ({
@@ -180,6 +185,7 @@ function firstCallOrder(mock: { mock: { invocationCallOrder: number[] } }): numb
 function expectNothingRan() {
   expect(finishDerivedGamesMock).not.toHaveBeenCalled();
   expect(persistResultSummariesMock).not.toHaveBeenCalled();
+  expect(storeMiniCupResultMock).not.toHaveBeenCalled();
   expect(persistScoreDifferentialsMock).not.toHaveBeenCalled();
   expect(notifyAchievementUnlocksMock).not.toHaveBeenCalled();
   expect(notifyFriendsOfAchievementsMock).not.toHaveBeenCalled();
@@ -197,6 +203,7 @@ beforeEach(() => {
   adminClientMock = buildSupabaseMock([CLAIM_WON]);
   finishDerivedGamesMock.mockReset().mockResolvedValue({ count: 0 });
   persistResultSummariesMock.mockReset().mockResolvedValue(0);
+  storeMiniCupResultMock.mockReset().mockResolvedValue(true);
   persistScoreDifferentialsMock.mockReset().mockResolvedValue(0);
   notifyAchievementUnlocksMock.mockReset().mockResolvedValue(0);
   notifyFriendsOfAchievementsMock.mockReset().mockResolvedValue(0);
@@ -218,6 +225,15 @@ beforeEach(() => {
   ]);
   sendGameFinishedNotificationMock.mockReset().mockResolvedValue({ ok: true });
   spawnWeeklyRepeatMock.mockReset().mockResolvedValue({ spawned: false, reason: 'off' });
+});
+
+describe('a minicup (#3199)', () => {
+  it('the result is stored from the setup as it is now, not the one read before the round ended', async () => {
+    const game = { ...GAME, game_mode: 'mini_cup' } as RunFinishPipelineInput['game'];
+    await runFinishPipeline(buildSupabaseMock([]) as never, input({ game }));
+    expect(storeMiniCupResultMock).toHaveBeenCalledWith(GAME_ID);
+    expect(persistResultSummariesMock).not.toHaveBeenCalled();
+  });
 });
 
 // ─── The marker claim ───────────────────────────────────────────────────────
