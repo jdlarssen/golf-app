@@ -27,6 +27,7 @@ import {
 } from '../lib/cupManageCopy';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import { ROUND_START_TEXT, showAllLine } from '../lib/leagueCopy';
+import { changedByOther, draftOf, sentWithoutAnswer, type Draft } from '../lib/ownDraft';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import { useOnReturn } from '../lib/useOnReturn';
 import { useReadAloud } from '../lib/useReadAloud';
@@ -43,21 +44,6 @@ const NONE = 'none';
 
 const winnerOf = (award: WinnerAward) => (award.noWinner ? NONE : (award.winnerUserId ?? ''));
 const countText = (count: number | null) => (count === null ? '' : String(count));
-
-/**
- * Det arrangøren har valgt eller skrevet, men ikke lagret. `known` er det serveren kan ha uten at
- * en annen har endret noe: verdien da valget ble gjort, og det du selv har sendt uten å få svar.
- */
-type Draft = { value: string; known: string[] };
-const draftOf = (was: Draft | null | undefined, value: string, stored: string): Draft => ({
-  value,
-  known: was?.known ?? [stored],
-});
-const sentWithoutAnswer = (was: Draft | null | undefined): Draft | null =>
-  was ? { ...was, known: [...was.known, was.value] } : null;
-/** Har en annen registrert noe annet enn det som står her? */
-const changedByOther = (now: string, shown: string, draft: Draft | null | undefined) =>
-  now !== shown && !(draft?.known ?? []).includes(now);
 
 export function CupSideAwards({ route }: ScreenProps<'CupSideAwards'>) {
   const { colors, ui } = useTheme();
@@ -199,7 +185,7 @@ function WinnerCard({
 }) {
   const { colors, ui } = useTheme();
   // Bare det arrangøren har valgt selv. Ellers følger kortet serveren.
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraft] = useState<Draft<string> | null>(null);
   const choice = draft?.value ?? winnerOf(award);
   const [search, setSearch] = useState('');
   const [showAll, setShowAll] = useState(false);
@@ -352,7 +338,7 @@ function GirCard({
 }) {
   const { colors, ui } = useTheme();
   // Bare tallene arrangøren har skrevet selv. Ellers følger feltene serveren.
-  const [draft, setDraft] = useState<{ team1: Draft | null; team2: Draft | null }>(NO_COUNTS);
+  const [draft, setDraft] = useState<{ team1: Draft<string> | null; team2: Draft<string> | null }>(NO_COUNTS);
   const team1 = draft.team1?.value ?? countText(award.team1Count);
   const team2 = draft.team2?.value ?? countText(award.team2Count);
   const [busy, setBusy] = useState(false);
@@ -393,7 +379,7 @@ function GirCard({
         setSaved({ team1: countText(Number(team1)), team2: countText(Number(team2)) });
       } else {
         // «06» er lagret som 6.
-        const sent = (one: Draft | null) => sentWithoutAnswer(one && { ...one, value: countText(Number(one.value)) });
+        const sent = (one: Draft<string> | null) => sentWithoutAnswer(one && { ...one, value: countText(Number(one.value)) });
         setDraft((was) => ({ team1: sent(was.team1), team2: sent(was.team2) }));
         setError(sideAwardFailureText(result.reason, award.maxPerTeam));
       }

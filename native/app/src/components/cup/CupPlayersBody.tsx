@@ -15,6 +15,7 @@ import { PICKER_VISIBLE_ROWS, pickerRows } from '../../../../../lib/league/picke
 import { addCupGuest, addCupParticipant, fetchCupParticipants, setCupParticipantRole } from '../../data/cupSetup';
 import { useLatestLoad } from '../../lib/useLatestLoad';
 import { useOnResume } from '../../lib/useOnResume';
+import { useReadAloud } from '../../lib/useReadAloud';
 import {
   GUEST_TEXT,
   guestAddedLine,
@@ -25,14 +26,22 @@ import {
   SETUP_APP_TEXT,
   setupLoadFailureText,
 } from '../../lib/cupSetupCopy';
-import { playerLine } from '../../lib/cupLineupCopy';
+import { placeChangedText, playerLine, ROLE_TEXT } from '../../lib/cupLineupCopy';
 import { cupJoinUrl } from '../../lib/cupJoinUrl';
 import { ROUND_START_TEXT, showAllLine } from '../../lib/leagueCopy';
 import { FONTS, interLine, TAP, useTheme } from '../../theme';
 import { ChevronIcon } from '../icons/Icons';
 import { PickerMore, PickerNoMatch, PickerSearchField } from '../PickerSearch';
 import { CupGuestForm } from './CupGuestForm';
-import { CupPlayerSheet, type PlayerPlace } from './CupPlayerSheet';
+import {
+  CupPlayerSheet,
+  placeChangedByOther,
+  placeLostTeam,
+  placeSeen,
+  placeSentWithoutAnswer,
+  placeToSave,
+  type PlaceDraft,
+} from './CupPlayerSheet';
 import { OutlinedButton, SectionLabel, text } from './round/parts';
 
 /** Telefonens delingsark med lenka. Å lukke arket er ikke en feil. */
@@ -63,7 +72,9 @@ export function CupPlayersBody({
   const [error, setError] = useState<string | null>(null);
   // Arket for en spiller, og neiet det fikk. Neiet står i arket, der valget er.
   const [openId, setOpenId] = useState<string | null>(null);
+  const [place, setPlace] = useState<PlaceDraft>({});
   const [placeError, setPlaceError] = useState<string | null>(null);
+  useReadAloud(placeError);
   // Etter en ny gjest er skjemaet foldet bort (`11-gjester`), til «Legg til gjest».
   const [formOpen, setFormOpen] = useState(true);
   // Etter et eget trykk her gjelder det trykket, ikke kvitteringen du kom tilbake med.
@@ -77,7 +88,7 @@ export function CupPlayersBody({
   const load = useCallback(async (woke = false) => {
     const token = latest.begin();
     const result = await fetchCupParticipants(cupId);
-    if (!latest.isCurrent(token)) return;
+    if (!latest.isCurrent(token)) return result;
     if (result.ok) {
       shown.current = true;
       setView(result.view);
@@ -85,13 +96,14 @@ export function CupPlayersBody({
     } else {
       const gone = result.reason === 'not_found' || result.reason === 'not_manager';
       // Våknet telefonen uten nett, står lista og det arrangøren holder på å skrive.
-      if (woke && shown.current && !gone) return;
+      if (woke && shown.current && !gone) return result;
       if (gone) {
         shown.current = false;
         setView(null);
       }
       setFailure(result.reason);
     }
+    return result;
   }, [cupId, latest]);
 
   // En lagring som er i gang, henter lista selv etterpå.
@@ -161,15 +173,34 @@ export function CupPlayersBody({
     setBusy(null);
   };
 
-  const savePlace = async (userId: string, place: PlayerPlace) => {
+  /** Leser lista, legger valgene oppå raden slik den er nå, og lagrer. Gir setningen når det ikke gikk. */
+  const sendPlace = async (userId: string): Promise<string | null> => {
+    const now = await load();
+    if (!now.ok) return participantFailureText(now.reason, view.cap ?? 0);
+    const player = now.view.participants.find((one) => one.userId === userId);
+    if (now.view.status !== 'draft') return participantFailureText('not_draft', 0);
+    if (!player) return participantFailureText('not_participant', 0);
+    if (placeLostTeam(player, place)) {
+      setPlace({});
+      return ROLE_TEXT.teamGone;
+    }
+    if (placeChangedByOther(player, place)) {
+      setPlace((was) => placeSeen(player, was));
+      return placeChangedText(player, teamName(player.teamNumber), now.view.usesGroups === true);
+    }
+    const result = await setCupParticipantRole(cupId, userId, placeToSave(player, place, now.view.usesGroups === true));
+    if (result.ok) setOpenId(null);
+    else setPlace(placeSentWithoutAnswer);
+    await load();
+    return result.ok ? null : participantFailureText(result.reason, view.cap ?? 0);
+  };
+
+  const savePlace = async (userId: string) => {
     setBusy(userId);
     setError(null);
     setPlaceError(null);
     setOwnReceipt(null);
-    const result = await setCupParticipantRole(cupId, userId, place);
-    if (result.ok) setOpenId(null);
-    else setPlaceError(participantFailureText(result.reason, view.cap ?? 0));
-    await load();
+    setPlaceError(await sendPlace(userId));
     setBusy(null);
   };
 
@@ -228,6 +259,7 @@ export function CupPlayersBody({
               open && busy === null
                 ? () => {
                     setPlaceError(null);
+                    setPlace({});
                     setOpenId(player.userId);
                   }
                 : undefined
@@ -331,16 +363,16 @@ export function CupPlayersBody({
 
       {selected ? (
         <CupPlayerSheet
-          // Lagret noen andre et nytt lag imens, skal ikke arket stå med det gamle.
-          key={`${selected.userId}-${selected.teamNumber}-${selected.groupNumber}-${selected.isCaptain}`}
           player={selected}
+          draft={place}
           others={view.participants.filter((player) => player.userId !== selected.userId)}
           team1Name={view.team1Name}
           team2Name={view.team2Name}
           usesGroups={view.usesGroups === true}
           busy={busy !== null}
           error={placeError}
-          onSave={(place) => void savePlace(selected.userId, place)}
+          onChange={setPlace}
+          onSave={() => void savePlace(selected.userId)}
           onRemove={() => {
             setOpenId(null);
             // Kvitteringen gjelder det du gjorde sist, og det er snart fjerningen.
