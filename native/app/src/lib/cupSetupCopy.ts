@@ -232,6 +232,8 @@ export const SETUP_APP_TEXT = {
   next: 'Neste',
   save: 'Lagre',
   changed: 'Oppsettet er endret av en annen. Se gjennom det, og trykk «{button}» igjen.',
+  /** Tidshjulet stoppet etter trykket på «Neste». */
+  teeOffMoved: 'Du endret starttiden mens planen ble lagret. Trykk «Neste» igjen, så lagres den nye tiden.',
   saving: 'Lagrer …',
   done: 'Ferdig',
   retry: 'Prøv igjen',
