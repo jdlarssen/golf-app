@@ -169,8 +169,36 @@ describe('the organiser decides a match', () => {
     seedKnockout(db, { balls: round1([{ status: 'active', holes: 3 }]) });
     db.failNext('rpc award_knockout_match');
     expect(await award()).toEqual({ ok: false, reason: 'write_failed' });
-    expect(expire).not.toHaveBeenCalled();
+    // Nobody knew if the choice was stored, so the pages read the ball again.
+    expect(expire).toHaveBeenCalledWith('r1-1');
     expect(await award()).toMatchObject({ ok: true });
+  });
+
+  it('it was stored, but the answer was lost: the places follow, as for any choice', async () => {
+    seedKnockout(db, { balls: [...round1(LOCKED), FINAL] });
+    db.failNext('rpc award_knockout_match', { how: 'lost' });
+    expect(await awardFinal()).toEqual({ ok: true, resultUpdated: true });
+    expect(stored(2, 1)).toEqual({ b1: 1, a1: 2, a3: 3, b3: 4 });
+    expect(game(2, 1).round_report).toBeNull();
+    expect(expire).toHaveBeenCalledWith('r2-1');
+  });
+
+  it('it was stored, the answer was lost, and the places could not be stored: the answer says so', async () => {
+    seedKnockout(db, { balls: [...round1(LOCKED), FINAL] });
+    db.failNext('rpc award_knockout_match', { how: 'lost' });
+    db.failNext('update game_players', { times: 99 });
+    expect(await awardFinal()).toEqual({ ok: true, resultUpdated: false });
+  });
+
+  it('the answer was lost, and the ball cannot be read: nobody is told that the choice is stored', async () => {
+    seedKnockout(db, { balls: [...round1(LOCKED), FINAL] });
+    db.failNext('rpc award_knockout_match', { how: 'lost' });
+    db.beforeNext('rpc award_knockout_match', () => db.failNext('select games'));
+    expect(await awardFinal()).toEqual({ ok: false, reason: 'write_failed' });
+    expect(expire).toHaveBeenCalledWith('r2-1');
+    // The same choice once more finds it, and stores the places.
+    expect(await awardFinal()).toEqual({ ok: true, resultUpdated: true });
+    expect(stored(2, 1)).toMatchObject({ b1: 1, a1: 2 });
   });
 });
 
