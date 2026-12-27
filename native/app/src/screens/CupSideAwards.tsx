@@ -368,7 +368,7 @@ function GirCard({
         const other2 = changedByOther(countText(now.award.team2Count), countText(Number(team2)), draft.team2);
         if (other1 || other2) {
           setDraft((was) => ({ team1: other1 ? null : was.team1, team2: other2 ? null : was.team2 }));
-          setError(FINISH_APP_TEXT.awardChanged);
+          setError(FINISH_APP_TEXT.girChanged);
           return;
         }
       }
