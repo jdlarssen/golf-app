@@ -17,8 +17,8 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { Tap } from '../Tap';
 import { useWindowInsets } from '../windowInsets';

@@ -430,6 +430,39 @@ describe('SideContestCard: et tall skrevet i avstanden', () => {
     expect(distances()).toEqual([2.9]);
   });
 
+  it.each([null, 2])('to raske + før kortet er tegnet på nytt: det andre regner fra det første (lagret: %s)', async (saved) => {
+    await typed('2,4', saved);
+    const plus = screen.getByTestId(`${ID}-distance-plus`);
+    await act(async () => {
+      fireEvent.press(plus);
+      fireEvent.press(plus);
+    });
+    expect(distances()).toEqual([2.9, 3.4]);
+    expect(field()).toBe('3,4');
+  });
+
+  it('Jonas og så Marte igjen før kortet er tegnet på nytt: det siste trykket gjelder', async () => {
+    await typed('', null);
+    const [jonas, marte] = ['jonas', 'marte'].map((who) => screen.getByTestId(`${ID}-line-${who}`));
+    await act(async () => {
+      fireEvent.press(jonas);
+      fireEvent.press(marte);
+    });
+    expect(record.mock.calls.map(([w]) => w.winnerUserId)).toEqual(['jonas', 'marte']);
+    expect(checked('marte')).toBe(true);
+  });
+
+  it('et nytt valg forkaster tallet også når redigeringen slutter før kortet er tegnet på nytt', async () => {
+    await typed('4,2', 2);
+    const jonas = screen.getByTestId(`${ID}-line-jonas`);
+    const leaving = input();
+    await act(async () => {
+      fireEvent.press(jonas);
+      fireEvent(leaving, 'endEditing');
+    });
+    expect(record.mock.calls.map(([w]) => [w.winnerUserId, w.distanceM])).toEqual([['jonas', null]]);
+  });
+
   it.each(['jonas', 'none'])('et nytt valg (%s) forkaster tallet: det lagres verken på den nye eller den gamle', async (who) => {
     await typed('4,2', 2);
     await press(`line-${who}`);
