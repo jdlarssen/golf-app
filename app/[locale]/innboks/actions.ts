@@ -1,5 +1,6 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import {
   markNotificationIdsRead,
@@ -11,7 +12,6 @@ import {
   type DecideCourseProposalResult as DecideCourseResult,
   type DecideRegistrationResult as DecideResult,
 } from '@/lib/notifications/decideFromInbox';
-import { revalidatePath } from '@/lib/i18n/revalidateLocalePath';
 import { getServerClient } from '@/lib/supabase/server';
 import { isUuid } from '@/lib/url/isUuid';
 
@@ -156,10 +156,9 @@ export async function decideCourseProposalFromInbox(
     proposalId,
     decision,
   });
-  // Empties what the browser's «back» reads, so the form gets the course as it is now.
-  if (result.ok && result.outcome === 'approved') {
-    revalidatePath(`/admin/courses/${result.courseId}/edit`);
-  }
+  // Empties what the browser's «back» reads, so the course's form and its proposals are as they
+  // are now. Also when it was decided already: then another admin has changed the course.
+  revalidatePath('/[locale]/admin/courses/[id]/edit', 'page');
   return result;
 }
 

@@ -461,7 +461,7 @@ describe('InboxClient', () => {
   // #3104 B6: the same mechanics as a signup, with «Godkjenn» / «Avvis».
   describe('Godkjenn / Avvis on a course proposal', () => {
     it('«Godkjenn» decides the proposal and says the change is in', async () => {
-      decideProposalMock.mockResolvedValue({ ok: true, outcome: 'approved', courseId: 'c1', courseName: 'Losby', courseSlug: 'losby' });
+      decideProposalMock.mockResolvedValue({ ok: true, outcome: 'approved', courseName: 'Losby', courseSlug: 'losby' });
       renderInbox([makeProposal('p')]);
       expect(screen.getByTestId('inbox-section-action')).toHaveTextContent('Kari foreslår en endring på Losby');
       expect(screen.getByTestId('inbox-section-action')).toHaveTextContent('Hull 3: indeks 7 → 11');
@@ -476,7 +476,7 @@ describe('InboxClient', () => {
     });
 
     it('«Avvis» says the change is rejected', async () => {
-      decideProposalMock.mockResolvedValue({ ok: true, outcome: 'rejected', courseId: 'c1', courseName: 'Losby', courseSlug: 'losby' });
+      decideProposalMock.mockResolvedValue({ ok: true, outcome: 'rejected', courseName: 'Losby', courseSlug: 'losby' });
       renderInbox([makeProposal('p')]);
       await act(async () => {
         fireEvent.click(screen.getByRole('button', { name: 'Avvis' }));
