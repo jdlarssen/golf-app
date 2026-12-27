@@ -69,6 +69,10 @@ men eieren hentet det fram 2026-11-12 (#2839, se §4-noten «Hentet fram 2026-11
 **Unntak 2026-12-24 — #3044 (spørreskjema til ligaens deltakere):** en eksplisitt eier-bestilling. Ett fast
 skjema per liga, sendt av global admin. Ingen skjemabygger, og ingen skjema for cup eller enkeltrunder.
 
+**Unntak 2026-12-27 — #3199 (Sluttspill for åtte og seksten spillere):** en eksplisitt eier-bestilling.
+Sluttspillet går over to runder på 18 hull, og de to størrelsene bygges og slås på samlet. Ute av
+bestillingen: andre antall, 18 hull i hver match, åtte eller seksten på én runde, og oppsett på nettsiden.
+
 ## 3. Tillatte baner nå (per juli 2026)
 
 | Bane | Hva | Issues |

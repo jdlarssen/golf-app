@@ -235,6 +235,35 @@ Do **not** assume one shape across the three. `games.status` is a typed enum; th
   0264, and app builds that do not send it, get the default. Computed column
   `tee_off_local(games)` → `'YYYY-MM-DDTHH24:MI'` in the round's zone, null without a tee-off.
 
+## `knockouts` and `knockout_balls` — a knockout over two rounds
+
+- **0289 (#3199).** Eight or sixteen players in balls of four. Each ball is an ordinary `mini_cup`
+  game; the two tables only say which game is which ball. A knockout for four has no row here.
+- `knockouts`: `size IN (8, 16)`, `tie IN ('last_hole_won', 'fewest_strokes')`, `draw IN ('random',
+  'handicap', 'manual')`, `round2_for IN ('all', 'top_four')`, everything `NOT NULL`. TS mirror:
+  `lib/knockout/setup.ts`. No status and no winner: both follow from the balls. The name follows
+  the word filter and the cap of 120 (`guard_name_blocked_words`).
+- `knockout_balls`: primary key `(knockout_id, round_no, ball_no)`, `game_id UNIQUE`. `places` is the
+  four players in the order they finished, NULL until the next round is set up. It counts only while a
+  ball in round 2 exists: after every one of them is deleted, the old order stays in the column. A
+  deleted game takes its link along, so a missing ball in round 1 means that a game was deleted.
+- **Read:** `can_view_knockout(uuid)` for both tables: the one who made it, a player in a linked ball
+  that is not a draft, and global admin. It opens no strokes: `scores`, `games` and `game_players`
+  keep their own policies. **Written** only by the two functions below (service role only).
+- `link_knockout_round(knockout, round, games, knockout_row, previous)` links drafts as the balls of
+  a round and schedules them. Round 2 needs `ended_at` and `mode_config` for every ball in round 1
+  exactly as they were read when the order was worked out. Send `ended_at` as the string that came
+  back: a JavaScript `Date` drops the microseconds, and the call is refused.
+- `award_knockout_match(game, match, seat)` writes one entry in `mode_config.awarded` and is refused
+  once the next round exists.
+- A linked ball keeps its setup (`guard_knockout_ball_setup` on `games`): `hcp_allowance_pct` stands
+  for every writer (`knockout_allowance_locked`), `mode_config` and `game_mode` for everybody signed
+  in (`knockout_setup_locked`). Sending the same value again goes through.
+- A player is in one ball per round (`guard_knockout_ball_roster` on `game_players`, every writer,
+  `knockout_player_twice`). To move a player between two balls, take them out of the first one first.
+- Each refusal is `P0001` with its own word (`knockout_*`), listed above the functions in 0289.
+  Fasit: `supabase/tests/knockouts_test.sql`.
+
 ## `tournaments` — allowance defaults
 
 - **`fourball_allowance_pct`**: `NOT NULL smallint`, default **90** since migration 0258 (#2997
