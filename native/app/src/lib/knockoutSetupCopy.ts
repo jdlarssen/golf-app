@@ -17,6 +17,8 @@ export const PLAYER_COUNT_CHOICE = {
     8: 'To baller i runde 1. Runde 2 settes opp når runde 1 er ferdig.',
     16: 'Fire baller i runde 1. Runde 2 settes opp når runde 1 er ferdig.',
   } satisfies Record<KnockoutPlayers, string>,
+  /** Hentingen av størrelsene feilet. Fire går uansett. */
+  sizesFailed: 'Fikk ikke hentet hvor mange dere kan være. Sjekk nettet og prøv igjen.',
   /** Under «Sluttspill», i stedet for linja om semifinalene. */
   line: 'To runder på 18 hull',
   pitch: 'I runde 1 spiller dere matcher fire og fire. De beste går videre og spiller om seieren i runde 2.',
