@@ -1,5 +1,5 @@
 import { Activity, type ReactElement } from 'react';
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { findMount, readsByTable } from '@/tests/pageMount';
 
@@ -17,6 +17,8 @@ vi.mock('@/lib/users/deleteAccount', () => ({ getDeleteBlockReason: async () => 
 vi.mock('./actions', () => ({ updateUser: vi.fn() }));
 
 import AdminPlayerPage from './page';
+import { PlayerForm } from './PlayerForm';
+import { updateUser } from './actions';
 
 const NINA = {
   id: 'nina',
@@ -34,7 +36,7 @@ const NINA = {
 async function form(row: Partial<typeof NINA>) {
   state.client = readsByTable(() => ({ ...NINA, ...row }));
   const page = await AdminPlayerPage({ params: Promise.resolve({ id: 'nina' }), searchParams: Promise.resolve({}) });
-  return (await findMount(page, 'form')) as ReactElement;
+  return (await findMount(page, PlayerForm)) as ReactElement;
 }
 
 const hcp = () => screen.getByLabelText('formHcp') as HTMLInputElement;
@@ -55,4 +57,22 @@ it('back to a player whose handicap was changed: the field has the new one', asy
 it('the player has only been here since: what was typed stands', async () => {
   leaveAndReturn(await form({}), await form({ last_seen_at: '2026-12-26T10:00:00Z' }), '15');
   expect(hcp().value).toBe('15');
+});
+
+it('a refused save says why, and everything that was typed and chosen stands', async () => {
+  const sent: string[][] = [];
+  vi.mocked(updateUser).mockImplementation(async (_prev, data) => {
+    sent.push([...data].map(([name, value]) => `${name}=${value}`));
+    return { error: 'email_in_use' };
+  });
+  render(await form({}));
+  fireEvent.change(screen.getByLabelText('formNickname'), { target: { value: 'Nina B' } });
+  fireEvent.click(screen.getByLabelText('levelSenior'));
+  const save = () => act(async () => void fireEvent.click(screen.getByRole('button')));
+  await save();
+  expect(screen.getByTestId('admin-player-form-error')).toHaveTextContent('allerede registrert');
+  expect(screen.getByLabelText('formNickname')).toHaveValue('Nina B');
+  await save();
+  expect(sent[0]).toEqual(expect.arrayContaining(['nickname=Nina B', 'level=senior']));
+  expect(sent[1]).toEqual(sent[0]);
 });
