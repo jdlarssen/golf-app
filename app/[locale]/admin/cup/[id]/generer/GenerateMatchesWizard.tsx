@@ -877,8 +877,9 @@ function Step2BundlePreview({
 /**
  * Next keeps the page alive while it is hidden, with the teams and the matches it
  * had. A new player, team or format in the cup starts the steps over. The teams the
- * organiser chose stand, except for a player with a new team saved under «Spillere».
- * So does the error, since the server can send the new list together with its refusal.
+ * organiser chose stand, except for a player with a new team saved under «Spillere»,
+ * and so do the numbers of matches, until the format is another. The error stands too:
+ * the server can send the new list together with its refusal.
  */
 export function GenerateMatchesWizard(props: WizardProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -907,6 +908,15 @@ export function GenerateMatchesWizard(props: WizardProps) {
     });
   }
 
+  // #1883: organisatorens nedjusteringer av matchantall per økt, nøklet på
+  // øktas posisjon i den effektive sesjonslista. Engangs-input som lag-
+  // delingen — lagres ikke; regenerering senere starter fra derivert antall.
+  const sessionsKey = JSON.stringify([presetId, customSessions]);
+  const [counts, setCounts] = useState<{ sessionsKey: string; overrides: Record<number, number> }>(
+    { sessionsKey, overrides: {} },
+  );
+  if (counts.sessionsKey !== sessionsKey) setCounts({ sessionsKey, overrides: {} });
+
   return (
     <WizardSteps
       key={stepsKey}
@@ -914,6 +924,10 @@ export function GenerateMatchesWizard(props: WizardProps) {
       assignments={roster.assignments}
       onAssign={(id, val) =>
         setRoster((prev) => ({ ...prev, assignments: { ...prev.assignments, [id]: val } }))
+      }
+      sessionCountOverrides={counts.overrides}
+      onAdjustSession={(row, delta) =>
+        setCounts((prev) => ({ ...prev, overrides: adjustedSessionOverrides(prev.overrides, row, delta) }))
       }
       errorMsg={errorMsg}
       onError={setErrorMsg}
@@ -940,11 +954,15 @@ function WizardSteps({
   strategy,
   assignments,
   onAssign,
+  sessionCountOverrides,
+  onAdjustSession,
   errorMsg,
   onError,
 }: WizardProps & {
   assignments: Record<string, TeamAssignment>;
   onAssign: (id: string, val: TeamAssignment) => void;
+  sessionCountOverrides: Record<number, number>;
+  onAdjustSession: (row: SessionCountRow, delta: 1 | -1) => void;
   errorMsg: string | null;
   onError: (msg: string | null) => void;
 }) {
@@ -956,12 +974,6 @@ function WizardSteps({
 
   // Step 2: generated matches
   const [matches, setMatches] = useState<PlanMatch[]>([]);
-  // #1883: organisatorens nedjusteringer av matchantall per økt, nøklet på
-  // øktas posisjon i den effektive sesjonslista. Engangs-input som lag-
-  // delingen — lagres ikke; regenerering senere starter fra derivert antall.
-  const [sessionCountOverrides, setSessionCountOverrides] = useState<
-    Record<number, number>
-  >({});
   // #1441 (D10, owner-QA F3d): greensomens manuelle lag-slag holdes som RÅ
   // tekst-input per match-id OG per lag, adskilt fra `matches`. Et felt som
   // aldri er rørt av organisatoren mangler helt fra kartet/objektet
@@ -1027,10 +1039,6 @@ function WizardSteps({
   function handleBack() {
     if (step === 1) return;
     setStep((s) => Math.max(s - 1, 1) as Step);
-  }
-
-  function adjustSessionCount(row: SessionCountRow, delta: 1 | -1) {
-    setSessionCountOverrides((prev) => adjustedSessionOverrides(prev, row, delta));
   }
 
   function handleMatchChange(
@@ -1119,7 +1127,7 @@ function WizardSteps({
             {!isSplitDay && getSessionCountRows().length > 0 && (
               <Step1SessionCounts
                 rows={getSessionCountRows()}
-                onAdjust={adjustSessionCount}
+                onAdjust={onAdjustSession}
                 t={t}
               />
             )}

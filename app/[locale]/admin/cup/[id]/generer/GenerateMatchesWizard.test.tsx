@@ -293,6 +293,44 @@ describe('GenerateMatchesWizard: back after the cup was changed', () => {
     });
   });
 
+  // Three on each team: singles are three matches, turned down to one.
+  const SIX: WizardPlayer[] = [
+    ...SAVED,
+    { id: 'p5', displayName: 'Selma Moe', hcpIndex: 15, teamNumber: 1 },
+    { id: 'p6', displayName: 'Aksel Lie', hcpIndex: 20, teamNumber: 2 },
+  ];
+  const singles = (index: number) => screen.getByTestId(`cup-session-count-${index}`);
+  const lowerSingles = (index: number) => {
+    fireEvent.click(screen.getByTestId(`cup-session-minus-${index}`));
+    fireEvent.click(screen.getByTestId(`cup-session-minus-${index}`));
+    expect(singles(index)).toHaveTextContent('1 av 3');
+  };
+
+  it.each<[string, Shown, string]>([
+    ['a new player', { players: [...SIX, { id: 'p7', displayName: 'Tuva Vik', hcpIndex: 9 }] }, '1 av 3'],
+    ['a player who left', { players: SIX.filter((p) => p.id !== 'p5') }, '1 av 2'],
+    ['a team saved under «Spillere»', { players: SIX.map((p) => (p.id === 'p5' ? { ...p, teamNumber: 2 } : p)) }, '1 av 2'],
+    ['another way to pair the players', { strategy: 'random' }, '1 av 3'],
+  ])('%s: the number of matches the organiser turned down stands', (_change, after, count) => {
+    const { rerender } = render(<GenerateMatchesWizard {...BASE} players={SIX} />);
+    lowerSingles(2);
+    rerender(<GenerateMatchesWizard {...BASE} players={SIX} {...after} />);
+    expect(singles(2)).toHaveTextContent(count);
+  });
+
+  // The numbers follow the place of the session in the list, so they mean nothing in another list.
+  it('a new format: the chosen teams stand, and the numbers start over', () => {
+    const { rerender } = render(<GenerateMatchesWizard {...BASE} presetId="fourball-singler" players={SIX} />);
+    fireEvent.click(screen.getByTestId('cup-wizard-assign-p1-team2'));
+    fireEvent.click(screen.getByTestId('cup-wizard-assign-p3-team1'));
+    lowerSingles(1);
+    rerender(
+      <GenerateMatchesWizard {...BASE} presetId="tilpasset" customSessions={['singles_matchplay', 'singles_matchplay']} players={SIX} />,
+    );
+    expect(['p1', 'p2', 'p3'].map(teamOf)).toEqual(['team2', 'team1', 'team1']);
+    expect(singles(1)).toHaveTextContent('3 av 3');
+  });
+
   it('the same cup in another order keeps the matches', () => {
     leaveAndReturn({}, { players: [...SAVED].reverse() });
     expect(screen.getByTestId('cup-wizard-step2')).toBeInTheDocument();
