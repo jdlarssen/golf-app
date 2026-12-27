@@ -16,6 +16,9 @@
  *
  * Generic over the row (#3097): the web passes `FormatForIntent`, the native
  * app its own catalogue entry. Only `slug` is read.
+ *
+ * #3199: the app passes its own `fits`, since it can also make a knockout for
+ * eight and sixteen. The web leaves it out.
  */
 
 import type { GameMode } from '@/lib/scoring/modes/types';
@@ -43,6 +46,7 @@ export function splitFormatsForCount<F extends FormatRow>(
   count: number | undefined,
   selected: string | undefined,
   preferred?: string,
+  fits: (mode: GameMode, count: number) => boolean = fitsPlayerCount,
 ): FormatSplit<F> {
   if (count === undefined) {
     return {
@@ -53,7 +57,7 @@ export function splitFormatsForCount<F extends FormatRow>(
     };
   }
 
-  const catalogueOrder = formats.filter((f) => fitsPlayerCount(f.slug as GameMode, count));
+  const catalogueOrder = formats.filter((f) => fits(f.slug as GameMode, count));
   const preferredFormat = catalogueOrder.find((f) => f.slug === preferred);
   const fitting = preferredFormat
     ? [preferredFormat, ...catalogueOrder.filter((f) => f !== preferredFormat)]
