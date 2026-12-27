@@ -76,6 +76,8 @@ jest.mock('../data/league', () => ({
 jest.mock('../data/cup', () => ({
   fetchMyCups: jest.fn(async () => mockState.cups),
 }));
+// #3199: sluttspillene fra `GET /api/sluttspill`; uten noen står ingen rad.
+jest.mock('../data/knockout', () => ({ fetchMyKnockouts: jest.fn(async () => mockState.knockouts) }));
 // #2753 D4: klubbturneringene kommer fra terminlista.
 jest.mock('../data/terminliste', () => ({
   fetchTerminliste: jest.fn(async () => mockState.termin),
@@ -104,6 +106,7 @@ const mockState: {
   profile: OwnProfile;
   leagues: Awaited<ReturnType<typeof import('../data/league').fetchMyLeagues>>;
   cups: Awaited<ReturnType<typeof import('../data/cup').fetchMyCups>>;
+  knockouts: Awaited<ReturnType<typeof import('../data/knockout').fetchMyKnockouts>>;
   termin: Awaited<ReturnType<typeof import('../data/terminliste').fetchTerminliste>>;
 } = {
   unread: 0,
@@ -113,6 +116,7 @@ const mockState: {
   bundles: {},
   leagues: { ok: true, joinable: [], leagues: [] },
   cups: { ok: true, cups: [] },
+  knockouts: { ok: true, knockouts: [], sizes: [] },
   termin: { ok: true, view: { entries: [], pendingRequests: [] } },
   profile: {
     name: 'Sigrid Berg',
@@ -212,6 +216,7 @@ beforeEach(() => {
   mockState.bundles = { new: HERO_BUNDLE };
   mockState.leagues = { ok: true, joinable: [], leagues: [] };
   mockState.cups = { ok: true, cups: [] };
+  mockState.knockouts = { ok: true, knockouts: [], sizes: [] };
   mockState.termin = { ok: true, view: { entries: [], pendingRequests: [] } };
   mockState.unread = 0;
 });
@@ -292,6 +297,36 @@ it('stiller opp dato, pille, helt, flere runder, billett, mine spill og forrige 
     fireForeground();
   });
   expect(refreshHomeCards).toHaveBeenCalledTimes(fetches + 1);
+});
+
+it('sluttspillet står under runden som pågår, og under «Opprett spill» når ingen gjør det (#3199)', async () => {
+  mockState.knockouts = {
+    ok: true,
+    sizes: [],
+    knockouts: [{
+      id: 'k1', name: 'Helgecupen', size: 8, state: 'round1_done', isOrganiser: true, gameIds: [], step: null,
+      opponentName: null, ball: null, round2: null, hasOpenMatch: false,
+    }],
+  };
+  const { navigate, view } = renderHome();
+  await view;
+  const row = await screen.findByTestId('home-knockout-k1');
+  expect(row.props.accessibilityLabel).toBe('Runde 1 er ferdig. Sett opp runde 2. Helgecupen, 8 spillere');
+  const between = (first: string, last: string) => {
+    const order = testIdsInOrder();
+    expect(order.indexOf(first)).toBeLessThan(order.indexOf('home-knockouts'));
+    expect(order.indexOf('home-knockouts')).toBeLessThan(order.indexOf(last));
+  };
+  between('home-hero', 'home-active');
+  await fireEvent.press(row);
+  expect(navigate).toHaveBeenCalledWith('Knockout', { knockoutId: 'k1' });
+  await screen.unmount();
+
+  mockState.list = { ...LIST, cards: CARDS.filter((card) => card.status !== 'active') };
+  await renderHome().view;
+  await screen.findByTestId('home-knockouts');
+  between('home-create-game', 'home-next-start');
+  expect(screen.getAllByText('Sluttspill')).toHaveLength(1);
 });
 
 it('tegner heltekortet fra enheten når nettet er borte', async () => {

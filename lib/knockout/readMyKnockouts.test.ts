@@ -26,9 +26,12 @@ describe('the knockouts a player is in now', () => {
     seedKnockout(db, { balls: round1() });
     expect(await readMyKnockouts('b1')).toEqual([
       {
-        id: 'k1', name: 'Vårcupen', state: 'round1_done', isOrganiser: false, gameIds: ['r1-1', 'r1-2'],
+        id: 'k1', name: 'Vårcupen', size: 8, state: 'round1_done', isOrganiser: false, gameIds: ['r1-1', 'r1-2'],
         step: { kind: 'match', round: 2, ball: 1, gameId: null, matchId: 'final', name: { name: 'final' }, opponent: { userId: 'a1' } },
         opponentName: 'Navn a1',
+        ball: expect.objectContaining({ round: 1, ball: 2, status: 'finished' }),
+        round2: null,
+        hasOpenMatch: false,
       },
     ]);
   });
@@ -67,7 +70,29 @@ describe('the knockouts a player is in now', () => {
     seedKnockout(db, { balls: [...round1(), { ...round2[0], holes: { b1: 5 } }, round2[1]] });
     storePlaces();
     db.rows('game_players').find((p) => p.game_id === 'r2-1' && p.user_id === 'b1')!.result_summary = null;
-    expect(await readMyKnockouts('a1')).toMatchObject([{ id: 'k1', state: 'round2', step: { kind: 'waiting' } }]);
+    expect(await readMyKnockouts('a1')).toMatchObject([{ id: 'k1', state: 'round2', step: { kind: 'waiting' }, hasOpenMatch: true }]);
+  });
+
+  it('a ball is deleted: it stands while the others play, and is gone when they are finished', async () => {
+    seedKnockout(db, { balls: [{ ...round1()[0], status: 'active' }] });
+    expect(await readMyKnockouts('a1')).toMatchObject([{ state: 'stopped', step: { kind: 'stopped' }, hasOpenMatch: false }]);
+    db.reset();
+    seedKnockout(db, { balls: [round1()[0]] });
+    expect(await readMyKnockouts('a1')).toEqual([]);
+  });
+
+  it('a finished ball without a player in a match: nobody can decide it, so it is gone when all are finished', async () => {
+    const [ballA, ballB] = round1();
+    const seed = (status: 'active' | 'finished') => {
+      seedKnockout(db, { balls: [ballA, { ...ballB, status }] });
+      const players = db.rows('game_players');
+      players.splice(players.findIndex((p) => p.user_id === 'a4'), 1);
+    };
+    seed('active');
+    expect(await readMyKnockouts('a1')).toHaveLength(1);
+    db.reset();
+    seed('finished');
+    expect(await readMyKnockouts('a1')).toEqual([]);
   });
 
   it('every match has a winner, but the places were not stored: it is over all the same', async () => {

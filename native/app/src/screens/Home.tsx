@@ -91,6 +91,10 @@ import {
   type HomeList,
 } from '../data/homeList';
 import { fetchMyCups } from '../data/cup';
+import { fetchMyKnockouts } from '../data/knockout';
+import type { MyKnockout } from '../../../../lib/knockout/wire';
+import { KnockoutHomeRow } from '../components/home/KnockoutHomeRow';
+import { KNOCKOUT_TEXT } from '../lib/knockoutCopy';
 import { fetchTerminliste } from '../data/terminliste';
 import { TerminDayCard, TerminDayHeading, TerminLeagueRow, TerminRow } from '../components/terminliste/TerminRow';
 import { TERMIN_TEXT, dayHeading, dayLabelText } from '../lib/terminlisteCopy';
@@ -142,6 +146,7 @@ export function Home({ navigation, route }: ScreenProps<'Home'>) {
   // «Ligaene dine» (#2638): tom = ingen seksjon, også når kallet feilet.
   const [leagues, setLeagues] = useState<AppLeagueSummary[]>([]);
   const [cups, setCups] = useState<AppCupSummary[]>([]);
+  const [knockouts, setKnockouts] = useState<MyKnockout[]>([]);
   // #2753 D4: klubbturneringene du kan melde deg på, fra terminlista.
   const [clubRounds, setClubRounds] = useState<AppTerminEntry[]>([]);
   // #2839: klubbligaene du kan melde deg på, i samme seksjon som klubbrundene.
@@ -204,6 +209,8 @@ export function Home({ navigation, route }: ScreenProps<'Home'>) {
       (result) => setCups(result.ok ? result.cups : []),
       () => setCups([]),
     );
+    // #3199: sluttspillene. En feil gir en tom liste, og da står ingen rad.
+    void fetchMyKnockouts().then((result) => setKnockouts(result.knockouts));
     // Klubbturneringene: best-effort, og en feil skjuler seksjonen. Hentes på
     // nytt ved hvert fokus, så en runde du meldte deg av, står her igjen.
     void fetchTerminliste().then(
@@ -542,7 +549,7 @@ export function Home({ navigation, route }: ScreenProps<'Home'>) {
 
         {leaguesFirst ? leaguesSection : null}
 
-        {empty && leagues.length === 0 && markerRows.length === 0 ? (
+        {empty && leagues.length === 0 && markerRows.length === 0 && knockouts.length === 0 ? (
           // Samme hero-flagg som webbens tomme hjem (#1879). Stanga i `text`:
           // webben skriver `text-primary dark:text-text`, og i lys drakt er de
           // to samme farge.
@@ -578,6 +585,19 @@ export function Home({ navigation, route }: ScreenProps<'Home'>) {
             onSubmit={(gameId) => navigation.navigate('Scorecard', { gameId: gameId ?? hero.gameId })}
             onApprove={() => navigation.navigate('Approve', { gameId: hero.gameId })}
           />
+        ) : null}
+
+        {knockouts.length > 0 ? (
+          <View testID="home-knockouts">
+            <SectionHead title={KNOCKOUT_TEXT.kicker} />
+            {knockouts.map((knockout) => (
+              <KnockoutHomeRow
+                key={knockout.id}
+                knockout={knockout}
+                onPress={() => navigation.navigate('Knockout', { knockoutId: knockout.id })}
+              />
+            ))}
+          </View>
         ) : null}
 
         <Section
