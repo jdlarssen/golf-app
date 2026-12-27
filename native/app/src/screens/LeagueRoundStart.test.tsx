@@ -7,7 +7,7 @@
 // erstatter skjermen etter start.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Keyboard } from 'react-native';
+import { Keyboard, ScrollView } from 'react-native';
 import type { LeagueResult, LeagueStartResult } from '../data/league';
 import { fetchLeague, startLeagueRound } from '../data/league';
 import type { ScreenProps } from '../navigation';
@@ -418,4 +418,54 @@ it('et trykk på en medspiller velger spilleren og lukker tastaturet', async () 
   } finally {
     dismiss.mockRestore();
   }
+});
+
+// iOS plasserer lista mens menylinja nederst er borte. Når linja kommer tilbake, er lista lavere,
+// og uten dette lå den valgte raden bak den.
+describe('lista står der den var når et valg lukker tastaturet', () => {
+  let up: boolean;
+  let scrollTo: jest.SpyInstance;
+  const spies: jest.SpyInstance[] = [];
+  beforeEach(() => {
+    up = true;
+    scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+    spies.push(
+      scrollTo,
+      jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined),
+      jest.spyOn(Keyboard, 'isVisible').mockImplementation(() => up),
+    );
+  });
+  afterEach(() => spies.splice(0).forEach((spy) => spy.mockRestore()));
+
+  const list = () => screen.getByTestId('round-start-scroll');
+  const scrolled = (y: number) => fireEvent(list(), 'scroll', { nativeEvent: { contentOffset: { x: 0, y } } });
+  const lower = () => fireEvent(list(), 'layout', { nativeEvent: { layout: { x: 0, y: 99, width: 390, height: 483 } } });
+  const choose = async () => {
+    const row = screen.getAllByTestId(/^round-start-player-/).find((node) => !isDisabled(String(node.props.testID)))!;
+    await fireEvent.press(row);
+  };
+
+  it('tilbake til samme sted, én gang', async () => {
+    await renderStart();
+    await scrolled(143);
+    await choose();
+    await scrolled(83); // iOS flytter lista selv
+    await lower();
+    expect(scrollTo.mock.calls).toEqual([[{ y: 143, animated: false }]]);
+    await lower();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('uten tastatur, eller når spilleren har rullet selv, røres ikke lista', async () => {
+    await renderStart();
+    await scrolled(143);
+    up = false;
+    await choose();
+    await lower();
+    up = true;
+    await choose();
+    await fireEvent(list(), 'scrollBeginDrag', {});
+    await lower();
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
 });
