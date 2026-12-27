@@ -5,7 +5,7 @@
 //
 // **Wire-kontrakten** er `lib/knockout/wire.ts` og `roundPlan.ts`, delt med rutene.
 // Utfallene er typede koder, aldri bruker-tekst (`lib/knockoutCopy.ts` har ordene).
-import type { RoundPlan } from '../../../../lib/knockout/roundPlan';
+import type { KnockoutRequest, RoundPlan } from '../../../../lib/knockout/roundPlan';
 import type { KnockoutSize } from '../../../../lib/knockout/setup';
 import type { KnockoutView } from '../../../../lib/knockout/view';
 import type { AwardMatchRequest, KnockoutResponse, MyKnockout } from '../../../../lib/knockout/wire';
@@ -73,22 +73,37 @@ export async function fetchBallCourse(gameId: string): Promise<{ courseId: strin
   return data && { courseId: data.course_id, teeBoxId: data.tee_box_id };
 }
 
-export type SetUpRound2Answer =
-  /** Arrangøren avgjør matchene i ballene som bare har gjester. */
-  | { ok: true; guestOnlyBalls: number[] }
-  /** `userIds` og `balls`: hvem og hvilke baller avslaget gjelder. */
-  | { ok: false; reason: KnockoutFailure; userIds: string[]; balls: number[] };
+/** Hvem og hvilke baller et avslag gjelder. */
+type RoundRefused = { ok: false; reason: KnockoutFailure; userIds: string[]; balls: number[] };
 
-/** Det samme kallet en gang til etter et tapt svar gir samme runde, ikke en ny. */
-export async function setUpRound2(id: string, plan: RoundPlan): Promise<SetUpRound2Answer> {
-  const call = await callWebRoute(pathTo(id, '/next-round'), 'POST', plan, { timeoutMs: ROUND_TIMEOUT_MS });
+const refused = (call: WebApiCall): RoundRefused => {
   if (!call.ok) return { ...call, userIds: [], balls: [] };
-  const { guestOnlyBalls, userIds, balls } = call.body;
-  if (call.status === 200 && Array.isArray(guestOnlyBalls)) return { ok: true, guestOnlyBalls: guestOnlyBalls as number[] };
+  const { userIds, balls } = call.body;
   return {
     ok: false,
     reason: wordOf(call, 'save_failed'),
     userIds: Array.isArray(userIds) ? (userIds as string[]) : [],
     balls: Array.isArray(balls) ? (balls as number[]) : [],
   };
+};
+
+export type CreateKnockoutAnswer = { ok: true; id: string } | RoundRefused;
+
+/** Id-en lages på telefonen, så det samme kallet en gang til etter et tapt svar gir samme sluttspill. */
+export async function createKnockout(request: Omit<KnockoutRequest, 'size'>): Promise<CreateKnockoutAnswer> {
+  const call = await callWebRoute(PATH, 'POST', request, { timeoutMs: ROUND_TIMEOUT_MS });
+  return call.ok && call.status === 200 && typeof call.body.id === 'string' ? { ok: true, id: call.body.id } : refused(call);
+}
+
+export type SetUpRound2Answer =
+  /** Arrangøren avgjør matchene i ballene som bare har gjester. */
+  | { ok: true; guestOnlyBalls: number[] }
+  | RoundRefused;
+
+/** Det samme kallet en gang til etter et tapt svar gir samme runde, ikke en ny. */
+export async function setUpRound2(id: string, plan: RoundPlan): Promise<SetUpRound2Answer> {
+  const call = await callWebRoute(pathTo(id, '/next-round'), 'POST', plan, { timeoutMs: ROUND_TIMEOUT_MS });
+  return call.ok && call.status === 200 && Array.isArray(call.body.guestOnlyBalls)
+    ? { ok: true, guestOnlyBalls: call.body.guestOnlyBalls as number[] }
+    : refused(call);
 }

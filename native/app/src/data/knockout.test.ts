@@ -57,6 +57,31 @@ describe('rutene under /api/sluttspill', () => {
     });
   });
 
+  describe('et nytt sluttspill', () => {
+    const request = {
+      id: 'k1', name: 'Vårcupen', tie: 'last_hole_won', draw: 'random', round2For: 'all', allowancePct: 100, eveningReminder: true,
+      balls: [], courseId: 'c', teeBoxId: 't', firstTeeOffAt: 'x', intervalMinutes: 10, timezone: 'Europe/Oslo',
+    } as const;
+    const create = () => client().createKnockout({ ...request, balls: [] });
+
+    it('sender alt i ett kall og får id-en tilbake', async () => {
+      respondWith(200, { id: 'k1' });
+      expect(await create()).toEqual({ ok: true, id: 'k1' });
+      expect(mockFetch.mock.calls[0][0]).toBe(`${BASE_URL}/api/sluttspill`);
+      expect(requestInit().method).toBe('POST');
+      expect(JSON.parse(requestInit().body as string)).toEqual(request);
+    });
+
+    it('avslaget sier hvem det gjelder, og uten nett sier det det', async () => {
+      respondWith(403, { error: 'player_not_allowed', userIds: ['geir'] });
+      expect(await create()).toEqual({ ok: false, reason: 'player_not_allowed', userIds: ['geir'], balls: [] });
+      respondWithHtml(502);
+      expect(await create()).toMatchObject({ ok: false, reason: 'save_failed' });
+      mockNetwork.online = false;
+      expect(await create()).toEqual({ ok: false, reason: 'offline', userIds: [], balls: [] });
+    });
+  });
+
   describe('runde 2', () => {
     const plan = { balls: [['a', 'b', 'c', 'd']], courseId: 'c', teeBoxId: 't', firstTeeOffAt: 'x', intervalMinutes: 10, timezone: 'Europe/Oslo' } as const;
 
