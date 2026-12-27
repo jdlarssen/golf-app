@@ -74,7 +74,8 @@ describe('the list for eight', () => {
   it('round 1 before the start: nothing is folded, and round 2 says which place each comes from', async () => {
     const list = await listOf(round1(8, [{ status: 'scheduled' }, { status: 'scheduled' }]));
     expect(list.top).toEqual({ title: 'Du møter Dina i kvartfinalen', sub: 'Dag 01 · ball A · kl. 08:10' });
-    expect(list.rounds.map((r) => r.isFolded)).toEqual([false, false]);
+    // Round 1 stands first until round 2 is set up.
+    expect(list.rounds.map((r) => [r.round, r.isFolded])).toEqual([[1, false], [2, false]]);
     expect(said(list, 1)[0]).toEqual([
       'Ball A',
       'Kvartfinale: Anna mot Dina',

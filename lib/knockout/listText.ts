@@ -1,5 +1,5 @@
-// The page for a whole knockout as a list (#3199): the reader's own match, round
-// 2 ball by ball, and round 1. One home for web and app, so the two show the same
+// The page for a whole knockout as a list (#3199): the reader's own match, and the
+// two rounds ball by ball. Round 1 stands first until round 2 is set up. One home for web and app, so the two show the same
 // matches in the same order with the same names.
 //
 // The sentences are `miniCup` in `messages/*.json`: the web passes next-intl's
@@ -96,8 +96,12 @@ export function knockoutList(view: KnockoutView, opts: KnockoutListOptions): Kno
     note: view.state === 'stopped' ? t('list.stopped') : null,
     organiserGone: view.organiserGone ? t('list.organiserGone') : null,
     canSetUpRound2: opts.canManage && view.state === 'round1_done',
-    // A stopped knockout has no round 2 to wait for.
-    rounds: view.state === 'stopped' ? [round(1, false)] : [round(2, false), round(1, hasRound2)],
+    rounds: hasRound2
+      ? [round(2, false), round(1, true)]
+      : // A stopped knockout has no round 2 to wait for.
+        view.state === 'stopped'
+        ? [round(1, false)]
+        : [round(1, false), round(2, false)],
   };
 }
 
