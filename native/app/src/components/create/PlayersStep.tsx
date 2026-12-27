@@ -47,6 +47,7 @@ import {
   type TeamLayout,
 } from '../../lib/rosterLimits';
 import type { TeeBoxRatings } from '../../../../../lib/games/teeRating';
+import type { KnockoutSize } from '../../../../../lib/knockout/setup';
 import { inviteEmailRoom } from '../../../../../lib/wizard/playerTarget';
 import { orderPickerPlayers } from '../../../../../lib/wizard/pickerOrder';
 import { nameInitials } from '../../../../../lib/names/initials';
@@ -133,6 +134,7 @@ export function PlayersStep({
   listHeading = null,
   organiserOnRoster = true,
   rosterOptional = club,
+  knockoutSize = null,
 }: {
   /** `null` mens hentingen pågår. */
   candidates: RosterCandidate[] | null;
@@ -182,6 +184,8 @@ export function PlayersStep({
   organiserOnRoster?: boolean;
   /** Lista kan stå tom ved publisering (`rosterOptionalAtPublish`): ingen merknad om antallet. */
   rosterOptional?: boolean;
+  /** #3199: hele sluttspillet har så mange. Alle plassene trekkes, så ingen inviteres på e-post. */
+  knockoutSize?: KnockoutSize | null;
 }) {
   const { colors, ui } = useTheme();
   const [search, setSearch] = useState('');
@@ -193,9 +197,10 @@ export function PlayersStep({
   const chosen = new Map(players.map((p) => [p.userId, p]));
   const teeNote = teeChoiceNote(teeAvailability, tees.length);
   // #2753: med lag følger taket lagstørrelsen (39 med tremannslag).
-  const cap = maxPlayersForMode(mode, teamLayout?.size);
+  const cap = knockoutSize ?? maxPlayersForMode(mode, teamLayout?.size);
   const atCap = players.length >= cap;
-  const fits = rosterFitsMode(mode, players.length);
+  // Brettet under sier hvor mange som mangler i et sluttspill.
+  const fits = knockoutSize !== null || rosterFitsMode(mode, players.length);
   // Nettets regel: en valgt spiller går alltid foran en adresse.
   const emailRoom = inviteEmailRoom({ cap, selected: players.length });
 
@@ -352,20 +357,22 @@ export function PlayersStep({
           disabled={atCap && openForm !== 'guest'}
           onPress={() => setOpenForm((cur) => (cur === 'guest' ? null : 'guest'))}
         />
-        <AddButton
-          testID="create-email-card"
-          label={PLAYER_GRID.email}
-          icon={<KonvoluttIcon color={colors.primary} size={18} />}
-          open={openForm === 'email'}
-          disabled={atCap && openForm !== 'email'}
-          onPress={() => setOpenForm((cur) => (cur === 'email' ? null : 'email'))}
-        />
+        {knockoutSize === null ? (
+          <AddButton
+            testID="create-email-card"
+            label={PLAYER_GRID.email}
+            icon={<KonvoluttIcon color={colors.primary} size={18} />}
+            open={openForm === 'email'}
+            disabled={atCap && openForm !== 'email'}
+            onPress={() => setOpenForm((cur) => (cur === 'email' ? null : 'email'))}
+          />
+        ) : null}
       </View>
 
       <Text style={[styles.small, styles.gridHint, { color: colors.muted }]}>{PLAYER_GRID.hint}</Text>
 
       {/* #3097: nye folk legges til med «+ Gjest» og «E-post», ikke på nettsiden. */}
-      {!rosterOptional && candidates !== null && listed.length === 0 && guests.length === 0 && !club ? (
+      {!rosterOptional && knockoutSize === null && candidates !== null && listed.length === 0 && guests.length === 0 && !club ? (
         <Note testID="create-players-empty">
           Du har ingen medspillere å velge fra ennå. Du kan opprette runden med bare deg selv.
         </Note>
@@ -383,10 +390,10 @@ export function PlayersStep({
           }}
         />
       ) : null}
-      {openForm === 'email' ? (
+      {openForm === 'email' && knockoutSize === null ? (
         <InviteEmailForm emails={inviteEmails} room={emailRoom} onAdd={onAddEmail} />
       ) : null}
-      <InviteEmailList emails={inviteEmails} room={emailRoom} onRemove={onRemoveEmail} />
+      {knockoutSize === null ? <InviteEmailList emails={inviteEmails} room={emailRoom} onRemove={onRemoveEmail} /> : null}
 
       {atCap ? (
         <Note testID="create-roster-cap">

@@ -3,6 +3,8 @@
 import type { KnockoutPlayers } from '../../../../lib/knockout/playerCounts';
 import type { KnockoutDraw, KnockoutRound2For, KnockoutSize } from '../../../../lib/knockout/setup';
 import { ballLabel } from '../../../../lib/knockout/roundPlan';
+import type { FormatGuide } from './formatGuideCopy';
+import { formatStubClock, formatWeekdayDayMonth } from './homeDates';
 import type { DrawWay } from './knockoutSetup';
 
 const NB = '\u00a0';
@@ -17,13 +19,23 @@ export const PLAYER_COUNT_CHOICE = {
   } satisfies Record<KnockoutPlayers, string>,
   /** Under «Sluttspill», i stedet for linja om semifinalene. */
   line: 'To runder på 18 hull',
-  pitch: 'Dere spiller matcher fire og fire i runde 1. De beste spiller om seieren i runde 2, og de andre om plassene bak.',
+  pitch: 'I runde 1 spiller dere matcher fire og fire. De beste går videre og spiller om seieren i runde 2.',
   /** Egne punkter i regelteksten, bare for størrelsene som er slått på. */
   rules: {
     8: 'Er dere åtte, spiller dere to runder på 18 hull, med to baller i runde 1.',
     16: 'Er dere seksten, spiller dere to runder på 18 hull, med fire baller i runde 1.',
   } satisfies Record<KnockoutSize, string>,
 } as const;
+
+/** «Regler» på siden for en ball i et sluttspill for åtte eller seksten. */
+export const KNOCKOUT_BALL_GUIDE: FormatGuide = {
+  summary: PLAYER_COUNT_CHOICE.pitch,
+  points: [
+    'Dere spiller to runder på 18 hull. Runde 2 settes opp når runde 1 er ferdig.',
+    'Hver match spilles hull for hull. Færrest slag vinner hullet, og slagene du får på handicap er med.',
+    'Ender en match likt, vinner den som vant et hull sist. Arrangøren kan la færrest slag avgjøre i stedet.',
+  ],
+};
 
 /** `null` når antallet stemmer. Appen skifter aldri størrelse selv. */
 export function wrongCountText(players: KnockoutPlayers, count: number): string | null {
@@ -78,9 +90,19 @@ export const KNOCKOUT_READY_TEXT = {
   drawn: { random: 'Trukket tilfeldig', handicap: 'Etter handicap', manual: 'Byttet selv' } satisfies Record<KnockoutDraw, string>,
   round1: 'Runde 1',
   round2: 'Runde 2',
-  times: (day: string, first: string, last: string) => `${day}\nførste start ${first}\nsiste start ${last}`,
   note: 'To runder. Runde 2 settes opp når runde 1 er ferdig.',
 } as const;
+
+/** «lørdag 9. oktober», og når den første og den siste ballen går ut. */
+export function round1Text(day: Date, teeOffs: readonly string[]): string {
+  const weekday = formatWeekdayDayMonth(day);
+  const clock = (at: string | undefined) => (formatStubClock(at ?? null) ?? '').replace('kl. ', '');
+  return [
+    weekday.charAt(0).toLowerCase() + weekday.slice(1),
+    `første start ${clock(teeOffs[0])}`,
+    `siste start ${clock(teeOffs.at(-1))}`,
+  ].join('\n');
+}
 
 /** I runde 1 må hver ball ha én som kan føre slag. */
 export function guestBallText(balls: readonly number[]): string {

@@ -24,6 +24,7 @@ import { fetchCourses, fetchRosterCandidates, publishGame } from '../data/create
 import { addTeeToCourse } from '../data/courseChange';
 import { fetchClubOptions } from '../data/clubOptions';
 import { fetchFormatCatalog } from '../data/formatCatalog';
+import { createKnockout } from '../data/knockout';
 import { fetchOwnProfile } from '../data/profile';
 import { ALLOWANCE_TEXT } from '../lib/allowanceCopy';
 import { TEAM_HANDICAP_TEXT } from '../lib/formatSetupCopy';
@@ -111,6 +112,17 @@ jest.mock('../data/guests', () => ({
   })),
   addGuestRows: jest.fn(),
 }));
+
+// #3199: størrelsene serveren tillater, styrt per test. Uten dem er det bare fire.
+const mockSizes: { allowed: number[]; ok: boolean } = { allowed: [], ok: true };
+jest.mock('../data/knockout', () => ({
+  fetchMyKnockouts: jest.fn(async () => ({ ok: mockSizes.ok, knockouts: [], sizes: mockSizes.allowed })),
+  createKnockout: jest.fn(),
+}));
+beforeEach(() => {
+  mockSizes.allowed = [];
+  mockSizes.ok = true;
+});
 
 jest.mock('../data/clubOptions', () => ({
   fetchClubOptions: jest.fn(async () => mockClubOptions.value),
@@ -2770,7 +2782,7 @@ describe('CreateGame: Minicup (#3199)', () => {
     await toPlayers('stableford');
     await pick('p2', 'p3', 'p4');
     await pressBack();
-    await fireEvent.press(screen.getByTestId('create-shotgun'));
+    await fireEvent(screen.getByTestId('create-shotgun'), 'valueChange', true);
     await pressBack();
     await fireEvent.press(screen.getByTestId('create-format-change'));
     await fireEvent.press(await screen.findByTestId('create-format-mini_cup'));
@@ -2781,6 +2793,233 @@ describe('CreateGame: Minicup (#3199)', () => {
     await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(screen.getByTestId('create-publish'));
     expect(draftSent()).toMatchObject({ gameMode: 'mini_cup', startType: 'first_tee' });
+  });
+});
+
+describe('CreateGame: Sluttspill for åtte og seksten (#3199)', () => {
+  const NAMES = ['Ada Aas', 'Ola Olsen', 'Kari Karlsen', 'Nina Nes', 'Per Pil', 'Siri Sand', 'Tor Tun', 'Una Ur'];
+  const PEOPLE = NAMES.map((name, i) => ({ ...mockCandidates[1]!, id: `p${i + 2}`, name, hcpIndex: 5 + i }));
+  const SEVEN = PEOPLE.slice(0, 7).map((p) => p.id);
+  const createKnockoutMock = createKnockout as jest.MockedFunction<typeof createKnockout>;
+  const state = (id: string) => screen.getByTestId(id).props.accessibilityState;
+  const press = async (...ids: string[]) => {
+    for (const id of ids) await fireEvent.press(screen.getByTestId(id));
+  };
+  const pick = (...ids: string[]) => press(...ids.map((id) => `create-player-${id}`));
+  const seats = () => screen.getAllByTestId(/^draw-player-/).map((seat) => seat.props.testID.replace('draw-player-', ''));
+
+  beforeEach(() => {
+    mockSizes.allowed = [8, 16];
+    createKnockoutMock.mockReset();
+    publishGameMock.mockClear();
+  });
+
+  async function toFormat(people = PEOPLE) {
+    fetchRosterCandidatesMock.mockResolvedValueOnce(people as never);
+    (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce([entry('mini_cup', 'Sluttspill', true), entry('stableford', 'Stableford')]);
+    const { navigation } = await renderWizard();
+    await screen.findByTestId('create-format-mini_cup');
+    return navigation;
+  }
+  async function toPlayers(people = PEOPLE) {
+    const navigation = await toFormat(people);
+    await press('create-format-mini_cup', 'create-knockout-players-8', 'create-next');
+    await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+    await press('create-tee-tee-1', 'create-next');
+    await screen.findByTestId('create-player-p2');
+    return navigation;
+  }
+
+  it('et trykk på en størrelse setter også telleren, og + og − skifter aldri størrelsen', async () => {
+    await toFormat();
+    await press('create-format-mini_cup');
+    expect(state('create-knockout-players-4')).toMatchObject({ checked: true });
+    expect(screen.getByText('To semifinaler, så finale og bronsefinale')).toBeTruthy();
+    await press('create-knockout-players-8');
+    expect(screen.getByTestId('create-count-value')).toHaveTextContent('8');
+    expect(screen.getByText('To runder på 18 hull')).toBeTruthy();
+    expect(state('create-next')).toMatchObject({ disabled: false });
+
+    await setCount(10);
+    expect(state('create-knockout-players-8')).toMatchObject({ checked: true });
+    expect(screen.getByTestId('create-knockout-wrong-count')).toHaveTextContent('Sluttspill for 8 har ikke plass til 10 spillere.');
+    expect(state('create-next')).toMatchObject({ disabled: true });
+    await setCount(7);
+    expect(screen.getByTestId('create-knockout-wrong-count')).toHaveTextContent('Sluttspill for 8 trenger 8 spillere.');
+    expect(state('create-next')).toMatchObject({ disabled: true });
+  });
+
+  it('står telleren på seksten når formatet velges, er det sluttspill for seksten', async () => {
+    await toFormat();
+    await setCount(16);
+    expect(screen.queryByText(/semifinale/i)).toBeNull();
+    await press('create-format-mini_cup');
+    expect(state('create-knockout-players-16')).toMatchObject({ checked: true });
+  });
+
+  it.each([
+    ['størrelsene er av', () => { mockSizes.allowed = []; }],
+    ['størrelsene kunne ikke leses', () => { mockSizes.allowed = []; mockSizes.ok = false; }],
+  ])('%s: bare fire, og ingen spørsmål om antall', async (_name, arrange) => {
+    arrange();
+    await toFormat();
+    await press('create-format-rules-mini_cup');
+    expect(screen.queryByText(/Er dere åtte/)).toBeNull();
+    await press('create-format-mini_cup');
+    expect(screen.queryByTestId('create-knockout-players')).toBeNull();
+    await setCount(8);
+    expect(screen.queryByTestId('create-format-mini_cup')).toBeNull();
+  });
+
+  it('regelteksten nevner størrelsene som er slått på', async () => {
+    mockSizes.allowed = [8];
+    await toFormat();
+    await press('create-format-rules-mini_cup');
+    expect(screen.getByText(/^Er dere åtte/)).toBeTruthy();
+    expect(screen.queryByText(/^Er dere seksten/)).toBeNull();
+  });
+
+  it('åtte: alle plassene fylles, trekkes og byttes, og hele sluttspillet sendes i ett kall', async () => {
+    createKnockoutMock.mockResolvedValueOnce({ ok: true, id: 'k1' });
+    const navigation = await toPlayers();
+    expect(screen.queryByTestId('create-email-card')).toBeNull();
+    await pick(...SEVEN.slice(0, 6));
+    expect(screen.getByTestId('player-tray-count')).toHaveTextContent(/7 av 8/);
+    expect(screen.getByTestId('create-next')).toHaveTextContent('Neste: trekningen');
+    expect(state('create-next')).toMatchObject({ disabled: true });
+    await pick('p8');
+    // Den niende har ingen plass.
+    expect(state('create-player-p9')).toMatchObject({ disabled: true });
+    await press('create-next');
+
+    expect(screen.getByTestId('create-step-title')).toHaveTextContent('Trekningen');
+    expect(seats().sort()).toEqual(['me', ...SEVEN].sort());
+    await press('draw-row-way', 'draw-way-handicap');
+    // Lavest handicap (p2) møter det høyeste (deg, 12,4).
+    expect(seats().slice(0, 2)).toEqual(['p2', 'me']);
+    await press('draw-player-p2', 'draw-player-p3', 'draw-row-round2', 'draw-round2-top_four', 'draw-row-interval', 'draw-interval-12');
+    const drawn = seats();
+    await press('create-next');
+
+    expect(screen.getByTestId('ready-row-draw')).toHaveTextContent(rowPart('Trekningen', 'Byttet selv · Sist vunnet hull'));
+    expect(screen.getByTestId('ready-row-teeOff')).toHaveTextContent(/Runde 1lørdag .*første start 09:00\s*siste start 09:12/);
+    expect(screen.getByTestId('ready-row-round2')).toHaveTextContent(rowPart('Runde 2', 'Bare de fire beste'));
+    expect(screen.queryByTestId('ready-row-semifinals')).toBeNull();
+    expect(screen.queryByTestId('create-repeat-weekly')).toBeNull();
+    expect(screen.getByText('To runder. Runde 2 settes opp når runde 1 er ferdig.')).toBeTruthy();
+
+    // Tilbake til trekningen og fram igjen: byttet står.
+    await pressBack();
+    expect(seats()).toEqual(drawn);
+    await press('create-next', 'create-publish');
+
+    expect(publishGameMock).not.toHaveBeenCalled();
+    const [request] = createKnockoutMock.mock.calls[0]!;
+    expect(request).toMatchObject({
+      draw: 'manual',
+      tie: 'last_hole_won',
+      round2For: 'top_four',
+      intervalMinutes: 12,
+      allowancePct: 100,
+      eveningReminder: true,
+      courseId: 'course-1',
+      teeBoxId: 'tee-1',
+    });
+    expect(request.id).toMatch(/^wizard-game-id-/);
+    expect(request.balls.flat()).toEqual(drawn);
+    expect(navigation.replace).toHaveBeenCalledWith('Knockout', { knockoutId: 'k1' });
+  });
+
+  it('en byttet spiller gir en ny trekning på samme måte', async () => {
+    await toPlayers();
+    await pick(...SEVEN);
+    await press('create-next', 'draw-row-way', 'draw-way-handicap');
+    await pressBack();
+    await pick('p2', 'p9');
+    await press('create-next');
+    expect(screen.getByLabelText('Hvem møter hvem, Etter handicap')).toBeTruthy();
+    // Nå er p3 lavest, og p9 har fått plass.
+    expect(seats()[0]).toBe('p3');
+    expect(seats()).toContain('p9');
+  });
+
+  it('et avslag står på «Klar?», og neste forsøk bruker samme id', async () => {
+    createKnockoutMock
+      .mockResolvedValueOnce({ ok: false, reason: 'player_not_allowed', userIds: ['p3'], balls: [] })
+      .mockResolvedValueOnce({ ok: false, reason: 'other_setup', userIds: [], balls: [] });
+    const navigation = await toPlayers();
+    await pick(...SEVEN);
+    await press('create-next', 'create-next', 'create-publish');
+    expect(screen.getByText('Du kan ikke legge til Ola Olsen. Velg en annen spiller.')).toBeTruthy();
+    await press('create-publish');
+    expect(screen.getByText(/^Sluttspillet ble laget første gang/)).toBeTruthy();
+    const [first, second] = createKnockoutMock.mock.calls;
+    expect(second![0].id).toBe(first![0].id);
+    expect(navigation.replace).not.toHaveBeenCalled();
+  });
+
+  it('en ball med bare gjester stopper «Neste», og sier hvilken ball det er', async () => {
+    const { createGuest } = require('../data/guests') as { createGuest: jest.Mock };
+    await toPlayers();
+    await pick('p2', 'p3', 'p4');
+    const guests = ['g1', 'g2', 'g3', 'g4'];
+    for (const id of guests) {
+      createGuest.mockResolvedValueOnce({
+        ok: true,
+        guest: { id, name: `Gjest ${id}`, hcpIndex: 20, tee: 'M', gender: 'mens', level: 'normal' },
+      });
+      await press('create-guest-card');
+      await fireEvent.changeText(screen.getByTestId('create-guest-form-name'), `Gjest ${id}`);
+      await fireEvent.changeText(screen.getByTestId('create-guest-form-hcp'), '20');
+      await press('create-guest-form-submit');
+    }
+    await press('create-next');
+    // Gjestene over i ball B, én om gangen.
+    for (const guest of guests) {
+      const now = seats();
+      if (now.indexOf(guest) >= 4) continue;
+      await press(`draw-player-${guest}`, `draw-player-${now.slice(4).find((id) => !guests.includes(id))}`);
+    }
+    expect(state('create-next')).toMatchObject({ disabled: true });
+    expect(screen.getByTestId('create-next-hint')).toHaveTextContent(/^I ball B er alle gjester/);
+    await press('draw-player-g1', 'draw-player-me');
+    expect(state('create-next')).toMatchObject({ disabled: false });
+  });
+
+  it('åpen påmelding og «Nå» fra et annet format følger ikke med, og andelen av handicap gjelder hele sluttspillet', async () => {
+    createKnockoutMock.mockResolvedValueOnce({ ok: true, id: 'k1' });
+    await toFormat();
+    await setCount(8);
+    await press('create-format-stableford', 'create-next');
+    await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+    await press('create-tee-tee-1', 'create-next');
+    await screen.findByTestId('create-player-p2');
+    await pick(...SEVEN);
+    await pickRegistration('open');
+    await pressBack();
+    await press('create-teeoff-line', 'create-teeoff-now');
+    await pressBack();
+    await press('create-format-change', 'create-format-mini_cup', 'create-next');
+    expect(screen.queryByTestId('create-teeoff-now')).toBeNull();
+    await press('create-next');
+    expect(screen.queryByTestId('create-registration-line')).toBeNull();
+    await press('create-next', 'draw-row-allowance');
+    await fireEvent.changeText(screen.getByTestId('create-allowance'), '90');
+    expect(screen.getByLabelText('Andel av handicap, 90\u00a0%')).toBeTruthy();
+    await press('create-next');
+    expect(screen.getByTestId('ready-row-players')).toHaveTextContent(rowPart('Spillere', '8 spillere · Privat'));
+    expect(screen.queryByTestId('seats-and-deadline')).toBeNull();
+    await openAdvanced();
+    expect(screen.getAllByTestId(/^ready-advanced-/).map((row) => row.props.testID)).toEqual(['ready-advanced-handicap']);
+    await press('create-publish');
+    expect(createKnockoutMock.mock.calls[0]![0]).toMatchObject({ allowancePct: 90 });
+  });
+
+  it('mangler en spiller profil, kan dere ikke trekke etter handicap', async () => {
+    await toPlayers(PEOPLE.map((p) => (p.id === 'p3' ? { ...p, pending: true } : p)));
+    await pick(...SEVEN);
+    await press('create-next', 'draw-row-way');
+    expect(state('draw-way-handicap')).toMatchObject({ disabled: true });
   });
 });
 
