@@ -884,22 +884,55 @@ function Step2BundlePreview({
 
 /**
  * Next keeps the page alive while it is hidden, with the teams and the matches it
- * had. A new player, team, format or number of matches in the cup starts the wizard
- * over, or the matches it holds would be one press from being made again; the error
- * stands, since the server can send the new list together with its refusal.
+ * had. A new player, team, format or number of matches in the cup starts the steps
+ * over, or the matches it holds would be one press from being made again. The teams the
+ * organiser chose stand, except for a player with a new team saved under «Spillere».
+ * So does the error, since the server can send the new list together with its refusal.
  */
 export function GenerateMatchesWizard(props: WizardProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const { players, presetId, customSessions, strategy, existingMatchCount } = props;
   const teams = players.map((p) => `${p.id}:${p.teamNumber ?? ''}`).sort();
+  const stepsKey = JSON.stringify([teams, presetId, customSessions, strategy, existingMatchCount]);
+
+  // Step 1: roster assignments
+  // #3042 K7-19: start from the teams saved under «Spillere».
+  const [roster, setRoster] = useState(() => ({
+    stepsKey,
+    saved: savedTeams(players),
+    assignments: initialTeamAssignments(players, {}),
+  }));
+  // Adjusting state during render: the choices are still true for the players who
+  // were here with the same saved team.
+  if (roster.stepsKey !== stepsKey) {
+    const saved = savedTeams(players);
+    const chosen = Object.entries(roster.assignments).filter(
+      ([id]) => saved[id] === roster.saved[id],
+    );
+    setRoster({
+      stepsKey,
+      saved,
+      assignments: initialTeamAssignments(players, Object.fromEntries(chosen)),
+    });
+  }
+
   return (
     <WizardSteps
-      key={JSON.stringify([teams, presetId, customSessions, strategy, existingMatchCount])}
+      key={stepsKey}
       {...props}
+      assignments={roster.assignments}
+      onAssign={(id, val) =>
+        setRoster((prev) => ({ ...prev, assignments: { ...prev.assignments, [id]: val } }))
+      }
       errorMsg={errorMsg}
       onError={setErrorMsg}
     />
   );
+}
+
+/** The team each player is saved on under «Spillere», `null` for none. */
+function savedTeams(players: WizardPlayer[]): Record<string, number | null> {
+  return Object.fromEntries(players.map((p) => [p.id, p.teamNumber ?? null]));
 }
 
 function WizardSteps({
@@ -915,20 +948,21 @@ function WizardSteps({
   presetId,
   customSessions,
   strategy,
+  assignments,
+  onAssign,
   errorMsg,
   onError,
-}: WizardProps & { errorMsg: string | null; onError: (msg: string | null) => void }) {
+}: WizardProps & {
+  assignments: Record<string, TeamAssignment>;
+  onAssign: (id: string, val: TeamAssignment) => void;
+  errorMsg: string | null;
+  onError: (msg: string | null) => void;
+}) {
   const t = useTranslations('cup');
   const TOTAL_STEPS = 2;
 
   // Step
   const [step, setStep] = useState<Step>(1);
-
-  // Step 1: roster assignments
-  // #3042 K7-19: start from the teams saved under «Spillere».
-  const [assignments, setAssignments] = useState<Record<string, TeamAssignment>>(() =>
-    initialTeamAssignments(players, {}),
-  );
 
   // Step 2: generated matches
   const [matches, setMatches] = useState<PlanMatch[]>([]);
@@ -1003,10 +1037,6 @@ function WizardSteps({
   function handleBack() {
     if (step === 1) return;
     setStep((s) => Math.max(s - 1, 1) as Step);
-  }
-
-  function handleAssignmentChange(id: string, val: TeamAssignment) {
-    setAssignments((prev) => ({ ...prev, [id]: val }));
   }
 
   function adjustSessionCount(row: SessionCountRow, delta: 1 | -1) {
@@ -1093,7 +1123,7 @@ function WizardSteps({
               team1Name={team1Name}
               team2Name={team2Name}
               assignments={assignments}
-              onChange={handleAssignmentChange}
+              onChange={onAssign}
               t={t}
             />
             {!isSplitDay && getSessionCountRows().length > 0 && (

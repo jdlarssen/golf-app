@@ -247,6 +247,53 @@ describe('GenerateMatchesWizard: back after the cup was changed', () => {
     expect(screen.getByTestId('cup-wizard-next')).toBeEnabled();
   });
 
+  // Teams the organiser chose here, not saved under «Spillere»: Kari is moved from hers.
+  const CHOSEN = { p1: 'team2', p2: 'team1', p3: 'team2', p4: 'team1' };
+  const teamOf = (id: string) =>
+    ['team1', 'unassigned', 'team2'].find((team) =>
+      screen.getByTestId(`cup-wizard-assign-${id}-${team}`).classList.contains('bg-primary'),
+    );
+
+  function chooseTeamsThen(after: WizardPlayer[]) {
+    const before = withTeams([1, null, null, null]);
+    const { rerender } = render(<GenerateMatchesWizard {...BASE} players={before} />);
+    for (const [id, team] of Object.entries(CHOSEN)) {
+      fireEvent.click(screen.getByTestId(`cup-wizard-assign-${id}-${team}`));
+    }
+    fireEvent.click(screen.getByTestId('cup-wizard-next'));
+    expect(screen.getByTestId('cup-wizard-step2')).toBeInTheDocument();
+    rerender(<GenerateMatchesWizard {...BASE} players={after} />);
+    expect(screen.queryByTestId('cup-wizard-step2')).not.toBeInTheDocument();
+    return (players: WizardPlayer[]) =>
+      rerender(<GenerateMatchesWizard {...BASE} players={players} />);
+  }
+
+  it('a new player in the cup: the others stand on the teams the organiser chose', () => {
+    const before = withTeams([1, null, null, null]);
+    chooseTeamsThen([...before, { id: 'p5', displayName: 'Selma Moe', hcpIndex: 15 }]);
+    expect(Object.fromEntries(before.map((p) => [p.id, teamOf(p.id)]))).toEqual(CHOSEN);
+    expect(teamOf('p5')).toBe('unassigned');
+  });
+
+  it('a player who left the cup: the others stand on the teams the organiser chose', () => {
+    const before = withTeams([1, null, null, null]);
+    const show = chooseTeamsThen(before.filter((p) => p.id !== 'p2'));
+    expect(['p1', 'p3', 'p4'].map(teamOf)).toEqual([CHOSEN.p1, CHOSEN.p3, CHOSEN.p4]);
+    expect(screen.queryByTestId('cup-wizard-assign-p2-team1')).not.toBeInTheDocument();
+    // Signed up again: a new player, without a team.
+    show(before);
+    expect(teamOf('p2')).toBe('unassigned');
+    expect(teamOf('p4')).toBe(CHOSEN.p4);
+  });
+
+  it('a team saved under «Spillere» wins over the one chosen here, for that player only', () => {
+    chooseTeamsThen(withTeams([1, 2, null, null]));
+    expect(Object.fromEntries(PLAYERS.map((p) => [p.id, teamOf(p.id)]))).toEqual({
+      ...CHOSEN,
+      p2: 'team2',
+    });
+  });
+
   it('the same cup in another order keeps the matches', () => {
     leaveAndReturn({}, { players: [...SAVED].reverse() });
     expect(screen.getByTestId('cup-wizard-step2')).toBeInTheDocument();
