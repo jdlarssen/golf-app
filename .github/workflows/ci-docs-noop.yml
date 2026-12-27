@@ -1,8 +1,9 @@
-# No-op twin of ci.yml's verify/e2e checks (#1477 — the "Handling skipped but
-# required checks" pattern from the GitHub docs). Branch protection on main
-# requires the checks named `verify` and `e2e`, but ci.yml skips docs-only PRs
-# entirely via paths-ignore (quota trim #1195) — and a required check that
-# never runs leaves the PR stuck on "Expected — waiting for status" forever.
+# No-op twin of ci.yml's verify/verify-rest/e2e checks (#1477 — the "Handling
+# skipped but required checks" pattern from the GitHub docs). Branch protection on main
+# requires the checks named `verify`, `verify-rest` and `e2e`, but ci.yml skips
+# docs-only PRs entirely via paths-ignore (quota trim #1195) — and a required
+# check that never runs leaves the PR stuck on "Expected — waiting for status"
+# forever.
 #
 # This workflow runs on exactly the paths ci.yml ignores and reports
 # instantly-green checks with the same job names, so docs-only PRs can merge.
@@ -12,8 +13,9 @@
 # `scan` (secret-scan.yml) needs no twin: it deliberately runs on every PR,
 # because secrets leak into markdown as easily as into code.
 #
-# Keep the paths list in lockstep with ci.yml's paths-ignore — if they drift,
+# Keep the paths list and the job names in lockstep with ci.yml — if they drift,
 # a PR class exists that gets neither the real check nor the no-op and hangs.
+# prCard.test.ts locks both.
 name: CI (docs no-op)
 
 on:
@@ -31,6 +33,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: echo 'Docs-only PR - the real verify gate in ci.yml does not apply here (paths-ignore, quota trim 1195).'
+  verify-rest:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo 'Docs-only PR - the real verify-rest gate in ci.yml does not apply here (paths-ignore, quota trim 1195).'
   e2e:
     runs-on: ubuntu-latest
     steps:

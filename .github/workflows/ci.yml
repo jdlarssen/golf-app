@@ -2,18 +2,23 @@
 # regressions are caught BEFORE merge — Vercel only builds AFTER merge, which
 # is too late (see #673, and the #641/#642/#647 prod-break cluster).
 #
-# typecheck + test + lint are all BLOCKING (the pre-existing lint errors were
-# cleaned in #692). lint fails on errors only; warnings don't block. Since
-# #1861 the `verify` job also runs the native app's own port (jest + tsc +
-# expo export in native/app) — steps in this job rather than a job of their
-# own, so they inherit the required-check status instead of needing a new one.
+# Two jobs share the checks so they run side by side: `verify` runs vitest,
+# `verify-rest` runs everything else (typecheck, lint, the script tests and the
+# native app's own port). Every check is BLOCKING and stands in exactly one of
+# them. lint fails on errors only; warnings don't block (#692). main-verify.yml
+# runs the same steps in one job after merge — prCard.test.ts goes red if a step
+# is missing in either file.
+#
+# Neither job waits for the other, and there is no summary job with `needs`: such
+# a job does not exist until the others are done, and on a mixed PR (code + docs)
+# the green twin in ci-docs-noop.yml would be the only `verify` until then.
 #
 # Enforcement is two-layered (#1477): the local pre-push hook
-# (.githooks/pre-push) runs the same three checks BEFORE a push leaves the
-# machine, and branch protection on main requires `verify` + `e2e` + `scan` to
-# be green before ANY merge (enabled 2026-08-07 — the repo going public in
-# July made protection free). Docs-only PRs skip this workflow via the
-# paths-ignore below; ci-docs-noop.yml reports same-named no-op checks on
+# (.githooks/pre-push) runs typecheck, lint and vitest BEFORE a push leaves the
+# machine, and branch protection on main requires `verify` + `verify-rest` +
+# `e2e` + `scan` to be green before ANY merge (enabled 2026-08-07 — the repo
+# going public in July made protection free). Docs-only PRs skip this workflow
+# via the paths-ignore below; ci-docs-noop.yml reports same-named no-op checks on
 # exactly those paths so they aren't stuck on "Expected — waiting".
 name: CI
 
@@ -47,9 +52,31 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    # #1709: fail loudly instead of GitHub's 6h default. Observed 4m05s-6m55s
-    # before #1861; the native port (own npm ci + jest + tsc + expo export)
-    # adds a few minutes on top, so the ceiling moved with it.
+    # #1709: fail loudly instead of GitHub's 6h default.
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      # The npm cache is keyed on the root lockfile only, the same as e2e. With
+      # the key of `verify-rest`, this job could finish first and save a cache
+      # without the native app's packages, and a saved key is never replaced.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test (blocking)
+        run: npm test
+
+  # A new job is a new check name, and branch protection only stops a merge on the
+  # names in its list (GitHub settings, main). `verify-rest` must be added there
+  # BEFORE the pull request that brings this job is merged: until it is, a red
+  # typecheck, lint or app test here stops nothing.
+  verify-rest:
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -70,9 +97,6 @@ jobs:
 
       - name: Typecheck (blocking — schema drift fails here)
         run: npm run typecheck
-
-      - name: Test (blocking)
-        run: npm test
 
       - name: Lint (blocking)
         run: npm run lint
@@ -100,12 +124,6 @@ jobs:
       # until now: no workflow mentioned native/app, so it only ran when
       # someone remembered `npx jest` by hand. Two #1854 bugs reached a phone
       # through exactly that hole. A gate that doesn't run is not a gate.
-      #
-      # These are STEPS in `verify`, not a separate job, on purpose: `verify`
-      # is one of the three checks branch protection requires on main
-      # (verify + e2e + scan). A new job means a new check name the owner has
-      # to add to that list by hand in GitHub settings — and until they did, a
-      # red native run would block exactly nothing.
       #
       # Order matters: the root `npm ci` above must already have run. The app's
       # tsconfig maps `@/*` to the repo root, so tsc also type-checks the
