@@ -119,15 +119,41 @@ describe('markøren kommer tilbake til kortet', () => {
     expect(await screen.findByTestId('marker-state-not_delivered')).toBeTruthy();
     await wake();
     expect(screen.getByTestId('marker-approve')).toBeTruthy();
+    expect(screen.queryByTestId('marker-action-error')).toBeNull();
   });
 
-  it('slagene er rettet imens: de nye står før du godkjenner', async () => {
-    mockCards = [withStrokes(5), withStrokes(9)];
+  it('sendt tilbake, og kortet kunne ikke leses: levert på nytt med andre slag er et nytt kort, ikke et endret', async () => {
+    mockCards = [withStrokes(5)];
+    await render(element());
+    await fireEvent.press(await screen.findByTestId('marker-reject'));
+    fetchMarkerCard.mockResolvedValueOnce({ ok: false, reason: 'network' });
+    await fireEvent.press(screen.getByTestId('reject-submit'));
+    mockCards = [withStrokes(9)];
+    await wake();
+    expect(screen.getByTestId('marker-approve')).toBeTruthy();
+    expect(screen.queryByTestId('marker-action-error')).toBeNull();
+  });
+
+  it('slagene er rettet imens: de nye står før du godkjenner, og det står at kortet er endret', async () => {
+    mockCards = [withStrokes(5), withStrokes(9), withStrokes(9)];
     await render(element());
     await screen.findByTestId('marker-screen');
     expect(screen.queryAllByText('9')).toHaveLength(0);
+    expect(screen.queryByTestId('marker-action-error')).toBeNull();
     await wake();
     expect(screen.queryAllByText('9').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('marker-action-error')).toHaveTextContent(CHANGED);
+    // Neste henting er lik. Beskjeden står til markøren har svart.
+    await wake();
+    expect(screen.getByTestId('marker-action-error')).toHaveTextContent(CHANGED);
+  });
+
+  it('kortet er som før når markøren kommer tilbake: ingen beskjed', async () => {
+    mockCards = [withStrokes(5), withStrokes(5)];
+    await render(element());
+    await screen.findByTestId('marker-screen');
+    await wake();
+    expect(screen.queryByTestId('marker-action-error')).toBeNull();
   });
 
   it('slagene er rettet mens kortet sto åpent: «Godkjenn» viser de nye, og godkjenner først på neste trykk', async () => {
