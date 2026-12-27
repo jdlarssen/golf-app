@@ -32,7 +32,7 @@ must(await db.from('tournament_participants').insert([[ola, 1, true], [per, 2, t
 const setCup = async (status) => must(await db.from('tournaments').update({ status }).eq('id', cup).select('id').single());
 const inCup = async (u) => must(await db.from('tournament_participants').select('user_id').eq('tournament_id', cup).eq('user_id', u.id)).length;
 // A round with closest to the pin on hole 7.
-const pin = await game('pinnen', { side_ctp_count: 1, side_ctp_holes: [7] }, [kari, ola, per]);
+const pin = await game('pinnen', { side_tournament_enabled: true, side_ctp_count: 1, side_ctp_holes: [7] }, [kari, ola, per]);
 const claim = async () => must(await db.from('game_side_claims').select('winner_user_id, distance_m').eq('game_id', pin).eq('hole_number', 7).maybeSingle());
 const names = { [kari.id]: 'Kari', [ola.id]: 'Ola', [per.id]: 'Per' };
 const said = (c) => (c ? `${names[c.winner_user_id] ?? 'ingen'} ${c.distance_m === null ? 'uten' : Number(c.distance_m)}` : 'ingen rad');
