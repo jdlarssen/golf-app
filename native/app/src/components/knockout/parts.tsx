@@ -1,0 +1,214 @@
+// #3199: delene sidene for et helt sluttspill har felles. Målene er tegningenes.
+import type { ReactNode } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import type { KnockoutListBall, KnockoutListRow, KnockoutListSide } from '../../../../../lib/knockout/listText';
+import { spokenText } from '../../../../../lib/leaderboard/miniCupText';
+import { KNOCKOUT_TEXT } from '../../lib/knockoutCopy';
+import { MINI_CUP_TEXT } from '../../lib/miniCupCopy';
+import { useStackedText } from '../../lib/useStackedText';
+import { FONTS, fraunces, interLine, useTheme } from '../../theme';
+import { Card, text, WORD_CAP } from '../cup/round/parts';
+import { ChevronIcon } from '../icons/Icons';
+import { Tap } from '../Tap';
+
+/** Et tallpar som «10–18» deles ikke mellom to linjer. */
+export const keepRanges = (words: string) => words.replace(/(\d)–(\d)/g, '$1\u2060–\u2060$2');
+
+/** «Ball 2 · plass 5–8» og «kl. 09:30», og kortet med matchene i ballen. */
+export function BallCard({
+  ball,
+  onDecide,
+  below,
+}: {
+  ball: KnockoutListBall;
+  onDecide?: (decide: NonNullable<KnockoutListRow['decide']>) => void;
+  /** Det som står under navnene i raden, i stedet for linja om hullene. */
+  below?: (row: KnockoutListRow, index: number) => ReactNode;
+}) {
+  const { colors } = useTheme();
+  const muted = { color: colors.muted };
+  return (
+    <View testID={`knockout-ball-${ball.key}`}>
+      <View
+        style={styles.ballHead}
+        accessible
+        accessibilityRole="header"
+        accessibilityLabel={spokenText([ball.title, ball.time].filter(Boolean).join(' · '))}
+      >
+        <Text style={[styles.section, styles.shrink, muted]}>{keepRanges(ball.title)}</Text>
+        {ball.time ? <Text style={[styles.section, muted]}>{ball.time}</Text> : null}
+      </View>
+      <Card>
+        {ball.note ? (
+          <View style={styles.match}>
+            <Text style={[text.p13, muted]}>{ball.note}</Text>
+          </View>
+        ) : null}
+        {ball.rows.map((row, i) => (
+          <MatchRow key={row.key} row={row} ruled={i > 0 || ball.note !== null} onDecide={onDecide} below={below?.(row, i)} />
+        ))}
+      </Card>
+    </View>
+  );
+}
+
+function MatchRow({
+  row,
+  ruled,
+  onDecide,
+  below,
+}: {
+  row: KnockoutListRow;
+  ruled: boolean;
+  onDecide?: (decide: NonNullable<KnockoutListRow['decide']>) => void;
+  below?: ReactNode;
+}) {
+  const { colors } = useTheme();
+  const { decide } = row;
+  const style = [styles.match, ruled && { borderTopWidth: 1, borderTopColor: colors.divider }];
+  const words = (
+    <>
+      <Versus name={row.name} sides={row.sides} unknown={row.unknown} result={row.result} />
+      {below ?? <Text style={[text.p13, { color: colors.muted }]}>{keepRanges(row.why)}</Text>}
+    </>
+  );
+  const testID = `knockout-match-${row.key}`;
+  if (below) return <View style={style} testID={testID}>{words}</View>;
+  if (!decide || !onDecide) {
+    return (
+      <View accessible accessibilityLabel={row.label} style={style} testID={testID}>
+        {words}
+      </View>
+    );
+  }
+  return (
+    <Tap
+      accessibilityRole="button"
+      accessibilityLabel={`${row.label}. ${decide.text}`}
+      onPress={() => onDecide(decide)}
+      style={[style, styles.tappable]}
+      testID={testID}
+    >
+      <View style={styles.grow}>
+        {words}
+        <Text style={[styles.decide, { color: colors.primary }]}>{decide.text}</Text>
+      </View>
+      <ChevronIcon direction="right" color={colors.primary} size={18} strokeWidth={2} />
+    </Tap>
+  );
+}
+
+/** «Finale: Anna mot Eva», med resultatet til høyre. */
+export function Versus({
+  name,
+  sides,
+  unknown = null,
+  result = null,
+}: {
+  name?: string;
+  sides: readonly [KnockoutListSide, KnockoutListSide] | null;
+  unknown?: string | null;
+  result?: string | null;
+}) {
+  const { colors } = useTheme();
+  // Med stor tekst går resultatet ned på egen linje, som på tavla.
+  const stacked = useStackedText();
+  const muted = { color: colors.muted };
+  const side = (s: KnockoutListSide) => <Text style={s.won ? styles.won : null}>{s.name}</Text>;
+  return (
+    <View style={[styles.versus, stacked && styles.versusStacked]}>
+      <Text style={[styles.who, stacked ? null : styles.grow, { color: colors.text }]}>
+        {name ? <Text style={muted}>{`${name} `}</Text> : null}
+        {sides ? (
+          <>
+            {side(sides[0])}
+            <Text style={[styles.against, muted]}>{` ${MINI_CUP_TEXT.versusWord} `}</Text>
+            {side(sides[1])}
+          </>
+        ) : (
+          <Text style={muted}>{unknown}</Text>
+        )}
+      </Text>
+      {result ? <Text style={[styles.result, { color: colors.primary }]}>{result}</Text> : null}
+    </View>
+  );
+}
+
+/** Hovedknappen nederst: grå til siden er klar, som i tegningene. */
+export function SubmitButton({
+  label,
+  isReady,
+  busy,
+  onPress,
+  testID,
+}: {
+  label: string;
+  isReady: boolean;
+  busy: boolean;
+  onPress: () => void;
+  testID: string;
+}) {
+  const { colors } = useTheme();
+  const disabled = !isReady || busy;
+  return (
+    <Tap
+      accessibilityRole="button"
+      accessibilityState={{ disabled, busy }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.button, { backgroundColor: isReady ? colors.primary : colors.border }, busy && styles.busy]}
+      testID={testID}
+    >
+      <Text style={[styles.buttonText, { color: isReady ? colors.onPrimary : colors.muted }]} maxFontSizeMultiplier={WORD_CAP}>
+        {label}
+      </Text>
+    </Tap>
+  );
+}
+
+/** Mens sluttspillet hentes, og når det ikke lot seg hente. */
+export function KnockoutLoading({ failure, onRetry }: { failure: string | null; onRetry: () => void }) {
+  const { colors, ui } = useTheme();
+  if (failure === null) {
+    return (
+      <View style={ui.centered} testID="knockout-loading">
+        <ActivityIndicator color={colors.primary} />
+        <Text style={ui.muted}>{KNOCKOUT_TEXT.loading}</Text>
+      </View>
+    );
+  }
+  return (
+    <View style={ui.centered} testID="knockout-error">
+      <Text style={ui.body}>{failure}</Text>
+      <Tap style={ui.buttonSecondary} onPress={onRetry} accessibilityRole="button" testID="knockout-retry">
+        <Text style={ui.buttonSecondaryText}>{KNOCKOUT_TEXT.retry}</Text>
+      </Tap>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  ballHead: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12, marginTop: 18, marginBottom: 6 },
+  section: { ...interLine(12, 16, { multiline: true }), fontFamily: FONTS.sansSemiBold },
+  shrink: { flexShrink: 1 },
+  match: { minHeight: 56, paddingVertical: 8, paddingHorizontal: 12, gap: 2, justifyContent: 'center' },
+  tappable: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  grow: { flex: 1, minWidth: 0 },
+  decide: { ...interLine(13, 20, { multiline: true }), fontFamily: FONTS.sansSemiBold },
+  versus: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  versusStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 2 },
+  who: { ...interLine(15, 20, { multiline: true }), fontFamily: FONTS.sans },
+  won: { fontFamily: FONTS.sansSemiBold },
+  against: { fontSize: 12 },
+  result: { ...fraunces(500, 17, 24) },
+  button: {
+    minHeight: 48,
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buttonText: { ...interLine(16, 20, { multiline: true }), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
+  busy: { opacity: 0.45 },
+});
