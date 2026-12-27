@@ -168,7 +168,8 @@ describe('the pages of a match that reads another round', () => {
       expect(elements(tree).find((el) => el.type === EndGameBar)?.props).toMatchObject({ matchesNote: 'De 3 matchene' });
     } else {
       const note = elements(tree).find((el) => (el.props as Record<string, unknown>)['data-testid'] === 'matches-finish-note');
-      expect(note?.props).toMatchObject({ children: 'De 3 matchene' });
+      // The note has a line for each match without a result.
+      expect(note?.props).toMatchObject({ children: 'De 3 matchene', className: expect.stringContaining('whitespace-pre-line') });
     }
     expect(matchesFinishNoteMock).toHaveBeenCalledWith('round-1');
   });

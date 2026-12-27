@@ -78,7 +78,7 @@ export async function CupActionsSection({
 
           {undecidedNote && (
             <Banner tone="warning" testId="cup-finish-undecided">
-              {undecidedNote}
+              <span className="whitespace-pre-line">{undecidedNote}</span>
             </Banner>
           )}
 

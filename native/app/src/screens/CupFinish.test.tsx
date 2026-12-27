@@ -2,7 +2,7 @@
 // svarer for: hva som stenger knappen, «Avslutt likevel», hvor du havner, og at
 // ingenting kan gjøres uten nett.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import type { AppCupManageView } from '../../../../lib/cup/appCupManageView';
 import { fetchCupManage, finishCup, finishCupMatch } from '../data/cupManage';
@@ -167,10 +167,8 @@ describe('hele cupen', () => {
     const undecided = [{ label: 'Singel 1', holes: [18], finished: false }];
     answer({ ok: true, view: room({ activeMatches: [{ ...levert, undecided }], undecided: [...undecided, { label: null, holes: [], finished: true }] }) });
     await renderFinish();
-    expect(screen.getByTestId('cup-finish-undecided')).toHaveTextContent(
-      'Ikke avgjort: Singel 1 (hull 18 mangler slag), Match. Avslutter du nå, gir matchene ingen poeng.',
-      { exact: false },
-    );
+    const list = 'Ikke avgjort:\n• Singel 1 (hull 18 mangler slag)\n• Match\nAvslutter du nå, gir matchene ingen poeng.';
+    expect(within(screen.getByTestId('cup-finish-undecided')).getByText(list, { exact: false, normalizer: (text) => text })).toBeTruthy();
     await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
     expect(screen.getByTestId('cup-finish-match-undecided')).toHaveTextContent(
       'Ikke avgjort: Singel 1 (hull 18 mangler slag). Avslutter du nå, gir matchen ingen poeng.',

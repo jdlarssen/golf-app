@@ -449,7 +449,7 @@ export default async function CreatorAvsluttPage({
       <div className="px-1">
         <TeeShotOrganizerNotice gameId={gameId} gameMode={game.game_mode} modeConfig={game.mode_config} />
       </div>
-      {matchesNote && <p data-testid="matches-finish-note" className="mb-4 px-1 text-sm text-muted">{matchesNote}</p>}
+      {matchesNote && <p data-testid="matches-finish-note" className="whitespace-pre-line mb-4 px-1 text-sm text-muted">{matchesNote}</p>}
       {body}
     </AppShell>
   );

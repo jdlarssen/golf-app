@@ -70,7 +70,7 @@ describe('what the finish of a round says about its matches (#3174)', () => {
       'seven of them',
       { status: 'active' },
       [1, 2, 3, 4, 5, 6, 7].map((n) => undecided(`M${n}`, [])),
-      'Ikke avgjort: M1, M2, M3, M4, M5 og 2 til. Avslutter du nå, gir matchene ingen poeng.',
+      'Ikke avgjort:\n• M1\n• M2\n• M3\n• M4\n• M5\n• og 2 til\nAvslutter du nå, gir matchene ingen poeng.',
     ],
     ['the players say which match', { status: 'active' }, [undecided('Singel', [], { sides: ['Selma', 'Nina'] })], 'Ikke avgjort: Selma mot Nina · Singel. Avslutter du nå, gir matchen ingen poeng.'],
     ['a finished cup', { status: 'finished' }, [undecided('Singel 1', [18])], null],
@@ -82,6 +82,17 @@ describe('what the finish of a round says about its matches (#3174)', () => {
     db.client = fake.client;
     getCupSnapshot.mockResolvedValue({ leaderboard: { matches } });
     expect(await matchesFinishNote('round-1')).toBe(text);
+  });
+
+  it('the ones without a result start on a line of their own', async () => {
+    db.client = createAdminClientMock({
+      tokens: {},
+      respond: (op) => ({ data: op.filters.some((f) => f.column === 'id') ? { tournament_id: 'cup', tournament: null } : [playing], error: null }),
+    }).client;
+    getCupSnapshot.mockResolvedValue({ leaderboard: { matches: [undecided('Singel 1', []), undecided('Singel 2', [])] } });
+    expect(await matchesFinishNote('round-1')).toBe(
+      'Matchen på runden avsluttes samtidig.\nIkke avgjort:\n• Singel 1\n• Singel 2\nAvslutter du nå, gir matchene ingen poeng.',
+    );
   });
 
   it('a cup that cannot be read leaves the rest of the note', async () => {
