@@ -12,6 +12,7 @@ import { AdminShell } from '@/components/ui/AdminShell';
 import { AppShell } from '@/components/ui/AppShell';
 import { TopBar } from '@/components/ui/TopBar';
 import { Card } from '@/components/ui/Card';
+import { AddressMessage, AddressMessageScope } from '@/components/ui/AddressMessage';
 import { Banner } from '@/components/ui/Banner';
 import { BrassRibbon } from '@/components/ui/BrassRibbon';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -96,13 +97,13 @@ const getEditContext = cache(async () => {
   return { supabase, userId };
 });
 
-export default async function EditGamePage({
-  params,
-  searchParams,
-}: {
-  params: Params;
-  searchParams: SearchParams;
-}) {
+type PageProps = { params: Params; searchParams: SearchParams };
+
+export default async function EditGamePage(props: PageProps) {
+  return <AddressMessageScope>{await draw(props)}</AddressMessageScope>;
+}
+
+async function draw({ params, searchParams }: PageProps) {
   const { id } = await params;
   const sp = await searchParams;
 
@@ -206,9 +207,11 @@ export default async function EditGamePage({
               notice={
                 <div className="mt-4 space-y-2">
                   {errorMessage && (
-                    <Banner tone="error" testId="edit-error-banner">
-                      {errorMessage}
-                    </Banner>
+                    <AddressMessage>
+                      <Banner tone="error" testId="edit-error-banner">
+                        {errorMessage}
+                      </Banner>
+                    </AddressMessage>
                   )}
                   <Banner tone="info">{t('bannerDraft')}</Banner>
                   <Suspense fallback={null}>
@@ -253,18 +256,20 @@ export default async function EditGamePage({
         {(errorMessage || saved) && (
           // The overview pulls its title 24 px up under the top bar
           // (EditOverview), so the banner keeps 16 px to it with mb-10.
-          <div className={`${view === 'overview' ? 'mb-10' : 'mb-4'} space-y-2`}>
-            {errorMessage && (
-              <Banner tone="error" testId="edit-error-banner">
-                {errorMessage}
-              </Banner>
-            )}
-            {saved && (
-              <Banner tone="success" testId="edit-saved-banner">
-                {tBanners('updated')}
-              </Banner>
-            )}
-          </div>
+          <AddressMessage>
+            <div className={`${view === 'overview' ? 'mb-10' : 'mb-4'} space-y-2`}>
+              {errorMessage && (
+                <Banner tone="error" testId="edit-error-banner">
+                  {errorMessage}
+                </Banner>
+              )}
+              {saved && (
+                <Banner tone="success" testId="edit-saved-banner">
+                  {tBanners('updated')}
+                </Banner>
+              )}
+            </div>
+          </AddressMessage>
         )}
         {view === 'overview' ? body : <Card>{body}</Card>}
       </AdminShell>
@@ -291,9 +296,11 @@ export default async function EditGamePage({
 
       <div className="mt-4 space-y-2">
         {errorMessage && (
-          <Banner tone="error" testId="edit-error-banner">
-            {errorMessage}
-          </Banner>
+          <AddressMessage>
+            <Banner tone="error" testId="edit-error-banner">
+              {errorMessage}
+            </Banner>
+          </AddressMessage>
         )}
         <Banner tone="info">{t('bannerDraft')}</Banner>
         <Suspense fallback={null}>

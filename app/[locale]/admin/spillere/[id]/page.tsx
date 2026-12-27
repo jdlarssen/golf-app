@@ -6,6 +6,7 @@ import { getServerClient } from '@/lib/supabase/server';
 import { requireAdmin } from '@/lib/admin/auth';
 import { AdminShell } from '@/components/ui/AdminShell';
 import { TopBar } from '@/components/ui/TopBar';
+import { AddressMessage, AddressMessageScope } from '@/components/ui/AddressMessage';
 import { Banner } from '@/components/ui/Banner';
 import { BrassRibbon } from '@/components/ui/BrassRibbon';
 import { Input } from '@/components/ui/Input';
@@ -64,13 +65,13 @@ function makeRelative(t: ProfileT) {
   };
 }
 
-export default async function PlayerDetailPage({
-  params,
-  searchParams,
-}: {
-  params: Params;
-  searchParams: SearchParams;
-}) {
+type PageProps = { params: Params; searchParams: SearchParams };
+
+export default async function PlayerDetailPage(props: PageProps) {
+  return <AddressMessageScope>{await draw(props)}</AddressMessageScope>;
+}
+
+async function draw({ params, searchParams }: PageProps) {
   const { id } = await params;
   const sp = await searchParams;
   const status = first(sp.status);
@@ -143,12 +144,14 @@ export default async function PlayerDetailPage({
       </div>
 
       {(status === 'updated' || errorMessage) && (
-        <div className="mt-4 space-y-2">
-          {status === 'updated' && (
-            <Banner tone="success" testId="admin-player-updated">{tProfile('updatedBanner')}</Banner>
-          )}
-          {errorMessage && <Banner tone="error" testId="admin-player-error">{errorMessage}</Banner>}
-        </div>
+        <AddressMessage>
+          <div className="mt-4 space-y-2">
+            {status === 'updated' && (
+              <Banner tone="success" testId="admin-player-updated">{tProfile('updatedBanner')}</Banner>
+            )}
+            {errorMessage && <Banner tone="error" testId="admin-player-error">{errorMessage}</Banner>}
+          </div>
+        </AddressMessage>
       )}
 
       {/* Activity section */}

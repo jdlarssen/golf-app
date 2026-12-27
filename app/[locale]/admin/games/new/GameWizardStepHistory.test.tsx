@@ -4,6 +4,7 @@ import { Activity, type ComponentProps } from 'react';
 import type { CourseOption, PlayerOption } from './GameForm';
 import type { CreateGameResult } from './actions';
 import type { FormatForIntent } from '@/lib/formats/getFormatsForIntent';
+import { AddressMessage, AddressMessageScope } from '@/components/ui/AddressMessage';
 import { chooseCourse } from '@/tests/courseAndTimeDriver';
 
 // #1380: URL-en skrives av to ulike grunner, og det er nettopp skillet som må
@@ -555,9 +556,13 @@ describe('GameWizard — #1385 gjenopptatt utkast', () => {
   // «Rediger spill» starts over when a player has come to and nothing was typed. Going
   // through the steps is not typing: each draws its own fields, some with names.
   it.each([
-    ['only looked through the steps', false, 'u0,u1,u2'],
-    ['changed the name', true, 'u0,u1'],
-  ])('a draft where the organiser %s, and then a player came to', (_what, types, loaded) => {
+    ['only looked through the steps', 'stableford', 1, false, 'u0,u1,u2'],
+    ['only looked through the steps', 'stableford', 2, false, 'u0,u1,u2'],
+    ['only looked through the steps', 'wolf', 2, false, 'u0,u1,u2'],
+    ['only looked through the steps', 'skins', 2, false, 'u0,u1,u2'],
+    ['only looked through the steps', 'nassau', 2, false, 'u0,u1,u2'],
+    ['changed the name', 'stableford', 1, true, 'u0,u1'],
+  ] as const)('a draft where the organiser %s (%s, back to step %d), and then a player came to', (_what, mode, last, types, loaded) => {
     const ids = (n: number) => Array.from({ length: n }, (_, i) => `u${i}`);
     const four: PlayerOption[] = ids(4).map((id) => ({ ...PLAYERS[0], id, name: `Spiller ${id}` }));
     const page = (n: number) => (
@@ -568,7 +573,7 @@ describe('GameWizard — #1385 gjenopptatt utkast', () => {
           mode: { kind: 'edit-draft', gameId: 'game-1', saveDraftAction: async () => {}, publishAction: async () => {} },
           initialValues: {
             name: 'Kveldsrunden',
-            game_mode: 'stableford',
+            game_mode: mode,
             team_size: 1,
             course_id: 'course-1',
             tee_box_id: 'tee-1',
@@ -582,12 +587,36 @@ describe('GameWizard — #1385 gjenopptatt utkast', () => {
     searchString = 'step=5';
     const { container, rerender } = render(page(2));
     if (types) fireEvent.change(screen.getByLabelText(/^navn på runden$/i), { target: { value: 'Finalen' } });
-    for (const step of [4, 3, 2, 1]) {
+    for (const step of [4, 3, 2, 1].filter((n) => n >= last)) {
       fireEvent.click(screen.getByRole('button', { name: /^tilbake$/i }));
       expect(searchString).toBe(step === 1 ? '' : `step=${step}`);
     }
     rerender(page(3));
     expect(container.querySelector<HTMLInputElement>('input[name=roster_loaded_ids]')!.value).toBe(loaded);
+  });
+  it('a draft that could not be saved says only that, not the error from the address, on any step', async () => {
+    searchString = 'step=5';
+    render(
+      <AddressMessageScope>
+        {wizardElement({
+          mode: {
+            kind: 'edit-draft',
+            gameId: 'game-1',
+            saveDraftAction: async () => ({ error: 'db_game' }),
+            publishAction: async () => {},
+          },
+          initialValues: { name: 'Kveldsrunden', game_mode: 'stableford', course_id: 'course-1', tee_box_id: 'tee-1', players: [] },
+          initialIntent: 'kompis',
+          notice: <AddressMessage>Klarte ikke å lagre spillerne</AddressMessage>,
+        })}
+      </AddressMessageScope>,
+    );
+    expect(screen.getByText('Klarte ikke å lagre spillerne')).toBeInTheDocument();
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: /lagre som utkast/i })));
+    expect(screen.getByTestId('wizard-submit-error')).toBeInTheDocument();
+    expect(screen.queryByText('Klarte ikke å lagre spillerne')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^tilbake$/i }));
+    expect(screen.queryByText('Klarte ikke å lagre spillerne')).toBeNull();
   });
   // #2566 (guard, green before the fix): a draft resumed in the wizard shows
   // the stored team handicap (% of the sum) as % of the team average on «Klar?»,

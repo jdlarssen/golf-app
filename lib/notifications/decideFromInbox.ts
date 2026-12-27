@@ -18,7 +18,7 @@ export type DecideRegistrationResult =
   | { ok: false; reason: DecisionFailure | 'error' };
 
 export type DecideCourseProposalResult =
-  | { ok: true; outcome: 'approved' | 'rejected'; courseId: string; courseName: string; courseSlug: string }
+  | { ok: true; outcome: 'approved' | 'rejected'; courseName: string; courseSlug: string }
   | { ok: false; reason: ProposalDecisionFailure };
 
 type DecideOpts = {
@@ -124,7 +124,6 @@ async function decideProposal(
     return {
       ok: true,
       outcome: result.outcome,
-      courseId: result.courseId,
       courseName: result.courseName,
       courseSlug: result.courseSlug,
     };

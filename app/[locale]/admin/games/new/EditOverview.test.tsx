@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { GameForm, type CourseOption, type InitialValues, type PlayerOption } from './GameForm';
 import type { EditNav } from './EditOverview';
+import { AddressMessage, AddressMessageScope } from '@/components/ui/AddressMessage';
 
 // «Rediger spill» for a scheduled game (#2322): the overview is GameForm's
 // `view="overview"`, so it reads the same form state the parts save.
@@ -213,4 +214,23 @@ describe('a refused save in «Rediger spill»', () => {
       expect(sent[1]).toEqual(sent[0]);
     },
   );
+
+  it('only the refusal is said: the message from the address goes', async () => {
+    render(
+      <AddressMessageScope>
+        <AddressMessage>Klarte ikke å lagre spillerne</AddressMessage>
+        <GameForm
+          courses={COURSES}
+          players={PLAYERS}
+          initialValues={INITIAL}
+          mode={{ kind: 'edit-scheduled', gameId: 'game-1', updateAction: async () => ({ error: 'tee_off_in_past' }) }}
+          view="full"
+        />
+      </AddressMessageScope>,
+    );
+    expect(screen.getByText('Klarte ikke å lagre spillerne')).toBeInTheDocument();
+    await act(async () => void fireEvent.click(screen.getByTestId('save-changes')));
+    expect(screen.getByTestId('game-form-error')).toHaveTextContent('fortiden');
+    expect(screen.queryByText('Klarte ikke å lagre spillerne')).toBeNull();
+  });
 });

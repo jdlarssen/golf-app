@@ -39,7 +39,7 @@ vi.mock('@/lib/games/registrationDecisionCore', () => ({
 }));
 
 const revalidatePath = vi.fn();
-vi.mock('@/lib/i18n/revalidateLocalePath', () => ({
+vi.mock('next/cache', () => ({
   revalidatePath: (...args: unknown[]) => revalidatePath(...args),
 }));
 
@@ -52,6 +52,7 @@ const ID = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')
 const NOTE = ID(9001);
 const REQ = ID(9002);
 const PROPOSAL = ID(9004);
+const COURSE_EDIT_PAGES = ['/[locale]/admin/courses/[id]/edit', 'page'];
 const CTX = { request: {}, game: { id: ID(9003) }, actorId: 'user-1' };
 
 beforeEach(() => {
@@ -234,12 +235,11 @@ describe('decideCourseProposalFromInbox', () => {
     expect(await decideCourseProposalFromInbox(NOTE, PROPOSAL, decision)).toEqual({
       ok: true,
       outcome: decision === 'approve' ? 'approved' : 'rejected',
-      courseId: ID(9005),
       courseName: 'Losby',
       courseSlug: 'losby',
     });
-    // The browser's «back» must not show the course as it was before the proposal.
-    expect(revalidatePath.mock.calls).toEqual(decision === 'approve' ? [[`/admin/courses/${ID(9005)}/edit`]] : []);
+    // The browser's «back» must not show the course, or its proposals, as they were.
+    expect(revalidatePath.mock.calls).toEqual([COURSE_EDIT_PAGES]);
     expect(decideProposalMock).toHaveBeenCalledWith({ client: SERVER_CLIENT, proposalId: PROPOSAL, decision });
     expect(archiveMock).not.toHaveBeenCalled();
     expect(markSettledMock).not.toHaveBeenCalled();
@@ -253,6 +253,8 @@ describe('decideCourseProposalFromInbox', () => {
       const { decideCourseProposalFromInbox } = await import('./actions');
       expect(await decideCourseProposalFromInbox(NOTE, PROPOSAL, 'approve')).toEqual({ ok: false, reason });
       expect(markSettledMock).toHaveBeenCalledWith({ userId: 'user-1', ids: [NOTE] });
+      // Another admin was first, so the course is not as this browser last saw it.
+      expect(revalidatePath.mock.calls).toEqual([COURSE_EDIT_PAGES]);
     },
   );
 

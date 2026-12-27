@@ -1,6 +1,7 @@
 import { Activity, type ReactElement } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
+import { AddressMessage, AddressMessageScope } from '@/components/ui/AddressMessage';
 import { findMount, readsByTable } from '@/tests/pageMount';
 
 // Next keeps the last pages alive while they are hidden, with what the fields held.
@@ -33,10 +34,13 @@ const NINA = {
   level: 'normal',
 };
 
-async function form(row: Partial<typeof NINA>) {
+async function drawn(row: Partial<typeof NINA>, address: { status?: string; error?: string } = {}) {
   state.client = readsByTable(() => ({ ...NINA, ...row }));
-  const page = await AdminPlayerPage({ params: Promise.resolve({ id: 'nina' }), searchParams: Promise.resolve({}) });
-  return (await findMount(page, PlayerForm)) as ReactElement;
+  return AdminPlayerPage({ params: Promise.resolve({ id: 'nina' }), searchParams: Promise.resolve(address) });
+}
+
+async function form(row: Partial<typeof NINA>) {
+  return (await findMount(await drawn(row), PlayerForm)) as ReactElement;
 }
 
 const hcp = () => screen.getByLabelText('formHcp') as HTMLInputElement;
@@ -75,4 +79,23 @@ it('a refused save says why, and everything that was typed and chosen stands', a
   await save();
   expect(sent[0]).toEqual(expect.arrayContaining(['nickname=Nina B', 'level=senior']));
   expect(sent[1]).toEqual(sent[0]);
+});
+
+it.each([
+  ['the receipt of the last save', { status: 'updated' }, 'admin-player-updated'],
+  ['an old error', { error: 'target_active' }, 'admin-player-error'],
+])('a refused save takes away %s from the address', async (_what, address, shown) => {
+  vi.mocked(updateUser).mockResolvedValue({ error: 'email_in_use' });
+  const page = await drawn({}, address);
+  expect(page.type).toBe(AddressMessageScope);
+  render(
+    <AddressMessageScope>
+      {await findMount(page, AddressMessage)}
+      {await findMount(page, PlayerForm)}
+    </AddressMessageScope>,
+  );
+  expect(screen.getByTestId(shown)).toBeInTheDocument();
+  await act(async () => void fireEvent.click(screen.getByRole('button')));
+  expect(screen.getByTestId('admin-player-form-error')).toBeInTheDocument();
+  expect(screen.queryByTestId(shown)).toBeNull();
 });
