@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 vi.mock('./flightActions', () => ({
   suggestTeamAssignment: vi.fn(),
@@ -40,5 +40,31 @@ describe('LagSeksjon — lag mot lagstørrelsen (#2569)', () => {
     );
     expect(screen.queryByTestId('team-card-2-size-line')).toBeNull();
     expect(screen.queryByTestId('team-card-3-size-line')).toBeNull();
+  });
+});
+
+describe('LagSeksjon: a team changed elsewhere', () => {
+  const two = (nina: number) =>
+    [
+      ['ola', 1],
+      ['nina', nina],
+    ].map(([id, team]) => ({
+      user_id: String(id),
+      team_number: Number(team),
+      withdrawn_at: null,
+      displayName: String(id),
+    }));
+  const picker = (id: string) => within(screen.getByTestId(`team-move-${id}`)).getByRole<HTMLSelectElement>('combobox');
+
+  it('the picker shows the new team, and a choice for another player stands', async () => {
+    const { LagSeksjon } = await import('./LagSeksjon');
+    const section = (nina: number) => (
+      <LagSeksjon gameId="g1" teamSize={2} gameMode="texas_scramble" players={two(nina)} beforeStart />
+    );
+    const { rerender } = render(section(1));
+    fireEvent.change(picker('ola'), { target: { value: '2' } });
+    rerender(section(2));
+    expect(picker('nina').value).toBe('2');
+    expect(picker('ola').value).toBe('2');
   });
 });
