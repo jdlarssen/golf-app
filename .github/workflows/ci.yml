@@ -242,6 +242,10 @@ jobs:
           done
           echo "E2E_ADMIN_EMAIL=e2e-admin@example.test" >> "$GITHUB_ENV"
           echo "E2E_PLAYER_EMAIL=e2e-player@example.test" >> "$GITHUB_ENV"
+          # For the proof that calls the start sweep: a new value in each run, for the site and the script.
+          CRON_SECRET=$(openssl rand -hex 24)
+          echo "::add-mask::$CRON_SECRET"
+          echo "CRON_SECRET=$CRON_SECRET" >> "$GITHUB_ENV"
 
       - name: Seed the local database
         if: inputs.target != 'staging'

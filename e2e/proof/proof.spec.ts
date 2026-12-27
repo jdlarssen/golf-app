@@ -2,13 +2,18 @@ import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
+type Proof = { name: string; about: string; minutes: number; noWorker?: true };
+/** Calls the start sweep, which takes every round in the database that is due. So it runs in both engines before the rest. */
+const FIRST: readonly Proof[] = [{ name: 'cupstart', about: 'en cuprunde som ikke kan starte, gir ett varsel', minutes: 4 }];
+/** Makes two more players friends, so it runs after the rest. */
+const LAST: readonly Proof[] = [{ name: 'varsler', about: 'et slag gir varsel én gang per runde', minutes: 6 }];
 /**
  * The browser proofs, one test per script in this folder. They run in the e2e
  * job (@gate) against `next start` and the local database of the run. A proof is
  * a plain node script so that it also runs against a preview and the shared test
  * database. Green here never sets `staging-verified` (docs/staging-testing.md).
  */
-const PROOFS: readonly { name: string; about: string; minutes: number; noWorker?: true }[] = [
+const PROOFS: readonly Proof[] = [
   { name: 'gv', about: 'gamle verdier PR 1: profilen og tilbake-knappen', minutes: 4 },
   { name: 'gv2', about: 'gamle verdier PR 1: skjemaene viser det som er lagret', minutes: 7 },
   { name: 'gv3', about: 'gamle verdier PR 2 og nedtellingen: åtte forløp', minutes: 10 },
@@ -69,14 +74,13 @@ test.describe('Nettleserprøver @gate', () => {
   });
 
   // Safari's engine last: most of the players have an iPhone, and the red points of the first round are known by then.
-  for (const engine of ['chromium', 'webkit'] as const) {
-    for (const { name, about, minutes, noWorker } of PROOFS) {
-      test(`${engine} ${name}: ${about}`, async () => {
-        test.setTimeout((minutes + 1) * 60_000);
-        const { code, log } = await node(name, engine, minutes, noWorker);
-        await test.info().attach('logg', { body: log, contentType: 'text/plain' });
-        expect(code, log.split('\n').filter((line) => /^(FEIL|STOPPET)|Error/.test(line.trim())).join('\n')).toBe(0);
-      });
-    }
+  const inBoth = (proofs: readonly Proof[]) => (['chromium', 'webkit'] as const).flatMap((engine) => proofs.map((proof) => ({ engine, ...proof })));
+  for (const { engine, name, about, minutes, noWorker } of [...inBoth(FIRST), ...inBoth(PROOFS), ...inBoth(LAST)]) {
+    test(`${engine} ${name}: ${about}`, async () => {
+      test.setTimeout((minutes + 1) * 60_000);
+      const { code, log } = await node(name, engine, minutes, noWorker);
+      await test.info().attach('logg', { body: log, contentType: 'text/plain' });
+      expect(code, log.split('\n').filter((line) => /^(FEIL|STOPPET)|Error/.test(line.trim())).join('\n')).toBe(0);
+    });
   }
 });
