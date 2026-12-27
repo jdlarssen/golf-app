@@ -87,7 +87,7 @@ import { fetchOwnProfile, readBeforeSave, saveHandicap, type OwnProfile } from '
 import { confirmParticipation } from '../data/rosterActions';
 import { displayName } from '../lib/display';
 import { MODERATION_TEXT } from '../lib/moderationCopy';
-import { describeHandicapSaveFailure } from '../lib/handicapCopy';
+import { describeHandicapSaveFailure, handicapNowLine, HANDICAP_TEXT } from '../lib/handicapCopy';
 import { isHandicapAgeStale } from '../lib/profileCopy';
 import { flightPickerVisible } from '../lib/flightPicker';
 import { paymentView } from '../lib/paymentView';
@@ -187,7 +187,8 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   const [confirming, setConfirming] = useState(false);
   // `confirming` is drawn one render late; the ref stops a second tap before that.
   const confirmingHcp = useRef(false);
-  const [receipt, setReceipt] = useState(false);
+  // Linja der handicapkortet sto: du lagret det, eller det er alt endret et annet sted.
+  const [receipt, setReceipt] = useState<'saved' | 'elsewhere' | null>(null);
   // #3019: arket «Rapporter eller blokker» fra startbilletten (tegning 9 og 10).
   const [moderationOpen, setModerationOpen] = useState(false);
   // #3042 K17: arket «Slag i gruppa» fra «Se alle» på billetten.
@@ -493,6 +494,8 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
       if (read.ok && read.profile.hcpIndex !== hcpCard.hcp) {
         // Endret et annet sted. Vis tallet, og la spilleren svare på det.
         setProfile(read.profile);
+        // Er datoen også ny, har kortet ingenting å spørre om. Da sier linja hvilket tall som gjelder.
+        if (!isHandicapAgeStale(read.profile.handicapUpdatedAt)) setReceipt('elsewhere');
         return;
       }
       result = read.ok ? await saveHandicap(read.profile, hcpCard.hcp) : read;
@@ -511,6 +514,9 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     setProfile({ ...hcpCard.profile, handicapUpdatedAt: new Date().toISOString() });
     void loadProfile();
   };
+
+  const nowElsewhere = receipt === 'elsewhere' && profile?.hcpIndex != null ? handicapNowLine(profile.hcpIndex) : null;
+  const receiptText = receipt === 'saved' ? HANDICAP_TEXT.receipt : nowElsewhere;
 
   const sheetProfile = sheet.profile;
   const closeSheet = (after: 'update' | 'receipt') => {
@@ -537,7 +543,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
 
   const onHandicapSaved = (signed: number) => {
     if (profile) setProfile({ ...profile, hcpIndex: signed, handicapUpdatedAt: new Date().toISOString() });
-    setReceipt(true);
+    setReceipt('saved');
     void loadProfile();
     closeSheet('receipt');
   };
@@ -636,7 +642,9 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
           updateRef={updateRef}
         />
       ) : null}
-      {receipt && game.status === 'scheduled' ? <HandicapReceipt receiptRef={receiptRef} /> : null}
+      {receiptText !== null && game.status === 'scheduled' ? (
+        <HandicapReceipt text={receiptText} receiptRef={receiptRef} />
+      ) : null}
       {sheetProfile?.hcpIndex != null && sheetProfile.handicapUpdatedAt != null ? (
         <HandicapSheet
           key={sheet.opening}
