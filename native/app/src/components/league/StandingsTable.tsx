@@ -33,6 +33,7 @@ import { RESULT_TEXT_CAP } from '../leaderboard/resultTextCap';
 import { Tap } from '../Tap';
 import type { AppLeagueView } from '../../../../../lib/league/appLeagueView';
 import {
+  FIT_ROUNDS,
   formatRoundCell,
   formatSeasonValue,
   roundCellValue,
@@ -60,8 +61,6 @@ const RANK_W = 30;
 const SUM_W = 54;
 const ROUND_W = 36;
 const GAP = 4;
-/** Så mange runder får plass i bredden ved siden av navnet. */
-const FIT_ROUNDS = 3;
 /** Navnekolonnen når rundene ruller. */
 const NAME_W_SCROLL = 110;
 /** Radhøyden når tabellen er delt i lag. */

@@ -17,6 +17,12 @@
  * table (`leagueTable`, `myRoundCell`), so the number is the table's.
  */
 
+/**
+ * #3042: a table with this many opened rounds or fewer has room for every
+ * column and looks the same as before. With more, only the rounds scroll.
+ */
+export const FIT_ROUNDS = 3;
+
 /** Writes `value` with exactly `decimals` decimals in the caller's locale. */
 export type FormatDecimal = (value: number, decimals: number) => string;
 
