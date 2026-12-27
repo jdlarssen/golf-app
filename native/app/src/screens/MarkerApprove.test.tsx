@@ -228,9 +228,10 @@ describe('markøren kommer tilbake til kortet', () => {
     expect(screen.getByTestId('marker-action-error')).toHaveTextContent('Spillet er ikke aktivt lenger.');
   });
 
-  it('en annen skjerm ligger oppå når svaret kommer: beskjeden leses ikke opp der', async () => {
+  it('en annen skjerm ligger oppå når svaret kommer: beskjeden leses opp når markøren er tilbake, ikke før', async () => {
     mockCards = [withStrokes(5), withStrokes(9)];
-    await render(element());
+    mockLast = withStrokes(9);
+    const view = await render(element());
     await screen.findByTestId('marker-screen');
     spoken.mockClear();
     mockFocused = false;
@@ -238,6 +239,8 @@ describe('markøren kommer tilbake til kortet', () => {
     mockFocused = true;
     expect(screen.getByTestId('marker-action-error')).toHaveTextContent(CHANGED);
     expect(spoken).not.toHaveBeenCalled();
+    await view.rerender(element());
+    expect(spoken.mock.calls).toEqual([[CHANGED]]);
   });
 
   it('sendt tilbake, men kortet kunne ikke leses på nytt: kvitteringen står', async () => {
