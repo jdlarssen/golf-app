@@ -435,6 +435,51 @@ describe('kampen er borte fra lista mens spørsmålet om den står', () => {
   });
 });
 
+describe('kampen går ut av lista mens ditt eget trykk er underveis', () => {
+  const GONE = 'Kampen er ikke i gang lenger. Noen andre rakk kanskje å avslutte den.';
+  const pressDuringWake = async () => {
+    answer({ ok: true, view: room({ activeMatches: [levert] }) });
+    await renderFinish();
+    await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
+    let read: (result: Load) => void = () => {};
+    (fetchCupManage as jest.Mock).mockImplementationOnce(() => new Promise((resolve) => (read = resolve)));
+    await act(async () => fireForeground());
+    let finish: (result: { ok: true; alreadyFinished: boolean } | { ok: false; reason: string }) => void = () => {};
+    (finishCupMatch as jest.Mock).mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    await fireEvent.press(screen.getByTestId('cup-finish-match-submit'));
+    answer({ ok: true, view: room({ activeMatches: [] }) });
+    await act(async () => read({ ok: true, view: room({ activeMatches: [] }) }));
+    expect(screen.queryByTestId('cup-finish-match-gone')).toBeNull();
+    expect(screen.getByTestId('cup-finish-match-submit')).toHaveTextContent('Avslutter …');
+    expect(spoken).not.toHaveBeenCalled();
+    return (result: Parameters<typeof finish>[0]) => act(async () => finish(result));
+  };
+
+  it('svaret er ja: «Kampen er avsluttet.», og ingenting om noen andre', async () => {
+    const answered = await pressDuringWake();
+    await answered({ ok: true, alreadyFinished: false });
+    expect(screen.getByTestId('cup-finish-match-done')).toHaveTextContent('Kampen er avsluttet.');
+    expect(spoken).not.toHaveBeenCalled();
+  });
+
+  it.each(['not_active', 'network'])('svaret er %s: da kommer beskjeden, og den leses opp', async (reason) => {
+    const answered = await pressDuringWake();
+    await answered({ ok: false, reason });
+    expect(screen.getByTestId('cup-finish-match-gone')).toHaveTextContent(GONE);
+    expect(spoken.mock.calls).toEqual([[GONE]]);
+  });
+});
+
+it.each(['cup', 'match'] as const)('%s: er cupen borte når du trykker, leses ikke en feil som ikke står på skjermen', async (kind) => {
+  answer({ ok: true, view: room({ activeMatches: [levert] }) }, { ok: false, reason: 'not_found' });
+  await renderFinish();
+  if (kind === 'match') await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
+  ((kind === 'cup' ? finishCup : finishCupMatch) as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'not_found' });
+  await fireEvent.press(screen.getByTestId(kind === 'cup' ? 'cup-finish-submit' : 'cup-finish-match-submit'));
+  expect(screen.getByTestId('cup-finish-failed')).toHaveTextContent(/^Fant ikke cupen\./);
+  expect(spoken).not.toHaveBeenCalled();
+});
+
 describe('telefonen våkner mens trykket sendes, og svaret kommer aldri', () => {
   const loseAnswer = async (kind: 'cup' | 'match', ...next: Load[]) => {
     answer({ ok: true, view: room({ activeMatches: [levert] }) }, ...next);
