@@ -311,3 +311,16 @@ it('dratt tilbake til det lagrede tallet: arket følger serveren igjen', async (
   await rerender(sheet(11.9));
   expect(save()).toHaveTextContent('Lagre 11,9');
 });
+
+it('det lagrede tallet skrevet i feltet er ikke et valg: arket følger serveren', async () => {
+  const sheet = (stored: number) => (
+    <HandicapSheet open stored={stored} updatedAt={UPDATED} onSave={jest.fn()} onSaved={jest.fn()} onCancel={jest.fn()} />
+  );
+  const { rerender } = await render(sheet(12.4));
+  await step('increment', 3);
+  await fireEvent.press(screen.getByText('Skriv inn tallet'));
+  await fireEvent.changeText(screen.getByTestId('hcp-sheet-field'), '12,4');
+  await fireEvent(screen.getByTestId('hcp-sheet-field'), 'blur');
+  await rerender(sheet(11.9));
+  expect(save()).toHaveTextContent('Lagre 11,9');
+});
