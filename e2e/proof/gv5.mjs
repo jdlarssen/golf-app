@@ -34,6 +34,9 @@ const tile = (p, k) => p.locator('label:visible', { hasText: who[k].name, has: p
 const add = async (p, k) => { await tile(p, k).click(); await p.waitForTimeout(600); };
 const chip = (p, k) => p.locator('button:visible[aria-label^="Fjern "]', { hasText: who[k].name });
 
+// The lists show the players Kari shares a round or a club with, so there is one round with everybody.
+await game(`TEST-Felles-${n}`, 'scheduled', Object.keys(who));
+
 await walk(1, 'Et avslag i «Rediger spill»', async () => {
   const id = await game(`TEST-Avslag-${n}`, 'scheduled', ['kari', 'ola']); const page = await enter(who.kari.email); const part = `/games/${id}/rediger?del=innstillinger`;
   // «db_players» is what an earlier save leaves in the address when the players could not be saved.
@@ -47,6 +50,7 @@ await walk(1, 'Et avslag i «Rediger spill»', async () => {
   say('valget står etter avslaget', await inForm(page, 'require_peer_approval'), chosen); say('den gamle feilen er borte', await seen(page, 'edit-error-banner').count(), 0);
   say('ingenting er lagret', must(await db.from('games').select('require_peer_approval').eq('id', id).single()).require_peer_approval, stored); await shot(page, '1-avslag');
   await inForm(page, 'game_mode', 'stableford'); await seen(page, 'save-changes').click(); await page.waitForURL(/status=updated/, { timeout: 60000 }); await page.waitForTimeout(2000);
+  say('kvitteringen står', await seen(page, 'edit-saved-banner').count(), 1);
   say('neste «Lagre» sendte valget', must(await db.from('games').select('require_peer_approval').eq('id', id).single()).require_peer_approval, chosen);
   await go(page, part); say('åpnet igjen: valget står', await inForm(page, 'require_peer_approval'), chosen); say('åpnet igjen: setningen er borte', await seen(page, 'game-form-error').count(), 0);
 });
@@ -74,14 +78,13 @@ await walk(3, 'Et utkast: legg til, lagre, åpne igjen, fjern, lagre', async () 
     await page.locator('button:visible', { hasText: 'Lagre som utkast' }).last().click(); await page.waitForURL(/status=updated/, { timeout: 60000 }); await page.waitForTimeout(2000);
   };
   await go(page, step4); await add(page, 'aksel'); await save(); say('Aksel er lagt til', await roster(id), 'aksel, kari, ola');
-  await go(page, step4); say('åpnet igjen: Aksel er krysset av', await tile(page, 'aksel').locator('input').isChecked(), true); await shot(page, '3-aapnet-igjen');
+  await go(page, step4); say('åpnet igjen: steget i adressen', new URL(page.url()).searchParams.get('step'), '4'); say('åpnet igjen: Aksel er krysset av', await tile(page, 'aksel').locator('input').isChecked(), true); await shot(page, '3-aapnet-igjen');
   await tile(page, 'aksel').click(); await page.waitForTimeout(600); await save(); say('Aksel er fjernet', await roster(id), 'kari, ola');
 });
 
 await walk(4, 'En planlagt runde: legg til, lagre, åpne igjen, fjern, lagre', async () => {
   const id = await game(`TEST-Spillerliste-${n}`, 'scheduled', ['kari', 'ola']); const page = await enter(who.kari.email); const part = `/games/${id}/rediger?del=spillere`;
   const save = async () => { await seen(page, 'save-changes').click(); await page.waitForURL(/status=updated/, { timeout: 60000 }); await page.waitForTimeout(2500); };
-  // The list on a planned round has the players Kari shares a round or a club with: Per, not Aksel.
   await go(page, `/games/${id}/rediger`); await go(page, part); await add(page, 'per'); await save(); say('Per er lagt til', await roster(id), 'kari, ola, per');
   await go(page, '/profile'); await go(page, part); say('åpnet igjen: Per står i lista', await chip(page, 'per').count(), 1); await shot(page, '4-aapnet-igjen');
   await chip(page, 'per').click(); await page.waitForTimeout(600); await save(); say('Per er fjernet', await roster(id), 'kari, ola');
