@@ -9,7 +9,7 @@
 // pågår, og til en henting som startet etterpå har svart.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { useEffect, type ComponentProps } from 'react';
+import { Profiler, useEffect, type ComponentProps } from 'react';
 import { StyleSheet } from 'react-native';
 import { mockKeyboard } from '../../test/keyboardMock';
 import { resetServer, server, sideClaimsModule, writeSideAs } from '../../test/sideClaimsServer';
@@ -483,6 +483,30 @@ describe('SideContestCard: et tall skrevet i avstanden', () => {
     await fireEvent(input(), 'endEditing');
     await press('sheet-done');
     expect(record).not.toHaveBeenCalled();
+  });
+
+  it('+ rett etter at flightkameratens vinner er tegnet, bygger på den nye vinneren', async () => {
+    writeSideAs('tore', { category: 'closest_to_pin', holeNumber: 7, winnerUserId: 'marte', distanceM: 2 });
+    // `onRender` kjører når det nye er tegnet, men før effektene som venter til etterpå.
+    let armed = false;
+    await render(
+      <Profiler
+        id="card"
+        onRender={() => {
+          if (!armed || field() !== '3,0') return;
+          armed = false;
+          fireEvent.press(screen.getByTestId(`${ID}-distance-plus`));
+        }}
+      >
+        <Harness />
+      </Profiler>,
+    );
+    await openSheet();
+    writeSideAs('tore', { category: 'closest_to_pin', holeNumber: 7, winnerUserId: 'jonas', distanceM: 3 });
+    armed = true;
+    await act(() => harness.poll());
+    expect(armed).toBe(false);
+    expect(record.mock.calls.map(([w]) => [w.winnerUserId, w.distanceM])).toEqual([['jonas', 3.5]]);
   });
 
   it('en flightkamerat som endrer avstanden mens feltet bare har fokus, overskrives ikke', async () => {

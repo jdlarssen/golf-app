@@ -14,7 +14,7 @@
 // når en kamerat skrev rett etter deg. Feiler lagringen, hopper valget tilbake.
 // Lagringene går én om gangen, så raske trykk på + aldri lander i feil
 // rekkefølge, og hvert trykk regner fra forrige trykk.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { startChoiceSave, unsavedError } from '../../../../../lib/choices/unsavedChoices';
 import type { HoleContest, SideContestCategory } from '../../../../../lib/games/sideContest';
 import { recordSideClaim, type SideClaim } from '../../data/sideClaims';
@@ -117,8 +117,9 @@ export function SideContestCard({
 
   // Svaret som gjelder akkurat nå. To raske trykk kan komme før kortet er tegnet på
   // nytt, og da skal det andre regne fra det første, ikke fra det som står tegnet.
+  // Layout-effekt: et svar fra flighten gjelder fra det er tegnet, ikke litt etterpå.
   const standing = useRef(answer);
-  useEffect(() => {
+  useLayoutEffect(() => {
     standing.current = answer;
   });
 
