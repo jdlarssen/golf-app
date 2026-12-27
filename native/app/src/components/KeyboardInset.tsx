@@ -35,10 +35,21 @@
 // much of it the keyboard covers and scrolls the focused field into view
 // (RCTScrollViewComponentView `_keyboardWillChangeFrame`). A root inset would not
 // scroll the field there, so the root is left alone on iOS and every screen with a
-// text field spreads KEYBOARD_SCROLL_PROPS on its ScrollView. Android ignores the
-// prop, so the two never add up.
-import { useEffect, useState, type ReactNode } from 'react';
-import { Keyboard, Platform, View, type LayoutChangeEvent } from 'react-native';
+// text field spreads KEYBOARD_SCROLL_PROPS on its ScrollView. Android ignores
+// `automaticallyAdjustKeyboardInsets`, so the two never add up.
+//
+// The same props also let the first tap through while the keyboard is up, on both
+// platforms (KEYBOARD_TAP_PROPS). A button that cannot be undone asks
+// `useKeyboardGuard` first, so there the first tap still only closes the keyboard.
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import {
+  Keyboard,
+  Platform,
+  TextInput,
+  View,
+  type LayoutChangeEvent,
+  type ScrollViewProps,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { useWindowInsets } from './windowInsets';
@@ -46,20 +57,23 @@ import { useWindowInsets } from './windowInsets';
 /**
  * #3097 G/J: a tap on a button, card or chip goes through while the keyboard is
  * up; a tap on empty space still closes it. With RN's default (`'never'`) the
- * ScrollView takes the first tap and only closes the keyboard. A sheet (Modal)
- * gets its touches through every ScrollView above it in the React tree too, so
- * the screen's ScrollView decides for its sheets as well. Spread next to
- * KEYBOARD_SCROLL_PROPS on the wizard's ScrollView, and on its own on a sheet's
- * ScrollView, where the sheet's KeyboardAvoidingView does the lifting. Other
- * screens set the prop themselves where they need it.
+ * ScrollView takes the first tap and only closes the keyboard. One such ScrollView
+ * above the button in the React tree is enough, and a sheet (Modal) gets its
+ * touches through the screen's ScrollView too. So a screen without a text field of
+ * its own spreads this when a sheet on it has one, and so does a sheet's own
+ * ScrollView, where the sheet's KeyboardAvoidingView does the lifting.
  */
 export const KEYBOARD_TAP_PROPS = { keyboardShouldPersistTaps: 'handled' } as const;
 
 /**
- * Spread on the ScrollView of every screen with a text field (iOS keeps the
- * focused field above the keyboard; Android ignores it and uses KeyboardInset).
+ * Spread on the ScrollView of every screen with a text field. iOS keeps the focused
+ * field above the keyboard (Android ignores that part and uses KeyboardInset), and
+ * the first tap on a button goes through on both.
  */
-export const KEYBOARD_SCROLL_PROPS = { automaticallyAdjustKeyboardInsets: true } as const;
+export const KEYBOARD_SCROLL_PROPS: Pick<
+  ScrollViewProps,
+  'automaticallyAdjustKeyboardInsets' | 'keyboardShouldPersistTaps'
+> = { automaticallyAdjustKeyboardInsets: true, ...KEYBOARD_TAP_PROPS };
 
 /**
  * Whether the software keyboard is up, on both platforms. A screen that pads its
@@ -81,6 +95,29 @@ export function useKeyboardShown(): boolean {
     };
   }, []);
   return shown;
+}
+
+/** Before API 30 Android guesses the keyboard from layout changes, so the events are not certain. */
+const KEYBOARD_EVENTS_RELIABLE_FROM = 30;
+
+/**
+ * For a button the player cannot undo («Lever»), and for the backdrop of a sheet
+ * with a text field: while the keyboard is up, the first tap only closes it. Call
+ * the returned function first in the handler, and stop when it answers `true`.
+ *
+ * It reads at the tap, with the rule RN's ScrollView uses (`_keyboardIsDismissible`):
+ * a field has focus, and the keyboard is up or may be. Without a focused field there
+ * is nothing to close, and the tap goes through.
+ */
+export function useKeyboardGuard(): () => boolean {
+  const shown = useKeyboardShown();
+  return useCallback(() => {
+    if (TextInput.State.currentlyFocusedInput() == null) return false;
+    const unsure = Platform.OS === 'android' && Number(Platform.Version) < KEYBOARD_EVENTS_RELIABLE_FROM;
+    if (!shown && !Keyboard.isVisible() && !unsure) return false;
+    Keyboard.dismiss();
+    return true;
+  }, [shown]);
 }
 
 /**

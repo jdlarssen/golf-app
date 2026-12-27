@@ -9,7 +9,14 @@
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
 import { Keyboard, Platform, Text } from 'react-native';
 import { themeFor } from '../theme';
-import { KEYBOARD_TAP_PROPS, KeyboardInset, useKeyboardShown } from './KeyboardInset';
+import { mockKeyboard } from '../test/keyboardMock';
+import {
+  KEYBOARD_SCROLL_PROPS,
+  KEYBOARD_TAP_PROPS,
+  KeyboardInset,
+  useKeyboardGuard,
+  useKeyboardShown,
+} from './KeyboardInset';
 
 type KeyboardEvent = { endCoordinates: { height: number; screenY: number } };
 type Listener = (e: KeyboardEvent) => void;
@@ -221,6 +228,69 @@ const FIELD_COMPONENTS: Record<string, { host: string; scrollTestID: string } | 
 // skjermene), «Rett banen» setter den selv.
 it('KEYBOARD_TAP_PROPS slipper et trykk fram med tastaturet oppe', () => {
   expect(KEYBOARD_TAP_PROPS).toEqual({ keyboardShouldPersistTaps: 'handled' });
+});
+
+it('KEYBOARD_SCROLL_PROPS slipper også trykket fram, så hver skjerm med tekstfelt gjør det', () => {
+  expect(KEYBOARD_SCROLL_PROPS).toEqual({
+    automaticallyAdjustKeyboardInsets: true,
+    keyboardShouldPersistTaps: 'handled',
+  });
+});
+
+// Vakten på knappene som ikke kan angres («Lever») og på bakteppet til et ark med
+// felt. Regelen er rullefeltets egen (`_keyboardIsDismissible` i RN).
+describe('useKeyboardGuard: første trykk lukker bare tastaturet', () => {
+  const setup = async (os: 'ios' | 'android', version?: number) => {
+    jest.replaceProperty(Platform, 'OS', os);
+    if (version !== undefined) jest.spyOn(Platform, 'Version', 'get').mockReturnValue(version);
+    const keyboard = mockKeyboard();
+    const { result } = await renderHook(() => useKeyboardGuard());
+    /** Et trykk på knappen: `true` = vakten tok det. */
+    const press = async () => {
+      let taken = false;
+      await act(async () => {
+        taken = result.current();
+      });
+      return taken;
+    };
+    return { keyboard, press };
+  };
+
+  it.each(['ios', 'android'] as const)('%s: tar første trykk, slipper det neste fram', async (os) => {
+    const { keyboard, press } = await setup(os, os === 'android' ? 36 : undefined);
+    await keyboard.up();
+    expect(await press()).toBe(true);
+    expect(keyboard.dismiss).toHaveBeenCalledTimes(1);
+    expect(await press()).toBe(false);
+    expect(keyboard.dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('slipper trykket fram når ingen felt har fokus', async () => {
+    const { keyboard, press } = await setup('ios');
+    await keyboard.upWithoutFocus();
+    expect(await press()).toBe(false);
+    expect(keyboard.dismiss).not.toHaveBeenCalled();
+  });
+
+  it('slipper trykket fram når feltet har fokus uten at tastaturet er oppe', async () => {
+    const { keyboard, press } = await setup('android', 36);
+    keyboard.focusOnly();
+    expect(await press()).toBe(false);
+  });
+
+  it('tror på RN når tastaturet kom opp før skjermen begynte å lytte', async () => {
+    const { keyboard, press } = await setup('ios');
+    jest.spyOn(Keyboard, 'isVisible').mockReturnValue(true);
+    keyboard.focusOnly();
+    expect(await press()).toBe(true);
+  });
+
+  it('Android eldre enn API 30 sier ikke sikkert fra om tastaturet, så fokus er nok', async () => {
+    const { keyboard, press } = await setup('android', 29);
+    keyboard.focusOnly();
+    expect(await press()).toBe(true);
+    expect(await press()).toBe(false);
+  });
 });
 
 describe('rullefeltet på skjermer med tekstfelt', () => {
