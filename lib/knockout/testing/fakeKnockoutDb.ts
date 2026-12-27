@@ -40,13 +40,20 @@ export function createFakeKnockoutDb(opts: { tokens?: Record<string, string> } =
     respond: (op) => step(`${op.kind} ${op.table}`, () => answer(op, rowsOf(op.table))),
   });
 
+  /** The players of a ball, for the one filter that goes through two tables. */
+  const PLAYER_IN_BALL = 'games.game_players.user_id';
+  const isHit = (row: Row, filter: QueryOp['filters'][number]) =>
+    filter.column === PLAYER_IN_BALL
+      ? rowsOf('game_players').some((p) => p.game_id === row.game_id && p.user_id === filter.value)
+      : matches(row, filter);
+
   function answer(op: QueryOp, rows: Row[]): QueryResponse {
     if (op.kind === 'insert') {
       const added = [op.payload].flat() as Row[];
       rows.push(...added.map((row) => ({ ...row })));
       return { data: added };
     }
-    const hits = rows.filter((row) => op.filters.every((f) => matches(row, f)));
+    const hits = rows.filter((row) => op.filters.every((f) => isHit(row, f)));
     if (op.kind === 'update') hits.forEach((row) => Object.assign(row, op.payload));
     if (op.kind === 'delete') {
       tables[op.table] = rows.filter((row) => !hits.includes(row));
