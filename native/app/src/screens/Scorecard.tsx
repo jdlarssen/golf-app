@@ -107,7 +107,7 @@ import { conflictText } from '../lib/syncBannerCopy';
 import { refreshGameBundle } from '../data/gameBundle';
 import { submitCard } from '../data/submitCard';
 import { fetchMarkerOptions } from '../data/marker';
-import { KEYBOARD_SCROLL_PROPS } from '../components/KeyboardInset';
+import { KEYBOARD_SCROLL_PROPS, useKeyboardGuard } from '../components/KeyboardInset';
 import { MarkerPicker } from '../components/MarkerPicker';
 import { UnsavedChoiceNotice } from '../components/UnsavedChoiceNotice';
 import type { MarkerOptionsResponse } from '../../../../lib/league/appLeagueView';
@@ -175,6 +175,7 @@ const FIXED_NOTE_TEST_ID = { handedOver: 'marked-by', returned: 'returned-by', a
 export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   const { colors, ui } = useTheme();
   const insets = useSafeAreaInsets();
+  const keyboardGuard = useKeyboardGuard();
   const { gameId } = route.params;
   const { userId } = useSession();
   // #2201: flaten for lever-påminnelsen (webbens /games/[id]/submit). #2759: den
@@ -710,7 +711,10 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   const syncing = queued !== null && queued > 0;
   const syncingLabel = queueSyncingLabel(queueCounts);
 
+  // Søket i markørvalget kan ha tastaturet oppe. Bare arrangøren kan åpne et levert
+  // kort igjen, så da lukker første trykk på «Lever» bare tastaturet.
   const onSubmitPress = () => {
+    if (keyboardGuard()) return;
     if (queueBlocked || busy || submitting.current || confirming.current) return;
     if (teeShotLock || markerBlocked) return;
     if (missing === 0) {
@@ -756,6 +760,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   };
 
   const onDeliverForPress = () => {
+    if (keyboardGuard()) return;
     if (queueBlocked || busy || submitting.current || teeShotLock || markerBlocked) return;
     void doSubmit();
   };

@@ -12,7 +12,7 @@ import type { AppCupLineupView } from '../../../../lib/cup/appCupLineupView';
 import { Note } from '../components/create/primitives';
 import { OpenSessionCard, PlannedCountCard } from '../components/cup/lineup/LineupForms';
 import { LineupSessionCard, type LineupActions } from '../components/cup/lineup/LineupSessionCard';
-import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
+import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard, useKeyboardGuard } from '../components/KeyboardInset';
 import {
   fetchCupLineup,
   openCupLineupSession,
@@ -38,6 +38,7 @@ type Target = { sessionId: string | null; team: 1 | 2 | null; form: 'planned' | 
 export function CupLineup({ route, navigation }: ScreenProps<'CupLineup'>) {
   const { colors, ui } = useTheme();
   const bottomInset = useBottomInsetUnlessKeyboard();
+  const keyboardGuard = useKeyboardGuard();
   const { cupId } = route.params;
   const [view, setView] = useState<AppCupLineupView | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -128,7 +129,12 @@ export function CupLineup({ route, navigation }: ScreenProps<'CupLineup'>) {
   const errorOnForm = error !== null && ((target.form === 'planned' && plannedShown) || (target.form === 'open' && openShown));
 
   const actions: LineupActions = {
-    onSubmit: (sessionId, team, slots) => void run({ sessionId, team, form: null }, () => submitCupLineup(cupId, sessionId, team, slots)),
+    onSubmit: (sessionId, team, slots) => {
+      // Et avdekket uttak kan ikke låses opp igjen: med tastaturet oppe for et annet
+      // felt på siden lukker første trykk bare tastaturet.
+      if (keyboardGuard()) return;
+      void run({ sessionId, team, form: null }, () => submitCupLineup(cupId, sessionId, team, slots));
+    },
     onUnlock: (sessionId, team) => void run({ sessionId, team, form: null }, () => unlockCupLineup(cupId, sessionId, team)),
     onRetry: (sessionId) => void run({ sessionId, team: null, form: null }, () => retryCupLineupReveal(cupId, sessionId)),
     onDelete: (sessionId) => {
