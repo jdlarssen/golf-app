@@ -376,6 +376,67 @@ it('kampene som mangler kort, hentes på nytt når telefonen våkner', async () 
   expect(screen.queryByTestId('cup-finish-not-submitted')).toBeNull();
 });
 
+describe('kampen er borte fra lista mens spørsmålet om den står', () => {
+  const openMatch = async (...next: Load[]) => {
+    answer({ ok: true, view: room({ activeMatches: [levert] }) }, ...next);
+    await renderFinish();
+    await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
+  };
+  const expectOnlyTheWayBack = async () => {
+    expect(screen.getByTestId('cup-finish-match-title')).toHaveTextContent('Avslutt Singel 1?');
+    expect(screen.getByTestId('cup-finish-match-gone')).toHaveTextContent(
+      'Kampen er ikke i gang lenger. Noen andre rakk kanskje å avslutte den.',
+    );
+    expect(screen.queryByTestId('cup-finish-submit')).toBeNull();
+    expect(screen.queryByTestId('cup-finish-match-submit')).toBeNull();
+    expect(screen.queryByTestId('cup-finish-error')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('cup-finish-match-cancel'));
+    expect(screen.getByTestId('cup-finish-screen')).toBeTruthy();
+    expect(screen.queryByTestId('cup-finish-error')).toBeNull();
+  };
+
+  it('svaret kom aldri, og hentingen etterpå har ikke kampen', async () => {
+    await openMatch({ ok: true, view: room({ activeMatches: [] }) });
+    (finishCupMatch as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
+    await fireEvent.press(screen.getByTestId('cup-finish-match-submit'));
+    await expectOnlyTheWayBack();
+  });
+
+  it('telefonen våkner, og kampen er avsluttet av en annen', async () => {
+    await openMatch({ ok: true, view: room({ activeMatches: [] }) });
+    await act(async () => fireForeground());
+    await expectOnlyTheWayBack();
+  });
+
+  it('linja om nettet står etter trykket når kampen er i gang, og går ved neste henting', async () => {
+    await openMatch();
+    (finishCupMatch as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
+    await fireEvent.press(screen.getByTestId('cup-finish-match-submit'));
+    expect(screen.getByTestId('cup-finish-error')).toBeTruthy();
+    await act(async () => fireForeground());
+    expect(screen.queryByTestId('cup-finish-error')).toBeNull();
+    expect(screen.getByTestId('cup-finish-match-submit')).toBeEnabled();
+  });
+
+  it('et nei som ikke handler om nettet, står også etter neste henting', async () => {
+    await openMatch();
+    (finishCupMatch as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'not_all_approved' });
+    await fireEvent.press(screen.getByTestId('cup-finish-match-submit'));
+    await act(async () => fireForeground());
+    expect(screen.getByTestId('cup-finish-error')).toHaveTextContent(/venter på godkjenning/);
+  });
+});
+
+it('hele cupen: svaret kom aldri, men cupen er avsluttet, så linja om nettet er borte', async () => {
+  answer({ ok: true, view: room({ activeMatches: [levert] }) }, { ok: true, view: room({}, 'finished') });
+  (finishCup as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
+  await renderFinish();
+  await fireEvent.press(screen.getByTestId('cup-finish-submit'));
+  expect(screen.getByTestId('cup-finish-already')).toBeTruthy();
+  expect(screen.queryByTestId('cup-finish-error')).toBeNull();
+});
+
 it.each([
   ['hele cupen', 'cup-finish-submit'],
   ['én kamp', 'cup-finish-match-submit'],

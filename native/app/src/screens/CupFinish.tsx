@@ -30,6 +30,7 @@ import { formatMessage } from '../lib/kavalkadeCopy';
 import type { ScreenProps } from '../navigation';
 import { FONTS, fraunces, interLine, TAP, useTheme, withAlpha } from '../theme';
 
+const isNetFailure = (reason: string) => reason === 'network' || reason === 'offline';
 const labelOf = (match: AppCupFinishMatch) => match.label ?? CUP_TEXT.matchFallback;
 
 export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
@@ -38,14 +39,15 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
   const { cupId } = route.params;
   const [view, setView] = useState<AppCupManageView | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState<string | null>(null);
+  // Kampen slik den var da spørsmålet kom, så siden står også når kampen er borte fra lista.
+  const [confirming, setConfirming] = useState<AppCupFinishMatch | null>(null);
   const [busy, setBusy] = useState(false);
   // `busy` is drawn one render late; the ref stops a second tap before that.
   const sending = useRef(false);
   /** Telefonen våknet mens et trykk ble sendt. Hentingen venter, så den ikke kaster svaret etter trykket. */
   const wokeWhileSending = useRef(false);
   const leaveWhenFocused = useLeaveWhenFocused(navigation);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; net: boolean } | null>(null);
   const [matchDone, setMatchDone] = useState(false);
 
   const latest = useLatestLoad();
@@ -58,6 +60,8 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
       shown.current = true;
       setView(result.view);
       setFailure(null);
+      // Nå er det nett. Andre feil står.
+      setError((was) => (was?.net ? null : was));
       return result.view;
     }
     const gone = result.reason === 'not_found' || result.reason === 'not_manager';
@@ -126,7 +130,8 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
   const anyway = blocking.length > 0;
   const awardsOpen = missingAwards.length > 0;
   const running = view.status === 'active';
-  const current = activeMatches.find((match) => match.gameId === confirming) ?? null;
+  const active = activeMatches.find((match) => match.gameId === confirming?.gameId);
+  const current = active ?? confirming;
   const cupQueue = queueCountsFor();
   const cupQueueBlocked = isQueueBlocked(cupQueue);
   const cupQueueSyncing = cupQueue != null && cupQueueBlocked;
@@ -167,9 +172,11 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
     const fresh = await load();
     // De to første betyr at skjermen er utdatert: den nye lista sier hva som mangler.
     // Feilen navngir kampene som fortsatt pågår, som på nettet: de andre rakk det.
-    if (result.reason !== 'side_awards_missing' && result.reason !== 'matches_not_submitted') {
+    // Kom bare svaret bort, sier siden alt at cupen er avsluttet.
+    const done = isNetFailure(result.reason) && fresh?.status === 'finished';
+    if (!done && result.reason !== 'side_awards_missing' && result.reason !== 'matches_not_submitted') {
       const left = fresh?.finish.activeMatches ?? activeMatches;
-      setError(cupFinishFailureText(result.reason, left.map(labelOf).join(', ')));
+      setError({ text: cupFinishFailureText(result.reason, left.map(labelOf).join(', ')), net: isNetFailure(result.reason) });
     }
     setBusy(false);
   };
@@ -195,10 +202,11 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
     if (result.ok) {
       setConfirming(null);
       setMatchDone(true);
-    } else if (result.reason !== 'not_all_submitted') {
-      setError(matchFinishFailureText(result.reason));
     }
     await load();
+    if (!result.ok && result.reason !== 'not_all_submitted') {
+      setError({ text: matchFinishFailureText(result.reason), net: isNetFailure(result.reason) });
+    }
     setBusy(false);
   };
 
@@ -219,44 +227,47 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
             {current.side1} {CUP_TEXT.mot} {current.side2}
           </Text>
         </View>
-        {current.blocksFinish ? (
+        {active ? null : <Note text={matchFinishFailureText('not_active')} testID="cup-finish-match-gone" />}
+        {active?.blocksFinish ? (
           <Warning
             text={formatMessage(FINISH_APP_TEXT.matchNotSubmitted, { match: labelOf(current) })}
             testID="cup-finish-match-missing"
           />
         ) : null}
-        {error ? (
+        {active && error ? (
           <Text style={[styles.error, { color: colors.danger }]} testID="cup-finish-error">
-            {error}
+            {error.text}
           </Text>
         ) : null}
-        {matchQueueSyncing ? (
+        {active && matchQueueSyncing ? (
           <Text style={[styles.line, { color: colors.muted }]} testID="cup-finish-match-queue-guard">
             {queueGuardText(matchQueue)}
           </Text>
         ) : null}
         <View style={styles.actions}>
-          <Tap
-            accessibilityRole="button"
-            disabled={busy || stale || matchQueueBlocked}
-            style={[
-              ui.button,
-              current.blocksFinish ? { backgroundColor: colors.danger } : null,
-              stale || matchQueueBlocked ? styles.dimmed : null,
-            ]}
-            onPress={() => void submitMatch(current)}
-            testID="cup-finish-match-submit"
-          >
-            <Text style={ui.buttonText}>
-              {busy
-                ? FINISH_APP_TEXT.matchPending
-                : matchQueueSyncing
-                  ? queueSyncingLabel(matchQueue)
-                  : current.blocksFinish
-                    ? FINISH_TEXT.anywayButton
-                    : FINISH_APP_TEXT.matchButton}
-            </Text>
-          </Tap>
+          {active ? (
+            <Tap
+              accessibilityRole="button"
+              disabled={busy || stale || matchQueueBlocked}
+              style={[
+                ui.button,
+                active.blocksFinish ? { backgroundColor: colors.danger } : null,
+                stale || matchQueueBlocked ? styles.dimmed : null,
+              ]}
+              onPress={() => void submitMatch(active)}
+              testID="cup-finish-match-submit"
+            >
+              <Text style={ui.buttonText}>
+                {busy
+                  ? FINISH_APP_TEXT.matchPending
+                  : matchQueueSyncing
+                    ? queueSyncingLabel(matchQueue)
+                    : active.blocksFinish
+                      ? FINISH_TEXT.anywayButton
+                      : FINISH_APP_TEXT.matchButton}
+              </Text>
+            </Tap>
+          ) : null}
           <Tap
             accessibilityRole="button"
             disabled={busy}
@@ -267,7 +278,7 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
             }}
             testID="cup-finish-match-cancel"
           >
-            <Text style={ui.buttonSecondaryText}>{FINISH_APP_TEXT.cancel}</Text>
+            <Text style={ui.buttonSecondaryText}>{active ? FINISH_APP_TEXT.cancel : FINISH_APP_TEXT.back}</Text>
           </Tap>
         </View>
       </ScrollView>
@@ -292,7 +303,7 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
       {matchDone ? <Note text={FINISH_APP_TEXT.matchFinished} testID="cup-finish-match-done" /> : null}
       {error ? (
         <Text style={[styles.error, { color: colors.danger }]} testID="cup-finish-error">
-          {error}
+          {error.text}
         </Text>
       ) : null}
 
@@ -350,7 +361,7 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
                   accessibilityLabel={`${FINISH_APP_TEXT.matchLink}: ${labelOf(match)}`}
                   disabled={busy}
                   onPress={() => {
-                    setConfirming(match.gameId);
+                    setConfirming(match);
                     setMatchDone(false);
                     setError(null);
                   }}
