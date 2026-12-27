@@ -37,7 +37,7 @@
 // skjemaet kan ikke åpnes med et halvgammelt eller manglende øyeblikksbilde.
 // Raden MÅ være lastet før feltene tegnes — «er noe endret?» finnes ikke uten
 // et utgangspunkt, og uten det spørsmålet er «Lagre» bare en knapp som gjetter.
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -148,6 +148,21 @@ function valuesFrom(profile: {
   };
 }
 
+/**
+ * Webbens `dirty`, felt for felt: står det noe i skjemaet som ikke er lagret? Trimmet på
+ * tekstfeltene, for et mellomrom på slutten er ikke en endring parseren ville lagret uansett.
+ */
+function hasUnsaved(values: FormValues, stored: FormValues): boolean {
+  return (
+    values.name.trim() !== stored.name.trim() ||
+    values.nickname.trim() !== stored.nickname.trim() ||
+    values.magnitude.trim() !== stored.magnitude.trim() ||
+    values.isPlus !== stored.isPlus ||
+    values.gender !== stored.gender ||
+    values.level !== stored.level
+  );
+}
+
 export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
   const returnTo = route.params?.returnTo ?? null;
   const { userId, email } = useSession();
@@ -166,14 +181,24 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
   const leaveWhenFocused = useLeaveWhenFocused(navigation);
   const [error, setError] = useState<string | null>(null);
 
+  const dirty = values !== null && stored !== null && hasUnsaved(values, stored);
+  // Det som står i skjemaet nå, for svar som kommer etter at det ble tegnet.
+  const now = useRef({ touched, dirty });
+  useEffect(() => {
+    now.current = { touched, dirty };
+  });
+
   const latest = useLatestLoad();
   const load = useCallback(async () => {
     const token = latest.begin();
     try {
       const row = await fetchOwnProfile(userId);
       if (!latest.isCurrent(token)) return;
-      setStored(valuesFrom(row));
+      const fresh = valuesFrom(row);
+      setStored(fresh);
       setLoadFailed(false);
+      // Lagringen kan ha nådd fram uten at svaret gjorde det. Er alt lagret, er feilen over.
+      if (!hasUnsaved({ ...fresh, ...now.current.touched }, fresh)) setError(null);
     } catch (err: unknown) {
       console.error('[EditProfile] profiloppslag feilet', err);
       if (latest.isCurrent(token)) setLoadFailed(true);
@@ -261,6 +286,8 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
           leaveWhenFocused(() => backTo(navigation, 'Profile', { saved: true }));
           return;
         }
+        // Svaret kom ikke fram, men en henting imens viste at alt er lagret.
+        if (result.reason === 'network' && !now.current.dirty) return;
         setError(describeProfileSaveFailure(result.reason));
       })
       .catch((err: unknown) => {
@@ -304,16 +331,6 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
       </View>
     );
   }
-
-  // Webbens `dirty`, felt for felt. Trimmet på tekstfeltene: et mellomrom på
-  // slutten er ikke en endring parseren ville lagret uansett.
-  const dirty =
-    values.name.trim() !== stored.name.trim() ||
-    values.nickname.trim() !== stored.nickname.trim() ||
-    values.magnitude.trim() !== stored.magnitude.trim() ||
-    values.isPlus !== stored.isPlus ||
-    values.gender !== stored.gender ||
-    values.level !== stored.level;
 
   // Ekkoet under handicap-feltet — sikkerhetsnettet mot et stille feil-oppsett.
   // Det speiler det spilleren nettopp tastet (med norsk komma), i stedet for å
