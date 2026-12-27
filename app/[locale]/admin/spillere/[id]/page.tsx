@@ -9,13 +9,12 @@ import { TopBar } from '@/components/ui/TopBar';
 import { Banner } from '@/components/ui/Banner';
 import { BrassRibbon } from '@/components/ui/BrassRibbon';
 import { Input } from '@/components/ui/Input';
-import { SubmitButton } from '@/components/ui/SubmitButton';
 import { SmartLink } from '@/components/ui/SmartLink';
 import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import { formatShortOsloDateWithYearLocale } from '@/lib/i18n/format';
 import type { AppLocale } from '@/i18n/routing';
 import { HCP_MAX, HCP_MIN } from '@/lib/users/profileInput';
-import { updateUser } from './actions';
+import { PlayerForm } from './PlayerForm';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { getDeleteBlockReason } from '@/lib/users/deleteAccount';
 import { deleteBlockMessageKey } from '@/lib/users/deleteBlockMessage';
@@ -184,12 +183,9 @@ export default async function PlayerDetailPage({
           className="rounded-xl border border-border bg-surface p-4"
           style={{ boxShadow: '0 1px 2px rgba(26, 46, 31, 0.03)' }}
         >
-          <form
+          <PlayerForm
             // A changed player starts the form over: Next keeps the old page alive, hidden.
             key={JSON.stringify([target.name, target.nickname, target.email, target.hcp_index, target.gender, target.level])}
-            action={updateUser}
-            className="space-y-3"
-            data-testid="admin-player-form"
           >
             <input type="hidden" name="id" value={target.id} />
             <Input
@@ -298,10 +294,7 @@ export default async function PlayerDetailPage({
                 {tProfile('levelHint')}
               </p>
             </fieldset>
-            <SubmitButton className="w-full" pendingLabel={tProfile('savingBusy')}>
-              {tProfile('saveButton')}
-            </SubmitButton>
-          </form>
+          </PlayerForm>
         </div>
       </section>
 

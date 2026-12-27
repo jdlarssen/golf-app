@@ -68,14 +68,14 @@ function form(hcp: string): FormData {
   return data;
 }
 
-async function redirectFor(hcp: string): Promise<string> {
+/** The answer to a refused save, or where a save that went through leads. */
+async function outcome(data: FormData): Promise<string> {
   try {
-    await updateUser(form(hcp));
+    return (await updateUser({ error: '' }, data)).error;
   } catch (err) {
     if (err instanceof RedirectError) return err.url;
     throw err;
   }
-  throw new Error('expected a redirect');
 }
 
 beforeEach(() => {
@@ -96,7 +96,7 @@ describe('updateUser — handicap uses the shared profile format check (#2048)',
     ['plus handicap below the floor', '-10,1'],
     ['empty', ''],
   ])('%s: «%s» → hcp_out_of_range', async (_label, hcp) => {
-    expect(await redirectFor(hcp)).toBe(`/admin/spillere/${ID}?error=hcp_out_of_range`);
+    expect(await outcome(form(hcp))).toBe('hcp_out_of_range');
   });
 
   it.each([
@@ -107,7 +107,7 @@ describe('updateUser — handicap uses the shared profile format check (#2048)',
     ['the floor', '-10'],
     ['trailing separator', '12,5,'],
   ])('%s: «%s» passes the hcp check', async (_label, hcp) => {
-    expect(await redirectFor(hcp)).toBe(`/admin/spillere/${ID}?error=email_invalid`);
+    expect(await outcome(form(hcp))).toBe('email_invalid');
   });
 });
 
@@ -121,21 +121,11 @@ describe('updateUser — the users write must hit the row (#2054)', () => {
     return data;
   }
 
-  async function run(data: FormData): Promise<string> {
-    try {
-      await updateUser(data);
-    } catch (err) {
-      if (err instanceof RedirectError) return err.url;
-      throw err;
-    }
-    throw new Error('expected a redirect');
-  }
-
   it('0 rows → update_failed, and the handicap recompute does not run', async () => {
     supabaseMock = buildSupabaseMock([
       { data: [], error: null }, // update … select('id') matched nothing
     ]);
-    expect(await run(validForm())).toBe(`/admin/spillere/${ID}?error=update_failed`);
+    expect(await outcome(validForm())).toBe('update_failed');
     expect(recomputeCourseHandicapForUser).not.toHaveBeenCalled();
     // Email unchanged → auth was never touched, so there is nothing to roll back.
     expect(updateUserByIdMock).not.toHaveBeenCalled();
@@ -145,7 +135,7 @@ describe('updateUser — the users write must hit the row (#2054)', () => {
     supabaseMock = buildSupabaseMock([
       { data: null, error: { message: 'boom' } },
     ]);
-    expect(await run(validForm())).toBe(`/admin/spillere/${ID}?error=update_failed`);
+    expect(await outcome(validForm())).toBe('update_failed');
     expect(recomputeCourseHandicapForUser).not.toHaveBeenCalled();
   });
 
@@ -154,7 +144,7 @@ describe('updateUser — the users write must hit the row (#2054)', () => {
       { data: [], error: null }, // no scheduled or active round
       { data: [], error: null }, // update matched nothing
     ]);
-    expect(await run(validForm(NEW_EMAIL))).toBe(`/admin/spillere/${ID}?error=update_failed`);
+    expect(await outcome(validForm(NEW_EMAIL))).toBe('update_failed');
     expect(updateUserByIdMock).toHaveBeenNthCalledWith(1, ID, { email: NEW_EMAIL });
     expect(updateUserByIdMock).toHaveBeenNthCalledWith(2, ID, { email: OLD_EMAIL });
     expect(recomputeCourseHandicapForUser).not.toHaveBeenCalled();
@@ -168,7 +158,7 @@ describe('updateUser — the users write must hit the row (#2054)', () => {
     supabaseMock = buildSupabaseMock([
       { data: [], error: null }, // no scheduled or active round
     ]);
-    expect(await run(validForm(NEW_EMAIL))).toBe(`/admin/spillere/${ID}?error=email_in_use`);
+    expect(await outcome(validForm(NEW_EMAIL))).toBe('email_in_use');
     expect(adminQueryMock.rpc).toHaveBeenCalledWith('email_is_registered', { p_email: NEW_EMAIL });
     expect(supabaseMock.rpc).not.toHaveBeenCalled();
     expect(updateUserByIdMock).not.toHaveBeenCalled();
@@ -184,7 +174,7 @@ describe('updateUser — the users write must hit the row (#2054)', () => {
     supabaseMock = buildSupabaseMock([
       { data: [], error: null }, // no scheduled or active round
     ]);
-    expect(await run(validForm(NEW_EMAIL))).toBe(`/admin/spillere/${ID}?error=email_update_failed`);
+    expect(await outcome(validForm(NEW_EMAIL))).toBe('email_update_failed');
     expect(updateUserByIdMock).not.toHaveBeenCalled();
   });
 
@@ -192,7 +182,7 @@ describe('updateUser — the users write must hit the row (#2054)', () => {
     supabaseMock = buildSupabaseMock([
       { data: [{ id: ID }], error: null },
     ]);
-    expect(await run(validForm())).toBe(`/admin/spillere/${ID}?status=updated`);
+    expect(await outcome(validForm())).toBe(`/admin/spillere/${ID}?status=updated`);
     expect(recomputeCourseHandicapForUser).toHaveBeenCalledWith(ID, 12.5);
     // «Back» reads the page from Next's own store, and this empties it.
     expect(revalidatePath).toHaveBeenCalledWith(`/admin/spillere/${ID}`);
@@ -208,7 +198,7 @@ describe('updateUser — the users write must hit the row (#2054)', () => {
   ])('e-mail change, %s → %s, auth untouched (audit 2026-11-20)', async (_label, queue, code) => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     supabaseMock = buildSupabaseMock(queue);
-    expect(await run(validForm(NEW_EMAIL))).toBe(`/admin/spillere/${ID}?error=${code}`);
+    expect(await outcome(validForm(NEW_EMAIL))).toBe(code);
     expect(updateUserByIdMock).not.toHaveBeenCalled();
     const statusFilter = supabaseMock.__fromCalls.find((c) => c.method === 'in');
     expect(statusFilter?.args).toEqual(['games.status', ['scheduled', 'active']]);
@@ -218,7 +208,7 @@ describe('updateUser — the users write must hit the row (#2054)', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     adminQueryMock = buildSupabaseMock([{ data: null, error: { message: 'nede' } }]);
     supabaseMock = buildSupabaseMock([]);
-    expect(await run(validForm(NEW_EMAIL))).toBe(`/admin/spillere/${ID}?error=update_failed`);
+    expect(await outcome(validForm(NEW_EMAIL))).toBe('update_failed');
     expect(updateUserByIdMock).not.toHaveBeenCalled();
     expect(supabaseMock.__fromCalls).toEqual([]);
   });
