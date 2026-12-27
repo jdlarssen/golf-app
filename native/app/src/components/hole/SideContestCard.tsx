@@ -3,7 +3,8 @@
 //
 // Flighten melder inn hvem som vant hullet; arrangøren kårer fortsatt vinneren
 // til slutt. Ett trykk på en linje lagrer for hele flighten (`record_side_claim`),
-// alle i flighten kan endre, og siste trykk gjelder. «Ferdig» lukker bare.
+// alle i flighten kan endre, og siste trykk gjelder. «Ferdig» lukker, og lagrer en
+// avstand som står skrevet i feltet.
 //
 // Serveren er fasit (eierens valg B, 15.11). Et trykk vises med en gang og
 // gjelder bare mens dets egen lagring pågår: det siste trykket som ennå ikke er
@@ -29,6 +30,7 @@ import {
   SIDE_CONTEST_TEXT,
   type SavedBy,
 } from '../../lib/sideContestCopy';
+import { leaveTyped, stepTyped } from '../../lib/typedDistance';
 import { useUnsavedChoices } from '../../lib/useUnsavedChoices';
 import { DriveIcon, PinnenIcon } from '../icons/Icons';
 import {
@@ -40,6 +42,7 @@ import {
   SheetQuestion,
   type ContestRowState,
 } from './SideContestParts';
+import { useTypedDistance } from './useTypedDistance';
 
 /** En spiller i flighten, slik raden og arket viser henne. */
 export interface ContestPlayer {
@@ -120,6 +123,8 @@ export function SideContestCard({
         : { me: false, name: savedByName(claim.enteredBy) }
       : null;
 
+  const typed = useTypedDistance(answer?.winnerUserId ?? null);
+
   const winner = answer?.winnerUserId != null ? players.find((p) => p.userId === answer.winnerUserId) : undefined;
 
   let rowState: ContestRowState;
@@ -176,13 +181,35 @@ export function SideContestCard({
       if (error !== null) save(answer);
       return;
     }
-    // Avstanden hører til vinneren: en ny vinner starter uten.
+    // Avstanden hører til vinneren: en ny vinner starter uten, også uten tallet som
+    // står skrevet i feltet.
+    typed.take();
     save({ winnerUserId, distanceM: null });
   };
 
   const commitDistance = (distanceM: number | null) => {
     if (!online || !answer || answer.winnerUserId == null) return;
     save({ winnerUserId: answer.winnerUserId, distanceM });
+  };
+
+  /**
+   * Det ene stedet et skrevet tall lagres, og det tømmes i samme slag. `false`: tallet
+   * var ugyldig, og feltet viser det lagrede igjen. Uten nett lagres ingenting.
+   */
+  const leaveDistance = (): boolean => {
+    const left = leaveTyped(typed.take(), answer?.distanceM ?? null);
+    if (!online) return true;
+    if (left.kind === 'save') commitDistance(left.distanceM);
+    return left.kind !== 'invalid';
+  };
+
+  const stepBy = (direction: -1 | 1) => {
+    const next = stepTyped(typed.take(), answer?.distanceM ?? null, direction);
+    if (next != null && next !== answer?.distanceM) commitDistance(next);
+  };
+
+  const closeSheet = () => {
+    if (leaveDistance()) setOpen(false);
   };
 
   const openSheet = () => {
@@ -208,7 +235,7 @@ export function SideContestCard({
       />
       <ContestSheet
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={closeSheet}
         kicker={sheetKicker(contest, holeNumber)}
         title={contestTitle(category)}
         notice={
@@ -251,8 +278,11 @@ export function SideContestCard({
         {category === 'closest_to_pin' && answer?.winnerUserId != null ? (
           <DistanceField
             value={answer.distanceM}
+            typed={typed.text}
             disabled={!online}
-            onCommit={commitDistance}
+            onType={typed.type}
+            onStep={stepBy}
+            onLeave={leaveDistance}
             testID={`${testID}-distance`}
           />
         ) : null}
