@@ -111,15 +111,27 @@ try {
     await wait(2500); await phone.topp();
     check('4 uten nett: trekket feiler, og skjermen sier det', Boolean(await til(() => phone.tekstI('cup-withdraw-error'), Boolean, 40)), true);
     await find(yes(m1));
-    check('4 etter feilen: valget i kamp 1 står', await valgt(yes(m1)), true);
+    check('4 rett etter feilen, uten nett: valget i kamp 1 står (kontroll)', await valgt(yes(m1)), true);
     await find(yes(m2));
-    check('4 etter feilen: valget i kamp 2 står', await valgt(yes(m2)), true);
+    check('4 rett etter feilen, uten nett: kamp 2 er som før (kontroll)', await valgt(yes(m2)), true);
     phone.bilde('p4-etter-feil');
+    // Offline nothing is read, so nothing could be drawn over the choice. The reading that can do it comes with
+    // the network. The other match is changed first, so the screen itself shows that the reading arrived.
     await phone.nett(true);
+    await phone.lenke(`/pamelding/${other.short_id}`);
+    await phone.vent('round-invite-screen', 40);
+    must(await db.from('games').update({ mode_config: { ...(await mode(m2)), withdrawal_play_on: false } }).eq('id', m2).select('id').single());
+    await phone.tilbake();
+    await phone.vent('cup-withdraw-screen', 30);
+    await find(no(m2));
+    check('4 lest på nytt med nett etter feilen: kamp 2 følger basen', await valgt(no(m2)), true);
+    await phone.topp(); await find(yes(m1));
+    check('4 lest på nytt med nett etter feilen: arrangørens valg i kamp 1 står', await valgt(yes(m1)), true);
+    phone.bilde('p4-lest-etter-feil');
     await press('cup-withdraw-submit');
     check('4 med nett: trekket går, og «Styr cupen» står', Boolean(await phone.vent('cup-manage-screen', 60)), true);
     const row = must(await db.from('game_players').select('withdrawn_at').eq('game_id', m1).eq('user_id', ola.id).single());
-    check('4 basen: trukket, og «ja» i begge kampene', `${Boolean(row.withdrawn_at)} ${(await mode(m1)).withdrawal_play_on} ${(await mode(m2)).withdrawal_play_on}`, 'true true true');
+    check('4 basen: trukket, «ja» i kamp 1 og «nei» i kamp 2', `${Boolean(row.withdrawn_at)} ${(await mode(m1)).withdrawal_play_on} ${(await mode(m2)).withdrawal_play_on}`, 'true true false');
   });
 
   await part('12-sidepoeng', async () => {
@@ -238,9 +250,11 @@ try {
     await press('cup-guest-retry');
     await wait(6000);
     await find('cup-guest-submit');
-    check('2 «Prøv igjen» uten nett: fortsatt låst', node('cup-guest-submit')?.enabled, false);
+    check('2 «Prøv igjen» finnes, og skjemaet er fortsatt låst uten nett (kontroll: sier ikke at knappen virker)', node('cup-guest-submit')?.enabled, false);
     await phone.nett(true);
-    if (!(await til(() => node('cup-guest-submit')?.enabled, Boolean, 15))) await press('cup-guest-retry');
+    const alone = Boolean(await til(() => node('cup-guest-submit')?.enabled, Boolean, 15));
+    if (!alone) await press('cup-guest-retry');
+    console.log(`  «Prøv igjen» med nett: ${alone ? 'trengtes ikke, appen hentet lista selv da nettet kom' : 'måtte trykkes'}`);
     await find('cup-guest-submit');
     check('2 lista er hentet: «Legg til gjest» er åpen igjen', await til(() => node('cup-guest-submit')?.enabled, Boolean, 25), true);
     check('2 lista er hentet: teksten står', await typed(), 'Gjesten 12');
@@ -275,6 +289,7 @@ try {
     phone.bilde('p5-forslaget');
     await phone.bortOgTilbake(() => join(b, [[tuva, 1]]));
     await wait(6000);
+    check('5 forslaget står på skjermen', first.includes('Steg 2 av 2'), true);
     check('5 forslaget: det samme når appen er tilbake (kontroll, appen henter ikke her)', proposal() === first && first !== '', true);
   });
 
@@ -306,11 +321,11 @@ try {
     await write('10');
     await phone.nett(false);
     await press('cup-lineup-planned-save');
-    check('6 uten nett: antallet kan ikke leses, og skjermen sier det', await til(() => phone.tekstI(error), Boolean, 40), needsNet);
+    check('6 uten nett: skjermen sier det (kontroll)', await til(() => phone.tekstI(error), Boolean, 40), needsNet);
     phone.bilde('p6-uten-nett');
     await phone.nett(true);
     await wait(5000);
-    check('6 uten nett: ingenting er lagret', await planned(), 6);
+    check('6 uten nett: ingenting er lagret (kontroll)', await planned(), 6);
   });
 
   await part('10-slett-okten', async () => {
@@ -365,7 +380,9 @@ try {
     phone.bilde('p7-ute');
   });
 
-  note('VoiceOver, å våkne akkurat mens «Avslutt» sendes (3), en henting som kommer etter «Neste» (5), og cup-starten endret mens oppsettet lagres (13): på Android er tidsvelgeren et eget vindu');
+  console.log('«Kontroll» betyr at steget også er grønt på koden før rettelsen');
+  note('(bare kontroll, eller ikke noe steg) en lesing som feiler mens lagringen virker (6), «Prøv igjen» i gjesteskjemaet med nett (2, se linja over), og sidepoeng der antallet greentreff skrives inn per lag (12)');
+  note('VoiceOver (15), å våkne akkurat mens «Avslutt» sendes (3), en henting som kommer etter «Neste» (5), og cup-starten endret mens oppsettet lagres (13): på Android er tidsvelgeren et eget vindu');
 } finally {
   phone.siste();
   must(await db.from('games').update({ status: 'finished', ended_at: iso() }).in('id', [m1, m2, other.id]).select('id'));

@@ -86,7 +86,7 @@ export function telefon(serial = 'emulator-5554', navn = '', { stopWhenGone = fa
     return true;
   };
 
-  /** Everything typed into the phone, so it can be taken out of the log. */
+  /** What is typed into the phone, so it can be taken out of the log. One or two characters are no secret, and stand everywhere. */
   const typed = new Set();
   const clean = (text) => [...typed].reduce((all, word) => all.replaceAll(word, '<typed>'), text).replace(/eyJ[\w.-]+/g, '<token>').replace(/sb_(publishable|secret)_[\w-]+/g, '<key>');
   /** The phone's whole log: the app, its JavaScript, crashes, and what the system did to the app (events). */
@@ -187,7 +187,7 @@ export function telefon(serial = 'emulator-5554', navn = '', { stopWhenGone = fa
     /** Letters, digits and @ . + - _ only: the line passes through two shells. */
     skriv: async (target, text) => {
       if (!/^[\w@.+-]+$/.test(text)) throw new Error('skriv() takes letters, digits and @ . + - _ only');
-      typed.add(text);
+      if (text.length > 2) typed.add(text);
       await phone.trykk(target);
       await wait(500);
       shell(`input text '${text}'`);

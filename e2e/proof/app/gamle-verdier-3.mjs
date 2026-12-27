@@ -157,7 +157,7 @@ try {
     await phone.nett(false);
     await phone.bortOgTilbake();
     await wait(12000);
-    check('14 uten nett, bort og tilbake: klubben og kurven står', await til(shows, (s) => s === 'true true', 5), 'true true');
+    check('14 uten nett, bort og tilbake: klubben og kurven står (kontroll)', await til(shows, (s) => s === 'true true', 5), 'true true');
     phone.bilde('p14-uten-nett');
     await phone.nett(true);
   });
@@ -232,7 +232,7 @@ try {
     phone.bilde('p16-dratt');
     await phone.bortOgTilbake(() => setProfile({ hcp_index: 13 }));
     await wait(5000);
-    check('16 endret i basen mens arket var oppe: spillerens tall står', await number(), mine);
+    check('16 endret i basen mens arket var oppe: spillerens tall står (kontroll)', await number(), mine);
     phone.bilde('p16-spillerens-tall-staar');
     const write = async (n) => {
       await phone.trykk('hcp-sheet-type');
@@ -266,13 +266,12 @@ try {
     const rows = must(await db.from('game_registration_requests').update({ status: 'rejected', decided_at: iso(), decided_by_user_id: anne.id }).eq('game_id', teams.id).select('id'));
     check('laget: arrangøren sier nei til begge', rows.length, 2);
     await phone.tilbake();
-    await til(() => phone.nodes().length > 0 && !phone.ser('team-sent') && !phone.ser('team-page-title'), Boolean, 30);
-    await wait(2000);
-    const all = phone.nodes().filter((n) => n.seen);
-    check('laget: beskjeden er borte etter nei', `${all.some((n) => n.text)} ${all.some((n) => n.id === 'team-sent' || n.text.includes('Laget er sendt'))}`, 'true false');
+    check('laget: etter nei står lagskjemaet, og beskjeden er borte', await borte('team-sent', 'team-form', 30), true);
     phone.bilde('laget-etter-nei');
   });
 
+  console.log('«Kontroll» betyr at steget også er grønt på koden før rettelsen');
+  note('(bare kontroll, eller ikke noe steg) klubben eller kurven som ikke kan leses mens resten kan (14), og at linjalen ikke byttes mens spilleren drar den (16, første halvdel)');
   note('VoiceOver (15), en endring i basen akkurat mens fingeren ligger på linjalen (16), et eldre svar som kommer etter et nyere (1), og et tall som er dratt, ikke skrevet, tilbake til det lagrede (16)');
 } finally {
   phone.siste();
