@@ -1,0 +1,228 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createFakeKnockoutDb } from './testing/fakeKnockoutDb';
+import { gameIdOf, playersOf, seedKnockout, type BallInPlay } from './testing/playedKnockout';
+
+const db = createFakeKnockoutDb();
+vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => db.client }));
+
+import { readKnockout } from './readKnockout';
+import { knockoutStepFor } from './knockoutStep';
+
+const [A, B] = playersOf(8);
+const round1 = (over: Partial<BallInPlay>[] = []): BallInPlay[] =>
+  playersOf(8).map((players, i) => ({ round: 1, ball: i + 1, players, ...over[i] }));
+/** Round 2 for eight when both balls ended 1, 3, 2, 4 by seat: the winners, those in second place, and so on. */
+const FINAL_BALL: BallInPlay = { round: 2, ball: 1, players: ['a1', 'b1', 'a3', 'b3'] };
+const PLACE_BALL: BallInPlay = { round: 2, ball: 2, players: ['a2', 'b2', 'a4', 'b4'] };
+const LOCKED = [{ places: ['a1', 'a3', 'a2', 'a4'] }, { places: ['b1', 'b3', 'b2', 'b4'] }];
+
+beforeEach(() => db.reset());
+const read = async () => (await readKnockout('k1'))!;
+const stepOf = async (userId: string) => knockoutStepFor(await read(), userId);
+
+describe('the whole knockout', () => {
+  it('one that does not exist', async () => {
+    expect(await readKnockout('k1')).toBeNull();
+  });
+
+  it('round 1 before anybody has played: every match, and round 2 by place in the ball', async () => {
+    seedKnockout(db, { balls: round1([{ status: 'scheduled' }, { status: 'scheduled' }]) });
+    const view = await read();
+    expect(view).toMatchObject({ id: 'k1', name: 'Vårcupen', size: 8, round2For: 'all', state: 'round1', places: [], missing: [] });
+    expect(view.players.a2).toEqual({ name: 'Navn a2' });
+    expect(view.balls.map((b) => [b.round, b.ball, b.gameId, b.status])).toEqual([
+      [1, 1, 'r1-1', 'scheduled'],
+      [1, 2, 'r1-2', 'scheduled'],
+    ]);
+    expect(view.balls[0].matches.map((m) => [m.name.name, m.from, m.to, m.sides, m.status])).toEqual([
+      ['quarter_final', 1, 9, ['a1', 'a2'], 'playing'],
+      ['quarter_final', 1, 9, ['a3', 'a4'], 'playing'],
+      ['semifinal', 10, 18, [null, null], 'waiting'],
+      ['placing', 10, 18, [null, null], 'waiting'],
+    ]);
+    expect(view.upcoming).toEqual([
+      [{ rank: 1, ball: 1 }, { rank: 1, ball: 2 }, { rank: 2, ball: 1 }, { rank: 2, ball: 2 }],
+      [{ rank: 3, ball: 1 }, { rank: 3, ball: 2 }, { rank: 4, ball: 1 }, { rank: 4, ball: 2 }],
+    ]);
+  });
+
+  it('it holds results and never the strokes', async () => {
+    seedKnockout(db, { balls: round1() });
+    const [match] = (await read()).balls[0].matches;
+    expect(match).toEqual({
+      id: 'sf1', name: { name: 'quarter_final' }, from: 1, to: 9, status: 'decided', sides: ['a1', 'a2'],
+      winnerUserId: 'a1', decision: { by: 'play' },
+      score: { holesUp: 9, holesPlayed: 9, holesRemaining: 0, result: '5&4' },
+    });
+  });
+
+  it('one ball is finished: its players have names in round 2', async () => {
+    seedKnockout(db, { balls: round1([{}, { status: 'active', holes: 9 }]) });
+    const view = await read();
+    expect(view.state).toBe('round1');
+    expect(view.upcoming[0]).toEqual([{ userId: 'a1' }, { rank: 1, ball: 2 }, { userId: 'a3' }, { rank: 2, ball: 2 }]);
+  });
+
+  it('round 1 is done when every ball is finished and every match has a winner', async () => {
+    seedKnockout(db, { balls: round1() });
+    expect((await read()).state).toBe('round1_done');
+    db.reset();
+    seedKnockout(db, { balls: round1([{ holes: { a2: 3 } }]) });
+    expect((await read()).state).toBe('round1');
+  });
+
+  it('places 1–8 when round 2 is finished', async () => {
+    seedKnockout(db, { balls: [...round1(LOCKED), FINAL_BALL, PLACE_BALL] });
+    const view = await read();
+    expect(view.state).toBe('finished');
+    expect(view.upcoming).toEqual([]);
+    expect(view.balls[2].matches.map((m) => m.name)).toEqual([{ name: 'final' }, { name: 'bronze_final' }]);
+    // The same number is all square to the end, and then the first one listed goes through.
+    expect(view.places).toEqual([
+      { userId: 'a1', place: 1, shared: false },
+      { userId: 'b1', place: 2, shared: false },
+      { userId: 'a3', place: 3, shared: false },
+      { userId: 'b3', place: 4, shared: false },
+      { userId: 'a2', place: 5, shared: false },
+      { userId: 'b2', place: 6, shared: false },
+      { userId: 'a4', place: 7, shared: false },
+      { userId: 'b4', place: 8, shared: false },
+    ]);
+  });
+
+  it('a ball in round 2 gives no place before it is finished', async () => {
+    seedKnockout(db, { balls: [...round1(LOCKED), { ...FINAL_BALL, status: 'active', holes: 18 }, PLACE_BALL] });
+    const view = await read();
+    expect(view.state).toBe('round2');
+    expect(view.places.map((p) => p.place)).toEqual([5, 6, 7, 8]);
+  });
+
+  it('only the top four play on: the others share fifth place as soon as their own ball is finished', async () => {
+    seedKnockout(db, { round2For: 'top_four', balls: round1([{}, { status: 'active', holes: 18 }]) });
+    const view = await read();
+    expect(view.upcoming).toHaveLength(1);
+    expect(view.places).toEqual([
+      { userId: 'a2', place: 5, shared: true },
+      { userId: 'a4', place: 5, shared: true },
+    ]);
+  });
+
+  it('sixteen: the shared places are 5, 9 and 13', async () => {
+    seedKnockout(db, {
+      size: 16,
+      round2For: 'top_four',
+      balls: playersOf(16).map((players, i) => ({ round: 1, ball: i + 1, players })),
+    });
+    const places = (await read()).places.filter((p) => p.userId.startsWith('c'));
+    expect(places).toEqual([
+      { userId: 'c3', place: 5, shared: true },
+      { userId: 'c2', place: 9, shared: true },
+      { userId: 'c4', place: 13, shared: true },
+    ]);
+  });
+
+  it('a card is corrected after round 2 was set up: the locked order stands, and the ball says so', async () => {
+    seedKnockout(db, {
+      round2For: 'top_four',
+      balls: [...round1([{ ...LOCKED[0], strokes: { a1: 9 } }, LOCKED[1]]), { ...FINAL_BALL, status: 'scheduled' }],
+    });
+    const view = await read();
+    expect(view.balls.map((b) => b.changedAfterLock)).toEqual([true, false, false]);
+    expect(view.places.map((p) => p.userId).sort()).toEqual(['a2', 'a4', 'b2', 'b4']);
+  });
+
+  it('a ball in round 1 is deleted: the knockout cannot go on', async () => {
+    seedKnockout(db, { balls: round1().slice(1) });
+    const view = await read();
+    expect(view).toMatchObject({ state: 'stopped', missing: [{ round: 1, ball: 1 }], upcoming: [] });
+  });
+
+  it('a ball in round 2 is deleted: the others play on', async () => {
+    seedKnockout(db, { balls: [...round1(LOCKED), { ...PLACE_BALL, status: 'active' }] });
+    expect(await read()).toMatchObject({ state: 'round2', missing: [{ round: 2, ball: 1 }] });
+  });
+
+  it('every ball in round 2 is deleted: it can be set up again', async () => {
+    seedKnockout(db, { balls: round1(LOCKED) });
+    expect(await read()).toMatchObject({ state: 'round1_done', missing: [] });
+  });
+
+  it('the one who made it has no account any more', async () => {
+    seedKnockout(db, { balls: round1() });
+    db.rows('users').find((u) => u.id === 'a1')!.deleted_at = '2027-05-02';
+    expect((await read()).organiserGone).toBe(true);
+  });
+
+  it.each(['select knockout_balls', 'select games', 'select game_players', 'select users', 'select scores'] as const)(
+    '%s fails: an error, never a knockout with something missing',
+    async (step) => {
+      seedKnockout(db, { balls: round1() });
+      db.failNext(step);
+      await expect(readKnockout('k1')).rejects.toBeTruthy();
+    },
+  );
+});
+
+describe('what comes next for one player', () => {
+  it('the first match, before the start', async () => {
+    seedKnockout(db, { balls: round1([{ status: 'scheduled' }]) });
+    expect(await stepOf('a2')).toEqual({
+      kind: 'match', round: 1, ball: 1, gameId: gameIdOf(1, 1), matchId: 'sf1', name: { name: 'quarter_final' }, opponent: { userId: 'a1' },
+    });
+  });
+
+  it('the semifinal, before the other match in the ball is decided', async () => {
+    seedKnockout(db, { balls: round1([{ status: 'active', holes: { a1: 9, a2: 9, a3: 2, a4: 2 } }]) });
+    expect(await stepOf('a1')).toMatchObject({ kind: 'match', matchId: 'final', name: { name: 'semifinal' }, opponent: null });
+    expect(await stepOf('a2')).toMatchObject({ matchId: 'bronze', name: { name: 'placing' }, opponent: null });
+  });
+
+  it('the final, while the other ball is out', async () => {
+    seedKnockout(db, { balls: round1([{}, { status: 'active', holes: 3 }]) });
+    expect(await stepOf('a1')).toEqual({
+      kind: 'match', round: 2, ball: 1, gameId: null, matchId: 'final', name: { name: 'final' }, opponent: { rank: 1, ball: 2 },
+    });
+    expect(await stepOf('a4')).toMatchObject({ ball: 2, matchId: 'bronze', name: { name: 'for_place', place: 7 }, opponent: { rank: 4, ball: 2 } });
+  });
+
+  it('sixteen: the first match in round 2 is a semifinal', async () => {
+    seedKnockout(db, { size: 16, balls: playersOf(16).map((players, i) => ({ round: 1, ball: i + 1, players })) });
+    expect(await stepOf('c1')).toMatchObject({ round: 2, matchId: 'sf2', name: { name: 'semifinal' }, opponent: { userId: 'd1' } });
+  });
+
+  it('round 2 is set up', async () => {
+    seedKnockout(db, { balls: [...round1(LOCKED), { ...FINAL_BALL, status: 'scheduled' }, PLACE_BALL] });
+    expect(await stepOf('b3')).toMatchObject({ kind: 'match', gameId: gameIdOf(2, 1), matchId: 'bronze', opponent: { userId: 'a3' } });
+    expect(await stepOf('b2')).toEqual({ kind: 'done', place: 6, shared: false });
+  });
+
+  it('not in the top four: a shared place', async () => {
+    seedKnockout(db, { round2For: 'top_four', balls: round1([{}, { status: 'active' }]) });
+    expect(await stepOf('a4')).toEqual({ kind: 'done', place: 5, shared: true });
+  });
+
+  it.each([
+    ['the card is full, but the ball is not finished', { status: 'active', holes: 18 } as const],
+    ['the ball is finished, and the match has no winner', { holes: { a1: 12 } } as const],
+  ])('%s: wait', async (_name, ball) => {
+    seedKnockout(db, { balls: round1([ball]) });
+    expect(await stepOf('a1')).toEqual({ kind: 'waiting' });
+  });
+
+  it('somebody else plays round 2 in the player’s place', async () => {
+    seedKnockout(db, { balls: [...round1(LOCKED), { ...FINAL_BALL, players: ['a1', 'b1', 'a3', 'b2'] }] });
+    expect(await stepOf('b3')).toEqual({ kind: 'out' });
+  });
+
+  it('a stranger, and a knockout that cannot go on', async () => {
+    seedKnockout(db, { balls: [round1()[0]] });
+    expect(await stepOf('x')).toBeNull();
+    expect(await stepOf('a1')).toEqual({ kind: 'stopped' });
+  });
+
+  it('the players in ball B get the same answers', async () => {
+    seedKnockout(db, { balls: round1() });
+    expect(await stepOf(B[2])).toMatchObject({ kind: 'match', round: 2, matchId: 'bronze', opponent: { userId: A[2] } });
+  });
+});

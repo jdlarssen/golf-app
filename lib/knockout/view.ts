@@ -1,0 +1,196 @@
+// A whole knockout as the screens get it (#3199): every ball with its matches,
+// who meets whom next, and the places. Results only, never the strokes.
+//
+// Pure file, no server imports: the app bundles it through Metro.
+import type { MiniCupMatchId } from '@/lib/games/miniCup';
+import type { GameStatus } from '@/lib/games/status';
+import type { MiniCupDecision, MiniCupMatchLine, MiniCupResult } from '@/lib/scoring/modes/miniCup';
+import {
+  knockoutMatchName,
+  knockoutPlace,
+  nextRoundBalls,
+  sharedPlaceAfterRound1,
+  type BallRank,
+  type BallSeats,
+  type KnockoutMatchName,
+} from './bracket';
+import {
+  knockoutBallCount,
+  type KnockoutBracket,
+  type KnockoutRound,
+  type KnockoutRound2For,
+  type KnockoutSize,
+} from './setup';
+
+export type KnockoutMatchView = {
+  id: MiniCupMatchId;
+  name: KnockoutMatchName;
+  from: number;
+  to: number;
+  status: MiniCupMatchLine['status'];
+  sides: [string | null, string | null];
+  winnerUserId: string | null;
+  decision: MiniCupDecision | null;
+  /** Counted over every hole played, also after the match was won. `result` is «2&1» when it was won on the course. */
+  score: { holesUp: number; holesPlayed: number; holesRemaining: number; result: string | null } | null;
+};
+
+export type KnockoutBallView = {
+  round: KnockoutRound;
+  /** From 1. Ball A in round 1 is 1. */
+  ball: number;
+  gameId: string;
+  status: GameStatus;
+  teeOffAt: string | null;
+  players: { userId: string; seat: number; rank: BallRank | null }[];
+  matches: KnockoutMatchView[];
+  /**
+   * The players by place, once the places stand: the ball is finished and every
+   * match has a winner. After round 2 is set up it is the order round 2 came from.
+   */
+  order: BallSeats | null;
+  /** The card gives another order now than the one round 2 was set up from. */
+  changedAfterLock: boolean;
+};
+
+/** A seat in round 2 before it is set up: the player, or the place in a ball that is still out. */
+export type UpcomingSeat = { userId: string } | { rank: BallRank; ball: number };
+
+export type KnockoutState =
+  | 'round1'
+  /** Every match in round 1 has a winner, and round 2 is not set up. */
+  | 'round1_done'
+  | 'round2'
+  | 'finished'
+  /** A ball in round 1 is deleted before round 2 was set up. */
+  | 'stopped';
+
+export type KnockoutView = {
+  id: string;
+  name: string;
+  createdBy: string;
+  size: KnockoutSize;
+  round2For: KnockoutRound2For;
+  state: KnockoutState;
+  /** The one who made it has deleted the account, so only an admin can set up round 2. */
+  organiserGone: boolean;
+  balls: KnockoutBallView[];
+  /** The balls that are deleted. */
+  missing: { round: KnockoutRound; ball: number }[];
+  /** Round 2, ball by ball and seat by seat. Empty once it is set up, and when it cannot be. */
+  upcoming: UpcomingSeat[][];
+  /** By place. `shared`: the player did not go on to round 2. */
+  places: { userId: string; place: number; shared: boolean }[];
+  players: Record<string, { name: string | null }>;
+};
+
+/** One ball as the database and the engine have it. */
+export type BallInput = {
+  round: KnockoutRound;
+  ball: number;
+  gameId: string;
+  status: GameStatus;
+  teeOffAt: string | null;
+  lockedOrder: BallSeats | null;
+  result: MiniCupResult | null;
+};
+
+export type KnockoutInput = Pick<KnockoutView, 'id' | 'name' | 'createdBy' | 'size' | 'round2For' | 'organiserGone' | 'players'> & {
+  balls: BallInput[];
+};
+
+export function buildKnockoutView(input: KnockoutInput): KnockoutView {
+  const { size, round2For, balls: rows, ...rest } = input;
+  const balls = rows
+    .map((row) => ballView(size, row))
+    .sort((a, b) => a.round - b.round || a.ball - b.ball);
+  const missing = missingBalls(size, round2For, balls);
+  const state = stateOf(balls, missing);
+  return {
+    ...rest,
+    size,
+    round2For,
+    state,
+    balls,
+    missing,
+    upcoming: state === 'round1' || state === 'round1_done' ? upcomingBalls(size, round2For, balls) : [],
+    places: placesSoFar(size, round2For, balls),
+  };
+}
+
+function ballView(size: KnockoutSize, { result, lockedOrder, ...ball }: BallInput): KnockoutBallView {
+  const bracket: KnockoutBracket = { size, round: ball.round, ball: ball.ball };
+  const players = result?.players ?? [];
+  return {
+    ...ball,
+    players: players.map(({ userId, seat, rank }) => ({ userId, seat, rank })),
+    matches: (result?.matches ?? []).flatMap((match) => matchView(bracket, match)),
+    order: lockedOrder ?? (ball.status === 'finished' ? orderOf(players) : null),
+    changedAfterLock:
+      lockedOrder !== null &&
+      lockedOrder.some((userId, i) => players.find((p) => p.userId === userId)?.rank !== i + 1),
+  };
+}
+
+/** The four by place, or `null` while a place is open. */
+function orderOf(players: MiniCupResult['players']): BallSeats | null {
+  const order = ([1, 2, 3, 4] as const).flatMap((rank) => players.find((p) => p.rank === rank)?.userId ?? []);
+  return order.length === 4 ? (order as BallSeats) : null;
+}
+
+function matchView(bracket: KnockoutBracket, line: MiniCupMatchLine): KnockoutMatchView[] {
+  const name = knockoutMatchName(bracket, line.id);
+  if (!name) return [];
+  const { id, from, to, status, sides, winnerUserId, decision, match } = line;
+  const score = match && {
+    holesUp: match.holesUp,
+    holesPlayed: match.holesPlayed,
+    holesRemaining: match.holesRemaining,
+    result: match.result?.formatted ?? null,
+  };
+  return [{ id, name, from, to, status, sides, winnerUserId, decision, score }];
+}
+
+/** The balls that should be there. Round 2 is asked for as soon as one of its balls is. */
+function missingBalls(size: KnockoutSize, round2For: KnockoutRound2For, balls: KnockoutBallView[]) {
+  const rounds: KnockoutRound[] = balls.some((b) => b.round === 2) ? [1, 2] : [1];
+  return rounds.flatMap((round) =>
+    Array.from({ length: knockoutBallCount(size, round, round2For) }, (_, i) => ({ round, ball: i + 1 })).filter(
+      ({ ball }) => !balls.some((b) => b.round === round && b.ball === ball),
+    ),
+  );
+}
+
+function stateOf(balls: KnockoutBallView[], missing: KnockoutView['missing']): KnockoutState {
+  const round2 = balls.filter((b) => b.round === 2);
+  if (round2.length > 0) return round2.every((b) => b.order) ? 'finished' : 'round2';
+  if (missing.length > 0) return 'stopped';
+  return balls.every((b) => b.order) ? 'round1_done' : 'round1';
+}
+
+/** The rule for round 2 works on names, so each seat goes through it as a key. */
+function upcomingBalls(size: KnockoutSize, round2For: KnockoutRound2For, balls: KnockoutBallView[]): UpcomingSeat[][] {
+  const seats = new Map<string, UpcomingSeat>();
+  const orders = balls.map(({ ball, order }) =>
+    ([1, 2, 3, 4] as const).map((rank) => {
+      const key = `${ball}:${rank}`;
+      seats.set(key, order ? { userId: order[rank - 1] } : { rank, ball });
+      return key;
+    }),
+  );
+  return nextRoundBalls(size, round2For, orders as BallSeats[]).map((ball) => ball.map((key) => seats.get(key)!));
+}
+
+/** A place counts when the ball that gives it is finished. */
+function placesSoFar(size: KnockoutSize, round2For: KnockoutRound2For, balls: KnockoutBallView[]): KnockoutView['places'] {
+  return balls
+    .flatMap(({ round, ball, order }) =>
+      (order ?? []).flatMap((userId, i) => {
+        const rank = (i + 1) as BallRank;
+        const own = knockoutPlace({ size, round, ball }, rank);
+        const place = own ?? sharedPlaceAfterRound1(size, round2For, rank);
+        return place === null ? [] : [{ userId, place, shared: own === null }];
+      }),
+    )
+    .sort((a, b) => a.place - b.place);
+}
