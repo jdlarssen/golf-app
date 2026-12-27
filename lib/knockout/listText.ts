@@ -1,6 +1,7 @@
 // The page for a whole knockout as a list (#3199): the reader's own match, and the
-// two rounds ball by ball. Round 1 stands first until round 2 is set up. One home for web and app, so the two show the same
-// matches in the same order with the same names.
+// two rounds ball by ball. Round 1 stands first until round 2 is set up. One home
+// for web and app, so the two show the same matches in the same order with the
+// same names.
 //
 // The sentences are `miniCup` in `messages/*.json`: the web passes next-intl's
 // `t`, the app its hand copy. The caller says how a day and a clock are written.
