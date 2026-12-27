@@ -21,7 +21,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { NativeStackHeaderProps } from '@react-navigation/native-stack';
 import { rememberFinals } from '../lib/seenFinals';
-import { cupBundle, cupScores, UNKNOWN_SETUP } from '../test/miniCupFixtures';
+import { ballSetup, cupBundle, cupScores, UNKNOWN_SETUP } from '../test/miniCupFixtures';
 import { roundMatch } from '../test/roundCardFixtures';
 import { useMemo, useState, type ReactNode } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
@@ -1988,6 +1988,17 @@ describe('hullsiden i en minicup', () => {
     expect(screen.getByTestId('flight-row-me')).toHaveTextContent(/Tast scoren nedenfor/);
     expect(screen.getByTestId('flight-row-aksel')).toHaveTextContent(/Møter deg · får 1 slag/);
     expect(screen.getByTestId('flight-row-tuva')).toHaveTextContent(/Møter Even/);
+  });
+
+  it('en ball i et sluttspill for åtte: finalen går over alle hullene', async () => {
+    await show({
+      hole: 5,
+      bundle: cupBundle({ game: { modeConfig: ballSetup(8, 2, 1) } }),
+      scores: cupScores({ through: 4, lost: { aksel: [1] } }),
+    });
+    const line = screen.getByTestId('mini-cup-line');
+    expect(line.props.accessibilityLabel).toBe('Finale mot Aksel. Du leder med 1 hull etter hull 4. Hull 1–18');
+    expect(screen.getByTestId('flight-row-tuva')).toHaveTextContent(/Bronsefinale mot Even/);
   });
 
   it('linja er én setning for skjermleseren', async () => {

@@ -1,18 +1,20 @@
-// #3199 (tegningene «Stillingen» og «Resultatet»): de fire matchene i en
-// minicup. Underveis står de alene, med finalene øverst når de er i gang.
-// Ferdig står plassene 1–4 på den mørke flaten først, og bare vinneren er gull.
+// #3199 (tegningene «Stillingen» og «Resultatet»): matchene i en minicup.
+// Underveis står de alene, med de siste øverst når de er i gang. Ferdig står
+// plassene på den mørke flaten først. Bare den som vant hele sluttspillet, er gull.
 // Ordene kommer ferdige fra `lib/leaderboard/miniCupText.ts`.
 import { StyleSheet, Text, View } from 'react-native';
 import {
   miniCupBoard,
+  miniCupPlaces,
   miniCupResultSections,
   spokenText,
   type MiniCupMatchRow,
+  type MiniCupPlaces,
   type MiniCupSection,
   type MiniCupTextOptions,
 } from '../../../../../lib/leaderboard/miniCupText';
 import { CHAMP } from '../../../../../lib/og/palette';
-import type { MiniCupPlayerLine, MiniCupResult } from '../../../../../lib/scoring/modes/miniCup';
+import type { MiniCupResult } from '../../../../../lib/scoring/modes/miniCup';
 import { MINI_CUP_TEXT, miniCupT } from '../../lib/miniCupCopy';
 import { openRoundCardLabel } from '../../lib/roundCardCopy';
 import { useStackedText } from '../../lib/useStackedText';
@@ -50,7 +52,7 @@ export function MiniCupLive({
   );
 }
 
-/** Resultatet under toppen: plass 1–4, så de to finalene og de to semifinalene. */
+/** Resultatet under toppen: de fire plassene, så matchene med de siste først. */
 export function MiniCupFinished({
   result,
   text,
@@ -65,6 +67,7 @@ export function MiniCupFinished({
 }) {
   const { colors, scheme } = useTheme();
   const head = [styles.headText, { color: colors.onStrong }];
+  const places = miniCupPlaces(result, text.t);
   return (
     <View testID="mini-cup-result">
       <View
@@ -77,18 +80,19 @@ export function MiniCupFinished({
       >
         <View style={styles.row} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Text maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP} style={[head, styles.headPlace]}>
-            {MINI_CUP_TEXT.place}
+            {places.place}
           </Text>
           <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[head, styles.headPlayer]}>
-            {MINI_CUP_TEXT.player}
+            {places.player}
           </Text>
         </View>
-        {result.players.map((player) => (
+        {places.rows.map((row) => (
           <PlaceRow
-            key={player.userId}
-            player={player}
-            name={text.nameOf(player.userId)}
-            you={player.userId === viewerUserId}
+            key={row.userId}
+            row={row}
+            placeLabel={places.place}
+            name={text.nameOf(row.userId)}
+            you={row.userId === viewerUserId}
             onOpenCard={onOpenCard}
           />
         ))}
@@ -101,46 +105,49 @@ export function MiniCupFinished({
 }
 
 function PlaceRow({
-  player,
+  row,
+  placeLabel,
   name,
   you,
   onOpenCard,
 }: {
-  player: MiniCupPlayerLine;
+  row: MiniCupPlaces['rows'][number];
+  /** «Plass», eller «Nr.» i runde 1 av et sluttspill. */
+  placeLabel: string;
   name: string;
   you: boolean;
   onOpenCard?: (userId: string) => void;
 }) {
   const { colors } = useTheme();
   const stacked = useStackedText();
-  const winner = player.rank === 1;
+  const winner = row.isChampion;
   const cell = [
     styles.cell,
     { backgroundColor: colors.surface },
     winner && [styles.cellWinner, { borderColor: CHAMP }],
   ];
   const ink = { color: colors.text };
-  const place = player.rank === null ? NO_PLACE : String(player.rank);
+  const place = row.place === null ? NO_PLACE : String(row.place);
   return (
     <CardRow
-      onPress={onOpenCard ? () => onOpenCard(player.userId) : undefined}
+      onPress={onOpenCard ? () => onOpenCard(row.userId) : undefined}
       hint={openRoundCardLabel(name)}
       label={[
-        player.rank === null ? miniCupT('notDecided') : `${MINI_CUP_TEXT.place} ${place}`,
+        row.place === null ? miniCupT('notDecided') : `${placeLabel} ${place}`,
         name,
         you ? MINI_CUP_TEXT.you : null,
       ]
         .filter(Boolean)
         .join(', ')}
       style={styles.row}
-      testID={`mini-cup-place-${player.userId}`}
+      testID={`mini-cup-place-${row.userId}`}
     >
       <View style={[cell, styles.placeCell]}>
         <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.place, ink]}>
           {place}
         </Text>
       </View>
-      <View style={[cell, styles.nameCell, stacked && styles.nameCellStacked]} testID={`mini-cup-name-${player.userId}`}>
+      <View style={[cell, styles.nameCell, stacked && styles.nameCellStacked]} testID={`mini-cup-name-${row.userId}`}>
         <Text style={[winner ? styles.winnerName : styles.name, styles.shrink, ink]} numberOfLines={stacked ? 2 : 1}>
           {name}
         </Text>
