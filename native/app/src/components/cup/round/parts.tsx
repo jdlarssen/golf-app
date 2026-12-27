@@ -1,12 +1,13 @@
 // #3174: byggeklossene i oppsettet av en cuprunde. Målene er tegningenes
 // (forslag E): piller på 44, stegvelger på 50, kort med hjørne 14, ark med hjørne 22.
 import type { ReactNode } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { isTeamBallKind, type DraftGame } from '../../../../../../lib/cup/roundDraft';
 import { useReduceMotion } from '../../../lib/useReduceMotion';
 import { ROUND_TEXT } from '../../../lib/roundSetupCopy';
 import { FONTS, fraunces, interLine, sheetGrabber, sheetScrim, TAP, useTheme } from '../../../theme';
 import { ChevronIcon } from '../../icons/Icons';
+import { KEYBOARD_TAP_PROPS } from '../../KeyboardInset';
 import { Tap } from '../../Tap';
 import { useWindowInsets } from '../../windowInsets';
 
@@ -367,11 +368,14 @@ export function BottomSheet({
   title,
   onClose,
   children,
+  footer,
   testID,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  /** Står fast under innholdet, også når det ruller. */
+  footer?: ReactNode;
   testID: string;
 }) {
   const { colors, scheme } = useTheme();
@@ -379,7 +383,8 @@ export function BottomSheet({
   const reduceMotion = useReduceMotion();
   return (
     <Modal visible transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose} testID={`${testID}-modal`}>
-      <View style={styles.sheetRoot}>
+      {/* `padding` på begge plattformer: vinduet til en `Modal` krymper ikke for tastaturet. */}
+      <KeyboardAvoidingView style={styles.sheetRoot} behavior="padding">
         <Tap
           feedback="none"
           style={[StyleSheet.absoluteFill, { backgroundColor: sheetScrim(colors, scheme) }]}
@@ -394,14 +399,15 @@ export function BottomSheet({
           testID={testID}
         >
           <View style={[styles.grabber, { backgroundColor: sheetGrabber(scheme) }]} />
-          <ScrollView style={styles.sheetScroll} bounces={false}>
+          <ScrollView style={styles.sheetScroll} bounces={false} {...KEYBOARD_TAP_PROPS}>
             <Text style={[text.t22, { color: colors.text }]} maxFontSizeMultiplier={TITLE_CAP} accessibilityRole="header">
               {title}
             </Text>
             {children}
           </ScrollView>
+          {footer}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

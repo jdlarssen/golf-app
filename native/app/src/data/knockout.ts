@@ -9,6 +9,7 @@ import type { RoundPlan } from '../../../../lib/knockout/roundPlan';
 import type { KnockoutSize } from '../../../../lib/knockout/setup';
 import type { KnockoutView } from '../../../../lib/knockout/view';
 import type { AwardMatchRequest, KnockoutResponse, MyKnockout } from '../../../../lib/knockout/wire';
+import { supabase } from '../supabase';
 import { callWebRoute, type WebApiCall, type WebApiFailure } from './webApi';
 
 const PATH = '/api/sluttspill';
@@ -58,6 +59,12 @@ export async function awardMatch(id: string, choice: AwardMatchRequest): Promise
   return typeof call.body.resultUpdated === 'boolean'
     ? { ok: true, resultUpdated: call.body.resultUpdated }
     : { ok: false, reason: wordOf(call, 'save_failed') };
+}
+
+/** Banen og teen en ball spilte på, til forslaget for neste runde. `null`: arrangøren velger selv. */
+export async function fetchBallCourse(gameId: string): Promise<{ courseId: string | null; teeBoxId: string | null } | null> {
+  const { data } = await supabase.from('games').select('course_id, tee_box_id').eq('id', gameId).maybeSingle();
+  return data && { courseId: data.course_id, teeBoxId: data.tee_box_id };
 }
 
 export type SetUpRound2Answer =
