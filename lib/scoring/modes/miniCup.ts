@@ -6,8 +6,12 @@
 // stroke in a semifinal moves the finals with it.
 //
 // Every match is scored by the singles engine (`singlesMatchplay.compute`) on
-// its own nine holes: the strokes, «2&1» and «1up» are its answer. This module
-// adds who meets whom, who goes on from an all square match, and the places.
+// its own holes: the strokes, «2&1» and «1up» are its answer. This module adds
+// who meets whom, who goes on from an all square match, and the places.
+//
+// A ball in a knockout for eight or sixteen is played the same way. Its setup
+// says which ball it is (`bracket`), and can say who the organiser let through
+// (`awarded`). With eight, the last round is two matches over 18 holes.
 
 import {
   MINI_CUP_DEFAULT_TIE,
@@ -18,6 +22,7 @@ import {
   type MiniCupMatchId,
   type MiniCupTieRule,
 } from '@/lib/games/miniCup';
+import type { KnockoutBracket } from '@/lib/knockout/setup';
 import { holesForRange } from '../holeSegment';
 import { compute as computeSingles } from './singlesMatchplay';
 import type { ScoringContext, SinglesMatchplayResult } from './types';
@@ -33,7 +38,9 @@ export type MiniCupDecision =
   /** All square on both rules: the lowest handicap in the match. */
   | { by: 'lowest_handicap' }
   /** Everything equal: the side listed first in the match. */
-  | { by: 'setup_order' };
+  | { by: 'setup_order' }
+  /** Open on the course, and the organiser chose who goes through. `match.result` is still `null`. */
+  | { by: 'organiser' };
 
 export interface MiniCupMatchLine {
   id: MiniCupMatchId;
@@ -65,6 +72,8 @@ export interface MiniCupResult {
   matches: MiniCupMatchLine[];
   /** By place. An open place stands where the match for it is; without one, last by seat. */
   players: MiniCupPlayerLine[];
+  /** Only on a ball in a knockout for eight or sixteen. The places above are then places in the ball. */
+  bracket?: KnockoutBracket;
 }
 
 /** Who won and who lost a match that is decided. */
@@ -103,6 +112,7 @@ export function computeMiniCup(rawConfig: unknown, input: MiniCupInput): MiniCup
     tie: config?.tie ?? MINI_CUP_DEFAULT_TIE,
     matches,
     players: placedPlayers(input, matches),
+    ...(config?.bracket ? { bracket: config.bracket } : {}),
   };
 }
 
@@ -112,7 +122,11 @@ function playMatches(config: MiniCupConfig, input: MiniCupInput): MiniCupMatchLi
   const playerBySeat = seatedPlayers(input);
   return config.matches.map((setup) => {
     const [side1, side2] = setup.sides.map((ref) => resolveMatchSide(ref, playerBySeat, outcomes));
-    const line = matchLine(config, setup, [side1, side2], input);
+    const awarded = config.awarded?.find((award) => award.match === setup.id);
+    const line = withAward(
+      matchLine(config, setup, [side1, side2], input),
+      awarded ? (playerBySeat.get(awarded.seat) ?? null) : null,
+    );
     if (line.winnerUserId !== null && line.loserUserId !== null) {
       outcomes.set(setup.id, { winnerUserId: line.winnerUserId, loserUserId: line.loserUserId });
     }
@@ -142,7 +156,8 @@ export function miniCupStrokesOnHole(
 /**
  * The final as a singles match, or `null` before both finalists are known. A
  * final the tie rule decided has that winner, while `formatted` still says it
- * ended all square. For the surfaces that show one match for the round: the
+ * ended all square. One the organiser decided has no result here: who won it is
+ * `winnerUserId` on the final's line. For the surfaces that show one match for the round: the
  * share card and the round report.
  */
 export function miniCupFinal({ matches }: MiniCupResult): SinglesMatchplayResult | null {
@@ -186,6 +201,22 @@ function matchLine(
       : { winner: match.result.winner, decision: { by: 'play' } as const };
   const [winnerUserId, loserUserId] = winner === 'side1' ? sides : [sides[1], sides[0]];
   return { ...line, status: 'decided', match, winnerUserId, loserUserId, decision };
+}
+
+/**
+ * The match with the organiser's choice. It only counts in an open match with
+ * two known players, for one of them: a match that is decided stands.
+ */
+function withAward(line: MiniCupMatchLine, chosen: string | null): MiniCupMatchLine {
+  const [one, other] = line.sides;
+  if (line.status !== 'playing' || chosen === null || !line.sides.includes(chosen)) return line;
+  return {
+    ...line,
+    status: 'decided',
+    winnerUserId: chosen,
+    loserUserId: chosen === one ? other : one,
+    decision: { by: 'organiser' },
+  };
 }
 
 /**
