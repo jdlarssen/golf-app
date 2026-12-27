@@ -30,6 +30,7 @@ import { TEAM_HANDICAP_TEXT } from '../lib/formatSetupCopy';
 import type { ScreenProps } from '../navigation';
 import { SessionProvider } from '../session';
 import { setBottomInset, bottomPadding } from '../test/safeAreaMock';
+import { fireForeground } from '../test/syncTriggersMock';
 import { buildDraftPayload } from '../lib/wizardPayload';
 import { blockedWordLine } from '../lib/moderationCopy';
 import { CreateGame, blockedWordInDraft, readySettings } from './CreateGame';
@@ -2768,6 +2769,15 @@ describe('CreateGame: tee-tegnet per spiller (#3105)', () => {
     await fireEvent.press(screen.getByTestId('create-next'));
     expect(screen.getByTestId('create-tee-chip-p2')).toHaveTextContent('Gul');
   });
+});
+
+it('en ny venn står i spillerlista når telefonen våkner', async () => {
+  await renderWizard();
+  await formatToPlayers('stableford');
+  await screen.findByTestId('create-player-p2');
+  fetchRosterCandidatesMock.mockResolvedValueOnce([{ ...mockCandidates[0]!, id: 'ny-venn', name: 'Ny Venn' }]);
+  await act(async () => fireForeground());
+  expect(await screen.findByTestId('create-player-ny-venn')).toBeTruthy();
 });
 
 it('en ny venn står i lista når arrangøren kommer tilbake, og den som var valgt, er det fortsatt', async () => {
