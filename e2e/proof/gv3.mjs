@@ -39,7 +39,6 @@ const fill = async (page) => {
 };
 const drafts = (page) => page.evaluate(() => Object.keys(localStorage).filter((k) => /draft|utkast/i.test(k)).length);
 const kari = async (path) => login(browser, BASE, who.kari.email, path);
-const newest = async (userId) => must(await db.from('game_players').select('game_id, games!inner(id, name, course_id, status, tournament_id, league_round_id, ended_at)').eq('user_id', userId).eq('games.status', 'finished').is('games.tournament_id', null).is('games.league_round_id', null).limit(1))[0]?.games;
 
 await walk(1, 'Et slettet utkast er borte', async () => {
   const page = await kari('/opprett-spill'); await page.waitForTimeout(2500);
@@ -78,7 +77,11 @@ await walk(2, 'Lenkene til veiviseren', async () => {
 });
 
 await walk(3, 'Revansje og «Som sist»', async () => {
-  const old = await newest(who.kari.id); if (!old) return note('Kari har ingen ferdig runde: ikke prøvd');
+  // A round of its own, finished before anybody opens it. The site keeps a round it has shown for 15 minutes, so one that
+  // another proof opened and then finished in the database can still count as not finished.
+  const old = { course_id: t.course_id, id: must(await db.from('games').insert({ name: `TEST-Revansje-${stamp}`, course_id: t.course_id, tee_box_id: t.id, game_mode: 'stableford', mode_config: { kind: 'stableford', team_size: 1, points_table: 'standard' }, registration_mode: 'invite_only', registration_type: 'solo', status: 'active', created_by: who.kari.id }).select('id').single()).id };
+  must(await db.from('game_players').insert(['kari', 'ola'].map((k) => ({ game_id: old.id, user_id: who[k].id, flight_number: 1, course_handicap: 18, accepted_at: new Date().toISOString() }))).select('user_id'));
+  must(await db.from('games').update({ status: 'finished', ended_at: new Date().toISOString() }).eq('id', old.id).select('id').single()); console.log('  runde', old.id);
   const page = await kari('/');
   for (const param of ['fra', 'sist']) {
     // By way of Home: `go` waits for the path, and the wizard has the same one on both links.
@@ -91,6 +94,10 @@ await walk(3, 'Revansje og «Som sist»', async () => {
     for (let i = 0; i < 3 && step(page) < 5; i++) await next(page);
     say(`?${param}= banen du byttet til, på steg ${step(page)}`, await field(page, 'course_id'), chosen);
     await go(page, '/'); await back(page); say(`?${param}= banen etter Hjem og «tilbake»`, await field(page, 'course_id'), chosen); await shot(page, `3-${param}`);
+    if (param === 'fra') {
+      await go(page, '/'); await go(page, `/opprett-spill?sist=${old.id}`); await page.waitForTimeout(2000);
+      await go(page, '/'); await go(page, `/opprett-spill?fra=${old.id}`); say('en titt på «Som sist» lar utkastet fra «Revansje» stå', await field(page, 'course_id'), chosen);
+    }
   }
   await page.context().close();
 });

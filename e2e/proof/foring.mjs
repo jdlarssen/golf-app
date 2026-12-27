@@ -74,17 +74,27 @@ try {
   await sees('linja når alt er sendt', 'Alle slag er sendt.');
   const s = await stroke(ask, 1); check('slaget er merket med lenken og spilleren', s.scoring_link_id !== null && s.entered_by === ask.id, true); await shot('2-hull-1');
 
-  // 3. Hole 2 without network. The page is closed and opened again, still without network.
+  // 3. Holes 2, 3 and 4 without network. The page is closed and opened again, still without network.
   const kept = await poll(() => page.evaluate(async () => !!navigator.serviceWorker?.controller && !!(await caches.match('/foring', { ignoreVary: true }))), Boolean, 15000); await sleep(3000);
   await button('Neste hull').last().click(); await title('neste hull', 'Hull 2');
   await ctx.setOffline(true); for (const u of [ask, bo]) await plus(u).click();
   await sees('uten nett: to slag venter', '2 slag venter på nett'); await sees('uten nett: hva spilleren kan gjøre', 'Du kan føre videre. Ha siden åpen når du har nett, så sendes slagene.'); await shot('3-uten-nett');
+  await button('Neste hull').last().click(); await title('uten nett: hull 3', 'Hull 3'); await plus(bo).click();
+  await button('Neste hull').last().click(); await title('uten nett: hull 4', 'Hull 4'); for (const u of [ask, bo]) await plus(u).click(); await plus(ask).click();
+  await sees('uten nett: fem slag på tre hull venter', '5 slag venter på nett');
   if (kept) {
     await page.close(); page = await open(); await plus(ask).waitFor();
-    await title('lukket og åpnet uten nett: samme hull', 'Hull 2'); check('lukket og åpnet uten nett: tallet står', await shown(ask), `${called(ask)}: ${par(2)} slag`);
-  } else note('siden lukket og åpnet uten nett: nettleseren hadde ikke lagret den');
-  check('ingenting er lagret ennå', await stroke(ask, 2), null);
-  await ctx.setOffline(false); await saved('nettet er tilbake: slaget er sendt', ask, 2, par(2)); await saved('nettet er tilbake: det andre også', bo, 2, par(2)); await sees('linja er tilbake', 'Alle slag er sendt.');
+    await title('lukket og åpnet uten nett: samme hull', 'Hull 4'); check('lukket og åpnet uten nett: hull 4', `${await shown(ask)}, ${await shown(bo)}`, `${called(ask)}: ${par(4) + 1} slag, ${called(bo)}: ${par(4)} slag`);
+    await sees('lukket og åpnet uten nett: fem slag venter fortsatt', '5 slag venter på nett');
+    await button('Forrige hull').click(); await title('lukket og åpnet uten nett: ett hull tilbake', 'Hull 3'); check('lukket og åpnet uten nett: hull 3', `${await shown(ask)}, ${await shown(bo)}`, `${called(ask)}: Ikke ført, ${called(bo)}: ${par(3)} slag`); await shot('3-aapnet-uten-nett');
+    await button('Forrige hull').click(); await title('lukket og åpnet uten nett: to hull tilbake', 'Hull 2'); check('lukket og åpnet uten nett: hull 2', `${await shown(ask)}, ${await shown(bo)}`, `${called(ask)}: ${par(2)} slag, ${called(bo)}: ${par(2)} slag`);
+  } else {
+    note('siden lukket og åpnet uten nett: nettleseren hadde ikke lagret den');
+    for (const hole of [3, 2]) { await button('Forrige hull').click(); await title('uten nett: tilbake', `Hull ${hole}`); }
+  }
+  check('ingenting er lagret ennå', must(await db.from('scores').select('hole_number').eq('game_id', card).gt('hole_number', 1)).length, 0);
+  await ctx.setOffline(false); await saved('nettet er tilbake: slaget er sendt', ask, 2, par(2)); await saved('nettet er tilbake: det andre også', bo, 2, par(2));
+  await saved('nettet er tilbake: hull 3', bo, 3, par(3)); await saved('nettet er tilbake: hull 4', ask, 4, par(4) + 1); await saved('nettet er tilbake: hull 4 for den andre', bo, 4, par(4)); await sees('linja er tilbake', 'Alle slag er sendt.');
   await plus(selma).click(); await saved('hull 2 for den siste med konto', selma, 2, par(2));
 
   // 4. The organiser changes a number this phone entered.
@@ -104,7 +114,7 @@ try {
   // 6. The rest of the round. One hole is left out for one guest.
   for (let hole = 3; hole <= 18; hole++) {
     if (hole > 3) await page.getByRole('heading', { name: `Hull ${hole}`, exact: true }).waitFor();
-    for (const u of [ask, bo, selma]) if (!(hole === 3 && u === ask) && !(hole === 17 && u === bo)) await plus(u).click();
+    for (const u of [ask, bo, selma]) if (!(hole === 3 && u !== selma) && !(hole === 4 && u !== selma) && !(hole === 17 && u === bo)) await plus(u).click();
     await button(hole === 18 ? 'Til levering' : 'Neste hull').last().click();
   }
   await title('levering med et hull som mangler', '1 hull er ikke ført'); await sees('hvilket hull', 'Hull 17 mangler slag. Leverer du nå, går det som ikke spilt.', false); await shot('6-mangler-hull');
