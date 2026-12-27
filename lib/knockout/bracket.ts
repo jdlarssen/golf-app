@@ -138,8 +138,13 @@ export function sharedPlaceAfterRound1(
   round2For: KnockoutRound2For,
   rank: BallRank,
 ): number | null {
-  const ballInRound2 = Math.ceil((rank * (size / BALL_PLAYERS)) / BALL_PLAYERS);
-  return round2For === 'all' || ballInRound2 === 1 ? null : placeInRound2(ballInRound2, 1);
+  const ball = ballInRound2(size, rank);
+  return round2For === 'all' || ball === 1 ? null : placeInRound2(ball, 1);
+}
+
+/** The ball in round 2 a place in a ball in round 1 leads to, when everybody plays on. */
+export function ballInRound2(size: KnockoutSize, rank: BallRank): number {
+  return Math.ceil((rank * (size / BALL_PLAYERS)) / BALL_PLAYERS);
 }
 
 function placeInRound2(ball: number, rank: BallRank): number {
