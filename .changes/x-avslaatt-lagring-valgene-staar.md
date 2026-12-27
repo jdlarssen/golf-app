@@ -1,4 +1,4 @@
 ---
 type: fix
 ---
-Blir en lagring i «Rediger spill» avslått, står valgene dine. Før gikk noen av dem tilbake, og neste «Lagre» sendte det gamle.
+Må noe rettes før «Rediger spill» kan lagre, står det du har skrevet og valgt. Før gikk skjemaet tilbake til det som var lagret, og du måtte gjøre endringene på nytt.

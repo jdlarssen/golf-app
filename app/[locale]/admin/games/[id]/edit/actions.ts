@@ -77,34 +77,43 @@ function formTeeGender(
   return raw ? teeChoiceToDb(asTeeChoice(raw)) : null;
 }
 
-export async function saveDraftAction(gameId: string, formData: FormData) {
-  await updateGameInternal(gameId, formData, 'save_draft');
+/**
+ * What the form gets back when it must be put right before it can be saved. The page stays, so
+ * what was typed stands: a redirect started the form over with what is stored. A save that went
+ * through redirects, as in «Opprett spill» (`CreateGameResult`), and so does one this form cannot
+ * put right (`not_editable`, a round that other matches read). `held` goes with
+ * `registration_cap_below_held`. The codes have their texts under `wizard.errors`.
+ */
+export type EditGameResult = { error: string; held?: number };
+
+export async function saveDraftAction(gameId: string, formData: FormData): Promise<EditGameResult> {
+  return updateGameInternal(gameId, formData, 'save_draft');
 }
 
 export async function publishFromDraftAction(
   gameId: string,
   formData: FormData,
-) {
-  await updateGameInternal(gameId, formData, 'publish');
+): Promise<EditGameResult> {
+  return updateGameInternal(gameId, formData, 'publish');
 }
 
 export async function updateScheduledAction(
   gameId: string,
   formData: FormData,
-) {
-  await updateGameInternal(gameId, formData, 'update_scheduled');
+): Promise<EditGameResult> {
+  return updateGameInternal(gameId, formData, 'update_scheduled');
 }
 
 async function updateGameInternal(
   gameId: string,
   formData: FormData,
   mode: UpdateMode,
-) {
+): Promise<EditGameResult> {
   const locale = await getLocale();
   const supabase = await getServerClient();
   // #428: admins keep their Sekretariat redirects; a game's creator gets the
   // player-facing /games/[id]/rediger flow. Gate up front so every redirect
-  // below (including form-validation bounces) can branch on the actor.
+  // below can branch on the actor.
   const ctx = await requireAdminOrCreator(supabase, gameId);
   const { userId } = ctx;
   const editBase = ctx.isAdmin
@@ -114,25 +123,12 @@ async function updateGameInternal(
     ? `/admin/games/${gameId}`
     : `/games/${gameId}`;
 
-  // #1385: et utkast gjenopptas i veiviseren, og feilbanneret hører hjemme på
-  // steg 5 — der «Publiser»/«Lagre utkast» står. Uten `step` i redirecten ville
-  // arrangøren landet på steg 1 og måttet klikke seg fram til banneret. Det
-  // gjelder begge redigeringsrutene: også arrangørens `/games/[id]/rediger`
-  // gjenopptar utkast i veiviseren (#2269, eierens svar 05.10). Planlagte spill
-  // (GameForm) har ingen steg; et cup-koblet utkast på GameForm overser den.
-  const editStep = mode !== 'update_scheduled' ? '5' : null;
-  // #2322: a scheduled game is edited one part at a time. A refused save keeps
-  // that part open, and a saved one lands on the overview. The list is fixed
-  // (`isEditSection`), so the value never steers the redirect anywhere else.
+  // #2322: a scheduled game is edited one part at a time, and a saved part
+  // lands on the overview. The list is fixed (`isEditSection`), so the value
+  // never steers the redirect anywhere else.
   const rawSection = formData.get('edit_section');
   const editSection =
     mode === 'update_scheduled' && isEditSection(rawSection) ? rawSection : null;
-  function editHref(params: Record<string, string>): string {
-    const qs = new URLSearchParams(params);
-    if (editStep) qs.set('step', editStep);
-    if (editSection) qs.set('del', editSection);
-    return `${editBase}?${qs.toString()}`;
-  }
 
   // The stored row, read before the payload (#2433): its club decides whether
   // the roster is optional. Mode-lock: spillmodusen kan ikke endres etter at
@@ -223,7 +219,7 @@ async function updateGameInternal(
   });
 
   if (payload.errorCode) {
-    redirect({ href: editHref({ error: payload.errorCode }), locale });
+    return { error: payload.errorCode };
   }
 
   // #2570: publishing a draft with only guests is refused, the same rule as
@@ -237,7 +233,7 @@ async function updateGameInternal(
       inviteEmailCount: parseInviteEmailList(formData.getAll('invite_email')).length,
     });
     if (verdict === 'block') {
-      redirect({ href: editHref({ error: 'only_guests' }), locale });
+      return { error: 'only_guests' };
     }
   }
 
@@ -259,19 +255,19 @@ async function updateGameInternal(
     zone: resolveTimeZone(existing.timezone),
   });
   if (!teeOff.ok) {
-    redirect({ href: editHref({ error: teeOff.error }), locale });
+    return { error: teeOff.error };
   }
   const scheduledTeeOffAt = teeOff.ok ? teeOff.iso : null;
   // #2482 (U13): the signup deadline lies before the tee-off. Checked here,
   // where both are known: one save can move them both.
   if (signupDeadlineAfterTeeOff(payload.signup_deadline, scheduledTeeOffAt)) {
-    redirect({ href: editHref({ error: 'signup_deadline_after_tee_off' }), locale });
+    return { error: 'signup_deadline_after_tee_off' };
   }
   // Side-tournament config (parsed up front; persisted below only if the row
   // is still in an editable state).
   const sideResult = parseSideTournamentFromFormData(formData, sideTournamentRange(holeRule, payload.hole_range));
   if (!sideResult.ok) {
-    redirect({ href: editHref({ error: sideResult.errorCode }), locale });
+    return { error: sideResult.errorCode };
   }
   const sidePayload = sideResult.payload;
   const {
@@ -298,7 +294,7 @@ async function updateGameInternal(
     existing.status !== 'draft' &&
     existing.game_mode !== payload.game_mode
   ) {
-    redirect({ href: editHref({ error: 'mode_locked_after_publish' }), locale });
+    return { error: 'mode_locked_after_publish' };
   }
 
   // #3199: a draft switches only to a format that is on, the same check as at
@@ -308,7 +304,7 @@ async function updateGameInternal(
     existing.game_mode !== payload.game_mode &&
     !(await isValidActiveGameMode(payload.game_mode))
   ) {
-    redirect({ href: editHref({ error: 'invalid_game_mode' }), locale });
+    return { error: 'invalid_game_mode' };
   }
 
   // #3199: the form builds the whole minicup setup from two choices. A stored
@@ -319,7 +315,7 @@ async function updateGameInternal(
     payload.game_mode === 'mini_cup' &&
     readMiniCupConfig(existing.mode_config) === null
   ) {
-    redirect({ href: editHref({ error: 'mini_cup_setup_unreadable' }), locale });
+    return { error: 'mini_cup_setup_unreadable' };
   }
 
   // #2210: the roster is saved as a diff, not «delete everything, insert the
@@ -396,7 +392,7 @@ async function updateGameInternal(
       foreignGuests = guestIds;
     }
     if (foreignGuests.size > 0) {
-      redirect({ href: editHref({ error: 'db_players' }), locale });
+      return { error: 'db_players' };
     }
   }
   const plan = planRosterEdit({
@@ -418,7 +414,7 @@ async function updateGameInternal(
   // plans no roster change at all. Loose `!= null`: a row without the column
   // means «not a cup».
   if (existing.tournament_id != null && !ctx.isAdmin && touchesCupRoster(plan)) {
-    redirect({ href: editHref({ error: 'cup_roster_locked' }), locale });
+    return { error: 'cup_roster_locked' };
   }
 
   // #3174: other matches read this round's strokes («Splittet cup-dag»). This
@@ -457,10 +453,7 @@ async function updateGameInternal(
       seatsFreedByPlan(priorRosterRows, plan.deletes, seatTeamSize) +
       (lowersCap && seatTeamSize === 1 ? plan.inserts.length : 0);
     if (heldAfter > payload.registration_cap) {
-      redirect({
-        href: editHref({ error: 'registration_cap_below_held', held: String(heldAfter) }),
-        locale,
-      });
+      return { error: 'registration_cap_below_held', held: heldAfter };
     }
   }
 
@@ -582,7 +575,7 @@ async function updateGameInternal(
     // #3019: the word filter or the 120-character cap (0259) is the
     // organiser's to fix, so it goes back to the form with its message.
     const guard = textGuardError(updateError);
-    if (guard) redirect({ href: editHref({ error: guard }), locale });
+    if (guard) return { error: guard };
     console.error('[updateGame] game update failed', {
       gameId,
       error: updateError,
@@ -694,7 +687,11 @@ async function updateGameInternal(
     if (rosterWrite.started) {
       redirect({ href: `${detailBase}?error=not_editable`, locale });
     }
-    redirect({ href: editHref({ error: 'db_players' }), locale });
+    // The game itself is saved, so the form starts over with what is stored: a
+    // draft on «Klar?», where the wizard's buttons are (#1385), a scheduled
+    // round in the part that was open.
+    const open = mode !== 'update_scheduled' ? '&step=5' : editSection ? `&del=${editSection}` : '';
+    redirect({ href: `${editBase}?error=db_players${open}`, locale });
   }
 
   // A scheduled game: best-effort notify for players who are NEW on the roster

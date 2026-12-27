@@ -167,6 +167,17 @@ vi.mock('@/lib/formats/validateGameMode', () => ({
   isValidActiveGameMode: (slug: string) => isValidActiveGameModeMock(slug),
 }));
 
+/**
+ * What a save came to: its answer when it was refused, nothing when it went to another page.
+ * A refusal is an answer because a redirect starts the form over and loses what was typed.
+ */
+async function settle<T>(save: Promise<T>): Promise<T | undefined> {
+  return save.catch((e: unknown) => {
+    expect(e).toBeInstanceOf(RedirectError);
+    return undefined;
+  });
+}
+
 function lastRedirect(): string | undefined {
   return redirectMock.mock.calls.at(-1)?.[0];
 }
@@ -408,11 +419,7 @@ describe('updateScheduledAction — mode-lock', () => {
           player_0_id: 'u1',
         }),
       ),
-    ).rejects.toBeInstanceOf(RedirectError);
-
-    expect(lastRedirect()).toBe(
-      '/admin/games/game-1/edit?error=mode_locked_after_publish',
-    );
+    ).resolves.toEqual({ error: 'mode_locked_after_publish' });
 
     // Sanity: ingen update / delete / insert ble dispatchet.
     const writeMethods = supabaseMock.__fromCalls.filter((c) =>
@@ -421,7 +428,7 @@ describe('updateScheduledAction — mode-lock', () => {
     expect(writeMethods).toHaveLength(0);
   });
 
-  it('update_scheduled med tee-off i fortid: redirects med ?error=tee_off_in_past (#902)', async () => {
+  it('update_scheduled med tee-off i fortid: svarer tee_off_in_past (#902)', async () => {
     // Guarden fyrer etter tee-off-parsingen, før prior roster og enhver
     // skriving. #2433: existing-raden leses før payloaden, så den står i køen.
     supabaseMock = buildSupabaseMock([
@@ -437,11 +444,8 @@ describe('updateScheduledAction — mode-lock', () => {
         'game-1',
         fullBestBallFormData({ scheduled_tee_off_at: '2020-01-01T09:00' }),
       ),
-    ).rejects.toBeInstanceOf(RedirectError);
+    ).resolves.toEqual({ error: 'tee_off_in_past' });
 
-    expect(lastRedirect()).toBe(
-      '/admin/games/game-1/edit?error=tee_off_in_past',
-    );
     const writes = supabaseMock.__fromCalls.filter((c) =>
       ['update', 'insert', 'delete'].includes(c.method),
     );
@@ -594,7 +598,7 @@ describe('updateScheduledAction — edit_section (#2322)', () => {
     expect(lastRedirect()).toBe('/games/game-1/rediger?status=updated');
   });
 
-  it('a past tee-off keeps the part open (del=…) and writes nothing', async () => {
+  it('a past tee-off is an answer, so the part stays open with what was typed, and nothing is written', async () => {
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: true }, error: null },
       { data: { status: 'scheduled', game_mode: 'best_ball' }, error: null },
@@ -606,8 +610,7 @@ describe('updateScheduledAction — edit_section (#2322)', () => {
         'game-1',
         fullBestBallFormData({ scheduled_tee_off_at: '2020-01-01T09:00', edit_section: 'bane' }),
       ),
-    ).rejects.toBeInstanceOf(RedirectError);
-    expect(lastRedirect()).toBe('/admin/games/game-1/edit?error=tee_off_in_past&del=bane');
+    ).resolves.toEqual({ error: 'tee_off_in_past' });
     const writes = supabaseMock.__fromCalls.filter((c) =>
       ['update', 'insert', 'delete'].includes(c.method),
     );
@@ -743,7 +746,7 @@ describe('updateScheduledAction — hull for sideturneringen (#2283)', () => {
   it.each([
     ['bad_side_ld_holes', { side_ld_count: '2', side_ld_hole_1: '5', side_ld_hole_2: '5' }],
     ['bad_side_ctp_holes', { side_ctp_count: '2', side_ctp_hole_1: '12', side_ctp_hole_2: '12' }],
-  ] as const)('%s: a duplicate hole bounces to the edit form before any write', async (code, fields) => {
+  ] as const)('%s: a duplicate hole is refused before any write', async (code, fields) => {
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: true }, error: null }, // loadRole
       { data: { status: 'scheduled', game_mode: 'best_ball' }, error: null }, // games.select
@@ -752,9 +755,8 @@ describe('updateScheduledAction — hull for sideturneringen (#2283)', () => {
     const form = fullBestBallFormData({ side_tournament_enabled: 'true', ...fields });
 
     const { updateScheduledAction } = await import('./actions');
-    await expect(updateScheduledAction('game-1', form)).rejects.toBeInstanceOf(RedirectError);
+    await expect(updateScheduledAction('game-1', form)).resolves.toEqual({ error: code });
 
-    expect(lastRedirect()).toBe(`/admin/games/game-1/edit?error=${code}`);
     expect(gameUpdate()).toBeUndefined();
   });
 });
@@ -1385,9 +1387,8 @@ describe('tee-off «Nå» (#2463)', () => {
     const { updateScheduledAction } = await import('./actions');
     await expect(
       updateScheduledAction('game-1', fullBestBallFormData({ tee_off_now: '1' })),
-    ).rejects.toBeInstanceOf(RedirectError);
+    ).resolves.toEqual({ error: 'tee_off_required' });
 
-    expect(lastRedirect()).toBe('/admin/games/game-1/edit?error=tee_off_required');
     const writes = supabaseMock.__fromCalls.filter((c) =>
       ['update', 'insert', 'delete'].includes(c.method),
     );
@@ -1459,7 +1460,7 @@ describe('the cap against the players in the round (#2482 U12, #3199)', () => {
       [`player_${i}_team`, String(team)],
       [`player_${i}_flight`, String(team)],
     ]);
-    await expect(
+    const answer = await settle(
       updateScheduledAction(
         'game-1',
         fd({
@@ -1477,16 +1478,15 @@ describe('the cap against the players in the round (#2482 U12, #3199)', () => {
           ...over.fields,
         }),
       ),
-    ).rejects.toBeInstanceOf(RedirectError);
+    );
     const capSaved = supabaseMock.__fromCalls.some((c) => c.table === 'games' && c.method === 'update');
-    return { redirect: lastRedirect(), capSaved };
+    return { answer, capSaved };
   };
-  const REFUSED = { redirect: expect.stringContaining('error=registration_cap_below_held&held=4'), capSaved: false };
+  const REFUSED = { answer: { error: 'registration_cap_below_held', held: 4 }, capSaved: false };
 
   it('a removed partner gives the seat back, so the cap can follow down', async () => {
     const saved = await saveCap(4, 3, [['ola', 1], ['kari', 1], ['nora', 2]]);
-    expect(saved.redirect).not.toContain('registration_cap_below_held');
-    expect(saved.capSaved).toBe(true);
+    expect(saved).toEqual({ answer: undefined, capSaved: true });
     expect(supabaseMock.__rpcCalls.find((c) => c.name === 'registration_seats_held')?.params).toEqual({
       p_game_ids: ['game-1'],
       p_seat_team_sizes: [1],
@@ -1513,8 +1513,7 @@ describe('the cap against the players in the round (#2482 U12, #3199)', () => {
       held,
       fields: { game_mode: 'best_ball' },
     });
-    expect(saved.redirect).not.toContain('registration_cap_below_held');
-    expect(saved.capSaved).toBe(true);
+    expect(saved).toEqual({ answer: undefined, capSaved: true });
     expect(supabaseMock.__rpcCalls.find((c) => c.name === 'registration_seats_held')?.params).toMatchObject({
       p_seat_team_sizes: [2],
     });
@@ -1522,8 +1521,7 @@ describe('the cap against the players in the round (#2482 U12, #3199)', () => {
 
   it('a cap left as it is does not stop the organiser from adding players past it (U3)', async () => {
     const saved = await saveCap(4, 4, [['ola', 1], ['kari', 1], ['nora', 2], ['jon', 2], ['ida', 3], ['per', 3]]);
-    expect(saved.redirect).not.toContain('registration_cap_below_held');
-    expect(saved.capSaved).toBe(true);
+    expect(saved).toEqual({ answer: undefined, capSaved: true });
   });
 });
 
@@ -1538,12 +1536,12 @@ describe('a format that is off (#3199)', () => {
     ]);
     signIn('admin-1');
     const { saveDraftAction } = await import('./actions');
-    await expect(
+    return settle(
       saveDraftAction(
         'draft-1',
         fd({ name: 'Minicupen', side_tournament_enabled: 'false', game_mode: 'mini_cup', ...fields }),
       ),
-    ).rejects.toBeInstanceOf(RedirectError);
+    );
   };
   const writes = () =>
     supabaseMock.__fromCalls.filter((c) => ['update', 'insert', 'delete'].includes(c.method));
@@ -1556,8 +1554,7 @@ describe('a format that is off (#3199)', () => {
   });
 
   it('a draft cannot be switched to it, and nothing is written', async () => {
-    await saveMiniCup({ game_mode: 'best_ball' });
-    expect(lastRedirect()).toContain('error=invalid_game_mode');
+    expect(await saveMiniCup({ game_mode: 'best_ball' })).toEqual({ error: 'invalid_game_mode' });
     expect(writes()).toEqual([]);
   });
 
@@ -1621,8 +1618,9 @@ describe('a format that is off (#3199)', () => {
   });
 
   it('a stored setup this build cannot read is never saved over', async () => {
-    await saveMiniCup({ game_mode: 'mini_cup', mode_config: { ...MINI_CUP, advance: 'sudden_death' } });
-    expect(lastRedirect()).toContain('error=mini_cup_setup_unreadable');
+    expect(
+      await saveMiniCup({ game_mode: 'mini_cup', mode_config: { ...MINI_CUP, advance: 'sudden_death' } }),
+    ).toEqual({ error: 'mini_cup_setup_unreadable' });
     expect(writes()).toEqual([]);
   });
 
@@ -2375,7 +2373,7 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
       ]);
       signIn('admin-1');
       const { updateScheduledAction } = await import('./actions');
-      await expect(updateScheduledAction('game-1', fullBestBallFormData(form))).rejects.toBeInstanceOf(RedirectError);
+      return settle(updateScheduledAction('game-1', fullBestBallFormData(form)));
     }
 
     it.each([
@@ -2400,8 +2398,7 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
       const update = supabaseMock.__fromCalls.find((c) => c.table === 'games' && c.method === 'update');
       expect(update?.args[0]).toMatchObject({ scheduled_tee_off_at: null });
 
-      await save({}, [], { scheduled_tee_off_at: '' });
-      expect(lastRedirect()).toBe('/admin/games/game-1/edit?error=tee_off_required');
+      expect(await save({}, [], { scheduled_tee_off_at: '' })).toEqual({ error: 'tee_off_required' });
       expect(writes()).toEqual([]);
     });
 
@@ -2446,11 +2443,8 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
     form.set('roster_loaded_ids', BEST_BALL_IDS.join(','));
 
     const { updateScheduledAction } = await import('./actions');
-    await expect(updateScheduledAction('game-1', form)).rejects.toBeInstanceOf(
-      RedirectError,
-    );
+    await expect(updateScheduledAction('game-1', form)).resolves.toEqual({ error: 'cup_roster_locked' });
 
-    expect(lastRedirect()).toBe('/games/game-1/rediger?error=cup_roster_locked');
     expect(
       supabaseMock.__fromCalls.filter((c) =>
         ['update', 'insert', 'delete'].includes(c.method),
@@ -2481,12 +2475,9 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
     form.set('roster_loaded_ids', BEST_BALL_IDS.slice(0, 7).join(','));
 
     const { updateScheduledAction } = await import('./actions');
-    await expect(updateScheduledAction('game-1', form)).rejects.toBeInstanceOf(
-      RedirectError,
-    );
+    await expect(updateScheduledAction('game-1', form)).resolves.toEqual({ error: 'db_players' });
 
     expect(findForeignGuestIds).toHaveBeenLastCalledWith('creator-1', ['u7']);
-    expect(lastRedirect()).toBe('/games/game-1/rediger?error=db_players');
     expect(
       supabaseMock.__fromCalls.filter((c) =>
         ['update', 'insert', 'delete'].includes(c.method),
@@ -2690,9 +2681,8 @@ describe('klubb-turnering uten spillere (#2433)', () => {
     signIn('admin-1');
 
     const { updateScheduledAction } = await import('./actions');
-    await expect(updateScheduledAction('game-1', clubFormData())).rejects.toBeInstanceOf(RedirectError);
+    await expect(updateScheduledAction('game-1', clubFormData())).resolves.toEqual({ error: 'min_players_for_mode' });
 
-    expect(lastRedirect()).toBe('/admin/games/game-1/edit?error=min_players_for_mode');
     expect(gamesUpdateArgs()).toBeUndefined();
   });
 
@@ -2713,9 +2703,8 @@ describe('klubb-turnering uten spillere (#2433)', () => {
         'game-1',
         clubFormData({ game_mode: 'singles_matchplay', player_0_id: 'u0', player_0_team: '1' }),
       ),
-    ).rejects.toBeInstanceOf(RedirectError);
+    ).resolves.toEqual({ error: 'min_players_for_mode' });
 
-    expect(lastRedirect()).toBe('/admin/games/game-1/edit?error=min_players_for_mode');
     expect(gamesUpdateArgs()).toBeUndefined();
   });
 });
@@ -2930,9 +2919,8 @@ describe('bare gjester når et utkast publiseres (#2570)', () => {
     const { publishFromDraftAction } = await import('./actions');
     await expect(
       publishFromDraftAction('game-1', fullBestBallFormData()),
-    ).rejects.toBeInstanceOf(RedirectError);
+    ).resolves.toEqual({ error: 'only_guests' });
 
-    expect(lastRedirect()).toContain('error=only_guests');
     expect(
       supabaseMock.__fromCalls.some((c) => c.table === 'games' && c.method === 'update'),
     ).toBe(false);
