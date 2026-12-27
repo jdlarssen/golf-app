@@ -54,7 +54,7 @@ function leadOf({ sides, match }: KnownMatch, userId: string): number {
   return sides[0] === userId ? match.holesUp : -match.holesUp || 0;
 }
 
-/** «2&1», «1 opp», or «Likt» for a match the tie rule decided. */
+/** «2&1», «1 opp», or «Likt» for a match the tie rule decided. Empty without a result. */
 function marginOf({ match }: KnownMatch, t: MiniCupT): string {
   const result = match.result;
   if (!result) return '';
@@ -72,8 +72,13 @@ function decidedEarlyOn({ match }: KnownMatch): number | null {
   return match.holes.filter(isPlayed)[result.decidedAtHole - 1]?.holeNumber ?? null;
 }
 
-/** «Tuva og Even endte likt. Tuva vant et hull sist.», with «Du» for the reader. */
-function levelSentence(line: KnownMatch, me: string | null, { t, nameOf }: MiniCupTextOptions): string {
+/**
+ * How a match without a winner on the course was decided: «Tuva og Even endte
+ * likt. Tuva vant et hull sist.», with «Du» for the reader, or that the
+ * organiser decided it.
+ */
+function decidedOffCourse(line: KnownMatch, me: string | null, { t, nameOf }: MiniCupTextOptions): string {
+  if (line.decision?.by === 'organiser') return t('byOrganiser');
   const winner = line.winnerUserId as string;
   const loser = line.loserUserId as string;
   const how = t(`tieShort.${(line.decision as MiniCupDecision).by}`, {
@@ -154,7 +159,7 @@ function semifinalLine(
   const won = line.winnerUserId === userId;
   return {
     title: t(won ? 'inFinal' : 'inBronze'),
-    sub: line.decision?.by === 'play' ? semifinalOutcome(line, won, t) : levelSentence(line, userId, opts),
+    sub: line.decision?.by === 'play' ? semifinalOutcome(line, won, t) : decidedOffCourse(line, userId, opts),
     side: [t('holeLabel', { hole: from }), t(won ? 'next.final' : 'next.bronze')],
   };
 }
@@ -183,7 +188,7 @@ function decidedLine(
     sub:
       line.decision?.by === 'play'
         ? withHole(t(won ? 'marginAgainst' : 'otherWon', values), line, t)
-        : levelSentence(line, userId, opts),
+        : decidedOffCourse(line, userId, opts),
   };
 }
 
@@ -211,7 +216,9 @@ function finalLine(
 function cameFrom(result: MiniCupResult, opponent: string, opts: MiniCupTextOptions): string {
   const semifinal = result.matches.find((m) => isSemifinal(m.id) && m.sides.includes(opponent));
   if (!isKnown(semifinal) || semifinal.status !== 'decided') return opts.t('startsNow');
-  if (semifinal.decision?.by !== 'play') return levelSentence(semifinal, null, opts);
+  // The organiser let them through, so there is no result to tell.
+  if (semifinal.decision?.by === 'organiser') return opts.t('startsNow');
+  if (semifinal.decision?.by !== 'play') return decidedOffCourse(semifinal, null, opts);
   return opts.t(semifinal.winnerUserId === opponent ? 'otherWonSemifinal' : 'otherLostSemifinal', {
     name: opts.nameOf(opponent),
     margin: marginOf(semifinal, opts.t),
@@ -368,6 +375,7 @@ export function miniCupFinalLine(result: MiniCupResult, { t, nameOf }: MiniCupTe
   const final = result.matches.find((m) => m.id === 'final');
   if (!isKnown(final) || final.loserUserId === null) return null;
   const name = nameOf(final.loserUserId);
+  if (final.decision?.by === 'organiser') return t('finalSummaryOrganiser', { name });
   return final.decision?.by === 'play'
     ? t('finalSummary', { margin: marginOf(final, t), name })
     : t('finalSummaryLevel', { name });
@@ -410,7 +418,10 @@ function matchRow(line: MiniCupMatchLine, opts: MiniCupTextOptions, why: Why): M
   const said = [
     `${t('versus', { a: sides[0].name, b: sides[1].name })}`,
     result,
-    line.decision?.by === 'play' && winner ? t('aWon', { name: winner.name }) : null,
+    // The tie rule's sentence names the winner; these two need it said.
+    (line.decision?.by === 'play' || line.decision?.by === 'organiser') && winner
+      ? t('aWon', { name: winner.name })
+      : null,
     reason,
   ];
   return {
@@ -427,7 +438,7 @@ function matchRow(line: MiniCupMatchLine, opts: MiniCupTextOptions, why: Why): M
 
 function resultText(line: MiniCupMatchLine, t: MiniCupT): string | null {
   if (!isKnown(line) || throughHole(line) === null) return null;
-  if (line.status === 'decided') return marginOf(line, t);
+  if (line.status === 'decided') return marginOf(line, t) || null;
   const lead = Math.abs(line.match.holesUp);
   return lead === 0 ? t('level') : t('up', { n: lead });
 }
@@ -439,20 +450,21 @@ function openLead(line: MiniCupMatchLine): { userId: string; n: number } | null 
   return { userId: line.sides[holesUp > 0 ? 0 : 1], n: Math.abs(holesUp) };
 }
 
-/** Who leads and after which hole; on a decided match only the tie rule. */
+/** Who leads and after which hole; on a decided match only what decided it off the course. */
 function liveWhy(line: MiniCupMatchLine, { t, nameOf }: MiniCupTextOptions): string | null {
   if (!isKnown(line)) return null;
-  if (line.status === 'decided') return tieWhy(line, { t, nameOf });
+  if (line.status === 'decided') return offCourseWhy(line, { t, nameOf });
   const hole = throughHole(line);
   if (hole === null) return t('startsOn', { hole: line.from });
   const lead = openLead(line);
   return lead === null ? t('afterHole', { hole }) : t('leadsAfter', { name: nameOf(lead.userId), hole });
 }
 
-/** «Tuva gikk videre på sist vunnet hull, hull 8.» `null` when the match was won on the course. */
-function tieWhy(line: MiniCupMatchLine, { t, nameOf }: MiniCupTextOptions): string | null {
+/** «Tuva gikk videre på sist vunnet hull, hull 8.», or that the organiser decided. `null` when the match was won on the course. */
+function offCourseWhy(line: MiniCupMatchLine, { t, nameOf }: MiniCupTextOptions): string | null {
   const { decision, winnerUserId, sides } = line;
   if (!decision || decision.by === 'play' || winnerUserId === null) return null;
+  if (decision.by === 'organiser') return t('byOrganiser');
   const values: Record<string, string | number> = {
     name: nameOf(winnerUserId),
     match: isSemifinal(line.id) ? 'semifinal' : 'other',
@@ -465,17 +477,17 @@ function tieWhy(line: MiniCupMatchLine, { t, nameOf }: MiniCupTextOptions): stri
   return t(`tie.${decision.by}`, values);
 }
 
-/** «Finale» or «Bronsefinale», and the tie rule when it decided. */
+/** «Finale» or «Bronsefinale», and what decided it off the course. */
 function finishedFinalWhy(line: MiniCupMatchLine, opts: MiniCupTextOptions): string {
   const name = opts.t('matchName', { match: kindOf(line.id) });
   const rest = finishedSemifinalWhy(line, opts);
   return rest === null ? name : `${name}. ${rest}`;
 }
 
-/** The tie rule, or «Kari 1 opp · Ikke avgjort» when the round stopped before the match was decided. */
+/** What decided it off the course, or «Kari 1 opp · Ikke avgjort» when the round stopped before the match was decided. */
 function finishedSemifinalWhy(line: MiniCupMatchLine, opts: MiniCupTextOptions): string | null {
   const { t, nameOf } = opts;
-  if (line.status === 'decided') return tieWhy(line, opts);
+  if (line.status === 'decided') return offCourseWhy(line, opts);
   const lead = openLead(line);
   return lead === null ? t('notDecided') : `${nameOf(lead.userId)} ${t('up', { n: lead.n })} · ${t('notDecided')}`;
 }

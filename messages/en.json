@@ -9262,6 +9262,7 @@
     "ownSemifinalLacks": "Your semifinal is missing a score on hole {hole}.",
     "semifinalLacks": "The semifinal between {a} and {b} is missing a score on hole {hole}.",
     "notDecided": "Not decided",
+    "byOrganiser": "Decided by the organiser",
     "seat": {
       "meets": "Plays {who, select, you {you} other {{name}}}",
       "won": "Beat {who, select, you {you} other {{name}}}",
@@ -9296,6 +9297,7 @@
     "wonCup": "{name} won <gold>the knockout</gold>",
     "finalSummary": "Final: {margin} against {name}",
     "finalSummaryLevel": "Final: all square against {name}",
+    "finalSummaryOrganiser": "Final against {name}: decided by the organiser",
     "place": "Place",
     "player": "Player",
     "you": "You"
