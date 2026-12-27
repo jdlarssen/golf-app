@@ -17,7 +17,7 @@ jest.mock('@react-navigation/native', () => ({
 let mockReads: KnockoutRead[] = [];
 jest.mock('../data/knockout', () => ({ fetchKnockout: jest.fn(async () => mockReads.shift()) }));
 
-const navigation = { setOptions: jest.fn(), navigate: jest.fn(), push: jest.fn() };
+const navigation = { setOptions: jest.fn(), navigate: jest.fn(), push: jest.fn(), setParams: jest.fn(), addListener: jest.fn() };
 const open = () =>
   render(
     <Knockout

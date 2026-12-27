@@ -113,6 +113,7 @@ import { LeagueLeave } from './screens/LeagueLeave';
 import { MarkerApprove } from './screens/MarkerApprove';
 import { Knockout } from './screens/Knockout';
 import { KnockoutDecide } from './screens/KnockoutDecide';
+import { KnockoutRound2 } from './screens/KnockoutRound2';
 import { LeagueCard } from './screens/LeagueCard';
 import { LeagueRoundStart } from './screens/LeagueRoundStart';
 import { NotificationsAndTheme } from './screens/NotificationsAndTheme';
@@ -410,7 +411,11 @@ export type RootStackParamList = {
    */
   LeagueCard: { leagueId: string; gameId: string; userId: string };
   /** #3199: hele sluttspillet for åtte eller seksten, fra raden på Hjem og fra siden til en ball. */
-  Knockout: { knockoutId: string };
+  Knockout: {
+    knockoutId: string;
+    /** Ballene i den nye runden der alle er gjester. Siden sier det én gang. */
+    guestOnlyBalls?: number[];
+  };
   /** #3199: arrangøren sier hvem som går videre i en match som mangler slag. */
   KnockoutDecide: { knockoutId: string; gameId: string; matchId: string };
   /** #3199: arrangøren setter opp runde 2 når runde 1 er ferdig. */
@@ -920,6 +925,11 @@ export function RootNavigator() {
             name="Knockout"
             component={Knockout}
             options={kickerHeader(KNOCKOUT_TEXT.kicker, KNOCKOUT_TEXT.kicker)}
+          />
+          <Stack.Screen
+            name="KnockoutRound2"
+            component={KnockoutRound2}
+            options={kickerHeader(KNOCKOUT_TEXT.kicker, KNOCKOUT_TEXT.setUpRound2)}
           />
           <Stack.Screen
             name="KnockoutDecide"
