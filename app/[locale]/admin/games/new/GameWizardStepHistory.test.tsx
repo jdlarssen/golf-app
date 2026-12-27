@@ -56,6 +56,7 @@ vi.mock('@/i18n/navigation', async () => {
 });
 
 const { GameWizard } = await import('./GameWizard');
+const { StoredRound } = await import('../[id]/edit/StoredRound');
 
 const COURSES: CourseOption[] = [
   {
@@ -550,6 +551,43 @@ describe('GameWizard — #1385 gjenopptatt utkast', () => {
     searchString = 'step=5';
     rerender(wizardElement(props));
     expect(stepIs(5)).toBe(true);
+  });
+  // «Rediger spill» starts over when a player has come to and nothing was typed. Going
+  // through the steps is not typing: each draws its own fields, some with names.
+  it.each([
+    ['only looked through the steps', false, 'u0,u1,u2'],
+    ['changed the name', true, 'u0,u1'],
+  ])('a draft where the organiser %s, and then a player came to', (_what, types, loaded) => {
+    const ids = (n: number) => Array.from({ length: n }, (_, i) => `u${i}`);
+    const four: PlayerOption[] = ids(4).map((id) => ({ ...PLAYERS[0], id, name: `Spiller ${id}` }));
+    const page = (n: number) => (
+      <StoredRound game="kveldsrunden" players={Object.fromEntries(ids(n).map((id) => [id, 'mens']))}>
+        {wizardElement({
+          players: four,
+          friendPlayerIds: ids(4),
+          mode: { kind: 'edit-draft', gameId: 'game-1', saveDraftAction: async () => {}, publishAction: async () => {} },
+          initialValues: {
+            name: 'Kveldsrunden',
+            game_mode: 'stableford',
+            team_size: 1,
+            course_id: 'course-1',
+            tee_box_id: 'tee-1',
+            players: ids(n).map((user_id) => ({ user_id, team_number: null, flight_number: null })),
+          },
+          initialIntent: 'kompis',
+          initialExpectedPlayerCount: 4,
+        })}
+      </StoredRound>
+    );
+    searchString = 'step=5';
+    const { container, rerender } = render(page(2));
+    if (types) fireEvent.change(screen.getByLabelText(/^navn på runden$/i), { target: { value: 'Finalen' } });
+    for (const step of [4, 3, 2, 1]) {
+      fireEvent.click(screen.getByRole('button', { name: /^tilbake$/i }));
+      expect(searchString).toBe(step === 1 ? '' : `step=${step}`);
+    }
+    rerender(page(3));
+    expect(container.querySelector<HTMLInputElement>('input[name=roster_loaded_ids]')!.value).toBe(loaded);
   });
   // #2566 (guard, green before the fix): a draft resumed in the wizard shows
   // the stored team handicap (% of the sum) as % of the team average on «Klar?»,
