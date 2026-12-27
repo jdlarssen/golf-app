@@ -97,6 +97,8 @@ create trigger guard_knockouts_blocked_words
 -- A linked ball stands alone: it does not repeat every week, and it is in no cup and
 -- no league. link_knockout_round asks for that, and nobody signed in sets it later.
 -- Taking a value away is allowed, as in 0185: a deleted cup lets go of its games.
+--
+-- The start time is part of the setup too: once the ball has started, it stands.
 create function public.guard_knockout_ball_setup()
   returns trigger
   language plpgsql
@@ -116,7 +118,8 @@ as $$
             or (new.repeat_weekly and not old.repeat_weekly)
             or (new.tournament_id is not null and new.tournament_id is distinct from old.tournament_id)
             or (new.source_game_id is not null and new.source_game_id is distinct from old.source_game_id)
-            or (new.league_round_id is not null and new.league_round_id is distinct from old.league_round_id)) then
+            or (new.league_round_id is not null and new.league_round_id is distinct from old.league_round_id)
+            or (old.started_at is not null and new.started_at is distinct from old.started_at)) then
       raise exception 'knockout_setup_locked' using errcode = 'P0001';
     end if;
     return new;
@@ -125,16 +128,17 @@ $$;
 
 comment on function public.guard_knockout_ball_setup() is
   '#3199 (0289): BEFORE UPDATE OF hcp_allowance_pct, mode_config, game_mode, '
-  'repeat_weekly, tournament_id, source_game_id, league_round_id on games. A game '
-  'that is a ball in a knockout keeps its share of the handicap (every writer) and '
-  'its setup and format, and is not repeated or put in a cup or a league (everybody '
-  'signed in). Raises P0001 knockout_allowance_locked or knockout_setup_locked.';
+  'repeat_weekly, tournament_id, source_game_id, league_round_id, started_at on '
+  'games. A game that is a ball in a knockout keeps its share of the handicap (every '
+  'writer) and its setup, format and start time, and is not repeated or put in a cup '
+  'or a league (everybody signed in). Raises P0001 knockout_allowance_locked or '
+  'knockout_setup_locked.';
 
 revoke all on function public.guard_knockout_ball_setup() from public, anon, authenticated;
 
 create trigger guard_knockout_ball_setup
   before update of hcp_allowance_pct, mode_config, game_mode, repeat_weekly,
-                   tournament_id, source_game_id, league_round_id on public.games
+                   tournament_id, source_game_id, league_round_id, started_at on public.games
   for each row
   when (new.hcp_allowance_pct is distinct from old.hcp_allowance_pct
         or new.mode_config is distinct from old.mode_config
@@ -142,7 +146,8 @@ create trigger guard_knockout_ball_setup
         or new.repeat_weekly is distinct from old.repeat_weekly
         or new.tournament_id is distinct from old.tournament_id
         or new.source_game_id is distinct from old.source_game_id
-        or new.league_round_id is distinct from old.league_round_id)
+        or new.league_round_id is distinct from old.league_round_id
+        or new.started_at is distinct from old.started_at)
   execute function public.guard_knockout_ball_setup();
 
 -- ── 4. The players of a linked ball ──────────────────────────────────────────
