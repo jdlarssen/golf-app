@@ -43,6 +43,8 @@ Inntil fem issues i gang per uke: **tre mot månedsmålet, to til drift, bugs og
 
 **Endret 2026-12-22 (eierens valg):** 1.2.0 (bygg 18) er ute hos testerne på iPhone og Android, men sendes ikke til gjennomgang hos Apple i desember. Eieren vil samle mer i innsendingen først, og satte 15. januar 2027 som siste frist. Lanseringen 1. mars står fast. Bufferen for et eventuelt avslag blir rundt seks uker.
 
+**Endret 2026-12-27 (eierens bestilling):** eieren bestilte Sluttspill for åtte og seksten spillere over to runder (#3199), i tillegg til Sluttspill for fire. De to størrelsene bygges og slås på samlet, og eieren vil ha dem med i innsendingen til Apple 15. januar. Det som ikke er merget 4. januar kl. 20.00, kommer i bygget etter. Et avslag fra Apple stopper arbeidet til rettingen er sendt inn.
+
 ## Utfall (utkast 2026-11-23, eieren ser over)
 
 > **Utkast, eieren ser over.** Alt under er hentet fra GitHub (milepæler, lukkede issues, utgivelser) 2026-11-23. Ingenting er vurdert mot «ferdig når»-setningene. Punkter merket «ikke sjekket» har jeg ikke kunnet bekrefte der, og eieren avgjør ja eller nei.
