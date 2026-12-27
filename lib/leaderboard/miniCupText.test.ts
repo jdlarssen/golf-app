@@ -472,7 +472,7 @@ describe('a match the organiser decided', () => {
       ),
     ]);
     // The matches that were played ended with a margin, so nothing here is level.
-    expect(JSON.stringify(said)).not.toMatch(/endte likt|sist|færrest slag|lavest handicap|oppsettet/);
+    expect(JSON.stringify(said)).not.toMatch(/likt|sist|færrest slag|lavest handicap|oppsettet/i);
   });
 });
 
