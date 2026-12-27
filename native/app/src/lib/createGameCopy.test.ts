@@ -108,6 +108,8 @@ const WEB_ONLY: Partial<Record<WizardErrorKey, string>> = {
   db_tee: 'ingen kode på web sender den i dag',
   not_editable: 'redigerings-flyten på web; appen oppretter bare',
   cup_roster_locked: 'cup-låsen i redigerings-flyten på web (#2210); appen oppretter bare',
+  bundle_host_locked: 'redigerings-flyten på web (#3174); appen oppretter bare',
+  finished_cup_time: 'redigerings-flyten på web (#3174); appen oppretter bare',
   unexpected: 'webbens fallback med rå kode for ukjente koder; appen har en setning per kode',
   mini_cup_setup_unreadable: 'redigerings-flyten på web (#3199); appen oppretter bare',
   registration_cap_below_held: '#2482: rediger-eneste (U12, `edit/actions.ts`); appen har ingen rediger-flyt og når aldri dette steget, og webbens tekst har et spillertall-plural appen ikke kan fylle ut',
