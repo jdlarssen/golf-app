@@ -1897,6 +1897,88 @@ export type Database = {
           },
         ]
       }
+      knockout_balls: {
+        Row: {
+          ball_no: number
+          game_id: string
+          knockout_id: string
+          places: string[] | null
+          round_no: number
+        }
+        ComputedFields: never
+        Insert: {
+          ball_no: number
+          game_id: string
+          knockout_id: string
+          places?: string[] | null
+          round_no: number
+        }
+        Update: {
+          ball_no?: number
+          game_id?: string
+          knockout_id?: string
+          places?: string[] | null
+          round_no?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "knockout_balls_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: true
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "knockout_balls_knockout_id_fkey"
+            columns: ["knockout_id"]
+            isOneToOne: false
+            referencedRelation: "knockouts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      knockouts: {
+        Row: {
+          created_at: string
+          created_by: string
+          draw: string
+          id: string
+          name: string
+          round2_for: string
+          size: number
+          tie: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          draw: string
+          id: string
+          name: string
+          round2_for: string
+          size: number
+          tie: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          draw?: string
+          id?: string
+          name?: string
+          round2_for?: string
+          size?: number
+          tie?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "knockouts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       league_players: {
         Row: {
           accepted_at: string | null
@@ -3264,6 +3346,10 @@ export type Database = {
         }
         Returns: string
       }
+      award_knockout_match: {
+        Args: { p_game_id: string; p_match: string; p_seat: number }
+        Returns: Json
+      }
       bbb_max_players: { Args: Record<PropertyKey, never>; Returns: number }
       befriend_inviter: { Args: { p_inviter: string }; Returns: string }
       can_edit_course_directly: {
@@ -3288,6 +3374,7 @@ export type Database = {
         Returns: boolean
       }
       can_see_proposed_tee: { Args: { p_tee_id: string }; Returns: boolean }
+      can_view_knockout: { Args: { p_knockout_id: string }; Returns: boolean }
       can_view_league: { Args: { p_league_id: string }; Returns: boolean }
       can_view_tournament: {
         Args: { p_tournament_id: string }
@@ -3468,6 +3555,16 @@ export type Database = {
       join_club_league: { Args: { p_league_id: string }; Returns: string }
       league_group_id: { Args: { p_league_id: string }; Returns: string }
       leave_club_league: { Args: { p_league_id: string }; Returns: string }
+      link_knockout_round: {
+        Args: {
+          p_game_ids: string[]
+          p_knockout?: Json
+          p_knockout_id: string
+          p_previous?: Json
+          p_round_no: number
+        }
+        Returns: number
+      }
       manages_round_card: { Args: { p_game_id: string }; Returns: boolean }
       mark_email_receipt_accepted: {
         Args: { p_recipient: string; p_sender: string }
