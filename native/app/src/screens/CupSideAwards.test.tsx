@@ -233,7 +233,7 @@ describe('en annen arrangør har registrert imens', () => {
   const CHANGED =
     'En annen har endret sidepoenget, og valget ditt er ikke lagret. Gjør det på nytt hvis du vil bruke det.';
   const GIR_CHANGED =
-    'En annen har endret GIR-tallene, og ingenting er lagret ennå. Se over tallene, og trykk «Registrer» igjen.';
+    'En annen har endret GIR-tallene. Tallet ditt kan være byttet ut, og ingenting er lagret ennå. Se over tallene, og trykk «Registrer» igjen.';
   const wake = () => act(async () => fireForeground());
   const count = (team: 1 | 2) => screen.getByTestId(`gir-count-${team}-gir`).props.value as string;
   const selected = (id: string) => screen.getByTestId(`side-award-option-ctp-${id}`).props.accessibilityState.selected as boolean;
