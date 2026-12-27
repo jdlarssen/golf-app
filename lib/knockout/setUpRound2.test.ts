@@ -29,6 +29,16 @@ const setUp = (over: Partial<Parameters<typeof setUpRound2>[0]> = {}) =>
   setUpRound2({ actorId: 'a1', isAdmin: false, caller: db.client as never, knockoutId: 'k1', plan: plan(), ...over });
 const round1 = (over: Partial<BallInPlay>[] = []): BallInPlay[] =>
   playersOf(8).map((players, i) => ({ round: 1, ball: i + 1, players, ...over[i] }));
+/** Read number `nth` of the players fails: their names, their accounts, or who is a guest. */
+const failPlayerRead = (nth: number) => {
+  let seen = 0;
+  const next = () => {
+    seen += 1;
+    if (seen === nth) db.failNext('select users');
+    else db.beforeNext('select users', next);
+  };
+  db.beforeNext('select users', next);
+};
 const newGames = () => db.rows('games').filter((g) => !String(g.id).startsWith('r1-'));
 
 beforeEach(() => {
@@ -79,6 +89,25 @@ describe('round 2', () => {
     // The second try, after an answer that never came, says the same.
     expect(await setUp()).toEqual({ ok: true, guestOnlyBalls: [2] });
     expect(newGames()).toHaveLength(2);
+  });
+
+  it.each([
+    ['the organiser', {}],
+    ['a global admin', { actorId: 'admin', isAdmin: true }],
+  ])('the players cannot be read, as who is a guest: an error, and nothing is written, for %s', async (_name, who) => {
+    seedKnockout(db, { balls: round1() });
+    for (const user of db.rows('users')) user.is_guest = BALLS[1].includes(user.id as string);
+    for (const nth of [1, 2, 3]) {
+      failPlayerRead(nth);
+      await expect(setUp(who), `read ${nth}`).rejects.toThrow();
+      expect(newGames()).toEqual([]);
+    }
+    expect(await setUp(who)).toEqual({ ok: true, guestOnlyBalls: [2] });
+    // The same round once more: it never says that no ball has only guests.
+    for (const nth of [1, 2]) {
+      failPlayerRead(nth);
+      await expect(setUp(who), `read ${nth} again`).rejects.toThrow();
+    }
   });
 
   it('only the top four: one ball', async () => {

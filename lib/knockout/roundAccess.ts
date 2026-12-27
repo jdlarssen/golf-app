@@ -45,6 +45,16 @@ export async function roundRefusal(args: {
 }
 
 /**
+ * Who in `userIds` is a guest. Throws when it cannot be read: who may be in a
+ * ball, and who has accepted the invitation, follow from it.
+ */
+export async function guestsAmong(userIds: readonly string[]): Promise<Set<string>> {
+  const { data, error } = await getAdminClient().from('users').select('id').in('id', [...userIds]).eq('is_guest', true);
+  if (error) throw new Error(`guestsAmong: ${error.message}`);
+  return new Set(data.map((user) => user.id));
+}
+
+/**
  * The balls, by number, where nobody has an account and so nobody enters a score.
  * In round 2 the results decide who plays together, so such a ball is allowed
  * there, and the organiser decides its matches.

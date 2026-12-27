@@ -326,10 +326,16 @@ describe('what the server refuses', () => {
     expect(await create()).toEqual({ ok: false, reason: 'player_not_allowed', userIds: ['p8'] });
   });
 
-  it('the guests cannot be read: the guest is refused', async () => {
+  it.each([
+    ['the organiser, with a guest they may invite', {}],
+    ['a global admin', { actorId: 'admin', isAdmin: true }],
+  ])('nobody can say who is a guest: an error, and nothing is written, for %s', async (_name, who) => {
+    // p5, p6, p7 and the guest p8 may all be invited, so only the read can stop it.
+    eligible.mockResolvedValue(new Set(PLAYERS));
     db.failNext('select users');
-    expect(await create()).toEqual({ ok: false, reason: 'player_not_allowed', userIds: ['p8'] });
+    await expect(create(who)).rejects.toThrow();
     expect(left()).toEqual(NOTHING);
+    expect(await create(who)).toEqual({ ok: true, id: 'k1' });
   });
 
   it('whose guest it is cannot be read: an error, and nothing is written', async () => {
