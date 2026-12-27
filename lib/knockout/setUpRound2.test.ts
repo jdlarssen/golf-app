@@ -120,6 +120,11 @@ describe('what the server refuses', () => {
     expect(await setUp()).toEqual({ ok: false, reason: 'not_found' });
   });
 
+  it('somebody who may not see it gets the same answer', async () => {
+    seedKnockout(db, { balls: round1() });
+    expect(await setUp({ actorId: 'stranger' })).toEqual({ ok: false, reason: 'not_found' });
+  });
+
   it('a player who did not make the knockout', async () => {
     seedKnockout(db, { balls: round1() });
     expect(await setUp({ actorId: 'b1' })).toEqual({ ok: false, reason: 'not_organiser' });

@@ -6,7 +6,7 @@ import { announceBalls, linkRound } from './linkRound';
 import { readKnockoutWithRows, type ReadBall } from './readKnockout';
 import { playersWhoCannotGoOn, roundRefusal, type RoundRefusal } from './roundAccess';
 import type { RoundPlan } from './roundPlan';
-import type { KnockoutBallView, KnockoutView } from './view';
+import { organiserRefusal, type KnockoutBallView, type KnockoutView } from './view';
 
 // Round 2 of a knockout (#3199). The app sends the balls it showed, and the
 // server works them out again from the cards. A seat may only differ where the
@@ -43,7 +43,8 @@ export async function setUpRound2(args: {
   const read = await readKnockoutWithRows(knockoutId);
   if (!read) return { ok: false, reason: 'not_found' };
   const { view, knockout } = read;
-  if (!isAdmin && view.createdBy !== actorId) return { ok: false, reason: 'not_organiser' };
+  const notTheirs = organiserRefusal(view, args);
+  if (notTheirs) return { ok: false, reason: notTheirs };
 
   const earlier = await sameRoundBefore(view, plan, actorId);
   if (earlier) return earlier;

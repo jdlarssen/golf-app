@@ -113,6 +113,7 @@ describe('what the server refuses', () => {
     ['another knockout', { knockoutId: 'k2' }, 'not_found'],
     ['a round that is not a ball in it', { gameId: 'other' }, 'not_found'],
     ['a player who did not make it', { actorId: 'a2' }, 'not_organiser'],
+    ['somebody who may not see it', { actorId: 'stranger' }, 'not_found'],
     ['a ball that has not started', { gameId: 'r1-2', winnerUserId: 'b1' }, 'not_started'],
     ['a match nobody knows the players of', { matchId: 'final' }, 'match_not_ready'],
     ['a match that is not in the ball', { matchId: 'x' }, 'match_not_ready'],
