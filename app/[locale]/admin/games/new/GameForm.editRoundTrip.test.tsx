@@ -9,7 +9,7 @@ import {
 } from '@/lib/games/editGameInitialValues';
 import { buildGameInsertPayload } from '@/lib/games/gamePayload';
 import { editedModeConfig } from '@/lib/games/modeConfigEdit';
-import { buildMiniCupConfig } from '@/lib/games/miniCup';
+import { buildKnockoutBallConfig, buildMiniCupConfig } from '@/lib/games/miniCup';
 import { MODE_LABELS, type GameMode, type GameModeConfig } from '@/lib/scoring/modes/types';
 
 // Audit 20.11 (p11): «Rediger spill» on a scheduled game locks the format, and
@@ -278,7 +278,7 @@ function saveAsItStands(f: Fixture) {
     repeatAllowed: true,
     teeIntervalAllowed: true,
   });
-  return { row, payload };
+  return { row, payload, container };
 }
 
 describe('«Rediger spill» keeps a scheduled game as it is (audit 20.11, p11)', () => {
@@ -304,6 +304,20 @@ describe('«Rediger spill» keeps a scheduled game as it is (audit 20.11, p11)',
   it('mini_cup: the seats come back as they were, so the semifinals stand (#3199)', () => {
     const f = FIXTURES.find(({ mode }) => mode === 'mini_cup')!;
     expect(saveAsItStands(f).payload.players.map((p) => p.team_number)).toEqual(f.teams);
+  });
+
+  it('a ball in a knockout shows the share of the handicap and has no field for it (#3199)', () => {
+    const minicup = FIXTURES.find(({ mode }) => mode === 'mini_cup')!;
+    const ball = { ...minicup, hcp: 85, config: buildKnockoutBallConfig({ bracket: { size: 8, round: 2, ball: 1 } }) };
+    const field = (c: HTMLElement) => c.querySelectorAll('#hcp_allowance_pct__input').length;
+    const { payload, container } = saveAsItStands(ball);
+    expect(payload.hcp_allowance_pct).toBe(85);
+    expect(container.textContent).toContain('Alle ballene i sluttspillet bruker 85 % av handicapet.');
+    expect(field(container)).toBe(0);
+    // The control: four players alone keep the field.
+    const alone = saveAsItStands({ ...minicup, hcp: 85 }).container;
+    expect(field(alone)).toBe(1);
+    expect(alone.textContent).not.toContain('Alle ballene');
   });
 
   it('mini_cup: a player taken off the list and put back keeps the seat (#3199)', () => {

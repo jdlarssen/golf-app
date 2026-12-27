@@ -1693,6 +1693,7 @@
       "scoring": {
         "legend": "Scoring",
         "description": "Controls what share of handicap is counted. Gross = no handicap, gross scores only.",
+        "knockoutBall": "Every group in the knockout uses {pct}% of the handicap. The share cannot be changed in one group.",
         "nettoHelper": "The share of the player's handicap that counts. NGF recommends 100% when everyone plays for themselves, and 85% in best ball and stableford in pairs."
       },
       "roundRobin": {
@@ -1937,6 +1938,7 @@
       "mode_locked_after_publish": "The game mode cannot be changed after the game is published. Delete the game and create a new one if you want to switch modes.",
       "invalid_game_mode": "The selected game mode is not available. Choose another mode and try again.",
       "mini_cup_setup_unreadable": "The website does not know the setup of this round, so your changes were not saved.",
+      "knockout_setup_locked": "Handicap, format and the rule for a tie are the same in the whole knockout. Your changes were not saved.",
       "mini_cup_shotgun": "A knockout must start on hole 1. Turn off \"Shotgun start\" and try again.",
       "mini_cup_hidden_standings": "A knockout cannot be played with \"Reveal at the end\". Choose \"Show everything during the round\" and try again.",
       "bad_registration_mode": "The sign-up setting is invalid. Set it again under \"Who can sign up?\".",

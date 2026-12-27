@@ -33,7 +33,7 @@ import { RegistrationSection } from './sections/RegistrationSection';
 import { SeatsAndDeadlineCard } from './sections/SeatsAndDeadlineCard';
 import { showsSeatsAndDeadline } from '@/lib/wizard/seatsAndDeadlineRules';
 import { Disclosure } from '@/components/ui/Disclosure';
-import { LIST_CARD_CLASS } from '@/components/ui/FormSection';
+import { FormSection, FormSectionText, LIST_CARD_CLASS } from '@/components/ui/FormSection';
 import { isTeeOffMove } from '@/lib/games/moveGameChoices';
 import { SwitchRow } from '@/components/ui/Switch';
 import { SmartLink } from '@/components/ui/SmartLink';
@@ -161,6 +161,11 @@ export type InitialValues = {
    */
   hole_rule?: HoleRule;
   hcp_allowance_pct?: string;
+  /**
+   * #3199: the stored round is a ball in a knockout for eight or sixteen, so the
+   * share of the handicap is shown and not chosen. Only an edit sets it.
+   */
+  knockout_ball?: boolean;
   require_peer_approval?: boolean;
   /** 'live' (default) shows netto immediately; 'reveal' hides it until the game finishes. */
   score_visibility?: 'live' | 'reveal';
@@ -1203,7 +1208,13 @@ export function GameForm({
             emitter sin egen (ingen hideHiddenInput). State persisterer i
             useGameFormState via controlled-modus. #2570: shamble has its
             field under «Tellemåte» instead (ShambleSetup below). */}
-        {showsGeneralAllowanceField(gameMode) && (
+        {initialValues?.knockout_ball && (
+          <FormSection legend={t('scoring.legend')}>
+            <FormSectionText>{t('scoring.knockoutBall', { pct: hcpAllowance })}</FormSectionText>
+            <input type="hidden" name="hcp_allowance_pct" value={String(hcpAllowance)} />
+          </FormSection>
+        )}
+        {showsGeneralAllowanceField(gameMode) && !initialValues?.knockout_ball && (
           <AllowanceField
             // #2942: a new default remounts the field, so Brutto → Netto after
             // a format switch lands on the new format's default.
