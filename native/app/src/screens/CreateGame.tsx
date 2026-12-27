@@ -1192,9 +1192,11 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // lista er valgfri.
   const tooManyForMiniCup = isMiniCup && players.length > MINI_CUP_PLAYERS;
   const knockoutCountText = knockoutSize === null ? null : wrongCountText(knockoutSize, players.length);
-  const playersOk = knockoutSize !== null ? knockoutCountText === null :
-    (rosterOptional && !tooManyForMiniCup) || players.length === 0 || (stepFour?.valid ?? true);
-  const playersBlock = playersOk ? null : knockoutCountText ? knockoutCountText : stepFour?.missing ? missingLine(stepFour.missing) : '';
+  const playersOk =
+    knockoutSize !== null
+      ? knockoutCountText === null
+      : (rosterOptional && !tooManyForMiniCup) || players.length === 0 || (stepFour?.valid ?? true);
+  const playersBlock = playersOk ? null : (knockoutCountText ?? (stepFour?.missing ? missingLine(stepFour.missing) : ''));
   // #2479: a name on a team card follows the signup's rule (3–40 characters),
   // checked before «Neste» like the rest of the screen. Teams without players
   // are not saved, so their names do not block.
@@ -1324,11 +1326,12 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           ? WHERE_WHEN_TEXT.title
           : showMiniCupScreen
             ? APP_MODE_LABELS.mini_cup
-            : showDrawScreen
-              ? null // `KnockoutDrawStep` har tittelen ved siden av knappen.
-            : step === 'players' && (showTeamsScreen || !registrationShown)
-              ? PLAYERS_TEXT.title
-              : null;
+            : // `KnockoutDrawStep` har tittelen ved siden av knappen.
+              showDrawScreen
+              ? null
+              : step === 'players' && (showTeamsScreen || !registrationShown)
+                ? PLAYERS_TEXT.title
+                : null;
 
   // Belte og seler, som webbens #721-backstop: ingen skal kunne publiseres på et
   // tee-sett teen ikke rater — banehandicapet fryses fra det settet ved start.
