@@ -306,8 +306,8 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
     }
     unsure.current[part] = [];
     server.current = { ...server.current, [part]: now[part] };
-    // Tidshjulet kan stoppe etter trykket. Da står du her med den nye tiden, uten en feil.
-    return shown.current[part] === now[part] ? null : '';
+    // Tidshjulet kan stoppe etter trykket. Da står du her med den nye tiden. Resten er låst imens.
+    return shown.current[part] === now[part] ? null : SETUP_APP_TEXT.teeOffMoved;
   };
 
   const submit = async () => {
