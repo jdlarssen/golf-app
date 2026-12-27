@@ -679,7 +679,7 @@ describe('oppsettet er endret av en annen imens', () => {
       await act(async () => answer({ ok: true }));
       expect(screen.getByTestId('create-cup-plan')).toBeTruthy();
       expect(screen.getByTestId('create-cup-error')).toHaveTextContent(
-        'Du endret starttiden mens planen ble lagret. Trykk «Neste» igjen, så lagres den nye tiden.',
+        'Du endret cup-starten mens oppsettet ble lagret. Trykk «Neste» igjen, så lagres den nye tiden.',
       );
       theirs({ plan: sent });
       await next();
