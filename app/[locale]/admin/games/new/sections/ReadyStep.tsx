@@ -34,7 +34,7 @@ import {
 import { useTranslations, useLocale } from 'next-intl';
 import type { AppLocale } from '@/i18n/routing';
 import type { GameFormMode } from '../GameForm';
-import type { CreateGameResult } from '../actions';
+import type { EditGameResult } from '../../[id]/edit/actions';
 import type { GameFormState } from '../useGameFormState';
 import { Banner } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
@@ -44,6 +44,7 @@ import { InvitationPreviewCard } from './InvitationPreviewCard';
 import { ReadyChecklist, type ReadyChecklistItem } from './ReadyChecklist';
 import { ReadySettings } from './ReadySettings';
 import { settleSubmit } from '../submitOutcome';
+import { useRefusalMessage } from '../useRefusalMessage';
 import { RepeatWeeklyCard } from './RepeatWeeklyCard';
 import { EveningReminderCard, eveningReminderPreview } from './EveningReminderCard';
 import { SeatsAndDeadlineCard } from './SeatsAndDeadlineCard';
@@ -61,14 +62,14 @@ import {
 } from '@/lib/wizard/readyChecklistRules';
 
 /** «Ingen feil»-formen; delt så useActionState-initen er referanse-stabil. */
-const NO_ERROR: CreateGameResult = { error: '' };
+const NO_ERROR: EditGameResult = { error: '' };
 
 /**
  * Server-svaret pluss en stempel-teller. Publiser og «Lagre som utkast» har
  * hver sin useActionState, og uten en felles teller vet ikke banneret hvilket
  * av de to svarene som er det ferskeste.
  */
-type SubmitState = CreateGameResult & { seq: number };
+type SubmitState = EditGameResult & { seq: number };
 const NO_SUBMIT: SubmitState = { error: '', seq: 0 };
 
 type Props = {
@@ -192,8 +193,6 @@ export function ReadyStep({ state, mode, onGoToStep, onSubmitStart, onSubmitResu
   const resultSeq = useRef(0);
   const [publishResult, publishAction, publishPending] = useActionState(
     async (_prev: SubmitState, formData: FormData): Promise<SubmitState> => {
-      // edit-draft-actionene returnerer void og redirecter selv ved feil —
-      // normaliser til «ingen feil» så state-formen er lik for begge modi.
       // Audit 20.11 (p11): a success redirects, and Next rejects the promise
       // with the redirect; settleSubmit reads that as the success it is.
       const result = await settleSubmit(
@@ -245,18 +244,9 @@ export function ReadyStep({ state, mode, onGoToStep, onSubmitStart, onSubmitResu
     startTransition(() => action(formData));
   }
 
-  // Kode → melding. Samme oppslags-figur som opprett-sidenes ?error=-banner,
-  // men med eksplisitt fallback i stedet for stille ingenting: en ukjent kode
-  // skal aldri gi tom skjerm.
-  const submitErrorCode =
-    draftResult.seq > publishResult.seq ? draftResult.error : publishResult.error;
-  const submitErrorMessage = (() => {
-    if (!submitErrorCode) return null;
-    const key = `errors.${submitErrorCode}` as Parameters<typeof tWizard>[0];
-    return tWizard.has(key)
-      ? tWizard(key)
-      : tWizard('errors.unexpected', { code: submitErrorCode });
-  })();
+  const submitErrorMessage = useRefusalMessage(
+    draftResult.seq > publishResult.seq ? draftResult : publishResult,
+  );
 
   // ── Sjekklista ──────────────────────────────────────────────────────
   // En passert tee-off står bevisst utenfor missingForPublish (den er ugyldig,

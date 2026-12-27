@@ -177,8 +177,8 @@ describe('EditOverview (#2322)', () => {
   });
 });
 
-// React resets the form when the save ends, also a refused one: the next save then
-// sent what was stored before, while the cards still showed the new choice.
+// The action answers a refusal, so the form is still there. React resets it when the save
+// ends: the next save then sent what was stored before, while the cards showed the new choice.
 describe('a refused save in «Rediger spill»', () => {
   it.each(['brutto', 'require_peer_approval', 'reveal', 'side_tournament_enabled', 'repeat_weekly'])(
     '%s: the choice stands, and the next save sends it',
@@ -192,7 +192,10 @@ describe('a refused save in «Rediger spill»', () => {
           mode={{
             kind: 'edit-scheduled',
             gameId: 'game-1',
-            updateAction: async (_id, data) => void sent.push([...data].map(([name, value]) => `${name}=${value}`)),
+            updateAction: async (_id, data) => {
+              sent.push([...data].map(([name, value]) => `${name}=${value}`));
+              return { error: 'registration_cap_below_held', held: 4 };
+            },
           }}
           view="full"
         />,
@@ -203,6 +206,7 @@ describe('a refused save in «Rediger spill»', () => {
       const before = field().checked;
       fireEvent.click(field());
       await save();
+      expect(screen.getByTestId('game-form-error')).toHaveTextContent('4 spillere er alt med');
       expect(field().checked).toBe(!before);
       await save();
       expect(sent).toHaveLength(2);

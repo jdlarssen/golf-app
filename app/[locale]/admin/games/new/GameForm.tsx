@@ -1,8 +1,9 @@
 'use client';
 
-import { Fragment, useId, useState, type ReactNode } from 'react';
+import { Fragment, useActionState, useId, useState, type ReactNode } from 'react';
 import { rosterLoadedIdsValue } from '@/lib/games/rosterEdit';
 import { keepOnReset } from '@/components/ui/keepOnReset';
+import { Banner } from '@/components/ui/Banner';
 import { Button, LinkButton } from '@/components/ui/Button';
 import type { SideCategoryId } from '@/lib/scoring/sideTournamentConfig';
 import { isScrambleFamily, isStablefordFamily, type GameMode } from '@/lib/scoring/modes/types';
@@ -16,6 +17,8 @@ import type {
   RegistrationType,
 } from '@/lib/games/registration';
 import type { CreateGameResult } from './actions';
+import type { EditGameResult } from '../[id]/edit/actions';
+import { useRefusalMessage } from './useRefusalMessage';
 import { ModeSelector } from './ModeSelector';
 import { TeamSizeSelector, type TeamSize } from './TeamSizeSelector';
 import { useGameFormState } from './useGameFormState';
@@ -439,10 +442,8 @@ export type InitialValues = {
  */
 export type GameFormMode =
   | {
-      // #1379: create-actionene RETURNERER feilkoder (redirecter kun ved
-      // suksess), så veiviseren kan vise feilen uten å miste state-en sin.
-      // Edit-grenene under redirecter fortsatt selv ved feil — der eier
-      // serveren tilstanden og re-henter den fra DB.
+      // #1379: every action here ANSWERS a refusal and redirects only when the
+      // save went through, so the form is still there with what was typed.
       kind: 'create';
       createDraftAction: (formData: FormData) => Promise<CreateGameResult>;
       createAndPublishAction: (formData: FormData) => Promise<CreateGameResult>;
@@ -450,13 +451,13 @@ export type GameFormMode =
   | {
       kind: 'edit-draft';
       gameId: string;
-      saveDraftAction: (gameId: string, formData: FormData) => Promise<void>;
-      publishAction: (gameId: string, formData: FormData) => Promise<void>;
+      saveDraftAction: (gameId: string, formData: FormData) => Promise<EditGameResult | void>;
+      publishAction: (gameId: string, formData: FormData) => Promise<EditGameResult | void>;
     }
   | {
       kind: 'edit-scheduled';
       gameId: string;
-      updateAction: (gameId: string, formData: FormData) => Promise<void>;
+      updateAction: (gameId: string, formData: FormData) => Promise<EditGameResult | void>;
     };
 
 /**
@@ -559,6 +560,9 @@ function Panel({
   );
 }
 
+type SaveAction = (formData: FormData) => Promise<EditGameResult | void>;
+const NO_REFUSAL: EditGameResult = { error: '' };
+
 /**
  * GameForm — stacked presentation av alle seksjoner for opprett- og edit-
  * flytene. Selve form-state og validerings-logikken lever i `useGameFormState`-
@@ -649,30 +653,21 @@ export function GameForm({
     missingForPublish,
   } = state;
 
+  // The latest refusal, over the button that was pressed.
+  const [refused, submit] = useActionState(
+    async (_prev: EditGameResult, sent: { save: SaveAction; formData: FormData }) =>
+      (await sent.save(sent.formData)) ?? NO_REFUSAL,
+    NO_REFUSAL,
+  );
+  const refusal = useRefusalMessage(refused);
+  const sendTo = (save: SaveAction) => (formData: FormData) => submit({ save, formData });
+
   // Resolve the draft + publish server actions for the two modes that share a
   // draft/publish split (create + edit-draft). Returning `null` for
   // edit-scheduled lets the JSX collapse to one branch without runtime guards.
-  function getDraftAndPublishActions():
-    | {
-        publish: (formData: FormData) => void | Promise<void>;
-        draft: (formData: FormData) => void | Promise<void>;
-      }
-    | null {
+  function getDraftAndPublishActions(): { publish: SaveAction; draft: SaveAction } | null {
     if (mode.kind === 'create') {
-      // #1379: create-actionene returnerer nå en feilkode i stedet for å
-      // redirecte. Denne stacked-varianten har ingen flate å vise den på —
-      // og ingen rute mounter den i create-modus lenger (veiviseren eide
-      // opprett-flyten fra #1061). Normaliser til void så `formAction`-typen
-      // holder; ReadyStep er den som faktisk leser resultatet.
-      const { createAndPublishAction, createDraftAction } = mode;
-      return {
-        publish: async (formData: FormData) => {
-          await createAndPublishAction(formData);
-        },
-        draft: async (formData: FormData) => {
-          await createDraftAction(formData);
-        },
-      };
+      return { publish: mode.createAndPublishAction, draft: mode.createDraftAction };
     }
     if (mode.kind === 'edit-draft') {
       return {
@@ -1468,6 +1463,11 @@ export function GameForm({
 
       {/* Section 6: Submit */}
       <section className="space-y-3 pt-2">
+        {refusal && (
+          <Banner tone="error" testId="game-form-error">
+            {refusal}
+          </Banner>
+        )}
         {mode.kind === 'edit-scheduled' && (
           // The game is already 'scheduled', so there's no draft/publish
           // split — just a single save button. Tee-off is required (same
@@ -1476,7 +1476,7 @@ export function GameForm({
           <>
             <Button
               type="submit"
-              formAction={mode.updateAction.bind(null, mode.gameId)}
+              formAction={sendTo(mode.updateAction.bind(null, mode.gameId))}
               data-testid="save-changes"
               className="w-full"
               disabled={!canPublish}
@@ -1513,7 +1513,7 @@ export function GameForm({
           <>
             <Button
               type="submit"
-              formAction={draftPublishActions.publish}
+              formAction={sendTo(draftPublishActions.publish)}
               className="w-full"
               disabled={!canPublish}
               aria-describedby={missingHint ? 'publish-missing' : undefined}
@@ -1524,7 +1524,7 @@ export function GameForm({
             <Button
               type="submit"
               variant="secondary"
-              formAction={draftPublishActions.draft}
+              formAction={sendTo(draftPublishActions.draft)}
               formNoValidate
               className="w-full"
               disabled={name.trim() === ''}
