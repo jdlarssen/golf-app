@@ -21,6 +21,7 @@ import type { GameMode } from '@/lib/scoring/modes/types';
 import { fitsTeamFormat, teamModePlayerCap } from '@/lib/games/teamFormatLimits';
 import { fitsStartCount, startPlayerCountRange } from '@/lib/games/startPlayerCount';
 import { isMatchplayMode } from '@/lib/games/matchplaySides';
+import { MINI_CUP_PLAYERS } from '@/lib/games/miniCup';
 
 export function fitsPlayerCount(gameMode: GameMode, n: number): boolean {
   if (n <= 0) return false;
@@ -172,6 +173,11 @@ export function effectiveRegistrationCap(
  * #2482: how far − and + go on «Antall plasser»: from 2 up to 200 or the
  * format's cap, whichever is lower. `null` on matchplay, which has no
  * organiser cap.
+ *
+ * #3199: mini_cup starts at its four players, since a round that is full with
+ * fewer can never start. The other formats with a lowest count keep 2: a round
+ * of theirs can have a lower cap saved, and a higher bound would move that
+ * number the next time the organiser saves something else (`capInBounds`).
  */
 export function organizerCapBounds(
   gameMode: GameMode,
@@ -180,7 +186,7 @@ export function organizerCapBounds(
   if (isMatchplayMode(gameMode)) return null;
   const formatCap = registrationPlayerCap(gameMode, modeConfig);
   return {
-    min: REGISTRATION_CAP_MIN,
+    min: gameMode === 'mini_cup' ? MINI_CUP_PLAYERS : REGISTRATION_CAP_MIN,
     max: formatCap === null ? REGISTRATION_CAP_MAX : Math.min(REGISTRATION_CAP_MAX, formatCap),
   };
 }
