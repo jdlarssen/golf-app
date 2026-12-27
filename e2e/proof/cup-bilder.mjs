@@ -51,9 +51,13 @@ else {
       const hit = page.getByText(sentence).first(); await hit.waitFor({ timeout: 20000 }).catch(() => {});
       check(`${file}: «${sentence instanceof RegExp ? sentence.source : sentence}»`, await hit.isVisible().catch(() => false), true);
       for (const [scheme, word] of [['light', 'lyst'], ['dark', 'moerkt']]) {
-        await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(500);
-        await page.screenshot({ path: `${out}/${file}-${word}.png`, fullPage: true });
+        await page.emulateMedia({ colorScheme: scheme });
+        // A window as tall as the page keeps the bottom bar off the middle of a long page.
+        const height = await page.evaluate(() => document.documentElement.scrollHeight);
+        await page.setViewportSize({ width: 390, height: Math.max(844, height) }); await page.waitForTimeout(500);
+        await page.screenshot({ path: `${out}/${file}-${word}.png` });
       }
+      await page.setViewportSize({ width: 390, height: 844 });
     } catch (e) { check(file, `stoppet: ${String(e?.message ?? e).split('\n')[0].slice(0, 200)}`, 'bilde'); }
   };
 
@@ -83,7 +87,11 @@ else {
     check('kortet og matchene er i gang', Boolean(await poll(async () => (await gamesOf(cup)).every((g) => g.status === 'active'))), true);
     await pic(org, 'spillsiden-i-gang', `/games/${card.id}`, 'Resultatet kommer når cupen avsluttes');
     await pic(org, 'avslutt-ikke-alle-levert', `/games/${card.id}/avslutt`, 'De 4 matchene på runden avsluttes samtidig');
+    // This page is only for a round with side prizes.
+    const prizes = async (on) => must(await db.from('games').update({ side_tournament_enabled: on, side_ld_count: on ? 1 : 0 }).eq('id', card.id).select('id').single());
+    await prizes(true);
     await pic(admin, 'avslutt-ikke-alle-levert-admin', `/admin/games/${card.id}/avslutt`, 'De 4 matchene på runden avsluttes samtidig');
+    await prizes(false);
     await pic(admin, 'avslutt-likevel-admin', `/admin/games/${card.id}/avslutt-likevel`, 'Resten låses. Resultatet kommer når cupen avsluttes.');
     must(await db.from('games').update({ status: 'scheduled', started_at: null }).eq('id', spare.id).select('id').single());
     await pic(org, 'avslutt-en-match-startet-aldri', `/games/${card.id}/avslutt`, 'startet aldri og gir ingen poeng');
