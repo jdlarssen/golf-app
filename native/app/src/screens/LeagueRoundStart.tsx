@@ -24,7 +24,7 @@
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
-import { Keyboard, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AppLeagueParticipant, AppLeagueRound, AppLeagueView } from '../../../../lib/league/appLeagueView';
@@ -94,6 +94,12 @@ export function LeagueRoundStart({ navigation, route }: ScreenProps<'LeagueRound
   const [pulling, setPulling] = useState(false);
   // `pending` is drawn one render late; the ref stops a second tap before that.
   const starting = useRef(false);
+  // iOS places the list while the bottom bar is still away for the keyboard. When the bar comes
+  // back the list is shorter, and the chosen row ended behind it. So a choice that closes the
+  // keyboard remembers where the list stood, and the list goes back there at its new height.
+  const list = useRef<ScrollView>(null);
+  const listY = useRef(0);
+  const backToY = useRef<number | null>(null);
   const leaveWhenFocused = useLeaveWhenFocused(navigation);
 
   const load = useCallback(async () => {
@@ -247,6 +253,18 @@ export function LeagueRoundStart({ navigation, route }: ScreenProps<'LeagueRound
     <View style={[styles.screen, { backgroundColor: colors.bg }]} testID="round-start-screen">
       <ScrollView
         {...KEYBOARD_SCROLL_PROPS}
+        ref={list}
+        scrollEventThrottle={16}
+        onScroll={(event) => {
+          listY.current = event.nativeEvent.contentOffset.y;
+        }}
+        onScrollBeginDrag={() => {
+          backToY.current = null;
+        }}
+        onLayout={() => {
+          if (backToY.current !== null) list.current?.scrollTo({ y: backToY.current, animated: false });
+          backToY.current = null;
+        }}
         contentContainerStyle={styles.scrollBody}
         refreshControl={<RefreshControl refreshing={pulling} onRefresh={onPull} tintColor={colors.primary} />}
         testID="round-start-scroll"
@@ -295,6 +313,7 @@ export function LeagueRoundStart({ navigation, route }: ScreenProps<'LeagueRound
                     blocked={lock === null && !selected.has(participant.userId) && full}
                     first={index === 0}
                     onToggle={() => {
+                      backToY.current = Platform.OS === 'ios' && Keyboard.isVisible() ? listY.current : null;
                       // «Start runden» står under lista, bak tastaturet fra søket.
                       Keyboard.dismiss();
                       toggle(participant.userId);
