@@ -16,8 +16,8 @@ export const CAP_START = 16;
 /**
  * One tap on − or +. + from no cap starts at 16 (or the format's cap below
  * it); − at the bottom bound removes the cap again, so the organiser can go
- * back to «Ingen grense» without a third button. Never below 2, never above
- * the bound.
+ * back to «Ingen grense» without a third button. Never outside the
+ * bounds.
  */
 export function capStep(cap: number | null, direction: 1 | -1, bounds: Bounds): number | null {
   if (cap === null) return direction === 1 ? Math.max(bounds.min, Math.min(CAP_START, bounds.max)) : null;
