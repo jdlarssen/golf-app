@@ -371,10 +371,16 @@ export function CupPlayersBody({
           usesGroups={view.usesGroups === true}
           busy={busy !== null}
           error={placeError}
-          onChange={setPlace}
+          onChange={(next) => {
+            // Det som sendes, er valgt før trykket. Et valg nå ville blitt borte når arket lukkes.
+            if (busy !== null) return;
+            setPlace(next);
+            setPlaceError(null);
+          }}
           onSave={() => void savePlace(selected.userId)}
           onRemove={() => {
             setOpenId(null);
+            setPlaceError(null);
             // Kvitteringen gjelder det du gjorde sist, og det er snart fjerningen.
             setOwnReceipt(undefined);
             setError(null);
