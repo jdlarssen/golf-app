@@ -416,10 +416,8 @@ function LayeredTable({ entries, cellsOf, meId, rounds, openRoundId, valueLabel,
 type Cap = { cap?: number };
 
 /** Ett tall eller «R3» på én linje, som krymper heller enn å bli kuttet når høyden er fast. */
-const oneLine = (cap: number | undefined) =>
-  cap === undefined
-    ? {}
-    : { maxFontSizeMultiplier: cap, numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.7 };
+const oneLine = (cap: number | undefined, minimumFontScale = 0.7) =>
+  cap === undefined ? {} : { maxFontSizeMultiplier: cap, numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale };
 
 type TextStyleProp = ComponentProps<typeof Text>['style'];
 
@@ -464,7 +462,8 @@ function RankCell({ cells, cap }: { cells: RowCells } & Cap) {
           </Text>
         </View>
       ) : (
-        <Text style={[styles.rankText, { color: colors.text }]} maxFontSizeMultiplier={cap}>
+        // Med stor skrift er «20» bredere enn kolonnen. Tre sifre må krympe mer enn de andre tallene.
+        <Text style={[styles.rankText, { color: colors.text }]} {...oneLine(cap, 0.5)}>
           {cells.ranked && cells.rank !== null ? cells.rank : ''}
         </Text>
       )}
