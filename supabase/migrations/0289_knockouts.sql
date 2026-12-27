@@ -98,7 +98,7 @@ create trigger guard_knockouts_blocked_words
 -- no league. link_knockout_round asks for that, and nobody signed in sets it later.
 -- Taking a value away is allowed, as in 0185: a deleted cup lets go of its games.
 --
--- The start time is part of the setup too: once the ball has started, it stands.
+-- The start time is part of the setup too: once it is set, it stands.
 create function public.guard_knockout_ball_setup()
   returns trigger
   language plpgsql
