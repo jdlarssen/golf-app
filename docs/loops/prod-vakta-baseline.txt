@@ -70,6 +70,13 @@ authenticated_security_definer_function_executable_public_can_view_league_p_leag
 authenticated_security_definer_function_executable_public_is_tournament_participant_p_tournament_id uuid
 authenticated_security_definer_function_executable_public_can_view_tournament_p_tournament_id uuid
 #
+#   #3199 (0289) - can_view_knockout brukes i lesepolicyene på knockouts og
+#   knockout_balls. search_path låst, anon og public tilbakekalt. Svarer bare ja
+#   eller nei på om kalleren selv får lese ett Sluttspill: den som laget det, en
+#   spiller i en koblet ball, eller global admin. Samme mønster som
+#   can_view_tournament over.
+authenticated_security_definer_function_executable_public_can_view_knockout_p_knockout_id uuid
+#
 # #3042 (K10-1, migrasjon 0263) - is_player_in_own_game: RLS-helper for
 # users-policyen "users select players of own games". search_path låst, anon
 # og public tilbakekalt, bare authenticated og service_role utfører. Sjekker
