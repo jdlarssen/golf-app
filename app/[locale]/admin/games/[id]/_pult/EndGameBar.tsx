@@ -64,7 +64,7 @@ export async function EndGameBar({
       {readiness === 'ready' ? (
         <>
           {readyNote}
-          <p className="text-[12px] text-muted">
+          <p className="whitespace-pre-line text-[12px] text-muted">
             {tCta('allReadyBody', {
               result,
               andApproved: requirePeerApproval ? tCta('allReadyAndApproved') : '',

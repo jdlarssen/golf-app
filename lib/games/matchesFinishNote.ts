@@ -28,7 +28,8 @@ async function undecidedOn(gameId: string, versus: string): Promise<UndecidedMat
 /**
  * #3174: what whoever finishes a round must know about its matches, or `null`
  * when there is nothing to say: «De 3 matchene på runden avsluttes samtidig.», the
- * ones that never started, and the ones without a result. A failed read says
+ * ones that never started, and on lines of their own the ones without a result
+ * (print it with `whitespace-pre-line`). A failed read says
  * nothing: the sentence explains the finish, it does not guard it.
  */
 export async function matchesFinishNote(gameId: string): Promise<string | null> {
@@ -49,7 +50,7 @@ export async function matchesFinishNote(gameId: string): Promise<string | null> 
   const playing = (data ?? []).filter((match) => match.status === 'active');
   // One a withdrawal decided has its points.
   const unstarted = (data ?? []).filter((match) => match.status !== 'active' && !withdrawalOfGameRow(match, match.game_players));
-  const note = [
+  const sentences = [
     playing.length > 0 && t('matchesFinishToo', { count: playing.length }),
     unstarted.length > 0 &&
       t('matchesNeverStarted', {
@@ -58,7 +59,7 @@ export async function matchesFinishNote(gameId: string): Promise<string | null> 
           .map((match) => matchTitle(match.tournament_match_label, matchSides(match.game_players), versus) ?? tCup('matchFallback'))
           .join(', '),
       }),
-    undecidedNote(undecided, tCup('matchFallback'), (key, values) => tCup(`undecided.${key}`, values)),
-  ].filter(Boolean);
-  return note.length > 0 ? note.join(' ') : null;
+  ].filter(Boolean).join(' ');
+  const list = undecidedNote(undecided, tCup('matchFallback'), (key, values) => tCup(`undecided.${key}`, values));
+  return [sentences, list].filter(Boolean).join('\n') || null;
 }

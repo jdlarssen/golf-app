@@ -2,7 +2,7 @@
 export type UndecidedMatch = { label: string | null; holes: number[]; finished: boolean };
 
 /** The keys under `cup.undecided`, and the values each one takes. */
-export type UndecidedText = 'item' | 'itemMany' | 'more' | 'finish' | 'fix' | 'fixFinished';
+export type UndecidedText = 'item' | 'itemMany' | 'more' | 'finish' | 'finishMany' | 'fix' | 'fixFinished';
 
 const MAX_NAMED = 5;
 const MAX_HOLES = 3;
@@ -10,7 +10,8 @@ const MAX_HOLES = 3;
 /**
  * What whoever finishes a round or a cup reads about the matches without a
  * result, or `null` when there are none. Web and app give their own `say`, so
- * they name the same matches in the same words. It never tells the score.
+ * they name the same matches in the same words. Several matches get a line each,
+ * so whoever prints the note must keep its line breaks. It never tells the score.
  *
  * Imports nothing: the native app reads this file by relative path.
  */
@@ -28,9 +29,9 @@ export function undecidedNote(
       ? say('itemMany', { match, count: holes.length })
       : say('item', { match, count: holes.length, holes: holes.join(', ') });
   });
-  const list = named.join(', ') + (count > MAX_NAMED ? ` ${say('more', { count: count - MAX_NAMED })}` : '');
+  if (count > MAX_NAMED) named.push(say('more', { count: count - MAX_NAMED }));
   return [
-    say('finish', { count, matches: list }),
+    count === 1 ? say('finish', { match: named[0] }) : say('finishMany', { matches: named.map((name) => `• ${name}`).join('\n') }),
     ...(matches.some((match) => match.holes.length > 0) ? [say('fix', { count })] : []),
     ...(matches.some((match) => match.finished && match.holes.length > 0) ? [say('fixFinished', {})] : []),
   ].join(' ');

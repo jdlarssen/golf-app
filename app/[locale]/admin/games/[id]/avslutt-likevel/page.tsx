@@ -228,7 +228,7 @@ export default async function AvsluttLikevelPage({
         </LeagueFinishNote>
         <HolesLeftNote gameId={gameId} />
 
-        {matchesNote && <p data-testid="matches-finish-note" className="text-sm text-muted">{matchesNote}</p>}
+        {matchesNote && <p data-testid="matches-finish-note" className="whitespace-pre-line text-sm text-muted">{matchesNote}</p>}
 
         <form id={END_ANYWAY_FORM_ID} action={endAnywayAction}>
           {/* K11-2b (#3042): finishing locks every card in the game. */}

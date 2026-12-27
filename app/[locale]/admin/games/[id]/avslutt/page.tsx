@@ -214,7 +214,7 @@ export default async function AvsluttPage({
           <HolesLeftNote gameId={gameId} />
         </div>
       )}
-      {matchesNote && <p data-testid="matches-finish-note" className="mb-4 text-sm text-muted">{matchesNote}</p>}
+      {matchesNote && <p data-testid="matches-finish-note" className="whitespace-pre-line mb-4 text-sm text-muted">{matchesNote}</p>}
       <SideWinnersForm
         gameId={gameId}
         lockGameIds={lockScopeGameIds(game)}
