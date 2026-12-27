@@ -639,4 +639,20 @@ it('våkner telefonen uten nett, står det arrangøren har skrevet om en gjest',
   answer({ ok: false, reason: 'offline' });
   await act(async () => fireForeground());
   expect(screen.getByTestId('cup-guest-name').props.value).toBe('Gjest Hansen');
+  // Skjermen står som før: ingen linje om nettet, og knappene virker.
+  expect(screen.queryByTestId('cup-players-stale')).toBeNull();
+  expect(screen.getByTestId('cup-candidate-add-per')).toBeTruthy();
+});
+
+it('våkner telefonen mens en spiller legges til, hentes lista bare etterpå', async () => {
+  answer({ ok: true, view: room() });
+  await renderList();
+  let added: (result: { ok: true }) => void = () => {};
+  (addCupParticipant as jest.Mock).mockImplementationOnce(() => new Promise((resolve) => (added = resolve)));
+  await fireEvent.press(screen.getByTestId('cup-candidate-add-per'));
+  (fetchCupParticipants as jest.Mock).mockClear();
+  await act(async () => fireForeground());
+  expect(fetchCupParticipants).not.toHaveBeenCalled();
+  await act(async () => added({ ok: true }));
+  expect(fetchCupParticipants).toHaveBeenCalledTimes(1);
 });

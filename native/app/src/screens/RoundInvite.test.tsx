@@ -692,6 +692,24 @@ describe('lag', () => {
     expect(screen.queryByTestId('stub-team-sent')).toBeNull();
   });
 
+  it('en henting som går når laget sendes, tar ikke bort «Laget er sendt»', async () => {
+    answer({ ok: true, view: view({ offer: 'web', teamSignup: FORM }) });
+    await renderInvite();
+    let finish: (result: RoundInviteLoadResult) => void = () => {};
+    fetchRoundInvite.mockImplementationOnce(
+      () =>
+        new Promise<RoundInviteLoadResult>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await act(async () => mockFocus());
+    await act(async () => {
+      (mockTeamProps.onRegistered as (effect: string, sent: unknown) => void)('approval', { teamName: 'X', rows: [] });
+    });
+    await act(async () => finish({ ok: true, view: view({ offer: 'web', teamSignup: FORM }) }));
+    expect(screen.getByTestId('stub-team-sent')).toBeTruthy();
+  });
+
   it('«Se laget» etter sendingen åpner lagsiden', async () => {
     answer({ ok: true, view: view({ offer: 'web', teamSignup: FORM }) });
     const navigation = await renderInvite();
