@@ -1,7 +1,8 @@
 // #3199: runden fra tegningene. Selma møter Aksel og Tuva møter Even i
 // semifinalene. Alle får par, og ett slag til for hver gang hullet står i `lost`.
-import { buildMiniCupConfig } from '../../../../lib/games/miniCup';
+import { buildKnockoutBallConfig, buildMiniCupConfig } from '../../../../lib/games/miniCup';
 import { stampNewGameModeConfig } from '../../../../lib/games/modeConfigEdit';
+import type { KnockoutBracket } from '../../../../lib/knockout/setup';
 import type { LocalScore } from '../data/db';
 import type { BundleGame } from '../data/gameBundle';
 import { homeBundle, homePlayer, holeScores } from './homeFixtures';
@@ -20,6 +21,10 @@ export const SEMIFINALS: Partial<Record<CupId, number[]>> = { aksel: [3, 6], tuv
 
 /** Et oppsett fra en senere versjon: en nøkkel leseren ikke kjenner. */
 export const UNKNOWN_SETUP = { ...buildMiniCupConfig(), rounds: 2 };
+
+/** Oppsettet til én ball i et sluttspill for åtte eller seksten. */
+export const ballSetup = (size: KnockoutBracket['size'], round: KnockoutBracket['round'], ball: number) =>
+  stampNewGameModeConfig(buildKnockoutBallConfig({ bracket: { size, round, ball } }));
 
 export function cupBundle(
   opts: { game?: Partial<BundleGame>; handicaps?: Partial<Record<CupId, number>> } = {},

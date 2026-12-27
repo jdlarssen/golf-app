@@ -37,7 +37,7 @@ import {
 } from '../../../../lib/og/shareCardLayout';
 import { matchRows, placementRows, type CardRow } from '../../../../lib/og/shareCardRows';
 import type { GameMode, GameModeConfig, ModeResult } from '../../../../lib/scoring/modes/types';
-import { miniCupFinalLine } from '../../../../lib/leaderboard/miniCupText';
+import { miniCupHero } from '../../../../lib/leaderboard/miniCupText';
 import type { GameBundle } from '../data/gameBundle';
 import { formatNameList } from './display';
 import { formatMessage } from './kavalkadeCopy';
@@ -63,7 +63,7 @@ export type ResultHeroModel = {
   lines: Word[][];
   /** Gull i kursiv, som på kortet; marginen i matchplay («3&2») står rett. */
   goldItalic: boolean;
-  /** #3199: linja under setningen i en minicup, «Finalen: 1 opp mot Tuva». `null`: båndets egen linje står. */
+  /** #3199: linja under setningen i en minicup, «Finalen: 1 opp mot Tuva» eller «Bo er nr. 2 i ball A». `null`: båndets egen linje står. */
   subtitle: string | null;
   /** Lagets medlemmer under setningen, når ett lag vant. */
   members: string | null;
@@ -330,12 +330,21 @@ export function resultHeroFor(opts: {
   // Modified stableford: 0 points is a par, so everyone on 0 is a tie.
   const modifiedStableford = game.gameMode === 'modified_stableford';
   const podium = podiumFor(result, { leagueFlight, modifiedStableford });
-  const sentence = sentenceFor(spec, podium, nobodyWon(result, { modifiedStableford }), teamNameOf(game));
+  // #3199: i en ball i et sluttspill kan nummer 1 være videre, uten å ha vunnet noe ennå.
+  const cup = result.kind === 'mini_cup' ? miniCupHero(result, miniCupTextOptions(bundle)) : null;
+  const sentence: Sentence = cup
+    ? {
+        lines: cup.lines.map((line, i) => line.split(/\s+/).map((text) => ({ text, gold: i === 1 && cup.wonAll }))),
+        goldItalic: false,
+        celebrates: cup.wonAll,
+        resultInSentence: true,
+      }
+    : sentenceFor(spec, podium, nobodyWon(result, { modifiedStableford }), teamNameOf(game));
   const soleTeam =
     podium?.winners.length === 1 && podium.winners[0].teamNumber !== null ? podium.winners[0] : null;
   return {
     ...sentence,
-    subtitle: result.kind === 'mini_cup' ? miniCupFinalLine(result, miniCupTextOptions(bundle)) : null,
+    subtitle: cup?.sub ?? null,
     members:
       sentence.celebrates && soleTeam
         ? formatNameList(teamMembers(bundle, soleTeam.memberIds, userId).names)

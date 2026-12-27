@@ -32,6 +32,7 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { readMiniCupConfig } from '../../../../lib/games/miniCup';
 import { reportQuote } from '../../../../lib/games/roundReportExcerpt';
 import type { GameMode, ModeResult } from '../../../../lib/scoring/modes/types';
 import { settlementForResult } from '../../../../lib/scoring/settlement';
@@ -283,8 +284,9 @@ function boardView(
   return { kind: 'table', result: outcome.result };
 }
 
-/** «Sluttresultat · 18 hull» (#3199, tegningen «Resultatet»). */
+/** «Sluttresultat · 18 hull», eller «Runde 1 av 2» i et sluttspill over to runder (#3199, tegningen «Resultatet»). */
 function miniCupPill(bundle: GameBundle): string {
+  if (readMiniCupConfig(bundle.game.modeConfig)?.bracket?.round === 1) return MINI_CUP_TEXT.roundOneOfTwo;
   const holes = formatMessage(RESULT_CARD_TEXT.holes, { n: gameHoleNumbers(bundle.game).length });
   return `${RESULT_CARD_TEXT.finalResult} · ${holes}`;
 }
