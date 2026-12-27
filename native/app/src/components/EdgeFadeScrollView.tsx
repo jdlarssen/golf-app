@@ -20,7 +20,7 @@ import {
   type NativeSyntheticEvent,
   type ScrollViewProps,
 } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { useTheme } from '../theme';
 
 /** Bredden på toningen i kanten. */
@@ -31,10 +31,19 @@ const EPSILON = 1;
 type Props = Omit<ScrollViewProps, 'horizontal'> & {
   /** Flaten bak raden. Standard `colors.bg`; i et kort er det `colors.surface`. */
   fadeColor?: string;
+  /**
+   * #3042: et vannrett felt av raden med en annen flate bak, som din egen rad i
+   * en tabell. Der toner kanten mot feltets farge i stedet for `fadeColor`.
+   * `radius` runder feltets hjørner mot høyre kant.
+   */
+  fadeBand?: FadeBand;
 };
+
+type FadeBand = { top: number; height: number; color: string; radius?: number };
 
 export function EdgeFadeScrollView({
   fadeColor,
+  fadeBand,
   style,
   onLayout,
   onContentSizeChange,
@@ -77,17 +86,23 @@ export function EdgeFadeScrollView({
       >
         {children}
       </ScrollView>
-      {showLeft ? <Fade side="left" color={color} /> : null}
-      {showRight ? <Fade side="right" color={color} /> : null}
+      {showLeft ? <Fade side="left" color={color} band={fadeBand} /> : null}
+      {showRight ? <Fade side="right" color={color} band={fadeBand} /> : null}
     </View>
   );
 }
 
-function Fade({ side, color }: { side: 'left' | 'right'; color: string }) {
+function Fade({ side, color, band }: { side: 'left' | 'right'; color: string; band?: FadeBand }) {
   // Hver rad har sin egen gradient-id, så to rader på samme skjerm ikke deler
   // definisjon.
   const id = `edge-fade-${useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
   const left = side === 'left';
+  const gradient = (gradientId: string, stopColor: string) => (
+    <LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="0">
+      <Stop offset="0" stopColor={stopColor} stopOpacity={left ? 1 : 0} />
+      <Stop offset="1" stopColor={stopColor} stopOpacity={left ? 0 : 1} />
+    </LinearGradient>
+  );
   return (
     <View
       pointerEvents="none"
@@ -98,15 +113,40 @@ function Fade({ side, color }: { side: 'left' | 'right'; color: string }) {
     >
       <Svg width="100%" height="100%">
         <Defs>
-          <LinearGradient id={id} x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0" stopColor={color} stopOpacity={left ? 1 : 0} />
-            <Stop offset="1" stopColor={color} stopOpacity={left ? 0 : 1} />
-          </LinearGradient>
+          {gradient(id, color)}
+          {band ? gradient(`${id}-band`, band.color) : null}
         </Defs>
-        <Rect width="100%" height="100%" fill={`url(#${id})`} />
+        {band ? (
+          <>
+            <Rect width="100%" height={band.top} fill={`url(#${id})`} testID={`edge-fade-${side}-above`} />
+            <Path
+              d={bandPath(band, left ? 0 : (band.radius ?? 0))}
+              fill={`url(#${id}-band)`}
+              testID={`edge-fade-${side}-band`}
+            />
+            <Rect
+              y={band.top + band.height}
+              width="100%"
+              height="100%"
+              fill={`url(#${id})`}
+              testID={`edge-fade-${side}-below`}
+            />
+          </>
+        ) : (
+          <Rect width="100%" height="100%" fill={`url(#${id})`} />
+        )}
       </Svg>
     </View>
   );
+}
+
+/** Feltet i toningens bredde, med runde hjørner mot høyre når `radius` er over 0. */
+function bandPath({ top, height }: FadeBand, radius: number): string {
+  const bottom = top + height;
+  if (radius === 0) return `M0 ${top}H${EDGE_FADE_WIDTH}V${bottom}H0Z`;
+  const inner = EDGE_FADE_WIDTH - radius;
+  const arc = `A${radius} ${radius} 0 0 1`;
+  return `M0 ${top}H${inner}${arc} ${EDGE_FADE_WIDTH} ${top + radius}V${bottom - radius}${arc} ${inner} ${bottom}H0Z`;
 }
 
 const styles = StyleSheet.create({

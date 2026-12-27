@@ -2,7 +2,7 @@
 // mer å se. Målingene (bredde, innhold, posisjon) kommer fra RN sine hendelser;
 // her er det formen: hvilke kanter som står, fargen fra flaten bak, at de
 // verken tar trykk eller leses opp, og at to rader ikke deler gradient.
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Pressable, Text, View, processColor } from 'react-native';
 import { SUNLIGHT_THEME, ThemeScope, themeFor, type Theme } from '../theme';
 import { EdgeFadeScrollView } from './EdgeFadeScrollView';
@@ -115,6 +115,25 @@ describe('EdgeFadeScrollView', () => {
       await measure('row', 600, 120);
       expect(colors()).toEqual(Array(4).fill(rgbOf(theme.colors.surface)));
     });
+  });
+
+  it('fadeBand: båndet har sin egen farge i begge kanter, og grunnfargen dekker bare resten', async () => {
+    const base = '#FFFFFF';
+    const band = { top: 79, height: 46, color: '#E8EFE8', radius: 11 };
+    await render(row({ fadeColor: base, fadeBand: band }));
+    await measure('row', 600, 120);
+    // Per kant: grunnfargen og båndet.
+    expect(gradients().map((g) => rgb(g.gradient[1]!))).toEqual([base, band.color, base, band.color].map(rgbOf));
+    for (const side of ['left', 'right'] as const) {
+      const fade = within(fades()[side]!);
+      const box = (part: string) => fade.getByTestId(`edge-fade-${side}-${part}`, { includeHiddenElements: true }).props;
+      expect(box('above')).toMatchObject({ height: 79 });
+      expect(box('below')).toMatchObject({ y: 125 });
+      // Bare hjørnene mot høyre kant er runde.
+      expect(box('band').d).toBe(
+        side === 'left' ? 'M0 79H24V125H0Z' : 'M0 79H13A11 11 0 0 1 24 90V114A11 11 0 0 1 13 125H0Z',
+      );
+    }
   });
 
   it('to rader på samme skjerm har ulik gradient-id', async () => {
