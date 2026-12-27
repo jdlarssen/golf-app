@@ -63,6 +63,13 @@ const top = async () => {
   if (y === null && !printed) { printed = true; console.log(`  tastaturet, slik telefonen sier det: ${phone.shell("dumpsys window | grep -i 'ime' | head -20 || true").slice(0, 1500)}`); }
   return y;
 };
+/** The lower edge of the part that scrolls: the keyboard, or the bar that stands fixed above it. */
+const floor = (y) => Math.min(y ?? 2400, ...['round-done-bar', 'round-start-confirm'].map((id) => node(id)?.y1 ?? 2400));
+/** Moves the page until the target stands clear of the fixed bars, with no keyboard up. */
+const clear = async (id) => {
+  if (!(await find(id, 0.5))) throw new Error(`${id} did not come into view`);
+  for (let i = 0; i < 6 && !(node(id)?.y2 < 1300); i++) { phone.shell('input swipe 540 1200 540 900 500'); await wait(900); }
+};
 /** Types without putting the keyboard away. */
 const write = async (id, text) => { await phone.skriv(id, text); check(`${id}: tastaturet er oppe`, await til(up, Boolean, 10), true); };
 /** Presses once with the keyboard up. Scrolls first when the button is behind the keyboard, by a swipe above it. */
@@ -70,12 +77,12 @@ const ett = async (what, id) => {
   let y = await top(); let n = null;
   for (let i = 0; i < 6; i++) {
     n = await til(() => node(id), Boolean, 3);
-    if (n && y !== null && n.y2 <= y) break;
-    phone.shell(`input swipe 540 ${Math.round((y ?? 1400) * 0.8)} 540 ${Math.round((y ?? 1400) * 0.5)} 500`);
+    if (n && y !== null && n.y2 <= floor(y)) break;
+    phone.shell(`input swipe 540 ${Math.round(floor(y) * 0.8)} 540 ${Math.round(floor(y) * 0.45)} 500`);
     await wait(900);
   }
   y = await top();
-  const ready = `tastaturet ${up() ? 'oppe' : 'nede'}, knappen ${n?.enabled ? 'aktiv' : 'ikke aktiv'}, ${n && y !== null && n.y2 <= y ? 'over tastaturet' : `ikke over (${n?.y2} mot ${y})`}`;
+  const ready = `tastaturet ${up() ? 'oppe' : 'nede'}, knappen ${n?.enabled ? 'aktiv' : 'ikke aktiv'}, ${n && y !== null && n.y2 <= floor(y) ? 'over tastaturet' : `ikke over (${n?.y2} mot ${floor(y)})`}`;
   check(`${what}: før trykket`, ready, 'tastaturet oppe, knappen aktiv, over tastaturet');
   if (!n) throw new Error(`${id} is not on the screen`);
   phone.bilde(`${what.split(' ')[0]}-for-${id.slice(0, 30)}`);
@@ -178,12 +185,12 @@ try {
     await home();
     await phone.lenke(`/runde/${card}/submit`);
     await phone.vent('scorecard-screen', 40);
-    if (!(await find('marker-search', 0.5))) throw new Error('the marker search did not come');
+    await clear('marker-search');
     await write('marker-search', 'Nina');
     await ett('5 markøren', `marker-option-${nina.id}`);
     check('5 Nina er valgt etter ett trykk', await valgt(`marker-option-${nina.id}`, 8), true);
     // The next press needs the keyboard, whether or not it went with the choice.
-    if (!up()) { await find('marker-search', 0.5); await phone.trykk('marker-search'); await til(up, Boolean, 10); }
+    if (!up()) { await clear('marker-search'); await phone.trykk('marker-search'); await til(up, Boolean, 10); }
     await ett('5 «Lever»', 'submit-scorecard');
     check('5 «Lever» én gang: tastaturet er borte', await down(), true);
     await wait(5000);
@@ -223,7 +230,7 @@ try {
     await press(`home-league-${a.id}`);
     await press('league-play-round');
     await phone.vent('round-start-screen', 40);
-    await find('round-start-search');
+    await clear('round-start-search');
     await write('round-start-search', 'Selma');
     await ett('6 en spiller i Start ligarunden', `round-start-player-${selma.id}`);
     check('6 Selma er valgt etter ett trykk', await valgt(`round-start-player-${selma.id}`, 8), true);
