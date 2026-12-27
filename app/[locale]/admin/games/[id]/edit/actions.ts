@@ -578,7 +578,8 @@ async function updateGameInternal(
     // organiser's to fix, so it goes back to the form with its message.
     const guard = textGuardError(updateError);
     if (guard) return { error: guard };
-    // #3199: a form from before the round became a ball in a knockout.
+    // #3199: a ball in a knockout keeps its rules. The form has no field for
+    // them, so this only answers a save that still carries other values.
     if (isKnockoutBallLocked(updateError)) return { error: 'knockout_setup_locked' };
     console.error('[updateGame] game update failed', {
       gameId,
