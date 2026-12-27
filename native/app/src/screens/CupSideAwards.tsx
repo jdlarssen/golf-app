@@ -390,7 +390,9 @@ function GirCard({
         setDraft(NO_COUNTS);
         setSaved({ team1: countText(Number(team1)), team2: countText(Number(team2)) });
       } else {
-        setDraft((was) => ({ team1: sentWithoutAnswer(was.team1), team2: sentWithoutAnswer(was.team2) }));
+        // «06» er lagret som 6.
+        const sent = (one: Draft | null) => sentWithoutAnswer(one && { ...one, value: countText(Number(one.value)) });
+        setDraft((was) => ({ team1: sent(was.team1), team2: sent(was.team2) }));
         setError(sideAwardFailureText(result.reason, award.maxPerTeam));
       }
     } finally {
