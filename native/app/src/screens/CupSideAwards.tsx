@@ -7,7 +7,7 @@
 // valgene og tellerne står tomme til arrangøren selv fyller dem. Rapporten kommer
 // med `fetchCupManage` (`sideReports`); en tjener som ikke har den, gir ingen bokser.
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import type { AppCupManageView, AppCupSideAward } from '../../../../lib/cup/appCupManageView';
 import { girReportsFor, slotReportsFor, type CupGirReport, type CupSlotReports } from '../../../../lib/cup/cupSideReports';
@@ -211,6 +211,8 @@ function WinnerCard({
   };
 
   const submit = async () => {
+    // Kvitteringen og feilen står under knappen, der tastaturet ville dekket dem.
+    Keyboard.dismiss();
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
@@ -351,6 +353,8 @@ function GirCard({
   const filled = team1 !== '' && team2 !== '';
 
   const submit = async () => {
+    // Kvitteringen og feilen står under knappen, der tastaturet ville dekket dem.
+    Keyboard.dismiss();
     if (sending.current) return;
     sending.current = true;
     setBusy(true);

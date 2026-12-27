@@ -8,7 +8,7 @@
 // kvitteringen, lista og «Legg til gjest», så neste gjest er ett trykk unna.
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Share, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import type { AppCupEnrolled, AppCupParticipantsView, CupGuestBody } from '../../../../../lib/cup/appCupSetupView';
 import { PICKER_VISIBLE_ROWS, pickerRows } from '../../../../../lib/league/pickerRows';
@@ -69,6 +69,8 @@ export function CupPlayersBody({
   const [view, setView] = useState<AppCupParticipantsView | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // `busy` er først låst når den er tegnet; refen stopper trykk nummer to før det.
+  const sending = useRef(false);
   const [error, setError] = useState<string | null>(null);
   // Arket for en spiller, og neiet det fikk. Neiet står i arket, der valget er.
   const [openId, setOpenId] = useState<string | null>(null);
@@ -158,6 +160,8 @@ export function CupPlayersBody({
   const topError = error ?? (selected ? null : placeError);
 
   const add = async (userId: string) => {
+    if (sending.current) return;
+    sending.current = true;
     setBusy(userId);
     setError(null);
     setOwnReceipt(null);
@@ -170,6 +174,7 @@ export function CupPlayersBody({
       setError(participantFailureText(result.reason, view.cap ?? 0));
     }
     await load();
+    sending.current = false;
     setBusy(null);
   };
 
@@ -258,6 +263,8 @@ export function CupPlayersBody({
             onPress={
               open && busy === null
                 ? () => {
+                    // Et ark som åpnes mens tastaturet er oppe, løftes ikke over det.
+                    Keyboard.dismiss();
                     setPlaceError(null);
                     setPlace({});
                     setOpenId(player.userId);

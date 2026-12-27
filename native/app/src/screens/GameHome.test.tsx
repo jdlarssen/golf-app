@@ -14,7 +14,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { clearUnsavedChoices, startChoiceSave } from '../../../../lib/choices/unsavedChoices';
 import * as Clipboard from 'expo-clipboard';
-import { AccessibilityInfo, Alert, Linking, ScrollView } from 'react-native';
+import { AccessibilityInfo, Alert, Keyboard, Linking, ScrollView } from 'react-native';
 import type { ReactElement } from 'react';
 import type { BundleGame, BundlePlayer, GameBundle } from '../data/gameBundle';
 import { TICKET_TEXT } from '../lib/ticketCopy';
@@ -1850,7 +1850,11 @@ describe('GameHome — handicapkortet før runden (#2297)', () => {
     await renderHome();
     await waitFor(() => expect(screen.getByTestId('ticket-strokes')).toHaveTextContent(/14/));
 
+    // Et ark som åpnes mens tastaturet er oppe, løftes ikke over det.
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
     await fireEvent.press(await screen.findByTestId('hcp-card-update'));
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    dismiss.mockRestore();
     expect(screen.getByTestId('hcp-sheet')).toBeTruthy();
     for (let i = 0; i < 8; i += 1) {
       await fireEvent(screen.getByTestId('hcp-ruler'), 'accessibilityAction', {
@@ -2151,7 +2155,10 @@ describe('GameHome — rapporter eller blokker (#3019)', () => {
     it('står i valget som «Arrangøren», etter spillerne, og kan blokkeres på id-en', async () => {
       await renderHome(others(), { createdBy: 'org-1' });
 
+      const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
       await fireEvent.press(screen.getByTestId('game-home-moderation'));
+      expect(dismiss).toHaveBeenCalledTimes(1);
+      dismiss.mockRestore();
       expect(screen.getByTestId('moderation-pick-marte')).toBeTruthy();
       const row = screen.getByTestId('moderation-pick-org-1');
       expect(row).toHaveTextContent(/Arrangøren/);
@@ -2284,7 +2291,10 @@ describe('slag i gruppa (#3042 K17)', () => {
     expect(field).toHaveTextContent(/12.*Se alle/);
     expect(field.props.accessibilityLabel).toBe('Dine slag: 12. Se alle');
 
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
     await fireEvent.press(field);
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    dismiss.mockRestore();
     expect(screen.getByText('Slag i gruppa')).toBeTruthy();
     expect(screen.getByTestId('group-strokes-intro')).toHaveTextContent('Så mange slag får hver spiller på runden.');
     expect(screen.getByTestId('group-strokes-row-me')).toHaveTextContent(/Selma Vik \(deg\).*1 slag på indeks 1–12.*12/);

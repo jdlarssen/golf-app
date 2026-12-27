@@ -8,6 +8,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Keyboard } from 'react-native';
 import type { ProfileSaveResult } from '../../data/profile';
+import { mockKeyboard } from '../../test/keyboardMock';
 import { HandicapSheet } from './HandicapSheet';
 
 jest.mock('react-native-safe-area-context', () => require('../../test/safeAreaMock').safeAreaMock());
@@ -336,4 +337,47 @@ it('det lagrede tallet skrevet i feltet er ikke et valg: arket følger serveren'
   await fireEvent(screen.getByTestId('hcp-sheet-field'), 'blur');
   await rerender(sheet(11.9));
   expect(save()).toHaveTextContent('Lagre 11,9');
+});
+
+// Bakteppet: med tastaturet oppe lukker første trykk bare tastaturet, og tallet står
+// på linjalen. ✕ er et tydelig valg og lukker på første trykk.
+describe('HandicapSheet — bakteppet med tastaturet oppe', () => {
+  let keyboard: ReturnType<typeof mockKeyboard>;
+  beforeEach(() => {
+    keyboard = mockKeyboard();
+  });
+  afterEach(() => keyboard.restore());
+
+  async function typing() {
+    const calls = await renderSheet();
+    await fireEvent.press(screen.getByTestId('hcp-sheet-type'));
+    await keyboard.up();
+    await fireEvent.changeText(screen.getByTestId('hcp-sheet-field'), '13,8');
+    return calls;
+  }
+
+  it('første trykk lar arket og tallet stå, og det neste lukker', async () => {
+    const { onCancel, onSave } = await typing();
+    await fireEvent.press(screen.getByTestId('hcp-sheet-backdrop'));
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(keyboard.dismiss).toHaveBeenCalledTimes(1);
+    expect(save()).toHaveTextContent('Lagre 13,8');
+
+    await fireEvent.press(screen.getByTestId('hcp-sheet-backdrop'));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('✕ lukker på første trykk, uten å lagre', async () => {
+    const { onCancel, onSave } = await typing();
+    await fireEvent.press(screen.getByTestId('hcp-sheet-close'));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('«Lagre» lagrer tallet i feltet på første trykk', async () => {
+    const { onSave } = await typing();
+    await fireEvent.press(save());
+    expect(onSave).toHaveBeenCalledWith(13.8);
+  });
 });
