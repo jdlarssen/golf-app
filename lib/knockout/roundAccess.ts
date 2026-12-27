@@ -8,6 +8,7 @@ import { getInviteEligibleIds } from '@/lib/games/inviteEligibility';
 import { getBlockedPairIds } from '@/lib/moderation/blockedPairs';
 import { getAdminClient } from '@/lib/supabase/admin';
 import type { RoundPlan } from './roundPlan';
+import type { KnockoutRound } from './setup';
 
 // Who can be put in a ball, when, and on which tee (#3199). The balls are written
 // with the service role, so these questions are asked here, before anything is
@@ -15,12 +16,13 @@ import type { RoundPlan } from './roundPlan';
 
 export type RoundRefusal =
   | { reason: 'player_twice' | 'tee_off_in_past' | 'tee_unavailable' }
-  /** The balls where nobody has an account, so nobody could enter a score. */
+  /** Round 1 only: the organiser can still move the players in {@link guestOnlyBalls}. */
   | { reason: 'only_guests'; balls: number[] }
   | { reason: 'player_not_allowed'; userIds: string[] };
 
 /** What stops a round, the first or the next: the time, the tee, or somebody who cannot be in it. */
 export async function roundRefusal(args: {
+  round: KnockoutRound;
   actorId: string;
   isAdmin: boolean;
   /** Reads as the one who asks. */
@@ -30,18 +32,27 @@ export async function roundRefusal(args: {
   newPlayers: readonly string[];
   guestIds: ReadonlySet<string>;
 }): Promise<RoundRefusal | null> {
-  const { plan, guestIds, newPlayers: userIds } = args;
+  const { plan, newPlayers: userIds } = args;
   const all = plan.balls.flat();
   if (new Set(all).size !== all.length) return { reason: 'player_twice' };
   // The first ball goes out first, so it answers for all of them.
   if (isTeeOffInPast(plan.firstTeeOffAt)) return { reason: 'tee_off_in_past' };
   if (!(await isTeeOpen(args.caller, plan))) return { reason: 'tee_unavailable' };
-  const onlyGuests = plan.balls.flatMap((playerIds, i) =>
-    guestOnlyRoster({ playerIds, guestIds, inviteEmailCount: 0 }) === 'block' ? i + 1 : [],
-  );
-  if (onlyGuests.length > 0) return { reason: 'only_guests', balls: onlyGuests };
+  const onlyGuests = guestOnlyBalls(plan, args.guestIds);
+  if (args.round === 1 && onlyGuests.length > 0) return { reason: 'only_guests', balls: onlyGuests };
   const notAllowed = await playersNotAllowed({ ...args, userIds });
   return notAllowed.length > 0 ? { reason: 'player_not_allowed', userIds: notAllowed } : null;
+}
+
+/**
+ * The balls, by number, where nobody has an account and so nobody enters a score.
+ * In round 2 the results decide who plays together, so such a ball is allowed
+ * there, and the organiser decides its matches.
+ */
+export function guestOnlyBalls({ balls }: Pick<RoundPlan, 'balls'>, guestIds: ReadonlySet<string>): number[] {
+  return balls.flatMap((playerIds, i) =>
+    guestOnlyRoster({ playerIds, guestIds, inviteEmailCount: 0 }) === 'block' ? i + 1 : [],
+  );
 }
 
 /** Asked as the one who asks: a proposed tee is only there for those who may see it (0268). */

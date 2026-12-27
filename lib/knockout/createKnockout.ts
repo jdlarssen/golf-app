@@ -40,7 +40,7 @@ export async function createKnockout(args: {
   if (request.name.length > KNOCKOUT_NAME_MAX) return { ok: false, reason: 'text_too_long' };
   const userIds = request.balls.flat();
   const guestIds = await findGuestIds(userIds);
-  const refused = await roundRefusal({ actorId, isAdmin, caller, plan: request, newPlayers: userIds, guestIds });
+  const refused = await roundRefusal({ round: 1, actorId, isAdmin, caller, plan: request, newPlayers: userIds, guestIds });
   if (refused) return { ok: false, ...refused };
 
   const { id, name, size, tie, draw, round2For } = request;

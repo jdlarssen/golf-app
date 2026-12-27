@@ -151,8 +151,8 @@ describe('writing', () => {
     expect(await answer(await ROUTES.create('me', { ...knockout, actorId: BOSS, isAdmin: true }))).toEqual([200, { id: K }]);
     expect(cores.createKnockout).toHaveBeenCalledWith({ actorId: ME, isAdmin: false, caller: CALLER, allowedSizes: [8], request: { ...knockout, size: 8 } });
 
-    cores.setUpRound2.mockResolvedValue({ ok: true });
-    expect(await answer(await ROUTES.nextRound('boss'))).toEqual([200, { ok: true }]);
+    cores.setUpRound2.mockResolvedValue({ ok: true, guestOnlyBalls: [2] });
+    expect(await answer(await ROUTES.nextRound('boss'))).toEqual([200, { guestOnlyBalls: [2] }]);
     expect(cores.setUpRound2).toHaveBeenCalledWith({ actorId: BOSS, isAdmin: true, caller: CALLER, knockoutId: K, plan });
 
     cores.awardMatch.mockResolvedValue({ ok: true, resultUpdated: false });
