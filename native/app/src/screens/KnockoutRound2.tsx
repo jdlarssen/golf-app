@@ -369,8 +369,8 @@ function Round2Form({
           guests={guests}
           teeAvailability={teeAvailability(tee)}
           nameOf={nameOf}
-          onChoose={(player, isNewGuest) => {
-            if (isNewGuest) setGuests((before) => [...before, player]);
+          onGuest={(guest) => setGuests((before) => [...before, guest])}
+          onChoose={(player) => {
             setReplacements((before) => ({ ...before, [openSeat.userId]: player }));
             setMessage(null);
             close();
