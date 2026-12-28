@@ -19,6 +19,7 @@
 //     ført rett inn i en ferdig veiviser.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { FONTS } from '../theme';
 import { Keyboard, Platform, ScrollView, StyleSheet } from 'react-native';
 import { fetchCourses, fetchRosterCandidates, publishGame } from '../data/createGame';
 import { addTeeToCourse } from '../data/courseChange';
@@ -2846,6 +2847,7 @@ describe('CreateGame: Sluttspill for åtte og seksten (#3199)', () => {
     expect(state('create-next')).toMatchObject({ disabled: true });
     await setCount(7);
     expect(screen.getByTestId('create-knockout-wrong-count')).toHaveTextContent('Sluttspill for 8 trenger 8 spillere.');
+    expect(screen.getByTestId('create-knockout-wrong-count')).toHaveStyle({ fontFamily: FONTS.sansSemiBold });
     expect(state('create-next')).toMatchObject({ disabled: true });
   });
 
