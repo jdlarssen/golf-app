@@ -133,7 +133,7 @@ function HoleRow({ row, isTight, rule }: { row: MatchSheetRow; isTight: boolean;
       </Text>
       <Text style={[styles.parText, styles.par, muted]} maxFontSizeMultiplier={TABLE_CAP}>{row.par}</Text>
       {row.strokes.map((strokes, i) => (
-        <Score key={i} strokes={strokes} gets={row.gets[i]} hasWon={row.won === i} isAfter={row.isAfter} size={isTight ? 24 : 26} />
+        <Score key={i} strokes={strokes} gets={row.gets[i]} hasWon={row.won === i} isAfter={row.isAfter} size={isTight ? 24 : 26} testID={`knockout-gets-${row.hole}-${i}`} />
       ))}
       <View style={[styles.standing, styles.standingRow]}>
         {row.standing?.name ? (
@@ -160,12 +160,15 @@ function Score({
   hasWon,
   isAfter,
   size,
+  testID,
 }: {
   strokes: number | null;
   gets: number;
   hasWon: boolean;
   isAfter: boolean;
   size: number;
+  /** På prikkene ved siden av tallet. */
+  testID: string;
 }) {
   const { colors, scheme } = useTheme();
   const { fontScale } = useWindowDimensions();
@@ -181,7 +184,7 @@ function Score({
         <Text style={[styles.score, { color }]} maxFontSizeMultiplier={TABLE_CAP}>{strokes ?? '—'}</Text>
       </View>
       {gets > 0 ? (
-        <View style={[styles.gets, { marginLeft: coin / 2 + 3 }]}>
+        <View style={[styles.gets, { top: coin / 2 - 8, left: PLAYER / 2 + coin / 2 + 3 }]} testID={testID}>
           <Dots n={gets} />
         </View>
       ) : null}
@@ -201,6 +204,8 @@ function Dots({ n }: { n: number }) {
   );
 }
 
+/** Bredden på kolonnen til en spiller. */
+const PLAYER = 64;
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
 const styles = StyleSheet.create({
   about: { marginTop: 2 },
@@ -215,7 +220,7 @@ const styles = StyleSheet.create({
   tightRow: { minHeight: 28 },
   hole: { width: 42, textAlign: 'center' },
   par: { width: 34, textAlign: 'center' },
-  player: { width: 64, alignItems: 'center', justifyContent: 'center', textAlign: 'center' },
+  player: { width: PLAYER, alignItems: 'center', justifyContent: 'center', textAlign: 'center' },
   standing: { flex: 1, minWidth: 0, paddingLeft: 14 },
   standingRow: { flexDirection: 'row' },
   headText: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold },
@@ -226,7 +231,7 @@ const styles = StyleSheet.create({
   up: { fontFamily: FONTS.sansSemiBold, marginLeft: 4 },
   coin: { alignItems: 'center', justifyContent: 'center' },
   score: { ...fraunces(600, 16, 22), ...TABULAR },
-  gets: { position: 'absolute', left: '50%', top: '50%', marginTop: -8 },
+  gets: { position: 'absolute' },
   dots: { flexDirection: 'row', gap: 2 },
   dot: { width: 4, height: 4, borderRadius: 2 },
   cut: { minHeight: 32, paddingVertical: 6, paddingLeft: 18, paddingRight: 12, borderTopWidth: 1, justifyContent: 'center' },

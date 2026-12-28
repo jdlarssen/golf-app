@@ -1,7 +1,7 @@
 // #3174: byggeklossene i oppsettet av en cuprunde. Målene er tegningenes
 // (forslag E): piller på 44, stegvelger på 50, kort med hjørne 14, ark med hjørne 22.
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { isTeamBallKind, type DraftGame } from '../../../../../../lib/cup/roundDraft';
 import { useReduceMotion } from '../../../lib/useReduceMotion';
 import { ROUND_TEXT } from '../../../lib/roundSetupCopy';
@@ -388,6 +388,8 @@ export function BottomSheet({
   const insets = useWindowInsets();
   const reduceMotion = useReduceMotion();
   const keyboardGuard = useKeyboardGuard();
+  // Arket med kryss er tegnet med bare feltet til hjemstreken under seg. På Android er feltet knapper.
+  const below = closeButton && Platform.OS === 'ios' ? 0 : 16;
   const content = (
     <>
       <Text
@@ -420,7 +422,7 @@ export function BottomSheet({
           testID={`${testID}-scrim`}
         />
         <View
-          style={[styles.sheet, { backgroundColor: colors.bg, paddingBottom: Math.max(34, 16 + insets.bottom) }]}
+          style={[styles.sheet, { backgroundColor: colors.bg, paddingBottom: Math.max(34, below + insets.bottom) }]}
           accessibilityViewIsModal
           onAccessibilityEscape={onClose}
           testID={testID}

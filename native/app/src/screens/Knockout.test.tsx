@@ -2,7 +2,7 @@
 // `lib/knockout/listText.test.ts`; her låses det skjermen svarer for: «Prøv
 // igjen», den sammenslåtte runden, og veien videre for arrangøren.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { Dimensions } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { drawnKnockout } from '../../../../lib/knockout/testing/drawnKnockout';
 import type { KnockoutRead } from '../data/knockout';
@@ -16,6 +16,7 @@ jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useFocusEffect: (run: () => void) => require('react').useEffect(run, [run]),
 }));
+jest.mock('../components/windowInsets', () => ({ useWindowInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }) }));
 let mockReads: KnockoutRead[] = [];
 jest.mock('../data/knockout', () => ({ fetchKnockout: jest.fn(async () => mockReads.shift()) }));
 
@@ -71,6 +72,11 @@ describe('arket for en match', () => {
   const refresh = () => act(async () => screen.getByTestId('knockout-screen').props.refreshControl.props.onRefresh());
   const row = (key: string) => screen.getByTestId(`knockout-match-${key}`);
 
+  // React Natives jest-oppsett har `fontScale: 2`; vanlig tekst er 1.
+  const window = Dimensions.get('window');
+  beforeEach(() => Dimensions.set({ window: { ...window, fontScale: 1 } }));
+  afterEach(() => Dimensions.set({ window }));
+
   it('et trykk på matchen viser den hull for hull, og krysset lukker arket', async () => {
     mockReads = [{ ok: true, knockout: drawnKnockout(), canManage: false }];
     await open();
@@ -81,6 +87,10 @@ describe('arket for en match', () => {
     expect(screen.getByText('Avgjort på hull 8. Hull 9 teller ikke i matchen.')).toBeTruthy();
     expect(screen.getByTestId('knockout-sheet-legend', { includeHiddenElements: true })).toHaveTextContent('Vant hulletFår 1 slag på hullet');
     expect(screen.queryByTestId('knockout-sheet-decide')).toBeNull();
+    // Tegningen har 34 under det siste i arket på en telefon uten hjemknapp, ikke 34 og 16 til.
+    expect(StyleSheet.flatten(screen.getByTestId('knockout-sheet').props.style).paddingBottom).toBe(34);
+    // Prikken er tegnet øverst til høyre for tallet: 8 over midten av en rute på 26, og 16 til høyre for den.
+    expect(StyleSheet.flatten(screen.getByTestId('knockout-gets-2-1').props.style)).toMatchObject({ top: 5, left: 48 });
     await fireEvent.press(screen.getByLabelText('Lukk'));
     expect(screen.queryByTestId('knockout-sheet')).toBeNull();
   });
