@@ -15,14 +15,16 @@ export function openFinalsLine({ matches }: MiniCupResult, t: MiniCupT): string 
 }
 
 /**
- * One ball in a knockout for eight or sixteen. It says that the matches can be decided
- * afterwards only when that is true of every one of them now, by the rule «Avgjør
- * matchen» has. A match that waits for its players is not one to promise.
+ * One ball in a knockout for eight or sixteen. When some of the matches can be decided
+ * afterwards, by the rule «Avgjør matchen» has, the line is about those: a match that
+ * waits for its players gets them then. When none can, it is about every open match.
  */
 export function openMatchesLine(view: KnockoutView, gameId: string, t: MiniCupT): string | null {
   const ball = view.balls.find((b) => b.gameId === gameId);
-  const open = ball?.matches.filter((match) => match.status !== 'decided') ?? [];
-  if (!ball || open.length === 0) return null;
-  const canDecide = open.every((match) => canDecideMatch(view, ball, match));
-  return t('openMatches', { n: open.length, ...named(open[0].name), later: canDecide ? 'yes' : 'no' });
+  if (!ball) return null;
+  const open = ball.matches.filter((match) => match.status !== 'decided');
+  const decidable = open.filter((match) => canDecideMatch(view, ball, match));
+  const told = decidable.length > 0 ? decidable : open;
+  if (told.length === 0) return null;
+  return t('openMatches', { n: told.length, ...named(told[0].name), later: decidable.length > 0 ? 'yes' : 'no' });
 }
