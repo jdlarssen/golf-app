@@ -16,6 +16,203 @@ Ett **ukeslipp** per mandag med innhold: nyeste øverst, funksjonene som rader d
 
 ## Ukeslipp
 
+### 1.251.0 · mandag 28. desember 2026
+
+<details>
+<summary><strong>Påminnelsen kvelden før kan slås av i appen</strong></summary>
+
+[#2450](https://github.com/jdlarssen/golf-app/issues/2450) — På «Klar?» i appens «Nytt spill» står «Minn gjengen på runden», på fra start, med varselet gjengen får kvelden før. Slå den av hvis runden ikke trenger påminnelse.
+</details>
+
+<details>
+<summary><strong>Påminnelse til gjengen kvelden før runden</strong></summary>
+
+[#2450](https://github.com/jdlarssen/golf-app/issues/2450) — Kvelden før runden minner Tørny gjengen på tid, bane, tee og flight. På «Klar?» kan du slå påminnelsen av når du lager runden.
+
+↳ /opprett-spill · «Lag et spill»
+</details>
+
+<details>
+<summary><strong>Spillerne viser hvor banen ligger</strong></summary>
+
+[#2464](https://github.com/jdlarssen/golf-app/issues/2464) — Når du spiller en runde i appen, kan Tørny spørre «Står du på banen?». Sier du ja, bruker appen omtrentlig posisjon én gang, så været for banen stemmer.
+</details>
+
+<details>
+<summary><strong>Se hvor mange slag de andre får</strong></summary>
+
+[#3042](https://github.com/jdlarssen/golf-app/issues/3042) — I appen ser du nå hvor mange slag alle i gruppa får på runden, også gjester. Trykk «Se alle» under «Dine slag», eller se summen i hver rad mens du fører score.
+</details>
+
+<details>
+<summary><strong>Si hva du syntes om ligaen</strong></summary>
+
+[#3044](https://github.com/jdlarssen/golf-app/issues/3044) — Når ligaen er ferdig, kan du få et kort spørreskjema. Du svarer på ligasiden på omtrent 3 minutter, og svarene lagres uten navnet ditt.
+</details>
+
+<details>
+<summary><strong>Hent appen rett fra invitasjonen</strong></summary>
+
+[#3164](https://github.com/jdlarssen/golf-app/issues/3164) — Inviterer du noen, får de nå se hvordan de henter testversjonen av appen, på iPhone og Android.
+</details>
+
+<details>
+<summary><strong>Før slag for gruppa uten konto</strong></summary>
+
+[#3174](https://github.com/jdlarssen/golf-app/issues/3174) — En cupgruppe kan nå føre slagene sine i nettleseren via en lenke, uten konto og uten app. Mister dere nettet, ligger slagene på telefonen til det er tilbake. Gjestene får kortet levert samme sted.
+</details>
+
+<details>
+<summary><strong>Gjester i cupen, og del føringslenkene fra appen</strong></summary>
+
+[#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Legg til gjester uten konto rett i spillerlista, og sett dem på lag og i gruppe. Setter du opp cupen, deler du føringslenkene fra appen og fører slag for alle gruppene, også når du ikke spiller selv. Du ser hvilke slag som kom via lenken, og retter dem med et trykk.
+</details>
+
+<details>
+<summary><strong>Foursomes og greensome i cuprunden</strong></summary>
+
+[#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Når du setter opp en cuprunde i appen, kan laget nå dele én ball på noen av hullene. Velg foursomes eller greensome, eller start med malen «Klassisk cup» eller «Splittet cup-dag». Appen sier hva lagball stenger, og spør før et bytte fjerner matcher.
+</details>
+
+<details>
+<summary><strong>Sett opp cuprunden hull for hull i appen</strong></summary>
+
+[#3174](https://github.com/jdlarssen/golf-app/issues/3174) — I appen kan du nå dele cuprunden som du vil. Spill best ball og singler på de samme slagene, start en ny match hvert 9., 6. eller 3. hull, eller velg hullene selv. Du bestemmer poengene og hvem som møter hvem.
+</details>
+
+<details>
+<summary><strong>Sidepoeng teller med i «først til»</strong></summary>
+
+[#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Poengmålet i en cup regner nå med sidepoengene du har satt opp. Seks matcher og to sidepoeng gir først til 4,5. Cuper med GIR får ikke noe mål, for der er ikke summen kjent på forhånd.
+
+↳ /admin/cup · «Åpne cupene»
+</details>
+
+<details>
+<summary><strong>Matchplay over ni hull</strong></summary>
+
+[#3198](https://github.com/jdlarssen/golf-app/issues/3198) — Sett opp en match over første ni eller siste ni når dere ikke rekker alle 18. Du velger hullene rett under banen, både i appen og på nettet.
+
+↳ /opprett-spill · «Sett opp en match»
+</details>
+
+<details>
+<summary><strong>Se hva som mangler før du avslutter runden</strong></summary>
+
+Når du avslutter en runde, ser du hvor mange hull hver spiller uten levert kort har ført. I en ligarunde står det også hvem runden ikke teller for, og ligasiden viser «Teller ikke» for kort som falt ut.
+</details>
+
+<details>
+<summary>106 rettinger</summary>
+
+- [#2449](https://github.com/jdlarssen/golf-app/issues/2449) — Åpner du veiviseren fra en revansje eller «Som sist» med flere eller færre enn fire spillere, viser steg 2 nå riktig antall i stedet for alltid 4.
+- [#3041](https://github.com/jdlarssen/golf-app/issues/3041) — Når appen på iPhone sier at den må oppdateres, åpner «Oppdater» nå TestFlight, der testerne får nye versjoner. Har du ikke TestFlight, åpnes App Store.
+- [#3044](https://github.com/jdlarssen/golf-app/issues/3044) — Er du innlogget og åpner appen uten dekning, kommer du nå rett inn og kan føre slag på runden din.
+- [#3044](https://github.com/jdlarssen/golf-app/issues/3044) — Bryteren for månedsbrevet på Profil heter nå «Månedsbrev og spørreskjema på e-post». Den stopper begge e-postene. Spørreskjemaer om ligaer får du alltid i Tørny.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Når en match på hull 10–18 er avgjort, viser tavla nå hullet den ble avgjort på. Før sto det hvor mange hull dere hadde spilt.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Alle på cupens deltakerliste kan nå byttes inn i en match som ikke har startet, også om de ikke er venner med arrangøren. På nettsiden gjelder det gjester også.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Bytter du inn en spiller som alt spiller i en annen gruppe, sier skjermen fra, så du kan bytte hen ut der også.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Når du lager matcher i en cup som har en runde fra før, står det nå at de nye kommer i tillegg.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Tavla til en cupmatch på nettet oppdaterer seg selv når noen fører et slag på cuprunden.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Runder i en ferdig cup kan ikke lenger flyttes.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Når du flytter en cuprunde, flyttes matchene i runden også. Før kunne de starte til den gamle tiden.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Når kortene til gjestene er levert, sier ikke føringslenken lenger hva som skjer hvis du leverer nå.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Føringslenken du har delt med en gruppe, virker fortsatt når du lagrer cuprunden på nytt med de samme fire spillerne. Er gruppa endret, eller bytter du en spiller, slås lenken av. Da får du beskjed om å dele en ny.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Føringslenken sier fra når et slag ikke ble lagret, eller når noen har endret et tall du førte. Er runden ferdig, ser du hvilke slag som ikke ble sendt.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Rundeoppsettet i en cup beholder nå gruppene fra scorekortene når du har byttet spillere.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Deler laget ball og har ført slag, kan arrangøren ikke lenger flytte spilleren som slagene står på. Før kunne slagene havne hos feil lag.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Når laget deler én ball og en av dere har levert, kan ingen endre lagets slag før kortet åpnes igjen. Slag dere fører etterpå, kommer ikke med. Nettsiden sier at laget har levert, og det gjør også neste versjon av appen.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Mens en cuprunde spilles, avsluttes matchene som bruker slagene fra den, sammen med runden. Det gjelder på nettet og i appen.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — En match som hører til en cuprunde, kan ikke lenger flyttes eller slettes alene. Den starter sammen med runden. Ble den hengende igjen da runden startet, kan du starte den selv.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Navnet på en gjest kan ha høyst 60 tegn. Er navnet for langt, eller har det et ord som ikke er lov i Tørny, sier Tørny nå hva som er galt.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — En cuprunde som flere matcher bruker slagene fra, står ikke lenger som åpen runde i klubben. Har noen alt meldt seg på uten å være med i en match, kan arrangøren fjerne spilleren igjen.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — «Prøv igjen» på siden «Du er uten nett» åpner nå føringslenken igjen. Før kunne du få beskjed om at lenken ikke virker.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Når arrangøren avslutter én enkelt singelmatch i cupen, står det nå i e-posten hvem som vant.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Oppsettet av en cuprunde endrer du nå bare fra cupen. Før kunne en lagring i spillskjemaet fjerne lagene fra scorekortet.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — I en cup kan du ikke lenger legge til eller fjerne en spiller på bare én av matchene som bruker slagene fra samme runde. En som står på runden uten å være med i noen av matchene, kan du fjerne på nettsiden.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Har gruppa spilt foursomes eller greensome på noen av hullene, og du sletter cupen, blir ikke scorekortet lenger vist som en tavle med en vinner.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Et planlagt spill uten starttid har fått lenken «Sett starttid». Den virker også for en runde i en cup som er i gang.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Slag du fører med føringslenken på dårlig nett, forsvinner ikke lenger når du fører neste slag før det forrige er sendt.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Slettesiden for en cuprunde sier nå hvor mange matcher som slettes sammen med runden.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — I en splittet cup-dag har matchene som bruker slagene fra samme runde, alltid samme tid og bane.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Er cupen et utkast, setter du starttiden i cupoppsettet for matchene som er laget der.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Endrer du tee for en spiller i en cuprunde i appen, gjelder den også matchene.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Mister du nettet mellom to hull, åpner runden seg selv igjen når nettet er tilbake. Da sendes slagene du har ført.
+- [#3174](https://github.com/jdlarssen/golf-app/issues/3174) — Fører du et hull på nytt og tallet blir lagret, forsvinner varselet om at det forrige tallet ikke kom med.
+- [#3198](https://github.com/jdlarssen/golf-app/issues/3198) — Går matchen over ni hull, sier billetten i appen hvilke. Det gjelder også matcher i en cup. «Dine slag» teller bare hullene i matchen.
+- [#3198](https://github.com/jdlarssen/golf-app/issues/3198) — I foursomes over siste ni spør hullsiden på hull 10 hvem som teer ut for dere. Før kom spørsmålet bare på hull 1. Den dere velger, slår ut på 10, 12, 14, 16 og 18.
+- [#3198](https://github.com/jdlarssen/golf-app/issues/3198) — Bruker du stor skrift på telefonen, står valgene i «Nytt spill» i appen under hverandre. Før ble ordene på knappene delt midt i.
+- [#3198](https://github.com/jdlarssen/golf-app/issues/3198) — I en match over ni hull leverer du kortet til gjesten og makkerne sammen med ditt eget, og spillsiden viser ikke par og lengde for 18 hull, verken før, under eller etter runden.
+- [#3198](https://github.com/jdlarssen/golf-app/issues/3198) — Når du åpner et levert kort for å godkjenne det, sier overskriften hvor mange hull kortet har. Før sto det «18-hulls-kort» også over ni hull.
+- [#3198](https://github.com/jdlarssen/golf-app/issues/3198) — Lager du en match over ni hull, teller bare lengste drive og nærmest pinnen i sideturneringen. Velger du ingen av dem, blir det ingen sideturnering.
+- [#3199](https://github.com/jdlarssen/golf-app/issues/3199) — Starter runden mens du lagrer spillerlista, mister ingen som blir stående på lista, banehandicapet sitt lenger.
+- [#3199](https://github.com/jdlarssen/golf-app/issues/3199) — Kort fra en cup viser ikke lenger «Flight 1» over scorekortet på nettsiden. Det sto der for alle gruppene.
+- [#3199](https://github.com/jdlarssen/golf-app/issues/3199) — I en cup viser rundesiden, forsiden og arrangørens side ikke lenger «Flight 1». Det sto der for alle gruppene. Laget vises som før, og appen gjør det samme.
+- [#3199](https://github.com/jdlarssen/golf-app/issues/3199) — Linja over scorekortet ditt på nettsiden viser «Flight» bare når flighten er en gruppe på banen, ikke i Wolf, Round Robin og matchplay.
+- [#3199](https://github.com/jdlarssen/golf-app/issues/3199) — Er dere for mange til formatet, får du vite det når du skal starte, i stedet for å bli bedt om å dele i flighter.
+- [#3199](https://github.com/jdlarssen/golf-app/issues/3199) — Trekker du deg for sent fra et spill der ingen kan trekke seg underveis, får du nå vite det. Før skjedde det ingenting på nettsiden, og appen ba deg prøve igjen.
+- [#3199](https://github.com/jdlarssen/golf-app/issues/3199) — Legger du til eller fjerner en spiller for sent, eller endrer tee eller kategori, sier appen hvorfor. Setningen går bort når den ikke lenger stemmer.
+- [#3199](https://github.com/jdlarssen/golf-app/issues/3199) — Når du leverer kortet på nettsiden, står det «Lag» over scorekortet bare når du spiller på lag. Par-stableford kalles ikke lenger individuell.
+- [#3199](https://github.com/jdlarssen/golf-app/issues/3199) — Fjerner du en spiller fra et par i stableford, blir plassen ledig igjen. Da kan du senke antall plasser i samme lagring.
+- [#3199](https://github.com/jdlarssen/golf-app/issues/3199) — Når du redigerer en best ball-match i en cup på nettsiden, velger du ikke flight lenger. Tee velger du som før.
+- [#3199](https://github.com/jdlarssen/golf-app/issues/3199) — Trekker du en spiller etter at runden er ferdig, får du vite hvorfor det ikke går.
+- [#3199](https://github.com/jdlarssen/golf-app/issues/3199) — Trekker du en spiller etter at runden er ferdig, svarer Sekretariatet at spillet ikke er i gang. Det samme gjelder når du godkjenner eller gjenåpner et kort.
+- [#3199](https://github.com/jdlarssen/golf-app/issues/3199) — Endrer du spillerlista i et spill som er ferdig, står det nå at spillet er ferdig. Før kunne det stå at det var i gang.
+- [#3199](https://github.com/jdlarssen/golf-app/issues/3199) — Fjerner du en spiller idet runden starter, får du vite at runden er i gang.
+- [#3199](https://github.com/jdlarssen/golf-app/issues/3199) — Fjerner du gjesten din etter at påmeldingen er stengt eller runden har startet, får du svar på siden i stedet for «ikke funnet».
+- [#3199](https://github.com/jdlarssen/golf-app/issues/3199) — Bytter du bane og lagringen av spillerlista feiler, blir ingen stående på en tee fra den gamle banen.
+- [#3199](https://github.com/jdlarssen/golf-app/issues/3199) — Feiler lagringen av spillerlista, tar den bare ut spillere den selv la til, og legger bare tilbake spillere den selv tok ut.
+- På Android ble raden til spilleren borte når slaget var ført, helt til du åpnet hullet på nytt. Nå blir navnet og scoren stående. Teksten på «Avslutt runden» og på filteret du velger i innboksen, blir heller ikke borte lenger.
+- Telefonen jobber mindre når hullsiden eller resultatet står åpent i appen og ingen fører slag.
+- Resultatsiden i appen har den samme toppen fra du åpner den. Medaljene på bildet du deler er helt runde.
+- Appen henter nye tall når du tar opp telefonen igjen, også i cupen, ligaen og vennelista. En ny venn dukker opp i spillerlista mens du lager en runde. Feiler det når du trekker noen fra en cup, står valgene dine.
+- Appen lagrer ikke lenger et gammelt tall over et nyere. Har du endret handicapet et annet sted, eller har en annen arrangør registrert et sidepoeng, henter appen det når du kommer tilbake til siden.
+- Appen sier fra når en annen har endret kortet du skal godkjenne som markør, eller økten du skal slette. Har en annen endret et sidepoeng, ser du det nye før noe lagres. Bruker du skjermleser, leses beskjeden opp.
+- Endrer du lag, kaptein eller gruppe for en spiller i en cup, lagrer appen bare det du har endret. Er en kamp ikke i gang lenger når du skal avslutte den, sier appen det.
+- Må noe rettes før «Rediger spill» kan lagre, står det du har skrevet og valgt. Før gikk skjemaet tilbake til det som var lagret, og du måtte gjøre endringene på nytt.
+- Blir ikke en bane lagret, leser skjermleseren fortsatt opp antallet hull du valgte.
+- Godkjenner eller avviser du et baneforslag i innboksen og går tilbake til banen, viser skjemaet banen slik den er nå. Det gjelder også når en annen har avgjort forslaget før deg. Før kunne den gamle stå der, og «Lagre» skrev den over forslaget.
+- Forslaget til antall kamper i cuputtaket følger lagene, også når du har flyttet spillere siden sist.
+- «Fordel & generer» på nettsiden starter på nytt når spillerne, lagene, formatet, øktene eller paringsstrategien i cupen er endret. Da lages matchene av det som gjelder nå, ikke av de gamle lagene. Legger du til eller tar ut en spiller og går tilbake, står lagene du valgte og tallene under «Matcher per økt».
+- «Spillere» i cupen viser laget og kapteinen som gjelder når du åpner siden på nytt fra menyen eller en lenke. Før kunne en rad vise det gamle laget når det var endret et annet sted, og «Lagre» skrev det tilbake.
+- Blir ikke en flytting av runden godtatt, viser «Si fra til gjengen» fortsatt det du valgte. Før kunne bryteren stå på selv om du hadde slått den av.
+- «Flytt runden» starter på tiden runden har nå, også når du nettopp har flyttet den.
+- Slagene du fører for de andre, blir nå lagret også etter at du har trukket deg fra runden.
+- Mister du nettet mens du lagrer et punkt ved greenen, kan du prøve igjen. Før sto knappen låst på «Lagrer…».
+- Kortene øverst på Hjem følger med: når du har svart på ett, kommer det neste ved neste besøk, og et kort du ikke trenger lenger, er borte.
+- Innboks viser nye varsler når du åpner den igjen fra menyen, uten at du laster siden på nytt.
+- Tørny slipper gjennom flere innloggingskoder fra samme nett. Når grensen er nådd, står det hvor lenge du må vente, ikke at koden er feil.
+- Vinduet med stegene for å installere Tørny ligger ikke lenger åpent når du kommer tilbake til Profil.
+- Sluttdatoen for en klubb blir stående når du lagrer flere ganger. Før kunne neste lagring sette klubben tilbake til «Uendelig».
+- Går du til Venner fra lagpåmeldingen, er arket «Legg til en venn» lukket når du kommer tilbake.
+- Lagvelgeren i sekretariatet viser laget spilleren står på når du åpner siden på nytt fra menyen eller en lenke. Før kunne den vise et gammelt lag, og «Flytt» sendte spilleren tilbake dit.
+- En spiller du legger til i ligaen og så fjerner, står ikke lenger krysset av i lista. Før kunne spilleren bli med igjen sammen med den neste du la til.
+- Har medspilleren du valgte, startet ligarunden med noen andre imens, kan du likevel starte din. Før stoppet startknappen hver gang.
+- Er live-lenken slått av et annet sted, viser rundens side det, og deler ikke en lenke som ikke virker.
+- «Logg ut» gjelder bare enheten du trykker på. Logger du ut på PC-en i klubbhuset, er du fortsatt logget inn på telefonen. Har du mistet telefonen, velger du «Logg ut på alle enheter» på profilsiden på nettet.
+- «Logg ut» på nettsiden sier fra hvis det ligger slag som ikke er sendt. Da velger du selv om du vil logge ut eller vente.
+- Bryteren «Månedsbrev og spørreskjema på e-post» på Profil viser valget du sist gjorde når du åpner siden igjen, også når du har meldt deg av fra lenka i e-posten.
+- Ventetiden på «Send ny kode» starter ikke på nytt når du går innom en annen side.
+- «Sett opp en runde for klubben» åpner alltid med klubben valgt, også når du nettopp har vært inne på «Nytt spill».
+- Profil viser det nye handicapet ditt når du åpner siden igjen. Før kunne det gamle stå der og bli lagret på nytt.
+- «Rediger spill» viser spillerne som er med når du åpner siden på nytt fra menyen eller en lenke, også når noen har meldt seg på etter at du åpnet den sist. Du kan også fjerne en spiller du nettopp la til. Har du begynt å endre noe når noen melder seg på, står det du har skrevet og valgt.
+- Når du retter på en bane, et cupoppsett eller oppsettet av en runde, starter skjemaet på det som er lagret nå. Før kunne skjemaet vise gamle verdier, og «Lagre» kunne skrive dem over de nye.
+- «Sender…» blir ikke stående på et hull du går videre fra med en gang, og «Kopiert» blir ikke stående i oppgjøret.
+- Kommer scoren til en medspiller inn akkurat idet du trykker, havner ikke trykket ditt lenger på nestemann. To raske trykk på «+» gir to slag. Får ikke nettleseren lagret scoren, sier hullsiden fra.
+- «Slett konto» i appen spør på nytt når du kommer tilbake fra nettsiden. Har du ordnet det som sto i veien, kan du slette kontoen med en gang.
+- Sletter du kontoen, prøver Tørny å sende slagene dine først. Blir noen igjen, får du vite hvor mange før du bestemmer deg. Det gjelder både i appen og på nettsiden.
+- Et utkast du sletter, er borte. Før kunne spillet stå ferdig utfylt når du trykket «Nytt spill», og kortet kom tilbake på Hjem.
+- Må noe rettes før endringene på en spiller kan lagres i administrasjonen, står det du har skrevet og valgt. Før gikk skjemaet tilbake til det som var lagret.
+- Siden for en spiller i sekretariatet viser det som er lagret, når du åpner den igjen. Før kunne et gammelt handicap stå der og bli lagret over det nye.
+- En runde med mange spillere starter raskere, og appen gir ikke lenger opp før alle er med.
+- Går du tilbake til resultattavla eller venterommet på nettsiden, ser du nå slagene, reaksjonene og starten du gikk glipp av. Når slagene kommer tett, samler tavla dem og henter nye tall hvert 15. sekund.
+- Trykker du tilbake etter at du har logget ut på nettsiden, kommer du til innloggingen.
+- Lagrer du et utkast og åpner det igjen med en gang, kommer du til «Klar?». Før kunne du havne på det første steget.
+- Et påbegynt spill blir ikke lenger slettet når du åpner «Nytt spill» fra klubben eller trykker «Ny cup» bare for å se. Det ligger der til du begynner på et nytt.
+- Blir ikke et valg på et hull lagret, får du nå beskjed også når du har gått videre: «Hull 7: Bingo til Nina ble ikke lagret», med en knapp til hullet. Er du ulv, kan du endre valget så lenge runden pågår. I Bingo Bango Bongo velger et trykk på et navn alltid navnet, og «Ingen» fjerner det.
+- Flytter arrangøren deg til en annen flight, står «Din» på riktig flight i venterommet.
+</details>
+
 ### 1.250.0 · mandag 21. desember 2026
 
 <details>
