@@ -48,6 +48,8 @@ export type KnockoutBallView = {
   gameId: string;
   status: GameStatus;
   teeOffAt: string | null;
+  /** When it went out. `null` before that. */
+  startedAt: string | null;
   /** The zone the tee-off is shown in. `null` for a round without one. */
   timeZone: string | null;
   players: { userId: string; seat: number; rank: BallRank | null }[];
@@ -99,6 +101,7 @@ export type BallInput = {
   gameId: string;
   status: GameStatus;
   teeOffAt: string | null;
+  startedAt: string | null;
   timeZone: string | null;
   lockedOrder: BallSeats | null;
   result: MiniCupResult | null;

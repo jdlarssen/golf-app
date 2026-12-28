@@ -71,6 +71,13 @@ describe('the list for eight', () => {
     expect(list.canSetUpRound2).toBe(false);
   });
 
+  it('a ball that went out shows when it did, as the round page does, and not the plan', async () => {
+    const startedAt = '2099-04-30T17:52:00+00:00';
+    const list = await listOf(round1(8, [{ status: 'active', startedAt }, { status: 'scheduled' }]));
+    expect(list.top?.sub).toBe('Dag 30 · ball A · kl. 17:52');
+    expect(list.rounds.find((r) => r.round === 1)!.balls.map((b) => b.time)).toEqual(['kl. 17:52', 'kl. 08:20']);
+  });
+
   it('round 1 before the start: nothing is folded, and round 2 says which place each comes from', async () => {
     const list = await listOf(round1(8, [{ status: 'scheduled' }, { status: 'scheduled' }]));
     expect(list.top).toEqual({ title: 'Du møter Dina i kvartfinalen', sub: 'Dag 01 · ball A · kl. 08:10' });
