@@ -17,7 +17,7 @@ import {
 import { submitLeagueSurveyAction } from './actions';
 import { SurveyDone } from './SurveyDone';
 import { SurveyTiles } from './SurveyTiles';
-import { useSurveyDraft } from './useSurveyDraft';
+import { QUESTION_PARAM, useSurveyDraft } from './useSurveyDraft';
 
 const { questions } = LEAGUE_SURVEY;
 
@@ -72,6 +72,7 @@ export function SurveyForm({
   // every question, also when the player has swiped back while it was sending.
   const error = failure && (failure.kind !== 'required' || failure.index === index) ? failure.kind : null;
   const isLast = index === questions.length - 1;
+  const afterSignIn = `/liga/${leagueId}/sporreskjema?${selfOpened ? 'apnet=1&' : ''}${QUESTION_PARAM}=${index + 1}`;
   const headingId = `survey-question-${question.key}`;
 
   // A new question replaces the old one in place: start at its top, and let a
@@ -86,6 +87,10 @@ export function SurveyForm({
     window.scrollTo({ top: 0 });
     headingRef.current?.focus({ preventScroll: true });
   }, [index]);
+
+  // Next hides a page one leaves and shows it again as it was. «Du er logget ut»
+  // is not true for a player who comes back from the sign-in; the others still are.
+  useEffect(() => () => setFailure((now) => (now?.kind === 'signed_out' ? null : now)), []);
 
   function setAnswer(value: number | string | undefined) {
     draft.save({ ...answers, [question.key]: value });
@@ -226,7 +231,7 @@ export function SurveyForm({
             {t(`errors.${error}`)}
           </Banner>
           {error === 'signed_out' && (
-            <LinkButton href={`/login?next=/liga/${leagueId}/sporreskjema${selfOpened ? '%3Fapnet%3D1' : ''}`} variant="secondary" className="mt-3 w-full">
+            <LinkButton href={`/login?${new URLSearchParams({ next: afterSignIn })}`} variant="secondary" className="mt-3 w-full">
               {t('signIn')}
             </LinkButton>
           )}

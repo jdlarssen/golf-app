@@ -13,7 +13,7 @@ import { LEAGUE_SURVEY, type SurveyAnswers } from '@/lib/league/survey';
  * The key holds the player, so nobody else on the device meets them.
  */
 
-const PARAM = 'sporsmal';
+export const QUESTION_PARAM = 'sporsmal';
 const { questions } = LEAGUE_SURVEY;
 
 const listeners = new Set<() => void>();
@@ -82,7 +82,7 @@ const stepsBehind = (): number => {
 
 function urlOf(number: number): URL {
   const url = new URL(window.location.href);
-  url.searchParams.set(PARAM, String(number));
+  url.searchParams.set(QUESTION_PARAM, String(number));
   return url;
 }
 
@@ -94,7 +94,7 @@ export function useSurveyDraft(leagueId: string, playerId: string) {
   const [sent, setSent] = useState<{ index: number; answers: SurveyAnswers } | null>(null);
 
   const answers = useMemo(() => parseDraft(raw), [raw]);
-  const asked = Number(new URLSearchParams(search).get(PARAM) ?? 1) - 1;
+  const asked = Number(new URLSearchParams(search).get(QUESTION_PARAM) ?? 1) - 1;
   // A link into the middle, without the answers before it, starts at the top.
   const firstMissing = questions.findIndex((q) => q.required && answers[q.key] === undefined);
   const reachable = Number.isInteger(asked) && asked > 0 && asked < questions.length;
