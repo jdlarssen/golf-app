@@ -9420,6 +9420,15 @@
       "stopped": "En ball er slettet. Sluttspillet kan ikke fortsette.",
       "organiserGone": "Arrangøren er ikke med lenger."
     },
+    "tree": {
+      "column": "{match, select, round_of_16 {Åttedelsfinaler} quarter_final {Kvartfinaler} semifinal {Semifinaler} other {Finale}}",
+      "either": "{a} eller {b}",
+      "winnerOfEither": "vinneren av ball {a} eller {b}",
+      "openSeat": "ledig plass",
+      "places": "Matchene om plass",
+      "placings": "Plasskampene i runde 1",
+      "semifinalLosers": "taperne i semifinalene"
+    },
     "sheet": {
       "noBoth": "Ingen hull har slag fra begge ennå",
       "lacks": "Hull {holes} mangler slag.",

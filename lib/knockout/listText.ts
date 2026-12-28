@@ -38,6 +38,7 @@ export type MatchAt = { gameId: string; matchId: MiniCupMatchId };
 
 export type KnockoutListRow = {
   key: string;
+  matchId: MiniCupMatchId;
   /** «Finale:» */
   name: string;
   sides: [KnockoutListSide, KnockoutListSide] | null;
@@ -293,6 +294,7 @@ function row(
   const winner = rest.sides?.find((side) => side.won);
   return {
     ...rest,
+    matchId,
     name,
     unknown,
     label: [`${name} ${who}`, winner && t('aWon', { name: winner.name }), rest.result, rest.why.replaceAll(' · ', ', ')]
