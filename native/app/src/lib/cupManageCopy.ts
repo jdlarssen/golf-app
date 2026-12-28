@@ -198,7 +198,7 @@ export const UNDECIDED_TEXT: Record<UndecidedText, string> = {
   more: 'og {count} til',
   finish: 'Ikke avgjort: {match}. Avslutter du nå, gir matchen ingen poeng.',
   finishMany: 'Ikke avgjort:\n{matches}\nAvslutter du nå, gir matchene ingen poeng.',
-  fix: 'Skal {count, plural, one {den} other {de}} telle, må hullene føres først. Er kortet levert, må du åpne det igjen.',
+  fix: 'Skal {count, plural, one {den} other {de}} telle, må {holes, plural, one {hullet} other {hullene}} føres først. Er kortet levert, må du åpne det igjen.',
   fixFinished: 'Er runden avsluttet, må en administrator åpne den først.',
 };
 

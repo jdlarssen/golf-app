@@ -41,7 +41,7 @@ it('only the planned match is said to lose its points', async () => {
 
 /** #3174: one still being played is named only when the finish would end it as it stands. */
 it.each([
-  [undefined, 'Ikke avgjort: Selma mot Nina/Ola · Levert (hull 18 mangler slag). Avslutter du nå, gir matchen ingen poeng. Skal den telle, må hullene føres først. Er kortet levert, må du åpne det igjen.'],
+  [undefined, 'Ikke avgjort: Selma mot Nina/Ola · Levert (hull 18 mangler slag). Avslutter du nå, gir matchen ingen poeng. Skal den telle, må hullet føres først. Er kortet levert, må du åpne det igjen.'],
   ['matches_not_submitted', 'Ikke avgjort:\n• I gang (4 hull mangler slag)\n• Selma mot Nina/Ola · Levert (hull 18 mangler slag)\nAvslutter du nå, gir matchene ingen poeng. Skal de telle, må hullene føres først. Er kortet levert, må du åpne det igjen.'],
 ])('the matches without a result, error %s', async (errorCode, text) => {
   const page = elements(await CupManagement({ tournamentId: 'cup', variant: 'admin', errorCode }));
