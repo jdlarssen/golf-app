@@ -6692,6 +6692,7 @@
       "brassRibbonAdmin": "Cup · {name}",
       "brassRibbonClub": "Klubb-cup · {name}",
       "subtitle": "Meld på spillerne i {team1} mot {team2}. Lagfordelingen tar du når du genererer matcher.",
+      "subtitleRoundMade": "Meld på spillerne i {team1} mot {team2}.",
       "enrolledHeading": "Påmeldte",
       "count": "{count, plural, =0 {Ingen påmeldte} one {# påmeldt} other {# påmeldte}}",
       "countCapped": "{count} av {cap} påmeldte",

@@ -23,5 +23,8 @@ describe('CupParticipants (#3174)', () => {
     });
     render(await CupParticipants({ tournamentId: 'c1', variant: 'admin' }));
     expect(screen.queryByTestId('cup-round-made') !== null).toBe(shown);
+    // The teams are set in the setup by then.
+    expect(screen.getByText(/Meld på spillerne i Furu mot Gran\./)).toBeInTheDocument();
+    expect(screen.queryByText(/når du genererer matcher/) !== null).toBe(!shown);
   });
 });

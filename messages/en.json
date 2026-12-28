@@ -6692,6 +6692,7 @@
       "brassRibbonAdmin": "Cup · {name}",
       "brassRibbonClub": "Club cup · {name}",
       "subtitle": "Enroll the players in {team1} vs {team2}. You'll split them into teams when you generate matches.",
+      "subtitleRoundMade": "Enroll the players in {team1} vs {team2}.",
       "enrolledHeading": "Enrolled",
       "count": "{count, plural, =0 {No players enrolled} one {# player} other {# players}}",
       "countCapped": "{count} of {cap} players",
