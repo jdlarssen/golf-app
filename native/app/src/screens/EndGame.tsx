@@ -56,6 +56,7 @@ import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { anyHolesLeft, type HoleCounts } from '../../../../lib/games/finishGaps';
 import { losesItsPointsAtFinish } from '../../../../lib/cup/cupWithdrawalOutcome';
+import { knockoutBallOf } from '../../../../lib/games/miniCup';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 import { WinnerSheet } from '../components/endGame/WinnerSheet';
 import { FinishDoorView } from '../components/FinishDoorView';
@@ -67,6 +68,7 @@ import { TeeShotOrganizerNoticeLive } from '../components/TeeShotOrganizerNotice
 import { teamNameOf } from '../lib/teamDisplay';
 import { fetchSideClaimsForFinish, finishCupRound, finishRound, type FinishClaim } from '../data/endGame';
 import type { BundlePlayer, GameBundle } from '../data/gameBundle';
+import { fetchKnockoutIdOf } from '../data/knockout';
 import { approveScorecard } from '../data/playerActions';
 import {
   fetchReminderPreview,
@@ -310,11 +312,14 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
                 ),
               });
         if (result.ok) {
+          // `null` when it cannot be read: then the board opens, and shows the way.
+          const knockoutId = bundle && endsInKnockout(bundle, userId) ? await fetchKnockoutIdOf(gameId) : null;
           // A screen opened on top (a push notification) stays in front; the
           // board opens when this screen is in front again.
           leaveWhenFocused(() => {
             leavingRef.current = true;
-            navigation.replace('Leaderboard', { gameId });
+            if (knockoutId) backTo(navigation, 'Knockout', { knockoutId });
+            else navigation.replace('Leaderboard', { gameId });
           });
           return;
         }
@@ -488,6 +493,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
         inCup={game.tournamentId !== null}
         groupCard={isGroupCard(game)}
         matchLines={roundMatchLines(bundle.roundMatches)}
+        inKnockout={endsInKnockout(bundle, userId)}
         resultText={resultLine(summary.resultCount, summary.deliveredCount)}
         rows={[
           ...summary.winners.map((row) => ({
@@ -1159,6 +1165,10 @@ function roundMatchLines(round: GameBundle['roundMatches']): string[] {
   });
 }
 
+/** #3199: arrangøren avslutter en ball hen ikke spiller i. Da er sluttspillet siden som viser matchene. */
+const endsInKnockout = ({ game, players }: GameBundle, userId: string | null) =>
+  knockoutBallOf(game.modeConfig) !== null && !players.some((player) => player.userId === userId);
+
 /**
  * Bekreft-steget (#2578): det som lagres, det som skjer etterpå, og hvem som
  * kan åpne runden igjen. Ingenting skrives før «Ja, avslutt runden».
@@ -1167,6 +1177,7 @@ function ConfirmStep({
   inCup,
   groupCard,
   matchLines,
+  inKnockout,
   resultText,
   rows,
   isAdmin,
@@ -1182,6 +1193,7 @@ function ConfirmStep({
   groupCard: boolean;
   /** #3174: hva som skjer med matchene på rundekortet. */
   matchLines: string[];
+  inKnockout: boolean;
   resultText: string;
   rows: { key: string; label: string; value: string }[];
   isAdmin: boolean;
@@ -1202,7 +1214,8 @@ function ConfirmStep({
   const next = [
     END_GAME_TEXT.nextLocked,
     ...matchLines,
-    ...(groupCard ? [] : [END_GAME_TEXT.nextBoard]),
+    // En ball i et sluttspill er aldri et rundekort.
+    ...(groupCard ? [] : [inKnockout ? END_GAME_TEXT.nextKnockout : END_GAME_TEXT.nextBoard]),
     ...(groupCard && inCup ? [END_GAME_TEXT.nextCup] : []),
     // Uten cup har rundekortet verken tavle eller resultatvarsel.
     ...(inCup ? [END_GAME_TEXT.nextNotifiedCup] : groupCard ? [] : [END_GAME_TEXT.nextNotified]),

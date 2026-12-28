@@ -19,6 +19,8 @@ export const KNOCKOUT_TEXT = {
   retry: 'Prøv igjen',
   loadingList: 'Henter lista …',
   seeAll: 'Se hele sluttspillet',
+  /** Tavla til en ball du ikke spiller i. */
+  notInBall: 'Du spiller ikke i denne ballen. Alle matchene står på siden for sluttspillet.',
   setUpRound2: 'Sett opp runde 2',
   decide: 'Avgjør matchen',
   deciding: 'Lagrer …',
