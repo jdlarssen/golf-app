@@ -34,7 +34,7 @@ describe('the name of mini_cup (#3199)', () => {
       // The keys of a ball in a knockout are the format's own texts.
       (line) =>
         /: [\s\S]*\b(sluttspill|knockout)/i.test(line) &&
-        !/^\S*(mini_?cup|\.knockoutBall:|\.knockout_setup_locked:)/i.test(line),
+        !/^\S*(mini_?cup|\.knockoutBall:|\.knockout_setup_locked:|\.knockout_player_twice:)/i.test(line),
     );
     expect(elsewhere).toEqual([]);
   });
