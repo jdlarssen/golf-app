@@ -49,11 +49,14 @@ let db: {
   /** Radene som faktisk ble skrevet. */
   inserted: Record<string, unknown>[];
   /** Settes for å bevise at et kast blir 500, ikke en halv 200. */
+  /** Spilleren står i en annen ball i det samme sluttspillet. */
+  isInOtherBall: boolean;
   coreThrows: boolean;
 };
 
 /** Postgres' svar på en andre rad for (game_id, user_id). */
 const UNIQUE_VIOLATION = { message: 'duplicate key value', code: '23505' };
+const IN_OTHER_BALL = { message: 'knockout_player_twice', code: 'P0001' };
 
 function respond(op: QueryOp): QueryResponse {
   const value = (column: string) =>
@@ -89,6 +92,7 @@ function respond(op: QueryOp): QueryResponse {
 
   if (op.table === 'game_players') {
     if (op.kind === 'insert') {
+      if (db.isInOtherBall) return { data: null, error: IN_OTHER_BALL };
       const userId = String(op.payload?.user_id);
       if (db.roster.has(userId)) {
         return { data: null, error: UNIQUE_VIOLATION };
@@ -180,6 +184,7 @@ beforeEach(() => {
     admins: { [CLUB_ADMIN]: true },
     roster: new Set([ORGANISER]),
     inserted: [],
+    isInOtherBall: false,
     coreThrows: false,
   };
 });
@@ -325,6 +330,18 @@ describe('POST — legg til', () => {
 
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual({ alreadyOnRoster: true });
+    expect(notifyMock).not.toHaveBeenCalled();
+  });
+
+  it('en som står i en annen ball i sluttspillet: 409 med egen kode, ingen rad og ikke noe varsel (#3199)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    db.isInOtherBall = true;
+
+    const res = await POST(request({ token: `Bearer ${ORGANISER_TOKEN}` }), ctx());
+
+    expect(res.status).toBe(409);
+    await expect(res.json()).resolves.toEqual({ error: 'knockout_player_twice' });
+    expect(db.inserted).toEqual([]);
     expect(notifyMock).not.toHaveBeenCalled();
   });
 

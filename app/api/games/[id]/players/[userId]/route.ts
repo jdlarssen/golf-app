@@ -32,7 +32,7 @@ import {
 //     200 { alreadyOnRoster: boolean }
 //     401 { error: 'unauthorized' }   403 { error: 'forbidden' }
 //     404 { error: 'not_found' }
-//     409 { error: 'game_locked' | 'cup_roster_locked' | 'game_full' | 'invite_not_allowed' }
+//     409 { error: 'game_locked' | 'cup_roster_locked' | 'game_full' | 'invite_not_allowed' | 'knockout_player_twice' }
 //     500 { error: 'add_failed' }
 //
 // 409 bærer flere koder, så appen leser `error` fra kroppen. 404 for et ukjent
@@ -57,6 +57,7 @@ const REFUSAL: Record<AddExistingPlayerRefusal, { status: number; error: string 
   cup_roster_locked: { status: 409, error: 'cup_roster_locked' },
   game_full: { status: 409, error: 'game_full' },
   invite_not_allowed: { status: 409, error: 'invite_not_allowed' },
+  knockout_player_twice: { status: 409, error: 'knockout_player_twice' },
   db_players: { status: 500, error: 'add_failed' },
 };
 

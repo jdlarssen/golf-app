@@ -6,6 +6,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { gameInviteExpiresAtFromNow } from '@/lib/auth/inviteExpiry';
 import { isDisposableEmailDomain } from '@/lib/auth/disposableEmail';
 import { isMiniCupRosterLocked } from '@/lib/games/miniCupGuard';
+import { isKnockoutPlayerTwice, KNOCKOUT_PLAYER_TWICE } from '@/lib/knockout/ballGuard';
 import { getInviteEligibleIds } from '@/lib/games/inviteEligibility';
 import { findForeignGuestIds } from '@/lib/games/guestOwnership';
 import { joinTeeGenders } from '@/lib/games/joinTeeGenders';
@@ -101,14 +102,15 @@ export type InviteOutcome =
   | { ok: false; reason: InviteRefusal };
 
 /**
- * Hvorfor «legg til en eksisterende spiller» ble avvist. Et delsett av
- * `InviteRefusal`, så webbens query-kart og rutas statuskart dekker begge
- * dørene uten et andre vokabular.
+ * Hvorfor «legg til en eksisterende spiller» ble avvist. Grunnene fra
+ * `InviteRefusal`, og én egen: spilleren står i en annen ball i sluttspillet.
  */
-export type AddExistingPlayerRefusal = Extract<
-  InviteRefusal,
-  'not_found' | 'game_locked' | 'cup_roster_locked' | 'invite_not_allowed' | 'game_full' | 'db_players'
->;
+export type AddExistingPlayerRefusal =
+  | Extract<
+      InviteRefusal,
+      'not_found' | 'game_locked' | 'cup_roster_locked' | 'invite_not_allowed' | 'game_full' | 'db_players'
+    >
+  | typeof KNOCKOUT_PLAYER_TWICE;
 
 /** `alreadyOnRoster` = raden fantes fra før (23505), og ingen ny notify gikk ut. */
 export type AddExistingPlayerOutcome =
@@ -374,7 +376,8 @@ async function addExistingUser(args: {
     inviterUserId,
     recipientUserId,
   });
-  if (!written.ok) return written;
+  // The e-mail door has no words of its own for a player in another ball.
+  if (!written.ok) return { ok: false, reason: written.reason === KNOCKOUT_PLAYER_TWICE ? 'db_players' : written.reason };
   return { ok: true, kind: 'added', email };
 }
 
@@ -418,7 +421,8 @@ async function writeExistingUser(args: {
   inviterUserId: string;
   recipientUserId: string;
 }): Promise<
-  { ok: true; duplicate: boolean } | { ok: false; reason: 'game_locked' | 'db_players' }
+  | { ok: true; duplicate: boolean }
+  | { ok: false; reason: 'game_locked' | 'db_players' | typeof KNOCKOUT_PLAYER_TWICE }
 > {
   const { client, gameId, inviterUserId, recipientUserId } = args;
 
@@ -445,6 +449,7 @@ async function writeExistingUser(args: {
 
   if (insertError && !duplicate) {
     console.error('[inviteToGameCore] existing-user insert failed', insertError);
+    if (isKnockoutPlayerTwice(insertError)) return { ok: false, reason: KNOCKOUT_PLAYER_TWICE };
     // #3199: the minicup started after the caller read the status.
     return { ok: false, reason: isMiniCupRosterLocked(insertError) ? 'game_locked' : 'db_players' };
   }
