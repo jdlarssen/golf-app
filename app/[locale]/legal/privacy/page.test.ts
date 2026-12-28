@@ -26,6 +26,26 @@ describe.each([
   });
 });
 
+describe('legal.privacy legal basis', () => {
+  // The intro promises a basis «for hvert formål».
+  it('shows every line in both languages', () => {
+    const prefix = /^legalBasis/;
+    expect(keysOf(en as typeof no, prefix)).toEqual(keysOf(no, prefix));
+    for (const key of keysOf(no, prefix)) expect(source, key).toMatch(new RegExp(`t(\\.rich)?\\('${key}'`));
+  });
+
+  it('covers reports, blocks, accepted terms and IP addresses', () => {
+    expect(no.legal.privacy).toHaveProperty('legalBasisSafety', expect.stringMatching(/Rapporter, blokkeringer, godtatte vilkår og IP-adresser.*bokstav f/));
+    expect(en.legal.privacy).toHaveProperty('legalBasisSafety', expect.stringMatching(/Reports, blocks, accepted terms and IP addresses.*6\(1\)\(f\)/));
+  });
+});
+
+describe('legal.deleteAccount blocked deletion', () => {
+  it('names the button a scheduled game has', () => {
+    for (const m of [no, en]) expect(m.legal.deleteAccount.blockedItem1).toContain(m.game.home.cancelRoundLink);
+  });
+});
+
 describe('legal.privacy who-sees-it paragraphs', () => {
   it('name the audiences the code lets in', () => {
     const text = Object.entries(no.legal.privacy)
