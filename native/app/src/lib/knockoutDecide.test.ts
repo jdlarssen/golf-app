@@ -12,7 +12,7 @@ describe('matchToDecide', () => {
     const page = decide([ROUND_1[0], { ...ROUND_1[1], status: 'active' }], 'r1-2', 'sf2');
     expect(page).toMatchObject({
       about: 'Kvartfinale · runde 1, ball B',
-      standing: 'Ingen hull er ført.',
+      standing: 'Ingen hull har slag fra begge ennå.',
       question: 'Hvem går videre?',
       winnerUserId: null,
       note: 'Matchen får merket «Avgjort av arrangøren». Du kan endre valget til runde 2 er satt opp.',
@@ -22,6 +22,11 @@ describe('matchToDecide', () => {
       'Finn spiller semifinalen på hull 10–18. Geir spiller plasskampen.',
       'Geir spiller semifinalen på hull 10–18. Finn spiller plasskampen.',
     ]);
+  });
+
+  it('har bare den ene ført, står det ikke at ingen har ført', () => {
+    const page = decide([ROUND_1[0], { ...ROUND_1[1], status: 'active', holes: { finn: 9 } }], 'r1-2', 'sf2');
+    expect(page!.standing).toBe('Ingen hull har slag fra begge ennå.');
   });
 
   it('en semifinale og en plasskamp i runde 1 for åtte', () => {
