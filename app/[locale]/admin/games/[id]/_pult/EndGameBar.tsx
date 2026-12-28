@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { MissingChoicesNote } from '@/components/games/MissingChoicesNote';
+import { OpenMatchesNote } from '@/components/games/OpenMatchesNote';
 import { SmartLink } from '@/components/ui/SmartLink';
 import type { resultPlace } from '@/lib/games/groupScorecard';
 import type { EndGameReadiness } from '@/lib/games/organizerDesk';
@@ -70,6 +71,7 @@ export async function EndGameBar({
         <>
           {readyNote}
           <MissingChoicesNote gameId={gameId} gameMode={gameMode} className="" />
+          <OpenMatchesNote gameId={gameId} gameMode={gameMode} className="" />
           <p className="whitespace-pre-line text-[12px] text-muted">
             {tCta('allReadyBody', {
               result,

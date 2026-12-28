@@ -9336,6 +9336,8 @@
     "ownMatchLacks": "{match, select, round_of_16 {Åttedelsfinalen} quarter_final {Kvartfinalen} placing {Plasskampen} other {Semifinalen}} din mangler slag på hull {hole}.",
     "matchLacks": "{match, select, round_of_16 {Åttedelsfinalen} quarter_final {Kvartfinalen} placing {Plasskampen} other {Semifinalen}} mellom {a} og {b} mangler slag på hull {hole}.",
     "notDecided": "Ikke avgjort",
+    "openFinals": "{match, select, final {Finalen har ingen vinner ennå. Avslutter du nå, står den uten vinner.} bronze {Bronsefinalen har ingen vinner ennå. Avslutter du nå, står den uten vinner.} other {Finalen og bronsefinalen har ingen vinner ennå. Avslutter du nå, står de uten vinner.}}",
+    "openMatches": "{n, plural, one {{match, select, round_of_16 {Åttedelsfinalen} quarter_final {Kvartfinalen} semifinal {Semifinalen} final {Finalen} placing {Plasskampen} for_place {Kampen om {place}. plass} other {Bronsefinalen}} har ingen vinner ennå. Avslutter du nå, {later, select, yes {kan du avgjøre den etterpå} other {står den uten vinner}}.} other {{n} matcher har ingen vinner ennå. Avslutter du nå, {later, select, yes {kan du avgjøre dem etterpå} other {står de uten vinner}}.}}",
     "byOrganiser": "Avgjort av arrangøren",
     "seat": {
       "meets": "Møter {who, select, you {deg} other {{name}}}",

@@ -30,6 +30,7 @@ import { endGameMarkingWithdrawals } from './actions';
 import { remindMissingPlayers } from '../avslutt/actions';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { MissingChoicesNote } from '@/components/games/MissingChoicesNote';
+import { OpenMatchesNote } from '@/components/games/OpenMatchesNote';
 import { TeeShotOrganizerNotice } from '@/components/games/TeeShotOrganizerNotice';
 import { playerNameWithNicknameAfter } from '@/lib/names/playerName';
 
@@ -182,6 +183,7 @@ export default async function AvsluttLikevelPage({
         {/* #2580: who lacks tee shots; «Avslutt likevel» still ends the game. */}
         <TeeShotOrganizerNotice gameId={gameId} gameMode={game.game_mode} modeConfig={game.mode_config} className="" />
         <MissingChoicesNote gameId={gameId} gameMode={game.game_mode} className="" />
+        <OpenMatchesNote gameId={gameId} gameMode={game.game_mode} className="" />
         {error === 'roster_changed' && (
           <Banner tone="error" testId="roster-changed-banner">
             {t('rosterChanged')}

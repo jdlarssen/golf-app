@@ -6,6 +6,9 @@ vi.mock('../EndGameButton', () => ({ EndGameButton: ({ result }: { result: strin
 vi.mock('@/components/games/MissingChoicesNote', () => ({
   MissingChoicesNote: ({ gameMode }: { gameMode: string }) => <i data-testid="choices-note">{gameMode}</i>,
 }));
+vi.mock('@/components/games/OpenMatchesNote', () => ({
+  OpenMatchesNote: ({ gameMode }: { gameMode: string }) => <i data-testid="matches-note">{gameMode}</i>,
+}));
 
 import { EndGameBar } from './EndGameBar';
 
@@ -51,5 +54,6 @@ it.each([
   );
   expect(screen.queryByTestId('note') !== null).toBe(shown);
   expect(screen.queryByTestId('choices-note')?.textContent).toBe(shown ? 'wolf' : undefined);
+  expect(screen.queryByTestId('matches-note')?.textContent).toBe(shown ? 'wolf' : undefined);
   expect(screen.queryByTestId('finish') !== null).toBe(shown);
 });

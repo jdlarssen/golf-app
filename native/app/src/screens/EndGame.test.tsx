@@ -146,6 +146,12 @@ jest.mock('../components/MissingChoicesNotice', () => ({
     return <Text testID="missing-choices">{`${bundle.game.id} ${userId}`}</Text>;
   },
 }));
+jest.mock('../components/OpenMatchesNotice', () => ({
+  OpenMatchesNotice: ({ bundle }: { bundle: { game: { id: string } } }) => {
+    const { Text } = require('react-native');
+    return <Text testID="open-matches">{bundle.game.id}</Text>;
+  },
+}));
 jest.mock('../data/db', () => require('../test/queueGateMock').queueDbMock());
 jest.mock('../data/syncWorker', () => require('../test/queueGateMock').drainMock());
 // Den ekte avgjørelsen, pakket inn så testen kan se at arket kaller den og tegner svaret
@@ -467,6 +473,7 @@ describe('EndGame', () => {
     setMissing(1);
     await renderScreen();
     expect(screen.getByTestId('missing-choices')).toHaveTextContent(`${GAME_ID} ${mockMe}`);
+    expect(screen.getByTestId('open-matches')).toHaveTextContent(GAME_ID);
     await screen.unmount();
     setMissing(0);
     await renderScreen();
