@@ -13,6 +13,7 @@ import { knockoutList } from '../../../../lib/knockout/listText';
 import { ballTeeOffs } from '../../../../lib/knockout/roundPlan';
 import type { KnockoutView } from '../../../../lib/knockout/view';
 import { Card, OutlinedButton, PageHead, SectionLabel, text } from '../components/cup/round/parts';
+import { KEYBOARD_TAP_PROPS } from '../components/KeyboardInset';
 import { kickerHeader } from '../components/KickerHeader';
 import { ChoiceSheet } from '../components/knockout/ChoiceSheet';
 import { OtherPlayerSheet } from '../components/knockout/OtherPlayerSheet';
@@ -195,6 +196,8 @@ function Round2Form({
 
   return (
     <ScrollView
+      // Arkene under har søkefelt og gjesteskjema, og trykk i dem går gjennom dette rullefeltet også.
+      {...KEYBOARD_TAP_PROPS}
       style={{ backgroundColor: colors.bg }}
       contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]}
       testID="knockout-round2-screen"

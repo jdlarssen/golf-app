@@ -7,7 +7,7 @@ import { useReduceMotion } from '../../../lib/useReduceMotion';
 import { ROUND_TEXT } from '../../../lib/roundSetupCopy';
 import { FONTS, fraunces, interLine, sheetGrabber, sheetScrim, TAP, useTheme } from '../../../theme';
 import { ChevronIcon } from '../../icons/Icons';
-import { KEYBOARD_TAP_PROPS } from '../../KeyboardInset';
+import { KEYBOARD_TAP_PROPS, useKeyboardGuard } from '../../KeyboardInset';
 import { Tap } from '../../Tap';
 import { useWindowInsets } from '../../windowInsets';
 
@@ -381,6 +381,7 @@ export function BottomSheet({
   const { colors, scheme } = useTheme();
   const insets = useWindowInsets();
   const reduceMotion = useReduceMotion();
+  const keyboardGuard = useKeyboardGuard();
   return (
     <Modal visible transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose} testID={`${testID}-modal`}>
       {/* `padding` på begge plattformer: vinduet til en `Modal` krymper ikke for tastaturet. */}
@@ -388,7 +389,10 @@ export function BottomSheet({
         <Tap
           feedback="none"
           style={[StyleSheet.absoluteFill, { backgroundColor: sheetScrim(colors, scheme) }]}
-          onPress={onClose}
+          // Det som er skrevet i arket, skal ikke bli borte av et trykk utenfor.
+          onPress={() => {
+            if (!keyboardGuard()) onClose();
+          }}
           accessible={false}
           testID={`${testID}-scrim`}
         />
