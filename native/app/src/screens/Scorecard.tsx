@@ -350,7 +350,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
         .then(() => Promise.all([reload(), reloadTeeShots()]));
     }, [refreshQueue, reload, reloadTeeShots]),
   );
-  useScoreCatchUp(gameId, reload, {
+  const { answered: scoresAnswered } = useScoreCatchUp(gameId, reload, {
     reloadTeeShots: minTeeShots != null ? reloadTeeShots : undefined,
   });
 
@@ -709,11 +709,15 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   // også til utslagene er lest, som køen (#2219): før det vet vi ikke om noen
   // mangler.
   const queueBlocked = queued === null || queued > 0 || (minTeeShots != null && !teeShots.loaded);
+  // #3174: første gang kortet åpnes på telefonen, ligger slagene bare på
+  // serveren. Leveringen teller ikke tomme hull før hentingen har svart.
+  const fetchingScores = missing > 0 && !scoresAnswered;
+  const submitBlocked = queueBlocked || fetchingScores;
   const syncing = queued !== null && queued > 0;
   const syncingLabel = queueSyncingLabel(queueCounts);
 
   const onSubmitPress = () => {
-    if (queueBlocked || busy || submitting.current || confirming.current) return;
+    if (submitBlocked || busy || submitting.current || confirming.current) return;
     if (teeShotLock || markerBlocked) return;
     // Søket i markørvalget kan ha tastaturet oppe, og det ville dekket svaret.
     Keyboard.dismiss();
@@ -903,10 +907,10 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
               />
             ) : (
             <Tap
-              style={[ui.button, (queueBlocked || busy || markerBlocked) && styles.buttonDisabled]}
+              style={[ui.button, (submitBlocked || busy || markerBlocked) && styles.buttonDisabled]}
               onLayout={onSubmitLayout}
               onPress={onSubmitPress}
-              disabled={queueBlocked || busy || markerBlocked}
+              disabled={submitBlocked || busy || markerBlocked}
               testID={submitTestID}
             >
               <Text style={ui.buttonText}>
@@ -914,7 +918,9 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
                   ? 'Leverer …'
                   : syncing
                     ? syncingLabel
-                    : submitLabel}
+                    : fetchingScores
+                      ? 'Henter scorekortet …'
+                      : submitLabel}
               </Text>
             </Tap>
             )}
