@@ -776,6 +776,7 @@ describe('addExistingPlayerToGameCore', () => {
   it.each([
     ['en ekte insert-feil', { code: '42501', message: 'permission denied' }, 'db_players'],
     ['en minicup som startet i mellomtiden (0282)', { code: 'P0001', message: 'mini_cup_roster_locked' }, 'game_locked'],
+    ['en som står i en annen ball i sluttspillet', { code: 'P0001', message: 'knockout_player_twice' }, 'knockout_player_twice'],
   ])('%s → %o → %s, ingen notify', async (_label, error, reason) => {
     const { result } = await add([gameRow(), { data: null, error }]);
 

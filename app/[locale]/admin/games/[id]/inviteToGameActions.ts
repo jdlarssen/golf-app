@@ -52,10 +52,10 @@ export async function addExistingPlayerToGame(
   });
 
   if (!result.ok) {
-    // Samme query-kart som e-post-døra under: kjernens koder er et delsett av
-    // dens, og verdiene står tegn-for-tegn som før flyttingen.
+    // Samme query-kart som e-post-døra under. Banneret på nettet har ingen egen
+    // setning for en som står i en annen ball (#3199); den bor i appens spillerliste.
     redirect({
-      href: rosterErrorHref(detailPath, REFUSAL_ERROR[result.reason]),
+      href: rosterErrorHref(detailPath, REFUSAL_ERROR[result.reason === 'knockout_player_twice' ? 'db_players' : result.reason]),
       locale,
     });
   }
