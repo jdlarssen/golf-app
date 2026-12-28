@@ -151,6 +151,9 @@ Dette hakes **ikke** av, og her er grunnen:
 
 - **Location → Precise location.** Appen ber bare om omtrentlig posisjon (raden over),
   aldri nøyaktig og aldri i bakgrunnen. «Vis på kart» åpner kartappen med banens navn.
+- **IP-adressen.** Serveren lagrer den i inntil 3 dager som nøkkel i tellere som stopper
+  misbruk (`lib/admin/rateLimit.ts`), og Supabase lagrer den sammen med innloggingen til
+  spilleren logger ut. Den brukes ikke til sted, analyse eller til å kjenne igjen telefonen.
 - **Calendar.** «Legg til i kalender» åpner telefonens eget skjema for ny hendelse
   (`native/app/src/lib/addToCalendar.ts`), og `READ_CALENDAR` og `WRITE_CALENDAR` står i
   `blockedPermissions`. Hendelsen blir på telefonen.
@@ -233,10 +236,10 @@ er den samme som for Apple (langtrykket på tittelen), men Google har sin egen
 review-konto med egen adresse, eget passord og egne demo-runder
 (`app-store-review-konto.md`).
 
-Teksten under står i Play Console under **Appinnhold → Påloggingsinformasjon** («Google Play review account»), lest 30.10 (#2561) og endret 28.11 (#3019): vilkårene etter innlogging, og hvor revieweren rapporterer og blokkerer demo-spilleren Sam Parker. **Eieren limer den nye teksten inn i Play Console før innsending.** Feltet tar høyst 500 tegn (denne er 445). En setning om kontingent og premier, for eksempel «Entry fees and prizes are paid and handed out by organisers outside the app.» (76 tegn), gir 545 tegn og får ikke plass. Forklaringen står i stedet i linja under premiebordet i appen og i `app-store-metadata.md`. Brukernavn og passord står i feltene over, i Play Console (**se Play Console**), og skal aldri inn her.
+Teksten under står i Play Console under **Appinnhold → Påloggingsinformasjon** («Google Play review account»), lest 30.10 (#2561) og endret 28.11 (#3019): vilkårene etter innlogging, og hvor revieweren rapporterer og blokkerer demo-spilleren Sam Parker. **Eieren limer den nye teksten inn i Play Console før innsending.** Feltet tar høyst 500 tegn (denne er 490). En setning om kontingent og premier, for eksempel «Entry fees and prizes are paid and handed out by organisers outside the app.» (76 tegn), gir 567 tegn og får ikke plass. Forklaringen står i stedet i linja under premiebordet i appen og i `app-store-metadata.md`. Brukernavn og passord står i feltene over, i Play Console (**se Play Console**), og skal aldri inn her.
 
 ```text
-Sign-in normally uses an emailed one-time code. For review: press and hold the title "Tørny" for 2 seconds, then use "Logg inn med passord" with the user name and password above. Accept the terms ("Jeg godtar"). Demo rounds and a league are on home. Report or block: Profil > Venner > Sam Parker > "Rapporter eller blokker". Account deletion: Profil > Personvern og konto > Slett konto (stop before the final button). Norwegian app, Norway only.
+Sign-in normally uses an emailed one-time code. For review: press and hold the title "Tørny" for 2 seconds, then use "Logg inn med passord" with the user name and password above. Accept the terms ("Jeg godtar") and answer the AI question ("Nei takk" = No). Demo rounds and a league are on home. Report or block: Profil > Venner > Sam Parker > "Rapporter eller blokker". Account deletion: Profil > Personvern og konto > Slett konto (stop before the final button). Norwegian app, Norway only.
 ```
 
 «Til enhver tid» betyr at kontoen må virke gjennom hele det lukkede sporet, ikke bare
