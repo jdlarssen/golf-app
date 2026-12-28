@@ -2,6 +2,7 @@
 // her låses skjermen: hva som sendes, og veien når en spiller ikke kan bli med.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { fetchKnockout, setUpRound2, type SetUpRound2Answer } from '../data/knockout';
 import { backTo } from '../lib/backTo';
 import type { ScreenProps } from '../navigation';
@@ -62,6 +63,12 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 afterEach(() => jest.useRealTimers());
+
+// En rad som kan brytes, legger linja øverst når ingenting sier noe annet.
+it('teksten står midt i raden', async () => {
+  await open();
+  expect(StyleSheet.flatten(screen.getByTestId('knockout-round2-day').props.style)).toMatchObject({ flexWrap: 'wrap', alignContent: 'center' });
+});
 
 it('banen og teen er foreslått, og når dag og tid er valgt, sendes ballene fra runde 1', async () => {
   mockAnswers = [{ ok: true, guestOnlyBalls: [2] }];
