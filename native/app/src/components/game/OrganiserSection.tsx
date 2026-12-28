@@ -454,7 +454,7 @@ export function OrganiserSection({
   // Ingen seksjon der.
   // Et avslag som sier hvorfor, står likevel (#3199).
   const noticeLine = notice ? (
-    <Text style={ui.muted} testID="organiser-notice">
+    <Text style={[ui.muted, styles.below]} testID="organiser-notice">
       {notice.text}
     </Text>
   ) : null;
@@ -572,7 +572,7 @@ export function OrganiserSection({
       ) : null}
 
       {setInCup && (teamRowsApply || flightRowsApply) && (!startState || startState === 'waits_for_round') ? (
-        <Text style={ui.muted} testID="organiser-cup-roster">
+        <Text style={[ui.muted, styles.above]} testID="organiser-cup-roster">
           {describeRosterFailure('cup-roster-locked')}
         </Text>
       ) : null}
@@ -1014,7 +1014,7 @@ export function OrganiserSection({
       ) : null}
 
       {startState ? (
-        <Text style={ui.muted} testID="organiser-no-start">
+        <Text style={[ui.muted, styles.below]} testID="organiser-no-start">
           {NO_START_TEXT[startState]}
         </Text>
       ) : null}
@@ -1032,7 +1032,7 @@ export function OrganiserSection({
       ) : null}
 
       {alone?.why ? (
-        <Text style={ui.muted} testID="organiser-start-alone">
+        <Text style={[ui.muted, styles.below]} testID="organiser-start-alone">
           {START_ALONE_TEXT[alone.why]}
         </Text>
       ) : null}
@@ -1056,7 +1056,11 @@ export function OrganiserSection({
         </Tap>
       ) : null}
 
-      {active && finishDoor ? <FinishDoorView door={finishDoor} onOpen={onFinish} /> : null}
+      {active && finishDoor ? (
+        <View style={styles.below} testID="organiser-finish-door">
+          <FinishDoorView door={finishDoor} onOpen={onFinish} />
+        </View>
+      ) : null}
 
       {active && !finishDoor ? (
         <Tap
@@ -1158,6 +1162,9 @@ const styles = StyleSheet.create({
   subtitleText: { flexShrink: 1 },
   detail: { gap: 8, paddingBottom: 12 },
   heading: { marginBottom: 8 },
+  // Samme luft som `ui.button` har over seg.
+  below: { marginTop: 8 },
+  above: { marginBottom: 8 },
   // Små tekstknapper på én rad: 36 synlig, og 44 å treffe med `ROW_ACTION_SLOP`.
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginLeft: -12 },
   rowAction: { minHeight: 36, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },

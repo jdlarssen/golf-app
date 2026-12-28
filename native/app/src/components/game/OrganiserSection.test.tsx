@@ -493,6 +493,21 @@ describe('OrganiserSection — når et planlagt spill kan startes', () => {
       buttons!.find((b) => b.style === 'destructive')!.onPress!();
     });
     expect(screen.getByTestId('organiser-notice')).toHaveTextContent(`${what} er i gang.`);
+    expect(screen.getByTestId('organiser-notice')).toHaveStyle({ marginTop: 8 });
+  });
+
+  // Knappene har luften selv. Setningene må ha den samme, ellers står de inntil kortet over.
+  it.each<[string, string, Partial<GameBundle['game']>, SourceRound | null]>([
+    ['organiser-start-alone', 'scheduled', match, round('active')],
+    ['organiser-no-start', 'scheduled', match, round('scheduled')],
+    ['organiser-finish-door', 'active', match, round('active')],
+    ['organiser-cup-roster', 'scheduled', { tournamentId: 'cup-1', isRoundCard: true, gameMode: 'texas_scramble' }, null],
+  ])('%s har luft mot spillerkortet', async (testID, status, game, sourceRound) => {
+    await render(
+      <OrganiserSection bundle={{ ...bundle(status, game), sourceRound }} userId={ME} onChanged={jest.fn()} onFinish={jest.fn()} onOpenPayments={jest.fn()} />,
+    );
+    // Setningen om spillerne står over kortet, de andre under.
+    expect(screen.getByTestId(testID)).toHaveStyle(testID === 'organiser-cup-roster' ? { marginBottom: 8 } : { marginTop: 8 });
   });
 
   // Nina har trukket seg fra en fourball. Om Jon spiller alene, velges i cupen.
