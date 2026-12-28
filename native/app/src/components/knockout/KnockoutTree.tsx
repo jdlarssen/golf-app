@@ -6,10 +6,21 @@
 // Alt mellom to stopp er en rett linje. Derfor flytter den native tråden kortene
 // selv, og ingenting tegnes på nytt mens fingeren drar. Bare bredden på de to siste
 // kortene før finalen kan ikke flyttes slik, så den følger med fra JavaScript.
-import { useMemo, useState } from 'react';
-import { Animated, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  type GestureResponderEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import type { KnockoutListSide, MatchAt } from '../../../../../lib/knockout/listText';
-import { TREE_CARD_WIDTH, TREE_LINE_GAP, treeLayout, type TreeLayout } from '../../../../../lib/knockout/treeLayout';
+import { stopAfter, TREE_CARD_WIDTH, TREE_LINE_GAP, treeLayout, type TreeLayout } from '../../../../../lib/knockout/treeLayout';
 import type { KnockoutTreeColumn, KnockoutTreeMatch } from '../../../../../lib/knockout/treeText';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
 import { EDGE_FADE_WIDTH, EdgeFadeScrollView } from '../EdgeFadeScrollView';
@@ -21,13 +32,17 @@ const HEADS = 22;
 const STROKE = 2;
 /** Kortet er 218 bredt. Med større skrift enn dette er det bare noen få bokstaver igjen av navnet. */
 const TEXT_CAP = 2;
-/** «Anna eller vinneren av ball B» får plass på 14. Under 13 kortes den i stedet. */
-const SMALLEST = 13 / 15;
+/** «Semifinaler» står over et smalt kort ved siden av «Finale», og skal ikke nå bort til den. */
+const HEAD_CAP = 1.6;
+/** «vinneren av ball C eller D» får plass på 15. «Anna eller vinneren av ball B» er lengre og står på 13. */
+const LONG_NAME = 26;
+/** Flytter fingeren seg lenger enn dette, er det et sveip og ikke et trykk. */
+const SWIPE = 10;
 /** Pila og luften foran den. De smale kortene ved siden av finalen har ikke plass til den. */
 const ARROW = 26;
 
 /** Kolonnenavnene over treet, i den skriften telefonen har. */
-export const treeHeadsHeight = (fontScale: number) => HEADS + 16 * (Math.min(fontScale, TEXT_CAP) - 1);
+export const treeHeadsHeight = (fontScale: number) => HEADS + 16 * (Math.min(fontScale, HEAD_CAP) - 1);
 
 /** Skissen: 24 til høyre, som forsvinner mot enden, og 12 til venstre. */
 const fadeWidth = (offset: number, remaining: number) => ({
@@ -68,11 +83,58 @@ export function KnockoutTree({
   const follow = along(scrollX);
   const followWidth = along(scrollXForWidth);
   const headsHeight = treeHeadsHeight(fontScale);
+  const scroll = useRef<ScrollView>(null);
+  const at = useRef(0);
+  const onScroll = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      at.current = e.nativeEvent.contentOffset.x;
+      scrollXForWidth.setValue(at.current);
+    },
+    [scrollXForWidth],
+  );
+  // Et sveip skal bare nå til neste kolonne, som i skissen. På Android gjør
+  // `disableIntervalMomentum` det. iPhone leser den ikke sammen med `snapToOffsets`, og
+  // regner fra der sveipet ville ha endt. Da sendes treet til det neste stoppet i stedet.
+  const onLetGo = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, targetContentOffset, velocity } = nativeEvent;
+    const x = stopAfter(stops, contentOffset.x, velocity?.x ?? 0);
+    if (targetContentOffset && Math.abs(targetContentOffset.x - x) > 1) scroll.current?.scrollTo({ x, animated: true });
+  };
+  // Et trykk mens treet glir, stanser det der det er. Da går det til den nærmeste kolonnen.
+  const isDragged = useRef(false);
+  const onTouchEnd = () => {
+    const x = stopAfter(stops, at.current, 0);
+    if (!isDragged.current && Math.abs(at.current - x) > 1) scroll.current?.scrollTo({ x, animated: true });
+  };
+  // Et raskt sveip kan rekke å bli et trykk på kortet det startet på, før appen vet at treet
+  // ruller. Skjermleseren trykker uten en finger, og da er det ingen steder å måle fra.
+  const touchX = useRef(0);
+  const isSwipe = (e: GestureResponderEvent) => Math.abs(e.nativeEvent.pageX - touchX.current) > SWIPE;
+  // Bare den native tråden flytter kortene. Når treet står stille, tegnes det en gang til fra
+  // der det er. Ellers tror appen at kortene står på veien dit, og et trykk der fingeren
+  // rører litt på seg, blir borte.
+  const [, drawAgain] = useState(0);
+  const onSettled = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    onScroll(e);
+    scrollX.setValue(at.current);
+    drawAgain((times) => times + 1);
+  };
 
   return (
     <EdgeFadeScrollView
+      ref={scroll}
       scrollX={scrollX}
-      onScroll={(e) => scrollXForWidth.setValue(e.nativeEvent.contentOffset.x)}
+      onScroll={onScroll}
+      onScrollEndDrag={Platform.OS === 'ios' ? onLetGo : undefined}
+      onTouchStart={(e) => {
+        touchX.current = e.nativeEvent.pageX;
+        isDragged.current = false;
+      }}
+      onScrollBeginDrag={() => {
+        isDragged.current = true;
+      }}
+      onTouchEnd={onTouchEnd}
+      onMomentumScrollEnd={onSettled}
       fadeWidth={fadeWidth}
       showsHorizontalScrollIndicator={false}
       snapToOffsets={stops}
@@ -80,10 +142,11 @@ export function KnockoutTree({
       decelerationRate="fast"
       testID="knockout-tree"
     >
-      <View style={{ width: stops[stops.length - 1] + viewWidth, height: headsHeight + height }}>
+      {/* Med nye mål tegnes treet på nytt. Den native tråden flytter ellers bare noe av det. */}
+      <View key={`${viewWidth}-${height}-${cardHeight}`} style={{ width: stops[stops.length - 1] + viewWidth, height: headsHeight + height }}>
         {columns.map((column, c) => (
           <Animated.View key={column.key} style={[styles.head, { transform: [{ translateX: follow(leftOf(layout, c)) }] }]}>
-            <Text accessibilityRole="header" style={[styles.headText, { color: colors.muted }]} maxFontSizeMultiplier={TEXT_CAP}>
+            <Text accessibilityRole="header" style={[styles.headText, { color: colors.muted }]} maxFontSizeMultiplier={HEAD_CAP}>
               {column.title}
             </Text>
           </Animated.View>
@@ -97,30 +160,36 @@ export function KnockoutTree({
           {columns.map((column, c) => {
             const { right, scale, width, cards } = layout.columns[c];
             const narrows = Math.min(...width) < TREE_CARD_WIDTH;
-            return column.matches.map((match, i) => (
-              <Animated.View
-                key={match.key}
-                pointerEvents="box-none"
-                style={[
-                  styles.place,
-                  {
-                    left: right - TREE_CARD_WIDTH,
-                    height: cardHeight,
-                    transform: [{ translateY: follow(cards[i].y.map((y) => y - cardHeight / 2)) }, { scale: follow(scale) }],
-                  },
-                ]}
-              >
-                <Animated.View style={{ width: narrows ? followWidth(width) : TREE_CARD_WIDTH }}>
-                  <MatchCard
-                    match={match}
-                    height={cardHeight}
-                    arrow={narrows ? followWidth(width.map((w) => (w < TREE_CARD_WIDTH ? 0 : ARROW))) : ARROW}
-                    onOpen={onOpen}
-                    onDecide={onDecide}
-                  />
-                </Animated.View>
-              </Animated.View>
-            ));
+            // Kortene i en kolonne ligger sammen, så skjermleseren leser kolonne for kolonne.
+            return (
+              <View key={column.key} pointerEvents="box-none" collapsable={false} style={StyleSheet.absoluteFill}>
+                {column.matches.map((match, i) => (
+                  <Animated.View
+                    key={match.key}
+                    pointerEvents="box-none"
+                    style={[
+                      styles.place,
+                      {
+                        left: right - TREE_CARD_WIDTH,
+                        height: cardHeight,
+                        transform: [{ translateY: follow(cards[i].y.map((y) => y - cardHeight / 2)) }, { scale: follow(scale) }],
+                      },
+                    ]}
+                  >
+                    <Animated.View style={{ width: narrows ? followWidth(width) : TREE_CARD_WIDTH }}>
+                      <MatchCard
+                        match={match}
+                        height={cardHeight}
+                        arrow={narrows ? followWidth(width.map((w) => (w < TREE_CARD_WIDTH ? 0 : ARROW))) : ARROW}
+                        onOpen={onOpen}
+                        onDecide={onDecide}
+                        isSwipe={isSwipe}
+                      />
+                    </Animated.View>
+                  </Animated.View>
+                ))}
+              </View>
+            );
           })}
         </View>
       </View>
@@ -138,12 +207,14 @@ function MatchCard({
   arrow,
   onOpen,
   onDecide,
+  isSwipe,
 }: {
   match: KnockoutTreeMatch;
   height: number;
   arrow: number | Animated.AnimatedInterpolation<number>;
   onOpen: (match: MatchAt) => void;
   onDecide: (match: MatchAt) => void;
+  isSwipe: (e: GestureResponderEvent) => boolean;
 }) {
   const { colors } = useTheme();
   const { sides, note, result, open, decide, label } = match;
@@ -183,7 +254,7 @@ function MatchCard({
     );
   }
   return (
-    <Tap accessibilityRole="button" accessibilityLabel={label} onPress={press} style={box} testID={testID}>
+    <Tap accessibilityRole="button" accessibilityLabel={label} onPress={(e) => (isSwipe(e) ? undefined : press())} style={box} testID={testID}>
       {words}
       <Animated.View style={[styles.arrow, { width: arrow }]}>
         <ChevronIcon direction="right" color={colors.primary} size={18} strokeWidth={2} />
@@ -196,11 +267,8 @@ function Name({ side }: { side: KnockoutListSide }) {
   const { colors } = useTheme();
   return (
     <Text
-      style={[styles.name, side.won && styles.won, { color: side.isPlayer ? colors.text : colors.muted }]}
+      style={[styles.name, side.won && styles.won, !side.isPlayer && side.name.length > LONG_NAME && styles.long, { color: side.isPlayer ? colors.text : colors.muted }]}
       numberOfLines={1}
-      // Et navn kortes som ellers i appen. Bare «Anna eller vinneren av ball B» krymper først.
-      adjustsFontSizeToFit={!side.isPlayer}
-      minimumFontScale={SMALLEST}
       maxFontSizeMultiplier={TEXT_CAP}
     >
       {side.name}
@@ -273,6 +341,7 @@ const styles = StyleSheet.create({
   results: { flex: 0, marginLeft: 8, alignItems: 'flex-end' },
   name: { ...interLine(15, LINE), fontFamily: FONTS.sans },
   won: { fontFamily: FONTS.sansSemiBold },
+  long: { fontSize: 13 },
   result: fraunces(500, 17, LINE),
   arrow: { alignItems: 'flex-end', overflow: 'hidden' },
   line: { position: 'absolute', top: 0, height: STROKE },

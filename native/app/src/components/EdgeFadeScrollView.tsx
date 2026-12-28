@@ -10,7 +10,7 @@
 // `style` går til den ytre `View`; `contentContainerStyle`, `testID` og
 // tilgjengelighets-props går til `ScrollView`, som før. Toningene tar aldri
 // trykk og leses ikke opp.
-import { useId, useState } from 'react';
+import { useCallback, useId, useMemo, useState, type Ref } from 'react';
 import {
   Animated,
   ScrollView,
@@ -30,6 +30,8 @@ export const EDGE_FADE_WIDTH = 24;
 const EPSILON = 1;
 
 type Props = Omit<ScrollViewProps, 'horizontal'> & {
+  /** #3199: til `scrollTo` på raden. */
+  ref?: Ref<ScrollView>;
   /** Flaten bak raden. Standard `colors.bg`; i et kort er det `colors.surface`. */
   fadeColor?: string;
   /**
@@ -79,10 +81,25 @@ export function EdgeFadeScrollView({
     setContentWidth(w);
     onContentSizeChange?.(w, h);
   };
-  const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    setOffset(e.nativeEvent.contentOffset.x);
-    onScroll?.(e);
-  };
+  const handleScroll = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      setOffset(e.nativeEvent.contentOffset.x);
+      onScroll?.(e);
+    },
+    [onScroll],
+  );
+
+  // Samme hendelse så lenge `onScroll` er den samme. En ny for hver tegning ville koblet
+  // den native rullingen av og på mens fingeren drar.
+  const followScroll = useMemo(
+    () =>
+      scrollX &&
+      Animated.event<NativeScrollEvent>([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
+        useNativeDriver: true,
+        listener: handleScroll,
+      }),
+    [scrollX, handleScroll],
+  );
 
   const scrollProps = {
     ...rest,
@@ -95,14 +112,8 @@ export function EdgeFadeScrollView({
 
   return (
     <View style={style}>
-      {scrollX ? (
-        <Animated.ScrollView
-          {...scrollProps}
-          onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
-            useNativeDriver: true,
-            listener: handleScroll,
-          })}
-        >
+      {followScroll ? (
+        <Animated.ScrollView {...scrollProps} onScroll={followScroll}>
           {children}
         </Animated.ScrollView>
       ) : (
