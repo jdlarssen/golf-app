@@ -498,7 +498,7 @@ function KnockoutPlayersChoice({ choices, players, onPlayers, count }: Omit<Knoc
         })}
       </View>
       {wrong ? (
-        <Text style={[styles.playersHint, { color: colors.danger }]} accessibilityLiveRegion="polite" testID="create-knockout-wrong-count">
+        <Text style={[styles.playersHint, styles.playersOn, { color: colors.danger }]} accessibilityLiveRegion="polite" testID="create-knockout-wrong-count">
           {wrong}
         </Text>
       ) : null}

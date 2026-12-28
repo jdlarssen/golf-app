@@ -19,6 +19,9 @@ import { Card, OutlinedButton, RadioMark, text } from '../cup/round/parts';
 import { ValueRow } from '../knockout/parts';
 import { Tap } from '../Tap';
 
+/** Tak på den største teksten, så «Trekningen» får plass på én linje på en 375-telefon. */
+const TITLE_CAP = 2.3;
+
 type Row = 'way' | 'tie' | 'round2' | 'interval' | 'allowance';
 
 export function KnockoutDrawStep({
@@ -89,7 +92,12 @@ export function KnockoutDrawStep({
   return (
     <View testID="create-step-draw" style={styles.root}>
       <View style={styles.head}>
-        <Text accessibilityRole="header" style={[text.t26, styles.title, { color: colors.text }]} testID="create-step-title">
+        <Text
+          accessibilityRole="header"
+          style={[text.t26, styles.title, { color: colors.text }]}
+          maxFontSizeMultiplier={TITLE_CAP}
+          testID="create-step-title"
+        >
           {DRAW_TEXT.title}
         </Text>
         {chosen !== null ? (
