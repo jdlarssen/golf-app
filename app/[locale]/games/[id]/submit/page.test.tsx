@@ -1,5 +1,6 @@
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { expect, it, vi } from 'vitest';
+import { buildMiniCupConfig } from '@/lib/games/miniCup';
 import { buildSupabaseMock } from '@/tests/serverActionMocks';
 
 /**
@@ -9,7 +10,10 @@ import { buildSupabaseMock } from '@/tests/serverActionMocks';
  * the list is SubmitForm.test.tsx.
  */
 
-const { state, cards } = vi.hoisted(() => ({ state: { mySubmittedAt: null as string | null, cup: null as string | null }, cards: vi.fn() }));
+const { state, cards } = vi.hoisted(() => ({
+  state: { mySubmittedAt: null as string | null, cup: null as string | null, isKnockout: false },
+  cards: vi.fn(),
+}));
 
 const player = (user_id: string, submitted_at: string | null) => ({
   user_id, submitted_at, team_number: 1, flight_number: 1, withdrawn_at: null,
@@ -45,9 +49,9 @@ vi.mock('./SubmitForm', () => ({ SubmitForm: () => null }));
 vi.mock('@/lib/games/getGameWithPlayers', () => ({
   getGameWithPlayers: async () => ({
     game: {
-      id: 'g1', name: 'Runde 1', status: 'active', course_id: 'c1', created_by: 'org', tournament_id: state.cup, is_round_card: true, source_game_id: null,
-      game_mode: 'solo_strokeplay', hole_from: 1, hole_to: 18,
-      mode_config: { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 17, to: 18, format: 'foursomes_matchplay' }] },
+      id: 'g1', name: 'Runde 1', status: 'active', course_id: 'c1', created_by: 'org', tournament_id: state.cup, is_round_card: !state.isKnockout, source_game_id: null,
+      game_mode: state.isKnockout ? 'mini_cup' : 'solo_strokeplay', hole_from: 1, hole_to: 18,
+      mode_config: state.isKnockout ? buildMiniCupConfig() : { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 17, to: 18, format: 'foursomes_matchplay' }] },
     },
     players: [player('me', state.mySubmittedAt), player('makker', null)],
   }),
@@ -77,13 +81,15 @@ it.each([
   expect(find(content, (element) => element.type === SubmitForm)!.props.deliveredUserIds).toEqual(expected);
 });
 
-/** #3174: on a card in a cup, an empty hole can leave a match without a winner. */
+/** #3174, #3199: on a card in a cup or a knockout, an empty hole can leave a match without a winner. */
 it.each([
-  ['a cup', 'cup', 'emptyHoleInMatch'],
-  ['no cup', null, undefined],
-])('a missing hole, %s', async (_label, cup, note) => {
+  ['a cup', 'cup', false, 'emptyHoleInMatch'],
+  ['a knockout', null, true, 'emptyHoleInMatch'],
+  ['no cup', null, false, undefined],
+])('a missing hole, %s', async (_label, cup, isKnockout, note) => {
   state.mySubmittedAt = null;
   state.cup = cup;
+  state.isKnockout = isKnockout;
   cards.mockResolvedValue([]);
   const page = await SubmitPage({ params: Promise.resolve({ id: 'g1' }), searchParams: Promise.resolve({}) });
   const body = find(page, (element) => 'flightCards' in element.props)!;

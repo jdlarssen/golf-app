@@ -898,16 +898,22 @@ describe('Scorecard', () => {
     });
   });
 
-  // #3174: et tomt hull på et kort i en cup kan la en match stå uten vinner.
+  // #3174, #3199: et tomt hull på et kort i en cup eller et sluttspill kan la en match stå uten vinner.
   it.each([
-    ['lagkortet i en cup', 'team', 'cup', 'submit-team-card'],
-    ['eget kort i en cup', 'own', 'cup', 'submit-scorecard'],
-    ['et kort utenfor en cup', 'own', null, 'submit-scorecard'],
-  ])('spørsmålet om hull uten slag, %s', async (_what, kind, tournamentId, button) => {
+    ['lagkortet i en cup', 'team', 'cup', 'submit-team-card', true],
+    ['eget kort i en cup', 'own', 'cup', 'submit-scorecard', true],
+    ['eget kort i et sluttspill', 'knockout', null, 'submit-scorecard', true],
+    ['et kort utenfor en cup', 'own', null, 'submit-scorecard', false],
+  ])('spørsmålet om hull uten slag, %s', async (_what, kind, tournamentId, button, warns) => {
     const { Alert } = require('react-native');
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-    const base = kind === 'team' ? mockBundle : mockRevealBundle;
-    mockState.bundle = { ...base, game: { ...base.game, id: 'tomt', scoreVisibility: 'live', tournamentId, isRoundCard: true } } as never;
+    const cup = cupBundle();
+    const knockout = { ...cup, players: cup.players.map((p) => ({ ...p, userId: p.userId === 'selma' ? 'me' : p.userId })) };
+    const base = kind === 'team' ? mockBundle : kind === 'own' ? mockRevealBundle : knockout;
+    mockState.bundle = {
+      ...base,
+      game: { ...base.game, id: 'tomt', scoreVisibility: 'live', tournamentId, isRoundCard: kind !== 'knockout' },
+    } as never;
     mockState.scores = Array.from({ length: 17 }, (_, i) => ({
       id: `tomt:me:${i + 1}`, gameId: 'tomt', userId: 'me', holeNumber: i + 1, strokes: 4, putts: null,
       enteredBy: 'me', clientUpdatedAt: '2026-09-01T10:00:00.000Z', serverUpdatedAt: null,
@@ -918,7 +924,7 @@ describe('Scorecard', () => {
     await fireEvent.press(screen.getByTestId(button));
     const question = String(alert.mock.calls[0]![1]);
     expect(question).toContain('hull står uten slag');
-    expect(question.includes('matchen kan bli stående uten vinner')).toBe(tournamentId !== null);
+    expect(question.includes('matchen kan bli stående uten vinner')).toBe(warns);
     alert.mockRestore();
   });
 
