@@ -206,6 +206,7 @@ export default async function PrivacyPage() {
             <li>{t.rich('legalBasisGuests', { term })}</li>
             <li>{t.rich('legalBasisIdeas', { term })}</li>
             <li>{t.rich('legalBasisContact', { term })}</li>
+            <li>{t.rich('legalBasisSafety', { term })}</li>
             <li>{t.rich('legalBasisAnalytics', { term })}</li>
             <li>{t.rich('legalBasisAfterDeletion', { term, link: deletePageLink })}</li>
           </ul>
