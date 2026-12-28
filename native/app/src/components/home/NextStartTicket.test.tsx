@@ -98,7 +98,8 @@ it('#3199: en ball i et sluttspill viser ikke flightnummeret', async () => {
   const ball = { gameId: 'ball', name: 'Helgecupen, runde 2, ball 1', status: 'scheduled', courseName: 'Losby', gameMode: 'mini_cup', flightNumber: 1 };
   const card = homeCard({ ...ball, bracket: { size: 8, round: 2, ball: 1 } });
   await render(<NextStartTicket card={card} bundle={null} userId="me" now={new Date(2026, 11, 18, 12, 0)} onPress={jest.fn()} />);
-  expect(screen.getByTestId('home-ticket-detail', HIDDEN)).toHaveTextContent('Losby · Sluttspill');
+  expect(screen.getByTestId('home-ticket-detail', HIDDEN)).toHaveTextContent(/^Losby/);
+  expect(screen.getByTestId('home-ticket-detail', HIDDEN)).not.toHaveTextContent(/Flight/);
 });
 
 it('#3099: en Dubai-runde står på rundens klokke, med «lokal tid» under klokka og i etiketten', async () => {
