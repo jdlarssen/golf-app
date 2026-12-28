@@ -13,12 +13,10 @@ import { knockoutList } from '../../../../lib/knockout/listText';
 import { ballTeeOffs } from '../../../../lib/knockout/roundPlan';
 import type { KnockoutView } from '../../../../lib/knockout/view';
 import { Card, OutlinedButton, PageHead, SectionLabel, text } from '../components/cup/round/parts';
-import { ChevronIcon } from '../components/icons/Icons';
 import { kickerHeader } from '../components/KickerHeader';
 import { ChoiceSheet } from '../components/knockout/ChoiceSheet';
 import { OtherPlayerSheet } from '../components/knockout/OtherPlayerSheet';
-import { BallCard, KnockoutLoading, SubmitButton } from '../components/knockout/parts';
-import { Tap } from '../components/Tap';
+import { BallCard, KnockoutLoading, SubmitButton, ValueRow } from '../components/knockout/parts';
 import { fetchCourses, type CourseOption } from '../data/createGame';
 import { fetchBallCourse, setUpRound2 } from '../data/knockout';
 import { backTo } from '../lib/backTo';
@@ -40,7 +38,7 @@ import { openAndroidTeeOffDate, openAndroidTeeOffTime } from '../lib/teeOffPicke
 import { useKnockout } from '../lib/useKnockout';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import type { ScreenProps } from '../navigation';
-import { FONTS, useTheme } from '../theme';
+import { useTheme } from '../theme';
 
 export function KnockoutRound2({ route, navigation }: ScreenProps<'KnockoutRound2'>) {
   const { colors } = useTheme();
@@ -400,54 +398,8 @@ function suggestedTime(teeOffAt: string | null): Date {
   return time;
 }
 
-function ValueRow({
-  label,
-  value,
-  empty = '',
-  ruled = false,
-  expanded,
-  disabled = false,
-  onPress,
-  testID,
-}: {
-  label: string;
-  value: string | null;
-  /** Når ingenting er valgt. */
-  empty?: string;
-  ruled?: boolean;
-  /** Raden åpner noe rett under seg. */
-  expanded?: boolean;
-  disabled?: boolean;
-  onPress: () => void;
-  testID: string;
-}) {
-  const { colors } = useTheme();
-  return (
-    <Tap
-      accessibilityRole="button"
-      accessibilityLabel={`${label}, ${value ?? empty}`}
-      accessibilityState={{ expanded, disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={[styles.row, ruled && { borderTopWidth: 1, borderTopColor: colors.divider }]}
-      testID={testID}
-    >
-      <Text style={[text.p13, { color: colors.text }]}>{label}</Text>
-      <Text style={[text.p13, styles.value, value ? styles.chosen : null, { color: value ? colors.text : colors.muted }]}>
-        {value ?? empty}
-      </Text>
-      {disabled ? null : (
-        <ChevronIcon direction={expanded ? 'down' : 'right'} color={colors.primary} size={16} strokeWidth={2} />
-      )}
-    </Tap>
-  );
-}
-
 const styles = StyleSheet.create({
   scroll: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 8 },
-  row: { minHeight: 48, paddingVertical: 8, paddingHorizontal: 12, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
-  value: { flexGrow: 1, flexShrink: 1, textAlign: 'right' },
-  chosen: { fontFamily: FONTS.sansSemiBold },
   other: { marginTop: 6, minHeight: 44 },
   push: { marginTop: 'auto', paddingTop: 18 },
   note: { marginBottom: 8, textAlign: 'center' },
