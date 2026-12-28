@@ -243,12 +243,16 @@ export function matchOverview(
   const started = roundOver || bundle.game.status === 'active';
   const over = (row: OwnMatch) =>
     roundOver || row.standing.state === 'decided' || row.standing.state === 'withdrawn';
+  // Runden startet uten matchen: den har ikke noe hull å starte på.
+  const leftBehind = (row: OwnMatch) => started && row.match.status !== 'active' && row.match.status !== 'finished';
   const waiting = (row: OwnMatch) =>
     !started ||
+    leftBehind(row) ||
     (row.standing.state === 'not_started' && !countsHole(row.match, nextHole));
   const finished = rows.filter(over);
   const notStarted = rows.filter((row) => !over(row) && waiting(row));
   const byDistance = notStarted
+    .filter((row) => !leftBehind(row))
     .map((row) => row.match.holes.from)
     .sort((a, b) => ((a - nextHole + 18) % 18) - ((b - nextHole + 18) % 18));
   return {

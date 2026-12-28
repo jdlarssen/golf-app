@@ -116,6 +116,27 @@ describe('matchene dine på spillets side', () => {
     expect(view.many).toBe(true);
   });
 
+  // Runden startet uten matchen, så den har ingen handicap ennå.
+  it('en match som ikke er startet, står ikke blant dem som går, og er ikke den neste', () => {
+    const left = (base: RoundCardMatch): RoundCardMatch => ({
+      ...base,
+      status: 'scheduled',
+      players: base.players.map((p) => ({ ...p, courseHandicap: null, rawCourseHandicap: null })),
+    });
+    const view = (matches: RoundCardMatch[], status = 'active') => {
+      const scores = status === 'active' ? FOUR_HOLES : [];
+      const { now, notStarted, nextStart } = matchOverview(bundle(matches, status), scores, 'selma');
+      return { now: now.map((r) => r.holes), notStarted: notStarted.map((r) => r.holes), nextStart };
+    };
+    const later = match('singles_matchplay', 10, 18, ['selma'], ['tuva']);
+    expect(view([FIVE[2]!, left(FIVE[4]!), later])).toEqual({
+      now: ['hull 1–9'], notStarted: ['hull 5', 'hull 10–18'], nextStart: 10,
+    });
+    expect(view([FIVE[2]!, left({ ...FIVE[4]!, scoreVisibility: 'reveal' })]).nextStart).toBeNull();
+    // Før runden starter, er alle planlagt, og den første er den neste.
+    expect(view([left(later), left(FIVE[2]!)], 'scheduled').nextStart).toBe(1);
+  });
+
   it('en ferdig runde har ingen matcher som går', () => {
     const view = matchOverview(bundle(FIVE, 'finished'), FOUR_HOLES, 'selma');
     expect([view.now.length, view.notStarted.length, view.finished.length]).toEqual([0, 0, 5]);
