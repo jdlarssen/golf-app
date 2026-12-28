@@ -2691,6 +2691,8 @@ describe('CreateGame: Minicup (#3199)', () => {
     await fireEvent.press(screen.getByTestId('create-next'));
 
     expect(screen.getByTestId('create-step-title')).toHaveTextContent('Sluttspill');
+    // Ordet skal ha plass på én linje på største skrift.
+    expect(screen.getByTestId('create-step-title').props.maxFontSizeMultiplier).toBeLessThanOrEqual(3);
     expect(screen.queryByTestId('create-step-subtitle')).toBeNull();
     expect(screen.queryByTestId('player-tray')).toBeNull();
     expect(screen.getByTestId('mini-cup-pairing-12-34')).toHaveTextContent('Jørgen mot Ada, Ola mot Kari');
