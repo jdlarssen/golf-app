@@ -12,6 +12,7 @@
 // trykk og leses ikke opp.
 import { useId, useState } from 'react';
 import {
+  Animated,
   ScrollView,
   StyleSheet,
   View,
@@ -37,6 +38,13 @@ type Props = Omit<ScrollViewProps, 'horizontal'> & {
    * `radius` runder feltets hjørner mot høyre kant.
    */
   fadeBand?: FadeBand;
+  /**
+   * #3199: bredden på hver toning ut fra hvor langt raden er rullet og hvor mye
+   * som er igjen. Uten står begge på `EDGE_FADE_WIDTH`.
+   */
+  fadeWidth?: (offset: number, remaining: number) => { left: number; right: number };
+  /** #3199: følger rullingen i den native tråden, for det som flytter seg med fingeren. */
+  scrollX?: Animated.Value;
 };
 
 type FadeBand = { top: number; height: number; color: string; radius?: number };
@@ -44,6 +52,8 @@ type FadeBand = { top: number; height: number; color: string; radius?: number };
 export function EdgeFadeScrollView({
   fadeColor,
   fadeBand,
+  fadeWidth,
+  scrollX,
   style,
   onLayout,
   onContentSizeChange,
@@ -74,25 +84,49 @@ export function EdgeFadeScrollView({
     onScroll?.(e);
   };
 
+  const scrollProps = {
+    ...rest,
+    horizontal: true,
+    onLayout: handleLayout,
+    onContentSizeChange: handleContentSize,
+    scrollEventThrottle: 16,
+  };
+  const widths = fadeWidth?.(offset, contentWidth - width - offset);
+
   return (
     <View style={style}>
-      <ScrollView
-        {...rest}
-        horizontal
-        onLayout={handleLayout}
-        onContentSizeChange={handleContentSize}
-        onScroll={handleScroll}
-        scrollEventThrottle={16}
-      >
-        {children}
-      </ScrollView>
-      {showLeft ? <Fade side="left" color={color} band={fadeBand} /> : null}
-      {showRight ? <Fade side="right" color={color} band={fadeBand} /> : null}
+      {scrollX ? (
+        <Animated.ScrollView
+          {...scrollProps}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
+            useNativeDriver: true,
+            listener: handleScroll,
+          })}
+        >
+          {children}
+        </Animated.ScrollView>
+      ) : (
+        <ScrollView {...scrollProps} onScroll={handleScroll}>
+          {children}
+        </ScrollView>
+      )}
+      {showLeft ? <Fade side="left" color={color} band={fadeBand} width={widths?.left} /> : null}
+      {showRight ? <Fade side="right" color={color} band={fadeBand} width={widths?.right} /> : null}
     </View>
   );
 }
 
-function Fade({ side, color, band }: { side: 'left' | 'right'; color: string; band?: FadeBand }) {
+function Fade({
+  side,
+  color,
+  band,
+  width = EDGE_FADE_WIDTH,
+}: {
+  side: 'left' | 'right';
+  color: string;
+  band?: FadeBand;
+  width?: number;
+}) {
   // Hver rad har sin egen gradient-id, så to rader på samme skjerm ikke deler
   // definisjon.
   const id = `edge-fade-${useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
@@ -108,7 +142,7 @@ function Fade({ side, color, band }: { side: 'left' | 'right'; color: string; ba
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[styles.fade, left ? styles.left : styles.right]}
+      style={[styles.fade, left ? styles.left : styles.right, { width }]}
       testID={`edge-fade-${side}`}
     >
       <Svg width="100%" height="100%">
@@ -150,7 +184,7 @@ function bandPath({ top, height }: FadeBand, radius: number): string {
 }
 
 const styles = StyleSheet.create({
-  fade: { position: 'absolute', top: 0, bottom: 0, width: EDGE_FADE_WIDTH },
+  fade: { position: 'absolute', top: 0, bottom: 0 },
   left: { left: 0 },
   right: { right: 0 },
 });
