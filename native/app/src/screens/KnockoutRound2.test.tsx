@@ -153,7 +153,7 @@ it('en gjest som blir ferdig etter at arket er lukket, tar ikke plassen, men st√
   await fireEvent.changeText(screen.getByTestId('knockout-guest-form-name'), 'Jo Gjest');
   await fireEvent.changeText(screen.getByTestId('knockout-guest-form-hcp'), '20');
   await fireEvent.press(screen.getByTestId('knockout-guest-form-submit'));
-  await fireEvent.press(screen.getByTestId('knockout-guest-scrim'));
+  await fireEvent.press(screen.getByTestId('knockout-guest-scrim', { includeHiddenElements: true }));
 
   await fireEvent.press(screen.getByTestId('knockout-other-geir'));
   await fireEvent.press(await screen.findByTestId('knockout-player-siri'));
