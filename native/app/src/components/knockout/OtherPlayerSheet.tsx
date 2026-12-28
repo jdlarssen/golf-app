@@ -1,6 +1,6 @@
 // #3199 (tegningen «Velg en annen spiller»): hvem som tar plassen til en som ikke kan
 // bli med. Arket sier aldri hvorfor. Lista er den samme som i «Nytt spill», og deg selv.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { playerShortName } from '../../../../../lib/names/playerName';
 import { fetchRosterCandidates } from '../../data/createGame';
 import { fetchOwnProfile } from '../../data/profile';
@@ -29,6 +29,7 @@ export function OtherPlayerSheet({
   guests,
   teeAvailability,
   nameOf,
+  onGuest,
   onChoose,
   onClose,
 }: {
@@ -39,7 +40,9 @@ export function OtherPlayerSheet({
   guests: readonly Replacement[];
   teeAvailability: TeeGenderAvailability;
   nameOf: (userId: string) => string;
-  onChoose: (player: Replacement, isNewGuest: boolean) => void;
+  /** En ny gjest er laget. Kommer også når arket er lukket imens. */
+  onGuest: (guest: Replacement) => void;
+  onChoose: (player: Replacement) => void;
   onClose: () => void;
 }) {
   const [candidates, setCandidates] = useState<Replacement[] | null>(null);
@@ -47,6 +50,14 @@ export function OtherPlayerSheet({
   const [attempt, setAttempt] = useState(0);
   const [chosenId, setChosenId] = useState(seat.replacement?.id ?? null);
   const [isAddingGuest, setIsAddingGuest] = useState(false);
+  // Arrangøren kan lukke arket og velge en annen før gjesten er laget.
+  const isOpen = useRef(false);
+  useEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -79,7 +90,10 @@ export function OtherPlayerSheet({
       <BottomSheet title={ROUND_2_TEXT.addGuest} onClose={onClose} testID="knockout-guest">
         <GuestForm
           teeAvailability={teeAvailability}
-          onAdded={({ id, name, hcpIndex }) => onChoose({ id, name, hcpIndex }, true)}
+          onAdded={({ id, name, hcpIndex }) => {
+            onGuest({ id, name, hcpIndex });
+            if (isOpen.current) onChoose({ id, name, hcpIndex });
+          }}
           testID="knockout-guest-form"
         />
       </BottomSheet>
@@ -104,7 +118,7 @@ export function OtherPlayerSheet({
           label={shortName ? ROUND_2_TEXT.choose(shortName) : ROUND_2_TEXT.choosePlayer}
           isReady={chosen !== null}
           busy={false}
-          onPress={() => chosen && onChoose(chosen, false)}
+          onPress={() => chosen && onChoose(chosen)}
           testID="knockout-choose-player"
         />
       }
