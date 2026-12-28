@@ -736,11 +736,15 @@ describe('EndGame', () => {
       expect(landedOnBoard()).toBe(false);
     });
 
-    it('finnes ikke sluttspillet, går hen til tavla, som viser vei', async () => {
-      (fetchKnockoutIdOf as jest.Mock).mockResolvedValueOnce(null);
+    it('sluttspillet er ikke lest ennå: runden avsluttes uten å vente på det, og bekreftelsen lover ingenting', async () => {
+      (fetchKnockoutIdOf as jest.Mock).mockReturnValueOnce(new Promise(() => {}));
       setBundle([delivered(MATE)], ball);
       await renderScreen();
-      await submitAndConfirm();
+      await fireEvent.press(screen.getByTestId('end-game-submit'));
+      expect(screen.getByText(END_GAME_TEXT.nextNotified)).toBeTruthy();
+      expect(screen.queryByText(END_GAME_TEXT.nextBoard)).toBeNull();
+      expect(screen.queryByText(END_GAME_TEXT.nextKnockout)).toBeNull();
+      await fireEvent.press(screen.getByTestId('end-game-confirm-submit'));
       await waitFor(() => expect(landedOnBoard()).toBe(true));
     });
 
