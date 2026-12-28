@@ -64,6 +64,8 @@ type TopOptions = {
   sunlight?: boolean;
   /** Tak på tekstskaleringen i ordet og linja under (hullsiden). */
   textCap?: number;
+  /** Et langt ord kortes på midten: slutten sier hvilken runde og ball det er (#3199). */
+  keepEnd?: boolean;
   /** Fanens forside når bunnmenyen står (#3101): ingen pil, som nettets fanesider. */
   noBack?: boolean;
   /**
@@ -83,7 +85,7 @@ type TopOptions = {
 export function kickerHeader(
   kicker: string,
   title: string,
-  { backLabel = BACK_LABEL, subtitle, tone = 'muted', sunlight = false, textCap, progress, noBack = false }: TopOptions = {},
+  { backLabel = BACK_LABEL, subtitle, tone = 'muted', sunlight = false, textCap, progress, noBack = false, keepEnd = false }: TopOptions = {},
 ): NativeStackNavigationOptions {
   return {
     title,
@@ -97,6 +99,7 @@ export function kickerHeader(
           sunlight={sunlight}
           backLabel={backLabel}
           textCap={textCap}
+          keepEnd={keepEnd}
           onBack={back && !noBack ? () => navigation.goBack() : undefined}
           right={options.headerRight?.({ canGoBack: back != null })}
         />
@@ -332,6 +335,7 @@ function KickerTopBar({
   sunlight,
   backLabel,
   textCap,
+  keepEnd,
   onBack,
   right,
 }: {
@@ -341,6 +345,7 @@ function KickerTopBar({
   sunlight: boolean;
   backLabel: string;
   textCap?: number;
+  keepEnd: boolean;
   onBack?: () => void;
   right?: ReactNode;
 }) {
@@ -372,7 +377,7 @@ function KickerTopBar({
         >
           <Text
             numberOfLines={1}
-            ellipsizeMode="tail"
+            ellipsizeMode={keepEnd ? 'middle' : 'tail'}
             maxFontSizeMultiplier={textCap}
             style={[ui.kicker, styles.center, { color: ink }]}
           >

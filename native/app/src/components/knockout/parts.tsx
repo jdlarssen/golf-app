@@ -98,6 +98,11 @@ function MatchRow({
   );
 }
 
+// Tak på den største teksten, så «Åttedelsfinale:» og «åttedelsfinalen» får plass på én
+// linje på en 375-telefon.
+const MATCH_NAME_CAP = 2.8;
+export const MATCH_TITLE_CAP = 2.4;
+
 /** «Finale: Anna mot Eva», med resultatet til høyre. */
 export function Versus({
   name,
@@ -117,7 +122,7 @@ export function Versus({
   const side = (s: KnockoutListSide) => <Text style={s.won ? styles.won : null}>{s.name}</Text>;
   return (
     <View style={[styles.versus, stacked && styles.versusStacked]}>
-      <Text style={[styles.who, stacked ? null : styles.grow, { color: colors.text }]}>
+      <Text style={[styles.who, stacked ? null : styles.grow, { color: colors.text }]} maxFontSizeMultiplier={MATCH_NAME_CAP}>
         {name ? <Text style={muted}>{`${name} `}</Text> : null}
         {sides ? (
           <>

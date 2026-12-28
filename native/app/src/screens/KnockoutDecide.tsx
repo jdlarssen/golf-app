@@ -18,6 +18,9 @@ import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import type { ScreenProps } from '../navigation';
 import { useTheme } from '../theme';
 
+/** Tak på den største teksten, så «bronsefinalen.» får plass på én linje ved siden av merket. */
+const OPTION_CAP = 3.2;
+
 export function KnockoutDecide({ route, navigation }: ScreenProps<'KnockoutDecide'>) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -110,7 +113,9 @@ export function KnockoutDecide({ route, navigation }: ScreenProps<'KnockoutDecid
                   <RadioMark on={on} />
                   <View style={styles.grow}>
                     <Text style={[on ? text.b14 : text.p14, { color: colors.text }]}>{option.name}</Text>
-                    <Text style={[text.p13, { color: colors.muted }]}>{keepRanges(option.then)}</Text>
+                    <Text style={[text.p13, { color: colors.muted }]} maxFontSizeMultiplier={OPTION_CAP}>
+                      {keepRanges(option.then)}
+                    </Text>
                   </View>
                 </Tap>
               );

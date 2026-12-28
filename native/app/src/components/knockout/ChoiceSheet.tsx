@@ -6,6 +6,7 @@ import { FONTS, interLine, useTheme } from '../../theme';
 import { BottomSheet, Card, LinkButton, RadioMark, text } from '../cup/round/parts';
 import { Tap } from '../Tap';
 import { KNOCKOUT_TEXT, ROUND_2_TEXT } from '../../lib/knockoutCopy';
+import { useStackedText } from '../../lib/useStackedText';
 
 export type Choice = { id: string; title: string; right?: string };
 
@@ -33,19 +34,35 @@ export function ChoiceSheet({
   onSelect: (id: string) => void;
   /** Teksten i søkefeltet. Utelatt: ingen søk. */
   search?: string;
-  /** Under lista. */
+  /** Under lista, og rett over knappen når den står der. */
   after?: ReactNode;
+  /** Knappen som bekrefter valget. */
   footer?: ReactNode;
   onClose: () => void;
   testID: string;
 }) {
   const { colors } = useTheme();
+  // På stor skrift dekker knappen treffene mens du søker, så der kommer den med valget.
+  const stacked = useStackedText();
+  const showsFooter = footer !== undefined && (!stacked || selected !== null);
   const [query, setQuery] = useState('');
   const wanted = query.trim().toLocaleLowerCase('nb');
   const shown = choices?.filter((choice) => choice.title.toLocaleLowerCase('nb').includes(wanted)) ?? null;
   const note = failed ? ROUND_2_TEXT.listFailed : shown === null ? KNOCKOUT_TEXT.loadingList : shown.length === 0 ? ROUND_2_TEXT.noMatch : null;
   return (
-    <BottomSheet title={title} onClose={onClose} footer={footer} testID={testID}>
+    <BottomSheet
+      title={title}
+      onClose={onClose}
+      footer={
+        showsFooter ? (
+          <View style={styles.footer} testID={`${testID}-footer`}>
+            {stacked ? null : after}
+            {footer}
+          </View>
+        ) : null
+      }
+      testID={testID}
+    >
       {sub ? <Text style={[text.p13, styles.sub, { color: colors.muted }]}>{sub}</Text> : null}
       {search ? (
         <TextInput
@@ -87,7 +104,7 @@ export function ChoiceSheet({
         </Card>
       )}
       {failed && onRetry ? <LinkButton label={KNOCKOUT_TEXT.retry} onPress={onRetry} testID={`${testID}-retry`} /> : null}
-      {after}
+      {showsFooter && !stacked ? null : after}
     </BottomSheet>
   );
 }
@@ -104,6 +121,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   list: { marginTop: 10 },
+  footer: { marginTop: 14, gap: 6 },
   row: { minHeight: 48, paddingVertical: 7, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
   words: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 12 },
   title: { flexGrow: 1, flexShrink: 0, maxWidth: '100%' },

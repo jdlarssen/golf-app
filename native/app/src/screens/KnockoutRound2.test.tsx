@@ -1,11 +1,12 @@
 // #3199: «Sett opp runde 2» (Type C). Regnestykket er låst i `lib/knockoutRound2.test.ts`;
 // her låses skjermen: hva som sendes, og veien når en spiller ikke kan bli med.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { fetchKnockout, setUpRound2, type SetUpRound2Answer } from '../data/knockout';
 import { backTo } from '../lib/backTo';
 import type { ScreenProps } from '../navigation';
+import { themeFor } from '../theme';
 import { knockoutFixture, ROUND_1, ROUND_2, type FixtureBall } from '../test/knockoutFixtures';
 import { KnockoutRound2 } from './KnockoutRound2';
 
@@ -54,6 +55,10 @@ const chooseDayAndTime = async () => {
   await fireEvent.press(screen.getByTestId('knockout-round2-time'));
 };
 
+// Testmiljøet står på dobbel skrift; skjermene prøves på vanlig skrift når ikke testen sier noe annet.
+const testWindow = Dimensions.get('window');
+const setFontScale = (fontScale: number) => Dimensions.set({ window: { ...testWindow, fontScale } });
+
 // Bare klokka står: «i dag» er dagen runde 1 ble spilt.
 beforeEach(() => {
   jest.useFakeTimers({
@@ -61,8 +66,13 @@ beforeEach(() => {
     doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame'],
   });
   jest.clearAllMocks();
+  setFontScale(1);
 });
-afterEach(() => jest.useRealTimers());
+afterEach(async () => {
+  jest.useRealTimers();
+  await cleanup();
+  Dimensions.set({ window: testWindow });
+});
 
 // En rad som kan brytes, legger linja øverst når ingenting sier noe annet.
 it('teksten står midt i raden', async () => {
@@ -114,6 +124,9 @@ it('en som ikke kan bli med: arrangøren velger en annen, og valget sendes', asy
 
   await fireEvent.press(screen.getByTestId('knockout-other-geir'));
   await waitFor(() => screen.getByTestId('knockout-player-siri'));
+  // Som i tegningen: lenka står fast rett over knappen, og knappen er grå til noen er valgt.
+  expect(within(screen.getByTestId('knockout-player-footer')).getByTestId('knockout-add-guest')).toBeTruthy();
+  expect(screen.getByTestId('knockout-choose-player')).toHaveStyle({ backgroundColor: themeFor('light').colors.border });
   // Handicapet klemmer ikke navnet: får det ikke plass, går det ned på neste linje.
   expect(StyleSheet.flatten(screen.getByText('Siri Aa').props.style)).toMatchObject({ flexShrink: 0, maxWidth: '100%' });
   expect(screen.getByText('Spilleren får plassen til nr. 3 i ball B og møter Cato.')).toBeTruthy();
@@ -123,6 +136,23 @@ it('en som ikke kan bli med: arrangøren velger en annen, og valget sendes', asy
   await fireEvent.press(screen.getByText('Velg Siri'));
   await pressSubmit();
   expect(jest.mocked(setUpRound2).mock.calls[1][1].balls[1]).toEqual(['cato', 'siri', 'dina', 'hanne']);
+});
+
+// Med stor skrift og tastaturet oppe dekket knappen og lenka hele lista.
+it('på stor skrift kommer knappen i arket først når noen er valgt', async () => {
+  setFontScale(3);
+  mockAnswers = [{ ok: false, reason: 'pick_another', userIds: ['geir'], balls: [] }];
+  await open();
+  await waitFor(() => screen.getByLabelText('Bane, Bjørkli'));
+  await chooseDayAndTime();
+  await pressSubmit();
+  await waitFor(() => screen.getByTestId('knockout-other-geir'));
+  await fireEvent.press(screen.getByTestId('knockout-other-geir'));
+  await waitFor(() => screen.getByTestId('knockout-player-siri'));
+  expect(screen.queryByTestId('knockout-player-footer')).toBeNull();
+  expect(screen.getByTestId('knockout-add-guest')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('knockout-player-siri'));
+  expect(within(screen.getByTestId('knockout-player-footer')).getByText('Velg Siri')).toBeTruthy();
 });
 
 it('en ny bane tømmer teen, og en satt opp runde kan ikke settes opp igjen', async () => {
