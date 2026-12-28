@@ -1,14 +1,17 @@
 // The sheet for one match in a knockout (#3199): who met whom, how it ended, and
-// every hole. The list and the tree open the same one, and the web page gets it too.
+// every hole. The list, the board and the tree open the same one, and the web page gets it too.
 //
 // The rows come from `matchCard`, and what decided the match from the view, so the
 // sheet and the list never say different things about it.
 //
 // Pure file, no server imports: the app bundles it through Metro.
+import type { MiniCupMatchId } from '@/lib/games/miniCup';
+import type { GameStatus } from '@/lib/games/status';
 import { offCourseText, type MiniCupT, type MiniCupTextOptions } from '@/lib/leaderboard/miniCupText';
+import type { MiniCupResult } from '@/lib/scoring/modes/miniCup';
 import { canOpen, decideOf, named, resultOf, type KnockoutListOptions, type KnockoutListRow, type MatchAt } from './listText';
 import type { MatchHole } from './matchCard';
-import type { KnockoutBallView, KnockoutMatchView, KnockoutView } from './view';
+import { isAnotherOrder, matchView, type KnockoutBallView, type KnockoutMatchView, type KnockoutView } from './view';
 
 export type MatchSheetRow = Pick<MatchHole, 'hole' | 'strokes' | 'gets' | 'won'> & {
   /** «4», or «4/5» when the two have a par each. */
@@ -50,8 +53,48 @@ export function matchSheet(
 ): MatchSheet | null {
   const ball = view.balls.find((b) => b.gameId === gameId);
   const match = ball?.matches.find((m) => m.id === matchId);
-  if (!ball || !match) return null;
-  const decide = decideOf(view, ball, match, opts);
+  return ball && match ? sheetOf(ball, match, decideOf(view, ball, match, opts), opts) : null;
+}
+
+/** One round as the phone has it, with the strokes it has. */
+export type BoardBall = {
+  gameId: string;
+  status: GameStatus;
+  result: MiniCupResult;
+  /** The knockout the last time it was read. `null` for four players, and when the phone has not got it. */
+  knockout: KnockoutView | null;
+  canManage: boolean;
+};
+
+/**
+ * The sheets the board can open, by match. The holes come from the phone, so they are
+ * there without a connection. The knockout only adds what the phone cannot count itself:
+ * whether round 2 is set up, and that this one was corrected after it.
+ */
+export function boardSheets(
+  { gameId, status, result, knockout, canManage }: BoardBall,
+  words: MiniCupTextOptions,
+): Partial<Record<MiniCupMatchId, MatchSheet>> {
+  const known = knockout?.balls.find((ball) => ball.gameId === gameId);
+  // The strokes on the phone can be newer than the knockout: both have to say it.
+  const changedAfterLock = Boolean(known?.changedAfterLock && known.order && isAnotherOrder(known.order, result.players));
+  return Object.fromEntries(
+    result.matches
+      .flatMap((line) => matchView(result.bracket ?? null, line))
+      .flatMap((match) => {
+        const decide = knockout && known ? decideOf(knockout, { ...known, status }, match, { ...words, canManage }) : null;
+        const sheet = sheetOf({ status, changedAfterLock }, match, decide, words);
+        return sheet ? [[match.id, sheet]] : [];
+      }),
+  );
+}
+
+function sheetOf(
+  ball: Pick<KnockoutBallView, 'status' | 'changedAfterLock'>,
+  match: KnockoutMatchView,
+  decide: MatchSheet['decide'],
+  opts: MiniCupTextOptions,
+): MatchSheet | null {
   if (!canOpen(match, decide)) return null;
   const { t, nameOf } = opts;
   // A match with strokes, or one to decide, has both players.
@@ -69,7 +112,7 @@ export function matchSheet(
 const holesOf = ({ holes = [] }: KnockoutMatchView) => holes;
 const isPlayed = ({ strokes }: MatchHole) => !strokes.includes(null);
 
-function outcome(ball: KnockoutBallView, match: KnockoutMatchView, opts: MiniCupTextOptions): Pick<MatchSheet, 'result' | 'why'> {
+function outcome(ball: Pick<KnockoutBallView, 'status'>, match: KnockoutMatchView, opts: MiniCupTextOptions): Pick<MatchSheet, 'result' | 'why'> {
   const { t, nameOf } = opts;
   const { winnerUserId, decision, decidedOn, score, sides } = match;
   const last = holesOf(match).filter(isPlayed).at(-1)?.hole;
