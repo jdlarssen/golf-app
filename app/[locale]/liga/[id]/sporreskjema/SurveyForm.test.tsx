@@ -1,3 +1,4 @@
+import { Activity } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
@@ -47,6 +48,10 @@ const pick = (name: string) => fireEvent.click(screen.getByRole('radio', { name 
 const write = (value: string) => fireEvent.change(screen.getByRole('textbox'), { target: { value } });
 const status = () =>
   [screen.getByTestId('survey-progress'), screen.getByTestId('survey-minutes-left')].map((el) => el.textContent);
+
+/** Where «Logg inn» sends the player once they are signed in. */
+const afterSignIn = () =>
+  new URL(screen.getByRole<HTMLAnchorElement>('link', { name: 'Logg inn' }).href).searchParams.get('next');
 
 /** Answers the first question and goes on to question `number` without answering more. */
 function goToQuestion(number: number) {
@@ -241,10 +246,7 @@ describe('SurveyForm', () => {
     goToQuestion(LAST);
     forward();
     expect(await screen.findByTestId('survey-error')).toHaveTextContent('Du er logget ut');
-    expect(screen.getByRole('link', { name: 'Logg inn' })).toHaveAttribute(
-      'href',
-      `/login?next=/liga/${LEAGUE}/sporreskjema`,
-    );
+    expect(afterSignIn()).toBe(`/liga/${LEAGUE}/sporreskjema?sporsmal=12`);
     expect(window.sessionStorage).toHaveLength(1);
   });
 
@@ -309,8 +311,32 @@ describe('SurveyForm', () => {
     render(<Form selfOpened />);
     goToQuestion(LAST);
     forward();
-    const href = (await screen.findByRole('link', { name: 'Logg inn' })).getAttribute('href')!;
-    expect(new URL(href, 'http://localhost').searchParams.get('next')).toBe(`/liga/${LEAGUE}/sporreskjema?apnet=1`);
+    await screen.findByTestId('survey-error');
+    expect(afterSignIn()).toBe(`/liga/${LEAGUE}/sporreskjema?apnet=1&sporsmal=12`);
+  });
+
+  // Next hides a page one leaves, and shows it again as it was (`cacheComponents`).
+  it.each([
+    ['signed_out', 'Du er logget ut', false],
+    ['failed', 'Vi fikk ikke bekreftet', true],
+    ['closed', 'fordi skjemaet er stengt', true],
+  ])('left and shown again after %s: the message stands only while it is still true', async (outcome, message, stands) => {
+    action.mockResolvedValueOnce(outcome);
+    const page = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <Form />
+      </Activity>
+    );
+    const { rerender } = render(page('visible'));
+    goToQuestion(LAST);
+    pick('Nettsiden');
+    forward();
+    expect(await screen.findByTestId('survey-error')).toHaveTextContent(message);
+    rerender(page('hidden'));
+    rerender(page('visible'));
+    expect(screen.queryAllByTestId('survey-error')).toHaveLength(stands ? 1 : 0);
+    expect(status()[0]).toBe('Spørsmål 12 av 12');
+    expect(screen.getByRole('radio', { name: 'Nettsiden' })).toBeChecked();
   });
 
   it('«Ikke nå» is off while the answers are being sent', async () => {
