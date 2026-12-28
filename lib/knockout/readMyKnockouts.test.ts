@@ -6,6 +6,7 @@ import { gameIdOf, playersOf, seedKnockout, type BallInPlay } from './testing/pl
 const db = createFakeKnockoutDb();
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => db.client }));
 
+import { readKnockout } from './readKnockout';
 import { readMyKnockouts } from './readMyKnockouts';
 
 const round1 = (over: Partial<BallInPlay>[] = []): BallInPlay[] =>
@@ -34,6 +35,15 @@ describe('the knockouts a player is in now', () => {
         hasOpenMatch: false,
       },
     ]);
+  });
+
+  it('Home gets no strokes: the holes are in the answer for the knockout itself', async () => {
+    seedKnockout(db, { balls: round1([{}, { status: 'active', holes: 5 }]) });
+    const holes = /"(holes|strokes|gets|decidedOn)"/;
+    expect(JSON.stringify(await readKnockout('k1'))).toMatch(holes);
+    const home = await readMyKnockouts('a1');
+    expect(home).toHaveLength(1);
+    expect(JSON.stringify(home)).not.toMatch(holes);
   });
 
   it('nobody has a name to show for an opponent who is not known', async () => {
