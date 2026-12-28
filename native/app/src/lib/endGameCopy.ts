@@ -284,6 +284,8 @@ export const END_GAME_TEXT = {
   nextBoard: 'Du kommer rett til tavla med sluttresultatet.',
   /** #3174: rundekortet har ingen egen tavle. */
   nextCup: 'Du kommer rett til cupen.',
+  // #3199: en ball arrangøren ikke spiller i.
+  nextKnockout: 'Du kommer rett til sluttspillet, der alle matchene står.',
   // Sant fordi appen bare flipper status: «Resultatet er klart» og resten av
   // halen sendes av `app/api/cron/finish-pipeline` (pg_cron hvert minutt).
   nextNotified: 'Spillerne får beskjed om at resultatet er klart, som regel innen et minutt.',
