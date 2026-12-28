@@ -4985,6 +4985,7 @@
         "matchStartBody": "Når du starter matchen, låses banehandicap for hver spiller.",
         "matchStartBodyAutoStart": "Når du starter matchen, låses banehandicap for hver spiller. Matchen starter automatisk ved tee-off ({time}) hvis du ikke har startet den før.",
         "matchStartBlockedLead": "Matchen starter ikke før dette er ordnet:",
+        "roundLink": "Gå til runden",
         "playersLink": "Åpne spillerlista",
         "unassignedFlightsLinked": "Spillerne er ikke fordelt i flighter ennå. Del dem inn på <link>Startlista</link>.",
         "scheduledEditButton": "Rediger spillet",
