@@ -400,7 +400,7 @@ inn som den er, med adressen og passordet til **Apple-kontoen** i feltene over �
 notatet nevner ingen av delene selv. Google Play har sin egen konto og sin egen
 tekst (`play-store-metadata.md`, «App-tilgang»).
 
-**Lengden:** Apples Notes-felt tar maks 4 000 byte. Malen er 3 943 byte, målt med
+**Lengden:** Apples Notes-felt tar maks 4 000 byte. Malen er 3 946 byte, målt med
 `wc -c` på teksten i blokka (med linjeskift til slutt). Linjene er ikke brutt, så det du
 limer inn, er det som er målt. Mål på nytt med `wc -c` hvis du endrer noe, og hold den
 under 3 950.
@@ -451,7 +451,7 @@ End what you created or started first, also a league round. Round: open it, tap 
 
 USER CONTENT (1.2)
 A word filter refuses offensive words in names, round names and prizes. The terms forbid offensive content and harassment.
-Report or block: "Profil" > "Venner" > "Sam Parker" > "Rapporter eller blokker", or the link at the bottom of a round. We answer within 24 hours. Undo a block under "Personvern og konto" > "Blokkerte". "Kontakt oss" (Contact us) is there too.
+Report or block: "Profil" > "Venner" > "Sam Parker" > "Rapporter eller blokker", or the link at the bottom of a round. We review it within 24 hours. Undo a block under "Personvern og konto" > "Blokkerte". "Kontakt oss" (Contact us) is there too.
 
 NOTIFICATIONS
 iOS asks only after a tap: the switch "Denne telefonen" under "Profil" > "Varsler og tema", or a card on home when no round is active.
