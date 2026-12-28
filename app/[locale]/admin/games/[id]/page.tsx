@@ -1287,16 +1287,10 @@ async function buildSections({
 
   // #3174: the start of a match is refused until its round has started.
   const doors = game.status === 'scheduled' && (await scheduledDoors(getAdminClient(), gameId));
-  // It is started on its own when its round started without it, or when a
-  // withdrawal decided the round. The start card then speaks of the match.
-  const startsAlone = doors && doors.start && game.source_game_id !== null;
-  const whyAlone =
-    startsAlone &&
-    tErrors(
-      doors.roundPlanned
-        ? startBlock ? 'match_round_decided_blocked' : 'match_round_decided'
-        : startBlock ? 'match_left_behind_blocked' : 'match_left_behind',
-    );
+  // A match started without its round: the start card speaks of the match.
+  const alone = doors ? doors.alone : null;
+  const startsAlone = alone !== null;
+  const whyAlone = alone?.why && tErrors(startBlock ? `${alone.why}_blocked` : alone.why);
   const autoStarts =
     teeOffLabel != null && !startBlock && (!startsAlone || Date.parse(game.scheduled_tee_off_at ?? '') > Date.now());
   const scheduledCta = doors && (

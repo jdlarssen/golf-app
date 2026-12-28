@@ -17,6 +17,7 @@
 // Ingen `default`-gren i noen av switch-ene. Legger noen til en kode i en av
 // unionene, faller `tsc` på den manglende returverdien — som er hele poenget
 // med å ha ett oversettelses-hjem.
+import type { StartsAloneReason } from '../../../../lib/games/startsWithoutRound';
 import { MODE_LABELS } from '../../../../lib/scoring/modes/types';
 import type { InviteFailure } from '../data/inviteToGame';
 import type { RosterActionFailure } from '../data/rosterActions';
@@ -53,6 +54,19 @@ export const START_ROUND_CONFIRM = {
   message: 'Starter du runden nå? Spillere kan begynne å taste slag. Redigering låses.',
   confirm: 'Start runden',
 } as const;
+
+/** #3174: samme bekreftelse for en match som startes uten runden sin (`startsWithoutRound`). */
+export const START_MATCH_CONFIRM = {
+  title: 'Start matchen nå',
+  message: 'Starter du matchen nå? Banehandicap låses for hver spiller.',
+  confirm: 'Start matchen',
+} as const;
+
+/** Grunnen over «Start matchen nå». Nettets `admin.game.errors`. */
+export const START_ALONE_TEXT: Record<StartsAloneReason, string> = {
+  match_left_behind: 'Runden startet uten denne matchen. Du kan starte den her.',
+  match_round_decided: 'Runden denne matchen hører til, ble avgjort da noen trakk seg. Du kan starte matchen her.',
+};
 
 /**
  * Selv-frafall (#1917) — etikettene og bekreftelsen begge flatene deler.

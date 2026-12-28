@@ -37,6 +37,8 @@ import {
   REOPEN_SCORECARD,
   reopenConfirmBody,
   reopenHint,
+  START_ALONE_TEXT,
+  START_MATCH_CONFIRM,
   START_ROUND_CONFIRM,
   WITHDRAW_SELF,
 } from './rosterCopy';
@@ -373,6 +375,14 @@ describe('START_ROUND_CONFIRM', () => {
   // #1980: bekreftelsen før «Start runden nå» er webbens ord for ord.
   it('spør med webbens startRoundConfirm', () => {
     expect(START_ROUND_CONFIRM.message).toBe(source.admin.game.buttons.startRoundConfirm);
+    expect(START_ROUND_CONFIRM.title).toBe(source.admin.game.buttons.startRoundNow);
+  });
+
+  // #3174: en match som startes uten runden sin.
+  it('en match har nettets ord for match, og de samme grunnene', () => {
+    const { buttons, sections, errors } = source.admin.game;
+    expect(START_MATCH_CONFIRM).toMatchObject({ title: buttons.startMatchNow, message: buttons.startMatchConfirm, confirm: sections.startMatch });
+    expect(START_ALONE_TEXT).toEqual({ match_left_behind: errors.match_left_behind, match_round_decided: errors.match_round_decided });
   });
 });
 

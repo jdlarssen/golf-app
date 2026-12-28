@@ -13,7 +13,7 @@ vi.mock('@/app/[locale]/admin/games/[id]/actions', () => ({
 import { CreatorControls } from './CreatorControls';
 
 const ALONE = { is_round_card: false, source_game_id: null };
-const OPEN = { start: true, time: true };
+const OPEN = { start: true, time: true, alone: null };
 
 describe('CreatorControls', () => {
   it.each([
@@ -42,7 +42,7 @@ describe('CreatorControls', () => {
   });
 
   it('#3174: a match that reads another round is not started, changed or cancelled on its own', () => {
-    render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff game={{ is_round_card: false, source_game_id: 'card-1' }} doors={{ start: false, time: true }} />);
+    render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff game={{ is_round_card: false, source_game_id: 'card-1' }} doors={{ ...OPEN, start: false }} />);
     expect(screen.queryByTestId('creator-edit-link')).toBeNull();
     expect(screen.queryByTestId('creator-delete-link')).toBeNull();
     expect(screen.queryByTestId('start-scheduled-game')).toBeNull();
@@ -56,13 +56,21 @@ describe('CreatorControls', () => {
   });
 
   it('#3174: a match the start of its round did not reach is started here', () => {
-    render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff game={{ is_round_card: false, source_game_id: 'card-1' }} doors={OPEN} />);
+    render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff game={{ is_round_card: false, source_game_id: 'card-1' }} doors={{ ...OPEN, alone: { why: 'match_left_behind' } }} />);
     expect(screen.getByRole('button', { name: 'Start matchen nå' })).toBeInTheDocument();
     expect(screen.queryByTestId('creator-delete-link')).toBeNull();
   });
 
+  it.each([
+    ['an ordinary round', { is_round_card: false, source_game_id: null }],
+    ['the round of a cup group', { is_round_card: true, source_game_id: null }],
+  ])('#3174: %s is still called a round', (_what, game) => {
+    render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff game={game} doors={OPEN} />);
+    expect(screen.getByRole('button', { name: 'Start runden nå' })).toBeInTheDocument();
+  });
+
   it('#3174: no link to the start time where the move page refuses', () => {
-    render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff={false} game={{ is_round_card: true, source_game_id: null }} doors={{ start: true, time: false }} />);
+    render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff={false} game={{ is_round_card: true, source_game_id: null }} doors={{ ...OPEN, time: false }} />);
     expect(screen.queryByTestId('creator-move-link')).toBeNull();
     expect(screen.getByTestId('start-scheduled-game')).toBeInTheDocument();
   });

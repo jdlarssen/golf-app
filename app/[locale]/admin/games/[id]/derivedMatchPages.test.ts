@@ -352,6 +352,7 @@ describe('the pages of a match that reads another round', () => {
     ['a match its finished round was played without', { source_game_id: 'host-1' }, [], 'finished', null, 'Runden startet uten denne matchen. Den kan ikke startes før det som står over, er ordnet.'],
     ['a match whose round a withdrawal decided', { source_game_id: 'host-1' }, [], 'scheduled', { startsAlone: true }, 'Runden denne matchen hører til, ble avgjort da noen trakk seg. Matchen kan ikke startes før det som står over, er ordnet.'],
     ['an ordinary game', { source_game_id: null, tournament_id: null }, [], 'active', { hasMatches: false, startsAlone: false }, null],
+    ['a ball in a knockout', { source_game_id: null, tournament_id: null, game_mode: 'mini_cup' }, [], 'active', { hasMatches: false, startsAlone: false }, null],
   ])('%s, with a player outside the matches', async (_what, links, matches, round, handed, why) => {
     startBlock.current = { reason: 'player_outside_matches' };
     const game = {
@@ -390,7 +391,7 @@ describe('the pages of a match that reads another round', () => {
     const start = body.find((el) => el.type === StartScheduledGameButton)!.props as { label: string; confirmText: string };
     expect(start.label).toBe(why ? 'Start matchen nå' : 'Start runden nå');
     expect(start.confirmText).toContain(why ? 'Starter du matchen nå?' : 'Starter du runden nå?');
-    expect(body.some((el) => el.type === FlighterSeksjon)).toBe(_what === 'an ordinary game');
+    expect(body.some((el) => el.type === FlighterSeksjon)).toBe(['an ordinary game', 'a ball in a knockout'].includes(_what));
   });
 
   // The row of every match goes with the round, so the page says how many.

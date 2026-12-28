@@ -456,6 +456,45 @@ describe('OrganiserSection — når et planlagt spill kan startes', () => {
     expect(onOpenRound).toHaveBeenCalledWith('round-1');
   });
 
+  // Samme regel som nettet (`startsWithoutRound`): matchen omtales som match, og
+  // grunnen står over knappen. Alt annet er en runde.
+  const LEFT_BEHIND = 'Runden startet uten denne matchen. Du kan starte den her.';
+  it.each<[string, Partial<GameBundle['game']>, SourceRound | null, 'Matchen' | 'Runden', string | null]>([
+    ['en match som ble igjen', match, round('active'), 'Matchen', LEFT_BEHIND],
+    ['en match der et trekk har avgjort runden', match, round('scheduled', WITHDREW), 'Matchen', 'Runden denne matchen hører til, ble avgjort da noen trakk seg. Du kan starte matchen her.'],
+    ['en match der runden ikke kan leses', match, null, 'Matchen', null],
+    ['en vanlig runde', {}, null, 'Runden', null],
+    ['en runde i en cup', { tournamentId: 'cup-1', isRoundCard: true, gameMode: 'solo_strokeplay' }, null, 'Runden', null],
+    ['en ball i Sluttspill', { gameMode: 'mini_cup' }, null, 'Runden', null],
+  ])('%s: navnet på det som startes', async (_what, game, sourceRound, what, why) => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    (startRoundNow as jest.Mock).mockResolvedValue({ ok: true, alreadyRunning: false });
+    await render(
+      <OrganiserSection
+        bundle={{ ...bundle('scheduled', game), sourceRound }}
+        userId={ME}
+        onChanged={jest.fn()}
+        onFinish={jest.fn()}
+        onOpenPayments={jest.fn()}
+      />,
+    );
+    const word = what.toLowerCase();
+    expect(screen.getByTestId('organiser-start')).toHaveTextContent(`Start ${word} nå`);
+    if (why) expect(screen.getByTestId('organiser-start-alone')).toHaveTextContent(why);
+    else expect(screen.queryByTestId('organiser-start-alone')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('organiser-start'));
+    const [title, message, buttons] = alert.mock.calls[0]!;
+    alert.mockRestore();
+    expect(title).toBe(`Start ${word} nå`);
+    expect(message).toContain(`Starter du ${word} nå?`);
+    expect(buttons?.map((b) => b.text)).toContain(`Start ${word}`);
+    await act(async () => {
+      buttons!.find((b) => b.style === 'destructive')!.onPress!();
+    });
+    expect(screen.getByTestId('organiser-notice')).toHaveTextContent(`${what} er i gang.`);
+  });
+
   // Nina har trukket seg fra en fourball. Om Jon spiller alene, velges i cupen.
   it.each<[string, Record<string, unknown>, boolean, string | null]>([
     ['ingen har valgt', {}, false, 'Noen har trukket seg. Velg i cupen om makkeren skal spille alene.'],
