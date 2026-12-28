@@ -140,7 +140,7 @@ function treeMatch(
   const row = shown.rows.find(({ matchId }) => matchId === id);
   // The card has no room for the ball. A list has it over the matches; here only a screen reader says it.
   const inBall = round === 1 ? [t('list.inBall', { ball: ballLabel(1, ball) }), shown.time, shown.note] : [];
-  const spoken = (label: string) => [label, ...inBall].filter(Boolean).join(', ');
+  const spoken = (label: string) => [inBall.length ? label.replace(/\.$/, '') : label, ...inBall].filter(Boolean).join(', ');
   const bracket = { size: view.size, round, ball };
   const name = `${t('matchName', named(knockoutMatchName(bracket, id)!))}:`;
   if (!row && round === 1) {

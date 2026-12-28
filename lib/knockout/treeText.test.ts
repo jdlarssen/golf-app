@@ -102,6 +102,11 @@ describe('a card', () => {
     expect(live).toMatchObject({ result: null, label: 'Kvartfinale: Eva mot Hanne, Hull 1–9, Eva leder med 3 hull, ball B, kl. 08:20' });
   });
 
+  it('says a sentence without its full stop when more comes after it', async () => {
+    const tree = await treeOf(round1(8, [{ strokes: { a3: 4, a4: 4 } }]));
+    expect(tree.columns[0].matches[1].label).toBe('Kvartfinale: Bo mot Cato, Bo vant, Likt, Bo står først i oppsettet, ball A, kl. 08:10');
+  });
+
   it('says who the organiser chose, and leads to the choice', async () => {
     const balls = round1(8, [{ status: 'active', holes: 0, awarded: [{ match: 'sf1', seat: 2 }] }, { status: 'active' }]);
     const [chosen, open] = (await treeOf(balls, { canManage: true })).columns[0].matches;
