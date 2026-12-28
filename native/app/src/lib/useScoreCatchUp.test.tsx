@@ -74,26 +74,104 @@ describe('useScoreCatchUp', () => {
     expect(mockSubscribeTeeShots).not.toHaveBeenCalled();
   });
 
-  // #3174: til da er et tomt hull ikke nødvendigvis tomt.
-  it('uten svar gir ventingen opp etter taket, og et nytt spill venter på sitt eget svar', async () => {
-    jest.useFakeTimers();
-    try {
-      mockSeedScores.mockImplementation(() => new Promise(() => undefined));
-      const reload = jest.fn(async () => undefined);
-      const { result, rerender } = await renderHook(({ id }: { id: string }) => useScoreCatchUp(id, reload), {
+  // #3174: til slagene er hentet, er et tomt hull ikke nødvendigvis tomt.
+  describe('om slagene er hentet siden skjermen ble åpnet', () => {
+    type Answer = { ok: () => void; fail: () => void };
+    let fetches: Answer[];
+    const reload = jest.fn(async () => true);
+    const open = async (opts: Parameters<typeof useScoreCatchUp>[2] = {}) => {
+      const view = await renderHook(({ id }: { id: string }) => useScoreCatchUp(id, reload, opts), {
         initialProps: { id: GAME },
       });
-      mockFocus.callback?.();
-      await act(async () => { jest.advanceTimersByTime(GAME_BUNDLE_TIMEOUT_MS - 1); });
-      expect(result.current.answered).toBe(false);
-      await act(async () => { jest.advanceTimersByTime(1); });
-      expect(result.current.answered).toBe(true);
+      await act(async () => mockFocus.callback?.());
+      return view;
+    };
 
-      await rerender({ id: 'game-2' });
-      expect(result.current.answered).toBe(false);
-    } finally {
+    beforeEach(() => {
+      jest.useFakeTimers();
+      fetches = [];
+      mockSeedScores.mockImplementation(
+        () => new Promise((resolve, reject) => {
+          fetches.push({ ok: () => resolve(0), fail: () => reject(new Error('uten nett')) });
+        }),
+      );
+    });
+    afterEach(() => {
       jest.useRealTimers();
       mockSeedScores.mockImplementation(async () => 0);
-    }
+      mockSeedTeeShots.mockImplementation(async () => 0);
+    });
+
+    it('feilet, og hentet etter et nytt forsøk', async () => {
+      const { result } = await open();
+      expect(result.current.scoresState).toBe('waiting');
+      await act(async () => fetches[0]!.fail());
+      expect(result.current.scoresState).toBe('failed');
+
+      await act(async () => result.current.retry());
+      expect(result.current.scoresState).toBe('waiting');
+      await act(async () => fetches[1]!.ok());
+      expect(result.current.scoresState).toBe('fetched');
+    });
+
+    it('et nytt forsøk har sitt eget tak, og et sent svar gjelder likevel', async () => {
+      const { result } = await open();
+      await act(async () => { jest.advanceTimersByTime(GAME_BUNDLE_TIMEOUT_MS - 1); });
+      expect(result.current.scoresState).toBe('waiting');
+      await act(async () => { jest.advanceTimersByTime(1); });
+      expect(result.current.scoresState).toBe('failed');
+
+      await act(async () => result.current.retry());
+      await act(async () => { jest.advanceTimersByTime(GAME_BUNDLE_TIMEOUT_MS - 1); });
+      expect(result.current.scoresState).toBe('waiting');
+      await act(async () => { jest.advanceTimersByTime(1); });
+      expect(result.current.scoresState).toBe('failed');
+
+      await act(async () => fetches[0]!.ok());
+      expect(result.current.scoresState).toBe('fetched');
+    });
+
+    it('et eldre forsøk som feiler, stopper ikke det nye', async () => {
+      const { result } = await open();
+      await act(async () => { jest.advanceTimersByTime(GAME_BUNDLE_TIMEOUT_MS); });
+      await act(async () => result.current.retry());
+      await act(async () => fetches[0]!.fail());
+      expect(result.current.scoresState).toBe('waiting');
+      await act(async () => fetches[1]!.fail());
+      expect(result.current.scoresState).toBe('failed');
+    });
+
+    it('hentet én gang gjelder, også når en senere henting feiler', async () => {
+      const { result } = await open();
+      await act(async () => fetches[0]!.ok());
+      await act(async () => mockFocus.callback?.());
+      await act(async () => fetches[1]!.fail());
+      expect(result.current.scoresState).toBe('fetched');
+      expect(result.current.seedFailed).toBe(true);
+    });
+
+    it.each([
+      ['feiler', () => Promise.reject(new Error('uten nett'))],
+      ['henger', () => new Promise<number>(() => undefined)],
+    ])('utslag som %s, holder ikke slagene igjen', async (_what, teeShots) => {
+      mockSeedTeeShots.mockImplementation(teeShots);
+      const { result } = await open({ reloadTeeShots: async () => undefined });
+      await act(async () => fetches[0]!.ok());
+      expect(result.current.scoresState).toBe('fetched');
+    });
+
+    it('slag som ikke kunne leses på telefonen etterpå, er ikke hentet', async () => {
+      reload.mockResolvedValueOnce(false);
+      const { result } = await open();
+      await act(async () => fetches[0]!.ok());
+      expect(result.current.scoresState).toBe('failed');
+    });
+
+    it('et nytt spill venter på sitt eget svar', async () => {
+      const { result, rerender } = await open();
+      await act(async () => fetches[0]!.ok());
+      await rerender({ id: 'game-2' });
+      expect(result.current.scoresState).toBe('waiting');
+    });
   });
 });

@@ -106,6 +106,8 @@ import { getDb, listConflictsForGame, listQueue, listTeeShotQueue } from '../dat
 import { onStrokeReplaced } from '../data/strokeReplaced';
 import { emptyHoleCanLeaveMatchOpen } from '../../../../lib/games/emptyHoleInMatch';
 import { conflictText } from '../lib/syncBannerCopy';
+import { ERROR_BOUNDARY_TEXT } from '../lib/errorBoundaryCopy';
+import { SEED_FAILED_TEXT } from '../lib/seedCopy';
 import { refreshGameBundle } from '../data/gameBundle';
 import { submitCard } from '../data/submitCard';
 import { fetchMarkerOptions } from '../data/marker';
@@ -350,7 +352,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
         .then(() => Promise.all([reload(), reloadTeeShots()]));
     }, [refreshQueue, reload, reloadTeeShots]),
   );
-  const { answered: scoresAnswered } = useScoreCatchUp(gameId, reload, {
+  const { scoresState, retry: retryScores } = useScoreCatchUp(gameId, reload, {
     reloadTeeShots: minTeeShots != null ? reloadTeeShots : undefined,
   });
 
@@ -709,11 +711,13 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   // også til utslagene er lest, som køen (#2219): før det vet vi ikke om noen
   // mangler.
   const queueBlocked = queued === null || queued > 0 || (minTeeShots != null && !teeShots.loaded);
-  // #3174: første gang kortet åpnes på telefonen, ligger slagene bare på
-  // serveren. Leveringen teller ikke tomme hull før hentingen har svart.
-  const fetchingScores = missing > 0 && !scoresAnswered;
-  const submitBlocked = queueBlocked || fetchingScores;
   const syncing = queued !== null && queued > 0;
+  // #3174: første gang kortet åpnes på telefonen, ligger slagene bare på
+  // serveren. Leveringen teller ikke tomme hull før de er hentet.
+  const scoresUnknown = missing > 0 && scoresState !== 'fetched';
+  const submitBlocked = queueBlocked || scoresUnknown;
+  // Slagene i køen går først: da sier knappen det.
+  const offerRetry = scoresUnknown && scoresState === 'failed' && !syncing && !busy;
   const syncingLabel = queueSyncingLabel(queueCounts);
 
   const onSubmitPress = () => {
@@ -898,7 +902,16 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
             {markerPicker}
             {fixedNote}
             {handOverNote}
-            {teeShotBox ? (
+            {offerRetry ? (
+              <>
+                <Text style={ui.muted} testID="scores-not-fetched">
+                  {SEED_FAILED_TEXT}
+                </Text>
+                <Tap accessibilityRole="button" style={ui.buttonSecondary} onPress={retryScores} testID="scores-retry">
+                  <Text style={ui.buttonSecondaryText}>{ERROR_BOUNDARY_TEXT.retry}</Text>
+                </Tap>
+              </>
+            ) : teeShotBox ? (
               <TeeShotLockedSubmit
                 label={submitLabel}
                 boxRef={teeShotBoxRef}
@@ -918,7 +931,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
                   ? 'Leverer …'
                   : syncing
                     ? syncingLabel
-                    : fetchingScores
+                    : scoresUnknown
                       ? 'Henter scorekortet …'
                       : submitLabel}
               </Text>

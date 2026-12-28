@@ -52,6 +52,7 @@ import { clearUnsavedChoices, startChoiceSave } from '../../../../lib/choices/un
 import { loadGameBundle, refreshGameBundle } from '../data/gameBundle';
 import { drainQueue } from '../data/syncWorker';
 import type { ScreenProps } from '../navigation';
+import { SEED_FAILED_TEXT } from '../lib/seedCopy';
 import { rememberFinals } from '../lib/seenFinals';
 import { cupBundle, cupScores } from '../test/miniCupFixtures';
 import { mockKeyboard } from '../test/keyboardMock';
@@ -930,34 +931,84 @@ describe('Scorecard', () => {
       }));
     const { seedGameScores } = require('../data/seedScores') as { seedGameScores: jest.Mock };
     let answer: { resolve: (rows: number) => void; reject: (err: Error) => void };
+    let alert: jest.SpyInstance | undefined;
 
     beforeEach(() => {
       seedGameScores.mockImplementation(() => new Promise((resolve, reject) => (answer = { resolve, reject })));
       mockState.bundle = { ...mockRevealBundle, game: { ...mockRevealBundle.game, id: 'ny', scoreVisibility: 'live' } } as never;
       mockState.queue = Promise.resolve([]);
+      mockState.scores = [];
     });
     afterEach(() => {
+      alert?.mockRestore();
       seedGameScores.mockImplementation(async () => 0);
     });
 
-    it.each([
-      ['hentingen svarer', () => { mockState.scores = strokes(14); answer.resolve(14); }, '4 hull står uten slag'],
-      ['hentingen feiler', () => answer.reject(new Error('uten nett')), '18 hull står uten slag'],
-    ])('leveringen venter, og spør om hullene når %s', async (_what, finish, question) => {
-      const { Alert } = require('react-native');
-      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-      mockState.scores = [];
+    const open = async () => {
+      alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
       await render(scorecardElement('ny', jest.fn()));
-      const button = () => screen.getByTestId('submit-scorecard');
-      await waitFor(() => expect(button()).toHaveTextContent('Henter scorekortet …'));
-      expect(button()).toBeDisabled();
-
-      await act(async () => finish());
+    };
+    const button = () => screen.getByTestId('submit-scorecard');
+    const waiting = () => waitFor(() => expect(button()).toHaveTextContent('Henter scorekortet …'));
+    const failed = () => waitFor(() => expect(screen.getByTestId('scores-not-fetched')).toHaveTextContent(SEED_FAILED_TEXT));
+    /** Leveringen er åpen, og spørsmålet teller hullene som faktisk er tomme. */
+    const asksAboutFourHoles = async () => {
       await waitFor(() => expect(button()).toBeEnabled());
       expect(button()).toHaveTextContent('Lever scorekort');
+      expect(screen.queryByTestId('scores-not-fetched')).toBeNull();
       await fireEvent.press(button());
-      expect(alert.mock.calls[0]![1]).toContain(question);
-      alert.mockRestore();
+      expect(alert!.mock.calls[0]![1]).toContain('4 hull står uten slag');
+    };
+    const arrive = () => act(async () => { mockState.scores = strokes(14); answer.resolve(14); });
+    const fail = () => act(async () => answer.reject(new Error('uten nett')));
+
+    it('leveringen venter, og spør om hullene når hentingen svarer', async () => {
+      await open();
+      await waiting();
+      expect(button()).toBeDisabled();
+      await arrive();
+      await asksAboutFourHoles();
+    });
+
+    it('feiler hentingen, står «Prøv igjen» der leveringen sto, til slagene er hentet', async () => {
+      await open();
+      await waiting();
+      await fail();
+      await failed();
+      expect(screen.queryByTestId('submit-scorecard')).toBeNull();
+
+      await fireEvent.press(screen.getByText('Prøv igjen'));
+      await waiting();
+      expect(button()).toBeDisabled();
+      await fail();
+      await failed();
+      expect(alert).not.toHaveBeenCalled();
+
+      await fireEvent.press(screen.getByText('Prøv igjen'));
+      await arrive();
+      await asksAboutFourHoles();
+    });
+
+    it('kommer svaret etter taket, åpner leveringen uten et trykk', async () => {
+      jest.useFakeTimers();
+      try {
+        await open();
+        await waiting();
+        await act(async () => { jest.advanceTimersByTime(GAME_BUNDLE_TIMEOUT_MS); });
+        await failed();
+        await arrive();
+        await asksAboutFourHoles();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('et kort uten tomme hull leveres som før, også når hentingen feilet', async () => {
+      mockState.scores = strokes(18);
+      await open();
+      await fail();
+      await waitFor(() => expect(button()).toBeEnabled());
+      expect(screen.queryByTestId('scores-not-fetched')).toBeNull();
     });
 
     it('et kort uten tomme hull venter ikke', async () => {
