@@ -55,9 +55,15 @@ describe('CreatorControls', () => {
     expect(screen.getByTestId('creator-move-link')).toBeInTheDocument();
   });
 
-  it('#3174: a match the start of its round did not reach is started here', () => {
-    render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff game={{ is_round_card: false, source_game_id: 'card-1' }} doors={{ ...OPEN, alone: { why: 'match_left_behind' } }} />);
-    expect(screen.getByRole('button', { name: 'Start matchen nå' })).toBeInTheDocument();
+  it.each([
+    ['match_left_behind', false, 'Runden startet uten denne matchen. Du kan starte den her.'],
+    ['match_left_behind', true, 'Runden startet uten denne matchen. Den kan ikke startes før det som står over, er ordnet.'],
+    ['match_round_decided', false, 'Runden denne matchen hører til, ble avgjort da noen trakk seg. Du kan starte matchen her.'],
+    ['match_round_decided', true, 'Runden denne matchen hører til, ble avgjort da noen trakk seg. Matchen kan ikke startes før det som står over, er ordnet.'],
+  ] as const)('#3174: a match started without its round says why over the button: %s, blocked %s', (why, startBlocked, text) => {
+    render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff game={{ is_round_card: false, source_game_id: 'card-1' }} doors={{ ...OPEN, alone: { why } }} startBlocked={startBlocked} />);
+    const button = screen.getByRole('button', { name: 'Start matchen nå' });
+    expect(screen.getByText(text).compareDocumentPosition(button)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(screen.queryByTestId('creator-delete-link')).toBeNull();
   });
 
@@ -67,6 +73,7 @@ describe('CreatorControls', () => {
   ])('#3174: %s is still called a round', (_what, game) => {
     render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff game={game} doors={OPEN} />);
     expect(screen.getByRole('button', { name: 'Start runden nå' })).toBeInTheDocument();
+    expect(screen.queryByTestId('start-alone-why')).toBeNull();
   });
 
   it('#3174: no link to the start time where the move page refuses', () => {

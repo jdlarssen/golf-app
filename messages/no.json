@@ -4916,6 +4916,7 @@
         "scheduled": "Spillet er publisert. Spillerne ser det nå i Mine spill.",
         "updated": "Endringene er lagret.",
         "started": "Runden er i gang. Spillerne kan taste slag.",
+        "match_started": "Matchen er i gang.",
         "admin_approved": "Scorekort godkjent på vegne av flighten.",
         "finished": "{result, select, cup {Runden er avsluttet. Resultatet kommer når cupen avsluttes.} none {Runden er avsluttet.} other {Spillet er avsluttet. Leaderboard er åpen for alle.}}",
         "scorecard_reopened": "Scorekortet er åpnet for redigering.",

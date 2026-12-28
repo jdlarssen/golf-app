@@ -28,6 +28,7 @@ export function CreatorControls({
   hasTeeOff,
   game,
   doors,
+  startBlocked = false,
 }: {
   gameId: string;
   status: GameStatus;
@@ -37,9 +38,13 @@ export function CreatorControls({
   game: BundleLinks;
   /** #3174: what the server lets through while the game is scheduled. */
   doors: Pick<ScheduledDoors, 'start' | 'time' | 'alone'>;
+  /** #3174: `CreatorStartBlockNotice` stands above and says why the start is refused. */
+  startBlocked?: boolean;
 }) {
   const t = useTranslations('game.home');
   const tButtons = useTranslations('admin.game.buttons');
+  const tErrors = useTranslations('admin.game.errors');
+  const why = doors.alone?.why;
   // Pre-start: edit + delete the whole game. Roster management («Styr spillere»)
   // opens once registration is live and stays available through active play
   // (where it becomes withdraw + approval-override). Finished → nothing.
@@ -62,6 +67,11 @@ export function CreatorControls({
               <ChevronRightIcon className="shrink-0 text-muted" />
             </Card>
           </SmartLink>
+        )}
+        {status === 'scheduled' && doors.start && why && (
+          <p className="text-sm text-muted" data-testid="start-alone-why">
+            {tErrors(startBlocked ? `${why}_blocked` : why)}
+          </p>
         )}
         {status === 'scheduled' && doors.start && (
           <StartScheduledGameButton

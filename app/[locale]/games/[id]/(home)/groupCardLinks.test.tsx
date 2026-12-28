@@ -8,8 +8,10 @@ import { buildSupabaseMock } from '@/tests/serverActionMocks';
 
 vi.mock('next/server', async (original) => ({ ...(await original<typeof import('next/server')>()), after: vi.fn() }));
 vi.mock('@/lib/games/getGameWithPlayers', () => ({ getGameWithPlayers: vi.fn() }));
-const admin = vi.hoisted(() => ({ games: [] as unknown[] }));
-vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => buildSupabaseMock([], {}, { byTable: { games: admin.games as never } }) }));
+const admin = vi.hoisted(() => ({ games: [] as unknown[], cup: 'active' }));
+vi.mock('@/lib/supabase/admin', () => ({
+  getAdminClient: () => buildSupabaseMock([], {}, { byTable: { games: admin.games as never, tournaments: [{ data: { status: admin.cup }, error: null }] } }),
+}));
 const joins = { courses: { name: 'Bogstad' }, tee_boxes: null, hcp_allowance_pct: 100, hcp_max_strokes: null };
 vi.mock('./gameContext', () => ({
   getGameContext: async () => ({
@@ -28,7 +30,9 @@ vi.mock('@/lib/games/startScheduledGame', () => ({ startScheduledGame: vi.fn() }
 vi.mock('@/lib/notifications/events', () => ({ notifyPlayersGameStarted: vi.fn() }));
 vi.mock('@/lib/games/syncDerivedGamesStatus', () => ({ startDerivedGames: vi.fn() }));
 vi.mock('./FinishGameCard', () => ({ FinishGameCard: () => null }));
-vi.mock('./ScheduledActionsCard', () => ({ ScheduledActionsCard: () => null }));
+vi.mock('./ScheduledActionsCard', () => ({
+  ScheduledActionsCard: ({ calendarHref }: { calendarHref: string | null }) => calendarHref && <a data-testid="calendar" href={calendarHref} />,
+}));
 vi.mock('../GameStartListener', () => ({ GameStartListener: () => null }));
 vi.mock('./FlightRoster', () => ({ FlightRoster: () => null, FlightRosterSkeleton: () => null }));
 vi.mock('./CupStandingsLink', () => ({ CupStandingsLink: () => null }));
@@ -116,6 +120,33 @@ describe('«Start runden nå» on the game page', () => {
       .then((page: { type: (p: object) => Promise<React.ReactElement>; props: object }) => page.type(page.props)));
     expect(queryByTestId('start-scheduled-game') !== null).toBe(reason === null);
     expect(queryByTestId('start-closed-banner')?.textContent ?? null).toBe(reason);
+  });
+});
+
+it('#3174: the receipt of a match started without its round', async () => {
+  vi.mocked(getGameWithPlayers).mockResolvedValue({ game: game('active', { source_game_id: 'card-1' }), players: [me] } as never);
+  const { getByTestId } = render(await GameHomePage({ params: Promise.resolve({ id: 'g1', locale: 'no' }), searchParams: Promise.resolve({ status: 'match_started' }) } as never));
+  expect(getByTestId('game-status-match_started')).toHaveTextContent('Matchen er i gang.');
+});
+
+// #3174: a match that will not be played has no place in a calendar.
+describe('«Legg til i kalender» on the game page', () => {
+  const OUT = '2026-12-20T10:00:00Z';
+  const NOT_PLAYED = 'Denne kampen blir ikke spilt.';
+  it.each<[string, string, string | null, object, boolean]>([
+    ['a withdrawal decided the match', 'active', OUT, {}, false],
+    ['the cup is finished', 'finished', null, {}, false],
+    ['nobody withdrew', 'active', null, {}, true],
+    ['a round outside a cup, with a withdrawal', 'active', OUT, { tournament_id: null }, true],
+  ])('%s', async (_what, cup, withdrawn_at, over, offered) => {
+    admin.cup = cup;
+    vi.mocked(getGameWithPlayers).mockResolvedValue({
+      game: game('scheduled', { game_mode: 'singles_matchplay', mode_config: {}, tournament_id: 'cup', scheduled_tee_off_at: '2099-06-01T10:00:00Z', ...over }),
+      players: [{ ...me, submitted_at: null }, { ...me, user_id: 'nina', team_number: 2, submitted_at: null, withdrawn_at }],
+    } as never);
+    const { container, queryByTestId } = render(await GameHomePage({ params: Promise.resolve({ id: 'g1', locale: 'no' }), searchParams: Promise.resolve({}) } as never));
+    expect(container.querySelector('h1')?.textContent === NOT_PLAYED).toBe(!offered);
+    expect(queryByTestId('calendar') !== null).toBe(offered);
   });
 });
 

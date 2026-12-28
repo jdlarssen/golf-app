@@ -163,7 +163,7 @@ const STATUS_BANNER_KEYS: Record<string, string> = {
 // sentence in admin.game.banners: one string, one home, as with the error
 // banner below. #2480: «Flytt runden» lands here with ?status=moved or
 // ?status=moved_told (the group was told), or ?status=tee_off_set (#3174).
-const SHARED_STATUS_BANNER_CODES = new Set(['started', 'finished', 'moved', 'moved_told', 'tee_off_set']);
+const SHARED_STATUS_BANNER_CODES = new Set(['started', 'match_started', 'finished', 'moved', 'moved_told', 'tee_off_set']);
 
 // #1361: every ?error code a creator-facing redirect lands on /games/[id]
 // with (the endGame family, delete, edit, and /avslutt's not_active bounce),
@@ -912,6 +912,9 @@ export default async function GameHomePage({
     // and after tee-off, in place of the countdown, like a match decided by a
     // withdrawal (#1814). `cupRow` is already read for every unstarted cup match.
     const cupFinished = game.tournament_id != null && finishedCupBlocksPlay(cupRow?.status);
+    // #2204: never promise a start that will not come. A pending play-on choice
+    // can still get the match played (#1967).
+    const willNotBePlayed = cupFinished || (cupWithdrawalDecision !== null && !cupPlayOnPendingPartner);
     // #2204: what the organiser has to fix. Players learn it after tee-off
     // (E1), the creator also before.
     const structuralBlock = startBlock ?? creatorStartBlock;
@@ -971,9 +974,7 @@ export default async function GameHomePage({
             {t('registered')}
           </Kicker>
           <h1 className="mt-1.5 font-serif text-[26px] font-medium tracking-[-0.015em] leading-tight text-text">
-            {/* #2204: never promise a start that will not come. A pending
-                play-on choice can still get the match played (#1967). */}
-            {cupFinished || (cupWithdrawalDecision && !cupPlayOnPendingPartner)
+            {willNotBePlayed
               ? t('matchWillNotBePlayed')
               : structuralBlock || cupPlayOnPendingPartner
                 ? t('scorecardOpensWhenFixed')
@@ -989,7 +990,7 @@ export default async function GameHomePage({
         <ScheduledActionsCard
           gameId={id}
           guestRow={myBroughtGuest?.ok ? { guest: myBroughtGuest.guest } : null}
-          calendarHref={teeOffDate ? `/${locale}/games/${id}/calendar` : null}
+          calendarHref={teeOffDate && !willNotBePlayed ? `/${locale}/games/${id}/calendar` : null}
           mapHref={
             game.courses?.name
               ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(game.courses.name)}`
@@ -1277,7 +1278,7 @@ export default async function GameHomePage({
         {/* #428: rediger/slett for oppretter, også i venterommet (scheduled). */}
         {isCreator && (
           <div className="mx-4 mt-4">
-            <CreatorControls gameId={id} status={game.status} hasTeeOff={game.scheduled_tee_off_at != null} game={game} doors={doors} />
+            <CreatorControls gameId={id} status={game.status} hasTeeOff={game.scheduled_tee_off_at != null} game={game} doors={doors} startBlocked={creatorStartBlock !== null} />
           </div>
         )}
 

@@ -7,7 +7,7 @@ import { revalidatePath } from '@/lib/i18n/revalidateLocalePath';
 import { getServerClient } from '@/lib/supabase/server';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { requireAdmin, requireAdminOrCreator } from '@/lib/admin/auth';
-import { readFailed, reopenBlock, waitsForItsRound } from '@/lib/games/roundBundle';
+import { readFailed, reopenBlock, startByHand } from '@/lib/games/roundBundle';
 import { startScheduledGame } from '@/lib/games/startScheduledGame';
 import { endGameCore } from '@/lib/games/endGameCore';
 import { syncDerivedGamesStatus } from '@/lib/games/syncDerivedGamesStatus';
@@ -115,8 +115,9 @@ export async function startScheduledGameAction(gameId: string, returnTo?: 'game'
   const admin = getAdminClient();
 
   // #3174: a match that reads another round starts with it, never before.
-  const waits = await waitsForItsRound(admin, gameId).catch(readFailed);
-  if (waits !== false) redirect({ href: `${detailPath}?error=${waits ? 'derived_match_locked' : 'db_game'}`, locale });
+  const start = await startByHand(admin, gameId).catch(readFailed);
+  if (!start) redirect({ href: `${detailPath}?error=db_game`, locale });
+  if (start === 'waits') redirect({ href: `${detailPath}?error=derived_match_locked`, locale });
   const result = await startScheduledGame(admin, gameId);
   if (!result.ok) {
     if (result.reason === 'pending_players' && result.pendingUserIds && toSekretariat) {
@@ -154,7 +155,7 @@ export async function startScheduledGameAction(gameId: string, returnTo?: 'game'
   expireGameCache(gameId);
   revalidatePath(`/admin/games/${gameId}`);
   revalidatePath(`/games/${gameId}`);
-  redirect({ href: `${detailPath}?status=started`, locale });
+  redirect({ href: `${detailPath}?status=${start === 'without_round' ? 'match_started' : 'started'}`, locale });
 }
 
 /**
