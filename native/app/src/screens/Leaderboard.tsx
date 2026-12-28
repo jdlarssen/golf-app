@@ -401,6 +401,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
   }, [bundle, groupCard, scores, extras, userId]);
   const hasHero = heroModel !== null;
   const { knockoutId, sharedPlace } = useBallKnockout(bundle?.game ?? null, userId);
+  const openKnockout = knockoutId ? () => openOrReturn(navigation, 'Knockout', { knockoutId }) : undefined;
   const pill = (soloBoard ?? teamBoard ?? patsomeBoard)?.pill ?? null;
   const miniCup = bundle?.game.gameMode === 'mini_cup';
   const pillText =
@@ -671,7 +672,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
               extras={extras}
               sideWinners={sideWinners}
               resultHero={heroFor()}
-              onOpenKnockout={knockoutId ? () => openOrReturn(navigation, 'Knockout', { knockoutId }) : undefined}
+              onOpenKnockout={openKnockout}
               // Sitatet står i samme bånd som toppen, med lagtavlas krem. Under
               // en minicup går flaten med plassene opp i båndet, som solo-tavla.
               roundReport={reportFor(miniCup ? 'solo' : 'team')}
@@ -731,6 +732,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
           onReadMore={readMore}
           onReportLayout={onReportLayout}
           onOpenCard={openCard}
+          onOpenKnockout={openKnockout}
           viewerIsAdmin={viewerIsAdmin}
         />
       </ScrollView>
@@ -900,22 +902,31 @@ export function LeaderboardBody({
     />
   ) : null;
 
+  const knockoutLink = onOpenKnockout ? (
+    <OutlinedButton label={KNOCKOUT_TEXT.seeAll} onPress={onOpenKnockout} small testID="open-knockout" />
+  ) : null;
+
   if (view.kind === 'empty') {
     // Sideturneringen henger med: LD/CTP kåres av arrangøren og finnes selv om
     // ingen rakk å føre et slag.
     // #2752: en arrangør som ikke spiller, når kampen fra cup-rommet. RLS gir hen
     // spillet, men ikke slagene, så «ingen slag er ført» kan være usant her.
     const plays = bundle.players.some((player) => player.userId === userId);
+    // #3199: en ball i et sluttspill. Matchene står på siden for hele sluttspillet.
+    const inKnockout = !plays && knockoutBallOf(game.modeConfig) !== null;
     return (
       <>
         <CalmNote
           text={
             plays
               ? 'Ingen slag er ført ennå. Tabellen fyller seg mens dere spiller.'
-              : 'Du spiller ikke denne kampen, og her står ingen slag.'
+              : inKnockout
+                ? KNOCKOUT_TEXT.notInBall
+                : 'Du spiller ikke denne kampen, og her står ingen slag.'
           }
           testID="leaderboard-empty"
         />
+        {inKnockout ? <View style={styles.knockoutBelowNote}>{knockoutLink}</View> : null}
         {withdrawnSection}
         {sideSection}
       </>
@@ -981,11 +992,7 @@ export function LeaderboardBody({
         />
       ) : null}
       {plainTop ? <View style={styles.plainTable}>{table}</View> : table}
-      {onOpenKnockout ? (
-        <View style={styles.knockout}>
-          <OutlinedButton label={KNOCKOUT_TEXT.seeAll} onPress={onOpenKnockout} small testID="open-knockout" />
-        </View>
-      ) : null}
+      {resultHero && knockoutLink ? <View style={styles.knockout}>{knockoutLink}</View> : null}
       {roundReport ? (
         <RoundReportCard
           report={roundReport.report}
@@ -1045,4 +1052,5 @@ const styles = StyleSheet.create({
   boardSide: { marginTop: 12, marginHorizontal: 12 },
   teamSide: { marginTop: 12, marginHorizontal: 16 },
   knockout: { marginTop: 18, marginHorizontal: 16 },
+  knockoutBelowNote: { marginTop: 18 },
 });

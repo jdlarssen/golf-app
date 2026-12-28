@@ -1,7 +1,7 @@
 // #3199 (tegningene «Stillingen» og «Resultatet»). Type B: matchene og plassene
 // på skjermen, og toppen over dem. Setningene er dekket i `miniCupText.test.ts`.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { render, screen, waitFor, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { Dimensions, StyleSheet } from 'react-native';
 import type { ScreenProps } from '../navigation';
@@ -47,16 +47,17 @@ async function show(bundle: ReturnType<typeof cupBundle>, scores: ReturnType<typ
   mockScreen.bundle = bundle;
   mockScreen.scores = scores;
   const setOptions = jest.fn();
+  const navigation = { ...stackNavigation([{ name: 'Leaderboard', params: { gameId: bundle.game.id } }]), setOptions };
   await render(
     <Leaderboard
       {...({
         route: { params: { gameId: bundle.game.id } },
-        navigation: { ...stackNavigation([{ name: 'Leaderboard', params: { gameId: bundle.game.id } }]), setOptions },
+        navigation,
       } as unknown as ScreenProps<'Leaderboard'>)}
     />,
   );
   await waitFor(() => expect(screen.getByTestId('leaderboard-screen')).toBeTruthy());
-  return { header: () => setOptions.mock.calls.at(-1)?.[0] as { title?: string; header?: Header } };
+  return { navigation, header: () => setOptions.mock.calls.at(-1)?.[0] as { title?: string; header?: Header } };
 }
 
 const sections = () =>
@@ -98,6 +99,25 @@ describe('stillingen i en minicup', () => {
       'Du spiller ikke denne kampen, og her står ingen slag.',
     );
     expect(screen.queryByTestId('mini-cup-board')).toBeNull();
+  });
+
+  it.each(['active', 'finished'] as const)('en ball i et sluttspill du ikke spiller i (%s), viser vei til sluttspillet', async (status) => {
+    mockSession.userId = 'arrangor';
+    mockBall.knockoutId = 'k1';
+    const { navigation } = await show(cupBundle({ game: { status, modeConfig: ballSetup(8, 1, 2) } }), []);
+    expect(screen.getByTestId('leaderboard-empty')).toHaveTextContent(
+      'Du spiller ikke i denne ballen. Alle matchene står på siden for sluttspillet.',
+    );
+    await fireEvent.press(screen.getByTestId('open-knockout'));
+    expect(navigation.navigate).toHaveBeenCalledWith('Knockout', { knockoutId: 'k1' });
+  });
+
+  it('en som spiller i ballen, får samme tavle som før mens den pågår', async () => {
+    mockBall.knockoutId = 'k1';
+    await show(cupBundle({ game: { modeConfig: ballSetup(8, 1, 2) } }), []);
+    expect(screen.getByTestId('mini-cup-board')).toBeTruthy();
+    expect(screen.queryByTestId('leaderboard-empty')).toBeNull();
+    expect(screen.queryByTestId('open-knockout')).toBeNull();
   });
 
   it('slag bare på siste ni: ingen linje om hvor langt dere er kommet', async () => {

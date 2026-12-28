@@ -36,6 +36,7 @@ import { bottomPadding, setBottomInset } from '../test/safeAreaMock';
 import { finishCupRound, finishRound } from '../data/endGame';
 import type { BundleGame, BundlePlayer, GameBundle } from '../data/gameBundle';
 import { refreshGameBundle } from '../data/gameBundle';
+import { fetchKnockoutIdOf } from '../data/knockout';
 import { approveScorecard } from '../data/playerActions';
 import { reportedBoxView } from '../../../../lib/games/sideClaimReports';
 import { fetchReminderPreview, sendReminder } from '../data/remind';
@@ -51,6 +52,8 @@ import { HOLES_LEFT_NOTE } from '../lib/finishGapsCopy';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import type { ScreenProps } from '../navigation';
 import { withdrawSelf } from '../data/withdrawSelf';
+import { ballSetup } from '../test/miniCupFixtures';
+import { stackNavigation } from '../test/stackNavigation';
 import { fireForeground } from '../test/syncTriggersMock';
 import { mockQueueState, queuedStroke, resetQueue } from '../test/queueGateMock';
 import { EndGame } from './EndGame';
@@ -155,6 +158,7 @@ jest.mock('../data/remind', () => ({
   })),
   sendReminder: jest.fn(async () => ({ ok: true, reminded: 1 })),
 }));
+jest.mock('../data/knockout', () => ({ fetchKnockoutIdOf: jest.fn(async () => 'k1') }));
 jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 jest.mock('../data/playerActions', () => ({
   approveScorecard: jest.fn(async () => ({ ok: true, alreadyDone: false })),
@@ -223,12 +227,12 @@ function landedOnBoard(): boolean {
   return viaReplace || viaDispatch;
 }
 
-async function renderScreen() {
+async function renderScreen(over: object = {}) {
   await render(
     <EndGame
       {...({
         route: { params: { gameId: GAME_ID } },
-        navigation: { replace, dispatch, setOptions, goBack: jest.fn(), isFocused: () => true },
+        navigation: { replace, dispatch, setOptions, goBack: jest.fn(), isFocused: () => true, ...over },
       } as unknown as ScreenProps<'EndGame'>)}
     />,
   );
@@ -706,6 +710,53 @@ describe('EndGame', () => {
 
       await waitFor(() => expect(finishCupRound).toHaveBeenCalled());
       expect(landedOnBoard()).toBe(false);
+    });
+  });
+
+  describe('en ball i et sluttspill (#3199)', () => {
+    const ball = { gameMode: 'mini_cup', modeConfig: ballSetup(8, 1, 2) };
+    const delivered = (userId: string) => player({ userId, submittedAt: '2026-09-01T09:00:00.000Z' });
+    const stack = [
+      { name: 'Knockout', params: { knockoutId: 'k1' } },
+      { name: 'GameHome', params: { gameId: GAME_ID } },
+      { name: 'EndGame', params: { gameId: GAME_ID } },
+    ];
+
+    it('arrangøren som ikke spiller i den, kommer til sluttspillet, og bekreftelsen sier det', async () => {
+      setBundle([delivered(MATE)], ball);
+      const { getState, popTo } = stackNavigation(stack);
+      await renderScreen({ getState, popTo });
+
+      await fireEvent.press(screen.getByTestId('end-game-submit'));
+      expect(screen.getByText('Du kommer rett til sluttspillet, der alle matchene står.')).toBeTruthy();
+      expect(screen.queryByText(END_GAME_TEXT.nextBoard)).toBeNull();
+      await fireEvent.press(screen.getByTestId('end-game-confirm-submit'));
+
+      await waitFor(() => expect(popTo).toHaveBeenCalledWith('Knockout', { knockoutId: 'k1' }));
+      expect(landedOnBoard()).toBe(false);
+    });
+
+    it('finnes ikke sluttspillet, går hen til tavla, som viser vei', async () => {
+      (fetchKnockoutIdOf as jest.Mock).mockResolvedValueOnce(null);
+      setBundle([delivered(MATE)], ball);
+      await renderScreen();
+      await submitAndConfirm();
+      await waitFor(() => expect(landedOnBoard()).toBe(true));
+    });
+
+    it.each([
+      ['en som spiller i ballen', mockMe, ball],
+      ['en minicup for fire, uten sluttspill', MATE, { gameMode: 'mini_cup' }],
+      ['en vanlig runde', MATE, {}],
+      ['en cup-kamp', MATE, { tournamentId: 'cup-1', gameMode: 'singles_matchplay' }],
+    ])('tavla som før: %s', async (_name, userId, game) => {
+      setBundle([delivered(userId)], game);
+      await renderScreen();
+      await fireEvent.press(screen.getByTestId('end-game-submit'));
+      expect(screen.getByText(END_GAME_TEXT.nextBoard)).toBeTruthy();
+      await fireEvent.press(screen.getByTestId('end-game-confirm-submit'));
+      await waitFor(() => expect(landedOnBoard()).toBe(true));
+      expect(fetchKnockoutIdOf).not.toHaveBeenCalled();
     });
   });
 

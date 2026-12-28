@@ -55,6 +55,7 @@ import {
 import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { anyHolesLeft, type HoleCounts } from '../../../../lib/games/finishGaps';
+import { knockoutBallOf } from '../../../../lib/games/miniCup';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 import { WinnerSheet } from '../components/endGame/WinnerSheet';
 import { GameLoadFailed } from '../components/GameLoadFailed';
@@ -62,9 +63,11 @@ import { ChevronIcon, HakeIcon, LaasIcon } from '../components/icons/Icons';
 import { kickerHeader } from '../components/KickerHeader';
 import { PageTitle } from '../components/PageTitle';
 import { TeeShotOrganizerNoticeLive } from '../components/TeeShotOrganizerNotice';
+import { backTo } from '../lib/backTo';
 import { teamNameOf } from '../lib/teamDisplay';
 import { fetchSideClaimsForFinish, finishCupRound, finishRound, type FinishClaim } from '../data/endGame';
-import type { BundlePlayer } from '../data/gameBundle';
+import type { BundlePlayer, GameBundle } from '../data/gameBundle';
+import { fetchKnockoutIdOf } from '../data/knockout';
 import { approveScorecard } from '../data/playerActions';
 import {
   fetchReminderPreview,
@@ -304,11 +307,14 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
                 ),
               });
         if (result.ok) {
+          // `null` when it cannot be read: then the board opens, and shows the way.
+          const knockoutId = bundle && endsInKnockout(bundle, userId) ? await fetchKnockoutIdOf(gameId) : null;
           // A screen opened on top (a push notification) stays in front; the
           // board opens when this screen is in front again.
           leaveWhenFocused(() => {
             leavingRef.current = true;
-            navigation.replace('Leaderboard', { gameId });
+            if (knockoutId) backTo(navigation, 'Knockout', { knockoutId });
+            else navigation.replace('Leaderboard', { gameId });
           });
           return;
         }
@@ -458,6 +464,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
     return (
       <ConfirmStep
         inCup={game.tournamentId !== null}
+        inKnockout={endsInKnockout(bundle, userId)}
         resultText={resultLine(summary.resultCount, summary.deliveredCount)}
         rows={[
           ...summary.winners.map((row) => ({
@@ -1118,12 +1125,17 @@ function SectionHeading({
   );
 }
 
+/** #3199: arrangøren avslutter en ball hen ikke spiller i. Da er sluttspillet siden som viser matchene. */
+const endsInKnockout = ({ game, players }: GameBundle, userId: string | null) =>
+  knockoutBallOf(game.modeConfig) !== null && !players.some((player) => player.userId === userId);
+
 /**
  * Bekreft-steget (#2578): det som lagres, det som skjer etterpå, og hvem som
  * kan åpne runden igjen. Ingenting skrives før «Ja, avslutt runden».
  */
 function ConfirmStep({
   inCup,
+  inKnockout,
   resultText,
   rows,
   isAdmin,
@@ -1135,6 +1147,7 @@ function ConfirmStep({
   onCancel,
 }: {
   inCup: boolean;
+  inKnockout: boolean;
   resultText: string;
   rows: { key: string; label: string; value: string }[];
   isAdmin: boolean;
@@ -1154,7 +1167,7 @@ function ConfirmStep({
   ];
   const next = [
     END_GAME_TEXT.nextLocked,
-    END_GAME_TEXT.nextBoard,
+    inKnockout ? END_GAME_TEXT.nextKnockout : END_GAME_TEXT.nextBoard,
     inCup ? END_GAME_TEXT.nextNotifiedCup : END_GAME_TEXT.nextNotified,
   ];
   return (
