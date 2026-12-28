@@ -58,7 +58,6 @@ import {
   type WolfChoiceRefusal,
 } from '../../../../lib/wolf/wolfChoiceRefusal';
 import { currentDeviceUserId, supabase } from '../supabase';
-import { whileChoicePending } from './pendingChoices';
 import { refreshWebCache } from './refreshWebCache';
 
 // -----------------------------------------------------------------------------
@@ -288,11 +287,9 @@ function readUpsertResult(
  * de er samme person med mindre du er admin, at runden pågår, og at ulven har
  * hullet i rundgangen (migrasjon 0249). En avvisning kommer med grunnen.
  */
-export function setWolfChoice(input: WolfChoiceWrite): Promise<SetWolfChoiceResult> {
-  return whileChoicePending(input, () => saveWolfChoice(input));
-}
-
-async function saveWolfChoice(input: WolfChoiceWrite): Promise<SetWolfChoiceResult> {
+export async function setWolfChoice(
+  input: WolfChoiceWrite,
+): Promise<SetWolfChoiceResult> {
   const invalid = validateWolfChoice(input);
   if (invalid) return { ok: false, error: invalid };
 
@@ -384,14 +381,7 @@ async function refuseUnlessGameLives(
  * allerede vet at runden er over, og det ferske oppslaget fanger runden som ble
  * avsluttet mens spilleren sto på hullet.
  */
-export function setBingoBangoBongoHole(
-  input: BingoBangoBongoHoleWrite,
-  gameStatus: string,
-): Promise<SetBingoBangoBongoHoleResult> {
-  return whileChoicePending(input, () => saveBingoBangoBongoHole(input, gameStatus));
-}
-
-async function saveBingoBangoBongoHole(
+export async function setBingoBangoBongoHole(
   input: BingoBangoBongoHoleWrite,
   gameStatus: string,
 ): Promise<SetBingoBangoBongoHoleResult> {

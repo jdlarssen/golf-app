@@ -1,7 +1,7 @@
+import { clearUnsavedChoices, startChoiceSave } from '../../../../lib/choices/unsavedChoices';
 import type { LocalScore } from './db';
 import type { GameBundle } from './gameBundle';
 import { readMissingChoices } from './missingChoices';
-import { pendingChoiceHoles, whileChoicePending } from './pendingChoices';
 
 jest.mock('./choices', () => ({
   fetchWolfChoices: jest.fn(async () => []),
@@ -29,6 +29,8 @@ const holesOf = async (b: GameBundle, userId = 'ada') =>
   (await readMissingChoices(b, scores, userId))?.holes.map((h) => h.holeNumber) ?? null;
 
 describe('readMissingChoices', () => {
+  beforeEach(() => clearUnsavedChoices());
+
   it('nine holes: the round’s own holes without a choice', async () => {
     choices.fetchWolfChoices.mockResolvedValue(lone([10, 11, 13, 14, 15, 16, 17, 18]));
     expect(await holesOf(bundle('wolf', { from: 10, to: 18 }))).toEqual([12]);
@@ -48,27 +50,25 @@ describe('readMissingChoices', () => {
   });
 
   it('a choice on its way to the server counts as made, until it has answered', async () => {
+    const saving = (holeNumber: number, key: string) => startChoiceSave({ gameId: 'g', holeNumber, keys: [key], what: '' });
     choices.fetchWolfChoices.mockResolvedValue(lone([1, 2, 3, 4, 6, 7, 8]));
-    let answer!: () => void;
-    const save = whileChoicePending({ gameId: 'g', holeNumber: 5 }, () => new Promise<void>((r) => (answer = r)));
+    const wolf = saving(5, 'wolf');
+    // Another choice on the hole says nothing about the wolf's.
+    saving(9, 'closest_to_pin');
     expect(await holesOf(bundle('wolf'))).toEqual([9]);
     // Lands while the list is being read: the list may be from before it.
-    choices.fetchWolfChoices.mockImplementation(async () => {
-      answer();
-      await save;
+    choices.fetchWolfChoices.mockImplementationOnce(async () => {
+      wolf.saved();
       return lone([1, 2, 3, 4, 6, 7, 8]);
     });
     expect(await holesOf(bundle('wolf'))).toEqual([9]);
-    expect([...pendingChoiceHoles('g')]).toEqual([]);
-    choices.fetchWolfChoices.mockResolvedValue(lone([1, 2, 3, 4, 6, 7, 8]));
+    // One that failed is not made.
+    saving(5, 'wolf').failed('nett');
     expect(await holesOf(bundle('wolf'))).toEqual([5, 9]);
-  });
 
-  it('a save that throws is no longer on its way', async () => {
-    await expect(
-      whileChoicePending({ gameId: 'g', holeNumber: 7 }, async () => Promise.reject(new Error('nett'))),
-    ).rejects.toThrow('nett');
-    expect([...pendingChoiceHoles('g')]).toEqual([]);
+    choices.fetchBingoBangoBongoHoles.mockResolvedValue([]);
+    saving(3, 'bangoUserId');
+    expect(await holesOf(bundle('bingo_bango_bongo'))).toEqual([1, 2, 4, 5, 6, 7, 8, 9]);
   });
 
   it('asks for nothing in a format without choices', async () => {

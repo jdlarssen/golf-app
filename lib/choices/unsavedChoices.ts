@@ -42,7 +42,7 @@ export const NO_UNSAVED_CHOICES: readonly UnsavedChoice[] = [];
 let entries = NO_UNSAVED_CHOICES;
 let lastSave = 0;
 /** The newest save still on its way for each choice. Only that one may report. */
-const running = new Map<string, number>();
+const running = new Map<string, { save: number; holeNumber: number; key: string }>();
 const listeners = new Set<() => void>();
 
 const idOf = (gameId: string, holeNumber: number, key: string) => `${gameId}|${holeNumber}|${key}`;
@@ -83,13 +83,13 @@ export function startChoiceSave(choice: {
   const { gameId, holeNumber, keys, what, hit } = choice;
   const save = ++lastSave;
   const ids = new Map(keys.map((key) => [key, idOf(gameId, holeNumber, key)]));
-  for (const id of ids.values()) running.set(id, save);
+  for (const [key, id] of ids) running.set(id, { save, holeNumber, key });
   replace(without(new Set(ids.values())));
 
   /** The choices this save still speaks for. Empty when it has already answered. */
   const settle = (): string[] =>
     [...ids].flatMap(([key, id]) => {
-      if (running.get(id) !== save) return [];
+      if (running.get(id)?.save !== save) return [];
       running.delete(id);
       return [key];
     });
@@ -104,6 +104,15 @@ export function startChoiceSave(choice: {
       replace([...entries, ...failedKeys.map((key) => ({ gameId, holeNumber, key, what, error, hit }))]);
     },
   };
+}
+
+/** The holes with a choice still on its way to the server. We do not know yet that it lacks. */
+export function holesBeingSaved(gameId: string, matches: (key: string) => boolean): ReadonlySet<number> {
+  const holes = new Set<number>();
+  for (const [id, { holeNumber, key }] of running) {
+    if (id === idOf(gameId, holeNumber, key) && matches(key)) holes.add(holeNumber);
+  }
+  return holes;
 }
 
 /** The player settled for what stands on the hole, or closed the notice. */
