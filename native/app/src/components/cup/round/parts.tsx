@@ -6,7 +6,7 @@ import { isTeamBallKind, type DraftGame } from '../../../../../../lib/cup/roundD
 import { useReduceMotion } from '../../../lib/useReduceMotion';
 import { ROUND_TEXT } from '../../../lib/roundSetupCopy';
 import { FONTS, fraunces, interLine, sheetGrabber, sheetScrim, TAP, useTheme } from '../../../theme';
-import { ChevronIcon } from '../../icons/Icons';
+import { ChevronIcon, LukkIcon } from '../../icons/Icons';
 import { KEYBOARD_TAP_PROPS, useKeyboardGuard } from '../../KeyboardInset';
 import { Tap } from '../../Tap';
 import { useWindowInsets } from '../../windowInsets';
@@ -363,12 +363,14 @@ export function PartStrip({
   );
 }
 
-/** Arket fra bunnen, som `MatchSheet`: innholdet ruller, arket fyller aldri hele skjermen. */
+/** Arket fra bunnen, som `components/hole/MatchSheet`: innholdet ruller, arket fyller aldri hele skjermen. */
 export function BottomSheet({
   title,
   onClose,
   children,
   footer,
+  closeButton = false,
+  scrolls = true,
   testID,
 }: {
   title: string;
@@ -376,12 +378,33 @@ export function BottomSheet({
   children: ReactNode;
   /** Står fast under innholdet, også når det ruller. */
   footer?: ReactNode;
+  /** Krysset til høyre for tittelen. */
+  closeButton?: boolean;
+  /** `false`: tittelen står fast, og innholdet ruller selv den delen som skal rulle. */
+  scrolls?: boolean;
   testID: string;
 }) {
   const { colors, scheme } = useTheme();
   const insets = useWindowInsets();
   const reduceMotion = useReduceMotion();
   const keyboardGuard = useKeyboardGuard();
+  const content = (
+    <>
+      <Text
+        style={[text.t22, closeButton && styles.besideClose, { color: colors.text }]}
+        maxFontSizeMultiplier={TITLE_CAP}
+        accessibilityRole="header"
+      >
+        {title}
+      </Text>
+      {closeButton ? (
+        <Tap accessibilityRole="button" accessibilityLabel="Lukk" onPress={onClose} style={styles.close} testID={`${testID}-close`}>
+          <LukkIcon color={colors.muted} size={20} strokeWidth={2} />
+        </Tap>
+      ) : null}
+      {children}
+    </>
+  );
   return (
     <Modal visible transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose} testID={`${testID}-modal`}>
       {/* `padding` på begge plattformer: vinduet til en `Modal` krymper ikke for tastaturet. */}
@@ -403,12 +426,13 @@ export function BottomSheet({
           testID={testID}
         >
           <View style={[styles.grabber, { backgroundColor: sheetGrabber(scheme) }]} />
-          <ScrollView style={styles.sheetScroll} bounces={false} {...KEYBOARD_TAP_PROPS}>
-            <Text style={[text.t22, { color: colors.text }]} maxFontSizeMultiplier={TITLE_CAP} accessibilityRole="header">
-              {title}
-            </Text>
-            {children}
-          </ScrollView>
+          {scrolls ? (
+            <ScrollView style={styles.sheetScroll} bounces={false} {...KEYBOARD_TAP_PROPS}>
+              {content}
+            </ScrollView>
+          ) : (
+            <View style={styles.sheetScroll}>{content}</View>
+          )}
           {footer}
         </View>
       </KeyboardAvoidingView>
@@ -496,5 +520,7 @@ const styles = StyleSheet.create({
   sheet: { maxHeight: '90%', borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingTop: 10, paddingHorizontal: 16 },
   sheetScroll: { flexGrow: 0, flexShrink: 1 },
   sheetActions: { marginTop: 14, gap: 8 },
+  besideClose: { paddingRight: 44 },
+  close: { position: 'absolute', top: -8, right: -12, width: TAP, height: TAP, alignItems: 'center', justifyContent: 'center' },
   grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: 14 },
 });

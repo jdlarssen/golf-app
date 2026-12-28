@@ -28,7 +28,7 @@ describe('the sheets in the drawings', () => {
     expect(head(sheet)).toEqual({ title: 'Eva mot Hanne', about: 'Kvartfinale · hull 1–9', result: 'Eva vant 2&1 på hull 8', why: null, corrected: null });
     expect(standings(sheet)).toEqual(['Likt', 'Hanne 1 opp', 'Likt', 'Hanne 1 opp', 'Likt', 'Eva 1 opp', 'Eva 1 opp', 'Eva 2 opp', null]);
     expect(sheet.table!.after).toEqual({ from: 9, text: 'Avgjort på hull 8. Hull 9 teller ikke i matchen.' });
-    expect(sheet.table!.gets).toEqual(['Får 1 slag på hullet']);
+    expect(sheet.table!.gets).toEqual([{ n: 1, text: 'Får 1 slag på hullet' }]);
     expect(sheet.decide).toBeNull();
     expect(spoken(sheet, 2)).toBe('Hull 2, par 5. Eva 5 slag. Hanne 5 slag, får 1 slag på hullet. Hanne vant hullet. Hanne 1 opp.');
     expect(spoken(sheet, 1)).toBe('Hull 1, par 4. Eva 4 slag. Hanne 4 slag. Delt. Likt.');
@@ -140,7 +140,7 @@ describe('what the drawings do not show', () => {
     const sheet = sheetOf(drawnKnockout({ b: { women: ['Hanne'], handicaps: { Hanne: 30 } } }), 'r1-2', 'sf1');
     expect(sheet.table!.rows[1].par).toBe('5/4');
     expect(sheet.table!.rows[3].gets).toEqual([0, 2]);
-    expect(sheet.table!.gets).toEqual(['Får 1 slag på hullet', 'Får 2 slag på hullet']);
+    expect(sheet.table!.gets).toEqual([{ n: 1, text: 'Får 1 slag på hullet' }, { n: 2, text: 'Får 2 slag på hullet' }]);
     expect(spoken(sheet, 2)).toMatch(/^Hull 2, par 5 og 4\. /);
     expect(spoken(sheet, 4)).toMatch(/Hanne 4 slag, får 2 slag på hullet\./);
   });

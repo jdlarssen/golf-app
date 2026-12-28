@@ -37,7 +37,7 @@ export type MatchSheet = {
     /** The line over the holes that do not count, and the first of them. */
     after: { from: number; text: string } | null;
     /** «Får 1 slag på hullet», one for each number of dots in the table. */
-    gets: string[];
+    gets: { n: number; text: string }[];
   } | null;
   decide: KnockoutListRow['decide'];
 };
@@ -125,7 +125,7 @@ function tableOf(match: KnockoutMatchView, names: [string, string], t: MiniCupT)
             from,
             text: t('sheet.after', { hole: from - 1, n: to - from + 1, holes: from === to ? from : `${from}–${to}` }),
           },
-    gets: gets.map((n) => t('sheet.gets', { n })),
+    gets: gets.map((n) => ({ n, text: t('sheet.gets', { n }) })),
   };
 }
 

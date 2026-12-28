@@ -1,7 +1,7 @@
 // #3199: delene sidene for et helt sluttspill har felles. Målene er tegningenes.
 import type { ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import type { KnockoutListBall, KnockoutListRow, KnockoutListSide } from '../../../../../lib/knockout/listText';
+import type { KnockoutListBall, KnockoutListRow, KnockoutListSide, MatchAt } from '../../../../../lib/knockout/listText';
 import { spokenText } from '../../../../../lib/leaderboard/miniCupText';
 import { KNOCKOUT_TEXT } from '../../lib/knockoutCopy';
 import { MINI_CUP_TEXT } from '../../lib/miniCupCopy';
@@ -17,11 +17,14 @@ export const keepRanges = (words: string) => words.replace(/(\d)–(\d)/g, '$1\u
 /** «Ball 2 · plass 5–8» og «kl. 09:30», og kortet med matchene i ballen. */
 export function BallCard({
   ball,
+  onOpen,
   onDecide,
   below,
 }: {
   ball: KnockoutListBall;
-  onDecide?: (decide: NonNullable<KnockoutListRow['decide']>) => void;
+  /** Viser matchen hull for hull. */
+  onOpen?: (match: MatchAt) => void;
+  onDecide?: (match: MatchAt) => void;
   /** Det som står under navnene i raden, i stedet for linja om hullene. */
   below?: (row: KnockoutListRow, index: number) => ReactNode;
 }) {
@@ -45,7 +48,7 @@ export function BallCard({
           </View>
         ) : null}
         {ball.rows.map((row, i) => (
-          <MatchRow key={row.key} row={row} ruled={i > 0 || ball.note !== null} onDecide={onDecide} below={below?.(row, i)} />
+          <MatchRow key={row.key} row={row} ruled={i > 0 || ball.note !== null} onOpen={onOpen} onDecide={onDecide} below={below?.(row, i)} />
         ))}
       </Card>
     </View>
@@ -55,17 +58,19 @@ export function BallCard({
 function MatchRow({
   row,
   ruled,
+  onOpen,
   onDecide,
   below,
 }: {
   row: KnockoutListRow;
   ruled: boolean;
-  onDecide?: (decide: NonNullable<KnockoutListRow['decide']>) => void;
+  onOpen?: (match: MatchAt) => void;
+  onDecide?: (match: MatchAt) => void;
   below?: ReactNode;
 }) {
   const { colors } = useTheme();
-  const { decide } = row;
-  const style = [styles.match, ruled && { borderTopWidth: 1, borderTopColor: colors.divider }];
+  const { decide, open } = row;
+  const rule = ruled && { borderTopWidth: 1, borderTopColor: colors.divider };
   const words = (
     <>
       <Versus name={row.name} sides={row.sides} unknown={row.unknown} result={row.result} />
@@ -73,28 +78,42 @@ function MatchRow({
     </>
   );
   const testID = `knockout-match-${row.key}`;
-  if (below) return <View style={style} testID={testID}>{words}</View>;
-  if (!decide || !onDecide) {
-    return (
-      <View accessible accessibilityLabel={row.label} style={style} testID={testID}>
-        {words}
-      </View>
-    );
-  }
+  if (below) return <View style={[styles.match, rule]} testID={testID}>{words}</View>;
+  // To trykk ved siden av hverandre, ikke det ene inni det andre: skjermleseren når begge.
   return (
-    <Tap
-      accessibilityRole="button"
-      accessibilityLabel={`${row.label}. ${decide.text}`}
-      onPress={() => onDecide(decide)}
-      style={[style, styles.tappable]}
-      testID={testID}
-    >
-      <View style={styles.grow}>
-        {words}
-        <Text style={[styles.decide, { color: colors.primary }]}>{decide.text}</Text>
-      </View>
-      <ChevronIcon direction="right" color={colors.primary} size={18} strokeWidth={2} />
-    </Tap>
+    <View style={rule}>
+      {open && onOpen ? (
+        <Tap
+          accessibilityRole="button"
+          accessibilityLabel={row.label}
+          onPress={() => onOpen(open)}
+          style={[styles.match, styles.tappable]}
+          testID={testID}
+        >
+          <View style={[styles.grow, styles.words]}>{words}</View>
+          <ChevronIcon direction="right" color={colors.primary} size={18} strokeWidth={2} />
+        </Tap>
+      ) : (
+        <View accessible accessibilityLabel={row.label} style={styles.match} testID={testID}>
+          {words}
+        </View>
+      )}
+      {decide && onDecide ? (
+        <Tap
+          accessibilityRole="button"
+          accessibilityLabel={decide.label}
+          onPress={() => onDecide(decide)}
+          style={styles.decide}
+          testID={`knockout-decide-${row.key}`}
+        >
+          <View style={[styles.pill, { borderColor: colors.primary }]}>
+            <Text style={[styles.pillText, { color: colors.primary }]} maxFontSizeMultiplier={WORD_CAP}>
+              {decide.text}
+            </Text>
+          </View>
+        </Tap>
+      ) : null}
+    </View>
   );
 }
 
@@ -245,7 +264,11 @@ const styles = StyleSheet.create({
   match: { minHeight: 56, paddingVertical: 8, paddingHorizontal: 12, gap: 2, justifyContent: 'center' },
   tappable: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   grow: { flex: 1, minWidth: 0 },
-  decide: { ...interLine(13, 20, { multiline: true }), fontFamily: FONTS.sansSemiBold },
+  words: { gap: 2 },
+  // Trykkflaten er 44 høy; det som synes, er 32.
+  decide: { alignSelf: 'flex-start', minHeight: 44, marginTop: -6, marginBottom: 4, paddingHorizontal: 12, justifyContent: 'center' },
+  pill: { minHeight: 32, borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 4, justifyContent: 'center' },
+  pillText: { ...interLine(13, 20, { multiline: true }), fontFamily: FONTS.sansSemiBold },
   versus: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   versusStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 2 },
   who: { ...interLine(15, 20, { multiline: true }), fontFamily: FONTS.sans },
