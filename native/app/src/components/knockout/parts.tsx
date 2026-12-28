@@ -134,6 +134,50 @@ export function Versus({
   );
 }
 
+/** «Bane … Bjørkli ›»: ett valg på én linje. */
+export function ValueRow({
+  label,
+  value,
+  empty = '',
+  ruled = false,
+  expanded,
+  disabled = false,
+  onPress,
+  testID,
+}: {
+  label: string;
+  value: string | null;
+  /** Når ingenting er valgt. */
+  empty?: string;
+  ruled?: boolean;
+  /** Raden åpner noe rett under seg. */
+  expanded?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+  testID: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Tap
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${value ?? empty}`}
+      accessibilityState={{ expanded, disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.valueRow, ruled && { borderTopWidth: 1, borderTopColor: colors.divider }]}
+      testID={testID}
+    >
+      <Text style={[text.p14, { color: colors.muted }]}>{label}</Text>
+      <Text style={[value ? text.b14 : text.p14, styles.value, { color: value ? colors.text : colors.muted }]}>
+        {value ?? empty}
+      </Text>
+      {disabled ? null : (
+        <ChevronIcon direction={expanded ? 'down' : 'right'} color={colors.primary} size={18} strokeWidth={2} />
+      )}
+    </Tap>
+  );
+}
+
 /** Hovedknappen nederst: grå til siden er klar, som i tegningene. */
 export function SubmitButton({
   label,
@@ -211,4 +255,6 @@ const styles = StyleSheet.create({
   },
   buttonText: { ...interLine(16, 20, { multiline: true }), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   busy: { opacity: 0.45 },
+  valueRow: { minHeight: 48, paddingVertical: 8, paddingHorizontal: 12, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', gap: 10 },
+  value: { flexGrow: 1, flexShrink: 1, textAlign: 'right' },
 });
