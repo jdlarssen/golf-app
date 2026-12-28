@@ -5,7 +5,9 @@ import { describe, expect, it } from 'vitest';
 /**
  * #1894: every `from('scores')` in app/, lib/ and native/app/src either pages
  * through `selectAllRows` / `selectAllRowsResult` or is listed below with the
- * filter that keeps it far under PostgREST's 1 000-row cap. A new call site that
+ * filter that keeps it far under PostgREST's 1 000-row cap. So is every
+ * `scores(…)` inside another table's select: nothing pages those rows, and the
+ * cap counts them for each parent row (#3199). A new call site that
  * does neither turns this red: decide whether it can outgrow the cap, then page
  * it or list it here with its reason.
  */
@@ -67,6 +69,10 @@ const BOUNDED: Record<string, { count: number; reason: string }> = {
     count: 1,
     reason: "#3174: one round card, a group's rows (≤ 18 per player, at most four players)",
   },
+  'lib/knockout/readKnockout.ts': {
+    count: 1,
+    reason: '#3199: inside its game: one ball, at most 72 rows (four players, 18 holes), 100 balls per question',
+  },
   'lib/notifications/organizerNotices.ts': {
     count: 1,
     reason: 'one row: the newest score of one game, order desc + limit(1) (#2203 stale sweep)',
@@ -84,6 +90,8 @@ const BOUNDED: Record<string, { count: number; reason: string }> = {
 const ROOT = join(__dirname, '..', '..');
 const DIRS = ['app', 'lib', 'native/app/src'];
 const SCORES_FROM = /from\(\s*['"]scores['"]\s*\)/g;
+/** `scores(user_id)`, `scores!scores_game_id_fkey(…)`, `alias:scores(…)` in a select string. */
+const SCORES_EMBED = /\bscores(?:!\w+)*\(/g;
 /** How far above `.from('scores')` the paging call may open. */
 const PAGED_LOOKBACK_LINES = 4;
 
@@ -99,11 +107,13 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-/** Unpaged `from('scores')` occurrences per repo-relative file. */
+/** Unpaged `from('scores')` and embedded `scores(…)` occurrences per repo-relative file. */
 function unpagedScoresReads(sources: Record<string, string>): Record<string, number> {
   const result: Record<string, number> = {};
   for (const [file, text] of Object.entries(sources)) {
     const lines = text.split('\n');
+    const embeds = text.match(SCORES_EMBED)?.length ?? 0;
+    if (embeds > 0) result[file] = embeds;
     lines.forEach((line, i) => {
       if (!SCORES_FROM.test(line)) return;
       SCORES_FROM.lastIndex = 0;
@@ -142,5 +152,17 @@ describe('scores reads past the row cap (#1894)', () => {
         'far.ts': "selectAllRows(\n\n\n\n\n  db.from('scores')",
       }),
     ).toEqual({ 'bare.ts': 1, 'far.ts': 1 });
+  });
+
+  it('counts strokes read inside another select, also when the parent rows are paged', () => {
+    expect(
+      unpagedScoresReads({
+        'embed.ts': "db.from('games').select('id, scores(user_id, strokes)')",
+        'hinted.ts': "db.from('games').select(`id, cards:scores!scores_game_id_fkey(${SCORES_SELECT})`)",
+        'paged.ts': "selectAllRows((from, to) =>\n  db.from('games').select('id, scores(strokes)').range(from, to)",
+        'both.ts': "db.from('scores')\ndb.from('games').select('scores(strokes)')",
+        'none.ts': "db.from('games').select('id') // no scores (yet)",
+      }),
+    ).toEqual({ 'embed.ts': 1, 'hinted.ts': 1, 'paged.ts': 1, 'both.ts': 2 });
   });
 });

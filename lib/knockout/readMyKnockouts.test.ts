@@ -62,8 +62,8 @@ describe('the knockouts a player is in now', () => {
   ])('not shown: %s', async (name, seed) => {
     seed();
     expect(await readMyKnockouts(name === 'nobody in it' ? 'stranger' : 'a1')).toEqual([]);
-    // Nothing is worked out for a knockout that is not shown.
-    expect(db.ops.some((op) => op.table === 'scores')).toBe(false);
+    // Nothing is worked out for a knockout that is not shown: the balls and their cards are never read.
+    expect(db.ops.some((op) => op.table === 'games')).toBe(false);
   });
 
   it('the last round is finished, but a match has no winner: it stands until somebody decides it', async () => {
