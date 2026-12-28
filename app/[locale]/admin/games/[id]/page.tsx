@@ -1287,14 +1287,26 @@ async function buildSections({
 
   // #3174: the start of a match is refused until its round has started.
   const doors = game.status === 'scheduled' && (await scheduledDoors(getAdminClient(), gameId));
+  // It is started on its own when its round started without it, or when a
+  // withdrawal decided the round. The start card then speaks of the match.
+  const startsAlone = doors && doors.start && game.source_game_id !== null;
+  const whyAlone =
+    startsAlone &&
+    tErrors(
+      doors.roundPlanned
+        ? startBlock ? 'match_round_decided_blocked' : 'match_round_decided'
+        : startBlock ? 'match_left_behind_blocked' : 'match_left_behind',
+    );
+  const autoStarts =
+    teeOffLabel != null && !startBlock && (!startsAlone || Date.parse(game.scheduled_tee_off_at ?? '') > Date.now());
   const scheduledCta = doors && (
     <>
-      {doors.start && <SectionCard ribbon={tSections('startRound')}>
+      {doors.start && <SectionCard ribbon={tSections(startsAlone ? 'startMatch' : 'startRound')}>
         <div className="px-3.5 pb-3.5 pt-3">
           {startBlockedMessage ? (
             <div className="mb-3">
               <Banner tone="warning" testId="scheduled-start-blocked">
-                {tCta('scheduledStartBlockedLead')} {startBlockedMessage}{' '}
+                {tCta(startsAlone ? 'matchStartBlockedLead' : 'scheduledStartBlockedLead')} {startBlockedMessage}{' '}
                 {startBlock?.reason === 'player_outside_matches' && (
                   <SmartLink
                     href={`/games/${gameId}/spillere`}
@@ -1306,36 +1318,39 @@ async function buildSections({
                 )}
               </Banner>
             </div>
-          ) : (
+          ) : null}
+          {(whyAlone || !startBlockedMessage) && (
             <p className="mb-3 text-sm text-muted">
-              {teeOffLabel && !startBlock
-                ? tCta('scheduledStartBodyAutoStart', { time: teeOffLabel })
-                : tCta('scheduledStartBody')}
+              {whyAlone}
+              {whyAlone && !startBlockedMessage && ' '}
+              {!startBlockedMessage &&
+                (autoStarts
+                  ? tCta(startsAlone ? 'matchStartBodyAutoStart' : 'scheduledStartBodyAutoStart', { time: teeOffLabel })
+                  : tCta(startsAlone ? 'matchStartBody' : 'scheduledStartBody'))}
             </p>
           )}
           <StartScheduledGameButton
             startAction={startScheduledAction}
-            label={tButtons('startRoundNow')}
-            confirmText={tButtons('startRoundConfirm')}
+            label={tButtons(startsAlone ? 'startMatchNow' : 'startRoundNow')}
+            confirmText={tButtons(startsAlone ? 'startMatchConfirm' : 'startRoundConfirm')}
           />
         </div>
       </SectionCard>}
 
-      <SectionCard ribbon={tSections('editGame')}>
+      {(!startsAlone || doors.time) && <SectionCard ribbon={tSections('editGame')}>
         <div className="px-3.5 pb-3.5 pt-3">
           <ScheduledEditActions
             gameId={gameId}
             game={game}
             startsByItself={teeOffLabel != null && !startBlock}
             blockReason={doors.closed ?? startBlock?.reason}
-            leftBehind={game.source_game_id !== null && doors.start && !doors.roundPlanned}
-            roundDecided={doors.start && doors.roundPlanned}
+            startsAlone={startsAlone}
             hasMatches={bundled}
             errorCode={errorCode}
             canSetTime={doors.time}
           />
         </div>
-      </SectionCard>
+      </SectionCard>}
     </>
   );
 
