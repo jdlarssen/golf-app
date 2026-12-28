@@ -9330,6 +9330,8 @@
     "ownMatchLacks": "Your {match, select, round_of_16 {round of 16 match} quarter_final {quarterfinal} placing {placing match} other {semifinal}} is missing a score on hole {hole}.",
     "matchLacks": "The {match, select, round_of_16 {round of 16 match} quarter_final {quarterfinal} placing {placing match} other {semifinal}} between {a} and {b} is missing a score on hole {hole}.",
     "notDecided": "Not decided",
+    "openFinals": "{match, select, final {The final has no winner yet. If you finish now, it stays that way.} bronze {The bronze final has no winner yet. If you finish now, it stays that way.} other {The final and the bronze final have no winner yet. If you finish now, it stays that way.}}",
+    "openMatches": "{n, plural, one {The {match, select, round_of_16 {round of 16 match} quarter_final {quarterfinal} semifinal {semifinal} final {final} placing {placing match} for_place {match for {place}th place} other {bronze final}} has no winner yet. If you finish now, {later, select, yes {you can decide it afterwards} other {it stays that way}}.} other {{n} matches have no winner yet. If you finish now, {later, select, yes {you can decide them afterwards} other {it stays that way}}.}}",
     "byOrganiser": "Decided by the organiser",
     "seat": {
       "meets": "Plays {who, select, you {you} other {{name}}}",

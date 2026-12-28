@@ -20,6 +20,7 @@ import { SideWinnersForm, type PlayerOption } from './SideWinnersForm';
 import { lockScopeGameIds } from '@/lib/sync/queueScope';
 import { endGameWithSideWinners, remindMissingPlayers } from './actions';
 import { MissingChoicesNote } from '@/components/games/MissingChoicesNote';
+import { OpenMatchesNote } from '@/components/games/OpenMatchesNote';
 import { TeeShotOrganizerNotice } from '@/components/games/TeeShotOrganizerNotice';
 
 type Params = Promise<{ id: string }>;
@@ -172,6 +173,7 @@ export default async function AvsluttPage({
       {/* #2580: who lacks tee shots («Hvem sitt utslag»). */}
       <TeeShotOrganizerNotice gameId={gameId} gameMode={game.game_mode} modeConfig={game.mode_config} />
       <MissingChoicesNote gameId={gameId} gameMode={game.game_mode} />
+      <OpenMatchesNote gameId={gameId} gameMode={game.game_mode} />
       {missing.length > 0 && (
         // Purreknappen (#1889) hører til her, i blokken som sier hvem som
         // mangler — ikke på status-siden i et annet rom.
