@@ -9,6 +9,7 @@ import type { ScreenProps } from '../navigation';
 import { rememberFinals } from '../lib/seenFinals';
 import { ballSetup, cupBundle, cupScores, SEMIFINALS, UNKNOWN_SETUP } from '../test/miniCupFixtures';
 import { stackNavigation } from '../test/stackNavigation';
+import { fireForeground } from '../test/syncTriggersMock';
 import { Leaderboard } from './Leaderboard';
 
 const mockScreen: { bundle: unknown; scores: unknown[] } = { bundle: null, scores: [] };
@@ -34,6 +35,16 @@ jest.mock('../lib/useBallKnockout', () => ({
     return mockBall;
   },
 }));
+// Det ekte arket, som teller hvor mange ganger det settes opp.
+const mockSheetSetUp = jest.fn();
+jest.mock('../components/knockout/MatchHolesSheet', () => {
+  const { MatchHolesSheet } = jest.requireActual('../components/knockout/MatchHolesSheet');
+  const Counted = (props: object) => {
+    require('react').useEffect(() => mockSheetSetUp(), []);
+    return <MatchHolesSheet {...props} />;
+  };
+  return { MatchHolesSheet: Counted };
+});
 jest.mock('../components/windowInsets', () => ({ useWindowInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }) }));
 jest.mock('../data/seedScores', () => ({ seedGameScores: jest.fn(async () => 0) }));
 jest.mock('../data/realtime', () => ({
@@ -329,6 +340,20 @@ describe('en match hull for hull fra tavla', () => {
     // Det spretter ikke opp igjen av seg selv.
     await strokes(cupScores({ through: 6 }));
     expect(sheet()).toBeNull();
+  });
+
+  it('runden avsluttes mens arket er åpent: det samme arket står, over resultatet', async () => {
+    mockSheetSetUp.mockClear();
+    const scores = cupScores({ through: 18, lost: FINAL });
+    await show(cupBundle(), scores);
+    await fireEvent.press(match('final'));
+    expect(screen.queryByTestId('result-hero')).toBeNull();
+    mockScreen.bundle = cupBundle({ game: finished });
+    await act(async () => fireForeground());
+    await waitFor(() => expect(screen.getByTestId('result-hero')).toBeTruthy());
+    expect(sheet()).toHaveTextContent(/^Selma mot Tuva/);
+    // Et nytt ark kan bli borte på iPhone mens skjermen tror at det er åpent.
+    expect(mockSheetSetUp).toHaveBeenCalledTimes(1);
   });
 
   it('en annen skjerm åpnes over: arket er lukket når du kommer tilbake', async () => {

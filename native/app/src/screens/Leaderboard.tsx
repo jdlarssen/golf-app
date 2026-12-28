@@ -428,6 +428,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
     nameOf: cupNameOf,
     focused,
   });
+  // Står først i begge visningene under, så det er det samme arket når runden avsluttes imens.
   const matchSheet = sheet ? (
     <MatchHolesSheet
       sheet={sheet}
@@ -695,6 +696,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
   if (hasHero) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.bg }]}>
+        {matchSheet}
         {focused ? <StatusBar style="light" /> : null}
         <ScrollView
           ref={scrollRef}
@@ -720,13 +722,13 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
             />
           </View>
         </ScrollView>
-        {matchSheet}
       </View>
     );
   }
 
   return (
     <View style={styles.screen}>
+      {matchSheet}
       {/* #1954 D3: formatene uten egen tavle; luften under står over systemlinja. */}
       <ScrollView
         ref={scrollRef}
@@ -775,7 +777,6 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
           viewerIsAdmin={viewerIsAdmin}
         />
       </ScrollView>
-      {matchSheet}
     </View>
   );
 }
