@@ -1006,6 +1006,12 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // `busy` is drawn one render late; the ref stops a second tap before that.
   const publishing = useRef(false);
   const pageLock = usePageLock();
+  /** For alt på «Klar?» som bytter side eller endrer runden: ingenting skjer før siden er sett. */
+  const whenSeen =
+    <A extends unknown[]>(act: (...args: A) => void) =>
+    (...args: A) => {
+      if (!pageLock.isNew()) act(...args);
+    };
   const leaveWhenFocused = useLeaveWhenFocused(navigation);
 
   const publish = useCallback(async () => {
@@ -1630,16 +1636,14 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             pendingProfiles:
               (selfPending && draft.players.some((p) => p.userId === userId) ? 1 : 0) +
               othersPendingCount(draft, rosterSource, userId),
-            goTo: (target) => {
-              if (!pageLock.isNew()) setStep(target);
-            },
+            goTo: whenSeen(setStep),
             knockout:
               draw && draft.teeOffAt && knockoutSize !== null
                 ? {
                     draw: [KNOCKOUT_READY_TEXT.drawn[kindOfDraw(draw)], MINI_CUP_SETUP_TEXT.ties[miniCupTie].title].join(SEPARATOR),
                     round1: round1Text(teeOff, ballTeeOffs(draft.teeOffAt, teeInterval, draw.balls.length)),
                     round2: round2ForText(knockoutSize)[round2For].title,
-                    onEdit: openSecondScreen,
+                    onEdit: whenSeen(openSecondScreen),
                   }
                 : null,
             semifinals: isMiniCup && knockoutSize === null
@@ -1650,7 +1654,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
                       : MINI_CUP_SETUP_TEXT.readyBySeat,
                     MINI_CUP_SETUP_TEXT.ties[miniCupTie].title,
                   ].join(SEPARATOR),
-                  onEdit: openSecondScreen,
+                  onEdit: whenSeen(openSecondScreen),
                 }
               : null,
           })}
@@ -1661,11 +1665,11 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
                 draft={draft}
                 mode={gameMode}
                 cap={draft.registrationCap ?? null}
-                onCap={setRegistrationCap}
+                onCap={whenSeen(setRegistrationCap)}
                 deadline={signupDeadline}
                 onDeadline={setSignupDeadline}
                 waitlist={waitlistEnabled}
-                onWaitlist={setWaitlistEnabled}
+                onWaitlist={whenSeen(setWaitlistEnabled)}
               />
             ) : null
           }
@@ -1681,9 +1685,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             repeatWeeklyAllowed
               ? {
                   value: repeatWeekly,
-                  onChange: (on: boolean) => {
-                    if (!pageLock.isNew()) setRepeatWeekly(on);
-                  },
+                  onChange: whenSeen(setRepeatWeekly),
                   nextText: repeatWeeklyNextText(draft.teeOffAt),
                 }
               : null
@@ -1692,9 +1694,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             eveningReminderAllowed
               ? {
                   value: eveningReminder,
-                  onChange: (on: boolean) => {
-                    if (!pageLock.isNew()) setEveningReminder(on);
-                  },
+                  onChange: whenSeen(setEveningReminder),
                   preview: eveningReminderPreview(draw ? ballADraft(draft, draw) : draft),
                 }
               : null
@@ -1703,7 +1703,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           // #1979: veien ut av «profilen din mangler noe». `EditProfile` ligger i
           // samme stack, og `returnTo` gjør at Lagre kommer TILBAKE hit. Veiviseren
           // står montert under, og fokus-lytteren henter profilen på nytt.
-          onEditProfile={() => navigation.navigate('EditProfile', { returnTo: 'CreateGame' })}
+          onEditProfile={whenSeen(() => navigation.navigate('EditProfile', { returnTo: 'CreateGame' }))}
           missingLine={courseId === null || teeBoxId === null ? READY_TEXT.missingPrefix(
             [courseId === null ? 'bane' : null, teeBoxId === null ? 'tee-boks' : null].filter(Boolean).join(', '),
           ) : teeOffPast ? READY_TEXT.teeOffPast : null}

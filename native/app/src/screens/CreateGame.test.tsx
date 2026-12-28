@@ -63,6 +63,20 @@ jest.mock('../lib/pageLock', () => {
     },
   };
 });
+/** Låsen på og klokka stille: bare `wait` flytter den. */
+async function withFastTaps(run: (wait: (ms: number) => void) => Promise<void>) {
+  let now = Date.now();
+  const clock = jest.spyOn(Date, 'now').mockImplementation(() => now);
+  mockFastTaps.on = true;
+  try {
+    await run((ms) => {
+      now += ms;
+    });
+  } finally {
+    mockFastTaps.on = false;
+    clock.mockRestore();
+  }
+}
 // #2746: sperra som gjør pila, sveipet og Android-tilbake til ett steg tilbake.
 // Testen holder på det siste skjermen meldte, og trykker «tilbake» ved å kalle
 // tilbakekallet slik navigatoren gjør når skjermen er i ferd med å fjernes.
@@ -1567,6 +1581,22 @@ describe('CreateGame: dobbelttrykk på «Neste: Klar?»', () => {
   });
 });
 
+describe('CreateGame: «Rediger profil» på «Klar?»', () => {
+  it('et trykk rett etter at «Klar?» åpnet, går ikke til profilen', async () => {
+    fetchOwnProfileMock.mockResolvedValueOnce({ ...mockProfile, profileCompletedAt: null });
+    const { navigation } = await renderWizard();
+    await withFastTaps(async (wait) => {
+      await goToReady('stableford');
+      wait(299);
+      await fireEvent.press(screen.getByTestId('create-warning-profile'));
+      expect(navigation.navigate).not.toHaveBeenCalled();
+      wait(1);
+      await fireEvent.press(screen.getByTestId('create-warning-profile'));
+      expect(navigation.navigate).toHaveBeenCalledWith('EditProfile', { returnTo: 'CreateGame' });
+    });
+  });
+});
+
 describe('CreateGame: ordfilteret (#3019)', () => {
   afterEach(() => publishGameMock.mockClear());
 
@@ -2769,6 +2799,44 @@ describe('CreateGame: Minicup (#3199)', () => {
     });
   });
 
+  it('et trykk på «Semifinaler» rett etter at «Klar?» åpnet, bytter ikke side', async () => {
+    await toPlayers();
+    await pick('p2', 'p3', 'p4');
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await withFastTaps(async (wait) => {
+      await fireEvent.press(screen.getByTestId('create-next'));
+      wait(299);
+      await fireEvent.press(screen.getByTestId('ready-row-semifinals'));
+      expect(screen.getByTestId('create-publish')).toBeTruthy();
+      wait(1);
+      await fireEvent.press(screen.getByTestId('ready-row-semifinals'));
+      expect(screen.getByTestId('mini-cup-pairing-12-34')).toBeTruthy();
+    });
+  });
+
+  it('plassene og ventelista endres ikke av et trykk rett etter at «Klar?» åpnet', async () => {
+    await toPlayers();
+    await pickRegistration('open');
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await withFastTaps(async (wait) => {
+      await fireEvent.press(screen.getByTestId('create-next'));
+      const waitlist = () => state('waitlist-toggle').checked;
+      const before = waitlist();
+      const tapBoth = async () => {
+        await fireEvent.press(screen.getByTestId('seats-more'));
+        await fireEvent.press(screen.getByTestId('waitlist-toggle'));
+      };
+      wait(299);
+      await tapBoth();
+      expect(screen.getByTestId('seats-value')).toHaveTextContent('–');
+      expect(waitlist()).toBe(before);
+      wait(1);
+      await tapBoth();
+      expect(screen.getByTestId('seats-value')).toHaveTextContent('4');
+      expect(waitlist()).toBe(!before);
+    });
+  });
+
   it('en byttet spiller gir den første raden igjen, og regelen ved likt står', async () => {
     await toPlayers();
     await pick('p2', 'p3', 'p4');
@@ -2891,6 +2959,21 @@ describe('CreateGame: Sluttspill for åtte og seksten (#3199)', () => {
     expect(screen.getByTestId('create-knockout-wrong-count')).toHaveTextContent('Sluttspill for 8 trenger 8 spillere.');
     expect(screen.getByTestId('create-knockout-wrong-count')).toHaveStyle({ fontFamily: FONTS.sansSemiBold });
     expect(state('create-next')).toMatchObject({ disabled: true });
+  });
+
+  it.each(['draw', 'round2'])('et trykk på raden «%s» rett etter at «Klar?» åpnet, bytter ikke side', async (row) => {
+    await toPlayers();
+    await pick(...SEVEN);
+    await press('create-next');
+    await withFastTaps(async (wait) => {
+      await press('create-next');
+      wait(299);
+      await press(`ready-row-${row}`);
+      expect(screen.getByTestId('create-publish')).toBeTruthy();
+      wait(1);
+      await press(`ready-row-${row}`);
+      expect(screen.getByTestId('draw-row-way')).toBeTruthy();
+    });
   });
 
   it('står telleren på seksten når formatet velges, er det sluttspill for seksten', async () => {
