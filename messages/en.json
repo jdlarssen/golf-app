@@ -697,7 +697,7 @@
         },
         "rounds": {
           "title": "Your rounds and strokes",
-          "body": "The others in the game and the organiser see your strokes. With a live link, anyone can follow the game."
+          "body": "The others in the game or tournament see your strokes. So does the organiser. With a live link, anyone can follow the game."
         },
         "rareShots": {
           "title": "Rare shots",
@@ -7631,7 +7631,7 @@
       "analyticsHeading": "Statistics",
       "analyticsBody": "Tørny uses Vercel Web Analytics for visitor statistics. It sets no cookies, and we cannot see who you are, only how many people visit the pages. When you use \"Share the card\" on a card from the year-end cavalcade, in the app or on the website, we store that you did, which card and year it was, and when. This also applies when the card is downloaded instead of shared. We only use this to count how many players have shared the cavalcade, and we store nothing about who you shared it with.",
       "s3Heading": "Who can see your data?",
-      "s3Para1": "Other players in the same tournament can see your name, nickname, handicap index, and game results.",
+      "s3Para1": "Other players in the same tournament, and the organiser, can see your name, nickname, handicap index, your strokes hole by hole and your game results, also while you play.",
       "s3Para2": "Administrators can also see your email address and can remove you from the app.",
       "s3Para3": "Anyone who has the live link to a game can follow it without logging in. They see the players' names and results. The same goes for the league table when the organiser turns on an open link to it. An open sign-up page shows only first name and the initial of the last name.",
       "s3Para4": "Friends and club members see your name and nickname. So does anyone who is logged in and opens your friend link. Friends, people you have played with and club members who create a game in the club can see your handicap index when they add players.",
