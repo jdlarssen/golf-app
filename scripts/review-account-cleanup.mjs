@@ -37,8 +37,21 @@ export function planCleanup({ reviewUserId, allowedIds, deletedIds, knownRoundId
   return plan;
 }
 
+/**
+ * Stops when the address belongs to somebody else: everything the account made is
+ * about to be deleted. A reviewer may have changed the name, so only that stop
+ * gives way to `--bekreft-konto`.
+ */
+function accountStops(account, { reviewUserId, organizerId, reviewName, accountConfirmed }) {
+  const reasons = [];
+  if (account?.is_admin) reasons.push('er administrator');
+  if (reviewUserId === organizerId) reasons.push('er arrangøren av demo-rundene');
+  if (account?.name !== reviewName && !accountConfirmed) reasons.push(`heter ikke «${reviewName}»`);
+  return reasons.map((reason) => ({ id: 'kontoen', reason }));
+}
+
 /** Reads everything `planCleanup` and `--vis` need. Writes nothing. */
-export async function loadCleanup(db, { reviewUserId, demoPlayerId, organizerId, demoNames }) {
+export async function loadCleanup(db, { reviewUserId, demoPlayerId, organizerId, demoNames, reviewName, accountConfirmed = false }) {
   const made = async (table, columns = 'id, name, status, created_by') =>
     ok(`les ${table}`, await db.from(table).select(columns).eq('created_by', reviewUserId));
   const cups = await made('tournaments');
@@ -79,13 +92,19 @@ export async function loadCleanup(db, { reviewUserId, demoPlayerId, organizerId,
   );
   const knownRoundIds = new Set(ids(rounds));
   const plan = planCleanup({ reviewUserId, allowedIds, deletedIds, knownRoundIds, games: [...games.values()], flights, cups, leagues, members });
+  let account = null;
+  if (reviewUserId !== NO_ACCOUNT) {
+    const [row] = ok('les kontoen', await db.from('users').select('name, is_admin').eq('id', reviewUserId));
+    plan.stops.unshift(...accountStops(row, { reviewUserId, organizerId, reviewName, accountConfirmed }));
+    account = { name: row?.name ?? null };
+  }
   const off = ok('les del sjeldne slag', await db.from('notification_preferences').select('user_id').eq('share_rare_shots', false).in('user_id', [...allowedIds].filter(Boolean)));
   const clubBlocks = ok('les klubbene', await db.rpc('is_sole_club_owner', { p_user_id: reviewUserId }, { get: true })) === true;
-  return { plan, positions, clubBlocks, rareShots: { reviewer: !off.some((r) => r.user_id === reviewUserId), demoPlayer: !off.some((r) => r.user_id === demoPlayerId) } };
+  return { account, plan, positions, clubBlocks, rareShots: { reviewer: !off.some((r) => r.user_id === reviewUserId), demoPlayer: !off.some((r) => r.user_id === demoPlayerId) } };
 }
 
 /** The list, for `--vis` and for the log. A place the players settled after an answer may be the reviewer's. */
-export function cleanupLines({ plan, positions, clubBlocks, rareShots }) {
+export function cleanupLines({ account, plan, positions, clubBlocks, rareShots }) {
   const lines = [['Runde', plan.games], ['Flight i demo-ligaen', plan.flights], ['Cup', plan.cups], ['Liga', plan.leagues]].flatMap(([kind, rows]) => rows.map((r) => `${kind}: «${r.name}» (${r.id}), ${r.status}`));
   for (const { course_id: id, created_at: at, courses: c } of positions) {
     const moved = c?.position_source === 'players' && new Date(c.position_checked_at) >= new Date(at);
@@ -94,6 +113,7 @@ export function cleanupLines({ plan, positions, clubBlocks, rareShots }) {
   if (lines.length === 0) lines.push('Fant ikke noe kontrolløren har laget. Ingenting å slette.');
   if (clubBlocks) lines.push('Klubb: kontrolløren er eneste eier av en klubb med andre medlemmer. «Slett konto» er sperret til det er ryddet.');
   lines.push(`Del sjeldne slag: kontrolløren ${rareShots.reviewer ? 'på' : 'av'}, demo-spilleren ${rareShots.demoPlayer ? 'på' : 'av'}`);
+  if (account) lines.unshift(`Kontoens navn: ${account.name ? `«${account.name}»` : '(uten navn)'}`);
   return [...lines, ...plan.stops.map((s) => `STOPP: ${s.id}, ${s.reason}`)];
 }
 

@@ -242,13 +242,23 @@ bruker også opp en godkjenning. Hver godkjenning gjelder én kommando i 10 minu
 4. Be om et nytt ja til selve kjøringen.
 5. Kjør kommandoen uten `--vis`.
 
-Lista viser rundene, cupene og ligaene kontrolløren har laget, banene kontoen har svart
+Lista viser navnet på kontoen, rundene, cupene og ligaene kontrolløren har laget, banene kontoen har svart
 på posisjonsspørsmålet for, og om «Del sjeldne slag med alle» er på.
 
 **Står det `STOPP`?** Da endrer heller ikke den vanlige kjøringen noe. Ikke slett rader
 i databasen, og ikke ta spilleren ut av runden. `STOPP` kommer når andre er med eller
 invitert, også når de har trukket seg. Det kommer også når en annen har laget raden, og
 når runden hører til en cup eller liga kontrolløren ikke eier.
+
+**Står det `STOPP: kontoen`?** Da kan adressen høre til feil person.
+
+- «er administrator» eller «er arrangøren av demo-rundene»: adressen er feil. Rett den i
+  nøkkelringen. Ingen kommando går forbi dette stoppet.
+- «heter ikke «Alex Reviewer»»: se på linja «Kontoens navn». Kontrolløren kan ha byttet navn,
+  eller en tidligere kjøring kan ha stoppet halvveis. Er du sikker på at det er demokontoen,
+  legger du til `--bekreft-konto`, også sammen med `--vis`.
+
+**Står det `STOPP` med en id?**
 
 1. Vis eieren id-en, navnet og grunnen.
 2. Har en ekte spiller ført slag, avgjør eieren hva som skal skje.
@@ -400,7 +410,7 @@ inn som den er, med adressen og passordet til **Apple-kontoen** i feltene over �
 notatet nevner ingen av delene selv. Google Play har sin egen konto og sin egen
 tekst (`play-store-metadata.md`, «App-tilgang»).
 
-**Lengden:** Apples Notes-felt tar maks 4 000 byte. Malen er 3 946 byte, målt med
+**Lengden:** Apples Notes-felt tar maks 4 000 byte. Malen er 3 948 byte, målt med
 `wc -c` på teksten i blokka (med linjeskift til slutt). Linjene er ikke brutt, så det du
 limer inn, er det som er målt. Mål på nytt med `wc -c` hvis du endrer noe, og hold den
 under 3 950.
@@ -436,8 +446,8 @@ Change it under "Profil" (Profile) > "Personvern og konto" > "AI-tekster om meg"
 WHAT YOU WILL SEE
 Two active rounds and one league, set up by another account.
 - "Demo Scramble — Tørny" is the big card on home: a Texas scramble, you and Emma are team 1. Each hole asks whose tee shot was used. It cannot be submitted yet.
-- "Demo Round — Tørny" is below, under "Flere runder i gang" (More active rounds). Open it and tap "Fortsett på hull 4" (Continue on hole 4). "Tavla" shows the results. To submit early: "Scorekort", "Lever scorekort", "Lever likevel" (Submit anyway).
-- "Demo League — Tørny" is under "Ligaene dine" (Your leagues). Tap "Spill runden", pick Emma, then "Start runden".
+- "Demo Round — Tørny" is under "Flere runder i gang" (More active rounds). Open it and tap "Fortsett på hull 4" (Continue on hole 4). "Tavla" shows the results. To submit early: "Scorekort", "Lever scorekort", "Lever likevel" (Submit anyway).
+- "Demo League — Tørny" is under "Ligaene dine" (Your leagues). Open it, tap "Spill runden", pick Emma, then "Start runden".
 
 NEW IN THIS VERSION
 - Location: a round played today can ask "Står du på <course>?" (Are you at the course?). If you agree, iOS asks, and approximate location is read once, so the weather fits the course. The demo rounds never ask. To see it: at the bottom of home tap "Opprett spill" > "Kompis-runde" > "Stableford" > course Miklagard Golfbane and a tee > the line "Tee-off" > "Nå" (Now). Publish; you can play alone. Tap "Gå til spillet".
