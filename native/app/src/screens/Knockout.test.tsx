@@ -3,7 +3,7 @@
 // igjen», den sammenslåtte runden, og veien videre for arrangøren.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { Dimensions, StyleSheet } from 'react-native';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { drawnKnockout } from '../../../../lib/knockout/testing/drawnKnockout';
 import type { KnockoutRead } from '../data/knockout';
 import type { ScreenProps } from '../navigation';
@@ -29,7 +29,7 @@ const open = () =>
   );
 beforeEach(() => jest.clearAllMocks());
 
-it('en feil gir «Prøv igjen», og så din match, runde 2 per ball og runde 1 sammenslått', async () => {
+it('en feil gir «Prøv igjen», og så din match, treet, matchene om plass og plasskampene i runde 1 sammenslått', async () => {
   mockReads = [{ ok: false, reason: 'load_failed' }, { ok: true, knockout: knockoutFixture({ balls: ROUND_2 }), canManage: false }];
   await open();
   await waitFor(() => screen.getByText('Fikk ikke hentet sluttspillet.'));
@@ -39,16 +39,20 @@ it('en feil gir «Prøv igjen», og så din match, runde 2 per ball og runde 1 s
   expect(screen.getByTestId('knockout-top')).toHaveTextContent('Du møter Eva i finalenSøndag 10.10 · ball 1 · kl. 09:10');
   // «åttedelsfinalen» og «Åttedelsfinale:» skal ha plass på én linje på største skrift.
   expect(screen.getByText('Du møter Eva i finalen').props.maxFontSizeMultiplier).toBeLessThanOrEqual(2.4);
-  expect(screen.getByText(/^Finale: Anna mot Eva/).props.maxFontSizeMultiplier).toBeLessThanOrEqual(2.8);
+  expect(screen.getByText(/^Bronsefinale: Bo mot Finn/).props.maxFontSizeMultiplier).toBeLessThanOrEqual(2.8);
+  expect(within(screen.getByTestId('knockout-tree')).getByLabelText('Finale: Anna mot Eva, Hull 1–18')).toBeTruthy();
+  expect(screen.getByText('Matchene om plass')).toBeTruthy();
   expect(screen.getByLabelText(/^Ball 2, plass 5–8/)).toBeTruthy();
-  expect(screen.getByLabelText('Finale: Anna mot Eva, Hull 1–18')).toBeTruthy();
+  // Matchene i treet står ikke en gang til i lista under.
+  expect(screen.queryByText(/^Finale: /)).toBeNull();
 
   expect(screen.queryByText('Ball A')).toBeNull();
-  const fold = screen.getByTestId('knockout-round-1');
-  expect(fold).toHaveTextContent('Runde 18 matcher ferdige');
+  const fold = screen.getByTestId('knockout-placings');
+  expect(fold).toHaveTextContent('Plasskampene i runde 12 matcher ferdige');
   expect(fold.props.accessibilityState).toEqual({ expanded: false });
   await fireEvent.press(fold);
   expect(screen.getByText('Ball A')).toBeTruthy();
+  expect(screen.queryByTestId('knockout-undecided')).toBeNull();
   expect(screen.queryByTestId('knockout-set-up')).toBeNull();
 });
 
@@ -60,17 +64,53 @@ it('arrangøren setter opp runde 2 og avgjør en match', async () => {
   expect(navigation.push).toHaveBeenLastCalledWith('KnockoutRound2', { knockoutId: 'k1' });
   await done.unmount();
 
-  const [ballA, ballB] = ROUND_1;
-  mockReads = [{ ok: true, knockout: knockoutFixture({ balls: [ballA, { ...ballB, status: 'active' }] }), canManage: true }];
+  // Dina og Cato gikk hjem, så ingen vant matchene deres. De står over treet med knappen.
+  const left = { ...ROUND_1[0], holes: { dina: 3, cato: 3 } };
+  mockReads = [{ ok: true, knockout: knockoutFixture({ balls: [left, ROUND_1[1]] }), canManage: true }];
   await open();
-  await waitFor(() => screen.getByTestId('knockout-decide-r1-2-sf1'));
-  await fireEvent.press(screen.getByLabelText('Avgjør matchen, Eva mot Hanne'));
-  expect(navigation.push).toHaveBeenLastCalledWith('KnockoutDecide', { knockoutId: 'k1', gameId: 'r1-2', matchId: 'sf1' });
+  await waitFor(() => screen.getByTestId('knockout-undecided'));
+  const waiting = within(screen.getByTestId('knockout-undecided'));
+  expect(waiting.getByLabelText('Avgjør matchen, Bo mot Cato')).toBeTruthy();
+  await fireEvent.press(waiting.getByLabelText('Avgjør matchen, Anna mot Dina'));
+  expect(navigation.push).toHaveBeenLastCalledWith('KnockoutDecide', { knockoutId: 'k1', gameId: 'r1-1', matchId: 'sf1' });
+  expect(screen.getByTestId('knockout-placings').props.accessibilityState).toEqual({ expanded: false });
+});
+
+it('en plasskamp uten vinner: raden er åpen fra start', async () => {
+  const awarded = [{ match: 'sf1', seat: 1 }, { match: 'sf2', seat: 3 }, { match: 'final', seat: 1 }] as const;
+  const left = { ...ROUND_1[0], holes: { dina: 3, cato: 3 }, awarded: [...awarded] };
+  mockReads = [{ ok: true, knockout: knockoutFixture({ balls: [left, ROUND_1[1]] }), canManage: true }];
+  await open();
+  await waitFor(() => screen.getByTestId('knockout-placings'));
+  expect(screen.getByTestId('knockout-placings').props.accessibilityState).toEqual({ expanded: true });
+});
+
+it('et sluttspill som er stanset, viser lista uten tre', async () => {
+  mockReads = [{ ok: true, knockout: knockoutFixture({ balls: [ROUND_1[0]] }), canManage: false }];
+  await open();
+  await waitFor(() => screen.getByText('En ball er slettet. Sluttspillet kan ikke fortsette.'));
+  expect(screen.queryByTestId('knockout-tree')).toBeNull();
+  expect(screen.getByLabelText('Kvartfinale: Anna mot Dina, Anna vant, 5&4, Hull 1–9')).toBeTruthy();
+  expect(screen.getByText('Ballen er slettet')).toBeTruthy();
+});
+
+it('åtte kort får plass på en lav telefon, med tettere topp', async () => {
+  const before = Dimensions.get('window');
+  Dimensions.set({ window: { ...before, width: 375, height: 667, fontScale: 1 } });
+  mockReads = [{ ok: true, knockout: drawnKnockout(), canManage: false }];
+  await open();
+  await waitFor(() => screen.getByTestId('knockout-tree'));
+  expect(StyleSheet.flatten(screen.getByText('Helgecupen').props.style).fontSize).toBe(24);
+  // Skjermen har 538 mellom toppen og fanene, og treet starter 107 ned: 409 igjen under kolonnenavnene.
+  await fireEvent(screen.getByTestId('knockout-screen'), 'layout', { nativeEvent: { layout: { width: 375, height: 538 } } });
+  await fireEvent(screen.getByTestId('knockout-tree-place'), 'layout', { nativeEvent: { layout: { y: 107 } } });
+  expect(StyleSheet.flatten(screen.getByTestId('knockout-tree-field').props.style).height).toBeLessThanOrEqual(409);
+  await act(async () => Dimensions.set({ window: before }));
 });
 
 describe('arket for en match', () => {
   const refresh = () => act(async () => screen.getByTestId('knockout-screen').props.refreshControl.props.onRefresh());
-  const row = (key: string) => screen.getByTestId(`knockout-match-${key}`);
+  const row = (key: string) => screen.getByTestId(`knockout-tree-${key}`);
 
   // React Natives jest-oppsett har `fontScale: 2`; vanlig tekst er 1.
   const window = Dimensions.get('window');
@@ -131,8 +171,8 @@ describe('arket for en match', () => {
     mockReads = [{ ok: true, knockout, canManage: true }];
     await open();
     await waitFor(() => row('r1-2-sf1'));
-    expect(row('r1-2-sf1').props.accessibilityRole).toBeUndefined();
-    await fireEvent.press(screen.getByTestId('knockout-decide-r1-2-sf1'));
+    await fireEvent.press(row('r1-2-sf1'));
+    expect(screen.queryByTestId('knockout-sheet')).toBeNull();
     expect(navigation.push).toHaveBeenLastCalledWith('KnockoutDecide', { knockoutId: 'k1', gameId: 'r1-2', matchId: 'sf1' });
   });
 

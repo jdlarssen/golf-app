@@ -40,6 +40,14 @@ export type TreeLayout = {
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
+/** What the heading under the tree takes, so a phone with room for it shows that there is more. */
+const HEADING_UNDER = 40;
+
+/** The height for the tree: the rest of the screen, less the heading when the cards keep the sketch's height. */
+export function treeRoom(space: number, firstCount: number): number {
+  return Math.max(space - HEADING_UNDER, Math.min(space, firstCount * STEP.min + 2));
+}
+
 export function treeLayout({
   counts,
   viewWidth,

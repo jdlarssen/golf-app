@@ -10,7 +10,7 @@
 // undertekst (12 pt) enn profil-rommene, i flukt med tekstkolonnen (20 pt fra
 // kanten, uten de 4 pt profilen har inn). «Varsler» har 28 pt (Profil v2).
 // «Avslutt runden» (#2578) har 28/14 på lista og 30/15 på bekreft-siden, også
-// i flukt med tekstkolonnen. Samme komponent, fem størrelser.
+// i flukt med tekstkolonnen. Samme komponent, seks størrelser.
 import { StyleSheet, Text, View } from 'react-native';
 import { FONTS, fraunces, interLine, useTheme } from '../theme';
 
@@ -27,8 +27,9 @@ export function PageTitle({
    * `large`: 30/13 pt («Venner»). `settings`: 28/13 pt («Varsler»,
    * Profil v2). `medium`: 26/12 pt (scorekortet). `endList`: 28/14 pt og
    * `endConfirm`: 30/15 pt («Avslutt runden» og «Avslutt runden?», #2578).
+   * `low`: 24 pt, for en lav skjerm der treet i et sluttspill skal få plass (#3199).
    */
-  size?: 'large' | 'settings' | 'medium' | 'endList' | 'endConfirm';
+  size?: 'large' | 'settings' | 'medium' | 'low' | 'endList' | 'endConfirm';
 }) {
   const { colors } = useTheme();
   return (
@@ -39,6 +40,7 @@ export function PageTitle({
           style={[
             styles.title,
             size === 'medium' && styles.titleMedium,
+            size === 'low' && styles.titleLow,
             size === 'settings' && styles.titleSettings,
             size === 'endList' && styles.titleEndList,
             size === 'endConfirm' && styles.titleEndConfirm,
@@ -84,6 +86,7 @@ const styles = StyleSheet.create({
   // 2 pt over, som i designet.
   subtitle: { ...SUBTITLE, fontFamily: FONTS.sans, marginTop: 2 + SUBTITLE.marginTop },
   titleMedium: { ...fraunces(500, 26, 32, { multiline: true }) },
+  titleLow: { ...fraunces(500, 24, 28, { multiline: true }) },
   subtitleMedium: { ...SUBTITLE_MEDIUM, marginTop: 2 + SUBTITLE_MEDIUM.marginTop },
   titleSettings: { ...fraunces(500, 28, 34, { multiline: true }) },
   // Tegningen har `line-height: 1.2` her: 33,6 og 36.

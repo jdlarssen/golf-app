@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { treeLayout, type TreeLayout } from './treeLayout';
+import { treeLayout, treeRoom, type TreeLayout } from './treeLayout';
 
 const EIGHT = [4, 2, 1];
 const SIXTEEN = [8, 4, 2, 1];
@@ -78,6 +78,14 @@ describe('every match is seen without dragging down', () => {
     const tree = layout(SIXTEEN, 390, 491, 100);
     expect(tree.cardHeight).toBeGreaterThan(100);
     expect(tree.height).toBeGreaterThan(8 * 100);
+  });
+});
+
+describe('the heading under the tree', () => {
+  it('is seen on the screen when the cards have the height of the sketch without its room', () => {
+    // 40 is kept for it on a phone with room, some of it on a lower one, and nothing on the lowest.
+    expect([506, 480, 409].map((space) => treeRoom(space, 8))).toEqual([466, 450, 409]);
+    expect(layout(SIXTEEN, 390, treeRoom(480, 8)).cardHeight).toBe(52);
   });
 });
 
