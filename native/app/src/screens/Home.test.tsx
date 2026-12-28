@@ -312,6 +312,8 @@ it('sluttspillet står under runden som pågår, og under «Opprett spill» når
   await view;
   const row = await screen.findByTestId('home-knockout-k1');
   expect(row.props.accessibilityLabel).toBe('Runde 1 er ferdig. Sett opp runde 2. Helgecupen, 8 spillere');
+  // «åttedelsfinalen» skal ha plass på én linje på største skrift.
+  expect(screen.getByText('Runde 1 er ferdig. Sett opp runde 2').props.maxFontSizeMultiplier).toBeLessThanOrEqual(2.2);
   const between = (first: string, last: string) => {
     const order = testIdsInOrder();
     expect(order.indexOf(first)).toBeLessThan(order.indexOf('home-knockouts'));

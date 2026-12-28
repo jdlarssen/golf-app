@@ -8,6 +8,9 @@ import { text } from '../cup/round/parts';
 import { ChevronIcon } from '../icons/Icons';
 import { Tap } from '../Tap';
 
+/** Tak på den største teksten, så «åttedelsfinalen» får plass på én linje på en 375-telefon. */
+const TITLE_CAP = 2.2;
+
 export function KnockoutHomeRow({ knockout, onPress }: { knockout: MyKnockout; onPress: () => void }) {
   const { colors } = useTheme();
   const { title, sub } = knockoutHomeRow(knockout);
@@ -20,7 +23,9 @@ export function KnockoutHomeRow({ knockout, onPress }: { knockout: MyKnockout; o
       testID={`home-knockout-${knockout.id}`}
     >
       <View style={styles.grow}>
-        <Text style={[text.t18, { color: colors.text }]}>{title}</Text>
+        <Text style={[text.t18, { color: colors.text }]} maxFontSizeMultiplier={TITLE_CAP}>
+          {title}
+        </Text>
         <Text style={[text.p13, { color: colors.muted }]}>{sub}</Text>
       </View>
       <ChevronIcon direction="right" color={colors.primary} size={16} strokeWidth={2} />
