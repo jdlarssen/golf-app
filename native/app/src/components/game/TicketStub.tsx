@@ -22,7 +22,7 @@ import {
 import { bundleHoleHeader } from '../../lib/holeHeader';
 import { HOME_TEXT, continueOnHole } from '../../lib/homeCopy';
 import { WITHDRAW_SELF, describeSelfWithdrawFailure } from '../../lib/rosterCopy';
-import { startStateOf } from '../../lib/startState';
+import { startStateOf, type StartState } from '../../lib/startState';
 import {
   TICKET_TEXT,
   bridgeLabel,
@@ -39,6 +39,9 @@ import { WaitingRoom } from './WaitingRoom';
 import { isGroupCard } from '../../lib/groupCard';
 
 type Navigate = ScreenProps<'GameHome'>['navigation']['navigate'];
+
+/** Matchen blir ikke spilt (#3174). */
+const NOT_PLAYED = new Set<StartState | null>(['decided_by_withdrawal', 'cup_finished']);
 
 export function TicketStub({
   stub,
@@ -145,9 +148,9 @@ export function TicketStub({
             bundle={bundle}
             ownTeeOff={stub.ownTeeOff ? ownTeeOffLine(stub.ownTeeOff) : null}
           />
-          {/* #3174: «Denne kampen blir ikke spilt.» står over, så den skal ikke i kalenderen. */}
+          {/* #3174: står det over at matchen ikke blir spilt, skal den ikke i kalenderen. */}
           <ScheduledActions
-            calendarEvent={bundle && startStateOf(bundle) === 'decided_by_withdrawal' ? null : calendarEvent}
+            calendarEvent={bundle && NOT_PLAYED.has(startStateOf(bundle)) ? null : calendarEvent}
             courseName={courseName}
           />
         </View>
