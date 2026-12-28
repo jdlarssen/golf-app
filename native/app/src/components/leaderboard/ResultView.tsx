@@ -16,6 +16,7 @@ import { nameLookup, teamLabel } from '../../lib/leaderboardModel';
 import { teamDisplayName, type TeamNames } from '../../../../../lib/games/teamNames';
 import { fallbackTeamName } from '../../lib/teamDisplay';
 import type { PatsomeBoardModel } from '../../lib/patsomeBoard';
+import type { OpenerOf } from '../../lib/useBoardSheet';
 import type { SoloBoardModel } from '../../lib/soloBoard';
 import type { TeamBoardModel } from '../../lib/teamBoard';
 import { BingoBangoBongoView } from './BingoBangoBongoView';
@@ -63,6 +64,7 @@ export function ResultView({
   resultInSentence = false,
   viewerUserId = null,
   anyStrokes = false,
+  openerOf,
   shortNameOf,
   onOpenCard,
   cardOwnerOf = firstOf,
@@ -95,6 +97,8 @@ export function ResultView({
   viewerUserId?: string | null;
   /** #3199: om noen har ført et slag. Bare minicupen spør. */
   anyStrokes?: boolean;
+  /** #3199: raden til en match åpner den hull for hull. Bare minicupen spør. */
+  openerOf?: OpenerOf;
   /** Fornavnet på Nassau-kortene (#2813). Uten den står fullt navn. */
   shortNameOf?: (userId: string) => string;
   /** #3113: raden på tavla og lagtavla åpner kortet til spilleren (avsluttet runde, deltaker). */
@@ -527,9 +531,15 @@ export function ResultView({
     case 'mini_cup': {
       const text = { t: miniCupT, nameOf: shortName };
       return status === 'finished' ? (
-        <MiniCupFinished result={result} text={text} viewerUserId={viewerUserId} onOpenCard={onOpenCard} />
+        <MiniCupFinished
+          result={result}
+          text={text}
+          viewerUserId={viewerUserId}
+          onOpenCard={onOpenCard}
+          openerOf={openerOf}
+        />
       ) : (
-        <MiniCupLive result={result} text={text} anyStrokes={anyStrokes} />
+        <MiniCupLive result={result} text={text} anyStrokes={anyStrokes} openerOf={openerOf} />
       );
     }
 

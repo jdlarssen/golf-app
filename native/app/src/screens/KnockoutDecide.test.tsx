@@ -19,7 +19,7 @@ let mockAnswers: AwardMatchAnswer[] = [];
 jest.mock('../data/knockout', () => ({ fetchKnockout: jest.fn(), awardMatch: jest.fn(async () => mockAnswers.shift()) }));
 
 const navigation = { setOptions: jest.fn(), isFocused: () => true };
-const open = async (matchId = 'sf1') => {
+const open = async (matchId = 'sf1', from: { fromBoard?: true } = {}) => {
   const [ballA, ballB] = ROUND_1;
   jest.mocked(fetchKnockout).mockResolvedValue({
     ok: true,
@@ -30,7 +30,7 @@ const open = async (matchId = 'sf1') => {
     <KnockoutDecide
       {...({
         navigation,
-        route: { key: 'd', name: 'KnockoutDecide', params: { knockoutId: 'k1', gameId: 'r1-2', matchId } },
+        route: { key: 'd', name: 'KnockoutDecide', params: { knockoutId: 'k1', gameId: 'r1-2', matchId, ...from } },
       } as unknown as ScreenProps<'KnockoutDecide'>)}
     />,
   );
@@ -48,6 +48,16 @@ it('knappen venter på et valg, sender det, og går tilbake til sluttspillet', a
   await fireEvent.press(button);
   expect(awardMatch).toHaveBeenCalledWith('k1', { gameId: 'r1-2', matchId: 'sf1', winnerUserId: 'hanne', shownWinnerUserId: null });
   await waitFor(() => expect(backTo).toHaveBeenCalledWith(navigation, 'Knockout', { knockoutId: 'k1' }));
+});
+
+it('åpnet fra tavla: går tilbake til tavla', async () => {
+  mockAnswers = [{ ok: true, resultUpdated: true }];
+  await open('sf1', { fromBoard: true });
+  await waitFor(() => screen.getByTestId('knockout-option-hanne'));
+  await fireEvent.press(screen.getByTestId('knockout-option-hanne'));
+  await fireEvent.press(screen.getByTestId('knockout-decide-submit'));
+  await waitFor(() => expect(backTo).toHaveBeenCalledWith(navigation, 'Leaderboard', { gameId: 'r1-2' }));
+  expect(backTo).toHaveBeenCalledTimes(1);
 });
 
 it('et avslag vises og siden leses på nytt, og et gammelt resultat kan prøves igjen', async () => {

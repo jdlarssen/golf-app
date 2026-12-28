@@ -423,8 +423,8 @@ export type RootStackParamList = {
     /** Ballene i den nye runden der alle er gjester. Siden sier det én gang. */
     guestOnlyBalls?: number[];
   };
-  /** #3199: arrangøren sier hvem som går videre i en match som mangler slag. */
-  KnockoutDecide: { knockoutId: string; gameId: string; matchId: string };
+  /** #3199: arrangøren sier hvem som går videre i en match som mangler slag. `fromBoard`: åpnet fra tavla, og går tilbake dit. */
+  KnockoutDecide: { knockoutId: string; gameId: string; matchId: string; fromBoard?: true };
   /** #3199: arrangøren setter opp runde 2 når runde 1 er ferdig. */
   KnockoutRound2: { knockoutId: string };
   SyncLab: undefined;

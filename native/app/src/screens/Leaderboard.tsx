@@ -34,6 +34,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { knockoutBallOf, readMiniCupConfig } from '../../../../lib/games/miniCup';
 import { reportQuote } from '../../../../lib/games/roundReportExcerpt';
+import type { GameStatus } from '../../../../lib/games/status';
+import { isWonOnTheCourse } from '../../../../lib/knockout/view';
 import type { GameMode, ModeResult } from '../../../../lib/scoring/modes/types';
 import { settlementForResult } from '../../../../lib/scoring/settlement';
 import {
@@ -53,6 +55,7 @@ import { BoardStrip } from '../components/leaderboard/SoloBoard';
 import { TeamStrip } from '../components/leaderboard/TeamBoard';
 import { CalmNote, LeaderTable } from '../components/leaderboard/Table';
 import { boardHeader, kickerHeader } from '../components/KickerHeader';
+import { MatchHolesSheet } from '../components/knockout/MatchHolesSheet';
 import { WebLinkButton } from '../components/WebLinkButton';
 import type { LocalScore } from '../data/db';
 import type { GameBundle } from '../data/gameBundle';
@@ -85,6 +88,7 @@ import { MINI_CUP_TEXT, miniCupT } from '../lib/miniCupCopy';
 import { unknownSetupLine } from '../lib/miniCupGame';
 import { KNOCKOUT_TEXT } from '../lib/knockoutCopy';
 import { useBallKnockout } from '../lib/useBallKnockout';
+import { useBoardSheet, type OpenerOf } from '../lib/useBoardSheet';
 import { OutlinedButton } from '../components/cup/round/parts';
 import { resultHeroFor, type ResultHeroModel } from '../lib/resultHero';
 import { roundCardAwaitsAdmin, roundCardOpen } from '../lib/roundCardChoices';
@@ -324,7 +328,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
   const { bundle, loading, refresh, notFound } = useGameBundle(gameId);
   // #2752: en avledet kamp har ingen slag selv, og leser dem fra verten.
   const scoresId = bundle ? scoresGameId(bundle.game) : gameId;
-  const { scores: localScores, reload } = useLocalScores(scoresId, POLL_MS);
+  const { scores: localScores, reload, loaded: scoresLoaded } = useLocalScores(scoresId, POLL_MS);
   // #2067/#2228: lagets rader følger laget. Uten foldingen mister sideturneringen
   // og den blinde bruttotabellen hullene en trukket kaptein førte.
   const scores = useTeamScores(localScores, bundle);
@@ -400,10 +404,42 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
     return view.kind === 'table' ? resultHeroFor({ bundle, result: view.result, userId }) : null;
   }, [bundle, groupCard, scores, extras, userId]);
   const hasHero = heroModel !== null;
-  const { knockoutId, sharedPlace } = useBallKnockout(bundle?.game ?? null, userId);
+  const miniCup = bundle?.game.gameMode === 'mini_cup';
+  // #3199: matchene tavla viser, når den viser dem.
+  const cupResult = useMemo(() => {
+    if (!bundle || !miniCup) return null;
+    const view = boardView(bundle, scores, extras, userId);
+    return view.kind === 'table' && view.result.kind === 'mini_cup' ? view.result : null;
+  }, [bundle, miniCup, scores, extras, userId]);
+  // Svaret er det samme fra slag til slag, så sluttspillet leses ikke på nytt for hvert av dem.
+  const asksToDecide =
+    scoresLoaded &&
+    cupResult?.bracket !== undefined &&
+    bundle?.game.createdBy === userId &&
+    cupResult.matches.some((match) => !isWonOnTheCourse(match));
+  const { knockoutId, sharedPlace, knockout, canManage } = useBallKnockout(bundle?.game ?? null, userId, asksToDecide);
+  const cupNameOf = useMemo(() => shortNameLookup(bundle?.players ?? []), [bundle]);
+  const { sheet, openerOf, close } = useBoardSheet({
+    gameId,
+    status: (bundle?.game.status ?? null) as GameStatus | null,
+    result: cupResult,
+    knockout,
+    canManage,
+    nameOf: cupNameOf,
+    focused,
+  });
+  const matchSheet = sheet ? (
+    <MatchHolesSheet
+      sheet={sheet}
+      onClose={close}
+      onDecide={({ matchId }) => {
+        close();
+        if (knockoutId) navigation.push('KnockoutDecide', { knockoutId, gameId, matchId, fromBoard: true });
+      }}
+    />
+  ) : null;
   const openKnockout = knockoutId ? () => openOrReturn(navigation, 'Knockout', { knockoutId }) : undefined;
   const pill = (soloBoard ?? teamBoard ?? patsomeBoard)?.pill ?? null;
-  const miniCup = bundle?.game.gameMode === 'mini_cup';
   const pillText =
     pill?.text ?? (hasHero ? (miniCup ? miniCupPill(bundle) : RESULT_CARD_TEXT.finalResult) : null);
   const pillLive = pill?.live ?? false;
@@ -673,6 +709,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
               sideWinners={sideWinners}
               resultHero={heroFor()}
               onOpenKnockout={openKnockout}
+              openerOf={openerOf}
               // Sitatet står i samme bånd som toppen, med lagtavlas krem. Under
               // en minicup går flaten med plassene opp i båndet, som solo-tavla.
               roundReport={reportFor(miniCup ? 'solo' : 'team')}
@@ -683,6 +720,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
             />
           </View>
         </ScrollView>
+        {matchSheet}
       </View>
     );
   }
@@ -733,9 +771,11 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
           onReportLayout={onReportLayout}
           onOpenCard={openCard}
           onOpenKnockout={openKnockout}
+          openerOf={openerOf}
           viewerIsAdmin={viewerIsAdmin}
         />
       </ScrollView>
+      {matchSheet}
     </View>
   );
 }
@@ -759,6 +799,7 @@ export function LeaderboardBody({
   onReportLayout,
   onOpenCard,
   onOpenKnockout,
+  openerOf,
   viewerIsAdmin = null,
 }: {
   bundle: GameBundle;
@@ -797,6 +838,8 @@ export function LeaderboardBody({
   onOpenCard?: (userId: string) => void;
   /** #3199: «Se hele sluttspillet» under resultatet av en ball. */
   onOpenKnockout?: () => void;
+  /** #3199: raden til en match i minicupen åpner den hull for hull. */
+  openerOf?: OpenerOf;
   /** #3042 K16-4: adminsvaret fra skjermen (`useIsAdmin`). `null` = ikke kjent. */
   viewerIsAdmin?: boolean | null;
 }) {
@@ -950,6 +993,7 @@ export function LeaderboardBody({
         resultInSentence={resultHero?.hero.resultInSentence ?? false}
         viewerUserId={userId}
         anyStrokes={hasAnyStroke(scores)}
+        openerOf={openerOf}
         shortNameOf={shortNameOf}
         onOpenCard={openCard}
         cardOwnerOf={(ids) => cardOwner(bundle, ids)}
