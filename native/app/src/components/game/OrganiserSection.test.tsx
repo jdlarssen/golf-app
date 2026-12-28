@@ -435,6 +435,7 @@ describe('OrganiserSection — når et planlagt spill kan startes', () => {
     ['en vanlig cupmatch', { tournamentId: 'cup-1', gameMode: 'singles_matchplay', cupStatus: 'active' }, null, true, null],
     ['en match i en avsluttet cup', { ...match, cupStatus: 'finished' }, round('scheduled'), false, describeStartRefusal({ ok: false, reason: 'cup_finished' })],
   ])('%s', async (_what, game, sourceRound, starts, sentence) => {
+    const onOpenRound = jest.fn();
     await render(
       <OrganiserSection
         bundle={{ ...bundle('scheduled', game), sourceRound }}
@@ -442,11 +443,17 @@ describe('OrganiserSection — når et planlagt spill kan startes', () => {
         onChanged={jest.fn()}
         onFinish={jest.fn()}
         onOpenPayments={jest.fn()}
+        onOpenRound={onOpenRound}
       />,
     );
     expect(screen.queryByTestId('organiser-start') !== null).toBe(starts);
     if (sentence) expect(screen.getByTestId('organiser-no-start')).toHaveTextContent(sentence);
     else expect(screen.queryByTestId('organiser-no-start')).toBeNull();
+    // Der matchen venter, startes runden, så knappen går dit.
+    expect(screen.queryByTestId('organiser-open-round') !== null).toBe(sentence === WAITS);
+    if (sentence !== WAITS) return;
+    await fireEvent.press(screen.getByTestId('organiser-open-round'));
+    expect(onOpenRound).toHaveBeenCalledWith('round-1');
   });
 
   // Nina har trukket seg fra en fourball. Om Jon spiller alene, velges i cupen.
