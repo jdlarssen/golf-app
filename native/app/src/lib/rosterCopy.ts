@@ -17,6 +17,7 @@
 // Ingen `default`-gren i noen av switch-ene. Legger noen til en kode i en av
 // unionene, faller `tsc` på den manglende returverdien — som er hele poenget
 // med å ha ett oversettelses-hjem.
+import { MODE_LABELS } from '../../../../lib/scoring/modes/types';
 import type { InviteFailure } from '../data/inviteToGame';
 import type { RosterActionFailure } from '../data/rosterActions';
 import type { SelfWithdrawFailure } from '../data/withdrawSelf';
@@ -459,7 +460,7 @@ export function describeStartRefusal(refusal: StartRoundRefusal): string {
         return `Acey Deucey trenger nøyaktig 4 spillere for å starte. Nå er ${count} påmeldt.`;
       }
       if (refusal.rotationMode === 'mini_cup') {
-        return `Minicup trenger nøyaktig 4 spillere for å starte. Nå er ${count} påmeldt.`;
+        return `${MODE_LABELS.mini_cup} trenger nøyaktig 4 spillere for å starte. Nå er ${count} påmeldt.`;
       }
       if (refusal.rotationMode === 'nines') {
         return `Nines trenger nøyaktig 3 spillere for å starte. Nå er ${count} påmeldt.`;

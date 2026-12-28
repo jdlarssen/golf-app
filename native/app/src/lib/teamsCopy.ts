@@ -11,6 +11,7 @@
 // App-egne er de to linjene i kategoriarket som nettet ikke har ennå: tallene for
 // teen («CR 70,1 · Slope 125») og banehandicapet. Begge er gått gjennom
 // humanizer-sjekken.
+import { MODE_LABELS } from '../../../../lib/scoring/modes/types';
 import type { PickerSubtitle, StepFourInstruction } from '../../../../lib/wizard/pickerSubtitle';
 import type { StepFourMissing, StepFourMissingKey } from '../../../../lib/wizard/stepFourPlayers';
 import { formatNameList } from './display';
@@ -230,7 +231,7 @@ export const MISSING_TEXT: Record<StepFourMissingKey, (v: { count?: number; rema
   rrUnderMin: (v) => `${v.remaining} ${plural(v.remaining!, 'spiller til', 'spillere til')}`,
   rrTooMany: () => 'for mange spillere — Round Robin krever nøyaktig 4',
   aceyTooMany: () => 'for mange spillere — Acey Deucey krever nøyaktig 4',
-  miniCupTooMany: () => 'for mange spillere — Minicup krever nøyaktig 4',
+  miniCupTooMany: () => `for mange spillere — ${MODE_LABELS.mini_cup} krever nøyaktig 4`,
   patsomeUnderMin: (v) => plural(v.remaining!, 'minst 1 spiller til', `minst ${v.remaining} spillere til`),
   patsomeOdd: () => 'partall antall spillere (lag à 2)',
   patsomeAssign: () => 'lagfordeling (lag à 2)',
