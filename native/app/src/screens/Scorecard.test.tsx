@@ -921,6 +921,52 @@ describe('Scorecard', () => {
     alert.mockRestore();
   });
 
+  // Første gang kortet åpnes på telefonen, ligger slagene bare på serveren.
+  describe('slagene er ikke hentet ennå (#3174)', () => {
+    const strokes = (holes: number) =>
+      Array.from({ length: holes }, (_, i) => ({
+        id: `ny:me:${i + 1}`, gameId: 'ny', userId: 'me', holeNumber: i + 1, strokes: 4, putts: null,
+        enteredBy: 'me', clientUpdatedAt: '2026-09-01T10:00:00.000Z', serverUpdatedAt: null,
+      }));
+    const { seedGameScores } = require('../data/seedScores') as { seedGameScores: jest.Mock };
+    let answer: { resolve: (rows: number) => void; reject: (err: Error) => void };
+
+    beforeEach(() => {
+      seedGameScores.mockImplementation(() => new Promise((resolve, reject) => (answer = { resolve, reject })));
+      mockState.bundle = { ...mockRevealBundle, game: { ...mockRevealBundle.game, id: 'ny', scoreVisibility: 'live' } } as never;
+      mockState.queue = Promise.resolve([]);
+    });
+    afterEach(() => {
+      seedGameScores.mockImplementation(async () => 0);
+    });
+
+    it.each([
+      ['hentingen svarer', () => { mockState.scores = strokes(14); answer.resolve(14); }, '4 hull står uten slag'],
+      ['hentingen feiler', () => answer.reject(new Error('uten nett')), '18 hull står uten slag'],
+    ])('leveringen venter, og spør om hullene når %s', async (_what, finish, question) => {
+      const { Alert } = require('react-native');
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      mockState.scores = [];
+      await render(scorecardElement('ny', jest.fn()));
+      const button = () => screen.getByTestId('submit-scorecard');
+      await waitFor(() => expect(button()).toHaveTextContent('Henter scorekortet …'));
+      expect(button()).toBeDisabled();
+
+      await act(async () => finish());
+      await waitFor(() => expect(button()).toBeEnabled());
+      expect(button()).toHaveTextContent('Lever scorekort');
+      await fireEvent.press(button());
+      expect(alert.mock.calls[0]![1]).toContain(question);
+      alert.mockRestore();
+    });
+
+    it('et kort uten tomme hull venter ikke', async () => {
+      mockState.scores = strokes(18);
+      await render(scorecardElement('ny', jest.fn()));
+      await waitFor(() => expect(screen.getByTestId('submit-scorecard')).toBeEnabled());
+    });
+  });
+
   // #3174: makkeren leverte mens telefonen var uten nett. Databasen avviser slagene i
   // køen, og hullene blir tomme. Leveringen må se det før den åpner.
   describe('køen byttet ut slag på kortet', () => {

@@ -1,7 +1,11 @@
 // #2580: utslagene hentes på de samme tidspunktene som slagene, i samme hook
 // (ingen egen catch-up ved siden av), og bare for spill med innstillingen.
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { GAME_BUNDLE_TIMEOUT_MS } from './useGameData';
 import { useScoreCatchUp } from './useScoreCatchUp';
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require
+jest.mock('../supabase', () => require('../test/supabaseMock'));
 
 const mockFocus: { callback: (() => void) | null } = { callback: null };
 jest.mock('@react-navigation/native', () => ({
@@ -68,5 +72,28 @@ describe('useScoreCatchUp', () => {
 
     await waitFor(() => expect(mockSeedTeeShots).toHaveBeenCalledTimes(1));
     expect(mockSubscribeTeeShots).not.toHaveBeenCalled();
+  });
+
+  // #3174: til da er et tomt hull ikke nødvendigvis tomt.
+  it('uten svar gir ventingen opp etter taket, og et nytt spill venter på sitt eget svar', async () => {
+    jest.useFakeTimers();
+    try {
+      mockSeedScores.mockImplementation(() => new Promise(() => undefined));
+      const reload = jest.fn(async () => undefined);
+      const { result, rerender } = await renderHook(({ id }: { id: string }) => useScoreCatchUp(id, reload), {
+        initialProps: { id: GAME },
+      });
+      mockFocus.callback?.();
+      await act(async () => { jest.advanceTimersByTime(GAME_BUNDLE_TIMEOUT_MS - 1); });
+      expect(result.current.answered).toBe(false);
+      await act(async () => { jest.advanceTimersByTime(1); });
+      expect(result.current.answered).toBe(true);
+
+      await rerender({ id: 'game-2' });
+      expect(result.current.answered).toBe(false);
+    } finally {
+      jest.useRealTimers();
+      mockSeedScores.mockImplementation(async () => 0);
+    }
   });
 });
