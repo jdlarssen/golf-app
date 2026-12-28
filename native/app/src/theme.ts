@@ -862,7 +862,9 @@ const createUi = (c: ThemeColors, { borderW = 1 }: { borderW?: number } = {}) =>
       justifyContent: 'center',
       marginTop: 8,
     },
-    buttonText: { ...NO_FONT_PADDING, color: c.onPrimary, fontSize: 16, fontFamily: FONTS.sansSemiBold },
+    // `textAlign` centres a label that breaks over two lines with large text
+    // (#3044). Beside an icon in a row, the place sets `auto` itself.
+    buttonText: { ...NO_FONT_PADDING, color: c.onPrimary, fontSize: 16, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
     buttonSecondary: {
       borderRadius: 999,
       borderWidth: borderW,
@@ -873,7 +875,7 @@ const createUi = (c: ThemeColors, { borderW = 1 }: { borderW?: number } = {}) =>
       justifyContent: 'center',
       marginTop: 8,
     },
-    buttonSecondaryText: { ...NO_FONT_PADDING, color: c.primary, fontSize: 16, fontFamily: FONTS.sansSemiBold },
+    buttonSecondaryText: { ...NO_FONT_PADDING, color: c.primary, fontSize: 16, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
     link: {
       minHeight: TAP,
       justifyContent: 'center',

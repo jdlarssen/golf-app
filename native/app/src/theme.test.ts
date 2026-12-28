@@ -469,6 +469,15 @@ describe('themeFor / resolveScheme', () => {
     expect(Object.keys(dark.ui).sort()).toEqual(Object.keys(light.ui).sort());
   });
 
+  // #3044: with large text a label can break over two lines, and then the
+  // button's own `alignItems` no longer centres it.
+  it('centres the text of the shared buttons, also over two lines', () => {
+    for (const scheme of ['light', 'dark'] as const) {
+      const { ui } = themeFor(scheme);
+      expect([ui.buttonText.textAlign, ui.buttonSecondaryText.textAlign]).toEqual(['center', 'center']);
+    }
+  });
+
   // #2252: hullsidens mål er de samme i begge scheme (#2385: app-designets
   // `Main`). Sollys er den eneste som skal kunne endre dem.
   it('gives both schemes the design defaults for the hole page', () => {

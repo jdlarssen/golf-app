@@ -161,6 +161,8 @@ describe('Login — testbrukere i staging-bygget (#1923)', () => {
       exact: false,
     });
     expect(screen.queryByTestId('dev-login-user-2')).toBeNull();
+    // #3044: navnet står til venstre for rollen, ikke midtstilt.
+    expect(screen.getByText('Ola Kompis')).toHaveStyle({ textAlign: 'auto' });
     // Skjemaet står fortsatt under boksen.
     expect(screen.getByTestId('email-input')).toBeTruthy();
 

@@ -6,6 +6,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { Keyboard } from 'react-native';
 import { fetchGuestResultTargets, sendGuestResult } from '../../data/guestResult';
 import type { BundleGame, BundlePlayer } from '../../data/gameBundle';
+import { GUEST_RESULT } from '../../lib/guestResultCopy';
 import { homeBundle, homePlayer } from '../../test/homeFixtures';
 import { GuestResultSection } from './GuestResultSection';
 
@@ -120,6 +121,15 @@ describe('«Send resultatet» fra feltet', () => {
     } finally {
       dismiss.mockRestore();
     }
+  });
+
+  it('teksten ved siden av hjulet midtstilles ikke mens resultatet sendes (#3044)', async () => {
+    let answer!: (value: Awaited<ReturnType<typeof sendGuestResult>>) => void;
+    sendMock.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await renderSection();
+    await fireEvent.press(await screen.findByTestId('guest-result-gjest-send'));
+    expect(screen.getByText(GUEST_RESULT.sendPending)).toHaveStyle({ textAlign: 'auto' });
+    await act(async () => answer({ ok: true, sentTo: 'gina@example.com', mail: 'sent' }));
   });
 
   it('to raske trykk sender resultatet én gang, og et nytt trykk etterpå sender igjen', async () => {

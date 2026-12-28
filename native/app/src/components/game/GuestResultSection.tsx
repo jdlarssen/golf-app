@@ -168,7 +168,7 @@ function GuestResultRow({
         {busy ? (
           <View style={styles.pending}>
             <ActivityIndicator color={colors.primary} />
-            <Text style={ui.buttonSecondaryText}>{GUEST_RESULT.sendPending}</Text>
+            <Text style={[ui.buttonSecondaryText, styles.pendingText]}>{GUEST_RESULT.sendPending}</Text>
           </View>
         ) : (
           <Text style={ui.buttonSecondaryText}>
@@ -193,4 +193,5 @@ const styles = StyleSheet.create({
   nameLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { flexShrink: 1 },
   pending: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  pendingText: { textAlign: 'auto' },
 });
