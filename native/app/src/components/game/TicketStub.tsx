@@ -22,6 +22,7 @@ import {
 import { bundleHoleHeader } from '../../lib/holeHeader';
 import { HOME_TEXT, continueOnHole } from '../../lib/homeCopy';
 import { WITHDRAW_SELF, describeSelfWithdrawFailure } from '../../lib/rosterCopy';
+import { startStateOf } from '../../lib/startState';
 import {
   TICKET_TEXT,
   bridgeLabel,
@@ -144,7 +145,11 @@ export function TicketStub({
             bundle={bundle}
             ownTeeOff={stub.ownTeeOff ? ownTeeOffLine(stub.ownTeeOff) : null}
           />
-          <ScheduledActions calendarEvent={calendarEvent} courseName={courseName} />
+          {/* #3174: «Denne kampen blir ikke spilt.» står over, så den skal ikke i kalenderen. */}
+          <ScheduledActions
+            calendarEvent={bundle && startStateOf(bundle) === 'decided_by_withdrawal' ? null : calendarEvent}
+            courseName={courseName}
+          />
         </View>
       );
     case 'finished':
