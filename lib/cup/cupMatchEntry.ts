@@ -281,7 +281,8 @@ export function buildCupMatchEntry(input: CupMatchEntryInput): CupMatchEntry {
         started && !game.is_round_card
           ? undecidedHoles({
               ...resultInput,
-              withdrawnDuringMatch: input.submission.anyPlayerWithdrawn === true && soloPlayOn === null,
+              // The partner who plays on alone had one withdrawal, before the start.
+              withdrawnDuringMatch: (input.submission.withdrawnPlayers ?? 0) > (soloPlayOn ? 1 : 0),
             })
           : null,
       sourceGameId: game.source_game_id,

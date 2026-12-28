@@ -93,14 +93,18 @@ describe('the holes that keep a match undecided', () => {
     expect(entry(oneUp, [['tuva'], ['even']], {}, { tuva: where }).undecidedHoles).toEqual([]);
   });
 
-  it('a partner who plays on alone can still enter the hole', () => {
+  it.each<[string, Record<string, 'match' | 'round'>, number[]]>([
+    ['can still enter the hole', {}, [18]],
+    ['withdrew during it too: no hole helps', { aksel: 'round' }, []],
+    ['met a pair where one withdrew during it: no hole helps', { jon: 'round' }, []],
+  ])('a partner who plays on alone %s', (_what, during, undecidedHoles) => {
     const match = entry(
       { aksel: on(10, 18, 4, EMPTY_18), jon: on(10, 18, 4, EMPTY_18), nina: on(10, 18, 5, EMPTY_18) },
       [['selma', 'aksel'], ['jon', 'nina']],
       { game_mode: 'fourball_matchplay', hole_from: 10, mode_config: { allowance_pct: 100, withdrawal_play_on: true } },
-      { selma: 'match' },
+      { selma: 'match', ...during },
     );
-    expect(match).toMatchObject({ soloPlayOn: { partnerName: 'aksel' }, undecidedHoles: [18] });
+    expect(match).toMatchObject({ soloPlayOn: { partnerName: 'aksel' }, undecidedHoles });
   });
 
   it.each([
