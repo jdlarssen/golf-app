@@ -26,6 +26,13 @@ const HCP: Record<string, number> = { selma: 0, aksel: 5, tuva: 0, even: 5 };
 const match = (mode: string, from: number, to: number, side1: string[], side2: string[]) =>
   roundMatch(mode, from, to, side1, side2, HCP);
 
+/** Runden startet uten matchen, så den har ingen handicap ennå. */
+const left = (base: RoundCardMatch): RoundCardMatch => ({
+  ...base,
+  status: 'scheduled',
+  players: base.players.map((p) => ({ ...p, courseHandicap: null, rawCourseHandicap: null })),
+});
+
 const bundle = (matches: RoundCardMatch[], status = 'active') =>
   ({
     game: { status, isRoundCard: true },
@@ -97,6 +104,36 @@ describe('matchene på hullet', () => {
     expect(seatStrokesText(seatStrokes(bundle(FIVE), 'even', 5))?.text).toBe('Får 1 slag');
     expect(seatStrokesText(seatStrokes(bundle(FIVE), 'selma', 5))).toBeNull();
   });
+
+  describe('en match som ikke er startet', () => {
+    const against = (view: ReturnType<typeof holeMatches>) => view?.rows.map((r) => r.against);
+    const running = match('singles_matchplay', 1, 9, ['selma'], ['even']);
+    const unstarted = left(match('singles_matchplay', 1, 18, ['aksel'], ['even']));
+    const both = [running, unstarted];
+
+    it.each(['active', 'finished'])('står ikke på hullet når runden er %s', (status) => {
+      expect(against(holeMatches(bundle(both, status), FOUR_HOLES, 'even', 5))).toEqual(['Mot Selma']);
+      expect(holeMatches(bundle(both, status), FOUR_HOLES, 'aksel', 5)).toBeNull();
+      expect(holeMatches(bundle(both, status), FOUR_HOLES, 'even', 12)).toBeNull();
+    });
+
+    it.each(['active', 'finished'])('holder ikke slagene i den andre igjen når runden er %s', (status) => {
+      expect(seatStrokesText(seatStrokes(bundle(both, status), 'even', 5))?.text).toBe('Får 1 slag');
+      expect(seatStrokes(bundle(both, status), 'aksel', 5)).toBeNull();
+    });
+
+    it('er med på hullet før runden starter', () => {
+      expect(against(holeMatches(bundle(both.map(left), 'scheduled'), [], 'even', 5))).toEqual(['Mot Selma', 'Mot Aksel']);
+    });
+
+    it('kommer inn med stillingen etter slagene som alt er ført, når den startes', () => {
+      const late = match('singles_matchplay', 1, 18, ['selma'], ['tuva']);
+      const scores = [...card({ selma: [4, 4], tuva: [5, 5], aksel: [4, 4], even: [4, 4] })];
+      expect(holeMatches(bundle([left(late)]), scores, 'selma', 3)).toBeNull();
+      const [row] = holeMatches(bundle([late]), scores, 'selma', 3)!.rows;
+      expect(standingText(row!.standing, 1)).toBe('2 opp');
+    });
+  });
 });
 
 describe('matchene dine på spillets side', () => {
@@ -116,13 +153,7 @@ describe('matchene dine på spillets side', () => {
     expect(view.many).toBe(true);
   });
 
-  // Runden startet uten matchen, så den har ingen handicap ennå.
   it('en match som ikke er startet, står ikke blant dem som går, og er ikke den neste', () => {
-    const left = (base: RoundCardMatch): RoundCardMatch => ({
-      ...base,
-      status: 'scheduled',
-      players: base.players.map((p) => ({ ...p, courseHandicap: null, rawCourseHandicap: null })),
-    });
     const view = (matches: RoundCardMatch[], status = 'active') => {
       const scores = status === 'active' ? FOUR_HOLES : [];
       const { now, notStarted, nextStart } = matchOverview(bundle(matches, status), scores, 'selma');

@@ -86,6 +86,12 @@ export const filledByGroup = (bundle: RoundBundle, scores: readonly LocalScore[]
     cardModeFor(bundle.game),
   );
 
+const hasStarted = (status: string) => status === 'active' || status === 'finished';
+
+/** Runden startet uten matchen: den har verken stilling, slag eller et hull å starte på. */
+const leftBehind = (bundle: RoundBundle, match: RoundCardMatch): boolean =>
+  hasStarted(bundle.game.status) && !hasStarted(match.status);
+
 /** Alle spillerens matcher i runden, med stillingen etter hull `through`. */
 export function ownMatches(
   bundle: RoundBundle,
@@ -153,7 +159,8 @@ export function holeMatches(
   const holes = courseHoles(bundle);
   const names = shortNamesByUserId(bundle.players);
   const own = ownMatches(bundle, scores, userId, through ?? 18).filter(
-    (row) => row.standing.state !== 'withdrawn' && countsHole(row.match, holeNumber),
+    (row) =>
+      row.standing.state !== 'withdrawn' && countsHole(row.match, holeNumber) && !leftBehind(bundle, row.match),
   );
   if (own.length === 0) return null;
   // På et lagball-hull er det som regel én match, og da er det plass til motstanderne.
@@ -189,7 +196,8 @@ export function holeMatches(
 
 /** Slagene en rad i flighten får, over alle spillerens matcher på hullet. */
 export function seatStrokes(bundle: RoundBundle, userId: string, holeNumber: number): SeatStrokes | null {
-  return seatStrokesOnHole(bundle.roundMatches?.matches ?? [], userId, courseHoles(bundle), holeNumber);
+  const matches = (bundle.roundMatches?.matches ?? []).filter((match) => !leftBehind(bundle, match));
+  return seatStrokesOnHole(matches, userId, courseHoles(bundle), holeNumber);
 }
 
 export interface RoundTeam extends TeamCard {
@@ -240,19 +248,17 @@ export function matchOverview(
   const nextHole = through === null ? firstScoredHole(scores) : (through % 18) + 1;
   const roundOver = bundle.game.status === 'finished';
   // Før start har ingen match en stilling, og ingen av dem «går nå».
-  const started = roundOver || bundle.game.status === 'active';
+  const started = hasStarted(bundle.game.status);
   const over = (row: OwnMatch) =>
     roundOver || row.standing.state === 'decided' || row.standing.state === 'withdrawn';
-  // Runden startet uten matchen: den har ikke noe hull å starte på.
-  const leftBehind = (row: OwnMatch) => started && row.match.status !== 'active' && row.match.status !== 'finished';
   const waiting = (row: OwnMatch) =>
     !started ||
-    leftBehind(row) ||
+    leftBehind(bundle, row.match) ||
     (row.standing.state === 'not_started' && !countsHole(row.match, nextHole));
   const finished = rows.filter(over);
   const notStarted = rows.filter((row) => !over(row) && waiting(row));
   const byDistance = notStarted
-    .filter((row) => !leftBehind(row))
+    .filter((row) => !leftBehind(bundle, row.match))
     .map((row) => row.match.holes.from)
     .sort((a, b) => ((a - nextHole + 18) % 18) - ((b - nextHole + 18) % 18));
   return {
