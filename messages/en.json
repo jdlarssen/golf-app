@@ -9414,6 +9414,15 @@
       "stopped": "A ball is deleted. The knockout cannot go on.",
       "organiserGone": "The organiser is no longer here."
     },
+    "tree": {
+      "column": "{match, select, round_of_16 {Round of 16} quarter_final {Quarterfinals} semifinal {Semifinals} other {Final}}",
+      "either": "{a} or {b}",
+      "winnerOfEither": "the winner of ball {a} or {b}",
+      "openSeat": "open spot",
+      "places": "The other matches",
+      "placings": "The placing matches in round 1",
+      "semifinalLosers": "the losers of the semifinals"
+    },
     "sheet": {
       "noBoth": "No hole has strokes from both yet",
       "lacks": "{n, plural, one {Hole {holes} is} other {Holes {holes} are}} missing strokes.",
