@@ -114,7 +114,7 @@ const WEB_ONLY: Partial<Record<WizardErrorKey, string>> = {
   unexpected: 'webbens fallback med rå kode for ukjente koder; appen har en setning per kode',
   mini_cup_setup_unreadable: 'redigerings-flyten på web (#3199); appen oppretter bare',
   knockout_setup_locked: 'redigerings-flyten på web (#3199); appen oppretter bare',
-  knockout_player_twice: 'redigerings-flyten på web (#3199); appen oppretter bare',
+  knockout_player_twice: 'redigerings-flyten på web (#3199); appens spillerliste sier det fra `rosterCopy.ts`',
   registration_cap_below_held: '#2482: rediger-eneste (U12, `edit/actions.ts`); appen har ingen rediger-flyt og når aldri dette steget, og webbens tekst har et spillertall-plural appen ikke kan fylle ut',
 };
 

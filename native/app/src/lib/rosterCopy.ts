@@ -363,6 +363,8 @@ export function describeRosterFailure(reason: RosterActionFailure): string {
       return 'Dette er en cupkamp. Bytt spilleren på cupsiden i stedet.';
     case 'roster-full':
       return 'Formatet har ikke plass til flere spillere.';
+    case 'in-other-ball':
+      return 'Spilleren står alt i en annen ball i sluttspillet. Velg en annen spiller.';
     case 'not-active':
       return 'Spillet er ikke i gang. Da kan du ikke gjøre dette.';
     case 'no-team-mode':

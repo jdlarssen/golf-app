@@ -72,6 +72,8 @@ const ROSTER_REASON_MAP = {
   // Webbens ordlyd bor i `game.players.errorMessages`, ikke i
   // `admin.game.errors` — egen særtest under (#1937).
   'cup-roster-locked': null,
+  // Webbens ordlyd bor i `wizard.errors` — egen særtest under (#3199).
+  'in-other-ball': null,
   'roster-full': null,
   'not-active': null,
   'no-team-mode': null,
@@ -184,6 +186,10 @@ describe('describeRosterFailure', () => {
     ['game-finished', 'game_finished'],
   ] as const)('bruker webbens ordlyd for «%s» (#3199)', (reason, key) => {
     expect(describeRosterFailure(reason)).toBe(source.game.players.errorMessages[key]);
+  });
+
+  it('sier som nettet at spilleren står i en annen ball (#3199)', () => {
+    expect(describeRosterFailure('in-other-ball')).toBe(source.wizard.errors.knockout_player_twice);
   });
 
   it('bruker webbens ordlyd for «cup-roster-locked» (#1937)', () => {
