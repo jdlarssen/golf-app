@@ -9,7 +9,8 @@ import { Linking } from 'react-native';
 import type { TicketStub as TicketStubModel } from '../../lib/gameTicket';
 import { PALETTES } from '../../theme';
 import { TicketStub } from './TicketStub';
-import { homeBundle } from '../../test/homeFixtures';
+import type { GameBundle } from '../../data/gameBundle';
+import { homeBundle, homePlayer } from '../../test/homeFixtures';
 
 jest.mock('../../supabase', () => require('../../test/supabaseMock'));
 // Venterommet lytter på spillets status; ingen kanal i en render-test.
@@ -35,6 +36,7 @@ async function renderStub(
   flightCta: string | null = null,
   calendarEvent: typeof EVENT | null = EVENT,
   runningTotal: string | null = null,
+  bundle?: GameBundle,
 ) {
   const onNavigate = jest.fn();
   const view = await render(
@@ -48,6 +50,7 @@ async function renderStub(
       flightCta={flightCta}
       onChanged={jest.fn()}
       onNavigate={onNavigate}
+      bundle={bundle}
     />,
   );
   return { onNavigate, view };
@@ -235,6 +238,22 @@ describe('«Legg til i kalender» (#2255 PR 2)', () => {
   it('uten tee-off står ikke knappen, men kartet gjør det', async () => {
     await renderStub({ kind: 'scheduled', ownTeeOff: null }, null, null);
     expect(screen.queryByTestId('add-to-calendar')).toBeNull();
+    expect(screen.getByTestId('view-on-map')).toBeTruthy();
+  });
+
+  // #3174: knappen følger setningen i venterommet over den.
+  it.each([
+    ['et trekk har avgjort matchen', 'cup-1', '2026-12-20T10:00:00.000Z', false],
+    ['ingen har trukket seg', 'cup-1', null, true],
+    ['en runde utenfor cup, med et trekk', null, '2026-12-20T10:00:00.000Z', true],
+  ])('%s', async (_case, tournamentId, withdrawnAt, offered) => {
+    const bundle = homeBundle({
+      game: { status: 'scheduled', gameMode: 'singles_matchplay', tournamentId },
+      players: [homePlayer({ userId: 'kari', teamNumber: 1 }), homePlayer({ userId: 'nina', teamNumber: 2, withdrawnAt })],
+    });
+    await renderStub({ kind: 'scheduled', ownTeeOff: null }, null, EVENT, null, bundle);
+    expect(screen.queryByText('Denne kampen blir ikke spilt.') === null).toBe(offered);
+    expect(screen.queryByTestId('add-to-calendar') !== null).toBe(offered);
     expect(screen.getByTestId('view-on-map')).toBeTruthy();
   });
 });
