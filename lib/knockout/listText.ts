@@ -66,10 +66,6 @@ export type KnockoutListBall = {
 export type KnockoutListRound = {
   round: KnockoutRound;
   title: string;
-  /** Round 1 is one row once round 2 is set up. */
-  isFolded: boolean;
-  /** «8 matcher ferdige», on the folded row. */
-  summary: string | null;
   balls: KnockoutListBall[];
 };
 
@@ -85,30 +81,24 @@ export type KnockoutList = {
 export function knockoutList(view: KnockoutView, opts: KnockoutListOptions): KnockoutList {
   const { t } = opts;
   const hasRound2 = view.balls.some((ball) => ball.round === 2);
-  const round = (no: KnockoutRound, isFolded: boolean): KnockoutListRound => {
-    const matches = view.balls.filter((ball) => ball.round === no).flatMap((ball) => ball.matches);
-    const done = matches.filter((match) => match.status === 'decided').length;
-    return {
-      round: no,
-      title: t('list.round', { round: no }),
-      isFolded,
-      summary: isFolded ? t('list.matchesDone', { n: done }) : null,
-      balls: Array.from({ length: knockoutBallCount(view.size, no, view.round2For) }, (_, i) =>
-        listBall(view, no, i + 1, opts),
-      ),
-    };
-  };
+  const round = (no: KnockoutRound): KnockoutListRound => ({
+    round: no,
+    title: t('list.round', { round: no }),
+    balls: Array.from({ length: knockoutBallCount(view.size, no, view.round2For) }, (_, i) =>
+      listBall(view, no, i + 1, opts),
+    ),
+  });
   return {
     top: topOf(view, opts),
     note: view.state === 'stopped' ? t('list.stopped') : null,
     organiserGone: view.organiserGone ? t('list.organiserGone') : null,
     canSetUpRound2: opts.canManage && view.state === 'round1_done',
     rounds: hasRound2
-      ? [round(2, false), round(1, true)]
+      ? [round(2), round(1)]
       : // A stopped knockout has no round 2 to wait for.
         view.state === 'stopped'
-        ? [round(1, false)]
-        : [round(1, false), round(2, false)],
+        ? [round(1)]
+        : [round(1), round(2)],
   };
 }
 
