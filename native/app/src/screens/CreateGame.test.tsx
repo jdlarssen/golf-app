@@ -3034,6 +3034,7 @@ describe('CreateGame: Sluttspill for åtte og seksten (#3199)', () => {
     expect(createKnockoutMock).not.toHaveBeenCalled();
 
     await pressBack();
+    await press('draw-row-allowance');
     await fireEvent.changeText(screen.getByTestId('create-allowance'), '100');
     await press('create-next', 'create-publish');
     expect(createKnockoutMock.mock.calls[0]![0]).toMatchObject({ name: 'Sluttspill', allowancePct: 100 });
