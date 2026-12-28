@@ -8,9 +8,9 @@ oppskriftene på PR #2596 (E6); denne fila er kilden tekstene kopieres fra, så
 neste innsending ikke må finne dem opp på nytt.
 
 **Målestokken er bygg 1.2.0 (15)**, bump-commiten `1fc9a089d` (23.11.2026). Beskrivelsen
-er skrevet mot den commiten. «Nytt i denne versjonen» og radene merket «Fra første
-bygg etter …» eller «Fra første appbygg etter …» er nyere og krever første bygg etter 24.12.2026. Lim dem ikke inn på et
-eldre bygg.
+er skrevet mot den commiten. «Nytt i denne versjonen» og radene merket «Fra første bygg
+etter …» eller «Fra første appbygg etter …» er nyere og krever første bygg etter
+24.12.2026. Lim dem ikke inn på et eldre bygg.
 
 **Regelen som styrer teksten:** vi lover bare det appen faktisk gjør. Nettsiden kan
 mer enn appen, og en beskrivelse som selger nettsidens repertoar er en avvisning som
