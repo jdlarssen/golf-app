@@ -3,6 +3,7 @@ import type { Database } from '@/lib/database.types';
 import { isNotStartedCupMatch } from '@/lib/cup/cupWithdrawalOutcome';
 import { finishedCupBlocksPlay } from '@/lib/cup/finishedCup';
 import { decidedByWithdrawal, withdrawalStop } from './startBlockReason';
+import { startsWithoutRound } from './startsWithoutRound';
 
 /**
  * #3174: a round and the matches that read its strokes (`games.source_game_id`)
@@ -236,14 +237,14 @@ export async function waitsForItsRound(admin: SupabaseClient<Database>, gameId: 
 
 /**
  * What can be done with a scheduled game now: start it by hand, and set its
- * start time. `closed`: why it is not started, or `null`. `roundPlanned`: the
- * round it reads has not started.
+ * start time. `closed`: why it is not started, or `null`. `alone`: it is a match
+ * started without its round.
  */
 export type ScheduledDoors = {
   start: boolean;
   time: boolean;
   closed: 'cup_finished' | NonNullable<ReturnType<typeof withdrawalStop>> | null;
-  roundPlanned: boolean;
+  alone: ReturnType<typeof startsWithoutRound>;
 };
 
 export async function scheduledDoors(admin: SupabaseClient<Database>, gameId: string): Promise<ScheduledDoors> {
@@ -253,7 +254,7 @@ export async function scheduledDoors(admin: SupabaseClient<Database>, gameId: st
     .eq('id', gameId)
     .maybeSingle();
   if (error) throw error;
-  if (!data) return { start: true, time: true, closed: null, roundPlanned: false };
+  if (!data) return { start: true, time: true, closed: null, alone: null };
   const { status, planned, waits } = await roundBeforeStart(admin, data.source_game_id);
   // A game in a finished cup is not started (#2214). A match left behind by its
   // round has no time of its own to set.
@@ -263,5 +264,6 @@ export async function scheduledDoors(admin: SupabaseClient<Database>, gameId: st
       ? withdrawalStop(withdrawalGame(data), data.tournaments?.status, status)
       : null;
   const time = cupTimeLock(data) === null && (planned || !data.source_game_id);
-  return { start: !waits && !closed, time, closed, roundPlanned: planned };
+  const start = !waits && !closed;
+  return { start, time, closed, alone: startsWithoutRound({ canStart: start, sourceGameId: data.source_game_id, roundStatus: status }) };
 }

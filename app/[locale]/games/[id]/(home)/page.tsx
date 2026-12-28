@@ -359,7 +359,7 @@ export default async function GameHomePage({
   const doors =
     isCreator && gwp.game.status === 'scheduled' && (gwp.game.tournament_id || gwp.game.source_game_id)
       ? await scheduledDoors(getAdminClient(), id)
-      : { start: true, time: true, closed: null, roundPlanned: false };
+      : { start: true, time: true, closed: null, alone: null };
   // #2712, #2850: the prize-giving crowns a winner, so a league flight has
   // none; owner 22.11 («Skjul den»): nor a game nobody won. Only the
   // organiser sees the entry (the creator on the page, or the organiser view
@@ -407,7 +407,7 @@ export default async function GameHomePage({
         statusBanner={statusBannerNode}
         startBlockNotice={
           organiserStartBlock && (
-            <CreatorStartBlockNotice block={organiserStartBlock} gameId={id} isMatch={game.source_game_id != null} />
+            <CreatorStartBlockNotice block={organiserStartBlock} gameId={id} isMatch={doors.alone !== null} />
           )
         }
         openInApp={openInApp}
@@ -1270,7 +1270,7 @@ export default async function GameHomePage({
             after tee-off. */}
         {creatorStartBlock && (
           <div className="mx-4 mt-4">
-            <CreatorStartBlockNotice block={creatorStartBlock} gameId={id} isMatch={game.source_game_id != null} />
+            <CreatorStartBlockNotice block={creatorStartBlock} gameId={id} isMatch={doors.alone !== null} />
           </div>
         )}
 

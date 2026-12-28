@@ -36,7 +36,7 @@ export function CreatorControls({
   /** #3174: a round card and its matches are set up from the cup, so no «Rediger». */
   game: BundleLinks;
   /** #3174: what the server lets through while the game is scheduled. */
-  doors: Pick<ScheduledDoors, 'start' | 'time'>;
+  doors: Pick<ScheduledDoors, 'start' | 'time' | 'alone'>;
 }) {
   const t = useTranslations('game.home');
   const tButtons = useTranslations('admin.game.buttons');
@@ -66,8 +66,8 @@ export function CreatorControls({
         {status === 'scheduled' && doors.start && (
           <StartScheduledGameButton
             startAction={startScheduledGameAction.bind(null, gameId, 'game')}
-            label={tButtons(game.source_game_id ? 'startMatchNow' : 'startRoundNow')}
-            confirmText={tButtons(game.source_game_id ? 'startMatchConfirm' : 'startRoundConfirm')}
+            label={tButtons(doors.alone ? 'startMatchNow' : 'startRoundNow')}
+            confirmText={tButtons(doors.alone ? 'startMatchConfirm' : 'startRoundConfirm')}
           />
         )}
         {status === 'scheduled' && doors.time && (

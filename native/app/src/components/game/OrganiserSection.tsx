@@ -50,6 +50,7 @@ import {
   needsFlightAssignment,
 } from '../../../../../lib/games/flightScope';
 import { offeredFlightNumbers } from '../../../../../lib/games/startlist';
+import { startsWithoutRound } from '../../../../../lib/games/startsWithoutRound';
 import {
   expectedTeamSize,
   modeRequiresTeamNumber,
@@ -114,6 +115,8 @@ import {
   REOPEN_SCORECARD,
   reopenConfirmBody,
   ROSTER_FAILURE_STATUS,
+  START_ALONE_TEXT,
+  START_MATCH_CONFIRM,
   START_ROUND_CONFIRM,
   WITHDRAW_SELF,
 } from '../../lib/rosterCopy';
@@ -187,6 +190,12 @@ export function OrganiserSection({
 }) {
   const { colors, ui } = useTheme();
   const [notice, setNotice] = useNotice(bundle.game.status);
+  // #3174: `null` når startknappen kan virke.
+  const startState = startStateOf(bundle);
+  const canStart = bundle.game.status === 'scheduled' && !startState;
+  const alone = startsWithoutRound({ canStart, sourceGameId: bundle.game.sourceGameId, roundStatus: bundle.sourceRound?.status });
+  const isMatch = alone !== null;
+  const startConfirm = isMatch ? START_MATCH_CONFIRM : START_ROUND_CONFIRM;
   const [busy, setBusy] = useState(false);
   // `busy` er først låst når den er tegnet. Til da stopper dette det samme trykket en
   // gang til, og bare det: en annen handling skal aldri utebli uten beskjed.
@@ -305,7 +314,7 @@ export function OrganiserSection({
     setNotice(null);
     try {
       const result = await startRoundNow(game.id);
-      setNotice(result.ok ? 'Runden er i gang.' : describeStartRefusal(result));
+      setNotice(result.ok ? `${isMatch ? 'Matchen' : 'Runden'} er i gang.` : describeStartRefusal(result));
     } catch {
       setNotice(describeStartRefusal({ ok: false, reason: 'db_game' }));
     } finally {
@@ -313,7 +322,7 @@ export function OrganiserSection({
       sending.current.delete('start');
       setBusy(false);
     }
-  }, [game.id, onChanged, setNotice]);
+  }, [game.id, isMatch, onChanged, setNotice]);
 
   /**
    * «Trekk meg» — arrangøren trekker seg selv (#1917).
@@ -504,8 +513,6 @@ export function OrganiserSection({
   // som garantert svarer «nei» er verre enn en setning som sier hvor det gjøres.
   const isCupGame = game.tournamentId !== null;
   const finishDoor = finishDoorOf(bundle);
-  // #3174: `null` når «Start runden nå» kan virke.
-  const startState = startStateOf(bundle);
   const waitsForRoundId = startState === 'waits_for_round' ? game.sourceGameId : null;
   // En match som leser en runde, er i en bunt også etter at cupen er slettet
   // (`inBundle` på serveren): ingen legges til eller fjernes på den alene.
@@ -1024,7 +1031,13 @@ export function OrganiserSection({
         </Tap>
       ) : null}
 
-      {scheduled && !startState ? (
+      {alone?.why ? (
+        <Text style={ui.muted} testID="organiser-start-alone">
+          {START_ALONE_TEXT[alone.why]}
+        </Text>
+      ) : null}
+
+      {canStart ? (
         <Tap
           style={ui.button}
           disabled={busy}
@@ -1032,14 +1045,14 @@ export function OrganiserSection({
           onPress={() =>
             // #1980: enveis-flipp — spør først, som webben.
             confirmThen(
-              START_ROUND_CONFIRM.title,
-              START_ROUND_CONFIRM.message,
-              START_ROUND_CONFIRM.confirm,
+              startConfirm.title,
+              startConfirm.message,
+              startConfirm.confirm,
               () => void start(),
             )
           }
         >
-          <Text style={ui.buttonText}>Start runden nå</Text>
+          <Text style={ui.buttonText}>{startConfirm.title}</Text>
         </Tap>
       ) : null}
 
