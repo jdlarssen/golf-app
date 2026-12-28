@@ -3,7 +3,7 @@
 // her er det formen: hvilke kanter som står, fargen fra flaten bak, at de
 // verken tar trykk eller leses opp, og at to rader ikke deler gradient.
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import { Pressable, Text, View, processColor } from 'react-native';
+import { Pressable, StyleSheet, Text, View, processColor } from 'react-native';
 import { SUNLIGHT_THEME, ThemeScope, themeFor, type Theme } from '../theme';
 import { EdgeFadeScrollView } from './EdgeFadeScrollView';
 
@@ -60,6 +60,22 @@ describe('EdgeFadeScrollView', () => {
     expect(fades()).toEqual({ left: null, right: null });
     await measure('row', ROW_WIDTH);
     expect(fades()).toEqual({ left: null, right: null });
+  });
+
+  it('uten egne bredder står begge toningene på 24, uten skalering', async () => {
+    await render(row());
+    await measure('row', 600, 120);
+    for (const fade of [fades().left!, fades().right!]) {
+      const { width, transform } = StyleSheet.flatten(fade.props.style);
+      expect([width, transform]).toEqual([24, undefined]);
+    }
+  });
+
+  it('med egne bredder presses tegningen mot kanten den står ved, og er selv like bred', async () => {
+    await render(row({ fadeWidth: () => ({ left: 12, right: 6 }) }));
+    await measure('row', 600, 120);
+    expect(StyleSheet.flatten(fades().left!.props.style)).toMatchObject({ width: 24, transform: [{ scaleX: 0.5 }], transformOrigin: 'left' });
+    expect(StyleSheet.flatten(fades().right!.props.style)).toMatchObject({ width: 24, transform: [{ scaleX: 0.25 }], transformOrigin: 'right' });
   });
 
   it('bredere innhold: høyre kant ved start, begge i midten, venstre ved enden', async () => {
