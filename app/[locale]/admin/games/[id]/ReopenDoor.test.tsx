@@ -24,4 +24,6 @@ it.each([
   render(await ReopenDoor({ game: { source_game_id, tournament: cup ? { status: cup } : null }, reopenAction: vi.fn() }));
   if (text) expect(screen.getByText(text)).toBeInTheDocument();
   expect(screen.queryByRole('button') === null).toBe(text !== null);
+  // Only the round can be opened, so the sentence leads there.
+  expect(screen.queryByRole('link', { name: 'Gå til runden' })?.getAttribute('href')).toBe(text === ROUND ? '/admin/games/round-1' : undefined);
 });

@@ -4985,6 +4985,7 @@
         "matchStartBody": "Starting the match locks the course handicap for each player.",
         "matchStartBodyAutoStart": "Starting the match locks the course handicap for each player. The match starts automatically at tee-off ({time}) if you have not started it before then.",
         "matchStartBlockedLead": "The match won't start until this is sorted:",
+        "roundLink": "Go to the round",
         "playersLink": "Open the player list",
         "unassignedFlightsLinked": "Players have not been assigned to flights yet. Assign them on the <link>start list</link>.",
         "scheduledEditButton": "Edit game",
