@@ -1939,6 +1939,7 @@
       "invalid_game_mode": "Den valgte spillformen er ikke tilgjengelig. Velg en annen spillform og prøv igjen.",
       "mini_cup_setup_unreadable": "Nettsiden kjenner ikke oppsettet av denne runden, så endringene ble ikke lagret.",
       "knockout_setup_locked": "Handicap, spillform og regel ved likt er de samme i hele sluttspillet. Endringene ble ikke lagret.",
+      "knockout_player_twice": "Spilleren står alt i en annen ball i sluttspillet. Velg en annen spiller.",
       "mini_cup_shotgun": "Sluttspill må starte på hull 1. Ta bort «Shotgun-start» og prøv igjen.",
       "mini_cup_hidden_standings": "Sluttspill kan ikke spilles med «Avslør på slutten». Velg «Vis alt under runden» og prøv igjen.",
       "bad_registration_mode": "Valget for hvem som kan melde seg på er ugyldig. Sett det på nytt under «Hvem kan melde seg på?».",

@@ -21,7 +21,7 @@ import {
 } from '@/lib/games/gamePayload';
 import { editedModeConfig } from '@/lib/games/modeConfigEdit';
 import { isKnockoutBall, readMiniCupConfig } from '@/lib/games/miniCup';
-import { isKnockoutBallLocked } from '@/lib/knockout/ballGuard';
+import { isKnockoutBallLocked, isKnockoutPlayerTwice, KNOCKOUT_PLAYER_TWICE } from '@/lib/knockout/ballGuard';
 import { isValidActiveGameMode } from '@/lib/formats/validateGameMode';
 import {
   formOwnsFlight,
@@ -701,7 +701,7 @@ async function updateGameInternal(
     if (rosterWrite.started) {
       redirect({ href: `${detailBase}?error=not_editable`, locale });
     }
-    redirect({ href: editHref({ error: 'db_players' }), locale });
+    redirect({ href: editHref({ error: rosterWrite.isInOtherBall ? KNOCKOUT_PLAYER_TWICE : 'db_players' }), locale });
   }
 
   // A scheduled game: best-effort notify for players who are NEW on the roster
@@ -840,7 +840,7 @@ async function writeRosterPlan(
   priorRows: Tables<'game_players'>[],
   /** The course the round left in this save, or null when it stayed. */
   leftCourseId: string | null,
-): Promise<{ ok: true } | { ok: false; started: boolean }> {
+): Promise<{ ok: true } | { ok: false; started: boolean; isInOtherBall: boolean }> {
   // #3105: the course is already saved, so a restore puts nobody back on a tee
   // from the old course. 0266 refuses that row, and the others with it.
   const onSavedCourse = (r: Tables<'game_players'>) =>
@@ -961,6 +961,7 @@ async function writeRosterPlan(
     return {
       ok: false,
       started: isMiniCupRosterLocked(err) || (await gameHasStarted(supabase, gameId)),
+      isInOtherBall: isKnockoutPlayerTwice(err),
     };
   }
 }
