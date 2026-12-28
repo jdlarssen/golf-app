@@ -10,6 +10,7 @@ import {
   type KnockoutMatchName,
 } from '../../../../lib/knockout/bracket';
 import { matchNameNo } from '../../../../lib/knockout/matchNameNo';
+import { lacksText } from '../../../../lib/knockout/matchSheet';
 import { ballLabel } from '../../../../lib/knockout/roundPlan';
 import { canDecideMatch, type KnockoutBallView, type KnockoutMatchView, type KnockoutView } from '../../../../lib/knockout/view';
 import { miniCupT } from './miniCupCopy';
@@ -64,9 +65,7 @@ function standingOf({ openHoles, score, sides }: KnockoutMatchView, nameOf: (use
   if (!score || score.holesPlayed === 0) return 'Ingen hull har slag fra begge ennå.';
   const leader = sides[score.holesUp > 0 ? 0 : 1]!;
   const lead = score.holesUp === 0 ? 'Det er likt.' : `${nameOf(leader)} leder med ${Math.abs(score.holesUp)}\u00A0hull.`;
-  if (openHoles.length === 0) return lead;
-  const holes = [openHoles.slice(0, -1).join(', '), openHoles.at(-1)].filter(Boolean).join(' og ');
-  return `Hull ${holes} mangler slag. ${lead}`;
+  return [lacksText(openHoles, miniCupT), lead].filter(Boolean).join(' ');
 }
 
 function consequence(view: KnockoutView, { round, ball }: KnockoutBallView, id: MiniCupMatchId, winner: string, loser: string): string {

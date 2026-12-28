@@ -33,6 +33,9 @@ export type KnockoutListSide = {
   isPlayer: boolean;
 };
 
+/** Which match: the ball it is in, and its place there. */
+export type MatchAt = { gameId: string; matchId: MiniCupMatchId };
+
 export type KnockoutListRow = {
   key: string;
   /** «Finale:» */
@@ -43,8 +46,10 @@ export type KnockoutListRow = {
   /** «2&1», «1 opp» or «Likt» once the match has a winner from the course. */
   result: string | null;
   why: string;
-  /** What the organiser can do with it, and where. */
-  decide: { text: string; gameId: string; matchId: MiniCupMatchId } | null;
+  /** What the organiser can do with it, and where. `label` has the names, for a screen reader. */
+  decide: (MatchAt & { text: string; label: string }) | null;
+  /** The match hole by hole (`matchSheet`). `null` when there is nothing to open. */
+  open: MatchAt | null;
   /** The row as one sentence for a screen reader. */
   label: string;
 };
@@ -161,7 +166,7 @@ function startOf({ startedAt, teeOffAt, timeZone }: KnockoutBallView, when: Knoc
   return at ? when(at, timeZone) : null;
 }
 
-const named = (match: KnockoutMatchName) => ({
+export const named = (match: KnockoutMatchName) => ({
   match: match.name,
   place: match.name === 'for_place' ? match.place : 0,
 });
@@ -233,6 +238,7 @@ function playedRow(
     won: userId !== null && userId === match.winnerUserId,
     isPlayer: userId !== null,
   });
+  const decide = decideOf(view, ball, match, opts);
   return row(opts.t, {
     key: `${ball.gameId}-${match.id}`,
     match: match.name,
@@ -240,7 +246,8 @@ function playedRow(
     matchId: match.id,
     result: resultOf(match, t),
     why: whyOf(match, opts),
-    decide: decideOf(view, ball, match, opts),
+    decide,
+    open: canOpen(match, decide) ? { gameId: ball.gameId, matchId: match.id } : null,
   });
 }
 
@@ -268,13 +275,14 @@ function upcomingRows(
       result: null,
       why: opts.t('holes', { from, to }),
       decide: null,
+      open: null,
     });
   });
 }
 
 function row(
   t: MiniCupT,
-  { match, matchId, ...rest }: Pick<KnockoutListRow, 'key' | 'sides' | 'result' | 'why' | 'decide'> & {
+  { match, matchId, ...rest }: Pick<KnockoutListRow, 'key' | 'sides' | 'result' | 'why' | 'decide' | 'open'> & {
     match: KnockoutMatchName;
     matchId: MiniCupMatchId;
   },
@@ -293,7 +301,8 @@ function row(
   };
 }
 
-function resultOf({ status, decision, score }: KnockoutMatchView, t: MiniCupT): string | null {
+/** «2&1», «1 opp» or «Likt», once the match has a winner from the course. */
+export function resultOf({ status, decision, score }: KnockoutMatchView, t: MiniCupT): string | null {
   if (status !== 'decided' || !score || decision?.by === 'organiser') return null;
   if (decision?.by !== 'play') return t('level');
   // «2&1» was won before the last hole. The lead counts every hole, so it is the margin only when it was not.
@@ -317,13 +326,19 @@ function whyOf(match: KnockoutMatchView, { t, nameOf }: KnockoutListOptions): st
   return `${holes} · ${standing}`;
 }
 
-function decideOf(
+export function decideOf(
   view: KnockoutView,
   ball: KnockoutBallView,
   match: KnockoutMatchView,
-  { t, canManage }: KnockoutListOptions,
+  { t, nameOf, canManage }: Pick<KnockoutListOptions, 't' | 'nameOf' | 'canManage'>,
 ): KnockoutListRow['decide'] {
   if (!canManage || !canDecideMatch(view, ball, match)) return null;
   const text = t(match.status === 'decided' ? 'list.changeDecision' : 'list.decide');
-  return { text, gameId: ball.gameId, matchId: match.id };
+  // Both players are known in a match that can be decided.
+  const [a, b] = (match.sides as [string, string]).map(nameOf);
+  return { text, label: `${text}, ${t('versus', { a, b })}`, gameId: ball.gameId, matchId: match.id };
 }
+
+/** A match with a hole both have strokes on, and for the organiser also one to decide. */
+export const canOpen = ({ holes, score }: KnockoutMatchView, decide: KnockoutListRow['decide']): boolean =>
+  holes !== undefined && (decide !== null || (score?.holesPlayed ?? 0) > 0);
