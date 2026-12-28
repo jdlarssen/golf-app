@@ -9398,6 +9398,28 @@
       "round2BallDeleted": "A ball is deleted. The places in that ball will not be decided.",
       "stopped": "A ball is deleted. The knockout cannot go on.",
       "organiserGone": "The organiser is no longer here."
+    },
+    "sheet": {
+      "noBoth": "No hole has strokes from both yet",
+      "lacks": "{n, plural, one {Hole {holes} is} other {Holes {holes} are}} missing strokes.",
+      "and": "{list} and {last}",
+      "after": "Decided on hole {hole}. {n, plural, one {Hole {holes} does} other {Holes {holes} do}} not count in the match.",
+      "hole": "Hole",
+      "par": "Par",
+      "standing": "Standing",
+      "won": "Won the hole",
+      "gets": "Gets {n, plural, one {# stroke} other {# strokes}} on the hole",
+      "spoken": {
+        "hole": "Hole {hole}, par {par}.",
+        "strokes": "{name} {n, plural, one {# stroke} other {# strokes}}.",
+        "strokesGets": "{name} {n, plural, one {# stroke} other {# strokes}}, gets {gets, plural, one {# stroke} other {# strokes}} on the hole.",
+        "gets": "{name} gets {n, plural, one {# stroke} other {# strokes}} on the hole.",
+        "lacks": "{name} is missing strokes.",
+        "notPlayed": "Not played.",
+        "won": "{name} won the hole.",
+        "halved": "Halved.",
+        "notCounted": "Does not count in the match."
+      }
     }
   }
 }

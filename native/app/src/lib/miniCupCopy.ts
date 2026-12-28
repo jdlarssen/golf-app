@@ -162,6 +162,28 @@ export const MINI_CUP_TEXT = {
     stopped: 'En ball er slettet. Sluttspillet kan ikke fortsette.',
     organiserGone: 'Arrangøren er ikke med lenger.',
   },
+  sheet: {
+    noBoth: 'Ingen hull har slag fra begge ennå',
+    lacks: 'Hull {holes} mangler slag.',
+    and: '{list} og {last}',
+    after: 'Avgjort på hull {hole}. Hull {holes} teller ikke i matchen.',
+    hole: 'Hull',
+    par: 'Par',
+    standing: 'Stilling',
+    won: 'Vant hullet',
+    gets: 'Får {n} slag på hullet',
+    spoken: {
+      hole: 'Hull {hole}, par {par}.',
+      strokes: '{name} {n} slag.',
+      strokesGets: '{name} {n} slag, får {gets} slag på hullet.',
+      gets: '{name} får {n} slag på hullet.',
+      lacks: '{name} mangler slag.',
+      notPlayed: 'Ikke spilt.',
+      won: '{name} vant hullet.',
+      halved: 'Delt.',
+      notCounted: 'Teller ikke i matchen.',
+    },
+  },
 } as const;
 
 /** Varselet når en retting bytter finalistene. Bare appen har det, så det står ikke i `MINI_CUP_TEXT`. */

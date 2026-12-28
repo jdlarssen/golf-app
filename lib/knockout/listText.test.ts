@@ -191,6 +191,39 @@ describe('what the organiser can do', () => {
   });
 });
 
+describe('which matches can be opened', () => {
+  const opens = (list: KnockoutList, round: 1 | 2, ball: number) =>
+    list.rounds.find((r) => r.round === round)!.balls[ball].rows.map((row) => row.open?.matchId ?? null);
+
+  it('one with a hole both have strokes on, for everybody', async () => {
+    const list = await listOf(round1(8, [{ status: 'active', holes: { a1: 1, a2: 1, a3: 3, a4: 0 } }]), 'a1');
+    expect(opens(list, 1, 0)).toEqual(['sf1', null, null, null]);
+    expect(opens(list, 1, 1)).toEqual(['sf1', 'sf2', 'final', 'bronze']);
+    expect(list.rounds[0].balls[1].rows[2].open).toEqual({ gameId: 'r1-2', matchId: 'final' });
+    expect(opens(list, 2, 0)).toEqual([null, null]);
+  });
+
+  it('the organiser opens one that can be decided, also without a stroke', async () => {
+    const balls = round1(8, [{ status: 'active' }, { status: 'scheduled' }]);
+    const list = await listOf(balls, null, { canManage: true });
+    expect(opens(list, 1, 0)).toEqual(['sf1', 'sf2', null, null]);
+    expect(opens(list, 1, 1)).toEqual([null, null, null, null]);
+    expect(list.rounds[0].balls[0].rows[0].decide).toMatchObject({ text: 'Avgjør matchen', label: 'Avgjør matchen, Anna mot Dina' });
+  });
+
+  it('an answer without the holes opens nothing, and the organiser can still decide', async () => {
+    seedKnockout(db, { balls: round1(8, [{ holes: { a1: 2 } }]) });
+    const view = (await readKnockout('k1'))!;
+    for (const match of view.balls.flatMap((ball) => ball.matches)) {
+      delete match.holes;
+      delete match.decidedOn;
+    }
+    const list = knockoutList(view, { t, nameOf: (id) => id, viewerId: 'a1', canManage: true, when: () => null });
+    expect(opens(list, 1, 0)).toEqual([null, null, null, null]);
+    expect(list.rounds[0].balls[0].rows[0].decide?.matchId).toBe('sf1');
+  });
+});
+
 describe('a ball is deleted', () => {
   it('in round 1 before round 2: the knockout cannot go on', async () => {
     const list = await listOf(round1(8), 'a1', { drop: 'r1-2' });
@@ -217,4 +250,6 @@ it('the English sentences take the same values', () => {
   expect(english('list.shared', { place: 5 })).toBe('Done. Shared 5th place');
   expect(english('list.meets', { name: 'Eva', match: 'for_place', place: 5 })).toBe('You play Eva for 5th place');
   expect(Object.keys(en.miniCup.list)).toEqual(Object.keys(no.miniCup.list));
+  expect(Object.keys(en.miniCup.sheet)).toEqual(Object.keys(no.miniCup.sheet));
+  expect(Object.keys(en.miniCup.sheet.spoken)).toEqual(Object.keys(no.miniCup.sheet.spoken));
 });
