@@ -68,7 +68,6 @@ import { TeeShotOrganizerNoticeLive } from '../components/TeeShotOrganizerNotice
 import { teamNameOf } from '../lib/teamDisplay';
 import { fetchSideClaimsForFinish, finishCupRound, finishRound, type FinishClaim } from '../data/endGame';
 import type { BundlePlayer, GameBundle } from '../data/gameBundle';
-import { fetchKnockoutIdOf } from '../data/knockout';
 import { approveScorecard } from '../data/playerActions';
 import {
   fetchReminderPreview,
@@ -140,6 +139,7 @@ import {
   WITHDRAW_SELF,
 } from '../lib/rosterCopy';
 import { teeShotMinimum } from '../lib/teeShotTeams';
+import { useBallKnockout } from '../lib/useBallKnockout';
 import { useGameBundle } from '../lib/useGameData';
 import { useIsAdmin } from '../lib/useIsAdmin';
 import { approvalHelpFor } from '../lib/endGameApproval';
@@ -168,6 +168,10 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   useMarkVisitRead('gameFinish', gameId);
   const { userId } = useSession();
   const { bundle, loading, refresh, notFound } = useGameBundle(gameId);
+  // #3199: leses når siden åpnes, så avslutningen aldri venter på det. `null` før
+  // svaret er kommet: da åpnes tavla, som viser vei.
+  const inKnockout = bundle !== null && endsInKnockout(bundle, userId);
+  const { knockoutId } = useBallKnockout(inKnockout ? bundle.game : null, null);
 
   const [acknowledged, setAcknowledged] = useState<ReadonlySet<string>>(
     () => new Set<string>(),
@@ -312,8 +316,6 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
                 ),
               });
         if (result.ok) {
-          // `null` when it cannot be read: then the board opens, and shows the way.
-          const knockoutId = bundle && endsInKnockout(bundle, userId) ? await fetchKnockoutIdOf(gameId) : null;
           // A screen opened on top (a push notification) stays in front; the
           // board opens when this screen is in front again.
           leaveWhenFocused(() => {
@@ -350,7 +352,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
         setBusy(false);
       }
     },
-    [acknowledged, bundle, choices, confirmClear, gameId, navigation, refresh, leaveWhenFocused, userId],
+    [acknowledged, bundle, choices, confirmClear, gameId, navigation, refresh, leaveWhenFocused, userId, knockoutId],
   );
 
   /**
@@ -493,7 +495,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
         inCup={game.tournamentId !== null}
         groupCard={isGroupCard(game)}
         matchLines={roundMatchLines(bundle.roundMatches)}
-        inKnockout={endsInKnockout(bundle, userId)}
+        nextPage={!inKnockout ? END_GAME_TEXT.nextBoard : knockoutId ? END_GAME_TEXT.nextKnockout : null}
         resultText={resultLine(summary.resultCount, summary.deliveredCount)}
         rows={[
           ...summary.winners.map((row) => ({
@@ -1177,7 +1179,7 @@ function ConfirmStep({
   inCup,
   groupCard,
   matchLines,
-  inKnockout,
+  nextPage,
   resultText,
   rows,
   isAdmin,
@@ -1193,7 +1195,8 @@ function ConfirmStep({
   groupCard: boolean;
   /** #3174: hva som skjer med matchene på rundekortet. */
   matchLines: string[];
-  inKnockout: boolean;
+  /** Siden arrangøren kommer til. `null`: vi vet det ikke ennå, og sier det ikke. */
+  nextPage: string | null;
   resultText: string;
   rows: { key: string; label: string; value: string }[];
   isAdmin: boolean;
@@ -1215,7 +1218,7 @@ function ConfirmStep({
     END_GAME_TEXT.nextLocked,
     ...matchLines,
     // En ball i et sluttspill er aldri et rundekort.
-    ...(groupCard ? [] : [inKnockout ? END_GAME_TEXT.nextKnockout : END_GAME_TEXT.nextBoard]),
+    ...(groupCard || !nextPage ? [] : [nextPage]),
     ...(groupCard && inCup ? [END_GAME_TEXT.nextCup] : []),
     // Uten cup har rundekortet verken tavle eller resultatvarsel.
     ...(inCup ? [END_GAME_TEXT.nextNotifiedCup] : groupCard ? [] : [END_GAME_TEXT.nextNotified]),
