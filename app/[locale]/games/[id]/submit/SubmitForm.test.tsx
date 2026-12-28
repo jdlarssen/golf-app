@@ -317,20 +317,27 @@ describe('SubmitForm', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
     const toHole = screen.getByRole('link', { name: 'Gå til hull 5' });
     expect(toHole).toHaveAttribute('href', '/games/g1/holes/5');
+    // The second half of a double tap on «Lever» may land anywhere in the sheet,
+    // and must not answer a question the player has not seen.
+    clock.mockReturnValue(1_000_399);
+    expect(fireEvent.click(toHole)).toBe(false);
+    fireEvent.click(screen.getByTestId('bottom-sheet-backdrop'));
+    await act(async () => fireEvent.click(screen.getByText('Lever likevel')));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(submitAction).not.toHaveBeenCalled();
+    clock.mockReturnValue(1_000_400);
     fireEvent.click(toHole);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(submitAction).not.toHaveBeenCalled();
 
     // The cross takes it back; the next tap asks again.
     deliver();
+    clock.mockReturnValue(1_000_800);
     fireEvent.click(screen.getByRole('button', { name: 'Lukk' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(submitAction).not.toHaveBeenCalled();
     deliver();
-    // The second half of a double tap on «Lever» may land here.
-    clock.mockReturnValue(1_000_399);
-    await act(async () => fireEvent.click(screen.getByText('Lever likevel')));
-    expect(submitAction).not.toHaveBeenCalled();
-    clock.mockReturnValue(1_000_400);
+    clock.mockReturnValue(1_001_200);
     await act(async () => fireEvent.click(screen.getByText('Lever likevel')));
     expect(submitAction).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -348,6 +355,7 @@ describe('SubmitForm', () => {
     setQueue([]);
     refresh.mockReset();
     const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online);
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
     render(
       <SubmitForm
         submitAction={vi.fn()}
@@ -358,9 +366,11 @@ describe('SubmitForm', () => {
     );
     fireEvent.click(screen.getByTestId('submit-scorecard'));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+    clock.mockReturnValue(1_000_400);
     fireEvent.click(screen.getByRole('button', { name: 'Lukk' }));
     expect(refresh).toHaveBeenCalledTimes(reads);
     network.mockRestore();
+    clock.mockRestore();
   });
 
   it('arket lukker seg når valget er gjort imens, og åpner seg ikke av seg selv', () => {

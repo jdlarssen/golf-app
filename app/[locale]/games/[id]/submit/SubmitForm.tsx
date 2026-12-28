@@ -130,8 +130,10 @@ export function SubmitForm({
   const [asking, setAsking] = useState(false);
   // «Lever likevel» has answered the question for the submit it starts.
   const answered = useRef(false);
-  // The second half of a double tap on «Lever» may land on «Lever likevel».
+  // The second half of a double tap on «Lever» may land anywhere in the sheet:
+  // on a button, on «Gå til hull 5» or beside it. It never answers.
   const openedAt = useRef(0);
+  const justOpened = () => Date.now() - openedAt.current < 400;
   // The line is from when the page was built. Never without a network: a refresh
   // that fails loads the whole page, and the offline page takes the sheet's place.
   const readLineAgain = () => {
@@ -286,6 +288,7 @@ export function SubmitForm({
         closeLabel={tChoices('close')}
         describedBy="missing-choices-ask"
         onClose={() => {
+          if (justOpened()) return;
           setAsking(false);
           // Only the wolf can make the choice, on their own phone. Read it again,
           // so the next tap does not say it still lacks.
@@ -301,7 +304,10 @@ export function SubmitForm({
           href={`/games/${missingChoices.gameId}/holes/${missingChoices.firstHole}`}
           size="large"
           className="w-full shrink-0"
-          onClick={() => setAsking(false)}
+          onClick={(event) => {
+            if (justOpened()) event.preventDefault();
+            else setAsking(false);
+          }}
         >
           {tChoices('goToHole', { hole: missingChoices.firstHole })}
         </LinkButton>
@@ -311,7 +317,7 @@ export function SubmitForm({
           variant="secondary"
           className="w-full shrink-0"
           onClick={() => {
-            if (Date.now() - openedAt.current < 400) return;
+            if (justOpened()) return;
             setAsking(false);
             answered.current = true;
             formRef.current?.requestSubmit();
