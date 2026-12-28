@@ -105,6 +105,7 @@ export default async function PrivacyPage() {
             <li>{t('s1Item16')}</li>
             <li>{t('s1Item17')}</li>
             <li>{t('s1Item18')}</li>
+            <li>{t('s1Item19')}</li>
           </ul>
         </section>
 
@@ -185,6 +186,7 @@ export default async function PrivacyPage() {
             <p>{t('s3Para7')}</p>
             <p>{t('s3Para8')}</p>
             <p>{t('s3Para9')}</p>
+            <p>{t('s3Para10')}</p>
           </div>
         </section>
 
