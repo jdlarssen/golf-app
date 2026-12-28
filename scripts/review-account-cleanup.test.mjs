@@ -45,7 +45,7 @@ const TABLES = [
   'notifications',
 ];
 const USERS = [
-  { id: REVIEW, is_guest: false, email: 'review@example.test' },
+  { id: REVIEW, name: 'Alex Reviewer', is_admin: false, is_guest: false, email: 'review@example.test' },
   { id: SAM, is_guest: false, email: 'sam@example.test' },
   { id: 'kari', is_guest: false, email: 'kari@example.test' },
   { id: 'guest', is_guest: true, email: 'gjest+1@Guest.tornygolf.no' },
@@ -113,8 +113,15 @@ function memoryDb(seed = {}, { failOn, soleClubOwner = false } = {}) {
   return { db: { from, rpc }, tables };
 }
 
-const load = (db, reviewUserId = REVIEW) =>
-  loadCleanup(db, { reviewUserId, demoPlayerId: SAM, organizerId: 'admin', demoNames: ['Demo Round', 'Demo League'] });
+const load = (db, reviewUserId = REVIEW, over = {}) =>
+  loadCleanup(db, {
+    reviewUserId,
+    demoPlayerId: SAM,
+    organizerId: 'admin',
+    demoNames: ['Demo Round', 'Demo League'],
+    reviewName: 'Alex Reviewer',
+    ...over,
+  });
 
 describe('ok', () => {
   it('throws on a page that may be cut', () => {
@@ -255,7 +262,7 @@ describe('loadCleanup', () => {
       const { db } = memoryDb(seed('old-review', 'nina'));
       const result = await load(db, when === 'there is no account' ? NO_ACCOUNT : REVIEW);
       expect(result.plan.stops).toEqual([{ id: 'old', reason: WITH_OTHERS }]);
-      expect(cleanupLines(result)[0]).toBe('Flight i demo-ligaen: «Runde old» (old), finished');
+      expect(cleanupLines(result)).toContain('Flight i demo-ligaen: «Runde old» (old), finished');
     });
 
     it('does not stop for the deleted reviewer and a guest', async () => {
@@ -282,12 +289,51 @@ describe('loadCleanup', () => {
   it.each([true, false])('says whether a club blocks «Slett konto» (%s)', async (soleClubOwner) => {
     const { db } = memoryDb({}, { soleClubOwner });
     const lines = cleanupLines(await load(db));
-    expect(lines[0]).toBe('Fant ikke noe kontrolløren har laget. Ingenting å slette.');
+    expect(lines).toContain('Fant ikke noe kontrolløren har laget. Ingenting å slette.');
     expect(lines.filter((line) => line.startsWith('Klubb:'))).toEqual(
       soleClubOwner
         ? ['Klubb: kontrolløren er eneste eier av en klubb med andre medlemmer. «Slett konto» er sperret til det er ryddet.']
         : [],
     );
+  });
+});
+
+describe('the address must belong to the review account', () => {
+  const withAccount = (over) => ({ users: [...USERS.filter((u) => u.id !== REVIEW), { ...USERS[0], ...over }], games: [game('g1')] });
+  const stop = (reason) => [{ id: 'kontoen', reason }];
+
+  it.each([
+    ['another name', { name: 'Kari Nordmann' }],
+    ['no name', { name: null }],
+  ])('stops on %s, and goes on with --bekreft-konto', async (_what, over) => {
+    const { db, tables } = memoryDb(withAccount(over));
+    const { plan } = await load(db);
+    expect(plan.stops).toEqual(stop('heter ikke «Alex Reviewer»'));
+    await expect(deleteOwned(db, plan, REVIEW)).rejects.toThrow('Sletter ingenting');
+    expect(ids(tables.games)).toEqual(['g1']);
+    expect((await load(db, REVIEW, { accountConfirmed: true })).plan.stops).toEqual([]);
+  });
+
+  it('stops on an administrator, also with --bekreft-konto', async () => {
+    const { db } = memoryDb(withAccount({ is_admin: true }));
+    expect((await load(db, REVIEW, { accountConfirmed: true })).plan.stops).toEqual(stop('er administrator'));
+  });
+
+  it('stops on the organiser of the demo rounds, also with --bekreft-konto', async () => {
+    const { db } = memoryDb(withAccount({}));
+    expect((await load(db, REVIEW, { organizerId: REVIEW, accountConfirmed: true })).plan.stops).toEqual(stop('er arrangøren av demo-rundene'));
+  });
+
+  it('stops when the profile is missing', async () => {
+    const { db } = memoryDb({ users: USERS.filter((u) => u.id !== REVIEW) });
+    expect((await load(db)).plan.stops).toEqual(stop('heter ikke «Alex Reviewer»'));
+  });
+
+  it('names the account in the list, and says nothing when there is none', async () => {
+    const { db } = memoryDb(withAccount({ name: 'Kari Nordmann' }));
+    expect(cleanupLines(await load(db))[0]).toBe('Kontoens navn: «Kari Nordmann»');
+    const gone = await load(db, NO_ACCOUNT);
+    expect([gone.plan.stops, cleanupLines(gone).filter((line) => line.startsWith('Kontoens navn'))]).toEqual([[], []]);
   });
 });
 
@@ -425,6 +471,13 @@ describe('provision-review-account.mjs', () => {
   it('checks the demo league also when the account is gone', () => {
     expect(main).toContain('reviewUserId: reviewUserId ?? NO_ACCOUNT');
     expect(main).toContain('0. Kontoen finnes ikke. Den er ny, eller den er slettet.');
+  });
+
+  it('passes the name, the organiser and the flag on to the check', () => {
+    expect(main).toContain("args[i] === '--bekreft-konto'");
+    expect(main).toContain('organizerId: organizer.id');
+    expect(main).toContain('reviewName: REVIEW_USER_NAME');
+    expect(main).toContain('accountConfirmed');
   });
 
   it('uses a guest again only while nobody has taken the result', () => {

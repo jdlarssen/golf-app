@@ -4,7 +4,7 @@
  * revieweren ser kjernen i appen uten å sette opp noe selv.
  *
  *   REVIEW_ACCOUNT_EMAIL=… REVIEW_ACCOUNT_PASSWORD=… \
- *     node scripts/provision-review-account.mjs [--env staging|prod] [--store apple|google] [--rotate-password] [--vis]
+ *     node scripts/provision-review-account.mjs [--env staging|prod] [--store apple|google] [--rotate-password] [--vis] [--bekreft-konto]
  *
  * Default er staging. `--env prod` må skrives eksplisitt, og skriptet printer
  * hvilken Supabase-URL det skriver til FØR første skriv.
@@ -29,7 +29,9 @@
  * vilkårsspørsmålet og kan blokkere ham.
  *
  * #3041: sletter også det kontoen har laget selv, og stopper før første skriv hvis andre
- * er med (review-account-cleanup.mjs). `--vis` viser lista og endrer ingenting.
+ * er med (review-account-cleanup.mjs). `--vis` viser lista og endrer ingenting. Skriptet
+ * stopper også når adressen hører til en administrator, arrangøren eller en med et annet
+ * navn. Bare navnet kan godtas, med `--bekreft-konto`.
  * Kontoen og passordet ligger ALDRI i repoet: begge leses fra prosess-env, og
  * passordet skrives aldri til logg. Se docs/native/app-store-review-konto.md.
  *
@@ -608,6 +610,7 @@ async function main() {
   let storeName = 'apple';
   let rotatePassword = false;
   let showOnly = false;
+  let accountConfirmed = false;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--env') {
       target = args[i + 1];
@@ -623,9 +626,11 @@ async function main() {
       rotatePassword = true;
     } else if (args[i] === '--vis') {
       showOnly = true;
+    } else if (args[i] === '--bekreft-konto') {
+      accountConfirmed = true;
     } else {
       throw new Error(
-        `Ukjent argument: ${args[i]} (bruk --env staging|prod, --store apple|google og eventuelt --rotate-password eller --vis)`,
+        `Ukjent argument: ${args[i]} (bruk --env staging|prod, --store apple|google og eventuelt --rotate-password, --vis eller --bekreft-konto)`,
       );
     }
   }
@@ -696,6 +701,8 @@ async function main() {
     demoPlayerId: await findAuthUserId(db, store.demoPlayerEmail),
     organizerId: organizer.id,
     demoNames: [store.demoGameName, store.scrambleGameName, store.leagueName],
+    reviewName: REVIEW_USER_NAME,
+    accountConfirmed,
   });
   if (!reviewUserId) console.log('0. Kontoen finnes ikke. Den er ny, eller den er slettet.');
   for (const line of cleanupLines(cleanup)) console.log(`0. ${line}`);
