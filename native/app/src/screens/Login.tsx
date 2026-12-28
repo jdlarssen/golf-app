@@ -380,7 +380,7 @@ export function Login() {
                     accessibilityLabel={DEV_LOGIN_TEXT.signInLabel(user.label)}
                     testID={`dev-login-user-${index}`}
                   >
-                    <Text style={ui.buttonSecondaryText}>{user.label}</Text>
+                    <Text style={[ui.buttonSecondaryText, styles.devLabel]}>{user.label}</Text>
                     <View style={[ui.badge, styles.devBadge]}>
                       <Text style={ui.badgeText}>{DEV_LOGIN_ROLE_LABEL[user.role]}</Text>
                     </View>
@@ -713,6 +713,7 @@ const styles = StyleSheet.create({
     // `gap` i seksjonen står for luften; knappens egen marginTop ville doblet den.
     marginTop: 0,
   },
+  devLabel: { textAlign: 'auto' },
   devBadge: { alignSelf: 'center' },
   codeTop: { paddingTop: 24, paddingHorizontal: 20 },
   codeHeading: { ...fraunces(500, 26, 30, { multiline: true }), marginTop: 6 },

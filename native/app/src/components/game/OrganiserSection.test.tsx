@@ -38,6 +38,7 @@ import { describeStartRefusal, REOPEN_SCORECARD } from '../../lib/rosterCopy';
 import source from '../../../../../messages/no.json';
 import { listQueue } from '../../data/db';
 import { addGuestRows, createGuest } from '../../data/guests';
+import { GUEST_FORM } from '../../lib/guestCopy';
 import { mockQueueState, queuedStroke, resetQueue } from '../../test/queueGateMock';
 import { OrganiserSection } from './OrganiserSection';
 
@@ -1605,6 +1606,13 @@ describe('OrganiserSection — trykk med tastaturet oppe', () => {
     await fireEvent.changeText(screen.getByTestId('organiser-guest-form-hcp'), '24');
     await pressTwice('organiser-guest-form-submit');
     expect(createGuest).toHaveBeenCalledTimes(1);
+  });
+
+  it('teksten ved siden av et ikon midtstilles ikke (#3044)', async () => {
+    await openList();
+    for (const label of ['Lukk listen', GUEST_FORM.sectionHeading]) {
+      expect(screen.getByText(label)).toHaveStyle({ textAlign: 'auto' });
+    }
   });
 
   it('gjesteskjemaet: feiler det, virker et nytt trykk', async () => {

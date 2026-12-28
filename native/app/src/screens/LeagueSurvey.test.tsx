@@ -120,6 +120,7 @@ describe('skjemaet', () => {
     expect(screen.getByText('Du kan ikke endre svarene etter at du har sendt dem.')).toBeTruthy();
     await press('survey-option-ios');
     expect(screen.getByTestId('survey-forward')).toHaveTextContent('Send svarene');
+    expect(screen.getByText('Send svarene')).toHaveStyle({ textAlign: 'center' });
     await press('survey-forward');
 
     expect(sendLeagueSurvey).toHaveBeenCalledTimes(1);

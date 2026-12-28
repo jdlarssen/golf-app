@@ -911,7 +911,7 @@ export function OrganiserSection({
             ) : (
               <PlussIcon color={colors.primary} size={18} />
             )}
-            <Text style={ui.buttonSecondaryText}>
+            <Text style={[ui.buttonSecondaryText, styles.iconLabelText]}>
               {picking ? 'Lukk listen' : 'Legg til spiller'}
             </Text>
           </View>
@@ -971,7 +971,7 @@ export function OrganiserSection({
               ) : (
                 <PlussIcon color={colors.primary} size={18} />
               )}
-              <Text style={ui.buttonSecondaryText}>{GUEST_FORM.sectionHeading}</Text>
+              <Text style={[ui.buttonSecondaryText, styles.iconLabelText]}>{GUEST_FORM.sectionHeading}</Text>
             </View>
           </Tap>
           {guestOpen ? (
@@ -1172,6 +1172,7 @@ const styles = StyleSheet.create({
   nameColumn: { flexShrink: 1, gap: 2 },
   rowButton: { alignSelf: 'flex-start', paddingHorizontal: 20 },
   iconLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  iconLabelText: { textAlign: 'auto' },
   chipRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   chip: {
     minWidth: TAP,
