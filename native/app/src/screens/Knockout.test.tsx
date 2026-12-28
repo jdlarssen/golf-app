@@ -85,6 +85,24 @@ it('en plasskamp uten vinner: raden er åpen fra start', async () => {
   expect(screen.getByTestId('knockout-placings').props.accessibilityState).toEqual({ expanded: true });
 });
 
+it('mens runde 1 spilles, står det hvem som er i hver ball og når', async () => {
+  const playing = { ...ROUND_1[0], status: 'active' as const, holes: 0 };
+  mockReads = [{ ok: true, knockout: knockoutFixture({ balls: [playing, ROUND_1[1]] }), canManage: false }];
+  await open();
+  await waitFor(() => screen.getByTestId('knockout-placings'));
+  expect(screen.getByTestId('knockout-placings').props.accessibilityState).toEqual({ expanded: true });
+  expect(within(screen.getByTestId('knockout-ball-1-1')).getByText('Anna, Dina, Bo, Cato')).toBeTruthy();
+});
+
+it('en ball som er rettet etter at runde 2 ble satt opp, står over treet', async () => {
+  const knockout = knockoutFixture({ balls: ROUND_2 });
+  knockout.balls[0].changedAfterLock = true;
+  mockReads = [{ ok: true, knockout, canManage: false }];
+  await open();
+  await waitFor(() => screen.getByTestId('knockout-tree'));
+  expect(screen.getByLabelText('Ball A, Rettet etter at runde 2 ble satt opp')).toBeTruthy();
+});
+
 it('et sluttspill som er stanset, viser lista uten tre', async () => {
   mockReads = [{ ok: true, knockout: knockoutFixture({ balls: [ROUND_1[0]] }), canManage: false }];
   await open();

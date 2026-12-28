@@ -36,9 +36,15 @@ export type KnockoutTree = {
   columns: KnockoutTreeColumn[];
   /** For the organiser: the matches nobody won in a ball that is finished. */
   undecided: KnockoutListBall[];
+  /** «Ball A · Rettet etter at runde 2 ble satt opp»: why its winner is not the one in the next column. */
+  corrected: string[];
   /** Round 2 without the matches in the tree. */
   places: { title: string; balls: KnockoutListBall[] };
-  /** The same for round 1. `isOpen`: one of them waits for the organiser. */
+  /**
+   * The same for round 1. `note` has the four in the ball until the match for places has
+   * its players, so the page always says who plays in ball A. `isOpen`: round 1 is not
+   * over, or one of the matches waits for the organiser.
+   */
   placings: { title: string; summary: string; isOpen: boolean; balls: KnockoutListBall[] };
 };
 
@@ -58,7 +64,9 @@ export function knockoutTree(view: KnockoutView, opts: KnockoutListOptions): Kno
       ...ball,
       rows: ball.rows.filter((row) => !inTree.has(placeKey({ round: no, ball: i + 1, id: row.matchId }))),
     }));
-  const placings = without(1);
+  const placings = without(1).map((ball, i) =>
+    ball.rows.some((row) => row.unknown !== null) ? { ...ball, note: fourIn(view, i + 1, opts) } : ball,
+  );
   const undecided = view.balls
     .filter((ball) => ball.status === 'finished')
     .flatMap(({ round, ball }) => {
@@ -78,6 +86,9 @@ export function knockoutTree(view: KnockoutView, opts: KnockoutListOptions): Kno
       };
     }),
     undecided,
+    corrected: view.balls
+      .filter((ball) => ball.round === 1 && ball.changedAfterLock)
+      .map(({ ball }) => `${roundOf(rounds, 1).balls[ball - 1].title} · ${t('list.corrected')}`),
     places: {
       title: t('tree.places'),
       balls: without(2).map((ball, i) => (i === 0 ? { ...ball, rows: ball.rows.map((row) => bronzeWords(row, opts)) } : ball)),
@@ -85,11 +96,20 @@ export function knockoutTree(view: KnockoutView, opts: KnockoutListOptions): Kno
     placings: {
       title: t('tree.placings'),
       summary: t('list.matchesDone', { n: placings.flatMap((ball) => ball.rows).filter(hasWinner).length }),
-      isOpen: undecided.some((ball) => ball.rows.some((row) => placings.some((b) => b.rows.includes(row)))),
+      isOpen:
+        view.balls.some((ball) => ball.round === 1 && ball.status !== 'finished') ||
+        undecided.some((ball) => ball.rows.some((row) => placings.some((b) => b.rows.includes(row)))),
       balls: placings,
     },
   };
 }
+
+/** «Anna, Dina, Bo, Cato», as they are drawn. */
+const fourIn = (view: KnockoutView, ball: number, { nameOf }: KnockoutListOptions) =>
+  [...view.balls.find((b) => b.round === 1 && b.ball === ball)!.players]
+    .sort((a, b) => a.seat - b.seat)
+    .map(({ userId }) => nameOf(userId))
+    .join(', ');
 
 const placeKey = ({ round, ball, id }: Place) => `${round}-${ball}-${id}`;
 const roundOf = (rounds: KnockoutListRound[], no: KnockoutRound) => rounds.find((round) => round.round === no)!;
@@ -116,7 +136,11 @@ function treeMatch(
 ): KnockoutTreeMatch {
   const { t } = opts;
   const { round, ball, id } = place;
-  const row = roundOf(rounds, round).balls[ball - 1].rows.find(({ matchId }) => matchId === id);
+  const shown = roundOf(rounds, round).balls[ball - 1];
+  const row = shown.rows.find(({ matchId }) => matchId === id);
+  // The card has no room for the ball. A list has it over the matches; here only a screen reader says it.
+  const inBall = round === 1 ? [t('list.inBall', { ball: ballLabel(1, ball) }), shown.time, shown.note] : [];
+  const spoken = (label: string) => [label, ...inBall].filter(Boolean).join(', ');
   const bracket = { size: view.size, round, ball };
   const name = `${t('matchName', named(knockoutMatchName(bracket, id)!))}:`;
   if (!row && round === 1) {
@@ -125,7 +149,7 @@ function treeMatch(
   }
   if (row?.sides) {
     const [first, second] = row.sides;
-    return { ...pick(row), sides: second.won ? [second, first] : [first, second], note: null };
+    return { ...pick(row), label: spoken(row.label), sides: second.won ? [second, first] : [first, second], note: null };
   }
   const { from, to, sides: refs } = buildKnockoutBallConfig({ bracket }).matches.find((match) => match.id === id)!;
   const sides = refs.map((ref) => sideOf(view, place, ref, opts)) as [KnockoutListSide, KnockoutListSide];
@@ -134,7 +158,7 @@ function treeMatch(
     ...(row ? pick(row) : { key: placeKey(place), result: null, decide: null, open: null }),
     sides,
     note: null,
-    label: `${name} ${who}, ${row?.why.replaceAll(' · ', ', ') ?? t('holes', { from, to })}`,
+    label: spoken(`${name} ${who}, ${row?.why.replaceAll(' · ', ', ') ?? t('holes', { from, to })}`),
   };
 }
 
@@ -143,7 +167,7 @@ const pick = ({ key, result, decide, open, label }: KnockoutListRow) => ({ key, 
 /** The player, or who it can still be: «Anna eller Eva», «vinneren av ball A eller B». */
 function sideOf(
   view: KnockoutView,
-  { round, ball, id }: Place,
+  { round, ball }: Omit<Place, 'id'>,
   ref: MatchSideRef<MiniCupMatchId>,
   opts: KnockoutListOptions,
 ): KnockoutListSide {
@@ -154,8 +178,6 @@ function sideOf(
   const seatOf = (side: MatchSideRef<MiniCupMatchId>): UpcomingSeat | null =>
     'seat' in side && !played ? round2Seats(view)[ball - 1][side.seat - 1] : null;
 
-  const own = known(id, config.matches.find((match) => match.id === id)!.sides.indexOf(ref));
-  if (own !== null) return { name: nameOf(own), won: false, isPlayer: true };
   if ('seat' in ref) {
     const seat = seatOf(ref);
     return { name: seat ? seatName(seat, opts) : t('openSeat'), won: false, isPlayer: seat !== null && 'userId' in seat };
