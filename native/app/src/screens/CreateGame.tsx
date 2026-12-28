@@ -1374,6 +1374,8 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         <Text
           style={[styles.stepTitle, showMiniCupScreen && styles.miniCupTitle, { color: colors.text }]}
           accessibilityRole="header"
+          // «Sluttspill» skal ha plass på én linje på største skrift.
+          maxFontSizeMultiplier={showMiniCupScreen ? 2.9 : undefined}
           testID="create-step-title"
         >
           {stepTitle}
