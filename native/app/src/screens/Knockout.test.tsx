@@ -34,6 +34,9 @@ it('en feil gir «Prøv igjen», og så din match, runde 2 per ball og runde 1 s
 
   await waitFor(() => screen.getByText('Helgecupen'));
   expect(screen.getByTestId('knockout-top')).toHaveTextContent('Du møter Eva i finalenSøndag 10.10 · ball 1 · kl. 09:10');
+  // «åttedelsfinalen» og «Åttedelsfinale:» skal ha plass på én linje på største skrift.
+  expect(screen.getByText('Du møter Eva i finalen').props.maxFontSizeMultiplier).toBeLessThanOrEqual(2.4);
+  expect(screen.getByText(/^Finale: Anna mot Eva/).props.maxFontSizeMultiplier).toBeLessThanOrEqual(2.8);
   expect(screen.getByLabelText(/^Ball 2, plass 5–8/)).toBeTruthy();
   expect(screen.getByLabelText('Finale: Anna mot Eva, Hull 1–18')).toBeTruthy();
 

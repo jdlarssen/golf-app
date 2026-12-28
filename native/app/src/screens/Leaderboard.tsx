@@ -32,7 +32,7 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { readMiniCupConfig } from '../../../../lib/games/miniCup';
+import { knockoutBallOf, readMiniCupConfig } from '../../../../lib/games/miniCup';
 import { reportQuote } from '../../../../lib/games/roundReportExcerpt';
 import type { GameMode, ModeResult } from '../../../../lib/scoring/modes/types';
 import { settlementForResult } from '../../../../lib/scoring/settlement';
@@ -412,7 +412,11 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
       // Formatene uten tavle beholder toppen siden åpnet med til resultatet er klart.
       // Minicupen har pila og spillnavnet, som tegningen (#3199).
       navigation.setOptions(
-        miniCup ? kickerHeader(bundle.game.name, MINI_CUP_TEXT.boardTitle) : resultsTopOptions,
+        miniCup
+          ? kickerHeader(bundle.game.name, MINI_CUP_TEXT.boardTitle, {
+              keepEnd: knockoutBallOf(bundle.game.modeConfig) !== null,
+            })
+          : resultsTopOptions,
       );
       return;
     }

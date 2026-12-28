@@ -64,6 +64,7 @@ import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
+import { knockoutBallOf } from '../../../../lib/games/miniCup';
 import type { GameStatus } from '../../../../lib/games/status';
 import { syncChipState } from '../../../../lib/sync/roundSyncState';
 import { parForPlayer } from '../../../../lib/games/parDisplay';
@@ -374,6 +375,7 @@ function HoleScreen({ route, navigation }: ScreenProps<'Hole'>) {
   const header = bundle ? bundleHoleHeader(bundle) : null;
   const gameName = header?.gameName ?? route.params.gameName ?? '';
   const topLine = header?.topLine ?? route.params.topLine ?? '';
+  const isKnockoutBall = bundle ? knockoutBallOf(bundle.game.modeConfig) !== null : false;
   useLayoutEffect(() => {
     navigation.setOptions({
       ...kickerHeader(sunlight ? '' : gameName, `Hull ${holeNumber}`, {
@@ -381,6 +383,7 @@ function HoleScreen({ route, navigation }: ScreenProps<'Hole'>) {
         tone: 'gold',
         sunlight,
         textCap: HOLE_TEXT_CAP,
+        keepEnd: isKnockoutBall,
       }),
       headerRight: () => (
         <HoleTopTools
@@ -394,7 +397,7 @@ function HoleScreen({ route, navigation }: ScreenProps<'Hole'>) {
         />
       ),
     });
-  }, [navigation, sunlight, gameName, topLine, holeNumber, gameId, cupId]);
+  }, [navigation, sunlight, gameName, topLine, holeNumber, gameId, cupId, isKnockoutBall]);
 
   if (!bundle || derived || firstOwnHole !== null) {
     return (

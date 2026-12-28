@@ -8,7 +8,7 @@ import { knockoutList, type KnockoutListRound } from '../../../../lib/knockout/l
 import { spokenText } from '../../../../lib/leaderboard/miniCupText';
 import { Card, PrimaryButton, text } from '../components/cup/round/parts';
 import { ChevronIcon } from '../components/icons/Icons';
-import { BallCard, KnockoutLoading } from '../components/knockout/parts';
+import { BallCard, KnockoutLoading, MATCH_TITLE_CAP } from '../components/knockout/parts';
 import { PageTitle } from '../components/PageTitle';
 import { Tap } from '../components/Tap';
 import { guestOnlyText, KNOCKOUT_TEXT, knockoutLoadFailure, knockoutNames, knockoutWhen } from '../lib/knockoutCopy';
@@ -92,7 +92,9 @@ export function Knockout({ route, navigation }: ScreenProps<'Knockout'>) {
           style={[styles.top, { backgroundColor: colors.surface, borderColor: colors.primary }]}
           testID="knockout-top"
         >
-          <Text style={[text.t18, { color: colors.text }]}>{list.top.title}</Text>
+          <Text style={[text.t18, { color: colors.text }]} maxFontSizeMultiplier={MATCH_TITLE_CAP}>
+            {list.top.title}
+          </Text>
           {list.top.sub ? <Text style={[text.p13, styles.sub, { color: colors.muted }]}>{list.top.sub}</Text> : null}
         </View>
       ) : null}
