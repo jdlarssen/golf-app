@@ -3,7 +3,7 @@
 // match: everybody in the knockout sees every match hole by hole, while it is played too.
 //
 // Pure file, no server imports: the app bundles it through Metro.
-import { buildKnockoutBallConfig, type MiniCupMatchId } from '@/lib/games/miniCup';
+import { buildKnockoutBallConfig, buildMiniCupConfig, type MiniCupMatchId } from '@/lib/games/miniCup';
 import type { GameStatus } from '@/lib/games/status';
 import type { MiniCupDecision, MiniCupMatchLine, MiniCupResult } from '@/lib/scoring/modes/miniCup';
 import {
@@ -143,10 +143,13 @@ function ballView(size: KnockoutSize, { result, lockedOrder, ...ball }: BallInpu
     players: players.map(({ userId, seat, rank }) => ({ userId, seat, rank })),
     matches: (result?.matches ?? []).flatMap((match) => matchView(bracket, match)),
     order: lockedOrder ?? (ball.status === 'finished' ? orderOf(players) : null),
-    changedAfterLock:
-      lockedOrder !== null &&
-      lockedOrder.some((userId, i) => players.find((p) => p.userId === userId)?.rank !== i + 1),
+    changedAfterLock: lockedOrder !== null && isAnotherOrder(lockedOrder, players),
   };
+}
+
+/** The players stand in other places now than in `order`. */
+export function isAnotherOrder(order: BallSeats, players: MiniCupResult['players']): boolean {
+  return order.some((userId, i) => players.find((p) => p.userId === userId)?.rank !== i + 1);
 }
 
 /** The four by place, or `null` while a place is open. */
@@ -155,7 +158,8 @@ function orderOf(players: MiniCupResult['players']): BallSeats | null {
   return order.length === BALL_PLAYERS ? (order as BallSeats) : null;
 }
 
-function matchView(bracket: KnockoutBracket, line: MiniCupMatchLine): KnockoutMatchView[] {
+/** One match, or nothing when the ball has no such match. Without a bracket it is a knockout for four. */
+export function matchView(bracket: KnockoutBracket | null, line: MiniCupMatchLine): KnockoutMatchView[] {
   const name = knockoutMatchName(bracket, line.id);
   if (!name) return [];
   const { id, from, to, status, sides, winnerUserId, decision, match: played } = line;
@@ -168,7 +172,8 @@ function matchView(bracket: KnockoutBracket, line: MiniCupMatchLine): KnockoutMa
   const openHoles = (played?.holes ?? [])
     .filter((hole) => hole.side1Gross === null || hole.side2Gross === null)
     .map((hole) => hole.holeNumber);
-  const setup = buildKnockoutBallConfig({ bracket }).matches.find((match) => match.id === id);
+  const config = bracket ? buildKnockoutBallConfig({ bracket }) : buildMiniCupConfig();
+  const setup = config.matches.find((match) => match.id === id);
   const isSeatEmpty = sides.some((side, i) => side === null && setup !== undefined && 'seat' in setup.sides[i]);
   return [{ id, name, from, to, status, sides, isSeatEmpty, winnerUserId, decision, score, openHoles, ...matchCard(line) }];
 }
@@ -221,6 +226,10 @@ function placesSoFar(size: KnockoutSize, round2For: KnockoutRound2For, balls: Kn
     .sort((a, b) => a.place - b.place);
 }
 
+/** It has a winner the organiser did not choose, so there is nothing to decide. */
+export const isWonOnTheCourse = ({ status, decision }: Pick<MiniCupMatchLine, 'status' | 'decision'>): boolean =>
+  status === 'decided' && decision?.by !== 'organiser';
+
 /**
  * Whether the organiser can say who won. Nobody has won it on the course, both
  * players are known, and round 2 is not made from it. The server has the same
@@ -229,8 +238,7 @@ function placesSoFar(size: KnockoutSize, round2For: KnockoutRound2For, balls: Kn
 export function canDecideMatch(view: KnockoutView, ball: KnockoutBallView, match: KnockoutMatchView): boolean {
   const isStarted = ball.status === 'active' || ball.status === 'finished';
   const isLocked = view.balls.some((other) => other.round > ball.round);
-  const isWonOnTheCourse = match.status === 'decided' && match.decision?.by !== 'organiser';
-  return isStarted && !isLocked && !match.sides.includes(null) && !isWonOnTheCourse;
+  return isStarted && !isLocked && !match.sides.includes(null) && !isWonOnTheCourse(match);
 }
 
 /**

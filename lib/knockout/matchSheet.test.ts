@@ -7,8 +7,8 @@ import type { MiniCupT } from '@/lib/leaderboard/miniCupText';
 import en from '@/messages/en.json';
 import no from '@/messages/no.json';
 import { knockoutList } from './listText';
-import { matchSheet, type MatchSheet } from './matchSheet';
-import { drawnKnockout } from './testing/drawnKnockout';
+import { boardSheets, matchSheet, type MatchSheet } from './matchSheet';
+import { BALL_B, drawnBall, drawnKnockout, type DrawnBall } from './testing/drawnKnockout';
 import type { KnockoutView } from './view';
 
 const translator = (locale: 'no' | 'en') =>
@@ -196,4 +196,87 @@ it('the list and the sheet say the same about every match in a knockout', () => 
     }
   }
   expect(seen).toBeGreaterThan(25);
+});
+
+describe('the same sheet from the board', () => {
+  const words = { t: translator('no'), nameOf: (id: string) => id };
+  type Drawn = NonNullable<Parameters<typeof drawnKnockout>[0]>;
+  const overOf = ({ a, b, final, places }: Drawn): Record<string, DrawnBall | undefined> => ({ 'r1-1': a, 'r1-2': b, 'r2-1': final, 'r2-2': places });
+
+  /** The phone's own answer for the ball, from the same strokes. */
+  const resultOnPhone = (view: KnockoutView, gameId: string, drawn: Drawn) => {
+    const { round, ball, players } = view.balls.find((b) => b.gameId === gameId)!;
+    const seated = [...players].sort((x, y) => x.seat - y.seat).map((p) => p.userId) as unknown as typeof BALL_B;
+    return drawnBall(round, ball, seated, overOf(drawn)[gameId]).result;
+  };
+  const LACKS = { Finn: [17, 18], Eva: [18] };
+
+  it.each<[string, Drawn, string[]]>([
+    ['round 1 is played out', {}, []],
+    ['under way', { a: { through: 6 }, b: { through: 13 } }, ['Avgjør matchen']],
+    ['no stroke yet', { a: { through: 0 }, b: { through: 0 } }, ['Avgjør matchen']],
+    ['a match lacks strokes', { b: { lacks: LACKS } }, ['Avgjør matchen']],
+    ['the organiser has decided one', { b: { lacks: LACKS, awarded: [{ match: 'final', seat: 3 }] } }, ['Endre valget']],
+    ['round 2 is set up from the choice', { b: { lacks: LACKS, awarded: [{ match: 'final', seat: 3 }] }, final: { through: 0 }, places: { through: 0 } }, ['Avgjør matchen']],
+    ['round 2 is played out', { final: {}, places: {} }, []],
+    ['a stroke is corrected after round 2 was set up', { a: { cards: { Cato: Array<number>(18).fill(2) } }, final: { through: 0 } }, ['Avgjør matchen']],
+  ])('%s', (_name, drawn, buttons) => {
+    const view = drawnKnockout(drawn);
+    const seen = new Set<string>();
+    for (const canManage of [true, false]) {
+      for (const { gameId, status, matches } of view.balls) {
+        const sheets = boardSheets({ gameId, status, result: resultOnPhone(view, gameId, drawn), knockout: view, canManage }, words);
+        for (const { id } of matches) {
+          expect(sheets[id] ?? null).toEqual(matchSheet(view, { gameId, matchId: id }, options(canManage)));
+          if (sheets[id]?.decide) seen.add(sheets[id].decide.text);
+        }
+      }
+    }
+    expect([...seen]).toEqual(buttons);
+  });
+
+  const ofBallB = (over: DrawnBall, known: { knockout: KnockoutView | null; canManage: boolean }) => {
+    const { gameId, status, result } = drawnBall(1, 2, BALL_B, over);
+    return boardSheets({ gameId, status, result, ...known }, words);
+  };
+
+  it('the phone does not know the knockout: every hole, and no button', () => {
+    const sheets = ofBallB({ lacks: LACKS }, { knockout: null, canManage: true });
+    expect(sheets.final).toEqual(sheetOf(drawnKnockout({ b: { lacks: LACKS } }), 'r1-2', 'final'));
+    expect(ofBallB({ through: 0 }, { knockout: null, canManage: true })).toEqual({});
+  });
+
+  it('the strokes on the phone are newer than the knockout: the button goes when the match is won', () => {
+    const knockout = drawnKnockout({ b: { lacks: LACKS } });
+    expect(ofBallB({ lacks: LACKS }, { knockout, canManage: true }).final?.decide?.text).toBe('Avgjør matchen');
+    expect(ofBallB({}, { knockout, canManage: true }).final).toMatchObject({ decide: null, why: null });
+  });
+
+  it('the correction is taken back on the phone: the sheet does not say it stands', () => {
+    const corrected = { cards: { Geir: Array<number>(18).fill(2) } };
+    const knockout = drawnKnockout({ b: corrected, final: { through: 0 } });
+    expect(ofBallB(corrected, { knockout, canManage: false }).sf2?.corrected).toBe('Rettet etter at runde 2 ble satt opp');
+    expect(ofBallB({}, { knockout, canManage: false }).sf2?.corrected).toBeNull();
+  });
+
+  it('four players: the names of the matches, and never a button', () => {
+    const four = (over: DrawnBall) => {
+      const { gameId, status, result } = drawnBall(1, 2, BALL_B, over);
+      return boardSheets({ gameId, status, result: { ...result, bracket: undefined }, knockout: null, canManage: true }, words);
+    };
+    const done = four({});
+    expect(Object.values(done).map((sheet) => sheet.about)).toEqual([
+      'Semifinale · hull 1–9',
+      'Semifinale · hull 1–9',
+      'Finale · hull 10–18',
+      'Bronsefinale · hull 10–18',
+    ]);
+    expect(head(done.sf1!)).toEqual({ title: 'Eva mot Hanne', about: 'Semifinale · hull 1–9', result: 'Eva vant 2&1 på hull 8', why: null, corrected: null });
+    expect(done.sf1!.table!.after?.text).toBe('Avgjort på hull 8. Hull 9 teller ikke i matchen.');
+    expect(Object.keys(four({ through: 5 }))).toEqual(['sf1', 'sf2']);
+    expect(four({ through: 0 })).toEqual({});
+    const open = four({ lacks: LACKS });
+    expect(open.final).toMatchObject({ result: 'Eva leder med 1 hull etter hull 16', why: 'Hull 17 og 18 mangler slag.' });
+    expect(Object.values(open).every((sheet) => sheet.decide === null)).toBe(true);
+  });
 });
