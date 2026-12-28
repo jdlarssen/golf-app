@@ -68,8 +68,21 @@ describe('a ball in a knockout for eight or sixteen', () => {
       'Semifinalen har ingen vinner ennå. Avslutter du nå, står den uten vinner.',
     ],
     [
-      'the matches after an open one have no players',
+      // The two after it get their players when it is decided, so the line leaves them out.
+      'one can be decided, and two wait for its players',
       drawnKnockout({ b: { lacks: SEMI_LACKS, status: 'active' } }),
+      'r1-2',
+      'Kvartfinalen har ingen vinner ennå. Avslutter du nå, kan du avgjøre den etterpå.',
+    ],
+    [
+      'two can be decided, and two wait for their players',
+      drawnKnockout({ b: { through: 0 } }),
+      'r1-2',
+      '2 matcher har ingen vinner ennå. Avslutter du nå, kan du avgjøre dem etterpå.',
+    ],
+    [
+      'none can be decided: every match without a winner counts',
+      drawnKnockout({ b: { lacks: SEMI_LACKS, status: 'active' }, final: { through: 0 } }),
       'r1-2',
       '3 matcher har ingen vinner ennå. Avslutter du nå, står de uten vinner.',
     ],
@@ -85,7 +98,7 @@ describe('a ball in a knockout for eight or sixteen', () => {
     expect(openMatchesLine(view, gameId, t)).toBe(line);
   });
 
-  it('says that you can decide them only when the list has the button on every one', () => {
+  it('is about the matches that have the button in the list, when there are any', () => {
     const views = [
       drawnKnockout({ a: { through: 5 }, b: { through: 12 } }),
       drawnKnockout({ a: { lacks: { Anna: [18], Bo: [18] } }, b: { lacks: BOTH_LACK } }),
@@ -100,7 +113,10 @@ describe('a ball in a knockout for eight or sixteen', () => {
         seen += 1;
         const { rows } = list.rounds.find((r) => r.round === round)!.balls[ball - 1];
         const open = rows.filter((_, i) => matches[i].status !== 'decided');
-        expect(line.includes('kan du avgjøre')).toBe(open.every((row) => row.decide !== null));
+        const withButton = open.filter((row) => row.decide !== null).length;
+        const n = withButton || open.length;
+        expect(line.includes('kan du avgjøre')).toBe(withButton > 0);
+        expect(/^\d+/.exec(line)?.[0] ?? '1').toBe(String(n));
       }
     }
     expect(seen).toBeGreaterThan(5);
