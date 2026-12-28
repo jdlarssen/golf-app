@@ -4916,6 +4916,7 @@
         "scheduled": "Game published. Players can now see it in My games.",
         "updated": "Changes saved.",
         "started": "Round is underway. Players can enter strokes.",
+        "match_started": "The match is underway.",
         "admin_approved": "Scorecard approved on behalf of the flight.",
         "finished": "{result, select, cup {Round ended. The result comes when the cup is finished.} none {Round ended.} other {Game ended. Leaderboard is open to all.}}",
         "scorecard_reopened": "Scorecard reopened for editing.",

@@ -1418,7 +1418,7 @@ describe('startScheduledGameAction (#2207)', () => {
   // #3174: the match is a part of the round and starts with it.
   it.each([
     ['scheduled', '/games/game-1?error=derived_match_locked', 0],
-    ['active', '/games/game-1?status=started', 1],
+    ['active', '/games/game-1?status=match_started', 1],
     [null, '/games/game-1?error=db_game', 0], // the read of the round failed
   ])('a match that reads a %s round lands on %s', async (roundStatus, url, starts) => {
     if (!roundStatus) vi.spyOn(console, 'error').mockImplementation(() => {});

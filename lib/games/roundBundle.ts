@@ -225,14 +225,24 @@ export async function roundBeforeStart(
 }
 
 /**
- * Does this match wait for the round it reads? `roundBeforeStart` is the one home
+ * How a start by hand treats this game: `waits` for the round it reads, is started
+ * `without_round`, or is a `round` of its own. `roundBeforeStart` is the one home
  * of the rule on the server: the start itself (`waits_for_round`), the two «Start
  * runden nå» buttons and `scheduledDoors` all ask it.
  */
-export async function waitsForItsRound(admin: SupabaseClient<Database>, gameId: string): Promise<boolean> {
+export async function startByHand(
+  admin: SupabaseClient<Database>,
+  gameId: string,
+): Promise<'waits' | 'without_round' | 'round'> {
   const { data, error } = await admin.from('games').select('source_game_id').eq('id', gameId).maybeSingle();
   if (error) throw error;
-  return (await roundBeforeStart(admin, data?.source_game_id)).waits;
+  if (!data?.source_game_id) return 'round';
+  return (await roundBeforeStart(admin, data.source_game_id)).waits ? 'waits' : 'without_round';
+}
+
+/** Does this match wait for the round it reads? */
+export async function waitsForItsRound(admin: SupabaseClient<Database>, gameId: string): Promise<boolean> {
+  return (await startByHand(admin, gameId)) === 'waits';
 }
 
 /**

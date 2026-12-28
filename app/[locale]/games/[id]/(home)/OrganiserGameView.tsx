@@ -174,7 +174,7 @@ export async function OrganiserGameView({
               {doors.closed === 'cup_finished' ? t('startBlockedCupFinished') : tErrors(doors.closed)}
             </Banner>
           )}
-          <CreatorControls gameId={id} status={game.status} hasTeeOff={game.scheduled_tee_off_at != null} game={game} doors={doors} />
+          <CreatorControls gameId={id} status={game.status} hasTeeOff={game.scheduled_tee_off_at != null} game={game} doors={doors} startBlocked={startBlockNotice != null} />
 
           <Suspense fallback={null}>
             <CupStandingsLink tournamentId={game.tournament_id} />
