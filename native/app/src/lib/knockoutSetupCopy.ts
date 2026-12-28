@@ -19,6 +19,8 @@ export const PLAYER_COUNT_CHOICE = {
   } satisfies Record<KnockoutPlayers, string>,
   /** Hentingen av størrelsene feilet. Fire går uansett. */
   sizesFailed: 'Fikk ikke hentet hvor mange dere kan være. Sjekk nettet og prøv igjen.',
+  /** Det samme, når lista står åpen for åtte eller seksten og Sluttspill mangler i den. */
+  sizeFailed: (size: KnockoutSize) => `Fikk ikke hentet Sluttspill for ${size}. Sjekk nettet og prøv igjen.`,
   /** Under «Sluttspill», i stedet for linja om semifinalene. */
   line: 'To runder på 18 hull',
   pitch: 'I runde 1 spiller dere matcher fire og fire. De beste går videre og spiller om seieren i runde 2.',
