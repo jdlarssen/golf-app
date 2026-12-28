@@ -110,6 +110,20 @@ describe('arket for en match', () => {
     expect(row('r1-2-final').props.accessibilityRole).toBeUndefined();
   });
 
+  it('et svar uten hullene, fra en eldre server: ingen pil, og arrangøren kan fortsatt avgjøre', async () => {
+    const knockout = drawnKnockout({ b: { through: 5 } });
+    for (const match of knockout.balls.flatMap((ball) => ball.matches)) {
+      delete match.holes;
+      delete match.decidedOn;
+    }
+    mockReads = [{ ok: true, knockout, canManage: true }];
+    await open();
+    await waitFor(() => row('r1-2-sf1'));
+    expect(row('r1-2-sf1').props.accessibilityRole).toBeUndefined();
+    await fireEvent.press(screen.getByTestId('knockout-decide-r1-2-sf1'));
+    expect(navigation.push).toHaveBeenLastCalledWith('KnockoutDecide', { knockoutId: 'k1', gameId: 'r1-2', matchId: 'sf1' });
+  });
+
   it('siden hentes på nytt: arket følger med, og lukkes når matchen ikke lenger kan åpnes', async () => {
     const at = (through: number): KnockoutRead => ({ ok: true, knockout: drawnKnockout({ b: { through } }), canManage: false });
     mockReads = [at(5), at(8), at(0), at(5)];

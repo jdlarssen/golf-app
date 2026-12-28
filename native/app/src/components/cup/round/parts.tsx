@@ -427,11 +427,16 @@ export function BottomSheet({
         >
           <View style={[styles.grabber, { backgroundColor: sheetGrabber(scheme) }]} />
           {scrolls ? (
-            <ScrollView style={styles.sheetScroll} bounces={false} {...KEYBOARD_TAP_PROPS}>
+            <ScrollView
+              style={[styles.sheetScroll, closeButton && styles.closeRoom]}
+              contentContainerStyle={closeButton && styles.closePadding}
+              bounces={false}
+              {...KEYBOARD_TAP_PROPS}
+            >
               {content}
             </ScrollView>
           ) : (
-            <View style={styles.sheetScroll}>{content}</View>
+            <View style={[styles.sheetScroll, closeButton && [styles.closeRoom, styles.closePadding]]}>{content}</View>
           )}
           {footer}
         </View>
@@ -521,6 +526,10 @@ const styles = StyleSheet.create({
   sheetScroll: { flexGrow: 0, flexShrink: 1 },
   sheetActions: { marginTop: 14, gap: 8 },
   besideClose: { paddingRight: 44 },
-  close: { position: 'absolute', top: -8, right: -12, width: TAP, height: TAP, alignItems: 'center', justifyContent: 'center' },
+  // Krysset står 8 over tittelen og 12 utenfor teksten. Innholdet får den plassen, og like
+  // mye luft tilbake: utenfor det ville en `ScrollView` klippet krysset, og Android ikke tatt imot trykket.
+  closeRoom: { marginTop: -8, marginHorizontal: -16 },
+  closePadding: { paddingTop: 8, paddingHorizontal: 16 },
+  close: { position: 'absolute', top: 0, right: 4, width: TAP, height: TAP, alignItems: 'center', justifyContent: 'center' },
   grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: 14 },
 });
