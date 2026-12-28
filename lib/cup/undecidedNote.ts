@@ -22,6 +22,7 @@ export function undecidedNote(
 ): string | null {
   if (!matches || matches.length === 0) return null;
   const count = matches.length;
+  const missing = matches.reduce((sum, { holes }) => sum + holes.length, 0);
   const named = matches.slice(0, MAX_NAMED).map(({ label, holes }) => {
     const match = label ?? matchFallback;
     if (holes.length === 0) return match;
@@ -32,7 +33,7 @@ export function undecidedNote(
   if (count > MAX_NAMED) named.push(say('more', { count: count - MAX_NAMED }));
   return [
     count === 1 ? say('finish', { match: named[0] }) : say('finishMany', { matches: named.map((name) => `• ${name}`).join('\n') }),
-    ...(matches.some((match) => match.holes.length > 0) ? [say('fix', { count })] : []),
+    ...(missing > 0 ? [say('fix', { count, holes: missing })] : []),
     ...(matches.some((match) => match.finished && match.holes.length > 0) ? [say('fixFinished', {})] : []),
   ].join(' ');
 }

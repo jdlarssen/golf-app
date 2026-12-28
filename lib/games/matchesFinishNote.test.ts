@@ -60,10 +60,23 @@ describe('what the finish of a round says about its matches (#3174)', () => {
   const undecided = (matchLabel: string, undecidedHoles: number[] | null, over: object = {}) => ({
     gameId: matchLabel, matchLabel, sourceGameId: 'round-1', status: 'active', undecidedHoles, ...over,
   });
-  const ONE = 'Ikke avgjort: Singel 1 (hull 18 mangler slag). Avslutter du nå, gir matchen ingen poeng. Skal den telle, må hullene føres først. Er kortet levert, må du åpne det igjen.';
+  const ONE = 'Ikke avgjort: Singel 1 (hull 18 mangler slag). Avslutter du nå, gir matchen ingen poeng. Skal den telle, må hullet føres først. Er kortet levert, må du åpne det igjen.';
   it.each<[string, unknown, object[], string | null]>([
     ['a match on the round', { status: 'active' }, [undecided('Singel 1', [18]), undecided('Singel 2', null), undecided('Singel 9', [18], { sourceGameId: 'round-2' })], ONE],
     ['the game is the match, in a cup not started', { status: 'draft' }, [undecided('Singel 1', [18], { gameId: 'round-1', sourceGameId: null })], ONE],
+    ['two holes', { status: 'active' }, [undecided('Singel 1', [17, 18])], ONE.replace('hull 18', 'hull 17, 18').replace('hullet', 'hullene')],
+    [
+      'one hole in each of two matches',
+      { status: 'active' },
+      [undecided('M1', [18]), undecided('M2', [18])],
+      'Ikke avgjort:\n• M1 (hull 18 mangler slag)\n• M2 (hull 18 mangler slag)\nAvslutter du nå, gir matchene ingen poeng. Skal de telle, må hullene føres først. Er kortet levert, må du åpne det igjen.',
+    ],
+    [
+      'one hole in all, and a match a withdrawal stopped',
+      { status: 'active' },
+      [undecided('M1', [18]), undecided('M2', [])],
+      'Ikke avgjort:\n• M1 (hull 18 mangler slag)\n• M2\nAvslutter du nå, gir matchene ingen poeng. Skal de telle, må hullet føres først. Er kortet levert, må du åpne det igjen.',
+    ],
     ['the round is stopped already', { status: 'active' }, [undecided('Singel 1', [18], { status: 'finished' })], `${ONE} Er runden avsluttet, må en administrator åpne den først.`],
     ['a player withdrew', { status: 'active' }, [undecided('Singel 1', [])], 'Ikke avgjort: Singel 1. Avslutter du nå, gir matchen ingen poeng.'],
     [
