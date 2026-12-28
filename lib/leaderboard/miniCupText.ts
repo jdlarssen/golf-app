@@ -79,7 +79,7 @@ function marginOf({ match }: KnownMatch, t: MiniCupT): string {
  * The hole a match was won on, or `null` when it went the distance. The engine
  * counts holes in the match (`decidedAtHole`), so hole 7 of the final is hole 16.
  */
-function decidedEarlyOn({ match }: KnownMatch): number | null {
+export function decidedEarlyOn({ match }: Pick<KnownMatch, 'match'>): number | null {
   const result = match.result;
   if (!result || result.remainingAtDecision === 0) return null;
   return match.holes.filter(isPlayed)[result.decidedAtHole - 1]?.holeNumber ?? null;
@@ -588,15 +588,24 @@ function withName(line: MiniCupMatchLine, rest: string | null, { t, result }: Wh
   return !result.bracket || rest.endsWith('.') ? `${name}. ${rest}` : `${name} · ${rest}`;
 }
 
-/** «Tuva gikk videre på sist vunnet hull, hull 8.», or that the organiser decided. `null` when the match was won on the course. */
-function offCourseWhy(line: MiniCupMatchLine, { t, nameOf, result }: WhyOptions): string | null {
-  const { decision, winnerUserId, sides } = line;
+const offCourseWhy = (line: MiniCupMatchLine, { result, ...opts }: WhyOptions): string | null =>
+  offCourseText(line, named(result, line.id).match, opts);
+
+/**
+ * «Tuva gikk videre på sist vunnet hull, hull 8.», or that the organiser decided.
+ * `null` when the match was won on the course. `match` is what the match is called.
+ */
+export function offCourseText(
+  { decision, winnerUserId, sides }: Pick<MiniCupMatchLine, 'decision' | 'winnerUserId' | 'sides'>,
+  match: string,
+  { t, nameOf }: MiniCupTextOptions,
+): string | null {
   if (!decision || decision.by === 'play' || winnerUserId === null) return null;
   if (decision.by === 'organiser') return t('byOrganiser');
   const values: Record<string, string | number> = {
     name: nameOf(winnerUserId),
     // «gikk videre» from a match that leads to the final, «vant» from the others.
-    match: ['round_of_16', 'quarter_final', 'semifinal'].includes(named(result, line.id).match) ? 'semifinal' : 'other',
+    match: ['round_of_16', 'quarter_final', 'semifinal'].includes(match) ? 'semifinal' : 'other',
   };
   if (decision.by === 'last_hole_won') values.hole = decision.holeNumber;
   if (decision.by === 'fewest_strokes') {

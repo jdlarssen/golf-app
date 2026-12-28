@@ -1,5 +1,6 @@
 // A whole knockout as the screens get it (#3199): every ball with its matches,
-// who meets whom next, and the places. Results only, never the strokes.
+// who meets whom next, and the places. The strokes are there only as the holes of a
+// match: everybody in the knockout sees every match hole by hole, while it is played too.
 //
 // Pure file, no server imports: the app bundles it through Metro.
 import { buildKnockoutBallConfig, type MiniCupMatchId } from '@/lib/games/miniCup';
@@ -23,6 +24,7 @@ import {
   type KnockoutRound2For,
   type KnockoutSize,
 } from './setup';
+import { matchCard, type MatchCard } from './matchCard';
 
 export type KnockoutMatchView = {
   id: MiniCupMatchId;
@@ -39,7 +41,8 @@ export type KnockoutMatchView = {
   score: { holesUp: number; holesPlayed: number; holesRemaining: number; result: string | null } | null;
   /** The holes at least one of the two has no score on. Empty while a player is unknown. */
   openHoles: number[];
-};
+  /** The match hole by hole. A server older than the app does not send the two. */
+} & Partial<MatchCard>;
 
 export type KnockoutBallView = {
   round: KnockoutRound;
@@ -167,7 +170,7 @@ function matchView(bracket: KnockoutBracket, line: MiniCupMatchLine): KnockoutMa
     .map((hole) => hole.holeNumber);
   const setup = buildKnockoutBallConfig({ bracket }).matches.find((match) => match.id === id);
   const isSeatEmpty = sides.some((side, i) => side === null && setup !== undefined && 'seat' in setup.sides[i]);
-  return [{ id, name, from, to, status, sides, isSeatEmpty, winnerUserId, decision, score, openHoles }];
+  return [{ id, name, from, to, status, sides, isSeatEmpty, winnerUserId, decision, score, openHoles, ...matchCard(line) }];
 }
 
 /** The balls that should be there. Round 2 is asked for as soon as one of its balls is. */

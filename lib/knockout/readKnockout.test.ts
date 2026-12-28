@@ -47,14 +47,18 @@ describe('the whole knockout', () => {
     ]);
   });
 
-  it('it holds results and never the strokes', async () => {
+  it('it holds the results and the strokes hole by hole, and nothing else from the engine', async () => {
     seedKnockout(db, { balls: round1() });
     const [match] = (await read()).balls[0].matches;
-    expect(match).toEqual({
+    const { holes, ...rest } = match;
+    expect(rest).toEqual({
       id: 'sf1', name: { name: 'quarter_final' }, from: 1, to: 9, status: 'decided', sides: ['a1', 'a2'],
       winnerUserId: 'a1', decision: { by: 'play' }, isSeatEmpty: false,
-      score: { holesUp: 9, holesPlayed: 9, holesRemaining: 0, result: '5&4' }, openHoles: [],
+      score: { holesUp: 9, holesPlayed: 9, holesRemaining: 0, result: '5&4' }, openHoles: [], decidedOn: 5,
     });
+    expect(holes).toHaveLength(9);
+    expect(holes![4]).toEqual({ hole: 5, par: [4, 4], strokes: [4, 5], gets: [0, 0], won: 0, up: 5 });
+    expect(holes![5]).toEqual({ hole: 6, par: [4, 4], strokes: [4, 5], gets: [0, 0], won: null, up: null });
   });
 
   it('an open match says which holes lack a score, and one without players none', async () => {
