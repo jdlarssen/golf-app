@@ -74,6 +74,18 @@ describe('varselet om at finalen er endret', () => {
     expect(screen.getByText(text)).toBeTruthy();
   });
 
+  it('har arrangøren endret hvem som går videre, sier varselet ikke at et tall er endret', async () => {
+    // Aksel mangler hull 8, så arrangøren har avgjort matchen mot Selma.
+    const scores = card(6, 11).filter((row) => row.userId !== 'aksel' || row.holeNumber !== 8);
+    const bundle = newRound();
+    const wonBy = (seat: number) =>
+      ({ ...bundle, game: { ...bundle.game, modeConfig: { ...ballSetup(8, 1, 1), awarded: [{ match: 'sf1', seat }] } } }) as GameBundle;
+    const page = await open(wonBy(1), scores);
+    await page.show(scores, wonBy(2));
+    expect(screen.getByText(/^Semifinalen er endret\. Nå møtes Aksel og Tuva/)).toBeTruthy();
+    expect(screen.queryByText('Et tall på hull 1–9 er endret.')).toBeNull();
+  });
+
   it('tier når ingen har ført hull 10, også etterpå', async () => {
     const page = await open(newRound(), card(6, 9));
     await page.show(card(4, 9));

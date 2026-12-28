@@ -36,7 +36,9 @@ function finalsOf(bundle: GameBundle, scores: readonly LocalScore[]) {
   const finals = result?.matches.filter((m) => m.id === 'final' || m.id === 'bronze') ?? [];
   const ids = finals.flatMap((m) => m.sides).filter((id) => id !== null);
   if (ids.length !== 4 || finals.length === result?.matches.length) return null;
-  return { ids, bracket: result?.bracket, started: scores.some((s) => s.strokes !== null && s.holeNumber >= finals[0].from) };
+  // Har arrangøren avgjort en av matchene før, er det ikke sikkert at et tall er endret.
+  const byOrganiser = result?.matches.some((m) => !finals.includes(m) && m.decision?.by === 'organiser') ?? false;
+  return { ids, byOrganiser, bracket: result?.bracket, started: scores.some((s) => s.strokes !== null && s.holeNumber >= finals[0].from) };
 }
 
 function Notice({ bundle, scores, textCap }: Props) {
@@ -66,7 +68,7 @@ function Notice({ bundle, scores, textCap }: Props) {
         <Text {...line(styles.message, colors.text)}>
           {FINALS_CHANGED_TEXT.changed(finals.ids.map(shortNameLookup(bundle.players)), finals.bracket)}
         </Text>
-        <Text {...line(styles.hint, colors.muted)}>{FINALS_CHANGED_TEXT.why}</Text>
+        {finals.byOrganiser ? null : <Text {...line(styles.hint, colors.muted)}>{FINALS_CHANGED_TEXT.why}</Text>}
       </View>
       <Tap
         accessibilityRole="button"
