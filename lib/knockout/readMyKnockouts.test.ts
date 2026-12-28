@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeKnockoutDb } from './testing/fakeKnockoutDb';
-import { playersOf, seedKnockout, type BallInPlay } from './testing/playedKnockout';
+import { gameIdOf, playersOf, seedKnockout, type BallInPlay } from './testing/playedKnockout';
 
 const db = createFakeKnockoutDb();
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => db.client }));
@@ -105,6 +105,22 @@ describe('the knockouts a player is in now', () => {
     expect(await readMyKnockouts('a1')).toEqual([]);
     const lists = db.ops.flatMap((op) => op.filters.filter((f) => f.op === 'in').map((f) => (f.value as unknown[]).length));
     expect(lists).toEqual([100, 1]);
+  });
+
+  it.each([1, 5, 13])('%i open knockouts: as many questions to the database as for one', async (count) => {
+    for (let i = 1; i <= count; i++) {
+      seedKnockout(db, { id: `k${i}`, balls: [...round1(), ...round2.map((ball) => ({ ...ball, status: 'active' as const, holes: 17 }))] });
+    }
+    const mine = await readMyKnockouts('a1');
+    expect(mine.map((k) => k.id)).toEqual(Array.from({ length: count }, (_, i) => `k${i + 1}`));
+    // Every stroke is counted in each of them, also past the 1,000 rows one answer holds.
+    for (const { id, ...rest } of mine) {
+      expect(rest).toEqual({ ...mine[0], id: undefined, gameIds: [1, 2].flatMap((r) => [gameIdOf(r, 1, id), gameIdOf(r, 2, id)]), step: { ...mine[0].step, gameId: gameIdOf(2, 1, id) } });
+    }
+    expect(mine[0]).toMatchObject({ state: 'round2', step: { kind: 'match', matchId: 'final', opponent: { userId: 'b1' } } });
+    expect(db.ops.map((op) => op.table).sort()).toEqual(
+      ['course_holes', 'games', 'knockout_balls', 'knockout_balls', 'knockout_balls', 'knockouts', 'knockouts', 'users'],
+    );
   });
 
   it.each(['select knockouts', 'select knockout_balls'] as const)('%s fails: an error', async (step) => {

@@ -3,7 +3,7 @@ import { readInChunks } from '@/lib/notifications/inboxReads';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { playerShortName } from '@/lib/names/playerName';
 import { knockoutStepFor } from './knockoutStep';
-import { readKnockout } from './readKnockout';
+import { readKnockouts } from './readKnockout';
 import { canDecideMatch, type KnockoutBallView, type KnockoutView } from './view';
 import type { BallTime, MyKnockout } from './wire';
 
@@ -28,9 +28,9 @@ export async function readMyKnockouts(userId: string): Promise<MyKnockout[]> {
   if (plays.error) throw new Error(`readMyKnockouts balls: ${plays.error.message}`);
   const ids = new Set([...made.data.map((k) => k.id), ...plays.data.map((ball) => ball.knockout_id)]);
 
-  const views = await Promise.all((await maybeOpen([...ids])).map(readKnockout));
-  return views.flatMap((view) => {
-    if (!view || isOver(view)) return [];
+  const open = await readKnockouts(await maybeOpen([...ids]));
+  return open.flatMap(({ view }) => {
+    if (isOver(view)) return [];
     const step = knockoutStepFor(view, userId);
     const opponent = step?.kind === 'match' ? step.opponent : null;
     return {

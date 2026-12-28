@@ -25,6 +25,11 @@ const SELECT_SITES: Record<string, { selects: number; feedsEngine: boolean; reas
     feedsEngine: true,
     reason: 'the result builder: result summaries, round report, share image, ceremony, statistics',
   },
+  'lib/knockout/readKnockout.ts': {
+    selects: 1,
+    feedsEngine: true,
+    reason: 'every ball of one or more knockouts, read together (#3199)',
+  },
   'lib/games/getGameWithPlayers.ts': {
     selects: 1,
     feedsEngine: true,
