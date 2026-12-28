@@ -148,11 +148,17 @@ export function matchTitle(
 function matchWhen(view: KnockoutView, { gameId, round, ball }: MatchStep, { t, when }: KnockoutListOptions): string {
   const game = view.balls.find((b) => b.gameId === gameId);
   if (!game) return t('list.round2NotSet');
-  const at = game.teeOffAt === null ? null : when(game.teeOffAt, game.timeZone);
+  const at = startOf(game, when);
   const text = [at?.day, t('list.inBall', { ball: ballLabel(round, ball) }), at && t('list.clock', { time: at.clock })]
     .filter(Boolean)
     .join(' · ');
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** When the ball went out, and until then when it is due: the rule the round page has (`roundStartIso`). */
+function startOf({ startedAt, teeOffAt, timeZone }: KnockoutBallView, when: KnockoutListOptions['when']) {
+  const at = startedAt ?? teeOffAt;
+  return at ? when(at, timeZone) : null;
 }
 
 const named = (match: KnockoutMatchName) => ({
@@ -180,7 +186,7 @@ function listBall(
   const { t, when } = opts;
   const played = view.balls.find((b) => b.round === round && b.ball === ball);
   const upcoming = round === 2 ? view.upcoming[ball - 1] : undefined;
-  const at = played?.teeOffAt ? when(played.teeOffAt, played.timeZone) : null;
+  const at = played ? startOf(played, when) : null;
   return {
     key: `${round}-${ball}`,
     title: ballTitle(view, round, ball, t),

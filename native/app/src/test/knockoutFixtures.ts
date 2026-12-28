@@ -47,6 +47,7 @@ export function knockoutFixture({
       gameId: `r${round}-${ball}`,
       status,
       teeOffAt: `2027-10-${round === 1 ? '09' : '10'}T07:${ball}0:00Z`,
+      startedAt: null,
       timeZone: 'Europe/Oslo',
       lockedOrder: locked ?? null,
       result: computeMiniCup(awarded ? { ...config, awarded } : config, {

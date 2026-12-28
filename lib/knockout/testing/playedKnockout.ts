@@ -16,6 +16,7 @@ export type BallInPlay = {
   ball: number;
   players: readonly string[];
   status?: 'scheduled' | 'active' | 'finished';
+  startedAt?: string;
   /** Strokes on every hole. Without a number it is 3 plus the player's own number. */
   strokes?: Record<string, number>;
   /** The holes each player has a score on: 18 when the ball is finished, else 0. */
@@ -68,6 +69,7 @@ export function seedBall(db: FakeKnockoutDb, size: KnockoutSize, ball: BallInPla
     hole_from: 1,
     hole_to: 18,
     scheduled_tee_off_at: `2099-05-0${round}T08:${ball.ball}0:00+00:00`,
+    started_at: ball.startedAt ?? null,
     ended_at: status === 'finished' ? `2099-05-0${round}T13:00:00.123456+00:00` : null,
     is_round_card: false,
     round_report: status === 'finished' ? 'Rapporten' : null,
