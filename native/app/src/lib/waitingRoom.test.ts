@@ -6,7 +6,7 @@
 // selv. Begge overskriftene hentes fra `messages/no.json` og sammenlignes tegn
 // for tegn, som i `loginCopy.test.ts`.
 import source from '../../../../messages/no.json';
-import { NO_START_TEXT, WAITING_ROOM_TEXT, waitingRoomView, type WaitingRoomBlock } from './waitingRoom';
+import { NO_START_TEXT, OPEN_ROUND_LABEL, WAITING_ROOM_TEXT, waitingRoomView, type WaitingRoomBlock } from './waitingRoom';
 
 const NOW = Date.parse('2026-09-29T08:00:00.000Z');
 const MINUTE = 60_000;
@@ -130,6 +130,7 @@ describe('waitingRoomView', () => {
       willNotBePlayed: source.game.home.matchWillNotBePlayed,
       startsWithRound: source.admin.game.errors.waits_for_round.split('. ')[0] + '.',
     });
+    expect(OPEN_ROUND_LABEL).toBe(source.admin.game.cta.roundLink);
     expect(NO_START_TEXT.play_on_pending).toBe(source.admin.game.errors.play_on_pending);
   });
 });

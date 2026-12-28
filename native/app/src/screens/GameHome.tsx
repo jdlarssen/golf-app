@@ -865,6 +865,8 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
             if (door.to === 'CupFinish') openOrReturn(navigation, 'CupFinish', { cupId: door.cupId });
           }}
           onOpenPayments={() => openOrReturn(navigation, 'PaymentStatus', { gameId })}
+          // `push`, som `onOpenGame` over: tilbake skal gå til matchen.
+          onOpenRound={(id) => navigation.push('GameHome', { gameId: id })}
         />
       ) : null}
 

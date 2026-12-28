@@ -33,6 +33,9 @@ export const NO_START_TEXT: Record<StartState, string> = {
   waits_for_round: WAITING_ROOM_TEXT.startsWithRound,
 };
 
+/** Knappen under setningen når matchen venter på runden. Nettets `admin.game.cta.roundLink`. */
+export const OPEN_ROUND_LABEL = 'Gå til runden';
+
 /**
  * Hvorfor runden ikke starter (#2204). `'structural'`: noe arrangøren må ordne.
  * De andre er grunnene bundelen alt vet (`startStateOf`, #3174). `null`: ingen

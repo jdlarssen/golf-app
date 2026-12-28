@@ -73,7 +73,7 @@ import { TeeDot } from '../create/TeeDot';
 import { teeDotColor } from '../../../../../lib/courses/teeColors';
 import { finishDoorOf, type FinishDoor } from '../../lib/finishDoor';
 import { startStateOf } from '../../lib/startState';
-import { NO_START_TEXT } from '../../lib/waitingRoom';
+import { NO_START_TEXT, OPEN_ROUND_LABEL } from '../../lib/waitingRoom';
 import { teamNameOf } from '../../lib/teamDisplay';
 import { CATEGORY_TEXT, TEAMS_TEXT } from '../../lib/teamsCopy';
 import { teeAvailability } from '../../lib/teeChoice';
@@ -166,6 +166,7 @@ export function OrganiserSection({
   onChanged,
   onFinish,
   onOpenPayments,
+  onOpenRound,
 }: {
   bundle: GameBundle;
   userId: string;
@@ -181,6 +182,8 @@ export function OrganiserSection({
   onFinish: (door: FinishDoor) => void;
   /** #2749: åpne «Hvem har betalt?». Sendes inn av samme grunn som `onFinish`. */
   onOpenPayments: () => void;
+  /** #3174: åpne runden matchen leser. */
+  onOpenRound?: (roundId: string) => void;
 }) {
   const { colors, ui } = useTheme();
   const [notice, setNotice] = useNotice(bundle.game.status);
@@ -503,6 +506,7 @@ export function OrganiserSection({
   const finishDoor = finishDoorOf(bundle);
   // #3174: `null` når «Start runden nå» kan virke.
   const startState = startStateOf(bundle);
+  const waitsForRoundId = startState === 'waits_for_round' ? game.sourceGameId : null;
   // En match som leser en runde, er i en bunt også etter at cupen er slettet
   // (`inBundle` på serveren): ingen legges til eller fjernes på den alene.
   const rosterOpen = scheduled && !isCupGame && game.sourceGameId == null;
@@ -1006,6 +1010,18 @@ export function OrganiserSection({
         <Text style={ui.muted} testID="organiser-no-start">
           {NO_START_TEXT[startState]}
         </Text>
+      ) : null}
+
+      {/* Start, tid og spillere ligger på runden. */}
+      {waitsForRoundId ? (
+        <Tap
+          style={ui.button}
+          accessibilityRole="button"
+          testID="organiser-open-round"
+          onPress={() => onOpenRound?.(waitsForRoundId)}
+        >
+          <Text style={ui.buttonText}>{OPEN_ROUND_LABEL}</Text>
+        </Tap>
       ) : null}
 
       {scheduled && !startState ? (
