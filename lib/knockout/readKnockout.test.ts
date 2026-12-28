@@ -6,7 +6,7 @@ import { gameIdOf, playersOf, seedKnockout, type BallInPlay } from './testing/pl
 const db = createFakeKnockoutDb();
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => db.client }));
 
-import { readKnockout } from './readKnockout';
+import { readKnockout, readKnockouts } from './readKnockout';
 import { knockoutStepFor } from './knockoutStep';
 
 const [A, B] = playersOf(8);
@@ -169,7 +169,35 @@ describe('the whole knockout', () => {
     expect((await read()).organiserGone).toBe(true);
   });
 
-  it.each(['select knockout_balls', 'select games', 'select game_players', 'select users', 'select scores'] as const)(
+  it('many at once: each is what it is alone, in every state', async () => {
+    const seeds: Record<string, Parameters<typeof seedKnockout>[1]> = {
+      planned: { balls: round1([{ status: 'scheduled' }, { status: 'scheduled' }]) },
+      playing: { balls: round1([{ status: 'active', holes: 9 }, { status: 'active', holes: { b1: 3 }, strokes: { b2: 2 } }]) },
+      undecided: { balls: round1([{ holes: { a2: 5 } }]) },
+      done: { balls: round1() },
+      round2: { balls: [...round1(LOCKED), { ...FINAL_BALL, status: 'active', holes: 6 }, { ...PLACE_BALL, status: 'scheduled' }] },
+      corrected: { balls: [...round1([{ ...LOCKED[0], strokes: { a1: 9 } }, LOCKED[1]]), FINAL_BALL, PLACE_BALL] },
+      four: { round2For: 'top_four', balls: [...round1(LOCKED), FINAL_BALL] },
+      finished: { balls: [...round1(LOCKED), FINAL_BALL, PLACE_BALL] },
+      stopped: { balls: [round1()[0]] },
+      empty: { balls: [] },
+      sixteen: { size: 16, balls: playersOf(16).map((players, i) => ({ round: 1, ball: i + 1, players })) },
+    };
+    for (const [id, seed] of Object.entries(seeds)) seedKnockout(db, { id, ...seed });
+    const together = await readKnockouts([...Object.keys(seeds), 'unknown']);
+    expect(together.map((k) => [k.view.id, k.view.state])).toEqual([
+      ['planned', 'round1'], ['playing', 'round1'], ['undecided', 'round1'], ['done', 'round1_done'], ['round2', 'round2'],
+      ['corrected', 'finished'], ['four', 'finished'], ['finished', 'finished'], ['stopped', 'stopped'], ['empty', 'stopped'], ['sixteen', 'round1_done'],
+    ]);
+    // Alone, with nothing else in the database.
+    for (const { view } of together) {
+      db.reset();
+      seedKnockout(db, { id: view.id, ...seeds[view.id] });
+      expect(view).toEqual(await readKnockout(view.id));
+    }
+  });
+
+  it.each(['select knockouts', 'select knockout_balls', 'select games', 'select course_holes', 'select users'] as const)(
     '%s fails: an error, never a knockout with something missing',
     async (step) => {
       seedKnockout(db, { balls: round1() });

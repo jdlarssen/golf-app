@@ -26,7 +26,9 @@ export type BallInPlay = {
   places?: string[] | null;
 };
 
-export const gameIdOf = (round: number, ball: number) => `r${round}-${ball}`;
+/** The ball's game. The first knockout, `k1`, has the short names. */
+export const gameIdOf = (round: number, ball: number, knockoutId = 'k1') =>
+  `${knockoutId === 'k1' ? '' : `${knockoutId}-`}r${round}-${ball}`;
 
 /** The players `a1`–`a4`, `b1`–`b4`, … ball by ball. */
 export const playersOf = (size: KnockoutSize): string[][] =>
@@ -34,26 +36,28 @@ export const playersOf = (size: KnockoutSize): string[][] =>
 
 export function seedKnockout(
   db: FakeKnockoutDb,
-  { size = 8, round2For = 'all', balls }: { size?: KnockoutSize; round2For?: KnockoutRound2For; balls: BallInPlay[] },
+  { id: knockoutId = 'k1', size = 8, round2For = 'all', balls }: { id?: string; size?: KnockoutSize; round2For?: KnockoutRound2For; balls: BallInPlay[] },
 ): void {
   db.rows('knockouts').push({
-    id: 'k1', name: 'Vårcupen', created_by: 'a1', size, tie: 'last_hole_won', draw: 'random', round2_for: round2For,
+    id: knockoutId, name: 'Vårcupen', created_by: 'a1', size, tie: 'last_hole_won', draw: 'random', round2_for: round2For,
   });
-  db.rows('course_holes').push(
+  // A second knockout is played by the same people on the same course.
+  if (db.rows('tee_boxes').length === 0) db.rows('course_holes').push(
     ...Array.from({ length: 18 }, (_, i) => ({
       course_id: 'course', hole_number: i + 1, stroke_index: i + 1, par_mens: 4, par_ladies: 4, par_juniors: 4,
     })),
   );
-  db.rows('tee_boxes').push({ id: 'tee', course_id: 'course', archived_at: null });
+  if (db.rows('tee_boxes').length === 0) db.rows('tee_boxes').push({ id: 'tee', course_id: 'course', archived_at: null });
   for (const id of playersOf(size).flat()) {
+    if (db.rows('users').some((user) => user.id === id)) continue;
     db.rows('users').push({ id, name: `Navn ${id}`, nickname: null, is_guest: false, deleted_at: null });
   }
-  for (const ball of balls) seedBall(db, size, ball);
+  for (const ball of balls) seedBall(db, size, ball, knockoutId);
 }
 
-export function seedBall(db: FakeKnockoutDb, size: KnockoutSize, ball: BallInPlay): void {
+export function seedBall(db: FakeKnockoutDb, size: KnockoutSize, ball: BallInPlay, knockoutId = 'k1'): void {
   const { round, players, status = 'finished' } = ball;
-  const id = gameIdOf(round, ball.ball);
+  const id = gameIdOf(round, ball.ball, knockoutId);
   const config = stampNewGameModeConfig(
     buildKnockoutBallConfig({ bracket: { size, round, ball: ball.ball }, tie: 'last_hole_won' }),
   );
@@ -74,7 +78,7 @@ export function seedBall(db: FakeKnockoutDb, size: KnockoutSize, ball: BallInPla
     is_round_card: false,
     round_report: status === 'finished' ? 'Rapporten' : null,
   });
-  db.rows('knockout_balls').push({ knockout_id: 'k1', round_no: round, ball_no: ball.ball, game_id: id, places: ball.places ?? null });
+  db.rows('knockout_balls').push({ knockout_id: knockoutId, round_no: round, ball_no: ball.ball, game_id: id, places: ball.places ?? null });
   const holesOf = (player: string) =>
     typeof ball.holes === 'object' ? (ball.holes[player] ?? 18) : (ball.holes ?? (status === 'finished' ? 18 : 0));
   players.forEach((user_id, seat) => {

@@ -12,6 +12,8 @@
 import { createAdminClientMock, type QueryOp, type QueryResponse } from '@/lib/supabase/testing/adminClientMock';
 
 type Row = Record<string, unknown>;
+/** The server cuts an answer here and says nothing (`selectAllRows`). Rows inside a row are counted for themselves. */
+const MAX_ROWS = 1000;
 export type FakeStep = `${QueryOp['kind']} ${string}` | `rpc ${string}`;
 /** `refused`: nothing was written. `lost`: it was written, and the answer never came. */
 type Failure = { how: 'refused' | 'lost'; message: string; code?: string; times: number };
@@ -61,10 +63,19 @@ export function createFakeKnockoutDb(opts: { tokens?: Record<string, string> } =
       if (op.table === 'games') cascade(hits.map((row) => row.id));
     }
     const [from, to] = op.range ?? [0, hits.length];
-    const data = structuredClone(hits.slice(from, to + 1));
+    const data = structuredClone(hits.slice(from, Math.min(to + 1, from + MAX_ROWS)));
     // The join a player's name comes from.
     if (op.table === 'game_players') {
       for (const row of data) row.users = rowsOf('users').find((user) => user.id === row.user_id) ?? null;
+    }
+    if (op.table === 'games' && op.columns?.includes('scores(')) {
+      for (const row of data) {
+        row.game_players = structuredClone(rowsOf('game_players').filter((p) => p.game_id === row.id)).map((p) => ({
+          ...p,
+          users: rowsOf('users').find((user) => user.id === p.user_id) ?? null,
+        }));
+        row.scores = structuredClone(rowsOf('scores').filter((s) => s.game_id === row.id));
+      }
     }
     if (op.table === 'knockout_balls' && op.columns?.includes('games!inner(status')) {
       for (const row of data) {

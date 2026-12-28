@@ -1,7 +1,9 @@
 import 'server-only';
-import { buildModeResultForGame } from '@/lib/scoring/buildModeResultForGame';
+import { readInChunks } from '@/lib/notifications/inboxReads';
+import { buildModeResultFromData, type GamePlayerRow } from '@/lib/scoring/buildModeResultFromData';
 import type { GameModeConfig } from '@/lib/scoring/modes/types';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { COURSE_HOLES_SELECT, SCORES_SELECT, type CourseHoleRow } from '@/lib/supabase/queryFragments';
 import { displayNameForOthers } from '@/lib/users/displayName';
 import type { BallSeats } from './bracket';
 import type { KnockoutRound, KnockoutRound2For, KnockoutSize } from './setup';
@@ -31,50 +33,111 @@ export type KnockoutRow = {
   round2_for: string;
 };
 
+type ReadKnockout = { view: KnockoutView; knockout: KnockoutRow; balls: ReadBall[] };
+
 /** `null` for one that does not exist. Throws when something cannot be read. */
 export async function readKnockout(id: string): Promise<KnockoutView | null> {
   return (await readKnockoutWithRows(id))?.view ?? null;
 }
 
-export async function readKnockoutWithRows(
-  id: string,
-): Promise<{ view: KnockoutView; knockout: KnockoutRow; balls: ReadBall[] } | null> {
+export async function readKnockoutWithRows(id: string): Promise<ReadKnockout | null> {
+  return (await readKnockouts([id]))[0] ?? null;
+}
+
+/**
+ * Several at once, in the order of `ids`, without those that do not exist. All of
+ * them are read together: one question per table, however many there are, until a
+ * list is too long for one address (`readInChunks`).
+ */
+export async function readKnockouts(ids: readonly string[]): Promise<ReadKnockout[]> {
   const admin = getAdminClient();
-  const [knockoutRes, linksRes] = await Promise.all([
-    admin.from('knockouts').select('id, name, created_by, size, tie, round2_for').eq('id', id).maybeSingle(),
-    admin.from('knockout_balls').select('round_no, ball_no, game_id, places').eq('knockout_id', id),
+  const [knockouts, links] = await Promise.all([
+    readRows('knockouts', ids, (slice) =>
+      admin.from('knockouts').select('id, name, created_by, size, tie, round2_for').in('id', slice),
+    ),
+    readRows('balls', ids, (slice) =>
+      admin.from('knockout_balls').select('knockout_id, round_no, ball_no, game_id, places').in('knockout_id', slice),
+    ),
   ]);
-  if (knockoutRes.error) throw new Error(`readKnockout: ${knockoutRes.error.message}`);
-  if (linksRes.error) throw new Error(`readKnockout balls: ${linksRes.error.message}`);
-  const knockout = knockoutRes.data;
-  if (!knockout) return null;
-
-  const games = new Map((await readGames(linksRes.data.map((link) => link.game_id))).map((g) => [g.id, g]));
-  // A link without its game was deleted between the two reads, so the ball is gone.
-  const balls = await Promise.all(
-    linksRes.data.flatMap((link) => {
-      const game = games.get(link.game_id);
-      return game ? [withResult(game, link)] : [];
-    }),
-  );
-  const userIds = balls.flatMap(({ input }) => [
-    ...(input.result?.players.map((p) => p.userId) ?? []),
-    ...(input.lockedOrder ?? []),
+  const games = await readGamesWithCards(links.map((link) => link.game_id));
+  const [holes, people] = await Promise.all([
+    readRows(
+      'holes',
+      games.flatMap(({ game }) => game.course_id ?? []),
+      (slice) =>
+        admin.from('course_holes').select(`course_id, ${COURSE_HOLES_SELECT}`).in('course_id', slice).order('hole_number'),
+      COURSES_AT_ONCE,
+    ),
+    readRows(
+      'players',
+      [
+        ...knockouts.map((knockout) => knockout.created_by),
+        ...games.flatMap(({ players }) => players.map((player) => player.user_id)),
+        ...links.flatMap((link) => link.places ?? []),
+      ],
+      (slice) => admin.from('users').select('id, name, nickname, deleted_at').in('id', slice),
+    ),
   ]);
-  const { players, isPresent } = await readPeople([...new Set([knockout.created_by, ...userIds])]);
 
-  const view = buildKnockoutView({
-    id: knockout.id,
-    name: knockout.name,
-    createdBy: knockout.created_by,
-    // The CHECKs on `knockouts` hold these two to the lists in setup.ts.
-    size: knockout.size as KnockoutSize,
-    round2For: knockout.round2_for as KnockoutRound2For,
-    organiserGone: !isPresent(knockout.created_by),
-    balls: balls.map(({ input }) => input),
-    players,
+  const gameOf = new Map(games.map((read) => [read.game.id, read]));
+  const personOf = new Map(people.map((user) => [user.id, user]));
+  const knockoutOf = new Map(knockouts.map((knockout) => [knockout.id, knockout]));
+
+  return ids.flatMap((id) => {
+    const knockout = knockoutOf.get(id);
+    if (!knockout) return [];
+    // A link without its game was deleted between the two reads, so the ball is gone.
+    const balls = links.flatMap((link) => {
+      const read = link.knockout_id === id && gameOf.get(link.game_id);
+      return read ? [withResult(read, link, holes.filter((hole) => hole.course_id === read.game.course_id))] : [];
+    });
+    const userIds = balls.flatMap(({ input }) => [
+      ...(input.result?.players.map((p) => p.userId) ?? []),
+      ...(input.lockedOrder ?? []),
+    ]);
+    const known = [...new Set([knockout.created_by, ...userIds])].flatMap((userId) => personOf.get(userId) ?? []);
+    const view = buildKnockoutView({
+      id: knockout.id,
+      name: knockout.name,
+      createdBy: knockout.created_by,
+      // The CHECKs on `knockouts` hold these two to the lists in setup.ts.
+      size: knockout.size as KnockoutSize,
+      round2For: knockout.round2_for as KnockoutRound2For,
+      organiserGone: personOf.get(knockout.created_by)?.deleted_at !== null,
+      balls: balls.map(({ input }) => input),
+      players: Object.fromEntries(known.map((user) => [user.id, { name: displayNameForOthers({ ...user, email: null }) }])),
+    });
+    return { view, knockout, balls: balls.map(({ row }) => row) };
   });
-  return { view, knockout, balls: balls.map(({ row }) => row) };
+}
+
+/** 18 holes each, so one answer stays under the 1,000 rows the server gives. */
+const COURSES_AT_ONCE = 50;
+
+async function readRows<R>(what: string, ids: readonly string[], read: Parameters<typeof readInChunks<R>>[1], size?: number) {
+  try {
+    return await readInChunks(ids, read, size);
+  } catch (error) {
+    throw new Error(`readKnockout ${what}: ${(error as { message: string }).message}`, { cause: error });
+  }
+}
+
+/**
+ * The players and the strokes come inside their game. The 1,000 rows one answer
+ * holds are then the games, and the strokes of a ball are at most 72.
+ */
+async function readGamesWithCards(ids: string[]) {
+  const rows = await readRows('games', ids, (slice) =>
+    getAdminClient()
+      .from('games')
+      .select(
+        `${GAME_COLUMNS}, game_players(user_id, team_number, flight_number, course_handicap, raw_course_handicap, tee_gender, withdrawn_at, users!game_players_user_id_fkey(name, nickname)), scores(${SCORES_SELECT})`,
+      )
+      .in('id', slice)
+      .order('id', { referencedTable: 'scores' })
+      .overrideTypes<{ mode_config: GameModeConfig; game_players: GamePlayerRow[] }[]>(),
+  );
+  return rows.map(({ game_players, scores, ...game }) => ({ game, players: game_players, scores }));
 }
 
 /** The games as the engine and `link_knockout_round` need them. */
@@ -91,12 +154,12 @@ export async function readGames(ids: string[]) {
 }
 
 type LinkRow = { round_no: number; ball_no: number; game_id: string; places: string[] | null };
+type GameWithCards = Awaited<ReturnType<typeof readGamesWithCards>>[number];
 
-async function withResult(game: GameRow, link: LinkRow) {
-  // 0289 links no other format, and no ball without a course.
+function withResult({ game, players, scores }: GameWithCards, link: LinkRow, holes: CourseHoleRow[]) {
+  // 0289 links no other format, no ball without a course, and none that borrows another game's strokes.
   const { course_id } = game;
-  const result =
-    course_id && (await buildModeResultForGame(getAdminClient(), { ...game, course_id, game_mode: 'mini_cup' }));
+  const result = course_id && buildModeResultFromData({ ...game, course_id, game_mode: 'mini_cup' }, players, holes, scores);
   const at = { round: link.round_no as KnockoutRound, ball: link.ball_no, gameId: game.id };
   return {
     row: { ...at, ...game },
@@ -110,18 +173,5 @@ async function withResult(game: GameRow, link: LinkRow) {
       lockedOrder: link.places as BallSeats | null,
       result: result && result.kind === 'mini_cup' ? result : null,
     },
-  };
-}
-
-async function readPeople(ids: string[]) {
-  const { data, error } = await getAdminClient()
-    .from('users')
-    .select('id, name, nickname, deleted_at')
-    .in('id', ids);
-  if (error) throw new Error(`readKnockout players: ${error.message}`);
-  const present = new Set(data.filter((user) => user.deleted_at === null).map((user) => user.id));
-  return {
-    players: Object.fromEntries(data.map((user) => [user.id, { name: displayNameForOthers({ ...user, email: null }) }])),
-    isPresent: (id: string) => present.has(id),
   };
 }
