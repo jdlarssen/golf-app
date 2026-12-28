@@ -27,7 +27,7 @@ const MAYBE_SAVED: readonly string[] = ['network', 'save_failed', 'write_failed'
 export function KnockoutDecide({ route, navigation }: ScreenProps<'KnockoutDecide'>) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { knockoutId, gameId, matchId } = route.params;
+  const { knockoutId, gameId, matchId, fromBoard } = route.params;
   const { loaded, failure, reload } = useKnockout(knockoutId);
   const [chosen, setChosen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -66,7 +66,9 @@ export function KnockoutDecide({ route, navigation }: ScreenProps<'KnockoutDecid
     sending.current = false;
     setBusy(false);
     if (answer.ok && answer.resultUpdated) {
-      leaveWhenFocused(() => backTo(navigation, 'Knockout', { knockoutId }));
+      leaveWhenFocused(() =>
+        fromBoard ? backTo(navigation, 'Leaderboard', { gameId }) : backTo(navigation, 'Knockout', { knockoutId }),
+      );
       return;
     }
     setMessage(

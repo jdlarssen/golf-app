@@ -1,5 +1,6 @@
 // #3199: fra en ball til hele sluttspillet (Type A). Bare en avsluttet ball i runde 1
-// spør om plassen, og en lesing som feiler gir verken lenke eller plass.
+// spør om plassen, og en lesing som feiler gir verken lenke eller plass. Arrangøren med
+// en match å avgjøre får hele sluttspillet, lest én gang og ikke for hvert slag.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { fetchKnockout, fetchKnockoutIdOf } from '../data/knockout';
@@ -35,13 +36,13 @@ beforeEach(() => {
 
 it('en som ikke går videre, får den delte plassen', async () => {
   const hook = await show(ball());
-  await waitFor(() => expect(hook.current).toEqual({ knockoutId: 'k1', sharedPlace: 5 }));
+  await waitFor(() => expect(hook.current).toMatchObject({ knockoutId: 'k1', sharedPlace: 5 }));
 });
 
 it('en som går videre, får bare lenka', async () => {
   const hook = await show(ball(), 'anna');
   await waitFor(() => expect(fetchKnockout).toHaveBeenCalled());
-  expect(hook.current).toEqual({ knockoutId: 'k1', sharedPlace: null });
+  expect(hook.current).toMatchObject({ knockoutId: 'k1', sharedPlace: null });
 });
 
 it('en ball som pågår, og en i runde 2, spør ikke om plassen', async () => {
@@ -58,23 +59,23 @@ it('lenka kommer når nettet er tilbake, og plassen når arrangøren har avgjort
   jest.mocked(fetchKnockout).mockResolvedValueOnce({ ok: true, knockout: open, canManage: false });
   const hook = await show(ball());
   await waitFor(() => expect(fetchKnockoutIdOf).toHaveBeenCalledTimes(1));
-  expect(hook.current).toEqual({ knockoutId: null, sharedPlace: null });
+  expect(hook.current).toMatchObject({ knockoutId: null, sharedPlace: null });
   await act(async () => mockResume());
-  expect(hook.current).toEqual({ knockoutId: 'k1', sharedPlace: null });
+  expect(hook.current).toMatchObject({ knockoutId: 'k1', sharedPlace: null });
   await act(async () => mockFocus());
-  expect(hook.current).toEqual({ knockoutId: 'k1', sharedPlace: 5 });
+  expect(hook.current).toMatchObject({ knockoutId: 'k1', sharedPlace: 5 });
 });
 
 it('et nytt forsøk uten nett tar ikke bort det som alt står', async () => {
   const hook = await show(ball());
-  await waitFor(() => expect(hook.current).toEqual({ knockoutId: 'k1', sharedPlace: 5 }));
+  await waitFor(() => expect(hook.current).toMatchObject({ knockoutId: 'k1', sharedPlace: 5 }));
   jest.mocked(fetchKnockoutIdOf).mockResolvedValue(null);
   await act(async () => mockResume());
-  expect(hook.current).toEqual({ knockoutId: 'k1', sharedPlace: 5 });
+  expect(hook.current).toMatchObject({ knockoutId: 'k1', sharedPlace: 5 });
   jest.mocked(fetchKnockoutIdOf).mockResolvedValue('k1');
   jest.mocked(fetchKnockout).mockResolvedValue({ ok: false, reason: 'network' });
   await act(async () => mockResume());
-  expect(hook.current).toEqual({ knockoutId: 'k1', sharedPlace: 5 });
+  expect(hook.current).toMatchObject({ knockoutId: 'k1', sharedPlace: 5 });
 });
 
 it('fire spillere har ikke noe større sluttspill, og en feil gir ingen lenke', async () => {
@@ -83,5 +84,59 @@ it('fire spillere har ikke noe større sluttspill, og en feil gir ingen lenke', 
   jest.mocked(fetchKnockoutIdOf).mockResolvedValue(null);
   const hook = await show(ball());
   await waitFor(() => expect(fetchKnockoutIdOf).toHaveBeenCalled());
-  expect(hook.current).toEqual({ knockoutId: null, sharedPlace: null });
+  expect(hook.current).toMatchObject({ knockoutId: null, sharedPlace: null });
+});
+
+describe('arrangøren har en match å avgjøre', () => {
+  const active = () => ball({ status: 'active' });
+  const showAs = (asksToDecide: boolean) =>
+    renderHook(({ asks }: { asks: boolean }) => useBallKnockout(active(), 'anna', asks), { initialProps: { asks: asksToDecide } });
+  beforeEach(() => {
+    jest.mocked(fetchKnockout).mockImplementation(async () => ({
+      ok: true,
+      knockout: knockoutFixture({ balls: ROUND_1 }),
+      canManage: true,
+    }));
+  });
+
+  it('hele sluttspillet leses én gang, og nye slag gir ingen ny lesing', async () => {
+    const { result, rerender } = await showAs(true);
+    await waitFor(() => expect(result.current).toMatchObject({ knockout: { id: 'k1' }, canManage: true, sharedPlace: null }));
+    for (let stroke = 0; stroke < 5; stroke++) await rerender({ asks: true });
+    expect(fetchKnockoutIdOf).toHaveBeenCalledTimes(1);
+    expect(fetchKnockout).toHaveBeenCalledTimes(1);
+  });
+
+  it('den siste matchen får en vinner: ingenting leses, og det som er lest, står', async () => {
+    const { result, rerender } = await showAs(true);
+    await waitFor(() => expect(result.current.knockout).not.toBeNull());
+    await rerender({ asks: false });
+    expect(result.current.knockout).not.toBeNull();
+    expect(fetchKnockoutIdOf).toHaveBeenCalledTimes(1);
+    expect(fetchKnockout).toHaveBeenCalledTimes(1);
+  });
+
+  it('leses igjen når hen kommer tilbake til tavla, og en lesing som feiler tar ikke bort svaret', async () => {
+    const { result } = await showAs(true);
+    await waitFor(() => expect(result.current.knockout).not.toBeNull());
+    jest.mocked(fetchKnockout).mockResolvedValue({ ok: false, reason: 'network' });
+    await act(async () => mockFocus());
+    expect(fetchKnockout).toHaveBeenCalledTimes(2);
+    expect(result.current).toMatchObject({ knockout: { id: 'k1' }, canManage: true });
+  });
+
+  it('uten nett ved åpning: sluttspillet kommer når nettet er tilbake', async () => {
+    jest.mocked(fetchKnockoutIdOf).mockResolvedValueOnce(null);
+    const { result } = await showAs(true);
+    await waitFor(() => expect(fetchKnockoutIdOf).toHaveBeenCalledTimes(1));
+    expect(result.current).toMatchObject({ knockout: null, canManage: false });
+    await act(async () => mockResume());
+    expect(result.current).toMatchObject({ knockout: { id: 'k1' }, canManage: true });
+  });
+
+  it('uten en match å avgjøre leses ikke sluttspillet', async () => {
+    const { result } = await showAs(false);
+    await waitFor(() => expect(result.current.knockoutId).toBe('k1'));
+    expect(fetchKnockout).not.toHaveBeenCalled();
+  });
 });

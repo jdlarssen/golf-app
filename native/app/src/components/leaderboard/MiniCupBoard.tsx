@@ -17,8 +17,11 @@ import { CHAMP } from '../../../../../lib/og/palette';
 import type { MiniCupResult } from '../../../../../lib/scoring/modes/miniCup';
 import { MINI_CUP_TEXT, miniCupT } from '../../lib/miniCupCopy';
 import { openRoundCardLabel } from '../../lib/roundCardCopy';
+import type { OpenerOf } from '../../lib/useBoardSheet';
 import { useStackedText } from '../../lib/useStackedText';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
+import { ChevronIcon } from '../icons/Icons';
+import { Tap } from '../Tap';
 import { CardRow } from './CardRow';
 import { RESULT_BOX_TEXT_CAP, RESULT_TEXT_CAP } from './resultTextCap';
 
@@ -32,11 +35,14 @@ export function MiniCupLive({
   result,
   text,
   anyStrokes,
+  openerOf,
 }: {
   result: MiniCupResult;
   text: MiniCupTextOptions;
   /** Om noen har ført et slag, på et hvilket som helst hull. */
   anyStrokes: boolean;
+  /** #3199: raden åpner matchen hull for hull. */
+  openerOf?: OpenerOf;
 }) {
   const { colors } = useTheme();
   const board = miniCupBoard(result, { ...text, anyStrokes });
@@ -47,7 +53,7 @@ export function MiniCupLive({
           {board.after}
         </Text>
       ) : null}
-      <Sections sections={board.sections} />
+      <Sections sections={board.sections} openerOf={openerOf} />
     </View>
   );
 }
@@ -58,12 +64,15 @@ export function MiniCupFinished({
   text,
   viewerUserId,
   onOpenCard,
+  openerOf,
 }: {
   result: MiniCupResult;
   text: MiniCupTextOptions;
   viewerUserId: string | null;
   /** #3113: raden åpner kortet til spilleren. */
   onOpenCard?: (userId: string) => void;
+  /** #3199: raden åpner matchen hull for hull. */
+  openerOf?: OpenerOf;
 }) {
   const { colors, scheme } = useTheme();
   const head = [styles.headText, { color: colors.onStrong }];
@@ -98,7 +107,7 @@ export function MiniCupFinished({
         ))}
       </View>
       <View style={styles.matches}>
-        <Sections sections={miniCupResultSections(result, text)} />
+        <Sections sections={miniCupResultSections(result, text)} openerOf={openerOf} />
       </View>
     </View>
   );
@@ -159,7 +168,7 @@ function PlaceRow({
   );
 }
 
-function Sections({ sections }: { sections: MiniCupSection[] }) {
+function Sections({ sections, openerOf }: { sections: MiniCupSection[]; openerOf?: OpenerOf }) {
   const { colors } = useTheme();
   return sections.map((section) => (
     <View key={section.id} testID={`mini-cup-section-${section.id}`}>
@@ -177,14 +186,14 @@ function Sections({ sections }: { sections: MiniCupSection[] }) {
           </View>
         ) : null}
         {section.rows.map((row, index) => (
-          <MatchRow key={row.id} row={row} first={index === 0} />
+          <MatchRow key={row.id} row={row} first={index === 0} onOpen={openerOf?.(row.id)} />
         ))}
       </View>
     </View>
   ));
 }
 
-function MatchRow({ row, first }: { row: MiniCupMatchRow; first: boolean }) {
+function MatchRow({ row, first, onOpen }: { row: MiniCupMatchRow; first: boolean; onOpen?: () => void }) {
   const { colors } = useTheme();
   // Med stor tekst går tallet ned på egen linje, så navnene ikke brytes i ordet.
   const stacked = useStackedText();
@@ -192,13 +201,10 @@ function MatchRow({ row, first }: { row: MiniCupMatchRow; first: boolean }) {
   const name = (side: MiniCupMatchRow['sides'][number]) => (
     <Text style={side.won ? styles.won : null}>{side.name}</Text>
   );
-  return (
-    <View
-      accessible
-      accessibilityLabel={row.label}
-      style={[styles.match, first ? null : { borderTopWidth: 1, borderTopColor: colors.divider }]}
-      testID={`mini-cup-match-${row.id}`}
-    >
+  const testID = `mini-cup-match-${row.id}`;
+  const rule = first ? null : { borderTopWidth: 1, borderTopColor: colors.divider };
+  const words = (
+    <>
       <View style={[styles.matchTop, stacked && styles.matchTopStacked]}>
         <Text style={[styles.who, stacked ? null : styles.grow, { color: colors.text }]}>
           {name(a)}
@@ -208,6 +214,22 @@ function MatchRow({ row, first }: { row: MiniCupMatchRow; first: boolean }) {
         {row.result ? <Text style={[styles.result, { color: colors.primary }]}>{row.result}</Text> : null}
       </View>
       {row.why ? <Text style={[styles.why, { color: colors.muted }]}>{row.why}</Text> : null}
+    </>
+  );
+  return onOpen ? (
+    <Tap
+      accessibilityRole="button"
+      accessibilityLabel={row.label}
+      onPress={onOpen}
+      style={[styles.match, styles.tappable, rule]}
+      testID={testID}
+    >
+      <View style={[styles.grow, styles.words]}>{words}</View>
+      <ChevronIcon direction="right" color={colors.primary} size={18} strokeWidth={2} />
+    </Tap>
+  ) : (
+    <View accessible accessibilityLabel={row.label} style={[styles.match, rule]} testID={testID}>
+      {words}
     </View>
   );
 }
@@ -222,6 +244,8 @@ const styles = StyleSheet.create({
   },
   card: { borderWidth: 1, borderRadius: 14 },
   match: { minHeight: 56, paddingVertical: 8, paddingHorizontal: 12, gap: 2, justifyContent: 'center' },
+  tappable: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  words: { gap: 2 },
   matchTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   matchTopStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 2 },
   grow: { flex: 1 },
