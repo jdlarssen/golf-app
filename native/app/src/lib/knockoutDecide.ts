@@ -63,7 +63,7 @@ const isFirstNine = (id: MiniCupMatchId) => id === 'sf1' || id === 'sf2';
 function standingOf({ openHoles, score, sides }: KnockoutMatchView, nameOf: (userId: string) => string): string {
   if (!score || score.holesPlayed === 0) return 'Ingen hull er ført.';
   const leader = sides[score.holesUp > 0 ? 0 : 1]!;
-  const lead = score.holesUp === 0 ? 'Det er likt.' : `${nameOf(leader)} leder med ${Math.abs(score.holesUp)} hull.`;
+  const lead = score.holesUp === 0 ? 'Det er likt.' : `${nameOf(leader)} leder med ${Math.abs(score.holesUp)}\u00A0hull.`;
   if (openHoles.length === 0) return lead;
   const holes = [openHoles.slice(0, -1).join(', '), openHoles.at(-1)].filter(Boolean).join(' og ');
   return `Hull ${holes} mangler slag. ${lead}`;

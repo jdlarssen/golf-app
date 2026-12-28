@@ -1,7 +1,6 @@
 // #3199 (tegningen «Velg en annen spiller»): hvem som tar plassen til en som ikke kan
 // bli med. Arket sier aldri hvorfor. Lista er den samme som i «Nytt spill», og deg selv.
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 import { playerShortName } from '../../../../../lib/names/playerName';
 import { fetchRosterCandidates } from '../../data/createGame';
 import { fetchOwnProfile } from '../../data/profile';
@@ -10,9 +9,10 @@ import type { OpenSeat, Replacement } from '../../lib/knockoutRound2';
 import { formatHcpNb } from '../../lib/profileCopy';
 import type { TeeGenderAvailability } from '../../lib/teeChoice';
 import { currentDeviceUserId } from '../../supabase';
-import { BottomSheet, LinkButton, PrimaryButton } from '../cup/round/parts';
+import { BottomSheet, LinkButton } from '../cup/round/parts';
 import { GuestForm } from '../create/GuestForm';
 import { ChoiceSheet } from './ChoiceSheet';
+import { SubmitButton } from './parts';
 
 async function fetchCandidates(): Promise<Replacement[]> {
   const me = await currentDeviceUserId();
@@ -100,19 +100,16 @@ export function OtherPlayerSheet({
       search={ROUND_2_TEXT.search}
       after={<LinkButton label={ROUND_2_TEXT.addGuest} onPress={() => setIsAddingGuest(true)} testID="knockout-add-guest" />}
       footer={
-        <View style={styles.footer}>
-          <PrimaryButton
-            label={shortName ? ROUND_2_TEXT.choose(shortName) : ROUND_2_TEXT.choosePlayer}
-            disabled={!chosen}
-            onPress={() => chosen && onChoose(chosen, false)}
-            testID="knockout-choose-player"
-          />
-        </View>
+        <SubmitButton
+          label={shortName ? ROUND_2_TEXT.choose(shortName) : ROUND_2_TEXT.choosePlayer}
+          isReady={chosen !== null}
+          busy={false}
+          onPress={() => chosen && onChoose(chosen, false)}
+          testID="knockout-choose-player"
+        />
       }
       onClose={onClose}
       testID="knockout-player"
     />
   );
 }
-
-const styles = StyleSheet.create({ footer: { marginTop: 14 } });

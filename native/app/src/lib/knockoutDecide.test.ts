@@ -27,7 +27,7 @@ describe('matchToDecide', () => {
   it('en semifinale og en plasskamp i runde 1 for åtte', () => {
     const balls: FixtureBall[] = [ROUND_1[0], { ...ROUND_1[1], status: 'active', holes: { eva: 18, finn: 13, hanne: 18, geir: 9 } }];
     const semifinal = decide(balls, 'r1-2', 'final');
-    expect(semifinal!.standing).toBe('Hull 14, 15, 16, 17 og 18 mangler slag. Eva leder med 4 hull.');
+    expect(semifinal!.standing).toBe('Hull 14, 15, 16, 17 og 18 mangler slag. Eva leder med 4\u00A0hull.');
     expect(thenOf(semifinal)[0]).toBe('Eva spiller finalen i runde 2. Finn spiller bronsefinalen.');
     expect(thenOf(decide(balls, 'r1-2', 'bronze'))[0]).toBe('Hanne spiller om 5. plass i runde 2. Geir spiller om 7. plass.');
   });

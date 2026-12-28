@@ -57,6 +57,15 @@ it('hullsiden: undertekst i ordets etikett, gull-tone, og hvit rad i sollys', as
   expect(screen.getByTestId('kicker-top-bar')).toHaveStyle({ backgroundColor: '#FFFFFF' });
 });
 
+// #3199: slutten av navnet sier hvilken runde og ball det er.
+it('`keepEnd`: et langt navn kortes på midten, ellers til slutt', async () => {
+  const name = 'Helgecupen, runde 1, ball A';
+  const { rerender } = await render(<>{headerElement(true, jest.fn(), kickerHeader(name, 'Hull 7', { keepEnd: true }))}</>);
+  expect(screen.getByText(name).props.ellipsizeMode).toBe('middle');
+  await rerender(<>{headerElement(true, jest.fn(), kickerHeader(name, 'Hull 7'))}</>);
+  expect(screen.getByText(name).props.ellipsizeMode).toBe('tail');
+});
+
 it('uten ord er raden bare pila, og pila bærer designets etikett', async () => {
   await render(
     <>{headerElement(true, jest.fn(), kickerHeader('', 'Profil', { backLabel: 'Tilbake til profil' }))}</>,
