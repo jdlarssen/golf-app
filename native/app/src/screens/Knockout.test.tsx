@@ -2,7 +2,9 @@
 // `lib/knockout/listText.test.ts`; her låses det skjermen svarer for: «Prøv
 // igjen», den sammenslåtte runden, og veien videre for arrangøren.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Dimensions } from 'react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { drawnKnockout } from '../../../../lib/knockout/testing/drawnKnockout';
 import type { KnockoutRead } from '../data/knockout';
 import type { ScreenProps } from '../navigation';
 import { knockoutFixture, ROUND_1, ROUND_2 } from '../test/knockoutFixtures';
@@ -60,7 +62,80 @@ it('arrangøren setter opp runde 2 og avgjør en match', async () => {
   const [ballA, ballB] = ROUND_1;
   mockReads = [{ ok: true, knockout: knockoutFixture({ balls: [ballA, { ...ballB, status: 'active' }] }), canManage: true }];
   await open();
-  await waitFor(() => screen.getByTestId('knockout-match-r1-2-sf1'));
-  await fireEvent.press(screen.getByTestId('knockout-match-r1-2-sf1'));
+  await waitFor(() => screen.getByTestId('knockout-decide-r1-2-sf1'));
+  await fireEvent.press(screen.getByLabelText('Avgjør matchen, Eva mot Hanne'));
   expect(navigation.push).toHaveBeenLastCalledWith('KnockoutDecide', { knockoutId: 'k1', gameId: 'r1-2', matchId: 'sf1' });
+});
+
+describe('arket for en match', () => {
+  const refresh = () => act(async () => screen.getByTestId('knockout-screen').props.refreshControl.props.onRefresh());
+  const row = (key: string) => screen.getByTestId(`knockout-match-${key}`);
+
+  it('et trykk på matchen viser den hull for hull, og krysset lukker arket', async () => {
+    mockReads = [{ ok: true, knockout: drawnKnockout(), canManage: false }];
+    await open();
+    await waitFor(() => row('r1-2-sf1'));
+    await fireEvent.press(row('r1-2-sf1'));
+    expect(screen.getByTestId('knockout-sheet')).toHaveTextContent(/^Eva mot HanneKvartfinale · hull 1\S+9Eva vant 2&1 på hull 8HullParEvaHanneStilling/);
+    expect(screen.getByLabelText('Hull 2, par 5. Eva 5 slag. Hanne 5 slag, får 1 slag på hullet. Hanne vant hullet. Hanne 1 opp.')).toBeTruthy();
+    expect(screen.getByText('Avgjort på hull 8. Hull 9 teller ikke i matchen.')).toBeTruthy();
+    expect(screen.getByTestId('knockout-sheet-legend', { includeHiddenElements: true })).toHaveTextContent('Vant hulletFår 1 slag på hullet');
+    expect(screen.queryByTestId('knockout-sheet-decide')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Lukk'));
+    expect(screen.queryByTestId('knockout-sheet')).toBeNull();
+  });
+
+  it('bare hullene ruller, og med stor tekst på en liten telefon ruller hele arket', async () => {
+    const before = Dimensions.get('window');
+    const holesScroll = async (height: number, fontScale: number) => {
+      Dimensions.set({ window: { ...before, width: 375, height, fontScale } });
+      mockReads = [{ ok: true, knockout: drawnKnockout(), canManage: false }];
+      const page = await open();
+      await waitFor(() => row('r1-2-sf1'));
+      await fireEvent.press(row('r1-2-sf1'));
+      const inside = screen.queryByTestId('knockout-sheet-holes') !== null;
+      await page.unmount();
+      return inside;
+    };
+    expect(await holesScroll(667, 1)).toBe(true);
+    expect(await holesScroll(667, 2)).toBe(false);
+    Dimensions.set({ window: before });
+  });
+
+  it('en match uten slag fra begge åpner ingenting', async () => {
+    mockReads = [{ ok: true, knockout: drawnKnockout({ b: { through: 5 } }), canManage: false }];
+    await open();
+    await waitFor(() => row('r1-2-sf1'));
+    expect(row('r1-2-sf1').props.accessibilityRole).toBe('button');
+    expect(row('r1-2-final').props.accessibilityRole).toBeUndefined();
+  });
+
+  it('siden hentes på nytt: arket følger med, og lukkes når matchen ikke lenger kan åpnes', async () => {
+    const at = (through: number): KnockoutRead => ({ ok: true, knockout: drawnKnockout({ b: { through } }), canManage: false });
+    mockReads = [at(5), at(8), at(0), at(5)];
+    await open();
+    await waitFor(() => row('r1-2-sf2'));
+    await fireEvent.press(row('r1-2-sf2'));
+    expect(screen.getByText('Finn leder med 1 hull etter hull 5')).toBeTruthy();
+    await refresh();
+    expect(screen.getByText(/^Finn .* hull 8$/)).toBeTruthy();
+    await refresh();
+    expect(screen.queryByTestId('knockout-sheet')).toBeNull();
+    // Den spretter ikke opp igjen av seg selv.
+    await refresh();
+    expect(screen.queryByTestId('knockout-sheet')).toBeNull();
+  });
+
+  it('arrangøren avgjør fra arket, og arket er lukket når valget åpnes', async () => {
+    const lacks = { Finn: [17, 18], Eva: [18] };
+    mockReads = [{ ok: true, knockout: drawnKnockout({ b: { lacks } }), canManage: true }];
+    await open();
+    await waitFor(() => row('r1-2-final'));
+    await fireEvent.press(row('r1-2-final'));
+    expect(navigation.push).not.toHaveBeenCalled();
+    expect(screen.getByText('Hull 17 og 18 mangler slag.')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('knockout-sheet-decide'));
+    expect(navigation.push).toHaveBeenLastCalledWith('KnockoutDecide', { knockoutId: 'k1', gameId: 'r1-2', matchId: 'final' });
+    expect(screen.queryByTestId('knockout-sheet')).toBeNull();
+  });
 });

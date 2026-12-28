@@ -4,10 +4,12 @@
 import { useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { knockoutList, type KnockoutListRound } from '../../../../lib/knockout/listText';
+import { knockoutList, type KnockoutListRound, type MatchAt } from '../../../../lib/knockout/listText';
+import { matchSheet } from '../../../../lib/knockout/matchSheet';
 import { spokenText } from '../../../../lib/leaderboard/miniCupText';
 import { Card, PrimaryButton, text } from '../components/cup/round/parts';
 import { ChevronIcon } from '../components/icons/Icons';
+import { MatchHolesSheet } from '../components/knockout/MatchHolesSheet';
 import { BallCard, KnockoutLoading, MATCH_TITLE_CAP } from '../components/knockout/parts';
 import { PageTitle } from '../components/PageTitle';
 import { Tap } from '../components/Tap';
@@ -26,6 +28,8 @@ export function Knockout({ route, navigation }: ScreenProps<'Knockout'>) {
   // Bare dra-ned viser hjulet; en henting ved fokus går stille.
   const [pulling, setPulling] = useState(false);
   const [viewerId, setViewerId] = useState<string | null>(null);
+  // Hvilken match arket viser, ikke en kopi av den: en ny henting endrer også arket.
+  const [opened, setOpened] = useState<MatchAt | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,8 +43,13 @@ export function Knockout({ route, navigation }: ScreenProps<'Knockout'>) {
   }, []);
 
   // Beskjeden om gjestene gjelder runden som nettopp ble satt opp, ikke neste besøk.
+  // Arket ligger over alle skjermer, så det lukkes når en annen åpnes fra et varsel.
   useEffect(
-    () => navigation.addListener('blur', () => navigation.setParams({ guestOnlyBalls: undefined })),
+    () =>
+      navigation.addListener('blur', () => {
+        navigation.setParams({ guestOnlyBalls: undefined });
+        setOpened(null);
+      }),
     [navigation],
   );
 
@@ -48,13 +57,15 @@ export function Knockout({ route, navigation }: ScreenProps<'Knockout'>) {
     return <KnockoutLoading failure={failure && knockoutLoadFailure(failure)} onRetry={() => void reload()} />;
   }
   const { knockout, canManage } = loaded;
-  const list = knockoutList(knockout, {
-    t: miniCupT,
-    nameOf: knockoutNames(knockout),
-    viewerId,
-    canManage,
-    when: knockoutWhen,
-  });
+  const words = { t: miniCupT, nameOf: knockoutNames(knockout), canManage };
+  const list = knockoutList(knockout, { ...words, viewerId, when: knockoutWhen });
+  const sheet = opened && matchSheet(knockout, opened, words);
+  // Matchen kan ikke åpnes lenger. Arket skal ikke komme tilbake av seg selv.
+  if (opened && !sheet) setOpened(null);
+  const decide = ({ gameId, matchId }: MatchAt) => {
+    setOpened(null);
+    navigation.push('KnockoutDecide', { knockoutId, gameId, matchId });
+  };
 
   return (
     <ScrollView
@@ -111,19 +122,23 @@ export function Knockout({ route, navigation }: ScreenProps<'Knockout'>) {
         <Round
           key={`${round.round}-${round.isFolded}`}
           round={round}
-          onDecide={({ gameId, matchId }) => navigation.push('KnockoutDecide', { knockoutId, gameId, matchId })}
+          onOpen={setOpened}
+          onDecide={decide}
         />
       ))}
+      {sheet ? <MatchHolesSheet sheet={sheet} onClose={() => setOpened(null)} onDecide={decide} /> : null}
     </ScrollView>
   );
 }
 
 function Round({
   round,
+  onOpen,
   onDecide,
 }: {
   round: KnockoutListRound;
-  onDecide: NonNullable<Parameters<typeof BallCard>[0]['onDecide']>;
+  onOpen: (match: MatchAt) => void;
+  onDecide: (match: MatchAt) => void;
 }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(!round.isFolded);
@@ -150,7 +165,7 @@ function Round({
           {round.title}
         </Text>
       )}
-      {open ? round.balls.map((ball) => <BallCard key={ball.key} ball={ball} onDecide={onDecide} />) : null}
+      {open ? round.balls.map((ball) => <BallCard key={ball.key} ball={ball} onOpen={onOpen} onDecide={onDecide} />) : null}
     </View>
   );
 }
