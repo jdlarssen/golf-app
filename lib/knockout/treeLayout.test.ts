@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { treeLayout, treeRoom, type TreeLayout } from './treeLayout';
+import { stopAfter, treeLayout, treeRoom, type TreeLayout } from './treeLayout';
 
 const EIGHT = [4, 2, 1];
 const SIXTEEN = [8, 4, 2, 1];
@@ -108,5 +108,22 @@ describe('the lines', () => {
       const { stops } = layout(EIGHT, width, 491);
       stops.slice(1).forEach((stop, i) => expect(stop).toBeGreaterThan(stops[i]));
     }
+  });
+});
+
+describe('stopAfter: where the tree rests when the finger lets go', () => {
+  const stops = [0, 254, 508, 610];
+  it.each([
+    ['thrown on from the first column', 120, 3, 254],
+    ['thrown back', 300, -3, 254],
+    ['one long drag past a column, and on', 300, 3, 508],
+    ['back past the column before the last', 480, -1, 254],
+    ['let go without speed: the nearest', 120, 0, 0],
+    ['let go nearer the next', 130, 0, 254],
+    ['near the end', 570, 0, 610],
+    ['pulled past the end', 650, 2, 610],
+    ['pulled past the start', -30, -2, 0],
+  ])('%s', (_, offset, velocity, expected) => {
+    expect(stopAfter(stops, offset, velocity)).toBe(expected);
   });
 });

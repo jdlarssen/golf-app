@@ -48,6 +48,17 @@ export function treeRoom(space: number, firstCount: number): number {
   return Math.max(space - HEADING_UNDER, Math.min(space, firstCount * STEP.min + 2));
 }
 
+/**
+ * Where the tree rests when the finger lets go: the next stop the way it is thrown, and the
+ * nearest one when it is not. As in the sketch, a throw never carries it past a column.
+ */
+export function stopAfter(stops: readonly number[], offset: number, velocity: number): number {
+  const last = stops[stops.length - 1];
+  if (velocity > 0) return stops.find((stop) => stop >= offset) ?? last;
+  if (velocity < 0) return stops.filter((stop) => stop <= offset).pop() ?? stops[0];
+  return stops.reduce((best, stop) => (Math.abs(stop - offset) < Math.abs(best - offset) ? stop : best));
+}
+
 export function treeLayout({
   counts,
   viewWidth,
