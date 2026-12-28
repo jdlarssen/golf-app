@@ -15,6 +15,7 @@
 // **Switchen har ingen `default`.** Det er hele poenget: en ny feilkode i
 // `CreateGameFailure` gjør `tsc` rød her til noen har skrevet setningen. Ingen
 // feil kan snike seg ut som `undefined`.
+import { MODE_LABELS } from '../../../../lib/scoring/modes/types';
 import type { CreateGameFailure } from '../data/createGame';
 import { PROFILE_TEXT } from './profileCopy';
 import { OFFLINE_NOTE } from './rosterCopy';
@@ -89,9 +90,9 @@ export function describeCreateGameFailure(error: CreateGameFailure): string {
       return 'Et lagnavn kan ha høyst 40 tegn.';
     // #3199: finalen må være kjent på hull 10, så stillingen kan ikke skjules.
     case 'mini_cup_hidden_standings':
-      return 'Minicup kan ikke spilles med «Avslør på slutten». Velg «Vis alt under runden» og prøv igjen.';
+      return `${MODE_LABELS.mini_cup} kan ikke spilles med «Avslør på slutten». Velg «Vis alt under runden» og prøv igjen.`;
     case 'mini_cup_shotgun':
-      return 'Minicup må starte på hull 1. Ta bort «Shotgun-start» og prøv igjen.';
+      return `${MODE_LABELS.mini_cup} må starte på hull 1. Ta bort «Shotgun-start» og prøv igjen.`;
     case 'text_too_long':
       return 'Rundenavnet er for langt. Bruk høyst 120 tegn.';
 
