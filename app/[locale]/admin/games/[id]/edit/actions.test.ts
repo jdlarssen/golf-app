@@ -1852,6 +1852,22 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
     expect(lastRedirect()).toBe('/admin/games/game-1?error=not_editable');
   });
 
+  it('a player who is in another ball of the knockout: the form says so, and the rows go back', async () => {
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null }, // loadRole
+      { data: { status: 'scheduled', game_mode: 'best_ball' }, error: null }, // existing
+      { data: priorRows, error: null }, // prior roster
+      { data: { id: 'game-1' }, error: null }, // games.update
+      { data: [{ user_id: 'u1' }], error: null }, // update u1 (ok)
+      { data: null, error: { code: 'P0001', message: 'knockout_player_twice' } }, // insert
+      { data: null, error: null }, // compensation: u1 gets its columns back (ok)
+    ]);
+    signIn('admin-1');
+    const { updateScheduledAction } = await import('./actions');
+    await expect(updateScheduledAction('game-1', fullBestBallFormData())).rejects.toBeInstanceOf(RedirectError);
+    expect(lastRedirect()).toBe('/admin/games/game-1/edit?error=knockout_player_twice');
+  });
+
   it('en feilet spillerskriving gir før-tilstanden tilbake og redirect db_players', async () => {
     supabaseMock = buildSupabaseMock(
       [
