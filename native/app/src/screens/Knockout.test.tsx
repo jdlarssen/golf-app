@@ -75,7 +75,7 @@ describe('arket for en match', () => {
   // React Natives jest-oppsett har `fontScale: 2`; vanlig tekst er 1.
   const window = Dimensions.get('window');
   beforeEach(() => Dimensions.set({ window: { ...window, fontScale: 1 } }));
-  afterEach(() => Dimensions.set({ window }));
+  afterEach(() => act(async () => Dimensions.set({ window })));
 
   it('et trykk på matchen viser den hull for hull, og krysset lukker arket', async () => {
     mockReads = [{ ok: true, knockout: drawnKnockout(), canManage: false }];
