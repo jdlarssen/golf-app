@@ -1,10 +1,12 @@
 // #3199: veien fra én ball til hele sluttspillet, og plassen til en som ikke går
 // videre. Plassen følger av hvem som spiller runde 2, og det vet bare serveren.
-import { useEffect, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { useCallback, useRef, useState } from 'react';
 import { knockoutBallOf } from '../../../../lib/games/miniCup';
 import { knockoutStepFor } from '../../../../lib/knockout/knockoutStep';
 import type { BundleGame } from '../data/gameBundle';
 import { fetchKnockout, fetchKnockoutIdOf } from '../data/knockout';
+import { useOnResume } from './useOnResume';
 
 export type BallKnockout = {
   /** `null`: ballen er ikke i et sluttspill for åtte eller seksten, eller svaret er ikke kommet. */
@@ -24,22 +26,33 @@ export function useBallKnockout(
   const gameId = bracket && game ? game.id : null;
   const asksPlace = bracket?.round === 1 && game?.status === 'finished' && viewerId !== null;
 
-  useEffect(() => {
+  // Hentes ved fokus og når nettet er tilbake, som resten av siden. En lesing som
+  // feiler, tar ikke bort det som alt står, og et eldre svar bytter ikke ut et nyere.
+  const latest = useRef(0);
+  const refresh = useCallback(async () => {
+    const mine = ++latest.current;
     if (gameId === null) return;
-    let cancelled = false;
-    void (async () => {
-      const knockoutId = await fetchKnockoutIdOf(gameId);
-      if (cancelled) return;
-      setFound({ gameId, knockoutId, sharedPlace: null });
-      if (!knockoutId || !asksPlace) return;
-      const answer = await fetchKnockout(knockoutId);
-      const step = answer.ok && viewerId ? knockoutStepFor(answer.knockout, viewerId) : null;
-      if (!cancelled && step?.kind === 'done' && step.shared) setFound({ gameId, knockoutId, sharedPlace: step.place });
-    })();
-    return () => {
-      cancelled = true;
+    const set = (next: Partial<BallKnockout>) => {
+      if (mine === latest.current) setFound((was) => ({ ...(was.gameId === gameId ? was : NONE), ...next, gameId }));
     };
+    const knockoutId = await fetchKnockoutIdOf(gameId);
+    if (!knockoutId) return;
+    set({ knockoutId });
+    if (!asksPlace || viewerId === null || mine !== latest.current) return;
+    const answer = await fetchKnockout(knockoutId);
+    if (!answer.ok) return;
+    const step = knockoutStepFor(answer.knockout, viewerId);
+    set({ sharedPlace: step?.kind === 'done' && step.shared ? step.place : null });
   }, [gameId, asksPlace, viewerId]);
+  useFocusEffect(
+    useCallback(() => {
+      void refresh();
+      return () => {
+        latest.current += 1;
+      };
+    }, [refresh]),
+  );
+  useOnResume(refresh);
 
   const { knockoutId, sharedPlace } = found.gameId === gameId ? found : NONE;
   return { knockoutId, sharedPlace };
