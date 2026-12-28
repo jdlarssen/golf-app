@@ -184,7 +184,7 @@ export async function CupParticipants({
       <BrassRibbon kicker={ribbonKicker} />
       <PageHeader
         title={t('participants.pageTitle')}
-        subtitle={t('participants.subtitle', {
+        subtitle={t(snapshot.rounds.length > 0 ? 'participants.subtitleRoundMade' : 'participants.subtitle', {
           team1: tournament.team_1_name,
           team2: tournament.team_2_name,
         })}
