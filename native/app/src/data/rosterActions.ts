@@ -104,6 +104,8 @@ export type RosterActionFailure =
   | 'cup-roster-locked'
   /** Formatet tar ikke flere spillere (`maxPlayersForMode`, eller rutas `game_full`). */
   | 'roster-full'
+  /** Spilleren står i en annen ball i det samme sluttspillet (#3199). */
+  | 'in-other-ball'
   /** Lag krever `scheduled`; flight krever `scheduled`/`active`; WD krever `active`. */
   | 'not-active'
   /** Formatet har ingen lag å tildele (solo, matchplay, wolf-rotasjon). */
@@ -485,6 +487,7 @@ function addFailureFor(
     if (body.error === 'game_locked') return 'game-locked';
     if (body.error === 'cup_roster_locked') return 'cup-roster-locked';
     if (body.error === 'game_full') return 'roster-full';
+    if (body.error === 'knockout_player_twice') return 'in-other-ball';
     // Venne-/klubbporten. Samme setning som når RLS nekter: du har ikke lov.
     if (body.error === 'invite_not_allowed') return 'rls-denied';
   }
