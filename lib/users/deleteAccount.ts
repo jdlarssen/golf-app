@@ -160,7 +160,8 @@ export async function getDeleteBlockReason(
     (game) => game.status === 'active' || !finishedCupBlocksPlay(game.tournament?.status),
   );
   // Slettes cupen, står en match som aldri startet, igjen uten cup. Er runden
-  // den leser, ferdig, kan bare en administrator fjerne matchen.
+  // den leser, ferdig, kan bare en administrator fjerne matchen. Starter den likevel senere, må en
+  // administrator avslutte den.
   const sourceIds = [
     ...new Set(openGames.flatMap((g) => (g.status === 'scheduled' && g.source_game_id ? [g.source_game_id] : []))),
   ];

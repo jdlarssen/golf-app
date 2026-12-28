@@ -7,9 +7,10 @@ startkontingenten og premiebordet. Klikkstien og «hva du skal se etter» står 
 oppskriftene på PR #2596 (E6); denne fila er kilden tekstene kopieres fra, så
 neste innsending ikke må finne dem opp på nytt.
 
-**Målestokken er bygg 1.2.0 (15)**, bump-commiten `1fc9a089d` (23.11.2026). Teksten
-lover det som står i den commiten, ikke mer. Det som er merget etter 23.11, er ikke
-med i bygget og står ikke her. Sendes et nyere bygg inn, holder teksten fortsatt.
+**Målestokken er bygg 1.2.0 (15)**, bump-commiten `1fc9a089d` (23.11.2026). Beskrivelsen
+er skrevet mot den commiten. «Nytt i denne versjonen» og radene merket «Fra første
+bygg etter …» eller «Fra første appbygg etter …» er nyere og krever første bygg etter 24.12.2026. Lim dem ikke inn på et
+eldre bygg.
 
 **Regelen som styrer teksten:** vi lover bare det appen faktisk gjør. Nettsiden kan
 mer enn appen, og en beskrivelse som selger nettsidens repertoar er en avvisning som
@@ -104,6 +105,9 @@ Dette hakes **ikke** av, og her er grunnen:
   `expo-network` sier bare om telefonen har nett, og sender ingenting. Vi teller delte
   Kavalkade-kort, og vi lagrer når et spørreskjema om en liga først ble åpnet (raden Product
   Interaction).
+- **IP-adressen.** Serveren lagrer den i inntil 3 dager som nøkkel i tellere som stopper
+  misbruk (`lib/admin/rateLimit.ts`), og Supabase lagrer den sammen med innloggingen til
+  spilleren logger ut. Den brukes ikke til sted, analyse eller til å kjenne igjen telefonen.
 - **Kalenderen.** «Legg til i kalender» åpner iOS sitt eget ark for ny hendelse
   (`native/app/src/lib/addToCalendar.ts`). Hendelsen blir på telefonen, og vi får
   ingenting tilbake, så den er ikke samlet inn.
