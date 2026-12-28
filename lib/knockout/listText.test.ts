@@ -55,13 +55,10 @@ const said = (list: KnockoutList, round: 1 | 2) =>
   ]);
 
 describe('the list for eight', () => {
-  it('round 2 is set up: the own match, round 2 ball by ball, and round 1 folded', async () => {
+  it('round 2 is set up: the own match, round 2 ball by ball, and then round 1', async () => {
     const list = await listOf([...round1(8, LOCKED), FINAL_BALL, PLACE_BALL]);
     expect(list.top).toEqual({ title: 'Du møter Eva i finalen', sub: 'Dag 02 · ball 1 · kl. 08:10' });
-    expect(list.rounds.map((r) => [r.title, r.isFolded, r.summary])).toEqual([
-      ['Runde 2', false, null],
-      ['Runde 1', true, '8 matcher ferdige'],
-    ]);
+    expect(list.rounds.map((r) => r.title)).toEqual(['Runde 2', 'Runde 1']);
     expect(said(list, 2)).toEqual([
       ['Ball 1 · plass 1–4', 'Finale: Anna mot Eva', 'Bronsefinale: Bo mot Finn'],
       ['Ball 2 · plass 5–8', 'Om 5. plass: Dina mot Hanne', 'Om 7. plass: Cato mot Geir'],
@@ -78,11 +75,11 @@ describe('the list for eight', () => {
     expect(list.rounds.find((r) => r.round === 1)!.balls.map((b) => b.time)).toEqual(['kl. 17:52', 'kl. 08:20']);
   });
 
-  it('round 1 before the start: nothing is folded, and round 2 says which place each comes from', async () => {
+  it('round 1 before the start: it stands first, and round 2 says which place each comes from', async () => {
     const list = await listOf(round1(8, [{ status: 'scheduled' }, { status: 'scheduled' }]));
     expect(list.top).toEqual({ title: 'Du møter Dina i kvartfinalen', sub: 'Dag 01 · ball A · kl. 08:10' });
     // Round 1 stands first until round 2 is set up.
-    expect(list.rounds.map((r) => [r.round, r.isFolded])).toEqual([[1, false], [2, false]]);
+    expect(list.rounds.map((r) => r.round)).toEqual([1, 2]);
     expect(said(list, 1)[0]).toEqual([
       'Ball A',
       'Kvartfinale: Anna mot Dina',
