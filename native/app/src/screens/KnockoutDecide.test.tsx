@@ -5,7 +5,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { awardMatch, fetchKnockout, type AwardMatchAnswer } from '../data/knockout';
 import { backTo } from '../lib/backTo';
 import type { ScreenProps } from '../navigation';
-import { knockoutFixture, ROUND_1 } from '../test/knockoutFixtures';
+import { knockoutFixture, ROUND_1, type FixtureBall } from '../test/knockoutFixtures';
 import { KnockoutDecide } from './KnockoutDecide';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
@@ -62,6 +62,46 @@ it('et avslag vises og siden leses på nytt, og et gammelt resultat kan prøves 
   await waitFor(() => screen.getByText(/^Valget er lagret, men historikken/));
   expect(backTo).not.toHaveBeenCalled();
   expect(screen.getByTestId('knockout-decide-submit').props.accessibilityState.disabled).toBe(false);
+});
+
+/** Ball B slik den leses etter svaret. */
+const nextRead = (over: Partial<FixtureBall>) =>
+  jest.mocked(fetchKnockout).mockResolvedValue({
+    ok: true,
+    knockout: knockoutFixture({ balls: [ROUND_1[0], { ...ROUND_1[1], status: 'active', ...over }] }),
+    canManage: true,
+  });
+const button = () => screen.getByTestId('knockout-decide-submit').props.accessibilityState;
+
+it.each(['network', 'save_failed', 'write_failed'])(
+  'svaret %s: er valget lagret likevel, kan det samme valget sendes en gang til',
+  async (reason) => {
+    mockAnswers = [{ ok: false, reason }, { ok: true, resultUpdated: true }];
+    await open();
+    await waitFor(() => screen.getByTestId('knockout-option-eva'));
+    await fireEvent.press(screen.getByTestId('knockout-option-eva'));
+    nextRead({ awarded: [{ match: 'sf1', seat: 1 }] });
+    await fireEvent.press(screen.getByTestId('knockout-decide-submit'));
+    await waitFor(() => screen.getByText('Avgjort av arrangøren'));
+    expect(screen.getByText(/prøv igjen\.$/i)).toBeTruthy();
+    expect(button().disabled).toBe(false);
+    await fireEvent.press(screen.getByTestId('knockout-decide-submit'));
+    expect(jest.mocked(awardMatch).mock.calls[1][1]).toMatchObject({ winnerUserId: 'eva' });
+    await waitFor(() => expect(backTo).toHaveBeenCalled());
+  },
+);
+
+it('er den valgte ikke lenger i matchen, må arrangøren velge på nytt', async () => {
+  mockAnswers = [{ ok: false, reason: 'not_in_match' }];
+  await open();
+  await waitFor(() => screen.getByTestId('knockout-option-eva'));
+  await fireEvent.press(screen.getByTestId('knockout-option-eva'));
+  nextRead({ players: ['finn', 'hanne', 'eva', 'geir'] });
+  await fireEvent.press(screen.getByTestId('knockout-decide-submit'));
+  await waitFor(() => screen.getByTestId('knockout-option-finn'));
+  expect(button().disabled).toBe(true);
+  await fireEvent.press(screen.getByTestId('knockout-option-finn'));
+  expect(button().disabled).toBe(false);
 });
 
 it('en match som ikke kan avgjøres, sier det', async () => {

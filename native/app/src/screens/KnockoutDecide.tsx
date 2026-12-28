@@ -21,6 +21,9 @@ import { useTheme } from '../theme';
 /** Tak på den største teksten, så «bronsefinalen.» får plass på én linje ved siden av merket. */
 const OPTION_CAP = 3.2;
 
+/** Svarene der valget kan være lagret likevel. Da kan det samme valget sendes en gang til. */
+const MAYBE_SAVED: readonly string[] = ['network', 'save_failed', 'write_failed'];
+
 export function KnockoutDecide({ route, navigation }: ScreenProps<'KnockoutDecide'>) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -43,8 +46,10 @@ export function KnockoutDecide({ route, navigation }: ScreenProps<'KnockoutDecid
   const match = loaded.canManage
     ? matchToDecide(loaded.knockout, gameId, matchId, knockoutNames(loaded.knockout))
     : null;
-  const selected = chosen ?? match?.winnerUserId ?? null;
-  // Samme valg en gang til gjør ingenting, unntatt når resultatet ikke ble oppdatert.
+  // En annen kan ha tatt plassen til den valgte siden siden ble åpnet.
+  const isInMatch = match?.options.some(({ userId }) => userId === chosen);
+  const selected = (isInMatch ? chosen : match?.winnerUserId) ?? null;
+  // Samme valg en gang til gjør ingenting, unntatt når det forrige forsøket ikke kom helt fram.
   const isReady = selected !== null && (selected !== match?.winnerUserId || message?.canRetry === true);
 
   const submit = async () => {
@@ -67,7 +72,7 @@ export function KnockoutDecide({ route, navigation }: ScreenProps<'KnockoutDecid
     setMessage(
       answer.ok
         ? { text: KNOCKOUT_TEXT.notUpdated, canRetry: true }
-        : { text: decideFailure(answer.reason), canRetry: false },
+        : { text: decideFailure(answer.reason), canRetry: MAYBE_SAVED.includes(answer.reason) },
     );
     // Matchen kan ha endret seg siden siden ble tegnet.
     void reload();
