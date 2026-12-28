@@ -3,7 +3,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikken heises over importene og må bruke require */
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { useState, type ComponentProps } from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { swapInDraw, type Draw } from '../../lib/knockoutSetup';
 import { expectTouchTarget } from '../../test/touchTarget';
 import { KnockoutDrawStep } from './KnockoutDrawStep';
@@ -63,6 +63,12 @@ describe('KnockoutDrawStep', () => {
     }
     expectTouchTarget(screen.getByTestId('draw-player-p0').props);
     expectTouchTarget(screen.getByTestId('draw-again').props);
+  });
+
+  // En rad som kan brytes, legger linja øverst når ingenting sier noe annet.
+  it('tittelen står midt i raden når knappen er borte', async () => {
+    await render(<Step start={{ ...drawn, way: 'handicap' }} />);
+    expect(StyleSheet.flatten(screen.getByTestId('create-step-title').parent!.props.style)).toMatchObject({ flexWrap: 'wrap', alignContent: 'center' });
   });
 
   it('to trykk bytter to spillere, også mellom ballene', async () => {

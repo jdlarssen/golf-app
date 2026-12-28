@@ -292,7 +292,7 @@ function Options<T extends string | number>({
 const styles = StyleSheet.create({
   // Tegningen har alt 16 fra kanten; skjermen har 20.
   root: { marginHorizontal: -4 },
-  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 44, marginTop: -6 },
+  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'space-between', gap: 8, minHeight: 44, marginTop: -6 },
   title: { flexShrink: 1 },
   headButton: { minHeight: 44 },
   hint: { marginTop: 4 },
