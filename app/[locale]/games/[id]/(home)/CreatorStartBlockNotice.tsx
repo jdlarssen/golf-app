@@ -22,16 +22,20 @@ import { startBlockMessage } from '@/lib/games/startErrorMessage';
 export async function CreatorStartBlockNotice({
   block,
   gameId,
+  isMatch,
 }: {
   block: StartBlock;
   gameId: string;
+  /** #3174: a match that reads a round, started without it. */
+  isMatch: boolean;
 }) {
   const tCta = await getTranslations('admin.game.cta');
   const tErrors = await getTranslations('admin.game.errors');
+  const lead = tCta(isMatch ? 'matchStartBlockedLead' : 'scheduledStartBlockedLead');
   if (block.reason === 'unassigned_flights') {
     return (
       <Banner tone="warning" testId="creator-start-block-notice">
-        {tCta('scheduledStartBlockedLead')}{' '}
+        {lead}{' '}
         {tCta.rich('unassignedFlightsLinked', {
           link: (chunks) => (
             <SmartLink
@@ -50,7 +54,7 @@ export async function CreatorStartBlockNotice({
   if (!message) return null;
   return (
     <Banner tone="warning" testId="creator-start-block-notice">
-      {tCta('scheduledStartBlockedLead')} {message}{' '}
+      {lead} {message}{' '}
       {block.reason === 'player_outside_matches' && (
         <SmartLink
           href={`/games/${gameId}/spillere`}

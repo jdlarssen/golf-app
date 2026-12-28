@@ -248,6 +248,29 @@ describe('the pages of a match that reads another round', () => {
     expect(elements(body).some((el) => el.type === StartScheduledGameButton)).toBe(starts);
   });
 
+  // The sweep starts a due match too, so it is promised for a time to come only.
+  it.each([
+    ['is still to come', 60 * 60_000, true],
+    ['has passed', -60 * 60_000, false],
+  ])('a match left behind whose tee-off %s: the start card', async (_what, fromNow, promised) => {
+    const game = {
+      id: 'match-1', name: 'Singel 1', status: 'scheduled', created_at: '2026-12-25T10:00:00Z', source_game_id: 'host-1', is_round_card: false,
+      tournament_id: 'cup-1', game_mode: 'singles_matchplay', mode_config: { kind: 'singles_matchplay', team_size: 1 }, scheduled_tee_off_at: new Date(Date.now() + fromNow).toISOString(),
+      registration_mode: 'invite_only', hole_from: 10, hole_to: 18, course_id: 'c1', courses: null, tee_boxes: null, prizes: [],
+    };
+    client.current = createAdminClientMock({
+      tokens: {},
+      respond: (op) => ({ data: op.table !== 'games' ? (op.single ? null : []) : op.filters.some((f) => f.value === 'host-1') ? { ...HOST, game_players: [], status: 'active' } : op.single ? { ...game, tournaments: { status: 'active' }, game_players: [] } : [] }),
+    }).client;
+    const page = await DeskPage({ params: Promise.resolve({ id: 'match-1' }), searchParams: Promise.resolve({}) } as never);
+    const sections = elements(page).find((el) => typeof el.type === 'function' && el.type.name === 'PlayersSections');
+    const body = elements(await (sections?.type as (props: unknown) => Promise<ReactNode>)(sections?.props));
+    const said = wordsOf(body.find((el) => (el.props as { ribbon?: string }).ribbon === 'Start matchen'));
+    expect(said).toContain('Runden startet uten denne matchen. Du kan starte den her.');
+    expect(said).not.toContain('Runden starter automatisk');
+    expect(said.includes('Matchen starter automatisk ved tee-off')).toBe(promised);
+  });
+
   it.each([
     ['whose round is finished', 'host-1', 'active', 'Runden matchen hører til, er ferdig. Gjenåpne runden, så åpnes matchen også.'],
     // The action refuses with the cup first, and the round is not opened in it either.
@@ -268,7 +291,7 @@ describe('the pages of a match that reads another round', () => {
     const body = await (sections?.type as (props: unknown) => Promise<ReactNode>)(sections?.props);
     const door = await ReopenDoor(elements(body).find((el) => el.type === ReopenDoor)!.props as Parameters<typeof ReopenDoor>[0]);
     expect(door.type === ReopenGameButton).toBe(reason === null);
-    if (reason) expect(door.props).toMatchObject({ children: reason });
+    if (reason) expect(wordsOf(door)).toContain(reason);
     expect(mock.__fromCalls.find((c) => c.method === 'select')!.args[0]).toContain('tournament:tournaments(status)');
   });
 
@@ -323,12 +346,13 @@ describe('the pages of a match that reads another round', () => {
   // What the page hands on: the start card with its link, the edit card, and no
   // flights of its own on a round that matches read.
   it.each([
-    ['a round that matches read', { source_game_id: null }, [{ id: 'm1' }], 'active', { hasMatches: true, leftBehind: false, roundDecided: false }],
-    ['a match its round started without', { source_game_id: 'host-1' }, [], 'active', { leftBehind: true, roundDecided: false }],
-    ['a match its finished round was played without', { source_game_id: 'host-1' }, [], 'finished', { leftBehind: true, roundDecided: false }],
-    ['a match whose round a withdrawal decided', { source_game_id: 'host-1' }, [], 'scheduled', { leftBehind: false, roundDecided: true }],
-    ['an ordinary game', { source_game_id: null, tournament_id: null }, [], 'active', { hasMatches: false, leftBehind: false, roundDecided: false }],
-  ])('%s, with a player outside the matches', async (_what, links, matches, round, handed) => {
+    ['a round that matches read', { source_game_id: null }, [{ id: 'm1' }], 'active', { hasMatches: true, startsAlone: false }, null],
+    // Nothing is left to change on these two, so the edit card is gone.
+    ['a match its round started without', { source_game_id: 'host-1' }, [], 'active', null, 'Runden startet uten denne matchen. Den kan ikke startes før det som står over, er ordnet.'],
+    ['a match its finished round was played without', { source_game_id: 'host-1' }, [], 'finished', null, 'Runden startet uten denne matchen. Den kan ikke startes før det som står over, er ordnet.'],
+    ['a match whose round a withdrawal decided', { source_game_id: 'host-1' }, [], 'scheduled', { startsAlone: true }, 'Runden denne matchen hører til, ble avgjort da noen trakk seg. Matchen kan ikke startes før det som står over, er ordnet.'],
+    ['an ordinary game', { source_game_id: null, tournament_id: null }, [], 'active', { hasMatches: false, startsAlone: false }, null],
+  ])('%s, with a player outside the matches', async (_what, links, matches, round, handed, why) => {
     startBlock.current = { reason: 'player_outside_matches' };
     const game = {
       id: 'g1', name: 'Dag 1', status: 'scheduled', created_at: '2026-12-25T10:00:00Z', is_round_card: false, tournament_id: 'cup-1',
@@ -355,7 +379,17 @@ describe('the pages of a match that reads another round', () => {
     startBlock.current = null;
 
     expect(body.find((el) => (el.props as Record<string, unknown>)['data-testid'] === 'start-blocked-players-link')?.props).toMatchObject({ href: '/games/g1/spillere' });
-    expect(body.find((el) => el.type === ScheduledEditActions)?.props).toMatchObject({ blockReason: 'player_outside_matches', ...handed });
+    const edit = body.find((el) => el.type === ScheduledEditActions)?.props;
+    if (handed) expect(edit).toMatchObject({ blockReason: 'player_outside_matches', ...handed });
+    else expect(edit).toBeUndefined();
+    // Text, heading and button name what is started, and the reason stands above the button.
+    const card = body.find((el) => (el.props as { ribbon?: string }).ribbon === (why ? 'Start matchen' : 'Start runden'));
+    const said = wordsOf(card);
+    expect(said).toContain(why ? 'Matchen starter ikke før dette er ordnet:' : 'Runden starter ikke før dette er ordnet:');
+    if (why) expect(said).toContain(why);
+    const start = body.find((el) => el.type === StartScheduledGameButton)!.props as { label: string; confirmText: string };
+    expect(start.label).toBe(why ? 'Start matchen nå' : 'Start runden nå');
+    expect(start.confirmText).toContain(why ? 'Starter du matchen nå?' : 'Starter du runden nå?');
     expect(body.some((el) => el.type === FlighterSeksjon)).toBe(_what === 'an ordinary game');
   });
 
@@ -407,4 +441,11 @@ function elements(node: unknown): ReactElement[] {
   if (Array.isArray(node)) return node.flatMap(elements);
   if (!isValidElement(node)) return [];
   return [node, ...Object.values(node.props as object).flatMap(elements)];
+}
+
+/** The words in a tree of server output. */
+function wordsOf(node: unknown): string {
+  if (typeof node === 'string') return node;
+  if (Array.isArray(node)) return node.map(wordsOf).join('');
+  return isValidElement(node) ? wordsOf((node.props as { children?: unknown }).children) : '';
 }

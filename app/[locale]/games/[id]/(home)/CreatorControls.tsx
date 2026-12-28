@@ -66,8 +66,8 @@ export function CreatorControls({
         {status === 'scheduled' && doors.start && (
           <StartScheduledGameButton
             startAction={startScheduledGameAction.bind(null, gameId, 'game')}
-            label={tButtons('startRoundNow')}
-            confirmText={tButtons('startRoundConfirm')}
+            label={tButtons(game.source_game_id ? 'startMatchNow' : 'startRoundNow')}
+            confirmText={tButtons(game.source_game_id ? 'startMatchConfirm' : 'startRoundConfirm')}
           />
         )}
         {status === 'scheduled' && doors.time && (

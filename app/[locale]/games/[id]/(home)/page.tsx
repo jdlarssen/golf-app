@@ -407,7 +407,7 @@ export default async function GameHomePage({
         statusBanner={statusBannerNode}
         startBlockNotice={
           organiserStartBlock && (
-            <CreatorStartBlockNotice block={organiserStartBlock} gameId={id} />
+            <CreatorStartBlockNotice block={organiserStartBlock} gameId={id} isMatch={game.source_game_id != null} />
           )
         }
         openInApp={openInApp}
@@ -1270,7 +1270,7 @@ export default async function GameHomePage({
             after tee-off. */}
         {creatorStartBlock && (
           <div className="mx-4 mt-4">
-            <CreatorStartBlockNotice block={creatorStartBlock} gameId={id} />
+            <CreatorStartBlockNotice block={creatorStartBlock} gameId={id} isMatch={game.source_game_id != null} />
           </div>
         )}
 

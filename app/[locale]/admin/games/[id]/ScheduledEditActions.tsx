@@ -9,8 +9,7 @@ export async function ScheduledEditActions({
   game,
   startsByItself,
   blockReason,
-  leftBehind,
-  roundDecided,
+  startsAlone,
   hasMatches,
   errorCode,
   canSetTime,
@@ -21,10 +20,8 @@ export async function ScheduledEditActions({
   startsByItself: boolean;
   /** Why it would not start now (`scheduledDoors`, then `readStartBlock`). */
   blockReason: StartBlockReason | ScheduledDoors['closed'] | undefined;
-  /** A match whose round started without it. */
-  leftBehind: boolean;
-  /** A match started on its own, because a withdrawal decided its round. */
-  roundDecided: boolean;
+  /** A match started without its round. The start card above says why. */
+  startsAlone: boolean;
   /** Other matches read this round. */
   hasMatches: boolean;
   /** The refusal the banner on top explains, if any. */
@@ -43,18 +40,10 @@ export async function ScheduledEditActions({
       ? 'finished_cup_time'
       : blockReason === 'decided_by_withdrawal' || blockReason === 'play_on_pending'
         ? blockReason
-        : leftBehind
-          ? blockReason
-            ? 'match_left_behind_blocked'
-            : 'match_left_behind'
-          : roundDecided
-            ? blockReason
-              ? 'match_round_decided_blocked'
-              : 'match_round_decided'
-            : (lock ?? (hasMatches ? 'bundle_host_locked' : null));
+        : (lock ?? (hasMatches ? 'bundle_host_locked' : null));
   return (
     <>
-      {(!sentence || sentence !== errorCode) && (
+      {!startsAlone && (!sentence || sentence !== errorCode) && (
         <p className="mb-3 text-sm text-muted">
           {sentence ? tErrors(sentence) : startsByItself ? tCta('scheduledEditBodyAutoStart') : tCta('scheduledEditBody')}
         </p>

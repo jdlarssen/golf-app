@@ -57,7 +57,7 @@ describe('CreatorControls', () => {
 
   it('#3174: a match the start of its round did not reach is started here', () => {
     render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff game={{ is_round_card: false, source_game_id: 'card-1' }} doors={OPEN} />);
-    expect(screen.getByTestId('start-scheduled-game')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start matchen nå' })).toBeInTheDocument();
     expect(screen.queryByTestId('creator-delete-link')).toBeNull();
   });
 
