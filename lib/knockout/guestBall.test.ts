@@ -11,7 +11,10 @@ const db = createFakeKnockoutDb();
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => db.client }));
 vi.mock('@/lib/games/expireGameCache', () => ({ expireGameCache: vi.fn() }));
 vi.mock('@/lib/i18n/revalidateLocalePath', () => ({ revalidatePath: vi.fn() }));
-vi.mock('@/lib/games/roundBundle', () => ({ openRoundOf: async () => null }));
+vi.mock('@/lib/games/roundBundle', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/games/roundBundle')>()),
+  openRoundOf: async () => null,
+}));
 // The notices and the report have their own tests. The places are stored as they are there.
 vi.mock('@/lib/games/runFinishPipeline', () => ({
   runFinishPipeline: async (_: unknown, { game }: { game: { id: string } }) => {
