@@ -89,6 +89,8 @@ describe('arket for en match', () => {
     expect(screen.queryByTestId('knockout-sheet-decide')).toBeNull();
     // Tegningen har 34 under det siste i arket på en telefon uten hjemknapp, ikke 34 og 16 til.
     expect(StyleSheet.flatten(screen.getByTestId('knockout-sheet').props.style).paddingBottom).toBe(34);
+    // Med stor skrift fyller sirkelen raden. Luften holder to sirkler på rad fra hverandre.
+    expect(StyleSheet.flatten(screen.getByTestId('knockout-hole-1').props.style)).toMatchObject({ minHeight: 36, paddingVertical: 1 });
     // Prikken er tegnet øverst til høyre for tallet: 8 over midten av en rute på 26, og 16 til høyre for den.
     expect(StyleSheet.flatten(screen.getByTestId('knockout-gets-2-1').props.style)).toMatchObject({ top: 5, left: 48 });
     await fireEvent.press(screen.getByLabelText('Lukk'));
