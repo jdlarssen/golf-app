@@ -2894,9 +2894,42 @@ describe('CreateGame: Sluttspill for åtte og seksten (#3199)', () => {
     expect(screen.queryByTestId('create-knockout-sizes-failed')).toBeNull();
   });
 
+  it('feilet hentingen mens telleren står på åtte, sier lista hvorfor Sluttspill mangler', async () => {
+    mockSizes.allowed = [];
+    mockSizes.ok = false;
+    await toFormat();
+    await press('create-format-mini_cup');
+    await setCount(8);
+    expect(screen.queryByTestId('create-format-mini_cup')).toBeNull();
+    expect(screen.getByTestId('create-knockout-sizes-failed')).toHaveTextContent(
+      'Fikk ikke hentet Sluttspill for 8. Sjekk nettet og prøv igjen.',
+    );
+    await setCount(7);
+    expect(screen.queryByTestId('create-knockout-sizes-failed')).toBeNull();
+    await setCount(16);
+    mockSizes.allowed = [8, 16];
+    mockSizes.ok = true;
+    await press('create-knockout-sizes-retry');
+    expect(await screen.findByTestId('create-format-mini_cup')).toBeTruthy();
+    expect(screen.queryByTestId('create-knockout-sizes-failed')).toBeNull();
+  });
+
+  it('er formatet slått av, sier ikke steget noe om Sluttspill', async () => {
+    mockSizes.allowed = [];
+    mockSizes.ok = false;
+    (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce([entry('stableford', 'Stableford', true)]);
+    await renderWizard();
+    await screen.findByTestId('create-format-stableford');
+    await setCount(8);
+    expect(screen.queryByTestId('create-knockout-sizes-failed')).toBeNull();
+  });
+
   it('er størrelsene av, står det ingen feil', async () => {
     mockSizes.allowed = [];
     await toFormat();
+    await setCount(8);
+    expect(screen.queryByTestId('create-knockout-sizes-failed')).toBeNull();
+    await setCount(4);
     await press('create-format-mini_cup');
     expect(screen.queryByTestId('create-knockout-sizes-failed')).toBeNull();
   });
@@ -2986,6 +3019,24 @@ describe('CreateGame: Sluttspill for åtte og seksten (#3199)', () => {
     const [first, second] = createKnockoutMock.mock.calls;
     expect(second![0].id).toBe(first![0].id);
     expect(navigation.replace).not.toHaveBeenCalled();
+  });
+
+  it('et tomt navn blir «Sluttspill», og en andel over 100 sier hva som er galt før noe sendes', async () => {
+    createKnockoutMock.mockResolvedValueOnce({ ok: true, id: 'k1' });
+    await toPlayers();
+    await pick(...SEVEN);
+    await press('create-next', 'draw-row-allowance');
+    await fireEvent.changeText(screen.getByTestId('create-allowance'), '110');
+    await press('create-next');
+    await fireEvent.changeText(screen.getByTestId('create-name'), '  ');
+    await press('create-publish');
+    expect(screen.getByText('HCP-andelen må være et helt tall mellom 0 og 100.')).toBeTruthy();
+    expect(createKnockoutMock).not.toHaveBeenCalled();
+
+    await pressBack();
+    await fireEvent.changeText(screen.getByTestId('create-allowance'), '100');
+    await press('create-next', 'create-publish');
+    expect(createKnockoutMock.mock.calls[0]![0]).toMatchObject({ name: 'Sluttspill', allowancePct: 100 });
   });
 
   it('en ball med bare gjester stopper «Neste», og sier hvilken ball det er', async () => {
