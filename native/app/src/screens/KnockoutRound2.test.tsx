@@ -8,6 +8,7 @@ import { createGuest } from '../data/guests';
 import { backTo } from '../lib/backTo';
 import type { ScreenProps } from '../navigation';
 import { themeFor } from '../theme';
+import { mockKeyboard } from '../test/keyboardMock';
 import { knockoutFixture, ROUND_1, ROUND_2, type FixtureBall } from '../test/knockoutFixtures';
 import { KnockoutRound2 } from './KnockoutRound2';
 
@@ -162,6 +163,56 @@ it('en gjest som blir ferdig etter at arket er lukket, tar ikke plassen, men st�
   await fireEvent.press(screen.getByText('Velg Siri'));
   await pressSubmit();
   expect(jest.mocked(setUpRound2).mock.calls[1][1].balls[1]).toEqual(['cato', 'siri', 'dina', 'hanne']);
+});
+
+// Et trykk går gjennom hvert rullefelt over knappen i React-treet, også skjermens eget
+// når knappen står i et ark. Ett av dem uten «handled» tar det første trykket.
+const everyListLetsTheTapThrough = (testID: string) => {
+  const lists: unknown[] = [];
+  for (let node = screen.getByTestId(testID).parent; node; node = node.parent) {
+    if (node.type === 'RCTScrollView') lists.push(node.props.keyboardShouldPersistTaps);
+  }
+  expect(lists).toEqual(['handled', 'handled']);
+};
+
+it('med tastaturet oppe er ett trykk nok i søket etter bane, søket etter spiller og «Legg til gjest»', async () => {
+  mockAnswers = [{ ok: false, reason: 'pick_another', userIds: ['geir'], balls: [] }];
+  await open();
+  await waitFor(() => screen.getByLabelText('Bane, Bjørkli'));
+  await fireEvent.press(screen.getByTestId('knockout-round2-course'));
+  expect(screen.getByTestId('knockout-course-search')).toBeTruthy();
+  everyListLetsTheTapThrough('knockout-course-fjord');
+  await fireEvent.press(screen.getByTestId('knockout-course-bjorkli'));
+
+  await chooseDayAndTime();
+  await pressSubmit();
+  await fireEvent.press(await screen.findByTestId('knockout-other-geir'));
+  everyListLetsTheTapThrough((await screen.findByTestId('knockout-player-siri')).props.testID);
+  await fireEvent.press(screen.getByTestId('knockout-add-guest'));
+  everyListLetsTheTapThrough('knockout-guest-form-submit');
+});
+
+it('med tastaturet oppe lukker et trykk utenfor arket bare tastaturet, så gjestens navn står', async () => {
+  mockAnswers = [{ ok: false, reason: 'pick_another', userIds: ['geir'], balls: [] }];
+  const keyboard = mockKeyboard();
+  try {
+    await open();
+    await waitFor(() => screen.getByLabelText('Bane, Bjørkli'));
+    await chooseDayAndTime();
+    await pressSubmit();
+    await fireEvent.press(await screen.findByTestId('knockout-other-geir'));
+    await fireEvent.press(await screen.findByTestId('knockout-add-guest'));
+    await fireEvent.changeText(screen.getByTestId('knockout-guest-form-name'), 'Jo Gjest');
+    await keyboard.up();
+    const outside = () => screen.getByTestId('knockout-guest-scrim', { includeHiddenElements: true });
+    await fireEvent.press(outside());
+    expect(keyboard.dismiss).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('knockout-guest-form-name').props.value).toBe('Jo Gjest');
+    await fireEvent.press(outside());
+    expect(screen.queryByTestId('knockout-guest-form-name')).toBeNull();
+  } finally {
+    keyboard.restore();
+  }
 });
 
 // Med stor skrift og tastaturet oppe dekket knappen og lenka hele lista.
