@@ -147,6 +147,11 @@ export function Knockout({ route, navigation }: ScreenProps<'Knockout'>) {
               <Balls balls={tree.undecided} onOpen={setOpened} onDecide={decide} />
             </View>
           ) : null}
+          {tree.corrected.map((line) => (
+            <Text key={line} style={[text.p13, styles.corrected, { color: colors.muted }]} accessibilityLabel={spokenText(line)}>
+              {line}
+            </Text>
+          ))}
           <View
             style={[styles.tree, isLow && styles.treeLow]}
             onLayout={(e) => setTreeTop(e.nativeEvent.layout.y)}
@@ -251,6 +256,7 @@ const styles = StyleSheet.create({
   top: { marginTop: 12, borderWidth: 1.5, borderRadius: 18, padding: 14 },
   topLow: { marginTop: 6, paddingVertical: 9 },
   sub: { marginTop: 2 },
+  corrected: { marginTop: 10 },
   // Treet går helt ut til kantene av skjermen.
   tree: { marginTop: 14, marginHorizontal: -16 },
   treeLow: { marginTop: 8 },

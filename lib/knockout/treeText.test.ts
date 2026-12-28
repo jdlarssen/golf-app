@@ -43,7 +43,13 @@ async function read(balls: BallInPlay[], { size = 8, round2For, canManage = fals
     }
   }
   const view = (await readKnockout('k1'))!;
-  const opts = { t, nameOf: (id: string) => NAMES[id] ?? id, viewerId: 'a1', canManage, when: () => null };
+  const opts = {
+    t,
+    nameOf: (id: string) => NAMES[id] ?? id,
+    viewerId: 'a1',
+    canManage,
+    when: (iso: string) => ({ day: '', clock: iso.slice(11, 16) }),
+  };
   return { list: knockoutList(view, opts), tree: knockoutTree(view, opts) };
 }
 const treeOf = async (balls: BallInPlay[], opts?: Options) => (await read(balls, opts)).tree!;
@@ -90,16 +96,16 @@ describe('a card', () => {
       sides: [{ name: 'Dina', won: true, isPlayer: true }, { name: 'Anna', won: false, isPlayer: true }],
       result: '5&4',
       open: { gameId: 'r1-1', matchId: 'sf1' },
-      label: 'Kvartfinale: Anna mot Dina, Dina vant, 5&4, Hull 1–9',
+      label: 'Kvartfinale: Anna mot Dina, Dina vant, 5&4, Hull 1–9, ball A, kl. 08:10',
     });
     // Nobody has won it yet, so the card has no result. The screen reader hears who leads.
-    expect(live).toMatchObject({ result: null, label: 'Kvartfinale: Eva mot Hanne, Hull 1–9, Eva leder med 3 hull' });
+    expect(live).toMatchObject({ result: null, label: 'Kvartfinale: Eva mot Hanne, Hull 1–9, Eva leder med 3 hull, ball B, kl. 08:20' });
   });
 
   it('says who the organiser chose, and leads to the choice', async () => {
     const balls = round1(8, [{ status: 'active', holes: 0, awarded: [{ match: 'sf1', seat: 2 }] }, { status: 'active' }]);
     const [chosen, open] = (await treeOf(balls, { canManage: true })).columns[0].matches;
-    expect(chosen).toMatchObject({ result: null, label: 'Kvartfinale: Anna mot Dina, Dina vant, Avgjort av arrangøren' });
+    expect(chosen).toMatchObject({ result: null, label: 'Kvartfinale: Anna mot Dina, Dina vant, Avgjort av arrangøren, ball A, kl. 08:10' });
     expect(chosen.sides![0]).toMatchObject({ name: 'Dina', won: true });
     expect(open.decide).toMatchObject({ gameId: 'r1-1', matchId: 'sf2', text: 'Avgjør matchen' });
   });
@@ -112,7 +118,7 @@ describe('players nobody knows yet', () => {
     expect(cards(tree, 2)).toEqual(['vinneren av ball A / vinneren av ball B']);
     expect(tree.columns[1].matches[0]).toMatchObject({
       sides: [{ isPlayer: false }, { isPlayer: false }],
-      label: 'Semifinale: Anna eller Dina mot Bo eller Cato, Hull 10–18',
+      label: 'Semifinale: Anna eller Dina mot Bo eller Cato, Hull 10–18, ball A, kl. 08:10',
     });
   });
 
@@ -177,11 +183,63 @@ describe('the matches for places', () => {
       const shown = [
         ...tree!.columns.flatMap((column) => column.matches),
         ...[...tree!.places.balls, ...tree!.placings.balls].flatMap((ball) => ball.rows),
-      ].map(({ key, label }) => `${key} ${label}`);
+      ].map(({ key, label }) => `${key} ${label.replace(/, ball [A-D], kl\. 08:\d\d$/, '')}`);
       expect(shown.sort()).toEqual(inList.sort());
       expect(shown).toHaveLength(size === 8 ? (round2For === 'all' ? 12 : 10) : round2For === 'all' ? 32 : 20);
     },
   );
+});
+
+describe('the balls of round 1', () => {
+  const note = (tree: KnockoutTree) => tree.placings.balls.map((ball) => ball.note);
+
+  it('who plays together and when, for as long as nobody knows the match for places', async () => {
+    const tree = await treeOf(round1(8, [{ status: 'active' }, {}]));
+    expect(tree.placings.balls.map((ball) => [ball.title, ball.time])).toEqual([['Ball A', 'kl. 08:10'], ['Ball B', 'kl. 08:20']]);
+    expect(note(tree)).toEqual(['Anna, Dina, Bo, Cato', null]);
+  });
+
+  it('a seat nobody has is not a name', async () => {
+    const tree = await treeOf(round1(8, [{ status: 'scheduled', players: ['a1', 'a2', 'a3'] }, {}]));
+    expect(note(tree)[0]).toBe('Anna, Dina, Bo');
+  });
+
+  it('the row is open until the last ball of round 1 is finished', async () => {
+    const isOpen = async (over: Partial<BallInPlay>[], later: BallInPlay[] = []) => {
+      db.reset();
+      return (await treeOf([...round1(8, over), ...later])).placings.isOpen;
+    };
+    expect(await isOpen([{ status: 'scheduled' }, { status: 'scheduled' }])).toBe(true);
+    expect(await isOpen([{ status: 'active' }, {}])).toBe(true);
+    expect(await isOpen([])).toBe(false);
+    expect(await isOpen([{ places: placesIn('a') }, { places: placesIn('b') }], round2(8))).toBe(false);
+  });
+
+  it('a card says which ball it is in, and a card of round 2 does not', async () => {
+    const tree = await treeOf([...locked(8), ...round2(8)]);
+    expect(tree.columns.map((column) => column.matches.at(-1)!.label)).toEqual([
+      'Kvartfinale: Finn mot Geir, Finn vant, 5&4, Hull 1–9, ball B, kl. 08:20',
+      'Semifinale: Eva mot Finn, Eva vant, 5&4, Hull 10–18, ball B, kl. 08:20',
+      'Finale: Anna mot Eva, Hull 1–18',
+    ]);
+  });
+});
+
+describe('a ball corrected after round 2 was set up', () => {
+  it('is named above the tree and on its cards, and the others are not', async () => {
+    // Dina won with the corrected card, and Anna stands in the final.
+    const [first, second] = locked(8);
+    const tree = await treeOf([{ ...first, strokes: { a1: 9 } }, second, ...round2(8)]);
+    expect(tree.corrected).toEqual(['Ball A · Rettet etter at runde 2 ble satt opp']);
+    const labels = tree.columns.flatMap((column) => column.matches).map((match) => match.label);
+    expect(labels.map((label) => label.endsWith(', kl. 08:10, Rettet etter at runde 2 ble satt opp'))).toEqual(
+      [true, true, false, false, true, false, false],
+    );
+  });
+
+  it('nothing when no ball is corrected', async () => {
+    expect((await treeOf([...locked(8), ...round2(8)])).corrected).toEqual([]);
+  });
 });
 
 describe('what waits for the organiser', () => {
@@ -205,7 +263,7 @@ describe('what waits for the organiser', () => {
 
   it('nothing while the ball is played, and nothing for a player', async () => {
     const playing = await treeOf(round1(8, [{ ...LEFT, status: 'active' }]), { canManage: true });
-    expect([playing.undecided, playing.placings.isOpen]).toEqual([[], false]);
+    expect(playing.undecided).toEqual([]);
     db.reset();
     expect((await treeOf(round1(8, [LEFT]))).undecided).toEqual([]);
   });
