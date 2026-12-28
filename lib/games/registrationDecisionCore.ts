@@ -3,7 +3,6 @@ import { getRoleContext } from '@/lib/admin/auth';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { joinTeeGenders } from '@/lib/games/joinTeeGenders';
 import { inBundle, readFailed, type BundleLinks } from '@/lib/games/roundBundle';
-import { isMiniCupRosterLocked } from '@/lib/games/miniCupGuard';
 import { isGuestRequest } from '@/lib/games/broughtGuests';
 import { REJECTION_REASON_MAX } from '@/lib/games/registration';
 // #2061: the cascades read both statuses; the inbox groups by the same pair.
