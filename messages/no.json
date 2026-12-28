@@ -697,7 +697,7 @@
         },
         "rounds": {
           "title": "Rundene og slagene dine",
-          "body": "De andre i spillet og arrangøren ser slagene dine. Med en live-lenke kan hvem som helst følge spillet."
+          "body": "De andre i spillet eller turneringen ser slagene dine. Det gjør arrangøren også. Med en live-lenke kan hvem som helst følge spillet."
         },
         "rareShots": {
           "title": "Sjeldne slag",
@@ -7650,7 +7650,7 @@
       "analyticsHeading": "Statistikk",
       "analyticsBody": "Tørny bruker Vercel Web Analytics til besøksstatistikk. Målingen setter ingen informasjonskapsler, og vi ser ikke hvem du er, bare hvor mange som besøker sidene. Bruker du «Del kortet» på et kort fra Kavalkaden, i appen eller på nettsiden, lagrer vi at du gjorde det, hvilket kort og hvilket år det gjaldt, og når. Det gjelder også når kortet lastes ned i stedet for å deles. Vi bruker det bare til å telle hvor mange spillere som har delt Kavalkaden, og vi lagrer ingenting om hvem du delte med.",
       "s3Heading": "Hvem ser dataene dine?",
-      "s3Para1": "Andre spillere i samme turnering ser navn, kallenavn, handicap-indeks og spillresultatene dine.",
+      "s3Para1": "Andre spillere i samme turnering, og arrangøren, ser navn, kallenavn, handicap-indeks, slagene dine hull for hull og spillresultatene dine, også mens dere spiller.",
       "s3Para2": "Administrator ser i tillegg e-postadressen din og kan slette deg fra appen.",
       "s3Para3": "Alle som har live-lenken til et spill, kan følge det uten å logge inn. De ser navnet og resultatene til spillerne. Det samme gjelder ligatabellen når arrangøren slår på en åpen lenke til den. En åpen påmeldingsside viser bare fornavn og forbokstav i etternavnet.",
       "s3Para4": "Venner og klubbmedlemmer ser navnet og kallenavnet ditt. Det gjør også alle som er logget inn og åpner vennelenken din. Venner, folk du har spilt med og klubbmedlemmer som oppretter et spill i klubben, kan se handicap-indeksen din når de legger til spillere.",

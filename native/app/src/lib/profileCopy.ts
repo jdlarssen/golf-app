@@ -380,7 +380,7 @@ export const DATA_TEXT = {
     },
     rounds: {
       title: 'Rundene og slagene dine',
-      body: 'De andre i spillet og arrangøren ser slagene dine. Med en live-lenke kan hvem som helst følge spillet.',
+      body: 'De andre i spillet eller turneringen ser slagene dine. Det gjør arrangøren også. Med en live-lenke kan hvem som helst følge spillet.',
     },
     rareShots: {
       title: 'Sjeldne slag',
