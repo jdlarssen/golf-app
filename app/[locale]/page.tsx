@@ -197,7 +197,7 @@ export default async function Home({
       )}
 
       <Suspense fallback={<HomeBodySkeleton />}>
-        <HomeBody hasReceipt={profileUpdated || Boolean(deletedGameName) || Boolean(cancelledGameName)} />
+        <HomeBody hasReceipt={Boolean(profileUpdated || deletedGameName || cancelledGameName || inviteNotice)} />
       </Suspense>
     </AppShell>
   );
