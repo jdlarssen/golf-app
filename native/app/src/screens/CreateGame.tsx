@@ -1026,6 +1026,10 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       setFailure({ text: describeCreateGameFailure('offline'), action: null });
       return;
     }
+    if (isKnockout && (draft.hcpAllowancePct ?? 0) > 100) {
+      setFailure({ text: describeCreateGameFailure('bad_allowance'), action: null });
+      return;
+    }
     publishing.current = true;
     setBusy(true);
     setFailure(null);
@@ -1035,7 +1039,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         if (!draw || !courseId || !teeBoxId || !teeOffAt || !timezone) throw new Error('knockout is not complete');
         const answer = await createKnockout({
           id: gameId,
-          name: draft.name,
+          name: draft.name.trim() || defaultGameName('mini_cup'),
           tie: draft.setup?.miniCupTie ?? MINI_CUP_DEFAULT_TIE,
           draw: kindOfDraw(draw),
           round2For,

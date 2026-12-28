@@ -24,6 +24,7 @@ import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { resolveFormatContentKey } from '../../../../../lib/games/formatLabel';
 import { knockoutFitsCount, playerCountChoices, type KnockoutPlayers } from '../../../../../lib/knockout/playerCounts';
+import { KNOCKOUT_SIZES } from '../../../../../lib/knockout/setup';
 import { formatPlayStyle } from '../../../../../lib/scoring/modes/types';
 import {
   recommendFormatForCount,
@@ -160,6 +161,12 @@ export function FormatStep({
   };
   // Formatet er valgt og lista er lukket: linja står som en verdi med én setning under.
   const chosen = folded && selected !== null;
+
+  // Uten størrelsene står ikke Sluttspill i den åpne lista for åtte og seksten.
+  const missingSize =
+    !chosen && entries?.some(({ slug }) => slug === 'mini_cup')
+      ? KNOCKOUT_SIZES.find((size) => size === playerCount && !knockout.choices.includes(size))
+      : undefined;
 
   const rulesButton = (mode: AppGameMode, size: 'card' | 'row') => (
     <Tap
@@ -419,10 +426,10 @@ export function FormatStep({
           {chosen && selected === 'mini_cup' && playerCount !== null && knockout.choices.length > 1 ? (
             <KnockoutPlayersChoice {...knockout} count={playerCount} />
           ) : null}
-          {chosen && selected === 'mini_cup' && playerCount !== null && knockout.onRetrySizes ? (
+          {knockout.onRetrySizes && ((chosen && selected === 'mini_cup') || missingSize !== undefined) ? (
             <View style={ui.banner}>
               <Text style={ui.error} testID="create-knockout-sizes-failed">
-                {PLAYER_COUNT_CHOICE.sizesFailed}
+                {missingSize === undefined ? PLAYER_COUNT_CHOICE.sizesFailed : PLAYER_COUNT_CHOICE.sizeFailed(missingSize)}
               </Text>
               <Tap
                 onPress={knockout.onRetrySizes}
