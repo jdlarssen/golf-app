@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { act, render, renderHook } from '@testing-library/react';
-import { GameForm, type CourseOption, type PlayerOption } from './GameForm';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { GameForm, type CourseOption, type GameFormMode, type PlayerOption } from './GameForm';
 import { useGameFormState } from './useGameFormState';
 import {
   buildEditFormInitialValues,
@@ -262,14 +262,20 @@ function storedRoster(f: Fixture): EditGamePlayerRow[] {
   }));
 }
 
-function saveAsItStands(f: Fixture, changed: Partial<ReturnType<typeof buildEditFormInitialValues>> = {}) {
+type UpdateAction = Extract<GameFormMode, { kind: 'edit-scheduled' }>['updateAction'];
+
+function saveAsItStands(
+  f: Fixture,
+  changed: Partial<ReturnType<typeof buildEditFormInitialValues>> = {},
+  updateAction: UpdateAction = async () => {},
+) {
   const row = storedRow(f);
   const { container } = render(
     <GameForm
       courses={COURSES}
       players={PLAYERS}
       initialValues={{ ...buildEditFormInitialValues(row, storedRoster(f)), ...changed }}
-      mode={{ kind: 'edit-scheduled', gameId: 'game-1', updateAction: async () => {} }}
+      mode={{ kind: 'edit-scheduled', gameId: 'game-1', updateAction }}
     />,
   );
   const form = container.querySelector('form') as HTMLFormElement;
@@ -343,6 +349,23 @@ describe('«Rediger spill» keeps a scheduled game as it is (audit 20.11, p11)',
     // The control: four players alone have all three.
     const alone = saveAsItStands(minicup, stored).container.textContent;
     for (const word of ['Påmelding', 'Venteliste', 'Gjenta hver uke']) expect(alone).toContain(word);
+  });
+
+  it('a refused save of a ball in a knockout says why, and what was typed stands (#3199)', async () => {
+    const minicup = FIXTURES.find(({ mode }) => mode === 'mini_cup')!;
+    const ball = { ...minicup, config: buildKnockoutBallConfig({ bracket: { size: 8, round: 1, ball: 1 } }) };
+    const sent: string[][] = [];
+    const { container } = saveAsItStands(ball, {}, async (_id, data) => {
+      sent.push([...data].map(([name, value]) => `${name}=${value}`));
+      return { error: 'knockout_setup_locked' };
+    });
+    fireEvent.change(container.querySelector('input[name="name"]')!, { target: { value: 'Ball 1, ny tid' } });
+    const save = () => act(async () => void fireEvent.click(screen.getByTestId('save-changes')));
+    await save();
+    expect(screen.getByTestId('game-form-error')).toHaveTextContent('de samme i hele sluttspillet');
+    await save();
+    expect(sent[1]).toContain('name=Ball 1, ny tid');
+    expect(sent[1]).toEqual(sent[0]);
   });
 
   it('mini_cup: a player taken off the list and put back keeps the seat (#3199)', () => {

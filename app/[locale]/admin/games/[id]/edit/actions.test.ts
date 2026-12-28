@@ -1639,10 +1639,12 @@ describe('a format that is off (#3199)', () => {
   });
 
   it.each(['knockout_allowance_locked', 'knockout_setup_locked'])(
-    'the database says %s: the organiser is back in the form with a sentence, and no player is written',
+    'the database says %s: the form gets it as an answer and stays, and no player is written',
     async (message) => {
-      await saveMiniCup({ game_mode: 'mini_cup', mode_config: MINI_CUP }, {}, { code: 'P0001', message });
-      expect(lastRedirect()).toBe('/admin/games/draft-1/edit?error=knockout_setup_locked&step=5');
+      expect(
+        await saveMiniCup({ game_mode: 'mini_cup', mode_config: MINI_CUP }, {}, { code: 'P0001', message }),
+      ).toEqual({ error: 'knockout_setup_locked' });
+      expect(redirectMock).not.toHaveBeenCalled();
       expect(writes().filter((c) => c.table === 'game_players')).toEqual([]);
     },
   );
@@ -1852,7 +1854,7 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
     expect(lastRedirect()).toBe('/admin/games/game-1?error=not_editable');
   });
 
-  it('a player who is in another ball of the knockout: the form says so, and the rows go back', async () => {
+  it('a player who is in another ball of the knockout: the game is saved, so the part starts over and says so', async () => {
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: true }, error: null }, // loadRole
       { data: { status: 'scheduled', game_mode: 'best_ball' }, error: null }, // existing
@@ -1864,8 +1866,10 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
     ]);
     signIn('admin-1');
     const { updateScheduledAction } = await import('./actions');
-    await expect(updateScheduledAction('game-1', fullBestBallFormData())).rejects.toBeInstanceOf(RedirectError);
-    expect(lastRedirect()).toBe('/admin/games/game-1/edit?error=knockout_player_twice');
+    await expect(
+      updateScheduledAction('game-1', fullBestBallFormData({ edit_section: 'spillere' })),
+    ).rejects.toBeInstanceOf(RedirectError);
+    expect(lastRedirect()).toBe('/admin/games/game-1/edit?error=knockout_player_twice&del=spillere');
   });
 
   it('en feilet spillerskriving gir før-tilstanden tilbake og redirect db_players', async () => {
