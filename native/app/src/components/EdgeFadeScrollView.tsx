@@ -131,7 +131,7 @@ function Fade({
   side,
   color,
   band,
-  width = EDGE_FADE_WIDTH,
+  width,
 }: {
   side: 'left' | 'right';
   color: string;
@@ -148,12 +148,18 @@ function Fade({
       <Stop offset="1" stopColor={stopColor} stopOpacity={left ? 0 : 1} />
     </LinearGradient>
   );
+  // Tegningen inni får ikke med seg en ny bredde. Den er derfor alltid like bred, og presses
+  // sammen mot kanten den står ved.
+  const squeezed = width !== undefined && {
+    transform: [{ scaleX: width / EDGE_FADE_WIDTH }],
+    transformOrigin: side,
+  };
   return (
     <View
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[styles.fade, left ? styles.left : styles.right, { width }]}
+      style={[styles.fade, left ? styles.left : styles.right, squeezed]}
       testID={`edge-fade-${side}`}
     >
       <Svg width="100%" height="100%">
@@ -195,7 +201,7 @@ function bandPath({ top, height }: FadeBand, radius: number): string {
 }
 
 const styles = StyleSheet.create({
-  fade: { position: 'absolute', top: 0, bottom: 0 },
+  fade: { position: 'absolute', top: 0, bottom: 0, width: EDGE_FADE_WIDTH },
   left: { left: 0 },
   right: { right: 0 },
 });

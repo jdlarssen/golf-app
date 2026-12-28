@@ -189,7 +189,11 @@ it('ved finalen er semifinalene så smale som plassen ved siden av, og toningen 
     await fireEvent.scroll(tree, { nativeEvent: { contentOffset: { x, y: 0 }, contentSize, layoutMeasurement } });
     const fade = (side: string) => {
       const edge = screen.queryByTestId(`edge-fade-${side}`, { includeHiddenElements: true });
-      return edge && StyleSheet.flatten(edge.props.style).width;
+      if (!edge) return null;
+      // Tegningen er like bred hele tiden. Med ny bredde ble den stående slik den først ble tegnet.
+      const { width, transform } = StyleSheet.flatten(edge.props.style);
+      expect(width).toBe(24);
+      return width * transform[0].scaleX;
     };
     return [StyleSheet.flatten(card('r1-1-final').parent!.props.style).width, fade('left'), fade('right')];
   };
@@ -197,6 +201,9 @@ it('ved finalen er semifinalene så smale som plassen ved siden av, og toningen 
   expect(await at(254)).toEqual([218, 12, 24]);
   expect(await at(338)).toEqual([expect.closeTo(134, 0), 12, 12]);
   expect(await at(368)).toEqual([104, 12, null]);
+  // Tilbake fra finalen er de som før.
+  expect(await at(254)).toEqual([218, 12, 24]);
+  expect(await at(0)).toEqual([218, null, 24]);
 });
 
 it('i det smale kortet viker resultatet, så navnene får plassen', async () => {
