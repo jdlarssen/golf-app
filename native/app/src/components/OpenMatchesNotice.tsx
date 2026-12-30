@@ -5,10 +5,11 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { isKnockoutBall } from '../../../../lib/games/miniCup';
-import { openFinalsLine, openMatchesLine } from '../../../../lib/knockout/openMatches';
+import { openFinals, openFinalsLine, openMatchesLine } from '../../../../lib/knockout/openMatches';
 import { getDb, listScoresForGame } from '../data/db';
 import type { GameBundle } from '../data/gameBundle';
 import { fetchKnockout, fetchKnockoutIdOf } from '../data/knockout';
+import { fetchOpenFinals } from '../data/openFinals';
 import { seedGameScores } from '../data/seedScores';
 import { miniCupT } from '../lib/miniCupCopy';
 import { miniCupResultFor } from '../lib/miniCupGame';
@@ -63,10 +64,11 @@ async function lineFor(bundle: GameBundle): Promise<string | null> {
     const answer = knockoutId ? await fetchKnockout(knockoutId) : null;
     return answer?.ok ? openMatchesLine(answer.knockout, id, miniCupT) : null;
   }
-  // Gir serveren ingen slag, vet vi ikke om runden er tom eller lesingen kom tomhendt.
-  if ((await seedGameScores(id)) === 0) return null;
-  const result = miniCupResultFor(bundle, await listScoresForGame(await getDb(), id));
-  return result && openFinalsLine(result, miniCupT);
+  // Uten slag på telefonen (arrangøren spiller ikke selv, eller ingen har ført noe) svarer serveren.
+  const hasStrokes = (await seedGameScores(id)) > 0;
+  const result = hasStrokes ? miniCupResultFor(bundle, await listScoresForGame(await getDb(), id)) : null;
+  const open = result ? openFinals(result) : await fetchOpenFinals(id);
+  return open && openFinalsLine(open, miniCupT);
 }
 
 const styles = StyleSheet.create({

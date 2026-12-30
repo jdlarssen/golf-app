@@ -3,6 +3,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { fetchKnockout } from '../data/knockout';
+import { fetchOpenFinals } from '../data/openFinals';
 import { knockoutFixture, ROUND_1 } from '../test/knockoutFixtures';
 import { ballSetup, cupBundle, cupScores } from '../test/miniCupFixtures';
 import { OpenMatchesNotice } from './OpenMatchesNotice';
@@ -16,6 +17,7 @@ jest.mock('../data/db', () => ({
   getDb: jest.fn(async () => ({})),
   listScoresForGame: jest.fn(async () => mockPhone.scores),
 }));
+jest.mock('../data/openFinals', () => ({ fetchOpenFinals: jest.fn(async () => null) }));
 jest.mock('../data/knockout', () => ({ fetchKnockout: jest.fn(), fetchKnockoutIdOf: jest.fn(async () => 'k1') }));
 const { seedGameScores } = jest.requireMock('../data/seedScores') as { seedGameScores: jest.Mock };
 
@@ -30,14 +32,33 @@ it('sier at finalene ikke har noen vinner', async () => {
   expect(await screen.findByTestId('open-matches')).toHaveTextContent(
     'Finalen og bronsefinalen har ingen vinner ennå. Avslutter du nå, står de uten vinner.',
   );
+  // Telefonen har slagene og trenger ikke spørre.
+  expect(fetchOpenFinals).not.toHaveBeenCalled();
 });
 
-it('gir serveren ingen slag, vet vi ikke, selv om telefonen har noen fra før', async () => {
-  seedGameScores.mockResolvedValueOnce(0);
-  await render(<OpenMatchesNotice bundle={cupBundle()} isWaiting={false} />);
-  await waitFor(() => expect(seedGameScores).toHaveBeenCalled());
-  await act(async () => undefined);
-  expect(line()).toBeNull();
+describe('får telefonen ingen slag, svarer serveren', () => {
+  beforeEach(() => seedGameScores.mockResolvedValue(0));
+  afterEach(() => seedGameScores.mockResolvedValue(48));
+
+  it('så en arrangør som ikke spiller, også får linja', async () => {
+    jest.mocked(fetchOpenFinals).mockResolvedValue(['final']);
+    await render(<OpenMatchesNotice bundle={cupBundle()} isWaiting={false} />);
+    expect(await screen.findByTestId('open-matches')).toHaveTextContent(
+      'Finalen har ingen vinner ennå. Avslutter du nå, står den uten vinner.',
+    );
+    expect(fetchOpenFinals).toHaveBeenCalledWith(cupBundle().game.id);
+  });
+
+  it.each([
+    ['har begge finalene vinner, står det ingenting', []],
+    ['kan serveren ikke svare, står det ingenting, selv om telefonen har slag fra før', null],
+  ])('%s', async (_label, open) => {
+    jest.mocked(fetchOpenFinals).mockResolvedValue(open);
+    await render(<OpenMatchesNotice bundle={cupBundle()} isWaiting={false} />);
+    await waitFor(() => expect(fetchOpenFinals).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(line()).toBeNull();
+  });
 });
 
 it('sier ingenting når slagene ikke kan hentes, og skjermen står', async () => {

@@ -7,11 +7,17 @@ import type { MiniCupResult } from '@/lib/scoring/modes/miniCup';
 import { named } from './listText';
 import { canDecideMatch, type KnockoutView } from './view';
 
-/** Four players: the final and the bronze final. Nobody can decide them afterwards. */
-export function openFinalsLine({ matches }: MiniCupResult, t: MiniCupT): string | null {
-  const open = matches.filter(({ id, status }) => (id === 'final' || id === 'bronze') && status !== 'decided');
+export const OPEN_FINALS = ['final', 'bronze'] as const;
+export type OpenFinal = (typeof OPEN_FINALS)[number];
+
+/** Four players: which of the final and the bronze final nobody has won. */
+export const openFinals = ({ matches }: MiniCupResult): OpenFinal[] =>
+  OPEN_FINALS.filter((final) => matches.some(({ id, status }) => id === final && status !== 'decided'));
+
+/** Nobody can decide them afterwards. */
+export function openFinalsLine(open: readonly OpenFinal[], t: MiniCupT): string | null {
   if (open.length === 0) return null;
-  return t('openFinals', { match: open.length === 1 ? open[0].id : 'both' });
+  return t('openFinals', { match: open.length === 1 ? open[0] : 'both' });
 }
 
 /**
