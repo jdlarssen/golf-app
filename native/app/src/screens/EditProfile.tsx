@@ -566,7 +566,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipText: { fontSize: 15, fontFamily: FONTS.sansMedium },
+  chipText: { fontSize: 15, fontFamily: FONTS.sansMedium, textAlign: 'center' },
   emailLine: { marginTop: 16 },
   buttonOff: { opacity: 0.4 },
 });

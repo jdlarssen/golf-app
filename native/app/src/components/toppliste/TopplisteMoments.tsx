@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  retryText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold },
+  retryText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 
   toggle: { minHeight: 48, paddingHorizontal: 16, borderTopWidth: 1, alignItems: 'center', justifyContent: 'center' },
   toggleText: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold, fontVariant: ['tabular-nums'] },

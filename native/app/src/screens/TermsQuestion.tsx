@@ -118,5 +118,5 @@ const styles = StyleSheet.create({
   button: { minHeight: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   secondary: { borderWidth: 1, backgroundColor: 'transparent' },
   buttonOff: { opacity: 0.45 },
-  buttonText: { fontSize: 16, lineHeight: 19, fontFamily: FONTS.sansSemiBold },
+  buttonText: { fontSize: 16, lineHeight: 19, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

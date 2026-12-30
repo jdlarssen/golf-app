@@ -310,7 +310,7 @@ const styles = StyleSheet.create({
   choiceRow: { flexGrow: 0 },
   choices: { paddingHorizontal: CHOICES_INSET, paddingBottom: 12, gap: 6 },
   chip: {
-    height: TAP,
+    minHeight: TAP, paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 12,
     borderWidth: 1,

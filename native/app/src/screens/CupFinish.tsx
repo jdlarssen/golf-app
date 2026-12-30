@@ -499,5 +499,5 @@ const styles = StyleSheet.create({
   dimmed: { opacity: 0.45 },
   failure: { ...interLine(15, 21, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
   retry: { minHeight: TAP, justifyContent: 'center', paddingHorizontal: 20, borderWidth: 1, borderRadius: 22 },
-  retryText: { fontSize: 15, fontFamily: FONTS.sansSemiBold },
+  retryText: { fontSize: 15, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

@@ -664,7 +664,7 @@ const styles = StyleSheet.create({
   dotsText: { fontSize: 20, letterSpacing: 1 },
   // `.act`: minst 44 høy, 14 inni, helt runde ender, kant i `primary`.
   act: { minHeight: TAP, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, justifyContent: 'center' },
-  actText: { fontSize: 14, fontFamily: FONTS.sansSemiBold },
+  actText: { fontSize: 14, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   // `.note`: 12 over, 16 fra kanten, 12/14 inni, 16 i hjørnene.
   note: { marginTop: 12, marginHorizontal: 16, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16 },
   noteText: { ...interLine(14, 19.6, { multiline: true }), fontFamily: FONTS.sans },
@@ -684,5 +684,5 @@ const styles = StyleSheet.create({
   state: { flex: 1, alignItems: 'center', gap: 12, paddingTop: 26, paddingHorizontal: 24 },
   stateText: { ...interLine(15, 21, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
   retry: { minHeight: TAP, borderWidth: 1, borderRadius: 999, paddingHorizontal: 20, justifyContent: 'center' },
-  retryText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold },
+  retryText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

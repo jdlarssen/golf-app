@@ -475,7 +475,7 @@ const styles = StyleSheet.create({
   roundGlyph: { ...interLine(20, 22), fontFamily: FONTS.sansSemiBold },
   seatValue: { ...fraunces(600, 22), minWidth: 28, textAlign: 'center', fontVariant: ['tabular-nums'] },
   dimmed: { opacity: 0.4 },
-  fieldButton: { height: 50, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, justifyContent: 'center' },
+  fieldButton: { minHeight: 50, paddingVertical: 8, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, justifyContent: 'center' },
   fieldText: { ...interLine(16, 20), fontFamily: FONTS.sans },
   remove: { minHeight: TAP, justifyContent: 'center' },
 });

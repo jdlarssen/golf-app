@@ -285,8 +285,8 @@ const styles = StyleSheet.create({
   line: { ...interLine(14, 18, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
   actions: { gap: 12, paddingTop: 22 },
   // Én hovedknapp, samme mål som «Neste» og «Publiser» i veiviseren.
-  primary: { height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  primaryText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold },
+  primary: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  primaryText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   // «Del» og «Kopier lenke»: to like brede, rolige knapper med samme mål.
   secondaryRow: { flexDirection: 'row', gap: 8 },
   secondary: {

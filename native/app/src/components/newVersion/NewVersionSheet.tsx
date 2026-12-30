@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  updateText: { ...interLine(15, 20), fontFamily: FONTS.sansSemiBold },
+  updateText: { ...interLine(15, 20), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   later: { minHeight: TAP, alignItems: 'center', justifyContent: 'center' },
   laterText: { ...interLine(15, 20), fontFamily: FONTS.sansMedium },
 });

@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 8,
   },
-  retryText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold },
+  retryText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   // `.notice`: 12 og 14 inn, 12 i hjørnene, 10 mellom i-en og teksten.
   notice: {
     flexDirection: 'row',

@@ -62,11 +62,11 @@ const styles = StyleSheet.create({
   strip: { flexGrow: 0 },
   row: { gap: 8, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 },
   chip: {
-    height: TAP,
+    minHeight: TAP, paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  label: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold },
+  label: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

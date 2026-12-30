@@ -1676,6 +1676,11 @@ describe('Scorecard', () => {
       nativeEvent: { contentOffset: { x: 0, y: 500 } },
     });
     expect(screen.getByTestId('round-done-bar')).toBeTruthy();
+    // With large text the bar is higher, and the content gets the same room (#3044).
+    await fireEvent(screen.getByTestId('round-done-bar'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 260 } },
+    });
+    expect(screen.getByTestId('scorecard-screen').props.contentContainerStyle).toContainEqual({ paddingBottom: 260 });
     mockState.scores = [];
 
     // #2219: en blind runde som pågår. Netto og tildelte slag er borte til

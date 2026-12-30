@@ -246,7 +246,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   busy: { opacity: 0.6 },
-  remindText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold },
+  remindText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   note: { ...interLine(14, 17), fontFamily: FONTS.sans, textAlign: 'center', marginTop: 8 + interLine(14, 17).marginTop },
   section: {
     ...interLine(12, 15),

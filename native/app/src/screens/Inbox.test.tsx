@@ -245,7 +245,7 @@ describe('tavla', () => {
   it('tap-flatene er minst 44 pt', async () => {
     await renderInbox();
     for (const id of ['inbox-mark-all', 'inbox-filter-all', 'inbox-approve', 'inbox-reject', 'inbox-action-button']) {
-      expect(screen.getByTestId(id)).toHaveStyle({ height: 44 });
+      expect(screen.getByTestId(id)).toHaveStyle({ minHeight: 44 });
     }
   });
 

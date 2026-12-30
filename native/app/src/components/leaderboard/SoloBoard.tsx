@@ -462,13 +462,13 @@ const styles = StyleSheet.create({
   toggle: {
     marginTop: 10,
     marginHorizontal: 12,
-    height: TAP,
+    minHeight: TAP, paddingVertical: 8,
     borderRadius: 12,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  toggleText: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold },
+  toggleText: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   strip: {
     position: 'absolute',
     left: 12,
@@ -488,11 +488,11 @@ const styles = StyleSheet.create({
   },
   stripLine: { ...fraunces(500, 18), marginTop: 2 + fraunces(500, 18).marginTop },
   stripButton: {
-    height: TAP,
+    minHeight: TAP, paddingVertical: 8,
     paddingHorizontal: 16,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stripButtonText: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold },
+  stripButtonText: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

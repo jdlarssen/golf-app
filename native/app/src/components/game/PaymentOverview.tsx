@@ -85,5 +85,5 @@ const styles = StyleSheet.create({
   fee: { ...fraunces(500, 16), marginTop: 2 + fraunces(500, 16).marginTop, fontVariant: ['tabular-nums'] },
   count: { ...fraunces(500, 22), marginTop: 2 + fraunces(500, 22).marginTop, fontVariant: ['tabular-nums'] },
   open: { minHeight: TAP, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  openText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold },
+  openText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

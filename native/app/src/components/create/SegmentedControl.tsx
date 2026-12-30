@@ -86,5 +86,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   disabled: { opacity: 0.4 },
-  text: { ...interLine(15, 18) },
+  text: { ...interLine(15, 18), textAlign: 'center' },
 });

@@ -725,11 +725,11 @@ const styles = StyleSheet.create({
   dimmed: { opacity: 0.4 },
   allScored: { fontSize: 14, fontFamily: FONTS.sans, textAlign: 'center', paddingVertical: 8 },
   nextHole: { minHeight: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  nextHoleText: { fontSize: 16, fontFamily: FONTS.sansSemiBold },
+  nextHoleText: { fontSize: 16, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   countdown: { gap: 8 },
   countdownText: { fontSize: 16, fontFamily: FONTS.sansSemiBold, textAlign: 'center', paddingTop: 4 },
   countdownTrack: { height: 4, borderRadius: 2, overflow: 'hidden' },
   countdownBar: { height: 4, borderRadius: 2 },
   stay: { minHeight: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  stayText: { fontSize: 16, fontFamily: FONTS.sansSemiBold },
+  stayText: { fontSize: 16, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

@@ -67,9 +67,9 @@ it('viser seksjonene, åpner hullet som mangler, har knappene i linja og ingen p
   expect(
     Number(bar.borderTopWidth) +
       Number(bar.paddingTop) +
-      Number(review.height) +
+      Number(review.minHeight) +
       Number(bar.gap) +
-      Number(back.height) +
+      Number(back.minHeight) +
       Number(bar.paddingBottom),
   ).toBe(roundDoneBarHeight(0));
 
