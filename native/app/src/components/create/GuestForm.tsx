@@ -216,6 +216,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  submitText: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold },
+  submitText: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold, flexShrink: 1 },
   dimmed: { opacity: 0.5 },
 });

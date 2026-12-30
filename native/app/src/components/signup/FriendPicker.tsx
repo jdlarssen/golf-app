@@ -343,7 +343,7 @@ const styles = StyleSheet.create({
   // `.addf`: 48 høy, 14 fra kanten inni, 1,5 pt kant i `primary`.
   addFriend: { minHeight: 48, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1.5, flexDirection: 'row', alignItems: 'center', gap: 6 },
   addPlus: { fontSize: 18, fontFamily: FONTS.sansMedium },
-  addText: { fontSize: 14, fontFamily: FONTS.sansSemiBold },
+  addText: { fontSize: 14, fontFamily: FONTS.sansSemiBold, flexShrink: 1 },
   // `.r`: minst 60 høy, 8/14 inni, 12 mellom skiva og navnet.
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8, paddingHorizontal: 14 },
   rowText: { flex: 1, minWidth: 0 },
