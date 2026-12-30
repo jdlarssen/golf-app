@@ -6,6 +6,7 @@ import type { MiniCupT } from '@/lib/leaderboard/miniCupText';
 import { buildModeResultForGame } from '@/lib/scoring/buildModeResultForGame';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { RefreshWhenSent } from './RefreshWhenSent';
 
 /**
  * «Finalen har ingen vinner ennå.», for the organiser on the pages that finish a round
@@ -26,12 +27,15 @@ export async function OpenMatchesNote({
   const line = gameMode === 'mini_cup' ? await lineFor(gameId) : null;
   if (line === null) return null;
   return (
-    <p
-      data-testid="open-matches"
-      className={`${className} rounded-xl border border-warning/30 bg-warning/10 px-3.5 py-3 text-sm text-warning-text`}
-    >
-      {line}
-    </p>
+    <>
+      <p
+        data-testid="open-matches"
+        className={`${className} rounded-xl border border-warning/30 bg-warning/10 px-3.5 py-3 text-sm text-warning-text`}
+      >
+        {line}
+      </p>
+      <RefreshWhenSent gameId={gameId} />
+    </>
   );
 }
 
