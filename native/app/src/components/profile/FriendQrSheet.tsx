@@ -106,7 +106,9 @@ const styles = StyleSheet.create({
   // Tegningen: en lys pille på 48 pt, 8 pt ekstra luft over.
   close: {
     marginTop: 8,
-    minHeight: 48, paddingVertical: 8, paddingHorizontal: 16,
+    minHeight: 48,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
     borderRadius: 999,
     borderWidth: 1,
     alignItems: 'center',

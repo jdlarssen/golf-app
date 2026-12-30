@@ -462,7 +462,8 @@ const styles = StyleSheet.create({
   toggle: {
     marginTop: 10,
     marginHorizontal: 12,
-    minHeight: TAP, paddingVertical: 8,
+    minHeight: TAP,
+    paddingVertical: 8,
     borderRadius: 12,
     borderWidth: 1,
     alignItems: 'center',
@@ -488,7 +489,8 @@ const styles = StyleSheet.create({
   },
   stripLine: { ...fraunces(500, 18), marginTop: 2 + fraunces(500, 18).marginTop },
   stripButton: {
-    minHeight: TAP, paddingVertical: 8,
+    minHeight: TAP,
+    paddingVertical: 8,
     paddingHorizontal: 16,
     borderRadius: 999,
     alignItems: 'center',

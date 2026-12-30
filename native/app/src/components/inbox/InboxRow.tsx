@@ -133,7 +133,8 @@ const styles = StyleSheet.create({
   body: { ...interLine(13, 16, { multiline: true }), fontFamily: FONTS.sans, marginTop: 2 },
   cta: {
     alignSelf: 'flex-start',
-    minHeight: TAP, paddingVertical: 8,
+    minHeight: TAP,
+    paddingVertical: 8,
     marginTop: 10,
     marginLeft: 42,
     paddingHorizontal: 18,

@@ -378,6 +378,8 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1 },
   header: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingTop: 16,
@@ -387,7 +389,8 @@ const styles = StyleSheet.create({
   },
   heading: { ...fraunces(500, 28) },
   pill: {
-    minHeight: TAP, paddingVertical: 8,
+    minHeight: TAP,
+    paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: 999,
     borderWidth: 1,

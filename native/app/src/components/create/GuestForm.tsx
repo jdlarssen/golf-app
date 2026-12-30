@@ -208,7 +208,9 @@ const styles = StyleSheet.create({
   pill: { minHeight: 44, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   pillText: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   submit: {
-    minHeight: 48, paddingVertical: 8, paddingHorizontal: 16,
+    minHeight: 48,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
     borderRadius: 999,
     borderWidth: 1,
     flexDirection: 'row',
