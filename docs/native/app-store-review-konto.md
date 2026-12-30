@@ -322,7 +322,7 @@ Kjøringen rydder opp etter dette:
   liga ville ellers sperret «Slett konto» for neste reviewer. Demo-rundene og
   demo-ligaen røres ikke her, for arrangøren eier dem. En runde kontrolløren selv har
   gitt et demo-navn, slettes som de andre.
-- **Svart «Ja, bruk posisjonen» på en bane (#3041)?** Svaret slettes. Har det kanskje
+- **Sendt posisjonen fra en bane (#3041)?** Svaret slettes. Har det kanskje
   flyttet banen, sier lista hvilken bane det er. Skriptet retter ikke stedet selv.
 - **«Del sjeldne slag med alle» (#3041)** slås av for kontoen og Sam Parker ved hver
   kjøring. Ellers ville 1 slag på et hull gitt alle brukere varsel om hole-in-one.

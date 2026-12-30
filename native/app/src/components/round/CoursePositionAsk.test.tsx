@@ -1,6 +1,6 @@
 // native/app/src/components/round/CoursePositionAsk.test.tsx
-// #2464 del 3: kortet «Står du på <bane>?». Telefonens vindu kommer først etter
-// «Ja, bruk posisjonen», og svaret huskes per bane.
+// #2464 del 3: kortet «Står du på <bane>?». Telefonens spørsmål kommer først
+// etter «Fortsett», og svaret huskes per bane.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikkene heises over importene */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
@@ -57,9 +57,12 @@ describe('CoursePositionAsk', () => {
   it('asks «Står du på <bane>?» in a round on a course the players have not confirmed', async () => {
     await ask();
     expect(await screen.findByText('Står du på Stiklestad Golfklubb?')).toBeTruthy();
-    expect(screen.getByText('Da kan Tørny vise riktig vær.')).toBeTruthy();
-    expect(screen.getByText('Ja, bruk posisjonen')).toBeTruthy();
-    expect(screen.getByText('Ikke nå')).toBeTruthy();
+    expect(
+      screen.getByText('Da kan Tørny vise riktig vær. Vi leser omtrentlig posisjon én gang og lagrer den på kontoen din.'),
+    ).toBeTruthy();
+    // One button (the owner, 30.12: A). The no is given in the phone's own question.
+    expect(screen.getAllByRole('button').map((b) => b.props.testID)).toEqual(['course-position-continue']);
+    expect(screen.getByText('Fortsett')).toBeTruthy();
     // The phone's window has not been asked for yet.
     expect(mockLocation.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
   });
@@ -96,9 +99,9 @@ describe('CoursePositionAsk', () => {
     expect(screen.queryByTestId('course-position-ask')).toBeNull();
   });
 
-  it('«Ja» asks the phone first, then sends the place once, rounded to 2 decimals', async () => {
+  it('«Fortsett» asks the phone first, then sends the place once, rounded to 2 decimals', async () => {
     await ask();
-    await fireEvent.press(await screen.findByTestId('course-position-yes'));
+    await fireEvent.press(await screen.findByTestId('course-position-continue'));
     await waitFor(() => expect(mockSend).toHaveBeenCalled());
     expect(mockLocation.requestForegroundPermissionsAsync).toHaveBeenCalledTimes(1);
     expect(mockLocation.getCurrentPositionAsync).toHaveBeenCalledWith({ accuracy: 2 });
@@ -112,7 +115,7 @@ describe('CoursePositionAsk', () => {
   it('a no from the phone sends nothing, and the card does not come back', async () => {
     mockLocation.requestForegroundPermissionsAsync.mockResolvedValue({ granted: false, status: 'denied' });
     await ask();
-    await fireEvent.press(await screen.findByTestId('course-position-yes'));
+    await fireEvent.press(await screen.findByTestId('course-position-continue'));
     await waitFor(() => expect(screen.queryByTestId('course-position-ask')).toBeNull());
     expect(mockLocation.getCurrentPositionAsync).not.toHaveBeenCalled();
     expect(mockSend).not.toHaveBeenCalled();
@@ -125,18 +128,41 @@ describe('CoursePositionAsk', () => {
     expect(mockConfirmed).not.toHaveBeenCalled();
   });
 
-  it('«Ikke nå» asks the phone nothing and is remembered for the course', async () => {
-    await ask();
-    await fireEvent.press(await screen.findByTestId('course-position-not-now'));
+  it('stays until the player answers, and goes when the round is over', async () => {
+    const card = (active: boolean) => (
+      <CoursePositionAsk
+        courseId={COURSE}
+        courseName="Stiklestad Golfklubb"
+        active={active}
+        teeOffAt="2026-12-22T10:00:00Z"
+        leagueRound={false}
+        nowMs={NOW}
+      />
+    );
+    const { rerender } = await render(card(true));
+    await screen.findByTestId('course-position-ask');
+    await rerender(card(true));
+    expect(screen.getByTestId('course-position-ask')).toBeTruthy();
+    await rerender(card(false));
     expect(screen.queryByTestId('course-position-ask')).toBeNull();
-    expect(mockLocation.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
-    await waitFor(async () => expect(await AsyncStorage.getItem(COURSE_POSITION_KEY_PREFIX + COURSE)).toBe('notNow'));
+    // Nobody answered, so nothing is remembered.
+    expect(await AsyncStorage.getItem(COURSE_POSITION_KEY_PREFIX + COURSE)).toBeNull();
+  });
+
+  it('«Ikke nå» from an older build still counts', async () => {
+    await AsyncStorage.setItem(COURSE_POSITION_KEY_PREFIX + COURSE, 'notNow');
+    const read = jest.spyOn(AsyncStorage, 'getItem');
+    await ask();
+    await waitFor(() => expect(read).toHaveBeenCalledWith(COURSE_POSITION_KEY_PREFIX + COURSE));
+    expect(screen.queryByTestId('course-position-ask')).toBeNull();
+    expect(mockConfirmed).not.toHaveBeenCalled();
+    read.mockRestore();
   });
 
   it('a place that did not reach the server is not remembered, so the card may come again', async () => {
     mockSend.mockResolvedValue('failed');
     await ask();
-    await fireEvent.press(await screen.findByTestId('course-position-yes'));
+    await fireEvent.press(await screen.findByTestId('course-position-continue'));
     await waitFor(() => expect(mockSend).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByTestId('course-position-ask')).toBeNull());
     expect(await AsyncStorage.getItem(COURSE_POSITION_KEY_PREFIX + COURSE)).toBeNull();

@@ -1,9 +1,10 @@
 // native/app/src/components/round/CoursePositionAsk.tsx
 // #2464 del 3: «Står du på <bane>?» øverst på spillets hjemskjerm mens runden
-// pågår. Sier spilleren «Ja, bruk posisjonen», spør telefonen om lov, og først
-// da leses omtrentlig posisjon én gang og sendes til serveren, som bekrefter
+// pågår. Trykker spilleren «Fortsett», spør telefonen om lov, og først ved et
+// ja der leses omtrentlig posisjon én gang og sendes til serveren, som bekrefter
 // eller retter banens sted (`lib/geo/resolveCoursePosition.ts`), så været
-// stemmer. Eierens svar 22.12: «Ja, bygg uendret».
+// stemmer. Kortet har én knapp, og et nei gis i telefonens eget spørsmål.
+// Eierens valg 30.12: A.
 //
 // Kortet står bare når runden pågår i dag (`roundCanReportPosition`, serverens
 // regel, men strengere: uten tee-off står kortet ikke, fordi dataene bak skjermen
@@ -11,8 +12,9 @@
 // spillerne, og spilleren ikke har svart før på denne telefonen. Ligarunder står
 // utenfor fordi dataene bak spillets side ikke sier om ligaen spilles i simulator;
 // serveren avviser simulatorligaer uansett. Svaret huskes per bane i
-// AsyncStorage: «Ikke nå», et nei fra telefonen og en sendt posisjon gir aldri
-// kortet igjen for den banen. Ingen feil vises: en posisjon som ikke kom fram,
+// AsyncStorage: et nei til telefonen, en sendt posisjon og «Ikke nå» fra et
+// eldre bygg gir aldri kortet igjen for den banen. Uten svar står kortet til
+// runden er over. Ingen feil vises: en posisjon som ikke kom fram,
 // er bare en bekreftelse som mangler, og kortet kan komme igjen neste gang.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
@@ -27,7 +29,8 @@ import { Tap } from '../Tap';
 
 export const COURSE_POSITION_KEY_PREFIX = 'torny.coursePositionAsk.';
 
-type Answer = 'sent' | 'notNow' | 'denied';
+// Eldre bygg har også lagret 'notNow'. Alt som er lagret, teller som et svar.
+type Answer = 'sent' | 'denied';
 
 async function storedAnswer(courseId: string): Promise<string | null> {
   try {
@@ -97,7 +100,7 @@ export function CoursePositionAsk({
 
   const hide = () => setShown(null);
 
-  const yes = async () => {
+  const proceed = async () => {
     setBusy(true);
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
@@ -122,32 +125,20 @@ export function CoursePositionAsk({
       </Text>
       <Text style={[styles.body, { color: colors.text }]}>{COURSE_POSITION_TEXT.body}</Text>
       <Tap
-        testID="course-position-yes"
+        testID="course-position-continue"
         accessibilityRole="button"
         accessibilityState={{ disabled: busy, busy }}
         disabled={busy}
-        onPress={() => void yes()}
+        onPress={() => void proceed()}
         style={[ui.button, styles.button]}
       >
-        <Text style={ui.buttonText}>{COURSE_POSITION_TEXT.yes}</Text>
-      </Tap>
-      <Tap
-        testID="course-position-not-now"
-        accessibilityRole="button"
-        disabled={busy}
-        onPress={() => {
-          void remember(courseId, 'notNow');
-          hide();
-        }}
-        style={[ui.buttonSecondary, styles.button]}
-      >
-        <Text style={ui.buttonSecondaryText}>{COURSE_POSITION_TEXT.notNow}</Text>
+        <Text style={ui.buttonText}>{COURSE_POSITION_TEXT.proceed}</Text>
       </Tap>
     </View>
   );
 }
 
-// Samme kort som «Meld på laget ditt» (OwnTeamCard): ingen egen tegning finnes.
+// Samme kort som «Meld på laget ditt» (OwnTeamCard), som i tegningen eieren valgte 30.12 (A).
 const styles = StyleSheet.create({
   card: { marginTop: 4, borderRadius: 18, padding: 16, gap: 12 },
   title: fraunces(500, 22),

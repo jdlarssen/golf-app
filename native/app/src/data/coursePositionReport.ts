@@ -1,6 +1,6 @@
 // native/app/src/data/coursePositionReport.ts
-// #2464 del 3: spilleren sier «Ja, bruk posisjonen», og appen sender
-// telefonens omtrentlige posisjon én gang til serveren.
+// #2464 del 3: spilleren trykker «Fortsett» og sier ja når telefonen spør, og
+// appen sender telefonens omtrentlige posisjon én gang til serveren.
 //
 // **Wire-kontrakten er frosset** i ruta:
 //   POST /api/courses/{id}/position-report  { lat, lng }

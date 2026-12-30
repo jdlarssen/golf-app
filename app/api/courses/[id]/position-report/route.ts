@@ -7,8 +7,8 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { expectAffected } from '@/lib/supabase/affectedRows';
 import { isUuid } from '@/lib/url/isUuid';
 
-// #2464 part 3: a player on the course says «Ja, bruk posisjonen», and the app
-// sends the phone's approximate place once. The server keeps it rounded to 2
+// #2464 part 3: a player on the course taps «Fortsett» and says yes when the phone
+// asks, and the app sends the phone's approximate place once. The server keeps it rounded to 2
 // decimals (about 1 km) in course_position_reports (0273) and lets
 // `resolveCoursePosition` confirm or correct the course's place.
 //
