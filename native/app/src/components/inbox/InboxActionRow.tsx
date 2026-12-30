@@ -96,9 +96,10 @@ const styles = StyleSheet.create({
   text: { flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 2 },
   title: { ...interLine(15, 18, { multiline: true }), fontFamily: FONTS.sansSemiBold },
   subtitle: { ...interLine(13, 16, { multiline: true }), fontFamily: FONTS.sans },
-  buttons: { flexDirection: 'row', gap: 8, marginTop: 10, paddingLeft: 22 },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10, paddingLeft: 22 },
   button: {
-    minHeight: TAP, paddingVertical: 8,
+    minHeight: TAP,
+    paddingVertical: 8,
     paddingHorizontal: 18,
     borderRadius: 999,
     alignItems: 'center',

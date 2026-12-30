@@ -368,7 +368,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     gap: BAR_GAP,
   },
-  review: { minHeight: BAR_REVIEW, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  // 8 at the sides: with 16 the largest text cuts «scorekortet» in two on a 375 wide screen.
+  review: { minHeight: BAR_REVIEW, paddingVertical: 8, paddingHorizontal: 8, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   reviewText: { fontSize: 16, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   back: { minHeight: TAP, paddingVertical: 8, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   backText: { fontSize: 14, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },

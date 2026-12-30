@@ -60,6 +60,7 @@ export function TopplisteTabs({
             <View style={[styles.tabPill, { backgroundColor: selected ? colors.primary : 'transparent' }]}>
               <Text
                 numberOfLines={1}
+                maxFontSizeMultiplier={TAB_TEXT_CAP}
                 style={[styles.tabText, { color: selected ? colors.onPrimary : colors.text }]}
               >
                 {TAB_LABEL[id]}
@@ -363,6 +364,8 @@ export function SubtitleBone() {
 }
 
 const TAB = interLine(14, 17);
+/** One word cannot wrap, and «Runder» fills its third of a 375 wide screen at 2. */
+const TAB_TEXT_CAP = 2;
 const NAME = interLine(15, 18);
 
 const styles = StyleSheet.create({

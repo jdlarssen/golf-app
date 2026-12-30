@@ -8,8 +8,8 @@ import { join, relative } from 'node:path';
 
 const SRC = join(__dirname, '..');
 
-/** Round ones hold a sign or a number, and the text in them is capped. */
-const FIXED_WIDTH = /(?<![a-zA-Z])width: /;
+/** A width in points or a named size: a round button with a sign or a few characters. It keeps its shape. */
+const FIXED_WIDTH = /(?<![a-zA-Z])width: (?:\d|[A-Z])/;
 const FIXED_HEIGHT = /(?<![a-zA-Z])height: /;
 
 /** Text that belongs to the left, or one of several texts on a card. */

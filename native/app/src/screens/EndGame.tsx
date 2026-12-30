@@ -1811,7 +1811,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   submit: {
-    minHeight: 52, paddingVertical: 8, paddingHorizontal: 16,
+    minHeight: 52,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
