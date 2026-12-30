@@ -223,5 +223,9 @@ it('i det smale kortet viker resultatet, så navnene får plassen', async () => 
 it('stor skrift gir høyere kort, så begge navnene får plass', async () => {
   size({ fontScale: 2 });
   await show(drawnKnockout());
-  expect(StyleSheet.flatten(card('r1-1-sf1').props.style).height).toBeGreaterThanOrEqual(84);
+  const { height } = StyleSheet.flatten(card('r1-1-sf1').props.style);
+  expect(height).toBeGreaterThanOrEqual(84);
+  // To linjer på 40, lufta mellom dem og kanten på 1 oppe og nede.
+  const { gap } = StyleSheet.flatten(within(card('r1-1-sf1')).getByTestId('knockout-tree-names').props.style);
+  expect(80 + gap + 2).toBeLessThanOrEqual(height);
 });

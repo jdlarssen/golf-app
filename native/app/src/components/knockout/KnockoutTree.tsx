@@ -183,6 +183,7 @@ export function KnockoutTree({
                       <MatchCard
                         match={match}
                         height={cardHeight}
+                        textHeight={textHeight}
                         arrow={narrows ? followWidth(wide(ARROW)) : ARROW}
                         room={narrows ? { maxWidth: followWidth(wide(RESULT)), opacity: followWidth(wide(1)) } : null}
                         onOpen={onOpen}
@@ -208,6 +209,7 @@ const leftOf = ({ columns }: TreeLayout, c: number) =>
 function MatchCard({
   match,
   height,
+  textHeight,
   arrow,
   room,
   onOpen,
@@ -216,6 +218,8 @@ function MatchCard({
 }: {
   match: KnockoutTreeMatch;
   height: number;
+  /** De to linjene med tekst. */
+  textHeight: number;
   arrow: number | Animated.AnimatedInterpolation<number>;
   /** Plassen til resultatet i et kort som blir smalt. Navnene går foran. */
   room: Record<'maxWidth' | 'opacity', Animated.AnimatedInterpolation<number>> | null;
@@ -226,13 +230,13 @@ function MatchCard({
   const { colors } = useTheme();
   const { sides, note, result, open, decide, label } = match;
   const press = open ? () => onOpen(open) : decide ? () => onDecide(decide) : null;
-  // Luften mellom navnene i skissen, etter hvor høyt kortet er.
-  const gap = height >= 62 ? 8 : height >= 58 ? 4 : 0;
+  // Luften mellom navnene i skissen, etter hvor høyt kortet er. Stor skrift tar av den.
+  const gap = Math.min(height >= 62 ? 8 : height >= 58 ? 4 : 0, height - 4 - textHeight);
   const box = [styles.card, { height, backgroundColor: colors.surface, borderColor: colors.border }];
   const testID = `knockout-tree-${match.key}`;
   const words = (
     <>
-      <View style={[styles.names, { gap }]}>
+      <View style={[styles.names, { gap }]} testID="knockout-tree-names">
         {sides ? (
           sides.map((side, i) => <Name key={i} side={side} />)
         ) : (

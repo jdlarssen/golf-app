@@ -122,13 +122,19 @@ test.describe('The page for a whole knockout (#3199) @gate', () => {
 
   test('somebody outside it gets the page for something that does not exist', async ({ browser }) => {
     await as(browser, players[8], async (page) => {
+      const notFound = page.getByTestId('not-found');
       await page.goto(`/sluttspill/${randomUUID()}`);
-      const missing = await page.locator('main').innerText();
+      await expect(notFound).toBeVisible();
+      const missing = await notFound.innerText();
 
       await page.goto(`/sluttspill/${knockoutId}`);
-      await expect(page.locator('main')).toHaveText(missing, { useInnerText: true });
+      await expect(notFound).toHaveText(missing, { useInnerText: true });
       await expect(page.getByTestId('knockout-tree')).toHaveCount(0);
       await expect(page.getByTestId('knockout-top')).toHaveCount(0);
+
+      await page.goto(`/games/${gameIds[1]}`);
+      await expect(page.locator('main')).toBeVisible();
+      await expect(page.getByTestId('open-knockout')).toHaveCount(0);
     });
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import noMessages from '@/messages/no.json';
+import { buildKnockoutBallConfig } from '@/lib/games/miniCup';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { getGameWithPlayers, type GameForHole, type PlayerForHole } from '@/lib/games/getGameWithPlayers';
 
@@ -25,6 +26,7 @@ vi.mock('./leaderboardContext', () => {
     buildPrizeAwards: async () => [],
   };
 });
+vi.mock('../KnockoutLink', () => ({ KnockoutLink: () => <div data-testid="open-knockout" /> }));
 vi.mock('./State4View', () => ({ State4View: () => <div data-testid="best-ball-board" /> }));
 
 import { renderLeaderboardContent } from './leaderboardContent';
@@ -52,6 +54,7 @@ async function board(
   game_mode: string,
   status: GameForHole['status'] = 'finished',
   players: PlayerForHole[] = [READER],
+  { modeConfig, publicView }: { modeConfig?: GameForHole['mode_config']; publicView?: boolean } = {},
 ) {
   const game: GameForHole = {
     id: 'g1',
@@ -77,7 +80,7 @@ async function board(
     },
     // The database can hold a format this build does not know.
     game_mode: game_mode as GameMode,
-    mode_config: { kind: 'best_ball', team_size: 2, teams_count: 2 },
+    mode_config: modeConfig ?? { kind: 'best_ball', team_size: 2, teams_count: 2 },
     score_visibility: 'live',
     require_peer_approval: false,
     scheduled_tee_off_at: null,
@@ -105,6 +108,7 @@ async function board(
         supabase: {} as never,
         includeReactions: false,
         viewerUserId: 'u1',
+        publicView,
       })}
     </>,
   );
@@ -140,6 +144,17 @@ describe('renderLeaderboardContent — the last branch', () => {
     expect(screen.getByTestId('unknown-format-view')).toHaveTextContent(
       /^Nettsiden kjenner ikke dette oppsettet ennå\.$/,
     );
+  });
+
+  it.each([
+    ['has the way to the whole knockout', false, 1],
+    ['has no such link when it is public', true, 0],
+  ])('the board of a ball in a knockout %s (#3199)', async (_what, publicView, links) => {
+    const four = ['u1', 'u2', 'u3', 'u4'].map((user_id, i) => ({ ...READER, user_id, team_number: i + 1 }));
+    const modeConfig = buildKnockoutBallConfig({ bracket: { size: 8, round: 1, ball: 1 }, tie: 'last_hole_won' });
+    await board('mini_cup', 'active', four, { modeConfig, publicView });
+    expect(screen.queryByTestId('unknown-format-view')).toBeNull();
+    expect(screen.queryAllByTestId('open-knockout')).toHaveLength(links);
   });
 
   it('best ball is still drawn there', async () => {
