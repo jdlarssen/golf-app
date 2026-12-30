@@ -5,8 +5,8 @@
 // spørsmål — hvilken konto er jeg logget inn på — mens alt annet som handlet om
 // deg selv lå strødd nederst på hjem: e-posten, «Konto», «Sync-lab» og «Logg
 // ut» på rad. Fire lenker under spillene dine er ingen flate, det er en
-// restehylle. Nå står det ett ord oppe til høyre på hjem, og bak det ligger
-// rommet — samme form som webbens `/profile`.
+// restehylle. Nå er alt samlet i ett rom, bak «Profil» i menyen nederst og
+// HCP-pillen på Hjem — samme form som webbens `/profile`.
 //
 // **Hierarkiet.** På Konto-skjermen var «Logg ut» en innrammet knapp og
 // «Slett konto» en dempet lenke under den: den reversible handlingen sto

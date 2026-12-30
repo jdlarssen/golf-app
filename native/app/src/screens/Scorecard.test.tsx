@@ -938,7 +938,9 @@ describe('Scorecard', () => {
     await waitFor(() => expect(screen.getByTestId(button)).toBeEnabled());
     await fireEvent.press(screen.getByTestId(button));
     const question = String(alert.mock.calls[0]![1]);
-    expect(question).toContain('hull står uten slag');
+    // One hole is «Det», more are «De», and the title is the web's.
+    expect(question).toContain(kind === 'team' ? '18 hull står uten slag. De blir stående' : '1 hull står uten slag. Det blir stående');
+    expect(alert.mock.calls[0]![0]).toBe(kind === 'team' ? 'Levere lagets kort?' : 'Levere scorekortet?');
     expect(question.includes('matchen kan bli stående uten vinner')).toBe(warns);
     alert.mockRestore();
   });
@@ -1912,7 +1914,7 @@ describe('Scorecard — hull uten Wolf-valg', () => {
     const navigate = await open();
     await deliver();
     await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
-    expect(box().title).toBe('Lever scorekortet?');
+    expect(box().title).toBe('Levere scorekortet?');
     expect(box().body).toBe(
       'Hull 6 mangler Wolf-valget til Kari. Hullet gir ingen poeng.\n\nDette kan bare angres av arrangøren.',
     );

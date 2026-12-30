@@ -15,7 +15,7 @@ import type { StartState } from './startState';
 
 export const WAITING_ROOM_TEXT = {
   opensAtTeeOff: 'Scorekortet åpner ved tee-off.',
-  opensWhenOrganizerStarts: 'Scorekortet åpner når arrangøren starter kampen.',
+  opensWhenOrganizerStarts: 'Scorekortet åpner når arrangøren starter runden.',
   // #2204: webbens `game.home.scorecardOpensWhenFixed` og
   // `game.home.matchWillNotBePlayed`.
   opensWhenFixed: 'Scorekortet åpner når oppsettet er i orden.',

@@ -9,10 +9,9 @@
 // som fire lenker under spillene dine — alt sammen ting som handler om deg og
 // ikke om runden. De bor i profil-rommet nå. Hjem handler igjen bare om spill.
 //
-// #2385: Hjem har ingen navigasjonslinje (designlerretet). Veien til
-// profil-rommet er HCP-pillen oppe til høyre (Hjem v2, eierens svar 30.09:
-// «Trykk på HCP-pillen»). Den står også med bunnmenyen (#3101, eierens svar
-// 18.12: «hcp kan være som i dag»). Uten handicap viser pillen bare
+// #2385: Hjem har ingen navigasjonslinje (designlerretet). Veiene til
+// profil-rommet er «Profil» i menyen nederst (#3101) og HCP-pillen her (Hjem v2,
+// eierens svar 30.09: «Trykk på HCP-pillen», og 18.12: «hcp kan være som i dag»). Uten handicap viser pillen bare
 // fornavnet, og er profilen ikke hentet, står lenka «Profil» der pillen skulle
 // stått, så profilen aldri blir uten dør.
 //
