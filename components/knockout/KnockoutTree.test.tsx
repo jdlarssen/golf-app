@@ -38,11 +38,25 @@ const columns = [
   { key: 'sf', title: 'Semifinaler', matches: ['1', '2'].map((n) => match(`sf${n}`, player('Anna'), player('Bo'), '1 opp')) },
   { key: 'f', title: 'Finale', matches: [match('f1', player('Anna'), { name: 'Anna eller vinneren av ball B', won: false, isPlayer: false })] },
 ];
-const show = () => render(<KnockoutTree columns={columns} label="Veien til finalen" wide={WIDE[8]} />);
+const draw = () => render(<KnockoutTree columns={columns} label="Veien til finalen" wide={WIDE[8]} />);
+/** As it is once the page has measured itself. */
+const show = (width = 390) => {
+  draw();
+  resize(width);
+};
 const card = (key: string) => screen.getByTestId(`knockout-tree-${key}`);
 const drag = (scrollLeft: number) => fireEvent.scroll(screen.getByTestId('knockout-tree-drag'), { target: { scrollLeft } });
 
 describe('KnockoutTree', () => {
+  it('has both widths from the server, so a wide screen never shows the phone first', () => {
+    draw();
+    const [phone, wide] = screen.getAllByTestId('knockout-tree-qf1').map((li) => li.closest('[class*="758px"]:not([data-testid])')!);
+    expect(phone.className).toBe('min-[758px]:hidden');
+    expect(wide.className).toBe('hidden min-[758px]:block');
+    resize(390);
+    expect(screen.getAllByTestId('knockout-tree-qf1')).toHaveLength(1);
+  });
+
   it('reads as a list per column, with every match as one sentence', () => {
     show();
     expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['Kvartfinaler', 'Semifinaler', 'Finale']);
@@ -52,7 +66,6 @@ describe('KnockoutTree', () => {
 
   it('presses the first column together when it is dragged, and rests at one column at a time', () => {
     show();
-    resize(390);
     const before = card('qf1').style.transform;
     drag(254);
     expect(card('qf1').style.transform).not.toBe(before);
@@ -84,17 +97,15 @@ describe('KnockoutTree', () => {
 
   it('stands still, whole and unpressed, where it has room', () => {
     isWide = true;
-    show();
-    resize(758);
+    show(758);
     expect(screen.queryByTestId('knockout-tree-drag')).toBeNull();
     expect(card('qf1').style.height).toBe('64px');
     expect(card('qf1').style.transform).toContain('scale(1)');
   });
 
   it('measures again when the phone is turned, and not when the bars of the browser come and go', () => {
-    show();
     window.innerHeight = 800;
-    resize(390);
+    show();
     const { height } = card('qf1').style;
     window.innerHeight = 380;
     resize(390);

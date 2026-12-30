@@ -18,8 +18,10 @@ type Column = Pick<KnockoutTreeColumn, 'key' | 'title'> & {
   matches: Pick<KnockoutTreeMatch, 'key' | 'sides' | 'note' | 'result' | 'label'>[];
 };
 
-/** Until the page has measured: a common phone. The first column looks the same there as on most of them. */
-const PHONE = { viewWidth: 390, room: 450, rem: 16, isWide: false };
+type Screen = { viewWidth: number; room: number; rem: number; isWide: boolean };
+/** What the server draws, before anybody knows the screen: a common phone, and a wide screen. */
+const PHONE: Screen = { viewWidth: 390, room: 450, rem: 16, isWide: false };
+const WIDE_SCREEN: Screen = { ...PHONE, isWide: true };
 /** The column names, and the bottom navigation with the air above it. In rem. */
 const BELOW = 1.375 + 5;
 /** «vinneren av ball C eller D» has room at 15 px. «Anna eller vinneren av ball B» is longer. */
@@ -27,30 +29,15 @@ const LONG_NAME = 26;
 /** As wide as a result can be. */
 const RESULT = 110;
 
-export function KnockoutTree({ columns, label, wide }: { columns: Column[]; label: string; wide: Wide }) {
-  const root = useRef<HTMLDivElement>(null);
-  const [screen, setScreen] = useState(PHONE);
-  const [offset, setOffset] = useState(0);
-  const { isWide } = screen;
+type TreeProps = { columns: Column[]; label: string; wide: Wide };
 
-  const counts = columns.map((column) => column.matches.length).join(' ');
-  const layout = useMemo(() => {
-    const each = counts.split(' ').map(Number);
-    return treeLayout({
-      counts: each,
-      viewWidth: screen.viewWidth,
-      available: isWide ? Infinity : treeRoom(screen.room, each[0]),
-      textHeight: 2.5 * screen.rem,
-    });
-  }, [counts, screen, isWide]);
-  const frame = treeFrame(layout, isWide ? 0 : offset);
-  // The air between the names in the sketch, by how high the card is. Large text takes it.
-  const { cardHeight } = layout;
-  const gap = Math.min(cardHeight >= 62 ? 8 : cardHeight >= 58 ? 4 : 0, cardHeight - 4 - 2.5 * screen.rem);
+export function KnockoutTree({ columns, label, wide }: TreeProps) {
+  const root = useRef<HTMLDivElement>(null);
+  const [screen, setScreen] = useState<Screen | null>(null);
 
   const measure = useEffectEvent((width: number) => {
     // The browser's own bars come and go while the page scrolls. Only a new width measures again.
-    if (width === screen.viewWidth && screen !== PHONE) return;
+    if (width === screen?.viewWidth) return;
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || PHONE.rem;
     setScreen({
       viewWidth: width,
@@ -66,12 +53,49 @@ export function KnockoutTree({ columns, label, wide }: { columns: Column[]; labe
     return () => observer.disconnect();
   }, []);
 
+  const tree = { columns, label, wide };
+  return (
+    <div ref={root} data-testid="knockout-tree" className={`mt-3.5 ${wide.tree}`}>
+      {screen ? (
+        <Tree {...tree} screen={screen} />
+      ) : (
+        // Both, and the browser shows the one that fits. A wide screen never sees the phone's tree first.
+        <>
+          <div className={wide.hidden}>
+            <Tree {...tree} screen={PHONE} />
+          </div>
+          <div className={`hidden ${wide.shown}`}>
+            <Tree {...tree} screen={WIDE_SCREEN} />
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Tree({ columns, label, wide, screen }: TreeProps & { screen: Screen }) {
+  const [offset, setOffset] = useState(0);
+  const { isWide } = screen;
+  const counts = columns.map((column) => column.matches.length).join(' ');
+  const layout = useMemo(() => {
+    const each = counts.split(' ').map(Number);
+    return treeLayout({
+      counts: each,
+      viewWidth: screen.viewWidth,
+      available: isWide ? Infinity : treeRoom(screen.room, each[0]),
+      textHeight: 2.5 * screen.rem,
+    });
+  }, [counts, screen, isWide]);
+  const frame = treeFrame(layout, isWide ? 0 : offset);
+  // The air between the names in the sketch, by how high the card is. Large text takes it.
+  const { cardHeight } = layout;
+  const gap = Math.min(cardHeight >= 62 ? 8 : cardHeight >= 58 ? 4 : 0, cardHeight - 4 - 2.5 * screen.rem);
   const mask = isWide
     ? undefined
     : `linear-gradient(to right,transparent,#000 ${frame.fade.left}px,#000 calc(100% - ${frame.fade.right}px),transparent)`;
 
   return (
-    <div ref={root} data-testid="knockout-tree" className={`relative mt-3.5 ${wide.tree} ${isWide ? 'overflow-x-auto' : 'overflow-clip'}`}>
+    <div className={`relative ${isWide ? 'overflow-x-auto' : 'overflow-clip'}`}>
       <div style={{ maskImage: mask, WebkitMaskImage: mask }}>
         <div
           className="relative"
