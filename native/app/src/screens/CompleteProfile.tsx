@@ -384,7 +384,9 @@ const styles = StyleSheet.create({
   previewHcp: { fontSize: 13, fontFamily: FONTS.sans, fontVariant: ['tabular-nums'] },
   bottom: { marginTop: 'auto', paddingTop: 16, paddingHorizontal: 20 },
   submit: {
-    minHeight: 52, paddingVertical: 8, paddingHorizontal: 16,
+    minHeight: 52,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',

@@ -62,7 +62,8 @@ const styles = StyleSheet.create({
   strip: { flexGrow: 0 },
   row: { gap: 8, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 },
   chip: {
-    minHeight: TAP, paddingVertical: 8,
+    minHeight: TAP,
+    paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: 999,
     alignItems: 'center',

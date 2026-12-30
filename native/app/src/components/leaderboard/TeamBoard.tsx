@@ -580,7 +580,8 @@ const styles = StyleSheet.create({
   },
   stripPlace: { fontFamily: STRIP_LINE.fontFamily, fontSize: 18 },
   stripButton: {
-    minHeight: TAP, paddingVertical: 8,
+    minHeight: TAP,
+    paddingVertical: 8,
     paddingHorizontal: 16,
     borderRadius: 999,
     alignItems: 'center',
