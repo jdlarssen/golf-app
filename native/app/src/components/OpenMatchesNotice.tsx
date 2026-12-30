@@ -15,14 +15,21 @@ import { miniCupResultFor } from '../lib/miniCupGame';
 import { FONTS, interLine, useTheme } from '../theme';
 
 /** Leses når skjermen får fokus og når runden er lest på nytt. Feiler noe, står det ingenting. */
-export function OpenMatchesNotice({ bundle }: { bundle: GameBundle }) {
+export function OpenMatchesNotice({
+  bundle,
+  isWaiting,
+}: {
+  bundle: GameBundle;
+  /** Slag i telefonens kø er ikke sendt. De kan gi en match en vinner, så linja leses når de er framme. */
+  isWaiting: boolean;
+}) {
   const { colors } = useTheme();
   const [line, setLine] = useState<string | null>(null);
   const isKnockout = bundle.game.gameMode === 'mini_cup';
 
   useFocusEffect(
     useCallback(() => {
-      if (!isKnockout) return;
+      if (!isKnockout || isWaiting) return;
       let current = true;
       void (async () => {
         const next = await lineFor(bundle).catch((err: unknown) => {
@@ -34,7 +41,7 @@ export function OpenMatchesNotice({ bundle }: { bundle: GameBundle }) {
       return () => {
         current = false;
       };
-    }, [bundle, isKnockout]),
+    }, [bundle, isKnockout, isWaiting]),
   );
 
   if (line === null) return null;

@@ -695,7 +695,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
           </View>
         ) : null}
         <MissingChoicesNotice bundle={bundle} userId={userId} />
-        <OpenMatchesNotice bundle={bundle} />
+        <OpenMatchesNotice bundle={bundle} isWaiting={queueSyncing} />
 
         {allIn ? (
           <View

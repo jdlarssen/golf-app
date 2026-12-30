@@ -26,7 +26,7 @@ beforeEach(() => {
 const line = () => screen.queryByTestId('open-matches');
 
 it('sier at finalene ikke har noen vinner', async () => {
-  await render(<OpenMatchesNotice bundle={cupBundle()} />);
+  await render(<OpenMatchesNotice bundle={cupBundle()} isWaiting={false} />);
   expect(await screen.findByTestId('open-matches')).toHaveTextContent(
     'Finalen og bronsefinalen har ingen vinner ennå. Avslutter du nå, står de uten vinner.',
   );
@@ -34,7 +34,7 @@ it('sier at finalene ikke har noen vinner', async () => {
 
 it('gir serveren ingen slag, vet vi ikke, selv om telefonen har noen fra før', async () => {
   seedGameScores.mockResolvedValueOnce(0);
-  await render(<OpenMatchesNotice bundle={cupBundle()} />);
+  await render(<OpenMatchesNotice bundle={cupBundle()} isWaiting={false} />);
   await waitFor(() => expect(seedGameScores).toHaveBeenCalled());
   await act(async () => undefined);
   expect(line()).toBeNull();
@@ -43,7 +43,7 @@ it('gir serveren ingen slag, vet vi ikke, selv om telefonen har noen fra før', 
 it('sier ingenting når slagene ikke kan hentes, og skjermen står', async () => {
   const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
   seedGameScores.mockRejectedValueOnce(new Error('nett'));
-  await render(<OpenMatchesNotice bundle={cupBundle()} />);
+  await render(<OpenMatchesNotice bundle={cupBundle()} isWaiting={false} />);
   await waitFor(() => expect(log).toHaveBeenCalled());
   expect(line()).toBeNull();
   log.mockRestore();
@@ -55,22 +55,35 @@ describe('en ball i et sluttspill for åtte', () => {
   it('spør hele sluttspillet, der det står om matchene kan avgjøres', async () => {
     const knockout = knockoutFixture({ balls: [ROUND_1[0], { ...ROUND_1[1], status: 'active', holes: 9 }] });
     jest.mocked(fetchKnockout).mockResolvedValue({ ok: true, knockout, canManage: true });
-    await render(<OpenMatchesNotice bundle={ballB()} />);
+    await render(<OpenMatchesNotice bundle={ballB()} isWaiting={false} />);
     expect(await screen.findByTestId('open-matches')).toHaveTextContent(
       '2 matcher har ingen vinner ennå. Avslutter du nå, kan du avgjøre dem etterpå.',
     );
     expect(seedGameScores).not.toHaveBeenCalled();
   });
 
+  it('leses på nytt når slagene som ventet på telefonen, er sendt', async () => {
+    const open = knockoutFixture({ balls: [ROUND_1[0], { ...ROUND_1[1], status: 'active', holes: 9 }] });
+    jest.mocked(fetchKnockout).mockResolvedValue({ ok: true, knockout: open, canManage: true });
+    const bundle = ballB();
+    const { rerender } = await render(<OpenMatchesNotice bundle={bundle} isWaiting={false} />);
+    await screen.findByTestId('open-matches');
+
+    await rerender(<OpenMatchesNotice bundle={bundle} isWaiting />);
+    jest.mocked(fetchKnockout).mockResolvedValue({ ok: true, knockout: knockoutFixture({ balls: [...ROUND_1] }), canManage: true });
+    await rerender(<OpenMatchesNotice bundle={bundle} isWaiting={false} />);
+    await waitFor(() => expect(line()).toBeNull());
+  });
+
   it('sier ingenting når sluttspillet ikke kan leses', async () => {
     jest.mocked(fetchKnockout).mockResolvedValue({ ok: false, reason: 'network' });
-    await render(<OpenMatchesNotice bundle={ballB()} />);
+    await render(<OpenMatchesNotice bundle={ballB()} isWaiting={false} />);
     await waitFor(() => expect(fetchKnockout).toHaveBeenCalledWith('k1'));
     expect(line()).toBeNull();
   });
 });
 
 it('henter ingenting i et annet format', async () => {
-  await render(<OpenMatchesNotice bundle={cupBundle({ game: { gameMode: 'stableford' } })} />);
+  await render(<OpenMatchesNotice bundle={cupBundle({ game: { gameMode: 'stableford' } })} isWaiting={false} />);
   expect(seedGameScores).not.toHaveBeenCalled();
 });

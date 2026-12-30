@@ -1,5 +1,6 @@
 // Type B: the line on the pages that finish a knockout (#3199), and what it reads.
 // The sentences are locked in `lib/knockout/openMatches.test.ts`.
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { buildSupabaseMock } from '@/tests/serverActionMocks';
@@ -7,6 +8,7 @@ import { buildSupabaseMock } from '@/tests/serverActionMocks';
 const { client } = vi.hoisted(() => ({ client: { current: null as unknown } }));
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => client.current }));
 vi.mock('@/lib/scoring/buildModeResultForGame', () => ({ buildModeResultForGame: vi.fn() }));
+vi.mock('./RefreshWhenSent', () => ({ RefreshWhenSent: ({ gameId }: { gameId: string }) => <i data-testid="refresh">{gameId}</i> }));
 vi.mock('@/lib/knockout/readKnockout', () => ({ readGames: vi.fn(), readKnockout: vi.fn() }));
 
 import { miniCupRound } from '@/lib/games/__fixtures__/miniCupRound';
@@ -51,6 +53,8 @@ describe('OpenMatchesNote', () => {
     vi.mocked(readKnockout).mockResolvedValue(drawnKnockout({ b: { lacks: { Finn: [17, 18], Eva: [18] }, status: 'active' } }));
     expect(await note()).toBe('Semifinalen har ingen vinner ennå. Avslutter du nå, kan du avgjøre den etterpå.');
     expect(readKnockout).toHaveBeenCalledWith('k1');
+    // A stroke that was still on its way can give the match a winner.
+    expect(screen.getByTestId('refresh')).toHaveTextContent('r1-2');
   });
 
   it('says nothing when a read failed, and the page still opens', async () => {
@@ -65,5 +69,18 @@ describe('OpenMatchesNote', () => {
   it('reads nothing in another format', async () => {
     expect(await note('stableford')).toBeNull();
     expect(readGames).not.toHaveBeenCalled();
+  });
+});
+
+// The pages are async server components with many reads; the line itself is
+// tested above. This only locks that each of them asks for it.
+describe('the pages that finish a round', () => {
+  it.each([
+    'app/[locale]/games/[id]/avslutt/page.tsx',
+    'app/[locale]/admin/games/[id]/avslutt/page.tsx',
+    'app/[locale]/admin/games/[id]/avslutt-likevel/page.tsx',
+    'app/[locale]/admin/games/[id]/_pult/EndGameBar.tsx',
+  ])('%s', (path) => {
+    expect(readFileSync(path, 'utf8')).toContain('<OpenMatchesNote');
   });
 });

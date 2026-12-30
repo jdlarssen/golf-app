@@ -147,9 +147,9 @@ jest.mock('../components/MissingChoicesNotice', () => ({
   },
 }));
 jest.mock('../components/OpenMatchesNotice', () => ({
-  OpenMatchesNotice: ({ bundle }: { bundle: { game: { id: string } } }) => {
+  OpenMatchesNotice: ({ bundle, isWaiting }: { bundle: { game: { id: string } }; isWaiting: boolean }) => {
     const { Text } = require('react-native');
-    return <Text testID="open-matches">{bundle.game.id}</Text>;
+    return <Text testID="open-matches">{`${bundle.game.id} ${isWaiting ? 'venter' : 'sendt'}`}</Text>;
   },
 }));
 jest.mock('../data/db', () => require('../test/queueGateMock').queueDbMock());
@@ -473,7 +473,7 @@ describe('EndGame', () => {
     setMissing(1);
     await renderScreen();
     expect(screen.getByTestId('missing-choices')).toHaveTextContent(`${GAME_ID} ${mockMe}`);
-    expect(screen.getByTestId('open-matches')).toHaveTextContent(GAME_ID);
+    expect(screen.getByTestId('open-matches')).toHaveTextContent(`${GAME_ID} sendt`);
     await screen.unmount();
     setMissing(0);
     await renderScreen();
@@ -1475,6 +1475,15 @@ describe('EndGame: køsperren (K11-2a)', () => {
     await fireEvent.press(screen.getByTestId('end-game-submit'));
     expect(screen.queryByTestId('end-game-confirm')).toBeNull();
     expect(finishRound).not.toHaveBeenCalled();
+  });
+
+  it('linja om matcher uten vinner får vite når slagene i køen er sendt', async () => {
+    allIn();
+    mockQueueState.strokes = [queuedStroke(`${GAME_ID}:${MATE}:18`)];
+    await renderScreen();
+    await waitFor(() => expect(screen.getByTestId('open-matches')).toHaveTextContent(`${GAME_ID} venter`));
+    mockQueueState.strokes = [];
+    await waitFor(() => expect(screen.getByTestId('open-matches')).toHaveTextContent(`${GAME_ID} sendt`), { timeout: 4000 });
   });
 
   it('et slag som kommer i køen mens bekreft-steget står åpent, holder avslutningen igjen', async () => {
