@@ -20,8 +20,8 @@ type Column = Pick<KnockoutTreeColumn, 'key' | 'title'> & {
 
 /** Until the page has measured: a common phone. The first column looks the same there as on most of them. */
 const PHONE = { viewWidth: 390, room: 450, rem: 16, isWide: false };
-/** The column names, the bottom navigation and the air above it. */
-const BELOW = 22 + 80;
+/** The column names, and the bottom navigation with the air above it. In rem. */
+const BELOW = 1.375 + 5;
 /** «vinneren av ball C eller D» has room at 15 px. «Anna eller vinneren av ball B» is longer. */
 const LONG_NAME = 26;
 /** As wide as a result can be. */
@@ -44,14 +44,18 @@ export function KnockoutTree({ columns, label, wide }: { columns: Column[]; labe
     });
   }, [counts, screen, isWide]);
   const frame = treeFrame(layout, isWide ? 0 : offset);
+  // The air between the names in the sketch, by how high the card is. Large text takes it.
+  const { cardHeight } = layout;
+  const gap = Math.min(cardHeight >= 62 ? 8 : cardHeight >= 58 ? 4 : 0, cardHeight - 4 - 2.5 * screen.rem);
 
   const measure = useEffectEvent((width: number) => {
     // The browser's own bars come and go while the page scrolls. Only a new width measures again.
     if (width === screen.viewWidth && screen !== PHONE) return;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || PHONE.rem;
     setScreen({
       viewWidth: width,
-      room: window.innerHeight - (root.current!.getBoundingClientRect().top + window.scrollY) - BELOW,
-      rem: parseFloat(getComputedStyle(document.documentElement).fontSize) || PHONE.rem,
+      room: window.innerHeight - (root.current!.getBoundingClientRect().top + window.scrollY) - BELOW * rem,
+      rem,
       isWide: window.matchMedia(`(min-width: ${wide.from}px)`).matches,
     });
   });
@@ -73,7 +77,7 @@ export function KnockoutTree({ columns, label, wide }: { columns: Column[]; labe
           className="relative"
           style={{ width: isWide ? layout.width : '100%', transform: isWide ? undefined : `translateX(${-offset}px)` }}
         >
-          <div className={`h-[22px] ${wide.heads}`} />
+          <div className={`h-[1.375rem] ${wide.heads}`} />
           <div style={{ height: layout.height }} className="relative">
             <svg aria-hidden="true" className="absolute left-0 top-0 size-px overflow-visible" fill="none" strokeWidth={2}>
               {frame.lines.map((line, i) => (
@@ -84,14 +88,14 @@ export function KnockoutTree({ columns, label, wide }: { columns: Column[]; labe
           {columns.map((column, c) => (
             <section key={column.key} className="absolute inset-x-0 top-0">
               <h2
-                className={`h-[22px] ${wide.heads} w-max text-xs font-semibold text-muted`}
+                className={`h-[1.375rem] ${wide.heads} w-max text-xs font-semibold text-muted`}
                 style={{ transform: `translateX(${frame.columns[c].left}px)` }}
               >
                 {column.title}
               </h2>
               <ul className="relative">
                 {column.matches.map((match, i) => (
-                  <MatchCard key={match.key} match={match} column={frame.columns[c]} card={i} height={layout.cardHeight} />
+                  <MatchCard key={match.key} match={match} column={frame.columns[c]} card={i} height={cardHeight} gap={gap} />
                 ))}
               </ul>
             </section>
@@ -150,15 +154,15 @@ function MatchCard({
   column: { right, width, scale, y, room },
   card,
   height,
+  gap,
 }: {
   match: Column['matches'][number];
   column: TreeFrame['columns'][number];
   card: number;
   height: number;
+  gap: number;
 }) {
   const { sides, note, result, label } = match;
-  // The air between the names in the sketch, by how high the card is.
-  const gap = height >= 62 ? 8 : height >= 58 ? 4 : 0;
   return (
     <li
       data-testid={`knockout-tree-${match.key}`}
