@@ -489,7 +489,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     justifyContent: 'center',
   },
-  pillText: { ...interLine(14, 20, { multiline: true }), fontFamily: FONTS.sansMedium },
+  pillText: { ...interLine(14, 20, { multiline: true }), fontFamily: FONTS.sansMedium, textAlign: 'center' },
   semi: { fontFamily: FONTS.sansSemiBold },
   stepper: { minHeight: 50, borderWidth: 1, borderRadius: 12, flexDirection: 'row', alignItems: 'center' },
   stepButton: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },

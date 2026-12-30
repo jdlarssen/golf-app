@@ -387,14 +387,14 @@ const styles = StyleSheet.create({
   },
   heading: { ...fraunces(500, 28) },
   pill: {
-    height: TAP,
+    minHeight: TAP, paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: 999,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pillText: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold },
+  pillText: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   waiting: { opacity: 0.6 },
   status: {
     ...interLine(13, 16, { multiline: true }),

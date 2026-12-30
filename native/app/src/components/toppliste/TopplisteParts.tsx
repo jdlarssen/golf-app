@@ -380,8 +380,8 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
   },
-  tabHit: { flex: 1, minWidth: 0, height: TAP, marginVertical: -2 },
-  tabPill: { height: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  tabHit: { flex: 1, minWidth: 0, minHeight: TAP, marginVertical: -2 },
+  tabPill: { minHeight: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   tabText: { ...TAB, fontFamily: FONTS.sansSemiBold },
 
   youCard: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
@@ -462,7 +462,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  retryText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold },
+  retryText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 
   subtitleBone: { height: 16, justifyContent: 'center', marginTop: 2 },
   boneLine15: { height: 15, justifyContent: 'center' },

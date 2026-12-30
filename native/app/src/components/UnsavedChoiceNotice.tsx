@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
     justifyContent: 'center',
   },
-  actionText: { fontSize: 12, fontFamily: FONTS.sansSemiBold },
+  actionText: { fontSize: 12, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   // 44 pt å treffe på, uten å gjøre boksen høyere.
   close: { width: TAP, height: TAP, marginTop: -8, alignItems: 'center', justifyContent: 'center' },
 });

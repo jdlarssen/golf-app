@@ -183,8 +183,8 @@ const styles = StyleSheet.create({
   },
   hint: { ...interLine(13, 16), fontFamily: FONTS.sans },
   actions: { gap: 6, marginTop: 8 },
-  submit: { height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  submitText: { fontSize: 16, fontFamily: FONTS.sansSemiBold },
-  cancel: { height: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  cancelText: { fontSize: 15, fontFamily: FONTS.sansSemiBold },
+  submit: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  submitText: { fontSize: 16, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
+  cancel: { minHeight: 44, paddingVertical: 8, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  cancelText: { fontSize: 15, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

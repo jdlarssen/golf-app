@@ -1710,7 +1710,7 @@ const styles = StyleSheet.create({
   deliveriesButton: { alignSelf: 'flex-start' },
   deliveriesButtonGap: { marginTop: 2 },
   pillText14: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold },
-  pillText15: { ...interLine(15, 19), fontFamily: FONTS.sansSemiBold },
+  pillText15: { ...interLine(15, 19), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   deliveries: { marginTop: 4 },
   deliveryRow: {
     flexDirection: 'row',
@@ -1811,18 +1811,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   submit: {
-    height: 52,
+    minHeight: 52, paddingVertical: 8, paddingHorizontal: 16,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  submitText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold },
+  submitText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   barHint: {
     ...interLine(12, 16.8, { multiline: true }),
     fontFamily: FONTS.sans,
     textAlign: 'center',
   },
-  cancel: { height: TAP, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  cancel: { minHeight: TAP, paddingVertical: 8, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
 
   // Bekreft-steget.
   savedRow: {

@@ -294,6 +294,6 @@ const styles = StyleSheet.create({
   intro: { ...INTRO_LINE, fontFamily: FONTS.sans, marginTop: INTRO_LINE.marginTop + 4 },
   cardWrap: { paddingHorizontal: 20 },
   actions: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, marginTop: 16 },
-  action: { flex: 1, height: 48, marginTop: 0 },
+  action: { flex: 1, minHeight: 48, paddingVertical: 8, marginTop: 0 },
   state: { paddingHorizontal: 20, marginTop: 16 },
 });

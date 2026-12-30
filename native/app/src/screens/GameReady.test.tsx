@@ -197,7 +197,7 @@ describe('knappene (#3097 tillegg 5, punkt 9)', () => {
     expect(primary.backgroundColor).toBeTruthy();
     expect(share.backgroundColor).not.toBe(primary.backgroundColor);
     expect(copy.backgroundColor).not.toBe(primary.backgroundColor);
-    expect(primary.height).toBeGreaterThan(share.minHeight as number);
+    expect(primary.minHeight).toBeGreaterThan(share.minHeight as number);
     // De to rolige står på samme rad som søsken, hovedknappen under.
     const row = screen.getByTestId('game-ready-share').parent;
     expect(row).toBe(screen.getByTestId('game-ready-copy').parent);
@@ -216,7 +216,7 @@ describe('knappene (#3097 tillegg 5, punkt 9)', () => {
     expect(share.backgroundColor).toBeTruthy();
     expect(copy.backgroundColor).not.toBe(share.backgroundColor);
     expect(go.backgroundColor).not.toBe(share.backgroundColor);
-    expect(share.height).toBeGreaterThan(copy.minHeight as number);
+    expect(share.minHeight).toBeGreaterThan(copy.minHeight as number);
     expect(copy.minHeight).toBe(go.minHeight);
     expect(copy.flex).toBe(go.flex);
     expect(copy.borderWidth).toBe(go.borderWidth);

@@ -232,6 +232,8 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   });
   const barShownRef = useRef(true);
   const [barShown, setBarShown] = useState(true);
+  // The bar grows with large text, so the room under the content is measured.
+  const [measuredBar, setMeasuredBar] = useState<number | null>(null);
   // «Se over og lever scorekortet» ruller uten animasjon når telefonen ber om
   // redusert bevegelse. Leses bare ved trykk, så en ref holder.
   const reduceMotion = useRef(false);
@@ -490,7 +492,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     missing,
     teamMode: sharedHoles,
   });
-  const barHeight = roundDoneBarHeight(insets.bottom);
+  const barHeight = measuredBar ?? roundDoneBarHeight(insets.bottom);
   const showBar = roundDone != null && barShown;
   // Leses i hendelsene, så de ser denne tegningens oppsummering. Uten
   // oppsummering finnes ingen linje å flytte på.
@@ -1088,6 +1090,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
             scrollRef.current?.scrollTo({ y: scorecardTop.current, animated: !reduceMotion.current })
           }
           onBack={() => openHole(gameLastHole(bundle.game))}
+          onHeight={setMeasuredBar}
         />
       ) : null}
     </View>

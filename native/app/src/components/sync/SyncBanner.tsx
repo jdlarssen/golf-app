@@ -303,6 +303,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     justifyContent: 'center',
   },
-  actionText: { fontSize: 12, fontFamily: FONTS.sansSemiBold },
+  actionText: { fontSize: 12, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   disabled: { opacity: 0.5 },
 });

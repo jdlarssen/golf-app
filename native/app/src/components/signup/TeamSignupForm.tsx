@@ -544,7 +544,7 @@ const styles = StyleSheet.create({
   editInput: { flex: 1, fontSize: 24, fontFamily: EDIT_LINE.fontFamily, paddingVertical: 0 },
   counter: { fontSize: 13, fontFamily: FONTS.sans, fontVariant: ['tabular-nums'] },
   done: { minHeight: TAP, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center' },
-  doneText: { fontSize: 14, fontFamily: FONTS.sansSemiBold },
+  doneText: { fontSize: 14, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   error: { ...interLine(13, 16, { multiline: true }), fontFamily: FONTS.sans, paddingTop: 6, paddingHorizontal: 20 },
   dockError: { ...interLine(13, 18, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
   hidden: { opacity: 0 },

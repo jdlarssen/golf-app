@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
   body: { ...interLine(13, 16, { multiline: true }), fontFamily: FONTS.sans, marginTop: 2 },
   cta: {
     alignSelf: 'flex-start',
-    height: TAP,
+    minHeight: TAP, paddingVertical: 8,
     marginTop: 10,
     marginLeft: 42,
     paddingHorizontal: 18,
@@ -141,5 +141,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ctaText: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold },
+  ctaText: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

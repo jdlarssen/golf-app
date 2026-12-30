@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
   error: { marginTop: 6 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginTop: 8 },
   enable: { minHeight: 44, borderRadius: 999, paddingHorizontal: 18, justifyContent: 'center' },
-  enableText: { ...interLine(14, 18), fontFamily: FONTS.sansMedium },
+  enableText: { ...interLine(14, 18), fontFamily: FONTS.sansMedium, textAlign: 'center' },
   later: { minHeight: 44, paddingHorizontal: 14, justifyContent: 'center' },
   laterText: { ...interLine(14, 18), fontFamily: FONTS.sans },
   busy: { opacity: 0.6 },

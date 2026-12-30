@@ -211,9 +211,9 @@ const styles = StyleSheet.create({
   },
   whoNames: { ...interLine(15, 20), fontFamily: FONTS.sans, marginTop: 2 + interLine(15, 20).marginTop },
   // `.cta`: 52 høy, 12 over.
-  cta: { height: 52, marginTop: 12, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  cta: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, marginTop: 12, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   ctaOff: { opacity: 0.45 },
-  ctaText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold },
+  ctaText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   hint: { ...interLine(12, 16), fontFamily: FONTS.sans, textAlign: 'center', marginTop: 8 },
   // `.okbox`: 12 over, 12 og 14 inn, 14 i hjørnene.
   okBox: {

@@ -672,7 +672,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     justifyContent: 'center',
   },
-  showAllText: { ...interLine(14, 18), fontFamily: FONTS.sansSemiBold },
+  showAllText: { ...interLine(14, 18), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   gridHint: { marginTop: 10 },
   list: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
   // #3105: navnet beholder 120 pt, som nettets 8rem. Et langt tee-navn («Black –

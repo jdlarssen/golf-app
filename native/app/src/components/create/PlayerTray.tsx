@@ -157,8 +157,8 @@ const styles = StyleSheet.create({
   initials: { ...interLine(10, 12), fontFamily: FONTS.sansSemiBold },
   count: { flex: 1, ...interLine(14, 20) },
   countNumber: { ...fraunces(600, 18, 22), fontVariant: ['tabular-nums'] },
-  button: { height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold },
+  button: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   dimmed: { opacity: 0.5 },
   hint: { ...interLine(12, 16), textAlign: 'center' },
 });

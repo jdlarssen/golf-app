@@ -130,5 +130,5 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     marginTop: 8,
   },
-  ctaText: { ...CTA, fontFamily: FONTS.sansMedium },
+  ctaText: { ...CTA, fontFamily: FONTS.sansMedium, textAlign: 'center' },
 });

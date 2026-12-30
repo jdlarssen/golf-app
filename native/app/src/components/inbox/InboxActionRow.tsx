@@ -98,12 +98,12 @@ const styles = StyleSheet.create({
   subtitle: { ...interLine(13, 16, { multiline: true }), fontFamily: FONTS.sans },
   buttons: { flexDirection: 'row', gap: 8, marginTop: 10, paddingLeft: 22 },
   button: {
-    height: TAP,
+    minHeight: TAP, paddingVertical: 8,
     paddingHorizontal: 18,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonText: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold },
+  buttonText: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   waiting: { opacity: 0.6 },
 });

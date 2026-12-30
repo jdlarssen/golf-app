@@ -234,7 +234,7 @@ const styles = StyleSheet.create({
   gridRow: { flexDirection: 'row', gap: 8 },
   holeCell: { flex: 1 },
   hole: { minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  holeText: { ...fraunces(600, 18, 22), fontVariant: ['tabular-nums'] },
+  holeText: { ...fraunces(600, 18, 22), fontVariant: ['tabular-nums'], textAlign: 'center' },
   later: {
     marginTop: 12,
     minHeight: 48,
@@ -243,5 +243,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  laterText: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold },
+  laterText: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

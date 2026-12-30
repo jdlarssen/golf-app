@@ -395,7 +395,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  yearText: { fontSize: 14, fontFamily: FONTS.sansMedium, fontVariant: ['tabular-nums'] },
+  yearText: { fontSize: 14, fontFamily: FONTS.sansMedium, fontVariant: ['tabular-nums'], textAlign: 'center' },
   brags: { marginTop: 14 },
   microLabel: {
     fontSize: 12,

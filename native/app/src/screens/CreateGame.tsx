@@ -2241,8 +2241,8 @@ const styles = StyleSheet.create({
   miniCupTitle: { marginHorizontal: -4 },
   // Nettets undertekst på steg 4: 13 pt dempet, 4 under tittelen.
   stepSubtitle: { ...interLine(13, 17, { multiline: true }), fontFamily: FONTS.sans, marginTop: 4 },
-  next: { height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', marginTop: 18, marginHorizontal: -4 },
-  nextText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold },
+  next: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center', marginTop: 18, marginHorizontal: -4 },
+  nextText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   nextHint: { ...interLine(12, 15, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center', marginTop: 8 },
   dimmed: { opacity: 0.5 },
 });

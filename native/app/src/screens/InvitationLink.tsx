@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1 },
   card: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 14, marginTop: 16, marginHorizontal: 16 },
   body: { ...interLine(15, 21.75, { multiline: true }), fontFamily: FONTS.sans },
-  button: { height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { fontSize: 15, fontFamily: FONTS.sansSemiBold },
+  button: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { fontSize: 15, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   flush: { marginTop: 0 },
 });

@@ -121,6 +121,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  copyText: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold },
+  copyText: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   arrange: { ...interLine(13, 16), fontFamily: FONTS.sans },
 });
