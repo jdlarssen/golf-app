@@ -143,9 +143,8 @@ Svarene øverst i skjemaet:
 | App activity → Other user-generated content | Slagene, rundene, resultatene, spillnavnene og handicapet spilleren oppgir. Fra bygg 15 også premie- og sponsorteksten på premiebordet (`FeeAndPrizes.tsx`, `PrizeTable.tsx`), lagnavnet kapteinen skriver (`TeamSignupForm.tsx`, `CreateCup.tsx`) og hilsenen i en påmelding (`RoundInvite.tsx`). Fra første bygg etter #3044 også svarene på spørreskjemaet om en liga (`LeagueSurvey.tsx`), med fire valgfrie tekstfelt. Også teksten i en rapport om en spiller eller en runde (`app/api/reports/route.ts`). | Nei | Påkrevd | App functionality, Analytics |
 | Financial info → Purchase history | At arrangøren har krysset av for at en spiller har betalt startkontingenten (`game_players.paid_at`; `native/app/src/data/payments.ts`, `PaymentStatus.tsx`). Betalingen skjer hos Vipps eller arrangørens egen lenke, og appen ser den aldri. Vi oppgir avkrysningen likevel, som en tolkning. | Nei | Valgfri (bare når arrangøren bruker kontingent) | App functionality |
 
-Grunnen når et kort sendes tilbake står under «Other in-app messages» her, men under
-«Other User Content» hos Apple, fordi Apples meldingstype gjelder e-post og SMS. Begge
-oppgir den samme teksten (se `app-store-metadata.md`).
+Grunnen når et kort sendes tilbake og hilsenen i en påmelding står under «Other in-app
+messages» her og under «Emails or Text Messages» hos Apple (se `app-store-metadata.md`).
 
 Dette hakes **ikke** av, og her er grunnen:
 
