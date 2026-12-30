@@ -187,6 +187,22 @@ export function formatTeeOffDateLocale(
 }
 
 /**
+ * «søndag 10.10» (nb) / «Sunday 10 October» (en): the weekday and the day in full, as the
+ * app writes them in a knockout (#3199). The caller has the capital letter.
+ */
+export function formatWeekdayAndDay(date: Date, locale: AppLocale, zone: string = OSLO): string {
+  const isNo = locale === 'no';
+  const parts = new Intl.DateTimeFormat(intlLocaleTag(locale), {
+    timeZone: zone,
+    weekday: 'long',
+    day: isNo ? '2-digit' : 'numeric',
+    month: isNo ? '2-digit' : 'long',
+  }).formatToParts(date);
+  const part = (type: 'weekday' | 'day' | 'month') => parts.find((p) => p.type === type)?.value ?? '';
+  return `${part('weekday')} ${part('day')}${isNo ? '.' : ' '}${part('month')}`;
+}
+
+/**
  * Locale-aware tee-off date + time parts in one call. Thin composition of
  * `formatTeeOffDateLocale` + `formatTeeOffTimeLocale` — the single place that
  * computes both halves of a «{date} {sep} {time}» tee-off line, so Home's

@@ -7,6 +7,7 @@ export function AppShell({
   showVersion = true,
   flush = false,
   bgClassName = 'bg-bg',
+  widthClassName = 'max-w-md',
 }: {
   children: ReactNode;
   showVersion?: boolean;
@@ -21,6 +22,8 @@ export function AppShell({
    * stays so nothing ends up behind the bottom nav.
    */
   flush?: boolean;
+  /** How wide the page can be. The knockout's tree (#3199) takes more on a wide screen. */
+  widthClassName?: string;
 }) {
   // Bunn-padding klarerer den vedvarende bunn-nav-en (#355, rendret globalt i
   // app/layout.tsx) + iPhone home-indicator. På de få nav-løse AppShell-sidene
@@ -30,8 +33,8 @@ export function AppShell({
       <main
         className={
           flush
-            ? 'max-w-md mx-auto pb-[calc(5rem+env(safe-area-inset-bottom,0px))]'
-            : 'max-w-md mx-auto px-5 py-8 pb-[calc(5rem+env(safe-area-inset-bottom,0px))]'
+            ? `${widthClassName} mx-auto pb-[calc(5rem+env(safe-area-inset-bottom,0px))]`
+            : `${widthClassName} mx-auto px-5 py-8 pb-[calc(5rem+env(safe-area-inset-bottom,0px))]`
         }
       >
         {children}

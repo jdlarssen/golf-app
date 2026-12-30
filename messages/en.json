@@ -9287,6 +9287,13 @@
       "failed": "Something went wrong. Check whether it says sent before you try again."
     }
   },
+  "knockoutPage": {
+    "kicker": "Knockout",
+    "seeAll": "See the whole knockout",
+    "round2InApp": "You set up round 2 in the app.",
+    "decideInApp": "{n, plural, one {You decide the match in the app.} other {You decide the matches in the app.}}",
+    "treeLabel": "The way to the final"
+  },
   "miniCup": {
     "unknownSetup": "The app doesn't know this setup yet",
     "unknownSetupWeb": "The website doesn't know this setup yet",

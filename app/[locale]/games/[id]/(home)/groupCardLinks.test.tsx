@@ -36,6 +36,7 @@ vi.mock('./ScheduledActionsCard', () => ({
 vi.mock('../GameStartListener', () => ({ GameStartListener: () => null }));
 vi.mock('./FlightRoster', () => ({ FlightRoster: () => null, FlightRosterSkeleton: () => null }));
 vi.mock('./CupStandingsLink', () => ({ CupStandingsLink: () => null }));
+vi.mock('../KnockoutLink', () => ({ KnockoutLink: () => null }));
 
 import GameHomePage from './page';
 import { OrganiserGameView } from './OrganiserGameView';

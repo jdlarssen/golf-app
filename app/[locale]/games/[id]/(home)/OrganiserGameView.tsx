@@ -21,6 +21,7 @@ import { FinishGameCard } from './FinishGameCard';
 import { LiveFollowControl } from './LiveFollowControl';
 import { CeremonyEntry } from './CeremonyEntry';
 import { CupStandingsLink } from './CupStandingsLink';
+import { KnockoutLink } from '../KnockoutLink';
 import { GameStartListener } from '../GameStartListener';
 import { nonPlayerGameDoor } from '@/lib/games/nonPlayerGameDoor';
 import { isGroupScorecard, resultPlace } from '@/lib/games/groupScorecard';
@@ -178,6 +179,7 @@ export async function OrganiserGameView({
 
           <Suspense fallback={null}>
             <CupStandingsLink tournamentId={game.tournament_id} />
+            <KnockoutLink gameId={id} modeConfig={game.mode_config} />
           </Suspense>
 
           <div className="pt-2">
