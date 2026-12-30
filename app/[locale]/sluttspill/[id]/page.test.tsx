@@ -32,7 +32,18 @@ const show = async () => render(await open());
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  // The tree measures itself: a phone.
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private answer: (entries: { contentRect: { width: number } }[]) => void) {}
+      observe() {
+        this.answer([{ contentRect: { width: 390 } }]);
+      }
+      disconnect() {}
+    },
+  );
   viewer.mockResolvedValue('Anna');
   canView.mockResolvedValue({ data: true, error: null });
   readKnockout.mockResolvedValue({ ...drawnKnockout(), createdBy: 'Ragna' });
