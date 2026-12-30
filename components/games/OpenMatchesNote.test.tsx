@@ -22,7 +22,7 @@ import { OpenMatchesNote } from './OpenMatchesNote';
 
 const FOUR = buildMiniCupConfig();
 const BALL_B = buildKnockoutBallConfig({ bracket: { size: 8, round: 1, ball: 2 } });
-const game = (config: typeof FOUR) => vi.mocked(readGames).mockResolvedValue([{ id: 'r1-2', course_id: 'c1', mode_config: stampNewGameModeConfig(config) }] as never);
+const game = (config: typeof FOUR) => vi.mocked(readGames).mockResolvedValue([{ id: 'r1-2', game_mode: 'mini_cup', course_id: 'c1', mode_config: stampNewGameModeConfig(config) }] as never);
 
 async function note(gameMode: GameMode = 'mini_cup') {
   render(<>{await OpenMatchesNote({ gameId: 'r1-2', gameMode })}</>);

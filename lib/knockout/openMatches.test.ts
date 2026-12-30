@@ -9,7 +9,7 @@ import en from '@/messages/en.json';
 import no from '@/messages/no.json';
 import type { KnockoutMatchName } from './bracket';
 import { knockoutList } from './listText';
-import { openFinalsLine, openMatchesLine } from './openMatches';
+import { openFinals, openFinalsLine, openMatchesLine } from './openMatches';
 import { drawnKnockout } from './testing/drawnKnockout';
 import type { KnockoutView } from './view';
 
@@ -26,17 +26,19 @@ describe('four players', () => {
     return { ...played, matches: played.matches.map((m) => (ids.includes(m.id) ? { ...m, status: 'playing' as const } : m)) };
   };
 
+  const line = (result: ReturnType<typeof miniCupRound>) => openFinalsLine(openFinals(result), t);
+
   it('names the finals without a winner', () => {
-    expect(openFinalsLine(miniCupRound(), t)).toBeNull();
-    expect(openFinalsLine(open('final'), t)).toBe(FINAL);
-    expect(openFinalsLine(open('bronze'), t)).toBe(BRONZE);
-    expect(openFinalsLine(miniCupRound({ through: 12 }), t)).toBe(BOTH);
+    expect(line(miniCupRound())).toBeNull();
+    expect(line(open('final'))).toBe(FINAL);
+    expect(line(open('bronze'))).toBe(BRONZE);
+    expect(line(miniCupRound({ through: 12 }))).toBe(BOTH);
     // A semifinal without a winner leaves both finals without players.
-    expect(openFinalsLine(miniCupRound({ through: 3 }), t)).toBe(BOTH);
+    expect(line(miniCupRound({ through: 3 }))).toBe(BOTH);
   });
 
   it('says nothing about a setup it does not know', () => {
-    expect(openFinalsLine({ ...miniCupRound(), matches: [] }, t)).toBeNull();
+    expect(line({ ...miniCupRound(), matches: [] })).toBeNull();
   });
 });
 
