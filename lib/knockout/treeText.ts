@@ -114,7 +114,8 @@ const fourIn = (view: KnockoutView, ball: number, { nameOf }: KnockoutListOption
 const placeKey = ({ round, ball, id }: Place) => `${round}-${ball}-${id}`;
 const roundOf = (rounds: KnockoutListRound[], no: KnockoutRound) => rounds.find((round) => round.round === no)!;
 const hasWinner = ({ sides }: KnockoutListRow) => sides?.some((side) => side.won) ?? false;
-const waitsForOrganiser = (row: KnockoutListRow) => row.decide !== null && !hasWinner(row);
+/** A match the organiser can decide, and nobody has won. */
+export const waitsForOrganiser = (row: KnockoutListRow) => row.decide !== null && !hasWinner(row);
 
 /** The way to the final, from the first column. */
 function columnsOf(size: KnockoutSize): Place[][] {

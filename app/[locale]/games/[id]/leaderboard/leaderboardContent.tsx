@@ -521,6 +521,7 @@ export async function renderLeaderboardContent({
       backHref,
       courseName,
       viewerUserId,
+      publicView,
       prizeAwardsNode,
     });
   }

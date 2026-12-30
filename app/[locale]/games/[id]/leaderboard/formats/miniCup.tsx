@@ -40,10 +40,12 @@ export async function renderMiniCup(opts: {
   backHref: string;
   courseName: string | null;
   viewerUserId: string;
+  /** The public board. It has no way to the whole knockout. */
+  publicView: boolean;
   /** #1051: the prizes, under the matches on a finished board. */
   prizeAwardsNode?: ReactNode;
 }) {
-  const { gameId, game, gwp, rawHolesRows, rawScoresRows, backHref, courseName, viewerUserId, prizeAwardsNode } = opts;
+  const { gameId, game, gwp, rawHolesRows, rawScoresRows, backHref, courseName, viewerUserId, publicView, prizeAwardsNode } = opts;
   if (isUnknownMiniCupSetup(game.game_mode, game.mode_config)) {
     return (
       <UnknownFormatView
@@ -77,7 +79,7 @@ export async function renderMiniCup(opts: {
     gameName: game.name,
     backHref,
     nameOf: (userId: string) => names.get(userId) ?? unknownPlayer,
-    knockoutLink: await KnockoutLink({ gameId, modeConfig: game.mode_config }),
+    knockoutLink: publicView ? null : await KnockoutLink({ gameId, modeConfig: game.mode_config }),
   };
   if (game.status !== 'finished') {
     return <MiniCupLiveView {...shared} anyStrokes={rawScoresRows.some((s) => s.strokes !== null)} />;

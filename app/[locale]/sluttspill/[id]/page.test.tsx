@@ -34,16 +34,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   // The tree measures itself: a phone.
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      constructor(private answer: (entries: { contentRect: { width: number } }[]) => void) {}
-      observe() {
-        this.answer([{ contentRect: { width: 390 } }]);
-      }
-      disconnect() {}
-    },
-  );
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   viewer.mockResolvedValue('Anna');
   canView.mockResolvedValue({ data: true, error: null });
   readKnockout.mockResolvedValue({ ...drawnKnockout(), createdBy: 'Ragna' });
@@ -76,6 +67,12 @@ describe('who gets the page', () => {
     expect(canView).not.toHaveBeenCalled();
   });
 
+  it('asks for the id as the database writes it, so a link in capitals works too', async () => {
+    render(await open(ID.toUpperCase()));
+    expect(canView).toHaveBeenCalledWith('can_view_knockout', { p_knockout_id: ID });
+    expect(readKnockout).toHaveBeenCalledWith(ID);
+  });
+
   it('is an error, not «not found», when nobody can say who may see it', async () => {
     canView.mockResolvedValue({ data: null, error: { message: 'timeout' } });
     await expect(open()).rejects.toThrow('timeout');
@@ -99,6 +96,18 @@ describe('what stands on it', () => {
     expect(within(tree).getAllByRole('listitem')).toHaveLength(4 + 2 + 1);
     expect(screen.getByRole('heading', { name: 'Matchene om plass' })).toBeInTheDocument();
     expect(screen.getByTestId('knockout-placings')).toHaveTextContent('Plasskampene i runde 1');
+  });
+
+  it('says that the clock is local when the knockout is in another time zone', async () => {
+    drawn({});
+    const norway = await show();
+    expect(norway.container).toHaveTextContent('kl. 09:20');
+    expect(norway.container).not.toHaveTextContent('lokal tid');
+    norway.unmount();
+
+    const { balls } = drawnKnockout();
+    drawn({}, { balls: balls.map((ball) => ({ ...ball, timeZone: 'Atlantic/Canary' })) });
+    expect((await show()).container).toHaveTextContent('kl. 08:20 lokal tid');
   });
 
   it('has no button for the organiser, only where it is done', async () => {
@@ -141,5 +150,16 @@ describe('what stands on it', () => {
     expect(screen.queryByTestId('knockout-tree')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Runde 1' })).toBeInTheDocument();
     expect(screen.getByText('En ball er slettet. Sluttspillet kan ikke fortsette.')).toBeInTheDocument();
+  });
+
+  it('tells the organiser where a match is decided when it is stopped too', async () => {
+    drawn(OPEN_BALL_A, { state: 'stopped' });
+    const { unmount } = await show();
+    expect(screen.queryByText('Matchen avgjør du i appen.')).toBeNull();
+    unmount();
+
+    viewer.mockResolvedValue('Ragna');
+    await show();
+    expect(screen.getByText('Matchen avgjør du i appen.')).toBeInTheDocument();
   });
 });

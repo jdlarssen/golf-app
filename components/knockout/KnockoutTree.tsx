@@ -35,39 +35,40 @@ export function KnockoutTree({ columns, label, wide }: TreeProps) {
   const root = useRef<HTMLDivElement>(null);
   const [screen, setScreen] = useState<Screen | null>(null);
 
-  const measure = useEffectEvent((width: number) => {
-    // The browser's own bars come and go while the page scrolls. Only a new width measures again.
-    if (width === screen?.viewWidth) return;
+  const measure = useEffectEvent(() => {
+    const viewWidth = root.current!.clientWidth;
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || PHONE.rem;
+    // The browser's own bars come and go while the page scrolls. Only a new width or another
+    // text size measures again.
+    if (viewWidth === screen?.viewWidth && rem === screen.rem) return;
     setScreen({
-      viewWidth: width,
+      viewWidth,
       room: window.innerHeight - (root.current!.getBoundingClientRect().top + window.scrollY) - BELOW * rem,
       rem,
       isWide: window.matchMedia(`(min-width: ${wide.from}px)`).matches,
     });
   });
   useLayoutEffect(() => {
-    // It answers once at the start, before anything is painted.
-    const observer = new ResizeObserver(([entry]) => measure(entry.contentRect.width));
+    // The first time before the browser paints. The observer answers later than that.
+    measure();
+    const observer = new ResizeObserver(() => measure());
     observer.observe(root.current!);
     return () => observer.disconnect();
   }, []);
 
   const tree = { columns, label, wide };
   return (
-    <div ref={root} data-testid="knockout-tree" className={`mt-3.5 ${wide.tree}`}>
-      {screen ? (
-        <Tree {...tree} screen={screen} />
-      ) : (
-        // Both, and the browser shows the one that fits. A wide screen never sees the phone's tree first.
-        <>
-          <div className={wide.hidden}>
-            <Tree {...tree} screen={PHONE} />
-          </div>
-          <div className={`hidden ${wide.shown}`}>
-            <Tree {...tree} screen={WIDE_SCREEN} />
-          </div>
-        </>
+    <div ref={root} data-testid="knockout-tree" data-focus-inset className={`mt-3.5 ${wide.tree}`}>
+      {/* The server draws both, and the browser shows the one that fits. A wide screen never sees the phone's tree first. */}
+      {screen?.isWide ? null : (
+        <div className={wide.hidden}>
+          <Tree {...tree} screen={screen ?? PHONE} />
+        </div>
+      )}
+      {screen && !screen.isWide ? null : (
+        <div className={`hidden ${wide.shown}`}>
+          <Tree {...tree} screen={screen ?? WIDE_SCREEN} />
+        </div>
       )}
     </div>
   );
@@ -143,15 +144,21 @@ function DragBox({
   viewWidth: number;
   onScroll: (offset: number) => void;
 }) {
+  const box = useRef<HTMLDivElement>(null);
+  // It can have been dragged before the page was ready to hear it.
+  const readStart = useEffectEvent(() => onScroll(box.current!.scrollLeft));
+  useLayoutEffect(() => readStart(), []);
   // A mouse has no finger to drag with, so holding the button down and pulling does the same.
   const [heldAt, setHeldAt] = useState<number | null>(null);
   const hold = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    // Control and a click opens the menu on a Mac.
+    if (e.pointerType !== 'mouse' || e.button !== 0 || e.ctrlKey) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     setHeldAt(e.clientX + e.currentTarget.scrollLeft);
   };
   return (
     <div
+      ref={box}
       role="region"
       aria-label={label}
       tabIndex={0}
@@ -159,7 +166,10 @@ function DragBox({
       onScroll={(e) => onScroll(e.currentTarget.scrollLeft)}
       onPointerDown={hold}
       onPointerMove={(e) => {
-        if (heldAt !== null) e.currentTarget.scrollLeft = heldAt - e.clientX;
+        if (heldAt === null) return;
+        // The button can come up where the page does not hear it.
+        if (e.buttons === 0) setHeldAt(null);
+        else e.currentTarget.scrollLeft = heldAt - e.clientX;
       }}
       onPointerUp={() => setHeldAt(null)}
       onPointerCancel={() => setHeldAt(null)}

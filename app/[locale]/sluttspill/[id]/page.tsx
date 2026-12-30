@@ -10,15 +10,15 @@ import { AppShell } from '@/components/ui/AppShell';
 import { TopBar } from '@/components/ui/TopBar';
 import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import { teeShotNames } from '@/lib/games/teeShotNames';
-import { formatWeekdayAndDay, formatTeeOffTimeLocale } from '@/lib/i18n/format';
+import { formatWeekdayAndDay, formatTeeOffClockLocale } from '@/lib/i18n/format';
 import { isGlobalAdmin } from '@/lib/knockout/knockoutRoute';
 import { knockoutList, type KnockoutListBall, type KnockoutListOptions } from '@/lib/knockout/listText';
 import { readKnockout } from '@/lib/knockout/readKnockout';
-import { knockoutTree } from '@/lib/knockout/treeText';
+import { readId } from '@/lib/knockout/roundPlan';
+import { knockoutTree, waitsForOrganiser } from '@/lib/knockout/treeText';
 import type { KnockoutView } from '@/lib/knockout/view';
 import { spokenText, type MiniCupT } from '@/lib/leaderboard/miniCupText';
 import { getServerClient } from '@/lib/supabase/server';
-import { isUuid } from '@/lib/url/isUuid';
 
 /**
  * A whole knockout for eight or sixteen (#3199): the reader's own match, the tree to the
@@ -48,8 +48,10 @@ export default async function KnockoutPage({ params }: { params: Promise<{ id: s
     canManage,
     when: (teeOffAt, timeZone) => {
       const at = new Date(teeOffAt);
-      const zone = timeZone ?? undefined;
-      return { day: formatWeekdayAndDay(at, locale, zone), clock: formatTeeOffTimeLocale(at, locale, zone) };
+      return {
+        day: formatWeekdayAndDay(at, locale, timeZone ?? undefined),
+        clock: formatTeeOffClockLocale(at, locale, timeZone),
+      };
     },
   };
   const list = knockoutList(knockout, options);
@@ -63,7 +65,9 @@ export default async function KnockoutPage({ params }: { params: Promise<{ id: s
     </div>
   );
   const undecided = tree?.undecided ?? [];
-  const waiting = undecided.flatMap((ball) => ball.rows).length;
+  const waiting = tree
+    ? undecided.flatMap((ball) => ball.rows).length
+    : list.rounds.flatMap(({ balls }) => balls.flatMap(({ rows }) => rows.filter(waitsForOrganiser))).length;
 
   return (
     <AppShell flush widthClassName={tree ? `max-w-md ${wide.page}` : undefined}>
@@ -143,8 +147,9 @@ export default async function KnockoutPage({ params }: { params: Promise<{ id: s
  * else gets the page for something that does not exist. `can_view_knockout` (0289) is asked
  * with the reader's own login, as `GET /api/sluttspill/[id]` does for the app.
  */
-async function visibleKnockout(id: string): Promise<{ knockout: KnockoutView; canManage: boolean; viewerId: string }> {
-  if (!isUuid(id)) notFound();
+async function visibleKnockout(param: string): Promise<{ knockout: KnockoutView; canManage: boolean; viewerId: string }> {
+  const id = readId(param);
+  if (!id) notFound();
   const viewerId = await getProxyVerifiedUserId();
   if (!viewerId) notFound();
   const supabase = await getServerClient();
