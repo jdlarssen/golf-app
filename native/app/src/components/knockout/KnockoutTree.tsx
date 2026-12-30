@@ -40,6 +40,8 @@ const LONG_NAME = 26;
 const SWIPE = 10;
 /** Pila og luften foran den. De smale kortene ved siden av finalen har ikke plass til den. */
 const ARROW = 26;
+/** Så bredt kan et resultat bli med den største skriften. */
+const RESULT = 110;
 
 /** Kolonnenavnene over treet, i den skriften telefonen har. */
 export const treeHeadsHeight = (fontScale: number) => HEADS + 16 * (Math.min(fontScale, HEAD_CAP) - 1);
@@ -160,6 +162,7 @@ export function KnockoutTree({
           {columns.map((column, c) => {
             const { right, scale, width, cards } = layout.columns[c];
             const narrows = Math.min(...width) < TREE_CARD_WIDTH;
+            const wide = (value: number) => width.map((w) => (w < TREE_CARD_WIDTH ? 0 : value));
             // Kortene i en kolonne ligger sammen, så skjermleseren leser kolonne for kolonne.
             return (
               <View key={column.key} pointerEvents="box-none" collapsable={false} style={StyleSheet.absoluteFill}>
@@ -180,7 +183,8 @@ export function KnockoutTree({
                       <MatchCard
                         match={match}
                         height={cardHeight}
-                        arrow={narrows ? followWidth(width.map((w) => (w < TREE_CARD_WIDTH ? 0 : ARROW))) : ARROW}
+                        arrow={narrows ? followWidth(wide(ARROW)) : ARROW}
+                        room={narrows ? { maxWidth: followWidth(wide(RESULT)), opacity: followWidth(wide(1)) } : null}
                         onOpen={onOpen}
                         onDecide={onDecide}
                         isSwipe={isSwipe}
@@ -205,6 +209,7 @@ function MatchCard({
   match,
   height,
   arrow,
+  room,
   onOpen,
   onDecide,
   isSwipe,
@@ -212,6 +217,8 @@ function MatchCard({
   match: KnockoutTreeMatch;
   height: number;
   arrow: number | Animated.AnimatedInterpolation<number>;
+  /** Plassen til resultatet i et kort som blir smalt. Navnene går foran. */
+  room: Record<'maxWidth' | 'opacity', Animated.AnimatedInterpolation<number>> | null;
   onOpen: (match: MatchAt) => void;
   onDecide: (match: MatchAt) => void;
   isSwipe: (e: GestureResponderEvent) => boolean;
@@ -235,14 +242,14 @@ function MatchCard({
         )}
       </View>
       {result ? (
-        <View style={[styles.names, styles.results, { gap }]}>
-          <Text style={[styles.result, { color: colors.primary }]} maxFontSizeMultiplier={TEXT_CAP}>
+        <Animated.View style={[styles.names, styles.results, { gap }, room]} testID="knockout-tree-result">
+          <Text style={[styles.result, { color: colors.primary }]} numberOfLines={1} ellipsizeMode="clip" maxFontSizeMultiplier={TEXT_CAP}>
             {result}
           </Text>
           <Text style={styles.name} maxFontSizeMultiplier={TEXT_CAP}>
             {' '}
           </Text>
-        </View>
+        </Animated.View>
       ) : null}
     </>
   );
@@ -338,11 +345,11 @@ const styles = StyleSheet.create({
   place: { position: 'absolute', top: 0, width: TREE_CARD_WIDTH, alignItems: 'flex-end', transformOrigin: '100% 50%' },
   card: { width: '100%', borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center' },
   names: { flex: 1, minWidth: 0, justifyContent: 'center' },
-  results: { flex: 0, marginLeft: 8, alignItems: 'flex-end' },
+  results: { flex: 0, alignItems: 'flex-end', overflow: 'hidden' },
   name: { ...interLine(15, LINE), fontFamily: FONTS.sans },
   won: { fontFamily: FONTS.sansSemiBold },
   long: { fontSize: 13 },
-  result: fraunces(500, 17, LINE),
+  result: { ...fraunces(500, 17, LINE), marginLeft: 8 },
   arrow: { alignItems: 'flex-end', overflow: 'hidden' },
   line: { position: 'absolute', top: 0, height: STROKE },
   // Én høy og én bred, så skaleringen er lengden.

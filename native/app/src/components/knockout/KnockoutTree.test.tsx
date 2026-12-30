@@ -199,6 +199,20 @@ it('ved finalen er semifinalene så smale som plassen ved siden av, og toningen 
   expect(await at(368)).toEqual([104, 12, null]);
 });
 
+it('i det smale kortet viker resultatet, så navnene får plassen', async () => {
+  await show(drawnKnockout());
+  const room = () => {
+    const { maxWidth, opacity } = StyleSheet.flatten(within(card('r1-2-final')).getByTestId('knockout-tree-result').props.style);
+    return [maxWidth, opacity];
+  };
+  const wide = room();
+  expect(wide).toEqual([expect.any(Number), 1]);
+  await scrollTo(254);
+  expect(room()).toEqual(wide);
+  await scrollTo(368);
+  expect(room()).toEqual([0, 0]);
+});
+
 it('stor skrift gir høyere kort, så begge navnene får plass', async () => {
   size({ fontScale: 2 });
   await show(drawnKnockout());
