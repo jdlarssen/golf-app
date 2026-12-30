@@ -31,10 +31,10 @@ describe('the name of mini_cup (#3199)', () => {
 
   it('the names are used for nothing else, such as a cup with elimination rounds', () => {
     const elsewhere = [...texts(no), ...texts(en)].filter(
-      // The keys of a ball in a knockout are the format's own texts.
+      // The page for a whole knockout and the keys of a ball in one are the format's own texts.
       (line) =>
         /: [\s\S]*\b(sluttspill|knockout)/i.test(line) &&
-        !/^\S*(mini_?cup|\.knockoutBall:|\.knockout_setup_locked:|\.knockout_player_twice:)/i.test(line),
+        !/^\S*(mini_?cup|knockoutPage\.|\.knockoutBall:|\.knockout_setup_locked:|\.knockout_player_twice:)/i.test(line),
     );
     expect(elsewhere).toEqual([]);
   });
