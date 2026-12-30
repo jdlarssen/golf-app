@@ -9,6 +9,7 @@ import type { TeeGender } from '@/lib/games/teeRating';
 import { computeLeaderboard as computeModeResult } from '@/lib/scoring';
 import { buildMiniCupContext } from '@/lib/scoring/context/buildMiniCupContext';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
+import { KnockoutLink } from '../../KnockoutLink';
 import { MiniCupLiveView, MiniCupResultView } from '../MiniCupView';
 import { RoundReportCard } from '../RoundReportCard';
 import { renderSideTournamentTabs } from '../sideTournament';
@@ -76,6 +77,7 @@ export async function renderMiniCup(opts: {
     gameName: game.name,
     backHref,
     nameOf: (userId: string) => names.get(userId) ?? unknownPlayer,
+    knockoutLink: await KnockoutLink({ gameId, modeConfig: game.mode_config }),
   };
   if (game.status !== 'finished') {
     return <MiniCupLiveView {...shared} anyStrokes={rawScoresRows.some((s) => s.strokes !== null)} />;

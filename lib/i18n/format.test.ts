@@ -12,6 +12,7 @@ import {
   intlLocaleTag,
   formatTeeOffTimeLocale,
   formatTeeOffDateLocale,
+  formatWeekdayAndDay,
   formatShortDateWithYearLocale,
   formatShortDateLocale,
   formatRelativeLocale,
@@ -898,5 +899,14 @@ describe('the round\'s zone (#3099)', () => {
       time: '02:30',
     });
     expect(formatDateBlockOsloLocale(late, 'no', 'Asia/Dubai')).toEqual({ weekday: 'Man', dayMonth: '21.12' });
+  });
+});
+
+describe('formatWeekdayAndDay', () => {
+  const late = new Date('2027-10-09T22:30:00Z');
+  it('has the weekday in full and the day in the zone of the round', () => {
+    expect(formatWeekdayAndDay(late, 'no')).toBe('søndag 10.10');
+    expect(formatWeekdayAndDay(late, 'en')).toBe('Sunday 10 October');
+    expect(formatWeekdayAndDay(late, 'no', 'Europe/London')).toBe('lørdag 09.10');
   });
 });

@@ -26,6 +26,8 @@ type MiniCupViewProps = {
   backHref: string;
   /** The first name, or the full name when two share it. */
   nameOf: (userId: string) => string;
+  /** The way to the whole knockout, from a ball in one. */
+  knockoutLink?: ReactNode;
 };
 
 type MiniCupTranslations = ReturnType<typeof useTranslations<'miniCup'>>;
@@ -43,6 +45,7 @@ export function MiniCupLiveView({
   backHref,
   nameOf,
   anyStrokes,
+  knockoutLink,
 }: MiniCupViewProps & { anyStrokes: boolean }): JSX.Element {
   const t = useTranslations('miniCup');
   const board = miniCupBoard(result, { t: byKey(t), nameOf, anyStrokes });
@@ -56,6 +59,7 @@ export function MiniCupLiveView({
         </p>
       )}
       <Sections sections={board.sections} />
+      {knockoutLink && <div className="mt-[18px]">{knockoutLink}</div>}
     </LeaderboardShell>
   );
 }
@@ -75,6 +79,7 @@ export function MiniCupResultView({
   viewerUserId,
   inTabs = false,
   footerSlot,
+  knockoutLink,
 }: MiniCupViewProps & {
   courseName: string | null;
   holeCount: number;
@@ -151,6 +156,7 @@ export function MiniCupResultView({
 
       <div className="px-4 pt-1">
         <Sections sections={miniCupResultSections(result, text)} />
+        {knockoutLink && <div className="mt-[18px]">{knockoutLink}</div>}
       </div>
     </LeaderboardShell>
   );

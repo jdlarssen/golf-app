@@ -101,6 +101,7 @@ import { DraftTeamsOverview } from './DraftTeamsOverview';
 import { parseTeamNames } from '@/lib/games/teamNames';
 import { PendingApprovalsBanner } from './PendingApprovalsBanner';
 import { CupStandingsLink } from './CupStandingsLink';
+import { KnockoutLink } from '../KnockoutLink';
 import { ProfileGateStripe } from './ProfileGateStripe';
 import { CreatorControls } from './CreatorControls';
 import { OrganiserGameView } from './OrganiserGameView';
@@ -1158,6 +1159,7 @@ export default async function GameHomePage({
         <div className="mx-4 mt-4">
           <Suspense fallback={null}>
             <CupStandingsLink tournamentId={game.tournament_id} />
+            <KnockoutLink gameId={id} modeConfig={game.mode_config} />
           </Suspense>
         </div>
 
@@ -1790,6 +1792,7 @@ export default async function GameHomePage({
             renderer null for ikke-cup-spill. */}
         <Suspense fallback={null}>
           <CupStandingsLink tournamentId={game.tournament_id} />
+          <KnockoutLink gameId={id} modeConfig={game.mode_config} />
         </Suspense>
 
         {isDraft && showWithdrawLink && (

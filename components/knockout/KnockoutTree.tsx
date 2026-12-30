@@ -1,0 +1,190 @@
+'use client';
+
+import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import type { KnockoutListSide } from '@/lib/knockout/listText';
+import { treeLayout, treeRoom } from '@/lib/knockout/treeLayout';
+import type { KnockoutTreeColumn, KnockoutTreeMatch } from '@/lib/knockout/treeText';
+import { treeFrame, type TreeFrame } from './treeFrame';
+import type { Wide } from './wide';
+
+// The way to the final (#3199), as in the moving sketch: on a phone the column at the left
+// edge is pressed together while the tree is dragged, so every match in it is seen without
+// scrolling down. Where the whole tree has room it stands still.
+//
+// The cards are drawn from how far the empty box on top of them is scrolled. That way they
+// all move in the same frame, and the browser does the dragging and the stopping.
+
+type Column = Pick<KnockoutTreeColumn, 'key' | 'title'> & {
+  matches: Pick<KnockoutTreeMatch, 'key' | 'sides' | 'note' | 'result' | 'label'>[];
+};
+
+/** Until the page has measured: a common phone. The first column looks the same there as on most of them. */
+const PHONE = { viewWidth: 390, room: 450, rem: 16, isWide: false };
+/** The column names, the bottom navigation and the air above it. */
+const BELOW = 22 + 80;
+/** «vinneren av ball C eller D» has room at 15 px. «Anna eller vinneren av ball B» is longer. */
+const LONG_NAME = 26;
+/** As wide as a result can be. */
+const RESULT = 110;
+
+export function KnockoutTree({ columns, label, wide }: { columns: Column[]; label: string; wide: Wide }) {
+  const root = useRef<HTMLDivElement>(null);
+  const [screen, setScreen] = useState(PHONE);
+  const [offset, setOffset] = useState(0);
+  const { isWide } = screen;
+
+  const counts = columns.map((column) => column.matches.length).join(' ');
+  const layout = useMemo(() => {
+    const each = counts.split(' ').map(Number);
+    return treeLayout({
+      counts: each,
+      viewWidth: screen.viewWidth,
+      available: isWide ? Infinity : treeRoom(screen.room, each[0]),
+      textHeight: 2.5 * screen.rem,
+    });
+  }, [counts, screen, isWide]);
+  const frame = treeFrame(layout, isWide ? 0 : offset);
+
+  const measure = useEffectEvent((width: number) => {
+    // The browser's own bars come and go while the page scrolls. Only a new width measures again.
+    if (width === screen.viewWidth && screen !== PHONE) return;
+    setScreen({
+      viewWidth: width,
+      room: window.innerHeight - (root.current!.getBoundingClientRect().top + window.scrollY) - BELOW,
+      rem: parseFloat(getComputedStyle(document.documentElement).fontSize) || PHONE.rem,
+      isWide: window.matchMedia(`(min-width: ${wide.from}px)`).matches,
+    });
+  });
+  useLayoutEffect(() => {
+    // It answers once at the start, before anything is painted.
+    const observer = new ResizeObserver(([entry]) => measure(entry.contentRect.width));
+    observer.observe(root.current!);
+    return () => observer.disconnect();
+  }, []);
+
+  const mask = isWide
+    ? undefined
+    : `linear-gradient(to right,transparent,#000 ${frame.fade.left}px,#000 calc(100% - ${frame.fade.right}px),transparent)`;
+
+  return (
+    <div ref={root} data-testid="knockout-tree" className={`relative mt-3.5 ${wide.tree} ${isWide ? 'overflow-x-auto' : 'overflow-clip'}`}>
+      <div style={{ maskImage: mask, WebkitMaskImage: mask }}>
+        <div
+          className="relative"
+          style={{ width: isWide ? layout.width : '100%', transform: isWide ? undefined : `translateX(${-offset}px)` }}
+        >
+          <div className={`h-[22px] ${wide.heads}`} />
+          <div style={{ height: layout.height }} className="relative">
+            <svg aria-hidden="true" className="absolute left-0 top-0 size-px overflow-visible" fill="none" strokeWidth={2}>
+              {frame.lines.map((line, i) => (
+                <path key={i} d={line} className="stroke-field-border" />
+              ))}
+            </svg>
+          </div>
+          {columns.map((column, c) => (
+            <section key={column.key} className="absolute inset-x-0 top-0">
+              <h2
+                className={`h-[22px] ${wide.heads} w-max text-xs font-semibold text-muted`}
+                style={{ transform: `translateX(${frame.columns[c].left}px)` }}
+              >
+                {column.title}
+              </h2>
+              <ul className="relative">
+                {column.matches.map((match, i) => (
+                  <MatchCard key={match.key} match={match} column={frame.columns[c]} card={i} height={layout.cardHeight} />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </div>
+      {isWide ? null : <DragBox label={label} stops={layout.stops} viewWidth={screen.viewWidth} onScroll={setOffset} />}
+    </div>
+  );
+}
+
+/** Empty, and on top of the tree: what the finger moves. It rests at one column at a time. */
+function DragBox({
+  label,
+  stops,
+  viewWidth,
+  onScroll,
+}: {
+  label: string;
+  stops: number[];
+  viewWidth: number;
+  onScroll: (offset: number) => void;
+}) {
+  // A mouse has no finger to drag with, so holding the button down and pulling does the same.
+  const [heldAt, setHeldAt] = useState<number | null>(null);
+  const hold = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setHeldAt(e.clientX + e.currentTarget.scrollLeft);
+  };
+  return (
+    <div
+      role="region"
+      aria-label={label}
+      tabIndex={0}
+      data-testid="knockout-tree-drag"
+      onScroll={(e) => onScroll(e.currentTarget.scrollLeft)}
+      onPointerDown={hold}
+      onPointerMove={(e) => {
+        if (heldAt !== null) e.currentTarget.scrollLeft = heldAt - e.clientX;
+      }}
+      onPointerUp={() => setHeldAt(null)}
+      onPointerCancel={() => setHeldAt(null)}
+      className={`absolute inset-0 select-none overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${heldAt === null ? 'cursor-grab snap-x snap-mandatory' : 'cursor-grabbing'}`}
+    >
+      <div className="h-px" style={{ width: stops[stops.length - 1] + viewWidth }} />
+      {stops.map((stop) => (
+        <i key={stop} className="absolute top-0 size-px snap-start snap-always" style={{ left: stop }} />
+      ))}
+    </div>
+  );
+}
+
+function MatchCard({
+  match,
+  column: { right, width, scale, y, room },
+  card,
+  height,
+}: {
+  match: Column['matches'][number];
+  column: TreeFrame['columns'][number];
+  card: number;
+  height: number;
+}) {
+  const { sides, note, result, label } = match;
+  // The air between the names in the sketch, by how high the card is.
+  const gap = height >= 62 ? 8 : height >= 58 ? 4 : 0;
+  return (
+    <li
+      data-testid={`knockout-tree-${match.key}`}
+      className="absolute left-0 top-0 flex origin-right items-center rounded-[14px] border border-border bg-surface px-3 text-[0.9375rem]/[1.25rem]"
+      style={{ width, height, transform: `translate(${right - width}px, ${y[card] - height / 2}px) scale(${scale})` }}
+    >
+      <span className="sr-only">{label}</span>
+      <span aria-hidden="true" className="flex min-w-0 flex-1 flex-col" style={{ gap }}>
+        {sides ? sides.map((side, i) => <Name key={i} side={side} />) : <span className="truncate text-muted">{note}</span>}
+      </span>
+      {result && room > 0 ? (
+        <span
+          aria-hidden="true"
+          className="flex flex-col overflow-hidden whitespace-nowrap font-serif text-[1.0625rem]/[1.25rem] font-medium tabular-nums text-primary"
+          style={{ gap, maxWidth: room < 1 ? RESULT * room : undefined, opacity: room }}
+        >
+          <span className="ml-2">{result}</span>
+          <span>&nbsp;</span>
+        </span>
+      ) : null}
+    </li>
+  );
+}
+
+function Name({ side: { name, won, isPlayer } }: { side: KnockoutListSide }) {
+  const tone = isPlayer ? 'text-text' : 'text-muted';
+  const size = !isPlayer && name.length > LONG_NAME ? 'text-[0.8125rem]/[1.25rem]' : '';
+  return <span className={`truncate ${tone} ${size} ${won ? 'font-semibold' : ''}`}>{name}</span>;
+}

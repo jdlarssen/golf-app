@@ -9288,6 +9288,13 @@
       "failed": "Noe gikk galt. Se om det står som sendt før du prøver igjen."
     }
   },
+  "knockoutPage": {
+    "kicker": "Sluttspill",
+    "seeAll": "Se hele sluttspillet",
+    "round2InApp": "Runde 2 setter du opp i appen.",
+    "decideInApp": "{n, plural, one {Matchen avgjør du i appen.} other {Matchene avgjør du i appen.}}",
+    "treeLabel": "Veien til finalen"
+  },
   "miniCup": {
     "unknownSetup": "Appen kjenner ikke dette oppsettet ennå",
     "unknownSetupWeb": "Nettsiden kjenner ikke dette oppsettet ennå",
