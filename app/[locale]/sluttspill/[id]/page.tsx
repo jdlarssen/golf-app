@@ -67,7 +67,7 @@ export default async function KnockoutPage({ params }: { params: Promise<{ id: s
 
   return (
     <AppShell flush widthClassName={tree ? `max-w-md ${wide.page}` : undefined}>
-      <div className="overflow-x-clip px-4 pt-8">
+      <div className="overflow-x-clip px-[16px] pt-8">
         <TopBar backHref="/" back="history" kicker={t('kicker')} />
         <h1 className="break-words font-serif text-[1.625rem]/[1.2] font-semibold text-text">{knockout.name}</h1>
         <div className={wide.top}>
@@ -96,7 +96,8 @@ export default async function KnockoutPage({ params }: { params: Promise<{ id: s
                 {line}
               </p>
             ))}
-            <div className="-mx-4">
+            {/* The edge of the tree is 16 px, also with larger text. */}
+            <div className="-mx-[16px]">
               <KnockoutTree
                 label={t('treeLabel')}
                 wide={wide}
