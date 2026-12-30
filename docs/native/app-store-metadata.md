@@ -62,7 +62,8 @@ Så hakes disse av, én rad per datatype:
 | Identifiers | **User ID** | Konto-id-en radene i databasen henger på (Supabase Auth). | App Functionality | **Yes** | **No** |
 | Identifiers | **Device ID** | Varsel-tokenet fra Apple, som `turnOnPush` lagrer i `apns_tokens` sammen med konto-id-en og iOS-versjonen («Tørny-appen iOS …», `userAgent()`), bare når spilleren slår på varsler (`native/app/src/data/pushDevice.ts:110-137`). Se tolkningen under. | App Functionality | **Yes** | **No** |
 | User Content | **Gameplay Content** | Slagene, resultatene og handicapet poengregningen bygger på, og hvem som spiller i hvilken runde (`lib/scoring/`, `CompleteProfile.tsx`, feltet `complete-profile-hcp`). Apple: «Such as saved games, multiplayer matching or gameplay logic, or user-generated content in-game». | App Functionality | **Yes** | **No** |
-| User Content | **Other User Content** | Navnet arrangøren gir runden (`native/app/src/components/create/ReadyParts.tsx`, feltet `create-name`), og grunnen en makker eller arrangøren skriver når et scorekort sendes tilbake (`Approve.tsx`), som spilleren ser på spillsiden (`GameHome.tsx:268`). Fra bygg 15 også premie- og sponsorteksten på premiebordet (`FeeAndPrizes.tsx`, `PrizeTable.tsx`), lagnavnet kapteinen skriver når laget meldes på (`TeamSignupForm.tsx`) eller en cup settes opp (`CreateCup.tsx`) og den valgfrie hilsenen til arrangøren i en påmelding (`RoundInvite.tsx`). Fra første bygg etter #3044 også svarene på spørreskjemaet om en liga (`LeagueSurvey.tsx`), med fire valgfrie tekstfelt. Også teksten i en rapport om en spiller eller en runde (`app/api/reports/route.ts`). Apple: «Any other user-generated content». | App Functionality, Analytics | **Yes** | **No** |
+| User Content | **Emails or Text Messages** | Grunnen en makker eller arrangøren skriver når et scorekort sendes tilbake (`Approve.tsx`), som spilleren ser på spillsiden (`GameHome.tsx`), og den valgfrie hilsenen til arrangøren i en påmelding (`RoundInvite.tsx`). Apple regner private meldinger mellom brukere i appen hit, også når de ikke er SMS. Se tolkningen under. | App Functionality | **Yes** | **No** |
+| User Content | **Other User Content** | Navnet arrangøren gir runden (`native/app/src/components/create/ReadyParts.tsx`, feltet `create-name`). Fra bygg 15 også premie- og sponsorteksten på premiebordet (`FeeAndPrizes.tsx`, `PrizeTable.tsx`) og lagnavnet kapteinen skriver når laget meldes på (`TeamSignupForm.tsx`) eller en cup settes opp (`CreateCup.tsx`). Fra første bygg etter #3044 også svarene på spørreskjemaet om en liga (`LeagueSurvey.tsx`), med fire valgfrie tekstfelt. Også rapporten om en spiller eller en runde (`app/api/reports/route.ts`, tabellen `content_reports`): hvem som rapporterte, hvem eller hvilken runde det gjelder, grunnen (støtende, trakassering eller annet) og en valgfri tekst på inntil 500 tegn. Apple: «Any other user-generated content». | App Functionality, Analytics | **Yes** | **No** |
 | Usage Data | **Product Interaction** | At spilleren delte et kort fra Kavalkaden, hvilket kort og hvilket år, og når (`ShareKavalkadeCardButton.tsx` → `logKavalkadeShare` → tabellen `kavalkade_shares`). Vi bruker det bare til å telle hvor mange spillere som har delt (`lib/kavalkade/countKavalkadeSharers.ts`). Fra første bygg etter #3044 også når et spørreskjema om en liga først var åpent hos spilleren, så det ikke åpner seg to ganger. Apple: «other information about how the user interacts with the app». | Analytics, App Functionality | **Yes** | **No** |
 | Other Data | **Other Data Types** | Kjønn (herre eller dame) og spillerklasse (junior, voksen eller senior) fra «Rediger profil» (`EditProfile.tsx`, `GENDER_OPTIONS` og `LEVEL_OPTIONS`). De velger tee for spilleren (`lib/games/joinTeeGenders.ts`). Se tolkningen under. | App Functionality | **Yes** | **No** |
 
@@ -105,9 +106,14 @@ Dette hakes **ikke** av, og her er grunnen:
   `expo-network` sier bare om telefonen har nett, og sender ingenting. Vi teller delte
   Kavalkade-kort, og vi lagrer når et spørreskjema om en liga først ble åpnet (raden Product
   Interaction).
-- **IP-adressen.** Serveren lagrer den i inntil 3 dager som nøkkel i tellere som stopper
+- **En egen rad for IP-adressen.** Serveren lagrer den i inntil 3 dager som nøkkel i tellere som stopper
   misbruk (`lib/admin/rateLimit.ts`), og Supabase lagrer den sammen med innloggingen til
   spilleren logger ut. Den brukes ikke til sted, analyse eller til å kjenne igjen telefonen.
+  Apple: «Declare the relevant data types based on how you use IP address, such as precise
+  location, coarse location, device ID, or diagnostics» (lest 2026-12-30). Vi bruker den til å
+  stoppe misbruk, og Apple regner «prevent fraud» og «implement security measures» som App
+  Functionality. Vi regner den med under Device ID, som alt er oppgitt med det formålet, så
+  etiketten endres ikke. Dette er vår tolkning.
 - **Kalenderen.** «Legg til i kalender» åpner iOS sitt eget ark for ny hendelse
   (`native/app/src/lib/addToCalendar.ts`). Hendelsen blir på telefonen, og vi får
   ingenting tilbake, så den er ikke samlet inn.
@@ -138,11 +144,12 @@ Etterpå skal oppsummeringen på siden vise **Data Linked to You** med Contact I
 Purchases, Contacts, Location, Identifiers, Usage Data, User Content og Other Data, og
 **Data Not Used to Track You**.
 
-**Grunnen når et kort sendes tilbake** står under Other User Content hos Apple, men
-under «Other in-app messages» hos Google. Apples meldingstype er «Emails or Text
-Messages» («Including subject line, sender, recipients, and contents of the email or
-message»), altså e-post og SMS, mens Google har en egen type for meldinger i appen.
-Begge oppgir den samme teksten.
+**Grunnen når et kort sendes tilbake og hilsenen i en påmelding** er tekst fra én bruker til
+en annen, og vi oppgir dem som «Emails or Text Messages». Apple skriver på siden om etiketten
+(lest 2026-12-30): «You offer in-app private messaging between users that are not SMS text
+messages. Declare emails or text messages on your label. Text messages refer to both SMS and
+non-SMS messages.» Appen har ingen chat, så dette er vår tolkning: for mye heller enn for lite.
+Google har typen «Other in-app messages» for det samme. Eieren sier ja til raden før «Publish».
 
 **Formålet Analytics** for Kavalkade-delingen er Apples «Using data to evaluate user
 behavior, including to understand the effectiveness of existing product features».
@@ -171,6 +178,10 @@ Content**. Typen var alt oppgitt, så datatypen er den samme, men formålet Anal
 lagres uten navn. At spilleren har svart, lagres på kontoen, så raden blir stående som
 «Linked to You».
 
+**Endring 30.12 (#3041):** **Emails or Text Messages** er lagt til. Grunnen når et kort sendes
+tilbake og hilsenen i en påmelding er flyttet dit fra Other User Content. Etiketten har nå 13
+datatyper.
+
 ## App-navn og URL-er
 
 | Felt | Verdi |
@@ -180,7 +191,7 @@ lagres uten navn. At spilleren har svart, lagres på kontoen, så raden blir st�
 | Marketing-URL | (tom) |
 | Personvern-URL | `https://tornygolf.no/legal/privacy` |
 | Aldersgrense | Regnes ut av Apples spørreskjema. Med svarene i «Aldersgrense (Apple)» blir den 13+ (var 4+). |
-| Tilgjengelighet | Bare Norge (Pricing and Availability → App Availability). |
+| Tilgjengelighet | Målet er bare Norge (Pricing and Availability → App Availability). Ingen land var valgt da siden ble lest 21.12.2026. Ikke velg land før spørsmålet er avklart: se `app-store-release.md`, klikklista punkt 7. |
 | Handelsstatus (DSA) | «This is not a trader account.» (Business → Agreements → Compliance → Digital Services Act; stien sjekkes i konsollen av orkestratoren). Apple: den som bare distribuerer utenfor EU, er «not acting as a trader on the App Store», men statusen må oppgis likevel (<https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements>). |
 | Kategori | Sports (primær). Anbefaling — sjekk hva som faktisk står i App Store Connect før innsending; den ble satt da appen ble opprettet (#1283) og er ikke lest av i denne økta. |
 
@@ -469,10 +480,11 @@ forteller hvordan de ble laget:
 
 Åtte bilder per størrelse, i rekkefølgen filnavnene har: hjem, hullet, tavla, utslaget
 («Hvem sitt utslag ble brukt?»), runden er ferdig, godkjenning, resultat og lagtavla.
-Ingen kroner, ingen e-postadresse og bare oppdiktede spillere. Bildene viser koden på
-`main` `69a2d2dae`, samme kilde som bygget 1.2.0 (4).
+Ingen kroner, ingen e-postadresse og bare oppdiktede spillere. Hullet (02) og utslaget (04) er
+tatt 17.12.2026 fra `5fc1f7c9c`. De seks andre er tatt 21.12.2026 fra `e82e0a3f6`, koden bygg 18
+er laget av.
 
-Bildene viser koden fra bygg 4 og dekker ikke terminlista, kontingenten eller premiebordet.
+Bildene dekker ikke terminlista, kontingenten eller premiebordet.
 Eieren svarte 12.11 «Ja, nye etter lansering»: vi sender inn med de åtte bildene vi
 har, og tar nye etter lanseringen.
 
@@ -618,4 +630,11 @@ Gjelder det første appbygget med kortet «Står du på <bane>?». Eieren gjør 
 7. Velg «App Functionality» som formål, og trykk «Next».
 8. Velg «Yes» på «Linked to the user», og trykk «Next».
 9. Velg «No» på «Used for tracking», og trykk «Save».
-10. Trykk «Publish» øverst til høyre.
+10. Sjekk at eieren har sagt ja til raden «Emails or Text Messages». Er svaret nei, hopp over punkt 11:
+    da dekker «Other User Content» de to tekstene.
+11. Kryss av for «Emails or Text Messages» under «User Content». Velg «App Functionality», «Yes»
+    på «Linked to the user» og «No» på «Used for tracking».
+12. Åpne «Other User Content», og legg til formålet «Analytics». «App Functionality» blir stående.
+13. Åpne «Product Interaction», og legg til formålet «App Functionality». «Analytics» blir stående.
+14. Tell datatypene. Det skal være 13, eller 12 uten «Emails or Text Messages».
+15. Trykk «Publish» øverst til høyre.

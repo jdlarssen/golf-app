@@ -293,7 +293,7 @@ et steg, skriv hva du ser i saken og vent på svar. Ikke gjett.
    for review on the App Store, you must set its availability»
    (<https://developer.apple.com/help/app-store-connect/manage-your-apps-availability/manage-availability-for-your-app-on-the-app-store>,
    lest 26.12.2026). Om et valgt land legger 1.1.0 ut igjen, er ikke kjent. Det avklares i App
-   Store Connect 29.12. Ikke velg land før det er avklart. Appen skal ut 1. mars, etter at eieren
+   Store Connect 31.12. Ikke velg land før det er avklart. Appen skal ut 1. mars, etter at eieren
    har trykket «Release This Version».
 8. **Send inn.** Trykk «Add for Review», så «Submit to App Review». Eieren trykker selv eller
    sier ja i økta rett før. Skriv ordlyden av jaet og datoen i saken.

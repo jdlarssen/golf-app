@@ -410,10 +410,10 @@ inn som den er, med adressen og passordet til **Apple-kontoen** i feltene over �
 notatet nevner ingen av delene selv. Google Play har sin egen konto og sin egen
 tekst (`play-store-metadata.md`, «App-tilgang»).
 
-**Lengden:** Apples Notes-felt tar maks 4 000 byte. Malen er 3 948 byte, målt med
+**Lengden:** Apples Notes-felt tar maks 4 000 byte. Malen er 3 989 byte, målt med
 `wc -c` på teksten i blokka (med linjeskift til slutt). Linjene er ikke brutt, så det du
 limer inn, er det som er målt. Mål på nytt med `wc -c` hvis du endrer noe, og hold den
-under 3 950.
+under 3 990.
 
 **Banen i notatet** er «Miklagard Golfbane». Kontrolløren svarer kanskje ja på «Står du på banen?»
 fra et annet land, og svaret går til den ekte databasen. Reglene for banen:
@@ -450,7 +450,7 @@ Two active rounds and one league, set up by another account.
 - "Demo League — Tørny" is under "Ligaene dine" (Your leagues). Open it, tap "Spill runden", pick Emma, then "Start runden".
 
 NEW IN THIS VERSION
-- Location: a round played today can ask "Står du på <course>?" (Are you at the course?). If you agree, iOS asks, and approximate location is read once, so the weather fits the course. The demo rounds never ask. To see it: at the bottom of home tap "Opprett spill" > "Kompis-runde" > "Stableford" > course Miklagard Golfbane and a tee > the line "Tee-off" > "Nå" (Now). Publish; you can play alone. Tap "Gå til spillet".
+- Location: a round played today can ask "Står du på <course>?" (Are you at the course?). Tap "Fortsett" (Continue) and iOS asks. If you allow it, approximate location is read once and stored on your account, for the weather. The demo rounds never ask. To see it: at the bottom of home tap "Opprett spill" > "Kompis-runde" > "Stableford" > course Miklagard Golfbane and a tee > the line "Tee-off" > "Nå" (Now). Publish; you can play alone. Tap "Gå til spillet".
 - Cup: a team match over one or more rounds. The organiser can share a web link to a group's scorecard. Anyone with the link can enter strokes in a browser, without an account.
 - When a league ends, its players may get an optional survey. The demo league has not ended.
 - Also new: club rounds, leagues, scrambles, nine-hole match play, friends, notifications, Face ID lock, entry fee and prize table.
