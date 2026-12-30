@@ -1067,7 +1067,7 @@ selv. Appen snakker i stedet med én ny route handler på web-deployen, og regel
 liggende der den alltid har ligget: `lib/users/deleteAccount.ts`. Ruta er transport,
 ikke logikk — appen speiler ingen blokk-regel, den spør og viser svaret.
 
-Flatene (oppdatert i #1906): ordet «Profil» oppe til høyre i hjem-headeren →
+Flatene: «Profil» i menyen nederst, eller HCP-pillen på Hjem →
 `src/screens/Profile.tsx` → `src/screens/DeleteAccount.tsx` (dedikert bekreftelsesskjerm,
 husregelen for irreversible handlinger). `src/screens/Account.tsx` er slettet — rommet
 erstattet den, og sletting ligger fortsatt to nivåer ned. Kallene bor i
@@ -1691,10 +1691,9 @@ lenker nederst på hjem (e-post, Konto, Sync-lab, Logg ut) — en restehylle som
 hver gang noe ikke passet andre steder. #1906 ga det ett rom, og #1877 ga utloggingen
 en opprydding.
 
-**Inngangen er HCP-pillen oppe til høyre på Hjem** (`testID="open-profile"`). Fram
-til #2385 var det ordet «Profil» i hjem-headeren. Nå har Hjem ingen navigasjonslinje
-(designlerretet), og pillen åpner profilen til bunnmenyen kommer (Hjem v2, eierens svar
-30.09). Uten handicap, eller før profilen er hentet, står ordet «Profil» der pillen skulle
+**Inngangene er «Profil» i menyen nederst (#3101) og HCP-pillen på Hjem**
+(`testID="open-profile"`). Fram til #2385 var det ordet «Profil» i hjem-headeren. Pillen
+ble stående da menyen kom (eierens svar 18.12). Uten handicap, eller før profilen er hentet, står ordet «Profil» der pillen skulle
 stått, så profilen alltid har en dør.
 Hjem-footeren er borte i sin helhet, og `Account.tsx` er slettet.
 

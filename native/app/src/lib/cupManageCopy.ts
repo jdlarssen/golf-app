@@ -154,7 +154,7 @@ export const FINISH_TEXT = {
   pending: 'Avslutter …',
   sideAwardsHint: 'Registrer alle sidepoeng før du kan avslutte cupen: {awards}',
   notSubmitted:
-    'Noen kamper mangler leverte scorekort: {matches}. Du kan avslutte cupen likevel. Slagene til dem som ikke har levert, teller fortsatt.',
+    'Noen matcher mangler leverte scorekort: {matches}. Du kan avslutte cupen likevel. Slagene til dem som ikke har levert, teller fortsatt.',
   unstarted: 'Ikke startet ennå: {matches}. Avslutter du cupen nå, gir {count, plural, one {matchen} other {matchene}} ingen poeng.',
   unstartedMany: '{count} matcher er ikke startet ennå. Avslutter du cupen nå, gir de ingen poeng.',
   anywayButton: 'Avslutt likevel',

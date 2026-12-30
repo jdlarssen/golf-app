@@ -12,7 +12,7 @@ import { EndGameBar } from './EndGameBar';
 // #3174: what the finish takes along is said over the button.
 it.each([
   ['cup', 'Runden kan avsluttes. Resultatet kommer når cupen avsluttes. 3 matcher'],
-  ['board', 'Spillet kan avsluttes — leaderboard blir åpen for alle deltakere. 3 matcher'],
+  ['board', 'Runden kan avsluttes. Da får alle deltakerne se resultatet. 3 matcher'],
 ])('the sentence about the matches on the round, and where the result comes (%s)', async (result, line) => {
   const props = {
     result,

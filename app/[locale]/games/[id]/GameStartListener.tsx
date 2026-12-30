@@ -22,7 +22,7 @@ const REFRESH_BACKOFF_MS = [1_000, 2_000, 4_000, 8_000];
  * Mounted once for every scheduled game, with or without a tee-off. It used to
  * live inside `ScheduledWaitingRoom`, which only mounts with a tee-off, so a
  * game the organiser started without one left the player on «Scorekortet
- * åpner når arrangøren starter kampen.» until they reloaded.
+ * åpner når arrangøren starter runden.» until they reloaded.
  *
  * The page only renders this in its scheduled branch. Once a refresh renders
  * the active game, the listener unmounts and its backoff stops with it; until

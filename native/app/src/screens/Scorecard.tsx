@@ -785,6 +785,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     const matchNote =
       emptyHoleCanLeaveMatchOpen({ ...bundle.game, gameMode: mode }) ? `\n\n${EMPTY_HOLE_IN_MATCH}` : '';
     const why = lostHoles.length > 0 ? `${conflictText({ reason: 'team-delivered', holes: lostHoles })}\n\n` : '';
+    const they = missing === 1 ? 'Det' : 'De';
     // A second fast tap would open a second dialog.
     confirming.current = true;
     const closed = () => {
@@ -794,10 +795,10 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
       const withoutStrokes = rows.filter((row) => row.strokes == null).map((row) => row.holeNumber);
       const firstHole = firstHoleToFix(choices, userId, withoutStrokes);
       Alert.alert(
-        'Lever scorekortet?',
+        'Levere scorekortet?',
         [
           ...(missing > 0
-            ? [`${missing} hull står uten slag. ${missing === 1 ? 'Det' : 'De'} blir stående som ikke spilt.`]
+            ? [`${missing} hull står uten slag. ${they} blir stående som ikke spilt.`]
             : []),
           missingChoicesLine(choices, bundle.players),
           MISSING_CHOICES_TEXT.undo,
@@ -826,10 +827,10 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     // Siste setning er webbens `game.submit.confirmBase` (#2220): bare
     // arrangøren kan åpne et levert kort igjen.
     Alert.alert(
-      teamMode ? 'Lever lagets kort?' : 'Lever scorekortet?',
+      teamMode ? 'Levere lagets kort?' : 'Levere scorekortet?',
       teamMode
-        ? `${why}${missing} hull står uten slag. De blir stående som ikke spilt for hele laget. Dette kan bare angres av arrangøren.${matchNote}`
-        : `${why}${missing} hull står uten slag. De blir stående som ikke spilt. Dette kan bare angres av arrangøren.${matchNote}`,
+        ? `${why}${missing} hull står uten slag. ${they} blir stående som ikke spilt for hele laget. Dette kan bare angres av arrangøren.${matchNote}`
+        : `${why}${missing} hull står uten slag. ${they} blir stående som ikke spilt. Dette kan bare angres av arrangøren.${matchNote}`,
       [
         { text: 'Avbryt', style: 'cancel', onPress: closed },
         {

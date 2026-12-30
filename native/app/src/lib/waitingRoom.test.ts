@@ -1,7 +1,7 @@
 // #2219: venterommet på spill-hjem i appen (Type A).
 //
 // Webben sier «Scorekortet åpner ved tee-off.» og teller ned, eller
-// «Scorekortet åpner når arrangøren starter kampen.» når ingen tee-off er satt.
+// «Scorekortet åpner når arrangøren starter runden.» når ingen tee-off er satt.
 // Appen sa det siste også når tee-off var satt, og da starter runden av seg
 // selv. Begge overskriftene hentes fra `messages/no.json` og sammenlignes tegn
 // for tegn, som i `loginCopy.test.ts`.

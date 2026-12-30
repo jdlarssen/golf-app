@@ -44,7 +44,7 @@ import { formatStubClock, roundDayDate } from './homeDates';
 /** Tekstene profil-rommet viser. */
 export const PROFILE_TEXT = {
   // --- Webbens ordlyd (messages/no.json → profile) ------------------------
-  /** Header-tittelen, og ordet oppe til høyre på Hjem som fører hit. */
+  /** Header-tittelen, og ordet i menyen nederst som fører hit. */
   heading: 'Profil',
   /**
    * Tilbake-pila i rommene under profilen (Venner, «Varsler og tema»), som
