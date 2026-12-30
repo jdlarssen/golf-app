@@ -275,9 +275,10 @@ const styles = StyleSheet.create({
   // «Rediger» som i designet: en lys pille, 44 pt høy. Ordet står der
   // nettleserens sentrering tegner det (`centeredLineTop`).
   editPill: {
-    height: TAP,
+    minHeight: TAP,
     paddingHorizontal: 16,
     paddingTop: centeredLineTop(TAP - 2, EDIT_LINE),
+    paddingBottom: TAP - 2 - EDIT_LINE - centeredLineTop(TAP - 2, EDIT_LINE),
     borderRadius: 999,
     borderWidth: 1,
     alignItems: 'center',

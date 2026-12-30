@@ -644,7 +644,7 @@ const styles = StyleSheet.create({
   description: { ...interLine(12, 17), paddingHorizontal: 4 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: TAP, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, justifyContent: 'center' },
-  chipText: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold },
+  chipText: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   dimmed: { opacity: 0.5 },
   balance: { ...interLine(12, 17), paddingHorizontal: 4 },
   strip: {
@@ -660,7 +660,7 @@ const styles = StyleSheet.create({
   stripLead: { fontFamily: FONTS.sansSemiBold },
   // 44 høy (#3097 tillegg 5, punkt 11); stripa har 6 over og under i stedet for 10, så den er like høy som før.
   stripCancel: { minHeight: TAP, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, justifyContent: 'center' },
-  stripCancelText: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold },
+  stripCancelText: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   card: { flexBasis: '48%', flexGrow: 1, borderWidth: 1, borderRadius: 16, padding: 10, gap: 6 },
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
@@ -692,7 +692,7 @@ const styles = StyleSheet.create({
   tileName: { flexShrink: 1, ...interLine(13, 17), fontFamily: FONTS.sansSemiBold },
   tileMeta: { ...interLine(12, 16), fontVariant: ['tabular-nums'] },
   free: { minHeight: TAP, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
-  moveHere: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold },
+  moveHere: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   hcpRow: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, paddingTop: 6 },
   hcpLabel: { ...interLine(12, 16) },
   hcpValue: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold, fontVariant: ['tabular-nums'] },
@@ -712,6 +712,6 @@ const styles = StyleSheet.create({
   clock: { ...fraunces(600, 20, 24), fontVariant: ['tabular-nums'] },
   groupLabel: { ...interLine(11, 14) },
   groupNames: { flex: 1, ...interLine(14, 20) },
-  interval: { height: TAP, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, justifyContent: 'center' },
-  intervalText: { ...interLine(14, 18), fontFamily: FONTS.sansSemiBold },
+  interval: { minHeight: TAP, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, justifyContent: 'center' },
+  intervalText: { ...interLine(14, 18), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

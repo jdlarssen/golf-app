@@ -492,8 +492,8 @@ const styles = StyleSheet.create({
   doorText: { fontSize: 14, fontFamily: FONTS.sansMedium },
   doorSub: { ...interLine(12, 16), fontFamily: FONTS.sans },
   quiet: { minHeight: TAP, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 999, marginTop: 18 },
-  quietText: { fontSize: 13, fontFamily: FONTS.sansMedium },
+  quietText: { fontSize: 13, fontFamily: FONTS.sansMedium, textAlign: 'center' },
   failure: { ...interLine(15, 21, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
   retry: { minHeight: TAP, justifyContent: 'center', paddingHorizontal: 20, borderWidth: 1, borderRadius: 22 },
-  retryText: { fontSize: 15, fontFamily: FONTS.sansSemiBold },
+  retryText: { fontSize: 15, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

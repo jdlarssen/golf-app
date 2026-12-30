@@ -630,7 +630,7 @@ const styles = StyleSheet.create({
   // Designet: stempelet henger 36 pt under kortet her, mot 34 på scorekortet.
   stampOffset: { transform: [{ translateY: 2 }] },
   actions: { flexDirection: 'row', gap: 12, paddingHorizontal: 20 },
-  action: { flex: 1, height: 48, marginTop: 0 },
+  action: { flex: 1, minHeight: 48, paddingVertical: 8, marginTop: 0 },
   error: { paddingHorizontal: 20, marginTop: 12 },
   kicker: { ...interLine(10, 12), paddingHorizontal: 20, paddingBottom: 8 },
   waitingKicker: { paddingTop: 22 },
@@ -689,7 +689,7 @@ const styles = StyleSheet.create({
   statusList: { marginTop: 0, marginHorizontal: 20 },
   // Designet: 12 pt over, 16 på sidene og 20 under knappene, over hjem-streken.
   bottomBar: { borderTopWidth: 1, paddingTop: 12, paddingHorizontal: 16, gap: 6 },
-  boardButton: { height: 52, marginTop: 0 },
-  backButton: { height: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  backText: { fontSize: 15, fontFamily: FONTS.sansSemiBold },
+  boardButton: { minHeight: 52, paddingVertical: 8, marginTop: 0 },
+  backButton: { minHeight: 44, paddingVertical: 8, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  backText: { fontSize: 15, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

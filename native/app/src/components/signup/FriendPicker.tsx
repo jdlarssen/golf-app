@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
   search: { flex: 1, minWidth: 0, height: 48, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
   searchInput: { flex: 1, height: 48, fontSize: 16, fontFamily: FONTS.sans, paddingVertical: 0 },
   // `.addf`: 48 høy, 14 fra kanten inni, 1,5 pt kant i `primary`.
-  addFriend: { height: 48, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1.5, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  addFriend: { minHeight: 48, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1.5, flexDirection: 'row', alignItems: 'center', gap: 6 },
   addPlus: { fontSize: 18, fontFamily: FONTS.sansMedium },
   addText: { fontSize: 14, fontFamily: FONTS.sansSemiBold },
   // `.r`: minst 60 høy, 8/14 inni, 12 mellom skiva og navnet.
@@ -353,10 +353,10 @@ const styles = StyleSheet.create({
   status: { alignItems: 'center', gap: 12, paddingTop: 20, paddingHorizontal: 20 },
   statusText: { ...interLine(15, 21, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
   retry: { minHeight: TAP, borderWidth: 1, borderRadius: 999, paddingHorizontal: 20, justifyContent: 'center' },
-  retryText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold },
+  retryText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   firstFriend: { paddingTop: 14, paddingHorizontal: 16 },
   lineButton: { minHeight: 52, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  lineButtonText: { fontSize: 16, fontFamily: FONTS.sansSemiBold },
+  lineButtonText: { fontSize: 16, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   sheetRoot: { flex: 1, justifyContent: 'flex-end' },
   // `.sheet`: 10 over, 20 fra kanten, 22 under, 22 i hjørnene, 12 mellom delene.
   sheet: {

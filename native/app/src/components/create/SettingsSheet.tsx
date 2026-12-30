@@ -105,7 +105,7 @@ const styles = StyleSheet.create({
   title: { ...fraunces(600, 22, 26.4, { multiline: true }), flexShrink: 1 },
   close: { width: TAP, height: TAP, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   body: { flexGrow: 0 },
-  done: { height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  doneText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold },
+  done: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  doneText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   dimmed: { opacity: 0.5 },
 });

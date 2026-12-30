@@ -360,7 +360,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonText: { fontSize: 16, fontFamily: FONTS.sansSemiBold },
+  buttonText: { fontSize: 16, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   stateBadge: {
     alignSelf: 'flex-start',
     borderWidth: 1,

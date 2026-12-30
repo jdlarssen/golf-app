@@ -580,11 +580,11 @@ const styles = StyleSheet.create({
   },
   stripPlace: { fontFamily: STRIP_LINE.fontFamily, fontSize: 18 },
   stripButton: {
-    height: TAP,
+    minHeight: TAP, paddingVertical: 8,
     paddingHorizontal: 16,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stripButtonText: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold },
+  stripButtonText: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

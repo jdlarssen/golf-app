@@ -636,5 +636,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  doneText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold },
+  doneText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

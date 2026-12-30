@@ -384,12 +384,12 @@ const styles = StyleSheet.create({
   previewHcp: { fontSize: 13, fontFamily: FONTS.sans, fontVariant: ['tabular-nums'] },
   bottom: { marginTop: 'auto', paddingTop: 16, paddingHorizontal: 20 },
   submit: {
-    height: 52,
+    minHeight: 52, paddingVertical: 8, paddingHorizontal: 16,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
   submitOff: { opacity: 0.45 },
-  submitText: { fontSize: 15, fontFamily: FONTS.sansSemiBold },
+  submitText: { fontSize: 15, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   footnote: { fontSize: 12, fontFamily: FONTS.sans, textAlign: 'center', marginTop: 8 },
 });

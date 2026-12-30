@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
   facts: { gap: 4 },
   fact: { ...interLine(14, 20), fontFamily: FONTS.sans, fontVariant: ['tabular-nums'] },
   body: { ...interLine(15, 21.75, { multiline: true }), fontFamily: FONTS.sans },
-  button: { height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { fontSize: 15, fontFamily: FONTS.sansSemiBold },
+  button: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { fontSize: 15, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   dimmed: { opacity: 0.5 },
 });

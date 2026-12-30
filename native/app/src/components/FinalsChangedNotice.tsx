@@ -90,5 +90,5 @@ const styles = StyleSheet.create({
   message: { fontSize: 14, fontFamily: FONTS.sansMedium },
   hint: { fontSize: 12, fontFamily: FONTS.sans },
   action: { minHeight: TAP, borderRadius: 6, paddingHorizontal: 12, justifyContent: 'center' },
-  actionText: { fontSize: 12, fontFamily: FONTS.sansSemiBold },
+  actionText: { fontSize: 12, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

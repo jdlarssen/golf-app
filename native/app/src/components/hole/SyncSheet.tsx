@@ -335,6 +335,6 @@ const styles = StyleSheet.create({
   note: { ...NOTE_LINE, fontFamily: FONTS.sans },
   actions: { flexDirection: 'row', gap: 8 },
   action: { flex: 1, minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  actionText: { fontSize: 14, fontFamily: FONTS.sansSemiBold },
+  actionText: { fontSize: 14, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   disabled: { opacity: 0.5 },
 });

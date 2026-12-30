@@ -474,7 +474,7 @@ const styles = StyleSheet.create({
   holes: { gap: 4 },
   holeRow: { flexDirection: 'row', gap: 4 },
   hole: { flex: 1, minHeight: TAP, borderWidth: 1, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  holeText: { ...fraunces(500, 16, 20) },
+  holeText: { ...fraunces(500, 16, 20), textAlign: 'center' },
   clash: { marginTop: 8 },
   ranges: { marginTop: 12 },
   range: { flexDirection: 'row', alignItems: 'center', minHeight: TAP, paddingLeft: 12 },

@@ -404,8 +404,8 @@ const styles = StyleSheet.create({
   alert: { ...interLine(15, 20, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
   typeButton: { alignSelf: 'center', minHeight: TAP, paddingHorizontal: 16, justifyContent: 'center' },
   typeText: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold },
-  save: { height: 54, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  saveText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold },
+  save: { minHeight: 54, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  saveText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   off: { opacity: 0.4 },
   offline: { ...interLine(14, 18, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
 });

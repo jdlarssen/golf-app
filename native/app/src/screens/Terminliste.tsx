@@ -259,8 +259,8 @@ function GroupRows({
 const styles = StyleSheet.create({
   scroll: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 32, gap: 0 },
   chips: { flexDirection: 'row', gap: 8, marginTop: 16 },
-  chip: { height: TAP, borderRadius: 999, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
-  chipText: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold },
+  chip: { minHeight: TAP, paddingVertical: 8, borderRadius: 999, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+  chipText: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   section: { marginTop: 22 },
   name: { ...interLine(15, 20, { multiline: true }), fontFamily: FONTS.sansSemiBold },
   line: { ...interLine(12, 16, { multiline: true }), fontFamily: FONTS.sans, marginTop: 2 },
@@ -285,5 +285,5 @@ const styles = StyleSheet.create({
   state: { flex: 1, alignItems: 'center', gap: 12, paddingTop: 26, paddingHorizontal: 24 },
   stateText: { ...interLine(15, 21, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
   retry: { minHeight: TAP, borderWidth: 1, borderRadius: 999, paddingHorizontal: 20, justifyContent: 'center' },
-  retryText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold },
+  retryText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

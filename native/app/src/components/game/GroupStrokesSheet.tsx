@@ -151,5 +151,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  closeText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold },
+  closeText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

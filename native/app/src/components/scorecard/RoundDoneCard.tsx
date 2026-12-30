@@ -105,8 +105,9 @@ const BAR_GAP = 6;
 const BAR_PAD_BOTTOM = 20;
 
 /**
- * Hvor høy linja er, hjem-streken med. Skjermen gir innholdet like mye luft
- * nederst, så linja aldri dekker det siste i rulla.
+ * Hvor høy linja er med vanlig skrift, hjem-streken med. Skjermen gir innholdet
+ * like mye luft nederst, så linja aldri dekker det siste i rulla. Med stor
+ * skrift er linja høyere, og da gjelder det `onHeight` sier.
  */
 export function roundDoneBarHeight(insetBottom: number): number {
   return BAR_RULE + BAR_PAD_TOP + BAR_REVIEW + BAR_GAP + TAP + BAR_PAD_BOTTOM + insetBottom;
@@ -119,6 +120,8 @@ export interface RoundDoneBarProps {
   onReview: () => void;
   /** «Tilbake til hull 18». */
   onBack: () => void;
+  /** Hvor høy linja ble. */
+  onHeight?: (height: number) => void;
 }
 
 /**
@@ -126,7 +129,7 @@ export interface RoundDoneBarProps {
  * 16 på sidene og 20 under knappene, over hjem-streken), som på
  * godkjenningsskjermen. Den ligger over rulla, festet til bunnen.
  */
-export function RoundDoneBar({ lastHole, onReview, onBack }: RoundDoneBarProps) {
+export function RoundDoneBar({ lastHole, onReview, onBack, onHeight }: RoundDoneBarProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   return (
@@ -139,6 +142,7 @@ export function RoundDoneBar({ lastHole, onReview, onBack }: RoundDoneBarProps) 
           paddingBottom: BAR_PAD_BOTTOM + insets.bottom,
         },
       ]}
+      onLayout={(event) => onHeight?.(event.nativeEvent.layout.height)}
       testID="round-done-bar"
     >
       <Tap
@@ -364,8 +368,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     gap: BAR_GAP,
   },
-  review: { height: BAR_REVIEW, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  reviewText: { fontSize: 16, fontFamily: FONTS.sansSemiBold },
-  back: { height: TAP, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  backText: { fontSize: 14, fontFamily: FONTS.sansSemiBold },
+  review: { minHeight: BAR_REVIEW, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  reviewText: { fontSize: 16, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
+  back: { minHeight: TAP, paddingVertical: 8, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  backText: { fontSize: 14, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });
