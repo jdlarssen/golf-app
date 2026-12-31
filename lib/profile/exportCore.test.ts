@@ -65,7 +65,15 @@ const NEW_READS = [
   'apns_tokens',
   'fcm_tokens',
   'product_update_digest_recipients',
+  // #3044: what the user has reported, blocked and accepted, and the points they saved on the greens.
+  'content_reports',
+  'user_blocks',
+  'terms_acceptances',
+  'green_pins',
 ] as const satisfies readonly ExportRead[];
+
+/** The column that says whose row it is, where it is not `user_id`. */
+const OWNER_OF: Partial<Record<ExportRead, string>> = { content_reports: 'reporter_id', user_blocks: 'blocker_id' };
 
 /** The table a read goes to, where the key in the file has another name. */
 const TABLE_OF: Partial<Record<ExportRead, string>> = {
@@ -79,6 +87,9 @@ const viaOf = (read: ExportRead): 'admin' | 'caller' =>
 function readOf(op: QueryOp): ExportRead {
   if (op.table === 'invitations') {
     return op.filters.some((f) => f.op === 'imatch') ? 'invitations by email' : 'invitations by inviter';
+  }
+  if (op.table === 'club_invitations') {
+    return op.filters.some((f) => f.op === 'imatch') ? 'club_invitations by email' : 'club_invitations by inviter';
   }
   if (op.table === 'group_members') return 'club_memberships';
   if (op.table === 'group_join_requests') return 'club_join_requests';
@@ -130,7 +141,7 @@ describe('buildUserExport', () => {
     for (const read of NEW_READS) {
       const ops = viaOf(read) === 'admin' ? admin.ops : caller.ops;
       const op = ops.find((o) => o.table === tableOf(read));
-      expect([read, op?.filters]).toEqual([read, [{ op: 'eq', column: 'user_id', value: USER }]]);
+      expect([read, op?.filters]).toEqual([read, [{ op: 'eq', column: OWNER_OF[read] ?? 'user_id', value: USER }]]);
     }
   });
 
@@ -183,6 +194,37 @@ describe('buildUserExport', () => {
 
     const sent = admin.ops.find((o) => o.table === 'invitations');
     expect(sent?.filters).toEqual([{ op: 'eq', column: 'invited_by', value: USER }]);
+  });
+
+  // The link in a club invitation lets the one who holds it join, so it is not in a file that may be passed on.
+  it('klubbinvitasjoner til og fra brukeren er med, uten lenkenøkkelen', async () => {
+    const result = await run();
+    if (!result.ok) throw new Error('forventet en fil');
+
+    const ops = admin.ops.filter((o) => o.table === 'club_invitations');
+    expect(ops.map((o) => o.filters)).toEqual([
+      [{ op: 'imatch', column: 'email', value: emailMatchPattern(EMAIL) }],
+      [{ op: 'eq', column: 'invited_by', value: USER }],
+    ]);
+    for (const op of ops) expect(op.columns).not.toMatch(/token|\*/);
+    expect((result.payload.club_invitations as { id: string }[]).map((row) => row.id)).toEqual([
+      'club_invitations by email-1',
+      'club_invitations by inviter-1',
+    ]);
+  });
+
+  it.each(['club_invitations by email', 'club_invitations by inviter'] as const)('en lesefeil i %s gir ingen fil', async (read) => {
+    failing = read;
+
+    expect(await run()).toMatchObject({ ok: false, read });
+  });
+
+  it('rapportene er med uten hvem som behandlet dem', async () => {
+    await run();
+
+    const op = admin.ops.find((o) => o.table === 'content_reports');
+    expect(op?.columns).toContain('reason');
+    expect(op?.columns).not.toMatch(/handled|\*/);
   });
 
   it('nettleserens varselrad eksporteres uten krypteringsnøklene', async () => {
@@ -250,6 +292,12 @@ describe('teksten under «Last ned dataene dine»', () => {
     kavalkade_shares: 'Kavalkaden',
     idea_submissions: 'ideene',
     course_position_reports: 'posisjonene',
+    // The points saved on the greens are GPS positions, and club invitations are invitations.
+    green_pins: 'posisjonene',
+    club_invitations: 'invitasjonene',
+    content_reports: 'rapportene',
+    user_blocks: 'blokkeringene',
+    terms_acceptances: 'svaret på vilkårene',
   };
 
   it('lister nøyaktig det fila har', () => {
