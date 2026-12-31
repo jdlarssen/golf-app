@@ -15,8 +15,9 @@
 //        409 { error: 'game_locked' | 'signup_closed' | 'game_full' | 'wrong_mode'
 //                  | 'use_web' | 'profile_incomplete' | 'not_pending' }
 //        429 { error: 'rate_limited' } · 500 { error: 'db_error' }
-//   #3192: et nei på `request` eller `team` kan ha `reason: 'request_rejected'` ved siden
-//   av `error`: arrangøren har avslått deg. `error` er koden eldre bygg viser.
+//   #3192: et nei på `request` eller `team` kan ha `reason` ved siden av `error`:
+//   `request_rejected` (arrangøren har avslått deg) eller `organiser_must_add` (hen må
+//   legge deg til igjen). `error` er koden eldre bygg viser, og en ukjent `reason` hoppes over.
 //   `seats` og `canCancelRequest` kom med #2837. Et svar uten dem (en eldre server)
 //   leses som ingen plasser og ingen «Trekk forespørselen».
 //
@@ -66,7 +67,8 @@ export type RoundInviteRefusal =
   | 'rate_limited'
   | 'message_too_long'
   | 'not_pending'
-  | 'request_rejected';
+  | 'request_rejected'
+  | 'organiser_must_add';
 
 export type RoundInviteAnswerFailure = RoundInviteRefusal | WebApiFailure | 'not_found' | 'db_error';
 
@@ -86,6 +88,7 @@ const REFUSALS: Record<RoundInviteRefusal, true> = {
   message_too_long: true,
   not_pending: true,
   request_rejected: true,
+  organiser_must_add: true,
 };
 
 const REFUSAL_CODES: ReadonlySet<unknown> = new Set(Object.keys(REFUSALS));
@@ -197,9 +200,9 @@ function readTeamSignup(value: unknown): AppTeamSignup | null {
   return null;
 }
 
-/** #3192: `reason` når arrangøren har avslått deg, ellers `error`. */
+/** #3192: `reason` når appen kjenner den, ellers `error`. */
 function refusalCode({ error, reason }: Record<string, unknown>): unknown {
-  return reason === 'request_rejected' ? reason : error;
+  return reason === 'request_rejected' || reason === 'organiser_must_add' ? reason : error;
 }
 
 async function answer(
@@ -268,7 +271,8 @@ export type TeamSignupRefusal =
   | 'rate_limited'
   /** #3019: ordfilteret i 0259 sa nei til lagnavnet. */
   | 'blocked_word'
-  | 'request_rejected';
+  | 'request_rejected'
+  | 'organiser_must_add';
 
 export type TeamSignupFailure = TeamSignupRefusal | WebApiFailure | 'not_found' | 'db_error';
 
@@ -294,6 +298,7 @@ const TEAM_REFUSALS: Record<TeamSignupRefusal, true> = {
   rate_limited: true,
   blocked_word: true,
   request_rejected: true,
+  organiser_must_add: true,
 };
 
 const TEAM_REFUSAL_CODES: ReadonlySet<unknown> = new Set(Object.keys(TEAM_REFUSALS));

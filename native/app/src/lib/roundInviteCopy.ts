@@ -29,6 +29,7 @@ export const ROUND_INVITE_TEXT = {
   notFound: 'Fant ikke spillet. Lenken kan være feil.',
   wrongMode: 'Påmelding er ikke åpen for dette spillet.',
   requestRejected: 'Arrangøren har sagt nei til forespørselen din.',
+  organiserMustAdd: 'Arrangøren må legge deg til i runden igjen.',
   gameFull: 'Spillet er fullt — alle plassene er tatt.',
   profileIncomplete: 'Du må fylle inn profilen din først.',
   rateLimited: 'Du har gjort for mange påmeldinger den siste tida. Prøv igjen senere.',
@@ -144,6 +145,8 @@ export function describeRoundInviteFailure(reason: RoundInviteFailureWithText): 
       return ROUND_INVITE_TEXT.wrongMode;
     case 'request_rejected':
       return ROUND_INVITE_TEXT.requestRejected;
+    case 'organiser_must_add':
+      return ROUND_INVITE_TEXT.organiserMustAdd;
     case 'game_full':
       return ROUND_INVITE_TEXT.gameFull;
     case 'profile_incomplete':

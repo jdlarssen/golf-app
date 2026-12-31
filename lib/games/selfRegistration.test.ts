@@ -518,10 +518,11 @@ describe('asking again after withdrawing (#2837)', () => {
 
   // #3192: the old row decides the answer. Only a no from someone else is the
   // organiser's; the rest say that a request is sent.
-  it.each<[string, { status: string; decided_by_user_id: string | null } | null, string]>([
+  it.each<[string, { status: string; decided_by_user_id: string | null; is_team_captain?: true } | null, string]>([
     ['turned down by the organiser', { status: 'rejected', decided_by_user_id: 'organiser' }, 'request_rejected'],
     ['still waiting', { status: 'pending', decided_by_user_id: null }, 'already_requested'],
-    ['approved', { status: 'approved', decided_by_user_id: 'organiser' }, 'already_requested'],
+    ['approved, and taken off the round', { status: 'approved', decided_by_user_id: 'organiser' }, 'organiser_must_add'],
+    ['a team they withdrew as captain', { status: 'withdrawn', decided_by_user_id: USER_ID, is_team_captain: true }, 'organiser_must_add'],
     ['a no of their own to a team', { status: 'rejected', decided_by_user_id: USER_ID }, 'already_requested'],
     ['closed by the start, decided by nobody', { status: 'rejected', decided_by_user_id: null }, 'already_requested'],
     ['gone in the meantime', null, 'already_requested'],
@@ -531,16 +532,17 @@ describe('asking again after withdrawing (#2837)', () => {
         game_registration_requests: [
           DUPLICATE,
           { data: [], error: null },
-          { data: row && { user_id: USER_ID, ...row }, error: null },
+          { data: row && { game_id: GAME_ID, user_id: USER_ID, is_team_captain: false, team_request_id: null, ...row }, error: null },
         ],
+        game_players: [{ data: null, error: null }],
       },
     });
     await expect(requestApprovalCore(REQUEST)).resolves.toEqual({ ok: false, error });
     expect(notifyMock).not.toHaveBeenCalled();
     // The row read last is this player's, in this game.
     const calls = adminMock.__fromCalls as { table: string; method: string; args: unknown[] }[];
-    const read = calls.slice(calls.findLastIndex((c) => c.method === 'select'));
-    expect(read.filter((c) => c.method === 'eq').map((c) => c.args)).toEqual([
+    const read = calls.slice(calls.findLastIndex((c) => c.table === 'game_registration_requests' && c.method === 'select'));
+    expect(read.filter((c) => c.table === 'game_registration_requests' && c.method === 'eq').map((c) => c.args)).toEqual([
       ['game_id', GAME_ID],
       ['user_id', USER_ID],
     ]);

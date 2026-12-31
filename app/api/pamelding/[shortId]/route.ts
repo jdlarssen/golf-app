@@ -73,7 +73,7 @@ import { isUuid } from '@/lib/url/isUuid';
 //            `wrong_mode` også for en gammel forespørsel som ikke venter lenger:
 //            den kan ikke sendes på nytt, og «sendt» ville vært usant.
 //            #3192: har arrangøren avslått den, følger `reason: 'request_rejected'`
-//            med. Eldre appbygg leser bare `error`. Det samme på `already_registered`
+//            med, og må arrangøren legge deg til igjen: `'organiser_must_add'`. Eldre appbygg leser bare `error`. Det samme på `already_registered`
 //            for et lag.
 //            `not_pending`: ingen egen forespørsel venter (arrangøren rakk å
 //            svare). Ingenting er skrevet; hent visningen på nytt.
@@ -306,7 +306,8 @@ function teamFailure(error: TeamRegistrationError | TeamInviteAnswerError) {
     case 'profile_incomplete':
       return conflict(error);
     case 'request_rejected':
-      return requestRejected('already_registered');
+    case 'organiser_must_add':
+      return refusedWithReason('already_registered', error);
     case 'rate_limited':
       return NextResponse.json({ error }, { status: 429 });
     case 'db_error':
@@ -345,11 +346,14 @@ function conflict(error: string) {
 }
 
 /**
- * #3192: the organiser turned the player down. `error` is the code older app
+ * #3192: only the organiser can let the player in. `error` is the code older app
  * builds know, and `reason` the one newer builds show.
  */
-function requestRejected(error: 'wrong_mode' | 'already_registered') {
-  return NextResponse.json({ error, reason: 'request_rejected' }, { status: 409 });
+function refusedWithReason(
+  error: 'wrong_mode' | 'already_registered',
+  reason: 'request_rejected' | 'organiser_must_add',
+) {
+  return NextResponse.json({ error, reason }, { status: 409 });
 }
 
 async function failure(error: ActionError, game: ShortIdGame, userId: string) {
@@ -359,7 +363,8 @@ async function failure(error: ActionError, game: ShortIdGame, userId: string) {
     case 'already_registered':
       return joined(game.id);
     case 'request_rejected':
-      return requestRejected('wrong_mode');
+    case 'organiser_must_add':
+      return refusedWithReason('wrong_mode', error);
     // The unique key answers for any other old row, also one that is closed.
     // Only a request still waiting is a «sent»; the organiser hears of no other.
     case 'already_requested': {

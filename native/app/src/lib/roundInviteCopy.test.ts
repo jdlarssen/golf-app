@@ -41,6 +41,7 @@ describe('nettsidens ordlyd', () => {
     ['notFound', ROUND_INVITE_TEXT.notFound, web.errors.game_not_found],
     ['wrongMode', ROUND_INVITE_TEXT.wrongMode, web.errors.wrong_mode],
     ['requestRejected', ROUND_INVITE_TEXT.requestRejected, web.errors.request_rejected],
+    ['organiserMustAdd', ROUND_INVITE_TEXT.organiserMustAdd, web.errors.organiser_must_add],
     ['gameFull', ROUND_INVITE_TEXT.gameFull, web.errors.game_full],
     ['profileIncomplete', ROUND_INVITE_TEXT.profileIncomplete, web.errors.profile_incomplete],
     ['rateLimited', ROUND_INVITE_TEXT.rateLimited, web.errors.rate_limited],
@@ -103,6 +104,7 @@ describe('feilene', () => {
     ['wrong_mode', ROUND_INVITE_TEXT.wrongMode],
     // #3192: eierens ordlyd.
     ['request_rejected', 'Arrangøren har sagt nei til forespørselen din.'],
+    ['organiser_must_add', 'Arrangøren må legge deg til i runden igjen.'],
     ['game_full', ROUND_INVITE_TEXT.gameFull],
     ['profile_incomplete', ROUND_INVITE_TEXT.profileIncomplete],
     ['rate_limited', ROUND_INVITE_TEXT.rateLimited],

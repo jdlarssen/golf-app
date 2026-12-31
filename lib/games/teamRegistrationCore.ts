@@ -83,6 +83,8 @@ export type TeamRegistrationError =
   | 'already_registered'
   /** #3192: the organiser turned the captain's request down, and that stands. */
   | 'request_rejected'
+  /** #3192: they withdrew the team, or were taken off the round. */
+  | 'organiser_must_add'
   | 'rate_limited'
   | 'game_full'
   /** #3019: the word filter (0259) refused the team name. */

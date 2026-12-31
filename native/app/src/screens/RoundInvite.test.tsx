@@ -297,6 +297,7 @@ describe('svar som stopper skjemaet', () => {
   it.each([
     ['wrong_mode', ROUND_INVITE_TEXT.wrongMode],
     ['request_rejected', ROUND_INVITE_TEXT.requestRejected],
+    ['organiser_must_add', 'Arrangøren må legge deg til i runden igjen.'],
   ] as const)('%s har sin tekst, ingen knapp som aldri virker, og vei til Hjem', async (reason, text) => {
     answer({ ok: true, view: view({ offer: 'request' }) });
     mockAnswer = () => ({ ok: false, reason });

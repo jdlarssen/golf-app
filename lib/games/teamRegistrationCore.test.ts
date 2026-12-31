@@ -604,13 +604,32 @@ describe('submitTeamRegistrationCore — a captain with a closed request (#3192)
   it.each([
     ["the organiser's no", oldRow({ status: 'rejected', decided_by_user_id: ADMIN_USER_ID }), 'request_rejected'],
     ["the organiser's no to their team", { ...LEFT_AS_CAPTAIN, status: 'rejected', decided_by_user_id: ADMIN_USER_ID }, 'request_rejected'],
-    ['a team they withdrew as captain', LEFT_AS_CAPTAIN, 'already_registered'],
+    ['a team they withdrew as captain', LEFT_AS_CAPTAIN, 'organiser_must_add'],
     ['a request that waits', oldRow({ status: 'pending', decided_by_user_id: null }), 'already_registered'],
-    ['a request that is approved', oldRow({ status: 'approved', decided_by_user_id: ADMIN_USER_ID }), 'already_registered'],
+    ['an approved request, and the organiser took them off the round', oldRow({ status: 'approved', decided_by_user_id: ADMIN_USER_ID }), 'organiser_must_add'],
+    ['an approved team, and the organiser took the captain off the round', { ...LEFT_AS_CAPTAIN, status: 'approved' }, 'organiser_must_add'],
   ])('%s stands: nothing is written', async (_label, old, error) => {
     const db = round('open', SEATED, { ...old });
     expect(await submit([FRIEND_A])).toEqual({ ok: false, error });
     expect(db.tables.game_registration_requests).toEqual([old]);
+  });
+
+  it('an approved request with a place in the round is signed up already', async () => {
+    const db = round('open', SEATED, oldRow({ status: 'approved' }));
+    db.tables.game_players!.push({ game_id: GAME_ID, user_id: CAPTAIN_ID, team_number: 1 });
+    expect(await submit([FRIEND_A])).toEqual({ ok: false, error: 'already_registered' });
+  });
+
+  it.each([
+    ['waits for the organiser', 'pending', 'already_registered'],
+    ['is in the round', 'approved', 'organiser_must_add'],
+  ])('a yes to a team whose captain %s', async (_label, status, error) => {
+    round(
+      'open', SEATED,
+      oldRow({ status: 'approved', team_request_id: 'team-b' }),
+      { ...oldRow({}), id: 'team-b', user_id: FRIEND_B, status, is_team_captain: true },
+    );
+    expect(await submit([FRIEND_A])).toEqual({ ok: false, error });
   });
 });
 

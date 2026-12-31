@@ -19,7 +19,7 @@ import {
   type SignupView,
 } from '@/lib/games/signupOffer';
 import { isSignupClosed } from '@/lib/games/signupClosed';
-import { oldRequestTurnedDown } from '@/lib/games/oldRequestTurnedDown';
+import { readOldRequestAnswer } from '@/lib/games/oldRequestAnswer';
 import { promoteWaitlist } from '@/lib/games/promoteWaitlist';
 import { maxTeamsForSize, registrationSeatTeamSize } from '@/lib/games/teamFormatLimits';
 import { sendRegistrationRequestMail } from '@/lib/mail/registrationRequest';
@@ -51,6 +51,8 @@ export type ActionError =
   | 'already_requested'
   /** #3192: the organiser turned the player's request down, and that stands. */
   | 'request_rejected'
+  /** #3192: they were in the round, and the way back goes through the organiser. */
+  | 'organiser_must_add'
   | 'message_too_long'
   | 'team_not_supported_yet'
   | 'rate_limited'
@@ -629,14 +631,14 @@ function updateOwnSoloRequest(
 
 /**
  * The request row, new or, when the player withdrew one, that one opened again
- * (#2837). Any other old row stands as it was: `request_rejected` when the
- * organiser turned it down (#3192), or else `already_requested`.
+ * (#2837). Any other old row stands as it was, and says why
+ * (`oldRequestAnswer`, #3192), or else `already_requested`.
  */
 async function writeRequest(
   gameId: string,
   userId: string,
   message: string | null,
-): Promise<{ id: string } | 'already_requested' | 'request_rejected' | 'db_error'> {
+): Promise<{ id: string } | 'already_requested' | 'request_rejected' | 'organiser_must_add' | 'db_error'> {
   const { data: inserted, error: insertError } = await getAdminClient()
     .from('game_registration_requests')
     .insert({
@@ -658,9 +660,8 @@ async function writeRequest(
     // opens that row.
     const reopened = await reopenWithdrawnRequest(gameId, userId, message);
     if (reopened !== 'not_withdrawn') return reopened;
-    const turnedDown = await oldRequestTurnedDown(gameId, userId, 'requestApproval');
-    if (turnedDown === null) return 'db_error';
-    return turnedDown ? 'request_rejected' : 'already_requested';
+    const answer = await readOldRequestAnswer(gameId, userId, 'requestApproval');
+    return answer === 'stands' ? 'already_requested' : answer;
   }
   // AGENTS.md trap 2: an insert that returns no row is a failure, not a success.
   if (!inserted?.id) {
