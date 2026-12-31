@@ -15,6 +15,7 @@ import type {
 } from '@/lib/games/appRoundInviteView';
 import type { Database } from '@/lib/database.types';
 import { maybeAutoConfirmParticipation } from '@/lib/games/confirmParticipation';
+import { isDuplicateError } from '@/lib/games/duplicateError';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { getGameByShortId } from '@/lib/games/getGameByShortId';
 import { isCupRound, isSignupClosed } from '@/lib/games/signupClosed';
@@ -23,7 +24,6 @@ import { acceptedAtForActor } from '@/lib/games/participantAcceptance';
 import {
   addTeammateRow,
   checkTeammatesAreFriends,
-  isDuplicateError,
   deleteTeamRosterRow,
   readProfileGate,
   resolveTeamSize,
