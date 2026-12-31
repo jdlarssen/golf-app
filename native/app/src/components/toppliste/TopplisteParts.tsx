@@ -14,7 +14,7 @@ import { TOPPLISTE_TABS } from '../../lib/toppliste';
 import { TOPPLISTE_TEXT } from '../../lib/topplisteCopy';
 import { DISC_TEXT_CAP, FONTS, PILL, fraunces, interLine, TAP, useTheme, withAlpha } from '../../theme';
 import { RankMedal } from '../RankMedal';
-import { LineText } from '../LineText';
+import { LineText, useWrappingRow } from '../LineText';
 
 /** Metallene og krem-tonene på skogflaten er like i begge drakter (designet). Æreslista (#2894) deler dem. */
 export const GOLD = '#C9A961';
@@ -100,12 +100,14 @@ export function TopplisteYou({ you }: { you: TopplisteYouModel }) {
 /** Lederen: bare når én har plass 1. */
 export function TopplisteLeader({ leader }: { leader: TopplisteLeaderModel }) {
   const { colors, scheme } = useTheme();
+  const wrap = useWrappingRow();
   return (
     <View
       accessible
       accessibilityLabel={`${leader.label}, ${leader.name}, ${leader.value} ${leader.unit}`}
       style={[
         styles.leader,
+        wrap.row,
         {
           backgroundColor: colors.surfaceStrong,
           boxShadow: scheme === 'dark' ? '0 10px 24px rgba(0,0,0,0.4)' : '0 10px 24px rgba(26,46,31,0.16)',
@@ -116,13 +118,13 @@ export function TopplisteLeader({ leader }: { leader: TopplisteLeaderModel }) {
       <View style={styles.leaderRing} importantForAccessibility="no-hide-descendants">
         <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={styles.leaderInitials}>{leader.initials}</Text>
       </View>
-      <View style={styles.flex}>
-        <Text numberOfLines={1} style={styles.leaderLabel}>
+      <View style={[styles.flex, wrap.text]}>
+        <LineText style={styles.leaderLabel}>
           {leader.label}
-        </Text>
-        <Text numberOfLines={1} style={[styles.leaderName, { color: colors.onStrongWarm }]}>
+        </LineText>
+        <LineText style={[styles.leaderName, { color: colors.onStrongWarm }]}>
           {leader.name}
-        </Text>
+        </LineText>
       </View>
       <View style={styles.leaderCount} importantForAccessibility="no-hide-descendants">
         <Text style={styles.leaderValue}>{leader.value}</Text>

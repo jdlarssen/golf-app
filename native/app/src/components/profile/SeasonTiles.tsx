@@ -99,6 +99,7 @@ function Tile({
       testID={testID}
     >
       <Text
+        maxFontSizeMultiplier={VALUE_TEXT_CAP}
         style={[styles.value, { color: gold ? colors.accentText : colors.text }]}
         testID={`${testID}-value`}
       >
@@ -121,6 +122,8 @@ function Tile({
 }
 
 const VALUE = fraunces(600, 28, 28);
+/** «104» er 49 bredt, og flisa er 81 inni på en liten iPhone. */
+const VALUE_TEXT_CAP = 1.6;
 
 const styles = StyleSheet.create({
   // Designet: 28 pt under bag-taggen, så skyggen legger seg over toppen.

@@ -18,5 +18,7 @@ it('hver etikett står på én linje og krymper heller enn å bli klippet', asyn
     const label = screen.getByTestId(`season-tile-${id}-label`);
     expect(label.props.numberOfLines).toBe(1);
     expect(label.props.adjustsFontSizeToFit).toBe(true);
+    // #3044: «104» er 49,2 bredt, og flisa er 81 inni på en liten iPhone.
+    expect(49.2 * screen.getByTestId(`season-tile-${id}-value`).props.maxFontSizeMultiplier).toBeLessThanOrEqual(81);
   }
 });

@@ -44,6 +44,8 @@ describe('BagTag', () => {
     expect(screen.getByRole('header')).toHaveTextContent(STALE.name);
     expect(screen.getByTestId('bag-tag-kicker')).toHaveTextContent(PROFILE_TEXT.bagTagFallbackKicker);
     expect(screen.getByTestId('profile-hcp-value')).toHaveTextContent(STALE.hcpText!);
+    // #3044: «54,0» er 133,1 bredt, og kortet er 275 inni på en liten iPhone.
+    expect(133.1 * screen.getByTestId('profile-hcp-value').props.maxFontSizeMultiplier).toBeLessThanOrEqual(275);
 
     // Gammelt handicap: påminnelsen er en knapp til skjemaet.
     await fireEvent.press(screen.getByRole('button', { name: PROFILE_TEXT.hcpStaleShort }));

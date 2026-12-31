@@ -525,6 +525,7 @@ function StartTimes({
   nameOf: (id: string) => string;
 }) {
   const { colors } = useTheme();
+  const wrap = useWrappingRow();
   const first = groups[0]?.teeOffAt ?? null;
   const aside = first ? TEAMS_TEXT.startTimesFirstOut(formatClock(first) ?? '') : null;
   const teamsIn = (players: readonly { user_id: string }[]) =>
@@ -543,10 +544,10 @@ function StartTimes({
           {groups.map((g, i) => (
             <View
               key={g.group}
-              style={[styles.startRow, i > 0 && { borderTopWidth: 1, borderTopColor: colors.divider }]}
+              style={[styles.startRow, wrap.row, i > 0 && { borderTopWidth: 1, borderTopColor: colors.divider }]}
               testID={`create-start-group-${g.group}`}
             >
-              <View style={styles.startTime}>
+              <View style={[styles.startTime, wrap.row && styles.startTimeWide]} testID={`create-start-time-${g.group}`}>
                 <Text style={[styles.clock, { color: colors.text }]}>
                   {g.teeOffAt != null
                     ? formatClock(g.teeOffAt)
@@ -558,7 +559,7 @@ function StartTimes({
                   {bestBall ? TEAMS_TEXT.flightLabel(g.group) : TEAMS_TEXT.startGroupTeams(teamsIn(g.players))}
                 </Text>
               </View>
-              <Text style={[styles.groupNames, { color: colors.text }]}>
+              <Text style={[styles.groupNames, wrap.text, { color: colors.text }]}>
                 {formatNameList(g.players.map((p) => nameOf(p.user_id)))}
               </Text>
             </View>
@@ -713,6 +714,7 @@ const styles = StyleSheet.create({
   rowName: { flex: 1, ...interLine(15, 20), fontFamily: FONTS.sansSemiBold },
   startRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
   startTime: { width: 72 },
+  startTimeWide: { width: 'auto', maxWidth: '100%' },
   clock: { ...fraunces(600, 20, 24), fontVariant: ['tabular-nums'] },
   groupLabel: { ...interLine(11, 14) },
   groupNames: { flex: 1, ...interLine(14, 20) },
