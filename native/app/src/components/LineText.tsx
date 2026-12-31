@@ -35,5 +35,7 @@ export function useWrappingRow() {
 const styles = StyleSheet.create({
   end: { flexDirection: 'row', alignItems: 'center', maxWidth: '100%' },
   row: { flexWrap: 'wrap' },
-  text: { flexGrow: 1, flexShrink: 1, flexBasis: '70%' },
+  // Må ikke kunne krympe: når bare ett barn i raden både vokser og krymper, regner Yoga det
+  // fra 0 og ser bort fra de 70 prosentene. Da brytes raden aldri.
+  text: { flexGrow: 1, flexShrink: 0, flexBasis: '70%' },
 });
