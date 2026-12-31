@@ -52,7 +52,7 @@ export function GameHistoryRow({
     >
       {/* Large text on a narrow phone: the number goes to a line of its own. */}
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-        <div className="min-w-0 flex-[1_1_5rem]">
+        <div className="min-w-0 flex-[1_1_4rem]">
           <div className="flex flex-wrap items-baseline gap-x-1.5 font-sans text-sm leading-snug">
             {dateLabel && (
               <span className="font-medium text-text capitalize">{dateLabel}</span>
