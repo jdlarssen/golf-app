@@ -7553,6 +7553,7 @@
       "captainIn": "Påmeldt",
       "captainWaiting": "Venter på arrangøren",
       "captainOut": "Laget er ikke påmeldt",
+      "captainWithdrew": "Har trukket laget",
       "progress": "{yes} av {of} har svart ja",
       "freeSeats": "{count, plural, one {# plass ledig} other {# plasser ledig}}",
       "memberIn": "Du er med på laget",

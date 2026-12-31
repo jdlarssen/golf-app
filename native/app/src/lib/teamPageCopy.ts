@@ -4,11 +4,11 @@
 // Tegningen v3.1, «3. Lagsiden», er fasiten, og ordene derfra står ordrett. Feilene som
 // også finnes på påmeldingen, er de samme som der (`roundInviteCopy.ts`,
 // `teamSignupCopy.ts`). Resten er appens egne, gått gjennom `humanizer`.
-import type { AppTeamPageMember, AppTeamPageTeam } from '../../../../lib/games/appRoundInviteView';
+import type { AppTeamPageMember, AppTeamPagePerson, AppTeamPageTeam } from '../../../../lib/games/appRoundInviteView';
 import type { TeamPageActionFailure, TeamPageLoadFailure } from '../data/teamPage';
 import { ROUND_INVITE_TEXT, describeRoundInviteLoadFailure } from './roundInviteCopy';
 import { OFFLINE_NOTE } from './rosterCopy';
-import { answeredYes, freeSlotCount, isClosedTeam, memberState, ownAnswer, type OwnAnswer } from './teamPageModel';
+import { answeredYes, freeSlotCount, hasWithdrawnTeam, isClosedTeam, memberState, ownAnswer, type OwnAnswer } from './teamPageModel';
 import { TEAM_SIGNUP_TEXT, firstName } from './teamSignupCopy';
 import { WEB_LINK_TEXT } from './webLink';
 
@@ -21,6 +21,8 @@ export const TEAM_PAGE_TEXT = {
   /** Forespørselen er lukket uten at spilleren sa nei selv (#3192). */
   notSignedUp: 'Ikke påmeldt',
   captain: 'Kaptein',
+  /** Nettets `captainWithdrew`, ordrett (#3192). */
+  captainWithdrew: 'Har trukket laget',
   swap: 'Bytt med en venn',
   pickFriend: 'Velg en venn',
   freeSlot: 'Ledig plass',
@@ -81,6 +83,11 @@ export function memberStatusLine(member: Pick<AppTeamPageMember, 'status' | 'clo
   if (state === 'approved') return TEAM_PAGE_TEXT.approved;
   if (state === 'pending') return TEAM_PAGE_TEXT.pending;
   return member.closedBy === 'self' ? TEAM_PAGE_TEXT.declined : TEAM_PAGE_TEXT.notSignedUp;
+}
+
+/** «Kaptein», eller «Har trukket laget» når hen har gjort det (#3192). */
+export function captainStatusLine(captain: Pick<AppTeamPagePerson, 'status' | 'closedBy'>): string {
+  return hasWithdrawnTeam(captain) ? TEAM_PAGE_TEXT.captainWithdrew : TEAM_PAGE_TEXT.captain;
 }
 
 /** Medspillerens egen linje: med på laget eller ikke, og hvem som svarte (#3192). */

@@ -318,6 +318,22 @@ describe('medspilleren', () => {
     expect(screen.queryByText('Til påmeldingen')).toBeNull();
   });
 
+  it('#3192: en som har trukket laget, står ikke som «Kaptein», og raden er blek', async () => {
+    show(
+      captainView({
+        kind: 'member',
+        myRowId: 'r-Per',
+        myStatus: 'withdrawn',
+        captain: { requestId: 'r-kari', userId: 'u-kari', displayName: 'Kari Nord', status: 'withdrawn', closedBy: 'self' },
+      }),
+    );
+    await renderPage();
+    expect(screen.getByTestId('team-page-row-r-kari-status')).toHaveTextContent('Har trukket laget');
+    expect(screen.queryByText(TEAM_PAGE_TEXT.captain)).toBeNull();
+    expect(screen.queryByTestId('team-page-slot-0-disc-captain')).toBeNull();
+    expect(screen.getByTestId('team-page-row-r-kari-disc')).toHaveStyle({ opacity: 0.55 });
+  });
+
   it('#3192: den som kan melde på et eget lag, får «Til påmeldingen», og påmeldingen viser skjemaet', async () => {
     show(captainView({ kind: 'member', myRowId: 'r-Per', myStatus: 'withdrawn', canSignUpOwnTeam: true }));
     const navigation = await renderPage();

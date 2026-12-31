@@ -91,6 +91,14 @@ export function isTeamClosed(captain: { status: TeamRequestStatus } | null): boo
   return captain !== null && memberState(captain.status) === 'declined';
 }
 
+/**
+ * #3192: the captain withdrew the team: no captain any more, and pale. One the
+ * organiser turned down is still the captain of a team that is not signed up.
+ */
+export function hasWithdrawnTeam(captain: Pick<AppTeamPagePerson, 'status' | 'closedBy'>): boolean {
+  return isTeamClosed(captain) && captain.closedBy === 'self';
+}
+
 /** #3192: said yes, but the roster does not have them on this team. */
 export function isOffTheTeam(member: Pick<AppTeamPageMember, 'notInRound' | 'onOtherTeam'>): boolean {
   return member.notInRound === true || member.onOtherTeam === true;

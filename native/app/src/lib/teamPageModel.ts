@@ -23,6 +23,7 @@ import {
   answeredYes as answeredYesOf,
   freeSlotCount as freeSlotsOf,
   hasSeatForSwap,
+  hasWithdrawnTeam,
   isOffTheTeam,
   isTeamClosed,
   memberState,
@@ -33,7 +34,7 @@ import {
 
 // Reglene bor i `lib/games/teamPageModel.ts`, som nettets lagside også leser (#2840 del 5).
 // Her er bare appens innpakning med hele laget som inndata.
-export { memberState, menuActions, orderedMembers, ownAnswer };
+export { hasWithdrawnTeam, memberState, menuActions, orderedMembers, ownAnswer };
 export type { MemberState, MenuAction, OwnAnswer } from '../../../../lib/games/teamPageModel';
 
 /** Kapteinens forespørsel er lukket, så laget er ikke påmeldt. */
@@ -81,7 +82,7 @@ export type LineupEntry =
 
 /**
  * Oppstillingen: kapteinen, medspillerne (du blant dem når du ikke er kapteinen) og de
- * ledige plassene. `faded` er den som venter på svar eller har takket nei.
+ * ledige plassene. `faded` er den som venter på svar, har takket nei eller har trukket laget.
  */
 export function teamLineup(team: AppTeamPageTeam): LineupEntry[] {
   const entries: LineupEntry[] = [];
@@ -92,8 +93,8 @@ export function teamLineup(team: AppTeamPageTeam): LineupEntry[] {
       userId: team.captain.userId,
       name: team.captain.displayName,
       isYou: team.kind === 'captain' || team.captain.requestId === team.myRowId,
-      captain: true,
-      faded: false,
+      captain: !hasWithdrawnTeam(team.captain),
+      faded: hasWithdrawnTeam(team.captain),
       declined: memberState(team.captain.status) === 'declined',
     });
   }

@@ -6,6 +6,7 @@ import {
   TEAM_PAGE_TEXT,
   addFriendLabel,
   attachBody,
+  captainStatusLine,
   describeTeamPageFailure,
   describeTeamPageLoadFailure,
   isRetryableTeamPageFailure,
@@ -90,6 +91,13 @@ describe('tegningens ord', () => {
     const captain = { requestId: 'r-meg', userId: 'u-meg', displayName: 'Martin Berg', status };
     expect(teamMetaLine(team({ myStatus: status, captain, members: [] }))).toBe('Onsdagsgolfen · laget er ikke påmeldt');
     expect(TEAM_PAGE_TEXT.metaCaptainOut).toBe(source.signup.teamPage.captainOut.toLowerCase());
+  });
+
+  it('#3192: raden til en kaptein sier om hen har trukket laget, med nettets ord', () => {
+    expect(captainStatusLine({ status: 'approved' })).toBe('Kaptein');
+    expect(captainStatusLine({ status: 'rejected', closedBy: 'organiser' })).toBe('Kaptein');
+    expect(captainStatusLine({ status: 'withdrawn', closedBy: 'self' })).toBe('Har trukket laget');
+    expect(source.signup.teamPage.captainWithdrew).toBe('Har trukket laget');
   });
 
   it('#3192: serverens nei til en ny kaptein er nettets setning', () => {

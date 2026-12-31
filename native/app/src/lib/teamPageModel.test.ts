@@ -116,6 +116,15 @@ describe('oppstillingen', () => {
     ]);
   });
 
+  it('#3192: en som har trukket laget, står blek og uten kapteinsmerket; en arrangøren har avslått, beholder det', () => {
+    const first = (status: 'withdrawn' | 'rejected', closedBy: 'self' | 'organiser') => {
+      const [entry] = teamLineup(team({ captain: { ...team().captain!, status, closedBy } }));
+      return entry?.kind === 'person' && [entry.captain, entry.faded];
+    };
+    expect(first('withdrawn', 'self')).toEqual([false, true]);
+    expect(first('rejected', 'organiser')).toEqual([true, false]);
+  });
+
   it('den som takket nei, er merket, så raden på runden kan la skiva være', () => {
     expect(teamLineup(team()).map((e) => e.kind === 'person' && e.declined)).toEqual([false, false, false, true]);
   });

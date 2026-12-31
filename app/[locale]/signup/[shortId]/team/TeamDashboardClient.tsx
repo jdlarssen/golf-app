@@ -13,6 +13,7 @@ import {
   answeredYes,
   freeSlotCount,
   hasSeatForSwap,
+  hasWithdrawnTeam,
   isOffTheTeam,
   isTeamClosed,
   memberState,
@@ -431,11 +432,13 @@ function TeamView({
       ].join(' · ');
   const meta = isCaptain ? captainMeta : tt(OWN_LINE[own]);
 
+  const withdrawn = props.captain !== null && hasWithdrawnTeam(props.captain);
+
   // The lineup: the captain first with the «K», then the teammates, then the
   // free seats dashed. Someone who has not said yes stands pale.
   const lineup = [
     ...(props.captain
-      ? [{ key: props.captain.requestId, person: props.captain, captain: true, faded: false }]
+      ? [{ key: props.captain.requestId, person: props.captain, captain: !withdrawn, faded: withdrawn }]
       : []),
     // Your own row always shows, also when it holds no seat.
     ...members
@@ -518,13 +521,15 @@ function TeamView({
       {hasRows && (
         <ul className="rounded-[18px] bg-surface py-1" data-testid="team-rows">
           {!isCaptain && props.captain && (
-            <li className="flex min-h-[60px] items-center gap-3 px-3.5 py-2">
-              <Disc initials={nameInitials(props.captain.displayName)} />
+            <li className="flex min-h-[60px] items-center gap-3 px-3.5 py-2" data-testid="team-row-captain">
+              <Disc initials={nameInitials(props.captain.displayName)} faded={withdrawn} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-base font-medium text-text">
+                <span className={`block truncate text-base font-medium ${withdrawn ? 'text-muted' : 'text-text'}`}>
                   {props.captain.displayName}
                 </span>
-                <span className="mt-0.5 block text-[13px] text-muted">{tp('captain')}</span>
+                <span className="mt-0.5 block text-[13px] text-muted">
+                  {withdrawn ? tt('captainWithdrew') : tp('captain')}
+                </span>
               </span>
             </li>
           )}

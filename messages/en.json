@@ -7553,6 +7553,7 @@
       "captainIn": "Signed up",
       "captainWaiting": "Waiting for the organiser",
       "captainOut": "The team is not signed up",
+      "captainWithdrew": "Has withdrawn the team",
       "progress": "{yes} of {of} have said yes",
       "freeSeats": "{count, plural, one {# place free} other {# places free}}",
       "memberIn": "You're on the team",
