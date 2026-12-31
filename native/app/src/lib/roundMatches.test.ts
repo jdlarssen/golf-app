@@ -153,6 +153,17 @@ describe('matchene dine på spillets side', () => {
     expect(view.many).toBe(true);
   });
 
+  it('har de to i en singel ført et hull de andre ikke har, venter stillingen, så den stemmer med hullet i linja', () => {
+    const even = card({ selma: [4, 4], aksel: [4, 4], tuva: [4, 4], even: [4, 4] });
+    const single = match('singles_matchplay', 1, 9, ['selma'], ['tuva']);
+    const ahead = matchOverview(bundle([single]), [...even, ...card({ selma: [3], tuva: [5] }, 3)], 'selma');
+    expect(ahead.through).toBe(2);
+    expect(standingText(ahead.now[0]!.standing, 1)).toBe('Likt');
+    const all = matchOverview(bundle([single]), [...even, ...card({ selma: [3], tuva: [5], aksel: [4], even: [4] }, 3)], 'selma');
+    expect(all.through).toBe(3);
+    expect(standingText(all.now[0]!.standing, 1)).toBe('1 opp');
+  });
+
   it('en match som ikke er startet, står ikke blant dem som går, og er ikke den neste', () => {
     const view = (matches: RoundCardMatch[], status = 'active') => {
       const scores = status === 'active' ? FOUR_HOLES : [];
