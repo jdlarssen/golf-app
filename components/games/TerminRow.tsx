@@ -24,10 +24,12 @@ import { ChevronRightIcon } from '@/components/icons';
 const ROW_X = 'gap-x-[min(0.75rem,3.75vw)] px-[14px]';
 const ROW = `flex items-center ${ROW_X} py-3`;
 /**
- * The name's room before the button goes below: 44 px at the normal size, so no
- * button moves there, and more with large text. A word wider than its room breaks.
+ * With large text (a row under 15rem wide, which no phone from 320 px has at the
+ * normal size) the button goes below the name before a word reaches it, and a
+ * word wider than its room breaks. At the normal size the row is as drawn.
  */
-const ROW_NAME = 'min-w-0 flex-[1_1_min(10rem_-_116px,55%)] wrap-anywhere';
+const BREAK_WORD = '@max-[15rem]:wrap-anywhere';
+const ROW_NAME = `min-w-0 flex-[1_1_0px] @max-[15rem]:flex-[1_1_min(10rem_-_116px,55%)] ${BREAK_WORD}`;
 /** The club page's row (#2326): 10 px top and bottom and CSS `normal` line height, as drawn. */
 const DATE_ROW = `flex items-center ${ROW_X} py-2.5 leading-[normal]`;
 
@@ -75,7 +77,7 @@ export function TerminRow({
 
   if (lead === 'date' && mine !== null) {
     return (
-      <li>
+      <li className="@container">
         <SmartLink
           href={`/games/${entry.id}`}
           className={`${row} text-text transition-colors hover:bg-surface-2`}
@@ -83,7 +85,7 @@ export function TerminRow({
           data-mine={mine}
         >
           <DateBlock entry={entry} locale={locale} />
-          <span className="block min-w-0 grow wrap-anywhere">
+          <span className={`block min-w-0 grow ${BREAK_WORD}`}>
             <span className="block text-[15px] font-semibold">{name}</span>
             <span className="block text-[12px] font-semibold text-round-mine">
               {mine === 'joined' ? tClub('mineJoined') : tClub('mineOrganizer')}
@@ -123,7 +125,7 @@ export function TerminRow({
 
   if (variant === 'anon') {
     return (
-      <li>
+      <li className="@container">
         <SmartLink
           href={href}
           className={`${ROW} transition-colors hover:bg-surface-2`}
@@ -138,7 +140,7 @@ export function TerminRow({
 
   if (entry.full) {
     return (
-      <li>
+      <li className="@container">
         <SmartLink href={href} className={`${row} transition-colors hover:bg-surface-2`}>
           {body}
         </SmartLink>
@@ -148,7 +150,7 @@ export function TerminRow({
 
   return (
     // With large text the button goes below the name, inside the card.
-    <li className={`${row} flex-wrap gap-y-1`}>
+    <li className={`@container ${row} flex-wrap gap-y-1`}>
       {body}
       {entry.cta === 'direct' ? (
         <LinkButton
