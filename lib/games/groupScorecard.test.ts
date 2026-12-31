@@ -44,12 +44,12 @@ describe('what the finish texts promise (#3174)', () => {
   it.each([
     ['no' as const, no, 'Resultatet kommer når cupen avsluttes.'],
     ['en' as const, en, 'The result comes when the cup is finished.'],
-  ])('%s: a leaderboard only where there is one, and the cup only where the round is in one', (locale, messages, cupText) => {
+  ])('%s: the board only where there is one, and the cup only where the round is in one', (locale, messages, cupText) => {
     const t = createTranslator({ locale, messages, onError: (error) => { throw error; } });
     const say = (path: string[], result: string) =>
       String(t.markup(path.join('.') as never, { result, name: 'G1', andApproved: '', notDelivered: (s: string) => s, withdrawn: (s: string) => s } as never));
     for (const path of TEXTS) {
-      expect([say(path, 'cup'), say(path, 'none'), say(path, 'board')].map((s) => [/leaderboard|se resultatet|see the result/i.test(s), s.includes(cupText)])).toEqual([
+      expect([say(path, 'cup'), say(path, 'none'), say(path, 'board')].map((s) => [/leaderboard|se resultate(t|ne)|see the result/i.test(s), s.includes(cupText)])).toEqual([
         [false, true],
         [false, false],
         [true, false],
