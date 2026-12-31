@@ -48,7 +48,7 @@ export function CoursePerformancePanel({
                 key={course.courseId}
                 className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-[min(1.25rem,6.25vw)] py-3"
               >
-                <h3 className="min-w-0 flex-[1_1_5rem] truncate font-serif text-base font-medium text-text leading-snug">
+                <h3 className="min-w-0 flex-[1_1_2.5rem] truncate font-serif text-base font-medium text-text leading-snug">
                   {course.courseName}
                 </h3>
                 <div className="flex max-w-full shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
