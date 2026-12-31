@@ -342,6 +342,12 @@ describe('groupHoleLeft', () => {
     expect(left({ scores })).toBe(15);
   });
 
+  it('har én et tomt hull tidlig i runden, går den likevel til hullet gruppa er på', () => {
+    const others = [ME, 'rival'].flatMap((id) => [...played(id, 18, 10), ...played(id, 3)]);
+    const makker = [...played('makker', 11, 10), ...played('makker', 18, 13), ...played('makker', 3)];
+    expect(left({ scores: [...others, ...makker] })).toBe(4);
+  });
+
   it('er starten ukjent, tar den det laveste', () => {
     const scores = [ME, 'makker', 'rival'].flatMap((id) => played(id, 18, 3));
     expect(left({ rival: null, makker: AT, scores })).toBe(1);
