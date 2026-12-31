@@ -9,7 +9,7 @@
 // hvorfor. npm skriver hva som er installert i `node_modules/.package-lock.json`,
 // så de to filene kan sammenlignes uten nett.
 /* eslint-disable @typescript-eslint/no-require-imports -- kjøres av node uten bygging, som `withUploadSigning.js` */
-const { existsSync, readFileSync } = require('fs');
+const { existsSync, lstatSync, readFileSync } = require('fs');
 const { join } = require('path');
 
 const appDir = process.argv[2];
@@ -21,6 +21,11 @@ function stop(why) {
 }
 
 const locked = read('package-lock.json');
+// `npm ci` tømmer mappa lenken peker på, og den hører til en annen kopi av repoet.
+if (lstatSync(join(appDir, 'node_modules'), { throwIfNoEntry: false })?.isSymbolicLink()) {
+  console.error('node_modules er en lenke. Fjern lenken før npm ci.');
+  process.exit(1);
+}
 if (!existsSync(join(appDir, 'node_modules', '.package-lock.json'))) {
   stop('Ingen pakker er installert i native/app.');
 }
@@ -34,6 +39,9 @@ for (const [path, { version, optional }] of Object.entries(locked)) {
   // npm hopper over en valgfri pakke som er laget for et annet system.
   if (!found && !optional) wrong.push(`${name} mangler (låst: ${version})`);
   if (found && found.version !== version) wrong.push(`${name} ${found.version} (låst: ${version})`);
+}
+for (const [path, { version }] of Object.entries(installed)) {
+  if (!locked[path]) wrong.push(`${path.split('node_modules/').at(-1)} ${version} (ikke låst)`);
 }
 if (wrong.length > 0) {
   const more = wrong.length > 5 ? `\n  … og ${wrong.length - 5} til` : '';
