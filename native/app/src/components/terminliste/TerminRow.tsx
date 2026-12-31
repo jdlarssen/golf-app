@@ -169,18 +169,19 @@ export function TerminLeagueRow({
 /** Plass-linja, «Fullt», vennene som er med, antallet, eller ingenting. */
 function ThirdLine({ entry }: { entry: AppTerminEntry }) {
   const { colors } = useTheme();
+  const stacked = useStackedText();
   if (entry.capacity) {
     const { fillRatio, tone } = capacityState(entry.capacity);
     const warn = tone !== 'normal';
     return (
-      <View style={styles.third} testID={`terminliste-seats-${entry.id}`}>
+      <View style={[styles.third, stacked && styles.thirdStacked]} testID={`terminliste-seats-${entry.id}`}>
         <View style={[styles.track, { backgroundColor: colors.trackBg }]}>
           <View
             style={[styles.fill, { width: `${Math.round(fillRatio * 100)}%`, backgroundColor: warn ? colors.warning : colors.primary }]}
           />
         </View>
         <Text
-          numberOfLines={1}
+          numberOfLines={stacked ? undefined : 1}
           style={[styles.small, styles.seatLabel, warn ? { color: colors.warningText, fontFamily: FONTS.sansSemiBold } : { color: colors.muted }]}
         >
           {seatLineText(entry.capacity)}
@@ -256,6 +257,8 @@ const styles = StyleSheet.create({
   name: { ...interLine(15, 20, { multiline: true }), fontFamily: FONTS.sansSemiBold },
   line: { ...interLine(12, 16, { multiline: true }), fontFamily: FONTS.sans, marginTop: 2 },
   third: { flexDirection: 'row', alignItems: 'center', marginTop: 6, gap: 6 },
+  // Med stor skrift har teksten hele bredden, og søylen står over.
+  thirdStacked: { flexDirection: 'column', alignItems: 'flex-start' },
   small: { ...interLine(11, 14, { multiline: true }), fontFamily: FONTS.sans, flexShrink: 1 },
   // Teksten går først: søylen (64 pt i artboardet) gir etter, så «40 av 40 plasser ledige» står på én linje ved 390 pt.
   track: { width: 64, minWidth: 8, flexShrink: 1, height: 6, borderRadius: 3, overflow: 'hidden' },

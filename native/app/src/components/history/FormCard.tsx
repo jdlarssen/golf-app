@@ -36,6 +36,9 @@ import { RESULT_TEXT_CAP } from '../leaderboard/resultTextCap';
 import { FormArrow } from '../icons/Icons';
 import { CURVE, FormCurve } from './FormCurve';
 
+/** «100,0» i en tredel av kortet er hel på 320 pt, med litt luft. */
+const VALUE_TEXT_CAP = 1.35;
+
 export interface FormCardProps {
   /** Brutto for hver hel 18-hullsrunde, eldst først; `null` mens det lastes. */
   series: readonly number[] | null;
@@ -156,7 +159,7 @@ function StripCell({
       accessible={value != null}
       accessibilityLabel={spoken}
     >
-      <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.value, { color: colors.text }]}>{value ?? ' '}</Text>
+      <Text maxFontSizeMultiplier={VALUE_TEXT_CAP} style={[styles.value, { color: colors.text }]}>{value ?? ' '}</Text>
       <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.cellLabel, { color: colors.muted }]}>{label}</Text>
     </View>
   );
