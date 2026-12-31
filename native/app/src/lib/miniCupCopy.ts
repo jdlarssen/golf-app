@@ -166,6 +166,19 @@ export const MINI_CUP_TEXT = {
     stopped: 'En ball er slettet. Sluttspillet kan ikke fortsette.',
     organiserGone: 'Arrangøren er ikke med lenger.',
   },
+  home: {
+    deleted: 'En ball er slettet',
+    stopped: 'kan ikke fortsette',
+    setUpRound2: 'Runde 1 er ferdig. Sett opp runde 2',
+    players: '{n} spillere',
+    noWinner: 'En match har ingen vinner ennå',
+    canDecide: 'du kan avgjøre den',
+    underWay:
+      '{match, select, round_of_16 {Åttedelsfinalen} quarter_final {Kvartfinalen} semifinal {Semifinalen} final {Finalen} placing {Plasskampen} for_place {Kampen om {place}. plass} other {Bronsefinalen}} mot {name} er i gang',
+    round: 'runde {round}',
+    round2On: 'runde 2 spilles {day}',
+    round2NotSet: 'runde 2 er ikke satt opp ennå',
+  },
   tree: {
     column: '{match, select, round_of_16 {Åttedelsfinaler} quarter_final {Kvartfinaler} semifinal {Semifinaler} other {Finale}}',
     either: '{a} eller {b}',

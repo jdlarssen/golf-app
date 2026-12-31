@@ -28,6 +28,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { PinFlag } from '@/components/icons/PinFlag';
 import { HomeNudges } from './HomeNudges';
 import { ResumeDraftCard } from './ResumeDraftCard';
+import { KnockoutHomeRow } from './KnockoutHomeRow';
 import { TeamFlightLine } from './TeamFlightLine';
 import { SurveyAutoOpen } from './SurveyAutoOpen';
 import { UnknownSetupNotice } from './UnknownSetupNotice';
@@ -46,6 +47,7 @@ import { getFinishedGamesForUser } from '@/lib/games/getFinishedGamesForUser';
 import { toFinishedEntries } from '@/lib/games/finishedEntries';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { FinishedRoundsSection } from '@/components/games/FinishedRoundsSection';
+import { readMyKnockouts } from '@/lib/knockout/readMyKnockouts';
 import { GameRowCard, GameRowMetaLine } from '@/components/games/GameRowCard';
 import { HomeDiscoverySection } from './HomeDiscoverySection';
 import { getDiscoverableGames } from '@/lib/games/getDiscoverableGames';
@@ -235,13 +237,14 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
   const locale = await getLocale();
   const t = await getTranslations('home');
   const tStatus = await getTranslations('gameStatus');
+  const tKnockout = await getTranslations('knockoutPage');
   // #878: reuse the spill-hjem peer-approval strings (pendingApprovals/reviewLink)
   // for the Home nudge — same wording, one source of truth.
   const tGameHome = await getTranslations('game.home');
 
   // Parallel-fetch profile, active games, finished games — they don't depend
   // on each other and roughly triple-tripled the latency when run serially.
-  const [profileRes, rawActiveRes, finishedGames, discoveryData, streakSummary] =
+  const [profileRes, rawActiveRes, finishedGames, discoveryData, streakSummary, knockouts] =
     await Promise.all([
       supabase
         .from('users')
@@ -269,6 +272,12 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
       // så en feil degraderer til «ingen chip» (jf. #877 — men det gjaldt den
       // KRITISKE spill-fetchen, ikke denne).
       getUserStreak(supabase, userId!).catch(() => null),
+      // #3199: the knockouts the viewer plays in or has made. Their balls are in the lists
+      // below as well, so a failed read leaves only this section out.
+      readMyKnockouts(userId!).catch((err: unknown) => {
+        console.error('[home] knockouts read failed', err);
+        return [];
+      }),
     ]);
 
   // #1193: sosialt bevis per funn-rad — ett samlet roster- + venne-oppslag for
@@ -366,7 +375,7 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
   );
 
   const isEmptyState =
-    activeEntries.length === 0 && finishedEntries.length === 0;
+    activeEntries.length === 0 && finishedEntries.length === 0 && knockouts.length === 0;
 
   // An entry is «pågår nå» when any of its games is active; otherwise it's a
   // planlagt/utkast round. `now` is computed once for the relative tee-off
@@ -773,6 +782,14 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
                 ? renderActivePairCard(e)
                 : renderActiveGameCard(e.game.data),
             )}
+          </Section>
+        )}
+
+        {knockouts.length > 0 && (
+          <Section label={tKnockout('kicker')}>
+            {knockouts.map((knockout) => (
+              <KnockoutHomeRow key={knockout.id} knockout={knockout} />
+            ))}
           </Section>
         )}
 

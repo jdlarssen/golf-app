@@ -19,9 +19,9 @@ const shared = {
   backHref: '/games/g1',
   nameOf: (id: string) => NAMES[id],
 };
-const showResult = (result: MiniCupResult) =>
+const showResult = (result: MiniCupResult, sharedPlace: number | null = null) =>
   render(
-    <MiniCupResultView {...shared} result={result} courseName="Bjørkli" holeCount={18} viewerUserId="a" />,
+    <MiniCupResultView {...shared} result={result} courseName="Bjørkli" holeCount={18} viewerUserId="a" sharedPlace={sharedPlace} />,
   );
 const sections = () =>
   screen.getAllByTestId(/^mini-cup-section-/).map((el) => el.dataset.testid?.replace('mini-cup-section-', ''));
@@ -96,6 +96,12 @@ describe('a ball in a knockout', () => {
     expect(places()).toEqual(['1SelmaDu', '2Tuva', '3Even', '4Aksel']);
     expect(winners()).toHaveLength(0);
     expect(sections()).toEqual(['finals', 'semifinals']);
+  });
+
+  it('round 1 has the place of a reader who does not go on, instead of who else does', () => {
+    showResult(ball(8, 1, 1), 5);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Selma er\s*i finalen$/);
+    expect(screen.getByTestId('mini-cup-final-line')).toHaveTextContent(/^Du er ferdig\. Delt 5\. plass$/);
   });
 
   it('only the ball with the final has a winner in gold', () => {

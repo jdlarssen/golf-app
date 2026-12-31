@@ -9292,6 +9292,8 @@
     "seeAll": "See the whole knockout",
     "round2InApp": "You set up round 2 in the app.",
     "decideInApp": "{n, plural, one {You decide the match in the app.} other {You decide the matches in the app.}}",
+    "rowSetUp": "you set it up in the app",
+    "rowDecide": "you decide it in the app",
     "treeLabel": "The way to the final"
   },
   "miniCup": {
@@ -9427,6 +9429,18 @@
       "round2BallDeleted": "A ball is deleted. The places in that ball will not be decided.",
       "stopped": "A ball is deleted. The knockout cannot go on.",
       "organiserGone": "The organiser is no longer here."
+    },
+    "home": {
+      "deleted": "A ball is deleted",
+      "stopped": "cannot go on",
+      "setUpRound2": "Round 1 is finished. Set up round 2",
+      "players": "{n} players",
+      "noWinner": "A match has no winner yet",
+      "canDecide": "you can decide it",
+      "underWay": "{match, select, round_of_16 {The round of 16 match} quarter_final {The quarterfinal} semifinal {The semifinal} final {The final} placing {The placing match} for_place {The match for {place}th place} other {The bronze final}} against {name} has started",
+      "round": "round {round}",
+      "round2On": "round 2 is on {day}",
+      "round2NotSet": "round 2 is not set up yet"
     },
     "tree": {
       "column": "{match, select, round_of_16 {Round of 16} quarter_final {Quarterfinals} semifinal {Semifinals} other {Final}}",

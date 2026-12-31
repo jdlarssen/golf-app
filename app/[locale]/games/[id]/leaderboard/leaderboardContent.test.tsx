@@ -26,6 +26,8 @@ vi.mock('./leaderboardContext', () => {
     buildPrizeAwards: async () => [],
   };
 });
+const sharedPlaceOf = vi.fn(async (_ball: unknown) => 5);
+vi.mock('../sharedPlaceOf', () => ({ sharedPlaceOf: (ball: unknown) => sharedPlaceOf(ball) }));
 vi.mock('../KnockoutLink', () => ({ KnockoutLink: () => <div data-testid="open-knockout" /> }));
 vi.mock('./State4View', () => ({ State4View: () => <div data-testid="best-ball-board" /> }));
 
@@ -155,6 +157,20 @@ describe('renderLeaderboardContent — the last branch', () => {
     await board('mini_cup', 'active', four, { modeConfig, publicView });
     expect(screen.queryByTestId('unknown-format-view')).toBeNull();
     expect(screen.queryAllByTestId('open-knockout')).toHaveLength(links);
+  });
+
+  it.each([
+    ['a player in a finished ball', 'finished', 'u1', false, true],
+    ['a player while the ball is on', 'active', 'u1', false, false],
+    ['somebody who does not play in the ball', 'finished', 'u9', false, false],
+    ['the public board', 'finished', 'u1', true, false],
+  ] as const)('the place after round 1 for %s (#3199)', async (_who, status, first, publicView, shown) => {
+    sharedPlaceOf.mockClear();
+    const four = [first, 'u2', 'u3', 'u4'].map((user_id, i) => ({ ...READER, user_id, team_number: i + 1 }));
+    const modeConfig = buildKnockoutBallConfig({ bracket: { size: 8, round: 1, ball: 1 }, tie: 'last_hole_won' });
+    await board('mini_cup', status, four, { modeConfig, publicView });
+    expect(screen.queryAllByText('Du er ferdig. Delt 5. plass')).toHaveLength(shown ? 1 : 0);
+    expect(sharedPlaceOf.mock.calls).toEqual(shown ? [[{ gameId: 'g1', modeConfig, viewerId: 'u1' }]] : []);
   });
 
   it('best ball is still drawn there', async () => {

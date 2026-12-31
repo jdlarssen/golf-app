@@ -4,7 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // #3044 (Type A): whether the home page asks for a questionnaire to open. What
 // happens then is SurveyOpener.test.tsx, and the rule is surveyOpening.test.ts.
-const { toOpen, finished, rows } = vi.hoisted(() => ({ toOpen: vi.fn(), finished: vi.fn(), rows: vi.fn() }));
+// #3199: the same body, with a knockout the reader is in.
+const { toOpen, finished, rows, knockouts } = vi.hoisted(() => ({
+  toOpen: vi.fn(), finished: vi.fn(), rows: vi.fn(), knockouts: vi.fn(),
+}));
 vi.mock('next-intl/server', () => ({
   getLocale: async () => 'no',
   getTranslations: async () => Object.assign((key: string) => key, { rich: (key: string) => key, has: () => true }),
@@ -23,6 +26,7 @@ vi.mock('@/lib/supabase/server', () => ({
     },
   }),
 }));
+vi.mock('@/lib/knockout/readMyKnockouts', () => ({ readMyKnockouts: knockouts }));
 vi.mock('@/lib/league/surveyOpening', () => ({ surveyToOpen: toOpen }));
 vi.mock('./SurveyOpener', () => ({ SurveyOpener: () => null }));
 vi.mock('@/lib/games/getFinishedGamesForUser', () => ({ getFinishedGamesForUser: finished }));
@@ -35,6 +39,7 @@ vi.mock('@/lib/stats/getUserStreak', () => ({ getUserStreak: async () => null })
 vi.mock('@/lib/games/getActiveGameCardData', () => ({ getActiveGameCardData: async () => new Map() }));
 
 import Home from './page';
+import { KnockoutHomeRow } from './KnockoutHomeRow';
 import { SurveyAutoOpen } from './SurveyAutoOpen';
 
 type Props = Record<string, unknown> & { children?: ReactNode };
@@ -73,6 +78,7 @@ beforeEach(() => {
   toOpen.mockReset().mockResolvedValue('l1');
   finished.mockResolvedValue([]);
   rows.mockReturnValue([]);
+  knockouts.mockResolvedValue([]);
 });
 
 describe('the home page and the questionnaire', () => {
@@ -95,5 +101,30 @@ describe('the home page and the questionnaire', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     toOpen.mockRejectedValue(new Error('connection reset'));
     expect(await SurveyAutoOpen({ userId: 'me' })).toBeNull();
+  });
+});
+
+describe('the home page and a knockout', () => {
+  const emptyHome = (node: ReactNode) => find(node, ({ props }) => props.children === 'emptyKicker') !== undefined;
+  const row = (node: ReactNode) => find(node, ({ type }) => type === KnockoutHomeRow)?.props.knockout;
+
+  it('shows it to somebody with no round of their own, such as the one who made it', async () => {
+    knockouts.mockResolvedValue([{ id: 'k1' }]);
+    const home = await body({});
+    expect(knockouts).toHaveBeenCalledWith('me');
+    expect(row(home)).toEqual({ id: 'k1' });
+    expect(emptyHome(home)).toBe(false);
+  });
+
+  it('is as before without one, and when it cannot be read', async () => {
+    expect(emptyHome(await body({}))).toBe(true);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    log.mockClear();
+    knockouts.mockRejectedValue(new Error('connection reset'));
+    rows.mockReturnValue([ROUND]);
+    const home = await body({});
+    expect(row(home)).toBeUndefined();
+    expect(emptyHome(home)).toBe(false);
+    expect(log).toHaveBeenCalledOnce();
   });
 });
