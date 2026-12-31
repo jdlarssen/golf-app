@@ -4,6 +4,7 @@
 // tegn, som i `createGameCopy.test.ts`.
 import source from '../../../../messages/no.json';
 import type { AddGuestRowsFailure, CreateGuestFailure } from '../data/guests';
+import { GUEST_TEXT } from './cupSetupCopy';
 import {
   describeAddGuestRowsFailure,
   describeCreateGuestFailure,
@@ -19,6 +20,12 @@ const wizardPlayers = source.wizard.sections.players;
 describe('paritet med messages/no.json', () => {
   it('skjemaet er game.players.guestForm, ordrett', () => {
     expect(GUEST_FORM).toEqual(players.guestForm);
+  });
+
+  it('gjesteskjemaet i en cup sier det samme om AI-en som skjemaet i et spill', () => {
+    const aboutAi = players.guestForm.hint.slice(players.guestForm.hint.indexOf('Navnet på gjesten'));
+    expect(aboutAi).toContain('Claude fra Anthropic');
+    expect(GUEST_TEXT.hint.endsWith(` ${aboutAi}`)).toBe(true);
   });
 
   it('kortene og linja under er wizard.sections.players.grid', () => {

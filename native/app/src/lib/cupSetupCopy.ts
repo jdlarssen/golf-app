@@ -4,6 +4,7 @@
 // `cup.sideAwards`, `cup.join` og `cup.create.errors` i messages/no.json), låst i
 // `cupSetupCopy.test.ts`. Det som er nytt i appen, står i `SETUP_APP_TEXT`.
 import type { CupJoinDecision } from '../../../../lib/cup/joinValidation';
+import { GUEST_AI_NOTE } from './guestCopy';
 import { formatMessage } from './kavalkadeCopy';
 import { formatHcpNb } from './profileCopy';
 import { ownEntry } from './ownEntry';
@@ -150,7 +151,7 @@ export const PLAYERS_TEXT = {
 export const GUEST_TEXT = {
   badge: 'Gjest',
   heading: 'Legg til gjest',
-  hint: 'Gjesten trenger ikke konto. Gruppa fører slagene i appen eller via føringslenken.',
+  hint: `Gjesten trenger ikke konto. Gruppa fører slagene i appen eller via føringslenken. ${GUEST_AI_NOTE}`,
   name: 'Navn',
   hcp: 'Handicap',
   plusHint: 'Skriv +2 for plusshandicap',
