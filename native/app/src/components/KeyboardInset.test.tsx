@@ -20,6 +20,7 @@ import {
   useKeyboardShown,
   useSearchToTop,
 } from './KeyboardInset';
+import { TabBarHeightProvider } from './windowInsets';
 
 type KeyboardEvent = { endCoordinates: { height: number; screenY: number } };
 type Listener = (e: KeyboardEvent) => void;
@@ -435,13 +436,12 @@ describe('Android-halvdelen: roten er pakket inn', () => {
 // what the keyboard leaves. iOS alone only lifts the field itself above it.
 describe('useSearchToTop', () => {
   /** A list screen with a search field `y` down, and the keyboard's top at 407. */
-  async function field({ reduceMotion = false, provided = true } = {}) {
+  async function field({ reduceMotion = false, provided = true, menu = false } = {}) {
     const { listeners } = captureKeyboardListeners();
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(reduceMotion);
     const place = { y: 900 };
     const onScroll = jest.fn();
-    const frames: FrameRequestCallback[] = [];
-    jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((run) => frames.push(run));
+    const onLayout = jest.fn();
     const isVisible = jest.spyOn(Keyboard, 'isVisible').mockReturnValue(false);
     const content = {};
     const measureLayout = jest.fn((_to: unknown, done: (x: number, y: number) => void) => done(0, place.y));
@@ -449,9 +449,11 @@ describe('useSearchToTop', () => {
     const { result } = await renderHook(() => useSearchToTop(), {
       wrapper: ({ children }) =>
         provided ? (
-          <SearchScrollView testID="list" contentContainerStyle={{ paddingBottom: 20 }} onScroll={onScroll}>
-            {children}
-          </SearchScrollView>
+          <TabBarHeightProvider height={0} placed={menu}>
+            <SearchScrollView testID="list" contentContainerStyle={{ paddingBottom: 20 }} onScroll={onScroll} onLayout={onLayout}>
+              {children}
+            </SearchScrollView>
+          </TabBarHeightProvider>
         ) : (
           <Fragment>{children}</Fragment>
         ),
@@ -462,9 +464,6 @@ describe('useSearchToTop', () => {
     scrollTo.mockClear();
     await act(async () => result.current.ref(node));
     const list = () => screen.getByTestId('list');
-    const keyboardGoing = () =>
-      act(async () => listeners.keyboardWillHide?.({ endCoordinates: { height: 0, screenY: 667 } }));
-    const nextFrame = () => act(async () => frames.splice(0).forEach((run) => run(0)));
     return {
       field: result.current,
       scrollTo,
@@ -477,12 +476,13 @@ describe('useSearchToTop', () => {
           isVisible.mockReturnValue(true);
           listeners.keyboardDidShow?.({ endCoordinates: { height: 260, screenY: 407 } });
         }),
-      keyboardGoing,
-      nextFrame,
-      keyboardGone: async () => {
-        await keyboardGoing();
-        await nextFrame();
-      },
+      keyboardGone: () =>
+        act(async () => {
+          isVisible.mockReturnValue(false);
+          listeners.keyboardDidHide?.({ endCoordinates: { height: 0, screenY: 667 } });
+        }),
+      onLayout,
+      heightChanged: () => fireEvent(list(), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 375, height: 500 } } }),
       onScroll,
       scrolledTo: (y: number) =>
         act(async () => list().props.onScroll({ nativeEvent: { contentOffset: { x: 0, y } } })),
@@ -515,33 +515,32 @@ describe('useSearchToTop', () => {
   // With few hits the page is short. Without room below, the field would slide down
   // behind the keyboard's top, and the hits would come back under the keyboard.
   it('keeps room below the field while you type, so it stays at the top with no hits', async () => {
-    const { field: f, roomBelow, keyboardUp, keyboardGone } = await field();
+    const { field: f, roomBelow, keyboardUp } = await field();
     expect(roomBelow()).toBe(20);
     f.onFocus();
     await keyboardUp();
     expect(roomBelow()).toBe(407);
+    // No bottom menu on this screen, so its height stays the same and the room can go at once.
     await act(async () => f.onBlur());
-    await keyboardGone();
     expect(roomBelow()).toBe(20);
   });
 
-  // The bottom menu comes back on `keyboardWillHide`. Taken away before that, or together
-  // with it, the room leaves the end of the page behind the menu.
-  it('keeps the room until the bottom menu is back', async () => {
-    const { field: f, roomBelow, keyboardUp, keyboardGoing, nextFrame } = await field();
+  // The bottom menu is away while the keyboard is up. Taken away before the menu is back,
+  // the room leaves the page standing too high, and the button at its end is hidden.
+  it('keeps the room until the screen has its height back', async () => {
+    const { field: f, roomBelow, keyboardUp, heightChanged, onLayout } = await field({ menu: true });
     f.onFocus();
     await keyboardUp();
     await act(async () => f.onBlur());
-    await nextFrame();
     expect(roomBelow()).toBe(407);
-    await keyboardGoing();
-    expect(roomBelow()).toBe(407);
-    await nextFrame();
+    await heightChanged();
     expect(roomBelow()).toBe(20);
+    // The screen's own listener still hears it.
+    expect(onLayout).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the room when you go on to another search field', async () => {
-    const { field: f, roomBelow, keyboardUp, keyboardGone, nextFrame } = await field();
+    const { field: f, roomBelow, keyboardUp, heightChanged, keyboardGone } = await field({ menu: true });
     f.onFocus();
     await keyboardUp();
     await act(async () => {
@@ -549,7 +548,7 @@ describe('useSearchToTop', () => {
       f.onFocus();
     });
     await keyboardUp();
-    await nextFrame();
+    await heightChanged();
     expect(roomBelow()).toBe(407);
     await act(async () => f.onBlur());
     await keyboardGone();
@@ -590,12 +589,11 @@ describe('useSearchToTop', () => {
   });
 
   it('lets go when the field is removed while it has focus', async () => {
-    const { field: f, scrollTo, roomBelow, keyboardUp, keyboardGone } = await field();
+    const { field: f, scrollTo, roomBelow, keyboardUp } = await field();
     f.onFocus();
     await keyboardUp();
     scrollTo.mockClear();
     await act(async () => f.ref(null));
-    await keyboardGone();
     expect(roomBelow()).toBe(20);
     await keyboardUp();
     expect(scrollTo).not.toHaveBeenCalled();

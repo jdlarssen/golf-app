@@ -196,7 +196,7 @@ export function TabBarFrame({
     <View style={styles.frame}>
       <WindowInsetsProvider insets={insets}>
         <SafeAreaInsetsContext.Provider value={stackInsets}>
-          <TabBarHeightProvider height={shownHeight}>
+          <TabBarHeightProvider height={shownHeight} placed={placed}>
             <View style={styles.frame}>{children}</View>
           </TabBarHeightProvider>
         </SafeAreaInsetsContext.Provider>

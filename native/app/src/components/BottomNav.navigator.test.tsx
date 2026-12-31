@@ -20,7 +20,7 @@ import { Courses } from '../screens/Courses';
 import { Klubbhus } from '../screens/Klubbhus';
 import { SessionProvider } from '../session';
 import { TabBarFrame } from './BottomNav';
-import { useTabBarHeight, useWindowInsets } from './windowInsets';
+import { useTabBarHeight, useTabBarPlaced, useWindowInsets } from './windowInsets';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('../supabase', () => require('../test/supabaseMock'));
@@ -64,8 +64,9 @@ const Stub = ({ route }: { route: { name: string } }) => {
   const insets = useSafeAreaInsets();
   const sheet = useWindowInsets();
   const bar = useTabBarHeight();
+  const placed = useTabBarPlaced();
   return (
-    <Text testID={`stub-${route.name}`}>{`bottom:${insets.bottom} sheet:${sheet.bottom} bar:${bar}`}</Text>
+    <Text testID={`stub-${route.name}`}>{`bottom:${insets.bottom} sheet:${sheet.bottom} bar:${bar}${placed ? ' menu' : ''}`}</Text>
   );
 };
 
@@ -202,6 +203,9 @@ it('menyen er borte mens tastaturet er oppe', async () => {
   await renderApp();
   await screen.findByTestId('home-stub');
   expect(screen.queryByTestId('bottom-nav')).toBeNull();
+  // Skjermen vet likevel at menyen hører til, og kommer tilbake.
+  await go('GameHome', { gameId: 'g1' });
+  expect(screen.getByTestId('stub-GameHome')).toHaveTextContent('bottom:0 sheet:34 bar:0 menu');
 });
 
 it('menyen tar systemlinja, skjermen over får ingen luft for den i tillegg, og et ark får vinduets', async () => {
@@ -210,7 +214,7 @@ it('menyen tar systemlinja, skjermen over får ingen luft for den i tillegg, og 
   await act(async () => {
     fireEvent(screen.getByTestId('bottom-nav'), 'layout', { nativeEvent: { layout: { height: 90 } } });
   });
-  expect(screen.getByTestId('stub-GameHome')).toHaveTextContent('bottom:0 sheet:34 bar:90');
+  expect(screen.getByTestId('stub-GameHome')).toHaveTextContent('bottom:0 sheet:34 bar:90 menu');
   // På hullsiden står ingen meny, og skjermen får systemlinja selv.
   await go('Hole', { gameId: 'g1', holeNumber: 1 });
   expect(screen.getByTestId('stub-Hole')).toHaveTextContent('bottom:34 sheet:34 bar:0');
