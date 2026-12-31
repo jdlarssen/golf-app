@@ -200,10 +200,11 @@ export function PlayerTeeSigns({
   onTeeBox: (teeBoxId: string) => void;
   onCategory: (g: TeeGenderUi) => void;
 }) {
+  const wrap = useWrappingRow();
   const tee = playerTeeOf(tees, roundTee, teeBoxId);
   const showTee = tee !== null && roundTee !== null && tees.length > 1;
   return (
-    <View style={styles.signs}>
+    <View style={[styles.signs, wrap.row, wrap.row && styles.signsWide]}>
       {showTee ? (
         <TeeSign
           testID={teeTestID}
@@ -248,6 +249,8 @@ const styles = StyleSheet.create({
   },
   // Halvfet som kategoritegnet; grønt bærer avviket.
   // Med stor skrift: hele navnet på teen, på flere linjer.
+  // Med stor skrift fyller et langt tee-navn raden. Da står kategorien under, ikke utenfor kortet.
+  signsWide: { maxWidth: '100%' },
   signWide: { maxWidth: '100%' },
   signText: { ...interLine(14, 18), fontFamily: FONTS.sansSemiBold, flexShrink: 1 },
   dimmed: { opacity: 0.5 },
