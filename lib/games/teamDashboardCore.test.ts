@@ -1129,7 +1129,9 @@ describe('loadTeamDashboard', () => {
 
   it.each([
     ['approved, taken off the round', 'scheduled', 'approved', 'approved', [onRoster(CAPTAIN_ID, 1)], NOT_IN_ROUND],
-    ['approved, taken off after the start', 'active', 'approved', 'approved', [onRoster(CAPTAIN_ID, 1)], {}],
+    ['approved, taken off, after the start', 'active', 'approved', 'approved', [onRoster(CAPTAIN_ID, 1)], NOT_IN_ROUND],
+    ['approved, withdrew after the start', 'active', 'approved', 'approved', [onRoster(CAPTAIN_ID, 1), onRoster(MATE_ID, 1, T1)], {}],
+    ['approved, the captain withdrew after the start', 'active', 'approved', 'approved', [onRoster(CAPTAIN_ID, 1, T1), onRoster(MATE_ID, 1)], SEATED],
     ['approved, withdrawn from the round', 'scheduled', 'approved', 'approved', [onRoster(CAPTAIN_ID, 1), onRoster(MATE_ID, 1, T1)], {}],
     ['approved, on the team', 'scheduled', 'approved', 'approved', [onRoster(CAPTAIN_ID, 1), onRoster(MATE_ID, 1)], SEATED],
     ['approved, the team waits for the organiser', 'scheduled', 'pending', 'approved', [], {}],

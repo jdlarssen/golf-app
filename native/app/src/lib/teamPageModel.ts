@@ -41,9 +41,9 @@ export function isClosedTeam(team: Pick<AppTeamPageTeam, 'captain'>): boolean {
   return isTeamClosed(team.captain);
 }
 
-/** Plassene ingen rad holder. 0 når formatet ikke har en lagstørrelse, og når laget ikke er påmeldt. */
+/** Plassene ingen rad holder. 0 når formatet ikke har en lagstørrelse, når laget ikke er påmeldt, og når runden har startet. */
 export function freeSlotCount(team: Pick<AppTeamPageTeam, 'game' | 'captain' | 'members'>): number {
-  if (isClosedTeam(team)) return 0;
+  if (isClosedTeam(team) || team.game.started) return 0;
   return freeSlotsOf(team.game.teamSize, team.members.filter((m) => !m.turnedDown && !m.onOtherTeam).length);
 }
 

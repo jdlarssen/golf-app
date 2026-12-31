@@ -4,8 +4,8 @@
 // lagnavnet, «Laget ditt · 2 av 3 har svart ja» og en pil.
 //
 // Raden henter laget selv (`GET /api/pamelding/[shortId]/lag`) og står bare når du er
-// kaptein eller medspiller. Uten nett, uten lag eller med en feil står ingenting: raden
-// er en snarvei, ikke et sted å vise feil.
+// kaptein, eller medspiller som er med på laget eller ikke har svart (#3192). Uten nett,
+// uten lag eller med en feil står ingenting: raden er en snarvei, ikke et sted å vise feil.
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -14,7 +14,7 @@ import type { AppTeamPageTeam } from '../../../../../lib/games/appRoundInviteVie
 import { nameInitials } from '../../../../../lib/names/initials';
 import { fetchTeamPage } from '../../data/teamPage';
 import { teamLinkLine, teamTitle } from '../../lib/teamPageCopy';
-import { teamLineup } from '../../lib/teamPageModel';
+import { ownAnswer, teamLineup } from '../../lib/teamPageModel';
 import { FONTS, interLine, useTheme } from '../../theme';
 import { TeamDisc } from './TeamParts';
 
@@ -46,6 +46,7 @@ export function TeamLink({
   );
 
   if (!team) return null;
+  if (team.kind === 'member' && !['in', 'waiting'].includes(ownAnswer(team))) return null;
   const title = teamTitle(team);
   // De som er med på laget nå: ikke de som har takket nei, og ingen ledige plasser.
   const people = teamLineup(team).flatMap((entry) => (entry.kind === 'person' && !entry.declined ? [entry] : []));

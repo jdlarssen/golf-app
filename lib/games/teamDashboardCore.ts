@@ -941,13 +941,12 @@ async function readTeamSeats(
  * it; these only say what the page shows.
  *  - `onOtherTeam`: in the round now, on another team. Not said when the
  *    captain is approved and out of the round themself: no team to compare with.
- *  - `notInRound`: said yes, but has no place on the roster of a planned round
- *    where the team has its seats.
+ *  - `notInRound`: said yes, but has no place on the roster, where the team has
+ *    its seats. A player who withdrew during the round still has theirs.
  */
 function placeInRound(
   row: { user_id: string; status: RequestStatus },
   captainStatus: RequestStatus | undefined,
-  gameStatus: string,
   seats: Extract<Awaited<ReturnType<typeof readTeamSeats>>, { ok: true }>,
 ): { onOtherTeam?: true; notInRound?: true } {
   if (row.status !== 'pending' && row.status !== 'approved') return {};
@@ -956,7 +955,6 @@ function placeInRound(
   }
   const teamHasSeats = captainStatus === 'approved' && seats.captainSeated && seats.teamNumber !== null;
   return row.status === 'approved' &&
-    gameStatus === 'scheduled' &&
     teamHasSeats &&
     !seats.onRoster.has(row.user_id)
     ? { notInRound: true }
@@ -1186,7 +1184,7 @@ export async function loadTeamDashboard(
       ...(wasTurnedDown(r) ? { turnedDown: true as const } : {}),
       ...(seatOnly.has(r.user_id) ? { seatOnly: true as const } : {}),
       ...(seats.seated.has(r.user_id) ? { hasSeat: true as const } : {}),
-      ...placeInRound(r, captainRow?.status, game.status, seats),
+      ...placeInRound(r, captainRow?.status, seats),
     })),
   };
 }

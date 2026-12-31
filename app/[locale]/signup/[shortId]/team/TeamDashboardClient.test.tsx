@@ -218,6 +218,13 @@ describe('TeamDashboardClient — the captain (#2840 del 5)', () => {
     expect(screen.queryByText('Du kan endre laget til arrangøren stenger påmeldingen.')).toBeNull();
   });
 
+  it('#3192: on a started round no seat is free, also with a teammate taken off the round', () => {
+    renderTeam('captain', 'cap-1', true, true, false, { ...TAKEN_OFF, teamSize: 6 });
+    expect(screen.getByText('Påmeldt · 2 av 4 har svart ja')).toBeInTheDocument();
+    expect(screen.queryByText('Ledig plass')).toBeNull();
+    expect(within(screen.getByTestId('team-row-req-ola')).getByText('Ikke påmeldt')).toBeInTheDocument();
+  });
+
   it('#2840: a new screen moves focus to its heading, and back again on «Avbryt»', async () => {
     renderTeam('captain');
     fireEvent.click(openMenu('req-kari').getByText('Fjern fra laget'));
