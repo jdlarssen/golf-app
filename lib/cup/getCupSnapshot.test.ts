@@ -434,7 +434,7 @@ describe('getCupSnapshot — sidepoeng-slots + GIR (#1489)', () => {
  * own holes, and carry their own points. The card itself is no match.
  */
 describe('getCupSnapshot — rundekort med kamper på hver sine hull (#3174)', () => {
-  it('kampene leser kortet på egne hull og egne poeng; kortet er ingen kamp', async () => {
+  const read = async (opts: { guestDelivered?: boolean; without?: number } = {}) => {
     const holes = Array.from({ length: 18 }, (_, i) => ({
       course_id: 'c1',
       hole_number: i + 1,
@@ -468,7 +468,8 @@ describe('getCupSnapshot — rundekort med kamper på hver sine hull (#3174)', (
         user_id,
         team_number: i + 1,
         course_handicap: 0,
-        submitted_at: gameId === 'kort' ? '2026-12-01T14:00:00Z' : null,
+        submitted_at:
+          gameId === 'kort' && (user_id === 'u1' || opts.guestDelivered !== false) ? '2026-12-01T14:00:00Z' : null,
         withdrawn_at: null,
         users: { name: user_id, nickname: null },
       }));
@@ -480,7 +481,7 @@ describe('getCupSnapshot — rundekort med kamper på hver sine hull (#3174)', (
         hole_number: h.hole_number,
         strokes: (user_id === 'u1') === h.hole_number <= 9 ? 4 : 5,
       })),
-    );
+    ).filter((s) => !(s.user_id === 'u2' && s.hole_number === opts.without));
     supabaseMock = buildSupabaseMock([
       {
         data: {
@@ -520,11 +521,27 @@ describe('getCupSnapshot — rundekort med kamper på hver sine hull (#3174)', (
     ]);
 
     const { getCupSnapshot } = await import('@/lib/cup/getCupSnapshot');
-    const snap = await getCupSnapshot('t1', 'Ukjent spiller');
+    return getCupSnapshot('t1', 'Ukjent spiller');
+  };
+  const results = (snap: Awaited<ReturnType<typeof read>>) =>
+    snap!.leaderboard.matches.map((m) => [m.gameId, m.result, m.pointsTeam1, m.pointsTeam2]);
 
-    expect(
-      snap!.leaderboard.matches.map((m) => [m.gameId, m.result, m.pointsTeam1, m.pointsTeam2]),
-    ).toEqual([
+  it('et tomt hull gir samme resultat om gruppa leverte gjesten eller arrangøren avsluttet uten', async () => {
+    const delivered = await read({ without: 18 });
+    const finishedAnyway = await read({ without: 18, guestDelivered: false });
+
+    expect(delivered!.roundCards[0]!.allScorecardsSubmitted).toBe(true);
+    expect(finishedAnyway!.roundCards[0]!.allScorecardsSubmitted).toBe(false);
+    expect(results(delivered)).toEqual(results(finishedAnyway));
+    // Hull 18 teller som ikke spilt: matchen over hele runden får ingen vinner.
+    expect(results(delivered)[0]).toEqual(['hele', null, 0, 0]);
+    expect(results(delivered)[2]).toEqual(['siste', { winnerSide: 2, formatted: '4&2' }, 0, 3]);
+  });
+
+  it('kampene leser kortet på egne hull og egne poeng; kortet er ingen kamp', async () => {
+    const snap = await read();
+
+    expect(results(snap)).toEqual([
       ['hele', { winnerSide: 'tied', formatted: 'AS' }, 1, 1],
       ['forste', { winnerSide: 1, formatted: '4&2' }, 1, 0],
       ['siste', { winnerSide: 2, formatted: '4&2' }, 0, 3],

@@ -44,6 +44,8 @@ export type DeliveryGame = {
   /** Tells half of a split cup round from a match of its own over nine holes (#3198). */
   tournament_id: string | null;
   source_game_id: string | null;
+  /** The one scorecard a cup group keeps for its matches (#3174). */
+  is_round_card: boolean;
 };
 
 /**
@@ -91,18 +93,33 @@ export function flightDeliveryPool(
  *    hen (`canApproveScorecardFor`, TS-tvillingen til `can_score_for`).
  *    Aktøren må selv være aktiv. Eget kort kan være levert allerede.
  * 3. **Fullt kort.** Hvert hull har slag, talt som `filledHolesByPlayer`.
+ *    Unntaket er en gjest på et rundekort (#3174): en match er ofte avgjort før
+ *    hull 18, og ingen gjest kan levere selv. Kortet kan da leveres med tomme
+ *    hull, men først når aktøren har levert sitt eget. Så går det aldri med i
+ *    leveringen av aktørens kort mens gjesten fortsatt spiller.
  * 4. **Den som fører.** For en vanlig spiller må aktøren ha tastet hvert hull.
- *    En gjest kan aldri levere selv, og to kan ha delt kortet, så der holder
- *    det at kortet er fullt.
+ *    En gjest kan aldri levere selv, og to kan ha delt kortet, så der spiller
+ *    det ingen rolle hvem som tastet.
  */
 export function flightDeliveryCandidates(
+  actorId: string,
+  input: Parameters<typeof flightDeliveryCards>[1],
+): string[] {
+  return flightDeliveryCards(actorId, input).map((card) => card.userId);
+}
+
+/** Et kort aktøren kan levere, og hvor mange hull som står uten slag på det. */
+export type DeliverableCard = { userId: string; missingHoles: number };
+
+/** {@link flightDeliveryCandidates} med de tomme hullene, så flatene kan advare. */
+export function flightDeliveryCards(
   actorId: string,
   input: {
     players: readonly DeliveryPlayer[];
     scores: readonly DeliveryScore[];
     game: DeliveryGame;
   },
-): string[] {
+): DeliverableCard[] {
   const { players, game } = input;
   const pool = new Set(flightDeliveryPool(actorId, input));
   if (pool.size === 0) return [];
@@ -114,13 +131,16 @@ export function flightDeliveryCandidates(
     mode: cardModeOf(game.game_mode, game.mode_config),
   });
 
-  return players
-    .filter((p) => {
-      if (!pool.has(p.user_id)) return false;
-      const rows = owned.get(p.user_id) ?? [];
-      if (rows.length < holeCount) return false;
-      if (p.is_guest) return true;
-      return enteredAllBy(rows, actorId);
-    })
-    .map((p) => p.user_id);
+  const actorDelivered = players.find((p) => p.user_id === actorId)?.submitted_at != null;
+  const guestMayHaveEmptyHoles = game.is_round_card && actorDelivered;
+
+  return players.flatMap((p) => {
+    if (!pool.has(p.user_id)) return [];
+    const rows = owned.get(p.user_id) ?? [];
+    const missingHoles = Math.max(0, holeCount - rows.length);
+    const allowed = p.is_guest
+      ? missingHoles === 0 || guestMayHaveEmptyHoles
+      : missingHoles === 0 && enteredAllBy(rows, actorId);
+    return allowed ? [{ userId: p.user_id, missingHoles }] : [];
+  });
 }

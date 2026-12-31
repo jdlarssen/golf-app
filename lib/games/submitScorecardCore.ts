@@ -139,7 +139,7 @@ export async function submitScorecardCore(
   const { data: game } = await supabase
     .from('games')
     .select(
-      'name, status, require_peer_approval, game_mode, mode_config, hole_from, hole_to, tournament_id, source_game_id, created_by',
+      'name, status, require_peer_approval, game_mode, mode_config, hole_from, hole_to, tournament_id, source_game_id, is_round_card, created_by',
     )
     .eq('id', gameId)
     .single<{
@@ -153,6 +153,7 @@ export async function submitScorecardCore(
       hole_to: number;
       tournament_id: string | null;
       source_game_id: string | null;
+      is_round_card: boolean;
       created_by: string | null;
     }>();
 
@@ -192,6 +193,7 @@ export async function submitScorecardCore(
     hole_to: game.hole_to,
     tournament_id: game.tournament_id,
     source_game_id: game.source_game_id,
+    is_round_card: game.is_round_card,
   });
   if (mates === null) return { ok: false, reason: 'db' };
 

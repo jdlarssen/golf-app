@@ -28,6 +28,7 @@ export async function PrimaryCtaSection({
   formerTeamRowOwnerIds,
   myTeam,
   leagueFlight,
+  isRoundCard,
 }: {
   gameId: string;
   currentUserId: string;
@@ -40,6 +41,8 @@ export async function PrimaryCtaSection({
    * usually outside the flight.
    */
   leagueFlight: boolean;
+  /** #3174: the scorecard a cup group keeps for its matches. */
+  isRoundCard: boolean;
   /** #1441: limits «all holes filled» + the next-hole scan to the game's segment. */
   holeRange: HoleRange;
   /** A shotgun round continues on the group's own start, not on hole 1. */
@@ -160,7 +163,7 @@ export async function PrimaryCtaSection({
   // so the read only runs once I have delivered.
   const flightCardCount =
     state === 'submitted_pending_approval' || state === 'submitted_approved'
-      ? await countFlightCards(gameId, currentUserId, gameMode, modeConfig, holeRange, tournamentId)
+      ? await countFlightCards(gameId, currentUserId, gameMode, modeConfig, holeRange, tournamentId, isRoundCard)
       : 0;
 
   return (
@@ -189,6 +192,7 @@ async function countFlightCards(
   modeConfig: GameModeConfig,
   holeRange: HoleRange,
   tournamentId: string | null,
+  isRoundCard: boolean,
 ): Promise<number> {
   try {
     const cards = await loadFlightDeliveryCards(gameId, userId, {
@@ -199,6 +203,7 @@ async function countFlightCards(
       tournament_id: tournamentId,
       // Derived games never render this section (see the prop doc above).
       source_game_id: null,
+      is_round_card: isRoundCard,
     });
     return cards.length;
   } catch (err) {

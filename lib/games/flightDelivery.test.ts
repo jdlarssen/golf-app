@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   flightDeliveryCandidates,
+  flightDeliveryCards,
   flightDeliveryPool,
   type DeliveryGame,
   type DeliveryPlayer,
@@ -51,7 +52,7 @@ const stableford: DeliveryGame = {
   mode_config: null,
   hole_from: 1,
   hole_to: 18,
-  tournament_id: null, source_game_id: null,
+  tournament_id: null, source_game_id: null, is_round_card: false,
 };
 
 describe('flightDeliveryCandidates', () => {
@@ -97,6 +98,37 @@ describe('flightDeliveryCandidates', () => {
     expect(flightDeliveryCandidates('ola', { players, scores, game: stableford })).toEqual([
       'gjest',
     ]);
+  });
+
+  // #3174: a match is often decided before hole 18, and a guest cannot deliver.
+  describe('a guest with holes left on a round card', () => {
+    const roundCard: DeliveryGame = { ...stableford, game_mode: 'solo_strokeplay', tournament_id: 'cup', is_round_card: true };
+    const delivered = { submitted_at: SUBMITTED };
+    const ask = (game: DeliveryGame, me: Partial<DeliveryPlayer>, mate: Partial<DeliveryPlayer>, holes = range(1, 15)) =>
+      flightDeliveryCards('kari', {
+        players: [player('kari', me), player('ola', mate)],
+        scores: card('ola', 'kari', holes),
+        game,
+      });
+
+    it('my card is in → the guest’s can go, with the holes that are left', () => {
+      expect(ask(roundCard, delivered, { is_guest: true })).toEqual([{ userId: 'ola', missingHoles: 3 }]);
+      expect(ask(roundCard, delivered, { is_guest: true }, [])).toEqual([{ userId: 'ola', missingHoles: 18 }]);
+    });
+
+    it('my card is not in → never along with mine; the guest may still be playing', () => {
+      expect(ask(roundCard, {}, { is_guest: true })).toEqual([]);
+      expect(ask(roundCard, {}, { is_guest: true }, range(1, 18))).toEqual([{ userId: 'ola', missingHoles: 0 }]);
+    });
+
+    it('a flightmate with an account delivers their own', () => {
+      expect(ask(roundCard, delivered, {})).toEqual([]);
+    });
+
+    it('any other game → the card must be full', () => {
+      expect(ask({ ...roundCard, is_round_card: false }, delivered, { is_guest: true })).toEqual([]);
+      expect(ask(stableford, delivered, { is_guest: true })).toEqual([]);
+    });
   });
 
   it('a flightmate who entered one hole themselves → not a candidate', () => {
@@ -229,7 +261,7 @@ describe('flightDeliveryCandidates', () => {
       flightDeliveryCandidates('kari', {
         players,
         scores,
-        game: { game_mode: 'wolf', mode_config: null, hole_from: 1, hole_to: 18, tournament_id: null, source_game_id: null },
+        game: { game_mode: 'wolf', mode_config: null, hole_from: 1, hole_to: 18, tournament_id: null, source_game_id: null, is_round_card: false },
       }),
     ).toEqual(['a', 'b']);
   });
@@ -251,7 +283,7 @@ describe('flightDeliveryCandidates', () => {
         flightDeliveryCandidates('kari', {
           players,
           scores,
-          game: { game_mode, mode_config: null, hole_from: 1, hole_to: 18, tournament_id: null, source_game_id: null },
+          game: { game_mode, mode_config: null, hole_from: 1, hole_to: 18, tournament_id: null, source_game_id: null, is_round_card: false },
         }),
       ).toEqual([]);
     });
@@ -267,7 +299,7 @@ describe('flightDeliveryCandidates', () => {
         hole_from: from,
         hole_to: to,
         tournament_id: null,
-        source_game_id: null,
+        source_game_id: null, is_round_card: false,
       };
       const roster = [player('kari'), player('ola'), player('gjest', { is_guest: true })];
       const scores = [...card('kari', 'kari', holes), ...card('ola', 'kari', holes), ...card('gjest', 'ola', holes)];
@@ -291,7 +323,7 @@ describe('flightDeliveryCandidates', () => {
         flightDeliveryCandidates('kari', {
           players,
           scores,
-          game: { game_mode: 'best_ball', mode_config: null, hole_from: 10, hole_to: 18, tournament_id: 'cup', source_game_id: null },
+          game: { game_mode: 'best_ball', mode_config: null, hole_from: 10, hole_to: 18, tournament_id: 'cup', source_game_id: null, is_round_card: false },
         }),
       ).toEqual([]);
     });
@@ -301,7 +333,7 @@ describe('flightDeliveryCandidates', () => {
         flightDeliveryCandidates('kari', {
           players,
           scores,
-          game: { game_mode: 'singles_matchplay', mode_config: null, hole_from: 1, hole_to: 18, tournament_id: null, source_game_id: 'host' },
+          game: { game_mode: 'singles_matchplay', mode_config: null, hole_from: 1, hole_to: 18, tournament_id: null, source_game_id: 'host', is_round_card: false },
         }),
       ).toEqual([]);
     });
@@ -311,7 +343,7 @@ describe('flightDeliveryCandidates', () => {
         flightDeliveryCandidates('kari', {
           players,
           scores,
-          game: { game_mode: 'best_ball', mode_config: null, hole_from: 1, hole_to: 18, tournament_id: null, source_game_id: null },
+          game: { game_mode: 'best_ball', mode_config: null, hole_from: 1, hole_to: 18, tournament_id: null, source_game_id: null, is_round_card: false },
         }),
       ).toEqual(['ola', 'per']);
     });
@@ -333,7 +365,7 @@ describe('flightDeliveryPool', () => {
     expect(
       flightDeliveryPool('kari', {
         players: [player('kari', { team_number: 1 }), player('ola', { team_number: 1 })],
-        game: { game_mode: 'ambrose', mode_config: null, hole_from: 1, hole_to: 18, tournament_id: null, source_game_id: null },
+        game: { game_mode: 'ambrose', mode_config: null, hole_from: 1, hole_to: 18, tournament_id: null, source_game_id: null, is_round_card: false },
       }),
     ).toEqual([]);
   });
@@ -351,7 +383,7 @@ describe('a round card with team ball on some holes', () => {
     },
     hole_from: 1,
     hole_to: 18,
-    tournament_id: null, source_game_id: null,
+    tournament_id: null, source_game_id: null, is_round_card: false,
   };
   const players = [
     player('anna', { team_number: 1 }),

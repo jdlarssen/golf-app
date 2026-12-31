@@ -10,6 +10,7 @@ import { holeScores, homeBundle, homePlayer } from '../test/homeFixtures';
 import {
   birdieUnit,
   buildRoundDoneModel,
+  groupHoleLeft,
   highlightSpoken,
   highlightText,
   missingSpoken,
@@ -296,6 +297,55 @@ describe('tekstene', () => {
     },
   ])('$name', ({ text, expected }) => {
     expect(text).toBe(expected);
+  });
+});
+
+// #3174: jeg har levert mitt kort på rundekortet og fører for resten av gruppa.
+describe('groupHoleLeft', () => {
+  const AT = '2026-12-01T12:00:00.000Z';
+  const left = (opts: {
+    roundCard?: boolean;
+    mine?: string | null;
+    makker?: string | null;
+    rival?: string | null;
+    holes?: { from: number; to: number };
+    scores: LocalScore[];
+  }) =>
+    groupHoleLeft(
+      homeBundle({
+        game: {
+          gameMode: 'solo_strokeplay',
+          isRoundCard: opts.roundCard ?? true,
+          holeRange: opts.holes ?? { from: 1, to: 18 },
+          modeConfig: { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 1, to: 9, format: 'greensome_matchplay' }] },
+        },
+        players: [
+          homePlayer({ userId: ME, teamNumber: 1, submittedAt: opts.mine === undefined ? AT : opts.mine }),
+          homePlayer({ userId: 'makker', teamNumber: 1, submittedAt: opts.makker ?? null }),
+          homePlayer({ userId: 'rival', teamNumber: 2, submittedAt: opts.rival ?? null }),
+        ],
+      }),
+      opts.scores,
+      ME,
+    );
+  const played = (userId: string, to: number, from = 1) => holeScores(GAME, userId, to, 4, from);
+
+  it('går til det første tomme hullet som kan føres, ikke til et laget har låst', () => {
+    // Laget mangler hull 5, som min levering låste. Makkeren mangler hull 14.
+    const scores = [...played(ME, 4), ...played(ME, 18, 6), ...played('makker', 13, 10), ...played('makker', 18, 15)];
+    expect(left({ rival: AT, scores })).toBe(14);
+    expect(left({ scores: [...scores, ...played('rival', 2)] })).toBe(3);
+  });
+
+  it('er alt ført, går den til det første hullet som ikke er låst', () => {
+    expect(left({ rival: AT, scores: [...played(ME, 18), ...played('makker', 18, 10)] })).toBe(10);
+  });
+
+  it('har ingen vei når ingen rad kan føres', () => {
+    expect(left({ makker: AT, rival: AT, scores: [] })).toBeNull();
+    expect(left({ rival: AT, holes: { from: 1, to: 9 }, scores: [] })).toBeNull();
+    expect(left({ mine: null, scores: [] })).toBeNull();
+    expect(left({ roundCard: false, scores: [] })).toBeNull();
   });
 });
 

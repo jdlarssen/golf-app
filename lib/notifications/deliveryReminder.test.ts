@@ -23,7 +23,7 @@ const GAME = {
   mode_config: null,
   hole_from: 1,
   hole_to: 18,
-  source_game_id: null,
+  source_game_id: null, is_round_card: false,
   tournament_id: null,
   scheduled_tee_off_at: null,
   created_at: null,

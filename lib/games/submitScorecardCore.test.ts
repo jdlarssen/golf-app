@@ -83,6 +83,7 @@ function activeGame(overrides: Record<string, unknown> = {}) {
     hole_to: 18,
     tournament_id: null,
     source_game_id: null,
+    is_round_card: false,
     created_by: ORG_ID,
     ...overrides,
   };
@@ -482,6 +483,7 @@ describe('submitScorecardCore — levering for flighten (#2200)', () => {
       hole_to: 18,
       tournament_id: null,
       source_game_id: null,
+      is_round_card: false,
     });
   });
 

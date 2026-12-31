@@ -250,6 +250,12 @@ export default async function SubmitPage({
   const teamIds = myTeam.map((p) => p.user_id);
   const deliveredUserIds = deliveredCardIds(userId, game, teamIds, null, flightCards);
 
+  const matchCard = emptyHoleCanLeaveMatchOpen({
+    tournamentId: game.tournament_id,
+    isRoundCard: game.is_round_card,
+    gameMode: game.game_mode,
+  });
+
   // Individual stableford: «Lever ditt scorekort» in the top bar.
   const kicker =
     isStablefordFamily(game.game_mode) && playsWithoutTeam(game) ? t('kickerSolo') : t('kicker');
@@ -294,6 +300,7 @@ export default async function SubmitPage({
             holeRange={holeRangeForGame(game)}
             markerOptions={markerOptions}
             markerNote={markerNote}
+            matchCard={matchCard}
           />
         ) : (
         <Suspense fallback={<ReviewBodySkeleton />}>
@@ -313,11 +320,7 @@ export default async function SubmitPage({
             meTeeGender={me.tee_gender}
             holeRange={holeRangeForGame(game)}
             tournamentId={game.tournament_id}
-            matchCard={emptyHoleCanLeaveMatchOpen({
-              tournamentId: game.tournament_id,
-              isRoundCard: game.is_round_card,
-              gameMode: game.game_mode,
-            })}
+            matchCard={matchCard}
             submitAction={submitAction}
             flightCards={flightCards}
             teamIds={teamIds}
@@ -667,7 +670,7 @@ async function ReviewBody({
 async function flightCardsFor(
   gameId: string,
   userId: string,
-  game: DeliveryGame,
+  game: Omit<DeliveryGame, 'is_round_card'> & { is_round_card?: boolean },
 ): Promise<FlightDeliveryCard[]> {
   try {
     return await loadFlightDeliveryCards(gameId, userId, {
@@ -677,6 +680,7 @@ async function flightCardsFor(
       hole_to: game.hole_to,
       tournament_id: game.tournament_id,
       source_game_id: game.source_game_id,
+      is_round_card: game.is_round_card === true,
     });
   } catch (err) {
     console.error('[submit page] flight cards read failed', err);
@@ -706,6 +710,7 @@ async function FlightOnlyBody({
   holeRange,
   markerOptions,
   markerNote,
+  matchCard,
 }: {
   gameId: string;
   cards: readonly FlightDeliveryCard[];
@@ -719,19 +724,31 @@ async function FlightOnlyBody({
   markerOptions: readonly MarkerOption[] | undefined;
   /** #2814: in a simulator league the cards are handed over, not delivered. */
   markerNote: string | undefined;
+  /** #3174: a hole without a score can leave a match without a winner. */
+  matchCard: boolean;
 }) {
   const t = await getTranslations('game.submit.flight');
+  const tSubmit = await getTranslations('game.submit');
   const joinNames = await nameJoiner();
+  // Only a guest on a cup group's scorecard can have holes left here.
+  const missingHoles = cards.reduce((sum, card) => sum + card.missingHoles, 0);
+  const matchNote = matchCard ? tSubmit('emptyHoleInMatch') : undefined;
   return (
     <>
       <Card>
         <p className="text-sm text-text">{t('ownDelivered')}</p>
       </Card>
       {markerNote === undefined && <FlightDeliveryNotice cards={cards} />}
+      {missingHoles > 0 && (
+        <Banner tone="info" testId="flight-missing-holes">
+          {tSubmit('missingHolesBanner', { count: missingHoles })} {matchNote}
+        </Banner>
+      )}
       {teeShotBox && <TeeShotBoxOnPage box={teeShotBox} gameId={gameId} holeRange={holeRange} />}
       <SubmitForm
         submitAction={submitAction}
-        missingHoles={0}
+        missingHoles={missingHoles}
+        matchNote={matchNote}
         blockingGameIds={[gameId]}
         alsoFor={cards.map((c) => c.userId)}
         deliveredUserIds={deliveredUserIds}
