@@ -476,7 +476,9 @@ describe('ticketStub — samme grener og rekkefølge som før', () => {
     expect(
       ticketStub({ ...base, filled: [10, 11, 12, 13, 14], startType: 'shotgun' }),
     ).toMatchObject({ kind: 'active', nextHole: 15 });
-    expect(ticketStub({ ...base, filled: [10, 11, 12, 13, 14] })).toMatchObject({ nextHole: 1 });
+    // #3174: også når runden ikke er merket som shotgun.
+    expect(ticketStub({ ...base, filled: [10, 11, 12, 13, 14, 15] })).toMatchObject({ nextHole: 16 });
+    expect(ticketStub({ ...base, filled: [5, 6] })).toMatchObject({ nextHole: 1 });
   });
 
   it('#3174: billetten hopper over låste hull, og er bare de igjen, går den til leveringen', () => {
