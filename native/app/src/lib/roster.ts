@@ -438,7 +438,8 @@ export function rosterPlacementMarks(
   // text size a normal space let the number wrap alone onto the next line.
   const marks: string[] = [];
 
-  if (gameMode === 'mini_cup') return marks;
+  // Lagnummeret er plassen i oppsettet (#3199, #3209), ikke et lag.
+  if (gameMode === 'mini_cup' || gameMode === 'mixed_round') return marks;
 
   if (isMatchplayMode(gameMode)) {
     if (player.teamNumber === 1 || player.teamNumber === 2) {

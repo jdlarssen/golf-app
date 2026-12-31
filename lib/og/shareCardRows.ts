@@ -26,7 +26,6 @@ export function medalOf({ rank, winner, plain }: CardRow): 'gold' | 'silver' | '
   return rank === 2 ? 'silver' : rank === 3 ? 'bronze' : null;
 }
 
-/** `unplaced` (#2712, #2850): a league flight, so no place, no medallion and no gold. */
 /**
  * `unplaced` (#2712, #2850): a league flight, so no place, no medallion and no gold.
  * A placement nobody won (#3209: everyone on 0) has no places either, as on the board.
