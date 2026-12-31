@@ -186,7 +186,11 @@ export async function submitScorecardWithMarker(
   supabase: SupabaseClient<Database>,
   gameId: string,
   userId: string,
-  opts: { alsoFor?: readonly string[]; markerUserId?: string | null } = {},
+  opts: {
+    alsoFor?: readonly string[];
+    emptyHolesOk?: readonly string[];
+    markerUserId?: string | null;
+  } = {},
 ): Promise<SubmitWithMarkerResult> {
   const alsoFor = opts.alsoFor ?? [];
   let flight: LeagueFlight | null;
@@ -198,7 +202,9 @@ export async function submitScorecardWithMarker(
     console.error(`[${LOG_PREFIX}] league read failed`, { gameId, err });
     return { ok: false, reason: 'db' };
   }
-  if (!flight) return submitScorecardCore(supabase, gameId, userId, { alsoFor });
+  if (!flight) {
+    return submitScorecardCore(supabase, gameId, userId, { alsoFor, emptyHolesOk: opts.emptyHolesOk });
+  }
 
   // A caller who is not an active player marks nothing; the core refuses.
   const me = roster.find((p) => p.user_id === userId && p.withdrawn_at == null);

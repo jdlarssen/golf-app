@@ -57,7 +57,7 @@ vi.mock('@/lib/supabase/admin', () => ({
 // #2200: the flight rule has its own tests (flightDelivery.test.ts); here the
 // loader is the boundary, and the core is tested for what it does with it.
 const loadCardsMock = vi.fn<
-  (...args: unknown[]) => Promise<{ userId: string; name: string | null; isGuest: boolean }[]>
+  (...args: unknown[]) => Promise<{ userId: string; name: string | null; isGuest: boolean; missingHoles?: number }[]>
 >(async () => []);
 vi.mock('@/lib/games/loadFlightDelivery', () => ({
   loadFlightDeliveryCards: (...args: unknown[]) => loadCardsMock(...args),
@@ -518,6 +518,22 @@ describe('submitScorecardCore — levering for flighten (#2200)', () => {
 
     expect(result).toEqual({ ok: true, alreadySubmitted: false, submitted: 2, alsoDelivered: 1 });
     expect(flightUpdate(supabase).userIds).toEqual([USER_ID, OLA]);
+  });
+
+  // #3174: noen kan ha tømt et hull etter at den som leverer, så kortet fullt.
+  it('et kort med tomme hull leveres bare når det er godtatt slik', async () => {
+    const loaded = [{ ...cards[0], missingHoles: 1 }, { ...cards[1], missingHoles: 2 }];
+    const mine = { submitted_at: '2026-09-27T10:00:00Z' };
+    const deliver = async (emptyHolesOk?: string[]) => {
+      loadCardsMock.mockResolvedValueOnce(loaded);
+      const supabase = flightClient([{ user_id: OLA }], mine);
+      const result = await submitScorecardCore(asClient(supabase), GAME_ID, USER_ID, { alsoFor: [OLA, PER], emptyHolesOk });
+      return { result, supabase };
+    };
+    expect((await deliver()).result).toMatchObject({ ok: true, submitted: 0, alsoDelivered: 0 });
+    const one = await deliver([OLA, 'annen-flight']);
+    expect(one.result).toMatchObject({ ok: true, submitted: 1, alsoDelivered: 1 });
+    expect(flightUpdate(one.supabase).userIds).toEqual([OLA]);
   });
 
   it('bare forfalskede id-er: vanlig egen levering', async () => {

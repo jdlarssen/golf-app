@@ -99,6 +99,12 @@ describe('levering', () => {
     expect(JSON.parse(String(init.body))).toEqual({ alsoFor: ['mate-a', 'mate-b'] });
   });
 
+  it('sender med hvilke kort som er godtatt med tomme hull (#3174)', async () => {
+    respondWith(200, { submitted: 1, alreadySubmitted: false, alsoDelivered: 1 });
+    await submitCard().submitCard(GAME_ID, ['gjest'], undefined, ['gjest']);
+    expect(JSON.parse(String(requestInit().body))).toEqual({ alsoFor: ['gjest'], emptyHolesOk: ['gjest'] });
+  });
+
   it('sender ingen kropp når lista er tom', async () => {
     // Ruta leser «ingen kropp» som egen levering. Å sende `{ alsoFor: [] }`
     // ville vært det samme, men da hadde to former betydd én ting.

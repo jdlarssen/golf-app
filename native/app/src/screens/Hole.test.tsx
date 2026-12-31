@@ -2115,7 +2115,9 @@ describe('hullsiden for arrangøren som ikke spiller', () => {
     courseHandicap: 0,
     ...over,
   });
-  const show = async (opts: { hole?: number; params?: object; submitted?: boolean; scores?: ReturnType<typeof localScore>[] } = {}) => {
+  const show = async (
+    opts: { hole?: number; params?: object; submitted?: boolean; scores?: ReturnType<typeof localScore>[] } = {},
+  ) => {
     const over = opts.submitted ? { submittedAt: '2026-06-01T14:00:00Z' } : {};
     mockState.scores = opts.scores ?? [];
     mockState.bundle = {
@@ -2153,7 +2155,8 @@ describe('hullsiden for arrangøren som ikke spiller', () => {
 
   // Tegning 8: på et lagball-hull er det én rad per lag, på samme rad i databasen som matchene leser.
   describe('lagball på hull 1–9', () => {
-    const team = () => {
+    const team = (delivered: string[]) => {
+      const at = (userId: string) => ({ submittedAt: delivered.includes(userId) ? '2026-06-01T14:00:00Z' : null });
       mockState.scores = [];
       mockState.bundle = {
         ...mockSoloBundle,
@@ -2163,7 +2166,12 @@ describe('hullsiden for arrangøren som ikke spiller', () => {
           tournamentId: 'cup-1',
           modeConfig: { kind: 'solo_strokeplay', team_ball: [{ from: 1, to: 9, format: 'greensome_matchplay' }] },
         },
-        players: [seat('selma', 'Selma Haugen', 1), seat('aksel', 'Aksel By', 1), seat('tuva', 'Tuva Lie', 2), seat('even', 'Even Moe', 2)],
+        players: [
+          seat('selma', 'Selma Haugen', 1, at('selma')),
+          seat('aksel', 'Aksel By', 1, at('aksel')),
+          seat('tuva', 'Tuva Lie', 2, at('tuva')),
+          seat('even', 'Even Moe', 2, at('even')),
+        ],
         roundMatches: {
           cupName: 'Vårcupen',
           teamNames: { 1: 'Furu', 2: 'Gran' },
@@ -2171,8 +2179,8 @@ describe('hullsiden for arrangøren som ikke spiller', () => {
         },
       };
     };
-    const at = async (hole: number) => {
-      team();
+    const at = async (hole: number, delivered: string[] = []) => {
+      team(delivered);
       const navigation = { ...stackNavigation([{ name: 'CupScoringLinks', params: { cupId: 'cup-1' } }, { name: 'Hole', params: { gameId: GAME_ID } }]), setParams: jest.fn(), setOptions: jest.fn() };
       await render(holeElement(hole, navigation, { scribe: SCRIBE }));
       await waitFor(() => expect(screen.getByTestId('flight-row-aksel')).toBeTruthy());
@@ -2185,6 +2193,11 @@ describe('hullsiden for arrangøren som ikke spiller', () => {
       expect(screen.getByTestId('flight-row-aksel')).toHaveTextContent(/Aksel \/ Selma.*Tast lagets score nedenfor/);
       await fireEvent.press(screen.getByTestId('rail-option-4'));
       expect(writeScore).toHaveBeenCalledWith(expect.objectContaining({ userId: 'aksel', strokes: 4, enteredBy: 'me' }));
+    });
+
+    it('to kort er ikke levert: hullet er låst, men ikke gruppa', async () => {
+      await at(4, ['selma', 'tuva']);
+      expect(screen.getByTestId('hole-locked')).toHaveTextContent('Dette hullet er låst. Du kan fortsatt føre på andre hull.');
     });
 
     it('fire rader når alle slår sin egen ball igjen', async () => {
@@ -2206,7 +2219,7 @@ describe('hullsiden på et rundekort etter at mitt kort er levert', () => {
     ...PLAYER_BASE, userId, name, teamNumber, flightNumber: 1, courseHandicap: 0, ...over,
   });
   const show = async (
-    opts: { hole?: number; roundCard?: boolean; teamBall?: boolean; guestIn?: boolean; evenIn?: boolean; akselIn?: boolean } = {},
+    opts: { hole?: number; roundCard?: boolean; teamBall?: boolean; guestIn?: boolean; evenIn?: boolean; akselIn?: boolean; withdrawn?: boolean } = {},
   ) => {
     mockState.scores = [];
     mockState.bundle = {
@@ -2221,8 +2234,8 @@ describe('hullsiden på et rundekort etter at mitt kort er levert', () => {
         },
       },
       players: [
-        seat('me', 'Selma Haugen', 1, { submittedAt: AT }),
-        seat('aksel', 'Aksel By', 1, { submittedAt: opts.akselIn ? AT : null }),
+        seat('me', 'Selma Haugen', 1, opts.withdrawn ? { withdrawnAt: AT } : { submittedAt: AT }),
+        seat('aksel', 'Aksel By', 1, { submittedAt: opts.akselIn || opts.withdrawn ? AT : null }),
         seat('gjest', 'Tuva Lie', 2, { isGuest: true, submittedAt: opts.guestIn ? AT : null }),
         seat('even', 'Even Moe', 2, { submittedAt: opts.guestIn || opts.evenIn ? AT : null }),
       ],
@@ -2271,6 +2284,11 @@ describe('hullsiden på et rundekort etter at mitt kort er levert', () => {
     await show({ hole: 4, teamBall: true, guestIn: true, akselIn: true });
     expect(screen.getByTestId('hole-locked')).toHaveTextContent(/Lagkortet er levert\. Føringen er låst\./);
     expect(screen.queryByTestId('hole-next')).toBeNull();
+  });
+
+  it('har jeg trukket meg, står det ikke at alle har levert', async () => {
+    await show({ hole: 4, teamBall: true, evenIn: true, withdrawn: true });
+    expect(screen.getByTestId('hole-locked')).not.toHaveTextContent(/Alle kortene/);
   });
 
   it('i et vanlig spill er siden låst som før', async () => {

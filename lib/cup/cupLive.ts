@@ -96,7 +96,7 @@ export function buildCupLive(
     const nameOf = new Map(round.players.map((player, i) => [player.userId, names[i]!]));
     const seat = (userId: string) => round.players.findIndex((player) => player.userId === userId);
     const complete = completeHoles(round.scores, round.players, round.mode);
-    const through = latestCompleteHole(complete);
+    const through = latestCompleteHole(round.scores, complete);
     const total = { team1: 0, team2: 0 };
     for (const match of round.matches) {
       const summary = summaries.get(match.id);

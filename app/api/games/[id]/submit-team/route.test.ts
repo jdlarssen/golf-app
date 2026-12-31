@@ -427,6 +427,7 @@ describe('POST — makkerne i samme levering (#2200)', () => {
   it.each([
     ['ikke JSON', 'lever alt'],
     ['alsoFor er ikke en liste', { alsoFor: OLA }],
+    ['emptyHolesOk er ikke en liste', { alsoFor: [OLA], emptyHolesOk: OLA }],
     ['en id er ikke en uuid', { alsoFor: ['ola'] }],
     ['mer enn 20 id-er', { alsoFor: Array.from({ length: 21 }, () => OLA) }],
   ])('feilformet kropp (%s): 400, ingenting leses eller skrives', async (_, body) => {

@@ -678,6 +678,11 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
       gameId,
       mates.map((player) => player.userId),
       markerOptions ? (marker ?? undefined) : undefined,
+      // #3174: kortene spørsmålet om tomme hull gjaldt. Er et annet kort tømt
+      // siden, leveres det ikke.
+      flightCards
+        .filter((card) => card.missingHoles > 0 && mates.some((mate) => mate.userId === card.player.userId))
+        .map((card) => card.player.userId),
     );
     if (result.ok) {
       // #2200: leverte serveren færre makkerkort enn knappen lovet, blir
@@ -922,7 +927,8 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
             {line}
           </Text>
         ))}
-        {emptyHoleLines(cards).map((line) => (
+        {/* Er slagene ikke hentet, vet vi ikke om hullene er tomme. */}
+        {(scoresState === 'fetched' ? emptyHoleLines(cards) : []).map((line) => (
           <Text key={line} style={ui.body} testID="flight-empty-holes">
             {line}
           </Text>

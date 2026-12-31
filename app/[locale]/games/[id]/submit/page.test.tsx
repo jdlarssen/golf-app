@@ -119,6 +119,7 @@ it('full cards and guests with holes left have a button each', async () => {
     [['tuva', 'aksel'], 3],
   ]);
   expect(forms[0]!.confirmText).toBeUndefined();
+  expect(forms.map((form) => form.emptyHolesOk)).toEqual([[], ['tuva', 'aksel']]);
   // One line per player, so a hole the team shares is not added up twice.
   expect(forms[1]!.confirmText).toContain('missingFor Tuva 1\nmissingFor Aksel 2');
 });

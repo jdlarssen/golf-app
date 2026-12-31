@@ -337,6 +337,16 @@ describe('groupHoleLeft', () => {
     expect(left({ scores: [...scores, ...played('rival', 2)] })).toBe(3);
   });
 
+  it('startet gruppa på hull 10, går den til hullet etter det siste', () => {
+    const scores = [ME, 'makker', 'rival'].flatMap((id) => played(id, 14, 10));
+    expect(left({ scores })).toBe(15);
+  });
+
+  it('er starten ukjent, tar den det laveste', () => {
+    const scores = [ME, 'makker', 'rival'].flatMap((id) => played(id, 18, 3));
+    expect(left({ rival: null, makker: AT, scores })).toBe(1);
+  });
+
   it('er alt ført, går den til det første hullet som ikke er låst', () => {
     expect(left({ rival: AT, scores: [...played(ME, 18), ...played('makker', 18, 10)] })).toBe(10);
   });
