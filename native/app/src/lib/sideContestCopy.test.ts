@@ -58,7 +58,7 @@ describe('arket', () => {
   it('spør flighten i et vanlig spill og kampen i cup', () => {
     expect(sideQuestion(gameCtp)).toBe('Hvem i flighten lå nærmest på green etter utslaget?');
     expect(sideQuestion(gameLd)).toBe('Hvem i flighten slo lengst ut på fairway?');
-    expect(sideQuestion(cupCtp)).toBe('Hvem i kampen lå nærmest på green etter utslaget?');
+    expect(sideQuestion(cupCtp)).toBe('Hvem i matchen lå nærmest på green etter utslaget?');
   });
 
   it('GIR-spørsmålet følger par', () => {
@@ -77,17 +77,17 @@ describe('arket', () => {
     expect(sideStatus(gameCtp, null, false)).toBe(
       'Svaret deles med hele flighten. Arrangøren kårer vinneren til slutt.',
     );
-    expect(sideStatus(cupCtp, null, false)).toBe('Svaret deles med kampen. Arrangøren kårer vinneren til slutt.');
+    expect(sideStatus(cupCtp, null, false)).toBe('Svaret deles med matchen. Arrangøren kårer vinneren til slutt.');
     expect(sideStatus(gameCtp, { me: false, name: 'Tore' }, false)).toBe(
       'Lagret av Tore. Alle i flighten kan endre.',
     );
     expect(sideStatus(gameLd, { me: true }, false)).toBe('Lagret av deg. Alle i flighten kan endre.');
-    expect(sideStatus(cupCtp, { me: false, name: 'Kari' }, false)).toBe('Lagret av Kari. Alle i kampen kan endre.');
+    expect(sideStatus(cupCtp, { me: false, name: 'Kari' }, false)).toBe('Lagret av Kari. Alle i matchen kan endre.');
     expect(sideStatus(gameCtp, { me: false, name: 'Tore' }, true)).toBe('Lagret av Tore.');
   });
 
   it('GIR-statusen har maks per lag, eller én ball i foursomes', () => {
-    expect(girStatus(2, false, null, false)).toBe('Svaret deles med kampen. Hvert lag får poeng for høyst 2.');
+    expect(girStatus(2, false, null, false)).toBe('Svaret deles med matchen. Hvert lag får poeng for høyst 2.');
     expect(girStatus(2, false, { me: false, name: 'Tore' }, false)).toBe(
       'Lagret av Tore. Hvert lag får poeng for høyst 2.',
     );
@@ -129,7 +129,7 @@ describe('describeSideClaimFailure', () => {
       'Du er ikke med i flighten lenger, så svaret ble ikke lagret.',
     );
     expect(describeSideClaimFailure('wrong_flight', cupGir)).toBe(
-      'Spilleren er ikke med i kampen din lenger, så svaret ble ikke lagret.',
+      'Spilleren er ikke med i matchen din lenger, så svaret ble ikke lagret.',
     );
   });
 

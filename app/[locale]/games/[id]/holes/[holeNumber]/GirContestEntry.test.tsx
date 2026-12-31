@@ -211,7 +211,7 @@ describe('GirContestEntry', () => {
       'TLKNTore og Kari',
       'Ingen traff greenen',
     ]);
-    expect(status()).toHaveTextContent('Svaret deles med kampen. Laget spiller én ball, så det teller én gang.');
+    expect(status()).toHaveTextContent('Svaret deles med matchen. Laget spiller én ball, så det teller én gang.');
     await click(`${ID}-line-side-2`);
     expect(fake.recordGirClaims).toHaveBeenCalledWith({
       gameId: 'game-1',

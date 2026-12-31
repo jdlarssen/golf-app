@@ -154,7 +154,7 @@ describe('GirContestCard', () => {
     await openSheet();
     expect(screen.getByText('Deg og Marte')).toBeTruthy();
     expect(screen.getByTestId(`${ID}-sheet-status`)).toHaveTextContent(
-      'Svaret deles med kampen. Laget spiller én ball, så det teller én gang.',
+      'Svaret deles med matchen. Laget spiller én ball, så det teller én gang.',
     );
     await fireEvent.press(screen.getByTestId(`${ID}-line-side-2`));
     expect(record).toHaveBeenCalledWith({ gameId: 'game-1', holeNumber: 5, userIds: ['tore', 'kari'], hit: true });

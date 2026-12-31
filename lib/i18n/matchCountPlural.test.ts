@@ -1,4 +1,4 @@
-// Type B: a cup with exactly one match reads «1 av 1 kamp spilt», not «1 av 1
+// Type B: a cup with exactly one match reads «1 av 1 match spilt», not «1 av 1
 // kamper spilt». Runs the real catalogs through next-intl's formatter.
 import { createTranslator } from 'next-intl';
 import { describe, expect, it } from 'vitest';
@@ -11,8 +11,8 @@ const gb = createTranslator({ locale: 'en', messages: en as never }) as unknown 
 
 describe('match counts take a plural on the total', () => {
   it('dashboard cup row (no)', () => {
-    expect(nb('admin.dashboard.playerCupProgress', { played: 1, total: 1 })).toBe('1 av 1 kamp spilt');
-    expect(nb('admin.dashboard.playerCupProgress', { played: 1, total: 8 })).toBe('1 av 8 kamper spilt');
+    expect(nb('admin.dashboard.playerCupProgress', { played: 1, total: 1 })).toBe('1 av 1 match spilt');
+    expect(nb('admin.dashboard.playerCupProgress', { played: 1, total: 8 })).toBe('1 av 8 matcher spilt');
   });
   it('cup page summary (no, en)', () => {
     expect(nb('cup.manage.matchesSummary', { points: 3, finished: 1, total: 1 })).toContain('1 av 1 match spilt');

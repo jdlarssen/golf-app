@@ -1,4 +1,4 @@
-// #2283 (part E) — Type B: the app's «Meldt inn fra kampene» is the web's, character for
+// #2283 (part E) — Type B: the app's «Meldt inn fra matchene» is the web's, character for
 // character. The approved text lives in `lib/cup/cupSideReportsCopyCases.ts`, as data: the
 // cases and the exact Norwegian output. This suite asserts the app's copy (`cupManageCopy.ts`)
 // against it; the web renders its real boxes against the same file

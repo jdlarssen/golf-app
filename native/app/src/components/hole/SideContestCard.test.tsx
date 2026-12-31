@@ -299,7 +299,7 @@ describe('SideContestCard', () => {
     expect(screen.getByTestId('side-contest-longest_drive-subtitle')).toHaveTextContent('+2 p til laget');
     await openSheet('side-contest-longest_drive');
     expect(screen.getByText('Sidepoeng · hull 7 · +2 p til laget')).toBeTruthy();
-    expect(screen.getByText('Hvem i kampen slo lengst ut på fairway?')).toBeTruthy();
+    expect(screen.getByText('Hvem i matchen slo lengst ut på fairway?')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('side-contest-longest_drive-line-tore'));
     expect(screen.queryByTestId('side-contest-longest_drive-distance')).toBeNull();
     expect(screen.getByText('Ingen på fairway')).toBeTruthy();

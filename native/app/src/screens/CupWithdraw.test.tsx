@@ -185,7 +185,7 @@ describe('arrangøren trekker en spiller', () => {
     mockAction = { ok: false, reason: 'no_pending_matches' };
     const navigation = await renderWithdraw('ola');
     await fireEvent.press(await screen.findByTestId('cup-withdraw-submit'));
-    expect(screen.getByTestId('cup-withdraw-error')).toHaveTextContent('Du har ingen kamper igjen å trekke deg fra.');
+    expect(screen.getByTestId('cup-withdraw-error')).toHaveTextContent('Du har ingen matcher igjen å trekke deg fra.');
     expect(navigation.popTo).not.toHaveBeenCalled();
   });
 });

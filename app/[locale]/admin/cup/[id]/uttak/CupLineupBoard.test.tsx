@@ -196,7 +196,7 @@ describe('CupLineupBoard — number of matches', () => {
     rerender(view(8));
     expect(count()).toBe('4');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Én kamp færre' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Én match færre' }));
     expect(count()).toBe('3');
     rerender(view(10));
     expect(count()).toBe('3');

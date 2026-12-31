@@ -260,12 +260,12 @@ describe('sidepoeng og avslutning (#2752)', () => {
     expect(matchFinishFailureText('not_all_approved')).toContain('godkjenning');
     expect(matchFinishFailureText('not_active')).toContain('ikke i gang');
     expect(matchFinishFailureText('offline')).toContain('nett');
-    expect(matchFinishFailureText('noe_nytt')).toBe('Klarte ikke å avslutte kampen. Prøv igjen.');
+    expect(matchFinishFailureText('noe_nytt')).toBe('Klarte ikke å avslutte matchen. Prøv igjen.');
   });
 
   it('en cup som ikke ble avsluttet, navngir kampene', () => {
     expect(cupFinishFailureText('match_finish_failed', 'Singel 1, Singel 2')).toBe(
-      'Disse kampene lot seg ikke avslutte: Singel 1, Singel 2. Prøv igjen — kampene som allerede er avsluttet, står.',
+      'Disse matchene lot seg ikke avslutte: Singel 1, Singel 2. Prøv igjen. De som allerede er avsluttet, står.',
     );
     expect(cupFinishFailureText('finish_failed', '')).toBe(web.manage.errors.finish_failed);
   });
@@ -310,7 +310,7 @@ describe('sidepoeng og avslutning (#2752)', () => {
 // #2283: hva boksen under en kåring viser avgjøres i `lib/cup/cupSideReports.ts` (`slotBoxView`,
 // `girBoxView`), den samme som nettet leser. Her står koblingen: appen spør den og tegner svaret,
 // uten en regel av eget. Ordlyden er låst i `cupSideReportsCopy.parity.test.ts`.
-describe('boksene «Meldt inn fra kampene» bruker de delte avgjørelsene', () => {
+describe('boksene «Meldt inn fra matchene» bruker de delte avgjørelsene', () => {
   const slotCase = CUP_SLOT_BOX_CASES.find((c) => c.title === 'one answer, one match that has not answered')!;
   const girCase = CUP_GIR_BOX_CASES.find((c) => c.empty === null)!;
 

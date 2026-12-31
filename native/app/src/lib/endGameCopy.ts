@@ -64,7 +64,7 @@ export function describeEndRoundFailure(
     case 'match-on-round':
       return FINISH_DOOR_TEXT.web.body;
     case 'cup-not-manager':
-      return 'Det er arrangøren av cupen som avslutter kampene.';
+      return 'Det er arrangøren av cupen som avslutter matchene.';
     case 'not-active':
       return 'Runden er ikke i gang lenger. Noen andre rakk kanskje å avslutte den.';
     case 'no-players':

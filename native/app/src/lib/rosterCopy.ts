@@ -457,7 +457,7 @@ export function describeStartRefusal(refusal: StartRoundRefusal): string {
     case 'player_outside_matches':
       return 'Noen på runden er ikke med i noen av matchene. Fjern dem fra spillerlista før du starter runden.';
     case 'decided_by_withdrawal':
-      return 'Kampen er allerede avgjort uten spill — noen trakk seg. Kan ikke startes.';
+      return 'Matchen er allerede avgjort uten spill, fordi noen trakk seg. Den kan ikke startes.';
     // #2214: en avsluttet cup står fast, så kampen starter aldri.
     case 'cup_finished':
       return 'Cupen er avsluttet. Spillet kan ikke startes eller gjenåpnes.';

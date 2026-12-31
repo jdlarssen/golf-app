@@ -150,7 +150,7 @@ describe('SideAwardsPanel', () => {
   });
 });
 
-// #2283 (V4): «Meldt inn fra kampene» under each award and under both GIR
+// #2283 (V4): «Meldt inn fra matchene» under each award and under both GIR
 // counters. The box is read-only text: the selects and the counters stay as
 // the organiser left them (nothing prefilled), and registering is unchanged.
 describe('SideAwardsPanel: det kampene har meldt inn', () => {
@@ -201,7 +201,7 @@ describe('SideAwardsPanel: det kampene har meldt inn', () => {
     renderPanel(REPORTS);
 
     const ctp = screen.getByTestId('side-reports-c1');
-    expect(within(ctp).getByText('Meldt inn fra kampene')).toBeInTheDocument();
+    expect(within(ctp).getByText('Meldt inn fra matchene')).toBeInTheDocument();
     const rows = within(ctp).getAllByRole('listitem');
     // Shortest distance first, as the sender reads it: the match, the winner, the distance.
     expect(rows[0]).toHaveTextContent('Four-ball 2');
@@ -263,7 +263,7 @@ describe('SideAwardsPanel: det kampene har meldt inn', () => {
     expect(screen.getByTestId('side-reports-c3')).toHaveTextContent('Four-ball 2 har ikke meldt inn');
   });
 
-  it('ingen har meldt inn: «Ingen kamper har meldt inn ennå.» i hver boks, uten navngitte kamper', () => {
+  it('ingen har meldt inn: «Ingen matcher har meldt inn ennå.» i hver boks, uten navngitte kamper', () => {
     renderPanel({
       slots: [
         { kind: 'ctp', holeNumber: 3, lines: [], missing: [{ gameId: 'g1', matchLabel: 'Four-ball 1' }] },
@@ -272,7 +272,7 @@ describe('SideAwardsPanel: det kampene har meldt inn', () => {
       gir: [{ ...REPORTS.gir[0], team1: { count: 0, names: [], overMax: false }, team2: { count: 0, names: [], overMax: false }, reportedMatches: 0, missing: [{ gameId: 'g1', matchLabel: 'Four-ball 1' }] }],
     });
     for (const id of ['side-reports-c1', 'side-reports-c2', 'side-reports-c3']) {
-      expect(screen.getByTestId(id)).toHaveTextContent('Ingen kamper har meldt inn ennå.');
+      expect(screen.getByTestId(id)).toHaveTextContent('Ingen matcher har meldt inn ennå.');
       expect(screen.getByTestId(id)).not.toHaveTextContent('har ikke meldt inn');
     }
   });
@@ -280,7 +280,7 @@ describe('SideAwardsPanel: det kampene har meldt inn', () => {
   it('lesefeil: samme linje som avslutt-siden sier, med «kampene», og registreringen virker', () => {
     renderPanel('failed');
     for (const id of ['side-reports-c1', 'side-reports-c2', 'side-reports-c3']) {
-      expect(screen.getByTestId(id)).toHaveTextContent('Fikk ikke hentet det kampene har meldt inn.');
+      expect(screen.getByTestId(id)).toHaveTextContent('Fikk ikke hentet det matchene har meldt inn.');
     }
     expect(screen.getAllByTestId('side-award-winner-select')).toHaveLength(2);
     expect(screen.getByTestId('gir-count-team1')).toBeEnabled();
@@ -290,7 +290,7 @@ describe('SideAwardsPanel: det kampene har meldt inn', () => {
   it('uten lest data (null eller ikke gitt) står ingen boks', () => {
     for (const sideReports of [null, undefined] as const) {
       const { unmount } = renderPanel(sideReports);
-      expect(screen.queryByRole('group', { name: 'Meldt inn fra kampene' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'Meldt inn fra matchene' })).not.toBeInTheDocument();
       unmount();
     }
   });
@@ -315,7 +315,7 @@ describe('SideAwardsPanel: det kampene har meldt inn', () => {
     render(<SideAwardsPanel {...CUP_PROPS} initialAwards={slotted} sideReports={sideReports} />);
 
     // Én boks per vinner-plass: ikke to like test-id-er for «ctp, hull 4».
-    expect(screen.getAllByRole('group', { name: 'Meldt inn fra kampene' })).toHaveLength(3);
+    expect(screen.getAllByRole('group', { name: 'Meldt inn fra matchene' })).toHaveLength(3);
     const first = screen.getByTestId('side-reports-b1');
     const second = screen.getByTestId('side-reports-b2');
     expect(first).not.toBe(second);
@@ -355,7 +355,7 @@ describe('SideAwardsPanel: det kampene har meldt inn', () => {
     expect(slotReportsFor).toHaveBeenCalledWith(REPORTS, 'ctp', 3);
     expect(slotReportsFor).toHaveBeenCalledWith(REPORTS, 'ld', 9);
     expect(girReportsFor).toHaveBeenCalledWith(REPORTS, 5);
-    expect(screen.getByTestId('side-reports-c1')).toHaveTextContent('Fikk ikke hentet det kampene har meldt inn.');
+    expect(screen.getByTestId('side-reports-c1')).toHaveTextContent('Fikk ikke hentet det matchene har meldt inn.');
     expect(screen.getByTestId('side-reports-c1')).not.toHaveTextContent('Kristian');
     // De to andre går gjennom den ekte funksjonen.
     expect(screen.getByTestId('side-reports-c2')).toHaveTextContent('Jonas');

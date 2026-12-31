@@ -162,7 +162,7 @@ describe('makkervalget', () => {
     await renderManage();
 
     const card = await screen.findByTestId('cup-manage-choice-fb');
-    expect(card).toHaveTextContent(/Skal Tapp spille alene, eller avgjøres kampen uten spill\?/);
+    expect(card).toHaveTextContent(/Skal Tapp spille alene, eller avgjøres matchen uten spill\?/);
     await fireEvent.press(screen.getByTestId('cup-manage-choice-yes-fb'));
 
     expect(setCupPlayOn).toHaveBeenCalledWith('cup-1', 'fb', true);
@@ -181,7 +181,7 @@ describe('makkervalget', () => {
     answer({ ok: true, view: room({ matches: [choiceMatch(false, true)] }) });
     await renderManage();
     const toggle = await screen.findByTestId('cup-manage-choice-toggle-fb');
-    expect(toggle).toHaveTextContent('La kampen avgjøres uten spill');
+    expect(toggle).toHaveTextContent('La matchen avgjøres uten spill');
     await fireEvent.press(toggle);
     expect(setCupPlayOn).toHaveBeenCalledWith('cup-1', 'fb', false);
   });
@@ -191,7 +191,7 @@ describe('makkervalget', () => {
     answer({ ok: true, view: room({ matches: [choiceMatch(true)] }) });
     await renderManage();
     await fireEvent.press(await screen.findByTestId('cup-manage-choice-yes-fb'));
-    expect(screen.getByTestId('cup-manage-error')).toHaveTextContent('Valget passer ikke på denne kampen.');
+    expect(screen.getByTestId('cup-manage-error')).toHaveTextContent('Valget passer ikke på denne matchen.');
     expect(screen.getByTestId('cup-manage-choice-fb')).toBeTruthy();
   });
 });
@@ -219,7 +219,7 @@ describe('kvitteringen', () => {
     answer({ ok: true, view: room() });
     const navigation = await renderManage({ notice: 'player_withdrawn' });
     expect(await screen.findByTestId('cup-manage-notice')).toHaveTextContent(
-      'Trekket er registrert. Hvert kampkort viser hva som skjedde med kampen.',
+      'Trekket er registrert. Kortet for hver match viser hva som skjedde.',
     );
     const [event, listener] = navigation.addListener.mock.calls[0] as unknown as [string, () => void];
     expect(event).toBe('blur');

@@ -397,12 +397,12 @@ describe('SideContestEntry', () => {
     expect(subtitle(id)).toHaveTextContent('+2 p til laget');
     await openSheet(id);
     expect(screen.getByText('Sidepoeng · hull 7 · +2 p til laget')).toBeInTheDocument();
-    expect(screen.getByText('Hvem i kampen slo lengst ut på fairway?')).toBeInTheDocument();
-    expect(status(id)).toHaveTextContent('Svaret deles med kampen. Arrangøren kårer vinneren til slutt.');
+    expect(screen.getByText('Hvem i matchen slo lengst ut på fairway?')).toBeInTheDocument();
+    expect(status(id)).toHaveTextContent('Svaret deles med matchen. Arrangøren kårer vinneren til slutt.');
     await click(`${id}-line-tore`);
     expect(screen.queryByTestId(`${id}-distance`)).toBeNull();
     expect(screen.getByText('Ingen på fairway')).toBeInTheDocument();
-    expect(status(id)).toHaveTextContent('Lagret av deg. Alle i kampen kan endre.');
+    expect(status(id)).toHaveTextContent('Lagret av deg. Alle i matchen kan endre.');
   });
 
   it('a cup counts half points with a decimal comma', async () => {

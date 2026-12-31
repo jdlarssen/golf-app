@@ -1,6 +1,6 @@
 // #2752: registreringen av sidepoeng som skjerm (Type C). Reglene er på serveren; her
 // låses valgene og hva som sendes, at 0 er et svar, og at en ferdig cup kan rettes.
-// #2283 (V3): og at «Meldt inn fra kampene» bare er tekst under kåringene. Ordlyden og
+// #2283 (V3): og at «Meldt inn fra matchene» bare er tekst under kåringene. Ordlyden og
 // reglene i boksene er låst i `lib/cupSideReportsCopy.parity.test.ts`; her står at
 // skjermen tegner dem på rett sted og lar valgene og tellerne stå tomme.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
@@ -556,7 +556,7 @@ describe('det kampene har meldt inn (#2283, V3)', () => {
     await renderAwards();
 
     const ctpBox = screen.getByTestId('side-reports-ctp');
-    expect(screen.getAllByText('Meldt inn fra kampene')).toHaveLength(3);
+    expect(screen.getAllByText('Meldt inn fra matchene')).toHaveLength(3);
     expect(screen.getByTestId('side-reports-line-ctp-g2')).toHaveTextContent('Four-ball 2Kristian1,8 m');
     expect(screen.getByTestId('side-reports-line-ctp-g1')).toHaveTextContent('Four-ball 1Marte2,4 m');
     expect(screen.getByTestId('side-reports-missing-ctp-g3')).toHaveTextContent('Four-ball 3 har ikke meldt inn');
@@ -632,7 +632,7 @@ describe('det kampene har meldt inn (#2283, V3)', () => {
     await renderAwards();
 
     for (const id of ['ctp', 'ld', 'gir']) {
-      expect(screen.getByTestId(`side-reports-empty-${id}`)).toHaveTextContent('Ingen kamper har meldt inn ennå.');
+      expect(screen.getByTestId(`side-reports-empty-${id}`)).toHaveTextContent('Ingen matcher har meldt inn ennå.');
     }
     expect(screen.queryByText(/har ikke meldt inn$/)).toBeNull();
   });
@@ -675,7 +675,7 @@ describe('det kampene har meldt inn (#2283, V3)', () => {
 
     for (const id of ['ctp', 'ld', 'gir']) {
       expect(screen.getByTestId(`side-reports-empty-${id}`)).toHaveTextContent(
-        'Fikk ikke hentet det kampene har meldt inn.',
+        'Fikk ikke hentet det matchene har meldt inn.',
       );
     }
     await fireEvent.press(screen.getByTestId('side-award-option-ctp-none'));
@@ -687,11 +687,11 @@ describe('det kampene har meldt inn (#2283, V3)', () => {
     answer({ ok: true, view: room(awards) });
     await renderAwards();
     expect(screen.getByTestId('side-award-ctp')).toBeTruthy();
-    expect(screen.queryByText('Meldt inn fra kampene')).toBeNull();
+    expect(screen.queryByText('Meldt inn fra matchene')).toBeNull();
 
     answer({ ok: true, view: room(awards, 'active', null) });
     await refocus();
-    expect(screen.queryByText('Meldt inn fra kampene')).toBeNull();
+    expect(screen.queryByText('Meldt inn fra matchene')).toBeNull();
   });
 
   it('skjermen bruker de delte oppslagene: kåringens type og hull slås opp, og svaret er det boksen viser', async () => {
@@ -707,7 +707,7 @@ describe('det kampene har meldt inn (#2283, V3)', () => {
       expect(slotReportsFor).toHaveBeenCalledWith(reports, 'ctp', 7);
       expect(slotReportsFor).toHaveBeenCalledWith(reports, 'ld', 9);
       expect(girReportsFor).toHaveBeenCalledWith(reports, 12);
-      expect(screen.getByTestId('side-reports-empty-ctp')).toHaveTextContent('Fikk ikke hentet det kampene har meldt inn.');
+      expect(screen.getByTestId('side-reports-empty-ctp')).toHaveTextContent('Fikk ikke hentet det matchene har meldt inn.');
       expect(screen.queryByTestId('side-reports-line-ctp-g2')).toBeNull();
       // De to andre går gjennom den ekte funksjonen.
       expect(screen.getByTestId('side-reports-line-ld-g1')).toHaveTextContent('Four-ball 1Jonas');

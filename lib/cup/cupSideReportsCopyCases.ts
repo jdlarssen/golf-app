@@ -24,9 +24,9 @@ import type { CupGirReport, CupSlotReports } from './cupSideReports';
 
 /** The box's two fixed sentences, and the one an empty box shows. */
 export const CUP_REPORTED_FIXED = {
-  heading: 'Meldt inn fra kampene',
-  readFailed: 'Fikk ikke hentet det kampene har meldt inn.',
-  none: 'Ingen kamper har meldt inn ennå.',
+  heading: 'Meldt inn fra matchene',
+  readFailed: 'Fikk ikke hentet det matchene har meldt inn.',
+  none: 'Ingen matcher har meldt inn ennå.',
 } as const;
 
 /** One answer line under a closest-to-pin or longest-drive award: the three texts it shows. */
@@ -158,7 +158,7 @@ export const CUP_SLOT_BOX_CASES: CupSlotBoxCase[] = [
     },
     lines: [],
     missing: [],
-    empty: 'Ingen kamper har meldt inn ennå.',
+    empty: 'Ingen matcher har meldt inn ennå.',
   },
   {
     title: 'the read failed',
@@ -166,7 +166,7 @@ export const CUP_SLOT_BOX_CASES: CupSlotBoxCase[] = [
     reports: 'failed',
     lines: [],
     missing: [],
-    empty: 'Fikk ikke hentet det kampene har meldt inn.',
+    empty: 'Fikk ikke hentet det matchene har meldt inn.',
   },
 ];
 
@@ -265,7 +265,7 @@ export const CUP_GIR_BOX_CASES: CupGirBoxCase[] = [
     },
     teams: [],
     missing: [],
-    empty: 'Ingen kamper har meldt inn ennå.',
+    empty: 'Ingen matcher har meldt inn ennå.',
   },
   {
     title: 'the read failed',
@@ -274,6 +274,6 @@ export const CUP_GIR_BOX_CASES: CupGirBoxCase[] = [
     reports: 'failed',
     teams: [],
     missing: [],
-    empty: 'Fikk ikke hentet det kampene har meldt inn.',
+    empty: 'Fikk ikke hentet det matchene har meldt inn.',
   },
 ];

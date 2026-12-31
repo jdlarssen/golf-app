@@ -223,7 +223,7 @@ describe('hele cupen', () => {
 
     await fireEvent.press(screen.getByTestId('cup-finish-submit'));
 
-    expect(screen.getByTestId('cup-finish-error')).toHaveTextContent(/^Disse kampene lot seg ikke avslutte: Singel 2\./);
+    expect(screen.getByTestId('cup-finish-error')).toHaveTextContent(/^Disse matchene lot seg ikke avslutte: Singel 2\./);
     expect(navigation.popTo).not.toHaveBeenCalled();
   });
 
@@ -234,7 +234,7 @@ describe('hele cupen', () => {
 
     await fireEvent.press(screen.getByTestId('cup-finish-submit'));
 
-    expect(screen.getByTestId('cup-finish-error')).toHaveTextContent(/^Disse kampene lot seg ikke avslutte: Singel 1\./);
+    expect(screen.getByTestId('cup-finish-error')).toHaveTextContent(/^Disse matchene lot seg ikke avslutte: Singel 1\./);
   });
 
   it('en cup som allerede er avsluttet, har ingen knapp', async () => {
@@ -260,17 +260,17 @@ describe('én kamp', () => {
     );
     await renderFinish();
 
-    expect(screen.getByTestId('cup-finish-open-match-levert')).toHaveTextContent('Avslutt kampen');
+    expect(screen.getByTestId('cup-finish-open-match-levert')).toHaveTextContent('Avslutt matchen');
     await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
     expect(screen.getByTestId('cup-finish-match-title')).toHaveTextContent('Avslutt Singel 1?');
-    expect(screen.getByTestId('cup-finish-match-submit')).toHaveTextContent('Avslutt kampen');
+    expect(screen.getByTestId('cup-finish-match-submit')).toHaveTextContent('Avslutt matchen');
     expect(finishCupMatch).not.toHaveBeenCalled();
 
     await fireEvent.press(screen.getByTestId('cup-finish-match-submit'));
 
     expect(finishCupMatch).toHaveBeenCalledWith('cup-1', 'levert', false);
     expect(screen.getByTestId('cup-finish-screen')).toBeTruthy();
-    expect(screen.getByTestId('cup-finish-match-done')).toHaveTextContent('Kampen er avsluttet.');
+    expect(screen.getByTestId('cup-finish-match-done')).toHaveTextContent('Matchen er avsluttet.');
   });
 
   it('uten levering: sier hva det betyr, og «Avslutt likevel» sender allowMissing', async () => {
@@ -279,7 +279,7 @@ describe('én kamp', () => {
 
     await fireEvent.press(screen.getByTestId('cup-finish-open-match-mangler'));
     expect(screen.getByTestId('cup-finish-match-missing')).toHaveTextContent(
-      'Noen har ikke levert scorekort i Singel 4. Du kan avslutte kampen likevel. Slagene deres teller fortsatt.',
+      'Noen har ikke levert scorekort i Singel 4. Du kan avslutte matchen likevel. Slagene deres teller fortsatt.',
     );
     expect(screen.getByTestId('cup-finish-match-submit')).toHaveTextContent('Avslutt likevel');
 
@@ -447,7 +447,7 @@ describe('kampen er borte fra lista mens spørsmålet om den står', () => {
   };
   const expectOnlyTheWayBack = async () => {
     expect(screen.getByTestId('cup-finish-match-title')).toHaveTextContent('Avslutt Singel 1?');
-    const gone = 'Kampen er ikke i gang lenger. Noen andre rakk kanskje å avslutte den.';
+    const gone = 'Matchen er ikke i gang lenger. Noen andre rakk kanskje å avslutte den.';
     expect(screen.getByTestId('cup-finish-match-gone')).toHaveTextContent(gone);
     expect(spoken.mock.calls).toEqual([[gone]]);
     expect(screen.queryByTestId('cup-finish-submit')).toBeNull();
@@ -508,7 +508,7 @@ describe('kampen er borte fra lista mens spørsmålet om den står', () => {
 });
 
 describe('kampen går ut av lista mens ditt eget trykk er underveis', () => {
-  const GONE = 'Kampen er ikke i gang lenger. Noen andre rakk kanskje å avslutte den.';
+  const GONE = 'Matchen er ikke i gang lenger. Noen andre rakk kanskje å avslutte den.';
   const pressDuringWake = async () => {
     answer({ ok: true, view: room({ activeMatches: [levert] }) });
     await renderFinish();
@@ -527,10 +527,10 @@ describe('kampen går ut av lista mens ditt eget trykk er underveis', () => {
     return (result: Parameters<typeof finish>[0]) => act(async () => finish(result));
   };
 
-  it('svaret er ja: «Kampen er avsluttet.», og ingenting om noen andre', async () => {
+  it('svaret er ja: «Matchen er avsluttet.», og ingenting om noen andre', async () => {
     const answered = await pressDuringWake();
     await answered({ ok: true, alreadyFinished: false });
-    expect(screen.getByTestId('cup-finish-match-done')).toHaveTextContent('Kampen er avsluttet.');
+    expect(screen.getByTestId('cup-finish-match-done')).toHaveTextContent('Matchen er avsluttet.');
     expect(spoken).not.toHaveBeenCalled();
   });
 

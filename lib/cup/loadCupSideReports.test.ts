@@ -4,7 +4,7 @@ import { createAdminClientMock, type QueryOp, type QueryResponse } from '@/lib/s
 import type { CupSideAwardSnapshot } from './cupSideAwardSnapshot';
 
 /**
- * Type A (#2283, E1): the read behind «Meldt inn fra kampene» in the cup's
+ * Type A (#2283, E1): the read behind «Meldt inn fra matchene» in the cup's
  * «Etter runden». The claim tables show a player only their own flight, so the
  * read goes through the admin client; the caller's cup gate is the
  * enforcement. A failed read must leave the organiser able to register.

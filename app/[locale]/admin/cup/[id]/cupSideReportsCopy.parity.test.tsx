@@ -7,7 +7,7 @@ import {
 } from '@/lib/cup/cupSideReportsCopyCases';
 import { GirReportedBox, SlotReportedBox } from './CupReportedBoxes';
 
-// #2283 (part E) — Type B: the web's «Meldt inn fra kampene» is the app's, character for
+// #2283 (part E) — Type B: the web's «Meldt inn fra matchene» is the app's, character for
 // character. The approved text lives in `lib/cup/cupSideReportsCopyCases.ts`, as data: the
 // cases and the exact Norwegian output. This suite renders the web's real boxes (the message
 // catalog, `cup.sideAwards.reported*` and `cup.matchFallback`, through next-intl) and compares

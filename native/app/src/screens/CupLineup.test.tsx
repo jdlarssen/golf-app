@@ -347,7 +347,7 @@ describe('arrangøren', () => {
     await renderScreen();
     expect(screen.getByTestId('cup-lineup-planned-save')).toBeDisabled();
     await fireEvent.changeText(screen.getByTestId('cup-lineup-planned-input'), '28');
-    expect(screen.getByTestId('cup-lineup-planned-target')).toHaveTextContent('28 kamper gir et poengmål på 14,5');
+    expect(screen.getByTestId('cup-lineup-planned-target')).toHaveTextContent('28 matcher gir et poengmål på 14,5');
     await fireEvent.press(screen.getByTestId('cup-lineup-planned-save'));
     expect(setCupPlannedMatchCount).toHaveBeenCalledWith('cup-1', '28');
   });
@@ -363,7 +363,7 @@ describe('arrangøren', () => {
     answer(organizer({ plannedMatchCount: null, pointsToWin: null, sessions: [], sideAwardPoints: 2 }));
     await renderScreen();
     await fireEvent.changeText(screen.getByTestId('cup-lineup-planned-input'), '6');
-    expect(screen.getByTestId('cup-lineup-planned-target')).toHaveTextContent('6 kamper gir et poengmål på 4,5');
+    expect(screen.getByTestId('cup-lineup-planned-target')).toHaveTextContent('6 matcher gir et poengmål på 4,5');
   });
 
   it('vektet cup: ingen spørsmål om antall, og økta kan åpnes', async () => {
@@ -425,7 +425,7 @@ describe('arrangøren', () => {
     (retryCupLineupReveal as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'lineup_squad_changed' });
     answer(organizer({ sessions: [session(both)] }));
     await renderScreen();
-    expect(screen.getByTestId('cup-lineup-stuck-0')).toHaveTextContent(/kampene mangler/);
+    expect(screen.getByTestId('cup-lineup-stuck-0')).toHaveTextContent(/matchene mangler/);
     await fireEvent.press(screen.getByTestId('cup-lineup-retry-0'));
     expect(retryCupLineupReveal).toHaveBeenCalledWith('cup-1', 'okt');
     expect(screen.getByTestId('cup-lineup-error-0')).toHaveTextContent(/Lagene er endret/);

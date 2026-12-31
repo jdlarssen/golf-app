@@ -28,19 +28,19 @@ export const WITHDRAW_TEXT = {
   kicker: 'Trekk fra cupen',
   headingAdmin: 'Trekk {name} fra {cup}?',
   headingSelf: 'Trekk deg fra {cup}?',
-  warning: 'Det kommer ingen inn i stedet. Kampene under spilles ikke.',
-  matchesHeading: 'Dette skjer med kampene',
+  warning: 'Det kommer ingen inn i stedet. Matchene under spilles ikke.',
+  matchesHeading: 'Dette skjer med matchene',
   untouchedHeading: 'Disse røres ikke',
-  untouchedNote: 'Kamper som er i gang, ferdigspilt eller avgjort, står som de står.',
+  untouchedNote: 'Matcher som er i gang, ferdigspilt eller avgjort, står som de står.',
   outcomeHalved: 'halveres',
   outcomeWalkover: 'walkover til {team} — under 30 minutter før start',
   outcomePlayOn: '{partner} spiller alene',
   teeOffMissing: 'uten klokkeslett',
   playOnLegend: '{partner} står igjen alene',
   playOnYes: '{partner} spiller alene',
-  playOnNo: 'La kampen avgjøres uten spill',
-  playOnHelp: 'Hør med makkeren først. Du kan endre valget helt fram til kampen starter.',
-  nothingPending: 'Alle kampene er enten i gang eller ferdigspilt. Det er ingenting å trekke seg fra.',
+  playOnNo: 'La matchen avgjøres uten spill',
+  playOnHelp: 'Hør med makkeren først. Du kan endre valget helt fram til matchen starter.',
+  nothingPending: 'Alle matchene er enten i gang eller ferdigspilt. Det er ingenting å trekke seg fra.',
   alreadyWithdrawnSelf:
     'Du har allerede trukket deg fra cupen. Vil du inn igjen, må arrangøren angre trekket.',
   withdrawButtonAdmin: 'Registrer trekket',
@@ -52,7 +52,7 @@ export const WITHDRAW_TEXT = {
     'Når den andre singelen i gruppa har startet, kan ikke best ball-matchen spilles. Det hjelper ikke å angre trekket.',
   undoHeading: 'Angre trekket for {name}?',
   undoBody:
-    'Kampene som ennå ikke har startet spilles som normalt igjen. Har tee-tiden passert, starter de i løpet av et minutt.',
+    'Matchene som ennå ikke har startet, spilles som normalt igjen. Har tee-tiden passert, starter de i løpet av et minutt.',
   undoDecidedHeading: 'Avgjort, spilles ikke',
   undoDecidedNote: 'Resultatet står, også etter at du angrer trekket.',
   undoButton: 'Angre trekket',
@@ -62,9 +62,9 @@ export const WITHDRAW_TEXT = {
 const WITHDRAW_ERRORS: Record<string, string> = {
   wrong_status: 'Cupen er ikke i gang.',
   not_participant: 'Du er ikke med i denne cupen.',
-  no_pending_matches: 'Du har ingen kamper igjen å trekke deg fra.',
+  no_pending_matches: 'Du har ingen matcher igjen å trekke deg fra.',
   not_withdrawn: 'Spilleren er ikke trukket.',
-  match_not_eligible: 'Valget passer ikke på denne kampen.',
+  match_not_eligible: 'Valget passer ikke på denne matchen.',
   withdraw_failed: 'Klarte ikke å registrere trekket. Prøv igjen.',
   not_found: 'Cupen finnes ikke.',
 };
@@ -76,7 +76,7 @@ export const SWAP_TEXT = {
   submitButton: 'Bytt',
   submitPending: 'Bytter …',
   cancelButton: 'Avbryt',
-  noReserves: 'Alle du kan bytte inn står allerede i kampen.',
+  noReserves: 'Alle du kan bytte inn står allerede i matchen.',
   otherGroup: 'Gruppe {n}',
   alsoPlays: '{name} spiller også i gruppe {n}. Husk å bytte hen ut der etterpå.',
   otherStarted: '{name} spiller i gruppe {n}, som har startet. Der kan du ikke bytte hen ut.',
@@ -100,11 +100,11 @@ export function otherGroupLine({ name, otherGroupBlocked }: AppCupSwapReserve, n
 }
 
 const SWAP_ERRORS: Record<string, string> = {
-  not_found: 'Fant ikke kampen.',
-  already_started: 'Kampen er i gang. Nå er det for sent å bytte.',
-  match_has_withdrawal: 'Kampen har et registrert trekk, så du kan ikke bytte spillere.',
-  player_not_in_match: 'Spilleren står ikke i denne kampen lenger.',
-  already_in_match: 'Den spilleren er allerede med i kampen.',
+  not_found: 'Fant ikke matchen.',
+  already_started: 'Matchen er i gang. Nå er det for sent å bytte.',
+  match_has_withdrawal: 'Matchen har et registrert trekk, så du kan ikke bytte spillere.',
+  player_not_in_match: 'Spilleren står ikke i denne matchen lenger.',
+  already_in_match: 'Den spilleren er allerede med i matchen.',
   wrong_team: 'Spilleren er på det andre laget og kan ikke byttes inn her.',
   not_candidate: 'Den spilleren kan du ikke bytte inn i denne cupen.',
   profile_incomplete: 'Spilleren må fylle ut profilen sin før hen kan settes inn.',
@@ -121,10 +121,10 @@ export const MANAGE_TEXT = {
   undoWithdrawLink: 'Angre trekk',
   playOnPendingHeading: 'Valg som venter',
   playerSwapped: 'Spilleren er byttet.',
-  playerWithdrawn: 'Trekket er registrert. Hvert kampkort viser hva som skjedde med kampen.',
-  playerWithdrawnPartial: 'Trekket er registrert. Kamper som rakk å starte, spilles som normalt.',
-  withdrawalUndone: 'Trekket er angret. Kampene står som før.',
-  withdrawalUndonePartial: 'Trekket er angret. Kamper som alt er avgjort, spilles ikke.',
+  playerWithdrawn: 'Trekket er registrert. Kortet for hver match viser hva som skjedde.',
+  playerWithdrawnPartial: 'Trekket er registrert. Matcher som rakk å starte, spilles som normalt.',
+  withdrawalUndone: 'Trekket er angret. Matchene står som før.',
+  withdrawalUndonePartial: 'Trekket er angret. Matcher som alt er avgjort, spilles ikke.',
   playOnSaved: 'Valget er lagret.',
 } as const;
 
@@ -133,8 +133,8 @@ export const MANAGE_APP_TEXT = {
   kicker: 'Styr cupen',
   roomLink: 'Styr cupen',
   playersHeading: 'Spillere',
-  matchesHeading: 'Kamper som ikke har startet',
-  noMatches: 'Alle kampene er i gang eller ferdigspilt.',
+  matchesHeading: 'Matcher som ikke har startet',
+  noMatches: 'Alle matchene er i gang eller ferdigspilt.',
   swapLink: 'Bytt spiller',
   stale: 'Viser lagret cup. Fikk ikke kontakt med serveren. Du trenger nett for å trekke eller bytte spillere.',
   needsNet: 'Du trenger nett for å gjøre dette. Sjekk nettet og prøv igjen.',
@@ -144,8 +144,8 @@ export const MANAGE_APP_TEXT = {
   notManager: 'Det er arrangøren som styrer cupen.',
   retry: 'Prøv igjen',
   swapSummary: '{in} går inn for {out}.',
-  swapBundled: 'Byttet gjelder alle kampene på denne dagen.',
-  playOnQuestion: 'Skal {partner} spille alene, eller avgjøres kampen uten spill?',
+  swapBundled: 'Byttet gjelder alle matchene på denne dagen.',
+  playOnQuestion: 'Skal {partner} spille alene, eller avgjøres matchen uten spill?',
 } as const;
 
 /** `cup.manage`: avslutningen. */
@@ -160,7 +160,7 @@ export const FINISH_TEXT = {
   anywayButton: 'Avslutt likevel',
   anywayPending: 'Avslutter …',
   failed:
-    'Disse kampene lot seg ikke avslutte: {matches}. Prøv igjen — kampene som allerede er avsluttet, står.',
+    'Disse matchene lot seg ikke avslutte: {matches}. Prøv igjen. De som allerede er avsluttet, står.',
   failedPlain: 'Klarte ikke å avslutte cupen.',
   alreadyFinished: 'Cupen er allerede avsluttet.',
   finishedNotice: 'Cupen er avsluttet. Resultatet er sendt til alle deltakere.',
@@ -226,9 +226,9 @@ export const SIDE_AWARD_TEXT = {
  * låst mot `lib/cup/cupSideReportsCopyCases.ts` i `cupSideReportsCopy.parity.test.ts`.
  */
 export const SIDE_REPORTED_TEXT = {
-  heading: 'Meldt inn fra kampene',
-  readFailed: 'Fikk ikke hentet det kampene har meldt inn.',
-  none: 'Ingen kamper har meldt inn ennå.',
+  heading: 'Meldt inn fra matchene',
+  readFailed: 'Fikk ikke hentet det matchene har meldt inn.',
+  none: 'Ingen matcher har meldt inn ennå.',
 } as const;
 
 const REPORTED_NO_ONE = { ctp: 'Ingen på green', ld: 'Ingen på fairway' } as const;
@@ -244,14 +244,14 @@ const SIDE_AWARD_ERRORS: Record<string, string> = {
 
 /** Det som er nytt i appen. */
 export const FINISH_APP_TEXT = {
-  activeHeading: 'Kamper som pågår',
-  matchLink: 'Avslutt kampen',
+  activeHeading: 'Matcher som pågår',
+  matchLink: 'Avslutt matchen',
   matchHeading: 'Avslutt {match}?',
-  matchButton: 'Avslutt kampen',
+  matchButton: 'Avslutt matchen',
   matchPending: 'Avslutter …',
   matchNotSubmitted:
-    'Noen har ikke levert scorekort i {match}. Du kan avslutte kampen likevel. Slagene deres teller fortsatt.',
-  matchFinished: 'Kampen er avsluttet.',
+    'Noen har ikke levert scorekort i {match}. Du kan avslutte matchen likevel. Slagene deres teller fortsatt.',
+  matchFinished: 'Matchen er avsluttet.',
   cancel: 'Avbryt',
   back: 'Tilbake',
   registerLink: 'Registrer sidepoeng',
@@ -266,7 +266,7 @@ export const FINISH_APP_TEXT = {
   boardLoading: 'Henter tavla …',
   boardFailed: 'Fikk ikke tak i tavla. Prøv igjen.',
   boardOffline: 'Fikk ikke tak i tavla. Sjekk nettet og prøv igjen.',
-  boardNotFound: 'Fant ikke kampen. Tavla åpner når kampen er ferdig.',
+  boardNotFound: 'Fant ikke matchen. Tavla åpner når den er ferdig.',
 } as const;
 
 /** The same words for a round with matches on it, as on the round's own page (#3174). */
@@ -282,12 +282,12 @@ export const finishTextOf = ({ matchesOnIt }: Pick<AppCupFinishMatch, 'matchesOn
   matchesOnIt ? FINISH_ROUND_TEXT : FINISH_APP_TEXT;
 
 const MATCH_FINISH_ERRORS: Record<string, string> = {
-  not_found: 'Fant ikke kampen.',
-  not_active: 'Kampen er ikke i gang lenger. Noen andre rakk kanskje å avslutte den.',
-  no_players: 'Det står ingen spillere i kampen.',
+  not_found: 'Fant ikke matchen.',
+  not_active: 'Matchen er ikke i gang lenger. Noen andre rakk kanskje å avslutte den.',
+  no_players: 'Det står ingen spillere i matchen.',
   not_all_submitted: 'Noen har fortsatt ikke levert. Prøv igjen.',
-  not_all_approved: 'Et levert scorekort venter på godkjenning. Det må godkjennes før kampen kan avsluttes.',
-  finish_failed: 'Klarte ikke å avslutte kampen. Prøv igjen.',
+  not_all_approved: 'Et levert scorekort venter på godkjenning. Det må godkjennes før matchen kan avsluttes.',
+  finish_failed: 'Klarte ikke å avslutte matchen. Prøv igjen.',
 };
 
 export type CupManageNotice =

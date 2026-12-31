@@ -55,7 +55,7 @@ export const SESSION_DELETE_TEXT = {
   deliveredNone: 'Ingen lag har levert ennå.',
   deliveredOne: 'Ett lag har levert. Uttaket blir borte.',
   deliveredBoth: 'Begge lag har levert. Uttakene blir borte.',
-  noMatches: 'Ingen kamper er laget ennå, så ingen runder går tapt.',
+  noMatches: 'Ingen matcher er laget ennå, så ingen runder går tapt.',
   /** Bare i appen: et lag leverte, eller fikk uttaket låst opp, mens siden sto åpen. */
   deliveredChanged: 'Antallet lag som har levert, er endret. Se over før du sletter økten.',
 } as const;

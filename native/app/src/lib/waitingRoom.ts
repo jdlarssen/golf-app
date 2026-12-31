@@ -19,7 +19,7 @@ export const WAITING_ROOM_TEXT = {
   // #2204: webbens `game.home.scorecardOpensWhenFixed` og
   // `game.home.matchWillNotBePlayed`.
   opensWhenFixed: 'Scorekortet åpner når oppsettet er i orden.',
-  willNotBePlayed: 'Denne kampen blir ikke spilt.',
+  willNotBePlayed: 'Denne matchen blir ikke spilt.',
   /** #3174: første setning i webbens `admin.game.errors.waits_for_round`. */
   startsWithRound: 'Matchen starter sammen med runden sin.',
 } as const;
