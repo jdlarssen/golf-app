@@ -83,6 +83,21 @@ describe('POST /api/cup', () => {
     expect(createTournamentDraftCore.mock.calls[0][1].groupId).toBeNull();
   });
 
+  // #3174: the same id on every try, so a lost answer does not give two cups.
+  it('the id from the app goes on to the write. Without one, none is sent', async () => {
+    createTournamentDraftCore.mockResolvedValue({ ok: true, id: 'ny' });
+    const id = '22222222-2222-4222-8222-222222222222';
+    await post('token-meg', { ...body, id });
+    expect(createTournamentDraftCore.mock.calls[0][1].id).toBe(id);
+    await post('token-meg');
+    expect(createTournamentDraftCore.mock.calls[1][1].id).toBeUndefined();
+  });
+
+  it.each(['cup-1', '', 7, null])('an id that is not a uuid (%j): 400 before the write', async (id) => {
+    expect((await post('token-meg', { ...body, id })).status).toBe(400);
+    expect(createTournamentDraftCore).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['cup_name', { name: '   ' }],
     ['cup_team_1', { team1Name: '' }],

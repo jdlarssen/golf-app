@@ -14,6 +14,7 @@ import {
 } from './cupPlanPropagation';
 import { getCupCandidatePlayers } from './getCupCandidatePlayers';
 import type { CupDraftValues } from './parseCupDraftForm';
+import { DEFAULT_TIE_POINTS, DEFAULT_WIN_POINTS } from './pointsToWin';
 import type { CupPlanValues } from './planValidation';
 import { textGuardError } from '@/lib/moderation/textGuardError';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
@@ -40,23 +41,30 @@ export type CreateDraftResult =
  * Selve skrivingen av et utkast. `writer` er kallerens egen klient: RLS er backstop
  * (0089 klubb-admin, 0090 skaper). `points_to_win` utelates med vilje: et utkast vet
  * ikke hvor mange matcher det får ennå, og `startTournament` utleder målet.
+ *
+ * `id` is made on the phone and is the same for every try from one wizard (#3174):
+ * a second try after a lost answer finds the cup from the first. The web sends none.
  */
 export async function createTournamentDraftCore(
   writer: SupabaseClient<Database>,
-  args: { userId: string; groupId: string | null; values: CupDraftValues },
+  args: { id?: string; userId: string; groupId: string | null; values: CupDraftValues },
 ): Promise<CreateDraftResult> {
-  const { userId, groupId, values } = args;
+  const { id, userId, groupId, values } = args;
+  const fields = {
+    name: values.name,
+    team_1_name: values.team1,
+    team_2_name: values.team2,
+    fourball_allowance_pct: values.fourballAllowance,
+    foursomes_allowance_pct: values.foursomesAllowance,
+    greensome_allowance_pct: values.greensomeAllowance,
+    chapman_allowance_pct: values.chapmanAllowance,
+    gruesome_allowance_pct: values.gruesomeAllowance,
+  };
   const { data, error } = await writer
     .from('tournaments')
     .insert({
-      name: values.name,
-      team_1_name: values.team1,
-      team_2_name: values.team2,
-      fourball_allowance_pct: values.fourballAllowance,
-      foursomes_allowance_pct: values.foursomesAllowance,
-      greensome_allowance_pct: values.greensomeAllowance,
-      chapman_allowance_pct: values.chapmanAllowance,
-      gruesome_allowance_pct: values.gruesomeAllowance,
+      ...(id === undefined ? {} : { id }),
+      ...fields,
       created_by: userId,
       group_id: groupId,
       // #1441 (D8): utelates når feltet var tomt, så DB-default 1/0,5 (migrasjon
@@ -67,12 +75,51 @@ export async function createTournamentDraftCore(
     .select('id')
     .single();
 
+  if (id !== undefined && error?.code === '23505' && error.message.includes('"tournaments_pkey"')) {
+    return earlierDraft(writer, id, userId, {
+      ...fields,
+      win_points: values.winPoints ?? DEFAULT_WIN_POINTS,
+      tie_points: values.tiePoints ?? DEFAULT_TIE_POINTS,
+    });
+  }
   if (error || !data) {
     if (textGuardError(error) === 'blocked_word') return { ok: false, error: 'blocked_word' };
     console.error('[cup] createTournamentDraft failed', { error });
     return { ok: false, error: 'cup_insert_failed' };
   }
   return { ok: true, id: data.id };
+}
+
+/**
+ * The answer for an id that is in use. The organiser may have corrected a name
+ * before the second try, and a cup's names cannot be changed later, so the draft
+ * gets the values as they are now. A cup of someone else is the same no as any
+ * other failed write.
+ */
+async function earlierDraft(
+  writer: SupabaseClient<Database>,
+  id: string,
+  userId: string,
+  fields: Database['public']['Tables']['tournaments']['Update'],
+): Promise<CreateDraftResult> {
+  const updated = await writer
+    .from('tournaments')
+    .update(fields)
+    .eq('id', id)
+    .eq('created_by', userId)
+    .eq('status', 'draft')
+    .select('id');
+  if (textGuardError(updated.error) === 'blocked_word') return { ok: false, error: 'blocked_word' };
+  if (updated.data && updated.data.length > 0) return { ok: true, id };
+
+  if (!updated.error) {
+    // Not a draft any more, or not theirs.
+    const own = await writer.from('tournaments').select('id').eq('id', id).eq('created_by', userId).maybeSingle();
+    if (own.data) return { ok: true, id };
+    if (own.error) console.error('[cup] createTournamentDraft could not read the cup', { id, error: own.error });
+  }
+  console.error('[cup] createTournamentDraft: the id cannot be used', { id, error: updated.error });
+  return { ok: false, error: 'cup_insert_failed' };
 }
 
 /**

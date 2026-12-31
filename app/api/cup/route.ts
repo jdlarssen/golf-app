@@ -7,6 +7,7 @@ import type { AppCupListResponse, AppCupSummary } from '@/lib/cup/appCupView';
 import { APP_CUP_UNKNOWN_PLAYER } from '@/lib/cup/buildAppCupView';
 import { getMyCupIds } from '@/lib/cup/myCups';
 import { getRoomCups } from '@/lib/cup/getRoomCups';
+import { isUuid } from '@/lib/url/isUuid';
 
 // «Cupene dine» på Hjem i appen (#2752): de samme cupene Klubbhus-rommet viser,
 // med fremdriften fra cup-siden. Bare cuper som ikke er avsluttet: en ferdig cup
@@ -18,7 +19,7 @@ import { getRoomCups } from '@/lib/cup/getRoomCups';
 //
 // WIRE (appen speiler den, `lib/cup/appCupView.ts`):
 //   GET 200 AppCupListResponse · 401 unauthorized · 500 load_failed
-//   POST { name, team1Name, team2Name, winPoints, tiePoints } (`CupSetupCreateBody`)
+//   POST { id?, name, team1Name, team2Name, winPoints, tiePoints } (`CupSetupCreateBody`)
 //        200 { id } · 400 invalid_request · 401 unauthorized
 //        409 cup_name | cup_team_1 | cup_team_2 | cup_team_dup | cup_win_points | cup_tie_points
 //            | blocked_word (#3019, the word filter in 0259)
@@ -27,6 +28,9 @@ import { getRoomCups } from '@/lib/cup/getRoomCups';
 // POST lager en personlig cup: klubb-cuper lages på nettet (eierens svar). Skapt av
 // kalleren, skrevet med kallerens egen klient, så RLS er backstop (0090). Taket på
 // kamper og spillere håndheves når de legges til.
+//
+// `id` is made on the phone, so the same POST once more gives the same cup (#3174).
+// Build 18 and older send none, and then every POST is a new cup.
 
 export async function GET(request: NextRequest) {
   try {
@@ -73,7 +77,10 @@ export async function POST(request: NextRequest) {
     if (!caller) throw new Error('caller-scoped client unavailable');
 
     const body = await jsonObject(request);
-    if (typeof body.name !== 'string') return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
+    const { id } = body;
+    if (typeof body.name !== 'string' || (id !== undefined && (typeof id !== 'string' || !isUuid(id)))) {
+      return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
+    }
 
     const parsed = parseCupDraftForm({
       name: body.name,
@@ -90,7 +97,7 @@ export async function POST(request: NextRequest) {
     });
     if (!parsed.ok) return cupActionFailure(parsed.error, 'cup_insert_failed');
 
-    const created = await createTournamentDraftCore(caller, { userId, groupId: null, values: parsed.values });
+    const created = await createTournamentDraftCore(caller, { id, userId, groupId: null, values: parsed.values });
     if (!created.ok) return cupActionFailure(created.error, 'cup_insert_failed');
 
     revalidateCupSetup(created.id, null);
