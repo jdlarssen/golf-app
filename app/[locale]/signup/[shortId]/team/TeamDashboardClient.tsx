@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
-import { Button } from '@/components/ui/Button';
+import { Button, LinkButton } from '@/components/ui/Button';
 import { Banner } from '@/components/ui/Banner';
 import { Kicker } from '@/components/ui/Kicker';
 import { firstName } from '@/lib/firstName';
@@ -111,6 +111,8 @@ type TeamProps = {
   inCup: boolean;
   /** The round has started or finished. */
   started: boolean;
+  /** #3192: the signup page takes a team of your own from you now. */
+  canSignUpOwnTeam?: true;
   /** The captain's friends for «Velg en venn»; null for a teammate. */
   picker: TeamFriendPickerData | null;
 };
@@ -615,6 +617,12 @@ function TeamView({
         <p className="rounded-2xl bg-surface px-3.5 py-3 text-sm leading-snug text-muted">
           {isCaptain ? tt('captainNote') : tt('memberNote')}
         </p>
+      )}
+
+      {props.canSignUpOwnTeam && (
+        <LinkButton href={`/signup/${props.shortId}`} full variant="secondary">
+          {tt('toSignup')}
+        </LinkButton>
       )}
 
       {/* The teammate's answer: yes or no, when the own row waits. */}

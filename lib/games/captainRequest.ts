@@ -22,11 +22,23 @@ export type CaptainRequestError =
   | 'db_error';
 
 /**
+ * #3192: a closed invitation to somebody's team, which the player may open again
+ * as a team of their own: their own no, or withdrawn, also when the captain who
+ * sent it left. The rule's one home: the signup writes by it, and the team page
+ * offers the way there by it.
+ */
+export function isClosedInvitation(
+  row: Pick<RequestRow, 'user_id' | 'status' | 'is_team_captain' | 'decided_by_user_id' | 'brought_by_user_id'>,
+): boolean {
+  const closed = row.status === 'rejected' || row.status === 'withdrawn';
+  return closed && !row.is_team_captain && !wasTurnedDown(row) && !row.brought_by_user_id;
+}
+
+/**
  * The captain's request for a new team (#3192). UNIQUE (game_id, user_id) holds
  * one request per player, so a closed invitation to another team is opened again
  * as the new team's, the way a solo request is (`requestApprovalCore`): last in
- * the queue, with the old decision gone. It is closed by the player's own no, or
- * withdrawn, also when the captain who sent it left.
+ * the queue, with the old decision gone (`isClosedInvitation`).
  *
  * Every other request stands: the organiser's no (`wasTurnedDown`), one that
  * waits or is approved, and a captain's own. A captain who withdrew their team
@@ -78,10 +90,7 @@ export async function openCaptainRequest(input: {
     return 'db_error';
   }
   if (old && organiserSaidNo(old)) return 'request_rejected';
-  const closed = old?.status === 'rejected' || old?.status === 'withdrawn';
-  if (!old || !closed || old.is_team_captain || wasTurnedDown(old) || old.brought_by_user_id) {
-    return 'already_registered';
-  }
+  if (!old || !isClosedInvitation(old)) return 'already_registered';
 
   const reopened = await admin
     .from('game_registration_requests')

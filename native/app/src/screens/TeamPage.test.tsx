@@ -315,6 +315,14 @@ describe('medspilleren', () => {
     await renderPage();
     expect(screen.getByTestId('team-page-member')).toBeTruthy();
     expect(screen.queryByTestId('team-page-note')).toBeNull();
+    expect(screen.queryByText('Til påmeldingen')).toBeNull();
+  });
+
+  it('#3192: den som kan melde på et eget lag, får «Til påmeldingen», og påmeldingen viser skjemaet', async () => {
+    show(captainView({ kind: 'member', myRowId: 'r-Per', myStatus: 'withdrawn', canSignUpOwnTeam: true }));
+    const navigation = await renderPage();
+    await fireEvent.press(screen.getByText('Til påmeldingen'));
+    expect(navigation.navigate).toHaveBeenCalledWith('RoundInvite', { shortId: SHORT_ID, src: null, toSignup: expect.any(Number) });
   });
 });
 

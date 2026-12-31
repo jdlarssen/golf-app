@@ -192,6 +192,7 @@ export default async function TeamDashboardPage({
         signupsClosed={view.game.signupsClosed}
         inCup={view.game.inCup === true}
         started={view.game.started}
+        canSignUpOwnTeam={view.canSignUpOwnTeam}
         picker={picker}
         captain={
           view.captain

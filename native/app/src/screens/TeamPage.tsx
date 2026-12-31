@@ -7,6 +7,7 @@
 //    raden. «Fjern fra laget» og «Gi kapteinsrollen» går videre til hver sin
 //    bekreftelse (destruktive flyter har egen skjerm, `TeamConfirm.tsx`).
 //  - Medspilleren: oppstillingen og lista, uten «•••»: bare kapteinen kan endre laget.
+//    Den som ikke er med lenger og kan melde på et eget lag, får «Til påmeldingen» (#3192).
 //  - En gammel invitasjon på e-post: «Kari vil ha deg med på laget» og «Bli med på laget».
 //  - Uten lag, et lag vi ikke finner eller en påmelding alene: et kort med en setning og
 //    veien til påmeldingen.
@@ -168,6 +169,7 @@ export function TeamPage({ navigation, route }: ScreenProps<'TeamPage'>) {
           team={view}
           unavailableFriendIds={view.unavailableFriendIds ?? []}
           onStale={() => void load()}
+          onToSignup={toSignup}
           navigation={navigation}
         />
       );
@@ -213,16 +215,19 @@ function TeamView({
   team,
   unavailableFriendIds,
   onStale,
+  onToSignup,
   navigation,
 }: {
   shortId: string;
   team: AppTeamPageTeam;
   unavailableFriendIds: string[];
   onStale: () => void;
+  onToSignup: () => void;
   navigation: Navigation;
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const dockInset = useBottomInsetUnlessKeyboard();
   const [menuFor, setMenuFor] = useState<AppTeamPageMember | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const editable = canEditTeam(team);
@@ -395,6 +400,13 @@ function TeamView({
           </View>
         ) : null}
       </ScrollView>
+
+      {/* #3192: den som ikke er med på laget lenger, kan melde på et eget (som `TeamInviteAnswered`). */}
+      {team.canSignUpOwnTeam ? (
+        <Dock bottomInset={dockInset}>
+          <DockButton label={TEAM_PAGE_TEXT.toSignup} variant="line" onPress={onToSignup} testID="team-page-to-signup" />
+        </Dock>
+      ) : null}
 
       <MemberSheet
         shortId={shortId}

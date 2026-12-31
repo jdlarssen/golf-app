@@ -23,6 +23,7 @@ vi.mock('../teamActions', () => ({
   addTeamMember: (...args: unknown[]) => addTeamMemberMock(...(args as [])),
 }));
 vi.mock('@/i18n/navigation', () => ({ useRouter: () => ({ refresh: refreshMock }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ prefetch: vi.fn() }) }));
 
 const SHORT_ID = 'abc12345';
 
@@ -50,6 +51,7 @@ function renderTeam(
     captainStatus?: 'rejected';
     teamSize?: number;
     members?: [];
+    canSignUpOwnTeam?: true;
   } = {},
 ) {
   return render(
@@ -65,6 +67,7 @@ function renderTeam(
       signupsClosed={signupsClosed}
       started={started}
       inCup={inCup}
+      canSignUpOwnTeam={over.canSignUpOwnTeam}
       picker={mode === 'captain' ? { friends: [INGRID], friendLinkPath: null } : null}
       captain={{ requestId: 'cap-1', userId: 'u-cap', displayName: 'Martin Berg', status: over.captainStatus ?? 'approved', ...(over.captainStatus ? { closedBy: 'organiser' as const } : {}) }}
       members={over.members ?? [
@@ -310,6 +313,16 @@ describe('TeamDashboardClient — the teammate', () => {
     expect(screen.queryByTestId('team-accept')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Nei takk' })).toBeNull();
     expect(screen.queryByText('Bare kapteinen kan endre laget.')).toBeNull();
+  });
+
+  it('#3192: a player who can sign up a team of their own has the way there', () => {
+    renderTeam('member', 'req-per', false, false, false, { canSignUpOwnTeam: true });
+    expect(screen.getByRole('link', { name: 'Til påmeldingen' })).toHaveAttribute('href', `/signup/${SHORT_ID}`);
+  });
+
+  it('#3192: and nobody else has it', () => {
+    renderTeam('member', 'req-per');
+    expect(screen.queryByRole('link', { name: 'Til påmeldingen' })).toBeNull();
   });
 
   it('#3192: a teammate who was turned down still stands on the page they open', () => {
