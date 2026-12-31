@@ -140,6 +140,22 @@ it('opens on the next hole of a group that went out on hole 10 (#3174)', async (
   expect(screen.getByRole('heading')).toHaveTextContent('13');
 });
 
+const strokesFor = (from: number, to: number) =>
+  Object.fromEntries(Array.from({ length: to - from + 1 }, (_, i) => [from + i, { strokes: 4, at: '2027-05-08T10:00:00.000Z' }]));
+
+it.each([
+  ['has holes 10–17: hole 1 is next, and the delivery is under it', 10, 17, [`${no.scoringLink.nextHole} · 1`, no.scoringLink.toDelivery]],
+  ['has holes 1–17: the delivery', 1, 17, [no.scoringLink.toDelivery]],
+])('hole 18 when the group %s (#3174)', async (_what, first, to, buttons) => {
+  await open({ state: 'active', card: { ...card, players: card.players.map((p) => ({ ...p, strokes: strokesFor(first, to) })) } });
+  const arrow = () => screen.getAllByRole('button', { name: no.scoringLink.nextHole })[0];
+  while (!screen.getByRole('heading').textContent!.endsWith('18')) fireEvent.click(arrow());
+  const onward = screen.getAllByRole('button').filter((b) => /Neste hull|levering/i.test(b.textContent ?? ''));
+  expect(onward.map((b) => b.textContent)).toEqual(buttons);
+  fireEvent.click(onward[0]);
+  if (first === 10) expect(screen.getByRole('heading')).toHaveTextContent(/\b1$/);
+});
+
 it('stays on the hole when its last player gets a number', async () => {
   await open({ state: 'active', card });
   const heading = screen.getByRole('heading').textContent;

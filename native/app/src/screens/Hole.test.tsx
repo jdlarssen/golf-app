@@ -633,6 +633,44 @@ describe('Hole', () => {
     expect(last.navigate).toHaveBeenCalledWith('Scorecard', { gameId: GAME_ID });
   });
 
+  // #3174: har gruppa begynt på 10–17 og ikke på 1–9, er hull 1 neste. Leveringen står alltid på hull 18.
+  describe('hull 18 etter hull 10', () => {
+    const strokes = (holes: number[], who = ['me', 'mate']) => holes.flatMap((n) => who.map((id) => localScore(id, 4, null, n)));
+    const upTo = (start: number, end: number) => Array.from({ length: end - start + 1 }, (_, i) => start + i);
+
+    it.each([
+      [10, 'Neste hull · 1'],
+      [15, 'Neste hull · 1'],
+      [5, 'Lever scorekort'],
+      [1, 'Lever scorekort'],
+    ])('start på hull %i: «%s», og leveringen står der', async (start, label) => {
+      mockState.scores = strokes(upTo(start, 18));
+      const nav = await renderHole(18);
+      await waitFor(() => expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent(label));
+      await fireEvent.press(screen.getByTestId('hole-submit'));
+      expect(nav.navigate).toHaveBeenCalledWith('Scorecard', { gameId: GAME_ID });
+      if (start < 10) return;
+      await fireEvent.press(screen.getByTestId('score-rail-next-hole'));
+      expect(nav.setParams).toHaveBeenCalledWith({ holeNumber: 1 });
+    });
+
+    it('et slag makkeren har på hull 1, gir levering', async () => {
+      mockState.scores = [...strokes(upTo(10, 18)), ...strokes([1], ['mate'])];
+      await renderHole(18);
+      await waitFor(() => expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent('Lever scorekort'));
+    });
+
+    it('Bingo Bango Bongo har ingen skinne: «Neste hull · 1» står over leveringen', async () => {
+      mockState.bundle = { ...mockSoloBundle, game: { ...GAME_BASE, gameMode: 'bingo_bango_bongo' } };
+      mockState.scores = strokes(upTo(10, 18));
+      const nav = await renderHole(18);
+      await waitFor(() => expect(screen.getByTestId('hole-next')).toHaveTextContent('Neste hull · 1'));
+      expect(screen.getByTestId('hole-submit')).toBeTruthy();
+      await fireEvent.press(screen.getByTestId('hole-next'));
+      expect(nav.setParams).toHaveBeenCalledWith({ holeNumber: 1 });
+    });
+  });
+
   // #2746: tavla og kortet som alt ligger under hullet, er det samme du kommer
   // tilbake til. Ingen nye kopier oppå.
   describe('skjermer som alt ligger under hullet (#2746)', () => {

@@ -287,6 +287,22 @@ describe('HoleClient — bottom CTA', () => {
     expect(link.getAttribute('href')).toBe('/games/g1/submit');
   });
 
+  // #3174: a group that has begun 10–17 and none of 1–9 goes on to hole 1. The delivery is always on hole 18.
+  it.each([
+    ['has holes 10–17', [10, 11, 12, 13, 14, 15, 16, 17], ['Neste hull · 1', 'Lever scorekort']],
+    ['started on hole 15', [15, 16, 17], ['Neste hull · 1', 'Lever scorekort']],
+    ['has one hole of 1–9 too', [5, 10, 11, 12], ['Lever scorekort']],
+    ['has holes 1–17', Array.from({ length: 17 }, (_, i) => i + 1), ['Lever scorekort']],
+    ['has only hole 18', [], ['Lever scorekort']],
+  ])('hole 18 when the group %s', (_what, groupHoles, links) => {
+    withLocalRows([{ strokes: 4 }, undefined, undefined, undefined]);
+    render(<HoleClient {...baseProps({ currentHole: 18, groupHoles })} />);
+    const onward = screen.getAllByRole('link', { name: /Neste hull|Lever scorekort/ });
+    expect(onward.map((link) => link.textContent)).toEqual(links);
+    expect(onward.at(-1)!.getAttribute('href')).toBe('/games/g1/submit');
+    if (links.length === 2) expect(onward[0].getAttribute('href')).toBe('/games/g1/holes/1');
+  });
+
   it('still activates the CTA when literally everyone has entered a score', () => {
     withLocalRows([
       { strokes: 4 },
