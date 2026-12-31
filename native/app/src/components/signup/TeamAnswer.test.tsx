@@ -6,7 +6,8 @@ import type { AppTeamSignupInvited } from '../../../../../lib/games/appRoundInvi
 import type { TeamSignupResult } from '../../data/roundInvite';
 import { ROUND_INVITE_TEXT } from '../../lib/roundInviteCopy';
 import { TEAM_SIGNUP_TEXT, inviteBody } from '../../lib/teamSignupCopy';
-import { TeamInviteAnswer, TeamRoundFull, TeamSent } from './TeamAnswer';
+import no from '../../../../../messages/no.json';
+import { TeamInviteAnswer, TeamInviteAnswered, TeamRoundFull, TeamSent } from './TeamAnswer';
 
 jest.mock('react-native-safe-area-context', () => require('../../test/safeAreaMock').safeAreaMock());
 jest.mock('../../session', () => ({
@@ -83,6 +84,7 @@ describe('svaret på invitasjonen', () => {
     await fireEvent.press(screen.getByTestId(testID));
     expect(call).toHaveBeenCalledWith('k3x9pq', 'req-1');
     expect(onDone).toHaveBeenCalledTimes(1);
+    expect(onDone).toHaveBeenCalledWith(testID === 'team-invite-accept' ? 'accepted' : 'declined');
   });
 
   it('uten nett står feilen, og knappen du trykket sier «Prøv igjen»', async () => {
@@ -95,11 +97,40 @@ describe('svaret på invitasjonen', () => {
     expect(onDone).not.toHaveBeenCalled();
   });
 
-  it('en forespørsel som er borte, gir ny lasting', async () => {
-    mockAnswer = { ok: false, reason: 'not_found' };
+  it.each([
+    ['team-invite-accept', 'not_found', 'decided'],
+    ['team-invite-decline', 'not_found', 'decided'],
+    ['team-invite-accept', 'game_full', 'changed'],
+    ['team-invite-decline', 'signup_closed', 'changed'],
+  ] as const)('#3192: %s med svaret %s er «%s» for skjermen', async (testID, reason, outcome) => {
+    mockAnswer = { ok: false, reason };
     await render(<TeamInviteAnswer shortId="k3x9pq" round={ROUND} invited={INVITED} onDone={onDone} />);
-    await fireEvent.press(screen.getByTestId('team-invite-decline'));
+    await fireEvent.press(screen.getByTestId(testID));
     expect(onDone).toHaveBeenCalledTimes(1);
+    expect(onDone).toHaveBeenCalledWith(outcome);
+  });
+});
+
+describe('#3192: invitasjonen er besvart', () => {
+  it.each([
+    ['decided', 'Invitasjonen er alt avgjort.'],
+    ['declined', 'Du takket nei.'],
+  ] as const)('%s: «%s», med veien til laget og til påmeldingen', async (outcome, text) => {
+    const onSeeTeam = jest.fn();
+    const onToSignup = jest.fn();
+    await render(
+      <TeamInviteAnswered round={ROUND} answered={{ outcome, teamName: 'Birdie-jegerne' }} onSeeTeam={onSeeTeam} onToSignup={onToSignup} />,
+    );
+    expect(screen.getByTestId('team-answered-title')).toHaveTextContent('Birdie-jegerne');
+    expect(screen.getByTestId('team-answered-text')).toHaveTextContent(text);
+    await fireEvent.press(screen.getByTestId('team-answered-see-team'));
+    expect(onSeeTeam).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByTestId('team-answered-to-signup'));
+    expect(onToSignup).toHaveBeenCalledTimes(1);
+  });
+
+  it('den første setningen er nettsidens', () => {
+    expect(no.signup.errors.teamDashNotPending.startsWith(TEAM_SIGNUP_TEXT.inviteDecided)).toBe(true);
   });
 });
 

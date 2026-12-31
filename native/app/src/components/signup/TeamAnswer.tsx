@@ -2,6 +2,7 @@
 // #2840: de andre lagflatene på påmeldingsskjermen, etter tegningen v3.1:
 //  - `TeamInviteAnswer`: svaret på invitasjonen (flate 2). En kaptein har satt deg på
 //    laget sitt. Du ser hvem som er med, og svarer «Bli med på laget» eller «Nei takk».
+//  - `TeamInviteAnswered`: invitasjonen er besvart, av deg eller før du rakk det (#3192).
 //  - `TeamSent`: «Laget er sendt til arrangøren», med svaret per venn (flate 1, «Sendt»).
 //  - `TeamRoundFull`: «Runden er full» i stedet for skjemaet (flate 1, «Runden er full»).
 import { useCallback, useRef, useState } from 'react';
@@ -11,6 +12,7 @@ import { nameInitials } from '../../../../../lib/names/initials';
 import { acceptTeamInvite, declineTeamInvite } from '../../data/roundInvite';
 import { ROUND_INVITE_TEXT } from '../../lib/roundInviteCopy';
 import { selfMemberIndex } from '../../lib/teamLineup';
+import { TEAM_PAGE_TEXT } from '../../lib/teamPageCopy';
 import {
   TEAM_SIGNUP_TEXT,
   type TeamSignupFailureWithText,
@@ -43,6 +45,15 @@ function Head({ title, place, testID }: { title: string; place: string; testID: 
   );
 }
 
+/**
+ * Hva som skjedde med svaret: spilleren sa ja eller nei, invitasjonen var alt avgjort
+ * (#3192), eller runden tar ikke imot svaret nå.
+ */
+export type TeamInviteOutcome = 'accepted' | 'declined' | 'decided' | 'changed';
+
+/** En invitasjon uten flere svar å gi. */
+export type AnsweredInvite = { outcome: 'declined' | 'decided'; teamName: string | null };
+
 export function TeamInviteAnswer({
   shortId,
   round,
@@ -53,7 +64,7 @@ export function TeamInviteAnswer({
   round: AppRoundInviteView['round'];
   invited: AppTeamSignupInvited;
   /** Svaret er sendt, eller runden har endret seg: spør på nytt og vis det som gjelder. */
-  onDone: () => void;
+  onDone: (outcome: TeamInviteOutcome) => void;
 }) {
   const { colors } = useTheme();
   const bottomInset = useBottomInsetUnlessKeyboard();
@@ -76,15 +87,17 @@ export function TeamInviteAnswer({
       sending.current = false;
       setBusy(null);
       if (result.ok) {
-        onDone();
+        onDone(action === 'accept' ? 'accepted' : 'declined');
         return;
       }
       switch (result.reason) {
         case 'not_found':
+          onDone('decided');
+          return;
         case 'game_full':
         case 'game_locked':
         case 'signup_closed':
-          onDone();
+          onDone('changed');
           return;
         default:
           setError({ action, reason: result.reason });
@@ -158,6 +171,46 @@ export function TeamInviteAnswer({
           onPress={() => void answer('decline')}
           testID="team-invite-decline"
         />
+      </Dock>
+    </View>
+  );
+}
+
+/**
+ * #3192: invitasjonen er besvart. Beskjeden står til spilleren selv går videre: «Se laget»
+ * sier hvem som svarte, og «Til påmeldingen» viser det runden tilbyr nå.
+ */
+export function TeamInviteAnswered({
+  round,
+  answered,
+  onSeeTeam,
+  onToSignup,
+}: {
+  round: AppRoundInviteView['round'];
+  answered: AnsweredInvite;
+  onSeeTeam: () => void;
+  onToSignup: () => void;
+}) {
+  const { colors } = useTheme();
+  const bottomInset = useBottomInsetUnlessKeyboard();
+
+  return (
+    <View style={[styles.root, { backgroundColor: colors.bg }]} testID="team-answered">
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <Head title={answered.teamName ?? round.name} place={teamRoundLine(round)} testID="team-answered" />
+        <View style={[teamStyles.block, { backgroundColor: colors.surface }]}>
+          <Text
+            style={[teamStyles.body, { color: colors.text }]}
+            accessibilityLiveRegion="polite"
+            testID="team-answered-text"
+          >
+            {answered.outcome === 'decided' ? TEAM_SIGNUP_TEXT.inviteDecided : TEAM_SIGNUP_TEXT.inviteDeclined}
+          </Text>
+        </View>
+      </ScrollView>
+      <Dock bottomInset={bottomInset}>
+        <DockButton label={TEAM_SIGNUP_TEXT.seeTeam} variant="primary" onPress={onSeeTeam} testID="team-answered-see-team" />
+        <DockButton label={TEAM_PAGE_TEXT.toSignup} variant="line" onPress={onToSignup} testID="team-answered-to-signup" />
       </Dock>
     </View>
   );

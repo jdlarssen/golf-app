@@ -57,6 +57,11 @@ jest.mock('../components/signup/TeamAnswer', () => ({
     const { View } = require('react-native');
     return <View testID="stub-team-invite" />;
   },
+  TeamInviteAnswered: (props: Record<string, unknown>) => {
+    mockTeamProps = props;
+    const { View } = require('react-native');
+    return <View testID="stub-team-answered" />;
+  },
   TeamRoundFull: () => {
     const { View } = require('react-native');
     return <View testID="stub-team-full" />;
@@ -768,13 +773,52 @@ describe('lag', () => {
     expect(screen.queryByTestId('stub-team-link')).toBeNull();
   });
 
-  it('et svar på invitasjonen gir ny lasting', async () => {
+  const done = (outcome: string) =>
+    act(async () => {
+      (mockTeamProps.onDone as (outcome: string) => void)(outcome);
+    });
+
+  it('et ja til invitasjonen gir ny lasting', async () => {
     answer({ ok: true, view: view({ offer: 'web', teamSignup: INVITED }) });
     await renderInvite();
-    await act(async () => {
-      (mockTeamProps.onDone as () => void)();
-    });
+    await done('accepted');
     expect(fetchRoundInvite).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId('stub-team-answered')).toBeNull();
+  });
+
+  it.each(['decided', 'declined'])('#3192: %s gir beskjeden, ikke skjemaet for et nytt lag', async (outcome) => {
+    answerThen(view({ offer: 'web', teamSignup: INVITED }), view({ offer: 'web', teamSignup: FORM }));
+    const navigation = await renderInvite();
+    await done(outcome);
+    expect(fetchRoundInvite).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('stub-team-answered')).toBeTruthy();
+    expect(screen.queryByTestId('stub-team-form')).toBeNull();
+    expect(mockTeamProps.answered).toEqual({ outcome, teamName: 'Birdie-jegerne' });
+
+    // Tilbake fra lagsiden står beskjeden fortsatt.
+    await act(async () => (mockTeamProps.onSeeTeam as () => void)());
+    expect(navigation.navigate).toHaveBeenCalledWith('TeamPage', { shortId: SHORT_ID });
+    await act(async () => mockFocus());
+    expect(screen.getByTestId('stub-team-answered')).toBeTruthy();
+
+    // Skjemaet kommer når spilleren selv går til påmeldingen.
+    await act(async () => (mockTeamProps.onToSignup as () => void)());
+    expect(screen.getByTestId('stub-team-form')).toBeTruthy();
+  });
+
+  it('#3192: beskjeden står også når skjermen ikke får spurt på nytt', async () => {
+    answer({ ok: true, view: view({ offer: 'web', teamSignup: INVITED }) });
+    await renderInvite();
+    answer({ ok: false, reason: 'load_failed' });
+    await done('decided');
+    expect(screen.getByTestId('stub-team-answered')).toBeTruthy();
+  });
+
+  it('#3192: en spiller arrangøren alt har satt i runden, går til runden', async () => {
+    answerThen(view({ offer: 'web', teamSignup: INVITED }), view({ offer: 'in_game', gameId: GAME_ID }));
+    const navigation = await renderInvite();
+    await done('decided');
+    expect(navigation.replace).toHaveBeenCalledWith('GameHome', { gameId: GAME_ID });
   });
 });
 
