@@ -322,7 +322,7 @@ function ThirdLine({
         {/* No shrink-0: the design's 64 px track gives way when the label wraps. */}
         <span
           aria-hidden
-          className={`block h-1.5 w-16 overflow-hidden rounded-full bg-meter-track${tight ? ' min-w-6' : ''}`}
+          className={`block h-1.5 w-16 overflow-hidden rounded-full bg-meter-track${tight ? ' min-w-[24px]' : ''}`}
         >
           <span
             className={`block h-1.5 ${warn ? 'bg-warning' : 'bg-primary'}`}
