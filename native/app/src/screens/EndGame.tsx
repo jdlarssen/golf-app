@@ -721,6 +721,20 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   const ownMissing = plan.missing.some((entry) => entry.player.userId === userId);
   const ownUnapproved = plan.unapproved.some((player) => player.userId === userId);
 
+  // Byttelag (#3209): alle har levert, men et hull uten nok score gir ingen poeng.
+  const openHolesArea = (roundScores: readonly LocalScore[] | null) => {
+    const notes = mixedRoundWithdrawText(bundle, roundScores)?.openHoles() ?? [];
+    return notes.length > 0 ? (
+      <View style={styles.noteBox} testID="end-game-open-holes">
+        {notes.map((line) => (
+          <Text key={line} style={[styles.note13, { color: colors.text }]}>
+            {line}
+          </Text>
+        ))}
+      </View>
+    ) : null;
+  };
+
   // Under lista: hva et trekk betyr, og «Trekk meg». Slagene er bare hentet i
   // Byttelag (#3209), der teksten nevner hullene de avhukede mangler score på.
   const withdrawArea = (roundScores: readonly LocalScore[] | null) => {
@@ -923,6 +937,10 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
             {deliveries}
           </Card>
         )}
+
+        {allIn && game.gameMode === 'mixed_round' ? (
+          <RoundScores gameId={scoresGameId(game)}>{openHolesArea}</RoundScores>
+        ) : null}
 
         {plan.unapproved.length > 0 ? (
           <View testID="end-game-unapproved">
