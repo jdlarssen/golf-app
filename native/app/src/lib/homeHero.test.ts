@@ -12,7 +12,7 @@ import {
   homeCard,
   homePlayer,
 } from '../test/homeFixtures';
-import { buildHeroModel, pickHeroCard } from './homeHero';
+import { buildHeroModel, liveBoardFor, pickHeroCard } from './homeHero';
 
 const ME = 'me';
 
@@ -48,6 +48,24 @@ describe('pickHeroCard', () => {
 
   it('gir ingen helt uten aktive runder', () => {
     expect(pickHeroCard([])).toEqual({ hero: null, rest: [] });
+  });
+});
+
+describe('liveBoardFor: siste fem hull (#3174)', () => {
+  const UP_TO_TWO = [10, 11, 12, 13, 14, 15, 16, 17, 18, 1, 2];
+  it.each([
+    ['fra hull 10', 'first_tee', UP_TO_TWO, [16, 17, 18, 1, 2]],
+    ['fra hull 1', 'first_tee', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], [8, 9, 10, 11, 12]],
+    ['i en shotgun: hullrekkefølgen, som før', 'shotgun', UP_TO_TWO, [14, 15, 16, 17, 18]],
+  ] as const)('%s', (_what, startType, order, last) => {
+    const scores = order.flatMap((hole, i) =>
+      holeScores('g-live', ME, hole, 4, hole).map((row) => ({
+        ...row,
+        clientUpdatedAt: new Date(Date.UTC(2026, 8, 29, 9, i)).toISOString(),
+      })),
+    );
+    const bundle = homeBundle({ players: [homePlayer({ userId: ME })], game: { startType } });
+    expect(liveBoardFor(bundle, scores)?.rows[0].recentHoles.map((h) => h.holeNumber)).toEqual(last);
   });
 });
 

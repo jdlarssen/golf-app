@@ -27,7 +27,8 @@ import { scoreTone, type ScoreTone } from '@/lib/scoring/scoreTone';
 import { FULL_ROUND, holeRangeForGame, type HoleRange } from '@/lib/scoring/holeSegment';
 import { resolveActiveCardState } from '@/lib/games/activeCardState';
 import { leagueFlightHasNoPlace } from '@/lib/games/finishedResultBadge';
-import { nextUnfilledHole, playOrder } from '@/lib/games/nextHole';
+import { holeNumbersForRange } from '@/lib/games/holeScope';
+import { enteredHoles, groupOrder, nextUnfilledHole } from '@/lib/games/nextHole';
 import type { StartType } from '@/lib/games/startType';
 import type { GameStatus } from '@/lib/games/status';
 import { revealState, shouldHideNetto, type ScoreVisibility } from '@/lib/games/visibility';
@@ -97,7 +98,7 @@ export type LiveBoardGame = {
   status: GameStatus;
   score_visibility: ScoreVisibility;
   /**
-   * #2286: the order the holes are played in (`playOrder`) — the last five
+   * #2286: the order the holes are played in (`groupOrder`) — the last five
    * holes and the movement read it.
    */
   hole_from: number;
@@ -124,34 +125,41 @@ export function boardUnit(result: SoloResult): LiveBoardUnit {
 
 const RECENT_HOLES = 5;
 
-/** Each player's holes with strokes. */
-function filledByPlayer(
-  rows: ReadonlyArray<{ user_id: string; hole_number: number; strokes: number | null }>,
-): Map<string, Set<number>> {
-  const filled = new Map<string, Set<number>>();
+/** A score row for the board. The time says which nine came first (`groupOrder`, #3174). */
+export type LiveBoardScoreRow = StablefordContextScoreRow & { client_updated_at?: string | null };
+
+/** Each player's holes with strokes, in the order they are played. */
+function playedInOrder(
+  rows: ReadonlyArray<LiveBoardScoreRow>,
+  range: HoleRange,
+  startType: StartType,
+): Map<string, number[]> {
+  const byPlayer = new Map<string, LiveBoardScoreRow[]>();
   for (const r of rows) {
     if (r.strokes == null) continue;
-    const holes = filled.get(r.user_id);
-    if (holes) holes.add(r.hole_number);
-    else filled.set(r.user_id, new Set([r.hole_number]));
+    byPlayer.set(r.user_id, [...(byPlayer.get(r.user_id) ?? []), r]);
   }
-  return filled;
+  return new Map(
+    [...byPlayer].map(([userId, own]) => {
+      const entered = enteredHoles(own);
+      const order = groupOrder(holeNumbersForRange(range), startType, entered);
+      return [userId, order.filter((h) => entered.has(h))];
+    }),
+  );
 }
 
 /**
  * Removes each player's latest played hole: the last hole with strokes in the
- * order the player plays them (`playOrder` — hole order from the first tee,
- * the group's own start in a shotgun, #2286). Rows without strokes stay; they
+ * order the player plays them (`groupOrder` — hole order from the first tee,
+ * the group's own start in a shotgun, #2286, or on hole 10, #3174). Rows without strokes stay; they
  * count for nothing either way.
  */
 export function withoutLatestHolePerPlayer<
-  T extends { user_id: string; hole_number: number; strokes: number | null },
+  T extends LiveBoardScoreRow,
 >(rows: T[], range: HoleRange = FULL_ROUND, startType: StartType = 'first_tee'): T[] {
   const latest = new Map<string, number>();
-  for (const [userId, holes] of filledByPlayer(rows)) {
-    const order = playOrder(range, startType, holes);
-    const last = [...order].reverse().find((h) => holes.has(h));
-    if (last !== undefined) latest.set(userId, last);
+  for (const [userId, played] of playedInOrder(rows, range, startType)) {
+    latest.set(userId, played[played.length - 1]);
   }
   return rows.filter((r) => r.strokes == null || latest.get(r.user_id) !== r.hole_number);
 }
@@ -217,7 +225,7 @@ export function computeLiveBoard(opts: {
   game: LiveBoardGame;
   players: LiveBoardPlayerRow[];
   holesRows: StablefordContextHoleRow[];
-  scoresRows: StablefordContextScoreRow[];
+  scoresRows: LiveBoardScoreRow[];
   /**
    * Played holes before a row gets movement. The demo (#2281) passes 1 so the
    * arrow shows from the first hole; every real board keeps the default 2.
@@ -236,7 +244,7 @@ export function computeLiveBoard(opts: {
   if (!result) return null;
   const range = holeRangeForGame(game);
   const startType = game.start_type ?? 'first_tee';
-  const filled = filledByPlayer(scoresRows);
+  const played = playedInOrder(scoresRows, range, startType);
   const previous = resultFor(withoutLatestHolePerPlayer(scoresRows, range, startType));
   const previousRank = new Map(previous?.players.map((p) => [p.userId, p.rank]) ?? []);
 
@@ -260,7 +268,7 @@ export function computeLiveBoard(opts: {
     const recentHoles = lastPlayedHoles(
       result.holes,
       l.userId,
-      playOrder(range, startType, filled.get(l.userId) ?? new Set()),
+      played.get(l.userId) ?? [],
     );
     return {
       userId: l.userId,
@@ -287,7 +295,7 @@ export function computeLiveBoard(opts: {
 
 /**
  * Up to the last five played holes in the order played (`order`, from
- * `playOrder`), oldest first — the one source of `recent` and `recentHoles`.
+ * `groupOrder`), oldest first — the one source of `recent` and `recentHoles`.
  */
 function lastPlayedHoles(
   holes: ReadonlyArray<{

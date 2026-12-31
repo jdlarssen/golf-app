@@ -230,11 +230,12 @@ export async function renderLeaderboardContent({
       (from, to) =>
         readClient
           .from('scores')
-          .select(SCORES_SELECT)
+          // The time tells the live boards which nine the group began on (#3174).
+          .select(`${SCORES_SELECT}, client_updated_at`)
           .eq('game_id', scoresGameId)
           .order('id')
           .range(from, to)
-          .returns<ScoreRow[]>(),
+          .returns<(ScoreRow & { client_updated_at: string })[]>(),
       'leaderboardContent scores',
     ),
     gameRow.course_id

@@ -37,7 +37,7 @@ export async function readBoardRows(
       (from, to) =>
         admin
           .from('scores')
-          .select(`${SCORES_SELECT}, updated_at`)
+          .select(`${SCORES_SELECT}, updated_at, client_updated_at`)
           .eq('game_id', scoresGameId)
           .order('id')
           .range(from, to)

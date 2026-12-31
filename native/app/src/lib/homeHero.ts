@@ -44,7 +44,7 @@ import { nameLookup } from './leaderboardModel';
 import { nextUnfilledHole } from './primaryCtaState';
 import { findInRoster, pendingApprovals, toRoster } from './roster';
 import { miniCupResultFor, miniCupTextOptions, unknownSetupLine } from './miniCupGame';
-import { asModeConfig, hasUnknownSetup, toHoleRows, toPlayerRows, toScoreRows } from './scoringContext';
+import { asModeConfig, enteredAt, hasUnknownSetup, toHoleRows, toPlayerRows } from './scoringContext';
 import { bridgeHole, gameHoleNumbers, isDerivedGame } from './segmentRound';
 import {
   buildTeamCards,
@@ -137,8 +137,8 @@ export interface HeroModel {
  * resultattabellen).
  *
  * `scores` er foldet (`foldLocalScores`, på tavla `useTeamScores`), aldri rå
- * lokale rader. Bundelen kjenner ikke `start_type`, så siste fem hull og
- * pilene følger hullrekkefølgen fra hull 1, også på en gunstart.
+ * lokale rader. Siste fem hull og pilene følger rekkefølgen gruppa spiller i
+ * (#3174), men hullrekkefølgen fra hull 1 på en shotgun.
  */
 export function liveBoardFor(bundle: GameBundle, scores: readonly LocalScore[]): LiveBoard | null {
   if (bundle.holes.length === 0) return null;
@@ -149,6 +149,7 @@ export function liveBoardFor(bundle: GameBundle, scores: readonly LocalScore[]):
   const modeConfig = asModeConfig(mode, bundle.game.modeConfig);
   if (modeConfig === null) return null;
   const players = toPlayerRows(bundle);
+  const onRoster = new Set(players.map((p) => p.user_id));
   return computeLiveBoard({
     gameId: bundle.game.id,
     game: {
@@ -162,7 +163,14 @@ export function liveBoardFor(bundle: GameBundle, scores: readonly LocalScore[]):
     },
     players,
     holesRows: toHoleRows(bundle),
-    scoresRows: toScoreRows(scores, new Set(players.map((p) => p.user_id))),
+    scoresRows: scores
+      .filter((score) => onRoster.has(score.userId))
+      .map((score) => ({
+        user_id: score.userId,
+        hole_number: score.holeNumber,
+        strokes: score.strokes,
+        client_updated_at: enteredAt(bundle.game, score),
+      })),
   });
 }
 

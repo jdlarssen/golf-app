@@ -397,6 +397,15 @@ export function toScoreRows(
 }
 
 /**
+ * Tidspunktet slaget ble ført, for rekkefølgen hullene er spilt i
+ * (`groupOrder`, #3174). En shotgun får ingen: tavla i appen følger
+ * hullrekkefølgen der.
+ */
+export function enteredAt(game: Pick<BundleGame, 'startType'>, score: LocalScore): string | null {
+  return game.startType === 'shotgun' ? null : score.clientUpdatedAt;
+}
+
+/**
  * Bygg `ScoringContext` for ett spill fra bundelen og de lokale slagene.
  *
  * Ren funksjon: ingen nett, ingen SQLite, ingen React. Kalleren har allerede

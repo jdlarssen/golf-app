@@ -170,6 +170,33 @@ describe('computeLiveBoard — the last five holes', () => {
     expect(b.rows[0].recent).toEqual(['par', 'over1', 'under', 'par', 'over2']);
   });
 
+  it.each([
+    ['went out on hole 10 (#3174)', [10, 11, 12, 13, 14, 15, 16, 17, 18, 1, 2], [16, 17, 18, 1, 2]],
+    ['is from hole 1', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], [8, 9, 10, 11, 12]],
+    ['is from hole 1 and skipped hole 9', [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12], [7, 8, 10, 11, 12]],
+  ])('a player who %s: the last five, and the place without the latest hole', (_label, order, last) => {
+    const entered = (user: string, holes: readonly number[], gross: (hole: number) => number) =>
+      holes.map((hole_number, i) => ({
+        user_id: user,
+        hole_number,
+        strokes: gross(hole_number),
+        client_updated_at: new Date(Date.UTC(2026, 5, 1, 9, i)).toISOString(),
+      }));
+    const latest = order[order.length - 1];
+    // Level until the latest hole, where «p» is one better.
+    const b = board({
+      game: game({ hole_from: 1, hole_to: 18 }),
+      players: [player('q'), player('p')],
+      scores: [
+        ...entered('p', order, (hole) => (hole === latest ? 3 : 4)),
+        ...entered('q', order, (hole) => (hole === order[0] ? 3 : hole === latest ? 6 : 4)),
+      ],
+    });
+    const p = b.rows.find((r) => r.userId === 'p')!;
+    expect(p.recentHoles.map((h) => h.holeNumber)).toEqual(last);
+    expect([p.rank, p.movement]).toEqual([1, 1]);
+  });
+
   it('shows fewer dots when fewer than five holes are played', () => {
     const b = board({ players: [player('p')], scores: card('p', { 1: 4, 2: 5 }) });
     expect(b.rows[0].recent).toEqual(['par', 'over1']);

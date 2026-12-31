@@ -261,6 +261,22 @@ describe('teamLiveBoard — movement since each team’s latest hole', () => {
     ).toEqual([17, 1, 2]);
   });
 
+  it('a team that went out on hole 10 is on hole 2 after 10–18, 1 and 2 (#3174)', () => {
+    const rows = [10, 11, 12, 13, 14, 15, 16, 17, 18, 1, 2].map((hole_number, i) => ({
+      user_id: 'a1',
+      hole_number,
+      strokes: 4,
+      client_updated_at: new Date(Date.UTC(2026, 5, 1, 9, i)).toISOString(),
+    }));
+    const dropped = (given: typeof rows) => {
+      const kept = withoutLatestHolePerTeam(given, () => 1);
+      return given.filter((row) => !kept.includes(row)).map((row) => row.hole_number);
+    };
+    expect(dropped(rows)).toEqual([2]);
+    // The same holes from hole 1, in hole order, end on hole 18.
+    expect(dropped(rows.map((row) => ({ ...row, client_updated_at: `2026-06-01T09:${10 + row.hole_number}:00Z` })))).toEqual([18]);
+  });
+
   it('is the place before minus the place now', () => {
     const previous = { ...now, scores: now.scores.filter((s) => s.holeNumber === 1) };
     const board = teamLiveBoard(

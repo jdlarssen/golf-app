@@ -63,7 +63,7 @@ import { gameRange } from './segmentRound';
 import { formatMessage } from './kavalkadeCopy';
 import { teamNameOf } from './teamDisplay';
 import { firstHalfScope, hasAnyStroke, leaderboardVisibility } from './leaderboardModel';
-import { computeGameLeaderboard } from './scoringContext';
+import { computeGameLeaderboard, enteredAt } from './scoringContext';
 import {
   DECIDED_TEXT,
   placeText,
@@ -384,7 +384,7 @@ export function teamBoardFor(opts: {
     : liveBoard(bundle, scores, scope, userId, teeShots);
 }
 
-/** Slagene uten hvert lags siste hull (i hullrekkefølge), for bevegelsen. */
+/** Slagene uten hvert lags siste hull (i rekkefølgen laget spiller), for bevegelsen. */
 function withoutLatestHole(bundle: GameBundle, scores: readonly LocalScore[]): LocalScore[] {
   const teamOf = new Map(bundle.players.map((player) => [player.userId, player.teamNumber]));
   const kept = new Set(
@@ -393,6 +393,7 @@ function withoutLatestHole(bundle: GameBundle, scores: readonly LocalScore[]): L
         user_id: score.userId,
         hole_number: score.holeNumber,
         strokes: score.strokes,
+        client_updated_at: enteredAt(bundle.game, score),
         index,
       })),
       (userId) => teamOf.get(userId) ?? null,
