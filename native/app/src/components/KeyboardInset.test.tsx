@@ -555,6 +555,24 @@ describe('useSearchToTop', () => {
     expect(roomBelow()).toBe(20);
   });
 
+  // In the cup's side awards: over to the next search and a choice without a letter typed.
+  // The room is there from before, so the first change of content is the choice itself.
+  it('does not move the page again when you choose in the next field without typing', async () => {
+    const { field: f, scrollTo, keyboardUp, contentChanged, scrolledTo } = await field({ menu: true });
+    f.onFocus();
+    await keyboardUp();
+    await contentChanged();
+    await act(async () => {
+      f.onBlur();
+      f.onFocus();
+    });
+    await keyboardUp();
+    await scrolledTo(1300);
+    scrollTo.mockClear();
+    await contentChanged();
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
   it('follows the field when something over it grows, but not when only the hits change', async () => {
     const { field: f, scrollTo, place, keyboardUp, contentChanged, scrolledTo } = await field();
     f.onFocus();
