@@ -1,6 +1,8 @@
 import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { completeHoles } from '@/lib/cup/matchStanding';
+import { nextUnfilledHole } from '@/lib/games/nextHole';
+import { FULL_ROUND } from '@/lib/scoring/holeSegment';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import { APP_BASE_URL } from '@/lib/mail/i18n';
 import { playerShortName } from '@/lib/names/playerName';
@@ -30,12 +32,9 @@ function linkUrl(key: string): string {
 /** A round card is the whole course. */
 const LAST_HOLE = 18;
 
-/** The first hole somebody lacks strokes on, or the last one. */
+/** The next hole somebody lacks strokes on, by the same rule as the round's own button, or the last one. */
 function nextHole(filled: ReadonlySet<number>): number {
-  for (let hole = 1; hole < LAST_HOLE; hole++) {
-    if (!filled.has(hole)) return hole;
-  }
-  return LAST_HOLE;
+  return nextUnfilledHole(FULL_ROUND, filled) ?? LAST_HOLE;
 }
 
 /** Every group in the cup with the link that works, if there is one, as `userId` sees it. */
