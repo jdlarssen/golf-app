@@ -9502,7 +9502,9 @@
         "nobody": "The round gives no points to anyone.",
         "holes": "The points on {count, plural, one {hole} other {holes}} {holes} are lost for everyone.",
         "part": "Holes {part} then give no points{one, select, yes { in one of the matches} other {}}.",
-        "unknown": "The points through the last hole {who, select, you {you have} other {{name} has}} a score on stand."
+        "unknown": "The points through the last hole {who, select, you {you have} other {{name} has}} a score on stand.",
+        "ifWithdrawn": "{who, select, you {If you withdraw} other {If {name} is withdrawn}}: {points}",
+        "several": "If several are withdrawn, the lowest hole applies."
       },
       "missing": "{who, select, you {You have} other {{name} has}} no score on {count, plural, one {hole {holes}. If it was played, enter the score first.} other {holes {holes}. If they were played, enter the scores first.}}",
       "missingDelivered": "{who, select, you {You have} other {{name} has}} no score on {count, plural, one {hole {holes}} other {holes {holes}}}, and the card is delivered. {count, plural, one {If the hole was played} other {If the holes were played}}, {who, select, you {the card must be opened before you can enter {count, plural, one {the score} other {the scores}}.} other {open the card and enter {count, plural, one {the score} other {the scores}} first.}}",

@@ -20,7 +20,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { afterWithdrawal } from '@/lib/games/afterWithdrawal';
 import { isSignupClosed } from '@/lib/games/signupClosed';
 import { captainWithdrawalState } from '@/lib/games/teamCaptaincy';
-import { missingScoresNotes } from '@/lib/games/missingScoresNotes';
+import { withdrawalNotes } from '@/lib/games/withdrawalNotes';
 import { guestNamesOf, readBroughtGuests } from '@/lib/games/broughtGuests';
 import { submitWithdraw } from './actions';
 import { CaptainHasTeamNotice } from './CaptainHasTeamNotice';
@@ -169,10 +169,7 @@ export default async function TrekkFraPage({
   // #3209: in Byttelag the points already won stand, so the round has its own text.
   const mixedRound =
     isActiveWithdrawable && game.game_mode === 'mixed_round'
-      ? {
-          warning: (await getTranslations('mixedRound'))('withdraw.self'),
-          missing: (await missingScoresNotes(game.id, [{ userId, name: null }]))[0],
-        }
+      ? (await withdrawalNotes(game)).dialog({ userId, name: null })
       : null;
 
   const teeOffDate = game.scheduled_tee_off_at
@@ -204,7 +201,7 @@ export default async function TrekkFraPage({
 
       <div className="mt-5">
         <Banner tone="warning">
-          {mixedRound?.warning ?? (isActiveWithdrawable ? t('warningActive') : t('warningPreStart'))}
+          {mixedRound?.text ?? (isActiveWithdrawable ? t('warningActive') : t('warningPreStart'))}
         </Banner>
       </div>
 

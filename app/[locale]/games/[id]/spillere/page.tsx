@@ -50,7 +50,7 @@ import { inviteEmailToGame } from '@/app/[locale]/admin/games/[id]/inviteToGameA
 import { CreatorRosterClient } from './CreatorRosterClient';
 import type { PlayerForHole } from '@/lib/games/getGameWithPlayers';
 import type { AppLocale } from '@/i18n/routing';
-import { missingScoresNotes } from '@/lib/games/missingScoresNotes';
+import { withdrawalNotes } from '@/lib/games/withdrawalNotes';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { bundleLock, inBundle, playersOutsideMatches, withRoundDeliveries } from '@/lib/games/roundBundle';
 import { holeCountForRange } from '@/lib/games/holeScope';
@@ -272,22 +272,21 @@ export default async function CreatorSpillerePage({
   const canWithdrawRow = (p: PlayerForHole) => canWithdraw && (role.isAdmin || p.user_id !== role.userId);
   // #3209: «Trekk» and «Angre» act without a question here, so what they can
   // cost in Byttelag is said above the list.
-  const withdrawNotes =
+  const mixedRound =
     isActive && game.game_mode === 'mixed_round'
-      ? [
-          ...(await missingScoresNotes(
-            gameId,
-            players
-              .filter((p) => canWithdrawRow(p) && !p.withdrawn_at)
-              .map((p) => ({ userId: p.user_id, name: p.user_id === role.userId ? null : playerName(p) })),
-          )),
-          ...players
-            .filter((p) => canWithdrawRow(p) && p.withdrawn_at && p.team_number !== null)
-            .map((p) =>
-              tMixed('withdraw.undo', { who: p.user_id === role.userId ? 'you' : 'other', name: playerName(p) }),
-            ),
-        ]
-      : [];
+      ? (await withdrawalNotes(game)).ending(
+          players
+            .filter((p) => canWithdrawRow(p) && !p.withdrawn_at)
+            .map((p) => ({ userId: p.user_id, name: p.user_id === role.userId ? null : playerName(p) })),
+        )
+      : null;
+  const undoNotes = mixedRound
+    ? players
+        .filter((p) => canWithdrawRow(p) && p.withdrawn_at && p.team_number !== null)
+        .map((p) =>
+          tMixed('withdraw.undo', { who: p.user_id === role.userId ? 'you' : 'other', name: playerName(p) }),
+        )
+    : [];
   // Same cap as the signup link and the add actions, over active players (#2059).
   const playerCap = organizerPlayerCap(game.game_mode, game.mode_config);
   const isFull = isRosterFull(playerCap, players.filter((p) => !p.withdrawn_at).length);
@@ -547,12 +546,12 @@ export default async function CreatorSpillerePage({
             </p>
           )}
           {/* #3209: «Trekk» acts without a question here, so the line comes first. */}
-          {isActive && game.game_mode === 'mixed_round' && (
+          {mixedRound && (
             <p className="mb-2 px-1 text-sm text-muted" data-testid="mixed-round-withdraw-hint">
-              {tMixed('withdraw.ending')}
+              {mixedRound.text}
             </p>
           )}
-          {withdrawNotes.map((note) => (
+          {[...(mixedRound?.notes ?? []), ...undoNotes].map((note) => (
             <p key={note} data-testid="missing-scores" className="mb-2 px-1 text-sm text-muted">{note}</p>
           ))}
           {players.length === 0 ? (

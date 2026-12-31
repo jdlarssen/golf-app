@@ -44,7 +44,7 @@ import { endGameMarkingWithdrawals } from '@/app/[locale]/admin/games/[id]/avslu
 import { remindMissingPlayers } from './actions';
 import { MissingChoicesNote } from '@/components/games/MissingChoicesNote';
 import { OpenMatchesNote } from '@/components/games/OpenMatchesNote';
-import { missingScoresNotes } from '@/lib/games/missingScoresNotes';
+import { withdrawalNotes } from '@/lib/games/withdrawalNotes';
 import { TeeShotOrganizerNotice } from '@/components/games/TeeShotOrganizerNotice';
 
 type Params = Promise<{ id: string }>;
@@ -225,16 +225,18 @@ export default async function CreatorAvsluttPage({
   }));
 
   // #3209: in Byttelag a hole without a score can take points from the others.
-  const missingScores = (
-    game.game_mode === 'mixed_round'
-      ? await missingScoresNotes(
-          gameId,
-          missing.map((gp) => ({ userId: gp.user_id, name: gp.user_id === role.userId ? null : displayName(gp) })),
-        )
-      : []
-  ).map((note) => (
-    <p key={note} data-testid="missing-scores" className="text-sm text-muted">{note}</p>
-  ));
+  const mixedRound = game.game_mode === 'mixed_round' ? await withdrawalNotes(game) : null;
+  const own = missing.filter((gp) => gp.user_id === role.userId).map((gp) => ({ userId: gp.user_id, name: null }));
+  const others = missing
+    .filter((gp) => gp.user_id !== role.userId)
+    .map((gp) => ({ userId: gp.user_id, name: displayName(gp) }));
+  // The organiser has no tick on their own row, so only the others can be withdrawn here.
+  const ending = mixedRound?.ending(others);
+  const ownMissing = mixedRound?.missing(own) ?? [];
+  const noteLines = (notes: string[]) =>
+    [...new Set(notes)].map((note) => (
+      <p key={note} data-testid="missing-scores" className="text-sm text-muted">{note}</p>
+    ));
 
   const missingList = missing.length > 0 && (
     <div
@@ -346,7 +348,7 @@ export default async function CreatorAvsluttPage({
     body = (
       <div className="space-y-4 px-1">
         {missingList}
-        {missingScores}
+        {noteLines([...ownMissing, ...(mixedRound?.missing(others) ?? [])])}
         {remindBlock}
         <HolesLeftNote gameId={gameId} />
         <SideWinnersForm
@@ -388,13 +390,13 @@ export default async function CreatorAvsluttPage({
         {remindBlock}
         <LeagueFinishNote gameId={gameId} players={gamePlayers} nameOf={displayName} allowWd={allowWd}>
           <p className="text-sm text-muted">
-            {game.game_mode === 'mixed_round'
-              ? tMixed('withdraw.finishing', { ending: tMixed('withdraw.ending') })
+            {ending
+              ? tMixed('withdraw.finishing', { ending: ending.text })
               : allowWd ? t('explanationAllowWd', { result }) : t('explanationNoWd', { result, inCup: String(game.tournament_id !== null) })}
           </p>
         </LeagueFinishNote>
         <HolesLeftNote gameId={gameId} />
-        {missingScores}
+        {noteLines([...ownMissing, ...(ending?.notes ?? [])])}
         <form id={END_ANYWAY_FORM_ID} action={endAnywayAction}>
           {/* K11-2b (#3042): finishing locks every card in the game. */}
           <QueueGatedSubmitButton
