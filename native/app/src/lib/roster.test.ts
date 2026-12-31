@@ -382,13 +382,13 @@ describe('rosterMarks', () => {
     expect(rosterMarks(players[1], 'round_robin', players)).toEqual([]);
   });
 
-  // #3199: in a Sluttspill `team_number` is the seat that says who meets whom.
+  // #3199, #3209: `team_number` is the seat that says who meets or plays with whom.
   // Everyone plays alone, and the ball is always one group of four.
-  it('viser verken lag eller flight i Sluttspill', () => {
+  it.each(['mini_cup', 'mixed_round'] as const)('viser verken lag eller flight når plassen er et sete: %s', (mode) => {
     const players = [1, 2, 3, 4].map((seat) =>
       player({ userId: `p${seat}`, teamNumber: seat, flightNumber: 1 }),
     );
-    for (const p of players) expect(rosterMarks(p, 'mini_cup', players)).toEqual([]);
+    for (const p of players) expect(rosterMarks(p, mode, players)).toEqual([]);
   });
 
   // K8-9: at the largest text size «Flight 1 · Lag 1» wrapped and left «1»
