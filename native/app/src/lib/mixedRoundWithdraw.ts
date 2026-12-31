@@ -25,40 +25,59 @@ export interface MixedRoundWithdrawText {
   organiser: (userId: string) => string;
   /** Avslutningen: det som gjelder alle, og en linje for hver som mister noe eller mangler score. */
   ending: (userIds: readonly string[]) => { text: string; notes: string[] };
+  /** Hullene leseren selv mangler score på. */
+  ownMissing: (userId: string) => string | null;
   /** Angre: `null` er deg selv. */
   undo: (userId: string | null) => string;
 }
 
-const roundToLeave = (
-  { game, players }: Pick<GameBundle, 'game' | 'players'>,
-  scores: readonly LocalScore[] | null,
-): RoundToLeave => ({
-  scores: scores?.map(({ userId, holeNumber, strokes }) => ({ userId, holeNumber, gross: strokes })) ?? null,
-  config: readMixedRoundConfig(game.modeConfig),
-  players: players.map((p) => ({
-    userId: p.userId,
-    seat: p.teamNumber,
-    withdrawn: p.withdrawnAt !== null,
-    delivered: p.submittedAt !== null,
-  })),
-});
+const WITHDRAWN_NOW = new Date(0).toISOString();
 
-/** Alle har levert: det hullene uten nok score koster når runden avsluttes. */
-export function mixedRoundOpenHoles(bundle: GameBundle, scores: readonly LocalScore[] | null): string[] {
-  if (bundle.game.gameMode !== 'mixed_round' || scores === null) return [];
-  const board = computeGameLeaderboard(bundle, scores);
-  if (!board.ok || board.result.kind !== 'mixed_round') return [];
-  return openHoleNotes(board.result, roundToLeave(bundle, scores), shortNameLookup(bundle.players), mixedRoundT);
+/** Runden slik motoren regner den når disse er trukket. */
+function scoreWith(bundle: GameBundle, scores: readonly LocalScore[], withdrawn: readonly string[]) {
+  const players = bundle.players.map((p) => ({
+    ...p,
+    withdrawnAt: withdrawn.includes(p.userId) ? (p.withdrawnAt ?? WITHDRAWN_NOW) : null,
+  }));
+  const board = computeGameLeaderboard({ ...bundle, players }, scores);
+  return board.ok && board.result.kind === 'mixed_round' ? board.result : null;
+}
+
+function roundToLeave(bundle: GameBundle, scores: readonly LocalScore[] | null): RoundToLeave {
+  return {
+    scores: scores?.map(({ userId, holeNumber, strokes }) => ({ userId, holeNumber, gross: strokes })) ?? null,
+    config: readMixedRoundConfig(bundle.game.modeConfig),
+    players: bundle.players.map((p) => ({
+      userId: p.userId,
+      seat: p.teamNumber,
+      withdrawn: p.withdrawnAt !== null,
+      delivered: p.submittedAt !== null,
+    })),
+    score:
+      scores !== null && scoreWith(bundle, scores, []) !== null
+        ? (withdrawn) => scoreWith(bundle, scores, withdrawn)!
+        : null,
+  };
+}
+
+/** Det hullene uten nok score koster når runden avsluttes og `withdrawing` trekkes. */
+export function mixedRoundOpenHoles(
+  bundle: GameBundle,
+  scores: readonly LocalScore[] | null,
+  withdrawing: readonly string[] = [],
+): string[] {
+  if (bundle.game.gameMode !== 'mixed_round') return [];
+  return openHoleNotes(roundToLeave(bundle, scores), shortNameLookup(bundle.players), mixedRoundT, { withdrawing });
 }
 
 /** `null` i alle andre formater: de beholder sine egne tekster. `scores` er `null` før slagene er hentet. */
 export function mixedRoundWithdrawText(
-  { game, players }: Pick<GameBundle, 'game' | 'players'>,
+  bundle: GameBundle,
   scores: readonly LocalScore[] | null,
 ): MixedRoundWithdrawText | null {
-  if (game.gameMode !== 'mixed_round') return null;
-  const nameOf = shortNameLookup(players);
-  const round = roundToLeave({ game, players }, scores);
+  if (bundle.game.gameMode !== 'mixed_round') return null;
+  const nameOf = shortNameLookup(bundle.players);
+  const round = roundToLeave(bundle, scores);
   const rows = round.scores;
   const delivered = new Set(round.players.filter((p) => p.delivered).map((p) => p.userId));
   const missing = (userId: string, name: string | null) =>
@@ -93,6 +112,7 @@ export function mixedRoundWithdrawText(
         notes: endingNotes(userIds),
       };
     },
+    ownMissing: (userId) => missing(userId, null) || null,
     undo: (userId) =>
       mixedRoundT('withdraw.undo', {
         who: userId === null ? 'you' : 'other',

@@ -721,9 +721,12 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   const ownMissing = plan.missing.some((entry) => entry.player.userId === userId);
   const ownUnapproved = plan.unapproved.some((player) => player.userId === userId);
 
-  // Byttelag (#3209): alle har levert, men et hull uten nok score gir ingen poeng.
+  // Byttelag (#3209): hva et hull uten nok score koster når runden avsluttes nå, med
+  // de avhukede trukket. Står noen igjen uten kort, kan runden ikke avsluttes ennå.
+  const canEndNow =
+    plan.unapproved.length === 0 && plan.missing.every((entry) => acknowledged.has(entry.player.userId));
   const openHolesArea = (roundScores: readonly LocalScore[] | null) => {
-    const notes = mixedRoundOpenHoles(bundle, roundScores);
+    const notes = mixedRoundOpenHoles(bundle, roundScores, withdrawUserIds(plan, acknowledged));
     return notes.length > 0 ? (
       <View style={styles.noteBox} testID="end-game-open-holes">
         {notes.map((line) => (
@@ -741,7 +744,11 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
     const text = mixedRoundWithdrawText(bundle, roundScores);
     // Teksten gjelder alle som kan hukes av, og linjene under dem som er det.
     const withdrawable = plan.missing.filter((entry) => entry.withdrawable).map((entry) => entry.player.userId);
-    const notes = text?.ending(withdrawable.filter((id) => acknowledged.has(id))).notes ?? [];
+    const own = ownMissing ? text?.ownMissing(userId) : null;
+    const notes = [
+      ...(own ? [own] : []),
+      ...(text?.ending(withdrawable.filter((id) => acknowledged.has(id))).notes ?? []),
+    ];
     return (
       <>
         {anyWithdrawable || !leagueLines ? (
@@ -938,7 +945,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
           </Card>
         )}
 
-        {allIn && game.gameMode === 'mixed_round' ? (
+        {canEndNow && game.gameMode === 'mixed_round' ? (
           <RoundScores gameId={scoresGameId(game)}>{openHolesArea}</RoundScores>
         ) : null}
 

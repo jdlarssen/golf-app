@@ -11,7 +11,6 @@
 // Pure file, no server imports: the app bundles it through Metro.
 
 import {
-  computeMixedRound,
   isCounted,
   mixedRoundStrokesOnHole,
   type MixedRoundHoleLine as HoleResult,
@@ -23,7 +22,6 @@ import {
 } from '@/lib/scoring/modes/mixedRound';
 import { MIXED_ROUND_HOLES, type MixedRoundConfig, type MixedRoundPart } from '@/lib/games/mixedRound';
 import { isFourSeat } from '@/lib/games/fourSeats';
-import type { HoleContest } from '@/lib/scoring/modes/holeContest';
 
 export type MixedRoundT = (key: string, values?: Record<string, string | number>) => string;
 
@@ -493,6 +491,8 @@ export interface RoundToLeave {
     withdrawn: boolean;
     delivered: boolean;
   }[];
+  /** The engine's answer with these players withdrawn, on the real course. `null` when it cannot score the round. */
+  score: ((withdrawnUserIds: readonly string[]) => MixedRoundResult) | null;
 }
 
 /** The one who withdraws. `name` is `null` for the reader. */
@@ -506,28 +506,44 @@ export function lastScoredHole(scores: readonly MixedRoundScore[], userId: strin
   return Math.max(0, ...scores.filter((s) => s.userId === userId && s.gross !== null).map((s) => s.holeNumber));
 }
 
-/**
- * The engine's answer to which holes a match is still played on. That does not
- * depend on the strokes a player gets, so a plain course will do; who won a hole
- * does, so nothing else may be read from it.
- */
-function holesInPlay({ scores, config, players }: RoundToLeave, leaving?: string) {
-  const { holes } = computeMixedRound(config, {
-    players: players.map((p) => ({ userId: p.userId, teamNumber: p.seat ?? 0, flightNumber: 1, courseHandicap: 0 })),
-    holes: Array.from({ length: MIXED_ROUND_HOLES }, (_, i) => ({ number: i + 1, par: 4, strokeIndex: i + 1 })),
-    scores: [...(scores ?? [])],
-    withdrawnUserIds: players.filter((p) => p.withdrawn || p.userId === leaving).map((p) => p.userId),
-  });
-  const last = (is: (status: HoleContest['status']) => boolean) =>
-    Math.max(0, ...holes.filter((h) => h.matches.some((m) => is(m.contest.status))).map((h) => h.holeNumber));
-  return {
-    isScored: holes.length > 0,
-    /** The last hole that gives points, or still can. */
-    end: last((status) => status !== 'none'),
-    /** The last hole that is settled. */
-    settled: last((status) => status === 'won' || status === 'tied'),
-  };
+const isSettled = ({ contest }: MixedRoundHoleMatch) => contest.status === 'won' || contest.status === 'tied';
+const isInPlay = ({ contest }: MixedRoundHoleMatch) => contest.status !== 'none';
+
+const lastHoleWith = ({ holes }: MixedRoundResult, is: (match: MixedRoundHoleMatch) => boolean) =>
+  Math.max(0, ...holes.filter((h) => h.matches.some(is)).map((h) => h.holeNumber));
+
+const withdrawnIn = ({ players }: RoundToLeave) => players.filter((p) => p.withdrawn).map((p) => p.userId);
+
+/** Whether a match with one sum gives it when the round ends as it is. */
+function givesSum(part: MixedRoundPart, { decided, openHoles, holesWon }: MixedRoundPartMatch): boolean {
+  const [most, nextMost] = [...holesWon].sort((a, b) => b - a);
+  return decided || (openHoles === 0 && most === nextMost && part.game !== 'best_ball' && part.tie === 'half');
 }
+
+interface LostSum {
+  /** «1–9». */
+  part: string;
+  /** The other match in the part still gives its sum. */
+  oneMatch: boolean;
+}
+
+/**
+ * The parts with one sum that have begun by `end` and lose it with the withdrawal:
+ * it was won and is not any more, or it can no longer be won.
+ */
+function sumsLost(before: MixedRoundResult, after: MixedRoundResult, ending: boolean, end: number): LostSum[] {
+  return before.parts.flatMap(({ part, matches }, i) => {
+    if (part.per !== 'part' || part.from > end) return [];
+    const canGive = (match: MixedRoundPartMatch) => givesSum(part, match) || (!ending && canGivePoints(part, match));
+    const then = after.parts[i].matches;
+    const still = then.map(canGive);
+    if (!matches.some((was, m) => (givesSum(part, was) && !givesSum(part, then[m])) || (canGive(was) && !still[m]))) return [];
+    return [{ part: rangeOf(part.from, part.to), oneMatch: still.includes(true) }];
+  });
+}
+
+const subsetsOf = (ids: readonly string[]): string[][] =>
+  ids.reduce<string[][]>((sets, id) => [...sets, ...sets.map((set) => [...set, id])], [[]]);
 
 /**
  * «Poengene til og med hull 6 står. …»: what the withdrawal takes away, or `null`
@@ -535,7 +551,8 @@ function holesInPlay({ scores, config, players }: RoundToLeave, leaving?: string
  * in the points through their last hole with a score. After the withdrawal the
  * round may end for everybody: it stops, or only one is left. Then the text says
  * so, also before anyone has played further. It says «no points for the holes»,
- * since a part with one sum can still count for the player.
+ * since a part with one sum can still count for the player. With only one left,
+ * a hole that player lacks a score on is lost too, and a part with one sum may be.
  *
  * `ending`: the round is finished at the same time, so no hole is left to play.
  */
@@ -545,36 +562,51 @@ export function pointsAfterWithdrawal(
   t: MixedRoundT,
   { ending = false }: { ending?: boolean } = {},
 ): string | null {
-  const { scores, config, players } = round;
+  const { scores, config, players, score } = round;
   const stops = config?.withdrawal === 'stop';
   const say = (key: string, values: Record<string, string | number> = {}) =>
     t(`withdraw.points.${key}`, { who: name === null ? 'you' : 'other', name: name ?? '', ...values });
 
-  if (scores === null) {
+  if (scores === null || score === null) {
     const isFirst = !players.some((p) => p.withdrawn && isFourSeat(p.seat));
     const rest = stops && isFirst && !ending ? [say('restForAll', { same: 'yes', end: 0 })] : [];
     return [say('unknown'), ...rest].join(' ');
   }
 
-  const before = holesInPlay(round);
-  const after = holesInPlay(round, userId);
-  if (!before.isScored) return null;
+  const gone = withdrawnIn(round);
+  const before = score(gone);
+  const after = score([...gone, userId]);
+  if (before.holes.length === 0) return null;
   const hole = lastScoredHole(scores, userId);
   const lastPlayed = Math.max(0, ...players.filter((p) => isFourSeat(p.seat)).map((p) => lastScoredHole(scores, p.userId)));
-  const { end } = after;
+  // The last hole that gives points, or still can.
+  const endNow = lastHoleWith(before, isInPlay);
+  const end = lastHoleWith(after, isInPlay);
 
   /** A hole that is settled now gives nobody points after the withdrawal. */
-  const takesFromAll = stops || before.settled > end;
-  const endsForAll = end < Math.min(before.end, ending ? lastPlayed : MIXED_ROUND_HOLES) && (!ending || takesFromAll);
-  const endsForPlayer = hole < Math.min(before.end, lastPlayed);
-  if (!endsForAll) {
-    if (!endsForPlayer) return null;
-    return hole === 0 ? say('none') : `${say('kept', { hole })} ${say('restForPlayer')}`;
-  }
-  if (end === 0) return say('nobody');
-  const rest = say(takesFromAll ? 'restForAll' : 'noMore', { same: hole === end ? 'yes' : 'no', end });
-  if (hole === 0) return `${say('none')} ${rest}`;
-  return [say('kept', { hole }), hole < end && say('restForPlayer'), rest].filter(Boolean).join(' ');
+  const takesFromAll = stops || lastHoleWith(before, isSettled) > end;
+  const endsForAll = end < Math.min(endNow, ending ? lastPlayed : MIXED_ROUND_HOLES) && (!ending || takesFromAll);
+  const endsForPlayer = hole < Math.min(endNow, lastPlayed);
+  if (endsForAll && end === 0) return say('nobody');
+
+  const holes = () => {
+    const rest = endsForAll && say(takesFromAll ? 'restForAll' : 'noMore', { same: hole === end ? 'yes' : 'no', end });
+    if (!endsForPlayer && !rest) return [];
+    if (hole === 0) return [say('none'), rest];
+    return [say('kept', { hole }), (rest ? hole < end : endsForPlayer) && say('restForPlayer'), rest];
+  };
+  const lostHoles = before.holes
+    .filter((h, i) => h.holeNumber < end && h.ownPoints > 0 && h.matches.some(isInPlay) && !after.holes[i].matches.some(isInPlay))
+    .map((h) => h.holeNumber);
+  return (
+    [
+      ...holes(),
+      lostHoles.length > 0 && say('holes', { holes: holeList(lostHoles, t), count: lostHoles.length }),
+      ...sumsLost(before, after, ending, end).map(({ part, oneMatch }) => say('part', { part, one: oneMatch ? 'yes' : 'no' })),
+    ]
+      .filter(Boolean)
+      .join(' ') || null
+  );
 }
 
 /** What the dialog says before a player withdraws, or before the organiser withdraws them. */
@@ -589,25 +621,35 @@ export function withdrawalText(round: RoundToLeave, player: PlayerLeaving, t: Mi
 
 /**
  * «Hull 5 mangler score fra Even. Avslutter du nå, gir hullet ingen poeng.»: what
- * the open holes cost when every card is in. `result` is the round as the engine
- * scores it now, so in best ball a partner's score is enough. In a part with one
- * sum the open holes can take the whole sum, and nothing when it is won already.
- * Points moved to an open hole are lost with it. The holes after the last one with
- * a score are not played.
+ * the open holes cost when the round is finished. The engine decides it, so in
+ * best ball a partner's score is enough. In a part with one sum the open holes can
+ * take the whole sum, and nothing when it is won already. A part that is not played
+ * to the end gives no sum either. Points moved to an open hole are lost with it.
+ * The holes after the last one with a score are not played.
+ *
+ * `withdrawing`: who is withdrawn when the round is finished. `mayWithdraw`: who can
+ * still be ticked on a page that is written before that. When a tick would save the
+ * points, the sentence speaks of finishing without withdrawing anybody.
  */
 export function openHoleNotes(
-  result: MixedRoundResult,
-  { scores, config, players }: RoundToLeave,
+  round: RoundToLeave,
   nameOf: (userId: string) => string,
   t: MixedRoundT,
+  { withdrawing = [], mayWithdraw = [] }: { withdrawing?: readonly string[]; mayWithdraw?: readonly string[] } = {},
 ): string[] {
+  const { scores, config, players, score } = round;
+  if (scores === null || score === null) return [];
+  const already = withdrawnIn(round);
+  const gone = [...already, ...withdrawing];
+  const now = score(already);
+  const result = score(gone);
+  const ways = subsetsOf(mayWithdraw).map((ids) => score([...gone, ...ids]));
+
   const seated = players.filter((p) => isFourSeat(p.seat));
-  if (scores === null || !seated.every((p) => p.withdrawn || p.delivered)) return [];
   const entered = new Set(scores.filter((s) => s.gross !== null).map((s) => `${s.userId}#${s.holeNumber}`));
   const lastPlayed = Math.max(0, ...seated.map((p) => lastScoredHole(scores, p.userId)));
   // In a round that stops, a withdrawn player is in on every hole up to there.
-  const isOut = (id: string) =>
-    config?.withdrawal !== 'stop' && seated.some((p) => p.userId === id && p.withdrawn);
+  const isOut = (id: string) => config?.withdrawal !== 'stop' && gone.includes(id);
   const lackingIn = ({ sides }: MixedRoundHoleMatch, holeNumber: number) =>
     sides
       .filter((side) => !side.some((id) => entered.has(`${id}#${holeNumber}`)))
@@ -615,6 +657,7 @@ export function openHoleNotes(
       .filter((id) => !isOut(id));
 
   interface Loss {
+    /** Empty in a part that is not played to the end, when no score is missing. */
     holes: number[];
     lacking: string[];
     /** «1–6» when the whole part is lost. */
@@ -622,57 +665,70 @@ export function openHoleNotes(
     /** The other match in the part still gives points. */
     oneMatch: boolean;
     movedFrom: number[];
+    /** No tick saves the points. */
+    isSure: boolean;
   }
   const played = result.holes.filter((h) => h.holeNumber <= lastPlayed);
 
-  const lossOfPart = ({ part, matches }: MixedRoundPartLine, partIndex: number): Loss[] => {
-    const losses = matches.map((match, m) => {
-      const open = played.filter((h) => h.partIndex === partIndex && h.matches[m].contest.status === 'open');
-      return {
-        holes: match.decided ? [] : open.map((h) => h.holeNumber),
-        lacking: match.decided ? [] : [...new Set(open.flatMap((h) => lackingIn(h.matches[m], h.holeNumber)))],
-        part: rangeOf(part.from, part.to),
-        oneMatch: matches.length > 1,
-        movedFrom: [],
-      };
+  const lossOfPart = ({ part, matches }: MixedRoundPartLine, i: number): Loss[] => {
+    // A sum the withdrawals take is said with them, and one that was lost before is not lost now.
+    const lost = matches.flatMap((match, m) => {
+      const was = now.parts[i].matches[m];
+      return !givesSum(part, match) && !givesSum(part, was) && canGivePoints(part, was) ? [m] : [];
     });
-    if (losses.length < 2 || losses.some((loss) => loss.holes.length === 0)) {
-      return losses.filter((loss) => loss.holes.length > 0);
-    }
-    const holes = [...new Set(losses.flatMap((loss) => loss.holes))].sort((a, b) => a - b);
-    return [{ ...losses[0], holes, lacking: losses.flatMap((loss) => loss.lacking), oneMatch: false }];
+    if (lost.length === 0 || part.from > lastPlayed) return [];
+    const open = played.flatMap((h) =>
+      h.partIndex === i
+        ? lost.filter((m) => h.matches[m].contest.status === 'open').map((m) => ({ hole: h.holeNumber, match: h.matches[m] }))
+        : [],
+    );
+    return [
+      {
+        holes: [...new Set(open.map(({ hole }) => hole))],
+        lacking: open.flatMap(({ hole, match }) => lackingIn(match, hole)),
+        part: rangeOf(part.from, part.to),
+        oneMatch: matches.some((match) => givesSum(part, match)),
+        movedFrom: [],
+        isSure: ways.every((way) => lost.every((m) => !givesSum(part, way.parts[i].matches[m]))),
+      },
+    ];
   };
 
-  const lossesOfHoles = (partIndex: number): Loss[] => {
+  const lossesOfHoles = (i: number): Loss[] => {
     const losses: Loss[] = [];
-    for (const hole of played.filter((h) => h.partIndex === partIndex)) {
-      const open = hole.matches.filter(({ contest }) => contest.status === 'open');
+    for (const hole of played.filter((h) => h.partIndex === i)) {
+      const open = hole.matches.flatMap(({ contest }, m) => (contest.status === 'open' ? [m] : []));
       if (open.length === 0) continue;
-      const lacking = open.flatMap((match) => lackingIn(match, hole.holeNumber));
-      const oneMatch = hole.matches.some(({ contest }) => contest.status === 'won' || contest.status === 'tied');
+      const lacking = open.flatMap((m) => lackingIn(hole.matches[m], hole.holeNumber));
+      const oneMatch = hole.matches.some(isSettled);
+      const isSure = ways.every((way) => open.every((m) => !isSettled(way.holes[hole.holeNumber - 1].matches[m])));
       const movedFrom = hole.carriedPoints ? holesMovedFrom(result, hole) : [];
       const same = losses.find(
         (l) =>
-          movedFrom.length + l.movedFrom.length === 0 && l.oneMatch === oneMatch && l.lacking.join() === lacking.join(),
+          movedFrom.length + l.movedFrom.length === 0 &&
+          l.oneMatch === oneMatch &&
+          l.isSure === isSure &&
+          l.lacking.join() === lacking.join(),
       );
       if (same) same.holes.push(hole.holeNumber);
-      else losses.push({ holes: [hole.holeNumber], lacking, part: '', oneMatch, movedFrom });
+      else losses.push({ holes: [hole.holeNumber], lacking, part: '', oneMatch, movedFrom, isSure });
     }
     return losses;
   };
 
   return result.parts
     .flatMap((line, i) => (line.part.per === 'part' ? lossOfPart(line, i) : lossesOfHoles(i)))
-    .map(({ holes, lacking, part, oneMatch, movedFrom }) =>
-      t('openAtEnd', {
+    .map(({ holes, lacking, part, oneMatch, movedFrom, isSure }) => {
+      const how = { part, one: oneMatch ? 'yes' : 'no', when: isSure ? 'now' : 'untouched' };
+      if (holes.length === 0) return t('unplayedAtEnd', how);
+      return t('openAtEnd', {
+        ...how,
         holes: holeList(holes, t),
         count: holes.length,
-        names: namesOf(lacking, { t, nameOf }),
+        names: namesOf(seated.map((p) => p.userId).filter((id) => lacking.includes(id)), { t, nameOf }),
         what: part === '' ? 'hole' : 'part',
-        part,
-        one: oneMatch ? 'yes' : 'no',
         moved: movedFrom.length > 0 ? 'yes' : 'no',
         movedFrom: holeList(movedFrom, t),
-      }),
-    );
+      });
+    });
 }
