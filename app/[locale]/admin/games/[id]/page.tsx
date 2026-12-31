@@ -96,7 +96,7 @@ import {
   pultInitialTab,
   type ProgressLabel,
 } from '@/lib/games/organizerDesk';
-import { withdrawalNotes } from '@/lib/games/withdrawalNotes';
+import { openHoleLines } from '@/lib/games/withdrawalNotes';
 import { matchesFinishNote } from '@/lib/games/matchesFinishNote';
 import { previewReminder } from '@/lib/games/remindUnsubmitted';
 import { firstName } from '@/lib/firstName';
@@ -1688,7 +1688,7 @@ async function PultBody({
   // #3209: every card is in, but in Byttelag a hole without a score gives no points.
   const openHoles =
     readiness === 'ready' && game.game_mode === 'mixed_round'
-      ? (await withdrawalNotes(game)).openHoles((id) => {
+      ? await openHoleLines(game, (id) => {
           const user = byId.get(id)?.users;
           return formatRevealName(user?.name ?? '', user?.nickname ?? null);
         })

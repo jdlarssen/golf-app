@@ -36,6 +36,9 @@ const player = (user_id: string, name: string, team_number: number, over: object
   marker_user_id: null, approved_at: null, withdrawn_at: null, users: { name, nickname: null, email: null, is_guest: false },
   ...over,
 });
+const COURSE_HOLES = Array.from({ length: 18 }, (_, i) => ({
+  hole_number: i + 1, par_mens: 4, par_ladies: 4, par_juniors: 4, stroke_index: i + 1,
+}));
 const upTo = (user_id: string, last: number) =>
   Array.from({ length: last }, (_, i) => ({ user_id, hole_number: i + 1, strokes: 4 }));
 
@@ -50,9 +53,13 @@ async function open(page: unknown, mode: string, players: object[], over: object
     byTable: {
       games: [{ data: game, error: null }],
       courses: [{ data: { name: 'Bjørkli' }, error: null }],
-      // The page's own read, and the one for the sentences.
-      game_players: Array.from({ length: 2 }, () => ({ data: players, error: null })),
-      scores: [{ data: scores ?? [...upTo('nina', 10), ...upTo('jon', 12), ...upTo('per', 3)], error: null }],
+      // The page's own read, the one for the sentences and the scored round's.
+      game_players: Array.from({ length: 3 }, () => ({ data: players, error: null })),
+      scores: Array.from({ length: 2 }, () => ({
+        data: scores ?? [...upTo('nina', 10), ...upTo('jon', 12), ...upTo('per', 3)],
+        error: null,
+      })),
+      course_holes: [{ data: COURSE_HOLES, error: null }],
     },
   });
   client.current = mock;
@@ -65,7 +72,7 @@ async function open(page: unknown, mode: string, players: object[], over: object
 const readsScores = () => mock.__fromCalls.some((c) => c.table === 'scores');
 
 const NOT_DELIVERED = { submitted_at: null };
-const roster = [player('kari', 'Kari', 1), player('nina', 'Nina', 2, NOT_DELIVERED), player('jon', 'Jon', 3)];
+const roster = [player('kari', 'Kari', 1), player('nina', 'Nina', 2, NOT_DELIVERED), player('jon', 'Jon', 3), player('per', 'Per', 4)];
 const NINA = 'Nina mangler score på hull 11–12. Er de spilt, før scorene først.';
 const NINA_IF = `${NINA} Hvis Nina trekkes: Poengene til og med hull 10 står. Nina får ingen poeng for hullene etter det.`;
 
@@ -117,7 +124,7 @@ describe('«Avslutt» with side winners (#3209)', () => {
 
 describe('«Styr spillere» (#3209)', () => {
   beforeEach(() => vi.clearAllMocks());
-  const withdrawn = [...roster, player('per', 'Per', 4, { withdrawn_at: '2026-12-26T12:00:00Z' })];
+  const withdrawn = [...roster.slice(0, 3), player('per', 'Per', 4, { withdrawn_at: '2026-12-26T12:00:00Z' })];
 
   it('names the holes of the players with «Trekk», and what «Angre» can cost', async () => {
     const lines = await open(PlayersPage, 'mixed_round', withdrawn);

@@ -10,8 +10,10 @@ import {
   type PlayerLeaving,
   type RoundToLeave,
 } from '@/lib/leaderboard/mixedRoundText';
+import { buildModeResultForGame } from '@/lib/scoring/buildModeResultForGame';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
+import { isFourSeat } from './fourSeats';
 import { readMixedRoundConfig } from './mixedRound';
 
 export interface WithdrawalNotes {
@@ -23,8 +25,6 @@ export interface WithdrawalNotes {
   ending: (players: readonly PlayerLeaving[]) => PlayerListNotes;
   /** Only the holes, where nobody can be withdrawn. */
   missing: (players: readonly PlayerLeaving[]) => string[];
-  /** Every card is in: the holes that give no points because a score is missing. */
-  openHoles: (nameOf: (userId: string) => string) => string[];
 }
 
 interface PlayerListNotes {
@@ -39,8 +39,7 @@ interface PlayerListNotes {
  * mean that nobody lacks one.
  */
 export async function withdrawalNotes(game: { id: string; mode_config: unknown }): Promise<WithdrawalNotes> {
-  const next = await getTranslations('mixedRound');
-  const t: MixedRoundT = (key, values) => next(key as Parameters<typeof next>[0], values);
+  const t = await mixedRoundT();
   const round = await readRound(game);
   const { scores } = round;
   const delivered = new Set(round.players.filter((p) => p.delivered).map((p) => p.userId));
@@ -62,9 +61,15 @@ export async function withdrawalNotes(game: { id: string; mode_config: unknown }
       const lines = [missing(player), points && t('withdraw.points.ifWithdrawn', { ...who, points })];
       return lines.filter(Boolean).join(' ') || [];
     });
-    // Then the points end where the first of them ended.
-    const several = round.config?.withdrawal === 'stop' && losses.filter((points) => points !== null).length > 1;
-    return { text, notes: several ? [...notes, t('withdraw.points.several')] : notes };
+    if (round.config?.withdrawal === 'stop') {
+      // Then the points end where the first of them ended.
+      const several = losses.filter((points) => points !== null).length > 1;
+      return { text, notes: several ? [...notes, t('withdraw.points.several')] : notes };
+    }
+    // With one left, the holes the others lack a score on give no points to anyone.
+    const active = round.players.filter((p) => !p.withdrawn && isFourSeat(p.seat)).length;
+    const canLeaveOne = ending && active > 2 && players.length >= active - 1 && losses.some((points) => points !== null);
+    return { text, notes: canLeaveOne ? [...notes, t('withdraw.points.allButOne')] : notes };
   };
 
   return {
@@ -72,8 +77,40 @@ export async function withdrawalNotes(game: { id: string; mode_config: unknown }
     missing: missingIn,
     playing: (players) => listOf(players, false),
     ending: (players) => listOf(players, true),
-    openHoles: (nameOf) => (scores === null ? [t('withdraw.scoresFirst')] : openHoleNotes(round, nameOf, t)),
   };
+}
+
+/**
+ * Every card is in: what the holes without enough scores cost when the round is
+ * finished. It reads the scored round, since the strokes a player gets decide
+ * whether a part is won. A failed read asks for the scores without a name.
+ */
+export async function openHoleLines(
+  game: { id: string; mode_config: unknown; course_id: string; hole_from: number; hole_to: number },
+  nameOf: (userId: string) => string,
+): Promise<string[]> {
+  const t = await mixedRoundT();
+  const config = readMixedRoundConfig(game.mode_config);
+  if (config === null) return [];
+  const [round, result] = await Promise.all([
+    readRound(game),
+    buildModeResultForGame(getAdminClient(), {
+      ...game,
+      game_mode: 'mixed_round',
+      mode_config: config,
+      source_game_id: null,
+    }).catch((error: unknown) => {
+      console.error('[openHoleLines] read failed', error);
+      return null;
+    }),
+  ]);
+  if (round.scores === null || result?.kind !== 'mixed_round') return [t('withdraw.scoresFirst')];
+  return openHoleNotes(result, round, nameOf, t);
+}
+
+async function mixedRoundT(): Promise<MixedRoundT> {
+  const next = await getTranslations('mixedRound');
+  return (key, values) => next(key as Parameters<typeof next>[0], values);
 }
 
 async function readRound({ id, mode_config }: { id: string; mode_config: unknown }): Promise<RoundToLeave> {
