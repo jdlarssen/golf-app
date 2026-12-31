@@ -207,11 +207,13 @@ describe('readSettledInputs', () => {
 
   it('#2759: a team invite reads the viewer’s own request in the game, not the captain’s in the payload', async () => {
     adminAnswers = (op) =>
-      op.table === 'game_registration_requests' ? { data: [{ game_id: GAME, status: 'approved' }] } : { data: [] };
+      op.table === 'game_registration_requests' ? { data: [{ game_id: GAME, status: 'approved', is_team_captain: true }] } : { data: [] };
     const inputs = await read([
       row('t', 'team_invite', { game_id: GAME, game_short_id: 'abcd1234', game_name: 'X', request_id: MARTE }),
     ]);
     expect(inputs.ownRequestStatus.get(GAME)).toBe('approved');
+    // #3192: a team of their own answers the invitation.
+    expect([...inputs.ownCaptainGameIds]).toEqual([GAME]);
     expect(hasFilter(opsOn(admin, 'game_registration_requests')[0]!, 'user_id', ME)).toBe(true);
     expect(inputs.requestStatus.size).toBe(0);
   });

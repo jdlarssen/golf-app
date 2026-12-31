@@ -443,6 +443,8 @@ export type SettledInputs = {
   gameStatus: ReadonlyMap<string, string>;
   /** The status of the viewer's own request per game, for team invites; a missing id was removed. */
   ownRequestStatus: ReadonlyMap<string, string>;
+  /** Of those games, the ones where the viewer's own request is a captain's (#3192). */
+  ownCaptainGameIds: ReadonlySet<string>;
   /** Who still has a friend request waiting for the viewer. */
   pendingFriendIds: ReadonlySet<string>;
   /** Clubs where someone waits and the viewer is still owner or admin. */
@@ -606,6 +608,8 @@ export function findSettledActionIds(rows: InboxRow[], inputs: SettledInputs): s
       case 'team_invite': {
         const p = row.payload as NotificationPayload<'team_invite'>;
         if (gameOver(p.game_id)) return true;
+        // #3192: a team of their own is the answer to the invitation.
+        if (inputs.ownCaptainGameIds.has(p.game_id)) return true;
         const request = inputs.ownRequestStatus.get(p.game_id);
         if (request === 'pending') return gameStarted(p.game_id);
         if (request !== 'approved') return true;
