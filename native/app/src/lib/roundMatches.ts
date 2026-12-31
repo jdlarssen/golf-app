@@ -10,6 +10,7 @@ import {
   resultForSide,
   seatStrokesOnHole,
   sideOf,
+  standingAtLatestHole,
   standingThrough,
   tallyStandings,
   type MatchStanding,
@@ -92,12 +93,18 @@ const hasStarted = (status: string) => status === 'active' || status === 'finish
 const leftBehind = (bundle: RoundBundle, match: RoundCardMatch): boolean =>
   hasStarted(bundle.game.status) && !hasStarted(match.status);
 
-/** Alle spillerens matcher i runden, med stillingen etter hull `through`. */
+type StandingOf = (
+  match: RoundCardMatch,
+  holes: readonly StandingHole[],
+  scores: readonly StandingScore[],
+) => MatchStanding;
+
+/** Alle spillerens matcher i runden, med stillingen `standingOf` gir. */
 export function ownMatches(
   bundle: RoundBundle,
   scores: readonly LocalScore[],
   userId: string,
-  through = 18,
+  standingOf: StandingOf = computeMatchStanding,
 ): OwnMatch[] {
   const holes = courseHoles(bundle);
   const played = standingScores(scores);
@@ -112,7 +119,7 @@ export function ownMatches(
       {
         match,
         side,
-        standing: computeMatchStanding(match, holes, played, through),
+        standing: standingOf(match, holes, played),
         type: roundMatchTypeLabel(match.gameMode),
         holes: holesText(match.holes),
         against: opponentsLine(
@@ -158,7 +165,9 @@ export function holeMatches(
   const through = standingThrough(holeNumber, filledByGroup(bundle, scores));
   const holes = courseHoles(bundle);
   const names = shortNamesByUserId(bundle.players);
-  const own = ownMatches(bundle, scores, userId, through ?? 18).filter(
+  const own = ownMatches(bundle, scores, userId, (match, course, played) =>
+    computeMatchStanding(match, course, played, through ?? 18),
+  ).filter(
     (row) =>
       row.standing.state !== 'withdrawn' && countsHole(row.match, holeNumber) && !leftBehind(bundle, row.match),
   );
@@ -243,8 +252,11 @@ export function matchOverview(
   scores: readonly LocalScore[],
   userId: string,
 ): MatchOverview {
-  const rows = ownMatches(bundle, scores, userId);
-  const through = latestCompleteHole(filledByGroup(bundle, scores));
+  const complete = filledByGroup(bundle, scores);
+  const through = latestCompleteHole(complete);
+  const rows = ownMatches(bundle, scores, userId, (match, holes, played) =>
+    standingAtLatestHole(match, holes, played, complete),
+  );
   const nextHole = through === null ? firstScoredHole(scores) : (through % 18) + 1;
   const roundOver = bundle.game.status === 'finished';
   // Før start har ingen match en stilling, og ingen av dem «går nå».

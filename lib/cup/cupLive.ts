@@ -5,9 +5,9 @@ import { cupMatchDecision, type CupMatchSummary } from './computeCupLeaderboard'
 import type { CupSnapshot } from './getCupSnapshot';
 import {
   completeHoles,
-  computeMatchStanding,
   latestCompleteHole,
   roundPoints,
+  standingAtLatestHole,
   type MatchStanding,
   type RoundCardMatch,
   type StandingHole,
@@ -94,14 +94,13 @@ export function buildCupLive(
     );
     const nameOf = new Map(round.players.map((player, i) => [player.userId, names[i]!]));
     const seat = (userId: string) => round.players.findIndex((player) => player.userId === userId);
-    const through = latestCompleteHole(
-      completeHoles(round.scores, round.players, round.mode),
-    );
+    const complete = completeHoles(round.scores, round.players, round.mode);
+    const through = latestCompleteHole(complete);
     const total = { team1: 0, team2: 0 };
     for (const match of round.matches) {
       const summary = summaries.get(match.id);
       if (!summary) continue;
-      const standing = computeMatchStanding(match, round.holes, round.scores);
+      const standing = standingAtLatestHole(match, round.holes, round.scores, complete);
       const points = pointsNow(summary, match, standing);
       total.team1 += points?.team1 ?? 0;
       total.team2 += points?.team2 ?? 0;
