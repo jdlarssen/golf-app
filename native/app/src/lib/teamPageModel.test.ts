@@ -101,7 +101,7 @@ describe('«•••»', () => {
     ['takket nei: ingen meny, «Bytt med en venn» i stedet', member('Per', 'rejected'), []],
     ['trakk seg', member('Per', 'withdrawn'), []],
   ])('%s', (_label, value, actions) => {
-    expect(menuActions(value)).toEqual(actions);
+    expect(menuActions(value, false)).toEqual(actions);
   });
 });
 

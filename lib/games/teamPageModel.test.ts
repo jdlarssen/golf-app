@@ -63,7 +63,7 @@ describe('teamPageModel', () => {
     [{ status: 'rejected', isGuest: false }, []],
     [{ status: 'withdrawn', isGuest: false }, []],
   ] as const)('menu for %j is %j', (member, actions) => {
-    expect(menuActions(member)).toEqual(actions);
+    expect(menuActions(member, false)).toEqual(actions);
   });
 
   it('#3192: a captain who is not in the round removes nobody', () => {

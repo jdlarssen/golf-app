@@ -71,6 +71,7 @@ import {
   transferCaptaincyCore,
 } from './teamDashboardCore';
 import { openCaptainRequest } from './captainRequest';
+import { declineTeamInviteCore } from './teamRegistrationCore';
 import { menuActions, ownAnswer } from './teamPageModel';
 import { withdrawSelf } from './withdrawSelf';
 
@@ -1375,7 +1376,7 @@ describe('#3192: a teammate the organiser took off the round', () => {
     const [row] = view.members;
     // The app builds that do not know `notInRound` read the rest: as it was.
     expect(row).toEqual({ requestId: CHILD_REQUEST_ID, userId: MATE_ID, displayName: 'ola', status: 'approved', isGuest: false, notInRound: true });
-    expect(menuActions(row!)).toEqual(['remove']);
+    expect(menuActions(row!, false)).toEqual(['remove']);
     expect(await removeTeamMemberCore(CAPTAIN_ID, { shortId: SHORT_ID, requestId: row!.requestId })).toEqual({ ok: true });
   }
 
@@ -1507,6 +1508,27 @@ describe('#3192: a captain the organiser took off the round', () => {
     expect(await removeTeamMemberCore(CAPTAIN_ID, { shortId: SHORT_ID, requestId: CHILD_REQUEST_ID })).toEqual({ ok: false, error: 'team_changed' });
     expect(db.tables).toEqual(before);
     expect(notifyMock).not.toHaveBeenCalled();
+  });
+
+  describe('a teammate who says no', () => {
+    const OTHER_ID = '12121212-1212-4212-8212-121212121212';
+    const answer = async (seats: [string, number][], captain: TableRow = {}) => {
+      const db = round(captain, { mate: { status: 'pending' }, seats });
+      db.tables.users!.push({ id: MATE_ID, name: 'Ola', nickname: null, email: 'ola@example.test', profile_completed_at: '2026-01-01T00:00:00Z' });
+      db.tables.game_registration_requests!.push(request({ id: OLD_REQUEST_ID, user_id: FRIEND_ID }));
+      expect(await declineTeamInviteCore(MATE_ID, { shortId: SHORT_ID, requestId: CHILD_REQUEST_ID })).toEqual({ ok: true });
+      expect(db.tables.game_registration_requests![1]).toMatchObject({ status: 'rejected' });
+      return db.tables.game_players!.map((p) => p.user_id);
+    };
+
+    it('keeps the seat on another team', async () => {
+      expect(await answer([[MATE_ID, 2], [OTHER_ID, 2], [FRIEND_ID, 1]])).toEqual([MATE_ID, OTHER_ID, FRIEND_ID]);
+      expect(await answer([[MATE_ID, 3], [FRIEND_ID, 1]])).toEqual([MATE_ID, FRIEND_ID]);
+    });
+
+    it('keeps the seat while the captain waits for the organiser: the team has none yet', async () => {
+      expect(await answer([[MATE_ID, 1]], { status: 'pending' })).toEqual([MATE_ID]);
+    });
   });
 
   it('a captain who waits for the organiser can still remove one', async () => {
