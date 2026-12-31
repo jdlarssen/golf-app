@@ -19,7 +19,7 @@ import {
   type MixedRoundPlayerLine,
   type MixedRoundResult,
 } from '@/lib/scoring/modes/mixedRound';
-import type { MixedRoundPart } from '@/lib/games/mixedRound';
+import type { MixedRoundPart, MixedRoundWithdrawal } from '@/lib/games/mixedRound';
 
 export type MixedRoundT = (key: string, values?: Record<string, string | number>) => string;
 
@@ -436,13 +436,19 @@ function standingOf(
 // When a player withdraws
 // ---------------------------------------------------------------------------
 
+export interface MixedRoundScore {
+  userId: string;
+  holeNumber: number;
+  gross: number | null;
+}
+
 /**
  * The holes a player has no score on, from hole 1 to the last hole anyone has one
  * on. The app does not know which hole a player withdrew on, so the dialog asks
  * for the scores before it is done.
  */
 export function holesMissingFor(
-  scores: readonly { userId: string; holeNumber: number; gross: number | null }[],
+  scores: readonly MixedRoundScore[],
   userId: string,
 ): number[] {
   const entered = scores.filter((s) => s.gross !== null);
@@ -463,5 +469,59 @@ export function missingScoresText(
     name: name ?? '',
     count: holes.length,
     holes: holeList(holes, t),
+  });
+}
+
+/** The round as it is before the withdrawal. */
+export interface RoundToLeave {
+  /** `null` when they could not be fetched. */
+  scores: readonly MixedRoundScore[] | null;
+  withdrawal: MixedRoundWithdrawal;
+  withdrawnUserIds: readonly string[];
+}
+
+/** The one who withdraws. `name` is `null` for the reader. */
+export interface PlayerLeaving {
+  userId: string;
+  name: string | null;
+}
+
+/** The last hole the player has a score on, or 0. The engine takes them to have played to it. */
+export function lastScoredHole(scores: readonly MixedRoundScore[], userId: string): number {
+  return Math.max(0, ...scores.filter((s) => s.userId === userId && s.gross !== null).map((s) => s.holeNumber));
+}
+
+/**
+ * «Poengene til og med hull 6 står. …»: what is lost when the player withdraws, or
+ * `null` when nothing is. A player shares in the points through their last hole
+ * with a score, and in a round that stops, everybody's points end there. It says
+ * «no points for the holes», since a part with one sum can still count for them.
+ */
+export function pointsAfterWithdrawal(
+  { scores, withdrawal, withdrawnUserIds }: RoundToLeave,
+  { userId, name }: PlayerLeaving,
+  t: MixedRoundT,
+): string | null {
+  const who = { who: name === null ? 'you' : 'other', name: name ?? '' };
+  if (scores === null) return t('withdraw.points.unknown', who);
+
+  const stops = withdrawal === 'stop';
+  const hole = lastScoredHole(scores, userId);
+  const lastPlayed = Math.max(0, ...scores.filter((s) => s.gross !== null).map((s) => s.holeNumber));
+  const end = stops
+    ? Math.min(lastPlayed, ...withdrawnUserIds.map((id) => lastScoredHole(scores, id)))
+    : lastPlayed;
+  if (hole >= end) return null;
+  if (hole === 0) return t('withdraw.points.none', stops ? { who: 'all', name: '' } : who);
+  return stops ? t('withdraw.points.stop', { hole }) : t('withdraw.points.through', { ...who, hole });
+}
+
+/** What the dialog says before a player withdraws, or before the organiser withdraws them. */
+export function withdrawalText(round: RoundToLeave, player: PlayerLeaving, t: MixedRoundT): string {
+  const points = pointsAfterWithdrawal(round, player, t);
+  return t(player.name === null ? 'withdraw.self' : 'withdraw.organiser', {
+    name: player.name ?? '',
+    lost: points === null ? 'no' : 'yes',
+    points: points ?? '',
   });
 }

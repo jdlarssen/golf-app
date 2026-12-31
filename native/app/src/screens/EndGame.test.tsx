@@ -1681,11 +1681,16 @@ describe('EndGame', () => {
       ...holeScores(GAME_ID, MATE, 7, 4),
     ];
     await renderScreen();
-    expect(screen.getByText(/^Trukne spillere får ingen plassering\. Poengene de har vunnet, står\.$/)).toBeTruthy();
+    // Makker mangler score på de siste hullene, så teksten lover bare hullene før.
+    expect(
+      screen.getByText('Trukne spillere får ingen plassering. Poengene til og med det siste hullet de har score på, står.'),
+    ).toBeTruthy();
     expect(screen.queryByTestId('end-game-missing-scores')).toBeNull();
 
     await fireEvent.press(screen.getByTestId(`end-game-check-${MATE}`));
-    expect(await screen.findByTestId('end-game-missing-scores')).toHaveTextContent(/^Makker mangler score på hull 8–9\./);
+    expect(await screen.findByTestId('end-game-missing-scores')).toHaveTextContent(
+      'Makker mangler score på hull 8–9. Er de spilt, før scorene først. Poengene til og med hull 7 står. Makker får ingen poeng for hullene etter det.',
+    );
 
     await fireEvent.press(screen.getByTestId('end-game-withdraw-self'));
     expect(alert.mock.calls.at(-1)?.[1]).toMatch(/Poengene du har vunnet, står.*\n\nDu mangler score på hull 3\./);
@@ -1701,6 +1706,7 @@ describe('EndGame', () => {
     await renderScreen();
     await fireEvent.press(screen.getByTestId(`end-game-check-${MATE}`));
     await waitFor(() => expect(screen.queryByTestId('end-game-missing-scores')).toBeNull());
+    expect(screen.getByText(/Poengene til og med det siste hullet de har score på, står\.$/)).toBeTruthy();
   });
 
   it('Byttelag: ingen hull nevnes før slagene er hentet på nytt', async () => {

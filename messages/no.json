@@ -9487,9 +9487,15 @@
     },
     "hidden": "Poengene er skjult til arrangøren avslutter spillet.",
     "withdraw": {
-      "self": "Du trekker deg fra et pågående spill. Poengene du har vunnet, står, men du får ingen plassering. Scorekortet ditt låses. Du kan angre så lenge spillet pågår.",
-      "organiser": "{name} får ingen plassering. Poengene som er vunnet, står.",
-      "ending": "Trukne spillere får ingen plassering. Poengene de har vunnet, står.",
+      "self": "Du trekker deg fra et pågående spill. {lost, select, no {Poengene du har vunnet, står, men du får ingen plassering.} other {Du får ingen plassering. {points}}} Scorekortet ditt låses. Du kan angre så lenge spillet pågår.",
+      "organiser": "{name} får ingen plassering. {lost, select, no {Poengene som er vunnet, står.} other {{points}}}",
+      "ending": "Trukne spillere får ingen plassering. {lost, select, no {Poengene de har vunnet, står.} other {Poengene til og med det siste hullet de har score på, står.}}",
+      "points": {
+        "through": "Poengene til og med hull {hole} står. {who, select, you {Du} other {{name}}} får ingen poeng for hullene etter det.",
+        "stop": "Poengene til og med hull {hole} står. Poeng etter det faller bort for alle.",
+        "none": "Poengene i runden faller bort for {who, select, you {deg} all {alle} other {{name}}}.",
+        "unknown": "Poengene til og med det siste hullet {who, select, you {du} other {{name}}} har score på, står."
+      },
       "missing": "{who, select, you {Du} other {{name}}} mangler score på hull {holes}. {count, plural, one {Er det spilt, før scoren først.} other {Er de spilt, før scorene først.}}",
       "undo": "Runden regnes som om {who, select, you {du aldri trakk deg} other {{name} aldri trakk seg}}. Poeng de andre fikk på hull uten score, kan falle bort.",
       "noSeat": "Spilleren har ingen plass i oppsettet og kan ikke bli med igjen."

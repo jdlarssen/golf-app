@@ -196,12 +196,13 @@ function RoundScores({
   children,
 }: {
   gameId: string;
-  children: (scores: readonly LocalScore[]) => ReactNode;
+  /** `null` før de er hentet. */
+  children: (scores: readonly LocalScore[] | null) => ReactNode;
 }) {
   const { scores, reload } = useLocalScores(gameId);
   const { scoresState, seedFailed } = useScoreCatchUp(gameId, reload);
   // Før hentingen har lyktes kan telefonen mangle slag de andre har ført. Da sies ingenting om hull.
-  return children(scoresState === 'fetched' && !seedFailed ? scores : []);
+  return children(scoresState === 'fetched' && !seedFailed ? scores : null);
 }
 
 export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
@@ -722,19 +723,19 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
 
   // Under lista: hva et trekk betyr, og «Trekk meg». Slagene er bare hentet i
   // Byttelag (#3209), der teksten nevner hullene de avhukede mangler score på.
-  const withdrawArea = (roundScores: readonly LocalScore[]) => {
+  const withdrawArea = (roundScores: readonly LocalScore[] | null) => {
     const text = mixedRoundWithdrawText(bundle, roundScores);
-    const missing = plan.missing
-      .filter((entry) => entry.withdrawable && acknowledged.has(entry.player.userId))
-      .flatMap((entry) => text?.missing(entry.player.userId) ?? []);
+    // Teksten gjelder alle som kan hukes av, og linjene under dem som er det.
+    const withdrawable = plan.missing.filter((entry) => entry.withdrawable).map((entry) => entry.player.userId);
+    const notes = text?.ending(withdrawable.filter((id) => acknowledged.has(id))).notes ?? [];
     return (
       <>
         {anyWithdrawable || !leagueLines ? (
           <View style={styles.hintBox}>
             <Text style={[styles.hint12, { color: colors.muted }]}>
-              {anyWithdrawable ? (text?.ending ?? END_GAME_TEXT.withdrawHint) : END_GAME_TEXT.noCardHint}
+              {anyWithdrawable ? (text?.ending(withdrawable).text ?? END_GAME_TEXT.withdrawHint) : END_GAME_TEXT.noCardHint}
             </Text>
-            {missing.map((line) => (
+            {notes.map((line) => (
               <Text key={line} style={[styles.hint12, { color: colors.muted }]} testID="end-game-missing-scores">
                 {line}
               </Text>

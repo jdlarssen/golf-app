@@ -174,11 +174,10 @@ function confirmThen(
 
 /** Runden er startet eller ferdig: her kan ingen legges til. */
 const STARTED = ['active', 'finished'];
-const NO_SCORES: readonly LocalScore[] = [];
 
 export function OrganiserSection({
   bundle,
-  scores = NO_SCORES,
+  scores = null,
   userId,
   onChanged,
   onFinish,
@@ -188,7 +187,7 @@ export function OrganiserSection({
 }: {
   bundle: GameBundle;
   /** Slagene på telefonen, til trekk-dialogene i Byttelag (#3209). */
-  scores?: readonly LocalScore[];
+  scores?: readonly LocalScore[] | null;
   userId: string;
   /** Hent bundelen på nytt. Kalles etter HVER skriving, også de som feilet. */
   onChanged: () => void | Promise<void>;

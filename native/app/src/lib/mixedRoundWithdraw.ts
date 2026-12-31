@@ -1,43 +1,73 @@
 // #3209: det dialogene sier når noen trekker seg fra Byttelag, og når trekket
-// angres. Poengene som er vunnet, står, så de andre formatenes «teller ikke med i
-// resultatene» er feil her. Dialogen nevner også hullene spilleren mangler score
-// på: appen vet ikke hvilket hull trekket kom på.
-import { holesMissingFor, missingScoresText } from '../../../../lib/leaderboard/mixedRoundText';
+// angres. Poengene står til og med spillerens siste hull med score, så de andre
+// formatenes «teller ikke med i resultatene» er feil her. Dialogen nevner også
+// hullene spilleren mangler score på: appen vet ikke hvilket hull trekket kom på.
+import { readMixedRoundConfig } from '../../../../lib/games/mixedRound';
+import {
+  holesMissingFor,
+  lastScoredHole,
+  missingScoresText,
+  pointsAfterWithdrawal,
+  withdrawalText,
+  type RoundToLeave,
+} from '../../../../lib/leaderboard/mixedRoundText';
 import type { LocalScore } from '../data/db';
 import type { GameBundle } from '../data/gameBundle';
 import { shortNameLookup } from './leaderboardModel';
-import { MIXED_ROUND_TEXT, mixedRoundT } from './mixedRoundCopy';
+import { mixedRoundT } from './mixedRoundCopy';
 
 export interface MixedRoundWithdrawText {
   /** «Trekk meg». */
   self: (userId: string) => string;
   /** Arrangøren trekker en annen. */
   organiser: (userId: string) => string;
-  /** Avslutningen, om alle som er huket av. */
-  ending: string;
-  /** «Even mangler score på hull 7–8. …», eller `null` når ingen mangler. */
-  missing: (userId: string) => string | null;
+  /** Avslutningen: det som gjelder alle, og en linje for hver som mister noe eller mangler score. */
+  ending: (userIds: readonly string[]) => { text: string; notes: string[] };
   /** Angre: `null` er deg selv. */
   undo: (userId: string | null) => string;
 }
 
-/** `null` i alle andre formater: de beholder sine egne tekster. */
+/** `null` i alle andre formater: de beholder sine egne tekster. `scores` er `null` før slagene er hentet. */
 export function mixedRoundWithdrawText(
   { game, players }: Pick<GameBundle, 'game' | 'players'>,
-  scores: readonly LocalScore[],
+  scores: readonly LocalScore[] | null,
 ): MixedRoundWithdrawText | null {
   if (game.gameMode !== 'mixed_round') return null;
   const nameOf = shortNameLookup(players);
-  const rows = scores.map(({ userId, holeNumber, strokes }) => ({ userId, holeNumber, gross: strokes }));
+  const rows = scores?.map(({ userId, holeNumber, strokes }) => ({ userId, holeNumber, gross: strokes })) ?? null;
+  const round: RoundToLeave = {
+    scores: rows,
+    withdrawal: readMixedRoundConfig(game.modeConfig)?.withdrawal ?? 'play_on',
+    withdrawnUserIds: players.filter((p) => p.withdrawnAt).map((p) => p.userId),
+  };
   const missing = (userId: string, name: string | null) =>
-    missingScoresText(holesMissingFor(rows, userId), name, mixedRoundT);
-  const withMissing = (text: string, holes: string | null) => (holes ? `${text}\n\n${holes}` : text);
+    rows && missingScoresText(holesMissingFor(rows, userId), name, mixedRoundT);
+  const dialog = (userId: string, name: string | null) =>
+    [withdrawalText(round, { userId, name }, mixedRoundT), missing(userId, name)].filter(Boolean).join('\n\n');
+
+  /** Trekkes flere, slutter runden der den første sluttet: da sier bare den det. */
+  const endingNotes = (userIds: readonly string[]) => {
+    if (rows === null) return [];
+    const byLastHole = [...userIds].sort((a, b) => lastScoredHole(rows, a) - lastScoredHole(rows, b));
+    return byLastHole.flatMap((userId, i) => {
+      const before = { ...round, withdrawnUserIds: [...round.withdrawnUserIds, ...byLastHole.slice(0, i)] };
+      const name = nameOf(userId);
+      const lines = [missing(userId, name), pointsAfterWithdrawal(before, { userId, name }, mixedRoundT)];
+      return lines.filter(Boolean).join(' ') || [];
+    });
+  };
+
   return {
-    self: (userId) => withMissing(MIXED_ROUND_TEXT.withdraw.self, missing(userId, null)),
-    organiser: (userId) =>
-      withMissing(mixedRoundT('withdraw.organiser', { name: nameOf(userId) }), missing(userId, nameOf(userId))),
-    ending: MIXED_ROUND_TEXT.withdraw.ending,
-    missing: (userId) => missing(userId, nameOf(userId)),
+    self: (userId) => dialog(userId, null),
+    organiser: (userId) => dialog(userId, nameOf(userId)),
+    ending: (userIds) => {
+      const loses = (userId: string) =>
+        pointsAfterWithdrawal(round, { userId, name: nameOf(userId) }, mixedRoundT) !== null;
+      return {
+        text: mixedRoundT('withdraw.ending', { lost: userIds.some(loses) ? 'yes' : 'no' }),
+        notes: endingNotes(userIds),
+      };
+    },
     undo: (userId) =>
       mixedRoundT('withdraw.undo', {
         who: userId === null ? 'you' : 'other',
