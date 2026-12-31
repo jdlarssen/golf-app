@@ -173,8 +173,9 @@ function HomeScreenBanner({ visible, onVerdict }: BannerProps) {
 
   return (
     <>
-      <div className="mb-4 rounded-xl border border-accent/40 bg-accent/10 px-4 py-3 flex items-start gap-3">
-        <div className="flex-1 min-w-0">
+      {/* With large text the button goes below the text, never on top of it. */}
+      <div className="mb-4 rounded-xl border border-accent/40 bg-accent/10 px-4 py-3 flex flex-wrap items-start gap-x-3 gap-y-2">
+        <div className="flex-[1_1_9rem] min-w-0">
           <p className="font-medium text-sm text-text">
             {t('title')}
           </p>
@@ -182,7 +183,7 @@ function HomeScreenBanner({ visible, onVerdict }: BannerProps) {
             {t('body')}
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="ml-auto flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={onInstall}

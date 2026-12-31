@@ -142,11 +142,11 @@ export function FormatHelper({
           </p>
         )}
         <p className="font-sans text-sm leading-[1.45] text-text">{view.why}</p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <SmartLink
             href={view.createHref}
             data-testid="format-helper-create"
-            className="flex h-12 grow items-center justify-center rounded-full bg-primary px-3.5 text-center font-sans text-sm font-semibold leading-[normal] text-white no-underline dark:text-bg"
+            className="flex h-12 flex-[1_1_9rem] items-center justify-center rounded-full bg-primary px-3.5 text-center font-sans text-sm font-semibold leading-[normal] text-white no-underline dark:text-bg"
           >
             {labels.create}
           </SmartLink>

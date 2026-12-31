@@ -69,7 +69,7 @@ export default async function PrivacyPage() {
         back="history"
       />
 
-      <div className="space-y-8 text-sm leading-relaxed text-text">
+      <div className="space-y-8 break-words text-sm leading-relaxed text-text">
 
         {/* Behandlingsansvarlig (#2234) */}
         <section>

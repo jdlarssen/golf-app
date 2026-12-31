@@ -45,14 +45,14 @@ export function ShareLinkField({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <input
           type="text"
           readOnly
           value={url}
           onFocus={(e) => e.currentTarget.select()}
           data-testid={testId}
-          className="flex-1 min-w-0 rounded-xl border border-border bg-bg px-3 py-2.5 font-mono text-[12px] tabular-nums text-text"
+          className="flex-[1_1_7rem] min-w-0 rounded-xl border border-border bg-bg px-3 py-2.5 font-mono text-[12px] tabular-nums text-text"
           aria-label={ariaLabel}
         />
         {/* The label swap alone is silent to screen readers; this announces it. */}

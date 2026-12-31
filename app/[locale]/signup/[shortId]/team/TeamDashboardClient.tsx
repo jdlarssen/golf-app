@@ -515,11 +515,11 @@ function TeamView({
           return (
             <li
               key={m.requestId}
-              className="relative flex min-h-[60px] items-center gap-3 px-3.5 py-2"
+              className={`relative flex min-h-[60px] items-center gap-3 px-3.5 py-2 ${state === 'declined' ? 'flex-wrap' : ''}`}
               data-testid={`team-row-${m.requestId}`}
             >
               <Disc initials={nameInitials(m.displayName)} />
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0 flex-[1_1_5rem]">
                 <span className="block truncate text-base font-medium text-text">{m.displayName}</span>
                 <span
                   className={`mt-0.5 block text-[13px] ${
@@ -534,6 +534,7 @@ function TeamView({
                   type="button"
                   variant="outline"
                   size="chip"
+                  className="h-auto! min-h-11 shrink! whitespace-normal!"
                   onClick={() => go({ kind: 'pick', replace: m })}
                   data-testid="team-swap"
                 >
@@ -567,9 +568,9 @@ function TeamView({
           );
         })}
         {Array.from({ length: free }, (_, i) => (
-          <li key={`free-${i}`} className="flex min-h-[60px] items-center gap-3 px-3.5 py-2">
+          <li key={`free-${i}`} className="flex min-h-[60px] flex-wrap items-center gap-3 px-3.5 py-2">
             <Disc tone="empty" />
-            <span className="min-w-0 flex-1 text-base font-medium text-muted">{tt('freeSlot')}</span>
+            <span className="min-w-0 flex-[1_1_5rem] text-base font-medium text-muted">{tt('freeSlot')}</span>
             {canEdit && props.picker && (
               <Button
                 type="button"
