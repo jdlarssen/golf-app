@@ -28,10 +28,23 @@ export function useWindowInsets(): EdgeInsets {
 }
 
 const TabBarHeightContext = createContext(0);
+const TabBarPlacedContext = createContext(false);
 
-/** Gir skjermene under menyens høyde, eller 0 når den ikke står. */
-export function TabBarHeightProvider({ height, children }: { height: number; children: ReactNode }) {
-  return <TabBarHeightContext.Provider value={height}>{children}</TabBarHeightContext.Provider>;
+/** Gir skjermene under menyens høyde, eller 0 når den ikke står, og om skjermen har menyen. */
+export function TabBarHeightProvider({
+  height,
+  placed,
+  children,
+}: {
+  height: number;
+  placed: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <TabBarPlacedContext.Provider value={placed}>
+      <TabBarHeightContext.Provider value={height}>{children}</TabBarHeightContext.Provider>
+    </TabBarPlacedContext.Provider>
+  );
 }
 
 /**
@@ -40,4 +53,9 @@ export function TabBarHeightProvider({ height, children }: { height: number; chi
  */
 export function useTabBarHeight(): number {
   return useContext(TabBarHeightContext);
+}
+
+/** Om skjermen har menyen. Også sant mens tastaturet er oppe og menyen er borte så lenge. */
+export function useTabBarPlaced(): boolean {
+  return useContext(TabBarPlacedContext);
 }
