@@ -7,7 +7,7 @@
 // erstatter skjermen etter start.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Keyboard, ScrollView } from 'react-native';
+import { Dimensions, Keyboard, ScrollView } from 'react-native';
 import type { LeagueResult, LeagueStartResult } from '../data/league';
 import { fetchLeague, startLeagueRound } from '../data/league';
 import type { ScreenProps } from '../navigation';
@@ -52,6 +52,17 @@ beforeEach(() => {
   (startLeagueRound as jest.Mock).mockClear();
   mockView = { ok: true, view: leagueView() };
   mockStart = { ok: true, gameId: 'game-9' };
+});
+
+// #3044: ved siden av boksen ble «innstillingene» delt midt i ordet med den største skriften.
+it('boksen står over teksten med stor skrift, og ved siden av med vanlig', async () => {
+  const before = Dimensions.get('window');
+  Dimensions.set({ window: { ...before, fontScale: 1 } });
+  await renderStart();
+  expect(screen.getByTestId('round-start-confirm')).toHaveStyle({ flexDirection: 'row' });
+  await act(async () => Dimensions.set({ window: { ...before, fontScale: 1.35 } }));
+  expect(screen.getByTestId('round-start-confirm')).toHaveStyle({ flexDirection: 'column' });
+  await act(async () => Dimensions.set({ window: before }));
 });
 
 describe('tegning 5: simulatorliga', () => {

@@ -57,6 +57,9 @@ const ICONS: Record<TabKey, ComponentType<IconProps>> = {
   profile: ProfilIcon,
 };
 
+/** «Klubbhuset» er 61 pt bredt og får plass i en firedel av 320 pt opp til 1,31. */
+const LABEL_TEXT_CAP = 1.3;
+
 /** Selve menyen. Hvilke faner, hvilken som er markert og tallet kommer utenfra. */
 export function BottomNav({
   tabs,
@@ -111,6 +114,7 @@ export function BottomNav({
             </View>
             <Text
               numberOfLines={1}
+              maxFontSizeMultiplier={LABEL_TEXT_CAP}
               style={[styles.label, { color }, selected ? styles.labelActive : null]}
             >
               {TAB_TEXT[key]}

@@ -56,3 +56,11 @@ it('legger på systemlinja nederst, og hver fane er minst 56 pt høy', async () 
   const tab = StyleSheet.flatten(screen.getByTestId('tab-home').props.style) as { minHeight?: number };
   expect(tab.minHeight).toBeGreaterThanOrEqual(56);
 });
+
+// #3044: «Klubbhuset» er 60 pt bredt, og en firedel av den smaleste telefonen er 80.
+it('navnene på fanene vokser bare så langt at de får plass', async () => {
+  await render(<BottomNav tabs={['home', 'inbox', 'clubhouse', 'profile']} active="home" unread={0} onPress={jest.fn()} />);
+  for (const name of ['Hjem', 'Innboks', 'Klubbhuset', 'Profil']) {
+    expect(screen.getByText(name).props.maxFontSizeMultiplier).toBe(1.3);
+  }
+});

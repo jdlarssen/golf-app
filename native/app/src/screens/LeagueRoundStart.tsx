@@ -52,6 +52,7 @@ import {
   roundWindow,
   showAllLine,
 } from '../lib/leagueCopy';
+import { useStackedText } from '../lib/useStackedText';
 import { formatHcpNb } from '../lib/profileCopy';
 import type { ScreenProps } from '../navigation';
 import { DISC_TEXT_CAP, FONTS, PILL, TAP, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
@@ -444,6 +445,7 @@ function PlayerRow({
  */
 function ConfirmRow({ checked, onToggle }: { checked: boolean; onToggle: () => void }) {
   const { colors } = useTheme();
+  const stacked = useStackedText();
   return (
     <Tap
       onPress={onToggle}
@@ -451,6 +453,7 @@ function ConfirmRow({ checked, onToggle }: { checked: boolean; onToggle: () => v
       accessibilityState={{ checked }}
       style={[
         styles.confirm,
+        stacked && styles.confirmStacked,
         {
           borderColor: checked ? colors.primary : colors.border,
           backgroundColor: checked ? colors.primarySoft : colors.surface,
@@ -468,7 +471,7 @@ function ConfirmRow({ checked, onToggle }: { checked: boolean; onToggle: () => v
       >
         {checked ? <LigaHakeIcon color={colors.onPrimary} size={14} /> : null}
       </View>
-      <Text style={[styles.confirmText, { color: colors.text }]}>{ROUND_START_TEXT.confirmSetup}</Text>
+      <Text style={[styles.confirmText, stacked && styles.confirmTextStacked, { color: colors.text }]}>{ROUND_START_TEXT.confirmSetup}</Text>
     </Tap>
   );
 }
@@ -521,6 +524,9 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   box: { width: 20, height: 20, marginTop: 1, borderRadius: 4, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  // Med stor skrift står boksen over: da får «innstillingene» plass på én linje.
+  confirmStacked: { flexDirection: 'column' },
+  confirmTextStacked: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
   confirmText: { ...interLine(14, 21, { multiline: true }), fontFamily: FONTS.sans, flex: 1 },
   // `.prow`: minst 52 høy, 8 og 14 inn, 12 mellom.
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 14, minHeight: 52 },
