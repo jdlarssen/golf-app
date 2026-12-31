@@ -440,7 +440,8 @@ describe('useSearchToTop', () => {
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(reduceMotion);
     const place = { y: 900 };
     const onScroll = jest.fn();
-    const onLayout = jest.fn();
+    const frames: FrameRequestCallback[] = [];
+    jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((run) => frames.push(run));
     const isVisible = jest.spyOn(Keyboard, 'isVisible').mockReturnValue(false);
     const content = {};
     const measureLayout = jest.fn((_to: unknown, done: (x: number, y: number) => void) => done(0, place.y));
@@ -448,7 +449,7 @@ describe('useSearchToTop', () => {
     const { result } = await renderHook(() => useSearchToTop(), {
       wrapper: ({ children }) =>
         provided ? (
-          <SearchScrollView testID="list" contentContainerStyle={{ paddingBottom: 20 }} onScroll={onScroll} onLayout={onLayout}>
+          <SearchScrollView testID="list" contentContainerStyle={{ paddingBottom: 20 }} onScroll={onScroll}>
             {children}
           </SearchScrollView>
         ) : (
@@ -461,6 +462,9 @@ describe('useSearchToTop', () => {
     scrollTo.mockClear();
     await act(async () => result.current.ref(node));
     const list = () => screen.getByTestId('list');
+    const keyboardGoing = () =>
+      act(async () => listeners.keyboardWillHide?.({ endCoordinates: { height: 0, screenY: 667 } }));
+    const nextFrame = () => act(async () => frames.splice(0).forEach((run) => run(0)));
     return {
       field: result.current,
       scrollTo,
@@ -473,13 +477,12 @@ describe('useSearchToTop', () => {
           isVisible.mockReturnValue(true);
           listeners.keyboardDidShow?.({ endCoordinates: { height: 260, screenY: 407 } });
         }),
-      keyboardGone: () =>
-        act(async () => {
-          isVisible.mockReturnValue(false);
-          listeners.keyboardDidHide?.({ endCoordinates: { height: 0, screenY: 667 } });
-        }),
-      onLayout,
-      heightChanged: () => fireEvent(list(), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 375, height: 500 } } }),
+      keyboardGoing,
+      nextFrame,
+      keyboardGone: async () => {
+        await keyboardGoing();
+        await nextFrame();
+      },
       onScroll,
       scrolledTo: (y: number) =>
         act(async () => list().props.onScroll({ nativeEvent: { contentOffset: { x: 0, y } } })),
@@ -522,22 +525,23 @@ describe('useSearchToTop', () => {
     expect(roomBelow()).toBe(20);
   });
 
-  // The bottom menu is away while the keyboard is up. Taken away before the menu is back,
-  // the room leaves the page standing too high, and the button at its end is hidden.
-  it('keeps the room until the screen has its height back', async () => {
-    const { field: f, roomBelow, keyboardUp, heightChanged, onLayout } = await field();
+  // The bottom menu comes back on `keyboardWillHide`. Taken away before that, or together
+  // with it, the room leaves the end of the page behind the menu.
+  it('keeps the room until the bottom menu is back', async () => {
+    const { field: f, roomBelow, keyboardUp, keyboardGoing, nextFrame } = await field();
     f.onFocus();
     await keyboardUp();
     await act(async () => f.onBlur());
+    await nextFrame();
     expect(roomBelow()).toBe(407);
-    await heightChanged();
+    await keyboardGoing();
+    expect(roomBelow()).toBe(407);
+    await nextFrame();
     expect(roomBelow()).toBe(20);
-    // The screen's own listener still hears it.
-    expect(onLayout).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the room when you go on to another search field', async () => {
-    const { field: f, roomBelow, keyboardUp, heightChanged, keyboardGone } = await field();
+    const { field: f, roomBelow, keyboardUp, keyboardGone, nextFrame } = await field();
     f.onFocus();
     await keyboardUp();
     await act(async () => {
@@ -545,7 +549,7 @@ describe('useSearchToTop', () => {
       f.onFocus();
     });
     await keyboardUp();
-    await heightChanged();
+    await nextFrame();
     expect(roomBelow()).toBe(407);
     await act(async () => f.onBlur());
     await keyboardGone();
