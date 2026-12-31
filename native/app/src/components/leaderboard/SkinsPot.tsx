@@ -205,7 +205,7 @@ function Coin({
       accessibilityLabel={skinsCoinLabel(state, hole.holeNumber, count, winner)}
       testID={`skins-coin-${hole.holeNumber}`}
     >
-      <Text style={[styles.holeNumber, { color: numberColor }, state === 'current' && styles.semibold]}>
+      <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.holeNumber, { color: numberColor }, state === 'current' && styles.semibold]}>
         {hole.holeNumber}
       </Text>
       <View style={[styles.coin, coinStyle]} testID={`skins-coin-${hole.holeNumber}-${state}`}>

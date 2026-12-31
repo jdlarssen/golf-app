@@ -11,6 +11,10 @@ import { SkinsStanding } from './SkinsPot';
 import { TeamBoard } from './TeamBoard';
 import { WithdrawnPlayers } from './WithdrawnPlayers';
 import { RESULT_TEXT_CAP } from './resultTextCap';
+import { SkinsView } from './PotViews';
+import { RankMedal } from '../RankMedal';
+import { DISC_TEXT_CAP } from '../../theme';
+import type { SkinsHoleRow, SkinsResult } from '../../../../../lib/scoring/modes/types';
 import { textsAbove } from '../../test/textCaps';
 
 const before = Dimensions.get('window');
@@ -119,4 +123,37 @@ it('best ball: navnene på lederlaget står på egen linje under med stor skrift
   expect(screen.getAllByText(members)).toHaveLength(1);
   expect(screen.getByTestId('team-members')).toHaveTextContent(members);
   expect(screen.getByTestId('team-members').props.numberOfLines).toBeUndefined();
+});
+
+it.each(['live', 'finished'] as const)('lagtavla (%s): «Ditt lag» går ned, og delene under summen står på hver sin linje', async (variant) => {
+  await setFontScale(1);
+  await render(
+    <TeamBoard
+      model={{
+        variant,
+        pill: { text: 'pill', live: variant === 'live' },
+        rows: [
+          {
+            teamNumber: 1, name: 'Birdiejegerne', place: '1', leader: true, you: true, members: 'Bo og Cato', initials: ['BT', 'CT'],
+            total: '30', under: 'mot par · lag-hcp 7 · hull 17', dots: null, holesNote: null, movement: null, note: null, a11y: 'Lag 1', cardUserId: 'a',
+          },
+        ],
+        viewerTeam: 1, halves: null, lock: null, holeCard: null, teeShotCard: null, strip: null,
+      }}
+    />,
+  );
+  const name = () => StyleSheet.flatten(screen.getByText('Birdiejegerne').props.style);
+  const under = () => screen.getByTestId('team-row-1-under').props.children;
+  expect([wraps('team-name-line'), name().flexShrink ?? 0, under()]).toEqual([false, 0, 'mot par · lag-hcp 7 · hull 17']);
+  await setFontScale(1.35);
+  expect([wraps('team-name-line'), name().flexShrink, under()]).toEqual([true, 1, 'mot par\nlag-hcp 7\nhull 17']);
+});
+
+it('tallet i plassmedaljen og hullnummeret i skins vokser bare til taket', async () => {
+  await render(<RankMedal rank={10} medal={null} testID="medaljen" />);
+  expect(textsAbove('medaljen', DISC_TEXT_CAP)).toEqual([]);
+  const hole: SkinsHoleRow = { holeNumber: 18, par: 4, strokeIndex: 1, carriedIn: 0, atStake: 1, outcome: 'won', winnerUserId: 'a', skinsAwarded: 1, perPlayer: [] };
+  const result: SkinsResult = { kind: 'skins', scoring: 'net', holes: [hole], players: [{ userId: 'a', totalSkins: 1, holesWon: 1, rank: 1, tiedWith: [] }], carriedPot: 0 };
+  await render(<SkinsView result={result} status="finished" settlement={null} nameOf={() => NAME} />);
+  expect(screen.getByText('18', { includeHiddenElements: true }).props.maxFontSizeMultiplier).toBe(RESULT_TEXT_CAP);
 });

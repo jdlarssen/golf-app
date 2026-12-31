@@ -152,6 +152,13 @@ function BoardRow({
   // Små tekster på din rad er `text` i natt: `muted` er for svak mot `youFill`.
   const small = row.you && scheme === 'dark' ? colors.text : colors.muted;
   const num = live ? null : styles.tabular;
+  // Med stor skrift har navnet hele bredden: «Du» står under det, og pila på linja med prikkene.
+  const youBelow =
+    row.you && stacked ? (
+      <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.you, { color: colors.primary }]} testID="board-you-below">
+        {BOARD_TEXT.you}
+      </Text>
+    ) : null;
   // Navneskiltet bærer gullringen til lederen.
   const nameRings = [BOARD_PLAQUE_SHADOW, live && row.leader ? ring : null, winner ? ring : null].filter(Boolean);
 
@@ -205,16 +212,17 @@ function BoardRow({
             <View style={styles.nameTop}>
               <LineText maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.name, styles.shrink, { color: colors.text }]}>
                 {row.name}
-                {row.you ? (
+                {row.you && !stacked ? (
                   <Text style={[styles.you, { color: colors.primary }]}>
                     {' '}
                     {BOARD_TEXT.you}
                   </Text>
                 ) : null}
               </LineText>
-              <Movement movement={row.movement} small={small} />
+              {stacked ? null : <Movement movement={row.movement} small={small} />}
             </View>
-            <View style={styles.dotsLine}>
+            {youBelow}
+            <View style={[styles.dotsLine, stacked && styles.dotsLineStacked]} testID="board-dots-line">
               <View style={styles.dots}>
                 {row.recent.map((tone, index) => (
                   <View
@@ -224,6 +232,7 @@ function BoardRow({
                   />
                 ))}
               </View>
+              {stacked ? <Movement movement={row.movement} small={small} /> : null}
             </View>
           </>
         ) : (
@@ -235,12 +244,14 @@ function BoardRow({
                 >
                   {row.name}
                 </LineText>
-                {row.you ? <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.you, { color: colors.primary }]}>{BOARD_TEXT.you}</Text> : null}
+                {row.you && !stacked ? <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.you, { color: colors.primary }]}>{BOARD_TEXT.you}</Text> : null}
               </View>
             </View>
+            {winner ? null : youBelow}
             {winner ? (
               <View style={[styles.winnerSide, stacked && styles.winnerSideStacked]}>
                 <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.winnerWord, { color: colors.accentText }]}>{BOARD_APP_TEXT.winner}</Text>
+                {youBelow}
               </View>
             ) : null}
             {row.note ? (
@@ -440,7 +451,7 @@ const styles = StyleSheet.create({
   nameLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   finishedLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
   winnerSide: { alignItems: 'flex-end', gap: 3 },
-  winnerSideStacked: { alignItems: 'flex-start' },
+  winnerSideStacked: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8 },
   name: { ...interLine(15, 19), fontFamily: FONTS.sansSemiBold },
   nameWinnerText: { ...fraunces(600, 18) },
   you: { ...interLine(12, 15), fontFamily: FONTS.sansSemiBold },
@@ -453,6 +464,7 @@ const styles = StyleSheet.create({
   same: { ...interLine(11, 14), fontFamily: FONTS.sans },
   glyph: { fontFamily: FONTS.system, fontWeight: '600' },
   dotsLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6, height: 13 },
+  dotsLineStacked: { height: 'auto', minHeight: 13 },
   dots: { flexDirection: 'row', gap: 4, marginTop: 5 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   // Tegningen laster bare Fraunces 500 og 600, så hull-tallet uten vekt

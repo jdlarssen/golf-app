@@ -12,7 +12,7 @@
 // #E8C3A4 til #B07C52. Tallet på metallet er mørk skog i begge drakter.
 import { StyleSheet, Text, View } from 'react-native';
 import type { DiaryMedal } from '../lib/roundDiary';
-import { centeredLineTop, fraunces, frauncesNormalLine, useTheme } from '../theme';
+import { DISC_TEXT_CAP, centeredLineTop, fraunces, frauncesNormalLine, useTheme } from '../theme';
 import { MedalDisc } from './icons/Icons';
 
 const DEFAULT_SIZE = 24;
@@ -81,7 +81,7 @@ export function RankMedal({
       testID={testID}
     >
       {medal ? <Metal medal={medal} size={size} /> : null}
-      <Text style={[fraunces(600, fontSize), { color: medal ? METAL.ink : colors.text }]}>{rank}</Text>
+      <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[fraunces(600, fontSize), { color: medal ? METAL.ink : colors.text }]}>{rank}</Text>
     </View>
   );
 }
