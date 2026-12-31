@@ -343,7 +343,7 @@ function TeamView({
                       style={[styles.rowLine, { color: !captain && state === 'pending' ? colors.warningText : colors.muted }]}
                       testID={`team-page-row-${person.requestId}-status`}
                     >
-                      {captain ? TEAM_PAGE_TEXT.captain : memberStatusLine(state)}
+                      {captain ? TEAM_PAGE_TEXT.captain : memberStatusLine(person)}
                     </Text>
                   </View>
                   {actions.length > 0 ? (

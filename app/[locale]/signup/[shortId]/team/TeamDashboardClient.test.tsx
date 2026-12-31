@@ -43,7 +43,11 @@ function renderTeam(
   signupsClosed = false,
   started = false,
   inCup = false,
-  over: { per?: { status?: 'approved'; turnedDown?: true; seatOnly?: true }; captainStatus?: 'rejected'; teamSize?: number } = {},
+  over: {
+    per?: { status?: 'approved'; turnedDown?: true; seatOnly?: true; closedBy?: 'self' | 'organiser' };
+    captainStatus?: 'rejected';
+    teamSize?: number;
+  } = {},
 ) {
   return render(
     <TeamDashboardClient
@@ -59,11 +63,11 @@ function renderTeam(
       started={started}
       inCup={inCup}
       picker={mode === 'captain' ? { friends: [INGRID], friendLinkPath: null } : null}
-      captain={{ requestId: 'cap-1', userId: 'u-cap', displayName: 'Martin Berg', status: over.captainStatus ?? 'approved' }}
+      captain={{ requestId: 'cap-1', userId: 'u-cap', displayName: 'Martin Berg', status: over.captainStatus ?? 'approved', ...(over.captainStatus ? { closedBy: 'organiser' as const } : {}) }}
       members={[
         { requestId: 'req-ola', userId: 'u-ola', displayName: 'Ola Kompis', status: 'approved', isGuest: false, hasSeat: true },
         { requestId: 'req-kari', userId: 'u-kari', displayName: 'Kari Nord', status: 'pending', isGuest: false },
-        { requestId: 'req-per', userId: 'u-per', displayName: 'Per Hansen', status: 'rejected', isGuest: false, ...over.per },
+        { requestId: 'req-per', userId: 'u-per', displayName: 'Per Hansen', status: 'rejected', isGuest: false, closedBy: 'self', ...over.per },
         // #2607: a guest can never be captain.
         { requestId: 'req-gjest', userId: 'u-gjest', displayName: 'Gunn Gjest', status: 'approved', isGuest: true, hasSeat: true },
       ]}
@@ -100,8 +104,10 @@ describe('TeamDashboardClient — the captain (#2840 del 5)', () => {
   });
 
   it('#3192: a teammate the organiser turned down has no swap, and holds no seat', () => {
-    renderTeam('captain', 'cap-1', false, false, false, { per: { turnedDown: true } });
-    expect(within(screen.getByTestId('team-row-req-per')).queryByTestId('team-swap')).toBeNull();
+    renderTeam('captain', 'cap-1', false, false, false, { per: { turnedDown: true, closedBy: 'organiser' } });
+    const row = within(screen.getByTestId('team-row-req-per'));
+    expect(row.getByText('Ikke påmeldt')).toBeInTheDocument();
+    expect(row.queryByTestId('team-swap')).toBeNull();
     // Team of 5: the captain, Ola, Kari and Gunn. One seat is free, as on the server.
     expect(screen.getAllByTestId('team-pick-friend')).toHaveLength(1);
     const lineup = screen.getByRole('list', { name: 'Laget' });
@@ -250,6 +256,16 @@ describe('TeamDashboardClient — the teammate', () => {
     expect(screen.getByText('Martin vil ha deg med på laget')).toBeInTheDocument();
     expect(screen.getByText(/Sier du ja.*godkjenne laget/i)).toBeInTheDocument();
     expect(screen.getByTestId('team-accept')).toHaveTextContent('Bli med på laget');
+  });
+
+  it.each([
+    ['their own no', { closedBy: 'self' }, 'approved', 'Du takket nei'],
+    ['the organiser turned down the team', { closedBy: 'organiser' }, 'rejected', 'Arrangøren sa nei til laget'],
+    ['the organiser turned down only them', { closedBy: 'organiser' }, 'approved', 'Arrangøren sa nei til at du ble med'],
+    ['nobody answered', { closedBy: undefined }, 'approved', 'Du er ikke påmeldt'],
+  ] as const)('#3192: the line under the team name says who answered: %s', (_label, per, captain, line) => {
+    renderTeam('member', 'req-per', false, false, false, { per, ...(captain === 'rejected' ? { captainStatus: captain } : {}) });
+    expect(screen.getByText(line)).toBeInTheDocument();
   });
 
   it('#3192: a teammate who was turned down still stands on the page they open', () => {

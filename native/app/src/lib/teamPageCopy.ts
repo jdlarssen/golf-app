@@ -4,11 +4,11 @@
 // Tegningen v3.1, «3. Lagsiden», er fasiten, og ordene derfra står ordrett. Feilene som
 // også finnes på påmeldingen, er de samme som der (`roundInviteCopy.ts`,
 // `teamSignupCopy.ts`). Resten er appens egne, gått gjennom `humanizer`.
-import type { AppTeamPageTeam } from '../../../../lib/games/appRoundInviteView';
+import type { AppTeamPageMember, AppTeamPageTeam } from '../../../../lib/games/appRoundInviteView';
 import type { TeamPageActionFailure, TeamPageLoadFailure } from '../data/teamPage';
 import { ROUND_INVITE_TEXT, describeRoundInviteLoadFailure } from './roundInviteCopy';
 import { OFFLINE_NOTE } from './rosterCopy';
-import { answeredYes, freeSlotCount, isClosedTeam, memberState, type MemberState } from './teamPageModel';
+import { answeredYes, freeSlotCount, isClosedTeam, memberState, ownClosedAnswer } from './teamPageModel';
 import { TEAM_SIGNUP_TEXT, firstName } from './teamSignupCopy';
 import { WEB_LINK_TEXT } from './webLink';
 
@@ -18,6 +18,8 @@ export const TEAM_PAGE_TEXT = {
   approved: 'Med på laget',
   pending: 'Venter på svar',
   declined: 'Takket nei',
+  /** Forespørselen er lukket uten at spilleren sa nei selv (#3192). */
+  notSignedUp: 'Ikke påmeldt',
   captain: 'Kaptein',
   swap: 'Bytt med en venn',
   pickFriend: 'Velg en venn',
@@ -66,12 +68,26 @@ export const TEAM_PAGE_TEXT = {
   metaMemberIn: 'du er med på laget',
   metaMemberPending: 'du har ikke svart ennå',
   metaMemberDeclined: 'du takket nei',
+  metaMemberTeamTurnedDown: 'arrangøren sa nei til laget',
+  metaMemberTurnedDown: 'arrangøren sa nei til at du ble med',
+  metaMemberOut: 'du er ikke påmeldt',
 } as const;
 
-/** «Med på laget», «Venter på svar» eller «Takket nei». */
-export function memberStatusLine(state: MemberState): string {
-  return state === 'approved' ? TEAM_PAGE_TEXT.approved : state === 'pending' ? TEAM_PAGE_TEXT.pending : TEAM_PAGE_TEXT.declined;
+/** «Med på laget», «Venter på svar», «Takket nei» for spillerens eget nei, ellers «Ikke påmeldt». */
+export function memberStatusLine(member: Pick<AppTeamPageMember, 'status' | 'closedBy'>): string {
+  const state = memberState(member.status);
+  if (state === 'approved') return TEAM_PAGE_TEXT.approved;
+  if (state === 'pending') return TEAM_PAGE_TEXT.pending;
+  return member.closedBy === 'self' ? TEAM_PAGE_TEXT.declined : TEAM_PAGE_TEXT.notSignedUp;
 }
+
+/** Medspillerens egen lukkede forespørsel: linja sier hvem som svarte (#3192). */
+const OWN_CLOSED_LINE: Record<ReturnType<typeof ownClosedAnswer>, string> = {
+  self: TEAM_PAGE_TEXT.metaMemberDeclined,
+  team: TEAM_PAGE_TEXT.metaMemberTeamTurnedDown,
+  organiser: TEAM_PAGE_TEXT.metaMemberTurnedDown,
+  none: TEAM_PAGE_TEXT.metaMemberOut,
+};
 
 /** Skjermleserens navn på «•••»: «Kari Nord, flere valg». */
 export function moreLabel(name: string | null): string {
@@ -107,7 +123,7 @@ export function teamMetaLine(team: AppTeamPageTeam): string {
       ? TEAM_PAGE_TEXT.metaMemberIn
       : state === 'pending'
         ? TEAM_PAGE_TEXT.metaMemberPending
-        : TEAM_PAGE_TEXT.metaMemberDeclined;
+        : OWN_CLOSED_LINE[ownClosedAnswer(team)];
   return [team.game.name, own].join(' · ');
 }
 

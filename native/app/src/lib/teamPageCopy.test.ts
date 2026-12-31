@@ -56,9 +56,19 @@ describe('tegningens ord', () => {
   it.each([
     ['approved', 'Med på laget'],
     ['pending', 'Venter på svar'],
-    ['declined', 'Takket nei'],
-  ] as const)('%s er «%s»', (state, text) => {
-    expect(memberStatusLine(state)).toBe(text);
+  ] as const)('%s er «%s»', (status, text) => {
+    expect(memberStatusLine({ status })).toBe(text);
+  });
+
+  it.each([
+    ['rejected', 'self', 'Takket nei'],
+    ['withdrawn', 'self', 'Takket nei'],
+    ['rejected', 'organiser', 'Ikke påmeldt'],
+    ['withdrawn', undefined, 'Ikke påmeldt'],
+  ] as const)('#3192: raden sier hvem som svarte: %s av %s er «%s», som på nettet', (status, closedBy, text) => {
+    expect(memberStatusLine({ status, closedBy })).toBe(text);
+    const web = source.signup.memberStatus;
+    expect(text).toBe(closedBy === 'self' ? web.rejected : web.notSignedUp);
   });
 
   it('kapteinen: «Onsdagsgolfen · påmeldt · 2 av 3 har svart ja»', () => {
@@ -88,9 +98,31 @@ describe('tegningens ord', () => {
   it.each([
     ['approved', 'Onsdagsgolfen · du er med på laget'],
     ['pending', 'Onsdagsgolfen · du har ikke svart ennå'],
-    ['rejected', 'Onsdagsgolfen · du takket nei'],
   ] as const)('medspilleren, %s: «%s»', (myStatus, line) => {
     expect(teamMetaLine(team({ kind: 'member', myStatus }))).toBe(line);
+  });
+
+  it.each([
+    ['self', 'approved', 'memberDeclined', 'du takket nei'],
+    ['organiser', 'rejected', 'memberTeamTurnedDown', 'arrangøren sa nei til laget'],
+    ['organiser', 'approved', 'memberTurnedDown', 'arrangøren sa nei til at du ble med'],
+    [undefined, 'approved', 'memberOut', 'du er ikke påmeldt'],
+  ] as const)('#3192: medspillerens linje sier hvem som svarte: %s, kapteinen %s', (closedBy, captainStatus, key, line) => {
+    const value = team({
+      kind: 'member',
+      myRowId: 'r-Per Hansen',
+      myStatus: 'rejected',
+      captain: {
+        requestId: 'r-meg',
+        userId: 'u-meg',
+        displayName: 'Martin Berg',
+        status: captainStatus,
+        ...(captainStatus === 'rejected' ? { closedBy: 'organiser' as const } : {}),
+      },
+      members: [{ ...member('Per Hansen', 'rejected'), ...(closedBy ? { closedBy } : {}) }],
+    });
+    expect(teamMetaLine(value)).toBe(`Onsdagsgolfen · ${line}`);
+    expect(source.signup.teamPage[key].toLowerCase()).toBe(line);
   });
 
   it('raden på runden: «Laget ditt · 2 av 3 har svart ja»', () => {

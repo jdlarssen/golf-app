@@ -24,11 +24,12 @@ import {
   memberState,
   menuActions,
   orderedMembers,
+  ownClosedAnswer,
 } from '../../../../lib/games/teamPageModel';
 
 // Reglene bor i `lib/games/teamPageModel.ts`, som nettets lagside også leser (#2840 del 5).
 // Her er bare appens innpakning med hele laget som inndata.
-export { memberState, menuActions, orderedMembers };
+export { memberState, menuActions, orderedMembers, ownClosedAnswer };
 export type { MemberState, MenuAction } from '../../../../lib/games/teamPageModel';
 
 /** Kapteinens forespørsel er lukket, så laget er ikke påmeldt. */

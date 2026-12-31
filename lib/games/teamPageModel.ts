@@ -29,7 +29,7 @@ import type {
 
 export type MemberState = 'approved' | 'pending' | 'declined';
 
-/** `rejected` (said no) and `withdrawn` (left) both read «Takket nei». */
+/** `rejected` and `withdrawn` are both closed; `closedBy` says who answered. */
 export function memberState(status: TeamRequestStatus): MemberState {
   if (status === 'approved') return 'approved';
   if (status === 'pending') return 'pending';
@@ -74,6 +74,21 @@ export function answeredYes(
 /** The captain's request is closed. `captain` is null when the row is unknown. */
 export function isTeamClosed(captain: { status: TeamRequestStatus } | null): boolean {
   return captain !== null && memberState(captain.status) === 'declined';
+}
+
+/**
+ * #3192: who answered, for the line under the team name on a teammate's closed
+ * request: `self` (their own no), `team` (the organiser turned down the whole
+ * team), `organiser` (only them) or `none`.
+ */
+export function ownClosedAnswer(team: {
+  myRowId: string;
+  captain: Pick<AppTeamPagePerson, 'status' | 'closedBy'> | null;
+  members: readonly Pick<AppTeamPageMember, 'requestId' | 'closedBy'>[];
+}): 'self' | 'team' | 'organiser' | 'none' {
+  const own = team.members.find((m) => m.requestId === team.myRowId)?.closedBy;
+  if (own !== 'organiser') return own ?? 'none';
+  return team.captain?.closedBy === 'organiser' ? 'team' : 'organiser';
 }
 
 export type MenuAction = 'resend' | 'transfer' | 'remove';

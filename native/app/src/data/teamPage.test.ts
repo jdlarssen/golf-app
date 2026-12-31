@@ -113,6 +113,20 @@ describe('fetchTeamPage', () => {
     ]);
   });
 
+  it('#3192: hvem som lukket forespørselen, kommer med for kapteinen og medspillerne; et ukjent svar faller bort', async () => {
+    const ola = { requestId: 'r3', userId: 'u3', displayName: 'Ola', status: 'rejected', isGuest: false };
+    const captain = { requestId: 'r1', userId: 'u1', displayName: 'Kari', status: 'rejected' };
+    respondWith(200, {
+      ...CAPTAIN,
+      captain: { ...captain, closedBy: 'organiser' },
+      members: [{ ...ola, closedBy: 'self' }, { ...ola, closedBy: 'noen' }],
+    });
+    const result = await teamPage().fetchTeamPage(SHORT_ID);
+    if (!result.ok || result.view.kind !== 'captain') throw new Error('forventet kapteinens visning');
+    expect(result.view.captain).toEqual({ ...captain, closedBy: 'organiser' });
+    expect(result.view.members).toEqual([{ ...ola, closedBy: 'self' }, ola]);
+  });
+
   it('#3192: en spiller med plass, og en arrangøren har satt på laget, beholder merkene sine', async () => {
     const ola = { requestId: 'r3', userId: 'u3', displayName: 'Ola', status: 'approved', isGuest: false };
     respondWith(200, { ...CAPTAIN, members: [{ ...ola, hasSeat: true, seatOnly: true }, { ...ola, hasSeat: 'ja', seatOnly: 1 }] });

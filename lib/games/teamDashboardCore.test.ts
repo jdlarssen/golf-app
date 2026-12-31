@@ -1053,6 +1053,38 @@ describe('loadTeamDashboard', () => {
     expect(view.members.map((m) => m.hasSeat)).toEqual([undefined, undefined]);
   });
 
+  it('#3192: says who closed a request: the player, the organiser, or nobody named', async () => {
+    const row = { is_team_captain: false, team_name: 'Lag A', team_request_id: CAPTAIN_REQUEST_ID };
+    adminMock = buildSupabaseMock([
+      myRow({ status: 'rejected' }),
+      {
+        data: [
+          { id: CAPTAIN_REQUEST_ID, user_id: CAPTAIN_ID, status: 'rejected', is_team_captain: true, team_name: 'Lag A', team_request_id: null, decided_by_user_id: ORGANISER_ID },
+          { ...row, id: 'r1', user_id: 'self-no', status: 'rejected', decided_by_user_id: 'self-no' },
+          { ...row, id: 'r2', user_id: 'self-left', status: 'withdrawn', decided_by_user_id: 'self-left' },
+          { ...row, id: 'r3', user_id: 'organiser-no', status: 'rejected', decided_by_user_id: ORGANISER_ID },
+          { ...row, id: 'r4', user_id: 'captain-left', status: 'withdrawn', decided_by_user_id: CAPTAIN_ID },
+          { ...row, id: 'r5', user_id: 'started', status: 'rejected', decided_by_user_id: null },
+          { ...row, id: 'r6', user_id: 'yes', status: 'approved', decided_by_user_id: 'yes' },
+        ],
+        error: null,
+      },
+      { data: [], error: null },
+      { data: [], error: null },
+    ]);
+    const view = await loadTeamDashboard(SHORT_ID, CAPTAIN_ID);
+    if (view.kind !== 'captain') throw new Error(`expected captain, got ${view.kind}`);
+    expect(view.captain?.closedBy).toBe('organiser');
+    expect(Object.fromEntries(view.members.map((m) => [m.userId, m.closedBy]))).toEqual({
+      'self-no': 'self',
+      'self-left': 'self',
+      'organiser-no': 'organiser',
+      'captain-left': undefined,
+      started: undefined,
+      yes: undefined,
+    });
+  });
+
   it('#3192: a player seated on the team counts as on it, with a closed request or with none', async () => {
     adminMock = buildSupabaseMock([
       myRow({}),
