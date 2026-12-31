@@ -70,9 +70,9 @@ export function TeamBoard({
       {model.halves ? (
         <View style={styles.halves} testID="team-board-halves">
           <Text style={[styles.halfText, { color: colors.muted }]}>{model.halves.shown}</Text>
-          <View style={styles.hidden}>
+          <View style={styles.hidden} testID="team-board-hidden">
             <TavleLaasIcon color={colors.muted} size={12} strokeWidth={2} />
-            <Text style={[styles.halfText, { color: colors.muted }]}>{model.halves.hidden}</Text>
+            <Text style={[styles.halfText, styles.hiddenText, { color: colors.muted }]}>{model.halves.hidden}</Text>
           </View>
         </View>
       ) : null}
@@ -467,10 +467,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
   },
-  hidden: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  // Med stor skrift går teksten ved låsen over to linjer; «Hull 1–9» står.
+  hidden: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  hiddenText: { flexShrink: 1 },
   halfText: {
-    flexShrink: 1,
     ...interLine(12, 15),
     fontFamily: FONTS.sansSemiBold,
   },

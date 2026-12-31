@@ -36,7 +36,7 @@ import {
 } from '../lib/teamPageCopy';
 import { TEAM_SIGNUP_TEXT, friendTeamLine, noHitLine } from '../lib/teamSignupCopy';
 import type { ScreenProps } from '../navigation';
-import { FONTS, interLine, useTheme } from '../theme';
+import { FONTS, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 export function TeamSlotPicker({ navigation, route }: ScreenProps<'TeamSlotPicker'>) {
   const { shortId, teamName, open, replaceRequestId, teamUserIds, unavailableFriendIds } = route.params;
@@ -103,7 +103,7 @@ export function TeamSlotPicker({ navigation, route }: ScreenProps<'TeamSlotPicke
         testID="team-slot-scroll"
       >
         <View style={styles.head}>
-          <Text style={[teamStyles.heading, { color: colors.text }]} accessibilityRole="header" testID="team-slot-title">
+          <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[teamStyles.heading, { color: colors.text }]} accessibilityRole="header" testID="team-slot-title">
             {TEAM_PAGE_TEXT.pickerTitle}
           </Text>
           <Text style={[teamStyles.meta, { color: colors.muted }]} testID="team-slot-meta">

@@ -30,7 +30,7 @@
 // Selve setningene er dekket av `lib/endGameCopy.test.ts`; det som testes her
 // er at riktig oversetter brukes på riktig sted.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { bottomPadding, setBottomInset } from '../test/safeAreaMock';
 import { fetchCupManage } from '../data/cupManage';
@@ -502,6 +502,11 @@ describe('EndGame', () => {
     expect(screen.getByTestId('end-game-slot-ld-1')).toHaveTextContent('Lengste drive #1 · hull 9', { exact: false });
     expect(screen.getByTestId('end-game-slot-ctp-1')).toHaveTextContent('Nærmest pinnen #1 · hull 7', { exact: false });
     expect(screen.getByTestId('end-game-slot-ctp-2')).toHaveTextContent('Nærmest pinnen #2', { exact: false });
+    // #3044: navnet på raden viker for ordet, så «Endre» og «Velg vinner» ikke deles midt i.
+    for (const word of screen.getAllByText('Velg vinner')) {
+      expect(StyleSheet.flatten(word.props.style).flexShrink).toBeUndefined();
+    }
+    expect(StyleSheet.flatten(screen.getByText('Se alle leveringene').props.style).flexShrink).toBe(1);
 
     await fireEvent.press(screen.getByTestId('end-game-slot-ctp-1'));
     expect(screen.getByText('Kår vinneren · hull 7')).toBeTruthy();

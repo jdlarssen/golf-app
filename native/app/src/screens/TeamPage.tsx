@@ -68,7 +68,7 @@ import {
 } from '../lib/teamPageModel';
 import { TEAM_SIGNUP_TEXT, firstName, inviteTitle, teamRoundLine } from '../lib/teamSignupCopy';
 import type { ScreenProps } from '../navigation';
-import { FONTS, PILL, TAP, fraunces, interLine, sheetScrim, useTheme } from '../theme';
+import { FONTS, PILL, TAP, fraunces, interLine, sheetScrim, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 export function TeamPage({ navigation, route }: ScreenProps<'TeamPage'>) {
   const { colors, ui } = useTheme();
@@ -285,7 +285,7 @@ function TeamView({
     <View style={[styles.root, { backgroundColor: colors.bg }]} testID={`team-page-${team.kind}`}>
       <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 20 }]}>
         <View style={styles.head}>
-          <Text style={[teamStyles.heading, { color: colors.text }]} accessibilityRole="header" testID="team-page-title">
+          <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[teamStyles.heading, { color: colors.text }]} accessibilityRole="header" testID="team-page-title">
             {title}
           </Text>
           <Text style={[teamStyles.meta, { color: colors.muted }]} testID="team-page-meta">
@@ -614,7 +614,7 @@ function AttachView({
     <View style={[styles.root, { backgroundColor: colors.bg }]} testID="team-page-attach">
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.head}>
-          <Text style={[teamStyles.heading, { color: colors.text }]} accessibilityRole="header" testID="team-page-title">
+          <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[teamStyles.heading, { color: colors.text }]} accessibilityRole="header" testID="team-page-title">
             {view.teamName ?? view.game.name}
           </Text>
           <Text style={[teamStyles.meta, { color: colors.muted }]} testID="team-page-meta">
