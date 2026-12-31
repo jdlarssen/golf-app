@@ -134,8 +134,18 @@ describe('groupOrder: the order the group plays the holes (#3174)', () => {
     ['has played the round', FROM_TEN],
     ['corrected hole 10 at the end', [...range(11, 18), 1, 2, 10]],
     ['corrected hole 1 at the end', [...range(10, 18), 2, 3, 1]],
+    ['forgot hole 18', [...range(10, 17), 1, 2]],
+    ['skipped hole 12', [10, 11, ...range(13, 18), 1, 2]],
   ])('a group from hole 10 that %s', (_label, order) => {
     expect(groupOrder(ALL, 'first_tee', enteredHoles(rows(order)))).toEqual(FROM_TEN);
+  });
+
+  it.each([
+    ['entered 10–12 before 1–9', [10, 11, 12, ...range(1, 9)]],
+    ['entered hole 10 before 1–9', [10, ...range(1, 9), 11, 12]],
+    ['corrected all of 1–9 on hole 12', [...range(10, 12), ...range(1, 9)]],
+  ])('a group from hole 1 that %s is still from hole 1', (_label, order) => {
+    expect(groupOrder(ALL, 'first_tee', enteredHoles(rows(order)))).toEqual(ALL);
   });
 
   it('a group from hole 1 is unchanged, however far it has come', () => {

@@ -197,6 +197,25 @@ describe('computeLiveBoard — the last five holes', () => {
     expect([p.rank, p.movement]).toEqual([1, 1]);
   });
 
+  it('two on hole 12 have the same last five, though one entered 10–12 before 1–9 (#3174)', () => {
+    const entered = (user: string, holes: readonly number[]) =>
+      holes.map((hole_number, i) => ({
+        user_id: user,
+        hole_number,
+        strokes: 4,
+        client_updated_at: new Date(Date.UTC(2026, 5, 1, 9, i)).toISOString(),
+      }));
+    const b = board({
+      game: game({ hole_from: 1, hole_to: 18 }),
+      players: [player('kari'), player('ola')],
+      scores: [
+        ...entered('kari', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]),
+        ...entered('ola', [10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9]),
+      ],
+    });
+    for (const row of b.rows) expect(row.recentHoles.map((h) => h.holeNumber)).toEqual([8, 9, 10, 11, 12]);
+  });
+
   it('shows fewer dots when fewer than five holes are played', () => {
     const b = board({ players: [player('p')], scores: card('p', { 1: 4, 2: 5 }) });
     expect(b.rows[0].recent).toEqual(['par', 'over1']);
