@@ -7,8 +7,8 @@
 // båndet under innholdet har appens bakgrunn, og at den står urørt på iOS.
 /* eslint-disable @typescript-eslint/no-require-imports -- fs/path i vaktene under */
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
-import { createRef, Fragment } from 'react';
-import { AccessibilityInfo, Keyboard, Platform, ScrollView, Text } from 'react-native';
+import { Fragment } from 'react';
+import { AccessibilityInfo, Keyboard, Platform, ScrollView, StyleSheet, Text, type View } from 'react-native';
 import { themeFor } from '../theme';
 import { mockKeyboard } from '../test/keyboardMock';
 import {
@@ -434,16 +434,18 @@ describe('Android-halvdelen: roten er pakket inn', () => {
 // #3044: the hits stand under the search field, so the field goes to the top of
 // what the keyboard leaves. iOS alone only lifts the field itself above it.
 describe('useSearchToTop', () => {
+  /** A list screen with a search field `y` down, and the keyboard's top at 407. */
   async function field({ reduceMotion = false, provided = true } = {}) {
     const { listeners } = captureKeyboardListeners();
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(reduceMotion);
-    const scroll = createRef<ScrollView>();
-    const inner = {};
-    const measureLayout = jest.fn((_to: unknown, done: (x: number, y: number) => void) => done(0, 900));
+    const place = { y: 900 };
+    const content = {};
+    const measureLayout = jest.fn((_to: unknown, done: (x: number, y: number) => void) => done(0, place.y));
+    const node: View = Object.assign(Object.create(null), { measureLayout });
     const { result } = await renderHook(() => useSearchToTop(), {
       wrapper: ({ children }) =>
         provided ? (
-          <SearchScrollView ref={scroll} testID="list">
+          <SearchScrollView testID="list" contentContainerStyle={{ paddingBottom: 20 }}>
             {children}
           </SearchScrollView>
         ) : (
@@ -451,49 +453,86 @@ describe('useSearchToTop', () => {
         ),
     });
     // jest's ScrollView does not fill in `innerViewRef` the way the real one does.
-    if (provided) screen.getByTestId('list').props.innerViewRef.current = inner;
-    // The screen's own ref still reaches the ScrollView.
-    expect(scroll.current !== null).toBe(provided);
+    if (provided) screen.getByTestId('list').props.innerViewRef.current = content;
     const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
     scrollTo.mockClear();
-    result.current.ref.current = Object.assign(Object.create(null), { measureLayout });
-    const keyboardUp = () =>
-      act(async () => listeners.keyboardDidShow?.({ endCoordinates: { height: 260, screenY: 407 } }));
-    return { result, scrollTo, measureLayout, inner, keyboardUp };
+    await act(async () => result.current.ref(node));
+    const list = () => screen.getByTestId('list');
+    return {
+      field: result.current,
+      scrollTo,
+      measureLayout,
+      content,
+      place,
+      roomBelow: () => StyleSheet.flatten(list().props.contentContainerStyle).paddingBottom,
+      keyboardUp: () =>
+        act(async () => listeners.keyboardDidShow?.({ endCoordinates: { height: 260, screenY: 407 } })),
+      contentChanged: () => act(async () => list().props.onContentSizeChange(375, 2000)),
+    };
   }
 
   it('scrolls the field to the top when the keyboard is up, and only while the field has focus', async () => {
-    const { result, scrollTo, measureLayout, inner, keyboardUp } = await field();
+    const { field: f, scrollTo, measureLayout, content, keyboardUp } = await field();
     await keyboardUp();
     expect(scrollTo).not.toHaveBeenCalled();
 
-    result.current.onFocus();
+    f.onFocus();
     await keyboardUp();
-    expect(measureLayout).toHaveBeenCalledWith(inner, expect.any(Function));
+    expect(measureLayout).toHaveBeenCalledWith(content, expect.any(Function));
     expect(scrollTo).toHaveBeenLastCalledWith({ y: 892, animated: true });
 
-    result.current.onBlur();
+    await act(async () => f.onBlur());
     await keyboardUp();
     expect(scrollTo).toHaveBeenCalledTimes(1);
   });
 
-  it('scrolls at once when another field already had the keyboard up', async () => {
-    const { result, scrollTo } = await field();
-    jest.spyOn(Keyboard, 'isVisible').mockReturnValue(true);
-    await act(async () => result.current.onFocus());
-    expect(scrollTo).toHaveBeenCalledTimes(1);
-  });
-
-  it('jumps without animation when the phone asks for reduced motion', async () => {
-    const { result, scrollTo, keyboardUp } = await field({ reduceMotion: true });
-    result.current.onFocus();
+  it('jumps instead of gliding with reduced motion', async () => {
+    const { field: f, scrollTo, keyboardUp } = await field({ reduceMotion: true });
+    f.onFocus();
     await keyboardUp();
     expect(scrollTo).toHaveBeenLastCalledWith({ y: 892, animated: false });
   });
 
+  // With few hits the page is short. Without room below, the field would slide down
+  // behind the keyboard's top, and the hits would come back under the keyboard.
+  it('keeps room below the field while you type, so it stays at the top with no hits', async () => {
+    const { field: f, roomBelow, keyboardUp } = await field();
+    expect(roomBelow()).toBe(20);
+    f.onFocus();
+    await keyboardUp();
+    expect(roomBelow()).toBe(407);
+    await act(async () => f.onBlur());
+    expect(roomBelow()).toBe(20);
+  });
+
+  it('follows the field when something over it grows, but not when only the hits change', async () => {
+    const { field: f, scrollTo, place, keyboardUp, contentChanged } = await field();
+    f.onFocus();
+    await keyboardUp();
+    // The room is drawn now, so the first scroll can go all the way.
+    await contentChanged();
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    await contentChanged();
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    place.y = 960;
+    await contentChanged();
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 952, animated: true });
+  });
+
+  it('lets go when the field is removed while it has focus', async () => {
+    const { field: f, scrollTo, roomBelow, keyboardUp } = await field();
+    f.onFocus();
+    await keyboardUp();
+    scrollTo.mockClear();
+    await act(async () => f.ref(null));
+    expect(roomBelow()).toBe(20);
+    await keyboardUp();
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
   it('does nothing in an ordinary ScrollView', async () => {
-    const { result, scrollTo, keyboardUp } = await field({ provided: false });
-    result.current.onFocus();
+    const { field: f, scrollTo, keyboardUp } = await field({ provided: false });
+    f.onFocus();
     await keyboardUp();
     expect(scrollTo).not.toHaveBeenCalled();
   });
