@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/Button';
 import { GuestBadge } from '@/components/ui/GuestBadge';
 import type { LinkClient } from '@/lib/scoringLink/linkClient';
+import { goesOnToHoleOne } from '@/lib/scoringLink/cardProgress';
 import { gamesOn, rowsOn, sharesBallOn } from '@/lib/scoringLink/cardRows';
 import { strokeOn, type StoredLink } from '@/lib/scoringLink/storedLink';
 import type { LinkCard } from '@/lib/scoringLink/types';
@@ -36,6 +37,7 @@ export function HoleView({
   const rows = rowsOn(card, hole);
   const pars = [...new Set(rows.map((row) => row.par))].sort();
   const last = hole === 18;
+  const toHoleOne = !complete && goesOnToHoleOne(stored, hole);
 
   return (
     <>
@@ -145,10 +147,15 @@ export function HoleView({
         <Button
           size="large"
           className="h-auto! min-h-[52px] w-full py-2"
-          onClick={last || complete ? onDeliver : () => client.showHole(hole + 1)}
+          onClick={toHoleOne ? () => client.showHole(1) : last || complete ? onDeliver : () => client.showHole(hole + 1)}
         >
-          {last || complete ? t('toDelivery') : t('nextHole')}
+          {toHoleOne ? `${t('nextHole')} · 1` : last || complete ? t('toDelivery') : t('nextHole')}
         </Button>
+        {toHoleOne && (
+          <Button size="medium" variant="secondary" className="mt-2.5 w-full" onClick={onDeliver}>
+            {t('toDelivery')}
+          </Button>
+        )}
       </div>
     </>
   );

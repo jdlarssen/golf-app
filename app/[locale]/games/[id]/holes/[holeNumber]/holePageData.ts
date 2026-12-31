@@ -14,6 +14,7 @@ import type { GameForHole, PlayerForHole } from '@/lib/games/getGameWithPlayers'
 import type { SegmentSibling } from '@/lib/games/segmentSibling';
 import { getWolfChoices } from '@/lib/wolf/getWolfChoices';
 import { getBingoBangoBongoHoles } from '@/lib/bbb/getBingoBangoBongoHoles';
+import { MAX_FLIGHT_SIZE } from '@/lib/games/flightScope';
 import { scoredHoleNumbers, scoreOwnerUserIds } from '@/lib/games/scoreOwner';
 import { formerTeamRowOwnerIds, teamScoreOwnerId } from '@/lib/games/teamCaptain';
 import { computeGreenCenter } from '@/lib/geo/greenCenter';
@@ -177,6 +178,9 @@ export async function fetchHolePageData(args: {
   } = args;
   const { isWolf, isSkins, isBBB, isPatsome, isMiniCup } = modes;
   const sideReads = planSideContestReads(game, holeNumber, canReportSideClaims);
+  // #3174: whose strokes `holeOneIsNext` asks about. A large game without flights is several groups.
+  const oneGroup = isWolf || playerIds.length <= MAX_FLIGHT_SIZE;
+  const groupIds = oneGroup ? [...playerIds, ...flightFormerRowOwnerIds] : [];
 
   // Round 2 — ONE Promise.all wave with everything the page needs up front:
   // course name, hole row, flight scores, the user's completed holes, plus the
@@ -235,12 +239,12 @@ export async function fetchHolePageData(args: {
         .eq('game_id', gameId)
         .in(
           'user_id',
-          scoreOwnerUserIds(
+          [...new Set([...groupIds, ...scoreOwnerUserIds(
             cardModeOf(game.game_mode, game.mode_config),
             userId,
             myTeamScoreOwnerId,
             myFormerTeamRowOwnerIds,
-          ),
+          )])],
         )
         .not('strokes', 'is', null)
         .returns<{ hole_number: number; user_id: string }[]>(),

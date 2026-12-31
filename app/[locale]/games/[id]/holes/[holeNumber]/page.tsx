@@ -14,6 +14,7 @@ import { getGameWithPlayers } from '@/lib/games/getGameWithPlayers';
 import { nonPlayerGameDoor } from '@/lib/games/nonPlayerGameDoor';
 import { formerTeamRowOwnerIds, teamScoreOwnerId } from '@/lib/games/teamCaptain';
 import { holeNumbersForRange } from '@/lib/games/holeScope';
+import { holesLockedByTeam } from '@/lib/games/teamDelivered';
 import { HoleClient } from './HoleClient';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { HoleTopBanners } from './HoleTopBanners';
@@ -354,6 +355,11 @@ export default async function HolePage({ params }: { params: Params }) {
         gameMode={game.game_mode}
         cardMode={cardMode}
         holeRange={holeRangeForGame(game)}
+        groupHoles={[
+          ...(data.myScoredHolesRes.data ?? []).map((row) => row.hole_number),
+          // Hole 1 is done when a teammate's delivery has locked it.
+          ...holesLockedByTeam(cardMode, [1], allPlayers.filter((p) => me.team_number != null && p.team_number === me.team_number)),
+        ]}
         withdrawn={me.withdrawn_at != null}
         selfWithdrawn={me.withdrawn_by_user_id === userId}
         currentHole={holeNumber}
