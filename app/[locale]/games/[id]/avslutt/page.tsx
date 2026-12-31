@@ -44,7 +44,7 @@ import { endGameMarkingWithdrawals } from '@/app/[locale]/admin/games/[id]/avslu
 import { remindMissingPlayers } from './actions';
 import { MissingChoicesNote } from '@/components/games/MissingChoicesNote';
 import { OpenMatchesNote } from '@/components/games/OpenMatchesNote';
-import { openHoleLines, withdrawalNotes } from '@/lib/games/withdrawalNotes';
+import { withdrawalNotes } from '@/lib/games/withdrawalNotes';
 import { TeeShotOrganizerNotice } from '@/components/games/TeeShotOrganizerNotice';
 
 type Params = Promise<{ id: string }>;
@@ -229,21 +229,23 @@ export default async function CreatorAvsluttPage({
   }));
 
   // #3209: in Byttelag a hole without a score can take points from the others.
-  const mixedRound = missing.length > 0 && game.game_mode === 'mixed_round' ? await withdrawalNotes(game) : null;
+  const mixedRound = game.game_mode === 'mixed_round' ? await withdrawalNotes(game) : null;
   const own = missing.filter((gp) => gp.user_id === role.userId).map((gp) => ({ userId: gp.user_id, name: null }));
   const others = missing
     .filter((gp) => gp.user_id !== role.userId)
     .map((gp) => ({ userId: gp.user_id, name: displayName(gp) }));
   // The organiser has no tick on their own row, so only the others can be withdrawn here.
-  const ending = mixedRound?.ending(others);
+  const ending = missing.length > 0 ? mixedRound?.ending(others) : undefined;
   const ownMissing = mixedRound?.missing(own) ?? [];
   const openHoles =
-    missing.length === 0 && game.game_mode === 'mixed_round'
-      ? await openHoleLines(game, (id) => {
-          const gp = gamePlayers.find((p) => p.user_id === id);
-          return gp ? displayName(gp) : '';
-        })
-      : [];
+    mixedRound?.openHoles(
+      (id) => {
+        const gp = gamePlayers.find((p) => p.user_id === id);
+        return gp ? displayName(gp) : '';
+      },
+      // With side winners to pick, the page has no ticks.
+      sideOn ? [] : others.map(({ userId }) => userId),
+    ) ?? [];
   const noteLines = (notes: string[]) =>
     [...new Set(notes)].map((note) => (
       <p key={note} data-testid="missing-scores" className="text-sm text-muted">{note}</p>
@@ -407,7 +409,7 @@ export default async function CreatorAvsluttPage({
           </p>
         </LeagueFinishNote>
         <HolesLeftNote gameId={gameId} />
-        {noteLines([...ownMissing, ...(ending?.notes ?? [])])}
+        {noteLines([...ownMissing, ...(ending?.notes ?? []), ...openHoles])}
         <form id={END_ANYWAY_FORM_ID} action={endAnywayAction}>
           {/* K11-2b (#3042): finishing locks every card in the game. */}
           <QueueGatedSubmitButton

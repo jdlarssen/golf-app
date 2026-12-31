@@ -53,12 +53,12 @@ async function open(page: unknown, mode: string, players: object[], over: object
     byTable: {
       games: [{ data: game, error: null }],
       courses: [{ data: { name: 'Bjørkli' }, error: null }],
-      // The page's own read, the one for the sentences and the scored round's.
-      game_players: Array.from({ length: 3 }, () => ({ data: players, error: null })),
-      scores: Array.from({ length: 2 }, () => ({
-        data: scores ?? [...upTo('nina', 10), ...upTo('jon', 12), ...upTo('per', 3)],
+      // The page's own read and the one for the sentences.
+      game_players: Array.from({ length: 2 }, () => ({ data: players, error: null })),
+      scores: [{
+        data: scores ?? [...upTo('nina', 10), ...['kari', 'jon', 'per'].flatMap((id) => upTo(id, 12))],
         error: null,
-      })),
+      }],
       course_holes: [{ data: COURSE_HOLES, error: null }],
     },
   });
@@ -75,6 +75,8 @@ const NOT_DELIVERED = { submitted_at: null };
 const roster = [player('kari', 'Kari', 1), player('nina', 'Nina', 2, NOT_DELIVERED), player('jon', 'Jon', 3), player('per', 'Per', 4)];
 const NINA = 'Nina mangler score på hull 11–12. Er de spilt, før scorene først.';
 const NINA_IF = `${NINA} Hvis Nina trekkes: Poengene til og med hull 10 står. Nina får ingen poeng for hullene etter det.`;
+// Holes 10 to 12 are singles, so only the one Nina meets loses points.
+const openHoles = (when: string) => `Hull 11–12 mangler score fra Nina. ${when}, gir hullene ingen poeng i den singelen.`;
 
 describe.each([
   ["the organiser's «Avslutt»", OrganiserFinishPage],
@@ -83,7 +85,7 @@ describe.each([
   beforeEach(() => vi.clearAllMocks());
 
   it('names the holes of a player who has not delivered, and what a tick takes', async () => {
-    expect(await open(page, 'mixed_round', roster)).toEqual([NINA_IF]);
+    expect(await open(page, 'mixed_round', roster)).toEqual([NINA_IF, openHoles('Avslutter du uten å trekke noen')]);
   });
 
   it('another format does not read the strokes', async () => {
@@ -118,7 +120,7 @@ describe('«Avslutt» with side winners (#3209)', () => {
     ['an admin', AdminFinishPage],
   ])('%s: names the holes there too', async (_who, page) => {
     const side = { side_tournament_enabled: true, side_ld_count: 1, side_ld_holes: [null], side_ctp_holes: [] };
-    expect(await open(page, 'mixed_round', roster, side)).toEqual([NINA]);
+    expect(await open(page, 'mixed_round', roster, side)).toEqual([NINA, openHoles('Avslutter du nå')]);
   });
 });
 
