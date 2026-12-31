@@ -130,6 +130,9 @@ if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split("."
   fi
 fi
 
+# Gamle pakker stopper her, ikke et stykke ut i bygget (#3041). Meldingen sier hva som må kjøres.
+node "$APP_DIR/scripts/packages-check.js" "$APP_DIR" || die "Pakkene må være de låste før et butikkbygg."
+
 # SDK-pakkene Gradle trenger. Android Gradle-pluginen laster ned en pakke som
 # mangler uten å spørre når lisensen er godtatt, så skriptet sjekker dem før
 # Gradle. `android.builder.sdkDownload=false` (fra prebuild, sjekket under)
@@ -140,7 +143,7 @@ fi
 #    AGP 8.12.0, lest 2026-10-13, #2560). Bumpes AGP, stopper Gradle med navnet
 #    på pakken som mangler.
 AGP_DEFAULT_BUILD_TOOLS='35.0.0'
-[ -f "$RN_VERSION_CATALOG" ] || die "Fant ikke $RN_VERSION_CATALOG. Kjør npm install i native/app/ først."
+[ -f "$RN_VERSION_CATALOG" ] || die "Fant ikke $RN_VERSION_CATALOG. Kjør npm ci i native/app/ først."
 catalog_version() { ( ("$GREP" -E "^$1[[:space:]]*=" "$RN_VERSION_CATALOG" || true) | head -1 | sed -E 's/^[^"]*"([^"]+)".*$/\1/'); }
 NDK_VERSION=$(catalog_version ndkVersion)
 BUILD_TOOLS_VERSION=$(catalog_version buildTools)
