@@ -25,6 +25,7 @@ import { RESULT_TEXT_CAP } from './resultTextCap';
 import { formatMessage } from '../../lib/kavalkadeCopy';
 import type { SoloBoardModel, SoloBoardRow, SoloBoardStrip } from '../../lib/soloBoard';
 import {
+  PILL,
   BOARD_PLAQUE_SHADOW,
   FONTS,
   TAP,
@@ -492,7 +493,7 @@ const styles = StyleSheet.create({
     minHeight: TAP,
     paddingVertical: 8,
     paddingHorizontal: 16,
-    borderRadius: 999,
+    borderRadius: PILL,
     alignItems: 'center',
     justifyContent: 'center',
   },

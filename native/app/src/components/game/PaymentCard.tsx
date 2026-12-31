@@ -11,7 +11,7 @@ import { AccessibilityInfo, Linking, Platform, StyleSheet, Text, View } from 're
 import { Tap } from '../Tap';
 import { PAYMENT_TEXT } from '../../lib/paymentCopy';
 import type { PaymentView } from '../../lib/paymentView';
-import { FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
+import { FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../../theme';
 import { BetaltHakeIcon, PilUtIcon } from '../icons/Icons';
 
 /** Hvor lenge «Kopiert» står, som på nettet. */
@@ -104,7 +104,7 @@ const styles = StyleSheet.create({
   amount: { ...fraunces(600, 20), fontVariant: ['tabular-nums'] },
   pay: {
     minHeight: 48,
-    borderRadius: 999,
+    borderRadius: PILL,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
   copy: {
     minHeight: TAP,
     paddingHorizontal: 18,
-    borderRadius: 999,
+    borderRadius: PILL,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

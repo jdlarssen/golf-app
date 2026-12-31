@@ -15,7 +15,7 @@ import { fetchPayments, remindUnpaid, setPaid, type PaymentsOverview, type Payme
 import { BETALING_TEXT } from '../lib/paymentCopy';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { FONTS, fraunces, interLine, TAP, useTheme } from '../theme';
+import { FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../theme';
 
 type Load = { state: 'loading' } | { state: 'failed'; noFee: boolean } | { state: 'ready'; overview: PaymentsOverview };
 
@@ -240,7 +240,7 @@ const styles = StyleSheet.create({
   remind: {
     marginTop: 16,
     minHeight: TAP,
-    borderRadius: 999,
+    borderRadius: PILL,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

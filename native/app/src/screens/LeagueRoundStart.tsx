@@ -53,7 +53,7 @@ import {
 } from '../lib/leagueCopy';
 import { formatHcpNb } from '../lib/profileCopy';
 import type { ScreenProps } from '../navigation';
-import { FONTS, TAP, fraunces, interLine, useTheme } from '../theme';
+import { FONTS, PILL, TAP, fraunces, interLine, useTheme } from '../theme';
 
 type Lock = 'delivered' | 'in_progress' | null;
 
@@ -532,7 +532,7 @@ const styles = StyleSheet.create({
   dim: { opacity: 0.5 },
   // `.foot`: flaten med strek over, 12 og 16 inn, 22 under.
   foot: { borderTopWidth: 1, paddingTop: 12, paddingHorizontal: 16 },
-  cta: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  cta: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
   ctaOff: { opacity: 0.45 },
   ctaText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   missing: { flex: 1, alignItems: 'center', paddingTop: 26, paddingHorizontal: 24 },

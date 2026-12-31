@@ -17,7 +17,7 @@ import type { HandicapTrend } from '../../../../../lib/stats/handicapTrend';
 import type { BagTagModel } from '../../lib/bagTag';
 import { PROFILE_TEXT } from '../../lib/profileCopy';
 import { canShareImage, shareViewImage } from '../../lib/shareImage';
-import { FONTS, TAP, ThemeScope, themeFor, useTheme } from '../../theme';
+import { FONTS, PILL, TAP, ThemeScope, themeFor, useTheme } from '../../theme';
 import { DelIcon } from '../icons/Icons';
 import { BagTag } from './BagTag';
 
@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
   // Designet: 48 pt høy pille med tynn kant, ikon og tekst i skogen.
   button: {
     minHeight: Math.max(TAP, 48),
-    borderRadius: 999,
+    borderRadius: PILL,
     borderWidth: 1,
     paddingVertical: 8,
     paddingHorizontal: 16,

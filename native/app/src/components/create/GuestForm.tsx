@@ -23,7 +23,7 @@ import { PLAYER_NAME_MAX } from '../../../../../lib/moderation/textLimits';
 import { createGuest, type CreatedGuest } from '../../data/guests';
 import { describeCreateGuestFailure, GUEST_FORM } from '../../lib/guestCopy';
 import type { TeeGenderAvailability } from '../../lib/teeChoice';
-import { FONTS, interLine, useTheme } from '../../theme';
+import { FONTS, PILL, interLine, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 
 const TEE_LABELS: Record<GuestTee, string> = {
@@ -205,13 +205,13 @@ const styles = StyleSheet.create({
   input: { height: 50, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, fontSize: 16, fontFamily: FONTS.sans },
   teeLabel: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  pill: { minHeight: 44, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  pill: { minHeight: 44, paddingVertical: 8, paddingHorizontal: 14, borderRadius: PILL, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   pillText: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   submit: {
     minHeight: 48,
     paddingVertical: 8,
     paddingHorizontal: 16,
-    borderRadius: 999,
+    borderRadius: PILL,
     borderWidth: 1,
     flexDirection: 'row',
     gap: 8,

@@ -57,7 +57,7 @@ import { formatHcpNb } from '../../lib/profileCopy';
 import { PLAYERS_TEXT, TEAMS_TEXT } from '../../lib/teamsCopy';
 import type { TeeGenderAvailability } from '../../lib/teeChoice';
 import type { DraftPlayer, TeeGenderUi } from '../../lib/wizardPayload';
-import { FONTS, interLine, useTheme } from '../../theme';
+import { FONTS, PILL, interLine, useTheme } from '../../theme';
 import { GuestForm } from './GuestForm';
 import { InviteEmailForm, InviteEmailList } from './InviteEmailFields';
 import { linkTarget, MiniChip, Note } from './primitives';
@@ -668,7 +668,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     marginTop: 10,
     paddingHorizontal: 16,
-    borderRadius: 999,
+    borderRadius: PILL,
     borderWidth: 1,
     justifyContent: 'center',
   },

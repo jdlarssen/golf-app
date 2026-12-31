@@ -14,7 +14,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import type { SyncChipState } from '../../../../../lib/sync/roundSyncState';
 import { SYNC_CHIP_TEXT } from '../../lib/syncChipCopy';
-import { FONTS, TAP, type ThemeColors, useTheme, withAlpha } from '../../theme';
+import { FONTS, PILL, TAP, type ThemeColors, useTheme, withAlpha } from '../../theme';
 import { HOLE_TEXT_CAP } from './holeTextCap';
 
 type Tone = { bg: string; border: string; text: string; dot: string };
@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
   pill: {
     minHeight: TAP,
     paddingHorizontal: 14,
-    borderRadius: 999,
+    borderRadius: PILL,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,

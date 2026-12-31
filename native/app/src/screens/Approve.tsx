@@ -71,7 +71,7 @@ import { teamNameOf } from '../lib/teamDisplay';
 import { cardModeFor } from '../lib/teamPlay';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { FONTS, fraunces, interLine, useTheme } from '../theme';
+import { FONTS, PILL, fraunces, interLine, useTheme } from '../theme';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 
 type Busy = { userId: string; action: 'approve' | 'reject' };
@@ -690,6 +690,6 @@ const styles = StyleSheet.create({
   // Designet: 12 pt over, 16 på sidene og 20 under knappene, over hjem-streken.
   bottomBar: { borderTopWidth: 1, paddingTop: 12, paddingHorizontal: 16, gap: 6 },
   boardButton: { minHeight: 52, paddingVertical: 8, marginTop: 0 },
-  backButton: { minHeight: 44, paddingVertical: 8, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  backButton: { minHeight: 44, paddingVertical: 8, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
   backText: { fontSize: 15, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

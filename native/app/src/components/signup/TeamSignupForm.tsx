@@ -69,7 +69,7 @@ import {
 import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../KeyboardInset';
 import { PickerMore } from '../PickerSearch';
 import { BlyantIcon } from '../icons/Icons';
-import { FONTS, TAP, fraunces, interLine, useTheme } from '../../theme';
+import { FONTS, PILL, TAP, fraunces, interLine, useTheme } from '../../theme';
 import {
   AddFriendSheet,
   FriendRow,
@@ -543,7 +543,7 @@ const styles = StyleSheet.create({
   },
   editInput: { flex: 1, fontSize: 24, fontFamily: EDIT_LINE.fontFamily, paddingVertical: 0 },
   counter: { fontSize: 13, fontFamily: FONTS.sans, fontVariant: ['tabular-nums'] },
-  done: { minHeight: TAP, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center' },
+  done: { minHeight: TAP, paddingHorizontal: 14, borderRadius: PILL, justifyContent: 'center' },
   doneText: { fontSize: 14, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   error: { ...interLine(13, 16, { multiline: true }), fontFamily: FONTS.sans, paddingTop: 6, paddingHorizontal: 20 },
   dockError: { ...interLine(13, 18, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },

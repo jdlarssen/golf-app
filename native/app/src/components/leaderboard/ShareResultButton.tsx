@@ -10,7 +10,7 @@ import { SHARE_CARD_WIDTH } from '../../../../../lib/og/shareCardLayout';
 import { RESULT_APP_TEXT, SHARE_RESULT_LABEL } from '../../lib/resultCardCopy';
 import type { ResultCardModel } from '../../lib/resultHero';
 import { canShareImage, shareViewImage } from '../../lib/shareImage';
-import { FONTS, TAP, interLine, useTheme } from '../../theme';
+import { FONTS, PILL, TAP, interLine, useTheme } from '../../theme';
 import { ShareCardIcon } from '../icons/Icons';
 import { RESULT_TEXT_CAP } from './resultTextCap';
 import { ResultShareCard } from './ResultShareCard';
@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     minHeight: TAP,
-    borderRadius: 999,
+    borderRadius: PILL,
     paddingHorizontal: 20,
   },
   label: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold },

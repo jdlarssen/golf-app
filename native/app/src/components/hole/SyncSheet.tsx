@@ -30,6 +30,7 @@ import {
   retakeHoleText,
 } from '../../lib/syncChipCopy';
 import {
+  PILL,
   FONTS,
   TAP,
   fraunces,
@@ -334,7 +335,7 @@ const styles = StyleSheet.create({
   noteBox: { borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 },
   note: { ...NOTE_LINE, fontFamily: FONTS.sans },
   actions: { flexDirection: 'row', gap: 8 },
-  action: { flex: 1, minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  action: { flex: 1, minHeight: 48, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
   actionText: { fontSize: 14, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   disabled: { opacity: 0.5 },
 });

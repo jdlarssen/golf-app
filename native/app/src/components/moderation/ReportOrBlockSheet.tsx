@@ -68,6 +68,7 @@ import {
   type Who,
 } from '../../lib/moderationCopy';
 import {
+  PILL,
   FONTS,
   fraunces,
   interLine,
@@ -644,7 +645,7 @@ const styles = StyleSheet.create({
   },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   switchLabel: { ...interLine(15, 20, { multiline: true }), fontFamily: FONTS.sansSemiBold, flex: 1 },
-  primary: { minHeight: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  primary: { minHeight: 52, borderRadius: PILL, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   primaryText: { fontSize: 16, lineHeight: 19, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   cancel: { minHeight: 44, paddingVertical: 8, alignItems: 'center', justifyContent: 'center', marginTop: -6 },
   cancelText: { fontSize: 15, fontFamily: FONTS.sansSemiBold },

@@ -42,7 +42,7 @@ import {
 import { hcpChange, parseRulerField, rulerFieldProblem, rulerMin } from '../../lib/hcpRuler';
 import { formatHcpNb } from '../../lib/profileCopy';
 import { useDeviceOnline } from '../../lib/useDeviceOnline';
-import { FONTS, fraunces, interLine, sheetGrabber, sheetScrim, TAP, useTheme } from '../../theme';
+import { FONTS, PILL, fraunces, interLine, sheetGrabber, sheetScrim, TAP, useTheme } from '../../theme';
 import { FormArrow, LukkIcon } from '../icons/Icons';
 import { useKeyboardGuard, useKeyboardShown } from '../KeyboardInset';
 import { HcpRuler } from './HcpRuler';
@@ -404,7 +404,7 @@ const styles = StyleSheet.create({
   alert: { ...interLine(15, 20, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
   typeButton: { alignSelf: 'center', minHeight: TAP, paddingHorizontal: 16, justifyContent: 'center' },
   typeText: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold },
-  save: { minHeight: 54, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  save: { minHeight: 54, paddingVertical: 8, paddingHorizontal: 16, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
   saveText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   off: { opacity: 0.4 },
   offline: { ...interLine(14, 18, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },

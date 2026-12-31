@@ -29,7 +29,7 @@ import { TEAM_SIGNUP_TEXT } from '../../lib/teamSignupCopy';
 import { describeWebLinkFailure, friendLinkPath, webUrl } from '../../lib/webLink';
 import { QrCode } from '../profile/QrCode';
 import { SokIcon } from '../icons/Icons';
-import { FONTS, TAP, fraunces, interLine, sheetScrim, useTheme } from '../../theme';
+import { FONTS, PILL, TAP, fraunces, interLine, sheetScrim, useTheme } from '../../theme';
 import { DockButton, TeamDisc } from './TeamParts';
 
 export type FriendsState =
@@ -352,10 +352,10 @@ const styles = StyleSheet.create({
   dim: { opacity: 0.4 },
   status: { alignItems: 'center', gap: 12, paddingTop: 20, paddingHorizontal: 20 },
   statusText: { ...interLine(15, 21, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
-  retry: { minHeight: TAP, borderWidth: 1, borderRadius: 999, paddingHorizontal: 20, justifyContent: 'center' },
+  retry: { minHeight: TAP, borderWidth: 1, borderRadius: PILL, paddingHorizontal: 20, justifyContent: 'center' },
   retryText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   firstFriend: { paddingTop: 14, paddingHorizontal: 16 },
-  lineButton: { minHeight: 52, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  lineButton: { minHeight: 52, borderRadius: PILL, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   lineButtonText: { fontSize: 16, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   sheetRoot: { flex: 1, justifyContent: 'flex-end' },
   // `.sheet`: 10 over, 20 fra kanten, 22 under, 22 i hjørnene, 12 mellom delene.

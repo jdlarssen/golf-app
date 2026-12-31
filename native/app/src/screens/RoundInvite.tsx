@@ -62,7 +62,7 @@ import {
   roundWhenLine,
 } from '../lib/roundInviteCopy';
 import type { ScreenProps } from '../navigation';
-import { FONTS, fraunces, interLine, useTheme, withAlpha } from '../theme';
+import { FONTS, PILL, fraunces, interLine, useTheme, withAlpha } from '../theme';
 import { ModerationLink } from '../components/moderation/ModerationLink';
 import { ReportOrBlockSheet } from '../components/moderation/ReportOrBlockSheet';
 import { MODERATION_TEXT } from '../lib/moderationCopy';
@@ -532,12 +532,12 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     fontFamily: FONTS.sans,
   },
-  button: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  secondary: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  button: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
+  secondary: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: PILL, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontSize: 15, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   dimmed: { opacity: 0.5 },
   state: { flex: 1, alignItems: 'center', gap: 12, paddingTop: 26, paddingHorizontal: 24 },
   stateText: { ...interLine(15, 21, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
-  retry: { minHeight: 44, borderWidth: 1, borderRadius: 999, paddingHorizontal: 20, justifyContent: 'center' },
+  retry: { minHeight: 44, borderWidth: 1, borderRadius: PILL, paddingHorizontal: 20, justifyContent: 'center' },
   retryText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

@@ -120,7 +120,7 @@ import {
   START_ROUND_CONFIRM,
   WITHDRAW_SELF,
 } from '../../lib/rosterCopy';
-import { FONTS, TAP, useTheme } from '../../theme';
+import { FONTS, PILL, TAP, useTheme } from '../../theme';
 
 /** `game_players`-formen de delte lag-/flight-reglene leser. */
 function toTeamPlayers(players: readonly BundlePlayer[]): TeamPlayer[] {
@@ -1177,7 +1177,7 @@ const styles = StyleSheet.create({
   chip: {
     minWidth: TAP,
     minHeight: TAP,
-    borderRadius: 999,
+    borderRadius: PILL,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

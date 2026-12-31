@@ -29,7 +29,7 @@ import { Tap } from '../Tap';
 import { useWindowInsets } from '../windowInsets';
 import { answerStands, formatDistance, SIDE_CONTEST_TEXT } from '../../lib/sideContestCopy';
 import { stepTyped } from '../../lib/typedDistance';
-import { FONTS, fraunces, frauncesFamily, interLine, sheetScrim, TAP, useTheme } from '../../theme';
+import { FONTS, PILL, fraunces, frauncesFamily, interLine, sheetScrim, TAP, useTheme } from '../../theme';
 import {
   AvstandIcon,
   ChevronIcon,
@@ -632,7 +632,7 @@ const styles = StyleSheet.create({
   done: {
     marginTop: 16,
     minHeight: 52,
-    borderRadius: 999,
+    borderRadius: PILL,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -98,3 +98,10 @@ it('the label of a pill is centred', () => {
   );
   expect(off).toEqual([]);
 });
+
+// The ends of a pill follow its height. With 999 the ends of three lines are so round that the letters fall outside.
+it('a button that grows keeps the corners of its normal height', () => {
+  const round = all.filter((b) => /borderRadius: 999/.test(b.box) && /minHeight/.test(b.box) && !FIXED_WIDTH.test(b.box));
+  const theme = readFileSync(join(SRC, 'theme.ts'), 'utf8').match(/borderRadius: 999,\n(?: +border.*\n)* +minHeight/g) ?? [];
+  expect([...round.map((b) => `${b.where} ${b.names.join('+')}`), ...theme]).toEqual([]);
+});

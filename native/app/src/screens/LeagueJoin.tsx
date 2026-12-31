@@ -35,7 +35,7 @@ import {
   joinRoundsLine,
 } from '../lib/leagueCopy';
 import type { ScreenProps } from '../navigation';
-import { FONTS, fraunces, interLine, useTheme, withAlpha } from '../theme';
+import { FONTS, PILL, fraunces, interLine, useTheme, withAlpha } from '../theme';
 
 export function LeagueJoin({ navigation, route }: ScreenProps<'LeagueJoin'>) {
   const { colors } = useTheme();
@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
   facts: { gap: 4 },
   fact: { ...interLine(14, 20), fontFamily: FONTS.sans, fontVariant: ['tabular-nums'] },
   body: { ...interLine(15, 21.75, { multiline: true }), fontFamily: FONTS.sans },
-  button: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  button: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontSize: 15, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   dimmed: { opacity: 0.5 },
 });

@@ -12,7 +12,7 @@ import {
 } from '../../lib/groupStrokesCopy';
 import { GUEST_BADGE } from '../../lib/guestCopy';
 import { useReduceMotion } from '../../lib/useReduceMotion';
-import { FONTS, TAP, fraunces, interLine, sheetGrabber, sheetScrim, useTheme } from '../../theme';
+import { FONTS, PILL, TAP, fraunces, interLine, sheetGrabber, sheetScrim, useTheme } from '../../theme';
 import { MiniChip } from '../create/primitives';
 import { Tap } from '../Tap';
 import { useWindowInsets } from '../windowInsets';
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
   close: {
     minHeight: Math.max(48, TAP),
     borderWidth: 1,
-    borderRadius: 999,
+    borderRadius: PILL,
     paddingHorizontal: 16,
     paddingVertical: 8,
     alignItems: 'center',

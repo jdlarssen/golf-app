@@ -9,7 +9,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import type { LeagueLoadFailure } from '../../data/league';
 import { LEAGUE_TEXT, describeLeagueLoadFailure } from '../../lib/leagueCopy';
-import { FONTS, TAP, interLine, useTheme, withAlpha } from '../../theme';
+import { FONTS, PILL, TAP, interLine, useTheme, withAlpha } from '../../theme';
 import { LigaInfoIcon } from '../icons/Icons';
 
 export function LeagueLoading() {
@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
   retry: {
     minHeight: TAP,
     paddingHorizontal: 24,
-    borderRadius: 999,
+    borderRadius: PILL,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

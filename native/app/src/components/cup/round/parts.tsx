@@ -5,7 +5,7 @@ import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, Vi
 import { isTeamBallKind, type DraftGame } from '../../../../../../lib/cup/roundDraft';
 import { useReduceMotion } from '../../../lib/useReduceMotion';
 import { ROUND_TEXT } from '../../../lib/roundSetupCopy';
-import { FONTS, fraunces, interLine, sheetGrabber, sheetScrim, TAP, useTheme } from '../../../theme';
+import { FONTS, PILL, fraunces, interLine, sheetGrabber, sheetScrim, TAP, useTheme } from '../../../theme';
 import { ChevronIcon, LukkIcon } from '../../icons/Icons';
 import { KEYBOARD_TAP_PROPS, useKeyboardGuard } from '../../KeyboardInset';
 import { Tap } from '../../Tap';
@@ -504,7 +504,7 @@ const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   button: {
     minHeight: 48,
-    borderRadius: 999,
+    borderRadius: PILL,
     paddingHorizontal: 16,
     paddingVertical: 8,
     flexDirection: 'row',

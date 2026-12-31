@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { releaseName } from '../../lib/newVersion';
 import { NEW_VERSION_TEXT, newVersionTitle } from '../../lib/newVersionCopy';
 import { useNewVersion } from '../../lib/useNewVersion';
-import { FONTS, TAP, fraunces, interLine, sheetGrabber, sheetScrim, useTheme } from '../../theme';
+import { FONTS, PILL, TAP, fraunces, interLine, sheetGrabber, sheetScrim, useTheme } from '../../theme';
 
 function useReduceMotion(): boolean {
   const [reduce, setReduce] = useState(false);
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
   actions: { gap: 4, marginTop: 4 },
   update: {
     minHeight: 48,
-    borderRadius: 999,
+    borderRadius: PILL,
     paddingHorizontal: 20,
     paddingVertical: 8,
     alignItems: 'center',
