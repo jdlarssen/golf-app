@@ -42,6 +42,8 @@ import {
 } from '../../theme';
 import { RESULT_BOX_TEXT_CAP, RESULT_TEXT_CAP } from './resultTextCap';
 import { HatchBar, TavleLaasIcon } from '../icons/Icons';
+import { LineText } from '../LineText';
+import { useStackedText } from '../../lib/useStackedText';
 
 /** Plass-kolonnen i tegningen. */
 const PLACE_W = 34;
@@ -366,22 +368,21 @@ function HoleCard({ card }: { card: TeamHoleCard }) {
  */
 function TeeShotCard({ card }: { card: TeamTeeShotCard }) {
   const { colors } = useTheme();
+  const stacked = useStackedText();
   return (
     <View
       style={[styles.card, styles.teeShotCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
       testID="team-tee-shot-card"
     >
-      <View style={styles.teeShotHead}>
-        <Text style={[styles.holeHeading, styles.shrink, { color: colors.muted }]} accessibilityRole="header">
+      <View style={[styles.teeShotHead, stacked && styles.teeShotHeadStacked]} testID="team-tee-shot-head">
+        <Text style={[styles.holeHeading, !stacked && styles.shrink, { color: colors.muted }]} accessibilityRole="header">
           {card.heading}
         </Text>
-        <Text style={[styles.teeShotMinimum, { color: colors.muted }]} numberOfLines={1}>
-          {card.minimum}
-        </Text>
+        <LineText style={[styles.teeShotMinimum, { color: colors.muted }]}>{card.minimum}</LineText>
       </View>
-      <View style={styles.teeShotGrid}>
+      <View style={[styles.teeShotGrid, stacked && styles.teeShotStacked]} testID="team-tee-shot-players">
         {card.players.map((player) => (
-          <View key={player.userId} style={styles.teeShotCell} accessible accessibilityLabel={player.a11y}>
+          <View key={player.userId} style={stacked ? null : styles.teeShotCell} accessible accessibilityLabel={player.a11y}>
             <Text
               style={[styles.teeShotCount, { color: player.short ? colors.warningText : colors.text }]}
               testID={player.short ? 'tee-shot-count-short' : 'tee-shot-count'}
@@ -389,9 +390,7 @@ function TeeShotCard({ card }: { card: TeamTeeShotCard }) {
               {player.count}
               {player.short ? <Text style={styles.teeShotShort}>{` ${player.short}`}</Text> : null}
             </Text>
-            <Text style={[styles.teeShotName, { color: colors.muted }]} numberOfLines={1}>
-              {player.name}
-            </Text>
+            <LineText style={[styles.teeShotName, { color: colors.muted }]}>{player.name}</LineText>
           </View>
         ))}
       </View>
@@ -552,6 +551,9 @@ const styles = StyleSheet.create({
   teeShotHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
   teeShotMinimum: { ...interLine(12, 15), fontFamily: FONTS.sans },
   teeShotGrid: { flexDirection: 'row', gap: 8 },
+  // Med stor skrift står spillerne under hverandre, og hvert navn har hele bredden.
+  teeShotStacked: { flexDirection: 'column' },
+  teeShotHeadStacked: { flexDirection: 'column', alignItems: 'stretch', gap: 2 },
   teeShotCell: { flex: 1, minWidth: 0, gap: 1 },
   teeShotCount: { ...fraunces(600, 22), fontVariant: ['tabular-nums'] },
   teeShotShort: { fontFamily: FONTS.sans, fontSize: 12 },

@@ -33,6 +33,7 @@ import { Medal } from './Medal';
 import { RESULT_BOX_TEXT_CAP, RESULT_TEXT_CAP } from './resultTextCap';
 import { SettlementCard } from './SettlementCard';
 import { LineText } from '../LineText';
+import { useStackedText } from '../../lib/useStackedText';
 
 interface ViewerLine {
   text: string;
@@ -201,6 +202,7 @@ function Card({
   onPress: () => void;
 }) {
   const { colors } = useTheme();
+  const stacked = useStackedText();
   const sole = card.leaderUserIds.length === 1 ? card.leaderUserIds[0] : null;
   const decided = card.state === 'decided';
   const status = decided
@@ -255,11 +257,11 @@ function Card({
         {status}
       </LineText>
       {leaderName !== null ? (
-        <View style={styles.leader}>
+        <View style={[styles.leader, stacked && styles.leaderStacked]} testID={`nassau-leader-${sectionKey}`}>
           {sole !== null ? <LeaderMark decided={decided} /> : null}
-          <Text numberOfLines={1} maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.leaderName, styles.grow, { color: colors.text }]}>
+          <LineText maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.leaderName, !stacked && styles.grow, { color: colors.text }]}>
             {leaderName}
-          </Text>
+          </LineText>
         </View>
       ) : null}
       {score !== null ? <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.score, { color: colors.text }]}>{score}</Text> : null}
@@ -419,9 +421,9 @@ function Panel({
                   )}
                 </View>
                 <View style={[styles.nameCell, styles.grow]}>
-                  <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>
+                  <LineText maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.rowName, { color: colors.text }]}>
                     {displayName}
-                  </Text>
+                  </LineText>
                 </View>
                 <Text maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP} style={[styles.rowHoles, { color: colors.muted }]}>{holes}</Text>
                 <Text maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP} style={[styles.rowScore, { color: colors.text }]}>{score}</Text>
@@ -478,6 +480,8 @@ const styles = StyleSheet.create({
   cardKicker: { ...interLine(12, 15), fontFamily: FONTS.sansSemiBold },
   cardStatus: { ...interLine(11, 14), fontFamily: FONTS.sansSemiBold },
   leader: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
+  // Med stor skrift står skiva over navnet, som da har hele kortets bredde.
+  leaderStacked: { flexDirection: 'column', alignItems: 'stretch' },
   leaderName: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold },
   mark: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   markText: { ...fraunces(600, 11, 13) },
