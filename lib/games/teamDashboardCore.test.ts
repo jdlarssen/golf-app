@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
 import { buildSupabaseMock, type QueryResult } from '@/tests/serverActionMocks';
+import { tableDouble, type TableRow } from '@/tests/tableDouble';
 
 /**
  * Type A (#2840): the team page's read and actions, shared by the web and the
@@ -69,6 +70,8 @@ import {
   resendTeamInviteCore,
   transferCaptaincyCore,
 } from './teamDashboardCore';
+import { menuActions } from './teamPageModel';
+import { withdrawSelf } from './withdrawSelf';
 
 const CAPTAIN_ID = '11111111-1111-4111-8111-111111111111';
 const SECOND_FRIEND_SEAT_ID = '99999999-9999-4999-8999-999999999999';
@@ -746,31 +749,6 @@ describe('#2840: addTeamMemberCore — fill a free seat with a friend', () => {
     expect(readFriendIdsMock).not.toHaveBeenCalled();
   });
 
-  it('#3192: a teammate taken off the round holds no seat, so a friend can have it', async () => {
-    adminMock = buildSupabaseMock([
-      activeCaptain(),
-      team(
-        { id: CHILD_REQUEST_ID, user_id: MATE_ID, status: 'approved' },
-        { id: OLD_REQUEST_ID, user_id: SECOND_FRIEND_SEAT_ID, status: 'approved' },
-      ),
-      {
-        data: [
-          { user_id: CAPTAIN_ID, team_number: 4, withdrawn_at: null },
-          { user_id: MATE_ID, team_number: 4, withdrawn_at: null },
-        ],
-        error: null,
-      },
-      liveFriend,
-      ...notInRound,
-      { data: { team_number: 4, flight_number: 4, withdrawn_at: null }, error: null },
-      CAPTAIN_DISPLAY,
-      notOnRoster,
-      { data: null, error: null }, // child insert
-      { data: [{ user_id: FRIEND_ID }], error: null }, // upsert
-    ]);
-    expect(await add()).toEqual({ ok: true });
-  });
-
   it('audit 2026-11-20: an old invitation for someone seated on another team holds no seat', async () => {
     adminMock = buildSupabaseMock([
       activeCaptain(),
@@ -1135,30 +1113,42 @@ describe('loadTeamDashboard', () => {
     expect(view.members.map((m) => m.closedBy)).toEqual([mate]);
   });
 
-  // The captain's team is on the roster, so an approved teammate who is not is off the team.
+  // The row reads as before, and two fields of their own say what the seats show.
   const onRoster = (user_id: string, team_number: number | null, withdrawn_at: string | null = null) => ({ user_id, team_number, withdrawn_at });
-  const approvedMate = { id: CHILD_REQUEST_ID, user_id: MATE_ID, status: 'approved', is_team_captain: false, team_name: 'Lag A', team_request_id: CAPTAIN_REQUEST_ID, decided_by_user_id: MATE_ID, decided_at: T1 };
-  const teamOf = (captainStatus: string): QueryResult => ({
+  const mateRow = (status: string) => ({ id: CHILD_REQUEST_ID, user_id: MATE_ID, status, is_team_captain: false, team_name: 'Lag A', team_request_id: CAPTAIN_REQUEST_ID, decided_by_user_id: status === 'pending' ? null : MATE_ID, decided_at: null });
+  const teamOf = (captainStatus: string, mateStatus: string): QueryResult => ({
     data: [
       { id: CAPTAIN_REQUEST_ID, user_id: CAPTAIN_ID, status: captainStatus, is_team_captain: true, team_name: 'Lag A', team_request_id: null, decided_by_user_id: null, decided_at: null },
-      approvedMate,
+      mateRow(mateStatus),
     ],
     error: null,
   });
+  const NOT_IN_ROUND = { notInRound: true };
+  const OTHER_TEAM = { onOtherTeam: true, hasSeat: true };
+  const SEATED = { hasSeat: true };
 
   it.each([
-    ['taken off the round', 'approved', [onRoster(CAPTAIN_ID, 1)], 'rejected', true, undefined],
-    ['withdrawn from the round', 'approved', [onRoster(CAPTAIN_ID, 1), onRoster(MATE_ID, 1, T1)], 'rejected', true, undefined],
-    ['moved to another team', 'approved', [onRoster(CAPTAIN_ID, 1), onRoster(MATE_ID, 2)], 'rejected', true, true],
-    ['on the team', 'approved', [onRoster(CAPTAIN_ID, 1), onRoster(MATE_ID, 1)], 'approved', undefined, true],
-    ['the team waits for the organiser', 'pending', [], 'approved', undefined, undefined],
-    ['the captain has no team number yet', 'approved', [onRoster(CAPTAIN_ID, null)], 'approved', undefined, undefined],
-  ])('#3192: an approved teammate, %s', async (_label, captainStatus, seats, status, turnedDown, hasSeat) => {
-    adminMock = buildSupabaseMock([myRow(approvedMate), teamOf(captainStatus), { data: seats, error: null }, { data: [], error: null }]);
+    ['approved, taken off the round', 'scheduled', 'approved', 'approved', [onRoster(CAPTAIN_ID, 1)], NOT_IN_ROUND],
+    ['approved, taken off after the start', 'active', 'approved', 'approved', [onRoster(CAPTAIN_ID, 1)], {}],
+    ['approved, withdrawn from the round', 'scheduled', 'approved', 'approved', [onRoster(CAPTAIN_ID, 1), onRoster(MATE_ID, 1, T1)], {}],
+    ['approved, on the team', 'scheduled', 'approved', 'approved', [onRoster(CAPTAIN_ID, 1), onRoster(MATE_ID, 1)], SEATED],
+    ['approved, the team waits for the organiser', 'scheduled', 'pending', 'approved', [], {}],
+    ['approved, the captain has no team number yet', 'scheduled', 'approved', 'approved', [onRoster(CAPTAIN_ID, null)], {}],
+    ['approved, moved to another team', 'scheduled', 'approved', 'approved', [onRoster(CAPTAIN_ID, 1), onRoster(MATE_ID, 2)], OTHER_TEAM],
+    ['pending, seated on another team', 'scheduled', 'approved', 'pending', [onRoster(CAPTAIN_ID, 1), onRoster(MATE_ID, 2)], OTHER_TEAM],
+    ['pending, seated while the team waits', 'scheduled', 'pending', 'pending', [onRoster(MATE_ID, 2)], OTHER_TEAM],
+    ['approved, the captain is out of the round', 'scheduled', 'approved', 'approved', [onRoster(MATE_ID, 1)], SEATED],
+    ['approved, the captain has withdrawn', 'scheduled', 'approved', 'approved', [onRoster(CAPTAIN_ID, 1, T1), onRoster(MATE_ID, 2)], SEATED],
+    ['pending, no seat', 'scheduled', 'approved', 'pending', [onRoster(CAPTAIN_ID, 1)], {}],
+  ])('#3192: a teammate %s', async (_label, game, captainStatus, mateStatus, seats, extra) => {
+    getGameByShortIdMock.mockResolvedValue(makeGame({ status: game }));
+    adminMock = buildSupabaseMock([myRow(mateRow(mateStatus)), teamOf(captainStatus, mateStatus), { data: seats, error: null }, { data: [], error: null }]);
     const view = await loadTeamDashboard(SHORT_ID, MATE_ID);
     if (view.kind !== 'member') throw new Error(`expected member, got ${view.kind}`);
-    expect(view.myStatus).toBe(status);
-    expect(view.members.map((m) => [m.status, m.turnedDown, m.closedBy, m.hasSeat])).toEqual([[status, turnedDown, undefined, hasSeat]]);
+    expect(view.myStatus).toBe(mateStatus);
+    expect(view.members).toEqual([
+      { requestId: CHILD_REQUEST_ID, userId: MATE_ID, displayName: null, status: mateStatus, isGuest: true, ...extra },
+    ]);
   });
 
   it('#3192: a player seated on the team counts as on it, with a closed request or with none', async () => {
@@ -1336,5 +1326,63 @@ describe('onTeamPageVisit', () => {
     expect(confirmMock).toHaveBeenCalledWith({ gameId: GAME_ID, userId: MATE_ID });
     expect(markReadMock).toHaveBeenCalledWith({ userId: MATE_ID, surface: 'teamSignup', entityId: GAME_ID });
     expect(order).toEqual(['confirm', 'markRead']);
+  });
+});
+
+// The organiser took a teammate who said yes off the round. The captain sees
+// the row, removes it, and is then free to do what the row stood in the way of.
+describe('#3192: a teammate the organiser took off the round', () => {
+  const request = (over: TableRow): TableRow => ({
+    game_id: GAME_ID, status: 'approved', is_team_captain: false, team_name: 'Lag A', team_request_id: CAPTAIN_REQUEST_ID,
+    decided_at: null, users: { is_guest: false }, ...over,
+  });
+  const seat = (user_id: string): TableRow => ({ game_id: GAME_ID, user_id, team_number: 1, flight_number: 1, withdrawn_at: null, accepted_at: '2026-06-01T10:00:00Z' });
+  const user = (id: string, name: string): TableRow => ({ id, name, nickname: null, email: `${name}@example.test`, is_guest: false, profile_completed_at: '2026-01-01T00:00:00Z', deleted_at: null });
+
+  /** A team of two: the captain has a seat, the teammate said yes and has none. */
+  function round() {
+    const db = tableDouble({
+      games: [{ ...makeGame(), tournament_id: null, league_round_id: null }],
+      users: [user(CAPTAIN_ID, 'kaptein'), user(MATE_ID, 'ola'), user(FRIEND_ID, 'kari')],
+      game_registration_requests: [
+        request({ id: CAPTAIN_REQUEST_ID, user_id: CAPTAIN_ID, is_team_captain: true, team_request_id: null, decided_by_user_id: CAPTAIN_ID }),
+        request({ id: CHILD_REQUEST_ID, user_id: MATE_ID, decided_by_user_id: MATE_ID }),
+      ],
+      game_players: [seat(CAPTAIN_ID)],
+    });
+    adminMock = db as unknown as typeof adminMock;
+    return db;
+  }
+  const add = () => addTeamMemberCore(CAPTAIN_ID, { shortId: SHORT_ID, friendId: FRIEND_ID });
+
+  /** What the captain does on the page: opens it, and removes the one row there is. */
+  async function removeTheRow() {
+    const view = await loadTeamDashboard(SHORT_ID, CAPTAIN_ID);
+    if (view.kind !== 'captain') throw new Error(`expected captain, got ${view.kind}`);
+    const [row] = view.members;
+    // The app builds that do not know `notInRound` read the rest: as it was.
+    expect(row).toEqual({ requestId: CHILD_REQUEST_ID, userId: MATE_ID, displayName: 'ola', status: 'approved', isGuest: false, notInRound: true });
+    expect(menuActions(row!)).toEqual(['remove']);
+    expect(await removeTeamMemberCore(CAPTAIN_ID, { shortId: SHORT_ID, requestId: row!.requestId })).toEqual({ ok: true });
+  }
+
+  beforeEach(() => {
+    getGameByShortIdMock.mockResolvedValue(makeGame({ mode_config: { kind: 'texas_scramble', team_size: 2, teams_count: 4, team_handicap_pct: 10 } }));
+  });
+
+  it('holds the seat until the captain removes the row, and then a friend can have it', async () => {
+    const db = round();
+    expect(await add()).toEqual({ ok: false, error: 'team_full' });
+    await removeTheRow();
+    expect(await add()).toEqual({ ok: true });
+    expect(db.tables.game_players!.map((p) => [p.user_id, p.team_number])).toEqual([[CAPTAIN_ID, 1], [FRIEND_ID, 1]]);
+  });
+
+  it('keeps the captain in the round until the row is removed, and then the captain can withdraw', async () => {
+    const db = round();
+    expect(await withdrawSelf(GAME_ID, CAPTAIN_ID)).toEqual({ ok: false, error: 'captain_has_team' });
+    await removeTheRow();
+    expect(await withdrawSelf(GAME_ID, CAPTAIN_ID)).toEqual({ ok: true, kept: false });
+    expect(db.tables.game_players).toEqual([]);
   });
 });

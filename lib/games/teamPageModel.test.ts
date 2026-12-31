@@ -6,7 +6,7 @@ import {
   memberState,
   menuActions,
   orderedMembers,
-  ownClosedAnswer,
+  ownAnswer,
 } from './teamPageModel';
 
 // #2840 del 5: the web team page's rules (Type A), the same as the app's.
@@ -92,8 +92,9 @@ describe('teamPageModel', () => {
   ] as const)('%s', (_label, captainStatus, closedBy, answer) => {
     const captainClosedBy = captainStatus === 'rejected' ? { closedBy: 'organiser' as const } : {};
     expect(
-      ownClosedAnswer({
+      ownAnswer({
         myRowId: 'me',
+        myStatus: 'rejected',
         captain: { status: captainStatus, ...captainClosedBy },
         members: [{ requestId: 'other', closedBy: 'self' }, { requestId: 'me', ...(closedBy ? { closedBy } : {}) }],
       }),
@@ -102,17 +103,43 @@ describe('teamPageModel', () => {
 
   it.each(['self', 'organiser', undefined] as const)('a seat in the round on another team comes first (%s)', (closedBy) => {
     expect(
-      ownClosedAnswer({
+      ownAnswer({
         myRowId: 'me',
+        myStatus: 'rejected',
         captain: { status: 'rejected', closedBy: 'organiser' },
         members: [{ requestId: 'me', hasSeat: true, ...(closedBy ? { closedBy } : {}) }],
       }),
     ).toBe('elsewhere');
   });
 
+  // An open request says where the player stands now, not only what they answered.
+  it.each([
+    ['approved', {}, 'in'],
+    ['pending', {}, 'waiting'],
+    ['approved', { onOtherTeam: true }, 'elsewhere'],
+    ['pending', { onOtherTeam: true }, 'elsewhere'],
+    ['approved', { notInRound: true }, 'none'],
+    // Seated, but the captain is out: the server names no other team.
+    ['approved', { hasSeat: true }, 'in'],
+  ] as const)('an open request, %s with %j, reads as %s', (myStatus, place, answer) => {
+    expect(
+      ownAnswer({ myRowId: 'me', myStatus, captain: { status: 'approved' }, members: [{ requestId: 'me', ...place }] }),
+    ).toBe(answer);
+  });
+
+  it('a teammate who said yes and is not in the round is no yes, and one on another team is not on this one', () => {
+    expect(
+      answeredYes({ status: 'approved' }, [
+        { status: 'approved', notInRound: true },
+        { status: 'approved', onOtherTeam: true },
+        { status: 'pending' },
+      ]),
+    ).toEqual({ yes: 1, of: 3 });
+  });
+
   it('the round started with the team unanswered: the no to one teammate is not a no to the team', () => {
     expect(
-      ownClosedAnswer({ myRowId: 'me', captain: { status: 'rejected' }, members: [{ requestId: 'me', closedBy: 'organiser' }] }),
+      ownAnswer({ myRowId: 'me', myStatus: 'rejected', captain: { status: 'rejected' }, members: [{ requestId: 'me', closedBy: 'organiser' }] }),
     ).toBe('organiser');
   });
 });

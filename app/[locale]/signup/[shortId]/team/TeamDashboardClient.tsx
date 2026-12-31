@@ -13,12 +13,14 @@ import {
   answeredYes,
   freeSlotCount,
   hasSeatForSwap,
+  isOffTheTeam,
   isTeamClosed,
   memberState,
   menuActions,
   orderedMembers,
-  ownClosedAnswer,
+  ownAnswer,
   type MenuAction,
+  type OwnAnswer,
 } from '@/lib/games/teamPageModel';
 import {
   acceptTeamInvite,
@@ -37,14 +39,16 @@ import {
   LineupSlot,
 } from '../TeamFriendPicker';
 
-/** #3192: a teammate's closed request, by who answered. */
-const OWN_CLOSED_LINE = {
+/** #3192: the line under the team name on a teammate's page. */
+const OWN_LINE = {
+  in: 'memberIn',
+  waiting: 'memberPending',
   self: 'memberDeclined',
   team: 'memberTeamTurnedDown',
   organiser: 'memberTurnedDown',
   none: 'memberOut',
   elsewhere: 'memberElsewhere',
-} as const;
+} as const satisfies Record<OwnAnswer, string>;
 
 type Status = 'pending' | 'approved' | 'rejected' | 'withdrawn';
 
@@ -63,6 +67,10 @@ type MemberDisplay = {
   seatOnly?: true;
   /** #3192: in the round now; only then can they take the captaincy. */
   hasSeat?: true;
+  /** #3192: said yes, but is not in the round. The row holds its seat until it is removed. */
+  notInRound?: true;
+  /** #3192: your own row, when you are in the round on another team. */
+  onOtherTeam?: true;
 };
 
 type PersonDisplay = {
@@ -341,7 +349,7 @@ function TeamView({
   const teamClosed = isTeamClosed(isCaptain ? { status: props.myStatus } : props.captain);
   const canEdit = isCaptain && !props.signupsClosed && !teamClosed;
   const members = orderedMembers(props.members);
-  const seated = members.filter((m) => !m.turnedDown);
+  const seated = members.filter((m) => !m.turnedDown && !m.onOtherTeam);
   const free = teamClosed ? 0 : freeSlotCount(props.teamSize, seated.length);
   const canSwap = canEdit && hasSeatForSwap(props.teamSize, members);
   const go = (next: Screen) => {
@@ -410,20 +418,15 @@ function TeamView({
   }
 
   const { yes, of } = answeredYes(props.captain, props.members);
-  const ownState = memberState(props.myStatus);
+  const own = ownAnswer(props);
+  const onTeam = own === 'in' || own === 'waiting';
   const captainMeta = teamClosed
     ? tt('captainOut')
     : [
         props.myStatus === 'approved' ? tt('captainIn') : tt('captainWaiting'),
         free > 0 ? tt('freeSeats', { count: free }) : tt('progress', { yes, of }),
       ].join(' · ');
-  const meta = isCaptain
-    ? captainMeta
-    : ownState === 'approved'
-      ? tt('memberIn')
-      : ownState === 'pending'
-        ? tt('memberPending')
-        : tt(OWN_CLOSED_LINE[ownClosedAnswer(props)]);
+  const meta = isCaptain ? captainMeta : tt(OWN_LINE[own]);
 
   // The lineup: the captain first with the «K», then the teammates, then the
   // free seats dashed. Someone who has not said yes stands pale.
@@ -434,7 +437,7 @@ function TeamView({
     // Your own row always shows, also when it holds no seat.
     ...members
       .filter((m) => !m.turnedDown || m.requestId === props.myRowId)
-      .map((m) => ({ key: m.requestId, person: m, captain: false, faded: m.status !== 'approved' })),
+      .map((m) => ({ key: m.requestId, person: m, captain: false, faded: m.status !== 'approved' || isOffTheTeam(m) })),
   ];
   const isMe = (requestId: string) =>
     requestId === props.myRowId || (isCaptain && requestId === props.captain?.requestId);
@@ -523,6 +526,12 @@ function TeamView({
         {rows.map((m) => {
           const state = memberState(m.status);
           const actions = canEdit ? menuActions(m) : [];
+          const status =
+            state === 'declined' || m.notInRound
+              ? m.closedBy === 'self'
+                ? 'rejected'
+                : 'notSignedUp'
+              : state;
           return (
             <li
               key={m.requestId}
@@ -537,7 +546,7 @@ function TeamView({
                     state === 'pending' ? 'text-warning-text' : 'text-muted'
                   }`}
                 >
-                  {t(`memberStatus.${state !== 'declined' ? state : m.closedBy === 'self' ? 'rejected' : 'notSignedUp'}`)}
+                  {t(`memberStatus.${status}`)}
                 </span>
               </span>
               {canSwap && state === 'declined' && !m.turnedDown && props.picker && (
@@ -596,14 +605,14 @@ function TeamView({
         ))}
       </ul>
 
-      {!props.signupsClosed && !teamClosed && memberState(props.myStatus) !== 'declined' && (
+      {!props.signupsClosed && !teamClosed && onTeam && (
         <p className="rounded-2xl bg-surface px-3.5 py-3 text-sm leading-snug text-muted">
           {isCaptain ? tt('captainNote') : tt('memberNote')}
         </p>
       )}
 
       {/* The teammate's answer: yes or no, when the own row waits. */}
-      {props.mode === 'member' && props.myStatus === 'pending' && !props.signupsClosed && (
+      {props.mode === 'member' && own === 'waiting' && !props.signupsClosed && (
         <div className="space-y-3 rounded-[18px] bg-surface p-4">
           <p className="font-serif text-[22px] leading-snug font-medium text-text">
             {tt('inviteTitle', { firstName: captainFirstName })}

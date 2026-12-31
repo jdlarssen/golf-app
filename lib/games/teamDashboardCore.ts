@@ -722,11 +722,7 @@ export async function addTeamMemberCore(
   }
   const taken = new Set(seats.onTeam);
   for (const c of team) {
-    if (
-      (c.status === 'pending' || c.status === 'approved') &&
-      !seats.elsewhere.has(c.user_id) &&
-      !isOffTheTeam(c, captainReq.status, seats)
-    ) {
+    if ((c.status === 'pending' || c.status === 'approved') && !seats.elsewhere.has(c.user_id)) {
       taken.add(c.user_id);
     }
   }
@@ -885,8 +881,10 @@ type CaptainRequestRow = {
  *    The organiser placed them, and an old invitation holds no seat here.
  *  - `onTeam`: everyone else with the captain's team number (#3192). They hold
  *    a seat, whatever their request says, and also without one.
- *  - `teamSeated`: the captain is in the round with a team number.
- *  - `seated`: everyone in the round now, whatever the team.
+ *  - `teamNumber`: the captain's, and `captainSeated`: the captain is in the
+ *    round now.
+ *  - `onRoster`: everyone with a place in the round, `seated`: those of them who
+ *    have not withdrawn.
  */
 async function readTeamSeats(
   admin: ReturnType<typeof getAdminClient>,
@@ -894,7 +892,15 @@ async function readTeamSeats(
   captainUserId: string | null,
   memberUserIds: string[],
 ): Promise<
-  | { ok: true; elsewhere: Set<string>; onTeam: string[]; teamSeated: boolean; seated: Set<string> }
+  | {
+      ok: true;
+      elsewhere: Set<string>;
+      onTeam: string[];
+      teamNumber: number | null;
+      captainSeated: boolean;
+      onRoster: Set<string>;
+      seated: Set<string>;
+    }
   | { ok: false; error: { message?: string } }
 > {
   const { data, error } = await admin
@@ -922,28 +928,39 @@ async function readTeamSeats(
     ok: true,
     elsewhere,
     onTeam,
-    teamSeated: teamNumber !== null && captainSeat?.withdrawn_at === null,
+    teamNumber,
+    captainSeated: captainSeat !== undefined && captainSeat.withdrawn_at === null,
+    onRoster: new Set(seatByUser.keys()),
     seated: new Set((data ?? []).filter((p) => p.withdrawn_at === null).map((p) => p.user_id)),
   };
 }
 
 /**
- * #3192: a yes is a seat once the team is in the round. An approved teammate
- * without a seat on a team that has its seats is off the team, on the page and
- * when the seats are counted. While the team waits for the organiser nobody has
- * a seat, and a yes is a yes.
+ * #3192: where the roster has a teammate with an open request, when it is not
+ * on this team. The request stands as it is, and the captain can still remove
+ * it; these only say what the page shows.
+ *  - `onOtherTeam`: in the round now, on another team. Not said when the
+ *    captain is approved and out of the round themself: no team to compare with.
+ *  - `notInRound`: said yes, but has no place on the roster of a planned round
+ *    where the team has its seats.
  */
-function isOffTheTeam(
+function placeInRound(
   row: { user_id: string; status: RequestStatus },
   captainStatus: RequestStatus | undefined,
-  seats: { teamSeated: boolean; onTeam: string[] },
-): boolean {
-  return (
-    row.status === 'approved' &&
-    captainStatus === 'approved' &&
-    seats.teamSeated &&
-    !seats.onTeam.includes(row.user_id)
-  );
+  gameStatus: string,
+  seats: Extract<Awaited<ReturnType<typeof readTeamSeats>>, { ok: true }>,
+): { onOtherTeam?: true; notInRound?: true } {
+  if (row.status !== 'pending' && row.status !== 'approved') return {};
+  if (seats.elsewhere.has(row.user_id) && seats.seated.has(row.user_id)) {
+    return captainStatus === 'approved' && !seats.captainSeated ? {} : { onOtherTeam: true };
+  }
+  const teamHasSeats = captainStatus === 'approved' && seats.captainSeated && seats.teamNumber !== null;
+  return row.status === 'approved' &&
+    gameStatus === 'scheduled' &&
+    teamHasSeats &&
+    !seats.onRoster.has(row.user_id)
+    ? { notInRound: true }
+    : {};
 }
 
 type DecidedRow = Pick<TeamMemberRow, 'user_id' | 'status' | 'decided_by_user_id' | 'decided_at'>;
@@ -1112,13 +1129,7 @@ export async function loadTeamDashboard(
   );
   const memberRows = childRows
     .filter((r) => r.id === myRow.id || !seats.elsewhere.has(r.user_id))
-    .map((r) => {
-      if (seatOnly.has(r.user_id)) return { ...r, status: 'approved' as const };
-      // Reads as turned down with nobody named: no swap, and the seat is free.
-      return isOffTheTeam(r, captainRow?.status, seats)
-        ? { ...r, status: 'rejected' as const, decided_by_user_id: null, decided_at: null }
-        : r;
-    });
+    .map((r) => (seatOnly.has(r.user_id) ? { ...r, status: 'approved' as const } : r));
   const seatedWithoutRow = [...seatOnly].filter((id) => !childRows.some((r) => r.user_id === id));
 
   // Display names, best effort. #2207: a teammate without a name shows as the
@@ -1144,8 +1155,8 @@ export async function loadTeamDashboard(
     kind: myRow.is_team_captain ? 'captain' : 'member',
     game: view,
     myRowId: myRow.id,
-    // As your own row says below.
-    myStatus: memberRows.find((r) => r.id === myRow.id)?.status ?? myRow.status,
+    // As your own row says below: a seat on the team is a yes.
+    myStatus: seatOnly.has(userId) ? 'approved' : myRow.status,
     teamName: captainRow?.team_name ?? myRow.team_name ?? null,
     captain: captainRow
       ? {
@@ -1175,6 +1186,7 @@ export async function loadTeamDashboard(
       ...(wasTurnedDown(r) ? { turnedDown: true as const } : {}),
       ...(seatOnly.has(r.user_id) ? { seatOnly: true as const } : {}),
       ...(seats.seated.has(r.user_id) ? { hasSeat: true as const } : {}),
+      ...placeInRound(r, captainRow?.status, game.status, seats),
     })),
   };
 }

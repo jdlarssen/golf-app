@@ -18,6 +18,7 @@ import {
   teamLinkLine,
   teamMetaLine,
   transferBody,
+  teamProgressLine,
   transferTitle,
 } from './teamPageCopy';
 
@@ -134,6 +135,21 @@ describe('tegningens ord', () => {
     });
     expect(teamMetaLine(value)).toBe('Onsdagsgolfen · du er med i runden, men ikke på dette laget');
     expect(source.signup.teamPage.memberElsewhere).toBe('Du er med i runden, men ikke på dette laget');
+  });
+
+  it.each([
+    ['approved', { onOtherTeam: true }, 'du er med i runden, men ikke på dette laget'],
+    ['pending', { onOtherTeam: true }, 'du er med i runden, men ikke på dette laget'],
+    ['approved', { notInRound: true }, 'du er ikke påmeldt'],
+  ] as const)('#3192: din egen åpne forespørsel, %s med %j: «%s»', (myStatus, place, line) => {
+    const value = team({ kind: 'member', myRowId: 'r-Per Hansen', myStatus, members: [{ ...member('Per Hansen', myStatus), ...place }] });
+    expect(teamMetaLine(value)).toBe(`Onsdagsgolfen · ${line}`);
+  });
+
+  it('#3192: en som sa ja, men er tatt ut av runden, er «Ikke påmeldt» og ikke et ja', () => {
+    const ola = { ...member('Ola Kompis', 'approved'), notInRound: true as const };
+    expect(memberStatusLine(ola)).toBe('Ikke påmeldt');
+    expect(teamProgressLine(team({ members: [ola, member('Kari Nord', 'approved'), member('Per Hansen', 'pending')] }))).toBe('2 av 4 har svart ja');
   });
 
   it('raden på runden: «Laget ditt · 2 av 3 har svart ja»', () => {

@@ -45,6 +45,8 @@ function renderTeam(
   inCup = false,
   over: {
     per?: { status?: 'approved'; turnedDown?: true; seatOnly?: true; hasSeat?: true; closedBy?: 'self' | 'organiser' };
+    kari?: { onOtherTeam?: true };
+    ola?: { notInRound: true; hasSeat: undefined };
     captainStatus?: 'rejected';
     teamSize?: number;
   } = {},
@@ -54,7 +56,7 @@ function renderTeam(
       mode={mode}
       shortId={SHORT_ID}
       myRowId={myRowId}
-      myStatus={mode === 'captain' ? (over.captainStatus ?? 'approved') : myRowId === 'req-per' ? 'rejected' : 'pending'}
+      myStatus={mode === 'captain' ? (over.captainStatus ?? 'approved') : myRowId === 'req-per' ? 'rejected' : myRowId === 'req-ola' ? 'approved' : 'pending'}
       joinEffect="approval"
       teamName="Birdie-jegerne"
       gameName="Onsdagsgolfen"
@@ -65,8 +67,8 @@ function renderTeam(
       picker={mode === 'captain' ? { friends: [INGRID], friendLinkPath: null } : null}
       captain={{ requestId: 'cap-1', userId: 'u-cap', displayName: 'Martin Berg', status: over.captainStatus ?? 'approved', ...(over.captainStatus ? { closedBy: 'organiser' as const } : {}) }}
       members={[
-        { requestId: 'req-ola', userId: 'u-ola', displayName: 'Ola Kompis', status: 'approved', isGuest: false, hasSeat: true },
-        { requestId: 'req-kari', userId: 'u-kari', displayName: 'Kari Nord', status: 'pending', isGuest: false },
+        { requestId: 'req-ola', userId: 'u-ola', displayName: 'Ola Kompis', status: 'approved', isGuest: false, hasSeat: true, ...over.ola },
+        { requestId: 'req-kari', userId: 'u-kari', displayName: 'Kari Nord', status: 'pending', isGuest: false, ...over.kari },
         { requestId: 'req-per', userId: 'u-per', displayName: 'Per Hansen', status: 'rejected', isGuest: false, closedBy: 'self', ...over.per },
         // #2607: a guest can never be captain.
         { requestId: 'req-gjest', userId: 'u-gjest', displayName: 'Gunn Gjest', status: 'approved', isGuest: true, hasSeat: true },
@@ -113,6 +115,17 @@ describe('TeamDashboardClient — the captain (#2840 del 5)', () => {
     const lineup = screen.getByRole('list', { name: 'Laget' });
     expect(within(lineup).getAllByRole('listitem')).toHaveLength(5);
     expect(within(lineup).queryByText('Per')).toBeNull();
+  });
+
+  const TAKEN_OFF = { ola: { notInRound: true, hasSeat: undefined } } as const;
+
+  it('#3192: a teammate the organiser took off the round reads «Ikke påmeldt», is no yes, and can be removed', () => {
+    renderTeam('captain', 'cap-1', false, false, false, TAKEN_OFF);
+    expect(within(screen.getByTestId('team-row-req-ola')).getByText('Ikke påmeldt')).toBeInTheDocument();
+    // The captain and the guest; the row still holds its seat.
+    expect(screen.getByText('Påmeldt · 2 av 4 har svart ja')).toBeInTheDocument();
+    expect(screen.queryByTestId('team-pick-friend')).toBeNull();
+    expect(openMenu('req-ola').getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Fjern fra laget']);
   });
 
   it.each(['team_changed', 'not_found'])('#3192: remove answers %s → the team has changed, back to the fresh team', async (error) => {
@@ -268,6 +281,20 @@ describe('TeamDashboardClient — the teammate', () => {
     renderTeam('member', 'req-per', false, false, false, { per, ...(captain === 'rejected' ? { captainStatus: captain } : {}) });
     expect(screen.getByText(line)).toBeInTheDocument();
     // Not on the team, so nothing about who may change it.
+    expect(screen.queryByText('Bare kapteinen kan endre laget.')).toBeNull();
+  });
+
+  it('#3192: a player taken off the round is told so on their own page', () => {
+    renderTeam('member', 'req-ola', false, false, false, { ola: { notInRound: true, hasSeat: undefined } });
+    expect(screen.getByText('Du er ikke påmeldt')).toBeInTheDocument();
+    expect(screen.queryByText('Bare kapteinen kan endre laget.')).toBeNull();
+  });
+
+  it('#3192: a player seated on another team is told so, and is not asked to answer', () => {
+    renderTeam('member', 'req-kari', false, false, false, { kari: { onOtherTeam: true } });
+    expect(screen.getByText('Du er med i runden, men ikke på dette laget')).toBeInTheDocument();
+    expect(screen.queryByTestId('team-accept')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Nei takk' })).toBeNull();
     expect(screen.queryByText('Bare kapteinen kan endre laget.')).toBeNull();
   });
 
