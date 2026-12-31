@@ -36,6 +36,7 @@ import { deleteCacheEntry, getCacheEntry, getDb, putCacheEntry, withTxn } from '
 import { GameNotFoundError } from './gameNotFound';
 import { fetchRoundMatches, type RoundMatches } from './roundMatches';
 import { fetchSegmentSibling } from './segmentSibling';
+import { rangeFromStoredSegment } from './storedHoleRange';
 
 /**
  * Nyttelast-versjonen som ligger lagret sammen med bundelen.
@@ -95,7 +96,9 @@ import { fetchSegmentSibling } from './segmentSibling';
  * banehandicapet starten fryser. En v15-oppføring mangler det: hullsiden ville
  * gitt slag av heltallet, ikke regelens tall, til neste henting.
  * v17 (#3174): `holeSegment` ble `holeRange`, hullene spillet teller. En
- * v16-oppføring mangler den, og da vet ikke hullsiden hvilke hull som er spillets.
+ * v16-oppføring kastes ikke: navnet sier hvilke hull det er, så den gjøres om
+ * når den leses (`fromV16`). Ellers ville en spiller uten nett mistet runden sin
+ * rett etter oppdateringen.
  */
 export const BUNDLE_PAYLOAD_VERSION = 17;
 
@@ -753,24 +756,32 @@ async function fetchSourceRound(gameId: string, signal: AbortSignal | undefined)
  * overskriver den gamle oppføringen i stedet for å legge seg ved siden av den.
  */
 interface CachedBundlePayload {
-  v: number;
+  v: typeof BUNDLE_PAYLOAD_VERSION;
   bundle: GameBundle;
 }
 
-/** Sant kun for en nyttelast skrevet av NÅVÆRENDE versjon av denne fila. */
-function isCurrentPayload(parsed: unknown): parsed is CachedBundlePayload {
-  return (
-    typeof parsed === 'object' &&
-    parsed !== null &&
-    (parsed as { v?: unknown }).v === BUNDLE_PAYLOAD_VERSION &&
-    typeof (parsed as { bundle?: unknown }).bundle === 'object' &&
-    (parsed as { bundle?: unknown }).bundle !== null
-  );
+/** Bundelen slik bygg 18 lagret den: alt er likt, bortsett fra navnet på hullene. */
+type BundleV16 = Omit<GameBundle, 'game'> & {
+  game: Omit<BundleGame, 'holeRange'> & { holeSegment?: unknown };
+};
+
+/** Sant kun for en nyttelast skrevet av denne versjonen av fila, eller av v16. */
+function isReadablePayload(parsed: unknown): parsed is CachedBundlePayload | { v: 16; bundle: BundleV16 } {
+  if (typeof parsed !== 'object' || parsed === null) return false;
+  const { v, bundle } = parsed as { v?: unknown; bundle?: unknown };
+  return (v === BUNDLE_PAYLOAD_VERSION || v === 16) && typeof bundle === 'object' && bundle !== null;
+}
+
+/** v16 → v17. `undefined` når navnet ikke sier hvilke hull det er. */
+function fromV16({ game, ...bundle }: BundleV16): GameBundle | undefined {
+  const { holeSegment, ...rest } = game;
+  const holeRange = rangeFromStoredSegment(holeSegment);
+  return holeRange ? { ...bundle, game: { ...rest, holeRange } } : undefined;
 }
 
 /**
  * Bundelen som ligger på enheten, eller `undefined` om den aldri er hentet —
- * eller ble skrevet av en eldre versjon av appen.
+ * eller ble skrevet av en eldre versjon av appen enn v16.
  *
  * Versjons-sjekken er den viktige raden: en v1-oppføring har hverken
  * `scoreVisibility` eller foursomes-feltene, og ville levert `undefined` rett
@@ -785,7 +796,8 @@ export async function loadGameBundle(
   if (!entry) return undefined;
   try {
     const parsed: unknown = JSON.parse(entry.payload);
-    return isCurrentPayload(parsed) ? parsed.bundle : undefined;
+    if (!isReadablePayload(parsed)) return undefined;
+    return parsed.v === 16 ? fromV16(parsed.bundle) : parsed.bundle;
   } catch {
     // En ødelagt nyttelast (avbrutt skriving, eldre format) skal ikke krasje en
     // skjerm — den leses som «ingen cache», og neste refetch skriver den om.

@@ -11,6 +11,7 @@
 // `putCacheEntry`: det er raden på disken som lekker, og det er raden testen
 // skal se på.
 /* eslint-disable @typescript-eslint/no-require-imports -- modulene hentes per test, etter jest.resetModules() (se harness.ts) */
+import { BUILD_18_HOME } from '../test/build18Payloads';
 import { useFreshModules } from '../test/harness';
 import { rangeForSegment, type HoleRange } from '../../../../lib/scoring/holeSegment';
 
@@ -317,6 +318,46 @@ describe('startboden (#2254)', () => {
 
     await write('{ødelagt');
     expect(await home().loadHomeCards()).toBeUndefined();
+  });
+
+  // Uten nett rett etter oppdateringen er lista veien inn til runden.
+  describe('en liste lagret av bygg 18 (versjon 4)', () => {
+    type Card = Omit<(typeof BUILD_18_HOME.cards)[number], 'holeSegment'> & { holeSegment: string };
+    const cards: Card[] = BUILD_18_HOME.cards;
+    async function loadStored(stored: Card[]) {
+      const { getDb, putCacheEntry } = db();
+      await putCacheEntry(await getDb(), {
+        key: home().HOME_CACHE_KEY,
+        payload: JSON.stringify({ ...BUILD_18_HOME, cards: stored }),
+        fetchedAt: BUILD_18_HOME.fetchedAt,
+      });
+      return home().loadHomeCards();
+    }
+
+    it('vises, og den delte cup-dagen står fortsatt som ett kort', async () => {
+      const list = await loadStored(cards);
+
+      expect(list).toEqual({
+        ...BUILD_18_HOME,
+        version: home().HOME_PAYLOAD_VERSION,
+        cards: cards.map(({ holeSegment: _name, ...card }, i) => ({
+          ...card,
+          holeRange: [FRONT9, BACK9, rangeForSegment('full')][i],
+        })),
+      });
+      expect(home().splitHomeCards(list!.cards).active).toMatchObject([
+        { gameId: 'front', pairedGameId: 'back' },
+        { gameId: 'whole' },
+      ]);
+    });
+
+    it('et kort med hull som ikke kan leses, tas ut, og resten står', async () => {
+      const [front, back, whole] = cards as [Card, Card, Card];
+      const odd = { ...whole, holeSegment: 'range' };
+      expect((await loadStored([front, back, odd]))?.cards.map((c) => c.gameId)).toEqual(['front', 'back']);
+      // Ingen igjen: en tom liste ville sagt at spilleren ikke har noen spill.
+      expect(await loadStored([odd])).toBeUndefined();
+    });
   });
 });
 
