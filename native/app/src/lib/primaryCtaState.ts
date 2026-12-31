@@ -10,8 +10,8 @@ const ALL_HOLES: readonly number[] = Array.from({ length: 18 }, (_, i) => i + 1)
 
 /**
  * Hullet «Fortsett runden» skal peke på: det første uten slag (#164), i den
- * rekkefølgen runden spilles. I en shotgun er det flightens egen start, ikke
- * hull 1: regelen er webbens (`nextUnfilledHoleOf`), så knappen, billetten og
+ * rekkefølgen runden spilles. I en shotgun, og for en flight som gikk ut på hull
+ * 10, er det flightens egen start, ikke hull 1: regelen er webbens (`nextUnfilledHoleOf`), så knappen, billetten og
  * nettsiden er enige.
  *
  * Faller tilbake til første hull når alt er fylt — samme som webben. Den

@@ -58,13 +58,38 @@ describe('playOrder (#2286) — a shotgun group plays on from the hole it starte
     expect(playOrder(BACK9, 'first_tee', new Set([16]))).toEqual(range(10, 18));
   });
 
-  it('nextUnfilledHole follows it in a shotgun, and is unchanged without one', () => {
+  it('nextUnfilledHole follows it in a shotgun', () => {
     expect(nextUnfilledHole(FULL_ROUND, new Set([10, 11]), 'shotgun')).toBe(12);
     expect(nextUnfilledHole(FULL_ROUND, new Set([15, 16, 17, 18]), 'shotgun')).toBe(1);
     expect(nextUnfilledHole(FULL_ROUND, new Set([10, 11, 13, 14]), 'shotgun')).toBe(12);
     expect(nextUnfilledHole(FULL_ROUND, new Set(), 'shotgun')).toBe(1);
     expect(nextUnfilledHole(FULL_ROUND, new Set(range(1, 18)), 'shotgun')).toBeNull();
-    expect(nextUnfilledHole(FULL_ROUND, new Set([10, 11]))).toBe(1);
+  });
+});
+
+describe('a group that goes out on hole 10 in a round that is not a shotgun (#3174)', () => {
+  it.each([
+    ['has played 10–15', range(10, 15), 16],
+    ['skipped hole 12', [10, 11, 13], 12],
+    ['skipped hole 10', [11, 12], 10],
+    ['has played the back nine', range(10, 18), 1],
+    ['is on the front nine', [...range(10, 18), 1, 2], 3],
+    ['has played the round', range(1, 18), null],
+  ])('%s', (_label, filled, next) => {
+    expect(nextUnfilledHole(FULL_ROUND, new Set(filled))).toBe(next);
+  });
+
+  it.each([
+    ['nothing played', [], 1],
+    ['1–9 played', range(1, 9), 10],
+    ['hole 1 skipped', [2, 3], 1],
+    ['a hole on the front nine skipped', [1, 2, 4, 10, 11], 3],
+  ])('a group from hole 1 is unchanged: %s', (_label, filled, next) => {
+    expect(nextUnfilledHole(FULL_ROUND, new Set(filled))).toBe(next);
+  });
+
+  it('a hole a teammate has locked is still skipped', () => {
+    expect(nextUnfilledHole(FULL_ROUND, new Set([10, 11]), 'first_tee', new Set([12, 13]))).toBe(14);
   });
 });
 
@@ -80,11 +105,11 @@ describe('nextUnfilledHoleOf (a list of holes, as the app holds them)', () => {
     expect(nextUnfilledHoleOf(backNine, filled, 'shotgun')).toBe(11);
   });
 
-  it('walks a shotgun start on hole 10 of a full round to 15, and a first tee to 1', () => {
+  it('walks a start on hole 10 of a full round to 15, a shotgun or not', () => {
     const all = Array.from({ length: 18 }, (_, i) => i + 1);
     const played = new Set([10, 11, 12, 13, 14]);
     expect(nextUnfilledHoleOf(all, played, 'shotgun')).toBe(15);
-    expect(nextUnfilledHoleOf(all, played, 'first_tee')).toBe(1);
+    expect(nextUnfilledHoleOf(all, played, 'first_tee')).toBe(15);
   });
 
   it('answers null when every hole has a score', () => {

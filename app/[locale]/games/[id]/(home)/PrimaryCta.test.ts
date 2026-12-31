@@ -185,7 +185,7 @@ describe('PrimaryCtaSection completion counting (#1624)', () => {
   });
 });
 
-describe('PrimaryCtaSection in a shotgun round', () => {
+describe('PrimaryCtaSection and the hole a group started on', () => {
   beforeEach(() => {
     vi.resetModules();
   });
@@ -202,13 +202,16 @@ describe('PrimaryCtaSection in a shotgun round', () => {
     expect(props.nextHole).toBe(15);
   });
 
-  it('a first-tee round with the same holes still goes to hole 1', async () => {
+  it.each([
+    ['a group that went out on hole 10 goes on from there (#3174)', range(10, 14), 15],
+    ['a group from hole 1 goes to the lowest empty hole', [1, 2, 4], 3],
+  ])('without the shotgun mark, %s', async (_label, holes, next) => {
     const { props } = await callSection({
-      rows: rowsFor(VIEWER, range(10, 14)),
+      rows: rowsFor(VIEWER, holes),
       gameMode: 'solo_strokeplay',
       teamScoreOwnerId: null,
     });
-    expect(props.nextHole).toBe(1);
+    expect(props.nextHole).toBe(next);
   });
 });
 

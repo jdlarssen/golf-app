@@ -69,6 +69,22 @@ export function nextUnfilledHole(
 }
 
 /**
+ * A group may go out on hole 10 in any round, and only a shotgun is marked
+ * (#3174). Strokes on the back nine and none on the front nine say that it did.
+ * One stroke on the front nine gives the usual rule, the lowest empty hole,
+ * which is also right for a group that has come round to hole 1.
+ */
+function goesOutOnTen(
+  holes: readonly number[],
+  startType: StartType,
+  filled: ReadonlySet<number>,
+): boolean {
+  if (startType === 'shotgun') return false;
+  const played = holes.filter((h) => filled.has(h));
+  return played.length > 0 && played.every((h) => h >= 10);
+}
+
+/**
  * {@link nextUnfilledHole} for a list of holes: the app's «Fortsett runden»
  * button and its ticket read this, so they walk a shotgun round the same way.
  */
@@ -78,7 +94,9 @@ export function nextUnfilledHoleOf(
   startType: StartType = 'first_tee',
   locked?: ReadonlySet<number>,
 ): number | null {
-  const holeNumbers = playOrderOf(holes, startType, filled);
+  const holeNumbers = goesOutOnTen(holes, startType, filled)
+    ? [...holes.filter((h) => h >= 10), ...holes.filter((h) => h < 10)]
+    : playOrderOf(holes, startType, filled);
   if (filled.size >= holeNumbers.length) return null;
   return holeNumbers.find((h) => !filled.has(h) && !locked?.has(h)) ?? null;
 }

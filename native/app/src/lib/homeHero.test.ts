@@ -101,9 +101,9 @@ describe('buildHeroModel', () => {
     });
   });
 
-  it('shotgun: neste hull følger flightens egen start, ikke hull 1', () => {
+  it.each(['shotgun', 'first_tee'] as const)('start på hull 10 (%s): neste hull er 15, ikke hull 1', (startType) => {
     const model = buildHeroModel({
-      bundle: homeBundle({ players: trio, game: { startType: 'shotgun' } }),
+      bundle: homeBundle({ players: trio, game: { startType } }),
       scores: holeScores('g-live', ME, 14, 4, 10),
       userId: ME,
     });
