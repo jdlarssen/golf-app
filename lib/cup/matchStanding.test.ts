@@ -290,6 +290,11 @@ describe('which hole the standing is after', () => {
   /** The first `count` holes of a round that starts on `start`. */
   const from = (start: number, count: number) => Array.from({ length: count }, (_, i) => ((start - 1 + i) % 18) + 1);
 
+  const scoresOn = (full: number[], ahead: number[] = []) => [
+    ...[...full, ...ahead].map((holeNumber) => ({ userId: 'selma', holeNumber, gross: 4 })),
+    ...full.map((holeNumber) => ({ userId: 'even', holeNumber, gross: 4 })),
+  ];
+
   it('is null before the first full hole', () => {
     expect(latest([])).toBeNull();
     expect(latest([], [1])).toBeNull();
@@ -312,13 +317,13 @@ describe('which hole the standing is after', () => {
     expect(latest(from(1, 18), [], lacking)).toBeNull();
   });
 
-  it('a hole everyone skipped: the group is past it, and near the end no hole is named', () => {
-    const past14 = (to: number) => from(1, to).filter((hole) => hole !== 14);
-    expect(latest(past14(15))).toBe(15);
-    expect(latest(past14(16))).toBe(16);
-    // 14 and 18 left could also be a group that started on hole 15.
-    expect(latest(past14(17))).toBeNull();
-    expect(latest(past14(18))).toBeNull();
+  it('a hole everyone skipped: the group is past it, or no hole is named', () => {
+    const past = (to: number, ...skipped: number[]) => from(1, to).filter((hole) => !skipped.includes(hole));
+    expect(latest(past(15, 14))).toBe(15);
+    // From here 14 and the last holes could also be a group that started on hole 15.
+    for (const hole of [16, 17, 18]) expect(latest(past(hole, 14))).toBeNull();
+    expect(latest(past(15, 13, 14))).toBe(15);
+    for (const hole of [16, 17, 18]) expect(latest(past(hole, 13, 14))).toBeNull();
   });
 
   it('two players one hole ahead do not move the group', () => {
@@ -345,13 +350,23 @@ describe('which hole the standing is after', () => {
   });
 
   it('is the viewed hole once it is scored, else the one before', () => {
-    expect(standingThrough(5, holes(1, 2, 3, 4))).toBe(4);
-    expect(standingThrough(4, holes(1, 2, 3, 4))).toBe(4);
-    expect(standingThrough(12, holes(1, 2, 3, 4))).toBe(4);
-    expect(standingThrough(1, holes())).toBe(0);
+    // Everyone has scored `full`, and Selma alone `ahead`.
+    const through = (viewed: number, full: number[], ahead: number[] = []) =>
+      standingThrough(viewed, scoresOn(full, ahead), holes(...full));
+    expect(through(5, [1, 2, 3, 4])).toBe(4);
+    expect(through(4, [1, 2, 3, 4])).toBe(4);
+    expect(through(2, [1, 2, 3, 4])).toBe(2);
+    expect(through(1, [])).toBe(0);
+    expect(through(12, [])).toBe(0);
+    expect(through(5, [1, 2, 3, 4], [5])).toBe(4);
+    // The group's last full hole is more than one behind the hole on screen.
+    expect(through(12, [1, 2, 3, 4])).toBeNull();
+    expect(through(6, [1, 2, 3, 4], [5])).toBeNull();
     // Started on hole 10, or a hole is missing: «etter hull N» would be wrong.
-    expect(standingThrough(11, holes(10))).toBeNull();
-    expect(standingThrough(4, holes(1, 3))).toBeNull();
+    expect(through(11, [10])).toBeNull();
+    expect(through(4, [1, 3])).toBeNull();
+    // Every hole is in, and the round can have begun on any of them.
+    expect(through(9, from(1, 18))).toBeNull();
   });
 });
 

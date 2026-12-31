@@ -703,6 +703,8 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
       if (notice) {
         setNoticeText(notice);
         void refresh();
+        // Noen kan ha tømt et hull: uten slagene på nytt gir neste trykk samme svar.
+        retryScores();
         return;
       }
       // A screen opened on top while the card was on its way stays in front.

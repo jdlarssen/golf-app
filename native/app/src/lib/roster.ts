@@ -338,22 +338,22 @@ export function partialDeliveryNotice(
   // #1954 D2: `fresh` = skjermen har lest spillet på nytt og vet at kortene
   // ikke er levert. Da faller «Noen kan ha levert det» bort.
   if (fresh) {
-    if (asked === 1) return 'Makkerkortet ble ikke levert. Noen kan ha ført et hull på det i mellomtiden.';
+    if (asked === 1) return 'Makkerkortet ble ikke levert. Noen kan ha endret et hull på det i mellomtiden.';
     if (delivered === 0) {
-      return `Ingen av de ${asked} makkerkortene ble levert. Noen kan ha ført hull på dem i mellomtiden.`;
+      return `Ingen av de ${asked} makkerkortene ble levert. Noen kan ha endret hull på dem i mellomtiden.`;
     }
     if (asked - delivered === 1) {
-      return `${delivered} av ${asked} makkerkort ble levert. Noen kan ha ført et hull på det siste kortet i mellomtiden.`;
+      return `${delivered} av ${asked} makkerkort ble levert. Noen kan ha endret et hull på det siste kortet i mellomtiden.`;
     }
-    return `${delivered} av ${asked} makkerkort ble levert. Noen kan ha ført hull på de andre i mellomtiden.`;
+    return `${delivered} av ${asked} makkerkort ble levert. Noen kan ha endret hull på de andre i mellomtiden.`;
   }
   if (asked === 1) {
-    return 'Makkerkortet ble ikke levert. Noen kan ha levert det eller ført et hull på det i mellomtiden.';
+    return 'Makkerkortet ble ikke levert. Noen kan ha levert det eller endret et hull på det i mellomtiden.';
   }
   if (delivered === 0) {
-    return `Ingen av de ${asked} makkerkortene ble levert. Noen kan ha levert dem eller ført hull på dem i mellomtiden.`;
+    return `Ingen av de ${asked} makkerkortene ble levert. Noen kan ha levert dem eller endret hull på dem i mellomtiden.`;
   }
-  return `${delivered} av ${asked} makkerkort ble levert. Noen kan ha levert de andre eller ført hull på dem i mellomtiden.`;
+  return `${delivered} av ${asked} makkerkort ble levert. Noen kan ha levert de andre eller endret hull på dem i mellomtiden.`;
 }
 
 /**

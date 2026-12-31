@@ -72,16 +72,47 @@ describe('matchene på hullet', () => {
     expect(standingText(here.rows[4]!.standing, 1)).toBe('Starter nå');
   });
 
-  // Even sluttet å føre etter hull 4 uten å levere. De to andre spiller videre.
-  it.each([
-    ['i gang', 6, '2 opp'],
-    ['avgjort', 9, 'Vant 3&2'],
-  ])('en match som er %s, står aldri som «Starter nå»', (_label, to, text) => {
-    const later = card({ selma: Array(to - 4).fill(3), tuva: Array(to - 4).fill(4), aksel: Array(to - 4).fill(4) }, 5);
-    const late = match('singles_matchplay', 5, 9, ['selma'], ['tuva']);
-    const here = holeMatches(bundle([late]), [...FOUR_HOLES, ...later], 'selma', to)!;
-    expect(standingText(here.rows[0]!.standing, 1)).toBe(text);
-    expect(sheetSubtitle(here.through)).toBe('Stillingen nå');
+  describe('siste fulle hull ligger langt bak hullet som vises', () => {
+    const played = (ids: string[], strokes: number, first: number, last: number) =>
+      card(Object.fromEntries(ids.map((id) => [id, Array(last - first + 1).fill(strokes)])), first);
+    const single = (from: number, to: number) => match('singles_matchplay', from, to, ['selma'], ['tuva']);
+    const texts = (scores: LocalScore[], viewed: number, matches: RoundCardMatch[]) => {
+      const here = holeMatches(bundle(matches), scores, 'selma', viewed)!;
+      return [sheetSubtitle(here.through), ...here.rows.map((row) => `${row.holes}: ${standingText(row.standing, 1)}`)];
+    };
+
+    // Likt på 1–4. Even sluttet der, uten å levere. Selma vinner hvert hull etter det.
+    it.each([
+      [7, 7, ['hele runden: 3 opp', 'hull 5–9: Vant 3&2']],
+      [10, 9, ['hele runden: 5 opp', 'hull 10–18: Starter nå']],
+      [10, 10, ['hele runden: 6 opp', 'hull 10–18: 1 opp']],
+      [18, 18, ['hele runden: Vant 8&6', 'hull 10–18: Vant 5&4']],
+    ])('én sluttet å føre etter hull 4: på hull %i, ført til og med %i, står stillingen nå', (viewed, to, rows) => {
+      const scores = [
+        ...played(['selma', 'aksel', 'tuva', 'even'], 4, 1, 4),
+        ...played(['selma'], 3, 5, to),
+        ...played(['aksel', 'tuva'], 4, 5, to),
+      ];
+      expect(texts(scores, viewed, [single(1, 18), single(5, 9), single(10, 18)])).toEqual(['Stillingen nå', ...rows]);
+    });
+
+    it.each([9, 10])('start på hull 10 og alle 18 ført: på hull %i teller også seirene på 10 og 11', (viewed) => {
+      const all = ['selma', 'aksel', 'tuva', 'even'];
+      const scores = [
+        ...played(['selma'], 5, 5, 5),
+        ...played(['selma'], 3, 10, 11),
+        ...played(['selma'], 4, 1, 4),
+        ...played(['selma'], 4, 6, 9),
+        ...played(['selma'], 4, 12, 18),
+        ...played(all.slice(1), 4, 1, 18),
+      ];
+      expect(texts(scores, viewed, [single(1, 18)])).toEqual(['Stillingen nå', 'hele runden: Vant 1 opp']);
+    });
+
+    it('to er ett hull foran i en vanlig runde: stillingen er etter hullet alle har', () => {
+      const scores = [...FOUR_HOLES, ...played(['selma'], 3, 5, 5), ...played(['tuva'], 4, 5, 5)];
+      expect(texts(scores, 5, [single(1, 18)])).toEqual(['Stillingen etter hull 4', 'hele runden: 1 opp']);
+    });
   });
 
   it('når alle har score på hullet, gjelder stillingen etter det', () => {

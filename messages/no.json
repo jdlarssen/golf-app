@@ -2688,7 +2688,7 @@
       "backToHome": "Tilbake til hjem",
       "draftBanner": "Utkast — arrangøren planlegger fortsatt. Detaljer kan endre seg.",
       "bannerSubmitted": "Scorekortet er levert.",
-      "bannerSubmittedPartial": "Levert, men ikke alle makkerkortene. Noen kan ha levert dem eller ført hull på dem i mellomtiden.",
+      "bannerSubmittedPartial": "Levert, men ikke alle makkerkortene. Noen kan ha levert dem eller endret hull på dem i mellomtiden.",
       "bannerSubmittedHandedOver": "Kortet ditt er levert. Flightkameratene får kortene sine og sender dem inn selv.",
       "rejectionBannerPrefix": "Scorekortet ditt ble avvist: «",
       "rejectionBannerSuffix": "». Rediger hullene og lever på nytt.",
