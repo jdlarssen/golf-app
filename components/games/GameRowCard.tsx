@@ -22,6 +22,8 @@ export function GameRowCard({
   href,
   highlighted = false,
   linkClassName,
+  cardClassName = '',
+  wrapTrailing = false,
   title,
   meta,
   trailing,
@@ -31,6 +33,10 @@ export function GameRowCard({
   highlighted?: boolean;
   /** Extra classes appended to the link, for caller-specific affordances. */
   linkClassName?: string;
+  /** Extra classes appended to the card. */
+  cardClassName?: string;
+  /** The right-hand node gets a line of its own when the text is large. */
+  wrapTrailing?: boolean;
   /** Localized game name. */
   title: ReactNode;
   /** Stack of {@link GameRowMetaLine}s (course, tee-off, team/flight, …). */
@@ -48,10 +54,10 @@ export function GameRowCard({
       <Card
         className={`min-h-[44px] transition-colors p-5 ${
           highlighted ? 'border-accent' : 'hover:border-primary/30'
-        }`}
+        } ${cardClassName}`}
       >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
+        <div className={`flex items-start justify-between gap-3${wrapTrailing ? ' flex-wrap' : ''}`}>
+          <div className={`min-w-0 ${wrapTrailing ? 'flex-[1_1_6rem]' : 'flex-1'}`}>
             <span className="block font-serif text-lg font-medium tracking-tight text-text truncate">
               {title}
             </span>
