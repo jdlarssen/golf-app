@@ -19,21 +19,25 @@ describe('useFixedBar', () => {
   const before = Dimensions.get('window');
   const text = (fontScale: number) => act(async () => Dimensions.set({ window: { ...before, fontScale } }));
   afterEach(() => act(async () => Dimensions.set({ window: before })));
-  const layout = (height: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width: 375, height } } }) as LayoutChangeEvent;
+  const layout = (height: number, y = 0) => ({ nativeEvent: { layout: { x: 0, y, width: 375, height } } }) as LayoutChangeEvent;
 
   async function bar(area: number, height: number) {
     const scrollToEnd = jest.fn();
-    const scroll = { current: { scrollToEnd } as Partial<ScrollView> as ScrollView };
+    const scrollTo = jest.fn();
+    const scroll = { current: { scrollToEnd, scrollTo } as Partial<ScrollView> as ScrollView };
     const view = await renderHook(({ notice }: { notice: string | null }) => useFixedBar(scroll, notice), {
       initialProps: { notice: null as string | null },
     });
-    const measure = (nextArea: number, nextHeight: number) =>
-      act(async () => {
+    const measure = async (nextArea: number, nextHeight: number) => {
+      await act(async () => {
         view.result.current.onAreaLayout(layout(nextArea));
-        view.result.current.onBarLayout(layout(nextHeight));
+        view.result.current.onBarLayout(layout(nextHeight, 900));
       });
+      // A bar that moves into the page is drawn anew there, and says where it stands.
+      await act(async () => view.result.current.onBarLayout(layout(nextHeight, 900)));
+    };
     await measure(area, height);
-    return { scrollToEnd, measure, say: (notice: string | null) => view.rerender({ notice }), fixed: () => view.result.current.fixed };
+    return { scrollTo, scrollToEnd, measure, say: (notice: string | null) => view.rerender({ notice }), fixed: () => view.result.current.fixed };
   }
 
   // «Start runde» with a refusal: 247 of 650, over the limit of 217.
@@ -64,6 +68,19 @@ describe('useFixedBar', () => {
     await measure(600, 240);
     expect(fixed()).toBe(false);
     expect(scrollToEnd).toHaveBeenCalledTimes(1);
+  });
+
+  // «Start runde» with the largest text: the refusal stands over a tick box of five lines and
+  // the button. At the end of the page only the button was in sight.
+  it('goes to the top of a bar that is higher than the screen, where the notice stands', async () => {
+    await text(3.571);
+    const { scrollTo, scrollToEnd, say, measure } = await bar(526, 480);
+    await say('offline');
+    await measure(526, 760);
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 900, animated: false });
+    const calls = scrollTo.mock.calls.length + scrollToEnd.mock.calls.length;
+    await measure(526, 700);
+    expect(scrollTo.mock.calls.length + scrollToEnd.mock.calls.length).toBe(calls);
   });
 
   // The keyboard comes up and the screen gets lower, long after the notice.

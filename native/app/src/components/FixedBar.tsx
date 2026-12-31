@@ -23,30 +23,47 @@ export function barStaysFixed(bar: number, area: number): boolean {
  *
  * With ordinary text the bar always stands still, also when a refusal makes it higher.
  *
- * `notice` is what the bar says when a tap on it went wrong. The page goes to its end once
- * for each new notice, when the bar is in the page or the notice puts it there. A bar that
+ * `notice` is what the bar says when a tap on it went wrong. It stands at the top of the bar.
+ * For each new notice the page goes to the end once, or to the top of a bar that is higher
+ * than the screen, when the bar is in the page or the notice puts it there. A bar that
  * changes place for another reason leaves the page where it is.
  */
 export function useFixedBar(scroll?: RefObject<ScrollView | null>, notice?: unknown) {
   const stacked = useStackedText();
   const [area, setArea] = useState(0);
-  const [height, setHeight] = useState(0);
+  /** `top` is where the bar stands in the page, and null while it stands still. */
+  const [bar, setBar] = useState<{ height: number; top: number | null }>({ height: 0, top: null });
+  const { height, top } = bar;
   const onAreaLayout = useCallback((event: LayoutChangeEvent) => setArea(event.nativeEvent.layout.height), []);
-  const onBarHeight = useCallback((next: number) => setHeight(next), []);
-  const onBarLayout = useCallback((event: LayoutChangeEvent) => setHeight(event.nativeEvent.layout.height), []);
+  const onBarHeight = useCallback((next: number) => setBar({ height: next, top: null }), []);
   const fixed = !stacked || barStaysFixed(height, area);
+  const onBarLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const { height: next, y } = event.nativeEvent.layout;
+      setBar({ height: next, top: fixed ? null : y });
+    },
+    [fixed],
+  );
   /** The notice that has not been shown yet, and how high the bar was without it. */
-  const unseen = useRef<{ notice: unknown; height: number } | null>(null);
+  const unseen = useRef<{ height: number } | null>(null);
   const last = useRef<unknown>(null);
   useEffect(() => {
     if (notice !== last.current) {
       last.current = notice;
-      unseen.current = notice ? { notice, height } : null;
+      unseen.current = notice ? { height } : null;
     }
     if (!unseen.current) return;
-    if (!fixed) scroll?.current?.scrollToEnd({ animated: false });
-    // Still fixed at its new height: the notice is in sight, and there is nothing to go to.
-    if (!fixed || height !== unseen.current.height) unseen.current = null;
-  }, [fixed, height, notice, scroll]);
+    const measured = height !== unseen.current.height;
+    if (fixed) {
+      // Still fixed at its new height: the notice is in sight, and there is nothing to go to.
+      if (measured) unseen.current = null;
+      return;
+    }
+    // Moved into the page, but not drawn there yet.
+    if (top === null) return;
+    if (height > area) scroll?.current?.scrollTo({ y: top, animated: false });
+    else scroll?.current?.scrollToEnd({ animated: false });
+    if (measured) unseen.current = null;
+  }, [area, fixed, height, notice, scroll, top]);
   return { fixed, height, onAreaLayout, onBarLayout, onBarHeight };
 }
