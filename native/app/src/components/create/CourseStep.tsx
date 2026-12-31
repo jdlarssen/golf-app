@@ -46,6 +46,7 @@ import {
   WHERE_WHEN_TEXT,
 } from '../../lib/whereWhenCopy';
 import { fraunces, interLine, FONTS, TAP, useTheme } from '../../theme';
+import { useSearchToTop } from '../KeyboardInset';
 import { Tap } from '../Tap';
 import { KalenderIcon } from '../icons/Icons';
 import { WebLinkButton } from '../WebLinkButton';
@@ -126,6 +127,7 @@ export function CourseStep({
   /** Klokka testene står på. */
   nowMs?: number;
 }) {
+  const { ref: searchBox, onFocus: searchFocus, onBlur: searchBlur } = useSearchToTop();
   const { colors, ui } = useTheme();
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -249,21 +251,27 @@ export function CourseStep({
             </View>
           ) : null}
 
-          <TextInput
-            testID="create-course-search"
-            style={ui.input}
-            value={search}
-            onChangeText={(text) => {
-              setSearch(text);
-              setSearchOpen(true);
-            }}
-            onFocus={() => setSearchOpen(true)}
-            placeholder={WHERE_WHEN_TEXT.searchPlaceholder}
-            accessibilityLabel={WHERE_WHEN_TEXT.searchPlaceholder}
-            placeholderTextColor={colors.muted}
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
+          <View ref={searchBox}>
+            <TextInput
+              testID="create-course-search"
+              style={ui.input}
+              value={search}
+              onChangeText={(text) => {
+                setSearch(text);
+                setSearchOpen(true);
+              }}
+              onFocus={() => {
+                setSearchOpen(true);
+                searchFocus();
+              }}
+              onBlur={searchBlur}
+              placeholder={WHERE_WHEN_TEXT.searchPlaceholder}
+              accessibilityLabel={WHERE_WHEN_TEXT.searchPlaceholder}
+              placeholderTextColor={colors.muted}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          </View>
           {showMatches ? (
             <View testID="create-course-list">
               {matches.length === 0 ? (

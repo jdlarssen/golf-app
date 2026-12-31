@@ -1597,6 +1597,15 @@ describe('OrganiserSection — trykk med tastaturet oppe', () => {
     expect(withdrawPlayer).toHaveBeenCalledTimes(1);
   });
 
+  // #3044: ikonet og luften tar 24 pt. Uten krymping ble raden så mye bredere enn
+  // knappen når teksten gikk over to linjer.
+  it('teksten på knapper med ikon får plass ved siden av ikonet', async () => {
+    await openList();
+    for (const label of ['Lukk listen', 'Legg til gjest']) {
+      expect(StyleSheet.flatten(screen.getByText(label).props.style).flexShrink).toBe(1);
+    }
+  });
+
   it('gjesteskjemaet: to raske trykk lager én gjest', async () => {
     jest.mocked(createGuest).mockResolvedValue({ ok: true, guest: { id: 'g1', tee: 'M' } } as never);
     jest.mocked(addGuestRows).mockResolvedValue({ ok: true } as never);

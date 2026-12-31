@@ -44,6 +44,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSearchToTop } from '../KeyboardInset';
 import { Tap } from '../Tap';
 import {
   eligibleForFlightAssignment,
@@ -188,6 +189,7 @@ export function OrganiserSection({
   /** #3174: åpne runden matchen leser. */
   onOpenRound?: (roundId: string) => void;
 }) {
+  const { ref: searchBox, onFocus: searchFocus, onBlur: searchBlur } = useSearchToTop();
   const { colors, ui } = useTheme();
   const [notice, setNotice] = useNotice(bundle.game.status);
   // #3174: `null` når startknappen kan virke.
@@ -920,15 +922,19 @@ export function OrganiserSection({
 
       {scheduled && picking ? (
         <View style={ui.card} testID="organiser-candidates">
-          <TextInput
-            style={ui.input}
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Søk etter navn"
-            placeholderTextColor={colors.muted}
-            autoCorrect={false}
-            testID="organiser-candidate-search"
-          />
+          <View ref={searchBox}>
+            <TextInput
+              style={ui.input}
+              value={search}
+              onChangeText={setSearch}
+              onFocus={searchFocus}
+              onBlur={searchBlur}
+              placeholder="Søk etter navn"
+              placeholderTextColor={colors.muted}
+              autoCorrect={false}
+              testID="organiser-candidate-search"
+            />
+          </View>
           {candidatesFailed && candidates === null ? (
             <Text style={ui.muted}>
               Fikk ikke hentet spillerlisten. Sjekk nettet og prøv igjen.
@@ -1172,7 +1178,7 @@ const styles = StyleSheet.create({
   nameColumn: { flexShrink: 1, gap: 2 },
   rowButton: { alignSelf: 'flex-start', paddingHorizontal: 20 },
   iconLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  iconLabelText: { textAlign: 'auto' },
+  iconLabelText: { flexShrink: 1, textAlign: 'auto' },
   chipRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   chip: {
     minWidth: TAP,

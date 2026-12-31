@@ -7,15 +7,15 @@
 // båndet under innholdet har appens bakgrunn, og at den står urørt på iOS.
 /* eslint-disable @typescript-eslint/no-require-imports -- fs/path i vaktene under */
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
-import { useRef, type RefObject } from 'react';
-import { AccessibilityInfo, Keyboard, Platform, Text, type ScrollView, type View } from 'react-native';
+import { createRef, Fragment } from 'react';
+import { AccessibilityInfo, Keyboard, Platform, ScrollView, Text } from 'react-native';
 import { themeFor } from '../theme';
 import { mockKeyboard } from '../test/keyboardMock';
 import {
   KEYBOARD_SCROLL_PROPS,
   KEYBOARD_TAP_PROPS,
   KeyboardInset,
-  SearchScrollProvider,
+  SearchScrollView,
   useKeyboardGuard,
   useKeyboardShown,
   useSearchToTop,
@@ -149,20 +149,15 @@ function walkTsx(dir: string): string[] {
 }
 
 /**
- * Every JSX `<ScrollView …>` opener, read up to its own `>` (tolerant of `=>` and
+ * Every JSX `<ScrollView …>` or `<SearchScrollView …>` opener, read up to its own `>` (tolerant of `=>` and
  * nested braces). A type argument such as `useRef<ScrollView>` is skipped: there
  * the `<` follows an identifier.
  */
 function scrollViewOpeners(src: string): string[] {
   const out: string[] = [];
-  let at = src.indexOf('<ScrollView');
-  while (at !== -1) {
-    if (/[\w$]/.test(src[at - 1] ?? '')) {
-      at = src.indexOf('<ScrollView', at + 1);
-      continue;
-    }
+  for (const { index: at } of src.matchAll(/(?<![\w$])<(?:Search)?ScrollView\b/g)) {
     let depth = 0;
-    let i = at + '<ScrollView'.length;
+    let i = at + 1;
     for (; i < src.length; i++) {
       const ch = src[i];
       if (ch === '{') depth++;
@@ -170,7 +165,6 @@ function scrollViewOpeners(src: string): string[] {
       else if (ch === '>' && depth === 0) break;
     }
     out.push(src.slice(at, i + 1));
-    at = src.indexOf('<ScrollView', i);
   }
   return out;
 }
@@ -443,20 +437,26 @@ describe('useSearchToTop', () => {
   async function field({ reduceMotion = false, provided = true } = {}) {
     const { listeners } = captureKeyboardListeners();
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(reduceMotion);
-    const scrollTo = jest.fn();
+    const scroll = createRef<ScrollView>();
     const inner = {};
     const measureLayout = jest.fn((_to: unknown, done: (x: number, y: number) => void) => done(0, 900));
     const { result } = await renderHook(() => useSearchToTop(), {
-      wrapper: function Screen({ children }) {
-        const scroll = useRef({ scrollTo, getInnerViewRef: () => inner });
-        return provided ? (
-          <SearchScrollProvider value={scroll as unknown as RefObject<ScrollView | null>}>{children}</SearchScrollProvider>
+      wrapper: ({ children }) =>
+        provided ? (
+          <SearchScrollView ref={scroll} testID="list">
+            {children}
+          </SearchScrollView>
         ) : (
-          children
-        );
-      },
+          <Fragment>{children}</Fragment>
+        ),
     });
-    result.current.ref.current = { measureLayout } as unknown as View;
+    // jest's ScrollView does not fill in `innerViewRef` the way the real one does.
+    if (provided) screen.getByTestId('list').props.innerViewRef.current = inner;
+    // The screen's own ref still reaches the ScrollView.
+    expect(scroll.current !== null).toBe(provided);
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
+    scrollTo.mockClear();
+    result.current.ref.current = Object.assign(Object.create(null), { measureLayout });
     const keyboardUp = () =>
       act(async () => listeners.keyboardDidShow?.({ endCoordinates: { height: 260, screenY: 407 } }));
     return { result, scrollTo, measureLayout, inner, keyboardUp };
@@ -491,7 +491,7 @@ describe('useSearchToTop', () => {
     expect(scrollTo).toHaveBeenLastCalledWith({ y: 892, animated: false });
   });
 
-  it('does nothing on a screen without the provider', async () => {
+  it('does nothing in an ordinary ScrollView', async () => {
     const { result, scrollTo, keyboardUp } = await field({ provided: false });
     result.current.onFocus();
     await keyboardUp();
@@ -508,6 +508,6 @@ describe('useSearchToTop', () => {
   ])('%s gives its scroll view to the search fields', (file) => {
     const { readFileSync } = require('node:fs') as typeof import('node:fs');
     const { join } = require('node:path') as typeof import('node:path');
-    expect(readFileSync(join(__dirname, '..', file), 'utf8')).toContain('<SearchScrollProvider value={');
+    expect(readFileSync(join(__dirname, '..', file), 'utf8')).toContain('<SearchScrollView');
   });
 });

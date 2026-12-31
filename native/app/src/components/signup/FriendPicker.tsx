@@ -21,6 +21,7 @@ import {
   View,
 } from 'react-native';
 import { Tap } from '../Tap';
+import { useSearchToTop } from '../KeyboardInset';
 import { useWindowInsets } from '../windowInsets';
 import { nameInitials } from '../../../../../lib/names/initials';
 import { fetchFriends, type FriendItem } from '../../data/friends';
@@ -91,14 +92,17 @@ export function FriendSearchBar({
   onAddFriend: () => void;
   idPrefix: string;
 }) {
+  const { ref, onFocus, onBlur } = useSearchToTop();
   const { colors } = useTheme();
   return (
-    <View style={styles.searchBar}>
+    <View ref={ref} style={styles.searchBar}>
       <View style={[styles.search, { backgroundColor: colors.surface2 }]}>
         <SokIcon color={colors.muted} />
         <TextInput
           value={query}
           onChangeText={onQuery}
+          onFocus={onFocus}
+          onBlur={onBlur}
           placeholder={TEAM_SIGNUP_TEXT.search}
           placeholderTextColor={colors.muted}
           accessibilityLabel={TEAM_SIGNUP_TEXT.search}

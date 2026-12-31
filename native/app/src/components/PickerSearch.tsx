@@ -10,6 +10,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { Tap } from './Tap';
 import { FONTS, TAP, interLine, useTheme } from '../theme';
 import { SokIcon } from './icons/Icons';
+import { useSearchToTop } from './KeyboardInset';
 
 export function PickerSearchField({
   value,
@@ -26,8 +27,9 @@ export function PickerSearchField({
   testID: string;
 }) {
   const { colors } = useTheme();
+  const { ref, onFocus, onBlur } = useSearchToTop();
   return (
-    <View style={styles.search}>
+    <View ref={ref} style={styles.search}>
       <View style={styles.icon} pointerEvents="none">
         <SokIcon color={colors.muted} size={18} />
       </View>
@@ -35,6 +37,8 @@ export function PickerSearchField({
         testID={testID}
         value={value}
         onChangeText={onChange}
+        onFocus={onFocus}
+        onBlur={onBlur}
         accessibilityLabel={label}
         placeholder={placeholder}
         placeholderTextColor={colors.muted}

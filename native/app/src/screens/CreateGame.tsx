@@ -193,14 +193,14 @@ import {
   type TeeGenderUi,
 } from '../lib/wizardPayload';
 import {
-  KEYBOARD_SCROLL_PROPS,
+  KEYBOARD_SCROLL_PROPS, SearchScrollView,
   KEYBOARD_TAP_PROPS,
   useBottomInsetUnlessKeyboard,
   useKeyboardShown,
 } from '../components/KeyboardInset';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { FONTS, PILL, fraunces, interLine, useTheme } from '../theme';
+import { FONTS, PILL, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 import { deviceTimeZone } from '../lib/deviceTimeZone';
 import { zoneOffsetLabel } from '../../../../lib/format/zoneTime';
 
@@ -1374,7 +1374,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]}>
-    <ScrollView
+    <SearchScrollView
       ref={scrollRef}
       {...KEYBOARD_SCROLL_PROPS}
       {...KEYBOARD_TAP_PROPS}
@@ -1388,7 +1388,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           style={[styles.stepTitle, showMiniCupScreen && styles.miniCupTitle, { color: colors.text }]}
           accessibilityRole="header"
           // «Sluttspill» skal ha plass på én linje på største skrift.
-          maxFontSizeMultiplier={showMiniCupScreen ? 2.9 : undefined}
+          maxFontSizeMultiplier={showMiniCupScreen ? 2.9 : TITLE_TEXT_CAP}
           testID="create-step-title"
         >
           {stepTitle}
@@ -1740,7 +1740,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           {blocker}
         </Text>
       ) : null}
-    </ScrollView>
+    </SearchScrollView>
     {trayShown && gameMode ? (
       <PlayerTray
         selected={players.map((p) => ({ id: p.userId, name: personOf(p.userId)?.name ?? null }))}
