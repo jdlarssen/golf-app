@@ -87,10 +87,10 @@ export function ResumeDraftCard({ userId }: { userId: string }) {
         className="flex flex-col gap-2.5 rounded-2xl border border-border bg-surface p-3.5 shadow-[0_1px_2px_rgba(26,46,31,0.04),0_2px_8px_rgba(26,46,31,0.04)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.3)]"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-          <p className="min-w-0 flex-[1_1_6rem] truncate font-serif text-xl font-semibold leading-tight text-text">
+          <p className="min-w-0 flex-[1_1_5rem] truncate font-serif text-xl font-semibold leading-tight text-text">
             {summary.title ?? t('untitled')}
           </p>
-          <p className="shrink-0 font-sans text-xs text-muted">
+          <p className="max-w-full shrink-0 font-sans text-xs text-muted">
             {touchedLabel(draft.savedAt, locale, (v) => t('touchedAt', v))}
           </p>
         </div>
@@ -116,7 +116,7 @@ export function ResumeDraftCard({ userId }: { userId: string }) {
           <Link
             href={`${DELETE_DRAFT_PATH}?utkast=${encodeURIComponent(draft.key)}`}
             data-testid="resume-draft-delete"
-            className="inline-flex h-12 shrink-0 items-center justify-center rounded-full border border-border bg-surface px-4 font-sans text-sm font-semibold text-text transition-colors hover:bg-primary-soft"
+            className="inline-flex h-12 max-w-full shrink-0 items-center justify-center rounded-full border border-border bg-surface px-4 text-center font-sans text-sm font-semibold text-text transition-colors hover:bg-primary-soft"
           >
             {t('delete')}
           </Link>
