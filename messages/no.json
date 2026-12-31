@@ -88,7 +88,7 @@
   "common": {
     "appName": "Tørny",
     "back": "Tilbake",
-    "metaDescription": "Gratis turneringsapp for golf. Sett opp scramble, stableford eller matchplay på et par minutter, med live leaderboard og WHS-handicap. Over 20 spillformer.",
+    "metaDescription": "Gratis turneringsapp for golf. Sett opp scramble, stableford eller matchplay på et par minutter, med live resultater og WHS-handicap. Over 20 spillformer.",
     "guestBadge": "Gjest",
     "playerTeeBadge": "{tee} tee",
     "unconfirmed": "Ikke bekreftet",
@@ -1142,7 +1142,7 @@
       },
       "wager": {
         "legend": "Penger på spill?",
-        "description": "Valgfritt — sett en kroneverdi per {unit}. Da viser leaderboardet oppgjøret («hvem skylder hvem»). La stå tomt for å spille uten penger.",
+        "description": "Valgfritt. Sett en kroneverdi per {unit}, så står oppgjøret («hvem skylder hvem») sammen med resultatene. La stå tomt for å spille uten penger.",
         "krLabel": "kr per {unit}",
         "placeholder": "f.eks. 50",
         "ariaLabel": "Kroner per enhet",
@@ -2718,12 +2718,12 @@
       "withdrawnByOrganiserBody": "Scorene dine teller ikke i rangeringen. Er det feil, si fra til arrangøren.",
       "undoWithdraw": "Angre",
       "undoWithdrawPending": "Angrer …",
-      "leaderboardButton": "Se leaderboard",
+      "leaderboardButton": "Se resultater",
       "revansjeButton": "Revansje?",
       "hullForHull": "Hull for hull",
-      "leaderboard": "Leaderboard",
+      "leaderboard": "Resultater",
       "finishGame": "Avslutt spillet",
-      "finishGameHint": "Du arrangerer spillet. {result, select, cup {Lås runden. Resultatet kommer når cupen avsluttes.} none {Lås runden.} other {Lås det og åpne leaderboardet for alle.}}",
+      "finishGameHint": "Du arrangerer spillet. {result, select, cup {Lås runden. Resultatet kommer når cupen avsluttes.} none {Lås runden.} other {Lås det, så kan alle se resultatene.}}",
       "gameNotStarted": "Spillet er ikke startet ennå.",
       "handicapCard": {
         "title": "Sjekk handicapet ditt",
@@ -2946,7 +2946,7 @@
       "kicker": "Avslutt spillet",
       "heading": "Avslutt spill",
       "subtitleSide": "Velg sideturneringsvinnere for «{name}». Spillet låses når du bekrefter.",
-      "subtitlePlain": "{result, select, cup {Lås «{name}». Resultatet kommer når cupen avsluttes.} none {Lås «{name}».} other {Lås «{name}» og åpne leaderboardet for alle.}}",
+      "subtitlePlain": "{result, select, cup {Lås «{name}». Resultatet kommer når cupen avsluttes.} none {Lås «{name}».} other {Lås «{name}», så kan alle se resultatene.}}",
       "missingCount": "{count, plural, one {1 spiller har ikke levert:} other {# spillere har ikke levert:}}",
       "missingNote": "Avslutter du nå, blir disse stående som ikke levert. Scorene deres teller fortsatt i resultatet.",
       "unapprovedCount": "{count, plural, one {Venter på at 1 scorekort blir godkjent:} other {Venter på at # scorekort blir godkjent:}}",
@@ -2958,13 +2958,13 @@
       "ownCardCta": "Styr spillere",
       "backToGame": "Tilbake til spillet",
       "withdrawLabel": "Marker som trukket",
-      "explanationAllowWd": "Avslutter du nå, blir spillere uten hake stående som ikke levert. Scorene de rakk å registrere teller fortsatt. Spillere med hake markeres som Trukket og teller ikke i rangeringen. {result, select, cup {Resten låses. Resultatet kommer når cupen avsluttes.} none {Resten låses.} other {Resten låses og leaderboard åpnes for alle.}}",
-      "explanationNoWd": "Dette formatet trekker ikke enkeltspillere, så du markerer dem ikke hver for seg her. Avslutter du nå, blir de stående som ikke levert, men scorene de rakk å registrere teller fortsatt. {result, select, cup {Resten låses. Resultatet kommer når cupen avsluttes.} none {Resten låses.} other {Resten låses og leaderboard åpnes for alle.}}",
+      "explanationAllowWd": "Avslutter du nå, blir spillere uten hake stående som ikke levert. Scorene de rakk å registrere teller fortsatt. Spillere med hake markeres som Trukket og teller ikke i rangeringen. {result, select, cup {Resten låses. Resultatet kommer når cupen avsluttes.} none {Resten låses.} other {Resten låses, og alle kan se resultatene.}}",
+      "explanationNoWd": "Dette formatet trekker ikke enkeltspillere, så du markerer dem ikke hver for seg her. Avslutter du nå, blir de stående som ikke levert, men scorene de rakk å registrere teller fortsatt. {result, select, cup {Resten låses. Resultatet kommer når cupen avsluttes.} none {Resten låses.} other {Resten låses, og alle kan se resultatene.}}",
       "finishAnywayButton": "Avslutt likevel",
       "finishButton": "Avslutt spillet",
       "finishPending": "Avslutter …",
       "cancelButton": "Avbryt",
-      "allSubmittedNote": "Alle har levert scorekort. {result, select, cup {Avslutter du nå, låses runden. Resultatet kommer når cupen avsluttes.} none {Avslutter du nå, låses runden.} other {Avslutter du nå, låses spillet og leaderboardet åpnes for alle deltakerne.}}",
+      "allSubmittedNote": "Alle har levert scorekort. {result, select, cup {Avslutter du nå, låses runden. Resultatet kommer når cupen avsluttes.} none {Avslutter du nå, låses runden.} other {Avslutter du nå, låses spillet, og alle deltakerne kan se resultatene.}}",
       "rosterChanged": "Noen leverte scorekortet sitt eller ble trukket mens du hadde siden åpen, så spillet er ikke avsluttet. Det du ser nå, er oppdatert. Se over og prøv igjen."
     },
     "finishGaps": {
@@ -2975,7 +2975,7 @@
       "leagueTooFewToo": "Den teller heller ikke for {names}, for en ligarunde må ha minst to leverte kort.",
       "leagueTooFew": "Runden teller ikke for {names} i ligaen. En ligarunde må ha minst to leverte kort.",
       "leagueTick": "Spillere med hake markeres som Trukket.",
-      "leagueLock": "Avslutter du nå, låses runden og leaderboardet åpnes for alle."
+      "leagueLock": "Avslutter du nå, låses runden, og alle kan se resultatene."
     },
     "remind": {
       "button": "Purr på dem som mangler ({count})",
@@ -3071,7 +3071,7 @@
       "activeItems": {
         "scoresNotRanked": "Scorene dine teller ikke i rangeringen",
         "cardLocked": "Scorekortet ditt låses for ny inntasting",
-        "shownAsWithdrawn": "Du vises som «Trukket» under leaderboarden"
+        "shownAsWithdrawn": "Du vises som «Trukket» under resultatene"
       },
       "activeNote": "Du kan angre og gjenoppta spillet fra startsiden så lenge spillet er aktivt.",
       "preStartItems": {
@@ -3348,7 +3348,7 @@
   "holes": {
     "entry": {
       "backToGame": "Tilbake til turneringen",
-      "viewLeaderboard": "Vis leaderboard",
+      "viewLeaderboard": "Vis resultater",
       "hullKicker": "Hull",
       "hullAriaLabel": "Hull {n}",
       "hullAriaLabelDone": "Hull {n} – score ført",
@@ -3365,7 +3365,7 @@
       "submitScorecardSolo": "Lever ditt scorekort",
       "submitScorecardTeam": "Lever lagets scorekort",
       "backAriaLabel": "Tilbake til turneringen",
-      "leaderboardAriaLabel": "Vis leaderboard",
+      "leaderboardAriaLabel": "Vis resultater",
       "pageHeading": "Hull {n} · {game}",
       "teamWithNames": "Lag {number} · {names}",
       "playerFallback": "Spiller",
@@ -3704,7 +3704,7 @@
       "myScorecardButton": "Mitt scorekort",
       "hullForHullDrillHint": "Trykk på et lag for hull-for-hull",
       "noTeams": "Ingen lag å vise.",
-      "leaderboardKicker": "Leaderboard",
+      "leaderboardKicker": "Resultater",
       "teeKicker": "Tee",
       "goodLuck": "Lykke til.",
       "tiedWith": "Delt {rank}. plass med {teams}",
@@ -3733,8 +3733,8 @@
       "tiedRank": "Delt {rank}. plass",
       "hullForHullHeading": "Hull for hull",
       "hullForHullRevealSub": "Hull for hull åpnes når arrangøren avslutter spillet.",
-      "leaderboardHeading": "Leaderboard",
-      "teamLeaderboardHeading": "Lagleaderboard",
+      "leaderboardHeading": "Resultater",
+      "teamLeaderboardHeading": "Lagresultater",
       "hullNumber": "Hull {number}",
       "parSiChip": "Par {par} · SI {si}",
       "podiumKicker": "Podium",
@@ -3745,7 +3745,7 @@
       "winnerFallback": "Vinner"
     },
     "tabs": {
-      "tablistAriaLabel": "Leaderboard-fane",
+      "tablistAriaLabel": "Velg resultater",
       "main": "Hovedturnering",
       "side": "Sideturnering"
     },
@@ -3756,7 +3756,7 @@
       "showBasis": "Vis poenggrunnlaget"
     },
     "state4": {
-      "heading": "Leaderboard",
+      "heading": "Resultater",
       "subtitle": "Etter {holes} hull · Best ball · {mode}",
       "leaderBadge": "Leder · {rank}. plass",
       "totalLabel": "Total {mode}",
@@ -4052,7 +4052,7 @@
       "podiumSubtitle": "Patsome · {scoring}"
     },
     "revealBrutto": {
-      "kicker": "Live leaderboard",
+      "kicker": "Resultater nå",
       "heading": "Brutto · etter {count} hull",
       "description": "Best-ball brutto. Rangeringen kommer når runden er ferdig.",
       "pullquote": "Vinneren avsløres når runden er ferdig"
@@ -4064,7 +4064,7 @@
     },
     "holes": {
       "unknownPlayer": "(ukjent spiller)",
-      "backAriaLabel": "Tilbake til leaderboard",
+      "backAriaLabel": "Tilbake til resultatene",
       "teamHeader": "Lag {number} · {rank}. plass",
       "noPlayers": "(uten spillere)",
       "legendNetLabel": "= brukt netto",
@@ -4928,7 +4928,7 @@
         "started": "Runden er i gang. Spillerne kan taste slag.",
         "match_started": "Matchen er i gang.",
         "admin_approved": "Scorekort godkjent på vegne av flighten.",
-        "finished": "{result, select, cup {Runden er avsluttet. Resultatet kommer når cupen avsluttes.} none {Runden er avsluttet.} other {Spillet er avsluttet. Leaderboard er åpen for alle.}}",
+        "finished": "{result, select, cup {Runden er avsluttet. Resultatet kommer når cupen avsluttes.} none {Runden er avsluttet.} other {Spillet er avsluttet. Alle kan se resultatene.}}",
         "scorecard_reopened": "Scorekortet er åpnet for redigering.",
         "game_reopened": "Spillet er aktivt igjen. Åpne kortene som skal rettes under «Leverte scorekort».",
         "invite_added": "Spilleren er lagt til i spillerlisten.",
@@ -5008,7 +5008,7 @@
         "allReadyAndApproved": " og godkjent",
         "endingGame": "Avslutter …",
         "forceEndButton": "Avslutt likevel",
-        "leaderboardButton": "Se leaderboard",
+        "leaderboardButton": "Se resultater",
         "reopenSignupsButton": "Gjenåpne påmeldingen",
         "closeSignupsButton": "Steng påmeldingen",
         "gameFullBanner": "Spillet er fullt ({current} av {max}). Fjern noen for å invitere flere."
@@ -5020,7 +5020,7 @@
         "startMatchConfirm": "Starter du matchen nå? Banehandicap låses for hver spiller.",
         "endGame": "Avslutt spillet",
         "endingGame": "Avslutter …",
-        "endGameConfirm": "{result, select, cup {Avslutte runden? Resultatet kommer når cupen avsluttes.} none {Avslutte runden?} other {Avslutte spillet? Alle deltakere ser leaderboard etterpå.}}",
+        "endGameConfirm": "{result, select, cup {Avslutte runden? Resultatet kommer når cupen avsluttes.} none {Avslutte runden?} other {Avslutte spillet? Alle deltakerne kan se resultatene etterpå.}}",
         "reopenGame": "Gjenåpne spillet",
         "reopeningGame": "Gjenåpner …",
         "reopenGameConfirm": "Gjenåpne spillet? Resultatlista skjules igjen. Spillerne står fortsatt som levert, så kort som skal rettes, åpner du under «Leverte scorekort».",
@@ -5143,7 +5143,7 @@
         "warnings": {
           "scheduled": "Spillet er planlagt og spillerne er invitert. De får ingen melding om at det er avlyst. Du må evt. si fra selv.",
           "active": "Spillet pågår nå. Sletting fjerner alle slag som er registrert så langt, og spillerne mister runden sin uten varsel.",
-          "finished": "Spillet er avsluttet. Leaderboard og resultater forsvinner permanent. Spillere som har bokmerket lenken får en side som ikke finnes."
+          "finished": "Spillet er avsluttet. Resultatene forsvinner permanent. Spillere som har bokmerket lenken får en side som ikke finnes."
         },
         "players": "{count, plural, one {# spiller i spillet} other {# spillere i spillet}}",
         "scoreRows": "{count, plural, one {# slaggerad} other {# slaggerader}}",
@@ -5189,8 +5189,8 @@
         "subtitle": "Noen har ikke levert scorekort i «{name}».",
         "missingHeader": "{count, plural, one {1 spiller har ikke levert:} other {{count} spillere har ikke levert:}}",
         "markWithdrawn": "Marker som trukket",
-        "bodyWithWd": "Avslutter du nå, blir spillere uten hake stående som <notDelivered>ikke levert</notDelivered>. Scorene de rakk å registrere teller fortsatt i resultatet. Spillere med hake markeres som <withdrawn>Trukket</withdrawn> og teller ikke i rangeringen. Du kan angre trekk etterpå ved å åpne spillet igjen. {result, select, cup {Resten låses. Resultatet kommer når cupen avsluttes.} none {Resten låses.} other {Resten låses og leaderboard åpnes for alle deltakerne.}}",
-        "bodyNoWd": "Avslutter du nå, blir disse stående som <notDelivered>ikke levert</notDelivered>. Scorene de rakk å registrere teller fortsatt i resultatet. {result, select, cup {Resten låses. Resultatet kommer når cupen avsluttes.} none {Resten låses.} other {Resten låses og leaderboard åpnes for alle.}}",
+        "bodyWithWd": "Avslutter du nå, blir spillere uten hake stående som <notDelivered>ikke levert</notDelivered>. Scorene de rakk å registrere teller fortsatt i resultatet. Spillere med hake markeres som <withdrawn>Trukket</withdrawn> og teller ikke i rangeringen. Du kan angre trekk etterpå ved å åpne spillet igjen. {result, select, cup {Resten låses. Resultatet kommer når cupen avsluttes.} none {Resten låses.} other {Resten låses, og alle deltakerne kan se resultatene.}}",
+        "bodyNoWd": "Avslutter du nå, blir disse stående som <notDelivered>ikke levert</notDelivered>. Scorene de rakk å registrere teller fortsatt i resultatet. {result, select, cup {Resten låses. Resultatet kommer når cupen avsluttes.} none {Resten låses.} other {Resten låses, og alle kan se resultatene.}}",
         "submitButton": "Avslutt likevel",
         "submittingBusy": "Avslutter …",
         "cancel": "Avbryt",
@@ -5358,7 +5358,7 @@
         "title": "Trekk spiller?",
         "subtitle": "{name} i «{game}».",
         "warningBody": "{name} vil bli markert som Trukket.",
-        "bodyText": "Scorene til spilleren teller ikke lenger i rangeringen. Spilleren vises som «Trukket» under leaderboarden og i spillerlisten. Du kan angre dette etterpå så lenge spillet er aktivt.",
+        "bodyText": "Scorene til spilleren teller ikke lenger i rangeringen. Spilleren vises som «Trukket» under resultatene og i spillerlisten. Du kan angre dette etterpå så lenge spillet er aktivt.",
         "submitButton": "Trekk {name}",
         "submittingBusy": "Trekker tilbake …",
         "cancel": "Avbryt",
@@ -7057,7 +7057,7 @@
       "warnings": {
         "draft": "Cupen er ikke startet ennå. Genererte matcher som ikke er spilt, slettes for alltid sammen med cupen.",
         "active": "Cupen pågår nå. Sletting fjerner cupen for alltid. Spilte matcher forblir som frittstående spill — matcher som ikke er spilt, slettes for alltid.",
-        "finished": "Cupen er avsluttet. Resultatet forsvinner fra leaderboardet, men selve matchene forblir som frittstående spill."
+        "finished": "Cupen er avsluttet. Resultatet av cupen forsvinner, men selve matchene forblir som frittstående spill."
       }
     },
     "create": {
@@ -7979,8 +7979,8 @@
       "bodyMatchupText": "{team1} møter {team2}. Først til {points} poeng vinner.",
       "bodyMatchupWeighted": "<strong>{team1}</strong> møter <strong>{team2}</strong>. Vinneren kåres når cupen avsluttes.",
       "bodyMatchupWeightedText": "{team1} møter {team2}. Vinneren kåres når cupen avsluttes.",
-      "openLeaderboard": "Åpne leaderboard",
-      "openLeaderboardText": "Åpne leaderboard: {url}",
+      "openLeaderboard": "Åpne cupen",
+      "openLeaderboardText": "Åpne cupen: {url}",
       "footer": "Lykke til på banen"
     },
     "cupFinished": {
@@ -8010,13 +8010,13 @@
       "heading": "Resultatet er klart",
       "salutationNamed": "Hei {name}!",
       "salutationGeneric": "Hei!",
-      "viewLeaderboard": "Se leaderboard",
+      "viewLeaderboard": "Se resultater",
       "footerHtml": "Du får denne meldingen fordi du var med i runden. Logg inn på <link>tornygolf.no</link> for full oversikt.",
       "footerText": "Du får denne meldingen fordi du var med i runden. Logg inn på tornygolf.no for full oversikt.",
       "opponentFallback": "motstanderen",
       "listConjunction": "og",
       "reportHeading": "Fra pressetribunen",
-      "bodyBestBall": "Runden i <g>{game}</g> er ferdig, alle scorekort er levert og godkjent, og leaderboardet er åpent.",
+      "bodyBestBall": "Runden i <g>{game}</g> er ferdig. Alle scorekort er levert og godkjent, og du kan se resultatene nå.",
       "bodyStablefordSolo": "Runden i <g>{game}</g> er ferdig. Du endte på <p>{rank}. plass{total, plural, =0{} other{ av #}}</p> med <pts>{points} poeng</pts>.{kind, select, win{ Gratulerer med seieren.} solid{ Solid plassering.} other{}}",
       "bodyStablefordTeam": "Runden i <g>{game}</g> er ferdig. Laget endte på <p>{rank}. plass{total, plural, =0{} other{ av # lag}}</p> med <pts>{points} poeng</pts>.{kind, select, win{ Gratulerer med seieren.} solid{ Solid plassering.} other{}}{hasPartner, select, yes{ Du og <pa>{partnerName}</pa> satt sammen på lag.} other{}}",
       "bodyMatchplay": "Runden i <g>{game}</g> er ferdig. {res, select, won{Du vant <r>{result}</r> over <o>{opp}</o>. Gratulerer med seieren.} lost{Du tapte <r>{result}</r> mot <o>{opp}</o>. Godt spilt. Kanskje revansje neste runde?} other{Matchen mot <o>{opp}</o> endte uavgjort (<r>AS</r>). En jevn match. Kanskje neste gang.}}",
@@ -8179,7 +8179,7 @@
     "copyEmbedLabel": "Kopier koden til nettsiden",
     "copyEmbedSponsorNote": "Endrer du sponsorene, må du kopiere koden på nytt.",
     "ctaLabel": "Lag din egen turnering gratis",
-    "ogDescription": "Følg leaderboardet live på Tørny",
+    "ogDescription": "Følg resultatene live på Tørny",
     "follow": {
       "pickTitle": "Hvem heier du på?",
       "pickBody": "Trykk på et navn på tavla, så følger du hen hull for hull.",
@@ -8391,7 +8391,7 @@
   "demo": {
     "pageTitle": "Prøvespill",
     "pageTitleLaunched": "Hent appen",
-    "metaDescription": "Prøv Tørny uten innlogging. Tast slag i en ferdig oppsatt turnering og se leaderboardet oppdatere seg.",
+    "metaDescription": "Prøv Tørny uten innlogging. Tast slag i en ferdig oppsatt turnering og se resultatene oppdatere seg.",
     "metaDescriptionLaunched": "Tørny er gratis i App Store og Google Play. Inviter gjengen og følg tavla mens dere spiller.",
     "gameName": "Prøvespill",
     "pill": "Demo · ingenting lagres",

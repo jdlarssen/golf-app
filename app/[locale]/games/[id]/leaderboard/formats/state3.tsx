@@ -54,7 +54,7 @@ export async function renderState3(opts: {
 
       <header className="mb-6 flex items-center justify-between gap-4">
         <BackLink href={backHref}>{tc('back')}</BackLink>
-        {/* Per design spec § state 3: kicker is the literal «Leaderboard»
+        {/* Per design spec § state 3: kicker is the literal «Resultater»
             section label (not the game name like state #2 uses). */}
         <Kicker tone="accent">{tc('leaderboardKicker')}</Kicker>
         <span className="w-12" aria-hidden />

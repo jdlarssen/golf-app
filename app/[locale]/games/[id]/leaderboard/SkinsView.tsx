@@ -173,7 +173,7 @@ export function SkinsView({
         {isFinished ? (
           <div className="px-6 pt-1.5 pb-3.5 text-center">
             <h1 className="font-serif text-[28px] font-medium leading-[1.1] tracking-[-0.02em] text-text">
-              Leaderboard
+              {tc('leaderboardHeading')}
             </h1>
             <p className="mt-1 text-[11.5px] tabular-nums text-muted">
               {subtitleParts.join(' · ')}

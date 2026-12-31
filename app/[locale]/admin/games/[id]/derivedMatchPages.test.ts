@@ -194,7 +194,7 @@ describe('the pages of a match that reads another round', () => {
     client.current = mock;
     const tree = await (page as Page)({ params: Promise.resolve({ id: 'round-1' }), searchParams: Promise.resolve({}) });
     const said = JSON.stringify(tree, (key, value) => (key === '_owner' ? undefined : value));
-    expect(/leaderboard/i.test(said)).toBe(!card);
+    expect(/se resultatene/.test(said)).toBe(!card);
     expect(said.includes(CUP_TEXT)).toBe(card && cup != null);
     expect(mock.__fromCalls.find((c) => c.method === 'select')?.args[0]).toContain('is_round_card, tournament_id');
   });

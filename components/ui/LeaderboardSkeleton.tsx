@@ -1,3 +1,4 @@
+import { useTranslations } from 'next-intl';
 import { Skeleton, SkeletonCircle } from './Skeleton';
 
 /**
@@ -14,12 +15,13 @@ import { Skeleton, SkeletonCircle } from './Skeleton';
  * Rows 2/3/4 stagger at 90/180/270ms.
  */
 export function LeaderboardSkeleton() {
+  const t = useTranslations('leaderboard.common');
   return (
     <div className="max-w-md mx-auto pt-8 pb-24">
       <header className="px-5 pb-3.5 flex items-center gap-2.5">
         <span className="text-lg text-muted leading-none">‹</span>
         <span className="text-xs font-semibold text-muted">
-          Leaderboard
+          {t('leaderboardHeading')}
         </span>
         <div className="flex-1" />
         <SkeletonCircle className="w-6 h-6" />

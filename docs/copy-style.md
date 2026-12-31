@@ -31,7 +31,7 @@ Etablert i [PR #170](https://github.com/jdlarssen/golf-app/pull/170) og [PR #174
 - **US-decimal i feilmeldinger** → norsk komma (`54.0` → `54,0`)
 - **Passiv → aktiv du-form:** «Vi mottok forespørsel» → «Du har bedt om»
 - **Generisk feilmelding → konkret:** «Noe gikk galt» → «Klarte ikke å fullføre handlingen»
-- **Idiomatisk definitt-form:** «leaderboard er åpen» → «leaderboardet er åpent»
+- **Norsk ord for tavla med resultatene:** «leaderboard» → «resultater». «Se leaderboard» → «Se resultater», «Live leaderboard» → «Resultater nå» (eierens svar 31.12.2026, låst av `lib/i18n/resultsWord.test.ts`). Skriv setningen om når ordbyttet blir rart: «leaderboardet er åpent» → «du kan se resultatene nå». Engelsk tekst, nøkler, adresser og kode beholder ordet
 
 ## Bevisst bevart (false-positives å ignorere ved hook-advarsel)
 
