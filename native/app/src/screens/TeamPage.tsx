@@ -24,7 +24,7 @@
 // skjermen som åpnet den (påmeldingen, runden, innboksen).
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type {
@@ -60,6 +60,7 @@ import {
   teamTitle,
 } from '../lib/teamPageCopy';
 import { useReadAloud } from '../lib/useReadAloud';
+import { useStackedText } from '../lib/useStackedText';
 import {
   canEditTeam,
   canSwapMember,
@@ -243,7 +244,9 @@ function TeamView({
   const dockInset = useBottomInsetUnlessKeyboard();
   const [menuFor, setMenuFor] = useState<AppTeamPageMember | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const stacked = useWindowDimensions().fontScale > STACKED;
+  const stacked = useStackedText();
+  const scroll = useRef<ScrollView>(null);
+  const bar = useFixedBar(scroll);
   const editable = canEditTeam(team);
   const title = teamTitle(team);
   const free = freeSlotCount(team);
@@ -305,9 +308,20 @@ function TeamView({
             ? TEAM_PAGE_TEXT.memberNote
             : TEAM_PAGE_TEXT.captainNote;
 
+  // #3192: den som ikke er med på laget lenger, kan melde på et eget (som `TeamInviteAnswered`).
+  const dock = team.canSignUpOwnTeam ? (
+    <Dock bottomInset={dockInset} onLayout={bar.onBarLayout}>
+      <DockButton label={TEAM_PAGE_TEXT.toSignup} variant="line" onPress={onToSignup} testID="team-page-to-signup" />
+    </Dock>
+  ) : null;
+
   return (
-    <View style={[styles.root, { backgroundColor: colors.bg }]} testID={`team-page-${team.kind}`}>
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 20 }]}>
+    <View style={[styles.root, { backgroundColor: colors.bg }]} testID={`team-page-${team.kind}`} onLayout={bar.onAreaLayout}>
+      <ScrollView
+        ref={scroll}
+        contentContainerStyle={[styles.scroll, dock && !bar.fixed ? null : { paddingBottom: insets.bottom + 20 }]}
+        testID="team-page-scroll"
+      >
         {loadError ? (
           <View style={styles.stale} testID="team-page-stale">
             <Text style={[styles.dockError, { color: colors.danger }]} accessibilityLiveRegion="polite">{loadError}</Text>
@@ -375,9 +389,9 @@ function TeamView({
                     testID={`team-page-row-${person.requestId}-disc`}
                   />
                   <View style={[styles.rowText, swap && stacked && styles.rowTextStacked]}>
-                    <Text style={[styles.rowName, { color: pale ? colors.muted : colors.text }]} numberOfLines={1}>
+                    <LineText style={[styles.rowName, { color: pale ? colors.muted : colors.text }]}>
                       {person.displayName ?? TEAM_PAGE_TEXT.fallbackName}
-                    </Text>
+                    </LineText>
                     <Text
                       style={[styles.rowLine, { color: !captain && state === 'pending' ? colors.warningText : colors.muted }]}
                       testID={`team-page-row-${person.requestId}-status`}
@@ -430,14 +444,10 @@ function TeamView({
             </Text>
           </View>
         ) : null}
+        {bar.fixed ? null : dock}
       </ScrollView>
 
-      {/* #3192: den som ikke er med på laget lenger, kan melde på et eget (som `TeamInviteAnswered`). */}
-      {team.canSignUpOwnTeam ? (
-        <Dock bottomInset={dockInset}>
-          <DockButton label={TEAM_PAGE_TEXT.toSignup} variant="line" onPress={onToSignup} testID="team-page-to-signup" />
-        </Dock>
-      ) : null}
+      {bar.fixed ? dock : null}
 
       <MemberSheet
         shortId={shortId}
@@ -708,9 +718,6 @@ function AttachView({
     </View>
   );
 }
-
-/** Større skrift enn dette: «Velg en venn» og «Bytt med en venn» står på egen linje under navnet. */
-const STACKED = 1.3;
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
