@@ -942,7 +942,8 @@ async function readTeamSeats(
  *  - `onOtherTeam`: in the round now, on another team. Not said when the
  *    captain is approved and out of the round themself: no team to compare with.
  *  - `notInRound`: said yes, but has no place on the roster, where the team has
- *    its seats. A player who withdrew during the round still has theirs.
+ *    its seats. A player who withdrew during the round still has theirs, and
+ *    so does the captain: the team keeps its number.
  */
 function placeInRound(
   row: { user_id: string; status: RequestStatus },
@@ -953,7 +954,7 @@ function placeInRound(
   if (seats.elsewhere.has(row.user_id) && seats.seated.has(row.user_id)) {
     return captainStatus === 'approved' && !seats.captainSeated ? {} : { onOtherTeam: true };
   }
-  const teamHasSeats = captainStatus === 'approved' && seats.captainSeated && seats.teamNumber !== null;
+  const teamHasSeats = captainStatus === 'approved' && seats.teamNumber !== null;
   return row.status === 'approved' &&
     teamHasSeats &&
     !seats.onRoster.has(row.user_id)
