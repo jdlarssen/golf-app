@@ -6,9 +6,11 @@ import { StyleSheet, Text, View } from 'react-native';
 import { WITHDRAWN_BOARD_TEXT } from '../../lib/boardCopy';
 import type { WithdrawnOnBoard } from '../../lib/withdrawnBoard';
 import { useTheme } from '../../theme';
+import { LineText, useWrappingRow } from '../LineText';
 
 export function WithdrawnPlayers({ players }: { players: readonly WithdrawnOnBoard[] }) {
   const { ui, colors } = useTheme();
+  const wrap = useWrappingRow();
   if (players.length === 0) return null;
   return (
     <View style={styles.wrap} testID="withdrawn-players">
@@ -19,13 +21,12 @@ export function WithdrawnPlayers({ players }: { players: readonly WithdrawnOnBoa
             key={p.userId}
             style={[
               styles.row,
+              wrap.row,
               i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border } : null,
             ]}
             testID={`withdrawn-player-${p.userId}`}
           >
-            <Text style={[ui.body, styles.name]} numberOfLines={1}>
-              {p.name}
-            </Text>
+            <LineText style={[ui.body, styles.name, wrap.text]}>{p.name}</LineText>
             <Text style={[ui.muted, styles.badge, { borderColor: colors.border }]}>
               {WITHDRAWN_BOARD_TEXT.badge}
             </Text>

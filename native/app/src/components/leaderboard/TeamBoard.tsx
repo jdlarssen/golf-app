@@ -132,6 +132,8 @@ function TeamCard({
   const num = variant === 'live' ? null : styles.tabular;
   const smallText = { color: small };
   const avatars = row.leader && !finished;
+  const membersBeside = avatars && variant === 'first-half';
+  const stacked = useStackedText();
   const cardUserId = onOpenCard ? row.cardUserId : null;
 
   return (
@@ -190,15 +192,15 @@ function TeamCard({
             <View style={styles.nameLine}>
               <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.name, { color: colors.text }]}>{row.name}</Text>
               {avatars ? <Avatars initials={row.initials} fill={fill} colors={colors} /> : null}
-              {/* Best ball: lederen har navnelinja på samme linje som avatarene. */}
-              {avatars && variant === 'first-half' ? (
+              {/* Best ball: lederen har navnelinja på samme linje som avatarene, og under med stor skrift. */}
+              {membersBeside && !stacked ? (
                 <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.members, styles.flush, styles.shrink, smallText]} numberOfLines={1}>
                   {row.members}
                 </Text>
               ) : null}
               {row.you ? <YouTag colors={colors} /> : null}
             </View>
-            {avatars ? null : (
+            {avatars && !(membersBeside && stacked) ? null : (
               <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.members, smallText]} testID="team-members">
                 {row.members}
               </Text>

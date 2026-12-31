@@ -54,6 +54,8 @@ import { BOARD_APP_TEXT, SIDE_PANEL_TEXT } from '../../lib/boardCopy';
 import { medalForRank } from '../../lib/roundDiary';
 import { FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
 import { RankMedal } from '../RankMedal';
+import { LineText, RowEnd, useWrappingRow } from '../LineText';
+import { useStackedText } from '../../lib/useStackedText';
 import { ChevronIcon } from '../icons/Icons';
 import { CalmNote } from './Table';
 
@@ -240,6 +242,7 @@ export function SideTournamentSection({
   sideWinnersLoading = false,
 }: SideTournamentSectionProps) {
   const { colors } = useTheme();
+  const stacked = useStackedText();
   // `<details>` finnes ikke i RN, så utvidelsen er vår egen. Et sett, ikke én
   // id: webbens rader åpnes uavhengig av hverandre, og et lag som lukker seg
   // selv når du åpner nabolaget ville vært en ny regel.
@@ -294,11 +297,9 @@ export function SideTournamentSection({
         >
           {heading}
           {lines.map((line) => (
-            <View key={line.key} style={styles.headline} testID={`side-headline-${line.key}`}>
+            <View key={line.key} style={[styles.headline, stacked && styles.headlineStacked]} testID={`side-headline-${line.key}`}>
               <Text style={[styles.headlineLabel, { color: colors.muted }]}>{line.label}</Text>
-              <Text style={[styles.headlineName, { color: colors.text }]} numberOfLines={1}>
-                {line.name}
-              </Text>
+              <LineText style={[styles.headlineName, { color: colors.text }]}>{line.name}</LineText>
             </View>
           ))}
         </View>
@@ -364,6 +365,7 @@ function TeamRow({
   onToggle: () => void;
 }) {
   const { colors, ui } = useTheme();
+  const wrap = useWrappingRow();
   const label =
     team?.label ?? fillCopy(SIDE_TEXT.teamFallback, { id: standing.teamId });
   const soloMember = team && team.members.length === 1 ? team.members[0] : null;
@@ -384,36 +386,28 @@ function TeamRow({
         accessibilityRole="button"
         accessibilityState={{ expanded }}
         onPress={onToggle}
-        style={styles.summary}
+        style={[styles.summary, wrap.row]}
         testID={`side-team-${standing.teamId}-toggle`}
       >
-        <View style={styles.summaryMain}>
+        <View style={[styles.summaryMain, wrap.text]}>
           <View style={styles.titleRow}>
             <RankMedal rank={standing.rank} medal={medalForRank(standing.rank)} />
-            <Text
-              style={[styles.teamTitle, { color: colors.text }]}
-              numberOfLines={1}
-            >
-              {title}
-            </Text>
+            <LineText style={[styles.teamTitle, { color: colors.text }]}>{title}</LineText>
           </View>
           {memberNames ? (
-            <Text
-              style={[styles.members, { color: colors.muted }]}
-              numberOfLines={1}
-            >
-              {memberNames}
-            </Text>
+            <LineText style={[styles.members, { color: colors.muted }]}>{memberNames}</LineText>
           ) : null}
         </View>
-        <Text
-          style={[styles.points, ui.num, { color: colors.text }]}
-          testID={`side-team-${standing.teamId}-points`}
-        >
-          {standing.totalPoints}p
-        </Text>
-        {/* Appens tegnede pil, ikke et tegn (#2716). */}
-        <ChevronIcon color={colors.muted} size={14} strokeWidth={2} up={expanded} />
+        <RowEnd>
+          <Text
+            style={[styles.points, ui.num, { color: colors.text }]}
+            testID={`side-team-${standing.teamId}-points`}
+          >
+            {standing.totalPoints}p
+          </Text>
+          {/* Appens tegnede pil, ikke et tegn (#2716). */}
+          <ChevronIcon color={colors.muted} size={14} strokeWidth={2} up={expanded} />
+        </RowEnd>
       </Tap>
 
       {expanded ? (
@@ -1105,6 +1099,8 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.sansSemiBold,
   },
   headline: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 },
+  // Med stor skrift står navnet under premien, og har hele bredden.
+  headlineStacked: { flexDirection: 'column', alignItems: 'stretch', gap: 2 },
   headlineLabel: { ...interLine(13, 16), fontFamily: FONTS.sans },
   headlineName: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold, flexShrink: 1 },
   // 16 som hodekortet over (#2716).
