@@ -6,7 +6,8 @@
 //    plassene stiplet. Den som venter på svar eller har takket nei, står blek.
 //  - En ledig plass er en plass ingen rad holder. En som har takket nei, holder ingen
 //    plass hos serveren (`addTeamMemberCore`), men har sin egen rad med «Bytt med en
-//    venn». Ledige plasser er derfor `teamSize − 1 − medspillere`, der alle radene teller.
+//    venn». Ledige plasser er derfor `teamSize − 1 − medspillere`. En arrangøren har
+//    avslått (`turnedDown`, #3192), har ikke «Bytt med en venn» og teller ikke.
 //  - «2 av 3 har svart ja»: de som er med på laget nå (kapteinen og de som ikke har
 //    takket nei), og av dem de som har sagt ja. Kapteinen har meldt på laget og teller
 //    som et ja.
@@ -16,10 +17,11 @@
 //    arrangøren har satt på laget (`seatOnly`), har ingen meny (#3192).
 //  - Er kapteinens forespørsel lukket, er laget ikke påmeldt: ingen ledige plasser og
 //    ingenting å endre (`isClosedTeam`, #3192).
-import type { AppTeamPageTeam } from '../../../../lib/games/appRoundInviteView';
+import type { AppTeamPageMember, AppTeamPageTeam } from '../../../../lib/games/appRoundInviteView';
 import {
   answeredYes as answeredYesOf,
   freeSlotCount as freeSlotsOf,
+  hasSeatForSwap,
   isTeamClosed,
   memberState,
   menuActions,
@@ -40,7 +42,20 @@ export function isClosedTeam(team: Pick<AppTeamPageTeam, 'captain'>): boolean {
 /** Plassene ingen rad holder. 0 når formatet ikke har en lagstørrelse, og når laget ikke er påmeldt. */
 export function freeSlotCount(team: Pick<AppTeamPageTeam, 'game' | 'captain' | 'members'>): number {
   if (isClosedTeam(team)) return 0;
-  return freeSlotsOf(team.game.teamSize, team.members.length);
+  return freeSlotsOf(team.game.teamSize, team.members.filter((m) => !m.turnedDown).length);
+}
+
+/** Kan kapteinen bytte ut denne raden med en venn? Bare for den som selv takket nei, og når laget har plass. */
+export function canSwapMember(
+  team: Pick<AppTeamPageTeam, 'kind' | 'game' | 'captain' | 'members'>,
+  member: Pick<AppTeamPageMember, 'status' | 'turnedDown'>,
+): boolean {
+  return (
+    canEditTeam(team) &&
+    memberState(member.status) === 'declined' &&
+    !member.turnedDown &&
+    hasSeatForSwap(team.game.teamSize, team.members)
+  );
 }
 
 /** «2 av 3 har svart ja»: av dem som er med på laget nå, hvor mange som har sagt ja. */

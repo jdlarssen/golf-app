@@ -266,6 +266,8 @@ describe('TeamDashboardClient — the teammate', () => {
   ] as const)('#3192: the line under the team name says who answered: %s', (_label, per, captain, line) => {
     renderTeam('member', 'req-per', false, false, false, { per, ...(captain === 'rejected' ? { captainStatus: captain } : {}) });
     expect(screen.getByText(line)).toBeInTheDocument();
+    // Not on the team, so nothing about who may change it.
+    expect(screen.queryByText('Bare kapteinen kan endre laget.')).toBeNull();
   });
 
   it('#3192: a teammate who was turned down still stands on the page they open', () => {

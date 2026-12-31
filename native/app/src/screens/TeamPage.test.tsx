@@ -211,6 +211,29 @@ describe('kapteinen', () => {
     });
   });
 
+  it('#3192: en spiller arrangøren har avslått, har ikke «Bytt med en venn», og plassen er ledig', async () => {
+    show(
+      captainView({
+        members: [member('Ola', 'approved'), member('Per', 'rejected'), { ...member('Aksel', 'rejected'), turnedDown: true }],
+      }),
+    );
+    await renderPage();
+    expect(screen.getByTestId('team-page-row-r-Aksel-status')).toBeTruthy();
+    expect(screen.queryByTestId('team-page-row-r-Aksel-swap')).toBeNull();
+    expect(screen.getByTestId('team-page-row-r-Per-swap')).toBeTruthy();
+    expect(screen.getByTestId('team-page-free-0-pick')).toBeTruthy();
+  });
+
+  it('#3192: et fullt lag har ingen plass å bytte inn en venn på', async () => {
+    show(
+      captainView({
+        members: [member('Ola', 'approved'), member('Kari', 'approved'), member('Eva', 'approved'), member('Per', 'rejected')],
+      }),
+    );
+    await renderPage();
+    expect(screen.queryByTestId('team-page-row-r-Per-swap')).toBeNull();
+  });
+
   it('en ledig plass står stiplet med «Velg en venn», uten rad å bytte ut', async () => {
     show(captainView({ members: [member('Ola', 'approved'), member('Kari', 'pending')] }));
     const navigation = await renderPage();
@@ -268,6 +291,20 @@ describe('medspilleren', () => {
     expect(screen.queryByTestId('team-page-row-r-Ola')).toBeNull();
     expect(screen.getByTestId('team-page-row-r-kari-status')).toHaveTextContent(TEAM_PAGE_TEXT.captain);
     expect(screen.getByTestId('team-page-note')).toHaveTextContent(TEAM_PAGE_TEXT.memberNote);
+  });
+
+  it('#3192: en som ikke er med på laget, får ikke linja om hvem som kan endre det', async () => {
+    show(
+      captainView({
+        kind: 'member',
+        myRowId: 'r-Per',
+        myStatus: 'rejected',
+        captain: { requestId: 'r-kari', userId: 'u-kari', displayName: 'Kari Nord', status: 'approved' },
+      }),
+    );
+    await renderPage();
+    expect(screen.getByTestId('team-page-member')).toBeTruthy();
+    expect(screen.queryByTestId('team-page-note')).toBeNull();
   });
 });
 

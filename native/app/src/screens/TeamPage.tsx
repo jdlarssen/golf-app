@@ -58,6 +58,7 @@ import {
 } from '../lib/teamPageCopy';
 import {
   canEditTeam,
+  canSwapMember,
   freeSlotCount,
   isClosedTeam,
   memberState,
@@ -275,7 +276,7 @@ function TeamView({
         ? team.game.inCup
           ? ROUND_INVITE_TEXT.closedCup
           : ROUND_INVITE_TEXT.closed
-        : isClosedTeam(team)
+        : isClosedTeam(team) || memberState(team.myStatus) === 'declined'
           ? null
           : team.kind === 'member'
             ? TEAM_PAGE_TEXT.memberNote
@@ -359,7 +360,7 @@ function TeamView({
                     >
                       <Text style={[styles.dotsText, { color: colors.muted }]}>•••</Text>
                     </Tap>
-                  ) : team.kind === 'captain' && editable && state === 'declined' ? (
+                  ) : canSwapMember(team, person) ? (
                     <RowAction label={TEAM_PAGE_TEXT.swap} onPress={() => pick(person.requestId)} testID={`team-page-row-${person.requestId}-swap`} />
                   ) : null}
                 </View>
