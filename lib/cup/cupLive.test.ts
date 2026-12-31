@@ -95,8 +95,21 @@ describe('a built round while it is played', () => {
     const answer = live([group], matches.map((m) => summary(m.id)))!;
     expect(answer.groups[0]!.through).toBe(4);
     expect(answer.matches.m1!.standing).toMatchObject({ state: 'ongoing', lead: 4 });
-    expect(answer.matches.m3!.standing).toEqual({ state: 'not_started' });
+    expect(answer.matches.m1!.standingNow).toBeUndefined();
+    // Hole 5 is the first one the match counts, and both have played it: the match is
+    // on. «Not started» would stay for good if the third player stopped entering scores.
+    expect(answer.matches.m3).toMatchObject({ standing: { state: 'ongoing', lead: 1 }, standingNow: true });
     expect(answer.matches.m2).toMatchObject({ standing: { state: 'decided' }, points: { team1: 1, team2: 0 } });
+  });
+
+  it('does not wait for a player who has delivered', () => {
+    const base = round([roundMatch('m1', 1, 18)], 5);
+    const even = { userId: 'even', team: 1, name: 'Even Moe', nickname: null, withdrawnAt: null };
+    const at = (submittedAt: string | null) =>
+      live([{ ...base, players: [...base.players, { ...even, submittedAt }] }], [summary('m1')])!;
+    expect(at(null).groups[0]!.through).toBeNull();
+    expect(at('2026-12-31T12:00:00Z').groups[0]!.through).toBe(5);
+    expect(at('2026-12-31T12:00:00Z').matches.m1!.standing).toMatchObject({ lead: 5 });
   });
 
   it('a withdrawal gives the points the cup gives it', () => {

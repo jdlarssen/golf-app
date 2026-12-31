@@ -49,6 +49,8 @@ export interface OwnMatch {
   match: RoundCardMatch;
   side: 1 | 2;
   standing: MatchStanding;
+  /** Stillingen gjelder akkurat nå, og ikke etter hullet gruppa er på. */
+  standingNow: boolean;
   /** «Best ball». */
   type: string;
   /** «hele runden», «hull 4–6». */
@@ -83,6 +85,7 @@ export const filledByGroup = (bundle: RoundBundle, scores: readonly LocalScore[]
       userId: player.userId,
       team: player.teamNumber,
       withdrawnAt: player.withdrawnAt ?? null,
+      submittedAt: player.submittedAt ?? null,
     })),
     cardModeFor(bundle.game),
   );
@@ -97,14 +100,14 @@ type StandingOf = (
   match: RoundCardMatch,
   holes: readonly StandingHole[],
   scores: readonly StandingScore[],
-) => MatchStanding;
+) => { standing: MatchStanding; now: boolean };
 
 /** Alle spillerens matcher i runden, med stillingen `standingOf` gir. */
 export function ownMatches(
   bundle: RoundBundle,
   scores: readonly LocalScore[],
   userId: string,
-  standingOf: StandingOf = computeMatchStanding,
+  standingOf: StandingOf = (...args) => ({ standing: computeMatchStanding(...args), now: false }),
 ): OwnMatch[] {
   const holes = courseHoles(bundle);
   const played = standingScores(scores);
@@ -115,11 +118,13 @@ export function ownMatches(
     if (side === null) return [];
     const partners = match.players.filter((p) => p.team === side && p.userId !== userId);
     const opponents = match.players.filter((p) => p.team !== side);
+    const { standing, now } = standingOf(match, holes, played);
     return [
       {
         match,
         side,
-        standing: standingOf(match, holes, played),
+        standing,
+        standingNow: now,
         type: roundMatchTypeLabel(match.gameMode),
         holes: holesText(match.holes),
         against: opponentsLine(
@@ -165,9 +170,10 @@ export function holeMatches(
   const through = standingThrough(holeNumber, filledByGroup(bundle, scores));
   const holes = courseHoles(bundle);
   const names = shortNamesByUserId(bundle.players);
-  const own = ownMatches(bundle, scores, userId, (match, course, played) =>
-    computeMatchStanding(match, course, played, through ?? 18),
-  ).filter(
+  const own = ownMatches(bundle, scores, userId, (match, course, played) => ({
+    standing: computeMatchStanding(match, course, played, through ?? 18),
+    now: false,
+  })).filter(
     (row) =>
       row.standing.state !== 'withdrawn' && countsHole(row.match, holeNumber) && !leftBehind(bundle, row.match),
   );
