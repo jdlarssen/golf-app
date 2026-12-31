@@ -32,6 +32,7 @@ import { holeRangeForGame, type HoleRange } from '../../../../lib/scoring/holeSe
 import type { ResultSummary } from '../../../../lib/scoring/resultSummary';
 import { currentDeviceUserId, supabase } from '../supabase';
 import { getCacheEntry, getDb, putCacheEntry, withTxn } from './db';
+import { rangeFromStoredSegment } from './storedHoleRange';
 
 export const HOME_CACHE_KEY = 'home';
 
@@ -50,8 +51,8 @@ export const HOME_CACHE_KEY = 'home';
  * fra før mangler dem, og da ville en delt cup-dag stått som to kort til neste
  * henting.
  *
- * v5 (#3174): `holeSegment` ble `holeRange`. En cache fra før mangler den, og
- * da kan ikke en delt cup-dag pares.
+ * v5 (#3174): `holeSegment` ble `holeRange`. En v4-liste kastes ikke, den gjøres
+ * om når den leses (`fromV4`): uten nett er lista veien inn til runden.
  */
 export const HOME_PAYLOAD_VERSION = 5;
 
@@ -246,19 +247,36 @@ async function fetchLastRound(
   }
 }
 
-/** Sant kun for en nyttelast skrevet av NÅVÆRENDE versjon av denne fila. */
-function isCurrentList(parsed: unknown): parsed is HomeList {
-  return (
-    typeof parsed === 'object' &&
-    parsed !== null &&
-    (parsed as { version?: unknown }).version === HOME_PAYLOAD_VERSION &&
-    Array.isArray((parsed as { cards?: unknown }).cards)
-  );
+/** Lista slik bygg 18 lagret den: alt er likt, bortsett fra navnet på hullene. */
+type HomeListV4 = Omit<HomeList, 'version' | 'cards'> & {
+  version: 4;
+  cards: (Omit<HomeCard, 'holeRange'> & { holeSegment?: unknown })[];
+};
+
+/** Sant kun for en nyttelast skrevet av denne versjonen av fila, eller av v4. */
+function isReadableList(parsed: unknown): parsed is HomeList | HomeListV4 {
+  if (typeof parsed !== 'object' || parsed === null) return false;
+  const { version, cards } = parsed as { version?: unknown; cards?: unknown };
+  return (version === HOME_PAYLOAD_VERSION || version === 4) && Array.isArray(cards);
+}
+
+/**
+ * v4 → v5. Et kort der navnet ikke sier hvilke hull det er, tas ut, for runden
+ * bak det kan heller ikke åpnes fra lageret. Er ingen kort igjen, leses lista som
+ * «ingen cache»: en tom liste ville sagt at spilleren ikke har noen spill.
+ */
+function fromV4(list: HomeListV4): HomeList | undefined {
+  const cards = list.cards.flatMap(({ holeSegment, ...card }) => {
+    const holeRange = rangeFromStoredSegment(holeSegment);
+    return holeRange ? [{ ...card, holeRange }] : [];
+  });
+  if (cards.length === 0 && list.cards.length > 0) return undefined;
+  return { ...list, version: HOME_PAYLOAD_VERSION, cards };
 }
 
 /**
  * Lista som ligger på enheten, eller `undefined` om den aldri er hentet — eller
- * ble skrevet av en eldre versjon av appen (se {@link HOME_PAYLOAD_VERSION}).
+ * ble skrevet av en eldre versjon av appen enn v4 (se {@link HOME_PAYLOAD_VERSION}).
  */
 export async function loadHomeCards(): Promise<HomeList | undefined> {
   const db = await getDb();
@@ -266,7 +284,8 @@ export async function loadHomeCards(): Promise<HomeList | undefined> {
   if (!entry) return undefined;
   try {
     const parsed: unknown = JSON.parse(entry.payload);
-    return isCurrentList(parsed) ? parsed : undefined;
+    if (!isReadableList(parsed)) return undefined;
+    return parsed.version === 4 ? fromV4(parsed) : parsed;
   } catch {
     // Ødelagt nyttelast leses som «ingen cache» — neste refetch skriver den om.
     return undefined;

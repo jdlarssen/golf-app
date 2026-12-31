@@ -4,6 +4,7 @@
 // spilleren uten bane midt i en runde. Derfor er «feil rører ikke forrige
 // oppføring» like viktig som selve rundturen.
 /* eslint-disable @typescript-eslint/no-require-imports -- modulene hentes per test, etter jest.resetModules() (se harness.ts) */
+import { BUILD_18_ROUND } from '../test/build18Payloads';
 import { useFreshModules } from '../test/harness';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
@@ -998,6 +999,36 @@ describe('gameBundle', () => {
       expect(await loadGameBundle(GAME)).toBeUndefined();
     },
   );
+
+  // Uten nett rett etter oppdateringen er den lagrede runden den eneste spilleren har.
+  describe('en runde lagret av bygg 18 (versjon 16)', () => {
+    async function loadStored(game: Record<string, unknown>) {
+      const { gameBundleCacheKey, loadGameBundle } = bundleModule();
+      const db = require('./db') as typeof import('./db');
+      await db.putCacheEntry(await db.getDb(), {
+        key: gameBundleCacheKey(GAME),
+        payload: JSON.stringify({ ...BUILD_18_ROUND, bundle: { ...BUILD_18_ROUND.bundle, game } }),
+        fetchedAt: BUILD_18_ROUND.bundle.fetchedAt,
+      });
+      return loadGameBundle(GAME);
+    }
+    const { holeSegment: _name, ...rest } = BUILD_18_ROUND.bundle.game;
+
+    it.each([
+      ['full', { from: 1, to: 18 }],
+      ['front9', { from: 1, to: 9 }],
+      ['back9', { from: 10, to: 18 }],
+    ])('«%s» åpnes med hullene sine, og resten er urørt', async (holeSegment, holeRange) => {
+      expect(await loadStored({ ...rest, holeSegment })).toEqual({
+        ...BUILD_18_ROUND.bundle,
+        game: { ...rest, holeRange },
+      });
+    });
+
+    it.each([['range'], [undefined], [null]])('hullene «%s» kan ikke leses, så runden hentes på nytt', async (holeSegment) => {
+      expect(await loadStored({ ...rest, holeSegment })).toBeUndefined();
+    });
+  });
 
   it('avviser en nyttelast fra en FREMTIDIG versjon like hardt', async () => {
     const { gameBundleCacheKey, loadGameBundle, BUNDLE_PAYLOAD_VERSION } =
