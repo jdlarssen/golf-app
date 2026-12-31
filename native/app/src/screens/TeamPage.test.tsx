@@ -193,6 +193,8 @@ describe('kapteinen', () => {
 
     it.each([
       [1, 'ved siden av navnet', undefined],
+      // #3044: samme grense som resten av appen.
+      [1.25, 'på egen linje', 'wrap'],
       [1.35, 'på egen linje', 'wrap'],
       [2, 'på egen linje', 'wrap'],
     ])('skrift %s: knappen står %s', async (fontScale, _place, flexWrap) => {
@@ -202,6 +204,8 @@ describe('kapteinen', () => {
       for (const row of ['team-page-row-r-Per', 'team-page-free-0']) {
         expect(StyleSheet.flatten(screen.getByTestId(row).props.style).flexWrap).toBe(flexWrap);
       }
+      // #3044: når knappen står på egen linje, kuttes ikke navnet.
+      expect(screen.getByText('Per Kompis').props.numberOfLines).toBe(flexWrap ? undefined : 1);
     });
   });
 
@@ -388,6 +392,8 @@ describe('medspilleren', () => {
     const navigation = await renderPage();
     await fireEvent.press(screen.getByText('Til påmeldingen'));
     expect(navigation.navigate).toHaveBeenCalledWith('RoundInvite', { shortId: SHORT_ID, src: null, toSignup: expect.any(Number) });
+    // #3044: knappen følger regelen for raden nederst.
+    await expectBarFollowsTheRule({ area: 'team-page-member', scroll: 'team-page-scroll', bar: 'team-dock' });
   });
 });
 
