@@ -43,6 +43,7 @@ import { Tap } from '../Tap';
 import { Chips, Note } from './primitives';
 import { TeePerPlayer } from './PlayersStep';
 import { PlayerTeeSigns } from './TeeSign';
+import { LineText } from '../LineText';
 
 export function TeamsStep({
   model,
@@ -255,9 +256,9 @@ export function TeamsStep({
                   : { backgroundColor: colors.bg, borderColor: colors.border },
               ]}
             >
-              <Text style={[styles.tileName, { color: pressed ? colors.onPrimary : colors.text }]} numberOfLines={1}>
+              <LineText style={[styles.tileName, { color: pressed ? colors.onPrimary : colors.text }]}>
                 {nameOf(id)}
-              </Text>
+              </LineText>
               {withHcp ? (
                 <Text style={[styles.tileMeta, { color: pressed ? colors.onPrimary : colors.muted }]}>
                   {hcp === null ? '–' : formatHcpNb(hcp)}
@@ -438,9 +439,9 @@ export function TeamsStep({
                         <View style={[styles.badge, { backgroundColor: colors.surface2 }]}>
                           <Text style={[styles.badgeText, { color: colors.muted }]}>{TEAMS_TEXT.teamBadge(p.teamNumber!)}</Text>
                         </View>
-                        <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>
+                        <LineText style={[styles.rowName, { color: colors.text }]}>
                           {nameOf(p.userId)}
-                        </Text>
+                        </LineText>
                       </View>
                       {teeNote ? null : (
                         <PlayerTeeSigns

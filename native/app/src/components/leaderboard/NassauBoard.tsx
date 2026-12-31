@@ -32,6 +32,7 @@ import { CardChevron, CardRow, firstOf, type CardOwnerOf } from './CardRow';
 import { Medal } from './Medal';
 import { RESULT_BOX_TEXT_CAP, RESULT_TEXT_CAP } from './resultTextCap';
 import { SettlementCard } from './SettlementCard';
+import { LineText } from '../LineText';
 
 interface ViewerLine {
   text: string;
@@ -104,9 +105,9 @@ export function NassauBoard({
       {finished ? null : (
         <View style={[styles.hero, { backgroundColor: colors.surfaceStrong }]} testID="nassau-hero">
           <View style={styles.heroKicker}>
-            <Text style={[styles.kicker, styles.grow, { color: withAlpha(ink, 0.8) }]} numberOfLines={1}>
+            <LineText style={[styles.kicker, styles.grow, { color: withAlpha(ink, 0.8) }]}>
               {nassauBoardCopy.kicker(result.scoring)}
-            </Text>
+            </LineText>
             {pill ? (
               <View style={[styles.pill, { borderColor: withAlpha(ink, 0.35) }]} testID="nassau-pill">
                 <View style={[styles.dot, { backgroundColor: colors.live }]} />
@@ -244,21 +245,21 @@ function Card({
       ]}
       testID={`nassau-card-${sectionKey}`}
     >
-      <Text style={[styles.cardKicker, { color: colors.muted }]} numberOfLines={1}>
+      <LineText maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.cardKicker, { color: colors.muted }]}>
         {kicker}
-      </Text>
-      <Text
+      </LineText>
+      <LineText
+        maxFontSizeMultiplier={RESULT_TEXT_CAP}
         style={[styles.cardStatus, { color: decided ? colors.successText : colors.muted }]}
-        numberOfLines={1}
       >
         {status}
-      </Text>
+      </LineText>
       {leaderName !== null ? (
         <View style={styles.leader}>
           {sole !== null ? <LeaderMark decided={decided} /> : null}
-          <Text style={[styles.leaderName, styles.grow, { color: colors.text }]} numberOfLines={1}>
+          <LineText maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.leaderName, styles.grow, { color: colors.text }]}>
             {leaderName}
-          </Text>
+          </LineText>
         </View>
       ) : null}
       {score !== null ? <Text style={[styles.score, { color: colors.text }]}>{score}</Text> : null}

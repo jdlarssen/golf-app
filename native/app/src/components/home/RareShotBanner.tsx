@@ -22,6 +22,7 @@ import { TOPPLISTE_TEXT } from '../../lib/topplisteCopy';
 import { FONTS, TAP, interLine, useTheme } from '../../theme';
 import { AchievementBadge } from '../history/AchievementBadge';
 import { LukkIcon } from '../icons/Icons';
+import { LineText } from '../LineText';
 
 /** Over denne tekststørrelsen viker merket (tegningen, «stor tekst»). */
 const BADGE_MAX_FONT_SCALE = 1.2;
@@ -67,9 +68,9 @@ export function RareShotBanner({ onOpen }: { onOpen: () => void }) {
           {fontScale > BADGE_MAX_FONT_SCALE ? null : <AchievementBadge mark={banner.mark} earned />}
           <View style={styles.text} importantForAccessibility="no-hide-descendants">
             <View style={styles.line}>
-              <Text numberOfLines={1} style={[styles.shot, { color: colors.accentText }]}>
+              <LineText style={[styles.shot, { color: colors.accentText }]}>
                 {banner.shot}
-              </Text>
+              </LineText>
               {banner.more ? (
                 <View style={[styles.more, { backgroundColor: colors.surface2 }]} testID="rare-shot-banner-more">
                   <Text style={[styles.moreText, { color: colors.text }]}>{banner.more}</Text>
@@ -77,18 +78,18 @@ export function RareShotBanner({ onOpen }: { onOpen: () => void }) {
               ) : null}
             </View>
             <View style={styles.line}>
-              <Text numberOfLines={1} style={[styles.name, { color: colors.text }]}>
+              <LineText style={[styles.name, { color: colors.text }]}>
                 {banner.name}
-              </Text>
+              </LineText>
               {banner.isViewer ? (
                 <View style={[styles.you, { backgroundColor: colors.primary }]}>
                   <Text style={[styles.youText, { color: colors.onPrimary }]}>{TOPPLISTE_TEXT.you}</Text>
                 </View>
               ) : null}
             </View>
-            <Text numberOfLines={1} style={[styles.where, { color: colors.muted }]}>
+            <LineText style={[styles.where, { color: colors.muted }]}>
               {banner.where}
-            </Text>
+            </LineText>
           </View>
         </Tap>
         <Tap

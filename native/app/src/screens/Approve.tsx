@@ -74,11 +74,13 @@ import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { FONTS, PILL, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
+import { LineText, useWrappingRow } from '../components/LineText';
 
 type Busy = { userId: string; action: 'approve' | 'reject' };
 
 export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
   const { colors, ui } = useTheme();
+  const wrap = useWrappingRow();
   const insets = useSafeAreaInsets();
   const bar = useFixedBar();
   const { gameId } = route.params;
@@ -248,10 +250,10 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
           </View>
           {teeShotNotice}
 
-          <View style={styles.nameRow}>
-            <Text style={[ui.value, styles.cardName]} numberOfLines={1}>
+          <View style={[styles.nameRow, wrap.row]}>
+            <LineText style={[ui.value, styles.cardName, wrap.text]}>
               {displayName(open.player)}
-            </Text>
+            </LineText>
             <Text style={[styles.position, ui.num, { color: colors.muted }]}>
               {positionLabel(pending.indexOf(open) + 1, pending.length)}
             </Text>
@@ -335,6 +337,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
                     style={[
                       styles.rowCard,
                       styles.row,
+                      wrap.row,
                       { backgroundColor: colors.surface, borderColor: colors.border },
                     ]}
                     onPress={() => {
@@ -345,10 +348,10 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
                     accessibilityRole="button"
                     testID={`approve-row-${entry.user_id}`}
                   >
-                    <View style={styles.rowText}>
-                      <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>
+                    <View style={[styles.rowText, wrap.text]}>
+                      <LineText style={[styles.rowName, { color: colors.text }]}>
                         {displayName(entry.player)}
-                      </Text>
+                      </LineText>
                       <Text style={[styles.rowSub, ui.num, { color: colors.muted }]}>
                         {deliveredLine(
                           formatClock(entry.player.submittedAt),
@@ -499,13 +502,14 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
                   style={[
                     styles.rowCard,
                     styles.row,
+                    wrap.row,
                     { backgroundColor: colors.surface, borderColor: colors.border },
                   ]}
                 >
-                  <View style={styles.rowText}>
-                    <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>
+                  <View style={[styles.rowText, wrap.text]}>
+                    <LineText style={[styles.rowName, { color: colors.text }]}>
                       {row.name}
-                    </Text>
+                    </LineText>
                     <Text style={[styles.rowSub, { color: colors.muted }]}>
                       {APPROVE_TEXT.notDeliveredHint}
                     </Text>
@@ -548,18 +552,20 @@ function ApprovedRow({
   last: boolean;
 }) {
   const { colors, ui } = useTheme();
+  const wrap = useWrappingRow();
   return (
     <View
       style={[
         styles.row,
+        wrap.row,
         last ? null : { borderBottomWidth: 1, borderBottomColor: colors.divider },
       ]}
       testID={`approve-approved-${row.key}`}
     >
-      <View style={styles.rowText}>
-        <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>
+      <View style={[styles.rowText, wrap.text]}>
+        <LineText style={[styles.rowName, { color: colors.text }]}>
           {row.name}
-        </Text>
+        </LineText>
         <Text style={[styles.rowSub, ui.num, { color: colors.muted }]}>
           {approvedLine(formatClock(row.clock))}
         </Text>

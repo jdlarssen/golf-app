@@ -30,6 +30,7 @@ import { useFixedBar } from '../FixedBar';
 import { useBottomInsetUnlessKeyboard } from '../KeyboardInset';
 import { Dock, DockButton, Lineup, LineupCell, TeamDisc, teamStyles } from './TeamParts';
 import type { SentTeam } from './TeamSignupForm';
+import { LineText, useWrappingRow } from '../LineText';
 
 /** Overskriften og linja under: `.head` i tegningen. */
 function Head({ title, place, testID }: { title: string; place: string; testID: string }) {
@@ -261,6 +262,7 @@ export function TeamSent({
   onSeeTeam: () => void;
 }) {
   const { colors } = useTheme();
+  const wrap = useWrappingRow();
   const bottomInset = useBottomInsetUnlessKeyboard();
   const bar = useFixedBar();
 
@@ -290,14 +292,13 @@ export function TeamSent({
             {sent.rows.map((row) => {
               const label = slotResultLabel(row.result);
               return (
-                <View key={row.userId} style={styles.result} testID={`team-sent-row-${row.userId}`}>
+                <View key={row.userId} style={[styles.result, wrap.row]} testID={`team-sent-row-${row.userId}`}>
                   <TeamDisc kind="other" label={nameInitials(row.name)} size="md" ground={colors.surface} />
-                  <Text
-                    style={[styles.resultName, { color: row.result.ok ? colors.text : colors.danger }]}
-                    numberOfLines={1}
+                  <LineText
+                    style={[styles.resultName, wrap.text, { color: row.result.ok ? colors.text : colors.danger }]}
                   >
                     {row.name}
-                  </Text>
+                  </LineText>
                   {row.result.ok ? (
                     <Text style={[styles.tag, { backgroundColor: colors.primarySoft, color: colors.primary }]}>{label}</Text>
                   ) : (

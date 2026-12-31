@@ -27,6 +27,7 @@ import {
   holesStyles,
   nameOf,
 } from './holesShared';
+import { LineText } from '../LineText';
 
 export function NinesHoleCardsView({
   cards,
@@ -106,9 +107,9 @@ function NinesHoleCardView({ hole, players }: { hole: NinesHoleCard; players: re
                 {row.placement ?? '–'}
               </Text>
             </View>
-            <Text style={[ui.body, holesStyles.shrink, row.isLeader && styles.leaderName]} numberOfLines={1}>
+            <LineText style={[ui.body, holesStyles.shrink, row.isLeader && styles.leaderName]}>
               {nameOf(players, row.userId, HOLES_TEXT.unknownPlayerFull)}
-            </Text>
+            </LineText>
           </View>
           <View style={holesStyles.rowRight}>
             {row.pointsShown != null ? (

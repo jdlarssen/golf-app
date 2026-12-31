@@ -8,6 +8,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import { nameInitials } from '../../../../../lib/names/initials';
 import { DISC_TEXT_CAP, FONTS, PILL, TAP, useTheme } from '../../theme';
+import { LineText } from '../LineText';
 
 export type AvatarTone = 'strong' | 'soft' | 'warm';
 
@@ -16,9 +17,9 @@ export function SheetRow({ label, value, testID }: { label: string; value: strin
   return (
     <View style={styles.sheetRow} accessible accessibilityLabel={`${label}: ${value}`} testID={testID}>
       <Text style={[styles.sheetLabel, { color: colors.muted }]}>{label}</Text>
-      <Text style={[styles.sheetValue, ui.num, { color: colors.text }]} numberOfLines={1}>
+      <LineText style={[styles.sheetValue, ui.num, { color: colors.text }]}>
         {value}
-      </Text>
+      </LineText>
     </View>
   );
 }
@@ -150,16 +151,15 @@ export function Pill({
       ]}
       testID={testID}
     >
-      <Text
+      <LineText
         style={[
           styles.pillText,
           size === 'large' && !smallText ? styles.pillTextLarge : null,
           { color: look.ink },
         ]}
-        numberOfLines={1}
       >
         {pending && pendingLabel ? pendingLabel : label}
-      </Text>
+      </LineText>
     </Tap>
   );
 }

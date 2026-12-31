@@ -9,6 +9,7 @@ import { hcpLine } from '../../lib/cupSetupCopy';
 import { formatMessage } from '../../lib/kavalkadeCopy';
 import { FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
 import { Chips } from '../create/primitives';
+import { LineText, useWrappingRow } from '../LineText';
 
 export function GenerateRoster({
   players,
@@ -67,9 +68,9 @@ function TeamCount({ name, count, testID }: { name: string; count: number; testI
   const { colors } = useTheme();
   return (
     <View style={[styles.count, { borderColor: colors.border }]}>
-      <Text style={[styles.countName, { color: colors.muted }]} numberOfLines={1}>
+      <LineText style={[styles.countName, { color: colors.muted }]}>
         {name}
-      </Text>
+      </LineText>
       <Text style={[styles.countValue, { color: colors.primary }]} testID={testID}>
         {count}
       </Text>
@@ -85,6 +86,7 @@ export function GenerateSessionCounts({
   onAdjust: (row: SessionCountRow, delta: 1 | -1) => void;
 }) {
   const { colors, ui } = useTheme();
+  const wrap = useWrappingRow();
   return (
     <View testID="cup-generate-sessions">
       <Text style={[ui.sectionTitle, styles.heading]}>{GENERATE_TEXT.sessionCountsHeading}</Text>
@@ -94,11 +96,11 @@ export function GenerateSessionCounts({
         return (
           <View
             key={row.index}
-            style={[styles.session, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            style={[styles.session, wrap.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
           >
-            <Text style={[styles.sessionName, { color: colors.text }]} numberOfLines={1}>
+            <LineText style={[styles.sessionName, wrap.text, { color: colors.text }]}>
               {format}
-            </Text>
+            </LineText>
             <Stepper
               label={formatMessage(GENERATE_TEXT.sessionCountMinus, { n: position + 1, format })}
               sign="−"

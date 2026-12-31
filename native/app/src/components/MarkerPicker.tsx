@@ -20,6 +20,7 @@ import { showAllLine } from '../lib/leagueCopy';
 import { MARKER_TEXT } from '../lib/markerCopy';
 import { useTheme } from '../theme';
 import { PickerMore, PickerNoMatch, PickerSearchField } from './PickerSearch';
+import { LineText } from './LineText';
 
 export function MarkerPicker({
   options,
@@ -72,9 +73,9 @@ export function MarkerPicker({
             <View style={[styles.ring, { borderColor: checked ? colors.primary : colors.border }]}>
               {checked ? <View style={[styles.dot, { backgroundColor: colors.primary }]} /> : null}
             </View>
-            <Text style={[ui.body, styles.name]} numberOfLines={1}>
+            <LineText style={[ui.body, styles.name]}>
               {o.name ?? MARKER_TEXT.unknownPlayer}
-            </Text>
+            </LineText>
           </Tap>
         );
       })}

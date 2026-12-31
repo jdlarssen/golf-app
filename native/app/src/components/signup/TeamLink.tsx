@@ -17,6 +17,7 @@ import { teamLinkLine, teamTitle } from '../../lib/teamPageCopy';
 import { ownAnswer, teamLineup } from '../../lib/teamPageModel';
 import { FONTS, interLine, useTheme } from '../../theme';
 import { TeamDisc } from './TeamParts';
+import { LineText, useWrappingRow } from '../LineText';
 
 export function TeamLink({
   shortId,
@@ -29,6 +30,7 @@ export function TeamLink({
   style?: StyleProp<ViewStyle>;
 }) {
   const { colors } = useTheme();
+  const wrap = useWrappingRow();
   const [team, setTeam] = useState<AppTeamPageTeam | null>(null);
   const latest = useRef(0);
 
@@ -57,7 +59,7 @@ export function TeamLink({
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${line}`}
       onPress={onOpen}
-      style={[styles.link, { backgroundColor: colors.surface }, style]}
+      style={[styles.link, wrap.row, { backgroundColor: colors.surface }, style]}
       testID="team-link"
     >
       <View style={styles.mini}>
@@ -71,13 +73,13 @@ export function TeamLink({
           />
         ))}
       </View>
-      <View style={styles.text}>
-        <Text style={[styles.title, { color: colors.text }]} numberOfLines={1} testID="team-link-title">
+      <View style={[styles.text, wrap.text]}>
+        <LineText style={[styles.title, { color: colors.text }]} testID="team-link-title">
           {title}
-        </Text>
-        <Text style={[styles.line, { color: colors.muted }]} numberOfLines={1} testID="team-link-line">
+        </LineText>
+        <LineText style={[styles.line, { color: colors.muted }]} testID="team-link-line">
           {line}
-        </Text>
+        </LineText>
       </View>
       <Text style={[styles.chev, { color: colors.primary }]}>›</Text>
     </Tap>

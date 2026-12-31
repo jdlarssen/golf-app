@@ -35,6 +35,7 @@ import { TOPPLISTE_TEXT } from '../lib/topplisteCopy';
 import type { ScreenProps } from '../navigation';
 import { fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 import type { AeresbrettView } from '../../../../lib/stats/appAeresbrettView';
+import { LineText } from '../components/LineText';
 
 type Load =
   | { state: 'loading' }
@@ -105,9 +106,9 @@ export function Toppliste({ navigation, route }: ScreenProps<'Toppliste'>) {
         {load.state === 'loading' ? (
           <SubtitleBone />
         ) : (
-          <Text numberOfLines={1} style={[styles.subtitle, { color: colors.muted }]} testID="toppliste-subtitle">
+          <LineText style={[styles.subtitle, { color: colors.muted }]} testID="toppliste-subtitle">
             {model ? model.subtitle : TOPPLISTE_TEXT.subtitle}
-          </Text>
+          </LineText>
         )}
       </View>
 

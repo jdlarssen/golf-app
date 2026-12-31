@@ -63,6 +63,8 @@ import { GuestForm } from './GuestForm';
 import { InviteEmailForm, InviteEmailList } from './InviteEmailFields';
 import { linkTarget, MiniChip, Note } from './primitives';
 import { PlayerTeeSigns } from './TeeSign';
+import { useStackedText } from '../../lib/useStackedText';
+import { LineText } from '../LineText';
 
 /** Flere kort enn dette folder seg bak «Vis alle N» (nettets `PICKER_COLLAPSED_CARDS`). */
 export const PICKER_COLLAPSED_CARDS = 16;
@@ -195,6 +197,7 @@ export function PlayersStep({
   const [showAll, setShowAll] = useState(false);
   const [gridWidth, setGridWidth] = useState(0);
   const { width: screenWidth } = useWindowDimensions();
+  const stacked = useStackedText();
 
   const chosen = new Map(players.map((p) => [p.userId, p]));
   const teeNote = teeChoiceNote(teeAvailability, tees.length);
@@ -244,7 +247,8 @@ export function PlayersStep({
   // `min-[360px]:grid-cols-4` er en skjermbredde, ikke bredden på rutenettet.
   // Bredden rundes ned, ellers blir summen et lite brøkpunkt for bred, og Yoga
   // bryter linja etter tre kort.
-  const columns = screenWidth < 360 ? 3 : 4;
+  // Med stor skrift to kolonner: i fire sto navnene som «A…» (#3044).
+  const columns = stacked ? 2 : screenWidth < 360 ? 3 : 4;
   const cardWidth = gridWidth > 0 ? Math.floor((gridWidth - GAP * (columns - 1)) / columns) : 76;
 
   const toggle = (p: CardPerson) => {
@@ -480,9 +484,9 @@ export function TeePerPlayer({
               style={[styles.teeRow, i > 0 && { borderTopWidth: 1, borderTopColor: colors.divider }]}
               testID={`create-tee-row-${p.userId}`}
             >
-              <Text style={[styles.teeName, { color: colors.text }]} numberOfLines={1}>
+              <LineText style={[styles.teeName, { color: colors.text }]}>
                 {nameOf(p.userId)}
-              </Text>
+              </LineText>
               <PlayerTeeSigns
                 teeTestID={`create-tee-chip-${p.userId}`}
                 categoryTestID={`create-tee-sign-${p.userId}`}
@@ -505,6 +509,9 @@ export function TeePerPlayer({
     </View>
   );
 }
+
+/** Et navn på ti bokstaver får plass i et kort i to kolonner, 155 pt på 375, opp til 2,47. */
+const CARD_NAME_TEXT_CAP = 2.4;
 
 /** Ett spillerkort: initialer, fornavn, HCP (eller «Venter»), «Gjest», og haken når valgt. */
 function PlayerCard({
@@ -557,9 +564,9 @@ function PlayerCard({
       {/* Alle navn står i samme størrelse (11,5 pt halvfet), så en rad ser jevn ut.
           Et fornavn på 8–11 tegn (Kristian, Marianne, Alexander) er 51–69 pt, mot 69 pt
           tekstbredde i et kort på en 390 pt bred telefon; lengre navn kuttes med «…». */}
-      <Text style={[styles.cardName, { color: colors.text }]} numberOfLines={1}>
+      <LineText maxFontSizeMultiplier={CARD_NAME_TEXT_CAP} style={[styles.cardName, { color: colors.text }]}>
         {shown}
-      </Text>
+      </LineText>
       {person.pending ? (
         <View style={[styles.waiting, { backgroundColor: colors.warningSoft }]}>
           <Text style={[styles.waitingText, { color: colors.warningText }]}>{PLAYERS_TEXT.waitingChip}</Text>

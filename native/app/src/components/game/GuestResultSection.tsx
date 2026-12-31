@@ -30,6 +30,7 @@ import {
   guestResultSentTo,
 } from '../../lib/guestResultCopy';
 import { useTheme } from '../../theme';
+import { LineText } from '../LineText';
 
 type Notice = { tone: 'ok' | 'error'; text: string };
 
@@ -134,9 +135,9 @@ function GuestResultRow({
   return (
     <View style={[ui.card, styles.row]} testID={testID}>
       <View style={styles.nameLine}>
-        <Text style={[ui.body, styles.name]} numberOfLines={1}>
+        <LineText style={[ui.body, styles.name]}>
           {name}
-        </Text>
+        </LineText>
         <MiniChip testID={`${testID}-guest`}>{GUEST_BADGE}</MiniChip>
       </View>
       {target.sentTo ? (

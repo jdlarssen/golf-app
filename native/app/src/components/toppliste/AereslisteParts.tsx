@@ -7,6 +7,7 @@ import type { AereslisteHeroModel, AereslisteYearModel } from '../../lib/aeresli
 import { FONTS, fraunces, interLine, useTheme, withAlpha } from '../../theme';
 import { MomentRow } from './TopplisteMoments';
 import { Bone, CREAM, GOLD, GOLD_NUMBER } from './TopplisteParts';
+import { LineText } from '../LineText';
 
 function forestShadow(scheme: 'light' | 'dark'): string {
   return scheme === 'dark' ? '0 10px 24px rgba(0,0,0,0.4)' : '0 10px 24px rgba(26,46,31,0.16)';
@@ -23,15 +24,15 @@ export function AereslisteHero({ hero }: { hero: AereslisteHeroModel }) {
       testID="aeresliste-hero"
     >
       <View style={styles.flex} importantForAccessibility="no-hide-descendants">
-        <Text numberOfLines={1} style={styles.heroLabel}>
+        <LineText style={styles.heroLabel}>
           {hero.label}
-        </Text>
-        <Text numberOfLines={1} style={[styles.heroName, { color: colors.onStrongWarm }]}>
+        </LineText>
+        <LineText style={[styles.heroName, { color: colors.onStrongWarm }]}>
           {hero.name}
-        </Text>
-        <Text numberOfLines={1} style={[styles.heroLine, { color: withAlpha(CREAM, 0.85) }]}>
+        </LineText>
+        <LineText style={[styles.heroLine, { color: withAlpha(CREAM, 0.85) }]}>
           {hero.line}
-        </Text>
+        </LineText>
       </View>
       <View style={styles.heroRing} importantForAccessibility="no-hide-descendants">
         <Text style={styles.heroMark}>{hero.mark}</Text>
@@ -49,9 +50,9 @@ export function AereslisteYear({ year }: { year: AereslisteYearModel }) {
         <Text accessibilityRole="header" style={[styles.year, { color: colors.text }]}>
           {year.year}
         </Text>
-        <Text numberOfLines={1} style={[styles.yearCount, { color: colors.muted }]} testID={`aeresliste-count-${year.year}`}>
+        <LineText style={[styles.yearCount, { color: colors.muted }]} testID={`aeresliste-count-${year.year}`}>
           {year.count}
-        </Text>
+        </LineText>
       </View>
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         {year.rows.map((row, index) => (

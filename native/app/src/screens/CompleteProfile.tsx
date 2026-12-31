@@ -48,6 +48,7 @@ import { DISC_TEXT_CAP, FONTS, PILL, fraunces, frauncesFamily, useTheme, withAlp
 import { asLevel } from './EditProfile';
 import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
 import { StatusBarBand } from '../components/StatusBarBand';
+import { LineText, useWrappingRow } from '../components/LineText';
 
 export function CompleteProfile({
   userId,
@@ -59,6 +60,7 @@ export function CompleteProfile({
   onDone: () => void;
 }) {
   const { colors, ui } = useTheme();
+  const wrap = useWrappingRow();
   const insets = useSafeAreaInsets();
   // #1954 Del B: with the keyboard up it covers the system bar, so the bar's inset is not added twice
   // (one home: `useBottomInsetUnlessKeyboard`).
@@ -255,20 +257,19 @@ export function CompleteProfile({
         <View style={styles.preview}>
           <Text style={ui.kicker}>{ONBOARDING_TEXT.previewKicker}</Text>
           <View
-            style={[styles.previewRow, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            style={[styles.previewRow, wrap.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
           >
             <View style={[styles.avatar, { backgroundColor: colors.primarySoft }]}>
               <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.avatarText, { color: colors.primary }]}>
                 {shownName ? nameInitials(shownName) : ''}
               </Text>
             </View>
-            <Text
-              style={[styles.previewName, { color: colors.text }]}
-              numberOfLines={1}
+            <LineText
+              style={[styles.previewName, wrap.text, { color: colors.text }]}
               testID="complete-profile-preview-name"
             >
               {shownName || ONBOARDING_TEXT.previewNamePlaceholder}
-            </Text>
+            </LineText>
             <Text
               style={[styles.previewHcp, { color: colors.muted }]}
               testID="complete-profile-preview-hcp"

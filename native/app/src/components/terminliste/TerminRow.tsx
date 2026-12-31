@@ -22,6 +22,11 @@ import {
   timeNoteText,
 } from '../../lib/terminlisteCopy';
 import { DISC_TEXT_CAP, FONTS, TAP, fraunces, interLine, useTheme } from '../../theme';
+import { useStackedText } from '../../lib/useStackedText';
+import { LineText } from '../LineText';
+
+/** Klokka i tidskolonnen (`timeWide`). */
+const CLOCK_TEXT_CAP = 1.6;
 
 /**
  * Én runde: klokka med den lille linja under, navnet, «Bane · Format · lag på N»,
@@ -39,6 +44,7 @@ export function TerminRow({
   showClub?: boolean;
 }) {
   const { colors } = useTheme();
+  const stacked = useStackedText();
   // #3099: klokka står på rundens egen klokke (`entry.timezone`; mangler den, er det
   // en runde fra før og enhetens tid). Blokken er for smal til «10:00 lokal tid»
   // på én linje, så «lokal tid» står på egen liten linje under klokka, som på nettet.
@@ -69,9 +75,10 @@ export function TerminRow({
       style={styles.row}
       testID={`terminliste-row-${entry.id}`}
     >
-      <View style={[styles.time, { borderRightColor: colors.divider }]}>
+      <View style={[styles.time, stacked && styles.timeWide, { borderRightColor: colors.divider }]}>
         <Text
           numberOfLines={1}
+          maxFontSizeMultiplier={CLOCK_TEXT_CAP}
           style={[styles.clock, { color: clock ? colors.text : colors.muted }]}
           testID={`terminliste-clock-${entry.id}`}
         >
@@ -120,6 +127,7 @@ export function TerminLeagueRow({
   showStartNote?: boolean;
 }) {
   const { colors } = useTheme();
+  const stacked = useStackedText();
   return (
     <Tap
       accessibilityRole="button"
@@ -128,8 +136,8 @@ export function TerminLeagueRow({
       style={styles.row}
       testID={`home-joinable-league-${league.id}`}
     >
-      <View style={[styles.time, { borderRightColor: colors.divider }]} testID={`home-joinable-league-time-${league.id}`}>
-        <Text numberOfLines={1} style={[styles.clock, { color: colors.text }]}>
+      <View style={[styles.time, stacked && styles.timeWide, { borderRightColor: colors.divider }]} testID={`home-joinable-league-time-${league.id}`}>
+        <Text numberOfLines={1} maxFontSizeMultiplier={CLOCK_TEXT_CAP} style={[styles.clock, { color: colors.text }]}>
           {LEAGUE_TEXT.homeSeasonLabel}
         </Text>
         {showStartNote ? <Text style={[styles.note, { color: colors.muted }]}>{LEAGUE_TEXT.homeSeasonNote}</Text> : null}
@@ -160,12 +168,11 @@ function ThirdLine({ entry }: { entry: AppTerminEntry }) {
             style={[styles.fill, { width: `${Math.round(fillRatio * 100)}%`, backgroundColor: warn ? colors.warning : colors.primary }]}
           />
         </View>
-        <Text
-          numberOfLines={1}
+        <LineText
           style={[styles.small, styles.seatLabel, warn ? { color: colors.warningText, fontFamily: FONTS.sansSemiBold } : { color: colors.muted }]}
         >
           {seatLineText(entry.capacity)}
-        </Text>
+        </LineText>
       </View>
     );
   }
@@ -224,6 +231,8 @@ const styles = StyleSheet.create({
   // Nettet: 56 innhold + 10 luft + 1 strek (content-box), og klokka flyter ut i luften når «09:20» er bredere enn 56.
   // RN klipper i stedet, så blokken har 5 pt mer innhold (61 + 10 + 1) og tallene står i ro.
   time: { width: 72, paddingRight: 10, borderRightWidth: 1, alignItems: 'center' },
+  // Med stor skrift: «09:20» er 57 pt og får plass i 96 opp til 1,68.
+  timeWide: { width: 107 },
   // Proporsjonale tall som i artboardet: tabellsifrene gjør «09:20» for bred for de 56 pt, og klokka brekker.
   clock: { ...fraunces(600, 20, 24) },
   note: { ...interLine(11, 14), fontFamily: FONTS.sans },

@@ -26,7 +26,7 @@
 import { StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { approvalPending, type ScorecardStamp as Stamp } from '../../../../../lib/scorecard/scorecardStamp';
 import { formatSignedAt, formatStampDateLocal } from '../../lib/display';
-import { FONTS, fraunces, useTheme, withAlpha } from '../../theme';
+import { DISC_TEXT_CAP, FONTS, fraunces, useTheme, withAlpha } from '../../theme';
 import { DashedRing, HakeIcon } from '../icons/Icons';
 
 /**
@@ -149,10 +149,11 @@ export function ScorecardStampMark({
       {/* Designets 4 pt hvite bånd innenfor rammen, og så den indre ringen. */}
       <View style={[styles.band, { borderColor: colors.surface }]} />
       <View style={[styles.innerRing, { borderColor: ring }]} />
-      <Text style={[styles.club, ink]} numberOfLines={1}>
+      <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.club, ink]} numberOfLines={1}>
         {(clubName?.trim() || STAMP_FALLBACK_CLUB).toUpperCase()}
       </Text>
       <Text
+        maxFontSizeMultiplier={DISC_TEXT_CAP}
         style={[styles.signed, ink]}
         numberOfLines={1}
         adjustsFontSizeToFit
@@ -162,7 +163,7 @@ export function ScorecardStampMark({
         SIGNERT
       </Text>
       {date ? (
-        <Text style={[styles.date, ui.num, ink]} testID="scorecard-stamp-date">
+        <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.date, ui.num, ink]} testID="scorecard-stamp-date">
           {date}
         </Text>
       ) : null}

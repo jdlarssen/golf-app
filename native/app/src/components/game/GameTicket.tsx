@@ -30,6 +30,7 @@ import { cardShadow, FONTS, fraunces, interLine, TAP, useTheme, withAlpha, TITLE
 import { ChevronIcon } from '../icons/Icons';
 import { Tap } from '../Tap';
 import { FlightAvatars } from '../home/FlightAvatars';
+import { LineText, useWrappingRow } from '../LineText';
 
 export interface TicketField {
   label: string;
@@ -65,6 +66,7 @@ export function GameTicket({
   children: ReactNode;
 }) {
   const { colors, ui, scheme } = useTheme();
+  const wrap = useWrappingRow();
   const [perforationY, setPerforationY] = useState<number | null>(null);
   const ink = { color: colors.onStrong };
   const companions = roster ? companionsOf(roster.players, roster.userId, roster.flightNumber) : [];
@@ -77,18 +79,17 @@ export function GameTicket({
     <View style={[styles.wrap, { boxShadow: cardShadow(scheme) }]} testID="game-ticket">
       <View style={[styles.ticket, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <View style={[styles.head, { backgroundColor: colors.surfaceStrong }]}>
-          <View style={[styles.kickerRow, !kicker && styles.kickerRowEnd]}>
+          <View style={[styles.kickerRow, wrap.row, !kicker && styles.kickerRowEnd]}>
             {kicker ? (
-              <Text
-                style={[ui.kicker, styles.kicker, { color: colors.accent }]}
-                numberOfLines={1}
+              <LineText
+                style={[ui.kicker, styles.kicker, wrap.text, { color: colors.accent }]}
                 // #2688: «… – Runde 1» står sist i en ligarunde; kuttes navnet,
                 // går det i midten så rundenummeret blir stående.
                 ellipsizeMode="middle"
                 testID="game-ticket-kicker"
               >
                 {kicker}
-              </Text>
+              </LineText>
             ) : null}
             {/* Fylt merke uten kant, som i designet: salvie (`live`) i 22 %
                 dekning og den varme kremen (`onStrongWarm`, #ECE5D2). Hodet er
