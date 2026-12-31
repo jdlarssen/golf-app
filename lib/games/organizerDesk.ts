@@ -2,10 +2,11 @@ import type { GameMode, HoleRange } from '@/lib/scoring';
 import type { CardMode } from '@/lib/scoring/modes/types';
 import { splitFinishRoster, stampsFromRow } from './finishGate';
 import { ownedScoresByPlayer, type FilledScoreRow } from './filledHoles';
-import { flightBuckets } from './flightScope';
+import { activePlayers, flightBuckets, isSingleFlightGame, MAX_FLIGHT_SIZE } from './flightScope';
 import { holeCountForRange, holeNumbersForRange } from './holeScope';
 import { enteredHoles, groupOrder } from './nextHole';
 import type { StartType } from './startType';
+import { cupStoresOneFlight, flightIsGroup } from './teamScope';
 
 export { elapsedParts } from './elapsed';
 
@@ -89,8 +90,10 @@ export function endGameReadiness(counts: DeliveryCounts): EndGameReadiness {
 }
 
 type DeskInput = {
-  /** The whole roster, withdrawn included: the team's row owner needs it. */
+  /** The whole roster, withdrawn included: the team's row owner needs it. From {@link deskGroups}. */
   players: readonly DeskPlayer[];
+  /** `flight_number` is a group on the course (`flightIsGroup`), not a side, a slot or a team. */
+  flightsAreGroups: boolean;
   /** Progress rows, already filtered to entered strokes (`FilledScoreRow`). */
   scores: readonly FilledScoreRow[];
   /** `cardModeOf` of the game: a round card can share a ball on some holes (#3174). */
@@ -108,25 +111,47 @@ export type ScoreGap = {
   lastHole: number;
 };
 
-/** Without flights, more players than this can be several groups, each with its own start. */
-const GROUP_SIZE = 4;
+/**
+ * The roster as the desk reads it, for the page and for «Påminn», so the
+ * reminder finds the rows the page shows. A cup's one stored flight is left out
+ * (#3199): it reads «Alle spillere», not «Flight 1».
+ */
+export function deskGroups<P extends DeskPlayer>(
+  game: Parameters<typeof flightIsGroup>[0],
+  players: readonly P[],
+): { players: readonly P[]; flightsAreGroups: boolean } {
+  return {
+    players: cupStoresOneFlight(game) ? players.map((p) => ({ ...p, flight_number: null })) : players,
+    flightsAreGroups: flightIsGroup(game),
+  };
+}
 
 /**
- * The game's holes in the order each group plays them (`groupOrder`), read from
- * all the strokes in the group. Players without a flight are one group when
- * they are few enough to be one, else the order is the hole order.
+ * The game's holes in the order each player's group plays them (`groupOrder`),
+ * read from all the strokes in the group (#3174). The group is the flight where
+ * that is one, else everyone in a game small enough to be one group. In a larger
+ * game with teams it is the team, which plays together. Players without a flight
+ * are one group when they are few enough, else they get hole order.
  */
-function orderOf(
-  members: readonly DeskPlayer[],
-  owned: ReadonlyMap<string, readonly FilledScoreRow[]>,
+function groupOrders(
   input: DeskInput,
-): number[] {
-  const oneGroup = members.length <= GROUP_SIZE || members[0].flight_number != null;
-  return groupOrder(
-    holeNumbersForRange(input.holeRange),
-    input.startType,
-    enteredHoles(oneGroup ? members.flatMap((p) => owned.get(p.user_id) ?? []) : []),
-  );
+  owned: ReadonlyMap<string, readonly FilledScoreRow[]>,
+): (userId: string) => number[] {
+  const holes = holeNumbersForRange(input.holeRange);
+  const { assigned, unassigned } = flightBuckets(input.players);
+  const mode = typeof input.mode === 'string' ? input.mode : input.mode.mode;
+  const byFlight = input.flightsAreGroups && assigned.size > 0;
+  const groups =
+    !byFlight && isSingleFlightGame(mode, [...input.players])
+      ? [activePlayers(input.players)]
+      : [...assigned.values(), ...(unassigned.length <= MAX_FLIGHT_SIZE ? [unassigned] : [])];
+  const orders = new Map<string, number[]>();
+  for (const members of groups) {
+    const strokes = enteredHoles(members.flatMap((p) => owned.get(p.user_id) ?? []));
+    const order = groupOrder(holes, input.startType, strokes);
+    for (const p of members) orders.set(p.user_id, order);
+  }
+  return (userId) => orders.get(userId) ?? holes;
 }
 
 /**
@@ -152,13 +177,7 @@ export function findScoreGaps(input: DeskInput): ScoreGap[] {
     mode: input.mode,
   });
 
-  const { assigned, unassigned } = flightBuckets(input.players);
-  const orders = new Map<string, number[]>();
-  for (const members of [...assigned.values(), unassigned]) {
-    if (members.length === 0) continue;
-    const order = orderOf(members, owned, input);
-    for (const p of members) orders.set(p.user_id, order);
-  }
+  const orderFor = groupOrders(input, owned);
 
   const gaps: (ScoreGap & { team: number | null })[] = [];
   for (const p of input.players) {
@@ -169,7 +188,7 @@ export function findScoreGaps(input: DeskInput): ScoreGap[] {
         .filter((h) => segmentHoles.includes(h)),
     );
     if (entered.size === 0) continue;
-    const order = orders.get(p.user_id) ?? segmentHoles;
+    const order = orderFor(p.user_id);
     const lastHole = order.findLast((h) => entered.has(h)) ?? order[0];
     const before = order.slice(0, order.indexOf(lastHole));
     const missing = segmentHoles.filter((h) => before.includes(h) && !entered.has(h));
@@ -245,6 +264,7 @@ export function flightProgress(input: DeskInput): FlightProgress[] {
     mode: input.mode,
   });
 
+  const orderFor = groupOrders(input, owned);
   const { assigned, unassigned } = flightBuckets(input.players);
   const active = input.players.filter((p) => p.withdrawn_at == null);
   const asSides =
@@ -277,7 +297,7 @@ export function flightProgress(input: DeskInput): FlightProgress[] {
     if (input.startType === 'shotgun') {
       position = entered.size;
     } else {
-      const order = orderOf(members, owned, input);
+      const order = orderFor(members[0].user_id);
       maxHole = order.findLast((h) => entered.has(h)) ?? null;
       position = maxHole === null ? 0 : order.indexOf(maxHole) + 1;
     }

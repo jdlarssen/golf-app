@@ -6,7 +6,7 @@ import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import type { FilledScoreRow } from './filledHoles';
 import { parseStartType } from './startType';
-import { findScoreGaps, missingScoreTargets } from './organizerDesk';
+import { deskGroups, findScoreGaps, missingScoreTargets } from './organizerDesk';
 
 // The organiser's «Påminn» on a skipped-hole row (#2268, the owner's choice B):
 // «du mangler slag på hull H» to the player (or the teammates on one shared
@@ -29,6 +29,8 @@ type GameRow = {
   status: string;
   game_mode: GameMode;
   mode_config: unknown;
+  tournament_id: string | null;
+  is_round_card: boolean;
   hole_from: number;
   hole_to: number;
   start_type: string;
@@ -70,7 +72,7 @@ export async function sendMissingScoreReminders(
   const admin = getAdminClient();
   const { data: game, error: gameError } = await admin
     .from('games')
-    .select('id, name, status, game_mode, mode_config, hole_from, hole_to, start_type')
+    .select('id, name, status, game_mode, mode_config, tournament_id, is_round_card, hole_from, hole_to, start_type')
     .eq('id', gameId)
     .maybeSingle<GameRow>();
   if (gameError) throw gameError;
@@ -103,7 +105,7 @@ export async function sendMissingScoreReminders(
   const players = playersRes.data ?? [];
 
   const gaps = findScoreGaps({
-    players,
+    ...deskGroups(game, players),
     scores: scoresRes.data ?? [],
     mode: cardModeOf(game.game_mode, game.mode_config),
     holeRange: holeRangeForGame(game),

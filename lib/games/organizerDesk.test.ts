@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   deliveryCounts,
+  deskGroups,
   endGameReadiness,
   findScoreGaps,
   flightProgress,
@@ -55,6 +56,9 @@ const inOrder = (user_id: string, ...nums: number[]) =>
     hole_number,
     client_updated_at: new Date(Date.UTC(2026, 8, 1, 9, i)).toISOString(),
   }));
+
+/** The game a roster is in, for what its flights are. */
+const gameOf = (mode: GameMode = 'stableford') => ({ game_mode: mode, mode_config: null, tournament_id: null });
 
 describe('deliveryCounts', () => {
   const roster = [
@@ -256,6 +260,43 @@ describe('findScoreGaps', () => {
       expected: [{ userIds: ['a'], holes: range(1, 9), lastHole: 11 }],
     },
     {
+      name: '#3174: matchplay med en side i hver flight: den som kom til på hull 10, startet ikke der',
+      mode: 'singles_matchplay',
+      players: [
+        player('kari', { team_number: 1, flight_number: 1 }),
+        player('ola', { team_number: 2, flight_number: 2 }),
+      ],
+      scores: [...holes('kari', ...range(1, 12)), ...holes('ola', 10, 11, 12)],
+      expected: [{ userIds: ['ola'], holes: range(1, 9), lastHole: 12 }],
+    },
+    {
+      name: '#3174: fem i Wolf er én gruppe',
+      mode: 'wolf',
+      players: ['a', 'b', 'c', 'd', 'e'].map((id, i) => player(id, { team_number: i + 1, flight_number: i + 1 })),
+      scores: [...holes('a', ...range(1, 12)), ...holes('e', 10, 11, 12)],
+      expected: [{ userIds: ['e'], holes: range(1, 9), lastHole: 12 }],
+    },
+    {
+      name: '#3174: to flighter er to grupper, også når bare fire spiller igjen',
+      players: [
+        player('a', { flight_number: 1 }),
+        player('b', { flight_number: 1 }),
+        player('c', { flight_number: 2 }),
+        player('d', { flight_number: 2 }),
+      ],
+      scores: [...inOrder('c', ...range(10, 14)), ...holes('a', 1, 2, 3)],
+      expected: [],
+    },
+    {
+      name: '#3174: tre lag som startet på hull 10',
+      mode: 'texas_scramble',
+      players: range(1, 6).map((n) =>
+        player(`p${n}`, { team_number: Math.ceil(n / 2), flight_number: Math.ceil(n / 2) }),
+      ),
+      scores: [...holes('p1', 10, 11), ...holes('p3', 10), ...holes('p5', 1)],
+      expected: [],
+    },
+    {
       name: 'rosterrekkefølge',
       players: [player('z'), player('a')],
       scores: [...holes('z', 1, 3), ...holes('a', 1, 4)],
@@ -269,7 +310,7 @@ describe('findScoreGaps', () => {
   it.each(cases)('$name', (c) => {
     expect(
       findScoreGaps({
-        players: c.players,
+        ...deskGroups(gameOf(c.mode), c.players),
         scores: c.scores,
         mode: c.mode ?? 'stableford',
         holeRange: c.segment ?? FULL_ROUND,
@@ -372,6 +413,19 @@ describe('flightProgress', () => {
       expected: [{ maxHole: 2, played: 11, position: 11 }],
     },
     {
+      name: '#3174: matchplay med en side i hver flight: begge er på hull 12 av 18',
+      mode: 'singles_matchplay',
+      players: [
+        player('kari', { team_number: 1, flight_number: 1 }),
+        player('ola', { team_number: 2, flight_number: 2 }),
+      ],
+      scores: [...holes('kari', ...range(1, 12)), ...holes('ola', 10, 11, 12)],
+      expected: [
+        { maxHole: 12, position: 12 },
+        { maxHole: 12, position: 12 },
+      ],
+    },
+    {
       name: 'shotgun: 15–18 og 1 er fem førte hull, ikke 18 av 18',
       startType: 'shotgun',
       players: [player('a', { flight_number: 1 })],
@@ -413,7 +467,7 @@ describe('flightProgress', () => {
 
   it.each(cases)('$name', (c) => {
     const result = flightProgress({
-      players: c.players,
+      ...deskGroups(gameOf(c.mode), c.players),
       scores: c.scores,
       mode: c.mode ?? 'stableford',
       holeRange: c.segment ?? FULL_ROUND,
@@ -485,7 +539,7 @@ describe('gapLocation', () => {
 
   it.each(cases)('$name', (c) => {
     const input = {
-      players: c.players,
+      ...deskGroups(gameOf(c.mode), c.players),
       scores: c.scores,
       mode: c.mode ?? 'stableford',
       holeRange: c.segment ?? FULL_ROUND,
@@ -571,7 +625,7 @@ describe('missingScoreTargets', () => {
 
   it.each(cases)('$name', (c) => {
     const input = {
-      players: c.players,
+      ...deskGroups(gameOf(c.mode), c.players),
       scores: c.scores,
       mode: c.mode ?? 'stableford',
       holeRange: { from: 1, to: 18 },
