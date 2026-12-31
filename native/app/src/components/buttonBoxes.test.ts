@@ -22,9 +22,6 @@ const LEFT = new Set([
   'components/hole/TeeShotPicker.tsx button',
 ]);
 
-/** The owner merges changes in these files, so they come on their own. */
-const OWN_PULL_REQUEST = new Set(['screens/Login.tsx', 'screens/AiConsentQuestion.tsx']);
-
 type Button = { where: string; names: string[]; box: string; labels: { names: string[]; oneLine: boolean; style: string }[] };
 
 /** The end of the bracket that opens at `from`. */
@@ -77,7 +74,7 @@ function buttons(file: string): Button[] {
 }
 
 const files = (readdirSync(SRC, { recursive: true }) as string[]).filter((f) => f.endsWith('.tsx') && !f.includes('.test.'));
-const all = files.filter((f) => !OWN_PULL_REQUEST.has(f)).flatMap((f) => buttons(join(SRC, f)));
+const all = files.flatMap((f) => buttons(join(SRC, f)));
 
 it('finds the buttons', () => {
   expect(all.length).toBeGreaterThan(200);

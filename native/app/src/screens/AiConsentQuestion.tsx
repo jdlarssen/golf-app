@@ -13,7 +13,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AI_CONSENT_TEXT } from '../lib/aiConsentCopy';
-import { FONTS, fraunces, useTheme } from '../theme';
+import { FONTS, PILL, fraunces, useTheme } from '../theme';
 import { StatusBarBand } from '../components/StatusBarBand';
 
 export function AiConsentQuestion({
@@ -94,11 +94,13 @@ const styles = StyleSheet.create({
   bottom: { marginTop: 'auto', paddingTop: 24, paddingHorizontal: 20, gap: 10 },
   error: { fontSize: 14, lineHeight: 19, fontFamily: FONTS.sans, textAlign: 'center' },
   button: {
-    height: 52,
-    borderRadius: 999,
+    minHeight: 52,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: PILL,
     alignItems: 'center',
     justifyContent: 'center',
   },
   buttonOff: { opacity: 0.45 },
-  buttonText: { fontSize: 15, fontFamily: FONTS.sansSemiBold },
+  buttonText: { fontSize: 15, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });
