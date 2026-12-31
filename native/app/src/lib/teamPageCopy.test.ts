@@ -18,6 +18,7 @@ import {
   resentLine,
   teamLinkLine,
   teamMetaLine,
+  teamNoteLine,
   transferBody,
   teamProgressLine,
   transferTitle,
@@ -238,10 +239,36 @@ describe('tegningens ord', () => {
   });
 });
 
+describe('#3192: boksen nederst på lagsiden', () => {
+  const game = team().game;
+  const CLOSED = { ...game, signupsClosed: true };
+  const meg = { requestId: 'r-meg', userId: 'u-meg', displayName: 'Martin Berg', status: 'approved' as const };
+  const ute = { ...meg, notInRound: true as const };
+  const ola = { ...member('Ola', 'approved'), notInRound: true as const };
+  const asOla = { kind: 'member' as const, myRowId: 'r-Ola' };
+
+  it.each([
+    ['kapteinen', {}, TEAM_PAGE_TEXT.captainNote],
+    ['en medspiller', { ...asOla, members: [member('Ola', 'approved')] }, TEAM_PAGE_TEXT.memberNote],
+    ['en kaptein som er tatt ut', { captain: ute }, source.signup.errors.organiser_must_add],
+    ['en medspiller som er tatt ut', { ...asOla, members: [ola] }, source.signup.errors.organiser_must_add],
+    ['tatt ut, og påmeldingen er stengt', { captain: ute, game: CLOSED }, source.signup.errors.organiser_must_add],
+    ['tatt ut, og runden er i en cup', { captain: ute, game: { ...CLOSED, inCup: true } }, ROUND_INVITE_TEXT.closedCup],
+    ['tatt ut, og runden har startet', { captain: ute, game: { ...CLOSED, started: true } }, TEAM_PAGE_TEXT.started],
+    ['en medspiller når kapteinen er tatt ut', { ...asOla, captain: ute, members: [member('Ola', 'approved')] }, null],
+    ['kapteinen når påmeldingen er stengt', { game: CLOSED }, ROUND_INVITE_TEXT.closed],
+    ['en medspiller når påmeldingen er stengt', { ...asOla, game: CLOSED, members: [member('Ola', 'approved')] }, ROUND_INVITE_TEXT.closed],
+  ] as const)('%s', (_label, over, text) => {
+    expect(teamNoteLine(team(over as Partial<AppTeamPageTeam>))).toBe(text);
+  });
+});
+
 describe('feilene', () => {
   it.each([
     ['game_locked', ROUND_INVITE_TEXT.locked],
     ['signup_closed', ROUND_INVITE_TEXT.closed],
+    // #3192: som nettet.
+    ['cup_round', source.signup.errors.cup_round],
     ['captain_is_guest', TEAM_PAGE_TEXT.captainIsGuest],
     ['not_approved', TEAM_PAGE_TEXT.notApproved],
     ['already_registered', TEAM_PAGE_TEXT.friendTaken],

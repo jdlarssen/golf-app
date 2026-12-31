@@ -10,6 +10,7 @@ const transferCaptaincyMock = vi.fn(ok);
 const removeTeamMemberMock = vi.fn<() => Promise<{ ok: boolean; error?: string }>>(ok);
 const resendTeamInviteMock = vi.fn<() => Promise<{ ok: boolean; error?: string }>>(ok);
 const addTeamMemberMock = vi.fn(ok);
+const attachToCaptainTeamMock = vi.fn<() => Promise<{ ok: boolean; error?: string }>>(ok);
 const acceptTeamInviteMock = vi.fn();
 const declineTeamInviteMock = vi.fn();
 const refreshMock = vi.fn();
@@ -18,7 +19,7 @@ vi.mock('../teamActions', () => ({
   declineTeamInvite: (...args: unknown[]) => declineTeamInviteMock(...args),
   removeTeamMember: (...args: unknown[]) => removeTeamMemberMock(...(args as [])),
   resendTeamInvite: (...args: unknown[]) => resendTeamInviteMock(...(args as [])),
-  attachToCaptainTeam: vi.fn(),
+  attachToCaptainTeam: (...args: unknown[]) => attachToCaptainTeamMock(...(args as [])),
   transferCaptaincy: (...args: unknown[]) => transferCaptaincyMock(...(args as [])),
   addTeamMember: (...args: unknown[]) => addTeamMemberMock(...(args as [])),
 }));
@@ -331,7 +332,14 @@ describe('TeamDashboardClient — the teammate', () => {
   it('#3192: a player taken off the round is told so on their own page', () => {
     renderTeam('member', 'req-ola', false, false, false, { ola: { notInRound: true, hasSeat: undefined } });
     expect(screen.getByText('Du er ikke påmeldt')).toBeInTheDocument();
+    expect(screen.getByText('Arrangøren må legge deg til i runden igjen.')).toBeInTheDocument();
     expect(screen.queryByText('Bare kapteinen kan endre laget.')).toBeNull();
+  });
+
+  it('#3192: with the captain taken off the round, nothing says that the captain can change the team', () => {
+    renderTeam('member', 'req-ola', false, false, false, { captainOut: true });
+    expect(screen.queryByText('Bare kapteinen kan endre laget.')).toBeNull();
+    expect(screen.queryByText('Arrangøren må legge deg til i runden igjen.')).toBeNull();
   });
 
   it('#3192: a player seated on another team is told so, and is not asked to answer', () => {
@@ -421,6 +429,16 @@ describe('TeamDashboardClient — an e-mail invitation from before #2840', () =>
       screen.getByText(/Kaptein Sabeltann vil ha deg med på laget Birdie-jegerne/i),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Bli med på lag/i })).toBeInTheDocument();
+  });
+
+  it('#3192: with a request that is already closed, the page says so and loads again', async () => {
+    attachToCaptainTeamMock.mockResolvedValue({ ok: false, error: 'team_changed' });
+    render(
+      <TeamDashboardClient mode="invited_unknown" shortId={SHORT_ID} invitationId="inv-1" joinEffect="instant" />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Bli med på lag/i }));
+    expect(await screen.findByText('Invitasjonen er alt avgjort. Siden viser hvordan det står nå.')).toBeInTheDocument();
+    expect(refreshMock).toHaveBeenCalled();
   });
 
   it('keeps the text generic without a team name', () => {

@@ -10,6 +10,7 @@ import {
   menuActions,
   orderedMembers,
   ownAnswer,
+  teamNote,
 } from './teamPageModel';
 
 // #2840 del 5: the web team page's rules (Type A), the same as the app's.
@@ -167,5 +168,50 @@ describe('teamPageModel', () => {
     expect(
       ownAnswer({ myRowId: 'me', myStatus: 'rejected', captain: { status: 'rejected' }, members: [{ requestId: 'me', closedBy: 'organiser' }] }),
     ).toBe('organiser');
+  });
+});
+
+describe('teamNote (#3192): the box at the bottom of the team page', () => {
+  const OPEN = { started: false, signupsClosed: false, inCup: false };
+  const CLOSED = { started: false, signupsClosed: true, inCup: false };
+  const CUP = { started: false, signupsClosed: true, inCup: true };
+  const STARTED = { started: true, signupsClosed: true, inCup: false };
+  const IN = { status: 'approved' as const };
+  const OUT = { status: 'approved' as const, notInRound: true as const };
+  const WITHDRAWN = { status: 'withdrawn' as const, closedBy: 'self' as const };
+
+  it.each([
+    ['in the round', IN, OPEN, 'captain'],
+    ['in the round, signups closed', IN, CLOSED, null],
+    ['taken out', OUT, OPEN, 'mustBeAdded'],
+    ['taken out, signups closed', OUT, CLOSED, 'mustBeAdded'],
+    ['taken out, and the cup sets the players', OUT, CUP, null],
+    ['taken out, and the round has started', OUT, STARTED, null],
+    ['withdrew the team', WITHDRAWN, OPEN, null],
+  ] as const)('the captain: %s', (_label, captain, when, note) => {
+    expect(
+      teamNote({ kind: 'captain', myRowId: 'cap', myStatus: captain.status, captain, members: [], ...when }),
+    ).toBe(note);
+  });
+
+  it.each([
+    ['on the team', 'approved', {}, IN, OPEN, 'member'],
+    ['has not answered', 'pending', {}, IN, OPEN, 'member'],
+    ['on the team, signups closed', 'approved', {}, IN, CLOSED, null],
+    ['taken out', 'approved', { notInRound: true }, IN, OPEN, 'mustBeAdded'],
+    ['taken out, and so is the captain', 'approved', { notInRound: true }, OUT, OPEN, 'mustBeAdded'],
+    ['taken out, signups closed', 'approved', { notInRound: true }, IN, CLOSED, 'mustBeAdded'],
+    ['taken out, and the cup sets the players', 'approved', { notInRound: true }, IN, CUP, null],
+    ['taken out, and the round has started', 'approved', { notInRound: true }, IN, STARTED, null],
+    ['the captain is taken out', 'approved', { hasSeat: true }, OUT, OPEN, null],
+    ['has not answered, and the captain is taken out', 'pending', {}, OUT, OPEN, null],
+    ['the captain withdrew the team', 'approved', { hasSeat: true }, WITHDRAWN, OPEN, null],
+    ['said no', 'rejected', { closedBy: 'self' }, IN, OPEN, null],
+    ['nobody answered before the start', 'rejected', {}, IN, OPEN, null],
+    ['on another team', 'approved', { onOtherTeam: true }, IN, OPEN, null],
+  ] as const)('a teammate: %s', (_label, myStatus, place, captain, when, note) => {
+    expect(
+      teamNote({ kind: 'member', myRowId: 'me', myStatus, captain, members: [{ requestId: 'me', ...place }], ...when }),
+    ).toBe(note);
   });
 });

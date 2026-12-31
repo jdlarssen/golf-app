@@ -21,6 +21,7 @@ import {
   menuActions,
   orderedMembers,
   ownAnswer,
+  teamNote,
   type MenuAction,
   type OwnAnswer,
 } from '@/lib/games/teamPageModel';
@@ -261,7 +262,7 @@ export function TeamDashboardClient(props: Props) {
           onClick={() =>
             runAction(
               'attach',
-              () => attachToCaptainTeam(props.invitationId, props.shortId),
+              () => onOldInvitation(attachToCaptainTeam(props.invitationId, props.shortId)),
               props.joinEffect === 'instant'
                 ? t('teamDashJoinSuccessInstant')
                 : t('teamDashJoinSuccessApproval'),
@@ -299,6 +300,14 @@ async function onListedRow<R extends { ok: true } | { ok: false; error: string }
 ): Promise<R | { ok: false; error: 'team_changed' }> {
   const res = await action;
   return !res.ok && res.error === 'not_found' ? { ok: false, error: 'team_changed' } : res;
+}
+
+/** #3192: the player has answered already, or is on another team: the invitation is settled. */
+async function onOldInvitation(
+  action: ReturnType<typeof attachToCaptainTeam>,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const res = await action;
+  return !res.ok && res.error === 'team_changed' ? { ok: false, error: 'not_pending' } : res;
 }
 
 type RunAction = (
@@ -429,7 +438,7 @@ function TeamView({
 
   const { yes, of } = answeredYes(props.captain, props.members, props.started);
   const own = ownAnswer(props);
-  const onTeam = (own === 'in' || own === 'waiting') && !(isCaptain && captainOut);
+  const note = teamNote({ ...props, kind: props.mode });
   const captainMeta = isTeamOut(props.captain ?? { status: props.myStatus })
     ? tt('captainOut')
     : captainOut
@@ -631,9 +640,9 @@ function TeamView({
         </ul>
       )}
 
-      {!props.signupsClosed && !teamClosed && onTeam && (
+      {note && (
         <p className="rounded-2xl bg-surface px-3.5 py-3 text-sm leading-snug text-muted">
-          {isCaptain ? tt('captainNote') : tt('memberNote')}
+          {note === 'mustBeAdded' ? t('errors.organiser_must_add') : tt(note === 'captain' ? 'captainNote' : 'memberNote')}
         </p>
       )}
 

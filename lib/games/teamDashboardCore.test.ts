@@ -621,6 +621,44 @@ describe('attachToCaptainTeamCore', () => {
     expect(anyWrites()).toEqual([]);
   });
 
+  const DUPLICATE: QueryResult = { data: null, error: { code: '23505', message: 'duplicate key' } };
+
+  it.each([
+    ['on this team, from another tab', { status: 'approved', team_request_id: CAPTAIN_REQUEST_ID }, { ok: true }],
+    ['waiting on this team', { status: 'pending', team_request_id: CAPTAIN_REQUEST_ID }, { ok: true }],
+    ['said no', { status: 'rejected', team_request_id: CAPTAIN_REQUEST_ID }, { ok: false, error: 'team_changed' }],
+    ['the team was withdrawn', { status: 'withdrawn', team_request_id: CAPTAIN_REQUEST_ID }, { ok: false, error: 'team_changed' }],
+    ['on another team', { status: 'approved', team_request_id: OTHER_REQUEST_ID }, { ok: false, error: 'team_changed' }],
+    ['a team of their own', { status: 'approved', team_request_id: null }, { ok: false, error: 'team_changed' }],
+    ['the request is gone again', null, { ok: false, error: 'team_changed' }],
+  ])('#3192: the player already has a request (%s): only a place on this team is a yes', async (_label, own, answer) => {
+    adminMock = buildSupabaseMock([
+      PROFILE_OK,
+      invitation(CAPTAIN_ID),
+      ownEmail,
+      captains(ourCaptain),
+      DUPLICATE,
+      { data: own, error: null },
+    ]);
+    expect(await attach()).toEqual(answer);
+    expect(calls('game_players', 'upsert')).toEqual([]);
+    expect(calls('invitations', 'update')).toEqual([]);
+    expect(notifyMock).not.toHaveBeenCalled();
+  });
+
+  it('#3192: the request that is there cannot be read → db_error, never a yes', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    adminMock = buildSupabaseMock([
+      PROFILE_OK,
+      invitation(CAPTAIN_ID),
+      ownEmail,
+      captains(ourCaptain),
+      DUPLICATE,
+      { data: null, error: DB_ERR },
+    ]);
+    expect(await attach()).toEqual({ ok: false, error: 'db_error' });
+  });
+
   it('profile not complete → profile_incomplete', async () => {
     adminMock = buildSupabaseMock([{ data: { profile_completed_at: null }, error: null }]);
     expect(await attach()).toEqual({ ok: false, error: 'profile_incomplete' });

@@ -237,4 +237,23 @@ describe('handlingene', () => {
     expect(await teamPage().resendInvite(SHORT_ID, 'r2')).toEqual({ ok: false, reason: 'offline' });
     expect(mockFetch).not.toHaveBeenCalled();
   });
+
+  // #3192: ruta sier bare at påmeldingen er stengt. Lagsiden sier at runden er i en cup.
+  it.each([
+    ['i en cup', { ...GAME, signupsClosed: true, inCup: true }, 'cup_round'],
+    ['stengt av arrangøren', { ...GAME, signupsClosed: true }, 'signup_closed'],
+  ])('en stengt runde (%s) leses på nytt, uten å telle som besøk', async (_label, game, reason) => {
+    const json = (status: number, body: unknown) =>
+      new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    mockFetch.mockImplementation(async (_url: string, init: RequestInit) =>
+      init.method === 'POST' ? json(409, { error: 'signup_closed' }) : json(200, { ...CAPTAIN, game }),
+    );
+    expect(await teamPage().removeTeammate(SHORT_ID, 'r2')).toEqual({ ok: false, reason });
+    expect(mockFetch).toHaveBeenLastCalledWith(`${PATH}?visit=0`, expect.objectContaining({ method: 'GET' }));
+  });
+
+  it('kommer ikke runden, står svaret fra ruta', async () => {
+    respondWith(409, { error: 'signup_closed' });
+    expect(await teamPage().removeTeammate(SHORT_ID, 'r2')).toEqual({ ok: false, reason: 'signup_closed' });
+  });
 });

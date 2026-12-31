@@ -8,7 +8,7 @@ import type { AppTeamPageMember, AppTeamPagePerson, AppTeamPageTeam } from '../.
 import type { TeamPageActionFailure, TeamPageLoadFailure } from '../data/teamPage';
 import { ROUND_INVITE_TEXT, describeRoundInviteLoadFailure } from './roundInviteCopy';
 import { OFFLINE_NOTE } from './rosterCopy';
-import { answeredYes, freeSlotCount, hasWithdrawnTeam, isCaptainOut, isTeamOut, memberState, ownAnswer, type OwnAnswer } from './teamPageModel';
+import { answeredYes, freeSlotCount, hasWithdrawnTeam, isCaptainOut, isTeamOut, memberState, ownAnswer, teamNote, type OwnAnswer } from './teamPageModel';
 import { TEAM_SIGNUP_TEXT, firstName } from './teamSignupCopy';
 import { WEB_LINK_TEXT } from './webLink';
 
@@ -134,6 +134,25 @@ export function teamMetaLine(team: AppTeamPageTeam): string {
   return [team.game.name, OWN_LINE[ownAnswer(team)]].join(' · ');
 }
 
+/**
+ * Boksen nederst på lagsiden, eller `null` når ingen setning er sann (#3192). Er
+ * påmeldingen stengt, står grunnen her, som i nettets banner.
+ */
+export function teamNoteLine(team: AppTeamPageTeam): string | null {
+  if (team.game.started) return TEAM_PAGE_TEXT.started;
+  switch (teamNote(team)) {
+    case 'mustBeAdded':
+      return ROUND_INVITE_TEXT.organiserMustAdd;
+    case 'captain':
+      return TEAM_PAGE_TEXT.captainNote;
+    case 'member':
+      return TEAM_PAGE_TEXT.memberNote;
+    case null:
+      if (!team.game.signupsClosed) return null;
+      return team.game.inCup ? ROUND_INVITE_TEXT.closedCup : ROUND_INVITE_TEXT.closed;
+  }
+}
+
 /** Raden på runden og påmeldingen: «Laget ditt · 2 av 3 har svart ja». Et avslått lag har ingen tall (#3192). */
 export function teamLinkLine(team: Pick<AppTeamPageTeam, 'kind' | 'game' | 'captain' | 'members'>): string {
   const line = isTeamOut(team.captain)
@@ -220,6 +239,8 @@ export function describeTeamPageFailure(reason: TeamPageActionFailure): string {
       return ROUND_INVITE_TEXT.locked;
     case 'signup_closed':
       return ROUND_INVITE_TEXT.closed;
+    case 'cup_round':
+      return ROUND_INVITE_TEXT.closedCup;
     case 'profile_incomplete':
       return ROUND_INVITE_TEXT.profileIncomplete;
     case 'not_approved':

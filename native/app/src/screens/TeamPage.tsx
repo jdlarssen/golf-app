@@ -56,6 +56,7 @@ import {
   moreLabel,
   resentLine,
   teamMetaLine,
+  teamNoteLine,
   teamTitle,
 } from '../lib/teamPageCopy';
 import {
@@ -64,7 +65,6 @@ import {
   freeSlotCount,
   hasWithdrawnTeam,
   isCaptainOut,
-  isClosedTeam,
   memberState,
   menuActions,
   orderedMembers,
@@ -287,20 +287,7 @@ function TeamView({
           ...members.filter((m) => m.requestId !== team.myRowId).map((person) => ({ person, captain: false })),
         ];
 
-  const note =
-    team.game.started
-      ? TEAM_PAGE_TEXT.started
-      : team.kind === 'captain' && team.game.signupsClosed
-        ? team.game.inCup
-          ? ROUND_INVITE_TEXT.closedCup
-          : ROUND_INVITE_TEXT.closed
-        : isClosedTeam(team) ||
-            (team.kind === 'captain' && isCaptainOut(team)) ||
-            !['in', 'waiting'].includes(ownAnswer(team))
-          ? null
-          : team.kind === 'member'
-            ? TEAM_PAGE_TEXT.memberNote
-            : TEAM_PAGE_TEXT.captainNote;
+  const note = teamNoteLine(team);
 
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]} testID={`team-page-${team.kind}`}>
