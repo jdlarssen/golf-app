@@ -122,7 +122,12 @@ describe('fetchHolePageData, side-contest reads', () => {
     };
   }
 
-  async function run(gamePatch: Partial<GameForHole>, canReport: boolean, respond: (op: QueryOp) => QueryResponse | null) {
+  async function run(
+    gamePatch: Partial<GameForHole>,
+    canReport: boolean,
+    respond: (op: QueryOp) => QueryResponse | null,
+    playerIds = ['u1'],
+  ) {
     const fake = createAdminClientMock({ respond: respondFor(respond) });
     const game = {
       id: 'g1',
@@ -145,7 +150,7 @@ describe('fetchHolePageData, side-contest reads', () => {
       userId: 'u1',
       game,
       me: { user_id: 'u1', team_number: 1 } as PlayerForHole,
-      playerIds: ['u1'],
+      playerIds,
       myTeamScoreOwnerId: null,
       myFormerTeamRowOwnerIds: [],
       flightFormerRowOwnerIds: [],
@@ -157,6 +162,16 @@ describe('fetchHolePageData, side-contest reads', () => {
   }
 
   const touched = (fake: { ops: QueryOp[] }) => fake.ops.map((op) => op.table);
+
+  // #3174: hole 18 asks whether anyone in the group has begun hole 1–9. Five without flights can be several groups.
+  it.each([
+    ['a group of four', ['u1', 'u2', 'u3', 'u4'], ['u1', 'u2', 'u3', 'u4']],
+    ['five without flights', ['u1', 'u2', 'u3', 'u4', 'u5'], ['u1']],
+  ])('reads the holes with strokes for %s', async (_what, players, readFor) => {
+    const { fake } = await run({}, false, () => null, players);
+    const op = fake.ops.find((o) => o.table === 'scores' && o.columns === 'hole_number, user_id');
+    expect(op?.filters).toContainEqual({ op: 'in', column: 'user_id', value: readFor });
+  });
 
   it('touches no side-contest table in a normal round', async () => {
     const { fake, data } = await run({}, true, () => null);
