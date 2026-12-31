@@ -673,16 +673,32 @@ async function fetchRelated(
 }
 
 /**
- * #3174: matchene på rundekortet. Svarer ikke ruta, brukes de som alt ligger på
- * telefonen; har den ingen, åpnes runden uten stilling. Føringen skal aldri
- * vente på en stilling, så feilen stopper ikke resten av bundelen.
+ * Hvor lenge runden venter på matchene. Må være godt under spillsidens eget tak
+ * (`GAME_BUNDLE_TIMEOUT_MS`, 12 s): nettkallet har 15 s, og ville alene fått
+ * spillsiden til å gi opp hele runden.
+ */
+const ROUND_MATCHES_TIMEOUT_MS = 4_000;
+
+/**
+ * #3174: matchene på rundekortet. Svarer ikke ruta, eller svarer den ikke i tide,
+ * brukes de som alt ligger på telefonen; har den ingen, åpnes runden uten
+ * stilling. Føringen skal aldri vente på en stilling, så feilen stopper ikke
+ * resten av bundelen.
  */
 async function roundMatchesOrLast(gameId: string): Promise<RoundMatches | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await fetchRoundMatches(gameId);
+    return await Promise.race([
+      fetchRoundMatches(gameId),
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error('Ga opp å vente på matchene')), ROUND_MATCHES_TIMEOUT_MS);
+      }),
+    ]);
   } catch (err: unknown) {
     console.error('[gameBundle] matchene på rundekortet ble ikke hentet', err);
     return (await loadGameBundle(gameId))?.roundMatches ?? undefined;
+  } finally {
+    clearTimeout(timer);
   }
 }
 

@@ -896,6 +896,31 @@ describe('gameBundle', () => {
       expect(last.roundMatches).toEqual(MATCHES);
     });
 
+    // Spillsiden gir opp etter 12 s. Venter vi så lenge på en stilling, åpnes ikke runden.
+    it('svaret kommer aldri: runden åpnes etter fire sekunder, med matchene som alt lå der', async () => {
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      const { refreshGameBundle } = bundleModule();
+      riggFetch(CARD);
+      route.mockResolvedValueOnce(MATCHES);
+      await refreshGameBundle(GAME);
+
+      jest.useFakeTimers();
+      try {
+        riggFetch({ ...CARD, status: 'finished' });
+        route.mockReturnValue(new Promise(() => undefined));
+        const opened = jest.fn();
+        void refreshGameBundle(GAME).then(opened);
+        await jest.advanceTimersByTimeAsync(4_100);
+
+        expect(opened).toHaveBeenCalledTimes(1);
+        const last = opened.mock.calls[0]![0];
+        expect(last.game.status).toBe('finished');
+        expect(last.roundMatches).toEqual(MATCHES);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('et vanlig spill spør ikke serveren', async () => {
       riggFetch();
       const { refreshGameBundle } = bundleModule();
