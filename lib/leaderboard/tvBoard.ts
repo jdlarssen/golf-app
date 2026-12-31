@@ -39,6 +39,8 @@ export type TvFeedScore = {
   hole_number: number;
   strokes: number | null;
   updated_at: string;
+  /** When the stroke was entered: the board reads the order of the holes from it. */
+  client_updated_at?: string;
 };
 
 export type TvUnderParKind = 'holeInOne' | 'albatross' | 'eagle' | 'birdie';

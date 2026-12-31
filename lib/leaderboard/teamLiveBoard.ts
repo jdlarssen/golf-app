@@ -8,7 +8,8 @@
 // adds the tone per hole, the movement since each team's latest hole, and the
 // models for «DITT LAG PÅ HULL N».
 
-import { playOrder } from '@/lib/games/nextHole';
+import { holeNumbersForRange } from '@/lib/games/holeScope';
+import { enteredHoles, groupOrder } from '@/lib/games/nextHole';
 import type { StartType } from '@/lib/games/startType';
 import { strokeTerm, type StrokeTerm } from '@/lib/scorecard/scoreRail';
 import { FULL_ROUND, type HoleRange } from '@/lib/scoring/holeSegment';
@@ -160,27 +161,28 @@ export function teamLiveBoard(
 
 /**
  * Drops every member's row on each team's latest played hole, in the order
- * the holes are played (`playOrder`). Rows without strokes stay; they count
+ * the holes are played (`groupOrder`). Rows without strokes stay; they count
  * for nothing either way. The previous result for the movement is computed
  * over these rows.
  */
-export function withoutLatestHolePerTeam<T extends { user_id: string; hole_number: number; strokes: number | null }>(
+export function withoutLatestHolePerTeam<
+  T extends { user_id: string; hole_number: number; strokes: number | null; client_updated_at?: string | null },
+>(
   rows: readonly T[],
   teamOf: (userId: string) => number | null,
   range: HoleRange = FULL_ROUND,
   startType: StartType = 'first_tee',
 ): T[] {
-  const filled = new Map<number, Set<number>>();
+  const byTeam = new Map<number, T[]>();
   for (const r of rows) {
     const team = teamOf(r.user_id);
     if (team === null || r.strokes == null) continue;
-    const holes = filled.get(team) ?? new Set<number>();
-    holes.add(r.hole_number);
-    filled.set(team, holes);
+    byTeam.set(team, [...(byTeam.get(team) ?? []), r]);
   }
   const latest = new Map<number, number>();
-  for (const [team, holes] of filled) {
-    const last = [...playOrder(range, startType, holes)].reverse().find((h) => holes.has(h));
+  for (const [team, own] of byTeam) {
+    const entered = enteredHoles(own);
+    const last = groupOrder(holeNumbersForRange(range), startType, entered).findLast((h) => entered.has(h));
     if (last !== undefined) latest.set(team, last);
   }
   return rows.filter((r) => {
