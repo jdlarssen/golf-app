@@ -82,13 +82,16 @@ export const MIXED_SETUP_TEXT = {
   } satisfies Record<MixedRoundWithdrawal, { label: string; hint: string }>,
 } as const;
 
-/** Navnet på oppsettet (`draftName`), på kortet, over delene og på «Klar?». */
+/** Navnet på oppsettet (`draftName`), over delene og på «Klar?». */
 export const SETUP_NAME: Record<MixedRoundTemplate, string> = {
   nine_nine: '9 + 9',
   six_six_six: '6 + 6 + 6',
   three_by_six: '3 + 3 + 3 + 3 + 3 + 3',
   own: 'Eget oppsett',
 };
+
+/** Tittelen på kortet på «Velg oppsett». */
+export const TEMPLATE_TITLE: Record<MixedRoundTemplate, string> = { ...SETUP_NAME, own: 'Bygg din egen' };
 
 /** «1–9», eller «12» for ett hull. */
 export const stretchText = ({ from, to }: HoleStretch) => (from === to ? `${from}` : `${from}–${to}`);

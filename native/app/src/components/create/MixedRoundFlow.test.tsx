@@ -1,6 +1,6 @@
 // Type B (#3209): hver side i oppsettet av Byttelag, og ett steg tilbake fra hver.
 // Reglene for delene står i `lib/games/mixedRoundDraft.test.ts`.
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { AccessibilityInfo, Dimensions, StyleSheet } from 'react-native';
 import type { MixedRoundPart } from '../../../../../lib/games/mixedRound';
 import { draftForTemplate } from '../../../../../lib/games/mixedRoundDraft';
@@ -25,6 +25,14 @@ const ALL = part({ game: 'all', tie: 'none' });
 const disabled = (id: string) => screen.getByTestId(id).props.accessibilityState?.disabled === true;
 
 describe('«Velg oppsett»', () => {
+  it('kortene har hver sin tittel, og det fjerde heter «Bygg din egen»', async () => {
+    await render(<MixedRoundTemplates chosen="nine_nine" onChoose={jest.fn()} onNext={jest.fn()} />);
+    const titles = ['9 + 9', '6 + 6 + 6', '3 + 3 + 3 + 3 + 3 + 3', 'Bygg din egen'];
+    screen.getAllByRole('radio').forEach((card, i) => {
+      expect(within(card).getByText(titles[i]!)).toBeTruthy();
+    });
+  });
+
   it('ett kort er valgt, og et trykk på et annet velger det', async () => {
     const onChoose = jest.fn();
     await render(<MixedRoundTemplates chosen="nine_nine" onChoose={onChoose} onNext={jest.fn()} />);
