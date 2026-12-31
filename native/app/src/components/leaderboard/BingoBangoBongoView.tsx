@@ -18,7 +18,9 @@ import { openRoundCardLabel } from '../../lib/roundCardCopy';
 import type { BingoBangoBongoResult } from '../../../../../lib/scoring/modes/types';
 import type { Settlement } from '../../../../../lib/scoring/settlement';
 import { useTheme } from '../../theme';
+import { LineText } from '../LineText';
 import { CardChevron, CardRow, firstOf, type CardOwnerOf } from './CardRow';
+import { RESULT_TEXT_CAP } from './resultTextCap';
 import { SettlementCard } from './SettlementCard';
 
 export function BingoBangoBongoView({
@@ -61,14 +63,15 @@ export function BingoBangoBongoView({
           style={[ui.card, styles.row, player.rank === 1 ? { borderColor: colors.accent } : null]}
           testID={`bbb-player-${player.userId}`}
         >
-          <Text style={[ui.value, ui.num, styles.rank, { color: colors.muted }]}>
+          <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[ui.value, ui.num, styles.rank, { color: colors.muted }]}>
             {player.rank}
           </Text>
           <View style={styles.detail}>
-            <Text style={ui.body} numberOfLines={1}>
+            <LineText maxFontSizeMultiplier={RESULT_TEXT_CAP} style={ui.body}>
               {nameOf(player.userId)}
-            </Text>
+            </LineText>
             <Text
+              maxFontSizeMultiplier={RESULT_TEXT_CAP}
               style={[ui.muted, ui.num]}
               testID={`bbb-player-${player.userId}-breakdown`}
             >
@@ -76,6 +79,7 @@ export function BingoBangoBongoView({
             </Text>
           </View>
           <Text
+            maxFontSizeMultiplier={RESULT_TEXT_CAP}
             style={[ui.value, ui.num]}
             testID={`bbb-player-${player.userId}-points`}
           >

@@ -27,7 +27,9 @@ import {
 import { BOARD_TEAM_TEXT } from '../../lib/boardCopy';
 import { openRoundCardLabel } from '../../lib/roundCardCopy';
 import { DISC_TEXT_CAP, FONTS, TAP, fraunces, interLine, useTheme, winCoin, withAlpha } from '../../theme';
+import { LineText, RowEnd, useWrappingRow } from '../LineText';
 import { CardChevron, CardRow, firstOf, type CardOwnerOf } from './CardRow';
+import { RESULT_TEXT_CAP } from './resultTextCap';
 
 /**
  * Det skoggrønne kortet øverst mens runden pågår. Kickeren har ikke spillnavnet
@@ -234,6 +236,7 @@ export function SkinsStanding({
   cardOwnerOf?: CardOwnerOf;
 }) {
   const { colors } = useTheme();
+  const wrap = useWrappingRow();
   return (
     <View>
       <Text style={[styles.section, { color: colors.muted }]} accessibilityRole="header">
@@ -258,20 +261,23 @@ export function SkinsStanding({
               hint={openRoundCardLabel(shortNameOf(player.userId))}
               style={[
                 styles.row,
+                wrap.row,
                 owner ? styles.cardRow : null,
                 i < players.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.divider },
               ]}
               label={`${name}, ${holes.label}, ${skins}`}
               testID={`skins-standing-${player.userId}`}
             >
-              <Text style={[styles.name, styles.grow, { color: colors.text }]} numberOfLines={1}>
+              <LineText maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.name, styles.grow, wrap.text, { color: colors.text }]}>
                 {name}
-              </Text>
-              <Text style={[styles.holes, { color: colors.muted }]}>{holes.shown}</Text>
-              <Text style={[styles.skins, { color: colors.text }]}>{skins}</Text>
-              {owner ? (
-                <CardChevron color={colors.muted} testID={`skins-standing-${player.userId}-chevron`} />
-              ) : null}
+              </LineText>
+              <RowEnd>
+                <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.holes, { color: colors.muted }]}>{holes.shown}</Text>
+                <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.skins, { color: colors.text }]}>{skins}</Text>
+                {owner ? (
+                  <CardChevron color={colors.muted} testID={`skins-standing-${player.userId}-chevron`} />
+                ) : null}
+              </RowEnd>
             </CardRow>
           );
         })}
