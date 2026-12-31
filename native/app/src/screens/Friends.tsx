@@ -753,7 +753,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   // Med stor skrift er et navn på ti bokstaver 220 bredt.
-  suggestionCardWide: { width: 260 },
+  suggestionCardWide: { width: 268 },
   suggestionName: { fontSize: 14, fontFamily: FONTS.sansSemiBold },
   // #2381: sirkelen og navnet i forslagskortet er én trykkflate, med 8 som kortets gap.
   suggestionLink: { gap: 8 },
