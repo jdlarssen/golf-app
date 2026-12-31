@@ -96,6 +96,7 @@ import {
   pultInitialTab,
   type ProgressLabel,
 } from '@/lib/games/organizerDesk';
+import { withdrawalNotes } from '@/lib/games/withdrawalNotes';
 import { matchesFinishNote } from '@/lib/games/matchesFinishNote';
 import { previewReminder } from '@/lib/games/remindUnsubmitted';
 import { firstName } from '@/lib/firstName';
@@ -667,6 +668,7 @@ async function buildSections({
   const tApprove = await getTranslations('game.approve');
   const tButtons = await getTranslations('admin.game.buttons');
   const tErrors = await getTranslations('admin.game.errors');
+  const tMixed = await getTranslations('mixedRound');
 
   // Mode-narrowing: skiller solo (en spiller = en deltager, ingen lag/flight)
   // fra par-stableford (lag à 2, flight = team mekanisk), best-ball-netto, og
@@ -1020,8 +1022,20 @@ async function buildSections({
     return <FlighterSeksjon gameId={gameId} players={flightPlayers} />;
   })();
 
+  // #3209: «Angre» acts without a question here, so what it can cost in Byttelag
+  // is said above the table, as on «Styr spillere».
+  const undoNotes =
+    game.status === 'active' && game.game_mode === 'mixed_round'
+      ? players
+          .filter((p) => p.withdrawn_at && p.team_number !== null)
+          .map((p) => tMixed('withdraw.undo', { who: 'other', name: displayName(p) }))
+      : [];
+
   const playersTable = players.length > 0 && (
     <SectionCard ribbon={tSections('players')}>
+      {undoNotes.map((note) => (
+        <p key={note} data-testid="undo-withdraw-note" className="px-4 pt-3 text-sm text-muted">{note}</p>
+      ))}
       <div className="overflow-x-auto px-2 pb-3.5 pt-2">
         <table className="w-full text-sm tabular-nums">
           <thead>
@@ -1670,6 +1684,16 @@ async function PultBody({
     </>
   );
 
+  const readiness = endGameReadiness(counts);
+  // #3209: every card is in, but in Byttelag a hole without a score gives no points.
+  const openHoles =
+    readiness === 'ready' && game.game_mode === 'mixed_round'
+      ? (await withdrawalNotes(game)).openHoles((id) => {
+          const user = byId.get(id)?.users;
+          return formatRevealName(user?.name ?? '', user?.nickname ?? null);
+        })
+      : [];
+
   return (
     <>
       <PultHeader
@@ -1693,10 +1717,10 @@ async function PultBody({
         />
       </div>
       <EndGameBar
-        readiness={endGameReadiness(counts)}
+        readiness={readiness}
         total={counts.total}
         requirePeerApproval={game.require_peer_approval}
-        matchesNote={endGameReadiness(counts) === 'ready' ? await matchesFinishNote(game.id) : null}
+        matchesNote={readiness === 'ready' ? await matchesFinishNote(game.id) : null}
         result={resultPlace(game)}
         gameId={game.id}
         gameMode={game.game_mode}
@@ -1709,12 +1733,16 @@ async function PultBody({
         }}
         forceEndHref={forceEndHref}
         readyNote={
-          game.league_round_id && (
+          game.league_round_id ? (
             <LeagueFinishNote
               gameId={game.id}
               players={players}
               nameOf={(p) => formatRevealName(p.users?.name ?? '', p.users?.nickname ?? null)}
             />
+          ) : (
+            openHoles.map((note) => (
+              <p key={note} data-testid="missing-scores" className="text-[12px] text-muted">{note}</p>
+            ))
           )
         }
       />

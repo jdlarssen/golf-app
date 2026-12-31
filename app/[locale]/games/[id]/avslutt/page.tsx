@@ -233,6 +233,13 @@ export default async function CreatorAvsluttPage({
   // The organiser has no tick on their own row, so only the others can be withdrawn here.
   const ending = mixedRound?.ending(others);
   const ownMissing = mixedRound?.missing(own) ?? [];
+  const openHoles =
+    missing.length === 0
+      ? (mixedRound?.openHoles((id) => {
+          const gp = active.find((p) => p.user_id === id);
+          return gp ? displayName(gp) : '';
+        }) ?? [])
+      : [];
   const noteLines = (notes: string[]) =>
     [...new Set(notes)].map((note) => (
       <p key={note} data-testid="missing-scores" className="text-sm text-muted">{note}</p>
@@ -348,7 +355,7 @@ export default async function CreatorAvsluttPage({
     body = (
       <div className="space-y-4 px-1">
         {missingList}
-        {noteLines([...ownMissing, ...(mixedRound?.missing(others) ?? [])])}
+        {noteLines([...ownMissing, ...(mixedRound?.missing(others) ?? []), ...openHoles])}
         {remindBlock}
         <HolesLeftNote gameId={gameId} />
         <SideWinnersForm
@@ -425,6 +432,7 @@ export default async function CreatorAvsluttPage({
         <p className="text-sm text-muted">
           {t('allSubmittedNote', { result })}
         </p>
+        {noteLines(openHoles)}
         <form action={finishAction}>
           <QueueGatedSubmitButton
             gameIds={lockGameIds}

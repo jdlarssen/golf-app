@@ -274,7 +274,7 @@ export default async function CreatorSpillerePage({
   // cost in Byttelag is said above the list.
   const mixedRound =
     isActive && game.game_mode === 'mixed_round'
-      ? (await withdrawalNotes(game)).ending(
+      ? (await withdrawalNotes(game)).playing(
           players
             .filter((p) => canWithdrawRow(p) && !p.withdrawn_at)
             .map((p) => ({ userId: p.user_id, name: p.user_id === role.userId ? null : playerName(p) })),

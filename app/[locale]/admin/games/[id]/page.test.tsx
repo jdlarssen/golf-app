@@ -1,6 +1,7 @@
 import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { MIXED_ROUND_READY_SETUPS } from '@/lib/games/mixedRound';
 import { buildSupabaseMock } from '@/tests/serverActionMocks';
 
 /**
@@ -24,7 +25,7 @@ vi.mock('./actions', () => ({
 }));
 vi.mock('./status/actions', () => ({ remindUnsubmittedPlayers: vi.fn() }));
 vi.mock('./pultActions', () => ({ remindMissingScore: vi.fn() }));
-vi.mock('./_pult/EndGameBar', () => ({ EndGameBar: () => null }));
+vi.mock('./_pult/EndGameBar', () => ({ EndGameBar: ({ readyNote }: { readyNote?: ReactNode }) => <>{readyNote}</> }));
 vi.mock('./LagSeksjon', () => ({ LagSeksjon: () => null }));
 vi.mock('@/app/[locale]/games/[id]/(home)/LiveFollowControl', () => ({ LiveFollowControl: () => null }));
 // All three tabs at once.
@@ -56,11 +57,14 @@ const player = (user_id: string, name: string, team_number: number, flight_numbe
 const holes = (user_id: string, to: number, skipped?: number) =>
   Array.from({ length: to }, (_, i) => ({ user_id, hole_number: i + 1 })).filter((s) => s.hole_number !== skipped);
 
-async function desk(game: { game_mode: string; tournament_id: string | null; is_round_card: boolean }) {
+async function desk(
+  game: { game_mode: string; tournament_id: string | null; is_round_card: boolean; mode_config?: object },
+  given: { roster?: object[]; scores?: object[] } = {},
+) {
   const team_size = game.game_mode === 'best_ball' ? 2 : 1;
   // Outside a cup the second pair is a flight of its own.
   const second = game.tournament_id ? 1 : 2;
-  const roster = [
+  const roster = given.roster ?? [
     player('a', 'Tuva Vik', 1, 1), player('b', 'Nils Lund', 1, 1),
     player('c', 'Mona Dal', 2, second),
     // Handed in, so «Leverte scorekort» shows.
@@ -81,9 +85,13 @@ async function desk(game: { game_mode: string; tournament_id: string | null; is_
         },
         error: null,
       }],
-      game_players: [{ data: roster, error: null }],
+      // The page's own read, and the one for the sentences.
+      game_players: Array.from({ length: 2 }, () => ({ data: roster, error: null })),
       // Tuva skipped hole 5 and is on 8; Nils is on 12.
-      scores: [{ data: [...holes('a', 8, 5), ...holes('b', 12), ...holes('c', 3), ...holes('d', 3)], error: null }],
+      scores: Array.from({ length: 2 }, () => ({
+        data: given.scores ?? [...holes('a', 8, 5), ...holes('b', 12), ...holes('c', 3), ...holes('d', 3)],
+        error: null,
+      })),
     },
   });
   const { default: Page } = await import('./page');
@@ -115,5 +123,31 @@ describe('the organiser desk', () => {
     // The column in the player table, and the card that lists the flights.
     expect(screen.getByRole('columnheader', { name: 'Flight' })).toBeTruthy();
     expect(screen.getByText('Flights')).toBeTruthy();
+  });
+
+  // #3209: «Angre» acts without a question here, so the cost is said above the table.
+  describe('a round of byttelag', () => {
+    const DELIVERED = { submitted_at: '2026-06-01T13:00:00Z' };
+    const round = {
+      game_mode: 'mixed_round', tournament_id: null, is_round_card: false, mode_config: MIXED_ROUND_READY_SETUPS.three_by_six,
+    };
+    const four = [
+      player('a', 'Tuva Vik', 1, 1), player('b', 'Nils Lund', 2, 1), player('c', 'Mona Dal', 3, 1), player('d', 'Pål Moe', 4, 1),
+    ];
+    const undo = 'Runden regnes som om Pål Moe aldri trakk seg.';
+
+    it('says what «Angre» can cost, above the table', async () => {
+      const withdrawn = { ...four[3], withdrawn_at: '2026-06-01T12:00:00Z' };
+      const text = await desk(round, { roster: [...four.slice(0, 3), withdrawn] });
+      expect(text).toContain(undo);
+      expect(text.indexOf(undo)).toBeLessThan(text.indexOf('Banehcp'));
+      expect(await desk({ ...round, game_mode: 'stableford' }, { roster: [...four.slice(0, 3), withdrawn] })).not.toContain(undo);
+    });
+
+    it('every card is in: names the open hole by the finish button', async () => {
+      const scores = ['a', 'b', 'c', 'd'].flatMap((id) => holes(id, 9, id === 'a' ? 5 : undefined)).map((s) => ({ ...s, strokes: 4 }));
+      const text = await desk(round, { roster: four.map((p) => ({ ...p, ...DELIVERED })), scores });
+      expect(text).toContain('Hull 5 mangler score fra Tuva Vik. Avslutter du nå, gir hullet ingen poeng.');
+    });
   });
 });

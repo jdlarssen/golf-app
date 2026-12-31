@@ -153,7 +153,12 @@ export default async function AvsluttPage({
   }));
 
   // #3209: in Byttelag a hole without a score can take points from the others.
-  const missingScores = game.game_mode === 'mixed_round' ? (await withdrawalNotes(game)).missing(missing) : [];
+  const mixedRound = game.game_mode === 'mixed_round' ? await withdrawalNotes(game) : null;
+  const missingScores = mixedRound?.missing(missing) ?? [];
+  const openHoles =
+    missing.length === 0
+      ? (mixedRound?.openHoles((id) => players.find((p) => p.user_id === id)?.display_name ?? '') ?? [])
+      : [];
 
   const action = endGameWithSideWinners.bind(null, gameId, missing.length > 0);
 
@@ -225,6 +230,9 @@ export default async function AvsluttPage({
           <HolesLeftNote gameId={gameId} />
         </div>
       )}
+      {openHoles.map((note) => (
+        <p key={note} data-testid="missing-scores" className="mb-4 text-sm text-muted">{note}</p>
+      ))}
       {matchesNote && <p data-testid="matches-finish-note" className="whitespace-pre-line mb-4 text-sm text-muted">{matchesNote}</p>}
       <SideWinnersForm
         gameId={gameId}

@@ -18,12 +18,18 @@ const game = (withdrawal: 'play_on' | 'stop' = 'play_on') => ({
   id: 'g1',
   mode_config: { ...MIXED_ROUND_READY_SETUPS.three_by_six, withdrawal },
 });
-/** Jon has played 12 holes, Kari 11 and Nina 10. */
-const setUp = (over: { scores?: object; withdrawn?: string[] } = {}) => {
+interface Row { user_id: string; team_number: number | null; withdrawn_at: string | null; submitted_at: string | null }
+const AT = '2026-12-26T14:00:00Z';
+const seat = (user_id: string, team_number: number | null, over: Partial<Row> = {}): Row =>
+  ({ user_id, team_number, withdrawn_at: null, submitted_at: null, ...over });
+const FOUR = [seat('nina', 1), seat('jon', 2), seat('kari', 3), seat('per', 4)];
+/** Jon and Per have played 12 holes, Kari 11 and Nina 10. */
+const PLAYED = [...upTo('nina', 10), ...upTo('jon', 12), ...upTo('kari', 11), ...upTo('per', 12)];
+const setUp = (over: { scores?: object; players?: Row[] } = {}) => {
   admin = buildSupabaseMock([], {}, {
     byTable: {
-      scores: [over.scores ?? { data: [...upTo('nina', 10), ...upTo('jon', 12), ...upTo('kari', 11)], error: null }],
-      game_players: [{ data: (over.withdrawn ?? []).map((user_id) => ({ user_id })), error: null }],
+      scores: [over.scores ?? { data: PLAYED, error: null }],
+      game_players: [{ data: over.players ?? FOUR, error: null }],
     },
   });
 };
@@ -75,12 +81,48 @@ describe('withdrawalNotes', () => {
   });
 
   it('a round that has stopped already has no more to lose', async () => {
-    setUp({ withdrawn: ['nina'] });
+    setUp({ players: FOUR.map((p) => (p.user_id === 'nina' ? { ...p, withdrawn_at: AT } : p)) });
     const notes = await withdrawalNotes(game('stop'));
     expect(notes.ending([KARI])).toEqual({
       text: 'Trukne spillere får ingen plassering. Poengene de har vunnet, står.',
       notes: [KARI_LACKS],
     });
+  });
+
+  // On «Styr spillere» the round goes on, so nobody has to have played further.
+  it('the round goes on after the withdrawal: a round that stops says so', async () => {
+    const notes = await withdrawalNotes(game('stop'));
+    expect(notes.dialog(JON).text).toBe(
+      'Jon får ingen plassering. Poengene til og med hull 12 står. Poeng etter det faller bort for alle.',
+    );
+    expect(notes.playing([JON]).notes).toEqual([
+      'Hvis Jon trekkes: Poengene til og med hull 12 står. Poeng etter det faller bort for alle.',
+    ]);
+    expect(notes.ending([JON]).notes).toEqual([]);
+  });
+
+  it('a delivered card must be opened before the score is entered', async () => {
+    setUp({ players: FOUR.map((p) => ({ ...p, submitted_at: AT })) });
+    expect((await withdrawalNotes(game())).dialog(NINA).missing).toBe(
+      'Nina mangler score på hull 11–12, og kortet er levert. Er hullene spilt, åpne kortet og før scorene først.',
+    );
+  });
+
+  it('a withdrawn player without a seat does not decide where the points end', async () => {
+    setUp({ players: [...FOUR, seat('ola', null, { withdrawn_at: AT })] });
+    expect((await withdrawalNotes(game('stop'))).dialog(JON).text).toContain('Poengene til og med hull 12 står.');
+  });
+
+  it('every card is in: names the open holes, and nothing before that', async () => {
+    const nameOf = (id: string) => ({ nina: 'Nina', kari: 'Kari' })[id] ?? id;
+    expect((await withdrawalNotes(game())).openHoles(nameOf)).toEqual([]);
+    setUp({ players: FOUR.map((p) => ({ ...p, submitted_at: AT })) });
+    // Holes 10 to 12 are singles: Nina meets one, Kari the other.
+    const lines = (await withdrawalNotes(game())).openHoles(nameOf);
+    expect(lines).toEqual([
+      'Hull 11 mangler score fra Nina. Avslutter du nå, gir hullet ingen poeng i den singelen.',
+      expect.stringMatching(/^Hull 12 mangler score fra Nina/),
+    ]);
   });
 
   it('a failed read promises nothing about the holes, and is not «nobody lacks one»', async () => {
@@ -97,6 +139,7 @@ describe('withdrawalNotes', () => {
       text: 'Trukne spillere får ingen plassering. Poengene til og med det siste hullet de har score på, står.',
       notes: [first],
     });
+    expect(notes.openHoles(String)).toEqual([first]);
     expect(log).toHaveBeenCalled();
     log.mockRestore();
   });
