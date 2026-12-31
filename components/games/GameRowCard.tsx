@@ -35,7 +35,10 @@ export function GameRowCard({
   linkClassName?: string;
   /** Extra classes appended to the card. */
   cardClassName?: string;
-  /** The right-hand node gets a line of its own when the text is large. */
+  /**
+   * The right-hand node gets a line of its own when the text is large. The text
+   * keeps 60 px beside it at the normal size, so «Til godkjenning» stays there.
+   */
   wrapTrailing?: boolean;
   /** Localized game name. */
   title: ReactNode;
@@ -57,7 +60,7 @@ export function GameRowCard({
         } ${cardClassName}`}
       >
         <div className={`flex items-start justify-between gap-3${wrapTrailing ? ' flex-wrap' : ''}`}>
-          <div className={`min-w-0 ${wrapTrailing ? 'flex-[1_1_6rem]' : 'flex-1'}`}>
+          <div className={`min-w-0 ${wrapTrailing ? 'flex-[1_1_calc(10rem_-_100px)]' : 'flex-1'}`}>
             <span className="block font-serif text-lg font-medium tracking-tight text-text truncate">
               {title}
             </span>
