@@ -167,6 +167,12 @@ export type AppTeamPagePerson = {
    * Absent otherwise.
    */
   notInRound?: true;
+  /**
+   * #3192: in the round now. For a teammate always, and a new captain must be
+   * (0228). For a captain only when their request is closed: the organiser added
+   * them again. Absent otherwise.
+   */
+  hasSeat?: true;
 };
 
 export type AppTeamPageMember = AppTeamPagePerson & {
@@ -184,8 +190,6 @@ export type AppTeamPageMember = AppTeamPagePerson & {
    * otherwise.
    */
   seatOnly?: true;
-  /** #3192: in the round now. A new captain must be (0228). Absent otherwise. */
-  hasSeat?: true;
   /**
    * #3192: in the round now, on another team, with a request to this one that is
    * open. Only on the viewer's own row: the others leave the team. Absent

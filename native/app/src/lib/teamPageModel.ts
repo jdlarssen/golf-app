@@ -26,6 +26,7 @@ import {
   hasWithdrawnTeam,
   isOffTheTeam,
   isTeamClosed,
+  isTeamOut,
   memberState,
   menuActions,
   orderedMembers,
@@ -34,10 +35,10 @@ import {
 
 // Reglene bor i `lib/games/teamPageModel.ts`, som nettets lagside også leser (#2840 del 5).
 // Her er bare appens innpakning med hele laget som inndata.
-export { hasWithdrawnTeam, memberState, menuActions, orderedMembers, ownAnswer };
+export { hasWithdrawnTeam, isTeamOut, memberState, menuActions, orderedMembers, ownAnswer };
 export type { MemberState, MenuAction, OwnAnswer } from '../../../../lib/games/teamPageModel';
 
-/** Kapteinens forespørsel er lukket, så laget er ikke påmeldt. */
+/** Kapteinens forespørsel er lukket, så laget kan ikke endres. Om laget er påmeldt, sier `isTeamOut`. */
 export function isClosedTeam(team: Pick<AppTeamPageTeam, 'captain'>): boolean {
   return isTeamClosed(team.captain);
 }
@@ -101,7 +102,7 @@ export function teamLineup(team: AppTeamPageTeam): LineupEntry[] {
       isYou: team.kind === 'captain' || team.captain.requestId === team.myRowId,
       captain: !hasWithdrawnTeam(team.captain),
       faded: hasWithdrawnTeam(team.captain) || isCaptainOut(team),
-      declined: memberState(team.captain.status) === 'declined',
+      declined: isTeamOut(team.captain),
     });
   }
   for (const member of orderedMembers(team.members)) {

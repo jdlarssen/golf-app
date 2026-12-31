@@ -150,6 +150,9 @@ describe('fetchTeamPage', () => {
     };
     expect(await read(true)).toEqual({ ...CAPTAIN.captain, notInRound: true });
     expect(await read('ja')).toEqual(CAPTAIN.captain);
+    respondWith(200, { ...CAPTAIN, captain: { ...CAPTAIN.captain, hasSeat: true } });
+    const seated = await teamPage().fetchTeamPage(SHORT_ID);
+    expect(seated.ok && seated.view.kind === 'captain' && seated.view.captain).toEqual({ ...CAPTAIN.captain, hasSeat: true });
   });
 
   it('#3192: `notInRound` og `onOtherTeam` følger med, og bare når de er `true`', async () => {

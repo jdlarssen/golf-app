@@ -112,6 +112,14 @@ describe('tegningens ord', () => {
     expect(source.signup.teamPage.captainWithdrew).toBe('Har trukket laget');
   });
 
+  it('#3192: en kaptein som trakk laget og er lagt til igjen, står som kaptein på et påmeldt lag', () => {
+    const captain = { ...team().captain!, status: 'withdrawn' as const, closedBy: 'self' as const, hasSeat: true as const };
+    const value = team({ captain, members: [] });
+    expect(captainStatusLine(captain)).toBe('Kaptein');
+    expect(teamMetaLine({ ...value, myStatus: 'withdrawn' })).toBe('Onsdagsgolfen · påmeldt · 1 av 1 har svart ja');
+    expect(teamLinkLine(value)).toBe('Laget ditt · 1 av 1 har svart ja');
+  });
+
   it('#3192: kapteinen er tatt ut av runden: ingen plasser og ingen tall', () => {
     const value = team({ captain: { ...team().captain!, notInRound: true }, members: [member('Ola Kompis', 'approved')] });
     expect(teamMetaLine(value)).toBe('Onsdagsgolfen · du er ikke påmeldt');

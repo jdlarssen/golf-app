@@ -188,7 +188,7 @@ export async function removeTeamMemberCore(
   if (!own) {
     return { ok: false, error: 'not_found' };
   }
-  const { child } = own;
+  const { child, captainReq } = own;
   // #3192: a closed request holds nothing to remove. A seat its player has on
   // the team is the organiser's (`seatOnly`).
   if (child.status !== 'pending' && child.status !== 'approved') {
@@ -212,6 +212,22 @@ export async function removeTeamMemberCore(
   }
 
   const admin = getAdminClient();
+  // #3192: a captain the organiser took off the round has no team to take
+  // anyone from. One who still waits has no seat yet, and may.
+  if (captainReq.status === 'approved') {
+    const { data: captainSeat, error: captainSeatError } = await admin
+      .from('game_players')
+      .select('user_id')
+      .eq('game_id', game.id)
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (captainSeatError) {
+      console.error('[removeTeamMember] captain seat read failed', { gameId: game.id, captainSeatError });
+      return { ok: false, error: 'db_error' };
+    }
+    if (!captainSeat) return { ok: false, error: 'team_changed' };
+  }
+
   // #3192: the request goes first, and only as it was read. 0 rows means the
   // teammate answered or the organiser decided in the meantime: the seat stays.
   let whole;
@@ -947,18 +963,20 @@ async function readTeamSeats(
  *    captain is approved and out of the round themself: no team to compare with.
  *  - `notInRound`: said yes, but has no place on the roster, where the team has
  *    its seats. A player who withdrew during the round still has theirs, and
- *    so does the captain: the team keeps its number.
+ *    so does the captain: the team keeps its number. Also when the captain is
+ *    taken off the round themself (`captainOut`).
  */
 function placeInRound(
   row: { user_id: string; status: RequestStatus },
   captainStatus: RequestStatus | undefined,
   seats: Extract<Awaited<ReturnType<typeof readTeamSeats>>, { ok: true }>,
+  captainOut: boolean,
 ): { onOtherTeam?: true; notInRound?: true } {
   if (row.status !== 'pending' && row.status !== 'approved') return {};
   if (seats.elsewhere.has(row.user_id) && seats.seated.has(row.user_id)) {
     return captainStatus === 'approved' && !seats.captainSeated ? {} : { onOtherTeam: true };
   }
-  const teamHasSeats = captainStatus === 'approved' && seats.teamNumber !== null;
+  const teamHasSeats = captainStatus === 'approved' && (seats.teamNumber !== null || captainOut);
   return row.status === 'approved' &&
     teamHasSeats &&
     !seats.onRoster.has(row.user_id)
@@ -1191,6 +1209,7 @@ export async function loadTeamDashboard(
           status: captainRow.status,
           ...closedBy(captainRow, captainRow),
           ...(captainOut ? { notInRound: true as const } : {}),
+          ...(!isOpen(captainRow) && seats.captainSeated ? { hasSeat: true as const } : {}),
         }
       : null,
     members: [
@@ -1212,7 +1231,7 @@ export async function loadTeamDashboard(
       ...(wasTurnedDown(r) ? { turnedDown: true as const } : {}),
       ...(seatOnly.has(r.user_id) ? { seatOnly: true as const } : {}),
       ...(seats.seated.has(r.user_id) ? { hasSeat: true as const } : {}),
-      ...placeInRound(r, captainRow?.status, seats),
+      ...placeInRound(r, captainRow?.status, seats, captainOut),
     })),
     ...(isClosedInvitation(myRow) && takesTeamFrom(game, seats.onRoster.has(userId))
       ? { canSignUpOwnTeam: true as const }

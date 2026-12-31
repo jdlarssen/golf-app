@@ -165,7 +165,9 @@ describe('kapteinen', () => {
     expect(screen.queryByTestId('team-page-free-0')).toBeNull();
     expect(screen.queryByTestId('team-page-row-r-Per-swap')).toBeNull();
     expect(screen.queryByTestId('team-page-note')).toBeNull();
-    expect(screen.getByTestId('team-page-row-r-Ola-menu')).toBeTruthy();
+    await openMenu('r-Ola');
+    expect(screen.getByTestId('team-menu-transfer')).toBeTruthy();
+    expect(screen.queryByTestId('team-menu-remove')).toBeNull();
   });
 
   describe('#3192: knappene på raden med stor skrift', () => {

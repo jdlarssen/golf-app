@@ -183,6 +183,8 @@ it('#3192: en kaptein som er tatt ut av runden, har ingen plass å fylle eller b
   expect(freeSlotCount(value)).toBe(0);
   expect(canSwapMember(value, value.members[1]!)).toBe(false);
   expect(teamLineup(value)[0]).toMatchObject({ captain: true, faded: true });
+  const back = { ...team().captain!, status: 'withdrawn' as const, closedBy: 'self' as const, hasSeat: true as const };
+  expect(teamLineup(team({ captain: back }))[0]).toMatchObject({ captain: true, faded: false, declined: false });
 });
 
 describe('hvem kan endre laget', () => {
