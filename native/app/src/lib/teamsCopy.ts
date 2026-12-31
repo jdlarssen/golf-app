@@ -235,7 +235,7 @@ export const MISSING_TEXT: Record<StepFourMissingKey, (v: { count?: number; rema
   rrTooMany: () => 'for mange spillere — Round Robin krever nøyaktig 4',
   aceyTooMany: () => 'for mange spillere — Acey Deucey krever nøyaktig 4',
   miniCupTooMany: () => `for mange spillere — ${MODE_LABELS.mini_cup} krever nøyaktig 4`,
-  mixedRoundTooMany: () => `for mange spillere — ${MODE_LABELS.mixed_round} krever nøyaktig 4`,
+  mixedRoundTooMany: () => 'for mange spillere — spillet krever nøyaktig 4',
   patsomeUnderMin: (v) => plural(v.remaining!, 'minst 1 spiller til', `minst ${v.remaining} spillere til`),
   patsomeOdd: () => 'partall antall spillere (lag à 2)',
   patsomeAssign: () => 'lagfordeling (lag à 2)',

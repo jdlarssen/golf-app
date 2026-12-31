@@ -10,6 +10,7 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { MODE_LABELS } from '@/lib/scoring/modes/types';
 import type {
   AceyDeuceyResult,
   BestBallResult,
@@ -1395,7 +1396,7 @@ describe('mixed_round — places by points (#3209)', () => {
     buildRoundReportFacts({ result: mixedRoundResult(opts), nameByUserId, gameMode: 'mixed_round', ...BASE });
 
   it('names the winner, and counts the holes the engine counts', () => {
-    expect(facts()).toMatchObject({ formatLabel: 'Byttelag', band: 'placement', winnerName: 'Alice', scoredHoles: 18 });
+    expect(facts()).toMatchObject({ formatLabel: MODE_LABELS.mixed_round, band: 'placement', winnerName: 'Alice', scoredHoles: 18 });
     expect(facts({ through: 12 }).scoredHoles).toBe(12);
     expect(facts({ through: 0 }).scoredHoles).toBe(0);
   });

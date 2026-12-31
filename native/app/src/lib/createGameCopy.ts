@@ -98,7 +98,7 @@ export function describeCreateGameFailure(error: CreateGameFailure, guestName = 
       return `${MODE_LABELS.mini_cup} må starte på hull 1. Ta bort «Shotgun-start» og prøv igjen.`;
     // #3209
     case 'mixed_round_shotgun':
-      return `${MODE_LABELS.mixed_round} må starte på hull 1. Ta bort «Shotgun-start» og prøv igjen.`;
+      return 'Spillet må starte på hull 1. Ta bort «Shotgun-start» og prøv igjen.';
     case 'mixed_round_setup_unreadable':
       return 'Tørny kjenner ikke oppsettet på denne runden, så den ble ikke lagret.';
     case 'text_too_long':
