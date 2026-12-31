@@ -115,6 +115,17 @@ describe('matchene på hullet', () => {
     });
   });
 
+  it.each([
+    ['matchens første hull midt i runden', 5, match('singles_matchplay', 5, 9, ['selma'], ['tuva']), '1 opp'],
+    ['en match på ett hull som alt er vunnet', 5, match('singles_matchplay', 5, 5, ['selma'], ['tuva']), 'Vant 1 opp'],
+    ['hull 1 for en match over hele runden', 1, match('singles_matchplay', 1, 18, ['selma'], ['tuva']), '1 opp'],
+  ])('to av fire har ført hullet: matchen starter ikke nå, %s', (_navn, viewed, own, text) => {
+    const before = viewed === 5 ? FOUR_HOLES : [];
+    const here = holeMatches(bundle([own]), [...before, ...card({ selma: [3], tuva: [5] }, viewed)], 'selma', viewed)!;
+    expect(sheetSubtitle(here.through)).toBe('Stillingen nå');
+    expect(standingText(here.rows[0]!.standing, 1)).toBe(text);
+  });
+
   it('når alle har score på hullet, gjelder stillingen etter det', () => {
     const scores = [...FOUR_HOLES, ...card({ selma: [3], aksel: [5], tuva: [4], even: [5] }, 5)];
     expect(holeMatches(bundle(FIVE), scores, 'selma', 5)!.through).toBe(5);

@@ -283,10 +283,15 @@ const LEFT_TO_PLAY = 3;
  * When that run is shorter than three, «started on hole 10, hole 9 to go» and
  * «started on hole 1 and skipped hole 9» look the same. Only when the last one or
  * two holes on the course are the ones left is the start hole 1.
+ *
+ * A group that started later on the course and is past hole 1 has played hole 18.
+ * If 18 is empty, the longest run is holes the group skipped from hole 1, and the
+ * order is not known. Once 18 is scored too, the two look the same.
  */
 export function groupPlayOrder(scores: readonly StandingScore[]): readonly number[] | null {
   const begun = new Set(scores.filter((s) => s.gross !== null).map((s) => s.holeNumber));
   const order = playOrderOf(COURSE, 'shotgun', begun);
+  if (order[0] !== 1 && begun.has(1) && !begun.has(COURSE.length)) return null;
   // The order ends with the longest empty run.
   const run = order.length - 1 - order.map((hole) => begun.has(hole)).lastIndexOf(true);
   if (run >= LEFT_TO_PLAY) return order;
@@ -350,7 +355,7 @@ export function standingThrough(
 ): number | null {
   if (!scores.some((s) => s.gross !== null)) return 0;
   const order = groupPlayOrder(scores);
-  if (order === null) return null;
+  if (order === null || order[0] !== 1) return null;
   const latest = latestCompleteHole(scores, complete);
   const behind = order.indexOf(viewed) - (latest === null ? -1 : order.indexOf(latest));
   if (behind > 1) return null;
