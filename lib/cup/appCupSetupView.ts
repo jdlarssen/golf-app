@@ -90,6 +90,8 @@ export type AppCupJoinView = {
 };
 
 export type CupSetupCreateBody = {
+  /** The cup's id, made on the phone and the same for every try. Build 18 and older send none. */
+  id?: string;
   name: string;
   team1Name: string;
   team2Name: string;
