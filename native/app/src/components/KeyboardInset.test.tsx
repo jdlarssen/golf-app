@@ -7,15 +7,18 @@
 // båndet under innholdet har appens bakgrunn, og at den står urørt på iOS.
 /* eslint-disable @typescript-eslint/no-require-imports -- fs/path i vaktene under */
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
-import { Keyboard, Platform, Text } from 'react-native';
+import { useRef, type RefObject } from 'react';
+import { AccessibilityInfo, Keyboard, Platform, Text, type ScrollView, type View } from 'react-native';
 import { themeFor } from '../theme';
 import { mockKeyboard } from '../test/keyboardMock';
 import {
   KEYBOARD_SCROLL_PROPS,
   KEYBOARD_TAP_PROPS,
   KeyboardInset,
+  SearchScrollProvider,
   useKeyboardGuard,
   useKeyboardShown,
+  useSearchToTop,
 } from './KeyboardInset';
 
 type KeyboardEvent = { endCoordinates: { height: number; screenY: number } };
@@ -431,5 +434,80 @@ describe('Android-halvdelen: roten er pakket inn', () => {
 
   it('navigatoren med alle skjermene står i KeyboardInset', () => {
     expect(wrapped('<RootNavigator />')).toBe(true);
+  });
+});
+
+// #3044: the hits stand under the search field, so the field goes to the top of
+// what the keyboard leaves. iOS alone only lifts the field itself above it.
+describe('useSearchToTop', () => {
+  async function field({ reduceMotion = false, provided = true } = {}) {
+    const { listeners } = captureKeyboardListeners();
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(reduceMotion);
+    const scrollTo = jest.fn();
+    const inner = {};
+    const measureLayout = jest.fn((_to: unknown, done: (x: number, y: number) => void) => done(0, 900));
+    const { result } = await renderHook(() => useSearchToTop(), {
+      wrapper: function Screen({ children }) {
+        const scroll = useRef({ scrollTo, getInnerViewRef: () => inner });
+        return provided ? (
+          <SearchScrollProvider value={scroll as unknown as RefObject<ScrollView | null>}>{children}</SearchScrollProvider>
+        ) : (
+          children
+        );
+      },
+    });
+    result.current.ref.current = { measureLayout } as unknown as View;
+    const keyboardUp = () =>
+      act(async () => listeners.keyboardDidShow?.({ endCoordinates: { height: 260, screenY: 407 } }));
+    return { result, scrollTo, measureLayout, inner, keyboardUp };
+  }
+
+  it('scrolls the field to the top when the keyboard is up, and only while the field has focus', async () => {
+    const { result, scrollTo, measureLayout, inner, keyboardUp } = await field();
+    await keyboardUp();
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    result.current.onFocus();
+    await keyboardUp();
+    expect(measureLayout).toHaveBeenCalledWith(inner, expect.any(Function));
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 892, animated: true });
+
+    result.current.onBlur();
+    await keyboardUp();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('scrolls at once when another field already had the keyboard up', async () => {
+    const { result, scrollTo } = await field();
+    jest.spyOn(Keyboard, 'isVisible').mockReturnValue(true);
+    await act(async () => result.current.onFocus());
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('jumps without animation when the phone asks for reduced motion', async () => {
+    const { result, scrollTo, keyboardUp } = await field({ reduceMotion: true });
+    result.current.onFocus();
+    await keyboardUp();
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 892, animated: false });
+  });
+
+  it('does nothing on a screen without the provider', async () => {
+    const { result, scrollTo, keyboardUp } = await field({ provided: false });
+    result.current.onFocus();
+    await keyboardUp();
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  // Every search with hits below it on a long page. The cup's screens are not here yet.
+  it.each([
+    'screens/Scorecard.tsx',
+    'screens/LeagueRoundStart.tsx',
+    'screens/CreateGame.tsx',
+    'screens/GameHome.tsx',
+    'components/signup/TeamSignupForm.tsx',
+  ])('%s gives its scroll view to the search fields', (file) => {
+    const { readFileSync } = require('node:fs') as typeof import('node:fs');
+    const { join } = require('node:path') as typeof import('node:path');
+    expect(readFileSync(join(__dirname, '..', file), 'utf8')).toContain('<SearchScrollProvider value={');
   });
 });

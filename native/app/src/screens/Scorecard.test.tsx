@@ -1655,25 +1655,21 @@ describe('Scorecard', () => {
     await fireEvent(screen.getByTestId('submit-scorecard'), 'layout', {
       nativeEvent: { layout: { x: 0, y: 1100, width: 350, height: 44 } },
     });
-    // Knappen er i rulla, men fortsatt under linja: linja står.
+    // Knappen er ikke 44 pt inne på skjermen: linja står.
     await fireEvent.scroll(screen.getByTestId('scorecard-screen'), {
-      nativeEvent: { contentOffset: { x: 0, y: 600 } },
+      nativeEvent: { contentOffset: { x: 0, y: 544 } },
     });
     expect(screen.getByTestId('round-done-bar')).toBeTruthy();
-    // Knappen er over linja: linja viker.
+    // Hele knappen er inne: linja viker, og luften etter den også (#3044).
     await fireEvent.scroll(screen.getByTestId('scorecard-screen'), {
-      nativeEvent: { contentOffset: { x: 0, y: 700 } },
+      nativeEvent: { contentOffset: { x: 0, y: 545 } },
     });
     expect(screen.queryByTestId('round-done-bar')).toBeNull();
-    // Litt opp: knappen er fortsatt i syne, så linja blir borte (den blinker
-    // ikke på grensen).
+    expect(screen.getByTestId('scorecard-screen').props.contentContainerStyle).toContainEqual({ paddingBottom: 20 });
+    expect(screen.getByTestId('scorecard-screen').props.scrollIndicatorInsets).toEqual({ bottom: 0 });
+    // Den samme grensen opp igjen: linja er tilbake.
     await fireEvent.scroll(screen.getByTestId('scorecard-screen'), {
-      nativeEvent: { contentOffset: { x: 0, y: 600 } },
-    });
-    expect(screen.queryByTestId('round-done-bar')).toBeNull();
-    // Opp til knappen er ute av syne: linja er tilbake.
-    await fireEvent.scroll(screen.getByTestId('scorecard-screen'), {
-      nativeEvent: { contentOffset: { x: 0, y: 500 } },
+      nativeEvent: { contentOffset: { x: 0, y: 544 } },
     });
     expect(screen.getByTestId('round-done-bar')).toBeTruthy();
     // With large text the bar is higher, and the content gets the same room (#3044).
