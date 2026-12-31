@@ -8,11 +8,12 @@ import { historyRound, localIso } from '../../test/historyFixtures';
 import { textsAbove } from '../../test/textCaps';
 import { RESULT_TEXT_CAP } from '../leaderboard/resultTextCap';
 import { TerminDayHeading } from '../terminliste/TerminRow';
+import { TITLE_TEXT_CAP } from '../../theme';
 import { FormCard } from './FormCard';
 import { RoundDiaryList } from './RoundDiaryList';
 
 const before = Dimensions.get('window');
-const setFontScale = (fontScale: number) => act(async () => Dimensions.set({ window: { ...before, fontScale } }));
+const setFontScale = (fontScale: number) => act(async () => Dimensions.set({ window: { ...before, width: 375, fontScale } }));
 afterEach(() => act(async () => Dimensions.set({ window: before })));
 const wraps = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style).flexWrap === 'wrap';
 
@@ -28,6 +29,23 @@ it('raden i dagboka: datoen har tak, og navnet og linja under kuttes ikke med st
   expect(textsAbove('diary-date-a', RESULT_TEXT_CAP)).toEqual([]);
   await setFontScale(1.35);
   expect(lines()).toEqual([undefined, undefined]);
+});
+
+// Ved siden av «Du tapte 3&2» fikk navnet 20 pt på en smal telefon, og ble rundt 20 linjer.
+it('raden i dagboka: resultatet står under navnet med stor skrift, og hele navnet på ballen vises', async () => {
+  const lost = historyRound({ gameId: 'a', gameMode: 'singles_matchplay', resultSummary: { kind: 'matchplay', outcome: 'loss', margin: '3&2' } });
+  const name = 'Helgecupen på Prøvebanen med venner, runde 1, ball A';
+  const ball = historyRound({ gameId: 'b', name, bracket: { size: 8, round: 1, ball: 1 } });
+  await setFontScale(1);
+  await render(<RoundDiaryList months={groupDiaryByMonth([lost, ball])} currentYear={2026} points={new Map()} onOpenRound={() => {}} />);
+  const below = (id: string) => within(screen.getByTestId(`diary-text-${id}`)).queryByTestId(`diary-result-${id}`) !== null;
+  expect([below('a'), below('b')]).toEqual([false, false]);
+  expect(screen.queryByText(name)).toBeNull();
+  await setFontScale(1.35);
+  expect([below('a'), below('b')]).toEqual([true, true]);
+  expect(screen.getAllByTestId('diary-result-a')).toHaveLength(1);
+  expect(screen.getByText(name).props.maxFontSizeMultiplier).toBe(TITLE_TEXT_CAP);
+  expect(textsAbove('diary-result-a', RESULT_TEXT_CAP)).toEqual([]);
 });
 
 it('formkortet: tallene i stripa har tak, og «brutto, 18 hull» går ned med stor skrift', async () => {
