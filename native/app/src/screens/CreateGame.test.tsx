@@ -1288,7 +1288,9 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
   // #3097 PR 4: hjulet tar ikke en passert tid, så tiden passerer mens
   // arrangøren står på spillersteget.
   it('en passert tee-off gjør Tee-off-raden rød og knappen grå', async () => {
-    const start = Date.now();
+    // Midt på dagen: testen velger «i dag» og legger på ti minutter. Med ekte
+    // klokke passerte det midnatt i CI etter 23.50 UTC, og tiden havnet i fortiden.
+    const start = new Date().setUTCHours(12, 0, 0, 0);
     const clock = jest.spyOn(Date, 'now').mockReturnValue(start);
     try {
       await renderWizard();
