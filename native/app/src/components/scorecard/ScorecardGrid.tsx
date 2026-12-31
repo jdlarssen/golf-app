@@ -30,6 +30,7 @@ import type { ScorecardCell, ScorecardGrid as Grid, ScorecardHalf } from '../../
 import { FONTS, fraunces, useTheme } from '../../theme';
 import { strokesOnHoleText } from '../../lib/strokeTermText';
 import { TEE_SHOTS_APP_TEXT } from '../../lib/teeShotsCopy';
+import { CARD_LABEL_TEXT_CAP, CARD_NUMBER_TEXT_CAP } from './cardTextCap';
 import { ScoreShape, scoreShapeRings } from './ScoreShape';
 
 export type ScorecardRowKind = 'strokes' | 'net' | 'points' | 'teeShots' | 'enteredBy';
@@ -248,11 +249,11 @@ function Half({
 
   const cellValue = (cell: ScorecardCell, kind: ScorecardRowKind) => {
     if (kind === 'strokes') {
-      if (cell.strokes == null) return <Text style={mutedNum}>—</Text>;
+      if (cell.strokes == null) return <Text maxFontSizeMultiplier={CARD_NUMBER_TEXT_CAP} style={mutedNum}>—</Text>;
       // Uten form står tallet øverst i cellen i sin egen linje (Fraunces 15 på
       // nettleserens `normal`, 19), som i designet, ikke midt i formens 22.
       if (scoreShapeRings(cell.strokes, cell.par) === 0) {
-        return <Text style={strokeNum}>{cell.strokes}</Text>;
+        return <Text maxFontSizeMultiplier={CARD_NUMBER_TEXT_CAP} style={strokeNum}>{cell.strokes}</Text>;
       }
       const size = shapeSize(cell.strokes, cell.par);
       // Den ekstra ringen vokser utover til alle kanter, også oppover, som i
@@ -267,6 +268,7 @@ function Half({
       // Bedre enn netto par: poengene står grønne og halvfete, som i designet.
       return (
         <Text
+          maxFontSizeMultiplier={CARD_NUMBER_TEXT_CAP}
           style={[styles.num, ui.num, styles.strong, { color: colors.scoreUnderFg }]}
           testID={`scorecard-points-good-${cell.holeNumber}`}
         >
@@ -282,29 +284,29 @@ function Half({
             style={[styles.pill, { backgroundColor: colors.warningSoft }]}
             testID={`scorecard-tee-shot-short-${cell.holeNumber}`}
           >
-            <Text style={[styles.initials, styles.strong, { color: colors.warningText }]}>{shot.initials}</Text>
+            <Text maxFontSizeMultiplier={CARD_LABEL_TEXT_CAP} style={[styles.initials, styles.strong, { color: colors.warningText }]}>{shot.initials}</Text>
           </View>
         );
       }
-      return <Text style={[styles.initials, { color: colors.muted }]}>{shot?.initials ?? ''}</Text>;
+      return <Text maxFontSizeMultiplier={CARD_LABEL_TEXT_CAP} style={[styles.initials, { color: colors.muted }]}>{shot?.initials ?? ''}</Text>;
     }
     if (kind === 'enteredBy') {
       return (
-        <Text style={[styles.initials, { color: colors.muted }]}>
+        <Text maxFontSizeMultiplier={CARD_LABEL_TEXT_CAP} style={[styles.initials, { color: colors.muted }]}>
           {enteredBy?.get(cell.holeNumber)?.initials ?? ''}
         </Text>
       );
     }
     const value = kind === 'net' ? cell.net : cell.points;
-    return <Text style={value != null ? numStyle : mutedNum}>{value ?? '—'}</Text>;
+    return <Text maxFontSizeMultiplier={CARD_NUMBER_TEXT_CAP} style={value != null ? numStyle : mutedNum}>{value ?? '—'}</Text>;
   };
 
   const sumValue = (kind: ScorecardRowKind) => {
     if (kind === 'enteredBy' || kind === 'teeShots') return null;
     const value =
       kind === 'strokes' ? (played ? half.sum.strokes : null) : kind === 'net' ? half.sum.net : half.sum.points;
-    if (kind === 'strokes' && value != null) return <Text style={strokeNum}>{value}</Text>;
-    return <Text style={[...(value != null ? numStyle : mutedNum), styles.sum]}>{value ?? '—'}</Text>;
+    if (kind === 'strokes' && value != null) return <Text maxFontSizeMultiplier={CARD_NUMBER_TEXT_CAP} style={strokeNum}>{value}</Text>;
+    return <Text maxFontSizeMultiplier={CARD_NUMBER_TEXT_CAP} style={[...(value != null ? numStyle : mutedNum), styles.sum]}>{value ?? '—'}</Text>;
   };
 
   return (
@@ -331,6 +333,7 @@ function Half({
                   og i designet går den over kanten i stedet for å brytes. */}
               <View style={[styles.labelBox, { top: padTop(kind, 'label') }]}>
                 <Text
+                  maxFontSizeMultiplier={CARD_LABEL_TEXT_CAP}
                   style={kind === 'hole' ? bandHead : headStyle}
                   numberOfLines={1}
                   testID={`scorecard-row-label-${kind}`}
@@ -351,10 +354,10 @@ function Half({
             testID={`scorecard-col-${cell.holeNumber}`}
           >
             <Cell kind="hole" role="data">
-              <Text style={bandNum}>{cell.holeNumber}</Text>
+              <Text maxFontSizeMultiplier={CARD_NUMBER_TEXT_CAP} style={bandNum}>{cell.holeNumber}</Text>
             </Cell>
             <Cell kind="par" role="data">
-              <Text style={mutedNum}>{cell.par}</Text>
+              <Text maxFontSizeMultiplier={CARD_NUMBER_TEXT_CAP} style={mutedNum}>{cell.par}</Text>
               {strokeDots ? <StrokeDots cell={cell} /> : null}
             </Cell>
             {rows.map((kind) => (
@@ -372,10 +375,10 @@ function Half({
           testID={`scorecard-sum-${half.key}`}
         >
           <Cell kind="hole" role="sum" corner="right">
-            <Text style={halfHead}>{HALF_TITLES[half.key].title}</Text>
+            <Text maxFontSizeMultiplier={CARD_NUMBER_TEXT_CAP} style={halfHead}>{HALF_TITLES[half.key].title}</Text>
           </Cell>
           <Cell kind="par" role="sum">
-            <Text style={[...numStyle, styles.sum]}>{half.sum.par}</Text>
+            <Text maxFontSizeMultiplier={CARD_NUMBER_TEXT_CAP} style={[...numStyle, styles.sum]}>{half.sum.par}</Text>
           </Cell>
           {rows.map((kind) => (
             <Cell key={kind} kind={kind} role="sum">
