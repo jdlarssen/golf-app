@@ -161,6 +161,8 @@ jobs:
     needs: card-decide
     if: needs.card-decide.outputs.run == 'true' && needs.card-decide.outputs.outcome != 'noop' && needs.card-decide.outputs.is_gui == 'true'
     runs-on: ubuntu-latest
+    # The longest run so far took 13 minutes. Without a limit a run that hangs holds the card for 6 hours.
+    timeout-minutes: 25
     continue-on-error: true
     permissions:
       contents: read
@@ -186,6 +188,8 @@ jobs:
           node-version-file: .nvmrc
 
       - name: Skjermbilder av GUI-ruter (staging)
+        # Below the limit of the job, so the pictures that were taken are still uploaded.
+        timeout-minutes: 20
         env:
           PLAN_B64: ${{ needs.card-decide.outputs.plan }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
