@@ -142,6 +142,16 @@ describe('fetchTeamPage', () => {
     expect(await teamPage().fetchTeamPage(SHORT_ID)).toEqual({ ok: true, view: member });
   });
 
+  it('#3192: `notInRound` på kapteinen følger med, og bare når den er `true`', async () => {
+    const read = async (notInRound: unknown) => {
+      respondWith(200, { ...CAPTAIN, captain: { ...CAPTAIN.captain, notInRound } });
+      const result = await teamPage().fetchTeamPage(SHORT_ID);
+      return result.ok && result.view.kind === 'captain' && result.view.captain;
+    };
+    expect(await read(true)).toEqual({ ...CAPTAIN.captain, notInRound: true });
+    expect(await read('ja')).toEqual(CAPTAIN.captain);
+  });
+
   it('#3192: `notInRound` og `onOtherTeam` følger med, og bare når de er `true`', async () => {
     const ola = { requestId: 'r3', userId: 'u3', displayName: 'Ola', status: 'approved', isGuest: false };
     respondWith(200, { ...CAPTAIN, members: [{ ...ola, notInRound: true, onOtherTeam: true }, { ...ola, notInRound: 'ja', onOtherTeam: 1 }] });

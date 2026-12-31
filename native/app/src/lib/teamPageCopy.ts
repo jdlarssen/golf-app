@@ -8,7 +8,7 @@ import type { AppTeamPageMember, AppTeamPagePerson, AppTeamPageTeam } from '../.
 import type { TeamPageActionFailure, TeamPageLoadFailure } from '../data/teamPage';
 import { ROUND_INVITE_TEXT, describeRoundInviteLoadFailure } from './roundInviteCopy';
 import { OFFLINE_NOTE } from './rosterCopy';
-import { answeredYes, freeSlotCount, hasWithdrawnTeam, isClosedTeam, memberState, ownAnswer, type OwnAnswer } from './teamPageModel';
+import { answeredYes, freeSlotCount, hasWithdrawnTeam, isCaptainOut, isClosedTeam, memberState, ownAnswer, type OwnAnswer } from './teamPageModel';
 import { TEAM_SIGNUP_TEXT, firstName } from './teamSignupCopy';
 import { WEB_LINK_TEXT } from './webLink';
 
@@ -85,9 +85,10 @@ export function memberStatusLine(member: Pick<AppTeamPageMember, 'status' | 'clo
   return member.closedBy === 'self' ? TEAM_PAGE_TEXT.declined : TEAM_PAGE_TEXT.notSignedUp;
 }
 
-/** «Kaptein», eller «Har trukket laget» når hen har gjort det (#3192). */
-export function captainStatusLine(captain: Pick<AppTeamPagePerson, 'status' | 'closedBy'>): string {
-  return hasWithdrawnTeam(captain) ? TEAM_PAGE_TEXT.captainWithdrew : TEAM_PAGE_TEXT.captain;
+/** «Kaptein», «Har trukket laget» når hen har gjort det, eller «Ikke påmeldt» uten plass i runden (#3192). */
+export function captainStatusLine(captain: Pick<AppTeamPagePerson, 'status' | 'closedBy' | 'notInRound'>): string {
+  if (hasWithdrawnTeam(captain)) return TEAM_PAGE_TEXT.captainWithdrew;
+  return captain.notInRound ? TEAM_PAGE_TEXT.notSignedUp : TEAM_PAGE_TEXT.captain;
 }
 
 /** Medspillerens egen linje: med på laget eller ikke, og hvem som svarte (#3192). */
@@ -126,6 +127,7 @@ export function teamProgressLine(team: Pick<AppTeamPageTeam, 'game' | 'captain' 
 export function teamMetaLine(team: AppTeamPageTeam): string {
   if (team.kind === 'captain') {
     if (isClosedTeam(team)) return [team.game.name, TEAM_PAGE_TEXT.metaCaptainOut].join(' · ');
+    if (isCaptainOut(team)) return [team.game.name, TEAM_PAGE_TEXT.metaMemberOut].join(' · ');
     const own = team.myStatus === 'approved' ? TEAM_PAGE_TEXT.metaCaptainIn : TEAM_PAGE_TEXT.metaCaptainWaiting;
     return [team.game.name, own, teamProgressLine(team)].join(' · ');
   }
@@ -133,8 +135,12 @@ export function teamMetaLine(team: AppTeamPageTeam): string {
 }
 
 /** Raden på runden og påmeldingen: «Laget ditt · 2 av 3 har svart ja». Et avslått lag har ingen tall (#3192). */
-export function teamLinkLine(team: Pick<AppTeamPageTeam, 'game' | 'captain' | 'members'>): string {
-  const line = isClosedTeam(team) ? TEAM_PAGE_TEXT.metaCaptainOut : teamProgressLine(team);
+export function teamLinkLine(team: Pick<AppTeamPageTeam, 'kind' | 'game' | 'captain' | 'members'>): string {
+  const line = isClosedTeam(team)
+    ? TEAM_PAGE_TEXT.metaCaptainOut
+    : team.kind === 'captain' && isCaptainOut(team)
+      ? TEAM_PAGE_TEXT.metaMemberOut
+      : teamProgressLine(team);
   return `${TEAM_PAGE_TEXT.yourTeam} · ${line}`;
 }
 

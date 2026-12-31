@@ -42,10 +42,15 @@ export function isClosedTeam(team: Pick<AppTeamPageTeam, 'captain'>): boolean {
   return isTeamClosed(team.captain);
 }
 
-/** Plassene ingen rad holder. 0 når formatet ikke har en lagstørrelse, når laget ikke er påmeldt, og når runden har startet. */
+/** Plassene ingen rad holder. 0 uten lagstørrelse, når laget eller kapteinen ikke er påmeldt, og når runden har startet. */
 export function freeSlotCount(team: Pick<AppTeamPageTeam, 'game' | 'captain' | 'members'>): number {
-  if (isClosedTeam(team) || team.game.started) return 0;
+  if (isClosedTeam(team) || isCaptainOut(team) || team.game.started) return 0;
   return freeSlotsOf(team.game.teamSize, team.members.filter((m) => !m.turnedDown && !m.onOtherTeam).length);
+}
+
+/** #3192: arrangøren har tatt kapteinen ut av runden. Kapteinsrollen kan fortsatt gis bort. */
+export function isCaptainOut(team: Pick<AppTeamPageTeam, 'captain'>): boolean {
+  return team.captain?.notInRound === true;
 }
 
 /** Kan kapteinen bytte ut denne raden med en venn? Bare for den som selv takket nei, og når laget har plass. */
@@ -55,6 +60,7 @@ export function canSwapMember(
 ): boolean {
   return (
     canEditTeam(team) &&
+    !isCaptainOut(team) &&
     memberState(member.status) === 'declined' &&
     !member.turnedDown &&
     hasSeatForSwap(team.game.teamSize, team.members)
@@ -94,7 +100,7 @@ export function teamLineup(team: AppTeamPageTeam): LineupEntry[] {
       name: team.captain.displayName,
       isYou: team.kind === 'captain' || team.captain.requestId === team.myRowId,
       captain: !hasWithdrawnTeam(team.captain),
-      faded: hasWithdrawnTeam(team.captain),
+      faded: hasWithdrawnTeam(team.captain) || isCaptainOut(team),
       declined: memberState(team.captain.status) === 'declined',
     });
   }

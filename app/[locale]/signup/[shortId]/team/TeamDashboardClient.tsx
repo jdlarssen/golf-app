@@ -81,6 +81,8 @@ type PersonDisplay = {
   status: Status;
   /** #3192: as on the teammate. */
   closedBy?: 'self' | 'organiser';
+  /** #3192: the organiser took them off the round: no seat to fill or swap. */
+  notInRound?: true;
 };
 
 /**
@@ -350,12 +352,13 @@ function TeamView({
   const isCaptain = props.mode === 'captain';
   // #3192: a captain whose request is closed has no seats to fill.
   const teamClosed = isTeamClosed(isCaptain ? { status: props.myStatus } : props.captain);
+  const captainOut = props.captain?.notInRound === true;
   const canEdit = isCaptain && !props.signupsClosed && !teamClosed;
   const members = orderedMembers(props.members);
   const seated = members.filter((m) => !m.turnedDown && !m.onOtherTeam);
   // Once the round has started no seat can be filled.
-  const free = teamClosed || props.started ? 0 : freeSlotCount(props.teamSize, seated.length);
-  const canSwap = canEdit && hasSeatForSwap(props.teamSize, members);
+  const free = teamClosed || captainOut || props.started ? 0 : freeSlotCount(props.teamSize, seated.length);
+  const canSwap = canEdit && !captainOut && hasSeatForSwap(props.teamSize, members);
   const go = (next: Screen) => {
     clearMessages();
     setMenuFor(null);
@@ -423,22 +426,25 @@ function TeamView({
 
   const { yes, of } = answeredYes(props.captain, props.members, props.started);
   const own = ownAnswer(props);
-  const onTeam = own === 'in' || own === 'waiting';
+  const onTeam = (own === 'in' || own === 'waiting') && !(isCaptain && captainOut);
   const captainMeta = teamClosed
     ? tt('captainOut')
-    : [
-        props.myStatus === 'approved' ? tt('captainIn') : tt('captainWaiting'),
-        free > 0 ? tt('freeSeats', { count: free }) : tt('progress', { yes, of }),
-      ].join(' · ');
+    : captainOut
+      ? tt('memberOut')
+      : [
+          props.myStatus === 'approved' ? tt('captainIn') : tt('captainWaiting'),
+          free > 0 ? tt('freeSeats', { count: free }) : tt('progress', { yes, of }),
+        ].join(' · ');
   const meta = isCaptain ? captainMeta : tt(OWN_LINE[own]);
 
   const withdrawn = props.captain !== null && hasWithdrawnTeam(props.captain);
+  const captainFaded = withdrawn || captainOut;
 
   // The lineup: the captain first with the «K», then the teammates, then the
   // free seats dashed. Someone who has not said yes stands pale.
   const lineup = [
     ...(props.captain
-      ? [{ key: props.captain.requestId, person: props.captain, captain: !withdrawn, faded: withdrawn }]
+      ? [{ key: props.captain.requestId, person: props.captain, captain: !withdrawn, faded: captainFaded }]
       : []),
     // Your own row always shows, also when it holds no seat.
     ...members
@@ -522,13 +528,17 @@ function TeamView({
         <ul className="rounded-[18px] bg-surface py-1" data-testid="team-rows">
           {!isCaptain && props.captain && (
             <li className="flex min-h-[60px] items-center gap-3 px-3.5 py-2" data-testid="team-row-captain">
-              <Disc initials={nameInitials(props.captain.displayName)} faded={withdrawn} />
+              <Disc initials={nameInitials(props.captain.displayName)} faded={captainFaded} />
               <span className="min-w-0 flex-1">
-                <span className={`block truncate text-base font-medium ${withdrawn ? 'text-muted' : 'text-text'}`}>
+                <span className={`block truncate text-base font-medium ${captainFaded ? 'text-muted' : 'text-text'}`}>
                   {props.captain.displayName}
                 </span>
                 <span className="mt-0.5 block text-[13px] text-muted">
-                  {withdrawn ? tt('captainWithdrew') : tp('captain')}
+                  {withdrawn
+                    ? tt('captainWithdrew')
+                    : captainOut
+                      ? t('memberStatus.notSignedUp')
+                      : tp('captain')}
                 </span>
               </span>
             </li>

@@ -108,7 +108,14 @@ describe('tegningens ord', () => {
     expect(captainStatusLine({ status: 'approved' })).toBe('Kaptein');
     expect(captainStatusLine({ status: 'rejected', closedBy: 'organiser' })).toBe('Kaptein');
     expect(captainStatusLine({ status: 'withdrawn', closedBy: 'self' })).toBe('Har trukket laget');
+    expect(captainStatusLine({ status: 'approved', notInRound: true })).toBe('Ikke påmeldt');
     expect(source.signup.teamPage.captainWithdrew).toBe('Har trukket laget');
+  });
+
+  it('#3192: kapteinen er tatt ut av runden: ingen plasser og ingen tall', () => {
+    const value = team({ captain: { ...team().captain!, notInRound: true }, members: [member('Ola Kompis', 'approved')] });
+    expect(teamMetaLine(value)).toBe('Onsdagsgolfen · du er ikke påmeldt');
+    expect(teamLinkLine(value)).toBe('Laget ditt · du er ikke påmeldt');
   });
 
   it('#3192: serverens nei til en ny kaptein er nettets setning', () => {

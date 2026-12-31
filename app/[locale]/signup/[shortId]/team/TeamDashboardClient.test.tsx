@@ -51,6 +51,7 @@ function renderTeam(
     captainStatus?: 'rejected' | 'withdrawn';
     teamSize?: number;
     members?: [];
+    captainOut?: true;
     canSignUpOwnTeam?: true;
   } = {},
 ) {
@@ -69,7 +70,7 @@ function renderTeam(
       inCup={inCup}
       canSignUpOwnTeam={over.canSignUpOwnTeam}
       picker={mode === 'captain' ? { friends: [INGRID], friendLinkPath: null } : null}
-      captain={{ requestId: 'cap-1', userId: 'u-cap', displayName: 'Martin Berg', status: over.captainStatus ?? 'approved', ...(over.captainStatus ? { closedBy: over.captainStatus === 'withdrawn' ? ('self' as const) : ('organiser' as const) } : {}) }}
+      captain={{ requestId: 'cap-1', userId: 'u-cap', displayName: 'Martin Berg', status: over.captainStatus ?? 'approved', ...(over.captainStatus ? { closedBy: over.captainStatus === 'withdrawn' ? ('self' as const) : ('organiser' as const) } : {}), ...(over.captainOut ? { notInRound: true as const } : {}) }}
       members={over.members ?? [
         { requestId: 'req-ola', userId: 'u-ola', displayName: 'Ola Kompis', status: 'approved', isGuest: false, hasSeat: true, ...over.ola },
         { requestId: 'req-kari', userId: 'u-kari', displayName: 'Kari Nord', status: 'pending', isGuest: false, ...over.kari },
@@ -230,6 +231,17 @@ describe('TeamDashboardClient — the captain (#2840 del 5)', () => {
     expect(within(screen.getByTestId('team-row-req-ola')).getByText('Ikke påmeldt')).toBeInTheDocument();
   });
 
+  it('#3192: a captain taken off the round is told so, and has no seat to fill', () => {
+    renderTeam('captain', 'cap-1', false, false, false, { captainOut: true, teamSize: 6 });
+    expect(screen.getByText('Du er ikke påmeldt')).toBeInTheDocument();
+    expect(screen.queryByText('Ledig plass')).toBeNull();
+    expect(screen.queryByTestId('team-pick-friend')).toBeNull();
+    expect(screen.queryByTestId('team-swap')).toBeNull();
+    expect(screen.queryByText('Du kan endre laget til arrangøren stenger påmeldingen.')).toBeNull();
+    // The captaincy can still be handed over.
+    expect(openMenu('req-ola').getByText('Gi kapteinsrollen')).toBeInTheDocument();
+  });
+
   it('#3192: with nobody to list, the empty list is not drawn', () => {
     renderTeam('captain', 'cap-1', false, false, false, { captainStatus: 'rejected', members: [] });
     expect(screen.queryByTestId('team-rows')).toBeNull();
@@ -325,6 +337,13 @@ describe('TeamDashboardClient — the teammate', () => {
     const lineup = within(screen.getByRole('list', { name: 'Laget' }));
     expect(lineup.queryByText('K')).toBeNull();
     expect(lineup.getByText('Martin')).toHaveClass('text-muted');
+  });
+
+  it('#3192: a teammate reads «Ikke påmeldt» by a captain who is not in the round', () => {
+    renderTeam('member', 'req-ola', false, false, false, { captainOut: true });
+    const row = within(screen.getByTestId('team-row-captain'));
+    expect(row.getByText('Ikke påmeldt')).toBeInTheDocument();
+    expect(row.getByText('Martin Berg')).toHaveClass('text-muted');
   });
 
   it("#3192: a captain the organiser turned down is still the team's captain", () => {

@@ -1016,11 +1016,13 @@ describe('loadTeamDashboard', () => {
     ['the organiser put the friend on another team', [{ user_id: CAPTAIN_ID, team_number: 1 }, { user_id: FRIEND_ID, team_number: 2 }]],
     ['the friend has a seat of their own and the team has none yet', [{ user_id: FRIEND_ID, team_number: null }]],
   ])('audit 2026-11-20: an old invitation does not show a member placed elsewhere (%s)', async (_label, seats) => {
+    // A captain without a seat waits for the organiser: the team has none yet.
+    const status = seats.some((seat) => seat.user_id === CAPTAIN_ID) ? 'approved' : 'pending';
     adminMock = buildSupabaseMock([
       myRow({}),
       {
         data: [
-          { id: CAPTAIN_REQUEST_ID, user_id: CAPTAIN_ID, status: 'approved', is_team_captain: true, team_name: 'Lag A', team_request_id: null },
+          { id: CAPTAIN_REQUEST_ID, user_id: CAPTAIN_ID, status, is_team_captain: true, team_name: 'Lag A', team_request_id: null },
           { id: CHILD_REQUEST_ID, user_id: MATE_ID, status: 'pending', is_team_captain: false, team_name: 'Lag A', team_request_id: CAPTAIN_REQUEST_ID },
           { id: OLD_REQUEST_ID, user_id: FRIEND_ID, status: 'approved', is_team_captain: false, team_name: 'Lag A', team_request_id: CAPTAIN_REQUEST_ID },
         ],
@@ -1441,5 +1443,49 @@ describe('#3192: a teammate without a team is shown the way to a team of their o
   ])('not %s', async (_label, over) => {
     round({}, over);
     expect(await offered()).toBeUndefined();
+  });
+});
+
+describe('#3192: a captain the organiser took off the round', () => {
+  const request = (over: TableRow): TableRow => ({
+    game_id: GAME_ID, status: 'approved', is_team_captain: false, team_name: 'Lag A', team_request_id: CAPTAIN_REQUEST_ID, decided_by_user_id: null, decided_at: null, ...over,
+  });
+  /** A team of three: the teammate still has their seat, the captain has none. */
+  function round(captain: TableRow = {}) {
+    getGameByShortIdMock.mockResolvedValue(makeGame());
+    const db = tableDouble({
+      users: [{ id: FRIEND_ID, deleted_at: null, is_guest: false }],
+      game_registration_requests: [
+        request({ id: CAPTAIN_REQUEST_ID, user_id: CAPTAIN_ID, is_team_captain: true, team_request_id: null, ...captain }),
+        request({ id: CHILD_REQUEST_ID, user_id: MATE_ID }),
+      ],
+      game_players: [{ game_id: GAME_ID, user_id: MATE_ID, team_number: 1, flight_number: 1, withdrawn_at: null }],
+    });
+    adminMock = db as unknown as typeof adminMock;
+    return db;
+  }
+  async function page(userId: string) {
+    const view = await loadTeamDashboard(SHORT_ID, userId);
+    if (view.kind !== 'captain' && view.kind !== 'member') throw new Error(`expected a team, got ${view.kind}`);
+    return view;
+  }
+
+  it.each([CAPTAIN_ID, MATE_ID])('is told apart, and the teammate with a seat stays on the team, seen by %s', async (viewer) => {
+    round();
+    const view = await page(viewer);
+    expect(view.captain).toMatchObject({ status: 'approved', notInRound: true });
+    expect(view.members).toEqual([expect.objectContaining({ userId: MATE_ID, status: 'approved', hasSeat: true })]);
+  });
+
+  it('is not said of a captain who waits for the organiser', async () => {
+    round({ status: 'pending' });
+    expect((await page(CAPTAIN_ID)).captain).not.toHaveProperty('notInRound');
+  });
+
+  it('cannot add a friend', async () => {
+    const db = round();
+    expect(await addTeamMemberCore(CAPTAIN_ID, { shortId: SHORT_ID, friendId: FRIEND_ID })).toEqual({ ok: false, error: 'not_found' });
+    expect(db.tables.game_registration_requests).toHaveLength(2);
+    expect(notifyInvitedToTeamMock).not.toHaveBeenCalled();
   });
 });
