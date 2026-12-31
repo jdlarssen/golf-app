@@ -29,20 +29,28 @@ type Round = {
   config: unknown;
   /** Who wins which hole, as seats. They have one stroke less than the others. */
   won: Record<number, number[]>;
-  through: number;
+  /** The last hole with a score: one number for everybody, or one per seat. */
+  through: number | number[];
   hidden?: boolean;
   /** Seat and hole without a score. */
   missing?: [seat: number, hole: number][];
+  /** Seats that have delivered their card. */
+  delivered?: number[];
 };
 
-const bestBall = (from: number, to: number, pairing: '12-34' | '13-24', per: 'hole' | 'part'): MixedRoundPart => ({
+const bestBall = (from: number, to: number, pairing: '12-34' | '13-24', per: 'hole' | 'part', points = 1): MixedRoundPart => ({
   from,
   to,
   game: 'best_ball',
   pairing,
   per,
-  points: 1,
+  points,
 });
+const allAgainstAll = (
+  from: number,
+  to: number,
+  over: { per?: 'hole' | 'part'; tie?: 'none' | 'carry'; points?: number } = {},
+): MixedRoundPart => ({ from, to, game: 'all', per: 'hole', tie: 'none', points: 1, ...over });
 const nineNine = (per: 'hole' | 'part') =>
   buildMixedRoundConfig({ parts: [bestBall(1, 9, '12-34', per), bestBall(10, 18, '13-24', per)] });
 
@@ -94,7 +102,61 @@ const ROUNDS: Round[] = [
     won: {},
     through: 0,
   },
+  // Selma leads 3-2 on holes 1 to 6, and Tuva has no score on hole 5. Even has not delivered.
+  {
+    name: 'åpent hull, én ikke levert',
+    config: buildMixedRoundConfig({ parts: [allAgainstAll(1, 6, { per: 'part', points: 5 }), allAgainstAll(7, 18)] }),
+    won: { 1: [1], 2: [1], 3: [1], 4: [3], 6: [3] },
+    through: 18,
+    missing: [[3, 5]],
+    delivered: [1, 2, 3],
+  },
+  // Selma and Aksel have won holes 1 to 9. Withdraw Even: the round ends after hole 3, and the sum is lost.
+  {
+    name: 'stopp, samlet sum',
+    config: buildMixedRoundConfig({
+      parts: [bestBall(1, 9, '12-34', 'part', 5), allAgainstAll(10, 18)],
+      withdrawal: 'stop',
+    }),
+    won: { 1: [1], 2: [1], 3: [1], 4: [1], 5: [1] },
+    through: [9, 9, 9, 3],
+  },
+  // Holes 10 to 18 give one sum, and nobody has played past hole 13. Selma lacks it on her own card.
+  {
+    name: 'midt i en del',
+    config: buildMixedRoundConfig({ parts: [bestBall(1, 9, '12-34', 'hole'), bestBall(10, 18, '12-34', 'part', 3)] }),
+    won: { 1: [1], 10: [1], 11: [3] },
+    through: 13,
+    missing: [[1, 13]],
+    delivered: [2, 3, 4],
+  },
+  // Aksel wins hole 5 when Even is withdrawn, and nobody does otherwise.
+  {
+    name: 'trekk redder poengene',
+    config: buildMixedRoundConfig({ parts: [allAgainstAll(1, 18)] }),
+    won: { 1: [1], 5: [2] },
+    through: 18,
+    missing: [[4, 5]],
+    delivered: [1, 2, 3],
+  },
+  // Holes 2 to 4 are level, and their points wait on hole 5, where Even has no score.
+  {
+    name: 'flyttede poeng',
+    config: buildMixedRoundConfig({ parts: [allAgainstAll(1, 18, { tie: 'carry' })] }),
+    won: { 1: [1] },
+    through: 18,
+    missing: [[4, 5]],
+    delivered: [1, 2, 3, 4],
+  },
 ];
+
+/** The holes a seat has a score on. */
+function holesOf({ through, missing }: Round, seat: number): number[] {
+  const last = typeof through === 'number' ? through : (through[seat - 1] ?? 0);
+  return Array.from({ length: last }, (_, i) => i + 1).filter(
+    (hole) => !missing?.some(([s, h]) => s === seat && h === hole),
+  );
+}
 
 type Admin = ReturnType<typeof getAdminClient>;
 
@@ -206,24 +268,31 @@ async function seedRound(
     await admin.from('games').update({ status: 'active', started_at: now }).eq('id', game.id).select('id'),
     1,
   );
-  const isMissing = (seat: number, hole: number) =>
-    round.missing?.some(([s, h]) => s === seat && h === hole) ?? false;
-  const scores = Array.from({ length: round.through }, (_, i) => i + 1).flatMap((hole) =>
-    players.flatMap((user_id, i) =>
-      isMissing(i + 1, hole)
-        ? []
-        : {
-            game_id: game.id,
-            user_id,
-            hole_number: hole,
-            strokes: (course.parOf.get(hole) ?? 4) - (round.won[hole]?.includes(i + 1) ? 1 : 0),
-            entered_by: user_id,
-            client_updated_at: now,
-          },
-    ),
+  const scores = players.flatMap((user_id, i) =>
+    holesOf(round, i + 1).map((hole) => ({
+      game_id: game.id,
+      user_id,
+      hole_number: hole,
+      strokes: (course.parOf.get(hole) ?? 4) - (round.won[hole]?.includes(i + 1) ? 1 : 0),
+      entered_by: user_id,
+      client_updated_at: now,
+    })),
   );
   if (scores.length > 0) {
     rowsOf('scores', await admin.from('scores').insert(scores).select('id'), scores.length);
+  }
+  // After the strokes: a delivered card takes no more of them.
+  for (const user_id of players.filter((_, i) => round.delivered?.includes(i + 1))) {
+    rowsOf(
+      'delivered',
+      await admin
+        .from('game_players')
+        .update({ submitted_at: now, submitted_by_user_id: user_id })
+        .eq('game_id', game.id)
+        .eq('user_id', user_id)
+        .select('user_id'),
+      1,
+    );
   }
   return game.id;
 }
