@@ -284,7 +284,11 @@ export type RootStackParamList = {
    */
   InvitationLink: { token: string };
   /** Den delte påmeldingslenka (#2748). `src` er lenkas `?src=`, som følger med påmeldingen. */
-  RoundInvite: { shortId: string; src: string | null };
+  /**
+   * `toSignup` er satt når du trykket «Til påmeldingen» (#3192): et nytt tall per trykk,
+   * og skjermen viser påmeldingen, ikke beskjeden om et svar du ga før.
+   */
+  RoundInvite: { shortId: string; src: string | null; toSignup?: number };
   /** #2840 del 3: lagsiden, fra påmeldingen, runden og lagvarslene (`/signup/<kode>/team`). */
   TeamPage: { shortId: string };
   /**
