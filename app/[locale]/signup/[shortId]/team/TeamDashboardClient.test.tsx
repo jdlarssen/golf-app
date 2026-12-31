@@ -52,6 +52,7 @@ function renderTeam(
     teamSize?: number;
     members?: [];
     captainOut?: true;
+    captainSeated?: true;
     canSignUpOwnTeam?: true;
   } = {},
 ) {
@@ -70,7 +71,7 @@ function renderTeam(
       inCup={inCup}
       canSignUpOwnTeam={over.canSignUpOwnTeam}
       picker={mode === 'captain' ? { friends: [INGRID], friendLinkPath: null } : null}
-      captain={{ requestId: 'cap-1', userId: 'u-cap', displayName: 'Martin Berg', status: over.captainStatus ?? 'approved', ...(over.captainStatus ? { closedBy: over.captainStatus === 'withdrawn' ? ('self' as const) : ('organiser' as const) } : {}), ...(over.captainOut ? { notInRound: true as const } : {}) }}
+      captain={{ requestId: 'cap-1', userId: 'u-cap', displayName: 'Martin Berg', status: over.captainStatus ?? 'approved', ...(over.captainStatus ? { closedBy: over.captainStatus === 'withdrawn' ? ('self' as const) : ('organiser' as const) } : {}), ...(over.captainOut ? { notInRound: true as const } : {}), ...(over.captainSeated ? { hasSeat: true as const } : {}) }}
       members={over.members ?? [
         { requestId: 'req-ola', userId: 'u-ola', displayName: 'Ola Kompis', status: 'approved', isGuest: false, hasSeat: true, ...over.ola },
         { requestId: 'req-kari', userId: 'u-kari', displayName: 'Kari Nord', status: 'pending', isGuest: false, ...over.kari },
@@ -239,7 +240,20 @@ describe('TeamDashboardClient — the captain (#2840 del 5)', () => {
     expect(screen.queryByTestId('team-swap')).toBeNull();
     expect(screen.queryByText('Du kan endre laget til arrangøren stenger påmeldingen.')).toBeNull();
     // The captaincy can still be handed over.
-    expect(openMenu('req-ola').getByText('Gi kapteinsrollen')).toBeInTheDocument();
+    const ola = openMenu('req-ola');
+    expect(ola.getByText('Gi kapteinsrollen')).toBeInTheDocument();
+    expect(ola.queryByText('Fjern fra laget')).toBeNull();
+    expect(openMenu('req-kari').queryByText('Fjern fra laget')).toBeNull();
+  });
+
+  it.each(['captain', 'member'] as const)('#3192: a captain who withdrew and is added again stands as captain, seen by the %s', (mode) => {
+    renderTeam(mode, mode === 'captain' ? 'cap-1' : 'req-ola', false, false, false, { captainStatus: 'withdrawn', captainSeated: true });
+    expect(screen.queryByText('Laget er ikke påmeldt')).toBeNull();
+    expect(screen.queryByText('Har trukket laget')).toBeNull();
+    if (mode === 'captain') expect(screen.getByText(/^Påmeldt · /)).toBeInTheDocument();
+    else expect(within(screen.getByTestId('team-row-captain')).getByText('Martin Berg')).toHaveClass('text-text');
+    // The request is still closed: nothing here can be changed.
+    for (const id of ['team-pick-friend', 'team-swap', 'team-row-menu']) expect(screen.queryByTestId(id)).toBeNull();
   });
 
   it('#3192: with nobody to list, the empty list is not drawn', () => {

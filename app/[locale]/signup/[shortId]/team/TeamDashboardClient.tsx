@@ -16,6 +16,7 @@ import {
   hasWithdrawnTeam,
   isOffTheTeam,
   isTeamClosed,
+  isTeamOut,
   memberState,
   menuActions,
   orderedMembers,
@@ -83,6 +84,8 @@ type PersonDisplay = {
   closedBy?: 'self' | 'organiser';
   /** #3192: the organiser took them off the round: no seat to fill or swap. */
   notInRound?: true;
+  /** #3192: the request is closed, and the organiser added them again. */
+  hasSeat?: true;
 };
 
 /**
@@ -427,12 +430,12 @@ function TeamView({
   const { yes, of } = answeredYes(props.captain, props.members, props.started);
   const own = ownAnswer(props);
   const onTeam = (own === 'in' || own === 'waiting') && !(isCaptain && captainOut);
-  const captainMeta = teamClosed
+  const captainMeta = isTeamOut(props.captain ?? { status: props.myStatus })
     ? tt('captainOut')
     : captainOut
       ? tt('memberOut')
       : [
-          props.myStatus === 'approved' ? tt('captainIn') : tt('captainWaiting'),
+          props.myStatus === 'approved' || teamClosed ? tt('captainIn') : tt('captainWaiting'),
           free > 0 ? tt('freeSeats', { count: free }) : tt('progress', { yes, of }),
         ].join(' · ');
   const meta = isCaptain ? captainMeta : tt(OWN_LINE[own]);
@@ -545,7 +548,7 @@ function TeamView({
           )}
           {rows.map((m) => {
             const state = memberState(m.status);
-            const actions = canEdit ? menuActions(m) : [];
+            const actions = canEdit ? menuActions(m, captainOut) : [];
             const status =
               state === 'declined' || m.notInRound
                 ? m.closedBy === 'self'

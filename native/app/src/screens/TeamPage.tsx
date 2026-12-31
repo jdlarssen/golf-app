@@ -346,7 +346,7 @@ function TeamView({
             {rows.map(({ person, captain }) => {
               const state = memberState(person.status);
               const pale = captain && (hasWithdrawnTeam(person) || person.notInRound === true);
-              const actions = team.kind === 'captain' && editable ? menuActions(person) : [];
+              const actions = team.kind === 'captain' && editable ? menuActions(person, isCaptainOut(team)) : [];
               const swap = actions.length === 0 && canSwapMember(team, person);
               return (
                 <View key={person.requestId} style={[styles.row, swap && stacked && styles.rowStacked]} testID={`team-page-row-${person.requestId}`}>
@@ -426,6 +426,7 @@ function TeamView({
       <MemberSheet
         shortId={shortId}
         member={menuFor}
+        captainOut={isCaptainOut(team)}
         onClose={() => setMenuFor(null)}
         onAction={onMenu}
         onResent={(member) => {
@@ -464,6 +465,7 @@ function RowAction({ label, onPress, testID }: { label: string; onPress: () => v
 function MemberSheet({
   shortId,
   member,
+  captainOut,
   onClose,
   onAction,
   onResent,
@@ -471,6 +473,7 @@ function MemberSheet({
 }: {
   shortId: string;
   member: AppTeamPageMember | null;
+  captainOut: boolean;
   onClose: () => void;
   onAction: (member: AppTeamPageMember, action: Exclude<MenuAction, 'resend'>) => void;
   onResent: (member: AppTeamPageMember) => void;
@@ -482,7 +485,7 @@ function MemberSheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TeamPageActionFailure | null>(null);
   const sending = useRef(false);
-  const actions = member ? menuActions(member) : [];
+  const actions = member ? menuActions(member, captainOut) : [];
 
   const close = () => {
     if (sending.current) return;

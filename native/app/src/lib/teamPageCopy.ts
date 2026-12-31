@@ -8,7 +8,7 @@ import type { AppTeamPageMember, AppTeamPagePerson, AppTeamPageTeam } from '../.
 import type { TeamPageActionFailure, TeamPageLoadFailure } from '../data/teamPage';
 import { ROUND_INVITE_TEXT, describeRoundInviteLoadFailure } from './roundInviteCopy';
 import { OFFLINE_NOTE } from './rosterCopy';
-import { answeredYes, freeSlotCount, hasWithdrawnTeam, isCaptainOut, isClosedTeam, memberState, ownAnswer, type OwnAnswer } from './teamPageModel';
+import { answeredYes, freeSlotCount, hasWithdrawnTeam, isCaptainOut, isTeamOut, memberState, ownAnswer, type OwnAnswer } from './teamPageModel';
 import { TEAM_SIGNUP_TEXT, firstName } from './teamSignupCopy';
 import { WEB_LINK_TEXT } from './webLink';
 
@@ -86,7 +86,7 @@ export function memberStatusLine(member: Pick<AppTeamPageMember, 'status' | 'clo
 }
 
 /** «Kaptein», «Har trukket laget» når hen har gjort det, eller «Ikke påmeldt» uten plass i runden (#3192). */
-export function captainStatusLine(captain: Pick<AppTeamPagePerson, 'status' | 'closedBy' | 'notInRound'>): string {
+export function captainStatusLine(captain: Pick<AppTeamPagePerson, 'status' | 'closedBy' | 'notInRound' | 'hasSeat'>): string {
   if (hasWithdrawnTeam(captain)) return TEAM_PAGE_TEXT.captainWithdrew;
   return captain.notInRound ? TEAM_PAGE_TEXT.notSignedUp : TEAM_PAGE_TEXT.captain;
 }
@@ -126,9 +126,9 @@ export function teamProgressLine(team: Pick<AppTeamPageTeam, 'game' | 'captain' 
  */
 export function teamMetaLine(team: AppTeamPageTeam): string {
   if (team.kind === 'captain') {
-    if (isClosedTeam(team)) return [team.game.name, TEAM_PAGE_TEXT.metaCaptainOut].join(' · ');
+    if (isTeamOut(team.captain)) return [team.game.name, TEAM_PAGE_TEXT.metaCaptainOut].join(' · ');
     if (isCaptainOut(team)) return [team.game.name, TEAM_PAGE_TEXT.metaMemberOut].join(' · ');
-    const own = team.myStatus === 'approved' ? TEAM_PAGE_TEXT.metaCaptainIn : TEAM_PAGE_TEXT.metaCaptainWaiting;
+    const own = team.myStatus !== 'pending' ? TEAM_PAGE_TEXT.metaCaptainIn : TEAM_PAGE_TEXT.metaCaptainWaiting;
     return [team.game.name, own, teamProgressLine(team)].join(' · ');
   }
   return [team.game.name, OWN_LINE[ownAnswer(team)]].join(' · ');
@@ -136,7 +136,7 @@ export function teamMetaLine(team: AppTeamPageTeam): string {
 
 /** Raden på runden og påmeldingen: «Laget ditt · 2 av 3 har svart ja». Et avslått lag har ingen tall (#3192). */
 export function teamLinkLine(team: Pick<AppTeamPageTeam, 'kind' | 'game' | 'captain' | 'members'>): string {
-  const line = isClosedTeam(team)
+  const line = isTeamOut(team.captain)
     ? TEAM_PAGE_TEXT.metaCaptainOut
     : team.kind === 'captain' && isCaptainOut(team)
       ? TEAM_PAGE_TEXT.metaMemberOut

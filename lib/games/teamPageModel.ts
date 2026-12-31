@@ -80,12 +80,12 @@ export function hasSeatForSwap(
  * team count (#3192).
  */
 export function answeredYes(
-  captain: Pick<AppTeamPagePerson, 'status' | 'notInRound'> | null,
+  captain: Pick<AppTeamPagePerson, 'status' | 'notInRound' | 'hasSeat'> | null,
   members: readonly Pick<AppTeamPageMember, 'status' | 'notInRound' | 'onOtherTeam'>[],
   started: boolean,
 ): { yes: number; of: number } {
   const captainIn =
-    captain !== null && memberState(captain.status) !== 'declined' && !captain.notInRound ? 1 : 0;
+    captain !== null && !isTeamOut(captain) && !captain.notInRound ? 1 : 0;
   const active = members.filter(
     (m) => memberState(m.status) !== 'declined' && !m.onOtherTeam && !(started && m.notInRound),
   );
@@ -95,17 +95,25 @@ export function answeredYes(
   };
 }
 
-/** The captain's request is closed. `captain` is null when the row is unknown. */
+/** The captain's request is closed: nothing can be changed. `captain` is null when the row is unknown. */
 export function isTeamClosed(captain: { status: TeamRequestStatus } | null): boolean {
   return captain !== null && memberState(captain.status) === 'declined';
+}
+
+/**
+ * #3192: the team is not signed up: the captain's request is closed, and the
+ * organiser has not added them to the round again (`hasSeat`).
+ */
+export function isTeamOut(captain: Pick<AppTeamPagePerson, 'status' | 'hasSeat'> | null): boolean {
+  return isTeamClosed(captain) && !captain?.hasSeat;
 }
 
 /**
  * #3192: the captain withdrew the team: no captain any more, and pale. One the
  * organiser turned down is still the captain of a team that is not signed up.
  */
-export function hasWithdrawnTeam(captain: Pick<AppTeamPagePerson, 'status' | 'closedBy'>): boolean {
-  return isTeamClosed(captain) && captain.closedBy === 'self';
+export function hasWithdrawnTeam(captain: Pick<AppTeamPagePerson, 'status' | 'closedBy' | 'hasSeat'>): boolean {
+  return isTeamOut(captain) && captain.closedBy === 'self';
 }
 
 /** #3192: said yes, but the roster does not have them on this team. */
@@ -146,10 +154,15 @@ export function ownAnswer(team: {
 
 export type MenuAction = 'resend' | 'transfer' | 'remove';
 
-/** What «•••» holds for this teammate. Empty: no «•••». */
+/**
+ * What «•••» holds for this teammate. Empty: no «•••». `captainOut`: the captain
+ * is not in the round, and removes nobody (#3192).
+ */
 export function menuActions(
   member: Pick<AppTeamPageMember, 'status' | 'isGuest' | 'seatOnly' | 'hasSeat'>,
+  captainOut: boolean,
 ): MenuAction[] {
+  if (captainOut) return menuActions(member, false).filter((action) => action !== 'remove');
   if (member.seatOnly) return [];
   switch (memberState(member.status)) {
     case 'pending':

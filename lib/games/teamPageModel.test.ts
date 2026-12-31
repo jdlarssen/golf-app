@@ -4,6 +4,9 @@ import {
   freeSlotCount,
   hasTeamPage,
   memberState,
+  hasWithdrawnTeam,
+  isTeamClosed,
+  isTeamOut,
   menuActions,
   orderedMembers,
   ownAnswer,
@@ -61,6 +64,21 @@ describe('teamPageModel', () => {
     [{ status: 'withdrawn', isGuest: false }, []],
   ] as const)('menu for %j is %j', (member, actions) => {
     expect(menuActions(member)).toEqual(actions);
+  });
+
+  it('#3192: a captain who is not in the round removes nobody', () => {
+    const seated = { status: 'approved', isGuest: false, hasSeat: true } as const;
+    expect(menuActions(seated, true)).toEqual(['transfer']);
+    expect(menuActions({ status: 'pending', isGuest: false }, true)).toEqual(['resend']);
+    expect(menuActions({ status: 'approved', isGuest: false }, true)).toEqual([]);
+  });
+
+  it('#3192: a captain with a closed request and a seat again is on the team, which cannot be changed', () => {
+    const back = { status: 'withdrawn', closedBy: 'self', hasSeat: true } as const;
+    expect([hasWithdrawnTeam(back), isTeamOut(back), isTeamClosed(back)]).toEqual([false, false, true]);
+    expect(answeredYes(back, [{ status: 'approved' }], false)).toEqual({ yes: 2, of: 2 });
+    const gone = { status: 'withdrawn', closedBy: 'self' } as const;
+    expect([hasWithdrawnTeam(gone), isTeamOut(gone), isTeamClosed(gone)]).toEqual([true, true, true]);
   });
 
   // The way to the team page after signing up (#2840 del 5): the captain, and a
