@@ -24,7 +24,7 @@
 // skjermen som åpnet den (påmeldingen, runden, innboksen).
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type {
@@ -233,6 +233,7 @@ function TeamView({
   const dockInset = useBottomInsetUnlessKeyboard();
   const [menuFor, setMenuFor] = useState<AppTeamPageMember | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const stacked = useWindowDimensions().fontScale > STACKED;
   const editable = canEditTeam(team);
   const title = teamTitle(team);
   const free = freeSlotCount(team);
@@ -346,8 +347,9 @@ function TeamView({
               const state = memberState(person.status);
               const pale = captain && (hasWithdrawnTeam(person) || person.notInRound === true);
               const actions = team.kind === 'captain' && editable ? menuActions(person) : [];
+              const swap = actions.length === 0 && canSwapMember(team, person);
               return (
-                <View key={person.requestId} style={styles.row} testID={`team-page-row-${person.requestId}`}>
+                <View key={person.requestId} style={[styles.row, swap && stacked && styles.rowStacked]} testID={`team-page-row-${person.requestId}`}>
                   <TeamDisc
                     kind="other"
                     label={nameInitials(person.displayName)}
@@ -356,7 +358,7 @@ function TeamView({
                     ground={colors.surface}
                     testID={`team-page-row-${person.requestId}-disc`}
                   />
-                  <View style={styles.rowText}>
+                  <View style={[styles.rowText, swap && stacked && styles.rowTextStacked]}>
                     <Text style={[styles.rowName, { color: pale ? colors.muted : colors.text }]} numberOfLines={1}>
                       {person.displayName ?? TEAM_PAGE_TEXT.fallbackName}
                     </Text>
@@ -380,7 +382,7 @@ function TeamView({
                     >
                       <Text style={[styles.dotsText, { color: colors.muted }]}>•••</Text>
                     </Tap>
-                  ) : canSwapMember(team, person) ? (
+                  ) : swap ? (
                     <RowAction label={TEAM_PAGE_TEXT.swap} onPress={() => pick(person.requestId)} testID={`team-page-row-${person.requestId}-swap`} />
                   ) : null}
                 </View>
@@ -388,9 +390,9 @@ function TeamView({
             })}
             {editable
               ? Array.from({ length: free }, (_, i) => (
-                  <View key={`free-${i}`} style={styles.row} testID={`team-page-free-${i}`}>
+                  <View key={`free-${i}`} style={[styles.row, stacked && styles.rowStacked]} testID={`team-page-free-${i}`}>
                     <TeamDisc kind="empty" label="+" size="md" ground={colors.surface} />
-                    <View style={styles.rowText}>
+                    <View style={[styles.rowText, stacked && styles.rowTextStacked]}>
                       <Text style={[styles.rowName, { color: colors.muted }]}>{TEAM_PAGE_TEXT.freeSlot}</Text>
                     </View>
                     <RowAction label={TEAM_PAGE_TEXT.pickFriend} onPress={() => pick(null)} testID={`team-page-free-${i}-pick`} />
@@ -680,6 +682,9 @@ function AttachView({
   );
 }
 
+/** Større skrift enn dette: «Velg en venn» og «Bytt med en venn» står på egen linje under navnet. */
+const STACKED = 1.3;
+
 const styles = StyleSheet.create({
   root: { flex: 1 },
   scroll: { paddingBottom: 20 },
@@ -689,14 +694,17 @@ const styles = StyleSheet.create({
   list: { marginTop: 12, marginHorizontal: 16, borderRadius: 18, paddingVertical: 4 },
   // `.r`: minst 60 høy, 8/14 inni, 12 mellom skiva og navnet.
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8, paddingHorizontal: 14 },
+  rowStacked: { flexWrap: 'wrap' },
   rowText: { flex: 1, minWidth: 0 },
+  // Skiva og teksten fyller linja, så knappen får den neste.
+  rowTextStacked: { flexBasis: '75%' },
   rowName: { fontSize: 16, fontFamily: FONTS.sansMedium },
   rowLine: { fontSize: 13, fontFamily: FONTS.sans, marginTop: 2, fontVariant: ['tabular-nums'] },
   // `.dots`: 44 × 44, «•••» i `muted`, 10 ut mot kanten.
   dots: { width: TAP, height: TAP, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
   dotsText: { fontSize: 20, letterSpacing: 1 },
   // `.act`: minst 44 høy, 14 inni, helt runde ender, kant i `primary`.
-  act: { minHeight: TAP, paddingHorizontal: 14, borderRadius: PILL, borderWidth: 1, justifyContent: 'center' },
+  act: { minHeight: TAP, maxWidth: '100%', paddingVertical: 4, paddingHorizontal: 14, borderRadius: PILL, borderWidth: 1, justifyContent: 'center' },
   actText: { fontSize: 14, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   // `.note`: 12 over, 16 fra kanten, 12/14 inni, 16 i hjørnene.
   note: { marginTop: 12, marginHorizontal: 16, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16 },

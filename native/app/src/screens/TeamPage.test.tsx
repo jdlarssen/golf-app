@@ -6,6 +6,7 @@
 // her, og hvor «Velg en venn» og «Bytt med en venn» fører.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikkene heises over importene */
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import type {
   AppTeamPageMember,
   AppTeamPageResponse,
@@ -165,6 +166,24 @@ describe('kapteinen', () => {
     expect(screen.queryByTestId('team-page-row-r-Per-swap')).toBeNull();
     expect(screen.queryByTestId('team-page-note')).toBeNull();
     expect(screen.getByTestId('team-page-row-r-Ola-menu')).toBeTruthy();
+  });
+
+  describe('#3192: knappene på raden med stor skrift', () => {
+    const window = Dimensions.get('window');
+    afterEach(() => Dimensions.set({ window }));
+
+    it.each([
+      [1, 'ved siden av navnet', undefined],
+      [1.35, 'på egen linje', 'wrap'],
+      [2, 'på egen linje', 'wrap'],
+    ])('skrift %s: knappen står %s', async (fontScale, _place, flexWrap) => {
+      Dimensions.set({ window: { ...window, fontScale } });
+      show(captainView({ members: [member('Per', 'rejected')] }));
+      await renderPage();
+      for (const row of ['team-page-row-r-Per', 'team-page-free-0']) {
+        expect(StyleSheet.flatten(screen.getByTestId(row).props.style).flexWrap).toBe(flexWrap);
+      }
+    });
   });
 
   it('en gjest kan ikke få kapteinsrollen', async () => {
