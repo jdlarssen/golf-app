@@ -10,6 +10,7 @@ import { capacityState, terminTimeNote } from '../../../../../lib/games/terminli
 import type { AppLeagueSummary } from '../../../../../lib/league/appLeagueView';
 import { nameInitials } from '../../../../../lib/names/initials';
 import { formatClock, usableZone } from '../../lib/display';
+import { useStackedText } from '../../lib/useStackedText';
 import { teeOffZoneSuffix } from '../../../../../lib/format/zoneTime';
 import { LEAGUE_TEXT } from '../../lib/leagueCopy';
 import {
@@ -53,6 +54,7 @@ export function TerminRow({
 }) {
   const { colors } = useTheme();
   const timeWidth = useTimeWidth();
+  const stacked = useStackedText();
   // #3099: klokka står på rundens egen klokke (`entry.timezone`; mangler den, er det
   // en runde fra før og enhetens tid). Blokken er for smal til «10:00 lokal tid»
   // på én linje, så «lokal tid» står på egen liten linje under klokka, som på nettet.
@@ -80,7 +82,7 @@ export function TerminRow({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={styles.row}
+      style={[styles.row, stacked && styles.rowWrap]}
       testID={`terminliste-row-${entry.id}`}
     >
       <View style={[styles.time, { width: timeWidth, borderRightColor: colors.divider }]}>
@@ -99,7 +101,7 @@ export function TerminRow({
         ) : null}
         {note ? <Text style={[styles.note, { color: colors.muted }]}>{note}</Text> : null}
       </View>
-      <View style={styles.body}>
+      <View style={stacked ? styles.bodyWrap : styles.body}>
         <Text style={[styles.name, { color: colors.text }]}>{entry.name}</Text>
         <Text style={[styles.line, { color: colors.muted }]}>{courseFormat}</Text>
         <ThirdLine entry={entry} />
@@ -136,12 +138,13 @@ export function TerminLeagueRow({
 }) {
   const { colors } = useTheme();
   const timeWidth = useTimeWidth();
+  const stacked = useStackedText();
   return (
     <Tap
       accessibilityRole="button"
       accessibilityLabel={`${league.name}. ${LEAGUE_TEXT.homeNotJoined}. ${signUpLabel(league.name)}`}
       onPress={onPress}
-      style={styles.row}
+      style={[styles.row, stacked && styles.rowWrap]}
       testID={`home-joinable-league-${league.id}`}
     >
       <View style={[styles.time, { width: timeWidth, borderRightColor: colors.divider }]} testID={`home-joinable-league-time-${league.id}`}>
@@ -150,7 +153,7 @@ export function TerminLeagueRow({
         </Text>
         {showStartNote ? <Text style={[styles.note, { color: colors.muted }]}>{LEAGUE_TEXT.homeSeasonNote}</Text> : null}
       </View>
-      <View style={styles.body}>
+      <View style={stacked ? styles.bodyWrap : styles.body}>
         <Text style={[styles.name, { color: colors.text }]}>{league.name}</Text>
         <Text style={[styles.line, { color: colors.muted }]} testID={`home-joinable-league-line-${league.id}`}>
           {LEAGUE_TEXT.homeNotJoined}
@@ -244,6 +247,10 @@ const styles = StyleSheet.create({
   clock: { ...fraunces(600, 20, 24) },
   note: { ...interLine(11, 14), fontFamily: FONTS.sans },
   body: { flex: 1, minWidth: 0 },
+  // Med stor skrift går knappen ned på egen linje, i stedet for å ta plassen fra navnet på runden.
+  // 150 pt holder navnet ved siden av klokka på en smal iPhone.
+  rowWrap: { flexWrap: 'wrap' },
+  bodyWrap: { flexGrow: 1, flexShrink: 1, flexBasis: 150, minWidth: 0 },
   name: { ...interLine(15, 20, { multiline: true }), fontFamily: FONTS.sansSemiBold },
   line: { ...interLine(12, 16, { multiline: true }), fontFamily: FONTS.sans, marginTop: 2 },
   third: { flexDirection: 'row', alignItems: 'center', marginTop: 6, gap: 6 },
