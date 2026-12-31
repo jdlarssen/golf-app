@@ -42,7 +42,7 @@ export default async function TermsPage() {
 
       <div className="space-y-8 break-words text-sm leading-relaxed text-text" data-testid="terms-page">
         <header>
-          <h1 className="font-serif text-[min(1.875rem,13vw)]/[1.2] font-medium text-text">{t('title')}</h1>
+          <h1 className="font-serif text-[min(1.875rem,12vw)]/[1.2] font-medium text-text">{t('title')}</h1>
           <p className="mt-2 text-muted">{t('updated')}</p>
         </header>
 
