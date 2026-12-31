@@ -120,7 +120,7 @@ export function TeamPage({ navigation, route }: ScreenProps<'TeamPage'>) {
   );
 
   const toSignup = useCallback(
-    () => openOrReturn(navigation, 'RoundInvite', { shortId, src: null }),
+    () => openOrReturn(navigation, 'RoundInvite', { shortId, src: null, toSignup: Date.now() }),
     [navigation, shortId],
   );
 

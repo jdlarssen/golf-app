@@ -793,7 +793,7 @@ describe('lag', () => {
     expect(fetchRoundInvite).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId('stub-team-answered')).toBeTruthy();
     expect(screen.queryByTestId('stub-team-form')).toBeNull();
-    expect(mockTeamProps.answered).toEqual({ outcome, teamName: 'Birdie-jegerne' });
+    expect(mockTeamProps.answered).toEqual({ outcome, teamName: 'Birdie-jegerne', requestId: 'req-1' });
 
     // Tilbake fra lagsiden står beskjeden fortsatt.
     await act(async () => (mockTeamProps.onSeeTeam as () => void)());
@@ -804,6 +804,61 @@ describe('lag', () => {
     // Skjemaet kommer når spilleren selv går til påmeldingen.
     await act(async () => (mockTeamProps.onToSignup as () => void)());
     expect(screen.getByTestId('stub-team-form')).toBeTruthy();
+  });
+
+  it('#3192: en ny invitasjon til samme runde tar plassen til beskjeden', async () => {
+    answerThen(view({ offer: 'web', teamSignup: INVITED }), view({ offer: 'web', teamSignup: FORM }));
+    await renderInvite();
+    await done('declined');
+    // Den gamle invitasjonen hører til svaret.
+    answer({ ok: true, view: view({ offer: 'web', teamSignup: INVITED }) });
+    await act(async () => mockFocus());
+    expect(screen.getByTestId('stub-team-answered')).toBeTruthy();
+
+    const next = { ...INVITED, requestId: 'req-2', teamName: 'Eagle-gjengen' };
+    answer({ ok: true, view: view({ offer: 'web', teamSignup: next }) });
+    await act(async () => mockFocus());
+    expect(screen.queryByTestId('stub-team-answered')).toBeNull();
+    expect(screen.getByTestId('stub-team-invite')).toBeTruthy();
+    expect(mockTeamProps.invited).toEqual(next);
+  });
+
+  it('#3192: «Til påmeldingen» henter på nytt, så den besvarte invitasjonen ikke kommer tilbake', async () => {
+    answer({ ok: true, view: view({ offer: 'web', teamSignup: INVITED }) });
+    await renderInvite();
+    answer({ ok: false, reason: 'load_failed' });
+    await done('declined');
+    await act(async () => (mockTeamProps.onToSignup as () => void)());
+    expect(screen.queryByTestId('stub-team-invite')).toBeNull();
+    expect(screen.getByTestId('round-invite-load-failed')).toBeTruthy();
+
+    answer({ ok: true, view: view({ offer: 'web', teamSignup: FORM }) });
+    await fireEvent.press(screen.getByTestId('round-invite-retry'));
+    expect(screen.getByTestId('stub-team-form')).toBeTruthy();
+  });
+
+  it('#3192: «Til påmeldingen» på lagsiden viser påmeldingen med én gang, vanlig tilbake viser beskjeden', async () => {
+    answerThen(view({ offer: 'web', teamSignup: INVITED }), view({ offer: 'web', teamSignup: FORM }));
+    const props = (toSignup?: number) =>
+      ({
+        navigation: { ...stackNavigation([{ name: 'Home' }, ROUTE]), popToTop: jest.fn() },
+        route: { key: 'invite', name: 'RoundInvite', params: { ...ROUTE.params, ...(toSignup ? { toSignup } : {}) } },
+      }) as unknown as ScreenProps<'RoundInvite'>;
+    const { rerender } = await render(<RoundInvite {...props()} />);
+    await done('declined');
+    await act(async () => mockFocus());
+    expect(screen.getByTestId('stub-team-answered')).toBeTruthy();
+
+    await rerender(<RoundInvite {...props(1)} />);
+    expect(screen.queryByTestId('stub-team-answered')).toBeNull();
+    expect(screen.getByTestId('stub-team-form')).toBeTruthy();
+
+    // Trykket gjelder én gang: et senere svar har sin egen beskjed.
+    answer({ ok: true, view: view({ offer: 'web', teamSignup: { ...INVITED, requestId: 'req-2' } }) });
+    await act(async () => mockFocus());
+    await done('decided');
+    await act(async () => mockFocus());
+    expect(screen.getByTestId('stub-team-answered')).toBeTruthy();
   });
 
   it('#3192: beskjeden står også når skjermen ikke får spurt på nytt', async () => {

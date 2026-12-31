@@ -84,7 +84,7 @@ type StopReason = 'wrong_mode' | 'request_rejected' | 'profile_incomplete';
 export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
   const { colors, ui } = useTheme();
   const bottomInset = useBottomInsetUnlessKeyboard();
-  const { shortId, src } = route.params;
+  const { shortId, src, toSignup } = route.params;
   const [view, setView] = useState<AppRoundInviteView | null>(null);
   const [failure, setFailure] = useState<RoundInviteLoadFailure | null>(null);
   const [loading, setLoading] = useState(false);
@@ -98,8 +98,9 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
   // #2840: laget er sendt og venter på arrangøren. Står så lenge serveren sier at det venter.
   const [teamSent, setTeamSent] = useState<SentTeam | null>(null);
   // #3192: laginvitasjonen er besvart. Beskjeden står til spilleren selv går videre, så
-  // skjemaet for et nytt lag ikke kommer uten forklaring.
-  const [answeredInvite, setAnsweredInvite] = useState<AnsweredInvite | null>(null);
+  // skjemaet for et nytt lag ikke kommer uten forklaring. `requestId`: en ny invitasjon er
+  // ikke den som er besvart.
+  const [answeredInvite, setAnsweredInvite] = useState<(AnsweredInvite & { requestId: string }) | null>(null);
   // Knappen er deaktivert først når `busy` er tegnet. Refen stopper trykk nummer to før det.
   const sending = useRef(false);
   // Et svar på en eldre henting skal ikke tegne over det som har skjedd siden.
@@ -130,15 +131,31 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
       return;
     }
     if (result.view.offer !== 'pending') setTeamSent(null);
+    const invited = result.view.teamSignup?.kind === 'invited' ? result.view.teamSignup : null;
+    if (invited) setAnsweredInvite((answered) => (answered?.requestId === invited.requestId ? answered : null));
     setView(result.view);
     if (afterFull && result.view.offer === 'join') setError('game_full');
   }, [navigation, shortId]);
 
-  // Også ved fokus: kommer du tilbake fra profilen, kan svaret være et annet.
+  // «Til påmeldingen» (#3192): det gamle svaret kastes, så den besvarte invitasjonen aldri
+  // står der igjen med knappene. Uten nett står feilen og «Prøv igjen».
+  const showSignup = useCallback(() => {
+    setAnsweredInvite(null);
+    setFailure(null);
+    setView(null);
+    void load();
+  }, [load]);
+
+  // Også ved fokus: kommer du tilbake fra profilen, kan svaret være et annet. Trykket på
+  // lagsiden gjelder én gang; etterpå er fokus en vanlig henting.
+  const shownSignup = useRef<number | undefined>(undefined);
   useFocusEffect(
     useCallback(() => {
-      void load();
-    }, [load]),
+      if (toSignup !== shownSignup.current) {
+        shownSignup.current = toSignup;
+        showSignup();
+      } else void load();
+    }, [load, showSignup, toSignup]),
   );
 
   const onSend = useCallback(
@@ -214,8 +231,10 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
   );
   const onTeamStale = useCallback((afterFull: boolean) => void load(afterFull), [load]);
   const onTeamAnswered = useCallback(
-    (outcome: TeamInviteOutcome, teamName: string | null) => {
-      if (outcome === 'declined' || outcome === 'decided') setAnsweredInvite({ outcome, teamName });
+    (outcome: TeamInviteOutcome, invited: { requestId: string; teamName: string | null }) => {
+      if (outcome === 'declined' || outcome === 'decided') {
+        setAnsweredInvite({ outcome, teamName: invited.teamName, requestId: invited.requestId });
+      }
       void load();
     },
     [load],
@@ -272,7 +291,7 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
         round={view.round}
         answered={answeredInvite}
         onSeeTeam={openTeam}
-        onToSignup={() => setAnsweredInvite(null)}
+        onToSignup={showSignup}
       />
     );
   }
@@ -297,7 +316,7 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
         shortId={shortId}
         round={view.round}
         invited={team}
-        onDone={(outcome) => onTeamAnswered(outcome, team.teamName)}
+        onDone={(outcome) => onTeamAnswered(outcome, team)}
       />
     );
   }

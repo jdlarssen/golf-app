@@ -400,7 +400,8 @@ describe('uten lag', () => {
     show(view as AppTeamPageResponse);
     const navigation = await renderPage();
     await fireEvent.press(screen.getByTestId(`${testID}-button`));
-    expect(navigation.navigate).toHaveBeenCalledWith('RoundInvite', { shortId: SHORT_ID, src: null });
+    // `toSignup`: påmeldingen skal vise skjemaet, ikke beskjeden om et gammelt svar (#3192).
+    expect(navigation.navigate).toHaveBeenCalledWith('RoundInvite', { shortId: SHORT_ID, src: null, toSignup: expect.any(Number) });
   });
 
   it('en runde som ikke finnes: til Hjem', async () => {
