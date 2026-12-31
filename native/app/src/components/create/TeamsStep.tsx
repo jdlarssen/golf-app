@@ -38,7 +38,7 @@ import {
 } from '../../lib/teamScreen';
 import type { TeeGenderAvailability } from '../../lib/teeChoice';
 import type { DraftPlayer, TeeGenderUi } from '../../lib/wizardPayload';
-import { fraunces, FONTS, PILL, interLine, TAP, useTheme } from '../../theme';
+import { DISC_TEXT_CAP, fraunces, FONTS, PILL, interLine, TAP, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 import { Chips, Note } from './primitives';
 import { TeePerPlayer } from './PlayersStep';
@@ -437,7 +437,9 @@ export function TeamsStep({
                     <View style={styles.flightHead}>
                       <View style={styles.flightWho}>
                         <View style={[styles.badge, { backgroundColor: colors.surface2 }]}>
-                          <Text style={[styles.badgeText, { color: colors.muted }]}>{TEAMS_TEXT.teamBadge(p.teamNumber!)}</Text>
+                          <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.badgeText, { color: colors.muted }]}>
+                            {TEAMS_TEXT.teamBadge(p.teamNumber!)}
+                          </Text>
                         </View>
                         <LineText style={[styles.rowName, { color: colors.text }]}>
                           {nameOf(p.userId)}

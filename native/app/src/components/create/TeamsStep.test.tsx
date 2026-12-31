@@ -3,13 +3,15 @@
 // nettets `teamGridShape`), trykk spilleren så laget, bytt, «Jevne lag»/«Trekk
 // tilfeldig»/«Tøm lag», sider i singles, flights og «Tid mellom flightene».
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { useState } from 'react';
+import { StyleSheet } from 'react-native';
 import type { TeeOption } from '../../data/createGame';
 import type { AppGameMode } from '../../lib/appFormats';
 import { balancePlayersOf, startGroupsForDraft, teamScreenModel } from '../../lib/teamScreen';
 import type { DraftPlayer, ModeSetup } from '../../lib/wizardPayload';
 import { expectTouchTarget } from '../../test/touchTarget';
+import { DISC_TEXT_CAP } from '../../theme';
 import { TeamsStep } from './TeamsStep';
 
 jest.mock('../../supabase', () => require('../../test/supabaseMock'));
@@ -153,6 +155,7 @@ describe('flights og «Tid mellom flightene»', () => {
     await render(<Harness mode="best_ball" start={teamed()} />);
     expect(screen.getByTestId('create-flight-row-e')).toBeTruthy();
     expect(screen.getByTestId('create-tee-sign-e')).toBeTruthy();
+    expect(within(screen.getByTestId('create-flight-row-e')).getByText('Lag 3').props.maxFontSizeMultiplier).toBe(DISC_TEXT_CAP);
     // Lag 3 går i flight 2 som standard, 10 minutter etter.
     expect(screen.getByTestId('create-start-group-2')).toHaveTextContent(/Flight 2/);
     expect(screen.getByTestId('create-tee-interval-10').props.accessibilityState).toMatchObject({ selected: true });
@@ -175,6 +178,9 @@ describe('tee-tegnet på lagskjermen (#3105)', () => {
     const teamed = ['a', 'b'].map((userId) => ({ userId, teeGender: 'M' as const, teamNumber: 1 }));
     await render(<Harness mode="best_ball" start={teamed} tees={[GUL, ROD]} onTeeBox={onTeeBox} />);
     expect(screen.getByTestId('create-tee-chip-a')).toHaveTextContent('Gul');
+    // #3044: et langt tee-navn med stor skrift skjøv «Herre» ut av kortet (jest står på 2).
+    const signs = screen.getByTestId('create-tee-chip-a').parent;
+    expect(StyleSheet.flatten(signs?.props.style)).toMatchObject({ flexWrap: 'wrap', maxWidth: '100%' });
     await fireEvent.press(screen.getByTestId('create-tee-chip-a'));
     await fireEvent.press(screen.getByTestId('create-tee-chip-a-option-rod'));
     expect(onTeeBox).toHaveBeenCalledWith('a', 'rod');
