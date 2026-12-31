@@ -3242,7 +3242,7 @@
       "inviteHint": "The person will receive an invitation by email and join when they log in.",
       "guestForm": {
         "sectionHeading": "Add a guest",
-        "hint": "No account needed. Enter a name and handicap, and the marker in the flight keeps their score.",
+        "hint": "No account needed. Enter a name and handicap, and the marker in the flight keeps their score. The guest's name may appear in the round report, which the AI Claude from Anthropic writes.",
         "nameLabel": "Name",
         "namePlaceholder": "Guest's name",
         "hcpLabel": "Handicap",
@@ -7585,7 +7585,7 @@
   "aiConsent": {
     "title": "Can the AI write about you?",
     "body": "After each game, Tørny writes a short round report, and between Christmas and New Year you get the cavalcade, a look back at your golf year. The texts are written by the language model Claude from Anthropic, an American company. Anthropic then receives names and nicknames, results, game and course names, and dates.",
-    "noMeans": "If you say no, your name is not used in new texts. You can change your mind at any time under \"Personvern og konto\" in the app or on your profile on the website.",
+    "noMeans": "If you say no, your name is not used in new texts. Your results can still be used, but only as numbers without a name. You can change your mind at any time under \"Personvern og konto\" in the app or on your profile on the website.",
     "yes": "Yes, go ahead",
     "no": "No thanks",
     "saving": "Saving …",

@@ -17,7 +17,7 @@ import { WEB_LINK_TEXT } from './webLink';
 /** «Legg til gjest»-skjemaet, ordrett fra `game.players.guestForm`. */
 export const GUEST_FORM = {
   sectionHeading: 'Legg til gjest',
-  hint: 'Gjesten trenger ikke konto. Du oppgir navn og handicap, og markøren i flighten fører scoren.',
+  hint: 'Gjesten trenger ikke konto. Du oppgir navn og handicap, og markøren i flighten fører scoren. Navnet på gjesten kan stå i rundereferatet, som AI-en Claude fra Anthropic skriver.',
   nameLabel: 'Navn',
   namePlaceholder: 'Navn på gjesten',
   hcpLabel: 'Handicap',
