@@ -27,6 +27,7 @@ vi.mock('@/lib/cup/getCupSnapshot', () => ({
       finishedMatches: 2, team1Points: 1, team2Points: 0, winner: 1, sideAwardPoints: { team1: 0, team2: 0 },
     },
     roster: { team1: [], team2: [] },
+    roundCards: [{ ...MATCH, gameId: 'card', matchLabel: 'Gruppe 1', gameMode: undefined, isRoundCard: true, status: 'active' }],
     rounds: [],
     sideAwards: [],
     performanceInputs: [],
@@ -51,6 +52,18 @@ vi.mock('@/lib/cup/cupWithdrawalContext', () => {
 });
 vi.mock('@/lib/cup/withdrawalFormActions', () => ({ submitCupWithdrawal: () => {}, submitUndoCupWithdrawal: () => {}, submitSelfCupWithdrawal: () => {} }));
 
+const REPORTED = [{ gameId: 'card', matchLabel: 'Gruppe 1' }, { gameId: 'a', matchLabel: 'Best ball · hull 4–6' }, { gameId: 'c', matchLabel: null }];
+vi.mock('@/lib/cup/loadCupSideReports', () => ({
+  loadCupSideReports: async () => ({
+    slots: [{ kind: 'ld', holeNumber: 5, lines: REPORTED.map((match) => ({ ...match, name: 'Kari', distanceM: null })), missing: REPORTED }],
+    gir: [{ holeNumber: 7, missing: REPORTED }],
+  }),
+}));
+vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => ({}) }));
+
+import { CupActionsSection } from '@/app/[locale]/admin/cup/[id]/CupActionsSection';
+import { CupManagement } from '@/app/[locale]/admin/cup/[id]/CupManagement';
+import { SideAwardsPanel } from '@/app/[locale]/admin/cup/[id]/SideAwardsPanel';
 import { CupWithdrawConfirm } from '@/app/[locale]/admin/cup/[id]/trekk/CupWithdrawConfirm';
 import PublicCupPage from './page';
 import CupResultsPage from './resultater/page';
@@ -60,6 +73,12 @@ function strings(node: ReactNode): string[] {
   if (typeof node === 'string') return [node];
   if (Array.isArray(node)) return node.flatMap(strings);
   return isValidElement(node) ? strings((node as ReactElement<{ children?: ReactNode }>).props.children) : [];
+}
+
+function propsOf(node: ReactNode, type: unknown): Record<string, unknown> | undefined {
+  if (Array.isArray(node)) return node.map((child) => propsOf(child, type)).find(Boolean);
+  if (!isValidElement<Record<string, unknown>>(node)) return undefined;
+  return node.type === type ? node.props : propsOf(node.props.children as ReactNode, type);
 }
 
 const params = Promise.resolve({ id: '00000000-0000-4000-8000-000000000001' });
@@ -81,4 +100,17 @@ it.each([
   const text = strings(await page()).join('\n');
   expect(text).toContain('Singles · holes 1–9 · ');
   expect(text).toContain('Singles · holes 10–18');
+});
+
+it('the organiser\'s page in English: the matches and the group scorecards that reported a side award', async () => {
+  const page = await CupManagement({ tournamentId: 'cup', variant: 'admin' });
+  const names = ['Group 1', 'Best ball · holes 4–6', null];
+  const reports = propsOf(page, SideAwardsPanel)?.sideReports as {
+    slots: { lines: { matchLabel: string | null }[]; missing: { matchLabel: string | null }[] }[];
+    gir: { missing: { matchLabel: string | null }[] }[];
+  };
+  for (const list of [reports.slots[0].lines, reports.slots[0].missing, reports.gir[0].missing]) {
+    expect(list.map((match) => match.matchLabel)).toEqual(names);
+  }
+  expect(propsOf(page, CupActionsSection)?.failedMatchesList).toBe('Group 1');
 });

@@ -12,7 +12,7 @@ import { Card } from '@/components/ui/Card';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { SmartLink } from '@/components/ui/SmartLink';
 import { getCupSnapshot, type CupRosterPlayer } from '@/lib/cup/getCupSnapshot';
-import { withCupMatchNames } from '@/lib/cup/webMatchNames';
+import { withCupMatchNames, withReportNames } from '@/lib/cup/webMatchNames';
 import { loadCupSideReports } from '@/lib/cup/loadCupSideReports';
 import type { CupMatchSummary } from '@/lib/cup/computeCupLeaderboard';
 import { activeCupHosts, matchBlocksOneTapFinish } from '@/lib/cup/matchSubmissionStatus';
@@ -444,7 +444,7 @@ export async function CupManagement({
         configEditable={tournament.status === 'draft'}
         showWinnerRegistration={tournament.status === 'active' || tournament.status === 'finished'}
         cupFinished={tournament.status === 'finished'}
-        sideReports={sideReports}
+        sideReports={withReportNames(sideReports, snapshot)}
       />
 
       <CupDoorsSection

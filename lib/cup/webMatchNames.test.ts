@@ -4,6 +4,7 @@ import en from '@/messages/en.json';
 import no from '@/messages/no.json';
 import { ROUND_MATCH_TYPES } from './roundBuild';
 import { roundMatchLabel } from './roundMatchText';
+import { roundGroupLabel } from './roundPlan';
 import { withMatchNames } from './webMatchNames';
 
 const norwegian = createTranslator({ locale: 'no', messages: no, namespace: 'cup' });
@@ -27,6 +28,11 @@ describe('the names of the matches on the web (#3174)', () => {
         `${type} · hole 5`,
       ]),
     );
+  });
+
+  it('a group scorecard: «Gruppe 2» and «Group 2»', () => {
+    const card = { matchLabel: roundGroupLabel(2), isRoundCard: true };
+    expect([norwegian, english].map((t) => withMatchNames([card], t)[0].matchLabel)).toEqual(['Gruppe 2', 'Group 2']);
   });
 
   it.each([
