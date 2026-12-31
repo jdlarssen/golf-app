@@ -33,6 +33,7 @@ import type { LeagueStartRefusal } from '../../../../lib/league/leagueStartRefus
 import { PICKER_VISIBLE_ROWS, pickerRows } from '../../../../lib/league/pickerRows';
 import { nameInitials } from '../../../../lib/names/initials';
 import { LeagueLoadFailed, LeagueLoading, LeagueNotice } from '../components/league/LeagueStates';
+import { useFixedBar } from '../components/FixedBar';
 import { KEYBOARD_SCROLL_PROPS, SearchScrollView } from '../components/KeyboardInset';
 import { RoundSetupChecklist } from '../components/league/RoundSetupChecklist';
 import { LigaHakeIcon } from '../components/icons/Icons';
@@ -98,6 +99,7 @@ export function LeagueRoundStart({ navigation, route }: ScreenProps<'LeagueRound
   // back the list is shorter, and the chosen row ended behind it. So a choice that closes the
   // keyboard remembers where the list stood, and the list goes back there at its new height.
   const list = useRef<ScrollView>(null);
+  const bar = useFixedBar(list, refusal);
   const listY = useRef(0);
   const backToY = useRef<number | null>(null);
   const leaveWhenFocused = useLeaveWhenFocused(navigation);
@@ -249,8 +251,25 @@ export function LeagueRoundStart({ navigation, route }: ScreenProps<'LeagueRound
     );
   }
 
+  const foot = (
+    <View
+      style={[
+        styles.foot,
+        { backgroundColor: colors.surface, borderTopColor: colors.border, paddingBottom: 22 + insets.bottom },
+      ]}
+      onLayout={bar.onBarLayout}
+      testID="round-start-foot"
+    >
+      {refusal ? <LeagueNotice text={describeLeagueStartRefusal(refusal)} testID="round-start-refusal" /> : null}
+      {view.league.isSimulator ? (
+        <ConfirmRow checked={setupConfirmed} onToggle={() => setSetupConfirmed((value) => !value)} />
+      ) : null}
+      {button(canStart)}
+    </View>
+  );
+
   return (
-    <View style={[styles.screen, { backgroundColor: colors.bg }]} testID="round-start-screen">
+    <View style={[styles.screen, { backgroundColor: colors.bg }]} testID="round-start-screen" onLayout={bar.onAreaLayout}>
       <SearchScrollView
         {...KEYBOARD_SCROLL_PROPS}
         ref={list}
@@ -339,19 +358,9 @@ export function LeagueRoundStart({ navigation, route }: ScreenProps<'LeagueRound
             ) : null}
           </>
         )}
+        {bar.fixed ? null : foot}
       </SearchScrollView>
-      <View
-        style={[
-          styles.foot,
-          { backgroundColor: colors.surface, borderTopColor: colors.border, paddingBottom: 22 + insets.bottom },
-        ]}
-      >
-        {refusal ? <LeagueNotice text={describeLeagueStartRefusal(refusal)} testID="round-start-refusal" /> : null}
-        {view.league.isSimulator ? (
-          <ConfirmRow checked={setupConfirmed} onToggle={() => setSetupConfirmed((value) => !value)} />
-        ) : null}
-        {button(canStart)}
-      </View>
+      {bar.fixed ? foot : null}
     </View>
   );
 }

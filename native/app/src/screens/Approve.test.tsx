@@ -17,6 +17,7 @@ import type { BundleGame, BundlePlayer, GameBundle } from '../data/gameBundle';
 import type { ScreenProps } from '../navigation';
 import { stackNavigation } from '../test/stackNavigation';
 import { Approve } from './Approve';
+import { expectBarFollowsTheRule } from '../test/fixedBar';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
 jest.mock('react-native-safe-area-context', () => require('../test/safeAreaMock').safeAreaMock());
@@ -186,6 +187,11 @@ describe('Approve', () => {
       { name: 'GameHome', params: { gameId: 'game-1' } },
       { name: 'Approve', params: { gameId: 'game-1' } },
     ];
+
+    it('knappene nederst står fast bare når det er plass (#3044)', async () => {
+      await renderApproved(stackNavigation(FROM_GAME));
+      await expectBarFollowsTheRule({ area: 'approve-screen', scroll: 'approve-scroll', bar: 'approve-bar' });
+    });
 
     it('«Til spillet» går tilbake til spillet under', async () => {
       const nav = stackNavigation(FROM_GAME);

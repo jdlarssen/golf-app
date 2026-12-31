@@ -348,6 +348,7 @@ export function BoardStrip({
   onLayout,
   bottom,
   textCap,
+  inPage = false,
 }: {
   strip: SoloBoardStrip;
   finished: boolean;
@@ -356,6 +357,8 @@ export function BoardStrip({
   bottom: number;
   /** Tak på tekstskaleringen under resultatets topp (#2756), ellers dekker stripa den. */
   textCap?: number;
+  /** Stripa er for høy til å stå fast (`useFixedBar`) og ligger sist i siden. */
+  inPage?: boolean;
 }) {
   const { colors, scheme } = useTheme();
   return (
@@ -368,6 +371,7 @@ export function BoardStrip({
           borderColor: colors.border,
           boxShadow: boardStripShadow(scheme),
         },
+        inPage ? styles.stripInPage : null,
       ]}
       onLayout={(event) => onLayout?.(event.nativeEvent.layout.height)}
       testID="board-strip"
@@ -480,10 +484,13 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 14,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 12,
   },
-  stripText: { flex: 1, minWidth: 0 },
+  stripInPage: { position: 'relative', left: 0, right: 0, bottom: 0, marginTop: 12, marginHorizontal: 12 },
+  // Med stor skrift går knappen på egen linje, ellers blir det ingen plass til teksten.
+  stripText: { flexGrow: 1, flexShrink: 1, flexBasis: 120, minWidth: 120 },
   stripKicker: {
     ...interLine(12, 15),
     fontFamily: FONTS.sansSemiBold,

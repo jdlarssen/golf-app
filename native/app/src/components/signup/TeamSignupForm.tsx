@@ -30,6 +30,7 @@ import {
   Text,
   TextInput,
   View,
+  type ScrollView,
 } from 'react-native';
 import { Tap } from '../Tap';
 import type { AppRoundInviteView, AppTeamSignupForm } from '../../../../../lib/games/appRoundInviteView';
@@ -65,6 +66,7 @@ import {
   submitTeamLabel,
   teamFormMeta,
 } from '../../lib/teamSignupCopy';
+import { useFixedBar } from '../FixedBar';
 import { KEYBOARD_SCROLL_PROPS, SearchScrollView, useBottomInsetUnlessKeyboard } from '../KeyboardInset';
 import { PickerMore } from '../PickerSearch';
 import { BlyantIcon } from '../icons/Icons';
@@ -157,6 +159,8 @@ export function TeamSignupForm({
   const [sheetOpen, setSheetOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TeamSignupFailureWithText | null>(null);
+  const scroll = useRef<ScrollView>(null);
+  const bar = useFixedBar(scroll, error);
   const [flight, setFlight] = useState<Flight | null>(null);
   const sending = useRef(false);
   const alive = useRef(true);
@@ -313,9 +317,31 @@ export function TeamSignupForm({
   const retryable = error !== null && isRetryableTeamFailure(error);
   const selfLabel = nameInitials(self.name);
 
+  const dock = (
+    <Dock bottomInset={bottomInset} onLayout={bar.onBarLayout}>
+      {error ? (
+        <Text style={[styles.dockError, { color: colors.danger }]} testID="team-form-error">
+          {describeTeamSignupFailure(error)}
+        </Text>
+      ) : null}
+      {open > 0 ? (
+        <DockButton label={pickMoreLabel(open)} variant="wait" testID="team-form-submit" />
+      ) : (
+        <DockButton
+          label={busy ? TEAM_SIGNUP_TEXT.submitting : retryable ? ROUND_INVITE_TEXT.retry : submitTeamLabel(teamName)}
+          variant="primary"
+          busy={busy}
+          onPress={() => void submit()}
+          testID="team-form-submit"
+        />
+      )}
+    </Dock>
+  );
+
   return (
-    <View style={[styles.root, { backgroundColor: colors.bg }]} ref={rootRef} testID="team-form">
+    <View style={[styles.root, { backgroundColor: colors.bg }]} ref={rootRef} testID="team-form" onLayout={bar.onAreaLayout}>
       <SearchScrollView
+        ref={scroll}
         {...KEYBOARD_SCROLL_PROPS}
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
@@ -460,26 +486,10 @@ export function TeamSignupForm({
             )}
           </>
         )}
+        {bar.fixed ? null : dock}
       </SearchScrollView>
 
-      <Dock bottomInset={bottomInset}>
-        {error ? (
-          <Text style={[styles.dockError, { color: colors.danger }]} testID="team-form-error">
-            {describeTeamSignupFailure(error)}
-          </Text>
-        ) : null}
-        {open > 0 ? (
-          <DockButton label={pickMoreLabel(open)} variant="wait" testID="team-form-submit" />
-        ) : (
-          <DockButton
-            label={busy ? TEAM_SIGNUP_TEXT.submitting : retryable ? ROUND_INVITE_TEXT.retry : submitTeamLabel(teamName)}
-            variant="primary"
-            busy={busy}
-            onPress={() => void submit()}
-            testID="team-form-submit"
-          />
-        )}
-      </Dock>
+      {bar.fixed ? dock : null}
 
       {flight ? (
         <Animated.View

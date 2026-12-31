@@ -36,6 +36,7 @@ import {
   type ScoringGender,
 } from '../../../../lib/scoring/modes/types';
 import { RejectSheet } from '../components/approve/RejectSheet';
+import { useFixedBar } from '../components/FixedBar';
 import { GameLoadFailed } from '../components/GameLoadFailed';
 import { DashedRing, HakeIcon } from '../components/icons/Icons';
 import { kickerHeader } from '../components/KickerHeader';
@@ -79,6 +80,7 @@ type Busy = { userId: string; action: 'approve' | 'reject' };
 export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
   const { colors, ui } = useTheme();
   const insets = useSafeAreaInsets();
+  const bar = useFixedBar();
   const { gameId } = route.params;
   const { userId } = useSession();
   // #2201: flaten for godkjenningsvarslene. #2759: de står til kortet er godkjent
@@ -408,9 +410,44 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
     state.kind === 'notDelivered' ? approveRows(state.notDelivered, roster, gameMode) : [];
   const line = notifiedLine(state.notifiedNames);
 
+  const bottomBar = (
+    <View
+      style={[
+        styles.bottomBar,
+        {
+          backgroundColor: colors.bg,
+          borderTopColor: colors.border,
+          paddingBottom: 20 + insets.bottom,
+        },
+      ]}
+      onLayout={bar.onBarLayout}
+      testID="approve-bar"
+    >
+      <Tap
+        style={[ui.button, styles.boardButton]}
+        onPress={() => backTo(navigation, 'Leaderboard', { gameId })}
+        accessibilityRole="button"
+        testID="approve-see-board"
+      >
+        <Text style={ui.buttonText}>{APPROVE_TEXT.seeBoard}</Text>
+      </Tap>
+      {/* Spillsiden, ikke `goBack`: kom du fra hjem-kortet, ville det vært Hjem. */}
+      <Tap
+        style={styles.backButton}
+        onPress={() => backTo(navigation, 'GameHome', { gameId })}
+        accessibilityRole="button"
+        testID="approve-back-to-game"
+      >
+        <Text style={[styles.backText, { color: colors.primary }]}>
+          {APPROVE_TEXT.backToGame}
+        </Text>
+      </Tap>
+    </View>
+  );
+
   return (
-    <View style={[styles.fill, { backgroundColor: colors.bg }]} testID="approve-screen">
-      <ScrollView contentContainerStyle={styles.doneScroll}>
+    <View style={[styles.fill, { backgroundColor: colors.bg }]} testID="approve-screen" onLayout={bar.onAreaLayout}>
+      <ScrollView contentContainerStyle={styles.doneScroll} testID="approve-scroll">
         <View style={styles.doneHead}>
           <View style={[styles.doneMark, { backgroundColor: colors.primarySoft }]}>
             <HakeIcon color={colors.primary} size={28} strokeWidth={2.4} />
@@ -492,38 +529,10 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
             />
           </>
         ) : null}
+        {bar.fixed ? null : bottomBar}
       </ScrollView>
 
-      <View
-        style={[
-          styles.bottomBar,
-          {
-            backgroundColor: colors.bg,
-            borderTopColor: colors.border,
-            paddingBottom: 20 + insets.bottom,
-          },
-        ]}
-      >
-        <Tap
-          style={[ui.button, styles.boardButton]}
-          onPress={() => backTo(navigation, 'Leaderboard', { gameId })}
-          accessibilityRole="button"
-          testID="approve-see-board"
-        >
-          <Text style={ui.buttonText}>{APPROVE_TEXT.seeBoard}</Text>
-        </Tap>
-        {/* Spillsiden, ikke `goBack`: kom du fra hjem-kortet, ville det vært Hjem. */}
-        <Tap
-          style={styles.backButton}
-          onPress={() => backTo(navigation, 'GameHome', { gameId })}
-          accessibilityRole="button"
-          testID="approve-back-to-game"
-        >
-          <Text style={[styles.backText, { color: colors.primary }]}>
-            {APPROVE_TEXT.backToGame}
-          </Text>
-        </Tap>
-      </View>
+      {bar.fixed ? bottomBar : null}
     </View>
   );
 }

@@ -33,6 +33,7 @@ import type {
   AppTeamPageTeam,
 } from '../../../../lib/games/appRoundInviteView';
 import { nameInitials } from '../../../../lib/names/initials';
+import { useFixedBar } from '../components/FixedBar';
 import { useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
 import { useWindowInsets } from '../components/windowInsets';
 import { Dock, DockButton, Lineup, LineupCell, TeamDisc, teamStyles } from '../components/signup/TeamParts';
@@ -636,6 +637,8 @@ function AttachView({
   const bottomInset = useBottomInsetUnlessKeyboard();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TeamPageActionFailure | null>(null);
+  const scroll = useRef<ScrollView>(null);
+  const bar = useFixedBar(scroll, error);
   const sending = useRef(false);
 
   const join = async () => {
@@ -656,9 +659,26 @@ function AttachView({
 
   const retry = error !== null && isRetryableTeamPageFailure(error);
 
+  const dock = (
+    <Dock bottomInset={bottomInset} onLayout={bar.onBarLayout}>
+      {error ? (
+        <Text style={[styles.dockError, { color: colors.danger }]} testID="team-page-attach-error">
+          {describeTeamPageFailure(error)}
+        </Text>
+      ) : null}
+      <DockButton
+        label={busy ? TEAM_SIGNUP_TEXT.joining : retry ? ROUND_INVITE_TEXT.retry : TEAM_SIGNUP_TEXT.joinTeam}
+        variant="primary"
+        busy={busy}
+        onPress={() => void join()}
+        testID="team-page-attach-join"
+      />
+    </Dock>
+  );
+
   return (
-    <View style={[styles.root, { backgroundColor: colors.bg }]} testID="team-page-attach">
-      <ScrollView contentContainerStyle={styles.scroll}>
+    <View style={[styles.root, { backgroundColor: colors.bg }]} testID="team-page-attach" onLayout={bar.onAreaLayout}>
+      <ScrollView ref={scroll} contentContainerStyle={styles.scroll} testID="team-page-attach-scroll">
         <View style={styles.head}>
           <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[teamStyles.heading, { color: colors.text }]} accessibilityRole="header" testID="team-page-title">
             {view.teamName ?? view.game.name}
@@ -679,21 +699,9 @@ function AttachView({
             {attachBody(view.game.joinEffect)}
           </Text>
         </View>
+        {bar.fixed ? null : dock}
       </ScrollView>
-      <Dock bottomInset={bottomInset}>
-        {error ? (
-          <Text style={[styles.dockError, { color: colors.danger }]} testID="team-page-attach-error">
-            {describeTeamPageFailure(error)}
-          </Text>
-        ) : null}
-        <DockButton
-          label={busy ? TEAM_SIGNUP_TEXT.joining : retry ? ROUND_INVITE_TEXT.retry : TEAM_SIGNUP_TEXT.joinTeam}
-          variant="primary"
-          busy={busy}
-          onPress={() => void join()}
-          testID="team-page-attach-join"
-        />
-      </Dock>
+      {bar.fixed ? dock : null}
     </View>
   );
 }

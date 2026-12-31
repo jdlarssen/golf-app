@@ -18,6 +18,7 @@ import { TEAM_PAGE_TEXT } from '../lib/teamPageCopy';
 import type { ScreenProps } from '../navigation';
 import { stackNavigation } from '../test/stackNavigation';
 import { TeamPage } from './TeamPage';
+import { expectBarFollowsTheRule } from '../test/fixedBar';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
@@ -436,6 +437,8 @@ describe('en gammel invitasjon på e-post', () => {
     mockAction = { ok: true, status: 'attached' };
     await renderPage();
     expect(screen.getByTestId('team-page-attach-ask')).toHaveTextContent('Kari vil ha deg med på laget');
+    // Knappen står fast bare når det er plass (#3044).
+    await expectBarFollowsTheRule({ area: 'team-page-attach', scroll: 'team-page-attach-scroll', bar: 'team-dock' });
     await fireEvent.press(screen.getByTestId('team-page-attach-join'));
     expect(attachToTeam).toHaveBeenCalledWith(SHORT_ID, 'i1');
     expect(fetchTeamPage).toHaveBeenCalledTimes(2);

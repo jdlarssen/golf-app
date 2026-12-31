@@ -10,6 +10,7 @@
 import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { nameInitials } from '../../../../lib/names/initials';
+import { useFixedBar } from '../components/FixedBar';
 import { useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
 import { Dock, DockButton, TeamDisc, teamStyles } from '../components/signup/TeamParts';
 import {
@@ -64,6 +65,8 @@ function Confirm({
   const bottomInset = useBottomInsetUnlessKeyboard();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TeamPageActionFailure | null>(null);
+  const scroll = useRef<ScrollView>(null);
+  const bar = useFixedBar(scroll, error);
   const sending = useRef(false);
 
   const confirm = async () => {
@@ -84,9 +87,33 @@ function Confirm({
 
   const retry = error !== null && isRetryableTeamPageFailure(error);
 
+  const dock = (
+    <Dock bottomInset={bottomInset} onLayout={bar.onBarLayout}>
+      {error ? (
+        <Text style={[styles.error, { color: colors.danger }]} testID={`${testID}-error`}>
+          {describeTeamPageFailure(error)}
+        </Text>
+      ) : null}
+      <DockButton
+        label={busy ? busyLabel : retry ? ROUND_INVITE_TEXT.retry : confirmLabel}
+        variant={variant}
+        busy={busy}
+        onPress={() => void confirm()}
+        testID={`${testID}-confirm`}
+      />
+      <DockButton
+        label={TEAM_PAGE_TEXT.cancel}
+        variant="line"
+        busy={busy}
+        onPress={() => navigation.goBack()}
+        testID={`${testID}-cancel`}
+      />
+    </Dock>
+  );
+
   return (
-    <View style={[styles.root, { backgroundColor: colors.bg }]} testID={testID}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+    <View style={[styles.root, { backgroundColor: colors.bg }]} testID={testID} onLayout={bar.onAreaLayout}>
+      <ScrollView ref={scroll} contentContainerStyle={styles.scroll} testID={`${testID}-scroll`}>
         <View style={styles.disc}>
           <TeamDisc kind="other" label={nameInitials(name)} size="lg" captain={captain} ground={colors.bg} />
         </View>
@@ -98,28 +125,9 @@ function Confirm({
             {body}
           </Text>
         </View>
+        {bar.fixed ? null : dock}
       </ScrollView>
-      <Dock bottomInset={bottomInset}>
-        {error ? (
-          <Text style={[styles.error, { color: colors.danger }]} testID={`${testID}-error`}>
-            {describeTeamPageFailure(error)}
-          </Text>
-        ) : null}
-        <DockButton
-          label={busy ? busyLabel : retry ? ROUND_INVITE_TEXT.retry : confirmLabel}
-          variant={variant}
-          busy={busy}
-          onPress={() => void confirm()}
-          testID={`${testID}-confirm`}
-        />
-        <DockButton
-          label={TEAM_PAGE_TEXT.cancel}
-          variant="line"
-          busy={busy}
-          onPress={() => navigation.goBack()}
-          testID={`${testID}-cancel`}
-        />
-      </Dock>
+      {bar.fixed ? dock : null}
     </View>
   );
 }

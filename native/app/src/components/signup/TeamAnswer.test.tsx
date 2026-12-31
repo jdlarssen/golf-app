@@ -9,6 +9,7 @@ import { ROUND_INVITE_TEXT } from '../../lib/roundInviteCopy';
 import { TEAM_SIGNUP_TEXT, inviteBody } from '../../lib/teamSignupCopy';
 import no from '../../../../../messages/no.json';
 import { TeamInviteAnswer, TeamInviteAnswered, TeamRoundFull, TeamSent } from './TeamAnswer';
+import { expectBarFollowsTheRule } from '../../test/fixedBar';
 
 jest.mock('react-native-safe-area-context', () => require('../../test/safeAreaMock').safeAreaMock());
 jest.mock('../../session', () => ({
@@ -193,4 +194,14 @@ describe('runden er full', () => {
     expect(screen.getByTestId('team-full-place')).toHaveTextContent('Tor 19. nov kl. 17:30 · 12 av 12 plasser · fullt');
     expect(screen.getByTestId('team-full-body')).toHaveTextContent(TEAM_SIGNUP_TEXT.full);
   });
+});
+
+it('svarknappene står fast bare når det er plass (#3044)', async () => {
+  await render(<TeamInviteAnswer shortId="k3x9pq" round={ROUND} invited={INVITED} onDone={jest.fn()} />);
+  await expectBarFollowsTheRule({ area: 'team-invite', scroll: 'team-invite-scroll', bar: 'team-dock' });
+});
+
+it('«Se laget» står fast bare når det er plass (#3044)', async () => {
+  await render(<TeamSent onSeeTeam={jest.fn()} round={ROUND} sent={{ teamName: 'Birdie-jegerne', rows: [] }} />);
+  await expectBarFollowsTheRule({ area: 'team-sent', scroll: 'team-sent-scroll', bar: 'team-dock' });
 });

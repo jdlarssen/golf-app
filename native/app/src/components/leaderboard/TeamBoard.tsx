@@ -410,6 +410,7 @@ export function TeamStrip({
   onAction,
   onLayout,
   textCap,
+  inPage = false,
 }: {
   strip: TeamBoardStrip;
   /** Faste sifre, som i den ferdige tavla og best ball (ikke `Lagtavle-forslag`). */
@@ -419,16 +420,18 @@ export function TeamStrip({
   onLayout?: (height: number) => void;
   /** Tak på tekstskaleringen under resultatets topp (#2756), ellers dekker stripa den. */
   textCap?: number;
+  /** Stripa er for høy til å stå fast (`useFixedBar`) og ligger sist i siden. */
+  inPage?: boolean;
 }) {
   const { colors } = useTheme();
   const ink = colors.onStrongWarm;
   return (
     <View
-      style={[styles.strip, { backgroundColor: colors.surfaceStrong, paddingBottom: 20 + bottomInset }]}
+      style={[styles.strip, { backgroundColor: colors.surfaceStrong, paddingBottom: 20 + bottomInset }, inPage ? styles.stripInPage : null]}
       onLayout={(event) => onLayout?.(event.nativeEvent.layout.height)}
       testID="board-strip"
     >
-      <View style={styles.shrink}>
+      <View style={styles.stripText}>
         <Text maxFontSizeMultiplier={textCap} style={[styles.stripKicker, { color: withAlpha(ink, 0.8) }]}>
           {strip.kicker}
         </Text>
@@ -565,10 +568,14 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingHorizontal: 16,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
   },
+  stripInPage: { position: 'relative', marginTop: 12 },
+  // Med stor skrift går knappen på egen linje, ellers blir det ingen plass til teksten.
+  stripText: { flexGrow: 1, flexShrink: 1, flexBasis: 120, minWidth: 120 },
   stripKicker: {
     ...STRIP_KICKER,
     marginTop: STRIP_KICKER.marginTop + STRIP_KICKER_DROP,

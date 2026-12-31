@@ -39,6 +39,7 @@ import { CreateGame, blockedWordInDraft, readySettings } from './CreateGame';
 import { READY_TEXT } from '../lib/readyCopy';
 import { GUESTS_ONLY_NOTE } from '../lib/guestCopy';
 import { CAP_START } from '../../../../lib/wizard/seatsAndDeadlineRules';
+import { expectBarFollowsTheRule } from '../test/fixedBar';
 
 // Den ekte `supabase.ts` kaster uten EXPO_PUBLIC_-variablene og kobler seg på
 // AppState ved import. `formatCatalog` hentes med `requireActual` under, så
@@ -1111,6 +1112,12 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
     // Hintet under knappen gjør brettet høyere.
     await fireEvent(screen.getByTestId('player-tray'), 'layout', layout(171));
     expect(padding()).toBe(171);
+  });
+
+  it('brettet står fast bare når det er plass (#3044)', async () => {
+    await renderWizard();
+    await formatToPlayers('stableford');
+    await expectBarFollowsTheRule({ area: 'create-area', scroll: 'create-screen', bar: 'player-tray' });
   });
 
   // #3097 tillegg 5, punkt 12. Brettet er `position: absolute` nederst i veiviserens

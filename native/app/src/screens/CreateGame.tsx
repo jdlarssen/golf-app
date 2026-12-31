@@ -28,6 +28,7 @@ import { kickerHeader } from '../components/KickerHeader';
 import { ClubPicker } from '../components/create/ClubPicker';
 import { CourseStep } from '../components/create/CourseStep';
 import { FormatStep } from '../components/create/FormatStep';
+import { useFixedBar } from '../components/FixedBar';
 import { PlayersStep, teeChoiceNote } from '../components/create/PlayersStep';
 import { playerTeeOf } from '../components/create/TeeSign';
 import { PlayerTray } from '../components/create/PlayerTray';
@@ -1272,7 +1273,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // Uten dette arver steget rulleposisjonen fra forrige steg.
   const scrollRef = useRef<ScrollView>(null);
   // Brettet på spillersteget ligger over innholdet; polstringen under er like høy som det.
-  const [trayHeight, setTrayHeight] = useState(0);
+  const bar = useFixedBar();
   useLayoutEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
     pageLock.opened();
@@ -1373,15 +1374,42 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       />
     ) : null;
 
+  const tray =
+    trayShown && gameMode ? (
+      <PlayerTray
+        selected={players.map((p) => ({ id: p.userId, name: personOf(p.userId)?.name ?? null }))}
+        target={pickTarget}
+        buttonLabel={
+          trayToTeams
+            ? teamModel?.format.requiresTeams
+              ? FOOTER_TEXT.nextTeams
+              : FOOTER_TEXT.nextSides
+            : trayToMiniCup
+              ? knockoutSize !== null ? DRAW_TEXT.next : MINI_CUP_SETUP_TEXT.next
+              : FOOTER_TEXT.nextReady
+        }
+        canAdvance={trayToTeams ? teamsScreenHasContent : playersOk}
+        // Nettets `nextDisabledHint`: «Mangler: …» fra `stepFourPlayers`.
+        disabledHint={playersBlock || null}
+        onNext={() => {
+          if (trayToTeams || trayToMiniCup) openSecondScreen();
+          else goNext();
+        }}
+        bottomInset={bottomInset}
+        onHeight={bar.onBarHeight}
+        inPage={!bar.fixed}
+      />
+    ) : null;
+
   return (
-    <View style={[styles.root, { backgroundColor: colors.bg }]}>
+    <View style={[styles.root, { backgroundColor: colors.bg }]} onLayout={bar.onAreaLayout} testID="create-area">
     <SearchScrollView
       ref={scrollRef}
       {...KEYBOARD_SCROLL_PROPS}
       {...KEYBOARD_TAP_PROPS}
       // #1954 D3: luften under innholdet står over systemlinja, og ikke mens tastaturet er oppe (useBottomInsetUnlessKeyboard).
       // Med brettet står systemlinja under brettet, ikke under innholdet.
-      contentContainerStyle={[ui.scroll, { paddingBottom: trayShown ? trayHeight : 20 + bottomInset }]}
+      contentContainerStyle={[ui.scroll, { paddingBottom: trayShown ? (bar.fixed ? bar.height : 0) : 20 + bottomInset }]}
       testID="create-screen"
     >
       {stepTitle ? (
@@ -1742,31 +1770,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           {blocker}
         </Text>
       ) : null}
+      {bar.fixed ? null : tray}
     </SearchScrollView>
-    {trayShown && gameMode ? (
-      <PlayerTray
-        selected={players.map((p) => ({ id: p.userId, name: personOf(p.userId)?.name ?? null }))}
-        target={pickTarget}
-        buttonLabel={
-          trayToTeams
-            ? teamModel?.format.requiresTeams
-              ? FOOTER_TEXT.nextTeams
-              : FOOTER_TEXT.nextSides
-            : trayToMiniCup
-              ? knockoutSize !== null ? DRAW_TEXT.next : MINI_CUP_SETUP_TEXT.next
-              : FOOTER_TEXT.nextReady
-        }
-        canAdvance={trayToTeams ? teamsScreenHasContent : playersOk}
-        // Nettets `nextDisabledHint`: «Mangler: …» fra `stepFourPlayers`.
-        disabledHint={playersBlock || null}
-        onNext={() => {
-          if (trayToTeams || trayToMiniCup) openSecondScreen();
-          else goNext();
-        }}
-        bottomInset={bottomInset}
-        onHeight={setTrayHeight}
-      />
-    ) : null}
+    {bar.fixed ? tray : null}
     </View>
   );
 }

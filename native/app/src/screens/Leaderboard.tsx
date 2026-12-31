@@ -113,6 +113,7 @@ import {
   type TeamBoardModel,
 } from '../lib/teamBoard';
 import { choicesNotYetHere, useGameChoices } from '../lib/useChoices';
+import { useFixedBar } from '../components/FixedBar';
 import { FinalsChangedNotice } from '../components/FinalsChangedNotice';
 import { GameLoadFailed } from '../components/GameLoadFailed';
 import { CHOICES_MISSING_BOARD_TEXT, SEED_FAILED_TEXT } from '../lib/seedCopy';
@@ -473,7 +474,8 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
       }),
     );
   }, [navigation, bundle, boardFormat, hasHero, teamBand, pillText, pillLive, miniCup]);
-  const [stripHeight, setStripHeight] = useState(STRIP_ESTIMATE);
+  const bar = useFixedBar();
+  const stripHeight = bar.height || STRIP_ESTIMATE;
   // #3113: raden åpner kortet til spilleren. Kroppen spør porten
   // (`roundCardOpen`) før den gir funksjonen til tavla. #3042 K16-4: en admin
   // som ikke spiller, slipper inn; svaret hentes bare når det avgjør porten.
@@ -591,15 +593,26 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
   if (teamFormat) {
     const teamModel = teamBoard ?? patsomeBoard;
     const strip = teamModel?.strip ?? null;
+    const stripView = strip ? (
+      <TeamStrip
+        strip={strip}
+        tabular={patsomeBoard != null || teamBoard?.variant !== 'live'}
+        bottomInset={insets.bottom}
+        textCap={hasHero ? RESULT_TEXT_CAP : undefined}
+        onLayout={bar.onBarHeight}
+        inPage={!bar.fixed}
+        onAction={() => onStripAction(strip.action)}
+      />
+    ) : null;
     return (
-      <View style={[styles.screen, { backgroundColor: colors.bg }]}>
+      <View style={[styles.screen, { backgroundColor: colors.bg }]} onLayout={bar.onAreaLayout} testID="leaderboard-area">
         {focused ? <StatusBar style="light" /> : null}
         <ScrollView
           ref={scrollRef}
           contentContainerStyle={[
             styles.boardScroll,
             // Stripa står i full bredde mot bunnen; ingenting skal havne bak den.
-            { paddingBottom: strip ? stripHeight + 12 : STRIP_BOTTOM + insets.bottom },
+            { paddingBottom: strip ? (bar.fixed ? stripHeight + 12 : 0) : STRIP_BOTTOM + insets.bottom },
           ]}
           testID="leaderboard-screen"
         >
@@ -624,17 +637,9 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
               viewerIsAdmin={viewerIsAdmin}
             />
           </View>
+          {bar.fixed ? null : stripView}
         </ScrollView>
-        {strip ? (
-          <TeamStrip
-            strip={strip}
-            tabular={patsomeBoard != null || teamBoard?.variant !== 'live'}
-            bottomInset={insets.bottom}
-            textCap={hasHero ? RESULT_TEXT_CAP : undefined}
-            onLayout={setStripHeight}
-            onAction={() => onStripAction(strip.action)}
-          />
-        ) : null}
+        {bar.fixed ? stripView : null}
       </View>
     );
   }
@@ -642,15 +647,26 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
   if (boardFormat) {
     const stripBottom = STRIP_BOTTOM + insets.bottom;
     const strip = soloBoard?.strip ?? null;
+    const stripView = strip ? (
+      <BoardStrip
+        strip={strip}
+        finished={soloBoard?.variant === 'finished'}
+        bottom={stripBottom}
+        textCap={hasHero ? RESULT_TEXT_CAP : undefined}
+        onLayout={bar.onBarHeight}
+        inPage={!bar.fixed}
+        onAction={() => onStripAction(strip.action)}
+      />
+    ) : null;
     return (
-      <View style={[styles.screen, { backgroundColor: colors.bg }]}>
+      <View style={[styles.screen, { backgroundColor: colors.bg }]} onLayout={bar.onAreaLayout} testID="leaderboard-area">
         {focused ? <StatusBar style="light" /> : null}
         <ScrollView
           ref={scrollRef}
           contentContainerStyle={[
             styles.boardScroll,
             // Sideturneringen og «Vis alle» skal ikke havne bak stripa.
-            { paddingBottom: strip ? stripHeight + stripBottom + 12 : stripBottom },
+            { paddingBottom: strip && bar.fixed ? stripHeight + stripBottom + 12 : stripBottom },
           ]}
           testID="leaderboard-screen"
         >
@@ -676,17 +692,9 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
               viewerIsAdmin={viewerIsAdmin}
             />
           </View>
+          {bar.fixed ? null : stripView}
         </ScrollView>
-        {strip ? (
-          <BoardStrip
-            strip={strip}
-            finished={soloBoard?.variant === 'finished'}
-            bottom={stripBottom}
-            textCap={hasHero ? RESULT_TEXT_CAP : undefined}
-            onLayout={setStripHeight}
-            onAction={() => onStripAction(strip.action)}
-          />
-        ) : null}
+        {bar.fixed ? stripView : null}
       </View>
     );
   }

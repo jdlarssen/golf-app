@@ -28,6 +28,7 @@ export function PlayerTray({
   onNext,
   bottomInset,
   onHeight,
+  inPage = false,
 }: {
   /** De valgte, i rekkefølgen de ble valgt. `name` er `null` for en uten profil. */
   selected: readonly { id: string; name: string | null }[];
@@ -42,6 +43,8 @@ export function PlayerTray({
    * skjermen gir rullefeltet like mye bunnpolstring, og ingenting står bak det.
    */
   onHeight?: (height: number) => void;
+  /** Brettet er for høyt til å stå fast (`useFixedBar`) og ligger sist i siden. */
+  inPage?: boolean;
 }) {
   const { colors } = useTheme();
   const count = trayCount({ selected: selected.length, target });
@@ -55,6 +58,7 @@ export function PlayerTray({
       style={[
         styles.tray,
         { backgroundColor: colors.surface, borderTopColor: colors.border, paddingBottom: 20 + bottomInset },
+        inPage ? styles.inPage : null,
       ]}
     >
       <View style={styles.row}>
@@ -142,6 +146,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     gap: 10,
   },
+  // Ut til kantene, forbi skjermens 20 pt luft.
+  inPage: { position: 'relative', marginTop: 16, marginHorizontal: -20 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatars: { flexDirection: 'row' },
   avatar: {

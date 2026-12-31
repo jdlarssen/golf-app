@@ -8,7 +8,7 @@
 // Ringene i tegningen er `box-shadow` og tar ingen plass; her er de en kant utenpå
 // skiva med negativ avstand, så skiva står på samme sted med og uten ring.
 import { forwardRef, useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { Tap } from '../Tap';
 import { fetchOwnProfile } from '../../data/profile';
 import { useSession } from '../../session';
@@ -146,8 +146,16 @@ export function Lineup({ children, testID }: { children: ReactNode[]; testID?: s
   );
 }
 
-/** Knappen fast nederst, over en strek. */
-export function Dock({ children, bottomInset }: { children: ReactNode; bottomInset: number }) {
+/** Knappene nederst, over en strek. De står fast bare når det er plass (`useFixedBar`). */
+export function Dock({
+  children,
+  bottomInset,
+  onLayout,
+}: {
+  children: ReactNode;
+  bottomInset: number;
+  onLayout: (event: LayoutChangeEvent) => void;
+}) {
   const { colors } = useTheme();
   return (
     <View
@@ -155,6 +163,8 @@ export function Dock({ children, bottomInset }: { children: ReactNode; bottomIns
         styles.dock,
         { backgroundColor: colors.bg, borderTopColor: colors.border, paddingBottom: 18 + bottomInset },
       ]}
+      onLayout={onLayout}
+      testID="team-dock"
     >
       {children}
     </View>
