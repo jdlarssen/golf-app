@@ -55,7 +55,6 @@ verdien.
 - Repo-rotas `.env.local` (gitignorert) med `NEXT_PUBLIC_SUPABASE_URL` (prod) og
   `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Kjør fra hovedutsjekken — worktrees har ikke fila. Eller
   pek på den: `TORNY_ENV_FILE=/sti/til/.env.local`.
-- `npm install` i `native/app/` (egen `package-lock.json`).
 - **Skallet på eierens telefon:** åpne det med nett én gang (Dexie-køen tømmes) FØR
   TestFlight-bygget installeres. Samme bundle-id erstatter skallet, og uleverte slag i
   WKWebView-lageret ville gått tapt.
@@ -64,16 +63,22 @@ verdien.
 
 ```bash
 cd <repo-rota>
+(cd native/app && npm ci)                          # før hvert bygg: de låste pakkene
 native/app/scripts/store-build-ios.sh              # arkiver → bevis → last opp
 native/app/scripts/store-build-ios.sh --no-upload  # kandidat-sjekk: arkiver + bevis, ingen opplasting
 native/app/scripts/store-build-ios.sh --upload-only ~/.torny-native/dist/TornyNative-1.1.0-2.xcarchive
                                                    # veien videre etter --no-upload: bevis + opplasting av SAMME arkiv
 ```
 
+`npm ci` hører til hvert bygg, for en `git pull` henter ny låsefil, men ikke nye pakker. Bruk
+ikke `npm install`: den kan endre låsefila, og da stopper sjekken for rent tre.
+
 Skriptet stopper ved første feil, og gjør i rekkefølge:
 
 1. **Verktøy og rent tre:** xcodebuild, pod, Node 22, `ExportOptions.plist` — og ingen lokale
-   endringer i sporede filer (se «Merke per bygg»).
+   endringer i sporede filer (se «Merke per bygg»). `packages-check.js` sammenligner pakkene i
+   `native/app/node_modules` med `package-lock.json`, og sier hva du skal kjøre når de er for
+   gamle.
 2. **Prod-verdiene** fra `.env.local`: verten må være prod-verten (hel vert, ikke delstreng);
    anon-nøkkelen må finnes. Skriver vert og nøkkel-lengde til skjermen — aldri nøkkelen.
 3. **Eksporterer** `APP_VARIANT=store` + de tre `EXPO_PUBLIC_*` i skall-miljøet, setter

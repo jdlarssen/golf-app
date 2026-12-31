@@ -42,7 +42,6 @@ tabellen «To varianter, én `app.json`» gjelder også Android.
 - **Repo-rotas `.env.local`** med `NEXT_PUBLIC_SUPABASE_URL` (prod) og
   `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Kjør fra hovedutsjekken, eller pek på fila med
   `TORNY_ENV_FILE=/sti/til/.env.local`.
-- `npm install` i `native/app/` (egen `package-lock.json`).
 - **Firebase-fila** `~/.torny-native/google-services.json` (#2758), med appene
   `no.tornygolf.app` og `no.tornygolf.dev` (prosjektet `torny-4588d`). Repoet er offentlig, så
   den ligger utenfor. Skriptet stopper hvis fila mangler eller ikke har butikkpakken. Et
@@ -52,13 +51,18 @@ tabellen «To varianter, én `app.json`» gjelder også Android.
 
 ```bash
 cd <repo-rota>
+(cd native/app && npm ci)                  # før hvert bygg: de låste pakkene
 native/app/scripts/store-build-android.sh
 ```
+
+`npm ci` hører til hvert bygg, for en `git pull` henter ny låsefil, men ikke nye pakker. Bruk
+ikke `npm install`: den kan endre låsefila, og da stopper sjekken for rent tre.
 
 Skriptet stopper ved første feil, og gjør dette i rekkefølge:
 
 1. **Verktøy og rent tre:** ingen lokale endringer i sporede filer, JDK 17 eller 21, Node 22,
-   og SDK-pakkene over.
+   pakkene i `native/app/node_modules` mot `package-lock.json` (`packages-check.js`), og
+   SDK-pakkene over.
 2. **Prod-verdiene** fra `.env.local`, med samme regler som iOS-skriptet: hel prod-vert,
    anon-nøkkelen må finnes, ingen `.env.production*` i `native/app/`, `EXPO_NO_DOTENV=1`.
    Skriptet skriver vert og nøkkel-lengde, aldri nøkkelen.

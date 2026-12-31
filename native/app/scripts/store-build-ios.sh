@@ -211,6 +211,8 @@ if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split("."
     die "Node 22 kreves (fant $(node -v 2>/dev/null || echo 'ingen node'))."
   fi
 fi
+# Gamle pakker stopper her, ikke et stykke ut i bygget (#3041). Meldingen sier hva som må kjøres.
+node "$APP_DIR/scripts/packages-check.js" "$APP_DIR" || die "Pakkene må være de låste før et butikkbygg."
 printf 'node %s · %s · pod %s\n' "$(node -v)" "$(xcodebuild -version | head -1)" "$(pod --version)"
 
 # ── 1. Prod-verdiene fra repo-rotas .env.local ───────────────────────────────
