@@ -25,7 +25,12 @@ export function PageHeader({
       }
     >
       <div className="min-w-0">
-        <h1 className="font-serif text-3xl font-medium tracking-tight text-text leading-tight">
+        <h1
+          className={`font-serif font-medium tracking-tight text-text leading-tight ${
+            // The longest weekday, «Wednesday», fits on a line at 320 px with large text.
+            actionBelow ? 'text-[min(1.875rem,15vw)]' : 'text-3xl'
+          }`}
+        >
           {title}
         </h1>
         {subtitle && (

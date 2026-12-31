@@ -52,6 +52,8 @@ const OWN_LINE = {
   elsewhere: 'memberElsewhere',
 } as const satisfies Record<OwnAnswer, string>;
 
+/** The row's gap and sides are the drawn ones up to 320 px and do not grow with the text, so the name gets the room. */
+const ROW_X = 'gap-x-[min(0.75rem,3.75vw)] px-[14px]';
 /**
  * A name's room in a row: always beside the disc (2.5rem and the gap). With large
  * text what stands after it goes to the next line, not the name.
@@ -536,7 +538,7 @@ function TeamView({
       {hasRows && (
         <ul className="rounded-[18px] bg-surface py-1" data-testid="team-rows">
           {!isCaptain && props.captain && (
-            <li className="flex min-h-[60px] items-center gap-3 px-3.5 py-2" data-testid="team-row-captain">
+            <li className={`flex min-h-[60px] items-center ${ROW_X} py-2`} data-testid="team-row-captain">
               <Disc initials={nameInitials(props.captain.displayName)} faded={captainFaded} />
               <span className="min-w-0 flex-1">
                 <span className={`block truncate text-base font-medium ${captainFaded ? 'text-muted' : 'text-text'}`}>
@@ -564,7 +566,7 @@ function TeamView({
             return (
               <li
                 key={m.requestId}
-                className={`relative flex min-h-[60px] flex-wrap items-center gap-x-3 px-3.5 py-2 ${state === 'declined' ? 'gap-y-3' : ''}`}
+                className={`relative flex min-h-[60px] flex-wrap items-center ${ROW_X} py-2 ${state === 'declined' ? 'gap-y-3' : ''}`}
                 data-testid={`team-row-${m.requestId}`}
               >
                 <Disc initials={nameInitials(m.displayName)} />
@@ -617,7 +619,7 @@ function TeamView({
             );
           })}
           {Array.from({ length: free }, (_, i) => (
-            <li key={`free-${i}`} className="flex min-h-[60px] flex-wrap items-center gap-3 px-3.5 py-2">
+            <li key={`free-${i}`} className={`flex min-h-[60px] flex-wrap items-center gap-y-3 ${ROW_X} py-2`}>
               <Disc tone="empty" />
               <span className={`min-w-0 ${ROW_NAME} text-base font-medium text-muted`}>{tt('freeSlot')}</span>
               {canEdit && props.picker && (
