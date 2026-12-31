@@ -289,6 +289,20 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     }
   }, []);
 
+  // #3174 (tegning 6, mange matcher): cupens navn står i toppen, for der er
+  // billetten et enkelt kort uten hode.
+  const own = useMemo(
+    () => (bundle?.game.isRoundCard ? matchOverview(bundle, localScores, userId) : null),
+    [bundle, localScores, userId],
+  );
+  const cupTitle = own?.many && bundle?.game.status === 'active' ? bundle.roundMatches?.cupName : null;
+  // Settes hver gang: navigatoren husker toppen til skjermen setter en ny, så
+  // cupens navn ville ellers stått igjen når runden er ferdig eller spillet byttes.
+  const topTitle = cupTitle ?? TICKET_TEXT.topTitle;
+  useLayoutEffect(() => {
+    navigation.setOptions(kickerHeader(topTitle, topTitle));
+  }, [navigation, topTitle]);
+
   // Del-knappen øverst til høyre (eierens svar b): bare når arrangøren har
   // slått på live-følging, og da deler den webbens «følg live»-lenke. Den
   // felles toppen (#2403) setter den i høyre-plassen sin, 8 pt fra kanten og
@@ -300,17 +314,6 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
       headerRight: shareToken ? () => <ShareLiveButton token={shareToken} /> : undefined,
     });
   }, [navigation, shareToken]);
-
-  // #3174 (tegning 6, mange matcher): cupens navn står i toppen, for der er
-  // billetten et enkelt kort uten hode.
-  const own = useMemo(
-    () => (bundle?.game.isRoundCard ? matchOverview(bundle, localScores, userId) : null),
-    [bundle, localScores, userId],
-  );
-  const cupTitle = own?.many && bundle?.game.status === 'active' ? bundle.roundMatches?.cupName : null;
-  useLayoutEffect(() => {
-    if (cupTitle) navigation.setOptions(kickerHeader(cupTitle, cupTitle));
-  }, [navigation, cupTitle]);
 
   // #1954 Del B: serveren svarte, men spillet finnes ikke for deg. Da er det
   // ikke nettet som er problemet (nettsiden svarer 404 her), og en eldre lagret

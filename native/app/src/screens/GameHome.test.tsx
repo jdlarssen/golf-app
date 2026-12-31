@@ -2362,6 +2362,20 @@ describe('GameHome på et rundekort', () => {
     expect(navigation.navigate).toHaveBeenCalledWith('Leaderboard', { gameId: 'singles_matchplay-10-18-tuva' });
   });
 
+  // Et trykk på et varsel gir den samme skjermen et nytt spill.
+  it('mange matcher: cupens navn står i toppen, og «Startbillett» i det neste spillet', async () => {
+    const navigation = await mount(Array.from({ length: 8 }, (_, i) => single(i + 1, i + 1)));
+    const title = () => navigation.setOptions.mock.calls.map(([options]) => options.title).filter(Boolean).at(-1);
+    expect(title()).toBe('Vårcupen');
+
+    mockState.bundle = homeBundle({ game: { id: 'game-2' }, players: [homePlayer({ userId: 'me' })] });
+    await screen.rerender(
+      <GameHome {...({ route: { params: { gameId: 'game-2' } }, navigation } as unknown as ScreenProps<'GameHome'>)} />,
+    );
+    await waitFor(() => expect(screen.getByTestId('game-ticket')).toBeTruthy());
+    expect(title()).toBe('Startbillett');
+  });
+
   it('lagball: makkeren til kapteinen ser lagets slag i sin egen sum', async () => {
     const base = homeBundle({
       game: {
