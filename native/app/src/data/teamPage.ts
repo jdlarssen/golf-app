@@ -169,6 +169,8 @@ export function readTeamPageView(body: unknown): AppTeamPageResponse | null {
         teamName: str(body.teamName),
         captain: readPerson(body.captain),
         members: body.members.flatMap(readMember),
+        // #3192: en eldre server sender det ikke, og da står ingen knapp.
+        ...(body.canSignUpOwnTeam === true ? { canSignUpOwnTeam: true as const } : {}),
         ...(body.kind === 'captain'
           ? {
               unavailableFriendIds: Array.isArray(body.unavailableFriendIds)

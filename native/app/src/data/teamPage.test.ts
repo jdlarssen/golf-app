@@ -134,6 +134,14 @@ describe('fetchTeamPage', () => {
     expect(result.ok && result.view.kind === 'captain' && result.view.members).toEqual([{ ...ola, turnedDown: true }, ola]);
   });
 
+  it('#3192: `canSignUpOwnTeam` følger med, og bare når den er `true`', async () => {
+    const member = { kind: 'member', game: GAME, myRowId: 'r2', myStatus: 'withdrawn', teamName: null, captain: CAPTAIN.captain, members: CAPTAIN.members };
+    respondWith(200, { ...member, canSignUpOwnTeam: true });
+    expect(await teamPage().fetchTeamPage(SHORT_ID)).toEqual({ ok: true, view: { ...member, canSignUpOwnTeam: true } });
+    respondWith(200, { ...member, canSignUpOwnTeam: 'ja' });
+    expect(await teamPage().fetchTeamPage(SHORT_ID)).toEqual({ ok: true, view: member });
+  });
+
   it('#3192: `notInRound` og `onOtherTeam` følger med, og bare når de er `true`', async () => {
     const ola = { requestId: 'r3', userId: 'u3', displayName: 'Ola', status: 'approved', isGuest: false };
     respondWith(200, { ...CAPTAIN, members: [{ ...ola, notInRound: true, onOtherTeam: true }, { ...ola, notInRound: 'ja', onOtherTeam: 1 }] });

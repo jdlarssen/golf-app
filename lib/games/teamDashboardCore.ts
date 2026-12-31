@@ -14,11 +14,13 @@ import type {
   AppTeamPageView,
 } from '@/lib/games/appRoundInviteView';
 import type { Database } from '@/lib/database.types';
+import { isClosedInvitation } from '@/lib/games/captainRequest';
 import { maybeAutoConfirmParticipation } from '@/lib/games/confirmParticipation';
 import { isDuplicateError } from '@/lib/games/duplicateError';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { getGameByShortId } from '@/lib/games/getGameByShortId';
 import { isCupRound, isSignupClosed } from '@/lib/games/signupClosed';
+import { signupView, type SignupFacts } from '@/lib/games/signupOffer';
 import { joinTeeGenders } from '@/lib/games/joinTeeGenders';
 import { acceptedAtForActor } from '@/lib/games/participantAcceptance';
 import {
@@ -983,6 +985,25 @@ function closedBy(row: DecidedRow, captain: DecidedRow | undefined): { closedBy?
 }
 
 /**
+ * #3192: the signup page has the team form for a player whose old request is
+ * closed (`signupView`). The facts it needs beside the roster are about rounds
+ * without teams and rounds by invitation only, and never give the form.
+ */
+function takesTeamFrom(game: SignupFacts['game'], isAlreadyRegistered: boolean): boolean {
+  return (
+    signupView({
+      game,
+      isAlreadyRegistered,
+      requestView: 'none',
+      hasPendingInvitation: false,
+      isClubMember: false,
+      viewerIsFriend: false,
+      isFull: false,
+    }) === 'team_form'
+  );
+}
+
+/**
  * #2840: a failed read must not look like «no team» (I3, #877). The page's
  * error boundary and the app route's 500 take it from here. The display-name
  * read further down stays best effort, as it always was.
@@ -1029,10 +1050,10 @@ export async function loadTeamDashboard(
   // The caller's own row decides the role.
   const { data: myRow, error: myRowError } = await admin
     .from('game_registration_requests')
-    .select('id, user_id, status, is_team_captain, team_name, team_request_id, decided_by_user_id, decided_at')
+    .select('id, user_id, status, is_team_captain, team_name, team_request_id, decided_by_user_id, decided_at, brought_by_user_id')
     .eq('game_id', game.id)
     .eq('user_id', userId)
-    .maybeSingle<TeamMemberRow>();
+    .maybeSingle<TeamMemberRow & { brought_by_user_id: string | null }>();
   if (myRowError) throwRead('own row', myRowError);
 
   if (!myRow) {
@@ -1187,5 +1208,8 @@ export async function loadTeamDashboard(
       ...(seats.seated.has(r.user_id) ? { hasSeat: true as const } : {}),
       ...placeInRound(r, captainRow?.status, seats),
     })),
+    ...(isClosedInvitation(myRow) && takesTeamFrom(game, seats.onRoster.has(userId))
+      ? { canSignUpOwnTeam: true as const }
+      : {}),
   };
 }

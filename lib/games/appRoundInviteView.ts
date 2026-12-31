@@ -240,6 +240,11 @@ export type AppTeamPageTeam = {
   teamName: string | null;
   captain: AppTeamPagePerson | null;
   members: AppTeamPageMember[];
+  /**
+   * #3192: not on this team any more, and the round's signup page takes a team
+   * of your own from you now. Absent otherwise.
+   */
+  canSignUpOwnTeam?: true;
 };
 
 /**

@@ -70,6 +70,7 @@ import {
   resendTeamInviteCore,
   transferCaptaincyCore,
 } from './teamDashboardCore';
+import { openCaptainRequest } from './captainRequest';
 import { menuActions } from './teamPageModel';
 import { withdrawSelf } from './withdrawSelf';
 
@@ -1387,5 +1388,58 @@ describe('#3192: a teammate the organiser took off the round', () => {
     await removeTheRow();
     expect(await withdrawSelf(GAME_ID, CAPTAIN_ID)).toEqual({ ok: true, kept: false });
     expect(db.tables.game_players).toEqual([]);
+  });
+});
+
+describe('#3192: a teammate without a team is shown the way to a team of their own', () => {
+  type Own = { status?: string; decided_by_user_id?: string | null; is_team_captain?: boolean; brought_by_user_id?: string };
+
+  /** The captain withdrew the team, and the invitation went with it. */
+  function round(own: Own = {}, over: { game?: Record<string, unknown>; seated?: true } = {}) {
+    getGameByShortIdMock.mockResolvedValue(makeGame(over.game));
+    const row = { game_id: GAME_ID, team_name: 'Lag A', status: 'withdrawn', decided_by_user_id: CAPTAIN_ID, decided_at: null, brought_by_user_id: null };
+    const db = tableDouble({
+      users: [],
+      game_registration_requests: [
+        { ...row, id: CAPTAIN_REQUEST_ID, user_id: CAPTAIN_ID, is_team_captain: true, team_request_id: null },
+        { ...row, id: CHILD_REQUEST_ID, user_id: MATE_ID, is_team_captain: false, team_request_id: CAPTAIN_REQUEST_ID, ...own },
+      ],
+      game_players: over.seated ? [{ game_id: GAME_ID, user_id: MATE_ID, team_number: 2, withdrawn_at: null }] : [],
+    });
+    adminMock = db as unknown as typeof adminMock;
+  }
+  async function offered(userId = MATE_ID) {
+    const view = await loadTeamDashboard(SHORT_ID, userId);
+    if (view.kind !== 'captain' && view.kind !== 'member') throw new Error(`expected a team, got ${view.kind}`);
+    return view.canSignUpOwnTeam;
+  }
+
+  it.each<[string, Own, true | undefined]>([
+    ['the captain withdrew the team', {}, true],
+    ['their own no', { status: 'rejected', decided_by_user_id: MATE_ID }, true],
+    ["the organiser's no", { status: 'rejected', decided_by_user_id: ORGANISER_ID }, undefined],
+    ['closed at the start, nobody named', { status: 'rejected', decided_by_user_id: null }, undefined],
+    ['a guest somebody brought', { brought_by_user_id: CAPTAIN_ID }, undefined],
+    ['not answered yet', { status: 'pending', decided_by_user_id: null }, undefined],
+  ])('%s: the page offers what the signup takes', async (_label, own, expected) => {
+    round(own);
+    expect(await offered()).toBe(expected);
+    const signup = await openCaptainRequest({ gameId: GAME_ID, userId: MATE_ID, teamName: 'Lag B', status: 'pending' });
+    expect(typeof signup === 'string').toBe(expected === undefined);
+  });
+
+  it('not the captain who withdrew it: the organiser adds them (#2358)', async () => {
+    round();
+    expect(await offered(CAPTAIN_ID)).toBeUndefined();
+  });
+
+  it.each<[string, Parameters<typeof round>[1]]>([
+    ['after the start', { game: { status: 'active' } }],
+    ['with signups closed', { game: { signups_closed_at: '2026-06-01T10:00:00Z' } }],
+    ['on a round by invitation only', { game: { registration_mode: 'invite_only' } }],
+    ['with a place in the round already', { seated: true }],
+  ])('not %s', async (_label, over) => {
+    round({}, over);
+    expect(await offered()).toBeUndefined();
   });
 });
