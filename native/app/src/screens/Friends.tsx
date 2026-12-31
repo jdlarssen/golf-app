@@ -339,7 +339,7 @@ export function Friends({ navigation, route }: ScreenProps<'Friends'>) {
               </Text>
             </View>
           </View>
-          <View style={styles.heroButtons}>
+          <View style={[styles.heroButtons, wrap.row]} testID="friends-hero-buttons">
             {friendCode ? (
               <Pill
                 tone="onStrongFilled"

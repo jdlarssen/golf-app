@@ -5,8 +5,8 @@
 // verdier. Linja under premiene er svaret, så testen låser at den står der
 // bordet er åpnet, ikke der det er tomt eller lukket, og at hver butikk får
 // sin variant: iOS nevner Apple, Android gjør det ikke.
-import { Platform } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Dimensions, Platform } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { GamePrize } from '../../../../../lib/games/prizes';
 import { PRIZE_TEXT } from '../../lib/paymentCopy';
 import { PrizeTable } from './PrizeTable';
@@ -48,6 +48,15 @@ describe('PrizeTable organiser note', () => {
     await renderOpen();
     expect(screen.queryByText('·')).toBeNull();
     expect(screen.getByTestId('prize-table-list')).toHaveStyle({ gap: 16 });
+  });
+
+  it('med vanlig skrift står prikken mellom plassen og premien, og lista er som tegnet', async () => {
+    const before = Dimensions.get('window');
+    await act(async () => Dimensions.set({ window: { ...before, fontScale: 1 } }));
+    await renderOpen();
+    expect(screen.getByTestId('prize-placement-1')).toHaveTextContent('11. plass·Middag for toSponset av Byneset Sport');
+    expect(screen.getByTestId('prize-table-list')).toHaveStyle({ gap: 6 });
+    await act(async () => Dimensions.set({ window: before }));
   });
 
   it('Android: samme linje uten Apple-navnet', async () => {
