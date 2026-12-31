@@ -632,7 +632,7 @@ function HoleView({
   // 7–18, men hver spiller leverer sitt eget kort (#2751).
   const teamDelivers = myCaptainId != null && deliveryCoversWholeTeam(mode);
   // Arrangøren leverer ikke for gruppa. Siste hull fører til gruppas scorekort.
-  const deliverLabel = scribe ? 'Til scorekortet' : teamDelivers ? 'Lever lagets kort' : 'Lever scorekort';
+  const deliverLabel = scribe || me.submitted_at != null ? 'Til scorekortet' : teamDelivers ? 'Lever lagets kort' : 'Lever scorekort';
   const nameOf = nameLookup(bundle.players);
   // #2580: lagene i flighten med utslagsvalg (scramble: ett per lagkort,
   // shamble: flightens lag), i samme rekkefølge som på nettet. Lagkortets
@@ -673,10 +673,16 @@ function HoleView({
   // for at knappene ikke skal love noe de ikke kan holde. På et lagkort er det
   // lagets stempel som gjelder: leverer én makker, er kortet frosset for alle.
   const mySubmittedAt = collapsed && !scribe ? (myCard?.submittedAt ?? null) : me.submitted_at;
-  const locked = bundle.game.status !== 'active' || mySubmittedAt != null;
+  const closed = bundle.game.status !== 'active';
+  const myLocked = closed || mySubmittedAt != null;
+  // #3174: i en gruppe på et rundekort er en rad låst når kortet på den er levert.
+  // Den som har levert sitt eget, kan fortsatt føre for de andre. Ellers låser
+  // mitt kort hele siden.
+  const seatLocked = (submittedAt: string | null) =>
+    submittedAt != null || (bundle.game.isRoundCard ? closed : myLocked);
   // #3174: leverer hver spiller sitt eget kort, låser makkerens levering bare
   // slagene. Veien til levering følger mitt eget kort.
-  const canDeliver = !locked || (bundle.game.status === 'active' && !deliveryCoversWholeTeam(mode) && me.submitted_at == null);
+  const canDeliver = !myLocked || (bundle.game.status === 'active' && !deliveryCoversWholeTeam(mode) && me.submitted_at == null);
   // Badgen hentes fra motoren, og bare når vi faktisk skal tegne lagrader.
   // Wolf og BBB kollapser aldri (`modeCollapsesToTeamCard` dekker
   // scramble-familien, alternate shot og patsome fra hull 7), så dette
@@ -764,7 +770,7 @@ function HoleView({
           id: card.captainId,
           score: row?.strokes ?? null,
           putts: row?.putts ?? null,
-          locked: locked || card.submittedAt != null,
+          locked: seatLocked(card.submittedAt),
           name: card.label,
           shortName: card.label,
           a11yName: isMine ? `${card.label} (ditt lag)` : card.label,
@@ -802,7 +808,7 @@ function HoleView({
           id: entry.user_id,
           score: row?.strokes ?? null,
           putts: row?.putts ?? null,
-          locked: locked || entry.submitted_at != null,
+          locked: seatLocked(entry.submitted_at),
           name,
           shortName: flightShortNames.get(entry.user_id) ?? name,
           a11yName: entry.user_id === userId ? `${name} (deg)` : name,
@@ -823,6 +829,10 @@ function HoleView({
           owner: entry.user_id,
         };
       });
+  // Siden er låst når ingen rad kan føres.
+  const locked = bundle.game.isRoundCard ? closed || seats.every((seat) => seat.locked) : myLocked;
+  // Mitt kort er levert, men siden er åpen for resten av gruppa.
+  const forOthers = !scribe && !locked && me.submitted_at != null;
   // #3174: stillingen i matchene mine på hullet, regnet av de lokale slagene.
   const matchesHere = bundle.game.isRoundCard ? holeMatches(bundle, scores, userId, holeNumber) : null;
   const seatOf = (seatId: string) => seats.find((seat) => seat.id === seatId);
@@ -1202,11 +1212,13 @@ function HoleView({
 
         {/* #2220: et levert kort i en runde som pågår får vite hvem som kan åpne
             det. Et avsluttet spill kan bare admin åpne, på nettsiden. */}
-        {locked ? (
+        {myLocked || locked ? (
           <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.muted} testID="hole-locked">
-            {bundle.game.status !== 'active'
+            {closed
               ? 'Spillet er ikke aktivt. Føringen er låst.'
-              : scribe
+              : forOthers
+                ? 'Kortet ditt er levert. Du kan fortsatt føre for dem i gruppa som ikke har levert.'
+              : scribe || me.withdrawn_at != null
                 ? 'Alle kortene i gruppa er levert. Føringen er låst.'
               : canDeliver
                 ? 'Laget har levert, så slagene er låst. Du må fortsatt levere ditt eget kort.'
@@ -1353,7 +1365,7 @@ function HoleView({
         {/* #1954 Del B: et levert kort har ingenting mer å levere. Nettsiden sender et
             ferdig spill og et levert kort til spillsiden; her står forklaringen
             over («Føringen er låst»), uten knappen. */}
-        {canDeliver && (holeNumber === lastOwnHole || allHolesFilled) ? (
+        {(canDeliver || forOthers) && (holeNumber === lastOwnHole || allHolesFilled) ? (
           bridge ? (
             <Tap
               style={ui.button}

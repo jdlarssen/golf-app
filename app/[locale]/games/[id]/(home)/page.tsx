@@ -1470,6 +1470,7 @@ export default async function GameHomePage({
                   approvedAt={me.approved_at}
                   requirePeerApproval={game.require_peer_approval}
                   leagueFlight={game.league_round_id != null}
+                  isRoundCard={game.is_round_card === true}
                   holeRange={holeRangeForGame(game)}
                   startType={gwp.game.start_type ?? 'first_tee'}
                   tournamentId={game.tournament_id}

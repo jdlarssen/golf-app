@@ -70,7 +70,7 @@ function find(node: ReactNode, match: (element: ReactElement<Record<string, unkn
 
 it.each([
   ['my own card', null, [], ['me', 'makker:17', 'makker:18']],
-  ['only a flightmate\'s card is left', '2026-12-25T12:00:00Z', [{ userId: 'gjest', name: 'Gjest', isGuest: true }], ['me', 'gjest', 'makker:17', 'makker:18']],
+  ['only a flightmate\'s card is left', '2026-12-25T12:00:00Z', [{ userId: 'gjest', name: 'Gjest', isGuest: true, missingHoles: 0 }], ['me', 'gjest', 'makker:17', 'makker:18']],
 ])('%s: the gate gets the holes my team shares', async (_label, submittedAt, flightCards, expected) => {
   state.mySubmittedAt = submittedAt;
   cards.mockResolvedValue(flightCards);
@@ -79,6 +79,19 @@ it.each([
   const body = find(page, (element) => 'flightCards' in element.props || 'deliveredUserIds' in element.props)!;
   const content = await (body.type as (props: unknown) => Promise<ReactNode>)(body.props);
   expect(find(content, (element) => element.type === SubmitForm)!.props.deliveredUserIds).toEqual(expected);
+});
+
+/** #3174: a guest on a round card can go in with holes left; the button then asks first. */
+it('a guest with holes left: the page says so, and the form asks', async () => {
+  state.mySubmittedAt = '2026-12-25T12:00:00Z';
+  state.cup = 'cup';
+  cards.mockResolvedValue([{ userId: 'gjest', name: 'Gjest', isGuest: true, missingHoles: 2 }]);
+  const page = await SubmitPage({ params: Promise.resolve({ id: 'g1' }), searchParams: Promise.resolve({}) });
+  expect(cards).toHaveBeenLastCalledWith('g1', 'me', expect.objectContaining({ is_round_card: true }));
+  const body = find(page, (element) => 'deliveredUserIds' in element.props)!;
+  const content = await (body.type as (props: unknown) => Promise<ReactNode>)(body.props);
+  expect(find(content, (element) => element.type === SubmitForm)!.props).toMatchObject({ missingHoles: 2, matchNote: 'emptyHoleInMatch' });
+  expect(find(content, (element) => element.props.testId === 'flight-missing-holes')).not.toBeNull();
 });
 
 /** #3174, #3199: on a card in a cup or a knockout, an empty hole can leave a match without a winner. */
