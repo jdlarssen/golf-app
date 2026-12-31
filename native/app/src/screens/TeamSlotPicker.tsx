@@ -9,10 +9,10 @@
 // sletter den gamle. Ruta sjekker at vennen er din og at laget har plass, så lista er
 // ikke porten. Etterpå går skjermen tilbake til lagsiden (`backTo`), som spør på nytt.
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { type ScrollView, StyleSheet, Text, View } from 'react-native';
 import { pickerRows } from '../../../../lib/league/pickerRows';
 import { useFixedBar } from '../components/FixedBar';
-import { useBottomInsetUnlessKeyboard, KEYBOARD_SCROLL_PROPS } from '../components/KeyboardInset';
+import { useBottomInsetUnlessKeyboard, KEYBOARD_SCROLL_PROPS, SearchScrollView } from '../components/KeyboardInset';
 import { PickerMore } from '../components/PickerSearch';
 import {
   AddFriendSheet,
@@ -120,7 +120,7 @@ export function TeamSlotPicker({ navigation, route }: ScreenProps<'TeamSlotPicke
 
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]} testID="team-slot" onLayout={bar.onAreaLayout}>
-      <ScrollView
+      <SearchScrollView
         ref={scroll}
         {...KEYBOARD_SCROLL_PROPS}
         contentContainerStyle={styles.scroll}
@@ -188,7 +188,7 @@ export function TeamSlotPicker({ navigation, route }: ScreenProps<'TeamSlotPicke
           </>
         )}
         {bar.fixed ? null : dock}
-      </ScrollView>
+      </SearchScrollView>
 
       {bar.fixed ? dock : null}
 
