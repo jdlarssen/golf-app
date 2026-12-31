@@ -441,7 +441,7 @@ export default async function HistorikkPage() {
     <div className="space-y-4">
       <MyStatsCard stats={myStats} />
       {trend && trendSummary && (
-        <Card>
+        <Card className="px-[min(1.5rem,7.5vw)]">
           <ScoringTrendChart
             geometry={trend}
             summary={trendSummary}
@@ -458,7 +458,7 @@ export default async function HistorikkPage() {
         </Card>
       )}
       {diff.trend && diff.summary && (
-        <Card data-testid="historikk-handicap-form" data-rounds={diff.count}>
+        <Card className="px-[min(1.5rem,7.5vw)]" data-testid="historikk-handicap-form" data-rounds={diff.count}>
           <ScoringTrendChart
             geometry={diff.trend}
             summary={diff.summary}
@@ -639,11 +639,11 @@ async function KavalkadeLinkCard({ year }: { year: number }) {
 async function MyStatsCard({ stats }: { stats: MyStats }) {
   const t = await getTranslations('profile.myStats');
   return (
-    <Card>
+    <Card className="px-[min(1.5rem,7.5vw)]">
       <h2 className="font-serif text-base font-medium text-text mb-3">
         {t('heading')}
       </h2>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(5.25rem,1fr))] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(5.25rem,100%),1fr))] gap-3">
         <StatTile
           label={t('roundsPlayed')}
           value={String(stats.roundsPlayed)}

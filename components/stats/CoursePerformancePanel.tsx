@@ -30,15 +30,15 @@ export function CoursePerformancePanel({
 }: Props) {
   return (
     <section className="space-y-3">
-      <Card className="p-0 overflow-hidden">
-        <div className="px-5 pt-4 pb-3">
+      <Card className="p-0 px-[min(1.5rem,7.5vw)] overflow-hidden">
+        <div className="px-[min(1.25rem,6.25vw)] pt-4 pb-3">
           <h2 className="font-serif text-base font-medium text-text leading-snug">
             {heading}
           </h2>
           <p className="font-sans text-sm text-muted mt-0.5">{subtitle}</p>
         </div>
         {courses.length === 0 ? (
-          <p className="border-t border-border px-5 py-4 font-sans text-sm text-muted leading-relaxed">
+          <p className="border-t border-border px-[min(1.25rem,6.25vw)] py-4 font-sans text-sm text-muted leading-relaxed">
             {emptyLabel}
           </p>
         ) : (
@@ -46,12 +46,12 @@ export function CoursePerformancePanel({
             {courses.map((course) => (
               <li
                 key={course.courseId}
-                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 py-3"
+                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-[min(1.25rem,6.25vw)] py-3"
               >
                 <h3 className="min-w-0 flex-1 truncate font-serif text-base font-medium text-text leading-snug">
                   {course.courseName}
                 </h3>
-                <div className="flex shrink-0 items-center gap-4">
+                <div className="flex max-w-full shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
                   <CourseStatCell label={colRounds} value={course.rounds} />
                   <CourseStatCell label={colAvg} value={course.average} />
                   <CourseStatCell label={colBest} value={course.best} />
