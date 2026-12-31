@@ -12,7 +12,7 @@
 // tree-shaker ikke JSON. Prisen er drift, og `appFormats.test.ts` er
 // forsikringen — den leser `no.json` fra node-siden (testen bundles aldri) og
 // krever tegn-for-tegn likhet med `modes.<slug>`.
-import type { GameMode } from '../../../../lib/scoring/modes/types';
+import { MODE_LABELS, type GameMode } from '../../../../lib/scoring/modes/types';
 
 /**
  * Modiene appen kan opprette. `satisfies` binder dem til webbens
@@ -67,7 +67,8 @@ export const APP_MODE_LABELS: Record<AppGameMode, string> = {
   florida_scramble: 'Florida Scramble',
   shamble: 'Shamble / Champagne Scramble',
   mini_cup: 'Sluttspill',
-  mixed_round: 'Byttelag',
+  // #3209: navnet kan bli et annet, så det skrives bare ett sted.
+  mixed_round: MODE_LABELS.mixed_round,
 };
 
 const SUPPORTED = new Set<string>(APP_SUPPORTED_MODES);
