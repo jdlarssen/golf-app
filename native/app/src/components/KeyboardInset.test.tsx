@@ -439,13 +439,14 @@ describe('useSearchToTop', () => {
     const { listeners } = captureKeyboardListeners();
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(reduceMotion);
     const place = { y: 900 };
+    const onScroll = jest.fn();
     const content = {};
     const measureLayout = jest.fn((_to: unknown, done: (x: number, y: number) => void) => done(0, place.y));
     const node: View = Object.assign(Object.create(null), { measureLayout });
     const { result } = await renderHook(() => useSearchToTop(), {
       wrapper: ({ children }) =>
         provided ? (
-          <SearchScrollView testID="list" contentContainerStyle={{ paddingBottom: 20 }}>
+          <SearchScrollView testID="list" contentContainerStyle={{ paddingBottom: 20 }} onScroll={onScroll}>
             {children}
           </SearchScrollView>
         ) : (
@@ -467,6 +468,9 @@ describe('useSearchToTop', () => {
       roomBelow: () => StyleSheet.flatten(list().props.contentContainerStyle).paddingBottom,
       keyboardUp: () =>
         act(async () => listeners.keyboardDidShow?.({ endCoordinates: { height: 260, screenY: 407 } })),
+      onScroll,
+      scrolledTo: (y: number) =>
+        act(async () => list().props.onScroll({ nativeEvent: { contentOffset: { x: 0, y } } })),
       contentChanged: () => act(async () => list().props.onContentSizeChange(375, 2000)),
     };
   }
@@ -506,7 +510,7 @@ describe('useSearchToTop', () => {
   });
 
   it('follows the field when something over it grows, but not when only the hits change', async () => {
-    const { field: f, scrollTo, place, keyboardUp, contentChanged } = await field();
+    const { field: f, scrollTo, place, keyboardUp, contentChanged, scrolledTo } = await field();
     f.onFocus();
     await keyboardUp();
     // The room is drawn now, so the first scroll can go all the way.
@@ -514,9 +518,28 @@ describe('useSearchToTop', () => {
     expect(scrollTo).toHaveBeenCalledTimes(2);
     await contentChanged();
     expect(scrollTo).toHaveBeenCalledTimes(2);
+    await scrolledTo(892);
     place.y = 960;
     await contentChanged();
-    expect(scrollTo).toHaveBeenLastCalledWith({ y: 952, animated: true });
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 952, animated: false });
+  });
+
+  // In «Opprett spill» a note over the field comes and goes with each player you pick.
+  it('leaves the cards where they are when you have scrolled down to them', async () => {
+    const { field: f, scrollTo, place, keyboardUp, contentChanged, scrolledTo, onScroll } = await field();
+    f.onFocus();
+    await keyboardUp();
+    await contentChanged();
+    await scrolledTo(1300);
+    // The screen's own listener still hears it.
+    expect(onScroll).toHaveBeenCalledTimes(1);
+    place.y = 960;
+    await contentChanged();
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 1360, animated: false });
+    await scrolledTo(1360);
+    place.y = 900;
+    await contentChanged();
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 1300, animated: false });
   });
 
   it('lets go when the field is removed while it has focus', async () => {

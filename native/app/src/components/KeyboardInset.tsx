@@ -139,6 +139,7 @@ export function SearchScrollView({
   ref,
   contentContainerStyle,
   onContentSizeChange,
+  onScroll,
   ...props
 }: ScrollViewProps & { ref?: Ref<ScrollView> }) {
   const scroll = useRef<ScrollView>(null);
@@ -146,6 +147,7 @@ export function SearchScrollView({
   const held = useRef<View | null>(null);
   /** Where the field stood the last time it was put at the top; null before the room is drawn. */
   const heldAt = useRef<number | null>(null);
+  const scrollY = useRef(0);
   const [room, setRoom] = useState(0);
   const reduceMotion = useReduceMotion();
   useImperativeHandle<ScrollView | null, ScrollView | null>(ref, () => scroll.current, []);
@@ -177,6 +179,7 @@ export function SearchScrollView({
   return (
     <SearchScroll.Provider value={value}>
       <ScrollView
+        scrollEventThrottle={16}
         {...props}
         ref={scroll}
         // RN types this ref without the null that React gives it before the first draw.
@@ -185,12 +188,18 @@ export function SearchScrollView({
         onContentSizeChange={(width, height) => {
           onContentSizeChange?.(width, height);
           // The first time the room is there, so the scroll can go all the way. After that
-          // only when the field itself moved: new hits must not take the player back up.
+          // the page moves as far as the field did, when something over it came or went: the
+          // field stays at the top, or the hits you have scrolled to stay under your finger.
           measure((y) => {
-            if (y === heldAt.current) return;
+            const before = heldAt.current;
             heldAt.current = y;
-            toTop(y);
+            if (before === null) toTop(y);
+            else if (y !== before) scroll.current?.scrollTo({ y: scrollY.current + y - before, animated: false });
           });
+        }}
+        onScroll={(event) => {
+          scrollY.current = event.nativeEvent.contentOffset.y;
+          onScroll?.(event);
         }}
       />
     </SearchScroll.Provider>
