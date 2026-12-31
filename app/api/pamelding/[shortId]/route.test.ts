@@ -410,6 +410,7 @@ describe('POST /api/pamelding/[shortId]', () => {
       ['profile_incomplete', 409, { error: 'profile_incomplete' }],
       // #3192: older app builds read `error`, newer ones `reason` as well.
       ['request_rejected', 409, { error: 'wrong_mode', reason: 'request_rejected' }],
+      ['organiser_must_add', 409, { error: 'wrong_mode', reason: 'organiser_must_add' }],
       ['team_not_supported_yet', 409, { error: 'use_web' }],
       ['bad_side', 409, { error: 'use_web' }],
       ['side_full', 409, { error: 'use_web' }],
@@ -746,6 +747,7 @@ describe('POST /api/pamelding/[shortId]: the team intents (#2840)', () => {
     ['already_registered', 409, { error: 'already_registered' }],
     // #3192: older app builds read `error`, newer ones `reason` as well.
     ['request_rejected', 409, { error: 'already_registered', reason: 'request_rejected' }],
+    ['organiser_must_add', 409, { error: 'already_registered', reason: 'organiser_must_add' }],
     ['wrong_type', 409, { error: 'wrong_type' }],
     ['wrong_mode', 409, { error: 'wrong_mode' }],
     ['mode_does_not_support_teams', 409, { error: 'mode_does_not_support_teams' }],

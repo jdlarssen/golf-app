@@ -1,7 +1,8 @@
 import 'server-only';
 import type { Database } from '@/lib/database.types';
 import { isDuplicateError } from '@/lib/games/duplicateError';
-import { organiserSaidNo, wasTurnedDown } from '@/lib/games/turnedDown';
+import { oldRequestAnswer } from '@/lib/games/oldRequestAnswer';
+import { wasTurnedDown } from '@/lib/games/turnedDown';
 import { textGuardError } from '@/lib/moderation/textGuardError';
 import { NoRowsAffectedError, expectAffected } from '@/lib/supabase/affectedRows';
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -17,6 +18,7 @@ export type CaptainRequest = {
 
 export type CaptainRequestError =
   | 'request_rejected'
+  | 'organiser_must_add'
   | 'already_registered'
   | 'blocked_word'
   | 'db_error';
@@ -89,8 +91,11 @@ export async function openCaptainRequest(input: {
     console.error('[submitTeamRegistration] old request read failed', readError);
     return 'db_error';
   }
-  if (old && organiserSaidNo(old)) return 'request_rejected';
-  if (!old || !isClosedInvitation(old)) return 'already_registered';
+  if (!old) return 'already_registered';
+  if (!isClosedInvitation(old)) {
+    const answer = await oldRequestAnswer(old, 'submitTeamRegistration');
+    return answer === 'stands' ? 'already_registered' : answer;
+  }
 
   const reopened = await admin
     .from('game_registration_requests')

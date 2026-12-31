@@ -206,12 +206,13 @@ describe('lagpåmeldingen (#2840)', () => {
     expect(await invite().registerTeam(SHORT_ID, 'Laget', ['u2'])).toEqual({ ok: false, reason: error });
   });
 
-  it('#3192: arrangøren har avslått deg: `reason` går foran koden de eldre byggene leser', async () => {
-    respondWith(409, { error: 'already_registered', reason: 'request_rejected' });
-    expect(await invite().registerTeam(SHORT_ID, 'Laget', ['u2'])).toEqual({
-      ok: false,
-      reason: 'request_rejected',
-    });
+  it.each([
+    ['request_rejected', 'request_rejected'],
+    ['organiser_must_add', 'organiser_must_add'],
+    ['noe_nytt', 'already_registered'],
+  ])('#3192: `reason` %s går foran koden de eldre byggene leser, når appen kjenner den', async (reason, read) => {
+    respondWith(409, { error: 'already_registered', reason });
+    expect(await invite().registerTeam(SHORT_ID, 'Laget', ['u2'])).toEqual({ ok: false, reason: read });
   });
 
   it.each([
