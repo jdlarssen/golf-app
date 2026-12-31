@@ -46,7 +46,7 @@ describe('teamPageModel', () => {
         { status: 'approved' },
         { status: 'pending' },
         { status: 'rejected' },
-      ]),
+      ], false),
     ).toEqual({ yes: 2, of: 3 });
   });
 
@@ -127,14 +127,18 @@ describe('teamPageModel', () => {
     ).toBe(answer);
   });
 
-  it('a teammate who said yes and is not in the round is no yes, and one on another team is not on this one', () => {
+  it.each([
+    ['before the start, where the row holds its seat', false, { yes: 2, of: 4 }],
+    ['after the start, where only those on the team count', true, { yes: 2, of: 3 }],
+  ])('one who said yes and is not in the round is no yes, and one on another team is not on this one: %s', (_label, started, counted) => {
     expect(
       answeredYes({ status: 'approved' }, [
+        { status: 'approved' },
         { status: 'approved', notInRound: true },
         { status: 'approved', onOtherTeam: true },
         { status: 'pending' },
-      ]),
-    ).toEqual({ yes: 1, of: 3 });
+      ], started),
+    ).toEqual(counted);
   });
 
   it('the round started with the team unanswered: the no to one teammate is not a no to the team', () => {

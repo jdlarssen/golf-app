@@ -77,6 +77,17 @@ describe('tegningens ord', () => {
     expect(teamMetaLine(team())).toBe('Onsdagsgolfen · påmeldt · 2 av 3 har svart ja');
   });
 
+  it.each([
+    [false, 'Laget ditt · 1 av 2 har svart ja'],
+    [true, 'Laget ditt · 1 av 1 har svart ja'],
+  ])('#3192: en som ikke er med i runden, teller bare før start (startet: %s)', (started, line) => {
+    const value = team({
+      game: { ...team().game, teamSize: 2, started },
+      members: [{ ...member('Ola Kompis', 'approved'), notInRound: true }],
+    });
+    expect(teamLinkLine(value)).toBe(line);
+  });
+
   it('med en ledig plass: «Onsdagsgolfen · påmeldt · 1 plass ledig»', () => {
     const value = team({ members: [member('Ola Kompis', 'approved'), member('Kari Nord', 'pending')] });
     expect(teamMetaLine(value)).toBe('Onsdagsgolfen · påmeldt · 1 plass ledig');

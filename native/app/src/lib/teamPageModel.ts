@@ -11,7 +11,7 @@
 //  - «2 av 3 har svart ja»: de som er med på laget nå (kapteinen og de som ikke har
 //    takket nei), og av dem de som har sagt ja. Kapteinen har meldt på laget og teller
 //    som et ja. En som har sagt ja, men ikke er med i runden (`notInRound`, #3192), er ikke
-//    et ja, og raden holder plassen til kapteinen fjerner den.
+//    et ja, og raden holder plassen til kapteinen fjerner den. Etter start teller den ikke.
 //  - «•••» står for den som har sagt ja eller ikke har svart. «Send på nytt» bare for
 //    den som ikke har svart, «Gi kapteinsrollen» bare for den som har sagt ja, har
 //    plass i runden og ikke er gjest (0228), og «Fjern fra laget» for begge. En spiller
@@ -62,8 +62,8 @@ export function canSwapMember(
 }
 
 /** «2 av 3 har svart ja»: av dem som er med på laget nå, hvor mange som har sagt ja. */
-export function answeredYes(team: Pick<AppTeamPageTeam, 'captain' | 'members'>): { yes: number; of: number } {
-  return answeredYesOf(team.captain, team.members);
+export function answeredYes(team: Pick<AppTeamPageTeam, 'game' | 'captain' | 'members'>): { yes: number; of: number } {
+  return answeredYesOf(team.captain, team.members, team.game.started);
 }
 
 export type LineupEntry =

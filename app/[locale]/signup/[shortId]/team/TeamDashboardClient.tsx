@@ -421,7 +421,7 @@ function TeamView({
     );
   }
 
-  const { yes, of } = answeredYes(props.captain, props.members);
+  const { yes, of } = answeredYes(props.captain, props.members, props.started);
   const own = ownAnswer(props);
   const onTeam = own === 'in' || own === 'waiting';
   const captainMeta = teamClosed
