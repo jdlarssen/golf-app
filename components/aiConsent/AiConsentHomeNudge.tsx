@@ -81,7 +81,7 @@ export function AiConsentHomeNudge() {
           {t('saveFailed')}
         </p>
       )}
-      <div className="mt-3 flex gap-2">
+      <div className="mt-3 flex flex-wrap gap-2">
         {button(true, t('yes'), 'ai-consent-home-yes')}
         {button(false, t('no'), 'ai-consent-home-no')}
       </div>
