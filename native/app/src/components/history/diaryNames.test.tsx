@@ -1,0 +1,50 @@
+// #3044 (Type C): med største skrift sto «30» som «3» over «0» i Rundedagboka, snittet som «90» over
+// «,0», og det til høyre i overskriftsradene lå utenfor skjermen. Med vanlig skrift er alt som før.
+import { Dimensions, StyleSheet } from 'react-native';
+import { act, render, screen, within } from '@testing-library/react-native';
+import { groupDiaryByMonth } from '../../lib/roundDiary';
+import { EMPTY_ACHIEVEMENTS } from '../../../../../lib/stats/achievements';
+import { historyRound, localIso } from '../../test/historyFixtures';
+import { textsAbove } from '../../test/textCaps';
+import { RESULT_TEXT_CAP } from '../leaderboard/resultTextCap';
+import { TerminDayHeading } from '../terminliste/TerminRow';
+import { FormCard } from './FormCard';
+import { RoundDiaryList } from './RoundDiaryList';
+
+const before = Dimensions.get('window');
+const setFontScale = (fontScale: number) => act(async () => Dimensions.set({ window: { ...before, fontScale } }));
+afterEach(() => act(async () => Dimensions.set({ window: before })));
+const wraps = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style).flexWrap === 'wrap';
+
+it('raden i dagboka: datoen har tak, og navnet og linja under kuttes ikke med stor skrift', async () => {
+  const round = historyRound({ gameId: 'a', name: 'Høstrunden på Prøvebanen', date: localIso(8, 30) });
+  await setFontScale(1);
+  await render(<RoundDiaryList months={groupDiaryByMonth([round])} currentYear={2026} points={new Map()} onOpenRound={() => {}} />);
+  const lines = () => [
+    within(screen.getByTestId('diary-row-a')).getByText('Høstrunden på Prøvebanen').props.numberOfLines,
+    screen.getByTestId('diary-row-line-a').props.numberOfLines,
+  ];
+  expect(lines()).toEqual([1, 1]);
+  expect(textsAbove('diary-date-a', RESULT_TEXT_CAP)).toEqual([]);
+  await setFontScale(1.35);
+  expect(lines()).toEqual([undefined, undefined]);
+});
+
+it('formkortet: tallene i stripa har tak, og «brutto, 18 hull» går ned med stor skrift', async () => {
+  await setFontScale(1);
+  await render(
+    <FormCard series={[90]} season={{ year: 2026, rounds: 7, grossAverage: 90, bestRound: 90, achievements: EMPTY_ACHIEVEMENTS }} seasonAverage={90} />,
+  );
+  expect(textsAbove('form-card-strip', RESULT_TEXT_CAP)).toEqual([]);
+  expect(wraps('form-card-head')).toBe(false);
+  await setFontScale(1.35);
+  expect(wraps('form-card-head')).toBe(true);
+});
+
+it('dagen i terminlista: «om 2 dager» går ned med stor skrift', async () => {
+  await setFontScale(1);
+  await render(<TerminDayHeading title="Lørdag 2. januar" label="om 2 dager" />);
+  expect(wraps('termin-day-heading')).toBe(false);
+  await setFontScale(1.35);
+  expect(wraps('termin-day-heading')).toBe(true);
+});
