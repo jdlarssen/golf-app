@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
-import type { HoleRange } from '@/lib/scoring/holeSegment';
 import type { FlightProgress } from '@/lib/games/organizerDesk';
 
 /** A group from `flightProgress`, with its label already translated. */
@@ -9,16 +8,15 @@ export type FlightProgressRow = FlightProgress & { name: string };
 /**
  * «Flightene» on the desk's «Live» tab (#2268): how far each group has come.
  * Where the text names a hole it is the real hole number, and the bar is the
- * position in the segment, so the two always agree (a back9 group on hole 12
- * reads «hull 12 · 3 av 9»). A shotgun group shows how many holes it has
+ * number of holes on the way there, so the two always agree (a back9 group on
+ * hole 12 reads «hull 12 · 3 av 9», a group from hole 10 on hole 2 «hull 2 · 11
+ * av 18», #3174). A shotgun group shows how many holes it has
  * played, since the order it plays them in is unknown.
  */
 export async function FlightProgressList({
   groups,
-  holeRange,
 }: {
   groups: readonly FlightProgressRow[];
-  holeRange: HoleRange;
 }) {
   if (groups.length === 0) return null;
   const t = await getTranslations('admin.game.pult');
@@ -47,7 +45,7 @@ export async function FlightProgressList({
               <span className="text-[13px] tabular-nums text-muted">
                 {g.startType === 'shotgun' || g.maxHole == null
                   ? t.rich('holesPlayed', { played: g.played, count: g.holeCount, num })
-                  : holeRange.from > 1
+                  : g.position !== g.maxHole
                     ? t.rich('holeOfSegment', {
                         hole: g.maxHole,
                         position: g.position,

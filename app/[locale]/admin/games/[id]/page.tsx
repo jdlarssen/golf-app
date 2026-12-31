@@ -1613,7 +1613,7 @@ async function PultBody({
         }
         gaps={gaps}
       />
-      <FlightProgressList groups={groups} holeRange={holeRangeForGame(game)} />
+      <FlightProgressList groups={groups} />
       {s.submittedCard}
       <div className="mt-4 px-1 text-center">
         <SmartLink
