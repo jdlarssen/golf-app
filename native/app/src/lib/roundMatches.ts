@@ -170,15 +170,25 @@ export function holeMatches(
 ): HoleMatches | null {
   const holes = courseHoles(bundle);
   const names = shortNamesByUserId(bundle.players);
-  const through = standingThrough(holeNumber, standingScores(scores), filledByGroup(bundle, scores));
-  const own = ownMatches(bundle, scores, userId, (match, course, played) => ({
-    standing: computeMatchStanding(match, course, played, through ?? 18),
-    now: through === null,
-  })).filter(
-    (row) =>
-      row.standing.state !== 'withdrawn' && countsHole(row.match, holeNumber) && !leftBehind(bundle, row.match),
+  const matchesAfter = (hole: number | null) =>
+    ownMatches(bundle, scores, userId, (match, course, played) => ({
+      standing: computeMatchStanding(match, course, played, hole ?? 18),
+      now: hole === null,
+    })).filter(
+      (row) =>
+        row.standing.state !== 'withdrawn' && countsHole(row.match, holeNumber) && !leftBehind(bundle, row.match),
+    );
+  const afterHole = standingThrough(holeNumber, standingScores(scores), filledByGroup(bundle, scores));
+  const current = matchesAfter(null);
+  if (current.length === 0) return null;
+  const waiting = matchesAfter(afterHole);
+  // Har noen ført matchens første hull og andre ikke, er «Starter nå» feil. Da
+  // viser alle radene stillingen nå.
+  const begunLater = waiting.some(
+    (row, i) => row.standing.state === 'not_started' && current[i]!.standing.state !== 'not_started',
   );
-  if (own.length === 0) return null;
+  const through = begunLater ? null : afterHole;
+  const own = begunLater ? current : waiting;
   // På et lagball-hull er det som regel én match, og da er det plass til motstanderne.
   const label = (row: OwnMatch) => {
     if (row.alone) return row.against;

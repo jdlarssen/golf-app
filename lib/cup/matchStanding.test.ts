@@ -326,6 +326,12 @@ describe('which hole the standing is after', () => {
     for (const hole of [16, 17, 18]) expect(latest(past(hole, 13, 14))).toBeNull();
   });
 
+  it('three holes nobody scored, since the match was won: the group is not back on hole 6', () => {
+    const past = (to: number) => from(1, to).filter((hole) => hole < 7 || hole > 9);
+    for (const hole of [10, 14, 15]) expect([hole, latest(past(hole))]).toEqual([hole, hole]);
+    for (const hole of [16, 17]) expect([hole, latest(past(hole))]).toEqual([hole, null]);
+  });
+
   it('two players one hole ahead do not move the group', () => {
     expect(latest(from(1, 4), [5])).toBe(4);
     expect(latest(from(1, 16), [17])).toBe(16);
@@ -365,6 +371,8 @@ describe('which hole the standing is after', () => {
     // Started on hole 10, or a hole is missing: «etter hull N» would be wrong.
     expect(through(11, [10])).toBeNull();
     expect(through(4, [1, 3])).toBeNull();
+    // Started on hole 17, and only Selma has scored 17 and 18.
+    expect(through(1, [1], [17, 18])).toBeNull();
     // Every hole is in, and the round can have begun on any of them.
     expect(through(9, from(1, 18))).toBeNull();
   });

@@ -342,6 +342,18 @@ describe('groupHoleLeft', () => {
     expect(left({ scores })).toBe(15);
   });
 
+  it('mangler én hullet gruppa står på, åpner den det hullet, ikke det neste', () => {
+    const scores = [...played(ME, 10), ...played('rival', 10), ...played('makker', 9)];
+    expect(left({ scores })).toBe(10);
+    // Startet på hull 10, og makkeren mangler hull 14.
+    const second = [ME, 'rival'].flatMap((id) => played(id, 14, 10));
+    expect(left({ scores: [...second, ...played('makker', 13, 10)] })).toBe(14);
+  });
+
+  it('har ingen slag ennå, går den til hull 1', () => {
+    expect(left({ scores: [] })).toBe(1);
+  });
+
   it('har én et tomt hull tidlig i runden, går den likevel til hullet gruppa er på', () => {
     const others = [ME, 'rival'].flatMap((id) => [...played(id, 18, 10), ...played(id, 3)]);
     const makker = [...played('makker', 11, 10), ...played('makker', 18, 13), ...played('makker', 3)];
