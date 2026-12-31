@@ -16,6 +16,7 @@ jest.mock('react-native-safe-area-context', () => require('react-native-safe-are
 jest.mock('../session', () => ({ useSession: () => ({ userId: 'meg' }) }));
 jest.mock('../data/profile', () => ({ fetchOwnProfile: jest.fn(async () => ({ isAdmin: false })) }));
 jest.mock('../data/createGame', () => ({
+  newGameId: jest.fn(() => `cup-id-${++mockIdCount}`),
   fetchCourses: jest.fn(async () => [
     { id: 'bane', name: 'Stiklestad Golfbane', tees: [{ id: 'tee', name: 'Gul', hasMens: true, hasLadies: false, hasJuniors: false }] },
   ]),
@@ -43,6 +44,7 @@ jest.mock('@react-navigation/native', () => ({
   },
 }));
 
+let mockIdCount = 0;
 const mockPrevent: {
   enabled: boolean;
   callback: ((event: { data: { action: { type: string } } }) => void) | null;
@@ -95,6 +97,7 @@ const back = () => act(async () => mockPrevent.callback?.({ data: { action: back
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockIdCount = 0;
   (fetchCupSetup as jest.Mock).mockResolvedValue({ ok: true, view: draft() });
 });
 
@@ -113,7 +116,7 @@ describe('en ny cup', () => {
     await fireEvent.changeText(screen.getByTestId('create-cup-tie'), '0,5');
     await next();
 
-    expect(createCup).toHaveBeenCalledWith({ name: 'Høstcupen', team1Name: 'Nord', team2Name: 'Sør', winPoints: '', tiePoints: '0.5' });
+    expect(createCup).toHaveBeenCalledWith({ id: 'cup-id-1', name: 'Høstcupen', team1Name: 'Nord', team2Name: 'Sør', winPoints: '', tiePoints: '0.5' });
     expect(navigation.setParams).toHaveBeenCalledWith({ cupId: 'ny' });
     expect(screen.getByTestId('create-cup-progress')).toHaveTextContent('Steg 2 av 4 · Bane og oppsett');
   });
@@ -218,6 +221,22 @@ describe('en ny cup', () => {
     });
     expect(createCup).toHaveBeenCalledTimes(1);
     await act(async () => answer({ ok: true, id: 'ny' }));
+    expect(screen.getByTestId('create-cup-plan')).toBeTruthy();
+  });
+
+  // #3174: svaret på det første trykket kom aldri fram. Serveren kan ha laget cupen.
+  it('et nytt trykk etter et tapt svar sender samme id, med navnet slik det er nå', async () => {
+    (createCup as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
+    await renderWizard();
+    await fireEvent.changeText(screen.getByTestId('create-cup-name-input'), 'Høstcup');
+    await next();
+    await fireEvent.changeText(screen.getByTestId('create-cup-name-input'), 'Høstcupen');
+    await next();
+
+    expect((createCup as jest.Mock).mock.calls.map(([body]) => [body.id, body.name])).toEqual([
+      ['cup-id-1', 'Høstcup'],
+      ['cup-id-1', 'Høstcupen'],
+    ]);
     expect(screen.getByTestId('create-cup-plan')).toBeTruthy();
   });
 

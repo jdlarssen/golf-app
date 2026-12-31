@@ -17,7 +17,7 @@ import { CourseStep } from '../components/create/CourseStep';
 import { Chips, Field, SelectRow } from '../components/create/primitives';
 import { CupPlayersBody } from '../components/cup/CupPlayersBody';
 import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
-import { fetchCourses, type CourseOption } from '../data/createGame';
+import { fetchCourses, newGameId, type CourseOption } from '../data/createGame';
 import { fetchOwnProfile } from '../data/profile';
 import { createCup, fetchCupSetup, saveCupPlan, saveCupSideAwards } from '../data/cupSetup';
 import { backTo, openOrReturn } from '../lib/backTo';
@@ -136,6 +136,9 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
   const [awardsOnly] = useState(continuing !== null && route.params?.only === 'awards');
   const steps = awardsOnly ? AWARDS_STEPS : continuing ? CONTINUE_STEPS : NEW_STEPS;
 
+  // #3174: id-en den nye cupen får, lik ved hvert forsøk. Kommer svaret på det første trykket
+  // aldri fram, gir det neste den samme cupen.
+  const [newCupId] = useState(newGameId);
   const [cupId, setCupId] = useState<string | null>(continuing);
   const [step, setStep] = useState<Step>(steps[0]);
   const [busy, setBusy] = useState(false);
@@ -332,7 +335,7 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
     setBusy(true);
     setError(null);
     if (step === 'details') {
-      const result = await createCup({ name, team1Name: team1, team2Name: team2, winPoints: winPoints.replace(',', '.'), tiePoints: tiePoints.replace(',', '.') });
+      const result = await createCup({ id: newCupId, name, team1Name: team1, team2Name: team2, winPoints: winPoints.replace(',', '.'), tiePoints: tiePoints.replace(',', '.') });
       if (result.ok) {
         setCupId(result.id);
         navigation.setParams({ cupId: result.id });
