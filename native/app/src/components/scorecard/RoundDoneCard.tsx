@@ -213,8 +213,8 @@ function Band({ model }: { model: RoundDoneModel }) {
             accessibilityLabel={'label' in cell ? cell.label : numberSpoken(cell.value, cell.unit)}
             testID={cell.id}
           >
-            <Text style={[styles.number, ui.num, { color: ink }]}>{cell.value}</Text>
-            <Text style={[styles.unit, { color: withAlpha(ink, 0.85) }]}>{cell.unit}</Text>
+            <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.number, ui.num, { color: ink }]}>{cell.value}</Text>
+            <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.unit, { color: withAlpha(ink, 0.85) }]}>{cell.unit}</Text>
           </View>
         ))}
       </View>

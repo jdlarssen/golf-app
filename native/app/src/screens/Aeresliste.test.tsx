@@ -4,11 +4,12 @@
 // låst i `lib/aeresliste.test.ts` (Type A).
 
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikkene heises over importene og må bruke require */
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { AereslisteRow } from '../../../../lib/stats/aeresliste';
 import { fetchAeresliste } from '../data/aeresliste';
 import { aereslisteKicker } from '../lib/topplisteCopy';
 import type { ScreenProps } from '../navigation';
+import { DISC_TEXT_CAP } from '../theme';
 import { Aeresliste } from './Aeresliste';
 
 jest.mock('../data/aeresliste', () => ({ fetchAeresliste: jest.fn() }));
@@ -63,6 +64,8 @@ describe('Aeresliste', () => {
     expect(await screen.findByTestId('aeresliste-hero')).toHaveTextContent(
       'Nyeste hole-in-oneJonas B.Hull 7 på Bogstad · 21. sep1',
     );
+    // Tallet i ringen: ringen er 56, og over 1,5 kutter den tallet (#3044).
+    expect(within(screen.getByTestId('aeresliste-hero')).getByText('1', { includeHiddenElements: true }).props.maxFontSizeMultiplier).toBe(DISC_TEXT_CAP);
     expect(screen.getByText('Hole-in-one og albatross i Tørny')).toBeTruthy();
     expect(screen.getByLabelText('Nyeste hole-in-one, Jonas B., hull 7 på Bogstad, 21. september')).toBeTruthy();
 

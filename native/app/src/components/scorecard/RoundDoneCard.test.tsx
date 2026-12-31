@@ -3,9 +3,10 @@
 // et hull åpner hullet, og at den faste linja (`RoundDoneBar`) sender begge
 // trykkene videre. Tallene og tekstene er låst i `roundDone.test.ts` og
 // `lib/scorecard/roundSummary.test.ts`.
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import type { RoundDoneModel } from '../../lib/roundDone';
+import { TITLE_TEXT_CAP } from '../../theme';
 import { RoundDoneBar, RoundDoneCard, roundDoneBarHeight } from './RoundDoneCard';
 
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
@@ -53,6 +54,9 @@ it('viser seksjonene, åpner hullet som mangler, har knappene i linja og ingen p
   ]) {
     expect(screen.getByTestId(id)).toBeTruthy();
   }
+  // #3044: tre kolonner deler bredden. Uten tak ble «36» til «3» over «6» med stor skrift.
+  const texts = within(screen.getByTestId('round-done-headline')).getAllByText(/./);
+  expect(texts.map((t) => t.props.maxFontSizeMultiplier)).toEqual([TITLE_TEXT_CAP, TITLE_TEXT_CAP]);
   await fireEvent.press(screen.getByTestId('round-done-missing-jonas'));
   expect(onOpenHole).toHaveBeenCalledWith(17);
   await fireEvent.press(screen.getByTestId('round-done-review'));

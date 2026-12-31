@@ -154,7 +154,7 @@ export function BagTag({
       </View>
 
       {model ? (
-        <View style={styles.hcpRow}>
+        <View style={[styles.hcpRow, stacked && !share ? styles.hcpRowWraps : null]}>
           <View
             accessible
             accessibilityLabel={
@@ -392,6 +392,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
+  // Med stor skrift går kurven og linja ned under handicapet.
+  hcpRowWraps: { flexWrap: 'wrap' },
   // Kurven øverst og linja under, nederst til høyre i raden.
   hcpSide: { flexShrink: 1, alignItems: 'flex-end', gap: 4 },
   side: { fontSize: 11, lineHeight: 13, fontFamily: FONTS.sans, opacity: 0.9, textAlign: 'right' },
