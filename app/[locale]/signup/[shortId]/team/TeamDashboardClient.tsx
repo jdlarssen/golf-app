@@ -350,7 +350,8 @@ function TeamView({
   const canEdit = isCaptain && !props.signupsClosed && !teamClosed;
   const members = orderedMembers(props.members);
   const seated = members.filter((m) => !m.turnedDown && !m.onOtherTeam);
-  const free = teamClosed ? 0 : freeSlotCount(props.teamSize, seated.length);
+  // Once the round has started no seat can be filled.
+  const free = teamClosed || props.started ? 0 : freeSlotCount(props.teamSize, seated.length);
   const canSwap = canEdit && hasSeatForSwap(props.teamSize, members);
   const go = (next: Screen) => {
     clearMessages();
@@ -595,6 +596,7 @@ function TeamView({
                 type="button"
                 variant="outline"
                 size="chip"
+                className="h-auto! min-h-11 shrink! whitespace-normal!"
                 onClick={() => go({ kind: 'pick', replace: null })}
                 data-testid="team-pick-friend"
               >

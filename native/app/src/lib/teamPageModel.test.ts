@@ -150,6 +150,13 @@ it('#3192: en som er tatt ut av runden, holder plassen på laget og står blek, 
   ]);
 });
 
+it('#3192: når runden har startet, er ingen plass ledig', () => {
+  const game = { ...team().game, started: true };
+  const value = team({ game, members: [{ ...member('Ola', 'approved'), hasSeat: undefined, notInRound: true }] });
+  expect(freeSlotCount(value)).toBe(0);
+  expect(answeredYes(value)).toEqual({ yes: 1, of: 2 });
+});
+
 const turnedDownTeam = team({
   myStatus: 'rejected',
   captain: { requestId: 'r-meg', userId: 'u-meg', displayName: 'Martin Berg', status: 'rejected' },

@@ -64,3 +64,21 @@ it.each([
   await render(<TeamLink shortId="abcd2345" onOpen={jest.fn()} />);
   expect(screen.queryByTestId('team-link')).toBeNull();
 });
+
+it.each([
+  ['på et annet lag', 'approved', { onOtherTeam: true }],
+  ['tatt ut av runden', 'approved', { notInRound: true }],
+  ['takket nei', 'rejected', { closedBy: 'self' }],
+] as const)('#3192: en medspiller som er %s, har ingen rad om «Laget ditt»', async (_label, myStatus, place) => {
+  const me = { requestId: 'r-ola', userId: 'u-ola', displayName: 'Ola Kompis', status: myStatus, isGuest: false, ...place };
+  mockLoad = { ok: true, view: { ...TEAM, kind: 'member', myRowId: 'r-ola', myStatus, members: [me] } as AppTeamPageResponse };
+  await render(<TeamLink shortId="abcd2345" onOpen={jest.fn()} />);
+  expect(screen.queryByTestId('team-link')).toBeNull();
+});
+
+it.each(['approved', 'pending'] as const)('en medspiller på laget (%s) har raden', async (myStatus) => {
+  const me = { requestId: 'r-ola', userId: 'u-ola', displayName: 'Ola Kompis', status: myStatus, isGuest: false };
+  mockLoad = { ok: true, view: { ...TEAM, kind: 'member', myRowId: 'r-ola', myStatus, members: [me] } as AppTeamPageResponse };
+  await render(<TeamLink shortId="abcd2345" onOpen={jest.fn()} />);
+  expect(screen.getByTestId('team-link')).toBeTruthy();
+});
