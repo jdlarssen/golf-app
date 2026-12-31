@@ -31,15 +31,31 @@ const TAKEN: QueryResult = {
   error: { code: '23505', message: 'duplicate key value violates unique constraint "tournaments_pkey"' },
 };
 
-async function create(queue: QueryResult[], over: { id?: string; values?: CupDraftValues } = { id: ID }) {
-  const db = buildSupabaseMock(queue);
+let admin: ReturnType<typeof buildSupabaseMock>;
+vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => admin }));
+
+/** What the server reads about the cup that has the id. `null`: not the caller's. */
+type Stored = { status: string; matches?: number; players?: number; readFails?: boolean } | null;
+
+async function create(
+  writes: QueryResult[],
+  { stored = null, ...over }: { id?: string; values?: CupDraftValues; stored?: Stored } = { id: ID },
+) {
+  const db = buildSupabaseMock(writes);
+  admin = buildSupabaseMock([], {}, {
+    byTable: {
+      tournaments: [{ data: stored && { status: stored.status }, error: null }],
+      games: [stored?.readFails ? { data: null, error: { message: 'boom' } } : { data: null, count: stored?.matches ?? 0, error: null }],
+      tournament_participants: [{ data: null, count: stored?.players ?? 0, error: null }],
+    },
+  });
   const result = await createTournamentDraftCore(db as unknown as Parameters<typeof createTournamentDraftCore>[0], {
     userId: ME,
     groupId: null,
     values,
     ...over,
   });
-  return { result, calls: db.__fromCalls, of: (method: string) => db.__fromCalls.filter((c) => c.method === method) };
+  return { result, of: (method: string) => db.__fromCalls.filter((c) => c.method === method) };
 }
 
 describe('createTournamentDraftCore', () => {
@@ -57,7 +73,7 @@ describe('createTournamentDraftCore', () => {
   });
 
   it('the second try gets the same cup, with the names as they are now', async () => {
-    const { result, of } = await create([TAKEN, { data: [{ id: ID }], error: null }]);
+    const { result, of } = await create([TAKEN, { data: [{ id: ID }], error: null }], { id: ID, stored: { status: 'draft' } });
     expect(result).toEqual({ ok: true, id: ID });
     expect(of('insert')).toHaveLength(1);
     // Emptied points go back to the database's own 1 and 0.5.
@@ -68,7 +84,6 @@ describe('createTournamentDraftCore', () => {
       win_points: 1,
       tie_points: 0.5,
     });
-    // Only the caller's own cup, and only while it is a draft.
     expect(of('eq').map((c) => c.args)).toEqual([
       ['id', ID],
       ['created_by', ME],
@@ -76,36 +91,43 @@ describe('createTournamentDraftCore', () => {
     ]);
   });
 
-  it('an own cup that is no longer a draft is given back, not changed', async () => {
-    const { result } = await create([TAKEN, { data: [], error: null }, { data: { id: ID }, error: null }]);
+  it.each([
+    ['has matches', { status: 'draft', matches: 1 }],
+    ['has players', { status: 'draft', players: 1 }],
+    ['is no longer a draft', { status: 'active' }],
+  ])('an own cup that %s is given back as it is', async (_what, stored) => {
+    const { result, of } = await create([TAKEN], { id: ID, stored });
     expect(result).toEqual({ ok: true, id: ID });
+    expect(of('update')).toHaveLength(0);
   });
 
-  it('the id belongs to someone else: a plain no', async () => {
-    const { result, of } = await create([TAKEN, { data: [], error: null }, { data: null, error: null }]);
+  it('the id belongs to someone else: a plain no, and nothing is changed', async () => {
+    const { result, of } = await create([TAKEN], { id: ID, stored: null });
     expect(result).toEqual({ ok: false, error: 'cup_insert_failed' });
-    expect(of('eq').map((c) => c.args).slice(-2)).toEqual([
+    expect(of('update')).toHaveLength(0);
+    expect(admin.__fromCalls.filter((c) => c.table === 'tournaments' && c.method === 'eq').map((c) => c.args)).toEqual([
       ['id', ID],
       ['created_by', ME],
     ]);
   });
 
-  it('another unique rule than the id is a failed write', async () => {
-    const other = { code: '23505', message: 'duplicate key value violates unique constraint "tournaments_short_id_unique"' };
-    const { result, of } = await create([{ data: null, error: other }]);
+  it('the matches could not be read: a failed write, and nothing is changed', async () => {
+    const { result, of } = await create([TAKEN], { id: ID, stored: { status: 'draft', readFails: true } });
     expect(result).toEqual({ ok: false, error: 'cup_insert_failed' });
     expect(of('update')).toHaveLength(0);
   });
 
-  it('the word filter also answers on the second try', async () => {
-    const { result } = await create([TAKEN, { data: null, error: { code: 'P0001', message: 'blocked_word' } }]);
-    expect(result).toEqual({ ok: false, error: 'blocked_word' });
+  it('another unique rule than the id is a failed write', async () => {
+    const other = { code: '23505', message: 'duplicate key value violates unique constraint "tournaments_short_id_unique"' };
+    const { result } = await create([{ data: null, error: other }], { id: ID, stored: { status: 'draft' } });
+    expect(result).toEqual({ ok: false, error: 'cup_insert_failed' });
   });
 
   it.each([
-    ['the update', [TAKEN, { data: null, error: { message: 'boom' } }]],
-    ['the read', [TAKEN, { data: [], error: null }, { data: null, error: { message: 'boom' } }]],
-  ] as Array<[string, QueryResult[]]>)('%s fails: a failed write', async (_what, queue) => {
-    expect((await create(queue)).result).toEqual({ ok: false, error: 'cup_insert_failed' });
+    ['blocked_word', { code: 'P0001', message: 'blocked_word' }],
+    ['cup_insert_failed', { message: 'boom' }],
+  ])('the second try is refused: %s', async (error, refusal) => {
+    const { result } = await create([TAKEN, { data: null, error: refusal }], { id: ID, stored: { status: 'draft' } });
+    expect(result).toEqual({ ok: false, error });
   });
 });
