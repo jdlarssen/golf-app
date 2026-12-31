@@ -20,6 +20,7 @@ import type { ScoreTone } from '../../../../../lib/scoring/scoreTone';
 import { BOARD_APP_TEXT, BOARD_TEXT } from '../../lib/boardCopy';
 import { openRoundCardLabel } from '../../lib/roundCardCopy';
 import { useStackedText } from '../../lib/useStackedText';
+import { useStripText } from './useStripText';
 import { LineText } from '../LineText';
 import { CARD_CHEVRON_W, CardChevron, CardRow } from './CardRow';
 import { Medal } from './Medal';
@@ -375,6 +376,7 @@ export function BoardStrip({
 }) {
   const { colors, scheme } = useTheme();
   const stacked = useStackedText();
+  const text = useStripText(textCap);
   return (
     <View
       style={[
@@ -390,7 +392,7 @@ export function BoardStrip({
       onLayout={(event) => onLayout?.(event.nativeEvent.layout.height)}
       testID="board-strip"
     >
-      <View style={[styles.stripText, stacked && styles.stripTextStacked]} testID="board-strip-text">
+      <View style={[styles.stripText, text.style]} testID="board-strip-text">
         <Text maxFontSizeMultiplier={textCap} style={[styles.stripKicker, { color: colors.accentText }]}>
           {strip.kicker}
         </Text>
@@ -509,9 +511,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   stripInPage: { position: 'relative', left: 0, right: 0, bottom: 0, marginTop: 12, marginHorizontal: 12 },
-  // Med stor skrift har teksten hele bredden, og knappen står under.
+  // Med stor skrift: `useStripText`.
   stripText: { flexGrow: 1, flexShrink: 1, flexBasis: 120, minWidth: 120 },
-  stripTextStacked: { flexShrink: 0, flexBasis: '100%' },
   stripKicker: {
     ...interLine(12, 15),
     fontFamily: FONTS.sansSemiBold,
