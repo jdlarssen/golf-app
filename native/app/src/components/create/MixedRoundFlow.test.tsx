@@ -209,6 +209,9 @@ describe('reglene på «Klar?»', () => {
     const onChange = jest.fn();
     await render(<MixedRoundRules rules={RULES} onChange={onChange} />);
     expect(screen.getAllByRole('radio').map((row) => row.props.accessibilityState.checked)).toEqual([true, false]);
+    expect(screen.getByTestId('mixed-withdrawal-stop')).toHaveTextContent(
+      /Hullene etter det siste hullet spilleren har score på, gir ingen poeng til noen\. Poengene før det står\./,
+    );
     await fireEvent.press(screen.getByTestId('mixed-withdrawal-stop'));
     expect(onChange).toHaveBeenCalledWith({ withdrawal: 'stop' });
   });
