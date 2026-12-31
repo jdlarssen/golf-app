@@ -39,7 +39,7 @@ import {
 } from '../../lib/homeCopy';
 import { formatStubClock, formatStubDate, teeOffProximityLocal } from '../../lib/homeDates';
 import { MAX_HOME_COMPANIONS, companionsOf } from '../../lib/flightRoster';
-import { FONTS, fraunces, interLine, useTheme } from '../../theme';
+import { FONTS, fraunces, interLine, TITLE_TEXT_CAP, useTheme } from '../../theme';
 import { FlightAvatars } from './FlightAvatars';
 
 /** Designets stiplede strek på 2 pt: streker på 6 pt og rundt 4 pt mellom. */
@@ -111,16 +111,21 @@ export function NextStartTicket({
         <View style={styles.stub}>
           {date ? (
             <>
-              <Text style={[styles.date, { color: colors.accentText }]} testID="home-ticket-date">
+              <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.date, { color: colors.accentText }]} testID="home-ticket-date">
                 {date}
               </Text>
               {time ? (
-                <Text style={[styles.clock, { color: colors.text }]} testID="home-ticket-clock">
+                <Text
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={CLOCK_TEXT_CAP}
+                  style={[styles.clock, { color: colors.text }]}
+                  testID="home-ticket-clock"
+                >
                   {time}
                 </Text>
               ) : null}
               {zoneNote !== '' ? (
-                <Text style={[styles.proximity, { color: colors.muted }]} testID="home-ticket-zone">
+                <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.proximity, { color: colors.muted }]} testID="home-ticket-zone">
                   {zoneNote}
                 </Text>
               ) : null}
@@ -131,7 +136,7 @@ export function NextStartTicket({
             </Text>
           )}
           {proximity ? (
-            <Text style={[styles.proximity, { color: colors.muted }]} testID="home-ticket-proximity">
+            <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.proximity, { color: colors.muted }]} testID="home-ticket-proximity">
               {proximity}
             </Text>
           ) : null}
@@ -152,11 +157,11 @@ export function NextStartTicket({
         </View>
 
         <View style={styles.body}>
-          <Text style={[styles.name, { color: colors.text }]} numberOfLines={3}>
+          <Text maxFontSizeMultiplier={NAME_TEXT_CAP} style={[styles.name, { color: colors.text }]} numberOfLines={3}>
             {card.name}
           </Text>
           {detail ? (
-            <Text style={[styles.detail, { color: colors.muted }]} testID="home-ticket-detail">
+            <Text maxFontSizeMultiplier={DETAIL_TEXT_CAP} style={[styles.detail, { color: colors.muted }]} testID="home-ticket-detail">
               {detail}
             </Text>
           ) : null}
@@ -200,6 +205,11 @@ export function NextStartTicket({
 
 const NOTCH = 18;
 const STUB = 104;
+/** Stubben er 92 inni, og «08:00» er 86,6 bred med vanlig skrift. */
+const CLOCK_TEXT_CAP = 1.05;
+/** Høyre side er 207 på en liten iPhone: «Lørdagsrunden» og «Stableford» skal stå hele. */
+const NAME_TEXT_CAP = 1.5;
+const DETAIL_TEXT_CAP = 2.5;
 /** Billettens kant. */
 const EDGE = 1;
 /** Perforeringen er en smal kolonne, som designets stiplede strek på 2 pt. */

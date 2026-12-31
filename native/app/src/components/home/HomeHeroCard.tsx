@@ -33,8 +33,9 @@ import {
   leagueFlightDetail,
 } from '../../lib/homeCopy';
 import type { HeroModel } from '../../lib/homeHero';
-import { FONTS, PILL, fraunces, heroShadow, interLine, TAP, useTheme } from '../../theme';
+import { DISC_TEXT_CAP, FONTS, PILL, fraunces, heroShadow, interLine, TAP, useTheme } from '../../theme';
 import { HoleRing } from '../icons/Icons';
+import { LineText, useWrappingRow } from '../LineText';
 
 export interface HomeHeroCardProps {
   card: HomeCard;
@@ -56,6 +57,7 @@ export function HomeHeroCard({
   onApprove,
 }: HomeHeroCardProps) {
   const { colors, ui, scheme } = useTheme();
+  const wrap = useWrappingRow();
   const ink = { color: colors.onStrong };
   // Samme dom som modellen: «åpne runden» betyr at appen ikke kan love mer enn
   // spillets side (stengt spill, ikke i rosteret, eller en bundel som ennå ikke
@@ -77,7 +79,7 @@ export function HomeHeroCard({
           accessibilityLabel={[HOME_TEXT.inProgress, card.name, card.courseName]
             .filter(Boolean)
             .join(', ')}
-          style={styles.head}
+          style={[styles.head, wrap.row]}
           // Raden er én tekstlinje høy; slakken gir den 44 pt å treffe på.
           hitSlop={HEAD_SLOP}
           testID="home-hero-open"
@@ -86,16 +88,16 @@ export function HomeHeroCard({
             <View style={[styles.liveDot, { backgroundColor: colors.live }]} />
             <Text style={[styles.kicker, { color: colors.onStrongWarm }]}>{HOME_TEXT.inProgress}</Text>
           </View>
-          <Text style={[styles.where, ink]} numberOfLines={1} testID="home-hero-where">
+          <LineText style={[styles.where, ink, wrap.text]} testID="home-hero-where">
             {[card.name, card.courseName].filter(Boolean).join(' · ')}
-          </Text>
+          </LineText>
         </Tap>
 
         {playable ? (
           <Tap
             onPress={onOpenGame}
             accessible={false}
-            style={styles.middle}
+            style={[styles.middle, wrap.row]}
             testID="home-hero-middle"
           >
             <Ring
@@ -104,7 +106,7 @@ export function HomeHeroCard({
               kickerColor={colors.onStrongWarm}
               arcColor={colors.live}
             />
-            <View style={styles.standing}>
+            <View style={wrap.row ? styles.standingWraps : styles.standing} testID="home-hero-standing">
               <Standing model={model} />
             </View>
           </Tap>
@@ -168,10 +170,10 @@ function Ring({
         testID="home-hero-ring-svg"
       />
       <View style={styles.ringCenter}>
-        <Text style={[styles.ringKicker, { color: kickerColor }]}>
+        <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.ringKicker, { color: kickerColor }]}>
           {next !== null ? HOME_TEXT.holeKicker : HOME_TEXT.playedKicker}
         </Text>
-        <Text style={[styles.ringNumber, { color }]} testID="home-hero-ring-number">
+        <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.ringNumber, { color }]} testID="home-hero-ring-number">
           {next ?? model.played}
         </Text>
       </View>
@@ -338,6 +340,8 @@ const styles = StyleSheet.create({
     ...fraunces(600, 40, 40),
   },
   standing: { flex: 1, gap: 8 },
+  // Med stor skrift: ved siden av ringen når plassen får rom der, ellers på egen linje.
+  standingWraps: { flexGrow: 1, flexShrink: 0, flexBasis: 'auto', maxWidth: '100%', gap: 8 },
   placeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   gold: { width: 14, height: 14, borderRadius: 7 },
   // Designet: 26 pt med linje 1,1, og proporsjonale tall i begge linjene.
