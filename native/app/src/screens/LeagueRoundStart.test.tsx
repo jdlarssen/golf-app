@@ -119,6 +119,9 @@ describe('tegning 5: simulatorliga', () => {
     expect(screen.getByTestId('round-start-player-sindre')).toHaveTextContent('SASindreHCP 21,0');
     expect(screen.getByTestId('round-start-lock-martin')).toHaveTextContent('Har levert');
     expect(screen.getByTestId('round-start-lock-erlend')).toHaveTextContent('Spiller nå');
+    // #3044, jest står på stor skrift: ordet går under navnet. Ringen blir stående ved siden av.
+    expect(screen.getByTestId('round-start-player-martin')).toHaveStyle({ flexWrap: 'wrap' });
+    expect(screen.getByTestId('round-start-player-sindre')).not.toHaveStyle({ flexWrap: 'wrap' });
     expect(isDisabled('round-start-player-martin')).toBe(true);
 
     await fireEvent.press(screen.getByTestId('round-start-player-martin'));

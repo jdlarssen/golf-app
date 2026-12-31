@@ -154,6 +154,8 @@ describe('flights og «Tid mellom flightene»', () => {
   it('best ball med tre par: flightvalg per spiller, kategoritegn på raden, og starttider', async () => {
     await render(<Harness mode="best_ball" start={teamed()} />);
     expect(screen.getByTestId('create-flight-row-e')).toBeTruthy();
+    // #3044, jest står på stor skrift: lagmerket og navnet får linja, og tegnene går under.
+    expect(screen.getByTestId('create-flight-who-e')).toHaveStyle({ flexShrink: 0, flexBasis: '70%', minWidth: 0 });
     expect(screen.getByTestId('create-tee-sign-e')).toBeTruthy();
     expect(within(screen.getByTestId('create-flight-row-e')).getByText('Lag 3').props.maxFontSizeMultiplier).toBe(DISC_TEXT_CAP);
     // Lag 3 går i flight 2 som standard, 10 minutter etter.

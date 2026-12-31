@@ -96,6 +96,7 @@ export function TeamsStep({
   onTeamName: (team: number, name: string) => void;
 }) {
   const { colors } = useTheme();
+  const wrap = useWrappingRow();
   const [pickedId, setPickedId] = useState<string | null>(null);
   const ids = players.map((p) => p.userId);
   // Valget slippes når spilleren går ut av lista, så en gammel stripe aldri står.
@@ -435,7 +436,10 @@ export function TeamsStep({
                     testID={`create-flight-row-${p.userId}`}
                   >
                     <View style={styles.flightHead}>
-                      <View style={styles.flightWho}>
+                      <View
+                        style={[styles.flightWho, wrap.text, wrap.text && styles.flightWhoWraps]}
+                        testID={`create-flight-who-${p.userId}`}
+                      >
                         <View style={[styles.badge, { backgroundColor: colors.surface2 }]}>
                           <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.badgeText, { color: colors.muted }]}>
                             {TEAMS_TEXT.teamBadge(p.teamNumber!)}
@@ -709,6 +713,7 @@ const styles = StyleSheet.create({
   // plass ved siden av, går de til en egen linje (som spillersteget).
   flightHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 8 },
   flightWho: { flexDirection: 'row', alignItems: 'center', gap: 10, flexGrow: 1, flexShrink: 1, flexBasis: 170, minWidth: 170 },
+  flightWhoWraps: { minWidth: 0 },
   badge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   badgeText: { ...interLine(11, 14), fontFamily: FONTS.sansSemiBold },
   rowName: { flex: 1, ...interLine(15, 20), fontFamily: FONTS.sansSemiBold },

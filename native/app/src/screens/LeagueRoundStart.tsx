@@ -26,6 +26,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import { Keyboard, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
+import { useWrappingRow } from '../components/LineText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AppLeagueParticipant, AppLeagueRound, AppLeagueView } from '../../../../lib/league/appLeagueView';
 import { MAX_CO_PLAYERS, minFlightPlayers } from '../../../../lib/league/flightRules';
@@ -389,6 +390,7 @@ function PlayerRow({
   onToggle: () => void;
 }) {
   const { colors, scheme } = useTheme();
+  const wrap = useWrappingRow();
   const disabled = lock !== null || blocked;
   const name = participantLabel(participant, all);
   const hcp = participant.hcpIndex !== null ? `HCP ${formatHcpNb(participant.hcpIndex)}` : null;
@@ -402,7 +404,7 @@ function PlayerRow({
       accessibilityState={{ checked, disabled }}
       // Komma, ikke «·»: VoiceOver leser midtpunktet høyt.
       accessibilityLabel={[name, hcp, lockText].filter(Boolean).join(', ')}
-      style={[styles.row, first ? null : { borderTopWidth: 1, borderTopColor: colors.divider }]}
+      style={[styles.row, lock ? wrap.row : null, first ? null : { borderTopWidth: 1, borderTopColor: colors.divider }]}
       testID={`round-start-player-${participant.userId}`}
     >
       <View
@@ -417,7 +419,7 @@ function PlayerRow({
           {nameInitials(participant.fullName ?? participant.name)}
         </Text>
       </View>
-      <View style={[styles.rowText, disabled ? styles.dim : null]}>
+      <View style={[styles.rowText, lock ? wrap.text : null, disabled ? styles.dim : null]}>
         <Text style={[styles.name, { color: colors.text }]}>{name}</Text>
         {hcp ? <Text style={[styles.hcp, { color: colors.muted }]}>{hcp}</Text> : null}
       </View>
