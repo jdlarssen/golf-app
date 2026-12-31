@@ -124,6 +124,15 @@ describe('buildInboxWire', () => {
     expect(app.subtitle).toBe(web.subtitle);
   });
 
+  // #3044: the number leaves the reminder when the organiser's account is deleted.
+  it('the fee reminder is the same card with and without the payment link', () => {
+    const payload = { game_id: TEST_GAME_ID, game_name: 'Hauger Open', entry_fee_kr: 250 };
+    const cardFor = (extra: object) =>
+      wireOf([row('payment_reminder', { id: 'pay', payload: { ...payload, ...extra } })]).sections.action[0];
+    expect(cardFor({})).toBeDefined();
+    expect(cardFor({})).toEqual(cardFor({ payment_link: '12345' }));
+  });
+
   it('AK4: filtering on `friend` gives the same rows as the web’s «Venner» filter', () => {
     const rows = mixedRows();
     const wire = wireOf(rows);

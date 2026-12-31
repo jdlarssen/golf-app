@@ -276,6 +276,18 @@ export async function deleteOrAnonymizeUser(
     console.error(`${logPrefix} open games read failed`, { userId, openGamesError });
     return { ok: false, reason: 'failed' };
   }
+  // #3044: `anonymize_user` (0290) also empties the Vipps number or payment link
+  // in every round the account made, whatever the status. Read before the RPC:
+  // afterwards nothing tells which rounds had one.
+  const { data: paidRounds, error: paidRoundsError } = await admin
+    .from('games')
+    .select('id')
+    .eq('created_by', userId)
+    .not('payment_link', 'is', null);
+  if (paidRoundsError) {
+    console.error(`${logPrefix} rounds with a payment link read failed`, { userId, paidRoundsError });
+    return { ok: false, reason: 'failed' };
+  }
 
   const { error: rpcError } = await admin.rpc('anonymize_user', {
     p_user_id: userId,
@@ -284,7 +296,7 @@ export async function deleteOrAnonymizeUser(
     console.error(`${logPrefix} anonymize_user failed`, { userId, rpcError });
     return { ok: false, reason: 'failed' };
   }
-  for (const game of openGames ?? []) expireGameCache(game.id);
+  for (const id of new Set([...(openGames ?? []), ...(paidRounds ?? [])].map((game) => game.id))) expireGameCache(id);
 
   const { error: authError } = await admin.auth.admin.deleteUser(userId, true);
   if (authError) {

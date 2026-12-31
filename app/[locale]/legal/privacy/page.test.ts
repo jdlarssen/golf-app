@@ -87,6 +87,16 @@ describe('legal.privacy who-sees-it paragraphs', () => {
     }
   });
 
+  // #3044: anonymize_user (0290) deletes the number; an email that is sent stays sent.
+  it('says on the deletion page that the Vipps number is deleted, and that sent emails keep it', () => {
+    const slett = readFileSync(join(__dirname, '../slett-konto/page.tsx'), 'utf8');
+    expect(slett).toContain("'deletedItem7'");
+    for (const [m, mail] of [[no, 'E-poster'], [en, 'emails']] as const) {
+      expect(m.legal.deleteAccount.deletedItem7).toContain('Vipps');
+      expect(m.legal.deleteAccount.keptItem3).toContain(mail);
+    }
+  });
+
   it('says on the deletion page that the GitHub copy stays, and no longer says it in the deleted list', () => {
     const slett = readFileSync(join(__dirname, '../slett-konto/page.tsx'), 'utf8');
     expect(slett).toContain("'keptItem6'");
