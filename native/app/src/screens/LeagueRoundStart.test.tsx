@@ -498,6 +498,8 @@ it('et avslag i ruta som ruller med siden, kommer fram: siden går til slutten (
   await renderStart();
   await fireEvent(screen.getByTestId('round-start-screen'), 'layout', height(600));
   await fireEvent(screen.getByTestId('round-start-foot'), 'layout', height(300));
+  // Den tegnes på nytt i siden, og sier hvor den står der.
+  await fireEvent(screen.getByTestId('round-start-foot'), 'layout', height(300));
   // Å åpne siden flytter den ikke.
   expect(toEnd).not.toHaveBeenCalled();
   await confirmSetup();
