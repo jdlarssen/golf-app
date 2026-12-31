@@ -58,7 +58,7 @@ import {
 import { formatGuideFor } from '../../lib/formatGuideCopy';
 import { PLAYER_COUNT_CHOICE, wrongCountText } from '../../lib/knockoutSetupCopy';
 import { FORMAT_LINE_TEXT, questionsValueText } from '../../lib/formatStepCopy';
-import { FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
+import { FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../../theme';
 import { ChevronIcon } from '../icons/Icons';
 import { Tap } from '../Tap';
 import { WebLinkButton } from '../WebLinkButton';
@@ -691,9 +691,9 @@ const styles = StyleSheet.create({
   meta: { ...interLine(13, 17, { multiline: true }), fontFamily: FONTS.sans, marginTop: 2 },
   pitch: { ...interLine(14, 20, { multiline: true }), fontFamily: FONTS.sans },
   bigButtons: { flexDirection: 'row', gap: 8 },
-  chooseButton: { flex: 1, minHeight: TAP, paddingVertical: 8, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  chooseButton: { flex: 1, minHeight: TAP, paddingVertical: 8, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
   chooseText: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
-  pill: { borderWidth: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  pill: { borderWidth: 1, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
   pillCard: { minHeight: TAP, paddingVertical: 8, paddingHorizontal: 16 },
   pillCardText: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   pillRow: { minHeight: TAP, paddingVertical: 8, paddingHorizontal: 14 },
@@ -716,10 +716,10 @@ const styles = StyleSheet.create({
   legend: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold },
   answers: { flexDirection: 'row', gap: 8 },
   // Pillene som `SegmentedControl`: 44 høye, 1 pt ramme valgt og ikke valgt.
-  answer: { flex: 1, minHeight: TAP, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  answer: { flex: 1, minHeight: TAP, borderRadius: PILL, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   answerText: { ...interLine(15, 18) },
   playersLegend: { marginBottom: 6 },
-  playersPill: { flex: 1, minHeight: 48, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  playersPill: { flex: 1, minHeight: 48, borderRadius: PILL, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   playersText: { ...interLine(16, 20), fontFamily: FONTS.sansMedium, fontVariant: ['tabular-nums'], textAlign: 'center' },
   playersOn: { fontFamily: FONTS.sansSemiBold },
   playersHint: { ...interLine(13, 18, { multiline: true }), fontFamily: FONTS.sans, marginTop: 6 },

@@ -19,7 +19,7 @@ import type { KavalkadeCardModel } from '../../../../../lib/kavalkade/cardModel'
 import { logKavalkadeShare } from '../../data/kavalkade';
 import { KAVALKADE_APP_TEXT, KAVALKADE_SHARE_TEXT } from '../../lib/kavalkadeCopy';
 import { canShareImage, shareViewImage } from '../../lib/shareImage';
-import { FONTS, TAP, interLine, useTheme } from '../../theme';
+import { FONTS, PILL, TAP, interLine, useTheme } from '../../theme';
 import { ShareCardIcon } from '../icons/Icons';
 import { KavalkadeShareCard } from './KavalkadeShareCard';
 
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     minHeight: TAP,
-    borderRadius: 999,
+    borderRadius: PILL,
     paddingHorizontal: 20,
     paddingVertical: 10,
   },

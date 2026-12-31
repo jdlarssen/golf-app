@@ -33,7 +33,7 @@ import {
   leagueFlightDetail,
 } from '../../lib/homeCopy';
 import type { HeroModel } from '../../lib/homeHero';
-import { FONTS, fraunces, heroShadow, interLine, TAP, useTheme } from '../../theme';
+import { FONTS, PILL, fraunces, heroShadow, interLine, TAP, useTheme } from '../../theme';
 import { HoleRing } from '../icons/Icons';
 
 export interface HomeHeroCardProps {
@@ -355,7 +355,7 @@ const styles = StyleSheet.create({
   // Pille på 52 pt, som hovedknappen i designet for Hjem og i startbilletten.
   button: {
     minHeight: 52,
-    borderRadius: 999,
+    borderRadius: PILL,
     paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',

@@ -9,7 +9,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import type { InboxEntry } from '../../data/inbox';
 import { INBOX_TEXT } from '../../lib/inboxCopy';
-import { FONTS, TAP, interLine, useTheme } from '../../theme';
+import { FONTS, PILL, TAP, interLine, useTheme } from '../../theme';
 import { ChevronIcon } from '../icons/Icons';
 import { InboxAvatar } from './InboxAvatar';
 
@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     marginLeft: 42,
     paddingHorizontal: 18,
-    borderRadius: 999,
+    borderRadius: PILL,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -13,7 +13,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import type { KavalkadeHomeSlot } from '../../../../../lib/kavalkade/release';
 import { kavalkadeT as t } from '../../lib/kavalkadeCopy';
-import { FONTS, TAP, interLine, useTheme } from '../../theme';
+import { FONTS, PILL, TAP, interLine, useTheme } from '../../theme';
 
 export function KavalkadeHistoryRow({ year, onOpen }: { year: number; onOpen: () => void }) {
   const { colors } = useTheme();
@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     justifyContent: 'center',
     minHeight: TAP,
-    borderRadius: 999,
+    borderRadius: PILL,
     paddingHorizontal: 16,
     paddingVertical: 8,
     marginTop: 8,

@@ -52,7 +52,7 @@ import { PROFILE_TEXT } from '../lib/profileCopy';
 import { friendLinkPath, webUrl } from '../lib/webLink';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { centeredLineTop, FONTS, fraunces, interLine, TAP, useTheme } from '../theme';
+import { centeredLineTop, FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../theme';
 
 /** Det skjermen viser. «Kunne ikke leses» (`undefined`) finnes bare i svaret fra hentingen. */
 type ShownExtras = { [K in keyof BagTagExtras]: Exclude<BagTagExtras[K], undefined> };
@@ -279,7 +279,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: centeredLineTop(TAP - 2, EDIT_LINE),
     paddingBottom: TAP - 2 - EDIT_LINE - centeredLineTop(TAP - 2, EDIT_LINE),
-    borderRadius: 999,
+    borderRadius: PILL,
     borderWidth: 1,
     alignItems: 'center',
   },

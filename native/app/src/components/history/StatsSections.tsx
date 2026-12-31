@@ -28,7 +28,7 @@ import {
 } from '../../lib/historyCopy';
 import { PROFILE_TEXT } from '../../lib/profileCopy';
 import { FlammeIcon } from '../icons/Icons';
-import { FONTS, TAP, fraunces, useTheme, withAlpha } from '../../theme';
+import { FONTS, PILL, TAP, fraunces, useTheme, withAlpha } from '../../theme';
 import { AchievementBadge } from './AchievementBadge';
 import { FormCurve } from './FormCurve';
 
@@ -390,7 +390,7 @@ const styles = StyleSheet.create({
     minHeight: TAP,
     minWidth: TAP,
     paddingHorizontal: 16,
-    borderRadius: 999,
+    borderRadius: PILL,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

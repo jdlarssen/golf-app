@@ -67,7 +67,7 @@ import {
 } from '../lib/teamPageModel';
 import { TEAM_SIGNUP_TEXT, firstName, inviteTitle, teamRoundLine } from '../lib/teamSignupCopy';
 import type { ScreenProps } from '../navigation';
-import { FONTS, TAP, fraunces, interLine, sheetScrim, useTheme } from '../theme';
+import { FONTS, PILL, TAP, fraunces, interLine, sheetScrim, useTheme } from '../theme';
 
 export function TeamPage({ navigation, route }: ScreenProps<'TeamPage'>) {
   const { colors, ui } = useTheme();
@@ -663,7 +663,7 @@ const styles = StyleSheet.create({
   dots: { width: TAP, height: TAP, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
   dotsText: { fontSize: 20, letterSpacing: 1 },
   // `.act`: minst 44 høy, 14 inni, helt runde ender, kant i `primary`.
-  act: { minHeight: TAP, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, justifyContent: 'center' },
+  act: { minHeight: TAP, paddingHorizontal: 14, borderRadius: PILL, borderWidth: 1, justifyContent: 'center' },
   actText: { fontSize: 14, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   // `.note`: 12 over, 16 fra kanten, 12/14 inni, 16 i hjørnene.
   note: { marginTop: 12, marginHorizontal: 16, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16 },
@@ -683,6 +683,6 @@ const styles = StyleSheet.create({
   dockError: { ...interLine(13, 18, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
   state: { flex: 1, alignItems: 'center', gap: 12, paddingTop: 26, paddingHorizontal: 24 },
   stateText: { ...interLine(15, 21, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
-  retry: { minHeight: TAP, borderWidth: 1, borderRadius: 999, paddingHorizontal: 20, justifyContent: 'center' },
+  retry: { minHeight: TAP, borderWidth: 1, borderRadius: PILL, paddingHorizontal: 20, justifyContent: 'center' },
   retryText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

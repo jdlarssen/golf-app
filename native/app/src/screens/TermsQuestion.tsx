@@ -13,7 +13,7 @@ import { StatusBarBand } from '../components/StatusBarBand';
 import { Tap } from '../components/Tap';
 import { PilUtIcon } from '../components/icons/Icons';
 import { MODERATION_TEXT } from '../lib/moderationCopy';
-import { FONTS, fraunces, interLine, useTheme } from '../theme';
+import { FONTS, PILL, fraunces, interLine, useTheme } from '../theme';
 
 export type TermsQuestionBusy = 'accept' | 'decline' | null;
 
@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
   readAllText: { ...interLine(15, 21), fontFamily: FONTS.sansSemiBold },
   bottom: { marginTop: 'auto', paddingTop: 24, paddingHorizontal: 20, gap: 10 },
   error: { ...interLine(14, 19, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
-  button: { minHeight: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  button: { minHeight: 52, borderRadius: PILL, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   secondary: { borderWidth: 1, backgroundColor: 'transparent' },
   buttonOff: { opacity: 0.45 },
   buttonText: { fontSize: 16, lineHeight: 19, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },

@@ -12,7 +12,7 @@ import { Modal, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import { useWindowInsets } from '../windowInsets';
 import { PROFILE_TEXT } from '../../lib/profileCopy';
-import { FONTS, fraunces, interLine, sheetGrabber, sheetScrim, useTheme } from '../../theme';
+import { FONTS, PILL, fraunces, interLine, sheetGrabber, sheetScrim, useTheme } from '../../theme';
 import { QrCode } from './QrCode';
 
 /** Koden på arket: 240 pt, med den stille sonen innenfor. */
@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingVertical: 8,
     paddingHorizontal: 16,
-    borderRadius: 999,
+    borderRadius: PILL,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

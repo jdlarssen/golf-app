@@ -9,7 +9,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import { fetchPayments } from '../../data/payments';
 import { BETALING_TEXT, PAYMENT_TEXT } from '../../lib/paymentCopy';
-import { FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
+import { FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../../theme';
 
 export function PaymentOverview({
   gameId,
@@ -84,6 +84,6 @@ const styles = StyleSheet.create({
   label: { ...interLine(12, 15), fontFamily: FONTS.sansSemiBold },
   fee: { ...fraunces(500, 16), marginTop: 2 + fraunces(500, 16).marginTop, fontVariant: ['tabular-nums'] },
   count: { ...fraunces(500, 22), marginTop: 2 + fraunces(500, 22).marginTop, fontVariant: ['tabular-nums'] },
-  open: { minHeight: TAP, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  open: { minHeight: TAP, borderRadius: PILL, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   openText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

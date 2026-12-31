@@ -20,7 +20,7 @@ import {
   sideHoleValue,
   type SideHoleCategory,
 } from '../../lib/createGameCopy';
-import { FONTS, fraunces, interLine, sheetScrim, TAP, useTheme } from '../../theme';
+import { FONTS, PILL, fraunces, interLine, sheetScrim, TAP, useTheme } from '../../theme';
 import { ChevronIcon, LukkIcon } from '../icons/Icons';
 import type { HoleRange } from '../../../../../lib/scoring/holeSegment';
 
@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
   later: {
     marginTop: 12,
     minHeight: 48,
-    borderRadius: 999,
+    borderRadius: PILL,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

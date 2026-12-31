@@ -46,7 +46,7 @@ import { ROUND_TEXT } from '../lib/roundSetupCopy';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { FONTS, fraunces, interLine, TAP, useTheme } from '../theme';
+import { FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../theme';
 
 export function Cup(props: ScreenProps<'Cup'>) {
   // Et varsel om en annen cup bytter bare parameteren på den åpne skjermen. Nøkkelen
@@ -491,7 +491,7 @@ const styles = StyleSheet.create({
   doorBody: { flex: 1, gap: 2 },
   doorText: { fontSize: 14, fontFamily: FONTS.sansMedium },
   doorSub: { ...interLine(12, 16), fontFamily: FONTS.sans },
-  quiet: { minHeight: TAP, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 999, marginTop: 18 },
+  quiet: { minHeight: TAP, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: PILL, marginTop: 18 },
   quietText: { fontSize: 13, fontFamily: FONTS.sansMedium, textAlign: 'center' },
   failure: { ...interLine(15, 21, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
   retry: { minHeight: TAP, justifyContent: 'center', paddingHorizontal: 20, borderWidth: 1, borderRadius: 22 },

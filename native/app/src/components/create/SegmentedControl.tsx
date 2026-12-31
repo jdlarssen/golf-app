@@ -6,7 +6,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import { useStackedText } from '../../lib/useStackedText';
-import { FONTS, TAP, interLine, useTheme } from '../../theme';
+import { FONTS, PILL, TAP, interLine, useTheme } from '../../theme';
 
 export interface SegmentOption<T extends string> {
   value: T;
@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
   stacked: { paddingVertical: 8 },
   segment: {
     minHeight: TAP,
-    borderRadius: 999,
+    borderRadius: PILL,
     borderWidth: 1,
     paddingHorizontal: 12,
     alignItems: 'center',

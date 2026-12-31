@@ -28,7 +28,7 @@ import {
 } from '../lib/moderationCopy';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { FONTS, fraunces, interLine, useTheme } from '../theme';
+import { FONTS, PILL, fraunces, interLine, useTheme } from '../theme';
 
 type Load =
   | { state: 'loading' }
@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
   failed: { marginTop: 18, marginHorizontal: 20, gap: 12, alignItems: 'flex-start' },
   error: { ...interLine(14, 19, { multiline: true }), fontFamily: FONTS.sans },
   line: { marginTop: 12, marginHorizontal: 20 },
-  retry: { minHeight: 44, borderWidth: 1, borderRadius: 999, paddingHorizontal: 20, justifyContent: 'center' },
+  retry: { minHeight: 44, borderWidth: 1, borderRadius: PILL, paddingHorizontal: 20, justifyContent: 'center' },
   retryText: { fontSize: 15, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   empty: { ...EMPTY, fontFamily: FONTS.sans, marginTop: EMPTY.marginTop + 18, marginHorizontal: 20 },
   card: { marginTop: 18, marginHorizontal: 16, borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
   texts: { flex: 1, minWidth: 0 },
   name: { ...interLine(15, 20), fontFamily: FONTS.sansSemiBold },
   since: { ...SINCE, fontFamily: FONTS.sans, marginTop: SINCE.marginTop + 2 },
-  unblock: { minHeight: 36, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, justifyContent: 'center' },
+  unblock: { minHeight: 36, paddingHorizontal: 14, borderRadius: PILL, borderWidth: 1, justifyContent: 'center' },
   unblockText: { fontSize: 14, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   footnote: { ...FOOTNOTE, fontFamily: FONTS.sans, marginTop: FOOTNOTE.marginTop + 12, marginHorizontal: 20 },
 });
