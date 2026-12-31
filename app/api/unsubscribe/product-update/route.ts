@@ -1,7 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import type { AppLocale } from '@/i18n/routing';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { verifyUnsubToken } from '@/lib/productUpdates/unsubscribeToken';
 import { expectOne, NoRowsAffectedError } from '@/lib/supabase/affectedRows';
+import { getMailTranslator, mailUrl, resolveMailLocale } from '@/lib/mail/i18n';
+import { unsubscribePath } from '@/lib/mail/unsubscribe';
 import { mailWordmarkHtml } from '@/lib/mail/wordmark';
 import { escapeHtml } from '@/lib/mail/escapeHtml';
 
@@ -11,7 +14,7 @@ import { escapeHtml } from '@/lib/mail/escapeHtml';
 // GET  → browser visning. Verifiser token og vis en side med én knapp. GET
 //        skriver ALDRI: e-postfiltre og lenkeskannere åpner lenker i mailen,
 //        og da ble folk meldt av uten å ha trykket (gjennomgangen 20.11).
-//        Ugyldig/utløpt token: 400 med norsk feilmelding, ingen knapp.
+//        Ugyldig/utløpt token: 400 med feilmelding, ingen knapp.
 //
 // POST → selve avmeldingen. To avsendere:
 //        - knappen på siden (skjemafeltet `page=1`): svar med HTML-side.
@@ -22,7 +25,9 @@ import { escapeHtml } from '@/lib/mail/escapeHtml';
 // Bruker getAdminClient() siden endepunktet er offentlig — RLS gjelder ikke.
 // Token-en er HMAC-signert med PRODUCT_UPDATE_UNSUB_SECRET så uautentisert
 // kall kan ikke unsubscribe vilkårlige brukere.
-
+//
+// The page is in the language of the mail (#3174): `locale` in the link
+// (`unsubscribeLink`). A link without it gives Norwegian.
 
 // `not_found` (#2054): the token is valid but the write matched 0 rows — the
 // account was hard-deleted after the mail went out. Never answer «meldt av».
@@ -60,11 +65,13 @@ const STATUS: Record<UnsubscribeResult, number> = { ok: 200, invalid: 400, not_f
 const HTML_HEADERS = { 'content-type': 'text/html; charset=utf-8' };
 
 export async function GET(request: NextRequest) {
-  const token = request.nextUrl.searchParams.get('token');
+  const { searchParams } = request.nextUrl;
+  const token = searchParams.get('token');
+  const locale = searchParams.get('locale');
   if (!token || !verifyUnsubToken(token)) {
-    return new NextResponse(buildHtml('invalid'), { status: 400, headers: HTML_HEADERS });
+    return new NextResponse(await buildHtml('invalid', locale), { status: 400, headers: HTML_HEADERS });
   }
-  return new NextResponse(buildHtml('confirm', token), { status: 200, headers: HTML_HEADERS });
+  return new NextResponse(await buildHtml('confirm', locale, token), { status: 200, headers: HTML_HEADERS });
 }
 
 export async function POST(request: NextRequest) {
@@ -84,41 +91,33 @@ export async function POST(request: NextRequest) {
 
   const result = await unsubscribe(token);
   if (fromPage) {
-    return new NextResponse(buildHtml(result), { status: STATUS[result], headers: HTML_HEADERS });
+    const html = await buildHtml(result, request.nextUrl.searchParams.get('locale'));
+    return new NextResponse(html, { status: STATUS[result], headers: HTML_HEADERS });
   }
   return new NextResponse('', { status: STATUS[result] });
 }
 
 type Page = UnsubscribeResult | 'confirm';
 
-function buildHtml(page: Page, token?: string): string {
-  const title =
-    page === 'confirm'
-      ? 'Vil du melde deg av månedsbrev og spørreskjema på e-post?'
-      : page === 'ok'
-        ? 'Du er meldt av månedsbrev og spørreskjema på e-post'
-        : page === 'not_found'
-          ? 'Vi finner ikke kontoen din'
-          : 'Lenken er ugyldig';
-  const action = `/api/unsubscribe/product-update?token=${encodeURIComponent(token ?? '')}`;
+const LANG: Record<AppLocale, string> = { no: 'nb', en: 'en' };
+
+async function buildHtml(page: Page, locale: string | null, token = ''): Promise<string> {
+  const t = await getMailTranslator(locale);
+  const title = t(`unsubscribePage.${page}.title`);
+  const profile = (chunks: string) => `<a href="${mailUrl(locale, '/profile')}">${chunks}</a>`;
   const body =
     page === 'confirm'
-      ? `<p>Trykk på knappen, så slutter vi å sende deg disse e-postene. Spørreskjemaer om ligaer får du alltid i Tørny.</p>
-       <form method="post" action="${escapeHtml(action)}">
+      ? `<p>${t('unsubscribePage.confirm.body')}</p>
+       <form method="post" action="${escapeHtml(unsubscribePath(token, locale))}">
          <input type="hidden" name="page" value="1">
-         <button type="submit" style="margin-top:8px;min-height:44px;padding:12px 24px;border:0;border-radius:999px;background:#1B4332;color:#ffffff;font-size:16px;font-weight:600;cursor:pointer;">Meld meg av</button>
+         <button type="submit" style="margin-top:8px;min-height:44px;padding:12px 24px;border:0;border-radius:999px;background:#1B4332;color:#ffffff;font-size:16px;font-weight:600;cursor:pointer;">${t('unsubscribePage.confirm.button')}</button>
        </form>`
-      : page === 'ok'
-        ? `<p>Vi sender deg ikke disse e-postene lenger. Spørreskjemaer om ligaer får du alltid i Tørny.</p>
-       <p>Vil du melde deg på igjen senere? Du kan styre det fra
-       <a href="https://tornygolf.no/profile">profilen din</a>.</p>`
-        : page === 'not_found'
-          ? `<p>Du får verken månedsbrevet eller spørreskjemaer om ligaer fra oss.</p>`
-          : `<p>Lenken er ugyldig eller har gått ut på dato.</p>
-       <p>Logg inn og meld deg av fra
-       <a href="https://tornygolf.no/profile">profilen din</a> istedenfor.</p>`;
+      : page === 'not_found'
+        ? `<p>${t('unsubscribePage.not_found.body')}</p>`
+        : `<p>${t(`unsubscribePage.${page}.body`)}</p>
+       <p>${t.markup(`unsubscribePage.${page}.profileHtml`, { profile })}</p>`;
 
-  return `<!DOCTYPE html><html lang="nb">
+  return `<!DOCTYPE html><html lang="${LANG[resolveMailLocale(locale)]}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
+import en from '@/messages/en.json';
 import no from '@/messages/no.json';
 import { buildSupabaseMock } from '@/tests/serverActionMocks';
 
@@ -26,6 +27,7 @@ vi.mock('@/lib/productUpdates/unsubscribeToken', () => ({
   verifyUnsubToken: (token: string) => verifyMock(token),
 }));
 
+import { unsubscribeLink } from '@/lib/mail/unsubscribe';
 import { GET, POST } from './route';
 
 /** The switch on Profil (#3044): the page calls the choice by the same name. */
@@ -147,5 +149,59 @@ describe('product-update unsubscribe — the users write must hit the row (#2054
     const post = await POST(oneClickPost());
     expect(post.status).toBe(400);
     expect(adminMock.from).not.toHaveBeenCalled();
+  });
+});
+
+describe('product-update unsubscribe — the page is in the language of the mail (#3174)', () => {
+  const request = (url: string, init?: ConstructorParameters<typeof NextRequest>[1]) => new NextRequest(url, init);
+  /** What the button posts to: the form's own address, on the same site. */
+  const formAction = (html: string) =>
+    new URL(html.match(/action="([^"]+)"/)![1].replaceAll('&amp;', '&'), 'https://tornygolf.no').href;
+  const press = (url: string) =>
+    POST(request(url, { method: 'POST', body: new URLSearchParams({ page: '1' }) }));
+
+  it('the link from an English mail: English before and after the button', async () => {
+    adminMock = buildSupabaseMock([{ data: [{ id: USER_ID }], error: null }]);
+    const asked = await (await GET(request(unsubscribeLink('to+k', 'en').url))).text();
+    expect(asked).toContain('<html lang="en">');
+    expect(asked).toContain(`Do you want to unsubscribe from the ${en.profile.monthlyDigestTitle.toLowerCase()}?`);
+    expect(asked).toContain(en.profile.monthlyDigestSubtitle);
+    expect(asked).toContain('>Unsubscribe</button>');
+
+    const answer = await press(formAction(asked));
+    expect(verifyMock).toHaveBeenLastCalledWith('to+k');
+    expect(answer.status).toBe(200);
+    const done = await answer.text();
+    expect(done).toContain('You have unsubscribed');
+    expect(done).toContain('<a href="https://tornygolf.no/en/profile">your profile</a>');
+  });
+
+  it('no row and an invalid link are in English too', async () => {
+    adminMock = buildSupabaseMock([{ data: [], error: null }]);
+    const { url } = unsubscribeLink('tok', 'en');
+    expect(await (await press(url)).text()).toContain('find your account');
+    verifyMock.mockReturnValue(null);
+    expect(await (await GET(request(url))).text()).toContain('The link is invalid');
+  });
+
+  it.each([null, undefined, 'no', 'xx'])('a mail in Norwegian (%s) has the same link as before', (locale) => {
+    expect(unsubscribeLink('tok', locale).url).toBe('https://tornygolf.no/api/unsubscribe/product-update?token=tok');
+  });
+
+  it('a language Tørny does not have: Norwegian', async () => {
+    const html = await (await GET(request('https://tornygolf.no/api/unsubscribe/product-update?token=tok&locale=xx'))).text();
+    expect(html).toContain('<html lang="nb">');
+    expect(html).toContain(`Vil du melde deg av ${CHOICE}?`);
+  });
+
+  it('the one-click address in the mail header works with the language in it', async () => {
+    adminMock = buildSupabaseMock([{ data: [{ id: USER_ID }], error: null }]);
+    const { url, headers } = unsubscribeLink('tok', 'en');
+    expect(headers['List-Unsubscribe']).toBe(`<${url}>`);
+    const res = await POST(
+      request(url, { method: 'POST', body: new URLSearchParams({ 'List-Unsubscribe': 'One-Click' }) }),
+    );
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe('');
   });
 });

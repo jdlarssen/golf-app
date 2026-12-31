@@ -108,7 +108,7 @@ describe('sendLeagueSurveyNotification (#3044)', () => {
       Answer the questions: https://tornygolf.no/en/liga/11111111-1111-1111-1111-111111111111/sporreskjema
 
       You're receiving this email because you're in the league.
-      Unsubscribe from the monthly digest and questionnaires by email: https://tornygolf.no/api/unsubscribe/product-update?token=token%2Bwith%2Fchars%3D
+      Unsubscribe from the monthly digest and questionnaires by email: https://tornygolf.no/api/unsubscribe/product-update?token=token%2Bwith%2Fchars%3D&locale=en
       Or manage it from your profile: https://tornygolf.no/en/profile
       You always get questionnaires about leagues in Tørny.
 

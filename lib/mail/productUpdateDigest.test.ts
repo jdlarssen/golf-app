@@ -481,7 +481,7 @@ describe('sendProductUpdateDigest', () => {
 
       ---
       You're receiving this because you're on Tørny.
-      Unsubscribe from the monthly digest and questionnaires by email: https://tornygolf.no/api/unsubscribe/product-update?token=fixed-token
+      Unsubscribe from the monthly digest and questionnaires by email: https://tornygolf.no/api/unsubscribe/product-update?token=fixed-token&locale=en
       Or manage it from your profile: https://tornygolf.no/en/profile
       You always get questionnaires about leagues in Tørny.
       "
