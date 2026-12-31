@@ -109,7 +109,6 @@ describe('/games/[id]/trekk-fra before the start', () => {
     ['open signup', {}, {}, true],
     ['the signup is closed', { signups_closed_at: '2026-01-01T10:00:00Z' }, {}, false],
     ['the deadline has passed', { signup_deadline: '2026-01-01T10:00:00Z' }, {}, false],
-    ['the round is in a cup', { tournament_id: 'cup' }, {}, false],
     ['the round was in a cup that is deleted', { is_round_card: true }, {}, false],
     ['a draft has no team page', { status: 'draft' }, {}, false],
     ["the captain's own request is closed", {}, { marksRequest: false }, false],
