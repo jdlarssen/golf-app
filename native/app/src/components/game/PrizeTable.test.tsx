@@ -43,6 +43,13 @@ describe('PrizeTable organiser note', () => {
     );
   });
 
+  // #3044, jest står på stor skrift: premien går ned på egen linje.
+  it('uten prikk foran en premie på egen linje, og med mer luft mellom premiene enn i dem', async () => {
+    await renderOpen();
+    expect(screen.queryByText('·')).toBeNull();
+    expect(screen.getByTestId('prize-table-list')).toHaveStyle({ gap: 16 });
+  });
+
   it('Android: samme linje uten Apple-navnet', async () => {
     setOs('android');
     await renderOpen();

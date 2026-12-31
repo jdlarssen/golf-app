@@ -13,7 +13,7 @@
 // Tre renders og ikke én: full liste, tom liste og uten nett er tilstander
 // skjermen ikke kan være i samtidig (samme grunn som Profile.test.tsx).
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikkene heises over importene og må bruke require */
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Share } from 'react-native';
 import {
   addFriendByEmail,
@@ -208,6 +208,8 @@ describe('Friends', () => {
     const { push } = await renderScreen();
     await screen.findByTestId('friends-list');
 
+    // #3044: «Trekk tilbake» får gå over to linjer med stor skrift (jest står på 2).
+    expect(within(screen.getByTestId('friends-withdraw-per')).getByText(/./).props.numberOfLines).toBeUndefined();
     for (const button of ['friends-decline-ola', 'friends-add-siri', 'friends-withdraw-per', 'friends-accept-ola']) {
       await act(async () => {
         fireEvent.press(screen.getByTestId(button));

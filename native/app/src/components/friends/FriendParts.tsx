@@ -8,6 +8,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import { nameInitials } from '../../../../../lib/names/initials';
 import { DISC_TEXT_CAP, FONTS, PILL, TAP, useTheme } from '../../theme';
+import { LineText } from '../LineText';
 
 export type AvatarTone = 'strong' | 'soft' | 'warm';
 
@@ -150,16 +151,15 @@ export function Pill({
       ]}
       testID={testID}
     >
-      <Text
+      <LineText
         style={[
           styles.pillText,
           size === 'large' && !smallText ? styles.pillTextLarge : null,
           { color: look.ink },
         ]}
-        numberOfLines={1}
       >
         {pending && pendingLabel ? pendingLabel : label}
-      </Text>
+      </LineText>
     </Tap>
   );
 }
@@ -180,11 +180,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+    maxWidth: '100%',
   },
   pillLarge: { minHeight: 48 },
   pillGrow: { flexGrow: 1 },
   pillFilled: { borderWidth: 0 },
-  pillText: { fontSize: 13, fontFamily: FONTS.sansSemiBold },
+  pillText: { fontSize: 13, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   pillTextLarge: { fontSize: 15 },
   dimmed: { opacity: 0.5 },
 

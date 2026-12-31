@@ -57,6 +57,8 @@ describe('PaymentStatus', () => {
     expect(screen.getByText('Lørdagsrunden · 200 kr')).toBeTruthy();
     expect(screen.getByTestId('payment-row-me')).toHaveTextContent('Sofie Aas (deg)Betalt');
     expect(screen.getByTestId('payment-row-jonas')).toHaveTextContent('Jonas BergMangler');
+    // #3044, jest står på stor skrift: radene brytes, og trenger luft mellom spillerne.
+    expect(screen.getByTestId('payment-row-jonas')).toHaveStyle({ flexWrap: 'wrap', paddingVertical: 12 });
     expect(screen.getByTestId('payment-row-jonas').props.accessibilityLabel).toBe('Marker Jonas Berg som betalt');
     expect(mockFetch).toHaveBeenCalledWith('game-1');
   });

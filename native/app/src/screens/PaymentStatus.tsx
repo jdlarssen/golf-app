@@ -190,7 +190,7 @@ export function PaymentStatus({ route }: ScreenProps<'PaymentStatus'>) {
               accessibilityState={{ checked: paid }}
               accessibilityLabel={BETALING_TEXT.markPaidAria(base)}
               onPress={() => void toggle(player)}
-              style={[styles.row, wrap.row, last ? null : { borderBottomWidth: 1, borderBottomColor: colors.divider }]}
+              style={[styles.row, wrap.row, wrap.row && styles.rowWraps, last ? null : { borderBottomWidth: 1, borderBottomColor: colors.divider }]}
               testID={`payment-row-${player.userId}`}
             >
               <View style={[styles.nameWrap, wrap.row, wrap.text]}>
@@ -261,6 +261,8 @@ const styles = StyleSheet.create({
   },
   card: { borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
   row: { minHeight: 56, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  // Navnet og «Betalt» på hver sin linje fyller mer enn de 56: luft til neste spiller.
+  rowWraps: { paddingVertical: 12 },
   nameWrap: { flexGrow: 1, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { ...interLine(16, 19), fontFamily: FONTS.sans, flexShrink: 1 },
   guest: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
