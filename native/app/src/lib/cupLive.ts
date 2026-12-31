@@ -74,7 +74,7 @@ const ongoing = (row: LiveRow) => row.live.standing?.state === 'ongoing' && !row
 
 export interface LiveGroup {
   group: AppCupLiveGroup;
-  /** «Selma, Aksel, Tuva og Even · hull 12». */
+  /** «Selma, Aksel, Tuva og Even · hull 12», eller «· pågår» når det ikke finnes ett hull å vise. */
   sub: string;
   /** «10–8», eller `null` når poengene ikke vises ennå. */
   score: string | null;
@@ -116,7 +116,14 @@ export function cupLiveModel(view: AppCupView): CupLiveModel | null {
     const open = own.filter(ongoing).length + Math.min(LATEST_FINISHED, own.filter((row) => row.decided).length);
     return {
       group,
-      sub: [formatNameList(group.names), group.through === null ? null : `hull ${group.through}`]
+      sub: [
+        formatNameList(group.names),
+        group.through !== null
+          ? `hull ${group.through}`
+          : own.some(ongoing)
+            ? CUP_TEXT.matchInProgress.toLowerCase()
+            : null,
+      ]
         .filter(Boolean)
         .join(' · '),
       score: group.points ? `${cupPoints(group.points.team1)}–${cupPoints(group.points.team2)}` : null,

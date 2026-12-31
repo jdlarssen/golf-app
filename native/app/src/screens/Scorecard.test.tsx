@@ -330,7 +330,7 @@ describe('Scorecard — markøren i en simulatorliga (#2661)', () => {
     await waitFor(() => expect(screen.getByTestId('submit-scorecard')).toBeEnabled());
     await fireEvent.press(screen.getByTestId('submit-scorecard'));
 
-    await waitFor(() => expect(submitCard).toHaveBeenCalledWith(SIM_GAME, [], 'per'));
+    await waitFor(() => expect(submitCard).toHaveBeenCalledWith(SIM_GAME, [], 'per', []));
   });
 
   // Etter et søk i markørvalget er tastaturet oppe. Det lukkes i samme trykk, så svaret synes.
@@ -347,7 +347,7 @@ describe('Scorecard — markøren i en simulatorliga (#2661)', () => {
 
       await fireEvent.press(screen.getByTestId('submit-scorecard'));
       await waitFor(() => expect(submitCard).toHaveBeenCalledTimes(1));
-      expect(submitCard).toHaveBeenCalledWith(SIM_GAME, [], 'per');
+      expect(submitCard).toHaveBeenCalledWith(SIM_GAME, [], 'per', []);
       expect(keyboard.dismiss).toHaveBeenCalledTimes(1);
     } finally {
       keyboard.restore();
@@ -418,7 +418,7 @@ describe('Scorecard — markøren i en simulatorliga (#2661)', () => {
     await fireEvent.press(screen.getByTestId('submit-scorecard'));
 
     await waitFor(() => expect(nav.popTo).toHaveBeenCalledWith('GameHome', { gameId: SIM_GAME }));
-    expect(submitCard).toHaveBeenCalledWith(SIM_GAME, ['other'], 'per');
+    expect(submitCard).toHaveBeenCalledWith(SIM_GAME, ['other'], 'per', []);
     expect(screen.queryByTestId('submit-partial')).toBeNull();
   });
 
@@ -995,7 +995,7 @@ describe('Scorecard', () => {
       expect(text).toMatch(/mangler slag på 2 hull\. De blir stående som ikke spilt\. Dette kan bare angres av arrangøren\./);
       expect(text).toContain('matchen kan bli stående uten vinner');
       await act(async () => buttons.find((b) => b.text === 'Lever likevel')!.onPress());
-      expect(submitCard).toHaveBeenCalledWith('rk', ['other'], undefined);
+      expect(submitCard).toHaveBeenCalledWith('rk', ['other'], undefined, ['other']);
     });
 
     it('et fullt kort leveres for seg, uten spørsmål om gjestens tomme hull', async () => {
@@ -1004,7 +1004,7 @@ describe('Scorecard', () => {
       expect(screen.getByTestId('deliver-for-flight')).toHaveTextContent('Lever for Even Moe');
       await fireEvent.press(screen.getByTestId('deliver-for-flight'));
       expect(alert).not.toHaveBeenCalled();
-      expect(submitCard).toHaveBeenCalledWith('rk', ['even'], undefined);
+      expect(submitCard).toHaveBeenCalledWith('rk', ['even'], undefined, []);
     });
 
     it('og gjesten har sin egen knapp, som spør', async () => {
@@ -1015,7 +1015,7 @@ describe('Scorecard', () => {
       const [title, , buttons] = alert.mock.calls[0]! as [string, string, { text: string; onPress: () => void }[]];
       expect(title).not.toContain('Even');
       await act(async () => buttons.find((b) => b.text === 'Lever likevel')!.onPress());
-      expect(submitCard).toHaveBeenCalledWith('rk', ['other'], undefined);
+      expect(submitCard).toHaveBeenCalledWith('rk', ['other'], undefined, ['other']);
     });
 
     it('før slagene er hentet, sier kortet ikke at hullene er tomme', async () => {
@@ -1023,6 +1023,16 @@ describe('Scorecard', () => {
       await open();
       await waitFor(() => expect(screen.getByTestId('deliver-for-flight')).toHaveTextContent('Henter scorekortet …'));
       expect(screen.getByTestId('deliver-for-flight')).toBeDisabled();
+      expect(screen.queryByTestId('flight-empty-holes')).toBeNull();
+    });
+
+    it('feiler hentingen, sier kortet heller ikke det', async () => {
+      seedGameScores.mockImplementation(async () => {
+        throw new Error('uten nett');
+      });
+      await open();
+      await waitFor(() => expect(screen.getByTestId('scores-not-fetched')).toBeTruthy());
+      expect(screen.queryByTestId('flight-empty-holes')).toBeNull();
     });
 
     it('veien tilbake til hullene går til det første tomme', async () => {

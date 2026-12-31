@@ -45,7 +45,8 @@ import {
 // alltid har kalt ruta.
 //
 // WIRE (frosset — appen speiler den):
-//   POST [{ alsoFor: string[], markerUserId?: string }]   valgfri, 0–20 uuid-er
+//   POST [{ alsoFor: string[], markerUserId?: string, emptyHolesOk?: string[] }]
+//        valgfri, 0–20 uuid-er i hver liste
 //        200 { submitted: number, alreadySubmitted: boolean, alsoDelivered: number }
 //        400 { error: 'bad_request' }    kroppen er ikke JSON, eller `alsoFor` er feilformet
 //        401 { error: 'unauthorized' }   403 { error: 'forbidden' }
@@ -63,8 +64,13 @@ import {
 // simulatorliga. Utenfor simulatorligaen ignoreres den. Et bygg uten feltet
 // får 428 i en simulatorliga, og en levering der uten markør skjer ikke.
 //
-// Ingen id fra body eller query identifiserer spillet eller kalleren. Den eneste
-// id-lista i kroppen er `alsoFor`, og den kan bare snevre inn.
+// #3174: `emptyHolesOk` (valgfri) er dem i `alsoFor` avsenderen har svart ja til å
+// levere med tomme hull. Uten feltet leveres bare fulle kort, og svaret teller
+// dem som gikk inn.
+//
+// Ingen id fra body eller query identifiserer spillet eller kalleren. De eneste
+// listene i kroppen er `alsoFor` og `emptyHolesOk`. Den første kan bare snevre inn,
+// og den andre gjelder bare kort regelen lar gå inn med tomme hull.
 // 404 for et ukjent spill gjelder ALLE kallere, også en admin, så statusen
 // ikke røper hvilke spill som finnes. `withdrawn` får sin egen status og ikke
 // en andre 409, fordi appen leser KUN statusen for å velge melding.
@@ -119,13 +125,15 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
     }
 
     const alsoFor = await readFlightIds(request.clone(), 'alsoFor', MAX_ALSO_FOR);
+    const emptyHolesOk = await readFlightIds(request.clone(), 'emptyHolesOk', MAX_ALSO_FOR);
     const markerUserId = await readUuidField(request, 'markerUserId');
-    if (!alsoFor || markerUserId === undefined) {
+    if (!alsoFor || !emptyHolesOk || markerUserId === undefined) {
       return NextResponse.json({ error: 'bad_request' }, { status: 400 });
     }
 
     const result = await submitScorecardWithMarker(getAdminClient(), gameId, userId, {
       alsoFor,
+      emptyHolesOk,
       markerUserId,
     });
     if (!result.ok) {

@@ -5,6 +5,7 @@ import {
   completeHoles,
   computeMatchStanding,
   countsHole,
+  groupPlayOrder,
   latestCompleteHole,
   matchStrokesOnHole,
   resultForSide,
@@ -167,17 +168,27 @@ export function holeMatches(
   userId: string,
   holeNumber: number,
 ): HoleMatches | null {
-  const through = standingThrough(holeNumber, filledByGroup(bundle, scores));
   const holes = courseHoles(bundle);
   const names = shortNamesByUserId(bundle.players);
-  const own = ownMatches(bundle, scores, userId, (match, course, played) => ({
-    standing: computeMatchStanding(match, course, played, through ?? 18),
-    now: false,
-  })).filter(
-    (row) =>
-      row.standing.state !== 'withdrawn' && countsHole(row.match, holeNumber) && !leftBehind(bundle, row.match),
+  const matchesAfter = (hole: number | null) =>
+    ownMatches(bundle, scores, userId, (match, course, played) => ({
+      standing: computeMatchStanding(match, course, played, hole ?? 18),
+      now: hole === null,
+    })).filter(
+      (row) =>
+        row.standing.state !== 'withdrawn' && countsHole(row.match, holeNumber) && !leftBehind(bundle, row.match),
+    );
+  const afterHole = standingThrough(holeNumber, filledByGroup(bundle, scores));
+  const current = matchesAfter(null);
+  if (current.length === 0) return null;
+  const waiting = matchesAfter(afterHole);
+  // Har én i gruppa sluttet å føre, kan en match være i gang uten et hull alle har
+  // slag på. Da er «Starter nå» feil, og alle radene viser stillingen nå.
+  const begunLater = waiting.some(
+    (row, i) => row.standing.state === 'not_started' && current[i]!.standing.state !== 'not_started',
   );
-  if (own.length === 0) return null;
+  const through = begunLater ? null : afterHole;
+  const own = begunLater ? current : waiting;
   // På et lagball-hull er det som regel én match, og da er det plass til motstanderne.
   const label = (row: OwnMatch) => {
     if (row.alone) return row.against;
@@ -259,11 +270,11 @@ export function matchOverview(
   userId: string,
 ): MatchOverview {
   const complete = filledByGroup(bundle, scores);
-  const through = latestCompleteHole(complete);
+  const through = latestCompleteHole(standingScores(scores), complete);
   const rows = ownMatches(bundle, scores, userId, (match, holes, played) =>
     standingAtLatestHole(match, holes, played, complete),
   );
-  const nextHole = through === null ? firstScoredHole(scores) : (through % 18) + 1;
+  const nextHole = through === null ? holeInPlay(scores) : (through % 18) + 1;
   const roundOver = bundle.game.status === 'finished';
   // Før start har ingen match en stilling, og ingen av dem «går nå».
   const started = hasStarted(bundle.game.status);
@@ -297,8 +308,15 @@ export function matchOverview(
   };
 }
 
-/** Før hele gruppa har ført et hull: det første som er begynt på, ellers hull 1. */
-function firstScoredHole(scores: readonly LocalScore[]): number {
+/**
+ * Hullet gruppa er på når det ikke finnes et siste hull: hullet det første slaget
+ * står på, og hull 1 før det. Er starten ukjent mot slutten av runden
+ * (`groupPlayOrder`), er det et av hullene som står igjen.
+ */
+function holeInPlay(scores: readonly LocalScore[]): number {
+  const begun = new Set(scores.filter((score) => score.strokes != null).map((score) => score.holeNumber));
+  const left = Array.from({ length: 18 }, (_, i) => i + 1).find((hole) => !begun.has(hole));
+  if (left !== undefined && groupPlayOrder(standingScores(scores)) === null) return left;
   return scores.find((score) => score.strokes != null)?.holeNumber ?? 1;
 }
 

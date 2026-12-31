@@ -271,29 +271,36 @@ export function completeHoles(
 }
 
 const COURSE = Array.from({ length: 18 }, (_, i) => i + 1);
-/** This many empty holes in a row are holes someone skipped, not holes left to play. */
-const SKIPPED_HOLES = 2;
+/** With this few holes left, the empty ones no longer show where the round began. */
+const FEW_LEFT = 2;
 
 /**
- * The course in the order the group plays it. A cup round does not store where a
- * group starts, so the start is read off the full holes, as in a shotgun
- * (`playOrderOf`). Everything full but one or two holes is a group that started
- * on hole 1 and skipped them, not one that started right after them.
+ * The course in the order the group plays it, or `null` when it cannot be known.
+ * A cup round does not store where a group starts, so the start is read off the
+ * holes where at least one of them has a stroke, as in a shotgun (`playOrderOf`).
+ *
+ * With one or two holes left, «started on hole 10, hole 9 to go» and «started on
+ * hole 1 and skipped hole 9» look the same, and with none left every start does.
+ * Only when the last holes on the course are the ones left is the start hole 1.
  */
-function groupOrder(complete: ReadonlySet<number>): readonly number[] {
-  const order = playOrderOf(COURSE, 'shotgun', complete);
-  const played = order.map((hole) => complete.has(hole));
-  const left = order.length - 1 - played.lastIndexOf(true);
-  return left <= SKIPPED_HOLES ? COURSE : order;
+export function groupPlayOrder(scores: readonly StandingScore[]): readonly number[] | null {
+  const begun = new Set(scores.filter((s) => s.gross !== null).map((s) => s.holeNumber));
+  const left = COURSE.filter((hole) => !begun.has(hole));
+  if (left.length > FEW_LEFT) return playOrderOf(COURSE, 'shotgun', begun);
+  return left.length > 0 && left[0] === COURSE.length - left.length + 1 ? COURSE : null;
 }
 
 /**
- * The last hole the group finished, or `null` before the first. A group that
- * started on hole 10 and has played 10–18 and 1–2, is on hole 2, not 18. An
- * empty hole on the way does not hold it back.
+ * The last hole the group finished. `null` before the first, and when the order
+ * they play in cannot be known: then no hole is named. A group that started on
+ * hole 10 and has played 10–18 and 1–2, is on hole 2, not 18. An empty hole on
+ * the way does not hold it back.
  */
-export function latestCompleteHole(complete: ReadonlySet<number>): number | null {
-  return groupOrder(complete).filter((hole) => complete.has(hole)).at(-1) ?? null;
+export function latestCompleteHole(
+  scores: readonly StandingScore[],
+  complete: ReadonlySet<number>,
+): number | null {
+  return groupPlayOrder(scores)?.filter((hole) => complete.has(hole)).at(-1) ?? null;
 }
 
 /**
@@ -302,8 +309,8 @@ export function latestCompleteHole(complete: ReadonlySet<number>): number | null
  * after N wait until the whole group is there. A decided match stays decided,
  * since that line names no hole.
  *
- * `now`: the match is on, but none of its holes is up to N yet. Then it is the
- * standing right now, and the view must not name a hole.
+ * `now`: the match is on, but there is no N, or none of the match's holes is up
+ * to N yet. Then it is the standing right now, and the view must not name a hole.
  */
 export function standingAtLatestHole(
   match: RoundCardMatch,
@@ -312,9 +319,10 @@ export function standingAtLatestHole(
   complete: ReadonlySet<number>,
 ): { standing: MatchStanding; now: boolean } {
   const now = computeMatchStanding(match, courseHoles, scores);
-  const latest = latestCompleteHole(complete);
-  if (now.state !== 'ongoing' || latest === null) return { standing: now, now: false };
-  const order = groupOrder(complete);
+  if (now.state !== 'ongoing') return { standing: now, now: false };
+  const order = groupPlayOrder(scores);
+  const latest = latestCompleteHole(scores, complete);
+  if (order === null || latest === null) return { standing: now, now: true };
   const ahead = new Set(order.slice(order.indexOf(latest) + 1));
   const waiting = computeMatchStanding(match, courseHoles, scores.filter((s) => !ahead.has(s.holeNumber)));
   return waiting.state === 'not_started' ? { standing: now, now: true } : { standing: waiting, now: false };

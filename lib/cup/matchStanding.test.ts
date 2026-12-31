@@ -279,20 +279,52 @@ describe('which hole the standing is after', () => {
     expect(completeHoles(card, four, 'solo_strokeplay')).toEqual(holes());
   });
 
-  it('follows the group round the turn after a shotgun start', () => {
-    expect(latestCompleteHole(holes())).toBeNull();
-    expect(latestCompleteHole(holes(1, 2, 3))).toBe(3);
-    expect(latestCompleteHole(holes(16, 17, 18, 1, 2))).toBe(2);
-    expect(latestCompleteHole(new Set(HOLES.map((h) => h.number)))).toBe(18);
+  // Everyone plays `played`; `ahead` are holes only one of them has entered.
+  const latest = (played: number[], ahead: number[] = [], lacking: number[] = []) => {
+    const card = [
+      ...[...played, ...ahead].map((holeNumber) => ({ userId: 'selma', holeNumber, gross: 4 })),
+      ...played.filter((hole) => !lacking.includes(hole)).map((holeNumber) => ({ userId: 'even', holeNumber, gross: 4 })),
+    ];
+    return latestCompleteHole(card, completeHoles(card, seats(['selma', 1], ['even', 2]), 'solo_strokeplay'));
+  };
+  /** The first `count` holes of a round that starts on `start`. */
+  const from = (start: number, count: number) => Array.from({ length: count }, (_, i) => ((start - 1 + i) % 18) + 1);
+
+  it('is null before the first full hole', () => {
+    expect(latest([])).toBeNull();
+    expect(latest([], [1])).toBeNull();
   });
 
-  const without = (...left: number[]) => new Set(HOLES.map((h) => h.number).filter((n) => !left.includes(n)));
+  it.each([1, 3, 5, 10, 16])('a start on hole %i: the hole the group is on, or none, never a wrong one', (start) => {
+    for (let count = 1; count <= 18; count += 1) {
+      const on = from(start, count).at(-1);
+      // From hole 1 the empty holes are the last on the course until all 18 are begun.
+      const known = start === 1 ? count < 18 : count <= 15;
+      expect([count, latest(from(start, count))]).toEqual([count, known ? on : null]);
+    }
+  });
 
-  it('an empty hole behind the group is not where the group is', () => {
-    expect(latestCompleteHole(without(14))).toBe(18);
-    expect(latestCompleteHole(without(13, 14))).toBe(18);
-    // Started on hole 10: 14 is empty, and holes 2-9 are left.
-    expect(latestCompleteHole(holes(10, 11, 12, 13, 15, 16, 17, 18, 1))).toBe(1);
+  it.each([
+    ['three', [5, 6, 7]],
+    ['four', [5, 6, 7, 8]],
+  ])('one player lacks %s holes in a row: the group is still on its hole', (_label, lacking) => {
+    for (const hole of [15, 16, 17]) expect(latest(from(1, hole), [], lacking)).toBe(hole);
+    expect(latest(from(1, 18), [], lacking)).toBeNull();
+  });
+
+  it('a hole everyone skipped: the group is past it, and near the end no hole is named', () => {
+    const past14 = (to: number) => from(1, to).filter((hole) => hole !== 14);
+    expect(latest(past14(15))).toBe(15);
+    expect(latest(past14(16))).toBe(16);
+    // 14 and 18 left could also be a group that started on hole 15.
+    expect(latest(past14(17))).toBeNull();
+    expect(latest(past14(18))).toBeNull();
+  });
+
+  it('two players one hole ahead do not move the group', () => {
+    expect(latest(from(1, 4), [5])).toBe(4);
+    expect(latest(from(1, 16), [17])).toBe(16);
+    expect(latest(from(10, 9), [1])).toBe(18);
   });
 
   it('does not wait for a player who has delivered, or has withdrawn', () => {
@@ -330,8 +362,11 @@ describe('the standing next to «Etter hull N»', () => {
       { userId: 'selma', holeNumber, gross: 4 },
       { userId: 'tuva', holeNumber, gross: 5 },
     ]);
-  const lead = (played: number[], complete: number[]) =>
-    standingAtLatestHole(whole, HOLES, selmaWins(...played), new Set(complete)).standing;
+  // The third in the group has the complete holes, so those are always begun.
+  const group = (complete: number[]) => complete.map((holeNumber) => ({ userId: 'even', holeNumber, gross: 4 }));
+  const at = (played: number[], complete: number[]) =>
+    standingAtLatestHole(whole, HOLES, [...selmaWins(...played), ...group(complete)], new Set(complete));
+  const lead = (played: number[], complete: number[]) => at(played, complete).standing;
 
   it('leaves out the holes the rest of the group has not played yet', () => {
     expect(lead([1, 2, 3, 4], [1, 2, 3])).toMatchObject({ lead: 3 });
@@ -356,6 +391,32 @@ describe('the standing next to «Etter hull N»', () => {
     const complete = new Set(played.filter((hole) => hole !== 14));
     expect(standingAtLatestHole(whole, HOLES, halved, complete)).toEqual({
       standing: { state: 'ongoing', unit: 'holes', lead: 1 },
+      now: false,
+    });
+  });
+
+  it('the start is not known: every stroke counts, and no hole is named', () => {
+    // 10–18 and 1–7 from hole 10, or a group from hole 1 that skipped 8 and 9.
+    const played = [1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 18];
+    const halved = played.flatMap((holeNumber) => [
+      { userId: 'selma', holeNumber, gross: 4 },
+      { userId: 'tuva', holeNumber, gross: holeNumber === 7 ? 5 : 4 },
+    ]);
+    expect(standingAtLatestHole(whole, HOLES, halved, new Set(played.filter((hole) => hole !== 7)))).toEqual({
+      standing: { state: 'ongoing', unit: 'holes', lead: 1 },
+      now: true,
+    });
+  });
+
+  it('one player lacks 5–7: the others keep their strokes there', () => {
+    const played = Array.from({ length: 16 }, (_, i) => i + 1);
+    const card = played.flatMap((holeNumber) => [
+      { userId: 'selma', holeNumber, gross: 4 },
+      { userId: 'tuva', holeNumber, gross: holeNumber === 5 || holeNumber === 6 ? 5 : 4 },
+    ]);
+    const complete = new Set(played.filter((hole) => hole < 5 || hole > 7));
+    expect(standingAtLatestHole(match('singles_matchplay', 1, 18, ['selma'], ['tuva']), HOLES, card, complete)).toEqual({
+      standing: { state: 'ongoing', unit: 'holes', lead: 2 },
       now: false,
     });
   });

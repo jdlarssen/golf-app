@@ -17,7 +17,8 @@
 // `submit-team`, fordi installerte bygg kaller den. Kjernen avgjør selv om
 // kortet er et lagkort eller et solo-kort. Denne fila er den andre halvdelen av
 // kontrakten; endres den ene, endres den andre i samme PR:
-//   POST /api/games/{id}/submit-team   [{ alsoFor: string[], markerUserId?: string }]
+//   POST /api/games/{id}/submit-team
+//     [{ alsoFor: string[], markerUserId?: string, emptyHolesOk?: string[] }]
 //     200 { submitted: number, alreadySubmitted: boolean, alsoDelivered: number }
 //     400 bad_request · 401 unauthorized · 403 forbidden · 404 not_found
 //     409 not_active · 412 tee_shots_short · 422 withdrawn · 500 submit_failed
@@ -124,10 +125,13 @@ export async function submitCard(
   alsoFor: readonly string[] = [],
   /** #2661: the marker picked in a simulator league; omitted elsewhere. */
   markerUserId?: string,
+  /** #3174: dem i `alsoFor` spilleren har svart ja til å levere med tomme hull. */
+  emptyHolesOk: readonly string[] = [],
 ): Promise<SubmitCardResult> {
   const body = {
     ...(alsoFor.length > 0 ? { alsoFor: [...alsoFor] } : {}),
     ...(markerUserId ? { markerUserId } : {}),
+    ...(emptyHolesOk.length > 0 ? { emptyHolesOk: [...emptyHolesOk] } : {}),
   };
   const call = await callWebRoute(
     submitCardPath(gameId),

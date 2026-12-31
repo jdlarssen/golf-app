@@ -43,6 +43,8 @@ type Props = {
    * `alsoFor` fields; the server delivers only those its own rule allows.
    */
   alsoFor?: readonly string[];
+  /** #3174: those in `alsoFor` with holes left, which `confirmText` asks about. */
+  emptyHolesOk?: readonly string[];
   /**
    * K11-3 (#3042): the cards this delivery locks, mine and `alsoFor`, and the
    * holes my team shares on a teammate's row, written `player:hole` (#3174). Once
@@ -122,6 +124,7 @@ export function SubmitForm({
   missingChoices = null,
   blockingGameIds,
   alsoFor = [],
+  emptyHolesOk = [],
   deliveredUserIds,
   label,
   teeShotBlocked = false,
@@ -255,6 +258,9 @@ export function SubmitForm({
       {/* Always mounted (#1011): only mounted inputs reach FormData. */}
       {alsoFor.map((userId) => (
         <input key={userId} type="hidden" name="alsoFor" value={userId} />
+      ))}
+      {emptyHolesOk.map((userId) => (
+        <input key={userId} type="hidden" name="emptyHolesOk" value={userId} />
       ))}
       {markerOptions !== undefined && (
         <MarkerPicker options={markerOptions} value={marker} onChange={setMarker} />
