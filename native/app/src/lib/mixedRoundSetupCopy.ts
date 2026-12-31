@@ -77,7 +77,7 @@ export const MIXED_SETUP_TEXT = {
     },
     stop: {
       label: 'Hullene gir ingen poeng',
-      hint: 'Resten av hullene gir ingen poeng til noen. Poengene dere har vunnet, står.',
+      hint: 'Hullene etter det siste hullet spilleren har score på, gir ingen poeng til noen. Poengene før det står.',
     },
   } satisfies Record<MixedRoundWithdrawal, { label: string; hint: string }>,
 } as const;
