@@ -109,7 +109,7 @@ export function SeasonRecapPanel({ seasons }: Props) {
         id={hasYearTabs ? panelId : undefined}
         aria-labelledby={hasYearTabs ? tabId(selected.year) : undefined}
       >
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(4rem,1fr))] gap-3">
           <SeasonStatTile
             label={t('seasonColRounds')}
             value={String(selected.rounds)}

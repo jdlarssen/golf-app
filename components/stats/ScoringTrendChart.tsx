@@ -209,7 +209,7 @@ function BoxRow({
       >
         {label}
       </span>
-      <div className="grid flex-1 grid-cols-[repeat(auto-fit,minmax(4rem,1fr))] gap-2">
+      <div className="grid flex-1 grid-cols-[repeat(auto-fit,minmax(3.75rem,1fr))] gap-2">
         {stats.map((s) => (
           <StatBox key={s.label} variant={variant} formatValue={formatValue} {...s} />
         ))}
