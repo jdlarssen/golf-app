@@ -309,6 +309,7 @@ describe('groupHoleLeft', () => {
     makker?: string | null;
     rival?: string | null;
     holes?: { from: number; to: number };
+    teamBall?: { from: number; to: number };
     scores: LocalScore[];
   }) =>
     groupHoleLeft(
@@ -317,7 +318,7 @@ describe('groupHoleLeft', () => {
           gameMode: 'solo_strokeplay',
           isRoundCard: opts.roundCard ?? true,
           holeRange: opts.holes ?? { from: 1, to: 18 },
-          modeConfig: { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 1, to: 9, format: 'greensome_matchplay' }] },
+          modeConfig: { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ ...(opts.teamBall ?? { from: 1, to: 9 }), format: 'greensome_matchplay' }] },
         },
         players: [
           homePlayer({ userId: ME, teamNumber: 1, submittedAt: opts.mine === undefined ? AT : opts.mine }),
@@ -348,6 +349,32 @@ describe('groupHoleLeft', () => {
     // Startet på hull 10, og makkeren mangler hull 14.
     const second = [ME, 'rival'].flatMap((id) => played(id, 14, 10));
     expect(left({ scores: [...second, ...played('makker', 13, 10)] })).toBe(14);
+  });
+
+  // Startet på hull 1, og ingen har slag på hull 6–9.
+  const skipped = (id: string, to: number) => [...played(id, 5), ...played(id, to, 10)];
+
+  it('har gruppa hoppet over hull, går den til hullet etter det høyeste, ikke tilbake', () => {
+    expect(left({ scores: [ME, 'makker', 'rival'].flatMap((id) => skipped(id, 15)) })).toBe(16);
+    expect(left({ scores: [ME, 'makker', 'rival'].flatMap((id) => skipped(id, 17)) })).toBe(18);
+  });
+
+  it('er resten av runden låst, tar den det laveste hoppede hullet', () => {
+    // Laget til ME og makkeren deler ball på 16–18, og ME har levert.
+    const scores = [ME, 'makker', 'rival'].flatMap((id) => skipped(id, 15));
+    expect(left({ rival: AT, teamBall: { from: 16, to: 18 }, scores })).toBe(6);
+  });
+
+  it('ligger én to hull foran, åpner den det første av de to hullene', () => {
+    expect(left({ scores: [...played(ME, 10), ...played('makker', 10), ...played('rival', 12)] })).toBe(11);
+    // Har én sluttet å føre, holder ikke det gruppa igjen.
+    expect(left({ scores: [...played(ME, 12), ...played('makker', 4), ...played('rival', 12)] })).toBe(12);
+    // Også rett etter start.
+    expect(left({ teamBall: { from: 10, to: 18 }, scores: played('rival', 2) })).toBe(1);
+    // Hull 9 er hoppet over, og én har ført hull 10: tilbake til 9 er feil.
+    expect(left({ scores: [ME, 'makker', 'rival'].flatMap((id) => played(id, 8)).concat(played('rival', 10, 10)) })).toBe(10);
+    // Mer enn to hull foran: da fører bare én.
+    expect(left({ scores: [...played(ME, 4), ...played('makker', 4), ...played('rival', 12)] })).toBe(12);
   });
 
   it('har ingen slag ennå, går den til hull 1', () => {

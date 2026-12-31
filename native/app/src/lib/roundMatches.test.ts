@@ -252,6 +252,16 @@ describe('matchene dine på spillets side', () => {
     expect(view.now.map((r) => r.holes)).toEqual(['hull 9']);
   });
 
+  it('har gruppa hoppet over hull, er den neste matchen den på hullet etter det høyeste', () => {
+    const played = (to: number, first: number) =>
+      card(Object.fromEntries(['selma', 'aksel', 'tuva', 'even'].map((id) => [id, Array(to).fill(4)])), first);
+    const early = match('singles_matchplay', 6, 9, ['selma'], ['tuva']);
+    const last = match('singles_matchplay', 16, 18, ['selma'], ['tuva']);
+    const view = matchOverview(bundle([early, last]), [...played(5, 1), ...played(6, 10)], 'selma');
+    expect(view.through).toBeNull();
+    expect(view.now.map((r) => r.holes)).toEqual(['hull 16–18']);
+  });
+
   it('en match som ikke er startet, står ikke blant dem som går, og er ikke den neste', () => {
     const view = (matches: RoundCardMatch[], status = 'active') => {
       const scores = status === 'active' ? FOUR_HOLES : [];

@@ -13,7 +13,7 @@
 //
 // Ren funksjon og ren tekst: ingen nett, ingen SQLite, ingen React. Skjermen
 // har regnet ut radene og summene før den spør.
-import { groupPlayOrder } from '../../../../lib/cup/matchStanding';
+import { nextHoleOrder } from '../../../../lib/cup/matchStanding';
 import { isSingleFlightGame } from '../../../../lib/games/flightScope';
 import {
   flightRoundStatus,
@@ -171,8 +171,9 @@ function statusOf(bundle: GameBundle, localScores: readonly LocalScore[], mateId
 
 /**
  * #3174: hullet gruppa på et rundekort fortsetter på, for dem i `ids` som ikke har
- * levert: det første tomme fra og med det siste hullet gruppa har slag på, ellers det
- * første tomme i rekkefølgen de spiller, ellers det første som ikke er låst.
+ * levert: det første tomme fra og med det siste hullet gruppa har slag på (én som ligger
+ * høyst to hull foran, teller ikke), ellers det første tomme i rekkefølgen de spiller,
+ * ellers det første som ikke er låst.
  * `null` = ingen av dem har et hull som kan føres.
  */
 export function openHoleFor(
@@ -189,14 +190,18 @@ export function openHoleFor(
     const locked = lockedHolesFor(roster, id, cardModeFor(bundle.game), holes);
     return holes.filter((hole) => !locked.has(hole));
   };
-  const played = groupPlayOrder(
+  const played = nextHoleOrder(
     localScores.map(({ userId, holeNumber, strokes }) => ({ userId, holeNumber, gross: strokes })),
   );
   // Vet vi ikke hvor gruppa startet, er det laveste hullet det første.
   const order = played ?? holes;
-  const begun = new Set(localScores.filter((score) => score.strokes != null).map((score) => score.holeNumber));
+  const scorers = order.map((hole) => localScores.filter((s) => s.strokes != null && s.holeNumber === hole).length);
+  const last = scorers.map((n) => n > 0).lastIndexOf(true);
+  const shared = Math.max(0, scorers.map((n) => n > 1).lastIndexOf(true));
+  // Er et hull imellom tomt for alle, er det hoppet over, og ingen ligger foran.
+  const oneAhead = last - shared <= 2 && !scorers.slice(shared, last).includes(0);
   // Det siste påbegynte er med: noen kan mangle hullet gruppa står på.
-  const ahead = played ? played.slice(Math.max(0, played.map((hole) => begun.has(hole)).lastIndexOf(true))) : [];
+  const ahead = played ? played.slice(Math.max(0, oneAhead ? shared : last)) : [];
   const first = (open: readonly number[], among = order) => among.find((hole) => open.includes(hole)) ?? null;
   const empty = missing.flatMap((mate) => {
     const open = new Set(openFor(mate.userId));
