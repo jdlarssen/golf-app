@@ -31,6 +31,7 @@ import {
   type PlayerRow,
   type TeeBoxRow,
 } from '../../../../lib/games/gameBundleRows';
+import { withdrawalOfGameRow } from '../../../../lib/cup/cupWithdrawalOutcome';
 import { currentDeviceUserId, supabase } from '../supabase';
 import { deleteCacheEntry, getCacheEntry, getDb, putCacheEntry, withTxn } from './db';
 import { GameNotFoundError } from './gameNotFound';
@@ -626,7 +627,7 @@ export async function fetchGameBundle(
     fetchRelated(gameRes.data, signal),
     fetchMyPaidAt(gameId, signal),
     fetchCupSideAwards(gameRes.data, signal),
-    gameRes.data.is_round_card === true ? roundMatchesOrLast(gameId, gameRes.data.status) : null,
+    gameRes.data.is_round_card === true ? roundMatchesOrLast(gameRes.data, playersRes.data ?? []) : null,
   ]);
   return toBundle(gameRes.data, playersRes.data ?? [], {
     ...related,
@@ -685,12 +686,13 @@ const ROUND_MATCHES_TIMEOUT_MS = 4_000;
  * stilling. Føringen skal aldri vente på en stilling, så feilen stopper ikke
  * resten av bundelen.
  */
-async function roundMatchesOrLast(gameId: string, status: string): Promise<RoundMatches | undefined> {
+async function roundMatchesOrLast(card: AppGameRow, players: PlayerRow[]): Promise<RoundMatches | undefined> {
+  const gameId = card.id;
   const turn = ++roundMatchesTurn;
   // Et svar som kommer etter grensen, er fortsatt det nyeste vi vet.
   const answer = fetchRoundMatches(gameId).then((matches) => {
     if (turn > (newestRoundMatches.get(gameId)?.turn ?? 0)) {
-      newestRoundMatches.set(gameId, { turn, matches, roundStatus: status });
+      newestRoundMatches.set(gameId, { turn, matches, roundStatus: card.status });
     }
     return matches;
   });
@@ -705,9 +707,9 @@ async function roundMatchesOrLast(gameId: string, status: string): Promise<Round
   } catch (err: unknown) {
     console.error('[gameBundle] matchene på rundekortet ble ikke hentet', err);
     const newest = newestRoundMatches.get(gameId);
-    if (newest) return startedWith(status, newest.roundStatus, newest.matches);
+    if (newest) return startedWith(card, players, newest.roundStatus, newest.matches);
     const stored = await loadGameBundle(gameId);
-    return stored?.roundMatches ? startedWith(status, stored.game.status, stored.roundMatches) : undefined;
+    return stored?.roundMatches ? startedWith(card, players, stored.game.status, stored.roundMatches) : undefined;
   } finally {
     clearTimeout(timer);
   }
@@ -721,18 +723,37 @@ const newestRoundMatches = new Map<string, { turn: number; matches: RoundMatches
 let roundMatchesTurn = 0;
 
 /**
- * Matchene slik de er når runden har status `now`, lest da den hadde status
- * `then`. Matchene starter med runden, så en match som ikke var startet før
- * runden var det, er i gang nå. Var runden alt i gang, startet den uten matchen.
- * En match som et frafall avgjorde, starter aldri.
+ * Matchene slik de er på runden nå, lest da den hadde status `then`. Matchene
+ * starter med runden, så en match som ikke var startet før runden var det, er i
+ * gang nå. Var runden alt i gang, startet den uten matchen. En match som et
+ * frafall avgjorde, starter aldri, og det kan ha skjedd etter at vi spurte.
  */
-function startedWith(now: string, then: string, round: RoundMatches): RoundMatches {
-  if (!hasStarted(now) || hasStarted(then)) return round;
+function startedWith(card: AppGameRow, rows: PlayerRow[], then: string, round: RoundMatches): RoundMatches {
+  if (!hasStarted(card.status) || hasStarted(then)) return round;
+  // Den som trakk seg underveis, var med da matchen startet.
+  const start = Date.parse(card.started_at ?? '');
+  const withdrawnAt = new Map(
+    rows.flatMap((row) =>
+      row.withdrawn_at && Date.parse(row.withdrawn_at) < start ? [[row.user_id, row.withdrawn_at] as const] : [],
+    ),
+  );
   return {
     ...round,
-    matches: round.matches.map((match) =>
-      match.withdrawal || hasStarted(match.status) ? match : { ...match, status: 'active' },
-    ),
+    matches: round.matches.map((match) => {
+      if (match.withdrawal || hasStarted(match.status)) return match;
+      const players = match.players.map((p) => ({ ...p, withdrawnAt: p.withdrawnAt ?? withdrawnAt.get(p.userId) ?? null }));
+      // Arrangøren kan ha latt makkeren spille alene. Da spilles matchen.
+      const withdrawal = withdrawalOfGameRow(
+        {
+          status: match.status,
+          game_mode: match.gameMode,
+          mode_config: { withdrawal_play_on: true },
+          scheduled_tee_off_at: card.scheduled_tee_off_at,
+        },
+        players.map((p) => ({ user_id: p.userId, team_number: p.team, withdrawn_at: p.withdrawnAt })),
+      );
+      return { ...match, players, withdrawal, status: withdrawal ? match.status : 'active' };
+    }),
   };
 }
 

@@ -168,6 +168,15 @@ describe('matchene dine på spillets side', () => {
     expect(view([left(later), left(FIVE[2]!)], 'scheduled').nextStart).toBe(1);
   });
 
+  it('uten handicap er stillingen ukjent, men bare matchene på hullet går nå', () => {
+    const noHandicap = (base: RoundCardMatch) => ({ ...left(base), status: 'active' });
+    const later = match('singles_matchplay', 13, 18, ['selma'], ['tuva']);
+    const view = matchOverview(bundle([FIVE[2]!, later].map(noHandicap)), FOUR_HOLES, 'selma');
+    expect(view.now.map((r) => r.holes)).toEqual(['hull 1–9']);
+    expect(view.notStarted.map((r) => r.holes)).toEqual(['hull 13–18']);
+    expect(view.nextStart).toBe(13);
+  });
+
   it('en ferdig runde har ingen matcher som går', () => {
     const view = matchOverview(bundle(FIVE, 'finished'), FOUR_HOLES, 'selma');
     expect([view.now.length, view.notStarted.length, view.finished.length]).toEqual([0, 0, 5]);
@@ -257,6 +266,8 @@ describe('tekstene', () => {
     expect(standingsLine([at(2), at(1), at(0), at(-1), row({ state: 'not_started' })])).toBe('Leder 2 · likt 1 · under 1');
     expect(standingsLine([row(decided(1, '2&1')), at(-1)])).toBe('Under 1 · avgjort 1');
     expect(standingsLine([row({ state: 'not_started' })])).toBe('Starter nå');
+    expect(standingsLine([row({ state: 'unknown' }), row({ state: 'unknown' })])).toBe('—');
+    expect(standingsLine([row({ state: 'unknown' }), at(1)])).toBe('Leder 1');
   });
 
   it('ulikt antall slag og plusshandicap', () => {

@@ -129,6 +129,7 @@ export function matchesOnHole(count: number): string {
 
 /** «Leder 2 · likt 1 · under 1». Avgjorte matcher telles for seg. */
 export function standingsLine(rows: readonly { standing: MatchStanding; side: 1 | 2 }[]): string {
+  if (rows.every(({ standing }) => standing.state === 'unknown')) return ROUND_MATCH_TEXT.unknown;
   const count = { ahead: 0, level: 0, behind: 0, decided: 0 };
   for (const { standing, side } of rows) {
     if (standing.state === 'decided') count.decided += 1;
