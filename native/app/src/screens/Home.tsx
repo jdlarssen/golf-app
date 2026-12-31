@@ -123,6 +123,7 @@ import { buildHeroModel, pickHeroCard } from '../lib/homeHero';
 import { countsPoints, lastRoundPoints } from '../lib/lastRound';
 import type { ScoringExtras } from '../lib/scoringContext';
 import { PROFILE_TEXT, formatHcpNb } from '../lib/profileCopy';
+import { useStackedText } from '../lib/useStackedText';
 import { DELETE_TEXT } from '../lib/cupDeleteCopy';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import type { ScreenProps } from '../navigation';
@@ -732,6 +733,7 @@ function Top({
       testID="profile-update-dot"
     />
   ) : null;
+  const stacked = useStackedText();
   const now = new Date();
   return (
     <View style={styles.top}>
@@ -747,7 +749,7 @@ function Top({
         {name !== null ? (
           // #2928: prikken står ved siden av pillen, ikke i den. Android klipper
           // en rund knapp til hjørnene sine, og da ville prikken forsvunnet.
-          <View>
+          <View style={stacked ? styles.pillShrinks : null}>
             <Tap
               onPress={onProfile}
               accessibilityRole="link"
@@ -758,14 +760,14 @@ function Top({
               ]}
               testID="open-profile"
             >
-              <Text numberOfLines={1} style={[styles.hcpName, { color: colors.text }]}>
+              <Text numberOfLines={1} maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.hcpName, { color: colors.text }]}>
                 {name}
               </Text>
               {hcp !== null ? (
                 <>
-                  <Text style={[styles.hcpDot, { color: colors.muted }]}>·</Text>
-                  <Text style={[styles.hcpLabel, { color: colors.muted }]}>{HOME_TEXT.hcp}</Text>
-                  <Text style={[styles.hcpValue, { color: colors.text }]}>{hcp}</Text>
+                  <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.hcpDot, { color: colors.muted }]}>·</Text>
+                  <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.hcpLabel, { color: colors.muted }]}>{HOME_TEXT.hcp}</Text>
+                  <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.hcpValue, { color: colors.text }]}>{hcp}</Text>
                 </>
               ) : null}
             </Tap>
@@ -796,7 +798,7 @@ function Top({
           >
             <KonvoluttIcon size={20} color={colors.primary} />
             {unread > 0 ? (
-              <Text style={[styles.inboxCount, { color: colors.text }]} testID="inbox-unread-count">
+              <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.inboxCount, { color: colors.text }]} testID="inbox-unread-count">
                 {unread}
               </Text>
             ) : null}
@@ -905,6 +907,8 @@ const styles = StyleSheet.create({
   inboxCount: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold },
   // Tittelen krymper og brekker heller enn å dytte pillen ut av skjermen.
   title: { ...TITLE, flexShrink: 1 },
+  // Med stor skrift avkortes navnet litt før, så innboksen står på skjermen.
+  pillShrinks: { flexShrink: 1 },
   hcpPill: {
     flexDirection: 'row',
     alignItems: 'baseline',

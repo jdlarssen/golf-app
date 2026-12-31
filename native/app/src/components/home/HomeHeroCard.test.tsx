@@ -5,8 +5,10 @@
 // faktisk havner på skjermen, at knappene fører dit de skal, og at ringen er ett
 // bilde med etikett for skjermleseren.
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import type { HeroModel } from '../../lib/homeHero';
 import { homeCard } from '../../test/homeFixtures';
+import { DISC_TEXT_CAP } from '../../theme';
 import { HomeHeroCard } from './HomeHeroCard';
 
 const CARD = homeCard({ gameId: 'g-live', name: 'Torsdagsrunden', courseName: 'Losby' });
@@ -52,6 +54,13 @@ it('tegner ring, plass og knapper fra modellen, og uten modell bare «Åpne rund
   expect(screen.getByTestId('home-hero-ring-number')).toHaveTextContent('8');
   expect(screen.getByLabelText('Hull 8 av 18, 7 spilt')).toBeTruthy();
   expect(screen.getByTestId('home-hero-ring').props.accessibilityRole).toBe('image');
+  // #3044, jest står på stor skrift: «18» får plass i ringen, og plassen går på egen linje i
+  // stedet for å deles. Kan den krympe, blir den stående ved siden av ringen (`LineText.tsx`).
+  expect(screen.getByTestId('home-hero-ring-number').props.maxFontSizeMultiplier).toBe(DISC_TEXT_CAP);
+  expect(screen.getByTestId('home-hero-middle')).toHaveStyle({ flexWrap: 'wrap' });
+  const standing = StyleSheet.flatten(screen.getByTestId('home-hero-standing').props.style);
+  expect(standing).toMatchObject({ flexGrow: 1, flexShrink: 0, flexBasis: 'auto' });
+  expect(standing.flex).toBeUndefined();
   // Buen er dekor inni bildet.
   expect(screen.queryByTestId('home-hero-ring-svg')).toBeNull();
   expect(screen.getByTestId('home-hero-ring-svg', HIDDEN)).toBeTruthy();

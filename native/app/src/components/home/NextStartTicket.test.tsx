@@ -6,6 +6,7 @@
 // samlet etikett.
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { homeBundle, homeCard, homePlayer } from '../../test/homeFixtures';
+import { TITLE_TEXT_CAP } from '../../theme';
 import { NextStartTicket, dashCount } from './NextStartTicket';
 
 const HIDDEN = { includeHiddenElements: true };
@@ -48,6 +49,13 @@ it('viser stubb, detaljer og flighten, og åpner spillet ved trykk', async () =>
   expect(screen.getByTestId('home-ticket-date', HIDDEN)).toHaveTextContent('Fre 2. okt');
   expect(screen.getByTestId('home-ticket-clock', HIDDEN)).toHaveTextContent('09:30');
   expect(screen.getByTestId('home-ticket-proximity', HIDDEN)).toHaveTextContent('om 3 dager');
+  // #3044: stubben er 92 inni. «08:00» er 86,6 med vanlig skrift, og «15:07» sto på fire linjer med stor.
+  const clock = screen.getByTestId('home-ticket-clock', HIDDEN);
+  expect(clock.props.numberOfLines).toBe(1);
+  expect(86.6 * clock.props.maxFontSizeMultiplier).toBeLessThanOrEqual(92);
+  for (const id of ['date', 'proximity']) {
+    expect(screen.getByTestId(`home-ticket-${id}`, HIDDEN).props.maxFontSizeMultiplier).toBe(TITLE_TEXT_CAP);
+  }
   expect(screen.getByTestId('home-ticket-detail', HIDDEN)).toHaveTextContent(
     'Losby · Flight 2 · Stableford',
   );

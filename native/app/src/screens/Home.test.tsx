@@ -16,6 +16,7 @@ import { claimSurveyOpening } from '../data/leagueSurvey';
 import { localDayKey } from '../lib/homeDates';
 import type { HomeList } from '../data/homeList';
 import type { OwnProfile } from '../data/profile';
+import { TITLE_TEXT_CAP } from '../theme';
 import type { ScreenProps } from '../navigation';
 import { holeScores, homeBundle, homeCard, homePlayer } from '../test/homeFixtures';
 import { fireForeground } from '../test/syncTriggersMock';
@@ -288,6 +289,8 @@ it('stiller opp dato, pille, helt, flere runder, billett, mine spill og forrige 
   expect(pill.props.accessibilityRole).toBe('link');
   expect(pill.props.accessibilityLabel).toBe('Profil, handicap 12,4');
   expect(pill).toHaveTextContent('Sigrid·HCP12,4');
+  // #3044: med stor skrift dyttet pillen innboksen ut av skjermen.
+  expect(within(pill).getAllByText(/./).map((t) => t.props.maxFontSizeMultiplier)).toEqual(Array(4).fill(TITLE_TEXT_CAP));
   expect(screen.queryByText('Profil')).toBeNull();
   await fireEvent.press(pill);
   expect(navigate).toHaveBeenCalledWith('Profile');
