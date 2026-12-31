@@ -7,10 +7,11 @@
 // erstatter skjermen etter start.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Dimensions, Keyboard, ScrollView } from 'react-native';
+import { Dimensions, Keyboard, ScrollView, StyleSheet } from 'react-native';
 import type { LeagueResult, LeagueStartResult } from '../data/league';
 import { fetchLeague, startLeagueRound } from '../data/league';
 import type { ScreenProps } from '../navigation';
+import { ROUND_START_TEXT } from '../lib/leagueCopy';
 import { leagueRound, leagueView, participant, PEOPLE } from '../test/leagueFixtures';
 import { LeagueRoundStart, knownRefusal } from './LeagueRoundStart';
 import { expectBarFollowsTheRule } from '../test/fixedBar';
@@ -62,6 +63,9 @@ it('boksen står over teksten med stor skrift, og ved siden av med vanlig', asyn
   expect(screen.getByTestId('round-start-confirm')).toHaveStyle({ flexDirection: 'row' });
   await act(async () => Dimensions.set({ window: { ...before, fontScale: 1.35 } }));
   expect(screen.getByTestId('round-start-confirm')).toHaveStyle({ flexDirection: 'column' });
+  // `flex: 1` i en kolonne uten høyde gir teksten høyde 0, også når basis settes til 'auto'.
+  const text = StyleSheet.flatten(screen.getByText(ROUND_START_TEXT.confirmSetup).props.style);
+  expect([text.flex, text.flexBasis, text.flexGrow]).toEqual([undefined, undefined, undefined]);
   await act(async () => Dimensions.set({ window: before }));
 });
 

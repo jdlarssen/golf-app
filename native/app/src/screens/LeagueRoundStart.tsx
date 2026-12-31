@@ -471,7 +471,7 @@ function ConfirmRow({ checked, onToggle }: { checked: boolean; onToggle: () => v
       >
         {checked ? <LigaHakeIcon color={colors.onPrimary} size={14} /> : null}
       </View>
-      <Text style={[styles.confirmText, stacked && styles.confirmTextStacked, { color: colors.text }]}>{ROUND_START_TEXT.confirmSetup}</Text>
+      <Text style={[styles.confirmText, stacked ? null : styles.confirmTextBeside, { color: colors.text }]}>{ROUND_START_TEXT.confirmSetup}</Text>
     </Tap>
   );
 }
@@ -526,8 +526,9 @@ const styles = StyleSheet.create({
   box: { width: 20, height: 20, marginTop: 1, borderRadius: 4, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   // Med stor skrift står boksen over: da får «innstillingene» plass på én linje.
   confirmStacked: { flexDirection: 'column' },
-  confirmTextStacked: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
-  confirmText: { ...interLine(14, 21, { multiline: true }), fontFamily: FONTS.sans, flex: 1 },
+  // Bare ved siden av boksen: i en kolonne gir `flex: 1` teksten høyde 0.
+  confirmTextBeside: { flex: 1 },
+  confirmText: { ...interLine(14, 21, { multiline: true }), fontFamily: FONTS.sans },
   // `.prow`: minst 52 høy, 8 og 14 inn, 12 mellom.
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 14, minHeight: 52 },
   avatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
