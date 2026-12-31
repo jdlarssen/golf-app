@@ -2,7 +2,9 @@
 // lagene ikke får plass.
 import { render, screen, within } from '@testing-library/react-native';
 import type { PatsomeBoardModel, PatsomeBoardRow } from '../../lib/patsomeBoard';
+import { textsAbove } from '../../test/textCaps';
 import { PatsomeView } from './PatsomeView';
+import { RESULT_BOX_TEXT_CAP, RESULT_TEXT_CAP } from './resultTextCap';
 
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
   __esModule: true,
@@ -103,4 +105,12 @@ describe('PatsomeView', () => {
     expect(fixed.getByText('Hull')).toBeTruthy();
     expect(fixed.getByText('Par')).toBeTruthy();
   });
+});
+
+// #3044: hulltabellens kolonner er smale og rader på fast høyde.
+it('radene og hulltabellen har tak på teksten', async () => {
+  await render(<PatsomeView model={model(6)} />);
+  expect(textsAbove('leaderboard-table', RESULT_TEXT_CAP)).toEqual([]);
+  expect(textsAbove('patsome-holes', RESULT_TEXT_CAP)).toEqual([]);
+  expect(textsAbove('patsome-holes-fixed', RESULT_BOX_TEXT_CAP)).toEqual([]);
 });

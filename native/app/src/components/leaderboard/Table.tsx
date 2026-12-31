@@ -15,6 +15,7 @@ import { formatMessage } from '../../lib/kavalkadeCopy';
 import { openRoundCardLabel } from '../../lib/roundCardCopy';
 import { FONTS, TAP, useTheme } from '../../theme';
 import { CARD_CHEVRON_W, CardChevron, CardRow } from './CardRow';
+import { RESULT_BOX_TEXT_CAP, RESULT_TEXT_CAP } from './resultTextCap';
 
 export interface LeaderColumn {
   key: string;
@@ -73,6 +74,7 @@ export function LeaderTable({
           row.highlight ? styles.highlight : null,
         ]}
         numberOfLines={1}
+        maxFontSizeMultiplier={textCap(column)}
       >
         {row.cells[index] ?? '—'}
       </Text>
@@ -83,6 +85,7 @@ export function LeaderTable({
         {columns.map((column) => (
           <Text
             key={column.key}
+            maxFontSizeMultiplier={textCap(column)}
             style={[
               // Tabellhodet er appens kicker, ikke en egen variant (#2709).
               ui.kicker,
@@ -128,6 +131,11 @@ export function LeaderTable({
       })}
     </View>
   );
+}
+
+/** Tallkolonnene er smale; navnet har resten av bredden. */
+function textCap(column: LeaderColumn): number {
+  return (column.flex ?? 1) > 1 ? RESULT_TEXT_CAP : RESULT_BOX_TEXT_CAP;
 }
 
 /** Radens opplesning: «1. plass, Marte Lie, Poeng 12». */
