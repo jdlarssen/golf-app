@@ -13,8 +13,10 @@
 -- Needs 0281 and 0282 in the same database: it widens the CHECK from 0281 and
 -- the two guards from 0282. Independent of 0279, 0280 and 0283.
 --
--- Order against prod: the app code first, then this file. Without the file
--- nobody can store the format. The format starts OFF (is_active = false).
+-- Order against prod: this file right before the merge. The format starts OFF
+-- (is_active = false), and both wizards list only formats that are on. The code
+-- from before shows it one place: as a raw key on the admin page for formats.
+-- The other way round, the migration gate is red until the file is applied.
 --
 -- Locks: ACCESS EXCLUSIVE on games until commit, since the CHECK is validated
 -- against every row and the trigger is made anew. game_players is not locked.
