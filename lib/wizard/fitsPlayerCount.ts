@@ -175,8 +175,8 @@ export function effectiveRegistrationCap(
  * format's cap, whichever is lower. `null` on matchplay, which has no
  * organiser cap.
  *
- * #3199: mini_cup starts at its four players, since a round that is full with
- * fewer can never start. The other formats with a lowest count keep 2: a round
+ * #3199, #3209: mini_cup and mixed_round start at their four players, since a
+ * round that is full with fewer can never start. The other formats with a lowest count keep 2: a round
  * of theirs can have a lower cap saved, and a higher bound would move that
  * number the next time the organiser saves something else (`capInBounds`).
  */
@@ -186,8 +186,9 @@ export function organizerCapBounds(
 ): { min: number; max: number } | null {
   if (isMatchplayMode(gameMode)) return null;
   const formatCap = registrationPlayerCap(gameMode, modeConfig);
+  const startsWithFourSeats = gameMode === 'mini_cup' || gameMode === 'mixed_round';
   return {
-    min: gameMode === 'mini_cup' ? MINI_CUP_PLAYERS : REGISTRATION_CAP_MIN,
+    min: startsWithFourSeats ? MINI_CUP_PLAYERS : REGISTRATION_CAP_MIN,
     max: formatCap === null ? REGISTRATION_CAP_MAX : Math.min(REGISTRATION_CAP_MAX, formatCap),
   };
 }

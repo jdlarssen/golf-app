@@ -63,10 +63,10 @@ describe('organizerCapBounds — the − and + on «Antall plasser»', () => {
     expect(organizerCapBounds('wolf', null)).toEqual({ min: 2, max: formatCap });
   });
 
-  // #3199: fewer seats than the round starts with would fill it before it can start.
-  it('mini_cup: the lowest cap is the four it starts with, and «no limit» stays', () => {
-    const bounds = organizerCapBounds('mini_cup', { team_size: 1 })!;
-    expect(bounds).toEqual(startPlayerCountRange('mini_cup'));
+  // #3199, #3209: fewer seats than the round starts with would fill it before it can start.
+  it.each(['mini_cup', 'mixed_round'] as const)('%s: the lowest cap is the four it starts with, and «no limit» stays', (mode) => {
+    const bounds = organizerCapBounds(mode, { team_size: 1 })!;
+    expect(bounds).toEqual(startPlayerCountRange(mode));
     expect(bounds.min).toBe(4);
     expect(capStep(null, 1, bounds)).toBe(4);
     expect(capStep(4, -1, bounds)).toBeNull();
