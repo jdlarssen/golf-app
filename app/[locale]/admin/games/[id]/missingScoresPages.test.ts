@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { isValidElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getGameWithPlayers } from '@/lib/games/getGameWithPlayers';
+import { MIXED_ROUND_READY_SETUPS } from '@/lib/games/mixedRound';
 import { buildSupabaseMock } from '@/tests/serverActionMocks';
 
 // #3209: ending the round and «Trekk» can take points from the others in
@@ -39,9 +40,9 @@ const upTo = (user_id: string, last: number) =>
   Array.from({ length: last }, (_, i) => ({ user_id, hole_number: i + 1, strokes: 4 }));
 
 let mock: ReturnType<typeof buildSupabaseMock>;
-async function open(page: unknown, mode: string, players: object[], over: object = {}) {
+async function open(page: unknown, mode: string, players: object[], over: object = {}, scores?: object[]) {
   const game = {
-    id: 'g1', name: 'Lørdagsrunden', status: 'active', game_mode: mode, mode_config: { kind: mode }, course_id: 'c1',
+    id: 'g1', name: 'Lørdagsrunden', status: 'active', game_mode: mode, mode_config: mode === 'mixed_round' ? MIXED_ROUND_READY_SETUPS.three_by_six : { kind: mode }, course_id: 'c1',
     require_peer_approval: false, side_tournament_enabled: false, side_ld_count: 0, side_ctp_count: 0,
     source_game_id: null, tournament_id: null, courses: null, hole_from: 1, hole_to: 18, ...over,
   };
@@ -49,8 +50,9 @@ async function open(page: unknown, mode: string, players: object[], over: object
     byTable: {
       games: [{ data: game, error: null }],
       courses: [{ data: { name: 'Bjørkli' }, error: null }],
-      game_players: [{ data: players, error: null }],
-      scores: [{ data: [...upTo('nina', 10), ...upTo('jon', 12), ...upTo('per', 3)], error: null }],
+      // The page's own read, and the one for the sentences.
+      game_players: Array.from({ length: 2 }, () => ({ data: players, error: null })),
+      scores: [{ data: scores ?? [...upTo('nina', 10), ...upTo('jon', 12), ...upTo('per', 3)], error: null }],
     },
   });
   client.current = mock;
@@ -79,6 +81,26 @@ describe.each([
 
   it('another format does not read the strokes', async () => {
     expect(await open(page, 'stableford', roster)).toEqual([]);
+    expect(readsScores()).toBe(false);
+  });
+});
+
+// Hole 5 is all against all, so all four must have a score on it.
+describe('every card is in, and a hole is open (#3209)', () => {
+  const all = [player('kari', 'Kari', 1), player('nina', 'Nina', 2), player('jon', 'Jon', 3), player('per', 'Per', 4)];
+  const holes = ['kari', 'nina', 'jon', 'per'].flatMap((id) => upTo(id, 9)).filter((s) => s.user_id !== 'nina' || s.hole_number !== 5);
+  const line = 'Hull 5 mangler score fra Nina. Avslutter du nå, gir hullet ingen poeng.';
+  const side = { side_tournament_enabled: true, side_ld_count: 1, side_ld_holes: [null], side_ctp_holes: [] };
+  it.each([
+    ['the organiser', OrganiserFinishPage, {}],
+    ['the organiser, with side winners', OrganiserFinishPage, side],
+    ['an admin, with side winners', AdminFinishPage, side],
+  ])('%s: says what finishing does to it', async (_who, page, over) => {
+    expect(await open(page, 'mixed_round', all, over, holes)).toEqual([line]);
+  });
+
+  it('another format does not read the strokes', async () => {
+    expect(await open(OrganiserFinishPage, 'stableford', all, {}, holes)).toEqual([]);
     expect(readsScores()).toBe(false);
   });
 });

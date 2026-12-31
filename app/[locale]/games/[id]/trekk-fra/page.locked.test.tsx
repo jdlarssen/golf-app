@@ -30,7 +30,14 @@ vi.mock('@/components/sync/QueueGatedSubmitButton', () => ({
 
 let serverMock: ReturnType<typeof buildSupabaseMock>;
 vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => serverMock }));
-vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => buildSupabaseMock([{ data: scores, error: null }]) }));
+vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () =>
+    buildSupabaseMock([], {}, {
+      byTable: { scores: [{ data: scores, error: null }], game_players: [{ data: FOUR, error: null }] },
+    }),
+}));
+const FOUR = [ME, 'other', 'third', 'fourth'].map((user_id, i) => ({
+  user_id, team_number: i + 1, withdrawn_at: null, submitted_at: null,
+}));
 let scores: unknown[] = [];
 
 async function open(status: string, mode: string, error?: string) {
