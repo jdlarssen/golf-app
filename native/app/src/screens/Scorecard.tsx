@@ -143,7 +143,7 @@ import {
 import { assignedToLine, handOverButton, handOverLine, markedByLine, returnedByLine } from '../lib/markerCopy';
 import { isGameOrganiser } from '../lib/gameOrganiser';
 import { reopenHint } from '../lib/rosterCopy';
-import { buildRoundDoneModel, roundDoneBarVisible, submitInView } from '../lib/roundDone';
+import { buildRoundDoneModel, reviewScrollTop, roundDoneBarVisible, submitInView } from '../lib/roundDone';
 import {
   SCORECARD_TEXT,
   scorecardHeaderLine,
@@ -223,6 +223,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   const confirming = useRef(false);
   const leaveWhenFocused = useLeaveWhenFocused(navigation);
   const scorecardTop = useRef(0);
+  const contentHeight = useRef(0);
   // Hvor rulla står og hvor leverknappen er, til bunnlinja. Bare om linja
   // står, er state, og den settes bare når svaret snur (siste svar i en ref).
   const barGeometry = useRef<{ scrollY: number; viewportHeight: number; submitTop: number | null }>({
@@ -494,6 +495,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   });
   const barHeight = measuredBar ?? roundDoneBarHeight(insets.bottom);
   const showBar = roundDone != null && barShown;
+  const restAir = 20 + insets.bottom;
   // Leses i hendelsene, så de ser denne tegningens oppsummering. Uten
   // oppsummering finnes ingen linje å flytte på.
   const updateBar = () => {
@@ -897,11 +899,14 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
         contentContainerStyle={[
           ui.scroll,
           styles.scroll,
-          { paddingBottom: showBar ? barHeight : 20 + insets.bottom },
+          { paddingBottom: showBar ? barHeight : restAir },
         ]}
         // Rullefeltet stopper over linja, ikke bak den.
         scrollIndicatorInsets={{ bottom: showBar ? barHeight : 0 }}
         onScroll={onScroll}
+        onContentSizeChange={(_width, height) => {
+          contentHeight.current = height;
+        }}
         scrollEventThrottle={16}
         onLayout={onScrollLayout}
         testID="scorecard-screen"
@@ -1083,7 +1088,16 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
         <RoundDoneBar
           lastHole={gameLastHole(bundle.game)}
           onReview={() =>
-            scrollRef.current?.scrollTo({ y: scorecardTop.current, animated: !reduceMotion.current })
+            scrollRef.current?.scrollTo({
+              y: reviewScrollTop({
+                scorecardTop: scorecardTop.current,
+                contentHeight: contentHeight.current,
+                viewportHeight: barGeometry.current.viewportHeight,
+                barAir: barHeight,
+                restAir,
+              }),
+              animated: !reduceMotion.current,
+            })
           }
           onBack={() => openHole(gameLastHole(bundle.game))}
           onHeight={setMeasuredBar}

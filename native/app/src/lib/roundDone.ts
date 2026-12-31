@@ -301,6 +301,23 @@ export function submitInView(g: {
 }
 
 /**
+ * Hvor «Se over og lever scorekortet» ruller: til toppen av scorekortet, men ikke
+ * lenger enn siden rekker når linja er borte. Målet regnes mens linja står, og da er
+ * innholdet høyere: luften er `barAir`, og etterpå `restAir`.
+ */
+export function reviewScrollTop(g: {
+  scorecardTop: number;
+  contentHeight: number;
+  viewportHeight: number;
+  barAir: number;
+  restAir: number;
+}): number {
+  if (g.contentHeight <= 0) return g.scorecardTop;
+  const end = g.contentHeight - g.barAir + g.restAir - g.viewportHeight;
+  return Math.max(0, Math.min(g.scorecardTop, end));
+}
+
+/**
  * Bunnlinja med «Se over og lever scorekortet» står når oppsummeringen vises,
  * og viker når scorekortets egen leverknapp er i syne: to leverknapper på
  * skjermen samtidig er ikke lov (eierens valg B, #2299).

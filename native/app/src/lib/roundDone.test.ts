@@ -16,6 +16,7 @@ import {
   placeSpoken,
   placeUnit,
   roundDoneBarVisible,
+  reviewScrollTop,
   submitInView,
 } from './roundDone';
 import type { ScorecardRow } from './scorecardRows';
@@ -309,6 +310,17 @@ describe('bunnlinja', () => {
     { name: 'rulla er ikke målt ennå', g: { scrollY: 0, viewportHeight: 0, submitTop: 1100 }, inView: false },
   ])('$name', ({ g, inView }) => {
     expect(submitInView(g)).toBe(inView);
+  });
+
+  // Rulla er 600 pt og innholdet 1500 med linjas luft (164). Går linja, er det 1382
+  // igjen, og lengste rull er 782. Et mål forbi det etterlater et tomrom.
+  it.each([
+    { name: 'scorekortet får plass øverst', scorecardTop: 400, contentHeight: 1500, target: 400 },
+    { name: 'målet stopper der siden slutter uten linja', scorecardTop: 850, contentHeight: 1500, target: 782 },
+    { name: 'kort side: helt til toppen', scorecardTop: 300, contentHeight: 650, target: 0 },
+    { name: 'innholdet er ikke målt ennå', scorecardTop: 400, contentHeight: 0, target: 400 },
+  ])('«Se over og lever scorekortet»: $name', ({ scorecardTop, contentHeight, target }) => {
+    expect(reviewScrollTop({ scorecardTop, contentHeight, viewportHeight: 600, barAir: 164, restAir: 46 })).toBe(target);
   });
 
   it.each([
