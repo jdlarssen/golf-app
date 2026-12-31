@@ -357,6 +357,8 @@ describe('groupHoleLeft', () => {
   it('har gruppa hoppet over hull, går den til hullet etter det høyeste, ikke tilbake', () => {
     expect(left({ scores: [ME, 'makker', 'rival'].flatMap((id) => skipped(id, 15)) })).toBe(16);
     expect(left({ scores: [ME, 'makker', 'rival'].flatMap((id) => skipped(id, 17)) })).toBe(18);
+    // Hull 1 er også hoppet over.
+    expect(left({ teamBall: { from: 10, to: 17 }, scores: [ME, 'makker', 'rival'].flatMap((id) => played(id, 17, 2)) })).toBe(18);
   });
 
   it('er resten av runden låst, tar den det laveste hoppede hullet', () => {
