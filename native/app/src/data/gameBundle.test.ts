@@ -928,6 +928,7 @@ describe('gameBundle', () => {
         matches: matches.map((status, i) => ({
           id: `match-${i}`,
           status: status.replace(' (trukket)', ''),
+          players: [],
           withdrawal: status.endsWith('(trukket)') ? WITHDRAWAL : null,
         })),
       });
@@ -973,6 +974,50 @@ describe('gameBundle', () => {
         riggFetch({ ...CARD, status: 'active' });
         route.mockRejectedValue(LOST);
         expect(statusOf(await refreshGameBundle(GAME))).toEqual(['active']);
+      });
+
+      describe('en spiller trakk seg etter det lagrede svaret', () => {
+        const START = '2026-08-30T14:00:00.000Z';
+        const seat = (userId: string, team: 1 | 2) => ({ userId, team, withdrawnAt: null });
+        const FOURBALL = [seat('a', 1), seat('b', 1), seat('c', 2), seat('d', 2)];
+        const SINGLES = [seat('a', 1), seat('c', 2)];
+        const before = '2026-08-30T10:00:00.000Z';
+        const late = '2026-08-30T13:45:00.000Z';
+        const during = '2026-08-30T15:00:00.000Z';
+
+        it.each([
+          ['i god tid: singelen er delt', 'singles_matchplay', SINGLES, { a: before }, 'scheduled', 'tied'],
+          ['like før start: motstanderen vinner', 'singles_matchplay', SINGLES, { a: late }, 'scheduled', 2],
+          ['fourball: makkeren kan spille alene', 'fourball_matchplay', FOURBALL, { a: before }, 'active', undefined],
+          ['fourball: begge på laget trakk seg', 'fourball_matchplay', FOURBALL, { a: before, b: before }, 'scheduled', 'tied'],
+          ['midt i runden: matchen var startet', 'singles_matchplay', SINGLES, { a: during }, 'active', undefined],
+        ])('%s', async (_name, gameMode, players, withdrawn: Record<string, string>, status, winnerSide) => {
+          const { queryStub, routeFrom } = mocks();
+          const rig = (game: Record<string, unknown>, rows: Record<string, string>) =>
+            routeFrom({
+              games: [queryStub({ data: { ...GAME_ROW, ...CARD, scheduled_tee_off_at: START, ...game }, error: null })],
+              game_players: [
+                queryStub({
+                  data: players.map((p) => ({ ...PLAYER_ROWS[0], user_id: p.userId, withdrawn_at: rows[p.userId] ?? null })),
+                  error: null,
+                }),
+              ],
+              tournament_side_awards: [queryStub({ data: [], error: null })],
+            });
+          const { refreshGameBundle } = bundleModule();
+          rig({ status: 'scheduled', started_at: null }, {});
+          route.mockResolvedValueOnce({
+            cupName: 'Vårcupen',
+            matches: [{ id: 'match-0', gameMode, modeConfig: {}, status: 'scheduled', withdrawal: null, players }],
+          });
+          await refreshGameBundle(GAME);
+
+          route.mockRejectedValue(LOST);
+          rig({ status: 'active', started_at: START }, withdrawn);
+          const [match] = (await refreshGameBundle(GAME)).roundMatches!.matches;
+          expect(match!.status).toBe(status);
+          expect(match!.withdrawal?.winnerSide).toBe(winnerSide);
+        });
       });
 
       describe('et svar som kommer etter grensen', () => {
