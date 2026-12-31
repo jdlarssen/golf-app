@@ -65,6 +65,11 @@ const expireGameCache = vi.fn();
 vi.mock('@/lib/games/expireGameCache', () => ({
   expireGameCache: (...args: unknown[]) => expireGameCache(...args),
 }));
+vi.mock('@/lib/league/leagueFlight');
+const finishFlight = vi.fn<(gameId: string, userId: string) => Promise<string>>();
+vi.mock('@/lib/league/finishSimulatorFlight', () => ({
+  finishSimulatorFlightIfApproved: (gameId: string, userId: string) => finishFlight(gameId, userId),
+}));
 vi.mock('@/lib/supabase/admin', () => ({
   getAdminClient: () => ({
     from: (table: string) => makeBuilder(table),
@@ -73,6 +78,7 @@ vi.mock('@/lib/supabase/admin', () => ({
   }),
 }));
 
+const { readSimulatorLeagueFlight } = await import('@/lib/league/leagueFlight');
 const { deleteOrAnonymizeUser, getDeleteBlockReason } = await import(
   './deleteAccount'
 );
@@ -93,6 +99,8 @@ beforeEach(() => {
   state.tables = {};
   state.sourceRounds = { data: [] };
   state.paidRounds = { data: [] };
+  finishFlight.mockReset().mockResolvedValue('waiting');
+  vi.mocked(readSimulatorLeagueFlight).mockReset().mockResolvedValue(null);
   state.calls = [];
   state.rpc.mockResolvedValue({ data: null, error: null });
   state.deleteUser.mockResolvedValue({ data: null, error: null });
@@ -258,6 +266,39 @@ describe('deleteOrAnonymizeUser', () => {
     expect(result).toEqual({ ok: false, reason: 'failed' });
     expect(state.rpc).not.toHaveBeenCalled();
     expect(expireGameCache).not.toHaveBeenCalled();
+  });
+
+  // #3044: a player who leaves a simulator-league flight can be the last one it
+  // waited for. The flight has no organiser of its own who could finish it.
+  it('asks the finish rule about each active league flight, after the RPC and before the login is removed', async () => {
+    state.tables = {
+      users: { data: { deleted_at: null } },
+      game_players: { count: 3 },
+      games: {
+        data: [
+          { id: 'flight', status: 'active', league_round_id: 'r1' },
+          { id: 'planned', status: 'scheduled', league_round_id: 'r1' },
+          { id: 'ordinary', status: 'active', league_round_id: null },
+        ],
+      },
+    };
+    expect(await deleteOrAnonymizeUser(USER_ID, '[test]')).toEqual({ ok: true, mode: 'anonymized' });
+    expect(finishFlight.mock.calls).toEqual([['flight', USER_ID]]);
+    const [asked] = finishFlight.mock.invocationCallOrder;
+    expect(asked).toBeGreaterThan(state.rpc.mock.invocationCallOrder[0]);
+    expect(asked).toBeLessThan(state.deleteUser.mock.invocationCallOrder[0]);
+  });
+
+  it('finishes no flight when the account could not be anonymized', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    state.tables = {
+      users: { data: { deleted_at: null } },
+      game_players: { count: 1 },
+      games: { data: [{ id: 'flight', status: 'active', league_round_id: 'r1' }] },
+    };
+    state.rpc.mockResolvedValue({ data: null, error: { message: 'boom' } });
+    expect(await deleteOrAnonymizeUser(USER_ID, '[test]')).toEqual({ ok: false, reason: 'failed' });
+    expect(finishFlight).not.toHaveBeenCalled();
   });
 
   it('retries only the auth soft delete when deleted_at is already set', async () => {
@@ -491,6 +532,55 @@ describe('getDeleteBlockReason', () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         state.sourceRounds = { data: null, error: { message: 'boom' } };
         expect(await outcomeFor([orphan('scheduled')])).toBe('check_failed');
+      });
+    });
+
+    // #3044: whoever starts a flight in a simulator league is not its organiser
+    // (`readSimulatorLeagueFlight`), so the flight must not hold the account.
+    describe('a flight in a league', () => {
+      const flight = (id: string, status = 'active') => ({ id, status, league_round_id: 'r1', tournament: null });
+      const simulatorFlights = (...ids: string[]) =>
+        vi.mocked(readSimulatorLeagueFlight).mockImplementation(async (gameId) =>
+          ids.includes(gameId)
+            ? { gameId, roundId: 'r1', roundLabel: 'Runde 1', leagueId: 'l1', leagueName: 'Vinterliga', isSimulator: true, leagueCreatorId: 'org' }
+            : null,
+        );
+      const outcomeFor = (games: unknown[], leagues: unknown[] = []) => {
+        state.tables = {
+          users: livingUser,
+          games: { data: games },
+          tournaments: { data: [] },
+          leagues: { data: leagues },
+        };
+        return getDeleteBlockReason(USER_ID);
+      };
+
+      it('passes for the player who started an active flight in a simulator league', async () => {
+        simulatorFlights('sim');
+        expect(await outcomeFor([flight('sim')])).toBeNull();
+      });
+
+      it('blocks for an active flight in an ordinary league', async () => {
+        simulatorFlights('sim');
+        expect(await outcomeFor([flight('ordinary')])).toBe('active_engagements');
+      });
+
+      it('still blocks when an ordinary round stands beside the simulator flight', async () => {
+        simulatorFlights('sim');
+        expect(
+          await outcomeFor([flight('sim'), { id: 'g1', status: 'active', league_round_id: null, tournament: null }]),
+        ).toBe('active_engagements');
+      });
+
+      it('still blocks the organiser of the simulator league', async () => {
+        simulatorFlights('sim');
+        expect(await outcomeFor([flight('sim')], [{ id: 'l1' }])).toBe('active_engagements');
+      });
+
+      it('returns check_failed when the league cannot be read', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        vi.mocked(readSimulatorLeagueFlight).mockRejectedValue(new Error('boom'));
+        expect(await outcomeFor([flight('sim')])).toBe('check_failed');
       });
     });
 
