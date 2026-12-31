@@ -19,6 +19,8 @@ import {
   mixedRoundHomeLine,
   mixedRoundMissingScoreHint,
   mixedRoundSeatLine,
+  pointsAfterWithdrawal,
+  withdrawalText,
   type MixedRoundT,
 } from './mixedRoundText';
 
@@ -619,6 +621,109 @@ describe('the dialogs when a player withdraws', () => {
       'Even has no score on holes 2–3. If they were played, enter the scores first.',
     );
     expect(missingScoresText([4], null, tEn)).toBe('You have no score on hole 4. If it was played, enter the score first.');
+  });
+});
+
+describe('what a withdrawal does to the points', () => {
+  const parts = [bestBall(1, 18)];
+  const EVEN_PICKED_UP: Line = [4, 4, 3, null];
+  /** Tuva and Even win hole 2, 5, 7 and 8. Even has no score after hole 6. */
+  const card: Card = { 1: won(1), 2: won(4), 3: LEVEL, 4: won(2), 5: won(3), 6: LEVEL, 7: EVEN_PICKED_UP, 8: EVEN_PICKED_UP };
+  const scoresOf = (from: Card) =>
+    Object.entries(from).flatMap(([hole, line]) =>
+      line.map((gross, i) => ({ userId: IDS[i], holeNumber: Number(hole), gross })),
+    );
+  const points = (from: Card, id: Id, given: Parameters<typeof play>[2] = {}, setup = parts) =>
+    play(setup, from, given).players.find((p) => p.userId === id)?.points;
+  const says = (
+    from: Card | null,
+    { id = 'e', withdrawal = 'play_on', withdrawn = [], me = false, words = t }: {
+      id?: Id; withdrawal?: MixedRoundConfig['withdrawal']; withdrawn?: Id[]; me?: boolean; words?: MixedRoundT;
+    } = {},
+  ) =>
+    pointsAfterWithdrawal(
+      { scores: from && scoresOf(from), withdrawal, withdrawnUserIds: withdrawn },
+      { userId: id, name: me ? null : NAMES[id] },
+      words,
+    );
+
+  it('the others play on: only the player loses the points after their last score', () => {
+    const given = { withdrawn: ['e' as Id], config: { withdrawal: 'play_on' as const } };
+    expect([points(card, 'e'), points(card, 'e', given)]).toEqual([4, 2]);
+    expect([points(card, 't'), points(card, 't', given)]).toEqual([4, 4]);
+    expect(says(card)).toBe('Poengene til og med hull 6 står. Even får ingen poeng for hullene etter det.');
+    expect(says(card, { me: true })).toBe('Poengene til og med hull 6 står. Du får ingen poeng for hullene etter det.');
+    expect(says(card, { words: tEn })).toBe('The points through hole 6 stand. Even gets no points for the holes after that.');
+    expect(says(card, { words: tEn, me: true })).toBe('The points through hole 6 stand. You get no points for the holes after that.');
+  });
+
+  it('the round stops: everybody loses the points after that hole', () => {
+    const given = { withdrawn: ['e' as Id], config: { withdrawal: 'stop' as const } };
+    expect([points(card, 'e', given), points(card, 't', given)]).toEqual([2, 2]);
+    const all = 'Poengene til og med hull 6 står. Poeng etter det faller bort for alle.';
+    expect(says(card, { withdrawal: 'stop' })).toBe(all);
+    expect(says(card, { withdrawal: 'stop', me: true })).toBe(all);
+    expect(says(card, { withdrawal: 'stop', words: tEn })).toBe(
+      'The points through hole 6 stand. Points after that are lost for everyone.',
+    );
+  });
+
+  it('nothing is lost when the player has a score on the last hole, or nobody has started', () => {
+    // Hole 4 is missing, but Even has played on.
+    const gap: Card = { ...card, 4: EVEN_PICKED_UP, 7: won(4), 8: won(4) };
+    for (const withdrawal of ['play_on', 'stop'] as const) {
+      const given = { withdrawn: ['e' as Id], config: { withdrawal } };
+      expect(points(gap, 'e', given)).toBe(points(gap, 'e'));
+      expect(says(gap, { withdrawal })).toBeNull();
+      expect(says({}, { withdrawal })).toBeNull();
+    }
+  });
+
+  it('a player without a score has nothing left, and when the round stops nobody has', () => {
+    const none: Card = { 1: EVEN_PICKED_UP, 2: EVEN_PICKED_UP };
+    expect(points(none, 'e', { withdrawn: ['e'], config: { withdrawal: 'play_on' } })).toBe(0);
+    expect(points(none, 't', { withdrawn: ['e'], config: { withdrawal: 'stop' } })).toBe(0);
+    expect(says(none)).toBe('Poengene i runden faller bort for Even.');
+    expect(says(none, { me: true })).toBe('Poengene i runden faller bort for deg.');
+    expect(says(none, { withdrawal: 'stop' })).toBe('Poengene i runden faller bort for alle.');
+    expect(says(none, { withdrawal: 'stop', words: tEn })).toBe('The points in the round are lost for everyone.');
+  });
+
+  it('a round that has stopped already has no more to lose', () => {
+    const later: Card = { ...card, 7: [4, null, 3, null], 8: [4, null, 3, null] };
+    expect(says({ ...card, 6: [4, 4, 4, null] }, { id: 'a', withdrawal: 'stop', withdrawn: ['e'] })).toBeNull();
+    expect(says(later, { id: 'a', withdrawal: 'stop', withdrawn: ['e'] })).toBeNull();
+    expect(says(later, { id: 'a', withdrawn: ['e'] })).toMatch(/^Poengene til og med hull 6 står\. Aksel får/);
+  });
+
+  // The text speaks of the holes only: a part with one sum is not lost by the hole.
+  it('a part with one sum still counts for a player who has won a hole in it', () => {
+    const sum = [bestBall(1, 9, { per: 'part', points: 3 }), all(10, 18)];
+    const decided: Card = { ...card, 9: LEVEL };
+    expect(points(decided, 'e', { withdrawn: ['e'], config: { withdrawal: 'play_on' } }, sum)).toBe(3);
+  });
+
+  it('the scores are not fetched: no hole and no promise about the rest', () => {
+    expect(says(null)).toBe('Poengene til og med det siste hullet Even har score på, står.');
+    expect(says(null, { me: true })).toBe('Poengene til og med det siste hullet du har score på, står.');
+    expect(says(null, { words: tEn })).toBe('The points through the last hole Even has a score on stand.');
+    expect(says(null, { words: tEn, me: true })).toBe('The points through the last hole you have a score on stand.');
+  });
+
+  it('the dialogs read as before when nothing is lost', () => {
+    const round = (from: Card) => ({ scores: scoresOf(from), withdrawal: 'play_on' as const, withdrawnUserIds: [] });
+    const [me, even] = [{ userId: 'e', name: null }, { userId: 'e', name: 'Even' }];
+    const rest = 'Scorekortet ditt låses. Du kan angre så lenge spillet pågår.';
+    expect(withdrawalText(round({}), me, t)).toBe(
+      `Du trekker deg fra et pågående spill. Poengene du har vunnet, står, men du får ingen plassering. ${rest}`,
+    );
+    expect(withdrawalText(round(card), me, t)).toBe(
+      `Du trekker deg fra et pågående spill. Du får ingen plassering. ${says(card, { me: true })} ${rest}`,
+    );
+    expect(withdrawalText(round({}), even, t)).toBe('Even får ingen plassering. Poengene som er vunnet, står.');
+    expect(withdrawalText(round(card), even, t)).toBe(`Even får ingen plassering. ${says(card)}`);
+    expect(withdrawalText(round({}), even, tEn)).toBe('Even gets no place. The points already won stand.');
+    expect(withdrawalText(round(card), me, tEn)).toContain('You get no place. The points through hole 6 stand.');
   });
 });
 

@@ -154,7 +154,7 @@ export function TicketStub({
           gameId={gameId}
           bySelf={stub.bySelf}
           canUndo={stub.canUndo}
-          undoBody={(bundle && mixedRoundWithdrawText(bundle, [])?.undo(null)) ?? WITHDRAW_SELF.undoBody}
+          undoBody={(bundle && mixedRoundWithdrawText(bundle, null)?.undo(null)) ?? WITHDRAW_SELF.undoBody}
           onChanged={onChanged}
         />
       );

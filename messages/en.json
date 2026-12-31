@@ -9487,9 +9487,15 @@
     },
     "hidden": "The points are hidden until the organiser ends the game.",
     "withdraw": {
-      "self": "You are withdrawing from a round in play. The points you have won stand, but you get no place. Your scorecard is locked. You can undo this while the round is in play.",
-      "organiser": "{name} gets no place. The points already won stand.",
-      "ending": "Withdrawn players get no place. The points they have won stand.",
+      "self": "You are withdrawing from a round in play. {lost, select, no {The points you have won stand, but you get no place.} other {You get no place. {points}}} Your scorecard is locked. You can undo this while the round is in play.",
+      "organiser": "{name} gets no place. {lost, select, no {The points already won stand.} other {{points}}}",
+      "ending": "Withdrawn players get no place. {lost, select, no {The points they have won stand.} other {The points through the last hole they have a score on stand.}}",
+      "points": {
+        "through": "The points through hole {hole} stand. {who, select, you {You get} other {{name} gets}} no points for the holes after that.",
+        "stop": "The points through hole {hole} stand. Points after that are lost for everyone.",
+        "none": "The points in the round are lost for {who, select, you {you} all {everyone} other {{name}}}.",
+        "unknown": "The points through the last hole {who, select, you {you have} other {{name} has}} a score on stand."
+      },
       "missing": "{who, select, you {You have} other {{name} has}} no score on {count, plural, one {hole {holes}. If it was played, enter the score first.} other {holes {holes}. If they were played, enter the scores first.}}",
       "undo": "The round is counted as if {who, select, you {you} other {{name}}} never withdrew. Points the others got on holes without a score may be lost.",
       "noSeat": "The player has no seat in the setup and cannot rejoin."

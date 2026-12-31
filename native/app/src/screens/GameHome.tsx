@@ -232,7 +232,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   // seeden (offline), står de lokale radene som de var.
   const { scoresState, seedFailed } = useScoreCatchUp(scoresId, reload);
   // #3209: trekkdialogene nevner hull uten score, og bare når alles slag er hentet.
-  const freshScores = scoresState === 'fetched' && !seedFailed ? localScores : [];
+  const freshScores = scoresState === 'fetched' && !seedFailed ? localScores : null;
 
   // Bekreft plassen min ved å ÅPNE spillet (#463) — samme modell som webben,
   // og bevisst uten UI: arrangøren ser bare at merket dukker opp i rosteret.

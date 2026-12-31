@@ -1335,13 +1335,14 @@ describe('GameHome — en spiller trekker seg (#1954 A1)', () => {
     });
 
     it.each([
-      [false, true],
-      [true, false],
-    ])('spilleren selv (uten nett: %s): hull nevnes: %s', async (offline, named) => {
+      // Ola har score på hull 1–3, og «me» på ingen.
+      [false, true, 'Du får ingen plassering. Poengene i runden faller bort for deg.'],
+      [true, false, 'Du får ingen plassering. Poengene til og med det siste hullet du har score på, står.'],
+    ])('spilleren selv (uten nett: %s): hull nevnes: %s', async (offline, named, points) => {
       const alert = await open({ createdBy: 'ola', offline });
       await fireEvent.press(await screen.findByTestId('player-withdraw'));
       const body = alert.mock.calls[0]![1] as string;
-      expect(body).toContain('Poengene du har vunnet, står');
+      expect(body).toContain(points);
       expect(body).not.toContain('teller ikke');
       expect(body.includes('mangler score på hull')).toBe(named);
     });
@@ -1351,7 +1352,7 @@ describe('GameHome — en spiller trekker seg (#1954 A1)', () => {
       await fireEvent.press(await screen.findByTestId('organiser-line-kari'));
       await fireEvent.press(await screen.findByTestId('organiser-withdraw-kari'));
       const body = alert.mock.calls[0]![1] as string;
-      expect(body).toContain('Poengene som er vunnet, står');
+      expect(body).toContain('Poengene til og med det siste hullet kari har score på, står.');
       expect(body).not.toContain('mangler score');
     });
   });
