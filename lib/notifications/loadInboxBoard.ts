@@ -199,7 +199,7 @@ async function readSettledLookups(
     readInChunks(teamGameIds, (slice) =>
       admin
         .from('game_registration_requests')
-        .select('game_id, status')
+        .select('game_id, status, is_team_captain')
         .eq('user_id', userId)
         .in('game_id', slice),
     ),
@@ -266,6 +266,7 @@ async function readSettledLookups(
       ),
       gameStatus: new Map(games.map((g) => [g.id, g.status])),
       ownRequestStatus: new Map(teamRequests.map((r) => [r.game_id, r.status as string])),
+      ownCaptainGameIds: new Set(teamRequests.filter((r) => r.is_team_captain).map((r) => r.game_id)),
       pendingFriendIds: new Set(friendships.map((r) => r.requester_id)),
       pendingClubIds: new Set(clubWaits.map((r) => r.group_id).filter((id) => adminOfClubs.has(id))),
       playedRoundIds,

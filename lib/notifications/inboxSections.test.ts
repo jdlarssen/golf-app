@@ -991,6 +991,7 @@ describe('findSettledActionIds', () => {
       [GAME_2, 'active'],
     ]),
     ownRequestStatus: new Map(),
+    ownCaptainGameIds: new Set(),
     pendingFriendIds: new Set(),
     pendingClubIds: new Set(),
     playedRoundIds: new Set(),
@@ -1302,6 +1303,12 @@ describe('findSettledActionIds', () => {
     it.each(['rejected', 'withdrawn'])('is settled when the request is %s', (status) => {
       const r = invite();
       expect(findSettledActionIds([r], { ...base, ...scheduled, ...answered(status), ...unconfirmed })).toEqual([r.id]);
+    });
+
+    it.each(['pending', 'approved'])('#3192: is settled when the invitee has a team of their own, %s', (status) => {
+      const r = invite();
+      const captain = { ownCaptainGameIds: new Set([GAME]) };
+      expect(findSettledActionIds([r], { ...base, ...scheduled, ...answered(status), ...unconfirmed, ...captain })).toEqual([r.id]);
     });
 
     it('is settled when the captain removed the invitee (no request left)', () => {
