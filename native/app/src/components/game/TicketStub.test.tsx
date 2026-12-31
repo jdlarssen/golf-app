@@ -7,6 +7,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 import type { TicketStub as TicketStubModel } from '../../lib/gameTicket';
+import { START_HOLE_NOTE } from '../../lib/formatSetupCopy';
 import { PALETTES } from '../../theme';
 import { TicketStub } from './TicketStub';
 import type { GameBundle } from '../../data/gameBundle';
@@ -55,6 +56,17 @@ async function renderStub(
   );
   return { onNavigate, view };
 }
+
+// #3174: når setningen vises, er Type A i `lib/games/startHoleNote.test.ts`.
+it.each([
+  ['skins før start', { kind: 'scheduled', ownTeeOff: null }, { gameMode: 'skins', status: 'scheduled' }, true],
+  ['wolf som utkast', { kind: 'draft' }, { gameMode: 'wolf', status: 'draft' }, true],
+  ['skins med shotgun', { kind: 'scheduled', ownTeeOff: null }, { gameMode: 'skins', status: 'scheduled', startType: 'shotgun' }, false],
+  ['stableford før start', { kind: 'scheduled', ownTeeOff: null }, { gameMode: 'stableford', status: 'scheduled' }, false],
+] as const)('«Start på hull 1» på billetten, %s', async (_navn, stub, game, shown) => {
+  await renderStub(stub, null, null, null, homeBundle({ game, players: [homePlayer({ userId: 'me' })] }));
+  expect(screen.queryByText(START_HOLE_NOTE) !== null).toBe(shown);
+});
 
 it('trukket av seg selv der spillet ikke lar det angres: ingen knapp som alltid feiler (#2752)', async () => {
   await renderStub({ kind: 'withdrawn', bySelf: true, canUndo: false });

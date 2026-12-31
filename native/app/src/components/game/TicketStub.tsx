@@ -36,6 +36,8 @@ import { holesPlayedLine } from '../../lib/roundMatchesCopy';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
 import { WebLinkButton } from '../WebLinkButton';
 import { WaitingRoom } from './WaitingRoom';
+import { showsStartHoleNote } from '../../../../../lib/games/startHoleNote';
+import { START_HOLE_NOTE } from '../../lib/formatSetupCopy';
 import { isGroupCard } from '../../lib/groupCard';
 
 type Navigate = ScreenProps<'GameHome'>['navigation']['navigate'];
@@ -88,6 +90,19 @@ export function TicketStub({
   bundle?: GameBundle;
 }) {
   const { colors, ui } = useTheme();
+  // #3174: på billetten, så spilleren ser den uten å rulle.
+  const asksForHoleOne =
+    bundle &&
+    showsStartHoleNote({
+      mode: bundle.game.gameMode,
+      startType: bundle.game.startType,
+      status: bundle.game.status,
+    });
+  const startHoleNote = asksForHoleOne ? (
+    <Text style={[styles.text, { color: colors.muted }]} testID="start-hole-note">
+      {START_HOLE_NOTE}
+    </Text>
+  ) : null;
 
   switch (stub.kind) {
     case 'gated':
@@ -133,6 +148,7 @@ export function TicketStub({
       return (
         <View style={styles.block} testID="ticket-draft">
           <Text style={[styles.text, { color: colors.muted }]}>{TICKET_TEXT.draft}</Text>
+          {startHoleNote}
         </View>
       );
     case 'scheduled':
@@ -148,6 +164,7 @@ export function TicketStub({
             bundle={bundle}
             ownTeeOff={stub.ownTeeOff ? ownTeeOffLine(stub.ownTeeOff) : null}
           />
+          {startHoleNote}
           {/* #3174: står det over at matchen ikke blir spilt, skal den ikke i kalenderen. */}
           <ScheduledActions
             calendarEvent={bundle && NOT_PLAYED.has(startStateOf(bundle)) ? null : calendarEvent}
