@@ -8,12 +8,14 @@ import type { SideTournamentSectionProps } from './SideTournamentSection';
 import { BingoBangoBongoView } from './BingoBangoBongoView';
 import { SideTournamentSection } from './SideTournamentSection';
 import { SkinsStanding } from './SkinsPot';
-import { TeamBoard } from './TeamBoard';
+import { BoardStrip } from './SoloBoard';
+import { TeamBoard, TeamStrip } from './TeamBoard';
 import { WithdrawnPlayers } from './WithdrawnPlayers';
 import { RESULT_TEXT_CAP } from './resultTextCap';
 import { SkinsView } from './PotViews';
 import { RankMedal } from '../RankMedal';
-import { DISC_TEXT_CAP } from '../../theme';
+import { TopplisteLeader } from '../toppliste/TopplisteParts';
+import { DISC_TEXT_CAP, TITLE_TEXT_CAP } from '../../theme';
 import type { SkinsHoleRow, SkinsResult } from '../../../../../lib/scoring/modes/types';
 import { textsAbove } from '../../test/textCaps';
 
@@ -156,4 +158,38 @@ it('tallet i plassmedaljen og hullnummeret i skins vokser bare til taket', async
   const result: SkinsResult = { kind: 'skins', scoring: 'net', holes: [hole], players: [{ userId: 'a', totalSkins: 1, holesWon: 1, rank: 1, tiedWith: [] }], carriedPot: 0 };
   await render(<SkinsView result={result} status="finished" settlement={null} nameOf={() => NAME} />);
   expect(screen.getByText('18', { includeHiddenElements: true }).props.maxFontSizeMultiplier).toBe(RESULT_TEXT_CAP);
+});
+
+const NBSP = '\u00A0';
+const action = { kind: 'scorecard' as const, label: 'Hull 17' };
+
+// Knappen vokser med skriften. Ved siden av den ble «Alexandra» delt i tre.
+it.each([
+  ['solotavla', <BoardStrip key="s" strip={{ kicker: 'Din runde', text: `2. plass · 2 poeng bak ${NAME}`, action }} finished={false} bottom={0} onAction={() => {}} />],
+  ['lagtavla', <TeamStrip key="l" strip={{ kicker: 'Laget ditt', place: '2. plass', detail: '9 slag bak Lag 2', action }} tabular bottomInset={0} onAction={() => {}} />],
+] as const)('stripa på %s: teksten har hele bredden med stor skrift, og knappen står under', async (_board, strip) => {
+  await setFontScale(1);
+  await render(strip);
+  const text = () => styleOf('board-strip-text');
+  expect([wraps('board-strip'), text().flexBasis]).toEqual([true, 120]);
+  await setFontScale(1.35);
+  expect([wraps('board-strip'), text().flexBasis]).toEqual([true, '100%']);
+});
+
+it('stripa på lagtavla: avstanden kan brytes mellom ordene bare med stor skrift', async () => {
+  await setFontScale(1);
+  await render(<TeamStrip strip={{ kicker: 'Laget ditt', place: '2. plass', detail: '9 slag bak Lag 2', action }} tabular bottomInset={0} onAction={() => {}} />);
+  const detail = () => [screen.getByText('2. plass').parent?.props.children].flat().at(-1);
+  expect(detail()).toBe(`${NBSP}· 9${NBSP}slag${NBSP}bak${NBSP}Lag${NBSP}2`);
+  await setFontScale(1.35);
+  expect(detail()).toBe(' · 9 slag bak Lag 2');
+});
+
+it('lederkortet på Topplista: navnet har hele bredden og et tak med stor skrift', async () => {
+  await setFontScale(1);
+  await render(<TopplisteLeader leader={{ label: 'Leder sesongen', name: 'Alexandra P.', initials: 'AP', value: '12', unit: 'seire' }} />);
+  expect(isColumn('toppliste-leader')).toBe(false);
+  await setFontScale(1.35);
+  expect(isColumn('toppliste-leader')).toBe(true);
+  expect(screen.getByText('Alexandra P.', { includeHiddenElements: true }).props.maxFontSizeMultiplier).toBe(TITLE_TEXT_CAP);
 });
