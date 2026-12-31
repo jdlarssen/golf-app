@@ -87,8 +87,10 @@ export function enteredHoles(
  * The holes in the order the group plays them: the one place that says where a
  * group started. A shotgun is {@link playOrderOf}. A group may also go out on
  * hole 10 in a round that is not marked (#3174): it has strokes on the back
- * nine and none on the front nine, or its first stroke was on the back nine.
- * Without the times, strokes on both nines give hole order.
+ * nine and none on the front nine, or its first stroke was on the back nine and
+ * that order leaves no more holes empty on the way than hole order does. A group
+ * from hole 1 that entered 10–12 first, or corrected 1–9 later, is still from
+ * hole 1. Without the times, strokes on both nines give hole order.
  *
  * `entered` is the strokes of the whole group. A player who joins a group on
  * hole 10 did not start there.
@@ -103,9 +105,14 @@ export function groupOrder(
   const back = holes.filter((h) => h >= 10);
   const first = (nine: readonly number[]) =>
     Math.min(...nine.filter((h) => entered.has(h)).map((h) => ('get' in entered ? (entered.get(h) ?? NaN) : NaN)));
+  const emptyOnTheWay = (order: readonly number[]) =>
+    order.slice(0, order.findLastIndex((h) => entered.has(h))).filter((h) => !entered.has(h)).length;
+  const tenFirst = [...back, ...front];
   const fromTen =
-    back.some((h) => entered.has(h)) && (!front.some((h) => entered.has(h)) || first(back) < first(front));
-  return fromTen ? [...back, ...front] : [...holes];
+    back.some((h) => entered.has(h)) &&
+    (!front.some((h) => entered.has(h)) ||
+      (first(back) < first(front) && emptyOnTheWay(tenFirst) <= emptyOnTheWay(holes)));
+  return fromTen ? tenFirst : [...holes];
 }
 
 /**
