@@ -109,6 +109,8 @@ describe('/games/[id]/trekk-fra before the start', () => {
     ['open signup', {}, {}, true],
     ['the signup is closed', { signups_closed_at: '2026-01-01T10:00:00Z' }, {}, false],
     ['the deadline has passed', { signup_deadline: '2026-01-01T10:00:00Z' }, {}, false],
+    ['the round is in a cup', { tournament_id: 'cup' }, {}, false],
+    ['the round was in a cup that is deleted', { is_round_card: true }, {}, false],
     ['a draft has no team page', { status: 'draft' }, {}, false],
     ["the captain's own request is closed", {}, { marksRequest: false }, false],
   ])('a captain with a team that said yes, %s: points at the team page: %s', async (_label, over, own, canEditTeam) => {
@@ -117,5 +119,16 @@ describe('/games/[id]/trekk-fra before the start', () => {
     await show();
     expect(noticeProps).toHaveBeenCalledWith({ shortId: 'abc12345', canEditTeam });
     expect(screen.queryByTestId('withdraw-form')).toBeNull();
+  });
+
+  // The mock answers with every field, so what the page asks for is checked here.
+  it('reads every field the signup closes by', async () => {
+    captainMock.mockResolvedValue(null);
+    afterMock.mockResolvedValue(null);
+    await show();
+    const columns = String(serverMock.__fromCalls.find((c) => c.method === 'select')!.args[0]).split(', ');
+    expect(columns).toEqual(
+      expect.arrayContaining(['signups_closed_at', 'signup_deadline', 'tournament_id', 'source_game_id', 'is_round_card']),
+    );
   });
 });
