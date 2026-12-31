@@ -32,7 +32,7 @@ import {
   type AcceptDeclineResult,
 } from '@/lib/games/teamRegistrationCore';
 import { flightForTeam, type TeamPlayer } from '@/lib/games/teamScope';
-import { wasTurnedDown } from '@/lib/games/turnedDown';
+import { organiserSaidNo, wasTurnedDown } from '@/lib/games/turnedDown';
 import { markReadOnVisit } from '@/lib/notifications/markRead';
 import { notify } from '@/lib/notifications/notify';
 import { notifyInvitedToTeam } from '@/lib/notifications/notifyInvitedToTeam';
@@ -915,6 +915,15 @@ async function readTeamSeats(
   return { ok: true, elsewhere, onTeam, seated: new Set(seatByUser.keys()) };
 }
 
+/** #3192: `closedBy` on the team page: the player's own no, or the organiser's. */
+function closedBy(
+  row: Pick<TeamMemberRow, 'user_id' | 'status' | 'decided_by_user_id'>,
+): { closedBy?: 'self' | 'organiser' } {
+  if (organiserSaidNo(row)) return { closedBy: 'organiser' };
+  const closed = row.status === 'rejected' || row.status === 'withdrawn';
+  return closed && row.decided_by_user_id === row.user_id ? { closedBy: 'self' } : {};
+}
+
 /**
  * #2840: a failed read must not look like «no team» (I3, #877). The page's
  * error boundary and the app route's 500 take it from here. The display-name
@@ -1096,6 +1105,7 @@ export async function loadTeamDashboard(
           userId: captainRow.user_id,
           displayName: usersById.get(captainRow.user_id)?.name ?? null,
           status: captainRow.status,
+          ...closedBy(captainRow),
         }
       : null,
     members: [
@@ -1112,6 +1122,7 @@ export async function loadTeamDashboard(
       displayName: usersById.get(r.user_id)?.name ?? null,
       status: r.status,
       isGuest: usersById.get(r.user_id)?.isGuest ?? true,
+      ...closedBy(r),
       ...(wasTurnedDown(r) ? { turnedDown: true as const } : {}),
       ...(seatOnly.has(r.user_id) ? { seatOnly: true as const } : {}),
       ...(seats.seated.has(r.user_id) ? { hasSeat: true as const } : {}),

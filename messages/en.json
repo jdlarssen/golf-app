@@ -7461,7 +7461,7 @@
       "pending": "Waiting for reply",
       "approved": "On the team",
       "rejected": "Said no",
-      "withdrawn": "Said no"
+      "notSignedUp": "Not signed up"
     },
     "errors": {
       "blocked_word": "The team name has a word that is not allowed in Tørny. Pick another.",
@@ -7558,6 +7558,9 @@
       "memberIn": "You're on the team",
       "memberPending": "You haven't answered yet",
       "memberDeclined": "You said no",
+      "memberTeamTurnedDown": "The organiser turned down the team",
+      "memberTurnedDown": "The organiser said no to you joining",
+      "memberOut": "You are not signed up",
       "swap": "Swap with a friend",
       "pickFriend": "Pick a friend",
       "freeSlot": "Free place",

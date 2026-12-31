@@ -6,6 +6,7 @@ import {
   memberState,
   menuActions,
   orderedMembers,
+  ownClosedAnswer,
 } from './teamPageModel';
 
 // #2840 del 5: the web team page's rules (Type A), the same as the app's.
@@ -78,5 +79,30 @@ describe('teamPageModel', () => {
 
   it('has no team page without a request row', () => {
     expect(hasTeamPage(null)).toBe(false);
+  });
+
+  // #3192: the text on the team page names whoever answered.
+  it.each([
+    ['their own no', 'approved', 'self', 'self'],
+    ['their own no, and then the team was turned down', 'rejected', 'self', 'self'],
+    ['the organiser turned down the team', 'rejected', 'organiser', 'team'],
+    ['the organiser turned down only them', 'approved', 'organiser', 'organiser'],
+    ['the captain left, after the organiser turned them down', 'withdrawn', 'organiser', 'organiser'],
+    ['nobody answered', 'rejected', undefined, 'none'],
+  ] as const)('%s', (_label, captainStatus, closedBy, answer) => {
+    const captainClosedBy = captainStatus === 'rejected' ? { closedBy: 'organiser' as const } : {};
+    expect(
+      ownClosedAnswer({
+        myRowId: 'me',
+        captain: { status: captainStatus, ...captainClosedBy },
+        members: [{ requestId: 'other', closedBy: 'self' }, { requestId: 'me', ...(closedBy ? { closedBy } : {}) }],
+      }),
+    ).toBe(answer);
+  });
+
+  it('the round started with the team unanswered: the no to one teammate is not a no to the team', () => {
+    expect(
+      ownClosedAnswer({ myRowId: 'me', captain: { status: 'rejected' }, members: [{ requestId: 'me', closedBy: 'organiser' }] }),
+    ).toBe('organiser');
   });
 });

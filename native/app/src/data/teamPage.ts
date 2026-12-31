@@ -105,7 +105,14 @@ function readPerson(value: unknown): AppTeamPagePerson | null {
   if (!isRecord(value)) return null;
   const { requestId, userId, status } = value;
   if (typeof requestId !== 'string' || typeof userId !== 'string' || !STATUSES.includes(status)) return null;
-  return { requestId, userId, displayName: str(value.displayName), status: status as TeamRequestStatus };
+  return {
+    requestId,
+    userId,
+    displayName: str(value.displayName),
+    status: status as TeamRequestStatus,
+    // #3192: hvem som lukket forespørselen.
+    ...(value.closedBy === 'self' || value.closedBy === 'organiser' ? { closedBy: value.closedBy } : {}),
+  };
 }
 
 /** Én medspiller. En rad med feil form faller bort; et ukjent gjeste-flagg er en gjest, som på serveren. */

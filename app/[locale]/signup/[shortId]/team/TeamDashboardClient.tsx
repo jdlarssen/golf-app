@@ -16,6 +16,7 @@ import {
   memberState,
   menuActions,
   orderedMembers,
+  ownClosedAnswer,
   type MenuAction,
 } from '@/lib/games/teamPageModel';
 import {
@@ -35,6 +36,14 @@ import {
   LineupSlot,
 } from '../TeamFriendPicker';
 
+/** #3192: a teammate's closed request, by who answered. */
+const OWN_CLOSED_LINE = {
+  self: 'memberDeclined',
+  team: 'memberTeamTurnedDown',
+  organiser: 'memberTurnedDown',
+  none: 'memberOut',
+} as const;
+
 type Status = 'pending' | 'approved' | 'rejected' | 'withdrawn';
 
 type MemberDisplay = {
@@ -44,6 +53,8 @@ type MemberDisplay = {
   status: Status;
   /** #2607: a guest has no login and can never take the captaincy. */
   isGuest: boolean;
+  /** #3192: who closed the request; absent when neither did. */
+  closedBy?: 'self' | 'organiser';
   /** #3192: somebody else turned them down. No swap, and no seat held. */
   turnedDown?: true;
   /** #3192: the organiser gave them the seat; the captain cannot change them. */
@@ -57,6 +68,8 @@ type PersonDisplay = {
   userId: string;
   displayName: string;
   status: Status;
+  /** #3192: as on the teammate. */
+  closedBy?: 'self' | 'organiser';
 };
 
 /**
@@ -412,7 +425,7 @@ function TeamView({
       ? tt('memberIn')
       : ownState === 'pending'
         ? tt('memberPending')
-        : tt('memberDeclined');
+        : tt(OWN_CLOSED_LINE[ownClosedAnswer(props)]);
 
   // The lineup: the captain first with the «K», then the teammates, then the
   // free seats dashed. Someone who has not said yes stands pale.
@@ -526,7 +539,7 @@ function TeamView({
                     state === 'pending' ? 'text-warning-text' : 'text-muted'
                   }`}
                 >
-                  {t(`memberStatus.${state === 'declined' ? 'rejected' : state}` as Parameters<typeof t>[0])}
+                  {t(`memberStatus.${state !== 'declined' ? state : m.closedBy === 'self' ? 'rejected' : 'notSignedUp'}`)}
                 </span>
               </span>
               {canSwap && state === 'declined' && !m.turnedDown && props.picker && (

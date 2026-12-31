@@ -150,6 +150,11 @@ export type AppTeamPagePerson = {
   /** Name, or the masked address (#2207); null when the user row is missing. */
   displayName: string | null;
   status: TeamRequestStatus;
+  /**
+   * #3192: who closed the request: the player's own no, or the organiser's.
+   * Absent on an open one, and when it closed without an answer from either.
+   */
+  closedBy?: 'self' | 'organiser';
 };
 
 export type AppTeamPageMember = AppTeamPagePerson & {

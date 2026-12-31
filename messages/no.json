@@ -7461,7 +7461,7 @@
       "pending": "Venter på svar",
       "approved": "Med på laget",
       "rejected": "Takket nei",
-      "withdrawn": "Takket nei"
+      "notSignedUp": "Ikke påmeldt"
     },
     "errors": {
       "blocked_word": "Lagnavnet har et ord som ikke er lov i Tørny. Velg et annet.",
@@ -7558,6 +7558,9 @@
       "memberIn": "Du er med på laget",
       "memberPending": "Du har ikke svart ennå",
       "memberDeclined": "Du takket nei",
+      "memberTeamTurnedDown": "Arrangøren sa nei til laget",
+      "memberTurnedDown": "Arrangøren sa nei til at du ble med",
+      "memberOut": "Du er ikke påmeldt",
       "swap": "Bytt med en venn",
       "pickFriend": "Velg en venn",
       "freeSlot": "Ledig plass",
