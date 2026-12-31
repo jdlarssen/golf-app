@@ -23,6 +23,7 @@ import { expectBarFollowsTheRule } from '../test/fixedBar';
 jest.mock('../supabase', () => require('../test/supabaseMock'));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('@react-navigation/native', () => ({
+  useIsFocused: () => true,
   useFocusEffect: (callback: () => void) => {
     require('react').useEffect(callback, [callback]);
   },

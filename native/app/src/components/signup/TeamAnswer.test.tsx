@@ -11,6 +11,7 @@ import no from '../../../../../messages/no.json';
 import { TeamInviteAnswer, TeamInviteAnswered, TeamRoundFull, TeamSent } from './TeamAnswer';
 import { expectBarFollowsTheRule } from '../../test/fixedBar';
 
+jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 jest.mock('react-native-safe-area-context', () => require('../../test/safeAreaMock').safeAreaMock());
 jest.mock('../../session', () => ({
   useSession: () => ({ userId: 'me', email: 'martin@example.com' }),

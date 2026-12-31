@@ -52,6 +52,7 @@ import {
   roundWindow,
   showAllLine,
 } from '../lib/leagueCopy';
+import { useReadAloud } from '../lib/useReadAloud';
 import { useStackedText } from '../lib/useStackedText';
 import { formatHcpNb } from '../lib/profileCopy';
 import type { ScreenProps } from '../navigation';
@@ -101,6 +102,7 @@ export function LeagueRoundStart({ navigation, route }: ScreenProps<'LeagueRound
   // keyboard remembers where the list stood, and the list goes back there at its new height.
   const list = useRef<ScrollView>(null);
   const bar = useFixedBar(list, refusal);
+  useReadAloud(refusal ? describeLeagueStartRefusal(refusal) : null);
   const listY = useRef(0);
   const backToY = useRef<number | null>(null);
   const leaveWhenFocused = useLeaveWhenFocused(navigation);

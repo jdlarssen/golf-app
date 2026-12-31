@@ -31,6 +31,7 @@ jest.mock('../data/roundInvite', () => ({
   cancelRequest: jest.fn(async () => mockAnswer()),
 }));
 jest.mock('@react-navigation/native', () => ({
+  useIsFocused: () => true,
   useFocusEffect: (callback: () => void) => {
     mockFocus = callback;
     require('react').useEffect(callback, [callback]);

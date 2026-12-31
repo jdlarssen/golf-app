@@ -216,6 +216,7 @@ const mockPrevent: { current: { prevent: boolean; cb: PreventCallback } | null }
 // har hver sin), så en test kan gi skjermen fokus på nytt mens den står åpen.
 const mockFocus = { all: new Set<() => void>() };
 jest.mock('@react-navigation/native', () => ({
+  useIsFocused: () => true,
   useFocusEffect: (callback: () => void) => {
     mockFocus.all.add(callback);
     require('react').useEffect(callback, [callback]);

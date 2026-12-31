@@ -23,6 +23,7 @@ jest.mock('../data/league', () => ({
 }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('@react-navigation/native', () => ({
+  useIsFocused: () => true,
   useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
 }));
 
