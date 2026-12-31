@@ -22,6 +22,7 @@ import { stackNavigation } from '../test/stackNavigation';
 import { fireForeground } from '../test/syncTriggersMock';
 import { Leaderboard, LeaderboardBody } from './Leaderboard';
 import { patsomeBoardFor } from '../lib/patsomeBoard';
+import { expectBarFollowsTheRule } from '../test/fixedBar';
 
 const GAME_ID = 'game-1';
 
@@ -419,6 +420,7 @@ describe('Leaderboard — kortet etter runden (#3113)', () => {
     };
     await renderLeaderboard();
     await screen.findByTestId('team-board');
+    await expectBarFollowsTheRule({ area: 'leaderboard-area', scroll: 'leaderboard-screen', bar: 'board-strip' });
     expect(screen.getByTestId('team-row-1-chevron')).toBeTruthy();
     const card = screen.getByTestId('team-row-1');
     expect(card).toHaveProp('accessibilityRole', 'button');
@@ -1324,10 +1326,11 @@ describe('resultatets topp', () => {
     expect(screen.getByTestId('round-report-quote-text').props.maxFontSizeMultiplier).toBe(1.5);
   });
 
-  it('en aktiv runde: stripa følger telefonens tekst som før', async () => {
+  it('en aktiv runde: stripa følger telefonens tekst, og står fast bare når det er plass (#3044)', async () => {
     mockBundleOverride.current = game({ status: 'active' });
     await renderLeaderboard();
     await waitFor(() => expect(screen.getByTestId('board-strip')).toBeTruthy());
+    await expectBarFollowsTheRule({ area: 'leaderboard-area', scroll: 'leaderboard-screen', bar: 'board-strip' });
     expect(screen.getByTestId('board-strip-action').props.children).toBeTruthy();
     const label = within(screen.getByTestId('board-strip-action')).getByText(/./);
     expect(label.props.maxFontSizeMultiplier).toBeUndefined();

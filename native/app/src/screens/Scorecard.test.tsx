@@ -61,6 +61,7 @@ import { GAME_BUNDLE_TIMEOUT_MS } from '../lib/useGameData';
 import { REFUSED_WRITE_ERROR } from '../../../../lib/sync/classifyError';
 import { Scorecard } from './Scorecard';
 import { rangeForSegment, type NamedSegment } from '../../../../lib/scoring/holeSegment';
+import { expectBarFollowsTheRule } from '../test/fixedBar';
 
 const GAME_ID = 'game-1';
 
@@ -1790,6 +1791,8 @@ describe('Scorecard', () => {
       nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 260 } },
     });
     expect(screen.getByTestId('scorecard-screen').props.contentContainerStyle).toContainEqual({ paddingBottom: 260 });
+    // For høy til å stå fast: da ligger den under oppsummeringen, også når du har rullet ned.
+    await expectBarFollowsTheRule({ area: 'scorecard-area', scroll: 'scorecard-screen', bar: 'round-done-bar' });
     mockState.scores = [];
 
     // #2219: en blind runde som pågår. Netto og tildelte slag er borte til

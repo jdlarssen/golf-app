@@ -113,6 +113,7 @@ import { refreshGameBundle } from '../data/gameBundle';
 import { readMissingChoices } from '../data/missingChoices';
 import { submitCard } from '../data/submitCard';
 import { fetchMarkerOptions } from '../data/marker';
+import { useFixedBar } from '../components/FixedBar';
 import { KEYBOARD_SCROLL_PROPS, SearchScrollView } from '../components/KeyboardInset';
 import { MarkerPicker } from '../components/MarkerPicker';
 import { UnsavedChoiceNotice } from '../components/UnsavedChoiceNotice';
@@ -236,7 +237,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   const barShownRef = useRef(true);
   const [barShown, setBarShown] = useState(true);
   // The bar grows with large text, so the room under the content is measured.
-  const [measuredBar, setMeasuredBar] = useState<number | null>(null);
+  const bar = useFixedBar();
   // «Se over og lever scorekortet» ruller uten animasjon når telefonen ber om
   // redusert bevegelse. Leses bare ved trykk, så en ref holder.
   const reduceMotion = useRef(false);
@@ -495,8 +496,8 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     missing,
     teamMode: sharedHoles,
   });
-  const barHeight = measuredBar ?? roundDoneBarHeight(insets.bottom);
-  const showBar = roundDone != null && barShown;
+  const barHeight = bar.height || roundDoneBarHeight(insets.bottom);
+  const showBar = roundDone != null && barShown && bar.fixed;
   const restAir = 20 + insets.bottom;
   // Leses i hendelsene, så de ser denne tegningens oppsummering. Uten
   // oppsummering finnes ingen linje å flytte på.
@@ -950,8 +951,29 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   // #3174: hullsiden er åpen for dem i gruppa som ikke har levert. Dette er veien dit.
   const groupHole = groupHoleLeft(bundle, localScores, userId);
 
+  const doneBar = (
+    <RoundDoneBar
+      lastHole={gameLastHole(bundle.game)}
+      onReview={() =>
+        scrollRef.current?.scrollTo({
+          y: reviewScrollTop({
+            scorecardTop: scorecardTop.current,
+            contentHeight: contentHeight.current,
+            viewportHeight: barGeometry.current.viewportHeight,
+            barAir: bar.fixed ? barHeight : restAir,
+            restAir,
+          }),
+          animated: !reduceMotion.current,
+        })
+      }
+      onBack={() => openHole(gameLastHole(bundle.game))}
+      onHeight={bar.onBarHeight}
+      inPage={!bar.fixed}
+    />
+  );
+
   return (
-    <View style={[styles.fill, { backgroundColor: colors.bg }]}>
+    <View style={[styles.fill, { backgroundColor: colors.bg }]} onLayout={bar.onAreaLayout} testID="scorecard-area">
       <SearchScrollView
         {...KEYBOARD_SCROLL_PROPS}
         ref={scrollRef}
@@ -986,6 +1008,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
         {roundDone ? (
           <View style={styles.roundDone}>
             <RoundDoneCard model={roundDone} onOpenHole={openHole} />
+            {bar.fixed ? null : doneBar}
           </View>
         ) : null}
         <View
@@ -1163,25 +1186,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
           </Text>
         ) : null}
       </SearchScrollView>
-      {showBar ? (
-        <RoundDoneBar
-          lastHole={gameLastHole(bundle.game)}
-          onReview={() =>
-            scrollRef.current?.scrollTo({
-              y: reviewScrollTop({
-                scorecardTop: scorecardTop.current,
-                contentHeight: contentHeight.current,
-                viewportHeight: barGeometry.current.viewportHeight,
-                barAir: barHeight,
-                restAir,
-              }),
-              animated: !reduceMotion.current,
-            })
-          }
-          onBack={() => openHole(gameLastHole(bundle.game))}
-          onHeight={setMeasuredBar}
-        />
-      ) : null}
+      {showBar ? doneBar : null}
     </View>
   );
 }

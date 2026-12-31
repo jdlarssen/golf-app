@@ -7,6 +7,7 @@ import type { TeamPageActionResult } from '../data/teamPage';
 import type { ScreenProps } from '../navigation';
 import { stackNavigation } from '../test/stackNavigation';
 import { TeamRemoveConfirm, TeamTransferConfirm } from './TeamConfirm';
+import { expectBarFollowsTheRule } from '../test/fixedBar';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
@@ -79,4 +80,9 @@ it('en gjest kan ikke bli kaptein: serverens nei står på bekreftelsen', async 
   await fireEvent.press(screen.getByTestId('team-transfer-confirm'));
   expect(screen.getByTestId('team-transfer-error')).toHaveTextContent('En gjest kan ikke være kaptein.');
   expect(navigation.popTo).not.toHaveBeenCalled();
+});
+
+it('knappene nederst står fast bare når det er plass (#3044)', async () => {
+  await renderConfirm('remove');
+  await expectBarFollowsTheRule({ area: 'team-remove', scroll: 'team-remove-scroll', bar: 'team-dock' });
 });

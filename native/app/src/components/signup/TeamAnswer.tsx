@@ -26,6 +26,7 @@ import {
   teamRoundLine,
 } from '../../lib/teamSignupCopy';
 import { FONTS, interLine, useTheme, TITLE_TEXT_CAP } from '../../theme';
+import { useFixedBar } from '../FixedBar';
 import { useBottomInsetUnlessKeyboard } from '../KeyboardInset';
 import { Dock, DockButton, Lineup, LineupCell, TeamDisc, teamStyles } from './TeamParts';
 import type { SentTeam } from './TeamSignupForm';
@@ -70,6 +71,8 @@ export function TeamInviteAnswer({
   const bottomInset = useBottomInsetUnlessKeyboard();
   const [busy, setBusy] = useState<'accept' | 'decline' | null>(null);
   const [error, setError] = useState<{ action: 'accept' | 'decline'; reason: TeamSignupFailureWithText } | null>(null);
+  const scroll = useRef<ScrollView>(null);
+  const bar = useFixedBar(scroll, error);
   const sending = useRef(false);
 
   // Et nei eller en som er tatt ut, er ikke lenger på laget.
@@ -112,9 +115,46 @@ export function TeamInviteAnswer({
 
   const retryOn = error && isRetryableTeamFailure(error.reason) ? error.action : null;
 
+  const dock =
+    closed === null ? (
+      <Dock bottomInset={bottomInset} onLayout={bar.onBarLayout}>
+        {error ? (
+          <Text style={[styles.dockError, { color: colors.danger }]} testID="team-invite-error">
+            {describeTeamSignupFailure(error.reason)}
+          </Text>
+        ) : null}
+        <DockButton
+          label={
+            busy === 'accept'
+              ? TEAM_SIGNUP_TEXT.joining
+              : retryOn === 'accept'
+                ? ROUND_INVITE_TEXT.retry
+                : TEAM_SIGNUP_TEXT.joinTeam
+          }
+          variant="primary"
+          busy={busy !== null}
+          onPress={() => void answer('accept')}
+          testID="team-invite-accept"
+        />
+        <DockButton
+          label={
+            busy === 'decline'
+              ? TEAM_SIGNUP_TEXT.declining
+              : retryOn === 'decline'
+                ? ROUND_INVITE_TEXT.retry
+                : TEAM_SIGNUP_TEXT.noThanks
+          }
+          variant="line"
+          busy={busy !== null}
+          onPress={() => void answer('decline')}
+          testID="team-invite-decline"
+        />
+      </Dock>
+    ) : null;
+
   return (
-    <View style={[styles.root, { backgroundColor: colors.bg }]} testID="team-invite">
-      <ScrollView contentContainerStyle={styles.scroll}>
+    <View style={[styles.root, { backgroundColor: colors.bg }]} testID="team-invite" onLayout={bar.onAreaLayout}>
+      <ScrollView ref={scroll} contentContainerStyle={styles.scroll} testID="team-invite-scroll">
         <Head title={invited.teamName ?? round.name} place={teamRoundLine(round)} testID="team-invite" />
         <Lineup testID="team-invite-lineup">
           {members.map((member, index) =>
@@ -146,42 +186,9 @@ export function TeamInviteAnswer({
             {closed ?? inviteBody(invited.joinEffect)}
           </Text>
         </View>
+        {bar.fixed ? null : dock}
       </ScrollView>
-      {closed === null ? (
-        <Dock bottomInset={bottomInset}>
-          {error ? (
-            <Text style={[styles.dockError, { color: colors.danger }]} testID="team-invite-error">
-              {describeTeamSignupFailure(error.reason)}
-            </Text>
-          ) : null}
-          <DockButton
-            label={
-              busy === 'accept'
-                ? TEAM_SIGNUP_TEXT.joining
-                : retryOn === 'accept'
-                  ? ROUND_INVITE_TEXT.retry
-                  : TEAM_SIGNUP_TEXT.joinTeam
-            }
-            variant="primary"
-            busy={busy !== null}
-            onPress={() => void answer('accept')}
-            testID="team-invite-accept"
-          />
-          <DockButton
-            label={
-              busy === 'decline'
-                ? TEAM_SIGNUP_TEXT.declining
-                : retryOn === 'decline'
-                  ? ROUND_INVITE_TEXT.retry
-                  : TEAM_SIGNUP_TEXT.noThanks
-            }
-            variant="line"
-            busy={busy !== null}
-            onPress={() => void answer('decline')}
-            testID="team-invite-decline"
-          />
-        </Dock>
-      ) : null}
+      {bar.fixed ? dock : null}
     </View>
   );
 }
@@ -255,10 +262,17 @@ export function TeamSent({
 }) {
   const { colors } = useTheme();
   const bottomInset = useBottomInsetUnlessKeyboard();
+  const bar = useFixedBar();
+
+  const dock = (
+    <Dock bottomInset={bottomInset} onLayout={bar.onBarLayout}>
+      <DockButton label={TEAM_SIGNUP_TEXT.seeTeam} variant="primary" onPress={onSeeTeam} testID="team-sent-see-team" />
+    </Dock>
+  );
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.bg }]} testID="team-sent">
-      <ScrollView contentContainerStyle={styles.scroll}>
+    <View style={[styles.root, { backgroundColor: colors.bg }]} testID="team-sent" onLayout={bar.onAreaLayout}>
+      <ScrollView contentContainerStyle={styles.scroll} testID="team-sent-scroll">
         <View style={styles.sentName}>
           <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[teamStyles.heading, { color: colors.text }]} accessibilityRole="header" testID="team-sent-name">
             {sent.teamName}
@@ -296,10 +310,9 @@ export function TeamSent({
             })}
           </View>
         </View>
+        {bar.fixed ? null : dock}
       </ScrollView>
-      <Dock bottomInset={bottomInset}>
-        <DockButton label={TEAM_SIGNUP_TEXT.seeTeam} variant="primary" onPress={onSeeTeam} testID="team-sent-see-team" />
-      </Dock>
+      {bar.fixed ? dock : null}
     </View>
   );
 }

@@ -122,6 +122,8 @@ export interface RoundDoneBarProps {
   onBack: () => void;
   /** Hvor høy linja ble. */
   onHeight?: (height: number) => void;
+  /** Linja er for høy til å stå fast (`useFixedBar`) og ligger i siden, under oppsummeringen. */
+  inPage?: boolean;
 }
 
 /**
@@ -129,7 +131,7 @@ export interface RoundDoneBarProps {
  * 16 på sidene og 20 under knappene, over hjem-streken), som på
  * godkjenningsskjermen. Den ligger over rulla, festet til bunnen.
  */
-export function RoundDoneBar({ lastHole, onReview, onBack, onHeight }: RoundDoneBarProps) {
+export function RoundDoneBar({ lastHole, onReview, onBack, onHeight, inPage = false }: RoundDoneBarProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   return (
@@ -138,9 +140,10 @@ export function RoundDoneBar({ lastHole, onReview, onBack, onHeight }: RoundDone
         styles.bar,
         {
           backgroundColor: colors.bg,
-          borderTopColor: colors.border,
+          borderTopColor: inPage ? 'transparent' : colors.border,
           paddingBottom: BAR_PAD_BOTTOM + insets.bottom,
         },
+        inPage ? styles.barInPage : null,
       ]}
       onLayout={(event) => onHeight?.(event.nativeEvent.layout.height)}
       testID="round-done-bar"
@@ -369,6 +372,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     gap: BAR_GAP,
   },
+  barInPage: { position: 'relative' },
   // 8 at the sides: with 16 the largest text cuts «scorekortet» in two on a 375 wide screen.
   review: { minHeight: BAR_REVIEW, paddingVertical: 8, paddingHorizontal: 8, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
   reviewText: { fontSize: 16, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },

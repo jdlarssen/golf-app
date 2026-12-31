@@ -59,6 +59,7 @@ import { stackNavigation } from '../test/stackNavigation';
 import { fireForeground } from '../test/syncTriggersMock';
 import { mockQueueState, queuedStroke, resetQueue } from '../test/queueGateMock';
 import { EndGame } from './EndGame';
+import { expectBarFollowsTheRule } from '../test/fixedBar';
 
 // `mock`-prefiks kreves: jest heiser `jest.mock`-fabrikkene over
 // deklarasjonene, og bare navn som starter med «mock» slipper forbi vakten mot
@@ -312,6 +313,15 @@ function setMissing(count: number): void {
 }
 
 describe('EndGame', () => {
+  it('linja nederst står fast bare når det er plass, her og på «Ja, avslutt runden» (#3044)', async () => {
+    setBundle([player({ userId: mockMe, submittedAt: '2026-09-01T09:00:00.000Z', approvedAt: '2026-09-01T10:00:00.000Z' })]);
+    await renderScreen();
+    await expectBarFollowsTheRule({ area: 'end-game-area', scroll: 'end-game-screen', bar: 'end-game-bar' });
+    await fireEvent.press(screen.getByTestId('end-game-submit'));
+    expect(screen.getByTestId('end-game-confirm')).toBeTruthy();
+    await expectBarFollowsTheRule({ area: 'end-game-area', scroll: 'end-game-screen', bar: 'end-game-bar' });
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
     landed.length = 0;

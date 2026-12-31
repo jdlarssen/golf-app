@@ -13,6 +13,7 @@ import { fetchLeague, startLeagueRound } from '../data/league';
 import type { ScreenProps } from '../navigation';
 import { leagueRound, leagueView, participant, PEOPLE } from '../test/leagueFixtures';
 import { LeagueRoundStart, knownRefusal } from './LeagueRoundStart';
+import { expectBarFollowsTheRule } from '../test/fixedBar';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
 jest.mock('../data/league', () => ({
@@ -468,4 +469,25 @@ describe('lista står der den var når et valg lukker tastaturet', () => {
     await lower();
     expect(scrollTo).not.toHaveBeenCalled();
   });
+});
+
+it('«Start runden» står fast bare når det er plass (#3044)', async () => {
+  await renderStart();
+  await expectBarFollowsTheRule({ area: 'round-start-screen', scroll: 'round-start-scroll', bar: 'round-start-foot' });
+});
+
+it('et avslag i ruta som ruller med siden, kommer fram: siden går til slutten (#3044)', async () => {
+  const toEnd = jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockImplementation(() => undefined);
+  const height = (value: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width: 375, height: value } } });
+  mockStart = { ok: false, reason: 'offline' };
+  await renderStart();
+  await fireEvent(screen.getByTestId('round-start-screen'), 'layout', height(600));
+  await fireEvent(screen.getByTestId('round-start-foot'), 'layout', height(300));
+  // Å åpne siden flytter den ikke.
+  expect(toEnd).not.toHaveBeenCalled();
+  await confirmSetup();
+  await fireEvent.press(screen.getByTestId('round-start-submit'));
+  expect(screen.getByTestId('round-start-refusal')).toBeTruthy();
+  expect(toEnd).toHaveBeenCalledTimes(1);
+  toEnd.mockRestore();
 });

@@ -11,6 +11,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { pickerRows } from '../../../../lib/league/pickerRows';
+import { useFixedBar } from '../components/FixedBar';
 import { useBottomInsetUnlessKeyboard, KEYBOARD_SCROLL_PROPS } from '../components/KeyboardInset';
 import { PickerMore } from '../components/PickerSearch';
 import {
@@ -49,6 +50,8 @@ export function TeamSlotPicker({ navigation, route }: ScreenProps<'TeamSlotPicke
   const [sheetOpen, setSheetOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TeamPageActionFailure | null>(null);
+  const scroll = useRef<ScrollView>(null);
+  const bar = useFixedBar(scroll, error);
   const sending = useRef(false);
 
   const onTeam = useMemo(() => new Set(teamUserIds), [teamUserIds]);
@@ -94,9 +97,31 @@ export function TeamSlotPicker({ navigation, route }: ScreenProps<'TeamSlotPicke
 
   const retry = error !== null && isRetryableTeamPageFailure(error);
 
+  const dock = (
+    <Dock bottomInset={bottomInset} onLayout={bar.onBarLayout}>
+      {error ? (
+        <Text style={[styles.dockError, { color: colors.danger }]} testID="team-slot-error">
+          {describeTeamPageFailure(error)}
+        </Text>
+      ) : null}
+      {chosen ? (
+        <DockButton
+          label={busy ? TEAM_PAGE_TEXT.adding : retry ? ROUND_INVITE_TEXT.retry : addFriendLabel(chosen.name)}
+          variant="primary"
+          busy={busy}
+          onPress={() => void submit()}
+          testID="team-slot-submit"
+        />
+      ) : (
+        <DockButton label={TEAM_PAGE_TEXT.pickFriend} variant="wait" testID="team-slot-submit" />
+      )}
+    </Dock>
+  );
+
   return (
-    <View style={[styles.root, { backgroundColor: colors.bg }]} testID="team-slot">
+    <View style={[styles.root, { backgroundColor: colors.bg }]} testID="team-slot" onLayout={bar.onAreaLayout}>
       <ScrollView
+        ref={scroll}
         {...KEYBOARD_SCROLL_PROPS}
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
@@ -162,26 +187,10 @@ export function TeamSlotPicker({ navigation, route }: ScreenProps<'TeamSlotPicke
             )}
           </>
         )}
+        {bar.fixed ? null : dock}
       </ScrollView>
 
-      <Dock bottomInset={bottomInset}>
-        {error ? (
-          <Text style={[styles.dockError, { color: colors.danger }]} testID="team-slot-error">
-            {describeTeamPageFailure(error)}
-          </Text>
-        ) : null}
-        {chosen ? (
-          <DockButton
-            label={busy ? TEAM_PAGE_TEXT.adding : retry ? ROUND_INVITE_TEXT.retry : addFriendLabel(chosen.name)}
-            variant="primary"
-            busy={busy}
-            onPress={() => void submit()}
-            testID="team-slot-submit"
-          />
-        ) : (
-          <DockButton label={TEAM_PAGE_TEXT.pickFriend} variant="wait" testID="team-slot-submit" />
-        )}
-      </Dock>
+      {bar.fixed ? dock : null}
 
       <AddFriendSheet
         visible={sheetOpen}

@@ -9,6 +9,7 @@ import type { TeamPageActionResult } from '../data/teamPage';
 import type { ScreenProps } from '../navigation';
 import { stackNavigation } from '../test/stackNavigation';
 import { TeamSlotPicker } from './TeamSlotPicker';
+import { expectBarFollowsTheRule } from '../test/fixedBar';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
 jest.mock('react-native-safe-area-context', () => require('../test/safeAreaMock').safeAreaMock());
@@ -116,4 +117,9 @@ it('et fullt lag står over knappen, og velgeren blir stående', async () => {
   await fireEvent.press(screen.getByTestId('team-slot-submit'));
   expect(screen.getByTestId('team-slot-error')).toHaveTextContent('Laget er fullt.');
   expect(navigation.popTo).not.toHaveBeenCalled();
+});
+
+it('knappen nederst står fast bare når det er plass (#3044)', async () => {
+  await renderPicker();
+  await expectBarFollowsTheRule({ area: 'team-slot', scroll: 'team-slot-scroll', bar: 'team-dock' });
 });

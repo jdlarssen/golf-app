@@ -62,6 +62,7 @@ import { knockoutBallOf } from '../../../../lib/games/miniCup';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 import { WinnerSheet } from '../components/endGame/WinnerSheet';
 import { FinishDoorView } from '../components/FinishDoorView';
+import { useFixedBar } from '../components/FixedBar';
 import { GameLoadFailed } from '../components/GameLoadFailed';
 import { ChevronIcon, HakeIcon, LaasIcon } from '../components/icons/Icons';
 import { kickerHeader } from '../components/KickerHeader';
@@ -628,6 +629,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   return (
     <View style={[styles.fill, { backgroundColor: colors.bg }]}>
       <BottomBarLayout
+        notice={notice?.at === 'list' ? notice.text : null}
         bar={
           <>
             {noticeFor('list')}
@@ -1086,39 +1088,50 @@ function useFinishClaims(
 /**
  * Innholdet ruller, og bunnlinja ligger fast nederst over den nederste
  * sikker-sonen, med strek øverst. Innholdet får like mye luft under seg som
- * linja er høy, så det siste kan rulles fram.
+ * linja er høy, så det siste kan rulles fram. Er linja for høy, ligger den sist i
+ * siden (`useFixedBar`).
  */
 function BottomBarLayout({
   bar,
+  notice,
   gap = 6,
   children,
 }: {
   bar: ReactNode;
+  /** Det linja sier når et trykk gikk galt. */
+  notice: string | null;
   gap?: number;
   children: ReactNode;
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const [barHeight, setBarHeight] = useState(0);
+  const scroll = useRef<ScrollView>(null);
+  const place = useFixedBar(scroll, notice);
+  const bottom = (
+    <View
+      style={[
+        styles.bar,
+        place.fixed ? null : styles.barInPage,
+        { gap, paddingBottom: 20 + insets.bottom, backgroundColor: colors.bg, borderTopColor: colors.border },
+      ]}
+      onLayout={place.onBarLayout}
+      testID="end-game-bar"
+    >
+      {bar}
+    </View>
+  );
   return (
-    <View style={styles.fill}>
+    <View style={styles.fill} onLayout={place.onAreaLayout} testID="end-game-area">
       <ScrollView
+        ref={scroll}
         style={{ backgroundColor: colors.bg }}
-        contentContainerStyle={[styles.scroll, { paddingBottom: barHeight + 16 }]}
+        contentContainerStyle={[styles.scroll, { paddingBottom: place.fixed ? place.height + 16 : 0 }]}
         testID="end-game-screen"
       >
         {children}
+        {place.fixed ? null : bottom}
       </ScrollView>
-      <View
-        style={[
-          styles.bar,
-          { gap, paddingBottom: 20 + insets.bottom, backgroundColor: colors.bg, borderTopColor: colors.border },
-        ]}
-        onLayout={(event) => setBarHeight(event.nativeEvent.layout.height)}
-        testID="end-game-bar"
-      >
-        {bar}
-      </View>
+      {place.fixed ? bottom : null}
     </View>
   );
 }
@@ -1256,6 +1269,7 @@ function ConfirmStep({
   return (
     <View style={[styles.fill, { backgroundColor: colors.bg }]} testID="end-game-confirm">
       <BottomBarLayout
+        notice={notice}
         gap={4}
         bar={
           <>
@@ -1813,6 +1827,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingHorizontal: 16,
   },
+  barInPage: { position: 'relative', marginTop: 16 },
   submit: {
     minHeight: 52,
     paddingVertical: 8,

@@ -13,6 +13,7 @@ import { blockedWordLine } from '../../lib/moderationCopy';
 import { ROUND_INVITE_TEXT } from '../../lib/roundInviteCopy';
 import { TEAM_SIGNUP_TEXT, noHitLine, pickMoreLabel, submitTeamLabel } from '../../lib/teamSignupCopy';
 import { TeamSignupForm } from './TeamSignupForm';
+import { expectBarFollowsTheRule } from '../../test/fixedBar';
 
 jest.mock('react-native-safe-area-context', () => require('../../test/safeAreaMock').safeAreaMock());
 jest.mock('@react-navigation/native', () => ({
@@ -344,4 +345,9 @@ describe('å sende', () => {
     await fireEvent.press(submit());
     expect(onStale).toHaveBeenCalledWith(afterFull);
   });
+});
+
+it('knappen nederst står fast bare når det er plass (#3044)', async () => {
+  await renderForm();
+  await expectBarFollowsTheRule({ area: 'team-form', scroll: 'team-form-scroll', bar: 'team-dock' });
 });
