@@ -65,4 +65,12 @@ describe('ModeGuideCard', () => {
 
     expect(screen.queryByRole('link', { name: /les mer/i })).toBeNull();
   });
+
+  it('viser merknaden i lukket kort, bare når den er med (#3174)', () => {
+    const { rerender } = render(<ModeGuideCard label="Skins" summary={SUMMARY} points={POINTS} note="Start her." />);
+    const summary = screen.getByTestId('mode-guide').querySelector('summary')!;
+    expect(within(summary).getByText('Start her.')).toBeInTheDocument();
+    rerender(<ModeGuideCard label="Skins" summary={SUMMARY} points={POINTS} />);
+    expect(screen.queryByTestId('mode-guide-note')).not.toBeInTheDocument();
+  });
 });

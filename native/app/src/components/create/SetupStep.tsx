@@ -34,6 +34,7 @@ import {
   PATSOME_TEXT,
   SHAMBLE_TEXT,
   SKINS_SETUP_TEXT,
+  START_HOLE_NOTE,
   TEAM_HANDICAP_TEXT,
   TEAM_SIZE_TEXT,
   WOLF_SETUP_TEXT,
@@ -47,6 +48,8 @@ import {
   defaultTeamHandicapRule,
   offersNgfWeighting,
 } from '../../../../../lib/games/formatSetupDefaults';
+import { showsStartHoleNote } from '../../../../../lib/games/startHoleNote';
+import type { StartType } from '../../../../../lib/games/startType';
 import { TEAM_FORMAT_TEAM_SIZES } from '../../../../../lib/games/teamFormatLimits';
 import { averagePctToSumPct, sumPctToAveragePct } from '../../../../../lib/games/teamHandicapUnit';
 import { SETTLEMENT_TEXT } from '../../lib/settlementCopy';
@@ -142,9 +145,12 @@ export function SetupStep({
   sections = ['format'],
   playerCount = null,
   holeRange = FULL_ROUND,
+  startType,
 }: {
   /** #3198: hullene runden spiller; sideturneringen kan bare stå på dem. Utelatt = alle 18. */
   holeRange?: HoleRange;
+  /** «Shotgun-start» fra banesteget: da ber ikke oppsettet om start på hull 1 (#3174). */
+  startType?: StartType;
   /**
    * #3097: kompis-antallet fra steg 2. Satt → lagstørrelsene som ikke går opp,
    * står grå med grunnen («trenger 6»), som nettets `TeamSizeSelector`.
@@ -302,6 +308,9 @@ export function SetupStep({
         </>,
       )}
       {text.startNote ? <Text style={[styles.cardNote, { color: colors.muted }]}>{text.startNote}</Text> : null}
+      {showsStartHoleNote({ mode, startType }) ? (
+        <Text style={[styles.cardNote, { color: colors.muted }]}>{START_HOLE_NOTE}</Text>
+      ) : null}
     </>
   );
   const formatCardTitle =

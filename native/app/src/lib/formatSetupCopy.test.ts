@@ -5,6 +5,7 @@ import {
   PATSOME_TEXT,
   SHAMBLE_TEXT,
   SKINS_SETUP_TEXT,
+  START_HOLE_NOTE,
   TEAM_HANDICAP_TEXT,
   TEAM_SIZE_TEXT,
   WOLF_SETUP_TEXT,
@@ -52,6 +53,10 @@ describe('Wolf- og Skins-oppsettet er nettets (#2880)', () => {
 
   it('Skins er wizard.sections.skins, tegn for tegn', () => {
     expect(SKINS_SETUP_TEXT).toStrictEqual(source.wizard.sections.skins);
+  });
+
+  it('«Start på hull 1» er nettets (#3174)', () => {
+    expect(START_HOLE_NOTE).toBe(source.wizard.sections.startHole.note);
   });
 });
 

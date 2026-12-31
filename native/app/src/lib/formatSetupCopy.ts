@@ -49,6 +49,9 @@ export const NASSAU_SETUP_TEXT = {
   scoringAriaLabel: 'Nassau-scoring',
 } as const;
 
+/** `wizard.sections.startHole.note` (#3174). Når den vises, bor i `showsStartHoleNote`. */
+export const START_HOLE_NOTE = 'Start på hull 1. Tørny regner fra hull 1 til 18.';
+
 /** `wizard.sections.wolf` (#2880). */
 export const WOLF_SETUP_TEXT = {
   legend: 'Wolf-oppsett',

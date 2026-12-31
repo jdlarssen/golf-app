@@ -3,6 +3,8 @@
 import { useTranslations } from 'next-intl';
 import { FormSection, FormSectionHeading } from '@/components/ui/FormSection';
 import { ChoiceCardGrid, RadioChoiceCard } from '@/components/ui/ChoiceCard';
+import type { StartType } from '@/lib/games/startType';
+import { StartHoleNote } from './StartHoleNote';
 
 export type SkinsScoring = 'gross' | 'net';
 
@@ -10,6 +12,7 @@ interface SkinsSetupProps {
   scoring: SkinsScoring;
   onScoringChange: (next: SkinsScoring) => void;
   disabled?: boolean;
+  startType?: StartType;
 }
 
 /**
@@ -23,7 +26,7 @@ interface SkinsSetupProps {
  * Carryover er alltid på: delte hull ruller skinnet videre til neste hull, som
  * da er verdt mer. Ingen toggle — det er selve formatet.
  */
-export function SkinsSetup({ scoring, onScoringChange, disabled = false }: SkinsSetupProps) {
+export function SkinsSetup({ scoring, onScoringChange, disabled = false, startType }: SkinsSetupProps) {
   const t = useTranslations('wizard.sections.skins');
   return (
     <FormSection legend={t('legend')}>
@@ -46,6 +49,7 @@ export function SkinsSetup({ scoring, onScoringChange, disabled = false }: Skins
           title={t('scoringGross')}
         />
       </ChoiceCardGrid>
+      <StartHoleNote mode="skins" startType={startType} />
     </FormSection>
   );
 }

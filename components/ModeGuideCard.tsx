@@ -23,6 +23,7 @@ import type { GameMode } from '@/lib/scoring/modes/types';
 export function ModeGuideCard({
   summary,
   points,
+  note,
   label,
   detailHref,
   mode,
@@ -37,6 +38,8 @@ export function ModeGuideCard({
   summary: string;
   /** 2–4 korte forklaringspunkter, vises i åpen tilstand. */
   points: string[];
+  /** Valgfri merknad til akkurat denne runden — synlig også i lukket tilstand (#3174). */
+  note?: string;
   /** Modus-navn (norsk), vises øverst i kortet. */
   label: string;
   /**
@@ -79,6 +82,11 @@ export function ModeGuideCard({
             )}
           </div>
           <p className="mt-1 text-sm text-muted">{summary}</p>
+          {note && (
+            <p data-testid="mode-guide-note" className="mt-1 text-sm font-medium text-text">
+              {note}
+            </p>
+          )}
           <span className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary">
             <span className="group-open:hidden">{showRulesLabel}</span>
             <span className="hidden group-open:inline">{hideRulesLabel}</span>

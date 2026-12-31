@@ -817,6 +817,8 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
         <RulesSection
           gameMode={game.gameMode}
           modeConfig={game.modeConfig}
+          status={game.status}
+          startType={game.startType}
           headingRef={rulesHeadingRef}
           onLayout={(event) => {
             rulesY.current = event.nativeEvent.layout.y;

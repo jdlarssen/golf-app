@@ -6,6 +6,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { emptyPrizeDraft } from '../../../../../lib/games/prizes';
 import type { AppGameMode } from '../../lib/appFormats';
+import { START_HOLE_NOTE } from '../../lib/formatSetupCopy';
 import type { ModeSetup } from '../../lib/wizardPayload';
 import { SetupStep, type CommonSetup, type SetupText } from './SetupStep';
 
@@ -45,6 +46,31 @@ it.each([
   expect(screen.getByTestId('create-peer-approval')).toBeTruthy();
   expect(screen.queryByTestId('create-visibility-live') !== null).toBe(shown);
   expect(screen.queryByTestId('create-visibility-reveal') !== null).toBe(shown);
+});
+
+// #3174: når setningen vises, er Type A i `lib/games/startHoleNote.test.ts`.
+it.each([
+  ['skins', 'first_tee', true],
+  ['wolf', 'first_tee', true],
+  ['wolf', 'shotgun', false],
+  ['nassau', 'first_tee', false],
+] as const)('«Start på hull 1» for %s med %s: %s', async (mode, startType, shown) => {
+  await render(
+    <SetupStep
+      sections={['format']}
+      mode={mode}
+      startType={startType}
+      common={COMMON}
+      onCommon={() => {}}
+      setup={{}}
+      onSetup={() => {}}
+      text={{ allowance: '', krPerUnit: '' }}
+      onText={() => {}}
+      fee={{ entryFee: '', paymentLink: '', prizes: emptyPrizeDraft(), prizesOpen: false }}
+      onFee={() => {}}
+    />,
+  );
+  expect(screen.queryByText(START_HOLE_NOTE) !== null).toBe(shown);
 });
 
 async function renderStep(mode: AppGameMode, setup: ModeSetup = {}) {

@@ -3,6 +3,8 @@
 import { useTranslations } from 'next-intl';
 import { FormSection, FormSectionHeading } from '@/components/ui/FormSection';
 import { ChoiceCardGrid, RadioChoiceCard } from '@/components/ui/ChoiceCard';
+import type { StartType } from '@/lib/games/startType';
+import { StartHoleNote } from './StartHoleNote';
 
 export type WolfScoring = 'gross' | 'net';
 
@@ -10,6 +12,7 @@ interface WolfSetupProps {
   scoring: WolfScoring;
   onScoringChange: (next: WolfScoring) => void;
   disabled?: boolean;
+  startType?: StartType;
 }
 
 /**
@@ -24,6 +27,7 @@ export function WolfSetup({
   scoring,
   onScoringChange,
   disabled = false,
+  startType,
 }: WolfSetupProps) {
   const t = useTranslations('wizard.sections.wolf');
 
@@ -51,6 +55,7 @@ export function WolfSetup({
       <p data-testid="wolf-start-note" className="font-sans text-xs leading-[normal] text-muted">
         {t('startNote')}
       </p>
+      <StartHoleNote mode="wolf" startType={startType} />
     </FormSection>
   );
 }
