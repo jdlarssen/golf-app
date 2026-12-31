@@ -288,6 +288,43 @@ describe('findScoreGaps', () => {
       expected: [],
     },
     {
+      name: '#3174: best ball med fire, der flighten bare er laget: én gruppe',
+      mode: 'best_ball',
+      players: ['a', 'b', 'c', 'd'].map((id, i) =>
+        player(id, { team_number: i < 2 ? 1 : 2, flight_number: i < 2 ? 1 : 2 }),
+      ),
+      scores: [...holes('a', ...range(1, 12)), ...holes('c', 10, 11, 12), ...holes('d', 10, 11, 12)],
+      expected: [{ userIds: ['c', 'd'], holes: range(1, 9), lastHole: 12 }],
+    },
+    {
+      name: '#3174: best ball med to lag i hver flight: to grupper',
+      mode: 'best_ball',
+      players: [
+        player('a', { team_number: 1, flight_number: 1 }),
+        player('b', { team_number: 2, flight_number: 1 }),
+        player('c', { team_number: 3, flight_number: 2 }),
+        player('d', { team_number: 4, flight_number: 2 }),
+      ],
+      scores: [...holes('a', 1, 2, 3), ...inOrder('c', 10, 11, 12)],
+      expected: [],
+    },
+    {
+      name: '#3174: den som har trukket seg, viser fortsatt hvor gruppa startet',
+      players: [player('a', { withdrawn_at: WITHDRAWN }), player('b')],
+      scores: [...holes('a', ...range(1, 12)), ...holes('b', 10, 11, 12)],
+      expected: [{ userIds: ['b'], holes: range(1, 9), lastHole: 12 }],
+    },
+    {
+      name: '#3174: trukket spiller i samme flight, i et stort spill',
+      players: [
+        player('a', { flight_number: 1, withdrawn_at: WITHDRAWN }),
+        player('b', { flight_number: 1 }),
+        ...['c', 'd', 'e', 'f'].map((id) => player(id, { flight_number: 2 })),
+      ],
+      scores: [...holes('a', ...range(1, 12)), ...holes('b', 10, 11, 12), ...inOrder('c', 10, 11)],
+      expected: [{ userIds: ['b'], holes: range(1, 9), lastHole: 12 }],
+    },
+    {
       name: '#3174: tre lag som startet på hull 10',
       mode: 'texas_scramble',
       players: range(1, 6).map((n) =>
