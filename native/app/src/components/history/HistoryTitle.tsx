@@ -6,7 +6,7 @@
 // står linjene i nettleserens `normal`, som designet: Fraunces 30/500 i sitt
 // eget snitt (`fraunces`, 37 pt) og Inter 13 i 16 pt (`interLine`).
 import { StyleSheet, Text, View } from 'react-native';
-import { FONTS, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../../theme';
+import { FONTS, fraunces, interLine, useTheme } from '../../theme';
 
 export function HistoryTitle({
   title,
@@ -21,7 +21,7 @@ export function HistoryTitle({
   const { colors } = useTheme();
   return (
     <View style={styles.block}>
-      <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+      <Text maxFontSizeMultiplier={DIARY_TEXT_CAP} accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
         {title}
       </Text>
       {subtitle ? (
@@ -32,6 +32,9 @@ export function HistoryTitle({
     </View>
   );
 }
+
+/** «Rundedagboka» er 213 pt bred ved 30 pt, og en liten iPhone har 335: lavere tak enn `TITLE_TEXT_CAP`. */
+const DIARY_TEXT_CAP = 1.55;
 
 const SUBTITLE_LINE = interLine(13, 16);
 

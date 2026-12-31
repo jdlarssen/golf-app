@@ -610,7 +610,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
       accessibilityState={{ expanded }}
       testID="end-game-deliveries-toggle"
     >
-      <Text style={[styles.pillText14, { color: ink }]}>
+      <Text style={[styles.pillText14, styles.beside, { color: ink }]}>
         {expanded ? END_GAME_TEXT.hideDeliveries : END_GAME_TEXT.showDeliveries}
       </Text>
       <ChevronIcon color={ink} size={14} strokeWidth={2} up={expanded} />
@@ -1709,7 +1709,9 @@ const styles = StyleSheet.create({
   },
   deliveriesButton: { alignSelf: 'flex-start' },
   deliveriesButtonGap: { marginTop: 2 },
-  pillText14: { flexShrink: 1, ...interLine(14, 17), fontFamily: FONTS.sansSemiBold },
+  pillText14: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold },
+  // Ved siden av et ikon: teksten går over to linjer før raden blir bredere enn knappen.
+  beside: { flexShrink: 1 },
   pillText15: { ...interLine(15, 19), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   deliveries: { marginTop: 4 },
   deliveryRow: {

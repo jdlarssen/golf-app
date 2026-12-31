@@ -68,7 +68,7 @@ import {
 import { KEYBOARD_SCROLL_PROPS, SearchScrollView, useBottomInsetUnlessKeyboard } from '../KeyboardInset';
 import { PickerMore } from '../PickerSearch';
 import { BlyantIcon } from '../icons/Icons';
-import { FONTS, PILL, TAP, fraunces, interLine, useTheme } from '../../theme';
+import { FONTS, PILL, TAP, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../../theme';
 import {
   AddFriendSheet,
   FriendRow,
@@ -367,7 +367,7 @@ export function TeamSignupForm({
             style={styles.name}
             testID="team-form-name"
           >
-            <Text style={[teamStyles.heading, styles.nameText, { color: colors.text }]} accessibilityRole="header">
+            <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[teamStyles.heading, styles.nameText, { color: colors.text }]} accessibilityRole="header">
               {teamName}
             </Text>
             <BlyantIcon color={colors.muted} />

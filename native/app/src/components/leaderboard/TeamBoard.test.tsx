@@ -5,6 +5,7 @@
 // linja ferdig, «Ditt lag på hull N», og stripas knapp. #2580: utslagskortet
 // på den ferdige tavla, med en spiller under minimum i `warningText`.
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet, type TextStyle } from 'react-native';
 import type { TeamBoardModel, TeamBoardRow } from '../../lib/teamBoard';
 import { themeFor } from '../../theme';
 import { TeamBoard, TeamStrip } from './TeamBoard';
@@ -79,6 +80,10 @@ it('tegner live, best ball og ferdig lagtavle i modellens form, og stripas knapp
   };
   await rerender(<TeamBoard model={firstHalf} />);
   expect(screen.getByTestId('team-board-halves')).toBeTruthy();
+  // #3044: med største skrift er det teksten ved låsen som går over to linjer.
+  const shrink = (node: { props: { style?: unknown } }) =>
+    StyleSheet.flatten(node.props.style as TextStyle).flexShrink ?? 0;
+  expect([shrink(screen.getByText('shown')), shrink(screen.getByTestId('team-board-hidden')), shrink(screen.getByText('hidden'))]).toEqual([0, 1, 1]);
   expect(screen.getByTestId('leaderboard-first-half-locked')).toBeTruthy();
   expect(screen.getAllByTestId('board-dot', HIDDEN)).toHaveLength(3 * 9);
   expect(screen.getAllByTestId('team-hatch', HIDDEN)).toHaveLength(3);

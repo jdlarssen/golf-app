@@ -26,7 +26,7 @@ import { shortDisplayNames } from '../../lib/display';
 import { MAX_TICKET_COMPANIONS, companionsOf } from '../../lib/flightRoster';
 import { rosterNames } from '../../lib/gameTicket';
 import { rosterA11y } from '../../lib/ticketCopy';
-import { cardShadow, FONTS, fraunces, interLine, TAP, useTheme, withAlpha } from '../../theme';
+import { cardShadow, FONTS, fraunces, interLine, TAP, useTheme, withAlpha, TITLE_TEXT_CAP } from '../../theme';
 import { ChevronIcon } from '../icons/Icons';
 import { Tap } from '../Tap';
 import { FlightAvatars } from '../home/FlightAvatars';
@@ -97,7 +97,7 @@ export function GameTicket({
               <Text style={[styles.badgeText, { color: colors.onStrongWarm }]}>{statusLabel}</Text>
             </View>
           </View>
-          <Text accessibilityRole="header" style={[styles.title, ink]} testID="game-ticket-title">
+          <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} accessibilityRole="header" style={[styles.title, ink]} testID="game-ticket-title">
             {title}
           </Text>
           {headerLine ? (

@@ -23,11 +23,11 @@ export const TAP = 44;
 export const PILL = 28;
 
 /**
- * How far a page's title (24 to 32 pt) grows with large text. Beyond this
- * a long word such as «Sideturnering» (175 wide at 28 pt) is wider than the 335 a small
- * iPhone has for it, and is cut in two.
+ * How far a page's title grows with large text. Beyond this a long word is wider than the
+ * 335 a small iPhone has for it, and is cut in two. «Sideturnering» is 183 wide at 28 pt.
+ * A longer word, or a larger title, needs a lower limit of its own (`HistoryTitle`).
  */
-export const TITLE_TEXT_CAP = 1.9;
+export const TITLE_TEXT_CAP = 1.8;
 
 export type Scheme = 'light' | 'dark';
 

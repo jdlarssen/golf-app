@@ -23,7 +23,7 @@ import {
   slotResultLabel,
   teamRoundLine,
 } from '../../lib/teamSignupCopy';
-import { FONTS, interLine, useTheme } from '../../theme';
+import { FONTS, interLine, useTheme, TITLE_TEXT_CAP } from '../../theme';
 import { useBottomInsetUnlessKeyboard } from '../KeyboardInset';
 import { Dock, DockButton, Lineup, LineupCell, TeamDisc, teamStyles } from './TeamParts';
 import type { SentTeam } from './TeamSignupForm';
@@ -33,7 +33,7 @@ function Head({ title, place, testID }: { title: string; place: string; testID: 
   const { colors } = useTheme();
   return (
     <View style={styles.head}>
-      <Text style={[teamStyles.heading, { color: colors.text }]} accessibilityRole="header" testID={`${testID}-title`}>
+      <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[teamStyles.heading, { color: colors.text }]} accessibilityRole="header" testID={`${testID}-title`}>
         {title}
       </Text>
       <Text style={[teamStyles.meta, { color: colors.muted }]} testID={`${testID}-place`}>
@@ -181,7 +181,7 @@ export function TeamSent({
     <View style={[styles.root, { backgroundColor: colors.bg }]} testID="team-sent">
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.sentName}>
-          <Text style={[teamStyles.heading, { color: colors.text }]} accessibilityRole="header" testID="team-sent-name">
+          <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[teamStyles.heading, { color: colors.text }]} accessibilityRole="header" testID="team-sent-name">
             {sent.teamName}
           </Text>
         </View>
