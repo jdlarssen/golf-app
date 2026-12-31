@@ -201,6 +201,13 @@ it('svarknappene står fast bare når det er plass (#3044)', async () => {
   await expectBarFollowsTheRule({ area: 'team-invite', scroll: 'team-invite-scroll', bar: 'team-dock' });
 });
 
+it('knappene under et besvart svar står fast bare når det er plass (#3044)', async () => {
+  await render(
+    <TeamInviteAnswered round={ROUND} answered={{ outcome: 'decided', teamName: null }} onSeeTeam={jest.fn()} onToSignup={jest.fn()} />,
+  );
+  await expectBarFollowsTheRule({ area: 'team-answered', scroll: 'team-answered-scroll', bar: 'team-dock' });
+});
+
 it('«Se laget» står fast bare når det er plass (#3044)', async () => {
   await render(<TeamSent onSeeTeam={jest.fn()} round={ROUND} sent={{ teamName: 'Birdie-jegerne', rows: [] }} />);
   await expectBarFollowsTheRule({ area: 'team-sent', scroll: 'team-sent-scroll', bar: 'team-dock' });
