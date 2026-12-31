@@ -401,6 +401,9 @@ function TeeShotCard({ card }: { card: TeamTeeShotCard }) {
   );
 }
 
+/** Mellomrommet ved et tall, og etter «·»: «9 slag bak Lag 2» brytes aldri så tallet står alene. */
+const NUMBER_GAP = /([\d·]) | (?=\d)/g;
+
 /**
  * Stripa nederst i full bredde: «Laget ditt» med plassen stort og avstanden
  * eller hullene etter, og knappen. Skjermen legger den fast mot bunnen;
@@ -447,7 +450,7 @@ export function TeamStrip({
             stor skrift kan den være bredere enn plassen, og brytes mellom ordene. */}
         <Text maxFontSizeMultiplier={textCap} style={[styles.stripLine, { color: ink }, tabular && styles.tabular]}>
           <Text style={styles.stripPlace}>{strip.place}</Text>
-          {detail === null || breaks ? detail : `${NBSP}· ${detail.slice(3).replace(/ /g, NBSP)}`}
+          {detail === null ? null : breaks ? detail.replace(NUMBER_GAP, `$1${NBSP}`) : `${NBSP}· ${detail.slice(3).replace(/ /g, NBSP)}`}
         </Text>
       </View>
       {strip.action ? (

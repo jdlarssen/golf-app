@@ -13,8 +13,8 @@ const BUTTON_PADDING = 32;
  * først når ordene trenger linja; alene får teksten hele bredden. Teksten må ikke kunne
  * krympe: når bare ett barn i raden både vokser og krymper, regner Yoga det fra 0.
  *
- * `breaks` sier om en tekst må brytes mellom ordene: når knappen går ned, eller når teksten er
- * bredere enn plassen ved siden av den. Med vanlig skrift er alt som tegnet.
+ * `breaks` sier om en tekst er bredere enn plassen den får, ved siden av knappen eller på hele
+ * linja når knappen går ned, og må brytes mellom ordene. Med vanlig skrift er alt som tegnet.
  */
 export function useStripText(textCap = Infinity) {
   const { width, fontScale } = useWindowDimensions();
@@ -25,7 +25,8 @@ export function useStripText(textCap = Infinity) {
     style: stacked ? ({ flexShrink: 0, flexBasis: room, maxWidth: '100%' } as const) : null,
     breaks: (text: string, line: { inset: number; gap: number; button: string | null }) => {
       const button = line.button === null ? 0 : line.gap + BUTTON_PADDING + line.button.length * CHAR * scale;
-      return stacked && width - line.inset - button < Math.max(room, text.length * CHAR * scale);
+      const whole = width - line.inset;
+      return stacked && (whole - button < room ? whole : whole - button) < text.length * CHAR * scale;
     },
   };
 }

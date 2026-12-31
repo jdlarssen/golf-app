@@ -14,6 +14,7 @@ import { TOPPLISTE_TABS } from '../../lib/toppliste';
 import { TOPPLISTE_TEXT } from '../../lib/topplisteCopy';
 import { useStackedText } from '../../lib/useStackedText';
 import { DISC_TEXT_CAP, FONTS, PILL, TITLE_TEXT_CAP, fraunces, interLine, TAP, useTheme, withAlpha } from '../../theme';
+import { RESULT_TEXT_CAP } from '../leaderboard/resultTextCap';
 import { RankMedal } from '../RankMedal';
 import { LineText } from '../LineText';
 
@@ -146,6 +147,7 @@ function Place({ row }: { row: TopplisteRowModel }) {
 /** Lista med streker: plass 1–10, antallet mot lederen som en strek under navnet. */
 export function TopplisteList({ rows }: { rows: readonly TopplisteRowModel[] }) {
   const { colors } = useTheme();
+  const stacked = useStackedText();
   return (
     <View
       style={[styles.card, styles.list, { backgroundColor: colors.surface, borderColor: colors.border }]}
@@ -167,10 +169,10 @@ export function TopplisteList({ rows }: { rows: readonly TopplisteRowModel[] }) 
             <Place row={row} />
           </View>
           <View style={styles.rowMiddle} importantForAccessibility="no-hide-descendants">
-            <View style={styles.nameLine}>
-              <Text numberOfLines={1} style={[styles.name, { color: colors.text }]}>
+            <View style={[styles.nameLine, stacked && styles.nameStacked]} testID={`toppliste-name-${index}`}>
+              <LineText maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.name, { color: colors.text }]}>
                 {row.name}
-              </Text>
+              </LineText>
               {row.isViewer ? (
                 <View style={[styles.youPill, { backgroundColor: colors.primary }]}>
                   <Text style={[styles.youPillText, { color: colors.onPrimary }]}>{TOPPLISTE_TEXT.you}</Text>
@@ -188,6 +190,7 @@ export function TopplisteList({ rows }: { rows: readonly TopplisteRowModel[] }) 
           </View>
           <Text
             importantForAccessibility="no-hide-descendants"
+            maxFontSizeMultiplier={RESULT_TEXT_CAP}
             style={[styles.count, { color: row.place === 1 ? colors.accentText : colors.text }]}
           >
             {row.count}
@@ -440,6 +443,8 @@ const styles = StyleSheet.create({
   place: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold, fontVariant: ['tabular-nums'], textAlign: 'center' },
   rowMiddle: { flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 7 },
   nameLine: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
+  // Med stor skrift har navnet hele bredden, og «Du» står under det.
+  nameStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 2 },
   name: { ...NAME, flexShrink: 1, minWidth: 0 },
   youPill: { flexShrink: 0, minHeight: 20, paddingHorizontal: 8, borderRadius: 999, justifyContent: 'center' },
   youPillText: { ...interLine(12, 20), fontFamily: FONTS.sansSemiBold },

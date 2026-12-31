@@ -200,11 +200,16 @@ it('stripa på lagtavla: avstanden brytes mellom ordene bare når den ikke har p
   expect(detail()).toBe(whole);
   await setWindow(1.35);
   expect(detail()).toBe(whole);
+  // Et tall står aldri alene: «9» følger «slag», og «2» følger «Lag».
   await rerender(teamStrip(undefined, '9 slag bak Birdiejegerne fra Prøveby'));
-  expect(detail()).toBe(' · 9 slag bak Birdiejegerne fra Prøveby');
+  expect(detail()).toBe(` ·${NBSP}9${NBSP}slag bak Birdiejegerne fra Prøveby`);
+  // Knappen går ned, så teksten har hele linja, og den holder.
+  await setWindow(2.2, 402);
+  await rerender(teamStrip(undefined, '9 bak Lag 2'));
+  expect(detail()).toBe(`${NBSP}· 9${NBSP}bak${NBSP}Lag${NBSP}2`);
   await setWindow(3.5);
   await rerender(teamStrip());
-  expect(detail()).toBe(' · 9 slag bak Lag 2');
+  expect(detail()).toBe(` ·${NBSP}9${NBSP}slag bak Lag${NBSP}2`);
 });
 
 it('lederkortet på Topplista: navnet har hele bredden og et tak med stor skrift', async () => {

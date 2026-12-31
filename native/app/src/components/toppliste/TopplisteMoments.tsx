@@ -10,7 +10,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import type { MomentRowModel, MomentsModel } from '../../lib/toppliste';
 import { TOPPLISTE_TEXT } from '../../lib/topplisteCopy';
-import { FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../../theme';
+import { useStackedText } from '../../lib/useStackedText';
+import { FONTS, PILL, TITLE_TEXT_CAP, fraunces, interLine, TAP, useTheme } from '../../theme';
 import { AchievementBadge } from '../history/AchievementBadge';
 import { ChevronIcon } from '../icons/Icons';
 import { LineText } from '../LineText';
@@ -18,6 +19,7 @@ import { LineText } from '../LineText';
 /** Én rad: merket, navnet («Du» på din egen), datoen og slaget. Æreslista bruker den samme. */
 export function MomentRow({ row, last, testID }: { row: MomentRowModel; last: boolean; testID: string }) {
   const { colors } = useTheme();
+  const stacked = useStackedText();
   const muted = row.isViewer ? colors.text : colors.muted;
   return (
     <View
@@ -32,16 +34,16 @@ export function MomentRow({ row, last, testID }: { row: MomentRowModel; last: bo
     >
       <AchievementBadge mark={row.mark} earned />
       <View style={styles.rowMiddle} importantForAccessibility="no-hide-descendants">
-        <View style={styles.nameLine}>
-          <Text numberOfLines={1} style={[styles.name, { color: colors.text }]}>
+        <View style={[styles.nameLine, stacked && styles.nameStacked]} testID={`${testID}-name`}>
+          <LineText maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.name, { color: colors.text }]}>
             {row.name}
-          </Text>
+          </LineText>
           {row.isViewer ? (
             <View style={[styles.youPill, { backgroundColor: colors.primary }]}>
               <Text style={[styles.youPillText, { color: colors.onPrimary }]}>{TOPPLISTE_TEXT.you}</Text>
             </View>
           ) : null}
-          <Text style={[styles.date, { color: muted }]}>{row.date}</Text>
+          <Text style={[styles.date, stacked && styles.dateStacked, { color: muted }]}>{row.date}</Text>
         </View>
         <LineText style={styles.detail}>
           <Text style={[styles.shot, { color: colors.text }]}>{row.shot}</Text>
@@ -165,8 +167,11 @@ const styles = StyleSheet.create({
   },
   rowMiddle: { flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 4 },
   nameLine: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
+  // Med stor skrift står «Du» og datoen under navnet.
+  nameStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 2 },
+  dateStacked: { marginLeft: 0 },
   name: { ...interLine(15, 18), flexShrink: 1, minWidth: 0 },
-  youPill: { flexShrink: 0, height: 20, paddingHorizontal: 8, borderRadius: 999, justifyContent: 'center' },
+  youPill: { flexShrink: 0, minHeight: 20, paddingHorizontal: 8, borderRadius: 999, justifyContent: 'center' },
   youPillText: { ...interLine(12, 20), fontFamily: FONTS.sansSemiBold },
   date: { ...interLine(13, 16), marginLeft: 'auto', flexShrink: 0, fontVariant: ['tabular-nums'] },
   detail: interLine(13, 16),
