@@ -64,7 +64,7 @@ import { InviteEmailForm, InviteEmailList } from './InviteEmailFields';
 import { linkTarget, MiniChip, Note } from './primitives';
 import { PlayerTeeSigns } from './TeeSign';
 import { useStackedText } from '../../lib/useStackedText';
-import { LineText } from '../LineText';
+import { LineText, useWrappingRow } from '../LineText';
 
 /** Flere kort enn dette folder seg bak «Vis alle N» (nettets `PICKER_COLLAPSED_CARDS`). */
 export const PICKER_COLLAPSED_CARDS = 16;
@@ -465,6 +465,7 @@ export function TeePerPlayer({
   onTeeBox: (userId: string, teeBoxId: string) => void;
 }) {
   const { colors } = useTheme();
+  const wrap = useWrappingRow();
   return (
     <View testID="create-tee-per-player">
       <Text style={[styles.kicker, { color: colors.muted }]} accessibilityRole="header">
@@ -484,7 +485,7 @@ export function TeePerPlayer({
               style={[styles.teeRow, i > 0 && { borderTopWidth: 1, borderTopColor: colors.divider }]}
               testID={`create-tee-row-${p.userId}`}
             >
-              <LineText style={[styles.teeName, { color: colors.text }]}>
+              <LineText style={[styles.teeName, wrap.text, { color: colors.text }]}>
                 {nameOf(p.userId)}
               </LineText>
               <PlayerTeeSigns

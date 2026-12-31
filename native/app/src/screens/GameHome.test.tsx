@@ -213,6 +213,9 @@ describe('RosterRow', () => {
     );
     expect(screen.getByTestId('roster-marks-s')).toHaveTextContent('Flight 1');
     expect(screen.getByTestId('roster-status-s')).toHaveTextContent('Levert');
+    // #3044, jest står på stor skrift: statusen går under navnet.
+    expect(screen.getByTestId('roster-row-s')).toHaveStyle({ flexWrap: 'wrap' });
+    expect(screen.getByTestId('roster-name-s')).toHaveStyle({ flexGrow: 1, flexShrink: 0, flexBasis: '70%' });
     // Haken er dekor — ordet bærer meningen — så skjermleseren ser den ikke.
     expect(screen.queryByTestId('roster-status-check-s')).toBeNull();
     expect(screen.getByTestId('roster-status-check-s', HIDDEN)).toBeTruthy();
@@ -1713,7 +1716,8 @@ describe('GameHome — kontingent og premiebord (#2749)', () => {
 
     expect(screen.getByTestId('prize-table-toggle').props.accessibilityState).toMatchObject({ expanded: true });
     expect(screen.getByTestId('prize-placement-1')).toHaveTextContent(
-      '11. plass·Middag for to på klubbhusetSponset av Byneset Sport',
+      // Uten prikken: jest står på stor skrift, og da går premien ned på egen linje (#3044).
+      '11. plassMiddag for to på klubbhusetSponset av Byneset Sport',
     );
     expect(screen.getByTestId('prize-placement-1-sponsor')).toHaveTextContent('Sponset av Byneset Sport');
     expect(screen.queryByTestId('prize-placement-2-sponsor')).toBeNull();

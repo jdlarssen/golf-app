@@ -44,6 +44,7 @@ import {
   View,
 } from 'react-native';
 import { Tap } from '../components/Tap';
+import { useWrappingRow } from '../components/LineText';
 import { NO_REJECTION_REASON } from '../../../../lib/games/rejectionReason';
 import { STATUS_LABELS, type GameStatus } from '../../../../lib/games/status';
 import { scoreOwnerForHole } from '../../../../lib/games/scoreOwner';
@@ -943,14 +944,15 @@ export function RosterRow({
   teamNames?: TeamNames;
 }) {
   const { colors, ui } = useTheme();
+  const wrap = useWrappingRow();
   const marks = rosterPlacementMarks(player, gameMode, players, wolfRule, teamNames);
   const kind = rosterStatusKind(player);
   const status = rosterStatus(player, players);
   const checked = kind === 'submitted' || kind === 'approved';
 
   return (
-    <View style={styles.rosterRow} testID={`roster-row-${player.userId}`}>
-      <Text style={[ui.body, styles.rosterName, isMe && styles.meName]}>
+    <View style={[styles.rosterRow, wrap.row]} testID={`roster-row-${player.userId}`}>
+      <Text style={[ui.body, styles.rosterName, wrap.text, isMe && styles.meName]} testID={`roster-name-${player.userId}`}>
         {displayName(player)}
         {isMe ? ' (deg)' : ''}
       </Text>
