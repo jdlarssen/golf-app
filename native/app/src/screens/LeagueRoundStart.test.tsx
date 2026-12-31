@@ -501,7 +501,11 @@ it('et avslag i ruta som ruller med siden, kommer fram: siden går til slutten (
   // Å åpne siden flytter den ikke.
   expect(toEnd).not.toHaveBeenCalled();
   await confirmSetup();
+  const dismiss = jest.spyOn(Keyboard, 'dismiss');
   await fireEvent.press(screen.getByTestId('round-start-submit'));
+  // Tastaturet lukkes, ellers står avslaget bak det.
+  expect(dismiss).toHaveBeenCalledTimes(1);
+  dismiss.mockRestore();
   expect(screen.getByTestId('round-start-refusal')).toBeTruthy();
   expect(toEnd).toHaveBeenCalledTimes(1);
   toEnd.mockRestore();

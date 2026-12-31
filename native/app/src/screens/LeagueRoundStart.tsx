@@ -190,6 +190,8 @@ export function LeagueRoundStart({ navigation, route }: ScreenProps<'LeagueRound
 
   const start = async () => {
     if (starting.current) return;
+    // The room under a held search goes with the keyboard: go to the end of the page without it.
+    if (!bar.fixed) Keyboard.dismiss();
     starting.current = true;
     setPending(true);
     setRefusal(null);
