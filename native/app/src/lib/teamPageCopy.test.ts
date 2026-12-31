@@ -125,6 +125,17 @@ describe('tegningens ord', () => {
     expect(source.signup.teamPage[key].toLowerCase()).toBe(line);
   });
 
+  it('#3192: en spiller med plass på et annet lag er med i runden, som på nettet', () => {
+    const value = team({
+      kind: 'member',
+      myRowId: 'r-Per Hansen',
+      myStatus: 'rejected',
+      members: [{ ...member('Per Hansen', 'rejected'), closedBy: 'self', hasSeat: true }],
+    });
+    expect(teamMetaLine(value)).toBe('Onsdagsgolfen · du er med i runden, men ikke på dette laget');
+    expect(source.signup.teamPage.memberElsewhere).toBe('Du er med i runden, men ikke på dette laget');
+  });
+
   it('raden på runden: «Laget ditt · 2 av 3 har svart ja»', () => {
     expect(teamLinkLine(team())).toBe('Laget ditt · 2 av 3 har svart ja');
   });

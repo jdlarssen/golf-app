@@ -722,7 +722,11 @@ export async function addTeamMemberCore(
   }
   const taken = new Set(seats.onTeam);
   for (const c of team) {
-    if ((c.status === 'pending' || c.status === 'approved') && !seats.elsewhere.has(c.user_id)) {
+    if (
+      (c.status === 'pending' || c.status === 'approved') &&
+      !seats.elsewhere.has(c.user_id) &&
+      !isOffTheTeam(c, captainReq.status, seats)
+    ) {
       taken.add(c.user_id);
     }
   }
@@ -862,6 +866,7 @@ type TeamMemberRow = {
   team_name: string | null;
   team_request_id: string | null;
   decided_by_user_id: string | null;
+  decided_at: string | null;
 };
 
 type CaptainRequestRow = {
@@ -880,7 +885,8 @@ type CaptainRequestRow = {
  *    The organiser placed them, and an old invitation holds no seat here.
  *  - `onTeam`: everyone else with the captain's team number (#3192). They hold
  *    a seat, whatever their request says, and also without one.
- *  - `seated`: everyone on the roster, whatever the team.
+ *  - `teamSeated`: the captain is in the round with a team number.
+ *  - `seated`: everyone in the round now, whatever the team.
  */
 async function readTeamSeats(
   admin: ReturnType<typeof getAdminClient>,
@@ -888,7 +894,7 @@ async function readTeamSeats(
   captainUserId: string | null,
   memberUserIds: string[],
 ): Promise<
-  | { ok: true; elsewhere: Set<string>; onTeam: string[]; seated: Set<string> }
+  | { ok: true; elsewhere: Set<string>; onTeam: string[]; teamSeated: boolean; seated: Set<string> }
   | { ok: false; error: { message?: string } }
 > {
   const { data, error } = await admin
@@ -912,14 +918,50 @@ async function readTeamSeats(
       : (data ?? [])
           .filter((p) => p.team_number === teamNumber && p.withdrawn_at === null && p.user_id !== captainUserId)
           .map((p) => p.user_id);
-  return { ok: true, elsewhere, onTeam, seated: new Set(seatByUser.keys()) };
+  return {
+    ok: true,
+    elsewhere,
+    onTeam,
+    teamSeated: teamNumber !== null && captainSeat?.withdrawn_at === null,
+    seated: new Set((data ?? []).filter((p) => p.withdrawn_at === null).map((p) => p.user_id)),
+  };
 }
 
-/** #3192: `closedBy` on the team page: the player's own no, or the organiser's. */
-function closedBy(
-  row: Pick<TeamMemberRow, 'user_id' | 'status' | 'decided_by_user_id'>,
-): { closedBy?: 'self' | 'organiser' } {
-  if (organiserSaidNo(row)) return { closedBy: 'organiser' };
+/**
+ * #3192: a yes is a seat once the team is in the round. An approved teammate
+ * without a seat on a team that has its seats is off the team, on the page and
+ * when the seats are counted. While the team waits for the organiser nobody has
+ * a seat, and a yes is a yes.
+ */
+function isOffTheTeam(
+  row: { user_id: string; status: RequestStatus },
+  captainStatus: RequestStatus | undefined,
+  seats: { teamSeated: boolean; onTeam: string[] },
+): boolean {
+  return (
+    row.status === 'approved' &&
+    captainStatus === 'approved' &&
+    seats.teamSeated &&
+    !seats.onTeam.includes(row.user_id)
+  );
+}
+
+type DecidedRow = Pick<TeamMemberRow, 'user_id' | 'status' | 'decided_by_user_id' | 'decided_at'>;
+
+/**
+ * #3192: `closedBy` on the team page: the player's own no, or the organiser's.
+ * A captain has no no of their own, so a rejected captain is the organiser's
+ * answer, also when the organiser is the captain. The teammates closed by the
+ * same person at the same time went down with the team.
+ */
+function closedBy(row: DecidedRow, captain: DecidedRow | undefined): { closedBy?: 'self' | 'organiser' } {
+  const teamTurnedDown = captain?.status === 'rejected' && captain.decided_by_user_id !== null;
+  const withTheTeam =
+    teamTurnedDown &&
+    row.status === 'rejected' &&
+    row.decided_by_user_id === captain.decided_by_user_id &&
+    row.decided_at === captain.decided_at;
+  if (withTheTeam || organiserSaidNo(row)) return { closedBy: 'organiser' };
   const closed = row.status === 'rejected' || row.status === 'withdrawn';
   return closed && row.decided_by_user_id === row.user_id ? { closedBy: 'self' } : {};
 }
@@ -971,7 +1013,7 @@ export async function loadTeamDashboard(
   // The caller's own row decides the role.
   const { data: myRow, error: myRowError } = await admin
     .from('game_registration_requests')
-    .select('id, user_id, status, is_team_captain, team_name, team_request_id, decided_by_user_id')
+    .select('id, user_id, status, is_team_captain, team_name, team_request_id, decided_by_user_id, decided_at')
     .eq('game_id', game.id)
     .eq('user_id', userId)
     .maybeSingle<TeamMemberRow>();
@@ -1047,7 +1089,7 @@ export async function loadTeamDashboard(
 
   const { data: allRows, error: allRowsError } = await admin
     .from('game_registration_requests')
-    .select('id, user_id, status, is_team_captain, team_name, team_request_id, decided_by_user_id')
+    .select('id, user_id, status, is_team_captain, team_name, team_request_id, decided_by_user_id, decided_at')
     .or(`id.eq.${captainRequestId},team_request_id.eq.${captainRequestId}`)
     .returns<TeamMemberRow[]>();
   if (allRowsError) throwRead('team rows', allRowsError);
@@ -1070,7 +1112,13 @@ export async function loadTeamDashboard(
   );
   const memberRows = childRows
     .filter((r) => r.id === myRow.id || !seats.elsewhere.has(r.user_id))
-    .map((r) => (seatOnly.has(r.user_id) ? { ...r, status: 'approved' as const } : r));
+    .map((r) => {
+      if (seatOnly.has(r.user_id)) return { ...r, status: 'approved' as const };
+      // Reads as turned down with nobody named: no swap, and the seat is free.
+      return isOffTheTeam(r, captainRow?.status, seats)
+        ? { ...r, status: 'rejected' as const, decided_by_user_id: null, decided_at: null }
+        : r;
+    });
   const seatedWithoutRow = [...seatOnly].filter((id) => !childRows.some((r) => r.user_id === id));
 
   // Display names, best effort. #2207: a teammate without a name shows as the
@@ -1096,8 +1144,8 @@ export async function loadTeamDashboard(
     kind: myRow.is_team_captain ? 'captain' : 'member',
     game: view,
     myRowId: myRow.id,
-    // As your own row says below: a seat on the team is a yes.
-    myStatus: seatOnly.has(userId) ? 'approved' : myRow.status,
+    // As your own row says below.
+    myStatus: memberRows.find((r) => r.id === myRow.id)?.status ?? myRow.status,
     teamName: captainRow?.team_name ?? myRow.team_name ?? null,
     captain: captainRow
       ? {
@@ -1105,7 +1153,7 @@ export async function loadTeamDashboard(
           userId: captainRow.user_id,
           displayName: usersById.get(captainRow.user_id)?.name ?? null,
           status: captainRow.status,
-          ...closedBy(captainRow),
+          ...closedBy(captainRow, captainRow),
         }
       : null,
     members: [
@@ -1115,6 +1163,7 @@ export async function loadTeamDashboard(
         user_id: id,
         status: 'approved' as const,
         decided_by_user_id: null,
+        decided_at: null,
       })),
     ].map((r) => ({
       requestId: r.id,
@@ -1122,7 +1171,7 @@ export async function loadTeamDashboard(
       displayName: usersById.get(r.user_id)?.name ?? null,
       status: r.status,
       isGuest: usersById.get(r.user_id)?.isGuest ?? true,
-      ...closedBy(r),
+      ...closedBy(r, captainRow),
       ...(wasTurnedDown(r) ? { turnedDown: true as const } : {}),
       ...(seatOnly.has(r.user_id) ? { seatOnly: true as const } : {}),
       ...(seats.seated.has(r.user_id) ? { hasSeat: true as const } : {}),

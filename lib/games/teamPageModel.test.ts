@@ -100,6 +100,16 @@ describe('teamPageModel', () => {
     ).toBe(answer);
   });
 
+  it.each(['self', 'organiser', undefined] as const)('a seat in the round on another team comes first (%s)', (closedBy) => {
+    expect(
+      ownClosedAnswer({
+        myRowId: 'me',
+        captain: { status: 'rejected', closedBy: 'organiser' },
+        members: [{ requestId: 'me', hasSeat: true, ...(closedBy ? { closedBy } : {}) }],
+      }),
+    ).toBe('elsewhere');
+  });
+
   it('the round started with the team unanswered: the no to one teammate is not a no to the team', () => {
     expect(
       ownClosedAnswer({ myRowId: 'me', captain: { status: 'rejected' }, members: [{ requestId: 'me', closedBy: 'organiser' }] }),

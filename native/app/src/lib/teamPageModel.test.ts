@@ -133,6 +133,12 @@ describe('oppstillingen', () => {
   });
 });
 
+it('#3192: en arrangøren har avslått, står ikke i oppstillingen, uten hos seg selv', () => {
+  const members = [member('Ola', 'approved'), { ...member('Per', 'rejected'), turnedDown: true as const }];
+  expect(teamLineup(team({ members })).map((e) => (e.kind === 'person' ? e.name : e.kind))).toEqual(['Martin Berg', 'Ola', 'free', 'free']);
+  expect(teamLineup(team({ kind: 'member', myRowId: 'r-Per', members })).map((e) => (e.kind === 'person' ? e.name : e.kind))).toContain('Per');
+});
+
 const turnedDownTeam = team({
   myStatus: 'rejected',
   captain: { requestId: 'r-meg', userId: 'u-meg', displayName: 'Martin Berg', status: 'rejected' },

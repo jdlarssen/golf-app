@@ -44,7 +44,7 @@ function renderTeam(
   started = false,
   inCup = false,
   over: {
-    per?: { status?: 'approved'; turnedDown?: true; seatOnly?: true; closedBy?: 'self' | 'organiser' };
+    per?: { status?: 'approved'; turnedDown?: true; seatOnly?: true; hasSeat?: true; closedBy?: 'self' | 'organiser' };
     captainStatus?: 'rejected';
     teamSize?: number;
   } = {},
@@ -263,6 +263,7 @@ describe('TeamDashboardClient — the teammate', () => {
     ['the organiser turned down the team', { closedBy: 'organiser' }, 'rejected', 'Arrangøren sa nei til laget'],
     ['the organiser turned down only them', { closedBy: 'organiser' }, 'approved', 'Arrangøren sa nei til at du ble med'],
     ['nobody answered', { closedBy: undefined }, 'approved', 'Du er ikke påmeldt'],
+    ['a seat on another team', { hasSeat: true }, 'approved', 'Du er med i runden, men ikke på dette laget'],
   ] as const)('#3192: the line under the team name says who answered: %s', (_label, per, captain, line) => {
     renderTeam('member', 'req-per', false, false, false, { per, ...(captain === 'rejected' ? { captainStatus: captain } : {}) });
     expect(screen.getByText(line)).toBeInTheDocument();

@@ -746,6 +746,31 @@ describe('#2840: addTeamMemberCore — fill a free seat with a friend', () => {
     expect(readFriendIdsMock).not.toHaveBeenCalled();
   });
 
+  it('#3192: a teammate taken off the round holds no seat, so a friend can have it', async () => {
+    adminMock = buildSupabaseMock([
+      activeCaptain(),
+      team(
+        { id: CHILD_REQUEST_ID, user_id: MATE_ID, status: 'approved' },
+        { id: OLD_REQUEST_ID, user_id: SECOND_FRIEND_SEAT_ID, status: 'approved' },
+      ),
+      {
+        data: [
+          { user_id: CAPTAIN_ID, team_number: 4, withdrawn_at: null },
+          { user_id: MATE_ID, team_number: 4, withdrawn_at: null },
+        ],
+        error: null,
+      },
+      liveFriend,
+      ...notInRound,
+      { data: { team_number: 4, flight_number: 4, withdrawn_at: null }, error: null },
+      CAPTAIN_DISPLAY,
+      notOnRoster,
+      { data: null, error: null }, // child insert
+      { data: [{ user_id: FRIEND_ID }], error: null }, // upsert
+    ]);
+    expect(await add()).toEqual({ ok: true });
+  });
+
   it('audit 2026-11-20: an old invitation for someone seated on another team holds no seat', async () => {
     adminMock = buildSupabaseMock([
       activeCaptain(),
@@ -964,8 +989,8 @@ describe('loadTeamDashboard', () => {
       // Seats: the captain and the friend on team 1, the pending mate has none.
       {
         data: [
-          { user_id: CAPTAIN_ID, team_number: 1 },
-          { user_id: FRIEND_ID, team_number: 1 },
+          { user_id: CAPTAIN_ID, team_number: 1, withdrawn_at: null },
+          { user_id: FRIEND_ID, team_number: 1, withdrawn_at: null },
         ],
         error: null,
       },
@@ -1083,6 +1108,57 @@ describe('loadTeamDashboard', () => {
       started: undefined,
       yes: undefined,
     });
+  });
+
+  const T1 = '2026-06-10T10:00:00Z';
+  it.each([
+    ['the organiser is the captain', CAPTAIN_ID, T1, 'organiser', 'organiser'],
+    ['the organiser is the teammate', MATE_ID, T1, 'organiser', 'organiser'],
+    ['the teammate said no before the organiser did', MATE_ID, '2026-06-09T10:00:00Z', 'organiser', 'self'],
+  ])("#3192: a team turned down is the organiser's no: %s", async (_label, organiser, mateDecidedAt, captain, mate) => {
+    const row = { status: 'rejected', team_name: 'Lag A', decided_by_user_id: organiser };
+    adminMock = buildSupabaseMock([
+      myRow({ status: 'rejected' }),
+      {
+        data: [
+          { ...row, id: CAPTAIN_REQUEST_ID, user_id: CAPTAIN_ID, is_team_captain: true, team_request_id: null, decided_at: T1 },
+          { ...row, id: CHILD_REQUEST_ID, user_id: MATE_ID, is_team_captain: false, team_request_id: CAPTAIN_REQUEST_ID, decided_at: mateDecidedAt },
+        ],
+        error: null,
+      },
+      { data: [], error: null },
+      { data: [], error: null },
+    ]);
+    const view = await loadTeamDashboard(SHORT_ID, CAPTAIN_ID);
+    if (view.kind !== 'captain') throw new Error(`expected captain, got ${view.kind}`);
+    expect(view.captain?.closedBy).toBe(captain);
+    expect(view.members.map((m) => m.closedBy)).toEqual([mate]);
+  });
+
+  // The captain's team is on the roster, so an approved teammate who is not is off the team.
+  const onRoster = (user_id: string, team_number: number | null, withdrawn_at: string | null = null) => ({ user_id, team_number, withdrawn_at });
+  const approvedMate = { id: CHILD_REQUEST_ID, user_id: MATE_ID, status: 'approved', is_team_captain: false, team_name: 'Lag A', team_request_id: CAPTAIN_REQUEST_ID, decided_by_user_id: MATE_ID, decided_at: T1 };
+  const teamOf = (captainStatus: string): QueryResult => ({
+    data: [
+      { id: CAPTAIN_REQUEST_ID, user_id: CAPTAIN_ID, status: captainStatus, is_team_captain: true, team_name: 'Lag A', team_request_id: null, decided_by_user_id: null, decided_at: null },
+      approvedMate,
+    ],
+    error: null,
+  });
+
+  it.each([
+    ['taken off the round', 'approved', [onRoster(CAPTAIN_ID, 1)], 'rejected', true, undefined],
+    ['withdrawn from the round', 'approved', [onRoster(CAPTAIN_ID, 1), onRoster(MATE_ID, 1, T1)], 'rejected', true, undefined],
+    ['moved to another team', 'approved', [onRoster(CAPTAIN_ID, 1), onRoster(MATE_ID, 2)], 'rejected', true, true],
+    ['on the team', 'approved', [onRoster(CAPTAIN_ID, 1), onRoster(MATE_ID, 1)], 'approved', undefined, true],
+    ['the team waits for the organiser', 'pending', [], 'approved', undefined, undefined],
+    ['the captain has no team number yet', 'approved', [onRoster(CAPTAIN_ID, null)], 'approved', undefined, undefined],
+  ])('#3192: an approved teammate, %s', async (_label, captainStatus, seats, status, turnedDown, hasSeat) => {
+    adminMock = buildSupabaseMock([myRow(approvedMate), teamOf(captainStatus), { data: seats, error: null }, { data: [], error: null }]);
+    const view = await loadTeamDashboard(SHORT_ID, MATE_ID);
+    if (view.kind !== 'member') throw new Error(`expected member, got ${view.kind}`);
+    expect(view.myStatus).toBe(status);
+    expect(view.members.map((m) => [m.status, m.turnedDown, m.closedBy, m.hasSeat])).toEqual([[status, turnedDown, undefined, hasSeat]]);
   });
 
   it('#3192: a player seated on the team counts as on it, with a closed request or with none', async () => {

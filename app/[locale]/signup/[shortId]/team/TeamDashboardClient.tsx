@@ -43,6 +43,7 @@ const OWN_CLOSED_LINE = {
   team: 'memberTeamTurnedDown',
   organiser: 'memberTurnedDown',
   none: 'memberOut',
+  elsewhere: 'memberElsewhere',
 } as const;
 
 type Status = 'pending' | 'approved' | 'rejected' | 'withdrawn';

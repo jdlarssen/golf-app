@@ -7561,6 +7561,7 @@
       "memberTeamTurnedDown": "The organiser turned down the team",
       "memberTurnedDown": "The organiser said no to you joining",
       "memberOut": "You are not signed up",
+      "memberElsewhere": "You are in the round, but not on this team",
       "swap": "Swap with a friend",
       "pickFriend": "Pick a friend",
       "freeSlot": "Free place",
