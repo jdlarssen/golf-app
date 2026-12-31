@@ -49,6 +49,7 @@ function renderTeam(
     ola?: { notInRound: true; hasSeat: undefined };
     captainStatus?: 'rejected';
     teamSize?: number;
+    members?: [];
   } = {},
 ) {
   return render(
@@ -66,7 +67,7 @@ function renderTeam(
       inCup={inCup}
       picker={mode === 'captain' ? { friends: [INGRID], friendLinkPath: null } : null}
       captain={{ requestId: 'cap-1', userId: 'u-cap', displayName: 'Martin Berg', status: over.captainStatus ?? 'approved', ...(over.captainStatus ? { closedBy: 'organiser' as const } : {}) }}
-      members={[
+      members={over.members ?? [
         { requestId: 'req-ola', userId: 'u-ola', displayName: 'Ola Kompis', status: 'approved', isGuest: false, hasSeat: true, ...over.ola },
         { requestId: 'req-kari', userId: 'u-kari', displayName: 'Kari Nord', status: 'pending', isGuest: false, ...over.kari },
         { requestId: 'req-per', userId: 'u-per', displayName: 'Per Hansen', status: 'rejected', isGuest: false, closedBy: 'self', ...over.per },
@@ -223,6 +224,12 @@ describe('TeamDashboardClient — the captain (#2840 del 5)', () => {
     expect(screen.getByText('Påmeldt · 2 av 4 har svart ja')).toBeInTheDocument();
     expect(screen.queryByText('Ledig plass')).toBeNull();
     expect(within(screen.getByTestId('team-row-req-ola')).getByText('Ikke påmeldt')).toBeInTheDocument();
+  });
+
+  it('#3192: with nobody to list, the empty list is not drawn', () => {
+    renderTeam('captain', 'cap-1', false, false, false, { captainStatus: 'rejected', members: [] });
+    expect(screen.queryByTestId('team-rows')).toBeNull();
+    expect(screen.getByText('Laget er ikke påmeldt')).toBeInTheDocument();
   });
 
   it('#2840: a new screen moves focus to its heading, and back again on «Avbryt»', async () => {

@@ -446,6 +446,7 @@ function TeamView({
   // A teammate sees the captain in the list and not themselves; the captain
   // sees the teammates.
   const rows = isCaptain ? members : members.filter((m) => m.requestId !== props.myRowId);
+  const hasRows = (!isCaptain && props.captain !== null) || rows.length > 0 || free > 0;
   const captainFirstName = props.captain
     ? (firstName(props.captain.displayName) ?? props.captain.displayName)
     : t('teamDashCaptainLabel');
@@ -512,101 +513,103 @@ function TeamView({
         ))}
       </ul>
 
-      <ul className="rounded-[18px] bg-surface py-1" data-testid="team-rows">
-        {!isCaptain && props.captain && (
-          <li className="flex min-h-[60px] items-center gap-3 px-3.5 py-2">
-            <Disc initials={nameInitials(props.captain.displayName)} />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-base font-medium text-text">
-                {props.captain.displayName}
-              </span>
-              <span className="mt-0.5 block text-[13px] text-muted">{tp('captain')}</span>
-            </span>
-          </li>
-        )}
-        {rows.map((m) => {
-          const state = memberState(m.status);
-          const actions = canEdit ? menuActions(m) : [];
-          const status =
-            state === 'declined' || m.notInRound
-              ? m.closedBy === 'self'
-                ? 'rejected'
-                : 'notSignedUp'
-              : state;
-          return (
-            <li
-              key={m.requestId}
-              className={`relative flex min-h-[60px] items-center gap-3 px-3.5 py-2 ${state === 'declined' ? 'flex-wrap' : ''}`}
-              data-testid={`team-row-${m.requestId}`}
-            >
-              <Disc initials={nameInitials(m.displayName)} />
-              <span className="min-w-0 flex-[1_1_5rem]">
-                <span className="block truncate text-base font-medium text-text">{m.displayName}</span>
-                <span
-                  className={`mt-0.5 block text-[13px] ${
-                    state === 'pending' ? 'text-warning-text' : 'text-muted'
-                  }`}
-                >
-                  {t(`memberStatus.${status}`)}
+      {hasRows && (
+        <ul className="rounded-[18px] bg-surface py-1" data-testid="team-rows">
+          {!isCaptain && props.captain && (
+            <li className="flex min-h-[60px] items-center gap-3 px-3.5 py-2">
+              <Disc initials={nameInitials(props.captain.displayName)} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-base font-medium text-text">
+                  {props.captain.displayName}
                 </span>
+                <span className="mt-0.5 block text-[13px] text-muted">{tp('captain')}</span>
               </span>
-              {canSwap && state === 'declined' && !m.turnedDown && props.picker && (
+            </li>
+          )}
+          {rows.map((m) => {
+            const state = memberState(m.status);
+            const actions = canEdit ? menuActions(m) : [];
+            const status =
+              state === 'declined' || m.notInRound
+                ? m.closedBy === 'self'
+                  ? 'rejected'
+                  : 'notSignedUp'
+                : state;
+            return (
+              <li
+                key={m.requestId}
+                className={`relative flex min-h-[60px] items-center gap-3 px-3.5 py-2 ${state === 'declined' ? 'flex-wrap' : ''}`}
+                data-testid={`team-row-${m.requestId}`}
+              >
+                <Disc initials={nameInitials(m.displayName)} />
+                <span className="min-w-0 flex-[1_1_5rem]">
+                  <span className="block truncate text-base font-medium text-text">{m.displayName}</span>
+                  <span
+                    className={`mt-0.5 block text-[13px] ${
+                      state === 'pending' ? 'text-warning-text' : 'text-muted'
+                    }`}
+                  >
+                    {t(`memberStatus.${status}`)}
+                  </span>
+                </span>
+                {canSwap && state === 'declined' && !m.turnedDown && props.picker && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="chip"
+                    className="h-auto! min-h-11 shrink! whitespace-normal!"
+                    onClick={() => go({ kind: 'pick', replace: m })}
+                    data-testid="team-swap"
+                  >
+                    {tt('swap')}
+                  </Button>
+                )}
+                {actions.length > 0 && (
+                  <RowMenu
+                    menuKey={m.requestId}
+                    name={m.displayName}
+                    actions={actions}
+                    open={menuFor === m.requestId}
+                    onToggle={(open) => setMenuFor(open ? m.requestId : null)}
+                    busy={isPending}
+                    onPick={(action) => {
+                      if (action === 'resend') {
+                        setMenuFor(null);
+                        refocusMenu.current = m.requestId;
+                        runAction(
+                          `resend:${m.requestId}`,
+                          () => onListedRow(resendTeamInvite(m.requestId, props.shortId)),
+                          tt('resent', { firstName: firstName(m.displayName) ?? m.displayName }),
+                        );
+                      } else {
+                        go({ kind: 'confirm', action, member: m });
+                      }
+                    }}
+                  />
+                )}
+              </li>
+            );
+          })}
+          {Array.from({ length: free }, (_, i) => (
+            <li key={`free-${i}`} className="flex min-h-[60px] flex-wrap items-center gap-3 px-3.5 py-2">
+              <Disc tone="empty" />
+              <span className="min-w-0 flex-[1_1_5rem] text-base font-medium text-muted">{tt('freeSlot')}</span>
+              {canEdit && props.picker && (
                 <Button
                   type="button"
                   variant="outline"
                   size="chip"
                   className="h-auto! min-h-11 shrink! whitespace-normal!"
-                  onClick={() => go({ kind: 'pick', replace: m })}
-                  data-testid="team-swap"
+                  onClick={() => go({ kind: 'pick', replace: null })}
+                  data-testid="team-pick-friend"
                 >
-                  {tt('swap')}
+                  {tt('pickFriend')}
                 </Button>
               )}
-              {actions.length > 0 && (
-                <RowMenu
-                  menuKey={m.requestId}
-                  name={m.displayName}
-                  actions={actions}
-                  open={menuFor === m.requestId}
-                  onToggle={(open) => setMenuFor(open ? m.requestId : null)}
-                  busy={isPending}
-                  onPick={(action) => {
-                    if (action === 'resend') {
-                      setMenuFor(null);
-                      refocusMenu.current = m.requestId;
-                      runAction(
-                        `resend:${m.requestId}`,
-                        () => onListedRow(resendTeamInvite(m.requestId, props.shortId)),
-                        tt('resent', { firstName: firstName(m.displayName) ?? m.displayName }),
-                      );
-                    } else {
-                      go({ kind: 'confirm', action, member: m });
-                    }
-                  }}
-                />
-              )}
             </li>
-          );
-        })}
-        {Array.from({ length: free }, (_, i) => (
-          <li key={`free-${i}`} className="flex min-h-[60px] flex-wrap items-center gap-3 px-3.5 py-2">
-            <Disc tone="empty" />
-            <span className="min-w-0 flex-[1_1_5rem] text-base font-medium text-muted">{tt('freeSlot')}</span>
-            {canEdit && props.picker && (
-              <Button
-                type="button"
-                variant="outline"
-                size="chip"
-                className="h-auto! min-h-11 shrink! whitespace-normal!"
-                onClick={() => go({ kind: 'pick', replace: null })}
-                data-testid="team-pick-friend"
-              >
-                {tt('pickFriend')}
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
+          ))}
+        </ul>
+      )}
 
       {!props.signupsClosed && !teamClosed && onTeam && (
         <p className="rounded-2xl bg-surface px-3.5 py-3 text-sm leading-snug text-muted">
