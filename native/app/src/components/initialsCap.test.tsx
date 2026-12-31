@@ -1,0 +1,47 @@
+// #3044: initialene står i en sirkel med fast mål. Uten tak på skriften ble de kuttet
+// av sirkelen. Testen leser koden, så et nytt navnemerke uten tak også blir funnet.
+/* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikken heises over importene */
+import { render } from '@testing-library/react-native';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { textsAbove } from '../test/textCaps';
+import { DISC_TEXT_CAP } from '../theme';
+import { TeamDisc } from './signup/TeamParts';
+
+jest.mock('../supabase', () => require('../test/supabaseMock'));
+
+const SRC = join(__dirname, '..');
+
+function files(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return files(path);
+    return /\.tsx$/.test(entry.name) && !/\.test\.tsx$/.test(entry.name) ? [path] : [];
+  });
+}
+
+/** Each innermost `<Text …>…</Text>` in the source, from the opening to the closing tag. */
+function texts(source: string): string[] {
+  return [...source.matchAll(/<Text\b(?:(?!<Text\b|<\/Text>)[\s\S])*<\/Text>/g)].map((match) => match[0]);
+}
+
+/** Initials of a person: `nameInitials(…)`, `x.initials`, `{initials …}`, `{cell.initial}`. */
+const INITIALS = /nameInitials\(|initialsOf\(|[iI]nitials\b(?!Text)|\.initial\b/;
+const HAS_CAP = /maxFontSizeMultiplier=|allowFontScaling=\{false\}/;
+
+it('initialene i et navnemerke har alltid et tak på skriften', () => {
+  const found = files(SRC).flatMap((path) =>
+    texts(readFileSync(path, 'utf8'))
+      .filter((text) => INITIALS.test(text))
+      .map((text) => ({ where: relative(SRC, path), text })),
+  );
+  // Testen skal ikke bli grønn av at søket slutter å treffe.
+  expect(found.length).toBeGreaterThan(20);
+  expect(found.filter(({ text }) => !HAS_CAP.test(text)).map(({ where, text }) => `${where}: ${text.replace(/\s+/g, ' ').slice(0, 90)}`)).toEqual([]);
+});
+
+// Lagskiva får bokstavene som `label`, så søket over ser dem ikke.
+it.each(['lg', 'md', 'sm'] as const)('lagskiva (%s) og kapteinmerket har samme tak', async (size) => {
+  await render(<TeamDisc kind="other" label="MW" size={size} captain ground="white" testID="disc" />);
+  expect(textsAbove('disc', DISC_TEXT_CAP)).toEqual([]);
+});

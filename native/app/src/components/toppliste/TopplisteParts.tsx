@@ -12,7 +12,7 @@ import type {
 } from '../../lib/toppliste';
 import { TOPPLISTE_TABS } from '../../lib/toppliste';
 import { TOPPLISTE_TEXT } from '../../lib/topplisteCopy';
-import { FONTS, PILL, fraunces, interLine, TAP, useTheme, withAlpha } from '../../theme';
+import { DISC_TEXT_CAP, FONTS, PILL, fraunces, interLine, TAP, useTheme, withAlpha } from '../../theme';
 import { RankMedal } from '../RankMedal';
 
 /** Metallene og krem-tonene på skogflaten er like i begge drakter (designet). Æreslista (#2894) deler dem. */
@@ -82,7 +82,7 @@ export function TopplisteYou({ you }: { you: TopplisteYouModel }) {
       testID="toppliste-you"
     >
       <View style={[styles.youAvatar, { backgroundColor: colors.primarySoft }]} accessibilityElementsHidden>
-        <Text style={[styles.youInitials, { color: colors.primary }]}>{you.initials}</Text>
+        <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.youInitials, { color: colors.primary }]}>{you.initials}</Text>
       </View>
       <View style={styles.flex}>
         <Text numberOfLines={1} style={[styles.youTitle, { color: colors.text }]}>
@@ -113,7 +113,7 @@ export function TopplisteLeader({ leader }: { leader: TopplisteLeaderModel }) {
       testID="toppliste-leader"
     >
       <View style={styles.leaderRing} importantForAccessibility="no-hide-descendants">
-        <Text style={styles.leaderInitials}>{leader.initials}</Text>
+        <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={styles.leaderInitials}>{leader.initials}</Text>
       </View>
       <View style={styles.flex}>
         <Text numberOfLines={1} style={styles.leaderLabel}>

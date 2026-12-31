@@ -32,7 +32,7 @@ import {
 import { bagTagModel } from '../lib/bagTag';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { FONTS, PILL, interLine, useTheme, withAlpha } from '../theme';
+import { DISC_TEXT_CAP, FONTS, PILL, interLine, useTheme, withAlpha } from '../theme';
 
 /** Det skjermen viser. `connected` er etter trykket på «Bli venner». */
 type Shown =
@@ -182,7 +182,7 @@ export function FriendLink({ navigation, route }: ScreenProps<'FriendLink'>) {
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
             >
-              <Text style={[styles.initialsText, { color: colors.surfaceStrong }]}>{initialsOf(name)}</Text>
+              <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.initialsText, { color: colors.surfaceStrong }]}>{initialsOf(name)}</Text>
             </View>
             <Text style={[styles.body, styles.heroText, { color: withAlpha(colors.onStrongWarm, 0.85) }]}>
               {friendLinkConnectCard(name)}

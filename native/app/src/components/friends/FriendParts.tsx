@@ -7,7 +7,7 @@ import { Children, Fragment, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import { nameInitials } from '../../../../../lib/names/initials';
-import { FONTS, PILL, TAP, useTheme } from '../../theme';
+import { DISC_TEXT_CAP, FONTS, PILL, TAP, useTheme } from '../../theme';
 
 export type AvatarTone = 'strong' | 'soft' | 'warm';
 
@@ -85,7 +85,7 @@ export function Avatar({
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Text style={[styles.avatarText, AVATAR_TEXT[size], { color: look.ink }]}>
+      <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.avatarText, AVATAR_TEXT[size], { color: look.ink }]}>
         {initials ?? nameInitials(name)}
       </Text>
     </View>

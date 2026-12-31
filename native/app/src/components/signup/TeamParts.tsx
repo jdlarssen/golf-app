@@ -13,7 +13,7 @@ import { Tap } from '../Tap';
 import { fetchOwnProfile } from '../../data/profile';
 import { useSession } from '../../session';
 import { TEAM_SIGNUP_TEXT } from '../../lib/teamSignupCopy';
-import { FONTS, PILL, fraunces, interLine, useTheme } from '../../theme';
+import { DISC_TEXT_CAP, FONTS, PILL, fraunces, interLine, useTheme } from '../../theme';
 import { UtslagHakeIcon } from '../icons/Icons';
 
 export type DiscKind = 'me' | 'other' | 'empty' | 'unknown';
@@ -64,6 +64,7 @@ export const TeamDisc = forwardRef<
       testID={testID}
     >
       <Text
+        maxFontSizeMultiplier={DISC_TEXT_CAP}
         style={[
           dashed ? styles.markText : size === 'lg' ? styles.lgText : size === 'md' ? styles.mdText : styles.smText,
           { color: ink },
@@ -81,7 +82,7 @@ export const TeamDisc = forwardRef<
       ) : null}
       {captain ? (
         <View style={[styles.band, { backgroundColor: colors.accent, borderColor: ground }]} testID={testID ? `${testID}-captain` : undefined}>
-          <Text style={[styles.bandText, { color: colors.onAccent }]}>{TEAM_SIGNUP_TEXT.captainBadge}</Text>
+          <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.bandText, { color: colors.onAccent }]}>{TEAM_SIGNUP_TEXT.captainBadge}</Text>
         </View>
       ) : null}
     </View>

@@ -54,7 +54,7 @@ import {
 } from '../lib/leagueCopy';
 import { formatHcpNb } from '../lib/profileCopy';
 import type { ScreenProps } from '../navigation';
-import { FONTS, PILL, TAP, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
+import { DISC_TEXT_CAP, FONTS, PILL, TAP, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 type Lock = 'delivered' | 'in_progress' | null;
 
@@ -408,7 +408,7 @@ function PlayerRow({
           disabled ? styles.dim : null,
         ]}
       >
-        <Text style={[styles.avatarText, { color: colors.primary }]}>
+        <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.avatarText, { color: colors.primary }]}>
           {nameInitials(participant.fullName ?? participant.name)}
         </Text>
       </View>

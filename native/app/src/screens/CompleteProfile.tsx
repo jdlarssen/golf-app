@@ -44,7 +44,7 @@ import {
   onboardingGameTitle,
   onboardingPreviewHcp,
 } from '../lib/profileCopy';
-import { FONTS, PILL, fraunces, frauncesFamily, useTheme, withAlpha, TITLE_TEXT_CAP } from '../theme';
+import { DISC_TEXT_CAP, FONTS, PILL, fraunces, frauncesFamily, useTheme, withAlpha, TITLE_TEXT_CAP } from '../theme';
 import { asLevel } from './EditProfile';
 import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
 import { StatusBarBand } from '../components/StatusBarBand';
@@ -258,7 +258,7 @@ export function CompleteProfile({
             style={[styles.previewRow, { backgroundColor: colors.surface, borderColor: colors.border }]}
           >
             <View style={[styles.avatar, { backgroundColor: colors.primarySoft }]}>
-              <Text style={[styles.avatarText, { color: colors.primary }]}>
+              <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.avatarText, { color: colors.primary }]}>
                 {shownName ? nameInitials(shownName) : ''}
               </Text>
             </View>

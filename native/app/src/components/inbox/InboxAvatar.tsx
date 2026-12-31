@@ -10,7 +10,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import type { NotificationIconName } from '../../../../../lib/notifications/icons';
 import type { InboxAvatar as InboxAvatarData } from '../../../../../lib/notifications/inboxSections';
-import { FONTS, fraunces, interLine, useTheme } from '../../theme';
+import { DISC_TEXT_CAP, FONTS, fraunces, interLine, useTheme } from '../../theme';
 import {
   FlaggIcon,
   KalenderIcon,
@@ -87,7 +87,7 @@ export function InboxAvatar({ avatar }: { avatar: InboxAvatarData }) {
   if (discs.length === 1) {
     return (
       <View style={[styles.disc, { backgroundColor: discs[0]!.backgroundColor }]} testID="inbox-initials">
-        <Text style={[styles.initials, { color: discs[0]!.ink }]}>{discs[0]!.text}</Text>
+        <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.initials, { color: discs[0]!.ink }]}>{discs[0]!.text}</Text>
       </View>
     );
   }
@@ -99,7 +99,7 @@ export function InboxAvatar({ avatar }: { avatar: InboxAvatarData }) {
           style={[styles.ring, { backgroundColor: colors.surface }, i > 0 && styles.overlapped]}
         >
           <View style={[styles.disc, { backgroundColor: disc.backgroundColor }]}>
-            <Text style={[styles.initials, { color: disc.ink }]}>{disc.text}</Text>
+            <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.initials, { color: disc.ink }]}>{disc.text}</Text>
           </View>
         </View>
       ))}

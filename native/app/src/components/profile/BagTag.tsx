@@ -50,7 +50,7 @@ import {
   handicapSeasonChange,
   handicapSeasonChangeSpoken,
 } from '../../lib/profileCopy';
-import { centeredLineTop, FONTS, fraunces, frauncesNormalLine, useTheme } from '../../theme';
+import { DISC_TEXT_CAP, centeredLineTop, FONTS, fraunces, frauncesNormalLine, useTheme } from '../../theme';
 import { FriendQrSheet } from './FriendQrSheet';
 import { QrCode } from './QrCode';
 
@@ -138,7 +138,7 @@ export function BagTag({
         </View>
         {qr === null ? (
           <View {...hidden} style={[styles.ring, { borderColor: `${colors.accent}B3` }]}>
-            <Text style={[styles.initials, warm]}>{model?.initials ?? ''}</Text>
+            <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.initials, warm]}>{model?.initials ?? ''}</Text>
           </View>
         ) : qr === 'loading' ? (
           <View

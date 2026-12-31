@@ -58,7 +58,7 @@ import { formatHcpNb } from '../../lib/profileCopy';
 import { PLAYERS_TEXT, TEAMS_TEXT } from '../../lib/teamsCopy';
 import type { TeeGenderAvailability } from '../../lib/teeChoice';
 import type { DraftPlayer, TeeGenderUi } from '../../lib/wizardPayload';
-import { FONTS, PILL, interLine, useTheme } from '../../theme';
+import { DISC_TEXT_CAP, FONTS, PILL, interLine, useTheme } from '../../theme';
 import { GuestForm } from './GuestForm';
 import { InviteEmailForm, InviteEmailList } from './InviteEmailFields';
 import { linkTarget, MiniChip, Note } from './primitives';
@@ -550,7 +550,7 @@ function PlayerCard({
           { backgroundColor: selected ? colors.surfaceStrong : colors.surface2 },
         ]}
       >
-        <Text style={[styles.initials, { color: selected ? colors.onStrong : colors.muted }]}>
+        <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.initials, { color: selected ? colors.onStrong : colors.muted }]}>
           {nameInitials(person.pending ? null : person.name)}
         </Text>
       </View>

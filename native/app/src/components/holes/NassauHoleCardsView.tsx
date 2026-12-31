@@ -32,7 +32,7 @@ import {
 } from '../../lib/holesCopy';
 import { nameLookup, shortNameLookup } from '../../lib/leaderboardModel';
 import { NASSAU_BOARD_TEXT, NASSAU_CARD_KICKER } from '../../lib/nassauBoardCopy';
-import { FONTS, fraunces, interLine, TAP, useTheme, winCoin } from '../../theme';
+import { DISC_TEXT_CAP, FONTS, fraunces, interLine, TAP, useTheme, winCoin } from '../../theme';
 import { ChevronIcon, TilbakeIcon } from '../icons/Icons';
 import { HolesFooter } from './holesShared';
 
@@ -208,14 +208,14 @@ function MatchCard({
         <Text style={[styles.matchLabel, { color: colors.muted }]}>{kicker}</Text>
         {winner !== null ? (
           <View style={[styles.matchCoin, { backgroundColor: won.fill }]} testID={`nassau-match-${match.key}-coin`}>
-            <Text style={[styles.initials, { color: won.ink }]}>{names.initials(winner)}</Text>
+            <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.initials, { color: won.ink }]}>{names.initials(winner)}</Text>
           </View>
         ) : match.outcome === 'tied' ? (
           <View
             style={[styles.matchCoin, styles.dashed, { borderColor: colors.scoreUnsetFg }]}
             testID={`nassau-match-${match.key}-coin`}
           >
-            <Text style={[styles.equals, { color: colors.muted }]}>=</Text>
+            <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.equals, { color: colors.muted }]}>=</Text>
           </View>
         ) : null}
         <Text style={[styles.matchName, { color: colors.text }]} testID={`nassau-match-${match.key}-name`}>
@@ -297,9 +297,9 @@ function CoinRow({
                 testID={`nassau-coin-${h.holeNumber}-${h.outcome}${isSelected ? '-selected' : ''}`}
               >
                 {winner !== null ? (
-                  <Text style={[styles.initials, { color: won.ink }]}>{names.initials(winner)}</Text>
+                  <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.initials, { color: won.ink }]}>{names.initials(winner)}</Text>
                 ) : h.outcome === 'tied' ? (
-                  <Text style={[styles.equals, { color: colors.muted }]}>=</Text>
+                  <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.equals, { color: colors.muted }]}>=</Text>
                 ) : null}
               </View>
             </Tap>

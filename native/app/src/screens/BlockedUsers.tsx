@@ -28,7 +28,7 @@ import {
 } from '../lib/moderationCopy';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { FONTS, PILL, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
+import { DISC_TEXT_CAP, FONTS, PILL, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 type Load =
   | { state: 'loading' }
@@ -152,7 +152,7 @@ export function BlockedUsers(_props: ScreenProps<'BlockedUsers'>) {
                 testID={`blocked-row-${person.userId}`}
               >
                 <View style={[styles.avatar, { backgroundColor: colors.surfaceStrong }]} accessibilityElementsHidden>
-                  <Text style={[styles.avatarText, { color: colors.onStrong }]}>{nameInitials(person.name)}</Text>
+                  <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.avatarText, { color: colors.onStrong }]}>{nameInitials(person.name)}</Text>
                 </View>
                 <View style={styles.texts}>
                   <Text style={[styles.name, { color: colors.text }]}>{personName(person.name)}</Text>

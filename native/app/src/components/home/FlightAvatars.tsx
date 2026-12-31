@@ -27,7 +27,7 @@ import {
   companionsOf,
 } from '../../lib/flightRoster';
 import { companionsLabel, moreAvatars } from '../../lib/homeCopy';
-import { FONTS, useTheme } from '../../theme';
+import { DISC_TEXT_CAP, FONTS, useTheme } from '../../theme';
 
 export function FlightAvatars({
   players,
@@ -73,7 +73,7 @@ export function FlightAvatars({
           style={[styles.disc, size, { backgroundColor: self ? colors.primary : otherFill }]}
           testID={self ? `${testID}-self` : `${testID}-disc`}
         >
-          <Text style={[initials, { color: self ? selfInk : colors.primary }]}>
+          <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[initials, { color: self ? selfInk : colors.primary }]}>
             {nameInitials(playerName(player))}
           </Text>
         </View>
