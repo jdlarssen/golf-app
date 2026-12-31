@@ -7,7 +7,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import type { NativeStackHeaderProps } from '@react-navigation/native-stack';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { themeFor } from '../theme';
 import { boardHeader, kickerHeader } from './KickerHeader';
 
@@ -100,6 +100,10 @@ it.each(['solo', 'team', 'team-live'] as const)('tavlas bånd (%s): pila går ti
   await rerender(<>{headerElement(true, goBack, band({ text: 'Live · etter 7 hull', live: true }))}</>);
   expect(screen.getByTestId('board-pill')).toBeTruthy();
   expect(screen.getByTestId('board-pill-dot')).toBeTruthy();
+  // #3044: med stor tekst bryter merket i stedet for å gå ut over kanten.
+  expect(screen.getByTestId('board-pill')).toHaveStyle({ flexShrink: 1 });
+  expect(screen.getByText('Live · etter 7 hull')).toHaveStyle({ flexShrink: 1 });
+  expect(StyleSheet.flatten(screen.getByTestId('board-pill').props.style).height).toBeUndefined();
 
   await rerender(<>{headerElement(true, goBack, band({ text: 'Sluttresultat · 18 hull', live: false }))}</>);
   expect(screen.getByTestId('board-pill')).toBeTruthy();

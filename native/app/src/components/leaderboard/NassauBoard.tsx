@@ -26,10 +26,11 @@ import {
   NASSAU_TEXT,
   nassauBoardCopy,
 } from '../../lib/nassauBoardCopy';
-import { FONTS, fraunces, interLine, useTheme, withAlpha } from '../../theme';
+import { FONTS, PILL, fraunces, interLine, useTheme, withAlpha } from '../../theme';
 import { openRoundCardLabel } from '../../lib/roundCardCopy';
 import { CardChevron, CardRow, firstOf, type CardOwnerOf } from './CardRow';
 import { Medal } from './Medal';
+import { RESULT_BOX_TEXT_CAP, RESULT_TEXT_CAP } from './resultTextCap';
 import { SettlementCard } from './SettlementCard';
 
 interface ViewerLine {
@@ -407,19 +408,20 @@ function Panel({
                         size={28}
                         label={String(line.rank)}
                         labelStyle={styles.placeMedal}
+                        maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP}
                       />
                     )
                   ) : (
-                    <Text style={[styles.placeText, { color: colors.text }]}>{placeText}</Text>
+                    <Text maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP} style={[styles.placeText, { color: colors.text }]}>{placeText}</Text>
                   )}
                 </View>
                 <View style={[styles.nameCell, styles.grow]}>
-                  <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>
+                  <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>
                     {displayName}
                   </Text>
                 </View>
-                <Text style={[styles.rowHoles, { color: colors.muted }]}>{holes}</Text>
-                <Text style={[styles.rowScore, { color: colors.text }]}>{score}</Text>
+                <Text maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP} style={[styles.rowHoles, { color: colors.muted }]}>{holes}</Text>
+                <Text maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP} style={[styles.rowScore, { color: colors.text }]}>{score}</Text>
                 {owner ? <CardChevron color={colors.muted} testID={`nassau-row-${line.userId}-chevron`} /> : null}
               </CardRow>
             );
@@ -434,7 +436,7 @@ function GoldDisc({ rank }: { rank: number }) {
   const { colors, scheme } = useTheme();
   return (
     <View style={[styles.gold, { backgroundColor: colors.accent }]} testID="nassau-row-gold">
-      <Text style={[styles.placeMedal, { color: scheme === 'dark' ? colors.onAccent : colors.text }]}>{rank}</Text>
+      <Text maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP} style={[styles.placeMedal, { color: scheme === 'dark' ? colors.onAccent : colors.text }]}>{rank}</Text>
     </View>
   );
 }
@@ -450,12 +452,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     borderWidth: 1,
-    borderRadius: 999,
+    borderRadius: PILL,
     paddingHorizontal: 12,
     paddingVertical: 6,
+    flexShrink: 1,
   },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  pillText: { ...interLine(12, 15), fontFamily: FONTS.sansSemiBold, fontVariant: ['tabular-nums'] },
+  pillText: { ...interLine(12, 15), fontFamily: FONTS.sansSemiBold, fontVariant: ['tabular-nums'], flexShrink: 1 },
   title: { ...fraunces(500, 28, 31), marginTop: 4 },
   subtitle: { ...interLine(13, 16), fontFamily: FONTS.sans, marginTop: 2 },
   tabs: { flexDirection: 'row', gap: 8 },

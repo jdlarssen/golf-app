@@ -29,6 +29,7 @@ import {
   teamLiveRing,
   useTheme,
 } from '../../theme';
+import { RESULT_BOX_TEXT_CAP, RESULT_TEXT_CAP } from './resultTextCap';
 
 /** Plass-kolonnen i tegningen. */
 const PLACE_W = 34;
@@ -109,7 +110,7 @@ function TeamCard({
             style={[winner ? styles.discWinner : styles.disc, { backgroundColor: colors.accent }]}
             testID="board-leader-disc"
           >
-            <Text
+            <Text maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP}
               style={[
                 winner ? styles.discWinnerText : styles.discText,
                 styles.tabular,
@@ -121,9 +122,9 @@ function TeamCard({
             </Text>
           </View>
         ) : row.medal ? (
-          <Medal rank={row.medal} size={32} label={row.place} labelStyle={[styles.discWinnerText, styles.tabular]} />
+          <Medal maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP} rank={row.medal} size={32} label={row.place} labelStyle={[styles.discWinnerText, styles.tabular]} />
         ) : (
-          <Text style={[styles.place, styles.tabular, { color: colors.text }]}>{row.place}</Text>
+          <Text maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP} style={[styles.place, styles.tabular, { color: colors.text }]}>{row.place}</Text>
         )}
       </View>
 
@@ -132,24 +133,24 @@ function TeamCard({
           <View style={styles.shrink}>
             {winner ? (
               <>
-                <Text style={[styles.winnerWord, { color: colors.accentText }]}>{BOARD_TEAM_TEXT.winnerTeam}</Text>
+                <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.winnerWord, { color: colors.accentText }]}>{BOARD_TEAM_TEXT.winnerTeam}</Text>
                 <View style={styles.nameLine}>
-                  <Text style={[styles.winnerTeam, { color: colors.text }]}>{row.name}</Text>
+                  <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.winnerTeam, { color: colors.text }]}>{row.name}</Text>
                   {row.you ? <YouTag /> : null}
                 </View>
               </>
             ) : (
               <View style={styles.nameLine}>
-                <Text style={[styles.name, { color: colors.text }]}>{row.name}</Text>
+                <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.name, { color: colors.text }]}>{row.name}</Text>
                 {row.you ? <YouTag /> : null}
               </View>
             )}
-            <Text style={[styles.members, small]} testID="team-members">
+            <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.members, small]} testID="team-members">
               {row.members}
             </Text>
           </View>
           <View style={styles.totalCol}>
-            <Text
+            <Text maxFontSizeMultiplier={RESULT_TEXT_CAP}
               style={[
                 winner ? styles.totalWinner : styles.total,
                 styles.tabular,
@@ -159,17 +160,17 @@ function TeamCard({
             >
               {row.total}
             </Text>
-            <Text style={[styles.under, styles.tabular, small]} testID={`team-row-${row.teamNumber}-under`}>
+            <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.under, styles.tabular, small]} testID={`team-row-${row.teamNumber}-under`}>
               {row.under}
             </Text>
           </View>
         </View>
         {row.note ? (
-          <Text style={[styles.note, small]} testID="board-tie-note">
+          <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.note, small]} testID="board-tie-note">
             {row.note}
           </Text>
         ) : null}
-        <Text style={[styles.segments, styles.tabular, small]} testID={`team-row-${row.teamNumber}-segments`}>
+        <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.segments, styles.tabular, small]} testID={`team-row-${row.teamNumber}-segments`}>
           {row.segments.map((segment, index) => (
             <Fragment key={segment.label}>
               {index > 0 ? ' · ' : ''}
@@ -189,7 +190,7 @@ function TeamCard({
 function YouTag() {
   const { colors } = useTheme();
   return (
-    <Text style={[styles.you, { color: colors.primary }]} testID="team-you">
+    <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.you, { color: colors.primary }]} testID="team-you">
       {BOARD_TEAM_TEXT.yourTeam}
     </Text>
   );
@@ -222,7 +223,7 @@ function HoleTable({ model }: { model: PatsomeBoardModel }) {
       <View style={styles.tableRowHead}>
         {model.columns.map((column) => (
           <View key={column.teamNumber} style={[columnStyle, styles.headCell, cellFill(column)]}>
-            <Text style={[styles.headText, { color: column.you ? colors.primary : colors.muted }]} numberOfLines={1}>
+            <Text maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP} style={[styles.headText, { color: column.you ? colors.primary : colors.muted }]} numberOfLines={1}>
               {column.label}
             </Text>
           </View>
@@ -237,7 +238,7 @@ function HoleTable({ model }: { model: PatsomeBoardModel }) {
                 const text = hole.cells[index] ?? '—';
                 return (
                   <View key={column.teamNumber} style={[columnStyle, styles.cell, cellFill(column)]}>
-                    <Text
+                    <Text maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP}
                       style={[styles.cellText, styles.tabular, { color: text === '—' ? colors.scoreUnsetFg : colors.text }]}
                       testID={`patsome-cell-${hole.holeNumber}-${column.teamNumber}`}
                     >
@@ -258,14 +259,14 @@ function HoleTable({ model }: { model: PatsomeBoardModel }) {
       style={[styles.tableCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
       testID="patsome-holes"
     >
-      <Text style={[styles.tableHeading, { color: colors.muted }]} accessibilityRole="header">
+      <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.tableHeading, { color: colors.muted }]} accessibilityRole="header">
         {HOLES_TEXT.heading}
       </Text>
       <View style={styles.tableBody}>
         <View style={styles.fixedColumns} testID="patsome-holes-fixed">
           <View style={styles.tableRowHead}>
-            <Text style={[styles.headText, styles.holeCol, { color: colors.muted }]}>{BOARD_TEXT.colHoles}</Text>
-            <Text style={[styles.headText, styles.parCol, { color: colors.muted }]}>{BOARD_TEXT.legendPar}</Text>
+            <Text maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP} style={[styles.headText, styles.holeCol, { color: colors.muted }]}>{BOARD_TEXT.colHoles}</Text>
+            <Text maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP} style={[styles.headText, styles.parCol, { color: colors.muted }]}>{BOARD_TEXT.legendPar}</Text>
           </View>
           {model.groups.map((group) => (
             <Fragment key={group.label}>
@@ -278,10 +279,10 @@ function HoleTable({ model }: { model: PatsomeBoardModel }) {
                   accessibilityLabel={hole.a11y}
                   testID={`patsome-hole-${hole.holeNumber}`}
                 >
-                  <Text style={[styles.holeNumber, styles.holeCol, styles.tabular, { color: colors.text }]}>
+                  <Text maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP} style={[styles.holeNumber, styles.holeCol, styles.tabular, { color: colors.text }]}>
                     {hole.holeNumber}
                   </Text>
-                  <Text style={[styles.par, styles.parCol, styles.tabular, { color: colors.muted }]}>{hole.par}</Text>
+                  <Text maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP} style={[styles.par, styles.parCol, styles.tabular, { color: colors.muted }]}>{hole.par}</Text>
                 </View>
               ))}
             </Fragment>
@@ -302,7 +303,7 @@ function HoleTable({ model }: { model: PatsomeBoardModel }) {
         {groupLines(model.groups).map((line) => (
           <View key={line.label} style={[styles.groupLine, { top: line.top }]} pointerEvents="none">
             <View style={[styles.rule, { backgroundColor: colors.border }]} />
-            <Text style={[styles.groupLabel, { color: colors.muted }]}>{line.label}</Text>
+            <Text maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP} style={[styles.groupLabel, { color: colors.muted }]}>{line.label}</Text>
             <View style={[styles.rule, { backgroundColor: colors.border }]} />
           </View>
         ))}

@@ -6,7 +6,9 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import { summarizeNassau } from '../../../../../lib/leaderboard/nassauBoard';
 import { AFTER_13, fours, nassauResult } from '../../../../../lib/leaderboard/__fixtures__/nassauResult';
 import { NASSAU_BOARD_TEXT } from '../../lib/nassauBoardCopy';
+import { textsAbove } from '../../test/textCaps';
 import { NassauBoard } from './NassauBoard';
+import { RESULT_BOX_TEXT_CAP, RESULT_TEXT_CAP } from './resultTextCap';
 
 const NAMES: Record<string, string> = {
   meg: 'Meg Meg',
@@ -111,6 +113,9 @@ describe('NassauBoard', () => {
     });
     expect(screen.getByTestId('nassau-mark-decided', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByTestId('nassau-row-gold')).toBeTruthy();
+    // #3044: radene har samme tak på teksten som de andre tavlene.
+    expect(textsAbove('nassau-row-gold', RESULT_BOX_TEXT_CAP)).toEqual([]);
+    expect(textsAbove('nassau-row-meg', RESULT_TEXT_CAP)).toEqual([]);
     expect(screen.getByTestId('board-medal-2')).toBeTruthy();
     expect(screen.getByTestId('board-medal-3')).toBeTruthy();
   });

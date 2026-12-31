@@ -3,11 +3,12 @@
 // rekkefølge, gullskiva bare på lederen, prikkene og tegnforklaringen live,
 // likt-linja og ingen hull-kolonne ferdig, «Vis alle» over seks rader, og
 // stripas knapp.
-import { StyleSheet } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Dimensions, StyleSheet } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { SoloBoardModel, SoloBoardRow } from '../../lib/soloBoard';
 import { BoardStrip, SoloBoard } from './SoloBoard';
-import { RESULT_TEXT_CAP } from './resultTextCap';
+import { textsAbove } from '../../test/textCaps';
+import { RESULT_BOX_TEXT_CAP, RESULT_TEXT_CAP } from './resultTextCap';
 
 let mockScheme: 'light' | 'dark' = 'light';
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
@@ -137,13 +138,19 @@ describe('raden åpner kortet (#3113)', () => {
   });
 });
 
-// #2756: kolonnetitlene på den ferdige tavla har samme tak som resultatets topp.
-it('kolonnetitlene har tak bare på den ferdige tavla', async () => {
+// #2756, #3044: «Plass» i en kolonne på 44 deles over 1,42, og «104» i 58 over 1,35.
+it('kolonnetitlene og tallene har tak på begge tavlene', async () => {
+  const withNote = { ...live, rows: [row('a', 1), row('b', 2, { you: true, note: 'note' })] };
   const { rerender } = await render(<SoloBoard model={live} />);
-  expect(screen.getByText('Plass', { includeHiddenElements: true }).props.maxFontSizeMultiplier).toBeUndefined();
-  await rerender(<SoloBoard model={{ ...live, variant: 'finished' }} />);
-  for (const title of ['Plass', 'Spiller', 'total']) {
-    expect(screen.getByText(title, { includeHiddenElements: true }).props.maxFontSizeMultiplier).toBe(RESULT_TEXT_CAP);
+  for (const model of [live, { ...withNote, variant: 'finished' as const }]) {
+    await rerender(<SoloBoard model={model} />);
+    // Bare «…» mellom radene følger telefonen.
+    expect(textsAbove('solo-board', RESULT_TEXT_CAP).filter((text) => text !== '"…"' && !text.includes('Vis'))).toEqual([]);
+    for (const title of ['Plass', 'total']) {
+      expect(screen.getByText(title, { includeHiddenElements: true }).props.maxFontSizeMultiplier).toBe(RESULT_BOX_TEXT_CAP);
+    }
+    expect(textsAbove('board-row-a-total', RESULT_BOX_TEXT_CAP)).toEqual([]);
+    expect(textsAbove('board-row-a-place', RESULT_BOX_TEXT_CAP)).toEqual([]);
   }
 });
 
@@ -187,4 +194,19 @@ describe('kanten rundt tavla (#2931)', () => {
     await render(<SoloBoard model={finished} />);
     expect(slab().borderColor).toBe('#2F3F34');
   });
+});
+
+// #3044: med stor tekst sto det «2. plass · …». Vanlig tekst holder seg på én linje.
+it('stripas linje går over flere linjer bare med stor tekst', async () => {
+  const before = Dimensions.get('window');
+  const strip = <BoardStrip strip={{ kicker: 'k', text: 'linja', action: null }} finished bottom={0} onAction={() => {}} />;
+  try {
+    await act(async () => Dimensions.set({ window: { ...before, fontScale: 1 } }));
+    await render(strip);
+    expect(screen.getByText('linja').props.numberOfLines).toBe(1);
+    await act(async () => Dimensions.set({ window: { ...before, fontScale: 1.35 } }));
+    expect(screen.getByText('linja').props.numberOfLines).toBeUndefined();
+  } finally {
+    await act(async () => Dimensions.set({ window: before }));
+  }
 });

@@ -8,6 +8,8 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet, type TextStyle } from 'react-native';
 import type { TeamBoardModel, TeamBoardRow } from '../../lib/teamBoard';
 import { themeFor } from '../../theme';
+import { textsAbove } from '../../test/textCaps';
+import { RESULT_BOX_TEXT_CAP, RESULT_TEXT_CAP } from './resultTextCap';
 import { TeamBoard, TeamStrip } from './TeamBoard';
 
 const row = (teamNumber: number, rank: number, extra: Partial<TeamBoardRow> = {}): TeamBoardRow => ({
@@ -158,4 +160,14 @@ describe('kortet åpner scorekortet (#3113)', () => {
     // Et lag uten noen å åpne kortet til, er ingen knapp.
     expect(screen.queryByTestId('team-row-3-chevron')).toBeNull();
   });
+});
+
+// #3044: plassen, skiva og avatarene er bokser med fast bredde; resten av raden har mer rom.
+it('radene har tak på teksten på alle lagtavlene', async () => {
+  const { rerender } = await render(<TeamBoard model={live} />);
+  for (const variant of ['live', 'first-half', 'finished'] as const) {
+    await rerender(<TeamBoard model={{ ...live, variant }} />);
+    expect(textsAbove('leaderboard-table', RESULT_TEXT_CAP)).toEqual([]);
+    expect(textsAbove('board-leader-disc', RESULT_BOX_TEXT_CAP)).toEqual([]);
+  }
 });

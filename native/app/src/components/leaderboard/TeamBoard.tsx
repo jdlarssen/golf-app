@@ -40,6 +40,7 @@ import {
   withAlpha,
   type ThemeColors,
 } from '../../theme';
+import { RESULT_BOX_TEXT_CAP, RESULT_TEXT_CAP } from './resultTextCap';
 import { HatchBar, TavleLaasIcon } from '../icons/Icons';
 
 /** Plass-kolonnen i tegningen. */
@@ -154,7 +155,7 @@ function TeamCard({
             style={[winner ? styles.discWinner : styles.disc, { backgroundColor: colors.accent }]}
             testID="board-leader-disc"
           >
-            <Text
+            <Text maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP}
               style={[
                 winner ? styles.discWinnerText : styles.discText,
                 // Blekket på skiva: skogblekket i lys, `onAccent` i natt (tegningen).
@@ -166,42 +167,42 @@ function TeamCard({
             </Text>
           </View>
         ) : row.medal ? (
-          <Medal rank={row.medal} size={32} label={row.place} labelStyle={[styles.discWinnerText, num]} />
+          <Medal maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP} rank={row.medal} size={32} label={row.place} labelStyle={[styles.discWinnerText, num]} />
         ) : (
-          <Text style={[styles.place, { color: colors.text }, num]}>{row.place}</Text>
+          <Text maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP} style={[styles.place, { color: colors.text }, num]}>{row.place}</Text>
         )}
       </View>
 
       <View style={styles.shrink}>
         {winner ? (
           <View style={styles.winnerName}>
-            <Text style={[styles.winnerWord, { color: colors.accentText }]}>{BOARD_TEAM_TEXT.winnerTeam}</Text>
+            <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.winnerWord, { color: colors.accentText }]}>{BOARD_TEAM_TEXT.winnerTeam}</Text>
             <View style={styles.nameLine}>
-              <Text style={[styles.winnerTeam, { color: colors.text }]}>{row.name}</Text>
+              <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.winnerTeam, { color: colors.text }]}>{row.name}</Text>
               {row.you ? <YouTag colors={colors} /> : null}
             </View>
-            <Text style={[styles.members, styles.flush, smallText]}>{row.members}</Text>
+            <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.members, styles.flush, smallText]}>{row.members}</Text>
           </View>
         ) : (
           <>
             <View style={styles.nameLine}>
-              <Text style={[styles.name, { color: colors.text }]}>{row.name}</Text>
+              <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.name, { color: colors.text }]}>{row.name}</Text>
               {avatars ? <Avatars initials={row.initials} fill={fill} colors={colors} /> : null}
               {/* Best ball: lederen har navnelinja på samme linje som avatarene. */}
               {avatars && variant === 'first-half' ? (
-                <Text style={[styles.members, styles.flush, styles.shrink, smallText]} numberOfLines={1}>
+                <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.members, styles.flush, styles.shrink, smallText]} numberOfLines={1}>
                   {row.members}
                 </Text>
               ) : null}
               {row.you ? <YouTag colors={colors} /> : null}
             </View>
             {avatars ? null : (
-              <Text style={[styles.members, smallText]} testID="team-members">
+              <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.members, smallText]} testID="team-members">
                 {row.members}
               </Text>
             )}
             {row.note ? (
-              <Text style={[styles.note, smallText]} testID="board-tie-note">
+              <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.note, smallText]} testID="board-tie-note">
                 {row.note}
               </Text>
             ) : null}
@@ -220,7 +221,7 @@ function TeamCard({
       </View>
 
       <View style={styles.totalCol}>
-        <Text
+        <Text maxFontSizeMultiplier={RESULT_TEXT_CAP}
           testID={`team-row-${row.teamNumber}-total`}
           style={[
             winner ? styles.totalWinner : styles.total,
@@ -230,7 +231,7 @@ function TeamCard({
         >
           {row.total}
         </Text>
-        <Text style={[styles.under, smallText, num]} testID={`team-row-${row.teamNumber}-under`}>
+        <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.under, smallText, num]} testID={`team-row-${row.teamNumber}-under`}>
           {row.under}
         </Text>
       </View>
@@ -244,7 +245,7 @@ function TeamCard({
 
 function YouTag({ colors }: { colors: ThemeColors }) {
   return (
-    <Text style={[styles.you, { color: colors.primary }]} testID="team-you">
+    <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.you, { color: colors.primary }]} testID="team-you">
       {BOARD_TEAM_TEXT.yourTeam}
     </Text>
   );
@@ -269,7 +270,7 @@ function Avatars({ initials, fill, colors }: { initials: string[]; fill: string;
           ]}
           testID="team-avatar"
         >
-          <Text style={[styles.avatarText, { color: colors.avatarInk }]}>{text}</Text>
+          <Text maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP} style={[styles.avatarText, { color: colors.avatarInk }]}>{text}</Text>
         </View>
       ))}
     </View>
@@ -308,7 +309,7 @@ function Dots({
         <HatchBar track={colors.trackBg} hatch={colors.boardHatch} style={styles.hatch} testID="team-hatch" />
       ) : null}
       {note ? (
-        <Text style={[styles.holesNote, { color: small }]}>
+        <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.holesNote, { color: small }]}>
           {note}
           {movement ? (
             <>

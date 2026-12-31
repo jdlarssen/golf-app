@@ -11,6 +11,7 @@ export function Medal({
   label,
   labelStyle,
   allowFontScaling,
+  maxFontSizeMultiplier,
 }: {
   rank: 2 | 3;
   size: number;
@@ -18,6 +19,7 @@ export function Medal({
   label: string;
   labelStyle: StyleProp<TextStyle>;
   allowFontScaling?: boolean;
+  maxFontSizeMultiplier?: number;
 }) {
   const [centre, edge] = rank === 2 ? MEDAL_SILVER_STOPS : MEDAL_BRONZE_STOPS;
   const id = `medal-${rank}`;
@@ -39,7 +41,7 @@ export function Medal({
         </Defs>
         <Circle cx={size / 2} cy={size / 2} r={size / 2} fill={`url(#${id})`} />
       </Svg>
-      <Text allowFontScaling={allowFontScaling} style={[labelStyle, { color: MEDAL_INK }]}>
+      <Text allowFontScaling={allowFontScaling} maxFontSizeMultiplier={maxFontSizeMultiplier} style={[labelStyle, { color: MEDAL_INK }]}>
         {label}
       </Text>
     </View>

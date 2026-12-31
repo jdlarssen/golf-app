@@ -32,6 +32,7 @@ import { Tap } from './Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   FONTS,
+  PILL,
   SUNLIGHT_THEME,
   TAP,
   ThemeScope,
@@ -459,14 +460,16 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 6,
     paddingHorizontal: 12,
-    borderRadius: 999,
+    borderRadius: PILL,
     borderWidth: 1,
     marginRight: 8,
+    flexShrink: 1,
   },
   pillDot: { width: 8, height: 8, borderRadius: 4 },
   pillText: {
     ...interLine(12, 15),
     fontFamily: FONTS.sansSemiBold,
+    flexShrink: 1,
   },
   boardTitle: { paddingHorizontal: 12 },
   boardKicker: {
@@ -482,14 +485,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    height: 24,
+    minHeight: 24,
+    paddingVertical: 4,
     paddingHorizontal: 10,
-    borderRadius: 999,
+    borderRadius: PILL,
+    flexShrink: 1,
   },
   teamPillDot: { width: 6, height: 6, borderRadius: 3 },
   teamPillText: {
     ...interLine(12, 15),
     fontFamily: FONTS.sansSemiBold,
+    flexShrink: 1,
   },
   teamTitle: { paddingHorizontal: 12 },
   teamKicker: {
