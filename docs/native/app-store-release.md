@@ -48,6 +48,11 @@ verdien.
 
 - Xcode 26.4+ (SDK 57-kravet) med Apple-ID-en innlogget (Settings → Accounts), team
   `8C8WCW67J9`. Signering og opplasting er automatisk (`-allowProvisioningUpdates`).
+  **Fra april 2027 holder ikke Xcode 26:** apper som lastes opp, må være bygget med iOS 27
+  SDK eller nyere, altså Xcode 27
+  ([Apple, Submitting](https://developer.apple.com/app-store/submitting/), lest 31.12.2026;
+  siden oppgir ingen dag i april). Vi har ikke prøvd om React Native 0.86 og Expo SDK 57 lar
+  seg bygge med Xcode 27. Ta et prøvebygg i mars med `--no-upload`, før fristen.
 - Node 22 (`source ~/.nvm/nvm.sh && nvm use 22`) og CocoaPods. Skriptet bytter til Node 22
   selv når nvm finnes.
 - `~/.torny-native/dist/ExportOptions.plist` — `method: app-store-connect`,
@@ -414,6 +419,7 @@ trykker «Release This Version»:
 | Kandidat i TestFlight | Paritetsbrudd, prod-avslutning feiler | Ingen offentlig endring har skjedd. Fiks → bump → nytt bygg. Skallet (`1.0 (1)`) er slettet fra repoet; bygget i TestFlight utløper 28.11.2026. |
 | Under review | Avvisning | «Developer Rejected» / fjern fra køen i App Store Connect; fiks; bump; nytt bygg. Ingenting er publisert. |
 | Etter slipp | Kritisk feil i appen | (1) App Store Connect → Pricing and Availability → **Remove from Sale** (oppføringen bort, installerte apper virker). (2) Send en rettet native-versjon (build høyere enn den som er ute) — be om Expedited Review. (3) Alle har hele tiden nettsiden: «bruk tornygolf.no i nettleseren til vi har rettet» er den reelle nød-utgangen. |
+| Rettebygg fra april 2027 | App Store Connect tar ikke imot et bygg laget med Xcode 26 | Bygg med Xcode 27 (iOS 27 SDK), se «Forutsetninger». Prøvebygget i mars skal ha vist at det går. |
 | Data | — | Ingen DB-migrasjon i N8, ingen skjema-endring; appen skriver gjennom de samme kontraktene som web. Uleverte slag i appens kø: åpne appen med nett før du bytter tilbake — køen tømmer seg selv. |
 
 
