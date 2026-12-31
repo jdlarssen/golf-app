@@ -85,7 +85,7 @@ import {
 } from '../data/remind';
 import { withdrawSelf } from '../data/withdrawSelf';
 import type { LocalScore } from '../data/db';
-import { mixedRoundWithdrawText } from '../lib/mixedRoundWithdraw';
+import { mixedRoundOpenHoles, mixedRoundWithdrawText } from '../lib/mixedRoundWithdraw';
 import { useScoreCatchUp } from '../lib/useScoreCatchUp';
 import { describeFailure } from '../lib/actionFeedback';
 import { backTo } from '../lib/backTo';
@@ -723,7 +723,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
 
   // Byttelag (#3209): alle har levert, men et hull uten nok score gir ingen poeng.
   const openHolesArea = (roundScores: readonly LocalScore[] | null) => {
-    const notes = mixedRoundWithdrawText(bundle, roundScores)?.openHoles() ?? [];
+    const notes = mixedRoundOpenHoles(bundle, roundScores);
     return notes.length > 0 ? (
       <View style={styles.noteBox} testID="end-game-open-holes">
         {notes.map((line) => (

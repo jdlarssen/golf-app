@@ -9477,8 +9477,7 @@
     },
     "missing": "Hull {holes} mangler score og teller ikke.",
     "missingInOne": "Hull {holes} mangler score i én av singlene og teller ikke der.",
-    "openAtEnd": "Hull {holes} mangler score fra {names}. Avslutter du nå, gir {count, plural, one {hullet} other {hullene}} ingen poeng.",
-    "openAtEndInOne": "Hull {holes} mangler score fra {names}. Avslutter du nå, gir {count, plural, one {hullet} other {hullene}} ingen poeng i den singelen.",
+    "openAtEnd": "Hull {holes} mangler score fra {names}. Avslutter du nå, gir {what, select, part {hull {part}} other {{count, plural, one {hullet} other {hullene}}}} ingen poeng{one, select, yes { i den singelen} other {}}{moved, select, yes {, og poengene fra hull {movedFrom} faller bort} other {}}.",
     "partWithoutPoints": "Ingen fikk poeng i denne delen.",
     "standing": {
       "leads": "{names} leder med {n} hull. {left} hull igjen.",
@@ -9496,8 +9495,8 @@
       "points": {
         "kept": "Poengene til og med hull {hole} står.",
         "restForPlayer": "{who, select, you {Du} other {{name}}} får ingen poeng for hullene etter det.",
-        "restForAll": "Poeng etter det faller bort for alle.",
-        "noMore": "Det blir ikke flere poeng i runden.",
+        "restForAll": "Poeng etter {same, select, yes {det} other {hull {end}}} faller bort for alle.",
+        "noMore": "Det blir ikke flere poeng etter {same, select, yes {det} other {hull {end}}}.",
         "none": "Poengene i runden faller bort for {who, select, you {deg} other {{name}}}.",
         "nobody": "Runden gir ingen poeng til noen.",
         "unknown": "Poengene til og med det siste hullet {who, select, you {du} other {{name}}} har score på, står."

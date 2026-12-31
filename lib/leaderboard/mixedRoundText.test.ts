@@ -654,17 +654,16 @@ describe('what a withdrawal does to the points', () => {
     withdrawn?: Id[];
     delivered?: Id[];
     setup?: MixedRoundPart[];
-    seatOf?: (id: Id, i: number) => number | null;
   };
   const roundOf = (
     from: Card | null,
-    { withdrawal = 'play_on', withdrawn = [], delivered = [], setup = parts, seatOf = (_id, i) => i + 1 }: Given = {},
+    { withdrawal = 'play_on', withdrawn = [], delivered = [], setup = parts }: Given = {},
   ): RoundToLeave => ({
     scores: from && scoresOf(from),
     config: buildMixedRoundConfig({ parts: setup, withdrawal }),
     players: IDS.map((userId, i) => ({
       userId,
-      seat: seatOf(userId, i),
+      seat: i + 1,
       withdrawn: withdrawn.includes(userId),
       delivered: delivered.includes(userId),
     })),
@@ -744,11 +743,9 @@ describe('what a withdrawal does to the points', () => {
     const setup = [all(1, 18)];
     expect(points(alone, 't', ['s', 'a', 'e'], 'play_on', setup)).toBe(points(four, 't', ['s', 'a', 'e'], 'play_on', setup));
     const given = { withdrawn: ['s', 'a'] as Id[], setup };
-    expect(says(four, given)).toBe('Poengene til og med hull 5 står. Det blir ikke flere poeng i runden.');
-    expect(says(four, { ...given, words: tEn })).toBe('The points through hole 5 stand. There are no more points to win in the round.');
-    expect(says(alone, given)).toBe(
-      'Poengene til og med hull 5 står. Even får ingen poeng for hullene etter det. Det blir ikke flere poeng i runden.',
-    );
+    expect(says(four, given)).toBe('Poengene til og med hull 5 står. Det blir ikke flere poeng etter det.');
+    expect(says(four, { ...given, words: tEn })).toBe('The points through hole 5 stand. There are no more points to win after that.');
+    expect(says(alone, given)).toBe('Poengene til og med hull 5 står. Det blir ikke flere poeng etter det.');
     expect(says({}, given)).toBe('Runden gir ingen poeng til noen.');
     // Two are left, the round ends, or it was over already.
     expect(says(four, { withdrawn: ['s'], setup })).toBeNull();
@@ -756,12 +753,36 @@ describe('what a withdrawal does to the points', () => {
     expect(says(four, { withdrawn: ['s', 'a', 't'], setup })).toBeNull();
   });
 
+  // Even won hole 10 to 14 alone for the team, and Tuva is left with nobody to play against.
+  it('only one plays on: the points they have won on the holes after that are lost too', () => {
+    const later: Card = { ...upTo(9), ...Object.fromEntries([10, 11, 12, 13, 14].map((h) => [h, [null, null, null, 3]])) };
+    const setup = [bestBall(1, 18)];
+    const given = { id: 't' as Id, withdrawn: ['s', 'a'] as Id[], setup };
+    expect(points(later, 'e', ['s', 'a'], 'play_on', setup)).toBe(14);
+    expect(points(later, 'e', ['s', 'a', 't'], 'play_on', setup)).toBe(9);
+    const all = 'Poengene til og med hull 9 står. Poeng etter det faller bort for alle.';
+    expect(says(later, given)).toBe(all);
+    expect(says(later, { ...given, ending: true })).toBe(all);
+  });
+
+  it('only one plays on, and an earlier player had come further: names the hole the points end after', () => {
+    // Selma withdrew after hole 8 and Aksel after hole 3. Even has no score after hole 5.
+    const later: Card = { ...upTo(3), 4: [3, null, 4, 4], 5: [3, null, 4, 4], 6: [3, null, 4, null], 7: [3, null, 4, null], 8: [3, null, 4, null] };
+    const setup = [all(1, 18)];
+    const given = { withdrawn: ['s', 'a'] as Id[], setup };
+    expect(points(later, 's', ['s', 'a', 'e'], 'play_on', setup)).toBeGreaterThan(points(later, 's', ['s', 'a'], 'play_on', setup)!);
+    expect(says(later, given)).toBe(
+      'Poengene til og med hull 5 står. Even får ingen poeng for hullene etter det. Det blir ikke flere poeng etter hull 8.',
+    );
+  });
+
   // The engine scores four seats, so a withdrawn player without one decides nothing.
   it('counts only the players with a seat', () => {
-    const seatOf = (id: Id, i: number) => (id === 's' ? null : i + 1);
-    const later: Card = { ...card, 1: [null, 4, 4, 4] };
-    for (let hole = 2; hole <= 8; hole++) later[hole] = [null, ...card[hole].slice(1)];
-    expect(says(later, { withdrawal: 'stop', withdrawn: ['s'], seatOf })).toMatch(/^Poengene til og med hull 6 står/);
+    const round = roundOf(upTo(12), { withdrawal: 'stop' });
+    const jon = { userId: 'jon', seat: null, withdrawn: true, delivered: false };
+    expect(pointsAfterWithdrawal({ ...round, players: [...round.players, jon] }, { userId: 'e', name: 'Even' }, t)).toMatch(
+      /^Poengene til og med hull 12 står/,
+    );
   });
 
   // The text speaks of the holes only: a part with one sum is not lost by the hole.
@@ -797,8 +818,11 @@ describe('what a withdrawal does to the points', () => {
   });
 
   describe('the holes that are open when the round ends', () => {
-    const notes = (from: Card | null, given: Given = {}, words = t) =>
-      openHoleNotes(roundOf(from, { delivered: [...IDS], ...given }), (id) => NAMES[id], words);
+    const notes = (from: Card | null, given: Given = {}, words = t) => {
+      const { setup = parts, withdrawn = [], withdrawal = 'play_on' } = given;
+      const result = play(setup, from ?? {}, { withdrawn, config: { withdrawal } });
+      return openHoleNotes(result, roundOf(from, { delivered: [...IDS], ...given }), (id) => NAMES[id], words);
+    };
     const LACKS_EVEN: Line = [4, 4, 4, null];
 
     it('names who lacks the score, and what ending does', () => {
@@ -830,6 +854,50 @@ describe('what a withdrawal does to the points', () => {
       ]);
     });
 
+    it('one sum for the part: the open hole takes the whole sum, unless it is won already', () => {
+      const setup = [bestBall(1, 6, { per: 'part', points: 5 }), all(7, 18)];
+      const lacks: Line = [4, 4, null, null];
+      const close = { 1: won(1), 2: won(1), 3: won(3), 4: LEVEL, 5: LEVEL, 6: lacks };
+      const line = 'Hull 6 mangler score fra Tuva og Even. Avslutter du nå, gir hull 1–6 ingen poeng.';
+      expect(play(setup, close).players.map((p) => p.points)).toEqual([0, 0, 0, 0]);
+      expect(notes(close, { setup })).toEqual([line]);
+      expect(notes(close, { setup }, tEn)).toEqual([
+        'Hole 6 has no score from Tuva and Even. If you finish now, holes 1–6 give no points.',
+      ]);
+      expect(notes({ ...close, 5: won(1) }, { setup })).toEqual([]);
+    });
+
+    it('one sum in singles: one match can be lost alone', () => {
+      const setup = [singles(1, 6, { per: 'part', points: 2 }), all(7, 18)];
+      // Selma beats Aksel. Tuva and Even are level, and Even lacks hole 6.
+      const card = { 1: won(1), 2: LEVEL, 3: LEVEL, 4: LEVEL, 5: LEVEL, 6: [4, 4, 4, null] };
+      expect(notes(card, { setup })).toEqual([
+        'Hull 6 mangler score fra Even. Avslutter du nå, gir hull 1–6 ingen poeng i den singelen.',
+      ]);
+      expect(notes({ ...card, 6: [4, null, 4, null] }, { setup })).toEqual([
+        'Hull 6 mangler score fra Aksel og Even. Avslutter du nå, gir hull 1–6 ingen poeng.',
+      ]);
+    });
+
+    it('points moved to the open hole are lost with it', () => {
+      const setup = [all(1, 18, { tie: 'carry' })];
+      const card = { 1: won(1), 2: LEVEL, 3: LEVEL, 4: LACKS_EVEN, 5: won(1) };
+      expect(notes(card, { setup })).toEqual([
+        'Hull 4 mangler score fra Even. Avslutter du nå, gir hullet ingen poeng, og poengene fra hull 2–3 faller bort.',
+      ]);
+      expect(notes(card, { setup }, tEn)).toEqual([
+        'Hole 4 has no score from Even. If you finish now, the hole gives no points, and the points moved from 2–3 are lost.',
+      ]);
+    });
+
+    it('in a round that stops, a withdrawn player who lacks a score before the last hole is named', () => {
+      const setup = [all(1, 18)];
+      const card = { ...upTo(4), 5: LACKS_EVEN, 6: LEVEL };
+      expect(notes(card, { setup, withdrawn: ['e'], withdrawal: 'stop' })).toEqual([
+        'Hull 5 mangler score fra Even. Avslutter du nå, gir hullet ingen poeng.',
+      ]);
+    });
+
     it('says nothing about a card that is not in, a player who has withdrawn, or what is not known', () => {
       const setup = [all(1, 18)];
       expect(notes({ 1: LACKS_EVEN }, { setup, delivered: ['s', 'a', 't'] })).toEqual([]);
@@ -838,6 +906,154 @@ describe('what a withdrawal does to the points', () => {
       expect(notes(null, { setup })).toEqual([]);
       expect(notes({}, { setup })).toEqual([]);
     });
+  });
+});
+
+// The sentences against the engine, over many rounds made up at random: with a
+// share of the strokes, one sum, moved points, gaps in the cards and withdrawals.
+describe('the sentences say what the engine does', () => {
+  let seed = 3209;
+  const random = (below: number) => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return Math.floor((seed / 2147483648) * below);
+  };
+  const pick = <T,>(from: readonly T[]) => from[random(from.length)];
+
+  /** The keys and values of the sentences, one per line. */
+  const keysT: MixedRoundT = (key, values) => (key === 'list' ? `${values?.a},${values?.b}` : `${JSON.stringify([key, values])};`);
+  const read = (sentence: string | null): [string, Record<string, string | number>][] =>
+    (sentence ?? '').split(';').filter((s) => s.trim() !== '').map((s) => JSON.parse(s));
+
+  const makePart = (from: number, to: number): MixedRoundPart => {
+    const per = pick(['hole', 'part'] as const);
+    const pairing = pick(['12-34', '13-24', '14-23'] as const);
+    const points = 1 + random(4);
+    return pick([
+      () => bestBall(from, to, { per, pairing, points }),
+      () => singles(from, to, { per, pairing, points, tie: pick(['none', 'half']) }),
+      () => all(from, to, per === 'hole' ? { per, points, tie: pick(['none', 'carry']) } : { per, points, tie: 'none' }),
+    ])();
+  };
+  const makeSetup = () => {
+    const cuts = [0, ...[6, 9, 12].filter(() => random(2) === 0), 18];
+    return cuts.slice(1).map((to, i) => makePart(cuts[i] + 1, to));
+  };
+  const makeRound = () => {
+    const setup = makeSetup();
+    const lastOf = IDS.map(() => pick([0, 5, 9, 11, 14, 18]) - random(2));
+    const gaps = pick([0, 8, 4]);
+    const card: Card = {};
+    for (let hole = 1; hole <= 18; hole++) {
+      card[hole] = IDS.map((_, i) => (hole > lastOf[i] || (gaps > 0 && random(gaps) === 0) ? null : 3 + random(3)));
+    }
+    const withdrawn = IDS.filter(() => random(4) === 0) as Id[];
+    const withdrawal = pick(['play_on', 'stop'] as const);
+    return { setup, card, withdrawn, withdrawal, handicaps: IDS.map(() => random(30)) };
+  };
+  type Made = ReturnType<typeof makeRound>;
+  const score = ({ setup, handicaps, withdrawal }: Made, card: Card, withdrawn: Id[]) =>
+    play(setup, card, { withdrawn, handicaps, config: { withdrawal } });
+  const pointsOf = (result: MixedRoundResult) => Object.fromEntries(result.players.map((p) => [p.userId, p.points]));
+  const roundFor = ({ setup, withdrawal }: Made, card: Card, withdrawn: Id[]): RoundToLeave => ({
+    scores: Object.entries(card).flatMap(([hole, line]) => line.map((gross, i) => ({ userId: IDS[i], holeNumber: Number(hole), gross }))),
+    config: buildMixedRoundConfig({ parts: setup, withdrawal }),
+    players: IDS.map((userId, i) => ({ userId, seat: i + 1, withdrawn: withdrawn.includes(userId), delivered: true })),
+  });
+  const lastPlayedIn = (card: Card) => Math.max(0, ...Object.keys(card).map(Number).filter((h) => card[h].some((g) => g !== null)));
+  const HOLE_NUMBERS = Array.from({ length: 18 }, (_, i) => i + 1);
+
+  it('when a player withdraws', () => {
+    const seen = new Set<string>();
+    for (let n = 0; n < 1500; n++) {
+      const made = makeRound();
+      const { card, withdrawn } = made;
+      const leaving = pick(IDS.filter((id) => !withdrawn.includes(id)).concat('e'));
+      if (withdrawn.includes(leaving)) continue;
+      const gone = [...withdrawn, leaving];
+      const ending = random(2) === 0;
+      const said = new Map(
+        read(pointsAfterWithdrawal(roundFor(made, card, withdrawn), { userId: leaving, name: 'X' }, keysT, { ending })).map(
+          ([key, values]) => [key.replace('withdraw.points.', ''), values] as const,
+        ),
+      );
+      const before = pointsOf(score(made, card, withdrawn));
+      const result = score(made, card, gone);
+      const after = pointsOf(result);
+      const about = JSON.stringify({ made, leaving, ending, said: [...said], before, after });
+      const others = IDS.filter((id) => id !== leaving);
+      for (const key of said.keys()) seen.add(key);
+
+      // Nobody loses a point without being told.
+      const forAll = said.has('restForAll') || said.has('nobody');
+      if (others.some((id) => after[id] < before[id])) expect(forAll, about).toBe(true);
+      if (after[leaving] < before[leaving]) expect(said.size, about).toBeGreaterThan(0);
+      if (said.has('nobody')) expect(Object.values(after), about).toEqual([0, 0, 0, 0]);
+
+      // After the hole it names, the player gets nothing for the holes.
+      const own = said.get('kept')?.hole ?? 0;
+      if (said.has('restForPlayer') || said.has('none')) {
+        for (const hole of result.holes.filter((h) => h.holeNumber > Number(own))) expect(hole.points[leaving], about).toBe(0);
+      }
+
+      // The others fill in the rest of the round: do they get points for it?
+      if (ending) continue;
+      const rest = said.get('restForAll') ?? said.get('noMore');
+      const end = said.has('nobody') ? 0 : rest ? Number(rest.same === 'yes' ? own : rest.end) : null;
+      const filled: Card = Object.fromEntries(
+        HOLE_NUMBERS.map((h) => [h, card[h].map((gross, i) => gross ?? (gone.includes(IDS[i]) || h <= (end ?? 0) ? null : 3 + random(3)))]),
+      );
+      const later = score(made, filled, gone);
+      const alive = later.holes.filter((h) => h.matches.some((m) => m.contest.status !== 'none')).map((h) => h.holeNumber);
+      if (end !== null) {
+        expect(Math.max(0, ...alive), about).toBeLessThanOrEqual(end);
+        expect(pointsOf(later), about).toEqual(after);
+      } else if (score(made, card, withdrawn).holes[17].matches.some((m) => m.contest.status !== 'none')) {
+        expect(alive, about).toContain(18);
+      }
+    }
+    expect([...seen].sort()).toEqual(['kept', 'noMore', 'nobody', 'none', 'restForAll', 'restForPlayer']);
+  });
+
+  it('when the round is finished with open holes', () => {
+    let lost = 0;
+    for (let n = 0; n < 1500; n++) {
+      const made = makeRound();
+      const { card, withdrawn, withdrawal } = made;
+      const result = score(made, card, withdrawn);
+      const now = pointsOf(result);
+      const notes = openHoleNotes(result, roundFor(made, card, withdrawn), (id) => id, keysT).map((note) => read(note)[0][1]);
+      const about = JSON.stringify({ made, notes, now });
+      const numbers = (list: string | number) =>
+        String(list).split(',').flatMap((range) => {
+          const [from, to = from] = range.split('–').map(Number);
+          return HOLE_NUMBERS.filter((h) => h >= from && h <= to);
+        });
+      const named = new Set(notes.flatMap((note) => numbers(note.holes)));
+
+      for (const note of notes) {
+        expect(note.names, about).not.toBe('');
+        // What it says is lost, gives nothing now.
+        if (note.one === 'yes') continue;
+        const holes = note.what === 'part' ? numbers(note.part) : numbers(note.holes);
+        const { points } = result.parts[result.holes[holes[0] - 1].partIndex];
+        if (note.what === 'part') expect(Object.values(points), about).toEqual([0, 0, 0, 0]);
+        else for (const hole of holes) expect(Object.values(result.holes[hole - 1].points), about).toEqual([0, 0, 0, 0]);
+      }
+
+      // A score that could change the points of a player who plays on is asked for.
+      const stays = IDS.filter((id) => !withdrawn.includes(id));
+      for (let hole = 1; hole <= lastPlayedIn(card); hole++) {
+        if (named.has(hole) || card[hole].every((gross) => gross !== null)) continue;
+        if (!result.holes[hole - 1].matches.some((m) => m.contest.status === 'open')) continue;
+        for (let tries = 0; tries < 3; tries++) {
+          const filled = card[hole].map((gross, i) => gross ?? (withdrawn.includes(IDS[i]) && withdrawal !== 'stop' ? null : 3 + random(3)));
+          const then = pointsOf(score(made, { ...card, [hole]: filled }, withdrawn));
+          expect(stays.map((id) => then[id]), about).toEqual(stays.map((id) => now[id]));
+        }
+      }
+      lost += notes.length;
+    }
+    expect(lost).toBeGreaterThan(300);
   });
 });
 

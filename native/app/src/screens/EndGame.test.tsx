@@ -1708,6 +1708,9 @@ describe('EndGame', () => {
       [player({ userId: mockMe, teamNumber: 1, ...delivered }), player({ userId: MATE, teamNumber: 2, ...delivered }), ...DELIVERED_PAIR],
       { gameMode: 'mixed_round', modeConfig: THREE_BY_SIX },
     );
+    mockBundle.holes = Array.from({ length: 18 }, (_, i) => ({
+      holeNumber: i + 1, parMens: 4, parLadies: 4, parJuniors: 4, strokeIndex: i + 1,
+    }));
     // Hull 5 er alle mot alle, så alle fire må ha score.
     mockScores.rows = [mockMe, MATE, 'selma', 'aksel'].flatMap((id) =>
       holeScores(GAME_ID, id, 9, 4).filter((row) => id !== MATE || row.holeNumber !== 5),
