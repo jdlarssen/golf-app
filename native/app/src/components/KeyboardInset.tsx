@@ -41,16 +41,34 @@
 // The same props also let the first tap through while the keyboard is up, on both
 // platforms (KEYBOARD_TAP_PROPS). The backdrop of a sheet with a text field asks
 // `useKeyboardGuard` first, so there the first tap still only closes the keyboard.
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+//
+// A search field is different: the hits stand below it, and lifting only the field
+// leaves them behind the keyboard. On iOS such a field goes to the top of the screen
+// (`useSearchToTop`), so the hits get all the room the keyboard leaves (#3044).
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from 'react';
 import {
   Keyboard,
   Platform,
+  ScrollView,
   TextInput,
   View,
   type LayoutChangeEvent,
   type ScrollViewProps,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useReduceMotion } from '../lib/useReduceMotion';
 import { useTheme } from '../theme';
 import { useWindowInsets } from './windowInsets';
 
@@ -95,6 +113,71 @@ export function useKeyboardShown(): boolean {
     };
   }, []);
   return shown;
+}
+
+const SearchScroll = createContext<{
+  scroll: RefObject<ScrollView | null>;
+  content: RefObject<View | null>;
+} | null>(null);
+
+/**
+ * The ScrollView of a long screen with a search field on it: the field finds it, and
+ * goes to its top while you type. Otherwise a ScrollView like any other.
+ */
+export function SearchScrollView({ ref, ...props }: ScrollViewProps & { ref?: Ref<ScrollView> }) {
+  const scroll = useRef<ScrollView>(null);
+  const content = useRef<View>(null);
+  const value = useMemo(() => ({ scroll, content }), []);
+  useImperativeHandle<ScrollView | null, ScrollView | null>(ref, () => scroll.current, []);
+  return (
+    <SearchScroll.Provider value={value}>
+      {/* RN types this ref without the null that React gives it before the first draw. */}
+      <ScrollView {...props} ref={scroll} innerViewRef={content as RefObject<View>} />
+    </SearchScroll.Provider>
+  );
+}
+
+/** The air over a search field at the top of the screen. */
+const SEARCH_GAP = 8;
+
+/**
+ * Puts a search field at the top of the screen while you type, so the hits below it
+ * are not behind the keyboard. Put `ref` on a View around the field, and `onFocus` and
+ * `onBlur` on the field. Outside a `SearchScrollView` nothing moves. iOS only.
+ *
+ * It waits for `keyboardDidShow`: before that iOS has not made room for the keyboard,
+ * and its own scroll to the focused field would come after ours.
+ */
+export function useSearchToTop() {
+  const screen = useContext(SearchScroll);
+  const reduceMotion = useReduceMotion();
+  const ref = useRef<View>(null);
+  const focused = useRef(false);
+
+  const toTop = useCallback(() => {
+    const content = screen?.content.current;
+    if (!content || !focused.current) return;
+    ref.current?.measureLayout(content, (_x, y) => {
+      screen.scroll.current?.scrollTo({ y: Math.max(0, y - SEARCH_GAP), animated: !reduceMotion });
+    });
+  }, [screen, reduceMotion]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    const shown = Keyboard.addListener('keyboardDidShow', toTop);
+    return () => shown.remove();
+  }, [toTop]);
+
+  const onFocus = useCallback(() => {
+    focused.current = true;
+    // From another field: the keyboard is already up, and no event comes.
+    if (Platform.OS === 'ios' && Keyboard.isVisible()) toTop();
+  }, [toTop]);
+  const onBlur = useCallback(() => {
+    focused.current = false;
+  }, []);
+
+  return { ref, onFocus, onBlur };
 }
 
 /** Before API 30 Android guesses the keyboard from layout changes, so the events are not certain. */

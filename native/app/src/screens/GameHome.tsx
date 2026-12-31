@@ -147,7 +147,7 @@ import { TICKET_TEXT, approveButton, fieldA11y, stubTotal } from '../lib/ticketC
 import { useGameBundle, useLocalScores, useTeamScores } from '../lib/useGameData';
 import { CoursePositionAsk } from '../components/round/CoursePositionAsk';
 import { useScoreCatchUp } from '../lib/useScoreCatchUp';
-import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
+import { KEYBOARD_SCROLL_PROPS, SearchScrollView, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { FONTS, useTheme } from '../theme';
@@ -603,7 +603,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   );
 
   return (
-    <ScrollView
+    <SearchScrollView
       ref={scrollRef}
       {...KEYBOARD_SCROLL_PROPS}
       // #1954 D3: luften under innholdet står over systemlinja, og ikke mens tastaturet er oppe (useBottomInsetUnlessKeyboard).
@@ -883,7 +883,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
           Viser lagret informasjon — fikk ikke kontakt med serveren.
         </Text>
       ) : null}
-    </ScrollView>
+    </SearchScrollView>
   );
 }
 

@@ -34,6 +34,7 @@
 // linje står i stedet.
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { useSearchToTop } from '../KeyboardInset';
 import { Tap } from '../Tap';
 import { HakeIcon, KonvoluttIcon } from '../icons/Icons';
 import type { RosterCandidate, TeeOption } from '../../data/createGame';
@@ -187,6 +188,7 @@ export function PlayersStep({
   /** #3199: hele sluttspillet har så mange. Alle plassene trekkes, så ingen inviteres på e-post. */
   knockoutSize?: KnockoutSize | null;
 }) {
+  const { ref: searchBox, onFocus: searchFocus, onBlur: searchBlur } = useSearchToTop();
   const { colors, ui } = useTheme();
   const [search, setSearch] = useState('');
   const [openForm, setOpenForm] = useState<'guest' | 'email' | null>(null);
@@ -291,17 +293,21 @@ export function PlayersStep({
         </Note>
       ) : null}
 
-      <TextInput
-        testID="create-player-search"
-        style={[ui.input, styles.search]}
-        value={search}
-        onChangeText={setSearch}
-        placeholder={PLAYERS_TEXT.searchPlaceholder}
-        placeholderTextColor={colors.muted}
-        autoCapitalize="none"
-        autoCorrect={false}
-        accessibilityLabel={PLAYERS_TEXT.searchPlaceholder}
-      />
+      <View ref={searchBox} style={styles.search}>
+        <TextInput
+          testID="create-player-search"
+          style={ui.input}
+          value={search}
+          onChangeText={setSearch}
+          onFocus={searchFocus}
+          onBlur={searchBlur}
+          placeholder={PLAYERS_TEXT.searchPlaceholder}
+          placeholderTextColor={colors.muted}
+          autoCapitalize="none"
+          autoCorrect={false}
+          accessibilityLabel={PLAYERS_TEXT.searchPlaceholder}
+        />
+      </View>
 
       <Text style={[styles.kicker, { color: colors.muted }]} accessibilityRole="header" testID="create-players-kicker">
         {club ? PLAYERS_TEXT.kickerClub : PLAYERS_TEXT.kickerFriends}

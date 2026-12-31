@@ -26,7 +26,6 @@ import {
   AccessibilityInfo,
   Animated,
   Easing,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -66,7 +65,7 @@ import {
   submitTeamLabel,
   teamFormMeta,
 } from '../../lib/teamSignupCopy';
-import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../KeyboardInset';
+import { KEYBOARD_SCROLL_PROPS, SearchScrollView, useBottomInsetUnlessKeyboard } from '../KeyboardInset';
 import { PickerMore } from '../PickerSearch';
 import { BlyantIcon } from '../icons/Icons';
 import { FONTS, PILL, TAP, fraunces, interLine, useTheme } from '../../theme';
@@ -316,7 +315,7 @@ export function TeamSignupForm({
 
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]} ref={rootRef} testID="team-form">
-      <ScrollView
+      <SearchScrollView
         {...KEYBOARD_SCROLL_PROPS}
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
@@ -461,7 +460,7 @@ export function TeamSignupForm({
             )}
           </>
         )}
-      </ScrollView>
+      </SearchScrollView>
 
       <Dock bottomInset={bottomInset}>
         {error ? (

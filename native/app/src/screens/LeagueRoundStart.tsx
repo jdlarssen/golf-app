@@ -33,7 +33,7 @@ import type { LeagueStartRefusal } from '../../../../lib/league/leagueStartRefus
 import { PICKER_VISIBLE_ROWS, pickerRows } from '../../../../lib/league/pickerRows';
 import { nameInitials } from '../../../../lib/names/initials';
 import { LeagueLoadFailed, LeagueLoading, LeagueNotice } from '../components/league/LeagueStates';
-import { KEYBOARD_SCROLL_PROPS } from '../components/KeyboardInset';
+import { KEYBOARD_SCROLL_PROPS, SearchScrollView } from '../components/KeyboardInset';
 import { RoundSetupChecklist } from '../components/league/RoundSetupChecklist';
 import { LigaHakeIcon } from '../components/icons/Icons';
 import { PickerMore, PickerNoMatch, PickerSearchField } from '../components/PickerSearch';
@@ -53,7 +53,7 @@ import {
 } from '../lib/leagueCopy';
 import { formatHcpNb } from '../lib/profileCopy';
 import type { ScreenProps } from '../navigation';
-import { FONTS, PILL, TAP, fraunces, interLine, useTheme } from '../theme';
+import { FONTS, PILL, TAP, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 type Lock = 'delivered' | 'in_progress' | null;
 
@@ -221,7 +221,7 @@ export function LeagueRoundStart({ navigation, route }: ScreenProps<'LeagueRound
 
   const title = (
     <View style={styles.titleBlock}>
-      <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
+      <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header">
         {round.label}
       </Text>
       <Text style={[styles.subtitle, { color: colors.muted }]}>{view.league.name}</Text>
@@ -251,7 +251,7 @@ export function LeagueRoundStart({ navigation, route }: ScreenProps<'LeagueRound
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.bg }]} testID="round-start-screen">
-      <ScrollView
+      <SearchScrollView
         {...KEYBOARD_SCROLL_PROPS}
         ref={list}
         scrollEventThrottle={16}
@@ -339,7 +339,7 @@ export function LeagueRoundStart({ navigation, route }: ScreenProps<'LeagueRound
             ) : null}
           </>
         )}
-      </ScrollView>
+      </SearchScrollView>
       <View
         style={[
           styles.foot,
