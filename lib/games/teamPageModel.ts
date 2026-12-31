@@ -19,7 +19,8 @@ import type {
  *  - «2 av 3 har svart ja»: of those on the team now (the captain and everyone
  *    who has not said no), how many said yes. The captain counts as a yes.
  *    #3192: one who said yes and is not in the round (`notInRound`) is no yes,
- *    but holds the seat until the captain removes the row.
+ *    but holds the seat until the captain removes the row. After the start no
+ *    seat can be filled, and the row counts no more.
  *  - «•••» is for a teammate who said yes or has not answered: «Send på nytt»
  *    only before an answer, «Gi kapteinsrollen» only for one who said yes and
  *    has a seat in the round, never for a guest (0228), «Fjern fra laget» for
@@ -73,13 +74,20 @@ export function hasSeatForSwap(
   );
 }
 
-/** «2 av 3 har svart ja»: of those on the team now, how many said yes. */
+/**
+ * «2 av 3 har svart ja»: of those on the team now, how many said yes. `started`:
+ * a row outside the round holds no seat any more, so only those still on the
+ * team count (#3192).
+ */
 export function answeredYes(
   captain: Pick<AppTeamPagePerson, 'status'> | null,
   members: readonly Pick<AppTeamPageMember, 'status' | 'notInRound' | 'onOtherTeam'>[],
+  started: boolean,
 ): { yes: number; of: number } {
   const captainIn = captain !== null && memberState(captain.status) !== 'declined' ? 1 : 0;
-  const active = members.filter((m) => memberState(m.status) !== 'declined' && !m.onOtherTeam);
+  const active = members.filter(
+    (m) => memberState(m.status) !== 'declined' && !m.onOtherTeam && !(started && m.notInRound),
+  );
   return {
     yes: captainIn + active.filter((m) => m.status === 'approved' && !m.notInRound).length,
     of: captainIn + active.length,
