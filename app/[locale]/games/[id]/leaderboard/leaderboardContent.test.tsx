@@ -61,9 +61,17 @@ async function board(
   game_mode: string,
   status: GameForHole['status'] = 'finished',
   players: PlayerForHole[] = [READER],
-  { modeConfig, publicView }: { modeConfig?: GameForHole['mode_config']; publicView?: boolean } = {},
-  overrides: Partial<GameForHole> = {},
-  viewerUserId = 'u1',
+  {
+    modeConfig,
+    publicView,
+    overrides,
+    viewerUserId = 'u1',
+  }: {
+    modeConfig?: GameForHole['mode_config'];
+    publicView?: boolean;
+    overrides?: Partial<GameForHole>;
+    viewerUserId?: string;
+  } = {},
 ) {
   const game: GameForHole = {
     id: 'g1',
@@ -216,7 +224,7 @@ describe('renderLeaderboardContent — Byttelag (#3209)', () => {
       par_juniors: 4,
       stroke_index: i + 1,
     }));
-    return board('mixed_round', 'active', four, { mode_config: MIXED_ROUND_SETUP, ...overrides }, viewerUserId);
+    return board('mixed_round', 'active', four, { modeConfig: MIXED_ROUND_SETUP, overrides, viewerUserId });
   };
 
   afterEach(() => {
@@ -234,7 +242,7 @@ describe('renderLeaderboardContent — Byttelag (#3209)', () => {
   it('has no number in the page while the standings are hidden, not even for a withdrawn player', async () => {
     await open({ score_visibility: 'reveal' }, 'a');
     const text = document.body.textContent ?? '';
-    expect(screen.getByTestId('mixed-round-reveal-hidden')).toHaveTextContent('Poengene i Byttelag er skjult');
+    expect(screen.getByTestId('mixed-round-reveal-hidden')).toHaveTextContent('Poengene er skjult');
     expect(text).not.toMatch(/\d/);
     expect(text).not.toContain('Aksel');
   });

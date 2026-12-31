@@ -20,6 +20,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
  */
 const JSDOM_LOGIC_TESTS = [
   'app/[locale]/admin/games/[id]/derivedMatchPages.test.ts',
+  'app/[locale]/admin/games/[id]/missingScoresPages.test.ts',
   'app/[locale]/admin/games/[id]/signups/page.test.ts',
   'app/[locale]/admin/games/[id]/status/page.test.ts',
   'app/[locale]/admin/games/new/useGameFormState.test.ts',
@@ -28,6 +29,7 @@ const JSDOM_LOGIC_TESTS = [
   'app/[locale]/cup/[id]/badLink.test.ts',
   'app/[locale]/games/[id]/holes/[holeNumber]/holeLiveQueries.test.ts',
   'app/[locale]/games/[id]/holes/[holeNumber]/useMiniCupHole.test.ts',
+  'app/[locale]/games/[id]/holes/[holeNumber]/useMixedRoundHole.test.ts',
   'app/[locale]/games/[id]/holes/[holeNumber]/useSideClaims.test.ts',
   'app/[locale]/games/[id]/leaderboard/holes/page.test.ts',
   'app/[locale]/games/[id]/leaderboard/sideTournament.test.ts',

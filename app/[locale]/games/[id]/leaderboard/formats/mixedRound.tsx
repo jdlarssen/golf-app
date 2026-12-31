@@ -21,7 +21,7 @@ type MiniCupArgs = Parameters<typeof import('./miniCup').renderMiniCup>[0];
  * viewer.
  */
 export async function renderMixedRound(
-  opts: Omit<MiniCupArgs, 'gwp'> & {
+  opts: Omit<MiniCupArgs, 'gwp' | 'publicView'> & {
     game: GameForHole;
     gwp: { players: (MiniCupArgs['gwp']['players'][number] & { withdrawn_at: string | null })[] };
     prizeAwardsNode?: ReactNode;
