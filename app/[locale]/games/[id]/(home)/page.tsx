@@ -121,6 +121,7 @@ import {
 import { teeFigureForRound } from '@/lib/games/parDisplay';
 import { nonPlayerGameDoor } from '@/lib/games/nonPlayerGameDoor';
 import { START_REFUSAL_CODES, startErrorMessageArgs } from '@/lib/games/startErrorMessage';
+import { showsStartHoleNote } from '@/lib/games/startHoleNote';
 import { ROUND_BUNDLE_CODES, roundStatus, scheduledDoors } from '@/lib/games/roundBundle';
 import { isGroupScorecard, resultPlace } from '@/lib/games/groupScorecard';
 import { ChevronRightIcon } from '@/components/icons';
@@ -699,6 +700,14 @@ export default async function GameHomePage({
   const modeLabelKey = formatDisplayLabelKey(game.game_mode, game.mode_config);
   const modeLabel = tModes(modeLabelKey as Parameters<typeof tModes>[0]);
   const modeDetailHref = rulesPageHref(game.game_mode);
+  // #3174: skins and wolf carry a halved hole over from hole 1 to 18.
+  const startHoleNote = showsStartHoleNote({
+    mode: game.game_mode,
+    startType: gwp.game.start_type,
+    status: game.status,
+  })
+    ? (await getTranslations('wizard.sections.startHole'))('note')
+    : undefined;
 
   // Turneringsraden bak en cup-kamp. Ett oppslag dekker to behov:
   //  - Walkover-banneret skal si HVEM som får kampen — «motstanderne» er
@@ -1149,6 +1158,7 @@ export default async function GameHomePage({
               label={modeLabel}
               summary={mergedModeContent.summary}
               points={mergedModeContent.points}
+              note={startHoleNote}
               detailHref={modeDetailHref}
             />
           </div>
@@ -1593,6 +1603,7 @@ export default async function GameHomePage({
                   label={modeLabel}
                   summary={mergedModeContent.summary}
                   points={mergedModeContent.points}
+                  note={startHoleNote}
                   detailHref={modeDetailHref}
                 />
               </div>

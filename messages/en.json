@@ -1123,6 +1123,9 @@
       "submitButton": "Create cup"
     },
     "sections": {
+      "startHole": {
+        "note": "Start on hole 1. Tørny counts from hole 1 to 18."
+      },
       "wolf": {
         "legend": "Wolf setup",
         "scoringLabel": "Scoring",

@@ -1123,6 +1123,9 @@
       "submitButton": "Opprett cup"
     },
     "sections": {
+      "startHole": {
+        "note": "Start på hull 1. Tørny regner fra hull 1 til 18."
+      },
       "wolf": {
         "legend": "Wolf-oppsett",
         "scoringLabel": "Scoring",

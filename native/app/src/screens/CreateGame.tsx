@@ -1359,6 +1359,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     gameMode ? (
       <SetupStep
         holeRange={holeRange}
+        startType={startType}
         sections={sections}
         mode={gameMode}
         common={common}
@@ -1439,6 +1440,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             gameMode ? (
               <SetupStep
                 holeRange={holeRange}
+                startType={startType}
                 mode={gameMode}
                 common={common}
                 onCommon={(patch) => setCommon((prev) => ({ ...prev, ...patch }))}

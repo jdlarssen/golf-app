@@ -1310,6 +1310,7 @@ export function GameForm({
             scoring={state.wolfScoring}
             onScoringChange={state.setWolfScoring}
             disabled={lockGameMode}
+            startType={state.startType}
           />
         )}
         {state.isNassau && (
@@ -1324,6 +1325,7 @@ export function GameForm({
             scoring={state.skinsScoring}
             onScoringChange={state.setSkinsScoring}
             disabled={lockGameMode}
+            startType={state.startType}
           />
         )}
         {state.isNines && (

@@ -1369,6 +1369,7 @@ function WizardBody({
                   scoring={state.wolfScoring}
                   onScoringChange={state.setWolfScoring}
                   disabled={state.lockGameMode}
+                  startType={state.startType}
                 />
               )}
               {state.isNassau && (
@@ -1383,6 +1384,7 @@ function WizardBody({
                   scoring={state.skinsScoring}
                   onScoringChange={state.setSkinsScoring}
                   disabled={state.lockGameMode}
+                  startType={state.startType}
                 />
               )}
               {state.isNines && (
