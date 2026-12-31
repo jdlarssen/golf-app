@@ -171,6 +171,8 @@ export function TeamPage({ navigation, route }: ScreenProps<'TeamPage'>) {
           shortId={shortId}
           team={view}
           unavailableFriendIds={view.unavailableFriendIds ?? []}
+          loadError={failure && describeTeamPageLoadFailure(failure)}
+          loading={loading}
           onStale={() => void load()}
           onToSignup={toSignup}
           navigation={navigation}
@@ -217,6 +219,8 @@ function TeamView({
   shortId,
   team,
   unavailableFriendIds,
+  loadError,
+  loading,
   onStale,
   onToSignup,
   navigation,
@@ -224,6 +228,9 @@ function TeamView({
   shortId: string;
   team: AppTeamPageTeam;
   unavailableFriendIds: string[];
+  /** #3192: den siste hentingen feilet, så laget kan ha endret seg. */
+  loadError: string | null;
+  loading: boolean;
   onStale: () => void;
   onToSignup: () => void;
   navigation: Navigation;
@@ -298,6 +305,12 @@ function TeamView({
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]} testID={`team-page-${team.kind}`}>
       <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 20 }]}>
+        {loadError ? (
+          <View style={styles.stale} testID="team-page-stale">
+            <Text style={[styles.dockError, { color: colors.danger }]} accessibilityLiveRegion="polite">{loadError}</Text>
+            <RowAction label={loading ? ROUND_INVITE_TEXT.retrying : ROUND_INVITE_TEXT.retry} onPress={onStale} testID="team-page-stale-retry" />
+          </View>
+        ) : null}
         <View style={styles.head}>
           <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[teamStyles.heading, { color: colors.text }]} accessibilityRole="header" testID="team-page-title">
             {title}
@@ -691,6 +704,7 @@ const STACKED = 1.3;
 const styles = StyleSheet.create({
   root: { flex: 1 },
   scroll: { paddingBottom: 20 },
+  stale: { alignItems: 'center', gap: 8, paddingVertical: 12, paddingHorizontal: 20 },
   // `.head`: 6 over, 20 fra kanten, 4 mellom tittelen og linja.
   head: { paddingTop: 6, paddingHorizontal: 20, gap: 4 },
   // `.list`: 12 over, 16 fra kanten, 18 i hjørnene, 4 over og under radene.

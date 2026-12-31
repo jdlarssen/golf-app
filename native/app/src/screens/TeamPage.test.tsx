@@ -170,6 +170,21 @@ describe('kapteinen', () => {
     expect(screen.queryByTestId('team-menu-remove')).toBeNull();
   });
 
+  it('#3192: feiler en ny henting, står det over laget, og «Prøv igjen» henter på nytt', async () => {
+    const loaded: TeamPageLoadResult = { ok: true, view: captainView() };
+    mockLoads = [loaded, { ok: false, reason: 'offline' }, loaded];
+    mockAction = { ok: false, reason: 'not_found' };
+    await renderPage();
+    expect(screen.queryByTestId('team-page-stale')).toBeNull();
+    // Medspilleren er borte fra laget, så skjermen spør på nytt.
+    await openMenu('r-Kari');
+    await fireEvent.press(screen.getByTestId('team-menu-resend'));
+    expect(await screen.findByTestId('team-page-stale')).toHaveTextContent(new RegExp(ROUND_INVITE_TEXT.retry));
+    expect(screen.getByTestId('team-page-list')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('team-page-stale-retry'));
+    expect(screen.queryByTestId('team-page-stale')).toBeNull();
+  });
+
   describe('#3192: knappene på raden med stor skrift', () => {
     const window = Dimensions.get('window');
     afterEach(() => Dimensions.set({ window }));
