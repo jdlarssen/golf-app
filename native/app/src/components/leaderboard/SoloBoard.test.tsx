@@ -4,7 +4,7 @@
 // likt-linja og ingen hull-kolonne ferdig, «Vis alle» over seks rader, og
 // stripas knapp.
 import { Dimensions, StyleSheet } from 'react-native';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { SoloBoardModel, SoloBoardRow } from '../../lib/soloBoard';
 import { BoardStrip, SoloBoard } from './SoloBoard';
 import { textsAbove } from '../../test/textCaps';
@@ -211,6 +211,37 @@ it.each(['live', 'finished'] as const)('navnet på tavla (%s) kuttes ikke med st
     await act(async () => Dimensions.set({ window: { ...before, fontScale: 1.35 } }));
     expect(lines()).toEqual([undefined, undefined]);
     if (variant === 'finished') expect(direction()).toBe('column');
+  } finally {
+    await act(async () => Dimensions.set({ window: before }));
+  }
+});
+
+// #3044: «Du» og pila tok så mye av linja at «Nordmann» ble delt.
+it.each([
+  ['live', 'andre'],
+  ['finished', 'andre'],
+  ['finished', 'leder'],
+] as const)('«Du» og pila står ikke ved siden av navnet med stor tekst (%s, %s)', async (variant, me) => {
+  const before = Dimensions.get('window');
+  const rows = [row('leder', 1, { movement: 1 }), row('andre', 2, { movement: 2 })].map((r) => ({ ...r, you: r.userId === me }));
+  const arrows = () => screen.queryAllByTestId('board-dots-line').map((line) => within(line).queryAllByTestId('board-movement').length);
+  try {
+    await act(async () => Dimensions.set({ window: { ...before, fontScale: 1 } }));
+    await render(<SoloBoard model={{ ...live, variant, rows, viewerId: me }} />);
+    expect(screen.queryByTestId('board-you-below')).toBeNull();
+    if (variant === 'live') {
+      expect(arrows()).toEqual([0, 0]);
+      expect(screen.getAllByTestId('board-dots-line')[0]).toHaveStyle({ height: 13 });
+    }
+    await act(async () => Dimensions.set({ window: { ...before, fontScale: 1.35 } }));
+    expect(screen.getAllByText('Du')).toHaveLength(1);
+    expect(within(screen.getByTestId(`board-row-${me}-name`)).getByTestId('board-you-below')).toBeTruthy();
+    if (variant === 'live') {
+      expect(arrows()).toEqual([1, 1]);
+      expect(screen.getAllByTestId('board-movement')).toHaveLength(2);
+      // Pila er høyere enn prikkene, så linja må få vokse.
+      expect(screen.getAllByTestId('board-dots-line')[0]).toHaveStyle({ height: 'auto', minHeight: 13 });
+    }
   } finally {
     await act(async () => Dimensions.set({ window: before }));
   }

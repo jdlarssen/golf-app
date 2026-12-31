@@ -181,16 +181,16 @@ function TeamCard({
         {winner ? (
           <View style={styles.winnerName}>
             <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.winnerWord, { color: colors.accentText }]}>{BOARD_TEAM_TEXT.winnerTeam}</Text>
-            <View style={styles.nameLine}>
-              <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.winnerTeam, { color: colors.text }]}>{row.name}</Text>
+            <View style={[styles.nameLine, stacked && styles.nameLineStacked]} testID="team-name-line">
+              <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.winnerTeam, stacked && styles.nameStacked, { color: colors.text }]}>{row.name}</Text>
               {row.you ? <YouTag colors={colors} /> : null}
             </View>
             <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.members, styles.flush, smallText]}>{row.members}</Text>
           </View>
         ) : (
           <>
-            <View style={styles.nameLine}>
-              <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.name, { color: colors.text }]}>{row.name}</Text>
+            <View style={[styles.nameLine, stacked && styles.nameLineStacked]} testID="team-name-line">
+              <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.name, stacked && styles.nameStacked, { color: colors.text }]}>{row.name}</Text>
               {avatars ? <Avatars initials={row.initials} fill={fill} colors={colors} /> : null}
               {/* Best ball: lederen har navnelinja på samme linje som avatarene, og under med stor skrift. */}
               {membersBeside && !stacked ? (
@@ -235,8 +235,8 @@ function TeamCard({
         >
           {row.total}
         </Text>
-        <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.under, smallText, num]} testID={`team-row-${row.teamNumber}-under`}>
-          {row.under}
+        <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.under, stacked && styles.underStacked, smallText, num]} testID={`team-row-${row.teamNumber}-under`}>
+          {stacked ? row.under.split(' · ').join('\n') : row.under}
         </Text>
       </View>
 
@@ -500,6 +500,10 @@ const styles = StyleSheet.create({
   discWinnerText: { ...fraunces(600, 16) },
   nameLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { ...interLine(15, 19), fontFamily: FONTS.sansSemiBold },
+  // Med stor skrift går «Ditt lag» ned når lagnavnet tar linja, og delene under summen står på hver sin.
+  nameLineStacked: { flexWrap: 'wrap', rowGap: 2 },
+  nameStacked: { flexShrink: 1 },
+  underStacked: { textAlign: 'right' },
   you: {
     ...interLine(12, 15),
     fontFamily: FONTS.sansSemiBold,
