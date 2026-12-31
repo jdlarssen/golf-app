@@ -37,13 +37,16 @@ describe('ShareLinkField', () => {
       'https://tornygolf.no/signup/abc12345',
     );
 
-    fireEvent.click(screen.getByTestId('share-link-copy'));
+    const button = screen.getByTestId('share-link-copy');
+    expect(button).toHaveAccessibleName('Kopier lenke');
+    fireEvent.click(button);
 
     // The confirmation is announced through the status region (and the
     // button label swaps too, so the text appears twice).
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent('Kopiert');
     });
+    expect(button).toHaveAccessibleName('Kopiert');
     expect(writeTextMock).toHaveBeenCalledWith(
       'https://tornygolf.no/signup/abc12345',
     );

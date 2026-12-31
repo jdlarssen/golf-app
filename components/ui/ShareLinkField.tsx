@@ -65,7 +65,17 @@ export function ShareLinkField({
           data-testid={testId ? `${testId}-copy` : undefined}
           className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-full bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-hover dark:text-bg"
         >
-          {state === 'copied' ? copiedLabel : copyLabel}
+          {/* Both labels share one cell, so the button keeps its width and its place. */}
+          <span className="inline-grid">
+            {[copyLabel, copiedLabel].map((label, i) => {
+              const shown = (state === 'copied') === (i === 1);
+              return (
+                <span key={i} aria-hidden={!shown} className={`col-start-1 row-start-1 ${shown ? '' : 'invisible'}`}>
+                  {label}
+                </span>
+              );
+            })}
+          </span>
         </button>
       </div>
       {state === 'error' && (
