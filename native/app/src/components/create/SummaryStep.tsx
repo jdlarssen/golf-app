@@ -22,7 +22,7 @@ import { CREATE_ON_WEB_LABEL, CREATE_ON_WEB_PATH, EDIT_PROFILE_LABEL } from '../
 import { READY_TEXT } from '../../lib/readyCopy';
 import { REPEAT_WEEKLY_TITLE } from '../../lib/repeatWeeklyCopy';
 import { EVENING_REMINDER_TEXT, type EveningReminderPreviewText } from '../../lib/eveningReminderCopy';
-import { FONTS, fraunces, interLine, useTheme } from '../../theme';
+import { FONTS, PILL, fraunces, interLine, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 import { WebLinkButton } from '../WebLinkButton';
 import { ToggleRow } from './primitives';
@@ -263,7 +263,7 @@ const styles = StyleSheet.create({
   // Tegningen: 18 over, minst 54 høy, 15 pt halvfet i to linjer om teksten er lang.
   publish: {
     minHeight: 54,
-    borderRadius: 999,
+    borderRadius: PILL,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 18,

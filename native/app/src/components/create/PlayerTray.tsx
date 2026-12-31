@@ -13,7 +13,7 @@ import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { nameInitials } from '../../../../../lib/names/initials';
 import { trayCount } from '../../../../../lib/wizard/playerTarget';
 import { PLAYERS_TEXT } from '../../lib/teamsCopy';
-import { fraunces, FONTS, interLine, useTheme } from '../../theme';
+import { fraunces, FONTS, PILL, interLine, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 
 /** Initialer før resten blir «+N». */
@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
   initials: { ...interLine(10, 12), fontFamily: FONTS.sansSemiBold },
   count: { flex: 1, ...interLine(14, 20) },
   countNumber: { ...fraunces(600, 18, 22), fontVariant: ['tabular-nums'] },
-  button: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  button: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
   buttonText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   dimmed: { opacity: 0.5 },
   hint: { ...interLine(12, 16), textAlign: 'center' },

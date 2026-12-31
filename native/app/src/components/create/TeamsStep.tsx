@@ -38,7 +38,7 @@ import {
 } from '../../lib/teamScreen';
 import type { TeeGenderAvailability } from '../../lib/teeChoice';
 import type { DraftPlayer, TeeGenderUi } from '../../lib/wizardPayload';
-import { fraunces, FONTS, interLine, TAP, useTheme } from '../../theme';
+import { fraunces, FONTS, PILL, interLine, TAP, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 import { Chips, Note } from './primitives';
 import { TeePerPlayer } from './PlayersStep';
@@ -643,7 +643,7 @@ const styles = StyleSheet.create({
   aside: { ...interLine(12, 16) },
   description: { ...interLine(12, 17), paddingHorizontal: 4 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: TAP, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, justifyContent: 'center' },
+  chip: { minHeight: TAP, paddingHorizontal: 14, borderRadius: PILL, borderWidth: 1, justifyContent: 'center' },
   chipText: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   dimmed: { opacity: 0.5 },
   balance: { ...interLine(12, 17), paddingHorizontal: 4 },
@@ -659,7 +659,7 @@ const styles = StyleSheet.create({
   stripText: { flex: 1, ...interLine(13, 18) },
   stripLead: { fontFamily: FONTS.sansSemiBold },
   // 44 høy (#3097 tillegg 5, punkt 11); stripa har 6 over og under i stedet for 10, så den er like høy som før.
-  stripCancel: { minHeight: TAP, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, justifyContent: 'center' },
+  stripCancel: { minHeight: TAP, paddingHorizontal: 12, borderRadius: PILL, borderWidth: 1, justifyContent: 'center' },
   stripCancelText: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   card: { flexBasis: '48%', flexGrow: 1, borderWidth: 1, borderRadius: 16, padding: 10, gap: 6 },
@@ -712,6 +712,6 @@ const styles = StyleSheet.create({
   clock: { ...fraunces(600, 20, 24), fontVariant: ['tabular-nums'] },
   groupLabel: { ...interLine(11, 14) },
   groupNames: { flex: 1, ...interLine(14, 20) },
-  interval: { minHeight: TAP, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, justifyContent: 'center' },
+  interval: { minHeight: TAP, paddingVertical: 8, paddingHorizontal: 14, borderRadius: PILL, borderWidth: 1, justifyContent: 'center' },
   intervalText: { ...interLine(14, 18), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

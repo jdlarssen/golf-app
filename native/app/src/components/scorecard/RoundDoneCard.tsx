@@ -32,7 +32,7 @@ import {
   type RoundDoneModel,
 } from '../../lib/roundDone';
 import type { RoundHighlight } from '../../../../../lib/scorecard/roundSummary';
-import { FONTS, fraunces, interLine, TAP, useTheme, withAlpha } from '../../theme';
+import { FONTS, PILL, fraunces, interLine, TAP, useTheme, withAlpha } from '../../theme';
 import { ScoreShape } from './ScoreShape';
 
 export interface RoundDoneCardProps {
@@ -369,8 +369,8 @@ const styles = StyleSheet.create({
     gap: BAR_GAP,
   },
   // 8 at the sides: with 16 the largest text cuts «scorekortet» in two on a 375 wide screen.
-  review: { minHeight: BAR_REVIEW, paddingVertical: 8, paddingHorizontal: 8, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  review: { minHeight: BAR_REVIEW, paddingVertical: 8, paddingHorizontal: 8, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
   reviewText: { fontSize: 16, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
-  back: { minHeight: TAP, paddingVertical: 8, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  back: { minHeight: TAP, paddingVertical: 8, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
   backText: { fontSize: 14, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

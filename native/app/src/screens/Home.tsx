@@ -127,7 +127,7 @@ import { DELETE_TEXT } from '../lib/cupDeleteCopy';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { FONTS, fraunces, interLine, useTheme } from '../theme';
+import { FONTS, PILL, fraunces, interLine, useTheme } from '../theme';
 import { PushPromptCard } from '../components/PushPromptCard';
 import { StatusBarBand } from '../components/StatusBarBand';
 // Egen linje (main tok TAP ut av theme-linja over): grenen står rent alene og som sammenslått med main.
@@ -897,7 +897,7 @@ const styles = StyleSheet.create({
     gap: 6,
     minHeight: TAP,
     minWidth: TAP,
-    borderRadius: 999,
+    borderRadius: PILL,
     borderWidth: 1,
     paddingHorizontal: 12,
   },
@@ -908,7 +908,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: 6,
-    borderRadius: 999,
+    borderRadius: PILL,
     borderWidth: 1,
     paddingHorizontal: 12,
     // 9 + 23 (HCP-tallet) + 9 + kantene = 43; minHeight løfter flaten til 44 (#3097 tillegg 5, punkt 11).

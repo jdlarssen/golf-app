@@ -10,7 +10,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Tap } from '../Tap';
-import { FONTS, INTER_LINE, TAP, fraunces, interLine, useTheme } from '../../theme';
+import { FONTS, PILL, INTER_LINE, TAP, fraunces, interLine, useTheme } from '../../theme';
 import { DesignSwitch, listSwitchOffColor } from '../DesignSwitch';
 
 /** Luften mellom etiketten, feltet og det som står under i et {@link Field}. */
@@ -416,7 +416,7 @@ const styles = StyleSheet.create({
   chipDisabled: { opacity: 0.4 },
   chip: {
     minHeight: TAP,
-    borderRadius: 999,
+    borderRadius: PILL,
     borderWidth: 1,
     paddingHorizontal: 16,
     flexDirection: 'row',

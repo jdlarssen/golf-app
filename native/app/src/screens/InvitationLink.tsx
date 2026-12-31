@@ -18,7 +18,7 @@ import { backTo } from '../lib/backTo';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import { INVITATION_LINK_TEXT, describeInvitationLinkFailure } from '../lib/invitationLinkCopy';
 import type { ScreenProps } from '../navigation';
-import { FONTS, interLine, useTheme } from '../theme';
+import { FONTS, PILL, interLine, useTheme } from '../theme';
 
 type Shown =
   | { state: 'opening' }
@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1 },
   card: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 14, marginTop: 16, marginHorizontal: 16 },
   body: { ...interLine(15, 21.75, { multiline: true }), fontFamily: FONTS.sans },
-  button: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  button: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontSize: 15, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   flush: { marginTop: 0 },
 });

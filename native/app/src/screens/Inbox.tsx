@@ -56,7 +56,7 @@ import { openScreenTarget } from '../lib/openPushTarget';
 import { useOnResume } from '../lib/useOnResume';
 import { describeWebLinkFailure, openWeb } from '../lib/webLink';
 import type { ScreenProps } from '../navigation';
-import { FONTS, TAP, fraunces, interLine, useTheme } from '../theme';
+import { FONTS, PILL, TAP, fraunces, interLine, useTheme } from '../theme';
 
 type StatusLine = { tone: 'ok' | 'error'; text: string };
 type LoadProblem = 'offline' | 'failed';
@@ -392,7 +392,7 @@ const styles = StyleSheet.create({
     minHeight: TAP,
     paddingVertical: 8,
     paddingHorizontal: 14,
-    borderRadius: 999,
+    borderRadius: PILL,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

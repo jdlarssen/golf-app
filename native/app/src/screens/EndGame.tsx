@@ -156,7 +156,7 @@ import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { useOnResume } from '../lib/useOnResume';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { FONTS, fraunces, interLine, TAP, useTheme } from '../theme';
+import { FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../theme';
 
 /**
  * Hvor en melding hører hjemme (#2578): rett under godkjenn-knappen til den
@@ -1699,7 +1699,7 @@ const styles = StyleSheet.create({
   progressLine: { ...interLine(12, 15), fontFamily: FONTS.sans, fontVariant: ['tabular-nums'] },
   outlinePill: {
     minHeight: TAP,
-    borderRadius: 999,
+    borderRadius: PILL,
     borderWidth: 1,
     paddingHorizontal: 16,
     flexDirection: 'row',
@@ -1814,7 +1814,7 @@ const styles = StyleSheet.create({
     minHeight: 52,
     paddingVertical: 8,
     paddingHorizontal: 16,
-    borderRadius: 999,
+    borderRadius: PILL,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1824,7 +1824,7 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.sans,
     textAlign: 'center',
   },
-  cancel: { minHeight: TAP, paddingVertical: 8, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  cancel: { minHeight: TAP, paddingVertical: 8, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
 
   // Bekreft-steget.
   savedRow: {

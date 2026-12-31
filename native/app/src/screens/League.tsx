@@ -50,7 +50,7 @@ import {
 } from '../lib/leagueCopy';
 import type { ScreenProps } from '../navigation';
 import { nameInitials } from '../../../../lib/names/initials';
-import { FONTS, fraunces, interLine, TAP, useTheme } from '../theme';
+import { FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../theme';
 
 export function League(props: ScreenProps<'League'>) {
   // Et varsel om en annen liga bytter bare parameteren på den åpne skjermen. Nøkkelen
@@ -395,7 +395,7 @@ const styles = StyleSheet.create({
   signup: { borderRadius: 18, padding: 16, gap: 10, marginTop: 16, marginHorizontal: 16 },
   signupTitle: { ...fraunces(500, 20, 26, { multiline: true }) },
   signupBody: { ...interLine(15, 21.75, { multiline: true }), fontFamily: FONTS.sans },
-  signupButton: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  signupButton: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: PILL, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   signupButtonText: { fontSize: 15, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   dimmed: { opacity: 0.5 },
   selfError: { ...interLine(14, 20, { multiline: true }), fontFamily: FONTS.sans, paddingTop: 10, paddingHorizontal: 20 },

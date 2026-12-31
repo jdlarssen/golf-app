@@ -6,7 +6,7 @@ import { spokenText } from '../../../../../lib/leaderboard/miniCupText';
 import { KNOCKOUT_TEXT } from '../../lib/knockoutCopy';
 import { MINI_CUP_TEXT } from '../../lib/miniCupCopy';
 import { useStackedText } from '../../lib/useStackedText';
-import { FONTS, fraunces, interLine, useTheme } from '../../theme';
+import { FONTS, PILL, fraunces, interLine, useTheme } from '../../theme';
 import { Card, text, WORD_CAP } from '../cup/round/parts';
 import { ChevronIcon } from '../icons/Icons';
 import { Tap } from '../Tap';
@@ -277,7 +277,7 @@ const styles = StyleSheet.create({
   result: { ...fraunces(500, 17, 24) },
   button: {
     minHeight: 48,
-    borderRadius: 999,
+    borderRadius: PILL,
     paddingHorizontal: 16,
     paddingVertical: 8,
     alignItems: 'center',

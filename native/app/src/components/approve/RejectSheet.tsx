@@ -26,7 +26,7 @@ import {
 import { Tap } from '../Tap';
 import { APPROVE_TEXT, rejectSheetText } from '../../lib/approveCopy';
 import { useSheetBottomInsetUnlessKeyboard } from '../KeyboardInset';
-import { FONTS, fraunces, interLine, sheetGrabber, sheetScrim, useTheme } from '../../theme';
+import { FONTS, PILL, fraunces, interLine, sheetGrabber, sheetScrim, useTheme } from '../../theme';
 
 export type RejectSheetProps = {
   /** Kortnavnet (kallenavn, ellers fornavn). */
@@ -183,8 +183,8 @@ const styles = StyleSheet.create({
   },
   hint: { ...interLine(13, 16), fontFamily: FONTS.sans },
   actions: { gap: 6, marginTop: 8 },
-  submit: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  submit: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
   submitText: { fontSize: 16, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
-  cancel: { minHeight: 44, paddingVertical: 8, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  cancel: { minHeight: 44, paddingVertical: 8, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
   cancelText: { fontSize: 15, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

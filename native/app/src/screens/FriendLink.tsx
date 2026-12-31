@@ -32,7 +32,7 @@ import {
 import { bagTagModel } from '../lib/bagTag';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { FONTS, interLine, useTheme, withAlpha } from '../theme';
+import { FONTS, PILL, interLine, useTheme, withAlpha } from '../theme';
 
 /** Det skjermen viser. `connected` er etter trykket på «Bli venner». */
 type Shown =
@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   initialsText: { fontSize: 13, fontFamily: FONTS.sansSemiBold },
-  button: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  button: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
   buttonFlush: { marginTop: 0 },
   buttonText: { fontSize: 15, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   dimmed: { opacity: 0.5 },

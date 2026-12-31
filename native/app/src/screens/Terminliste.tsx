@@ -42,7 +42,7 @@ import {
   pendingTeamLine,
 } from '../lib/terminlisteCopy';
 import type { ScreenProps } from '../navigation';
-import { FONTS, TAP, interLine, useTheme } from '../theme';
+import { FONTS, PILL, TAP, interLine, useTheme } from '../theme';
 
 const CHIPS: { filter: TerminFilter; label: string }[] = [
   { filter: 'alle', label: TERMIN_TEXT.filterAll },
@@ -259,7 +259,7 @@ function GroupRows({
 const styles = StyleSheet.create({
   scroll: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 32, gap: 0 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 },
-  chip: { minHeight: TAP, paddingVertical: 8, borderRadius: 999, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+  chip: { minHeight: TAP, paddingVertical: 8, borderRadius: PILL, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   chipText: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   section: { marginTop: 22 },
   name: { ...interLine(15, 20, { multiline: true }), fontFamily: FONTS.sansSemiBold },
@@ -286,6 +286,6 @@ const styles = StyleSheet.create({
   emptyButton: { alignSelf: 'stretch', marginHorizontal: 40 },
   state: { flex: 1, alignItems: 'center', gap: 12, paddingTop: 26, paddingHorizontal: 24 },
   stateText: { ...interLine(15, 21, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
-  retry: { minHeight: TAP, borderWidth: 1, borderRadius: 999, paddingHorizontal: 20, justifyContent: 'center' },
+  retry: { minHeight: TAP, borderWidth: 1, borderRadius: PILL, paddingHorizontal: 20, justifyContent: 'center' },
   retryText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

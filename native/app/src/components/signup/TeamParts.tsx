@@ -13,7 +13,7 @@ import { Tap } from '../Tap';
 import { fetchOwnProfile } from '../../data/profile';
 import { useSession } from '../../session';
 import { TEAM_SIGNUP_TEXT } from '../../lib/teamSignupCopy';
-import { FONTS, fraunces, interLine, useTheme } from '../../theme';
+import { FONTS, PILL, fraunces, interLine, useTheme } from '../../theme';
 import { UtslagHakeIcon } from '../icons/Icons';
 
 export type DiscKind = 'me' | 'other' | 'empty' | 'unknown';
@@ -300,7 +300,7 @@ const styles = StyleSheet.create({
   // `.dock`: 12 over, 16 fra kanten, 18 under, og en strek over.
   dock: { paddingTop: 12, paddingHorizontal: 16, borderTopWidth: 1, gap: 8 },
   // `.btn`: minst 52 pt, helt runde ender, 16/600.
-  button: { minHeight: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  button: { minHeight: 52, borderRadius: PILL, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   buttonText: { fontSize: 16, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   pressed: { opacity: 0.6 },
 });

@@ -22,7 +22,7 @@ import { teeChoiceToDb } from '../../../../../lib/games/teeChoice';
 import type { TeeGenderAvailability } from '../../lib/teeChoice';
 import { CATEGORY_TEXT, TEAMS_TEXT, TEE_TEXT } from '../../lib/teamsCopy';
 import type { TeeGenderUi } from '../../lib/wizardPayload';
-import { FONTS, interLine, TAP, useTheme } from '../../theme';
+import { FONTS, PILL, interLine, TAP, useTheme } from '../../theme';
 import { ChevronIcon, HakeIcon } from '../icons/Icons';
 import { Tap } from '../Tap';
 import { SettingsSheet } from './SettingsSheet';
@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
     minHeight: TAP,
     minWidth: 92,
     borderWidth: 1,
-    borderRadius: 999,
+    borderRadius: PILL,
     paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',

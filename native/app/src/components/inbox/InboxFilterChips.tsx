@@ -7,7 +7,7 @@ import { EdgeFadeScrollView } from '../EdgeFadeScrollView';
 import { Tap } from '../Tap';
 import type { InboxFilter } from '../../data/inbox';
 import { INBOX_TEXT, actionChipLabel } from '../../lib/inboxCopy';
-import { FONTS, TAP, interLine, useTheme } from '../../theme';
+import { FONTS, PILL, TAP, interLine, useTheme } from '../../theme';
 
 export function InboxFilterChips({
   value,
@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
     minHeight: TAP,
     paddingVertical: 8,
     paddingHorizontal: 14,
-    borderRadius: 999,
+    borderRadius: PILL,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -10,7 +10,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import type { MomentRowModel, MomentsModel } from '../../lib/toppliste';
 import { TOPPLISTE_TEXT } from '../../lib/topplisteCopy';
-import { FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
+import { FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../../theme';
 import { AchievementBadge } from '../history/AchievementBadge';
 import { ChevronIcon } from '../icons/Icons';
 
@@ -179,7 +179,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     minHeight: TAP,
     paddingHorizontal: 16,
-    borderRadius: 999,
+    borderRadius: PILL,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

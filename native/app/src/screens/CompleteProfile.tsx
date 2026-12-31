@@ -44,7 +44,7 @@ import {
   onboardingGameTitle,
   onboardingPreviewHcp,
 } from '../lib/profileCopy';
-import { FONTS, fraunces, frauncesFamily, useTheme, withAlpha } from '../theme';
+import { FONTS, PILL, fraunces, frauncesFamily, useTheme, withAlpha } from '../theme';
 import { asLevel } from './EditProfile';
 import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
 import { StatusBarBand } from '../components/StatusBarBand';
@@ -387,7 +387,7 @@ const styles = StyleSheet.create({
     minHeight: 52,
     paddingVertical: 8,
     paddingHorizontal: 16,
-    borderRadius: 999,
+    borderRadius: PILL,
     alignItems: 'center',
     justifyContent: 'center',
   },

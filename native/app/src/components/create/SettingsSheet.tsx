@@ -19,7 +19,7 @@ import { KeyboardAvoidingView, Modal, ScrollView, StyleSheet, Text, View } from 
 import { KEYBOARD_TAP_PROPS } from '../KeyboardInset';
 import { useWindowInsets } from '../windowInsets';
 import { SETTINGS_TEXT } from '../../lib/readyCopy';
-import { fraunces, interLine, FONTS, sheetScrim, TAP, useTheme } from '../../theme';
+import { fraunces, interLine, FONTS, PILL, sheetScrim, TAP, useTheme } from '../../theme';
 import { LukkIcon } from '../icons/Icons';
 import { Tap } from '../Tap';
 
@@ -105,7 +105,7 @@ const styles = StyleSheet.create({
   title: { ...fraunces(600, 22, 26.4, { multiline: true }), flexShrink: 1 },
   close: { width: TAP, height: TAP, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   body: { flexGrow: 0 },
-  done: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  done: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
   doneText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   dimmed: { opacity: 0.5 },
 });

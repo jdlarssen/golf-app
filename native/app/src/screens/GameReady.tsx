@@ -47,7 +47,7 @@ import { modeLabel } from '../lib/resultHero';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { FONTS, fraunces, interLine, TAP, useTheme } from '../theme';
+import { FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../theme';
 
 /** Hvor lenge «Kopiert» står på knappen, som nettets `ReceiptActions`. */
 const COPIED_MS = 2000;
@@ -285,14 +285,14 @@ const styles = StyleSheet.create({
   line: { ...interLine(14, 18, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
   actions: { gap: 12, paddingTop: 22 },
   // Én hovedknapp, samme mål som «Neste» og «Publiser» i veiviseren.
-  primary: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  primary: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
   primaryText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   // «Del» og «Kopier lenke»: to like brede, rolige knapper med samme mål.
   secondaryRow: { flexDirection: 'row', gap: 8 },
   secondary: {
     flex: 1,
     minHeight: TAP,
-    borderRadius: 999,
+    borderRadius: PILL,
     borderWidth: 1,
     paddingHorizontal: 12,
     alignItems: 'center',

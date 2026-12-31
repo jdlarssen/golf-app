@@ -16,6 +16,12 @@ import type { TeeColor } from '../../../lib/courses/teeColors';
 /** Minste tappbare flate (≥44px, Apple HIG). Brukt av alle steppere. */
 export const TAP = 44;
 
+/**
+ * The corners of a button that grows with large text. Up to 56 high it is a
+ * pill; higher it is a rounded box, so the letters stay inside the corners.
+ */
+export const PILL = 28;
+
 export type Scheme = 'light' | 'dark';
 
 /** Semantiske roller — vokser ved behov, ikke på forskudd. */
@@ -855,7 +861,7 @@ const createUi = (c: ThemeColors, { borderW = 1 }: { borderW?: number } = {}) =>
     // høy»), i hele appen (#2255).
     button: {
       backgroundColor: c.primary,
-      borderRadius: 999,
+      borderRadius: PILL,
       minHeight: TAP,
       paddingVertical: 8,
       paddingHorizontal: 16,
@@ -867,7 +873,7 @@ const createUi = (c: ThemeColors, { borderW = 1 }: { borderW?: number } = {}) =>
     // (#3044). Beside an icon in a row, the place sets `auto` itself.
     buttonText: { ...NO_FONT_PADDING, color: c.onPrimary, fontSize: 16, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
     buttonSecondary: {
-      borderRadius: 999,
+      borderRadius: PILL,
       borderWidth: borderW,
       borderColor: c.primary,
       minHeight: TAP,

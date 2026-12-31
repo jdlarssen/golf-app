@@ -36,7 +36,7 @@ import { scoreTone, type ScoreTone } from '../../../../../lib/scoring/scoreTone'
 import { scoreToneColor } from '../../lib/scoreToneColor';
 import { holeAndRoundStrokes, roundTotalPhrase } from '../../lib/groupStrokesCopy';
 import { SHORT_LABELS, strokesOnHoleText, termText } from '../../lib/strokeTermText';
-import { FONTS, fraunces, sheetShadowColor, TAP, useTheme, withAlpha, type ThemeColors } from '../../theme';
+import { FONTS, PILL, fraunces, sheetShadowColor, TAP, useTheme, withAlpha, type ThemeColors } from '../../theme';
 import { HOLE_TEXT_CAP } from './holeTextCap';
 
 /** Ett tall på skinna, med resultatet regnet ut av kalleren. */
@@ -724,12 +724,12 @@ const styles = StyleSheet.create({
   chipStep: { width: TAP, height: TAP, alignItems: 'center', justifyContent: 'center' },
   dimmed: { opacity: 0.4 },
   allScored: { fontSize: 14, fontFamily: FONTS.sans, textAlign: 'center', paddingVertical: 8 },
-  nextHole: { minHeight: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  nextHole: { minHeight: 52, borderRadius: PILL, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   nextHoleText: { fontSize: 16, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   countdown: { gap: 8 },
   countdownText: { fontSize: 16, fontFamily: FONTS.sansSemiBold, textAlign: 'center', paddingTop: 4 },
   countdownTrack: { height: 4, borderRadius: 2, overflow: 'hidden' },
   countdownBar: { height: 4, borderRadius: 2 },
-  stay: { minHeight: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  stay: { minHeight: 52, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
   stayText: { fontSize: 16, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

@@ -60,7 +60,7 @@ import { PROFILE_TEXT, describeProfileSaveFailure } from '../lib/profileCopy';
 import type { ScreenProps } from '../navigation';
 import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
 import { useSession } from '../session';
-import { FONTS, TAP, useTheme } from '../theme';
+import { FONTS, PILL, TAP, useTheme } from '../theme';
 import { fromSignedHcp } from '../../../../lib/handicap/sign';
 import type { Gender, Level } from '../../../../lib/users/profileInput';
 
@@ -559,7 +559,7 @@ const styles = StyleSheet.create({
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     minHeight: TAP,
-    borderRadius: 999,
+    borderRadius: PILL,
     borderWidth: 1,
     // 16 som chipsene i veiviseren (#2716).
     paddingHorizontal: 16,

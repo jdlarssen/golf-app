@@ -8,7 +8,7 @@ import type { Ref } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import { HANDICAP_TEXT, handicapCardBody } from '../../lib/handicapCopy';
-import { FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
+import { FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../../theme';
 import { HakeIcon } from '../icons/Icons';
 
 /**
@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
     minHeight: TAP,
     paddingHorizontal: 12,
-    borderRadius: 999,
+    borderRadius: PILL,
     alignItems: 'center',
     justifyContent: 'center',
   },

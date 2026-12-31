@@ -12,7 +12,7 @@ import type {
 } from '../../lib/toppliste';
 import { TOPPLISTE_TABS } from '../../lib/toppliste';
 import { TOPPLISTE_TEXT } from '../../lib/topplisteCopy';
-import { FONTS, fraunces, interLine, TAP, useTheme, withAlpha } from '../../theme';
+import { FONTS, PILL, fraunces, interLine, TAP, useTheme, withAlpha } from '../../theme';
 import { RankMedal } from '../RankMedal';
 
 /** Metallene og krem-tonene på skogflaten er like i begge drakter (designet). Æreslista (#2894) deler dem. */
@@ -460,7 +460,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
     minHeight: TAP,
     paddingHorizontal: 16,
-    borderRadius: 999,
+    borderRadius: PILL,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

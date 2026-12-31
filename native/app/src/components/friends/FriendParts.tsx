@@ -7,7 +7,7 @@ import { Children, Fragment, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import { nameInitials } from '../../../../../lib/names/initials';
-import { FONTS, TAP, useTheme } from '../../theme';
+import { FONTS, PILL, TAP, useTheme } from '../../theme';
 
 export type AvatarTone = 'strong' | 'soft' | 'warm';
 
@@ -175,7 +175,7 @@ const styles = StyleSheet.create({
     minHeight: TAP,
     minWidth: TAP,
     paddingHorizontal: 14,
-    borderRadius: 999,
+    borderRadius: PILL,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

@@ -28,6 +28,7 @@ import type {
   TeamTeeShotCard,
 } from '../../lib/teamBoard';
 import {
+  PILL,
   FONTS,
   TAP,
   boardRing,
@@ -583,7 +584,7 @@ const styles = StyleSheet.create({
     minHeight: TAP,
     paddingVertical: 8,
     paddingHorizontal: 16,
-    borderRadius: 999,
+    borderRadius: PILL,
     alignItems: 'center',
     justifyContent: 'center',
   },
