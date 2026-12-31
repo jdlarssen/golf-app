@@ -3,11 +3,8 @@ import type { CardMode } from '@/lib/scoring/modes/types';
 import { splitFinishRoster, stampsFromRow } from './finishGate';
 import { ownedScoresByPlayer, type FilledScoreRow } from './filledHoles';
 import { flightBuckets } from './flightScope';
-import {
-  holeCountForRange,
-  holeNumbersForRange,
-  positionInRange,
-} from './holeScope';
+import { holeCountForRange, holeNumbersForRange } from './holeScope';
+import { enteredHoles, groupOrder } from './nextHole';
 import type { StartType } from './startType';
 
 export { elapsedParts } from './elapsed';
@@ -111,9 +108,30 @@ export type ScoreGap = {
   lastHole: number;
 };
 
+/** Without flights, more players than this can be several groups, each with its own start. */
+const GROUP_SIZE = 4;
+
+/**
+ * The game's holes in the order each group plays them (`groupOrder`), read from
+ * all the strokes in the group. Players without a flight are one group when
+ * they are few enough to be one, else the order is the hole order.
+ */
+function orderOf(
+  members: readonly DeskPlayer[],
+  owned: ReadonlyMap<string, readonly FilledScoreRow[]>,
+  input: DeskInput,
+): number[] {
+  const oneGroup = members.length <= GROUP_SIZE || members[0].flight_number != null;
+  return groupOrder(
+    holeNumbersForRange(input.holeRange),
+    input.startType,
+    enteredHoles(oneGroup ? members.flatMap((p) => owned.get(p.user_id) ?? []) : []),
+  );
+}
+
 /**
  * Holes a player skipped: in the game's segment, before the last hole they
- * entered, and not entered. Only players who are neither withdrawn nor
+ * entered in the order their group plays, and not entered. Only players who are neither withdrawn nor
  * delivered get rows, and the rows they fill come from `ownedScoresByPlayer`
  * (team cards and a captain change are covered there).
  *
@@ -134,6 +152,14 @@ export function findScoreGaps(input: DeskInput): ScoreGap[] {
     mode: input.mode,
   });
 
+  const { assigned, unassigned } = flightBuckets(input.players);
+  const orders = new Map<string, number[]>();
+  for (const members of [...assigned.values(), unassigned]) {
+    if (members.length === 0) continue;
+    const order = orderOf(members, owned, input);
+    for (const p of members) orders.set(p.user_id, order);
+  }
+
   const gaps: (ScoreGap & { team: number | null })[] = [];
   for (const p of input.players) {
     if (p.withdrawn_at != null || p.submitted_at != null) continue;
@@ -143,14 +169,11 @@ export function findScoreGaps(input: DeskInput): ScoreGap[] {
         .filter((h) => segmentHoles.includes(h)),
     );
     if (entered.size === 0) continue;
-    const lastPosition = Math.max(
-      ...[...entered].map((h) => positionInRange(h, input.holeRange)),
-    );
-    const missing = segmentHoles.filter(
-      (h, i) => i + 1 < lastPosition && !entered.has(h),
-    );
+    const order = orders.get(p.user_id) ?? segmentHoles;
+    const lastHole = order.findLast((h) => entered.has(h)) ?? order[0];
+    const before = order.slice(0, order.indexOf(lastHole));
+    const missing = segmentHoles.filter((h) => before.includes(h) && !entered.has(h));
     if (missing.length === 0) continue;
-    const lastHole = segmentHoles[lastPosition - 1];
 
     const mate =
       p.team_number == null
@@ -160,7 +183,7 @@ export function findScoreGaps(input: DeskInput): ScoreGap[] {
           );
     if (mate) {
       mate.userIds.push(p.user_id);
-      mate.lastHole = Math.max(mate.lastHole, lastHole);
+      if (order.indexOf(lastHole) > order.indexOf(mate.lastHole)) mate.lastHole = lastHole;
     } else {
       gaps.push({ userIds: [p.user_id], holes: missing, lastHole, team: p.team_number });
     }
@@ -207,8 +230,9 @@ export type FlightProgress = {
  * only). With no flights at all there is one group, «Alle spillere»; when some
  * players have a flight and some do not, the rest form «Uten flight», last.
  *
- * A first-tee group is at its largest entered hole, as a position in the
- * segment, so a back9 group on hole 12 is 3 of 9 and never «12 of 9». A
+ * A first-tee group is at its last entered hole in the order it plays, as a
+ * position in that order, so a back9 group on hole 12 is 3 of 9 and never «12
+ * of 9», and a group that went out on hole 10 is 6 of 18 on hole 15 (#3174). A
  * shotgun group counts its distinct entered holes instead: one that has played
  * 15-18 and 1 has played 5, not 18.
  */
@@ -253,10 +277,9 @@ export function flightProgress(input: DeskInput): FlightProgress[] {
     if (input.startType === 'shotgun') {
       position = entered.size;
     } else {
-      position = entered.size === 0
-        ? 0
-        : Math.max(...[...entered].map((h) => positionInRange(h, input.holeRange)));
-      maxHole = position === 0 ? null : segmentHoles[position - 1];
+      const order = orderOf(members, owned, input);
+      maxHole = order.findLast((h) => entered.has(h)) ?? null;
+      position = maxHole === null ? 0 : order.indexOf(maxHole) + 1;
     }
     return {
       label,

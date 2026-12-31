@@ -48,6 +48,14 @@ const holes = (user_id: string, ...nums: number[]) =>
 const range = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
+/** The same rows, entered one minute apart in this order. */
+const inOrder = (user_id: string, ...nums: number[]) =>
+  nums.map((hole_number, i) => ({
+    user_id,
+    hole_number,
+    client_updated_at: new Date(Date.UTC(2026, 8, 1, 9, i)).toISOString(),
+  }));
+
 describe('deliveryCounts', () => {
   const roster = [
     player('a', { submitted_at: SUBMITTED, approved_at: APPROVED }),
@@ -212,6 +220,42 @@ describe('findScoreGaps', () => {
       expected: [],
     },
     {
+      name: '#3174: fra hull 10, på hull 15: ingen hull er hoppet over',
+      players: [player('kari', { flight_number: 1 })],
+      scores: holes('kari', ...range(10, 15)),
+      expected: [],
+    },
+    {
+      name: '#3174: fra hull 10, på hull 2: hull 3–9 er ikke spilt ennå',
+      players: [player('kari', { flight_number: 1 })],
+      scores: inOrder('kari', ...range(10, 18), 1, 2),
+      expected: [],
+    },
+    {
+      name: '#3174: fra hull 10, hoppet over 12 og 1',
+      players: [player('kari', { flight_number: 1 })],
+      scores: inOrder('kari', 10, 11, ...range(13, 18), 2, 3),
+      expected: [{ userIds: ['kari'], holes: [1, 12], lastHole: 3 }],
+    },
+    {
+      name: '#3174: fra hull 1, kom til på hull 10: hull 1–9 mangler fortsatt',
+      players: [player('kari', { flight_number: 1 }), player('gjest', { flight_number: 1 })],
+      scores: [...holes('kari', ...range(1, 12)), ...holes('gjest', 10, 11, 12)],
+      expected: [{ userIds: ['gjest'], holes: range(1, 9), lastHole: 12 }],
+    },
+    {
+      name: '#3174: fra hull 1, hoppet over hull 9',
+      players: [player('kari', { flight_number: 1 })],
+      scores: inOrder('kari', ...range(1, 8), ...range(10, 18)),
+      expected: [{ userIds: ['kari'], holes: [9], lastHole: 18 }],
+    },
+    {
+      name: '#3174: uten flighter kan flere enn fire være flere grupper: hullrekkefølgen gjelder',
+      players: ['a', 'b', 'c', 'd', 'e'].map((id) => player(id)),
+      scores: holes('a', 10, 11),
+      expected: [{ userIds: ['a'], holes: range(1, 9), lastHole: 11 }],
+    },
+    {
       name: 'rosterrekkefølge',
       players: [player('z'), player('a')],
       scores: [...holes('z', 1, 3), ...holes('a', 1, 4)],
@@ -314,6 +358,18 @@ describe('flightProgress', () => {
       ],
       scores: holes('kari', ...range(1, 18)),
       expected: [{ maxHole: 18, position: 18, holeCount: 18 }],
+    },
+    {
+      name: '#3174: fra hull 10: 10–15 er seks hull, og gruppa er på 15',
+      players: [player('a', { flight_number: 1 })],
+      scores: holes('a', ...range(10, 15)),
+      expected: [{ maxHole: 15, played: 6, position: 6, holeCount: 18 }],
+    },
+    {
+      name: '#3174: fra hull 10, på hull 2: elleve hull',
+      players: [player('a', { flight_number: 1 })],
+      scores: inOrder('a', ...range(10, 18), 1, 2),
+      expected: [{ maxHole: 2, played: 11, position: 11 }],
     },
     {
       name: 'shotgun: 15–18 og 1 er fem førte hull, ikke 18 av 18',

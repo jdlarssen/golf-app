@@ -32,7 +32,7 @@ const GAME_ID = 'spill-1';
 let db: {
   game: Record<string, unknown> | null;
   players: PlayerRow[];
-  scores: { user_id: string; hole_number: number }[];
+  scores: { user_id: string; hole_number: number; client_updated_at?: string }[];
   /** The two notifications reads: the snapshot before the send, the count after. */
   before: QueryResponse;
   after: QueryResponse;
@@ -112,6 +112,17 @@ describe('sendMissingScoreReminders', () => {
   it.each([
     ['the game is gone', () => { db.game = null; }, 'not_found'],
     ['the game is not active', () => { db.game = { ...db.game!, status: 'finished' }; }, 'not_active'],
+    [
+      'the group went out on hole 10 and is on hole 2 (#3174)',
+      () => {
+        db.players = [player('tore')];
+        db.scores = holes('tore', 10, 11, 12, 13, 14, 15, 16, 17, 18, 1, 2).map((row, i) => ({
+          ...row,
+          client_updated_at: new Date(Date.UTC(2026, 8, 1, 9, i)).toISOString(),
+        }));
+      },
+      'no_gap',
+    ],
     ['the row is gone (the hole got a score)', () => { db.scores.push(...holes('tore', 10)); }, 'no_gap'],
     [
       'the row has guests only',
