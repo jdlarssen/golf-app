@@ -31,6 +31,8 @@ import {
 } from '../../lib/historyCopy';
 import { PROFILE_TEXT } from '../../lib/profileCopy';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
+import { useStackedText } from '../../lib/useStackedText';
+import { RESULT_TEXT_CAP } from '../leaderboard/resultTextCap';
 import { FormArrow } from '../icons/Icons';
 import { CURVE, FormCurve } from './FormCurve';
 
@@ -45,6 +47,7 @@ export interface FormCardProps {
 
 export function FormCard({ series, season, seasonAverage }: FormCardProps) {
   const { colors } = useTheme();
+  const stacked = useStackedText();
   const delta = series ? compareRecentForm(series) : null;
   // «0,0 slag bedre» sier ingenting; da står ingen setning.
   const shownDelta = delta != null && Math.round(Math.abs(delta) * 10) > 0 ? delta : null;
@@ -56,7 +59,7 @@ export function FormCard({ series, season, seasonAverage }: FormCardProps) {
       style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
       testID="form-card"
     >
-      <View style={styles.head}>
+      <View style={[styles.head, stacked && styles.headStacked]} testID="form-card-head">
         <Text accessibilityRole="header" style={[styles.heading, { color: colors.text }]}>
           {HISTORY_TEXT.formHeading}
         </Text>
@@ -153,8 +156,8 @@ function StripCell({
       accessible={value != null}
       accessibilityLabel={spoken}
     >
-      <Text style={[styles.value, { color: colors.text }]}>{value ?? ' '}</Text>
-      <Text style={[styles.cellLabel, { color: colors.muted }]}>{label}</Text>
+      <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.value, { color: colors.text }]}>{value ?? ' '}</Text>
+      <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.cellLabel, { color: colors.muted }]}>{label}</Text>
     </View>
   );
 }
@@ -170,6 +173,7 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
   },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  headStacked: { flexWrap: 'wrap', columnGap: 12 },
   // Linjene i nettleserens `normal` (designet): Fraunces 18 = 23 pt og
   // 22 = 28 pt (`fraunces`), Inter 12/13 = 15/16 pt og 11 = 14 pt.
   heading: fraunces(500, 18),

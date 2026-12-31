@@ -221,8 +221,9 @@ function ThirdLine({ entry }: { entry: AppTerminEntry }) {
 
 export function TerminDayHeading({ title, label }: { title: string; label?: string | null }) {
   const { colors } = useTheme();
+  const stacked = useStackedText();
   return (
-    <View style={styles.heading} accessibilityRole="header" accessible>
+    <View style={[styles.heading, stacked && styles.headingStacked]} accessibilityRole="header" accessible testID="termin-day-heading">
       <Text style={[styles.headingTitle, { color: colors.text }]}>{title}</Text>
       {label ? <Text style={[styles.headingLabel, { color: colors.muted }]}>{label}</Text> : null}
     </View>
@@ -236,6 +237,7 @@ export function TerminDayCard({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginBottom: 8, paddingHorizontal: 4 },
+  headingStacked: { flexWrap: 'wrap', rowGap: 0 },
   headingTitle: { ...fraunces(600, 18, 22) },
   headingLabel: { ...interLine(12, 15), fontFamily: FONTS.sans },
   card: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },

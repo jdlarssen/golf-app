@@ -12,6 +12,8 @@ import { diaryResult, diaryRowLabel, diarySubline } from '../../lib/roundDiary';
 import { formatDiaryDay } from '../../lib/homeDates';
 import type { HistoryRound } from '../../lib/roundHistory';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
+import { useStackedText } from '../../lib/useStackedText';
+import { RESULT_TEXT_CAP } from '../leaderboard/resultTextCap';
 import { DiaryMedallion } from './DiaryMedallion';
 
 export function DiaryRow({
@@ -32,6 +34,7 @@ export function DiaryRow({
 }) {
   const { colors } = useTheme();
   const { width, fontScale } = useWindowDimensions();
+  const stacked = useStackedText();
   const { bracket } = round;
   const date = round.date ? new Date(round.date) : null;
   const day = date ? formatDiaryDay(date) : null;
@@ -48,21 +51,21 @@ export function DiaryRow({
       ]}
       testID={`diary-row-${round.gameId}`}
     >
-      <View style={styles.date}>
+      <View style={styles.date} testID={`diary-date-${round.gameId}`}>
         {day ? (
           <>
-            <Text style={[styles.day, { color: colors.text }]}>{day.day}</Text>
-            <Text style={[styles.weekday, { color: colors.muted }]}>{day.weekday}</Text>
+            <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.day, { color: colors.text }]}>{day.day}</Text>
+            <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.weekday, { color: colors.muted }]}>{day.weekday}</Text>
           </>
         ) : null}
       </View>
       <View style={styles.middle}>
-        <Text style={[styles.name, { color: colors.text }]} numberOfLines={bracket ? undefined : 1}>
+        <Text style={[styles.name, { color: colors.text }]} numberOfLines={bracket || stacked ? undefined : 1}>
           {bracket ? ballTitle(round.name, bracket, width - BESIDE_NAME, fontScale) : round.name}
         </Text>
         <Text
           style={[styles.subline, { color: colors.muted }]}
-          numberOfLines={1}
+          numberOfLines={stacked ? undefined : 1}
           testID={`diary-row-line-${round.gameId}`}
         >
           {diarySubline(round, points)}
