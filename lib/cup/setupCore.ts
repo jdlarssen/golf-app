@@ -5,6 +5,7 @@ import { expireGameCache } from '@/lib/games/expireGameCache';
 import { revalidatePath } from '@/lib/i18n/revalidateLocalePath';
 import { exceedsPersonalPlayerCap } from '@/lib/cup/limits';
 import { chunks } from '@/lib/stats/chunks';
+import { getAdminClient } from '@/lib/supabase/admin';
 import { expectAffected } from '@/lib/supabase/affectedRows';
 import { selectAllRows } from '@/lib/supabase/selectAllRows';
 import {
@@ -92,9 +93,12 @@ export async function createTournamentDraftCore(
 
 /**
  * The answer for an id that is in use. The organiser may have corrected a name
- * before the second try, and a cup's names cannot be changed later, so the draft
- * gets the values as they are now. A cup of someone else is the same no as any
+ * before the second try, and a cup's names cannot be changed later, so a draft
+ * nothing is added to yet gets the values as they are now. Any other cup of
+ * theirs is given back as it is. A cup of someone else is the same no as any
  * other failed write.
+ *
+ * Read with the service role: games-RLS shows a match only to the one who made it.
  */
 async function earlierDraft(
   writer: SupabaseClient<Database>,
@@ -102,23 +106,30 @@ async function earlierDraft(
   userId: string,
   fields: Database['public']['Tables']['tournaments']['Update'],
 ): Promise<CreateDraftResult> {
-  const updated = await writer
+  const admin = getAdminClient();
+  const [own, matches, players] = await Promise.all([
+    admin.from('tournaments').select('status').eq('id', id).eq('created_by', userId).maybeSingle(),
+    admin.from('games').select('id', { head: true, count: 'exact' }).eq('tournament_id', id),
+    admin.from('tournament_participants').select('user_id', { head: true, count: 'exact' }).eq('tournament_id', id),
+  ]);
+  const readError = own.error ?? matches.error ?? players.error;
+  if (readError || !own.data) {
+    console.error('[cup] createTournamentDraft: the id cannot be used', { id, error: readError });
+    return { ok: false, error: 'cup_insert_failed' };
+  }
+  if (own.data.status !== 'draft' || matches.count !== 0 || players.count !== 0) return { ok: true, id };
+
+  // 0 rows: the cup was started in between, and is given back as it is.
+  const { error } = await writer
     .from('tournaments')
     .update(fields)
     .eq('id', id)
     .eq('created_by', userId)
     .eq('status', 'draft')
     .select('id');
-  if (textGuardError(updated.error) === 'blocked_word') return { ok: false, error: 'blocked_word' };
-  if (updated.data && updated.data.length > 0) return { ok: true, id };
-
-  if (!updated.error) {
-    // Not a draft any more, or not theirs.
-    const own = await writer.from('tournaments').select('id').eq('id', id).eq('created_by', userId).maybeSingle();
-    if (own.data) return { ok: true, id };
-    if (own.error) console.error('[cup] createTournamentDraft could not read the cup', { id, error: own.error });
-  }
-  console.error('[cup] createTournamentDraft: the id cannot be used', { id, error: updated.error });
+  if (!error) return { ok: true, id };
+  if (textGuardError(error) === 'blocked_word') return { ok: false, error: 'blocked_word' };
+  console.error('[cup] createTournamentDraft could not update the cup', { id, error });
   return { ok: false, error: 'cup_insert_failed' };
 }
 
