@@ -251,11 +251,16 @@ export function matchOverview(
   const started = hasStarted(bundle.game.status);
   const over = (row: OwnMatch) =>
     roundOver || row.standing.state === 'decided' || row.standing.state === 'withdrawn';
+  // Ukjent: matchen kom fra et svar før start og har ikke fått handicap. Da sier
+  // hullene som er ført, om den er begynt.
+  const hasNotBegun = ({ match, standing }: OwnMatch) =>
+    standing.state === 'not_started' ||
+    (standing.state === 'unknown' &&
+      !scores.some((score) => score.strokes != null && countsHole(match, score.holeNumber)));
   const waiting = (row: OwnMatch) =>
     !started ||
     leftBehind(bundle, row.match) ||
-    // Ukjent: matchen kom fra et svar før start og har ikke fått handicap.
-    ((row.standing.state === 'not_started' || row.standing.state === 'unknown') && !countsHole(row.match, nextHole));
+    (hasNotBegun(row) && !countsHole(row.match, nextHole));
   const finished = rows.filter(over);
   const notStarted = rows.filter((row) => !over(row) && waiting(row));
   const byDistance = notStarted
