@@ -7,6 +7,7 @@
 // 12. november 2026 kl. 12:00 (telefonens tid); lørdag 14. og søndag 15. er helga.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene */
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import type { AppTerminEntry, AppTerminView } from '../../../../lib/games/appTerminView';
 import type { TerminlisteResult } from '../data/terminliste';
 import { TERMIN_TEXT } from '../lib/terminlisteCopy';
@@ -326,4 +327,21 @@ it('ved fokus hentes lista på nytt, og den gamle står til svaret er her', asyn
   });
   expect(rowIds()).toEqual(['nine']);
   expect(fetchTerminliste).toHaveBeenCalledTimes(2);
+});
+
+// #3044: kolonnen hoppet fra 72 til 107 pt der skriften gikk over 1,2.
+it('tidskolonnen vokser med skriften, og er 72 bred med vanlig skrift', async () => {
+  const before = Dimensions.get('window');
+  await loaded();
+  const width = () => {
+    const column = screen.getByTestId('terminliste-clock-nine').parent;
+    return StyleSheet.flatten(column?.props.style).width as number;
+  };
+  const at: number[] = [];
+  for (const fontScale of [1, 1.2, 1.25, 1.35, 3]) {
+    await act(async () => Dimensions.set({ window: { ...before, fontScale } }));
+    at.push(width());
+  }
+  await act(async () => Dimensions.set({ window: before }));
+  expect(at).toEqual([72, 83, 86, 92, 107]);
 });

@@ -66,6 +66,8 @@ describe('NassauBoard', () => {
     expect(screen.getByTestId('nassau-card-front9').props.accessibilityState).toEqual({ selected: false });
     expect(screen.getByTestId('nassau-section-back9')).toBeTruthy();
     expect(screen.getByTestId('nassau-card-back9').props.accessibilityRole).toBe('tab');
+    // #3044: kortene er 87 pt brede inni på en liten telefon, og tallet ble delt i to.
+    for (const key of ['front9', 'back9', 'total18']) expect(textsAbove(`nassau-card-${key}`, RESULT_TEXT_CAP)).toEqual([]);
   });
 
   it.each([

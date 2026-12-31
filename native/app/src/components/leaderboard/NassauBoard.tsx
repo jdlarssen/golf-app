@@ -105,9 +105,9 @@ export function NassauBoard({
       {finished ? null : (
         <View style={[styles.hero, { backgroundColor: colors.surfaceStrong }]} testID="nassau-hero">
           <View style={styles.heroKicker}>
-            <LineText style={[styles.kicker, styles.grow, { color: withAlpha(ink, 0.8) }]}>
+            <Text numberOfLines={1} style={[styles.kicker, styles.grow, { color: withAlpha(ink, 0.8) }]}>
               {nassauBoardCopy.kicker(result.scoring)}
-            </LineText>
+            </Text>
             {pill ? (
               <View style={[styles.pill, { borderColor: withAlpha(ink, 0.35) }]} testID="nassau-pill">
                 <View style={[styles.dot, { backgroundColor: colors.live }]} />
@@ -257,14 +257,15 @@ function Card({
       {leaderName !== null ? (
         <View style={styles.leader}>
           {sole !== null ? <LeaderMark decided={decided} /> : null}
-          <LineText maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.leaderName, styles.grow, { color: colors.text }]}>
+          <Text numberOfLines={1} maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.leaderName, styles.grow, { color: colors.text }]}>
             {leaderName}
-          </LineText>
+          </Text>
         </View>
       ) : null}
-      {score !== null ? <Text style={[styles.score, { color: colors.text }]}>{score}</Text> : null}
+      {score !== null ? <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.score, { color: colors.text }]}>{score}</Text> : null}
       {viewer ? (
         <Text
+          maxFontSizeMultiplier={RESULT_TEXT_CAP}
           style={[
             styles.viewer,
             { borderTopColor: divider, color: viewer.strong ? colors.primary : colors.muted },
@@ -295,6 +296,7 @@ function LeaderMark({ decided }: { decided: boolean }) {
       testID={decided ? 'nassau-mark-decided' : 'nassau-mark-live'}
     >
       <Text
+        maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP}
         style={[
           styles.markText,
           { color: decided ? (scheme === 'dark' ? colors.onAccent : colors.text) : colors.text },
