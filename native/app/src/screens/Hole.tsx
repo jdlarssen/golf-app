@@ -139,7 +139,7 @@ import { landingTap } from '../lib/haptics';
 import { backTo, openOrReturn } from '../lib/backTo';
 import { bundleHoleHeader, holeTopLine } from '../lib/holeHeader';
 import { miniCupHoleFor } from '../lib/miniCupGame';
-import { groupHoleLeft } from '../lib/roundDone';
+import { groupHoleLeft, openHoleFor } from '../lib/roundDone';
 import { filledByGroup, holeMatches, ownSideFirst, roundTeams, seatStrokes } from '../lib/roundMatches';
 import { seatStrokesText } from '../lib/roundMatchesCopy';
 import {
@@ -836,6 +836,14 @@ function HoleView({
   const forOthers = !scribe && !locked && me.submitted_at != null;
   // Alt er låst her, men gruppa har hull igjen som jeg kan føre.
   const openHoleForGroup = locked && !scribe ? groupHoleLeft(bundle, scores, userId) : null;
+  // Arrangøren som fører, og en som har trukket seg, har ikke noe eget kort å levere.
+  const lockedWithoutCard = () => {
+    const waiting = bundle.players.filter((player) => player.withdrawnAt == null && player.submittedAt == null);
+    if (waiting.length === 0) return 'Alle kortene i gruppa er levert. Føringen er låst.';
+    return openHoleFor(bundle, scores, waiting.map((player) => player.userId)) !== null
+      ? 'Dette hullet er låst. Du kan fortsatt føre på andre hull.'
+      : 'Laget har levert, så slagene er låst.';
+  };
   // #3174: stillingen i matchene mine på hullet, regnet av de lokale slagene.
   const matchesHere = bundle.game.isRoundCard ? holeMatches(bundle, scores, userId, holeNumber) : null;
   const seatOf = (seatId: string) => seats.find((seat) => seat.id === seatId);
@@ -1224,7 +1232,7 @@ function HoleView({
               : openHoleForGroup !== null
                 ? 'Dette hullet er låst. Du kan fortsatt føre på andre hull.'
               : scribe || me.withdrawn_at != null
-                ? 'Alle kortene i gruppa er levert. Føringen er låst.'
+                ? lockedWithoutCard()
               : canDeliver
                 ? 'Laget har levert, så slagene er låst. Du må fortsatt levere ditt eget kort.'
               : collapsed

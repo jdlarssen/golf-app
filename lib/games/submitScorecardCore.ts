@@ -120,6 +120,12 @@ export async function submitScorecardCore(
      */
     alsoFor?: readonly string[];
     /**
+     * #3174: those in `alsoFor` the caller said yes to deliver with holes left.
+     * Another card that lacks a hole by now is not delivered: someone emptied it
+     * after the caller saw it full, and nobody was asked.
+     */
+    emptyHolesOk?: readonly string[];
+    /**
      * #2661: false in a simulator-league flight. The marker approves there
      * (`submitScorecardWithMarker` tells them), so no flightmate is asked.
      * Default true: every other game asks its attestants as before.
@@ -186,7 +192,7 @@ export async function submitScorecardCore(
   const mode = game.game_mode as GameMode;
 
   // #2200: the flightmates' cards to deliver too — `alsoFor ∩ candidates`.
-  const mates = await flightMatesToDeliver(gameId, userId, opts.alsoFor, {
+  const mates = await flightMatesToDeliver(gameId, userId, opts, {
     game_mode: mode,
     mode_config: game.mode_config,
     hole_from: game.hole_from,
@@ -578,7 +584,7 @@ async function deliveryHasTeeShotShortfall(
 async function flightMatesToDeliver(
   gameId: string,
   userId: string,
-  alsoFor: readonly string[] | undefined,
+  { alsoFor, emptyHolesOk }: { alsoFor?: readonly string[]; emptyHolesOk?: readonly string[] },
   game: DeliveryGame,
 ): Promise<{ userId: string; name: string | null }[] | null> {
   const asked = new Set(alsoFor ?? []);
@@ -586,7 +592,9 @@ async function flightMatesToDeliver(
   if (asked.size === 0) return [];
   try {
     const cards = await loadFlightDeliveryCards(gameId, userId, game);
-    return cards.filter((c) => asked.has(c.userId));
+    return cards.filter(
+      (c) => asked.has(c.userId) && (!(c.missingHoles > 0) || emptyHolesOk?.includes(c.userId)),
+    );
   } catch (err) {
     console.error(`[${LOG_PREFIX}] flight candidates read failed`, err);
     return null;

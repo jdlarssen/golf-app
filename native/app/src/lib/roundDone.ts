@@ -13,6 +13,7 @@
 //
 // Ren funksjon og ren tekst: ingen nett, ingen SQLite, ingen React. Skjermen
 // har regnet ut radene og summene før den spør.
+import { groupPlayOrder } from '../../../../lib/cup/matchStanding';
 import { isSingleFlightGame } from '../../../../lib/games/flightScope';
 import {
   flightRoundStatus,
@@ -169,36 +170,53 @@ function statusOf(bundle: GameBundle, localScores: readonly LocalScore[], mateId
 }
 
 /**
- * #3174: hullet jeg fortsetter på når jeg har levert mitt kort og fører for dem
- * i gruppa som ikke har levert. `null` = alle har levert, eller det er ikke et
- * rundekort: der er føringen låst når mitt kort er levert.
+ * #3174: hullet gruppa på et rundekort fortsetter på, for dem i `ids` som ikke har
+ * levert: det første tomme i rekkefølgen de spiller, ellers det første som ikke er
+ * låst. `null` = ingen av dem har et hull som kan føres.
  */
-export function groupHoleLeft(
+export function openHoleFor(
   bundle: GameBundle,
   localScores: readonly LocalScore[],
-  userId: string,
+  ids: string[],
 ): number | null {
   if (!bundle.game.isRoundCard || bundle.game.status !== 'active') return null;
   const roster = toRoster(bundle.players);
-  const me = findInRoster(roster, userId);
-  if (!me || me.submitted_at == null || me.withdrawn_at != null) return null;
-  const mateIds = resolveFlight(roster, bundle.game.gameMode as GameMode, me)
-    .map((entry) => entry.user_id)
-    .filter((id) => id !== userId);
-  const { missing, complete } = statusOf(bundle, localScores, mateIds);
+  const { missing, complete } = statusOf(bundle, localScores, ids);
   // Et hull laget deler ball på, er låst for alle på laget når én har levert.
   const holes = gameHoleNumbers(bundle.game);
   const openFor = (id: string) => {
     const locked = lockedHolesFor(roster, id, cardModeFor(bundle.game), holes);
     return holes.filter((hole) => !locked.has(hole));
   };
+  // Vet vi ikke hvor gruppa startet, er det laveste hullet det første.
+  const order =
+    groupPlayOrder(
+      localScores.map(({ userId, holeNumber, strokes }) => ({ userId, holeNumber, gross: strokes })),
+    ) ?? holes;
+  const first = (open: readonly number[]) => order.find((hole) => open.includes(hole)) ?? null;
   const empty = missing.flatMap((mate) => {
     const open = new Set(openFor(mate.userId));
     return mate.holes.filter((hole) => open.has(hole));
   });
-  if (empty.length > 0) return Math.min(...empty);
-  const open = [...missing.map((mate) => mate.userId), ...complete].flatMap(openFor);
-  return open.length > 0 ? Math.min(...open) : null;
+  return first(empty) ?? first([...missing.map((mate) => mate.userId), ...complete].flatMap(openFor));
+}
+
+/**
+ * {@link openHoleFor} når jeg har levert mitt kort og fører for resten av gruppa.
+ * `null` også når det ikke er et rundekort: der er føringen låst når kortet mitt er levert.
+ */
+export function groupHoleLeft(
+  bundle: GameBundle,
+  localScores: readonly LocalScore[],
+  userId: string,
+): number | null {
+  const roster = toRoster(bundle.players);
+  const me = findInRoster(roster, userId);
+  if (!me || me.submitted_at == null || me.withdrawn_at != null) return null;
+  const mateIds = resolveFlight(roster, bundle.game.gameMode as GameMode, me)
+    .map((entry) => entry.user_id)
+    .filter((id) => id !== userId);
+  return openHoleFor(bundle, localScores, mateIds);
 }
 
 function flightRows(opts: {

@@ -57,6 +57,13 @@ it('stillingen sies med lagets navn', () => {
   ]);
 });
 
+it('en gruppe midt i runden uten ett hull å vise, står som «pågår»', () => {
+  const sub = (live: AppCupLiveMatch, through: number | null) => cupLiveModel(view([['a', live]], through))!.groups[0]!.sub;
+  expect(sub({ ...lead(1), standingNow: true }, null)).toBe('Selma, Aksel, Tuva og Even · pågår');
+  expect(sub(lead(1), 12)).toBe('Selma, Aksel, Tuva og Even · hull 12');
+  expect(sub(entry(), null)).toBe('Selma, Aksel, Tuva og Even');
+});
+
 it('stillingen nå står uten hullet', () => {
   expect(texts(view([['a', { ...lead(1), standingNow: true }]]))).toEqual([['a', '1 poeng', 'Furu 1 opp']]);
 });

@@ -598,6 +598,35 @@ describe('submitScorecard — levering for flighten (#2200)', () => {
     expect(lastRedirect()).toBe('/games/game-1?status=submitted');
   });
 
+  it('sender med hvilke kort som er godtatt med tomme hull (#3174)', async () => {
+    const client = () => {
+      supabaseMock = buildSupabaseMock([
+        {
+          data: {
+            name: 'Vårcup', status: 'active', require_peer_approval: false, game_mode: 'solo_strokeplay',
+            hole_from: 1, hole_to: 18, tournament_id: 'cup', source_game_id: null, is_round_card: true,
+          },
+          error: null,
+        },
+        { data: { withdrawn_at: null, submitted_at: '2026-12-31T12:00:00Z', team_number: null }, error: null },
+        { data: [{ user_id: 'ola' }], error: null },
+        { data: { name: 'Kari' }, error: null },
+      ]);
+      (supabaseMock.auth.getUser as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { user: { id: 'user-1' } } });
+    };
+    const { submitScorecard } = await import('./actions');
+    const deliver = async (fields: [string, string][]) => {
+      client();
+      loadCardsMock.mockResolvedValueOnce([{ userId: 'ola', name: 'Ola', isGuest: true, missingHoles: 1 }] as never);
+      const form = new FormData();
+      for (const [name, value] of fields) form.append(name, value);
+      await expect(submitScorecard('game-1', form)).rejects.toBeInstanceOf(RedirectError);
+      return supabaseMock.__fromCalls.some((c) => c.method === 'update');
+    };
+    expect(await deliver([['alsoFor', 'ola']])).toBe(false);
+    expect(await deliver([['alsoFor', 'ola'], ['emptyHolesOk', 'ola']])).toBe(true);
+  });
+
   it('leverte serveren færre makkerkort enn skjemaet ba om, sier kvitteringen det', async () => {
     // The page offered Ola and Per, but by now only Ola passes the rule
     // (Per keyed a hole himself in the meantime). The receipt must not read

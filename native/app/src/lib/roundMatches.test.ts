@@ -72,6 +72,18 @@ describe('matchene på hullet', () => {
     expect(standingText(here.rows[4]!.standing, 1)).toBe('Starter nå');
   });
 
+  // Even sluttet å føre etter hull 4 uten å levere. De to andre spiller videre.
+  it.each([
+    ['i gang', 6, '2 opp'],
+    ['avgjort', 9, 'Vant 3&2'],
+  ])('en match som er %s, står aldri som «Starter nå»', (_label, to, text) => {
+    const later = card({ selma: Array(to - 4).fill(3), tuva: Array(to - 4).fill(4), aksel: Array(to - 4).fill(4) }, 5);
+    const late = match('singles_matchplay', 5, 9, ['selma'], ['tuva']);
+    const here = holeMatches(bundle([late]), [...FOUR_HOLES, ...later], 'selma', to)!;
+    expect(standingText(here.rows[0]!.standing, 1)).toBe(text);
+    expect(sheetSubtitle(here.through)).toBe('Stillingen nå');
+  });
+
   it('når alle har score på hullet, gjelder stillingen etter det', () => {
     const scores = [...FOUR_HOLES, ...card({ selma: [3], aksel: [5], tuva: [4], even: [5] }, 5)];
     expect(holeMatches(bundle(FIVE), scores, 'selma', 5)!.through).toBe(5);
@@ -187,6 +199,15 @@ describe('matchene dine på spillets side', () => {
       expect(view.through).toBe(3);
       expect(view.now[0]!.standingNow).toBe(false);
     });
+  });
+
+  it('starten er ukjent mot slutten: ingen hull i linja, og matchen på hullene som står igjen, er den neste', () => {
+    const played = (to: number, first: number) =>
+      card(Object.fromEntries(['selma', 'aksel', 'tuva', 'even'].map((id) => [id, Array(to).fill(4)])), first);
+    const last = match('singles_matchplay', 9, 9, ['selma'], ['tuva']);
+    const view = matchOverview(bundle([last]), [...played(9, 10), ...played(8, 1)], 'selma');
+    expect(view.through).toBeNull();
+    expect(view.now.map((r) => r.holes)).toEqual(['hull 9']);
   });
 
   it('en match som ikke er startet, står ikke blant dem som går, og er ikke den neste', () => {

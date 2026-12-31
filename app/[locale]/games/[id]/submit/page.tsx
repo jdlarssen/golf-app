@@ -776,6 +776,7 @@ async function FlightOnlyBody({
               }
               blockingGameIds={[gameId]}
               alsoFor={group.map((c) => c.userId)}
+              emptyHolesOk={group.filter((c) => c.missingHoles > 0).map((c) => c.userId)}
               deliveredUserIds={deliveredUserIds}
               label={
                 markerNote === undefined

@@ -65,11 +65,14 @@ export async function submitScorecard(gameId: string, formData?: FormData) {
   } = await supabase.auth.getUser();
   if (!user) redirect({ href: '/login', locale });
 
-  const alsoFor = (formData?.getAll('alsoFor') ?? []).map(String).filter(Boolean);
+  const ids = (field: string) => (formData?.getAll(field) ?? []).map(String).filter(Boolean);
+  const alsoFor = ids('alsoFor');
   // #2661: the marker the player picked in a simulator league; ignored elsewhere.
   const markerUserId = String(formData?.get('marker') ?? '') || null;
   const result = await submitScorecardWithMarker(supabase, gameId, user.id, {
     alsoFor,
+    // #3174: the cards the form asked about because they have holes left.
+    emptyHolesOk: ids('emptyHolesOk'),
     markerUserId,
   });
 
