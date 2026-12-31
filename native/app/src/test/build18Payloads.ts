@@ -32,6 +32,8 @@ export const BUILD_18_ROUND = {
       createdBy: 'user-kari',
       scoreVisibility: 'reveal',
       tournamentId: 'cup-1',
+      leagueRoundId: null,
+      endedAt: null,
       foursomesSide1TeeStarterUserId: null,
       foursomesSide2TeeStarterUserId: null,
       patsomeTeeStarters: [],
