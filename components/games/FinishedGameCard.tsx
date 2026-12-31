@@ -41,6 +41,8 @@ export function FinishedGameCard({ game }: { game: FinishedGame }) {
   return (
     <GameRowCard
       href={`/games/${game.id}/leaderboard`}
+      cardClassName="px-[min(1.5rem,7.5vw)]"
+      wrapTrailing={badge !== null || ball?.round === 1}
       title={ball ? <BallName {...splitBallName(name, ball)} /> : name}
       meta={
         <>
@@ -67,7 +69,7 @@ export function FinishedGameCard({ game }: { game: FinishedGame }) {
       trailing={
         badge ? (
           <span
-            className={`shrink-0 max-w-[45%] text-right text-sm font-medium leading-snug ${
+            className={`ml-auto shrink-0 max-w-[min(100%,max(45%,6.5rem))] text-right text-sm font-medium leading-snug ${
               badge.isWin ? 'text-accent-text' : 'text-muted'
             }`}
           >
@@ -77,7 +79,7 @@ export function FinishedGameCard({ game }: { game: FinishedGame }) {
             )}
           </span>
         ) : ball?.round === 1 ? (
-          <span className="shrink-0 text-sm font-medium leading-snug text-muted">{tCup('roundOneOfTwo')}</span>
+          <span className="ml-auto max-w-full shrink-0 text-right text-sm font-medium leading-snug text-muted">{tCup('roundOneOfTwo')}</span>
         ) : (
           <span
             aria-hidden
