@@ -3836,6 +3836,50 @@ describe('CreateGame: Byttelag (#3209)', () => {
     await act(async () => answer({ ok: true, gameId: 'g-1' }));
   });
 
+  it('et annet kort bytter oppsettet først på «Neste», og spør når delene er endret', async () => {
+    const checked = (id: string) => screen.getByTestId(`mixed-template-${id}`).props.accessibilityState.checked;
+    const back = () => act(async () => mockPreventRemove.callback!({ data: { action: { type: 'GO_BACK' } } }));
+    await toPlayers(['p2', 'p3', 'p4']);
+    await press('create-next');
+    await press('mixed-next');
+    await fill(1, 'best_ball');
+
+    // Et annet kort og tilbake igjen: delen står.
+    await back();
+    await press('mixed-template-six_six_six');
+    expect(checked('six_six_six')).toBe(true);
+    await press('mixed-template-nine_nine');
+    await press('mixed-next');
+    expect(screen.queryByTestId('round-discard-sheet')).toBeNull();
+    expect(screen.getByTestId('mixed-part-1')).toHaveTextContent(/Best ball/);
+    expect(screen.getByTestId('mixed-empty-10')).toBeTruthy();
+
+    // Behold: kortet er valgt, og delen er ikke borte.
+    await back();
+    await press('mixed-template-six_six_six');
+    await press('mixed-next');
+    await press('round-discard-keep');
+    expect(title()).toBe('Velg oppsett');
+    expect(checked('six_six_six')).toBe(true);
+    await press('mixed-template-nine_nine');
+    await press('mixed-next');
+    expect(screen.getByTestId('mixed-part-1')).toBeTruthy();
+
+    // Forkast: det nye oppsettet.
+    await back();
+    await press('mixed-template-six_six_six');
+    await press('mixed-next');
+    await press('round-discard-confirm');
+    expect(title()).toBe('Oppsettet for runden');
+    expect(screen.getByTestId('mixed-setup-name')).toHaveTextContent('6 + 6 + 6');
+
+    // Et ferdig oppsett ingen har rørt, byttes uten spørsmål.
+    await back();
+    await press('mixed-template-three_by_six');
+    await press('mixed-next');
+    expect(screen.getByTestId('mixed-setup-name')).toHaveTextContent('3 + 3 + 3 + 3 + 3 + 3');
+  });
+
   it('«Bygg din egen» fra tomt til publisert: tre deler, hull 12 for seg, og reglene på «Klar?»', async () => {
     publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g-1' });
     await toPlayers(['p2', 'p3', 'p4']);
