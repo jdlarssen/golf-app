@@ -25,6 +25,7 @@ import {
   slotResultLabel,
   teamRoundLine,
 } from '../../lib/teamSignupCopy';
+import { useReadAloud } from '../../lib/useReadAloud';
 import { FONTS, interLine, useTheme, TITLE_TEXT_CAP } from '../../theme';
 import { useFixedBar } from '../FixedBar';
 import { useBottomInsetUnlessKeyboard } from '../KeyboardInset';
@@ -74,6 +75,7 @@ export function TeamInviteAnswer({
   const [error, setError] = useState<{ action: 'accept' | 'decline'; reason: TeamSignupFailureWithText } | null>(null);
   const scroll = useRef<ScrollView>(null);
   const bar = useFixedBar(scroll, error);
+  useReadAloud(error ? describeTeamSignupFailure(error.reason) : null);
   const sending = useRef(false);
 
   // Et nei eller en som er tatt ut, er ikke lenger på laget.

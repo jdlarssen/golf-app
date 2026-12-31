@@ -31,6 +31,7 @@ import {
   transferBody,
   transferTitle,
 } from '../lib/teamPageCopy';
+import { useReadAloud } from '../lib/useReadAloud';
 import type { ScreenProps } from '../navigation';
 import { FONTS, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 
@@ -67,6 +68,7 @@ function Confirm({
   const [error, setError] = useState<TeamPageActionFailure | null>(null);
   const scroll = useRef<ScrollView>(null);
   const bar = useFixedBar(scroll, error);
+  useReadAloud(error ? describeTeamPageFailure(error) : null);
   const sending = useRef(false);
 
   const confirm = async () => {

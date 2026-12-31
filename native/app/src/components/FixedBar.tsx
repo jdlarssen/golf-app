@@ -44,13 +44,19 @@ export function useFixedBar(scroll?: RefObject<ScrollView | null>, notice?: unkn
     },
     [fixed],
   );
-  /** The notice that has not been shown yet, and how high the bar was without it. */
-  const unseen = useRef<{ height: number } | null>(null);
+  /**
+   * The notice that has not been shown yet, how high the bar was when it came, and if the bar
+   * was on its way into the page then.
+   */
+  const unseen = useRef<{ height: number; moving: boolean } | null>(null);
   const last = useRef<unknown>(null);
   useEffect(() => {
     if (notice !== last.current) {
       last.current = notice;
-      unseen.current = notice ? { height } : null;
+      unseen.current = notice ? { height, moving: !fixed && top === null } : null;
+    } else if (unseen.current?.height === height && !unseen.current.moving) {
+      // Something else changed, and the notice left the bar as high as it was: it is shown.
+      unseen.current = null;
     }
     if (!unseen.current) return;
     const measured = height !== unseen.current.height;
@@ -63,6 +69,7 @@ export function useFixedBar(scroll?: RefObject<ScrollView | null>, notice?: unkn
     if (top === null) return;
     if (height > area) scroll?.current?.scrollTo({ y: top, animated: false });
     else scroll?.current?.scrollToEnd({ animated: false });
+    unseen.current.moving = false;
     if (measured) unseen.current = null;
   }, [area, fixed, height, notice, scroll, top]);
   return { fixed, height, onAreaLayout, onBarLayout, onBarHeight };

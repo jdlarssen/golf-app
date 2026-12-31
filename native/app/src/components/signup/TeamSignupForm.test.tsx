@@ -5,7 +5,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikkene heises over importene */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { impactAsync } from 'expo-haptics';
-import { AccessibilityInfo, Keyboard, Share } from 'react-native';
+import { AccessibilityInfo, Keyboard, ScrollView, Share } from 'react-native';
 import type { AppTeamSignupForm } from '../../../../../lib/games/appRoundInviteView';
 import type { FriendItem, FriendsLoadResult } from '../../data/friends';
 import type { TeamSignupResult } from '../../data/roundInvite';
@@ -17,6 +17,7 @@ import { expectBarFollowsTheRule } from '../../test/fixedBar';
 
 jest.mock('react-native-safe-area-context', () => require('../../test/safeAreaMock').safeAreaMock());
 jest.mock('@react-navigation/native', () => ({
+  useIsFocused: () => true,
   useFocusEffect: (callback: () => void) => {
     mockFocus = callback;
     require('react').useEffect(callback, [callback]);
@@ -274,10 +275,23 @@ describe('lagnavnet uten «Ferdig»', () => {
     await renderForm();
     await pick('ola', 'kari', 'per');
     await fireEvent.press(screen.getByTestId('team-form-name'));
+    const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
     await fireEvent.changeText(screen.getByTestId('team-form-name-input'), 'Wanker United');
     await fireEvent.press(submit());
     expect(registerTeam).not.toHaveBeenCalled();
     expect(screen.getByTestId('team-form-error')).toHaveTextContent(blockedWordLine('Lagnavnet'));
+    expect(spoken).toHaveBeenLastCalledWith(blockedWordLine('Lagnavnet'));
+
+    // #3044: linja står nederst i en side som ruller, og samme avslag en gang til skal også vises.
+    const layout = (height: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width: 375, height } } });
+    await fireEvent(screen.getByTestId('team-form'), 'layout', layout(600));
+    await fireEvent(screen.getByTestId('team-dock'), 'layout', layout(300));
+    await fireEvent(screen.getByTestId('team-dock'), 'layout', layout(300));
+    const toEnd = jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockImplementation(() => undefined);
+    await fireEvent.press(submit());
+    expect(toEnd).toHaveBeenCalledTimes(1);
+    toEnd.mockRestore();
+    spoken.mockRestore();
   });
 
   it('å forlate feltet beholder et gyldig navn', async () => {

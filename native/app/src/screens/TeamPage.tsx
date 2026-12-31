@@ -59,6 +59,7 @@ import {
   teamMetaLine,
   teamTitle,
 } from '../lib/teamPageCopy';
+import { useReadAloud } from '../lib/useReadAloud';
 import {
   canEditTeam,
   canSwapMember,
@@ -640,6 +641,7 @@ function AttachView({
   const [error, setError] = useState<TeamPageActionFailure | null>(null);
   const scroll = useRef<ScrollView>(null);
   const bar = useFixedBar(scroll, error);
+  useReadAloud(error ? describeTeamPageFailure(error) : null);
   const sending = useRef(false);
 
   const join = async () => {

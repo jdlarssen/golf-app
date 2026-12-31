@@ -67,6 +67,7 @@ import {
   submitTeamLabel,
   teamFormMeta,
 } from '../../lib/teamSignupCopy';
+import { useReadAloud } from '../../lib/useReadAloud';
 import { useFixedBar } from '../FixedBar';
 import { KEYBOARD_SCROLL_PROPS, SearchScrollView, useBottomInsetUnlessKeyboard } from '../KeyboardInset';
 import { PickerMore } from '../PickerSearch';
@@ -159,9 +160,11 @@ export function TeamSignupForm({
   const { friends, reload: reloadFriends, retry: retryFriends } = useFriends();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<TeamSignupFailureWithText | null>(null);
+  // Et nytt objekt hver gang: samme avslag to ganger på rad er også nytt for siden.
+  const [error, setError] = useState<{ reason: TeamSignupFailureWithText } | null>(null);
   const scroll = useRef<ScrollView>(null);
   const bar = useFixedBar(scroll, error);
+  useReadAloud(error ? describeTeamSignupFailure(error.reason) : null);
   const barFixed = bar.fixed;
   const [flight, setFlight] = useState<Flight | null>(null);
   const sending = useRef(false);
@@ -278,7 +281,7 @@ export function TeamSignupForm({
     // #3019: ordfilteret før sendingen. Linja står der sendingens feil står, og er
     // tegning 14 sin form («Lagnavnet har et ord …»), som databasens nei.
     if (containsBlockedWord(name)) {
-      setError('blocked_word');
+      setError({ reason: 'blocked_word' });
       return;
     }
     sending.current = true;
@@ -305,7 +308,7 @@ export function TeamSignupForm({
       case 'game_full':
         // Står skjemaet også etter ny henting (tellingen feilet, eller en plass
         // ble ledig igjen), skal trykket ikke ende i ingenting.
-        setError('game_full');
+        setError({ reason: 'game_full' });
         onStale(true);
         return;
       case 'game_locked':
@@ -314,18 +317,18 @@ export function TeamSignupForm({
         onStale(false);
         return;
       default:
-        setError(result.reason);
+        setError({ reason: result.reason });
     }
   }, [barFixed, draft, editing, friendsById, onRegistered, onStale, open, shortId, slots, teamName]);
 
-  const retryable = error !== null && isRetryableTeamFailure(error);
+  const retryable = error !== null && isRetryableTeamFailure(error.reason);
   const selfLabel = nameInitials(self.name);
 
   const dock = (
     <Dock bottomInset={bottomInset} onLayout={bar.onBarLayout}>
       {error ? (
         <Text style={[styles.dockError, { color: colors.danger }]} testID="team-form-error">
-          {describeTeamSignupFailure(error)}
+          {describeTeamSignupFailure(error.reason)}
         </Text>
       ) : null}
       {open > 0 ? (

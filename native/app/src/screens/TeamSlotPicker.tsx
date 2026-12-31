@@ -35,6 +35,7 @@ import {
   isRetryableTeamPageFailure,
   pickerMeta,
 } from '../lib/teamPageCopy';
+import { useReadAloud } from '../lib/useReadAloud';
 import { TEAM_SIGNUP_TEXT, friendTeamLine, noHitLine } from '../lib/teamSignupCopy';
 import type { ScreenProps } from '../navigation';
 import { FONTS, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
@@ -52,6 +53,7 @@ export function TeamSlotPicker({ navigation, route }: ScreenProps<'TeamSlotPicke
   const [error, setError] = useState<TeamPageActionFailure | null>(null);
   const scroll = useRef<ScrollView>(null);
   const bar = useFixedBar(scroll, error);
+  useReadAloud(error ? describeTeamPageFailure(error) : null);
   const sending = useRef(false);
 
   const onTeam = useMemo(() => new Set(teamUserIds), [teamUserIds]);

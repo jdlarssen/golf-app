@@ -10,6 +10,7 @@ import { TeamRemoveConfirm, TeamTransferConfirm } from './TeamConfirm';
 import { expectBarFollowsTheRule } from '../test/fixedBar';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
+jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('../data/teamPage', () => ({
   removeTeammate: jest.fn(async () => mockAction),

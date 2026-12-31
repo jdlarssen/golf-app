@@ -71,6 +71,7 @@ import { MissingChoicesNotice } from '../components/MissingChoicesNotice';
 import { OpenMatchesNotice } from '../components/OpenMatchesNotice';
 import { TeeShotOrganizerNoticeLive } from '../components/TeeShotOrganizerNotice';
 import { teamNameOf } from '../lib/teamDisplay';
+import { useReadAloud } from '../lib/useReadAloud';
 import { fetchSideClaimsForFinish, finishCupRound, finishRound, type FinishClaim } from '../data/endGame';
 import type { BundlePlayer, GameBundle } from '../data/gameBundle';
 import { fetchCupManage } from '../data/cupManage';
@@ -1107,6 +1108,7 @@ function BottomBarLayout({
   const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollView>(null);
   const place = useFixedBar(scroll, notice);
+  useReadAloud(notice);
   const bottom = (
     <View
       style={[
