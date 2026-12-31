@@ -77,6 +77,7 @@ export function MiniCupResultView({
   courseName,
   holeCount,
   viewerUserId,
+  sharedPlace,
   inTabs = false,
   footerSlot,
   knockoutLink,
@@ -84,6 +85,8 @@ export function MiniCupResultView({
   courseName: string | null;
   holeCount: number;
   viewerUserId: string;
+  /** The reader's place in the knockout, when this ball in round 1 was their last. */
+  sharedPlace: number | null;
   /** Inside the side tournament's tabs, which own the page and the way back. */
   inTabs?: boolean;
   footerSlot?: ReactNode;
@@ -93,6 +96,7 @@ export function MiniCupResultView({
   const tCommon = useTranslations('leaderboard.common');
   const text = { t: byKey(t), nameOf };
   const hero = miniCupHero(result, text);
+  const heroSub = sharedPlace === null ? hero?.sub : t('hero.done', { place: sharedPlace });
   const places = miniCupPlaces(result, text.t);
 
   return (
@@ -124,9 +128,9 @@ export function MiniCupResultView({
             tShare('gameFinished')
           )}
         </h1>
-        {hero?.sub && (
+        {heroSub && (
           <p data-testid="mini-cup-final-line" className="mt-1 text-[0.8125rem]/[1.385] opacity-85">
-            {hero.sub}
+            {heroSub}
           </p>
         )}
         <ShareResultButton onStrong />

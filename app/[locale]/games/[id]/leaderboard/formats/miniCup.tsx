@@ -10,6 +10,7 @@ import { computeLeaderboard as computeModeResult } from '@/lib/scoring';
 import { buildMiniCupContext } from '@/lib/scoring/context/buildMiniCupContext';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import { KnockoutLink } from '../../KnockoutLink';
+import { sharedPlaceOf } from '../../sharedPlaceOf';
 import { MiniCupLiveView, MiniCupResultView } from '../MiniCupView';
 import { RoundReportCard } from '../RoundReportCard';
 import { renderSideTournamentTabs } from '../sideTournament';
@@ -85,12 +86,16 @@ export async function renderMiniCup(opts: {
     return <MiniCupLiveView {...shared} anyStrokes={rawScoresRows.some((s) => s.strokes !== null)} />;
   }
 
+  const plays = gwp.players.some((p) => p.user_id === viewerUserId);
+  const sharedPlace =
+    plays && !publicView ? await sharedPlaceOf({ gameId, modeConfig: game.mode_config, viewerId: viewerUserId }) : null;
   const finished = (inTabs: boolean) => (
     <MiniCupResultView
       {...shared}
       courseName={courseName}
       holeCount={holeNumbersForRange(holeRangeForGame(game)).length}
       viewerUserId={viewerUserId}
+      sharedPlace={sharedPlace}
       inTabs={inTabs}
       footerSlot={
         <>

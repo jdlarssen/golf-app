@@ -10,8 +10,8 @@ import { AppShell } from '@/components/ui/AppShell';
 import { TopBar } from '@/components/ui/TopBar';
 import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import { teeShotNames } from '@/lib/games/teeShotNames';
-import { formatWeekdayAndDay, formatTeeOffClockLocale } from '@/lib/i18n/format';
 import { isGlobalAdmin } from '@/lib/knockout/knockoutRoute';
+import { knockoutWhen } from '@/lib/knockout/knockoutWhen';
 import { knockoutList, type KnockoutListBall, type KnockoutListOptions } from '@/lib/knockout/listText';
 import { readKnockout } from '@/lib/knockout/readKnockout';
 import { readId } from '@/lib/knockout/roundPlan';
@@ -46,13 +46,7 @@ export default async function KnockoutPage({ params }: { params: Promise<{ id: s
     nameOf: (userId) => names.get(userId) ?? unknownPlayer,
     viewerId,
     canManage,
-    when: (teeOffAt, timeZone) => {
-      const at = new Date(teeOffAt);
-      return {
-        day: formatWeekdayAndDay(at, locale, timeZone ?? undefined),
-        clock: formatTeeOffClockLocale(at, locale, timeZone),
-      };
-    },
+    when: knockoutWhen(locale),
   };
   const list = knockoutList(knockout, options);
   const tree = knockoutTree(knockout, options);
