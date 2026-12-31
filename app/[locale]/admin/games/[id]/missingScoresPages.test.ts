@@ -65,6 +65,7 @@ const readsScores = () => mock.__fromCalls.some((c) => c.table === 'scores');
 const NOT_DELIVERED = { submitted_at: null };
 const roster = [player('kari', 'Kari', 1), player('nina', 'Nina', 2, NOT_DELIVERED), player('jon', 'Jon', 3)];
 const NINA = 'Nina mangler score på hull 11–12. Er de spilt, før scorene først.';
+const NINA_IF = `${NINA} Hvis Nina trekkes: Poengene til og med hull 10 står. Nina får ingen poeng for hullene etter det.`;
 
 describe.each([
   ["the organiser's «Avslutt»", OrganiserFinishPage],
@@ -72,8 +73,8 @@ describe.each([
 ])('%s (#3209)', (_what, page) => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('names the holes of a player who has not delivered', async () => {
-    expect(await open(page, 'mixed_round', roster)).toEqual([NINA]);
+  it('names the holes of a player who has not delivered, and what a tick takes', async () => {
+    expect(await open(page, 'mixed_round', roster)).toEqual([NINA_IF]);
   });
 
   it('another format does not read the strokes', async () => {
@@ -98,7 +99,7 @@ describe('«Styr spillere» (#3209)', () => {
 
   it('names the holes of the players with «Trekk», and what «Angre» can cost', async () => {
     const lines = await open(PlayersPage, 'mixed_round', withdrawn);
-    expect(lines).toEqual([NINA, 'Runden regnes som om Per aldri trakk seg. Poeng de andre fikk på hull uten score, kan falle bort.']);
+    expect(lines).toEqual([NINA_IF, 'Runden regnes som om Per aldri trakk seg. Poeng de andre fikk på hull uten score, kan falle bort.']);
   });
 
   it('another format does not read the strokes', async () => {

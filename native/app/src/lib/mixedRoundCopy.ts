@@ -82,6 +82,8 @@ export const MIXED_ROUND_TEXT = {
       holes: 'Poengene på hull {holes} faller bort for alle.',
       part: 'Hull {part} gir da ingen poeng{one, select, yes { i den ene singelen} other {}}.',
       unknown: 'Poengene til og med det siste hullet {who, select, you {du} other {{name}}} har score på, står.',
+      ifWithdrawn: '{who, select, you {Hvis du trekker deg} other {Hvis {name} trekkes}}: {points}',
+      several: 'Trekkes flere, gjelder det laveste hullet.',
     },
     missing: '{who, select, you {Du} other {{name}}} mangler score på hull {holes}. {count, plural, one {Er det spilt, før scoren først.} other {Er de spilt, før scorene først.}}',
     missingDelivered: '{who, select, you {Du} other {{name}}} mangler score på hull {holes}, og kortet er levert. {count, plural, one {Er hullet spilt} other {Er hullene spilt}}, {who, select, you {må kortet åpnes før {count, plural, one {scoren} other {scorene}} kan føres.} other {åpne kortet og før {count, plural, one {scoren} other {scorene}} først.}}',

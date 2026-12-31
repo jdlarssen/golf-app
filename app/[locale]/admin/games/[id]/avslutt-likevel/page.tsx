@@ -31,7 +31,7 @@ import { remindMissingPlayers } from '../avslutt/actions';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { MissingChoicesNote } from '@/components/games/MissingChoicesNote';
 import { OpenMatchesNote } from '@/components/games/OpenMatchesNote';
-import { missingScoresNotes } from '@/lib/games/missingScoresNotes';
+import { withdrawalNotes } from '@/lib/games/withdrawalNotes';
 import { TeeShotOrganizerNotice } from '@/components/games/TeeShotOrganizerNotice';
 import { playerNameWithNicknameAfter } from '@/lib/names/playerName';
 
@@ -167,10 +167,10 @@ export default async function AvsluttLikevelPage({
   const allowWd = finishWithdrawalOffered({ tournamentId: game.tournament_id, mode: cardModeOf(game.game_mode, game.mode_config) });
 
   // #3209: in Byttelag a hole without a score can take points from the others.
-  const missingScores =
+  const mixedRound =
     game.game_mode === 'mixed_round'
-      ? await missingScoresNotes(gameId, missing.map(({ userId, displayName }) => ({ userId, name: displayName })))
-      : [];
+      ? (await withdrawalNotes(game)).ending(missing.map(({ userId, displayName }) => ({ userId, name: displayName })))
+      : null;
 
   const endAnywayAction = endGameMarkingWithdrawals.bind(null, gameId);
 
@@ -227,8 +227,8 @@ export default async function AvsluttLikevelPage({
 
         <LeagueFinishNote gameId={gameId} players={gamePlayers} nameOf={nameOf} allowWd={allowWd}>
           <p className="text-sm text-muted">
-            {game.game_mode === 'mixed_round'
-            ? tMixed('withdraw.finishing', { ending: tMixed('withdraw.ending') })
+            {mixedRound
+            ? tMixed('withdraw.finishing', { ending: mixedRound.text })
             : allowWd
               ? t.rich('bodyWithWd', {
                   result: resultPlace(game),
@@ -244,7 +244,7 @@ export default async function AvsluttLikevelPage({
         <HolesLeftNote gameId={gameId} />
 
         {matchesNote && <p data-testid="matches-finish-note" className="whitespace-pre-line text-sm text-muted">{matchesNote}</p>}
-        {missingScores.map((note) => (
+        {mixedRound?.notes.map((note) => (
           <p key={note} data-testid="missing-scores" className="text-sm text-muted">{note}</p>
         ))}
 
