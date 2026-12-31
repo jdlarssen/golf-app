@@ -275,7 +275,7 @@ export function matchOverview(
   const rows = ownMatches(bundle, scores, userId, (match, holes, played) =>
     standingAtLatestHole(match, holes, played, complete),
   );
-  const nextHole = through === null ? holeInPlay(scores) : (through % 18) + 1;
+  const nextHole = through === null ? holeInPlay(scores, complete) : (through % 18) + 1;
   const roundOver = bundle.game.status === 'finished';
   // Før start har ingen match en stilling, og ingen av dem «går nå».
   const started = hasStarted(bundle.game.status);
@@ -312,15 +312,17 @@ export function matchOverview(
 /**
  * Hullet gruppa er på når det ikke finnes et siste hull: hullet det første slaget
  * står på, og hull 1 før det. Er starten ukjent mot slutten av runden
- * (`groupPlayOrder`), er det hullet etter det høyeste når gruppa er på vei fra
- * hull 1 (`nextHoleOrder`), ellers det laveste av dem som står igjen.
+ * (`groupPlayOrder`), er det det høyeste hullet, eller det neste når alle har ført
+ * det (`nextHoleOrder`). Er hull 18 ført, er det det laveste som står igjen.
  */
-function holeInPlay(scores: readonly LocalScore[]): number {
+function holeInPlay(scores: readonly LocalScore[], complete: ReadonlySet<number>): number {
   const begun = new Set(scores.filter((score) => score.strokes != null).map((score) => score.holeNumber));
   const left = Array.from({ length: 18 }, (_, i) => i + 1).find((hole) => !begun.has(hole));
   const played = standingScores(scores);
   if (left !== undefined && groupPlayOrder(played) === null) {
-    return nextHoleOrder(played) === null ? left : Math.max(...begun) + 1;
+    const highest = Math.max(...begun);
+    if (nextHoleOrder(played) === null) return left;
+    return complete.has(highest) ? highest + 1 : highest;
   }
   return scores.find((score) => score.strokes != null)?.holeNumber ?? 1;
 }

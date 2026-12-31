@@ -260,6 +260,11 @@ describe('matchene dine på spillets side', () => {
     const view = matchOverview(bundle([early, last]), [...played(5, 1), ...played(6, 10)], 'selma');
     expect(view.through).toBeNull();
     expect(view.now.map((r) => r.holes)).toEqual(['hull 16–18']);
+    // Bare én har ført hull 15: gruppa er på 15, ikke 16.
+    const on15 = match('singles_matchplay', 15, 15, ['aksel'], ['even']);
+    const partly = [...played(5, 1), ...played(5, 10), ...card({ selma: [4] }, 15)];
+    const byAksel = matchOverview(bundle([on15, match('singles_matchplay', 16, 18, ['aksel'], ['even'])]), partly, 'aksel');
+    expect(byAksel.now.map((r) => r.holes)).toEqual(['hull 15']);
   });
 
   it('en match som ikke er startet, står ikke blant dem som går, og er ikke den neste', () => {
