@@ -174,8 +174,8 @@ export function TopplisteList({ rows }: { rows: readonly TopplisteRowModel[] }) 
                 {row.name}
               </LineText>
               {row.isViewer ? (
-                <View style={[styles.youPill, { backgroundColor: colors.primary }]}>
-                  <Text style={[styles.youPillText, { color: colors.onPrimary }]}>{TOPPLISTE_TEXT.you}</Text>
+                <View style={[styles.youPill, stacked && styles.youPillStacked, { backgroundColor: colors.primary }]}>
+                  <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.youPillText, { color: colors.onPrimary }]}>{TOPPLISTE_TEXT.you}</Text>
                 </View>
               ) : null}
             </View>
@@ -446,7 +446,8 @@ const styles = StyleSheet.create({
   // Med stor skrift har navnet hele bredden, og «Du» står under det.
   nameStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 2 },
   name: { ...NAME, flexShrink: 1, minWidth: 0 },
-  youPill: { flexShrink: 0, minHeight: 20, paddingHorizontal: 8, borderRadius: 999, justifyContent: 'center' },
+  youPillStacked: { height: 'auto', minHeight: 20 },
+  youPill: { flexShrink: 0, height: 20, paddingHorizontal: 8, borderRadius: 999, justifyContent: 'center' },
   youPillText: { ...interLine(12, 20), fontFamily: FONTS.sansSemiBold },
   barTrack: { height: 4, borderRadius: 999, overflow: 'hidden' },
   barFill: { height: 4, borderRadius: 999 },

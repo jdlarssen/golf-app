@@ -29,6 +29,7 @@ import {
 import { PROFILE_TEXT } from '../../lib/profileCopy';
 import { FlammeIcon } from '../icons/Icons';
 import { FONTS, PILL, TAP, fraunces, useTheme, withAlpha } from '../../theme';
+import { RESULT_TEXT_CAP, THIRD_TEXT_CAP } from '../leaderboard/resultTextCap';
 import { AchievementBadge } from './AchievementBadge';
 import { FormCurve } from './FormCurve';
 
@@ -86,10 +87,10 @@ function NumberRow({
             accessible
             accessibilityLabel={[`${cell.label}: ${spoken}`, deltaText].filter(Boolean).join(', ')}
           >
-            <Text style={[styles.value, { color: colors.text }]}>{shown}</Text>
-            <Text style={[styles.cellLabel, { color: colors.muted }]}>{cell.label}</Text>
+            <Text maxFontSizeMultiplier={THIRD_TEXT_CAP} style={[styles.value, { color: colors.text }]}>{shown}</Text>
+            <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.cellLabel, { color: colors.muted }]}>{cell.label}</Text>
             {deltaText ? (
-              <Text style={[styles.delta, { color: colors.muted }]}>{deltaText}</Text>
+              <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.delta, { color: colors.muted }]}>{deltaText}</Text>
             ) : null}
           </View>
         );

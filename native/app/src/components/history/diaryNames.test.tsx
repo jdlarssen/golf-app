@@ -11,7 +11,9 @@ import { RESULT_TEXT_CAP } from '../leaderboard/resultTextCap';
 import { TerminDayHeading, TerminRow } from '../terminliste/TerminRow';
 import { TITLE_TEXT_CAP } from '../../theme';
 import { FormCard } from './FormCard';
+import { HISTORY_TEXT } from '../../lib/historyCopy';
 import { RoundDiaryList } from './RoundDiaryList';
+import { MyStatsSection } from './StatsSections';
 
 const before = Dimensions.get('window');
 const setFontScale = (fontScale: number) => act(async () => Dimensions.set({ window: { ...before, width: 375, fontScale } }));
@@ -47,6 +49,8 @@ it('raden i dagboka: resultatet står under navnet med stor skrift, og hele navn
   expect(screen.getAllByTestId('diary-result-a')).toHaveLength(1);
   expect(screen.getByText(name).props.maxFontSizeMultiplier).toBe(TITLE_TEXT_CAP);
   expect(textsAbove('diary-result-a', RESULT_TEXT_CAP)).toEqual([]);
+  // «A» står aldri alene på en linje.
+  expect(screen.getByText(name).props.children).toBe('Helgecupen på Prøvebanen med venner, runde 1, ball\u00A0A');
 });
 
 it('formkortet: tallene i stripa har tak, og «brutto, 18 hull» går ned med stor skrift', async () => {
@@ -60,6 +64,12 @@ it('formkortet: tallene i stripa har tak, og «brutto, 18 hull» går ned med st
   expect(wraps('form-card-head')).toBe(false);
   await setFontScale(1.35);
   expect(wraps('form-card-head')).toBe(true);
+});
+
+it('tallene i statistikken: samme tak som i formkortet, så «100» ikke deles', async () => {
+  await render(<MyStatsSection stats={{ roundsPlayed: 7, grossAverage: 100, bestRound: 96, achievements: EMPTY_ACHIEVEMENTS }} />);
+  expect(screen.getByText('100').props.maxFontSizeMultiplier).toBe(1.35);
+  expect(screen.getByText(HISTORY_TEXT.myStatsAverage).props.maxFontSizeMultiplier).toBe(RESULT_TEXT_CAP);
 });
 
 it('dagen i terminlista: «om 2 dager» går ned med stor skrift', async () => {

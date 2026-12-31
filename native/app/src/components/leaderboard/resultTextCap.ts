@@ -7,3 +7,6 @@ export const RESULT_TEXT_CAP = 1.5;
  * «104» i 58 opp til 1,35. Over det brekker de tegn for tegn.
  */
 export const RESULT_BOX_TEXT_CAP = 1.2;
+
+/** Et tall i en tredel av et kort: «100,0» er hel på 320 pt, med litt luft. */
+export const THIRD_TEXT_CAP = 1.35;

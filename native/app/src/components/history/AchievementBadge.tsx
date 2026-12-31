@@ -5,7 +5,7 @@
 // skjermleseren. Opptjent: champagne-ringen (`accent` er dekor) og `accentText`
 // på tallet; ellers dempet.
 import { StyleSheet, Text, View } from 'react-native';
-import { fraunces, useTheme } from '../../theme';
+import { DISC_TEXT_CAP, fraunces, useTheme } from '../../theme';
 
 export function AchievementBadge({ mark, earned }: { mark: string; earned: boolean }) {
   const { colors } = useTheme();
@@ -16,7 +16,7 @@ export function AchievementBadge({ mark, earned }: { mark: string; earned: boole
       importantForAccessibility="no-hide-descendants"
       testID="achievement-badge"
     >
-      <Text style={[styles.mark, { color: earned ? colors.accentText : colors.muted }]}>
+      <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.mark, { color: earned ? colors.accentText : colors.muted }]}>
         {mark}
       </Text>
     </View>

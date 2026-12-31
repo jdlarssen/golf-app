@@ -5,6 +5,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import type { AereslisteHeroModel, AereslisteYearModel } from '../../lib/aeresliste';
 import { DISC_TEXT_CAP, FONTS, fraunces, interLine, TITLE_TEXT_CAP, useTheme, withAlpha } from '../../theme';
+import { useStackedText } from '../../lib/useStackedText';
 import { MomentRow } from './TopplisteMoments';
 import { Bone, CREAM, GOLD, GOLD_NUMBER } from './TopplisteParts';
 import { LineText } from '../LineText';
@@ -44,15 +45,16 @@ export function AereslisteHero({ hero }: { hero: AereslisteHeroModel }) {
 /** Ett år: årstallet med tellingen til høyre, og radene i et kort. */
 export function AereslisteYear({ year }: { year: AereslisteYearModel }) {
   const { colors } = useTheme();
+  const stacked = useStackedText();
   return (
     <View testID={`aeresliste-year-${year.year}`}>
-      <View style={styles.yearHead}>
+      <View style={[styles.yearHead, stacked && styles.yearHeadStacked]}>
         <Text accessibilityRole="header" style={[styles.year, { color: colors.text }]}>
           {year.year}
         </Text>
-        <Text numberOfLines={1} style={[styles.yearCount, { color: colors.muted }]} testID={`aeresliste-count-${year.year}`}>
+        <LineText style={[styles.yearCount, stacked && styles.yearCountStacked, { color: colors.muted }]} testID={`aeresliste-count-${year.year}`}>
           {year.count}
-        </Text>
+        </LineText>
       </View>
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         {year.rows.map((row, index) => (
@@ -160,6 +162,9 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
     gap: 12,
   },
+  // Med stor skrift står tellingen under årstallet.
+  yearHeadStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
+  yearCountStacked: { marginLeft: 0 },
   year: { ...fraunces(600, 20, 25), fontVariant: ['tabular-nums'] },
   yearCount: { ...interLine(13, 16), marginLeft: 'auto', flexShrink: 1, fontVariant: ['tabular-nums'] },
   card: { marginHorizontal: 16, marginTop: 10, borderWidth: 1, borderRadius: 16, overflow: 'hidden' },

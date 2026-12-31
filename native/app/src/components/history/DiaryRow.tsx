@@ -66,7 +66,7 @@ export function DiaryRow({
           style={[styles.name, { color: colors.text }]}
           numberOfLines={bracket || stacked ? undefined : 1}
         >
-          {bracket && !stacked ? ballTitle(round.name, bracket, width - BESIDE_NAME, fontScale) : round.name}
+          {!bracket ? round.name : stacked ? round.name.replace(/ (\S+)$/, '\u00A0$1') : ballTitle(round.name, bracket, width - BESIDE_NAME, fontScale)}
         </Text>
         <Text
           style={[styles.subline, { color: colors.muted }]}
