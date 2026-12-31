@@ -62,7 +62,7 @@ export default async function DeleteAccountInfoPage() {
         back="history"
       />
 
-      <div className="space-y-8 text-sm leading-relaxed text-text">
+      <div className="space-y-8 break-words text-sm leading-relaxed text-text">
         <section>
           <p className="text-text">{t('intro', { name: DATA_CONTROLLER_NAME })}</p>
         </section>

@@ -175,8 +175,8 @@ function ProfileFormFields({
         required
       />
 
-      <div className="flex items-start gap-3">
-        <div className="flex-1">
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="min-w-0 flex-[1_1_6rem]">
           <Input
             id="nickname"
             name="nickname"
@@ -188,7 +188,7 @@ function ProfileFormFields({
             autoComplete="nickname"
           />
         </div>
-        <div className="w-[148px] shrink-0">
+        <div className="w-[9.25rem] max-w-full shrink-0">
           <label
             htmlFor="hcp_index"
             className="block text-sm font-medium text-text mb-1.5"
@@ -300,7 +300,7 @@ function ProfileFormFields({
       </div>
 
       <p className="border-t border-border/60 pt-3 text-xs text-muted dark:border-border/80">
-        {t('emailPrefix')} <span className="text-text">{email}</span> · {t('emailLine')}
+        {t('emailPrefix')} <span className="break-words text-text">{email}</span> · {t('emailLine')}
       </p>
 
       <SaveRow dirty={dirty} confirmOnly={confirmOnly} />
