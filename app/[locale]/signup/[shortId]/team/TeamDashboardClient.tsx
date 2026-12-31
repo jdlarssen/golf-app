@@ -762,7 +762,7 @@ function RowMenu({
   };
 
   return (
-    <div ref={wrapRef} className="-mr-2.5 ml-auto shrink-0">
+    <div ref={wrapRef} className="-mr-[10px] ml-auto shrink-0">
       <button
         ref={buttonRef}
         type="button"
