@@ -2,6 +2,8 @@ import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { finishedCupBlocksPlay } from '@/lib/cup/finishedCup';
 import { expireGameCache } from '@/lib/games/expireGameCache';
+import { finishSimulatorFlightIfApproved } from '@/lib/league/finishSimulatorFlight';
+import { readSimulatorLeagueFlight } from '@/lib/league/leagueFlight';
 import { emailMatchPattern } from '@/lib/supabase/emailMatch';
 
 /**
@@ -60,9 +62,11 @@ export type DeleteAccountResult =
  * Sperren treffer kun den som ARRANGERER noe uavsluttet: `created_by` på et
  * spill som er i gang eller planlagt (draft teller ikke — det er ikke satt i
  * gang), eller på en cup/liga som ikke er avsluttet. Unntaket er en planlagt
- * match i en avsluttet cup: den kan aldri startes (#3041). `created_by` er én
- * person og det finnes ingen med-arrangør-rolle, så arrangøren er alltid den
- * eneste som kan avslutte — en anonymisert arrangør ville etterlatt
+ * match i en avsluttet cup: den kan aldri startes (#3041). En runde i gang i en
+ * simulatorliga teller heller ikke: den som startet den, er ikke arrangør
+ * (#3044). Ellers er `created_by` én person og det finnes ingen
+ * med-arrangør-rolle, så arrangøren er alltid den eneste som kan avslutte — en
+ * anonymisert arrangør ville etterlatt
  * turneringen uten styring (auto-start-cron ville f.eks. varslet en konto
  * ingen kan logge inn på). Admin-kontoen har sin egen grunn
  * (`admin_account`) og sjekkes først.
@@ -117,7 +121,7 @@ export async function getDeleteBlockReason(
   const [games, cups, leagues, soleClubOwner] = await Promise.all([
     admin
       .from('games')
-      .select('id, status, source_game_id, tournament:tournaments(status)')
+      .select('id, status, source_game_id, league_round_id, tournament:tournaments(status)')
       .eq('created_by', userId)
       .in('status', ['active', 'scheduled']),
     admin
@@ -156,9 +160,28 @@ export async function getDeleteBlockReason(
   // #3041: en planlagt match i en avsluttet cup kan aldri startes, så den er
   // ikke noe arrangøren kan avslutte. Et spill i gang teller alltid. Ingen
   // `limit` på spørringen: matchen kunne ellers skjult en runde som teller.
-  const openGames = (games.data ?? []).filter(
+  const unfinishedGames = (games.data ?? []).filter(
     (game) => game.status === 'active' || !finishedCupBlocksPlay(game.tournament?.status),
   );
+  // #3044: whoever starts a flight in a simulator league is `created_by`, not
+  // its organiser: the markers and the league finish it (`lib/admin/auth.ts`,
+  // `lib/api/appAuth.ts`). Such a flight never holds the account.
+  // `deleteOrAnonymizeUser` finishes it when nobody is left to wait for.
+  let openGames: typeof unfinishedGames;
+  try {
+    const startedOnly = await Promise.all(
+      unfinishedGames.map(
+        async (game) =>
+          game.status === 'active' &&
+          game.league_round_id !== null &&
+          (await readSimulatorLeagueFlight(game.id)) !== null,
+      ),
+    );
+    openGames = unfinishedGames.filter((_, i) => !startedOnly[i]);
+  } catch (error) {
+    console.error('[getDeleteBlockReason] ligaen til en runde kunne ikke leses — blokkerer', { userId, error });
+    return 'check_failed';
+  }
   // Slettes cupen, står en match som aldri startet, igjen uten cup. Er runden
   // den leser, ferdig, kan bare en administrator fjerne matchen. Starter den likevel senere, må en
   // administrator avslutte den.
@@ -183,6 +206,21 @@ export async function getDeleteBlockReason(
     (leagues.data?.length ?? 0) > 0;
   if (organisesSomethingOpen) return 'active_engagements';
   return soleClubOwner.data === true ? 'sole_club_owner' : null;
+}
+
+/**
+ * #3044: the account may have been the last player a simulator-league flight
+ * waited for, and nobody in the flight can finish it by hand. The finish rule
+ * decides: a flight that still waits for a card stays open. Never throws.
+ */
+async function finishLeftSimulatorFlights(
+  games: ReadonlyArray<{ id: string; status: string; league_round_id: string | null }>,
+  userId: string,
+): Promise<void> {
+  for (const game of games) {
+    if (game.status !== 'active' || game.league_round_id === null) continue;
+    await finishSimulatorFlightIfApproved(game.id, userId);
+  }
 }
 
 /** Sletter (hard) eller anonymiserer kontoen. Caller har allerede kjørt
@@ -269,7 +307,7 @@ export async function deleteOrAnonymizeUser(
   // Read before the RPC: afterwards the draft/scheduled rows are gone.
   const { data: openGames, error: openGamesError } = await admin
     .from('games')
-    .select('id, game_players!inner(user_id)')
+    .select('id, status, league_round_id, game_players!inner(user_id)')
     .eq('game_players.user_id', userId)
     .in('status', ['active', 'draft', 'scheduled']);
   if (openGamesError) {
@@ -297,6 +335,8 @@ export async function deleteOrAnonymizeUser(
     return { ok: false, reason: 'failed' };
   }
   for (const id of new Set([...(openGames ?? []), ...(paidRounds ?? [])].map((game) => game.id))) expireGameCache(id);
+  // Before the login is removed: a retry after that step returns early.
+  await finishLeftSimulatorFlights(openGames ?? [], userId);
 
   const { error: authError } = await admin.auth.admin.deleteUser(userId, true);
   if (authError) {

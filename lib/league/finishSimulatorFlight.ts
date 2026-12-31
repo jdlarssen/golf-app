@@ -21,6 +21,10 @@ export type SimulatorFlightFinish = 'not_simulator' | 'waiting' | 'finished' | '
  * here: every other game is still finished by its organiser (the owner's rule
  * of 2026-09-25, «ingenting avslutter et spill av seg selv»).
  *
+ * The same rule when a player deletes the account (#3044): the card is
+ * withdrawn, so the flight finishes if no other card is still open, also when
+ * nobody is left in it.
+ *
  * The finish is the real pipeline (`endGameCore`, through the admin client:
  * the marker is not the game's creator), so the finish gate decides: a card
  * not delivered or not approved yet answers `waiting`, nothing is written. A
