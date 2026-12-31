@@ -27,7 +27,8 @@ it('én linje ved siden av knappen med vanlig skrift, flere linjer og knappen un
   await setFontScale(1.35);
   expect(screen.getByTestId('name').props.numberOfLines).toBeUndefined();
   expect(screen.getByTestId('row')).toHaveStyle({ flexWrap: 'wrap' });
-  expect(screen.getByTestId('name')).toHaveStyle({ flexBasis: '70%' });
+  // Kan teksten krympe, ser Yoga bort fra de 70 prosentene (`LineText.tsx`), og knappen blir på linja.
+  expect(screen.getByTestId('name')).toHaveStyle({ flexGrow: 1, flexShrink: 0, flexBasis: '70%' });
 });
 
 // «−» og «+» på lagmatchene havnet på hver sin linje fra skrift 1,235.

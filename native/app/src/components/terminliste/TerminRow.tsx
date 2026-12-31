@@ -248,9 +248,9 @@ const styles = StyleSheet.create({
   note: { ...interLine(11, 14), fontFamily: FONTS.sans },
   body: { flex: 1, minWidth: 0 },
   // Med stor skrift går knappen ned på egen linje, i stedet for å ta plassen fra navnet på runden.
-  // 150 pt holder navnet ved siden av klokka på en smal iPhone.
+  // 150 pt holder navnet ved siden av klokka på en smal iPhone. Uten krymping, som i `LineText.tsx`.
   rowWrap: { flexWrap: 'wrap' },
-  bodyWrap: { flexGrow: 1, flexShrink: 1, flexBasis: 150, minWidth: 0 },
+  bodyWrap: { flexGrow: 1, flexShrink: 0, flexBasis: 150 },
   name: { ...interLine(15, 20, { multiline: true }), fontFamily: FONTS.sansSemiBold },
   line: { ...interLine(12, 16, { multiline: true }), fontFamily: FONTS.sans, marginTop: 2 },
   third: { flexDirection: 'row', alignItems: 'center', marginTop: 6, gap: 6 },

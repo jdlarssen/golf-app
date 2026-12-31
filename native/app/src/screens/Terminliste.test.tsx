@@ -357,7 +357,7 @@ it('knappen går ned på egen linje med stor skrift, og står i raden med vanlig
   expect(body().flex).toBe(1);
   await act(async () => Dimensions.set({ window: { ...before, fontScale: 1.35 } }));
   expect(row().flexWrap).toBe('wrap');
-  expect(body()).toMatchObject({ flexGrow: 1, flexShrink: 1, flexBasis: 150 });
+  expect(body()).toMatchObject({ flexGrow: 1, flexShrink: 0, flexBasis: 150 });
   expect(body().flex).toBeUndefined();
   await act(async () => Dimensions.set({ window: before }));
 });
