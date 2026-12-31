@@ -38,7 +38,18 @@ export function tableDouble(tables: Record<string, TableRow[]>, rpc: Record<stri
       const { data, error } = run();
       return { data: data?.[0] ?? null, error };
     };
-    const builder = {
+    const insert = (row: TableRow) => {
+      run = () => {
+        if (rows.some((old) => old.game_id === row.game_id && old.user_id === row.user_id)) {
+          return { data: null, error: { code: '23505', message: 'duplicate key' } };
+        }
+        const added = { id: `new-${nextId++}`, ...row };
+        rows.push(added);
+        return { data: [{ ...added }], error: null };
+      };
+      return builder;
+    };
+    const builder: Record<string, (...args: never[]) => unknown> = {
       select: () => builder,
       returns: async () => run(),
       maybeSingle: one,
@@ -57,19 +68,9 @@ export function tableDouble(tables: Record<string, TableRow[]>, rpc: Record<stri
         run = () => ({ data: hits().map((row) => ({ ...Object.assign(row, values) })), error: null });
         return builder;
       },
-      insert: (row: TableRow) => {
-        run = () => {
-          if (rows.some((old) => old.game_id === row.game_id && old.user_id === row.user_id)) {
-            return { data: null, error: { code: '23505', message: 'duplicate key' } };
-          }
-          const added = { id: `new-${nextId++}`, ...row };
-          rows.push(added);
-          return { data: [{ ...added }], error: null };
-        };
-        return builder;
-      },
-      upsert: (row: TableRow) => builder.insert(row),
-    } as Record<string, (...args: never[]) => unknown>;
+      insert,
+      upsert: insert,
+    };
     for (const [filter, make] of Object.entries(FILTERS)) {
       builder[filter] = (...args: never[]) => {
         matches.push(make(...args));
