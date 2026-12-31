@@ -647,11 +647,21 @@ describe('Hole', () => {
       mockState.scores = strokes(upTo(start, 18));
       const nav = await renderHole(18);
       await waitFor(() => expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent(label));
-      await fireEvent.press(screen.getByTestId('hole-submit'));
+      // Står leveringen i skinna, står den ikke i lista også.
+      expect(screen.queryAllByTestId(/^(hole-submit|score-rail-deliver)$/)).toHaveLength(1);
+      await fireEvent.press(screen.getByTestId(start < 10 ? 'hole-submit' : 'score-rail-deliver'));
       expect(nav.navigate).toHaveBeenCalledWith('Scorecard', { gameId: GAME_ID });
       if (start < 10) return;
       await fireEvent.press(screen.getByTestId('score-rail-next-hole'));
       expect(nav.setParams).toHaveBeenCalledWith({ holeNumber: 1 });
+    });
+
+    it('mens noen mangler tall på hull 18, står tallknappene alene i skinna og leveringen i lista', async () => {
+      mockState.scores = [...strokes(upTo(10, 17)), ...strokes([18], ['me'])];
+      await renderHole(18);
+      await waitFor(() => expect(screen.getByTestId('rail-option-4')).toBeTruthy());
+      expect(screen.queryByTestId('score-rail-deliver')).toBeNull();
+      expect(screen.getByTestId('hole-submit')).toHaveTextContent('Lever scorekort');
     });
 
     it('et slag makkeren har på hull 1, gir levering', async () => {
@@ -2154,14 +2164,14 @@ describe('hullsiden for arrangøren som ikke spiller', () => {
     ...over,
   });
   const show = async (
-    opts: { hole?: number; params?: object; submitted?: boolean; scores?: ReturnType<typeof localScore>[] } = {},
+    opts: { hole?: number; params?: object; submitted?: boolean; delivered?: string[]; scores?: ReturnType<typeof localScore>[] } = {},
   ) => {
-    const over = opts.submitted ? { submittedAt: '2026-06-01T14:00:00Z' } : {};
+    const over = (id: string) => (opts.submitted || opts.delivered?.includes(id) ? { submittedAt: '2026-06-01T14:00:00Z' } : {});
     mockState.scores = opts.scores ?? [];
     mockState.bundle = {
       ...mockSoloBundle,
       game: { ...mockSoloBundle.game, isRoundCard: true, tournamentId: 'cup-1' },
-      players: [seat('selma', 'Selma Haugen', 1, over), seat('tuva', 'Tuva Lie', 2, over)],
+      players: [seat('selma', 'Selma Haugen', 1, over('selma')), seat('tuva', 'Tuva Lie', 2, over('tuva'))],
       roundMatches: { cupName: 'Vårcupen', matches: [roundMatch('singles_matchplay', 1, 18, ['selma'], ['tuva'])] },
     };
     const navigation = { ...stackNavigation([{ name: 'CupScoringLinks', params: { cupId: 'cup-1' } }, { name: 'Hole', params: { gameId: GAME_ID } }]), setParams: jest.fn(), setOptions: jest.fn() };
@@ -2183,6 +2193,15 @@ describe('hullsiden for arrangøren som ikke spiller', () => {
     await waitFor(() => expect(screen.getByTestId('hole-submit')).toHaveTextContent('Til scorekortet'));
     await fireEvent.press(screen.getByTestId('hole-submit'));
     expect(navigation.navigate).toHaveBeenCalledWith('CupGroupCard', { ...SCRIBE, gameId: GAME_ID });
+  });
+
+  it.each([
+    ['ingen har levert', [], 'Neste hull · 1'],
+    ['en har levert', ['selma'], 'Til scorekortet'],
+  ])('hull 18 for en gruppe med 10–18 ført, når %s', async (_what, delivered, label) => {
+    const holes = Array.from({ length: 9 }, (_, i) => 10 + i);
+    await show({ hole: 18, delivered, scores: holes.flatMap((n) => ['selma', 'tuva'].map((id) => localScore(id, 4, null, n))) });
+    await waitFor(() => expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent(label));
   });
 
   it('er alle kortene levert, er føringen låst, uten at det står «ditt kort»', async () => {

@@ -156,6 +156,17 @@ it.each([
   if (first === 10) expect(screen.getByRole('heading')).toHaveTextContent(/\b1$/);
 });
 
+it('the buttons under hole 18 are the same before and after the numbers on it (#3174)', async () => {
+  await open({ state: 'active', card: { ...card, players: card.players.map((p) => ({ ...p, strokes: strokesFor(10, 17) })) } });
+  const under = () => screen.getAllByRole('button').map((b) => b.textContent).filter((text) => /Neste hull|levering/i.test(text ?? ''));
+  const before = under();
+  expect(before).toHaveLength(2);
+  for (const plus of screen.getAllByRole('button').filter((b) => b.textContent === '+')) {
+    fireEvent.click(plus);
+    expect(under()).toEqual(before);
+  }
+});
+
 it('stays on the hole when its last player gets a number', async () => {
   await open({ state: 'active', card });
   const heading = screen.getByRole('heading').textContent;

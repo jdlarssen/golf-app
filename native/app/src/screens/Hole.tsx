@@ -1104,7 +1104,11 @@ function HoleView({
   // #3174: er alle i et stort spill uten flighter, er de flere grupper: da teller mine egne slag.
   const inGroup = isSingleFlightGame(mode, flight) ? flight.map((entry) => entry.user_id) : [userId, myCaptainId];
   const groupHoles = new Set(scores.filter((r) => r.strokes != null && inGroup.includes(r.userId)).map((r) => r.holeNumber));
-  const toHoleOne = !lockedForMe.has(1) && holeOneIsNext(holeNumber, ownHoles, groupHoles);
+  // Arrangøren har ikke noe lag, så «lockedForMe» er tom: har noen levert, er alt som ellers.
+  const someoneDelivered = scribe && flight.some((entry) => entry.submitted_at != null);
+  const toHoleOne = !lockedForMe.has(1) && !someoneDelivered && holeOneIsNext(holeNumber, ownHoles, groupHoles);
+  // Mens noen mangler tall, har skinna tallknappene, og leveringen står i lista.
+  const deliverInRail = toHoleOne && usesRail && !locked && railSeat === undefined;
   // Telleren over radene: seter på skinna, spillere i kortformatene.
   const rowCount = usesRail ? seats.length : flight.length;
   const enteredCount = usesRail
@@ -1389,7 +1393,7 @@ function HoleView({
             <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.buttonText}>Neste hull · 1</Text>
           </Tap>
         ) : null}
-        {(canDeliver || forOthers) && (holeNumber === lastOwnHole || allHolesFilled) ? (
+        {(canDeliver || forOthers) && !deliverInRail && (holeNumber === lastOwnHole || allHolesFilled) ? (
           bridge ? (
             <Tap
               style={ui.button}
@@ -1479,6 +1483,7 @@ function HoleView({
                   ? bridgeLabel(bridge.holeNumber)
                   : deliverLabel
             }
+            deliver={deliverInRail ? { label: deliverLabel, onPress: onSubmit } : undefined}
             countdown={countdownOn ? { hole: holeNumber + 1, ms: AUTO_NEXT_MS } : null}
             onStay={() => setStayHere(true)}
             onNext={() =>

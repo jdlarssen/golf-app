@@ -90,6 +90,8 @@ export type ScoreRailProps = {
    */
   nextLabel: string;
   onNext: () => void;
+  /** #3174: leveringen under «Neste hull · 1». Utelatt når knappen videre er leveringen. */
+  deliver?: { label: string; onPress: () => void };
   /**
    * #2929: sollys går selv til neste hull. Mens det står en nedtelling, viser
    * skinna «Går til hull n …», en strek som fylles på `ms` og «Bli her».
@@ -244,10 +246,11 @@ export function ScoreRail({
   onPuttsToggle,
   nextLabel,
   onNext,
+  deliver,
   countdown,
   onStay,
 }: ScoreRailProps) {
-  const { colors, hole, scheme } = useTheme();
+  const { colors, hole, scheme, ui } = useTheme();
   const insets = useSafeAreaInsets();
 
   // Skjermleseren får høre hvor skinna gikk etter hvert trykk, som webbens
@@ -303,6 +306,11 @@ export function ScoreRail({
         >
           <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.nextHoleText, { color: colors.onPrimary }]}>{nextLabel}</Text>
         </Tap>
+        {deliver ? (
+          <Tap style={ui.buttonSecondary} onPress={deliver.onPress} accessibilityRole="button" testID="score-rail-deliver">
+            <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.buttonSecondaryText}>{deliver.label}</Text>
+          </Tap>
+        ) : null}
       </View>
     );
   }

@@ -303,6 +303,22 @@ describe('HoleClient — bottom CTA', () => {
     if (links.length === 2) expect(onward[0].getAttribute('href')).toBe('/games/g1/holes/1');
   });
 
+  // A row that comes with my number would push the number buttons up under the thumb.
+  it('hole 18 before hole 1 keeps the place of the delivery from the start, out of reach until my number is in', () => {
+    const show = (mine: { strokes: number } | undefined) => {
+      withLocalRows([mine, undefined, undefined, undefined]);
+      const { unmount } = render(<HoleClient {...baseProps({ currentHole: 18, groupHoles: [10, 11] })} />);
+      const row = screen.getByText('Lever scorekort').closest('a')!.parentElement!;
+      const seen = { inReach: screen.queryByRole('link', { name: 'Lever scorekort' }) !== null, row: row.className, tag: row.outerHTML.replace(/ style="[^"]*"/, '') };
+      unmount();
+      return seen;
+    };
+    const before = show(undefined);
+    const after = show({ strokes: 4 });
+    expect([before.inReach, after.inReach]).toEqual([false, true]);
+    expect(before.tag).toBe(after.tag);
+  });
+
   it('still activates the CTA when literally everyone has entered a score', () => {
     withLocalRows([
       { strokes: 4 },
