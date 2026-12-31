@@ -52,6 +52,12 @@ const OWN_LINE = {
   elsewhere: 'memberElsewhere',
 } as const satisfies Record<OwnAnswer, string>;
 
+/**
+ * A name's room in a row: always beside the disc (2.5rem and the gap). With large
+ * text what stands after it goes to the next line, not the name.
+ */
+const ROW_NAME = 'flex-[1_1_min(5rem,100%_-_3.25rem)]';
+
 type Status = 'pending' | 'approved' | 'rejected' | 'withdrawn';
 
 type MemberDisplay = {
@@ -300,12 +306,6 @@ async function onListedRow<R extends { ok: true } | { ok: false; error: string }
   const res = await action;
   return !res.ok && res.error === 'not_found' ? { ok: false, error: 'team_changed' } : res;
 }
-
-/**
- * A name's room in a row: always beside the disc (2.5rem and the gap). With large
- * text what stands after it goes to the next line, not the name.
- */
-const ROW_NAME = 'flex-[1_1_min(5rem,100%_-_3.25rem)]';
 
 type RunAction = (
   key: string,
