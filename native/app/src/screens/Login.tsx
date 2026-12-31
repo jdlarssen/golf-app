@@ -83,7 +83,7 @@ import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../componen
 import { DashedRing } from '../components/icons/Icons';
 import { usePendingAppLink } from '../data/pendingAppLink';
 import { supabase } from '../supabase';
-import { FONTS, fraunces, useTheme, withAlpha } from '../theme';
+import { FONTS, PILL, fraunces, useTheme, withAlpha } from '../theme';
 import { StatusBarBand } from '../components/StatusBarBand';
 import { PRIVACY_PATH, describeWebLinkFailure, openWeb } from '../lib/webLink';
 
@@ -692,14 +692,16 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.sans,
   },
   pill: {
-    height: 52,
-    borderRadius: 999,
+    minHeight: 52,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: PILL,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pillOff: { opacity: 0.45 },
   cardButton: { marginTop: 16 },
-  pillText: { fontSize: 15, fontFamily: FONTS.sansSemiBold },
+  pillText: { fontSize: 15, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   error: { fontSize: 14, fontFamily: FONTS.sans, marginTop: 12 },
   // K7-10: nederst, sentrert, 44 pt trykkflate.
   privacyBlock: { marginTop: 28, alignItems: 'center' },
@@ -755,18 +757,20 @@ const styles = StyleSheet.create({
   resendBody: { fontSize: 13, lineHeight: 19, fontFamily: FONTS.sans },
   resendRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
   countdown: { fontSize: 13, fontFamily: FONTS.sans, fontVariant: ['tabular-nums'] },
   resendButton: {
-    height: 44,
+    minHeight: 44,
+    paddingVertical: 8,
     paddingHorizontal: 16,
-    borderRadius: 999,
+    borderRadius: PILL,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  resendButtonText: { fontSize: 13, fontFamily: FONTS.sansSemiBold },
+  resendButtonText: { fontSize: 13, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });
