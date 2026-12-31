@@ -18,7 +18,12 @@ export type FilledRosterRow = {
  * that filter (`.not('strokes', 'is', null)`). Pass unfiltered rows and you
  * count holes nobody played.
  */
-export type FilledScoreRow = { user_id: string; hole_number: number };
+export type FilledScoreRow = {
+  user_id: string;
+  hole_number: number;
+  /** When the stroke was entered: read where the order of the holes matters (`groupOrder`). */
+  client_updated_at?: string | null;
+};
 
 /**
  * The rows each player on the roster has filled — the one home for that rule

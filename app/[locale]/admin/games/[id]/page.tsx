@@ -603,7 +603,7 @@ async function fetchRoster(game: GameRow) {
 // Live progress: hole_number and user_id only (NO strokes — avoid spoilers).
 // Admin sees how far each flight has come without seeing the values. Only
 // queried for active games, by the desk.
-type ProgressRow = { user_id: string; hole_number: number };
+type ProgressRow = { user_id: string; hole_number: number; client_updated_at: string | null };
 
 async function fetchProgress(gameId: string) {
   const { supabase } = await getAdminGameContext();
@@ -611,7 +611,7 @@ async function fetchProgress(gameId: string) {
     (from, to) =>
       supabase
         .from('scores')
-        .select('user_id, hole_number')
+        .select('user_id, hole_number, client_updated_at')
         .eq('game_id', gameId)
         .not('strokes', 'is', null)
         .order('id')

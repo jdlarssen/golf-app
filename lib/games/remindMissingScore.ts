@@ -4,6 +4,7 @@ import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
 import { sendMissingScoreReminder } from '@/lib/notifications/missingScoreReminder';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
+import type { FilledScoreRow } from './filledHoles';
 import { parseStartType } from './startType';
 import { findScoreGaps, missingScoreTargets } from './organizerDesk';
 
@@ -88,12 +89,12 @@ export async function sendMissingScoreReminders(
       (from, to) =>
         admin
           .from('scores')
-          .select('user_id, hole_number')
+          .select('user_id, hole_number, client_updated_at')
           .eq('game_id', gameId)
           .not('strokes', 'is', null)
           .order('id')
           .range(from, to)
-          .returns<{ user_id: string; hole_number: number }[]>(),
+          .returns<FilledScoreRow[]>(),
       'remindMissingScore scores',
     ),
   ]);
