@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildSupabaseMock, type QueryResult } from '@/tests/serverActionMocks';
+import { tableDouble, type TableRow } from '@/tests/tableDouble';
 
 /**
  * Type A (#2840): the team registration core behind the signup page and the
@@ -407,11 +408,6 @@ describe('submitTeamRegistrationCore — writes', () => {
       { data: { user_id: CAPTAIN_ID, status: 'rejected', decided_by_user_id: ADMIN_USER_ID }, error: null },
       'request_rejected',
     ],
-    [
-      'a no of their own → already_registered',
-      { data: { user_id: CAPTAIN_ID, status: 'rejected', decided_by_user_id: CAPTAIN_ID }, error: null },
-      'already_registered',
-    ],
     ['cannot be read → db_error', { data: null, error: { message: 'boom' } }, 'db_error'],
   ])('a captain with an old request: %s, and nothing is written', async (_name, oldRow, error) => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -546,6 +542,94 @@ describe('submitTeamRegistrationCore — writes', () => {
  * registration. What stays here: what the core hands the claim, how each
  * outcome maps, and the rollback of the captain's row (AGENTS.md trap 5).
  */
+// The unique key holds the captain's old request. One the player closed, or that
+// closed with a captain who left, is opened again as the new team's.
+describe('submitTeamRegistrationCore — a captain with a closed request (#3192)', () => {
+  const OLD_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const OLD_TIME = '2026-06-01T10:00:00.000Z';
+  const user = (id: string, name: string): TableRow => ({
+    id, name, nickname: null, email: `${name}@example.test`, profile_completed_at: OLD_TIME, deleted_at: null,
+  });
+  const oldRow = (over: TableRow): TableRow => ({
+    id: OLD_ID, game_id: GAME_ID, user_id: CAPTAIN_ID, status: 'withdrawn', is_team_captain: false, team_name: null,
+    team_request_id: null, brought_by_user_id: null, message: 'Hei', rejection_reason: null, created_at: OLD_TIME,
+    decided_at: OLD_TIME, decided_by_user_id: CAPTAIN_ID, ...over,
+  });
+  const OWN_NO = oldRow({ status: 'rejected', team_name: 'Lag B', team_request_id: 'team-b' });
+  const LEFT_AS_CAPTAIN = oldRow({ is_team_captain: true, team_name: 'Gamle lag' });
+
+  function round(mode: 'open' | 'manual_approval', claim: object, ...requests: TableRow[]) {
+    getGameByShortIdMock.mockResolvedValue(makeGame({ registration_mode: mode, mode_config: PAIRS }));
+    const db = tableDouble(
+      { users: [user(CAPTAIN_ID, 'kaptein'), user(FRIEND_A, 'ola')], game_registration_requests: requests, game_players: [] },
+      { claim_open_registration_seat: () => claim },
+    );
+    adminMock = db as unknown as typeof adminMock;
+    return db;
+  }
+  const SEATED = { outcome: 'ok', team_number: 3 };
+
+  it.each([
+    ['their own no to another team', OWN_NO],
+    ['their own withdrawn request', oldRow({})],
+    ['their own team, withdrawn', LEFT_AS_CAPTAIN],
+    ['an invitation the other captain took back', oldRow({ team_request_id: 'team-b', decided_by_user_id: FRIEND_B })],
+  ])('open mode, %s: the team is signed up, on the same row', async (_label, old) => {
+    const db = round('open', SEATED, { ...old });
+    expect(await submit([FRIEND_A])).toMatchObject({ ok: true, captainRequestId: OLD_ID, slotResults: [{ ok: true, userId: FRIEND_A }] });
+    const [captain, mate] = db.tables.game_registration_requests!;
+    expect(captain).toMatchObject({
+      id: OLD_ID, status: 'approved', is_team_captain: true, team_name: 'Birdie-jegerne', team_request_id: null,
+      message: null, rejection_reason: null, decided_by_user_id: CAPTAIN_ID,
+    });
+    expect(captain!.created_at).not.toBe(OLD_TIME);
+    expect(mate).toMatchObject({ user_id: FRIEND_A, team_request_id: OLD_ID, status: 'approved' });
+  });
+
+  it('manual approval: the request waits again, last in the queue, and the organiser is told', async () => {
+    const db = round('manual_approval', {}, { ...OWN_NO });
+    expect(await submit([FRIEND_A])).toMatchObject({ ok: true, captainRequestId: OLD_ID });
+    const [captain] = db.tables.game_registration_requests!;
+    expect(captain).toMatchObject({ status: 'pending', is_team_captain: true, decided_at: null, decided_by_user_id: null });
+    expect(captain!.created_at).not.toBe(OLD_TIME);
+    expect(notifyMock).toHaveBeenCalledWith(expect.objectContaining({ userId: ADMIN_USER_ID, kind: 'registration_request' }));
+  });
+
+  it('no seat for the team → the old request stands as it was', async () => {
+    const mate = oldRow({ id: 'old-mate', user_id: FRIEND_B, team_request_id: OLD_ID, status: 'rejected', decided_by_user_id: FRIEND_B });
+    const db = round('open', { outcome: 'game_full', team_number: null }, { ...LEFT_AS_CAPTAIN }, { ...mate });
+    expect(await submit([FRIEND_A])).toEqual({ ok: false, error: 'game_full' });
+    expect(db.tables.game_registration_requests).toEqual([LEFT_AS_CAPTAIN, mate]);
+  });
+
+  it("the old team's closed invitations go, and the organiser's no stays", async () => {
+    const child = (id: string, user_id: string, status: string, decided_by_user_id: string) =>
+      oldRow({ id, user_id, team_request_id: OLD_ID, status, decided_by_user_id });
+    const db = round('open', SEATED, { ...LEFT_AS_CAPTAIN },
+      child('own-no', FRIEND_A, 'rejected', FRIEND_A),
+      child('taken-back', FRIEND_B, 'withdrawn', CAPTAIN_ID),
+      child('organiser-no', FRIEND_C, 'rejected', ADMIN_USER_ID),
+    );
+    // The friend who said no to the old team can be on the new one.
+    expect(await submit([FRIEND_A])).toMatchObject({ ok: true, slotResults: [{ ok: true, userId: FRIEND_A }] });
+    expect(db.tables.game_registration_requests!.map((r) => [r.user_id, r.status])).toEqual([
+      [CAPTAIN_ID, 'approved'],
+      [FRIEND_C, 'rejected'],
+      [FRIEND_A, 'approved'],
+    ]);
+  });
+
+  it.each([
+    ["the organiser's no", oldRow({ status: 'rejected', decided_by_user_id: ADMIN_USER_ID }), 'request_rejected'],
+    ['a request that waits', oldRow({ status: 'pending', decided_by_user_id: null }), 'already_registered'],
+    ['a request that is approved', oldRow({ status: 'approved', decided_by_user_id: ADMIN_USER_ID }), 'already_registered'],
+  ])('%s stands: nothing is written', async (_label, old, error) => {
+    const db = round('open', SEATED, { ...old });
+    expect(await submit([FRIEND_A])).toEqual({ ok: false, error });
+    expect(db.tables.game_registration_requests).toEqual([old]);
+  });
+});
+
 describe('submitTeamRegistrationCore — the seat claim', () => {
   function refused(outcome: string | null, rollback: QueryResult = { data: [{ id: CAPTAIN_REQUEST_ID }], error: null }) {
     getGameByShortIdMock.mockResolvedValue(makeGame()); // open, Texas à 4 → cap 40

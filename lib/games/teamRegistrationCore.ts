@@ -4,11 +4,12 @@ import {
 } from '@/app/[locale]/signup/[shortId]/team/captainLookup';
 import { consumeRegistrationRateLimit } from '@/lib/auth/registrationRateLimit';
 import { readFriendIds } from '@/lib/friends/getFriendIds';
+import { openCaptainRequest } from '@/lib/games/captainRequest';
+import { isDuplicateError } from '@/lib/games/duplicateError';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { getGameByShortId } from '@/lib/games/getGameByShortId';
 import { joinTeeGenders } from '@/lib/games/joinTeeGenders';
 import { writeSignupTeamName } from '@/lib/games/signupTeamName';
-import { oldRequestTurnedDown } from '@/lib/games/oldRequestTurnedDown';
 import { acceptedAtForActor } from '@/lib/games/participantAcceptance';
 import {
   gameModeSupportsTeams,
@@ -23,7 +24,6 @@ import { notifyInvitedToTeam } from '@/lib/notifications/notifyInvitedToTeam';
 import { NoRowsAffectedError, expectAffected } from '@/lib/supabase/affectedRows';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { effectiveRegistrationCap } from '@/lib/wizard/fitsPlayerCount';
-import { textGuardError } from '@/lib/moderation/textGuardError';
 
 /**
  * Team registration (#199 chunks 8+9), shared by the web actions in
@@ -110,18 +110,6 @@ export type AcceptDeclineResult = { ok: true } | { ok: false; error: AcceptDecli
 export type TeamInviteAnswerError = AcceptDeclineError | 'not_pending';
 
 export type TeamInviteAnswerResult = { ok: true } | { ok: false; error: TeamInviteAnswerError };
-
-/**
- * UNIQUE violation (23505), or «duplicate» in the message (mocks, older
- * PostgREST). Same check as `selfRegistration.ts`.
- */
-export function isDuplicateError(err: { code?: string; message?: string } | null): boolean {
-  if (!err) return false;
-  if (err.code === '23505') return true;
-  return String(err.message ?? '')
-    .toLowerCase()
-    .includes('duplicate');
-}
 
 /**
  * Team size from `mode_config`: Texas scramble has `team_size: 2 | 3 | 4`, best
@@ -277,35 +265,18 @@ export async function submitTeamRegistrationCore(
   const admin = getAdminClient();
   const captainStatus = game.registration_mode === 'open' ? 'approved' : 'pending';
 
-  // Captain row. UNIQUE (game_id, user_id) catches a double submit.
-  const { data: captainRow, error: captainError } = await admin
-    .from('game_registration_requests')
-    .insert({
-      game_id: game.id,
-      user_id: userId,
-      status: captainStatus,
-      team_name: teamName,
-      is_team_captain: true,
-      team_request_id: null,
-      decided_at: captainStatus === 'approved' ? new Date().toISOString() : null,
-      decided_by_user_id: captainStatus === 'approved' ? userId : null,
-    })
-    .select('id')
-    .single<{ id: string }>();
-
-  if (captainError) {
-    if (isDuplicateError(captainError)) {
-      const turnedDown = await oldRequestTurnedDown(game.id, userId, 'submitTeamRegistration');
-      if (turnedDown === null) return { ok: false, error: 'db_error' };
-      return { ok: false, error: turnedDown ? 'request_rejected' : 'already_registered' };
-    }
-    if (textGuardError(captainError) === 'blocked_word') {
-      return { ok: false, error: 'blocked_word' };
-    }
-    console.error('[submitTeamRegistration] captain insert failed', captainError);
-    return { ok: false, error: 'db_error' };
+  // Captain row. UNIQUE (game_id, user_id) catches a double submit; a closed
+  // request of the captain's own is opened again (#3192).
+  const captainRequest = await openCaptainRequest({
+    gameId: game.id,
+    userId,
+    teamName,
+    status: captainStatus,
+  });
+  if (typeof captainRequest === 'string') {
+    return { ok: false, error: captainRequest };
   }
-  const captainRequestId = captainRow.id;
+  const captainRequestId = captainRequest.id;
 
   const captainName = await getCaptainDisplayName(userId);
 
@@ -370,14 +341,7 @@ export async function submitTeamRegistrationCore(
       }
       // 0 rows = failure, not success (trap 2 / I3).
       try {
-        expectAffected(
-          await admin
-            .from('game_registration_requests')
-            .delete()
-            .eq('id', captainRequestId)
-            .select('id'),
-          'submitTeamRegistration',
-        );
+        await captainRequest.undo();
       } catch (rollbackErr) {
         // The compensation failed and the request row stays behind. Log it,
         // but answer the captain instead of throwing a 500.
@@ -386,6 +350,8 @@ export async function submitTeamRegistrationCore(
       return { ok: false, error: rejection };
     }
   }
+
+  await captainRequest.clearOldTeam();
 
   const slotResults: TeamSlotResult[] = [];
   for (const memberId of memberIds) {
