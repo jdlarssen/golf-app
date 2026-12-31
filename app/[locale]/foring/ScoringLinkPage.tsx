@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { createLinkClient, type LinkClient } from '@/lib/scoringLink/linkClient';
 import { linkKeyFromHash } from '@/lib/scoringLink/linkKey';
 import { roundGroupNumber } from '@/lib/cup/roundPlan';
-import { missingHoles } from '@/lib/scoringLink/cardProgress';
+import { missingHoles, nextOpenHole } from '@/lib/scoringLink/cardProgress';
 import { keepOfflineCopy } from '@/lib/scoringLink/offlineCopy';
 import type { NamedStroke, StoredLink } from '@/lib/scoringLink/storedLink';
 import { startsAt } from '@/lib/scoringLink/startsAt';
@@ -132,7 +132,7 @@ function OpenCard({
   const [delivering, setDelivering] = useState(missing.length === 0);
   // Fixed when the card opens: worked out again at every number, it would move
   // on to the next hole in the middle of the taps that fill this one.
-  const [firstHole] = useState(missing[0] ?? 1);
+  const [firstHole] = useState(() => nextOpenHole(stored));
   const hole = stored.hole ?? firstHole;
   const lost = contact === 'lost';
 
@@ -152,7 +152,7 @@ function OpenCard({
           missing={missing}
           lost={lost}
           onBack={() => {
-            client.showHole(missing[0] ?? 1);
+            client.showHole(nextOpenHole(stored));
             setDelivering(false);
           }}
         />

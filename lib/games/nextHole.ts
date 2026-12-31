@@ -68,20 +68,44 @@ export function nextUnfilledHole(
   return nextUnfilledHoleOf(holeNumbersForRange(segment), filled, startType, locked);
 }
 
+/** The holes with strokes, and the time of the first stroke on each where the caller has it. */
+export type EnteredHoles = ReadonlySet<number> | ReadonlyMap<number, number>;
+
+/** {@link EnteredHoles} with times, from the strokes of a whole group. A row without a time gives `NaN`. */
+export function enteredHoles(
+  rows: Iterable<{ hole_number: number; client_updated_at?: string | null }>,
+): ReadonlyMap<number, number> {
+  const first = new Map<number, number>();
+  for (const row of rows) {
+    const at = Date.parse(row.client_updated_at ?? '');
+    first.set(row.hole_number, Math.min(first.get(row.hole_number) ?? Infinity, at));
+  }
+  return first;
+}
+
 /**
- * A group may go out on hole 10 in any round, and only a shotgun is marked
- * (#3174). Strokes on the back nine and none on the front nine say that it did.
- * One stroke on the front nine gives the usual rule, the lowest empty hole,
- * which is also right for a group that has come round to hole 1.
+ * The holes in the order the group plays them: the one place that says where a
+ * group started. A shotgun is {@link playOrderOf}. A group may also go out on
+ * hole 10 in a round that is not marked (#3174): it has strokes on the back
+ * nine and none on the front nine, or its first stroke was on the back nine.
+ * Without the times, strokes on both nines give hole order.
+ *
+ * `entered` is the strokes of the whole group. A player who joins a group on
+ * hole 10 did not start there.
  */
-function goesOutOnTen(
+export function groupOrder(
   holes: readonly number[],
   startType: StartType,
-  filled: ReadonlySet<number>,
-): boolean {
-  if (startType === 'shotgun') return false;
-  const played = holes.filter((h) => filled.has(h));
-  return played.length > 0 && played.every((h) => h >= 10);
+  entered: EnteredHoles,
+): number[] {
+  if (startType === 'shotgun') return playOrderOf(holes, startType, new Set(entered.keys()));
+  const front = holes.filter((h) => h < 10);
+  const back = holes.filter((h) => h >= 10);
+  const first = (nine: readonly number[]) =>
+    Math.min(...nine.filter((h) => entered.has(h)).map((h) => ('get' in entered ? (entered.get(h) ?? NaN) : NaN)));
+  const fromTen =
+    back.some((h) => entered.has(h)) && (!front.some((h) => entered.has(h)) || first(back) < first(front));
+  return fromTen ? [...back, ...front] : [...holes];
 }
 
 /**
@@ -94,9 +118,7 @@ export function nextUnfilledHoleOf(
   startType: StartType = 'first_tee',
   locked?: ReadonlySet<number>,
 ): number | null {
-  const holeNumbers = goesOutOnTen(holes, startType, filled)
-    ? [...holes.filter((h) => h >= 10), ...holes.filter((h) => h < 10)]
-    : playOrderOf(holes, startType, filled);
+  const holeNumbers = groupOrder(holes, startType, filled);
   if (filled.size >= holeNumbers.length) return null;
   return holeNumbers.find((h) => !filled.has(h) && !locked?.has(h)) ?? null;
 }

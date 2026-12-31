@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { nextUnfilledHole, nextUnfilledHoleOf, playOrder } from './nextHole';
+import { enteredHoles, groupOrder, nextUnfilledHole, nextUnfilledHoleOf, playOrder, playOrderOf } from './nextHole';
 import { FULL_ROUND, rangeForSegment } from '@/lib/scoring/holeSegment';
 
 const FRONT9 = rangeForSegment('front9');
@@ -114,5 +114,58 @@ describe('nextUnfilledHoleOf (a list of holes, as the app holds them)', () => {
 
   it('answers null when every hole has a score', () => {
     expect(nextUnfilledHoleOf(backNine, new Set(backNine), 'shotgun')).toBeNull();
+  });
+});
+
+describe('groupOrder: the order the group plays the holes (#3174)', () => {
+  const ALL = range(1, 18);
+  const FROM_TEN = [...range(10, 18), ...range(1, 9)];
+  /** Rows entered one minute apart, in this order. */
+  const rows = (order: readonly number[]) =>
+    order.map((hole_number, i) => ({
+      hole_number,
+      client_updated_at: new Date(Date.UTC(2027, 4, 8, 10, i)).toISOString(),
+    }));
+
+  it.each([
+    ['is on the back nine', range(10, 15)],
+    ['is on hole 2', [...range(10, 18), 1, 2]],
+    ['is on hole 8', [...range(10, 18), ...range(1, 8)]],
+    ['has played the round', FROM_TEN],
+    ['corrected hole 10 at the end', [...range(11, 18), 1, 2, 10]],
+    ['corrected hole 1 at the end', [...range(10, 18), 2, 3, 1]],
+  ])('a group from hole 10 that %s', (_label, order) => {
+    expect(groupOrder(ALL, 'first_tee', enteredHoles(rows(order)))).toEqual(FROM_TEN);
+  });
+
+  it('a group from hole 1 is unchanged, however far it has come', () => {
+    for (let played = 0; played <= 18; played++)
+      expect(groupOrder(ALL, 'first_tee', enteredHoles(rows(range(1, played))))).toEqual(ALL);
+  });
+
+  it('a group from hole 1 is unchanged with two holes skipped, or one of them entered at the end', () => {
+    for (const a of ALL)
+      for (const b of ALL) {
+        const played = ALL.filter((h) => h !== a && h !== b);
+        expect(groupOrder(ALL, 'first_tee', enteredHoles(rows(played)))).toEqual(ALL);
+        expect(groupOrder(ALL, 'first_tee', enteredHoles(rows([...played, a])))).toEqual(ALL);
+      }
+  });
+
+  it('strokes on both nines without the time give hole order', () => {
+    const played = [...range(10, 18), 1, 2];
+    expect(groupOrder(ALL, 'first_tee', new Set(played))).toEqual(ALL);
+    expect(groupOrder(ALL, 'first_tee', enteredHoles(played.map((hole_number) => ({ hole_number }))))).toEqual(ALL);
+  });
+
+  it('a shotgun is unchanged: the start is read off the holes', () => {
+    for (const played of [range(5, 9), [...range(15, 18), 1], [...range(10, 18), 1, 2], ALL])
+      expect(groupOrder(ALL, 'shotgun', enteredHoles(rows(played)))).toEqual(
+        playOrderOf(ALL, 'shotgun', new Set(played)),
+      );
+  });
+
+  it('a game with the back nine only keeps its holes', () => {
+    expect(groupOrder(range(10, 18), 'first_tee', new Set([12]))).toEqual(range(10, 18));
   });
 });

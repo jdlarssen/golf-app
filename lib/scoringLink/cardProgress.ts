@@ -1,3 +1,4 @@
+import { groupOrder } from '@/lib/games/nextHole';
 import { rowOwner, rowsOn } from './cardRows';
 import { cardOf, strokeOn, type StoredLink } from './storedLink';
 
@@ -14,6 +15,19 @@ export function missingHoles(stored: StoredLink): number[] {
   return HOLES.filter((hole) =>
     rowsOn(card, hole).some((row) => !row.finished && !strokeOn(stored, row.ownerId, hole)),
   );
+}
+
+/**
+ * The hole the page opens on: the next one the group lacks strokes on, in the
+ * order it plays. Hole 1 when none is missing.
+ */
+export function nextOpenHole(stored: StoredLink): number {
+  const card = cardOf(stored.link);
+  const missing = missingHoles(stored);
+  const entered = card
+    ? HOLES.filter((hole) => rowsOn(card, hole).some((row) => strokeOn(stored, row.ownerId, hole)))
+    : [];
+  return groupOrder(HOLES, 'first_tee', new Set(entered)).find((hole) => missing.includes(hole)) ?? 1;
 }
 
 /**
