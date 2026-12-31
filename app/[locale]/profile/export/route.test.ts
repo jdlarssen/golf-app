@@ -28,6 +28,7 @@ type Read =
   | 'scores'
   | 'invitations_email'
   | 'invitations_inviter'
+  | 'club_invitations'
   | 'friendships'
   | 'group_members'
   | 'group_join_requests'
@@ -55,6 +56,11 @@ const NEW_TABLES = [
   'apns_tokens',
   'fcm_tokens',
   'product_update_digest_recipients',
+  // #3044: reports, blocks, terms and the points saved on the greens.
+  'content_reports',
+  'user_blocks',
+  'terms_acceptances',
+  'green_pins',
 ] as const;
 type NewTable = (typeof NEW_TABLES)[number];
 const isNewTable = (table: string): table is NewTable => (NEW_TABLES as readonly string[]).includes(table);
@@ -82,7 +88,10 @@ function classify(op: QueryOp): Read {
   if (op.table === 'friendships') return 'friendships';
   if (op.table === 'group_members' && hasEq(op, 'user_id', USER)) return 'group_members';
   if (op.table === 'group_join_requests' && hasEq(op, 'user_id', USER)) return 'group_join_requests';
-  if (isNewTable(op.table) && hasEq(op, 'user_id', USER)) return op.table;
+  if (op.table === 'club_invitations' && (hasEq(op, 'invited_by', USER) || hasFilter(op, 'imatch', 'email', emailMatchPattern(EMAIL)))) {
+    return 'club_invitations';
+  }
+  if (isNewTable(op.table) && ['user_id', 'reporter_id', 'blocker_id'].some((column) => hasEq(op, column, USER))) return op.table;
   throw new Error(`uventet spørring: ${op.table} ${JSON.stringify(op.filters)}`);
 }
 
@@ -91,6 +100,7 @@ const ROWS: Record<Exclude<Read, 'users'>, unknown[]> = {
   scores: [{ id: 's1', user_id: USER }],
   invitations_email: [{ id: 'i1', email: EMAIL }],
   invitations_inviter: [{ id: 'i2', invited_by: USER }],
+  club_invitations: [{ id: 'k9', group_id: 'k3', email: EMAIL }],
   friendships: [{ id: 'f1', requester_id: USER, addressee_id: 'venn', status: 'accepted' }],
   group_members: [{ group_id: 'k1', role: 'member', joined_at: '2026-10-02', groups: { name: 'Klubb' } }],
   group_join_requests: [{ id: 'r1', group_id: 'k2', user_id: USER, status: 'pending' }],
@@ -192,6 +202,7 @@ describe('GET /profile/export', () => {
     expect(body.friendships).toEqual(ROWS.friendships);
     expect(body.club_memberships).toEqual(ROWS.group_members);
     expect(body.club_join_requests).toEqual(ROWS.group_join_requests);
+    expect(body.club_invitations).toEqual(ROWS.club_invitations);
     // #2332: samme fil som appen får, med de nye tabellene.
     for (const table of NEW_TABLES) expect(body[table]).toEqual(ROWS[table]);
 

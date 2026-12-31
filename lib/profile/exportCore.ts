@@ -19,9 +19,11 @@ import { isUnansweredEmailRequestFrom, type FriendshipRow } from '@/lib/friends/
  * - The reads in {@link SERVICE_ROLE_READS} use the service role, because RLS
  *   hides rows that are still the user's own data under art. 15/20: their own
  *   `email` and `friend_code` (#2207), their row on someone else's draft
- *   (#2445), an invitation they sent to a round they do not organise, and
- *   the two tables only the server reads (`cup_lineup_slots`,
- *   `product_update_digest_recipients`). There the filter is the only authz.
+ *   (#2445), an invitation they sent to a round they do not organise, the
+ *   club invitations to and from them, the reports they sent, whose points on
+ *   the greens are theirs, and the two tables only the server reads
+ *   (`cup_lineup_slots`, `product_update_digest_recipients`). There the filter
+ *   is the only authz.
  * - `friendships` is NOT one of them. A request the user sent by e-mail is
  *   hidden from their own session until it is answered (0252), because the
  *   row would say that the address has an account, and which one. The file
@@ -55,8 +57,11 @@ export const EXPORT_KEYS = [
   'cup_lineup_slots',
   'invitations',
   'friendships',
+  'user_blocks',
+  'content_reports',
   'club_memberships',
   'club_join_requests',
+  'club_invitations',
   'handicap_history',
   'notifications',
   'notification_preferences',
@@ -65,23 +70,27 @@ export const EXPORT_KEYS = [
   'fcm_tokens',
   'product_update_digest_recipients',
   'ai_consents',
+  'terms_acceptances',
   'kavalkades',
   'kavalkade_shares',
   'reactions',
   'idea_submissions',
   'course_position_reports',
+  'green_pins',
 ] as const;
 
 export type ExportKey = (typeof EXPORT_KEYS)[number];
 
 export type UserExport = { exported_at: string; user: Row } & Record<Exclude<ExportKey, 'user'>, unknown[]>;
 
-/** The read that failed. The two invitation reads are named apart, as before. */
+/** The read that failed. The reads of invitations are named apart: to the user and from the user. */
 export type ExportRead =
-  | Exclude<ExportKey, 'user' | 'invitations'>
+  | Exclude<ExportKey, 'user' | 'invitations' | 'club_invitations'>
   | 'users'
   | 'invitations by email'
-  | 'invitations by inviter';
+  | 'invitations by inviter'
+  | 'club_invitations by email'
+  | 'club_invitations by inviter';
 
 export type BuildUserExportResult =
   | { ok: true; payload: UserExport }
@@ -94,9 +103,21 @@ export const SERVICE_ROLE_READS = [
   'invitations by inviter',
   'cup_lineup_slots',
   'product_update_digest_recipients',
+  'club_invitations by email',
+  'club_invitations by inviter',
+  'content_reports',
+  'green_pins',
 ] as const satisfies readonly ExportRead[];
 
+/** Without `token`: the link lets the one who holds it join, and the file may be passed on. */
+const CLUB_INVITATION_COLUMNS = 'id, group_id, email, invited_by, expires_at, accepted_at, created_at';
+
 type ReadResult = { data: unknown[] | null; error: unknown };
+
+/** Two reads of one table as one list, each row once. */
+function mergedOnId(...reads: unknown[][]): unknown[] {
+  return Array.from(new Map(reads.flat().map((row) => [(row as { id: string }).id, row])).values());
+}
 
 class ReadFailed {
   constructor(
@@ -166,9 +187,18 @@ export async function buildUserExport(userId: string, rlsClient: Client): Promis
       'invitations by inviter',
       await admin.from('invitations').select('*').eq('invited_by', userId),
     );
-    const invitations = Array.from(
-      new Map([...invitationsByEmail, ...invitationsByInviter].map((row) => [(row as { id: string }).id, row])).values(),
+    const invitations = mergedOnId(invitationsByEmail, invitationsByInviter);
+
+    // The same two for clubs. Service role: only those who run the club read them.
+    const clubInvitationsByEmail = rowsOf(
+      'club_invitations by email',
+      await admin.from('club_invitations').select(CLUB_INVITATION_COLUMNS).filter('email', 'imatch', emailMatchPattern(user.email)),
     );
+    const clubInvitationsByInviter = rowsOf(
+      'club_invitations by inviter',
+      await admin.from('club_invitations').select(CLUB_INVITATION_COLUMNS).eq('invited_by', userId),
+    );
+    const clubInvitations = mergedOnId(clubInvitationsByEmail, clubInvitationsByInviter);
 
     // Every friendship the user's own session reads, any status. A request
     // the user sent by e-mail and that is not answered is left out (0252): its
@@ -187,6 +217,19 @@ export async function buildUserExport(userId: string, rlsClient: Client): Promis
         'profile export friendships',
       ),
     ).filter((row) => !isUnansweredEmailRequestFrom(row as FriendshipRow, userId));
+
+    // #3044: who the user blocked, and the reports they sent. Reports others sent
+    // about the user are not in the file: the one who reports is told that the
+    // other player does not learn who it was. Who handled a report is not the
+    // user's own data either.
+    const userBlocks = rowsOf('user_blocks', await rlsClient.from('user_blocks').select('*').eq('blocker_id', userId));
+    const contentReports = rowsOf(
+      'content_reports',
+      await admin
+        .from('content_reports')
+        .select('id, reporter_id, target_user_id, target_game_id, reason, note, created_at')
+        .eq('reporter_id', userId),
+    );
 
     const clubMemberships = rowsOf(
       'club_memberships',
@@ -249,6 +292,10 @@ export async function buildUserExport(userId: string, rlsClient: Client): Promis
       await rlsClient.from('notification_preferences').select('*').eq('user_id', userId),
     );
     const aiConsents = rowsOf('ai_consents', await rlsClient.from('ai_consents').select('*').eq('user_id', userId));
+    const termsAcceptances = rowsOf(
+      'terms_acceptances',
+      await rlsClient.from('terms_acceptances').select('*').eq('user_id', userId),
+    );
     const kavalkades = rowsOf('kavalkades', await rlsClient.from('kavalkades').select('*').eq('user_id', userId));
     const kavalkadeShares = rowsOf(
       'kavalkade_shares',
@@ -265,6 +312,15 @@ export async function buildUserExport(userId: string, rlsClient: Client): Promis
       'course_position_reports',
       await rlsClient.from('course_position_reports').select('*').eq('user_id', userId),
     );
+    // The points the user saved on the greens, with position. Service role: the
+    // players' own sessions cannot read whose point it is (0142).
+    const greenPins = rowsOf(
+      'green_pins',
+      await selectAllRowsResult(
+        (from, to) => admin.from('green_pins').select('*').eq('user_id', userId).order('id').range(from, to),
+        'profile export green_pins',
+      ),
+    );
 
     return {
       ok: true,
@@ -280,8 +336,11 @@ export async function buildUserExport(userId: string, rlsClient: Client): Promis
         cup_lineup_slots: cupLineupSlots,
         invitations,
         friendships,
+        user_blocks: userBlocks,
+        content_reports: contentReports,
         club_memberships: clubMemberships,
         club_join_requests: clubJoinRequests,
+        club_invitations: clubInvitations,
         handicap_history: handicapHistory,
         notifications,
         notification_preferences: notificationPreferences,
@@ -290,11 +349,13 @@ export async function buildUserExport(userId: string, rlsClient: Client): Promis
         fcm_tokens: fcmTokens,
         product_update_digest_recipients: digestRecipients,
         ai_consents: aiConsents,
+        terms_acceptances: termsAcceptances,
         kavalkades,
         kavalkade_shares: kavalkadeShares,
         reactions,
         idea_submissions: ideaSubmissions,
         course_position_reports: coursePositionReports,
+        green_pins: greenPins,
       },
     };
   } catch (failure) {
