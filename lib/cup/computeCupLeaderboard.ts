@@ -10,6 +10,7 @@
 // kombinasjoner: vunnet, halvert, in-progress, blanding, vinner-deklarert)
 // uten å mocke games/game_players/scores.
 //
+import type { HoleRange } from '@/lib/scoring/holeSegment';
 import type { CupMatchWithdrawal } from './cupWithdrawalOutcome';
 import { DEFAULT_TIE_POINTS, DEFAULT_WIN_POINTS, resolveMatchPoints } from './pointsToWin';
 
@@ -24,6 +25,8 @@ import { DEFAULT_TIE_POINTS, DEFAULT_WIN_POINTS, resolveMatchPoints } from './po
 export type CupMatchInput = {
   gameId: string;
   matchLabel: string | null;
+  /** #3174: the holes the match counts, for its name on the web (`withMatchNames`). */
+  holes?: HoleRange;
   team1PlayerName: string;
   team2PlayerName: string;
   /** #3174: `matchSides`, for the lists that name a match to whoever finishes it. */

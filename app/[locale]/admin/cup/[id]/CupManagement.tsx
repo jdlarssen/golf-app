@@ -12,6 +12,7 @@ import { Card } from '@/components/ui/Card';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { SmartLink } from '@/components/ui/SmartLink';
 import { getCupSnapshot, type CupRosterPlayer } from '@/lib/cup/getCupSnapshot';
+import { withCupMatchNames } from '@/lib/cup/webMatchNames';
 import { loadCupSideReports } from '@/lib/cup/loadCupSideReports';
 import type { CupMatchSummary } from '@/lib/cup/computeCupLeaderboard';
 import { activeCupHosts, matchBlocksOneTapFinish } from '@/lib/cup/matchSubmissionStatus';
@@ -169,8 +170,9 @@ export async function CupManagement({
   ]);
   const unknownLabel = t('manage.unknownPlayer');
 
-  const snapshot = await getCupSnapshot(tournamentId, unknownLabel);
-  if (!snapshot) notFound();
+  const stored = await getCupSnapshot(tournamentId, unknownLabel);
+  if (!stored) notFound();
+  const snapshot = withCupMatchNames(stored, t);
 
   const { tournament, leaderboard, roster } = snapshot;
 

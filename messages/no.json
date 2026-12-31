@@ -6558,6 +6558,7 @@
   },
   "cup": {
     "matchFallback": "Match",
+    "roundMatchName": "{type, select, singles_matchplay {Singel} fourball_matchplay {Best ball} best_ball {Best ball} greensome_matchplay {Greensome} foursomes_matchplay {Foursomes} other {Match}} · {stretch, select, full {hele runden} one {hull {from}} other {hull {from}–{to}}}",
     "undecided": {
       "item": "{match} (hull {holes} mangler slag)",
       "itemMany": "{match} ({count} hull mangler slag)",

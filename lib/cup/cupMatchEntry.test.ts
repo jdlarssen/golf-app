@@ -66,6 +66,7 @@ describe('buildCupMatchEntry — match-input', () => {
       gameMode: 'fourball_matchplay',
       status: 'finished',
       sourceGameId: null,
+      holes: { from: 1, to: 18 },
       allScorecardsSubmitted: true,
       allPlayersWithdrawn: false,
       team1UserIds: ['a1', 'a2'],

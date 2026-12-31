@@ -1,5 +1,6 @@
 import 'server-only';
 import { chunkIds } from '@/lib/notifications/inboxReads';
+import { holeRangeForGame, type HoleRange } from '@/lib/scoring/holeSegment';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { selectAllRows } from '@/lib/supabase/selectAllRows';
 import type { CupUserRel } from './cupRoster';
@@ -30,6 +31,8 @@ export type CupWithdrawalMatchView = {
   gameId: string;
   matchLabel: string | null;
   gameMode: string;
+  /** #3174: for the name on the web (`withMatchNames`). */
+  holes?: HoleRange;
   status: 'draft' | 'scheduled' | 'active' | 'finished';
   scheduledTeeOffAt: string | null;
   /** Kampen kan få «makkeren spiller alene»-valget (fourball, makker igjen). */
@@ -84,6 +87,8 @@ type GameRow = {
   is_round_card: boolean;
   source_game_id: string | null;
   tournament_match_label: string | null;
+  hole_from: number;
+  hole_to: number;
   scheduled_tee_off_at: string | null;
   created_at: string;
 };
@@ -128,7 +133,7 @@ export async function loadCupWithdrawalContext(args: {
   const { data: gameRows, error: gErr } = await admin
     .from('games')
     .select(
-      'id, status, game_mode, mode_config, is_round_card, source_game_id, tournament_match_label, scheduled_tee_off_at, created_at',
+      'id, status, game_mode, mode_config, is_round_card, source_game_id, tournament_match_label, hole_from, hole_to, scheduled_tee_off_at, created_at',
     )
     .eq('tournament_id', tournamentId)
     .order('created_at', { ascending: true });
@@ -216,6 +221,7 @@ export async function loadCupWithdrawalContext(args: {
       gameId: game.id,
       matchLabel: game.tournament_match_label,
       gameMode: game.game_mode,
+      holes: holeRangeForGame(game),
       status: game.status,
       scheduledTeeOffAt: game.scheduled_tee_off_at,
       canPlayOn,
