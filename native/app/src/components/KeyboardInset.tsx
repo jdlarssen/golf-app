@@ -115,30 +115,87 @@ export function useKeyboardShown(): boolean {
   return shown;
 }
 
-const SearchScroll = createContext<{
-  scroll: RefObject<ScrollView | null>;
-  content: RefObject<View | null>;
-} | null>(null);
+type SearchHold = {
+  /** The field is typed in, and the keyboard's top is `keyboardTop` down the screen. */
+  hold: (field: View, keyboardTop: number) => void;
+  /** The field let go. Does nothing if another field holds the screen by now. */
+  release: (field: View) => void;
+};
 
-/**
- * The ScrollView of a long screen with a search field on it: the field finds it, and
- * goes to its top while you type. Otherwise a ScrollView like any other.
- */
-export function SearchScrollView({ ref, ...props }: ScrollViewProps & { ref?: Ref<ScrollView> }) {
-  const scroll = useRef<ScrollView>(null);
-  const content = useRef<View>(null);
-  const value = useMemo(() => ({ scroll, content }), []);
-  useImperativeHandle<ScrollView | null, ScrollView | null>(ref, () => scroll.current, []);
-  return (
-    <SearchScroll.Provider value={value}>
-      {/* RN types this ref without the null that React gives it before the first draw. */}
-      <ScrollView {...props} ref={scroll} innerViewRef={content as RefObject<View>} />
-    </SearchScroll.Provider>
-  );
-}
+const SearchScroll = createContext<SearchHold | null>(null);
 
 /** The air over a search field at the top of the screen. */
 const SEARCH_GAP = 8;
+
+/**
+ * The ScrollView of a long screen with a search field on it: the field finds it, and
+ * stays at its top while you type. Otherwise a ScrollView like any other.
+ *
+ * While a field is held there is room for a whole screen below the content. Without it
+ * a search with few hits makes the page short, the field slides down, and the next hits
+ * come behind the keyboard.
+ */
+export function SearchScrollView({
+  ref,
+  contentContainerStyle,
+  onContentSizeChange,
+  ...props
+}: ScrollViewProps & { ref?: Ref<ScrollView> }) {
+  const scroll = useRef<ScrollView>(null);
+  const content = useRef<View>(null);
+  const held = useRef<View | null>(null);
+  /** Where the field stood the last time it was put at the top; null before the room is drawn. */
+  const heldAt = useRef<number | null>(null);
+  const [room, setRoom] = useState(0);
+  const reduceMotion = useReduceMotion();
+  useImperativeHandle<ScrollView | null, ScrollView | null>(ref, () => scroll.current, []);
+
+  const toTop = useCallback(
+    (y: number) => scroll.current?.scrollTo({ y: Math.max(0, y - SEARCH_GAP), animated: !reduceMotion }),
+    [reduceMotion],
+  );
+  const measure = useCallback((done: (y: number) => void) => {
+    if (held.current && content.current) held.current.measureLayout(content.current, (_x, y) => done(y));
+  }, []);
+  const value = useMemo<SearchHold>(
+    () => ({
+      hold: (field, keyboardTop) => {
+        held.current = field;
+        heldAt.current = null;
+        setRoom(keyboardTop);
+        measure(toTop);
+      },
+      release: (field) => {
+        if (held.current !== field) return;
+        held.current = null;
+        setRoom(0);
+      },
+    }),
+    [measure, toTop],
+  );
+
+  return (
+    <SearchScroll.Provider value={value}>
+      <ScrollView
+        {...props}
+        ref={scroll}
+        // RN types this ref without the null that React gives it before the first draw.
+        innerViewRef={content as RefObject<View>}
+        contentContainerStyle={room > 0 ? [contentContainerStyle, { paddingBottom: room }] : contentContainerStyle}
+        onContentSizeChange={(width, height) => {
+          onContentSizeChange?.(width, height);
+          // The first time the room is there, so the scroll can go all the way. After that
+          // only when the field itself moved: new hits must not take the player back up.
+          measure((y) => {
+            if (y === heldAt.current) return;
+            heldAt.current = y;
+            toTop(y);
+          });
+        }}
+      />
+    </SearchScroll.Provider>
+  );
+}
 
 /**
  * Puts a search field at the top of the screen while you type, so the hits below it
@@ -150,32 +207,43 @@ const SEARCH_GAP = 8;
  */
 export function useSearchToTop() {
   const screen = useContext(SearchScroll);
-  const reduceMotion = useReduceMotion();
-  const ref = useRef<View>(null);
+  const view = useRef<View | null>(null);
   const focused = useRef(false);
 
-  const toTop = useCallback(() => {
-    const content = screen?.content.current;
-    if (!content || !focused.current) return;
-    ref.current?.measureLayout(content, (_x, y) => {
-      screen.scroll.current?.scrollTo({ y: Math.max(0, y - SEARCH_GAP), animated: !reduceMotion });
-    });
-  }, [screen, reduceMotion]);
+  const hold = useCallback(
+    (keyboardTop: number) => {
+      if (focused.current && view.current) screen?.hold(view.current, keyboardTop);
+    },
+    [screen],
+  );
 
   useEffect(() => {
     if (Platform.OS !== 'ios') return;
-    const shown = Keyboard.addListener('keyboardDidShow', toTop);
+    const shown = Keyboard.addListener('keyboardDidShow', (e) => hold(e.endCoordinates.screenY));
     return () => shown.remove();
-  }, [toTop]);
+  }, [hold]);
 
   const onFocus = useCallback(() => {
     focused.current = true;
     // From another field: the keyboard is already up, and no event comes.
-    if (Platform.OS === 'ios' && Keyboard.isVisible()) toTop();
-  }, [toTop]);
+    const keyboard = Platform.OS === 'ios' && Keyboard.isVisible() ? Keyboard.metrics() : undefined;
+    if (keyboard) hold(keyboard.screenY);
+  }, [hold]);
   const onBlur = useCallback(() => {
     focused.current = false;
-  }, []);
+    if (view.current) screen?.release(view.current);
+  }, [screen]);
+  // A field that is removed while you type in it gets no `onBlur`.
+  const ref = useCallback(
+    (node: View | null) => {
+      if (node === null && view.current) {
+        focused.current = false;
+        screen?.release(view.current);
+      }
+      view.current = node;
+    },
+    [screen],
+  );
 
   return { ref, onFocus, onBlur };
 }
