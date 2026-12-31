@@ -10,11 +10,11 @@
 // `pendingApprovalsFor` fortsatt har navn, lag og banehandicap å vise.
 //
 // #2200: det samme gjelder leveringen for flighten. Hvem jeg kan levere for, er
-// den delte `flightDeliveryCandidates`; her er bare oversettelsen inn og
+// den delte `flightDeliveryCards`; her er bare oversettelsen inn og
 // setningene ut.
 import { rotationSlotRange } from '../../../../lib/games/assignRotationSlots';
 import {
-  flightDeliveryCandidates,
+  flightDeliveryCards,
   type DeliveryPlayer,
 } from '../../../../lib/games/flightDelivery';
 import {
@@ -187,7 +187,7 @@ export function canApproveOnBehalf(
  * Kortene jeg kan levere sammen med mitt eget (#2200), i roster-rekkefølge.
  * Tom liste når det ikke er noen.
  *
- * Regelen er den delte `flightDeliveryCandidates`, og serveren spør den samme
+ * Regelen er den delte `flightDeliveryCards`, og serveren spør den samme
  * regelen igjen før den leverer. Her er bare oversettelsen: bundelens camelCase
  * og de lokale slagene inn, bundel-spillerne ut, så skjermen har navn og
  * gjeste-flagg å vise.
@@ -197,13 +197,34 @@ export function canApproveOnBehalf(
  * framme på serveren.
  */
 export function flightDeliveryFor(
-  bundle: {
-    game: Pick<BundleGame, 'gameMode' | 'modeConfig' | 'holeRange' | 'tournamentId' | 'sourceGameId'>;
-    players: readonly BundlePlayer[];
-  },
+  bundle: DeliveryBundle,
   scores: readonly LocalScore[],
   actorId: string,
 ): BundlePlayer[] {
+  return flightCardsFor(bundle, scores, actorId).map((card) => card.player);
+}
+
+type DeliveryBundle = {
+  game: Pick<
+    BundleGame,
+    'gameMode' | 'modeConfig' | 'holeRange' | 'tournamentId' | 'sourceGameId' | 'isRoundCard'
+  >;
+  players: readonly BundlePlayer[];
+};
+
+/** Et kort jeg kan levere, og hvor mange hull som står uten slag på det. */
+export interface FlightCard {
+  player: BundlePlayer;
+  /** Bare en gjest på et rundekort kan ha noen (#3174). */
+  missingHoles: number;
+}
+
+/** {@link flightDeliveryFor} med de tomme hullene, til advarselen på scorekortet. */
+export function flightCardsFor(
+  bundle: DeliveryBundle,
+  scores: readonly LocalScore[],
+  actorId: string,
+): FlightCard[] {
   const players: DeliveryPlayer[] = bundle.players.map((player) => ({
     user_id: player.userId,
     flight_number: player.flightNumber,
@@ -215,8 +236,8 @@ export function flightDeliveryFor(
     marker_user_id: player.markerUserId ?? null,
     is_guest: player.isGuest,
   }));
-  const ids = new Set(
-    flightDeliveryCandidates(actorId, {
+  const missing = new Map(
+    flightDeliveryCards(actorId, {
       players,
       scores: scores.map((score) => ({
         user_id: score.userId,
@@ -231,10 +252,14 @@ export function flightDeliveryFor(
         hole_to: bundle.game.holeRange.to,
         tournament_id: bundle.game.tournamentId,
         source_game_id: bundle.game.sourceGameId,
+        is_round_card: bundle.game.isRoundCard === true,
       },
-    }),
+    }).map((card) => [card.userId, card.missingHoles] as const),
   );
-  return bundle.players.filter((player) => ids.has(player.userId));
+  return bundle.players.flatMap((player) => {
+    const missingHoles = missing.get(player.userId);
+    return missingHoles === undefined ? [] : [{ player, missingHoles }];
+  });
 }
 
 /** «Ola», «Ola og Kari», «Ola, Kari og Per» — navnene slik rosteret viser dem. */
@@ -270,6 +295,13 @@ export function flightDeliveryLines(candidates: readonly BundlePlayer[]): string
       : `${namesOf(guests)} er gjester og kan ikke levere selv.`,
   );
   return lines;
+}
+
+/** «Tuva mangler slag på 2 hull.», én linje per kort med tomme hull (#3174). */
+export function emptyHoleLines(cards: readonly FlightCard[]): string[] {
+  return cards
+    .filter((card) => card.missingHoles > 0)
+    .map((card) => `${displayName(card.player)} mangler slag på ${card.missingHoles} hull.`);
 }
 
 /**

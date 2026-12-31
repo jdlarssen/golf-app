@@ -19,7 +19,7 @@ const stableford = {
   hole_from: 1,
   hole_to: 18,
   tournament_id: null,
-  source_game_id: null,
+  source_game_id: null, is_round_card: false,
 };
 
 function rosterRow(user_id: string, opts: Record<string, unknown> = {}) {
@@ -75,8 +75,8 @@ describe('loadFlightDeliveryCards', () => {
     ]);
 
     await expect(loadFlightDeliveryCards(GAME_ID, 'kari', stableford)).resolves.toEqual([
-      { userId: 'ola', name: 'ola navn', isGuest: false },
-      { userId: 'gjest', name: 'Gjest Gjestesen', isGuest: true },
+      { userId: 'ola', name: 'ola navn', isGuest: false, missingHoles: 0 },
+      { userId: 'gjest', name: 'Gjest Gjestesen', isGuest: true, missingHoles: 0 },
     ]);
     const scoresIn = adminMock.__fromCalls.find(
       (c) => c.table === 'scores' && c.method === 'in',
@@ -107,7 +107,7 @@ describe('loadFlightDeliveryCards', () => {
         game_mode: 'solo_strokeplay',
         mode_config: { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 1, to: 9, format: 'greensome_matchplay' }] },
       }),
-    ).resolves.toEqual([{ userId: 'ola', name: 'Ola', isGuest: true }]);
+    ).resolves.toEqual([{ userId: 'ola', name: 'Ola', isGuest: true, missingHoles: 0 }]);
     const scoresIn = adminMock.__fromCalls.find((c) => c.table === 'scores' && c.method === 'in');
     expect(scoresIn?.args).toEqual(['user_id', ['ola', 'kari']]);
   });

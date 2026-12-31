@@ -128,12 +128,14 @@ import {
   gameLastHole,
   isDerivedGame,
 } from '../lib/segmentRound';
-import { bridgeLabel, EMPTY_HOLE_IN_MATCH, WHOLE_ROUND_NOTICE } from '../lib/ticketCopy';
+import { bridgeLabel, EMPTY_HOLE_IN_MATCH, GROUP_HOLES_LABEL, WHOLE_ROUND_NOTICE } from '../lib/ticketCopy';
 import { isScoringSupported } from '../lib/formatGate';
 import { bundleHoleHeader } from '../lib/holeHeader';
 import {
   deliverForButton,
   flightDeliveryButton,
+  emptyHoleLines,
+  flightCardsFor,
   flightDeliveryFor,
   flightDeliveryLines,
   namesOf,
@@ -143,7 +145,7 @@ import {
 import { assignedToLine, handOverButton, handOverLine, markedByLine, returnedByLine } from '../lib/markerCopy';
 import { isGameOrganiser } from '../lib/gameOrganiser';
 import { reopenHint } from '../lib/rosterCopy';
-import { buildRoundDoneModel, roundDoneBarVisible, submitInView } from '../lib/roundDone';
+import { buildRoundDoneModel, groupHoleLeft, roundDoneBarVisible, submitInView } from '../lib/roundDone';
 import {
   SCORECARD_TEXT,
   scorecardHeaderLine,
@@ -576,7 +578,8 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
 
   // #2200: makkernes kort jeg kan levere med mitt eget. De rå lokale slagene,
   // ikke de lag-foldede: den delte regelen finner selv eieren av hver rad.
-  const flightMates = flightDeliveryFor(bundle, localScores, userId);
+  const flightCards = flightCardsFor(bundle, localScores, userId);
+  const flightMates = flightCards.map((card) => card.player);
   // Mitt kort er levert, men makkernes står igjen: egen knapp under
   // lesevisningen. Samme porter som lever-knappen, bortsett fra eget kort.
   const canDeliverForFlight =
@@ -729,7 +732,13 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   const scoresUnknown = missing > 0 && scoresState !== 'fetched';
   const submitBlocked = queueBlocked || scoresUnknown;
   // Slagene i køen går først: da sier knappen det.
-  const offerRetry = scoresUnknown && scoresState === 'failed' && !syncing && !busy;
+  // #3174: en gjest kan leveres med tomme hull. Er slagene ikke hentet, vet vi
+  // ikke om hullene er tomme.
+  const mateLines = emptyHoleLines(flightCards);
+  const mateScoresUnknown = mateLines.length > 0 && scoresState !== 'fetched';
+  const forFlightBlocked = queueBlocked || mateScoresUnknown;
+  const offerRetry =
+    (canSubmit ? scoresUnknown : mateScoresUnknown) && scoresState === 'failed' && !syncing && !busy;
   const syncingLabel = queueSyncingLabel(queueCounts);
 
   const onSubmitPress = () => {
@@ -769,6 +778,9 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     })();
   };
 
+  const emptyHoleNote =
+    emptyHoleCanLeaveMatchOpen({ ...bundle.game, gameMode: mode }) ? `\n\n${EMPTY_HOLE_IN_MATCH}` : '';
+
   const askOrSubmit = (choices: MissingChoices | null) => {
     if (missing === 0 && choices === null) {
       void doSubmit();
@@ -784,8 +796,6 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     );
     const lostHoles = (groupConflicts(refused, gameId)[0]?.holes ?? [])
       .filter((hole) => rows.some((row) => row.holeNumber === hole && row.strokes == null));
-    const matchNote =
-      emptyHoleCanLeaveMatchOpen({ ...bundle.game, gameMode: mode }) ? `\n\n${EMPTY_HOLE_IN_MATCH}` : '';
     const why = lostHoles.length > 0 ? `${conflictText({ reason: 'team-delivered', holes: lostHoles })}\n\n` : '';
     const they = missing === 1 ? 'Det' : 'De';
     // A second fast tap would open a second dialog.
@@ -831,8 +841,8 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     Alert.alert(
       teamMode ? 'Levere lagets kort?' : 'Levere scorekortet?',
       teamMode
-        ? `${why}${missing} hull står uten slag. ${they} blir stående som ikke spilt for hele laget. Dette kan bare angres av arrangøren.${matchNote}`
-        : `${why}${missing} hull står uten slag. ${they} blir stående som ikke spilt. Dette kan bare angres av arrangøren.${matchNote}`,
+        ? `${why}${missing} hull står uten slag. ${they} blir stående som ikke spilt for hele laget. Dette kan bare angres av arrangøren.${emptyHoleNote}`
+        : `${why}${missing} hull står uten slag. ${they} blir stående som ikke spilt. Dette kan bare angres av arrangøren.${emptyHoleNote}`,
       [
         { text: 'Avbryt', style: 'cancel', onPress: closed },
         {
@@ -849,9 +859,33 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   };
 
   const onDeliverForPress = () => {
-    if (queueBlocked || busy || submitting.current || teeShotLock || markerBlocked) return;
+    if (forFlightBlocked || busy || submitting.current || confirming.current) return;
+    if (teeShotLock || markerBlocked) return;
     Keyboard.dismiss();
-    void doSubmit();
+    if (mateLines.length === 0) {
+      void doSubmit();
+      return;
+    }
+    const empty = flightCards.reduce((sum, card) => sum + card.missingHoles, 0);
+    confirming.current = true;
+    const closed = () => {
+      confirming.current = false;
+    };
+    Alert.alert(
+      `Levere for ${namesOf(flightMates)}?`,
+      `${mateLines.join(' ')} ${empty === 1 ? 'Det' : 'De'} blir stående som ikke spilt. Dette kan bare angres av arrangøren.${emptyHoleNote}`,
+      [
+        { text: 'Avbryt', style: 'cancel', onPress: closed },
+        {
+          text: 'Lever likevel',
+          onPress: () => {
+            closed();
+            void doSubmit();
+          },
+        },
+      ],
+      { cancelable: false, onDismiss: closed },
+    );
   };
 
   // Under et stempel sier «Kortet er levert» seg selv (#2262), og designet
@@ -887,8 +921,25 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
             {line}
           </Text>
         ))}
+        {mateLines.map((line) => (
+          <Text key={line} style={ui.body} testID="flight-empty-holes">
+            {line}
+          </Text>
+        ))}
       </View>
     ) : null;
+  const scoresRetry = (
+    <>
+      <Text style={ui.muted} testID="scores-not-fetched">
+        {SEED_FAILED_TEXT}
+      </Text>
+      <Tap accessibilityRole="button" style={ui.buttonSecondary} onPress={retryScores} testID="scores-retry">
+        <Text style={ui.buttonSecondaryText}>{ERROR_BOUNDARY_TEXT.retry}</Text>
+      </Tap>
+    </>
+  );
+  // #3174: hullsiden er åpen for dem i gruppa som ikke har levert. Dette er veien dit.
+  const groupHole = groupHoleLeft(bundle, localScores, userId);
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.bg }]}>
@@ -982,14 +1033,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
             {fixedNote}
             {handOverNote}
             {offerRetry ? (
-              <>
-                <Text style={ui.muted} testID="scores-not-fetched">
-                  {SEED_FAILED_TEXT}
-                </Text>
-                <Tap accessibilityRole="button" style={ui.buttonSecondary} onPress={retryScores} testID="scores-retry">
-                  <Text style={ui.buttonSecondaryText}>{ERROR_BOUNDARY_TEXT.retry}</Text>
-                </Tap>
-              </>
+              scoresRetry
             ) : teeShotBox ? (
               <TeeShotLockedSubmit
                 label={submitLabel}
@@ -1037,6 +1081,16 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
                 {readonlyText}
               </Text>
             ) : null}
+            {groupHole !== null ? (
+              <Tap
+                accessibilityRole="button"
+                style={[ui.buttonSecondary, styles.editButton]}
+                onPress={() => openHole(groupHole)}
+                testID="scorecard-edit-group"
+              >
+                <Text style={ui.buttonSecondaryText}>{GROUP_HOLES_LABEL}</Text>
+              </Tap>
+            ) : null}
             {canDeliverForFlight ? (
               <>
                 {teeShotsReady ? <TeeShotBoxSlot box={teeShotBox} boxRef={teeShotBoxRef} /> : null}
@@ -1044,7 +1098,9 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
                 {queueGuard}
                 {markerPicker}
                 {handOverNote}
-                {teeShotBox ? (
+                {offerRetry ? (
+                  scoresRetry
+                ) : teeShotBox ? (
                   <TeeShotLockedSubmit
                     label={deliverForLabel}
                     boxRef={teeShotBoxRef}
@@ -1052,9 +1108,9 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
                   />
                 ) : (
                 <Tap
-                  style={[ui.button, (queueBlocked || busy || markerBlocked) && styles.buttonDisabled]}
+                  style={[ui.button, (forFlightBlocked || busy || markerBlocked) && styles.buttonDisabled]}
                   onPress={onDeliverForPress}
-                  disabled={queueBlocked || busy || markerBlocked}
+                  disabled={forFlightBlocked || busy || markerBlocked}
                   testID="deliver-for-flight"
                 >
                   <Text style={ui.buttonText}>
@@ -1062,7 +1118,9 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
                       ? 'Leverer …'
                       : syncing
                         ? syncingLabel
-                        : deliverForLabel}
+                        : mateScoresUnknown
+                          ? 'Henter scorekortet …'
+                          : deliverForLabel}
                   </Text>
                 </Tap>
                 )}

@@ -96,6 +96,7 @@ export type SweepGame = {
   hole_from: number;
   hole_to: number;
   source_game_id: string | null;
+  is_round_card: boolean;
   tournament_id: string | null;
   scheduled_tee_off_at: string | null;
   created_at: string | null;
@@ -179,6 +180,7 @@ export async function runDeliveryReminderSweepForGame(
       hole_to: game.hole_to,
       tournament_id: game.tournament_id,
       source_game_id: game.source_game_id,
+      is_round_card: game.is_round_card,
     },
     now,
     undeliveredSiblingUserIds: await undeliveredBack9SiblingUserIds(admin, game),

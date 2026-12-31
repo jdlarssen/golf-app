@@ -3,7 +3,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { selectAllRows } from '@/lib/supabase/selectAllRows';
 import { cardModeOf } from '@/lib/scoring/modes/types';
 import {
-  flightDeliveryCandidates,
+  flightDeliveryCards,
   flightDeliveryPool,
   type DeliveryGame,
   type DeliveryPlayer,
@@ -12,7 +12,7 @@ import {
 import { reviewScoreUserIds } from './scorecardReviewData';
 
 // Serverens lesing til leveringsregelen (#2200). Leverings-kjernen, lever-siden
-// og spillsiden trenger de samme radene for å spørre `flightDeliveryCandidates`,
+// og spillsiden trenger de samme radene for å spørre `flightDeliveryCards`,
 // så lesingen har ett hjem her, og regelen selv bor i `flightDelivery.ts`.
 //
 // **Authz ligger hos kalleren**, som i `submitScorecardCore`: aktøren må være
@@ -25,6 +25,8 @@ export type FlightDeliveryCard = {
   userId: string;
   name: string | null;
   isGuest: boolean;
+  /** Hull uten slag. Bare en gjest på et rundekort kan ha noen (#3174). */
+  missingHoles: number;
 };
 
 type RosterRow = {
@@ -98,8 +100,9 @@ export async function loadFlightDeliveryCards(
   );
 
   const byId = new Map(rows.map((r) => [r.user_id, r]));
-  return flightDeliveryCandidates(actorId, { players, scores, game }).map((userId) => ({
+  return flightDeliveryCards(actorId, { players, scores, game }).map(({ userId, missingHoles }) => ({
     userId,
+    missingHoles,
     name: byId.get(userId)?.users?.name?.trim() || null,
     isGuest: byId.get(userId)?.users?.is_guest ?? false,
   }));

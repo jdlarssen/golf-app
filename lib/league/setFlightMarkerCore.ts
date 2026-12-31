@@ -152,7 +152,7 @@ async function deliverableMates(
   try {
     const { data: game, error } = await getAdminClient()
       .from('games')
-      .select('game_mode, mode_config, hole_from, hole_to, tournament_id, source_game_id')
+      .select('game_mode, mode_config, hole_from, hole_to, tournament_id, source_game_id, is_round_card')
       .eq('id', gameId)
       .maybeSingle<DeliveryGame>();
     if (error || !game) throw error ?? new Error('game not found');

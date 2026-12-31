@@ -2198,3 +2198,68 @@ describe('hullsiden for arrangøren som ikke spiller', () => {
     await waitFor(() => expect(screen.getByTestId('hole-missing')).toHaveTextContent('Du er ikke spiller her.'));
   });
 });
+
+// #3174: den som har levert sitt eget kort, fører videre for dem som ikke har levert.
+describe('hullsiden på et rundekort etter at mitt kort er levert', () => {
+  const AT = '2026-06-01T14:00:00Z';
+  const seat = (userId: string, name: string, teamNumber: number, over: object = {}) => ({
+    ...PLAYER_BASE, userId, name, teamNumber, flightNumber: 1, courseHandicap: 0, ...over,
+  });
+  const show = async (opts: { hole?: number; roundCard?: boolean; teamBall?: boolean; guestIn?: boolean } = {}) => {
+    mockState.scores = [];
+    mockState.bundle = {
+      ...mockSoloBundle,
+      game: {
+        ...mockSoloBundle.game,
+        isRoundCard: opts.roundCard ?? true,
+        tournamentId: 'cup-1',
+        modeConfig: {
+          kind: 'solo_strokeplay',
+          ...(opts.teamBall ? { team_ball: [{ from: 1, to: 9, format: 'greensome_matchplay' }] } : {}),
+        },
+      },
+      players: [
+        seat('me', 'Selma Haugen', 1, { submittedAt: AT }),
+        seat('aksel', 'Aksel By', 1),
+        seat('gjest', 'Tuva Lie', 2, { isGuest: true, submittedAt: opts.guestIn ? AT : null }),
+        seat('even', 'Even Moe', 2, { submittedAt: opts.guestIn ? AT : null }),
+      ],
+      roundMatches: { cupName: 'Vårcupen', matches: [roundMatch('singles_matchplay', 1, 18, ['me'], ['gjest'])] },
+    };
+    const navigation = await renderHole(opts.hole ?? 7);
+    await waitFor(() => expect(screen.getByTestId('hole-locked')).toBeTruthy());
+    return navigation;
+  };
+
+  it('gjestens rad kan føres, og min er låst', async () => {
+    await show();
+    expect(screen.getByTestId('hole-locked')).toHaveTextContent(
+      'Kortet ditt er levert. Du kan fortsatt føre for dem i gruppa som ikke har levert.',
+    );
+    await fireEvent.press(screen.getByTestId('flight-row-gjest'));
+    await fireEvent.press(screen.getByTestId('rail-option-4'));
+    expect(writeScore).toHaveBeenCalledWith(expect.objectContaining({ userId: 'gjest', strokes: 4, enteredBy: 'me' }));
+    jest.mocked(writeScore).mockClear();
+    await fireEvent.press(screen.getByTestId('flight-row-me'));
+    await fireEvent.press(screen.getByTestId('rail-option-4'));
+    expect(writeScore).not.toHaveBeenCalledWith(expect.objectContaining({ userId: 'me' }));
+  });
+
+  it('siste hull fører til scorekortet, ikke til en ny levering', async () => {
+    await show({ hole: 18 });
+    expect(screen.getByTestId('hole-submit')).toHaveTextContent('Til scorekortet');
+  });
+
+  it('der laget deler ball, låser min levering lagets rad og ikke motstandernes', async () => {
+    await show({ hole: 4, teamBall: true });
+    await fireEvent.press(screen.getByTestId('rail-option-4'));
+    expect(writeScore).toHaveBeenCalledWith(expect.objectContaining({ userId: 'even' }));
+    expect(writeScore).not.toHaveBeenCalledWith(expect.objectContaining({ userId: 'aksel' }));
+  });
+
+  it('i et vanlig spill er siden låst som før', async () => {
+    await show({ roundCard: false });
+    expect(screen.getByTestId('hole-locked')).toHaveTextContent(/Kortet ditt er levert\. Føringen er låst\./);
+    expect(screen.queryByTestId('rail-dock')).toBeNull();
+  });
+});

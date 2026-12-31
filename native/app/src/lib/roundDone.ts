@@ -29,7 +29,7 @@ import { formatNameList, shortDisplayName, shortDisplayNames } from './display';
 import { liveStanding } from './homeHero';
 import { findInRoster, resolveFlight, toRoster } from './roster';
 import type { ScorecardRow } from './scorecardRows';
-import { cardModeFor } from './teamPlay';
+import { cardModeFor, lockedHolesFor } from './teamPlay';
 import { gameHoleNumbers, gameLastHole } from './segmentRound';
 import { SHORT_LABELS, termText } from './strokeTermText';
 
@@ -149,6 +149,58 @@ export function buildRoundDoneModel(opts: {
   };
 }
 
+function statusOf(bundle: GameBundle, localScores: readonly LocalScore[], mateIds: string[]) {
+  return flightRoundStatus({
+    players: bundle.players.map((player) => ({
+      user_id: player.userId,
+      team_number: player.teamNumber,
+      withdrawn_at: player.withdrawnAt,
+      submitted_at: player.submittedAt,
+    })),
+    mateIds,
+    scores: localScores.map((score) => ({
+      user_id: score.userId,
+      hole_number: score.holeNumber,
+      strokes: score.strokes,
+    })),
+    mode: cardModeFor(bundle.game),
+    holeNumbers: gameHoleNumbers(bundle.game),
+  });
+}
+
+/**
+ * #3174: hullet jeg fortsetter på når jeg har levert mitt kort og fører for dem
+ * i gruppa som ikke har levert. `null` = alle har levert, eller det er ikke et
+ * rundekort: der er føringen låst når mitt kort er levert.
+ */
+export function groupHoleLeft(
+  bundle: GameBundle,
+  localScores: readonly LocalScore[],
+  userId: string,
+): number | null {
+  if (!bundle.game.isRoundCard || bundle.game.status !== 'active') return null;
+  const roster = toRoster(bundle.players);
+  const me = findInRoster(roster, userId);
+  if (!me || me.submitted_at == null || me.withdrawn_at != null) return null;
+  const mateIds = resolveFlight(roster, bundle.game.gameMode as GameMode, me)
+    .map((entry) => entry.user_id)
+    .filter((id) => id !== userId);
+  const { missing, complete } = statusOf(bundle, localScores, mateIds);
+  // Et hull laget deler ball på, er låst for alle på laget når én har levert.
+  const holes = gameHoleNumbers(bundle.game);
+  const openFor = (id: string) => {
+    const locked = lockedHolesFor(roster, id, cardModeFor(bundle.game), holes);
+    return holes.filter((hole) => !locked.has(hole));
+  };
+  const empty = missing.flatMap((mate) => {
+    const open = new Set(openFor(mate.userId));
+    return mate.holes.filter((hole) => open.has(hole));
+  });
+  if (empty.length > 0) return Math.min(...empty);
+  const open = [...missing.map((mate) => mate.userId), ...complete].flatMap(openFor);
+  return open.length > 0 ? Math.min(...open) : null;
+}
+
 function flightRows(opts: {
   bundle: GameBundle;
   localScores: readonly LocalScore[];
@@ -165,22 +217,7 @@ function flightRows(opts: {
   const mates = resolveFlight(roster, mode, me).filter((entry) => entry.user_id !== userId);
   if (mates.length === 0) return null;
 
-  const status = flightRoundStatus({
-    players: bundle.players.map((player) => ({
-      user_id: player.userId,
-      team_number: player.teamNumber,
-      withdrawn_at: player.withdrawnAt,
-      submitted_at: player.submittedAt,
-    })),
-    mateIds: mates.map((entry) => entry.user_id),
-    scores: opts.localScores.map((score) => ({
-      user_id: score.userId,
-      hole_number: score.holeNumber,
-      strokes: score.strokes,
-    })),
-    mode: cardModeFor(bundle.game),
-    holeNumbers: gameHoleNumbers(bundle.game),
-  });
+  const status = statusOf(bundle, opts.localScores, mates.map((entry) => entry.user_id));
   // Kortnavnet, eller hele navnet når to i flighten har samme fornavn: to
   // «Jonas» på samme liste sier ikke hvem som mangler hull. Regelen har ett
   // hjem, `shortDisplayNames` (#3097); før hadde denne lista en egen kopi.

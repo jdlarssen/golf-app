@@ -945,6 +945,82 @@ describe('Scorecard', () => {
     alert.mockRestore();
   });
 
+  // #3174: en match er ofte avgjort før hull 18, og en gjest kan ikke levere selv.
+  describe('en gjest med tomme hull på et rundekort', () => {
+    const { submitCard } = require('../data/submitCard') as { submitCard: jest.Mock };
+    const { seedGameScores } = require('../data/seedScores') as { seedGameScores: jest.Mock };
+    let alert: jest.SpyInstance;
+    beforeEach(() => {
+      submitCard.mockClear();
+      alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    });
+    afterEach(() => {
+      alert.mockRestore();
+      seedGameScores.mockImplementation(async () => 0);
+    });
+    const open = async (opts: { mine?: string | null; guest?: boolean } = {}) => {
+      const mine = opts.mine === undefined ? '2026-09-01T12:32:00.000Z' : opts.mine;
+      mockState.bundle = {
+        ...mockRevealBundle,
+        game: { ...mockRevealBundle.game, id: 'rk', gameMode: 'solo_strokeplay', modeConfig: { kind: 'solo_strokeplay', team_size: 1 }, scoreVisibility: 'live', tournamentId: 'cup', isRoundCard: true },
+        players: mockRevealBundle.players.map((player) => ({
+          ...player,
+          submittedAt: player.userId === 'me' ? mine : null,
+          isGuest: player.userId === 'other' && opts.guest !== false,
+        })),
+      } as never;
+      const row = (userId: string) => (holeNumber: number) => ({
+        id: `rk:${userId}:${holeNumber}`, gameId: 'rk', userId, holeNumber, strokes: 4, putts: null,
+        enteredBy: 'me', clientUpdatedAt: '2026-09-01T10:00:00.000Z', serverUpdatedAt: null,
+      });
+      const holes = Array.from({ length: 18 }, (_, i) => i + 1);
+      mockState.scores = [...holes.map(row('me')), ...holes.filter((n) => n < 17).map(row('other'))];
+      mockState.queue = Promise.resolve([]);
+      const navigate = jest.fn();
+      await render(scorecardElement('rk', navigate));
+      return navigate;
+    };
+
+    it('spør først, og leverer når jeg svarer ja', async () => {
+      await open();
+      await waitFor(() => expect(screen.getByTestId('deliver-for-flight')).toBeEnabled());
+      expect(screen.getByTestId('flight-empty-holes')).toHaveTextContent(/mangler slag på 2 hull\./);
+      await fireEvent.press(screen.getByTestId('deliver-for-flight'));
+      expect(submitCard).not.toHaveBeenCalled();
+      const [title, text, buttons] = alert.mock.calls[0]! as [string, string, { text: string; onPress: () => void }[]];
+      expect(title).toMatch(/^Levere for .+\?$/);
+      expect(text).toMatch(/mangler slag på 2 hull\. De blir stående som ikke spilt\. Dette kan bare angres av arrangøren\./);
+      expect(text).toContain('matchen kan bli stående uten vinner');
+      await act(async () => buttons.find((b) => b.text === 'Lever likevel')!.onPress());
+      expect(submitCard).toHaveBeenCalledWith('rk', ['other'], undefined);
+    });
+
+    it('før slagene er hentet, sier kortet ikke at hullene er tomme', async () => {
+      seedGameScores.mockImplementation(() => new Promise(() => undefined));
+      await open();
+      await waitFor(() => expect(screen.getByTestId('deliver-for-flight')).toHaveTextContent('Henter scorekortet …'));
+      expect(screen.getByTestId('deliver-for-flight')).toBeDisabled();
+    });
+
+    it('veien tilbake til hullene går til det første tomme', async () => {
+      const navigate = await open();
+      await waitFor(() => expect(screen.getByTestId('scorecard-edit-group')).toHaveTextContent('Før slag for gruppa'));
+      await fireEvent.press(screen.getByTestId('scorecard-edit-group'));
+      expect(navigate).toHaveBeenCalledWith('Hole', expect.objectContaining({ gameId: 'rk', holeNumber: 17 }));
+    });
+
+    it('går ikke med i min egen levering, og en med konto leverer selv', async () => {
+      await open({ mine: null });
+      await waitFor(() => expect(screen.getByTestId('submit-scorecard')).toBeEnabled());
+      expect(screen.queryByTestId('flight-delivery')).toBeNull();
+      expect(screen.queryByTestId('scorecard-edit-group')).toBeNull();
+      await screen.unmount();
+      await open({ guest: false });
+      await waitFor(() => expect(screen.getByTestId('scorecard-edit-group')).toBeTruthy());
+      expect(screen.queryByTestId('deliver-for-flight')).toBeNull();
+    });
+  });
+
   // Første gang kortet åpnes på telefonen, ligger slagene bare på serveren.
   describe('slagene er ikke hentet ennå (#3174)', () => {
     const strokes = (holes: number) =>
