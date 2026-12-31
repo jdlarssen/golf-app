@@ -52,7 +52,7 @@
 // når scorekortets egen «Lever scorekort» kommer til syne: aldri to
 // leverknapper. Innholdet har luft til linja nederst bare mens den står, så det
 // ikke er et tomrom under knappen når linja er borte (#3044).
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import {
   AccessibilityInfo,
   Alert,
@@ -630,7 +630,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   // postgrests nye forsøk, men ikke `getSession()` foran kallet, så det er
   // timeren som binder beslutningen (og `setBusy(false)`) til taket. Feiler
   // lesingen eller når taket, gjelder serverens tall og den forsiktige beskjeden.
-  const freshPartialNotice = async (serverCount: number): Promise<string | null> => {
+  const freshPartialNotice = async (serverCount: number, mates: typeof flightMates): Promise<string | null> => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timedOut = new Promise<null>((resolve) => {
@@ -643,9 +643,9 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
       refreshGameBundle(gameId, { signal: controller.signal }).catch(() => null),
       timedOut,
     ]).finally(() => clearTimeout(timer));
-    if (!fresh) return partialDeliveryNotice(serverCount, flightMates.length);
+    if (!fresh) return partialDeliveryNotice(serverCount, mates.length);
     // En makker som har trukket seg, er verken levert eller mangler.
-    const stillThere = flightMates.filter(
+    const stillThere = mates.filter(
       (mate) => fresh.players.find((player) => player.userId === mate.userId)?.withdrawnAt == null,
     );
     const stillOpen = stillThere.filter(
@@ -654,18 +654,19 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     return partialDeliveryNotice(stillThere.length - stillOpen, stillThere.length, { fresh: true });
   };
 
-  const doSubmit = async () => {
+  /** `mates`: kortene som går med. Uten: alle jeg kan levere for. */
+  const doSubmit = async (mates = flightMates) => {
     // `busy` is drawn one render late; the ref stops a second tap before that.
     if (submitting.current) return;
     submitting.current = true;
     try {
-      await sendCard();
+      await sendCard(mates);
     } finally {
       submitting.current = false;
     }
   };
 
-  const sendCard = async () => {
+  const sendCard = async (mates: typeof flightMates) => {
     setBusy(true);
     setErrorText(null);
     setNoticeText(null);
@@ -675,7 +676,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     // jeg har ført, går med i samme kall (`alsoFor`); ruta spør regelen igjen.
     const result = await submitCard(
       gameId,
-      flightMates.map((player) => player.userId),
+      mates.map((player) => player.userId),
       markerOptions ? (marker ?? undefined) : undefined,
     );
     if (result.ok) {
@@ -689,8 +690,8 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
       // Knappen står opptatt til beslutningen er tatt.
       // #2814: overleverte kort leveres ikke, så tallet sier ingenting der.
       const notice =
-        !handOver && result.alsoDelivered < flightMates.length
-          ? await freshPartialNotice(result.alsoDelivered)
+        !handOver && result.alsoDelivered < mates.length
+          ? await freshPartialNotice(result.alsoDelivered, mates)
           : null;
       setBusy(false);
       if (notice) {
@@ -717,9 +718,6 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     : flightMates.length > 0 && !handOver
       ? 'submit-flight'
       : 'submit-scorecard';
-  const deliverForLabel = handOver
-    ? handOverButton(namesOf(flightMates), flightMates.length)
-    : deliverForButton(flightMates);
 
   // Sperret til køen er lest (`null`) og mens den har slag for spillet. #2580:
   // også til utslagene er lest, som køen (#2219): før det vet vi ikke om noen
@@ -731,13 +729,15 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   const scoresUnknown = missing > 0 && scoresState !== 'fetched';
   const submitBlocked = queueBlocked || scoresUnknown;
   // Slagene i køen går først: da sier knappen det.
-  // #3174: en gjest kan leveres med tomme hull. Er slagene ikke hentet, vet vi
-  // ikke om hullene er tomme.
-  const mateLines = emptyHoleLines(flightCards);
-  const mateScoresUnknown = mateLines.length > 0 && scoresState !== 'fetched';
-  const forFlightBlocked = queueBlocked || mateScoresUnknown;
-  const offerRetry =
-    (canSubmit ? scoresUnknown : mateScoresUnknown) && scoresState === 'failed' && !syncing && !busy;
+  const canRetryScores = scoresState === 'failed' && !syncing && !busy;
+  // #3174: fulle kort og gjester som mangler slag, har hver sin knapp, så de fulle
+  // kan leveres alene. Finnes bare det ene slaget, er det én knapp.
+  const fullCards = flightCards.filter((card) => card.missingHoles === 0);
+  const cardsWithEmptyHoles = flightCards.filter((card) => card.missingHoles > 0);
+  const deliveries = [
+    { cards: fullCards, testID: 'deliver-for-flight' },
+    { cards: cardsWithEmptyHoles, testID: fullCards.length > 0 ? 'deliver-with-empty-holes' : 'deliver-for-flight' },
+  ].filter(({ cards }) => cards.length > 0);
   const syncingLabel = queueSyncingLabel(queueCounts);
 
   const onSubmitPress = () => {
@@ -857,21 +857,23 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     );
   };
 
-  const onDeliverForPress = () => {
-    if (forFlightBlocked || busy || submitting.current || confirming.current) return;
+  const onDeliverForPress = (cards: typeof flightCards) => {
+    if (queueBlocked || busy || submitting.current || confirming.current) return;
     if (teeShotLock || markerBlocked) return;
     Keyboard.dismiss();
+    const mates = cards.map((card) => card.player);
+    const mateLines = emptyHoleLines(cards);
     if (mateLines.length === 0) {
-      void doSubmit();
+      void doSubmit(mates);
       return;
     }
-    const empty = flightCards.reduce((sum, card) => sum + card.missingHoles, 0);
+    const empty = cards.reduce((sum, card) => sum + card.missingHoles, 0);
     confirming.current = true;
     const closed = () => {
       confirming.current = false;
     };
     Alert.alert(
-      `Levere for ${namesOf(flightMates)}?`,
+      `Levere for ${namesOf(mates)}?`,
       `${mateLines.join(' ')} ${empty === 1 ? 'Det' : 'De'} blir stående som ikke spilt. Dette kan bare angres av arrangøren.${emptyHoleNote}`,
       [
         { text: 'Avbryt', style: 'cancel', onPress: closed },
@@ -879,7 +881,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
           text: 'Lever likevel',
           onPress: () => {
             closed();
-            void doSubmit();
+            void doSubmit(mates);
           },
         },
       ],
@@ -912,15 +914,15 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
       {handOverLine(namesOf(flightMates), flightMates.length)}
     </Text>
   ) : null;
-  const flightBlock =
-    !handOver && flightMates.length > 0 ? (
+  const flightBlock = (cards: typeof flightCards) =>
+    !handOver && cards.length > 0 ? (
       <View style={ui.card} testID="flight-delivery">
-        {flightDeliveryLines(flightMates).map((line) => (
+        {flightDeliveryLines(cards.map((card) => card.player)).map((line) => (
           <Text key={line} style={ui.body}>
             {line}
           </Text>
         ))}
-        {mateLines.map((line) => (
+        {emptyHoleLines(cards).map((line) => (
           <Text key={line} style={ui.body} testID="flight-empty-holes">
             {line}
           </Text>
@@ -1028,12 +1030,12 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
                 {WHOLE_ROUND_NOTICE}
               </Text>
             ) : null}
-            {flightBlock}
+            {flightBlock(flightCards)}
             {queueGuard}
             {markerPicker}
             {fixedNote}
             {handOverNote}
-            {offerRetry ? (
+            {scoresUnknown && canRetryScores ? (
               scoresRetry
             ) : teeShotBox ? (
               <TeeShotLockedSubmit
@@ -1095,36 +1097,47 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
             {canDeliverForFlight ? (
               <>
                 {teeShotsReady ? <TeeShotBoxSlot box={teeShotBox} boxRef={teeShotBoxRef} /> : null}
-                {flightBlock}
-                {queueGuard}
-                {markerPicker}
-                {handOverNote}
-                {offerRetry ? (
-                  scoresRetry
-                ) : teeShotBox ? (
-                  <TeeShotLockedSubmit
-                    label={deliverForLabel}
-                    boxRef={teeShotBoxRef}
-                    testID="deliver-for-flight"
-                  />
-                ) : (
-                <Tap
-                  style={[ui.button, (forFlightBlocked || busy || markerBlocked) && styles.buttonDisabled]}
-                  onPress={onDeliverForPress}
-                  disabled={forFlightBlocked || busy || markerBlocked}
-                  testID="deliver-for-flight"
-                >
-                  <Text style={ui.buttonText}>
-                    {busy
-                      ? 'Leverer …'
-                      : syncing
-                        ? syncingLabel
-                        : mateScoresUnknown
-                          ? 'Henter scorekortet …'
-                          : deliverForLabel}
-                  </Text>
-                </Tap>
-                )}
+                {deliveries.map(({ cards, testID }, index) => {
+                  const mates = cards.map((card) => card.player);
+                  const label = handOver ? handOverButton(namesOf(mates), mates.length) : deliverForButton(mates);
+                  // Er slagene ikke hentet, vet vi ikke om hullene er tomme.
+                  const unknown = cards.some((card) => card.missingHoles > 0) && scoresState !== 'fetched';
+                  const blocked = queueBlocked || unknown || busy || markerBlocked;
+                  return (
+                    <Fragment key={testID}>
+                      {flightBlock(cards)}
+                      {index === 0 ? (
+                        <>
+                          {queueGuard}
+                          {markerPicker}
+                          {handOverNote}
+                        </>
+                      ) : null}
+                      {unknown && canRetryScores ? (
+                        scoresRetry
+                      ) : teeShotBox ? (
+                        <TeeShotLockedSubmit label={label} boxRef={teeShotBoxRef} testID={testID} />
+                      ) : (
+                        <Tap
+                          style={[ui.button, blocked && styles.buttonDisabled]}
+                          onPress={() => onDeliverForPress(cards)}
+                          disabled={blocked}
+                          testID={testID}
+                        >
+                          <Text style={ui.buttonText}>
+                            {busy
+                              ? 'Leverer …'
+                              : syncing
+                                ? syncingLabel
+                                : unknown
+                                  ? 'Henter scorekortet …'
+                                  : label}
+                          </Text>
+                        </Tap>
+                      )}
+                    </Fragment>
+                  );
+                })}
               </>
             ) : null}
           </>

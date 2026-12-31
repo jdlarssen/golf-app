@@ -20,6 +20,11 @@ type Props = {
   /** #3174: what a missing hole means for the match, for a card in a cup. */
   matchNote?: string;
   /**
+   * #3174: the whole question before the cards of others go in with holes left,
+   * with each player's name. Replaces the one about my own card.
+   */
+  confirmText?: string;
+  /**
    * Wolf and Bingo Bango Bongo: the holes that lack a choice, as one line
    * (`missingChoicesLine`), and the first hole that lacks anything. The question
    * is then a sheet with «Gå til hull 5» and «Lever likevel», which the
@@ -113,6 +118,7 @@ export function SubmitForm({
   submitAction,
   missingHoles,
   matchNote,
+  confirmText,
   missingChoices = null,
   blockingGameIds,
   alsoFor = [],
@@ -236,9 +242,11 @@ export function SubmitForm({
         // the player is standing on IS the confirmation. Only ask when holes
         // are missing, since those get locked in as not played.
         if (missingHoles === 0) return;
-        const msg = `${t('confirmBase')}\n\n${t('confirmMissing', {
-          count: missingHoles,
-        })}${matchNote ? `\n\n${matchNote}` : ''}`;
+        const msg =
+          confirmText ??
+          `${t('confirmBase')}\n\n${t('confirmMissing', {
+            count: missingHoles,
+          })}${matchNote ? `\n\n${matchNote}` : ''}`;
         if (!window.confirm(msg)) {
           event.preventDefault();
         }

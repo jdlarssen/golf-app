@@ -139,6 +139,7 @@ import { landingTap } from '../lib/haptics';
 import { backTo, openOrReturn } from '../lib/backTo';
 import { bundleHoleHeader, holeTopLine } from '../lib/holeHeader';
 import { miniCupHoleFor } from '../lib/miniCupGame';
+import { groupHoleLeft } from '../lib/roundDone';
 import { filledByGroup, holeMatches, ownSideFirst, roundTeams, seatStrokes } from '../lib/roundMatches';
 import { seatStrokesText } from '../lib/roundMatchesCopy';
 import {
@@ -833,6 +834,8 @@ function HoleView({
   const locked = bundle.game.isRoundCard ? closed || seats.every((seat) => seat.locked) : myLocked;
   // Mitt kort er levert, men siden er åpen for resten av gruppa.
   const forOthers = !scribe && !locked && me.submitted_at != null;
+  // Alt er låst her, men gruppa har hull igjen som jeg kan føre.
+  const openHoleForGroup = locked && !scribe ? groupHoleLeft(bundle, scores, userId) : null;
   // #3174: stillingen i matchene mine på hullet, regnet av de lokale slagene.
   const matchesHere = bundle.game.isRoundCard ? holeMatches(bundle, scores, userId, holeNumber) : null;
   const seatOf = (seatId: string) => seats.find((seat) => seat.id === seatId);
@@ -1218,6 +1221,8 @@ function HoleView({
               ? 'Spillet er ikke aktivt. Føringen er låst.'
               : forOthers
                 ? 'Kortet ditt er levert. Du kan fortsatt føre for dem i gruppa som ikke har levert.'
+              : openHoleForGroup !== null
+                ? 'Dette hullet er låst. Du kan fortsatt føre på andre hull.'
               : scribe || me.withdrawn_at != null
                 ? 'Alle kortene i gruppa er levert. Føringen er låst.'
               : canDeliver
@@ -1386,6 +1391,10 @@ function HoleView({
         ) : locked && canDeliver ? (
           // Skinna med «Neste hull» står ikke på et låst hull.
           <Tap style={ui.button} onPress={() => goToHole(holeNumber + 1)} testID="hole-next">
+            <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.buttonText}>Neste hull</Text>
+          </Tap>
+        ) : openHoleForGroup !== null ? (
+          <Tap style={ui.button} onPress={() => goToHole(openHoleForGroup)} testID="hole-next">
             <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.buttonText}>Neste hull</Text>
           </Tap>
         ) : null}

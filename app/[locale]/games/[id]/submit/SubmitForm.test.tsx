@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Mock } from 'vitest';
 
 // IMPORTANT: mocks must be declared before importing the component under test.
@@ -90,6 +90,12 @@ describe('SubmitForm', () => {
     render(<SubmitForm submitAction={vi.fn()} missingHoles={1} blockingGameIds={['g1']} matchNote="Matchen kan bli stående." />);
     fireEvent.submit(screen.getByTestId('submit-scorecard').closest('form')!);
     expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/ikke spilt\.\n\nMatchen kan bli stående\.$/));
+    confirm.mockClear();
+    // The cards of others: the page has written the question, with each player's name.
+    cleanup();
+    render(<SubmitForm submitAction={vi.fn()} missingHoles={1} blockingGameIds={['g1']} confirmText="Tuva mangler slag på 1 hull." />);
+    fireEvent.submit(screen.getByTestId('submit-scorecard').closest('form')!);
+    expect(confirm).toHaveBeenCalledWith('Tuva mangler slag på 1 hull.');
     confirm.mockRestore();
   });
 
