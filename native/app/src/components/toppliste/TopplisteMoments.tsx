@@ -14,6 +14,7 @@ import { useStackedText } from '../../lib/useStackedText';
 import { FONTS, PILL, TITLE_TEXT_CAP, fraunces, interLine, TAP, useTheme } from '../../theme';
 import { AchievementBadge } from '../history/AchievementBadge';
 import { ChevronIcon } from '../icons/Icons';
+import { RESULT_TEXT_CAP } from '../leaderboard/resultTextCap';
 import { LineText } from '../LineText';
 
 /** Én rad: merket, navnet («Du» på din egen), datoen og slaget. Æreslista bruker den samme. */
@@ -39,8 +40,8 @@ export function MomentRow({ row, last, testID }: { row: MomentRowModel; last: bo
             {row.name}
           </LineText>
           {row.isViewer ? (
-            <View style={[styles.youPill, { backgroundColor: colors.primary }]}>
-              <Text style={[styles.youPillText, { color: colors.onPrimary }]}>{TOPPLISTE_TEXT.you}</Text>
+            <View style={[styles.youPill, stacked && styles.youPillStacked, { backgroundColor: colors.primary }]}>
+              <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.youPillText, { color: colors.onPrimary }]}>{TOPPLISTE_TEXT.you}</Text>
             </View>
           ) : null}
           <Text style={[styles.date, stacked && styles.dateStacked, { color: muted }]}>{row.date}</Text>
@@ -171,7 +172,8 @@ const styles = StyleSheet.create({
   nameStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 2 },
   dateStacked: { marginLeft: 0 },
   name: { ...interLine(15, 18), flexShrink: 1, minWidth: 0 },
-  youPill: { flexShrink: 0, minHeight: 20, paddingHorizontal: 8, borderRadius: 999, justifyContent: 'center' },
+  youPillStacked: { height: 'auto', minHeight: 20 },
+  youPill: { flexShrink: 0, height: 20, paddingHorizontal: 8, borderRadius: 999, justifyContent: 'center' },
   youPillText: { ...interLine(12, 20), fontFamily: FONTS.sansSemiBold },
   date: { ...interLine(13, 16), marginLeft: 'auto', flexShrink: 0, fontVariant: ['tabular-nums'] },
   detail: interLine(13, 16),
