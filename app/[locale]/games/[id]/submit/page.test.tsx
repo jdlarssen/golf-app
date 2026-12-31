@@ -21,7 +21,7 @@ const player = (user_id: string, submitted_at: string | null) => ({
 });
 
 vi.mock('next/server', () => ({ after: () => undefined }));
-vi.mock('next-intl/server', () => ({ getLocale: async () => 'no', getTranslations: async () => (key: string) => key }));
+vi.mock('next-intl/server', () => ({ getLocale: async () => 'no', getTranslations: async () => (key: string, values?: object) => (key.startsWith('missingFor') || key === 'confirmOthers' ? `${key} ${Object.values(values ?? {}).join(' ')}` : key) }));
 vi.mock('@/i18n/navigation', () => ({
   Link: () => null,
   useRouter: () => ({}),
@@ -90,8 +90,37 @@ it('a guest with holes left: the page says so, and the form asks', async () => {
   expect(cards).toHaveBeenLastCalledWith('g1', 'me', expect.objectContaining({ is_round_card: true }));
   const body = find(page, (element) => 'deliveredUserIds' in element.props)!;
   const content = await (body.type as (props: unknown) => Promise<ReactNode>)(body.props);
-  expect(find(content, (element) => element.type === SubmitForm)!.props).toMatchObject({ missingHoles: 2, matchNote: 'emptyHoleInMatch' });
+  expect(find(content, (element) => element.type === SubmitForm)!.props).toMatchObject({
+    missingHoles: 2,
+    alsoFor: ['gjest'],
+    confirmText: 'confirmOthers Gjest\n\nmissingFor Gjest 2\nmissingForAfter 2\n\nemptyHoleInMatch',
+  });
   expect(find(content, (element) => element.props.testId === 'flight-missing-holes')).not.toBeNull();
+});
+
+it('full cards and guests with holes left have a button each', async () => {
+  state.mySubmittedAt = '2026-12-25T12:00:00Z';
+  state.cup = 'cup';
+  cards.mockResolvedValue([
+    { userId: 'tuva', name: 'Tuva', isGuest: true, missingHoles: 1 },
+    { userId: 'even', name: 'Even', isGuest: false, missingHoles: 0 },
+    { userId: 'aksel', name: 'Aksel', isGuest: true, missingHoles: 2 },
+  ]);
+  const page = await SubmitPage({ params: Promise.resolve({ id: 'g1' }), searchParams: Promise.resolve({}) });
+  const body = find(page, (element) => 'deliveredUserIds' in element.props)!;
+  const content = await (body.type as (props: unknown) => Promise<ReactNode>)(body.props);
+  const forms: Record<string, unknown>[] = [];
+  find(content, (element) => {
+    if (element.type === SubmitForm) forms.push(element.props);
+    return false;
+  });
+  expect(forms.map((form) => [form.alsoFor, form.missingHoles])).toEqual([
+    [['even'], 0],
+    [['tuva', 'aksel'], 3],
+  ]);
+  expect(forms[0]!.confirmText).toBeUndefined();
+  // One line per player, so a hole the team shares is not added up twice.
+  expect(forms[1]!.confirmText).toContain('missingFor Tuva 1\nmissingFor Aksel 2');
 });
 
 /** #3174, #3199: on a card in a cup or a knockout, an empty hole can leave a match without a winner. */
