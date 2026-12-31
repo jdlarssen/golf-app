@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { MIXED_ROUND_READY_SETUPS } from '@/lib/games/mixedRound';
 import { withdrawSelf } from '@/lib/games/withdrawSelf';
 import { buildSupabaseMock } from '@/tests/serverActionMocks';
 import { submitWithdraw } from './actions';
@@ -49,7 +50,7 @@ async function open(status: string, mode: string, error?: string) {
         short_id: 'abc',
         status,
         game_mode: mode,
-        mode_config: { kind: mode },
+        mode_config: mode === 'mixed_round' ? MIXED_ROUND_READY_SETUPS.three_by_six : { kind: mode },
         scheduled_tee_off_at: null,
         tournament_id: null,
         source_game_id: null,

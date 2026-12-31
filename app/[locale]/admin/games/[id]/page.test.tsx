@@ -85,10 +85,16 @@ async function desk(
         },
         error: null,
       }],
-      // The page's own read, and the one for the sentences.
-      game_players: Array.from({ length: 2 }, () => ({ data: roster, error: null })),
+      // The page's own read, the one for the sentences and the scored round's.
+      game_players: Array.from({ length: 3 }, () => ({ data: roster, error: null })),
       // Tuva skipped hole 5 and is on 8; Nils is on 12.
-      scores: Array.from({ length: 2 }, () => ({
+      course_holes: [{
+        data: Array.from({ length: 18 }, (_, i) => ({
+          hole_number: i + 1, par_mens: 4, par_ladies: 4, par_juniors: 4, stroke_index: i + 1,
+        })),
+        error: null,
+      }],
+      scores: Array.from({ length: 3 }, () => ({
         data: given.scores ?? [...holes('a', 8, 5), ...holes('b', 12), ...holes('c', 3), ...holes('d', 3)],
         error: null,
       })),

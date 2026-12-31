@@ -6,7 +6,7 @@ import { MIXED_ROUND_READY_SETUPS } from './mixedRound';
 let admin: ReturnType<typeof buildSupabaseMock>;
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => admin }));
 
-import { withdrawalNotes } from './withdrawalNotes';
+import { openHoleLines, withdrawalNotes } from './withdrawalNotes';
 
 const NINA = { userId: 'nina', name: 'Nina' };
 const JON = { userId: 'jon', name: 'Jon' };
@@ -15,27 +15,33 @@ const upTo = (user_id: string, last: number) =>
   Array.from({ length: last }, (_, i) => ({ user_id, hole_number: i + 1, strokes: 4 }));
 
 const game = (withdrawal: 'play_on' | 'stop' = 'play_on') => ({
-  id: 'g1',
+  id: 'g1', course_id: 'c1', hole_from: 1, hole_to: 18,
   mode_config: { ...MIXED_ROUND_READY_SETUPS.three_by_six, withdrawal },
 });
-interface Row { user_id: string; team_number: number | null; withdrawn_at: string | null; submitted_at: string | null }
+interface Row { users: { name: string; nickname: null }; user_id: string; team_number: number | null; withdrawn_at: string | null; submitted_at: string | null }
 const AT = '2026-12-26T14:00:00Z';
 const seat = (user_id: string, team_number: number | null, over: Partial<Row> = {}): Row =>
-  ({ user_id, team_number, withdrawn_at: null, submitted_at: null, ...over });
+  ({ user_id, users: { name: user_id, nickname: null }, team_number, withdrawn_at: null, submitted_at: null, ...over });
 const FOUR = [seat('nina', 1), seat('jon', 2), seat('kari', 3), seat('per', 4)];
 /** Jon and Per have played 12 holes, Kari 11 and Nina 10. */
 const PLAYED = [...upTo('nina', 10), ...upTo('jon', 12), ...upTo('kari', 11), ...upTo('per', 12)];
+const COURSE = Array.from({ length: 18 }, (_, i) => ({
+  hole_number: i + 1, par_mens: 4, par_ladies: 4, par_juniors: 4, stroke_index: i + 1,
+}));
 const setUp = (over: { scores?: object; players?: Row[] } = {}) => {
   admin = buildSupabaseMock([], {}, {
     byTable: {
-      scores: [over.scores ?? { data: PLAYED, error: null }],
-      game_players: [{ data: over.players ?? FOUR, error: null }],
+      // The rows for the sentences, and the scored round's own.
+      scores: Array.from({ length: 2 }, () => over.scores ?? { data: PLAYED, error: null }),
+      game_players: Array.from({ length: 2 }, () => ({ data: over.players ?? FOUR, error: null })),
+      course_holes: [{ data: COURSE, error: null }],
     },
   });
 };
 beforeEach(() => setUp());
 
 const NINA_LACKS = 'Nina mangler score på hull 11–12. Er de spilt, før scorene først.';
+const LAST_ONE = 'Trekkes alle unntatt én, får den siste ingen poeng for hull der de andre mangler score.';
 const KARI_LACKS = 'Du mangler score på hull 12. Er det spilt, før scoren først.';
 
 describe('withdrawalNotes', () => {
@@ -63,6 +69,7 @@ describe('withdrawalNotes', () => {
       notes: [
         `${NINA_LACKS} Hvis Nina trekkes: Poengene til og med hull 10 står. Nina får ingen poeng for hullene etter det.`,
         `${KARI_LACKS} Hvis du trekker deg: Poengene til og med hull 11 står. Du får ingen poeng for hullene etter det.`,
+        LAST_ONE,
       ],
     });
     expect(notes.ending([JON])).toEqual({
@@ -78,6 +85,17 @@ describe('withdrawalNotes', () => {
       `${KARI_LACKS} Hvis du trekker deg: Poengene til og med hull 11 står. Poeng etter det faller bort for alle.`,
       'Trekkes flere, gjelder det laveste hullet.',
     ]);
+  });
+
+  // The last one has nobody to win from on the holes the others lack.
+  it('the round plays on, and all but one can be ticked: says what that costs the last one', async () => {
+    const PER = { userId: 'per', name: 'Per' };
+    const notes = await withdrawalNotes(game());
+    expect(notes.ending([NINA, KARI, PER]).notes.at(-1)).toBe(LAST_ONE);
+    expect(notes.ending([NINA, KARI]).notes).not.toContain(LAST_ONE);
+    // «Trekk» takes one at a time there, and each says it itself.
+    expect(notes.playing([NINA, KARI, PER]).notes).not.toContain(LAST_ONE);
+    expect((await withdrawalNotes(game('stop'))).ending([NINA, KARI, PER]).notes).not.toContain(LAST_ONE);
   });
 
   it('a round that has stopped already has no more to lose', async () => {
@@ -115,10 +133,10 @@ describe('withdrawalNotes', () => {
 
   it('every card is in: names the open holes, and nothing before that', async () => {
     const nameOf = (id: string) => ({ nina: 'Nina', kari: 'Kari' })[id] ?? id;
-    expect((await withdrawalNotes(game())).openHoles(nameOf)).toEqual([]);
+    expect(await openHoleLines(game(), nameOf)).toEqual([]);
     setUp({ players: FOUR.map((p) => ({ ...p, submitted_at: AT })) });
     // Holes 10 to 12 are singles: Nina meets one, Kari the other.
-    const lines = (await withdrawalNotes(game())).openHoles(nameOf);
+    const lines = await openHoleLines(game(), nameOf);
     expect(lines).toEqual([
       'Hull 11 mangler score fra Nina. Avslutter du nå, gir hullet ingen poeng i den singelen.',
       expect.stringMatching(/^Hull 12 mangler score fra Nina/),
@@ -139,7 +157,7 @@ describe('withdrawalNotes', () => {
       text: 'Trukne spillere får ingen plassering. Poengene til og med det siste hullet de har score på, står.',
       notes: [first],
     });
-    expect(notes.openHoles(String)).toEqual([first]);
+    expect(await openHoleLines(game(), String)).toEqual([first]);
     expect(log).toHaveBeenCalled();
     log.mockRestore();
   });

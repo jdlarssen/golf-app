@@ -21,7 +21,7 @@ import { lockScopeGameIds } from '@/lib/sync/queueScope';
 import { endGameWithSideWinners, remindMissingPlayers } from './actions';
 import { MissingChoicesNote } from '@/components/games/MissingChoicesNote';
 import { OpenMatchesNote } from '@/components/games/OpenMatchesNote';
-import { withdrawalNotes } from '@/lib/games/withdrawalNotes';
+import { openHoleLines, withdrawalNotes } from '@/lib/games/withdrawalNotes';
 import { TeeShotOrganizerNotice } from '@/components/games/TeeShotOrganizerNotice';
 
 type Params = Promise<{ id: string }>;
@@ -65,7 +65,7 @@ export default async function AvsluttPage({
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, status, require_peer_approval, game_mode, mode_config, side_tournament_enabled, side_ld_count, side_ctp_count, side_ld_holes, side_ctp_holes, source_game_id, courses(name)',
+      'id, name, status, require_peer_approval, game_mode, mode_config, course_id, hole_from, hole_to, side_tournament_enabled, side_ld_count, side_ctp_count, side_ld_holes, side_ctp_holes, source_game_id, courses(name)',
     )
     .eq('id', gameId)
     .single<{
@@ -78,6 +78,10 @@ export default async function AvsluttPage({
       game_mode: GameMode;
       // #2580: for the tee-shot notice.
       mode_config: unknown;
+      // #3209: the scored round, for the open holes.
+      course_id: string;
+      hole_from: number;
+      hole_to: number;
       side_tournament_enabled: boolean;
       side_ld_count: number;
       side_ctp_count: number;
@@ -153,11 +157,14 @@ export default async function AvsluttPage({
   }));
 
   // #3209: in Byttelag a hole without a score can take points from the others.
-  const mixedRound = game.game_mode === 'mixed_round' ? await withdrawalNotes(game) : null;
-  const missingScores = mixedRound?.missing(missing) ?? [];
+  const isMixedRound = game.game_mode === 'mixed_round';
+  const missingScores = isMixedRound && missing.length > 0 ? (await withdrawalNotes(game)).missing(missing) : [];
   const openHoles =
-    missing.length === 0
-      ? (mixedRound?.openHoles((id) => players.find((p) => p.user_id === id)?.display_name ?? '') ?? [])
+    isMixedRound && missing.length === 0
+      ? await openHoleLines(game, (id) => {
+          const user = gamePlayers.find((gp) => gp.user_id === id)?.users;
+          return formatRevealName(user?.name ?? '', user?.nickname ?? null);
+        })
       : [];
 
   const action = endGameWithSideWinners.bind(null, gameId, missing.length > 0);

@@ -44,7 +44,7 @@ import { endGameMarkingWithdrawals } from '@/app/[locale]/admin/games/[id]/avslu
 import { remindMissingPlayers } from './actions';
 import { MissingChoicesNote } from '@/components/games/MissingChoicesNote';
 import { OpenMatchesNote } from '@/components/games/OpenMatchesNote';
-import { withdrawalNotes } from '@/lib/games/withdrawalNotes';
+import { openHoleLines, withdrawalNotes } from '@/lib/games/withdrawalNotes';
 import { TeeShotOrganizerNotice } from '@/components/games/TeeShotOrganizerNotice';
 
 type Params = Promise<{ id: string }>;
@@ -131,7 +131,7 @@ export default async function CreatorAvsluttPage({
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, status, require_peer_approval, game_mode, mode_config, side_tournament_enabled, side_ld_count, side_ctp_count, side_ld_holes, side_ctp_holes, source_game_id, is_round_card, tournament_id, courses(name)',
+      'id, name, status, require_peer_approval, game_mode, mode_config, course_id, hole_from, hole_to, side_tournament_enabled, side_ld_count, side_ctp_count, side_ld_holes, side_ctp_holes, source_game_id, is_round_card, tournament_id, courses(name)',
     )
     .eq('id', gameId)
     .maybeSingle<{
@@ -146,6 +146,10 @@ export default async function CreatorAvsluttPage({
       game_mode: GameMode;
       // #2580: for the tee-shot notice.
       mode_config: unknown;
+      // #3209: the scored round, for the open holes.
+      course_id: string;
+      hole_from: number;
+      hole_to: number;
       side_tournament_enabled: boolean;
       side_ld_count: number;
       side_ctp_count: number;
@@ -225,7 +229,7 @@ export default async function CreatorAvsluttPage({
   }));
 
   // #3209: in Byttelag a hole without a score can take points from the others.
-  const mixedRound = game.game_mode === 'mixed_round' ? await withdrawalNotes(game) : null;
+  const mixedRound = missing.length > 0 && game.game_mode === 'mixed_round' ? await withdrawalNotes(game) : null;
   const own = missing.filter((gp) => gp.user_id === role.userId).map((gp) => ({ userId: gp.user_id, name: null }));
   const others = missing
     .filter((gp) => gp.user_id !== role.userId)
@@ -234,11 +238,11 @@ export default async function CreatorAvsluttPage({
   const ending = mixedRound?.ending(others);
   const ownMissing = mixedRound?.missing(own) ?? [];
   const openHoles =
-    missing.length === 0
-      ? (mixedRound?.openHoles((id) => {
-          const gp = active.find((p) => p.user_id === id);
+    missing.length === 0 && game.game_mode === 'mixed_round'
+      ? await openHoleLines(game, (id) => {
+          const gp = gamePlayers.find((p) => p.user_id === id);
           return gp ? displayName(gp) : '';
-        }) ?? [])
+        })
       : [];
   const noteLines = (notes: string[]) =>
     [...new Set(notes)].map((note) => (
