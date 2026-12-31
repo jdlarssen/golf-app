@@ -626,7 +626,7 @@ export async function fetchGameBundle(
     fetchRelated(gameRes.data, signal),
     fetchMyPaidAt(gameId, signal),
     fetchCupSideAwards(gameRes.data, signal),
-    gameRes.data.is_round_card === true ? roundMatchesOrLast(gameId) : null,
+    gameRes.data.is_round_card === true ? roundMatchesOrLast(gameId, gameRes.data.status) : null,
   ]);
   return toBundle(gameRes.data, playersRes.data ?? [], {
     ...related,
@@ -685,22 +685,58 @@ const ROUND_MATCHES_TIMEOUT_MS = 4_000;
  * stilling. Føringen skal aldri vente på en stilling, så feilen stopper ikke
  * resten av bundelen.
  */
-async function roundMatchesOrLast(gameId: string): Promise<RoundMatches | undefined> {
+async function roundMatchesOrLast(gameId: string, status: string): Promise<RoundMatches | undefined> {
+  const turn = ++roundMatchesTurn;
+  // Et svar som kommer etter grensen, er fortsatt det nyeste vi vet.
+  const answer = fetchRoundMatches(gameId).then((matches) => {
+    if (turn > (newestRoundMatches.get(gameId)?.turn ?? 0)) {
+      newestRoundMatches.set(gameId, { turn, matches, roundStatus: status });
+    }
+    return matches;
+  });
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
-      fetchRoundMatches(gameId),
+      answer,
       new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => reject(new Error('Ga opp å vente på matchene')), ROUND_MATCHES_TIMEOUT_MS);
       }),
     ]);
   } catch (err: unknown) {
     console.error('[gameBundle] matchene på rundekortet ble ikke hentet', err);
-    return (await loadGameBundle(gameId))?.roundMatches ?? undefined;
+    const newest = newestRoundMatches.get(gameId);
+    if (newest) return startedWith(status, newest.roundStatus, newest.matches);
+    const stored = await loadGameBundle(gameId);
+    return stored?.roundMatches ? startedWith(status, stored.game.status, stored.roundMatches) : undefined;
   } finally {
     clearTimeout(timer);
   }
 }
+
+/**
+ * Det nyeste svaret på matchene per runde, så lenge appen er åpen, og statusen
+ * runden hadde da vi spurte. Svaret er likt for alle som får åpne runden.
+ */
+const newestRoundMatches = new Map<string, { turn: number; matches: RoundMatches; roundStatus: string }>();
+let roundMatchesTurn = 0;
+
+/**
+ * Matchene slik de er når runden har status `now`, lest da den hadde status
+ * `then`. Matchene starter med runden, så en match som ikke var startet før
+ * runden var det, er i gang nå. Var runden alt i gang, startet den uten matchen.
+ * En match som et frafall avgjorde, starter aldri.
+ */
+function startedWith(now: string, then: string, round: RoundMatches): RoundMatches {
+  if (!hasStarted(now) || hasStarted(then)) return round;
+  return {
+    ...round,
+    matches: round.matches.map((match) =>
+      match.withdrawal || hasStarted(match.status) ? match : { ...match, status: 'active' },
+    ),
+  };
+}
+
+const hasStarted = (status: string) => status === 'active' || status === 'finished';
 
 /**
  * #2749: om arrangøren har huket av spilleren selv som betalt. Bare egen rad, så

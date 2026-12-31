@@ -921,6 +921,110 @@ describe('gameBundle', () => {
       }
     });
 
+    describe('runden startet mens svaret uteble', () => {
+      const WITHDRAWAL = { winnerSide: 1, withdrawnUserIds: ['u'], playOnPending: false };
+      const statuses = (...matches: string[]) => ({
+        cupName: 'Vårcupen',
+        matches: matches.map((status, i) => ({
+          id: `match-${i}`,
+          status: status.replace(' (trukket)', ''),
+          withdrawal: status.endsWith('(trukket)') ? WITHDRAWAL : null,
+        })),
+      });
+      const LOST = new Error('Fant ikke matchene: network');
+      const statusOf = (bundle: { roundMatches?: { matches: { status: string }[] } | null } | undefined) =>
+        bundle?.roundMatches?.matches.map((match) => match.status);
+
+      beforeEach(() => {
+        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      });
+
+      it.each([
+        ['fra før start: matchene er i gang, bortsett fra den som ble avgjort av et frafall', 'scheduled', ['active', 'scheduled']],
+        ['fra en runde i gang: matchen som ikke ble med, står som ikke startet', 'active', ['scheduled', 'scheduled']],
+      ])('lagret %s', async (_name, storedStatus, expected) => {
+        const { loadGameBundle, refreshGameBundle } = bundleModule();
+        riggFetch({ ...CARD, status: storedStatus });
+        route.mockResolvedValueOnce(statuses('scheduled', 'scheduled (trukket)'));
+        await refreshGameBundle(GAME);
+
+        route.mockRejectedValue(LOST);
+        // To ganger: den andre leser det den første lagret.
+        for (let i = 0; i < 2; i++) {
+          riggFetch({ ...CARD, status: 'active' });
+          expect(statusOf(await refreshGameBundle(GAME))).toEqual(expected);
+          const stored = await loadGameBundle(GAME);
+          expect(stored?.game.status).toBe('active');
+          expect(statusOf(stored)).toEqual(expected);
+        }
+      });
+
+      it('det gjelder også etter en omstart, når bare den lagrede runden er igjen', async () => {
+        const { gameBundleCacheKey, refreshGameBundle, BUNDLE_PAYLOAD_VERSION } = bundleModule();
+        const db = require('./db') as typeof import('./db');
+        await db.putCacheEntry(await db.getDb(), {
+          key: gameBundleCacheKey(GAME),
+          payload: JSON.stringify({
+            v: BUNDLE_PAYLOAD_VERSION,
+            bundle: { game: { id: GAME, status: 'scheduled' }, roundMatches: statuses('scheduled') },
+          }),
+          fetchedAt: '2026-08-01T10:00:00.000Z',
+        });
+        riggFetch({ ...CARD, status: 'active' });
+        route.mockRejectedValue(LOST);
+        expect(statusOf(await refreshGameBundle(GAME))).toEqual(['active']);
+      });
+
+      describe('et svar som kommer etter grensen', () => {
+        /** Henter runden, og gir svaret på matchene først når `answer` kalles. */
+        async function fetchTooLate(refresh: Bundle['refreshGameBundle'], status: string) {
+          let answer!: (value: unknown) => void;
+          route.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+          riggFetch({ ...CARD, status });
+          const done = refresh(GAME);
+          await jest.advanceTimersByTimeAsync(4_100);
+          return { bundle: await done, answer };
+        }
+
+        beforeEach(() => jest.useFakeTimers());
+        afterEach(() => jest.useRealTimers());
+
+        it('brukes av neste henting når den ikke får sitt eget svar', async () => {
+          const { refreshGameBundle } = bundleModule();
+          const { bundle, answer } = await fetchTooLate(refreshGameBundle, 'active');
+          expect(bundle.roundMatches).toBeUndefined();
+          answer(statuses('active', 'scheduled'));
+
+          route.mockRejectedValue(LOST);
+          riggFetch({ ...CARD, status: 'active' });
+          expect(statusOf(await refreshGameBundle(GAME))).toEqual(['active', 'scheduled']);
+        });
+
+        it('spurt før start: matchene er i gang når runden er det', async () => {
+          const { refreshGameBundle } = bundleModule();
+          const { answer } = await fetchTooLate(refreshGameBundle, 'scheduled');
+          answer(statuses('scheduled'));
+
+          route.mockRejectedValue(LOST);
+          riggFetch({ ...CARD, status: 'active' });
+          expect(statusOf(await refreshGameBundle(GAME))).toEqual(['active']);
+        });
+
+        it('fortrenger ikke et svar det ble spurt om senere', async () => {
+          const { refreshGameBundle } = bundleModule();
+          const { answer } = await fetchTooLate(refreshGameBundle, 'active');
+          route.mockResolvedValueOnce(statuses('finished'));
+          riggFetch({ ...CARD, status: 'active' });
+          await refreshGameBundle(GAME);
+          answer(statuses('active'));
+
+          route.mockRejectedValue(LOST);
+          riggFetch({ ...CARD, status: 'active' });
+          expect(statusOf(await refreshGameBundle(GAME))).toEqual(['finished']);
+        });
+      });
+    });
+
     it('et vanlig spill spør ikke serveren', async () => {
       riggFetch();
       const { refreshGameBundle } = bundleModule();
