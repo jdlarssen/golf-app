@@ -96,6 +96,8 @@ export function teamLineup(team: AppTeamPageTeam): LineupEntry[] {
     });
   }
   for (const member of orderedMembers(team.members)) {
+    // En arrangøren har avslått, holder ingen plass (#3192). Din egen rad står alltid.
+    if (member.turnedDown && member.requestId !== team.myRowId) continue;
     entries.push({
       kind: 'person',
       key: member.requestId,

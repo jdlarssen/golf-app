@@ -92,14 +92,17 @@ export function isTeamClosed(captain: { status: TeamRequestStatus } | null): boo
 /**
  * #3192: who answered, for the line under the team name on a teammate's closed
  * request: `self` (their own no), `team` (the organiser turned down the whole
- * team), `organiser` (only them) or `none`.
+ * team), `organiser` (only them) or `none`. A seat in the round on another team
+ * comes first: `elsewhere`.
  */
 export function ownClosedAnswer(team: {
   myRowId: string;
   captain: Pick<AppTeamPagePerson, 'status' | 'closedBy'> | null;
-  members: readonly Pick<AppTeamPageMember, 'requestId' | 'closedBy'>[];
-}): 'self' | 'team' | 'organiser' | 'none' {
-  const own = team.members.find((m) => m.requestId === team.myRowId)?.closedBy;
+  members: readonly Pick<AppTeamPageMember, 'requestId' | 'closedBy' | 'hasSeat'>[];
+}): 'self' | 'team' | 'organiser' | 'none' | 'elsewhere' {
+  const me = team.members.find((m) => m.requestId === team.myRowId);
+  if (me?.hasSeat) return 'elsewhere';
+  const own = me?.closedBy;
   if (own !== 'organiser') return own ?? 'none';
   return team.captain?.closedBy === 'organiser' ? 'team' : 'organiser';
 }

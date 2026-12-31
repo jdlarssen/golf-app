@@ -71,6 +71,7 @@ export const TEAM_PAGE_TEXT = {
   metaMemberTeamTurnedDown: 'arrangøren sa nei til laget',
   metaMemberTurnedDown: 'arrangøren sa nei til at du ble med',
   metaMemberOut: 'du er ikke påmeldt',
+  metaMemberElsewhere: 'du er med i runden, men ikke på dette laget',
 } as const;
 
 /** «Med på laget», «Venter på svar», «Takket nei» for spillerens eget nei, ellers «Ikke påmeldt». */
@@ -87,6 +88,7 @@ const OWN_CLOSED_LINE: Record<ReturnType<typeof ownClosedAnswer>, string> = {
   team: TEAM_PAGE_TEXT.metaMemberTeamTurnedDown,
   organiser: TEAM_PAGE_TEXT.metaMemberTurnedDown,
   none: TEAM_PAGE_TEXT.metaMemberOut,
+  elsewhere: TEAM_PAGE_TEXT.metaMemberElsewhere,
 };
 
 /** Skjermleserens navn på «•••»: «Kari Nord, flere valg». */
