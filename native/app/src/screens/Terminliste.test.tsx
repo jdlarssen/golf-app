@@ -345,3 +345,19 @@ it('tidskolonnen vokser med skriften, og er 72 bred med vanlig skrift', async ()
   await act(async () => Dimensions.set({ window: before }));
   expect(at).toEqual([72, 83, 86, 92, 107]);
 });
+
+// #3044: knappen ga aldri etter, så med stor skrift hadde navnet på runden 31 pt igjen.
+it('knappen går ned på egen linje med stor skrift, og står i raden med vanlig', async () => {
+  const before = Dimensions.get('window');
+  await act(async () => Dimensions.set({ window: { ...before, fontScale: 1 } }));
+  await loaded();
+  const row = () => StyleSheet.flatten(screen.getByTestId('terminliste-row-tomorrow').props.style);
+  const body = () => StyleSheet.flatten(screen.getByText('Fredagsrunden').parent?.props.style);
+  expect(row().flexWrap).toBeUndefined();
+  expect(body().flex).toBe(1);
+  await act(async () => Dimensions.set({ window: { ...before, fontScale: 1.35 } }));
+  expect(row().flexWrap).toBe('wrap');
+  expect(body()).toMatchObject({ flexGrow: 1, flexShrink: 1, flexBasis: 150 });
+  expect(body().flex).toBeUndefined();
+  await act(async () => Dimensions.set({ window: before }));
+});
