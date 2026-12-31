@@ -30,7 +30,7 @@
 // Selve setningene er dekket av `lib/endGameCopy.test.ts`; det som testes her
 // er at riktig oversetter brukes på riktig sted.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { Alert, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Alert, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { bottomPadding, setBottomInset } from '../test/safeAreaMock';
 import { fetchCupManage } from '../data/cupManage';
@@ -717,6 +717,7 @@ describe('EndGame', () => {
     });
     await renderScreen();
 
+    const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
     await submitAndConfirm();
 
     await waitFor(() => {
@@ -724,6 +725,8 @@ describe('EndGame', () => {
         /Makker Makkersen mangler godkjenning/,
       );
     });
+    expect(spoken.mock.calls).toEqual([[expect.stringMatching(/Makker Makkersen mangler godkjenning/)]]);
+    spoken.mockRestore();
     // Setningen står på bekreft-steget: en ny liste løser ikke dette avslaget.
     expect(screen.getByTestId('end-game-confirm')).toBeTruthy();
     // Et avslag skal ikke se ut som en avslutning: ingen navigasjon videre.
@@ -814,6 +817,7 @@ describe('EndGame', () => {
     await pickWinner('ld-1', MATE);
     await pickWinner('ctp-1', mockMe);
     const before = (refreshGameBundle as jest.Mock).mock.calls.length;
+    const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
     await submitAndConfirm();
 
     // Avslaget sender skjermen tilbake til lista (`returnsToList`), med
@@ -823,6 +827,8 @@ describe('EndGame', () => {
     });
     expect(screen.getByTestId('end-game-submit')).toBeTruthy();
     expect(screen.getByTestId('end-game-notice')).toHaveTextContent(/har trukket seg/);
+    expect(spoken.mock.calls).toEqual([[expect.stringMatching(/har trukket seg/)]]);
+    spoken.mockRestore();
     expect((refreshGameBundle as jest.Mock).mock.calls.length).toBeGreaterThan(
       before,
     );

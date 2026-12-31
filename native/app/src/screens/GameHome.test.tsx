@@ -214,7 +214,7 @@ describe('RosterRow', () => {
     expect(screen.getByTestId('roster-marks-s')).toHaveTextContent('Flight 1');
     expect(screen.getByTestId('roster-status-s')).toHaveTextContent('Levert');
     // #3044, jest står på stor skrift: statusen går under navnet.
-    expect(screen.getByTestId('roster-row-s')).toHaveStyle({ flexWrap: 'wrap' });
+    expect(screen.getByTestId('roster-row-s')).toHaveStyle({ flexWrap: 'wrap', rowGap: 2 });
     expect(screen.getByTestId('roster-name-s')).toHaveStyle({ flexGrow: 1, flexShrink: 0, flexBasis: '70%' });
     // Haken er dekor — ordet bærer meningen — så skjermleseren ser den ikke.
     expect(screen.queryByTestId('roster-status-check-s')).toBeNull();
@@ -1662,6 +1662,8 @@ describe('GameHome — kontingent og premiebord (#2749)', () => {
     expect(open).toHaveBeenCalledWith('https://vipps.no/betal');
     const order = testIdsInOrder().filter((id) => ['game-ticket', 'payment-card-link', 'prize-table', 'roster'].includes(id));
     expect(order).toEqual(['game-ticket', 'payment-card-link', 'prize-table', 'roster']);
+    // #3044, jest står på stor skrift: mer luft mellom spillerne enn mellom et navn og statusen under.
+    expect(screen.getByTestId('roster')).toHaveStyle({ gap: 16 });
     open.mockRestore();
   });
 

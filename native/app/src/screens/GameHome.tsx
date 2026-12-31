@@ -166,6 +166,7 @@ function openSheet(open: () => void) {
 
 export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   const { colors, ui } = useTheme();
+  const wrap = useWrappingRow();
   const bottomInset = useBottomInsetUnlessKeyboard();
   const { gameId } = route.params;
   const { userId } = useSession();
@@ -796,7 +797,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
           <Text accessibilityRole="header" style={ui.sectionHead}>
             {TICKET_TEXT.roster}
           </Text>
-          <View style={[ui.card, styles.card]} testID="roster">
+          <View style={[ui.card, styles.card, wrap.row && styles.rosterWraps]} testID="roster">
             {bundle.players.map((player) => (
               <RosterRow
                 key={player.userId}
@@ -951,7 +952,7 @@ export function RosterRow({
   const checked = kind === 'submitted' || kind === 'approved';
 
   return (
-    <View style={[styles.rosterRow, wrap.row]} testID={`roster-row-${player.userId}`}>
+    <View style={[styles.rosterRow, wrap.row, wrap.row && styles.rosterRowWraps]} testID={`roster-row-${player.userId}`}>
       <Text style={[ui.body, styles.rosterName, wrap.text, isMe && styles.meName]} testID={`roster-name-${player.userId}`}>
         {displayName(player)}
         {isMe ? ' (deg)' : ''}
@@ -1010,6 +1011,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
+  // Statusen på egen linje står nærmere sitt eget navn enn det neste.
+  rosterWraps: { gap: 16 },
+  rosterRowWraps: { rowGap: 2 },
   rosterName: { flexShrink: 1 },
   rosterRight: {
     flexShrink: 1,

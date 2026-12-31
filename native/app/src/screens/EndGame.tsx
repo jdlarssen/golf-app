@@ -187,6 +187,8 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; at: NoticeAt } | null>(null);
+  // Her, ikke i linja nederst: den tegnes på nytt når arrangøren sendes tilbake til lista.
+  useReadAloud(notice?.text ?? null);
   const [confirming, setConfirming] = useState(false);
   // Førte hull, og leverte kort som mangler hull, fra purrerutas svar. Null = vi vet det ikke.
   const [holes, setHoles] = useState<HoleCounts | null>(null);
@@ -1108,7 +1110,6 @@ function BottomBarLayout({
   const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollView>(null);
   const place = useFixedBar(scroll, notice);
-  useReadAloud(notice);
   const bottom = (
     <View
       style={[

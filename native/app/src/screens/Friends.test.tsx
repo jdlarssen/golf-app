@@ -246,6 +246,8 @@ describe('Friends', () => {
     expect(await screen.findByTestId('friends-empty')).toBeTruthy();
     expect(screen.queryByTestId('friends-incoming')).toBeNull();
     expect(screen.queryByTestId('friends-share-link')).toBeNull();
+    // #3044, jest står på stor skrift: «På e-post» går ned i stedet for ut av skjermen.
+    expect(screen.getByTestId('friends-hero-buttons')).toHaveStyle({ flexWrap: 'wrap' });
 
     await fireEvent.press(screen.getByTestId('friends-email-toggle'));
     await fireEvent.changeText(screen.getByTestId('friends-email-input'), 'Ny@Example.com');
