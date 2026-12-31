@@ -521,7 +521,7 @@ export default async function HistorikkPage() {
   const roundsContent = (
     // data-focus-inset: radene er full-bleed i et `p-0`-kort, så
     // `overflow-hidden` klipper en outline med positiv offset helt bort (#1402).
-    <Card data-focus-inset className="p-0 overflow-hidden">
+    <Card data-focus-inset className="p-0 px-[min(1.5rem,7.5vw)] overflow-hidden">
       <div className="divide-y divide-border">
         {gamesWithStats.map((game) => {
           const formatLabel = tModes(
