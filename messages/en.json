@@ -5270,7 +5270,7 @@
           "captain_transferred": "The captaincy has been handed over."
         },
         "errors": {
-          "not_pending": "The request has already been decided by another administrator. Reload the page.",
+          "not_pending": "The request has already been decided. Reload the page.",
           "game_locked": "The game has started or finished. Signups can no longer be changed.",
           "not_authorized": "You do not have permission to decide signups for this game.",
           "db_update": "Could not save the decision. Try again.",

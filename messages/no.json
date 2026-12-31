@@ -5270,7 +5270,7 @@
           "captain_transferred": "Kapteinsrollen er gitt videre."
         },
         "errors": {
-          "not_pending": "Forespørselen er allerede avgjort av en annen administrator. Last siden på nytt.",
+          "not_pending": "Forespørselen er allerede avgjort. Last siden på nytt.",
           "game_locked": "Spillet er startet eller avsluttet. Påmeldinger kan ikke endres lenger.",
           "not_authorized": "Du har ikke tilgang til å avgjøre påmeldinger på dette spillet.",
           "db_update": "Klarte ikke å lagre avgjørelsen. Prøv igjen.",
