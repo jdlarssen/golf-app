@@ -26,7 +26,8 @@ interface PartEdit {
 }
 
 export type MixedRoundPage =
-  | { at: 'templates' }
+  /** `chosen`: kortet som er valgt, men ikke tatt i bruk. `asking`: «Vil du forkaste endringene?» står oppe. */
+  | { at: 'templates'; chosen?: MixedRoundTemplate; asking?: boolean }
   | { at: 'setup' }
   /** `edit`: åpnet fra raden «Hull» på arket, ellers fra «Legg til del». */
   | { at: 'holes'; mark: HoleMark | null; edit: PartEdit | null }
@@ -35,8 +36,14 @@ export type MixedRoundPage =
   /** `asking`: «Vil du forkaste endringene?» står oppe. */
   | { at: 'part'; edit: PartEdit; asking?: boolean };
 
-const isChanged = ({ part, saved }: PartEdit) =>
-  saved !== null && JSON.stringify(changePart(part, {}, [])) !== JSON.stringify(changePart(saved, {}, []));
+/** Delene med feltene i samme rekkefølge, så to like er like som tekst. */
+const partsKey = (parts: readonly MixedRoundPart[]) => JSON.stringify(parts.map((part) => changePart(part, {}, [])));
+
+const isChanged = ({ part, saved }: PartEdit) => saved !== null && partsKey([part]) !== partsKey([saved]);
+
+/** Er delene noe annet enn det kortet startet med? */
+const hasOwnParts = (draft: MixedRoundDraft) =>
+  partsKey(draft.parts) !== partsKey(draftForTemplate(draft.template, draft).parts);
 
 /** Ett steg tilbake. `null` er spillerlista. */
 export function mixedRoundBack(page: MixedRoundPage, template: MixedRoundTemplate): MixedRoundPage | null {
@@ -77,15 +84,25 @@ export function MixedRoundFlow({
 }) {
   const { scoring } = draft;
   switch (page.at) {
-    case 'templates':
+    case 'templates': {
+      const { chosen = draft.template, asking } = page;
+      const apply = () => onPage({ at: 'setup' }, draftForTemplate(chosen, draft));
       return (
-        <MixedRoundTemplates
-          chosen={draft.template}
-          // Det samme kortet en gang til beholder endringene.
-          onChoose={(template) => template !== draft.template && onDraft(draftForTemplate(template, draft))}
-          onNext={() => onPage({ at: 'setup' })}
-        />
+        <>
+          <MixedRoundTemplates
+            chosen={chosen}
+            onChoose={(template) => onPage({ at: 'templates', chosen: template })}
+            onNext={() => {
+              // Kortet som alt gjelder, beholder delene.
+              if (chosen === draft.template) onPage({ at: 'setup' });
+              else if (hasOwnParts(draft)) onPage({ at: 'templates', chosen, asking: true });
+              else apply();
+            }}
+          />
+          {asking ? <DiscardSheet onKeep={() => onPage({ at: 'templates', chosen })} onDiscard={apply} /> : null}
+        </>
       );
+    }
     case 'setup':
       return (
         <MixedRoundStep
