@@ -75,8 +75,8 @@ export function ProductUpdateBannerClient({
         className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full"
         style={{ background: 'var(--accent)' }}
       />
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
+        <div className="min-w-0 flex-[1_1_8rem]">
           <p className="font-sans text-[14px] font-medium leading-tight text-text">
             {title}
           </p>
@@ -99,7 +99,7 @@ export function ProductUpdateBannerClient({
           type="button"
           aria-label={t('productUpdateDismissAria')}
           onClick={handleDismiss}
-          className="-mr-1 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-bg hover:text-text"
+          className="-mr-1 -mt-1 ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-bg hover:text-text"
         >
           <span aria-hidden className="text-base leading-none">
             ✕

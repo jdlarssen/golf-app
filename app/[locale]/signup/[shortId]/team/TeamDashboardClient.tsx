@@ -301,6 +301,12 @@ async function onListedRow<R extends { ok: true } | { ok: false; error: string }
   return !res.ok && res.error === 'not_found' ? { ok: false, error: 'team_changed' } : res;
 }
 
+/**
+ * A name's room in a row: always beside the disc (2.5rem and the gap). With large
+ * text what stands after it goes to the next line, not the name.
+ */
+const ROW_NAME = 'flex-[1_1_min(5rem,100%_-_3.25rem)]';
+
 type RunAction = (
   key: string,
   action: () => Promise<{ ok: true } | { ok: false; error: string }>,
@@ -558,11 +564,11 @@ function TeamView({
             return (
               <li
                 key={m.requestId}
-                className={`relative flex min-h-[60px] items-center gap-3 px-3.5 py-2 ${state === 'declined' ? 'flex-wrap' : ''}`}
+                className={`relative flex min-h-[60px] flex-wrap items-center gap-x-3 px-3.5 py-2 ${state === 'declined' ? 'gap-y-3' : ''}`}
                 data-testid={`team-row-${m.requestId}`}
               >
                 <Disc initials={nameInitials(m.displayName)} />
-                <span className="min-w-0 flex-[1_1_5rem]">
+                <span className={`min-w-0 ${ROW_NAME}`}>
                   <span className="block truncate text-base font-medium text-text">{m.displayName}</span>
                   <span
                     className={`mt-0.5 block text-[13px] ${
@@ -613,7 +619,7 @@ function TeamView({
           {Array.from({ length: free }, (_, i) => (
             <li key={`free-${i}`} className="flex min-h-[60px] flex-wrap items-center gap-3 px-3.5 py-2">
               <Disc tone="empty" />
-              <span className="min-w-0 flex-[1_1_5rem] text-base font-medium text-muted">{tt('freeSlot')}</span>
+              <span className={`min-w-0 ${ROW_NAME} text-base font-medium text-muted`}>{tt('freeSlot')}</span>
               {canEdit && props.picker && (
                 <Button
                   type="button"
@@ -754,7 +760,7 @@ function RowMenu({
   };
 
   return (
-    <div ref={wrapRef} className="-mr-2.5 shrink-0">
+    <div ref={wrapRef} className="-mr-2.5 ml-auto shrink-0">
       <button
         ref={buttonRef}
         type="button"
