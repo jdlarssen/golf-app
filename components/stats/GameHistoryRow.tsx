@@ -48,53 +48,56 @@ export function GameHistoryRow({
   return (
     <SmartLink
       href={href}
-      className="flex min-h-[44px] items-center gap-3 px-5 py-3 transition-colors hover:bg-bg/50"
+      className="flex min-h-[44px] items-center gap-3 px-[min(1.25rem,6.25vw)] py-3 transition-colors hover:bg-bg/50"
     >
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline gap-x-1.5 font-sans text-sm leading-snug">
-          {dateLabel && (
-            <span className="font-medium text-text capitalize">{dateLabel}</span>
-          )}
-          {resultText && (
-            <span
-              className={
-                resultIsWin
-                  ? 'font-medium text-accent-text'
-                  : 'text-[13px] text-muted'
-              }
-            >
-              {resultIsWin ? resultText : `· ${resultText}`}
-            </span>
+      {/* Large text on a narrow phone: the number goes to a line of its own. */}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="min-w-0 flex-[1_1_5rem]">
+          <div className="flex flex-wrap items-baseline gap-x-1.5 font-sans text-sm leading-snug">
+            {dateLabel && (
+              <span className="font-medium text-text capitalize">{dateLabel}</span>
+            )}
+            {resultText && (
+              <span
+                className={
+                  resultIsWin
+                    ? 'font-medium text-accent-text'
+                    : 'text-[13px] text-muted'
+                }
+              >
+                {resultIsWin ? resultText : `· ${resultText}`}
+              </span>
+            )}
+          </div>
+          {subline && (
+            <p className="mt-0.5 truncate font-sans text-xs text-muted">{subline}</p>
           )}
         </div>
-        {subline && (
-          <p className="mt-0.5 truncate font-sans text-xs text-muted">{subline}</p>
-        )}
-      </div>
 
-      <div className="shrink-0 text-right leading-tight">
-        {teamRoundLabel ? (
-          <p
-            data-testid="game-history-team-round"
-            className="font-sans text-sm font-medium text-muted"
-          >
-            {teamRoundLabel}
-          </p>
-        ) : (
-          <>
+        <div className="ml-auto max-w-full text-right leading-tight">
+          {teamRoundLabel ? (
             <p
-              data-testid="game-history-brutto"
-              className="font-sans text-lg font-semibold tabular-nums text-text"
+              data-testid="game-history-team-round"
+              className="font-sans text-sm font-medium text-muted"
             >
-              {brutto != null ? brutto : '—'}
+              {teamRoundLabel}
             </p>
-            {nettoLabel && (
-              <p className="font-sans text-[11px] tabular-nums text-muted">
-                {nettoLabel}
+          ) : (
+            <>
+              <p
+                data-testid="game-history-brutto"
+                className="font-sans text-lg font-semibold tabular-nums text-text"
+              >
+                {brutto != null ? brutto : '—'}
               </p>
-            )}
-          </>
-        )}
+              {nettoLabel && (
+                <p className="font-sans text-[11px] tabular-nums text-muted">
+                  {nettoLabel}
+                </p>
+              )}
+            </>
+          )}
+        </div>
       </div>
 
       <svg
