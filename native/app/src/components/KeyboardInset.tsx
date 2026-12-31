@@ -152,6 +152,8 @@ export function SearchScrollView({
   /** The field let go, and the room waits for the screen to get its height back. */
   const letGo = useRef(false);
   const [room, setRoom] = useState(0);
+  /** The room the content was last measured with: not the one that is asked for but not drawn. */
+  const drawnRoom = useRef(0);
   const menu = useTabBarPlaced();
   const reduceMotion = useReduceMotion();
   useImperativeHandle<ScrollView | null, ScrollView | null>(ref, () => scroll.current, []);
@@ -169,6 +171,7 @@ export function SearchScrollView({
   const dropRoom = useCallback(() => {
     if (!letGo.current) return;
     letGo.current = false;
+    drawnRoom.current = 0;
     setRoom(0);
   }, []);
   const value = useMemo<SearchHold>(
@@ -178,7 +181,12 @@ export function SearchScrollView({
         heldAt.current = null;
         letGo.current = false;
         setRoom(keyboardTop);
-        measure(toTop);
+        measure((y) => {
+          // From another field the room is there already, and this scroll goes all the way.
+          // The next change of content is then a choice, not the room (see below).
+          if (drawnRoom.current === keyboardTop) heldAt.current = y;
+          toTop(y);
+        });
       },
       release: (field) => {
         if (held.current !== field) return;
@@ -206,6 +214,7 @@ export function SearchScrollView({
         contentContainerStyle={room > 0 ? [contentContainerStyle, { paddingBottom: room }] : contentContainerStyle}
         onContentSizeChange={(width, height) => {
           onContentSizeChange?.(width, height);
+          drawnRoom.current = room;
           // The first time the room is there, so the scroll can go all the way. After that
           // the page moves as far as the field did, when something over it came or went: the
           // field stays at the top, or the hits you have scrolled to stay under your finger.
