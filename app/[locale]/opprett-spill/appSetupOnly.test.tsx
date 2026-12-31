@@ -47,7 +47,7 @@ it.each(['fra', 'sist'])('?%s= with a minicup: the wizard opens empty', async (p
   expect(wizard!.props.initialIntent).toBeUndefined();
 });
 
-it('«Som sist» asks for the newest round the web can set up again, not a minicup', async () => {
+it('«Som sist» asks for the newest round the web can set up again, not a format only the app sets up', async () => {
   const filters: unknown[][] = [];
   const reads = state.client as { from: (table: string) => object };
   state.client = {
@@ -63,5 +63,5 @@ it('«Som sist» asks for the newest round the web can set up again, not a minic
       }),
   };
   await findMount(await OpprettSpillPage({ searchParams: Promise.resolve({}) }), GameWizard, 'GameFormBody');
-  expect(filters).toContainEqual(['not', 'game_mode', 'in', '(mini_cup)']);
+  expect(filters).toContainEqual(['not', 'game_mode', 'in', '(mini_cup,mixed_round)']);
 });
