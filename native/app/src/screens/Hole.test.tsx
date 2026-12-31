@@ -2205,7 +2205,9 @@ describe('hullsiden på et rundekort etter at mitt kort er levert', () => {
   const seat = (userId: string, name: string, teamNumber: number, over: object = {}) => ({
     ...PLAYER_BASE, userId, name, teamNumber, flightNumber: 1, courseHandicap: 0, ...over,
   });
-  const show = async (opts: { hole?: number; roundCard?: boolean; teamBall?: boolean; guestIn?: boolean } = {}) => {
+  const show = async (
+    opts: { hole?: number; roundCard?: boolean; teamBall?: boolean; guestIn?: boolean; evenIn?: boolean; akselIn?: boolean } = {},
+  ) => {
     mockState.scores = [];
     mockState.bundle = {
       ...mockSoloBundle,
@@ -2220,9 +2222,9 @@ describe('hullsiden på et rundekort etter at mitt kort er levert', () => {
       },
       players: [
         seat('me', 'Selma Haugen', 1, { submittedAt: AT }),
-        seat('aksel', 'Aksel By', 1),
+        seat('aksel', 'Aksel By', 1, { submittedAt: opts.akselIn ? AT : null }),
         seat('gjest', 'Tuva Lie', 2, { isGuest: true, submittedAt: opts.guestIn ? AT : null }),
-        seat('even', 'Even Moe', 2, { submittedAt: opts.guestIn ? AT : null }),
+        seat('even', 'Even Moe', 2, { submittedAt: opts.guestIn || opts.evenIn ? AT : null }),
       ],
       roundMatches: { cupName: 'Vårcupen', matches: [roundMatch('singles_matchplay', 1, 18, ['me'], ['gjest'])] },
     };
@@ -2255,6 +2257,20 @@ describe('hullsiden på et rundekort etter at mitt kort er levert', () => {
     await fireEvent.press(screen.getByTestId('rail-option-4'));
     expect(writeScore).toHaveBeenCalledWith(expect.objectContaining({ userId: 'even' }));
     expect(writeScore).not.toHaveBeenCalledWith(expect.objectContaining({ userId: 'aksel' }));
+  });
+
+  it('et hull der alle er låst, har en vei til det første hullet som mangler slag', async () => {
+    // Begge lagene har levert ett kort, så hull 1-9 er låst for alle fire.
+    const navigation = await show({ hole: 4, teamBall: true, evenIn: true });
+    expect(screen.getByTestId('hole-locked')).toHaveTextContent('Dette hullet er låst. Du kan fortsatt føre på andre hull.');
+    await fireEvent.press(screen.getByTestId('hole-next'));
+    expect(navigation.setParams).toHaveBeenCalledWith(expect.objectContaining({ holeNumber: 10 }));
+  });
+
+  it('har alle levert, er det ingen knapp videre', async () => {
+    await show({ hole: 4, teamBall: true, guestIn: true, akselIn: true });
+    expect(screen.getByTestId('hole-locked')).toHaveTextContent(/Lagkortet er levert\. Føringen er låst\./);
+    expect(screen.queryByTestId('hole-next')).toBeNull();
   });
 
   it('i et vanlig spill er siden låst som før', async () => {

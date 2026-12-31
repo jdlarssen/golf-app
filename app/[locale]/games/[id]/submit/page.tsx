@@ -1,5 +1,5 @@
 import { first } from '@/lib/url/searchParams';
-import { Suspense, cache } from 'react';
+import { Fragment, Suspense, cache } from 'react';
 import { getTranslations, getLocale } from 'next-intl/server';
 import { SmartLink } from '@/components/ui/SmartLink';
 import { notFound } from 'next/navigation';
@@ -730,39 +730,67 @@ async function FlightOnlyBody({
   const t = await getTranslations('game.submit.flight');
   const tSubmit = await getTranslations('game.submit');
   const joinNames = await nameJoiner();
-  // Only a guest on a cup group's scorecard can have holes left here.
-  const missingHoles = cards.reduce((sum, card) => sum + card.missingHoles, 0);
   const matchNote = matchCard ? tSubmit('emptyHoleInMatch') : undefined;
+  // Only a guest on a cup group's scorecard can have holes left. Those cards get a
+  // button of their own, so the full ones can go in alone.
+  const groups = [
+    cards.filter((card) => card.missingHoles === 0),
+    cards.filter((card) => card.missingHoles > 0),
+  ].filter((group) => group.length > 0);
   return (
     <>
       <Card>
         <p className="text-sm text-text">{t('ownDelivered')}</p>
       </Card>
-      {markerNote === undefined && <FlightDeliveryNotice cards={cards} />}
-      {missingHoles > 0 && (
-        <Banner tone="info" testId="flight-missing-holes">
-          {tSubmit('missingHolesBanner', { count: missingHoles })} {matchNote}
-        </Banner>
-      )}
-      {teeShotBox && <TeeShotBoxOnPage box={teeShotBox} gameId={gameId} holeRange={holeRange} />}
-      <SubmitForm
-        submitAction={submitAction}
-        missingHoles={missingHoles}
-        matchNote={matchNote}
-        blockingGameIds={[gameId]}
-        alsoFor={cards.map((c) => c.userId)}
-        deliveredUserIds={deliveredUserIds}
-        label={
-          markerNote === undefined
-            ? t('submitOthersButton', { names: joinNames(cards) })
-            : cards.length === 1
-              ? t('handOverButton', { names: joinNames(cards) })
-              : t('handOverButtonMany', { names: joinNames(cards) })
-        }
-        teeShotBlocked={teeShotBox != null}
-        markerOptions={markerOptions}
-        markerNote={markerNote}
-      />
+      {groups.map((group, index) => {
+        const names = joinNames(group);
+        const missingHoles = group.reduce((sum, card) => sum + card.missingHoles, 0);
+        const missingLines =
+          missingHoles > 0
+            ? [
+                ...group.map((card) => t('missingFor', { name: joinNames([card]), count: card.missingHoles })),
+                t('missingForAfter', { count: missingHoles }),
+              ]
+            : [];
+        return (
+          <Fragment key={group[0]!.userId}>
+            {markerNote === undefined && <FlightDeliveryNotice cards={group} />}
+            {missingLines.length > 0 && (
+              <Banner tone="info" testId="flight-missing-holes">
+                {missingLines.map((line) => (
+                  <p key={line}>{line}</p>
+                ))}
+                {matchNote && <p>{matchNote}</p>}
+              </Banner>
+            )}
+            {index === 0 && teeShotBox && (
+              <TeeShotBoxOnPage box={teeShotBox} gameId={gameId} holeRange={holeRange} />
+            )}
+            <SubmitForm
+              submitAction={submitAction}
+              missingHoles={missingHoles}
+              confirmText={
+                missingLines.length > 0
+                  ? [t('confirmOthers', { names }), missingLines.join('\n'), matchNote].filter(Boolean).join('\n\n')
+                  : undefined
+              }
+              blockingGameIds={[gameId]}
+              alsoFor={group.map((c) => c.userId)}
+              deliveredUserIds={deliveredUserIds}
+              label={
+                markerNote === undefined
+                  ? t('submitOthersButton', { names })
+                  : group.length === 1
+                    ? t('handOverButton', { names })
+                    : t('handOverButtonMany', { names })
+              }
+              teeShotBlocked={teeShotBox != null}
+              markerOptions={markerOptions}
+              markerNote={markerNote}
+            />
+          </Fragment>
+        );
+      })}
     </>
   );
 }
