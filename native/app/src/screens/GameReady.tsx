@@ -47,7 +47,7 @@ import { modeLabel } from '../lib/resultHero';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../theme';
+import { FONTS, PILL, fraunces, interLine, TAP, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 /** Hvor lenge «Kopiert» står på knappen, som nettets `ReceiptActions`. */
 const COPIED_MS = 2000;
@@ -135,7 +135,7 @@ export function GameReady({ navigation, route }: ScreenProps<'GameReady'>) {
         >
           <Text style={[styles.checkMark, { color: colors.onPrimary }]}>✓</Text>
         </View>
-        <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="game-ready-title">
+        <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="game-ready-title">
           {receiptTitle(receipt.name)}
         </Text>
         <Text style={[styles.line, { color: colors.muted }]} testID="game-ready-line">

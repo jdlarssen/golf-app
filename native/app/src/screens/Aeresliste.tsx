@@ -20,7 +20,7 @@ import { fetchAeresliste } from '../data/aeresliste';
 import { buildAereslisteModel } from '../lib/aeresliste';
 import { TOPPLISTE_TEXT } from '../lib/topplisteCopy';
 import type { ScreenProps } from '../navigation';
-import { fraunces, interLine, useTheme } from '../theme';
+import { fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 import type { AereslisteView } from '../../../../lib/stats/aeresliste';
 
 type Load =
@@ -63,7 +63,7 @@ export function Aeresliste(_props: ScreenProps<'Aeresliste'>) {
       testID="aeresliste-screen"
     >
       <View style={styles.head}>
-        <Text numberOfLines={1} accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+        <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} numberOfLines={1} accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
           {TOPPLISTE_TEXT.aeresHeading}
         </Text>
         {load.state === 'loading' ? (

@@ -13,7 +13,7 @@ import { StatusBarBand } from '../components/StatusBarBand';
 import { Tap } from '../components/Tap';
 import { PilUtIcon } from '../components/icons/Icons';
 import { MODERATION_TEXT } from '../lib/moderationCopy';
-import { FONTS, PILL, fraunces, interLine, useTheme } from '../theme';
+import { FONTS, PILL, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 export type TermsQuestionBusy = 'accept' | 'decline' | null;
 
@@ -48,7 +48,7 @@ export function TermsQuestion({
         testID="terms-screen"
       >
         <View style={styles.top}>
-          <Text style={[styles.heading, { color: colors.text }]} accessibilityRole="header">
+          <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.heading, { color: colors.text }]} accessibilityRole="header">
             {MODERATION_TEXT.termsTitle}
           </Text>
           <Text style={[styles.body, { color: colors.text }]}>{MODERATION_TEXT.termsRules}</Text>
@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
   heading: { ...HEADING, marginTop: HEADING.marginTop + 6 },
   body: { ...BODY, fontFamily: FONTS.sans },
   readAll: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, alignSelf: 'flex-start' },
-  readAllText: { ...interLine(15, 21), fontFamily: FONTS.sansSemiBold },
+  readAllText: { flexShrink: 1, ...interLine(15, 21), fontFamily: FONTS.sansSemiBold },
   bottom: { marginTop: 'auto', paddingTop: 24, paddingHorizontal: 20, gap: 10 },
   error: { ...interLine(14, 19, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
   button: { minHeight: 52, borderRadius: PILL, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },

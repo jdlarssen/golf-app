@@ -15,7 +15,7 @@ import { fetchPayments, remindUnpaid, setPaid, type PaymentsOverview, type Payme
 import { BETALING_TEXT } from '../lib/paymentCopy';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../theme';
+import { FONTS, PILL, fraunces, interLine, TAP, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 type Load = { state: 'loading' } | { state: 'failed'; noFee: boolean } | { state: 'ready'; overview: PaymentsOverview };
 
@@ -142,7 +142,7 @@ export function PaymentStatus({ route }: ScreenProps<'PaymentStatus'>) {
     >
       <View style={styles.head}>
         <Text style={[styles.kicker, { color: colors.muted }]}>{BETALING_TEXT.kicker}</Text>
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+        <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
           {BETALING_TEXT.heading}
         </Text>
         <Text style={[styles.subline, { color: colors.muted }]}>

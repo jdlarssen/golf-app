@@ -22,7 +22,7 @@ import { KLUBBHUS_TEXT } from '../lib/klubbhusCopy';
 import { KLUBBHUS_SECTIONS } from '../lib/klubbhusSections';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { fraunces, useTheme } from '../theme';
+import { fraunces, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 export function Klubbhus({ navigation }: ScreenProps<'Klubbhus'>) {
   const { colors, ui } = useTheme();
@@ -57,7 +57,7 @@ export function Klubbhus({ navigation }: ScreenProps<'Klubbhus'>) {
         ]}
         testID="klubbhus-screen"
       >
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+        <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
           {KLUBBHUS_TEXT.heading}
         </Text>
         {KLUBBHUS_SECTIONS.map((section) => {

@@ -31,7 +31,7 @@ import {
   transferTitle,
 } from '../lib/teamPageCopy';
 import type { ScreenProps } from '../navigation';
-import { FONTS, fraunces, interLine, useTheme } from '../theme';
+import { FONTS, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 type Navigation = ScreenProps<'TeamRemoveConfirm'>['navigation'] | ScreenProps<'TeamTransferConfirm'>['navigation'];
 
@@ -90,7 +90,7 @@ function Confirm({
         <View style={styles.disc}>
           <TeamDisc kind="other" label={nameInitials(name)} size="lg" captain={captain} ground={colors.bg} />
         </View>
-        <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID={`${testID}-title`}>
+        <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID={`${testID}-title`}>
           {title}
         </Text>
         <View style={[teamStyles.block, { backgroundColor: colors.surface }]}>

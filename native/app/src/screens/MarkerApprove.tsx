@@ -35,7 +35,7 @@ import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { useOnReturn } from '../lib/useOnReturn';
 import { useReadAloud } from '../lib/useReadAloud';
 import type { ScreenProps } from '../navigation';
-import { FONTS, fraunces, interLine, useTheme } from '../theme';
+import { FONTS, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 type Load = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; card: MarkerCardResponse };
 
@@ -205,7 +205,7 @@ function MarkerCard({ route, navigation }: ScreenProps<'MarkerApprove'>) {
         testID="marker-screen"
       >
         <View style={styles.headingBlock}>
-          <Text style={[styles.heading, { color: colors.text }]} accessibilityRole="header">
+          <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.heading, { color: colors.text }]} accessibilityRole="header">
             {markerCardHeading(card.player.name)}
           </Text>
           <Text style={[styles.intro, { color: colors.muted }]}>

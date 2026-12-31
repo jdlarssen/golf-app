@@ -83,7 +83,7 @@ import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../componen
 import { DashedRing } from '../components/icons/Icons';
 import { usePendingAppLink } from '../data/pendingAppLink';
 import { supabase } from '../supabase';
-import { FONTS, PILL, fraunces, useTheme, withAlpha } from '../theme';
+import { FONTS, PILL, fraunces, useTheme, withAlpha, TITLE_TEXT_CAP } from '../theme';
 import { StatusBarBand } from '../components/StatusBarBand';
 import { PRIVACY_PATH, describeWebLinkFailure, openWeb } from '../lib/webLink';
 
@@ -393,7 +393,7 @@ export function Login() {
           <>
             <View style={styles.codeTop}>
               <Text style={ui.kicker}>{LOGIN_TEXT.stepTwoKicker}</Text>
-              <Text style={[styles.codeHeading, { color: colors.text }]}>
+              <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.codeHeading, { color: colors.text }]}>
                 {LOGIN_TEXT.codeHeading}
               </Text>
               {/* «Feil adresse?» er en egen trykkflate og ikke en lenke inni

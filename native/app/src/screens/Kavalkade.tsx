@@ -37,7 +37,7 @@ import {
   kavalkadeT as t,
 } from '../lib/kavalkadeCopy';
 import type { ScreenProps } from '../navigation';
-import { FONTS, fraunces, interLine, useTheme, withAlpha } from '../theme';
+import { FONTS, fraunces, interLine, useTheme, withAlpha, TITLE_TEXT_CAP } from '../theme';
 
 type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; view: KavalkadeView };
 
@@ -76,7 +76,7 @@ function MessageCard({ heading, body, testID }: { heading: string; body: string;
       testID={testID}
     >
       <Text style={[styles.kicker, { color: colors.muted }]}>{t('kicker')}</Text>
-      <Text accessibilityRole="header" style={[styles.messageHeading, { color: colors.text }]}>
+      <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} accessibilityRole="header" style={[styles.messageHeading, { color: colors.text }]}>
         {heading}
       </Text>
       <Text style={[styles.messageBody, { color: colors.muted }]}>{body}</Text>
@@ -151,7 +151,7 @@ function content(view: KavalkadeView): ReactNode {
 function HeadingText({ children }: { children: string }) {
   const { colors } = useTheme();
   return (
-    <Text accessibilityRole="header" style={[styles.heading, { color: colors.text }]} testID="kavalkade-heading">
+    <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} accessibilityRole="header" style={[styles.heading, { color: colors.text }]} testID="kavalkade-heading">
       {children}
     </Text>
   );

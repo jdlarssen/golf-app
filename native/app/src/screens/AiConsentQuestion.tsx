@@ -13,7 +13,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AI_CONSENT_TEXT } from '../lib/aiConsentCopy';
-import { FONTS, PILL, fraunces, useTheme } from '../theme';
+import { FONTS, PILL, fraunces, useTheme, TITLE_TEXT_CAP } from '../theme';
 import { StatusBarBand } from '../components/StatusBarBand';
 
 export function AiConsentQuestion({
@@ -63,7 +63,7 @@ export function AiConsentQuestion({
         testID="ai-consent-screen"
       >
         <View style={styles.top}>
-          <Text style={[styles.heading, { color: colors.text }]} accessibilityRole="header">
+          <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.heading, { color: colors.text }]} accessibilityRole="header">
             {AI_CONSENT_TEXT.title}
           </Text>
           <Text style={[styles.body, { color: colors.text }]}>{AI_CONSENT_TEXT.body}</Text>

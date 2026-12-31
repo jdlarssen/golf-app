@@ -44,7 +44,7 @@ import {
   onboardingGameTitle,
   onboardingPreviewHcp,
 } from '../lib/profileCopy';
-import { FONTS, PILL, fraunces, frauncesFamily, useTheme, withAlpha } from '../theme';
+import { FONTS, PILL, fraunces, frauncesFamily, useTheme, withAlpha, TITLE_TEXT_CAP } from '../theme';
 import { asLevel } from './EditProfile';
 import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
 import { StatusBarBand } from '../components/StatusBarBand';
@@ -158,7 +158,7 @@ export function CompleteProfile({
       >
         <View style={styles.top}>
           <Text style={[ui.kicker, { color: colors.accentText }]}>{ONBOARDING_TEXT.kicker}</Text>
-          <Text style={[styles.heading, { color: colors.text }]} accessibilityRole="header">
+          <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.heading, { color: colors.text }]} accessibilityRole="header">
             {ONBOARDING_TEXT.heading}
           </Text>
         </View>

@@ -8,7 +8,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { formatRevealName } from '../../../../../lib/names/formatRevealName';
 import type { BundlePlayer } from '../../data/gameBundle';
 import { HOLES_TEXT, holeNumberLabel, parSiChip } from '../../lib/holesCopy';
-import { FONTS, fraunces, useTheme } from '../../theme';
+import { FONTS, fraunces, useTheme, TITLE_TEXT_CAP } from '../../theme';
 
 /**
  * Navnet slik webben skriver det: «Ola "Kompis" N.». Uten navn (en invitert
@@ -35,7 +35,7 @@ export function HolesTitle({ subtitle }: { subtitle: string }) {
   const { colors, ui } = useTheme();
   return (
     <View style={holesStyles.titleBlock}>
-      <Text accessibilityRole="header" style={[holesStyles.title, { color: colors.text }]}>
+      <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} accessibilityRole="header" style={[holesStyles.title, { color: colors.text }]}>
         {HOLES_TEXT.heading}
       </Text>
       <Text style={[ui.muted, holesStyles.center]}>{subtitle}</Text>

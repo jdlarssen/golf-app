@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-  payText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold },
+  payText: { flexShrink: 1, ...interLine(16, 19), fontFamily: FONTS.sansSemiBold },
   vipps: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   vippsText: { ...interLine(15, 18), fontFamily: FONTS.sans, flexGrow: 1, flexShrink: 1, fontVariant: ['tabular-nums'] },
   copy: {

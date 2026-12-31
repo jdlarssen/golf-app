@@ -14,7 +14,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from './Tap';
 import { ERROR_BOUNDARY_TEXT, type ErrorBoundaryVariant } from '../lib/errorBoundaryCopy';
-import { FONTS, fraunces, interLine, useTheme } from '../theme';
+import { FONTS, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 interface Props {
   children?: ReactNode;
@@ -60,7 +60,7 @@ function ErrorFallback({
   const { colors, ui } = useTheme();
   return (
     <View style={ui.centered} testID="error-boundary">
-      <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
+      <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header">
         {ERROR_BOUNDARY_TEXT.title}
       </Text>
       <Text style={[styles.body, { color: colors.text }]} lineBreakStrategyIOS="push-out">
