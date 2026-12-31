@@ -224,13 +224,21 @@ export function TeamInviteAnswered({
 }) {
   const { colors } = useTheme();
   const bottomInset = useBottomInsetUnlessKeyboard();
+  const bar = useFixedBar();
   const text = answered.outcome === 'decided' ? TEAM_SIGNUP_TEXT.inviteDecided : TEAM_SIGNUP_TEXT.inviteDeclined;
 
   useAnnounceOnIos(text);
 
+  const dock = (
+    <Dock bottomInset={bottomInset} onLayout={bar.onBarLayout}>
+      <DockButton label={TEAM_SIGNUP_TEXT.seeTeam} variant="primary" onPress={onSeeTeam} testID="team-answered-see-team" />
+      <DockButton label={TEAM_PAGE_TEXT.toSignup} variant="line" onPress={onToSignup} testID="team-answered-to-signup" />
+    </Dock>
+  );
+
   return (
-    <View style={[styles.root, { backgroundColor: colors.bg }]} testID="team-answered">
-      <ScrollView contentContainerStyle={styles.scroll}>
+    <View style={[styles.root, { backgroundColor: colors.bg }]} testID="team-answered" onLayout={bar.onAreaLayout}>
+      <ScrollView contentContainerStyle={styles.scroll} testID="team-answered-scroll">
         <Head title={answered.teamName ?? round.name} place={teamRoundLine(round)} testID="team-answered" />
         <View style={[teamStyles.block, { backgroundColor: colors.surface }]}>
           <Text
@@ -241,11 +249,9 @@ export function TeamInviteAnswered({
             {text}
           </Text>
         </View>
+        {bar.fixed ? null : dock}
       </ScrollView>
-      <Dock bottomInset={bottomInset}>
-        <DockButton label={TEAM_SIGNUP_TEXT.seeTeam} variant="primary" onPress={onSeeTeam} testID="team-answered-see-team" />
-        <DockButton label={TEAM_PAGE_TEXT.toSignup} variant="line" onPress={onToSignup} testID="team-answered-to-signup" />
-      </Dock>
+      {bar.fixed ? dock : null}
     </View>
   );
 }
