@@ -36,7 +36,14 @@ import type { AppRoundInviteView } from '../../../../lib/games/appRoundInviteVie
 import { REGISTRATION_MESSAGE_MAX } from '../../../../lib/games/registration';
 import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
 import { WebLinkButton } from '../components/WebLinkButton';
-import { TeamInviteAnswer, TeamRoundFull, TeamSent } from '../components/signup/TeamAnswer';
+import {
+  type AnsweredInvite,
+  TeamInviteAnswer,
+  TeamInviteAnswered,
+  type TeamInviteOutcome,
+  TeamRoundFull,
+  TeamSent,
+} from '../components/signup/TeamAnswer';
 import { TeamLink } from '../components/signup/TeamLink';
 import { TeamSignupForm, type SentTeam } from '../components/signup/TeamSignupForm';
 import {
@@ -90,6 +97,9 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
   const [error, setError] = useState<RoundInviteFailureWithText | null>(null);
   // #2840: laget er sendt og venter på arrangøren. Står så lenge serveren sier at det venter.
   const [teamSent, setTeamSent] = useState<SentTeam | null>(null);
+  // #3192: laginvitasjonen er besvart. Beskjeden står til spilleren selv går videre, så
+  // skjemaet for et nytt lag ikke kommer uten forklaring.
+  const [answeredInvite, setAnsweredInvite] = useState<AnsweredInvite | null>(null);
   // Knappen er deaktivert først når `busy` er tegnet. Refen stopper trykk nummer to før det.
   const sending = useRef(false);
   // Et svar på en eldre henting skal ikke tegne over det som har skjedd siden.
@@ -203,7 +213,13 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
     [load],
   );
   const onTeamStale = useCallback((afterFull: boolean) => void load(afterFull), [load]);
-  const onTeamAnswered = useCallback(() => void load(), [load]);
+  const onTeamAnswered = useCallback(
+    (outcome: TeamInviteOutcome, teamName: string | null) => {
+      if (outcome === 'declined' || outcome === 'decided') setAnsweredInvite({ outcome, teamName });
+      void load();
+    },
+    [load],
+  );
   // #2840 del 3: lagsiden. Ligger den under, går «Se laget» tilbake dit.
   const openTeam = useCallback(() => openOrReturn(navigation, 'TeamPage', { shortId }), [navigation, shortId]);
 
@@ -250,6 +266,16 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
   }
 
   if (teamSent) return <TeamSent round={view.round} sent={teamSent} onSeeTeam={openTeam} />;
+  if (answeredInvite) {
+    return (
+      <TeamInviteAnswered
+        round={view.round}
+        answered={answeredInvite}
+        onSeeTeam={openTeam}
+        onToSignup={() => setAnsweredInvite(null)}
+      />
+    );
+  }
   const team = view.teamSignup ?? null;
   if (team?.kind === 'form') {
     if (teamDoesNotFit(view.seats, team.teamSize)) return <TeamRoundFull view={view} />;
@@ -266,7 +292,14 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
     );
   }
   if (team?.kind === 'invited') {
-    return <TeamInviteAnswer shortId={shortId} round={view.round} invited={team} onDone={onTeamAnswered} />;
+    return (
+      <TeamInviteAnswer
+        shortId={shortId}
+        round={view.round}
+        invited={team}
+        onDone={(outcome) => onTeamAnswered(outcome, team.teamName)}
+      />
+    );
   }
 
   const { offer, round } = view;

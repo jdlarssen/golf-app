@@ -59,7 +59,11 @@ export const TEAM_SIGNUP_TEXT = {
   // og databasens nei sier det samme.
   teamNameBlocked: 'Lagnavnet har et ord som ikke er lov i Tørny. Velg et annet.',
 
+  /** Første setning av nettets `teamDashNotPending` (#3192). */
+  inviteDecided: 'Invitasjonen er alt avgjort.',
+
   // --- Appens egne ----------------------------------------------------------------
+  inviteDeclined: 'Du takket nei.',
   nameEmpty: 'Skriv inn et lagnavn.',
   editName: 'Endre lagnavnet',
   nameField: 'Lagnavn',
