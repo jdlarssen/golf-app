@@ -470,6 +470,7 @@ const styles = StyleSheet.create({
   },
   hidden: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   halfText: {
+    flexShrink: 1,
     ...interLine(12, 15),
     fontFamily: FONTS.sansSemiBold,
   },

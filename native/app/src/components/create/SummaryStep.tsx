@@ -22,7 +22,7 @@ import { CREATE_ON_WEB_LABEL, CREATE_ON_WEB_PATH, EDIT_PROFILE_LABEL } from '../
 import { READY_TEXT } from '../../lib/readyCopy';
 import { REPEAT_WEEKLY_TITLE } from '../../lib/repeatWeeklyCopy';
 import { EVENING_REMINDER_TEXT, type EveningReminderPreviewText } from '../../lib/eveningReminderCopy';
-import { FONTS, PILL, fraunces, interLine, useTheme } from '../../theme';
+import { FONTS, PILL, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../../theme';
 import { Tap } from '../Tap';
 import { WebLinkButton } from '../WebLinkButton';
 import { ToggleRow } from './primitives';
@@ -112,7 +112,7 @@ export function SummaryStep({
 
   return (
     <View testID="create-step-summary">
-      <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
+      <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header">
         {READY_TEXT.title}
       </Text>
 

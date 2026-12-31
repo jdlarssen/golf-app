@@ -22,7 +22,7 @@ import { backTo } from '../lib/backTo';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import { LEAGUE_SELF_TEXT, describeClubLeagueLeaveFailure } from '../lib/leagueCopy';
 import type { ScreenProps } from '../navigation';
-import { FONTS, fraunces, interLine, useTheme } from '../theme';
+import { FONTS, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 export function LeagueLeave({ navigation, route }: ScreenProps<'LeagueLeave'>) {
   const { colors, ui } = useTheme();
@@ -87,7 +87,7 @@ export function LeagueLeave({ navigation, route }: ScreenProps<'LeagueLeave'>) {
       testID="league-leave-screen"
     >
       <View style={styles.head}>
-        <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="league-leave-heading">
+        <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="league-leave-heading">
           {formatMessage(LEAGUE_SELF_TEXT.leaveHeading, { name })}
         </Text>
         <Text style={[styles.subtitle, { color: colors.muted }]}>{LEAGUE_SELF_TEXT.leaveSubtitle}</Text>

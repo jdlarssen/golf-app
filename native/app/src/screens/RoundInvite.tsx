@@ -62,7 +62,7 @@ import {
   roundWhenLine,
 } from '../lib/roundInviteCopy';
 import type { ScreenProps } from '../navigation';
-import { FONTS, PILL, fraunces, interLine, useTheme, withAlpha } from '../theme';
+import { FONTS, PILL, fraunces, interLine, useTheme, withAlpha, TITLE_TEXT_CAP } from '../theme';
 import { ModerationLink } from '../components/moderation/ModerationLink';
 import { ReportOrBlockSheet } from '../components/moderation/ReportOrBlockSheet';
 import { MODERATION_TEXT } from '../lib/moderationCopy';
@@ -277,7 +277,7 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
 
   const head = (
     <View style={styles.head}>
-      <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="round-invite-name">
+      <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="round-invite-name">
         {round.name}
       </Text>
       <Text style={[styles.place, { color: colors.muted }]} testID="round-invite-place">

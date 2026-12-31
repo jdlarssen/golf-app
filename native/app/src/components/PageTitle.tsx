@@ -12,7 +12,7 @@
 // «Avslutt runden» (#2578) har 28/14 på lista og 30/15 på bekreft-siden, også
 // i flukt med tekstkolonnen. Samme komponent, seks størrelser.
 import { StyleSheet, Text, View } from 'react-native';
-import { FONTS, fraunces, interLine, useTheme } from '../theme';
+import { FONTS, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 export function PageTitle({
   title,
@@ -36,6 +36,7 @@ export function PageTitle({
     <View style={[styles.block, size !== 'large' && size !== 'settings' && styles.blockMedium]}>
       <View style={styles.row}>
         <Text
+          maxFontSizeMultiplier={TITLE_TEXT_CAP}
           accessibilityRole="header"
           style={[
             styles.title,

@@ -33,7 +33,7 @@ import { openOrReturn } from '../lib/backTo';
 import { buildMomentsModel, buildTopplisteModel, type TopplisteTab } from '../lib/toppliste';
 import { TOPPLISTE_TEXT } from '../lib/topplisteCopy';
 import type { ScreenProps } from '../navigation';
-import { fraunces, interLine, useTheme } from '../theme';
+import { fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 import type { AeresbrettView } from '../../../../lib/stats/appAeresbrettView';
 
 type Load =
@@ -99,7 +99,7 @@ export function Toppliste({ navigation, route }: ScreenProps<'Toppliste'>) {
       testID="toppliste-screen"
     >
       <View style={styles.head}>
-        <Text numberOfLines={1} accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+        <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} numberOfLines={1} accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
           {TOPPLISTE_TEXT.heading}
         </Text>
         {load.state === 'loading' ? (

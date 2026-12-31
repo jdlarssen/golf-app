@@ -63,7 +63,7 @@ import {
 import type { ScreenProps } from '../navigation';
 import { MODERATION_TEXT } from '../lib/moderationCopy';
 import { useSession } from '../session';
-import { FONTS, fraunces, useTheme } from '../theme';
+import { FONTS, fraunces, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 /** Forholdet slik siden tegner det. `outgoing` er også «sendt nå». */
 export type FriendPageRelation = 'friend' | 'incoming' | 'outgoing' | 'none';
@@ -246,7 +246,7 @@ export function FriendPage({ navigation, route }: ScreenProps<'FriendPage'>) {
       <View style={styles.head}>
         <Avatar name={name} tone={tone} size={56} />
         <View style={styles.headText}>
-          <Text accessibilityRole="header" style={[styles.name, { color: colors.text }]} testID="friend-page-name">
+          <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} accessibilityRole="header" style={[styles.name, { color: colors.text }]} testID="friend-page-name">
             {name || FRIENDS_TEXT.someoneFallback}
           </Text>
           {subline ? (
@@ -742,7 +742,7 @@ const styles = StyleSheet.create({
   },
   badgeText: { fontSize: 12, lineHeight: 15, fontFamily: FONTS.sansSemiBold },
   showAll: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48, paddingHorizontal: 14 },
-  showAllText: { fontSize: 15, lineHeight: 20, fontFamily: FONTS.sansSemiBold },
+  showAllText: { flexShrink: 1, fontSize: 15, lineHeight: 20, fontFamily: FONTS.sansSemiBold },
 
   removeSlot: { marginTop: 24, marginHorizontal: 16 },
   // Tegning 1A: 8 pt under «Fjern venn».
@@ -757,7 +757,7 @@ const styles = StyleSheet.create({
   hint: { marginTop: 14, marginHorizontal: 20, fontSize: 13, lineHeight: 18, fontFamily: FONTS.sans },
   errorLine: { marginTop: 18, marginHorizontal: 20, fontSize: 15, lineHeight: 20, fontFamily: FONTS.sans },
   sent: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  sentText: { fontSize: 15, lineHeight: 19, fontFamily: FONTS.sansSemiBold },
+  sentText: { flexShrink: 1, fontSize: 15, lineHeight: 19, fontFamily: FONTS.sansSemiBold },
 
   failureCard: { marginTop: 18, marginHorizontal: 16, borderWidth: 1, borderRadius: 16, padding: 16, gap: 12 },
   failureText: { fontSize: 15, lineHeight: 20, fontFamily: FONTS.sans },

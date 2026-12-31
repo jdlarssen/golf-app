@@ -126,5 +126,5 @@ const styles = StyleSheet.create({
   buttonText: { ...interLine(16, 19), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   off: { opacity: 0.4 },
   receipt: { paddingVertical: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  receiptText: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold },
+  receiptText: { flexShrink: 1, ...interLine(15, 18), fontFamily: FONTS.sansSemiBold },
 });

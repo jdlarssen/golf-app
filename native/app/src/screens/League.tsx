@@ -50,7 +50,7 @@ import {
 } from '../lib/leagueCopy';
 import type { ScreenProps } from '../navigation';
 import { nameInitials } from '../../../../lib/names/initials';
-import { FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../theme';
+import { FONTS, PILL, fraunces, interLine, TAP, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 export function League(props: ScreenProps<'League'>) {
   // Et varsel om en annen liga bytter bare parameteren på den åpne skjermen. Nøkkelen
@@ -172,7 +172,7 @@ function LeagueRoom({ navigation, route }: ScreenProps<'League'>) {
       testID="league-screen"
     >
       <View style={styles.head}>
-        <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="league-name">
+        <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="league-name">
           {league.name}
         </Text>
         <View style={styles.meta}>

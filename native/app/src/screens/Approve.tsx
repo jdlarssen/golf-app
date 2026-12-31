@@ -71,7 +71,7 @@ import { teamNameOf } from '../lib/teamDisplay';
 import { cardModeFor } from '../lib/teamPlay';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { FONTS, PILL, fraunces, interLine, useTheme } from '../theme';
+import { FONTS, PILL, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 
 type Busy = { userId: string; action: 'approve' | 'reject' };
@@ -239,7 +239,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
           testID="approve-screen"
         >
           <View style={styles.headingBlock}>
-            <Text style={[styles.heading, { color: colors.text }]} accessibilityRole="header">
+            <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.heading, { color: colors.text }]} accessibilityRole="header">
               {pendingHeading(pending.length)}
             </Text>
             <Text style={[styles.intro, { color: colors.muted }]}>{APPROVE_TEXT.intro}</Text>
@@ -415,7 +415,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
           <View style={[styles.doneMark, { backgroundColor: colors.primarySoft }]}>
             <HakeIcon color={colors.primary} size={28} strokeWidth={2.4} />
           </View>
-          <Text style={[styles.doneTitle, { color: colors.text }]} accessibilityRole="header">
+          <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.doneTitle, { color: colors.text }]} accessibilityRole="header">
             {state.kind === 'allApproved'
               ? APPROVE_TEXT.allApprovedTitle
               : APPROVE_TEXT.nothingWaitingTitle}

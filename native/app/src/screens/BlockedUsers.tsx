@@ -28,7 +28,7 @@ import {
 } from '../lib/moderationCopy';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { FONTS, PILL, fraunces, interLine, useTheme } from '../theme';
+import { FONTS, PILL, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 type Load =
   | { state: 'loading' }
@@ -108,7 +108,7 @@ export function BlockedUsers(_props: ScreenProps<'BlockedUsers'>) {
       testID="blocked-users-screen"
     >
       <View style={styles.head}>
-        <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
+        <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header">
           {MODERATION_TEXT.blockedTitle}
         </Text>
         <Text style={[styles.lede, { color: colors.muted }]}>{MODERATION_TEXT.blockedLede}</Text>

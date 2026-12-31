@@ -51,7 +51,7 @@ import { useOnResume } from '../lib/useOnResume';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { supabase } from '../supabase';
-import { FONTS, useTheme } from '../theme';
+import { FONTS, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 /** Spørsmålet kan ikke lukkes uten svar, som ved utlogging: ellers ble knappen stående av. */
 function askAboutUnsent(unsent: number): Promise<boolean> {
@@ -195,7 +195,7 @@ export function DeleteAccount({ navigation }: ScreenProps<'DeleteAccount'>) {
         contentContainerStyle={[ui.scroll, { paddingBottom: 20 + insets.bottom }]}
         testID="delete-account-screen"
       >
-        <Text style={ui.title}>{ACCOUNT_TEXT.heading}</Text>
+        <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={ui.title}>{ACCOUNT_TEXT.heading}</Text>
         <View style={ui.banner}>
           <Text style={ui.body} testID="delete-account-banner">
             {blockText}
@@ -229,7 +229,7 @@ export function DeleteAccount({ navigation }: ScreenProps<'DeleteAccount'>) {
       contentContainerStyle={[ui.scroll, { paddingBottom: 20 + insets.bottom }]}
       testID="delete-account-screen"
     >
-      <Text style={ui.title}>{ACCOUNT_TEXT.heading}</Text>
+      <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={ui.title}>{ACCOUNT_TEXT.heading}</Text>
 
       <Text style={ui.sectionTitle}>{ACCOUNT_TEXT.deletedHeading}</Text>
       <View style={[ui.card, styles.cardRound]} testID="delete-account-deleted">

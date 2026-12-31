@@ -127,7 +127,7 @@ import { DELETE_TEXT } from '../lib/cupDeleteCopy';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { FONTS, PILL, fraunces, interLine, useTheme } from '../theme';
+import { FONTS, PILL, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 import { PushPromptCard } from '../components/PushPromptCard';
 import { StatusBarBand } from '../components/StatusBarBand';
 // Egen linje (main tok TAP ut av theme-linja over): grenen står rent alene og som sammenslått med main.
@@ -736,6 +736,7 @@ function Top({
   return (
     <View style={styles.top}>
       <Text
+        maxFontSizeMultiplier={TITLE_TEXT_CAP}
         accessibilityRole="header"
         style={[styles.title, { color: colors.text }]}
         testID="home-date"

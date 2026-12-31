@@ -14,7 +14,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { cardVsPar } from '../../../../../lib/scorecard/cardStats';
 import type { ScorecardGrid as ScorecardGridModel } from '../../../../../lib/scorecard/scorecardGrid';
-import { FONTS, fraunces, interLine, useTheme } from '../../theme';
+import { FONTS, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../../theme';
 import { CardStats } from './CardStats';
 import { ScorecardGrid, type ScorecardRowKind } from './ScorecardGrid';
 import { ScorecardTotals } from './ScorecardTotals';
@@ -57,7 +57,7 @@ export function ReadOnlyCard({
   return (
     <>
       <View style={styles.headingBlock}>
-        <Text style={[styles.heading, { color: colors.text }]} accessibilityRole="header">
+        <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.heading, { color: colors.text }]} accessibilityRole="header">
           {heading}
         </Text>
         {subtitle ? <Text style={[styles.intro, { color: colors.muted }]}>{subtitle}</Text> : null}

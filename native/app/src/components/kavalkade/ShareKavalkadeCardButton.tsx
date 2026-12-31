@@ -99,6 +99,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 10,
   },
-  label: { ...LABEL, fontFamily: FONTS.sansMedium, letterSpacing: -0.35 },
+  label: { flexShrink: 1, ...LABEL, fontFamily: FONTS.sansMedium, letterSpacing: -0.35 },
   dimmed: { opacity: 0.6 },
 });

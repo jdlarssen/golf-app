@@ -35,7 +35,7 @@ import {
   joinRoundsLine,
 } from '../lib/leagueCopy';
 import type { ScreenProps } from '../navigation';
-import { FONTS, PILL, fraunces, interLine, useTheme, withAlpha } from '../theme';
+import { FONTS, PILL, fraunces, interLine, useTheme, withAlpha, TITLE_TEXT_CAP } from '../theme';
 
 export function LeagueJoin({ navigation, route }: ScreenProps<'LeagueJoin'>) {
   const { colors } = useTheme();
@@ -131,7 +131,7 @@ export function LeagueJoin({ navigation, route }: ScreenProps<'LeagueJoin'>) {
   return (
     <ScrollView contentContainerStyle={scroll} testID="league-join-screen">
       <View style={styles.head}>
-        <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="league-join-name">
+        <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="league-join-name">
           {league.name}
         </Text>
         <Text style={[styles.format, { color: colors.muted }]} testID="league-join-format">

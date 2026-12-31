@@ -28,7 +28,7 @@ import {
   REGISTRATION_TYPES,
   type AppRegistrationType,
 } from '../../lib/registrationCopy';
-import { FONTS, interLine, useTheme } from '../../theme';
+import { FONTS, interLine, useTheme, TITLE_TEXT_CAP } from '../../theme';
 import { DesignSwitch, listSwitchOffColor } from '../DesignSwitch';
 import { FoldLine } from './FoldLine';
 import { Note } from './primitives';
@@ -70,7 +70,7 @@ export function RegistrationChoice({
 
   return (
     <View testID="create-registration">
-      <Text style={ui.title}>{REGISTRATION_TEXT.sourceTitle}</Text>
+      <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={ui.title}>{REGISTRATION_TEXT.sourceTitle}</Text>
       {subtitle ? (
         <Text style={[styles.subtitle, { color: colors.muted }]} testID="create-step-subtitle">
           {subtitle}

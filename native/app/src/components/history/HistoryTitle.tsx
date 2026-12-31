@@ -6,7 +6,7 @@
 // står linjene i nettleserens `normal`, som designet: Fraunces 30/500 i sitt
 // eget snitt (`fraunces`, 37 pt) og Inter 13 i 16 pt (`interLine`).
 import { StyleSheet, Text, View } from 'react-native';
-import { FONTS, fraunces, interLine, useTheme } from '../../theme';
+import { FONTS, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../../theme';
 
 export function HistoryTitle({
   title,
@@ -21,7 +21,7 @@ export function HistoryTitle({
   const { colors } = useTheme();
   return (
     <View style={styles.block}>
-      <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+      <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
         {title}
       </Text>
       {subtitle ? (

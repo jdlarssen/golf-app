@@ -1709,7 +1709,7 @@ const styles = StyleSheet.create({
   },
   deliveriesButton: { alignSelf: 'flex-start' },
   deliveriesButtonGap: { marginTop: 2 },
-  pillText14: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold },
+  pillText14: { flexShrink: 1, ...interLine(14, 17), fontFamily: FONTS.sansSemiBold },
   pillText15: { ...interLine(15, 19), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   deliveries: { marginTop: 4 },
   deliveryRow: {
@@ -1733,6 +1733,7 @@ const styles = StyleSheet.create({
   },
   strongKickerRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   strongKicker: {
+    flexShrink: 1,
     ...interLine(12, 15),
     fontFamily: FONTS.sansSemiBold,
   },

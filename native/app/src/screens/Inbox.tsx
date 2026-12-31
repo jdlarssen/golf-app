@@ -56,7 +56,7 @@ import { openScreenTarget } from '../lib/openPushTarget';
 import { useOnResume } from '../lib/useOnResume';
 import { describeWebLinkFailure, openWeb } from '../lib/webLink';
 import type { ScreenProps } from '../navigation';
-import { FONTS, PILL, TAP, fraunces, interLine, useTheme } from '../theme';
+import { FONTS, PILL, TAP, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 type StatusLine = { tone: 'ok' | 'error'; text: string };
 type LoadProblem = 'offline' | 'failed';
@@ -234,7 +234,7 @@ export function Inbox({ navigation }: ScreenProps<'Inbox'>) {
   const empty = data === null || inboxIsEmpty(data);
   const header = (
     <View style={styles.header}>
-      <Text accessibilityRole="header" style={[styles.heading, { color: colors.text }]}>
+      <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} accessibilityRole="header" style={[styles.heading, { color: colors.text }]}>
         {INBOX_TEXT.heading}
       </Text>
       {!empty ? (
