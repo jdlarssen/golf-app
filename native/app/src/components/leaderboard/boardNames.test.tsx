@@ -163,25 +163,47 @@ it('tallet i plassmedaljen og hullnummeret i skins vokser bare til taket', async
 const NBSP = '\u00A0';
 const action = { kind: 'scorecard' as const, label: 'Hull 17' };
 
-// Knappen vokser med skriften. Ved siden av den ble «Alexandra» delt i tre.
+const setWindow = (fontScale: number, width = 402) => act(async () => Dimensions.set({ window: { ...before, width, fontScale } }));
+const soloStrip = (textCap?: number) => (
+  <BoardStrip strip={{ kicker: 'Din runde', text: `2. plass · 2 poeng bak ${NAME}`, action }} finished={false} bottom={0} textCap={textCap} onAction={() => {}} />
+);
+const teamStrip = (textCap?: number, detail = '9 slag bak Lag 2') => (
+  <TeamStrip strip={{ kicker: 'Laget ditt', place: '2. plass', detail, action }} tabular bottomInset={0} textCap={textCap} onAction={() => {}} />
+);
+
+// Ved siden av den store knappen ble «Alexandra» delt i tre. Plassen teksten krever, vokser med
+// skriften, så knappen går ned først når ordene trenger linja. Uten krymping regner Yoga bredden riktig.
 it.each([
-  ['solotavla', <BoardStrip key="s" strip={{ kicker: 'Din runde', text: `2. plass · 2 poeng bak ${NAME}`, action }} finished={false} bottom={0} onAction={() => {}} />],
-  ['lagtavla', <TeamStrip key="l" strip={{ kicker: 'Laget ditt', place: '2. plass', detail: '9 slag bak Lag 2', action }} tabular bottomInset={0} onAction={() => {}} />],
-] as const)('stripa på %s: teksten har hele bredden med stor skrift, og knappen står under', async (_board, strip) => {
-  await setFontScale(1);
-  await render(strip);
-  const text = () => styleOf('board-strip-text');
-  expect([wraps('board-strip'), text().flexBasis]).toEqual([true, 120]);
-  await setFontScale(1.35);
-  expect([wraps('board-strip'), text().flexBasis]).toEqual([true, '100%']);
+  ['solotavla', soloStrip],
+  ['lagtavla', teamStrip],
+] as const)('stripa på %s: plassen til teksten følger skriften og taket', async (_board, strip) => {
+  const text = () => {
+    const { flexBasis, flexShrink, maxWidth } = styleOf('board-strip-text');
+    return { flexBasis, flexShrink, maxWidth };
+  };
+  await setWindow(1);
+  const { rerender } = await render(strip());
+  expect(text()).toEqual({ flexBasis: 120, flexShrink: 1, maxWidth: undefined });
+  await setWindow(1.35);
+  expect(text()).toEqual({ flexBasis: 135, flexShrink: 0, maxWidth: '100%' });
+  await setWindow(3.5);
+  expect(text().flexBasis).toBe(350);
+  await rerender(strip(RESULT_TEXT_CAP));
+  expect(text().flexBasis).toBe(150);
 });
 
-it('stripa på lagtavla: avstanden kan brytes mellom ordene bare med stor skrift', async () => {
-  await setFontScale(1);
-  await render(<TeamStrip strip={{ kicker: 'Laget ditt', place: '2. plass', detail: '9 slag bak Lag 2', action }} tabular bottomInset={0} onAction={() => {}} />);
-  const detail = () => [screen.getByText('2. plass').parent?.props.children].flat().at(-1);
-  expect(detail()).toBe(`${NBSP}· 9${NBSP}slag${NBSP}bak${NBSP}Lag${NBSP}2`);
-  await setFontScale(1.35);
+it('stripa på lagtavla: avstanden brytes mellom ordene bare når den ikke har plass', async () => {
+  const detail = () => String([screen.getByText('2. plass').parent?.props.children].flat().at(-1));
+  const whole = `${NBSP}· 9${NBSP}slag${NBSP}bak${NBSP}Lag${NBSP}2`;
+  await setWindow(1);
+  const { rerender } = await render(teamStrip());
+  expect(detail()).toBe(whole);
+  await setWindow(1.35);
+  expect(detail()).toBe(whole);
+  await rerender(teamStrip(undefined, '9 slag bak Birdiejegerne fra Prøveby'));
+  expect(detail()).toBe(' · 9 slag bak Birdiejegerne fra Prøveby');
+  await setWindow(3.5);
+  await rerender(teamStrip());
   expect(detail()).toBe(' · 9 slag bak Lag 2');
 });
 

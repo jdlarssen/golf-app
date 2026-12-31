@@ -44,6 +44,7 @@ import { RESULT_BOX_TEXT_CAP, RESULT_TEXT_CAP } from './resultTextCap';
 import { HatchBar, TavleLaasIcon } from '../icons/Icons';
 import { LineText } from '../LineText';
 import { useStackedText } from '../../lib/useStackedText';
+import { useStripText } from './useStripText';
 
 /** Plass-kolonnen i tegningen. */
 const PLACE_W = 34;
@@ -427,24 +428,26 @@ export function TeamStrip({
 }) {
   const { colors } = useTheme();
   const ink = colors.onStrongWarm;
-  const stacked = useStackedText();
+  const text = useStripText(textCap);
+  const detail = strip.detail ? ` · ${strip.detail.replace(/\u00A0/g, ' ')}` : null;
+  const breaks = detail !== null && text.breaks(detail, { inset: 32, gap: 10, button: strip.action?.label ?? null });
   return (
     <View
       style={[styles.strip, { backgroundColor: colors.surfaceStrong, paddingBottom: 20 + bottomInset }, inPage ? styles.stripInPage : null]}
       onLayout={(event) => onLayout?.(event.nativeEvent.layout.height)}
       testID="board-strip"
     >
-      <View style={[styles.stripText, stacked && styles.stripTextStacked]} testID="board-strip-text">
+      <View style={[styles.stripText, text.style]} testID="board-strip-text">
         <Text maxFontSizeMultiplier={textCap} style={[styles.stripKicker, { color: withAlpha(ink, 0.8) }]}>
           {strip.kicker}
         </Text>
         {/* «Delt 3. plass · 9 slag bak Lag 2» får ikke plass ved knappen på
             390 pt: da bryter linja heller enn å kutte avstanden, og avstanden
             flytter samlet ned (harde mellomrom), aldri «Lag» uten tallet. Med
-            stor skrift er den bredere enn linja og må brytes mellom ordene. */}
+            stor skrift kan den være bredere enn plassen, og brytes mellom ordene. */}
         <Text maxFontSizeMultiplier={textCap} style={[styles.stripLine, { color: ink }, tabular && styles.tabular]}>
           <Text style={styles.stripPlace}>{strip.place}</Text>
-          {strip.detail ? (stacked ? ` · ${strip.detail.replaceAll(NBSP, ' ')}` : `${NBSP}· ${strip.detail.replace(/ /g, NBSP)}`) : null}
+          {detail === null || breaks ? detail : `${NBSP}· ${detail.slice(3).replace(/ /g, NBSP)}`}
         </Text>
       </View>
       {strip.action ? (
@@ -585,9 +588,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   stripInPage: { position: 'relative', marginTop: 12 },
-  // Med stor skrift har teksten hele bredden, og knappen står under.
+  // Med stor skrift: `useStripText`.
   stripText: { flexGrow: 1, flexShrink: 1, flexBasis: 120, minWidth: 120 },
-  stripTextStacked: { flexShrink: 0, flexBasis: '100%' },
   stripKicker: {
     ...STRIP_KICKER,
     marginTop: STRIP_KICKER.marginTop + STRIP_KICKER_DROP,
