@@ -14,10 +14,14 @@ import type { AddGuestRowsFailure, CreateGuestFailure } from '../data/guests';
 import { GAME_LOCKED, OFFLINE_NOTE } from './rosterCopy';
 import { WEB_LINK_TEXT } from './webLink';
 
+/** Det gjesten må få vite av arrangøren. Likt i et spill og i en cup (`GUEST_TEXT`). */
+export const GUEST_AI_NOTE =
+  'Navnet på gjesten kan stå i rundereferatet og Kavalkaden, som AI-en Claude fra Anthropic skriver.';
+
 /** «Legg til gjest»-skjemaet, ordrett fra `game.players.guestForm`. */
 export const GUEST_FORM = {
   sectionHeading: 'Legg til gjest',
-  hint: 'Gjesten trenger ikke konto. Du oppgir navn og handicap, og markøren i flighten fører scoren. Navnet på gjesten kan stå i rundereferatet og Kavalkaden, som AI-en Claude fra Anthropic skriver.',
+  hint: `Gjesten trenger ikke konto. Du oppgir navn og handicap, og markøren i flighten fører scoren. ${GUEST_AI_NOTE}`,
   nameLabel: 'Navn',
   namePlaceholder: 'Navn på gjesten',
   hcpLabel: 'Handicap',
