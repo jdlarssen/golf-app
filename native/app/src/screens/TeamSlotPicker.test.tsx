@@ -4,6 +4,7 @@
 // knappen sender.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikkene heises over importene */
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Keyboard } from 'react-native';
 import type { FriendItem, FriendsLoadResult } from '../data/friends';
 import type { TeamPageActionResult } from '../data/teamPage';
 import type { ScreenProps } from '../navigation';
@@ -122,4 +123,21 @@ it('et fullt lag står over knappen, og velgeren blir stående', async () => {
 it('knappen nederst står fast bare når det er plass (#3044)', async () => {
   await renderPicker();
   await expectBarFollowsTheRule({ area: 'team-slot', scroll: 'team-slot-scroll', bar: 'team-dock' });
+});
+
+// Luften under et søkefelt går med tastaturet, så «til slutten» ellers er et tomt felt.
+it('knappen lukker tastaturet når den ligger i siden (#3044)', async () => {
+  mockAction = { ok: false, reason: 'team_full' };
+  await renderPicker();
+  await fireEvent.press(screen.getByTestId('team-slot-friend-ingrid'));
+  const dismiss = jest.spyOn(Keyboard, 'dismiss');
+  const layout = (height: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width: 375, height } } });
+  await fireEvent(screen.getByTestId('team-slot'), 'layout', layout(600));
+  dismiss.mockClear();
+  await fireEvent.press(screen.getByTestId('team-slot-submit'));
+  expect(dismiss).not.toHaveBeenCalled();
+  await fireEvent(screen.getByTestId('team-dock'), 'layout', layout(300));
+  await fireEvent.press(screen.getByTestId('team-slot-submit'));
+  expect(dismiss).toHaveBeenCalledTimes(1);
+  dismiss.mockRestore();
 });

@@ -9,7 +9,7 @@
 // sletter den gamle. Ruta sjekker at vennen er din og at laget har plass, så lista er
 // ikke porten. Etterpå går skjermen tilbake til lagsiden (`backTo`), som spør på nytt.
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { type ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, type ScrollView, StyleSheet, Text, View } from 'react-native';
 import { pickerRows } from '../../../../lib/league/pickerRows';
 import { useFixedBar } from '../components/FixedBar';
 import { useBottomInsetUnlessKeyboard, KEYBOARD_SCROLL_PROPS, SearchScrollView } from '../components/KeyboardInset';
@@ -81,6 +81,8 @@ export function TeamSlotPicker({ navigation, route }: ScreenProps<'TeamSlotPicke
 
   const submit = async () => {
     if (!chosen || sending.current) return;
+    // The room under a held search goes with the keyboard: go to the end of the page without it.
+    if (!bar.fixed) Keyboard.dismiss();
     sending.current = true;
     setBusy(true);
     setError(null);
