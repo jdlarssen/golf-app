@@ -152,6 +152,37 @@ export function ownAnswer(team: {
   return team.captain?.closedBy === 'organiser' ? 'team' : 'organiser';
 }
 
+export type TeamNote = 'mustBeAdded' | 'captain' | 'member';
+
+/**
+ * #3192: the box at the bottom of the team page, `null` when no sentence is
+ * true. Someone who said yes and is taken out of the round is told that the
+ * organiser adds them, also with signups closed; in a cup the players are set
+ * there. The captain, and a teammate on the team, read who may change it, as
+ * long as somebody can: signups are open and the captain is in the round. After
+ * the start, and with signups closed, the page has its own text.
+ */
+export function teamNote(team: {
+  kind: 'captain' | 'member';
+  myRowId: string;
+  myStatus: TeamRequestStatus;
+  captain: Pick<AppTeamPagePerson, 'status' | 'closedBy' | 'notInRound'> | null;
+  members: Parameters<typeof ownAnswer>[0]['members'];
+  started: boolean;
+  signupsClosed: boolean;
+  inCup: boolean;
+}): TeamNote | null {
+  if (team.started) return null;
+  const captainOut = team.captain?.notInRound === true;
+  const own = ownAnswer(team);
+  const takenOut =
+    team.kind === 'captain' ? captainOut : own === 'none' && memberState(team.myStatus) !== 'declined';
+  if (takenOut) return team.inCup ? null : 'mustBeAdded';
+  if (team.signupsClosed || captainOut || isTeamClosed(team.captain)) return null;
+  if (team.kind === 'captain') return 'captain';
+  return own === 'in' || own === 'waiting' ? 'member' : null;
+}
+
 export type MenuAction = 'resend' | 'transfer' | 'remove';
 
 /**

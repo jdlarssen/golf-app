@@ -31,6 +31,8 @@ import {
   menuActions,
   orderedMembers,
   ownAnswer,
+  teamNote as teamNoteOf,
+  type TeamNote,
 } from '../../../../lib/games/teamPageModel';
 
 // Reglene bor i `lib/games/teamPageModel.ts`, som nettets lagside også leser (#2840 del 5).
@@ -71,6 +73,12 @@ export function canSwapMember(
 /** «2 av 3 har svart ja»: av dem som er med på laget nå, hvor mange som har sagt ja. */
 export function answeredYes(team: Pick<AppTeamPageTeam, 'game' | 'captain' | 'members'>): { yes: number; of: number } {
   return answeredYesOf(team.captain, team.members, team.game.started);
+}
+
+/** #3192: hvilken setning boksen nederst har, eller `null`. */
+export function teamNote(team: AppTeamPageTeam): TeamNote | null {
+  const { started, signupsClosed, inCup } = team.game;
+  return teamNoteOf({ ...team, started, signupsClosed, inCup: inCup === true });
 }
 
 export type LineupEntry =

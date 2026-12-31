@@ -46,7 +46,8 @@ export type TeamPageRefusal =
   | 'team_full'
   | 'already_registered';
 
-export type TeamPageActionFailure = TeamPageRefusal | WebApiFailure | 'not_found' | 'db_error';
+/** `cup_round`: stengt fordi runden er i en cup. Ruta sier `signup_closed`, og runden sier hvorfor (#3192). */
+export type TeamPageActionFailure = TeamPageRefusal | WebApiFailure | 'not_found' | 'cup_round' | 'db_error';
 
 export type TeamPageActionResult =
   | ({ ok: true } & AppTeamPageAnswer)
@@ -222,7 +223,14 @@ async function act(shortId: string, body: Record<string, unknown>): Promise<Team
   if (call.status === 401) return { ok: false, reason: 'unauthorized' };
   if (call.status === 404) return { ok: false, reason: 'not_found' };
   const { error } = call.body;
+  if (error === 'signup_closed') return { ok: false, reason: await whyClosed(shortId) };
   return REFUSAL_CODES.has(error) ? { ok: false, reason: error as TeamPageRefusal } : { ok: false, reason: 'db_error' };
+}
+
+/** Kommer ikke runden, står svaret fra ruta. */
+async function whyClosed(shortId: string): Promise<'cup_round' | 'signup_closed'> {
+  const now = await fetchTeamPage(shortId, { visit: false });
+  return now.ok && now.view.game.inCup ? 'cup_round' : 'signup_closed';
 }
 
 /** «Fjern fra laget». Plassen blir ledig. */

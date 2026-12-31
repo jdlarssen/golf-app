@@ -54,11 +54,12 @@ import { displayNameForOthers } from '@/lib/users/displayName';
 type RequestStatus = 'pending' | 'approved' | 'rejected' | 'withdrawn';
 
 /**
- * `attachToCaptainTeamCore` has one exit the other team actions do not:
+ * What `attachToCaptainTeamCore` can answer beside the common codes:
  * `team_unknown` — the invitation is real, but we cannot tell which team it
- * belongs to (#1343).
+ * belongs to (#1343). `team_changed` — the player already has a request in the
+ * game, and it is closed or not on this team (#3192). Nothing was done.
  */
-export type AttachTeamResult = AcceptDeclineResult | { ok: false; error: 'team_unknown' };
+export type AttachTeamResult = AcceptDeclineResult | { ok: false; error: 'team_unknown' | 'team_changed' };
 
 /**
  * What the captain's «Fjern fra laget» and «Send på nytt» can answer. #3192:
@@ -524,8 +525,7 @@ export async function attachToCaptainTeamCore(
 
   if (insertError) {
     if (isDuplicateError(insertError)) {
-      // Already attached in a parallel tab: success.
-      return { ok: true };
+      return answerExistingRequest(admin, game.id, userId, captain.id);
     }
     console.error('[attachToCaptainTeam] insert failed', insertError);
     return { ok: false, error: 'db_error' };
@@ -630,6 +630,31 @@ export async function attachToCaptainTeamCore(
 
   expireGameCache(game.id);
   return { ok: true };
+}
+
+/**
+ * #3192: the player already has a request in the game. Already attached in a
+ * parallel tab is a success; a closed one, or one on another team, is not.
+ */
+async function answerExistingRequest(
+  admin: ReturnType<typeof getAdminClient>,
+  gameId: string,
+  userId: string,
+  captainRequestId: string,
+): Promise<AttachTeamResult> {
+  const { data: own, error } = await admin
+    .from('game_registration_requests')
+    .select('status, team_request_id')
+    .eq('game_id', gameId)
+    .eq('user_id', userId)
+    .maybeSingle<{ status: RequestStatus; team_request_id: string | null }>();
+  if (error) {
+    console.error('[attachToCaptainTeam] own request read failed', { gameId, userId, error });
+    return { ok: false, error: 'db_error' };
+  }
+  const onThisTeam =
+    own?.team_request_id === captainRequestId && (own.status === 'pending' || own.status === 'approved');
+  return onThisTeam ? { ok: true } : { ok: false, error: 'team_changed' };
 }
 
 /**

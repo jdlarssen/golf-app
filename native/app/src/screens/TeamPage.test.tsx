@@ -166,7 +166,7 @@ describe('kapteinen', () => {
     expect(screen.getByTestId('team-page-meta')).toHaveTextContent('Onsdagsgolfen · du er ikke påmeldt');
     expect(screen.queryByTestId('team-page-free-0')).toBeNull();
     expect(screen.queryByTestId('team-page-row-r-Per-swap')).toBeNull();
-    expect(screen.queryByTestId('team-page-note')).toBeNull();
+    expect(screen.getByTestId('team-page-note')).toHaveTextContent(ROUND_INVITE_TEXT.organiserMustAdd);
     await openMenu('r-Ola');
     expect(screen.getByTestId('team-menu-transfer')).toBeTruthy();
     expect(screen.queryByTestId('team-menu-remove')).toBeNull();
