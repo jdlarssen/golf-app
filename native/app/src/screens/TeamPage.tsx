@@ -48,6 +48,7 @@ import { ROUND_INVITE_TEXT } from '../lib/roundInviteCopy';
 import {
   TEAM_PAGE_TEXT,
   attachBody,
+  captainStatusLine,
   describeTeamPageFailure,
   describeTeamPageLoadFailure,
   isRetryableTeamPageFailure,
@@ -61,6 +62,7 @@ import {
   canEditTeam,
   canSwapMember,
   freeSlotCount,
+  hasWithdrawnTeam,
   isClosedTeam,
   memberState,
   menuActions,
@@ -339,19 +341,27 @@ function TeamView({
           <View style={[styles.list, { backgroundColor: colors.surface }]} testID="team-page-list">
             {rows.map(({ person, captain }) => {
               const state = memberState(person.status);
+              const withdrawn = captain && hasWithdrawnTeam(person);
               const actions = team.kind === 'captain' && editable ? menuActions(person) : [];
               return (
                 <View key={person.requestId} style={styles.row} testID={`team-page-row-${person.requestId}`}>
-                  <TeamDisc kind="other" label={nameInitials(person.displayName)} size="md" ground={colors.surface} />
+                  <TeamDisc
+                    kind="other"
+                    label={nameInitials(person.displayName)}
+                    size="md"
+                    faded={withdrawn}
+                    ground={colors.surface}
+                    testID={`team-page-row-${person.requestId}-disc`}
+                  />
                   <View style={styles.rowText}>
-                    <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>
+                    <Text style={[styles.rowName, { color: withdrawn ? colors.muted : colors.text }]} numberOfLines={1}>
                       {person.displayName ?? TEAM_PAGE_TEXT.fallbackName}
                     </Text>
                     <Text
                       style={[styles.rowLine, { color: !captain && state === 'pending' ? colors.warningText : colors.muted }]}
                       testID={`team-page-row-${person.requestId}-status`}
                     >
-                      {captain ? TEAM_PAGE_TEXT.captain : memberStatusLine(person)}
+                      {captain ? captainStatusLine(person) : memberStatusLine(person)}
                     </Text>
                   </View>
                   {actions.length > 0 ? (

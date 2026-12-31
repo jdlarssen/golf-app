@@ -48,7 +48,7 @@ function renderTeam(
     per?: { status?: 'approved'; turnedDown?: true; seatOnly?: true; hasSeat?: true; closedBy?: 'self' | 'organiser' };
     kari?: { onOtherTeam?: true };
     ola?: { notInRound: true; hasSeat: undefined };
-    captainStatus?: 'rejected';
+    captainStatus?: 'rejected' | 'withdrawn';
     teamSize?: number;
     members?: [];
     canSignUpOwnTeam?: true;
@@ -69,7 +69,7 @@ function renderTeam(
       inCup={inCup}
       canSignUpOwnTeam={over.canSignUpOwnTeam}
       picker={mode === 'captain' ? { friends: [INGRID], friendLinkPath: null } : null}
-      captain={{ requestId: 'cap-1', userId: 'u-cap', displayName: 'Martin Berg', status: over.captainStatus ?? 'approved', ...(over.captainStatus ? { closedBy: 'organiser' as const } : {}) }}
+      captain={{ requestId: 'cap-1', userId: 'u-cap', displayName: 'Martin Berg', status: over.captainStatus ?? 'approved', ...(over.captainStatus ? { closedBy: over.captainStatus === 'withdrawn' ? ('self' as const) : ('organiser' as const) } : {}) }}
       members={over.members ?? [
         { requestId: 'req-ola', userId: 'u-ola', displayName: 'Ola Kompis', status: 'approved', isGuest: false, hasSeat: true, ...over.ola },
         { requestId: 'req-kari', userId: 'u-kari', displayName: 'Kari Nord', status: 'pending', isGuest: false, ...over.kari },
@@ -313,6 +313,24 @@ describe('TeamDashboardClient — the teammate', () => {
     expect(screen.queryByTestId('team-accept')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Nei takk' })).toBeNull();
     expect(screen.queryByText('Bare kapteinen kan endre laget.')).toBeNull();
+  });
+
+  it('#3192: a captain who withdrew the team is not its captain any more', () => {
+    renderTeam('member', 'req-per', false, false, false, { captainStatus: 'withdrawn' });
+    const row = within(screen.getByTestId('team-row-captain'));
+    expect(row.getByText('Har trukket laget')).toBeInTheDocument();
+    expect(row.getByText('Martin Berg')).toHaveClass('text-muted');
+    expect(screen.queryByText('Kaptein')).toBeNull();
+    const lineup = within(screen.getByRole('list', { name: 'Laget' }));
+    expect(lineup.queryByText('K')).toBeNull();
+    expect(lineup.getByText('Martin')).toHaveClass('text-muted');
+  });
+
+  it("#3192: a captain the organiser turned down is still the team's captain", () => {
+    renderTeam('member', 'req-per', false, false, false, { captainStatus: 'rejected' });
+    const row = within(screen.getByTestId('team-row-captain'));
+    expect(row.getByText('Kaptein')).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Laget' })).getByText('K')).toBeInTheDocument();
   });
 
   it('#3192: a player who can sign up a team of their own has the way there', () => {
