@@ -88,6 +88,24 @@ describe('svaret på invitasjonen', () => {
     expect(onDone).toHaveBeenCalledWith(testID === 'team-invite-accept' ? 'accepted' : 'declined');
   });
 
+  it.each([
+    ['closed', ROUND_INVITE_TEXT.closed],
+    ['cup', ROUND_INVITE_TEXT.closedCup],
+    ['started', ROUND_INVITE_TEXT.locked],
+  ] as const)('#3192: kan ingen svare lenger (%s), står det hvorfor, og knappene er borte', async (closed, text) => {
+    const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    const show = (invited: AppTeamSignupInvited) => <TeamInviteAnswer shortId="k3x9pq" round={ROUND} invited={invited} onDone={onDone} />;
+    // Skjermen spør på nytt etter trykket, og svaret kommer inn i den samme skjermen.
+    const { rerender } = await render(show(INVITED));
+    expect(spoken).not.toHaveBeenCalled();
+    await rerender(show({ ...INVITED, closed }));
+    expect(screen.getByTestId('team-invite-effect')).toHaveTextContent(text);
+    expect(screen.queryByTestId('team-invite-accept')).toBeNull();
+    expect(screen.queryByTestId('team-invite-decline')).toBeNull();
+    expect(spoken.mock.calls).toEqual([[text]]);
+    spoken.mockRestore();
+  });
+
   it('uten nett står feilen, og knappen du trykket sier «Prøv igjen»', async () => {
     mockAnswer = { ok: false, reason: 'offline' };
     await render(<TeamInviteAnswer shortId="k3x9pq" round={ROUND} invited={INVITED} onDone={onDone} />);

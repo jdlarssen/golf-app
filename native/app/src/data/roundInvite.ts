@@ -188,6 +188,10 @@ function readTeamSignup(value: unknown): AppTeamSignup | null {
             ]
           : [],
       ),
+      // #3192: en ny grunn fra en nyere server er fortsatt stengt.
+      ...(typeof value.closed === 'string'
+        ? { closed: value.closed === 'cup' || value.closed === 'started' ? value.closed : ('closed' as const) }
+        : {}),
     };
   }
   return null;

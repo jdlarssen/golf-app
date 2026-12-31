@@ -106,6 +106,10 @@ export function TeamInviteAnswer({
     [invited.requestId, onDone, shortId],
   );
 
+  // #3192: kan ingen svare lenger, står grunnen i stedet for hva et ja gjør.
+  const closed = invited.closed ? CLOSED_TEXT[invited.closed] : null;
+  useAnnounceOnIos(closed);
+
   const retryOn = error && isRetryableTeamFailure(error.reason) ? error.action : null;
 
   return (
@@ -134,47 +138,66 @@ export function TeamInviteAnswer({
           <Text style={[teamStyles.big, { color: colors.text }]} testID="team-invite-ask">
             {inviteTitle(invited.captainName)}
           </Text>
-          <Text style={[teamStyles.body, { color: colors.text }]} testID="team-invite-effect">
-            {inviteBody(invited.joinEffect)}
+          <Text
+            style={[teamStyles.body, { color: colors.text }]}
+            accessibilityLiveRegion="polite"
+            testID="team-invite-effect"
+          >
+            {closed ?? inviteBody(invited.joinEffect)}
           </Text>
         </View>
       </ScrollView>
-      <Dock bottomInset={bottomInset}>
-        {error ? (
-          <Text style={[styles.dockError, { color: colors.danger }]} testID="team-invite-error">
-            {describeTeamSignupFailure(error.reason)}
-          </Text>
-        ) : null}
-        <DockButton
-          label={
-            busy === 'accept'
-              ? TEAM_SIGNUP_TEXT.joining
-              : retryOn === 'accept'
-                ? ROUND_INVITE_TEXT.retry
-                : TEAM_SIGNUP_TEXT.joinTeam
-          }
-          variant="primary"
-          busy={busy !== null}
-          onPress={() => void answer('accept')}
-          testID="team-invite-accept"
-        />
-        <DockButton
-          label={
-            busy === 'decline'
-              ? TEAM_SIGNUP_TEXT.declining
-              : retryOn === 'decline'
-                ? ROUND_INVITE_TEXT.retry
-                : TEAM_SIGNUP_TEXT.noThanks
-          }
-          variant="line"
-          busy={busy !== null}
-          onPress={() => void answer('decline')}
-          testID="team-invite-decline"
-        />
-      </Dock>
+      {closed === null ? (
+        <Dock bottomInset={bottomInset}>
+          {error ? (
+            <Text style={[styles.dockError, { color: colors.danger }]} testID="team-invite-error">
+              {describeTeamSignupFailure(error.reason)}
+            </Text>
+          ) : null}
+          <DockButton
+            label={
+              busy === 'accept'
+                ? TEAM_SIGNUP_TEXT.joining
+                : retryOn === 'accept'
+                  ? ROUND_INVITE_TEXT.retry
+                  : TEAM_SIGNUP_TEXT.joinTeam
+            }
+            variant="primary"
+            busy={busy !== null}
+            onPress={() => void answer('accept')}
+            testID="team-invite-accept"
+          />
+          <DockButton
+            label={
+              busy === 'decline'
+                ? TEAM_SIGNUP_TEXT.declining
+                : retryOn === 'decline'
+                  ? ROUND_INVITE_TEXT.retry
+                  : TEAM_SIGNUP_TEXT.noThanks
+            }
+            variant="line"
+            busy={busy !== null}
+            onPress={() => void answer('decline')}
+            testID="team-invite-decline"
+          />
+        </Dock>
+      ) : null}
     </View>
   );
 }
+
+/** Leser teksten opp på iPhone når den kommer. Android leser den av `accessibilityLiveRegion`. */
+function useAnnounceOnIos(text: string | null) {
+  useEffect(() => {
+    if (text !== null && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(text);
+  }, [text]);
+}
+
+const CLOSED_TEXT = {
+  closed: ROUND_INVITE_TEXT.closed,
+  cup: ROUND_INVITE_TEXT.closedCup,
+  started: ROUND_INVITE_TEXT.locked,
+} as const satisfies Record<NonNullable<AppTeamSignupInvited['closed']>, string>;
 
 /**
  * #3192: invitasjonen er besvart. Beskjeden står til spilleren selv går videre: «Se laget»
@@ -195,10 +218,7 @@ export function TeamInviteAnswered({
   const bottomInset = useBottomInsetUnlessKeyboard();
   const text = answered.outcome === 'decided' ? TEAM_SIGNUP_TEXT.inviteDecided : TEAM_SIGNUP_TEXT.inviteDeclined;
 
-  // Android leser den av `accessibilityLiveRegion`.
-  useEffect(() => {
-    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(text);
-  }, [text]);
+  useAnnounceOnIos(text);
 
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]} testID="team-answered">

@@ -115,12 +115,19 @@ describe('fetchRoundInvite', () => {
   it.each([
     ['skjemaet', FORM],
     ['invitasjonen', INVITED],
+    ['en invitasjon som ikke kan besvares (#3192)', { ...INVITED, closed: 'cup' }],
   ])('%s følger med', async (_label, teamSignup) => {
     respondWith(200, { ...VIEW, offer: 'web', teamSignup, hasTeamPage: true });
     expect(await invite().fetchRoundInvite(SHORT_ID)).toEqual({
       ok: true,
       view: { ...READ, offer: 'web', teamSignup, hasTeamPage: true },
     });
+  });
+
+  it('#3192: en ukjent grunn til at svaret er stengt, er fortsatt stengt', async () => {
+    respondWith(200, { ...VIEW, offer: 'web', teamSignup: { ...INVITED, closed: 'noe_nytt' }, hasTeamPage: true });
+    const result = await invite().fetchRoundInvite(SHORT_ID);
+    expect(result.ok && result.view.teamSignup).toEqual({ ...INVITED, closed: 'closed' });
   });
 
   it.each([
