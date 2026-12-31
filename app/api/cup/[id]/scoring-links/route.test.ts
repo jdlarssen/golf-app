@@ -27,6 +27,7 @@ let ownCard = true;
 /** The round is saved again between the read of the card and the write. */
 let goneMeanwhile = false;
 let modeConfig: object | null = null;
+let fromTen = false;
 let akselPlays = false;
 const fake = createAdminClientMock({
   respond(op: QueryOp) {
@@ -43,6 +44,7 @@ const fake = createAdminClientMock({
         client_updated_at: 't1',
         scoring_link_id,
       });
+      if (fromTen) return { data: [10, 11, 12].flatMap((hole) => [stroke('tuva', hole, 'link'), stroke('selma', hole, 'link')]) };
       return {
         data: [
           stroke('tuva', 11, 'link'),
@@ -103,6 +105,7 @@ beforeEach(() => {
   goneMeanwhile = false;
   modeConfig = null;
   akselPlays = false;
+  fromTen = false;
   created = {};
   fake.reset();
   rpc.mockClear();
@@ -147,6 +150,11 @@ describe('/api/cup/[id]/scoring-links', () => {
         },
       ],
     });
+  });
+
+  it('a group that went out on hole 10 goes on from there (#3174)', async () => {
+    fromTen = true;
+    expect((await (await GET(request('GET'), ctx)).json()).groups[0].nextHole).toBe(13);
   });
 
   it('needs one stroke per team on a team-ball hole', async () => {

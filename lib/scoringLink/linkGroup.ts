@@ -29,6 +29,6 @@ export type ScoringLinkGroup = {
   hadLink: boolean;
   /** Also after the link is turned off: the strokes stay. */
   linkStrokes: LinkStroke[];
-  /** The first hole where a player has no stroke. The last hole when none is missing. */
+  /** The next hole where a player has no stroke. The last hole when none is missing. */
   nextHole: number;
 };
