@@ -30,6 +30,8 @@ export function FinishedCupDayCard({ entry }: { entry: CupDayEntry }) {
   return (
     <GameRowCard
       href={`/cup/${entry.tournamentId}`}
+      cardClassName="px-[min(1.5rem,7.5vw)]"
+      wrapTrailing={badge !== null}
       title={entry.cupName}
       meta={
         <>
@@ -48,7 +50,7 @@ export function FinishedCupDayCard({ entry }: { entry: CupDayEntry }) {
           <span
             data-testid="finished-cupday-badge"
             data-win={badge.isWin}
-            className={`shrink-0 max-w-[45%] text-right text-sm font-medium leading-snug ${
+            className={`ml-auto shrink-0 max-w-[min(100%,max(45%,6.5rem))] text-right text-sm font-medium leading-snug ${
               badge.isWin ? 'text-accent-text' : 'text-muted'
             }`}
           >
