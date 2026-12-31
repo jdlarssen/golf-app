@@ -1,7 +1,8 @@
 import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { completeHoles } from '@/lib/cup/matchStanding';
-import { nextUnfilledHole } from '@/lib/games/nextHole';
+import { holeNumbersForRange } from '@/lib/games/holeScope';
+import { groupOrder } from '@/lib/games/nextHole';
 import { FULL_ROUND } from '@/lib/scoring/holeSegment';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import { APP_BASE_URL } from '@/lib/mail/i18n';
@@ -30,11 +31,11 @@ function linkUrl(key: string): string {
 }
 
 /** A round card is the whole course. */
-const LAST_HOLE = 18;
+const HOLES = holeNumbersForRange(FULL_ROUND);
 
-/** The next hole somebody lacks strokes on, by the same rule as the round's own button, or the last one. */
-function nextHole(filled: ReadonlySet<number>): number {
-  return nextUnfilledHole(FULL_ROUND, filled) ?? LAST_HOLE;
+/** The next hole somebody lacks strokes on, in the order the group plays, or the last one. */
+function nextHole(entered: ReadonlySet<number>, complete: ReadonlySet<number>): number {
+  return groupOrder(HOLES, 'first_tee', entered).find((hole) => !complete.has(hole)) ?? FULL_ROUND.to;
 }
 
 /** Every group in the cup with the link that works, if there is one, as `userId` sees it. */
@@ -97,6 +98,7 @@ export async function listScoringLinks(tournamentId: string, userId: string): Pr
           clientUpdatedAt: stroke.client_updated_at,
         })),
       nextHole: nextHole(
+        new Set(own.map((stroke) => stroke.hole_number)),
         completeHoles(
           own.map((stroke) => ({ userId: stroke.user_id, holeNumber: stroke.hole_number, gross: stroke.strokes })),
           game.game_players.map((player) => ({
