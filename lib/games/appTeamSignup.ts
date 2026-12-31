@@ -149,5 +149,10 @@ async function loadInvited(shortId: string, userId: string): Promise<AppTeamSign
     teamName: team.teamName,
     joinEffect: team.game.joinEffect,
     members,
+    ...(team.game.started
+      ? { closed: 'started' as const }
+      : team.game.signupsClosed
+        ? { closed: team.game.inCup ? ('cup' as const) : ('closed' as const) }
+        : {}),
   };
 }

@@ -572,6 +572,21 @@ describe('GET /api/pamelding/[shortId]: the team screens (#2840)', () => {
     expect(JSON.stringify(body)).not.toContain(FRIEND_A);
   });
 
+  it.each<[string, Record<string, boolean>, string]>([
+    ['signups are closed', { signupsClosed: true, started: false }, 'closed'],
+    ['the round is in a cup', { signupsClosed: true, started: false, inCup: true }, 'cup'],
+    ['the round has started', { signupsClosed: true, started: true }, 'started'],
+  ])('#3192: an invitation nobody can answer says so: %s', async (_name, game, closed) => {
+    getGameByShortIdMock.mockResolvedValue(makeGame(TEAM_ROUND));
+    vi.mocked(loadSignupFacts).mockResolvedValue({ ...NO_LINK, requestView: 'captain_invited' });
+    ownRow = { status: 'pending', is_team_captain: false, team_request_id: 'captain-row' };
+    loadTeamDashboardMock.mockResolvedValue({
+      kind: 'member', game: { id: GAME_ID, shortId: SHORT_ID, name: 'x', courseName: null, joinEffect: 'instant', ...game },
+      myRowId: REQUEST_ID, myStatus: 'pending', teamName: 'Martins lag', captain: null, members: [],
+    });
+    expect((await (await get()).json()).teamSignup.closed).toBe(closed);
+  });
+
   it.each<[string, () => void]>([
     ['a solo round', () => {}],
     ['a team round you are on', () => {

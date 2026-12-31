@@ -93,6 +93,11 @@ export type AppTeamSignupInvited = {
   joinEffect: 'instant' | 'approval';
   /** The captain first, then the teammates, you among them. */
   members: AppTeamSignupMember[];
+  /**
+   * #3192: nobody can answer now, and why: signups are closed, the round is in
+   * a cup, or it has started. Absent while an answer goes through.
+   */
+  closed?: 'closed' | 'cup' | 'started';
 };
 
 export type AppTeamSignup = AppTeamSignupForm | AppTeamSignupInvited;
