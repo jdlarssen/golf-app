@@ -2,6 +2,7 @@
 // hvem som er deg har Type A-tester (`teamSignupCopy.test.ts`, `teamLineup.test.ts`).
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikkene heises over importene */
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 import type { AppTeamSignupInvited } from '../../../../../lib/games/appRoundInviteView';
 import type { TeamSignupResult } from '../../data/roundInvite';
 import { ROUND_INVITE_TEXT } from '../../lib/roundInviteCopy';
@@ -118,11 +119,15 @@ describe('#3192: invitasjonen er besvart', () => {
   ] as const)('%s: «%s», med veien til laget og til påmeldingen', async (outcome, text) => {
     const onSeeTeam = jest.fn();
     const onToSignup = jest.fn();
+    const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
     await render(
       <TeamInviteAnswered round={ROUND} answered={{ outcome, teamName: 'Birdie-jegerne' }} onSeeTeam={onSeeTeam} onToSignup={onToSignup} />,
     );
     expect(screen.getByTestId('team-answered-title')).toHaveTextContent('Birdie-jegerne');
     expect(screen.getByTestId('team-answered-text')).toHaveTextContent(text);
+    // iPhone har ingen live-region, så beskjeden leses opp én gang når den kommer.
+    expect(spoken.mock.calls).toEqual([[text]]);
+    spoken.mockRestore();
     await fireEvent.press(screen.getByTestId('team-answered-see-team'));
     expect(onSeeTeam).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByTestId('team-answered-to-signup'));

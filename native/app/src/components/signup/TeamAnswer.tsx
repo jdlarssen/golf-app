@@ -5,8 +5,8 @@
 //  - `TeamInviteAnswered`: invitasjonen er besvart, av deg eller før du rakk det (#3192).
 //  - `TeamSent`: «Laget er sendt til arrangøren», med svaret per venn (flate 1, «Sendt»).
 //  - `TeamRoundFull`: «Runden er full» i stedet for skjemaet (flate 1, «Runden er full»).
-import { useCallback, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { AppRoundInviteView, AppTeamSignupInvited } from '../../../../../lib/games/appRoundInviteView';
 import { nameInitials } from '../../../../../lib/names/initials';
 import { acceptTeamInvite, declineTeamInvite } from '../../data/roundInvite';
@@ -193,6 +193,12 @@ export function TeamInviteAnswered({
 }) {
   const { colors } = useTheme();
   const bottomInset = useBottomInsetUnlessKeyboard();
+  const text = answered.outcome === 'decided' ? TEAM_SIGNUP_TEXT.inviteDecided : TEAM_SIGNUP_TEXT.inviteDeclined;
+
+  // Android leser den av `accessibilityLiveRegion`.
+  useEffect(() => {
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(text);
+  }, [text]);
 
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]} testID="team-answered">
@@ -204,7 +210,7 @@ export function TeamInviteAnswered({
             accessibilityLiveRegion="polite"
             testID="team-answered-text"
           >
-            {answered.outcome === 'decided' ? TEAM_SIGNUP_TEXT.inviteDecided : TEAM_SIGNUP_TEXT.inviteDeclined}
+            {text}
           </Text>
         </View>
       </ScrollView>
