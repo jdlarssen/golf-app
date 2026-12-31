@@ -8,6 +8,7 @@ import {
   groupPlayOrder,
   latestCompleteHole,
   matchStrokesOnHole,
+  nextHoleOrder,
   resultForSide,
   seatStrokesOnHole,
   sideOf,
@@ -311,12 +312,16 @@ export function matchOverview(
 /**
  * Hullet gruppa er på når det ikke finnes et siste hull: hullet det første slaget
  * står på, og hull 1 før det. Er starten ukjent mot slutten av runden
- * (`groupPlayOrder`), er det et av hullene som står igjen.
+ * (`groupPlayOrder`), er det hullet etter det høyeste når gruppa er på vei fra
+ * hull 1 (`nextHoleOrder`), ellers det laveste av dem som står igjen.
  */
 function holeInPlay(scores: readonly LocalScore[]): number {
   const begun = new Set(scores.filter((score) => score.strokes != null).map((score) => score.holeNumber));
   const left = Array.from({ length: 18 }, (_, i) => i + 1).find((hole) => !begun.has(hole));
-  if (left !== undefined && groupPlayOrder(standingScores(scores)) === null) return left;
+  const played = standingScores(scores);
+  if (left !== undefined && groupPlayOrder(played) === null) {
+    return nextHoleOrder(played) === null ? left : Math.max(...begun) + 1;
+  }
   return scores.find((score) => score.strokes != null)?.holeNumber ?? 1;
 }
 

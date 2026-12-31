@@ -300,6 +300,17 @@ export function groupPlayOrder(scores: readonly StandingScore[]): readonly numbe
 }
 
 /**
+ * The order to look for the group's next hole in, or `null` when it cannot be
+ * told. Holes the group skipped can hide the order towards the end of the round
+ * (`groupPlayOrder`). With a stroke on hole 1 and none on 18, the group is still
+ * on its way from hole 1, so the next hole is after the highest one played.
+ */
+export function nextHoleOrder(scores: readonly StandingScore[]): readonly number[] | null {
+  const has = (hole: number) => scores.some((s) => s.gross !== null && s.holeNumber === hole);
+  return groupPlayOrder(scores) ?? (has(1) && !has(COURSE.length) ? COURSE : null);
+}
+
+/**
  * The last hole the group finished. `null` before the first, and when the order
  * they play in cannot be known: then no hole is named. A group that started on
  * hole 10 and has played 10–18 and 1–2, is on hole 2, not 18. An empty hole on
