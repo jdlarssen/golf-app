@@ -17,6 +17,7 @@ import { INVITE_EMAIL } from '../../lib/guestCopy';
 import { TAP, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 import { Field, MiniChip } from './primitives';
+import { LineText } from '../LineText';
 
 /** Skjemaet under kortene. `room` = `inviteEmailRoom(...)`. */
 export function InviteEmailForm({
@@ -100,13 +101,12 @@ export function InviteEmailList({
                 i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider } : null,
               ]}
             >
-              <Text
+              <LineText
                 style={[ui.body, styles.email, noRoom ? { color: colors.muted } : null]}
-                numberOfLines={1}
                 testID={`create-email-${i}`}
               >
                 {email}
-              </Text>
+              </LineText>
               {noRoom ? <MiniChip>{INVITE_EMAIL.noRoom}</MiniChip> : null}
               <Tap
                 testID={`create-email-remove-${i}`}

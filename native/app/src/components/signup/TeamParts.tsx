@@ -12,9 +12,11 @@ import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { Tap } from '../Tap';
 import { fetchOwnProfile } from '../../data/profile';
 import { useSession } from '../../session';
+import { useStackedText } from '../../lib/useStackedText';
 import { TEAM_SIGNUP_TEXT } from '../../lib/teamSignupCopy';
 import { DISC_TEXT_CAP, FONTS, PILL, fraunces, interLine, useTheme } from '../../theme';
 import { UtslagHakeIcon } from '../icons/Icons';
+import { LineText } from '../LineText';
 
 export type DiscKind = 'me' | 'other' | 'empty' | 'unknown';
 
@@ -89,6 +91,9 @@ export const TeamDisc = forwardRef<
   );
 });
 
+/** Et navn på ti bokstaver får plass i halve bredden, 163 pt på 375, opp til 2,37. */
+const CELL_NAME_TEXT_CAP = 2.3;
+
 /** Én plass i oppstillingen: skiva og navnet under. */
 export function LineupCell({
   name,
@@ -106,12 +111,14 @@ export function LineupCell({
   testID?: string;
 }) {
   const { colors } = useTheme();
+  const stacked = useStackedText();
+  const cell = [styles.cell, stacked && styles.cellHalf];
   const body = (
     <>
       {children}
-      <Text style={[styles.cellName, { color: muted ? colors.muted : colors.text }]} numberOfLines={1}>
+      <LineText maxFontSizeMultiplier={CELL_NAME_TEXT_CAP} style={[styles.cellName, { color: muted ? colors.muted : colors.text }]}>
         {name}
-      </Text>
+      </LineText>
     </>
   );
   return onPress ? (
@@ -119,13 +126,13 @@ export function LineupCell({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
-      style={styles.cell}
+      style={cell}
       testID={testID}
     >
       {body}
     </Tap>
   ) : (
-    <View style={styles.cell} testID={testID} accessible={accessibilityLabel != null} accessibilityLabel={accessibilityLabel}>
+    <View style={cell} testID={testID} accessible={accessibilityLabel != null} accessibilityLabel={accessibilityLabel}>
       {body}
     </View>
   );
@@ -136,12 +143,14 @@ export function LineupCell({
  * første, så skivene står like store og på samme sted uansett lagstørrelse.
  */
 export function Lineup({ children, testID }: { children: ReactNode[]; testID?: string }) {
-  const spare = Math.max(0, 4 - children.length);
+  const stacked = useStackedText();
+  // To og to med stor skrift: i fire kolonner får et navn 77 pt.
+  const spare = stacked ? children.length % 2 : Math.max(0, 4 - children.length);
   return (
-    <View style={styles.lineup} testID={testID}>
+    <View style={[styles.lineup, stacked && styles.lineupWraps]} testID={testID}>
       {children}
       {Array.from({ length: spare }, (_, i) => (
-        <View key={`spare-${i}`} style={styles.cell} />
+        <View key={`spare-${i}`} style={[styles.cell, stacked && styles.cellHalf]} />
       ))}
     </View>
   );
@@ -307,7 +316,9 @@ const styles = StyleSheet.create({
   // `.lineup`: fire kolonner, 8 mellom, 18 over, 16 fra kanten, 4 under.
   lineup: { flexDirection: 'row', gap: 8, paddingTop: 18, paddingHorizontal: 16, paddingBottom: 4 },
   cell: { flex: 1, alignItems: 'center', gap: 6, minHeight: 84 },
-  cellName: { ...interLine(13, 16), fontFamily: FONTS.sans },
+  lineupWraps: { flexWrap: 'wrap', rowGap: 16 },
+  cellHalf: { flexGrow: 1, flexShrink: 1, flexBasis: '40%' },
+  cellName: { textAlign: 'center', ...interLine(13, 16), fontFamily: FONTS.sans },
   // `.dock`: 12 over, 16 fra kanten, 18 under, og en strek over.
   dock: { paddingTop: 12, paddingHorizontal: 16, borderTopWidth: 1, gap: 8 },
   // `.btn`: minst 52 pt, helt runde ender, 16/600.

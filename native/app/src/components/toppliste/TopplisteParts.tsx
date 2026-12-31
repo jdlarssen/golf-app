@@ -14,6 +14,7 @@ import { TOPPLISTE_TABS } from '../../lib/toppliste';
 import { TOPPLISTE_TEXT } from '../../lib/topplisteCopy';
 import { DISC_TEXT_CAP, FONTS, PILL, fraunces, interLine, TAP, useTheme, withAlpha } from '../../theme';
 import { RankMedal } from '../RankMedal';
+import { LineText } from '../LineText';
 
 /** Metallene og krem-tonene på skogflaten er like i begge drakter (designet). Æreslista (#2894) deler dem. */
 export const GOLD = '#C9A961';
@@ -85,12 +86,12 @@ export function TopplisteYou({ you }: { you: TopplisteYouModel }) {
         <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.youInitials, { color: colors.primary }]}>{you.initials}</Text>
       </View>
       <View style={styles.flex}>
-        <Text numberOfLines={1} style={[styles.youTitle, { color: colors.text }]}>
+        <LineText style={[styles.youTitle, { color: colors.text }]}>
           {you.title}
-        </Text>
-        <Text numberOfLines={1} style={[styles.youDetail, { color: colors.muted }]}>
+        </LineText>
+        <LineText style={[styles.youDetail, { color: colors.muted }]}>
           {you.detail}
-        </Text>
+        </LineText>
       </View>
     </View>
   );
@@ -116,12 +117,12 @@ export function TopplisteLeader({ leader }: { leader: TopplisteLeaderModel }) {
         <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={styles.leaderInitials}>{leader.initials}</Text>
       </View>
       <View style={styles.flex}>
-        <Text numberOfLines={1} style={styles.leaderLabel}>
+        <LineText style={styles.leaderLabel}>
           {leader.label}
-        </Text>
-        <Text numberOfLines={1} style={[styles.leaderName, { color: colors.onStrongWarm }]}>
+        </LineText>
+        <LineText style={[styles.leaderName, { color: colors.onStrongWarm }]}>
           {leader.name}
-        </Text>
+        </LineText>
       </View>
       <View style={styles.leaderCount} importantForAccessibility="no-hide-descendants">
         <Text style={styles.leaderValue}>{leader.value}</Text>
@@ -164,9 +165,9 @@ export function TopplisteList({ rows }: { rows: readonly TopplisteRowModel[] }) 
           </View>
           <View style={styles.rowMiddle} importantForAccessibility="no-hide-descendants">
             <View style={styles.nameLine}>
-              <Text numberOfLines={1} style={[styles.name, { color: colors.text }]}>
+              <LineText style={[styles.name, { color: colors.text }]}>
                 {row.name}
-              </Text>
+              </LineText>
               {row.isViewer ? (
                 <View style={[styles.youPill, { backgroundColor: colors.primary }]}>
                   <Text style={[styles.youPillText, { color: colors.onPrimary }]}>{TOPPLISTE_TEXT.you}</Text>
@@ -211,12 +212,12 @@ export function TopplisteEmpty({
       style={[styles.empty, { backgroundColor: colors.surfaceStrong }]}
       testID={testID}
     >
-      <Text numberOfLines={1} accessibilityRole="header" style={[styles.emptyHeading, { color: colors.onStrongWarm }]}>
+      <LineText accessibilityRole="header" style={[styles.emptyHeading, { color: colors.onStrongWarm }]}>
         {heading}
-      </Text>
-      <Text numberOfLines={1} style={[styles.emptyBody, { color: withAlpha(CREAM, 0.85) }]}>
+      </LineText>
+      <LineText style={[styles.emptyBody, { color: withAlpha(CREAM, 0.85) }]}>
         {body}
-      </Text>
+      </LineText>
     </View>
   );
 }
@@ -240,12 +241,12 @@ export function TopplisteMessage({
       style={[styles.card, styles.message, { backgroundColor: colors.surface, borderColor: colors.border }]}
       testID={testID}
     >
-      <Text numberOfLines={1} accessibilityRole="header" style={[styles.messageHeading, { color: colors.text }]}>
+      <LineText accessibilityRole="header" style={[styles.messageHeading, { color: colors.text }]}>
         {heading}
-      </Text>
-      <Text numberOfLines={1} style={[styles.messageBody, { color: colors.muted }]}>
+      </LineText>
+      <LineText style={[styles.messageBody, { color: colors.muted }]}>
         {body}
-      </Text>
+      </LineText>
       <Tap
         accessibilityRole="button"
         onPress={onRetry}

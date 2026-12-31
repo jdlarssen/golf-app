@@ -11,6 +11,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import { ChevronIcon } from '../icons/Icons';
 import { FONTS, interLine, useTheme } from '../../theme';
+import { LineText } from '../LineText';
 
 export function FoldLine({
   label,
@@ -61,9 +62,8 @@ export function FoldLine({
         style={[styles.field, { backgroundColor: colors.surface, borderColor: colors.fieldBorder }]}
       >
         {lead}
-        <Text
+        <LineText
           testID={valueTestID}
-          numberOfLines={1}
           style={[
             ui.body,
             styles.value,
@@ -71,7 +71,7 @@ export function FoldLine({
           ]}
         >
           {valueText}
-        </Text>
+        </LineText>
         {disabled ? null : (
           <ChevronIcon color={colors.muted} size={16} direction={open ? 'up' : 'down'} testID={`${testID}-arrow`} />
         )}

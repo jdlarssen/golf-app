@@ -20,6 +20,7 @@ import type { Settlement } from '../../../../../lib/scoring/settlement';
 import { useTheme } from '../../theme';
 import { CardChevron, CardRow, firstOf, type CardOwnerOf } from './CardRow';
 import { SettlementCard } from './SettlementCard';
+import { LineText } from '../LineText';
 
 export function BingoBangoBongoView({
   result,
@@ -65,9 +66,9 @@ export function BingoBangoBongoView({
             {player.rank}
           </Text>
           <View style={styles.detail}>
-            <Text style={ui.body} numberOfLines={1}>
+            <LineText style={ui.body}>
               {nameOf(player.userId)}
-            </Text>
+            </LineText>
             <Text
               style={[ui.muted, ui.num]}
               testID={`bbb-player-${player.userId}-breakdown`}

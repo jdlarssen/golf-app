@@ -6,6 +6,7 @@ import type { AppCupSummary } from '../../../../../lib/cup/appCupView';
 import { homeCupLine } from '../../lib/cupCopy';
 import { FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
 import { ChevronIcon } from '../icons/Icons';
+import { LineText } from '../LineText';
 
 export function CupHomeRow({ cup, onPress }: { cup: AppCupSummary; onPress: () => void }) {
   const { colors } = useTheme();
@@ -19,9 +20,9 @@ export function CupHomeRow({ cup, onPress }: { cup: AppCupSummary; onPress: () =
       testID={`home-cup-${cup.id}`}
     >
       <View style={styles.text}>
-        <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
+        <LineText style={[styles.name, { color: colors.text }]}>
           {cup.name}
-        </Text>
+        </LineText>
         <Text style={[styles.line, { color: colors.muted }]} testID={`home-cup-line-${cup.id}`}>
           {line}
         </Text>

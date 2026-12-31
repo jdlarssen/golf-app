@@ -11,9 +11,11 @@ import { LEAGUE_TEXT, homeRoundLine } from '../../lib/leagueCopy';
 import { FONTS, TAP, interLine, useTheme } from '../../theme';
 import { ChevronIcon } from '../icons/Icons';
 import { PlayedPill } from './LeaguePills';
+import { LineText, useWrappingRow } from '../LineText';
 
 export function LeagueHomeRow({ league, onPress }: { league: AppLeagueSummary; onPress: () => void }) {
   const { colors } = useTheme();
+  const wrap = useWrappingRow();
   const open = league.openRound;
   const line = open
     ? homeRoundLine(open.label, open.closesAt)
@@ -29,13 +31,13 @@ export function LeagueHomeRow({ league, onPress }: { league: AppLeagueSummary; o
       accessibilityRole="button"
       // Pillen er en del av raden for skjermleseren også: navn, runde og om du har spilt.
       accessibilityLabel={[league.name, line, open ? stateText : null].filter(Boolean).join('. ')}
-      style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
+      style={[styles.row, wrap.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
       testID={`home-league-${league.id}`}
     >
-      <View style={styles.text}>
-        <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
+      <View style={[styles.text, wrap.text]}>
+        <LineText style={[styles.name, { color: colors.text }]}>
           {league.name}
-        </Text>
+        </LineText>
         <Text style={[styles.line, { color: colors.muted }]} testID={`home-league-line-${league.id}`}>
           {line}
         </Text>

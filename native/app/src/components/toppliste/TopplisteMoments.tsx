@@ -13,6 +13,7 @@ import { TOPPLISTE_TEXT } from '../../lib/topplisteCopy';
 import { FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../../theme';
 import { AchievementBadge } from '../history/AchievementBadge';
 import { ChevronIcon } from '../icons/Icons';
+import { LineText } from '../LineText';
 
 /** Én rad: merket, navnet («Du» på din egen), datoen og slaget. Æreslista bruker den samme. */
 export function MomentRow({ row, last, testID }: { row: MomentRowModel; last: boolean; testID: string }) {
@@ -32,9 +33,9 @@ export function MomentRow({ row, last, testID }: { row: MomentRowModel; last: bo
       <AchievementBadge mark={row.mark} earned />
       <View style={styles.rowMiddle} importantForAccessibility="no-hide-descendants">
         <View style={styles.nameLine}>
-          <Text numberOfLines={1} style={[styles.name, { color: colors.text }]}>
+          <LineText style={[styles.name, { color: colors.text }]}>
             {row.name}
-          </Text>
+          </LineText>
           {row.isViewer ? (
             <View style={[styles.youPill, { backgroundColor: colors.primary }]}>
               <Text style={[styles.youPillText, { color: colors.onPrimary }]}>{TOPPLISTE_TEXT.you}</Text>
@@ -42,10 +43,10 @@ export function MomentRow({ row, last, testID }: { row: MomentRowModel; last: bo
           ) : null}
           <Text style={[styles.date, { color: muted }]}>{row.date}</Text>
         </View>
-        <Text numberOfLines={1} style={styles.detail}>
+        <LineText style={styles.detail}>
           <Text style={[styles.shot, { color: colors.text }]}>{row.shot}</Text>
           <Text style={[styles.where, { color: muted }]}>{row.where}</Text>
-        </Text>
+        </LineText>
       </View>
     </View>
   );
@@ -72,19 +73,19 @@ export function TopplisteMoments({
     >
       {/* Med rader har toppen en skillelinje under seg; i «Ingen ennå» og feilen (tegningen) står meldingen rett under. */}
       <View style={model.state === 'list' ? [styles.head, styles.headRule, { borderBottomColor: colors.divider }] : styles.head}>
-        <Text numberOfLines={1} accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+        <LineText accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
           {model.title}
-        </Text>
-        <Text numberOfLines={1} style={[styles.subtitle, { color: colors.muted }]}>
+        </LineText>
+        <LineText style={[styles.subtitle, { color: colors.muted }]}>
           {model.subtitle}
-        </Text>
+        </LineText>
       </View>
 
       {model.state === 'failed' ? (
         <View accessibilityRole="alert" style={styles.failed} testID="toppliste-moments-failed">
-          <Text numberOfLines={1} style={[styles.message, { color: colors.muted }]}>
+          <LineText style={[styles.message, { color: colors.muted }]}>
             {TOPPLISTE_TEXT.momentsFailed}
-          </Text>
+          </LineText>
           <Tap
             accessibilityRole="button"
             onPress={onRetry}
@@ -95,9 +96,9 @@ export function TopplisteMoments({
           </Tap>
         </View>
       ) : model.state === 'empty' ? (
-        <Text numberOfLines={1} style={[styles.empty, { color: colors.muted }]} testID="toppliste-moments-empty">
+        <LineText style={[styles.empty, { color: colors.muted }]} testID="toppliste-moments-empty">
           {model.emptyText}
-        </Text>
+        </LineText>
       ) : (
         <>
           {model.rows.map((row, index) => (
@@ -133,12 +134,12 @@ export function TopplisteMoments({
         testID="toppliste-aeresliste-link"
       >
         <View style={styles.linkText}>
-          <Text numberOfLines={1} style={[styles.linkTitle, { color: colors.text }]}>
+          <LineText style={[styles.linkTitle, { color: colors.text }]}>
             {TOPPLISTE_TEXT.aeresHeading}
-          </Text>
-          <Text numberOfLines={1} style={[styles.linkSubtitle, { color: colors.muted }]}>
+          </LineText>
+          <LineText style={[styles.linkSubtitle, { color: colors.muted }]}>
             {TOPPLISTE_TEXT.aeresLinkSubtitle}
-          </Text>
+          </LineText>
         </View>
         <ChevronIcon direction="right" color={colors.primary} size={16} strokeWidth={2} />
       </Tap>

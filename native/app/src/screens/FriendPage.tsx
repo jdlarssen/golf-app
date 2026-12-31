@@ -64,6 +64,7 @@ import type { ScreenProps } from '../navigation';
 import { MODERATION_TEXT } from '../lib/moderationCopy';
 import { useSession } from '../session';
 import { FONTS, fraunces, useTheme, TITLE_TEXT_CAP } from '../theme';
+import { LineText, useWrappingRow } from '../components/LineText';
 
 /** Forholdet slik siden tegner det. `outgoing` er også «sendt nå». */
 export type FriendPageRelation = 'friend' | 'incoming' | 'outgoing' | 'none';
@@ -472,9 +473,9 @@ function HeadToHead({
       >
         <View style={styles.side}>
           <Avatar name="" initials={selfInitials ?? ''} tone="soft" size={44} />
-          <Text style={[styles.sideName, { color: colors.text }]} numberOfLines={1}>
+          <LineText style={[styles.sideName, { color: colors.text }]}>
             {FRIEND_PAGE_TEXT.you}
-          </Text>
+          </LineText>
         </View>
         {played ? (
           <View style={styles.score}>
@@ -487,9 +488,9 @@ function HeadToHead({
         )}
         <View style={styles.side}>
           <Avatar name={name} tone="strong" size={44} />
-          <Text style={[styles.sideName, { color: colors.text }]} numberOfLines={1}>
+          <LineText style={[styles.sideName, { color: colors.text }]}>
             {firstNameOf(name)}
-          </Text>
+          </LineText>
         </View>
       </View>
       {segments.length > 0 ? (
@@ -525,6 +526,7 @@ function RoundRow({
   onPress: () => void;
 }) {
   const { colors } = useTheme();
+  const wrap = useWrappingRow();
   const sub = roundRowSubline(round, now);
   const badge = round.badge ? roundBadgeLabel(round.badge, name) : null;
   return (
@@ -534,18 +536,19 @@ function RoundRow({
       onPress={onPress}
       style={[
         styles.roundRow,
+        wrap.row,
         divider ? { borderBottomWidth: 1, borderBottomColor: colors.divider } : null,
       ]}
       testID={`friend-page-round-${round.gameId}`}
     >
-      <View style={styles.roundText}>
-        <Text style={[styles.roundName, { color: colors.text }]} numberOfLines={1}>
+      <View style={[styles.roundText, wrap.text]}>
+        <LineText style={[styles.roundName, { color: colors.text }]}>
           {round.name}
-        </Text>
+        </LineText>
         {sub ? (
-          <Text style={[styles.roundSub, { color: colors.muted }]} numberOfLines={1}>
+          <LineText style={[styles.roundSub, { color: colors.muted }]}>
             {sub}
-          </Text>
+          </LineText>
         ) : null}
       </View>
       {round.badge && badge ? <Badge badge={round.badge} label={badge} /> : null}
@@ -563,9 +566,9 @@ function Badge({ badge, label }: { badge: FriendRoundBadge; label: string }) {
   }[badge];
   return (
     <View style={[styles.badge, { backgroundColor: look.bg, borderColor: look.border }]}>
-      <Text style={[styles.badgeText, { color: look.ink }]} numberOfLines={1}>
+      <LineText style={[styles.badgeText, { color: look.ink }]}>
         {label}
-      </Text>
+      </LineText>
     </View>
   );
 }

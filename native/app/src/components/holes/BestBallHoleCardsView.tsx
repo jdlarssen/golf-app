@@ -41,6 +41,7 @@ import { fallbackTeamName } from '../../lib/teamDisplay';
 import { DISC_TEXT_CAP, FONTS, fraunces, frauncesFamily, TAP, useTheme, type ThemeColors } from '../../theme';
 import { ScoreShape } from '../scorecard/ScoreShape';
 import { holesStyles } from './holesShared';
+import { LineText } from '../LineText';
 
 /** Webbens `--score-*-bg` og `--score-*-fg` per tone. */
 const TONE: Record<VsParTone, { bg: keyof ThemeColors; fg: keyof ThemeColors }> = {
@@ -123,9 +124,9 @@ export function BestBallHoleCardsView({
           <Text accessibilityRole="header" style={[styles.teamName, { color: colors.text }]}>
             {bestBallTeamLabel(view.teamNumber, teamNameOf(view.teamNumber))}
           </Text>
-          <Text numberOfLines={1} style={[styles.meta, { color: colors.muted }]}>
+          <LineText style={[styles.meta, { color: colors.muted }]}>
             {meta || BEST_BALL_HOLES_TEXT.noPlayers}
-          </Text>
+          </LineText>
         </View>
         <View style={styles.heroRight}>
           {/* Test-id-ene følger tallet: «-total» er alltid summen, «-vs-par» alltid mot par. */}

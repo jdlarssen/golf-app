@@ -17,6 +17,7 @@ import { LINEUP_TEXT } from '../../../lib/cupLineupCopy';
 import { formatMessage } from '../../../lib/kavalkadeCopy';
 import { FONTS, fraunces, interLine, useTheme, withAlpha } from '../../../theme';
 import { PlayerPicker, PlayerSlot } from '../PlayerPicker';
+import { LineText, useWrappingRow } from '../../LineText';
 
 export type LineupActions = {
   onSubmit: (sessionId: string, team: 1 | 2, slots: { slotIndex: number; userIds: string[] }[]) => void;
@@ -138,6 +139,7 @@ function TeamPanel({
   actions: LineupActions;
 }) {
   const { colors, ui } = useTheme();
+  const wrap = useWrappingRow();
   const { teamNumber } = team;
   const organizer = view.role === 'organizer';
   const teamName = teamNumber === 1 ? view.team1Name : view.team2Name;
@@ -149,10 +151,10 @@ function TeamPanel({
 
   return (
     <View style={[styles.panel, { borderColor: colors.border }]} testID={`cup-lineup-team-${prefix}`}>
-      <View style={styles.panelHead}>
-        <Text style={[styles.teamName, { color: colors.text }]} numberOfLines={1}>
+      <View style={[styles.panelHead, wrap.row]}>
+        <LineText style={[styles.teamName, wrap.text, { color: colors.text }]}>
           {teamName}
-        </Text>
+        </LineText>
         <Pill on={submitted} text={submitted ? LINEUP_TEXT.submitted : LINEUP_TEXT.notSubmitted} />
       </View>
 

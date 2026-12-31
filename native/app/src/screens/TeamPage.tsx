@@ -76,6 +76,7 @@ import {
 import { TEAM_SIGNUP_TEXT, firstName, inviteTitle, teamRoundLine } from '../lib/teamSignupCopy';
 import type { ScreenProps } from '../navigation';
 import { FONTS, PILL, TAP, fraunces, interLine, sheetScrim, useTheme, TITLE_TEXT_CAP } from '../theme';
+import { LineText } from '../components/LineText';
 
 export function TeamPage({ navigation, route }: ScreenProps<'TeamPage'>) {
   const { colors, ui } = useTheme();
@@ -373,9 +374,9 @@ function TeamView({
                     testID={`team-page-row-${person.requestId}-disc`}
                   />
                   <View style={[styles.rowText, swap && stacked && styles.rowTextStacked]}>
-                    <Text style={[styles.rowName, { color: pale ? colors.muted : colors.text }]} numberOfLines={1}>
+                    <LineText style={[styles.rowName, { color: pale ? colors.muted : colors.text }]}>
                       {person.displayName ?? TEAM_PAGE_TEXT.fallbackName}
-                    </Text>
+                    </LineText>
                     <Text
                       style={[styles.rowLine, { color: !captain && state === 'pending' ? colors.warningText : colors.muted }]}
                       testID={`team-page-row-${person.requestId}-status`}
@@ -549,9 +550,9 @@ function MemberSheet({
             <View style={[styles.grabber, { backgroundColor: colors.border }]} />
             <View style={styles.who}>
               <TeamDisc kind="other" label={nameInitials(member.displayName)} size="md" ground={colors.surface} />
-              <Text style={[styles.whoName, { color: colors.text }]} accessibilityRole="header" numberOfLines={1}>
+              <LineText style={[styles.whoName, { color: colors.text }]} accessibilityRole="header">
                 {member.displayName ?? TEAM_PAGE_TEXT.fallbackName}
-              </Text>
+              </LineText>
             </View>
             {error ? (
               <Text style={[styles.menuError, { color: colors.danger }]} testID="team-menu-error">

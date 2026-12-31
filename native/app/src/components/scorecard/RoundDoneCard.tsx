@@ -34,6 +34,7 @@ import {
 import type { RoundHighlight } from '../../../../../lib/scorecard/roundSummary';
 import { FONTS, PILL, fraunces, interLine, TAP, useTheme, withAlpha, TITLE_TEXT_CAP } from '../../theme';
 import { ScoreShape } from './ScoreShape';
+import { LineText, useWrappingRow } from '../LineText';
 
 export interface RoundDoneCardProps {
   model: RoundDoneModel;
@@ -259,6 +260,7 @@ function FlightRow({
   onOpenHole: (holeNumber: number) => void;
 }) {
   const { colors } = useTheme();
+  const wrap = useWrappingRow();
   const rowStyle = [
     styles.flightRow,
     divided && { borderBottomWidth: 1, borderBottomColor: colors.divider },
@@ -270,16 +272,14 @@ function FlightRow({
         onPress={() => onOpenHole(row.firstHole)}
         accessibilityRole="button"
         accessibilityLabel={missingSpoken(row)}
-        style={[rowStyle, styles.missingRow]}
+        style={[rowStyle, styles.missingRow, wrap.row]}
         testID={`round-done-missing-${row.userId}`}
       >
-        <Text
-          style={[styles.flightName, styles.missingName, { color: colors.text }]}
-          numberOfLines={1}
-          ellipsizeMode="tail"
+        <LineText
+          style={[styles.flightName, styles.missingName, wrap.text, wrap.text && styles.missingNameWide, { color: colors.text }]}
         >
           {row.name}
-        </Text>
+        </LineText>
         <Text style={[styles.flightStatus, styles.missingStatus, { color: colors.scoreOver1Fg }]}>
           {missingText(row.holes)}
         </Text>
@@ -289,8 +289,8 @@ function FlightRow({
 
   const done = row.kind === 'complete';
   return (
-    <View style={rowStyle} testID={`round-done-${row.kind}`}>
-      <Text style={[styles.flightName, { color: colors.text }]}>{row.names}</Text>
+    <View style={[rowStyle, wrap.row]} testID={`round-done-${row.kind}`}>
+      <Text style={[styles.flightName, wrap.text, { color: colors.text }]}>{row.names}</Text>
       <Text
         style={[styles.flightStatus, { color: colors.formUp }]}
         accessibilityLabel={done ? ROUND_DONE_TEXT.completeSpoken : ROUND_DONE_TEXT.submittedSpoken}
@@ -358,6 +358,8 @@ const styles = StyleSheet.create({
   // opp til halve raden; et langt kallenavn får ellipse, så statusen alltid har
   // plass.
   missingName: { flexShrink: 0, maxWidth: '50%' },
+  // Med stor skrift står statusen på linja under, så navnet får hele raden.
+  missingNameWide: { maxWidth: '100%' },
   missingStatus: { flexShrink: 1, minWidth: 120, textAlign: 'right' },
   // Luft ned til scorekortet under (med rullas gap blir det 24); tegningen har
   // ingenting der, for linja står over.

@@ -37,6 +37,7 @@ import { FONTS, TAP, interLine, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 import { SegmentedControl } from './SegmentedControl';
 import { TeeOffWeather } from './TeeOffWeather';
+import { LineText } from '../LineText';
 
 type DayChoice = 'today' | 'other';
 type WhenChoice = 'now' | 'later';
@@ -147,9 +148,9 @@ export function TeeOffPicker({
                 onPress={() => chooseDay('other')}
                 style={[styles.field, { backgroundColor: colors.surface, borderColor: colors.fieldBorder }]}
               >
-                <Text style={[ui.body, { color: colors.text }]} numberOfLines={1} testID="create-teeoff-date">
+                <LineText style={[ui.body, { color: colors.text }]} testID="create-teeoff-date">
                   {teeOffDayText(value)}
-                </Text>
+                </LineText>
               </Tap>
             </View>
             <View style={styles.cell}>

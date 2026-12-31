@@ -42,6 +42,7 @@ import {
 } from '../../theme';
 import { RESULT_BOX_TEXT_CAP, RESULT_TEXT_CAP } from './resultTextCap';
 import { HatchBar, TavleLaasIcon } from '../icons/Icons';
+import { LineText } from '../LineText';
 
 /** Plass-kolonnen i tegningen. */
 const PLACE_W = 34;
@@ -375,9 +376,9 @@ function TeeShotCard({ card }: { card: TeamTeeShotCard }) {
         <Text style={[styles.holeHeading, styles.shrink, { color: colors.muted }]} accessibilityRole="header">
           {card.heading}
         </Text>
-        <Text style={[styles.teeShotMinimum, { color: colors.muted }]} numberOfLines={1}>
+        <LineText maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.teeShotMinimum, { color: colors.muted }]}>
           {card.minimum}
-        </Text>
+        </LineText>
       </View>
       <View style={styles.teeShotGrid}>
         {card.players.map((player) => (
@@ -389,9 +390,9 @@ function TeeShotCard({ card }: { card: TeamTeeShotCard }) {
               {player.count}
               {player.short ? <Text style={styles.teeShotShort}>{` ${player.short}`}</Text> : null}
             </Text>
-            <Text style={[styles.teeShotName, { color: colors.muted }]} numberOfLines={1}>
+            <LineText maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.teeShotName, { color: colors.muted }]}>
               {player.name}
-            </Text>
+            </LineText>
           </View>
         ))}
       </View>

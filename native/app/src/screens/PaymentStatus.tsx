@@ -16,6 +16,7 @@ import { BETALING_TEXT } from '../lib/paymentCopy';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { FONTS, PILL, fraunces, interLine, TAP, useTheme, TITLE_TEXT_CAP } from '../theme';
+import { LineText, useWrappingRow } from '../components/LineText';
 
 type Load = { state: 'loading' } | { state: 'failed'; noFee: boolean } | { state: 'ready'; overview: PaymentsOverview };
 
@@ -23,6 +24,7 @@ export function PaymentStatus({ route }: ScreenProps<'PaymentStatus'>) {
   const { gameId } = route.params;
   const { userId } = useSession();
   const { colors, ui } = useTheme();
+  const wrap = useWrappingRow();
   const bottomInset = useBottomInsetUnlessKeyboard();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [optimistic, setOptimistic] = useState<Record<string, boolean>>({});
@@ -188,14 +190,14 @@ export function PaymentStatus({ route }: ScreenProps<'PaymentStatus'>) {
               accessibilityState={{ checked: paid }}
               accessibilityLabel={BETALING_TEXT.markPaidAria(base)}
               onPress={() => void toggle(player)}
-              style={[styles.row, last ? null : { borderBottomWidth: 1, borderBottomColor: colors.divider }]}
+              style={[styles.row, wrap.row, last ? null : { borderBottomWidth: 1, borderBottomColor: colors.divider }]}
               testID={`payment-row-${player.userId}`}
             >
-              <View style={styles.nameWrap}>
-                <Text style={[styles.name, { color: player.withdrawn ? colors.muted : colors.text }]} numberOfLines={1}>
+              <View style={[styles.nameWrap, wrap.text]}>
+                <LineText style={[styles.name, { color: player.withdrawn ? colors.muted : colors.text }]}>
                   {name}
                   {player.withdrawn ? ` (${BETALING_TEXT.withdrawn})` : ''}
-                </Text>
+                </LineText>
                 {player.isGuest ? (
                   <View style={[styles.guest, { backgroundColor: colors.surface2 }]}>
                     <Text style={[styles.guestText, { color: colors.muted }]}>{BETALING_TEXT.guest}</Text>

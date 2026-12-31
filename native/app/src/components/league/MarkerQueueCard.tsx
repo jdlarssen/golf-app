@@ -7,6 +7,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import { MARKER_TEXT } from '../../lib/markerCopy';
 import { FONTS, interLine, useTheme } from '../../theme';
+import { LineText, useWrappingRow } from '../LineText';
 
 export function MarkerQueueCard<T extends { gameId: string; userId: string; name: string; sub: string }>({
   rows,
@@ -19,6 +20,7 @@ export function MarkerQueueCard<T extends { gameId: string; userId: string; name
   inset?: boolean;
 }) {
   const { colors } = useTheme();
+  const wrap = useWrappingRow();
   return (
     <View
       style={[
@@ -33,15 +35,15 @@ export function MarkerQueueCard<T extends { gameId: string; userId: string; name
           onPress={() => onOpen(row)}
           accessibilityRole="button"
           testID={`marker-queue-${row.gameId}-${row.userId}`}
-          style={[styles.queueRow, i > 0 && { borderTopWidth: 1, borderTopColor: colors.divider }]}
+          style={[styles.queueRow, wrap.row, i > 0 && { borderTopWidth: 1, borderTopColor: colors.divider }]}
         >
-          <View style={styles.queueText}>
-            <Text style={[styles.queueName, { color: colors.text }]} numberOfLines={1}>
+          <View style={[styles.queueText, wrap.text]}>
+            <LineText style={[styles.queueName, { color: colors.text }]}>
               {row.name}
-            </Text>
-            <Text style={[styles.queueSub, { color: colors.muted }]} numberOfLines={1}>
+            </LineText>
+            <LineText style={[styles.queueSub, { color: colors.muted }]}>
               {row.sub}
-            </Text>
+            </LineText>
           </View>
           <Text style={[styles.queueLink, { color: colors.primary }]}>{MARKER_TEXT.review}</Text>
         </Tap>

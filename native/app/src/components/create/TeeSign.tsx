@@ -30,6 +30,7 @@ import { Tap } from '../Tap';
 import { SettingsSheet } from './SettingsSheet';
 import { courseHandicapFor, TeeCategorySign } from './TeeCategorySign';
 import { TeeDot } from './TeeDot';
+import { LineText, useWrappingRow } from '../LineText';
 
 /** CR og slope for kategorien på teen, «mangler tall», eller ingenting. */
 function ratingText(tee: TeeOption, g: TeeGenderUi): string | null {
@@ -63,6 +64,7 @@ export function TeeSign({
   onPick: (teeBoxId: string) => void;
 }) {
   const { colors } = useTheme();
+  const wrap = useWrappingRow();
   const [open, setOpen] = useState(false);
   const deviates = tee.id !== roundTee.id;
   const handicap = courseHandicapFor(tee.ratings, category, hcpIndex);
@@ -83,6 +85,7 @@ export function TeeSign({
         }}
         style={[
           styles.sign,
+          wrap.row && styles.signWide,
           deviates
             ? { borderColor: colors.primary, backgroundColor: colors.primarySoft }
             : { borderColor: colors.border, backgroundColor: colors.surface },
@@ -90,13 +93,12 @@ export function TeeSign({
         ]}
       >
         <TeeDot color={teeDotColor({ color: tee.color ?? null, name: tee.name })} />
-        <Text
+        <LineText
           style={[styles.signText, { color: colors.text }]}
-          numberOfLines={1}
           testID={`${testID}-name`}
         >
           {tee.name}
-        </Text>
+        </LineText>
         <ChevronIcon color={colors.muted} size={16} />
       </Tap>
 
@@ -245,6 +247,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   // Halvfet som kategoritegnet; grønt bærer avviket.
+  // Med stor skrift: hele navnet på teen, på flere linjer.
+  signWide: { maxWidth: '100%' },
   signText: { ...interLine(14, 18), fontFamily: FONTS.sansSemiBold, flexShrink: 1 },
   dimmed: { opacity: 0.5 },
   list: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },

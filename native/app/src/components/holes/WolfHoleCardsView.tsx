@@ -25,6 +25,7 @@ import {
   holesStyles,
   nameOf,
 } from './holesShared';
+import { LineText } from '../LineText';
 
 /** Tonen fra modellen (`wolfOutcomeTone`, samme regel som webben) som farge. */
 function toneColor(tone: WolfHoleCard['outcomeTone'], colors: ThemeColors): string {
@@ -120,9 +121,9 @@ function WolfHoleCardView({ hole, players }: { hole: WolfHoleCard; players: read
                   ★
                 </Text>
               ) : null}
-              <Text style={[ui.body, holesStyles.shrink]} numberOfLines={1}>
+              <LineText style={[ui.body, holesStyles.shrink]}>
                 {nameOf(players, row.userId, HOLES_TEXT.unknownPlayerFull)}
-              </Text>
+              </LineText>
               {row.side != null ? (
                 <Text style={[styles.side, { color: colors.muted }]}>
                   {onWolfSide ? WOLF_HOLES_TEXT.wolfSide : WOLF_HOLES_TEXT.andreSide}

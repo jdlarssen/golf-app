@@ -4,7 +4,7 @@
 // spiller» med kategoritegnet og arket (tillegg 3, kriterium 20).
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import type { RosterCandidate, TeeOption } from '../../data/createGame';
 import { PALETTES } from '../../theme';
 import type { TeeBoxRatings } from '../../../../../lib/games/teeRating';
@@ -102,6 +102,12 @@ const cardOrder = () =>
     .map((el) => String(el.props.testID).replace('create-player-', ''));
 
 describe('kortene', () => {
+  // Testmiljøet har skrift 2; kortene her gjelder vanlig skrift når ikke noe annet er sagt.
+  const before = Dimensions.get('window');
+  const setFontScale = (fontScale: number) => Dimensions.set({ window: { ...before, fontScale } });
+  beforeEach(() => setFontScale(1));
+  afterEach(() => act(async () => Dimensions.set({ window: before })));
+
   it('du først, så sist spilt først, så resten etter navn', async () => {
     await renderStep({
       candidates: [candidate('a', 'Åse'), candidate('b', 'Bjørn'), candidate('c', 'Carl')],
@@ -157,6 +163,18 @@ describe('kortene', () => {
     expect(Number.isInteger(width)).toBe(true);
     expect(4 * width + 3 * 8).toBeLessThanOrEqual(350);
     expect(5 * width + 4 * 8).toBeGreaterThan(350);
+  });
+
+  // #3044: i fire kolonner sto navnene som «A…» med den største skriften.
+  it('to kort i bredden med stor skrift', async () => {
+    setFontScale(1.35);
+    await renderStep({ candidates: [candidate('a'), candidate('b'), candidate('c')] });
+    await act(async () => {
+      screen.getByTestId('create-player-grid').props.onLayout({ nativeEvent: { layout: { width: 335, height: 0, x: 0, y: 0 } } });
+    });
+    const width = StyleSheet.flatten(screen.getByTestId('create-player-me').props.style).width as number;
+    expect(2 * width + 8).toBeLessThanOrEqual(335);
+    expect(3 * width).toBeGreaterThan(335);
   });
 
   it('over 16 kort folder seg bak «Vis alle N»', async () => {

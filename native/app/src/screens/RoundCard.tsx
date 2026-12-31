@@ -41,6 +41,7 @@ import { useIsAdmin } from '../lib/useIsAdmin';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { FONTS, TAP, interLine, useTheme } from '../theme';
+import { LineText } from '../components/LineText';
 
 const BLOCK_TEXT: Record<RoundCardBlock, string> = {
   'not-finished': ROUND_CARD_TEXT.notFinished,
@@ -291,12 +292,11 @@ function ChoiceRow({
             ]}
             testID={`round-card-choice-${choice.ownerId}`}
           >
-            <Text
+            <LineText
               style={[styles.chipText, { color: colors.text }, isSelected && styles.chipTextSelected]}
-              numberOfLines={1}
             >
               {choice.label}
-            </Text>
+            </LineText>
           </Tap>
         );
       })}

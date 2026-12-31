@@ -83,6 +83,7 @@ import { DISC_TEXT_CAP, FONTS, fraunces, interLine, TAP, useTheme } from '../the
 import { useLatestLoad } from '../lib/useLatestLoad';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { useOnResume } from '../lib/useOnResume';
+import { LineText, useWrappingRow } from '../components/LineText';
 
 type LoadState =
   | { state: 'loading' }
@@ -95,6 +96,7 @@ function toLoadState(result: Awaited<ReturnType<typeof fetchFriends>>): LoadStat
 
 export function Friends({ navigation, route }: ScreenProps<'Friends'>) {
   const { ui, colors } = useTheme();
+  const wrap = useWrappingRow();
   const bottomInset = useBottomInsetUnlessKeyboard();
   const selfInitials = route.params?.selfInitials ?? null;
   // #2201: nye venner er lest når du har åpnet vennelista. #2759: en forespørsel
@@ -405,7 +407,7 @@ export function Friends({ navigation, route }: ScreenProps<'Friends'>) {
             {incoming.map((r) => (
               <View
                 key={r.requestId}
-                style={[styles.requestCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                style={[styles.requestCard, wrap.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
               >
                 <PersonLink
                   name={r.name}
@@ -468,7 +470,7 @@ export function Friends({ navigation, route }: ScreenProps<'Friends'>) {
                 return (
                   <View
                     key={s.id}
-                    style={[styles.suggestionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                    style={[styles.suggestionCard, wrap.row && styles.suggestionCardWide, { backgroundColor: colors.surface, borderColor: colors.border }]}
                   >
                     <Tap
                       accessibilityRole="button"
@@ -481,18 +483,17 @@ export function Friends({ navigation, route }: ScreenProps<'Friends'>) {
                       <Avatar name={s.name} tone="warm" />
                       <View>
                         <View style={styles.nameWithArrow}>
-                          <Text
+                          <LineText
                             style={[styles.suggestionName, styles.shrinkName, { color: colors.text }]}
-                            numberOfLines={1}
                           >
                             {s.name || FRIENDS_TEXT.someoneFallback}
-                          </Text>
+                          </LineText>
                           <OpenArrow />
                         </View>
                         {sub ? (
-                          <Text style={[styles.sub, { color: colors.muted }]} numberOfLines={1}>
+                          <LineText style={[styles.sub, { color: colors.muted }]}>
                             {sub}
-                          </Text>
+                          </LineText>
                         ) : null}
                       </View>
                     </Tap>
@@ -558,7 +559,7 @@ export function Friends({ navigation, route }: ScreenProps<'Friends'>) {
             <Text style={[ui.kicker, styles.label]}>{FRIENDS_TEXT.outgoingSection}</Text>
             <RowsCard>
               {outgoing.map((r) => (
-                <View key={r.requestId} style={styles.personRow}>
+                <View key={r.requestId} style={[styles.personRow, wrap.row]}>
                   <PersonLink
                     name={r.name}
                     tone="soft"
@@ -612,13 +613,14 @@ function PersonLink({
   onPress: () => void;
   testID: string;
 }) {
+  const wrap = useWrappingRow();
   return (
     <Tap
       accessibilityRole="button"
       accessibilityLabel={openPersonA11yLabel(name)}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.personLink]}
+      style={[styles.personLink, wrap.text]}
       testID={testID}
     >
       <Avatar name={name} tone={tone} />
@@ -631,9 +633,9 @@ function PersonLink({
 function NameBlock({ name, sub, arrow = false }: { name: string; sub: string | null; arrow?: boolean }) {
   const { colors } = useTheme();
   const nameText = (
-    <Text style={[styles.name, arrow ? styles.shrinkName : null, { color: colors.text }]} numberOfLines={1}>
+    <LineText style={[styles.name, arrow ? styles.shrinkName : null, { color: colors.text }]}>
       {name || FRIENDS_TEXT.someoneFallback}
-    </Text>
+    </LineText>
   );
   return (
     <View style={styles.flexText}>
@@ -748,6 +750,8 @@ const styles = StyleSheet.create({
     padding: 12,
     gap: 8,
   },
+  // Med stor skrift er et navn på ti bokstaver 220 bredt.
+  suggestionCardWide: { width: 260 },
   suggestionName: { fontSize: 14, fontFamily: FONTS.sansSemiBold },
   // #2381: sirkelen og navnet i forslagskortet er én trykkflate, med 8 som kortets gap.
   suggestionLink: { gap: 8 },

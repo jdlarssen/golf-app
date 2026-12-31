@@ -53,6 +53,8 @@ import {
 import { DISC_TEXT_CAP, centeredLineTop, FONTS, fraunces, frauncesNormalLine, useTheme } from '../../theme';
 import { FriendQrSheet } from './FriendQrSheet';
 import { QrCode } from './QrCode';
+import { useStackedText } from '../../lib/useStackedText';
+import { LineText } from '../LineText';
 
 /** Koden på taggen: adressen den bærer, `'loading'` mens den hentes, `null` uten. */
 export type FriendQr = { url: string } | null | 'loading';
@@ -94,6 +96,7 @@ export function BagTag({
   // test-ID-er finnes hver ID én gang.
   const tid = (id: string) => (share ? undefined : id);
   const { colors } = useTheme();
+  const stacked = useStackedText();
   const ink = { color: colors.onStrong };
   // Etiketten og initialene står i den varme kremen, navnet og tallet i
   // `onStrong`, som i designet.
@@ -117,17 +120,16 @@ export function BagTag({
 
       <View style={styles.topRow}>
         <View style={styles.identity}>
-          <Text
+          <LineText
             style={[styles.kicker, { color: colors.accent }]}
-            numberOfLines={1}
             testID={tid('bag-tag-kicker')}
           >
             {model?.kicker ?? ''}
-          </Text>
+          </LineText>
           <Text
             accessibilityRole="header"
             style={[styles.name, ink]}
-            numberOfLines={2}
+            numberOfLines={stacked ? undefined : 2}
             testID={tid('profile-name')}
           >
             {model?.name ?? placeholderName}

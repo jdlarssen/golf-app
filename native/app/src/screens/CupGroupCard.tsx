@@ -41,7 +41,7 @@ import { useRoundSyncState } from '../lib/useRoundSyncState';
 import { useScoreCatchUp } from '../lib/useScoreCatchUp';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { FONTS, fraunces, interLine, useTheme } from '../theme';
+import { DISC_TEXT_CAP, FONTS, fraunces, interLine, useTheme } from '../theme';
 
 const POLL_MS = 4000;
 const MARKS_SETTLE_MS = 400;
@@ -259,16 +259,16 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
       </View>
       <Card>
         <View style={styles.headRow}>
-          <Text style={[styles.holeCell, styles.headText, { color: colors.muted }]}>{GROUP_CARD_TEXT.hole}</Text>
+          <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.holeCell, styles.headText, { color: colors.muted }]}>{GROUP_CARD_TEXT.hole}</Text>
           {players.map((player) => (
-            <Text key={player.userId} numberOfLines={1} style={[styles.headText, styles.column, { color: colors.muted }]}>
+            <Text key={player.userId} numberOfLines={1} maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.headText, styles.column, { color: colors.muted }]}>
               {nameOf(player.userId)}
             </Text>
           ))}
         </View>
         {shown.map((hole) => (
           <View key={hole.holeNumber} style={[styles.row, { borderTopColor: colors.divider }]}>
-            <Text style={[styles.holeCell, styles.holeText, { color: colors.muted }]}>{hole.holeNumber}</Text>
+            <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.holeCell, styles.holeText, { color: colors.muted }]}>{hole.holeNumber}</Text>
             {cellsOn(hole.holeNumber).map(({ userId: cellUserId, span, shared }) => {
               const at = { userId: cellUserId, hole: hole.holeNumber };
               const key = `${at.userId}#${at.hole}`;

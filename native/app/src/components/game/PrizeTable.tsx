@@ -11,6 +11,7 @@ import { PRIZE_TEXT } from '../../lib/paymentCopy';
 import { prizeRows, type PrizeRow } from '../../lib/paymentView';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
 import { ChevronIcon } from '../icons/Icons';
+import { LineText, useWrappingRow } from '../LineText';
 
 /** Medaljene i tegningen: flate skiver, sølv og bronse like i begge drakter. */
 const SILVER = '#CFC9BD';
@@ -56,9 +57,10 @@ export function PrizeTable({ prizes }: { prizes: readonly GamePrize[] | undefine
 
 function PrizeLine({ row, medalFill, medalInk }: { row: PrizeRow; medalFill: string | null; medalInk: string }) {
   const { colors } = useTheme();
+  const wrap = useWrappingRow();
   return (
     <View style={styles.item} testID={`prize-${row.key}`}>
-      <View style={styles.line}>
+      <View style={[styles.line, wrap.row]}>
         {medalFill ? (
           <View style={[styles.medal, { backgroundColor: medalFill }]}>
             <Text style={[styles.medalText, { color: medalInk }]}>{row.medal}</Text>
@@ -68,9 +70,9 @@ function PrizeLine({ row, medalFill, medalInk }: { row: PrizeRow; medalFill: str
         )}
         <Text style={[styles.label, { color: colors.text }]}>{row.label}</Text>
         <Text style={[styles.dot, { color: colors.muted }]}>·</Text>
-        <Text numberOfLines={1} ellipsizeMode="tail" style={[styles.description, { color: colors.text }]}>
+        <LineText style={[styles.description, wrap.text, { color: colors.text }]}>
           {row.description}
-        </Text>
+        </LineText>
       </View>
       {row.sponsorLine ? (
         <Text style={[styles.sponsor, { color: colors.muted }]} testID={`prize-${row.key}-sponsor`}>

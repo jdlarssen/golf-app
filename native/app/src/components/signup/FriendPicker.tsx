@@ -32,6 +32,7 @@ import { QrCode } from '../profile/QrCode';
 import { SokIcon } from '../icons/Icons';
 import { FONTS, PILL, TAP, fraunces, interLine, sheetScrim, useTheme } from '../../theme';
 import { DockButton, TeamDisc } from './TeamParts';
+import { LineText } from '../LineText';
 
 export type FriendsState =
   | { state: 'loading' }
@@ -238,13 +239,13 @@ export function FriendRow({
         testID={`${idPrefix}-friend-${friend.id}-disc`}
       />
       <View style={styles.rowText}>
-        <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>
+        <LineText style={[styles.rowName, { color: colors.text }]}>
           {friend.name}
-        </Text>
+        </LineText>
         {line ? (
-          <Text style={[styles.rowLine, { color: colors.muted }]} numberOfLines={1}>
+          <LineText style={[styles.rowLine, { color: colors.muted }]}>
             {line}
-          </Text>
+          </LineText>
         ) : null}
       </View>
     </Tap>

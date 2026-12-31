@@ -22,6 +22,7 @@ import { TOPPLISTE_TEXT } from '../lib/topplisteCopy';
 import type { ScreenProps } from '../navigation';
 import { fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 import type { AereslisteView } from '../../../../lib/stats/aeresliste';
+import { LineText } from '../components/LineText';
 
 type Load =
   | { state: 'loading' }
@@ -69,9 +70,9 @@ export function Aeresliste(_props: ScreenProps<'Aeresliste'>) {
         {load.state === 'loading' ? (
           <SubtitleBone />
         ) : (
-          <Text numberOfLines={1} style={[styles.subtitle, { color: colors.muted }]}>
+          <LineText style={[styles.subtitle, { color: colors.muted }]}>
             {TOPPLISTE_TEXT.aeresSubtitle}
-          </Text>
+          </LineText>
         )}
       </View>
 

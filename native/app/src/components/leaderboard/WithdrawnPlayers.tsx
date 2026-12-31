@@ -6,6 +6,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { WITHDRAWN_BOARD_TEXT } from '../../lib/boardCopy';
 import type { WithdrawnOnBoard } from '../../lib/withdrawnBoard';
 import { useTheme } from '../../theme';
+import { LineText } from '../LineText';
 
 export function WithdrawnPlayers({ players }: { players: readonly WithdrawnOnBoard[] }) {
   const { ui, colors } = useTheme();
@@ -23,9 +24,9 @@ export function WithdrawnPlayers({ players }: { players: readonly WithdrawnOnBoa
             ]}
             testID={`withdrawn-player-${p.userId}`}
           >
-            <Text style={[ui.body, styles.name]} numberOfLines={1}>
+            <LineText style={[ui.body, styles.name]}>
               {p.name}
-            </Text>
+            </LineText>
             <Text style={[ui.muted, styles.badge, { borderColor: colors.border }]}>
               {WITHDRAWN_BOARD_TEXT.badge}
             </Text>
