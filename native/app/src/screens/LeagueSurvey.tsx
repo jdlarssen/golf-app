@@ -42,7 +42,7 @@ import {
 } from '../lib/surveyCopy';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import type { ScreenProps } from '../navigation';
-import { FONTS, interLine, useTheme } from '../theme';
+import { FONTS, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 const { questions } = LEAGUE_SURVEY;
 
@@ -395,7 +395,7 @@ function Heading({ title, subtitle }: { title: string; subtitle: string }) {
   const { colors } = useTheme();
   return (
     <View>
-      <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
+      <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header">
         {title}
       </Text>
       <Text style={[styles.subtitle, { color: colors.muted }]}>{subtitle}</Text>

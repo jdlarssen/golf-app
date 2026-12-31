@@ -498,13 +498,17 @@ describe('useSearchToTop', () => {
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
-  // Every search with hits below it on a long page. The cup's screens are not here yet.
+  // Every search with hits below it on a long page.
   it.each([
     'screens/Scorecard.tsx',
     'screens/LeagueRoundStart.tsx',
     'screens/CreateGame.tsx',
     'screens/GameHome.tsx',
     'components/signup/TeamSignupForm.tsx',
+    'screens/CupSwapPlayer.tsx',
+    'screens/CupSideAwards.tsx',
+    'screens/CupParticipants.tsx',
+    'screens/CreateCup.tsx',
   ])('%s gives its scroll view to the search fields', (file) => {
     const { readFileSync } = require('node:fs') as typeof import('node:fs');
     const { join } = require('node:path') as typeof import('node:path');

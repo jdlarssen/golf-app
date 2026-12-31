@@ -17,7 +17,7 @@ import { FORMAT_LABELS } from '../lib/cupGenerateCopy';
 import { LINEUP_TEXT, lineupFailureText } from '../lib/cupLineupCopy';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import type { ScreenProps } from '../navigation';
-import { FONTS, fraunces, interLine, useTheme } from '../theme';
+import { FONTS, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 const DELIVERED_TEXT = [
   SESSION_DELETE_TEXT.deliveredNone,
@@ -105,7 +105,7 @@ export function CupDeleteSession({ route, navigation }: ScreenProps<'CupDeleteSe
       contentContainerStyle={[styles.scroll, { backgroundColor: colors.bg, paddingBottom: insets.bottom + 24 }]}
       testID="cup-delete-session-screen"
     >
-      <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
+      <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header">
         {SESSION_DELETE_TEXT.heading}
       </Text>
       <Text style={[styles.body, { color: colors.text }]} testID="cup-delete-session-what">

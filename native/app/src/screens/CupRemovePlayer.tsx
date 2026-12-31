@@ -10,7 +10,7 @@ import { backTo } from '../lib/backTo';
 import { firstNameOf, participantFailureText, REMOVE_TEXT } from '../lib/cupSetupCopy';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import type { ScreenProps } from '../navigation';
-import { FONTS, fraunces, interLine, useTheme } from '../theme';
+import { FONTS, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 export function CupRemovePlayer({ route, navigation }: ScreenProps<'CupRemovePlayer'>) {
   const { colors, ui } = useTheme();
@@ -54,14 +54,14 @@ export function CupRemovePlayer({ route, navigation }: ScreenProps<'CupRemovePla
     >
       {locked ? (
         <View testID="cup-remove-locked">
-          <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
+          <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header">
             {REMOVE_TEXT.lockedHeading}
           </Text>
           <Text style={[styles.body, { color: colors.text }]}>{REMOVE_TEXT.lockedBody}</Text>
         </View>
       ) : (
         <View>
-          <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="cup-remove-title">
+          <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="cup-remove-title">
             {formatMessage(REMOVE_TEXT.heading, { name, cup: cupName })}
           </Text>
           <Text style={[styles.body, { color: colors.text }]}>{formatMessage(REMOVE_TEXT.body, { firstName })}</Text>

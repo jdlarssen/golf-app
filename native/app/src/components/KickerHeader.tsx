@@ -39,6 +39,7 @@ import {
   interLine,
   useTheme,
   withAlpha,
+  TITLE_TEXT_CAP,
 } from '../theme';
 import { TilbakeIcon } from './icons/Icons';
 import { RESULT_TEXT_CAP } from './leaderboard/resultTextCap';
@@ -246,7 +247,7 @@ function TeamBoardTopBar({
           <Text numberOfLines={1} ellipsizeMode="tail" style={[styles.teamKicker, { color: withAlpha(ink, 0.8) }]}>
             {kicker}
           </Text>
-          <Text style={[styles.teamHeading, { color: ink }]}>{title}</Text>
+          <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.teamHeading, { color: ink }]}>{title}</Text>
           <Text style={[styles.teamSubtitle, { color: withAlpha(ink, live ? 0.85 : 0.8) }]}>{subtitle}</Text>
         </View>
       ) : null}
@@ -315,7 +316,7 @@ function BoardTopBar({
           <Text numberOfLines={1} ellipsizeMode="tail" style={[styles.boardKicker, { color: colors.accent }]}>
             {kicker}
           </Text>
-          <Text style={[styles.boardHeading, { color: colors.onStrong }]}>{title}</Text>
+          <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.boardHeading, { color: colors.onStrong }]}>{title}</Text>
           <Text style={[styles.boardSubtitle, { color: withAlpha(colors.onStrong, 0.85) }]}>{subtitle}</Text>
         </View>
       ) : null}

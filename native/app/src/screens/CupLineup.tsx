@@ -29,7 +29,7 @@ import { useLatestLoad } from '../lib/useLatestLoad';
 import { useOnResume } from '../lib/useOnResume';
 import { useReadAloud } from '../lib/useReadAloud';
 import type { ScreenProps } from '../navigation';
-import { FONTS, interLine, TAP, useTheme } from '../theme';
+import { FONTS, interLine, TAP, useTheme, TITLE_TEXT_CAP } from '../theme';
 import { deliveredTeams } from './CupDeleteSession';
 
 /** Hvilken knapp siste handling kom fra: feilen skal stå der (#2087). */
@@ -154,7 +154,7 @@ export function CupLineup({ route, navigation }: ScreenProps<'CupLineup'>) {
       contentContainerStyle={[ui.scroll, { paddingBottom: 20 + bottomInset }]}
       testID="cup-lineup-screen"
     >
-      <Text style={ui.title}>{LINEUP_TEXT.pageTitle}</Text>
+      <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={ui.title}>{LINEUP_TEXT.pageTitle}</Text>
       <Text style={ui.muted}>{organizer ? LINEUP_TEXT.subtitleOrganizer : LINEUP_TEXT.subtitleCaptain}</Text>
 
       {failure !== null ? (

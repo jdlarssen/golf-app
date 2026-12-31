@@ -29,7 +29,7 @@ import {
 } from '../lib/cupSetupCopy';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import type { ScreenProps } from '../navigation';
-import { FONTS, fraunces, interLine, TAP, useTheme, withAlpha } from '../theme';
+import { FONTS, fraunces, interLine, TAP, useTheme, withAlpha, TITLE_TEXT_CAP } from '../theme';
 
 export function CupJoin({ route, navigation }: ScreenProps<'CupJoin'>) {
   const { colors, ui } = useTheme();
@@ -113,7 +113,7 @@ export function CupJoin({ route, navigation }: ScreenProps<'CupJoin'>) {
 
   const head = (
     <View style={styles.head}>
-      <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="cup-join-name">
+      <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="cup-join-name">
         {cup.name}
       </Text>
       <Text style={[styles.line, { color: colors.muted }]}>

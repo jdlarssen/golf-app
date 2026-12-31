@@ -36,7 +36,7 @@ import {
 } from '../lib/cupManageCopy';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import type { ScreenProps } from '../navigation';
-import { FONTS, fraunces, interLine, TAP, useTheme, withAlpha } from '../theme';
+import { FONTS, fraunces, interLine, TAP, useTheme, withAlpha, TITLE_TEXT_CAP } from '../theme';
 
 export function CupWithdraw({ route, navigation }: ScreenProps<'CupWithdraw'>) {
   const { colors, ui } = useTheme();
@@ -205,7 +205,7 @@ export function CupWithdraw({ route, navigation }: ScreenProps<'CupWithdraw'>) {
       testID="cup-withdraw-screen"
     >
       <View style={styles.head}>
-        <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="cup-withdraw-heading">
+        <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="cup-withdraw-heading">
           {heading}
         </Text>
         {isUndo ? null : (

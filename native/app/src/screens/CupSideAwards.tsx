@@ -7,14 +7,14 @@
 // valgene og tellerne står tomme til arrangøren selv fyller dem. Rapporten kommer
 // med `fetchCupManage` (`sideReports`); en tjener som ikke har den, gir ingen bokser.
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import type { AppCupManageView, AppCupSideAward } from '../../../../lib/cup/appCupManageView';
 import { girReportsFor, slotReportsFor, type CupGirReport, type CupSlotReports } from '../../../../lib/cup/cupSideReports';
 import { PICKER_VISIBLE_ROWS, pickerRows } from '../../../../lib/league/pickerRows';
 import { CupOption } from '../components/cup/CupOption';
 import { GirReportsBox, SlotReportsBox } from '../components/cup/CupReportedBoxes';
-import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
+import { KEYBOARD_SCROLL_PROPS, SearchScrollView, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
 import { PickerMore, PickerNoMatch, PickerSearchField } from '../components/PickerSearch';
 import { fetchCupManage, registerGirCounts, registerSideAwardWinner } from '../data/cupManage';
 import {
@@ -32,7 +32,7 @@ import { useLatestLoad } from '../lib/useLatestLoad';
 import { useOnReturn } from '../lib/useOnReturn';
 import { useReadAloud } from '../lib/useReadAloud';
 import type { ScreenProps } from '../navigation';
-import { FONTS, fraunces, interLine, TAP, useTheme } from '../theme';
+import { FONTS, fraunces, interLine, TAP, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 type Candidate = { userId: string; name: string; teamName: string };
 type WinnerAward = Extract<AppCupSideAward, { kind: 'ctp' | 'ld' }>;
@@ -123,13 +123,13 @@ export function CupSideAwards({ route }: ScreenProps<'CupSideAwards'>) {
   }));
 
   return (
-    <ScrollView
+    <SearchScrollView
       {...KEYBOARD_SCROLL_PROPS}
       contentContainerStyle={[styles.scroll, { backgroundColor: colors.bg, paddingBottom: bottomInset + 24 }]}
       testID="cup-side-awards-screen"
     >
       <View style={styles.head}>
-        <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="cup-side-awards-name">
+        <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="cup-side-awards-name">
           {view.name}
         </Text>
       </View>
@@ -164,7 +164,7 @@ export function CupSideAwards({ route }: ScreenProps<'CupSideAwards'>) {
           />
         ),
       )}
-    </ScrollView>
+    </SearchScrollView>
   );
 }
 

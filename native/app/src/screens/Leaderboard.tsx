@@ -127,7 +127,7 @@ import { useSideWinners, type SideWinnersState } from '../lib/useSideWinners';
 import type { ScreenProps } from '../navigation';
 import { useIsAdmin } from '../lib/useIsAdmin';
 import { useSession } from '../session';
-import { fraunces, useTheme } from '../theme';
+import { fraunces, useTheme, TITLE_TEXT_CAP } from '../theme';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 
 /** Samme takt som hull-siden — en drain eller en merge skjer utenfor React. */
@@ -750,7 +750,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
           </Text>
         ) : (
           <>
-            <Text style={ui.title}>{bundle.game.name}</Text>
+            <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={ui.title}>{bundle.game.name}</Text>
             <Text style={ui.muted} testID="leaderboard-subtitle">
               {bundle.game.status === 'finished' ? 'Sluttresultat' : 'Slik står det nå'}
             </Text>

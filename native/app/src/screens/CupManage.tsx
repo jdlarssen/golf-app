@@ -33,7 +33,7 @@ import {
 } from '../lib/cupManageCopy';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import type { ScreenProps } from '../navigation';
-import { FONTS, fraunces, interLine, TAP, useTheme } from '../theme';
+import { FONTS, fraunces, interLine, TAP, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 export function CupManage(props: ScreenProps<'CupManage'>) {
   return <CupManageRoom key={props.route.params.cupId} {...props} />;
@@ -159,7 +159,7 @@ function CupManageRoom({ route, navigation }: ScreenProps<'CupManage'>) {
       testID="cup-manage-screen"
     >
       <View style={styles.head}>
-        <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="cup-manage-name">
+        <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="cup-manage-name">
           {view.name}
         </Text>
         <Text style={[styles.line, { color: colors.muted }]}>

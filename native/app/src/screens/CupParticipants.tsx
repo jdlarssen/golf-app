@@ -2,14 +2,14 @@
 // mens cupen er et utkast, og et trykk på `cup_signup` åpner den. Å åpne lista merker
 // varselet om påmeldingen som lest, som på nettet.
 import { useCallback } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { CupPlayersBody } from '../components/cup/CupPlayersBody';
-import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
+import { KEYBOARD_SCROLL_PROPS, SearchScrollView, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
 import { openOrReturn } from '../lib/backTo';
 import { PLAYERS_TEXT } from '../lib/cupSetupCopy';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import type { ScreenProps } from '../navigation';
-import { fraunces, useTheme } from '../theme';
+import { fraunces, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 export function CupParticipants({ route, navigation }: ScreenProps<'CupParticipants'>) {
   const { colors } = useTheme();
@@ -19,13 +19,13 @@ export function CupParticipants({ route, navigation }: ScreenProps<'CupParticipa
   const showName = useCallback((cupName: string) => navigation.setParams({ cupName }), [navigation]);
 
   return (
-    <ScrollView
+    <SearchScrollView
       {...KEYBOARD_SCROLL_PROPS}
       contentContainerStyle={[styles.scroll, { backgroundColor: colors.bg, paddingBottom: bottomInset + 24 }]}
       testID="cup-participants-screen"
     >
       <View style={styles.head}>
-        <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
+        <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header">
           {PLAYERS_TEXT.pageTitle}
         </Text>
       </View>
@@ -47,7 +47,7 @@ export function CupParticipants({ route, navigation }: ScreenProps<'CupParticipa
           });
         }}
       />
-    </ScrollView>
+    </SearchScrollView>
   );
 }
 
