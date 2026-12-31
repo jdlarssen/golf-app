@@ -32,7 +32,7 @@ import {
   type RoundDoneModel,
 } from '../../lib/roundDone';
 import type { RoundHighlight } from '../../../../../lib/scorecard/roundSummary';
-import { FONTS, PILL, fraunces, interLine, TAP, useTheme, withAlpha } from '../../theme';
+import { FONTS, PILL, fraunces, interLine, TAP, useTheme, withAlpha, TITLE_TEXT_CAP } from '../../theme';
 import { ScoreShape } from './ScoreShape';
 
 export interface RoundDoneCardProps {
@@ -106,7 +106,7 @@ const BAR_PAD_BOTTOM = 20;
 
 /**
  * Hvor høy linja er med vanlig skrift, hjem-streken med. Skjermen gir innholdet
- * like mye luft nederst, så linja aldri dekker det siste i rulla. Med stor
+ * like mye luft nederst mens linja står, så den aldri dekker det siste i rulla. Med stor
  * skrift er linja høyere, og da gjelder det `onHeight` sier.
  */
 export function roundDoneBarHeight(insetBottom: number): number {
@@ -193,6 +193,7 @@ function Band({ model }: { model: RoundDoneModel }) {
         {roundDoneKicker(model.lastHole)}
       </Text>
       <Text
+        maxFontSizeMultiplier={TITLE_TEXT_CAP}
         style={[styles.greeting, { color: ink }]}
         accessibilityRole="header"
         testID="round-done-greeting"

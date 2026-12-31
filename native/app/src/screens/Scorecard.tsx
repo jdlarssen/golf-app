@@ -50,8 +50,8 @@
 // Knappene «Se over og lever scorekortet» og «Tilbake til hull 18» står i en
 // fast linje over bunnen av rulla (`RoundDoneBar`, eierens valg B), som viker
 // når scorekortets egen «Lever scorekort» kommer til syne: aldri to
-// leverknapper. Innholdet har like mye luft nederst som linja er høy, så rulla
-// er like stor med og uten linja, og ingenting hopper når den går.
+// leverknapper. Innholdet har luft til linja nederst bare mens den står, så det
+// ikke er et tomrom under knappen når linja er borte (#3044).
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import {
   AccessibilityInfo,
@@ -113,7 +113,7 @@ import { refreshGameBundle } from '../data/gameBundle';
 import { readMissingChoices } from '../data/missingChoices';
 import { submitCard } from '../data/submitCard';
 import { fetchMarkerOptions } from '../data/marker';
-import { KEYBOARD_SCROLL_PROPS } from '../components/KeyboardInset';
+import { KEYBOARD_SCROLL_PROPS, SearchScrollView } from '../components/KeyboardInset';
 import { MarkerPicker } from '../components/MarkerPicker';
 import { UnsavedChoiceNotice } from '../components/UnsavedChoiceNotice';
 import type { MarkerOptionsResponse } from '../../../../lib/league/appLeagueView';
@@ -500,10 +500,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     if (roundDone == null) return;
     const next = roundDoneBarVisible({
       hasSummary: true,
-      submitInView: submitInView({
-        ...barGeometry.current,
-        coveredBottom: barShownRef.current ? barHeight : 0,
-      }),
+      submitInView: submitInView(barGeometry.current),
     });
     if (next === barShownRef.current) return;
     barShownRef.current = next;
@@ -892,19 +889,18 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.bg }]}>
-      <ScrollView
+      <SearchScrollView
         {...KEYBOARD_SCROLL_PROPS}
         ref={scrollRef}
         style={styles.fill}
-        // Luft nederst: like høy som linja mens oppsummeringen står (rulla er da
-        // like stor om linja står eller ikke), ellers ut av hjem-streken.
+        // Luft nederst: like høy som linja mens den står, ellers ut av hjem-streken.
         contentContainerStyle={[
           ui.scroll,
           styles.scroll,
-          { paddingBottom: roundDone ? barHeight : 20 + insets.bottom },
+          { paddingBottom: showBar ? barHeight : 20 + insets.bottom },
         ]}
         // Rullefeltet stopper over linja, ikke bak den.
-        scrollIndicatorInsets={{ bottom: roundDone ? barHeight : 0 }}
+        scrollIndicatorInsets={{ bottom: showBar ? barHeight : 0 }}
         onScroll={onScroll}
         scrollEventThrottle={16}
         onLayout={onScrollLayout}
@@ -1082,7 +1078,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
             {errorText}
           </Text>
         ) : null}
-      </ScrollView>
+      </SearchScrollView>
       {showBar ? (
         <RoundDoneBar
           lastHole={gameLastHole(bundle.game)}
