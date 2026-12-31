@@ -31,8 +31,8 @@ export async function KnockoutHomeRow({ knockout }: { knockout: MyKnockout }) {
       <Card className="flex min-h-[44px] items-center justify-between gap-3 p-5 transition-colors hover:border-primary/30">
         <span className="min-w-0 flex-1">
           {/* The whole sentence, on two lines when it needs them: the end says which match. */}
-          <span className="block break-words font-serif text-lg font-medium tracking-tight text-text">{title}</span>
-          <span aria-label={spokenText(sub)} className="mt-1 block break-words text-xs tabular-nums text-muted">
+          <span className="block text-balance break-words font-serif text-lg font-medium tracking-tight text-text">{title}</span>
+          <span aria-label={spokenText(sub)} className="mt-1 block text-pretty break-words text-xs tabular-nums text-muted">
             {sub}
           </span>
         </span>
