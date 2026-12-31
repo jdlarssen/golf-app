@@ -617,6 +617,7 @@ describe('useSearchToTop', () => {
     'screens/CupSideAwards.tsx',
     'screens/CupParticipants.tsx',
     'screens/CreateCup.tsx',
+    'screens/TeamSlotPicker.tsx',
   ])('%s gives its scroll view to the search fields', (file) => {
     const { readFileSync } = require('node:fs') as typeof import('node:fs');
     const { join } = require('node:path') as typeof import('node:path');
