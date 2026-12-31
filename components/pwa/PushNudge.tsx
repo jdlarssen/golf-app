@@ -102,10 +102,11 @@ export function PushNudge({
   if (!show) return null;
 
   return (
-    <div className="mb-4 rounded-xl border border-accent/40 bg-accent/10 p-4">
+    <div className="@container mb-4 rounded-xl border border-accent/40 bg-accent/10 p-4">
       <p className="font-medium text-sm text-text">{t('nudgeTitle')}</p>
       <p className="text-xs text-text mt-0.5 leading-relaxed">{t('nudgeBody')}</p>
-      <div className="mt-3 flex gap-2">
+      {/* Large text: each button gets a line of its own. */}
+      <div className="mt-3 flex gap-2 @max-[13rem]:flex-wrap">
         <button
           type="button"
           onClick={turnOn}

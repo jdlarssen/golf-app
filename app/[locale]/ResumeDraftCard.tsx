@@ -86,8 +86,8 @@ export function ResumeDraftCard({ userId }: { userId: string }) {
         data-testid="resume-draft-card"
         className="flex flex-col gap-2.5 rounded-2xl border border-border bg-surface p-3.5 shadow-[0_1px_2px_rgba(26,46,31,0.04),0_2px_8px_rgba(26,46,31,0.04)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.3)]"
       >
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="min-w-0 truncate font-serif text-xl font-semibold leading-tight text-text">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+          <p className="min-w-0 flex-[1_1_6rem] truncate font-serif text-xl font-semibold leading-tight text-text">
             {summary.title ?? t('untitled')}
           </p>
           <p className="shrink-0 font-sans text-xs text-muted">
@@ -104,11 +104,12 @@ export function ResumeDraftCard({ userId }: { userId: string }) {
         <p className="font-sans text-xs text-muted">
           {t('stepLine', { step: summary.step, total: TOTAL_STEPS, title: stepTitle })}
         </p>
-        <div className="flex gap-2">
+        {/* With large text each button gets a line of its own. */}
+        <div className="flex flex-wrap justify-center gap-2">
           <Link
             href={href}
             data-testid="resume-draft-continue"
-            className={`${buttonClasses('primary', 'medium')} flex-1`}
+            className={`${buttonClasses('primary', 'medium')} flex-[1_1_7rem]`}
           >
             {t('continue')}
           </Link>

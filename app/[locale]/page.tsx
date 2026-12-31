@@ -73,6 +73,10 @@ import { appLaunchFlag, appLaunchKey } from '@/lib/app/appLaunch';
 import { ChevronRightIcon } from '@/components/icons';
 
 /** Audit 2026-11-20: what the home page shows when the discovery read fails. */
+/** «Gjennomgå» goes to a line of its own when large text leaves no room beside the sentence. */
+const APPROVAL_NUDGE =
+  'flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl border border-accent/40 bg-accent/5 px-4 py-2.5 transition-colors hover:bg-accent/10';
+
 const EMPTY_DISCOVERY: Awaited<ReturnType<typeof getDiscoverableGames>> = {
   clubGames: [],
   openGames: [],
@@ -430,7 +434,7 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
   // Monter chippene varsomt: profil/handicap (primær refleksjon) først, streak
   // som en liten highlight ved siden.
   const headerAction = (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {handicapChip}
       {streakChip}
     </div>
@@ -629,14 +633,14 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
         {extras.pendingApprovalsForMe > 0 && (
           <SmartLink
             href={`/games/${g.id}/approve`}
-            className="flex items-center justify-between gap-3 rounded-2xl border border-accent/40 bg-accent/5 px-4 py-2.5 transition-colors hover:bg-accent/10"
+            className={APPROVAL_NUDGE}
           >
-            <span className="text-xs font-medium text-text">
+            <span className="min-w-0 flex-[1_1_8rem] text-xs font-medium text-text">
               {tGameHome('pendingApprovals', {
                 count: extras.pendingApprovalsForMe,
               })}
             </span>
-            <span className="text-xs font-medium text-accent-text whitespace-nowrap">
+            <span className="ml-auto text-xs font-medium text-accent-text whitespace-nowrap">
               {tGameHome('reviewLink')}
             </span>
           </SmartLink>
@@ -687,14 +691,14 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
             // this nudge is effectively dead here — land on the back9 host where
             // the round's delivery + review live. #1466 Builder B: one-delivery.
             href={`/games/${back9.id}/approve`}
-            className="flex items-center justify-between gap-3 rounded-2xl border border-accent/40 bg-accent/5 px-4 py-2.5 transition-colors hover:bg-accent/10"
+            className={APPROVAL_NUDGE}
           >
-            <span className="text-xs font-medium text-text">
+            <span className="min-w-0 flex-[1_1_8rem] text-xs font-medium text-text">
               {tGameHome('pendingApprovals', {
                 count: extras.pendingApprovalsForMe,
               })}
             </span>
-            <span className="text-xs font-medium text-accent-text whitespace-nowrap">
+            <span className="ml-auto text-xs font-medium text-accent-text whitespace-nowrap">
               {tGameHome('reviewLink')}
             </span>
           </SmartLink>

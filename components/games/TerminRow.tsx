@@ -17,9 +17,14 @@ import { nameInitials } from '@/lib/names/initials';
 import type { AppLocale } from '@/i18n/routing';
 import { ChevronRightIcon } from '@/components/icons';
 
-const ROW = 'flex items-center gap-3 px-[14px] py-3';
+/**
+ * The gaps are the drawn ones up to 320 px and do not grow with the text (`vw`),
+ * so the name keeps its room beside the time block with large text.
+ */
+const ROW_X = 'gap-x-[min(0.75rem,3.75vw)] px-[14px]';
+const ROW = `flex items-center ${ROW_X} py-3`;
 /** The club page's row (#2326): 10 px top and bottom and CSS `normal` line height, as drawn. */
-const DATE_ROW = 'flex items-center gap-3 px-[14px] py-2.5 leading-[normal]';
+const DATE_ROW = `flex items-center ${ROW_X} py-2.5 leading-[normal]`;
 
 /**
  * One round in the terminliste (#2258): the time block, the name, «Bane ·
@@ -95,7 +100,7 @@ export function TerminRow({
       ) : (
         <TimeBlock entry={entry} locale={locale} />
       )}
-      <span className="block min-w-0 grow">
+      <span className="block min-w-0 flex-[1_1_3rem]">
         <span className="block text-[15px] font-semibold text-text">{name}</span>
         {lead === 'date' ? (
           <TimeFormatLine entry={entry} locale={locale} />
@@ -137,12 +142,14 @@ export function TerminRow({
   }
 
   return (
-    <li className={row}>
+    // With large text the button goes below the name, inside the card.
+    <li className={`${row} flex-wrap gap-y-1`}>
       {body}
       {entry.cta === 'direct' ? (
         <LinkButton
           href={href}
           size="compact"
+          className="ml-auto"
           aria-label={t('termin.signUpLabel', { name })}
         >
           {t('termin.signUp')}
@@ -152,6 +159,7 @@ export function TerminRow({
           href={href}
           size="compact"
           variant="outline"
+          className="ml-auto"
           aria-label={t('termin.requestLabel', { name })}
         >
           {t('termin.request')}
@@ -175,7 +183,7 @@ function TimeBlock({ entry, locale }: { entry: TerminEntry; locale: AppLocale })
   // the zone word goes on its own small line under the clock.
   const zoneNote = valid ? teeOffZoneSuffix(entry.timezone, locale).trim() : '';
   return (
-    <span className="box-content block w-14 shrink-0 border-r border-row-divider-warm pr-2.5 text-center">
+    <span className="box-content block w-[min(3.5rem,17.5vw)] shrink-0 border-r border-row-divider-warm pr-[min(0.625rem,3.125vw)] text-center">
       {valid ? (
         <time
           dateTime={entry.scheduled_tee_off_at as string}
@@ -211,7 +219,7 @@ function DateBlock({ entry, locale }: { entry: TerminEntry; locale: AppLocale })
   const teeOff = validTeeOff(entry);
   const block = teeOff ? formatDateBlockOsloLocale(teeOff, locale, entry.timezone ?? undefined) : null;
   return (
-    <span className="box-content block w-11 shrink-0 border-r border-row-divider-warm pr-2 text-center">
+    <span className="box-content block w-[min(2.75rem,13.75vw)] shrink-0 border-r border-row-divider-warm pr-[min(0.5rem,2.5vw)] text-center">
       {block ? (
         <>
           <span className="block text-xs font-semibold text-muted">{block.weekday}</span>

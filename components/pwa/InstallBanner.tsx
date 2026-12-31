@@ -261,9 +261,9 @@ function AppBanner({
   return (
     <div
       data-testid="get-app-banner"
-      className="mb-4 rounded-xl border border-accent/40 bg-accent/10 px-4 py-3 flex items-start gap-3"
+      className="mb-4 rounded-xl border border-accent/40 bg-accent/10 px-4 py-3 flex flex-wrap items-start gap-x-3 gap-y-2"
     >
-      <div className="flex-1 min-w-0">
+      <div className="flex-[1_1_9rem] min-w-0">
         <p className="font-medium text-sm text-text">{t('appTitle')}</p>
         <p className="text-xs text-text mt-0.5 leading-relaxed">
           {t('appBody')}
@@ -274,7 +274,7 @@ function AppBanner({
         type="button"
         onClick={dismiss}
         aria-label={t('closeAria')}
-        className="text-text px-1.5 py-1 min-h-11 min-w-11 flex items-center justify-center shrink-0"
+        className="ml-auto text-text px-1.5 py-1 min-h-11 min-w-11 flex items-center justify-center shrink-0"
       >
         ✕
       </button>
