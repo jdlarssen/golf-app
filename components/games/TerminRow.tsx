@@ -23,6 +23,11 @@ import { ChevronRightIcon } from '@/components/icons';
  */
 const ROW_X = 'gap-x-[min(0.75rem,3.75vw)] px-[14px]';
 const ROW = `flex items-center ${ROW_X} py-3`;
+/**
+ * The name's room before the button goes below: 44 px at the normal size, so no
+ * button moves there, and more with large text. A word wider than its room breaks.
+ */
+const ROW_NAME = 'min-w-0 flex-[1_1_min(10rem_-_116px,55%)] wrap-anywhere';
 /** The club page's row (#2326): 10 px top and bottom and CSS `normal` line height, as drawn. */
 const DATE_ROW = `flex items-center ${ROW_X} py-2.5 leading-[normal]`;
 
@@ -78,7 +83,7 @@ export function TerminRow({
           data-mine={mine}
         >
           <DateBlock entry={entry} locale={locale} />
-          <span className="block min-w-0 grow">
+          <span className="block min-w-0 grow wrap-anywhere">
             <span className="block text-[15px] font-semibold">{name}</span>
             <span className="block text-[12px] font-semibold text-round-mine">
               {mine === 'joined' ? tClub('mineJoined') : tClub('mineOrganizer')}
@@ -100,7 +105,7 @@ export function TerminRow({
       ) : (
         <TimeBlock entry={entry} locale={locale} />
       )}
-      <span className="block min-w-0 flex-[1_1_3rem]">
+      <span className={`block ${ROW_NAME}`}>
         <span className="block text-[15px] font-semibold text-text">{name}</span>
         {lead === 'date' ? (
           <TimeFormatLine entry={entry} locale={locale} />
