@@ -11,11 +11,12 @@ vi.mock('@/lib/cup/getCupSnapshot', () => ({
   getCupSnapshot: async () => ({
     tournament: { id: 'cup', name: 'Cupen', status: 'active', group_id: null, points_to_win: 2, team_1_name: 'Rød', team_2_name: 'Blå' },
     leaderboard: { matches: MATCHES, finishedMatches: 0 },
+    roundCards: [],
     roster: { team1: [], team2: [] },
     sideAwards: [],
   }),
 }));
-vi.mock('@/lib/cup/loadCupSideReports', () => ({ loadCupSideReports: async () => [] }));
+vi.mock('@/lib/cup/loadCupSideReports', () => ({ loadCupSideReports: async () => null }));
 vi.mock('@/lib/cup/matchSubmissionStatus', () => ({ activeCupHosts: () => [], matchBlocksOneTapFinish: (m: { allScorecardsSubmitted?: boolean }) => !m.allScorecardsSubmitted }));
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => ({}) }));
 vi.mock('./CupActionsSection', () => ({ CupActionsSection: () => null }));
