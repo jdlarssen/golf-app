@@ -6,6 +6,7 @@
 
 import type { CSSProperties, JSX } from 'react';
 import { useTranslations } from 'next-intl';
+import { LinkButton } from '@/components/ui/Button';
 import { SmartLink } from '@/components/ui/SmartLink';
 import { BottomActionBar } from '@/components/hole/BottomActionBar';
 import { halfForRange, type HoleRange } from '@/lib/scoring/holeSegment';
@@ -49,7 +50,7 @@ export function HoleBottomCta({
   roundComplete: boolean;
   myScoreEntered: boolean;
   isLastHole: boolean;
-  /** Hull-nummeret «Neste hull · N» peker på. */
+  /** Hull-nummeret «Neste hull · N» peker på. 1 bare på hull 18, når gruppa har første ni igjen (#3174). */
   nextHole: number;
   /** Spillet er ikke aktivt, eller mitt eget kort er allerede levert. */
   disabled: boolean;
@@ -115,6 +116,15 @@ export function HoleBottomCta({
         href={bottom.href}
         disabled={(!roundComplete && !myScoreEntered) || disabled}
       />
+
+      {/* #3174: one who stops after nine holes delivers from hole 18. */}
+      {nextHole === 1 && myScoreEntered && !disabled && (
+        <div className="-mt-[calc(4px+env(safe-area-inset-bottom,0px))] px-4 pb-[calc(16px+env(safe-area-inset-bottom,0px))]">
+          <LinkButton href={submitOrBridgeHref} variant="secondary" size="medium" full>
+            {submitLabel}
+          </LinkButton>
+        </div>
+      )}
 
       {/* #1441 (owner-QA finding B): seamless bridge to the OTHER half of a
           split-day cup round. Only ever set at the segment's boundary hole

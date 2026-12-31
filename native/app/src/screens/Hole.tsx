@@ -66,6 +66,8 @@ import { useIsFocused } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { knockoutBallOf } from '../../../../lib/games/miniCup';
 import type { GameStatus } from '../../../../lib/games/status';
+import { isSingleFlightGame } from '../../../../lib/games/flightScope';
+import { holeOneIsNext } from '../../../../lib/games/holeOneIsNext';
 import { syncChipState } from '../../../../lib/sync/roundSyncState';
 import { parForPlayer } from '../../../../lib/games/parDisplay';
 import { scoreOwnerForHole } from '../../../../lib/games/scoreOwner';
@@ -1099,6 +1101,10 @@ function HoleView({
   // Et hull en lagkamerats levering har låst, er ferdig for meg (#3174).
   const lockedForMe = lockedHolesFor(roster, userId, cardMode, ownHoles);
   const allHolesFilled = ownHoles.every((n) => myFilled.includes(n) || lockedForMe.has(n));
+  // #3174: er alle i et stort spill uten flighter, er de flere grupper: da teller mine egne slag.
+  const inGroup = isSingleFlightGame(mode, flight) ? flight.map((entry) => entry.user_id) : [userId, myCaptainId];
+  const groupHoles = new Set(scores.filter((r) => r.strokes != null && inGroup.includes(r.userId)).map((r) => r.holeNumber));
+  const toHoleOne = !lockedForMe.has(1) && holeOneIsNext(holeNumber, ownHoles, groupHoles);
   // Telleren over radene: seter på skinna, spillere i kortformatene.
   const rowCount = usesRail ? seats.length : flight.length;
   const enteredCount = usesRail
@@ -1378,6 +1384,11 @@ function HoleView({
         {/* #1954 Del B: et levert kort har ingenting mer å levere. Nettsiden sender et
             ferdig spill og et levert kort til spillsiden; her står forklaringen
             over («Føringen er låst»), uten knappen. */}
+        {toHoleOne && (canDeliver || forOthers) && !(usesRail && !locked) ? (
+          <Tap style={ui.button} onPress={() => goToHole(1)} testID="hole-next">
+            <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.buttonText}>Neste hull · 1</Text>
+          </Tap>
+        ) : null}
         {(canDeliver || forOthers) && (holeNumber === lastOwnHole || allHolesFilled) ? (
           bridge ? (
             <Tap
@@ -1388,10 +1399,10 @@ function HoleView({
               <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.buttonText}>{bridgeLabel(bridge.holeNumber)}</Text>
             </Tap>
           ) : (
-            <Tap style={ui.button} onPress={onSubmit} testID="hole-submit">
+            <Tap style={toHoleOne ? ui.buttonSecondary : ui.button} onPress={onSubmit} testID="hole-submit">
               {/* Begge veier går til Scorecard — kø-vakta og hull-dialogen har ett
                   hjem der (#1918). */}
-              <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.buttonText}>
+              <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={toHoleOne ? ui.buttonSecondaryText : ui.buttonText}>
                 {deliverLabel}
               </Text>
             </Tap>
@@ -1462,8 +1473,8 @@ function HoleView({
             onSkip={rail.skip}
             onPutts={rail.pickPutts}
             nextLabel={
-              holeNumber < lastOwnHole
-                ? 'Neste hull'
+              toHoleOne || holeNumber < lastOwnHole
+                ? `Neste hull${toHoleOne ? ' · 1' : ''}`
                 : bridge
                   ? bridgeLabel(bridge.holeNumber)
                   : deliverLabel
@@ -1471,8 +1482,8 @@ function HoleView({
             countdown={countdownOn ? { hole: holeNumber + 1, ms: AUTO_NEXT_MS } : null}
             onStay={() => setStayHere(true)}
             onNext={() =>
-              holeNumber < lastOwnHole
-                ? goToHole(holeNumber + 1)
+              toHoleOne || holeNumber < lastOwnHole
+                ? goToHole(toHoleOne ? 1 : holeNumber + 1)
                 : bridge
                   ? goToHole(bridge.holeNumber)
                   : onSubmit()

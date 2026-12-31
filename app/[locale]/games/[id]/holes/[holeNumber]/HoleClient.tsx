@@ -32,6 +32,7 @@ import {
   lastHoleForRange,
   positionInRange,
 } from '@/lib/games/holeScope';
+import { holeOneIsNext } from '@/lib/games/holeOneIsNext';
 import { deliveryCoversWholeTeam } from '@/lib/games/teamDelivery';
 import { WolfChoiceModal } from './WolfChoiceModal';
 import { BingoBangoBongoEntry } from './BingoBangoBongoEntry';
@@ -162,6 +163,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
     gameMode,
     cardMode,
     holeRange,
+    groupHoles = [],
     withdrawn,
     selfWithdrawn,
     currentHole,
@@ -467,6 +469,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
   // this game_id, so a front9/back9 segment (#1441) compares against its own
   // totalHoles correctly.
   const roundComplete = scoredHoles.size >= totalHoles;
+  const toHoleOne = holeOneIsNext(currentHole, holeNumbersForRange(holeRange), new Set([...groupHoles, ...scoredHoles]));
 
   const bottomCta = (
     <HoleBottomCta
@@ -476,8 +479,8 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
       isTexas={isTexas}
       roundComplete={roundComplete}
       myScoreEntered={myScoreEntered || lockedByTeammate}
-      isLastHole={currentHole === lastHoleForRange(holeRange)}
-      nextHole={currentHole + 1}
+      isLastHole={currentHole === lastHoleForRange(holeRange) && !toHoleOne}
+      nextHole={toHoleOne ? 1 : currentHole + 1}
       disabled={gameInactive || (mySeatSubmitted && !lockedByTeammate)}
       broBridge={broBridge}
       segmentSibling={segmentSibling}

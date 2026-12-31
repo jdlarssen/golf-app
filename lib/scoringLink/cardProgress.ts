@@ -1,4 +1,5 @@
 import { groupOrder } from '@/lib/games/nextHole';
+import { holeOneIsNext } from '@/lib/games/holeOneIsNext';
 import { rowOwner, rowsOn } from './cardRows';
 import { cardOf, strokeOn, type StoredLink } from './storedLink';
 
@@ -15,6 +16,14 @@ export function missingHoles(stored: StoredLink): number[] {
   return HOLES.filter((hole) =>
     rowsOn(card, hole).some((row) => !row.finished && !strokeOn(stored, row.ownerId, hole)),
   );
+}
+
+/** Whether hole 1 follows this hole: the group has the first nine left, and a card is open there (#3174). */
+export function goesOnToHoleOne(stored: StoredLink, hole: number): boolean {
+  const card = cardOf(stored.link);
+  if (!card || rowsOn(card, 1).every((row) => row.delivered)) return false;
+  const entered = HOLES.filter((h) => rowsOn(card, h).some((row) => strokeOn(stored, row.ownerId, h)));
+  return holeOneIsNext(hole, HOLES, new Set(entered));
 }
 
 /**

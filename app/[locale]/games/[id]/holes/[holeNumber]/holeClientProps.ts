@@ -177,6 +177,8 @@ export interface HoleClientProps {
    * callsites bakoverkompatible inntil de oppdateres.
    */
   holeRange?: HoleRange;
+  /** #3174: the holes where someone in my group has strokes (`holeOneIsNext`). */
+  groupHoles?: readonly number[];
   currentHole: number;
   par: number;
   /**
