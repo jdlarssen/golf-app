@@ -49,7 +49,7 @@ export async function sendProductUpdateDigest(
   const t = await getMailTranslator(locale);
 
   const subject = t('productUpdate.subject', { periodLabel });
-  const { url: unsubUrl, headers } = unsubscribeLink(unsubToken);
+  const { url: unsubUrl, headers } = unsubscribeLink(unsubToken, locale);
   // profileUrl is an app route — locale-aware.
   const profileUrl = mailUrl(locale, '/profile');
 

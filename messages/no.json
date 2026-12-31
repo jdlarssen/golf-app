@@ -7998,6 +7998,27 @@
       "viewResult": "Se resultatet",
       "viewResultText": "Se resultatet: {url}"
     },
+    "unsubscribePage": {
+      "confirm": {
+        "title": "Vil du melde deg av månedsbrev og spørreskjema på e-post?",
+        "body": "Trykk på knappen, så slutter vi å sende deg disse e-postene. Spørreskjemaer om ligaer får du alltid i Tørny.",
+        "button": "Meld meg av"
+      },
+      "ok": {
+        "title": "Du er meldt av månedsbrev og spørreskjema på e-post",
+        "body": "Vi sender deg ikke disse e-postene lenger. Spørreskjemaer om ligaer får du alltid i Tørny.",
+        "profileHtml": "Vil du melde deg på igjen senere? Du kan styre det fra <profile>profilen din</profile>."
+      },
+      "not_found": {
+        "title": "Vi finner ikke kontoen din",
+        "body": "Du får verken månedsbrevet eller spørreskjemaer om ligaer fra oss."
+      },
+      "invalid": {
+        "title": "Lenken er ugyldig",
+        "body": "Lenken er ugyldig eller har gått ut på dato.",
+        "profileHtml": "Logg inn og meld deg av fra <profile>profilen din</profile> istedenfor."
+      }
+    },
     "productUpdate": {
       "subject": "Nytt i Tørny — {periodLabel}",
       "heading": "Nytt i Tørny — {periodLabel}",

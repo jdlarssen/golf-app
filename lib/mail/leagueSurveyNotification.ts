@@ -51,7 +51,7 @@ export async function sendLeagueSurveyNotification(params: LeagueSurveyNotificat
   // The same page the varsel opens.
   const path = notificationDestination({ kind: 'league_survey', payload }) ?? `/liga/${payload.league_id}`;
   const buttonUrl = mailUrl(locale, path);
-  const { url: unsubUrl, headers } = unsubscribeLink(unsubToken);
+  const { url: unsubUrl, headers } = unsubscribeLink(unsubToken, locale);
   const profileUrl = mailUrl(locale, '/profile');
   const footerHtml = t.markup('leagueSurvey.footerHtml', {
     link: (c) => `<a href="${unsubUrl}" style="color:#1B4332;text-decoration:underline;">${c}</a>`,

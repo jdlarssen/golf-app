@@ -7998,6 +7998,27 @@
       "viewResult": "See the result",
       "viewResultText": "See the result: {url}"
     },
+    "unsubscribePage": {
+      "confirm": {
+        "title": "Do you want to unsubscribe from the monthly digest and questionnaires by email?",
+        "body": "Press the button and we'll stop sending you these emails. You always get questionnaires about leagues in Tørny.",
+        "button": "Unsubscribe"
+      },
+      "ok": {
+        "title": "You have unsubscribed from the monthly digest and questionnaires by email",
+        "body": "We won't send you these emails anymore. You always get questionnaires about leagues in Tørny.",
+        "profileHtml": "Want to subscribe again later? You can manage it from <profile>your profile</profile>."
+      },
+      "not_found": {
+        "title": "We can't find your account",
+        "body": "You won't get the monthly digest or questionnaires about leagues from us."
+      },
+      "invalid": {
+        "title": "The link is invalid",
+        "body": "The link is invalid or has expired.",
+        "profileHtml": "Log in and unsubscribe from <profile>your profile</profile> instead."
+      }
+    },
     "productUpdate": {
       "subject": "What's new in Tørny — {periodLabel}",
       "heading": "What's new in Tørny — {periodLabel}",
