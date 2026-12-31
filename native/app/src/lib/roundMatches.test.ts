@@ -177,6 +177,20 @@ describe('matchene dine på spillets side', () => {
     expect(view.nextStart).toBe(13);
   });
 
+  it.each([
+    ['ni hull ført, neste er 10', 9, { now: ['hull 1–9', 'hull 10–18'], notStarted: ['hull 13–18'] }],
+    ['alle 18 ført', 18, { now: ['hull 1–9', 'hull 10–18', 'hull 13–18'], notStarted: [] }],
+  ])('en match med ukjent stilling som alt er spilt, er begynt: %s', (_name, played, expected) => {
+    const fours = Array<number>(played).fill(4);
+    const unknown = [[1, 9], [10, 18], [13, 18]].map(([from, to]) => ({
+      ...left(match('greensome_matchplay', from!, to!, ['selma', 'aksel'], ['tuva', 'even'])), status: 'active',
+    }));
+    const { now, notStarted } = matchOverview(
+      bundle(unknown), card({ selma: fours, aksel: fours, tuva: fours, even: fours }), 'selma',
+    );
+    expect({ now: now.map((r) => r.holes), notStarted: notStarted.map((r) => r.holes) }).toEqual(expected);
+  });
+
   it('en ferdig runde har ingen matcher som går', () => {
     const view = matchOverview(bundle(FIVE, 'finished'), FOUR_HOLES, 'selma');
     expect([view.now.length, view.notStarted.length, view.finished.length]).toEqual([0, 0, 5]);
