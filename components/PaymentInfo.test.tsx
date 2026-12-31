@@ -23,6 +23,13 @@ describe('PaymentInfo pott-anker (#1175)', () => {
     expect(screen.queryByTestId('payment-pot-anchor')).not.toBeInTheDocument();
   });
 
+  // #3044: the number is gone when the organiser's account is deleted.
+  it.each([false, true])('shows the fee and nothing to press without a number (compact: %s)', (compact) => {
+    const { container } = render(<PaymentInfo entryFeeKr={100} paymentLink={null} compact={compact} />);
+    expect(container.textContent).toContain('100');
+    expect(container.querySelector('a, button')).toBeNull();
+  });
+
   it('hides the anchor when potKr is undefined (no pot passed)', () => {
     render(<PaymentInfo entryFeeKr={100} paymentLink="123456" />);
     expect(screen.queryByTestId('payment-pot-anchor')).not.toBeInTheDocument();

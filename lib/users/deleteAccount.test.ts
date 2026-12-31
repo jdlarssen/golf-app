@@ -25,6 +25,8 @@ const state = {
   tables: {} as Record<string, QueryResult>,
   /** Svaret når blokk-sjekken leser `games` en gang til: rundene matchene leser. */
   sourceRounds: { data: [] } as QueryResult,
+  /** The rounds the account made with a payment link (the read filters on `payment_link`). */
+  paidRounds: { data: [] } as QueryResult,
   /** Én oppføring per `from(...)`-kjede, i kallsrekkefølge. */
   calls: [] as Array<{ table: string; filters: Filter[] }>,
   rpc: vi.fn<SpyFn>(),
@@ -37,7 +39,11 @@ function makeBuilder(table: string) {
   state.calls.push(call);
   const result = () =>
     Promise.resolve(
-      (isSourceRead ? state.sourceRounds : state.tables[table]) ?? { data: null, error: null },
+      (call.filters.some((f) => f.args[0] === 'payment_link')
+        ? state.paidRounds
+        : isSourceRead
+          ? state.sourceRounds
+          : state.tables[table]) ?? { data: null, error: null },
     );
   const proxy: Record<string, unknown> = {};
   for (const m of ['select', 'delete', 'filter', 'eq', 'neq', 'is', 'not', 'in', 'limit']) {
@@ -86,6 +92,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.tables = {};
   state.sourceRounds = { data: [] };
+  state.paidRounds = { data: [] };
   state.calls = [];
   state.rpc.mockResolvedValue({ data: null, error: null });
   state.deleteUser.mockResolvedValue({ data: null, error: null });
@@ -215,6 +222,30 @@ describe('deleteOrAnonymizeUser', () => {
         { method: 'in', args: ['status', ['active', 'draft', 'scheduled']] },
       ]),
     );
+  });
+
+  // #3044: the Vipps number or payment link leaves every round the account made,
+  // also the finished ones. Their cached copy must not show it for 15 minutes more.
+  it('expires the cache of every round the account made with a payment link, once each', async () => {
+    state.tables = { users: { data: { deleted_at: null } }, game_players: { count: 2 }, games: { data: [{ id: 'both' }] } };
+    state.paidRounds = { data: [{ id: 'both' }, { id: 'finished' }] };
+    expect(await deleteOrAnonymizeUser(USER_ID, '[test]')).toEqual({ ok: true, mode: 'anonymized' });
+    expect(expireGameCache.mock.calls).toEqual([['both'], ['finished']]);
+    const read = state.calls.filter((c) => c.table === 'games')[1];
+    expect(read.filters).toEqual(
+      expect.arrayContaining([
+        { method: 'eq', args: ['created_by', USER_ID] },
+        { method: 'not', args: ['payment_link', 'is', null] },
+      ]),
+    );
+    expect(read.filters.some((f) => JSON.stringify(f).includes('status'))).toBe(false);
+  });
+
+  it('stops before anonymizing when the read of those rounds fails', async () => {
+    state.tables = { users: { data: { deleted_at: null } }, game_players: { count: 2 }, games: { data: [] } };
+    state.paidRounds = { data: null, error: { message: 'boom' } };
+    expect(await deleteOrAnonymizeUser(USER_ID, '[test]')).toEqual({ ok: false, reason: 'failed' });
+    expect(state.rpc).not.toHaveBeenCalled();
   });
 
   it('stops before anonymizing when the open-games read fails', async () => {

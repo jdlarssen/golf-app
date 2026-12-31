@@ -100,6 +100,7 @@ export default async function DeleteAccountInfoPage() {
             <li>{t('deletedItem6')}</li>
             <li>{t('deletedItem4')}</li>
             <li>{t('deletedItem5')}</li>
+            <li>{t('deletedItem7')}</li>
           </ul>
         </section>
 
