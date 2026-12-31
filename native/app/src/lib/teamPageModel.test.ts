@@ -139,6 +139,17 @@ it('#3192: en arrangøren har avslått, står ikke i oppstillingen, uten hos seg
   expect(teamLineup(team({ kind: 'member', myRowId: 'r-Per', members })).map((e) => (e.kind === 'person' ? e.name : e.kind))).toContain('Per');
 });
 
+it('#3192: en som er tatt ut av runden, holder plassen på laget og står blek, men ikke blant dem som er med', () => {
+  const value = team({ members: [{ ...member('Ola', 'approved'), hasSeat: undefined, notInRound: true }, member('Kari', 'approved')] });
+  expect(freeSlotCount(value)).toBe(1);
+  expect(teamLineup(value).map((e) => (e.kind === 'person' ? [e.name, e.faded, e.declined] : e.kind))).toEqual([
+    ['Martin Berg', false, false],
+    ['Ola', true, true],
+    ['Kari', false, false],
+    'free',
+  ]);
+});
+
 const turnedDownTeam = team({
   myStatus: 'rejected',
   captain: { requestId: 'r-meg', userId: 'u-meg', displayName: 'Martin Berg', status: 'rejected' },

@@ -128,6 +128,9 @@ function readMember(value: unknown): AppTeamPageMember[] {
       // #3192: hva «•••» kan tilby (`menuActions`).
       ...(value.seatOnly === true ? { seatOnly: true as const } : {}),
       ...(value.hasSeat === true ? { hasSeat: true as const } : {}),
+      // #3192: sagt ja, men ikke med i runden; og din egen rad når du er på et annet lag.
+      ...(value.notInRound === true ? { notInRound: true as const } : {}),
+      ...(value.onOtherTeam === true ? { onOtherTeam: true as const } : {}),
     },
   ];
 }

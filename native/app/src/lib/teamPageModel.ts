@@ -10,7 +10,8 @@
 //    avslått (`turnedDown`, #3192), har ikke «Bytt med en venn» og teller ikke.
 //  - «2 av 3 har svart ja»: de som er med på laget nå (kapteinen og de som ikke har
 //    takket nei), og av dem de som har sagt ja. Kapteinen har meldt på laget og teller
-//    som et ja.
+//    som et ja. En som har sagt ja, men ikke er med i runden (`notInRound`, #3192), er ikke
+//    et ja, og raden holder plassen til kapteinen fjerner den.
 //  - «•••» står for den som har sagt ja eller ikke har svart. «Send på nytt» bare for
 //    den som ikke har svart, «Gi kapteinsrollen» bare for den som har sagt ja, har
 //    plass i runden og ikke er gjest (0228), og «Fjern fra laget» for begge. En spiller
@@ -22,17 +23,18 @@ import {
   answeredYes as answeredYesOf,
   freeSlotCount as freeSlotsOf,
   hasSeatForSwap,
+  isOffTheTeam,
   isTeamClosed,
   memberState,
   menuActions,
   orderedMembers,
-  ownClosedAnswer,
+  ownAnswer,
 } from '../../../../lib/games/teamPageModel';
 
 // Reglene bor i `lib/games/teamPageModel.ts`, som nettets lagside også leser (#2840 del 5).
 // Her er bare appens innpakning med hele laget som inndata.
-export { memberState, menuActions, orderedMembers, ownClosedAnswer };
-export type { MemberState, MenuAction } from '../../../../lib/games/teamPageModel';
+export { memberState, menuActions, orderedMembers, ownAnswer };
+export type { MemberState, MenuAction, OwnAnswer } from '../../../../lib/games/teamPageModel';
 
 /** Kapteinens forespørsel er lukket, så laget er ikke påmeldt. */
 export function isClosedTeam(team: Pick<AppTeamPageTeam, 'captain'>): boolean {
@@ -42,7 +44,7 @@ export function isClosedTeam(team: Pick<AppTeamPageTeam, 'captain'>): boolean {
 /** Plassene ingen rad holder. 0 når formatet ikke har en lagstørrelse, og når laget ikke er påmeldt. */
 export function freeSlotCount(team: Pick<AppTeamPageTeam, 'game' | 'captain' | 'members'>): number {
   if (isClosedTeam(team)) return 0;
-  return freeSlotsOf(team.game.teamSize, team.members.filter((m) => !m.turnedDown).length);
+  return freeSlotsOf(team.game.teamSize, team.members.filter((m) => !m.turnedDown && !m.onOtherTeam).length);
 }
 
 /** Kan kapteinen bytte ut denne raden med en venn? Bare for den som selv takket nei, og når laget har plass. */
@@ -72,7 +74,7 @@ export type LineupEntry =
       isYou: boolean;
       captain: boolean;
       faded: boolean;
-      /** Takket nei: blek i oppstillingen, og ikke med blant skivene på runden. */
+      /** Takket nei eller ikke med på laget i runden: blek i oppstillingen, og ikke med blant skivene på runden. */
       declined: boolean;
     }
   | { kind: 'free'; key: string };
@@ -105,8 +107,8 @@ export function teamLineup(team: AppTeamPageTeam): LineupEntry[] {
       name: member.displayName,
       isYou: member.requestId === team.myRowId,
       captain: false,
-      faded: member.status !== 'approved',
-      declined: memberState(member.status) === 'declined',
+      faded: member.status !== 'approved' || isOffTheTeam(member),
+      declined: memberState(member.status) === 'declined' || isOffTheTeam(member),
     });
   }
   for (let i = 0; i < freeSlotCount(team); i++) entries.push({ kind: 'free', key: `free-${i}` });

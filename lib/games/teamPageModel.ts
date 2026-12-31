@@ -18,6 +18,8 @@ import type {
  *    left out of the count.
  *  - «2 av 3 har svart ja»: of those on the team now (the captain and everyone
  *    who has not said no), how many said yes. The captain counts as a yes.
+ *    #3192: one who said yes and is not in the round (`notInRound`) is no yes,
+ *    but holds the seat until the captain removes the row.
  *  - «•••» is for a teammate who said yes or has not answered: «Send på nytt»
  *    only before an answer, «Gi kapteinsrollen» only for one who said yes and
  *    has a seat in the round, never for a guest (0228), «Fjern fra laget» for
@@ -74,12 +76,12 @@ export function hasSeatForSwap(
 /** «2 av 3 har svart ja»: of those on the team now, how many said yes. */
 export function answeredYes(
   captain: Pick<AppTeamPagePerson, 'status'> | null,
-  members: readonly Pick<AppTeamPageMember, 'status'>[],
+  members: readonly Pick<AppTeamPageMember, 'status' | 'notInRound' | 'onOtherTeam'>[],
 ): { yes: number; of: number } {
   const captainIn = captain !== null && memberState(captain.status) !== 'declined' ? 1 : 0;
-  const active = members.filter((m) => memberState(m.status) !== 'declined');
+  const active = members.filter((m) => memberState(m.status) !== 'declined' && !m.onOtherTeam);
   return {
-    yes: captainIn + active.filter((m) => m.status === 'approved').length,
+    yes: captainIn + active.filter((m) => m.status === 'approved' && !m.notInRound).length,
     of: captainIn + active.length,
   };
 }
@@ -89,18 +91,36 @@ export function isTeamClosed(captain: { status: TeamRequestStatus } | null): boo
   return captain !== null && memberState(captain.status) === 'declined';
 }
 
+/** #3192: said yes, but the roster does not have them on this team. */
+export function isOffTheTeam(member: Pick<AppTeamPageMember, 'notInRound' | 'onOtherTeam'>): boolean {
+  return member.notInRound === true || member.onOtherTeam === true;
+}
+
+export type OwnAnswer = 'in' | 'waiting' | 'self' | 'team' | 'organiser' | 'none' | 'elsewhere';
+
 /**
- * #3192: who answered, for the line under the team name on a teammate's closed
- * request: `self` (their own no), `team` (the organiser turned down the whole
- * team), `organiser` (only them) or `none`. A seat in the round on another team
- * comes first: `elsewhere`.
+ * #3192: where a teammate stands, for the line under the team name. `in` and
+ * `waiting` are on the team; only they read who may change it. A closed request
+ * says who answered: `self` (their own no), `team` (the organiser turned down
+ * the whole team) or `organiser` (only them). `none` is not in the round, and a
+ * seat in the round on another team comes first: `elsewhere`.
  */
-export function ownClosedAnswer(team: {
+export function ownAnswer(team: {
   myRowId: string;
+  myStatus: TeamRequestStatus;
   captain: Pick<AppTeamPagePerson, 'status' | 'closedBy'> | null;
-  members: readonly Pick<AppTeamPageMember, 'requestId' | 'closedBy' | 'hasSeat'>[];
-}): 'self' | 'team' | 'organiser' | 'none' | 'elsewhere' {
+  members: readonly Pick<
+    AppTeamPageMember,
+    'requestId' | 'closedBy' | 'hasSeat' | 'notInRound' | 'onOtherTeam'
+  >[];
+}): OwnAnswer {
   const me = team.members.find((m) => m.requestId === team.myRowId);
+  const state = memberState(team.myStatus);
+  if (state !== 'declined') {
+    if (me?.onOtherTeam) return 'elsewhere';
+    if (me?.notInRound) return 'none';
+    return state === 'approved' ? 'in' : 'waiting';
+  }
   if (me?.hasSeat) return 'elsewhere';
   const own = me?.closedBy;
   if (own !== 'organiser') return own ?? 'none';

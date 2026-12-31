@@ -8,7 +8,7 @@ import type { AppTeamPageMember, AppTeamPageTeam } from '../../../../lib/games/a
 import type { TeamPageActionFailure, TeamPageLoadFailure } from '../data/teamPage';
 import { ROUND_INVITE_TEXT, describeRoundInviteLoadFailure } from './roundInviteCopy';
 import { OFFLINE_NOTE } from './rosterCopy';
-import { answeredYes, freeSlotCount, isClosedTeam, memberState, ownClosedAnswer } from './teamPageModel';
+import { answeredYes, freeSlotCount, isClosedTeam, memberState, ownAnswer, type OwnAnswer } from './teamPageModel';
 import { TEAM_SIGNUP_TEXT, firstName } from './teamSignupCopy';
 import { WEB_LINK_TEXT } from './webLink';
 
@@ -75,15 +75,18 @@ export const TEAM_PAGE_TEXT = {
 } as const;
 
 /** «Med på laget», «Venter på svar», «Takket nei» for spillerens eget nei, ellers «Ikke påmeldt». */
-export function memberStatusLine(member: Pick<AppTeamPageMember, 'status' | 'closedBy'>): string {
+export function memberStatusLine(member: Pick<AppTeamPageMember, 'status' | 'closedBy' | 'notInRound'>): string {
+  if (member.notInRound) return TEAM_PAGE_TEXT.notSignedUp;
   const state = memberState(member.status);
   if (state === 'approved') return TEAM_PAGE_TEXT.approved;
   if (state === 'pending') return TEAM_PAGE_TEXT.pending;
   return member.closedBy === 'self' ? TEAM_PAGE_TEXT.declined : TEAM_PAGE_TEXT.notSignedUp;
 }
 
-/** Medspillerens egen lukkede forespørsel: linja sier hvem som svarte (#3192). */
-const OWN_CLOSED_LINE: Record<ReturnType<typeof ownClosedAnswer>, string> = {
+/** Medspillerens egen linje: med på laget eller ikke, og hvem som svarte (#3192). */
+const OWN_LINE: Record<OwnAnswer, string> = {
+  in: TEAM_PAGE_TEXT.metaMemberIn,
+  waiting: TEAM_PAGE_TEXT.metaMemberPending,
   self: TEAM_PAGE_TEXT.metaMemberDeclined,
   team: TEAM_PAGE_TEXT.metaMemberTeamTurnedDown,
   organiser: TEAM_PAGE_TEXT.metaMemberTurnedDown,
@@ -119,14 +122,7 @@ export function teamMetaLine(team: AppTeamPageTeam): string {
     const own = team.myStatus === 'approved' ? TEAM_PAGE_TEXT.metaCaptainIn : TEAM_PAGE_TEXT.metaCaptainWaiting;
     return [team.game.name, own, teamProgressLine(team)].join(' · ');
   }
-  const state = memberState(team.myStatus);
-  const own =
-    state === 'approved'
-      ? TEAM_PAGE_TEXT.metaMemberIn
-      : state === 'pending'
-        ? TEAM_PAGE_TEXT.metaMemberPending
-        : OWN_CLOSED_LINE[ownClosedAnswer(team)];
-  return [team.game.name, own].join(' · ');
+  return [team.game.name, OWN_LINE[ownAnswer(team)]].join(' · ');
 }
 
 /** Raden på runden og påmeldingen: «Laget ditt · 2 av 3 har svart ja». Et avslått lag har ingen tall (#3192). */

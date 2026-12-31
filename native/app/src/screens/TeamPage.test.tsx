@@ -131,6 +131,16 @@ describe('kapteinen', () => {
     expect(screen.queryByTestId('team-page-row-r-Ola-swap')).toBeNull();
   });
 
+  it('#3192: en som er tatt ut av runden, er «Ikke påmeldt» og kan bare fjernes', async () => {
+    show(captainView({ members: [{ ...member('Ola', 'approved'), hasSeat: undefined, notInRound: true }] }));
+    await renderPage();
+    expect(screen.getByTestId('team-page-row-r-Ola-status')).toHaveTextContent(TEAM_PAGE_TEXT.notSignedUp);
+    expect(screen.queryByTestId('team-page-row-r-Ola-swap')).toBeNull();
+    await openMenu('r-Ola');
+    expect(screen.getByTestId('team-menu-remove')).toBeTruthy();
+    expect(screen.queryByTestId('team-menu-transfer')).toBeNull();
+  });
+
   it('#3192: et lag arrangøren har avslått, kan ikke endres, og siden sier det', async () => {
     show(
       captainView({
@@ -323,6 +333,14 @@ describe('en medspiller som ikke har svart', () => {
     show(pending());
     const navigation = await renderPage();
     expect(navigation.replace).toHaveBeenCalledWith('RoundInvite', { shortId: SHORT_ID, src: null });
+  });
+
+  it('#3192: en med plass på et annet lag blir stående, og siden sier det', async () => {
+    show(captainView({ kind: 'member', myRowId: 'r-Kari', myStatus: 'pending', members: [{ ...member('Kari', 'pending'), hasSeat: true, onOtherTeam: true }] }));
+    const navigation = await renderPage();
+    expect(navigation.replace).not.toHaveBeenCalled();
+    expect(screen.getByTestId('team-page-meta')).toHaveTextContent('Onsdagsgolfen · du er med i runden, men ikke på dette laget');
+    expect(screen.queryByTestId('team-page-note')).toBeNull();
   });
 
   it('flytter ingenting når skjermen ikke står øverst lenger', async () => {

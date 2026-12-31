@@ -161,9 +161,8 @@ export type AppTeamPageMember = AppTeamPagePerson & {
   /** #2607: no captaincy for a guest; an unknown user reads as a guest. */
   isGuest: boolean;
   /**
-   * #3192: somebody else turned this teammate down (`wasTurnedDown`), or they
-   * said yes and have no seat on a team that has its seats. The row stays: no
-   * «Bytt med en venn», and it holds no seat. Absent otherwise.
+   * #3192: somebody else turned this teammate down (`wasTurnedDown`). The row
+   * stays: no «Bytt med en venn», and it holds no seat. Absent otherwise.
    */
   turnedDown?: true;
   /**
@@ -175,6 +174,18 @@ export type AppTeamPageMember = AppTeamPagePerson & {
   seatOnly?: true;
   /** #3192: in the round now. A new captain must be (0228). Absent otherwise. */
   hasSeat?: true;
+  /**
+   * #3192: said yes, but is not in the round, which the team is. `status` is
+   * still `approved` and the row holds its seat until the captain removes it.
+   * Reads «Ikke påmeldt» and is no yes. Absent otherwise.
+   */
+  notInRound?: true;
+  /**
+   * #3192: in the round now, on another team, with a request to this one that is
+   * open. Only on the viewer's own row: the others leave the team. Absent
+   * otherwise.
+   */
+  onOtherTeam?: true;
 };
 
 export type AppTeamPageGame = {
