@@ -6,6 +6,7 @@ import {
   latestCompleteHole,
   matchStrokesOnHole,
   resultForSide,
+  standingAtLatestHole,
   seatStrokesOnHole,
   standingThrough,
   tallyStandings,
@@ -293,6 +294,30 @@ describe('which hole the standing is after', () => {
     // Started on hole 10, or a hole is missing: «etter hull N» would be wrong.
     expect(standingThrough(11, holes(10))).toBeNull();
     expect(standingThrough(4, holes(1, 3))).toBeNull();
+  });
+});
+
+describe('the standing next to «Etter hull N»', () => {
+  const whole = match('singles_matchplay', 1, 18, ['selma'], ['tuva']);
+  const selmaWins = (...played: number[]) =>
+    played.flatMap((holeNumber) => [
+      { userId: 'selma', holeNumber, gross: 4 },
+      { userId: 'tuva', holeNumber, gross: 5 },
+    ]);
+  const lead = (played: number[], complete: number[]) =>
+    standingAtLatestHole(whole, HOLES, selmaWins(...played), new Set(complete));
+
+  it('leaves out the holes the rest of the group has not played yet', () => {
+    expect(lead([1, 2, 3, 4], [1, 2, 3])).toMatchObject({ lead: 3 });
+    // A hole someone else picked up on is behind the group, so it counts.
+    expect(lead([1, 2, 3, 4], [1, 3])).toMatchObject({ lead: 3 });
+    // Started on hole 17: 17, 18 and 1 are played, hole 2 is ahead.
+    expect(lead([17, 18, 1, 2], [17, 18, 1])).toMatchObject({ lead: 3 });
+  });
+
+  it('is the standing now before the first full hole, and once the match is decided', () => {
+    expect(lead([1], [])).toMatchObject({ lead: 1 });
+    expect(lead([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [1, 2])).toMatchObject({ state: 'decided' });
   });
 });
 

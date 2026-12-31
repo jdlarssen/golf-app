@@ -270,6 +270,27 @@ export function latestCompleteHole(complete: ReadonlySet<number>): number | null
 }
 
 /**
+ * The standing to show next to «Etter hull N», where N is `latestCompleteHole`.
+ * Two players can be ahead of the rest of the group: their strokes on the holes
+ * after N wait until the whole group is there. A decided match stays decided,
+ * since that line names no hole.
+ */
+export function standingAtLatestHole(
+  match: RoundCardMatch,
+  courseHoles: readonly StandingHole[],
+  scores: readonly StandingScore[],
+  complete: ReadonlySet<number>,
+): MatchStanding {
+  const now = computeMatchStanding(match, courseHoles, scores);
+  const latest = latestCompleteHole(complete);
+  if (now.state !== 'ongoing' || latest === null) return now;
+  // Hole 18 is followed by hole 1, for a group that started later on the course.
+  const ahead = new Set<number>();
+  for (let hole = (latest % 18) + 1; !complete.has(hole); hole = (hole % 18) + 1) ahead.add(hole);
+  return computeMatchStanding(match, courseHoles, scores.filter((s) => !ahead.has(s.holeNumber)));
+}
+
+/**
  * Which hole «Stillingen etter hull N» may name on hole `viewed`: the hole
  * itself when everyone has scored it, else the one before. `null` = the group
  * did not start on hole 1, or a score is missing on the way, and then only the

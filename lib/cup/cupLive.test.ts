@@ -82,6 +82,23 @@ describe('a built round while it is played', () => {
     expect(answer.matches.m3!.standing).toEqual({ state: 'not_started' });
   });
 
+  // The line says «Etter hull 4», so the standing must be the one after hole 4.
+  it('two players ahead of the group: the standing waits, a decided match does not', () => {
+    const matches = [roundMatch('m1', 1, 18), roundMatch('m2', 1, 5), roundMatch('m3', 5, 9)];
+    const base = round(matches, 5);
+    const other = { team: 1, nickname: null, withdrawnAt: null };
+    const group: CupRound = {
+      ...base,
+      players: [...base.players, { ...other, userId: 'even', name: 'Even Moe' }],
+      scores: [...base.scores, ...[1, 2, 3, 4].map((holeNumber) => ({ userId: 'even', holeNumber, gross: 4 }))],
+    };
+    const answer = live([group], matches.map((m) => summary(m.id)))!;
+    expect(answer.groups[0]!.through).toBe(4);
+    expect(answer.matches.m1!.standing).toMatchObject({ state: 'ongoing', lead: 4 });
+    expect(answer.matches.m3!.standing).toEqual({ state: 'not_started' });
+    expect(answer.matches.m2).toMatchObject({ standing: { state: 'decided' }, points: { team1: 1, team2: 0 } });
+  });
+
   it('a withdrawal gives the points the cup gives it', () => {
     const matches = [roundMatch('m1', 1, 18)];
     const withdrawal = { kind: 'walkover', winnerSide: 2 } as unknown as CupMatchSummary['withdrawal'];
