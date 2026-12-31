@@ -4,8 +4,8 @@
 // modellen gir dem, best balls overskrift, skraverte stav og låskort, likt-
 // linja ferdig, «Ditt lag på hull N», og stripas knapp. #2580: utslagskortet
 // på den ferdige tavla, med en spiller under minimum i `warningText`.
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet, type TextStyle } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Dimensions, StyleSheet, type TextStyle } from 'react-native';
 import type { TeamBoardModel, TeamBoardRow } from '../../lib/teamBoard';
 import { themeFor } from '../../theme';
 import { textsAbove } from '../../test/textCaps';
@@ -169,5 +169,31 @@ it('radene har tak på teksten på alle lagtavlene', async () => {
     await rerender(<TeamBoard model={{ ...live, variant }} />);
     expect(textsAbove('leaderboard-table', RESULT_TEXT_CAP)).toEqual([]);
     expect(textsAbove('board-leader-disc', RESULT_BOX_TEXT_CAP)).toEqual([]);
+  }
+});
+
+// #3044: med stor tekst delte spillerne bredden, så navnet og «minst 3 hver» ble kuttet.
+it('utslagskortet har spillerne under hverandre med stor tekst', async () => {
+  const before = Dimensions.get('window');
+  const model: TeamBoardModel = {
+    ...live,
+    variant: 'finished',
+    rows: [row(1, 1)],
+    holeCard: null,
+    teeShotCard: { heading: 'tittel', minimum: 'grense', players: [{ userId: 'a', count: 7, name: 'navn', short: null, a11y: 'a' }] },
+  };
+  const lines = () => ['grense', 'navn'].map((text) => screen.getByText(text).props.numberOfLines);
+  const directions = () =>
+    ['team-tee-shot-head', 'team-tee-shot-players'].map((id) => StyleSheet.flatten(screen.getByTestId(id).props.style).flexDirection);
+  try {
+    await act(async () => Dimensions.set({ window: { ...before, fontScale: 1 } }));
+    await render(<TeamBoard model={model} />);
+    expect(lines()).toEqual([1, 1]);
+    expect(directions()).toEqual(['row', 'row']);
+    await act(async () => Dimensions.set({ window: { ...before, fontScale: 1.35 } }));
+    expect(lines()).toEqual([undefined, undefined]);
+    expect(directions()).toEqual(['column', 'column']);
+  } finally {
+    await act(async () => Dimensions.set({ window: before }));
   }
 });

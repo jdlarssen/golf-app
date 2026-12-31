@@ -2,6 +2,7 @@
 // motoren (`nassauResult`), og forventningene fra `summarizeNassau`, den delte
 // oppsummeringen nettets tavle også leser. Ingen tall her er skrevet inn fra
 // motoren; testen sjekker at skjermen sier det oppsummeringen sier.
+import { Dimensions, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { summarizeNassau } from '../../../../../lib/leaderboard/nassauBoard';
 import { AFTER_13, fours, nassauResult } from '../../../../../lib/leaderboard/__fixtures__/nassauResult';
@@ -56,6 +57,25 @@ const textOf = (testID: string) => {
 };
 
 describe('NassauBoard', () => {
+  // #3044: skiva tok en tredel av kortet, og navnet ble kuttet på kortet og i lista.
+  it('navnet kuttes ikke med stor tekst, og skiva står over det på kortet', async () => {
+    const before = Dimensions.get('window');
+    const card = () => within(screen.getByTestId('nassau-card-front9')).getByText('Anna');
+    const lines = () => [card(), within(screen.getByTestId('nassau-row-a')).getByText('Anna Aas')].map((n) => n.props.numberOfLines);
+    const direction = () => StyleSheet.flatten(screen.getByTestId('nassau-leader-front9').props.style).flexDirection;
+    try {
+      await act(async () => Dimensions.set({ window: { ...before, fontScale: 1 } }));
+      await show({ a: fours(5), b: fours(5).map((n) => n + 1) }, { viewer: null });
+      expect(lines()).toEqual([1, 1]);
+      expect(direction()).toBe('row');
+      await act(async () => Dimensions.set({ window: { ...before, fontScale: 1.35 } }));
+      expect(lines()).toEqual([undefined, undefined]);
+      expect(direction()).toBe('column');
+    } finally {
+      await act(async () => Dimensions.set({ window: before }));
+    }
+  });
+
   it('tegner tre kort med riktig kort valgt fra start', async () => {
     const { board } = await show(AFTER_13);
     for (const key of ['front9', 'back9', 'total18'] as const) {

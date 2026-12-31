@@ -196,6 +196,26 @@ describe('kanten rundt tavla (#2931)', () => {
   });
 });
 
+// #3044: med stor tekst sto det «K7 Testpe…» på tavla. «Vinner» går under navnet, ellers
+// har navnet bare rundt fem tegn på hver linje.
+it.each(['live', 'finished'] as const)('navnet på tavla (%s) kuttes ikke med stor tekst', async (variant) => {
+  const before = Dimensions.get('window');
+  const model: SoloBoardModel = { ...live, variant, rows: [row('leder', 1), row('andre', 2, { you: true })], viewerId: 'andre' };
+  const lines = () => ['leder', 'andre'].map((name) => screen.getByText(name, { exact: false }).props.numberOfLines);
+  const direction = () => StyleSheet.flatten(screen.getByTestId('board-row-leder-name').props.style).flexDirection;
+  try {
+    await act(async () => Dimensions.set({ window: { ...before, fontScale: 1 } }));
+    await render(<SoloBoard model={model} />);
+    expect(lines()).toEqual([1, 1]);
+    expect(direction()).toBe(variant === 'finished' ? 'row' : undefined);
+    await act(async () => Dimensions.set({ window: { ...before, fontScale: 1.35 } }));
+    expect(lines()).toEqual([undefined, undefined]);
+    if (variant === 'finished') expect(direction()).toBe('column');
+  } finally {
+    await act(async () => Dimensions.set({ window: before }));
+  }
+});
+
 // #3044: med stor tekst sto det «2. plass · …». Vanlig tekst holder seg på én linje.
 it('stripas linje går over flere linjer bare med stor tekst', async () => {
   const before = Dimensions.get('window');
