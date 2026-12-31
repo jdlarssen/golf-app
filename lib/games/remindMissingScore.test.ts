@@ -136,6 +136,27 @@ describe('sendMissingScoreReminders', () => {
     expect(notificationReads).toBe(0);
   });
 
+  it.each([
+    [
+      'a match with each side in its own flight',
+      { game_mode: 'singles_matchplay' },
+      () => [player('kari', { team_number: 1 }), player('tore', { team_number: 2, flight_number: 2 })],
+      holes('kari', 1, 2, 3),
+    ],
+    [
+      'a cup round of five in the one stored flight',
+      { tournament_id: 'cup-1' },
+      () => ['tore', 'kari', 'a', 'b', 'c'].map((id) => player(id)),
+      [],
+    ],
+  ])('%s: a player with only 10–12 lacks 1–9 (#3174)', async (_label, game, players, others) => {
+    db.game = { ...db.game!, ...game };
+    db.players = players();
+    db.scores = [...others, ...holes('tore', 10, 11, 12)];
+    expect(await sendMissingScoreReminders(GAME_ID, ['tore'])).toEqual({ ok: true, reminded: 1 });
+    expect(senderMock.mock.calls[0][0].holes).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+
   it('sends to the pressed row with its holes, and counts only rows this send stored', async () => {
     // An earlier press left a row for Tore; it must not count for this one.
     db.before = { data: [{ id: 'old', user_id: 'tore' }] };

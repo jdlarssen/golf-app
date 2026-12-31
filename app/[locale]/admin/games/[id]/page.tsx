@@ -86,6 +86,7 @@ import type { StartType } from '@/lib/games/startType';
 import {
   deliveryCounts,
   endGameReadiness,
+  deskGroups,
   findScoreGaps,
   flightProgress,
   gapLocation,
@@ -1512,8 +1513,7 @@ async function PultBody({
 
   const counts = deliveryCounts(players, game.require_peer_approval);
   const deskInput = {
-    // #3199: a cup's one flight reads «Alle spillere», not «Flight 1».
-    players: cupStoresOneFlight(game) ? players.map((p) => ({ ...p, flight_number: null })) : players,
+    ...deskGroups(game, players),
     scores: progress,
     mode: cardModeOf(game.game_mode, game.mode_config),
     holeRange: holeRangeForGame(game),
