@@ -200,7 +200,7 @@ describe('markReadOnVisit', () => {
       own: new Map([[ENTITY, { paid_at: null, submitted_at: null, accepted_at: 'a', withdrawn_at: null }]]),
       gameStatus: new Map([[ENTITY, 'active']]),
       ownRequestStatus: new Map(),
-      ownCaptainGameIds: new Set(),
+      captainSince: new Map(),
       pendingFriendIds: new Set(),
       pendingClubIds: new Set(),
       playedRoundIds: new Set(),
