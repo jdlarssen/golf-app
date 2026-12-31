@@ -339,13 +339,13 @@ export const friendListStyle = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  // `.sbar`: 14 over, 16 fra kanten, 8 mellom feltet og knappen.
-  searchBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, marginHorizontal: 16 },
+  // `.sbar`: 14 over, 16 fra kanten, 8 mellom feltet og knappen. Med stor skrift går knappen ned på neste linje.
+  searchBar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 14, marginHorizontal: 16 },
   // `.search`: 48 høy, 14 i hjørnene, fylt og uten kant.
-  search: { flex: 1, minWidth: 0, height: 48, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
+  search: { flexGrow: 1, flexShrink: 1, flexBasis: 130, minWidth: 130, height: 48, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
   searchInput: { flex: 1, height: 48, fontSize: 16, fontFamily: FONTS.sans, paddingVertical: 0 },
   // `.addf`: 48 høy, 14 fra kanten inni, 1,5 pt kant i `primary`.
-  addFriend: { minHeight: 48, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1.5, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  addFriend: { maxWidth: '100%', minHeight: 48, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1.5, flexDirection: 'row', alignItems: 'center', gap: 6 },
   addPlus: { fontSize: 18, fontFamily: FONTS.sansMedium },
   addText: { fontSize: 14, fontFamily: FONTS.sansSemiBold, flexShrink: 1 },
   // `.r`: minst 60 høy, 8/14 inni, 12 mellom skiva og navnet.
