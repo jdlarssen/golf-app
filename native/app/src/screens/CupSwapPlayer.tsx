@@ -4,13 +4,13 @@
 // på serveren, så en feil her er serverens ord.
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import type { AppCupSwapCandidates } from '../../../../lib/cup/appCupManageView';
 import { pickSwapIn } from '../../../../lib/cup/swapPick';
 import { PICKER_VISIBLE_ROWS, pickerRows } from '../../../../lib/league/pickerRows';
 import { CupOption } from '../components/cup/CupOption';
-import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
+import { KEYBOARD_SCROLL_PROPS, SearchScrollView, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
 import { PickerMore, PickerNoMatch, PickerSearchField } from '../components/PickerSearch';
 import { fetchCupSwapCandidates, swapCupPlayer } from '../data/cupManage';
 import { backTo } from '../lib/backTo';
@@ -28,7 +28,7 @@ import {
 import { formatMessage } from '../lib/kavalkadeCopy';
 import { ROUND_START_TEXT, showAllLine } from '../lib/leagueCopy';
 import type { ScreenProps } from '../navigation';
-import { FONTS, fraunces, interLine, TAP, useTheme } from '../theme';
+import { FONTS, fraunces, interLine, TAP, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 export function CupSwapPlayer({ route, navigation }: ScreenProps<'CupSwapPlayer'>) {
   const { colors, ui } = useTheme();
@@ -131,13 +131,13 @@ export function CupSwapPlayer({ route, navigation }: ScreenProps<'CupSwapPlayer'
   };
 
   return (
-    <ScrollView
+    <SearchScrollView
       {...KEYBOARD_SCROLL_PROPS}
       contentContainerStyle={[styles.scroll, { backgroundColor: colors.bg, paddingBottom: bottomInset + 24 }]}
       testID="cup-swap-screen"
     >
       <View style={styles.head}>
-        <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="cup-swap-label">
+        <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="cup-swap-label">
           {view.label ?? CUP_TEXT.matchFallback}
         </Text>
         <Text style={[styles.line, { color: colors.muted }]}>
@@ -243,7 +243,7 @@ export function CupSwapPlayer({ route, navigation }: ScreenProps<'CupSwapPlayer'
           <Text style={ui.buttonSecondaryText}>{SWAP_TEXT.cancelButton}</Text>
         </Tap>
       </View>
-    </ScrollView>
+    </SearchScrollView>
   );
 }
 

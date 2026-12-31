@@ -46,7 +46,7 @@ import { ROUND_TEXT } from '../lib/roundSetupCopy';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../theme';
+import { FONTS, PILL, fraunces, interLine, TAP, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 export function Cup(props: ScreenProps<'Cup'>) {
   // Et varsel om en annen cup bytter bare parameteren på den åpne skjermen. Nøkkelen
@@ -175,7 +175,7 @@ function CupRoom({ route, navigation }: ScreenProps<'Cup'>) {
       testID="cup-screen"
     >
       <View style={styles.head}>
-        <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="cup-name">
+        <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="cup-name">
           {view.name}
         </Text>
         {view.results ? (

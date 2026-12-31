@@ -16,7 +16,7 @@ import { SETUP_APP_TEXT, setupLoadFailureText } from '../lib/cupSetupCopy';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import type { ScreenProps } from '../navigation';
-import { FONTS, fraunces, interLine, useTheme, withAlpha } from '../theme';
+import { FONTS, fraunces, interLine, useTheme, withAlpha, TITLE_TEXT_CAP } from '../theme';
 
 export function CupDelete({ route, navigation }: ScreenProps<'CupDelete'>) {
   const { colors, ui } = useTheme();
@@ -135,7 +135,7 @@ export function CupDelete({ route, navigation }: ScreenProps<'CupDelete'>) {
     return (
       <ScrollView contentContainerStyle={scroll} testID="cup-delete-screen">
         <View testID="cup-delete-locked">
-          <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
+          <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header">
             {lockedText.heading}
           </Text>
           <Text style={[styles.body, { color: colors.text }]}>{lockedText.body}</Text>
@@ -147,7 +147,7 @@ export function CupDelete({ route, navigation }: ScreenProps<'CupDelete'>) {
 
   return (
     <ScrollView contentContainerStyle={scroll} testID="cup-delete-screen">
-      <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="cup-delete-title">
+      <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="cup-delete-title">
         {formatMessage(DELETE_TEXT.heading, { name: preview.name })}
       </Text>
       <Text style={[styles.body, { color: colors.muted }]}>

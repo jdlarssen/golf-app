@@ -15,7 +15,7 @@ import { cardModeFor, foldLocalScores } from '../lib/teamPlay';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { FONTS, fraunces, interLine, TAP, useTheme } from '../theme';
+import { FONTS, fraunces, interLine, TAP, useTheme, TITLE_TEXT_CAP } from '../theme';
 import { LeaderboardBody } from './Leaderboard';
 
 export function CupMatchBoard({ route }: ScreenProps<'CupMatchBoard'>) {
@@ -91,7 +91,7 @@ export function CupMatchBoard({ route }: ScreenProps<'CupMatchBoard'>) {
       testID="cup-board-screen"
     >
       <View style={styles.head}>
-        <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="cup-board-names">
+        <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="cup-board-names">
           {names}
         </Text>
         <Text style={[styles.line, { color: colors.muted }]}>{FINISH_APP_TEXT.boardFinal}</Text>

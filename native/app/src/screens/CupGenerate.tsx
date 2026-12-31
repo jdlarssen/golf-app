@@ -45,7 +45,7 @@ import { ROUND_TEXT } from '../lib/roundSetupCopy';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import { useOnResume } from '../lib/useOnResume';
 import type { ScreenProps } from '../navigation';
-import { FONTS, interLine, TAP, useTheme } from '../theme';
+import { FONTS, interLine, TAP, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 type Step = 1 | 2;
 type CupArrival = 'matches_generated' | 'links_off' | 'matches_changed' | 'round_changed';
@@ -166,7 +166,7 @@ export function CupGenerate({ route, navigation }: ScreenProps<'CupGenerate'>) {
         contentContainerStyle={[ui.scroll, { paddingBottom: 20 + bottomInset }]}
         testID="cup-generate-empty"
       >
-        <Text style={ui.title}>{GENERATE_TEXT.pageTitle}</Text>
+        <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={ui.title}>{GENERATE_TEXT.pageTitle}</Text>
         <Text style={ui.muted}>{`${view.team1Name} ${GENERATE_TEXT.mot} ${view.team2Name}`}</Text>
         {failure !== null ? <StaleNote reason={failure} onRetry={() => void load()} /> : null}
         {plan === null ? (

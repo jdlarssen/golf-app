@@ -52,7 +52,7 @@ import { PROFILE_TEXT } from '../lib/profileCopy';
 import { friendLinkPath, webUrl } from '../lib/webLink';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { centeredLineTop, FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../theme';
+import { centeredLineTop, FONTS, PILL, fraunces, interLine, TAP, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 /** Det skjermen viser. «Kunne ikke leses» (`undefined`) finnes bare i svaret fra hentingen. */
 type ShownExtras = { [K in keyof BagTagExtras]: Exclude<BagTagExtras[K], undefined> };
@@ -158,7 +158,7 @@ export function Profile({ navigation, route }: ScreenProps<'Profile'>) {
       {/* Designet: «Profil» i Fraunces 22 og «Rediger» som pille på samme rad,
           med pillens høyrekant 8 pt fra skjermkanten. */}
       <View style={styles.titleRow}>
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+        <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
           {PROFILE_TEXT.heading}
         </Text>
         <Tap

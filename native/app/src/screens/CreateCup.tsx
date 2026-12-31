@@ -8,7 +8,7 @@
 // hver kode. Alt krever nett.
 import { usePreventRemove } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import type { AppCupSetupView, CupSetupPlanBody } from '../../../../lib/cup/appCupSetupView';
 import type { CupSessionFormat } from '../../../../lib/cup/cupTemplates';
@@ -16,7 +16,7 @@ import type { SideAwardConfigInput } from '../../../../lib/cup/sideAwardRows';
 import { CourseStep } from '../components/create/CourseStep';
 import { Chips, Field, SelectRow } from '../components/create/primitives';
 import { CupPlayersBody } from '../components/cup/CupPlayersBody';
-import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
+import { KEYBOARD_SCROLL_PROPS, SearchScrollView, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
 import { fetchCourses, type CourseOption } from '../data/createGame';
 import { fetchOwnProfile } from '../data/profile';
 import { createCup, fetchCupSetup, saveCupPlan, saveCupSideAwards } from '../data/cupSetup';
@@ -41,7 +41,7 @@ import { useOnReturn } from '../lib/useOnReturn';
 import { useReadAloud } from '../lib/useReadAloud';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { FONTS, interLine, TAP, useTheme } from '../theme';
+import { FONTS, interLine, TAP, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 type Step = 'details' | 'plan' | 'awards' | 'players';
 
@@ -399,13 +399,13 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
 
   return (
     // Nøkkelen: «Neste» står nederst, og neste steg skal åpne øverst.
-    <ScrollView
+    <SearchScrollView
       key={step}
       {...KEYBOARD_SCROLL_PROPS}
       contentContainerStyle={[ui.scroll, { paddingBottom: 20 + bottomInset }]}
       testID="create-cup-screen"
     >
-      {loaded ? <Text style={ui.title} testID="create-cup-name">{loaded.name}</Text> : null}
+      {loaded ? <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={ui.title} testID="create-cup-name">{loaded.name}</Text> : null}
       <Text style={ui.sectionTitle} testID="create-cup-progress">
         {awardsOnly
           ? STEP_TITLE.awards
@@ -685,7 +685,7 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
           </Tap>
         )}
       </View>
-    </ScrollView>
+    </SearchScrollView>
   );
 }
 
