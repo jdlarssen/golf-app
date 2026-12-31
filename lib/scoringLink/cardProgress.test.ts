@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { missingHoles, redoHoles, totalStrokes } from './cardProgress';
+import { missingHoles, nextOpenHole, redoHoles, totalStrokes } from './cardProgress';
 import { withLink } from './storedLink';
 import type { LinkCard, LinkPlayer } from './types';
 
@@ -88,4 +88,28 @@ it.each([
 
 it('without a card there is no hole to enter again', () => {
   expect(redoHoles({ ...withLink(null, { state: 'finished' }), redo: [1] })).toEqual([]);
+});
+
+/** Four own balls; `holes` is what each has entered. */
+const entered = (...holes: number[][]) =>
+  stored(
+    card({
+      teams: undefined,
+      holeGames: undefined,
+      players: holes.map((list, i) => player(`p${i}`, Object.fromEntries(list.map((hole) => [hole, 4])))),
+    }),
+  );
+const holes = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+it.each([
+  ['nothing entered', [[], []], 1],
+  ['from hole 1', [holes(1, 5), holes(1, 5)], 6],
+  ['from hole 1, one player skipped hole 3', [holes(1, 5), [1, 2, 4, 5]], 3],
+  ['from hole 1, a guest who came on hole 10', [holes(1, 12), holes(10, 12)], 1],
+  ['from hole 10', [holes(10, 15), holes(10, 15)], 16],
+  ['from hole 10, one of two has entered hole 10', [[10], []], 10],
+  ['from hole 10, the back nine is done', [holes(10, 18), holes(10, 18)], 1],
+  ['everything entered', [holes(1, 18), holes(1, 18)], 1],
+])('the link opens on the next hole of the group (#3174): %s', (_label, list, hole) => {
+  expect(nextOpenHole(entered(...list))).toBe(hole);
 });

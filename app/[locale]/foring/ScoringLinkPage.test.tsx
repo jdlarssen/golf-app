@@ -134,6 +134,12 @@ it.each([
   expect(missing).toContain('matchen kan bli stående uten vinner. Plukket noen opp ballen, fører du scoren de ville fått.');
 });
 
+it('opens on the next hole of a group that went out on hole 10 (#3174)', async () => {
+  const strokes = Object.fromEntries([10, 11, 12].map((hole) => [hole, { strokes: 4, at: '2027-05-08T10:00:00.000Z' }]));
+  await open({ state: 'active', card: { ...card, players: card.players.map((p) => ({ ...p, strokes })) } });
+  expect(screen.getByRole('heading')).toHaveTextContent('13');
+});
+
 it('stays on the hole when its last player gets a number', async () => {
   await open({ state: 'active', card });
   const heading = screen.getByRole('heading').textContent;
