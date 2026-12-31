@@ -68,6 +68,7 @@ import {
   type Who,
 } from '../../lib/moderationCopy';
 import {
+  DISC_TEXT_CAP,
   PILL,
   FONTS,
   fraunces,
@@ -302,7 +303,7 @@ export function ReportOrBlockSheet({ start, blockerId, onClose }: ReportOrBlockS
           <ChoiceRow
             key={person.userId}
             icon={
-              <Text style={[styles.initials, { color: colors.onStrong }]}>
+              <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.initials, { color: colors.onStrong }]}>
                 {person.organiser ? 'A' : nameInitials(person.name)}
               </Text>
             }

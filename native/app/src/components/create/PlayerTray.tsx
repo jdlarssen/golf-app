@@ -13,7 +13,7 @@ import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { nameInitials } from '../../../../../lib/names/initials';
 import { trayCount } from '../../../../../lib/wizard/playerTarget';
 import { PLAYERS_TEXT } from '../../lib/teamsCopy';
-import { fraunces, FONTS, PILL, interLine, useTheme } from '../../theme';
+import { DISC_TEXT_CAP, fraunces, FONTS, PILL, interLine, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 
 /** Initialer før resten blir «+N». */
@@ -72,7 +72,7 @@ export function PlayerTray({
                 i > 0 && styles.overlap,
               ]}
             >
-              <Text style={[styles.initials, { color: colors.onStrong }]}>{nameInitials(p.name)}</Text>
+              <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.initials, { color: colors.onStrong }]}>{nameInitials(p.name)}</Text>
             </View>
           ))}
           {more > 0 ? (
@@ -83,7 +83,7 @@ export function PlayerTray({
                 shown.length > 0 && styles.overlap,
               ]}
             >
-              <Text style={[styles.initials, { color: colors.muted }]}>{PLAYERS_TEXT.trayMore(more)}</Text>
+              <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.initials, { color: colors.muted }]}>{PLAYERS_TEXT.trayMore(more)}</Text>
             </View>
           ) : null}
           {count.kind === 'missing' ? (

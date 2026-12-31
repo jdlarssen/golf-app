@@ -29,6 +29,12 @@ export const PILL = 28;
  */
 export const TITLE_TEXT_CAP = 1.8;
 
+/**
+ * How far the initials in a round badge grow with large text. The circle keeps its size,
+ * and beyond this it cuts the letters: «MW» is 17.5 wide at 9 pt, in a circle of 22.
+ */
+export const DISC_TEXT_CAP = 1.2;
+
 export type Scheme = 'light' | 'dark';
 
 /** Semantiske roller — vokser ved behov, ikke på forskudd. */

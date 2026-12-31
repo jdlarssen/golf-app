@@ -21,7 +21,7 @@ import {
   socialProofText,
   timeNoteText,
 } from '../../lib/terminlisteCopy';
-import { FONTS, TAP, fraunces, interLine, useTheme } from '../../theme';
+import { DISC_TEXT_CAP, FONTS, TAP, fraunces, interLine, useTheme } from '../../theme';
 
 /**
  * Én runde: klokka med den lille linja under, navnet, «Bane · Format · lag på N»,
@@ -192,7 +192,7 @@ function ThirdLine({ entry }: { entry: AppTerminEntry }) {
             i > 0 && { marginLeft: -6, borderWidth: 2, borderColor: colors.surface },
           ]}
         >
-          <Text style={[styles.bubbleText, { color: colors.primary }]}>{nameInitials(friend)}</Text>
+          <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.bubbleText, { color: colors.primary }]}>{nameInitials(friend)}</Text>
         </View>
       ))}
       <Text style={[styles.small, { color: colors.muted, marginLeft: friends.length > 0 ? 4 : 0 }]}>{text}</Text>

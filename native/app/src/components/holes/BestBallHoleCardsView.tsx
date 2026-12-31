@@ -38,7 +38,7 @@ import {
   bestBallTeamNav,
 } from '../../lib/holesCopy';
 import { fallbackTeamName } from '../../lib/teamDisplay';
-import { FONTS, fraunces, frauncesFamily, TAP, useTheme, type ThemeColors } from '../../theme';
+import { DISC_TEXT_CAP, FONTS, fraunces, frauncesFamily, TAP, useTheme, type ThemeColors } from '../../theme';
 import { ScoreShape } from '../scorecard/ScoreShape';
 import { holesStyles } from './holesShared';
 
@@ -258,6 +258,7 @@ function HoleRow({ row, first }: { row: BestBallHoleRow; first: boolean }) {
             testID={`hole-by-hole-row-${row.holeNumber}-${cell.userId}`}
           >
             <Text
+              maxFontSizeMultiplier={DISC_TEXT_CAP}
               style={[
                 styles.initial,
                 cell.isBestNet

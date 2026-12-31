@@ -26,7 +26,7 @@ import {
 } from '../../lib/leaderboardModel';
 import { BOARD_TEAM_TEXT } from '../../lib/boardCopy';
 import { openRoundCardLabel } from '../../lib/roundCardCopy';
-import { FONTS, TAP, fraunces, interLine, useTheme, winCoin, withAlpha } from '../../theme';
+import { DISC_TEXT_CAP, FONTS, TAP, fraunces, interLine, useTheme, winCoin, withAlpha } from '../../theme';
 import { CardChevron, CardRow, firstOf, type CardOwnerOf } from './CardRow';
 
 /**
@@ -185,13 +185,13 @@ function Coin({
         boxShadow: `0 0 0 2px ${colors.surface}, 0 0 0 3.5px ${colors.accent}`,
       },
     ];
-    face = <Text style={[styles.initials, { color: coin.ink }]}>{nameInitials(winner)}</Text>;
+    face = <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.initials, { color: coin.ink }]}>{nameInitials(winner)}</Text>;
   } else if (state === 'carried') {
     coinStyle = [styles.dashed, { borderColor: colors.scoreUnsetFg }];
-    face = <Text style={[styles.arrow, { color: colors.muted }]}>→</Text>;
+    face = <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.arrow, { color: colors.muted }]}>→</Text>;
   } else if (state === 'current') {
     coinStyle = { backgroundColor: ACCENT_ON_STRONG };
-    face = <Text style={[styles.atStake, { color: MEDAL_INK }]}>{hole.atStake}</Text>;
+    face = <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.atStake, { color: MEDAL_INK }]}>{hole.atStake}</Text>;
   } else {
     coinStyle = { backgroundColor: colors.trackBg };
   }

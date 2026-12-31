@@ -79,7 +79,7 @@ import { ChevronIcon } from '../components/icons/Icons';
 import { KEYBOARD_SCROLL_PROPS, KEYBOARD_TAP_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
 import type { ScreenProps } from '../navigation';
 import type { FriendPageRelation } from './FriendPage';
-import { FONTS, fraunces, interLine, TAP, useTheme } from '../theme';
+import { DISC_TEXT_CAP, FONTS, fraunces, interLine, TAP, useTheme } from '../theme';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { useOnResume } from '../lib/useOnResume';
@@ -306,7 +306,7 @@ export function Friends({ navigation, route }: ScreenProps<'Friends'>) {
                 // kanten, og den lyser gjennom som en tynn ring.
                 <View style={[styles.heroSelfRing, { backgroundColor: colors.surfaceStrong }]}>
                   <View style={[styles.heroSelf, { backgroundColor: colors.onStrongWarm }]}>
-                    <Text style={[styles.heroAvatarText, { color: colors.surfaceStrong }]}>
+                    <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.heroAvatarText, { color: colors.surfaceStrong }]}>
                       {selfInitials}
                     </Text>
                   </View>
