@@ -6,6 +6,7 @@
 //
 // Én forskjell i malene: nettet skriver datoen med ICU (`{closesAt, date, …}`),
 // og her settes den ferdige teksten inn (`{closesAt}`).
+import { Platform } from 'react-native';
 import { SURVEY_MINUTES, surveyMinutesLeft } from '../../../../lib/league/survey';
 import type { LeagueSurveySendFailure } from '../data/leagueSurvey';
 import { formatDayMonthLong, roundDayDate } from './homeDates';
@@ -105,8 +106,15 @@ export const surveyClosedBody = (closesAt: string): string =>
 export const surveyNotNowHint = (closesAt: string): string =>
   formatMessage(SURVEY_TEXT.notNow.hint, { closesAt: closingDay(closesAt) });
 
+/**
+ * Bare på iPhone: Apple vil ikke ha navnet på en annen plattform i en iPhone-app
+ * (App Review Guidelines 2.3.10). Svaret som lagres, er fortsatt `android`.
+ */
+const SURVEY_OTHER_PHONE = 'En annen telefon';
+
 /** Teksten på en rute: tallet, eller ordet for valget. */
 export function surveyOptionLabel(option: number | string): string {
+  if (option === 'android' && Platform.OS === 'ios') return SURVEY_OTHER_PHONE;
   const labels: Record<string, string> = SURVEY_TEXT.options;
   return typeof option === 'number' ? String(option) : (labels[option] ?? option);
 }

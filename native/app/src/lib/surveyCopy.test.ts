@@ -1,4 +1,5 @@
 // #3044: spørreskjemaets ord i appen er nettets, tegn for tegn (Type A).
+import { Platform } from 'react-native';
 import source from '../../../../messages/no.json';
 import { LEAGUE_SURVEY } from '../../../../lib/league/survey';
 import {
@@ -31,6 +32,17 @@ it('hvert spørsmål, hver ende og hvert valg har et ord', () => {
     const options = question.kind === 'choice' ? question.options : question.kind === 'scale' && question.optOut ? [question.optOut] : [];
     for (const option of options) expect(surveyOptionLabel(option)).not.toBe(option);
   }
+});
+
+// Svaret som lagres er `android` på begge, så tallene kan legges sammen.
+it.each([
+  ['ios', 'En annen telefon'],
+  ['android', 'Android-appen'],
+] as const)('på %s heter valget «android» «%s»', (os, word) => {
+  const platform = jest.replaceProperty(Platform, 'OS', os);
+  expect(surveyOptionLabel('android')).toBe(word);
+  expect(surveyOptionLabel('ios')).toBe('iPhone-appen');
+  platform.restore();
 });
 
 it('fremdriften, tiden og anslaget', () => {
