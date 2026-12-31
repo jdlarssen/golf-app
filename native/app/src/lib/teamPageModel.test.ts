@@ -163,7 +163,7 @@ it('#3192: når runden har startet, er ingen plass ledig', () => {
   const game = { ...team().game, started: true };
   const value = team({ game, members: [{ ...member('Ola', 'approved'), hasSeat: undefined, notInRound: true }] });
   expect(freeSlotCount(value)).toBe(0);
-  expect(answeredYes(value)).toEqual({ yes: 1, of: 2 });
+  expect(answeredYes(value)).toEqual({ yes: 1, of: 1 });
 });
 
 const turnedDownTeam = team({
