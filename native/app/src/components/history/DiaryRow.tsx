@@ -13,7 +13,6 @@ import { formatDiaryDay } from '../../lib/homeDates';
 import type { HistoryRound } from '../../lib/roundHistory';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
 import { DiaryMedallion } from './DiaryMedallion';
-import { LineText } from '../LineText';
 
 export function DiaryRow({
   round,
@@ -61,12 +60,13 @@ export function DiaryRow({
         <Text style={[styles.name, { color: colors.text }]} numberOfLines={bracket ? undefined : 1}>
           {bracket ? ballTitle(round.name, bracket, width - BESIDE_NAME, fontScale) : round.name}
         </Text>
-        <LineText
+        <Text
           style={[styles.subline, { color: colors.muted }]}
+          numberOfLines={1}
           testID={`diary-row-line-${round.gameId}`}
         >
           {diarySubline(round, points)}
-        </LineText>
+        </Text>
       </View>
       {result ? <DiaryMedallion result={result} testID={`diary-result-${round.gameId}`} /> : null}
     </Tap>

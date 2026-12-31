@@ -50,9 +50,9 @@ export function AereslisteYear({ year }: { year: AereslisteYearModel }) {
         <Text accessibilityRole="header" style={[styles.year, { color: colors.text }]}>
           {year.year}
         </Text>
-        <LineText style={[styles.yearCount, { color: colors.muted }]} testID={`aeresliste-count-${year.year}`}>
+        <Text numberOfLines={1} style={[styles.yearCount, { color: colors.muted }]} testID={`aeresliste-count-${year.year}`}>
           {year.count}
-        </LineText>
+        </Text>
       </View>
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         {year.rows.map((row, index) => (

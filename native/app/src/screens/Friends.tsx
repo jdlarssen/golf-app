@@ -83,7 +83,7 @@ import { DISC_TEXT_CAP, FONTS, fraunces, interLine, TAP, useTheme } from '../the
 import { useLatestLoad } from '../lib/useLatestLoad';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { useOnResume } from '../lib/useOnResume';
-import { LineText, useWrappingRow } from '../components/LineText';
+import { LineText, RowEnd, useWrappingRow } from '../components/LineText';
 
 type LoadState =
   | { state: 'loading' }
@@ -417,40 +417,42 @@ export function Friends({ navigation, route }: ScreenProps<'Friends'>) {
                   onPress={() => openPerson(r, 'incoming')}
                   testID={`friends-open-${r.id}`}
                 />
-                <Pill
-                  label={FRIENDS_TEXT.acceptLabel}
-                  pendingLabel={FRIENDS_TEXT.acceptPending}
-                  pending={busy === `accept:${r.requestId}`}
-                  disabled={locked}
-                  onPress={() =>
-                    void run(`accept:${r.requestId}`, () => respondToFriendRequest(r.requestId, true), friendStatusLine)
-                  }
-                  accessibilityLabel={personActionA11yLabel(FRIENDS_TEXT.acceptLabel, r.name)}
-                  testID={`friends-accept-${r.id}`}
-                />
-                <Tap
-                  accessibilityRole="button"
-                  accessibilityLabel={personActionA11yLabel(FRIENDS_TEXT.declineLabel, r.name)}
-                  accessibilityState={{ disabled: locked, busy: busy === `decline:${r.requestId}` }}
-                  disabled={locked}
-                  onPress={() =>
-                    void run(`decline:${r.requestId}`, () => respondToFriendRequest(r.requestId, false), friendStatusLine)
-                  }
-                  // Designet: 39 × 44, en stående pille; trykkflaten er 44 × 44.
-                  hitSlop={DECLINE_HIT_SLOP}
-                  style={[
-                    styles.roundButton,
-                    { borderColor: colors.border, backgroundColor: colors.surface },
-                    locked && busy !== `decline:${r.requestId}` ? styles.dimmed : null,
-                  ]}
-                  testID={`friends-decline-${r.id}`}
-                >
-                  {busy === `decline:${r.requestId}` ? (
-                    <ActivityIndicator color={colors.muted} />
-                  ) : (
-                    <Text style={[styles.roundButtonText, { color: colors.muted }]}>✕</Text>
-                  )}
-                </Tap>
+                <RowEnd>
+                  <Pill
+                    label={FRIENDS_TEXT.acceptLabel}
+                    pendingLabel={FRIENDS_TEXT.acceptPending}
+                    pending={busy === `accept:${r.requestId}`}
+                    disabled={locked}
+                    onPress={() =>
+                      void run(`accept:${r.requestId}`, () => respondToFriendRequest(r.requestId, true), friendStatusLine)
+                    }
+                    accessibilityLabel={personActionA11yLabel(FRIENDS_TEXT.acceptLabel, r.name)}
+                    testID={`friends-accept-${r.id}`}
+                  />
+                  <Tap
+                    accessibilityRole="button"
+                    accessibilityLabel={personActionA11yLabel(FRIENDS_TEXT.declineLabel, r.name)}
+                    accessibilityState={{ disabled: locked, busy: busy === `decline:${r.requestId}` }}
+                    disabled={locked}
+                    onPress={() =>
+                      void run(`decline:${r.requestId}`, () => respondToFriendRequest(r.requestId, false), friendStatusLine)
+                    }
+                    // Designet: 39 × 44, en stående pille; trykkflaten er 44 × 44.
+                    hitSlop={DECLINE_HIT_SLOP}
+                    style={[
+                      styles.roundButton,
+                      { borderColor: colors.border, backgroundColor: colors.surface },
+                      locked && busy !== `decline:${r.requestId}` ? styles.dimmed : null,
+                    ]}
+                    testID={`friends-decline-${r.id}`}
+                  >
+                    {busy === `decline:${r.requestId}` ? (
+                      <ActivityIndicator color={colors.muted} />
+                    ) : (
+                      <Text style={[styles.roundButtonText, { color: colors.muted }]}>✕</Text>
+                    )}
+                  </Tap>
+                </RowEnd>
               </View>
             ))}
           </View>

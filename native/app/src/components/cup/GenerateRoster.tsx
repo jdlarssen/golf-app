@@ -9,7 +9,7 @@ import { hcpLine } from '../../lib/cupSetupCopy';
 import { formatMessage } from '../../lib/kavalkadeCopy';
 import { FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
 import { Chips } from '../create/primitives';
-import { LineText, useWrappingRow } from '../LineText';
+import { LineText, RowEnd, useWrappingRow } from '../LineText';
 
 export function GenerateRoster({
   players,
@@ -101,23 +101,25 @@ export function GenerateSessionCounts({
             <LineText style={[styles.sessionName, wrap.text, { color: colors.text }]}>
               {format}
             </LineText>
-            <Stepper
-              label={formatMessage(GENERATE_TEXT.sessionCountMinus, { n: position + 1, format })}
-              sign="−"
-              disabled={row.effective <= 1}
-              onPress={() => onAdjust(row, -1)}
-              testID={`cup-generate-session-minus-${row.index}`}
-            />
-            <Text style={[styles.sessionValue, { color: colors.text }]} testID={`cup-generate-session-count-${row.index}`}>
-              {formatMessage(GENERATE_TEXT.sessionCountValue, { count: row.effective, max: row.derived })}
-            </Text>
-            <Stepper
-              label={formatMessage(GENERATE_TEXT.sessionCountPlus, { n: position + 1, format })}
-              sign="+"
-              disabled={row.effective >= row.derived}
-              onPress={() => onAdjust(row, 1)}
-              testID={`cup-generate-session-plus-${row.index}`}
-            />
+            <RowEnd gap={8}>
+              <Stepper
+                label={formatMessage(GENERATE_TEXT.sessionCountMinus, { n: position + 1, format })}
+                sign="−"
+                disabled={row.effective <= 1}
+                onPress={() => onAdjust(row, -1)}
+                testID={`cup-generate-session-minus-${row.index}`}
+              />
+              <Text style={[styles.sessionValue, { color: colors.text }]} testID={`cup-generate-session-count-${row.index}`}>
+                {formatMessage(GENERATE_TEXT.sessionCountValue, { count: row.effective, max: row.derived })}
+              </Text>
+              <Stepper
+                label={formatMessage(GENERATE_TEXT.sessionCountPlus, { n: position + 1, format })}
+                sign="+"
+                disabled={row.effective >= row.derived}
+                onPress={() => onAdjust(row, 1)}
+                testID={`cup-generate-session-plus-${row.index}`}
+              />
+            </RowEnd>
           </View>
         );
       })}

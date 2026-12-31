@@ -68,9 +68,9 @@ export function RareShotBanner({ onOpen }: { onOpen: () => void }) {
           {fontScale > BADGE_MAX_FONT_SCALE ? null : <AchievementBadge mark={banner.mark} earned />}
           <View style={styles.text} importantForAccessibility="no-hide-descendants">
             <View style={styles.line}>
-              <LineText style={[styles.shot, { color: colors.accentText }]}>
+              <Text numberOfLines={1} style={[styles.shot, { color: colors.accentText }]}>
                 {banner.shot}
-              </LineText>
+              </Text>
               {banner.more ? (
                 <View style={[styles.more, { backgroundColor: colors.surface2 }]} testID="rare-shot-banner-more">
                   <Text style={[styles.moreText, { color: colors.text }]}>{banner.more}</Text>
@@ -78,9 +78,9 @@ export function RareShotBanner({ onOpen }: { onOpen: () => void }) {
               ) : null}
             </View>
             <View style={styles.line}>
-              <LineText style={[styles.name, { color: colors.text }]}>
+              <Text numberOfLines={1} style={[styles.name, { color: colors.text }]}>
                 {banner.name}
-              </LineText>
+              </Text>
               {banner.isViewer ? (
                 <View style={[styles.you, { backgroundColor: colors.primary }]}>
                   <Text style={[styles.youText, { color: colors.onPrimary }]}>{TOPPLISTE_TEXT.you}</Text>

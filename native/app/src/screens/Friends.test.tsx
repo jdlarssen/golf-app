@@ -151,6 +151,9 @@ describe('Friends', () => {
     // «Sist spilt først» står ved etiketten også med én venn (designet).
     expect(screen.getByTestId('friends-sort-note')).toBeTruthy();
 
+    // «Godta» og krysset flytter seg samlet med stor skrift (#3044).
+    expect(screen.getByTestId('friends-accept-ola').parent).toBe(screen.getByTestId('friends-decline-ola').parent);
+    expect(screen.getByTestId('friends-accept-ola').parent).not.toBe(screen.getByTestId('friends-open-ola').parent);
     await act(async () => {
       fireEvent.press(screen.getByTestId('friends-accept-ola'));
     });

@@ -74,7 +74,7 @@ import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { FONTS, PILL, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
-import { LineText, useWrappingRow } from '../components/LineText';
+import { LineText, RowEnd, useWrappingRow } from '../components/LineText';
 
 type Busy = { userId: string; action: 'approve' | 'reject' };
 
@@ -359,16 +359,18 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
                         )}
                       </Text>
                     </View>
-                    <Text style={[styles.rowLink, { color: colors.primary }]}>
-                      {APPROVE_TEXT.review}
-                    </Text>
-                    <Text
-                      style={[styles.chevron, { color: colors.muted }]}
-                      accessibilityElementsHidden
-                      importantForAccessibility="no-hide-descendants"
-                    >
-                      ›
-                    </Text>
+                    <RowEnd>
+                      <Text style={[styles.rowLink, { color: colors.primary }]}>
+                        {APPROVE_TEXT.review}
+                      </Text>
+                      <Text
+                        style={[styles.chevron, { color: colors.muted }]}
+                        accessibilityElementsHidden
+                        importantForAccessibility="no-hide-descendants"
+                      >
+                        ›
+                      </Text>
+                    </RowEnd>
                   </Tap>
                 ))}
               </View>
@@ -570,19 +572,21 @@ function ApprovedRow({
           {approvedLine(formatClock(row.clock))}
         </Text>
       </View>
-      {strokes != null ? (
-        <Text style={[styles.brutto, ui.num, { color: colors.text }]}>
-          {strokes}{' '}
-          <Text style={[styles.bruttoUnit, { color: colors.muted }]}>{APPROVE_TEXT.strokes}</Text>
-        </Text>
-      ) : null}
-      <View
-        style={[styles.disc, { backgroundColor: colors.primarySoft }]}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      >
-        <HakeIcon color={colors.primary} size={14} strokeWidth={2.4} />
-      </View>
+      <RowEnd>
+        {strokes != null ? (
+          <Text style={[styles.brutto, ui.num, { color: colors.text }]}>
+            {strokes}{' '}
+            <Text style={[styles.bruttoUnit, { color: colors.muted }]}>{APPROVE_TEXT.strokes}</Text>
+          </Text>
+        ) : null}
+        <View
+          style={[styles.disc, { backgroundColor: colors.primarySoft }]}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <HakeIcon color={colors.primary} size={14} strokeWidth={2.4} />
+        </View>
+      </RowEnd>
     </View>
   );
 }

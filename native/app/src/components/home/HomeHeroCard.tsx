@@ -35,7 +35,6 @@ import {
 import type { HeroModel } from '../../lib/homeHero';
 import { FONTS, PILL, fraunces, heroShadow, interLine, TAP, useTheme } from '../../theme';
 import { HoleRing } from '../icons/Icons';
-import { LineText } from '../LineText';
 
 export interface HomeHeroCardProps {
   card: HomeCard;
@@ -87,9 +86,9 @@ export function HomeHeroCard({
             <View style={[styles.liveDot, { backgroundColor: colors.live }]} />
             <Text style={[styles.kicker, { color: colors.onStrongWarm }]}>{HOME_TEXT.inProgress}</Text>
           </View>
-          <LineText style={[styles.where, ink]} testID="home-hero-where">
+          <Text style={[styles.where, ink]} numberOfLines={1} testID="home-hero-where">
             {[card.name, card.courseName].filter(Boolean).join(' · ')}
-          </LineText>
+          </Text>
         </Tap>
 
         {playable ? (

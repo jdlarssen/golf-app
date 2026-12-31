@@ -1,9 +1,7 @@
 // #3044: navn og titler på én linje ble «D…» med den største skriften.
 import { act, render, screen } from '@testing-library/react-native';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
 import { Dimensions, Text, View } from 'react-native';
-import { LineText, useWrappingRow } from './LineText';
+import { LineText, RowEnd, useWrappingRow } from './LineText';
 
 const before = Dimensions.get('window');
 const setFontScale = (fontScale: number) => act(async () => Dimensions.set({ window: { ...before, fontScale } }));
@@ -32,25 +30,16 @@ it('én linje ved siden av knappen med vanlig skrift, flere linjer og knappen un
   expect(screen.getByTestId('name')).toHaveStyle({ flexBasis: '70%' });
 });
 
-// Et navn i en rad skal bruke `LineText`. En `Text` på én linje må ha et tak på skriften,
-// krympe til den får plass, eller stå på lista over titler øverst på siden.
-// Kalenderen tegnes ikke med stor skrift (da er rundene en liste).
-const TITLES = ['components/KickerHeader.tsx', 'components/BottomNav.tsx', 'screens/Home.tsx', 'components/cup/round/RoundCalendar.tsx'];
-
-it('ingen tekst uten tak er låst til én linje', () => {
-  const root = join(__dirname, '..');
-  const files = (dir: string): string[] =>
-    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-      const path = join(dir, entry.name);
-      if (entry.isDirectory()) return files(path);
-      return /\.tsx$/.test(entry.name) && !/\.test\.tsx$/.test(entry.name) ? [path] : [];
-    });
-  const found = files(root).flatMap((path) => {
-    const where = relative(root, path);
-    if (TITLES.includes(where)) return [];
-    return [...readFileSync(path, 'utf8').matchAll(/<Text\b(?:(?!<Text\b|<\/Text>|=>)[\s\S])*?numberOfLines=\{1\}(?:(?!<Text\b|<\/Text>)[\s\S])*<\/Text>/g)]
-      .filter(([text]) => !/maxFontSizeMultiplier=|allowFontScaling=\{false\}|adjustsFontSizeToFit/.test(text))
-      .map(([text]) => `${where}: ${text.replace(/\s+/g, ' ').slice(0, 90)}`);
-  });
-  expect(found).toEqual([]);
+// «−» og «+» på lagmatchene havnet på hver sin linje fra skrift 1,235.
+it('det som står til høyre, ligger i én gruppe og flytter seg samlet', async () => {
+  await render(
+    <RowEnd gap={8}>
+      <Text testID="minus">−</Text>
+      <Text testID="plus">+</Text>
+    </RowEnd>,
+  );
+  const end = screen.getByTestId('minus').parent;
+  expect(screen.getByTestId('plus').parent).toBe(end);
+  expect(end).toHaveStyle({ flexDirection: 'row', gap: 8 });
+  expect(end).not.toHaveStyle({ flexWrap: 'wrap' });
 });

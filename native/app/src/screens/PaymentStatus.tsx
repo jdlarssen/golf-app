@@ -16,7 +16,7 @@ import { BETALING_TEXT } from '../lib/paymentCopy';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { FONTS, PILL, fraunces, interLine, TAP, useTheme, TITLE_TEXT_CAP } from '../theme';
-import { LineText, useWrappingRow } from '../components/LineText';
+import { LineText, RowEnd, useWrappingRow } from '../components/LineText';
 
 type Load = { state: 'loading' } | { state: 'failed'; noFee: boolean } | { state: 'ready'; overview: PaymentsOverview };
 
@@ -193,7 +193,7 @@ export function PaymentStatus({ route }: ScreenProps<'PaymentStatus'>) {
               style={[styles.row, wrap.row, last ? null : { borderBottomWidth: 1, borderBottomColor: colors.divider }]}
               testID={`payment-row-${player.userId}`}
             >
-              <View style={[styles.nameWrap, wrap.text]}>
+              <View style={[styles.nameWrap, wrap.row, wrap.text]}>
                 <LineText style={[styles.name, { color: player.withdrawn ? colors.muted : colors.text }]}>
                   {name}
                   {player.withdrawn ? ` (${BETALING_TEXT.withdrawn})` : ''}
@@ -204,25 +204,27 @@ export function PaymentStatus({ route }: ScreenProps<'PaymentStatus'>) {
                   </View>
                 ) : null}
               </View>
-              <Text
-                style={[
-                  styles.status,
-                  paid ? { color: colors.scoreUnderFg, fontFamily: FONTS.sansSemiBold } : { color: colors.muted },
-                ]}
-              >
-                {paid ? BETALING_TEXT.paid : BETALING_TEXT.unpaid}
-              </Text>
-              <View
-                style={[
-                  styles.box,
-                  paid
-                    ? { backgroundColor: colors.primary, borderColor: colors.primary }
-                    : { borderColor: colors.fieldBorder, backgroundColor: colors.surface },
-                ]}
-                testID={`payment-box-${player.userId}`}
-              >
-                {paid ? <BetaltHakeIcon color={colors.onPrimary} size={16} strokeWidth={2.6} /> : null}
-              </View>
+              <RowEnd>
+                <Text
+                  style={[
+                    styles.status,
+                    paid ? { color: colors.scoreUnderFg, fontFamily: FONTS.sansSemiBold } : { color: colors.muted },
+                  ]}
+                >
+                  {paid ? BETALING_TEXT.paid : BETALING_TEXT.unpaid}
+                </Text>
+                <View
+                  style={[
+                    styles.box,
+                    paid
+                      ? { backgroundColor: colors.primary, borderColor: colors.primary }
+                      : { borderColor: colors.fieldBorder, backgroundColor: colors.surface },
+                  ]}
+                  testID={`payment-box-${player.userId}`}
+                >
+                  {paid ? <BetaltHakeIcon color={colors.onPrimary} size={16} strokeWidth={2.6} /> : null}
+                </View>
+              </RowEnd>
             </Tap>
           );
         })}

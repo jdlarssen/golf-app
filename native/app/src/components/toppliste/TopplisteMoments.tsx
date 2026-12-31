@@ -33,9 +33,9 @@ export function MomentRow({ row, last, testID }: { row: MomentRowModel; last: bo
       <AchievementBadge mark={row.mark} earned />
       <View style={styles.rowMiddle} importantForAccessibility="no-hide-descendants">
         <View style={styles.nameLine}>
-          <LineText style={[styles.name, { color: colors.text }]}>
+          <Text numberOfLines={1} style={[styles.name, { color: colors.text }]}>
             {row.name}
-          </LineText>
+          </Text>
           {row.isViewer ? (
             <View style={[styles.youPill, { backgroundColor: colors.primary }]}>
               <Text style={[styles.youPillText, { color: colors.onPrimary }]}>{TOPPLISTE_TEXT.you}</Text>

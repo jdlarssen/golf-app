@@ -11,7 +11,7 @@ import { LEAGUE_TEXT, homeRoundLine } from '../../lib/leagueCopy';
 import { FONTS, TAP, interLine, useTheme } from '../../theme';
 import { ChevronIcon } from '../icons/Icons';
 import { PlayedPill } from './LeaguePills';
-import { LineText, useWrappingRow } from '../LineText';
+import { LineText, RowEnd, useWrappingRow } from '../LineText';
 
 export function LeagueHomeRow({ league, onPress }: { league: AppLeagueSummary; onPress: () => void }) {
   const { colors } = useTheme();
@@ -42,8 +42,10 @@ export function LeagueHomeRow({ league, onPress }: { league: AppLeagueSummary; o
           {line}
         </Text>
       </View>
-      {open ? <PlayedPill state={state} testID={`home-league-played-${league.id}`} /> : null}
-      <ChevronIcon direction="right" color={colors.primary} size={16} strokeWidth={2} />
+      <RowEnd>
+        {open ? <PlayedPill state={state} testID={`home-league-played-${league.id}`} /> : null}
+        <ChevronIcon direction="right" color={colors.primary} size={16} strokeWidth={2} />
+      </RowEnd>
     </Tap>
   );
 }
