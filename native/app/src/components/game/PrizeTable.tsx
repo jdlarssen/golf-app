@@ -9,7 +9,8 @@ import { Tap } from '../Tap';
 import type { GamePrize } from '../../../../../lib/games/prizes';
 import { PRIZE_TEXT } from '../../lib/paymentCopy';
 import { prizeRows, type PrizeRow } from '../../lib/paymentView';
-import { FONTS, fraunces, interLine, useTheme } from '../../theme';
+import { DISC_TEXT_CAP, FONTS, fraunces, interLine, useTheme } from '../../theme';
+import { useStackedText } from '../../lib/useStackedText';
 import { ChevronIcon } from '../icons/Icons';
 import { LineText, useWrappingRow } from '../LineText';
 
@@ -20,6 +21,7 @@ const BRONZE = '#B07C52';
 export function PrizeTable({ prizes }: { prizes: readonly GamePrize[] | undefined }) {
   const { colors, scheme } = useTheme();
   const [open, setOpen] = useState(false);
+  const stacked = useStackedText();
   const rows = prizeRows(prizes);
   if (rows.length === 0) return null;
 
@@ -42,7 +44,7 @@ export function PrizeTable({ prizes }: { prizes: readonly GamePrize[] | undefine
         <ChevronIcon direction={open ? 'up' : 'down'} size={18} strokeWidth={2} color={colors.muted} />
       </Tap>
       {open ? (
-        <View style={styles.list} testID="prize-table-list">
+        <View style={[styles.list, stacked && styles.listWraps]} testID="prize-table-list">
           {rows.map((row) => (
             <PrizeLine key={row.key} row={row} medalFill={row.medal ? medal[row.medal] : null} medalInk={medalInk} />
           ))}
@@ -60,16 +62,17 @@ function PrizeLine({ row, medalFill, medalInk }: { row: PrizeRow; medalFill: str
   const wrap = useWrappingRow();
   return (
     <View style={styles.item} testID={`prize-${row.key}`}>
-      <View style={[styles.line, wrap.row]}>
+      <View style={[styles.line, wrap.row, wrap.row && styles.lineWraps]}>
         {medalFill ? (
           <View style={[styles.medal, { backgroundColor: medalFill }]}>
-            <Text style={[styles.medalText, { color: medalInk }]}>{row.medal}</Text>
+            <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.medalText, { color: medalInk }]}>{row.medal}</Text>
           </View>
         ) : (
           <View style={styles.medalSpace} />
         )}
         <Text style={[styles.label, { color: colors.text }]}>{row.label}</Text>
-        <Text style={[styles.dot, { color: colors.muted }]}>·</Text>
+        {/* Prikken skiller to ting på samme linje. */}
+        {wrap.row ? null : <Text style={[styles.dot, { color: colors.muted }]}>·</Text>}
         <LineText style={[styles.description, wrap.text, { color: colors.text }]}>
           {row.description}
         </LineText>
@@ -100,6 +103,9 @@ const styles = StyleSheet.create({
   title: { ...fraunces(500, 17), letterSpacing: -0.17, flexGrow: 1, flexShrink: 1 },
   count: { ...interLine(14, 17), fontFamily: FONTS.sans, fontVariant: ['tabular-nums'] },
   list: { paddingHorizontal: 16, paddingBottom: 14, gap: 6 },
+  // Mer luft mellom to premier enn inne i én, når premien står på egen linje.
+  listWraps: { gap: 16 },
+  lineWraps: { rowGap: 2 },
   item: { gap: 2, minWidth: 0 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 20, minWidth: 0 },
   medal: {
