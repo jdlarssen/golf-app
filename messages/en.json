@@ -9475,8 +9475,7 @@
     },
     "missing": "{count, plural, one {Hole {holes} is missing a score and does not count.} other {Holes {holes} are missing a score and do not count.}}",
     "missingInOne": "{count, plural, one {Hole {holes} is missing a score in one of the singles and does not count there.} other {Holes {holes} are missing a score in one of the singles and do not count there.}}",
-    "openAtEnd": "{count, plural, one {Hole {holes} has} other {Holes {holes} have}} no score from {names}. If you finish now, {count, plural, one {the hole gives} other {the holes give}} no points.",
-    "openAtEndInOne": "{count, plural, one {Hole {holes} has} other {Holes {holes} have}} no score from {names}. If you finish now, {count, plural, one {the hole gives} other {the holes give}} no points in that match.",
+    "openAtEnd": "{count, plural, one {Hole {holes} has} other {Holes {holes} have}} no score from {names}. If you finish now, {what, select, part {holes {part} give} other {{count, plural, one {the hole gives} other {the holes give}}}} no points{one, select, yes { in that match} other {}}{moved, select, yes {, and the points moved from {movedFrom} are lost} other {}}.",
     "partWithoutPoints": "Nobody won points in this part.",
     "standing": {
       "leads": "{names} {count, plural, one {leads} other {lead}} by {n, plural, one {# hole} other {# holes}}. {left, plural, one {# hole} other {# holes}} left.",
@@ -9494,8 +9493,8 @@
       "points": {
         "kept": "The points through hole {hole} stand.",
         "restForPlayer": "{who, select, you {You get} other {{name} gets}} no points for the holes after that.",
-        "restForAll": "Points after that are lost for everyone.",
-        "noMore": "There are no more points to win in the round.",
+        "restForAll": "Points after {same, select, yes {that} other {hole {end}}} are lost for everyone.",
+        "noMore": "There are no more points to win after {same, select, yes {that} other {hole {end}}}.",
         "none": "The points in the round are lost for {who, select, you {you} other {{name}}}.",
         "nobody": "The round gives no points to anyone.",
         "unknown": "The points through the last hole {who, select, you {you have} other {{name} has}} a score on stand."

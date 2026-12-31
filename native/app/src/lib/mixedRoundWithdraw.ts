@@ -16,6 +16,7 @@ import type { LocalScore } from '../data/db';
 import type { GameBundle } from '../data/gameBundle';
 import { shortNameLookup } from './leaderboardModel';
 import { mixedRoundT } from './mixedRoundCopy';
+import { computeGameLeaderboard } from './scoringContext';
 
 export interface MixedRoundWithdrawText {
   /** «Trekk meg». */
@@ -24,10 +25,30 @@ export interface MixedRoundWithdrawText {
   organiser: (userId: string) => string;
   /** Avslutningen: det som gjelder alle, og en linje for hver som mister noe eller mangler score. */
   ending: (userIds: readonly string[]) => { text: string; notes: string[] };
-  /** Alle har levert: hullene som ikke gir poeng fordi en score mangler. */
-  openHoles: () => string[];
   /** Angre: `null` er deg selv. */
   undo: (userId: string | null) => string;
+}
+
+const roundToLeave = (
+  { game, players }: Pick<GameBundle, 'game' | 'players'>,
+  scores: readonly LocalScore[] | null,
+): RoundToLeave => ({
+  scores: scores?.map(({ userId, holeNumber, strokes }) => ({ userId, holeNumber, gross: strokes })) ?? null,
+  config: readMixedRoundConfig(game.modeConfig),
+  players: players.map((p) => ({
+    userId: p.userId,
+    seat: p.teamNumber,
+    withdrawn: p.withdrawnAt !== null,
+    delivered: p.submittedAt !== null,
+  })),
+});
+
+/** Alle har levert: det hullene uten nok score koster når runden avsluttes. */
+export function mixedRoundOpenHoles(bundle: GameBundle, scores: readonly LocalScore[] | null): string[] {
+  if (bundle.game.gameMode !== 'mixed_round' || scores === null) return [];
+  const board = computeGameLeaderboard(bundle, scores);
+  if (!board.ok || board.result.kind !== 'mixed_round') return [];
+  return openHoleNotes(board.result, roundToLeave(bundle, scores), shortNameLookup(bundle.players), mixedRoundT);
 }
 
 /** `null` i alle andre formater: de beholder sine egne tekster. `scores` er `null` før slagene er hentet. */
@@ -37,17 +58,8 @@ export function mixedRoundWithdrawText(
 ): MixedRoundWithdrawText | null {
   if (game.gameMode !== 'mixed_round') return null;
   const nameOf = shortNameLookup(players);
-  const rows = scores?.map(({ userId, holeNumber, strokes }) => ({ userId, holeNumber, gross: strokes })) ?? null;
-  const round: RoundToLeave = {
-    scores: rows,
-    config: readMixedRoundConfig(game.modeConfig),
-    players: players.map((p) => ({
-      userId: p.userId,
-      seat: p.teamNumber,
-      withdrawn: p.withdrawnAt !== null,
-      delivered: p.submittedAt !== null,
-    })),
-  };
+  const round = roundToLeave({ game, players }, scores);
+  const rows = round.scores;
   const delivered = new Set(round.players.filter((p) => p.delivered).map((p) => p.userId));
   const missing = (userId: string, name: string | null) =>
     rows && missingScoresText(holesMissingFor(rows, userId), name, mixedRoundT, delivered.has(userId));
@@ -81,7 +93,6 @@ export function mixedRoundWithdrawText(
         notes: endingNotes(userIds),
       };
     },
-    openHoles: () => openHoleNotes(round, nameOf, mixedRoundT),
     undo: (userId) =>
       mixedRoundT('withdraw.undo', {
         who: userId === null ? 'you' : 'other',
