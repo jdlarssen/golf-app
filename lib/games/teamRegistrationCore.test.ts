@@ -542,8 +542,9 @@ describe('submitTeamRegistrationCore — writes', () => {
  * registration. What stays here: what the core hands the claim, how each
  * outcome maps, and the rollback of the captain's row (AGENTS.md trap 5).
  */
-// The unique key holds the captain's old request. One the player closed, or that
-// closed with a captain who left, is opened again as the new team's.
+// The unique key holds the player's old request. An invitation to a team that is
+// closed without the organiser's no is opened again as the new team's. A captain
+// who withdrew their team is added by the organiser (#2358, owner's choice).
 describe('submitTeamRegistrationCore — a captain with a closed request (#3192)', () => {
   const OLD_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
   const OLD_TIME = '2026-06-01T10:00:00.000Z';
@@ -572,7 +573,6 @@ describe('submitTeamRegistrationCore — a captain with a closed request (#3192)
   it.each([
     ['their own no to another team', OWN_NO],
     ['their own withdrawn request', oldRow({})],
-    ['their own team, withdrawn', LEFT_AS_CAPTAIN],
     ['an invitation the other captain took back', oldRow({ team_request_id: 'team-b', decided_by_user_id: FRIEND_B })],
   ])('open mode, %s: the team is signed up, on the same row', async (_label, old) => {
     const db = round('open', SEATED, { ...old });
@@ -596,31 +596,15 @@ describe('submitTeamRegistrationCore — a captain with a closed request (#3192)
   });
 
   it('no seat for the team → the old request stands as it was', async () => {
-    const mate = oldRow({ id: 'old-mate', user_id: FRIEND_B, team_request_id: OLD_ID, status: 'rejected', decided_by_user_id: FRIEND_B });
-    const db = round('open', { outcome: 'game_full', team_number: null }, { ...LEFT_AS_CAPTAIN }, { ...mate });
+    const db = round('open', { outcome: 'game_full', team_number: null }, { ...OWN_NO });
     expect(await submit([FRIEND_A])).toEqual({ ok: false, error: 'game_full' });
-    expect(db.tables.game_registration_requests).toEqual([LEFT_AS_CAPTAIN, mate]);
-  });
-
-  it("the old team's closed invitations go, and the organiser's no stays", async () => {
-    const child = (id: string, user_id: string, status: string, decided_by_user_id: string) =>
-      oldRow({ id, user_id, team_request_id: OLD_ID, status, decided_by_user_id });
-    const db = round('open', SEATED, { ...LEFT_AS_CAPTAIN },
-      child('own-no', FRIEND_A, 'rejected', FRIEND_A),
-      child('taken-back', FRIEND_B, 'withdrawn', CAPTAIN_ID),
-      child('organiser-no', FRIEND_C, 'rejected', ADMIN_USER_ID),
-    );
-    // The friend who said no to the old team can be on the new one.
-    expect(await submit([FRIEND_A])).toMatchObject({ ok: true, slotResults: [{ ok: true, userId: FRIEND_A }] });
-    expect(db.tables.game_registration_requests!.map((r) => [r.user_id, r.status])).toEqual([
-      [CAPTAIN_ID, 'approved'],
-      [FRIEND_C, 'rejected'],
-      [FRIEND_A, 'approved'],
-    ]);
+    expect(db.tables.game_registration_requests).toEqual([OWN_NO]);
   });
 
   it.each([
     ["the organiser's no", oldRow({ status: 'rejected', decided_by_user_id: ADMIN_USER_ID }), 'request_rejected'],
+    ["the organiser's no to their team", { ...LEFT_AS_CAPTAIN, status: 'rejected', decided_by_user_id: ADMIN_USER_ID }, 'request_rejected'],
+    ['a team they withdrew as captain', LEFT_AS_CAPTAIN, 'already_registered'],
     ['a request that waits', oldRow({ status: 'pending', decided_by_user_id: null }), 'already_registered'],
     ['a request that is approved', oldRow({ status: 'approved', decided_by_user_id: ADMIN_USER_ID }), 'already_registered'],
   ])('%s stands: nothing is written', async (_label, old, error) => {

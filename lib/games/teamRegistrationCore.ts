@@ -266,7 +266,7 @@ export async function submitTeamRegistrationCore(
   const captainStatus = game.registration_mode === 'open' ? 'approved' : 'pending';
 
   // Captain row. UNIQUE (game_id, user_id) catches a double submit; a closed
-  // request of the captain's own is opened again (#3192).
+  // invitation to another team is opened again (#3192).
   const captainRequest = await openCaptainRequest({
     gameId: game.id,
     userId,
@@ -350,8 +350,6 @@ export async function submitTeamRegistrationCore(
       return { ok: false, error: rejection };
     }
   }
-
-  await captainRequest.clearOldTeam();
 
   const slotResults: TeamSlotResult[] = [];
   for (const memberId of memberIds) {

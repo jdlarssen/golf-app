@@ -13,8 +13,6 @@ export type CaptainRequest = {
   id: string;
   /** Puts the table back as it was, for a team that got no seat. */
   undo: () => Promise<void>;
-  /** The team is in: takes away the closed invitations to the captain's old team. */
-  clearOldTeam: () => Promise<void>;
 };
 
 export type CaptainRequestError =
@@ -25,13 +23,14 @@ export type CaptainRequestError =
 
 /**
  * The captain's request for a new team (#3192). UNIQUE (game_id, user_id) holds
- * one request per player, so a closed one is opened again as the new team's,
- * the way a solo request is (`requestApprovalCore`): last in the queue, with the
- * old decision gone.
+ * one request per player, so a closed invitation to another team is opened again
+ * as the new team's, the way a solo request is (`requestApprovalCore`): last in
+ * the queue, with the old decision gone. It is closed by the player's own no, or
+ * withdrawn, also when the captain who sent it left.
  *
- * Closed means the player's own no, or a request that was withdrawn, also when
- * the captain who sent the invitation left. The organiser's no stands
- * (`wasTurnedDown`), and so does a request that waits or is approved.
+ * Every other request stands: the organiser's no (`wasTurnedDown`), one that
+ * waits or is approved, and a captain's own. A captain who withdrew their team
+ * is added by the organiser (#2358, owner's choice).
  */
 export async function openCaptainRequest(input: {
   gameId: string;
@@ -64,7 +63,6 @@ export async function openCaptainRequest(input: {
           'submitTeamRegistration',
         );
       },
-      clearOldTeam: async () => {},
     };
   }
   if (!isDuplicateError(insertError)) return writeError('captain insert', insertError);
@@ -81,7 +79,9 @@ export async function openCaptainRequest(input: {
   }
   if (old && organiserSaidNo(old)) return 'request_rejected';
   const closed = old?.status === 'rejected' || old?.status === 'withdrawn';
-  if (!old || !closed || wasTurnedDown(old) || old.brought_by_user_id) return 'already_registered';
+  if (!old || !closed || old.is_team_captain || wasTurnedDown(old) || old.brought_by_user_id) {
+    return 'already_registered';
+  }
 
   const reopened = await admin
     .from('game_registration_requests')
@@ -107,7 +107,6 @@ export async function openCaptainRequest(input: {
         'submitTeamRegistration/undo',
       );
     },
-    clearOldTeam: () => clearOldTeam(old.id),
   };
 }
 
@@ -115,32 +114,4 @@ function writeError(step: string, error: { code?: string; message?: string }): '
   if (textGuardError(error) === 'blocked_word') return 'blocked_word';
   console.error(`[submitTeamRegistration] ${step} failed`, error);
   return 'db_error';
-}
-
-/**
- * The invitations to the old team hang on the captain's row, which is the new
- * team's now. The closed ones go, as in a swap on the team page; the organiser's
- * no stays. Best effort: a row left behind holds no seat.
- */
-async function clearOldTeam(captainRequestId: string): Promise<void> {
-  const admin = getAdminClient();
-  const { data, error } = await admin
-    .from('game_registration_requests')
-    .select('id, user_id, status, decided_by_user_id')
-    .eq('team_request_id', captainRequestId)
-    .in('status', ['rejected', 'withdrawn'])
-    .returns<Pick<RequestRow, 'id' | 'user_id' | 'status' | 'decided_by_user_id'>[]>();
-  if (error) {
-    console.error('[submitTeamRegistration] old team read failed', error);
-    return;
-  }
-  const ids = (data ?? []).filter((row) => !wasTurnedDown(row)).map((row) => row.id);
-  if (ids.length === 0) return;
-  const { error: deleteError } = await admin
-    .from('game_registration_requests')
-    .delete()
-    .in('id', ids)
-    .in('status', ['rejected', 'withdrawn'])
-    .select('id');
-  if (deleteError) console.error('[submitTeamRegistration] old team delete failed', deleteError);
 }
