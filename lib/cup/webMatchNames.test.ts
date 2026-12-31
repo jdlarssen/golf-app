@@ -35,8 +35,15 @@ describe('the names of the matches on the web (#3174)', () => {
     expect([norwegian, english].map((t) => withMatchNames([card], t)[0].matchLabel)).toEqual(['Gruppe 2', 'Group 2']);
   });
 
+  it('a numbered single: «Singel 2» and «Singles 2»', () => {
+    const match = { matchLabel: 'Singel 2', gameMode: 'singles_matchplay', holes: RANGES[0] };
+    expect([norwegian, english].map((t) => withMatchNames([match], t)[0].matchLabel)).toEqual(['Singel 2', 'Singles 2']);
+  });
+
   it.each([
-    ['a numbered match', { matchLabel: 'Singel 2', gameMode: 'singles_matchplay', holes: RANGES[0] }],
+    ['a single with more in its name', { matchLabel: 'Singel 2 på brygga', gameMode: 'singles_matchplay', holes: RANGES[0] }],
+    ['another type of match called «Singel 2»', { matchLabel: 'Singel 2', gameMode: 'fourball_matchplay', holes: RANGES[0] }],
+    ['a numbered match of another type', { matchLabel: 'Greensome 2', gameMode: 'greensome_matchplay', holes: RANGES[0] }],
     ['a match without a name', { matchLabel: null, gameMode: 'singles_matchplay', holes: RANGES[0] }],
     ['a match without holes', { matchLabel: 'Singel · hele runden', gameMode: 'singles_matchplay' }],
   ])('English: %s keeps what is stored', (_what, match) => {

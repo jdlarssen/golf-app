@@ -7,13 +7,15 @@ import { roundGroupNumber } from './roundPlan';
 
 type NamedMatch = { matchLabel: string | null; gameMode?: string; holes?: HoleRange; isRoundCard?: boolean };
 
-type Say = (key: 'roundMatchName' | 'swap.otherGroup', values: Record<string, string | number>) => string;
+type Say = (key: 'roundMatchName' | 'numberedSingles' | 'swap.otherGroup', values: Record<string, string | number>) => string;
 
 function nameOf({ matchLabel, gameMode, holes, isRoundCard }: NamedMatch, t: Say): string | null {
   if (isRoundCard) {
     const n = roundGroupNumber(matchLabel);
     return n === null ? matchLabel : t('swap.otherGroup', { n });
   }
+  const single = gameMode === 'singles_matchplay' ? /^Singel (\d+)$/.exec(matchLabel ?? '')?.[1] : undefined;
+  if (single !== undefined) return t('numberedSingles', { n: single });
   if (!gameMode || !holes || !isRoundMatchType(gameMode) || matchLabel !== roundMatchLabel(gameMode, holes)) return matchLabel;
   const stretch = isFullRound(holes) ? 'full' : holes.from === holes.to ? 'one' : 'range';
   return t('roundMatchName', { type: gameMode, stretch, ...holes });
@@ -23,8 +25,8 @@ function nameOf({ matchLabel, gameMode, holes, isRoundCard }: NamedMatch, t: Say
  * The matches with their names in the reader's language (#3174). The database
  * keeps the name of a match in a cup round in Norwegian (`roundMatchLabel`), so
  * the web makes it again from the type and the holes. A group's scorecard gets
- * its name from the group's number. Every other match keeps its own name:
- * «Singel 2» has a number that is only in the stored one.
+ * its name from the group's number, and «Singel 2» is «Singles 2». Every other
+ * match keeps its own name.
  */
 export function withMatchNames<T extends NamedMatch>(matches: readonly T[], t: Say): T[] {
   return matches.map((match) => ({ ...match, matchLabel: nameOf(match, t) }));

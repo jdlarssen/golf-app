@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import en from '@/messages/en.json';
+import no from '@/messages/no.json';
 import type { LinkCard, LinkState, StrokeEntry } from '@/lib/scoringLink/types';
 import { ScoringLinkPage } from './ScoringLinkPage';
 
@@ -8,6 +10,17 @@ import { ScoringLinkPage } from './ScoringLinkPage';
  * who can be entered and delivered for. Numbers, the queue and the texts for
  * the dates have their own tests in lib/scoringLink.
  */
+
+let locale: 'no' | 'en' = 'no';
+vi.mock('next-intl', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('next-intl')>();
+  return {
+    ...actual,
+    useLocale: () => locale,
+    useTranslations: (namespace: 'scoringLink') =>
+      actual.createTranslator({ locale, messages: locale === 'en' ? en : no, namespace }),
+  };
+});
 
 const pars = Array(18).fill(4);
 const player = (id: string, isGuest: boolean, delivered: boolean) => ({
@@ -33,6 +46,7 @@ let answer: LinkState | 'offline';
 let onDeliver: () => Response;
 
 beforeEach(() => {
+  locale = 'no';
   window.localStorage.clear();
   window.location.hash = `#${'k'.repeat(27)}`;
   vi.stubGlobal('fetch', (path: string, init: RequestInit) => {
@@ -76,6 +90,16 @@ it.each<[string, LinkState | 'offline', number]>([
   expect(screen.getAllByRole('heading')).toHaveLength(1);
   expect(screen.queryAllByRole('listitem')).toHaveLength(0);
   expect(screen.queryAllByRole('button')).toHaveLength(buttons);
+});
+
+it.each([
+  ['no', 'Gruppe 1', 'Gruppe 1'],
+  ['en', 'Gruppe 1', 'Group 1'],
+  ['en', 'Gjengen fra Moss', 'Gjengen fra Moss'],
+] as const)('%s: a group stored as «%s» is «%s» at the top', async (language, group, shown) => {
+  locale = language;
+  await open({ state: 'active', card: { ...card, group } });
+  expect(screen.getByText(`Vårcupen · ${shown}`)).toBeInTheDocument();
 });
 
 it('enters par first, locks a delivered card, and delivers for the guest only', async () => {

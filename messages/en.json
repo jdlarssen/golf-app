@@ -6558,6 +6558,7 @@
   },
   "cup": {
     "matchFallback": "Match",
+    "numberedSingles": "Singles {n}",
     "roundMatchName": "{type, select, singles_matchplay {Singles} fourball_matchplay {Best ball} best_ball {Best ball} greensome_matchplay {Greensome} foursomes_matchplay {Foursomes} other {Match}} · {stretch, select, full {whole round} one {hole {from}} other {holes {from}–{to}}}",
     "undecided": {
       "item": "{match} (no score on {count, plural, one {hole} other {holes}} {holes})",
@@ -8260,6 +8261,7 @@
     }
   },
   "scoringLink": {
+    "group": "Group {n}",
     "metaTitle": "Keep score for your group",
     "holeTitle": "Hole {hole}",
     "holeInfo": "Par {par} · index {index}",

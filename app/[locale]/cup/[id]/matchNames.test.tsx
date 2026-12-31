@@ -89,7 +89,7 @@ it.each([
 ])('%s in English', async (_what, page) => {
   const text = strings(await page());
   expect(text).toContain('Best ball · holes 4–6');
-  expect(text).toContain('Singel 2');
+  expect(text).toContain('Singles 2');
   expect(text).not.toContain(MATCH.matchLabel);
 });
 
