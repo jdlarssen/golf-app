@@ -117,9 +117,13 @@ export function HoleBottomCta({
         disabled={(!roundComplete && !myScoreEntered) || disabled}
       />
 
-      {/* #3174: one who stops after nine holes delivers from hole 18. */}
-      {nextHole === 1 && myScoreEntered && !disabled && (
-        <div className="-mt-[calc(4px+env(safe-area-inset-bottom,0px))] px-4 pb-[calc(16px+env(safe-area-inset-bottom,0px))]">
+      {/* #3174: one who stops after nine holes delivers from hole 18. The place is
+          kept from the start, so the number buttons above never move. */}
+      {nextHole === 1 && (
+        <div
+          className="-mt-[calc(4px+env(safe-area-inset-bottom,0px))] px-4 pb-[calc(16px+env(safe-area-inset-bottom,0px))]"
+          style={{ visibility: myScoreEntered && !disabled ? undefined : 'hidden' }}
+        >
           <LinkButton href={submitOrBridgeHref} variant="secondary" size="medium" full>
             {submitLabel}
           </LinkButton>
