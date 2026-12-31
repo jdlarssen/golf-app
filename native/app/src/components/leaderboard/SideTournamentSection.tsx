@@ -56,7 +56,6 @@ import { FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
 import { RankMedal } from '../RankMedal';
 import { ChevronIcon } from '../icons/Icons';
 import { CalmNote } from './Table';
-import { LineText } from '../LineText';
 
 /**
  * Når LD/CTP-vinnerne ikke lot seg hente.
@@ -297,9 +296,9 @@ export function SideTournamentSection({
           {lines.map((line) => (
             <View key={line.key} style={styles.headline} testID={`side-headline-${line.key}`}>
               <Text style={[styles.headlineLabel, { color: colors.muted }]}>{line.label}</Text>
-              <LineText style={[styles.headlineName, { color: colors.text }]}>
+              <Text style={[styles.headlineName, { color: colors.text }]} numberOfLines={1}>
                 {line.name}
-              </LineText>
+              </Text>
             </View>
           ))}
         </View>
@@ -391,18 +390,20 @@ function TeamRow({
         <View style={styles.summaryMain}>
           <View style={styles.titleRow}>
             <RankMedal rank={standing.rank} medal={medalForRank(standing.rank)} />
-            <LineText
+            <Text
               style={[styles.teamTitle, { color: colors.text }]}
+              numberOfLines={1}
             >
               {title}
-            </LineText>
+            </Text>
           </View>
           {memberNames ? (
-            <LineText
+            <Text
               style={[styles.members, { color: colors.muted }]}
+              numberOfLines={1}
             >
               {memberNames}
-            </LineText>
+            </Text>
           ) : null}
         </View>
         <Text

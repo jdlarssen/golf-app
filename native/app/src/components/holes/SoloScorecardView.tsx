@@ -20,7 +20,6 @@ import { HOLES_TEXT, grossChip, holesPlayedChip } from '../../lib/holesCopy';
 import { FONTS, fraunces, useTheme } from '../../theme';
 import { ScoreShape } from '../scorecard/ScoreShape';
 import { HoleHeader, HolesFooter, HolesTitle, goldEdge, goldWash, holesStyles, nameOf } from './holesShared';
-import { LineText } from '../LineText';
 
 type Metric = 'points' | 'net';
 
@@ -64,11 +63,12 @@ export function SoloScorecardView({
                   {line.rank}
                 </Text>
               )}
-              <LineText
+              <Text
                 style={[ui.body, holesStyles.shrink, line.isLeader && holesStyles.medium]}
+                numberOfLines={1}
               >
                 {nameOf(players, line.userId, HOLES_TEXT.unknownPlayerFull)}
-              </LineText>
+              </Text>
             </View>
             <View style={styles.standingRight}>
               <Text style={[styles.chip, ui.num, { color: colors.muted }]}>
@@ -149,11 +149,12 @@ function NineBlock({
             ]}
             testID={`${testID}-subtotal-${s.userId}`}
           >
-            <LineText
+            <Text
               style={[holesStyles.small, styles.subtotalName, { color: s.isLeader ? colors.accentText : colors.muted }]}
+              numberOfLines={1}
             >
               {nameOf(players, s.userId, HOLES_TEXT.unknownPlayer)}
-            </LineText>
+            </Text>
             <Text style={[styles.subtotalSum, ui.num, { color: s.isLeader ? colors.accentText : colors.muted }]}>
               {s.sum == null ? '–' : metric === 'points' ? formatSignedPoints(s.sum) : String(s.sum)}
             </Text>
@@ -213,9 +214,9 @@ function HoleCard({
                 ★
               </Text>
             ) : null}
-            <LineText style={[ui.body, holesStyles.shrink, row.isBest && holesStyles.medium]}>
+            <Text style={[ui.body, holesStyles.shrink, row.isBest && holesStyles.medium]} numberOfLines={1}>
               {nameOf(players, row.userId, HOLES_TEXT.unknownPlayerFull)}
-            </LineText>
+            </Text>
           </View>
           <View style={holesStyles.rowRight}>
             {row.gross == null ? (

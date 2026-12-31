@@ -222,6 +222,8 @@ describe('steg 1', () => {
     await renderScreen();
     await twoAgainstTwo();
     expect(screen.getByTestId('cup-generate-session-plus-0')).toBeDisabled();
+    // De to knappene flytter seg samlet med stor skrift (#3044).
+    expect(screen.getByTestId('cup-generate-session-minus-0').parent).toBe(screen.getByTestId('cup-generate-session-plus-0').parent);
     await fireEvent.press(screen.getByTestId('cup-generate-session-minus-0'));
     expect(screen.getByTestId('cup-generate-session-minus-0')).toBeDisabled();
     await fireEvent.press(screen.getByTestId('cup-generate-session-plus-0'));

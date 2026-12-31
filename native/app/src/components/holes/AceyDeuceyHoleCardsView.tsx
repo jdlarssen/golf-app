@@ -30,7 +30,6 @@ import {
   holesStyles,
   nameOf,
 } from './holesShared';
-import { LineText } from '../LineText';
 
 export function AceyDeuceyHoleCardsView({
   cards,
@@ -113,9 +112,9 @@ function RowView({
             ★
           </Text>
         ) : null}
-        <LineText style={[ui.body, holesStyles.shrink, isAce && holesStyles.medium]}>
+        <Text style={[ui.body, holesStyles.shrink, isAce && holesStyles.medium]} numberOfLines={1}>
           {nameOf(players, row.userId, HOLES_TEXT.unknownPlayerFull)}
-        </LineText>
+        </Text>
       </View>
       <View style={holesStyles.rowRight}>
         {row.pointsText != null ? (

@@ -374,9 +374,9 @@ function TeamView({
                     testID={`team-page-row-${person.requestId}-disc`}
                   />
                   <View style={[styles.rowText, swap && stacked && styles.rowTextStacked]}>
-                    <LineText style={[styles.rowName, { color: pale ? colors.muted : colors.text }]}>
+                    <Text style={[styles.rowName, { color: pale ? colors.muted : colors.text }]} numberOfLines={1}>
                       {person.displayName ?? TEAM_PAGE_TEXT.fallbackName}
-                    </LineText>
+                    </Text>
                     <Text
                       style={[styles.rowLine, { color: !captain && state === 'pending' ? colors.warningText : colors.muted }]}
                       testID={`team-page-row-${person.requestId}-status`}

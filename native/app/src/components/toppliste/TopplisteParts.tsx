@@ -117,12 +117,12 @@ export function TopplisteLeader({ leader }: { leader: TopplisteLeaderModel }) {
         <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={styles.leaderInitials}>{leader.initials}</Text>
       </View>
       <View style={styles.flex}>
-        <LineText style={styles.leaderLabel}>
+        <Text numberOfLines={1} style={styles.leaderLabel}>
           {leader.label}
-        </LineText>
-        <LineText style={[styles.leaderName, { color: colors.onStrongWarm }]}>
+        </Text>
+        <Text numberOfLines={1} style={[styles.leaderName, { color: colors.onStrongWarm }]}>
           {leader.name}
-        </LineText>
+        </Text>
       </View>
       <View style={styles.leaderCount} importantForAccessibility="no-hide-descendants">
         <Text style={styles.leaderValue}>{leader.value}</Text>
@@ -136,7 +136,7 @@ function Place({ row }: { row: TopplisteRowModel }) {
   const { colors } = useTheme();
   if (row.medal) return <RankMedal rank={row.place} medal={row.medal} size={28} />;
   return (
-    <Text style={[styles.place, { color: row.isViewer ? colors.text : colors.muted }]}>{row.place}</Text>
+    <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.place, { color: row.isViewer ? colors.text : colors.muted }]}>{row.place}</Text>
   );
 }
 
@@ -165,9 +165,9 @@ export function TopplisteList({ rows }: { rows: readonly TopplisteRowModel[] }) 
           </View>
           <View style={styles.rowMiddle} importantForAccessibility="no-hide-descendants">
             <View style={styles.nameLine}>
-              <LineText style={[styles.name, { color: colors.text }]}>
+              <Text numberOfLines={1} style={[styles.name, { color: colors.text }]}>
                 {row.name}
-              </LineText>
+              </Text>
               {row.isViewer ? (
                 <View style={[styles.youPill, { backgroundColor: colors.primary }]}>
                   <Text style={[styles.youPillText, { color: colors.onPrimary }]}>{TOPPLISTE_TEXT.you}</Text>
@@ -435,7 +435,7 @@ const styles = StyleSheet.create({
   rowMiddle: { flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 7 },
   nameLine: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
   name: { ...NAME, flexShrink: 1, minWidth: 0 },
-  youPill: { flexShrink: 0, height: 20, paddingHorizontal: 8, borderRadius: 999, justifyContent: 'center' },
+  youPill: { flexShrink: 0, minHeight: 20, paddingHorizontal: 8, borderRadius: 999, justifyContent: 'center' },
   youPillText: { ...interLine(12, 20), fontFamily: FONTS.sansSemiBold },
   barTrack: { height: 4, borderRadius: 999, overflow: 'hidden' },
   barFill: { height: 4, borderRadius: 999 },

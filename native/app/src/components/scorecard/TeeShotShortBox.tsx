@@ -12,7 +12,6 @@ import { AccessibilityInfo, StyleSheet, Text, View, type LayoutChangeEvent } fro
 import { Tap } from '../Tap';
 import { FONTS, interLine, useTheme } from '../../theme';
 import { UtslagHakeIcon, UtslagVarselIcon } from '../icons/Icons';
-import { LineText } from '../LineText';
 
 export interface TeeShotShortBoxPlayer {
   userId: string;
@@ -64,9 +63,9 @@ export const TeeShotShortBox = forwardRef<
             ]}
             testID={`tee-shot-short-player-${p.userId}`}
           >
-            <LineText style={[styles.playerName, { color: colors.text }]}>
+            <Text style={[styles.playerName, { color: colors.text }]} numberOfLines={1}>
               {p.name}
-            </LineText>
+            </Text>
             <View style={styles.countRow}>
               {p.short ? null : <UtslagHakeIcon color={colors.muted} />}
               <Text

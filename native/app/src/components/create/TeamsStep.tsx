@@ -256,9 +256,9 @@ export function TeamsStep({
                   : { backgroundColor: colors.bg, borderColor: colors.border },
               ]}
             >
-              <LineText style={[styles.tileName, { color: pressed ? colors.onPrimary : colors.text }]}>
+              <Text numberOfLines={1} style={[styles.tileName, { color: pressed ? colors.onPrimary : colors.text }]}>
                 {nameOf(id)}
-              </LineText>
+              </Text>
               {withHcp ? (
                 <Text style={[styles.tileMeta, { color: pressed ? colors.onPrimary : colors.muted }]}>
                   {hcp === null ? '–' : formatHcpNb(hcp)}

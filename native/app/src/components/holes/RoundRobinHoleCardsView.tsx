@@ -32,7 +32,6 @@ import {
   holesStyles,
   nameOf,
 } from './holesShared';
-import { LineText } from '../LineText';
 
 export function RoundRobinHoleCardsView({
   cards,
@@ -148,9 +147,9 @@ function SideView({
                 ★
               </Text>
             ) : null}
-            <LineText style={[ui.body, holesStyles.shrink, row.isContributor && holesStyles.medium]}>
+            <Text style={[ui.body, holesStyles.shrink, row.isContributor && holesStyles.medium]} numberOfLines={1}>
               {nameOf(players, row.userId, HOLES_TEXT.unknownPlayer)}
-            </LineText>
+            </Text>
           </View>
           <View style={holesStyles.rowRight}>
             {row.grossShown != null ? (

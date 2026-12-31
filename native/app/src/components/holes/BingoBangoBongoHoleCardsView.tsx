@@ -23,7 +23,6 @@ import type { BundlePlayer } from '../../data/gameBundle';
 import { BINGO_BANGO_BONGO_HOLES_TEXT, HOLES_TEXT } from '../../lib/holesCopy';
 import { FONTS, fraunces, useTheme } from '../../theme';
 import { GoldChip, HoleHeader, HolesFooter, HolesTitle, holesStyles, nameOf } from './holesShared';
-import { LineText } from '../LineText';
 
 export function BingoBangoBongoHoleCardsView({
   cards,
@@ -93,9 +92,9 @@ function AwardRow({
     <View style={holesStyles.line} testID={`hole-by-hole-award-${holeNumber}-${row.category}`}>
       <View style={styles.award}>
         <Text style={[styles.label, { color: colors.text }]}>{BINGO_BANGO_BONGO_HOLES_TEXT[row.category]}</Text>
-        <LineText style={[styles.hint, { color: colors.muted }]}>
+        <Text style={[styles.hint, { color: colors.muted }]} numberOfLines={1}>
           {BINGO_BANGO_BONGO_HOLES_TEXT[row.hintKey]}
-        </LineText>
+        </Text>
       </View>
       {row.userId != null ? (
         <View style={styles.winner}>

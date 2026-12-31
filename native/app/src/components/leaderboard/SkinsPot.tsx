@@ -28,7 +28,6 @@ import { BOARD_TEAM_TEXT } from '../../lib/boardCopy';
 import { openRoundCardLabel } from '../../lib/roundCardCopy';
 import { DISC_TEXT_CAP, FONTS, TAP, fraunces, interLine, useTheme, winCoin, withAlpha } from '../../theme';
 import { CardChevron, CardRow, firstOf, type CardOwnerOf } from './CardRow';
-import { LineText } from '../LineText';
 
 /**
  * Det skoggrønne kortet øverst mens runden pågår. Kickeren har ikke spillnavnet
@@ -50,9 +49,9 @@ export function SkinsPotHero({
   return (
     <View style={[styles.hero, { backgroundColor: colors.surfaceStrong }]} testID="skins-pot-hero">
       <View style={styles.heroKicker}>
-        <LineText style={[styles.kicker, styles.grow, { color: soft }]}>
+        <Text style={[styles.kicker, styles.grow, { color: soft }]} numberOfLines={1}>
           {kicker}
-        </LineText>
+        </Text>
         <Text style={[styles.kicker, { color: ink }]}>Live</Text>
       </View>
       <View style={styles.heroBody}>
@@ -265,9 +264,9 @@ export function SkinsStanding({
               label={`${name}, ${holes.label}, ${skins}`}
               testID={`skins-standing-${player.userId}`}
             >
-              <LineText style={[styles.name, styles.grow, { color: colors.text }]}>
+              <Text style={[styles.name, styles.grow, { color: colors.text }]} numberOfLines={1}>
                 {name}
-              </LineText>
+              </Text>
               <Text style={[styles.holes, { color: colors.muted }]}>{holes.shown}</Text>
               <Text style={[styles.skins, { color: colors.text }]}>{skins}</Text>
               {owner ? (

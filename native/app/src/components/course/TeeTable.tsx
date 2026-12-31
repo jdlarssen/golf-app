@@ -35,7 +35,6 @@ import {
 import type { TeeDraft } from '../../lib/courseDraft';
 import { FONTS, TAP, TEE_DOT_COLORS, useTheme } from '../../theme';
 import { Chips, Field } from '../create/primitives';
-import { LineText } from '../LineText';
 
 type Gender = 'mens' | 'ladies' | 'juniors';
 
@@ -203,9 +202,9 @@ export function TeeTable({
                 <View style={styles.teeHead}>
                   <View style={styles.teeName}>
                     {tee.color ? <TeeDot color={tee.color} /> : null}
-                    <LineText style={[ui.body, styles.teeNameText]}>
+                    <Text style={[ui.body, styles.teeNameText]} numberOfLines={1}>
                       {tee.name}
-                    </LineText>
+                    </Text>
                   </View>
                   <Text style={[ui.muted, styles.small]}>{COURSE_TEXT.teeLength}</Text>
                   <TextInput

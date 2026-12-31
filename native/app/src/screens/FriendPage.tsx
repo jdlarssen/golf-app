@@ -473,9 +473,9 @@ function HeadToHead({
       >
         <View style={styles.side}>
           <Avatar name="" initials={selfInitials ?? ''} tone="soft" size={44} />
-          <LineText style={[styles.sideName, { color: colors.text }]}>
+          <Text numberOfLines={1} style={[styles.sideName, { color: colors.text }]}>
             {FRIEND_PAGE_TEXT.you}
-          </LineText>
+          </Text>
         </View>
         {played ? (
           <View style={styles.score}>
@@ -488,9 +488,9 @@ function HeadToHead({
         )}
         <View style={styles.side}>
           <Avatar name={name} tone="strong" size={44} />
-          <LineText style={[styles.sideName, { color: colors.text }]}>
+          <Text numberOfLines={1} style={[styles.sideName, { color: colors.text }]}>
             {firstNameOf(name)}
-          </LineText>
+          </Text>
         </View>
       </View>
       {segments.length > 0 ? (
@@ -566,9 +566,9 @@ function Badge({ badge, label }: { badge: FriendRoundBadge; label: string }) {
   }[badge];
   return (
     <View style={[styles.badge, { backgroundColor: look.bg, borderColor: look.border }]}>
-      <LineText style={[styles.badgeText, { color: look.ink }]}>
+      <Text numberOfLines={1} style={[styles.badgeText, { color: look.ink }]}>
         {label}
-      </LineText>
+      </Text>
     </View>
   );
 }
@@ -737,7 +737,7 @@ const styles = StyleSheet.create({
   roundSub: { fontSize: 12, lineHeight: 16, fontFamily: FONTS.sans, marginTop: 2 },
   badge: {
     flexShrink: 0,
-    height: 26,
+    minHeight: 26,
     paddingHorizontal: 10,
     borderRadius: 999,
     borderWidth: 1,
