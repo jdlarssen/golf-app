@@ -30,14 +30,14 @@ type Props = {
 export function AchievementWall({ achievements, heading, subtitle, labels }: Props) {
   return (
     <section className="space-y-3">
-      <Card className="p-0 overflow-hidden">
-        <div className="px-5 pt-4 pb-3">
-          <h2 className="font-serif text-base font-medium text-text leading-snug">
+      <Card className="p-0 px-[min(1.5rem,7.5vw)] overflow-hidden">
+        <div className="px-[min(1.25rem,6.25vw)] pt-4 pb-3">
+          <h2 className="font-serif text-[min(1rem,7vw)] font-medium text-text leading-snug">
             {heading}
           </h2>
           <p className="font-sans text-sm text-muted mt-0.5">{subtitle}</p>
         </div>
-        <ul className="grid grid-cols-2 gap-3 border-t border-border px-5 py-4 sm:grid-cols-4">
+        <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(max(4rem,40%),100%),1fr))] gap-3 border-t border-border px-[min(1.25rem,6.25vw)] py-4 sm:grid-cols-4">
           {WALL_BADGE_ORDER.map((key) => {
             const count = achievements[key];
             const earned = count > 0;

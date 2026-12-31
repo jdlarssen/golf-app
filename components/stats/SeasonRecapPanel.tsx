@@ -62,8 +62,8 @@ export function SeasonRecapPanel({ seasons }: Props) {
   const hasYearTabs = seasons.length > 1;
 
   return (
-    <Card className="p-0 overflow-hidden">
-      <div className="px-5 pt-4 pb-3">
+    <Card className="p-0 px-[min(1.5rem,7.5vw)] overflow-hidden">
+      <div className="px-[min(1.25rem,6.25vw)] pt-4 pb-3">
         <h2 className="font-serif text-base font-medium text-text leading-snug">
           {t('seasonHeading')}
         </h2>
@@ -74,7 +74,7 @@ export function SeasonRecapPanel({ seasons }: Props) {
 
       {hasYearTabs && (
         <div
-          className="flex gap-2 overflow-x-auto px-5 pb-3"
+          className="flex gap-2 overflow-x-auto px-[min(1.25rem,6.25vw)] pb-3"
           role="tablist"
           aria-label={t('seasonYearAriaLabel')}
         >
@@ -104,12 +104,12 @@ export function SeasonRecapPanel({ seasons }: Props) {
       )}
 
       <div
-        className="border-t border-border px-5 py-4"
+        className="border-t border-border px-[min(1.25rem,6.25vw)] py-4"
         role={hasYearTabs ? 'tabpanel' : undefined}
         id={hasYearTabs ? panelId : undefined}
         aria-labelledby={hasYearTabs ? tabId(selected.year) : undefined}
       >
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(4rem,1fr))] gap-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(4rem,100%),1fr))] gap-3">
           <SeasonStatTile
             label={t('seasonColRounds')}
             value={String(selected.rounds)}

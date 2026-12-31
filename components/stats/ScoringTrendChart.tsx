@@ -71,7 +71,7 @@ export function ScoringTrendChart({
     <figure data-testid="scoring-trend" className="m-0">
       {/* Header: tittel venstre, vindu + dato-spenn høyre. */}
       <div className="mb-3 flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-        <h2 className="min-w-0 flex-[1_1_8rem] font-serif text-lg font-medium leading-tight text-text">
+        <h2 className="min-w-0 flex-[1_1_8rem] font-serif text-[min(1.125rem,8vw)] font-medium leading-tight text-text">
           {heading}
         </h2>
         <div className="whitespace-nowrap text-right font-sans text-[12px] leading-snug text-muted">
@@ -209,7 +209,7 @@ function BoxRow({
       >
         {label}
       </span>
-      <div className="grid flex-1 grid-cols-[repeat(auto-fit,minmax(3.75rem,1fr))] gap-2">
+      <div className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(min(3.75rem,100%),1fr))] gap-2">
         {stats.map((s) => (
           <StatBox key={s.label} variant={variant} formatValue={formatValue} {...s} />
         ))}
