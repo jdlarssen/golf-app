@@ -254,7 +254,8 @@ export function matchOverview(
   const waiting = (row: OwnMatch) =>
     !started ||
     leftBehind(bundle, row.match) ||
-    (row.standing.state === 'not_started' && !countsHole(row.match, nextHole));
+    // Ukjent: matchen kom fra et svar før start og har ikke fått handicap.
+    ((row.standing.state === 'not_started' || row.standing.state === 'unknown') && !countsHole(row.match, nextHole));
   const finished = rows.filter(over);
   const notStarted = rows.filter((row) => !over(row) && waiting(row));
   const byDistance = notStarted
