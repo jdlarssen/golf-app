@@ -112,6 +112,8 @@ function readPerson(value: unknown): AppTeamPagePerson | null {
     status: status as TeamRequestStatus,
     // #3192: hvem som lukket forespørselen.
     ...(value.closedBy === 'self' || value.closedBy === 'organiser' ? { closedBy: value.closedBy } : {}),
+    // #3192: sagt ja, men ikke med i runden.
+    ...(value.notInRound === true ? { notInRound: true as const } : {}),
   };
 }
 
@@ -128,8 +130,7 @@ function readMember(value: unknown): AppTeamPageMember[] {
       // #3192: hva «•••» kan tilby (`menuActions`).
       ...(value.seatOnly === true ? { seatOnly: true as const } : {}),
       ...(value.hasSeat === true ? { hasSeat: true as const } : {}),
-      // #3192: sagt ja, men ikke med i runden; og din egen rad når du er på et annet lag.
-      ...(value.notInRound === true ? { notInRound: true as const } : {}),
+      // #3192: din egen rad når du er på et annet lag.
       ...(value.onOtherTeam === true ? { onOtherTeam: true as const } : {}),
     },
   ];

@@ -156,6 +156,17 @@ describe('kapteinen', () => {
     expect(screen.queryByTestId('team-page-note')).toBeNull();
   });
 
+  it('#3192: en kaptein som er tatt ut av runden, får det å vite og kan ikke velge venner', async () => {
+    const captain = { requestId: 'r-meg', userId: 'u-meg', displayName: 'Martin Berg', status: 'approved' as const, notInRound: true as const };
+    show(captainView({ captain, members: [member('Ola', 'approved'), member('Per', 'rejected')] }));
+    await renderPage();
+    expect(screen.getByTestId('team-page-meta')).toHaveTextContent('Onsdagsgolfen · du er ikke påmeldt');
+    expect(screen.queryByTestId('team-page-free-0')).toBeNull();
+    expect(screen.queryByTestId('team-page-row-r-Per-swap')).toBeNull();
+    expect(screen.queryByTestId('team-page-note')).toBeNull();
+    expect(screen.getByTestId('team-page-row-r-Ola-menu')).toBeTruthy();
+  });
+
   it('en gjest kan ikke få kapteinsrollen', async () => {
     show(captainView({ members: [member('Gjest', 'approved', true)] }));
     await renderPage();

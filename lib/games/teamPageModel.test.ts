@@ -141,6 +141,10 @@ describe('teamPageModel', () => {
     ).toEqual(counted);
   });
 
+  it('a captain who is not in the round is no yes, and not counted', () => {
+    expect(answeredYes({ status: 'approved', notInRound: true }, [{ status: 'approved' }], false)).toEqual({ yes: 1, of: 1 });
+  });
+
   it('the round started with the team unanswered: the no to one teammate is not a no to the team', () => {
     expect(
       ownAnswer({ myRowId: 'me', myStatus: 'rejected', captain: { status: 'rejected' }, members: [{ requestId: 'me', closedBy: 'organiser' }] }),

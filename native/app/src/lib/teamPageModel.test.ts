@@ -3,6 +3,7 @@ import type { AppTeamPageMember, AppTeamPageTeam } from '../../../../lib/games/a
 import {
   answeredYes,
   canEditTeam,
+  canSwapMember,
   freeSlotCount,
   memberState,
   menuActions,
@@ -175,6 +176,13 @@ const turnedDownTeam = team({
 it('#3192: et lag arrangøren har avslått, har ingen ledige plasser', () => {
   expect(freeSlotCount(turnedDownTeam)).toBe(0);
   expect(teamLineup(turnedDownTeam).map((e) => e.kind)).toEqual(['person']);
+});
+
+it('#3192: en kaptein som er tatt ut av runden, har ingen plass å fylle eller bytte, og står blek', () => {
+  const value = team({ captain: { ...team().captain!, notInRound: true }, members: [member('Ola', 'approved'), member('Per', 'rejected')] });
+  expect(freeSlotCount(value)).toBe(0);
+  expect(canSwapMember(value, value.members[1]!)).toBe(false);
+  expect(teamLineup(value)[0]).toMatchObject({ captain: true, faded: true });
 });
 
 describe('hvem kan endre laget', () => {

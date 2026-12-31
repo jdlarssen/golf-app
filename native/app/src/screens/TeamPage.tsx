@@ -63,6 +63,7 @@ import {
   canSwapMember,
   freeSlotCount,
   hasWithdrawnTeam,
+  isCaptainOut,
   isClosedTeam,
   memberState,
   menuActions,
@@ -285,7 +286,9 @@ function TeamView({
         ? team.game.inCup
           ? ROUND_INVITE_TEXT.closedCup
           : ROUND_INVITE_TEXT.closed
-        : isClosedTeam(team) || !['in', 'waiting'].includes(ownAnswer(team))
+        : isClosedTeam(team) ||
+            (team.kind === 'captain' && isCaptainOut(team)) ||
+            !['in', 'waiting'].includes(ownAnswer(team))
           ? null
           : team.kind === 'member'
             ? TEAM_PAGE_TEXT.memberNote
@@ -341,7 +344,7 @@ function TeamView({
           <View style={[styles.list, { backgroundColor: colors.surface }]} testID="team-page-list">
             {rows.map(({ person, captain }) => {
               const state = memberState(person.status);
-              const withdrawn = captain && hasWithdrawnTeam(person);
+              const pale = captain && (hasWithdrawnTeam(person) || person.notInRound === true);
               const actions = team.kind === 'captain' && editable ? menuActions(person) : [];
               return (
                 <View key={person.requestId} style={styles.row} testID={`team-page-row-${person.requestId}`}>
@@ -349,12 +352,12 @@ function TeamView({
                     kind="other"
                     label={nameInitials(person.displayName)}
                     size="md"
-                    faded={withdrawn}
+                    faded={pale}
                     ground={colors.surface}
                     testID={`team-page-row-${person.requestId}-disc`}
                   />
                   <View style={styles.rowText}>
-                    <Text style={[styles.rowName, { color: withdrawn ? colors.muted : colors.text }]} numberOfLines={1}>
+                    <Text style={[styles.rowName, { color: pale ? colors.muted : colors.text }]} numberOfLines={1}>
                       {person.displayName ?? TEAM_PAGE_TEXT.fallbackName}
                     </Text>
                     <Text

@@ -780,11 +780,13 @@ export async function addTeamMemberCore(
       });
       return { ok: false, error: 'db_error' };
     }
-    teamNumber = captainPlayer?.team_number ?? null;
+    // #3192: a captain the organiser took off the round has no team to fill.
+    if (!captainPlayer) return { ok: false, error: 'not_found' };
+    teamNumber = captainPlayer.team_number;
     if (teamNumber !== null) {
       flightNumber = flightForTeam(
         game.game_mode,
-        [{ ...captainPlayer!, user_id: userId }],
+        [{ ...captainPlayer, user_id: userId }],
         friendId,
         teamNumber,
       );
@@ -1147,8 +1149,11 @@ export async function loadTeamDashboard(
   const seatOnly = new Set(
     seats.onTeam.filter((id) => !childRows.some((r) => r.user_id === id && isOpen(r))),
   );
+  // #3192: approved, and the organiser has taken them off the round. Then there
+  // is no team number to compare with, and everyone with a seat stays listed.
+  const captainOut = captainRow?.status === 'approved' && !seats.onRoster.has(captainRow.user_id);
   const memberRows = childRows
-    .filter((r) => r.id === myRow.id || !seats.elsewhere.has(r.user_id))
+    .filter((r) => r.id === myRow.id || captainOut || !seats.elsewhere.has(r.user_id))
     .map((r) => (seatOnly.has(r.user_id) ? { ...r, status: 'approved' as const } : r));
   const seatedWithoutRow = [...seatOnly].filter((id) => !childRows.some((r) => r.user_id === id));
 
@@ -1185,6 +1190,7 @@ export async function loadTeamDashboard(
           displayName: usersById.get(captainRow.user_id)?.name ?? null,
           status: captainRow.status,
           ...closedBy(captainRow, captainRow),
+          ...(captainOut ? { notInRound: true as const } : {}),
         }
       : null,
     members: [

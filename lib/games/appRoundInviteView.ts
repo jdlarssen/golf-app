@@ -160,6 +160,13 @@ export type AppTeamPagePerson = {
    * Absent on an open one, and when it closed without an answer from either.
    */
   closedBy?: 'self' | 'organiser';
+  /**
+   * #3192: `status` is `approved`, but they are not in the round. For a teammate
+   * the team has seats, and the row holds one until the captain removes it. A
+   * captain has no seat to fill or swap. Reads «Ikke påmeldt» and is no yes.
+   * Absent otherwise.
+   */
+  notInRound?: true;
 };
 
 export type AppTeamPageMember = AppTeamPagePerson & {
@@ -179,12 +186,6 @@ export type AppTeamPageMember = AppTeamPagePerson & {
   seatOnly?: true;
   /** #3192: in the round now. A new captain must be (0228). Absent otherwise. */
   hasSeat?: true;
-  /**
-   * #3192: said yes, but is not in the round, which the team is. `status` is
-   * still `approved` and the row holds its seat until the captain removes it.
-   * Reads «Ikke påmeldt» and is no yes. Absent otherwise.
-   */
-  notInRound?: true;
   /**
    * #3192: in the round now, on another team, with a request to this one that is
    * open. Only on the viewer's own row: the others leave the team. Absent

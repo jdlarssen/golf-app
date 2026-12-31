@@ -80,11 +80,12 @@ export function hasSeatForSwap(
  * team count (#3192).
  */
 export function answeredYes(
-  captain: Pick<AppTeamPagePerson, 'status'> | null,
+  captain: Pick<AppTeamPagePerson, 'status' | 'notInRound'> | null,
   members: readonly Pick<AppTeamPageMember, 'status' | 'notInRound' | 'onOtherTeam'>[],
   started: boolean,
 ): { yes: number; of: number } {
-  const captainIn = captain !== null && memberState(captain.status) !== 'declined' ? 1 : 0;
+  const captainIn =
+    captain !== null && memberState(captain.status) !== 'declined' && !captain.notInRound ? 1 : 0;
   const active = members.filter(
     (m) => memberState(m.status) !== 'declined' && !m.onOtherTeam && !(started && m.notInRound),
   );
