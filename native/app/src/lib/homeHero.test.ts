@@ -501,6 +501,16 @@ describe('delt cup-dag', () => {
       });
     });
 
+    it('#3174: bare andre halvdel er begynt: bli der, og gå til hull 1 når den er ført', () => {
+      expect(fold(0, 12)).toMatchObject({
+        played: 3,
+        nextHole: 13,
+        action: { kind: 'hole', holeNumber: 13, gameId: 'back9' },
+      });
+      expect(fold(0, 18)).toMatchObject({ nextHole: 1, action: { kind: 'hole', holeNumber: 1 } });
+      expect(fold(0, 0)).toMatchObject({ nextHole: 1, action: { kind: 'hole', holeNumber: 1 } });
+    });
+
     it('alle 18 ført: leveringen i andre halvdel', () => {
       expect(fold(9, 18).action).toEqual({ kind: 'submit', gameId: 'back9' });
     });

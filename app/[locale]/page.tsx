@@ -528,6 +528,7 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
     href: `/games/${id}`,
     pendingApprovalsForMe: 0,
     nextHole: null,
+    started: false,
   });
 
   const stateLabelFor = (state: ActiveCardState): string =>

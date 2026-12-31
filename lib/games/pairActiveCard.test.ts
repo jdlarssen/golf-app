@@ -13,8 +13,9 @@ function extras(
   state: ActiveCardState,
   nextHole: number | null,
   pending = 0,
+  started = true,
 ): ActiveCardExtras {
-  return { state, href: 'ignored', pendingApprovalsForMe: pending, nextHole };
+  return { state, href: 'ignored', pendingApprovalsForMe: pending, nextHole, started };
 }
 
 describe('mergePairState', () => {
@@ -41,6 +42,16 @@ describe('mergePairExtras', () => {
     );
     expect(merged.state).toBe('continue');
     expect(merged.href).toBe('/games/f/holes/4');
+  });
+
+  it.each([
+    ['only the back nine is started: stay there', [1, false], [13, true], '/games/b/holes/13'],
+    ['the back nine is filled: on to hole 1', [1, false], [null, true], '/games/f/holes/1'],
+    ['nothing is started: hole 1', [1, false], [10, false], '/games/f/holes/1'],
+    ['both are started: the front nine first', [4, true], [13, true], '/games/f/holes/4'],
+  ] as const)('a group from hole 10 (#3174): %s', (_label, front, back, href) => {
+    const half = ([next, started]: readonly [number | null, boolean]) => extras('continue', next, 0, started);
+    expect(mergePairExtras({ id: 'f', extras: half(front) }, { id: 'b', extras: half(back) }).href).toBe(href);
   });
 
   it('front9 fully scored, back9 still scoring → routes into back9 at its next hole', () => {
