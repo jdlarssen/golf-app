@@ -11,7 +11,7 @@ import { ballTitle } from '../../lib/ballTitle';
 import { diaryResult, diaryRowLabel, diarySubline } from '../../lib/roundDiary';
 import { formatDiaryDay } from '../../lib/homeDates';
 import type { HistoryRound } from '../../lib/roundHistory';
-import { FONTS, fraunces, interLine, useTheme } from '../../theme';
+import { FONTS, TITLE_TEXT_CAP, fraunces, interLine, useTheme } from '../../theme';
 import { useStackedText } from '../../lib/useStackedText';
 import { RESULT_TEXT_CAP } from '../leaderboard/resultTextCap';
 import { DiaryMedallion } from './DiaryMedallion';
@@ -39,6 +39,7 @@ export function DiaryRow({
   const date = round.date ? new Date(round.date) : null;
   const day = date ? formatDiaryDay(date) : null;
   const result = diaryResult(round.resultSummary, round);
+  const medallion = result ? <DiaryMedallion result={result} testID={`diary-result-${round.gameId}`} /> : null;
 
   return (
     <Tap
@@ -59,9 +60,13 @@ export function DiaryRow({
           </>
         ) : null}
       </View>
-      <View style={styles.middle}>
-        <Text style={[styles.name, { color: colors.text }]} numberOfLines={bracket || stacked ? undefined : 1}>
-          {bracket ? ballTitle(round.name, bracket, width - BESIDE_NAME, fontScale) : round.name}
+      <View style={styles.middle} testID={`diary-text-${round.gameId}`}>
+        <Text
+          maxFontSizeMultiplier={TITLE_TEXT_CAP}
+          style={[styles.name, { color: colors.text }]}
+          numberOfLines={bracket || stacked ? undefined : 1}
+        >
+          {bracket && !stacked ? ballTitle(round.name, bracket, width - BESIDE_NAME, fontScale) : round.name}
         </Text>
         <Text
           style={[styles.subline, { color: colors.muted }]}
@@ -70,8 +75,10 @@ export function DiaryRow({
         >
           {diarySubline(round, points)}
         </Text>
+        {/* Ved siden av navnet tok «Du tapte 3&2» nesten hele linja med stor skrift. */}
+        {stacked && medallion ? <View style={styles.below}>{medallion}</View> : null}
       </View>
-      {result ? <DiaryMedallion result={result} testID={`diary-result-${round.gameId}`} /> : null}
+      {stacked ? null : medallion}
     </Tap>
   );
 }
@@ -95,6 +102,7 @@ const styles = StyleSheet.create({
   // Inter i nettleserens `normal`: 15 = 19 pt og 12 = 15 pt.
   weekday: { ...interLine(12, 15), fontFamily: FONTS.sansSemiBold },
   middle: { flex: 1, minWidth: 0 },
+  below: { marginTop: 4 },
   name: { ...interLine(15, 19), fontFamily: FONTS.sansSemiBold },
   subline: { ...interLine(12, 15), fontFamily: FONTS.sans },
 });

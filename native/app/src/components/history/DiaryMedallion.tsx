@@ -10,6 +10,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { DiaryResult } from '../../lib/roundDiary';
 import { fieldSizeShort } from '../../lib/historyCopy';
 import { FONTS, useTheme } from '../../theme';
+import { RESULT_TEXT_CAP } from '../leaderboard/resultTextCap';
 import { RankMedal } from '../RankMedal';
 
 export function DiaryMedallion({ result, testID }: { result: DiaryResult; testID?: string }) {
@@ -17,7 +18,7 @@ export function DiaryMedallion({ result, testID }: { result: DiaryResult; testID
   if (result.kind === 'text') {
     return (
       <View style={styles.cluster} testID={testID}>
-        <Text style={[styles.field, { color: colors.muted }]}>{result.text}</Text>
+        <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.field, { color: colors.muted }]}>{result.text}</Text>
       </View>
     );
   }
@@ -28,7 +29,7 @@ export function DiaryMedallion({ result, testID }: { result: DiaryResult; testID
         medal={result.medal}
         testID={testID ? `${testID}-${result.medal ?? 'ring'}` : undefined}
       />
-      <Text style={[styles.field, { color: colors.muted }]}>{fieldSizeShort(result.fieldSize)}</Text>
+      <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.field, { color: colors.muted }]}>{fieldSizeShort(result.fieldSize)}</Text>
     </View>
   );
 }
