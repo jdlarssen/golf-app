@@ -9,7 +9,7 @@ import {
   type MixedRoundTemplate,
 } from '../../../../../lib/games/mixedRoundDraft';
 import { WIZARD_TEXT } from '../../lib/formatPickCopy';
-import { MIXED_SETUP_TEXT as TEXT, SETUP_NAME, stretchText } from '../../lib/mixedRoundSetupCopy';
+import { MIXED_SETUP_TEXT as TEXT, stretchText, TEMPLATE_TITLE } from '../../lib/mixedRoundSetupCopy';
 import { FONTS, interLine, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 import { PrimaryButton, RadioMark, text } from '../cup/round/parts';
@@ -50,7 +50,7 @@ export function MixedRoundTemplates({
             >
               <View style={styles.head}>
                 <View style={styles.grow}>
-                  <Text style={[text.t18, { color: colors.text }]}>{SETUP_NAME[template]}</Text>
+                  <Text style={[text.t18, { color: colors.text }]}>{TEMPLATE_TITLE[template]}</Text>
                   {/* På den valgte flaten er den dempede fargen for svak. */}
                   <Text style={[text.p13, { color: on ? colors.text : colors.muted }]}>{TEXT.templateLine[template]}</Text>
                 </View>
