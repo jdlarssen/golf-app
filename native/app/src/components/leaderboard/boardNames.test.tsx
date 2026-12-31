@@ -204,9 +204,13 @@ it('stripa på lagtavla: avstanden brytes mellom ordene bare når den ikke har p
   await rerender(teamStrip(undefined, '9 slag bak Birdiejegerne fra Prøveby'));
   expect(detail()).toBe(` ·${NBSP}9${NBSP}slag bak Birdiejegerne fra Prøveby`);
   // Knappen går ned, så teksten har hele linja, og den holder.
-  await setWindow(2.2, 402);
+  await setWindow(3, 402);
   await rerender(teamStrip(undefined, '9 bak Lag 2'));
   expect(detail()).toBe(`${NBSP}· 9${NBSP}bak${NBSP}Lag${NBSP}2`);
+  // Ved 2,143 på 390 pt blir «Hull 17» stående, så teksten har bare plassen ved siden av.
+  await setWindow(2.143, 390);
+  await rerender(teamStrip());
+  expect(detail()).toBe(` ·${NBSP}9${NBSP}slag bak Lag${NBSP}2`);
   await setWindow(3.5);
   await rerender(teamStrip());
   expect(detail()).toBe(` ·${NBSP}9${NBSP}slag bak Lag${NBSP}2`);
