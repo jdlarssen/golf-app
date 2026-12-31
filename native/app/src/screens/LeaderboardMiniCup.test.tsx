@@ -124,7 +124,7 @@ describe('stillingen i en minicup', () => {
     mockSession.userId = 'arrangor';
     await show(cupBundle(), []);
     expect(screen.getByTestId('leaderboard-empty')).toHaveTextContent(
-      'Du spiller ikke denne kampen, og her står ingen slag.',
+      'Du spiller ikke denne matchen, og her står ingen slag.',
     );
     expect(screen.queryByTestId('mini-cup-board')).toBeNull();
   });

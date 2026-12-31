@@ -1308,7 +1308,7 @@ describe('createCupMatchesFromPlan — personlig-cup-taket teller avledede match
 
   it('åpnede uttaks-økter teller mot match-taket (#1884)', async () => {
     adminCupCreatedBy = 'user-1'; // ikke-admin passerer som cupens egen skaper
-    // Cupen har ingen kamper ennå, men en åpnet singel-økt som vil lage
+    // Cupen har ingen matcher ennå, men en åpnet singel-økt som vil lage
     // nøyaktig taket minus én. Planen under legger to til → over taket.
     adminPendingLineupRows = [{ slot_count: MAX_PERSONAL_CUP_MATCHES - 1, revealed_at: null }];
     supabaseMock = buildSupabaseMock([

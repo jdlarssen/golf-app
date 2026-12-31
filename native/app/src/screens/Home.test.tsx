@@ -745,7 +745,7 @@ describe('«Ligaene dine» (#2638, tegning 1)', () => {
     expect(screen.getByText('Cupene dine')).toBeTruthy();
     expect(screen.getByTestId('home-cup-line-c1')).toHaveTextContent('3 av 8 matcher spilt');
     expect(screen.getByTestId('home-cup-line-c2')).toHaveTextContent('Ikke startet ennå');
-    expect(screen.getByTestId('home-cup-line-c3')).toHaveTextContent('Fikk ikke lest kampene');
+    expect(screen.getByTestId('home-cup-line-c3')).toHaveTextContent('Fikk ikke lest matchene');
     expect(screen.getByTestId('home-cup-c1').props.accessibilityLabel).toBe(
       'Klubbmesterskapet. 3 av 8 matcher spilt',
     );

@@ -307,7 +307,7 @@ LIGA
 Er du med i en liga som arrangøren har satt opp på tornygolf.no, finner du den i appen. Der ser du sesongtabellen, den åpne runden og hvem som har spilt, og du starter runden rett derfra. Er ligaen åpen for påmelding, melder du deg på i appen. Slår du på varsler, får du beskjed når en runde åpner og når fristen nærmer seg. I en simulatorliga godkjenner du kortet til en annen i ligaen som markør.
 
 CUP
-Sett opp en lagkamp mot kompisene rett i appen. Du velger bane, format og spillere, fordeler lagene og får et forslag til kamper, eller lar kapteinene ta ut laget sitt i hemmelighet. Så spiller dere, og når cupen er ferdig, ser alle hvilket lag som vant.
+Sett opp en lagkamp mot kompisene rett i appen. Du velger bane, format og spillere, fordeler lagene og får et forslag til matcher, eller lar kapteinene ta ut laget sitt i hemmelighet. Så spiller dere, og når cupen er ferdig, ser alle hvilket lag som vant.
 
 FØR OG UNDER RUNDEN
 Legg runden inn i kalenderen med ett trykk. Slå på varsler hvis du vil vite når du blir invitert, når et scorekort venter på deg og når resultatet er klart. Innboksen samler det som venter på deg. Har arrangøren slått på live-følging, kan du dele lenka, så kan de hjemme følge tavla mens dere spiller.
@@ -364,11 +364,14 @@ dokumentasjon og er ikke sjekket i konsollen; sjekk den før du limer.
   viser starten av den. Butikkbeskrivelsen nevner den ikke. Kavalkaden er i appen, så den
   står i beskrivelsen.
 - **Cup.** Fra #2752 lager, spiller og avslutter appen en personlig cup: oppsett,
-  lagfordeling, kampene, start, trekk og bytte, sidepoeng og avslutning. En klubb-cup
+  lagfordeling, matchene, start, trekk og bytte, sidepoeng og avslutning. En klubb-cup
   lages på nettsiden, men spilles, styres og avsluttes i appen. Kapteinuttaket er med:
   arrangøren åpner øktene, og hver kaptein tar ut laget sitt i hemmelighet. Avsnittet
   «CUP» limes inn sammen med det første bygget som har uttaket (eierens svar 02.11:
   «Ja, vent»).
+  «Forslag til matcher» i avsnittet hører til første appbygg etter 31.12.2026: der heter det
+  «match» i hele cupen. Teksten hos Apple i dag sier fortsatt «forslag til kamper». Bytt den
+  når du sender inn det nye bygget.
 - **Liga.** Ligaen er med fra bygg 9 («LIGA»): appen viser sesongtabellen og den
   åpne runden, starter runden og lar markøren godkjenne kortet i en simulatorliga
   (`League.tsx`, `LeagueRoundStart.tsx`, `MarkerApprove.tsx`). Appen oppretter ikke

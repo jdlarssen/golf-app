@@ -525,7 +525,7 @@ describe('uttaket i rommet (#2752)', () => {
     answer({ ok: true, view: liveCup({ lineup: { door: null, revealed: { format: 'foursomes_matchplay', slotCount: 2 } } }) });
     await renderCup();
     expect(await screen.findByTestId('cup-lineup-revealed')).toHaveTextContent(
-      'Kampene er klareKapteinene har levert. Foursomes: 2 kamper er satt opp.',
+      'Matchene er klareKapteinene har levert. Foursomes: 2 matcher er satt opp.',
     );
   });
 

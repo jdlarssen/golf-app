@@ -935,7 +935,7 @@ describe('LeaderboardBody', () => {
     const others = mockBundle.players.filter((player) => player.userId !== 'me');
     await render(<LeaderboardBody bundle={{ ...mockBundle, players: others } as never} scores={[]} />);
     expect(screen.getByTestId('leaderboard-empty')).toHaveTextContent(
-      'Du spiller ikke denne kampen, og her står ingen slag.',
+      'Du spiller ikke denne matchen, og her står ingen slag.',
     );
   });
 

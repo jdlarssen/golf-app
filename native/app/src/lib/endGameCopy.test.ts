@@ -194,7 +194,7 @@ describe('describeEndRoundFailure', () => {
       'Denne runden hører til en cup. Den avslutter du fra cupen.',
     );
     expect(describeEndRoundFailure('cup-not-manager')).toBe(
-      'Det er arrangøren av cupen som avslutter kampene.',
+      'Det er arrangøren av cupen som avslutter matchene.',
     );
   });
 });

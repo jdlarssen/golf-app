@@ -60,7 +60,7 @@ export function noneLabel(category: HoleContestCategory): string {
 
 /** «flighten» i et vanlig spill, «kampen» i cup. */
 function group(contest: HoleContest): string {
-  return contest.source === 'cup' ? 'kampen' : 'flighten';
+  return contest.source === 'cup' ? 'matchen' : 'flighten';
 }
 
 /** Underteksten i raden før noe er meldt inn: «Sidekonkurranse», «+2 p til laget», «+1,5 p per GIR». */
@@ -115,7 +115,7 @@ export function sideStatus(
 ): string {
   const who = group(contest);
   if (!savedBy) {
-    const shared = contest.source === 'cup' ? 'Svaret deles med kampen.' : 'Svaret deles med hele flighten.';
+    const shared = contest.source === 'cup' ? 'Svaret deles med matchen.' : 'Svaret deles med hele flighten.';
     return `${shared} Arrangøren kårer vinneren til slutt.`;
   }
   if (offline) return savedByText(savedBy);
@@ -130,7 +130,7 @@ export function girStatus(
   offline: boolean,
 ): string {
   const rule = oneBallPerSide ? SIDE_CONTEST_TEXT.oneBall : `Hvert lag får poeng for høyst ${maxPerTeam}.`;
-  if (!savedBy) return `Svaret deles med kampen. ${rule}`;
+  if (!savedBy) return `Svaret deles med matchen. ${rule}`;
   if (offline) return savedByText(savedBy);
   return `${savedByText(savedBy)} ${rule}`;
 }

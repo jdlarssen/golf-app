@@ -966,7 +966,7 @@ export function LeaderboardBody({
               ? 'Ingen slag er ført ennå. Tabellen fyller seg mens dere spiller.'
               : inKnockout
                 ? KNOCKOUT_TEXT.notInBall
-                : 'Du spiller ikke denne kampen, og her står ingen slag.'
+                : 'Du spiller ikke denne matchen, og her står ingen slag.'
           }
           testID="leaderboard-empty"
         />

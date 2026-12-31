@@ -253,7 +253,7 @@ describe('«Legg til i kalender» (#2255 PR 2)', () => {
       players: [homePlayer({ userId: 'kari', teamNumber: 1 }), homePlayer({ userId: 'nina', teamNumber: 2, withdrawnAt })],
     });
     await renderStub({ kind: 'scheduled', ownTeeOff: null }, null, EVENT, null, bundle);
-    expect(screen.queryByText(/^Denne kampen blir ikke spilt\.|^Cupen er avsluttet\./) === null).toBe(offered);
+    expect(screen.queryByText(/^Denne matchen blir ikke spilt\.|^Cupen er avsluttet\./) === null).toBe(offered);
     expect(screen.queryByTestId('add-to-calendar') !== null).toBe(offered);
     expect(screen.getByTestId('view-on-map')).toBeTruthy();
   });

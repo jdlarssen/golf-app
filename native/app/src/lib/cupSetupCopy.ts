@@ -86,7 +86,7 @@ export const PLAN_TEXT = {
   customDescription: 'Sett sammen øktene selv.',
   strategyHeading: 'Paringsstrategi',
   strategyHandicap: 'Handicap-balansert',
-  strategyHandicapDescription: 'Sterk møter sterk, svak møter svak — jevnere kamper.',
+  strategyHandicapDescription: 'Sterk møter sterk, svak møter svak. Det gir jevnere matcher.',
   strategyRandom: 'Tilfeldig',
   strategyRandomDescription: 'Trekning av lag og motstandere.',
 } as const;
@@ -269,7 +269,7 @@ export function detailsFailureText(reason: string): string {
 
 export function planFailureText(reason: string): string {
   if (reason === 'plan_matches_not_updated') {
-    return 'Oppsettet er lagret, men kampene fikk det ikke. Prøv igjen.';
+    return 'Oppsettet er lagret, men matchene fikk det ikke. Prøv igjen.';
   }
   return ownEntry(APP_FAILURES, reason) ?? ownEntry(PLAN_ERRORS, reason) ?? 'Klarte ikke å lagre oppsettet. Prøv igjen.';
 }

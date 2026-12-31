@@ -133,7 +133,7 @@ describe('HoleSideContests', () => {
     fireEvent.click(screen.getByTestId('side-contest-closest_to_pin'));
     // «Lagret av Kari», and no line for her.
     expect(screen.getByTestId('side-contest-closest_to_pin-sheet-status')).toHaveTextContent(
-      'Lagret av Kari. Alle i kampen kan endre.',
+      'Lagret av Kari. Alle i matchen kan endre.',
     );
     expect(screen.queryByTestId('side-contest-closest_to_pin-line-kari')).toBeNull();
   });
@@ -154,7 +154,7 @@ describe('HoleSideContests', () => {
     expect(screen.getByTestId('side-contest-closest_to_pin-subtitle')).toHaveTextContent('Siri · 1,5 m');
     fireEvent.click(screen.getByTestId('side-contest-closest_to_pin'));
     expect(screen.getByTestId('side-contest-closest_to_pin-sheet-status')).toHaveTextContent(
-      'Lagret av Siri. Alle i kampen kan endre.',
+      'Lagret av Siri. Alle i matchen kan endre.',
     );
     expect(screen.queryByTestId('side-contest-closest_to_pin-line-siri')).toBeNull();
   });
@@ -172,7 +172,7 @@ describe('HoleSideContests', () => {
       sideContest: sideContest({ contests: [CTP], claims: { failed: false, side: [reported], gir: undefined } }),
     });
     fireEvent.click(screen.getByTestId('side-contest-closest_to_pin'));
-    expect(screen.getByTestId('side-contest-closest_to_pin-sheet-status')).toHaveTextContent(/^Lagret\. Alle i kampen kan endre\.$/);
+    expect(screen.getByTestId('side-contest-closest_to_pin-sheet-status')).toHaveTextContent(/^Lagret\. Alle i matchen kan endre\.$/);
   });
 
   it('GIR: one line per player who is still in, and «Deg» for yourself', () => {
@@ -187,7 +187,7 @@ describe('HoleSideContests', () => {
       'Ingen traff greenen',
     ]);
     expect(screen.getByTestId('side-contest-gir-sheet-status')).toHaveTextContent(
-      'Svaret deles med kampen. Hvert lag får poeng for høyst 2.',
+      'Svaret deles med matchen. Hvert lag får poeng for høyst 2.',
     );
   });
 
@@ -202,7 +202,7 @@ describe('HoleSideContests', () => {
       'Ingen traff greenen',
     ]);
     expect(screen.getByTestId('side-contest-gir-sheet-status')).toHaveTextContent(
-      'Svaret deles med kampen. Laget spiller én ball, så det teller én gang.',
+      'Svaret deles med matchen. Laget spiller én ball, så det teller én gang.',
     );
   });
 

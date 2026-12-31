@@ -67,7 +67,7 @@ export const CUP_APP_TEXT = {
   kicker: 'Cup',
   homeSection: 'Cupene dine',
   homeNotStarted: 'Ikke startet ennå',
-  homeUnknownProgress: 'Fikk ikke lest kampene',
+  homeUnknownProgress: 'Fikk ikke lest matchene',
   mineHeading: 'Dine matcher',
   restHeading: 'Andre matcher',
   /** #3174: en runde med mange matcher. */

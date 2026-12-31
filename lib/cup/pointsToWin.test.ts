@@ -80,7 +80,7 @@ describe('resolveCupMatchTotal', () => {
     [8, null, 8], // ikke oppgitt → dagens oppførsel, bit for bit
     [8, 28, 28], // innsenderens Ryder Cup: 8 kamper dag 1, 28 planlagt
     [30, 28, 30], // sikkerhetsnettet: flere kamper enn planlagt → faktisk vinner
-    [0, 28, 28], // ingen kamper ennå (draft) → planlagt bærer målet
+    [0, 28, 28], // ingen matcher ennå (draft) → planlagt bærer målet
   ])(
     'faktisk %i, planlagt %s → effektiv total %i',
     (actual, planned, expected) => {

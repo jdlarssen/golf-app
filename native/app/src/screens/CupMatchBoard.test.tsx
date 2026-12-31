@@ -62,7 +62,7 @@ describe('CupMatchBoard', () => {
     (fetchCupMatchBoard as jest.Mock).mockResolvedValue({ ok: false, reason: 'not_found' });
     await renderBoard();
 
-    expect(await screen.findByTestId('cup-board-failed')).toHaveTextContent(/Tavla åpner når kampen er ferdig\./);
+    expect(await screen.findByTestId('cup-board-failed')).toHaveTextContent(/Tavla åpner når den er ferdig\./);
     expect(screen.queryByTestId('cup-board-retry')).toBeNull();
     expect(mockBody).not.toHaveBeenCalled();
   });

@@ -168,8 +168,8 @@ describe('EditOverview (#2322)', () => {
   });
 
   it('#3174: a match in a finished cup says why there is no start, and promises none', () => {
-    renderOverview({ ...NAV, startClosed: 'Cupen ble avsluttet før kampen var spilt.' });
-    expect(screen.getByTestId('edit-overview-start-closed')).toHaveTextContent('Cupen ble avsluttet før kampen var spilt.');
+    renderOverview({ ...NAV, startClosed: 'Cupen ble avsluttet før matchen var spilt.' });
+    expect(screen.getByTestId('edit-overview-start-closed')).toHaveTextContent('Cupen ble avsluttet før matchen var spilt.');
     expect(screen.queryByTestId('start-scheduled-game')).toBeNull();
     expect(screen.queryByTestId('edit-overview-autostart')).toBeNull();
   });

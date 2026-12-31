@@ -108,7 +108,7 @@ describe('valgene', () => {
     mockView = { ok: true, view: view({ bundled: true }) };
     await renderSwap();
     expect(await screen.findByTestId('cup-swap-summary')).toHaveTextContent(
-      'Berit Bagtag går inn for Ola Kompis. Byttet gjelder alle kampene på denne dagen.',
+      'Berit Bagtag går inn for Ola Kompis. Byttet gjelder alle matchene på denne dagen.',
     );
   });
 });
@@ -129,7 +129,7 @@ describe('den som spiller i en annen gruppe (#3174)', () => {
 
     await fireEvent.press(screen.getByTestId('cup-swap-in-per'));
     expect(screen.getByTestId('cup-swap-summary')).toHaveTextContent(
-      'Per går inn for Ola Kompis. Byttet gjelder alle kampene på denne dagen. Per spiller også i gruppe 2. Husk å bytte hen ut der etterpå.',
+      'Per går inn for Ola Kompis. Byttet gjelder alle matchene på denne dagen. Per spiller også i gruppe 2. Husk å bytte hen ut der etterpå.',
     );
   });
 });
@@ -210,7 +210,7 @@ describe('når byttet ikke går', () => {
     mockView = { ok: true, view: view({ in: [] }) };
     await renderSwap();
     expect(await screen.findByTestId('cup-swap-no-reserves')).toHaveTextContent(
-      'Alle du kan bytte inn står allerede i kampen.',
+      'Alle du kan bytte inn står allerede i matchen.',
     );
     expect(screen.queryByTestId('cup-swap-submit')).toBeNull();
   });

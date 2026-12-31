@@ -60,7 +60,7 @@ const CHANGED = 'Antallet lag som har levert, er endret. Se over før du sletter
 describe('CupDeleteSession', () => {
   it('sier hvilken økt det gjelder, og sletter først på knappen', async () => {
     await renderScreen();
-    expect(screen.getByTestId('cup-delete-session-what')).toHaveTextContent('Foursomes: 2 kamper');
+    expect(screen.getByTestId('cup-delete-session-what')).toHaveTextContent('Foursomes: 2 matcher');
     expect(deleteCupLineupSession).not.toHaveBeenCalled();
   });
 

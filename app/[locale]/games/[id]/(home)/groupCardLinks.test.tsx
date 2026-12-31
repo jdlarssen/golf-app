@@ -105,8 +105,8 @@ describe('«Start runden nå» on the game page', () => {
   });
 
   it.each([
-    ['a match in a finished cup', 'finished', null, 'Cupen ble avsluttet før kampen var spilt.'],
-    ['a match a withdrawal decided', 'active', '2026-12-20T10:00:00Z', 'Kampen er allerede avgjort uten spill — noen trakk seg. Kan ikke startes.'],
+    ['a match in a finished cup', 'finished', null, 'Cupen ble avsluttet før matchen var spilt.'],
+    ['a match a withdrawal decided', 'active', '2026-12-20T10:00:00Z', 'Matchen er allerede avgjort uten spill, fordi noen trakk seg. Den kan ikke startes.'],
     ['a planned match', 'active', null, null],
   ])('an organiser who does not play, on %s: the button, or the reason', async (_what, cup, withdrawn_at, reason) => {
     const roster = [{ user_id: 'ola', team_number: 1, withdrawn_at }, { user_id: 'per', team_number: 2, withdrawn_at: null }];
@@ -133,7 +133,7 @@ it('#3174: the receipt of a match started without its round', async () => {
 // #3174: a match that will not be played has no place in a calendar.
 describe('«Legg til i kalender» on the game page', () => {
   const OUT = '2026-12-20T10:00:00Z';
-  const NOT_PLAYED = 'Denne kampen blir ikke spilt.';
+  const NOT_PLAYED = 'Denne matchen blir ikke spilt.';
   it.each<[string, string, string | null, object, boolean]>([
     ['a withdrawal decided the match', 'active', OUT, {}, false],
     ['the cup is finished', 'finished', null, {}, false],

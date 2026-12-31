@@ -36,7 +36,7 @@ const fourball: GameBundle = {
 it.each<[string, GameBundle, string, boolean]>([
   ['runden er planlagt', match({ sourceRound: ROUND }), 'Matchen starter sammen med runden sin.', false],
   ['cupen er avsluttet', match({ sourceRound: ROUND }, 'finished'), 'Cupen er avsluttet.', false],
-  ['motstanderen har trukket seg', match({ players: pair([1, 2], 'nina') }), 'Denne kampen blir ikke spilt.', false],
+  ['motstanderen har trukket seg', match({ players: pair([1, 2], 'nina') }), 'Denne matchen blir ikke spilt.', false],
   ['ingen har valgt om makkeren spiller alene', fourball, 'Scorekortet åpner når oppsettet er i orden.', false],
   ['runden er ukjent, som i en eldre bundel', match({}), 'Scorekortet åpner ved tee-off.', true],
 ])('en match der %s', async (_what, bundle, sentence, countsDown) => {
