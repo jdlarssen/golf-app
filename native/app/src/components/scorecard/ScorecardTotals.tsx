@@ -51,7 +51,7 @@ export function ScorecardTotals({
 
   return (
     <View style={styles.wrap} testID="scorecard-totals">
-      <View style={styles.row}>
+      <View style={styles.row} testID="scorecard-totals-row">
         <View style={styles.left}>
           {left.map((stat) => {
             const spoken = [
@@ -126,9 +126,11 @@ export function ScorecardTotals({
 
 const styles = StyleSheet.create({
   wrap: { gap: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  left: { flexDirection: 'row', gap: 16 },
-  right: { alignItems: 'flex-end' },
+  // #3044: får summene ikke plass ved siden av hverandre, går de på flere linjer.
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
+  left: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, rowGap: 4, flexShrink: 1 },
+  // `auto`: poengene står til høyre også alene på en linje.
+  right: { alignItems: 'flex-end', marginLeft: 'auto' },
   label: {
     fontSize: 12,
     fontFamily: FONTS.sansSemiBold,

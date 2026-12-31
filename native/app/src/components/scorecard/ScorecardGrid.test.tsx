@@ -9,8 +9,12 @@
 // 3. Skjermleseren får kolonnene, ikke etikettene: hvert hull er ett element
 //    med samlet tekst, og radetikettene er skjult.
 import { render, screen, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { buildScorecardGrid } from '../../../../../lib/scorecard/scorecardGrid';
+import { textsAbove } from '../../test/textCaps';
+import { CARD_LABEL_TEXT_CAP, CARD_NUMBER_TEXT_CAP } from './cardTextCap';
 import { ScorecardGrid, scorecardContentWidth } from './ScorecardGrid';
+import { ScorecardTotals } from './ScorecardTotals';
 
 const HIDDEN = { includeHiddenElements: true };
 
@@ -130,3 +134,33 @@ describe('scorecardContentWidth', () => {
   });
 });
 
+// #3044: radene og kolonnene har faste mål, så teksten i dem må ha et tak. Summene
+// under har ikke det: de går på flere linjer når de ikke får plass ved siden av hverandre.
+describe('ScorecardGrid — den største skriften', () => {
+  const grid = buildScorecardGrid({ rows: ROWS, pointsFn: null });
+
+  it('tallene og etikettene har tak', async () => {
+    await render(
+      <ScorecardGrid
+        grid={grid}
+        rows={['strokes', 'net', 'points', 'teeShots', 'enteredBy']}
+        enteredBy={new Map([[1, { initials: 'KN', fullName: 'Kari Nordmann' }]])}
+        teeShots={new Map([
+          [1, { initials: 'KN', fullName: 'Kari Nordmann', short: false }],
+          [2, { initials: 'OL', fullName: 'Ola Lie', short: true }],
+        ])}
+      />,
+    );
+    expect(textsAbove('scorecard-grid', CARD_NUMBER_TEXT_CAP)).toEqual([]);
+    expect(textsAbove('scorecard-labels-out', CARD_LABEL_TEXT_CAP)).toEqual([]);
+  });
+
+  it('summene bryter, og poengene holder seg til høyre', async () => {
+    await render(<ScorecardTotals totals={grid.totals} showNet showPoints />);
+    const row = screen.getByTestId('scorecard-totals-row');
+    expect(row).toHaveStyle({ flexWrap: 'wrap' });
+    const styleOf = (index: number) => StyleSheet.flatten((row.children[index] as typeof row).props.style);
+    expect(styleOf(0)).toMatchObject({ flexWrap: 'wrap', flexShrink: 1 });
+    expect(styleOf(1)).toMatchObject({ marginLeft: 'auto' });
+  });
+});

@@ -21,6 +21,7 @@ import { scoreShape, type ScoreShape as ShapeKind } from '../../../../../lib/sco
 import { scoreTone } from '../../../../../lib/scoring/scoreTone';
 import { scoreToneColor } from '../../lib/scoreToneColor';
 import { fraunces, useTheme } from '../../theme';
+import { CARD_NUMBER_TEXT_CAP } from './cardTextCap';
 
 /** Streken i ringene, som designets 1,5 px. */
 const RING_W = 1.5;
@@ -76,6 +77,7 @@ export function ScoreShape({
 
   let content: ReactNode = (
     <Text
+      maxFontSizeMultiplier={CARD_NUMBER_TEXT_CAP}
       style={[styles.number, ui.num, fraunces(600, NUMBER_SIZE[count]), { color: numberColor }]}
       testID="score-shape-number"
     >
