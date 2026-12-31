@@ -2688,7 +2688,7 @@
       "backToHome": "Back to home",
       "draftBanner": "Draft — the organiser is still planning. Details may change.",
       "bannerSubmitted": "Scorecard submitted.",
-      "bannerSubmittedPartial": "Submitted, but not all of your flightmates' cards. Someone may have submitted them or entered a hole on them in the meantime.",
+      "bannerSubmittedPartial": "Submitted, but not all of your flightmates' cards. Someone may have submitted them or changed a hole on them in the meantime.",
       "bannerSubmittedHandedOver": "Your card is submitted. Your flightmates get their cards and submit them themselves.",
       "rejectionBannerPrefix": "Your scorecard was rejected: “",
       "rejectionBannerSuffix": "”. Edit your holes and resubmit.",

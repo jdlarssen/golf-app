@@ -271,22 +271,26 @@ export function completeHoles(
 }
 
 const COURSE = Array.from({ length: 18 }, (_, i) => i + 1);
-/** With this few holes left, the empty ones no longer show where the round began. */
-const FEW_LEFT = 2;
+/** This many empty holes in a row are holes left to play. Fewer can be holes the group skipped. */
+const LEFT_TO_PLAY = 3;
 
 /**
  * The course in the order the group plays it, or `null` when it cannot be known.
  * A cup round does not store where a group starts, so the start is read off the
- * holes where at least one of them has a stroke, as in a shotgun (`playOrderOf`).
+ * holes where at least one of them has a stroke, as in a shotgun (`playOrderOf`):
+ * the round begins after the longest run of empty holes round the course.
  *
- * With one or two holes left, «started on hole 10, hole 9 to go» and «started on
- * hole 1 and skipped hole 9» look the same, and with none left every start does.
- * Only when the last holes on the course are the ones left is the start hole 1.
+ * When that run is shorter than three, «started on hole 10, hole 9 to go» and
+ * «started on hole 1 and skipped hole 9» look the same. Only when the last one or
+ * two holes on the course are the ones left is the start hole 1.
  */
 export function groupPlayOrder(scores: readonly StandingScore[]): readonly number[] | null {
   const begun = new Set(scores.filter((s) => s.gross !== null).map((s) => s.holeNumber));
+  const order = playOrderOf(COURSE, 'shotgun', begun);
+  // The order ends with the longest empty run.
+  const run = order.length - 1 - order.map((hole) => begun.has(hole)).lastIndexOf(true);
+  if (run >= LEFT_TO_PLAY) return order;
   const left = COURSE.filter((hole) => !begun.has(hole));
-  if (left.length > FEW_LEFT) return playOrderOf(COURSE, 'shotgun', begun);
   return left.length > 0 && left[0] === COURSE.length - left.length + 1 ? COURSE : null;
 }
 
@@ -330,11 +334,26 @@ export function standingAtLatestHole(
 
 /**
  * Which hole «Stillingen etter hull N» may name on hole `viewed`: the hole
- * itself when everyone has scored it, else the one before. `null` = the group
- * did not start on hole 1, or a score is missing on the way, and then only the
- * standing right now is true.
+ * itself when everyone has scored it, else the one before. `null` = no hole can
+ * be named, and only the standing right now is true:
+ *
+ * - it is not known where the group started, or it did not start on hole 1
+ * - a score is missing on the way
+ * - the last hole everyone has scored is more than one behind the hole on screen,
+ *   in the order the group plays: someone has stopped scoring, or the hole is
+ *   further on than the group
  */
-export function standingThrough(viewed: number, complete: ReadonlySet<number>): number | null {
+export function standingThrough(
+  viewed: number,
+  scores: readonly StandingScore[],
+  complete: ReadonlySet<number>,
+): number | null {
+  if (!scores.some((s) => s.gross !== null)) return 0;
+  const order = groupPlayOrder(scores);
+  if (order === null) return null;
+  const latest = latestCompleteHole(scores, complete);
+  const behind = order.indexOf(viewed) - (latest === null ? -1 : order.indexOf(latest));
+  if (behind > 1) return null;
   for (let hole = 1; hole <= complete.size; hole += 1) if (!complete.has(hole)) return null;
   return Math.min(complete.has(viewed) ? viewed : viewed - 1, complete.size);
 }

@@ -171,8 +171,9 @@ function statusOf(bundle: GameBundle, localScores: readonly LocalScore[], mateId
 
 /**
  * #3174: hullet gruppa på et rundekort fortsetter på, for dem i `ids` som ikke har
- * levert: det første tomme i rekkefølgen de spiller, ellers det første som ikke er
- * låst. `null` = ingen av dem har et hull som kan føres.
+ * levert: det første tomme etter det siste hullet gruppa har slag på, ellers det
+ * første tomme i rekkefølgen de spiller, ellers det første som ikke er låst.
+ * `null` = ingen av dem har et hull som kan føres.
  */
 export function openHoleFor(
   bundle: GameBundle,
@@ -188,17 +189,19 @@ export function openHoleFor(
     const locked = lockedHolesFor(roster, id, cardModeFor(bundle.game), holes);
     return holes.filter((hole) => !locked.has(hole));
   };
+  const played = groupPlayOrder(
+    localScores.map(({ userId, holeNumber, strokes }) => ({ userId, holeNumber, gross: strokes })),
+  );
   // Vet vi ikke hvor gruppa startet, er det laveste hullet det første.
-  const order =
-    groupPlayOrder(
-      localScores.map(({ userId, holeNumber, strokes }) => ({ userId, holeNumber, gross: strokes })),
-    ) ?? holes;
-  const first = (open: readonly number[]) => order.find((hole) => open.includes(hole)) ?? null;
+  const order = played ?? holes;
+  const begun = new Set(localScores.filter((score) => score.strokes != null).map((score) => score.holeNumber));
+  const ahead = played ? played.slice(played.map((hole) => begun.has(hole)).lastIndexOf(true) + 1) : [];
+  const first = (open: readonly number[], among = order) => among.find((hole) => open.includes(hole)) ?? null;
   const empty = missing.flatMap((mate) => {
     const open = new Set(openFor(mate.userId));
     return mate.holes.filter((hole) => open.has(hole));
   });
-  return first(empty) ?? first([...missing.map((mate) => mate.userId), ...complete].flatMap(openFor));
+  return first(empty, ahead) ?? first(empty) ?? first([...missing.map((mate) => mate.userId), ...complete].flatMap(openFor));
 }
 
 /**

@@ -1556,13 +1556,17 @@ describe('Scorecard', () => {
       await render(scorecardElement('game-8', navigate));
       await waitFor(() => expect(screen.getByTestId('submit-flight')).toBeEnabled());
       const fetchesBefore = refreshGameBundle.mock.calls.length;
+      const { seedGameScores } = require('../data/seedScores') as { seedGameScores: jest.Mock };
+      const seedsBefore = seedGameScores.mock.calls.length;
       await fireEvent.press(screen.getByTestId('submit-flight'));
       await waitFor(() => expect(screen.getByTestId('submit-partial')).toBeTruthy());
+      // Noen kan ha tømt et hull. Uten slagene på nytt gir neste trykk samme svar.
+      expect(seedGameScores.mock.calls.length).toBe(seedsBefore + 1);
       // Beslutningen leser spillet på nytt, med et tak (signal); hookens eget
       // kall ved åpning teller ikke.
       expect(refreshGameBundle.mock.calls[fetchesBefore]).toEqual(['game-8', { signal: expect.any(Object) }]);
       expect(screen.getByTestId('submit-partial')).toHaveTextContent(
-        'Makkerkortet ble ikke levert. Noen kan ha ført et hull på det i mellomtiden.',
+        'Makkerkortet ble ikke levert. Noen kan ha endret et hull på det i mellomtiden.',
       );
       expect(navigate).not.toHaveBeenCalled();
     });
@@ -1589,7 +1593,7 @@ describe('Scorecard', () => {
       await fireEvent.press(screen.getByTestId('submit-flight'));
       await waitFor(() => expect(screen.getByTestId('submit-partial')).toBeTruthy());
       expect(screen.getByTestId('submit-partial')).toHaveTextContent(
-        'Makkerkortet ble ikke levert. Noen kan ha levert det eller ført et hull på det i mellomtiden.',
+        'Makkerkortet ble ikke levert. Noen kan ha levert det eller endret et hull på det i mellomtiden.',
       );
     });
 
@@ -1615,7 +1619,7 @@ describe('Scorecard', () => {
         expect(signal.aborted).toBe(true);
         await waitFor(() =>
           expect(screen.getByTestId('submit-partial')).toHaveTextContent(
-            'Makkerkortet ble ikke levert. Noen kan ha levert det eller ført et hull på det i mellomtiden.',
+            'Makkerkortet ble ikke levert. Noen kan ha levert det eller endret et hull på det i mellomtiden.',
           ),
         );
         expect(screen.getByTestId('submit-flight')).toBeEnabled();
