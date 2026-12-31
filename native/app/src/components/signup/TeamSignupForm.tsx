@@ -26,6 +26,7 @@ import {
   AccessibilityInfo,
   Animated,
   Easing,
+  Keyboard,
   StyleSheet,
   Text,
   TextInput,
@@ -161,6 +162,7 @@ export function TeamSignupForm({
   const [error, setError] = useState<TeamSignupFailureWithText | null>(null);
   const scroll = useRef<ScrollView>(null);
   const bar = useFixedBar(scroll, error);
+  const barFixed = bar.fixed;
   const [flight, setFlight] = useState<Flight | null>(null);
   const sending = useRef(false);
   const alive = useRef(true);
@@ -262,6 +264,8 @@ export function TeamSignupForm({
 
   const submit = useCallback(async () => {
     if (sending.current || open > 0) return;
+    // The room under a held search goes with the keyboard: go to the end of the page without it.
+    if (!barFixed) Keyboard.dismiss();
     // The name field may still be open: send what is typed, not the name from
     // before. An invalid draft stops here, and the field already says why.
     let name = teamName;
@@ -312,7 +316,7 @@ export function TeamSignupForm({
       default:
         setError(result.reason);
     }
-  }, [draft, editing, friendsById, onRegistered, onStale, open, shortId, slots, teamName]);
+  }, [barFixed, draft, editing, friendsById, onRegistered, onStale, open, shortId, slots, teamName]);
 
   const retryable = error !== null && isRetryableTeamFailure(error);
   const selfLabel = nameInitials(self.name);

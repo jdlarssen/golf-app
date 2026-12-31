@@ -5,7 +5,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikkene heises over importene */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { impactAsync } from 'expo-haptics';
-import { AccessibilityInfo, Share } from 'react-native';
+import { AccessibilityInfo, Keyboard, Share } from 'react-native';
 import type { AppTeamSignupForm } from '../../../../../lib/games/appRoundInviteView';
 import type { FriendItem, FriendsLoadResult } from '../../data/friends';
 import type { TeamSignupResult } from '../../data/roundInvite';
@@ -350,4 +350,21 @@ describe('å sende', () => {
 it('knappen nederst står fast bare når det er plass (#3044)', async () => {
   await renderForm();
   await expectBarFollowsTheRule({ area: 'team-form', scroll: 'team-form-scroll', bar: 'team-dock' });
+});
+
+// Luften under et søkefelt går med tastaturet, så «til slutten» ellers er et tomt felt.
+it('knappen lukker tastaturet når den ligger i siden (#3044)', async () => {
+  mockRegister = { ok: false, reason: 'signup_closed' };
+  await renderForm();
+  await pick('ola', 'kari', 'per');
+  const dismiss = jest.spyOn(Keyboard, 'dismiss');
+  const layout = (height: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width: 375, height } } });
+  await fireEvent(screen.getByTestId('team-form'), 'layout', layout(600));
+  dismiss.mockClear();
+  await fireEvent.press(submit());
+  expect(dismiss).not.toHaveBeenCalled();
+  await fireEvent(screen.getByTestId('team-dock'), 'layout', layout(300));
+  await fireEvent.press(submit());
+  expect(dismiss).toHaveBeenCalledTimes(1);
+  dismiss.mockRestore();
 });
