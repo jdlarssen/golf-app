@@ -32,20 +32,25 @@ export function mergePairExtras(
 ): ActiveCardExtras {
   const state = mergePairState(front9.extras.state, back9.extras.state);
 
+  // #3174: a group that went out on hole 10 plays the back nine first.
+  const onBackFirst =
+    !front9.extras.started && back9.extras.started && back9.extras.nextHole != null;
+
   let href: string;
   if (
+    !onBackFirst &&
     state === 'continue' &&
     front9.extras.state === 'continue' &&
     front9.extras.nextHole != null
   ) {
-    // Still scoring the front nine — the player starts on hole 1 and works up.
+    // Holes left on the front nine.
     href = `/games/${front9.id}/holes/${front9.extras.nextHole}`;
   } else if (
     state === 'continue' &&
     back9.extras.state === 'continue' &&
     back9.extras.nextHole != null
   ) {
-    // Front nine done, back nine still open — cross into the back9 host.
+    // Front nine done, or not begun yet, and back nine still open: the back9 host.
     href = `/games/${back9.id}/holes/${back9.extras.nextHole}`;
   } else {
     // All 18 filled (deliver), or already delivered / awaiting approval: the
@@ -60,5 +65,6 @@ export function mergePairExtras(
     pendingApprovalsForMe:
       front9.extras.pendingApprovalsForMe + back9.extras.pendingApprovalsForMe,
     nextHole: null,
+    started: front9.extras.started || back9.extras.started,
   };
 }

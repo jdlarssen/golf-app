@@ -271,14 +271,16 @@ export function heroAction(opts: HeroInput): HeroAction {
 /**
  * Hele runden på en delt cup-dag: hullene til begge halvdelene, og knappen til
  * der spilleren er. Første halvdel til den er ført, så andre, så leveringen.
- * Samme rekkefølge som `mergePairExtras` på nettet.
+ * En gruppe som gikk ut på hull 10 (#3174), har ført i andre halvdel og ingen i
+ * første: da er andre halvdel først, til den er ført. Samme rekkefølge som `mergePairExtras` på nettet.
  */
 function foldSplitRound(
   front: ReturnType<typeof heroProgress>,
   backInput: HeroInput,
 ): Pick<HeroModel, 'state' | 'holeCount' | 'played' | 'nextHole' | 'action'> {
   const back = heroProgress(backInput);
-  const inFront = front.action?.kind === 'hole' && front.played < front.holeCount;
+  const onBackFirst = front.played === 0 && back.played > 0 && back.action?.kind === 'hole';
+  const inFront = !onBackFirst && front.action?.kind === 'hole' && front.played < front.holeCount;
   const backGame = backInput.bundle.game.id;
   const backAction: HeroAction =
     back.action?.kind === 'hole' || back.action?.kind === 'submit'

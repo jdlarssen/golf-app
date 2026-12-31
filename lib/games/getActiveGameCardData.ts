@@ -50,6 +50,8 @@ export type ActiveCardExtras = {
    * back9's) without re-parsing `href`.
    */
   nextHole: number | null;
+  /** The card has a stroke in THIS game: tells which half of a split day the group began on (#3174). */
+  started: boolean;
 };
 
 type MateRow = {
@@ -274,7 +276,8 @@ export async function getActiveGameCardData(
       ).length;
     }
 
-    result.set(g.id, { state, href, pendingApprovalsForMe, nextHole });
+    const started = (filledByGame.get(g.id)?.size ?? 0) > 0;
+    result.set(g.id, { state, href, pendingApprovalsForMe, nextHole, started });
   }
 
   return result;
