@@ -100,6 +100,10 @@ const DELIVERED_PAIR = [
   player({ userId: 'aksel', name: 'Aksel', teamNumber: 4, submittedAt: '2026-09-01T09:00:00.000Z' }),
 ];
 
+const EIGHTEEN_HOLES = Array.from({ length: 18 }, (_, i) => ({
+  holeNumber: i + 1, parMens: 4, parLadies: 4, parJuniors: 4, strokeIndex: i + 1,
+}));
+
 const SOURCE_ROUND: SourceRound = {
   status: 'active',
   gameMode: 'best_ball',
@@ -1682,6 +1686,7 @@ describe('EndGame', () => {
       gameMode: 'mixed_round',
       modeConfig: THREE_BY_SIX,
     });
+    mockBundle.holes = EIGHTEEN_HOLES;
     mockScores.rows = [
       ...holeScores(GAME_ID, mockMe, 9, 4).filter((row) => row.holeNumber !== 3),
       ...holeScores(GAME_ID, MATE, 7, 4),
@@ -1691,10 +1696,15 @@ describe('EndGame', () => {
     expect(
       screen.getByText('Trukne spillere får ingen plassering. Poengene til og med det siste hullet de har score på, står.'),
     ).toBeTruthy();
-    expect(screen.queryByTestId('end-game-missing-scores')).toBeNull();
+    // Arrangørens egen rad kan ikke hukes av, men hullene nevnes.
+    const own = 'Du mangler score på hull 3. Er det spilt, før scoren først.';
+    expect(screen.getByTestId('end-game-missing-scores')).toHaveTextContent(own);
 
     await fireEvent.press(screen.getByTestId(`end-game-check-${MATE}`));
-    expect(await screen.findByTestId('end-game-missing-scores')).toHaveTextContent(
+    await waitFor(() => expect(screen.getAllByTestId('end-game-missing-scores')).toHaveLength(2));
+    const [first, second] = screen.getAllByTestId('end-game-missing-scores');
+    expect(first).toHaveTextContent(own);
+    expect(second).toHaveTextContent(
       'Makker mangler score på hull 8–9. Er de spilt, før scorene først. Poengene til og med hull 7 står. Makker får ingen poeng for hullene etter det.',
     );
 
@@ -1708,9 +1718,7 @@ describe('EndGame', () => {
       [player({ userId: mockMe, teamNumber: 1, ...delivered }), player({ userId: MATE, teamNumber: 2, ...delivered }), ...DELIVERED_PAIR],
       { gameMode: 'mixed_round', modeConfig: THREE_BY_SIX },
     );
-    mockBundle.holes = Array.from({ length: 18 }, (_, i) => ({
-      holeNumber: i + 1, parMens: 4, parLadies: 4, parJuniors: 4, strokeIndex: i + 1,
-    }));
+    mockBundle.holes = EIGHTEEN_HOLES;
     // Hull 5 er alle mot alle, så alle fire må ha score.
     mockScores.rows = [mockMe, MATE, 'selma', 'aksel'].flatMap((id) =>
       holeScores(GAME_ID, id, 9, 4).filter((row) => id !== MATE || row.holeNumber !== 5),
@@ -1718,6 +1726,25 @@ describe('EndGame', () => {
     await renderScreen();
     expect(await screen.findByTestId('end-game-open-holes')).toHaveTextContent(
       'Hull 5 mangler score fra Makker. Avslutter du nå, gir hullet ingen poeng.',
+    );
+  });
+
+  // Aksel har levert uten hull 5, og Makker har ikke levert.
+  it('Byttelag: et åpent hull nevnes også når noen trekkes i avslutningen (#3209)', async () => {
+    setBundle(
+      [player({ userId: mockMe, teamNumber: 1, submittedAt: '2026-09-01T09:00:00.000Z' }), player({ userId: MATE, teamNumber: 2 }), ...DELIVERED_PAIR],
+      { gameMode: 'mixed_round', modeConfig: THREE_BY_SIX },
+    );
+    mockBundle.holes = EIGHTEEN_HOLES;
+    mockScores.rows = [mockMe, MATE, 'selma', 'aksel'].flatMap((id) =>
+      holeScores(GAME_ID, id, 9, 4).filter((row) => (id !== 'aksel' || row.holeNumber !== 5) && (id !== MATE || row.holeNumber < 6)),
+    );
+    await renderScreen();
+    // Runden kan ikke avsluttes før Makker er huket av.
+    expect(screen.queryByTestId('end-game-open-holes')).toBeNull();
+    await fireEvent.press(screen.getByTestId(`end-game-check-${MATE}`));
+    expect(await screen.findByTestId('end-game-open-holes')).toHaveTextContent(
+      'Hull 5 mangler score fra Aksel. Avslutter du nå, gir hullet ingen poeng.',
     );
   });
 

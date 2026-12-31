@@ -64,17 +64,17 @@ it('er kortet levert, må det åpnes før scoren kan føres', () => {
   );
 });
 
-it('hull som står åpne når alle har levert: i best ball bare når hele laget mangler score', () => {
+it('hull som står åpne når runden avsluttes: i best ball bare når hele laget mangler score', () => {
   const bundle = mixedBundle();
-  const players = bundle.players.map((p) => ({ ...p, submittedAt: '2026-09-01T09:00:00.000Z' }));
   // Hull 2 er best ball, hull 5 alle mot alle.
   const gaps = cupScores({ through: 12, lost: {} }).filter(
     (row) => row.userId !== 'even' || (row.holeNumber !== 2 && row.holeNumber !== 5),
   );
-  expect(mixedRoundOpenHoles({ ...bundle, players }, gaps)).toEqual([
+  expect(mixedRoundOpenHoles(bundle, gaps)).toEqual([
     'Hull 5 mangler score fra Even. Avslutter du nå, gir hullet ingen poeng.',
   ]);
-  expect(mixedRoundOpenHoles(bundle, gaps)).toEqual([]);
+  // Trekkes Even i samme avslutning, spilles hullet av de andre.
+  expect(mixedRoundOpenHoles(bundle, gaps, ['even'])).toEqual([]);
 });
 
 it('en del med én samlet sum: slagene spillerne får, avgjør om det åpne hullet tar summen', () => {
