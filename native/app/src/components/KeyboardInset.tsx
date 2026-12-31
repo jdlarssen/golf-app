@@ -140,7 +140,6 @@ export function SearchScrollView({
   contentContainerStyle,
   onContentSizeChange,
   onScroll,
-  onLayout,
   ...props
 }: ScrollViewProps & { ref?: Ref<ScrollView> }) {
   const scroll = useRef<ScrollView>(null);
@@ -149,7 +148,7 @@ export function SearchScrollView({
   /** Where the field stood the last time it was put at the top; null before the room is drawn. */
   const heldAt = useRef<number | null>(null);
   const scrollY = useRef(0);
-  /** The field let go, and the room waits for the screen to get its height back. */
+  /** The field let go, and the room goes when the bottom menu is back. */
   const letGo = useRef(false);
   const [room, setRoom] = useState(0);
   const reduceMotion = useReduceMotion();
@@ -162,9 +161,6 @@ export function SearchScrollView({
   const measure = useCallback((done: (y: number) => void) => {
     if (held.current && content.current) held.current.measureLayout(content.current, (_x, y) => done(y));
   }, []);
-  // The bottom menu is away while the keyboard is up. iOS places the page the moment the room
-  // goes, so the menu must be back first: otherwise the end of the page is left behind it. A
-  // screen without the menu keeps its height, and there the keyboard says when it is gone.
   const dropRoom = useCallback(() => {
     if (!letGo.current) return;
     letGo.current = false;
@@ -190,8 +186,10 @@ export function SearchScrollView({
   );
   useEffect(() => {
     if (Platform.OS !== 'ios') return;
-    const hidden = Keyboard.addListener('keyboardDidHide', dropRoom);
-    return () => hidden.remove();
+    // The bottom menu comes back on this event. iOS places the page the moment the room goes,
+    // so the menu must be drawn first: otherwise the end of the page is left behind it.
+    const hiding = Keyboard.addListener('keyboardWillHide', () => requestAnimationFrame(dropRoom));
+    return () => hiding.remove();
   }, [dropRoom]);
 
   return (
@@ -218,10 +216,6 @@ export function SearchScrollView({
         onScroll={(event) => {
           scrollY.current = event.nativeEvent.contentOffset.y;
           onScroll?.(event);
-        }}
-        onLayout={(event) => {
-          onLayout?.(event);
-          dropRoom();
         }}
       />
     </SearchScroll.Provider>
