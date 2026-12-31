@@ -9,6 +9,7 @@ import { SmartLink } from '@/components/ui/SmartLink';
 import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import { markReadOnVisit } from '@/lib/notifications/markRead';
 import { getCupSnapshot } from '@/lib/cup/getCupSnapshot';
+import { withCupMatchNames } from '@/lib/cup/webMatchNames';
 import { canViewCupPage } from '@/lib/cup/cupPageAccess';
 import { isTeamMatchGameMode } from '@/lib/cup/computeCupLeaderboard';
 import { computeCupPlayerPoints } from '@/lib/cup/computeCupPlayerPoints';
@@ -57,7 +58,7 @@ export default async function CupResultsPage({ params }: { params: Params }) {
   const snapshot = await getCupSnapshot(id, unknownLabel);
   if (!snapshot) notFound();
 
-  const { tournament, leaderboard, sideAwards, performanceInputs } = snapshot;
+  const { tournament, leaderboard, sideAwards, performanceInputs } = withCupMatchNames(snapshot, t);
 
   // Samme klubb-gate som cup-siden (#524, delt helper #1468).
   const allowed = await canViewCupPage({

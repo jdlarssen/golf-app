@@ -4,12 +4,16 @@ import { finishedCupBlocksPlay } from '@/lib/cup/finishedCup';
 import { matchSides, matchTitle } from '@/lib/cup/cupRoster';
 import { getCupSnapshot } from '@/lib/cup/getCupSnapshot';
 import { undecidedMatches } from '@/lib/cup/undecidedMatches';
+import { withMatchNames } from '@/lib/cup/webMatchNames';
 import { undecidedNote, type UndecidedMatch } from '@/lib/cup/undecidedNote';
 import { withdrawalOfGameRow } from '@/lib/cup/cupWithdrawalOutcome';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import { getAdminClient } from '@/lib/supabase/admin';
 
+type CupText = Awaited<ReturnType<typeof getTranslations<'cup'>>>;
+
 /** The cup's own answer: the game itself, when it is a match, and the matches reading it. */
-async function undecidedOn(gameId: string, versus: string): Promise<UndecidedMatch[]> {
+async function undecidedOn(gameId: string, tCup: CupText): Promise<UndecidedMatch[]> {
   const { data: game, error } = await getAdminClient()
     .from('games')
     .select('tournament_id, tournament:tournaments(status)')
@@ -20,8 +24,8 @@ async function undecidedOn(gameId: string, versus: string): Promise<UndecidedMat
   const snapshot = await getCupSnapshot(game.tournament_id, '');
   const matches = snapshot?.leaderboard.matches ?? [];
   return undecidedMatches(
-    matches.filter((match) => match.gameId === gameId || match.sourceGameId === gameId),
-    { all: true, versus },
+    withMatchNames(matches.filter((match) => match.gameId === gameId || match.sourceGameId === gameId), tCup),
+    { all: true, versus: tCup('manage.mot') },
   );
 }
 
@@ -35,7 +39,7 @@ async function undecidedOn(gameId: string, versus: string): Promise<UndecidedMat
 export async function matchesFinishNote(gameId: string): Promise<string | null> {
   const { data, error } = await getAdminClient()
     .from('games')
-    .select('status, tournament_match_label, game_mode, mode_config, scheduled_tee_off_at, game_players(user_id, team_number, withdrawn_at, users!game_players_user_id_fkey(name, nickname))')
+    .select('status, tournament_match_label, hole_from, hole_to, game_mode, mode_config, scheduled_tee_off_at, game_players(user_id, team_number, withdrawn_at, users!game_players_user_id_fkey(name, nickname))')
     .eq('source_game_id', gameId)
     .neq('status', 'finished')
     .order('created_at')
@@ -43,7 +47,7 @@ export async function matchesFinishNote(gameId: string): Promise<string | null> 
   if (error) console.error('[matchesFinishNote] read failed', { gameId, error });
   const [t, tCup] = await Promise.all([getTranslations('admin.game.cta'), getTranslations('cup')]);
   const versus = tCup('manage.mot');
-  const undecided = await undecidedOn(gameId, versus).catch((err: unknown) => {
+  const undecided = await undecidedOn(gameId, tCup).catch((err: unknown) => {
     console.error('[matchesFinishNote] undecided read failed', { gameId, error: err });
     return [];
   });
@@ -55,8 +59,16 @@ export async function matchesFinishNote(gameId: string): Promise<string | null> 
     unstarted.length > 0 &&
       t('matchesNeverStarted', {
         count: unstarted.length,
-        matches: unstarted
-          .map((match) => matchTitle(match.tournament_match_label, matchSides(match.game_players), versus) ?? tCup('matchFallback'))
+        matches: withMatchNames(
+          unstarted.map((match) => ({
+            matchLabel: match.tournament_match_label,
+            gameMode: match.game_mode,
+            holes: holeRangeForGame(match),
+            sides: matchSides(match.game_players),
+          })),
+          tCup,
+        )
+          .map((match) => matchTitle(match.matchLabel, match.sides, versus) ?? tCup('matchFallback'))
           .join(', '),
       }),
   ].filter(Boolean).join(' ');

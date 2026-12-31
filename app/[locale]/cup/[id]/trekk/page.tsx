@@ -13,6 +13,7 @@ import { formatTeeOffDateLocale } from '@/lib/i18n/format';
 import { getCupSnapshot } from '@/lib/cup/getCupSnapshot';
 import { canViewCupPage } from '@/lib/cup/cupPageAccess';
 import { loadCupWithdrawalContext } from '@/lib/cup/cupWithdrawalContext';
+import { withMatchNames } from '@/lib/cup/webMatchNames';
 import { submitSelfCupWithdrawal } from '@/lib/cup/withdrawalFormActions';
 
 type Params = Promise<{ id: string }>;
@@ -83,7 +84,7 @@ export default async function CupSelfWithdrawPage({
   // knapp serveren avviser. Info-linje framfor `notFound()` — spilleren fulgte
   // en gyldig lenke, og en 404 forklarer ingenting.
   const cupActive = ctx.tournament.status === 'active';
-  const toWrite = ctx.pending.filter((m) => !m.alreadyWithdrawn);
+  const toWrite = withMatchNames(ctx.pending.filter((m) => !m.alreadyWithdrawn), t);
   // Har spilleren alt trukket seg, står kampene hens igjen i `pending` — de er
   // hverken i gang eller ferdigspilt, og `nothingPending` ville sagt det
   // motsatte av det som faktisk skjedde. Samme skille som arrangørsiden gjør
@@ -185,7 +186,7 @@ export default async function CupSelfWithdrawPage({
             {t('withdraw.untouchedHeading')}
           </p>
           <ul className="space-y-1 font-sans text-[13px] text-muted">
-            {ctx.untouched.map((m) => (
+            {withMatchNames(ctx.untouched, t).map((m) => (
               <li key={m.gameId}>{m.matchLabel ?? t('matchFallback')}</li>
             ))}
           </ul>

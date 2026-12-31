@@ -5,7 +5,7 @@ import { createAdminClientMock, type QueryOp } from '@/lib/supabase/testing/admi
 /** Type A (#3174): hvilken kamp bekreftelsen advarer om i en splittet cup-dag. */
 
 const game = (id: string, game_mode: string, source_game_id: string | null = null) => ({
-  id, status: 'scheduled', game_mode, mode_config: {}, is_round_card: false, source_game_id, tournament_match_label: id, scheduled_tee_off_at: null, created_at: id,
+  id, status: 'scheduled', game_mode, mode_config: {}, is_round_card: false, source_game_id, tournament_match_label: id, hole_from: 1, hole_to: 18, scheduled_tee_off_at: null, created_at: id,
 });
 const player = (game_id: string, user_id: string, team_number: number) => ({ game_id, user_id, team_number, withdrawn_at: null, users: null });
 
@@ -57,6 +57,7 @@ describe('loadCupWithdrawalContext', () => {
   it('trekket til Nina stopper best ballen singlene leser, og ikke singelen hennes', async () => {
     const context = await loadCupWithdrawalContext({ tournamentId: 'cup', userId: 'nina', unknownLabel: 'Ukjent' });
     expect(context?.pending.map((match) => [match.gameId, match.stopsSharedRound])).toEqual([['best-ball', true], ['singel-2', false]]);
+    expect(context?.pending[0].holes).toEqual({ from: 1, to: 18 });
   });
 
   it.each([

@@ -15,6 +15,7 @@ import {
   loadCupWithdrawalContext,
   type CupWithdrawalMatchView,
 } from '@/lib/cup/cupWithdrawalContext';
+import { withMatchNames } from '@/lib/cup/webMatchNames';
 import {
   submitCupWithdrawal,
   submitUndoCupWithdrawal,
@@ -102,8 +103,8 @@ export async function CupWithdrawConfirm({
   const cupActive = ctx.tournament.status === 'active';
   // Allerede trukket → angre-varianten (E7).
   const isUndo = ctx.pending.some((m) => m.alreadyWithdrawn);
-  const untouched = isUndo ? ctx.untouched.filter((m) => !ctx.decided.includes(m)) : ctx.untouched;
-  const toWrite = ctx.pending.filter((m) => !m.alreadyWithdrawn);
+  const untouched = withMatchNames(isUndo ? ctx.untouched.filter((m) => !ctx.decided.includes(m)) : ctx.untouched, t);
+  const toWrite = withMatchNames(ctx.pending.filter((m) => !m.alreadyWithdrawn), t);
   const errorMessage = (() => {
     if (!errorCode) return undefined;
     const key = `withdraw.errors.${errorCode}` as Parameters<typeof t>[0];
@@ -167,7 +168,7 @@ export async function CupWithdrawConfirm({
                 {t('withdraw.undoDecidedHeading')}
               </p>
               <ul className="space-y-1 font-sans text-[13px] text-text">
-                {ctx.decided.map((m) => (
+                {withMatchNames(ctx.decided, t).map((m) => (
                   <li key={m.gameId}>{m.matchLabel ?? t('matchFallback')}</li>
                 ))}
               </ul>

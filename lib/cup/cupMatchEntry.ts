@@ -268,6 +268,7 @@ export function buildCupMatchEntry(input: CupMatchEntryInput): CupMatchEntry {
     match: {
       gameId: game.id,
       matchLabel: game.tournament_match_label,
+      holes: holeRangeForGame(game),
       // Navn-label per side: singles bruker enkelt-navn, lag-format (fourball/
       // foursomes/greensome/chapman/gruesome) joiner med «/». Defensiv: tom
       // side rendres som `unknownLabel` via formatSideLabel.

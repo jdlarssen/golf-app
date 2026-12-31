@@ -46,6 +46,12 @@ describe('what the finish of a round says about its matches (#3174)', () => {
       null,
       'Disse matchene startet aldri og gir ingen poeng: Kari mot Per · Singel, Selma mot Nina · Singel. Skal de telle, må du starte dem først.',
     ],
+    [
+      'a match in a cup round',
+      [{ ...match('Singel · hull 1–9', 'scheduled'), hole_from: 1, hole_to: 9 }],
+      null,
+      'Denne matchen startet aldri og gir ingen poeng: Singel · hull 1–9. Skal den telle, må du starte den først.',
+    ],
     ['a match decided by a withdrawal', [playing, match('Singel 2', 'scheduled', '2026-12-20T10:00:00Z')], null, 'Matchen på runden avsluttes samtidig.'],
     ['an ordinary game', [], null, null],
     ['a failed read', [], { message: 'timeout' }, null],

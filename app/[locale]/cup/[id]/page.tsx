@@ -12,6 +12,7 @@ import { SmartLink } from '@/components/ui/SmartLink';
 import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import { markReadOnVisit } from '@/lib/notifications/markRead';
 import { getCupSnapshot } from '@/lib/cup/getCupSnapshot';
+import { withCupMatchNames } from '@/lib/cup/webMatchNames';
 import { canViewCupPage } from '@/lib/cup/cupPageAccess';
 import {
   cupMatchStatusKey,
@@ -69,7 +70,7 @@ export default async function PublicCupPage({
   const snapshot = await getCupSnapshot(id, t('manage.unknownPlayer'));
   if (!snapshot) notFound();
 
-  const { tournament, leaderboard, roster } = snapshot;
+  const { tournament, leaderboard, roster } = withCupMatchNames(snapshot, t);
 
   // #524: en klubb-scopet cup er kun synlig for klubbens medlemmer, deltakerne
   // og global admin. Gaten (ikke RLS) ligger i den delte helperen (#1468).
