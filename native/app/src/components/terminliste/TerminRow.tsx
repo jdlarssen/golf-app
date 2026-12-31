@@ -3,7 +3,7 @@
 // #2753, så Hjem-seksjonen «Klubbturneringer» viser radene likt (én hjem for
 // raden, trap 4).
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Tap } from '../Tap';
 import type { AppTerminEntry } from '../../../../../lib/games/appTerminView';
 import { capacityState, terminTimeNote } from '../../../../../lib/games/terminliste';
@@ -22,11 +22,19 @@ import {
   timeNoteText,
 } from '../../lib/terminlisteCopy';
 import { DISC_TEXT_CAP, FONTS, TAP, fraunces, interLine, useTheme } from '../../theme';
-import { useStackedText } from '../../lib/useStackedText';
-import { LineText } from '../LineText';
 
-/** Klokka i tidskolonnen (`timeWide`). */
+/** Den største skriften klokka vokser til. */
 const CLOCK_TEXT_CAP = 1.6;
+/** Den bredeste klokka i Fraunces 600 på 20 pt: «00:00» er 59,3 pt. */
+const CLOCK_WIDTH = 60;
+/** Luften til høyre i tidskolonnen, og streken. */
+const TIME_AIR = 11;
+
+/** Tidskolonnen vokser med klokka. 72 pt med vanlig skrift, som tegnet. */
+function useTimeWidth(): number {
+  const { fontScale } = useWindowDimensions();
+  return Math.max(72, Math.ceil(CLOCK_WIDTH * Math.min(fontScale, CLOCK_TEXT_CAP) + TIME_AIR));
+}
 
 /**
  * Én runde: klokka med den lille linja under, navnet, «Bane · Format · lag på N»,
@@ -44,7 +52,7 @@ export function TerminRow({
   showClub?: boolean;
 }) {
   const { colors } = useTheme();
-  const stacked = useStackedText();
+  const timeWidth = useTimeWidth();
   // #3099: klokka står på rundens egen klokke (`entry.timezone`; mangler den, er det
   // en runde fra før og enhetens tid). Blokken er for smal til «10:00 lokal tid»
   // på én linje, så «lokal tid» står på egen liten linje under klokka, som på nettet.
@@ -75,7 +83,7 @@ export function TerminRow({
       style={styles.row}
       testID={`terminliste-row-${entry.id}`}
     >
-      <View style={[styles.time, stacked && styles.timeWide, { borderRightColor: colors.divider }]}>
+      <View style={[styles.time, { width: timeWidth, borderRightColor: colors.divider }]}>
         <Text
           numberOfLines={1}
           maxFontSizeMultiplier={CLOCK_TEXT_CAP}
@@ -127,7 +135,7 @@ export function TerminLeagueRow({
   showStartNote?: boolean;
 }) {
   const { colors } = useTheme();
-  const stacked = useStackedText();
+  const timeWidth = useTimeWidth();
   return (
     <Tap
       accessibilityRole="button"
@@ -136,7 +144,7 @@ export function TerminLeagueRow({
       style={styles.row}
       testID={`home-joinable-league-${league.id}`}
     >
-      <View style={[styles.time, stacked && styles.timeWide, { borderRightColor: colors.divider }]} testID={`home-joinable-league-time-${league.id}`}>
+      <View style={[styles.time, { width: timeWidth, borderRightColor: colors.divider }]} testID={`home-joinable-league-time-${league.id}`}>
         <Text numberOfLines={1} maxFontSizeMultiplier={CLOCK_TEXT_CAP} style={[styles.clock, { color: colors.text }]}>
           {LEAGUE_TEXT.homeSeasonLabel}
         </Text>
@@ -168,11 +176,12 @@ function ThirdLine({ entry }: { entry: AppTerminEntry }) {
             style={[styles.fill, { width: `${Math.round(fillRatio * 100)}%`, backgroundColor: warn ? colors.warning : colors.primary }]}
           />
         </View>
-        <LineText
+        <Text
+          numberOfLines={1}
           style={[styles.small, styles.seatLabel, warn ? { color: colors.warningText, fontFamily: FONTS.sansSemiBold } : { color: colors.muted }]}
         >
           {seatLineText(entry.capacity)}
-        </LineText>
+        </Text>
       </View>
     );
   }
@@ -230,9 +239,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: TAP },
   // Nettet: 56 innhold + 10 luft + 1 strek (content-box), og klokka flyter ut i luften når «09:20» er bredere enn 56.
   // RN klipper i stedet, så blokken har 5 pt mer innhold (61 + 10 + 1) og tallene står i ro.
-  time: { width: 72, paddingRight: 10, borderRightWidth: 1, alignItems: 'center' },
-  // Med stor skrift: «09:20» er 57 pt og får plass i 96 opp til 1,68.
-  timeWide: { width: 107 },
+  time: { paddingRight: 10, borderRightWidth: 1, alignItems: 'center' },
   // Proporsjonale tall som i artboardet: tabellsifrene gjør «09:20» for bred for de 56 pt, og klokka brekker.
   clock: { ...fraunces(600, 20, 24) },
   note: { ...interLine(11, 14), fontFamily: FONTS.sans },
