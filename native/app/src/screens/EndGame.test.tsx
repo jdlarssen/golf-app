@@ -94,6 +94,12 @@ function player(
   };
 }
 
+/** Byttelag har fire plasser. De to andre har levert. */
+const DELIVERED_PAIR = [
+  player({ userId: 'selma', name: 'Selma', teamNumber: 3, submittedAt: '2026-09-01T09:00:00.000Z' }),
+  player({ userId: 'aksel', name: 'Aksel', teamNumber: 4, submittedAt: '2026-09-01T09:00:00.000Z' }),
+];
+
 const SOURCE_ROUND: SourceRound = {
   status: 'active',
   gameMode: 'best_ball',
@@ -1672,7 +1678,7 @@ describe('EndGame', () => {
 
   it('Byttelag: poengene står, og de avhukede som mangler score, nevnes (#3209)', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-    setBundle([player({ userId: mockMe, teamNumber: 1 }), player({ userId: MATE, teamNumber: 2 })], {
+    setBundle([player({ userId: mockMe, teamNumber: 1 }), player({ userId: MATE, teamNumber: 2 }), ...DELIVERED_PAIR], {
       gameMode: 'mixed_round',
       modeConfig: THREE_BY_SIX,
     });
@@ -1696,9 +1702,25 @@ describe('EndGame', () => {
     expect(alert.mock.calls.at(-1)?.[1]).toMatch(/Poengene du har vunnet, står.*\n\nDu mangler score på hull 3\./);
   });
 
+  it('Byttelag: alle har levert, og et åpent hull nevnes før runden avsluttes (#3209)', async () => {
+    const delivered = { submittedAt: '2026-09-01T09:00:00.000Z' };
+    setBundle(
+      [player({ userId: mockMe, teamNumber: 1, ...delivered }), player({ userId: MATE, teamNumber: 2, ...delivered }), ...DELIVERED_PAIR],
+      { gameMode: 'mixed_round', modeConfig: THREE_BY_SIX },
+    );
+    // Hull 5 er alle mot alle, så alle fire må ha score.
+    mockScores.rows = [mockMe, MATE, 'selma', 'aksel'].flatMap((id) =>
+      holeScores(GAME_ID, id, 9, 4).filter((row) => id !== MATE || row.holeNumber !== 5),
+    );
+    await renderScreen();
+    expect(await screen.findByTestId('end-game-open-holes')).toHaveTextContent(
+      'Hull 5 mangler score fra Makker. Avslutter du nå, gir hullet ingen poeng.',
+    );
+  });
+
   it('Byttelag uten nett: slagene kan være ufullstendige, så ingen hull nevnes', async () => {
     mockSeed.mockRejectedValueOnce(new Error('offline'));
-    setBundle([player({ userId: mockMe, submittedAt: '2026-09-01T09:00:00.000Z' }), player({ userId: MATE })], {
+    setBundle([player({ userId: mockMe, teamNumber: 1, submittedAt: '2026-09-01T09:00:00.000Z' }), player({ userId: MATE, teamNumber: 2 }), ...DELIVERED_PAIR], {
       gameMode: 'mixed_round',
       modeConfig: THREE_BY_SIX,
     });
@@ -1712,7 +1734,7 @@ describe('EndGame', () => {
   it('Byttelag: ingen hull nevnes før slagene er hentet på nytt', async () => {
     let answer: (count: number) => void = () => undefined;
     mockSeed.mockReturnValueOnce(new Promise<number>((resolve) => (answer = resolve)));
-    setBundle([player({ userId: mockMe, submittedAt: '2026-09-01T09:00:00.000Z' }), player({ userId: MATE })], {
+    setBundle([player({ userId: mockMe, teamNumber: 1, submittedAt: '2026-09-01T09:00:00.000Z' }), player({ userId: MATE, teamNumber: 2 }), ...DELIVERED_PAIR], {
       gameMode: 'mixed_round',
       modeConfig: THREE_BY_SIX,
     });

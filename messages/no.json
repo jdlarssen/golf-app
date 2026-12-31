@@ -9476,6 +9476,8 @@
     },
     "missing": "Hull {holes} mangler score og teller ikke.",
     "missingInOne": "Hull {holes} mangler score i én av singlene og teller ikke der.",
+    "openAtEnd": "Hull {holes} mangler score fra {names}. Avslutter du nå, gir {count, plural, one {hullet} other {hullene}} ingen poeng.",
+    "openAtEndInOne": "Hull {holes} mangler score fra {names}. Avslutter du nå, gir {count, plural, one {hullet} other {hullene}} ingen poeng i den singelen.",
     "partWithoutPoints": "Ingen fikk poeng i denne delen.",
     "standing": {
       "leads": "{names} leder med {n} hull. {left} hull igjen.",
@@ -9491,12 +9493,16 @@
       "organiser": "{name} får ingen plassering. {lost, select, no {Poengene som er vunnet, står.} other {{points}}}",
       "ending": "Trukne spillere får ingen plassering. {lost, select, no {Poengene de har vunnet, står.} other {Poengene til og med det siste hullet de har score på, står.}}",
       "points": {
-        "through": "Poengene til og med hull {hole} står. {who, select, you {Du} other {{name}}} får ingen poeng for hullene etter det.",
-        "stop": "Poengene til og med hull {hole} står. Poeng etter det faller bort for alle.",
-        "none": "Poengene i runden faller bort for {who, select, you {deg} all {alle} other {{name}}}.",
+        "kept": "Poengene til og med hull {hole} står.",
+        "restForPlayer": "{who, select, you {Du} other {{name}}} får ingen poeng for hullene etter det.",
+        "restForAll": "Poeng etter det faller bort for alle.",
+        "noMore": "Det blir ikke flere poeng i runden.",
+        "none": "Poengene i runden faller bort for {who, select, you {deg} other {{name}}}.",
+        "nobody": "Runden gir ingen poeng til noen.",
         "unknown": "Poengene til og med det siste hullet {who, select, you {du} other {{name}}} har score på, står."
       },
       "missing": "{who, select, you {Du} other {{name}}} mangler score på hull {holes}. {count, plural, one {Er det spilt, før scoren først.} other {Er de spilt, før scorene først.}}",
+      "missingDelivered": "{who, select, you {Du} other {{name}}} mangler score på hull {holes}, og kortet er levert. {count, plural, one {Er hullet spilt} other {Er hullene spilt}}, {who, select, you {må kortet åpnes før {count, plural, one {scoren} other {scorene}} kan føres.} other {åpne kortet og før {count, plural, one {scoren} other {scorene}} først.}}",
       "undo": "Runden regnes som om {who, select, you {du aldri trakk deg} other {{name} aldri trakk seg}}. Poeng de andre fikk på hull uten score, kan falle bort.",
       "noSeat": "Spilleren har ingen plass i oppsettet og kan ikke bli med igjen."
     }

@@ -7,6 +7,7 @@ import {
   holesMissingFor,
   lastScoredHole,
   missingScoresText,
+  openHoleNotes,
   pointsAfterWithdrawal,
   withdrawalText,
   type RoundToLeave,
@@ -23,6 +24,8 @@ export interface MixedRoundWithdrawText {
   organiser: (userId: string) => string;
   /** Avslutningen: det som gjelder alle, og en linje for hver som mister noe eller mangler score. */
   ending: (userIds: readonly string[]) => { text: string; notes: string[] };
+  /** Alle har levert: hullene som ikke gir poeng fordi en score mangler. */
+  openHoles: () => string[];
   /** Angre: `null` er deg selv. */
   undo: (userId: string | null) => string;
 }
@@ -37,11 +40,17 @@ export function mixedRoundWithdrawText(
   const rows = scores?.map(({ userId, holeNumber, strokes }) => ({ userId, holeNumber, gross: strokes })) ?? null;
   const round: RoundToLeave = {
     scores: rows,
-    withdrawal: readMixedRoundConfig(game.modeConfig)?.withdrawal ?? 'play_on',
-    withdrawnUserIds: players.filter((p) => p.withdrawnAt).map((p) => p.userId),
+    config: readMixedRoundConfig(game.modeConfig),
+    players: players.map((p) => ({
+      userId: p.userId,
+      seat: p.teamNumber,
+      withdrawn: p.withdrawnAt !== null,
+      delivered: p.submittedAt !== null,
+    })),
   };
+  const delivered = new Set(round.players.filter((p) => p.delivered).map((p) => p.userId));
   const missing = (userId: string, name: string | null) =>
-    rows && missingScoresText(holesMissingFor(rows, userId), name, mixedRoundT);
+    rows && missingScoresText(holesMissingFor(rows, userId), name, mixedRoundT, delivered.has(userId));
   const dialog = (userId: string, name: string | null) =>
     [withdrawalText(round, { userId, name }, mixedRoundT), missing(userId, name)].filter(Boolean).join('\n\n');
 
@@ -50,9 +59,13 @@ export function mixedRoundWithdrawText(
     if (rows === null) return [];
     const byLastHole = [...userIds].sort((a, b) => lastScoredHole(rows, a) - lastScoredHole(rows, b));
     return byLastHole.flatMap((userId, i) => {
-      const before = { ...round, withdrawnUserIds: [...round.withdrawnUserIds, ...byLastHole.slice(0, i)] };
+      const first = byLastHole.slice(0, i);
+      const before = {
+        ...round,
+        players: round.players.map((p) => (first.includes(p.userId) ? { ...p, withdrawn: true } : p)),
+      };
       const name = nameOf(userId);
-      const lines = [missing(userId, name), pointsAfterWithdrawal(before, { userId, name }, mixedRoundT)];
+      const lines = [missing(userId, name), pointsAfterWithdrawal(before, { userId, name }, mixedRoundT, { ending: true })];
       return lines.filter(Boolean).join(' ') || [];
     });
   };
@@ -62,12 +75,13 @@ export function mixedRoundWithdrawText(
     organiser: (userId) => dialog(userId, nameOf(userId)),
     ending: (userIds) => {
       const loses = (userId: string) =>
-        pointsAfterWithdrawal(round, { userId, name: nameOf(userId) }, mixedRoundT) !== null;
+        pointsAfterWithdrawal(round, { userId, name: nameOf(userId) }, mixedRoundT, { ending: true }) !== null;
       return {
         text: mixedRoundT('withdraw.ending', { lost: userIds.some(loses) ? 'yes' : 'no' }),
         notes: endingNotes(userIds),
       };
     },
+    openHoles: () => openHoleNotes(round, nameOf, mixedRoundT),
     undo: (userId) =>
       mixedRoundT('withdraw.undo', {
         who: userId === null ? 'you' : 'other',

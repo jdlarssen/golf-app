@@ -46,6 +46,43 @@ it('avslutningen der runden stopper: den første som gikk, sier hvor poengene sl
   ]);
 });
 
+it('der runden stopper, sier dialogen det også når ingen har spilt videre', () => {
+  const bundle = mixedBundle({ game: { modeConfig: { ...THREE_BY_SIX, withdrawal: 'stop' } } });
+  const text = mixedRoundWithdrawText(bundle, scores)!;
+  expect(text.organiser('tuva')).toBe(
+    'Tuva får ingen plassering. Poengene til og med hull 12 står. Poeng etter det faller bort for alle.',
+  );
+  expect(text.ending(['tuva']).text).toBe('Trukne spillere får ingen plassering. Poengene de har vunnet, står.');
+});
+
+it('er kortet levert, må det åpnes før scoren kan føres', () => {
+  const bundle = mixedBundle();
+  const players = bundle.players.map((p) => ({ ...p, submittedAt: '2026-09-01T09:00:00.000Z' }));
+  expect(mixedRoundWithdrawText({ ...bundle, players }, scores)!.organiser('even')).toContain(
+    'Even mangler score på hull 7–8, og kortet er levert. Er hullene spilt, åpne kortet og før scorene først.',
+  );
+});
+
+it('hull som står åpne når alle har levert: i best ball bare når hele laget mangler score', () => {
+  const bundle = mixedBundle();
+  const players = bundle.players.map((p) => ({ ...p, submittedAt: '2026-09-01T09:00:00.000Z' }));
+  // Hull 2 er best ball, hull 5 alle mot alle.
+  const gaps = cupScores({ through: 12, lost: {} }).filter(
+    (row) => row.userId !== 'even' || (row.holeNumber !== 2 && row.holeNumber !== 5),
+  );
+  expect(mixedRoundWithdrawText({ ...bundle, players }, gaps)!.openHoles()).toEqual([
+    'Hull 5 mangler score fra Even. Avslutter du nå, gir hullet ingen poeng.',
+  ]);
+  expect(mixedRoundWithdrawText(bundle, gaps)!.openHoles()).toEqual([]);
+});
+
+it('en trukket spiller uten plass avgjør ikke hvor poengene slutter', () => {
+  const base = mixedBundle({ game: { modeConfig: { ...THREE_BY_SIX, withdrawal: 'stop' } } });
+  const extra = { ...base.players[0], userId: 'jon', teamNumber: null, withdrawnAt: '2026-09-01T09:00:00.000Z' };
+  const text = mixedRoundWithdrawText({ ...base, players: [...base.players, extra] }, scores)!;
+  expect(text.organiser('tuva')).toContain('Poengene til og med hull 12 står.');
+});
+
 it('uten slag på telefonen nevnes ingen hull, og teksten lover ikke mer enn den vet', () => {
   const text = mixedRoundWithdrawText(mixedBundle(), null)!;
   expect(text.organiser('even')).toBe(

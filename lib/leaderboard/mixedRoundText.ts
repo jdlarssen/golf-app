@@ -11,6 +11,7 @@
 // Pure file, no server imports: the app bundles it through Metro.
 
 import {
+  computeMixedRound,
   isCounted,
   mixedRoundStrokesOnHole,
   type MixedRoundHoleLine as HoleResult,
@@ -19,7 +20,8 @@ import {
   type MixedRoundPlayerLine,
   type MixedRoundResult,
 } from '@/lib/scoring/modes/mixedRound';
-import type { MixedRoundPart, MixedRoundWithdrawal } from '@/lib/games/mixedRound';
+import { MIXED_ROUND_HOLES, type MixedRoundConfig, type MixedRoundPart } from '@/lib/games/mixedRound';
+import { isFourSeat } from '@/lib/games/fourSeats';
 
 export type MixedRoundT = (key: string, values?: Record<string, string | number>) => string;
 
@@ -457,14 +459,18 @@ export function holesMissingFor(
   return Array.from({ length: last }, (_, i) => i + 1).filter((hole) => !own.has(hole));
 }
 
-/** «Even mangler score på hull 7. …», or «Du mangler …» without a name. `null` when none is missing. */
+/**
+ * «Even mangler score på hull 7. …», or «Du mangler …» without a name. `null` when
+ * none is missing. A delivered card is locked, so it must be opened first.
+ */
 export function missingScoresText(
   holes: readonly number[],
   name: string | null,
   t: MixedRoundT,
+  delivered = false,
 ): string | null {
   if (holes.length === 0) return null;
-  return t('withdraw.missing', {
+  return t(delivered ? 'withdraw.missingDelivered' : 'withdraw.missing', {
     who: name === null ? 'you' : 'other',
     name: name ?? '',
     count: holes.length,
@@ -472,12 +478,19 @@ export function missingScoresText(
   });
 }
 
-/** The round as it is before the withdrawal. */
+/** The round as it is before the withdrawal, or before it is finished. */
 export interface RoundToLeave {
   /** `null` when they could not be fetched. */
   scores: readonly MixedRoundScore[] | null;
-  withdrawal: MixedRoundWithdrawal;
-  withdrawnUserIds: readonly string[];
+  /** `null` when the stored setup could not be read. */
+  config: MixedRoundConfig | null;
+  players: readonly {
+    userId: string;
+    /** 1 to 4. The engine leaves out a player without one, and so does the text. */
+    seat: number | null;
+    withdrawn: boolean;
+    delivered: boolean;
+  }[];
 }
 
 /** The one who withdraws. `name` is `null` for the reader. */
@@ -492,28 +505,50 @@ export function lastScoredHole(scores: readonly MixedRoundScore[], userId: strin
 }
 
 /**
- * «Poengene til og med hull 6 står. …»: what is lost when the player withdraws, or
- * `null` when nothing is. A player shares in the points through their last hole
- * with a score, and in a round that stops, everybody's points end there. It says
- * «no points for the holes», since a part with one sum can still count for them.
+ * «Poengene til og med hull 6 står. …»: what the withdrawal takes away, or `null`
+ * when it takes nothing. A player shares in the points through their last hole
+ * with a score, and in a round that stops, everybody's points end there: that is
+ * said also before anyone has played further. So is a round with one player left,
+ * which has nobody to win from. It says «no points for the holes», since a part
+ * with one sum can still count for the player.
+ *
+ * `ending`: the round is finished at the same time, so no hole is left to play.
  */
 export function pointsAfterWithdrawal(
-  { scores, withdrawal, withdrawnUserIds }: RoundToLeave,
+  { scores, config, players }: RoundToLeave,
   { userId, name }: PlayerLeaving,
   t: MixedRoundT,
+  { ending = false }: { ending?: boolean } = {},
 ): string | null {
-  const who = { who: name === null ? 'you' : 'other', name: name ?? '' };
-  if (scores === null) return t('withdraw.points.unknown', who);
+  const seated = players.filter((p) => isFourSeat(p.seat));
+  const withdrawn = seated.filter((p) => p.withdrawn);
+  const stops = config?.withdrawal === 'stop';
+  /** The withdrawal leaves nobody to win from. */
+  const leavesOne = !stops && !ending && seated.length - withdrawn.length === 2;
+  const lastOf = (of: typeof seated) => of.map((p) => lastScoredHole(scores ?? [], p.userId));
 
-  const stops = withdrawal === 'stop';
-  const hole = lastScoredHole(scores, userId);
-  const lastPlayed = Math.max(0, ...scores.filter((s) => s.gross !== null).map((s) => s.holeNumber));
-  const end = stops
-    ? Math.min(lastPlayed, ...withdrawnUserIds.map((id) => lastScoredHole(scores, id)))
-    : lastPlayed;
-  if (hole >= end) return null;
-  if (hole === 0) return t('withdraw.points.none', stops ? { who: 'all', name: '' } : who);
-  return stops ? t('withdraw.points.stop', { hole }) : t('withdraw.points.through', { ...who, hole });
+  const hole = lastScoredHole(scores ?? [], userId);
+  const say = (...keys: string[]) =>
+    keys
+      .map((key) => t(`withdraw.points.${key}`, { who: name === null ? 'you' : 'other', name: name ?? '', hole }))
+      .join(' ');
+  const more = leavesOne ? ['noMore'] : [];
+
+  if (scores === null) {
+    return say('unknown', ...(stops && !ending && withdrawn.length === 0 ? ['restForAll'] : more));
+  }
+  const lastPlayed = Math.max(0, ...lastOf(seated));
+  if (stops) {
+    const stillGoing = !ending && withdrawn.length === 0;
+    const end = Math.min(stillGoing ? MIXED_ROUND_HOLES : lastPlayed, ...lastOf(withdrawn));
+    if (hole >= end) return null;
+    return hole === 0 ? say('nobody') : say('kept', 'restForAll');
+  }
+  if (hole >= lastPlayed) {
+    if (!leavesOne || hole === MIXED_ROUND_HOLES) return null;
+    return hole === 0 ? say('nobody') : say('kept', ...more);
+  }
+  return hole === 0 ? say('none', ...more) : say('kept', 'restForPlayer', ...more);
 }
 
 /** What the dialog says before a player withdraws, or before the organiser withdraws them. */
@@ -524,4 +559,47 @@ export function withdrawalText(round: RoundToLeave, player: PlayerLeaving, t: Mi
     lost: points === null ? 'no' : 'yes',
     points: points ?? '',
   });
+}
+
+/**
+ * «Hull 5 mangler score fra Even. Avslutter du nå, gir hullet ingen poeng.»: the
+ * holes that are open when every card is in, one line for each group with the same
+ * players. The engine says which are open, so in best ball a partner's score is
+ * enough. The holes after the last one with a score are not played.
+ */
+export function openHoleNotes(
+  { scores, config, players }: RoundToLeave,
+  nameOf: (userId: string) => string,
+  t: MixedRoundT,
+): string[] {
+  const seated = players.filter((p) => isFourSeat(p.seat));
+  if (scores === null || !seated.every((p) => p.withdrawn || p.delivered)) return [];
+  const entered = new Set(scores.filter((s) => s.gross !== null).map((s) => `${s.userId}#${s.holeNumber}`));
+  const lastPlayed = Math.max(0, ...seated.map((p) => lastScoredHole(scores, p.userId)));
+  const result = computeMixedRound(config, {
+    players: seated.map((p) => ({ userId: p.userId, teamNumber: p.seat, flightNumber: 1, courseHandicap: 0 })),
+    // Which holes are open does not depend on the course, only that it has them.
+    holes: Array.from({ length: MIXED_ROUND_HOLES }, (_, i) => ({ number: i + 1, par: 4, strokeIndex: i + 1 })),
+    scores: [...scores],
+    withdrawnUserIds: seated.filter((p) => p.withdrawn).map((p) => p.userId),
+  });
+
+  const groups = new Map<string, { names: string; oneMatch: boolean; holes: number[] }>();
+  for (const { holeNumber, matches } of result.holes) {
+    const open = matches.filter(({ contest }) => contest.status === 'open');
+    if (open.length === 0 || holeNumber > lastPlayed) continue;
+    const has = (id: string) => entered.has(`${id}#${holeNumber}`);
+    const lacking = open
+      .flatMap(({ sides }) => sides.filter((side) => !side.some(has)).flat())
+      .filter((id) => !seated.find((p) => p.userId === id)?.withdrawn);
+    const names = namesOf(lacking, { t, nameOf });
+    const oneMatch = matches.some(({ contest }) => contest.status === 'won' || contest.status === 'tied');
+    const key = `${names}#${oneMatch}`;
+    const group = groups.get(key) ?? { names, oneMatch, holes: [] };
+    group.holes.push(holeNumber);
+    groups.set(key, group);
+  }
+  return [...groups.values()].map(({ names, oneMatch, holes }) =>
+    t(oneMatch ? 'openAtEndInOne' : 'openAtEnd', { holes: holeList(holes, t), count: holes.length, names }),
+  );
 }
