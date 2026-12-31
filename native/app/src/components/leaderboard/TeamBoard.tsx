@@ -427,22 +427,24 @@ export function TeamStrip({
 }) {
   const { colors } = useTheme();
   const ink = colors.onStrongWarm;
+  const stacked = useStackedText();
   return (
     <View
       style={[styles.strip, { backgroundColor: colors.surfaceStrong, paddingBottom: 20 + bottomInset }, inPage ? styles.stripInPage : null]}
       onLayout={(event) => onLayout?.(event.nativeEvent.layout.height)}
       testID="board-strip"
     >
-      <View style={styles.stripText}>
+      <View style={[styles.stripText, stacked && styles.stripTextStacked]} testID="board-strip-text">
         <Text maxFontSizeMultiplier={textCap} style={[styles.stripKicker, { color: withAlpha(ink, 0.8) }]}>
           {strip.kicker}
         </Text>
         {/* «Delt 3. plass · 9 slag bak Lag 2» får ikke plass ved knappen på
             390 pt: da bryter linja heller enn å kutte avstanden, og avstanden
-            flytter samlet ned (harde mellomrom), aldri «Lag» uten tallet. */}
+            flytter samlet ned (harde mellomrom), aldri «Lag» uten tallet. Med
+            stor skrift er den bredere enn linja og må brytes mellom ordene. */}
         <Text maxFontSizeMultiplier={textCap} style={[styles.stripLine, { color: ink }, tabular && styles.tabular]}>
           <Text style={styles.stripPlace}>{strip.place}</Text>
-          {strip.detail ? `${NBSP}· ${strip.detail.replace(/ /g, NBSP)}` : null}
+          {strip.detail ? (stacked ? ` · ${strip.detail.replaceAll(NBSP, ' ')}` : `${NBSP}· ${strip.detail.replace(/ /g, NBSP)}`) : null}
         </Text>
       </View>
       {strip.action ? (
@@ -583,8 +585,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   stripInPage: { position: 'relative', marginTop: 12 },
-  // Med stor skrift går knappen på egen linje, ellers blir det ingen plass til teksten.
+  // Med stor skrift har teksten hele bredden, og knappen står under.
   stripText: { flexGrow: 1, flexShrink: 1, flexBasis: 120, minWidth: 120 },
+  stripTextStacked: { flexShrink: 0, flexBasis: '100%' },
   stripKicker: {
     ...STRIP_KICKER,
     marginTop: STRIP_KICKER.marginTop + STRIP_KICKER_DROP,

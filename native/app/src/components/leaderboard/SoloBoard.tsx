@@ -390,7 +390,7 @@ export function BoardStrip({
       onLayout={(event) => onLayout?.(event.nativeEvent.layout.height)}
       testID="board-strip"
     >
-      <View style={styles.stripText}>
+      <View style={[styles.stripText, stacked && styles.stripTextStacked]} testID="board-strip-text">
         <Text maxFontSizeMultiplier={textCap} style={[styles.stripKicker, { color: colors.accentText }]}>
           {strip.kicker}
         </Text>
@@ -509,8 +509,9 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   stripInPage: { position: 'relative', left: 0, right: 0, bottom: 0, marginTop: 12, marginHorizontal: 12 },
-  // Med stor skrift går knappen på egen linje, ellers blir det ingen plass til teksten.
+  // Med stor skrift har teksten hele bredden, og knappen står under.
   stripText: { flexGrow: 1, flexShrink: 1, flexBasis: 120, minWidth: 120 },
+  stripTextStacked: { flexShrink: 0, flexBasis: '100%' },
   stripKicker: {
     ...interLine(12, 15),
     fontFamily: FONTS.sansSemiBold,

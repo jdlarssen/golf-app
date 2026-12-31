@@ -93,8 +93,8 @@ describe('Toppliste', () => {
     expect(screen.getByTestId('toppliste-row-0')).not.toHaveTextContent('Du', { exact: false });
 
     expect(screen.getByTestId('toppliste-leader')).toHaveTextContent('Leder sesongenMarte L.6seire', { exact: false });
-    // #3044, jest står på stor skrift: tallet går under, så navnet ikke blir «M…».
-    expect(screen.getByTestId('toppliste-leader')).toHaveStyle({ flexWrap: 'wrap' });
+    // #3044, jest står på stor skrift: tallet går under, så navnet har hele bredden.
+    expect(screen.getByTestId('toppliste-leader')).toHaveStyle({ flexDirection: 'column' });
     expect(within(screen.getByTestId('toppliste-leader')).getByText('Marte L.', { includeHiddenElements: true }).props.numberOfLines).toBeUndefined();
     expect(screen.getByTestId('toppliste-you')).toHaveTextContent('Du er på 4. plass1 seier', { exact: false });
   });
