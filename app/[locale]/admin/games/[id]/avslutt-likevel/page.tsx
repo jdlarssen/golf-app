@@ -83,7 +83,7 @@ export default async function AvsluttLikevelPage({
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, status, game_mode, mode_config, require_peer_approval, side_tournament_enabled, side_ld_count, side_ctp_count, source_game_id, is_round_card, tournament_id, courses(name)',
+      'id, name, status, game_mode, mode_config, course_id, hole_from, hole_to, require_peer_approval, side_tournament_enabled, side_ld_count, side_ctp_count, source_game_id, is_round_card, tournament_id, courses(name)',
     )
     .eq('id', gameId)
     .single<{
@@ -97,6 +97,9 @@ export default async function AvsluttLikevelPage({
       game_mode: GameMode;
       // #2580: for the tee-shot notice.
       mode_config: unknown;
+      course_id: string;
+      hole_from: number;
+      hole_to: number;
       require_peer_approval: boolean;
       side_tournament_enabled: boolean;
       side_ld_count: number;
@@ -167,10 +170,16 @@ export default async function AvsluttLikevelPage({
   const allowWd = finishWithdrawalOffered({ tournamentId: game.tournament_id, mode: cardModeOf(game.game_mode, game.mode_config) });
 
   // #3209: in Byttelag a hole without a score can take points from the others.
-  const mixedRound =
-    game.game_mode === 'mixed_round'
-      ? (await withdrawalNotes(game)).ending(missing.map(({ userId, displayName }) => ({ userId, name: displayName })))
-      : null;
+  const roundNotes = game.game_mode === 'mixed_round' ? await withdrawalNotes(game) : null;
+  const mixedRound = roundNotes?.ending(missing.map(({ userId, displayName }) => ({ userId, name: displayName })));
+  const openHoles =
+    roundNotes?.openHoles(
+      (id) => {
+        const gp = gamePlayers.find((p) => p.user_id === id);
+        return gp ? nameOf(gp) : '';
+      },
+      missing.map(({ userId }) => userId),
+    ) ?? [];
 
   const endAnywayAction = endGameMarkingWithdrawals.bind(null, gameId);
 
@@ -244,7 +253,7 @@ export default async function AvsluttLikevelPage({
         <HolesLeftNote gameId={gameId} />
 
         {matchesNote && <p data-testid="matches-finish-note" className="whitespace-pre-line text-sm text-muted">{matchesNote}</p>}
-        {mixedRound?.notes.map((note) => (
+        {[...new Set([...(mixedRound?.notes ?? []), ...openHoles])].map((note) => (
           <p key={note} data-testid="missing-scores" className="text-sm text-muted">{note}</p>
         ))}
 

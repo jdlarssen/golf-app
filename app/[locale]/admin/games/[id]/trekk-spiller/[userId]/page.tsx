@@ -46,7 +46,7 @@ export default async function TrekkSpillerPage({ params }: { params: Params }) {
 
   const { data: game, error: gameError } = await supabase
     .from('games')
-    .select('id, name, status, game_mode, mode_config, source_game_id, courses(name)')
+    .select('id, name, status, game_mode, mode_config, course_id, hole_from, hole_to, source_game_id, courses(name)')
     .eq('id', gameId)
     .maybeSingle<{
       id: string;
@@ -54,6 +54,9 @@ export default async function TrekkSpillerPage({ params }: { params: Params }) {
       status: GameStatus;
       game_mode: GameMode;
       mode_config: unknown;
+      course_id: string;
+      hole_from: number;
+      hole_to: number;
       // K11-2b (#3042): a derived cup match keeps its strokes under the host.
       source_game_id: string | null;
       courses: { name: string } | null;

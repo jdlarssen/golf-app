@@ -58,6 +58,9 @@ type GameRow = {
   status: GameStatus;
   game_mode: GameMode;
   mode_config: unknown;
+  course_id: string;
+  hole_from: number;
+  hole_to: number;
   scheduled_tee_off_at: string | null;
   /** #1814: en ikke-startet cup-kamp trekker man seg fra på cup-nivå. */
   tournament_id: string | null;
@@ -94,7 +97,7 @@ export default async function TrekkFraPage({
 
   const { data: game, error: gameError } = await supabase
     .from('games')
-    .select('id, name, short_id, status, game_mode, mode_config, scheduled_tee_off_at, tournament_id, source_game_id, is_round_card, signups_closed_at, signup_deadline, courses(name)')
+    .select('id, name, short_id, status, game_mode, mode_config, course_id, hole_from, hole_to, scheduled_tee_off_at, tournament_id, source_game_id, is_round_card, signups_closed_at, signup_deadline, courses(name)')
     .eq('id', id)
     .maybeSingle<GameRow>();
 

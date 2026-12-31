@@ -6,7 +6,7 @@ import { MIXED_ROUND_READY_SETUPS } from './mixedRound';
 let admin: ReturnType<typeof buildSupabaseMock>;
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => admin }));
 
-import { openHoleLines, withdrawalNotes } from './withdrawalNotes';
+import { withdrawalNotes } from './withdrawalNotes';
 
 const NINA = { userId: 'nina', name: 'Nina' };
 const JON = { userId: 'jon', name: 'Jon' };
@@ -31,9 +31,8 @@ const COURSE = Array.from({ length: 18 }, (_, i) => ({
 const setUp = (over: { scores?: object; players?: Row[] } = {}) => {
   admin = buildSupabaseMock([], {}, {
     byTable: {
-      // The rows for the sentences, and the scored round's own.
-      scores: Array.from({ length: 2 }, () => over.scores ?? { data: PLAYED, error: null }),
-      game_players: Array.from({ length: 2 }, () => ({ data: over.players ?? FOUR, error: null })),
+      scores: [over.scores ?? { data: PLAYED, error: null }],
+      game_players: [{ data: over.players ?? FOUR, error: null }],
       course_holes: [{ data: COURSE, error: null }],
     },
   });
@@ -131,15 +130,18 @@ describe('withdrawalNotes', () => {
     expect((await withdrawalNotes(game('stop'))).dialog(JON).text).toContain('Poengene til og med hull 12 står.');
   });
 
-  it('every card is in: names the open holes, and nothing before that', async () => {
+  it('names the holes that are open when the round is finished, and whether a withdrawal saves the points', async () => {
     const nameOf = (id: string) => ({ nina: 'Nina', kari: 'Kari' })[id] ?? id;
-    expect(await openHoleLines(game(), nameOf)).toEqual([]);
-    setUp({ players: FOUR.map((p) => ({ ...p, submitted_at: AT })) });
+    const notes = await withdrawalNotes(game());
     // Holes 10 to 12 are singles: Nina meets one, Kari the other.
-    const lines = await openHoleLines(game(), nameOf);
-    expect(lines).toEqual([
+    expect(notes.openHoles(nameOf)).toEqual([
       'Hull 11 mangler score fra Nina. Avslutter du nå, gir hullet ingen poeng i den singelen.',
-      expect.stringMatching(/^Hull 12 mangler score fra Nina/),
+      'Hull 12 mangler score fra Nina og Kari. Avslutter du nå, gir hullet ingen poeng.',
+    ]);
+    // Nina can be ticked, and the one she meets then wins the hole alone.
+    expect(notes.openHoles(nameOf, ['nina'])).toEqual([
+      'Hull 11 mangler score fra Nina. Avslutter du uten å trekke noen, gir hullet ingen poeng i den singelen.',
+      'Hull 12 mangler score fra Nina og Kari. Avslutter du uten å trekke noen, gir hullet ingen poeng.',
     ]);
   });
 
@@ -157,7 +159,7 @@ describe('withdrawalNotes', () => {
       text: 'Trukne spillere får ingen plassering. Poengene til og med det siste hullet de har score på, står.',
       notes: [first],
     });
-    expect(await openHoleLines(game(), String)).toEqual([first]);
+    expect(notes.openHoles(String)).toEqual([first]);
     expect(log).toHaveBeenCalled();
     log.mockRestore();
   });

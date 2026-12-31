@@ -35,6 +35,11 @@ const SELECT_SITES: Record<string, { selects: number; feedsEngine: boolean; reas
     feedsEngine: true,
     reason: 'PLAYERS_SELECT: the live leaderboard, the hole page, the scorecard',
   },
+  'lib/games/withdrawalNotes.ts': {
+    selects: 1,
+    feedsEngine: true,
+    reason: 'what a withdrawal or the finish costs in byttelag, scored before and after (#3209)',
+  },
   'lib/games/gameBundleRows.ts': {
     selects: 1,
     feedsEngine: true,

@@ -33,11 +33,18 @@ let serverMock: ReturnType<typeof buildSupabaseMock>;
 vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => serverMock }));
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () =>
     buildSupabaseMock([], {}, {
-      byTable: { scores: [{ data: scores, error: null }], game_players: [{ data: FOUR, error: null }] },
+      byTable: {
+        scores: [{ data: scores, error: null }],
+        game_players: [{ data: FOUR, error: null }],
+        course_holes: [{ data: COURSE_HOLES, error: null }],
+      },
     }),
 }));
 const FOUR = [ME, 'other', 'third', 'fourth'].map((user_id, i) => ({
-  user_id, team_number: i + 1, withdrawn_at: null, submitted_at: null,
+  user_id, team_number: i + 1, withdrawn_at: null, submitted_at: null, users: { name: user_id, nickname: null },
+}));
+const COURSE_HOLES = Array.from({ length: 18 }, (_, i) => ({
+  hole_number: i + 1, par_mens: 4, par_ladies: 4, par_juniors: 4, stroke_index: i + 1,
 }));
 let scores: unknown[] = [];
 
@@ -54,6 +61,9 @@ async function open(status: string, mode: string, error?: string) {
         scheduled_tee_off_at: null,
         tournament_id: null,
         source_game_id: null,
+        course_id: 'c1',
+        hole_from: 1,
+        hole_to: 18,
         courses: null,
       },
       error: null,

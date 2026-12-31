@@ -21,7 +21,7 @@ import { lockScopeGameIds } from '@/lib/sync/queueScope';
 import { endGameWithSideWinners, remindMissingPlayers } from './actions';
 import { MissingChoicesNote } from '@/components/games/MissingChoicesNote';
 import { OpenMatchesNote } from '@/components/games/OpenMatchesNote';
-import { openHoleLines, withdrawalNotes } from '@/lib/games/withdrawalNotes';
+import { withdrawalNotes } from '@/lib/games/withdrawalNotes';
 import { TeeShotOrganizerNotice } from '@/components/games/TeeShotOrganizerNotice';
 
 type Params = Promise<{ id: string }>;
@@ -157,15 +157,13 @@ export default async function AvsluttPage({
   }));
 
   // #3209: in Byttelag a hole without a score can take points from the others.
-  const isMixedRound = game.game_mode === 'mixed_round';
-  const missingScores = isMixedRound && missing.length > 0 ? (await withdrawalNotes(game)).missing(missing) : [];
+  const mixedRound = game.game_mode === 'mixed_round' ? await withdrawalNotes(game) : null;
+  const missingScores = mixedRound?.missing(missing) ?? [];
   const openHoles =
-    isMixedRound && missing.length === 0
-      ? await openHoleLines(game, (id) => {
-          const user = gamePlayers.find((gp) => gp.user_id === id)?.users;
-          return formatRevealName(user?.name ?? '', user?.nickname ?? null);
-        })
-      : [];
+    mixedRound?.openHoles((id) => {
+      const user = gamePlayers.find((gp) => gp.user_id === id)?.users;
+      return formatRevealName(user?.name ?? '', user?.nickname ?? null);
+    }) ?? [];
 
   const action = endGameWithSideWinners.bind(null, gameId, missing.length > 0);
 
