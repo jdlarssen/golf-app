@@ -369,6 +369,7 @@ export async function getCupSnapshot(
         name: p.users?.name ?? null,
         nickname: p.users?.nickname ?? null,
         withdrawnAt: p.withdrawn_at,
+        submittedAt: p.submitted_at,
         ...(p.withdrawn_at !== null && wasUndone(rosterGames, p.user_id, p.withdrawn_at) && { withdrawalUndone: true }),
       })),
       holes: holesForCourse(holesByCourse, card.course_id),

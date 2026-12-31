@@ -128,6 +128,8 @@ export type AppCupLiveMatch = {
   winPoints: number;
   /** `null` before the round starts, and when the standing is not shown. */
   standing: MatchStanding | null;
+  /** The standing right now, and not after the group's `through`: leave the hole out. */
+  standingNow?: true;
   /** `null` until the match is decided. */
   points: { team1: number; team2: number } | null;
 };

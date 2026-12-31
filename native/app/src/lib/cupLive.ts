@@ -52,7 +52,7 @@ function liveRow(match: AppCupMatch, live: AppCupLiveMatch, view: AppCupView): L
     const n = Math.abs(lead);
     return {
       ...row,
-      sub: afterHoleLine(group.through, live.winPoints),
+      sub: afterHoleLine(live.standingNow ? null : group.through, live.winPoints),
       right:
         lead === 0
           ? ROUND_MATCH_TEXT.level

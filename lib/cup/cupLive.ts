@@ -39,6 +39,7 @@ export type CupRound = {
     name: string | null;
     nickname: string | null;
     withdrawnAt: string | null;
+    submittedAt?: string | null;
     /** The card keeps `withdrawnAt`, but the player is back in the cup (`wasUndone`). */
     withdrawalUndone?: boolean;
   }[];
@@ -100,7 +101,7 @@ export function buildCupLive(
     for (const match of round.matches) {
       const summary = summaries.get(match.id);
       if (!summary) continue;
-      const standing = standingAtLatestHole(match, round.holes, round.scores, complete);
+      const { standing, now } = standingAtLatestHole(match, round.holes, round.scores, complete);
       const points = pointsNow(summary, match, standing);
       total.team1 += points?.team1 ?? 0;
       total.team2 += points?.team2 ?? 0;
@@ -120,6 +121,7 @@ export function buildCupLive(
         side1: side(1),
         side2: side(2),
         winPoints: match.winPoints,
+        ...(open && now && { standingNow: true }),
         // `summary.status`: the round card can be finished with the match undecided.
         standing: open && summary.status !== 'draft' && summary.status !== 'scheduled' ? standing : null,
         points: open ? points : null,

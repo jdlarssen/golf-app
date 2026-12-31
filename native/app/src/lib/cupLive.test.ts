@@ -57,6 +57,10 @@ it('stillingen sies med lagets navn', () => {
   ]);
 });
 
+it('stillingen nå står uten hullet', () => {
+  expect(texts(view([['a', { ...lead(1), standingNow: true }]]))).toEqual([['a', '1 poeng', 'Furu 1 opp']]);
+});
+
 it('en avgjort match viser poengene og hvordan den ble vunnet', () => {
   const tied = entry({
     standing: { state: 'decided', unit: 'holes', winnerSide: 'tied', margin: 0, formatted: 'AS' },

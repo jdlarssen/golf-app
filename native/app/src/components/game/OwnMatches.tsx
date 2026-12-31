@@ -47,7 +47,7 @@ export function OwnMatches({
   });
   const nowRow = (row: OwnMatch): MatchRowProps => ({
     ...base(row),
-    sub: afterHoleLine(row.standing.state === 'ongoing' ? through : null, row.match.winPoints),
+    sub: afterHoleLine(row.standing.state === 'ongoing' && !row.standingNow ? through : null, row.match.winPoints),
     right: standingText(row.standing, row.side),
   });
   const finishedRow = (row: OwnMatch): MatchRowProps => {

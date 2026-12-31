@@ -10,6 +10,7 @@ import {
 } from '@/lib/scoring/modes/types';
 import { foldTeamRows } from '@/lib/scoring/context/foldTeamRows';
 import { ownedScoresByPlayer } from '@/lib/games/filledHoles';
+import { playOrderOf } from '@/lib/games/nextHole';
 import type { RoundCardWithdrawal } from './cupWithdrawalOutcome';
 import { runCupBestBall } from './computeCupBestBallAward';
 import { runCupMatchplay, type CupMatchScoringInput } from './computeCupMatchResult';
@@ -238,11 +239,17 @@ export function seatStrokesOnHole(
 /**
  * The holes the whole group has a score on: one each with own ball, one per
  * team where the round card shares a ball (`mode`). Withdrawn players are not
- * waited for.
+ * waited for, and neither are those who have delivered: no more scores come
+ * from them. Once everyone has delivered, a hole counts when anyone played it.
  */
 export function completeHoles(
   scores: readonly StandingScore[],
-  players: readonly { userId: string; team: number | null; withdrawnAt: string | null }[],
+  players: readonly {
+    userId: string;
+    team: number | null;
+    withdrawnAt: string | null;
+    submittedAt?: string | null;
+  }[],
   mode: CardMode,
 ): ReadonlySet<number> {
   const owned = ownedScoresByPlayer({
@@ -252,21 +259,41 @@ export function completeHoles(
       .filter((s) => s.gross !== null)
       .map((s) => ({ user_id: s.userId, hole_number: s.holeNumber })),
   });
-  const perPlayer = players
+  const playing = players
     .filter((p) => p.withdrawnAt === null)
-    .map((p) => new Set((owned.get(p.userId) ?? []).map((row) => row.hole_number)));
-  const [first, ...rest] = perPlayer;
-  return new Set([...(first ?? [])].filter((hole) => rest.every((holes) => holes.has(hole))));
+    .map((p) => ({
+      delivered: p.submittedAt != null,
+      holes: new Set((owned.get(p.userId) ?? []).map((row) => row.hole_number)),
+    }));
+  const waitedFor = playing.filter((p) => !p.delivered);
+  const played = new Set(playing.flatMap((p) => [...p.holes]));
+  return new Set([...played].filter((hole) => waitedFor.every((p) => p.holes.has(hole))));
+}
+
+const COURSE = Array.from({ length: 18 }, (_, i) => i + 1);
+/** This many empty holes in a row are holes someone skipped, not holes left to play. */
+const SKIPPED_HOLES = 2;
+
+/**
+ * The course in the order the group plays it. A cup round does not store where a
+ * group starts, so the start is read off the full holes, as in a shotgun
+ * (`playOrderOf`). Everything full but one or two holes is a group that started
+ * on hole 1 and skipped them, not one that started right after them.
+ */
+function groupOrder(complete: ReadonlySet<number>): readonly number[] {
+  const order = playOrderOf(COURSE, 'shotgun', complete);
+  const played = order.map((hole) => complete.has(hole));
+  const left = order.length - 1 - played.lastIndexOf(true);
+  return left <= SKIPPED_HOLES ? COURSE : order;
 }
 
 /**
  * The last hole the group finished, or `null` before the first. A group that
- * started on hole 10 and has played 10–18 and 1–2, is on hole 2, not 18.
+ * started on hole 10 and has played 10–18 and 1–2, is on hole 2, not 18. An
+ * empty hole on the way does not hold it back.
  */
 export function latestCompleteHole(complete: ReadonlySet<number>): number | null {
-  if (complete.size === 0) return null;
-  const ends = [...complete].filter((hole) => !complete.has(hole === 18 ? 1 : hole + 1));
-  return ends.length > 0 ? Math.max(...ends) : 18;
+  return groupOrder(complete).filter((hole) => complete.has(hole)).at(-1) ?? null;
 }
 
 /**
@@ -274,20 +301,23 @@ export function latestCompleteHole(complete: ReadonlySet<number>): number | null
  * Two players can be ahead of the rest of the group: their strokes on the holes
  * after N wait until the whole group is there. A decided match stays decided,
  * since that line names no hole.
+ *
+ * `now`: the match is on, but none of its holes is up to N yet. Then it is the
+ * standing right now, and the view must not name a hole.
  */
 export function standingAtLatestHole(
   match: RoundCardMatch,
   courseHoles: readonly StandingHole[],
   scores: readonly StandingScore[],
   complete: ReadonlySet<number>,
-): MatchStanding {
+): { standing: MatchStanding; now: boolean } {
   const now = computeMatchStanding(match, courseHoles, scores);
   const latest = latestCompleteHole(complete);
-  if (now.state !== 'ongoing' || latest === null) return now;
-  // Hole 18 is followed by hole 1, for a group that started later on the course.
-  const ahead = new Set<number>();
-  for (let hole = (latest % 18) + 1; !complete.has(hole); hole = (hole % 18) + 1) ahead.add(hole);
-  return computeMatchStanding(match, courseHoles, scores.filter((s) => !ahead.has(s.holeNumber)));
+  if (now.state !== 'ongoing' || latest === null) return { standing: now, now: false };
+  const order = groupOrder(complete);
+  const ahead = new Set(order.slice(order.indexOf(latest) + 1));
+  const waiting = computeMatchStanding(match, courseHoles, scores.filter((s) => !ahead.has(s.holeNumber)));
+  return waiting.state === 'not_started' ? { standing: now, now: true } : { standing: waiting, now: false };
 }
 
 /**

@@ -286,6 +286,32 @@ describe('which hole the standing is after', () => {
     expect(latestCompleteHole(new Set(HOLES.map((h) => h.number)))).toBe(18);
   });
 
+  const without = (...left: number[]) => new Set(HOLES.map((h) => h.number).filter((n) => !left.includes(n)));
+
+  it('an empty hole behind the group is not where the group is', () => {
+    expect(latestCompleteHole(without(14))).toBe(18);
+    expect(latestCompleteHole(without(13, 14))).toBe(18);
+    // Started on hole 10: 14 is empty, and holes 2-9 are left.
+    expect(latestCompleteHole(holes(10, 11, 12, 13, 15, 16, 17, 18, 1))).toBe(1);
+  });
+
+  it('does not wait for a player who has delivered, or has withdrawn', () => {
+    const card = scores({ selma: [4, 4, 4], even: [5, 5], tuva: [4] });
+    const three = (over: object) => [
+      ...seats(['selma', 1], ['even', 2]),
+      { ...seats(['tuva', 2])[0]!, ...over },
+    ];
+    expect(completeHoles(card, three({}), 'solo_strokeplay')).toEqual(holes(1));
+    expect(completeHoles(card, three({ submittedAt: '2026-12-31T12:00:00Z' }), 'solo_strokeplay')).toEqual(holes(1, 2));
+    expect(completeHoles(card, three({ withdrawnAt: '2026-12-31T12:00:00Z' }), 'solo_strokeplay')).toEqual(holes(1, 2));
+  });
+
+  it('everyone has delivered: every hole someone played counts', () => {
+    const card = scores({ selma: [4, 4, 4], even: [5, 5] });
+    const both = seats(['selma', 1], ['even', 2]).map((p) => ({ ...p, submittedAt: '2026-12-31T12:00:00Z' }));
+    expect(completeHoles(card, both, 'solo_strokeplay')).toEqual(holes(1, 2, 3));
+  });
+
   it('is the viewed hole once it is scored, else the one before', () => {
     expect(standingThrough(5, holes(1, 2, 3, 4))).toBe(4);
     expect(standingThrough(4, holes(1, 2, 3, 4))).toBe(4);
@@ -305,7 +331,7 @@ describe('the standing next to «Etter hull N»', () => {
       { userId: 'tuva', holeNumber, gross: 5 },
     ]);
   const lead = (played: number[], complete: number[]) =>
-    standingAtLatestHole(whole, HOLES, selmaWins(...played), new Set(complete));
+    standingAtLatestHole(whole, HOLES, selmaWins(...played), new Set(complete)).standing;
 
   it('leaves out the holes the rest of the group has not played yet', () => {
     expect(lead([1, 2, 3, 4], [1, 2, 3])).toMatchObject({ lead: 3 });
@@ -318,6 +344,32 @@ describe('the standing next to «Etter hull N»', () => {
   it('is the standing now before the first full hole, and once the match is decided', () => {
     expect(lead([1], [])).toMatchObject({ lead: 1 });
     expect(lead([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [1, 2])).toMatchObject({ state: 'decided' });
+  });
+
+  it('counts a hole behind the group that is empty for someone else', () => {
+    // Hole 14 lacks a score in the group, but these two have played it.
+    const played = [10, 11, 12, 13, 14, 15, 16, 17, 18, 1];
+    const halved = played.flatMap((holeNumber) => [
+      { userId: 'selma', holeNumber, gross: 4 },
+      { userId: 'tuva', holeNumber, gross: holeNumber === 14 ? 5 : 4 },
+    ]);
+    const complete = new Set(played.filter((hole) => hole !== 14));
+    expect(standingAtLatestHole(whole, HOLES, halved, complete)).toEqual({
+      standing: { state: 'ongoing', unit: 'holes', lead: 1 },
+      now: false,
+    });
+  });
+
+  it('a match that is on is never «not started»: then it is the standing now', () => {
+    const late = match('singles_matchplay', 5, 9, ['selma'], ['tuva']);
+    expect(standingAtLatestHole(late, HOLES, selmaWins(1, 2, 3, 4, 5), new Set([1, 2, 3, 4]))).toEqual({
+      standing: { state: 'ongoing', unit: 'holes', lead: 1 },
+      now: true,
+    });
+    expect(standingAtLatestHole(late, HOLES, selmaWins(1, 2, 3, 4), new Set([1, 2, 3, 4]))).toEqual({
+      standing: { state: 'not_started' },
+      now: false,
+    });
   });
 });
 
