@@ -72,11 +72,14 @@ import { routing, type AppLocale } from '@/i18n/routing';
 import { appLaunchFlag, appLaunchKey } from '@/lib/app/appLaunch';
 import { ChevronRightIcon } from '@/components/icons';
 
-/** Audit 2026-11-20: what the home page shows when the discovery read fails. */
 /** «Gjennomgå» goes to a line of its own when large text leaves no room beside the sentence. */
 const APPROVAL_NUDGE =
   'flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl border border-accent/40 bg-accent/5 px-4 py-2.5 transition-colors hover:bg-accent/10';
 
+/** The status goes below the name with large text, and the card's sides do not grow past the drawn ones. */
+const ROUND_CARD = { wrapTrailing: true, cardClassName: 'px-[min(1.5rem,7.5vw)]' };
+
+/** Audit 2026-11-20: what the home page shows when the discovery read fails. */
 const EMPTY_DISCOVERY: Awaited<ReturnType<typeof getDiscoverableGames>> = {
   clubGames: [],
   openGames: [],
@@ -562,6 +565,7 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
       <GameRowCard
         key={g.id}
         href={`/games/${g.id}`}
+        {...ROUND_CARD}
         title={localizeGameName(g.name, g.courses?.name ?? null, locale)}
         meta={
           <>
@@ -590,7 +594,7 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
           </>
         }
         trailing={
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="ml-auto flex items-center gap-3 shrink-0">
             <StatusPill status={g.status} label={tStatus(g.status)} />
             <ChevronRightIcon className="shrink-0 text-muted" />
           </div>
@@ -610,6 +614,7 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
       <div key={g.id} className="space-y-2">
         <GameRowCard
           href={extras.href}
+          {...ROUND_CARD}
           highlighted={extras.state === 'continue'}
           title={localizeGameName(g.name, g.courses?.name ?? null, locale)}
           meta={
@@ -623,7 +628,7 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
             </>
           }
           trailing={
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="ml-auto flex items-center gap-3 shrink-0">
               <ActiveStateLabel state={extras.state} label={stateLabel} />
               <ChevronRightIcon className="shrink-0 text-muted" />
             </div>
@@ -666,6 +671,7 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
       <div key={`${e.tournamentId}:${e.dayKey}`} className="space-y-2">
         <GameRowCard
           href={extras.href}
+          {...ROUND_CARD}
           highlighted={extras.state === 'continue'}
           title={front9.cupName ?? localizeGameName(front9.name, courseName, locale)}
           meta={
@@ -679,7 +685,7 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
             </>
           }
           trailing={
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="ml-auto flex items-center gap-3 shrink-0">
               <ActiveStateLabel state={extras.state} label={stateLabel} />
               <ChevronRightIcon className="shrink-0 text-muted" />
             </div>
@@ -727,6 +733,7 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
       <GameRowCard
         key={`${e.tournamentId}:${e.dayKey}`}
         href={`/games/${front9.id}`}
+        {...ROUND_CARD}
         title={front9.cupName ?? localizeGameName(front9.name, courseName, locale)}
         meta={
           <>
@@ -755,7 +762,7 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
           </>
         }
         trailing={
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="ml-auto flex items-center gap-3 shrink-0">
             <StatusPill status={front9.status} label={tStatus(front9.status)} />
             <ChevronRightIcon className="shrink-0 text-muted" />
           </div>
