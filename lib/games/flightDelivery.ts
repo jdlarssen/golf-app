@@ -2,7 +2,7 @@ import { cardModeOf, modeCollapsesToTeamCard, type GameMode } from '@/lib/scorin
 import { holeRangeForGame, isFullRound } from '@/lib/scoring/holeSegment';
 import { canApproveScorecardFor, type FlightPlayer } from './flightScope';
 import { ownedScoresByPlayer } from './filledHoles';
-import { holeCountForRange } from './holeScope';
+import { holeNumbersForRange } from './holeScope';
 import { enteredAllBy } from '../league/leagueMarker';
 
 // Levering for flighten (#2200): den som fører slagene, kan levere kortene til
@@ -96,7 +96,8 @@ export function flightDeliveryPool(
  *    Unntaket er en gjest på et rundekort (#3174): en match er ofte avgjort før
  *    hull 18, og ingen gjest kan levere selv. Kortet kan da leveres med tomme
  *    hull, men først når aktøren har levert sitt eget. Så går det aldri med i
- *    leveringen av aktørens kort mens gjesten fortsatt spiller.
+ *    leveringen av aktørens kort mens gjesten fortsatt spiller. Er et av de
+ *    tomme hullene ett laget deler ball på, må makkeren med konto ha levert.
  * 4. **Den som fører.** For en vanlig spiller må aktøren ha tastet hvert hull.
  *    En gjest kan aldri levere selv, og to kan ha delt kortet, så der spiller
  *    det ingen rolle hvem som tastet.
@@ -124,23 +125,39 @@ export function flightDeliveryCards(
   const pool = new Set(flightDeliveryPool(actorId, input));
   if (pool.size === 0) return [];
 
-  const holeCount = holeCountForRange(holeRangeForGame(game));
+  const holes = holeNumbersForRange(holeRangeForGame(game));
+  const cardMode = cardModeOf(game.game_mode, game.mode_config);
   const owned = ownedScoresByPlayer({
     players,
     scores: input.scores.filter((s) => s.strokes != null),
-    mode: cardModeOf(game.game_mode, game.mode_config),
+    mode: cardMode,
   });
 
   const actorDelivered = players.find((p) => p.user_id === actorId)?.submitted_at != null;
-  const guestMayHaveEmptyHoles = game.is_round_card && actorDelivered;
+  // En levering låser lagballhullene for hele laget (`holesLockedByTeam`). Et tomt
+  // slikt hull venter derfor til makkeren med konto har levert selv.
+  const partnerStillPlays = (guest: DeliveryPlayer) =>
+    guest.team_number != null &&
+    players.some(
+      (p) =>
+        p.user_id !== guest.user_id &&
+        p.team_number === guest.team_number &&
+        !p.is_guest &&
+        p.withdrawn_at == null &&
+        p.submitted_at == null,
+    );
+  const guestMayLack = (guest: DeliveryPlayer, missing: readonly number[]) =>
+    missing.length === 0 ||
+    (game.is_round_card &&
+      actorDelivered &&
+      !(partnerStillPlays(guest) && missing.some((hole) => modeCollapsesToTeamCard(cardMode, hole))));
 
   return players.flatMap((p) => {
     if (!pool.has(p.user_id)) return [];
     const rows = owned.get(p.user_id) ?? [];
-    const missingHoles = Math.max(0, holeCount - rows.length);
-    const allowed = p.is_guest
-      ? missingHoles === 0 || guestMayHaveEmptyHoles
-      : missingHoles === 0 && enteredAllBy(rows, actorId);
-    return allowed ? [{ userId: p.user_id, missingHoles }] : [];
+    const filled = new Set(rows.map((row) => row.hole_number));
+    const missing = holes.filter((hole) => !filled.has(hole));
+    const allowed = p.is_guest ? guestMayLack(p, missing) : missing.length === 0 && enteredAllBy(rows, actorId);
+    return allowed ? [{ userId: p.user_id, missingHoles: missing.length }] : [];
   });
 }

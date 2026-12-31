@@ -125,6 +125,48 @@ describe('flightDeliveryCandidates', () => {
       expect(ask(roundCard, delivered, {})).toEqual([]);
     });
 
+    describe('with holes the team shares', () => {
+      // Tor (guest) and Una share a ball on holes 1–9; Kari has delivered and keeps score.
+      const shared: DeliveryGame = {
+        ...roundCard,
+        mode_config: {
+          kind: 'solo_strokeplay',
+          team_size: 1,
+          team_ball: [{ from: 1, to: 9, format: 'greensome_matchplay' }],
+        },
+      };
+      const team = (una: Partial<DeliveryPlayer>, holes: number[]) =>
+        flightDeliveryCards('kari', {
+          players: [
+            player('kari', { team_number: 1, ...delivered }),
+            player('tor', { team_number: 2, is_guest: true }),
+            player('una', { team_number: 2, ...una }),
+          ],
+          scores: card('tor', 'kari', holes),
+          game: shared,
+        });
+      const withoutHole9 = [...range(1, 8), ...range(10, 18)];
+
+      it('an empty shared hole waits for the partner: delivering would lock it for them too', () => {
+        expect(team({}, withoutHole9)).toEqual([]);
+      });
+
+      it('only own-ball holes are empty → the guest’s can go', () => {
+        expect(team({}, range(1, 16))).toEqual([{ userId: 'tor', missingHoles: 2 }]);
+      });
+
+      it.each([
+        ['has delivered', delivered],
+        ['has withdrawn', { withdrawn_at: WITHDRAWN }],
+      ])('the partner %s → the guest’s can go', (_label, una) => {
+        expect(team(una, withoutHole9)).toEqual([{ userId: 'tor', missingHoles: 1 }]);
+      });
+
+      it('the partner is a guest too → both can go', () => {
+        expect(team({ is_guest: true }, withoutHole9).map((c) => c.userId)).toEqual(['tor', 'una']);
+      });
+    });
+
     it('any other game → the card must be full', () => {
       expect(ask({ ...roundCard, is_round_card: false }, delivered, { is_guest: true })).toEqual([]);
       expect(ask(stableford, delivered, { is_guest: true })).toEqual([]);

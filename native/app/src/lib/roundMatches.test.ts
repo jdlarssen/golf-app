@@ -164,6 +164,31 @@ describe('matchene dine på spillets side', () => {
     expect(standingText(all.now[0]!.standing, 1)).toBe('1 opp');
   });
 
+  describe('en i gruppa har sluttet å føre', () => {
+    const late = match('singles_matchplay', 3, 6, ['selma'], ['tuva']);
+    const scores = [
+      ...card({ selma: [4, 4, 3], tuva: [4, 4, 5], aksel: [4, 4, 4], even: [4, 4] }),
+    ];
+
+    it('matchen de to andre spiller, viser stillingen nå', () => {
+      const view = matchOverview(bundle([late]), scores, 'selma');
+      expect(view.through).toBe(2);
+      expect(view.now[0]).toMatchObject({ standingNow: true });
+      expect(standingText(view.now[0]!.standing, 1)).toBe('1 opp');
+    });
+
+    it('har hen levert kortet, venter ingen på hen', () => {
+      const base = bundle([late]);
+      const delivered = {
+        ...base,
+        players: base.players.map((p) => (p.userId === 'even' ? { ...p, submittedAt: '2026-12-31T12:00:00Z' } : p)),
+      } as GameBundle;
+      const view = matchOverview(delivered, scores, 'selma');
+      expect(view.through).toBe(3);
+      expect(view.now[0]!.standingNow).toBe(false);
+    });
+  });
+
   it('en match som ikke er startet, står ikke blant dem som går, og er ikke den neste', () => {
     const view = (matches: RoundCardMatch[], status = 'active') => {
       const scores = status === 'active' ? FOUR_HOLES : [];
