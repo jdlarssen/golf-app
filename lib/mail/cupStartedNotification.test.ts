@@ -65,7 +65,7 @@ describe('sendCupStartedNotification', () => {
 
       Bjørketrærne møter Granskogen. Først til 10 poeng vinner.
 
-      Åpne leaderboard: https://tornygolf.no/cup/22222222-2222-2222-2222-222222222222
+      Åpne cupen: https://tornygolf.no/cup/22222222-2222-2222-2222-222222222222
 
       Lykke til på banen
       "
@@ -85,7 +85,7 @@ describe('sendCupStartedNotification', () => {
 
       Bjørketrærne møter Granskogen. Først til 10 poeng vinner.
 
-      Åpne leaderboard: https://tornygolf.no/cup/22222222-2222-2222-2222-222222222222
+      Åpne cupen: https://tornygolf.no/cup/22222222-2222-2222-2222-222222222222
 
       Lykke til på banen
       "
@@ -101,7 +101,7 @@ describe('sendCupStartedNotification', () => {
 
       Bjørketrærne møter Granskogen. Først til 10,5 poeng vinner.
 
-      Åpne leaderboard: https://tornygolf.no/cup/22222222-2222-2222-2222-222222222222
+      Åpne cupen: https://tornygolf.no/cup/22222222-2222-2222-2222-222222222222
 
       Lykke til på banen
       "
@@ -123,7 +123,7 @@ describe('sendCupStartedNotification', () => {
 
       Bjørketrærne møter Granskogen. Vinneren kåres når cupen avsluttes.
 
-      Åpne leaderboard: https://tornygolf.no/cup/22222222-2222-2222-2222-222222222222
+      Åpne cupen: https://tornygolf.no/cup/22222222-2222-2222-2222-222222222222
 
       Lykke til på banen
       "
@@ -213,7 +213,7 @@ describe('sendCupStartedNotification', () => {
                   </p>
                   <div style="margin:32px 0;">
                     <a href="https://tornygolf.no/cup/22222222-2222-2222-2222-222222222222" style="display:inline-block;background:#1B4332;color:#F8F6F0;text-decoration:none;padding:14px 24px;border-radius:9999px;font-weight:600;font-size:15px;">
-                      Åpne leaderboard
+                      Åpne cupen
                     </a>
                   </div>
                   <p style="font-size:13px;color:#4A3F30;line-height:1.5;margin:32px 0 0;border-top:1px solid #E5E0D3;padding-top:24px;">
