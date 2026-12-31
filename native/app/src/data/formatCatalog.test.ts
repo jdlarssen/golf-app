@@ -49,6 +49,21 @@ describe('fetchFormatCatalog', () => {
     expect(entries.map((e) => e.slug).sort()).toEqual([...APP_SUPPORTED_MODES].sort());
   });
 
+  // #3209: formatet er av i katalogen (0284), mens raden for typen er synlig.
+  it('et format som er av, vises ikke, selv om appen har det og raden for typen er synlig', async () => {
+    const { queryStub, routeFrom, stepArgs } = mocks();
+    const formats = queryStub({ data: FORMAT_ROWS.filter((row) => row.slug !== 'mixed_round'), error: null });
+    routeFrom({
+      formats: [formats],
+      format_intent_mapping: [queryStub({ data: MAPPING_ROWS, error: null })],
+    });
+
+    const entries = await catalog().fetchFormatCatalog('kompis');
+    expect(stepArgs(formats, 'eq')).toEqual([['is_active', true]]);
+    expect(MAPPING_ROWS.map((row) => row.format_slug)).toContain('mixed_round');
+    expect(entries.map((e) => e.slug)).not.toContain('mixed_round');
+  });
+
   it('sorterer på sort_order og bærer etikett + ikon', async () => {
     const { queryStub, routeFrom } = mocks();
     routeFrom({
