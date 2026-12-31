@@ -991,7 +991,7 @@ describe('findSettledActionIds', () => {
       [GAME_2, 'active'],
     ]),
     ownRequestStatus: new Map(),
-    ownCaptainGameIds: new Set(),
+    captainSince: new Map(),
     pendingFriendIds: new Set(),
     pendingClubIds: new Set(),
     playedRoundIds: new Set(),
@@ -1307,8 +1307,17 @@ describe('findSettledActionIds', () => {
 
     it.each(['pending', 'approved'])('#3192: is settled when the invitee has a team of their own, %s', (status) => {
       const r = invite();
-      const captain = { ownCaptainGameIds: new Set([GAME]) };
+      const captain = { captainSince: new Map([[GAME, new Date(Date.parse(r.created_at) + 1000).toISOString()]]) };
       expect(findSettledActionIds([r], { ...base, ...scheduled, ...answered(status), ...unconfirmed, ...captain })).toEqual([r.id]);
+    });
+
+    it('#3192: waits for the seat when the invitee took over the captaincy of the team they were invited to', () => {
+      const r = invite();
+      // The request is the one the invitation told about: it was there first.
+      const captain = { captainSince: new Map([[GAME, new Date(Date.parse(r.created_at) - 1000).toISOString()]]) };
+      const open = { ...base, ...scheduled, ...answered('approved'), ...captain };
+      expect(findSettledActionIds([r], { ...open, ...unconfirmed })).toEqual([]);
+      expect(findSettledActionIds([r], { ...open, ...ownIs({ accepted_at: 'x' }) })).toEqual([r.id]);
     });
 
     it('is settled when the captain removed the invitee (no request left)', () => {
