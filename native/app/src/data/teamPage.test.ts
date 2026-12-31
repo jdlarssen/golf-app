@@ -127,6 +127,13 @@ describe('fetchTeamPage', () => {
     expect(result.view.members).toEqual([{ ...ola, closedBy: 'self' }, ola]);
   });
 
+  it('#3192: en spiller arrangøren har avslått, beholder merket sitt; et ukjent merke faller bort', async () => {
+    const ola = { requestId: 'r3', userId: 'u3', displayName: 'Ola', status: 'rejected', isGuest: false };
+    respondWith(200, { ...CAPTAIN, members: [{ ...ola, turnedDown: true }, { ...ola, turnedDown: 'ja' }] });
+    const result = await teamPage().fetchTeamPage(SHORT_ID);
+    expect(result.ok && result.view.kind === 'captain' && result.view.members).toEqual([{ ...ola, turnedDown: true }, ola]);
+  });
+
   it('#3192: en spiller med plass, og en arrangøren har satt på laget, beholder merkene sine', async () => {
     const ola = { requestId: 'r3', userId: 'u3', displayName: 'Ola', status: 'approved', isGuest: false };
     respondWith(200, { ...CAPTAIN, members: [{ ...ola, hasSeat: true, seatOnly: true }, { ...ola, hasSeat: 'ja', seatOnly: 1 }] });

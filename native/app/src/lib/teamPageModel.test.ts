@@ -64,6 +64,11 @@ describe('ledige plasser', () => {
     ['tegningen: alle tre radene holder en plass', team(), 0],
     ['Kari fjernet (raden er slettet)', team({ members: [member('Ola', 'approved'), member('Per', 'rejected')] }), 1],
     ['bare kapteinen', team({ members: [] }), 3],
+    [
+      '#3192: en spiller arrangøren har avslått, holder ingen plass',
+      team({ members: [member('Ola', 'approved'), { ...member('Per', 'rejected'), turnedDown: true }] }),
+      2,
+    ],
     ['uten lagstørrelse', team({ game: { ...team().game, teamSize: null } }), 0],
     ['flere rader enn plasser', team({ game: { ...team().game, teamSize: 2 } }), 0],
   ])('%s', (_label, value, free) => {

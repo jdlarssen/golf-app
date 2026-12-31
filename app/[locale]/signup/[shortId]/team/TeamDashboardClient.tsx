@@ -12,6 +12,7 @@ import type { TeamFriendPickerData, TeamPickerFriend } from '@/lib/games/teamFri
 import {
   answeredYes,
   freeSlotCount,
+  hasSeatForSwap,
   isTeamClosed,
   memberState,
   menuActions,
@@ -341,11 +342,7 @@ function TeamView({
   const members = orderedMembers(props.members);
   const seated = members.filter((m) => !m.turnedDown);
   const free = teamClosed ? 0 : freeSlotCount(props.teamSize, seated.length);
-  // As the server counts (`addTeamMemberCore`): a swap needs a seat too.
-  const canSwap =
-    canEdit &&
-    (props.teamSize === null ||
-      members.filter((m) => memberState(m.status) !== 'declined').length < props.teamSize - 1);
+  const canSwap = canEdit && hasSeatForSwap(props.teamSize, members);
   const go = (next: Screen) => {
     clearMessages();
     setMenuFor(null);
@@ -599,7 +596,7 @@ function TeamView({
         ))}
       </ul>
 
-      {!props.signupsClosed && !teamClosed && (
+      {!props.signupsClosed && !teamClosed && memberState(props.myStatus) !== 'declined' && (
         <p className="rounded-2xl bg-surface px-3.5 py-3 text-sm leading-snug text-muted">
           {isCaptain ? tt('captainNote') : tt('memberNote')}
         </p>

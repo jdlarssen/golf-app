@@ -14,8 +14,8 @@ import type {
  *  - A free seat is a seat no row holds. A teammate who said no holds no seat
  *    in `addTeamMemberCore`, but keeps a row with «Bytt med en venn», so the
  *    free seats are `teamSize − 1 − rows`. #3192: a teammate somebody else
- *    turned down has no swap and holds no seat (`turnedDown`), so the web
- *    leaves that row out of the count.
+ *    turned down has no swap and holds no seat (`turnedDown`), so that row is
+ *    left out of the count.
  *  - «2 av 3 har svart ja»: of those on the team now (the captain and everyone
  *    who has not said no), how many said yes. The captain counts as a yes.
  *  - «•••» is for a teammate who said yes or has not answered: «Send på nytt»
@@ -56,6 +56,19 @@ export function orderedMembers<M extends Pick<AppTeamPageMember, 'status'>>(
 export function freeSlotCount(teamSize: number | null, memberRows: number): number {
   if (teamSize === null) return 0;
   return Math.max(0, teamSize - 1 - memberRows);
+}
+
+/**
+ * A swap needs a seat too, counted as the server does (`addTeamMemberCore`): the
+ * rows that are not a no. Always true when the format has no team size.
+ */
+export function hasSeatForSwap(
+  teamSize: number | null,
+  members: readonly Pick<AppTeamPageMember, 'status'>[],
+): boolean {
+  return (
+    teamSize === null || members.filter((m) => memberState(m.status) !== 'declined').length < teamSize - 1
+  );
 }
 
 /** «2 av 3 har svart ja»: of those on the team now, how many said yes. */

@@ -123,6 +123,8 @@ function readMember(value: unknown): AppTeamPageMember[] {
     {
       ...person,
       isGuest: value.isGuest !== false,
+      // #3192: arrangøren har avslått: ingen «Bytt med en venn», og raden holder ingen plass.
+      ...(value.turnedDown === true ? { turnedDown: true as const } : {}),
       // #3192: hva «•••» kan tilby (`menuActions`).
       ...(value.seatOnly === true ? { seatOnly: true as const } : {}),
       ...(value.hasSeat === true ? { hasSeat: true as const } : {}),
