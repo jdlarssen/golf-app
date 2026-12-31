@@ -3242,7 +3242,7 @@
       "inviteHint": "The person will receive an invitation by email and join when they log in.",
       "guestForm": {
         "sectionHeading": "Add a guest",
-        "hint": "No account needed. Enter a name and handicap, and the marker in the flight keeps their score. The guest's name may appear in the round report, which the AI Claude from Anthropic writes.",
+        "hint": "No account needed. Enter a name and handicap, and the marker in the flight keeps their score. The guest's name may appear in the round report and the cavalcade, which the AI Claude from Anthropic writes.",
         "nameLabel": "Name",
         "namePlaceholder": "Guest's name",
         "hcpLabel": "Handicap",
