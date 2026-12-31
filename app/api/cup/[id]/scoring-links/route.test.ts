@@ -27,7 +27,7 @@ let ownCard = true;
 /** The round is saved again between the read of the card and the write. */
 let goneMeanwhile = false;
 let modeConfig: object | null = null;
-let fromTen = false;
+let entered: Record<string, number[]> | null = null;
 let akselPlays = false;
 const fake = createAdminClientMock({
   respond(op: QueryOp) {
@@ -44,7 +44,7 @@ const fake = createAdminClientMock({
         client_updated_at: 't1',
         scoring_link_id,
       });
-      if (fromTen) return { data: [10, 11, 12].flatMap((hole) => [stroke('tuva', hole, 'link'), stroke('selma', hole, 'link')]) };
+      if (entered) return { data: Object.entries(entered).flatMap(([name, holes]) => holes.map((hole) => stroke(name, hole, 'link'))) };
       return {
         data: [
           stroke('tuva', 11, 'link'),
@@ -105,7 +105,7 @@ beforeEach(() => {
   goneMeanwhile = false;
   modeConfig = null;
   akselPlays = false;
-  fromTen = false;
+  entered = null;
   created = {};
   fake.reset();
   rpc.mockClear();
@@ -152,9 +152,13 @@ describe('/api/cup/[id]/scoring-links', () => {
     });
   });
 
-  it('a group that went out on hole 10 goes on from there (#3174)', async () => {
-    fromTen = true;
-    expect((await (await GET(request('GET'), ctx)).json()).groups[0].nextHole).toBe(13);
+  it.each([
+    ['went out on hole 10', { tuva: [10, 11, 12], selma: [10, 11, 12] }, 13],
+    ['has one stroke on hole 10', { tuva: [10] }, 10],
+    ['is from hole 1, with a player who came on hole 10', { tuva: [1, 2, 3, 10, 11], selma: [10, 11] }, 1],
+  ])('the next hole of a group that %s (#3174)', async (_label, strokes, hole) => {
+    entered = strokes;
+    expect((await (await GET(request('GET'), ctx)).json()).groups[0].nextHole).toBe(hole);
   });
 
   it('needs one stroke per team on a team-ball hole', async () => {
