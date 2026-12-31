@@ -158,6 +158,9 @@ describe('flights og «Tid mellom flightene»', () => {
     expect(within(screen.getByTestId('create-flight-row-e')).getByText('Lag 3').props.maxFontSizeMultiplier).toBe(DISC_TEXT_CAP);
     // Lag 3 går i flight 2 som standard, 10 minutter etter.
     expect(screen.getByTestId('create-start-group-2')).toHaveTextContent(/Flight 2/);
+    // #3044, jest står på stor skrift: klokka hadde 72 pt, og navnene går nå under den.
+    expect(screen.getByTestId('create-start-group-2')).toHaveStyle({ flexWrap: 'wrap' });
+    expect(screen.getByTestId('create-start-time-2')).toHaveStyle({ width: 'auto' });
     expect(screen.getByTestId('create-tee-interval-10').props.accessibilityState).toMatchObject({ selected: true });
     await fireEvent.press(screen.getByTestId('create-tee-interval-12'));
     expect(screen.getByTestId('create-tee-interval-12').props.accessibilityState).toMatchObject({ selected: true });

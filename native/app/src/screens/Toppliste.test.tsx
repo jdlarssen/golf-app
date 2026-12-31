@@ -5,7 +5,7 @@
 // (Type A), så her sjekkes ingen tall utover det som står på skjermen.
 
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikkene heises over importene og må bruke require */
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { AeresbrettView } from '../../../../lib/stats/appAeresbrettView';
 import { fetchAeresbrett } from '../data/aeresbrett';
 import type { ScreenProps } from '../navigation';
@@ -93,6 +93,9 @@ describe('Toppliste', () => {
     expect(screen.getByTestId('toppliste-row-0')).not.toHaveTextContent('Du', { exact: false });
 
     expect(screen.getByTestId('toppliste-leader')).toHaveTextContent('Leder sesongenMarte L.6seire', { exact: false });
+    // #3044, jest står på stor skrift: tallet går under, så navnet ikke blir «M…».
+    expect(screen.getByTestId('toppliste-leader')).toHaveStyle({ flexWrap: 'wrap' });
+    expect(within(screen.getByTestId('toppliste-leader')).getByText('Marte L.', { includeHiddenElements: true }).props.numberOfLines).toBeUndefined();
     expect(screen.getByTestId('toppliste-you')).toHaveTextContent('Du er på 4. plass1 seier', { exact: false });
   });
 

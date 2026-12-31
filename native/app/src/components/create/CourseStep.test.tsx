@@ -216,6 +216,8 @@ describe('«Sist brukt» og søket', () => {
     expect(screen.getByTestId('create-recent-byneset')).toHaveTextContent(/9 hull · 3 runder i vinter/);
     expect(screen.getByTestId('create-recent-oslo')).toHaveTextContent(/Sist 12\. aug/);
     expect(screen.queryByTestId('create-recent-losby')).toBeNull();
+    // #3044, jest står på stor skrift: to kort i bredden ga banenavnet tre bokstaver per linje.
+    expect(screen.getByTestId('create-recent-byneset')).toHaveStyle({ width: '100%' });
     // Med kort er lista lukket til søket brukes.
     expect(screen.queryByTestId('create-course-list')).toBeNull();
     expect(screen.getByTestId('create-course-new')).toBeTruthy();

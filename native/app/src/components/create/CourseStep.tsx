@@ -45,6 +45,7 @@ import {
   teeRatingText,
   WHERE_WHEN_TEXT,
 } from '../../lib/whereWhenCopy';
+import { useStackedText } from '../../lib/useStackedText';
 import { fraunces, interLine, FONTS, TAP, useTheme } from '../../theme';
 import { useSearchToTop } from '../KeyboardInset';
 import { Tap } from '../Tap';
@@ -129,6 +130,7 @@ export function CourseStep({
 }) {
   const { ref: searchBox, onFocus: searchFocus, onBlur: searchBlur } = useSearchToTop();
   const { colors, ui } = useTheme();
+  const stacked = useStackedText();
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [addTeeOpen, setAddTeeOpen] = useState(false);
@@ -238,6 +240,7 @@ export function CourseStep({
                     onPress={() => choose(card.courseId)}
                     style={[
                       styles.card,
+                      stacked ? styles.wide : null,
                       pressed
                         ? { backgroundColor: colors.primarySoft, borderColor: colors.primary, ...styles.pressed }
                         : { backgroundColor: colors.surface, borderColor: colors.border },
@@ -370,6 +373,7 @@ export function CourseStep({
                       }}
                       style={[
                         styles.tee,
+                        stacked ? styles.wide : null,
                         pressed
                           ? { backgroundColor: colors.primarySoft, borderColor: colors.primary, ...styles.teePressed }
                           : { backgroundColor: colors.surface, borderColor: colors.border },
@@ -501,6 +505,8 @@ const styles = StyleSheet.create({
   cardToggle: { marginTop: -FIELD_SPACE },
   // To kort per rad og tre tee-knapper per rad, med 8 mellom, som nettet.
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  // Ett kort per linje med stor skrift, så navnet ikke deles midt i et ord.
+  wide: { width: '100%' },
   // Nettets kort: 72 høyt, 16 i hjørnene, 12 × 10 inni. Valgt: 2 pt ramme, og
   // pikselen tas fra luften, så navnet ikke brekker om.
   card: { width: '48%', minHeight: 72, borderRadius: 16, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10, justifyContent: 'center' },

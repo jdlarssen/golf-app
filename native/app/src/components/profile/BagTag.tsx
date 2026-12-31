@@ -50,7 +50,7 @@ import {
   handicapSeasonChange,
   handicapSeasonChangeSpoken,
 } from '../../lib/profileCopy';
-import { DISC_TEXT_CAP, centeredLineTop, FONTS, fraunces, frauncesNormalLine, useTheme } from '../../theme';
+import { DISC_TEXT_CAP, centeredLineTop, FONTS, fraunces, frauncesNormalLine, TITLE_TEXT_CAP, useTheme } from '../../theme';
 import { FriendQrSheet } from './FriendQrSheet';
 import { QrCode } from './QrCode';
 import { useStackedText } from '../../lib/useStackedText';
@@ -164,7 +164,7 @@ export function BagTag({
             testID={tid('profile-hcp')}
           >
             <Text style={[styles.hcpLabel, warm]}>{PROFILE_TEXT.handicapLabel}</Text>
-            <Text style={[styles.hcpValue, ink]} testID={tid('profile-hcp-value')}>
+            <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.hcpValue, ink]} testID={tid('profile-hcp-value')}>
               {model.hcpText ?? '–'}
             </Text>
           </View>
