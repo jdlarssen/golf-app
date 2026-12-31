@@ -4,7 +4,7 @@
 // skjelettet og meldingskortene er Topplista sine (`TopplisteParts`).
 import { StyleSheet, Text, View } from 'react-native';
 import type { AereslisteHeroModel, AereslisteYearModel } from '../../lib/aeresliste';
-import { FONTS, fraunces, interLine, TITLE_TEXT_CAP, useTheme, withAlpha } from '../../theme';
+import { DISC_TEXT_CAP, FONTS, fraunces, interLine, TITLE_TEXT_CAP, useTheme, withAlpha } from '../../theme';
 import { MomentRow } from './TopplisteMoments';
 import { Bone, CREAM, GOLD, GOLD_NUMBER } from './TopplisteParts';
 import { LineText } from '../LineText';
@@ -35,7 +35,7 @@ export function AereslisteHero({ hero }: { hero: AereslisteHeroModel }) {
         </LineText>
       </View>
       <View style={styles.heroRing} importantForAccessibility="no-hide-descendants">
-        <Text style={styles.heroMark}>{hero.mark}</Text>
+        <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={styles.heroMark}>{hero.mark}</Text>
       </View>
     </View>
   );

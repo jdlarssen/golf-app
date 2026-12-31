@@ -59,6 +59,8 @@ describe('BagTag', () => {
     expect(screen.getByTestId('bag-tag-kicker')).toHaveTextContent('Losby GK');
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.getByTestId('profile-hcp-age')).toHaveTextContent('Oppdatert 26. sep');
+    // #3044: ved siden av et stort handicap var linja 1 pt bred med stor skrift (jest står på 2).
+    expect(screen.getByTestId('profile-hcp-age').parent?.parent).toHaveStyle({ flexWrap: 'wrap' });
     expect(screen.queryByTestId('profile-hcp-curve', HIDDEN)).toBeNull();
 
     // Kurven lastes: linja står tom, så «Oppdatert …» ikke blinker forbi.

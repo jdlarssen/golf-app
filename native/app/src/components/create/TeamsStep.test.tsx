@@ -202,7 +202,10 @@ describe('lagnavnet på kortet (#2479)', () => {
     expect(field.props.maxLength).toBe(40);
     expect(field.props.value).toBe('');
     expectTouchTarget(field.props);
-    expect(screen.getByText('Trykk på navnet for å endre')).toBeTruthy();
+    // #3044: med stor skrift gikk hintet ut av skjermen (jest står på 2).
+    const hint = screen.getByText('Trykk på navnet for å endre');
+    expect(StyleSheet.flatten(hint.props.style).flexShrink).toBe(1);
+    expect(StyleSheet.flatten(hint.parent?.props.style).flexWrap).toBe('wrap');
   });
 
   it('det som skrives, står i feltet', async () => {

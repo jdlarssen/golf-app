@@ -43,7 +43,7 @@ import { Tap } from '../Tap';
 import { Chips, Note } from './primitives';
 import { TeePerPlayer } from './PlayersStep';
 import { PlayerTeeSigns } from './TeeSign';
-import { LineText } from '../LineText';
+import { LineText, useWrappingRow } from '../LineText';
 
 export function TeamsStep({
   model,
@@ -599,9 +599,10 @@ function StartTimes({
 /** En del av skjermen: kicker i setningsform (DESIGN.md), og antallet til høyre på den første. */
 function Part({ heading, aside, children }: { heading: string; aside: string | null; children: ReactNode }) {
   const { colors } = useTheme();
+  const wrap = useWrappingRow();
   return (
     <View style={styles.part}>
-      <View style={styles.partHead}>
+      <View style={[styles.partHead, wrap.row]}>
         <Text style={[styles.kicker, { color: colors.muted }]} accessibilityRole="header">
           {heading}
         </Text>
@@ -643,7 +644,7 @@ const styles = StyleSheet.create({
   part: { marginTop: 18, gap: 8 },
   partHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 4 },
   kicker: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold },
-  aside: { ...interLine(12, 16) },
+  aside: { ...interLine(12, 16), flexShrink: 1 },
   description: { ...interLine(12, 17), paddingHorizontal: 4 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: TAP, paddingHorizontal: 14, borderRadius: PILL, borderWidth: 1, justifyContent: 'center' },
