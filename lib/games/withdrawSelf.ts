@@ -533,9 +533,10 @@ async function withdrawCaptainPreStart(
   await promoteWaitlist(game.id);
 
   // Best-effort: de som mistet invitasjonen får vite det. Samme varseltype som når
-  // kapteinen fjerner noen fra laget (eierens valg A), med sin egen grunn.
+  // kapteinen fjerner noen fra laget (eierens valg A), med sin egen grunn. Den
+  // som fortsatt har plass i runden, får det ikke (#3192).
   const notified = await Promise.allSettled(
-    unanswered.map((c) =>
+    (await withoutSeat(admin, game.id, unanswered)).map((c) =>
       notify({
         userId: c.user_id,
         kind: 'registration_rejected',
@@ -554,6 +555,32 @@ async function withdrawCaptainPreStart(
   }
 
   return { ok: true, kept: false };
+}
+
+/**
+ * De av lagkameratene som ikke har plass i runden nå. Ved en lesefeil ingen: et
+ * varsel skal ikke si til en som er med, at hen ikke er det.
+ */
+async function withoutSeat(
+  admin: ReturnType<typeof getAdminClient>,
+  gameId: string,
+  mates: TeamChild[],
+): Promise<TeamChild[]> {
+  if (mates.length === 0) return [];
+  const { data, error } = await admin
+    .from('game_players')
+    .select('user_id')
+    .eq('game_id', gameId)
+    .in(
+      'user_id',
+      mates.map((m) => m.user_id),
+    );
+  if (error) {
+    console.error('[withdrawSelf] seats after the withdrawal failed', { gameId, error });
+    return [];
+  }
+  const seated = new Set((data ?? []).map((r) => r.user_id));
+  return mates.filter((m) => !seated.has(m.user_id));
 }
 
 /**
