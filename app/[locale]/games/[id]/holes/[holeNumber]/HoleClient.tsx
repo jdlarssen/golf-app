@@ -487,7 +487,13 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
   const toHoleOne =
     !lockedHoles.includes(1) &&
     ((toFrontNine && roundComplete) ||
-      holeOneIsNext(currentHole, holeNumbersForRange(toFrontNine ? FULL_ROUND : holeRange), enteredToday, startType));
+      holeOneIsNext(
+        currentHole,
+        holeNumbersForRange(toFrontNine ? FULL_ROUND : holeRange),
+        enteredToday,
+        startType,
+        new Set(lockedHoles),
+      ));
 
   // #3174: the strip's order, over both halves of a split cup day. With nothing
   // entered, the group went out on the hole you stand on.

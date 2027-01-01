@@ -318,6 +318,7 @@ describe('HoleClient — bottom CTA', () => {
     ['a shotgun from hole 1', holesFrom(1, 18), 'shotgun', [], ['Lever scorekort']],
     ['a start on hole 10, back after hole 2', holesFrom(10, 11), 'first_tee', [], ['Neste hull · 1', 'Lever scorekort']],
     ['a start on hole 10 with hole 1 locked by a teammate', holesFrom(10, 9), 'first_tee', [1], ['Lever scorekort']],
+    ['a start on hole 10 with only hole 8 empty, locked by a teammate', holesFrom(10, 18).filter((hole) => hole !== 8), 'first_tee', [7, 8, 9], ['Lever scorekort']],
   ])('hole 18 in %s', (_what, holes, startType, lockedHoles, links) => {
     withLocalRows([{ strokes: 4 }, undefined, undefined, undefined]);
     render(<HoleClient {...baseProps({ currentHole: 18, entered: inTurn(holes), startType, lockedHoles })} />);
@@ -335,11 +336,19 @@ describe('HoleClient — bottom CTA', () => {
     expect(screen.getByRole('link', { name: /Neste hull|Lever scorekort/ }).textContent).toBe(label);
   });
 
+  it('hole 18 with nothing entered in an ordinary round has no row for hole 1', () => {
+    render(<HoleClient {...baseProps({ currentHole: 18 })} />);
+    expect(screen.queryByText('Lever scorekort')).toBeNull();
+  });
+
   // A row that comes with my number would push the number buttons up under the thumb.
-  it('hole 18 before hole 1 keeps the place of the delivery from the start, out of reach until my number is in', () => {
+  it.each<[string, number[], number[], StartType]>([
+    ['after 10 and 11', [10, 11], [10, 11], 'first_tee'],
+    ['in a shotgun that starts there', [], [18], 'shotgun'],
+  ])('hole 18 before hole 1 keeps the place of the delivery from the start, out of reach until my number is in: %s', (_what, first, then, startType) => {
     const show = (mine: { strokes: number } | undefined) => {
       withLocalRows([mine, undefined, undefined, undefined]);
-      const { unmount } = render(<HoleClient {...baseProps({ currentHole: 18, entered: inTurn([10, 11]) })} />);
+      const { unmount } = render(<HoleClient {...baseProps({ currentHole: 18, entered: inTurn(mine ? then : first), startType })} />);
       const row = screen.getByText('Lever scorekort').closest('a')!.parentElement!;
       const seen = { inReach: screen.queryByRole('link', { name: 'Lever scorekort' }) !== null, row: row.className, tag: row.outerHTML.replace(/ style="[^"]*"/, '') };
       unmount();

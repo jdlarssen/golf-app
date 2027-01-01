@@ -42,7 +42,7 @@ describe('holeOneIsNext', () => {
     ['from hole 1, hole 14 is skipped', played(1, 18, [14]), false],
     ['from hole 15', played(15, 4), true],
     ['from hole 18', played(18, 1), true],
-    ['nothing entered', played(1, 0), false],
+    ['nothing entered: the group starts where you stand', played(1, 0), true],
   ])('a shotgun %s: %s', (_what, entered, expected) => {
     expect(holeOneIsNext(18, HOLES, entered, 'shotgun')).toBe(expected);
   });
@@ -57,6 +57,15 @@ describe('holeOneIsNext', () => {
     ['from hole 1, holes 10–12 were entered first', new Map([...played(1, 17)].map(([hole, at]) => [hole, hole > 9 && hole < 13 ? -at : at])), false],
   ])('with the times, %s: %s', (_what, entered, expected) => {
     expect(holeOneIsNext(18, HOLES, entered)).toBe(expected);
+  });
+
+  it.each<[string, Map<number, number>, 'shotgun' | 'first_tee', number[], boolean]>([
+    ['from hole 10, hole 8 is empty and locked', played(10, 18, [8]), 'first_tee', [7, 8, 9], false],
+    ['from hole 10, hole 8 is locked and hole 5 is open', played(10, 18, [5, 8]), 'first_tee', [7, 8, 9], true],
+    ['a shotgun from hole 12, hole 10 is empty and locked', played(12, 18, [10]), 'shotgun', [7, 8, 9, 10, 11], false],
+    ['a shotgun from hole 12, the locked holes do not move the start', played(12, 7), 'shotgun', [10, 11], true],
+  ])('a hole a delivery has locked is done, %s', (_what, entered, startType, locked, expected) => {
+    expect(holeOneIsNext(18, HOLES, entered, startType, new Set(locked))).toBe(expected);
   });
 
   it('a shotgun of nine holes is as before', () => {

@@ -701,6 +701,18 @@ describe('Hole', () => {
       else expect(nav.setParams).toHaveBeenCalledWith({ holeNumber: 1 });
     });
 
+    // Da bytter ikke knappene plass når det første tallet er ført.
+    it.each<[string, 'shotgun' | 'first_tee', boolean]>([
+      ['shotgun fra hull 18: «Neste hull · 1» står fra første visning', 'shotgun', true],
+      ['en vanlig runde: bare leveringen står', 'first_tee', false],
+    ])('ingenting er ført, %s', async (_what, startType, shown) => {
+      mockState.bundle = { ...mockSoloBundle, game: { ...mockSoloBundle.game, gameMode: 'bingo_bango_bongo', startType } };
+      mockState.scores = [];
+      await renderHole(18);
+      await waitFor(() => expect(screen.getByTestId('hole-submit')).toBeTruthy());
+      expect(screen.queryByTestId('hole-next') !== null).toBe(shown);
+    });
+
     it('et slag makkeren har på hull 1, gir levering', async () => {
       mockState.scores = [...strokes(upTo(10, 18)), ...strokes([1], ['mate'])];
       await renderHole(18);
@@ -1973,6 +1985,22 @@ describe('Hole', () => {
       expect(screen.getByTestId('hole-locked')).toHaveTextContent(
         'Laget har levert, så slagene er låst. Du må fortsatt levere ditt eget kort.',
       );
+    });
+
+    // #3174: et hull makkerens levering har låst, er ikke igjen for meg.
+    it('fra hull 10, og bare et låst hull 8 er tomt: hull 18 leverer', async () => {
+      mockState.bundle = {
+        ...mockPatsomeBundle,
+        players: mockPatsomeBundle.players.map((p) =>
+          p.userId === 'makker' ? { ...p, submittedAt: '2026-08-30T12:00:00.000Z' } : p,
+        ),
+      };
+      mockState.scores = roundFrom(10)
+        .filter((row) => row.userId === 'me' && row.holeNumber !== 8)
+        .map((row) => (row.holeNumber > 6 ? { ...row, userId: 'makker', id: `${GAME_ID}#makker#${row.holeNumber}` } : row));
+      await renderHole(18);
+      await waitFor(() => expect(screen.getByTestId('hole-submit')).toBeTruthy());
+      expect(screen.queryByTestId('hole-next')).toBeNull();
     });
 
     it('velgeren står på hull 13, ikke på hull 12, og et trykk gjelder laget mitt', async () => {
