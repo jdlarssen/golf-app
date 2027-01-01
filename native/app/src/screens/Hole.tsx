@@ -1124,13 +1124,14 @@ function HoleView({
     ((toFrontNine && allHolesFilled) || holeOneIsNext(holeNumber, toFrontNine ? roundHoles : ownHoles, groupHoles));
   // #3199: gikk gruppa fra hull 10, er hull 9 det siste, og leveringen står der som ellers på hull 18.
   // Den som fører for andre, beholder «Neste hull».
+  // #3174: et fullt kort i en shotgun viser ikke hvor gruppa startet. Da står leveringen på hvert hull, som på nettsiden.
   const endsHere =
     holeNumber !== lastOwnHole &&
     !scribe &&
     canDeliver &&
     me.submitted_at == null &&
     allHolesFilled &&
-    groupOrder(ownHoles, bundle.game.startType ?? 'first_tee', entered).at(-1) === holeNumber;
+    (bundle.game.startType === 'shotgun' || groupOrder(ownHoles, 'first_tee', entered).at(-1) === holeNumber);
   const deliversHere = holeNumber === lastOwnHole || endsHere;
   // #3174: stripa sier «mangler score» om hullene gruppa har gått forbi. På en delt cup-dag er det
   // begge halvdelene. Er ingenting ført, gikk gruppa ut på hullet du står på.

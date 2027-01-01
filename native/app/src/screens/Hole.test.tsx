@@ -735,6 +735,39 @@ describe('Hole', () => {
     });
   });
 
+  // #3174: er alle hullene ført i en shotgun, er leveringen neste, hvor enn gruppa startet.
+  describe('siste hull i en shotgun', () => {
+    const shotgun = (scores: ReturnType<typeof roundFrom>) => {
+      mockState.bundle = { ...mockSoloBundle, game: { ...mockSoloBundle.game, startType: 'shotgun' } };
+      mockState.scores = scores;
+    };
+
+    it.each<[string, number, number]>([
+      ['hull 4 med start på 5', 5, 4],
+      ['hull 17 med start på 18', 18, 17],
+      ['hull 18 med start på 1', 1, 18],
+    ])('%s: den store knappen leverer, og lista har ingen knapp', async (_what, start, last) => {
+      shotgun(roundFrom(start));
+      const nav = await renderHole(last);
+      await waitFor(() => expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent('Lever scorekort'));
+      expect(screen.queryByTestId('hole-submit')).toBeNull();
+      await fireEvent.press(screen.getByTestId('score-rail-next-hole'));
+      expect(nav.navigate).toHaveBeenCalledWith('Scorecard', { gameId: GAME_ID });
+    });
+
+    it('et slag på starthullet er rettet til slutt: hull 4 leverer fortsatt', async () => {
+      shotgun(roundFrom(5).map((row) => (row.holeNumber === 5 ? { ...row, clientUpdatedAt: '2026-08-30T20:00:00.000Z' } : row)));
+      await renderHole(4);
+      await waitFor(() => expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent('Lever scorekort'));
+    });
+
+    it('et hull mangler slag: «Neste hull» står', async () => {
+      shotgun(roundFrom(5).filter((row) => row.holeNumber !== 9));
+      await renderHole(4);
+      await waitFor(() => expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent('Neste hull'));
+    });
+  });
+
   // #3174: stripa følger rekkefølgen gruppa går i (`groupOrder`), ikke hullnumrene.
   describe('hullstripa: hull som mangler score', () => {
     const MISSING = /^Hull \d+ – mangler score$/;
@@ -1381,6 +1414,16 @@ describe('Hole', () => {
   // #3199
   it('sollys: siste slag på hull 9 i en runde fra hull 10 gir levering, ikke et hopp til hull 10', async () => {
     const navigation = await lastScoreInSunlight(9, roundFrom(10));
+    await waitFor(() => expect(screen.getByTestId('score-rail-all-scored')).toBeTruthy());
+    await wait(2300);
+    expect(screen.queryByTestId('score-rail-countdown-text')).toBeNull();
+    expect(navigation.setParams).not.toHaveBeenCalled();
+    expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent('Lever scorekort');
+  }, 10000);
+
+  it('sollys: siste slag på hull 4 i en shotgun fra hull 5 gir levering, ikke et hopp til hull 5', async () => {
+    mockState.bundle = { ...mockSoloBundle, game: { ...mockSoloBundle.game, startType: 'shotgun' } };
+    const navigation = await lastScoreInSunlight(4, roundFrom(5));
     await waitFor(() => expect(screen.getByTestId('score-rail-all-scored')).toBeTruthy());
     await wait(2300);
     expect(screen.queryByTestId('score-rail-countdown-text')).toBeNull();
