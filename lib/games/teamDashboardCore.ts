@@ -34,6 +34,7 @@ import {
   SHORT_ID_PATTERN,
   type AcceptDeclineError,
   type AcceptDeclineResult,
+  type TeamSlotFailReason,
 } from '@/lib/games/teamRegistrationCore';
 import { flightForTeam, type TeamPlayer } from '@/lib/games/teamScope';
 import { organiserSaidNo, wasTurnedDown } from '@/lib/games/turnedDown';
@@ -97,7 +98,16 @@ export type AddTeamMemberError =
   | 'team_full'
   | 'teammate_not_friend'
   | 'already_registered'
+  /** #3192: a request in the round, and no place. Never says what became of it. */
+  | 'friend_unavailable'
   | 'db_error';
+
+const SLOT_ERROR: Record<TeamSlotFailReason, AddTeamMemberError> = {
+  alreadyRegistered: 'already_registered',
+  unavailable: 'friend_unavailable',
+  dbError: 'db_error',
+  unexpected: 'db_error',
+};
 
 export type AddTeamMemberResult =
   | {
@@ -800,7 +810,18 @@ export async function addTeamMemberCore(
     return { ok: false, error: 'db_error' };
   }
   if (existingReq) {
-    return { ok: false, error: 'already_registered' };
+    const { data: seat, error: seatError } = await admin
+      .from('game_players')
+      .select('user_id')
+      .eq('game_id', game.id)
+      .eq('user_id', friendId)
+      .is('withdrawn_at', null)
+      .maybeSingle<{ user_id: string }>();
+    if (seatError) {
+      console.error('[addTeamMember] friend seat lookup failed', { gameId: game.id, error: seatError });
+      return { ok: false, error: 'db_error' };
+    }
+    return { ok: false, error: seat ? 'already_registered' : 'friend_unavailable' };
   }
 
   // The captain's team and flight. ASSUMPTION (#2840): the roster row follows
@@ -852,7 +873,7 @@ export async function addTeamMemberCore(
   if (!slot.ok) {
     return {
       ok: false,
-      error: slot.reason === 'alreadyRegistered' ? 'already_registered' : 'db_error',
+      error: SLOT_ERROR[slot.reason],
     };
   }
 

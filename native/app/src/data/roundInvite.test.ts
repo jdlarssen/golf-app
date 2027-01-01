@@ -124,6 +124,12 @@ describe('fetchRoundInvite', () => {
     });
   });
 
+  it('#3192: vennene med plass i runden leses når serveren sender dem', async () => {
+    respondWith(200, { ...VIEW, offer: 'web', teamSignup: { ...FORM, inRoundFriendIds: ['f9', 7] } });
+    const result = await invite().fetchRoundInvite(SHORT_ID);
+    expect(result.ok && result.view.teamSignup).toEqual({ ...FORM, inRoundFriendIds: ['f9'] });
+  });
+
   it('#3192: en ukjent grunn til at svaret er stengt, er fortsatt stengt', async () => {
     respondWith(200, { ...VIEW, offer: 'web', teamSignup: { ...INVITED, closed: 'noe_nytt' }, hasTeamPage: true });
     const result = await invite().fetchRoundInvite(SHORT_ID);

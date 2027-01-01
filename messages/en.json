@@ -7433,6 +7433,7 @@
     "teamSuccessFailedFix": "You can fix them from the team dashboard.",
     "slotFailReason": {
       "alreadyRegistered": "Already signed up",
+      "unavailable": "Can't be added",
       "dbError": "Something went wrong. Try again.",
       "unexpected": "Something went wrong"
     },
@@ -7540,7 +7541,8 @@
       "search": "Search your friends",
       "addFriend": "Add friend",
       "addFirstFriend": "Add a friend",
-      "unavailable": "Already in the round",
+      "inRound": "Already in the round",
+      "unavailable": "Can't be added",
       "onTeam": "On the team",
       "noHit": "None of your friends is called \"{query}\".",
       "showAll": "Show all {count}",
@@ -7606,7 +7608,8 @@
       "transferred": "{firstName} is captain now.",
       "added": "{firstName} is added and gets a notification.",
       "inviteTitle": "{firstName} wants you on the team",
-      "friendTaken": "That friend is already in the round."
+      "friendTaken": "That friend is already in the round.",
+      "friendUnavailable": "This friend can't be added to the team. Ask the organiser."
     }
   },
   "aiConsent": {

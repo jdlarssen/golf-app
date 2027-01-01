@@ -150,7 +150,7 @@ const JOIN_EFFECTS: readonly unknown[] = ['instant', 'approval'] satisfies AppTe
 function readTeamSignup(value: unknown): AppTeamSignup | null {
   if (!isRecord(value)) return null;
   if (value.kind === 'form') {
-    const { teamSize, nameMin, nameMax, suggestedName, unavailableFriendIds } = value;
+    const { teamSize, nameMin, nameMax, suggestedName, unavailableFriendIds, inRoundFriendIds } = value;
     if (
       typeof teamSize !== 'number' ||
       typeof nameMin !== 'number' ||
@@ -167,6 +167,9 @@ function readTeamSignup(value: unknown): AppTeamSignup | null {
       nameMax,
       suggestedName,
       unavailableFriendIds: unavailableFriendIds.filter((id): id is string => typeof id === 'string'),
+      ...(Array.isArray(inRoundFriendIds)
+        ? { inRoundFriendIds: inRoundFriendIds.filter((id): id is string => typeof id === 'string') }
+        : {}),
     };
   }
   if (value.kind === 'invited') {
@@ -310,6 +313,7 @@ const TEAM_REFUSAL_CODES: ReadonlySet<unknown> = new Set(Object.keys(TEAM_REFUSA
 
 const SLOT_REASONS: readonly unknown[] = [
   'alreadyRegistered',
+  'unavailable',
   'dbError',
   'unexpected',
 ] satisfies Extract<AppTeamSlotResult, { ok: false }>['reason'][];

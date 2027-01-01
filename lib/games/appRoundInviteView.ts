@@ -71,6 +71,8 @@ export type AppTeamSignupForm = {
   /** «Martins lag», from your first name (`suggestTeamName`). */
   suggestedName: string;
   unavailableFriendIds: string[];
+  /** #3192: those of them with a place in the round. An older server does not send it. */
+  inRoundFriendIds?: string[];
 };
 
 /** One person on the team you were put on. Names as the team page shows them. */
@@ -115,7 +117,7 @@ export type AppTeamSlotResult =
       ok: false;
       userId: string;
       name: string | null;
-      reason: 'alreadyRegistered' | 'dbError' | 'unexpected';
+      reason: 'alreadyRegistered' | 'unavailable' | 'dbError' | 'unexpected';
     };
 
 /**
@@ -263,7 +265,8 @@ export type AppTeamPageTeam = {
  * `unavailableFriendIds` (as in `AppTeamSignupForm`), so «Velg en venn» can
  * grey out friends who are in the round already.
  */
-export type AppTeamPageResponse = AppTeamPageView & { unavailableFriendIds?: string[] };
+export type AppTeamPageResponse = AppTeamPageView &
+  Partial<Pick<AppTeamSignupForm, 'unavailableFriendIds' | 'inRoundFriendIds'>>;
 
 /** What the view reads of a game. Spelled out: the app reads this file's types. */
 export type AppRoundInviteViewGame = {

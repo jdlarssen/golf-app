@@ -41,7 +41,7 @@ const FRIENDS: FriendItem[] = [
 
 const SHORT_ID = 'abcd2345';
 
-async function renderPicker(replaceRequestId: string | null = null) {
+async function renderPicker(replaceRequestId: string | null = null, inRoundFriendIds: string[] | undefined = ['eirik']) {
   const params = {
     shortId: SHORT_ID,
     teamName: 'Birdie-jegerne',
@@ -49,6 +49,7 @@ async function renderPicker(replaceRequestId: string | null = null) {
     replaceRequestId,
     teamUserIds: ['meg', 'ola'],
     unavailableFriendIds: ['ola', 'eirik'],
+    inRoundFriendIds,
   };
   const navigation = stackNavigation([{ name: 'Home' }, { name: 'TeamPage', params: { shortId: SHORT_ID } }, { name: 'TeamSlotPicker', params }]);
   const props = { navigation, route: { key: 'pick', name: 'TeamSlotPicker', params } };
@@ -71,6 +72,12 @@ it('venner på laget og i runden står bleke med grunnen, og «Legg til venn» s
   expect(screen.getByTestId('team-slot-friend-eirik')).toHaveProp('accessibilityLabel', 'Eirik Dahl, Alt påmeldt i runden');
   expect(screen.getByTestId('team-slot-friend-ingrid')).not.toBeDisabled();
   expect(screen.getByTestId('team-slot-submit')).toHaveTextContent('Velg en venn');
+});
+
+it('#3192: en venn uten plass i runden som ikke kan velges, er blek uten at grunnen står', async () => {
+  await renderPicker(null, []);
+  expect(screen.getByTestId('team-slot-friend-eirik')).toHaveProp('accessibilityLabel', 'Eirik Dahl, Kan ikke legges til');
+  expect(screen.getByTestId('team-slot-friend-eirik')).toBeDisabled();
 });
 
 it('#2840: vennene du kan velge står først, de bleke sist (tegningen)', async () => {

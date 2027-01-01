@@ -307,7 +307,8 @@ export type RootStackParamList = {
   /**
    * #2840: «Velg en venn» og «Bytt med en venn». `replaceRequestId` er raden som byttes
    * ut (en som takket nei). `teamUserIds` er de som står på laget, og
-   * `unavailableFriendIds` vennene som alt er i runden, så lista kan gråe dem ut.
+   * `unavailableFriendIds` vennene som ikke kan velges, så lista kan gråe dem ut.
+   * `inRoundFriendIds` er de av dem som har plass i runden (#3192).
    */
   TeamSlotPicker: {
     shortId: string;
@@ -316,6 +317,7 @@ export type RootStackParamList = {
     replaceRequestId: string | null;
     teamUserIds: string[];
     unavailableFriendIds: string[];
+    inRoundFriendIds?: string[];
   };
   /**
    * Terminlista (#2838): «Finn turneringer», åpne runder sortert på dag. `filter`

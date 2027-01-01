@@ -116,7 +116,7 @@ beforeEach(() => {
   fake.reset();
   core.loadTeamDashboard.mockResolvedValue(CAPTAIN_VIEW);
   core.onTeamPageVisit.mockResolvedValue(undefined);
-  readUnavailableFriendIds.mockResolvedValue([FRIEND]);
+  readUnavailableFriendIds.mockResolvedValue({ unavailableFriendIds: [FRIEND], inRoundFriendIds: [] });
   for (const name of WRITES) core[name].mockResolvedValue({ ok: true });
 });
 
@@ -132,7 +132,7 @@ describe('GET /api/pamelding/[shortId]/lag', () => {
   it('the team page\'s view for the caller, then the visit is recorded as on the web', async () => {
     const res = await get();
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ...CAPTAIN_VIEW, unavailableFriendIds: [FRIEND] });
+    expect(await res.json()).toEqual({ ...CAPTAIN_VIEW, unavailableFriendIds: [FRIEND], inRoundFriendIds: [] });
     expect(core.loadTeamDashboard).toHaveBeenCalledWith(SHORT_ID, ME);
     expect(readUnavailableFriendIds).toHaveBeenCalledWith(GAME_ID, ME);
     expect(core.onTeamPageVisit).toHaveBeenCalledWith(GAME_ID, ME);
@@ -265,6 +265,7 @@ describe('POST /api/pamelding/[shortId]/lag', () => {
     ['addTeamMemberCore', 'add', 'teammate_not_friend', 403, { error: 'teammate_not_friend' }],
     ['addTeamMemberCore', 'add', 'team_full', 409, { error: 'team_full' }],
     ['addTeamMemberCore', 'add', 'already_registered', 409, { error: 'already_registered' }],
+    ['addTeamMemberCore', 'add', 'friend_unavailable', 409, { error: 'already_registered', reason: 'friend_unavailable' }],
     ['addTeamMemberCore', 'add', 'signup_closed', 409, { error: 'signup_closed' }],
     ['addTeamMemberCore', 'add', 'not_found', 404, { error: 'not_found' }],
     ['addTeamMemberCore', 'add', 'db_error', 500, { error: 'db_error' }],

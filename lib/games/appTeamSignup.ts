@@ -1,6 +1,6 @@
 import 'server-only';
 import { readFriendIds } from '@/lib/friends/getFriendIds';
-import type { AppTeamSignup, AppTeamSignupMember } from '@/lib/games/appRoundInviteView';
+import type { AppTeamSignup, AppTeamSignupForm, AppTeamSignupMember } from '@/lib/games/appRoundInviteView';
 import type { ShortIdGame } from '@/lib/games/getGameByShortId';
 import { TEAM_NAME_MAX, TEAM_NAME_MIN } from '@/lib/games/registration';
 import { teamSignupFor, type SignupView } from '@/lib/games/signupOffer';
@@ -66,7 +66,7 @@ async function loadForm(
   const teamSize = resolveTeamSize(game.mode_config as { team_size?: number });
   if (teamSize === null) return null;
 
-  const [firstName, unavailableFriendIds] = await Promise.all([
+  const [firstName, unavailableFriends] = await Promise.all([
     readFirstName(userId),
     readUnavailableFriendIds(game.id, userId),
   ]);
@@ -76,7 +76,7 @@ async function loadForm(
     nameMin: TEAM_NAME_MIN,
     nameMax: TEAM_NAME_MAX,
     suggestedName: suggestTeamName(firstName),
-    unavailableFriendIds,
+    ...unavailableFriends,
   };
 }
 
@@ -97,8 +97,14 @@ async function readFirstName(userId: string): Promise<string> {
  * long friend list never meets PostgREST's `.in()` URL limit; a round has at
  * most a few hundred rows. The team page's «Velg en venn» reads the same list
  * (`GET /api/pamelding/[shortId]/lag`).
+ *
+ * #3192: `inRoundFriendIds` are those of them with a place in the round. For the
+ * rest the captain is only told that they cannot be added, never why.
  */
-export async function readUnavailableFriendIds(gameId: string, userId: string): Promise<string[]> {
+export async function readUnavailableFriendIds(
+  gameId: string,
+  userId: string,
+): Promise<Required<Pick<AppTeamSignupForm, 'unavailableFriendIds' | 'inRoundFriendIds'>>> {
   const admin = getAdminClient();
   const [friendIds, players, requests] = await Promise.all([
     readFriendIds(userId),
@@ -119,8 +125,12 @@ export async function readUnavailableFriendIds(gameId: string, userId: string): 
   if (players.error) throw players.error;
   if (requests.error) throw requests.error;
 
-  const taken = new Set([...(players.data ?? []), ...(requests.data ?? [])].map((r) => r.user_id));
-  return friendIds.filter((id) => taken.has(id));
+  const seated = new Set((players.data ?? []).map((r) => r.user_id));
+  const asked = new Set((requests.data ?? []).map((r) => r.user_id));
+  return {
+    unavailableFriendIds: friendIds.filter((id) => seated.has(id) || asked.has(id)),
+    inRoundFriendIds: friendIds.filter((id) => seated.has(id)),
+  };
 }
 
 /**

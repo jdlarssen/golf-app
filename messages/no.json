@@ -7433,6 +7433,7 @@
     "teamSuccessFailedFix": "Du kan fikse dem fra lagoversikten.",
     "slotFailReason": {
       "alreadyRegistered": "Allerede påmeldt",
+      "unavailable": "Kan ikke legges til",
       "dbError": "Noe gikk galt. Prøv igjen.",
       "unexpected": "Uventet feil"
     },
@@ -7540,7 +7541,8 @@
       "search": "Søk i vennene",
       "addFriend": "Legg til venn",
       "addFirstFriend": "Legg til en venn",
-      "unavailable": "Alt påmeldt i runden",
+      "inRound": "Alt påmeldt i runden",
+      "unavailable": "Kan ikke legges til",
       "onTeam": "På laget",
       "noHit": "Ingen av vennene dine heter «{query}».",
       "showAll": "Vis alle {count}",
@@ -7606,7 +7608,8 @@
       "transferred": "{firstName} er kaptein nå.",
       "added": "{firstName} er lagt til og får et varsel.",
       "inviteTitle": "{firstName} vil ha deg med på laget",
-      "friendTaken": "Vennen er alt påmeldt i runden."
+      "friendTaken": "Vennen er alt påmeldt i runden.",
+      "friendUnavailable": "Denne vennen kan ikke legges til på laget. Spør arrangøren."
     }
   },
   "aiConsent": {

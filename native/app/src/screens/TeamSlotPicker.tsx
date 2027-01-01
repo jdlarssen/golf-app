@@ -36,12 +36,12 @@ import {
   pickerMeta,
 } from '../lib/teamPageCopy';
 import { useReadAloud } from '../lib/useReadAloud';
-import { TEAM_SIGNUP_TEXT, friendTeamLine, noHitLine } from '../lib/teamSignupCopy';
+import { TEAM_SIGNUP_TEXT, friendTeamLine, noHitLine, takenFriendLine } from '../lib/teamSignupCopy';
 import type { ScreenProps } from '../navigation';
 import { FONTS, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 
 export function TeamSlotPicker({ navigation, route }: ScreenProps<'TeamSlotPicker'>) {
-  const { shortId, teamName, open, replaceRequestId, teamUserIds, unavailableFriendIds } = route.params;
+  const { shortId, teamName, open, replaceRequestId, teamUserIds, unavailableFriendIds, inRoundFriendIds } = route.params;
   const { colors } = useTheme();
   const bottomInset = useBottomInsetUnlessKeyboard();
   const { friends, reload, retry: retryFriends } = useFriends();
@@ -159,7 +159,7 @@ export function TeamSlotPicker({ navigation, route }: ScreenProps<'TeamSlotPicke
                     const reason = onTeam.has(friend.id)
                       ? TEAM_PAGE_TEXT.onTeam
                       : taken.has(friend.id)
-                        ? TEAM_SIGNUP_TEXT.unavailable
+                        ? takenFriendLine(friend.id, inRoundFriendIds)
                         : null;
                     return (
                       <FriendRow

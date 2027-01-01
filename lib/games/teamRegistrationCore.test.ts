@@ -424,7 +424,7 @@ describe('submitTeamRegistrationCore — writes', () => {
     spy.mockRestore();
   });
 
-  it('a friend already in the round (child insert 23505) → slot alreadyRegistered, the rest goes on', async () => {
+  it('a friend with a request and no place in the round (child insert 23505) → slot unavailable, the rest goes on', async () => {
     getGameByShortIdMock.mockResolvedValue(makeGame({ mode_config: { ...PAIRS, team_size: 3 } }));
     adminMock = buildSupabaseMock(
       [
@@ -443,7 +443,7 @@ describe('submitTeamRegistrationCore — writes', () => {
 
     const result = await submit([FRIEND_A, FRIEND_B]);
     expect(result.ok && result.slotResults).toEqual([
-      { ok: false, userId: FRIEND_A, reason: 'alreadyRegistered' },
+      { ok: false, userId: FRIEND_A, reason: 'unavailable' },
       { ok: true, outcome: 'known_added', userId: FRIEND_B },
     ]);
   });

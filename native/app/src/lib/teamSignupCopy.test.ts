@@ -143,6 +143,7 @@ describe('invitasjonen og svaret', () => {
   it.each([
     [{ ok: true as const, userId: 'u', name: 'Ola' }, 'Får varsel'],
     [{ ok: false as const, userId: 'u', name: 'Per', reason: 'alreadyRegistered' as const }, 'Er alt påmeldt'],
+    [{ ok: false as const, userId: 'u', name: 'Per', reason: 'unavailable' as const }, 'Kan ikke legges til'],
     [{ ok: false as const, userId: 'u', name: 'Per', reason: 'dbError' as const }, 'Ble ikke lagt til'],
   ])('%j → %s', (result, label) => {
     expect(slotResultLabel(result)).toBe(label);

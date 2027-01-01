@@ -37,6 +37,7 @@ const INGRID: TeamPickerFriend = {
   hcp: null,
   stats: null,
   unavailable: false,
+  inRound: false,
 };
 
 function renderTeam(

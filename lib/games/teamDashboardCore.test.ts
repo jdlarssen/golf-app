@@ -871,6 +871,25 @@ describe('#2840: addTeamMemberCore — fill a free seat with a friend', () => {
     expect(anyWrites()).toEqual([]);
   });
 
+  // #3192: one answer for every request without a place in the round, so it does not say which it is.
+  it.each([
+    ['waits for the organiser', { status: 'pending' }, null, 'friend_unavailable'],
+    ['was turned down', { status: 'rejected' }, null, 'friend_unavailable'],
+    ['was withdrawn', { status: 'withdrawn' }, null, 'friend_unavailable'],
+    ['was approved, and the player has a place', { status: 'approved' }, { user_id: FRIEND_ID }, 'already_registered'],
+  ])('a friend whose request %s → %o, place %o → %s, nothing written', async (_label, request, seat, error) => {
+    adminMock = buildSupabaseMock([
+      activeCaptain(),
+      team(),
+      noSeats,
+      liveFriend,
+      { data: { id: 'their-request', ...request }, error: null },
+      { data: seat, error: null },
+    ]);
+    expect(await add()).toEqual({ ok: false, error });
+    expect(anyWrites()).toEqual([]);
+  });
+
   it('the roster row cannot be written → db_error, the child row deleted again, no invite', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     adminMock = buildSupabaseMock([

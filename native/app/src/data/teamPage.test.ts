@@ -92,6 +92,12 @@ describe('fetchTeamPage', () => {
     expect((old as { view: { game: object } }).view.game).not.toHaveProperty('timezone');
   });
 
+  it('#3192: vennene med plass i runden leses når serveren sender dem', async () => {
+    respondWith(200, { ...CAPTAIN, inRoundFriendIds: ['u9', 7] });
+    const page = await teamPage().fetchTeamPage(SHORT_ID);
+    expect(page.ok && page.view).toMatchObject({ inRoundFriendIds: ['u9'] });
+  });
+
   it('en eldre server uten lagstørrelse, tid og venner gir ingen ledige plasser og ingen grå venner', async () => {
     const { teamSize: _s, teeOffAt: _t, ...oldGame } = GAME;
     const { unavailableFriendIds: _u, ...older } = CAPTAIN;
@@ -224,6 +230,9 @@ describe('handlingene', () => {
     [404, { error: 'not_found' }, 'not_found'],
     [409, { error: 'captain_is_guest' }, 'captain_is_guest'],
     [409, { error: 'team_full' }, 'team_full'],
+    // #3192: `reason` når appen kjenner den, ellers `error`.
+    [409, { error: 'already_registered', reason: 'friend_unavailable' }, 'friend_unavailable'],
+    [409, { error: 'already_registered', reason: 'noe_nytt' }, 'already_registered'],
     [409, { error: 'noe_nytt' }, 'db_error'],
     [500, { error: 'db_error' }, 'db_error'],
     [200, { status: 'noe_nytt' }, 'db_error'],
