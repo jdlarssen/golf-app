@@ -23,6 +23,8 @@ describe('TeamFlightLine', () => {
     ['stroke play without a flight', 'solo_strokeplay', 1, null, null, null, ''],
     // The number is a seat or a slot here, not a team.
     ['a mini cup', 'mini_cup', 1, null, 3, 1, 'Flight 1'],
+    ['Byttelag', 'mixed_round', 1, null, 3, 1, 'Flight 1'],
+    ['Byttelag before anyone has a seat', 'mixed_round', 1, null, null, null, ''],
     ['Wolf', 'wolf', 1, null, 3, 3, ''],
     ['Round Robin', 'round_robin', 1, null, 3, 3, ''],
     // …and a side in a match.

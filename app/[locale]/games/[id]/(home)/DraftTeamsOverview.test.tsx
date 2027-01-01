@@ -56,4 +56,13 @@ describe('DraftTeamsOverview without teams (#3199)', () => {
     expect(screen.getByText('b')).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/Lag/);
   });
+
+  it('lists the four in byttelag in the order of their seats (#3209)', async () => {
+    rows.value = [row('Selma', 1), row('Aksel', 2), row('Tuva', 3), row('Even', 4)];
+    const { container } = render(
+      await DraftTeamsOverview({ gameId: 'g1', currentUserId: 'Selma', isMatchplay: false, seatsOnly: true }),
+    );
+    expect(container.textContent).not.toMatch(/Lag/);
+    expect(screen.getAllByText(/^(Selma|Aksel|Tuva|Even)/).map((el) => el.firstChild?.textContent)).toEqual(['Selma', 'Aksel', 'Tuva', 'Even']);
+  });
 });

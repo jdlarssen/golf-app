@@ -41,6 +41,7 @@ vi.mock('./DraftTeamsOverview', () => ({
 vi.mock('./CupStandingsLink', () => ({ CupStandingsLink: () => null }));
 vi.mock('../KnockoutLink', () => ({ KnockoutLink: () => null }));
 
+import { MIXED_ROUND_READY_SETUPS } from '@/lib/games/mixedRound';
 import GameHomePage from './page';
 import { OrganiserGameView } from './OrganiserGameView';
 
@@ -203,6 +204,7 @@ describe('the players in a draft on the game page', () => {
     ['a match', { game_mode: 'singles_matchplay', mode_config: { kind: 'singles_matchplay', team_size: 1 } }, 'Sider', 'teams'],
     ['stroke play', {}, 'Spillere', 'seats'],
     ['Wolf', { game_mode: 'wolf', mode_config: { kind: 'wolf' } }, 'Spillere', 'seats'],
+    ['Byttelag', { game_mode: 'mixed_round', mode_config: MIXED_ROUND_READY_SETUPS.three_by_six }, 'Spillere', 'seats'],
   ])('%s', async (_what, over, label, list) => {
     vi.mocked(getGameWithPlayers).mockResolvedValue({ game: game('draft', over), players: [me] } as never);
     const { getByTestId } = render(
@@ -211,5 +213,21 @@ describe('the players in a draft on the game page', () => {
     const players = getByTestId('draft-players');
     expect(players).toHaveTextContent(list);
     expect(players.previousElementSibling).toHaveTextContent(new RegExp(`^${label}$`));
+  });
+});
+
+// #3209: in Byttelag you play on a team on many holes, and `team_number` is a seat.
+describe('a finished round on the game page', () => {
+  it.each([
+    ['stroke play', {}, true],
+    ['Byttelag', { game_mode: 'mixed_round', mode_config: MIXED_ROUND_READY_SETUPS.three_by_six }, false],
+  ])('%s', async (_what, over, alone) => {
+    vi.mocked(getGameWithPlayers).mockResolvedValue({ game: game('finished', over), players: [me] } as never);
+    const { container, getByTestId } = render(
+      await GameHomePage({ params: Promise.resolve({ id: 'g1', locale: 'no' }), searchParams: Promise.resolve({}) } as never),
+    );
+    expect(/uten lag/.test(container.textContent ?? '')).toBe(alone);
+    expect(container.textContent).not.toMatch(/Lag 1/);
+    expect(getByTestId('game-home-handicap-value')).toHaveTextContent('10');
   });
 });

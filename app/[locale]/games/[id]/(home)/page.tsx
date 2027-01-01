@@ -1332,6 +1332,7 @@ export default async function GameHomePage({
 
   const isActive = game.status === 'active';
   const isDraft = game.status === 'draft';
+  const isMixedRound = game.game_mode === 'mixed_round';
   const isFinished = game.status === 'finished';
   const draftTeeOffDate =
     isDraft && game.scheduled_tee_off_at
@@ -1493,7 +1494,7 @@ export default async function GameHomePage({
                   mode: cardModeOf(game.game_mode, game.mode_config),
                   seat: me.team_number,
                 })}
-                pointsStand={game.game_mode === 'mixed_round'}
+                pointsStand={isMixedRound}
               />
             ) : (
               <Suspense fallback={<PrimaryCtaSkeleton />}>
@@ -1690,9 +1691,12 @@ export default async function GameHomePage({
                   // Nines, Round Robin, Acey Deucey, solo slagspill).
                   <>
                     <p className="text-sm text-text font-serif">{modeLabel}</p>
-                    <p className="text-xs text-muted mt-1">
-                      {t('soloIndividual')}
-                    </p>
+                    {/* #3209: in Byttelag you are on a team on many of the holes. */}
+                    {!isMixedRound && (
+                      <p className="text-xs text-muted mt-1">
+                        {t('soloIndividual')}
+                      </p>
+                    )}
                     <dl className="grid grid-cols-[1fr_auto] gap-y-1.5 text-sm mt-2">
                       <dt className="text-muted">{handicapLabel}</dt>
                       <dd className="score-num text-text text-right" data-testid="game-home-handicap-value">
