@@ -29,6 +29,9 @@ export type ScoresState = 'waiting' | 'failed' | 'fetched';
  *   `live` abonnerer hooken også på `subscribeGameTeeShots`; etterpå leses de
  *   lokale utslagene på nytt med denne (`useTeamTeeShots().reload`). Uten den
  *   spørres det aldri etter utslag.
+ * @param opts.delivery #3199: stempelet til den siste leveringen skjermen kjenner. Et nytt
+ *   stempel gjør at slagene hentes på nytt, og `scoresState` venter på det svaret. Uten
+ *   den gjelder én henting per spill. `null`: runden er ikke lest, og ingenting hentes ennå.
  * @returns `seedFailed`: siste henting feilet (typisk uten nett). Tavla sier
  *   det med en linje, så et resultat fra bare telefonens slag ikke ser ferdig ut.
  *   `scoresState`: om slagene er hentet siden skjermen ble åpnet. Til da kan et
@@ -40,17 +43,18 @@ export type ScoresState = 'waiting' | 'failed' | 'fetched';
 export function useScoreCatchUp(
   gameId: string,
   reload: () => Promise<unknown>,
-  opts: { live?: boolean; reloadTeeShots?: () => Promise<void> } = {},
+  opts: { live?: boolean; reloadTeeShots?: () => Promise<void>; delivery?: string | null } = {},
 ): { seedFailed: boolean; scoresState: ScoresState; retry: () => void } {
   const live = opts.live ?? false;
   const reloadTeeShots = opts.reloadTeeShots;
   const [seedFailed, setSeedFailed] = useState(false);
-  // Per spill: et sent svar for forrige spill rører ikke det nye.
+  // Per spill (og levering): et sent svar for det forrige rører ikke det nye.
+  const stateKey = opts.delivery ? `${gameId}#${opts.delivery}` : gameId;
   const [states, setStates] = useState<Readonly<Record<string, ScoresState>>>({});
   const mark = useCallback(
     (state: ScoresState) =>
-      setStates((all) => (all[gameId] === 'fetched' || all[gameId] === state ? all : { ...all, [gameId]: state })),
-    [gameId],
+      setStates((all) => (all[stateKey] === 'fetched' || all[stateKey] === state ? all : { ...all, [stateKey]: state })),
+    [stateKey],
   );
   const [retries, setRetries] = useState(0);
   useEffect(() => {
@@ -62,7 +66,9 @@ export function useScoreCatchUp(
 
   // Kjedene avviser aldri: en feilet henting lar de lokale radene stå, og
   // basen leses uansett.
+  const holdOff = opts.delivery === null;
   const seed = useCallback(() => {
+    if (holdOff) return;
     const thisAttempt = ++attempt.current;
     const settled = (fetching: Promise<unknown>) => fetching.then(() => true, () => false);
     const read = (reading: Promise<unknown> | undefined) =>
@@ -82,7 +88,7 @@ export function useScoreCatchUp(
       if (fetched && shown) mark('fetched');
       else if (thisAttempt === attempt.current) mark('failed');
     });
-  }, [gameId, reload, reloadTeeShots, mark]);
+  }, [gameId, reload, reloadTeeShots, mark, holdOff]);
 
   const retry = useCallback(() => {
     mark('waiting');
@@ -116,5 +122,5 @@ export function useScoreCatchUp(
   useFocusEffect(seed);
   useOnResume(seed);
 
-  return { seedFailed, scoresState: states[gameId] ?? 'waiting', retry };
+  return { seedFailed, scoresState: states[stateKey] ?? 'waiting', retry };
 }
