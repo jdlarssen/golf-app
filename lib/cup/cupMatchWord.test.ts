@@ -49,6 +49,10 @@ it('the web’s texts say match, not kamp', () => {
   expect(found).toEqual([]);
 });
 
+it('the three parts of a Nassau are not matches either', () => {
+  expect(texts(no).filter(([path, text]) => /nassau/i.test(path) && /match(?!play)/i.test(text))).toEqual([]);
+});
+
 it('the app’s texts, and those written in the code, say match, not kamp', () => {
   const found = ['app', 'components', 'lib', 'native/app/src'].flatMap(sourceFiles).flatMap((path) =>
     OUTSIDE_THE_CUP.files.includes(path)
