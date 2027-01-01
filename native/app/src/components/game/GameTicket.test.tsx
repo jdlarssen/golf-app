@@ -5,8 +5,8 @@
 // etikett og verdi, avatarraden er én node med navnene, dekoren er skjult, og
 // stubben havner under perforeringen. Og designets drakt der den er et valg:
 // gull kicker, deg først i skogfargen og bare fornavn i navnekolonnen.
-import { render, screen, within } from '@testing-library/react-native';
-import { StyleSheet, Text } from 'react-native';
+import { act, render, screen, within } from '@testing-library/react-native';
+import { Dimensions, StyleSheet, Text } from 'react-native';
 import { homePlayer } from '../../test/homeFixtures';
 import { PALETTES, ThemeScope, themeFor } from '../../theme';
 import { FIELD_AIR, GameTicket, type TicketField } from './GameTicket';
@@ -207,4 +207,23 @@ it('skiller to med samme fornavn i navnelista', async () => {
   expect(within(roster).getByTestId('game-ticket-names', HIDDEN)).toHaveTextContent(
     'Du, Ola Nordmann, Ola Hansen og Marte',
   );
+});
+
+// #3199: tre kolonner i bredden delte «Start» og «Spillere» midt i ordet.
+it.each([
+  [1, 'row', 1],
+  [1.2, 'row', 1],
+  [1.3, 'column', 0],
+  [3.5, 'column', 0],
+])('feltene med skrift %s: %s', async (fontScale, flexDirection, flex) => {
+  const before = Dimensions.get('window');
+  await render(
+    <GameTicket kicker={null} title="Losby" headerLine="" statusLabel="Planlagt" fields={FIELDS} roster={null}>
+      {null}
+    </GameTicket>,
+  );
+  await act(async () => Dimensions.set({ window: { ...before, fontScale } }));
+  expect(StyleSheet.flatten(screen.getByTestId('game-ticket-fields').props.style).flexDirection).toBe(flexDirection);
+  for (const { testID } of FIELDS) expect(StyleSheet.flatten(screen.getByTestId(testID).props.style).flex).toBe(flex);
+  await act(async () => Dimensions.set({ window: before }));
 });

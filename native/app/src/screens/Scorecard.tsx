@@ -172,7 +172,7 @@ import { useScoreCatchUp } from '../lib/useScoreCatchUp';
 import { useTeamTeeShots } from '../lib/useTeamTeeShots';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { useTheme } from '../theme';
+import { CTA_TEXT_CAP, useTheme } from '../theme';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { GameLoadFailed } from '../components/GameLoadFailed';
 import { NoticeText } from '../components/NoticeText';
@@ -1131,7 +1131,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
                 }
                 testID="scorecard-bridge"
               >
-                <Text style={ui.buttonText}>
+                <Text maxFontSizeMultiplier={CTA_TEXT_CAP} style={ui.buttonText}>
                   {bridge.deliver ? TICKET_TEXT.reviewAndSubmit : bridgeLabel(bridge.holeNumber)}
                 </Text>
               </Tap>
@@ -1216,6 +1216,9 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   );
 }
 
+/** «Lagets scorekort · Lag 2» er 139,5 bredt, og toppen har 216 på den smaleste telefonen. */
+const TEAM_TOP_TEXT_CAP = 1.5;
+
 /**
  * Lagkortet sier «Lagets scorekort · Lag 2» i toppen (#2385). Ordet er først
  * kjent når bundelen er lest, så skjermen setter det selv; solo-kortet har
@@ -1229,7 +1232,7 @@ function HeaderKicker({
   kicker: string;
 }) {
   useLayoutEffect(() => {
-    navigation.setOptions(kickerHeader(kicker, SCORECARD_TEXT.screenTitle));
+    navigation.setOptions(kickerHeader(kicker, SCORECARD_TEXT.screenTitle, { textCap: TEAM_TOP_TEXT_CAP }));
   }, [navigation, kicker]);
   return null;
 }

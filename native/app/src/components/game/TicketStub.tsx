@@ -33,7 +33,7 @@ import {
 } from '../../lib/ticketCopy';
 import type { ScreenProps } from '../../navigation';
 import { holesPlayedLine } from '../../lib/roundMatchesCopy';
-import { FONTS, fraunces, interLine, useTheme } from '../../theme';
+import { CTA_TEXT_CAP, FONTS, fraunces, interLine, useTheme } from '../../theme';
 import { WebLinkButton } from '../WebLinkButton';
 import { WaitingRoom } from './WaitingRoom';
 import { showsStartHoleNote } from '../../../../../lib/games/startHoleNote';
@@ -267,7 +267,7 @@ function ActiveStub({
       onPress={() => onNavigate('Scorecard', { gameId })}
       testID="deliver-flight-cta"
     >
-      <Text style={ui.buttonText}>{flightCta}</Text>
+      <Text maxFontSizeMultiplier={CTA_TEXT_CAP} style={ui.buttonText}>{flightCta}</Text>
     </Tap>
   ) : null;
   const openBridge = (bridge: RoundHole) =>
@@ -289,7 +289,7 @@ function ActiveStub({
             onPress={() => openBridge(stub.bridge as RoundHole)}
             testID="ticket-bridge"
           >
-            <Text style={ui.buttonSecondaryText}>{bridgeText(stub.bridge)}</Text>
+            <Text maxFontSizeMultiplier={CTA_TEXT_CAP} style={ui.buttonSecondaryText}>{bridgeText(stub.bridge)}</Text>
           </Tap>
         ) : null}
         <View testID="submitted-banner">
@@ -346,7 +346,7 @@ function ActiveStub({
           onPress={onPress}
           testID="primary-cta"
         >
-          <Text style={ui.buttonText}>{label}</Text>
+          <Text maxFontSizeMultiplier={CTA_TEXT_CAP} style={ui.buttonText}>{label}</Text>
         </Tap>
       </View>
     );
@@ -381,7 +381,7 @@ function ActiveStub({
         onPress={onPress}
         testID="primary-cta"
       >
-        <Text style={ui.buttonText}>{label}</Text>
+        <Text maxFontSizeMultiplier={CTA_TEXT_CAP} style={ui.buttonText}>{label}</Text>
       </Tap>
       {deliverUnder && stub.state === 'ready_to_submit' ? (
         <Tap
@@ -390,7 +390,7 @@ function ActiveStub({
           onPress={() => onNavigate('Scorecard', { gameId })}
           testID="deliver-cta"
         >
-          <Text style={ui.buttonSecondaryText}>{TICKET_TEXT.reviewAndSubmit}</Text>
+          <Text maxFontSizeMultiplier={CTA_TEXT_CAP} style={ui.buttonSecondaryText}>{TICKET_TEXT.reviewAndSubmit}</Text>
         </Tap>
       ) : null}
     </View>
