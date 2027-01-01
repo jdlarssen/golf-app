@@ -225,7 +225,7 @@ export function OrganiserSection({
   const [inviteEmail, setInviteEmail] = useState('');
   // #3097: «Legg til gjest» under lista, åpnet fra sin egen rad.
   const [guestOpen, setGuestOpen] = useState(false);
-  const earlierGuests = useEarlierGuests(picking);
+  const earlierGuests = useEarlierGuests(guestOpen, picking);
   /**
    * Forsvinn-vaksinen (#1875).
    *

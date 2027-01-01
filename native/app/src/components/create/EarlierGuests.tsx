@@ -17,20 +17,18 @@ const NONE: readonly EarlierGuest[] = [];
 
 /**
  * Siden med skjemaet henter lista når den åpnes, før skjemaet, så gjestene oftest står der
- * fra første stund. Tom til den er her, og når den ikke kom.
+ * fra første stund. Er lista tom når `again` endrer seg (skjemaet åpnes, eller siden prøver
+ * igjen), hentes den på nytt: et forsøk uten nett gir også en tom liste.
  */
-export function useEarlierGuests(isOpen = true): readonly EarlierGuest[] {
+export function useEarlierGuests(again: string | boolean, isOn = true): readonly EarlierGuest[] {
   const [guests, setGuests] = useState(NONE);
+  const hasGuests = guests.length > 0;
   useEffect(() => {
-    if (!isOpen) return;
-    let cancelled = false;
+    if (!isOn || hasGuests) return;
     void fetchEarlierGuests().then((list) => {
-      if (!cancelled) setGuests(list);
+      if (list.length > 0) setGuests(list);
     });
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen]);
+  }, [again, hasGuests, isOn]);
   return guests;
 }
 
