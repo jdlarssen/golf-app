@@ -18,7 +18,8 @@
 // kapteinens knapper til kapteinen.
 //
 // Lagvarslene peker hit, også «Kari vil ha deg med på laget». En medspiller som ikke
-// har svart, sendes videre til svaret på påmeldingsskjermen (`backTo`), der det står.
+// har svart, sendes videre til svaret på påmeldingsskjermen (`backTo`), der det står. Har
+// arrangøren alt gitt spilleren plass på laget, står svaret her (`seatedInvite`, #3192).
 //
 // Tilbake (`docs/user-flows.md` §Tilbake): lagsiden ligger under Hjem, eller over
 // skjermen som åpnet den (påmeldingen, runden, innboksen).
@@ -36,6 +37,7 @@ import { nameInitials } from '../../../../lib/names/initials';
 import { useFixedBar } from '../components/FixedBar';
 import { useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
 import { useWindowInsets } from '../components/windowInsets';
+import { TeamInviteAnswer } from '../components/signup/TeamAnswer';
 import { Dock, DockButton, Lineup, LineupCell, TeamDisc, teamStyles } from '../components/signup/TeamParts';
 import {
   attachToTeam,
@@ -73,6 +75,7 @@ import {
   orderedMembers,
   ownAnswer,
   hasOwnSeat,
+  seatedInvite,
   teamLineup,
   type MenuAction,
 } from '../lib/teamPageModel';
@@ -171,7 +174,12 @@ export function TeamPage({ navigation, route }: ScreenProps<'TeamPage'>) {
 
   switch (view.kind) {
     case 'captain':
-    case 'member':
+    case 'member': {
+      // Feilet den siste hentingen, kan svaret alt være gitt: da står laget og feilen.
+      const invited = failure === null ? seatedInvite(view) : null;
+      if (invited) {
+        return <TeamInviteAnswer shortId={shortId} round={view.game} invited={invited} onDone={() => void load()} />;
+      }
       return (
         <TeamView
           shortId={shortId}
@@ -184,6 +192,7 @@ export function TeamPage({ navigation, route }: ScreenProps<'TeamPage'>) {
           navigation={navigation}
         />
       );
+    }
     case 'invited_unknown':
       return <AttachView shortId={shortId} view={view} onDone={() => void load()} />;
     case 'team_unknown':

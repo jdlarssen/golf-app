@@ -18,7 +18,7 @@
 //    arrangøren har satt på laget (`seatOnly`), har ingen meny (#3192).
 //  - Er kapteinens forespørsel lukket, er laget ikke påmeldt: ingen ledige plasser og
 //    ingenting å endre (`isClosedTeam`, #3192).
-import type { AppTeamPageMember, AppTeamPageTeam } from '../../../../lib/games/appRoundInviteView';
+import type { AppTeamPageMember, AppTeamPageTeam, AppTeamSignupInvited } from '../../../../lib/games/appRoundInviteView';
 import {
   answeredYes as answeredYesOf,
   freeSlotCount as freeSlotsOf,
@@ -54,6 +54,28 @@ export function freeSlotCount(team: Pick<AppTeamPageTeam, 'game' | 'captain' | '
 /** #3192: spilleren har plass i runden, også når hen ikke har svart kapteinen. */
 export function hasOwnSeat(team: Pick<AppTeamPageTeam, 'myRowId' | 'members'>): boolean {
   return team.members.some((m) => m.requestId === team.myRowId && m.hasSeat === true);
+}
+
+/**
+ * #3192: invitasjonen en spiller med plass på laget kan svare på her, som på nettets
+ * lagside. Påmeldingen har ikke noe svar å gi den som alt er i runden. `null` når svaret
+ * er gitt, plassen er på et annet lag eller ingen kan svare lenger.
+ */
+export function seatedInvite(team: AppTeamPageTeam): AppTeamSignupInvited | null {
+  const open = !team.game.signupsClosed && !team.game.started;
+  if (team.kind !== 'member' || !open || ownAnswer(team) !== 'waiting' || !hasOwnSeat(team)) return null;
+  const { captain, members } = team;
+  return {
+    kind: 'invited',
+    requestId: team.myRowId,
+    captainName: captain?.displayName ?? null,
+    teamName: team.teamName,
+    joinEffect: team.game.joinEffect,
+    members: [
+      ...(captain ? [{ name: captain.displayName, isCaptain: true, isYou: false, status: captain.status }] : []),
+      ...members.map((m) => ({ name: m.displayName, isCaptain: false, isYou: m.requestId === team.myRowId, status: m.status })),
+    ],
+  };
 }
 
 /** #3192: arrangøren har tatt kapteinen ut av runden. Kapteinsrollen kan fortsatt gis bort. */
