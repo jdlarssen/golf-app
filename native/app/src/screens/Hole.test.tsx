@@ -685,6 +685,22 @@ describe('Hole', () => {
       expect(screen.getByTestId('hole-submit')).toHaveTextContent('Lever scorekort');
     });
 
+    // Rekkefølgen er gruppas egen, som i hullstripa.
+    it.each<[string, 'shotgun' | 'first_tee', () => ReturnType<typeof roundFrom>, string]>([
+      ['shotgun fra hull 5', 'shotgun', () => roundFrom(5).slice(0, 28), 'Neste hull · 1'],
+      ['shotgun fra hull 5, alt er ført', 'shotgun', () => roundFrom(5), 'Lever scorekort'],
+      ['shotgun fra hull 1', 'shotgun', () => roundFrom(1), 'Lever scorekort'],
+      ['fra hull 10, tilbake etter hull 2', 'first_tee', () => roundFrom(10).slice(0, 22), 'Neste hull · 1'],
+    ])('%s', async (_what, startType, scores, label) => {
+      mockState.bundle = { ...mockSoloBundle, game: { ...mockSoloBundle.game, startType } };
+      mockState.scores = scores();
+      const nav = await renderHole(18);
+      await waitFor(() => expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent(label));
+      await fireEvent.press(screen.getByTestId('score-rail-next-hole'));
+      if (label === 'Lever scorekort') expect(nav.navigate).toHaveBeenCalledWith('Scorecard', { gameId: GAME_ID });
+      else expect(nav.setParams).toHaveBeenCalledWith({ holeNumber: 1 });
+    });
+
     it('et slag makkeren har på hull 1, gir levering', async () => {
       mockState.scores = [...strokes(upTo(10, 18)), ...strokes([1], ['mate'])];
       await renderHole(18);

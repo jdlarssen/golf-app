@@ -29,4 +29,37 @@ describe('holeOneIsNext', () => {
     expect(holeOneIsNext(18, HOLES.slice(9), new Set([10, 11, 18]))).toBe(false);
     expect(holeOneIsNext(9, HOLES.slice(0, 9), new Set([5]))).toBe(false);
   });
+
+  /** The holes a group has played from `start`, ten minutes apart. */
+  const played = (start: number, count: number, skip: number[] = []) =>
+    new Map(from(start).slice(0, count).map((hole, i) => [hole, i * 600_000] as const).filter(([hole]) => !skip.includes(hole)));
+
+  it.each<[string, Map<number, number>, boolean]>([
+    ['from hole 5, on hole 18', played(5, 14), true],
+    ['from hole 5, back on hole 18 after hole 2', played(5, 16), true],
+    ['from hole 5, every hole played', played(5, 18), false],
+    ['from hole 1', played(1, 18), false],
+    ['from hole 1, hole 14 is skipped', played(1, 18, [14]), false],
+    ['from hole 15', played(15, 4), true],
+    ['from hole 18', played(18, 1), true],
+    ['nothing entered', played(1, 0), false],
+  ])('a shotgun %s: %s', (_what, entered, expected) => {
+    expect(holeOneIsNext(18, HOLES, entered, 'shotgun')).toBe(expected);
+  });
+
+  it.each<[string, Map<number, number>, boolean]>([
+    ['from hole 10, back on hole 18 after hole 2', played(10, 11), true],
+    ['from hole 10, holes 14 and 18 were skipped', played(10, 11, [14, 18]), true],
+    ['from hole 10, every hole played', played(10, 18), false],
+    ['from hole 10, only hole 14 is open', played(10, 18, [14]), false],
+    ['from hole 1, hole 2 is skipped', played(1, 18, [2]), false],
+    ['from hole 1, holes 10–12 were entered first', new Map([...played(1, 17)].map(([hole, at]) => [hole, hole > 9 && hole < 13 ? -at : at])), false],
+  ])('with the times, %s: %s', (_what, entered, expected) => {
+    expect(holeOneIsNext(18, HOLES, entered)).toBe(expected);
+  });
+
+  it('a shotgun of nine holes is as before', () => {
+    const nine = new Map([5, 6, 7, 8, 9].map((hole, i) => [hole, i]));
+    expect(holeOneIsNext(9, HOLES.slice(0, 9), nine, 'shotgun')).toBe(false);
+  });
 });

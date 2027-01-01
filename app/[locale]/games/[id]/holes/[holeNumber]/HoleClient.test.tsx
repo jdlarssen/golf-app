@@ -119,6 +119,7 @@ import {
 } from './holeLiveQueries';
 import { useRefreshOnRise } from './useRefreshOnRise';
 import { cardModeOf } from '@/lib/scoring/modes/types';
+import type { StartType } from '@/lib/games/nextHole';
 
 const writeScoreMock = writeScore as unknown as Mock;
 const readWolfChoicesMock = readWolfChoices as unknown as Mock;
@@ -257,6 +258,10 @@ describe('HoleClient — rendering', () => {
 
 });
 
+/** The holes in the order they were entered, one minute apart. */
+const inTurn = (holes: number[]) => holes.map((hole, i) => [hole, i * 60_000] as const);
+const holesFrom = (start: number, count: number) => Array.from({ length: count }, (_, i) => ((start - 1 + i) % 18) + 1);
+
 describe('HoleClient — bottom CTA', () => {
   it('shows "Tast inn scoren din" and is disabled when MY OWN score is missing (#1058)', () => {
     // No scores at all — including mine (u1, cards[0]).
@@ -299,18 +304,31 @@ describe('HoleClient — bottom CTA', () => {
     ['has only hole 18', [], ['Lever scorekort']],
   ])('hole 18 when the group %s', (_what, groupHoles, links) => {
     withLocalRows([{ strokes: 4 }, undefined, undefined, undefined]);
-    render(<HoleClient {...baseProps({ currentHole: 18, groupHoles })} />);
+    render(<HoleClient {...baseProps({ currentHole: 18, entered: inTurn(groupHoles) })} />);
     const onward = screen.getAllByRole('link', { name: /Neste hull|Lever scorekort/ });
     expect(onward.map((link) => link.textContent)).toEqual(links);
     expect(onward.at(-1)!.getAttribute('href')).toBe('/games/g1/submit');
     if (links.length === 2) expect(onward[0].getAttribute('href')).toBe('/games/g1/holes/1');
   });
 
+  // #3174: the order is the group's own, as in the strip.
+  it.each<[string, number[], StartType, number[], string[]]>([
+    ['a shotgun from hole 5', holesFrom(5, 14), 'shotgun', [], ['Neste hull · 1', 'Lever scorekort']],
+    ['a shotgun from hole 5 that is played', holesFrom(5, 18), 'shotgun', [], ['Lever scorekort']],
+    ['a shotgun from hole 1', holesFrom(1, 18), 'shotgun', [], ['Lever scorekort']],
+    ['a start on hole 10, back after hole 2', holesFrom(10, 11), 'first_tee', [], ['Neste hull · 1', 'Lever scorekort']],
+    ['a start on hole 10 with hole 1 locked by a teammate', holesFrom(10, 9), 'first_tee', [1], ['Lever scorekort']],
+  ])('hole 18 in %s', (_what, holes, startType, lockedHoles, links) => {
+    withLocalRows([{ strokes: 4 }, undefined, undefined, undefined]);
+    render(<HoleClient {...baseProps({ currentHole: 18, entered: inTurn(holes), startType, lockedHoles })} />);
+    expect(screen.getAllByRole('link', { name: /Neste hull|Lever scorekort/ }).map((link) => link.textContent)).toEqual(links);
+  });
+
   // A row that comes with my number would push the number buttons up under the thumb.
   it('hole 18 before hole 1 keeps the place of the delivery from the start, out of reach until my number is in', () => {
     const show = (mine: { strokes: number } | undefined) => {
       withLocalRows([mine, undefined, undefined, undefined]);
-      const { unmount } = render(<HoleClient {...baseProps({ currentHole: 18, groupHoles: [10, 11] })} />);
+      const { unmount } = render(<HoleClient {...baseProps({ currentHole: 18, entered: inTurn([10, 11]) })} />);
       const row = screen.getByText('Lever scorekort').closest('a')!.parentElement!;
       const seen = { inReach: screen.queryByRole('link', { name: 'Lever scorekort' }) !== null, row: row.className, tag: row.outerHTML.replace(/ style="[^"]*"/, '') };
       unmount();
@@ -1627,7 +1645,7 @@ describe('HoleClient — a split cup day that starts on hole 10', () => {
           currentHole,
           holeRange: { from: 10, to: 18 },
           myScoredHoles: BACK9_SCORED,
-          groupHoles: BACK9_SCORED,
+          entered: inTurn(BACK9_SCORED),
           holeStripSibling: {
             gameId: 'front',
             holes: FRONT9_SCORED,
