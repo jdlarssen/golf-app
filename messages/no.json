@@ -3783,7 +3783,7 @@
       "winnerBadge": "Vinnerlaget · {rank}. plass",
       "totalLabel": "Total {mode}",
       "vsParLabel": "Mot par",
-      "behindLeader": "bak leder",
+      "behindWinner": "bak vinneren",
       "tiedLabel": "delt",
       "missingHoles": "{count} hull mangler",
       "drillAriaLabel": "Vis hull-for-hull for lag {number}",
