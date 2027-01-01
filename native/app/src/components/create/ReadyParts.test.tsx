@@ -88,7 +88,7 @@ describe('«Plasser og frist»', () => {
     const { seats, seatsText, waitlist, waitlistText } = await showSeats(3.1);
     for (const row of [seats, waitlist]) expect(row.flexWrap).toBe('wrap');
     expect(seatsText).toMatchObject({ flexGrow: 1, flexShrink: 0, flexBasis: '70%' });
-    // Bryteren er 52 bred. Med 70 % ble den stående, og «Venteliste» ble delt på 320.
-    expect(waitlistText).toMatchObject({ flexGrow: 1, flexShrink: 0, flexBasis: '80%' });
+    // Bryteren er 52 bred. Med mindre ble den stående på 375, og «Venteliste» ble delt.
+    expect(waitlistText).toMatchObject({ flexGrow: 1, flexShrink: 0, flexBasis: '81%' });
   });
 });

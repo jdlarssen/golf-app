@@ -483,9 +483,9 @@ const styles = StyleSheet.create({
   settingRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 14, paddingVertical: 8 },
   seatRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 64, paddingHorizontal: 14, paddingVertical: 8 },
   grow: { flex: 1, minWidth: 0, gap: 2 },
-  // Bryteren er 52 bred. Med 70 prosent til teksten ble den stående ved siden av på de smaleste
-  // telefonene, og «Venteliste» ble delt.
-  besideSwitch: { flexBasis: '80%' },
+  // Bryteren er 52 bred. Med 81 prosent til teksten går den ned på telefoner som er 375 brede og
+  // smalere. Der er «Venteliste» med største skrift (257) for bred til å stå ved siden av den.
+  besideSwitch: { flexBasis: '81%' },
   rowTitle: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold },
   rowHint: { ...interLine(12, 15, { multiline: true }), fontFamily: FONTS.sans },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 10 },
