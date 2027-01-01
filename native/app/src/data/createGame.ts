@@ -345,6 +345,8 @@ export type CreateGameFailure =
   | 'only_guests'
   /** #3097: gjesteradene ble ikke skrevet, og runden er rullet tilbake. */
   | 'db_guests'
+  /** #3199: en gjest er ikke gjest lenger. Runden er rullet tilbake. */
+  | 'not_guest'
   /**
    * #3019: databasen sa nei til rundenavnet eller en premie (ordfilteret i 0259),
    * eller navnet er over taket (`GAME_NAME_MAX`). Stavet som webbens koder.
@@ -837,6 +839,7 @@ export async function publishGame(
       // Ruta kan ha lagret radene uten at svaret kom fram. Slettingen tar dem
       // med (cascade), så runden står aldri halvferdig.
       if (!(await rollBack(gameId))) return failed('orphan_game');
+      if (guests.reason === 'not_guest') return failed('not_guest');
       return failed(
         guests.reason === 'offline' || guests.reason === 'network' ? 'offline' : 'db_guests',
       );

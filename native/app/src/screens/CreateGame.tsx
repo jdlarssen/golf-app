@@ -1088,8 +1088,10 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         });
         return;
       }
+      const inRound = guests.filter((g) => draft.players.some((p) => p.userId === g.id));
       setFailure({
-        text: describeCreateGameFailure(result.error),
+        // Svaret sier ikke hvilken gjest det gjelder. Med én gjest er det gitt.
+        text: describeCreateGameFailure(result.error, inRound.length === 1 ? inRound[0]?.name : undefined),
         action: createFailureBelongsOnWeb(result.error) ? 'web' : null,
       });
     } catch {
@@ -1101,7 +1103,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     // Bevisst utenfor `finally`: på suksess er skjermen borte, og knappen skal
     // ikke låses opp igjen på vei ut.
     setBusy(false);
-  }, [busy, draft, draw, eveningReminder, gameId, knockoutSize, knownPlayers, navigation, leaveWhenFocused, pageLock, round2For, teeInterval]);
+  }, [busy, draft, draw, eveningReminder, gameId, guests, knockoutSize, knownPlayers, navigation, leaveWhenFocused, pageLock, round2For, teeInterval]);
 
   const stepIndex = STEPS.indexOf(step);
 

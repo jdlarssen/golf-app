@@ -86,6 +86,7 @@ const FAILURE_MAP = {
   // #3097: gjestesperren, ordrett fra webbens publisering.
   only_guests: 'only_guests',
   db_guests: null,
+  not_guest: null,
   not_authenticated: null,
   unsupported_mode: null,
   db_format: null,
@@ -144,7 +145,7 @@ describe('describeCreateGameFailure', () => {
   });
 
   it('har unik tekst per kode — to feil skal ikke lyde likt', () => {
-    const messages = ALL.map(describeCreateGameFailure);
+    const messages = ALL.map((code) => describeCreateGameFailure(code));
     expect(new Set(messages).size).toBe(messages.length);
   });
 
@@ -152,6 +153,16 @@ describe('describeCreateGameFailure', () => {
   // stå igjen, og et nytt forsøk ville laget runde nummer to.
   it('peker arrangøren til «Mine spill» når kompensasjonen feilet', () => {
     expect(describeCreateGameFailure('orphan_game')).toContain('Mine spill');
+  });
+
+  // #3199: et nytt forsøk med den samme gjesten får samme svar.
+  it('en gjest som har fått konto: sier hvem når appen vet det, og hva du gjør', () => {
+    expect(describeCreateGameFailure('not_guest')).toBe(
+      'En av gjestene har trolig fått egen konto. Ta gjesten ut, og legg til personen som spiller.',
+    );
+    expect(describeCreateGameFailure('not_guest', 'Geir Gjest')).toBe(
+      'Geir Gjest har trolig fått egen konto. Ta gjesten ut, og legg til personen som spiller.',
+    );
   });
 
   it('skiller «du har ikke lov» fra «prøv igjen»', () => {

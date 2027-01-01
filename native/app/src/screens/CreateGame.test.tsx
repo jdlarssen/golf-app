@@ -1428,6 +1428,22 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
     expect(createGuest).not.toHaveBeenCalled();
   });
 
+  it('en gjest har fått konto når du publiserer: meldingen sier hvem når det bare er én gjest', async () => {
+    const { fetchEarlierGuests } = require('../data/guests') as Record<string, jest.Mock>;
+    fetchEarlierGuests.mockResolvedValueOnce([{ id: 'bo', name: 'Bo', hcpIndex: 18.4, tee: 'M' }]);
+    publishGameMock.mockResolvedValueOnce({ ok: false, error: 'not_guest' });
+    await renderWizard();
+    await formatToPlayers('stableford');
+    await fireEvent.press(screen.getByTestId('create-guest-card'));
+    await fireEvent.press(screen.getByTestId('create-guest-form-earlier-bo'));
+    await fireEvent.press(screen.getByTestId('create-guest-form-submit'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(screen.getByTestId('create-publish'));
+    expect(await screen.findByTestId('create-error')).toHaveTextContent(
+      'Bo har trolig fått egen konto. Ta gjesten ut, og legg til personen som spiller.',
+    );
+  });
+
   it('en privat runde har ikke «Plasser og frist»', async () => {
     await renderWizard();
     await formatToPlayers('stableford');

@@ -1102,6 +1102,20 @@ describe('publishGame', () => {
       expect(calledUrls()).not.toContain(ROSTER_URL);
     });
 
+    it('har en gjest fått konto, rulles runden tilbake og koden er not_guest', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const compensate = queryStub({ data: [{ id: GAME_ID }], error: null });
+      routeFrom({
+        formats: [queryStub(ACTIVE_FORMAT)],
+        games: [queryStub(GAME_ROW), compensate],
+        game_players: [queryStub({ data: [{ user_id: ME }], error: null })],
+      });
+      routes({ [GUEST_URL]: [403, { error: 'not_guest' }] });
+
+      expect(await publish(withGuest())).toEqual({ ok: false, error: 'not_guest' });
+      expect(stepArgs(compensate, 'delete')).toHaveLength(1);
+    });
+
     it('når svaret fra gjesteruta aldri kom, rulles runden tilbake og nettet får skylda', async () => {
       const { queryStub, routeFrom, stepArgs } = mocks();
       const compensate = queryStub({ data: [{ id: GAME_ID }], error: null });
