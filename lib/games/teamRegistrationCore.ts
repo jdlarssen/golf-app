@@ -9,6 +9,7 @@ import { isDuplicateError } from '@/lib/games/duplicateError';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { getGameByShortId } from '@/lib/games/getGameByShortId';
 import { joinTeeGenders } from '@/lib/games/joinTeeGenders';
+import { oldRequestAnswer } from '@/lib/games/oldRequestAnswer';
 import { writeSignupTeamName } from '@/lib/games/signupTeamName';
 import { acceptedAtForActor } from '@/lib/games/participantAcceptance';
 import {
@@ -107,9 +108,10 @@ export type AcceptDeclineResult = { ok: true } | { ok: false; error: AcceptDecli
 
 /**
  * The answer to a team invitation. `not_pending` (#3192): the request was
- * decided already, and nothing was written.
+ * decided already. `organiser_must_add`: they said yes before, and the way back
+ * into the round goes through the organiser. Nothing was written.
  */
-export type TeamInviteAnswerError = AcceptDeclineError | 'not_pending';
+export type TeamInviteAnswerError = AcceptDeclineError | 'not_pending' | 'organiser_must_add';
 
 export type TeamInviteAnswerResult = { ok: true } | { ok: false; error: TeamInviteAnswerError };
 
@@ -539,13 +541,16 @@ type OwnRequestRow = {
   team_request_id: string | null;
   team_name: string | null;
   is_team_captain: boolean;
+  decided_by_user_id: string | null;
 };
 
 /**
- * A teammate says yes. Their request becomes approved (or stays approved from
- * open mode), and they go on the captain's team in `game_players` — only when
- * the captain already has a team number. Otherwise the row waits for the
- * organiser's approval with the rest of the team (#2061).
+ * A teammate says yes. Their request becomes approved, and they go on the
+ * captain's team in `game_players` — only when the captain already has a team
+ * number. Otherwise the row waits for the organiser's approval with the rest of
+ * the team (#2061). A yes that is given already gives no seat again: a player
+ * the organiser has taken off the round is added by the organiser (#3192,
+ * `oldRequestAnswer`).
  */
 export async function acceptTeamInviteCore(
   userId: string,
@@ -561,7 +566,7 @@ export async function acceptTeamInviteCore(
 
   const { data: req, error: reqError } = await admin
     .from('game_registration_requests')
-    .select('id, game_id, user_id, status, team_request_id, team_name, is_team_captain')
+    .select('id, game_id, user_id, status, team_request_id, team_name, is_team_captain, decided_by_user_id')
     .eq('id', requestId)
     .maybeSingle<OwnRequestRow>();
 
@@ -621,6 +626,10 @@ export async function acceptTeamInviteCore(
   if (!captainReqRow) {
     return { ok: false, error: 'not_found' };
   }
+  if (req.status === 'approved') {
+    const old = await oldRequestAnswer(req, 'acceptTeamInvite');
+    return old === 'stands' ? { ok: true } : { ok: false, error: old === 'db_error' ? old : 'organiser_must_add' };
+  }
   const { data: captainPlayer, error: captainPlayerError } = await admin
     .from('game_players')
     .select('team_number, flight_number, withdrawn_at')
@@ -640,24 +649,22 @@ export async function acceptTeamInviteCore(
     : null;
 
   const decidedAt = new Date().toISOString();
-  if (req.status === 'pending') {
-    // #3192: only a request that still waits is answered. 0 rows = decided in
-    // the meantime, and then there is no seat either.
-    try {
-      expectAffected(
-        await admin
-          .from('game_registration_requests')
-          .update({ status: 'approved', decided_at: decidedAt, decided_by_user_id: userId })
-          .eq('id', req.id)
-          .eq('status', 'pending')
-          .select('id'),
-        'acceptTeamInvite',
-      );
-    } catch (updateErr) {
-      if (updateErr instanceof NoRowsAffectedError) return { ok: false, error: 'not_pending' };
-      console.error('[acceptTeamInvite] update failed', updateErr);
-      return { ok: false, error: 'db_error' };
-    }
+  // #3192: only a request that still waits is answered. 0 rows = decided in the
+  // meantime, and then there is no seat either.
+  try {
+    expectAffected(
+      await admin
+        .from('game_registration_requests')
+        .update({ status: 'approved', decided_at: decidedAt, decided_by_user_id: userId })
+        .eq('id', req.id)
+        .eq('status', 'pending')
+        .select('id'),
+      'acceptTeamInvite',
+    );
+  } catch (updateErr) {
+    if (updateErr instanceof NoRowsAffectedError) return { ok: false, error: 'not_pending' };
+    console.error('[acceptTeamInvite] update failed', updateErr);
+    return { ok: false, error: 'db_error' };
   }
 
   if (teamNumber !== null) {
@@ -685,12 +692,34 @@ export async function acceptTeamInviteCore(
     );
     if (playerError) {
       console.error('[acceptTeamInvite] player upsert failed', playerError);
+      await undoYes(req.id, decidedAt);
       return { ok: false, error: 'db_error' };
     }
   }
 
   expireGameCache(game.id);
   return { ok: true };
+}
+
+/**
+ * #3192: the yes did not give a seat, so the request waits again and a new try
+ * answers it. Only the yes given at `decidedAt`; any later answer stands.
+ */
+async function undoYes(requestId: string, decidedAt: string): Promise<void> {
+  try {
+    expectAffected(
+      await getAdminClient()
+        .from('game_registration_requests')
+        .update({ status: 'pending', decided_at: null, decided_by_user_id: null })
+        .eq('id', requestId)
+        .eq('status', 'approved')
+        .eq('decided_at', decidedAt)
+        .select('id'),
+      'acceptTeamInvite/undo',
+    );
+  } catch (undoErr) {
+    console.error('[acceptTeamInvite] the yes could not be undone', { requestId, undoErr });
+  }
 }
 
 /**
@@ -755,7 +784,7 @@ export async function declineTeamInviteCore(
 
   const { data: req, error: reqError } = await admin
     .from('game_registration_requests')
-    .select('id, game_id, user_id, status, team_request_id, team_name, is_team_captain')
+    .select('id, game_id, user_id, status, team_request_id, team_name, is_team_captain, decided_by_user_id')
     .eq('id', requestId)
     .maybeSingle<OwnRequestRow>();
   // #2840: a failed read is not «no such invitation» (I3).

@@ -769,6 +769,8 @@ describe('POST /api/pamelding/[shortId]: the team intents (#2840)', () => {
     ['signup_closed', 409, { error: 'signup_closed' }],
     // #3192: the app fetches the view again on not_found, in every build.
     ['not_pending', 404, { error: 'not_found' }],
+    // #3192: older app builds read `error`, newer ones `reason` as well.
+    ['organiser_must_add', 409, { error: 'already_registered', reason: 'organiser_must_add' }],
     ['db_error', 500, { error: 'db_error' }],
   ])('accept_team and decline_team: %s', async (error, status, body) => {
     for (const [intent, core] of [['accept_team', acceptTeamMock], ['decline_team', declineTeamMock]] as const) {
