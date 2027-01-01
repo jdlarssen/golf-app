@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import type { EarlierGuest } from '@/lib/games/earlierGuests';
 import { buildSupabaseMock } from '@/tests/serverActionMocks';
 
 // Type C (#2607, fase 2): the page without a guest is the guest card
@@ -16,7 +17,16 @@ vi.mock('next/navigation', () => ({
     throw new Error('404');
   },
 }));
-vi.mock('./actions', () => ({ bringGuest: vi.fn(), removeBroughtGuest: vi.fn() }));
+const bringGuest = vi.fn<(gameId: string, fd: FormData) => Promise<unknown>>();
+vi.mock('./actions', () => ({
+  bringGuest: (gameId: string, fd: FormData) => bringGuest(gameId, fd),
+  removeBroughtGuest: vi.fn(),
+}));
+// #3174: who is on the list has its own test (`lib/games/myGuests.test.ts`).
+const guestsToBring = vi.fn<(hostId: string, gameId: string) => Promise<EarlierGuest[] | null>>(async () => []);
+vi.mock('@/lib/games/myGuests', () => ({
+  guestsToBring: (hostId: string, gameId: string) => guestsToBring(hostId, gameId),
+}));
 
 let serverMock: ReturnType<typeof buildSupabaseMock>;
 let adminMock: ReturnType<typeof buildSupabaseMock>;
@@ -120,5 +130,65 @@ describe('/games/[id]/ta-med-gjest', () => {
     const banner = screen.queryByTestId(/^bring-guest-(receipt|page-error|page-answer)$/);
     expect(banner?.textContent ?? null).toBe(says);
     expect(screen.queryByTestId('bring-guest-remove') !== null).toBe(canRemove);
+  });
+
+  describe('the guests from before (#3174)', () => {
+    const ANNA: EarlierGuest = { id: 'anna', name: 'Anna', hcpIndex: 24.6, tee: 'D' };
+
+    async function open(list: EarlierGuest[] | null, brought: object[] = []) {
+      guestsToBring.mockResolvedValue(list);
+      serverMock = buildSupabaseMock([{ data: game, error: null }]);
+      adminMock = buildSupabaseMock([], {}, {
+        byTable: {
+          game_players: [{ data: { withdrawn_at: null }, error: null }],
+          users: [{ data: { is_guest: false }, error: null }],
+          game_registration_requests: [{ data: brought, error: null }],
+        },
+      });
+      const { default: Page } = await import('./page');
+      render(await Page({ params: Promise.resolve({ id: GAME }), searchParams: Promise.resolve({}) }));
+    }
+    const pill = () => screen.getByRole('button', { name: 'Anna, handicap 24,6' });
+    const submit = () => act(async () => fireEvent.click(screen.getByTestId('bring-guest-submit')));
+    const sent = () => Object.fromEntries(bringGuest.mock.calls[0]![1]);
+
+    it('one tap and «Ta med gjesten»: the same guest is sent', async () => {
+      await open([ANNA]);
+      expect(guestsToBring).toHaveBeenCalledWith(HOST, GAME);
+      fireEvent.click(pill());
+      await submit();
+      expect(sent()).toEqual({ guest_id: 'anna', guest_name: 'Anna', guest_hcp: '24,6', guest_tee: 'D' });
+    });
+
+    it('a corrected handicap: a new guest is sent', async () => {
+      await open([ANNA]);
+      fireEvent.click(pill());
+      fireEvent.change(screen.getByLabelText('Handicap'), { target: { value: '22' } });
+      await submit();
+      expect(sent()).toEqual({ guest_name: 'Anna', guest_hcp: '22', guest_tee: 'D' });
+    });
+
+    it('a refusal stands in the card, and goes when another guest is picked', async () => {
+      bringGuest.mockResolvedValueOnce({ ok: false, error: 'game_full' });
+      await open([ANNA]);
+      fireEvent.click(pill());
+      await submit();
+      expect(screen.getByRole('alert')).toHaveTextContent('Runden er full.');
+      expect(screen.getByLabelText('Navn')).toHaveValue('Anna');
+      fireEvent.click(pill());
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.getByLabelText('Navn')).toHaveValue('');
+    });
+
+    it('a list that could not be read says so, over the form', async () => {
+      await open(null);
+      expect(screen.getByText('Fikk ikke hentet gjestene dine fra før. Last siden på nytt.')).toBeTruthy();
+      expect(screen.getByTestId('bring-guest-form')).toBeTruthy();
+    });
+
+    it('with a guest in the round already the list is not read', async () => {
+      await open([ANNA], [hilde]);
+      expect(guestsToBring).not.toHaveBeenCalled();
+    });
   });
 });
