@@ -275,7 +275,7 @@ export async function finishDerivedGames(
 export async function startDerivedGames(
   supabase: SupabaseClient<Database>,
   hostGameId: string,
-): Promise<{ startedCount: number; failedIds: string[] }> {
+): Promise<MatchesStarted> {
   return startEach(supabase, hostGameId, () => findDerivedGameIds(supabase, hostGameId));
 }
 
@@ -288,9 +288,19 @@ export async function startDerivedGames(
 export async function startRestOfRound(
   supabase: SupabaseClient<Database>,
   gameId: string,
-): Promise<{ startedCount: number; failedIds: string[] }> {
+): Promise<MatchesStarted> {
   return startEach(supabase, gameId, () => findLeftBehindIds(supabase, gameId));
 }
+
+type MatchesStarted = {
+  startedCount: number;
+  failedIds: string[];
+  /**
+   * How many the organiser should be told about (#3174). Left out when there are
+   * none. A match that is never to start (`isSilentBlockReason`) is not counted.
+   */
+  notStarted?: number;
+};
 
 /** The waits before the second and the third try. */
 const RETRY_WAITS_MS = [1_000, 3_000];
@@ -309,10 +319,11 @@ async function startEach(
   supabase: SupabaseClient<Database>,
   hostGameId: string,
   findIds: () => Promise<string[]>,
-): Promise<{ startedCount: number; failedIds: string[] }> {
+): Promise<MatchesStarted> {
   const startedAt = Date.now();
   let startedCount = 0;
   const failedIds: string[] = [];
+  let silent = 0;
   // `null`: the list is not read yet.
   let left: string[] | null = null;
 
@@ -341,6 +352,7 @@ async function startEach(
           // #1971: a derived game decided by a withdrawal is an expected state,
           // not a failure. Same tiering as the cron sweep.
           if (isSilentBlockReason(result.reason)) {
+            silent += 1;
             console.log('[startDerivedGames] derived game not started', { ...details, reason: result.reason });
           } else {
             console.error('[startDerivedGames] derived game could not start', { ...details, reason: result.reason });
@@ -356,7 +368,9 @@ async function startEach(
     const wait = RETRY_WAITS_MS[attempt];
     const done = left !== null && again.length === 0;
     if (done || wait === undefined || Date.now() - startedAt + wait > RETRY_WINDOW_MS) {
-      return { startedCount, failedIds: [...failedIds, ...again] };
+      const failed = [...failedIds, ...again];
+      const notStarted = failed.length - silent;
+      return { startedCount, failedIds: failed, ...(notStarted > 0 && { notStarted }) };
     }
     if (left) left = again;
     await new Promise((resolve) => setTimeout(resolve, wait));

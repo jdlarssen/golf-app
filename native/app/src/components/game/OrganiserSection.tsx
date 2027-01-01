@@ -119,6 +119,7 @@ import {
   START_ALONE_TEXT,
   START_MATCH_CONFIRM,
   START_ROUND_CONFIRM,
+  startedText,
   WITHDRAW_SELF,
 } from '../../lib/rosterCopy';
 import { FONTS, PILL, TAP, useTheme } from '../../theme';
@@ -316,7 +317,7 @@ export function OrganiserSection({
     setNotice(null);
     try {
       const result = await startRoundNow(game.id);
-      setNotice(result.ok ? `${isMatch ? 'Matchen' : 'Runden'} er i gang.` : describeStartRefusal(result));
+      setNotice(result.ok ? startedText(isMatch, result.notStarted) : describeStartRefusal(result));
     } catch {
       setNotice(describeStartRefusal({ ok: false, reason: 'db_game' }));
     } finally {

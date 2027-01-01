@@ -497,6 +497,30 @@ describe('OrganiserSection — når et planlagt spill kan startes', () => {
     expect(screen.getByTestId('organiser-notice')).toHaveStyle({ marginTop: 8 });
   });
 
+  it.each([
+    [1, 'Runden er i gang. 1 match startet ikke. Åpne «Styr cupen» for å starte den.'],
+    [2, 'Runden er i gang. 2 matcher startet ikke. Åpne «Styr cupen» for å starte dem.'],
+  ])('%i av matchene startet ikke: arrangøren får vite det (#3174)', async (notStarted, text) => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    (startRoundNow as jest.Mock).mockResolvedValue({ ok: true, alreadyRunning: false, notStarted });
+    await render(
+      <OrganiserSection
+        bundle={bundle('scheduled', { tournamentId: 'cup-1', isRoundCard: true, gameMode: 'solo_strokeplay' })}
+        userId={ME}
+        onChanged={jest.fn()}
+        onFinish={jest.fn()}
+        onOpenPayments={jest.fn()}
+      />,
+    );
+    await fireEvent.press(screen.getByTestId('organiser-start'));
+    const buttons = alert.mock.calls[0]![2];
+    alert.mockRestore();
+    await act(async () => {
+      buttons!.find((b) => b.style === 'destructive')!.onPress!();
+    });
+    expect(screen.getByTestId('organiser-notice').props.children).toBe(text);
+  });
+
   // Knappene har luften selv. Setningene må ha den samme, ellers står de inntil kortet over.
   it.each<[string, string, Partial<GameBundle['game']>, SourceRound | null]>([
     ['organiser-start-alone', 'scheduled', match, round('active')],

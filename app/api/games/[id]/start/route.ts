@@ -27,7 +27,7 @@ import { expireGameCache } from '@/lib/games/expireGameCache';
 //
 // WIRE (appen speiler den):
 //   POST (ingen kropp)
-//     200 { alreadyRunning: boolean }
+//     200 { alreadyRunning: boolean, notStarted?: number }
 //     401 { error: 'unauthorized' }   403 { error: 'forbidden' }
 //     404 { error: 'not_found' }
 //     409 { error: <kjernens grunn> | 'derived_match_locked', rotationMode?, rotationActiveCount? }
@@ -36,6 +36,9 @@ import { expireGameCache } from '@/lib/games/expireGameCache';
 //
 // `alreadyRunning` = noen andre (cron, E1, et annet trykk) vant flippen. Det er
 // suksess for appen — runden er i gang — men da eier vinneren varslene.
+//
+// `notStarted` (#3174) = så mange av rundens matcher startet ikke. Feltet er borte
+// når alle startet.
 //
 // 409 bærer kjernens grunn (`tee_missing`, `pending_players`,
 // `rotation_player_count` …), så appen velger setning selv. Rotasjonsfeltene
@@ -122,17 +125,15 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
       return NextResponse.json(failureBody(result, status), { status });
     }
 
-    if (result.started) {
-      await announceStartedGame(admin, gameId, userId, LOG_PREFIX);
-    } else {
-      // #3174: runden går alt. Matcher den startet uten, starter nå.
-      await startRestOfRound(admin, gameId);
-    }
+    // #3174: går runden alt, starter matchene den startet uten, nå.
+    const notStarted = result.started
+      ? await announceStartedGame(admin, gameId, userId, LOG_PREFIX)
+      : (await startRestOfRound(admin, gameId)).notStarted;
     // Også når en annen vant: appen og webben skal se den aktive runden nå,
     // ikke når vinnerens egen tømming eventuelt nådde fram.
     expireGameCache(gameId);
 
-    return NextResponse.json({ alreadyRunning: !result.started });
+    return NextResponse.json({ alreadyRunning: !result.started, ...(notStarted && { notStarted }) });
   } catch (err) {
     console.error(`[${LOG_PREFIX}] start threw`, err);
     return NextResponse.json({ error: 'start_failed' }, { status: 500 });

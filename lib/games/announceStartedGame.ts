@@ -26,15 +26,18 @@ import { notifyPlayersGameStarted } from '@/lib/notifications/events';
  * Best-effort, kaster aldri: runden ER startet når vi er her, og en feil i
  * etterarbeidet skal ikke gjøre en vellykket start til en feilmelding. De to
  * stegene har hver sin fangst, så et kast i det ene ikke tar det andre med seg.
+ *
+ * @returns hvor mange av matchene som ikke startet (#3174), `undefined` for ingen.
  */
 export async function announceStartedGame(
   client: SupabaseClient<Database>,
   gameId: string,
   actorUserId: string,
   logPrefix: string,
-): Promise<void> {
+): Promise<number | undefined> {
+  let notStarted: number | undefined;
   try {
-    await startDerivedGames(client, gameId);
+    ({ notStarted } = await startDerivedGames(client, gameId));
   } catch (err) {
     console.error(`[${logPrefix}] derived games start threw`, { gameId, err });
   }
@@ -60,9 +63,9 @@ export async function announceStartedGame(
         gameError: gameRes.error,
         rosterError: rosterRes.error,
       });
-      return;
+      return notStarted;
     }
-    if (gameRes.data.source_game_id) await startRestOfRound(client, gameId);
+    if (gameRes.data.source_game_id) ({ notStarted } = await startRestOfRound(client, gameId));
     await notifyPlayersGameStarted(
       rosterRes.data.filter((p) => p.user_id !== actorUserId),
       // #1450: et avledet spill varsler aldri seg selv — verten eier
@@ -77,4 +80,5 @@ export async function announceStartedGame(
   } catch (err) {
     console.error(`[${logPrefix}] game_started fan-out threw`, { gameId, err });
   }
+  return notStarted;
 }
