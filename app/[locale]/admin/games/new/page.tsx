@@ -294,6 +294,7 @@ async function GameFormBody({
     formatsByIntent,
     formatGuide,
     friendPlayerIds,
+    earlierGuests,
     clubMemberIdsByClub,
     recentCourses,
     teeOffNow,
@@ -325,6 +326,7 @@ async function GameFormBody({
       clubs={clubs}
       defaultGroupId={defaultGroupId}
       friendPlayerIds={friendPlayerIds}
+      earlierGuests={earlierGuests}
       clubMemberIdsByClub={clubMemberIdsByClub}
       currentUserId={userId ?? ''}
       // #477: ruten er admin-gatet (redirect over), så «Solo / Test» vises her.

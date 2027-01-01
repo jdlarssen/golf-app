@@ -15,13 +15,14 @@
  *   ring rule from #2240 draws on the card. At `cap` the cards that are not
  *   selected are disabled and greyed; a selected card can always be removed.
  * - «+ Gjest» opens the guest form and «E-post» the e-mail form under the
- *   grid, one at a time. What is typed in the e-mail field belongs to the
- *   wizard (`useTypedInviteEmail`, #3199).
+ *   grid, one at a time. What is typed in them belongs to the wizard
+ *   (`useTypedGuest`, #3174, and `useTypedInviteEmail`, #3199).
  */
 
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/Button';
+import type { TypedGuest } from '@/components/games/useTypedGuest';
 import { KonvoluttIcon } from '@/components/icons';
 import { choiceStateClass } from '@/components/ui/ChoiceCard';
 import { FormSection } from '@/components/ui/FormSection';
@@ -61,6 +62,7 @@ export function PlayerPickerGrid({
   cap,
   allowEmail,
   typedEmail,
+  typedGuest,
 }: {
   state: GameFormState;
   selectableIds: ReadonlySet<string>;
@@ -70,16 +72,16 @@ export function PlayerPickerGrid({
   /** False in a cup match: invitations are only sent without a cup link. */
   allowEmail: boolean;
   typedEmail: TypedEmailField;
+  typedGuest: TypedGuest;
 }) {
   const t = useTranslations('wizard.sections.players');
   const locale = useLocale();
   const pendingLabel = t('pendingLabel');
   const [openForm, setOpenForm] = useState<'guest' | 'email' | null>(
-    // Back on the step with an address still in the field: show it.
-    allowEmail && typedEmail.value !== '' ? 'email' : null,
+    // Back on the step with something still in a field: show it.
+    typedGuest.isTyped ? 'guest' : allowEmail && typedEmail.value !== '' ? 'email' : null,
   );
   const [showAll, setShowAll] = useState(false);
-  const tGuest = useTranslations('game.players');
   // Focus goes back to «+ Gjest» once the added guest closes the form. When
   // that guest filled the last place, «+ Gjest» is disabled and cannot take
   // focus, so it goes to the guest's own card instead. Run after the render
@@ -110,7 +112,7 @@ export function PlayerPickerGrid({
   const query = state.playerSearch;
   const searching = query.trim() !== '';
 
-  const eligible = state.allPlayers.filter((p) => selectableIds.has(p.id) || selected.has(p.id));
+  const eligible = state.pickerPlayers.filter((p) => selectableIds.has(p.id) || selected.has(p.id));
   const matching = eligible.filter((p) => playerMatchesSearch(p, query));
   // Folded: the first 16, plus every selected player and session guest past
   // them, so a choice is never hidden. A search always shows every match.
@@ -125,12 +127,11 @@ export function PlayerPickerGrid({
   const emailFormId = 'wizard-email-form';
 
   function toggleForm(form: 'guest' | 'email') {
-    if (openForm === 'email') {
-      // Closing the field yourself throws away what stands in it. The guest
-      // form takes its place, so the address follows the rule of «Neste».
-      if (form === 'email') typedEmail.clear();
-      else if (!typedEmail.settle()) return;
-    }
+    const typed = openForm === 'email' ? typedEmail : typedGuest;
+    // Closing the form yourself throws away what stands in it. When the other
+    // form takes its place, it follows the rule of «Neste».
+    if (openForm === form) typed.clear();
+    else if (openForm !== null && !typed.settle()) return;
     setOpenForm(openForm === form ? null : form);
   }
 
@@ -296,17 +297,18 @@ export function PlayerPickerGrid({
       </p>
 
       {openForm === 'guest' && (
-        <FormSection variant="bare" legend={tGuest('guestForm.sectionHeading')}>
-          <GuestPlayerFields
-            id={guestFormId}
-            state={state}
-            disabled={atCap}
-            onAdded={(guestId) => {
-              focusAfterGuestRef.current = guestId;
-              setOpenForm(null);
-            }}
-          />
-        </FormSection>
+        <GuestPlayerFields
+          id={guestFormId}
+          withHeading
+          state={state}
+          typed={typedGuest}
+          disabled={atCap}
+          isLastPlace={cap !== null && state.selectedPlayerIds.length + 1 >= cap}
+          onDone={(guestId) => {
+            focusAfterGuestRef.current = guestId;
+            setOpenForm(null);
+          }}
+        />
       )}
       {allowEmail && openForm === 'email' && (
         <InviteEmailForm typed={typedEmail} id={emailFormId} />

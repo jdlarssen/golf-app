@@ -677,6 +677,7 @@ async function GameFormBody({
     players,
     clubs,
     friendPlayerIds,
+    earlierGuests,
     clubMemberIdsByClub,
     isClubAdmin,
     formatsByIntent,
@@ -704,6 +705,7 @@ async function GameFormBody({
       initialIntent={initialIntent}
       initialExpectedPlayerCount={initialExpectedPlayerCount}
       friendPlayerIds={friendPlayerIds}
+      earlierGuests={earlierGuests}
       clubMemberIdsByClub={clubMemberIdsByClub}
       currentUserId={userId}
       isAdmin={isAdmin}

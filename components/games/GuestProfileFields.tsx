@@ -13,7 +13,7 @@
  * namespace, which only the wizard's routes send to the browser (#2227).
  */
 
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, Ref } from 'react';
 import { useTranslations } from 'next-intl';
 import { FormSectionText } from '@/components/ui/FormSection';
 import { Input } from '@/components/ui/Input';
@@ -35,6 +35,10 @@ export function GuestProfileFields({
   disabled,
   onEnter,
   notRatedTitle,
+  nameRef,
+  hcpRef,
+  nameError,
+  hcpError,
 }: {
   idPrefix: string;
   name: string;
@@ -48,6 +52,10 @@ export function GuestProfileFields({
   disabled: boolean;
   onEnter?: (e: KeyboardEvent<HTMLInputElement>) => void;
   notRatedTitle: string;
+  nameRef?: Ref<HTMLInputElement>;
+  hcpRef?: Ref<HTMLInputElement>;
+  nameError?: string;
+  hcpError?: string;
 }) {
   const t = useTranslations('game.players');
   return (
@@ -56,6 +64,8 @@ export function GuestProfileFields({
       <Input
         variant="card"
         id={`${idPrefix}-name`}
+        ref={nameRef}
+        error={nameError}
         label={t('guestForm.nameLabel')}
         type="text"
         value={name}
@@ -69,6 +79,8 @@ export function GuestProfileFields({
       <Input
         variant="card"
         id={`${idPrefix}-hcp`}
+        ref={hcpRef}
+        error={hcpError}
         label={t('guestForm.hcpLabel')}
         type="text"
         value={hcp}
