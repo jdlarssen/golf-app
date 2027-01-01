@@ -38,6 +38,8 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/',
   useSearchParams: () => new URLSearchParams(),
   useParams: () => ({}),
+  // Throws only Next's own errors, such as a redirect. No test sends one through a component.
+  unstable_rethrow: () => {},
 }));
 
 // Stub @/i18n/navigation so components that import Link/useRouter/usePathname

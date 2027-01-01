@@ -9,6 +9,7 @@ import { publishProductUpdate } from '@/lib/productUpdates/publish';
 import { editProductUpdate } from '@/lib/productUpdates/edit';
 import { validateProductUpdateInput } from '@/lib/productUpdates/validateUpdateInput';
 import { stampLaunchBoard } from '@/lib/loops/launchMarker';
+import { isUuid } from '@/lib/url/isUuid';
 
 /**
  * Self-gate + return `{ userId }` for the lanseringer-actions. Wraps the
@@ -36,16 +37,25 @@ export async function publishProductUpdateAction(formData: FormData) {
     redirect({ href: `/admin/lanseringer?error=${parsed.error}`, locale });
   }
 
+  // The same id on every try from one form, so a second press gives no second update.
+  const formId = String(formData.get('id') ?? '');
+  const id = isUuid(formId) ? formId : undefined;
+
   try {
     const result = await publishProductUpdate({
+      id,
       ...parsed.value,
       createdByUserId: userId,
     });
+    if (result.repeated === 'changed') {
+      revalidatePath('/admin/lanseringer');
+      redirect({ href: '/admin/lanseringer?error=already_published', locale });
+    }
 
     // ✅-markøren på Utroperens tavle (#1305) — best-effort, kun prod, og før
     // redirect() siden den kaster. En feil her logges og stopper ingenting.
     try {
-      await stampLaunchBoard(parsed.value.title);
+      if (!result.repeated) await stampLaunchBoard(parsed.value.title);
     } catch (err) {
       console.error('[publishProductUpdateAction] stampLaunchBoard', err);
     }
@@ -61,7 +71,7 @@ export async function publishProductUpdateAction(formData: FormData) {
       throw err;
     }
     console.error('[publishProductUpdateAction]', err);
-    redirect({ href: '/admin/lanseringer?error=publish_failed', locale });
+    redirect({ href: `/admin/lanseringer?error=publish_failed${id ? `&form=${id}` : ''}`, locale });
   }
 }
 

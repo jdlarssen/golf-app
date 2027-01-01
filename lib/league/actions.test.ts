@@ -749,6 +749,70 @@ describe('addLeagueRound — past close window is blocked (#924)', () => {
   });
 });
 
+/** The form makes the round's id, so the same press again finds the round from the first. */
+describe('addLeagueRound — the same form again', () => {
+  const ROUND = '22222222-2222-4222-8222-222222222222';
+  const TAKEN = { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "league_rounds_pkey"' } };
+  // 08:00 and 18:00 in Oslo, as the database gives them back.
+  const STORED = { label: 'Mai', opens_at: '2099-05-01T06:00:00+00:00', closes_at: '2099-05-01T16:00:00+00:00' };
+
+  async function add(tail: QueryResult[], over: Record<string, string> = {}) {
+    adminMock = buildSupabaseMock([{ data: { group_id: null } }]);
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null },
+      { data: { course_scope: 'multi_course', course_id: null, tee_box_id: null } },
+      { data: { sequence: 3 } },
+      ...tail,
+    ]);
+    setUser('admin-1');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fd = new FormData();
+    const fields = { id: ROUND, league_id: 'l1', label: 'Mai', opens_at: '2099-05-01T08:00', closes_at: '2099-05-01T18:00', ...over };
+    for (const [key, value] of Object.entries(fields)) fd.set(key, value);
+    const { addLeagueRound } = await import('./actions');
+    const result = await addLeagueRound(fd);
+    const calls = supabaseMock.__fromCalls.filter((c) => c.table === 'league_rounds');
+    return { result, inserts: calls.filter((c) => c.method === 'insert'), eqs: calls.filter((c) => c.method === 'eq').map((c) => c.args) };
+  }
+
+  it('the round gets the id from the form', async () => {
+    const { result, inserts } = await add([{ data: [{ id: ROUND }], error: null }]);
+    expect(result).toEqual({ error: '' });
+    expect(inserts[0].args[0]).toMatchObject({ id: ROUND, sequence: 4 });
+  });
+
+  it('a second try gives no new round, and answers like the first', async () => {
+    const { result, inserts, eqs } = await add([TAKEN, { data: STORED, error: null }]);
+    expect(result).toEqual({ error: '' });
+    expect(inserts).toHaveLength(1);
+    expect(eqs.slice(-2)).toEqual([['id', ROUND], ['league_id', 'l1']]);
+  });
+
+  it('without a name, the name the first try gave is fine', async () => {
+    const { result } = await add([TAKEN, { data: { ...STORED, label: 'Runde 4' }, error: null }], { label: '' });
+    expect(result).toEqual({ error: '' });
+  });
+
+  it.each<Record<string, string>>([{ label: 'Juni' }, { opens_at: '2099-05-01T09:00' }, { closes_at: '2099-05-02T18:00' }])(
+    'the form was changed between the tries (%j): says that the first one is there',
+    async (over) => {
+      expect((await add([TAKEN, { data: STORED, error: null }], over)).result).toEqual({ error: 'already_added' });
+    },
+  );
+
+  it.each([
+    ['another league has the id, or the number of the round was taken', [TAKEN, { data: null, error: null }]],
+    ['the round cannot be read', [TAKEN, { data: null, error: { message: 'boom' } }]],
+  ] as Array<[string, QueryResult[]]>)('%s: a failed try', async (_what, tail) => {
+    expect((await add(tail)).result).toEqual({ error: 'insert_failed' });
+  });
+
+  it('an id that is not a uuid is left out', async () => {
+    const { inserts } = await add([{ data: [{ id: 'ny' }], error: null }], { id: 'x' });
+    expect(inserts[0].args[0]).not.toHaveProperty('id');
+  });
+});
+
 describe('createLeagueDraft — fully-past season is blocked (#924)', () => {
   function seasonForm(start: string, end: string): FormData {
     const fd = new FormData();

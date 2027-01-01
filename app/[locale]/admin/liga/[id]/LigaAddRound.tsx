@@ -1,39 +1,47 @@
 'use client';
 
 import { useActionState, useId } from 'react';
+import { unstable_rethrow } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { addLeagueRound, type LeagueActionError } from '@/lib/league/actions';
 
-const INITIAL: LeagueActionError = { error: '' };
+type State = LeagueActionError & { id: string; typed?: { label: string; opensAt: string; closesAt: string } };
+
+const KNOWN_ERRORS = ['missing', 'window', 'not_found', 'insert_failed', 'round_in_past', 'already_added'] as const;
 
 /**
  * Manual "add round" control — complements the frequency-generated rounds and
  * is the way to populate a 'custom' frequency league. Course/tee inherit from
  * the league per scope; refine the tee on the round afterwards.
+ *
+ * `formId` becomes the id of the round, so two presses give one round. A failed
+ * try and a lost answer keep the id and the fields, and the next press is the same
+ * one. Once the round is there, the form is empty with a new id.
  */
-export function LigaAddRound({ leagueId }: { leagueId: string }) {
+export function LigaAddRound({ leagueId, formId }: { leagueId: string; formId: string }) {
   const t = useTranslations('liga.addRound');
   // Labels point at their fields (htmlFor) so each field has a name.
   const fieldId = useId();
 
   const [state, action] = useActionState(
-    async (_prev: LeagueActionError, formData: FormData) =>
-      addLeagueRound(formData) as Promise<LeagueActionError>,
-    INITIAL,
+    async (prev: State, formData: FormData): Promise<State> => {
+      let error = 'insert_failed';
+      try {
+        ({ error } = await addLeagueRound(formData));
+      } catch (err) {
+        unstable_rethrow(err);
+        console.error('[LigaAddRound] no answer', err);
+      }
+      if (!error || error === 'already_added') return { error, id: crypto.randomUUID() };
+      const text = (name: string) => String(formData.get(name) ?? '');
+      return { error, id: prev.id, typed: { label: text('label'), opensAt: text('opens_at'), closesAt: text('closes_at') } };
+    },
+    { error: '', id: formId },
   );
 
-  const error = state.error
-    ? (
-        ['missing', 'window', 'not_found', 'insert_failed', 'round_in_past'] as const
-      ).includes(
-        state.error as 'missing' | 'window' | 'not_found' | 'insert_failed' | 'round_in_past',
-      )
-      ? t(
-          `errors.${state.error as 'missing' | 'window' | 'not_found' | 'insert_failed' | 'round_in_past'}`,
-        )
-      : t('errors.fallback')
-    : null;
+  const known = KNOWN_ERRORS.find((code) => code === state.error);
+  const error = state.error ? t(`errors.${known ?? 'fallback'}`) : null;
 
   return (
     <details className="rounded-xl border border-dashed border-border bg-surface/50 p-4">
@@ -42,6 +50,7 @@ export function LigaAddRound({ leagueId }: { leagueId: string }) {
       </summary>
       <form action={action} className="mt-3 space-y-3">
         <input type="hidden" name="league_id" value={leagueId} />
+        <input type="hidden" name="id" value={state.id} />
         <div>
           <label htmlFor={`${fieldId}-label`} className="block font-sans text-[12px] font-medium text-text mb-1">
             {t('nameLabel')}
@@ -50,6 +59,7 @@ export function LigaAddRound({ leagueId }: { leagueId: string }) {
             type="text"
             id={`${fieldId}-label`}
             name="label"
+            defaultValue={state.typed?.label}
             maxLength={80}
             placeholder={t('namePlaceholder')}
             className="w-full rounded-xl border border-border bg-bg px-3 py-2 font-sans text-[14px] text-text placeholder:text-muted focus:ring-2 focus:ring-primary/30 min-h-[44px]"
@@ -67,6 +77,7 @@ export function LigaAddRound({ leagueId }: { leagueId: string }) {
               type="datetime-local"
               id={`${fieldId}-opens-at`}
               name="opens_at"
+              defaultValue={state.typed?.opensAt}
               required
               className="w-full min-w-0 appearance-none rounded-xl border border-border bg-bg px-3 py-2 font-sans text-[14px] text-text focus:ring-2 focus:ring-primary/30 min-h-[44px]"
             />
@@ -79,6 +90,7 @@ export function LigaAddRound({ leagueId }: { leagueId: string }) {
               type="datetime-local"
               id={`${fieldId}-closes-at`}
               name="closes_at"
+              defaultValue={state.typed?.closesAt}
               required
               className="w-full min-w-0 appearance-none rounded-xl border border-border bg-bg px-3 py-2 font-sans text-[14px] text-text focus:ring-2 focus:ring-primary/30 min-h-[44px]"
             />

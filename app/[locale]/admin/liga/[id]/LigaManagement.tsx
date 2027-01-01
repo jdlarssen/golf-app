@@ -410,7 +410,7 @@ export async function LigaManagement({
           </ul>
         )}
         <div className="mt-3">
-          <LigaAddRound leagueId={leagueId} />
+          <LigaAddRound leagueId={leagueId} formId={crypto.randomUUID()} />
         </div>
       </section>
 

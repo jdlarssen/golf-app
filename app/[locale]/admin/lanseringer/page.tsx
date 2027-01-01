@@ -9,12 +9,11 @@ import { AdminShell } from '@/components/ui/AdminShell';
 import { TopBar } from '@/components/ui/TopBar';
 import { Card } from '@/components/ui/Card';
 import { Banner } from '@/components/ui/Banner';
-import { SubmitButton } from '@/components/ui/SubmitButton';
-import { Input } from '@/components/ui/Input';
 import { MiniRibbon } from '@/components/ui/MiniRibbon';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { formatShortOsloDateWithYearLocale } from '@/lib/i18n/format';
-import { publishProductUpdateAction } from './actions';
+import { isUuid } from '@/lib/url/isUuid';
+import { PublishForm } from './PublishForm';
 import type { AppLocale } from '@/i18n/routing';
 
 type SearchParams = Promise<{
@@ -23,6 +22,7 @@ type SearchParams = Promise<{
   edited?: string | string[];
   notifs?: string | string[];
   error?: string | string[];
+  form?: string | string[];
 }>;
 
 // Cached so the page-body and any other Suspense bodies share one auth
@@ -50,6 +50,9 @@ export default async function LanseringerPage({
   const editedFlag = first(params.edited);
   const editedNotifs = first(params.notifs);
   const errorCode = first(params.error);
+  // A new form gets a new id. After a failed try the next one keeps the id it had.
+  const failedForm = first(params.form);
+  const formId = failedForm && isUuid(failedForm) ? failedForm : crypto.randomUUID();
   const errorMessage = errorCode
     ? t(`errors.${errorCode}` as Parameters<typeof t>[0])
     : undefined;
@@ -83,57 +86,7 @@ export default async function LanseringerPage({
       <section className="mt-5">
         <MiniRibbon>{t('publishSection')}</MiniRibbon>
         <Card>
-          <form action={publishProductUpdateAction} className="space-y-4">
-            <Input
-              id="title"
-              name="title"
-              type="text"
-              label={t('titleLabel')}
-              hint={t('titleHint')}
-              required
-              maxLength={120}
-            />
-            <div>
-              <label
-                htmlFor="body"
-                className="block text-sm font-medium text-text mb-1.5"
-              >
-                {t('bodyLabel')}
-              </label>
-              <textarea
-                id="body"
-                name="body"
-                required
-                rows={3}
-                maxLength={400}
-                className="block w-full rounded-lg border border-border bg-surface px-3 py-2 text-text placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/20"
-                placeholder={t('bodyPlaceholder')}
-              />
-              <p className="mt-1.5 text-xs text-muted">
-                {t('bodyHint')}
-              </p>
-            </div>
-            <Input
-              id="link"
-              name="link"
-              type="text"
-              label={t('linkLabel')}
-              hint={t('linkHint')}
-              pattern="^/.*"
-              maxLength={200}
-            />
-            <Input
-              id="cta_label"
-              name="cta_label"
-              type="text"
-              label={t('ctaLabel')}
-              hint={t('ctaHint')}
-              maxLength={40}
-            />
-            <div className="pt-1">
-              <SubmitButton pendingLabel={t('publishingBusy')}>{t('publishButton')}</SubmitButton>
-            </div>
-          </form>
+          <PublishForm formId={formId} />
         </Card>
       </section>
 
