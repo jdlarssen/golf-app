@@ -127,6 +127,15 @@ export function profileTeeGender(
 }
 
 /**
+ * #3174: a category written from the profile alone, clamped to the tee the
+ * player plays from. A tee without any numbers keeps the category, and then the
+ * start says what is missing.
+ */
+export function ratedTeeGender(teeGender: TeeGender, tee: TeeBoxRatings | null | undefined): TeeGender {
+  return teeChoiceToDb(clampGenderToTee(teeChoiceFromDb(teeGender), teeAvailabilityOf(tee), null));
+}
+
+/**
  * #3105: the player's own tee as a form posts it (`player_${pid}_tee_box`,
  * from `PlayerTeeChoiceInputs`). A tee id on the round's course = that tee.
  * Empty, the round's own tee, or a tee the course does not list (a stale tab

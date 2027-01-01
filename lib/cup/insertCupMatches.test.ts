@@ -1,8 +1,12 @@
 import { cardModeOf } from '@/lib/scoring/modes/types';
-import { describe, it, expect } from 'vitest';
-import { cupMatchModeConfig, roundGameColumns } from './insertCupMatches';
+import { describe, it, expect, vi } from 'vitest';
+import { buildSupabaseMock } from '@/tests/serverActionMocks';
+import { cupMatchModeConfig, insertCupMatches, roundGameColumns } from './insertCupMatches';
 import type { RoundMatchInsert } from './roundPlan';
 import type { CupAllowancePcts } from './cupMatchAllowance';
+
+let adminMock = buildSupabaseMock([]);
+vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => adminMock }));
 
 const PCTS: CupAllowancePcts = {
   singles: 100,
@@ -98,5 +102,31 @@ describe('roundGameColumns — a built round (#3174)', () => {
     expect((row.mode_config as { allowance_pct?: number }).allowance_pct).toBe(inConfig);
     expect(row).toMatchObject({ cup_win_points: 2, cup_tie_points: 1 });
     expect(row).not.toHaveProperty('score_visibility');
+  });
+});
+
+describe('insertCupMatches — the tee category on the player’s row (#3174)', () => {
+  const MENS_ONLY = {
+    slope_mens: 125, course_rating_mens: 70, par_total_mens: 72,
+    slope_ladies: null, course_rating_ladies: null, par_total_ladies: null,
+    slope_juniors: null, course_rating_juniors: null, par_total_juniors: null,
+  };
+  it.each([
+    ['only men’s numbers → the men’s', MENS_ONLY, 'mens'],
+    ['ladies’ numbers → the ladies’', { ...MENS_ONLY, slope_ladies: 120, course_rating_ladies: 72, par_total_ladies: 72 }, 'ladies'],
+  ])('a woman on a tee with %s', async (_label, teeRatings, expected) => {
+    adminMock = buildSupabaseMock([
+      { data: [{ id: 'kari', gender: 'ladies', level: 'normal', hcp_index: 20 }, { id: 'ola', gender: 'mens', level: 'normal', hcp_index: 10 }], error: null },
+    ]);
+    const client = buildSupabaseMock([{ data: [{ id: 'g1' }], error: null }, { data: null, error: null }]);
+    await insertCupMatches(
+      {
+        client: client as never, tournamentId: 'cup', cupName: 'Cup', groupId: null, courseId: 'c', teeBoxId: 't',
+        teeRatings, allowances: PCTS, scheduledTeeOffAt: undefined, createdBy: 'arr',
+      } as Parameters<typeof insertCupMatches>[0],
+      [{ id: 'm1', format: 'singles_matchplay', label: 'Singel 1', side1: ['kari'], side2: ['ola'] }] as never,
+    );
+    const rows = client.__fromCalls.find((c) => c.table === 'game_players' && c.method === 'insert')?.args[0];
+    expect((rows as { user_id: string; tee_gender: string }[]).map((r) => [r.user_id, r.tee_gender])).toEqual([['kari', expected], ['ola', 'mens']]);
   });
 });

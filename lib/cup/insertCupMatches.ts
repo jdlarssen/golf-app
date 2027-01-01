@@ -8,6 +8,7 @@ import { cupMatchAllowance, sameAllowance, type CupAllowancePcts } from './cupMa
 import type { CupInsertMatch, RoundCardInsert, RoundMatchInsert } from './roundPlan';
 import { chunks } from '@/lib/stats/chunks';
 import { resolveScheduledTeeOffAt } from './splitDayLineup';
+import { ratedTeeGender } from '@/lib/games/teeChoice';
 import { cupTeeGender } from './cupTeeGender';
 import { getRatingForGender, type TeeBoxRatings } from '@/lib/games/teeRating';
 import { calculateCourseHandicap } from '@/lib/scoring/courseHandicap';
@@ -528,7 +529,8 @@ export async function insertCupMatches(
       // satt). game_players har INGEN status-kolonne — den lå her før og fikk
       // hele inserten avvist (#641), så cup-generering opprettet 0 spillere.
       flight_number: 1,
-      tee_gender: cupTeeGender(profileById.get(uid), teeRatings),
+      // The row gets a category the tee has numbers for, as in any other round.
+      tee_gender: ratedTeeGender(cupTeeGender(profileById.get(uid), teeRatings), teeRatings),
       // Admin har bevisst satt opp matchene med valgte spillere → umiddelbart
       // aktive, ingen «Ikke bekreftet»-gate (eier-beslutning, jf. #641).
       accepted_at: acceptedAt,

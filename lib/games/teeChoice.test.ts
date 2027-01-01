@@ -3,6 +3,7 @@ import {
   formPlayerTeeBox,
   ALL_TEE_GENDERS,
   profileTeeGender,
+  ratedTeeGender,
   resolveTeeGender,
   teeAvailabilityOf,
   teeChoiceToDb,
@@ -136,5 +137,23 @@ describe('formPlayerTeeBox (#3105)', () => {
     ['not sent → undefined (the stored tee stands)', {}, undefined],
   ])('%s', (_label, entries, expected) => {
     expect(formPlayerTeeBox(fd(entries), 'kari', ROUND, COURSE_TEES)).toBe(expected);
+  });
+});
+
+describe('ratedTeeGender (#3174)', () => {
+  const MENS = { slope_mens: 120, course_rating_mens: 70, par_total_mens: 72 };
+  const NONE = {
+    slope_mens: null, course_rating_mens: null, par_total_mens: null,
+    slope_ladies: null, course_rating_ladies: null, par_total_ladies: null,
+    slope_juniors: null, course_rating_juniors: null, par_total_juniors: null,
+  };
+  it.each([
+    ['ladies on a tee with men’s numbers only', 'ladies', { ...NONE, ...MENS }, 'mens'],
+    ['mens there', 'mens', { ...NONE, ...MENS }, 'mens'],
+    ['mens on a tee with ladies’ numbers only', 'mens', { ...NONE, slope_ladies: 120, course_rating_ladies: 70, par_total_ladies: 72 }, 'ladies'],
+    ['a tee with no numbers keeps the category', 'ladies', NONE, 'ladies'],
+    ['no tee known keeps the category', 'ladies', null, 'ladies'],
+  ] as const)('%s', (_name, stored, tee, expected) => {
+    expect(ratedTeeGender(stored, tee)).toBe(expected);
   });
 });
