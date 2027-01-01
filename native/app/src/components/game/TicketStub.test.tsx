@@ -105,7 +105,7 @@ it('Byttelag: å angre trekket sier hva som skjer med poengene (#3209)', async (
 
 it('et oppsett appen ikke kjenner: teksten, og ingen knapp som fører slag (#3209)', async () => {
   await renderStub({ kind: 'unknownSetup' });
-  expect(screen.getByTestId('unknown-setup')).toHaveTextContent('Appen kjenner ikke dette oppsettet ennå.');
+  expect(screen.getByTestId('unknown-setup')).toHaveTextContent(/^Appen kjenner ikke dette oppsettet ennå\. Oppdater appen\.$/);
   expect(screen.queryByTestId('primary-cta')).toBeNull();
 });
 
