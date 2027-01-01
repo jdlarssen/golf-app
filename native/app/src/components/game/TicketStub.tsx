@@ -23,6 +23,7 @@ import { bundleHoleHeader } from '../../lib/holeHeader';
 import { HOME_TEXT, continueOnHole } from '../../lib/homeCopy';
 import { WITHDRAW_SELF, describeSelfWithdrawFailure } from '../../lib/rosterCopy';
 import { startStateOf, type StartState } from '../../lib/startState';
+import { useStackedText } from '../../lib/useStackedText';
 import {
   TICKET_TEXT,
   bridgeLabel,
@@ -398,7 +399,8 @@ function ActiveStub({
 }
 
 /**
- * «Legg til i kalender» og «Vis på kart», side om side. Hver knapp står bare
+ * «Legg til i kalender» og «Vis på kart», side om side, og under hverandre
+ * med stor skrift (#3199). Hver knapp står bare
  * når den har noe å gjøre: kalenderen trenger en tee-off, kartet en bane.
  * Feiler en av dem, står en rolig setning under raden i stedet for en dialog.
  */
@@ -410,6 +412,7 @@ function ScheduledActions({
   courseName: string | null;
 }) {
   const { ui } = useTheme();
+  const stacked = useStackedText();
   const [notice, setNotice] = useState<string | null>(null);
 
   const openCalendar = useCallback(async (event: CalendarEvent) => {
@@ -435,27 +438,27 @@ function ScheduledActions({
   if (!calendarEvent && !courseName) return null;
   return (
     <View style={styles.actions}>
-      <View style={styles.actionRow}>
+      <View style={[styles.actionRow, stacked && styles.actionColumn]} testID="scheduled-actions">
         {calendarEvent ? (
           <Tap
             accessibilityRole="button"
             // Lengst tekst, så litt mer plass: «Legg til i kalender» står da
             // på én linje på en 390 pt-telefon.
-            style={[ui.buttonSecondary, styles.action, styles.actionWide]}
+            style={[ui.buttonSecondary, styles.action, styles.actionWide, stacked && styles.actionStacked]}
             onPress={() => void openCalendar(calendarEvent)}
             testID="add-to-calendar"
           >
-            <Text style={[ui.buttonSecondaryText, styles.actionText]}>{TICKET_TEXT.addToCalendar}</Text>
+            <Text maxFontSizeMultiplier={CTA_TEXT_CAP} style={[ui.buttonSecondaryText, styles.actionText]}>{TICKET_TEXT.addToCalendar}</Text>
           </Tap>
         ) : null}
         {courseName ? (
           <Tap
             accessibilityRole="button"
-            style={[ui.buttonSecondary, styles.action]}
+            style={[ui.buttonSecondary, styles.action, stacked && styles.actionStacked]}
             onPress={() => void openMap(courseName)}
             testID="view-on-map"
           >
-            <Text style={[ui.buttonSecondaryText, styles.actionText]}>{TICKET_TEXT.viewOnMap}</Text>
+            <Text maxFontSizeMultiplier={CTA_TEXT_CAP} style={[ui.buttonSecondaryText, styles.actionText]}>{TICKET_TEXT.viewOnMap}</Text>
           </Tap>
         ) : null}
       </View>
@@ -562,6 +565,8 @@ const styles = StyleSheet.create({
   actionRow: { flexDirection: 'row', gap: 10 },
   action: { flex: 1, paddingHorizontal: 8, paddingVertical: 8 },
   actionWide: { flex: 1.4 },
+  actionColumn: { flexDirection: 'column' },
+  actionStacked: { flex: 0 },
   actionText: { textAlign: 'center' },
   track: { height: 8, borderRadius: 999, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 999 },
