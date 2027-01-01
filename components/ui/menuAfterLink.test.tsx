@@ -1,6 +1,5 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { usePartAfterLink } from '@/hooks/usePartAfterLink';
 import { GlobalSyncBannerGate } from '@/components/sync/GlobalSyncBannerGate';
 import { BottomNavGate } from './BottomNavGate';
 
@@ -25,8 +24,10 @@ vi.mock('@/hooks/useUnreadNotificationsCount', () => ({
     return { count: 0, loading: false };
   },
 }));
-vi.mock('@/components/sync/SyncBanner', () => ({ SyncBanner: () => null }));
-vi.mock('@/components/sync/GlobalSyncBanner', () => ({ GlobalSyncBanner: () => <p data-testid="sync-banner" /> }));
+const SyncBanner = () => <p data-testid="sync-banner" />;
+const loadBanner = vi.fn<() => Promise<typeof SyncBanner>>();
+vi.mock('@/components/sync/GlobalSyncBanner', () => ({ GlobalSyncBanner: () => <SyncBanner /> }));
+vi.mock('@/components/sync/loadGlobalSyncBanner', () => ({ loadGlobalSyncBanner: () => loadBanner() }));
 
 const logIn = () => void (document.cookie = 'sb-test-auth-token=x; path=/');
 const logOut = () => void (document.cookie = 'sb-test-auth-token=; path=/; max-age=0');
@@ -56,6 +57,7 @@ const shown = () => [screen.queryByTestId('bottom-nav') !== null, screen.queryBy
 beforeEach(() => {
   serverUser = null;
   deviceUser.mockReset().mockResolvedValue('kari');
+  loadBanner.mockReset().mockResolvedValue(SyncBanner);
   counted.mockClear();
   replace.mockClear();
   vi.stubGlobal('location', { ...window.location, replace });
@@ -92,6 +94,7 @@ describe('from an open page into Tørny', () => {
     await goTo('/baner/def');
     await goTo('/demo');
     expect(deviceUser).not.toHaveBeenCalled();
+    expect(loadBanner).not.toHaveBeenCalled();
     expect(shown()).toEqual([false, false]);
   });
 
@@ -130,27 +133,14 @@ describe('from an open page into Tørny', () => {
   });
 });
 
-it('code that could not be fetched leaves the page as it is, and the next address tries again', async () => {
-  const load = vi.fn<() => Promise<(props: { userId: string }) => React.ReactNode>>().mockRejectedValueOnce(new Error('no network'));
-  load.mockResolvedValue(({ userId }) => <p>{userId}</p>);
-  function Part() {
-    const found = usePartAfterLink(load);
-    return found && <found.Part userId={found.userId} />;
-  }
-  const page = () => (<><input aria-label="melding" /><Part key="part" /></>);
-  pathname = '/signup/abc12345';
-  const view = render(page());
-  const goTo = async (next: string) => {
-    pathname = next;
-    view.rerender(page());
-    await act(async () => void (await new Promise((done) => setTimeout(done, 30))));
-  };
+it('without the sync banner’s code the menu is there, and the next address tries again', async () => {
+  loadBanner.mockRejectedValueOnce(new Error('no network'));
+  const { goTo } = await open('/signup/abc12345');
   await goTo('/');
-  expect(load).toHaveBeenCalledTimes(1);
-  expect(screen.getByLabelText('melding')).toBeInTheDocument();
-  expect(screen.queryByText('kari')).toBeNull();
+  expect(shown()).toEqual([true, false]);
   await goTo('/innboks');
-  expect(screen.getByText('kari')).toBeInTheDocument();
+  expect(shown()).toEqual([true, true]);
+  expect(loadBanner).toHaveBeenCalledTimes(2);
 });
 
 it('a page the server knows the user on asks nothing', async () => {

@@ -1,19 +1,17 @@
 'use client';
 
 import { SignedOutReturn } from '@/components/auth/SignedOutReturn';
-import { usePartAfterLink } from '@/hooks/usePartAfterLink';
-
-// On demand: a visitor who is not logged in never loads the menu's code.
-const load = () => import('@/components/ui/BottomNav').then((m) => m.BottomNav);
+import { BottomNav } from '@/components/ui/BottomNav';
+import { useUserIdAfterLink } from '@/hooks/useUserIdAfterLink';
 
 /** `BottomNavGate`'s two parts when the page was loaded without a user (#3192). */
 export function BottomNavAfterLink() {
-  const found = usePartAfterLink(load);
-  if (found === null) return null;
+  const userId = useUserIdAfterLink();
+  if (userId === null) return null;
   return (
     <>
       <SignedOutReturn />
-      <found.Part userId={found.userId} />
+      <BottomNav userId={userId} />
     </>
   );
 }
