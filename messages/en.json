@@ -9343,6 +9343,7 @@
   "miniCup": {
     "unknownSetup": "The app doesn't know this setup yet",
     "unknownSetupWeb": "The website doesn't know this setup yet",
+    "unknownSetupUpdate": "Update the app.",
     "unknownSetupBody": "You can still enter scores.",
     "level": "All square",
     "up": "{n} up",

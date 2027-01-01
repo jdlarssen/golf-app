@@ -1273,7 +1273,7 @@ describe('ResultView', () => {
     );
     expect(screen.getByTestId('leaderboard-unknown-format')).toBeTruthy();
     // Nevner IKKE nettsiden (#1844): vi vet ikke om formatet finnes der.
-    expect(screen.getByText('Appen kjenner ikke dette formatet ennå.')).toBeTruthy();
+    expect(screen.getByText('Appen kjenner ikke dette formatet ennå. Oppdater appen.')).toBeTruthy();
     expect(screen.queryByTestId('leaderboard-gated-format-link')).toBeNull();
   });
 });

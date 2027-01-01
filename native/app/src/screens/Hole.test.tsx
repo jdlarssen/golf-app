@@ -2131,7 +2131,7 @@ describe('hullsiden i en minicup', () => {
 
   it('et oppsett appen ikke kjenner, sies rett ut, og slagene kan føres', async () => {
     await show({ hole: 5, bundle: cupBundle({ game: { modeConfig: UNKNOWN_SETUP } }), scores: cupScores({ through: 4 }) });
-    expect(screen.getByTestId('mini-cup-line')).toHaveTextContent(/Appen kjenner ikke dette oppsettet ennå/);
+    expect(screen.getByTestId('mini-cup-line')).toHaveTextContent(/Appen kjenner ikke dette oppsettet ennå.*Oppdater appen\. Du kan fortsatt føre slag\./);
     await fireEvent.press(screen.getByTestId('rail-option-4'));
     expect(writeScore).toHaveBeenCalledWith(expect.objectContaining({ userId: 'me', holeNumber: 5, strokes: 4 }));
   });

@@ -355,7 +355,7 @@ describe('buildHeroModel — minicup (#3199)', () => {
 
   it('et oppsett appen ikke kjenner, sies rett ut, og knappen fører videre til hullet', () => {
     expect(model(cupScores({ through: 4 }), { modeConfig: UNKNOWN_SETUP })).toMatchObject({
-      match: { title: 'Appen kjenner ikke dette oppsettet ennå', sub: 'Du kan fortsatt føre slag.' },
+      match: { title: 'Appen kjenner ikke dette oppsettet ennå', sub: 'Oppdater appen. Du kan fortsatt føre slag.' },
       action: { kind: 'hole', holeNumber: 5 },
     });
   });
@@ -365,7 +365,7 @@ describe('buildHeroModel — minicup (#3199)', () => {
     const players = bundle.players.map((p) => ({ ...p, submittedAt: '2026-12-26T12:00:00.000Z' }));
     expect(
       buildHeroModel({ bundle: { ...bundle, players }, scores: cupScores({ through: 18 }), userId: 'selma' }).match,
-    ).toEqual({ title: 'Appen kjenner ikke dette oppsettet ennå', sub: null, side: null });
+    ).toEqual({ title: 'Appen kjenner ikke dette oppsettet ennå', sub: 'Oppdater appen.', side: null });
   });
 
   it('andre formater har ingen match', () => {
