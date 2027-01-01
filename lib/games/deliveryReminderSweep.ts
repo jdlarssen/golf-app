@@ -27,6 +27,13 @@ import { holeRangeForGame, isFullRound } from '@/lib/scoring/holeSegment';
 /** Et kvarter etter siste hull (eierens svar 2026-09-27: «Et kvarter, én gang»). */
 export const REMINDER_QUIET_MS = 15 * 60 * 1000;
 
+/**
+ * Så lenge venter et fullt kort for hull 10–18 på hull 1–9, regnet fra det nyeste
+ * slaget på de to kortene (#3174). En match kan være avgjort med hull igjen, og de
+ * blir aldri ført. Da skal påminnelsen likevel komme.
+ */
+export const FRONT_NINE_WAIT_MS = 2 * 60 * 60 * 1000;
+
 /** Rosterraden regelen leser: leveringsregelens rad pluss purre-stemplet. */
 export type SweepPlayer = DeliveryPlayer & {
   deliver_reminder_sent_at: string | null;
@@ -54,7 +61,7 @@ export type ReminderGroup = {
  * levert, ikke trukket og ikke purret før. En front9-spiller med ulevert
  * back9-søsken purres via back9 (#1466) og er ikke med. På back9 venter kortet
  * til hull 1–9 også er fulle, så lenge de er uleverte: en gruppe kan gå ut på
- * hull 10 (#3174).
+ * hull 10 (#3174). Ventingen slutter etter `FRONT_NINE_WAIT_MS` uten nye slag.
  *
  * Mottakeren er den som tastet siste hull, når hen kan levere kortet: sitt eget,
  * lagets kort der én levering dekker laget, eller et kort leveringsregelen lar hen
@@ -156,8 +163,6 @@ export function deliveryReminderGroups(input: {
 
     const rows = owned.get(p.user_id) ?? [];
     if (rows.length < expectedHoles) continue;
-    const frontNine = frontNineCards?.get(p.user_id);
-    if (awaitsFrontNine(frontNine, enteredHoles(rows))) continue;
 
     // Siste hull: nyeste `updated_at`; ved likt tidspunkt vinner høyest hull.
     let last = rows[0];
@@ -165,11 +170,15 @@ export function deliveryReminderGroups(input: {
       const diff = Date.parse(row.updated_at) - Date.parse(last.updated_at);
       if (diff > 0 || (diff === 0 && row.hole_number > last.hole_number)) last = row;
     }
+    const frontNine = frontNineCards?.get(p.user_id);
+    const newestMs = Math.max(Date.parse(last.updated_at), frontNine?.newestAt ?? -Infinity);
+    if (now - newestMs <= FRONT_NINE_WAIT_MS && awaitsFrontNine(frontNine, enteredHoles(rows))) continue;
+
     const recipient = recipientFor(p.user_id, last.entered_by);
     if (recipient == null) continue;
     const entry = byRecipient.get(recipient) ?? { cards: [], newestMs: -Infinity };
     entry.cards.push(p.user_id);
-    entry.newestMs = Math.max(entry.newestMs, Date.parse(last.updated_at), frontNine?.newestAt ?? -Infinity);
+    entry.newestMs = Math.max(entry.newestMs, newestMs);
     byRecipient.set(recipient, entry);
   }
 

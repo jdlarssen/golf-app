@@ -209,6 +209,25 @@ describe('deliveryReminderGroups', () => {
     ])('%s', (_what, cards, expected) => {
       expect(groups([player('kari')], full, { game: back9, front: cards })).toEqual(expected);
     });
+
+    // A match that was over early leaves holes open for good, so the wait has an end.
+    const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
+    const quietFor = (holes: number, backMinutes: number, frontMinutes: number) =>
+      groups(
+        [player('kari')],
+        card('kari', 'kari', { holes: 9, lastAt: ago(backMinutes) }).map((row) => ({ ...row, hole_number: row.hole_number + 9 })),
+        { game: back9, front: front(holes, NOW - (backMinutes - 1) * 60_000, ago(frontMinutes)) },
+      );
+
+    it.each<[string, number, number, number, typeof reminder]>([
+      ['one hole is left, quiet for over two hours', 8, 240, 121, reminder],
+      ['one hole is left, quiet for 30 minutes', 8, 150, 30, []],
+      ['none of holes 1–9 is played, quiet for over two hours', 0, 121, 0, reminder],
+      ['none of holes 1–9 is played, quiet for 30 minutes', 0, 30, 0, []],
+      ['one hole is left, and only holes 10–18 are quiet', 8, 240, 119, []],
+    ])('started on hole 10: %s', (_what, holes, backMinutes, frontMinutes, expected) => {
+      expect(quietFor(holes, backMinutes, frontMinutes)).toEqual(expected);
+    });
   });
 
   // #3198: an app build from before the change cannot deliver another player's
