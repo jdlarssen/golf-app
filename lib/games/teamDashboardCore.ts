@@ -1053,6 +1053,10 @@ function takesTeamFrom(game: SignupFacts['game'], isAlreadyRegistered: boolean):
  * error boundary and the app route's 500 take it from here. The display-name
  * read further down stays best effort, as it always was.
  */
+function throwRead(what: string, error: { message?: string }): never {
+  throw new Error(`[loadTeamDashboard] ${what} read failed: ${error.message ?? 'unknown'}`);
+}
+
 /** The player's team number in the round; null without a seat or without a team. */
 async function readTeamNumber(
   admin: ReturnType<typeof getAdminClient>,
@@ -1067,10 +1071,6 @@ async function readTeamNumber(
     .maybeSingle<{ team_number: number | null }>();
   if (error) throwRead('captain seat', error);
   return data?.team_number ?? null;
-}
-
-function throwRead(what: string, error: { message?: string }): never {
-  throw new Error(`[loadTeamDashboard] ${what} read failed: ${error.message ?? 'unknown'}`);
 }
 
 /**
