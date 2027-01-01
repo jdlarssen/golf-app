@@ -71,4 +71,18 @@ describe('/profile/venner/fjern/[userId] (#2267)', () => {
     await expect(FjernVennPage({ params: Promise.resolve({ userId: FRIEND }) })).rejects.toThrow('nede');
     expect(redirectMock).not.toHaveBeenCalled();
   });
+
+  it('the name cannot be read: the page throws, it does not ask about «En venn»', async () => {
+    adminMock = buildSupabaseMock([{ data: null, error: { message: 'nede' } }]);
+    await expect(FjernVennPage({ params: Promise.resolve({ userId: FRIEND }) })).rejects.toMatchObject({ message: 'nede' });
+  });
+
+  it.each([
+    ['no row', null],
+    ['a row without a name', { name: null, nickname: null, email: null }],
+  ])('%s: the page still opens', async (_what, data) => {
+    adminMock = buildSupabaseMock([{ data, error: null }]);
+    render(await FjernVennPage({ params: Promise.resolve({ userId: FRIEND }) }));
+    expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
+  });
 });
