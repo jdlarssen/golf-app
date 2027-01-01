@@ -393,7 +393,7 @@ export function TeeTableEditor({
                             id={`tee-${i}-length-warning`}
                             className="mt-1.5 text-xs text-warning-text"
                           >
-                            {warning}
+                            {t('teeLengthWarning', warning)}
                           </p>
                         )}
                       </div>

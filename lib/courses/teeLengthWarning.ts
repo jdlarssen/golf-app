@@ -39,24 +39,32 @@ function isActiveGender(
   );
 }
 
-function genderText(active: readonly Gender[]): string {
-  const has = (g: Gender) => active.includes(g);
-  const mens = has('mens');
-  const ladies = has('ladies');
-  const juniors = has('juniors');
+/** What is unusual about the length. The sentence is `courseForm.form.teeLengthWarning`. */
+export type TeeLengthWarning = {
+  length: 'short' | 'long';
+  /** Whose tee it is, from the genders that are filled in. */
+  tee: 'mens' | 'ladies' | 'juniors' | 'mensLadies' | 'mensJuniors' | 'ladiesJuniors' | 'all';
+  min: number;
+  max: number;
+};
 
-  if (mens && ladies && juniors) return 'tee for alle kjønn';
-  if (mens && ladies) return 'dame-/herretee';
-  if (mens && juniors) return 'herre-/juniortee';
-  if (ladies && juniors) return 'dame-/juniortee';
-  if (mens) return 'herretee';
-  if (ladies) return 'dametee';
-  return 'juniortee';
+function teeKind(active: readonly Gender[]): TeeLengthWarning['tee'] {
+  const mens = active.includes('mens');
+  const ladies = active.includes('ladies');
+  const juniors = active.includes('juniors');
+
+  if (mens && ladies && juniors) return 'all';
+  if (mens && ladies) return 'mensLadies';
+  if (mens && juniors) return 'mensJuniors';
+  if (ladies && juniors) return 'ladiesJuniors';
+  if (mens) return 'mens';
+  if (ladies) return 'ladies';
+  return 'juniors';
 }
 
 export function getTeeLengthWarning(
   tee: TeeLengthWarningInput,
-): string | null {
+): TeeLengthWarning | null {
   const lengthStr = tee.length_meters.trim();
   if (lengthStr === '') return null;
   const length = Number(lengthStr);
@@ -70,6 +78,5 @@ export function getTeeLengthWarning(
 
   if (length >= min && length <= max) return null;
 
-  const direction = length < min ? 'kort' : 'lang';
-  return `Uvanlig ${direction} for norsk ${genderText(active)} (${min}–${max} m).`;
+  return { length: length < min ? 'short' : 'long', tee: teeKind(active), min, max };
 }
