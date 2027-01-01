@@ -1,9 +1,12 @@
 'use client';
 
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useActionState, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { SubmitButton as UiSubmitButton } from '@/components/ui/SubmitButton';
+import type { RefusedEmail } from './actions';
+
+type AddByEmailAction = (previous: RefusedEmail | null, formData: FormData) => Promise<RefusedEmail | null>;
 
 /**
  * «Del lenken din» (#2267): the share sheet with just the «legg til meg» link,
@@ -76,16 +79,13 @@ export function ShareLinkButton({
 export function GetTheGangCard({
   ownInitials,
   sharePath,
-  emailOpenAtStart,
   addByEmailAction,
   text,
 }: {
   ownInitials: string;
   /** `null` when the friend code could not be read. */
   sharePath: string | null;
-  /** `?status=email_required` opens the field from the start. */
-  emailOpenAtStart: boolean;
-  addByEmailAction: (formData: FormData) => void;
+  addByEmailAction: AddByEmailAction;
   text: {
     title: string;
     shareLine: string;
@@ -98,9 +98,10 @@ export function GetTheGangCard({
     emailPlaceholder: string;
     emailPending: string;
     emailAdd: string;
+    emailErrors: Record<RefusedEmail['status'], string>;
   };
 }) {
-  const [emailOpen, setEmailOpen] = useState(emailOpenAtStart);
+  const [emailOpen, setEmailOpen] = useState(false);
   const fieldRef = useRef<HTMLInputElement>(null);
   const regionId = useId();
   const titleId = useId();
@@ -171,6 +172,7 @@ export function GetTheGangCard({
               placeholder={text.emailPlaceholder}
               pendingLabel={text.emailPending}
               buttonLabel={text.emailAdd}
+              errors={text.emailErrors}
             />
           </div>
         )}
@@ -182,6 +184,7 @@ export function GetTheGangCard({
 /**
  * E-mail field + «Legg til» in the green card, the button disabled until
  * something is typed. Mirrors InviteFriendForm (#369 twin for friends).
+ * A refused address stays in the field with the reason under it (#3199).
  */
 function AddByEmailForm({
   action,
@@ -190,15 +193,23 @@ function AddByEmailForm({
   placeholder,
   pendingLabel,
   buttonLabel,
+  errors,
 }: {
-  action: (formData: FormData) => void;
-  fieldRef: React.Ref<HTMLInputElement>;
+  action: AddByEmailAction;
+  fieldRef: React.RefObject<HTMLInputElement | null>;
   label: string;
   placeholder: string;
   pendingLabel: string;
   buttonLabel: string;
+  errors: Record<RefusedEmail['status'], string>;
 }) {
   const [hasEmail, setHasEmail] = useState(false);
+  const [refused, formAction] = useActionState(action, null);
+  const reasonId = useId();
+
+  useEffect(() => {
+    if (refused) fieldRef.current?.focus();
+  }, [refused, fieldRef]);
 
   function handleChange(e: FormEvent<HTMLFormElement>) {
     const fd = new FormData(e.currentTarget);
@@ -206,8 +217,8 @@ function AddByEmailForm({
   }
 
   return (
-    <form action={action} onChange={handleChange} className="flex items-stretch gap-2">
-      <div className="flex-1">
+    <form action={formAction} onChange={handleChange} className="flex flex-wrap items-stretch gap-2">
+      <div className="min-w-0 flex-1">
         <Input
           id="friend-email"
           ref={fieldRef}
@@ -219,6 +230,10 @@ function AddByEmailForm({
           placeholder={placeholder}
           autoComplete="off"
           required
+          // React empties the form when the action is done; this is what it empties to.
+          defaultValue={refused?.email ?? ''}
+          aria-invalid={refused ? true : undefined}
+          aria-describedby={refused ? reasonId : undefined}
         />
       </div>
       <UiSubmitButton
@@ -230,6 +245,11 @@ function AddByEmailForm({
       >
         {buttonLabel}
       </UiSubmitButton>
+      {refused && (
+        <p id={reasonId} role="alert" className="w-full text-[13px] font-semibold text-on-strong">
+          {errors[refused.status]}
+        </p>
+      )}
     </form>
   );
 }

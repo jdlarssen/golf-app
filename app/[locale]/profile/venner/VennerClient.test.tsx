@@ -19,6 +19,14 @@ const TEXT = {
   emailPlaceholder: 'placeholder',
   emailPending: 'pending',
   emailAdd: 'add',
+  emailErrors: {
+    self: 'self',
+    email_required: 'email-required',
+    invalid_email: 'invalid-email',
+    disposable_email: 'disposable',
+    quota: 'quota',
+    error: 'error',
+  },
 };
 
 // jsdom's own clipboard (if any), put back after each test.
@@ -39,7 +47,6 @@ describe('GetTheGangCard', () => {
       <GetTheGangCard
         ownInitials="SA"
         sharePath={sharePath}
-        emailOpenAtStart={false}
         addByEmailAction={vi.fn()}
         text={TEXT}
       />,
@@ -62,6 +69,36 @@ describe('GetTheGangCard', () => {
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(within(card).queryByRole('textbox')).toBeNull();
+  });
+});
+
+// #3199: a refused address left the field folded away and empty.
+describe('GetTheGangCard: an address that is refused', () => {
+  it('stays in the open field, with the reason, and can be corrected', async () => {
+    const action = vi
+      .fn()
+      .mockResolvedValueOnce({ status: 'invalid_email', email: 'kari' })
+      .mockResolvedValueOnce({ status: 'quota', email: 'kari@example.test' });
+    render(<GetTheGangCard ownInitials="SA" sharePath={null} addByEmailAction={action} text={TEXT} />);
+    fireEvent.click(screen.getByTestId('friends-email-toggle'));
+    const field = () => screen.getByRole<HTMLInputElement>('textbox');
+    const send = async (email: string) => {
+      fireEvent.change(field(), { target: { value: email } });
+      fireEvent.submit(field().form!);
+    };
+
+    await send('kari');
+    const reason = await screen.findByRole('alert');
+    expect(reason).toHaveTextContent('invalid-email');
+    expect(field()).toHaveValue('kari');
+    expect(field()).toHaveAccessibleDescription('invalid-email');
+    expect(field()).toBeInvalid();
+    expect(document.activeElement).toBe(field());
+    expect(screen.getByRole('button', { name: 'add' })).not.toBeDisabled();
+
+    await send('kari@example.test');
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('quota'));
+    expect(field()).toHaveValue('kari@example.test');
   });
 });
 

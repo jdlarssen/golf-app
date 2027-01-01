@@ -10,6 +10,7 @@ import {
   respond,
   sendRequest,
 } from '@/lib/friends/friendActionsCore';
+import type { AddByEmailStatus } from '@/lib/friends/friendStatus';
 
 // Skallene rundt vennehandlingene (#2256): de leser skjemaet, sjekker
 // innloggingen og gjør statusen om til en redirect. Selve handlingen (RPC-en,
@@ -17,6 +18,12 @@ import {
 // appens serverruter under `app/api/friends/` også kaller.
 
 const VENNER = '/profile/venner';
+
+/** Et avslag på «Legg til venn på e-post», med adressen slik den ble skrevet. */
+export type RefusedEmail = {
+  status: Exclude<AddByEmailStatus, 'requested' | 'profile_incomplete'>;
+  email: string;
+};
 
 async function requireUser() {
   const locale = await getLocale();
@@ -50,25 +57,26 @@ export async function sendFriendRequest(formData: FormData) {
  * `sent_by_email`. Har adressen en konto, får personen en venneforespørsel.
  * Har den ikke, får adressen en invitasjon. Varselet og e-posten går ut etter
  * at svaret er gitt (`after`).
+ *
+ * #3199: et avslag er et svar til skjemaet, ikke en redirect. En redirect laster
+ * siden på nytt, og da er feltet lukket og tomt.
  */
-export async function addFriendByEmail(formData: FormData) {
+export async function addFriendByEmail(
+  _previous: RefusedEmail | null,
+  formData: FormData,
+): Promise<RefusedEmail | null> {
   const locale = await getLocale();
-  const email = String(formData.get('email') ?? '')
-    .trim()
-    .toLowerCase();
-  if (!email) {
-    redirect({ href: `${VENNER}?status=email_required`, locale });
-  }
+  const typed = String(formData.get('email') ?? '');
+  const email = typed.trim().toLowerCase();
+  if (!email) return { status: 'email_required', email: typed };
 
   const { supabase, user } = await requireUser();
   const status = await addByEmail(supabase, user.id, email, after);
   if (status === 'profile_incomplete') {
     redirect({ href: '/complete-profile', locale });
   }
-  redirect({
-    href: `${VENNER}?status=${status === 'requested' ? 'sent_by_email' : status}`,
-    locale,
-  });
+  if (status !== 'requested') return { status, email: typed };
+  redirect({ href: `${VENNER}?status=sent_by_email`, locale });
 }
 
 /**
