@@ -111,8 +111,9 @@ describe('the list for eight', () => {
       round1(8, [{ holes: { a1: 0 }, strokes: { a3: 4, a4: 4 }, awarded: [{ match: 'sf1', seat: 2 }] }, { status: 'active', holes: 2, strokes: { b1: 4, b2: 4 } }]),
     );
     const [ballA, ballB] = list.rounds.find((r) => r.round === 1)!.balls;
-    expect(ballA.rows[0]).toMatchObject({ result: null, why: 'Avgjort av arrangøren' });
-    expect(ballA.rows[1]).toMatchObject({ result: 'Likt', why: 'Bo står først i oppsettet.' });
+    expect(ballA.rows[0]).toMatchObject({ result: null, why: 'Hull 1–9 · Avgjort av arrangøren' });
+    expect(ballA.rows[1]).toMatchObject({ result: 'Likt', why: 'Hull 1–9 · Bo står først i oppsettet.' });
+    expect(ballA.rows[1].label).toMatch(/, Likt, Hull 1–9, Bo står først i oppsettet\.$/);
     expect(ballB.rows[0].why).toBe('Hull 1–9 · likt');
   });
 

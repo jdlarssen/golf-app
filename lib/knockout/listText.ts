@@ -306,9 +306,11 @@ function whyOf(match: KnockoutMatchView, { t, nameOf }: KnockoutListOptions): st
   const holes = t('holes', { from, to });
   if (status === 'decided') {
     if (!decision || !winnerUserId || decision.by === 'play') return holes;
-    return decision.by === 'organiser'
-      ? t('byOrganiser')
-      : t(`tieShort.${decision.by}`, { who: 'other', name: nameOf(winnerUserId) });
+    const reason =
+      decision.by === 'organiser'
+        ? t('byOrganiser')
+        : t(`tieShort.${decision.by}`, { who: 'other', name: nameOf(winnerUserId) });
+    return `${holes} · ${reason}`;
   }
   if (!score || score.holesPlayed === 0) return holes;
   const leader = score.holesUp === 0 ? null : sides[score.holesUp > 0 ? 0 : 1];
