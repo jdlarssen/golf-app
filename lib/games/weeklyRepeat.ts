@@ -3,6 +3,7 @@ import { formatDateTimeLocalInZone, parseDateTimeLocalInZone } from '@/lib/forma
 import { acceptedAtForActor } from '@/lib/games/participantAcceptance';
 import { NO_ROTATION_MODES } from '@/lib/games/assignRotationSlots';
 import { isAutoGameName, suggestGameName } from '@/lib/games/autoGameName';
+import { signupDeadlinePassed } from '@/lib/games/gamePayload';
 import { addDaysLocal } from '@/lib/games/weeklyRepeatRule';
 
 export {
@@ -170,6 +171,7 @@ export function buildWeeklyRepeatInsert(
 ): { game: GamesInsert & { id: string }; players: GamePlayersInsert[] } {
   const { newGameId, guestIds, nowIso } = opts;
   const clearSlots = NO_ROTATION_MODES.has(source.game_mode);
+  const deadline = shiftedDeadline(source.signup_deadline, source.scheduled_tee_off_at, nextTeeOff);
 
   const game = {
     id: newGameId,
@@ -208,10 +210,11 @@ export function buildWeeklyRepeatInsert(
     hole_from: source.hole_from,
     hole_to: source.hole_to,
     // #2482: «Plasser og frist» goes with the series; the deadline keeps its
-    // distance to the tee-off.
+    // distance to the tee-off. One that has passed already is left out (#3199),
+    // and the rounds after this one copy that: the organiser sets a new one.
     registration_cap: source.registration_cap,
     waitlist_enabled: source.waitlist_enabled,
-    signup_deadline: shiftedDeadline(source.signup_deadline, source.scheduled_tee_off_at, nextTeeOff),
+    signup_deadline: signupDeadlinePassed(deadline, new Date(nowIso)) ? null : deadline,
     // #2451: the minutes between the flights go with the series, like the flights.
     tee_interval_minutes: source.tee_interval_minutes,
     // #3099: the series keeps the clock it was made on.

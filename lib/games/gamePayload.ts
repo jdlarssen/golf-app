@@ -2897,8 +2897,8 @@ export function signupDeadlineAfterTeeOff(
  * #3199: the organiser can not publish a round with a deadline that has gone
  * out, or move one there. The caller leaves one that stands as it was alone, so
  * a round whose signup closed on time can still be edited. «Gjenta hver uke»
- * moves the deadline itself and does not ask here. When the signup closes is
- * `signupClosure`'s rule.
+ * makes the next round without a deadline that has passed. When the signup
+ * closes is `signupClosure`'s rule.
  */
 export function signupDeadlinePassed(signupDeadline: string | null, now: Date = new Date()): boolean {
   return isSignupClosed({ signup_deadline: signupDeadline }, now);
