@@ -10,11 +10,12 @@ import { createAdminClientMock } from '@/lib/supabase/testing/adminClientMock';
  */
 
 const { state } = vi.hoisted(() => ({
-  state: { game: {}, matches: [] as object[], request: null as object | null, invitations: [] as object[] },
+  state: { game: {}, matches: [] as object[], request: null as object | null, invitations: [] as object[], failing: '' },
 }));
 const fake = createAdminClientMock({
   tokens: {},
   respond: (op) => {
+    if (op.table === state.failing) return { data: null, error: { message: `${op.table} did not answer` } };
     if (op.table === 'users') return { data: { profile_completed_at: 'T', email: 'kari@example.test', name: 'Kari Prøve' } };
     if (op.table === 'games') return { data: state.matches };
     if (op.table === 'game_registration_requests') return { data: state.request };
@@ -53,7 +54,7 @@ const PENDING = { id: 'r1', status: 'pending', team_request_id: null, is_team_ca
 const TEXT = no.signup;
 
 beforeEach(() => {
-  Object.assign(state, { game: IN_CUP, matches: [], request: null, invitations: [] });
+  Object.assign(state, { game: IN_CUP, matches: [], request: null, invitations: [], failing: '' });
 });
 
 it.each([
@@ -109,4 +110,11 @@ it.each([
   const ids = ['signups-closed-deadline', 'signup-locked'].filter((id) => page.some((el) => el.props.testId === id));
   expect([...shown, ...ids]).toEqual([expected]);
   expect(page.some((el) => el.props.href === '/signup/abc12345/team')).toBe(true);
+});
+
+// #3199: a read that fails shows the error screen. Before, an invited player or
+// a club member read that the round needs an invitation, and one already in got the form.
+it.each(['group_members', 'invitations', 'game_players', 'game_registration_requests'])('%s does not answer: the page throws', async (failing) => {
+  Object.assign(state, { game: { group_id: 'klubb' }, failing });
+  await expect(open()).rejects.toMatchObject({ message: `${failing} did not answer` });
 });

@@ -226,21 +226,24 @@ export default async function PåmeldingPage({
   if (profileError) throw profileError;
   if (!profile) throw new Error('[signup] profile row missing for signed-in user');
 
-  const { data: existingPlayer } = await admin
+  const { data: existingPlayer, error: playerError } = await admin
     .from('game_players')
     .select('game_id')
     .eq('game_id', game.id)
     .eq('user_id', user.id)
     .maybeSingle<{ game_id: string }>();
+  // #3199: a read that fails is not «not in the round» or «not invited».
+  if (playerError) throw playerError;
 
   // #1422: `team_request_id` skiller en kaptein-opprettet child-rad fra en
   // selv-sendt forespørsel — to helt ulike situasjoner i samme `pending`-status.
-  const { data: existingRequest } = await admin
+  const { data: existingRequest, error: requestError } = await admin
     .from('game_registration_requests')
     .select('id, status, team_request_id, is_team_captain, team_name')
     .eq('game_id', game.id)
     .eq('user_id', user.id)
     .maybeSingle<PendingRequestRow & { id: string; is_team_captain: boolean; team_name: string | null }>();
+  if (requestError) throw requestError;
 
   if (existingPlayer == null && existingRequest) {
     existingRequest.captain_status = await loadCaptainStatus(admin, existingRequest);
@@ -251,12 +254,13 @@ export default async function PåmeldingPage({
   // invitasjonen). Den autoritative authz-en gjentas i registerForOpenGame.
   let isClubMember = false;
   if (game.group_id) {
-    const { data: clubMembership } = await admin
+    const { data: clubMembership, error: clubError } = await admin
       .from('group_members')
       .select('user_id')
       .eq('group_id', game.group_id)
       .eq('user_id', user.id)
       .maybeSingle<{ user_id: string }>();
+    if (clubError) throw clubError;
     isClubMember = clubMembership != null;
   }
 
@@ -281,7 +285,7 @@ export default async function PåmeldingPage({
     // den mest. Vi henter alle åpne og lar pickerne velge, som `team/page.tsx`.
     // #1437: en utløpt invitasjon skal ikke gi lag-peker — samme
     // utløpssemantikk som login-porten (#1348).
-    const { data: invitationRows } = await admin
+    const { data: invitationRows, error: invitationError } = await admin
       .from('invitations')
       .select('id, invited_by')
       .filter('email', 'imatch', emailMatchPattern(profile.email))
@@ -290,6 +294,7 @@ export default async function PåmeldingPage({
       .gt('expires_at', new Date().toISOString())
       .order('created_at', { ascending: false })
       .returns<{ id: string; invited_by: string }[]>();
+    if (invitationError) throw invitationError;
     const openInvitations = invitationRows ?? [];
     hasPendingInvitation = openInvitations.length > 0 && !setInCup;
 
