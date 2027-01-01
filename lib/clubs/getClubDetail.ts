@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { playerName } from '@/lib/names/playerName';
+import { isUuid } from '@/lib/url/isUuid';
 
 export type ClubMember = {
   userId: string;
@@ -71,14 +72,19 @@ export async function getClubDetail(
   clubId: string,
   userId: string,
 ): Promise<ClubDetail | null> {
+  // A broken link is «finnes ikke»; Postgres would answer it with an error.
+  if (!isUuid(clubId)) return null;
+
   // Step 1 — verify caller is a member via request-scoped client (RLS-gated).
-  const { data: myMembership } = await supabase
+  const { data: myMembership, error: membershipError } = await supabase
     .from('group_members')
     .select('role')
     .eq('group_id', clubId)
     .eq('user_id', userId)
     .maybeSingle();
 
+  // #3199: a read that fails is not «not a member»; the page shows the error screen.
+  if (membershipError) throw membershipError;
   if (!myMembership) return null;
 
   const myRole = myMembership.role as 'owner' | 'admin' | 'member';
@@ -122,6 +128,7 @@ export async function getClubDetail(
       : null,
   ]);
 
+  if (clubRes.error) throw clubRes.error;
   if (!clubRes.data) return null;
 
   // Surface (don't silently swallow) PostgREST errors. This is how #798 hid:
