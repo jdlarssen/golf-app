@@ -524,6 +524,20 @@ export function loadWizardDraft(
   return envelope.context === context ? envelope.draft : null;
 }
 
+/** Takes the round's id out of the stored draft, and leaves the rest as it was last written. */
+export function forgetStoredRoundId(key: string): void {
+  const store = storage();
+  try {
+    const raw = store?.getItem(key);
+    const envelope = raw ? parseEnvelope(raw) : null;
+    if (!envelope) return;
+    envelope.draft.roundId = undefined;
+    store?.setItem(key, JSON.stringify(envelope));
+  } catch {
+    // As when it is written: what is filled in still stands on the screen.
+  }
+}
+
 function parseEnvelope(raw: string): StoredEnvelope | null {
   let parsed: unknown;
   try {

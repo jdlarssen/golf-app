@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState } from 'react';
-import { unstable_rethrow } from 'next/navigation';
+import { rethrowUnlessLost } from '@/lib/forms/rethrowUnlessLost';
 import { useTranslations } from 'next-intl';
 import { Banner } from '@/components/ui/Banner';
 import { Input } from '@/components/ui/Input';
@@ -23,14 +23,14 @@ export function PublishForm({ formId, pageError }: { formId: string; pageError?:
       await publishProductUpdateAction(formData);
       return null;
     } catch (err) {
-      unstable_rethrow(err);
+      rethrowUnlessLost(err);
       console.error('[PublishForm] no answer', err);
       const text = (name: keyof Typed) => String(formData.get(name) ?? '');
       return { id: text('id'), title: text('title'), body: text('body'), link: text('link'), cta_label: text('cta_label') };
     }
   }, null);
 
-  const error = typed ? t('errors.publish_failed') : pageError;
+  const error = typed ? t('errors.no_answer') : pageError;
 
   return (
     <form action={action} className="space-y-4">

@@ -31,7 +31,7 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react';
-import { unstable_rethrow } from 'next/navigation';
+import { rethrowUnlessLost } from '@/lib/forms/rethrowUnlessLost';
 import { useTranslations, useLocale } from 'next-intl';
 import type { AppLocale } from '@/i18n/routing';
 import type { GameFormMode } from '../GameForm';
@@ -198,10 +198,10 @@ export function ReadyStep({ state, mode, emailInviteCount, onGoToStep, onSubmitS
         if (answer.error) onRefused(answer);
       } catch (err) {
         if (mode.kind !== 'create') throw err;
-        unstable_rethrow(err);
+        rethrowUnlessLost(err);
         // The round may be there. The next try sends the same id and finds it.
         console.error('[ReadyStep] no answer', err);
-        onRefused({ error: 'db_game' });
+        onRefused({ error: 'no_answer' });
       }
       return null;
     };

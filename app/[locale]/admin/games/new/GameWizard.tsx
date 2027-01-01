@@ -135,6 +135,7 @@ import type { ClubOption } from '@/lib/games/newGameFormData';
 import { suggestGameName } from '@/lib/games/autoGameName';
 import {
   clearWizardDraft,
+  forgetStoredRoundId,
   loadWizardDraft,
   reconcileWizardDraft,
   saveWizardDraft,
@@ -1105,7 +1106,11 @@ function WizardBody({
   }
 
   function handleRefused(answer: EditGameResult) {
-    if (answer.error === 'already_created') roundIdRef.current = undefined;
+    // The round is there, so the next press is another one, also after «Fortsett».
+    if (answer.error === 'already_created' || answer.error === 'saved_as_draft') {
+      roundIdRef.current = undefined;
+      if (storageKey) forgetStoredRoundId(storageKey);
+    }
     setRefused(answer);
   }
 

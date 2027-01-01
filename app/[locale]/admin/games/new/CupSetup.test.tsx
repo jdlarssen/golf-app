@@ -94,7 +94,7 @@ describe('CupSetup', () => {
     fireEvent.change(name, { target: { value: 'Høstcupen' } });
 
     submit();
-    expect(await screen.findByText('Klarte ikke å opprette cupen. Prøv igjen.')).toBeInTheDocument();
+    expect(await screen.findByText('Vi fikk ikke svar, så vi vet ikke om cupen ble opprettet. Trykk igjen, så blir det uansett bare én cup.')).toBeInTheDocument();
     expect(name.value).toBe('Høstcupen');
     submit();
     expect(await screen.findByText(

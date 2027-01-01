@@ -49,7 +49,7 @@ describe('CreateLigaForm — one press, one league', () => {
     fireEvent.change(nameInput, { target: { value: 'Torsdagsligaen' } });
 
     submit();
-    expect(await screen.findByText('Klarte ikke å opprette ligaen. Prøv igjen.')).toBeInTheDocument();
+    expect(await screen.findByText('Vi fikk ikke svar, så vi vet ikke om ligaen ble opprettet. Trykk igjen, så blir det uansett bare én liga.')).toBeInTheDocument();
     expect(nameInput.value).toBe('Torsdagsligaen');
     submit();
     expect(await screen.findByText(

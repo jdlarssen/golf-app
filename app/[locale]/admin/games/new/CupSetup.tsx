@@ -1,7 +1,7 @@
 'use client';
 
 import { startTransition, useActionState } from 'react';
-import { unstable_rethrow } from 'next/navigation';
+import { rethrowUnlessLost } from '@/lib/forms/rethrowUnlessLost';
 import { useTranslations } from 'next-intl';
 import { Input } from '@/components/ui/Input';
 import { FormSection, FormSectionText } from '@/components/ui/FormSection';
@@ -51,9 +51,9 @@ export function CupSetup({
         const { error } = await createTournamentDraft(formData);
         return error === 'already_created' ? { error } : { error, id };
       } catch (err) {
-        unstable_rethrow(err);
+        rethrowUnlessLost(err);
         console.error('[CupSetup] no answer', err);
-        return { error: 'cup_insert_failed', id };
+        return { error: 'no_answer', id };
       }
     },
     INITIAL_STATE,

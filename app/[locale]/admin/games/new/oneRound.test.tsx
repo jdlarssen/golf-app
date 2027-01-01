@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { UnrecognizedActionError } from 'next/dist/client/components/unrecognized-action-error';
 import { Component, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -90,7 +91,9 @@ describe('GameWizard: one press gives one round', () => {
     open();
     toLastStep();
     await press();
-    expect(screen.getByRole('alert')).toHaveTextContent('Klarte ikke å lagre spillet. Prøv igjen om litt.');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Vi fikk ikke svar, så vi vet ikke om runden ble lagret. Trykk igjen, så blir det uansett bare én runde.',
+    );
     await press();
     await press();
     expect(ids()[0]).toMatch(/^[0-9a-f-]{36}$/);
@@ -109,14 +112,67 @@ describe('GameWizard: one press gives one round', () => {
     expect(ids()[1]).toBe(ids()[0]);
   });
 
-  it('the round is there with something else: the form says so, and the next press is another round', async () => {
-    save.mockResolvedValue({ error: 'already_created' });
+  it('the server says no: that is said, and not that the answer was lost', async () => {
+    save.mockResolvedValue({ error: 'db_game' });
     open();
     toLastStep();
     await press();
-    expect(screen.getByRole('alert')).toHaveTextContent(/^Runden er alt opprettet, med det du fylte inn første gang\./);
+    expect(screen.getByRole('alert')).toHaveTextContent('Klarte ikke å lagre spillet. Prøv igjen om litt.');
+  });
+
+  it.each([
+    ['with something else', 'already_created', /^Runden er alt opprettet, med det du fylte inn første gang\. .*Trykk igjen bare hvis du vil ha en runde til\.$/],
+    ['as a draft', 'saved_as_draft', /^Runden ligger som utkast i Klubbhuset, og ingen er invitert ennå\. .*Trykk igjen bare hvis du vil ha en runde til\.$/],
+  ])('the round is there %s: the form says so, and the next press is another round', async (_label, error, text) => {
+    save.mockResolvedValue({ error });
+    open();
+    toLastStep();
+    await press();
+    expect(screen.getByRole('alert')).toHaveTextContent(text);
     await press();
     expect(ids()[1]).not.toBe(ids()[0]);
+  });
+
+  it.each(['already_created', 'saved_as_draft'])('%s, and the page is closed: «Fortsett» is another round, with all that was filled in', async (error) => {
+    save.mockResolvedValue({ error });
+    const first = open();
+    toLastStep();
+    await press();
+    first.unmount();
+    open();
+    for (let step = 1; step < 5; step++) next();
+    await press();
+    expect(ids()[1]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(ids()[1]).not.toBe(ids()[0]);
+    const [before, after] = save.mock.calls.map(([formData]) => [...formData].filter(([name]) => name !== 'id'));
+    expect(after).toEqual(before);
+  });
+
+  it('the page is older than the server: it goes to the error page, as before', async () => {
+    save.mockRejectedValue(new UnrecognizedActionError('gone'));
+    open();
+    toLastStep();
+    await press();
+    expect(await screen.findByText('crash')).toBeInTheDocument();
+  });
+
+  it('a guest who is typed and not added stops «Neste», and no round has an id yet', () => {
+    open();
+    fireEvent.click(screen.getByRole('button', { name: /kompis-runde/i }));
+    fireEvent.click(screen.getByRole('radio', { name: /stableford/i }));
+    next();
+    chooseCourse('course-1');
+    chooseTee('tee-1');
+    setTeeOff(TEE_OFF);
+    next();
+    fireEvent.click(screen.getByRole('button', { name: 'Gjest' }));
+    fireEvent.change(screen.getByLabelText('Navn'), { target: { value: 'Gjest Hansen' } });
+    next();
+    expect(screen.queryByRole('button', { name: /lagre som utkast/i })).not.toBeInTheDocument();
+    fireEvent(window, new Event('pagehide'));
+    const stored = Object.values({ ...window.localStorage }).join();
+    expect(stored).toContain('course-1');
+    expect(stored).not.toContain('roundId');
   });
 
   it('a redirect to the round goes through, and the next round gets an id of its own', async () => {

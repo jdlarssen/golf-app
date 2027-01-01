@@ -1950,7 +1950,8 @@
       "db_tee": "Klarte ikke å lese tee-boksen fra databasen. Prøv igjen.",
       "db_players": "Klarte ikke å lagre spillerne. Prøv igjen om litt.",
       "already_created": "Runden er alt opprettet, med det du fylte inn første gang. Du finner den i Klubbhuset. Trykk igjen bare hvis du vil ha en runde til.",
-      "saved_as_draft": "Runden ligger som utkast i Klubbhuset. Ingen er invitert ennå. Åpne den der for å publisere.",
+      "no_answer": "Vi fikk ikke svar, så vi vet ikke om runden ble lagret. Trykk igjen, så blir det uansett bare én runde.",
+      "saved_as_draft": "Runden ligger som utkast i Klubbhuset, og ingen er invitert ennå. Åpne den der for å publisere. Trykk igjen bare hvis du vil ha en runde til.",
       "cup_roster_locked": "Runden hører til en cup. Spillere bytter du der du styrer cupen, før runden starter.",
       "bundle_host_locked": "Andre matcher i cupen bruker slagene fra denne runden. Derfor kan du ikke endre tid, bane, tee eller spillere bare her. Før cupen starter, endrer du tid, bane og tee i cupoppsettet. Når cupen er i gang, kan du sette starttiden til runden, og alle matchene følger med.",
       "finished_cup_time": "Cupen er ferdig, så starttiden til runden kan ikke endres.",
@@ -4500,7 +4501,7 @@
     "sentFollowUp": "Vi ser på alle forslag. Bygger vi ditt, får du beskjed.",
     "errorEmpty": "Du må skrive noe før du sender inn.",
     "errorRate": "Du har sendt inn mange ideer det siste døgnet. Prøv igjen i morgen.",
-    "errorSend": "Klarte ikke å sende. Prøv igjen.",
+    "errorNoAnswer": "Vi fikk ikke svar, så vi vet ikke om det du skrev, kom fram. Trykk igjen, så blir det uansett bare sendt én gang.",
     "errorAlreadySent": "Det du sendte først, er kommet fram. Trykk «Send inn» igjen hvis du vil sende dette også.",
     "publicNotice": "Idéen din legges ut åpent på GitHub, uten navnet ditt. Alle kan lese den. Skriv ikke inn e-post, telefonnummer eller andre personopplysninger.",
     "coursePrefill": "Om banen {name}: "
@@ -5773,6 +5774,7 @@
         "link_must_be_internal": "Lenke må peke til en intern rute (starte med «/»).",
         "cta_without_link": "Knappetekst krever at du også fyller inn en lenke.",
         "already_published": "Lanseringen er alt ute, med teksten fra første forsøk. Du kan rette den i lista under.",
+        "no_answer": "Vi fikk ikke svar, så vi vet ikke om lanseringen kom ut. Trykk igjen, så blir det uansett bare én.",
         "publish_failed": "Klarte ikke å publisere. Prøv igjen om litt.",
         "edit_failed": "Klarte ikke å lagre endringen. Prøv igjen om litt."
       },
@@ -6117,6 +6119,7 @@
         "season_over": "Sesongen er allerede over. Velg datoer fram i tid.",
         "already_created": "Ligaen er alt opprettet, med det du fylte inn første gang. Du finner den i lista over ligaer. Trykk igjen bare hvis du vil ha en liga til.",
         "already_created_half": "Ligaen er alt opprettet, med det du fylte inn første gang, men den mangler runder eller deltakere. Åpne den fra lista over ligaer og legg dem til der.",
+        "no_answer": "Vi fikk ikke svar, så vi vet ikke om ligaen ble opprettet. Trykk igjen, så blir det uansett bare én liga.",
         "unexpected": "Noe gikk galt. Prøv igjen, eller ta kontakt hvis det fortsetter.",
         "sim_settings": "Rundeinnstillingene er ugyldige. Velg fra listene.",
         "hcp_allowance_pct": "Handicapprosenten må være et helt tall fra 1 til 100.",
@@ -6316,6 +6319,7 @@
         "not_found": "Fant ikke ligaen.",
         "insert_failed": "Klarte ikke å legge til runden. Prøv igjen.",
         "already_added": "Runden er alt lagt til, med det du fylte inn første gang. Fristen kan du endre i lista over.",
+        "no_answer": "Vi fikk ikke svar, så vi vet ikke om runden ble lagt til. Trykk igjen, så blir det uansett bare én runde.",
         "round_in_past": "Fristen har allerede gått ut. Velg en som ligger fram i tid.",
         "fallback": "Noe gikk galt."
       }
@@ -7123,6 +7127,7 @@
         "cup_tie_points": "Poeng ved delt må være 0 eller mer, med høyst én desimal.",
         "cup_insert_failed": "Klarte ikke å opprette cupen. Prøv igjen.",
         "already_created": "Cupen er alt opprettet, med det du fylte inn første gang. Du finner den i lista over cuper. Trykk igjen bare hvis du vil ha en cup til.",
+        "no_answer": "Vi fikk ikke svar, så vi vet ikke om cupen ble opprettet. Trykk igjen, så blir det uansett bare én cup.",
         "unexpected": "Noe gikk galt. Prøv igjen, eller ta kontakt hvis det fortsetter."
       }
     },
