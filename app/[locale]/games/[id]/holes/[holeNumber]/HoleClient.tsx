@@ -166,7 +166,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
     gameMode,
     cardMode,
     holeRange,
-    groupHoles = [],
+    lockedHoles = [],
     entered = [],
     startType = 'first_tee',
     withdrawn,
@@ -479,20 +479,17 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
   // both. Before I have begun there, the day reads as one round of 18, and with
   // 10–18 full every hole has the way to hole 1 with the delivery under it.
   const toFrontNine = frontNineNotBegun(holeRange, holeStripSibling, siblingScoredHoles);
-  const toHoleOne =
-    (toFrontNine && roundComplete) ||
-    holeOneIsNext(
-      currentHole,
-      holeNumbersForRange(toFrontNine ? FULL_ROUND : holeRange),
-      new Set([...groupHoles, ...scoredHoles]),
-    );
-
-  // #3174: the strip's order, over both halves of a split cup day. With nothing
-  // entered, the group went out on the hole you stand on.
   const enteredToday = new Map(entered);
   for (const [hole, at] of enteredHoles(localEntered)) {
     enteredToday.set(hole, Math.min(enteredToday.get(hole) ?? Infinity, at));
   }
+  const toHoleOne =
+    !lockedHoles.includes(1) &&
+    ((toFrontNine && roundComplete) ||
+      holeOneIsNext(currentHole, holeNumbersForRange(toFrontNine ? FULL_ROUND : holeRange), enteredToday, startType));
+
+  // #3174: the strip's order, over both halves of a split cup day. With nothing
+  // entered, the group went out on the hole you stand on.
   const stripOrder = groupOrder(
     holeNumbersForRange(holeStripSibling ? FULL_ROUND : holeRange),
     startType,

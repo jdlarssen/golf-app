@@ -1111,7 +1111,6 @@ function HoleView({
       .filter((r) => r.strokes != null && inGroup.includes(r.userId))
       .map((r) => ({ hole_number: r.holeNumber, client_updated_at: r.clientUpdatedAt })),
   );
-  const groupHoles = new Set(entered.keys());
   // Arrangøren har ikke noe lag, så «lockedForMe» er tom: har noen levert, er alt som ellers.
   const someoneDelivered = scribe && flight.some((entry) => entry.submitted_at != null);
   // #3174: på en delt cup-dag låser leveringen også hull 1–9, som er et annet
@@ -1121,7 +1120,8 @@ function HoleView({
   const toHoleOne =
     !lockedForMe.has(1) &&
     !someoneDelivered &&
-    ((toFrontNine && allHolesFilled) || holeOneIsNext(holeNumber, toFrontNine ? roundHoles : ownHoles, groupHoles));
+    ((toFrontNine && allHolesFilled) ||
+      holeOneIsNext(holeNumber, toFrontNine ? roundHoles : ownHoles, entered, bundle.game.startType ?? 'first_tee'));
   // #3199: gikk gruppa fra hull 10, er hull 9 det siste, og leveringen står der som ellers på hull 18.
   // Den som fører for andre, beholder «Neste hull».
   const endsHere =

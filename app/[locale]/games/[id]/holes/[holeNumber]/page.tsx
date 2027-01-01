@@ -356,10 +356,8 @@ export default async function HolePage({ params }: { params: Params }) {
         gameMode={game.game_mode}
         cardMode={cardMode}
         holeRange={holeRangeForGame(game)}
-        groupHoles={[
-          ...(data.myScoredHolesRes.data ?? []).map((row) => row.hole_number),
-          // Hole 1 is done when a teammate's delivery has locked it.
-          ...holesLockedByTeam(cardMode, [1], allPlayers.filter((p) => me.team_number != null && p.team_number === me.team_number)),
+        lockedHoles={[
+          ...holesLockedByTeam(cardMode, segmentHoles, allPlayers.filter((p) => me.team_number != null && p.team_number === me.team_number)),
         ]}
         entered={[...enteredHoles([...(data.myScoredHolesRes.data ?? []), ...siblingScores.rows])]}
         startType={game.start_type}

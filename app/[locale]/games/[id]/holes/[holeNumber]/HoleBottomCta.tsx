@@ -51,7 +51,7 @@ export function HoleBottomCta({
   roundComplete: boolean;
   myScoreEntered: boolean;
   isLastHole: boolean;
-  /** Hull-nummeret «Neste hull · N» peker på. 1 bare på hull 18, når gruppa har første ni igjen (#3174). */
+  /** Hull-nummeret «Neste hull · N» peker på. 1 etter hull 18, når gruppa har hull igjen fra hull 1 (#3174). */
   nextHole: number;
   /** The game `nextHole` is in: the other one when holes 1–9 of a split cup day are left (#3174). */
   nextHoleGameId: string;
