@@ -29,6 +29,16 @@ export function InviteEmailForm({ typed }: { typed: TypedEmailField }) {
       <Text style={ui.label}>{INVITE_EMAIL.legend}</Text>
       <Text style={ui.muted}>{INVITE_EMAIL.hint}</Text>
       <Field label={INVITE_EMAIL.label}>
+        {/* Over feltet: under det ville tastaturet dekket grunnen når lista er lang. */}
+        {error ? (
+          <Text
+            testID="create-email-error"
+            style={[ui.muted, { color: colors.danger }]}
+            accessibilityLiveRegion="polite"
+          >
+            {error}
+          </Text>
+        ) : null}
         <TextInput
           ref={typed.inputRef}
           testID="create-email-input"
@@ -44,15 +54,6 @@ export function InviteEmailForm({ typed }: { typed: TypedEmailField }) {
           keyboardType="email-address"
           returnKeyType="done"
         />
-        {error ? (
-          <Text
-            testID="create-email-error"
-            style={[ui.muted, { color: colors.danger }]}
-            accessibilityLiveRegion="polite"
-          >
-            {error}
-          </Text>
-        ) : null}
       </Field>
       <Tap
         testID="create-email-add"

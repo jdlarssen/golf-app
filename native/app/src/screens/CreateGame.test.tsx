@@ -3395,6 +3395,9 @@ describe('CreateGame: en skrevet e-postadresse følger med videre (#3199)', () =
     expect(within(screen.getByTestId('create-email-form')).getByTestId('create-email-error')).toHaveTextContent(
       'Det ser ikke ut som en e-postadresse. Rett den, eller tøm feltet.',
     );
+    // Grunnen står over feltet, så tastaturet ikke dekker den.
+    const inForm = within(screen.getByTestId('create-email-form')).getAllByTestId(/^create-email-(error|input)$/);
+    expect(inForm.map((el) => el.props.testID)).toEqual(['create-email-error', 'create-email-input']);
 
     await fireEvent.changeText(screen.getByTestId('create-email-input'), '');
     expect(screen.queryByTestId('create-email-error')).toBeNull();
