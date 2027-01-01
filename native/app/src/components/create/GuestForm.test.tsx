@@ -69,6 +69,41 @@ it('en bane uten dameteer gjør ikke gjesten til en ny', async () => {
   expect(onAdded).toHaveBeenCalledWith(expect.objectContaining({ id: 'anna', tee: 'M', gender: 'ladies' }), true);
 });
 
+describe('teen mangler tall for kategorien', () => {
+  const MEN = { M: true, D: false, J: false };
+  const correct = async () => {
+    await tap('earlier-anna');
+    await fireEvent.changeText(screen.getByTestId('guest-form-hcp'), '23');
+    expect(screen.getByTestId('guest-form-tee-M')).toBeSelected();
+  };
+
+  it('et rettet handicap: gjesten beholder sin egen, og plassen i runden følger teen', async () => {
+    const onAdded = await open({ teeAvailability: MEN });
+    await correct();
+    await tap('submit');
+    expect(createGuest).toHaveBeenCalledWith({ name: 'Anna', hcp: '23', tee: 'D' });
+    expect(onAdded).toHaveBeenCalledWith(expect.objectContaining({ id: 'ny', tee: 'M', gender: 'ladies' }), true);
+  });
+
+  it('velger arrangøren den som vises, etter at neste steg feilet, lages en ny gjest med den', async () => {
+    await open({ teeAvailability: MEN, onAdded: jest.fn(async () => 'Det gikk ikke.') });
+    await correct();
+    await tap('submit');
+    await tap('tee-M');
+    await tap('submit');
+    expect(jest.mocked(createGuest).mock.calls.map(([guest]) => guest.tee)).toEqual(['D', 'M']);
+  });
+
+  it('en ny gjest ingen har valgt kategori for, får den som vises', async () => {
+    await open({ teeAvailability: { M: false, D: true, J: false } });
+    await fireEvent.changeText(screen.getByTestId('guest-form-name'), 'Ny');
+    await fireEvent.changeText(screen.getByTestId('guest-form-hcp'), '23');
+    expect(screen.getByTestId('guest-form-tee-D')).toBeSelected();
+    await tap('submit');
+    expect(createGuest).toHaveBeenCalledWith({ name: 'Ny', hcp: '23', tee: 'D' });
+  });
+});
+
 it('en som er i runden, vises ikke, og den siste melder at lista er tom', async () => {
   const onAdded = await open({ inRound: [{ id: 'anna', name: 'Anna' }] });
   expect(screen.queryByTestId('guest-form-earlier-anna')).toBeNull();
