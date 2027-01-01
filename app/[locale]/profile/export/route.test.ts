@@ -12,8 +12,8 @@ import no from '@/messages/no.json';
 
 // The shared stub only knows Norwegian; here the language is the point (#3199).
 vi.mock('next-intl/server', () => ({
-  getTranslations: async ({ locale }: { locale: string }) =>
-    createTranslator({ locale, messages: locale === 'en' ? en : no, namespace: 'profile.data.exportErrors' }),
+  getTranslations: async ({ locale }: { locale: 'no' | 'en' }) =>
+    createTranslator({ locale, messages: locale === 'en' ? en : no, namespace: 'profile.exportErrors' }),
 }));
 
 /**

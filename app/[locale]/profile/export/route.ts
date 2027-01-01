@@ -20,7 +20,7 @@ function exportFailed(text: string, read: ExportRead | 'export', error: unknown)
 export async function GET(_req: Request, ctx: { params: Promise<{ locale: string }> }) {
   const { locale: rawLocale } = await ctx.params;
   const locale = hasLocale(routing.locales, rawLocale) ? rawLocale : routing.defaultLocale;
-  const t = await getTranslations({ locale, namespace: 'profile.data.exportErrors' });
+  const t = await getTranslations({ locale, namespace: 'profile.exportErrors' });
 
   const userId = await getProxyVerifiedUserId();
   if (!userId) {
