@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  adminCupMatchHref,
+  cupMatchHref,
   nonPlayerGameDoor,
   organiserFollowsLiveBoard,
   resultReadUsesServiceRole,
@@ -89,12 +89,12 @@ describe('resultReadUsesServiceRole (#2202)', () => {
   );
 });
 
-describe('adminCupMatchHref (#2202)', () => {
+describe('cupMatchHref (#2202)', () => {
   const base = { gameId: 'g1', tournamentId: 't1', viewerId: 'u1' };
 
   it('admin drills into the Sekretariat, whatever the match', () => {
     expect(
-      adminCupMatchHref({ ...base, status: 'scheduled', viewerIsAdmin: true, createdBy: 'someone', playerIds: [] }),
+      cupMatchHref({ ...base, status: 'scheduled', viewerIsAdmin: true, createdBy: 'someone', playerIds: [] }),
     ).toBe('/admin/games/g1');
   });
 
@@ -102,14 +102,14 @@ describe('adminCupMatchHref (#2202)', () => {
     'the match creator who does not play (%s) goes to the game page',
     (status) => {
       expect(
-        adminCupMatchHref({ ...base, status, viewerIsAdmin: false, createdBy: 'u1', playerIds: ['p1', 'p2'] }),
+        cupMatchHref({ ...base, status, viewerIsAdmin: false, createdBy: 'u1', playerIds: ['p1', 'p2'] }),
       ).toBe('/games/g1');
     },
   );
 
   it('a player in the match goes to the game page, whoever generated it', () => {
     expect(
-      adminCupMatchHref({ ...base, status: 'scheduled', viewerIsAdmin: false, createdBy: 'admin-1', playerIds: ['u1', 'p2'] }),
+      cupMatchHref({ ...base, status: 'scheduled', viewerIsAdmin: false, createdBy: 'admin-1', playerIds: ['u1', 'p2'] }),
     ).toBe('/games/g1');
   });
 
@@ -121,13 +121,13 @@ describe('adminCupMatchHref (#2202)', () => {
     ['scheduled', null],
   ] as const)('neither creator nor player, admin-generated match (%s) → %s', (status, expected) => {
     expect(
-      adminCupMatchHref({ ...base, status, viewerIsAdmin: false, createdBy: 'admin-1', playerIds: ['p1', 'p2'] }),
+      cupMatchHref({ ...base, status, viewerIsAdmin: false, createdBy: 'admin-1', playerIds: ['p1', 'p2'] }),
     ).toBe(expected);
   });
 
   it('an unknown creator counts as not the viewer', () => {
     expect(
-      adminCupMatchHref({ ...base, status: 'active', viewerIsAdmin: false, createdBy: null, playerIds: [] }),
+      cupMatchHref({ ...base, status: 'active', viewerIsAdmin: false, createdBy: null, playerIds: [] }),
     ).toBe(null);
   });
 });

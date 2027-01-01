@@ -21,13 +21,14 @@ export default async function KlubbCupManagePage({
   const { cupId } = await params;
   const sp = await searchParams;
   const supabase = await getServerClient();
-  await requireAdminOrClubAdminOfCup(supabase, cupId);
+  const ctx = await requireAdminOrClubAdminOfCup(supabase, cupId);
   return (
     <CupManagement
       tournamentId={cupId}
       variant="club"
       errorCode={first(sp.error)}
       statusCode={first(sp.status)}
+      viewer={{ id: ctx.userId, isAdmin: ctx.isAdmin }}
     />
   );
 }

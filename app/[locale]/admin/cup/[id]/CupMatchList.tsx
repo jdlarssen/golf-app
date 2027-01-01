@@ -16,7 +16,7 @@ import {
 import { remainingPartnerName } from '@/lib/cup/cupSoloPartner';
 import { withOtherGroup } from '@/lib/cup/otherGroups';
 import { isOpenForWithdrawal } from '@/lib/cup/cupWithdrawalOutcome';
-import { adminCupMatchHref } from '@/lib/games/nonPlayerGameDoor';
+import { cupMatchHref } from '@/lib/games/nonPlayerGameDoor';
 import { SwapMatchPlayer, type SwapPlayerOption } from './SwapMatchPlayer';
 import { FourballPlayOnPanel } from './FourballPlayOnPanel';
 import { playerName } from '@/lib/names/playerName';
@@ -58,9 +58,7 @@ async function fetchCupSwapCandidateOptions(
  * med nøytral status, admin/klubb-nedboring og «Bytt spiller»-panelet for
  * ennå ikke startede matcher.
  *
- * Variant-forskjeller: admin borer ned i full game-admin (SmartLink til
- * /admin/games/[id]) mens club-varianten lenker ferdige matcher til kampens
- * leaderboard (#1456) og viser uferdige som rene info-kort.
+ * Hvor et match-kort fører, er likt på begge flatene: `cupMatchHref`.
  */
 export async function CupMatchList({
   tournamentId,
@@ -90,9 +88,8 @@ export async function CupMatchList({
    */
   cupActive: boolean;
   /**
-   * #2202: the signed-in viewer from the admin route's cup gate. Only a global
-   * admin drills into `/admin/games/[id]`; anyone else gets `adminCupMatchHref`.
-   * Unset in the club variant, which keeps its own rule.
+   * #2202: the signed-in viewer from the route's cup gate. `cupMatchHref` says
+   * where a match card leads for them.
    */
   viewer?: { id: string; isAdmin: boolean };
 }) {
@@ -223,25 +220,16 @@ export async function CupMatchList({
                 </div>
               </Card>
             );
-            // Admin borer ned i full game-admin; klubb-varianten lenker
-            // FERDIGE matcher til kampens leaderboard (#1456) — ruta er åpen
-            // for alle innloggede først etter finish, så uferdige matcher
-            // forblir rene info-kort (ellers 404 for klubb-styrere utenfor
-            // kampen). #2202: på admin-ruta får en ikke-admin
-            // (cup-oppretter, klubb-admin) regelen i adminCupMatchHref.
-            const href = isClub
-              ? m.status === 'finished'
-                ? `/games/${m.gameId}/leaderboard?from=/klubber/${groupId}/cup/${tournamentId}`
-                : null
-              : adminCupMatchHref({
-                  gameId: m.gameId,
-                  status: m.status,
-                  tournamentId,
-                  viewerId: viewer?.id ?? '',
-                  viewerIsAdmin: viewer?.isAdmin === true,
-                  createdBy: m.createdBy ?? null,
-                  playerIds: [...(m.team1UserIds ?? []), ...(m.team2UserIds ?? [])],
-                });
+            const href = cupMatchHref({
+              gameId: m.gameId,
+              status: m.status,
+              tournamentId,
+              clubId: isClub ? groupId : null,
+              viewerId: viewer?.id ?? '',
+              viewerIsAdmin: viewer?.isAdmin === true,
+              createdBy: m.createdBy ?? null,
+              playerIds: [...(m.team1UserIds ?? []), ...(m.team2UserIds ?? [])],
+            });
             // #1473: bytte-panelet ligger UTENFOR kort-lenken — en knapp inne
             // i en <a> ville navigert i stedet for å åpne panelet.
             // #1814 (E6): et trekk frigjør ingen plass, så en kamp med et
