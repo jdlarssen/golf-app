@@ -145,6 +145,13 @@ describe('keepBelow', () => {
     const league = { name: 'League', params: { leagueId: 'l1' } };
     expect(keepBelow([HOME, league, hole('g1', 18), card('g1')], 'GameHome', { gameId: 'g1' })).toBe(2);
   });
+
+  // #3174: leveringen låser begge spillene på en delt cup-dag.
+  it('det andre spillet på dagen er samme runde, et tredje spill er det ikke', () => {
+    expect(keepBelow([HOME, hole('front', 9), card('back')], 'GameHome', { gameId: 'back' }, 'front')).toBe(1);
+    expect(keepBelow([HOME, game('front'), hole('front', 9), card('back')], 'GameHome', { gameId: 'back' }, 'front')).toBe(1);
+    expect(keepBelow([HOME, hole('g3', 9), card('back')], 'GameHome', { gameId: 'back' }, 'front')).toBe(2);
+  });
 });
 
 function fakeNavigation(routes: Route[]): BackNavigation & {
@@ -211,6 +218,15 @@ describe('backTo og openOrReturn', () => {
       routes: [HOME, { name: 'GameHome', params: { gameId: 'g1' } }],
     });
     expect(nav.replace).not.toHaveBeenCalled();
+  });
+
+  it('backTo etter levering fra hull 9 på en delt cup-dag: det låste hullet går ut (#3174)', () => {
+    const nav = fakeNavigation([HOME, hole('front', 9), card('back')]);
+    backTo(nav, 'GameHome', { gameId: 'back' }, 'front');
+    expect(nav.reset).toHaveBeenCalledWith({
+      index: 1,
+      routes: [HOME, { name: 'GameHome', params: { gameId: 'back' } }],
+    });
   });
 
   it('backTo fra en cup laget via typevalget: [Hjem, Cupen] (#2753)', () => {

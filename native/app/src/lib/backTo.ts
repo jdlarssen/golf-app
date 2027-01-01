@@ -154,14 +154,24 @@ const STARTED_FROM: Partial<Record<keyof RootStackParamList, keyof RootStackPara
  * tilbake fra spillet ville åpnet hullet på kortet du nettopp leverte. Veiviseren
  * som åpnet skjemaet rett over seg, går også ut ([Hjem, Opprett spill, Ny cup]
  * gir [Hjem, Cupen]). Alt annet blir liggende.
+ *
+ * `otherHalfId` er det andre spillet på en delt cup-dag (#3174). Én levering
+ * låser begge, så skjermene derfra er samme runde.
  */
-export function keepBelow(routes: readonly RouteLike[], name: string, params: object | undefined): number {
+export function keepBelow(
+  routes: readonly RouteLike[],
+  name: string,
+  params: object | undefined,
+  otherHalfId?: string,
+): number {
+  const sameRound = (route: RouteLike) =>
+    sharesIdentity(route, params) || (otherHalfId !== undefined && sharesIdentity(route, { gameId: otherHalfId }));
   const form = routes.at(-1)?.name as keyof RootStackParamList | undefined;
   const starter = form ? STARTED_FROM[form] : undefined;
   for (let i = routes.length - 2; i >= 0; i--) {
     const route = routes[i]!;
     if (i === routes.length - 2 && route.name === starter) continue;
-    if (isAbove(route.name, name) || !sharesIdentity(route, params)) return i + 1;
+    if (isAbove(route.name, name) || !sameRound(route)) return i + 1;
   }
   return 0;
 }
@@ -170,7 +180,7 @@ type Args<N extends keyof RootStackParamList> = undefined extends RootStackParam
   ? [name: N, params?: RootStackParamList[N]]
   : [name: N, params: RootStackParamList[N]];
 
-function go(navigation: BackNavigation, fallback: 'replace' | 'push', name: string, params?: object) {
+function go(navigation: BackNavigation, fallback: 'replace' | 'push', name: string, params?: object, otherHalfId?: string) {
   const state = navigation.getState();
   const routes = state ? state.routes.slice(0, state.index + 1) : [];
   const step = backStep(routes, name, params, fallback);
@@ -183,7 +193,7 @@ function go(navigation: BackNavigation, fallback: 'replace' | 'push', name: stri
     // Skjemaet byttes ut. Ligger det skjermer mellom skjemaet og skjermen
     // over målet i hierarkiet, går de ut samtidig (ett `reset`, de som blir
     // liggende beholder nøklene sine og er montert som før).
-    const keep = keepBelow(routes, name, params);
+    const keep = keepBelow(routes, name, params, otherHalfId);
     if (keep >= routes.length - 1) call(navigation.replace.bind(navigation));
     else {
       const next = [...routes.slice(0, keep), { name, params }];
@@ -195,10 +205,14 @@ function go(navigation: BackNavigation, fallback: 'replace' | 'push', name: stri
 /**
  * Forlat et skjema du har sendt: tilbake til skjermen når den ligger under,
  * ellers bytt ut skjemaet med den, under skjermen som står over den i
- * hierarkiet. Skjemaet blir aldri liggende i stakken.
+ * hierarkiet. Skjemaet blir aldri liggende i stakken. Siste argument er
+ * `otherHalfId` i `keepBelow`.
  */
-export function backTo<N extends keyof RootStackParamList>(navigation: BackNavigation, ...args: Args<N>) {
-  go(navigation, 'replace', args[0], args[1] as object | undefined);
+export function backTo<N extends keyof RootStackParamList>(
+  navigation: BackNavigation,
+  ...args: [...Args<N>, otherHalfId?: string]
+) {
+  go(navigation, 'replace', args[0] as N, args[1] as object | undefined, args[2] as string | undefined);
 }
 
 /**

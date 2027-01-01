@@ -1542,12 +1542,18 @@ describe('Scorecard', () => {
   // alreadySubmitted og 0) kan ha levert makkeren i første forsøk, eller ikke.
   describe('lever med makker, nytt trykk etter tidsavbrudd', () => {
     type Mate = 'submitted' | 'open' | 'withdrawn';
-    function rig(mate: Mate) {
+    function rig(mate: Mate, segmentSibling: object | null = null) {
       const { submitCard } = require('../data/submitCard') as { submitCard: jest.Mock };
       const { refreshGameBundle } = require('../data/gameBundle') as { refreshGameBundle: jest.Mock };
       const bundle = {
         ...mockRevealBundle,
-        game: { ...mockRevealBundle.game, id: 'game-8', scoreVisibility: 'live' },
+        game: {
+          ...mockRevealBundle.game,
+          id: 'game-8',
+          scoreVisibility: 'live',
+          holeRange: segmentSibling ? { from: 10, to: 18 } : mockRevealBundle.game.holeRange,
+        },
+        segmentSibling,
       };
       mockState.bundle = bundle;
       refreshGameBundle.mockImplementation(async () => mockState.bundle);
@@ -1631,6 +1637,24 @@ describe('Scorecard', () => {
         }),
       );
       expect(navigate).not.toHaveBeenCalled();
+      expect(nav.replace).not.toHaveBeenCalled();
+    });
+
+    // #3174: leveringen fra hull 9 låser også spillet med hull 1–9.
+    it('kortet åpnet fra hull 9 i det andre spillet på dagen: hullet går ut', async () => {
+      rig('submitted', { gameId: 'front9-game', gameMode: 'best_ball', holeSegment: 'front9', mySubmittedAt: null, myTeamNumber: null });
+      const nav = stackNavigation([
+        { name: 'Home' },
+        { name: 'Hole', params: { gameId: 'front9-game', holeNumber: 9 } },
+        { name: 'Scorecard', params: { gameId: 'game-8' } },
+      ]);
+      await pressDeliver(jest.fn(), nav);
+      await waitFor(() =>
+        expect(nav.reset).toHaveBeenCalledWith({
+          index: 1,
+          routes: [{ name: 'Home' }, { name: 'GameHome', params: { gameId: 'game-8' } }],
+        }),
+      );
       expect(nav.replace).not.toHaveBeenCalled();
     });
 
