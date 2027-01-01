@@ -22,7 +22,7 @@ import { CREATE_ON_WEB_LABEL, CREATE_ON_WEB_PATH, EDIT_PROFILE_LABEL } from '../
 import { READY_TEXT } from '../../lib/readyCopy';
 import { REPEAT_WEEKLY_TITLE } from '../../lib/repeatWeeklyCopy';
 import { EVENING_REMINDER_TEXT, type EveningReminderPreviewText } from '../../lib/eveningReminderCopy';
-import { FONTS, PILL, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../../theme';
+import { DISC_TEXT_CAP, FONTS, PILL, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../../theme';
 import { Tap } from '../Tap';
 import { WebLinkButton } from '../WebLinkButton';
 import { ToggleRow } from './primitives';
@@ -227,10 +227,10 @@ function ReminderPreview({ preview }: { preview: EveningReminderPreviewText }) {
   return (
     <View testID="create-evening-reminder-preview" style={[styles.preview, { backgroundColor: colors.surface2 }]}>
       <View style={[styles.previewIcon, { backgroundColor: colors.primary }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Text style={[styles.previewIconText, { color: colors.onPrimary }]}>T</Text>
+        <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.previewIconText, { color: colors.onPrimary }]}>T</Text>
       </View>
       <View style={styles.previewBody}>
-        <View style={styles.previewHead}>
+        <View style={styles.previewHead} testID="create-evening-reminder-head">
           <Text style={[styles.previewMeta, { color: colors.muted }]}>{EVENING_REMINDER_TEXT.sender}</Text>
           <Text style={[styles.previewMeta, { color: colors.muted }]}>{preview.stamp}</Text>
         </View>
@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
   previewIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   previewIconText: { ...fraunces(600, 18) },
   previewBody: { flex: 1, minWidth: 0 },
-  previewHead: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
+  previewHead: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 8 },
   previewMeta: { ...interLine(12, 15), fontFamily: FONTS.sans },
   previewTitle: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold, marginTop: 2 },
   previewDetail: { ...interLine(13, 18.2, { multiline: true }), fontFamily: FONTS.sans },

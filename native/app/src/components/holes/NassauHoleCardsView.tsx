@@ -415,7 +415,7 @@ function HoleCard({
             <View style={styles.scoreCol}>
               {isWinner ? (
                 <View style={[styles.scoreDisc, { backgroundColor: won.fill }]} testID={`nassau-hole-row-${row.userId}-won`}>
-                  <Text style={[styles.scoreDiscText, { color: won.ink }]}>{row.effective}</Text>
+                  <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.scoreDiscText, { color: won.ink }]}>{row.effective}</Text>
                 </View>
               ) : (
                 <Text style={[styles.score, { color: colors.text }]}>{row.effective ?? '–'}</Text>

@@ -270,7 +270,7 @@ function HoleRow({ row, first }: { row: BestBallHoleRow; first: boolean }) {
             </Text>
             {cell.gross === null ? (
               <View style={styles.noShape}>
-                <Text style={[styles.dash, { color: colors.muted }]}>{cell.grossText}</Text>
+                <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.dash, { color: colors.muted }]}>{cell.grossText}</Text>
               </View>
             ) : (
               <ScoreShape strokes={cell.gross} par={cell.par} size={28} toned />

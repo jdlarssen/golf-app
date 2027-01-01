@@ -82,7 +82,7 @@ import {
 } from '../lib/teamPageModel';
 import { TEAM_SIGNUP_TEXT, firstName, inviteTitle, teamRoundLine } from '../lib/teamSignupCopy';
 import type { ScreenProps } from '../navigation';
-import { FONTS, PILL, TAP, fraunces, interLine, sheetScrim, useTheme, TITLE_TEXT_CAP } from '../theme';
+import { DISC_TEXT_CAP, FONTS, PILL, TAP, fraunces, interLine, sheetScrim, useTheme, TITLE_TEXT_CAP } from '../theme';
 import { LineText } from '../components/LineText';
 
 export function TeamPage({ navigation, route }: ScreenProps<'TeamPage'>) {
@@ -413,7 +413,7 @@ function TeamView({
                       style={[styles.dots]}
                       testID={`team-page-row-${person.requestId}-menu`}
                     >
-                      <Text style={[styles.dotsText, { color: colors.muted }]}>•••</Text>
+                      <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.dotsText, { color: colors.muted }]}>•••</Text>
                     </Tap>
                   ) : swap ? (
                     <RowAction label={TEAM_PAGE_TEXT.swap} onPress={() => pick(person.requestId)} testID={`team-page-row-${person.requestId}-swap`} />

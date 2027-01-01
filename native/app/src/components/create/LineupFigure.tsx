@@ -11,7 +11,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { FormatLineup } from '../../../../../lib/wizard/formatLineup';
 import { cardFigure, type LineupColor } from '../../../../../lib/wizard/lineupFigure';
 import { FORMAT_GRID_TEXT } from '../../lib/formatPickCopy';
-import { FONTS, useTheme, type ThemeColors } from '../../theme';
+import { DISC_TEXT_CAP, FONTS, useTheme, type ThemeColors } from '../../theme';
 
 /** Bredden «mot» midtstilles i, rundt figurens `x`. */
 const LABEL_BOX = 40;
@@ -79,6 +79,7 @@ export function LineupFigure({ lineup }: { lineup: FormatLineup }) {
       {figure.label ? (
         <Text
           testID="create-format-lineup-versus"
+          maxFontSizeMultiplier={DISC_TEXT_CAP}
           style={[
             styles.label,
             {

@@ -16,7 +16,7 @@ import {
   ninesPoints,
   ninesPotLabel,
 } from '../../lib/holesCopy';
-import { FONTS, useTheme } from '../../theme';
+import { DISC_TEXT_CAP, FONTS, useTheme } from '../../theme';
 import {
   GoldChip,
   HoleHeader,
@@ -95,6 +95,7 @@ function NinesHoleCardView({ hole, players }: { hole: NinesHoleCard; players: re
               testID={`hole-by-hole-place-${hole.holeNumber}-${row.userId}`}
             >
               <Text
+                maxFontSizeMultiplier={DISC_TEXT_CAP}
                 style={[
                   styles.placeText,
                   ui.num,
