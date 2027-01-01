@@ -28,6 +28,12 @@ vi.mock('@/lib/games/myGuests', () => ({
   guestsToBring: (hostId: string, gameId: string) => guestsToBring(hostId, gameId),
 }));
 
+// #3174: the rule has its own test (`formerGuests.test.ts`).
+const releaseFormerGuests = vi.fn<(gameId: string) => Promise<void>>(async () => {});
+vi.mock('@/lib/games/formerGuests', () => ({
+  releaseFormerGuests: (gameId: string) => releaseFormerGuests(gameId),
+}));
+
 let serverMock: ReturnType<typeof buildSupabaseMock>;
 let adminMock: ReturnType<typeof buildSupabaseMock>;
 vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => serverMock }));
@@ -155,6 +161,7 @@ describe('/games/[id]/ta-med-gjest', () => {
     it('one tap and «Ta med gjesten»: the same guest is sent', async () => {
       await open([ANNA]);
       expect(guestsToBring).toHaveBeenCalledWith(HOST, GAME);
+      expect(releaseFormerGuests.mock.calls).toEqual([[GAME]]);
       fireEvent.click(pill());
       await submit();
       expect(sent()).toEqual({ guest_id: 'anna', guest_name: 'Anna', guest_hcp: '24,6', guest_tee: 'D' });
@@ -189,6 +196,7 @@ describe('/games/[id]/ta-med-gjest', () => {
     it('with a guest in the round already the list is not read', async () => {
       await open([ANNA], [hilde]);
       expect(guestsToBring).not.toHaveBeenCalled();
+      expect(releaseFormerGuests).not.toHaveBeenCalled();
     });
   });
 });

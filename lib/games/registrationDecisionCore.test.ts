@@ -26,6 +26,12 @@ vi.mock('@/lib/notifications/notify', () => ({
   notify: (...args: unknown[]) => notifyMock(...args),
 }));
 
+// #3174: the rule has its own test (`formerGuests.test.ts`).
+const releaseFormerGuests = vi.fn<(gameId: string) => Promise<void>>(async () => {});
+vi.mock('@/lib/games/formerGuests', () => ({
+  releaseFormerGuests: (gameId: string) => releaseFormerGuests(gameId),
+}));
+
 let adminMock: ReturnType<typeof buildSupabaseMock>;
 vi.mock('@/lib/supabase/admin', () => ({
   getAdminClient: () => adminMock,
@@ -158,6 +164,61 @@ describe('loadRegistrationDecision', () => {
   it('a read error throws (#1445)', async () => {
     adminMock = buildSupabaseMock([{ data: null, error: { message: 'AbortError' } }]);
     await expect(load()).rejects.toMatchObject({ message: 'AbortError' });
+  });
+});
+
+describe('a guest who has got an account (#3174)', () => {
+  const brought = (isGuest: boolean) => ({
+    data: { ...soloRequest().data, brought_by_user_id: CAPTAIN_USER, users: { is_guest: isGuest } },
+    error: null,
+  });
+  /** What the request writes looked like when the guest was let go. */
+  let writesBefore: number;
+  const requestWrites = () =>
+    adminMock.__fromCalls.filter((c) => c.table === 'game_registration_requests' && c.method === 'update');
+
+  beforeEach(() => {
+    writesBefore = -1;
+    releaseFormerGuests.mockImplementation(async () => {
+      writesBefore = requestWrites().length;
+    });
+  });
+
+  it('approve: an ordinary player first, then the answer, and the player confirms', async () => {
+    adminMock = buildSupabaseMock([
+      brought(false),
+      game(),
+      { data: [{ id: SOLO_REQ }], error: null },
+      { data: [{ user_id: SOLO_USER }], error: null },
+    ]);
+    const loaded = await load();
+    if (!loaded.ok) throw new Error('load failed');
+    const { approveRegistrationCore } = await import('./registrationDecisionCore');
+    expect(await approveRegistrationCore(loaded.ctx)).toMatchObject({ ok: true, outcome: 'approved' });
+    expect(releaseFormerGuests.mock.calls).toEqual([[GAME_ID]]);
+    expect(writesBefore).toBe(0);
+    const seat = adminMock.__fromCalls.find((c) => c.table === 'game_players' && c.method === 'upsert');
+    expect(seat!.args[0]).toEqual([expect.objectContaining({ user_id: SOLO_USER, accepted_at: null })]);
+  });
+
+  it('reject: an ordinary player first, then the answer', async () => {
+    adminMock = buildSupabaseMock([brought(false), game(), { data: [{ id: SOLO_REQ }], error: null }]);
+    const loaded = await load();
+    if (!loaded.ok) throw new Error('load failed');
+    const { rejectRegistrationCore } = await import('./registrationDecisionCore');
+    expect(await rejectRegistrationCore(loaded.ctx, '')).toMatchObject({ ok: true, outcome: 'rejected' });
+    expect(releaseFormerGuests.mock.calls).toEqual([[GAME_ID]]);
+    expect(writesBefore).toBe(0);
+  });
+
+  it.each([
+    ['still a guest', brought(true), game()],
+    ['nobody brought them', soloRequest(), game()],
+    ['the round has started', brought(false), game('active')],
+  ])('%s: nothing to let go', async (_what, request, round) => {
+    adminMock = buildSupabaseMock([request, round]);
+    await load();
+    expect(releaseFormerGuests).not.toHaveBeenCalled();
   });
 });
 

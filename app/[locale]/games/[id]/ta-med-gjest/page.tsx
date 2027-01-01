@@ -13,6 +13,7 @@ import { SubmitButton } from '@/components/ui/SubmitButton';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { bringGuestBlock } from '@/lib/games/bringGuest';
 import { readMyBroughtGuest, type MyBroughtGuest } from '@/lib/games/broughtGuests';
+import { releaseFormerGuests } from '@/lib/games/formerGuests';
 import { guestsToBring } from '@/lib/games/myGuests';
 import { TEE_EMBED } from '@/lib/games/joinTeeGenders';
 import { isRosterLocked } from '@/lib/games/status';
@@ -163,7 +164,9 @@ export default async function BringGuestPage({
   }
 
   const isManual = game.registration_mode === 'manual_approval';
-  const earlierGuests = guest ? null : await guestsToBring(userId, id);
+  const [earlierGuests] = guest
+    ? [null]
+    : await Promise.all([guestsToBring(userId, id), releaseFormerGuests(id)]);
 
   const errorMessage = errorCode ? t(`errors.${errorCode}`) : null;
   const receipt = removed

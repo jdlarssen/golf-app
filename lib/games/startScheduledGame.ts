@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
 import { allSettledInBatches } from '@/lib/async/allSettledInBatches';
+import { releaseFormerGuests } from '@/lib/games/formerGuests';
 import { notify } from '@/lib/notifications/notify';
 import {
   startScheduledGameCore,
@@ -46,6 +47,9 @@ export async function startScheduledGame(
   supabase: SupabaseClient<Database>,
   gameId: string,
 ): Promise<StartScheduledGameResult> {
+  // #3174: before the start closes the requests that wait. Here and not in the core,
+  // which has the caller's client.
+  await releaseFormerGuests(gameId);
   const result = await startScheduledGameCore(supabase, gameId);
   if (!result.ok) return result;
 

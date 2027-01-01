@@ -6,6 +6,7 @@ import { isMiniCupRosterLocked } from '@/lib/games/miniCupGuard';
 import { isKnockoutPlayerTwice, KNOCKOUT_PLAYER_TWICE } from '@/lib/knockout/ballGuard';
 import { inBundle, readFailed, type BundleLinks } from '@/lib/games/roundBundle';
 import { isGuestRequest } from '@/lib/games/broughtGuests';
+import { releaseFormerGuests } from '@/lib/games/formerGuests';
 import { REJECTION_REASON_MAX } from '@/lib/games/registration';
 import { notifyExpiredSignups } from '@/lib/games/startScheduledGame';
 // #2061: the cascades read both statuses; the inbox groups by the same pair.
@@ -62,6 +63,7 @@ type RequestSnapshot = {
   is_team_captain: boolean;
   team_name: string | null;
   team_request_id: string | null;
+  brought_by_user_id: string | null;
 } & GuestFlag;
 
 type CascadeRow = {
@@ -133,7 +135,7 @@ export async function loadRegistrationDecision(
 
   const { data: request, error: requestError } = await admin
     .from('game_registration_requests')
-    .select(`id, game_id, user_id, status, is_team_captain, team_name, team_request_id, ${GUEST_FLAG_EMBED}`)
+    .select(`id, game_id, user_id, status, is_team_captain, team_name, team_request_id, brought_by_user_id, ${GUEST_FLAG_EMBED}`)
     .eq('id', requestId)
     .maybeSingle<RequestSnapshot>();
   if (requestError) {
@@ -171,6 +173,9 @@ export async function loadRegistrationDecision(
   if (game.status === 'active' || game.status === 'finished') {
     return stop('game_locked', game.id);
   }
+
+  // #3174: a guest who has got an account is answered as an ordinary player.
+  if (request.brought_by_user_id && !isGuestRequest(request)) await releaseFormerGuests(game.id);
 
   return { ok: true, ctx: { request, game, actorId: role.userId } };
 }

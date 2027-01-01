@@ -32,8 +32,15 @@ vi.mock('@/lib/notifications/notify', () => ({
   notify: (...args: unknown[]) => notifyMock(...args),
 }));
 
+// #3174: the rule has its own test (`formerGuests.test.ts`).
+const releaseFormerGuests = vi.fn<(gameId: string) => Promise<void>>(async () => {});
+vi.mock('@/lib/games/formerGuests', () => ({
+  releaseFormerGuests: (gameId: string) => releaseFormerGuests(gameId),
+}));
+
 beforeEach(() => {
   notifyMock.mockClear();
+  releaseFormerGuests.mockReset().mockResolvedValue(undefined);
 });
 
 /**
@@ -583,6 +590,28 @@ describe('startScheduledGame — auto-reject pending signup requests (#1055)', (
       kind: 'registration_expired',
       payload: { game_id: 'game-id', game_name: 'Lørdagsrunden' },
     });
+  });
+
+  it('a guest who has got an account is an ordinary player before the requests are closed (#3174)', async () => {
+    const supabase = buildSupabaseMock([
+      { data: SOLO_GAME, error: null },
+      { data: SOLO_ROSTER, error: null },
+      WROTE_ROW,
+      { data: [{ id: 'game-id' }], error: null },
+      { data: [], error: null },
+    ]);
+    const closed = () =>
+      (supabase as unknown as { __fromCalls: Array<{ table: string; method: string }> }).__fromCalls.filter(
+        (c) => c.table === 'game_registration_requests' && c.method === 'update',
+      ).length;
+    let closedBefore = -1;
+    releaseFormerGuests.mockImplementation(async () => {
+      closedBefore = closed();
+    });
+    expect(await startScheduledGame(supabase as never, 'game-id')).toEqual({ ok: true, started: true });
+    expect(releaseFormerGuests.mock.calls).toEqual([['game-id']]);
+    expect(closedBefore).toBe(0);
+    expect(closed()).toBe(1);
   });
 
   it('150 søkere avslås: høyst 20 varsler om gangen, og alle får sitt', async () => {
