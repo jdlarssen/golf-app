@@ -27,6 +27,8 @@ describe('GameHistoryRow', () => {
       expect.stringContaining('/games/g1/leaderboard'),
     );
     expect(link).toHaveTextContent('21. jun');
+    // `capitalize` shows «21. Jun»: it enlarges every word.
+    expect(screen.getByText('21. jun')).not.toHaveClass('capitalize');
     expect(link).toHaveTextContent('Byneset North · Stableford');
     expect(link).toHaveTextContent('Du vant');
     expect(link).toHaveTextContent('98');
