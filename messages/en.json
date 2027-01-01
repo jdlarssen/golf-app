@@ -227,7 +227,8 @@
         "detail": "{reason}",
         "defaultReason": "Sorry, your registration wasn't approved",
         "reasonCodes": {
-          "team_removed": "The captain removed you from the team."
+          "team_removed": "The captain removed you from the team.",
+          "captain_withdrew": "The captain withdrew, and the invitation is no longer valid."
         }
       },
       "registrationExpired": {

@@ -875,6 +875,44 @@ describe('withdrawSelf — kapteinen og laget før start (#2358)', () => {
     expect(notifyMock).not.toHaveBeenCalled();
   });
 
+  it('#3192: en lagkamerat med plass på et annet lag spiller videre, og den som ikke har svart, hører bare at invitasjonen er borte', async () => {
+    adminMock = buildSupabaseMock([], {}, {
+      byTable: {
+        games: [scheduledGame],
+        game_players: [
+          { data: { user_id: USER_ID, team_number: 1 }, error: null },
+          {
+            data: [
+              { user_id: USER_ID, accepted_at: '2026-09-29T09:00:00.000Z', team_number: 1 },
+              { user_id: TEAMMATE_ID, accepted_at: '2026-09-29T10:00:00.000Z', team_number: 2 },
+              { user_id: SECOND_MATE_ID, accepted_at: null, team_number: 1 },
+            ],
+            error: null,
+          },
+          ok, // DELETE ubekreftede plasser
+          ok, // DELETE egen rad
+        ],
+        game_registration_requests: [
+          captainReq,
+          {
+            data: [
+              { id: CHILD_REQ_ID, user_id: TEAMMATE_ID, status: 'approved', decided_by_user_id: TEAMMATE_ID },
+              { id: OTHER_CHILD_REQ_ID, user_id: SECOND_MATE_ID, status: 'approved', decided_by_user_id: USER_ID },
+            ],
+            error: null,
+          },
+          { data: [{ id: MY_REQ_ID }], error: null }, // egen rad → withdrawn
+          { data: [{ id: OTHER_CHILD_REQ_ID }], error: null }, // invitasjonen → withdrawn
+        ],
+      },
+    });
+    const { withdrawSelf } = await import('./withdrawSelf');
+
+    expect(await withdrawSelf(GAME_ID, USER_ID)).toEqual({ ok: true, kept: false });
+    const sent = notifyMock.mock.calls.map(([n]) => n as { userId: string; payload: { reason_code?: string } });
+    expect(sent.map((n) => [n.userId, n.payload.reason_code])).toEqual([[SECOND_MATE_ID, 'captain_withdrew']]);
+  });
+
   it('bare ubesvarte → kapteinen og invitasjonene trekkes, ubekreftede plasser fjernes, ingen sletting av påmeldinger', async () => {
     adminMock = buildSupabaseMock([], {}, {
       byTable: {
@@ -937,7 +975,7 @@ describe('withdrawSelf — kapteinen og laget før start (#2358)', () => {
           kind: 'registration_rejected',
           payload: expect.objectContaining({
             game_id: GAME_ID,
-            reason_code: 'team_removed',
+            reason_code: 'captain_withdrew',
           }),
         }),
       );
@@ -1162,12 +1200,12 @@ describe('withdrawSelf — kapteinen og laget før start (#2358)', () => {
       ),
     ).toEqual([]);
 
-    // team_removed goes to the teammate with an account only.
+    // captain_withdrew goes to the teammate with an account only.
     expect(notifyMock).toHaveBeenCalledTimes(1);
     expect(notifyMock).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: TEAMMATE_ID,
-        payload: expect.objectContaining({ reason_code: 'team_removed' }),
+        payload: expect.objectContaining({ reason_code: 'captain_withdrew' }),
       }),
     );
   });

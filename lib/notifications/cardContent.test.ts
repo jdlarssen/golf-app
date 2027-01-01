@@ -1009,3 +1009,28 @@ describe('buildNotificationText — rare_shot_shared (#2894)', () => {
     expect(text(payload, 'no')).toEqual({ title: 'En spiller fikk hole-in-one', detail: 'Hull 7' });
   });
 });
+
+describe('#3192: a team notice says what happened', () => {
+  const inNorwegian = createTranslator({ locale: 'no', messages: noMessages, namespace: 'inbox' }) as unknown as NotificationTranslator;
+  const inEnglish = createTranslator({ locale: 'en', messages: enMessages, namespace: 'inbox' }) as unknown as NotificationTranslator;
+  const member = (more: object) => ({
+    game_id: 'g', game_short_id: 'abcd1234', game_name: 'Høstscramblen', withdrawn_player_name: 'Kari', team_name: 'Birdie', ...more,
+  }) as NotificationPayload;
+  const rejected = (reason_code: string) => ({ game_id: 'g', game_name: 'Høstscramblen', reason_code }) as NotificationPayload;
+
+  it.each([
+    ['a no to the invitation', member({ said_no: true }), 'Kari takket nei', 'Kari said no'],
+    ['a yes taken back', member({}), 'Kari trakk seg', 'Kari withdrew'],
+  ])('to the captain, %s', (_what, payload, no, en) => {
+    expect(buildNotificationText('team_member_withdrew', payload, inNorwegian)).toEqual({ title: no, detail: 'Birdie i Høstscramblen' });
+    expect(buildNotificationText('team_member_withdrew', payload, inEnglish).title).toBe(en);
+  });
+
+  it.each([
+    ['captain_withdrew', 'Kapteinen har trukket seg, og invitasjonen gjelder ikke lenger.', 'The captain withdrew, and the invitation is no longer valid.'],
+    ['team_removed', 'Kapteinen fjernet deg fra laget.', 'The captain removed you from the team.'],
+  ])('to the teammate, %s', (code, no, en) => {
+    expect(buildNotificationText('registration_rejected', rejected(code), inNorwegian).detail).toBe(no);
+    expect(buildNotificationText('registration_rejected', rejected(code), inEnglish).detail).toBe(en);
+  });
+});

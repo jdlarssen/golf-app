@@ -227,7 +227,8 @@
         "detail": "{reason}",
         "defaultReason": "Påmeldingen ble dessverre ikke godkjent",
         "reasonCodes": {
-          "team_removed": "Kapteinen fjernet deg fra laget."
+          "team_removed": "Kapteinen fjernet deg fra laget.",
+          "captain_withdrew": "Kapteinen har trukket seg, og invitasjonen gjelder ikke lenger."
         }
       },
       "registrationExpired": {
