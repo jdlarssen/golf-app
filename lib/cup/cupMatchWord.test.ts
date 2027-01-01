@@ -1,13 +1,15 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
+import en from '@/messages/en.json';
 import no from '@/messages/no.json';
 
 /**
  * Two sides against each other is «en match», in a cup and in the guides, on the web and in the app. The
  * owner's answer of 31 December 2026. «Lagkamp» is the whole cup between two teams, and in
  * a knockout «plasskamp» and «kampen om 5. plass» are the agreed names (#3199). The three
- * parts of a Nassau are «oppgjør», the owner's answer of 1 January 2027.
+ * parts of a Nassau are «oppgjør», the owner's answer of 1 January 2027, and «contests» in
+ * English.
  */
 const AGREED = /lagkamp\w*|plasskamp\w*|kamp(en)? om( \$?\{| \d|$|['`)}])/gi;
 const saysKamp = (text: string) => /kamp(?!anje)/i.test(text.replace(AGREED, ''));
@@ -37,6 +39,10 @@ it('the web’s texts say match, not kamp', () => {
 
 it('the three parts of a Nassau are not matches either', () => {
   expect(texts(no).filter(([path, text]) => /nassau/i.test(path) && /match(?!play)/i.test(text))).toEqual([]);
+});
+
+it('in English the three parts of a Nassau are contests', () => {
+  expect(texts(en).filter(([path, text]) => /nassau/i.test(path) && /match(?! ?play)/i.test(text))).toEqual([]);
 });
 
 it('the app’s texts, and those written in the code, say match, not kamp', () => {
