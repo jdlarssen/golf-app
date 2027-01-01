@@ -24,7 +24,8 @@ export function TeamFlightLine({ round }: { round: Round }) {
     }
     const flight = flightNumber === null ? null : tGame('flightValue', { number: flightNumber });
     if (playsWithoutTeam(round)) return flightIsGroup(round) ? flight : null;
-    return team !== null && flightNumber !== null ? t('teamFlight', { teamNumber, flightNumber }) : (team ?? flight);
+    if (teamNumber !== null && flightNumber !== null) return t('teamFlight', { teamNumber, flightNumber });
+    return team ?? flight;
   };
 
   const line = text();
