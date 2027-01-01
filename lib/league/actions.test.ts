@@ -813,6 +813,28 @@ describe('addLeagueRound — the same form again', () => {
   });
 });
 
+/** A read that fails is not «finnes ikke», and it is not a league without rounds. */
+describe('addLeagueRound — a read before the write fails', () => {
+  const FAILED = { data: null, error: { message: 'upstream timeout' } };
+  const LEAGUE = { data: { course_scope: 'multi_course', course_id: null, tee_box_id: null }, error: null };
+
+  it.each([
+    ['the league cannot be read', [FAILED], 'insert_failed'],
+    ['the league is not there', [{ data: null, error: null }], 'not_found'],
+    ['the last round cannot be read', [LEAGUE, FAILED], 'insert_failed'],
+  ] as Array<[string, QueryResult[], string]>)('%s: no round', async (_what, reads, code) => {
+    adminMock = buildSupabaseMock([{ data: { group_id: null } }]);
+    supabaseMock = buildSupabaseMock([{ data: { is_admin: true }, error: null }, ...reads, { data: [{ id: 'ny' }], error: null }]);
+    setUser('admin-1');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fd = new FormData();
+    for (const [key, value] of Object.entries({ league_id: 'l1', opens_at: '2099-05-01T08:00', closes_at: '2099-05-01T18:00' })) fd.set(key, value);
+    const { addLeagueRound } = await import('./actions');
+    expect(await addLeagueRound(fd)).toEqual({ error: code });
+    expect(supabaseMock.__fromCalls.filter((c) => c.method === 'insert')).toHaveLength(0);
+  });
+});
+
 describe('createLeagueDraft — fully-past season is blocked (#924)', () => {
   function seasonForm(start: string, end: string): FormData {
     const fd = new FormData();
