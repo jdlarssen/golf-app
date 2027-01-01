@@ -21,6 +21,7 @@ import { expireGameCache } from '@/lib/games/expireGameCache';
 import { getGameByShortId } from '@/lib/games/getGameByShortId';
 import { isCupRound, isSignupClosed } from '@/lib/games/signupClosed';
 import { signupView, type SignupFacts } from '@/lib/games/signupOffer';
+import { newTeamEffect, yesEffect } from '@/lib/games/joinEffect';
 import { joinTeeGenders } from '@/lib/games/joinTeeGenders';
 import { acceptedAtForActor } from '@/lib/games/participantAcceptance';
 import { isPlacedElsewhere } from '@/lib/games/teamPlacement';
@@ -1052,6 +1053,22 @@ function takesTeamFrom(game: SignupFacts['game'], isAlreadyRegistered: boolean):
  * error boundary and the app route's 500 take it from here. The display-name
  * read further down stays best effort, as it always was.
  */
+/** The player's team number in the round; null without a seat or without a team. */
+async function readTeamNumber(
+  admin: ReturnType<typeof getAdminClient>,
+  gameId: string,
+  userId: string,
+): Promise<number | null> {
+  const { data, error } = await admin
+    .from('game_players')
+    .select('team_number')
+    .eq('game_id', gameId)
+    .eq('user_id', userId)
+    .maybeSingle<{ team_number: number | null }>();
+  if (error) throwRead('captain seat', error);
+  return data?.team_number ?? null;
+}
+
 function throwRead(what: string, error: { message?: string }): never {
   throw new Error(`[loadTeamDashboard] ${what} read failed: ${error.message ?? 'unknown'}`);
 }
@@ -1077,7 +1094,7 @@ export async function loadTeamDashboard(
     shortId: game.short_id,
     name: game.name,
     courseName: game.courses?.name ?? null,
-    joinEffect: game.registration_mode === 'open' ? 'instant' : 'approval',
+    joinEffect: newTeamEffect(game.registration_mode),
     // The team can no longer change: past the deadline, or the round has
     // started. True after the start too, so an app build that only knows this
     // field hides the team buttons as well.
@@ -1156,7 +1173,13 @@ export async function loadTeamDashboard(
     }
     return {
       kind: 'invited_unknown',
-      game: view,
+      // As `attachToCaptainTeamCore`: a captain who waits gives no seat yet.
+      game: {
+        ...view,
+        joinEffect: yesEffect(
+          picked.row.status === 'approved' ? await readTeamNumber(admin, game.id, picked.row.user_id) : null,
+        ),
+      },
       invitationId: pendingInvitation.id,
       captainName: await getCaptainDisplayName(picked.row.user_id),
       teamName: picked.row.team_name,
@@ -1219,7 +1242,7 @@ export async function loadTeamDashboard(
 
   return {
     kind: myRow.is_team_captain ? 'captain' : 'member',
-    game: view,
+    game: { ...view, joinEffect: yesEffect(seats.teamNumber) },
     myRowId: myRow.id,
     // As your own row says below: a seat on the team is a yes.
     myStatus: seatOnly.has(userId) ? 'approved' : myRow.status,

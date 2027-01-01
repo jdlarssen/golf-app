@@ -1,5 +1,6 @@
 import { formatDisplayLabel } from '@/lib/games/formatLabel';
 import type { SignupOffer } from '@/lib/games/signupOffer';
+import type { JoinEffect } from '@/lib/games/joinEffect';
 import type { GameSeats } from '@/lib/games/seatCapacity';
 import { signupClosure, type SignupClosure } from '@/lib/games/signupClosed';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
@@ -90,7 +91,7 @@ export type AppTeamSignupInvited = {
   captainName: string | null;
   teamName: string | null;
   /** `instant`: yes puts you on the list. `approval`: the organiser decides. */
-  joinEffect: 'instant' | 'approval';
+  joinEffect: JoinEffect;
   /** The captain first, then the teammates, you among them. */
   members: AppTeamSignupMember[];
   /**
@@ -126,7 +127,7 @@ export type AppTeamSignupAnswer =
   | {
       status: 'team_registered';
       captainRequestId: string;
-      joinEffect: 'instant' | 'approval';
+      joinEffect: JoinEffect;
       /** A friend who could not be added leaves an open seat, filled from the team page. */
       slotResults: AppTeamSlotResult[];
     }
@@ -203,8 +204,8 @@ export type AppTeamPageGame = {
   shortId: string;
   name: string;
   courseName: string | null;
-  /** open → straight into the game; otherwise the team waits for approval (#362). */
-  joinEffect: 'instant' | 'approval';
+  /** With a team: what a yes to it does (#3192). Without one: what a new team does. */
+  joinEffect: JoinEffect;
   /**
    * #543: the team can no longer change — signups closed or past the
    * deadline, or the round has started (then `started` is true too).

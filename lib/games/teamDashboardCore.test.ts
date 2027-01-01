@@ -71,7 +71,7 @@ import {
   transferCaptaincyCore,
 } from './teamDashboardCore';
 import { openCaptainRequest } from './captainRequest';
-import { declineTeamInviteCore } from './teamRegistrationCore';
+import { acceptTeamInviteCore, declineTeamInviteCore } from './teamRegistrationCore';
 import { menuActions, ownAnswer } from './teamPageModel';
 import { withdrawSelf } from './withdrawSelf';
 
@@ -1344,6 +1344,7 @@ describe('loadTeamDashboard', () => {
       { data: [{ id: 'inv-1', email: 'mate@example.com', invited_by: CAPTAIN_ID }], error: null },
       { data: [{ id: CAPTAIN_REQUEST_ID, user_id: CAPTAIN_ID, team_name: 'Lag A', status: 'approved' }], error: null },
       { data: [], error: null }, // inviter-teams map
+      { data: { team_number: 1 }, error: null }, // the captain's seat
       CAPTAIN_DISPLAY,
     ]);
     expect(await loadTeamDashboard(SHORT_ID, MATE_ID)).toMatchObject({
@@ -1352,6 +1353,27 @@ describe('loadTeamDashboard', () => {
       teamName: 'Lag A',
       captainName: 'Kaptein',
     });
+  });
+
+  it.each([
+    ['approved, with a team number', 'approved', { team_number: 2 }, 'instant'],
+    ['approved, without a team number', 'approved', { team_number: null }, 'approval'],
+    ['approved, and taken off the round', 'approved', null, 'approval'],
+    ['waiting for the organiser', 'pending', { team_number: 2 }, 'approval'],
+  ] as const)('#3192: an old e-mail invitation says what a yes does (captain %s)', async (_label, status, seat, joinEffect) => {
+    for (const registration_mode of ['open', 'manual_approval'] as const) {
+      getGameByShortIdMock.mockResolvedValue(makeGame({ registration_mode }));
+      adminMock = buildSupabaseMock([
+        { data: null, error: null },
+        { data: { email: 'mate@example.com' }, error: null },
+        { data: [{ id: 'inv-1', email: 'mate@example.com', invited_by: CAPTAIN_ID }], error: null },
+        { data: [{ id: CAPTAIN_REQUEST_ID, user_id: CAPTAIN_ID, team_name: 'Lag A', status }], error: null },
+        { data: [], error: null }, // inviter-teams map
+        ...(status === 'approved' ? [{ data: seat, error: null }] : []),
+        CAPTAIN_DISPLAY,
+      ]);
+      expect(await loadTeamDashboard(SHORT_ID, MATE_ID)).toMatchObject({ kind: 'invited_unknown', captainName: 'Kaptein', game: { joinEffect } });
+    }
   });
 
   it('#1343: an invitation from the organiser → team_unknown (no captain at all → noCaptain)', async () => {
@@ -1590,5 +1612,50 @@ describe('#3192: a captain the organiser took off the round', () => {
     expect((await page(CAPTAIN_ID)).captain).toMatchObject({ status: captain.status, hasSeat: true });
     round(captain, { mate: captain, seats: [] });
     expect((await page(CAPTAIN_ID)).captain).not.toHaveProperty('hasSeat');
+  });
+});
+
+describe('#3192: the team page says what a yes does', () => {
+  const OTHER_ID = '12121212-1212-4212-8212-121212121212';
+  const request = (over: TableRow): TableRow => ({
+    game_id: GAME_ID, status: 'pending', is_team_captain: false, team_name: 'Lag A', team_request_id: CAPTAIN_REQUEST_ID, decided_by_user_id: null, decided_at: null, ...over,
+  });
+  const seat = (user_id: string, team_number: number | null): TableRow => ({ game_id: GAME_ID, user_id, team_number, flight_number: 1, withdrawn_at: null });
+
+  /** The sentence the teammate reads, and then the seat their yes gives. */
+  async function readAndSayYes(game: Record<string, unknown>, captainStatus: string, seats: TableRow[]) {
+    getGameByShortIdMock.mockResolvedValue(makeGame(game));
+    const db = tableDouble({
+      users: [{ id: MATE_ID, name: 'Ola', nickname: null, email: 'ola@example.test', is_guest: false, deleted_at: null, profile_completed_at: '2026-01-01T00:00:00Z' }],
+      game_registration_requests: [
+        request({ id: CAPTAIN_REQUEST_ID, user_id: CAPTAIN_ID, is_team_captain: true, team_request_id: null, status: captainStatus }),
+        request({ id: CHILD_REQUEST_ID, user_id: MATE_ID }),
+      ],
+      game_players: seats,
+    });
+    adminMock = db as unknown as typeof adminMock;
+    const view = await loadTeamDashboard(SHORT_ID, MATE_ID);
+    if (view.kind !== 'member') throw new Error(`expected member, got ${view.kind}`);
+    expect(await acceptTeamInviteCore(MATE_ID, { shortId: SHORT_ID, requestId: CHILD_REQUEST_ID })).toEqual({ ok: true });
+    return { says: view.game.joinEffect, seat: db.tables.game_players!.find((p) => p.user_id === MATE_ID)?.team_number ?? null };
+  }
+
+  const FULL_TEAM = [seat(CAPTAIN_ID, 1), seat(FRIEND_ID, 1), seat(OTHER_ID, 1)];
+  it.each<[string, string, TableRow[], { says: string; seat: number | null }]>([
+    ['the team is approved', 'approved', [seat(CAPTAIN_ID, 1)], { says: 'instant', seat: 1 }],
+    ['the organiser gave the teammate the seat already', 'approved', [seat(CAPTAIN_ID, 1), seat(MATE_ID, 1)], { says: 'instant', seat: 1 }],
+    ['the team is full', 'approved', FULL_TEAM, { says: 'instant', seat: 1 }],
+    ['the organiser gave the captain a seat, and the request still waits', 'pending', [seat(CAPTAIN_ID, 2)], { says: 'instant', seat: 2 }],
+    ['the team waits for the organiser', 'pending', [], { says: 'approval', seat: null }],
+    ['the organiser took the captain off the round', 'approved', [], { says: 'approval', seat: null }],
+    ['the captain has no team number', 'approved', [seat(CAPTAIN_ID, null)], { says: 'approval', seat: null }],
+  ])('%s', async (_label, captainStatus, seats, expected) => {
+    for (const registration_mode of ['open', 'manual_approval']) {
+      expect(await readAndSayYes({ registration_mode }, captainStatus, structuredClone(seats))).toEqual(expected);
+    }
+  });
+
+  it('the round is full: a yes still gives the seat on the approved team', async () => {
+    expect(await readAndSayYes({ registration_mode: 'open', registration_cap: 3 }, 'approved', structuredClone(FULL_TEAM))).toEqual({ says: 'instant', seat: 1 });
   });
 });
