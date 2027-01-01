@@ -186,7 +186,7 @@ export default async function KlubbDetailPage({
           <span aria-hidden className="w-11" />
         </div>
         <div className="px-3">
-          <h1 className="font-serif text-[30px] font-medium">{club.name}</h1>
+          <h1 className="break-words font-serif text-[30px] font-medium">{club.name}</h1>
           <div className="mt-2 flex items-center gap-2">
             <span aria-hidden className="flex">
               {members.slice(0, INITIALS_SHOWN).map((member, i) => (
@@ -275,9 +275,10 @@ export default async function KlubbDetailPage({
           {members.slice(0, MEMBERS_SHOWN).map((member) => (
             <li
               key={member.userId}
-              className="flex min-h-11 items-center justify-between gap-3 px-[14px] py-2.5 leading-[normal]"
+              className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-[14px] py-2.5 leading-[normal]"
             >
-              <span className="truncate text-[15px] font-medium text-text">
+              {/* A name is never cut: when both do not fit, the role goes below it. */}
+              <span className="min-w-0 break-words text-[15px] font-medium text-text">
                 {member.name}
                 {member.userId === user.id && (
                   <>
@@ -286,7 +287,7 @@ export default async function KlubbDetailPage({
                   </>
                 )}
               </span>
-              <span className="shrink-0 rounded-full border border-border px-2.5 py-0.5 text-xs text-muted">
+              <span className="ml-auto shrink-0 rounded-full border border-border px-2.5 py-0.5 text-xs text-muted">
                 {tRoles(member.role)}
               </span>
             </li>

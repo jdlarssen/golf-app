@@ -47,14 +47,14 @@ export function ClubLeaguesSection({
         <div className="space-y-2">
           {leagues.map((liga) => (
             <Card key={liga.id} className="p-4">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-x-3">
                 <SmartLink
                   href={`/liga/${liga.id}`}
                   className="flex min-h-[44px] min-w-0 items-center font-sans text-[15px] font-medium text-text hover:underline"
                 >
-                  <span className="truncate">{liga.name}</span>
+                  <span className="min-w-0 break-words">{liga.name}</span>
                 </SmartLink>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
                   <span className="rounded-full border border-border px-2.5 py-0.5 font-sans text-xs text-muted">
                     {/* Audit 2026-11-20: members see a draft league as «not started», not «Utkast». */}
                     {liga.status === 'draft'

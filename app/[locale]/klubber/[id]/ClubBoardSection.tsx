@@ -103,8 +103,11 @@ function BoardRow({ row }: { row: RankedEntry }) {
       >
         {row.place}
       </span>
-      <span className="min-w-0 grow truncate font-serif text-[16px] font-medium">{row.name}</span>
-      <span className="shrink-0 text-[13px]">{t('boardWins', { count: row.count })}</span>
+      {/* A name is never cut: when both do not fit, the wins go below it. */}
+      <span className="flex min-w-0 grow basis-0 flex-wrap items-center gap-x-2.5">
+        <span className="min-w-0 break-words font-serif text-[16px] font-medium">{row.name}</span>
+        <span className="ml-auto shrink-0 text-[13px]">{t('boardWins', { count: row.count })}</span>
+      </span>
     </li>
   );
 }
