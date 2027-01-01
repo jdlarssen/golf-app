@@ -11,6 +11,7 @@ import { formatMessage } from './kavalkadeCopy';
 export const MINI_CUP_TEXT = {
   unknownSetup: 'Appen kjenner ikke dette oppsettet ennå',
   unknownSetupWeb: 'Nettsiden kjenner ikke dette oppsettet ennå',
+  unknownSetupUpdate: 'Oppdater appen.',
   unknownSetupBody: 'Du kan fortsatt føre slag.',
   level: 'Likt',
   up: '{n} opp',

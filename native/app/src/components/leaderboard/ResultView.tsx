@@ -38,7 +38,7 @@ import { WolfView } from './WolfView';
  * Sier bevisst INGENTING om nettsiden: vi vet ikke om formatet finnes der.
  * Alt vi vet er at appen på telefonen er eldre enn spillet.
  */
-export const UNKNOWN_FORMAT_RESULT_MESSAGE = 'Appen kjenner ikke dette formatet ennå.';
+export const UNKNOWN_FORMAT_RESULT_MESSAGE = 'Appen kjenner ikke dette formatet ennå. Oppdater appen.';
 
 const RANK: LeaderColumn = { key: 'rank', label: '#', flex: 0.5, numeric: true };
 const PLAYER: LeaderColumn = { key: 'name', label: 'Navn', flex: 3 };

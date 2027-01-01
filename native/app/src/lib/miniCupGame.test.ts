@@ -62,7 +62,7 @@ describe('miniCupHoleFor', () => {
     )!;
     expect(cup.line).toEqual({
       title: 'Appen kjenner ikke dette oppsettet ennå',
-      sub: 'Du kan fortsatt føre slag.',
+      sub: 'Oppdater appen. Du kan fortsatt føre slag.',
       side: null,
     });
     expect(cup.strokes('selma')).toBeNull();

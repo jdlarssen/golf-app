@@ -16,7 +16,7 @@ export function miniCupTextOptions(bundle: Pick<GameBundle, 'players'>): MiniCup
 }
 
 /**
- * Teksten for et oppsett appen ikke kjenner. Slagene kan føres som før, men det
+ * Teksten for et oppsett appen ikke kjenner, og hva spilleren skal gjøre. Slagene kan føres som før, men det
  * sies bare til en som fortsatt kan føre dem.
  */
 export function unknownSetupLine(bundle: GameBundle, userId: string | null): MiniCupHoleLine {
@@ -24,7 +24,9 @@ export function unknownSetupLine(bundle: GameBundle, userId: string | null): Min
   const card = me && { submitted_at: me.submittedAt, withdrawn_at: me.withdrawnAt };
   return {
     title: miniCupT('unknownSetup'),
-    sub: canEnterStrokes(bundle.game.status, card) ? miniCupT('unknownSetupBody') : null,
+    sub: [miniCupT('unknownSetupUpdate'), canEnterStrokes(bundle.game.status, card) && miniCupT('unknownSetupBody')]
+      .filter(Boolean)
+      .join(' '),
     side: null,
   };
 }

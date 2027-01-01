@@ -157,7 +157,7 @@ describe('stillingen i en minicup', () => {
   it('et oppsett appen ikke kjenner: ingen matcher, og slagene kan føres', async () => {
     await show(cupBundle({ game: { modeConfig: UNKNOWN_SETUP } }), cupScores({ through: 4 }));
     expect(screen.getByTestId('leaderboard-unknown-setup')).toHaveTextContent(
-      'Appen kjenner ikke dette oppsettet ennå. Du kan fortsatt føre slag.',
+      'Appen kjenner ikke dette oppsettet ennå. Oppdater appen. Du kan fortsatt føre slag.',
     );
     expect(screen.queryByTestId('mini-cup-board')).toBeNull();
   });
@@ -165,7 +165,7 @@ describe('stillingen i en minicup', () => {
   it('et ukjent oppsett sier ikke at en som ikke spiller, kan føre slag', async () => {
     mockSession.userId = 'arrangor';
     await show(cupBundle({ game: { modeConfig: UNKNOWN_SETUP } }), cupScores({ through: 4 }));
-    expect(screen.getByTestId('leaderboard-unknown-setup')).toHaveTextContent(/^Appen kjenner ikke dette oppsettet ennå\.$/);
+    expect(screen.getByTestId('leaderboard-unknown-setup')).toHaveTextContent(/^Appen kjenner ikke dette oppsettet ennå\. Oppdater appen\.$/);
   });
 });
 
@@ -227,7 +227,7 @@ describe('resultatet av en minicup', () => {
 
   it('et ukjent oppsett i en ferdig runde sier ikke at slag kan føres', async () => {
     await show(cupBundle({ game: { ...finished, modeConfig: UNKNOWN_SETUP } }), cupScores({ through: 18 }));
-    expect(screen.getByTestId('leaderboard-unknown-setup')).toHaveTextContent('Appen kjenner ikke dette oppsettet ennå.');
+    expect(screen.getByTestId('leaderboard-unknown-setup')).toHaveTextContent(/^Appen kjenner ikke dette oppsettet ennå\. Oppdater appen\.$/);
     expect(screen.queryByTestId('result-hero')).toBeNull();
   });
 });
