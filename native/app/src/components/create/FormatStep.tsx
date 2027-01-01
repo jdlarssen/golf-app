@@ -59,6 +59,7 @@ import { formatGuideFor } from '../../lib/formatGuideCopy';
 import { PLAYER_COUNT_CHOICE, wrongCountText } from '../../lib/knockoutSetupCopy';
 import { FORMAT_LINE_TEXT, questionsValueText } from '../../lib/formatStepCopy';
 import { DISC_TEXT_CAP, FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../../theme';
+import { useWrappingRow } from '../LineText';
 import { ChevronIcon } from '../icons/Icons';
 import { Tap } from '../Tap';
 import { WebLinkButton } from '../WebLinkButton';
@@ -517,6 +518,7 @@ function KnockoutPlayersChoice({ choices, players, onPlayers, count }: Omit<Knoc
 /** «Dere er − 4 + spillere» (nettets `PlayerCountPicker`). */
 function PlayerCount({ count, onChange }: { count: number; onChange: (count: number) => void }) {
   const { colors } = useTheme();
+  const wrap = useWrappingRow();
   const round = (delta: -1 | 1) => {
     const disabled = delta < 0 ? count <= PLAYER_COUNT_MIN : count >= PLAYER_COUNT_MAX;
     return (
@@ -533,23 +535,25 @@ function PlayerCount({ count, onChange }: { count: number; onChange: (count: num
           disabled && styles.dimmed,
         ]}
       >
-        <Text style={[styles.roundGlyph, { color: colors.text }]}>{delta < 0 ? '−' : '+'}</Text>
+        <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.roundGlyph, { color: colors.text }]}>{delta < 0 ? '−' : '+'}</Text>
       </Tap>
     );
   };
   return (
-    <View style={styles.count} accessibilityLabel={PLAYER_COUNT_TEXT.legend} testID="create-count">
+    <View style={[styles.count, wrap.row]} accessibilityLabel={PLAYER_COUNT_TEXT.legend} testID="create-count">
       <Text style={[styles.countWord, { color: colors.muted }]}>{PLAYER_COUNT_TEXT.prefix}</Text>
-      {round(-1)}
-      <Text
-        style={[styles.countValue, { color: colors.text }]}
-        accessibilityLabel={PLAYER_COUNT_TEXT.countAriaLabel(count)}
-        accessibilityLiveRegion="polite"
-        testID="create-count-value"
-      >
-        {count}
-      </Text>
-      {round(1)}
+      <View style={styles.stepper}>
+        {round(-1)}
+        <Text
+          style={[styles.countValue, { color: colors.text }]}
+          accessibilityLabel={PLAYER_COUNT_TEXT.countAriaLabel(count)}
+          accessibilityLiveRegion="polite"
+          testID="create-count-value"
+        >
+          {count}
+        </Text>
+        {round(1)}
+      </View>
       <Text
         style={[styles.countWord, { color: colors.muted }]}
         accessibilityElementsHidden
@@ -680,6 +684,7 @@ const styles = StyleSheet.create({
   subKicker: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold, marginTop: 4 },
   // Telleren: 10 pt over, «Dere er» og ordet i 14 pt dempet, tallet i Fraunces 24.
   count: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   countWord: { ...interLine(14, 17), fontFamily: FONTS.sans },
   countValue: { ...fraunces(600, 24), minWidth: 20, textAlign: 'center', fontVariant: ['tabular-nums'] },
   round: { width: TAP, height: TAP, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

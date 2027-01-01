@@ -327,7 +327,7 @@ export function Friends({ navigation, route }: ScreenProps<'Friends'>) {
                     strokeDasharray={HERO_DASH}
                   />
                 </Svg>
-                <Text style={[styles.heroPlusText, { color: colors.onStrongWarm }]}>+</Text>
+                <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.heroPlusText, { color: colors.onStrongWarm }]}>+</Text>
               </View>
             </View>
             <View style={styles.flexText}>
@@ -449,7 +449,7 @@ export function Friends({ navigation, route }: ScreenProps<'Friends'>) {
                     {busy === `decline:${r.requestId}` ? (
                       <ActivityIndicator color={colors.muted} />
                     ) : (
-                      <Text style={[styles.roundButtonText, { color: colors.muted }]}>✕</Text>
+                      <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.roundButtonText, { color: colors.muted }]}>✕</Text>
                     )}
                   </Tap>
                 </RowEnd>

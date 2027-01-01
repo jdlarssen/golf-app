@@ -234,7 +234,7 @@ export function CompleteProfile({
                 accessibilityState={{ selected: isPlus }}
                 testID="complete-profile-hcp-plus"
               >
-                <Text style={[styles.plusText, { color: isPlus ? colors.onPrimary : colors.muted }]}>
+                <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.plusText, { color: isPlus ? colors.onPrimary : colors.muted }]}>
                   +
                 </Text>
               </Tap>

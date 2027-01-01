@@ -7,7 +7,7 @@ import type { TeamAssignment, WizardPlayer } from '../../../../../lib/cup/matchP
 import { FORMAT_LABELS, GENERATE_TEXT } from '../../lib/cupGenerateCopy';
 import { hcpLine } from '../../lib/cupSetupCopy';
 import { formatMessage } from '../../lib/kavalkadeCopy';
-import { FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
+import { DISC_TEXT_CAP, FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
 import { Chips } from '../create/primitives';
 import { LineText, RowEnd, useWrappingRow } from '../LineText';
 
@@ -151,7 +151,7 @@ export function Stepper({
       style={[styles.stepper, { borderColor: colors.border }, disabled && styles.dimmed]}
       testID={testID}
     >
-      <Text style={[styles.stepperSign, { color: colors.text }]}>{sign}</Text>
+      <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.stepperSign, { color: colors.text }]}>{sign}</Text>
     </Tap>
   );
 }

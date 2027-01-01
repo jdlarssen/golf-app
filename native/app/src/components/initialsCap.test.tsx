@@ -40,6 +40,24 @@ it('initialene i et navnemerke har alltid et tak på skriften', () => {
   expect(found.filter(({ text }) => !HAS_CAP.test(text)).map(({ where, text }) => `${where}: ${text.replace(/\s+/g, ' ').slice(0, 90)}`)).toEqual([]);
 });
 
+/** A text that is only a sign: +, −, ✓, ✕ or ×. */
+const SIGN = />\s*(?:[+−✓✕×]|\{(?:glyph|sign)\}|\{[^{}]*'−' : '\+'\})\s*<\/Text>$/;
+/** The sign stands in a row that grows with the text, so it is never cut. */
+const GROWS = ['SyncLab.tsx', 'components/SettingRow.tsx', 'components/create/PlayersStep.tsx', 'components/signup/FriendPicker.tsx'];
+/** Changed on its own, not with the rest of the app. */
+const LATER = ['screens/Login.tsx'];
+
+// #3199: pluss, minus og haken falt ut av sirkelen med største skrift.
+it('et tegn i en rute med fast mål har alltid et tak på skriften', () => {
+  const found = files(SRC).flatMap((path) =>
+    texts(readFileSync(path, 'utf8'))
+      .filter((text) => SIGN.test(text))
+      .map((text) => ({ where: relative(SRC, path), text })),
+  );
+  expect(found.length).toBeGreaterThan(14);
+  expect(found.filter(({ where, text }) => !HAS_CAP.test(text) && ![...GROWS, ...LATER].includes(where)).map(({ where }) => where)).toEqual([]);
+});
+
 // Lagskiva får bokstavene som `label`, så søket over ser dem ikke.
 it.each(['lg', 'md', 'sm'] as const)('lagskiva (%s) og kapteinmerket har samme tak', async (size) => {
   await render(<TeamDisc kind="other" label="MW" size={size} captain ground="white" testID="disc" />);

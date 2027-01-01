@@ -9,7 +9,7 @@
 // ikke, som på nettet.
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { INVITE_EMAIL } from '../../lib/guestCopy';
-import { TAP, useTheme } from '../../theme';
+import { DISC_TEXT_CAP, TAP, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 import { Field, MiniChip } from './primitives';
 import type { TypedEmailField } from './useTypedInviteEmail';
@@ -115,7 +115,7 @@ export function InviteEmailList({
                 onPress={() => onRemove(email)}
                 style={styles.remove}
               >
-                <Text style={[ui.body, { color: colors.muted }]}>×</Text>
+                <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[ui.body, { color: colors.muted }]}>×</Text>
               </Tap>
             </View>
           );

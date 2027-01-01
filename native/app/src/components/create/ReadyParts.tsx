@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { Platform, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import type { ReadyRowStatus } from '../../../../../lib/wizard/readyChecklistRules';
 import { READY_TEXT, SEATS_TEXT, SUMMARY_TEXT } from '../../lib/readyCopy';
-import { FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
+import { DISC_TEXT_CAP, FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 import { ChevronIcon } from '../icons/Icons';
 import { DesignSwitch, listSwitchOffColor } from '../DesignSwitch';
@@ -279,7 +279,7 @@ export function SeatsAndDeadline({
       style={[styles.round, { borderColor: colors.border, backgroundColor: colors.surface }, disabled && styles.dimmed]}
       testID={testID}
     >
-      <Text style={[styles.roundGlyph, { color: colors.text }]}>{glyph}</Text>
+      <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.roundGlyph, { color: colors.text }]}>{glyph}</Text>
     </Tap>
   );
 
