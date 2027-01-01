@@ -695,6 +695,16 @@ describe('CupParticipants', () => {
         expect(screen.getByTestId('cup-guest-name').props.value).toBe('');
       });
 
+      it('sto gjesten på lista alt, sier kvitteringen laget og gruppa der', async () => {
+        mockEarlier = [bo];
+        (addCupGuest as jest.Mock).mockResolvedValueOnce({ ok: true, seat: { teamNumber: 1, groupNumber: 2 } });
+        await open();
+        await fireEvent.press(screen.getByTestId('cup-guest-earlier-bo'));
+        await fireEvent.press(screen.getByTestId('cup-guest-team-2'));
+        await fireEvent.press(screen.getByTestId('cup-guest-submit'));
+        expect(screen.getByTestId('cup-players-notice')).toHaveTextContent('Bo er lagt til på Team Nord, i gruppe 2.');
+      });
+
       it('endret handicap: uten id', async () => {
         mockEarlier = [anna];
         await open();

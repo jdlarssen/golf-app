@@ -4,7 +4,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 import { fetchKnockout, setUpRound2, type SetUpRound2Answer } from '../data/knockout';
-import { createGuest } from '../data/guests';
+import { createGuest, fetchEarlierGuests } from '../data/guests';
 import { backTo } from '../lib/backTo';
 import type { ScreenProps } from '../navigation';
 import { themeFor } from '../theme';
@@ -37,7 +37,7 @@ jest.mock('../data/createGame', () => ({
     { id: 'siri', name: 'Siri Aa', hcpIndex: 14.2 },
   ],
 }));
-jest.mock('../data/guests', () => ({ ...jest.requireActual('../data/guests'), createGuest: jest.fn() }));
+jest.mock('../data/guests', () => ({ ...jest.requireActual('../data/guests'), createGuest: jest.fn(), fetchEarlierGuests: jest.fn(async () => []) }));
 jest.mock('../data/profile', () => ({ fetchOwnProfile: async () => ({ name: 'Anna Lie', hcpIndex: 8 }) }));
 
 const navigation = { setOptions: jest.fn(), isFocused: () => true };
@@ -163,6 +163,33 @@ it('en gjest som blir ferdig etter at arket er lukket, tar ikke plassen, men st�
   await fireEvent.press(screen.getByText('Velg Siri'));
   await pressSubmit();
   expect(jest.mocked(setUpRound2).mock.calls[1][1].balls[1]).toEqual(['cato', 'siri', 'dina', 'hanne']);
+});
+
+// #3174: med et rettet handicap er gjesten en ny, med en annen id. Da er det navnet som teller.
+it('gjestene fra før: en som alt er i runden, tilbys ikke, heller ikke med et eldre handicap', async () => {
+  const before = (id: string, name: string) => ({ id, name, hcpIndex: 18.4, tee: 'M' as const });
+  jest.mocked(fetchEarlierGuests).mockResolvedValue([before('jo-før', 'Jo Gjest'), before('hanne-før', 'Hanne Li'), before('ida', 'Ida Gjest')]);
+  mockAnswers = [{ ok: false, reason: 'pick_another', userIds: ['geir'], balls: [] }];
+  jest.mocked(createGuest).mockResolvedValueOnce({
+    ok: true,
+    guest: { id: 'jo', name: 'Jo Gjest', hcpIndex: 20, tee: 'M', gender: 'mens', level: 'normal' },
+  });
+  await open();
+  await waitFor(() => screen.getByLabelText('Bane, Bjørkli'));
+  await chooseDayAndTime();
+  await pressSubmit();
+  const addGuest = async () => {
+    await fireEvent.press(await screen.findByTestId('knockout-other-geir'));
+    await fireEvent.press(await screen.findByTestId('knockout-add-guest'));
+  };
+  await addGuest();
+  await fireEvent.press(screen.getByTestId('knockout-guest-form-earlier-jo-før'));
+  await fireEvent.changeText(screen.getByTestId('knockout-guest-form-hcp'), '20');
+  await fireEvent.press(screen.getByTestId('knockout-guest-form-submit'));
+
+  await addGuest();
+  const offered = screen.getAllByTestId(/^knockout-guest-form-earlier-/).map((pill) => pill.props.testID);
+  expect(offered).toEqual(['knockout-guest-form-earlier-ida']);
 });
 
 // Et trykk går gjennom hvert rullefelt over knappen i React-treet, også skjermens eget

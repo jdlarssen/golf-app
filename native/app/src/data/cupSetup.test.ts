@@ -49,6 +49,17 @@ describe('data/cupSetup', () => {
 
   useWebRoute();
 
+  it('en gjest som sto på lista alt, kommer med plassen; en eldre server sier den ikke', async () => {
+    const guest = { name: 'Bo', hcp: '18', tee: 'M' as const, teamNumber: 2 as const, groupNumber: 1, guestId: 'bo' };
+    const seat = { teamNumber: 1, groupNumber: 2 };
+    respondWith(200, { ok: true, userId: 'bo', seat });
+    expect(await api().addCupGuest('c', guest)).toEqual({ ok: true, seat });
+    respondWith(200, { ok: true, userId: 'bo' });
+    expect(await api().addCupGuest('c', guest)).toEqual({ ok: true });
+    respondWith(409, { error: 'group_full' });
+    expect(await api().addCupGuest('c', guest)).toEqual({ ok: false, reason: 'group_full' });
+  });
+
   it('en ny cup gir id-en, og en 200 uten id er en feil', async () => {
     respondWith(200, { id: 'ny' });
     await expect(api().createCup(DETAILS)).resolves.toEqual({ ok: true, id: 'ny' });
