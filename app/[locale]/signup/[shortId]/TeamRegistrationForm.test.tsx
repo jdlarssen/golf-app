@@ -75,6 +75,13 @@ describe('TeamRegistrationForm (#2840 del 5)', () => {
     expect(screen.getByText('Kari Nord')).not.toHaveClass('truncate');
   });
 
+  // jsdom has no layout: the classes are the rule. Measured with the real CSS in Chromium.
+  it('#3044: with large text the sign-up button grows with its text, and the discs take more rows', () => {
+    renderForm(4);
+    expect(submitButton()).toHaveClass('h-auto!', 'min-h-[52px]');
+    expect(screen.getByRole('list', { name: 'Laget' }).style.gridTemplateColumns).toContain('auto-fill');
+  });
+
   it('fills the lineup from the list and empties it from the lineup', () => {
     renderForm(4);
     expect(lineup().getAllByText('Ledig')).toHaveLength(3);

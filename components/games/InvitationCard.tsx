@@ -149,14 +149,17 @@ function WhenFields({ teeOffAt, zone }: { teeOffAt: string | null; zone: string 
   const when = invitationWhen(teeOffAt, locale, zone);
   if (!when || !teeOffAt) return null;
   return (
-    <dl className="mt-0.5 grid w-full grid-cols-2">
-      <div className="border-r border-border px-2 py-0.5">
+    // Two columns while the weekday and the clock fit (6.5em), else one under the
+    // other. The line between them is the second one's left border, drawn 1 px
+    // outside it, so it is clipped away when that one starts a row of its own.
+    <dl className="mt-0.5 grid w-full grid-cols-[repeat(auto-fill,minmax(max(calc(50%-1px),6.5em),1fr))] text-xs [clip-path:inset(0_0_0_1px)]">
+      <div className="border-r border-transparent px-2 py-0.5">
         <dt className={TERM}>{when.weekday}</dt>
         <dd className={VALUE}>
           <time dateTime={teeOffAt}>{when.date}</time>
         </dd>
       </div>
-      <div className="px-2 py-0.5">
+      <div className="-ml-px border-l border-border px-2 py-0.5">
         <dt className={TERM}>{t('teeOff')}</dt>
         <dd className={VALUE}>
           <time dateTime={teeOffAt}>{when.time}</time>
