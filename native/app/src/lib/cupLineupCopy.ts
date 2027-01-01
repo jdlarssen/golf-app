@@ -52,6 +52,8 @@ export const LINEUP_TEXT = {
 /** Rollene på spillerlista (`cup.participants.*`). */
 export const ROLE_TEXT = {
   roleHelper: 'Sett spillerne på lag og pek ut én kaptein per lag. Da gjør kapteinene uttaket selv, økt for økt.',
+  /** Bare i appen: kapteinen er en gjest. */
+  guestCaptainHelper: 'En gjest kan ikke logge inn. Du gjør uttaket for laget under «Uttak».',
   captainLabel: 'Kaptein',
   captainBadge: 'Kaptein',
   saveRole: 'Lagre',

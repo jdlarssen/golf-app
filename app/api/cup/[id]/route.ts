@@ -6,6 +6,7 @@ import { APP_CUP_UNKNOWN_PLAYER, buildAppCupView } from '@/lib/cup/buildAppCupVi
 import { lineupAccessFor } from '@/lib/cup/lineupRoute';
 import { canViewCupPageAs } from '@/lib/cup/cupPageAccess';
 import { getCupSnapshot } from '@/lib/cup/getCupSnapshot';
+import { guestResultRounds } from '@/lib/cup/guestResultRounds';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { isUuid } from '@/lib/url/isUuid';
 
@@ -85,6 +86,12 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
       participantCount = count ?? 0;
     }
 
+    // Når cupen er ferdig, sier appen hvor arrangøren sender resultatet til gjestene.
+    const guestResultGameIds =
+      canManage === true && snapshot.tournament.status === 'finished'
+        ? await guestResultRounds(userId, snapshot.rounds)
+        : undefined;
+
     const body: AppCupView = buildAppCupView(snapshot, {
       userId,
       lineupPending: (lineupSessions ?? []).some((session) => session.revealed_at === null),
@@ -98,6 +105,7 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
       readableGameIds: new Set((readable ?? []).map((game) => game.id)),
       canManage: canManage === true,
       participantCount,
+      guestResultGameIds,
     });
     return NextResponse.json(body);
   } catch (err) {

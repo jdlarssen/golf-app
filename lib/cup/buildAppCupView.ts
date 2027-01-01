@@ -103,6 +103,8 @@ export function buildAppCupView(
     /** `can_manage_tournament`, asked as the caller. */
     canManage: boolean;
     participantCount?: number | null;
+    /** The round cards where the caller sends a guest's result (`guestResultRounds`). */
+    guestResultGameIds?: ReadonlySet<string>;
   },
 ): AppCupView {
   const { tournament, leaderboard, roster } = snapshot;
@@ -178,7 +180,12 @@ export function buildAppCupView(
     }),
     matches,
     results: finished ? buildResults(snapshot, unknownLabel) : null,
-    live,
+    live: live && {
+      ...live,
+      groups: live.groups.map((group) =>
+        opts.guestResultGameIds?.has(group.gameId) ? { ...group, guestResult: true as const } : group,
+      ),
+    },
     sideAwards:
       live?.score && !finished
         ? buildSideAwardDetails({ sideAwards: snapshot.sideAwards, roster, unknownLabel })

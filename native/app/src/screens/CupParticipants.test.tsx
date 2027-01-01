@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import { AccessibilityInfo, Keyboard, Share } from 'react-native';
 import type { AppCupParticipantsView } from '../../../../lib/cup/appCupSetupView';
 import { addCupGuest, addCupParticipant, fetchCupParticipants, setCupParticipantRole } from '../data/cupSetup';
+import { ROLE_TEXT } from '../lib/cupLineupCopy';
 import type { ScreenProps } from '../navigation';
 import { fireForeground } from '../test/syncTriggersMock';
 import { CupParticipants } from './CupParticipants';
@@ -314,6 +315,19 @@ describe('CupParticipants', () => {
       expect(screen.queryByTestId('cup-player-group')).toBeNull();
       await fireEvent.press(screen.getByTestId('cup-player-save'));
       expect(setCupParticipantRole).toHaveBeenCalledWith('cup-1', 'ola', { teamNumber: null, isCaptain: false, groupNumber: null });
+    });
+
+    it.each([
+      ['en gjest', true, 'En gjest kan ikke logge inn. Du gjør uttaket for laget under «Uttak».'],
+      ['en med konto', false, ROLE_TEXT.roleHelper],
+    ])('kapteinen er %s: teksten sier hvem som gjør uttaket', async (_, isGuest, line) => {
+      const [ola] = room().participants;
+      answer({ ok: true, view: room({ participants: [{ ...ola!, isGuest, isCaptain: false }] }) });
+      await renderList();
+      await openPlayer();
+      expect(screen.getByTestId('cup-player-captain-help')).toHaveTextContent(ROLE_TEXT.roleHelper);
+      await fireEvent.press(screen.getByTestId('cup-player-captain'));
+      expect(screen.getByTestId('cup-player-captain-help')).toHaveTextContent(line);
     });
 
     it('bytter du til et lag som fyller gruppa, faller gruppa', async () => {

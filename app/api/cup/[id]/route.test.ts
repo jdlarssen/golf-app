@@ -19,10 +19,19 @@ const OUTSIDER = '99999999-9999-4999-8999-999999999999';
 
 let lineupRows: unknown[] = [];
 let lineupError: { message: string } | null = null;
+let guestRows: { id: string }[] = [];
+let guestError: { message: string } | null = null;
 
 function respond(op: QueryOp): QueryResponse {
   if (op.table === 'cup_lineup_sessions') return { data: lineupRows, error: lineupError };
   if (op.table === 'tournament_participants') return { data: null, count: 6, error: null } as QueryResponse;
+  // Gjestene i gruppene, og om kalleren er global admin (`gameOrganiserAccess`).
+  if (op.table === 'users' && op.filters.some((f) => f.column === 'is_guest')) return { data: guestRows, error: guestError };
+  if (op.table === 'users') return { data: { is_admin: false }, error: null };
+  if (op.table === 'games') {
+    const mine = op.filters.some((f) => f.value !== 'kort-3');
+    return { data: { created_by: mine ? ME : 'en annen', league_round_id: null }, error: null };
+  }
   throw new Error(`ruta leser ikke ${op.table} med admin-klienten`);
 }
 
@@ -121,6 +130,8 @@ beforeEach(() => {
   snapshot = cup('active');
   lineupRows = [];
   lineupError = null;
+  guestRows = [];
+  guestError = null;
   lineupAccess.loadCupLineupAccessForUser.mockResolvedValue({ role: { kind: 'none' }, participants: [] });
   callerAnswers({});
 });
@@ -170,6 +181,51 @@ describe('hvilke kamper appen kan åpne', () => {
   it('en lesefeil er 500, ikke en cup der ingen kamp kan åpnes', async () => {
     callerAnswers({ games: { data: null, error: { message: 'boom' } } });
     expect((await call('token-meg')).status).toBe(500);
+  });
+});
+
+// Veien fra en ferdig cup til «Send resultatet til gjesten» i hver gruppe.
+describe('gruppene der du kan sende resultatet til en gjest', () => {
+  const card = (gameId: string, ids: string[]) => ({
+    gameId,
+    label: null,
+    mode: 'solo',
+    players: ids.map((userId) => ({ userId, team: 1, name: userId, nickname: null, withdrawnAt: null })),
+    holes: [],
+    scores: [],
+    matches: [],
+  });
+  const withGroups = (status: 'active' | 'finished') => {
+    snapshot = { ...cup(status), rounds: [card('kort-1', ['a']), card('kort-2', ['gjest-2']), card('kort-3', ['gjest-3'])] } as unknown as CupSnapshot;
+    guestRows = [{ id: 'gjest-2' }, { id: 'gjest-3' }];
+  };
+  const manages = (yes: boolean) => {
+    caller = buildSupabaseMock([], { can_manage_tournament: yes });
+  };
+  const marked = async () =>
+    ((await (await call('token-meg')).json()).live.groups as { guestResult?: true }[]).map((group) => group.guestResult ?? false);
+
+  it('bare gruppene med en gjest, der du er arrangør for runden', async () => {
+    withGroups('finished');
+    manages(true);
+    expect(await marked()).toEqual([false, true, false]);
+  });
+
+  it.each([
+    ['cupen pågår', 'active', true],
+    ['du styrer ikke cupen', 'finished', false],
+  ] as const)('ingen når %s, og gjestene leses ikke', async (_, status, canManage) => {
+    withGroups(status);
+    manages(canManage);
+    expect(await marked()).toEqual([false, false, false]);
+    expect(fake.ops.some((op) => op.table === 'users')).toBe(false);
+  });
+
+  it('en lesefeil på gjestene tar ikke ned cupen', async () => {
+    withGroups('finished');
+    manages(true);
+    guestError = { message: 'nede' };
+    expect(await marked()).toEqual([false, false, false]);
   });
 });
 
