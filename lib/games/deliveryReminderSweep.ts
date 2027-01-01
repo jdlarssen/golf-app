@@ -7,7 +7,8 @@ import {
   type DeliveryScore,
 } from './flightDelivery';
 import { holeCountForRange } from './holeScope';
-import { openFrontNine, type SegmentCard } from './segmentSiblingRules';
+import { enteredHoles } from './nextHole';
+import { awaitsFrontNine, type SegmentCard } from './segmentSiblingRules';
 import { teamScoreOwnerId } from './teamCaptain';
 import { deliveryCoversWholeTeam } from './teamDelivery';
 import { holeRangeForGame, isFullRound } from '@/lib/scoring/holeSegment';
@@ -32,7 +33,7 @@ export type SweepPlayer = DeliveryPlayer & {
 };
 
 /** En `scores`-rad med serverens skrivetid (`updated_at`, ikke telefonens klokke). */
-export type SweepScore = DeliveryScore & { updated_at: string };
+export type SweepScore = DeliveryScore & { updated_at: string; client_updated_at: string };
 
 /** Én påminnelse: til hvem, for hvilke kort, og hvilke av dem som er andres. */
 export type ReminderGroup = {
@@ -156,7 +157,7 @@ export function deliveryReminderGroups(input: {
     const rows = owned.get(p.user_id) ?? [];
     if (rows.length < expectedHoles) continue;
     const frontNine = frontNineCards?.get(p.user_id);
-    if (openFrontNine(frontNine)) continue;
+    if (awaitsFrontNine(frontNine, enteredHoles(rows))) continue;
 
     // Siste hull: nyeste `updated_at`; ved likt tidspunkt vinner høyest hull.
     let last = rows[0];

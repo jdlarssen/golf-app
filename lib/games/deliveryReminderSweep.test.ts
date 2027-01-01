@@ -6,7 +6,7 @@ import {
   type SweepScore,
 } from './deliveryReminderSweep';
 import type { DeliveryGame } from './flightDelivery';
-import type { SegmentCard } from './segmentSiblingRules';
+import { segmentCard, type SegmentCard } from './segmentSiblingRules';
 
 // Type A (#2200 del 2): who gets the delivery reminder, and for which cards.
 // A card is due a quarter of an hour after its last hole (the owner's answer
@@ -50,6 +50,7 @@ function card(
     strokes: 4,
     entered_by: i === holes - 1 ? lastBy : by,
     updated_at: i === holes - 1 ? lastAt : new Date(Date.parse(lastAt) - (holes - i) * 60_000).toISOString(),
+    client_updated_at: new Date(Date.parse(lastAt) - (holes - i) * 60_000).toISOString(),
   }));
 }
 
@@ -185,16 +186,25 @@ describe('deliveryReminderGroups', () => {
   describe('split cup day, holes 10–18 are full', () => {
     const back9: DeliveryGame = { game_mode: 'best_ball', mode_config: null, hole_from: 10, hole_to: 18, tournament_id: 'cup', source_game_id: null, is_round_card: false };
     const full = card('kari', 'kari', { holes: 9 }).map((row) => ({ ...row, hole_number: row.hole_number + 9 }));
-    const front = (holes: number, newestAt: string) =>
-      new Map([['kari', { filled: new Set(Array.from({ length: holes }, (_, i) => i + 1)), newestAt: Date.parse(newestAt) }]]);
+    // Entered a minute apart. The phone sends them later, so the server's time says nothing about the order.
+    const front = (holes: number, firstAt: number, newestAt = OLD) =>
+      new Map([['kari', segmentCard(Array.from({ length: holes }, (_, i) => ({
+        hole_number: i + 1,
+        client_updated_at: new Date(firstAt + i * 60_000).toISOString(),
+        updated_at: newestAt,
+      })))]]);
+    const BEFORE = Date.parse(OLD) - 3 * 3_600_000;
+    const AFTER = Date.parse(OLD) + 60_000;
     const reminder = [{ recipientId: 'kari', cardUserIds: ['kari'], otherCardUserIds: [] }];
     const JUST_NOW = new Date(NOW - 60_000).toISOString();
 
     it.each([
-      ['holes 1–9 are not played', front(0, OLD), []],
-      ['one of holes 1–9 is left', front(8, OLD), []],
-      ['holes 1–9 are full, and the last one is a minute old', front(9, JUST_NOW), []],
-      ['holes 1–9 are full and quiet', front(9, OLD), reminder],
+      ['holes 1–9 are not played', front(0, 0), []],
+      ['one of holes 1–9 is left, and she started on hole 10', front(8, AFTER), []],
+      ['one of holes 1–9 is left, and she started on hole 1', front(8, BEFORE), reminder],
+      ['the match was over on hole 7, and she started on hole 1', front(7, BEFORE), reminder],
+      ['holes 1–9 are full, and the last one is a minute old', front(9, AFTER, JUST_NOW), []],
+      ['holes 1–9 are full and quiet', front(9, AFTER), reminder],
       ['holes 1–9 are delivered, or not hers', new Map(), reminder],
     ])('%s', (_what, cards, expected) => {
       expect(groups([player('kari')], full, { game: back9, front: cards })).toEqual(expected);
@@ -242,6 +252,7 @@ describe('deliveryReminderGroups', () => {
       strokes: 4,
       entered_by: by,
       updated_at: new Date(Date.parse(OLD) - (to - from - i) * 60_000).toISOString(),
+      client_updated_at: OLD,
     }));
   }
 

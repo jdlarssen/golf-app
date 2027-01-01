@@ -20,7 +20,7 @@ const member = (game_id: string, user_id: string, overrides: object = {}) => ({
   game_id, user_id, team_number: 1, submitted_at: null, withdrawn_at: null, ...overrides,
 });
 const strokes = (game_id: string, user_id: string, holes: number[]) =>
-  holes.map((hole_number) => ({ game_id, user_id, hole_number, updated_at: AT }));
+  holes.map((hole_number) => ({ game_id, user_id, hole_number, updated_at: AT, client_updated_at: AT }));
 
 let db: Record<'games' | 'game_players' | 'scores', QueryResponse>;
 const fake = createAdminClientMock({
@@ -45,7 +45,7 @@ beforeEach(() => {
 describe('segmentCards', () => {
   it('a card shared by the team counts for both players on it', async () => {
     const cards = await segmentCards(admin, HOST);
-    const card = { filled: new Set([1, 2, 3]), newestAt: Date.parse(AT) };
+    const card = { filled: new Map([1, 2, 3].map((hole) => [hole, Date.parse(AT)])), newestAt: Date.parse(AT) };
     expect(cards).toEqual(new Map([['a-kari', card], ['b-ola', card]]));
   });
 
@@ -88,6 +88,12 @@ describe('undeliveredFrontNineCards', () => {
     await undeliveredFrontNineCards(admin, back9);
     const ids = fake.ops.find((op) => op.table === 'game_players')?.filters.find((f) => f.column === 'game_id')?.value;
     expect(ids).toEqual(['front']);
+  });
+
+  // Nobody can enter a stroke there, so there is nothing to wait for.
+  it.each(['finished', 'scheduled'])('leaves out a game that is %s', async (status) => {
+    db.games = { data: [host('front', { status })] };
+    await expect(undeliveredFrontNineCards(admin, back9)).resolves.toBeUndefined();
   });
 
   it('a failed read of the games throws', async () => {

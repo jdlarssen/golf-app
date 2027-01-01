@@ -148,7 +148,7 @@ export async function runDeliveryReminderSweepForGame(
     (from, to) =>
       admin
         .from('scores')
-        .select('user_id, hole_number, strokes, entered_by, updated_at')
+        .select('user_id, hole_number, strokes, entered_by, updated_at, client_updated_at')
         .eq('game_id', game.id)
         .not('strokes', 'is', null)
         .order('id')

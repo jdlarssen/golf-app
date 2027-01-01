@@ -277,7 +277,7 @@ const mockSetOptions = jest.fn();
 function scorecardElement(
   gameId: string,
   navigate: jest.Mock,
-  nav: ReturnType<typeof stackNavigation> = stackNavigation([
+  nav: ReturnType<typeof stackNavigation> & { push?: jest.Mock } = stackNavigation([
     { name: 'Home' },
     { name: 'GameHome', params: { gameId } },
     { name: 'Scorecard', params: { gameId } },

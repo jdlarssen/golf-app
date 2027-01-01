@@ -59,6 +59,7 @@ function card(user_id: string, by: string) {
     strokes: 4,
     entered_by: by,
     updated_at: OLD,
+    client_updated_at: OLD,
   }));
 }
 
@@ -100,10 +101,10 @@ import { runDeliveryReminderSweepForGame, sendDeliveryReminder } from './deliver
 const notifyMock = vi.mocked(notify);
 const mailMock = vi.mocked(sendDeliverReminderNotification);
 
-const run = () =>
+const run = (game = GAME) =>
   runDeliveryReminderSweepForGame(
     fake.client as unknown as Parameters<typeof runDeliveryReminderSweepForGame>[0],
-    GAME,
+    game,
     NOW,
   );
 const claims = () => fake.ops.filter((op) => op.kind === 'update');
@@ -160,7 +161,7 @@ describe('runDeliveryReminderSweepForGame', () => {
     await run();
 
     const read = fake.ops.find((op) => op.table === 'scores');
-    expect(read?.columns).toBe('user_id, hole_number, strokes, entered_by, updated_at');
+    expect(read?.columns).toBe('user_id, hole_number, strokes, entered_by, updated_at, client_updated_at');
     expect(read?.filters).toEqual(
       expect.arrayContaining([
         { op: 'eq', column: 'game_id', value: GAME.id },
@@ -202,9 +203,11 @@ describe('runDeliveryReminderSweepForGame', () => {
   });
 
   it('#3174: kortet for hull 1–9 er ikke fullt: ingen krav og ingen påminnelse for det kortet', async () => {
-    frontMock.mockResolvedValueOnce(new Map([['ola', { filled: new Set([1, 2]), newestAt: 0 }]]));
-    await expect(run()).resolves.toEqual({ reminded: 1 });
-    expect(frontMock).toHaveBeenCalledWith(fake.client, GAME);
+    frontMock.mockResolvedValueOnce(new Map([['ola', { filled: new Map(), newestAt: 0 }]]));
+    const back9 = { ...GAME, hole_from: 10 };
+    db.scores = db.scores.filter((row) => (row.hole_number as number) >= 10);
+    await expect(run(back9)).resolves.toEqual({ reminded: 1 });
+    expect(frontMock).toHaveBeenCalledWith(fake.client, back9);
     expect(claims()[0]!.filters.find((f) => f.op === 'in')?.value).toEqual(['kari', 'gjest']);
   });
 
