@@ -104,12 +104,35 @@ describe('GetTheGangCard: an address that is refused', () => {
     expect(field()).toHaveValue('kari');
     expect(field()).toHaveAccessibleDescription('invalid-email');
     expect(field()).toBeInvalid();
-    expect(document.activeElement).toBe(field());
+    // The focus moves in an effect, after the reason is on the page.
+    await waitFor(() => expect(document.activeElement).toBe(field()));
     expect(screen.getByRole('button', { name: 'add' })).not.toBeDisabled();
 
     await send('kari@example.test');
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('quota'));
     expect(field()).toHaveValue('kari@example.test');
+  });
+
+  // Two requests answered alike give the same receipt, so the card stays as it is.
+  it('the next receipt shows, also when it says the same as the last one', async () => {
+    const card = () => (
+      <GetTheGangCard
+        ownInitials="SA"
+        sharePath={null}
+        receipt={<p>accepted</p>}
+        addByEmailAction={async () => ({ status: 'invalid_email', email: 'kari' })}
+        text={TEXT}
+      />
+    );
+    const view = render(card());
+    fireEvent.click(screen.getByTestId('friends-email-toggle'));
+    fireEvent.submit(screen.getByRole<HTMLInputElement>('textbox').form!);
+    await screen.findByRole('alert');
+    expect(screen.queryByText('accepted')).toBeNull();
+
+    view.rerender(card());
+    expect(screen.getByText('accepted')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('invalid-email');
   });
 });
 
