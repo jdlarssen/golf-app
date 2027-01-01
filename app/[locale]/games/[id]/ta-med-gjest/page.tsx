@@ -13,6 +13,7 @@ import { SubmitButton } from '@/components/ui/SubmitButton';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { bringGuestBlock } from '@/lib/games/bringGuest';
 import { readMyBroughtGuest, type MyBroughtGuest } from '@/lib/games/broughtGuests';
+import { guestsToBring } from '@/lib/games/myGuests';
 import { TEE_EMBED } from '@/lib/games/joinTeeGenders';
 import { isRosterLocked } from '@/lib/games/status';
 import { teeAvailabilityOf } from '@/lib/games/teeChoice';
@@ -162,6 +163,7 @@ export default async function BringGuestPage({
   }
 
   const isManual = game.registration_mode === 'manual_approval';
+  const earlierGuests = guest ? null : await guestsToBring(userId, id);
 
   const errorMessage = errorCode ? t(`errors.${errorCode}`) : null;
   const receipt = removed
@@ -196,9 +198,11 @@ export default async function BringGuestPage({
             ? t(guest.status === 'approved' ? 'yourGuestIntroIn' : 'yourGuestIntroPending')
             : t('intro')}
         </p>
-        <Kicker as="h2" className="mt-[18px] mb-2">
-          {t('guestLabel')}
-        </Kicker>
+        {guest && (
+          <Kicker as="h2" className="mt-[18px] mb-2">
+            {t('guestLabel')}
+          </Kicker>
+        )}
         {guest ? (
           <GuestCard
             guest={guest}
@@ -223,6 +227,7 @@ export default async function BringGuestPage({
           <>
             <BringGuestForm
               action={bringGuest.bind(null, id)}
+              earlierGuests={earlierGuests}
               avail={teeAvailabilityOf(game.tee_boxes ?? null)}
               notRatedTitle={tTeams('categoryNotRated')}
             />
