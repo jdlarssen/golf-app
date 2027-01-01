@@ -31,6 +31,7 @@ const router: AppRouterInstance = {
   push: vi.fn(),
   replace: vi.fn(),
   prefetch: vi.fn(),
+  bfcacheId: '0',
 };
 
 let broken = true;
