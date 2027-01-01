@@ -56,6 +56,8 @@ async function renderStep({
   onTeeBox = jest.fn(),
   tees = [] as TeeOption[],
   teeAvailability = { M: true, D: true, J: false },
+  guests = [],
+  typedGuest = EMPTY_TYPED_GUEST,
 }: Partial<{
   players: DraftPlayer[];
   candidates: RosterCandidate[];
@@ -67,6 +69,8 @@ async function renderStep({
   onTeeBox: jest.Mock;
   tees: TeeOption[];
   teeAvailability: { M: boolean; D: boolean; J: boolean };
+  guests: RosterCandidate[];
+  typedGuest: typeof EMPTY_TYPED_GUEST;
 }> = {}) {
   await render(
     <PlayersStep
@@ -88,11 +92,11 @@ async function renderStep({
       onToggle={onToggle}
       onTee={onTee}
       onRetry={jest.fn()}
-      guests={[]}
+      guests={guests}
       inviteEmails={[]}
       onAddGuest={jest.fn()}
       typedEmail={EMPTY_TYPED_EMAIL}
-      typedGuest={EMPTY_TYPED_GUEST}
+      typedGuest={typedGuest}
       onRemoveEmail={jest.fn()}
     />,
   );
@@ -225,6 +229,22 @@ describe('«Gjest» og «E-post» (#3097 tillegg 5)', () => {
     const avatar = within(screen.getByTestId('create-player-a')).getByText('SA').parent;
     expect(StyleSheet.flatten(avatar?.props.style)).toMatchObject({ width: 36, height: 36 });
   });
+});
+
+// Regelen er `lib/names/sameName.test.ts` sin. Her: hvem som regnes som med i runden.
+it.each([
+  ['deg selv', 'Kari Nordmann', true],
+  ['en valgt spiller', 'Ola Valgt', true],
+  ['en valgt gjest', 'Gina', true],
+  ['en som ikke er valgt', 'Per Ikkevalgt', false],
+])('gjesteskjemaet og et navn som er brukt: %s', async (_who, name, said) => {
+  await renderStep({
+    candidates: [candidate('ola', 'Ola Valgt'), candidate('per', 'Per Ikkevalgt')],
+    guests: [{ ...candidate('gina', 'Gina'), isGuest: true }],
+    players: [me, ...['ola', 'gina'].map((userId) => ({ userId, teeGender: 'M' as const, teamNumber: null }))],
+    typedGuest: { ...EMPTY_TYPED_GUEST, name, isTyped: true },
+  });
+  expect(screen.queryByTestId('create-guest-form-same-name') !== null).toBe(said);
 });
 
 describe('«Tee per spiller» med kategoritegnet (kriterium 20)', () => {

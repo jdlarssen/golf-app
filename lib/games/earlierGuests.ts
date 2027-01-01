@@ -1,3 +1,4 @@
+import { nameKey } from '@/lib/names/sameName';
 import { guestTeeToLevel, guestTeeToUserGender, parseGuestProfile, type GuestTee } from '@/lib/games/guestProfile';
 
 /**
@@ -20,8 +21,6 @@ export type EarlierGuest = {
 
 /** A guest with the rounds and cups they have been in. `at` is when each was made. */
 export type GuestWithPlaces = EarlierGuest & { places: readonly { id: string; at: string }[] };
-
-const nameKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('nb');
 
 function byName<T extends { name: string }>(guests: readonly T[]): Map<string, T[]> {
   const groups = new Map<string, T[]>();

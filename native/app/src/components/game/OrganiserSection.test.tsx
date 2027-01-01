@@ -1670,6 +1670,13 @@ describe('OrganiserSection — trykk med tastaturet oppe', () => {
     expect(screen.queryByTestId('organiser-guest-form')).toBeNull();
   });
 
+  it('gjesteskjemaet ser etter navnet hos alle i runden, ikke bare hos gjestene', async () => {
+    await openList();
+    await fireEvent.press(screen.getByTestId('organiser-guest-toggle'));
+    await fireEvent.changeText(screen.getByTestId('organiser-guest-form-name'), 'Makker Makkersen');
+    expect(screen.getByTestId('organiser-guest-form-same-name')).toBeTruthy();
+  });
+
   // #3174: starter runden, går skjemaet bort, og gjesten ble borte uten et ord.
   it('en gjest som er skrevet, men ikke lagt til: «Start runden nå» stopper til feltene er tomme', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});

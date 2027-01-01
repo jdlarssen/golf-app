@@ -1,6 +1,6 @@
 // #3174: gjestene fra før over «Legg til gjest» (Type C). Reglene for lista er
 // `lib/games/earlierGuests.test.ts` sine; her låses hva et trykk gjør.
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ComponentProps } from 'react';
 import type { EarlierGuest } from '../../../../../lib/games/earlierGuests';
 import { createGuest } from '../../data/guests';
@@ -22,10 +22,10 @@ const ALL = { M: true, D: true, J: true };
 
 /** Skjemaet slik en side viser det: siden eier det som er skrevet. */
 function Form(props: Partial<ComponentProps<typeof GuestForm>> & { onAdded: jest.Mock }) {
-  return <GuestForm typed={useTypedGuest()} teeAvailability={ALL} earlierGuests={earlierGuests} {...props} />;
+  return <GuestForm typed={useTypedGuest()} teeAvailability={ALL} earlierGuests={earlierGuests} names={[]} {...props} />;
 }
 
-async function open(over: { inRound?: GuestsInRound; teeAvailability?: typeof ALL; onAdded?: jest.Mock } = {}) {
+async function open(over: { inRound?: GuestsInRound; names?: (string | null)[]; teeAvailability?: typeof ALL; onAdded?: jest.Mock } = {}) {
   const onAdded = over.onAdded ?? jest.fn();
   await render(<Form {...over} onAdded={onAdded} />);
   return onAdded;
@@ -158,4 +158,38 @@ it('kommer lista mens noen skriver, venter den til skjemaet er tomt og uten foku
   await fireEvent(name(), 'focus');
   await fireEvent.changeText(name(), 'Kari');
   expect(list()).toBeOnTheScreen();
+});
+
+describe('et navn som alt står i runden', () => {
+  const type = (name: string) => fireEvent.changeText(screen.getByTestId('guest-form-name'), name);
+
+  it('ber om etternavn, og gjesten kan legges til likevel', async () => {
+    const onAdded = await open({ names: ['Kari', 'Ola'] });
+    await type('Ol');
+    expect(screen.queryByTestId('guest-form-same-name')).toBeNull();
+    await type('Ola');
+    expect(screen.getByTestId('guest-form-same-name')).toHaveTextContent(
+      'Det er alt en Ola her. Legg til etternavn, så ser dere forskjell.',
+    );
+    await type('Ola Hansen');
+    expect(screen.queryByTestId('guest-form-same-name')).toBeNull();
+
+    await type('Ola');
+    await fireEvent.changeText(screen.getByTestId('guest-form-hcp'), '18');
+    await tap('submit');
+    expect(onAdded).toHaveBeenCalledWith(expect.objectContaining({ name: 'Ola' }), true);
+  });
+
+  it('sier ingenting om gjesten selv mens hen legges til', async () => {
+    let done!: () => void;
+    const onAdded = jest.fn(() => new Promise<null>((resolve) => (done = () => resolve(null))));
+    const view = await render(<Form onAdded={onAdded} />);
+    await type('Ola');
+    await fireEvent.changeText(screen.getByTestId('guest-form-hcp'), '18');
+    await tap('submit');
+    await view.rerender(<Form onAdded={onAdded} names={['Ola']} />);
+    expect(screen.queryByTestId('guest-form-same-name')).toBeNull();
+    await act(async () => done());
+    expect(screen.queryByTestId('guest-form-same-name')).toBeNull();
+  });
 });

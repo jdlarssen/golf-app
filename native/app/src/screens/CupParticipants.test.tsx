@@ -636,6 +636,18 @@ describe('CupParticipants', () => {
       expect(addCupGuest).not.toHaveBeenCalled();
     });
 
+    it('et navn som alt står på lista: skjemaet ber om etternavn, og gjesten kan legges til', async () => {
+      answer({ ok: true, view: room() });
+      await renderList();
+      await fill('ola  kompis');
+      expect(screen.getByTestId('cup-guest-same-name')).toHaveTextContent(
+        'Det er alt en ola kompis her. Skriv navnet litt annerledes, så ser dere forskjell.',
+      );
+      expect(screen.getByTestId('cup-guest-submit')).toBeEnabled();
+      await fill('Even');
+      expect(screen.queryByTestId('cup-guest-same-name')).toBeNull();
+    });
+
     it('serverens nei står i skjemaet, det du skrev står, og lista leses på nytt', async () => {
       answer({ ok: true, view: room() });
       (addCupGuest as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'group_full' });

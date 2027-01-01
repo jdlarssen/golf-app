@@ -96,6 +96,7 @@ export function OtherPlayerSheet({
           typed={typedGuest}
           teeAvailability={teeAvailability}
           earlierGuests={earlierGuests}
+          names={[...taken.values()]}
           inRound={[...[...taken].map(([id, name]) => ({ id, name })), ...guests]}
           onAdded={({ id, name, hcpIndex }) => {
             onGuest({ id, name, hcpIndex });

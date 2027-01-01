@@ -30,6 +30,7 @@ import { Button } from '@/components/ui/Button';
 import { FormSection } from '@/components/ui/FormSection';
 import { EarlierGuests } from '@/components/games/EarlierGuests';
 import { GuestProfileFields } from '@/components/games/GuestProfileFields';
+import { SameNameHint } from '@/components/games/SameNameHint';
 import type { TypedGuest } from '@/components/games/useTypedGuest';
 import { clampGenderToTee } from '@/lib/games/clampGenderToTee';
 import type { EarlierGuest } from '@/lib/games/earlierGuests';
@@ -62,7 +63,7 @@ export function GuestPlayerFields({
   const {
     name, hcp, tee, ownTee, setTee, change, nameRef, hcpRef,
     offered, isUnread, again, pick, clear, hasMoreAfter, isTyped,
-    isAdding, startAdding, error, setError, stop,
+    isAdding, startAdding, error, setError, stop, sameName,
   } = typed;
   const t = useTranslations('game.players');
   const tTeams = useTranslations('wizard.sections.teams');
@@ -168,6 +169,7 @@ export function GuestPlayerFields({
         onEnter={onEnter}
         notRatedTitle={tTeams('categoryNotRated')}
       />
+      <SameNameHint hint={sameName} />
       {errorText && (
         <p role="alert" className="font-sans text-sm text-danger">
           {errorText}

@@ -20,6 +20,7 @@ import { GUEST_NOT_ADDED } from '../../lib/guestCopy';
 import { useStackedText } from '../../lib/useStackedText';
 import { FONTS, interLine, useTheme } from '../../theme';
 import { EarlierGuests, useGuestScroll, useListWhenIdle } from '../create/EarlierGuests';
+import { SameNameHint } from '../create/SameNameHint';
 import { useShowStopped, type TypedGuest } from '../create/useTypedGuest';
 import { GroupSelect } from './GroupSelect';
 import { Label, OutlinedButton, Pills, PrimaryButton, SectionLabel, text } from './round/parts';
@@ -202,6 +203,14 @@ export function CupGuestForm({
             <GroupSelect others={members} team={team} value={group} onChange={setOwnGroup} testID="cup-guest-group" />
           </>
         ) : null}
+        {busy ? null : (
+          <SameNameHint
+            name={name}
+            names={members.map((member) => member.name)}
+            style={[text.p13, styles.error]}
+            testID="cup-guest-same-name"
+          />
+        )}
         {error ? (
           <Text style={[text.p13, styles.error, { color: colors.danger }]} accessibilityRole="alert" testID="cup-guest-error">
             {error}

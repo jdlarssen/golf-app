@@ -3287,7 +3287,9 @@
         "teeLadies": "Women's",
         "teeJuniors": "Junior",
         "submitButton": "Add guest",
-        "submitPending": "Adding …"
+        "submitPending": "Adding …",
+        "sameName": "There is already someone called {name} here. Add a last name so you can tell them apart.",
+        "sameFullName": "There is already someone called {name} here. Write the name a little differently so you can tell them apart."
       },
       "guestClaim": {
         "section": "Send the result to the guest",
