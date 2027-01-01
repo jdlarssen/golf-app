@@ -8,6 +8,7 @@
 //
 // Datoene lages med telefonens egne gettere, ikke `Intl`: Hermes mangler
 // ICU-tidssonene (samme valg som `formatTeeOff` i `display.ts`).
+import { signupDeadlinePassed } from '../../../../lib/games/gamePayload';
 import type { PlayersSummary } from '../../../../lib/wizard/readyChecklistRules';
 import type { ReadySettingsRow } from '../../../../lib/wizard/readySettingsRules';
 
@@ -128,12 +129,27 @@ export const SEATS_TEXT = {
   deadlineTitle: 'Påmeldingsfrist',
   deadlineNone: 'Ingen frist',
   deadlineAfterTeeOff: 'må være før tee-off',
+  deadlinePassed: 'må være fram i tid',
   deadlineLabel: 'Dato og klokkeslett',
   deadlineHint: 'Etter fristen kan ingen nye melde seg på.',
   deadlineRemove: 'Fjern fristen',
   waitlistTitle: 'Venteliste når det er fullt',
   waitlistHint: 'Trekker noen seg, får den første på lista plassen',
 } as const;
+
+/**
+ * Why the deadline can not be published, in the order the web's
+ * `SeatsAndDeadlineCard` has; null when there is nothing wrong with it.
+ */
+export function deadlineProblemText(
+  deadline: string | null,
+  teeOffAt: string | null,
+  now: Date = new Date(),
+): string | null {
+  if (deadline === null) return null;
+  if (teeOffAt !== null && new Date(deadline) > new Date(teeOffAt)) return SEATS_TEXT.deadlineAfterTeeOff;
+  return signupDeadlinePassed(deadline, now) ? SEATS_TEXT.deadlinePassed : null;
+}
 
 /** Verdien på en INNSTILLINGER-rad, som nettets `valueText` i `ReadySettings`. */
 export function settingsValueText(row: ReadySettingsRow): string {

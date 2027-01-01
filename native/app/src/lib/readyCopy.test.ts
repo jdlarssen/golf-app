@@ -6,6 +6,7 @@ import source from '../../../../messages/no.json';
 import {
   cardWhenText,
   checklistTeeOffText,
+  deadlineProblemText,
   invitationWhen,
   playersSummaryText,
   READY_TEXT,
@@ -130,6 +131,17 @@ describe('paritet med messages/no.json', () => {
 });
 
 describe('verdiene', () => {
+  // #3199: the row says why before the tap, as the web's `SeatsAndDeadlineCard`.
+  it('deadlineProblemText: after the tee-off, or a time that has passed', () => {
+    const now = new Date('2026-08-01T12:00:00.000Z');
+    const teeOff = '2026-08-02T08:00:00.000Z';
+    expect(deadlineProblemText(null, teeOff, now)).toBeNull();
+    expect(deadlineProblemText('2026-08-01T18:00:00.000Z', teeOff, now)).toBeNull();
+    expect(deadlineProblemText('2026-08-02T09:00:00.000Z', teeOff, now)).toBe('må være før tee-off');
+    expect(deadlineProblemText('2026-08-01T11:00:00.000Z', teeOff, now)).toBe('må være fram i tid');
+    expect(deadlineProblemText('2026-08-01T11:00:00.000Z', null, now)).toBe('må være fram i tid');
+  });
+
   it('settingsValueText setter sammen «Under runden» og sideturneringen', () => {
     expect(
       settingsValueText({

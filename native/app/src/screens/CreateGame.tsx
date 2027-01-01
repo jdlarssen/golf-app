@@ -87,6 +87,7 @@ import {
   READY_TEXT,
   SUMMARY_TEXT,
   checklistTeeOffText,
+  deadlineProblemText,
   invitationWhen,
   playersSummaryText,
   publishLabel,
@@ -2183,9 +2184,7 @@ function SeatsAndDeadlineFor({
       onLess={() => bounds && onCap(capStep(cap, -1, bounds))}
       onMore={() => bounds && onCap(capStep(cap, 1, bounds))}
       deadlineText={text ? text.charAt(0).toUpperCase() + text.slice(1) : null}
-      deadlineAfterTeeOff={
-        deadlineIso !== null && draft.teeOffAt !== null && new Date(deadlineIso) > new Date(draft.teeOffAt)
-      }
+      deadlineProblem={deadlineProblemText(deadlineIso, draft.teeOffAt)}
       deadline={deadline}
       onDeadline={onDeadline}
       showsWaitlist={showsWaitlist({
