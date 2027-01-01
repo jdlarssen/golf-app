@@ -85,7 +85,7 @@ export type HoleStripSibling = {
   scoredHoles: number[] | null;
   /** When I delivered over there. Null: holes 1–9 come before the delivery on hole 18 (#3174). */
   mySubmittedAt: string | null;
-  /** Holes 1–9 only come first while that game is active (#3174). */
+  /** Holes 1–9 do not come first once that game is finished (#3174). */
   status: SegmentSibling['status'];
 };
 
