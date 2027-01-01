@@ -184,9 +184,9 @@ export async function fetchReminderPreview(gameId: string): Promise<ReminderPrev
  *
  * **200 ER kvitteringen.** Mail og push er best-effort på serversiden
  * (`Promise.allSettled`), så ruta svarer 200 med antallet mål selv om én
- * adresse er død — og appen skal si det samme. `reminded` er derfor
- * informasjon, ikke resultatet: mangler feltet, faller det til 0 og svaret er
- * fortsatt suksess. Samme resonnement som `mode` i slette-flyten — å kalle en
+ * adresse er død — og appen skal si det samme. Er `reminded` 0, ble ingen
+ * purret, og skjermen sier ikke «Purret». Mangler feltet, faller det til 0, og
+ * svaret er fortsatt suksess. Samme resonnement som `mode` i slette-flyten — å kalle en
  * fullført handling mislykket fordi et informasjonsfelt manglet, forteller
  * arrangøren det motsatte av det som skjedde.
  *
