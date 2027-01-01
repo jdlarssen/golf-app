@@ -46,7 +46,7 @@ vi.mock('@/lib/supabase/admin', () => ({
 
 import { getClubDetail } from './getClubDetail';
 
-const CLUB_ID = 'club-1';
+const CLUB_ID = '6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7';
 const USER_ID = 'me';
 
 /** Request-scoped client: the caller has `role` in the club. */
@@ -129,5 +129,33 @@ describe('getClubDetail', () => {
     const tables = adminFrom.mock.calls.map(([table]) => table);
     expect(tables).not.toContain('group_join_requests');
     expect(tables).not.toContain('club_invitations');
+  });
+
+  // #3199: a read that fails is not «finnes ikke»: the page shows the error screen.
+  const callerReads = (result: Result) => ({ from: () => makeBuilder(result) }) as unknown as SupabaseClient;
+  const FAILED = { data: null, error: { code: '57014', message: 'did not answer' } };
+
+  it('throws when the membership cannot be read, and reads nothing more', async () => {
+    await expect(getClubDetail(callerReads(FAILED), CLUB_ID, USER_ID)).rejects.toMatchObject(FAILED.error);
+    expect(adminFrom).not.toHaveBeenCalled();
+  });
+
+  it('throws when the club cannot be read', async () => {
+    adminResults.groups = FAILED;
+    await expect(getClubDetail(ownerClient(), CLUB_ID, USER_ID)).rejects.toMatchObject(FAILED.error);
+  });
+
+  it('answers null to someone who is not a member, and for a club that is gone', async () => {
+    await expect(getClubDetail(callerReads({ data: null, error: null }), CLUB_ID, USER_ID)).resolves.toBeNull();
+    expect(adminFrom).not.toHaveBeenCalled();
+    adminResults.groups = { data: null, error: null };
+    await expect(getClubDetail(ownerClient(), CLUB_ID, USER_ID)).resolves.toBeNull();
+  });
+
+  // Postgres answers a broken link with an error, and it is still «finnes ikke».
+  it('answers null for a link that is not an id, without reading', async () => {
+    const from = vi.fn();
+    await expect(getClubDetail({ from } as unknown as SupabaseClient, 'not-a-uuid', USER_ID)).resolves.toBeNull();
+    expect(from).not.toHaveBeenCalled();
   });
 });
