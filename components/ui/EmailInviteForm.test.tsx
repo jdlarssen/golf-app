@@ -35,7 +35,8 @@ it('a refusal keeps the address, says why, and takes the last receipt away', asy
 
   expect(await screen.findByText('Klubben er full.')).toBeInTheDocument();
   expect(field).toHaveValue('Kari@example.test');
-  expect(field).toHaveFocus();
+  // The focus moves in an effect, after the reason is on the page.
+  await waitFor(() => expect(field).toHaveFocus());
   expect(field).toHaveAccessibleDescription('Klubben er full.');
   expect(screen.queryByText('sent')).toBeNull();
   expect(action.mock.calls[0][1].get('groupId')).toBe('club-1');
