@@ -45,7 +45,7 @@ export function useSegmentSibling(bundle: GameBundle | null, userId: string): Se
   }, [siblingId, userId]);
   // Det som alt ligger på telefonen, venter ikke på nettet.
   useEffect(() => {
-    void read();
+    void Promise.resolve().then(read);
   }, [read]);
 
   const reload = useCallback(async () => {
