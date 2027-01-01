@@ -79,7 +79,10 @@ function toLastStep() {
 }
 const press = async () => {
   const before = save.mock.calls.length;
-  fireEvent.click(draftButton());
+  // The button says something else while the last try is on its way; a busy machine is still there.
+  const button = await screen.findByRole('button', { name: /lagre som utkast/i });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
   await waitFor(() => expect(save).toHaveBeenCalledTimes(before + 1));
   await act(async () => {});
 };
