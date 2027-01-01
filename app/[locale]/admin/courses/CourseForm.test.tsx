@@ -348,6 +348,27 @@ describe('CourseForm — asks before par, index or rating changes on a used cour
     );
   });
 
+  it('asks about sending, not saving, when the form only sends a proposal (#3199)', () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    render(
+      <CourseForm errorMessages={ERRORS}
+        action={NO_OP}
+        submitLabel="Send forslaget"
+        usedInGamesCount={2}
+        sendsProposal
+        initialData={{ name: 'Test', holes: baselineHoles, teeBoxes }}
+      />,
+    );
+
+    fireEvent.click(parCell(1, 4));
+    fireEvent.click(screen.getByRole('button', { name: 'Send forslaget' }));
+
+    expect(confirmSpy.mock.calls).toEqual([
+      ['Banen er brukt i spill. Godtar admin nye tall for par, indeks, slope eller CR, kan det endre resultatene. Vil du sende forslaget?'],
+    ]);
+  });
+
   it('asks first when slope or CR changes on a saved tee of a used course', () => {
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
 

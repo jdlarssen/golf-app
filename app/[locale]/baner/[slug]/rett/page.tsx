@@ -138,6 +138,7 @@ export default async function CourseFixPage({
           errorMessages={errorMessages}
           submitLabel={mode === 'direct' ? t('rett.saveLabel') : t('rett.sendLabel')}
           usedInGamesCount={usedInGamesCount}
+          sendsProposal={mode === 'propose'}
           initialData={initialData}
         />
       </div>

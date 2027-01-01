@@ -4653,7 +4653,8 @@
       "juniorsParRemoveLabel": "Fjern junior-overstyring",
       "genderParLadies": "damer",
       "genderParJuniors": "junior",
-      "confirmUsedChanges": "{count, plural, one {Banen er brukt i ett spill.} other {Banen er brukt i # spill.}} Endrer du par, indeks, slope eller CR, kan det endre resultatene. Vil du lagre likevel?"
+      "confirmUsedChanges": "{count, plural, one {Banen er brukt i ett spill.} other {Banen er brukt i # spill.}} Endrer du par, indeks, slope eller CR, kan det endre resultatene. Vil du lagre likevel?",
+      "confirmUsedProposal": "Banen er brukt i spill. Godtar admin nye tall for par, indeks, slope eller CR, kan det endre resultatene. Vil du sende forslaget?"
     }
   },
   "admin": {
