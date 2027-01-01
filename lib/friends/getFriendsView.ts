@@ -43,8 +43,9 @@ const NO_SHARED_ROUNDS: FriendStats = { roundsTogether: 0, lastPlayedAt: null, l
  * and the app's `GET /api/friends` alike: friends, requests and suggestions
  * with their numbers, and the caller's own friend code.
  *
- * Best-effort like the page has always been: without the numbers the lists
- * still come, with `stats: null` and no handicap.
+ * The lists themselves must be read, or this throws (#3192). The numbers are
+ * best-effort: without them the lists still come, with `stats: null` and no
+ * handicap.
  */
 export async function getFriendsView(userId: string): Promise<FriendsView> {
   const [data, privateFields] = await Promise.all([

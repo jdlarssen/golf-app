@@ -13,11 +13,14 @@ const coPlayers = Array.from({ length: 150 }, (_, i) => `u${i}`);
 
 /** The lookup of the slice that starts at the 101st person fails. */
 let failSecondSlice = false;
+/** The lookup of who you are friends with fails. */
+let failFriendships = false;
 /** Co-players whose account was deleted (anonymize_user sets deleted_at). */
 let deletedIds = new Set<string>();
 const fake = createAdminClientMock({
   respond: (op: QueryOp) => {
     if (op.table === 'friendships') {
+      if (failFriendships) return { data: null, error: { message: 'nede' } };
       return { data: [{ id: 'f1', requester_id: ME, addressee_id: 'u0', status: 'accepted' }] };
     }
     if (op.table === 'users') {
@@ -42,6 +45,7 @@ import { getFriendData } from './getFriendData';
 beforeEach(() => {
   fake.reset();
   failSecondSlice = false;
+  failFriendships = false;
   deletedIds = new Set();
 });
 
@@ -58,13 +62,15 @@ describe('getFriendData', () => {
     expect(data.suggestions).toHaveLength(149);
   });
 
-  it('one failed slice leaves no names, not half a list', async () => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  // #3192: an empty list says «you have no friends», so a failed read throws.
+  it('one failed slice of names throws, not an empty or half a list', async () => {
     failSecondSlice = true;
-    const data = await getFriendData(ME);
-    expect(data.friends).toEqual([]);
-    expect(data.suggestions).toEqual([]);
-    expect(log).toHaveBeenCalledWith('[getFriendData] user lookup failed', expect.anything());
+    await expect(getFriendData(ME)).rejects.toMatchObject({ message: 'nede' });
+  });
+
+  it('a failed read of the friendships throws', async () => {
+    failFriendships = true;
+    await expect(getFriendData(ME)).rejects.toMatchObject({ message: 'nede' });
   });
 
   // Audit 2026-11-20: a deleted account you once played with is no

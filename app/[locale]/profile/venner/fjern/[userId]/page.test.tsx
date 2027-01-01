@@ -7,7 +7,7 @@ import {
 } from '@/tests/serverActionMocks';
 
 /**
- * Type C render test (docs/test-discipline.md), ONE test: the confirmation
+ * Type C render test (docs/test-discipline.md): the confirmation
  * before removing a friend (#2267). Someone who is not your friend sends you
  * back to the friends page before any name is read, so a stranger's id never
  * shows a name; a friend gets the form with their id. The action itself
@@ -21,7 +21,8 @@ const STRANGER = '33333333-3333-4333-8333-333333333333';
 let adminMock: ReturnType<typeof buildSupabaseMock>;
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => adminMock }));
 vi.mock('@/lib/auth/userId', () => ({ getProxyVerifiedUserId: async () => ME }));
-vi.mock('@/lib/friends/getFriendIds', () => ({ getFriendIds: async () => [FRIEND] }));
+const readFriendIds = vi.fn();
+vi.mock('@/lib/friends/getFriendIds', () => ({ readFriendIds: () => readFriendIds() }));
 const redirectMock = makeLocaleRedirectMock();
 vi.mock('@/i18n/navigation', () => ({ redirect: (arg: never) => redirectMock(arg) }));
 // The page only needs the reference for `<form action=…>`.
@@ -29,7 +30,10 @@ vi.mock('../../actions', () => ({ removeFriend: vi.fn() }));
 
 import FjernVennPage from './page';
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  readFriendIds.mockResolvedValue([FRIEND]);
+});
 
 describe('/profile/venner/fjern/[userId] (#2267)', () => {
   it.each([
@@ -59,5 +63,12 @@ describe('/profile/venner/fjern/[userId] (#2267)', () => {
     expect(hidden).toEqual([['other_id', FRIEND]]);
     expect(screen.getByTestId('friend-remove-cancel').getAttribute('href')).toBe('/profile/venner');
     expect(container.textContent).not.toContain('marte@example.test');
+  });
+
+  // #3192: «we don't know» is not «no longer a friend».
+  it('the list of friends cannot be read: the page throws, for the error screen', async () => {
+    readFriendIds.mockRejectedValue(new Error('nede'));
+    await expect(FjernVennPage({ params: Promise.resolve({ userId: FRIEND }) })).rejects.toThrow('nede');
+    expect(redirectMock).not.toHaveBeenCalled();
   });
 });

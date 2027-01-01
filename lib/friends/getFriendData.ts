@@ -37,7 +37,11 @@ export type FriendData = {
 /**
  * All venne-data for `/profile/venner`: aksepterte venner, innkommende +
  * utgående forespørsler, og co-player-forslag. Navn hentes via admin-client
- * (users-RLS-gap, samme mønster som `getClubDetail`). Best-effort.
+ * (users-RLS-gap, samme mønster som `getClubDetail`).
+ *
+ * #3192: a failed read of the friendships or the names throws, so nobody is
+ * told they have no friends. Only the suggestions are best-effort: the page
+ * leaves that section out when there are none.
  */
 export async function getFriendData(userId: string): Promise<FriendData> {
   const admin = getAdminClient();
@@ -47,7 +51,7 @@ export async function getFriendData(userId: string): Promise<FriendData> {
     .select('id, requester_id, addressee_id, status, by_email')
     .or(`requester_id.eq.${userId},addressee_id.eq.${userId}`)
     .returns<FriendshipRow[]>();
-  if (error) console.error('[getFriendData] friendships lookup failed', error);
+  if (error) throw error;
 
   const { friends, incoming, outgoing, relatedIds } = partitionFriendships(
     rows ?? [],
@@ -64,21 +68,16 @@ export async function getFriendData(userId: string): Promise<FriendData> {
   const deletedIds = new Set<string>();
   if (allIds.length > 0) {
     // #2267: in slices, since a club-scale list passes the `.in()` URL limit.
-    // A failed slice leaves no names, as a failed single lookup did.
-    try {
-      const users = await readInChunks<FriendUserRow>(allIds, (slice) =>
-        admin
-          .from('users')
-          .select('id, name, nickname, email, deleted_at')
-          .in('id', slice)
-          .returns<FriendUserRow[]>(),
-      );
-      for (const { deleted_at, ...u } of users) {
-        byId.set(u.id, u);
-        if (deleted_at) deletedIds.add(u.id);
-      }
-    } catch (e) {
-      console.error('[getFriendData] user lookup failed', e);
+    const users = await readInChunks<FriendUserRow>(allIds, (slice) =>
+      admin
+        .from('users')
+        .select('id, name, nickname, email, deleted_at')
+        .in('id', slice)
+        .returns<FriendUserRow[]>(),
+    );
+    for (const { deleted_at, ...u } of users) {
+      byId.set(u.id, u);
+      if (deleted_at) deletedIds.add(u.id);
     }
   }
 

@@ -20,7 +20,8 @@ const UUID_RE =
  *
  * Returns `{ id }` when found, or `null` when the token is invalid, not a
  * valid UUID shape, or points to a league where the embed is disabled (token
- * revoked). Callers should `notFound()` on null.
+ * revoked). Callers should `notFound()` on null. A failed read throws, as in
+ * `getGameBySpectateToken`: the route's error boundary retries (#3192).
  */
 export async function getLeagueBySpectateToken(
   token: string,
@@ -37,7 +38,7 @@ export async function getLeagueBySpectateToken(
 
   if (error) {
     console.error('[getLeagueBySpectateToken] lookup failed', error);
-    return null;
+    throw new Error(`getLeagueBySpectateToken: ${error.message}`);
   }
   return data;
 }
