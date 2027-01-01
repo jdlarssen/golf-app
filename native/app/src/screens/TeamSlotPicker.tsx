@@ -36,7 +36,7 @@ import {
   pickerMeta,
 } from '../lib/teamPageCopy';
 import { useReadAloud } from '../lib/useReadAloud';
-import { TEAM_SIGNUP_TEXT, friendTeamLine, noHitLine, takenFriendLine } from '../lib/teamSignupCopy';
+import { friendTeamLine, noHitLine, takenFriendLine } from '../lib/teamSignupCopy';
 import type { ScreenProps } from '../navigation';
 import { FONTS, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 
