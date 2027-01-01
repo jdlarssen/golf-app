@@ -4,27 +4,16 @@ import { expect, it } from 'vitest';
 import no from '@/messages/no.json';
 
 /**
- * Two sides against each other in a cup is «en match», on the web and in the app. The
+ * Two sides against each other is «en match», in a cup and in the guides, on the web and in the app. The
  * owner's answer of 31 December 2026. «Lagkamp» is the whole cup between two teams, and in
  * a knockout «plasskamp» and «kampen om 5. plass» are the agreed names (#3199). The three
  * parts of a Nassau are «oppgjør», the owner's answer of 1 January 2027.
  */
-const AGREED = /lagkamp\w*|plasskamp\w*|kamp(en)? om( |$|['`)}])/gi;
+const AGREED = /lagkamp\w*|plasskamp\w*|kamp(en)? om( \$?\{| \d|$|['`)}])/gi;
 const saysKamp = (text: string) => /kamp(?!anje)/i.test(text.replace(AGREED, ''));
 
-/** Texts that are not about a cup. A new one belongs here only if no cup shows it. */
-const OUTSIDE_THE_CUP = {
-  messages: [
-    // Rules and advice for a single round. «Jevn kamp» and «kampen om bango» are not matches.
-    'formatGuide.content.singles_matchplay.',
-    'formatGuide.content.bingo_bango_bongo.',
-    'arrangeGuide.',
-  ],
-  files: [
-    // What the round report is asked for. Nobody reads it on a screen.
-    'lib/games/roundReportPrompt.ts',
-  ],
-};
+/** What the round report is asked for. Nobody reads it on a screen. */
+const NOT_SHOWN = ['lib/games/roundReportPrompt.ts'];
 
 function texts(node: unknown, path = ''): [string, string][] {
   if (typeof node === 'string') return [[path, node]];
@@ -43,10 +32,7 @@ function sourceFiles(dir: string): string[] {
 const withoutComments = (code: string) => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
 
 it('the web’s texts say match, not kamp', () => {
-  const found = texts(no).filter(
-    ([path, text]) => saysKamp(text) && !OUTSIDE_THE_CUP.messages.some((prefix) => path.startsWith(prefix)),
-  );
-  expect(found).toEqual([]);
+  expect(texts(no).filter(([, text]) => saysKamp(text))).toEqual([]);
 });
 
 it('the three parts of a Nassau are not matches either', () => {
@@ -55,7 +41,7 @@ it('the three parts of a Nassau are not matches either', () => {
 
 it('the app’s texts, and those written in the code, say match, not kamp', () => {
   const found = ['app', 'components', 'lib', 'native/app/src'].flatMap(sourceFiles).flatMap((path) =>
-    OUTSIDE_THE_CUP.files.includes(path)
+    NOT_SHOWN.includes(path)
       ? []
       : withoutComments(readFileSync(path, 'utf8'))
           .split('\n')
@@ -71,6 +57,7 @@ it.each([
   ['Sett opp en lagkamp', false],
   ['Plasskampene i runde 1', false],
   ['Kampen om {place}. plass', false],
+  ['Kampen om bango', true],
   ['Kampanjen varer til fredag', false],
 ])('«%s» is a cup match by the wrong name: %s', (text, wrong) => {
   expect(saysKamp(text)).toBe(wrong);
