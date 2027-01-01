@@ -8827,7 +8827,7 @@
             "id": "format",
             "chip": "Format",
             "heading": "Velg format etter kranglingen, ikke etter tradisjonen",
-            "body": "Skins gir en pott per hull, og potten vokser når hullet deles. Ett hull kan avgjøre hele dagen, og den som har ligget bakerst i fem hull kan plutselig ta alt.\n\nWolf roterer på hvem som velger makker fra tee, og gir en ny liten forhandling på hvert hull. Skal du ta sjansen alene, eller sikre deg den beste makkeren før du har sett slaget hans?\n\nNassau deler runden i tre veddemål: første ni, siste ni og hele runden. Den som ligger under er aldri helt ute av det, for det står alltid noe igjen å spille om.\n\nVil dere ha en ryddig resultatliste å se på etterpå, er stableford med netto handicap ryggraden. Legg gjerne skins eller nærmest pinnen oppå som sideturnering, så har dere begge deler på samme runde."
+            "body": "Skins gir en pott per hull, og potten vokser når hullet deles. Ett hull kan avgjøre hele dagen, og den som har ligget bakerst i fem hull kan plutselig ta alt.\n\nWolf roterer på hvem som velger makker fra tee, og gir en ny liten forhandling på hvert hull. Skal du ta sjansen alene, eller sikre deg den beste makkeren før du har sett slaget hans?\n\nNassau deler runden i tre oppgjør: første ni, siste ni og hele runden. Den som ligger under er aldri helt ute av det, for det står alltid noe igjen å spille om.\n\nVil dere ha en ryddig resultatliste å se på etterpå, er stableford med netto handicap ryggraden. Legg gjerne skins eller nærmest pinnen oppå som sideturnering, så har dere begge deler på samme runde."
           },
           {
             "id": "netto",
@@ -8845,7 +8845,7 @@
         "faq": [
           {
             "q": "Hvilken spillform passer best for en kompisturnering?",
-            "a": "Skins hvis dere vil ha spenning hull for hull, wolf hvis dere vil ha forhandling og makkerbytte, nassau hvis dere vil ha tre veddemål på samme runde. Skal resultatlista være enkel å lese for alle, er stableford med netto handicap det trygge valget."
+            "a": "Skins hvis dere vil ha spenning hull for hull, wolf hvis dere vil ha forhandling og makkerbytte, nassau hvis dere vil ha tre oppgjør på samme runde. Skal resultatlista være enkel å lese for alle, er stableford med netto handicap det trygge valget."
           },
           {
             "q": "Hvordan fungerer skins?",
