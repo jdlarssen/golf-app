@@ -51,9 +51,12 @@ import { usesParDifference } from '@/lib/scoring/parDifference';
 import { toScoringHoles } from '@/lib/scoring/context/scoringHoles';
 import {
   isHoleInRange,
-  firstHoleForRange,
+  holeNumbersForRange,
   lastHoleForRange,
 } from '@/lib/games/holeScope';
+import { nextUnfilledHole } from '@/lib/games/nextHole';
+import { holesLockedByTeam } from '@/lib/games/teamDelivered';
+import type { StartType } from '@/lib/games/startType';
 import { formatNumber } from '@/lib/i18n/format';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { playerFirstName, playerName } from '@/lib/names/playerName';
@@ -254,6 +257,8 @@ export default async function ScorecardPage({ params }: { params: Params }) {
             myTeeGender={me.tee_gender}
             pointsFn={stablefordPointsFn}
             holeRange={holeRangeForGame(game)}
+            startType={game.start_type ?? 'first_tee'}
+            myTeam={me.team_number == null ? [] : players.filter((p) => p.team_number === me.team_number)}
           />
         </Suspense>
       </div>
@@ -274,6 +279,8 @@ async function ScorecardTable({
   myTeeGender,
   pointsFn,
   holeRange,
+  startType,
+  myTeam,
 }: {
   gameId: string;
   courseId: string;
@@ -293,6 +300,9 @@ async function ScorecardTable({
   pointsFn: StablefordPointsFn;
   /** #1441: front9/back9-spill viser og navigerer kun sitt segments hull. */
   holeRange: HoleRange;
+  startType: StartType;
+  /** Everyone on my team, empty without one: a teammate's delivery locks the shared holes (#3174). */
+  myTeam: Parameters<typeof holesLockedByTeam>[2];
 }) {
   const t = await getTranslations('scorecard');
   // #3174: a round card where the team shares a ball on some holes. It is one
@@ -348,18 +358,17 @@ async function ScorecardTable({
 
   // #1441: front9/back9-spill viser/navigerer kun sitt segments hull —
   // uten filteret ville tabellen tatt med de 9 hullene som aldri spilles
-  // på dette spillet, og nextHole() ville kunne foreslå et hull utenfor
-  // scope.
+  // på dette spillet.
   const holes = (holesRes.data ?? []).filter((h) =>
     isHoleInRange(h.hole_number, holeRange),
   );
 
-  const continueHref = `/games/${gameId}/holes/${nextHole(
-    holes,
-    scoresByUserHole,
-    layout.primaryUserId,
-    holeRange,
-  )}`;
+  // #3174: the hole the round page opens too. A full card opens its last hole.
+  const scopeHoles = holeNumbersForRange(holeRange);
+  const filled = new Set(scopeHoles.filter((hole) => scoresByUserHole.get(`${layout.primaryUserId}#${hole}`) != null));
+  const continueHole =
+    nextUnfilledHole(holeRange, filled, startType, holesLockedByTeam(cardMode, scopeHoles, myTeam)) ??
+    lastHoleForRange(holeRange);
 
   return (
     <>
@@ -394,8 +403,8 @@ async function ScorecardTable({
         </LinkButton>
       ) : (
         <>
-          <LinkButton href={continueHref} full>
-            {t('backToHole', { hole: extractHoleFromHref(continueHref) })}
+          <LinkButton href={`/games/${gameId}/holes/${continueHole}`} full>
+            {t('backToHole', { hole: continueHole })}
           </LinkButton>
 
           <div className="pt-2">
@@ -410,29 +419,6 @@ async function ScorecardTable({
       )}
     </>
   );
-}
-
-function nextHole(
-  holes: HoleRow[],
-  scoresByUserHole: Map<string, number | null>,
-  userId: string,
-  holeRange: HoleRange,
-): number {
-  const playedHoles = holes
-    .filter((h) => scoresByUserHole.get(`${userId}#${h.hole_number}`) != null)
-    .map((h) => h.hole_number);
-  // #1441: unplayed defaults to the segment's FIRST hole (10 on a back9
-  // game, not 1 — hole 1 is out of scope there), and the clamp uses the
-  // segment's LAST hole (still 18 on back9; 9 on front9).
-  const lastWithScore = playedHoles.length
-    ? Math.max(...playedHoles)
-    : firstHoleForRange(holeRange);
-  return Math.min(lastHoleForRange(holeRange), lastWithScore);
-}
-
-function extractHoleFromHref(href: string): number {
-  const match = href.match(/\/holes\/(\d+)/);
-  return match ? Number(match[1]) : 1;
 }
 
 // ─── Layout A ─────────────────────────────────────────────────────────
