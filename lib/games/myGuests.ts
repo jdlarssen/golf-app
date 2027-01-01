@@ -46,6 +46,19 @@ export async function myEarlierGuests(organiserId: string): Promise<EarlierGuest
 }
 
 /**
+ * The same for a page that shows more than the guest form: a list that cannot be read
+ * is logged and empty, and the form is as it is without guests from before.
+ */
+export async function myEarlierGuestsOrNone(organiserId: string): Promise<EarlierGuest[]> {
+  try {
+    return await myEarlierGuests(organiserId);
+  } catch (error) {
+    console.error('[myEarlierGuestsOrNone] read failed', error);
+    return [];
+  }
+}
+
+/**
  * Whether the organiser can use this guest again: their own, still a guest, and the
  * form says the same as the guest does (`isUnchangedGuest`). Anything else, a failed
  * read too, is `false`, and the caller makes a new guest.

@@ -33,7 +33,7 @@ type FakeOpts = {
   createUserFails?: boolean;
   usersUpdateRows?: Array<{ id: string }>;
   usersUpdateError?: { message: string };
-  gamePlayersInsertError?: { message: string } | null;
+  gamePlayersInsertError?: { message: string; code?: string } | null;
 };
 
 function fakeAdmin(opts: FakeOpts = {}) {
@@ -263,5 +263,23 @@ describe('createGuestPlayer', () => {
 
     expect(res).toEqual({ ok: false, error: 'guest_auth_create_failed' });
     expect(fake.gpInsert).not.toHaveBeenCalled();
+  });
+
+  // #3174: a guest from before stands in other rounds too.
+  it.each([
+    ['the row is written', null, { ok: true, userId: 'guest-before' }],
+    ['they are there already', { code: '23505', message: 'duplicate key' }, { ok: true, userId: 'guest-before' }],
+    ['the row fails', { message: 'rls says no' }, { ok: false, error: 'guest_roster_insert_failed' }],
+    ['the round has started', { message: 'mini_cup_roster_locked' }, { ok: false, error: 'game_locked' }],
+  ])('a guest from before, %s: nobody is made and nobody is deleted', async (_what, insertError, answer) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fake = fakeAdmin({ gamePlayersInsertError: insertError });
+    getAdminClientMock.mockReturnValue(fake.client);
+
+    expect(await createGuestPlayer('game-1', PROFILE, CREATOR, { again: 'guest-before' })).toEqual(answer);
+
+    expect(fake.gpInsertPayloads[0]).toMatchObject({ game_id: 'game-1', user_id: 'guest-before', tee_gender: 'ladies' });
+    expect(fake.createUser).not.toHaveBeenCalled();
+    expect(fake.deleteUser).not.toHaveBeenCalled();
   });
 });

@@ -177,8 +177,8 @@ export async function createGuestUser(
 
 /** `game_locked`: the minicup started after the caller read the status (#3199). */
 export type CreateGuestPlayerResult =
-  | CreateGuestUserResult
-  | { ok: false; error: 'game_locked' };
+  | { ok: true; userId: string }
+  | { ok: false; error: GuestCreateError | 'game_locked' };
 
 /**
  * Skygge-bruker + roster-rad i én operasjon (roster-cockpit-flatene).
@@ -191,14 +191,19 @@ export type CreateGuestPlayerResult =
  *
  * Kompensasjon: feiler roster-insertet slettes auth-brukeren (cascade rydder
  * users-raden) så gjesten aldri eksisterer uten spillet den ble laget for.
+ *
+ * `again` (#3174) is a guest from before, already checked with `canUseGuestAgain`:
+ * only the roster row is written. They stand in other rounds, so they are never
+ * deleted here, and a row that is there already is the answer to a second tap.
  */
 export async function createGuestPlayer(
   gameId: string,
   profile: GuestProfile,
   creator: GuestCreator,
-  opts?: CreateGuestOpts,
+  opts: CreateGuestOpts & { again?: string | null } = {},
 ): Promise<CreateGuestPlayerResult> {
-  const created = await createGuestUser(profile, creator, opts);
+  const { again } = opts;
+  const created = again ? ({ ok: true, userId: again } as const) : await createGuestUser(profile, creator, opts);
   if (!created.ok) return created;
 
   const admin = getAdminClient();
@@ -212,25 +217,24 @@ export async function createGuestPlayer(
     accepted_at: new Date().toISOString(),
   });
 
-  if (insertError) {
-    console.error('[createGuestPlayer] roster insert failed — compensating deleteUser', insertError);
-    try {
-      const { error: deleteError } = await admin.auth.admin.deleteUser(created.userId);
-      if (deleteError) {
-        console.error('[createGuestPlayer] compensating deleteUser failed', {
-          gameId,
-          userId: created.userId,
-          error: deleteError,
-        });
-      }
-    } catch (err) {
-      console.error('[createGuestPlayer] compensating deleteUser failed', err);
-    }
+  if (insertError && !(again && insertError.code === '23505')) {
+    console.error('[createGuestPlayer] roster insert failed', { gameId, again, error: insertError });
+    if (!again) await deleteNewGuest(gameId, created.userId);
     return {
       ok: false,
       error: isMiniCupRosterLocked(insertError) ? 'game_locked' : 'guest_roster_insert_failed',
     };
   }
 
-  return created;
+  return { ok: true, userId: created.userId };
+}
+
+/** Best effort: a failure is logged, and the organiser gets the answer of the roster insert. */
+async function deleteNewGuest(gameId: string, userId: string): Promise<void> {
+  try {
+    const { error } = await getAdminClient().auth.admin.deleteUser(userId);
+    if (error) console.error('[createGuestPlayer] compensating deleteUser failed', { gameId, userId, error });
+  } catch (err) {
+    console.error('[createGuestPlayer] compensating deleteUser failed', err);
+  }
 }
