@@ -99,6 +99,21 @@ const rows: Row[] = [
     table: 'games',
     empty: 'NEXT_NOT_FOUND',
   },
+  {
+    page: '/admin/games/[id]/trekk-spiller/[userId]',
+    load: () => import('./admin/games/[id]/trekk-spiller/[userId]/page'),
+    params: { id: ID, userId: ME },
+    table: 'games',
+    empty: 'NEXT_NOT_FOUND',
+  },
+  {
+    page: '/admin/games/[id]/trekk-spiller/[userId]',
+    load: () => import('./admin/games/[id]/trekk-spiller/[userId]/page'),
+    params: { id: ID, userId: ME },
+    table: 'game_players',
+    before: { games: { data: ROUND } },
+    empty: `redirect /admin/games/${ID}`,
+  },
 ];
 
 const open = async ({ load, params }: Row) =>
