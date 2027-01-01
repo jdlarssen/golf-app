@@ -1,5 +1,12 @@
+import { Component, type ReactNode } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+
+// The real one: the setup file makes `unstable_rethrow` do nothing.
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
+}));
 
 // #924: the server guard's no-insert + error-code behavior is unit-tested in
 // lib/league/actions.test.ts. This closes the other end of the chain — that the
@@ -11,6 +18,7 @@ vi.mock('@/lib/league/actions', () => ({
   addLeagueRound: vi.fn(async () => ({ error: 'round_in_past' })),
 }));
 
+import { redirect } from 'next/navigation';
 import { addLeagueRound } from '@/lib/league/actions';
 import { LigaAddRound } from './LigaAddRound';
 
@@ -45,5 +53,24 @@ describe('LigaAddRound — one press, one round', () => {
     expect(sent()).toEqual([['first', 'Mai'], ['first', 'Mai']]);
     expect(field('id').value).not.toBe('first');
     expect(field('label').value).toBe('');
+  });
+});
+
+/** Stands where Next's own boundary stands, and shows that the redirect got there. */
+class Redirected extends Component<{ children: ReactNode }, { digest?: string }> {
+  state: { digest?: string } = {};
+  static getDerivedStateFromError = (error: { digest?: string }) => ({ digest: error.digest });
+  render() {
+    return this.state.digest ? <p>{this.state.digest}</p> : this.props.children;
+  }
+}
+
+describe('LigaAddRound — a redirect from the action', () => {
+  it('goes through, it is not a lost answer', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(addLeagueRound).mockImplementation(async () => redirect('/et-annet-sted'));
+    render(<Redirected><LigaAddRound leagueId="l1" formId="first" /></Redirected>);
+    fireEvent.submit(document.querySelector('form')!);
+    expect(await screen.findByText(/NEXT_REDIRECT.*et-annet-sted/)).toBeInTheDocument();
   });
 });
