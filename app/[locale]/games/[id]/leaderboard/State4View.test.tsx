@@ -61,7 +61,8 @@ describe('State4View', () => {
     );
     expect(screen.getByText('Vinnerlaget · 1. plass')).toBeInTheDocument();
     expect(screen.queryByText(/leder/i)).toBeNull();
-    expect(screen.getByText(/bak vinneren/)).toBeInTheDocument();
+    // A line of its own: beside the names it was cut on a phone.
+    expect(screen.getByTestId('row-standing')).toHaveTextContent(/^\+2 bak vinneren$/);
   });
 
   it('delt ledelse: hero viser «Delt 1. plass», det like-rangerte laget får gull-medaljong og hulltallet står når ett lag mangler hull', () => {
