@@ -96,6 +96,7 @@ import { isHandicapAgeStale } from '../lib/profileCopy';
 import { flightPickerVisible } from '../lib/flightPicker';
 import { paymentView } from '../lib/paymentView';
 import { roundStartIso } from '../lib/roundStart';
+import { readyToFinish } from '../lib/endGamePlan';
 import { gateReason } from '../lib/formatGate';
 import { playerWithdrawKind } from '../lib/playerWithdraw';
 import { GameLoadFailed } from '../components/GameLoadFailed';
@@ -588,6 +589,13 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
         : sum,
     0,
   );
+  // #3174: etter leveringen står veien videre på første skjerm, der «Kortet er levert og godkjent.» sto.
+  const finishOnTicket =
+    stub.kind === 'active' &&
+    stub.state === 'submitted_approved' &&
+    // Går veien videre til den andre halvdelen, er det den billetten viser.
+    !stub.bridge &&
+    readyToFinish(bundle, userId);
   const ticketStubView = (
     <TicketStub
       stub={stub}
@@ -604,6 +612,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
       // `push`, ikke `navigate`: samme skjermnavn ville byttet ut denne, og
       // tilbake fra verten ville gått forbi kampen du kom fra (#2746, regel 1).
       onOpenGame={(id) => navigation.push('GameHome', { gameId: id })}
+      onFinish={finishOnTicket ? () => navigation.navigate('EndGame', { gameId }) : undefined}
       bundle={bundle}
       roundCard={roundCardActive ? { strokes: strokesSoFar, progress: !own?.many } : undefined}
     />
@@ -870,6 +879,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
           bundle={bundle}
           userId={userId}
           onChanged={refresh}
+          finishOnTicket={finishOnTicket}
           onFinish={(door) => {
             if (door.to === 'EndGame') navigation.navigate('EndGame', { gameId: door.gameId });
             if (door.to === 'CupFinish') openOrReturn(navigation, 'CupFinish', { cupId: door.cupId });

@@ -174,6 +174,7 @@ export function OrganiserSection({
   userId,
   onChanged,
   onFinish,
+  finishOnTicket = false,
   onOpenPayments,
   onOpenRound,
 }: {
@@ -189,6 +190,8 @@ export function OrganiserSection({
    * #3174: en match som leser en runde, avsluttes der `finishDoorOf` sier.
    */
   onFinish: (door: FinishDoor) => void;
+  /** #3174: knappen står på billetten. Da står den ikke her også. */
+  finishOnTicket?: boolean;
   /** #2749: åpne «Hvem har betalt?». Sendes inn av samme grunn som `onFinish`. */
   onOpenPayments: () => void;
   /** #3174: åpne runden matchen leser. */
@@ -1091,7 +1094,7 @@ export function OrganiserSection({
         </View>
       ) : null}
 
-      {active && !finishDoor ? (
+      {active && !finishDoor && !finishOnTicket ? (
         <Tap
           style={ui.button}
           disabled={busy}

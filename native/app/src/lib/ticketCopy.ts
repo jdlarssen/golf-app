@@ -63,6 +63,8 @@ export const TICKET_TEXT = {
   /** #2688: i en ligaflight er det markøren som svarer, ikke en makker. */
   submittedPendingMarker: 'Kortet er levert. Nå venter det på markøren.',
   submittedApproved: 'Kortet er levert og godkjent.',
+  /** #3174: arrangøren kan avslutte. Knappen «Avslutt runden» står under. */
+  allDelivered: 'Alle har levert.',
   tilesLabel: 'Runden',
   tileBoard: 'Tavla',
   tileScorecard: 'Scorekort',

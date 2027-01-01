@@ -16,6 +16,8 @@
 // så de kan ikke bli uenige (AGENTS.md felle 4).
 import { finishWithdrawalOffered } from '../../../../lib/games/softWithdrawRule';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
+import { finishDoorOf } from './finishDoor';
+import { isGameOrganiser } from './gameOrganiser';
 import { cardModeFor } from './teamPlay';
 import { splitFinishRoster } from '../../../../lib/games/finishGate';
 import { claimFlightKeys, holeForSlot } from '../../../../lib/games/sideContest';
@@ -233,6 +235,16 @@ export function canFinish(
     blockers.unacknowledged.length === 0 &&
     !blockers.winnersOpen
   );
+}
+
+/**
+ * Kan den innloggede avslutte runden nå, uten å svare på noe først (#3174)? Da viser
+ * billetten «Avslutt runden». Regelen er {@link canFinish}, uten noe huket av og uten
+ * noen kåret. En match som leser en runde, har sin egen dør (`finishDoorOf`).
+ */
+export function readyToFinish(bundle: GameBundle, userId: string): boolean {
+  if (bundle.game.status !== 'active' || !isGameOrganiser(bundle.game, userId) || finishDoorOf(bundle)) return false;
+  return canFinish(buildFinishPlan(bundle, userId), new Set(), {});
 }
 
 /**
