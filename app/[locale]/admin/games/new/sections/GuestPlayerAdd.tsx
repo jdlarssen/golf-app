@@ -130,7 +130,7 @@ export function GuestPlayerFields({
         ? t(errorKey)
         : t('errorMessages.guest_auth_create_failed');
 
-  const notAdded = (field: 'name' | 'hcp') => (stopped === field ? t('guestForm.notAdded') : undefined);
+  const notAdded = (field: 'name' | 'hcp') => (stopped === field ? t('earlierGuests.notAdded') : undefined);
 
   const card = (
     <div

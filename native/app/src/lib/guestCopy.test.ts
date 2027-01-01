@@ -8,6 +8,7 @@ import { GUEST_TEXT } from './cupSetupCopy';
 import {
   describeAddGuestRowsFailure,
   describeCreateGuestFailure,
+  EARLIER_GUESTS_HEADING,
   GUEST_FORM,
   GUESTS_ONLY_NOTE,
   INVITE_EMAIL,
@@ -20,6 +21,7 @@ const wizardPlayers = source.wizard.sections.players;
 describe('paritet med messages/no.json', () => {
   it('skjemaet er game.players.guestForm, ordrett', () => {
     expect(GUEST_FORM).toEqual(players.guestForm);
+    expect(EARLIER_GUESTS_HEADING).toBe(players.earlierGuests.heading);
   });
 
   it('gjesteskjemaet i en cup sier det samme om AI-en som skjemaet i et spill', () => {

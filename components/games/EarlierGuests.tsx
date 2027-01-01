@@ -26,11 +26,11 @@ export function EarlierGuests({
   onPick: (guest: EarlierGuest) => void;
   ref?: Ref<HTMLDivElement>;
 }) {
-  const t = useTranslations('game.players.guestForm');
+  const t = useTranslations('game.players.earlierGuests');
   const locale = useLocale();
   if (guests.length === 0) return null;
   return (
-    <FormSection variant="bare" legend={t('earlierHeading')} data-testid="earlier-guests">
+    <FormSection variant="bare" legend={t('heading')} data-testid="earlier-guests">
       <div ref={ref} className="flex flex-wrap gap-2">
         {guests.map((guest) => {
           const hcp = formatHcpDisplay(guest.hcpIndex, locale);
@@ -40,7 +40,7 @@ export function EarlierGuests({
               key={guest.id}
               type="button"
               aria-pressed={isPicked}
-              aria-label={t('earlierGuest', { name: guest.name, hcp })}
+              aria-label={t('guest', { name: guest.name, hcp })}
               disabled={disabled}
               onClick={() => onPick(guest)}
               // The thicker border of a picked guest must not push the next one.
