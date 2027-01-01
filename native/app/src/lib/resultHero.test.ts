@@ -308,6 +308,13 @@ describe('kortet', () => {
     expect(hero(mixedRoundResult(), b).card.rows.map((row) => row.figure)).toEqual(['7,5', '5', '5', '2,5']);
   });
 
+  it('sier «Ingen vinner» også på kortet når ingen fikk poeng i Byttelag (#3209)', () => {
+    const b = bundle(['a', 'b', 'c', 'd'], { gameMode: 'mixed_round', modeConfig: MIXED_ROUND_SETUP });
+    const result = mixedRoundResult({ through: 0 });
+    const level = { ...result, players: result.players.map((player) => ({ ...player, rank: 1 })) };
+    expect(text(hero(level, b).card.headline.lines)).toEqual(['Ingen vinner']);
+  });
+
   it('holder kortets mot par på lagformat, som på nettet', () => {
     const result = {
       kind: 'texas_scramble',

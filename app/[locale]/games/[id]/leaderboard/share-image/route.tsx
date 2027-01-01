@@ -58,6 +58,7 @@ import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 /** The `leaderboard.shareCard` translator, resolved on the request locale (#971). */
 type ShareT = Awaited<ReturnType<typeof getTranslations>>;
 type CupT = Awaited<ReturnType<typeof getTranslations<'miniCup'>>>;
+type CommonT = Awaited<ReturnType<typeof getTranslations<'leaderboard.common'>>>;
 
 /** Muted light text on the green: the kicker, the labels and the tagline. */
 const ON_STRONG_MUTED = 'rgba(236,229,210,0.8)';
@@ -71,6 +72,7 @@ function headlineNode(
   spec: HeadlineSpec,
   t: ShareT,
   tCup: CupT,
+  tCommon: CommonT,
   locale: AppLocale,
   gold: (chunks: ReactNode) => ReactNode,
 ): ReactNode {
@@ -80,6 +82,8 @@ function headlineNode(
   switch (spec.kind) {
     case 'finished':
       return t('gameFinished');
+    case 'noWinner':
+      return tCommon('noWinner');
     case 'tied':
       return t('tied');
     case 'approved':
@@ -199,10 +203,11 @@ export async function GET(
   const resolvedLocale: AppLocale = hasLocale(routing.locales, locale)
     ? locale
     : routing.defaultLocale;
-  const [t, tModes, tCup] = await Promise.all([
+  const [t, tModes, tCup, tCommon] = await Promise.all([
     getTranslations({ locale: resolvedLocale, namespace: 'leaderboard.shareCard' }),
     getTranslations({ locale: resolvedLocale, namespace: 'modes' }),
     getTranslations({ locale: resolvedLocale, namespace: 'miniCup' }),
+    getTranslations({ locale: resolvedLocale, namespace: 'leaderboard.common' }),
   ]);
   const playerFallback = t('playerFallback');
   // Gate: signed in + finished game, on purpose — owner choice B in #1632, the
@@ -298,7 +303,7 @@ export async function GET(
   const gold = (chunks: ReactNode) => <Gold>{chunks}</Gold>;
   // The headline breaks before its preposition when that fits the artboard's
   // 116px on three lines; otherwise it runs as one wrapping block.
-  const headline = headlineNode(spec, t, tCup, resolvedLocale, gold);
+  const headline = headlineNode(spec, t, tCup, tCommon, resolvedLocale, gold);
   const headlineWords = inlineWords(headline);
   // A plain text with a break in it breaks there.
   const headlineBroken =

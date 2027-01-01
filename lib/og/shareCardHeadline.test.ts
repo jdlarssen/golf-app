@@ -119,6 +119,11 @@ describe('headlineSpec — placement', () => {
     });
   });
 
+  it('a round of Byttelag where nobody won a point has no winner (#3209)', () => {
+    const rows = ['A', 'B', 'C', 'D'].map((n) => row(1, [n], { kind: 'points', value: 0 }));
+    expect(headlineSpec(placement([], rows))).toEqual({ kind: 'noWinner' });
+  });
+
   it('a card without a model is «finished»', () => {
     expect(headlineSpec(null)).toEqual({ kind: 'finished' });
   });
