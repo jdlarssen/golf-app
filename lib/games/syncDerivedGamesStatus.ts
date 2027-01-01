@@ -239,50 +239,83 @@ export async function finishDerivedGames(
  *
  * Best-effort: a derived game that fails to start (e.g. an incomplete
  * roster) is logged and skipped — it never blocks or undoes the host's
- * own start, which has already committed by the time this runs.
+ * own start, which has already committed by the time this runs. One the
+ * database could not start gets another try (`startEach`).
  */
 export async function startDerivedGames(
   supabase: SupabaseClient<Database>,
   hostGameId: string,
 ): Promise<{ startedCount: number; failedIds: string[] }> {
-  let derivedIds: string[];
-  try {
-    derivedIds = await findDerivedGameIds(supabase, hostGameId);
-  } catch (err) {
-    console.error('[startDerivedGames] lookup failed', { hostGameId, err });
-    return { startedCount: 0, failedIds: [] };
-  }
-  if (derivedIds.length === 0) return { startedCount: 0, failedIds: [] };
+  return startEach(supabase, hostGameId, () => findDerivedGameIds(supabase, hostGameId));
+}
 
+/** The waits before the second and the third try. */
+const RETRY_WAITS_MS = [1_000, 3_000];
+/** No new try begins later than this after the first: the organiser waits for the answer. */
+const RETRY_WINDOW_MS = 15_000;
+
+/** The database did not answer, so the next try can go well. Any other reason stands. */
+const isDatabaseFailure = (reason: string) => reason === 'db_game' || reason === 'db_players';
+
+/**
+ * Starts the matches `findIds` gives. What the database could not do, the list
+ * or a match, is tried again (#3174): without that, one slow answer left a match
+ * planned in a round that was being played. The start is safe to repeat.
+ */
+async function startEach(
+  supabase: SupabaseClient<Database>,
+  hostGameId: string,
+  findIds: () => Promise<string[]>,
+): Promise<{ startedCount: number; failedIds: string[] }> {
+  const startedAt = Date.now();
   let startedCount = 0;
   const failedIds: string[] = [];
-  await allSettledInBatches(derivedIds, async (id) => {
+  // `null`: the list is not read yet.
+  let left: string[] | null = null;
+
+  for (let attempt = 0; ; attempt += 1) {
+    const again: string[] = [];
     try {
-      const result = await startScheduledGame(supabase, id);
-      if (result.ok) {
-        startedCount += 1;
-        // #2068: same as the host's start paths. Callers must not run this
-        // during render (the game-home fallback calls it inside `after()`).
-        if (result.started) expireGameCache(id);
-      } else {
-        failedIds.push(id);
-        const details = { hostGameId, derivedGameId: id, reason: result.reason };
-        // #1971: a derived game decided by a withdrawal is an expected state,
-        // not a failure. Same tiering as the cron sweep.
-        if (isSilentBlockReason(result.reason)) {
-          console.log('[startDerivedGames] derived game not started', details);
-        } else {
-          console.error('[startDerivedGames] derived game could not start', details);
-        }
-      }
+      left ??= await findIds();
     } catch (err) {
-      failedIds.push(id);
-      console.error('[startDerivedGames] derived game start threw', {
-        hostGameId,
-        derivedGameId: id,
-        err,
-      });
+      console.error('[startDerivedGames] lookup failed', { hostGameId, attempt, err });
     }
-  }, DERIVED_BATCH);
-  return { startedCount, failedIds };
+    await allSettledInBatches(
+      left ?? [],
+      async (id) => {
+        const details = { hostGameId, derivedGameId: id, attempt };
+        try {
+          const result = await startScheduledGame(supabase, id);
+          if (result.ok) {
+            startedCount += 1;
+            // #2068: same as the host's start paths. Callers must not run this
+            // during render (the game-home fallback calls it inside `after()`).
+            // After a failed try `started` is false when only the answer was lost.
+            if (result.started || attempt > 0) expireGameCache(id);
+            return;
+          }
+          (isDatabaseFailure(result.reason) ? again : failedIds).push(id);
+          // #1971: a derived game decided by a withdrawal is an expected state,
+          // not a failure. Same tiering as the cron sweep.
+          if (isSilentBlockReason(result.reason)) {
+            console.log('[startDerivedGames] derived game not started', { ...details, reason: result.reason });
+          } else {
+            console.error('[startDerivedGames] derived game could not start', { ...details, reason: result.reason });
+          }
+        } catch (err) {
+          again.push(id);
+          console.error('[startDerivedGames] derived game start threw', { ...details, err });
+        }
+      },
+      DERIVED_BATCH,
+    );
+
+    const wait = RETRY_WAITS_MS[attempt];
+    const done = left !== null && again.length === 0;
+    if (done || wait === undefined || Date.now() - startedAt + wait > RETRY_WINDOW_MS) {
+      return { startedCount, failedIds: [...failedIds, ...again] };
+    }
+    if (left) left = again;
+    await new Promise((resolve) => setTimeout(resolve, wait));
+  }
 }
