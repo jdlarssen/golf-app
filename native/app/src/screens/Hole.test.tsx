@@ -175,6 +175,8 @@ const mockState: {
   teeStarters: unknown[];
   /** #2348: slagkøen lagringsbrikka leser. */
   queue: unknown[];
+  /** #3174: hullene jeg har ført i spillet med hull 1–9 på en delt cup-dag. */
+  front: number[];
 } = {
   bundle: mockSoloBundle,
   scores: [],
@@ -182,6 +184,7 @@ const mockState: {
   teeShotQueue: [],
   teeStarters: [],
   queue: [],
+  front: [1, 2, 3, 4, 5, 6, 7, 8, 9],
 };
 
 // #2751: Patsome, 2 lag à 2. «makker» er lex-min og kaptein på lag 1. Lag 1 har
@@ -276,7 +279,11 @@ jest.mock('../data/sideClaims', () => ({
 }));
 jest.mock('../data/db', () => ({
   getDb: jest.fn(async () => ({})),
-  listScoresForGame: jest.fn(async () => mockState.scores),
+  listScoresForGame: jest.fn(async (_db: unknown, gameId: string) =>
+    gameId === 'front9-game'
+      ? mockState.front.map((holeNumber) => ({ gameId: 'front9-game', userId: 'me', holeNumber, strokes: 4 }))
+      : mockState.scores,
+  ),
   listTeeShotsForGame: jest.fn(async () => mockState.teeShots),
   listTeeShotQueue: jest.fn(async () => mockState.teeShotQueue),
   listQueue: jest.fn(async () => mockState.queue),
@@ -878,6 +885,46 @@ describe('Hole', () => {
       await openOn(18);
 
       await waitFor(() => expect(screen.getByTestId('hole-submit')).toBeTruthy());
+    });
+
+    // #3174: en gruppe som gikk ut på hull 10, har hull 1–9 igjen i det andre spillet.
+    describe('start på hull 10', () => {
+      const back = Array.from({ length: 9 }, (_, i) => scoredHere(10 + i)).flat();
+      const on18 = async (front: number[], deliveredAt: string | null = null, hole = 18) => {
+        mockState.front = front;
+        mockState.bundle = halfBundle('back9', sibling('front9-game', 'front9', deliveredAt));
+        mockState.scores = back;
+        return openOn(hole);
+      };
+      afterEach(() => {
+        mockState.front = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+      });
+
+      it('hull 18 går til hull 1 i det andre spillet, med leveringen under', async () => {
+        const nav = await on18([]);
+        await waitFor(() => expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent('Neste hull · 1'));
+        await fireEvent.press(screen.getByTestId('score-rail-deliver'));
+        expect(nav.navigate).toHaveBeenCalledWith('Scorecard', { gameId: GAME_ID });
+        await fireEvent.press(screen.getByTestId('score-rail-next-hole'));
+        expect(nav.replace).toHaveBeenCalledWith('Hole', expect.objectContaining({ gameId: 'front9-game', holeNumber: 1 }));
+      });
+
+      it('hull 12 har ingen levering mens hull 1–9 gjenstår', async () => {
+        await on18([], null, 12);
+        await waitFor(() => expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent('Neste hull'));
+        await waitFor(() => expect(screen.queryByTestId('hole-submit')).toBeNull());
+      });
+
+      it.each<[string, number[], string | null]>([
+        ['hull 1–9 er påbegynt', [1, 2, 3], null],
+        ['hull 1–9 er ført', [1, 2, 3, 4, 5, 6, 7, 8, 9], null],
+        ['hull 1–9 er levert', [], '2026-09-01T12:00:00.000Z'],
+      ])('hull 18 leverer når %s', async (_what, front, deliveredAt) => {
+        await on18(front, deliveredAt);
+        await act(async () => { await Promise.resolve(); });
+        expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent('Lever scorekort');
+        expect(screen.queryByTestId('score-rail-deliver')).toBeNull();
+      });
     });
 
     it('hull 10 har veien tilbake til hull 9, og «Neste hull» blir i spillet', async () => {

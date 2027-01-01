@@ -39,6 +39,7 @@ export function HoleBottomCta({
   myScoreEntered,
   isLastHole,
   nextHole,
+  nextHoleGameId,
   disabled,
   broBridge,
   segmentSibling,
@@ -52,6 +53,8 @@ export function HoleBottomCta({
   isLastHole: boolean;
   /** Hull-nummeret «Neste hull · N» peker på. 1 bare på hull 18, når gruppa har første ni igjen (#3174). */
   nextHole: number;
+  /** The game `nextHole` is in: the other one when holes 1–9 of a split cup day are left (#3174). */
+  nextHoleGameId: string;
   /** Spillet er ikke aktivt, eller mitt eget kort er allerede levert. */
   disabled: boolean;
   broBridge: SegmentSiblingLink | null;
@@ -102,7 +105,7 @@ export function HoleBottomCta({
         ? undefined
         : isLastHole
           ? submitOrBridgeHref
-          : `/games/${gameId}/holes/${nextHole}`;
+          : `/games/${nextHoleGameId}/holes/${nextHole}`;
 
     return { label, href };
   }

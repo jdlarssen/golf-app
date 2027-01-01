@@ -177,6 +177,8 @@ const mockState: {
   teeShotQueue: unknown[];
   /** K11-3: siste tømming som ble ferdig, slik `getLastDrain` svarer. */
   lastDrain: { at: string } | null;
+  /** #3174: hullene jeg har ført i spillet med hull 1–9 på en delt cup-dag. */
+  front: number[];
 } = {
   bundle: mockBundle,
   queue: Promise.resolve([]),
@@ -185,6 +187,7 @@ const mockState: {
   conflicts: [],
   teeShotQueue: [],
   lastDrain: null,
+  front: [1, 2, 3, 4, 5, 6, 7, 8, 9],
 };
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -227,7 +230,11 @@ jest.mock('../data/syncWorker', () => ({
 jest.mock('../data/db', () => ({
   getDb: jest.fn(async () => ({})),
   listQueue: jest.fn(() => mockState.queue),
-  listScoresForGame: jest.fn(async () => mockState.scores),
+  listScoresForGame: jest.fn(async (_db: unknown, gameId: string) =>
+    gameId === 'front9-game'
+      ? mockState.front.map((holeNumber) => ({ gameId: 'front9-game', userId: 'me', holeNumber, strokes: 4 }))
+      : mockState.scores,
+  ),
   // #2580: utslagskøen leses ved siden av slagkøen.
   listTeeShotQueue: jest.fn(async () => mockState.teeShotQueue),
   listTeeShotsForGame: jest.fn(async () => mockState.teeShots),
@@ -629,6 +636,61 @@ describe('Scorecard', () => {
       await waitFor(() => expect(screen.getByTestId('submit-scorecard')).toBeEnabled());
       expect(screen.getByTestId('scorecard-whole-round')).toBeTruthy();
       expect(screen.getByTestId('round-done-greeting')).toBeTruthy();
+    });
+
+    // #3174: gruppa gikk ut på hull 10. Leveringen låser også hull 1–9, så de tomme hullene der teller i spørsmålet.
+    describe('hull 1–9 gjenstår', () => {
+      const { seedGameScores } = require('../data/seedScores') as { seedGameScores: jest.Mock };
+      let alert: jest.SpyInstance;
+      beforeEach(() => {
+        alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+        mockState.bundle = half('back9', sibling('front9')) as never;
+        mockState.scores = scored(10, 18);
+      });
+      afterEach(() => {
+        alert.mockRestore();
+        mockState.front = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+        seedGameScores.mockImplementation(async () => 0);
+      });
+
+      it.each([
+        ['ingen er ført', [], 9],
+        ['to mangler', [1, 2, 3, 4, 5, 6, 7], 2],
+      ])('%s: spørsmålet teller dem, og runden er ikke ferdig', async (_what, front, count) => {
+        mockState.front = front;
+        await render(scorecardElement('half', jest.fn()));
+        await waitFor(() => expect(screen.getByTestId('submit-scorecard')).toBeEnabled());
+        expect(screen.queryByTestId('round-done-greeting')).toBeNull();
+        await fireEvent.press(screen.getByTestId('submit-scorecard'));
+        expect(alert.mock.calls[0]![1]).toContain(`${count} hull står uten slag`);
+      });
+
+      it('til slagene der er hentet, er leveringen sperret, og «Prøv igjen» henter dem', async () => {
+        mockState.front = [];
+        seedGameScores.mockImplementation(async (id: string) => {
+          if (id === 'front9-game') throw new Error('uten nett');
+          return 0;
+        });
+        await render(scorecardElement('half', jest.fn()));
+        const retry = await screen.findByTestId('scores-retry');
+        expect(screen.queryByTestId('submit-scorecard')).toBeNull();
+
+        mockState.front = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+        seedGameScores.mockImplementation(async () => 0);
+        await fireEvent.press(retry);
+        await waitFor(() => expect(screen.getByTestId('submit-scorecard')).toBeEnabled());
+        expect(screen.getByTestId('round-done-greeting')).toBeTruthy();
+      });
+
+      it('hull ført etter at kortet ble åpnet, teller når kortet får fokus igjen', async () => {
+        mockState.front = [];
+        await render(scorecardElement('half', jest.fn()));
+        await waitFor(() => expect(screen.getByTestId('submit-scorecard')).toBeEnabled());
+        expect(screen.queryByTestId('round-done-greeting')).toBeNull();
+        mockState.front = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+        await act(async () => { mockFocus.all.forEach((run) => run()); });
+        await waitFor(() => expect(screen.getByTestId('round-done-greeting')).toBeTruthy());
+      });
     });
 
     // Leveringen fryser også første halvdel. En retting på hull 1–9 som står i

@@ -37,6 +37,9 @@ import { parForPlayer, teeFigureForRound, type HoleParByGender } from '@/lib/gam
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { isHoleInRange, firstHoleForRange } from '@/lib/games/holeScope';
 import { findSegmentSibling } from '@/lib/games/segmentSibling';
+import { frontNineLeft } from '@/lib/games/segmentSiblingRules';
+import { frontNineCards } from '@/lib/games/frontNineCards';
+import { getAdminClient } from '@/lib/supabase/admin';
 import {
   loadFlightDeliveryCards,
   type FlightDeliveryCard,
@@ -503,7 +506,13 @@ async function ReviewBody({
   });
 
   const playedHoles = rows.filter((r) => r.strokes != null);
-  const missingHoles = rows.length - playedHoles.length;
+  // #3174: this delivery locks holes 1–9 of a split cup day too, so its empty
+  // holes count in the question.
+  const frontNine = showWholeRoundNotice
+    ? (await frontNineCards(getAdminClient(), [{ id: front9Sibling.gameId, game_mode: front9Sibling.gameMode }])).get(currentUserId)
+    : undefined;
+  const missingHoles =
+    rows.length - playedHoles.length + frontNineLeft(holeRange, front9Sibling, frontNine?.filled ?? null).length;
   const matchNote = matchCard ? t('emptyHoleInMatch') : undefined;
   // Wolf and Bingo Bango Bongo: holes without the choice the points come from.
   const choices = await missingChoicesLine(gameId, gameMode);

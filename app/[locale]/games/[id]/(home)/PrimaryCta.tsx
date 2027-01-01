@@ -6,12 +6,23 @@ import { nextUnfilledHole } from '@/lib/games/nextHole';
 import { holesLockedByTeam } from '@/lib/games/teamDelivered';
 import type { StartType } from '@/lib/games/startType';
 import { findSegmentSibling } from '@/lib/games/segmentSibling';
+import { frontNineLeft } from '@/lib/games/segmentSiblingRules';
+import { frontNineCards } from '@/lib/games/frontNineCards';
+import { getAdminClient } from '@/lib/supabase/admin';
 import { scoredHoleNumbers, scoreOwnerUserIds } from '@/lib/games/scoreOwner';
 import { loadFlightDeliveryCards } from '@/lib/games/loadFlightDelivery';
 import { computePrimaryCtaState, type PrimaryCtaState } from '@/lib/games/primaryCtaState';
 import { cardModeOf, type GameMode, type GameModeConfig } from '@/lib/scoring/modes/types';
 import { halfForRange, rangeForSegment, type HoleRange } from '@/lib/scoring/holeSegment';
 import { getGameContext } from './gameContext';
+
+/** The other half of a split cup day, and the hole to open there. */
+type SiblingTarget = {
+  gameId: string;
+  gameMode: GameMode;
+  holeNumber: number;
+  mySubmittedAt: string | null;
+};
 
 export async function PrimaryCtaSection({
   gameId,
@@ -132,10 +143,10 @@ export async function PrimaryCtaSection({
   // here — either the static "waiting for approval"/"approved" message once
   // submitted, or a deliver-CTA that shouldn't exist in broModus. When the
   // player has a back9 sibling, resolve it so the CTA can continue into hole 10
-  // instead. Scoped tight: only the front9→back9 direction (a finished back9 is
-  // genuinely the end of the round). #1466 extends the lookup to
-  // 'ready_to_submit' too — in broModus (sibling undelivered) that state shows
-  // the bridge as the PRIMARY action instead of «Se over og lever».
+  // instead. The other direction has its own look-up below (#3174). #1466
+  // extends the lookup to 'ready_to_submit' too — in broModus (sibling
+  // undelivered) that state shows the bridge as the PRIMARY action instead of
+  // «Se over og lever».
   const siblingMatch =
     tournamentId != null &&
     halfForRange(holeRange) === 'front9' &&
@@ -156,7 +167,9 @@ export async function PrimaryCtaSection({
         holeNumber: firstHoleForRange(rangeForSegment('back9')),
         mySubmittedAt: siblingMatch.mySubmittedAt,
       }
-    : null;
+    : state === 'ready_to_submit'
+      ? await openFrontNineSibling(gameId, currentUserId, holeRange, tournamentId)
+      : null;
 
   // #2200: my own card is delivered, but I kept score for flightmates whose
   // cards are still open. Before my own delivery the lever-side offers them,
@@ -178,6 +191,25 @@ export async function PrimaryCtaSection({
       pendingMessage={leagueFlight ? 'ctaSubmittedPendingMarker' : 'ctaSubmittedPendingApproval'}
     />
   );
+}
+
+/**
+ * #3174: holes 10–18 of a split cup day are full, and I have holes left in the
+ * game with 1–9. The one delivery locks both, so the button goes to the first of
+ * them. Null otherwise.
+ */
+async function openFrontNineSibling(
+  gameId: string,
+  userId: string,
+  holeRange: HoleRange,
+  tournamentId: string | null,
+): Promise<SiblingTarget | null> {
+  if (tournamentId == null || halfForRange(holeRange) !== 'back9') return null;
+  const match = await findSegmentSibling(userId, { gameId, holeRange, sourceGameId: null, tournamentId });
+  if (match == null || match.mySubmittedAt != null) return null;
+  const cards = await frontNineCards(getAdminClient(), [{ id: match.gameId, game_mode: match.gameMode }]);
+  const [holeNumber] = frontNineLeft(holeRange, match, cards.get(userId)?.filled ?? null);
+  return holeNumber === undefined ? null : { gameId: match.gameId, gameMode: match.gameMode, holeNumber, mySubmittedAt: null };
 }
 
 /**
@@ -235,13 +267,9 @@ function PrimaryCta({
   /** #1441 (owner-QA finding B) + #1466 §2: resolved back9 sibling, set for a
    *  submitted OR ready-to-submit front9 host. `mySubmittedAt` gates broModus:
    *  when null the ready_to_submit state shows the bridge as the primary CTA.
+   *  #3174: or the front9 sibling, for a full back9 host with holes 1–9 left.
    *  Null everywhere else — see `PrimaryCtaSection`. */
-  sibling: {
-    gameId: string;
-    gameMode: GameMode;
-    holeNumber: number;
-    mySubmittedAt: string | null;
-  } | null;
+  sibling: SiblingTarget | null;
   /** #2200: flightmates' cards I kept and can still deliver. 0 = no button. */
   flightCardCount: number;
   /** #2712: the line under a delivered card that waits for approval. */

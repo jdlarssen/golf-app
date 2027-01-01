@@ -1,5 +1,6 @@
 import type { GameMode } from '@/lib/scoring/modes/types';
-import { halfForRange, type HoleRange, type RoundHalf } from '@/lib/scoring/holeSegment';
+import { halfForRange, rangeForSegment, type HoleRange, type RoundHalf } from '@/lib/scoring/holeSegment';
+import { holeNumbersForRange } from './holeScope';
 
 // The pure half of the split-day sibling rules (#1441, #1466), split out of
 // `segmentSibling.ts` for #2752. That file reads the database with the admin
@@ -74,4 +75,29 @@ export function isBroModus(
   sibling: Pick<SegmentSibling, 'mySubmittedAt'> | null,
 ): boolean {
   return halfForRange(range) === 'front9' && sibling != null && sibling.mySubmittedAt == null;
+}
+
+/**
+ * #3174: the holes of 1–9 a player still has open, asked from the game with
+ * holes 10–18. A group may go out on hole 10, and the one delivery (#1466) locks
+ * holes 1–9 too, so they come before it. `filled` is the player's holes in the
+ * other game, null when nobody knows them. Empty for every other game, and once
+ * holes 1–9 are delivered.
+ */
+export function frontNineLeft(
+  range: HoleRange,
+  sibling: Pick<SegmentSibling, 'mySubmittedAt'> | null,
+  filled: Iterable<number> | null,
+): number[] {
+  if (halfForRange(range) !== 'back9' || sibling == null || sibling.mySubmittedAt != null || filled == null) return [];
+  const played = new Set(filled);
+  return holeNumbersForRange(rangeForSegment('front9')).filter((hole) => !played.has(hole));
+}
+
+/** An undelivered card for holes 1–9: the holes with strokes, and when the newest was saved (`-Infinity` without any). */
+export type FrontNineCard = { filled: ReadonlySet<number>; newestAt: number };
+
+/** Whether the card for holes 1–9 still has an open hole. No card: nothing to wait for. */
+export function openFrontNine(card: FrontNineCard | undefined): boolean {
+  return card != null && holeNumbersForRange(rangeForSegment('front9')).some((hole) => !card.filled.has(hole));
 }

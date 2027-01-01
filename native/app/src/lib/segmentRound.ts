@@ -12,7 +12,7 @@ import {
   holeNumbersForRange,
   lastHoleForRange,
 } from '../../../../lib/games/holeScope';
-import { isBroModus } from '../../../../lib/games/segmentSiblingRules';
+import { frontNineLeft, isBroModus } from '../../../../lib/games/segmentSiblingRules';
 import { halfForRange, rangeForSegment, type HoleRange } from '../../../../lib/scoring/holeSegment';
 import type { BundleGame, BundleHole, GameBundle } from '../data/gameBundle';
 
@@ -108,4 +108,15 @@ export function boundaryLink(
     return { gameId: sibling.gameId, holeNumber: FRONT9.to };
   }
   return null;
+}
+
+/**
+ * #3174: hullene av 1–9 jeg har igjen, spurt fra spillet med hull 10–18. Tom når
+ * de er levert, og når ingen vet hva som er ført der. Regelen er nettets.
+ */
+export function frontHolesLeft(
+  bundle: Pick<GameBundle, 'game' | 'segmentSibling'>,
+  filled: readonly number[] | null,
+): number[] {
+  return frontNineLeft(gameRange(bundle.game), bundle.segmentSibling ?? null, filled);
 }

@@ -147,6 +147,7 @@ import { seatStrokesText } from '../lib/roundMatchesCopy';
 import {
   boundaryLink,
   bridgeHole,
+  frontHolesLeft,
   gameHoleNumbers,
   gameRange,
   isDerivedGame,
@@ -323,7 +324,7 @@ function HoleScreen({ route, navigation }: ScreenProps<'Hole'>) {
   }, [holeNumber, refreshBundle]);
 
   // #2752: den andre halvdelen ligger klar på telefonen, så broen virker uten nett.
-  const siblingFilled = useSegmentSibling(bundle, userId);
+  const siblingFilled = useSegmentSibling(bundle, userId).filled;
 
   // #3042 K9-2: hullstripas målinger, utenfor `HoleView` som nøkles på hullet.
   // Neste hull starter fra dem, så stripa hopper ikke fra to linjer til én.
@@ -561,8 +562,8 @@ function HoleView({
    * før den lokale basen er lest (tellingen og låsene ville vært feil).
    */
   teeShots: { minimum: number; rows: LocalTeeShot[]; reload: () => Promise<void> } | null;
-  /** #2752: hullene jeg har ført i den andre halvdelen av en delt cup-dag. */
-  siblingFilled: readonly number[];
+  /** #2752: hullene jeg har ført i den andre halvdelen av en delt cup-dag. `null`: ingen vet. */
+  siblingFilled: readonly number[] | null;
   /** #2348: rundens køer (`useRoundSyncState`), lest i hullskjermen. */
   sync: ReturnType<typeof useRoundSyncState>;
   goToHole: (next: number) => void;
@@ -1100,13 +1101,19 @@ function HoleView({
 
   // Et hull en lagkamerats levering har låst, er ferdig for meg (#3174).
   const lockedForMe = lockedHolesFor(roster, userId, cardMode, ownHoles);
-  const allHolesFilled = ownHoles.every((n) => myFilled.includes(n) || lockedForMe.has(n));
+  // #3174: på en delt cup-dag låser leveringen også hull 1–9, som er et annet
+  // spill. Har jeg hull igjen der, er dagen én runde på 18 hull.
+  const frontLeft = frontHolesLeft(bundle, siblingFilled);
+  const allHolesFilled = frontLeft.length === 0 && ownHoles.every((n) => myFilled.includes(n) || lockedForMe.has(n));
   // #3174: er alle i et stort spill uten flighter, er de flere grupper: da teller mine egne slag.
   const inGroup = isSingleFlightGame(mode, flight) ? flight.map((entry) => entry.user_id) : [userId, myCaptainId];
   const groupHoles = new Set(scores.filter((r) => r.strokes != null && inGroup.includes(r.userId)).map((r) => r.holeNumber));
   // Arrangøren har ikke noe lag, så «lockedForMe» er tom: har noen levert, er alt som ellers.
   const someoneDelivered = scribe && flight.some((entry) => entry.submitted_at != null);
-  const toHoleOne = !lockedForMe.has(1) && !someoneDelivered && holeOneIsNext(holeNumber, ownHoles, groupHoles);
+  const toHoleOne =
+    !lockedForMe.has(1) &&
+    !someoneDelivered &&
+    holeOneIsNext(holeNumber, frontLeft.length > 0 ? roundHoles : ownHoles, new Set([...groupHoles, ...(siblingFilled ?? [])]));
   // Mens noen mangler tall, har skinna tallknappene, og leveringen står i lista.
   const deliverInRail = toHoleOne && usesRail && !locked && railSeat === undefined;
   // Telleren over radene: seter på skinna, spillere i kortformatene.
@@ -1175,7 +1182,7 @@ function HoleView({
           <HoleStrip
             holeNumber={holeNumber}
             holes={roundHoles}
-            filled={[...myFilled, ...siblingFilled]}
+            filled={[...myFilled, ...(siblingFilled ?? [])]}
             onGo={goToHole}
             initialMeasure={stripMeasure}
             onMeasure={onStripMeasure}

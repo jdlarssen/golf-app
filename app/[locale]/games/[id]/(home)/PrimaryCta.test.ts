@@ -62,8 +62,14 @@ vi.mock('./gameContext', () => ({
     userId: 'viewer',
   }),
 }));
+const siblingMock = vi.fn(async (..._args: unknown[]) => null as unknown);
 vi.mock('@/lib/games/segmentSibling', () => ({
-  findSegmentSibling: vi.fn(async () => null),
+  findSegmentSibling: (...args: unknown[]) => siblingMock(...args),
+}));
+const frontMock = vi.fn(async (..._args: unknown[]) => new Map<string, unknown>());
+vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => ({}) }));
+vi.mock('@/lib/games/frontNineCards', () => ({
+  frontNineCards: (...args: unknown[]) => frontMock(...args),
 }));
 // #2200: the flight rule and its read have their own tests; here the loader
 // is the boundary.
@@ -91,6 +97,7 @@ async function callSection(opts: {
   requirePeerApproval?: boolean;
   leagueFlight?: boolean;
   startType?: 'first_tee' | 'shotgun';
+  back9OfCup?: boolean;
   myTeam?: { submitted_at: string | null; withdrawn_at: string | null }[];
 }) {
   const { PrimaryCtaSection } = await import('./PrimaryCta');
@@ -103,9 +110,9 @@ async function callSection(opts: {
     approvedAt: null,
     requirePeerApproval: opts.requirePeerApproval ?? false,
     leagueFlight: opts.leagueFlight ?? false,
-    holeRange: { from: 1, to: 18 },
+    holeRange: { from: opts.back9OfCup ? 10 : 1, to: 18 },
     startType: opts.startType ?? 'first_tee',
-    tournamentId: null,
+    tournamentId: opts.back9OfCup ? 'cup' : null,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     gameMode: opts.gameMode as any,
     teamScoreOwnerId: opts.teamScoreOwnerId,
@@ -324,5 +331,30 @@ describe('PrimaryCtaSection pending line in a league flight (#2712)', () => {
     });
     expect(props.state).toBe('submitted_pending_approval');
     expect(props.pendingMessage).toBe(message);
+  });
+});
+
+// #3174: holes 1–9 are a game of their own on a split cup day. A group that started on hole 10 goes there next.
+describe('PrimaryCtaSection on holes 10–18 of a split cup day', () => {
+  const on = async (filled: number[], mySubmittedAt: string | null = null) => {
+    siblingMock.mockResolvedValueOnce({ gameId: 'front', gameMode: 'greensome_matchplay', holeSegment: 'front9', mySubmittedAt, myTeamNumber: 1 });
+    frontMock.mockResolvedValue(new Map([[VIEWER, { filled: new Set(filled), newestAt: 0 }]]));
+    const { props } = await callSection({ rows: rowsFor(VIEWER, range(10, 18)), gameMode: 'best_ball', teamScoreOwnerId: null, back9OfCup: true });
+    expect(props.state).toBe('ready_to_submit');
+    return props.sibling;
+  };
+
+  it.each([
+    ['none played', [], 1],
+    ['holes 1–4 played', [1, 2, 3, 4], 5],
+  ])('goes to the first open hole of 1–9, %s', async (_label, filled, holeNumber) => {
+    expect(await on(filled)).toMatchObject({ gameId: 'front', holeNumber, mySubmittedAt: null });
+  });
+
+  it.each([
+    ['1–9 are played', range(1, 9), null],
+    ['1–9 are delivered', [], '2026-12-25T10:00:00Z'],
+  ])('delivers when %s', async (_label, filled, mySubmittedAt) => {
+    expect(await on(filled, mySubmittedAt)).toBeNull();
   });
 });

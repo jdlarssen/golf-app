@@ -123,8 +123,10 @@ import { describeSubmitFailure } from '../lib/actionFeedback';
 import { backTo, openOrReturn } from '../lib/backTo';
 import { choiceSourceFor } from '../lib/choiceSource';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
+import { useSegmentSibling } from '../lib/useSegmentSibling';
 import {
   bridgeHole,
+  frontHolesLeft,
   gameHoleNumbers,
   gameLastHole,
   isDerivedGame,
@@ -371,6 +373,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   const { scoresState, retry: retryScores } = useScoreCatchUp(gameId, reload, {
     reloadTeeShots: minTeeShots != null ? reloadTeeShots : undefined,
   });
+  const frontNine = useSegmentSibling(bundle, userId);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -446,7 +449,10 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   const { rows, totals, grid, valueRows, sharedHoles, teamMode, revealActive } = card;
   const myTeamCard = card.teamCard;
   const ownHoles = gameHoleNumbers(bundle.game);
-  const missing = ownHoles.length - totals.playedHoles;
+  const ownMissing = ownHoles.length - totals.playedHoles;
+  // #3174: leveringen låser også hull 1–9 på en delt cup-dag, så de tomme hullene der teller.
+  const frontLeft = frontHolesLeft(bundle, frontNine.filled).length;
+  const missing = ownMissing + frontLeft;
   // #2752: første halvdel av en delt cup-dag leverer ikke selv: broen står der
   // «Lever» ellers ville stått (#1466). Hele runden leveres fra andre halvdel.
   const bridge = bridgeHole(bundle);
@@ -454,6 +460,9 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     halfForRange(bundle.game.holeRange) === 'back9' &&
     bundle.segmentSibling != null &&
     bundle.segmentSibling.mySubmittedAt == null;
+  // #3174: til slagene i det andre spillet er hentet, vet vi ikke hvor mange hull som er tomme der.
+  const frontUnknown =
+    wholeRound && (frontLeft > 0 || frontNine.filled === null) && frontNine.scoresState !== 'fetched';
 
   const headerLine = scorecardHeaderLine({
     courseName: bundle.courseName,
@@ -492,7 +501,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     rows,
     totals: grid.totals,
     revealActive,
-    canSubmit,
+    canSubmit: canSubmit && !frontUnknown,
     missing,
     teamMode: sharedHoles,
   });
@@ -734,10 +743,11 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   const syncing = queued !== null && queued > 0;
   // #3174: første gang kortet åpnes på telefonen, ligger slagene bare på
   // serveren. Leveringen teller ikke tomme hull før de er hentet.
-  const scoresUnknown = missing > 0 && scoresState !== 'fetched';
+  const scoresUnknown = frontUnknown || (ownMissing > 0 && scoresState !== 'fetched');
   const submitBlocked = queueBlocked || scoresUnknown;
   // Slagene i køen går først: da sier knappen det.
-  const canRetryScores = scoresState === 'failed' && !syncing && !busy;
+  const canRetryScores =
+    (scoresState === 'failed' || (frontUnknown && frontNine.scoresState === 'failed')) && !syncing && !busy;
   // #3174: fulle kort og gjester som mangler slag, har hver sin knapp, så de fulle
   // kan leveres alene. Finnes bare det ene slaget, er det én knapp.
   const fullCards = flightCards.filter((card) => card.missingHoles === 0);
@@ -938,12 +948,16 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
         ))}
       </View>
     ) : null;
+  const retryFetching = () => {
+    retryScores();
+    if (frontUnknown) frontNine.retry();
+  };
   const scoresRetry = (
     <>
       <Text style={ui.muted} testID="scores-not-fetched">
         {SEED_FAILED_TEXT}
       </Text>
-      <Tap accessibilityRole="button" style={ui.buttonSecondary} onPress={retryScores} testID="scores-retry">
+      <Tap accessibilityRole="button" style={ui.buttonSecondary} onPress={retryFetching} testID="scores-retry">
         <Text style={ui.buttonSecondaryText}>{ERROR_BOUNDARY_TEXT.retry}</Text>
       </Tap>
     </>
