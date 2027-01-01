@@ -8,7 +8,7 @@ let found: QueryResponse;
 const fake = createAdminClientMock({ respond: () => found });
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => fake.client }));
 
-import { canUseGuestAgain } from './myGuests';
+import { canUseGuestAgain, myEarlierGuestsOrNone } from './myGuests';
 
 const SAME = { name: 'Anna', hcp: '24,6', tee: 'D' };
 
@@ -43,5 +43,12 @@ describe('canUseGuestAgain', () => {
   ])('%s: a new guest is made', async (_what, answer) => {
     found = answer;
     expect(await canUseGuestAgain('arrangør', 'anna', SAME)).toBe(false);
+  });
+});
+
+describe('myEarlierGuestsOrNone', () => {
+  it('a failed read is an empty list, so the page still opens', async () => {
+    found = { data: null, error: { message: 'boom' } };
+    expect(await myEarlierGuestsOrNone('arrangør')).toEqual([]);
   });
 });

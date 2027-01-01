@@ -14,6 +14,7 @@ import {
   guestTeeToLevel,
   type GuestTee,
 } from '@/lib/games/createGuestPlayer';
+import { canUseGuestAgain } from '@/lib/games/myGuests';
 import { rosterErrorHref } from '@/lib/games/rosterErrorCodes';
 import { sendGuestResultCore } from '@/lib/games/sendGuestResult';
 import { isRosterFull, organizerPlayerCap } from '@/lib/games/teamFormatLimits';
@@ -22,6 +23,17 @@ import { TEE_EMBED } from '@/lib/games/joinTeeGenders';
 import { teeAvailabilityOf } from '@/lib/games/teeChoice';
 import type { TeeBoxRatings } from '@/lib/games/teeRating';
 import { inBundle, readFailed } from '@/lib/games/roundBundle';
+
+/**
+ * The guest from before that the form was filled in with (#3174), or `null` when a
+ * new one is to be made: nobody was picked, or something was changed.
+ */
+async function guestAgain(organiserId: string, formData: FormData): Promise<string | null> {
+  const id = formData.get('guest_id');
+  if (typeof id !== 'string' || id === '') return null;
+  const raw = { name: formData.get('guest_name'), hcp: formData.get('guest_hcp'), tee: formData.get('guest_tee') };
+  return (await canUseGuestAgain(organiserId, id, raw)) ? id : null;
+}
 
 /**
  * «Legg til gjest» på roster-cockpitene (#1009): creator-flaten
@@ -105,6 +117,7 @@ export async function addGuestToGame(
     gameId,
     { ...parsed.profile, tee },
     { createdBy: ctx.userId },
+    { again: await guestAgain(ctx.userId, formData) },
   );
   if (!created.ok) {
     redirect({ href: rosterErrorHref(detailPath, created.error), locale });
@@ -158,7 +171,10 @@ export async function createGuestForWizard(
   });
   if (!parsed.ok) return { ok: false, error: parsed.error };
 
-  const created = await createGuestUser(parsed.profile, { createdBy: user.id });
+  const again = await guestAgain(user.id, formData);
+  const created = again
+    ? ({ ok: true, userId: again } as const)
+    : await createGuestUser(parsed.profile, { createdBy: user.id });
   if (!created.ok) return { ok: false, error: created.error };
 
   return {

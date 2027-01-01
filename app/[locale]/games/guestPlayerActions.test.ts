@@ -23,6 +23,7 @@ vi.mock('next/cache', () => ({
   revalidateTag: vi.fn(),
 }));
 
+const createGuestUserMock = vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({ ok: true, userId: 'new-guest' }));
 const createGuestPlayerMock = vi.fn<(...args: unknown[]) => Promise<unknown>>(
   async () => ({ ok: true }),
 );
@@ -31,8 +32,15 @@ vi.mock('@/lib/games/createGuestPlayer', async (importOriginal) => {
   return {
     ...actual,
     createGuestPlayer: (...args: unknown[]) => createGuestPlayerMock(...args),
+    createGuestUser: (...args: unknown[]) => createGuestUserMock(...args),
   };
 });
+
+// #3174: the rule has its own test (`lib/games/myGuests.test.ts`).
+const canUseGuestAgainMock = vi.fn<(...args: unknown[]) => Promise<boolean>>(async () => false);
+vi.mock('@/lib/games/myGuests', () => ({
+  canUseGuestAgain: (...args: unknown[]) => canUseGuestAgainMock(...args),
+}));
 
 let supabaseMock: ReturnType<typeof buildSupabaseMock>;
 vi.mock('@/lib/supabase/server', () => ({
@@ -184,6 +192,61 @@ describe('addGuestToGame — kategorien klemmes til teen (#2437)', () => {
     expect(createGuestPlayerMock).toHaveBeenCalledTimes(1);
     expect(createGuestPlayerMock.mock.calls[0]?.[1]).toMatchObject({ tee: 'M' });
     expect(lastRedirect()).toBe(`/admin/games/${GAME_ID}?status=guest_added`);
+  });
+});
+
+describe('a guest from before (#3174)', () => {
+  const RAW = { name: 'Gjest Gjestesen', hcp: '18', tee: 'J' };
+  function pickedForm(): FormData {
+    const fd = guestForm('J');
+    fd.set('guest_id', 'guest-before');
+    return fd;
+  }
+
+  it.each([
+    [true, 'guest-before'],
+    [false, null],
+  ])('in a round: may be used again %s → %s, with the tee the form chose', async (usable, again) => {
+    supabaseMock = buildSupabaseMock([ADMIN_ROLE_READ, gameRow('skins', {}, TEE_WITHOUT_JUNIORS)]);
+    authedAsAdmin();
+    canUseGuestAgainMock.mockResolvedValueOnce(usable);
+
+    const { addGuestToGame } = await import('./guestPlayerActions');
+    await expect(addGuestToGame(GAME_ID, pickedForm())).rejects.toBeInstanceOf(RedirectError);
+
+    expect(canUseGuestAgainMock).toHaveBeenCalledWith(ADMIN_ID, 'guest-before', RAW);
+    expect(createGuestPlayerMock).toHaveBeenCalledWith(
+      GAME_ID,
+      { name: 'Gjest Gjestesen', hcpIndex: 18, tee: 'M' },
+      { createdBy: ADMIN_ID },
+      { again },
+    );
+  });
+
+  it.each([
+    [true, 'guest-before', 0],
+    [false, 'new-guest', 1],
+  ])('in the wizard: may be used again %s → %s', async (usable, id, made) => {
+    supabaseMock = buildSupabaseMock([]);
+    authedAsAdmin();
+    canUseGuestAgainMock.mockResolvedValueOnce(usable);
+
+    const { createGuestForWizard } = await import('./guestPlayerActions');
+    expect(await createGuestForWizard(pickedForm())).toMatchObject({
+      ok: true,
+      player: { id, name: 'Gjest Gjestesen', hcp_index: 18, level: 'junior', isGuest: true },
+      tee: 'J',
+    });
+    expect(canUseGuestAgainMock).toHaveBeenCalledWith(ADMIN_ID, 'guest-before', RAW);
+    expect(createGuestUserMock).toHaveBeenCalledTimes(made);
+  });
+
+  it('a form without a picked guest asks nobody', async () => {
+    supabaseMock = buildSupabaseMock([]);
+    authedAsAdmin();
+    const { createGuestForWizard } = await import('./guestPlayerActions');
+    await createGuestForWizard(guestForm());
+    expect(canUseGuestAgainMock).not.toHaveBeenCalled();
   });
 });
 
