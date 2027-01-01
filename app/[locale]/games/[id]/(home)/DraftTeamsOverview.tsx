@@ -6,7 +6,7 @@ import { getGameContext } from './gameContext';
 
 type DraftRosterRow = {
   user_id: string;
-  team_number: number;
+  team_number: number | null;
   users: {
     // name is null until the invitee completes their profile — see
     // migration 0014. Draft games can carry pending placeholders; they are
@@ -19,12 +19,15 @@ export async function DraftTeamsOverview({
   gameId,
   currentUserId,
   isMatchplay,
+  seatsOnly = false,
   teamNames,
 }: {
   gameId: string;
   currentUserId: string;
   /** #1880: matchplay groups are sides in the duel, not teams. */
   isMatchplay: boolean;
+  /** #3199: each plays alone, so the number is a seat or empty, and the players stand in one list. */
+  seatsOnly?: boolean;
   /** #2479: the teams' names (games.team_names); a team without one is «Lag N». */
   teamNames?: TeamNames;
 }) {
@@ -51,7 +54,7 @@ export async function DraftTeamsOverview({
 
   // #2148: team formats can have up to 20 teams, so the numbers come from the
   // rows rather than a fixed list. Rows without a team are left out, as before.
-  const teamsWithPlayers = [
+  const teamsWithPlayers = seatsOnly ? [null] : [
     ...new Set(
       players
         .map((p) => p.team_number)
@@ -62,16 +65,18 @@ export async function DraftTeamsOverview({
   return (
     <ul className="flex flex-col gap-3">
       {teamsWithPlayers.map((teamNum) => {
-        const teamPlayers = players.filter((p) => p.team_number === teamNum);
+        const teamPlayers = teamNum === null ? players : players.filter((p) => p.team_number === teamNum);
         // A matchplay side outside {1, 2} is stale data: list the players
         // without a heading rather than calling them a «Lag».
-        const heading = !isMatchplay
-          ? teamDisplayName(teamNames, teamNum, (n) => tHome('teamLabel2', { number: n }))
-          : teamNum <= 2
-            ? teamDisplayName(teamNames, teamNum, (n) => tHome('sideValue', { number: n }))
-            : null;
+        const heading = teamNum === null
+          ? null
+          : !isMatchplay
+            ? teamDisplayName(teamNames, teamNum, (n) => tHome('teamLabel2', { number: n }))
+            : teamNum <= 2
+              ? teamDisplayName(teamNames, teamNum, (n) => tHome('sideValue', { number: n }))
+              : null;
         return (
-          <li key={teamNum}>
+          <li key={teamNum ?? 'seats'}>
             {heading && (
               <p
                 className="text-xs text-muted font-semibold mb-1.5"

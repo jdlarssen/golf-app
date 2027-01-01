@@ -2757,6 +2757,7 @@
       "ctaContinueToSibling": "Continue to hole {hole} · {format}",
       "draftTeamsLabel": "Teams",
       "draftSidesLabel": "Sides",
+      "draftPlayersLabel": "Players",
       "draftTeeOffLabel": "Tee-off",
       "draftTeeOffPlanned": "Tee-off planned:",
       "draftTeeOffDateAt": "at",

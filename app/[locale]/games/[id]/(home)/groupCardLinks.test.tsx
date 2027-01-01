@@ -35,6 +35,9 @@ vi.mock('./ScheduledActionsCard', () => ({
 }));
 vi.mock('../GameStartListener', () => ({ GameStartListener: () => null }));
 vi.mock('./FlightRoster', () => ({ FlightRoster: () => null, FlightRosterSkeleton: () => null }));
+vi.mock('./DraftTeamsOverview', () => ({
+  DraftTeamsOverview: ({ seatsOnly }: { seatsOnly?: boolean }) => <i data-testid="draft-players">{seatsOnly ? 'seats' : 'teams'}</i>,
+}));
 vi.mock('./CupStandingsLink', () => ({ CupStandingsLink: () => null }));
 vi.mock('../KnockoutLink', () => ({ KnockoutLink: () => null }));
 
@@ -166,5 +169,23 @@ describe('a visit after the start time starts a match that reads a round', () =>
     render(await GameHomePage({ params: Promise.resolve({ id: 'g1', locale: 'no' }), searchParams: Promise.resolve({}) } as never));
     for (const [task] of vi.mocked(after).mock.calls) if (String(task).includes('notifyPlayersGameStarted')) await (task as () => unknown)();
     expect(vi.mocked(notifyPlayersGameStarted).mock.calls.map(([players, started]) => [players.map((p) => p.user_id), started.sourceGameId])).toEqual([[['per'], sourceGameId]]);
+  });
+});
+
+// #3199: where each plays alone, a draft lists the players, not teams.
+describe('the players in a draft on the game page', () => {
+  it.each([
+    ['best ball', { game_mode: 'best_ball', mode_config: { kind: 'best_ball', team_size: 2 } }, 'Lag', 'teams'],
+    ['a match', { game_mode: 'singles_matchplay', mode_config: { kind: 'singles_matchplay', team_size: 1 } }, 'Sider', 'teams'],
+    ['stroke play', {}, 'Spillere', 'seats'],
+    ['Wolf', { game_mode: 'wolf', mode_config: { kind: 'wolf' } }, 'Spillere', 'seats'],
+  ])('%s', async (_what, over, label, list) => {
+    vi.mocked(getGameWithPlayers).mockResolvedValue({ game: game('draft', over), players: [me] } as never);
+    const { getByTestId } = render(
+      await GameHomePage({ params: Promise.resolve({ id: 'g1', locale: 'no' }), searchParams: Promise.resolve({}) } as never),
+    );
+    const players = getByTestId('draft-players');
+    expect(players).toHaveTextContent(list);
+    expect(players.previousElementSibling).toHaveTextContent(new RegExp(`^${label}$`));
   });
 });
