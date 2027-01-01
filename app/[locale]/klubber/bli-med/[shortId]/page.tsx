@@ -62,21 +62,25 @@ export default async function BliMedPage({
   const admin = getAdminClient();
 
   // Look up club via admin client — non-member can't read groups via RLS.
-  const { data: group } = await admin
+  const { data: group, error: groupError } = await admin
     .from('groups')
     .select('id, name')
     .eq('short_id', shortId)
     .maybeSingle<{ id: string; name: string }>();
 
+  // #3199: a read that fails is not «finnes ikke», and not «not a member».
+  if (groupError) throw groupError;
   if (!group) notFound();
 
   // Check membership status — use admin client for consistent access.
-  const { data: membership } = await admin
+  const { data: membership, error: membershipError } = await admin
     .from('group_members')
     .select('role')
     .eq('group_id', group.id)
     .eq('user_id', user.id)
     .maybeSingle();
+
+  if (membershipError) throw membershipError;
 
   const t = await getTranslations('klubb.join');
 
@@ -102,12 +106,14 @@ export default async function BliMedPage({
   }
 
   // Check for existing pending request (to show correct state without ?sent=1).
-  const { data: existingRequest } = await admin
+  const { data: existingRequest, error: requestError } = await admin
     .from('group_join_requests')
     .select('id, status, decided_at')
     .eq('group_id', group.id)
     .eq('user_id', user.id)
     .maybeSingle<{ id: string; status: string; decided_at: string | null }>();
+
+  if (requestError) throw requestError;
 
   const hasPendingRequest = existingRequest?.status === 'pending';
   const showSentState = sent || hasPendingRequest;

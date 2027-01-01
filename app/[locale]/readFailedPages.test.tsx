@@ -114,6 +114,13 @@ const rows: Row[] = [
     before: { games: { data: ROUND } },
     empty: `redirect /admin/games/${ID}`,
   },
+  {
+    page: '/klubber/bli-med/[shortId]',
+    load: () => import('./klubber/bli-med/[shortId]/page'),
+    params: { shortId: 'abc12345' },
+    table: 'groups',
+    empty: 'NEXT_NOT_FOUND',
+  },
 ];
 
 const open = async ({ load, params }: Row) =>
@@ -133,4 +140,13 @@ describe.each(rows)('$page, reading $table', (row) => {
     answers = { ...row.before };
     await expect(open(row)).rejects.toThrow(row.empty);
   });
+});
+
+// Past the club itself: someone already in it must not be asked to apply.
+it.each(['group_members', 'group_join_requests'])('/klubber/bli-med/[shortId], %s does not answer: the page throws', async (table) => {
+  answers = { groups: { data: { id: ID, name: 'Klubben' } }, [table]: { data: null, error: FAILED } };
+  const { default: Page } = await import('./klubber/bli-med/[shortId]/page');
+  await expect(
+    Page({ params: Promise.resolve({ shortId: 'abc12345' }), searchParams: Promise.resolve({}) }),
+  ).rejects.toMatchObject({ message: FAILED.message });
 });
