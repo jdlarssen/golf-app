@@ -72,6 +72,7 @@ import {
   menuActions,
   orderedMembers,
   ownAnswer,
+  hasOwnSeat,
   teamLineup,
   type MenuAction,
 } from '../lib/teamPageModel';
@@ -106,8 +107,9 @@ export function TeamPage({ navigation, route }: ScreenProps<'TeamPage'>) {
       // Varselet «Kari vil ha deg med på laget» peker hit, men svaret står på
       // påmeldingsskjermen (tegningen, «2. Svaret på invitasjonen»). Er skjermen lukket,
       // ville `backTo` truffet skjermen du står på (#2757), så bare når den har fokus.
-      // Er spilleren alt i runden på et annet lag, er det ingenting å svare på (#3192).
-      if (result.view.kind === 'member' && ownAnswer(result.view) === 'waiting') {
+      // Har spilleren alt plass i runden, på dette laget eller et annet, har påmeldingen
+      // ingenting å svare på, og laget blir stående (#3192).
+      if (result.view.kind === 'member' && ownAnswer(result.view) === 'waiting' && !hasOwnSeat(result.view)) {
         if (navigation.isFocused()) {
           backTo(navigation, 'RoundInvite', { shortId, src: null });
           return;

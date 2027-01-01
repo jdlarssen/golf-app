@@ -51,6 +51,11 @@ export function freeSlotCount(team: Pick<AppTeamPageTeam, 'game' | 'captain' | '
   return freeSlotsOf(team.game.teamSize, team.members.filter((m) => !m.turnedDown && !m.onOtherTeam).length);
 }
 
+/** #3192: spilleren har plass i runden, også når hen ikke har svart kapteinen. */
+export function hasOwnSeat(team: Pick<AppTeamPageTeam, 'myRowId' | 'members'>): boolean {
+  return team.members.some((m) => m.requestId === team.myRowId && m.hasSeat === true);
+}
+
 /** #3192: arrangøren har tatt kapteinen ut av runden. Kapteinsrollen kan fortsatt gis bort. */
 export function isCaptainOut(team: Pick<AppTeamPageTeam, 'captain'>): boolean {
   return team.captain?.notInRound === true;
