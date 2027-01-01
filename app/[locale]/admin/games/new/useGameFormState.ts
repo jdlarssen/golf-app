@@ -4,9 +4,7 @@ import type { MissingForPublishCode } from '@/lib/wizard/readyChecklistRules';
 import { teamsAssignmentParts } from '@/lib/wizard/teamsScreenRules';
 import {
   useCallback,
-  useEffect,
   useMemo,
-  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
@@ -31,11 +29,11 @@ import type { TeamSize } from './TeamSizeSelector';
 import { capInBounds } from '@/lib/wizard/seatsAndDeadlineRules';
 import type { CourseOption, InitialValues, PlayerOption } from './GameForm';
 import { listedTeeId } from './listedTee';
-import { playerGenderDefault } from '@/lib/games/playerGenderDefault';
-import { clampGenderToTee } from '@/lib/games/clampGenderToTee';
+import { categoryChoicesFromStored, teeGenderAvailabilityOf } from './categoryChoices';
 import {
   ALL_TEE_GENDERS,
   resolveTeeGender,
+  storedTeeChoice,
   type TeeGenderAvailability,
 } from '@/lib/games/teeChoice';
 import {
@@ -194,27 +192,6 @@ import {
   defaultTexasHandicapPct,
 } from '@/lib/games/formatSetupDefaults';
 export { defaultTeamSizeForMode, defaultTexasHandicapPct };
-
-// Re-derive gender-toggle defaults fra spillerens profil. Brukes ved mount og
-// ved bane-bytte i `setCourseId`, slik at admin ikke mister D/J-merkene når
-// banen endres etter at wizard har derived defaults én gang.
-export function deriveDefaultGenders(
-  players: PlayerOption[],
-): Record<string, 'M' | 'D' | 'J'> {
-  const out: Record<string, 'M' | 'D' | 'J'> = {};
-  for (const p of players) {
-    out[p.id] = playerGenderDefault(p.gender, p.level);
-  }
-  return out;
-}
-
-/** #2437: the categories a wizard tee rates. No tee = no restriction yet. */
-function teeGenderAvailabilityOf(
-  tee: CourseOption['tee_boxes'][number] | null | undefined,
-): TeeGenderAvailability {
-  if (!tee) return ALL_TEE_GENDERS;
-  return { M: tee.has_mens, D: tee.has_ladies, J: tee.has_juniors };
-}
 
 // Fisher–Yates shuffle backed by crypto.getRandomValues for fair, unbiased
 // team draws. Math.random would technically work but is not guaranteed
@@ -454,17 +431,17 @@ export function useGameFormState({
     const known = new Set(players.map((p) => p.id));
     return [...players, ...extraPlayers.filter((p) => !known.has(p.id))];
   }, [players, extraPlayers]);
-  // #3097 C: the clamp gives a junior the set for their gender on a tee
-  // without a junior rating, so it needs the player's gender.
-  const genderOf = (pid: string) => allPlayers.find((p) => p.id === pid)?.gender ?? null;
-  const [playerGenders, setPlayerGenders] = useState<Record<string, 'M' | 'D' | 'J'>>(
+  // The organiser's own M/D/J choices (pid → category), nothing else. A player
+  // without an entry follows their profile; `teeChoiceFor` clamps both to the
+  // tee when it reads, so a tee change never writes here. A saved round has one
+  // category per player and no word of who chose it (`categoryChoicesFromStored`).
+  const [categoryChoices, setCategoryChoices] = useState<Record<string, 'M' | 'D' | 'J'>>(
     () =>
-      initialValues?.player_genders ??
-      deriveDefaultGenders(
-        initialValues?.extra_players
-          ? [...players, ...initialValues.extra_players]
-          : players,
-      ),
+      initialValues?.player_category_choices ??
+      categoryChoicesFromStored(initialValues ?? {}, courses, [
+        ...players,
+        ...(initialValues?.extra_players ?? []),
+      ]),
   );
   // #3105: a player's own tee, only where it differs from the round's.
   // pid → tee id; a missing key = the round's tee (`teeBoxId`).
@@ -1101,66 +1078,29 @@ export function useGameFormState({
   // en eksplisitt support-grind seksjonene gater på.
   const sideTournamentSupported = true;
 
-  // Bane-bytte: nullstill tee-boks (tee-id er bane-spesifikk) og re-derive
-  // M/D/J-defaultene fra profilen. `playerGenders` er ikke tee-spesifikt —
-  // re-derive holder D/J-merkene istedenfor å kollapse alle til 'M'.
-  // #1059: har banen bare ÉN tee, er det ikke noe reelt valg — auto-velg den
-  // via den EKSISTERENDE setTeeBoxId-wrapperen (ikke setTeeBoxIdRaw) slik at
-  // kjønns-klemmen fortsatt kjører. Kalles ETTER setPlayerGenders nedenfor:
-  // begge er functional/direkte state-oppdateringer i samme batch, og React
-  // flusher dem i kall-rekkefølge — setTeeBoxId sin `setPlayerGenders(prev =>
-  // ...)`-updater leser da de nettopp deriverte kategoriene, ikke de gamle.
-  // Baner med flere tees nullstilles som før (ingen entydig auto-valg mulig).
+  // Bane-bytte: nullstill tee-boks (tee-id er bane-spesifikk).
+  // #1059: har banen bare ÉN tee, er det ikke noe reelt valg, så den velges.
+  // Kategoriene røres ikke: de leses mot teen i `teeChoiceFor`, og arrangørens
+  // egne valg står, som i appen.
   function setCourseId(next: string) {
     setCourseIdRaw(next);
-    const newCourse = courses.find((c) => c.id === next);
-    const onlyTee =
-      newCourse?.tee_boxes.length === 1 ? newCourse.tee_boxes[0] : undefined;
-    setPlayerGenders(deriveDefaultGenders(allPlayers));
-    // #3105: a player's own tee belongs to the old course. setTeeBoxId gets
-    // the empty map too: it would otherwise put back (and clamp to) the own
-    // tees it read from this render.
+    const teeBoxes = courses.find((c) => c.id === next)?.tee_boxes ?? [];
+    // #3105: a player's own tee belongs to the old course.
     setPlayerTeeBoxes({});
-    if (onlyTee) {
-      setTeeBoxId(onlyTee.id, {});
-    } else {
-      setTeeBoxIdRaw(''); // ingen klem ved tee-nullstilling — ingen tee valgt ennå
-    }
+    setTeeBoxIdRaw(teeBoxes.length === 1 ? teeBoxes[0].id : '');
   }
 
-  // Tee-bytte: sett ny tee OG klem alle spillere til en tilgjengelig kategori
-  // på den nye tee-en. Speiler setCourseId-mønsteret for setter-wrappere.
-  // Tee-en slås opp i HELE kurs-listen (ikke `availableTees`, som avhenger av at
-  // `courseId` allerede er committet i en tidligere render). Tee-id-er er globalt
-  // unike, så dette finner riktig tee uavhengig av om kurs og tee settes i samme
-  // batch — og holder klemmen robust mot render-timing. Tom/ukjent id → ingen
-  // klemming (ingen tee = ingen begrensning).
-  //
-  // #3105: a player with their own tee keeps it and is clamped to it; one whose
-  // own tee is the new round tee is no longer an exception. `currentOwnTees`
-  // is the map to start from: this render's, or `{}` from a course change.
-  function setTeeBoxId(nextTeeId: string, currentOwnTees: Record<string, string> = playerTeeBoxes) {
+  // #3105: a player with their own tee keeps it; one whose own tee is the new
+  // round tee is no longer an exception.
+  function setTeeBoxId(nextTeeId: string) {
     setTeeBoxIdRaw(nextTeeId);
-    const allTees = courses.flatMap((c) => c.tee_boxes);
-    const newTee = allTees.find((t) => t.id === nextTeeId);
-    if (!newTee) return;
-    const ownTees = Object.fromEntries(
-      Object.entries(currentOwnTees).filter(([, teeId]) => teeId !== nextTeeId),
+    setPlayerTeeBoxes((prev) =>
+      Object.fromEntries(Object.entries(prev).filter(([, teeId]) => teeId !== nextTeeId)),
     );
-    setPlayerTeeBoxes(ownTees);
-    setPlayerGenders((prev) => {
-      const clamped: Record<string, 'M' | 'D' | 'J'> = {};
-      for (const [pid, g] of Object.entries(prev)) {
-        const own = ownTees[pid] ? allTees.find((t) => t.id === ownTees[pid]) : undefined;
-        clamped[pid] = clampGenderToTee(g, teeGenderAvailabilityOf(own ?? newTee), genderOf(pid));
-      }
-      return clamped;
-    });
   }
 
   // #3105: give one player their own tee, or `null` for the round's. The
-  // round's own tee is stored as «no exception». The player's category is
-  // clamped to what the new tee rates, as a round tee change does.
+  // round's own tee is stored as «no exception».
   function setPlayerTeeBox(pid: string, nextTeeId: string | null) {
     const own = nextTeeId && nextTeeId !== teeBoxId ? nextTeeId : null;
     setPlayerTeeBoxes((prev) => {
@@ -1169,15 +1109,11 @@ export function useGameFormState({
       else delete next[pid];
       return next;
     });
-    const tee = courses
-      .flatMap((c) => c.tee_boxes)
-      .find((t) => t.id === (own ?? teeBoxId));
-    if (!tee) return;
-    setPlayerGenders((prev) =>
-      prev[pid] === undefined
-        ? prev
-        : { ...prev, [pid]: clampGenderToTee(prev[pid], teeGenderAvailabilityOf(tee), genderOf(pid)) },
-    );
+  }
+
+  // The category chip (#3105).
+  function setPlayerCategory(pid: string, category: 'M' | 'D' | 'J') {
+    setCategoryChoices((prev) => ({ ...prev, [pid]: category }));
   }
 
   // #373: setter for expectedPlayerCount. Når antallet endres slik at det
@@ -1513,20 +1449,6 @@ export function useGameFormState({
     () => teeGenderAvailabilityOf(selectedTeeBox),
     [selectedTeeBox],
   );
-  // #2437: the latest availability, for `addGuestPlayer`. The guest form calls
-  // it after `createGuestForWizard` resolves, with the callback from the render
-  // that started the request; the tee may have changed since.
-  const teeGenderAvailabilityRef = useRef(teeGenderAvailability);
-  useEffect(() => {
-    teeGenderAvailabilityRef.current = teeGenderAvailability;
-  }, [teeGenderAvailability]);
-
-  // #2209: the category a selected player is sent with. A stored value wins
-  // (the profile default from mount, the saved value when editing, the
-  // organiser's toggle, a guest's pick); a player with no entry — one added
-  // while editing, or after a resumed draft — gets the profile, clamped to the
-  // chosen tee. Both the hidden form field and the toggle read this, so what
-  // is shown is what is sent.
   // #3105: the tee a selected player plays from: their own while the course
   // lists it, else the round's. Null before a tee is chosen.
   const playerTeeFor = useCallback(
@@ -1543,15 +1465,17 @@ export function useGameFormState({
     [playerTeeFor],
   );
 
+  // #2209: the category a selected player is sent with: the organiser's choice,
+  // else the profile, clamped to the tee the player plays from. Both the hidden
+  // form field and the chip read this, so what is shown is what is sent.
   const teeChoiceFor = useCallback(
     (pid: string): 'M' | 'D' | 'J' =>
-      playerGenders[pid] ??
       resolveTeeGender(
-        null,
+        categoryChoices[pid] ?? null,
         allPlayers.find((p) => p.id === pid),
         teeGenderAvailabilityFor(pid),
       ),
-    [playerGenders, allPlayers, teeGenderAvailabilityFor],
+    [categoryChoices, allPlayers, teeGenderAvailabilityFor],
   );
 
   // Map team -> [playerId, playerId | undefined] so each lag-card can display
@@ -1646,18 +1570,14 @@ export function useGameFormState({
   // #1009: gjest lagt til fra spillersteget — skygge-brukeren er allerede
   // opprettet server-side (createGuestForWizard), så her registreres bare
   // PlayerOption-en, tee-valget og auto-seleksjonen. Idempotent på id.
-  // #2437: the guest form only offers categories the tee rates; the clamp here
-  // is the backstop so nothing stores a category the tee lacks. It reads the
-  // latest tee through the ref, inside the updater, so a tee changed while the
-  // guest was being created still wins.
+  // `tee` is the guest's own category, unclamped. It is kept as a choice only
+  // when the guest's profile does not already say it.
   function addGuestPlayer(player: PlayerOption, tee: 'M' | 'D' | 'J') {
     setExtraPlayers((prev) =>
       prev.some((p) => p.id === player.id) ? prev : [...prev, player],
     );
-    setPlayerGenders((prev) => ({
-      ...prev,
-      [player.id]: clampGenderToTee(tee, teeGenderAvailabilityRef.current, player.gender),
-    }));
+    const choice = storedTeeChoice(tee, player, ALL_TEE_GENDERS);
+    if (choice) setPlayerCategory(player.id, choice);
     setSelectedPlayerIds((prev) =>
       prev.includes(player.id) ? prev : [...prev, player.id],
     );
@@ -2353,8 +2273,8 @@ export function useGameFormState({
     setCourseId,
     teeBoxId,
     setTeeBoxId,
-    playerGenders,
-    setPlayerGenders,
+    categoryChoices,
+    setPlayerCategory,
     // #3105
     playerTeeBoxes,
     setPlayerTeeBox,

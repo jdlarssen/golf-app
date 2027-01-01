@@ -206,8 +206,10 @@ export type InitialValues = {
   side_disabled_categories?: readonly SideCategoryId[];
   /** Lås feltene (når status er active/finished). */
   lock_side_tournament?: boolean;
-  /** Per-player tee selection. Missing key defaults to 'M' in the form state. */
+  /** The category each player of a saved round has. The form works out which ones the organiser chose. */
   player_genders?: Record<string, 'M' | 'D' | 'J'>;
+  /** A wizard draft's own: only the categories the organiser chose. Wins over `player_genders`. */
+  player_category_choices?: Record<string, 'M' | 'D' | 'J'>;
   /**
    * #3105: a player's own tee where it differs from the round's (pid → tee
    * id). A missing key = the round's tee.
