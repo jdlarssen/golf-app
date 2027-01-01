@@ -17,7 +17,6 @@ import { EmailInviteScope, UntilRefused } from '@/components/ui/EmailInviteForm'
 import { InviteForm } from './_components/InviteForm';
 type SearchParams = Promise<{
   status?: string | string[];
-  email?: string | string[];
   name?: string | string[];
   error?: string | string[];
   q?: string | string[];
@@ -68,14 +67,13 @@ export default async function SpillerePage({
 
   const params = await searchParams;
   const status = first(params.status);
-  const email = first(params.email) ?? '';
   const name = first(params.name) ?? '';
   const errorCode = first(params.error);
   const errorMessage = errorCode
     ? t(`errors.${errorCode}` as Parameters<typeof t>[0])
     : undefined;
   const successMessage = status
-    ? t(`success.${status}` as Parameters<typeof t>[0], { email, name })
+    ? t(`success.${status}` as Parameters<typeof t>[0], { name })
     : undefined;
   const searchQuery = first(params.q) ?? '';
   const vis = first(params.vis);

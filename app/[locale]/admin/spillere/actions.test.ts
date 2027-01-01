@@ -96,7 +96,7 @@ describe('sendInvitation — honeypot', () => {
 
     // Bot sees a "sent" status — same shape as the happy path.
     expect(lastRedirect()).toBe(
-      '/admin/spillere?status=sent&email=bot%40example.com',
+      '/admin/spillere?status=sent',
     );
 
     // Critical: no DB write, no mail, no auth lookup.
@@ -104,6 +104,26 @@ describe('sendInvitation — honeypot', () => {
     expect(supabaseMock.auth.getUser).not.toHaveBeenCalled();
     expect(sendInviteNotificationMock).not.toHaveBeenCalled();
     expect(adminClientMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('sendInvitation — a saved invitation', () => {
+  // The waiting list under the receipt shows the address, also when the mail failed.
+  it.each([
+    ['the mail went out: the same receipt as the honeypot gives', null, '/admin/spillere?status=sent'],
+    ['the mail failed: the row stays, and the list has «Send på nytt»', new Error('Resend 500'), '/admin/spillere?error=mail_failed'],
+  ])('%s', async (_what, mailError, target) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    if (mailError) sendInviteNotificationMock.mockRejectedValueOnce(mailError);
+    supabaseMock = buildSupabaseMock([{ error: null }], { email_is_invited: false });
+    const { sendInvitation } = await import('./actions');
+
+    await expect(sendInvitation(null, fd({ email: 'Ny@Example.com' }))).rejects.toBeInstanceOf(RedirectError);
+
+    expect(lastRedirect()).toBe(target);
+    const inserts = supabaseMock.__fromCalls.filter((c) => c.method === 'insert');
+    expect(inserts).toHaveLength(1);
+    expect(sendInviteNotificationMock).toHaveBeenCalledWith(expect.objectContaining({ to: 'ny@example.com' }));
   });
 });
 
@@ -210,7 +230,7 @@ describe('resendInvitation — the deadline follows the mail (#1381)', () => {
       expiresAt: patch.expires_at,
     });
     expect(lastRedirect()).toBe(
-      '/admin/spillere?status=resent&email=sen%40example.com',
+      '/admin/spillere?status=resent',
     );
   });
 
@@ -319,7 +339,7 @@ describe('resendInvitation — a game invitation keeps the game terms (#2212)', 
       gameMode: 'stableford',
     });
     expect(lastRedirect()).toBe(
-      '/admin/spillere?status=resent&email=spiller%40example.com',
+      '/admin/spillere?status=resent',
     );
   });
 
@@ -351,7 +371,7 @@ describe('resendInvitation — a game invitation keeps the game terms (#2212)', 
   // #3174: the login gives no roster spot on a round that matches read.
   it.each([
     ['a round that matches read', { data: [{ id: 'match-1' }] }, '/admin/spillere?error=resend_cup_round', 0],
-    ['an ordinary cup match', { data: [] }, '/admin/spillere?status=resent&email=spiller%40example.com', 1],
+    ['an ordinary cup match', { data: [] }, '/admin/spillere?status=resent', 1],
     ['a round whose matches can not be read', { data: null, error: { message: 'timeout' } }, '/admin/spillere?error=resend_failed', 0],
   ])('%s', async (_what, matches, target, sent) => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -394,7 +414,7 @@ describe('resendInvitation — a game invitation keeps the game terms (#2212)', 
     ).rejects.toBeInstanceOf(RedirectError);
 
     expect(lastRedirect()).toBe(
-      '/admin/spillere?status=resend_held&email=spiller%40example.com',
+      '/admin/spillere?status=resend_held',
     );
     expect(
       supabaseMock.__fromCalls.filter((c) => c.method === 'update'),
@@ -402,7 +422,7 @@ describe('resendInvitation — a game invitation keeps the game terms (#2212)', 
     expect(sendInviteNotificationMock).not.toHaveBeenCalled();
   });
 
-  it('the mail throws after the extension: mail_failed with the address', async () => {
+  it('the mail throws after the extension: mail_failed', async () => {
     const consoleError = vi
       .spyOn(console, 'error')
       .mockImplementation(() => {});
@@ -427,7 +447,7 @@ describe('resendInvitation — a game invitation keeps the game terms (#2212)', 
     ).rejects.toBeInstanceOf(RedirectError);
 
     expect(lastRedirect()).toBe(
-      '/admin/spillere?error=mail_failed&email=spiller%40example.com',
+      '/admin/spillere?error=mail_failed',
     );
     consoleError.mockRestore();
   });
@@ -455,7 +475,7 @@ describe('withdrawInvitation — frees the e-mail of an unfinished account (audi
 
     await expect(withdrawInvitation(fd({ id: 'inv-1' }))).rejects.toBeInstanceOf(RedirectError);
 
-    expect(lastRedirect()).toBe('/admin/spillere?status=withdrawn&email=Ola_N%40Example.test');
+    expect(lastRedirect()).toBe('/admin/spillere?status=withdrawn');
     expect(lookupUserByEmailMock).toHaveBeenCalledWith('Ola_N@Example.test');
     expect(listUsers).not.toHaveBeenCalled();
     if (deleted) expect(deleteUser).toHaveBeenCalledWith('u-9');

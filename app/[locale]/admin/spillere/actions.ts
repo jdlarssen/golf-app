@@ -49,6 +49,8 @@ async function loadAdminContext() {
  * A refusal is the answer to the form, with the address as typed (#3199). A
  * saved invitation redirects, also when its mail failed: the row stands in the
  * list, and «Send på nytt» is there.
+ *
+ * No receipt on this page carries the address: the waiting list shows it.
  */
 export async function sendInvitation(
   _before: RefusedEmail | null,
@@ -66,8 +68,7 @@ export async function sendInvitation(
   const honeypot = String(formData.get('website') ?? '').trim();
   if (honeypot) {
     console.warn('[honeypot] silent reject', { route: 'invite' });
-    const qs = new URLSearchParams({ status: 'sent', email });
-    redirect({ href: `/admin/spillere?${qs.toString()}`, locale });
+    redirect({ href: '/admin/spillere?status=sent', locale });
   }
 
   if (!email) return { reason: 'email_required', email: typed };
@@ -112,12 +113,10 @@ export async function sendInvitation(
     await sendInviteNotification({ to: email, invitedByName, inviteToken, expiresAt });
   } catch (err) {
     console.error('[admin/spillere] notification mail failed', err);
-    const qs = new URLSearchParams({ error: 'mail_failed', email });
-    redirect({ href: `/admin/spillere?${qs.toString()}`, locale });
+    redirect({ href: '/admin/spillere?error=mail_failed', locale });
   }
 
-  const qs = new URLSearchParams({ status: 'sent', email });
-  redirect({ href: `/admin/spillere?${qs.toString()}`, locale });
+  redirect({ href: '/admin/spillere?status=sent', locale });
 }
 
 export async function resendInvitation(formData: FormData) {
@@ -187,8 +186,7 @@ export async function resendInvitation(formData: FormData) {
     // sendHeldGameInvites gives the invitation a new deadline and mails it
     // when the game is published, also when it has expired meanwhile.
     if (game.status === 'draft') {
-      const qs = new URLSearchParams({ status: 'resend_held', email: inv.email });
-      redirect({ href: `/admin/spillere?${qs.toString()}`, locale });
+      redirect({ href: '/admin/spillere?status=resend_held', locale });
     }
 
     const { data: inviter, error: inviterError } = await supabase
@@ -231,12 +229,10 @@ export async function resendInvitation(formData: FormData) {
     redirect({ href: '/admin/spillere?error=resend_failed', locale });
   }
   if (outcome === 'mail_failed') {
-    const qs = new URLSearchParams({ error: 'mail_failed', email: inv.email });
-    redirect({ href: `/admin/spillere?${qs.toString()}`, locale });
+    redirect({ href: '/admin/spillere?error=mail_failed', locale });
   }
 
-  const qs = new URLSearchParams({ status: 'resent', email: inv.email });
-  redirect({ href: `/admin/spillere?${qs.toString()}`, locale });
+  redirect({ href: '/admin/spillere?status=resent', locale });
 }
 
 export async function withdrawInvitation(formData: FormData) {
@@ -317,6 +313,5 @@ export async function withdrawInvitation(formData: FormData) {
     console.error('[admin/spillere] auth orphan cleanup failed', err);
   }
 
-  const qs = new URLSearchParams({ status: 'withdrawn', email: inv.email });
-  redirect({ href: `/admin/spillere?${qs.toString()}`, locale });
+  redirect({ href: '/admin/spillere?status=withdrawn', locale });
 }

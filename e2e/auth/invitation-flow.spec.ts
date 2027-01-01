@@ -138,13 +138,11 @@ test.describe('Full invitation flow (admin → OTP → profile → first round) 
       await emailInput.fill(INVITEE_EMAIL);
       await adminPage.getByRole('button', { name: 'Send invitasjon' }).click();
 
-      // sendInvitation redirecter til /admin/spillere?status=sent&email=...
-      // success-banner bekrefter happy path. Banneret inneholder invitee-eposten
-      // (data, ikke copy), så vi asserter den i stedet for den norske teksten.
-      await expect(adminPage).toHaveURL(/status=sent/, { timeout: 15_000 });
-      await expect(adminPage.getByTestId('success-banner')).toContainText(
-        INVITEE_EMAIL,
-      );
+      // sendInvitation redirecter til /admin/spillere?status=sent, med kvittering.
+      // Adressen står i ventelista, ikke i kvitteringen eller i sideadressen.
+      await expect(adminPage).toHaveURL(/\/admin\/spillere\?status=sent$/, { timeout: 15_000 });
+      await expect(adminPage.getByTestId('success-banner')).toBeVisible();
+      await expect(adminPage.getByText(INVITEE_EMAIL, { exact: true })).toBeVisible();
     });
 
     await test.step('Phase 3: Verifiser at invitation-rad finnes via service-role', async () => {
