@@ -4,6 +4,7 @@ import {
   isPlausibleInviteEmail,
   normalizeInviteEmail,
   parseInviteEmailList,
+  settleTypedInviteEmail,
 } from './inviteEmail';
 
 describe('normalizeInviteEmail / isPlausibleInviteEmail', () => {
@@ -38,5 +39,19 @@ describe('parseInviteEmailList', () => {
 
   it('ignores values that are not text (a File from FormData)', () => {
     expect(parseInviteEmailList([new Blob(['x']), 'a@example.com'])).toEqual(['a@example.com']);
+  });
+});
+
+describe('settleTypedInviteEmail (#3199)', () => {
+  const added = ['ola@example.com'];
+  it.each([
+    ['an empty field', '  ', 3, { kind: 'none' }],
+    ['a new address', ' Kari@Example.com ', 3, { kind: 'add', email: 'kari@example.com' }],
+    ['an address already on the list', 'OLA@example.com', 1, { kind: 'none' }],
+    ['something that is not an address', 'kari', 3, { kind: 'blocked', reason: 'invalid' }],
+    ['not an address and no room', 'kari', 1, { kind: 'blocked', reason: 'invalid' }],
+    ['a new address with no room', 'kari@example.com', 1, { kind: 'blocked', reason: 'noRoom' }],
+  ])('%s', (_name, raw, room, expected) => {
+    expect(settleTypedInviteEmail(raw, { added, room })).toEqual(expected);
   });
 });

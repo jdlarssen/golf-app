@@ -40,3 +40,27 @@ export function parseInviteEmailList(raw: readonly unknown[]): string[] {
   }
   return out;
 }
+
+/** What to do with an address that is typed, but not added, when the organiser moves on. */
+export type TypedInviteEmail =
+  | { kind: 'none' }
+  | { kind: 'add'; email: string }
+  | { kind: 'blocked'; reason: 'invalid' | 'noRoom' };
+
+/**
+ * #3199: an address left in the wizard's field is never dropped in silence. A
+ * valid one is added, one that is already on the list needs nothing, and the
+ * rest stops the step with the reason.
+ *
+ * `room` is `inviteEmailRoom(...)`: how many addresses the format has room for.
+ */
+export function settleTypedInviteEmail(
+  raw: string,
+  { added, room }: { added: readonly string[]; room: number },
+): TypedInviteEmail {
+  const email = normalizeInviteEmail(raw);
+  if (email === '' || added.includes(email)) return { kind: 'none' };
+  if (!isPlausibleInviteEmail(email)) return { kind: 'blocked', reason: 'invalid' };
+  if (added.length >= room) return { kind: 'blocked', reason: 'noRoom' };
+  return { kind: 'add', email };
+}
