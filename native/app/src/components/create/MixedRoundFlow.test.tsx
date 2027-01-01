@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, Dimensions, StyleSheet } from 'react-native';
 import type { MixedRoundPart } from '../../../../../lib/games/mixedRound';
 import { draftForTemplate } from '../../../../../lib/games/mixedRoundDraft';
+import { START_HOLE_NOTE } from '../../lib/formatSetupCopy';
 import { mixedRoundBack } from './MixedRoundFlow';
 import { MixedRoundGamePicker } from './MixedRoundGamePicker';
 import { MixedRoundPartSheet } from './MixedRoundPartSheet';
@@ -79,7 +80,7 @@ describe('«Oppsettet for runden»', () => {
     expect(screen.getByLabelText('Hull 1–6. Best ball. Selma og Aksel mot Tuva og Even')).toBeTruthy();
     expect(screen.getByLabelText('Hull 13–18. Alle mot alle. Laveste netto tar hullet. 3 poeng samlet')).toBeTruthy();
     expect(disabled('mixed-next')).toBe(false);
-    expect(screen.getByTestId('mixed-notes')).toBeTruthy();
+    expect(screen.getByTestId('mixed-notes')).toHaveTextContent(new RegExp(START_HOLE_NOTE));
     await fireEvent.press(screen.getByTestId('mixed-shuffle'));
     expect(onParts.mock.calls[0][0].map((p: { pairing?: string }) => p.pairing)).toEqual(['13-24', '14-23', undefined]);
     expect(announce).toHaveBeenCalledTimes(1);
