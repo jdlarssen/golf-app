@@ -4650,6 +4650,7 @@
       "addLengthCard": "+ Add length per tee",
       "teeLengthKicker": "Length (m)",
       "teeLengthAria": "{name}, length in metres",
+      "teeLengthWarning": "Unusually {length, select, short {short} other {long}} for a Norwegian {tee, select, mens {men's tee} ladies {women's tee} juniors {junior tee} mensLadies {men's and women's tee} mensJuniors {men's and junior tee} ladiesJuniors {women's and junior tee} other {tee for all genders}} ({min}–{max} m).",
       "pendingLabel": "Saving…",
       "addLadiesParButton": "+ Add ladies' par override",
       "addJuniorsParButton": "+ Add juniors' par override",

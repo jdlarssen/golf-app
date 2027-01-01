@@ -4650,6 +4650,7 @@
       "addLengthCard": "+ Legg til lengde per tee",
       "teeLengthKicker": "Lengde (m)",
       "teeLengthAria": "{name}, lengde i meter",
+      "teeLengthWarning": "{length, select, short {Uvanlig kort} other {Uvanlig lang}} for norsk {tee, select, mens {herretee} ladies {dametee} juniors {juniortee} mensLadies {dame-/herretee} mensJuniors {herre-/juniortee} ladiesJuniors {dame-/juniortee} other {tee for alle kjønn}} ({min}–{max} m).",
       "pendingLabel": "Lagrer …",
       "addLadiesParButton": "+ Legg til avvikende par for damer",
       "addJuniorsParButton": "+ Legg til avvikende par for junior",

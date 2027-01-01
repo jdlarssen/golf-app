@@ -1076,4 +1076,13 @@ describe('CourseForm — 9-hullsbane som spilles to ganger (#2484)', () => {
     expect(screen.getByRole('radio', { name: '9 hull, spilles to ganger' })).toBeEnabled();
     expect(screen.queryByText('Antall hull er låst fordi banen er brukt i en runde.')).toBeNull();
   });
+
+  it('a length far outside the usual range gets its sentence under the field (#3199)', () => {
+    const { container } = render(<CourseForm errorMessages={ERRORS} action={NO_OP} submitLabel="Lagre" />);
+    fireEvent.click(chip('Gul'));
+    fillMensRating(container);
+    fireEvent.click(screen.getByRole('button', { name: '+ Legg til lengde per tee' }));
+    setField(container, 'tee_0_length_meters', '4500');
+    expect(screen.getByText('Uvanlig kort for norsk herretee (5300–6600 m).')).toBeInTheDocument();
+  });
 });

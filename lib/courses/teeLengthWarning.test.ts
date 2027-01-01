@@ -1,6 +1,10 @@
+import { createTranslator } from 'next-intl';
 import { describe, it, expect } from 'vitest';
+import en from '@/messages/en.json';
+import no from '@/messages/no.json';
 import {
   getTeeLengthWarning,
+  type TeeLengthWarning,
   type TeeLengthWarningInput,
 } from './teeLengthWarning';
 
@@ -51,15 +55,15 @@ describe('getTeeLengthWarning', () => {
       ).toBeNull();
     });
 
-    it('warns "kort" below 5300', () => {
-      expect(getTeeLengthWarning({ ...mens, length_meters: '4500' })).toBe(
-        'Uvanlig kort for norsk herretee (5300–6600 m).',
+    it('warns «short» below 5300', () => {
+      expect(getTeeLengthWarning({ ...mens, length_meters: '4500' })).toEqual(
+        { length: 'short', tee: 'mens', min: 5300, max: 6600 },
       );
     });
 
-    it('warns "lang" above 6600', () => {
-      expect(getTeeLengthWarning({ ...mens, length_meters: '7500' })).toBe(
-        'Uvanlig lang for norsk herretee (5300–6600 m).',
+    it('warns «long» above 6600', () => {
+      expect(getTeeLengthWarning({ ...mens, length_meters: '7500' })).toEqual(
+        { length: 'long', tee: 'mens', min: 5300, max: 6600 },
       );
     });
   });
@@ -77,15 +81,15 @@ describe('getTeeLengthWarning', () => {
       ).toBeNull();
     });
 
-    it('warns "kort" below 4700', () => {
-      expect(getTeeLengthWarning({ ...ladies, length_meters: '4500' })).toBe(
-        'Uvanlig kort for norsk dametee (4700–5900 m).',
+    it('warns «short» below 4700', () => {
+      expect(getTeeLengthWarning({ ...ladies, length_meters: '4500' })).toEqual(
+        { length: 'short', tee: 'ladies', min: 4700, max: 5900 },
       );
     });
 
-    it('warns "lang" above 5900', () => {
-      expect(getTeeLengthWarning({ ...ladies, length_meters: '6100' })).toBe(
-        'Uvanlig lang for norsk dametee (4700–5900 m).',
+    it('warns «long» above 5900', () => {
+      expect(getTeeLengthWarning({ ...ladies, length_meters: '6100' })).toEqual(
+        { length: 'long', tee: 'ladies', min: 4700, max: 5900 },
       );
     });
   });
@@ -103,15 +107,15 @@ describe('getTeeLengthWarning', () => {
       ).toBeNull();
     });
 
-    it('warns "lang" above 5600', () => {
+    it('warns «long» above 5600', () => {
       expect(
         getTeeLengthWarning({ ...juniors, length_meters: '5700' }),
-      ).toBe('Uvanlig lang for norsk juniortee (4400–5600 m).');
+      ).toEqual({ length: 'long', tee: 'juniors', min: 4400, max: 5600 });
     });
 
-    it('warns "kort" below 4400', () => {
-      expect(getTeeLengthWarning({ ...juniors, length_meters: '4000' })).toBe(
-        'Uvanlig kort for norsk juniortee (4400–5600 m).',
+    it('warns «short» below 4400', () => {
+      expect(getTeeLengthWarning({ ...juniors, length_meters: '4000' })).toEqual(
+        { length: 'short', tee: 'juniors', min: 4400, max: 5600 },
       );
     });
   });
@@ -134,15 +138,15 @@ describe('getTeeLengthWarning', () => {
       ).toBeNull();
     });
 
-    it('warns "kort" below union min', () => {
-      expect(getTeeLengthWarning({ ...both, length_meters: '4500' })).toBe(
-        'Uvanlig kort for norsk dame-/herretee (4700–6600 m).',
+    it('warns «short» below union min', () => {
+      expect(getTeeLengthWarning({ ...both, length_meters: '4500' })).toEqual(
+        { length: 'short', tee: 'mensLadies', min: 4700, max: 6600 },
       );
     });
 
-    it('warns "lang" above union max', () => {
-      expect(getTeeLengthWarning({ ...both, length_meters: '6700' })).toBe(
-        'Uvanlig lang for norsk dame-/herretee (4700–6600 m).',
+    it('warns «long» above union max', () => {
+      expect(getTeeLengthWarning({ ...both, length_meters: '6700' })).toEqual(
+        { length: 'long', tee: 'mensLadies', min: 4700, max: 6600 },
       );
     });
   });
@@ -157,8 +161,8 @@ describe('getTeeLengthWarning', () => {
     };
 
     it('warns above union with herre-/juniortee text', () => {
-      expect(getTeeLengthWarning({ ...tee, length_meters: '6800' })).toBe(
-        'Uvanlig lang for norsk herre-/juniortee (4400–6600 m).',
+      expect(getTeeLengthWarning({ ...tee, length_meters: '6800' })).toEqual(
+        { length: 'long', tee: 'mensJuniors', min: 4400, max: 6600 },
       );
     });
   });
@@ -173,8 +177,8 @@ describe('getTeeLengthWarning', () => {
     };
 
     it('warns above union with dame-/juniortee text', () => {
-      expect(getTeeLengthWarning({ ...tee, length_meters: '6100' })).toBe(
-        'Uvanlig lang for norsk dame-/juniortee (4400–5900 m).',
+      expect(getTeeLengthWarning({ ...tee, length_meters: '6100' })).toEqual(
+        { length: 'long', tee: 'ladiesJuniors', min: 4400, max: 5900 },
       );
     });
   });
@@ -199,15 +203,15 @@ describe('getTeeLengthWarning', () => {
       ).toBeNull();
     });
 
-    it('warns "lang" above union with all-genders text', () => {
-      expect(getTeeLengthWarning({ ...all, length_meters: '7000' })).toBe(
-        'Uvanlig lang for norsk tee for alle kjønn (4400–6600 m).',
+    it('warns «long» above union with all-genders text', () => {
+      expect(getTeeLengthWarning({ ...all, length_meters: '7000' })).toEqual(
+        { length: 'long', tee: 'all', min: 4400, max: 6600 },
       );
     });
 
-    it('warns "kort" below union with all-genders text', () => {
-      expect(getTeeLengthWarning({ ...all, length_meters: '4000' })).toBe(
-        'Uvanlig kort for norsk tee for alle kjønn (4400–6600 m).',
+    it('warns «short» below union with all-genders text', () => {
+      expect(getTeeLengthWarning({ ...all, length_meters: '4000' })).toEqual(
+        { length: 'short', tee: 'all', min: 4400, max: 6600 },
       );
     });
   });
@@ -219,8 +223,8 @@ describe('getTeeLengthWarning', () => {
         slope_mens: '125',
         length_meters: '4500',
       };
-      expect(getTeeLengthWarning(tee)).toBe(
-        'Uvanlig kort for norsk herretee (5300–6600 m).',
+      expect(getTeeLengthWarning(tee)).toEqual(
+        { length: 'short', tee: 'mens', min: 5300, max: 6600 },
       );
     });
 
@@ -230,8 +234,8 @@ describe('getTeeLengthWarning', () => {
         course_rating_mens: '70.5',
         length_meters: '4500',
       };
-      expect(getTeeLengthWarning(tee)).toBe(
-        'Uvanlig kort for norsk herretee (5300–6600 m).',
+      expect(getTeeLengthWarning(tee)).toEqual(
+        { length: 'short', tee: 'mens', min: 5300, max: 6600 },
       );
     });
   });
@@ -260,5 +264,29 @@ describe('getTeeLengthWarning', () => {
         getTeeLengthWarning({ ...mens, length_meters: '   ' }),
       ).toBeNull();
     });
+  });
+});
+
+// #3199: the sentence stood in the code, in Norwegian, also for English readers.
+describe('the sentence, in both languages', () => {
+  const say = (locale: 'no' | 'en', warning: TeeLengthWarning) =>
+    locale === 'no'
+      ? createTranslator({ locale, messages: no, namespace: 'courseForm.form' })('teeLengthWarning', warning)
+      : createTranslator({ locale, messages: en, namespace: 'courseForm.form' })('teeLengthWarning', warning);
+
+  it.each<[TeeLengthWarning['tee'], string, string]>([
+    ['mens', 'herretee', "men's tee"],
+    ['ladies', 'dametee', "women's tee"],
+    ['juniors', 'juniortee', 'junior tee'],
+    ['mensLadies', 'dame-/herretee', "men's and women's tee"],
+    ['mensJuniors', 'herre-/juniortee', "men's and junior tee"],
+    ['ladiesJuniors', 'dame-/juniortee', "women's and junior tee"],
+    ['all', 'tee for alle kjønn', 'tee for all genders'],
+  ])('%s', (tee, norwegian, english) => {
+    const range = { tee, min: 4400, max: 6600 };
+    expect(say('no', { length: 'short', ...range })).toBe(`Uvanlig kort for norsk ${norwegian} (4400–6600 m).`);
+    expect(say('no', { length: 'long', ...range })).toBe(`Uvanlig lang for norsk ${norwegian} (4400–6600 m).`);
+    expect(say('en', { length: 'short', ...range })).toBe(`Unusually short for a Norwegian ${english} (4400–6600 m).`);
+    expect(say('en', { length: 'long', ...range })).toBe(`Unusually long for a Norwegian ${english} (4400–6600 m).`);
   });
 });
