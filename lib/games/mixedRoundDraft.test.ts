@@ -180,6 +180,32 @@ describe('two best balls after each other have different teams', () => {
     expect(newPart('best_ball', { from, to }, parts)).toMatchObject({ pairing });
   });
 
+  it('singles made into best ball: new teams only when a neighbour has the same', () => {
+    const { parts } = MIXED_ROUND_READY_SETUPS.three_by_six;
+    expect(teams(edit(parts, 11, { game: 'best_ball' }))).toEqual([
+      '1–3 12-34', '4–6 all', '7–9 13-24', '10–12 12-34', '13–15 14-23', '16–18 all',
+    ]);
+    // The pair stays when it is free, and when the organiser picks it in the same change.
+    expect(changePart(singles(10, 18, PAR_3), { game: 'best_ball' }, [bestBall(1, 9)])).toEqual(bestBall(10, 18, PAR_3));
+    expect(changePart(singles(10, 18), { game: 'best_ball', pairing: '12-34' }, [bestBall(1, 9)])).toEqual(bestBall(10, 18));
+  });
+
+  it('a new part that was singles first', () => {
+    const others = [bestBall(1, 6), bestBall(7, 12, PAR_2), bestBall(13, 15, PAR_3)];
+    const first = newPart('singles', { from: 16, to: 18 }, others);
+    expect(first).toMatchObject(PAR_3);
+    expect(changePart(first, { game: 'best_ball' }, others)).toEqual(bestBall(16, 18));
+  });
+
+  it.each<[string, MixedRoundPartChange]>([
+    ['the holes', { to: 16 }],
+    ['the points', { points: 3 }],
+    ['per part', { per: 'part' }],
+    ['best ball again', { game: 'best_ball' }],
+  ])('a best ball keeps the teams the organiser gave it: %s', (_name, change) => {
+    expect(changePart(bestBall(10, 18), change, [bestBall(1, 9)])).toMatchObject({ pairing: '12-34' });
+  });
+
   it('«Bland lagene» keeps them different, through all three splits', () => {
     const parts = putPart([bestBall(1, 18)], all(12, 12));
     const once = shuffleTeams(parts);
@@ -222,7 +248,7 @@ describe('changing a part', () => {
     ['a moved point needs two holes', all(10, 18, { tie: 'carry' }), { to: 10 }, all(10, 10)],
     ['a moved point stays when it fits', all(10, 18, { tie: 'carry' }), { to: 11, points: 3 }, all(10, 11, { tie: 'carry', points: 3 })],
     ['half stays from singles to all against all', singles(10, 18, { tie: 'half' }), { game: 'all' }, all(10, 18, { tie: 'half' })],
-    ['best ball has no rule for a level hole', singles(10, 18, { tie: 'half', points: 4 }), { game: 'best_ball' }, bestBall(10, 18, { points: 4 })],
+    ['best ball has no rule for a level hole', singles(10, 18, { tie: 'half', points: 4, ...PAR_2 }), { game: 'best_ball' }, bestBall(10, 18, { points: 4, ...PAR_2 })],
     ['the pair stays between best ball and singles', bestBall(10, 18, { pairing: '14-23' }), { game: 'singles' }, singles(10, 18, { pairing: '14-23' })],
     ['the pair is suggested anew after all against all', all(10, 18), { game: 'best_ball' }, bestBall(10, 18, PAR_2)],
     ['the points for a part stay with another game', singles(10, 18, { per: 'part', points: 5 }), { game: 'all' }, all(10, 18, { per: 'part', points: 5 })],
