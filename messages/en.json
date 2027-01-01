@@ -1517,7 +1517,7 @@
         "gross": "gross",
         "playersWarn": "{selected} of {expected}. You can add more later.",
         "playersGuestsOnly": "Only guests. Guests can't log in, so nobody can enter scores. Join yourself, or add a player with an account.",
-        "emailInvites": "{count} invited by email",
+        "emailInvites": "{count} invited by email when you publish",
         "pendingProfiles": "{count, plural, one {1 awaiting profile} other {# awaiting profile}}",
         "source": {
           "invite": "Private",

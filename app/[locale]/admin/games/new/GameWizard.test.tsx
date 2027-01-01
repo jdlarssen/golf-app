@@ -132,7 +132,9 @@ function renderWizard({
   stepOneLead,
   currentUserId,
   teeOffNow,
+  initialIntent,
 }: {
+  initialIntent?: Parameters<typeof GameWizard>[0]['initialIntent'];
   currentUserId?: string;
   /** #2448/#2463: Oslo's «now» from the server. Left out → no quick-pick days. */
   teeOffNow?: string;
@@ -166,6 +168,7 @@ function renderWizard({
       backHref="/"
       stepOneLead={stepOneLead}
       teeOffNow={teeOffNow}
+      initialIntent={initialIntent}
     />,
   );
 }
@@ -2612,7 +2615,7 @@ describe('GameWizard: an address left in the e-mail field (#3199)', () => {
     clickNext();
     expectStep(5);
     expect(new FormData(document.querySelector('form')!).getAll('invite_email')).toEqual(['kari@example.test']);
-    expect(screen.getByTestId('ready-row-players')).toHaveTextContent('1 får invitasjon på e-post');
+    expect(screen.getByTestId('ready-row-players')).toHaveTextContent('1 får invitasjon på e-post når du publiserer');
   });
 
   it('an invalid one stops the step with the reason at the field', () => {
@@ -2686,5 +2689,55 @@ describe('GameWizard: an address left in the e-mail field (#3199)', () => {
     clickNext();
     expectStep(4);
     expect(field()).toHaveAccessibleDescription('Det er ikke plass til flere. Tøm feltet for å gå videre.');
+  });
+
+  it('«Klar?» counts only the addresses there is room for', () => {
+    renderWizard({
+      initialValues: {
+        game_mode: 'wolf',
+        players: ['u0', 'u1', 'u2'].map((user_id) => ({ user_id, team_number: null, flight_number: null })),
+      },
+    });
+    pickKompisIntent();
+    clickNext();
+    chooseCourse('course-1');
+    chooseTee('tee-1');
+    setTeeOff(FUTURE_TEE_OFF);
+    clickNext();
+    fireEvent.click(emailCard());
+    for (const email of ['kari@example.test', 'nina@example.test']) {
+      type(email);
+      fireEvent.click(screen.getByRole('button', { name: 'Legg til' }));
+    }
+    fireEvent.click(screen.getByRole('checkbox', { name: /spiller 4/i }));
+    clickNext();
+    expect(screen.getByTestId('ready-row-players')).toHaveTextContent('1 får invitasjon på e-post når du publiserer');
+  });
+
+  it('a cup match has no such field, and the step goes on as before', () => {
+    renderWizard({
+      initialIntent: 'kompis',
+      initialValues: {
+        tournament_id: 'cup-1',
+        game_mode: 'singles_matchplay',
+        lock_game_mode: true,
+        players: [
+          { user_id: 'u0', team_number: 1, flight_number: null },
+          { user_id: 'u1', team_number: 2, flight_number: null },
+        ],
+      },
+    });
+    clickNext();
+    clickNext();
+    chooseCourse('course-1');
+    chooseTee('tee-1');
+    setTeeOff(FUTURE_TEE_OFF);
+    clickNext();
+    expectStep(4);
+    expect(screen.queryByRole('button', { name: 'E-post' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Neste: sidene' }));
+    clickNext();
+    expectStep(5);
+    expect(screen.getByTestId('ready-row-players')).not.toHaveTextContent('e-post');
   });
 });
