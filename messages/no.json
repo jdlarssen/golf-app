@@ -8029,6 +8029,10 @@
         "title": "Vi finner ikke kontoen din",
         "body": "Du får verken månedsbrevet eller spørreskjemaer om ligaer fra oss."
       },
+      "failed": {
+        "title": "Noe gikk galt",
+        "body": "Vi fikk ikke meldt deg av. Vent litt, og trykk på knappen igjen."
+      },
       "invalid": {
         "title": "Lenken er ugyldig",
         "body": "Lenken er ugyldig eller har gått ut på dato.",

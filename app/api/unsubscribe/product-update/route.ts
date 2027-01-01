@@ -18,7 +18,8 @@ import { escapeHtml } from '@/lib/mail/escapeHtml';
 //
 // POST → selve avmeldingen. To avsendere:
 //        - knappen på siden (skjemafeltet `page=1`): svar med HTML-side.
-//          Gyldig token uten brukerrad (slettet konto): 404.
+//          Gyldig token uten brukerrad (slettet konto): 404. Svarer ikke
+//          basen: 500, og siden har knappen igjen (#3199).
 //        - RFC 8058 one-click fra mail-klienten: samme verifisering + DB-skriv,
 //          men 200 med tom body (mail-klienten venter ikke HTML).
 //
@@ -31,7 +32,8 @@ import { escapeHtml } from '@/lib/mail/escapeHtml';
 
 // `not_found` (#2054): the token is valid but the write matched 0 rows — the
 // account was hard-deleted after the mail went out. Never answer «meldt av».
-type UnsubscribeResult = 'ok' | 'invalid' | 'not_found';
+// `failed` (#3199): the link is fine, the write is not. Never «the link is invalid».
+type UnsubscribeResult = 'ok' | 'invalid' | 'not_found' | 'failed';
 
 async function unsubscribe(token: string | null): Promise<UnsubscribeResult> {
   if (!token) return 'invalid';
@@ -54,13 +56,13 @@ async function unsubscribe(token: string | null): Promise<UnsubscribeResult> {
       return 'not_found';
     }
     console.error('[unsubscribe/product-update] update failed', err);
-    return 'invalid';
+    return 'failed';
   }
 
   return 'ok';
 }
 
-const STATUS: Record<UnsubscribeResult, number> = { ok: 200, invalid: 400, not_found: 404 };
+const STATUS: Record<UnsubscribeResult, number> = { ok: 200, invalid: 400, not_found: 404, failed: 500 };
 
 const HTML_HEADERS = { 'content-type': 'text/html; charset=utf-8' };
 
@@ -91,7 +93,7 @@ export async function POST(request: NextRequest) {
 
   const result = await unsubscribe(token);
   if (fromPage) {
-    const html = await buildHtml(result, request.nextUrl.searchParams.get('locale'));
+    const html = await buildHtml(result, request.nextUrl.searchParams.get('locale'), token ?? '');
     return new NextResponse(html, { status: STATUS[result], headers: HTML_HEADERS });
   }
   return new NextResponse('', { status: STATUS[result] });
@@ -106,8 +108,8 @@ async function buildHtml(page: Page, locale: string | null, token = ''): Promise
   const title = t(`unsubscribePage.${page}.title`);
   const profile = (chunks: string) => `<a href="${mailUrl(locale, '/profile')}">${chunks}</a>`;
   const body =
-    page === 'confirm'
-      ? `<p>${t('unsubscribePage.confirm.body')}</p>
+    page === 'confirm' || page === 'failed'
+      ? `<p>${t(`unsubscribePage.${page}.body`)}</p>
        <form method="post" action="${escapeHtml(unsubscribePath(token, locale))}">
          <input type="hidden" name="page" value="1">
          <button type="submit" style="margin-top:8px;min-height:44px;padding:12px 24px;border:0;border-radius:999px;background:#1B4332;color:#ffffff;font-size:16px;font-weight:600;cursor:pointer;">${t('unsubscribePage.confirm.button')}</button>
