@@ -434,7 +434,7 @@ export function OrganiserSection({
           { userId: guest.id, teamNumber: null, flightNumber: null, tee: guest.tee },
         ]);
         if (!result.ok) {
-          const text = describeAddGuestRowsFailure(result.reason);
+          const text = describeAddGuestRowsFailure(result.reason, guest.name);
           // Skjemaet går bort når runden er startet, og setningen med det (#3199).
           if (result.reason === 'game_locked') setNotice(text, STARTED);
           return text;

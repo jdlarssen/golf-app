@@ -1706,6 +1706,16 @@ describe('OrganiserSection — trykk med tastaturet oppe', () => {
     }
   });
 
+  it('en gjest fra før som har fått konto: skjemaet sier hvem, og hva du gjør', async () => {
+    jest.mocked(addGuestRows).mockResolvedValueOnce({ ok: false, reason: 'not_guest' });
+    jest.mocked(fetchEarlierGuests).mockResolvedValueOnce([{ id: 'bo', name: 'Bo', hcpIndex: 18.4, tee: 'M' }]);
+    await openList();
+    await fireEvent.press(screen.getByTestId('organiser-guest-toggle'));
+    await fireEvent.press(screen.getByTestId('organiser-guest-form-earlier-bo'));
+    await fireEvent.press(screen.getByTestId('organiser-guest-form-submit'));
+    expect(screen.getByText('Bo har trolig fått egen konto. Legg til personen som spiller.')).toBeTruthy();
+  });
+
   it('gjesteskjemaet: feiler det, virker et nytt trykk', async () => {
     jest.mocked(createGuest).mockResolvedValue({ ok: false, reason: 'db_error' } as never);
     await openList();

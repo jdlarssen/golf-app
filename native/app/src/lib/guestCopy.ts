@@ -97,8 +97,11 @@ export function describeCreateGuestFailure(reason: CreateGuestFailure): string {
   }
 }
 
+/** #3199: `not_guest`. Svaret er det samme når oppslaget av gjesten feiler, derfor «trolig». */
+export const guestHasAccount = (name: string) => `${name} har trolig fått egen konto.`;
+
 /** Hvorfor gjesten ikke kom inn i runden under «Styr spillere». */
-export function describeAddGuestRowsFailure(reason: AddGuestRowsFailure): string {
+export function describeAddGuestRowsFailure(reason: AddGuestRowsFailure, name = 'Gjesten'): string {
   switch (reason) {
     case 'offline':
     case 'network':
@@ -115,10 +118,11 @@ export function describeAddGuestRowsFailure(reason: AddGuestRowsFailure): string
     // Samme setning som «Legg til spiller» gir når formatet er fullt.
     case 'game_full':
       return 'Formatet har ikke plass til flere spillere.';
+    case 'not_guest':
+      return `${guestHasAccount(name)} Legg til personen som spiller.`;
     // Ordrett fra `game.players.errorMessages.guest_roster_insert_failed`.
     case 'invalid_body':
     case 'forbidden':
-    case 'not_guest':
     case 'foreign_guest':
     case 'not_found':
     case 'db_players':

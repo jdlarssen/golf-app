@@ -17,10 +17,11 @@
 // feil kan snike seg ut som `undefined`.
 import { MODE_LABELS } from '../../../../lib/scoring/modes/types';
 import type { CreateGameFailure } from '../data/createGame';
+import { guestHasAccount } from './guestCopy';
 import { PROFILE_TEXT } from './profileCopy';
 import { OFFLINE_NOTE } from './rosterCopy';
 
-export function describeCreateGameFailure(error: CreateGameFailure): string {
+export function describeCreateGameFailure(error: CreateGameFailure, guestName = 'En av gjestene'): string {
   switch (error) {
     // ── Speilet fra wizard.errors.* ────────────────────────────────────────
     case 'name_required':
@@ -139,6 +140,8 @@ export function describeCreateGameFailure(error: CreateGameFailure): string {
     // trykk lager ikke en runde til.
     case 'db_guests':
       return 'Klarte ikke å lagre gjestene. Prøv igjen om litt.';
+    case 'not_guest':
+      return `${guestHasAccount(guestName)} Ta gjesten ut, og legg til personen som spiller.`;
     case 'orphan_game':
       return 'Spillerne ble ikke lagret, og vi fikk ikke ryddet bort spillet. Se om det ligger under «Mine spill» — da kan du slette det og prøve på nytt.';
   }
