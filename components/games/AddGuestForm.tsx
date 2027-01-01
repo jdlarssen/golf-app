@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { EarlierGuests } from '@/components/games/EarlierGuests';
+import { SameNameHint } from '@/components/games/SameNameHint';
 import { useTypedGuest, type GuestInRound } from '@/components/games/useTypedGuest';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import type { EarlierGuest } from '@/lib/games/earlierGuests';
@@ -41,7 +42,7 @@ export function AddGuestForm({
   inRound = NOBODY,
 }: Props) {
   const t = useTranslations('game.players.guestForm');
-  const { name, hcp, tee, change, setTee, offered, isUnread, again, pick, clear } = useTypedGuest(earlierGuests, inRound);
+  const { name, hcp, tee, change, setTee, offered, isUnread, again, pick, clear, sameName } = useTypedGuest(earlierGuests, inRound);
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     const form = formRef.current;
@@ -106,6 +107,7 @@ export function AddGuestForm({
             <option value="J">{t('teeJuniors')}</option>
           </select>
         </div>
+        <SameNameHint hint={sameName} />
         <SubmitButton
           disabled={disabled}
           pendingLabel={t('submitPending')}

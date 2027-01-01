@@ -3311,7 +3311,9 @@
         "teeLadies": "Dame",
         "teeJuniors": "Junior",
         "submitButton": "Legg til gjest",
-        "submitPending": "Legger til …"
+        "submitPending": "Legger til …",
+        "sameName": "Det er alt en {name} her. Legg til etternavn, så ser dere forskjell.",
+        "sameFullName": "Det er alt en {name} her. Skriv navnet litt annerledes, så ser dere forskjell."
       },
       "guestClaim": {
         "section": "Send resultatet til gjesten",

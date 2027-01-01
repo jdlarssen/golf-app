@@ -2834,6 +2834,21 @@ describe('GameWizard: «+ Gjest» (#3174)', () => {
     expect(guestCard()).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('a second guest with the same name: the form asks for a last name, and adds the guest anyway', async () => {
+    openGuestForm();
+    type(nameField(), 'Ola');
+    type(hcpField(), '12');
+    const HINT = 'Det er alt en Ola her. Legg til etternavn, så ser dere forskjell.';
+    expect(screen.queryByText(HINT)).toBeNull();
+    await add();
+    fireEvent.click(guestCard());
+    type(nameField(), 'Ola');
+    type(hcpField(), '20');
+    expect(screen.getByText(HINT)).toBeInTheDocument();
+    await add();
+    expect(createGuestForWizard).toHaveBeenCalledTimes(2);
+  });
+
   it('a changed handicap is a new guest', async () => {
     openGuestForm({ earlierGuests: [ANNA] });
     fireEvent.click(pill(ANNA_PILL)!);

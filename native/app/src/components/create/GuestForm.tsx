@@ -32,6 +32,7 @@ import type { TeeGenderAvailability } from '../../lib/teeChoice';
 import { FONTS, PILL, interLine, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 import { EarlierGuests, useGuestScroll, useListWhenIdle, type GuestsInRound } from './EarlierGuests';
+import { SameNameHint } from './SameNameHint';
 import { useShowStopped, type TypedGuest } from './useTypedGuest';
 
 const TEE_LABELS: Record<GuestTee, string> = {
@@ -46,6 +47,7 @@ export function GuestForm({
   disabled = false,
   earlierGuests,
   inRound = [],
+  names,
   onAdded,
   kicker = false,
   testID = 'guest-form',
@@ -60,6 +62,8 @@ export function GuestForm({
   earlierGuests: readonly EarlierGuest[];
   /** De som alt er i runden: de tilbys ikke over skjemaet. */
   inRound?: GuestsInRound;
+  /** Navnene på alle i runden, også de med konto. */
+  names: readonly (string | null)[];
   /**
    * Gjesten er laget. Gir en setning tilbake når neste steg feilet (raden i
    * runden), ellers ingenting, og da tømmes skjemaet. `more`: det er flere gjester
@@ -221,6 +225,8 @@ export function GuestForm({
             );
           })}
         </View>
+        {/* Mens gjesten legges til, kan det være gjesten selv som alt står der. */}
+        {busy ? null : <SameNameHint name={name} names={names} style={styles.hint} testID={`${testID}-same-name`} />}
         {error ? (
           <Text style={ui.error} testID={`${testID}-error`} accessibilityRole="alert">
             {error}

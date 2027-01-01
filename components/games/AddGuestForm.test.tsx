@@ -52,6 +52,19 @@ describe('AddGuestForm', () => {
     expect(screen.getByRole('button', { name: /^Anna,/ })).toHaveAttribute('aria-pressed', 'false');
   });
 
+  it('a name that is in the round already: asks for a last name, and the guest can still be added', async () => {
+    const action = vi.fn<(fd: FormData) => Promise<void>>(async () => {});
+    render(<AddGuestForm action={action} inRound={[{ id: 'ola', name: 'Ola' }]} />);
+    const HINT = 'Det er alt en Ola her. Legg til etternavn, så ser dere forskjell.';
+    fireEvent.change(screen.getByLabelText('Navn'), { target: { value: 'Ola Hansen' } });
+    expect(screen.queryByText(HINT)).toBeNull();
+    fireEvent.change(screen.getByLabelText('Navn'), { target: { value: 'Ola' } });
+    expect(screen.getByText(HINT)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Handicap'), { target: { value: '12' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Legg til gjest' })));
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+
   const guest = (i: number) => ({ id: `g${i}`, name: `Gjest ${i}`, hcpIndex: 9, tee: 'M' as const });
   const pills = () => screen.queryAllByRole('button', { name: /handicap/ });
 

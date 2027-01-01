@@ -34,6 +34,8 @@ export const GUEST_FORM = {
   teeJuniors: 'Junior',
   submitButton: 'Legg til gjest',
   submitPending: 'Legger til …',
+  sameName: 'Det er alt en {name} her. Legg til etternavn, så ser dere forskjell.',
+  sameFullName: 'Det er alt en {name} her. Skriv navnet litt annerledes, så ser dere forskjell.',
 } as const;
 
 /** En gjest er skrevet, men ikke lagt til (#3174). Samme setning i runden, cupen og på nettet. */
