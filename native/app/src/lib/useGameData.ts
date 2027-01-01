@@ -37,6 +37,11 @@ export interface GameBundleState {
    */
   notFound: boolean;
   loading: boolean;
+  /**
+   * En henting har svart, feilet eller gitt opp siden spillet ble åpnet. Før det kan
+   * `bundle` være telefonens lagrede runde (#3199).
+   */
+  answered: boolean;
   refresh: () => Promise<void>;
 }
 
@@ -68,6 +73,7 @@ export function useGameBundle(gameId: string): GameBundleState {
   const [errorText, setErrorText] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [answered, setAnswered] = useState(false);
   // Et spill som er borte, skal ikke komme tilbake fra cachen fordi den lokale
   // lesingen ble ferdig etter svaret fra serveren.
   const gone = useRef(false);
@@ -82,6 +88,7 @@ export function useGameBundle(gameId: string): GameBundleState {
     setErrorText(null);
     setNotFound(false);
     setLoading(true);
+    setAnswered(false);
   }
   const idRef = useRef(gameId);
   // Layout-effekt, ikke vanlig effekt: den kjører synkront etter commit, så en
@@ -164,7 +171,10 @@ export function useGameBundle(gameId: string): GameBundleState {
     } finally {
       clearTimeout(run.timer);
       inFlight.current.delete(run);
-      if (alive.current && idRef.current === gameId && mySeq >= appliedSeq.current) setLoading(false);
+      if (alive.current && idRef.current === gameId && mySeq >= appliedSeq.current) {
+        setLoading(false);
+        setAnswered(true);
+      }
     }
   }, [gameId]);
 
@@ -191,7 +201,7 @@ export function useGameBundle(gameId: string): GameBundleState {
   );
   useOnResume(refresh);
 
-  return { bundle, errorText, notFound, loading, refresh };
+  return { bundle, errorText, notFound, loading, answered, refresh };
 }
 
 /** Hele raden sammenlignes, så også putter og om slaget er sendt, kommer fram. */

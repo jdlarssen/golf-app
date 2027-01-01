@@ -175,7 +175,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   // er avsluttet, så besøket merker ingenting.
   useMarkVisitRead('gameFinish', gameId);
   const { userId } = useSession();
-  const { bundle, loading, refresh, notFound } = useGameBundle(gameId);
+  const { bundle, loading, answered, refresh, notFound } = useGameBundle(gameId);
   // #3199: leses når siden åpnes, så avslutningen aldri venter på det. `null` før
   // svaret er kommet: da åpnes tavla, som viser vei.
   const inKnockout = bundle !== null && endsInKnockout(bundle, userId);
@@ -451,10 +451,14 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   // under dem står over systemlinja, som bunnbaren lenger ned.
   const stateInsets = useSafeAreaInsets();
 
-  if (!bundle || !game) {
+  // #3199: telefonens lagrede runde kan være fra før kortene ble levert. Her velger
+  // arrangøren ut fra hvem som har levert, så den vises først når hentingen har svart
+  // eller gitt opp.
+  const waiting = !answered || (!bundle && loading);
+  if (!bundle || !game || waiting) {
     return (
-      <View style={ui.centered} testID={loading ? 'end-game-loading' : 'end-game-error'}>
-        {loading ? (
+      <View style={ui.centered} testID={waiting ? 'end-game-loading' : 'end-game-error'}>
+        {waiting ? (
           <ActivityIndicator color={colors.primary} />
         ) : (
           <GameLoadFailed notFound={notFound} text={END_GAME_TEXT.loadFailed} onRetry={() => void refresh()} />
