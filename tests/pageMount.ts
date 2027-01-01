@@ -27,21 +27,33 @@ export async function findMount<P>(
   return findMount(node.props.children, target, body);
 }
 
-/** A client whose reads answer by table, whatever filters are chained on. */
-export function readsByTable(rows: (table: string, columns: string) => unknown) {
+/**
+ * A client whose reads answer by table, whatever filters are chained on. A read that
+ * `fails` picks out answers with an error and no rows. `ids` is the list of an `.in()`.
+ */
+export function readsByTable(
+  rows: (table: string, columns: string, ids: readonly unknown[] | null) => unknown,
+  fails: (table: string, columns: string) => boolean = () => false,
+) {
   return {
     from(table: string) {
       let columns = '';
+      let ids: readonly unknown[] | null = null;
       const query: object = new Proxy(
         {},
         {
           get(_target, method) {
             if (method === 'then') {
               return (resolve: (result: unknown) => void) =>
-                resolve({ data: rows(table, columns), error: null, count: 0 });
+                resolve(
+                  fails(table, columns)
+                    ? { data: null, error: new Error(`read failed: ${table}`), count: null }
+                    : { data: rows(table, columns, ids), error: null, count: 0 },
+                );
             }
             return (...args: unknown[]) => {
               if (method === 'select') columns = String(args[0]);
+              if (method === 'in') ids = args[1] as readonly unknown[];
               return query;
             };
           },

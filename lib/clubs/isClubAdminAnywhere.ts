@@ -10,12 +10,14 @@ import { isClubExpired } from '@/lib/clubs/clubStatus';
  * separat i IntentSelector, så denne dekker kun klubb-admin-stien.
  *
  * Admin-client fordi `group_members`-RLS ellers ville krevd request-scoped
- * sesjon her; vi leser kun brukerens egne rader. Best-effort → `false` ved feil
- * (flisen forblir skjult, aldri en hard feil i opprett-flyten). En utløpt klubb
+ * sesjon her; vi leser kun brukerens egne rader. En utløpt klubb
  * teller ikke — en frossen klubb tilbyr ikke nye spill (samme regel som
  * klubb-velgeren i `getNewGameFormData`).
+ *
+ * Throws when the read fails: in the wizard «we could not read it» is not «you
+ * run no club».
  */
-export async function isClubAdminAnywhere(userId: string): Promise<boolean> {
+export async function readClubAdminAnywhere(userId: string): Promise<boolean> {
   if (!userId) return false;
   const admin = getAdminClient();
   const { data, error } = await admin
@@ -23,9 +25,16 @@ export async function isClubAdminAnywhere(userId: string): Promise<boolean> {
     .select('role, groups(valid_until)')
     .eq('user_id', userId)
     .in('role', ['owner', 'admin']);
-  if (error || !data) {
-    if (error) console.error('[isClubAdminAnywhere] lookup failed', error);
+  if (error) throw error;
+  return data.some((r) => r.groups !== null && !isClubExpired(r.groups.valid_until));
+}
+
+/** The same answer for a place that can do without it: `false` when the read fails. */
+export async function isClubAdminAnywhere(userId: string): Promise<boolean> {
+  try {
+    return await readClubAdminAnywhere(userId);
+  } catch (error) {
+    console.error('[isClubAdminAnywhere] lookup failed', error);
     return false;
   }
-  return data.some((r) => r.groups !== null && !isClubExpired(r.groups.valid_until));
 }

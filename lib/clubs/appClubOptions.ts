@@ -20,8 +20,8 @@ import {
  * cookie session). Every query is keyed on the caller's id from the token, so
  * members of clubs you are not in never come back.
  *
- * Best-effort like the web: a failed lookup gives no tile, never an error in
- * the create flow. Only the profile read throws, as the route's 500.
+ * Best-effort: a failed lookup gives no tile, never an error in the create flow.
+ * The web differs: there a failed read shows the error screen. Only the profile read throws, as the route's 500.
  */
 export async function getAppClubOptions(userId: string): Promise<AppClubOptions> {
   const admin = getAdminClient();

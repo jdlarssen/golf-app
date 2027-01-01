@@ -1,6 +1,7 @@
 import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { isClubExpired } from '@/lib/clubs/clubStatus';
+import { readInChunks } from '@/lib/notifications/inboxReads';
 import type { PlayerOption } from '@/app/[locale]/admin/games/new/GameForm';
 
 type MemberRow = { group_id: string; user_id: string };
@@ -27,7 +28,8 @@ const EMPTY: ClubMemberOptions = { memberIdsByClub: {}, options: [] };
  * Klubbmedlemmene i brukerens ikke-utløpte klubber, som picker-kilde for
  * klubb-intent i opprett-veiviseren (#464). Speiler `getFriendPlayerOptions`:
  * admin-client (users-RLS skjuler med-medlemmer du aldri har delt spill med),
- * ingen e-post (#435), best-effort → tomt ved feil.
+ * ingen e-post (#435). Throws when a read fails, for the same reason: empty means
+ * «no club, or no other members». The member ids go in slices.
  *
  * Returnerer både `memberIdsByClub` (til `selectablePlayers`-filtrering) og
  * `options` (slik non-admin-rosteren kan merges, ellers ville medlemmer som
@@ -43,11 +45,7 @@ export async function getClubMemberPlayerOptions(
     .from('group_members')
     .select('group_id, groups(valid_until)')
     .eq('user_id', userId);
-  if (clubsErr || !myClubs) {
-    if (clubsErr)
-      console.error('[getClubMemberPlayerOptions] club lookup failed', clubsErr);
-    return EMPTY;
-  }
+  if (clubsErr) throw clubsErr;
   const clubIds = myClubs
     .filter((r) => r.groups !== null && !isClubExpired(r.groups.valid_until))
     .map((r) => r.group_id);
@@ -59,30 +57,22 @@ export async function getClubMemberPlayerOptions(
     .select('group_id, user_id')
     .in('group_id', clubIds)
     .returns<MemberRow[]>();
-  if (membersErr || !members) {
-    if (membersErr)
-      console.error('[getClubMemberPlayerOptions] member lookup failed', membersErr);
-    return EMPTY;
-  }
+  if (membersErr) throw membersErr;
   const memberIdsByClub: Record<string, string[]> = {};
   const memberUserIds = new Set<string>();
   for (const m of members) {
     (memberIdsByClub[m.group_id] ??= []).push(m.user_id);
     memberUserIds.add(m.user_id);
   }
-  if (memberUserIds.size === 0) return { memberIdsByClub, options: [] };
 
   // 3. Medlemmenes spiller-felt (e-post-fri, #435).
-  const { data: users, error: usersErr } = await admin
-    .from('users')
-    .select('id, name, nickname, hcp_index, profile_completed_at, gender, level')
-    .in('id', [...memberUserIds])
-    .returns<MemberUserRow[]>();
-  if (usersErr || !users) {
-    if (usersErr)
-      console.error('[getClubMemberPlayerOptions] user lookup failed', usersErr);
-    return { memberIdsByClub, options: [] };
-  }
+  const users = await readInChunks([...memberUserIds], (slice) =>
+    admin
+      .from('users')
+      .select('id, name, nickname, hcp_index, profile_completed_at, gender, level')
+      .in('id', slice)
+      .returns<MemberUserRow[]>(),
+  );
   const options: PlayerOption[] = users.map((u) => ({
     id: u.id,
     name: u.name,

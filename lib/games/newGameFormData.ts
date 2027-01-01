@@ -1,5 +1,5 @@
 import 'server-only';
-import { withoutForeignGuests } from '@/lib/games/guestOwnership';
+import { withoutForeignGuestsOrThrow } from '@/lib/games/guestOwnership';
 import { cache } from 'react';
 import { getServerClient } from '@/lib/supabase/server';
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -67,11 +67,12 @@ async function callerIsAdmin(
   supabase: Awaited<ReturnType<typeof getServerClient>>,
   userId: string,
 ): Promise<boolean> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('users')
     .select('is_admin')
     .eq('id', userId)
     .maybeSingle<{ is_admin: boolean }>();
+  if (error) throw error;
   return data?.is_admin === true;
 }
 
@@ -90,12 +91,18 @@ async function callerIsAdmin(
  * the admin client). Keep this a primitive boolean (not an
  * options object) so `cache` dedupes by value — `/opprett-spill` calls this
  * twice in one request, and an object literal would miss the cache each time.
+ *
+ * Every read throws when it fails, so the page shows the error screen. A list that is
+ * short because a read failed looks like «you have none», and the wizard would drop
+ * the missing players from a saved draft.
  */
 export const getNewGameFormData = cache(async (includeEmail = true) => {
   const supabase = await getServerClient();
   const {
     data: { user },
+    error: userError,
   } = await supabase.auth.getUser();
+  if (userError) throw userError;
   // #2207: users.email is not readable through the user's own session. The
   // e-post roster is an admin surface: only when the caller's own row says
   // is_admin does the roster read go through the admin client (an admin sees
@@ -162,6 +169,7 @@ export const getNewGameFormData = cache(async (includeEmail = true) => {
 
   if (coursesResult.error) throw coursesResult.error;
   if (usersResult.error) throw usersResult.error;
+  if (clubsResult.error) throw clubsResult.error;
 
   const rosterIds = coPlayerIds && user ? new Set([user.id, ...coPlayerIds]) : null;
   const rosterRows = (usersResult.data ?? []).filter(
@@ -222,7 +230,7 @@ export const getNewGameFormData = cache(async (includeEmail = true) => {
   // Audit 20.11 (0251): the picker offers a guest only to the one who made
   // it or already has it in a round of their own (admins: any). Sharing a
   // round with someone else's guest is not enough, and the save refuses it.
-  const pickerPlayers = user ? await withoutForeignGuests(user.id, players) : players;
+  const pickerPlayers = user ? await withoutForeignGuestsOrThrow(user.id, players) : players;
 
   // Flat klubb-liste sortert på navn. `groups` er en many-to-one-embed og
   // kommer som et objekt, men en tom rad hoppes over likevel: RLS kan skjule

@@ -2,13 +2,13 @@ import 'server-only';
 import { getNewGameFormData } from '@/lib/games/newGameFormData';
 import { getFormatsForIntent } from '@/lib/formats/getFormatsForIntent';
 import { getFormatGuideEntries } from '@/lib/formats/buildFormatGuide';
-import { getFriendIds } from '@/lib/friends/getFriendIds';
+import { readFriendIds } from '@/lib/friends/getFriendIds';
 import { getClubMemberPlayerOptions } from '@/lib/clubs/getClubMemberPlayerOptions';
 import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import { orderPickerPlayers, pickerStatsIds } from '@/lib/wizard/pickerOrder';
 import { getPickerOrderStats } from '@/lib/wizard/pickerOrderStats';
 import { getCreateGamePlayerRoster } from '@/lib/games/getCreateGamePlayerRoster';
-import { isClubAdminAnywhere } from '@/lib/clubs/isClubAdminAnywhere';
+import { readClubAdminAnywhere } from '@/lib/clubs/isClubAdminAnywhere';
 import { teeOffNowLocal } from '@/lib/games/teeOffQuickPicks';
 import { getRecentCourses } from '@/lib/wizard/recentCourses';
 import type { RecentCourse } from '@/lib/wizard/recentCourseCards';
@@ -37,8 +37,9 @@ export async function getCourseAndTimeData(
  *
  * Alle kildene er server-only mot samme cookie-scopede klient, og
  * format-katalogene ligger bak `unstable_cache` (24t), så oppslaget er billig.
- * Venne- og klubb-oppslagene er best-effort: en feil der skal ikke ta ned
- * veiviseren, den gjør bare spiller-velgeren tommere.
+ * A failed read throws and the page shows the error screen: the wizard must not
+ * open on a list that is short because we could not read it
+ * (`getCreateGamePlayerRoster`).
  */
 export async function getWizardMountData() {
   const userId = await getProxyVerifiedUserId();
@@ -57,15 +58,12 @@ export async function getWizardMountData() {
     await Promise.all([
       getNewGameFormData(),
       // #464: vennene til brukeren — picker-kilde for kompis/cup. Bare
-      // godkjente vennskap (0252). Best-effort — tom liste ved feil.
-      userId ? getFriendIds(userId).catch(() => []) : Promise.resolve([]),
+      // godkjente vennskap (0252).
+      userId ? readFriendIds(userId) : Promise.resolve([]),
       // #464: klubbmedlemmer — picker-kilde for klubb-intent. Admin-rosteren
       // (hele basen) inneholder allerede medlemmene, så vi trenger bare id-mappet.
       userId
-        ? getClubMemberPlayerOptions(userId).catch(() => ({
-            memberIdsByClub: {},
-            options: [],
-          }))
+        ? getClubMemberPlayerOptions(userId)
         : Promise.resolve({ memberIdsByClub: {}, options: [] }),
       getCourseAndTimeData(userId),
     ]);
@@ -123,7 +121,7 @@ export async function getOrganiserWizardMountData(userId: string) {
       // PlayerShortageBanner på /opprett-spill teller — så banneret og velgeren
       // aldri er uenige.
       getCreateGamePlayerRoster(userId),
-      isClubAdminAnywhere(userId),
+      readClubAdminAnywhere(userId),
       getCourseAndTimeData(userId),
     ]);
   return {
