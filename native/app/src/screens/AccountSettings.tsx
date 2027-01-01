@@ -32,12 +32,13 @@ import {
   AppState,
   Linking,
   Platform,
-  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SearchScrollView } from '../components/KeyboardInset';
+import { NoticeText } from '../components/NoticeText';
 import { DesignSwitch, listSwitchOffColor } from '../components/DesignSwitch';
 import { PageTitle } from '../components/PageTitle';
 import { SettingList, SettingRow } from '../components/SettingRow';
@@ -221,7 +222,7 @@ export function AccountSettings({ navigation }: ScreenProps<'AccountSettings'>) 
   }, [askAboutUnsent]);
 
   return (
-    <ScrollView
+    <SearchScrollView
       // #1954 D3: luften under innholdet står over systemlinja (navigasjonslinja på Android, hjemindikatoren på iPhone).
       contentContainerStyle={[styles.scroll, { paddingBottom: 20 + insets.bottom, backgroundColor: colors.bg }]}
       testID="account-settings-screen"
@@ -274,19 +275,19 @@ export function AccountSettings({ navigation }: ScreenProps<'AccountSettings'>) 
       </SettingList>
 
       {exportNote ? (
-        <Text style={[ui.error, styles.note]} testID="account-export-error">
+        <NoticeText style={[ui.error, styles.note]} testID="account-export-error">
           {exportNote}
-        </Text>
+        </NoticeText>
       ) : null}
       {privacyNote ? (
-        <Text style={[ui.error, styles.note]} testID="account-privacy-error">
+        <NoticeText style={[ui.error, styles.note]} testID="account-privacy-error">
           {privacyNote}
-        </Text>
+        </NoticeText>
       ) : null}
       {termsNote ? (
-        <Text style={[ui.error, styles.note]} testID="account-terms-error">
+        <NoticeText style={[ui.error, styles.note]} testID="account-terms-error">
           {termsNote}
-        </Text>
+        </NoticeText>
       ) : null}
 
       {/* #3019 (tegning 11): Apple krever en kontaktadresse brukerne finner. */}
@@ -303,9 +304,9 @@ export function AccountSettings({ navigation }: ScreenProps<'AccountSettings'>) 
         />
       </SettingList>
       {contactNote ? (
-        <Text style={[ui.error, styles.note]} testID="account-contact-error">
+        <NoticeText style={[ui.error, styles.note]} testID="account-contact-error">
           {contactNote}
-        </Text>
+        </NoticeText>
       ) : null}
 
       <Text style={[ui.kicker, styles.label]} testID="account-section-account">
@@ -331,9 +332,9 @@ export function AccountSettings({ navigation }: ScreenProps<'AccountSettings'>) 
         />
       </SettingList>
       {logoutNote ? (
-        <Text style={[ui.error, styles.note]} testID="account-logout-error">
+        <NoticeText style={[ui.error, styles.note]} testID="account-logout-error">
           {logoutNote}
-        </Text>
+        </NoticeText>
       ) : null}
 
       {/* I et butikk-bygg finnes utvikler-seksjonen ikke i treet i det hele
@@ -367,7 +368,7 @@ export function AccountSettings({ navigation }: ScreenProps<'AccountSettings'>) 
           />
         </SettingList>
       </View>
-    </ScrollView>
+    </SearchScrollView>
   );
 }
 

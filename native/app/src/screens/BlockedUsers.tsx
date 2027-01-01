@@ -11,9 +11,11 @@
 // lagret, fjerner aldri raden; linja under lista sier hva som skjedde. Fantes
 // blokkeringen ikke lenger (opphevet fra en annen telefon), hentes lista på nytt.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { nameInitials } from '../../../../lib/names/initials';
+import { SearchScrollView } from '../components/KeyboardInset';
+import { NoticeText } from '../components/NoticeText';
 import { Tap } from '../components/Tap';
 import { fetchBlocks, unblockUser, type BlockedPerson } from '../data/blocks';
 import type { WebApiFailure } from '../data/webApi';
@@ -102,7 +104,7 @@ export function BlockedUsers(_props: ScreenProps<'BlockedUsers'>) {
   );
 
   return (
-    <ScrollView
+    <SearchScrollView
       style={{ backgroundColor: colors.bg }}
       contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]}
       testID="blocked-users-screen"
@@ -179,15 +181,15 @@ export function BlockedUsers(_props: ScreenProps<'BlockedUsers'>) {
       )}
 
       {line ? (
-        <Text style={[styles.error, styles.line, { color: colors.danger }]} testID="blocked-users-error">
+        <NoticeText style={[styles.error, styles.line, { color: colors.danger }]} testID="blocked-users-error">
           {line}
-        </Text>
+        </NoticeText>
       ) : null}
 
       {load.state === 'ready' && load.blocks.length > 0 ? (
         <Text style={[styles.footnote, { color: colors.muted }]}>{MODERATION_TEXT.blockedFootnote}</Text>
       ) : null}
-    </ScrollView>
+    </SearchScrollView>
   );
 }
 
