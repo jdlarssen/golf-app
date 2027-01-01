@@ -104,6 +104,13 @@ describe('writeWithFreshJoinCode', () => {
     expect(write).toHaveBeenCalledTimes(2);
   });
 
+  it('does not retry when it is the id of the league that is taken', async () => {
+    const taken = { error: { code: '23505', message: 'duplicate key value violates unique constraint "leagues_pkey"' } };
+    const write = vi.fn(async (_code: string) => taken);
+    expect(await writeWithFreshJoinCode(write)).toBe(taken);
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
   it('does not retry any other error', async () => {
     const write = vi.fn(async (_code: string) => ({ error: { code: '42501' } }));
     expect(await writeWithFreshJoinCode(write)).toEqual({ error: { code: '42501' } });

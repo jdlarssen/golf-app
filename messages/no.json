@@ -6094,6 +6094,7 @@
         "players_failed": "Ligaen ble opprettet, men deltakerne feilet. Sjekk detaljsiden.",
         "missing": "Noen påkrevde felt mangler.",
         "season_over": "Sesongen er allerede over. Velg datoer fram i tid.",
+        "already_created": "Ligaen er alt opprettet, med det du fylte inn første gang. Du finner den i lista over ligaer. Trykk igjen bare hvis du vil ha en liga til.",
         "unexpected": "Noe gikk galt. Prøv igjen, eller ta kontakt hvis det fortsetter.",
         "sim_settings": "Rundeinnstillingene er ugyldige. Velg fra listene.",
         "hcp_allowance_pct": "Handicapprosenten må være et helt tall fra 1 til 100.",

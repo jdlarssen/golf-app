@@ -10,6 +10,7 @@ vi.mock('@/lib/league/actions', () => ({
   createLeagueDraft: vi.fn(async () => ({ error: 'season_over' })),
 }));
 
+import { createLeagueDraft } from '@/lib/league/actions';
 import { CreateLigaForm } from './CreateLigaForm';
 
 describe('CreateLigaForm — #1475 form state survives a failed submit', () => {
@@ -30,6 +31,35 @@ describe('CreateLigaForm — #1475 form state survives a failed submit', () => {
     fireEvent.submit(screen.getByTestId('liga-create-form'));
     await screen.findByTestId('liga-create-error');
     expect(nameInput.value).toBe('Torsdagsligaen');
+  });
+});
+
+describe('CreateLigaForm — one press, one league', () => {
+  const submit = () => fireEvent.submit(screen.getByTestId('liga-create-form'));
+  const ids = () => vi.mocked(createLeagueDraft).mock.calls.map(([form]) => form.get('id'));
+
+  it('a lost answer keeps the id and the fields; a league that is there gives a new id', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(createLeagueDraft).mockClear();
+    vi.mocked(createLeagueDraft)
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({ error: 'already_created' });
+    render(<CreateLigaForm courses={[]} players={[]} meId={null} defaultSeasonStart="" defaultSeasonEnd="" />);
+    const nameInput = screen.getByLabelText<HTMLInputElement>(/navn/i);
+    fireEvent.change(nameInput, { target: { value: 'Torsdagsligaen' } });
+
+    submit();
+    expect(await screen.findByText('Klarte ikke å opprette ligaen. Prøv igjen.')).toBeInTheDocument();
+    expect(nameInput.value).toBe('Torsdagsligaen');
+    submit();
+    expect(await screen.findByText(/^Ligaen er alt opprettet/)).toBeInTheDocument();
+    submit();
+    await screen.findByText(/^Sesongen er allerede over/);
+
+    const [first, second, third] = ids();
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    expect(second).toBe(first);
+    expect(third).not.toBe(first);
   });
 });
 

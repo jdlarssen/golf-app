@@ -6094,6 +6094,7 @@
         "players_failed": "The league was created but the participants failed. Check the detail page.",
         "missing": "Some required fields are missing.",
         "season_over": "The season has already ended. Pick dates in the future.",
+        "already_created": "The league was already created, with what you entered the first time. You can find it in the list of leagues. Press again only if you want another league.",
         "unexpected": "Something went wrong. Try again, or get in touch if it keeps happening.",
         "sim_settings": "The round settings are invalid. Pick from the lists.",
         "hcp_allowance_pct": "The handicap percentage must be a whole number from 1 to 100.",

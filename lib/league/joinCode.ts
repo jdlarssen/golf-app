@@ -63,12 +63,18 @@ export function newJoinCode(fill: FillRandom = fillRandom): string {
 /**
  * Writes a row with a fresh code, and draws once more if the unique index says
  * the code is taken. A second collision is returned to the caller as its error:
- * at 2.8 × 10^12 codes, two in a row means something else is wrong.
+ * at 2.8 × 10^12 codes, two in a row means something else is wrong. An id that is
+ * taken is no collision of codes, and is returned at once.
  */
-export async function writeWithFreshJoinCode<T extends { error: { code?: string } | null }>(
+export async function writeWithFreshJoinCode<T extends { error: { code?: string; message?: string } | null }>(
   write: (code: string) => PromiseLike<T>,
 ): Promise<T> {
   const first = await write(newJoinCode());
-  if (first.error?.code !== UNIQUE_VIOLATION) return first;
+  if (first.error?.code !== UNIQUE_VIOLATION || isLeagueIdTaken(first.error)) return first;
   return write(newJoinCode());
+}
+
+/** An earlier try from the same form wrote the league: its id is the id of the form. */
+export function isLeagueIdTaken(error: { code?: string; message?: string } | null): boolean {
+  return error?.code === UNIQUE_VIOLATION && Boolean(error.message?.includes('"leagues_pkey"'));
 }
