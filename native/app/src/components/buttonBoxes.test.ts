@@ -16,6 +16,7 @@ const FIXED_HEIGHT = /(?<![a-zA-Z])height: /;
 const LEFT = new Set([
   'components/create/CourseStep.tsx card',
   'components/create/CourseStep.tsx tee',
+  'components/create/EarlierGuests.tsx pill',
   'components/create/PlayersStep.tsx card',
   'components/create/ReadyParts.tsx fieldButton',
   'components/hole/ScoreRail.tsx option',
