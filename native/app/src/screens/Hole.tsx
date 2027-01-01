@@ -1130,8 +1130,9 @@ function HoleView({
     const timer = setTimeout(() => goToHole(holeNumber + 1), AUTO_NEXT_MS);
     return () => clearTimeout(timer);
   }, [countdownOn, holeNumber, goToHole]);
-  // Mens noen mangler tall, har skinna tallknappene, og leveringen står i lista.
-  const deliverInRail = toHoleOne && usesRail && !locked && railSeat === undefined;
+  // Mens noen mangler tall, har skinna tallknappene, og veien videre står i lista.
+  const railHasNext = usesRail && !locked && railSeat === undefined;
+  const deliverInRail = toHoleOne && railHasNext;
   // Telleren over radene: seter på skinna, spillere i kortformatene.
   const rowCount = usesRail ? seats.length : flight.length;
   const enteredCount = usesRail
@@ -1416,7 +1417,7 @@ function HoleView({
             <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.buttonText}>Neste hull · 1</Text>
           </Tap>
         ) : null}
-        {(canDeliver || forOthers) && !deliverInRail && (holeNumber === lastOwnHole || allHolesFilled) ? (
+        {(canDeliver || forOthers) && !deliverInRail && (holeNumber === lastOwnHole ? !railHasNext : allHolesFilled) ? (
           bridge ? (
             <Tap
               style={ui.button}

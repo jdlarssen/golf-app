@@ -659,8 +659,8 @@ describe('Hole', () => {
       const nav = await renderHole(18);
       await waitFor(() => expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent(label));
       // Står leveringen i skinna, står den ikke i lista også.
-      expect(screen.queryAllByTestId(/^(hole-submit|score-rail-deliver)$/)).toHaveLength(1);
-      await fireEvent.press(screen.getByTestId(start < 10 ? 'hole-submit' : 'score-rail-deliver'));
+      expect(screen.queryByTestId('hole-submit')).toBeNull();
+      await fireEvent.press(screen.getByTestId(start < 10 ? 'score-rail-next-hole' : 'score-rail-deliver'));
       expect(nav.navigate).toHaveBeenCalledWith('Scorecard', { gameId: GAME_ID });
       if (start < 10) return;
       await fireEvent.press(screen.getByTestId('score-rail-next-hole'));
@@ -856,15 +856,14 @@ describe('Hole', () => {
     };
     const scoredHere = (hole: number) => [localScore('me', 4, null, hole), localScore('mate', 5, null, hole)];
 
-    it('hull 9 på første halvdel: broen står der «Lever» ville stått, og går over til det andre spillet', async () => {
+    it('hull 9 på første halvdel: skinna går over til det andre spillet', async () => {
       mockState.bundle = halfBundle('front9', sibling('back9-game', 'back9'));
       mockState.scores = scoredHere(9);
 
       const nav = await openOn(9);
 
-      await waitFor(() => expect(screen.getByTestId('hole-bridge')).toHaveTextContent('Gå til hull 10'));
+      await waitFor(() => expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent('Gå til hull 10'));
       expect(screen.queryByTestId('hole-submit')).toBeNull();
-      expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent('Gå til hull 10');
 
       await fireEvent.press(screen.getByTestId('score-rail-next-hole'));
       expect(nav.replace).toHaveBeenCalledWith(
@@ -877,34 +876,57 @@ describe('Hole', () => {
     // #3174: gruppa gikk ut på hull 10, og slutter dagen på hull 9.
     describe('hull 9 når hull 10–18 er spilt først', () => {
       const back = [10, 11, 12, 13, 14, 15, 16, 17, 18];
-      const on9 = async (filled: number[]) => {
+      const on9 = async (filled: number[], scores = scoredHere(9)) => {
         mockState.back = filled;
         mockState.bundle = halfBundle('front9', sibling('back9-game', 'back9'));
-        mockState.scores = scoredHere(9);
+        mockState.scores = scores;
         return openOn(9);
       };
       afterEach(() => {
         mockState.back = undefined;
       });
 
-      it('10–18 er ført: leveringen i det andre spillet, fra skinna og fra lista', async () => {
-        const nav = await on9(back);
-        await waitFor(() => expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent('Lever scorekort'));
-        expect(screen.getByTestId('hole-bridge')).toHaveTextContent('Lever scorekort');
-        await fireEvent.press(screen.getByTestId('score-rail-next-hole'));
-        await fireEvent.press(screen.getByTestId('hole-bridge'));
-        expect(nav.navigate.mock.calls).toEqual([
-          ['Scorecard', { gameId: 'back9-game' }],
-          ['Scorecard', { gameId: 'back9-game' }],
-        ]);
+      it.each([
+        ['skinna når alle har score', scoredHere(9), 'score-rail-next-hole'],
+        ['lista mens noen mangler', [localScore('me', 4, null, 9)], 'hole-bridge'],
+      ])('10–18 er ført: leveringen i det andre spillet, fra %s', async (_where, scores, button) => {
+        const nav = await on9(back, scores);
+        await waitFor(() => expect(screen.getByTestId(button)).toHaveTextContent('Lever scorekort'));
+        await fireEvent.press(screen.getByTestId(button));
+        expect(nav.navigate.mock.calls).toEqual([['Scorecard', { gameId: 'back9-game' }]]);
         expect(nav.replace).not.toHaveBeenCalled();
       });
 
       it('hull 14 er tomt: dit', async () => {
         const nav = await on9(back.filter((hole) => hole !== 14));
         await waitFor(() => expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent('Gå til hull 14'));
-        await fireEvent.press(screen.getByTestId('hole-bridge'));
+        await fireEvent.press(screen.getByTestId('score-rail-next-hole'));
         expect(nav.replace).toHaveBeenCalledWith('Hole', expect.objectContaining({ gameId: 'back9-game', holeNumber: 14 }));
+      });
+    });
+
+    // #3174: skinna viser knappen når alle har score. Da står den ikke i lista også.
+    describe('hull 9: én knapp videre', () => {
+      afterEach(() => {
+        mockState.back = undefined;
+      });
+
+      it.each([
+        ['fra hull 1', [], 'Gå til hull 10'],
+        ['fra hull 10', [10, 11, 12, 13, 14, 15, 16, 17, 18], 'Lever scorekort'],
+      ])('gruppa %s: i skinna når alle har score, i lista mens noen mangler', async (_start, back, label) => {
+        mockState.back = back;
+        mockState.bundle = halfBundle('front9', sibling('back9-game', 'back9'));
+        mockState.scores = scoredHere(9);
+        await openOn(9);
+        await waitFor(() => expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent(label));
+        expect(screen.queryByTestId('hole-bridge')).toBeNull();
+        await screen.unmount();
+
+        mockState.scores = [localScore('me', 4, null, 9)];
+        await openOn(9);
+        await waitFor(() => expect(screen.getByTestId('hole-bridge')).toHaveTextContent(label));
+        expect(screen.queryByTestId('score-rail-next-hole')).toBeNull();
       });
     });
 
@@ -1742,7 +1764,6 @@ describe('Hole', () => {
         expect(screen.getByTestId('score-rail-all-scored')).toBeTruthy();
       });
       expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent('Lever scorekort');
-      expect(screen.getByTestId('hole-submit')).toHaveTextContent('Lever scorekort');
     });
 
     it('en levert makker låser de delte hullene, men ikke mine egne', async () => {
@@ -1913,7 +1934,13 @@ describe('Hole', () => {
       expect(screen.getByTestId('score-rail-all-scored')).toBeTruthy();
     });
     expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent('Lever lagets kort');
-    expect(screen.getByTestId('hole-submit')).toHaveTextContent('Lever lagets kort');
+    expect(screen.queryByTestId('hole-submit')).toBeNull();
+    await screen.unmount();
+
+    mockState.scores = [localScore('makker', 4, null, 18)];
+    await renderHole(18);
+    await waitFor(() => expect(screen.getByTestId('hole-submit')).toHaveTextContent('Lever lagets kort'));
+    expect(screen.queryByTestId('score-rail-next-hole')).toBeNull();
   });
 
   it('foursomes (#2751): velgeren står på hull 1, ikke på hull 2, og hintet følger valget', async () => {
