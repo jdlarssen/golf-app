@@ -58,6 +58,11 @@ beforeEach(() => {
 });
 
 describe('TeamRegistrationForm (#2840 del 5)', () => {
+  it('#3192: the sign-up button is in the bar that follows the bottom menu', () => {
+    renderForm(2);
+    expect(submitButton().closest('.docked-bar')).not.toBeNull();
+  });
+
   it('fills the lineup from the list and empties it from the lineup', () => {
     renderForm(4);
     expect(lineup().getAllByText('Ledig')).toHaveLength(3);

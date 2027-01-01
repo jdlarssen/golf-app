@@ -356,8 +356,8 @@ export function TeamRegistrationForm({
           </div>
         )}
 
-        {/* Docked at the bottom of the window, above the bottom nav. */}
-        <div className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] z-20 -mx-6 border-t border-border bg-surface px-6 pt-3 pb-1 sm:-mx-7 sm:px-7">
+        {/* Docked at the bottom of the window, above the bottom nav when there is one. */}
+        <div className="docked-bar -mx-6 border-t border-border bg-surface px-6 pt-3 sm:-mx-7 sm:px-7">
           <Button
             type="submit"
             size="large"
