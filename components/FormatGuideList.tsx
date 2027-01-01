@@ -59,9 +59,8 @@ export function FormatGuideList({
   /**
    * Oversatte kontroll-strenger for kortene. Sendes inn fra server- eller
    * klient-caller slik at ModeGuideCard ikke trenger eigen i18n-import (#760).
-   * Utelates ved bruk i «?»-arket (klienten bruker egne useTranslations).
    */
-  cardLabels?: CardLabels;
+  cardLabels: CardLabels;
   /**
    * Vis seksjonsoverskrifter mellom bolkene (#781). Bygger på `sectionLabel`-
    * feltet på hvert entry. Oppslagssiden /spillformater setter dette true;
@@ -86,9 +85,9 @@ export function FormatGuideList({
             detailHref={withDetailLinks ? `${routeBase}/${entry.mode}` : undefined}
             mode={entry.mode}
             playStyleTeamSize={entry.playStyleTeamSize}
-            showRulesLabel={cardLabels?.showRules}
-            hideRulesLabel={cardLabels?.hideRules}
-            readMoreLabel={cardLabels?.readMore}
+            showRulesLabel={cardLabels.showRules}
+            hideRulesLabel={cardLabels.hideRules}
+            readMoreLabel={cardLabels.readMore}
           />
         </div>
       ))}
