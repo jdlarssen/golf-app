@@ -21,6 +21,7 @@ function friend(id: string, label: string, extra: Partial<TeamPickerFriend> = {}
     hcp: 12.4,
     stats: { roundsTogether: 4, lastPlayedAt: null, lastGameName: null },
     unavailable: false,
+    inRound: false,
     ...extra,
   };
 }
@@ -30,7 +31,8 @@ const FRIENDS: TeamPickerFriend[] = [
   friend('u1', 'Ola Kompis'),
   friend('u2', 'Kari Nord'),
   friend('u3', 'Per Hansen'),
-  friend('u4', 'Eirik Dahl', { unavailable: true }),
+  friend('u4', 'Eirik Dahl', { unavailable: true, inRound: true }),
+  friend('u5', 'Nora Lund', { unavailable: true }),
 ];
 
 function renderForm(teamSize: number, friends: TeamPickerFriend[] = FRIENDS) {
@@ -76,6 +78,9 @@ describe('TeamRegistrationForm (#2840 del 5)', () => {
     renderForm(2);
     expect(row('u4')).toBeDisabled();
     expect(within(row('u4')).getByText('Alt påmeldt i runden')).toBeInTheDocument();
+    // #3192: in the list, and no place in the round.
+    expect(row('u5')).toBeDisabled();
+    expect(within(row('u5')).getByText('Kan ikke legges til')).toBeInTheDocument();
 
     fireEvent.click(row('u1'));
     expect(row('u2')).toBeDisabled();
@@ -171,6 +176,29 @@ describe('TeamRegistrationForm (#2840 del 5)', () => {
     );
     expect(await screen.findByTestId('team-registration-success')).toBeInTheDocument();
     expect(screen.getByText(/Ola Kompis — Allerede påmeldt/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['request_waiting', 'Forespørselen din venter på arrangøren.'],
+    ['team_invite_waiting', 'En kaptein vil ha deg med på laget sitt. Svar på invitasjonen først.'],
+  ])('#3192: %s says who the request waits for', async (error, text) => {
+    submitTeamRegistrationMock.mockResolvedValue({ ok: false, error });
+    renderForm(2);
+    fireEvent.click(row('u1'));
+    fireEvent.click(submitButton());
+    expect(await screen.findByTestId('signup-error')).toHaveTextContent(text);
+  });
+
+  it('#3192: a friend who could not be added is named, without a reason', async () => {
+    submitTeamRegistrationMock.mockResolvedValue({
+      ok: true,
+      captainRequestId: 'req-1',
+      slotResults: [{ ok: false, userId: 'u1', reason: 'unavailable' }],
+    });
+    renderForm(2);
+    fireEvent.click(row('u1'));
+    fireEvent.click(submitButton());
+    expect(await screen.findByText(/Ola Kompis — Kan ikke legges til/)).toBeInTheDocument();
   });
 
   it('shows the server error', async () => {

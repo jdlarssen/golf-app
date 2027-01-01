@@ -237,6 +237,8 @@ export function TeamDashboardClient(props: Props) {
         return t('errors.teammate_not_friend');
       case 'already_registered':
         return t('teamPage.friendTaken');
+      case 'friend_unavailable':
+        return t('teamPage.friendUnavailable');
       case 'db_error':
       default:
         return t('errors.teamDashDbError');
@@ -923,7 +925,7 @@ function PickScreen({
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const reasonFor = (f: TeamPickerFriend) =>
-    teamUserIds.has(f.id) ? tp('onTeam') : f.unavailable ? tp('unavailable') : null;
+    teamUserIds.has(f.id) ? tp('onTeam') : f.unavailable ? tp(f.inRound ? 'inRound' : 'unavailable') : null;
   const friends = [...picker.friends].sort(
     (a, b) => Number(reasonFor(a) !== null) - Number(reasonFor(b) !== null),
   );

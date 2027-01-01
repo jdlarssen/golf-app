@@ -343,7 +343,7 @@ export function TeamRegistrationForm({
               friends={friends}
               query={query}
               isSelected={(id) => selected.includes(id)}
-              reasonFor={(f) => (f.unavailable ? tp('unavailable') : null)}
+              reasonFor={(f) => (f.unavailable ? tp(f.inRound ? 'inRound' : 'unavailable') : null)}
               blocked={() => remaining <= 0}
               onToggle={toggle}
             />

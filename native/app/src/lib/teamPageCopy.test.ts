@@ -272,6 +272,7 @@ describe('feilene', () => {
     ['captain_is_guest', TEAM_PAGE_TEXT.captainIsGuest],
     ['not_approved', TEAM_PAGE_TEXT.notApproved],
     ['already_registered', TEAM_PAGE_TEXT.friendTaken],
+    ['friend_unavailable', source.signup.teamPage.friendUnavailable],
     ['network', ROUND_INVITE_TEXT.saveFailed],
   ] as const)('%s', (reason, text) => {
     expect(describeTeamPageFailure(reason)).toBe(text);

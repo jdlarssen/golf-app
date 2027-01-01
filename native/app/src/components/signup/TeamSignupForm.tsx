@@ -65,6 +65,7 @@ import {
   pickMoreLabel,
   removeFromTeamLabel,
   submitTeamLabel,
+  takenFriendLine,
   teamFormMeta,
 } from '../../lib/teamSignupCopy';
 import { useReadAloud } from '../../lib/useReadAloud';
@@ -467,7 +468,7 @@ export function TeamSignupForm({
                       <FriendRow
                         key={friend.id}
                         friend={friend}
-                        line={taken ? TEAM_SIGNUP_TEXT.unavailable : friendTeamLine(friend)}
+                        line={taken ? takenFriendLine(friend.id, form.inRoundFriendIds) : friendTeamLine(friend)}
                         selected={selected}
                         disabled={taken || (!selected && open === 0)}
                         onPress={() => (selected ? unpick(friend.id) : pick(friend.id))}

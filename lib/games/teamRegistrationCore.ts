@@ -59,7 +59,7 @@ export const SHORT_ID_PATTERN = /^[0-9a-z]{8}$/;
  * Slot failure codes. Rendered via `signup.slotFailReason.*` on the call site;
  * the core returns the code, not a translated string.
  */
-export type TeamSlotFailReason = 'alreadyRegistered' | 'dbError' | 'unexpected';
+export type TeamSlotFailReason = 'alreadyRegistered' | 'unavailable' | 'dbError' | 'unexpected';
 
 /** One result per picked teammate, keyed on the user id the captain sent. */
 export type TeamSlotResult =
@@ -480,8 +480,10 @@ export async function addTeammateRow(opts: {
     decided_by_user_id: captainStatus === 'approved' ? captainId : null,
   });
   if (childError) {
+    // #3192: a request, and no place in the round. The captain is not told what
+    // became of the request, so every such friend gets the same answer.
     if (isDuplicateError(childError)) {
-      return { ok: false, userId: memberId, reason: 'alreadyRegistered' };
+      return { ok: false, userId: memberId, reason: 'unavailable' };
     }
     console.error(`[${context}] child insert failed`, childError);
     return { ok: false, userId: memberId, reason: 'dbError' };
@@ -760,7 +762,7 @@ export async function deleteTeamRosterRow(opts: {
   if (teamNumber === null) return { ok: true, seat: null };
 
   // 0 rows is normal: manual approval, or the teammate never took the seat.
-  const { error: deleteError } = await admin
+  const { data: removed, error: deleteError } = await admin
     .from('game_players')
     .delete()
     .eq('game_id', gameId)
@@ -771,7 +773,7 @@ export async function deleteTeamRosterRow(opts: {
     console.error(`[${context}] player delete failed`, { gameId, userId: memberUserId, deleteError });
     return { ok: false };
   }
-  return 'ok';
+  return { ok: true, seat: removed?.[0] ?? null };
 }
 
 /**

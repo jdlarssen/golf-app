@@ -22,8 +22,10 @@ export type TeamPickerFriend = {
   hcp: number | null;
   /** `null` when the numbers could not be read; the row then shows no line. */
   stats: FriendStats | null;
-  /** In the round already (`readUnavailableFriendIds`): greyed, not pickable. */
+  /** On the list or with a request (`readUnavailableFriendIds`): greyed, not pickable. */
   unavailable: boolean;
+  /** #3192: has a place in the round. */
+  inRound: boolean;
 };
 
 export type TeamFriendPickerData = {
@@ -46,7 +48,7 @@ export async function loadTeamFriendPicker(
   userId: string,
   gameId: string,
 ): Promise<TeamFriendPickerData> {
-  const [candidates, unavailableIds, privateFields] = await Promise.all([
+  const [candidates, unavailableFriends, privateFields] = await Promise.all([
     getTeamFriendCandidates(userId),
     readUnavailableFriendIds(gameId, userId),
     getPrivateUserFields([userId]).catch((err) => {
@@ -66,7 +68,8 @@ export async function loadTeamFriendPicker(
     }),
   ]);
 
-  const unavailable = new Set(unavailableIds);
+  const unavailable = new Set(unavailableFriends.unavailableFriendIds);
+  const inRound = new Set(unavailableFriends.inRoundFriendIds);
   const friendCode = privateFields?.get(userId)?.friendCode ?? null;
   return {
     friends: candidates.map((c) => {
@@ -81,6 +84,7 @@ export async function loadTeamFriendPicker(
         hcp: visibleFriendHcp(handicaps.get(c.id) ?? null, own),
         stats: own,
         unavailable: unavailable.has(c.id),
+        inRound: inRound.has(c.id),
       };
     }),
     friendLinkPath: friendCode ? friendLinkPath(friendCode) : null,

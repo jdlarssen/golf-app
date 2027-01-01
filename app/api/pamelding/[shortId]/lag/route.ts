@@ -1,6 +1,7 @@
 import { after, NextResponse, type NextRequest } from 'next/server';
 import { authenticatedUserId, callerScopedClient } from '@/lib/api/appAuth';
 import type { AppTeamPageAnswer, AppTeamPageResponse } from '@/lib/games/appRoundInviteView';
+import { refusalBody } from '@/lib/api/refusalBody';
 import { readUnavailableFriendIds } from '@/lib/games/appTeamSignup';
 import {
   addTeamMemberCore,
@@ -30,7 +31,8 @@ import { isUuid } from '@/lib/url/isUuid';
 //   GET  200 TeamDashboardView fra `loadTeamDashboard` uten `not_found`:
 //            navn slik andre ser dem (#2207), aldri en adresse. Kapteinen får i
 //            tillegg `unavailableFriendIds`, vennene som alt er i runden, så
-//            «Velg en venn» kan gråe dem ut (som lagskjemaet). Etter svaret
+//            «Velg en venn» kan gråe dem ut (som lagskjemaet), og av dem
+//            `inRoundFriendIds`, de som har plass i runden. Etter svaret
 //            bekreftes plassen og lagvarslene merkes lest (`onTeamPageVisit`),
 //            som siden gjør. Med `?visit=0` skjer ingen av delene: raden «Laget
 //            ditt» i runden og på påmeldingsskjermen er en titt, ikke et besøk.
@@ -49,6 +51,7 @@ import { isUuid } from '@/lib/url/isUuid';
 //                                          eller raden er endret (`team_changed`)
 //        409 game_locked | signup_closed | profile_incomplete | not_approved
 //            | captain_is_guest | team_unknown | team_full | already_registered
+//            (med `reason: 'friend_unavailable'` når vennen ikke kan legges til, #3192)
 //        500 db_error
 
 type RouteContext = { params: Promise<{ shortId: string }> };
@@ -86,7 +89,7 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
     const gameId = view.game.id;
     const body: AppTeamPageResponse =
       view.kind === 'captain'
-        ? { ...view, unavailableFriendIds: await readUnavailableFriendIds(gameId, userId) }
+        ? { ...view, ...(await readUnavailableFriendIds(gameId, userId)) }
         : view;
     if (isVisit) after(async () => {
       try {
@@ -206,7 +209,9 @@ function failure(error: TeamPageError) {
     case 'team_unknown':
     case 'team_full':
     case 'already_registered':
-      return NextResponse.json({ error }, { status: 409 });
+    // #3192: `refusalBody` adds the code older app builds know.
+    case 'friend_unavailable':
+      return NextResponse.json(refusalBody(error), { status: 409 });
     case 'db_error':
       return NextResponse.json({ error }, { status: 500 });
   }

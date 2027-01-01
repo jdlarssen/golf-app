@@ -517,6 +517,8 @@ describe('GET /api/pamelding/[shortId]: the team screens (#2840)', () => {
     requestRows = [{ user_id: FRIEND_B }, { user_id: '88888888-8888-4888-8888-888888888888' }];
     const body = await (await get()).json();
     expect(body.teamSignup.unavailableFriendIds).toEqual([FRIEND_A, FRIEND_B]);
+    // #3192: only the one with a place is «Alt påmeldt».
+    expect(body.teamSignup.inRoundFriendIds).toEqual([FRIEND_A]);
     expect(readFriendIdsMock).toHaveBeenCalledWith(ME);
 
     const roster = fake.ops.find((op) => op.table === 'game_players' && op.columns === 'user_id' && op.filters.length === 2);

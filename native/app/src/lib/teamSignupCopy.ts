@@ -26,7 +26,9 @@ export const TEAM_SIGNUP_TEXT = {
   addFriend: 'Legg til venn',
   addFirstFriend: 'Legg til en venn',
   noFriends: 'Du har ingen venner på Tørny ennå. Bare venner kan være på laget ditt.',
-  unavailable: 'Alt påmeldt i runden',
+  inRound: 'Alt påmeldt i runden',
+  /** #3192: kan ikke velges, og har ikke plass i runden. Grunnen sies ikke. */
+  unavailable: 'Kan ikke legges til',
   noRoundsTogether: 'Ingen runder sammen ennå',
   done: 'Ferdig',
   sheetTitle: 'Legg til en venn',
@@ -189,10 +191,16 @@ export function inviteBody(joinEffect: 'instant' | 'approval'): string {
   return joinEffect === 'instant' ? TEAM_SIGNUP_TEXT.joinInstant : TEAM_SIGNUP_TEXT.joinApproval;
 }
 
+/** Under en venn som ikke kan velges: «Alt påmeldt i runden» bare når serveren sier at hen har plass (#3192). */
+export function takenFriendLine(friendId: string, inRoundFriendIds: readonly string[] | undefined): string {
+  return inRoundFriendIds?.includes(friendId) ? TEAM_SIGNUP_TEXT.inRound : TEAM_SIGNUP_TEXT.unavailable;
+}
+
 /** Svaret for én venn etter sendingen: «Får varsel», eller hvorfor vennen ikke kom med. */
 export function slotResultLabel(result: AppTeamSlotResult): string {
   if (result.ok) return TEAM_SIGNUP_TEXT.willBeNotified;
-  return result.reason === 'alreadyRegistered' ? TEAM_SIGNUP_TEXT.slotAlreadyRegistered : TEAM_SIGNUP_TEXT.slotFailed;
+  if (result.reason === 'alreadyRegistered') return TEAM_SIGNUP_TEXT.slotAlreadyRegistered;
+  return result.reason === 'unavailable' ? TEAM_SIGNUP_TEXT.unavailable : TEAM_SIGNUP_TEXT.slotFailed;
 }
 
 /**

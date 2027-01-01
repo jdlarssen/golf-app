@@ -57,6 +57,7 @@ export const TEAM_PAGE_TEXT = {
   notApproved: 'Bare en lagkamerat som står på spillerlisten, kan bli kaptein.',
   captainIsGuest: 'En gjest kan ikke være kaptein.',
   friendTaken: 'Vennen er alt påmeldt i runden.',
+  friendUnavailable: 'Denne vennen kan ikke legges til på laget. Spør arrangøren.',
   changed: 'Laget har endret seg. Se over det og prøv igjen.',
   teamGone: 'Vi fant ikke laget. Spør kapteinen om en ny invitasjon.',
   fallbackName: 'Medspilleren',
@@ -249,6 +250,8 @@ export function describeTeamPageFailure(reason: TeamPageActionFailure): string {
       return TEAM_PAGE_TEXT.captainIsGuest;
     case 'already_registered':
       return TEAM_PAGE_TEXT.friendTaken;
+    case 'friend_unavailable':
+      return TEAM_PAGE_TEXT.friendUnavailable;
     case 'team_unknown':
       return TEAM_PAGE_TEXT.teamGone;
     case 'not_found':

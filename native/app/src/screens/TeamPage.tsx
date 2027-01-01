@@ -185,6 +185,7 @@ export function TeamPage({ navigation, route }: ScreenProps<'TeamPage'>) {
           shortId={shortId}
           team={view}
           unavailableFriendIds={view.unavailableFriendIds ?? []}
+          inRoundFriendIds={view.inRoundFriendIds}
           loadError={failure && describeTeamPageLoadFailure(failure)}
           loading={loading}
           onStale={() => void load()}
@@ -234,6 +235,7 @@ function TeamView({
   shortId,
   team,
   unavailableFriendIds,
+  inRoundFriendIds,
   loadError,
   loading,
   onStale,
@@ -243,6 +245,7 @@ function TeamView({
   shortId: string;
   team: AppTeamPageTeam;
   unavailableFriendIds: string[];
+  inRoundFriendIds: string[] | undefined;
   /** #3192: den siste hentingen feilet, så laget kan ha endret seg. */
   loadError: string | null;
   loading: boolean;
@@ -272,6 +275,7 @@ function TeamView({
       replaceRequestId,
       teamUserIds: [...(team.captain ? [team.captain.userId] : []), ...team.members.map((m) => m.userId)],
       unavailableFriendIds,
+      inRoundFriendIds,
     });
 
   const onMenu = (member: AppTeamPageMember, action: Exclude<MenuAction, 'resend'>) => {

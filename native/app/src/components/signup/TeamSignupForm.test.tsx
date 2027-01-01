@@ -50,6 +50,7 @@ const FRIENDS: FriendItem[] = [
   { id: 'per', name: 'Per Hansen', hcp: 9.8, stats: stats(3) },
   { id: 'ingrid', name: 'Ingrid Næss', hcp: 25.1, stats: stats(1) },
   { id: 'eirik', name: 'Eirik Dahl', hcp: null, stats: stats(0) },
+  { id: 'nora', name: 'Nora Lund', hcp: null, stats: stats(0) },
   { id: 'anders', name: 'Anders Moe', hcp: null, stats: stats(0) },
 ];
 
@@ -59,7 +60,8 @@ const FORM: AppTeamSignupForm = {
   nameMin: 3,
   nameMax: 40,
   suggestedName: 'Martins lag',
-  unavailableFriendIds: ['eirik'],
+  unavailableFriendIds: ['eirik', 'nora'],
+  inRoundFriendIds: ['eirik'],
 };
 
 const VIEW = {
@@ -132,10 +134,17 @@ describe('start', () => {
   it('en venn som alt er i runden, er blek og kan ikke velges', async () => {
     await renderForm();
     const eirik = screen.getByTestId('team-form-friend-eirik');
-    expect(eirik).toHaveTextContent(TEAM_SIGNUP_TEXT.unavailable, { exact: false });
+    expect(eirik).toHaveTextContent(TEAM_SIGNUP_TEXT.inRound, { exact: false });
     expect(eirik).toBeDisabled();
     await fireEvent.press(eirik);
     expect(screen.getByTestId('team-form-slot-0')).toHaveTextContent(`+${TEAM_SIGNUP_TEXT.free}`);
+  });
+
+  it('#3192: bare den som har plass i runden, er «Alt påmeldt»', async () => {
+    await renderForm();
+    expect(screen.getByTestId('team-form-friend-eirik')).toHaveTextContent('Alt påmeldt i runden', { exact: false });
+    expect(screen.getByTestId('team-form-friend-nora')).toHaveTextContent('Kan ikke legges til', { exact: false });
+    expect(screen.getByTestId('team-form-friend-nora')).toBeDisabled();
   });
 });
 
@@ -227,7 +236,7 @@ describe('arket «Legg til en venn»', () => {
     await renderForm();
     mockFriends = friendsOk([...FRIENDS, { id: 'jonas', name: 'Jonas Li', hcp: null, stats: stats(0) }]);
     await act(async () => mockFocus());
-    expect(await screen.findByTestId('team-form-show-all')).toHaveTextContent('Vis alle 7');
+    expect(await screen.findByTestId('team-form-show-all')).toHaveTextContent('Vis alle 8');
     await fireEvent.press(screen.getByTestId('team-form-show-all'));
     expect(screen.getByTestId('team-form-friend-jonas')).toBeTruthy();
   });

@@ -15,6 +15,7 @@
 //        400 bad_request · 401 · 403 teammate_not_friend · 404 not_found
 //        409 game_locked | signup_closed | profile_incomplete | not_approved
 //            | captain_is_guest | team_unknown | team_full | already_registered
+//            (med `reason: 'friend_unavailable'` når vennen ikke kan legges til, #3192)
 //        500 db_error
 //
 // Utfallene er TYPEDE koder, aldri bruker-tekst. Teksten bor i `lib/teamPageCopy.ts`.
@@ -44,7 +45,8 @@ export type TeamPageRefusal =
   | 'captain_is_guest'
   | 'team_unknown'
   | 'team_full'
-  | 'already_registered';
+  | 'already_registered'
+  | 'friend_unavailable';
 
 /** `cup_round`: stengt fordi runden er i en cup. Ruta sier `signup_closed`, og runden sier hvorfor (#3192). */
 export type TeamPageActionFailure = TeamPageRefusal | WebApiFailure | 'not_found' | 'cup_round' | 'db_error';
@@ -64,6 +66,7 @@ const REFUSALS: Record<TeamPageRefusal, true> = {
   team_unknown: true,
   team_full: true,
   already_registered: true,
+  friend_unavailable: true,
 };
 
 const REFUSAL_CODES: ReadonlySet<unknown> = new Set(Object.keys(REFUSALS));
@@ -179,6 +182,9 @@ export function readTeamPageView(body: unknown): AppTeamPageResponse | null {
               unavailableFriendIds: Array.isArray(body.unavailableFriendIds)
                 ? body.unavailableFriendIds.filter((id): id is string => typeof id === 'string')
                 : [],
+              ...(Array.isArray(body.inRoundFriendIds)
+                ? { inRoundFriendIds: body.inRoundFriendIds.filter((id): id is string => typeof id === 'string') }
+                : {}),
             }
           : {}),
       };
@@ -222,7 +228,7 @@ async function act(shortId: string, body: Record<string, unknown>): Promise<Team
   }
   if (call.status === 401) return { ok: false, reason: 'unauthorized' };
   if (call.status === 404) return { ok: false, reason: 'not_found' };
-  const { error } = call.body;
+  const error = REFUSAL_CODES.has(call.body.reason) ? call.body.reason : call.body.error;
   if (error === 'signup_closed') return { ok: false, reason: await whyClosed(shortId) };
   return REFUSAL_CODES.has(error) ? { ok: false, reason: error as TeamPageRefusal } : { ok: false, reason: 'db_error' };
 }
