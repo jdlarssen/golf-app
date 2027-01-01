@@ -245,6 +245,15 @@ describe('publishProductUpdateAction', () => {
       expect(stampMock).not.toHaveBeenCalled();
     });
 
+    it('a field that is filled in wrong keeps the id for the next one', async () => {
+      const { publishProductUpdateAction } = await import('./actions');
+      await expect(
+        publishProductUpdateAction(fd({ id: FORM, title: 'X', body: 'Y', cta_label: 'Se cupen' })),
+      ).rejects.toBeInstanceOf(RedirectError);
+      expect(lastRedirect()).toBe(`/admin/lanseringer?error=cta_without_link&form=${FORM}`);
+      expect(publishMock).not.toHaveBeenCalled();
+    });
+
     it('a failed try keeps the id for the next one', async () => {
       publishMock.mockRejectedValueOnce(new Error('db nede'));
       vi.spyOn(console, 'error').mockImplementation(() => {});
