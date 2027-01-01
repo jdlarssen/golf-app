@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useActionState, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { SubmitButton as UiSubmitButton } from '@/components/ui/SubmitButton';
@@ -79,12 +79,15 @@ export function ShareLinkButton({
 export function GetTheGangCard({
   ownInitials,
   sharePath,
+  receipt,
   addByEmailAction,
   text,
 }: {
   ownInitials: string;
   /** `null` when the friend code could not be read. */
   sharePath: string | null;
+  /** The banner for what was done last. It goes when an address is refused. */
+  receipt?: ReactNode;
   addByEmailAction: AddByEmailAction;
   text: {
     title: string;
@@ -102,6 +105,7 @@ export function GetTheGangCard({
   };
 }) {
   const [emailOpen, setEmailOpen] = useState(false);
+  const [refused, formAction] = useActionState(addByEmailAction, null);
   const fieldRef = useRef<HTMLInputElement>(null);
   const regionId = useId();
   const titleId = useId();
@@ -114,70 +118,74 @@ export function GetTheGangCard({
   }
 
   return (
-    <section
-      aria-labelledby={titleId}
-      data-focus-surface="strong"
-      data-testid="friends-hero"
-      className="mx-4 mt-3.5 flex flex-col gap-3 rounded-[18px] bg-surface-strong p-4"
-    >
-      <div className="flex items-center gap-3">
-        <span aria-hidden className="flex">
-          <span className="flex size-[30px] items-center justify-center rounded-full bg-on-strong text-[10px] font-semibold text-surface-strong ring-2 ring-surface-strong">
-            {ownInitials}
+    <>
+      {!refused && receipt}
+      <section
+        aria-labelledby={titleId}
+        data-focus-surface="strong"
+        data-testid="friends-hero"
+        className="mx-4 mt-3.5 flex flex-col gap-3 rounded-[18px] bg-surface-strong p-4"
+      >
+        <div className="flex items-center gap-3">
+          <span aria-hidden className="flex">
+            <span className="flex size-[30px] items-center justify-center rounded-full bg-on-strong text-[10px] font-semibold text-surface-strong ring-2 ring-surface-strong">
+              {ownInitials}
+            </span>
+            <span className="-ml-1.5 flex size-[30px] items-center justify-center rounded-full border-[1.5px] border-dashed border-on-strong/70 bg-surface-strong text-[16px] text-on-strong">
+              +
+            </span>
           </span>
-          <span className="-ml-1.5 flex size-[30px] items-center justify-center rounded-full border-[1.5px] border-dashed border-on-strong/70 bg-surface-strong text-[16px] text-on-strong">
-            +
-          </span>
-        </span>
-        <div className="grow">
-          <h2 id={titleId} className="font-serif text-[18px] font-medium text-on-strong">
-            {text.title}
-          </h2>
-          <p className="text-[12px] text-on-strong/85">
-            {sharePath ? text.shareLine : text.emailLine}
-          </p>
-        </div>
-      </div>
-      <div className="flex gap-2">
-        {sharePath && (
-          <ShareLinkButton
-            path={sharePath}
-            label={text.shareButton}
-            copiedLabel={text.copied}
-            promptFallback={text.promptFallback}
-          />
-        )}
-        <Button
-          type="button"
-          variant="onStrongOutline"
-          size="medium"
-          aria-expanded={emailOpen}
-          aria-controls={regionId}
-          onClick={toggleEmail}
-          className="text-[13px]! px-3.5!"
-          data-testid="friends-email-toggle"
-        >
-          {text.emailButton}
-        </Button>
-      </div>
-      <div id={regionId} hidden={!emailOpen} data-testid="friends-email-region">
-        {emailOpen && (
-          <div className="flex flex-col gap-3">
-            {/* Without a code the card's own line already says this. */}
-            {sharePath && <p className="text-[12px] text-on-strong/85">{text.emailLine}</p>}
-            <AddByEmailForm
-              action={addByEmailAction}
-              fieldRef={fieldRef}
-              label={text.emailLabel}
-              placeholder={text.emailPlaceholder}
-              pendingLabel={text.emailPending}
-              buttonLabel={text.emailAdd}
-              errors={text.emailErrors}
-            />
+          <div className="grow">
+            <h2 id={titleId} className="font-serif text-[18px] font-medium text-on-strong">
+              {text.title}
+            </h2>
+            <p className="text-[12px] text-on-strong/85">
+              {sharePath ? text.shareLine : text.emailLine}
+            </p>
           </div>
-        )}
-      </div>
-    </section>
+        </div>
+        <div className="flex gap-2">
+          {sharePath && (
+            <ShareLinkButton
+              path={sharePath}
+              label={text.shareButton}
+              copiedLabel={text.copied}
+              promptFallback={text.promptFallback}
+            />
+          )}
+          <Button
+            type="button"
+            variant="onStrongOutline"
+            size="medium"
+            aria-expanded={emailOpen}
+            aria-controls={regionId}
+            onClick={toggleEmail}
+            className="text-[13px]! px-3.5!"
+            data-testid="friends-email-toggle"
+          >
+            {text.emailButton}
+          </Button>
+        </div>
+        <div id={regionId} hidden={!emailOpen} data-testid="friends-email-region">
+          {emailOpen && (
+            <div className="flex flex-col gap-3">
+              {/* Without a code the card's own line already says this. */}
+              {sharePath && <p className="text-[12px] text-on-strong/85">{text.emailLine}</p>}
+              <AddByEmailForm
+                action={formAction}
+                refused={refused}
+                fieldRef={fieldRef}
+                label={text.emailLabel}
+                placeholder={text.emailPlaceholder}
+                pendingLabel={text.emailPending}
+                buttonLabel={text.emailAdd}
+                errors={text.emailErrors}
+              />
+            </div>
+          )}
+        </div>
+      </section>
+    </>
   );
 }
 
@@ -188,6 +196,7 @@ export function GetTheGangCard({
  */
 function AddByEmailForm({
   action,
+  refused,
   fieldRef,
   label,
   placeholder,
@@ -195,7 +204,8 @@ function AddByEmailForm({
   buttonLabel,
   errors,
 }: {
-  action: AddByEmailAction;
+  action: (formData: FormData) => void;
+  refused: RefusedEmail | null;
   fieldRef: React.RefObject<HTMLInputElement | null>;
   label: string;
   placeholder: string;
@@ -204,7 +214,6 @@ function AddByEmailForm({
   errors: Record<RefusedEmail['status'], string>;
 }) {
   const [hasEmail, setHasEmail] = useState(false);
-  const [refused, formAction] = useActionState(action, null);
   const reasonId = useId();
 
   useEffect(() => {
@@ -217,7 +226,7 @@ function AddByEmailForm({
   }
 
   return (
-    <form action={formAction} onChange={handleChange} className="flex flex-wrap items-stretch gap-2">
+    <form action={action} onChange={handleChange} className="flex flex-wrap items-stretch gap-2">
       <div className="min-w-0 flex-1">
         <Input
           id="friend-email"

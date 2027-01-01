@@ -185,17 +185,18 @@ export default async function VennerPage({
           </p>
         </div>
 
-        {statusBanner && (
-          <div className="mx-4 mt-3.5">
-            <Banner tone={statusBanner.tone}>{statusBanner.text}</Banner>
-          </div>
-        )}
-
         <GetTheGangCard
           // A new status remounts the card, so a sent request folds the field away.
           key={statusCode ?? ''}
           ownInitials={nameInitials(own.data?.name)}
           sharePath={friendCode ? friendLinkPath(friendCode) : null}
+          receipt={
+            statusBanner && (
+              <div className="mx-4 mt-3.5">
+                <Banner tone={statusBanner.tone}>{statusBanner.text}</Banner>
+              </div>
+            )
+          }
           addByEmailAction={addFriendByEmail}
           text={{
             title: t('heroTitle'),

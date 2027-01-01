@@ -79,7 +79,16 @@ describe('GetTheGangCard: an address that is refused', () => {
       .fn()
       .mockResolvedValueOnce({ status: 'invalid_email', email: 'kari' })
       .mockResolvedValueOnce({ status: 'quota', email: 'kari@example.test' });
-    render(<GetTheGangCard ownInitials="SA" sharePath={null} addByEmailAction={action} text={TEXT} />);
+    render(
+      <GetTheGangCard
+        ownInitials="SA"
+        sharePath={null}
+        receipt={<p>sent</p>}
+        addByEmailAction={action}
+        text={TEXT}
+      />,
+    );
+    expect(screen.getByText('sent')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('friends-email-toggle'));
     const field = () => screen.getByRole<HTMLInputElement>('textbox');
     const send = async (email: string) => {
@@ -90,6 +99,8 @@ describe('GetTheGangCard: an address that is refused', () => {
     await send('kari');
     const reason = await screen.findByRole('alert');
     expect(reason).toHaveTextContent('invalid-email');
+    // The receipt is for the friend before this one.
+    expect(screen.queryByText('sent')).toBeNull();
     expect(field()).toHaveValue('kari');
     expect(field()).toHaveAccessibleDescription('invalid-email');
     expect(field()).toBeInvalid();
