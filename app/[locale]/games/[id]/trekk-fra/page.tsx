@@ -91,12 +91,14 @@ export default async function TrekkFraPage({
 
   const supabase = await getServerClient();
 
-  const { data: game } = await supabase
+  const { data: game, error: gameError } = await supabase
     .from('games')
     .select('id, name, short_id, status, game_mode, mode_config, scheduled_tee_off_at, tournament_id, source_game_id, is_round_card, signups_closed_at, signup_deadline, courses(name)')
     .eq('id', id)
     .maybeSingle<GameRow>();
 
+  // #3199: a read that fails is not «finnes ikke».
+  if (gameError) throw gameError;
   if (!game) notFound();
 
   // #1814: en cup-kamp som ennå ikke har startet trekker man seg fra på
@@ -114,13 +116,14 @@ export default async function TrekkFraPage({
 
   // Sjekk at brukeren faktisk er påmeldt og at spillet er pre-active.
   // Hvis ikke: redirect tilbake — det er ikke noe meningsfullt å vise her.
-  const { data: player } = await supabase
+  const { data: player, error: playerError } = await supabase
     .from('game_players')
     .select('user_id')
     .eq('game_id', id)
     .eq('user_id', userId)
     .maybeSingle<{ user_id: string }>();
 
+  if (playerError) throw playerError;
   if (!player) {
     redirect({ href: `/games/${id}`, locale });
   }
