@@ -74,8 +74,8 @@ export default async function KlubbMedlemmerPage({
           {members.map((member) => (
             <li key={member.userId}>
               <Card className="p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="truncate font-sans text-[15px] font-medium text-text">
+                <div className="flex flex-wrap items-center gap-x-3">
+                  <span className="min-w-0 break-words font-sans text-[15px] font-medium text-text">
                     {member.name}
                     {member.userId === user.id && (
                       <>
@@ -84,7 +84,7 @@ export default async function KlubbMedlemmerPage({
                       </>
                     )}
                   </span>
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
                     <span className="rounded-full border border-border px-2.5 py-0.5 font-sans text-xs text-muted">
                       {tRoles(member.role)}
                     </span>
