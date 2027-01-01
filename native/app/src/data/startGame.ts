@@ -25,7 +25,7 @@
 //
 // **Wire-kontrakten** (ruta og denne fila endres i samme PR):
 //   POST /api/games/{id}/start (ingen kropp)
-//     200 { alreadyRunning: boolean }
+//     200 { alreadyRunning: boolean, notStarted?: number }
 //     401 · 403 · 404
 //     409 { error: <kjernens grunn> | 'derived_match_locked', rotationMode?, rotationActiveCount? }
 //         (en grunn eldre apper ikke kjenner, står i `reason`, `refusalCode`)
@@ -71,6 +71,8 @@ export type StartRoundResult =
        * runden ER i gang, og skjermen skal si det — aldri vise en feil.
        */
       alreadyRunning: boolean;
+      /** Så mange av rundens matcher startet ikke (#3174). Borte når alle startet. */
+      notStarted?: number;
     }
   | StartRoundRefusal;
 
@@ -161,7 +163,12 @@ export async function startRoundNow(gameId: string): Promise<StartRoundResult> {
   if (!call.ok) return call;
 
   if (call.status === 200) {
-    return { ok: true, alreadyRunning: call.body.alreadyRunning === true };
+    const { alreadyRunning, notStarted } = call.body;
+    return {
+      ok: true,
+      alreadyRunning: alreadyRunning === true,
+      ...(typeof notStarted === 'number' && notStarted > 0 ? { notStarted } : {}),
+    };
   }
   if (call.status === 409) return refusalFromConflict(call.body);
   return { ok: false, reason: failureForStatus(call.status) };

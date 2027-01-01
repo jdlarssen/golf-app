@@ -304,6 +304,15 @@ describe('startDerivedGames — a match the database could not start gets anothe
     },
   );
 
+  it.each([
+    [['incomplete_sides', 'decided_by_withdrawal'], 1],
+    [['cup_finished', 'decided_by_withdrawal'], undefined],
+  ])('a match that is never to start is not counted as not started: %j', async (reasons, notStarted) => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    for (const reason of reasons) startScheduledGameMock.mockResolvedValueOnce({ ok: false, reason });
+    expect((await run(makeSupabase({ lookupResult: two }))).notStarted).toBe(notStarted);
+  });
+
   it('gives up after two more tries', async () => {
     startScheduledGameMock.mockResolvedValue({ ok: false, reason: 'db_game' });
 

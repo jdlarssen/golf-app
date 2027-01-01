@@ -375,10 +375,19 @@ describe('the matches the round started without (#3174)', () => {
     expect(notifyMock).not.toHaveBeenCalled();
   });
 
-  it('a match that is not ready stays planned', async () => {
+  it('a match that is not ready stays planned, and the answer says how many', async () => {
     db.games[SIBLING]!.tee_box_id = null;
-    await press(GAME_ID);
+    const res = await press(GAME_ID);
     expect(db.flips).toEqual([GAME_ID]);
+    await expect(res.json()).resolves.toEqual({ alreadyRunning: false, notStarted: 1 });
+    await expect((await press(ROUND)).json()).resolves.toEqual({ alreadyRunning: true, notStarted: 1 });
+  });
+
+  it('the round starts without a match: the answer says so', async () => {
+    db.games[ROUND] = game({ id: ROUND });
+    db.games[SIBLING]!.tee_box_id = null;
+    const res = await press(ROUND);
+    await expect(res.json()).resolves.toEqual({ alreadyRunning: false, notStarted: 1 });
   });
 
   it.each(['scheduled', 'finished'])('the round is %s: nothing starts with it', async (status) => {

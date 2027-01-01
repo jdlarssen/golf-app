@@ -62,6 +62,14 @@ export const START_MATCH_CONFIRM = {
   confirm: 'Start matchen',
 } as const;
 
+/** #3174: kvitteringen for starten, og matchene som ikke ble med. */
+export function startedText(isMatch: boolean, notStarted = 0): string {
+  const started = `${isMatch ? 'Matchen' : 'Runden'} er i gang.`;
+  if (notStarted === 0) return started;
+  const [matches, them] = notStarted === 1 ? ['1 match', 'den'] : [`${notStarted} matcher`, 'dem'];
+  return `${started} ${matches} startet ikke. Åpne «Styr cupen» for å starte ${them}.`;
+}
+
 /** Grunnen over «Start matchen nå». Nettets `admin.game.errors`. */
 export const START_ALONE_TEXT: Record<StartsAloneReason, string> = {
   match_left_behind: 'Runden startet uten denne matchen. Du kan starte den her.',

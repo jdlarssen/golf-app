@@ -73,6 +73,12 @@ describe('startRoundNow', () => {
     expect(await startRoundNow(GAME_ID)).toEqual({ ok: true, alreadyRunning: true });
   });
 
+  it('bærer antallet matcher som ikke startet (#3174)', async () => {
+    respondWith(200, { alreadyRunning: false, notStarted: 2 });
+
+    expect(await startRoundNow(GAME_ID)).toEqual({ ok: true, alreadyRunning: false, notStarted: 2 });
+  });
+
   it('er startet selv om svaret ikke sa hvilken vei det gikk', async () => {
     respondWith(200, {});
 
