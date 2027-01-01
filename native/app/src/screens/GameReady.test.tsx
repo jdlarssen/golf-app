@@ -228,6 +228,23 @@ describe('knappene (#3097 tillegg 5, punkt 9)', () => {
     expect(row).not.toBe(screen.getByTestId('game-ready-share').parent);
   });
 
+  it.each([
+    ['åpen', 'Bo Strand og Bo Vik er med i runden. Del lenka, så kan flere melde seg på.', true],
+    ['bare inviterte', 'Bo Strand og Bo Vik er med i runden.', false],
+  ])('bare gjester, %s påmelding: linja sier hvem som er med, og «Gå til spillet» er hovedknappen (#3199)', async (_case, line, link) => {
+    const players = [
+      player('me', 'Jørgen'),
+      player('g1', 'Bo Strand', { isGuest: true }),
+      player('g2', 'Bo Vik', { isGuest: true }),
+      player('g3', 'Cato Moen', { isGuest: true, withdrawn: true }),
+    ];
+    mockLoad = { ok: true, receipt: receipt({ players, registrationMode: link ? 'open' : 'invite_only' }) };
+    await renderReady();
+    expect(screen.getByTestId('game-ready-line')).toHaveTextContent(line);
+    expect(screen.queryByTestId('game-ready-share') !== null).toBe(link);
+    expect(flat('game-ready-go-to-game').minHeight).toBeGreaterThan(44);
+  });
+
   it('«Gå til spillet» og «Kopier lenke» gjør det samme når ingen er invitert som ellers', async () => {
     mockLoad = { ok: true, receipt: receipt({ players: [player('me', 'Jørgen')] }) };
     const navigation = await renderReady();

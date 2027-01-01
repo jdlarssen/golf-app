@@ -26,6 +26,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  receiptGuests,
   receiptInvitees,
   receiptLineKind,
 } from '../../../../lib/games/publishReceipt';
@@ -109,8 +110,10 @@ export function GameReady({ navigation, route }: ScreenProps<'GameReady'>) {
     receiptInvitees({ players: receipt.players, createdBy: receipt.createdBy, publisherId: userId }),
     receipt.players,
   );
+  const guests = inviteesWithDistinctNames(receiptGuests(receipt.players), receipt.players);
   const kind = receiptLineKind({
     invitees: invitees.length,
+    guests: guests.length,
     emailInvites: receipt.emailInvites,
     hasShareLink: shareUrl != null,
   });
@@ -139,7 +142,7 @@ export function GameReady({ navigation, route }: ScreenProps<'GameReady'>) {
           {receiptTitle(receipt.name)}
         </Text>
         <Text style={[styles.line, { color: colors.muted }]} testID="game-ready-line">
-          {receiptLine(kind, invitees, receipt.emailInvites)}
+          {receiptLine(kind, invitees.length > 0 ? invitees : guests, receipt.emailInvites)}
         </Text>
       </View>
 
@@ -148,6 +151,7 @@ export function GameReady({ navigation, route }: ScreenProps<'GameReady'>) {
       <ReceiptActions
         shareUrl={shareUrl}
         // Eierens valg 19.12 (C): når ingen er invitert ennå, er delingen det første å gjøre.
+        // Er gjester med, er gjengen alt på plass, og «Gå til spillet» er hovedknappen (#3199).
         shareFirst={kind === 'none_with_link'}
         shareText={receiptShareText(receipt.name, when)}
         onGoToGame={() => backTo(navigation, 'GameHome', { gameId })}

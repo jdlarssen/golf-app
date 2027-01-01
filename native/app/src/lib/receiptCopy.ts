@@ -25,6 +25,8 @@ export const RECEIPT_TEXT = {
   playersCount: '{count, plural, one {# spiller} other {# spillere}}',
   emailCount: '{count, plural, one {én} other {#}} på e-post',
   emailOnly: '{count, plural, one {Én} other {#}} har fått invitasjonen på e-post.',
+  guests: '{names} er med i runden.',
+  guestsWithLink: '{names} er med i runden. Del lenka, så kan flere melde seg på.',
   noneWithLink: 'Ingen er invitert ennå. Del lenka, så kan gjengen melde seg på.',
   none: 'Ingen er invitert ennå. Gå til spillet for å legge til spillere.',
   share: 'Del i gruppechatten',
@@ -61,23 +63,30 @@ export function inviteesWithDistinctNames(
 /**
  * Linja under tittelen, som nettets `namesList` og `line` på `klar/page.tsx`:
  * «Marte, Jonas, Anders og 2 til har fått invitasjonen.», med «3 på e-post»
- * sist når det finnes. Uten navn: «3 spillere».
+ * sist når det finnes. Uten navn: «3 spillere». `people` er de inviterte, eller
+ * gjestene når linja handler om dem.
  */
 export function receiptLine(
   kind: ReceiptLineKind,
-  invitees: readonly ReceiptInvitee[],
+  people: readonly ReceiptInvitee[],
   emailInvites: number,
 ): string {
   if (kind === 'email_only') return formatMessage(RECEIPT_TEXT.emailOnly, { count: emailInvites });
   if (kind === 'none_with_link') return RECEIPT_TEXT.noneWithLink;
   if (kind === 'none') return RECEIPT_TEXT.none;
-  const { names, more } = receiptNameParts(invitees);
+  const { names, more } = receiptNameParts(people);
   const parts =
     names.length > 0
       ? [...names, ...(more > 0 ? [formatMessage(RECEIPT_TEXT.moreNames, { count: more })] : [])]
       : [formatMessage(RECEIPT_TEXT.playersCount, { count: more })];
   if (kind === 'names_and_email') parts.push(formatMessage(RECEIPT_TEXT.emailCount, { count: emailInvites }));
-  return formatMessage(RECEIPT_TEXT.invited, { names: formatNameList(parts) });
+  const text =
+    kind === 'guests'
+      ? RECEIPT_TEXT.guests
+      : kind === 'guests_with_link'
+        ? RECEIPT_TEXT.guestsWithLink
+        : RECEIPT_TEXT.invited;
+  return formatMessage(text, { names: formatNameList(parts) });
 }
 
 /** Teksten som følger lenka i delingsarket. */

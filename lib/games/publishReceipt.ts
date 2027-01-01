@@ -43,12 +43,21 @@ export function receiptInvitees(input: {
         p.user_id !== createdBy &&
         p.users?.is_guest !== true,
     )
-    .map((p) => ({
-      userId: p.user_id,
-      shortName: p.users
-        ? (inboxPerson(displayNameForOthers({ ...p.users, email: null }))?.short ?? null)
-        : null,
-    }));
+    .map(withShortName);
+}
+
+/** The guests who are in: they get no invitation, but are on the list from the start (#3199). */
+export function receiptGuests(players: readonly ReceiptRosterPlayer[]): ReceiptInvitee[] {
+  return players.filter((p) => p.withdrawn_at == null && p.users?.is_guest === true).map(withShortName);
+}
+
+function withShortName(p: ReceiptRosterPlayer): ReceiptInvitee {
+  return {
+    userId: p.user_id,
+    shortName: p.users
+      ? (inboxPerson(displayNameForOthers({ ...p.users, email: null }))?.short ?? null)
+      : null,
+  };
 }
 
 /**
@@ -66,20 +75,30 @@ export function receiptNameParts(invitees: readonly ReceiptInvitee[]): {
   return { names, more: invitees.length - names.length };
 }
 
-export type ReceiptLineKind = 'names' | 'names_and_email' | 'email_only' | 'none_with_link' | 'none';
+export type ReceiptLineKind =
+  | 'names'
+  | 'names_and_email'
+  | 'email_only'
+  | 'guests_with_link'
+  | 'guests'
+  | 'none_with_link'
+  | 'none';
 
 /**
  * Which line goes under the title. Players on the list come first, then the
  * e-mail invitations (addresses without an account). With nobody invited, the
- * line points to the link when the game has one to share.
+ * line names the guests who are in, and points to the link when the game has
+ * one to share.
  */
 export function receiptLineKind(input: {
   invitees: number;
+  guests: number;
   emailInvites: number;
   hasShareLink: boolean;
 }): ReceiptLineKind {
-  const { invitees, emailInvites, hasShareLink } = input;
+  const { invitees, guests, emailInvites, hasShareLink } = input;
   if (invitees > 0) return emailInvites > 0 ? 'names_and_email' : 'names';
   if (emailInvites > 0) return 'email_only';
+  if (guests > 0) return hasShareLink ? 'guests_with_link' : 'guests';
   return hasShareLink ? 'none_with_link' : 'none';
 }

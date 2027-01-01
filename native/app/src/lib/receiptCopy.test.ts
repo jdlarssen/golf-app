@@ -60,6 +60,14 @@ describe('linja under tittelen', () => {
     expect(receiptLine('none_with_link', [], 0)).toBe(web.noneWithLink);
     expect(receiptLine('none', [], 0)).toBe(web.none);
   });
+
+  it('bare gjester: navnene står som i «har fått invitasjonen» (#3199)', () => {
+    const guests = [person('a', 'Anna'), person('b', 'Bo'), person('c', 'Cato')];
+    expect(receiptLine('guests', guests, 0)).toBe('Anna, Bo og Cato er med i runden.');
+    expect(receiptLine('guests_with_link', [...guests, person('d', 'Geir')], 0)).toBe(
+      'Anna, Bo, Cato og én til er med i runden. Del lenka, så kan flere melde seg på.',
+    );
+  });
 });
 
 describe('tittel og delingstekst', () => {

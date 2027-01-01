@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  receiptGuests,
   receiptInvitees,
   receiptLineKind,
   receiptNameParts,
@@ -82,6 +83,22 @@ describe('receiptInvitees', () => {
   });
 });
 
+describe('receiptGuests', () => {
+  it('gives the guests who are still in, with the first name', () => {
+    const out = receiptGuests([
+      player('org', 'Ola Nordmann'),
+      player('g1', 'Bo Strand', { isGuest: true }),
+      player('g2', 'Cato Vik', { isGuest: true, withdrawn: true }),
+      player('a', 'Marte Hansen'),
+      player('g3', 'Geir', { isGuest: true }),
+    ]);
+    expect(out).toEqual([
+      { userId: 'g1', shortName: 'Bo' },
+      { userId: 'g3', shortName: 'Geir' },
+    ]);
+  });
+});
+
 describe('receiptNameParts', () => {
   const named = (...names: string[]) => names.map((n, i) => ({ userId: `u${i}`, shortName: n }));
 
@@ -111,12 +128,16 @@ describe('receiptNameParts', () => {
 });
 
 describe('receiptLineKind', () => {
-  it.each<[string, { invitees: number; emailInvites: number; hasShareLink: boolean }, string]>([
-    ['players only', { invitees: 2, emailInvites: 0, hasShareLink: true }, 'names'],
-    ['players and e-mail', { invitees: 2, emailInvites: 1, hasShareLink: false }, 'names_and_email'],
-    ['e-mail only', { invitees: 0, emailInvites: 3, hasShareLink: true }, 'email_only'],
-    ['nobody, with a link', { invitees: 0, emailInvites: 0, hasShareLink: true }, 'none_with_link'],
-    ['nobody, no link', { invitees: 0, emailInvites: 0, hasShareLink: false }, 'none'],
+  it.each<[string, { invitees: number; guests: number; emailInvites: number; hasShareLink: boolean }, string]>([
+    ['players only', { invitees: 2, guests: 0, emailInvites: 0, hasShareLink: true }, 'names'],
+    ['players and e-mail', { invitees: 2, guests: 0, emailInvites: 1, hasShareLink: false }, 'names_and_email'],
+    ['e-mail only', { invitees: 0, guests: 0, emailInvites: 3, hasShareLink: true }, 'email_only'],
+    ['nobody, with a link', { invitees: 0, guests: 0, emailInvites: 0, hasShareLink: true }, 'none_with_link'],
+    ['nobody, no link', { invitees: 0, guests: 0, emailInvites: 0, hasShareLink: false }, 'none'],
+    ['guests, with a link', { invitees: 0, guests: 3, emailInvites: 0, hasShareLink: true }, 'guests_with_link'],
+    ['guests, no link', { invitees: 0, guests: 3, emailInvites: 0, hasShareLink: false }, 'guests'],
+    ['players and guests', { invitees: 1, guests: 3, emailInvites: 0, hasShareLink: true }, 'names'],
+    ['e-mail and guests', { invitees: 0, guests: 3, emailInvites: 1, hasShareLink: true }, 'email_only'],
   ])('%s', (_label, input, expected) => {
     expect(receiptLineKind(input)).toBe(expected);
   });
