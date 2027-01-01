@@ -70,7 +70,7 @@ export function GuestPlayerFields({
   // #2437: clamp on read, not in state, so the card shows a category
   // the current tee rates, also when the tee has no men's rating or is changed
   // while the card is open (GameForm has both on one page). A tee changed
-  // while the request runs is caught by the clamp in `addGuestPlayer`.
+  // while the request runs is caught by `teeChoiceFor`, which reads the tee live.
   const avail = state.teeGenderAvailability;
   // A guest has no gender (J stores none), so a junior falls to the first set.
   const teeShown = clampGenderToTee(tee, avail, null);
