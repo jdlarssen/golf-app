@@ -13,6 +13,8 @@ export const APPROVE_TEXT = {
   approve: 'Godkjenn',
   sendBack: 'Send tilbake',
   working: 'Jobber …',
+  /** Samme ord som på «Lever scorekort» mens slagene hentes. */
+  fetchingStrokes: 'Henter scorekortet …',
   /** Seksjonene, skrevet med `ui.kicker`. */
   waitingAlso: 'Venter også',
   approvedByYou: 'Du har godkjent',

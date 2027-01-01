@@ -11,7 +11,7 @@
 // det på skjermen, fanger at skjermen igjen leser rå rader.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { Platform } from 'react-native';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { bottomPadding, setBottomInset } from '../test/safeAreaMock';
 import type { BundleGame, BundlePlayer, GameBundle } from '../data/gameBundle';
 import type { ScreenProps } from '../navigation';
@@ -28,6 +28,10 @@ jest.mock('../data/gameBundle', () => ({
   refreshGameBundle: jest.fn(async () => mockState.bundle),
 }));
 jest.mock('../data/seedScores', () => ({ seedGameScores: jest.fn(async () => 0) }));
+jest.mock('../data/playerActions', () => ({
+  approveScorecard: jest.fn(async () => ({ ok: true, alreadyDone: false })),
+  rejectScorecard: jest.fn(async () => ({ ok: true, alreadyDone: false })),
+}));
 // Slag-innhentingen (#2228) drar inn realtime og «appen kom tilbake».
 jest.mock('../data/realtime', () => ({
   subscribeGameScores: jest.fn(() => () => undefined),
@@ -215,6 +219,138 @@ describe('Approve', () => {
       await fireEvent.press(screen.getByTestId('approve-see-board'));
       expect(nav.replace).toHaveBeenCalledWith('Leaderboard', { gameId: 'game-1' });
       expect(nav.navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  // #3199: den som godkjenner, skal se de samme slagene som er levert. Telefonens egne
+  // slag kan være fra før kortet ble rettet, så «Godkjenn» venter på hentingen.
+  describe('«Godkjenn» venter på slagene', () => {
+    const { seedGameScores } = jest.requireMock('../data/seedScores') as { seedGameScores: jest.Mock };
+    const { refreshGameBundle } = jest.requireMock('../data/gameBundle') as { refreshGameBundle: jest.Mock };
+    const approve = () => screen.getByTestId('approve-ny-kaptein');
+    const disabled = () => approve().props.accessibilityState?.disabled === true;
+    const changeHole3 = (strokes: number) => {
+      mockState.scores = (mockState.scores as { holeNumber: number }[]).map((row) =>
+        row.holeNumber === 3 ? { ...row, strokes } : row,
+      );
+    };
+    /** Svaret kommer når testen sier det, med slagene serveren har da. */
+    function holdScores(): (serverRows?: () => void) => Promise<void> {
+      let answer!: () => void;
+      seedGameScores.mockImplementationOnce(() => new Promise((resolve) => (answer = () => resolve(0))));
+      return async (serverRows) => {
+        serverRows?.();
+        await act(async () => answer());
+      };
+    }
+
+    it('gammelt tall på telefonen: knappen venter til det nye står der', async () => {
+      rigPending();
+      const answer = holdScores();
+      await renderApprove();
+      await waitFor(() => expect(screen.getByTestId('summary-ny-kaptein')).toHaveTextContent(/71/));
+      expect(disabled()).toBe(true);
+      expect(approve()).toHaveTextContent('Henter scorekortet …');
+
+      await answer(() => changeHole3(6));
+      expect(screen.getByTestId('summary-ny-kaptein')).toHaveTextContent(/74/);
+      expect(disabled()).toBe(false);
+      expect(approve()).toHaveTextContent('Godkjenn');
+    });
+
+    it('ingen slag på telefonen: knappen venter til de er hentet', async () => {
+      rigPending();
+      const server = mockState.scores;
+      mockState.scores = [];
+      const answer = holdScores();
+      await renderApprove();
+      await waitFor(() => expect(disabled()).toBe(true));
+
+      await answer(() => {
+        mockState.scores = server;
+      });
+      expect(screen.getByTestId('summary-ny-kaptein')).toHaveTextContent(/71/);
+      expect(disabled()).toBe(false);
+    });
+
+    it('hentingen feilet: «Prøv igjen» henter på nytt og åpner knappen', async () => {
+      rigPending();
+      seedGameScores.mockRejectedValueOnce(new Error('500'));
+      await renderApprove();
+      await waitFor(() => expect(screen.getByTestId('scores-retry')).toHaveTextContent('Prøv igjen'));
+      expect(screen.getByTestId('scores-not-fetched')).toBeTruthy();
+      expect(screen.queryByTestId('approve-ny-kaptein')).toBeNull();
+
+      await fireEvent.press(screen.getByTestId('scores-retry'));
+      await waitFor(() => expect(disabled()).toBe(false));
+      expect(screen.queryByTestId('scores-retry')).toBeNull();
+    });
+
+    it('uten nett står kortet fra telefonen, uten «Godkjenn»', async () => {
+      rigPending();
+      const offline = new Error('Network request failed');
+      refreshGameBundle.mockRejectedValueOnce(offline);
+      seedGameScores.mockRejectedValue(offline);
+      try {
+        await renderApprove();
+        await waitFor(() => expect(screen.getByTestId('scores-retry')).toBeTruthy());
+        expect(screen.getByTestId('summary-ny-kaptein')).toHaveTextContent(/71/);
+        expect(screen.queryByTestId('approve-ny-kaptein')).toBeNull();
+      } finally {
+        seedGameScores.mockImplementation(async () => 0);
+      }
+    });
+
+    it('et kort som leveres mens et annet godkjennes, venter på sine egne slag', async () => {
+      rigPending();
+      const first = mockState.bundle as GameBundle;
+      const late = player({ userId: 'sen', name: 'Siri Sen', teamNumber: 3 });
+      mockState.bundle = { ...first, players: [...first.players, late] };
+      await renderApprove();
+      await waitFor(() => expect(disabled()).toBe(false));
+
+      const answer = holdScores();
+      mockState.bundle = {
+        ...first,
+        players: [
+          ...first.players.map((p) =>
+            p.userId === 'ny-kaptein'
+              ? { ...p, approvedAt: '2026-09-17T12:30:00.000Z', approvedByUserId: 'rival-a' }
+              : p,
+          ),
+          { ...late, submittedAt: '2026-09-17T12:29:00.000Z', submittedByUserId: 'sen' },
+        ],
+      };
+      await fireEvent.press(approve());
+      await waitFor(() => expect(screen.getByTestId('approve-sen')).toHaveTextContent('Henter scorekortet …'));
+      await answer();
+      expect(screen.getByTestId('approve-sen')).toHaveTextContent('Godkjenn');
+    });
+
+    it('kortet er levert på nytt siden telefonen hentet: slagene hentes igjen', async () => {
+      rigPending();
+      const old = mockState.bundle as GameBundle;
+      let bundleAnswer!: (bundle: GameBundle) => void;
+      refreshGameBundle.mockImplementationOnce(() => new Promise((resolve) => (bundleAnswer = resolve)));
+      await renderApprove();
+      await waitFor(() => expect(seedGameScores).toHaveBeenCalled());
+      // Slagene er hentet, men runden er fortsatt telefonens.
+      await act(async () => {});
+      expect(disabled()).toBe(true);
+
+      const answer = holdScores();
+      await act(async () =>
+        bundleAnswer({
+          ...old,
+          players: old.players.map((p) =>
+            p.userId === 'ny-kaptein' ? { ...p, submittedAt: '2026-09-17T12:20:00.000Z' } : p,
+          ),
+        }),
+      );
+      expect(disabled()).toBe(true);
+      await answer(() => changeHole3(6));
+      expect(screen.getByTestId('summary-ny-kaptein')).toHaveTextContent(/74/);
+      expect(disabled()).toBe(false);
     });
   });
 
