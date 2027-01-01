@@ -5872,9 +5872,9 @@
       "ctaDiscrete": "Want to create another club? Email <email>klubb@tornygolf.no</email>."
     },
     "room": {
-      "addedBanner": "{email} has been added to the club.",
-      "invitedBanner": "Invitation sent to {email}. They'll become a member when they log in.",
-      "invitedMailFailedBanner": "{email} has been invited, but the notification email didn't go through. Ask them to log in at tornygolf.no with this email address.",
+      "addedBanner": "The player has been added to the club.",
+      "invitedBanner": "The invitation has been sent. The player becomes a member at their first login.",
+      "invitedMailFailedBanner": "The invitation was saved, but the email didn't go through. Ask the player to log in at tornygolf.no with the address shown in the list.",
       "cancelledBanner": "The invitation has been withdrawn.",
       "cancelledErrorBanner": "Couldn't withdraw the invitation. Please try again.",
       "invitationsHeading": "Pending invitations ({count})",

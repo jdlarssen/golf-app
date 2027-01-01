@@ -8,8 +8,12 @@ vi.mock('@/i18n/navigation', () => ({
 }));
 vi.mock('next-intl/server', () => ({ getLocale: async () => 'no' }));
 vi.mock('@/lib/i18n/revalidateLocalePath', () => ({ revalidatePath: vi.fn() }));
-vi.mock('@/lib/mail/clubInviteNotification', () => ({ sendClubInviteNotification: vi.fn() }));
-vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: vi.fn() }));
+const { sendClubInviteNotificationMock, getAdminClientMock } = vi.hoisted(() => ({
+  sendClubInviteNotificationMock: vi.fn(),
+  getAdminClientMock: vi.fn(),
+}));
+vi.mock('@/lib/mail/clubInviteNotification', () => ({ sendClubInviteNotification: sendClubInviteNotificationMock }));
+vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: getAdminClientMock }));
 let supabaseMock: ReturnType<typeof buildSupabaseMock>;
 vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => supabaseMock }));
 
@@ -64,10 +68,21 @@ describe('addMember', () => {
     expect(supabaseMock.rpc).not.toHaveBeenCalled();
   });
 
-  it('an added member still gets the receipt', async () => {
-    database('added');
+  // The receipt does not name the address: the invitation stands in the list under it.
+  it.each([
+    ['added', 'added', null, 'added=ok'],
+    ['invited', 'invited', null, 'invited=ok'],
+    ['invited, and the mail failed', 'invited', new Error('Resend 500'), 'invited=ok&mail=failed'],
+  ])('%s: the receipt', async (_what, data, mailError, query) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    if (mailError) sendClubInviteNotificationMock.mockRejectedValueOnce(mailError);
+    database(data);
+    getAdminClientMock.mockReturnValue(
+      buildSupabaseMock([{ data: { name: 'Klubben' }, error: null }, { data: { name: 'Ola', nickname: null }, error: null }]),
+    );
     const { addMember } = await import('./actions');
     await expect(addMember(null, form(EMAIL))).rejects.toBeInstanceOf(RedirectError);
-    expect(JSON.stringify(redirectMock.mock.calls.at(-1))).toContain('/klubber/club-1/administrer?added=');
+    expect(redirectMock).toHaveBeenLastCalledWith({ href: `/klubber/club-1/administrer?${query}`, locale: 'no' });
+    expect(sendClubInviteNotificationMock).toHaveBeenCalledTimes(data === 'invited' ? 1 : 0);
   });
 });

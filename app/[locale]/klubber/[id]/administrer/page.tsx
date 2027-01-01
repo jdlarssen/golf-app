@@ -80,8 +80,8 @@ export default async function KlubbAdministrerPage({
 
   const frozen = isClubExpired(club.valid_until);
 
-  const addedEmail = first(sp.added);
-  const invitedEmail = first(sp.invited);
+  const added = Boolean(first(sp.added));
+  const invited = Boolean(first(sp.invited));
   const invitedMailFailed = first(sp.mail) === 'failed';
   const cancelledCode = first(sp.cancelled);
   const decidedCode = first(sp.decided);
@@ -119,18 +119,16 @@ export default async function KlubbAdministrerPage({
 
       <EmailInviteScope action={addMember}>
         <UntilRefused>
-          {addedEmail && (
+          {added && (
             <div className="mb-6">
-              <Banner tone="success">{t('addedBanner', { email: addedEmail })}</Banner>
+              <Banner tone="success">{t('addedBanner')}</Banner>
             </div>
           )}
 
-          {invitedEmail && (
+          {invited && (
             <div className="mb-6">
               <Banner tone={invitedMailFailed ? 'warning' : 'success'}>
-                {invitedMailFailed
-                  ? t('invitedMailFailedBanner', { email: invitedEmail })
-                  : t('invitedBanner', { email: invitedEmail })}
+                {invitedMailFailed ? t('invitedMailFailedBanner') : t('invitedBanner')}
               </Banner>
             </div>
           )}
