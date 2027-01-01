@@ -28,6 +28,7 @@
 import type { NativeStackNavigationOptions } from '@react-navigation/native-stack';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { RemountOnTextScale } from './RemountOnTextScale';
 import { Tap } from './Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -107,9 +108,11 @@ export function kickerHeader(
         />
       );
       return (
-        <ThemeScope theme={sunlight ? SUNLIGHT_THEME : null}>
-          {progress === undefined ? bar : <ProgressTop progress={progress}>{bar}</ProgressTop>}
-        </ThemeScope>
+        <RemountOnTextScale>
+          <ThemeScope theme={sunlight ? SUNLIGHT_THEME : null}>
+            {progress === undefined ? bar : <ProgressTop progress={progress}>{bar}</ProgressTop>}
+          </ThemeScope>
+        </RemountOnTextScale>
       );
     },
   };
@@ -164,25 +167,28 @@ export function boardHeader({
   variant?: BoardBandVariant;
 }): NativeStackNavigationOptions {
   return {
-    header: ({ back, navigation }) =>
-      variant === 'solo' ? (
-        <BoardTopBar
-          pill={pill}
-          kicker={kicker}
-          title={title}
-          subtitle={subtitle}
-          onBack={back ? () => navigation.goBack() : undefined}
-        />
-      ) : (
-        <TeamBoardTopBar
-          pill={pill}
-          kicker={kicker}
-          title={title}
-          subtitle={subtitle}
-          live={variant === 'team-live'}
-          onBack={back ? () => navigation.goBack() : undefined}
-        />
-      ),
+    header: ({ back, navigation }) => (
+      <RemountOnTextScale>
+        {variant === 'solo' ? (
+          <BoardTopBar
+            pill={pill}
+            kicker={kicker}
+            title={title}
+            subtitle={subtitle}
+            onBack={back ? () => navigation.goBack() : undefined}
+          />
+        ) : (
+          <TeamBoardTopBar
+            pill={pill}
+            kicker={kicker}
+            title={title}
+            subtitle={subtitle}
+            live={variant === 'team-live'}
+            onBack={back ? () => navigation.goBack() : undefined}
+          />
+        )}
+      </RemountOnTextScale>
+    ),
   };
 }
 

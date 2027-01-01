@@ -27,6 +27,7 @@ import Constants from 'expo-constants';
 import { useCallback, useEffect, useRef } from 'react';
 import { TabBarFrame } from './components/BottomNav';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { RemountOnTextScale } from './components/RemountOnTextScale';
 import { errorBoundaryVariantFor } from './lib/errorBoundaryCopy';
 import { INBOX_TEXT } from './lib/inboxCopy';
 import { clearDataExportFiles } from './data/dataExport';
@@ -537,7 +538,9 @@ export function RootNavigator() {
       <TabBarFrame navigationRef={navigationRef}>
         <Stack.Navigator
           screenLayout={({ children, route }) => (
-            <ErrorBoundary variant={errorBoundaryVariantFor(route.name)}>{children}</ErrorBoundary>
+            <ErrorBoundary variant={errorBoundaryVariantFor(route.name)}>
+              <RemountOnTextScale screen={route.name}>{children}</RemountOnTextScale>
+            </ErrorBoundary>
           )}
           screenOptions={{
             headerStyle: { backgroundColor: colors.bg },

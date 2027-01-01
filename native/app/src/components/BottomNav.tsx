@@ -46,6 +46,7 @@ import {
 import type { RootStackParamList } from '../navigation';
 import { FONTS, interLine, useTheme } from '../theme';
 import { useKeyboardShown } from './KeyboardInset';
+import { RemountOnTextScale } from './RemountOnTextScale';
 import { TabBarHeightProvider, WindowInsetsProvider } from './windowInsets';
 import { Tap } from './Tap';
 import { HjemIcon, KlubbhusIcon, KonvoluttIcon, ProfilIcon, type IconProps } from './icons/Icons';
@@ -206,13 +207,15 @@ export function TabBarFrame({
         </SafeAreaInsetsContext.Provider>
       </WindowInsetsProvider>
       {!placed || keyboard ? null : (
-        <BottomNav
-          tabs={tabs}
-          active={activeTab(routeName ?? 'Home', ENABLED_TABS)}
-          unread={unread}
-          onPress={onPress}
-          onHeight={setBarHeight}
-        />
+        <RemountOnTextScale>
+          <BottomNav
+            tabs={tabs}
+            active={activeTab(routeName ?? 'Home', ENABLED_TABS)}
+            unread={unread}
+            onPress={onPress}
+            onHeight={setBarHeight}
+          />
+        </RemountOnTextScale>
       )}
     </View>
   );
