@@ -992,23 +992,35 @@ describe('withdrawSelf — kapteinen og laget før start (#2358)', () => {
         games: [scheduledGame],
         game_players: [
           { data: { user_id: USER_ID, team_number: null }, error: null },
-          { data: [{ user_id: TEAMMATE_ID, accepted_at: null }], error: null },
+          {
+            data: [
+              { user_id: USER_ID, accepted_at: null, team_number: null },
+              { user_id: TEAMMATE_ID, accepted_at: null, team_number: null },
+            ],
+            error: null,
+          },
           ok, // DELETE egen rad
+          { data: [{ user_id: TEAMMATE_ID }], error: null }, // plassene som står etterpå
         ],
         game_registration_requests: [
           captainReq,
           {
-            data: [{ id: CHILD_REQ_ID, user_id: TEAMMATE_ID, status: 'pending', decided_by_user_id: null }],
+            data: [
+              { id: CHILD_REQ_ID, user_id: TEAMMATE_ID, status: 'pending', decided_by_user_id: null },
+              { id: OTHER_CHILD_REQ_ID, user_id: SECOND_MATE_ID, status: 'pending', decided_by_user_id: null },
+            ],
             error: null,
           },
           { data: [{ id: MY_REQ_ID }], error: null }, // egen rad → withdrawn
-          { data: [{ id: CHILD_REQ_ID }], error: null }, // invitasjonen → withdrawn
+          { data: [{ id: CHILD_REQ_ID }, { id: OTHER_CHILD_REQ_ID }], error: null }, // invitasjonene → withdrawn
         ],
       },
     });
     const { withdrawSelf } = await import('./withdrawSelf');
 
     expect(await withdrawSelf(GAME_ID, USER_ID)).toEqual({ ok: true, kept: false });
+    // #3192: only the one without a seat in the round hears that the invitation is gone.
+    expect(notifyMock.mock.calls.map(([n]) => (n as { userId: string }).userId)).toEqual([SECOND_MATE_ID]);
     // One roster delete only: the captain's own seat.
     expect(writes('game_players')).toHaveLength(1);
     expect(writes('game_registration_requests').map((c) => c.method)).toEqual(['update', 'update']);
