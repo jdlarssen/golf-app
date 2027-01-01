@@ -3770,7 +3770,7 @@
     "state4": {
       "heading": "Resultater",
       "subtitle": "Etter {holes} hull · Best ball · {mode}",
-      "leaderBadge": "Leder · {rank}. plass",
+      "winnerBadge": "Vinnerlaget · {rank}. plass",
       "totalLabel": "Total {mode}",
       "vsParLabel": "Mot par",
       "behindLeader": "bak leder",

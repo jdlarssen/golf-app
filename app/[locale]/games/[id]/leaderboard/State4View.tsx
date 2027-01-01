@@ -421,7 +421,7 @@ function LeaderCard({
     .map((p) => formatRevealName(p.name, p.nickname))
     .join(' · ');
   // Delt ledelse (#1372): hero-kortet skal si «Delt 1. plass», ikke
-  // «Leder · 1. plass» — det like-rangerte laget rendres som rad under.
+  // «Vinnerlaget · 1. plass» — det like-rangerte laget rendres som rad under.
   const isTied = line.tiedWith.length > 0;
   // #1373: full-cover drilldown-lenke kun for innloggede — den peker på
   // /games/*, som en tilskuer uten konto ikke slipper inn på.
@@ -494,7 +494,7 @@ function LeaderCard({
           <span className="text-xs font-semibold text-accent-text">
             {isTied
               ? t('tiedRank', { rank: line.rank })
-              : ts('leaderBadge', { rank: line.rank })}
+              : ts('winnerBadge', { rank: line.rank })}
           </span>
           <span
             className="score-num my-1 text-[64px] leading-none tracking-[-0.04em] text-accent-text"
