@@ -29,6 +29,7 @@ import {
   type StartBlockInput,
 } from './startBlockReason';
 import type { StartBlockReason } from './startBlockReasons';
+import { isNotStartedCupMatch } from '@/lib/cup/cupWithdrawalOutcome';
 import { inBundle, playersOutsideMatches, roundBeforeStart } from './roundBundle';
 import { isCupRound } from './signupClosed';
 
@@ -151,22 +152,29 @@ type StartRosterRow = {
   tee_box: TeeBoxRatings | null;
   /** #3174: the tee is the round's, and the start writes it on the row. */
   teeFromRound?: true;
+  /** #3174: the course handicap the round froze, unrounded. `null` = counted from the index. */
+  rawFromRound?: number | null;
 };
 
-/** The tees on the round a match reads its strokes from. */
-type RoundTeesRow = {
+/** What a match takes from the round it reads its strokes from. */
+type RoundRow = {
+  status: string;
   course_id: string | null;
   tee_box_id: string | null;
   tee_boxes: TeeBoxRatings | null;
-  game_players: Pick<StartRosterRow, 'user_id' | 'tee_gender' | 'tee_box_id' | 'tee_box'>[];
+  game_players: (Pick<StartRosterRow, 'user_id' | 'tee_gender' | 'tee_box_id' | 'tee_box'> & {
+    raw_course_handicap: number | null;
+  })[];
 };
 
 /**
  * The roster of a match with the tees from its round (#3174). The two are played
- * at once, and the organiser may have changed the tee on the round only. On
+ * at once, and the organiser may have changed the tee on the round only. When
+ * the round has started, the course handicap comes from it too: a match started
+ * later counts the same strokes, also when a player's index has changed. On
  * another course, or for a player who is not on the round, the row stays.
  */
-async function withRoundTees(
+async function withRoundRows(
   supabase: SupabaseClient<Database>,
   game: StartGameRow,
   roster: StartRosterRow[],
@@ -175,12 +183,13 @@ async function withRoundTees(
   const { data: round, error } = await supabase
     .from('games')
     .select(
-      'course_id, tee_box_id, tee_boxes(slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors), game_players(user_id, tee_gender, tee_box_id, tee_box:tee_boxes!game_players_tee_box_id_fkey(slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors))',
+      'status, course_id, tee_box_id, tee_boxes(slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors), game_players(user_id, tee_gender, tee_box_id, raw_course_handicap, tee_box:tee_boxes!game_players_tee_box_id_fkey(slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors))',
     )
     .eq('id', game.source_game_id)
-    .maybeSingle<RoundTeesRow>();
+    .maybeSingle<RoundRow>();
   if (error) throw error;
   if (!round || round.course_id !== game.course_id) return roster;
+  const started = !isNotStartedCupMatch(round.status);
   return roster.map((row) => {
     const onRound = round.game_players.find((player) => player.user_id === row.user_id);
     const teeId = onRound?.tee_box_id ?? round.tee_box_id;
@@ -193,6 +202,7 @@ async function withRoundTees(
       tee_box_id: own ? teeId : null,
       tee_box: own ? playerTee(onRound.tee_box, round.tee_boxes) : null,
       teeFromRound: true,
+      rawFromRound: started ? onRound.raw_course_handicap : null,
     };
   });
 }
@@ -270,9 +280,9 @@ export async function readStartInputs(
   if (rosterError) return { ok: false, reason: 'db_players' };
   let roster = rosterData ?? [];
   try {
-    roster = await withRoundTees(supabase, game, roster);
+    roster = await withRoundRows(supabase, game, roster);
   } catch (err) {
-    console.error('[startScheduledGame] round tee read failed', { gameId, error: err });
+    console.error('[startScheduledGame] round read failed', { gameId, error: err });
     return { ok: false, reason: 'db_players' };
   }
 
@@ -530,12 +540,14 @@ export async function startScheduledGameCore(
     const tee = playerTee(row.tee_box, game.tee_boxes);
     const rating = tee && getRatingForGender(tee, row.tee_gender);
     if (!rating) return { ok: false, reason: 'tee_missing_rating' };
-    const raw = rawCourseHandicap({
-      hcpIndex: Number(row.users.hcp_index),
-      slope: rating.slope,
-      courseRating: rating.courseRating,
-      par: rating.par,
-    });
+    const raw =
+      row.rawFromRound ??
+      rawCourseHandicap({
+        hcpIndex: Number(row.users.hcp_index),
+        slope: rating.slope,
+        courseRating: rating.courseRating,
+        par: rating.par,
+      });
     // The full course handicap (100 %), before any allowance or cap. #2939
     // (F3): 0.5 rounds up also when the float lands just under.
     const fullCourseHandicap = roundHalfUp(raw);
