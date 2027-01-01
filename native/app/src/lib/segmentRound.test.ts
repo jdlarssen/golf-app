@@ -4,6 +4,8 @@ import type { SegmentSibling } from '../../../../lib/games/segmentSiblingRules';
 import {
   boundaryLink,
   bridgeHole,
+  frontHolesLeft,
+  frontStart,
   gameHoleNumbers,
   gameHoles,
   gameLastHole,
@@ -118,6 +120,27 @@ describe('broen', () => {
     ['et vanlig spill', { game: game('full') as never }],
   ])('ingen bro når %s', (_label, bundle) => {
     expect(bridgeHole(bundle)).toBeNull();
+  });
+});
+
+// #3174: fra spillet med 10–18. Et avsluttet spill med 1–9 har ingen hull å gå til.
+describe('hull 1–9 igjen', () => {
+  const bundle = (status?: SegmentSibling['status']) => ({
+    game: game('back9'),
+    segmentSibling: { ...front9Sibling, ...(status && { status }) },
+  });
+
+  it.each([['aktivt', bundle('active')], ['ukjent, i et svar fra før statusen ble sendt', bundle()]])(
+    'spillet er %s: hull 1 er neste, og de tomme hullene teller',
+    (_what, half) => {
+      expect(frontStart(half as never, [])).toEqual({ gameId: 'front9-host', holeNumber: 1 });
+      expect(frontHolesLeft(half as never, [1, 2, 3, 4, 5, 6, 7])).toEqual([8, 9]);
+    },
+  );
+
+  it.each(['finished', 'scheduled'] as const)('spillet er %s: ingen', (status) => {
+    expect(frontStart(bundle(status) as never, [])).toBeNull();
+    expect(frontHolesLeft(bundle(status) as never, [])).toEqual([]);
   });
 });
 

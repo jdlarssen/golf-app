@@ -136,5 +136,6 @@ export function buildHoleStripSibling(args: {
     formerTeamRowOwnerIds,
     scoredHoles,
     mySubmittedAt: siblingMatch.mySubmittedAt,
+    status: siblingMatch.status,
   };
 }

@@ -182,6 +182,7 @@ export async function findSegmentSibling(
         holeSegment: targetHalf,
         mySubmittedAt: match.submitted_at,
         myTeamNumber: match.team_number,
+        status: candidates.find((host) => host.id === match.id)?.status,
       }
     : null;
 }
