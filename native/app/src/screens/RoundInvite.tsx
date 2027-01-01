@@ -422,11 +422,13 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
             accessibilityRole="button"
             accessibilityState={{ disabled: busy, busy }}
             disabled={busy}
-            onPress={() =>
+            onPress={() => {
+              // Svaret står under knappen, og der er tastaturet.
+              Keyboard.dismiss();
               void onSend(() =>
                 offer === 'join' ? joinRound(shortId, src) : requestToJoin(shortId, trimmed === '' ? null : trimmed),
-              )
-            }
+              );
+            }}
             style={[styles.button, { backgroundColor: onStrong }, busy ? styles.dimmed : null]}
             testID="round-invite-button"
           >

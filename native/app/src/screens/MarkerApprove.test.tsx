@@ -11,6 +11,7 @@ import type { MarkerCardResponse } from '../../../../lib/league/appLeagueView';
 import type { ScreenProps } from '../navigation';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { approveScorecard } from '../data/playerActions';
+import { noticeMovesPage } from '../test/noticeMovesPage';
 import { fireForeground } from '../test/syncTriggersMock';
 import { MarkerApprove } from './MarkerApprove';
 
@@ -153,6 +154,18 @@ describe('markøren kommer tilbake til kortet', () => {
     // Neste henting er lik. Beskjeden står til markøren har svart.
     await wake();
     expect(screen.getByTestId('marker-action-error')).toHaveTextContent(CHANGED);
+  });
+
+  // #3044: markøren leser kortet når appen våkner. Siden flytter seg bare etter et trykk.
+  it('kortet er endret når appen våkner: siden står i ro. Etter et trykk går den til beskjeden', async () => {
+    mockCards = [withStrokes(5), withStrokes(9), withStrokes(7)];
+    await render(element());
+    await screen.findByTestId('marker-screen');
+    await wake();
+    expect(await noticeMovesPage('marker-screen', 'marker-action-error')).toBe(false);
+    await fireEvent.press(screen.getByTestId('marker-approve'));
+    expect(screen.getByTestId('marker-action-error')).toHaveTextContent(CHANGED);
+    expect(await noticeMovesPage('marker-screen', 'marker-action-error')).toBe(true);
   });
 
   it('kortet er som før når markøren kommer tilbake: ingen beskjed', async () => {

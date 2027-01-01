@@ -32,6 +32,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { AccessibilityInfo, Alert, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { noticeMovesPage } from '../test/noticeMovesPage';
 import { bottomPadding, setBottomInset } from '../test/safeAreaMock';
 import { fetchCupManage } from '../data/cupManage';
 import { finishCupRound, finishRound } from '../data/endGame';
@@ -1159,6 +1160,25 @@ describe('EndGame', () => {
     expect(screen.getByTestId('end-game-reminder-error')).toHaveTextContent(
       describeReminderFailure('network'),
     );
+  });
+
+  // #3044: siden flytter seg bare etter et trykk.
+  it('purringen feilet etter trykket: siden går til beskjeden', async () => {
+    setMissing(1);
+    (fetchReminderPreview as jest.Mock).mockResolvedValue({ ok: true, targets: 1, unremindable: null, lastRemindedAt: null });
+    (sendReminder as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
+    await renderScreen();
+    await fireEvent.press(await screen.findByTestId('end-game-remind'));
+    await screen.findByTestId('end-game-reminder-error');
+    expect(await noticeMovesPage('end-game-screen', 'end-game-reminder-error')).toBe(true);
+  });
+
+  it('antallet kunne ikke hentes da siden åpnet: siden står i ro', async () => {
+    setMissing(1);
+    (fetchReminderPreview as jest.Mock).mockResolvedValue({ ok: false, reason: 'offline' });
+    await renderScreen();
+    await screen.findByTestId('end-game-reminder-error');
+    expect(await noticeMovesPage('end-game-screen', 'end-game-reminder-error')).toBe(false);
   });
 
   it('viser ingen tall når lesingen feilet', async () => {

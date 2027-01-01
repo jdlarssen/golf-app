@@ -1561,7 +1561,12 @@ function ReminderPanel({
 
       {problem ? (
         <View style={styles.reminderNoteBox}>
-          <NoticeText style={[styles.notice, { color: colors.danger }]} testID="end-game-reminder-error">
+          <NoticeText
+            // Tallet hentes når siden åpner og når appen våkner. Bare purringen er et trykk.
+            still={sendProblem === null}
+            style={[styles.notice, { color: colors.danger }]}
+            testID="end-game-reminder-error"
+          >
             {problem}
           </NoticeText>
         </View>

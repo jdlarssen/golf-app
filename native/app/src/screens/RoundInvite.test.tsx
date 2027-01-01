@@ -228,6 +228,15 @@ describe('du kan melde deg på', () => {
     expect(screen.queryByTestId('round-invite-error')).toBeNull();
   });
 
+  // #3044: beskjeden står under knappen, og der er tastaturet.
+  it('knappen lukker tastaturet, så svaret ikke står bak det', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    await renderInvite();
+    await fireEvent.press(screen.getByTestId('round-invite-button'));
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    dismiss.mockRestore();
+  });
+
   it('for mange forsøk har sin tekst, og knappen står', async () => {
     mockAnswer = () => ({ ok: false, reason: 'rate_limited' });
     await renderInvite();

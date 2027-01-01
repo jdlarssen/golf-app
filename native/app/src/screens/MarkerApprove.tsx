@@ -69,6 +69,8 @@ function MarkerCard({ route, navigation }: ScreenProps<'MarkerApprove'>) {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [busy, setBusy] = useState<'approve' | 'reject' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Beskjeden kom da appen våknet, og ikke etter et trykk. */
+  const [byItself, setByItself] = useState(false);
   useReadAloud(error);
   const [sent, setSent] = useState<'approved' | 'rejected' | null>(null);
   const [rejecting, setRejecting] = useState(false);
@@ -92,9 +94,13 @@ function MarkerCard({ route, navigation }: ScreenProps<'MarkerApprove'>) {
     // Delivered again after «Send tilbake»: the line about the old answer is over.
     if (result.ok && result.card.state === 'pending') {
       setSent(null);
-      if (reviewing.current !== null && reviewing.current !== reviewKey(result.card)) setError(MARKER_TEXT.changed);
-      // Kortet kunne leses. Da er linja om at det ikke gikk, over. Andre beskjeder står.
-      else setError((was) => (was === OFFLINE_NOTE || was === MARKER_TEXT.loadFailed ? null : was));
+      if (reviewing.current !== null && reviewing.current !== reviewKey(result.card)) {
+        setByItself(true);
+        setError(MARKER_TEXT.changed);
+      } else {
+        // Kortet kunne leses. Da er linja om at det ikke gikk, over. Andre beskjeder står.
+        setError((was) => (was === OFFLINE_NOTE || was === MARKER_TEXT.loadFailed ? null : was));
+      }
     }
     // Venter ikke kortet lenger, sier tilstanden det, og linja om å godkjenne igjen er over.
     else if (result.ok) setError(null);
@@ -128,6 +134,7 @@ function MarkerCard({ route, navigation }: ScreenProps<'MarkerApprove'>) {
 
   const sendAnswer = async (decision: 'approve' | 'reject', reason?: string) => {
     setBusy(decision);
+    setByItself(false);
     setError(null);
     if (decision === 'approve') {
       // Spilleren kan ha rettet kortet mens det sto åpent her. Da vises det nye først.
@@ -265,7 +272,7 @@ function MarkerCard({ route, navigation }: ScreenProps<'MarkerApprove'>) {
         )}
 
         {error ? (
-          <NoticeText style={[ui.error, styles.state]} testID="marker-action-error">
+          <NoticeText still={byItself} style={[ui.error, styles.state]} testID="marker-action-error">
             {error}
           </NoticeText>
         ) : null}
