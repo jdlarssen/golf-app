@@ -16,6 +16,7 @@ import {
   type GuestCreateError,
   type GuestValidationError,
 } from '@/lib/games/createGuestPlayer';
+import { releaseFormerGuests } from '@/lib/games/formerGuests';
 import { canUseGuestAgain } from '@/lib/games/myGuests';
 import { clampGenderToTee } from '@/lib/games/clampGenderToTee';
 import { TEE_EMBED } from '@/lib/games/joinTeeGenders';
@@ -323,7 +324,9 @@ export async function bringGuest(gameId: string, formData: FormData): Promise<Br
   const tee = clampGenderToTee(parsed.profile.tee, teeAvailabilityOf(game.tee_boxes ?? null), null);
   const profile = { ...parsed.profile, tee };
 
-  // (4) The guest from before, or a new shadow user.
+  // (4) The guest from before, or a new shadow user. A guest who has got an account
+  // since is an ordinary player, and not the host's guest (#3174).
+  await releaseFormerGuests(game.id);
   const again = await guestAgain(hostId, game.id, formData);
   const addedHref = `/games/${game.id}/ta-med-gjest?status=added`;
   if (again?.isIn) redirect({ href: addedHref, locale: await getLocale() });
@@ -395,6 +398,7 @@ export async function removeBroughtGuest(gameId: string, formData: FormData): Pr
   if (!user) redirect({ href: '/login', locale });
   const hostId = user.id;
 
+  await releaseFormerGuests(gameId);
   const admin = getAdminClient();
   const { data: row, error: rowError } = await admin
     .from('game_registration_requests')

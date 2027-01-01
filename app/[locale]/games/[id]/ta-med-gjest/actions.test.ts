@@ -54,6 +54,12 @@ vi.mock('@/lib/games/myGuests', () => ({
   canUseGuestAgain: (...args: unknown[]) => canUseGuestAgainMock(...args),
 }));
 
+// #3174: the rule has its own test (`formerGuests.test.ts`).
+const releaseFormerGuests = vi.fn<(gameId: string) => Promise<void>>(async () => {});
+vi.mock('@/lib/games/formerGuests', () => ({
+  releaseFormerGuests: (gameId: string) => releaseFormerGuests(gameId),
+}));
+
 let serverMock: ReturnType<typeof buildSupabaseMock>;
 let adminMock: ReturnType<typeof buildSupabaseMock> & {
   auth: { admin: { createUser: ReturnType<typeof vi.fn>; deleteUser: ReturnType<typeof vi.fn> } };
@@ -314,6 +320,29 @@ describe('bringGuest — the writes', () => {
   });
 });
 
+describe('the guest from last time has got an account (#3174)', () => {
+  let writesBefore: number;
+  beforeEach(() => {
+    writesBefore = -1;
+    releaseFormerGuests.mockImplementation(async () => {
+      writesBefore = writes().length;
+    });
+  });
+
+  it('they are an ordinary player before the new guest is brought', async () => {
+    setup({});
+    expect(await bring()).toEqual({ redirect: `/games/${GAME}/ta-med-gjest?status=added` });
+    expect(releaseFormerGuests.mock.calls).toEqual([[GAME]]);
+    expect(writesBefore).toBe(0);
+  });
+
+  it('somebody who cannot bring a guest changes nothing', async () => {
+    setup({ seat: null });
+    await bring();
+    expect(releaseFormerGuests).not.toHaveBeenCalled();
+  });
+});
+
 describe('bringGuest — a guest from before (#3174)', () => {
   const BEFORE = '88888888-8888-8888-8888-888888888888';
   const none = { data: null, error: null };
@@ -438,6 +467,18 @@ describe('removeBroughtGuest', () => {
       ['game_players', 'delete'],
       ['game_registration_requests', 'update'],
     ]);
+  });
+
+  it('a guest who has got an account is an ordinary player before the request is read (#3174)', async () => {
+    setupRemove(row({ brought_by_user_id: null }));
+    let readBefore = -1;
+    releaseFormerGuests.mockImplementation(async () => {
+      readBefore = adminMock.__fromCalls.length;
+    });
+    expect(await remove()).toBe(`/games/${GAME}/ta-med-gjest?error=not_your_guest`);
+    expect(releaseFormerGuests.mock.calls).toEqual([[GAME]]);
+    expect(readBefore).toBe(0);
+    expect(writes()).toEqual([]);
   });
 
   it('the host\'s own guest: the request is withdrawn by the host, then the seat goes', async () => {
