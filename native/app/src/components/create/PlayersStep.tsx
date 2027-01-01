@@ -199,7 +199,7 @@ export function PlayersStep({
   const [openForm, setOpenForm] = useState<'guest' | 'email' | null>(
     typedEmail.value !== '' && knockoutSize === null ? 'email' : null,
   );
-  const earlierGuests = useEarlierGuests();
+  const earlierGuests = useEarlierGuests(openForm === 'guest');
   const [showAll, setShowAll] = useState(false);
   const [gridWidth, setGridWidth] = useState(0);
   const { width: screenWidth } = useWindowDimensions();

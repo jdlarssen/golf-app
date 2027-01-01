@@ -51,7 +51,7 @@ export function OtherPlayerSheet({
   const [attempt, setAttempt] = useState(0);
   const [chosenId, setChosenId] = useState(seat.replacement?.id ?? null);
   const [isAddingGuest, setIsAddingGuest] = useState(false);
-  const earlierGuests = useEarlierGuests();
+  const earlierGuests = useEarlierGuests(`${attempt} ${isAddingGuest}`);
   // Arrangøren kan lukke arket og velge en annen før gjesten er laget.
   const isOpen = useRef(false);
   useEffect(() => {

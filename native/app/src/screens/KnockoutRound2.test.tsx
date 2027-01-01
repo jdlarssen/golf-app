@@ -168,7 +168,8 @@ it('en gjest som blir ferdig etter at arket er lukket, tar ikke plassen, men st�
 // #3174: med et rettet handicap er gjesten en ny, med en annen id. Da er det navnet som teller.
 it('gjestene fra før: en som alt er i runden, tilbys ikke, heller ikke med et eldre handicap', async () => {
   const before = (id: string, name: string) => ({ id, name, hcpIndex: 18.4, tee: 'M' as const });
-  jest.mocked(fetchEarlierGuests).mockResolvedValue([before('jo-før', 'Jo Gjest'), before('hanne-før', 'Hanne Li'), before('ida', 'Ida Gjest')]);
+  // Første svar er tomt, og «Legg til gjest» henter på nytt.
+  jest.mocked(fetchEarlierGuests).mockResolvedValueOnce([]).mockResolvedValue([before('jo-før', 'Jo Gjest'), before('hanne-før', 'Hanne Li'), before('ida', 'Ida Gjest')]);
   mockAnswers = [{ ok: false, reason: 'pick_another', userIds: ['geir'], balls: [] }];
   jest.mocked(createGuest).mockResolvedValueOnce({
     ok: true,

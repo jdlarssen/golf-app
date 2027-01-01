@@ -1409,7 +1409,8 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
   it('gjestene fra før: etter den første står skjemaet åpent, og bare den andre tilbys', async () => {
     const { createGuest, fetchEarlierGuests } = require('../data/guests') as Record<string, jest.Mock>;
     createGuest.mockClear();
-    fetchEarlierGuests.mockResolvedValueOnce([
+    // Første svar er tomt, og «+ Gjest» henter på nytt.
+    fetchEarlierGuests.mockResolvedValueOnce([]).mockResolvedValueOnce([
       { id: 'anna', name: 'Anna', hcpIndex: 24.6, tee: 'D' },
       { id: 'bo', name: 'Bo', hcpIndex: 18.4, tee: 'M' },
     ]);

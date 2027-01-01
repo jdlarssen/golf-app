@@ -695,6 +695,15 @@ describe('CupParticipants', () => {
         expect(screen.getByTestId('cup-guest-name').props.value).toBe('');
       });
 
+      it('uten nett først: «Prøv igjen» henter gjestene også', async () => {
+        mockEarlier = [];
+        answer({ ok: false, reason: 'offline' }, { ok: true, view: room() });
+        await renderList();
+        mockEarlier = [anna];
+        await fireEvent.press(screen.getByText('Prøv igjen'));
+        expect(screen.getByTestId('cup-guest-earlier-anna')).toBeOnTheScreen();
+      });
+
       it('sto gjesten på lista alt, sier kvitteringen laget og gruppa der', async () => {
         mockEarlier = [bo];
         (addCupGuest as jest.Mock).mockResolvedValueOnce({ ok: true, seat: { teamNumber: 1, groupNumber: 2 } });

@@ -81,7 +81,7 @@ export function CupPlayersBody({
   useReadAloud(placeError);
   // Etter en ny gjest er skjemaet foldet bort (`11-gjester`), til «Legg til gjest».
   const [formOpen, setFormOpen] = useState(true);
-  const earlierGuests = useEarlierGuests();
+  const earlierGuests = useEarlierGuests(`${failure} ${formOpen}`);
   // Etter et eget trykk her gjelder det trykket, ikke kvitteringen du kom tilbake med.
   // `undefined`: ikke noe trykk ennå. `null`: trykket ga ingen kvittering.
   const [ownReceipt, setOwnReceipt] = useState<string | null | undefined>(undefined);
