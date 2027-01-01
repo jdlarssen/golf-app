@@ -210,16 +210,17 @@ export function SwitchCard({
 /** «Vis avanserte innstillinger» med + eller –: raden som folder ut de avanserte valgene. */
 export function AdvancedToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const { colors } = useTheme();
+  const large = useWindowDimensions().fontScale > BESIDE_MAX_FONT_SCALE;
   return (
     <Tap
       testID="create-advanced-toggle"
       accessibilityRole="button"
       accessibilityState={{ expanded: open }}
       onPress={onToggle}
-      style={[styles.advanced, { backgroundColor: colors.surface, borderColor: colors.border }]}
+      style={[styles.advanced, large && styles.advancedLarge, { backgroundColor: colors.surface, borderColor: colors.border }]}
     >
-      <Text style={[styles.advancedText, { color: colors.text }]}>{SUMMARY_TEXT.advanced}</Text>
-      <Text style={[styles.advancedSign, { color: colors.muted }]} accessible={false}>
+      <Text style={[styles.advancedText, large && styles.valueLarge, { color: colors.text }]}>{SUMMARY_TEXT.advanced}</Text>
+      <Text style={[styles.advancedSign, large && styles.signLarge, { color: colors.muted }]} accessible={false}>
         {open ? '–' : '+'}
       </Text>
     </Tap>
@@ -462,6 +463,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  // #3199: med den største skriften sto tegnet utenfor kortet. Det går ned når det ikke får plass.
+  advancedLarge: { flexWrap: 'wrap', paddingVertical: 8 },
+  signLarge: { marginLeft: 'auto' },
   advancedText: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold },
   advancedSign: { ...interLine(20, 24), fontFamily: FONTS.sans },
   edit: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold },
