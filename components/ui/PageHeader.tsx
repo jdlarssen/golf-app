@@ -26,9 +26,10 @@ export function PageHeader({
     >
       <div className="min-w-0">
         <h1
-          className={`font-serif font-medium tracking-tight text-text leading-tight ${
-            // The longest weekday, «Wednesday», fits on a line at 320 px with large text.
-            actionBelow ? 'text-[min(1.875rem,15vw)]' : 'text-3xl'
+          className={`font-serif font-medium tracking-tight text-text leading-tight break-words ${
+            // At 320 px with large text the longest words fit on a line: the weekday
+            // «Wednesday» on the home page, «Administrer» and «Medlemmer» elsewhere.
+            actionBelow ? 'text-[min(1.875rem,15vw)]' : 'text-[min(1.875rem,13vw)]'
           }`}
         >
           {title}
