@@ -12,6 +12,8 @@ import { SubmitButton } from '@/components/ui/SubmitButton';
 import { SmartLink } from '@/components/ui/SmartLink';
 import { formatShortDateLocale } from '@/lib/i18n/format';
 import type { AppLocale } from '@/i18n/routing';
+import { throwOnReadError } from '@/lib/supabase/throwOnReadError';
+import { isUuid } from '@/lib/url/isUuid';
 import { handleDeleteLeague } from '@/lib/league/actions';
 
 /**
@@ -38,6 +40,8 @@ export async function LigaDeleteConfirm({
   variant: LigaDeleteVariant;
   errorCode?: string;
 }) {
+  if (!isUuid(leagueId)) notFound();
+
   const [t, locale] = await Promise.all([
     getTranslations('liga.delete'),
     getLocale(),
@@ -51,7 +55,7 @@ export async function LigaDeleteConfirm({
 
   const supabase = await getServerClient();
 
-  const { data: league } = await supabase
+  const { data: league, error: leagueError } = await supabase
     .from('leagues')
     .select('id, name, status, season_start, season_end, group_id')
     .eq('id', leagueId)
@@ -64,6 +68,7 @@ export async function LigaDeleteConfirm({
       group_id: string | null;
     }>();
 
+  if (leagueError) throw leagueError;
   if (!league) notFound();
   // #485: en frittstående liga hører ikke hjemme under /klubber — 404 i klubb-
   // varianten så vi aldri bygger en /klubber/null/...-lenke (kun nåbar ved at en
@@ -72,11 +77,8 @@ export async function LigaDeleteConfirm({
 
   // Count rounds, participants, answers to the questionnaire (#3044, readable by
   // the service role only) and linked flights for the deletion summary.
-  const [{ count: roundCount }, { count: playerCount }, surveyAnswerCount] = await Promise.all([
-    supabase
-      .from('league_rounds')
-      .select('id', { head: true, count: 'exact' })
-      .eq('league_id', leagueId),
+  const [roundsRes, playersRes, surveyAnswerCount] = await Promise.all([
+    supabase.from('league_rounds').select('id').eq('league_id', leagueId),
     supabase
       .from('league_players')
       .select('user_id', { head: true, count: 'exact' })
@@ -84,19 +86,21 @@ export async function LigaDeleteConfirm({
     countSurveyAnswers(getAdminClient(), leagueId),
   ]);
 
+  throwOnReadError(roundsRes, playersRes);
+  const roundIds = (roundsRes.data ?? []).map((r) => r.id);
+  const roundCount = roundIds.length;
+  const playerCount = playersRes.count;
+
   // Flights: count games linked to rounds of this league.
-  const { data: roundIds } = await supabase
-    .from('league_rounds')
-    .select('id')
-    .eq('league_id', leagueId);
-  const roundIdList = (roundIds ?? []).map((r) => r.id);
-  const { count: flightCount } =
-    roundIdList.length > 0
+  const flightsRes =
+    roundIds.length > 0
       ? await supabase
           .from('games')
           .select('id', { head: true, count: 'exact' })
-          .in('league_round_id', roundIdList)
-      : { count: 0 };
+          .in('league_round_id', roundIds)
+      : { count: 0, error: null };
+  throwOnReadError(flightsRes);
+  const flightCount = flightsRes.count;
 
   const warning = league.status !== 'draft'
     ? t(`warnings.${league.status}` as `warnings.${'active' | 'finished'}`)
@@ -144,9 +148,9 @@ export async function LigaDeleteConfirm({
         </p>
         <ul className="space-y-1 font-sans text-[13px] text-text">
           <li>{league.name}</li>
-          {(roundCount ?? 0) > 0 && (
+          {roundCount > 0 && (
             <li>
-              {t('roundCount', { count: roundCount ?? 0 })}
+              {t('roundCount', { count: roundCount })}
             </li>
           )}
           {(playerCount ?? 0) > 0 && (

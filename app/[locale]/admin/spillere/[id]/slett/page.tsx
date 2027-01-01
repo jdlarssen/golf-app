@@ -10,6 +10,7 @@ import { SubmitButton } from '@/components/ui/SubmitButton';
 import { SmartLink } from '@/components/ui/SmartLink';
 import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import { getDeleteBlockReason } from '@/lib/users/deleteAccount';
+import { isUuid } from '@/lib/url/isUuid';
 import { deleteUser } from './actions';
 import { getAdminClient } from '@/lib/supabase/admin';
 
@@ -28,11 +29,14 @@ export default async function DeletePlayerPage({
 
   const locale = await getLocale();
 
-  const { data: target } = await getAdminClient()
+  if (!isUuid(id)) notFound();
+
+  const { data: target, error: targetError } = await getAdminClient()
     .from('users')
     .select('id, name, email')
     .eq('id', id)
     .maybeSingle();
+  if (targetError) throw targetError;
   if (!target) notFound();
 
   // Block-betingelser: må re-sjekkes her, ikke bare på detaljsiden.
@@ -64,10 +68,11 @@ export default async function DeletePlayerPage({
     }
   }
 
-  const { count: gamePlayerCount } = await supabase
+  const { count: gamePlayerCount, error: playedError } = await supabase
     .from('game_players')
     .select('game_id', { count: 'exact', head: true })
     .eq('user_id', id);
+  if (playedError) throw playedError;
   const hasPlayed = (gamePlayerCount ?? 0) > 0;
 
   const displayName = target.name?.trim() || target.email;

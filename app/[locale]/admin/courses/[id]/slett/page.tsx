@@ -9,6 +9,8 @@ import { Banner } from '@/components/ui/Banner';
 import { BrassRibbon } from '@/components/ui/BrassRibbon';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { SmartLink } from '@/components/ui/SmartLink';
+import { throwOnReadError } from '@/lib/supabase/throwOnReadError';
+import { isUuid } from '@/lib/url/isUuid';
 import { deleteCourse } from '../edit/actions';
 
 type Params = Promise<{ id: string }>;
@@ -44,12 +46,15 @@ export default async function SlettBanePage({
   const supabase = await getServerClient();
   await requireAdmin(supabase);
 
-  const { data: course } = await supabase
+  if (!isUuid(id)) notFound();
+
+  const { data: course, error: courseError } = await supabase
     .from('courses')
     .select('id, name')
     .eq('id', id)
     .maybeSingle<CourseRow>();
 
+  if (courseError) throw courseError;
   if (!course) notFound();
 
   // Tell barn-rader (for «Slettes permanent»-lista) + spill som bruker banen
@@ -68,6 +73,8 @@ export default async function SlettBanePage({
       .select('id', { count: 'exact', head: true })
       .eq('course_id', id),
   ]);
+
+  throwOnReadError(holesRes, teesRes, gamesRes);
 
   const holeCount = holesRes.count ?? 0;
   const teeCount = teesRes.count ?? 0;
