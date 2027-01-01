@@ -6,6 +6,7 @@
 // cup, og tilstandene uten nett.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { startCup } from '../data/cupSetup';
 import type { AppCupView } from '../../../../lib/cup/appCupView';
 import type { CupResult } from '../data/cup';
@@ -712,6 +713,13 @@ describe('Cup — en bygget runde mens den spilles', () => {
 
     await fireEvent.press(screen.getByTestId('cup-match-m1'));
     expect(navigate).toHaveBeenCalledWith('Leaderboard', { gameId: 'm1' });
+  });
+
+  it.each([[true, 4], [false, undefined]])('under en rad (canManage %s) står lagboksene like langt fra den som radene fra hverandre', async (canManage, marginTop) => {
+    answer({ ok: true, view: { ...round(2), canManage } });
+    await renderCup();
+    await screen.findByTestId('cup-totals');
+    expect(StyleSheet.flatten(screen.getByTestId('cup-scores').props.style)?.marginTop).toBe(marginTop);
   });
 
   it('mange matcher: gruppa er én linje til den åpnes, og «Matchene dine» åpner rundekortet', async () => {

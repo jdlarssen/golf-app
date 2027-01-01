@@ -143,6 +143,8 @@ function CupRoom({ route, navigation }: ScreenProps<'Cup'>) {
   const rest = listed.filter((match) => !match.mine);
   const finished = view.results !== null;
   const draft = view.status === 'draft';
+  // En rad eller boksen for laguttaket står rett over lagenes poeng.
+  const rowAbove = (!stale && (view.canManage || view.lineup.door !== null)) || view.lineup.revealed !== null;
   const header = finished
     ? null
     : live && view.pointsToWin !== null
@@ -278,14 +280,18 @@ function CupRoom({ route, navigation }: ScreenProps<'Cup'>) {
         </View>
       ) : null}
 
-      {view.results ? <CupResults view={view} results={view.results} userId={userId} /> : null}
-      {score && view.status === 'active' ? (
-        <TeamScores
-          names={[view.team1Name, view.team2Name]}
-          points={[score.team1, score.team2]}
-          compact={live?.many}
-          live
-        />
+      {view.results || (score && view.status === 'active') ? (
+        <View style={rowAbove ? styles.scoresBelowRow : undefined} testID="cup-scores">
+          {view.results ? <CupResults view={view} results={view.results} userId={userId} /> : null}
+          {score && view.status === 'active' ? (
+            <TeamScores
+              names={[view.team1Name, view.team2Name]}
+              points={[score.team1, score.team2]}
+              compact={live?.many}
+              live
+            />
+          ) : null}
+        </View>
       ) : null}
       {!finished && !stale && !score ? (
         <Text style={[styles.pending, { color: colors.muted }]} testID="cup-results-pending">
@@ -479,6 +485,8 @@ const styles = StyleSheet.create({
   note: { borderWidth: 1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, marginTop: 4, marginBottom: 4 },
   noteText: { ...interLine(13, 18, { multiline: true }), fontFamily: FONTS.sans },
   heading: { fontSize: 12, fontFamily: FONTS.sansSemiBold, marginTop: 16, marginBottom: 6 },
+  // Lagboksene har 4 selv; 4 til gir radenes 8.
+  scoresBelowRow: { marginTop: 4 },
   doorRow: {
     minHeight: TAP,
     flexDirection: 'row',
