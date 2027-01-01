@@ -1,6 +1,6 @@
 // #3209: «Velg oppsett», den første siden i oppsettet av Byttelag. Hvert kort viser
 // hvor bytta kommer, som en stripe over de 18 hullene.
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import {
   draftForTemplate,
   emptyStretches,
@@ -68,6 +68,8 @@ export function MixedRoundTemplates({
 /** Pynt for øyet: navnet og linja sier det samme til skjermleseren. */
 function Strip({ template, on }: { template: MixedRoundTemplate; on: boolean }) {
   const { colors } = useTheme();
+  // Så stor som «16–18» får plass i seks ruter. Da er alle tallene like store.
+  const cap = useWindowDimensions().width < 360 ? 1.1 : 1.3;
   const draft = draftForTemplate(template);
   const cells: (HoleStretch & { all: boolean })[] = [
     ...draft.parts.map(({ from, to, game }) => ({ from, to, all: game === 'all' })),
@@ -88,6 +90,7 @@ function Strip({ template, on }: { template: MixedRoundTemplate; on: boolean }) 
             <Text
               style={[styles.barText, { color: on && !cell.all ? colors.onPrimary : colors.text }]}
               numberOfLines={1}
+              maxFontSizeMultiplier={cap}
               adjustsFontSizeToFit
               minimumFontScale={0.4}
             >
