@@ -54,6 +54,8 @@ export const INVITE_EMAIL = {
   add: 'Legg til',
   listLegend: 'Inviteres på e-post',
   noRoom: 'Ikke plass',
+  invalid: 'Det ser ikke ut som en e-postadresse. Rett den, eller tøm feltet.',
+  noRoomLeft: 'Det er ikke plass til flere. Tøm feltet for å gå videre.',
   noRoomDescription: 'Formatet har ikke plass til alle. Adressene merket «Ikke plass» sendes ikke.',
   removeAria: (email: string) => `Fjern ${email} fra invitasjonene`,
 } as const;

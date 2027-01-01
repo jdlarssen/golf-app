@@ -3367,6 +3367,86 @@ describe('CreateGame: tee-tegnet per spiller (#3105)', () => {
   });
 });
 
+// #3199: adressen som er skrevet, men ikke lagt til. Før ble den borte uten et ord.
+describe('CreateGame: en skrevet e-postadresse følger med videre (#3199)', () => {
+  beforeEach(() => publishGameMock.mockClear());
+
+  async function typeEmail(value: string) {
+    await renderWizard();
+    await formatToPlayers('stableford');
+    await fireEvent.press(await screen.findByTestId('create-player-p2'));
+    await fireEvent.press(screen.getByTestId('create-email-card'));
+    await fireEvent.changeText(screen.getByTestId('create-email-input'), value);
+  }
+
+  it('«Neste» legger til en gyldig adresse, og den blir med i publiseringen', async () => {
+    publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g1' });
+    await typeEmail(' Kari@Example.test ');
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(await screen.findByTestId('create-publish'));
+    expect(publishGameMock.mock.calls[0]![0].inviteEmails).toEqual(['kari@example.test']);
+  });
+
+  it('«Neste» stopper på noe som ikke er en adresse, og sier hvorfor ved feltet', async () => {
+    await typeEmail('kari');
+    expect(screen.queryByTestId('create-email-error')).toBeNull();
+    await fireEvent.press(screen.getByTestId('create-next'));
+    expect(screen.queryByTestId('create-publish')).toBeNull();
+    expect(within(screen.getByTestId('create-email-form')).getByTestId('create-email-error')).toHaveTextContent(
+      'Det ser ikke ut som en e-postadresse. Rett den, eller tøm feltet.',
+    );
+
+    await fireEvent.changeText(screen.getByTestId('create-email-input'), '');
+    expect(screen.queryByTestId('create-email-error')).toBeNull();
+    await fireEvent.press(screen.getByTestId('create-next'));
+    expect(await screen.findByTestId('create-publish')).toBeTruthy();
+  });
+
+  it('«+ Gjest» legger til adressen før gjesteskjemaet tar plassen', async () => {
+    await typeEmail('kari@example.test');
+    await fireEvent.press(screen.getByTestId('create-guest-card'));
+    expect(screen.getByTestId('create-guest-form')).toBeTruthy();
+    expect(screen.getByTestId('create-email-0')).toHaveTextContent('kari@example.test');
+  });
+
+  it('«+ Gjest» venter når det som står der, ikke er en adresse', async () => {
+    await typeEmail('kari');
+    await fireEvent.press(screen.getByTestId('create-guest-card'));
+    expect(screen.queryByTestId('create-guest-form')).toBeNull();
+    expect(screen.getByTestId('create-email-error')).toBeTruthy();
+  });
+
+  it('er det ikke plass til flere adresser, stopper «Neste» og sier det', async () => {
+    await typeEmail('a0@example.test');
+    for (let i = 1; i <= 10; i += 1) {
+      await fireEvent.press(screen.getByTestId('create-email-add'));
+      await fireEvent.changeText(screen.getByTestId('create-email-input'), `a${i}@example.test`);
+    }
+    await fireEvent.press(screen.getByTestId('create-next'));
+    expect(screen.queryByTestId('create-publish')).toBeNull();
+    expect(screen.getByTestId('create-email-error')).toHaveTextContent(
+      'Det er ikke plass til flere. Tøm feltet for å gå videre.',
+    );
+  });
+
+  it('tilbake og fram igjen: det du skrev, står der fortsatt', async () => {
+    await typeEmail('kari');
+    await pressBack();
+    await fireEvent.press(screen.getByTestId('create-next'));
+    expect((await screen.findByTestId('create-email-input')).props.value).toBe('kari');
+  });
+
+  it('lukker du skjemaet selv, er adressen forkastet', async () => {
+    await typeEmail('kari@example.test');
+    await fireEvent.press(screen.getByTestId('create-email-card'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    expect(await screen.findByTestId('create-publish')).toBeTruthy();
+    await pressBack();
+    expect(screen.queryByTestId('create-email-0')).toBeNull();
+    expect(screen.queryByTestId('create-email-form')).toBeNull();
+  });
+});
+
 it('en ny venn står i spillerlista når telefonen våkner', async () => {
   await renderWizard();
   await formatToPlayers('stableford');

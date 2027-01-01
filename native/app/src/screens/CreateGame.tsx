@@ -30,6 +30,7 @@ import { CourseStep } from '../components/create/CourseStep';
 import { FormatStep } from '../components/create/FormatStep';
 import { useFixedBar } from '../components/FixedBar';
 import { PlayersStep, teeChoiceNote } from '../components/create/PlayersStep';
+import { useTypedInviteEmail } from '../components/create/useTypedInviteEmail';
 import { playerTeeOf } from '../components/create/TeeSign';
 import { PlayerTray } from '../components/create/PlayerTray';
 import { TeamsStep } from '../components/create/TeamsStep';
@@ -892,16 +893,12 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // (`inviteEmailRoom`, samme tak som `PlayersStep` viser), og uten liste på
   // skjermen (lagpåmelding via lenken) sendes ingen.
   const teamSize = teamLayout?.size;
-  const sentInviteEmails = useMemo(
-    () =>
-      gameMode && organiserOnRoster && knockoutSize === null
-        ? inviteEmails.slice(
-            0,
-            inviteEmailRoom({ cap: maxPlayersForMode(gameMode, teamSize), selected: players.length }),
-          )
-        : [],
-    [gameMode, inviteEmails, knockoutSize, organiserOnRoster, players.length, teamSize],
-  );
+  const takesEmails = gameMode !== null && organiserOnRoster && knockoutSize === null;
+  const emailRoom = takesEmails
+    ? inviteEmailRoom({ cap: maxPlayersForMode(gameMode, teamSize), selected: players.length })
+    : 0;
+  const sentInviteEmails = useMemo(() => inviteEmails.slice(0, emailRoom), [emailRoom, inviteEmails]);
+  const typedEmail = useTypedInviteEmail({ added: inviteEmails, room: emailRoom, onAdd: addInviteEmail });
 
   // #3198: valget følger formatet og banen, som i nettets `useGameFormState`: et
   // format uten valget gir alle 18, og det gjør «Siste ni» på en bane med 9 hull
@@ -1392,6 +1389,8 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         // Nettets `nextDisabledHint`: «Mangler: …» fra `stepFourPlayers`.
         disabledHint={playersBlock || null}
         onNext={() => {
+          // #3199: en skrevet adresse blir lagt til, eller stopper steget ved feltet.
+          if (takesEmails && !typedEmail.settle()) return;
           if (trayToTeams || trayToMiniCup) openSecondScreen();
           else goNext();
         }}
@@ -1615,7 +1614,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           guests={guests}
           inviteEmails={inviteEmails}
           onAddGuest={addGuest}
-          onAddEmail={addInviteEmail}
+          typedEmail={typedEmail}
           onRemoveEmail={removeInviteEmail}
           club={intent === 'klubb'}
           // #2840 del 4: påmeldingsvalget for en kompisrunde. Klubbturneringen har det
