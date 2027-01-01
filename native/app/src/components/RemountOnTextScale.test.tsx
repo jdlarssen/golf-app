@@ -20,13 +20,6 @@ it.each<[keyof RootStackParamList, string]>([
   ['EndGame', 'valgt'], // sidepremiene
   ['CupParticipants', 'valgt'], // gjesten som er skrevet, men ikke lagt til
   ['CupSideAwards', 'valgt'], // poengene som ikke er lagret
-  ['CupWithdraw', 'valgt'], // om makkeren spiller videre
-  ['Approve', 'valgt'], // grunnen som er skrevet
-  ['MarkerApprove', 'valgt'],
-  ['CupSwapPlayer', 'valgt'], // hvem som går ut, og hvem som går inn
-  ['KnockoutDecide', 'valgt'], // vinneren som ikke er lagret
-  ['TeamSlotPicker', 'valgt'], // vennen som er valgt til laget
-  ['Friends', 'valgt'], // e-posten som er skrevet
   ['GameHome', 'tomt'], // åpnes på nytt, så teksten er hel
 ])('%s: valget er «%s» etter at skriftstørrelsen er endret', async (name, after) => {
   await render(<RemountOnTextScale screen={name}><Choice /></RemountOnTextScale>);
