@@ -279,7 +279,8 @@ describe('kapteinen', () => {
       teamName: 'Birdie-jegerne',
       open: 1,
       replaceRequestId: 'r-Per',
-      teamUserIds: ['u-meg', 'u-Ola', 'u-Kari', 'u-Per'],
+      // #3192: Per sa nei og er ikke på laget.
+      teamUserIds: ['u-meg', 'u-Ola', 'u-Kari'],
       unavailableFriendIds: ['u-eirik'],
     });
   });

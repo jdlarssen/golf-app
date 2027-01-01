@@ -72,6 +72,7 @@ import {
   isCaptainOut,
   memberState,
   menuActions,
+  onTeamUserIds,
   orderedMembers,
   ownAnswer,
   hasOwnSeat,
@@ -273,7 +274,7 @@ function TeamView({
       teamName: title,
       open: replaceRequestId ? 1 : Math.max(1, free),
       replaceRequestId,
-      teamUserIds: [...(team.captain ? [team.captain.userId] : []), ...team.members.map((m) => m.userId)],
+      teamUserIds: onTeamUserIds(team.captain, team.members),
       unavailableFriendIds,
       inRoundFriendIds,
     });

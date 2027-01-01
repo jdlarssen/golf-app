@@ -55,6 +55,7 @@ function renderTeam(
     members?: [];
     captainOut?: true;
     captainSeated?: true;
+    friends?: TeamPickerFriend[];
     canSignUpOwnTeam?: true;
   } = {},
 ) {
@@ -72,7 +73,7 @@ function renderTeam(
       started={started}
       inCup={inCup}
       canSignUpOwnTeam={over.canSignUpOwnTeam}
-      picker={mode === 'captain' ? { friends: [INGRID], friendLinkPath: null } : null}
+      picker={mode === 'captain' ? { friends: over.friends ?? [INGRID], friendLinkPath: null } : null}
       captain={{ requestId: 'cap-1', userId: 'u-cap', displayName: 'Martin Berg', status: over.captainStatus ?? 'approved', ...(over.captainStatus ? { closedBy: over.captainStatus === 'withdrawn' ? ('self' as const) : ('organiser' as const) } : {}), ...(over.captainOut ? { notInRound: true as const } : {}), ...(over.captainSeated ? { hasSeat: true as const } : {}) }}
       members={over.members ?? [
         { requestId: 'req-ola', userId: 'u-ola', displayName: 'Ola Kompis', status: 'approved', isGuest: false, hasSeat: true, ...over.ola },
@@ -303,6 +304,15 @@ describe('TeamDashboardClient — the captain (#2840 del 5)', () => {
     await vi.waitFor(() =>
       expect(addTeamMemberMock).toHaveBeenCalledWith(SHORT_ID, 'u-ingrid', 'req-per'),
     );
+  });
+
+  it('#3192: the teammate who said no cannot be added, and is not «På laget»', () => {
+    const taken = (id: string, label: string) => ({ ...INGRID, id, label, unavailable: true });
+    renderTeam('captain', 'cap-1', false, false, false, { friends: [taken('u-kari', 'Kari Nord'), taken('u-per', 'Per Hansen')] });
+    fireEvent.click(screen.getByTestId('team-swap'));
+    expect(screen.getByTestId('friend-row-u-kari')).toHaveTextContent('På laget');
+    expect(screen.getByTestId('friend-row-u-per')).toHaveTextContent('Kan ikke legges til');
+    expect(screen.getByTestId('friend-row-u-per')).toBeDisabled();
   });
 });
 

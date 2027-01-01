@@ -121,6 +121,21 @@ export function isOffTheTeam(member: Pick<AppTeamPageMember, 'notInRound' | 'onO
   return member.notInRound === true || member.onOtherTeam === true;
 }
 
+/**
+ * #3192: who «På laget» is true for in «Velg en venn»: the captain, and the
+ * teammates who said yes or have not answered. One who said no, or plays on
+ * another team, is not on this one.
+ */
+export function onTeamUserIds(
+  captain: Pick<AppTeamPagePerson, 'userId'> | null,
+  members: readonly Pick<AppTeamPageMember, 'userId' | 'status' | 'onOtherTeam'>[],
+): string[] {
+  return [
+    ...(captain ? [captain] : []),
+    ...members.filter((m) => memberState(m.status) !== 'declined' && !m.onOtherTeam),
+  ].map((p) => p.userId);
+}
+
 export type OwnAnswer = 'in' | 'waiting' | 'self' | 'team' | 'organiser' | 'none' | 'elsewhere';
 
 /**

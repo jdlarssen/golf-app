@@ -29,6 +29,7 @@ import {
   isTeamOut,
   memberState,
   menuActions,
+  onTeamUserIds,
   orderedMembers,
   ownAnswer,
   teamNote as teamNoteOf,
@@ -37,7 +38,7 @@ import {
 
 // Reglene bor i `lib/games/teamPageModel.ts`, som nettets lagside også leser (#2840 del 5).
 // Her er bare appens innpakning med hele laget som inndata.
-export { hasWithdrawnTeam, isTeamOut, memberState, menuActions, orderedMembers, ownAnswer };
+export { hasWithdrawnTeam, isTeamOut, memberState, menuActions, onTeamUserIds, orderedMembers, ownAnswer };
 export type { MemberState, MenuAction, OwnAnswer } from '../../../../lib/games/teamPageModel';
 
 /** Kapteinens forespørsel er lukket, så laget kan ikke endres. Om laget er påmeldt, sier `isTeamOut`. */

@@ -19,6 +19,7 @@ import {
   isTeamOut,
   memberState,
   menuActions,
+  onTeamUserIds,
   orderedMembers,
   ownAnswer,
   teamNote,
@@ -428,10 +429,7 @@ function TeamView({
         replace={screen.replace}
         teamName={props.teamName}
         free={free}
-        teamUserIds={new Set([
-          ...(props.captain ? [props.captain.userId] : []),
-          ...props.members.map((m) => m.userId),
-        ])}
+        teamUserIds={new Set(onTeamUserIds(props.captain, props.members))}
         banners={banners}
         isPending={isPending}
         pendingKey={pendingKey}
