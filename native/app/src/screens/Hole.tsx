@@ -1121,7 +1121,13 @@ function HoleView({
     !lockedForMe.has(1) &&
     !someoneDelivered &&
     ((toFrontNine && allHolesFilled) ||
-      holeOneIsNext(holeNumber, toFrontNine ? roundHoles : ownHoles, entered, bundle.game.startType ?? 'first_tee'));
+      holeOneIsNext(
+        holeNumber,
+        toFrontNine ? roundHoles : ownHoles,
+        entered,
+        bundle.game.startType ?? 'first_tee',
+        lockedForMe,
+      ));
   // #3199: gikk gruppa fra hull 10, er hull 9 det siste, og leveringen står der som ellers på hull 18.
   // Den som fører for andre, beholder «Neste hull».
   const endsHere =
