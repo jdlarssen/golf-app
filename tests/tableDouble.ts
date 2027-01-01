@@ -38,10 +38,11 @@ export function tableDouble(tables: Record<string, TableRow[]>, rpc: Record<stri
       const { data, error } = run();
       return { data: data?.[0] ?? null, error };
     };
-    const insert = (row: TableRow) => {
+    const insert = (row: TableRow, options?: { ignoreDuplicates?: boolean }) => {
       run = () => {
         if (rows.some((old) => old.game_id === row.game_id && old.user_id === row.user_id)) {
-          return { data: null, error: { code: '23505', message: 'duplicate key' } };
+          // `upsert` with `ignoreDuplicates` leaves the row that is there as it is.
+          return options?.ignoreDuplicates ? { data: [], error: null } : { data: null, error: { code: '23505', message: 'duplicate key' } };
         }
         const added = { id: `new-${nextId++}`, ...row };
         rows.push(added);

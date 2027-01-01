@@ -9,6 +9,7 @@ import {
 } from '@/lib/games/appRoundInviteView';
 import { loadAppTeamSignup } from '@/lib/games/appTeamSignup';
 import { getGameByShortId, type ShortIdGame } from '@/lib/games/getGameByShortId';
+import { newTeamEffect } from '@/lib/games/joinEffect';
 import { loadSignupFacts } from '@/lib/games/loadSignupFacts';
 import {
   registerForOpenGameCore,
@@ -252,7 +253,7 @@ async function registerTeam(
   const answer: AppTeamSignupAnswer = {
     status: 'team_registered',
     captainRequestId: result.captainRequestId,
-    joinEffect: game.registration_mode === 'open' ? 'instant' : 'approval',
+    joinEffect: newTeamEffect(game.registration_mode),
     slotResults: result.slotResults.map((r, i) =>
       r.ok
         ? { ok: true, userId: r.userId, name: names[i] }

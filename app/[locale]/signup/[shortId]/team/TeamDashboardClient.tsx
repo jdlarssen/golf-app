@@ -8,6 +8,7 @@ import { Banner } from '@/components/ui/Banner';
 import { Kicker } from '@/components/ui/Kicker';
 import { firstName } from '@/lib/firstName';
 import { nameInitials } from '@/lib/names/initials';
+import type { JoinEffect } from '@/lib/games/joinEffect';
 import type { TeamFriendPickerData, TeamPickerFriend } from '@/lib/games/teamFriendPicker';
 import {
   answeredYes,
@@ -96,13 +97,6 @@ type PersonDisplay = {
   /** #3192: the request is closed, and the organiser added them again. */
   hasSeat?: true;
 };
-
-/**
- * Hva som skjer når du blir med: `instant` (open-modus → rett inn i spillet)
- * eller `approval` (manual_approval → arrangøren må godkjenne laget først).
- * Styrer neste-steg-copy så «bli med» ikke er en blind handling (#362).
- */
-type JoinEffect = 'instant' | 'approval';
 
 type TeamProps = {
   mode: 'captain' | 'member';
