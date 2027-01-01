@@ -13,9 +13,10 @@ type Typed = { id: string; title: string; body: string; link: string; cta_label:
 /**
  * The form for a new update. `formId` becomes the id of the row, so two presses
  * give one update. When the answer is lost, the page cannot know whether it went
- * out: the id and the text stay, and the next press is the same one.
+ * out: the id and the text stay, and the next press is the same one. `pageError` is
+ * what the server said about the last try; the form's own message is always newer.
  */
-export function PublishForm({ formId }: { formId: string }) {
+export function PublishForm({ formId, pageError }: { formId: string; pageError?: string }) {
   const t = useTranslations('admin.launches');
   const [typed, action] = useActionState(async (_prev: Typed | null, formData: FormData) => {
     try {
@@ -29,9 +30,11 @@ export function PublishForm({ formId }: { formId: string }) {
     }
   }, null);
 
+  const error = typed ? t('errors.publish_failed') : pageError;
+
   return (
     <form action={action} className="space-y-4">
-      {typed && <Banner tone="error">{t('errors.publish_failed')}</Banner>}
+      {error && <Banner tone="error">{error}</Banner>}
       <input type="hidden" name="id" value={typed?.id ?? formId} />
       <Input
         id="title"

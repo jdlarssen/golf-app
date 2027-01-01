@@ -48,6 +48,46 @@ describe('IdeaForm — one press, one idea', () => {
   });
 });
 
+describe('IdeaForm — the form belongs to the course', () => {
+  const A = { courseSlug: 'bogstad', prefill: 'Om banen Bogstad: ' };
+  async function afterALostAnswer() {
+    vi.mocked(submitIdea).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const view = render(<IdeaForm formId="first" {...A} />);
+    fireEvent.change(field('text'), { target: { value: 'Om banen Bogstad: hull 7 er par 4' } });
+    submit();
+    await screen.findByText('Klarte ikke å sende. Prøv igjen.');
+    return view;
+  }
+
+  it.each([
+    ['another course', { courseSlug: 'losby', prefill: 'Om banen Losby: ' }, 'Om banen Losby: '],
+    ['no course', {}, ''],
+  ])('%s gets a new form with its own id and text', async (_what, props, text) => {
+    const { rerender } = await afterALostAnswer();
+    rerender(<IdeaForm formId="second" {...props} />);
+    expect(field('id').value).toBe('second');
+    expect(field('text').value).toBe(text);
+    expect(screen.queryByText('Klarte ikke å sende. Prøv igjen.')).not.toBeInTheDocument();
+  });
+
+  it('the same course keeps the id, the text and the message', async () => {
+    const { rerender } = await afterALostAnswer();
+    rerender(<IdeaForm formId="second" {...A} />);
+    expect(field('id').value).toBe('first');
+    expect(field('text').value).toBe('Om banen Bogstad: hull 7 er par 4');
+    expect(screen.getByText('Klarte ikke å sende. Prøv igjen.')).toBeInTheDocument();
+  });
+});
+
+it('IdeaForm shows one message: the one from the page, until the form has a newer one', async () => {
+  vi.mocked(submitIdea).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  render(<IdeaForm formId="first" pageError="errorEmpty" />);
+  expect(screen.getByText('Du må skrive noe før du sender inn.')).toBeInTheDocument();
+  submit();
+  expect(await screen.findByText('Klarte ikke å sende. Prøv igjen.')).toBeInTheDocument();
+  expect(screen.queryByText('Du må skrive noe før du sender inn.')).not.toBeInTheDocument();
+});
+
 /** Stands where Next's own boundary stands, and shows that the redirect got there. */
 class Redirected extends Component<{ children: ReactNode }, { digest?: string }> {
   state: { digest?: string } = {};

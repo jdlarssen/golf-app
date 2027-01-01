@@ -69,17 +69,14 @@ export default async function ForeslaaIdePage({
         </div>
       )}
 
-      {errorCode && !sent && (
-        <div className="mb-6">
-          <Banner tone="error">
-            {errorCode === 'rate' ? t('errorRate') : t('errorEmpty')}
-          </Banner>
-        </div>
-      )}
-
       {!sent && (
         <Card>
-          <IdeaForm formId={formId} courseSlug={courseSlug} prefill={prefill} />
+          <IdeaForm
+            formId={formId}
+            courseSlug={courseSlug}
+            prefill={prefill}
+            pageError={errorCode ? (errorCode === 'rate' ? 'errorRate' : 'errorEmpty') : undefined}
+          />
         </Card>
       )}
 
