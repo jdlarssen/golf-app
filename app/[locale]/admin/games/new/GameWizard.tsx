@@ -79,6 +79,7 @@ import type { Intent } from '@/lib/wizard/intent';
 import { startIntent } from '@/lib/wizard/clubChoice';
 import { pickerSource, selectablePlayers } from '@/lib/wizard/selectablePlayers';
 import { inviteEmailRoom, pickerCap, playerTarget } from '@/lib/wizard/playerTarget';
+import { teeOffNowLocal } from '@/lib/games/teeOffQuickPicks';
 import {
   pickerSubtitle,
   stepFourInstruction,
@@ -850,8 +851,9 @@ function WizardBody({
     if (state.nameTouched) return;
     const suggested = suggestGameName({
       courseName: state.selectedCourse?.name ?? null,
-      // #2463: «Nå» names the round after today, Oslo's date from the server.
-      scheduledTeeOffAt: state.teeOffNow ? teeOffNow : state.scheduledTeeOffAt,
+      // #2463: «Nå» names the round after today: Oslo's date as it is chosen,
+      // not as the page was drawn (#3199).
+      scheduledTeeOffAt: state.teeOffNow ? teeOffNowLocal(new Date()) : state.scheduledTeeOffAt,
       locale: locale as import('@/i18n/routing').AppLocale,
     });
     if (suggested && suggested !== state.name) {
