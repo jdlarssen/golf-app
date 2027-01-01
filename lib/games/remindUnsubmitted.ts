@@ -11,7 +11,7 @@ import {
 import { holeCountForRange, isHoleInRange } from '@/lib/games/holeScope';
 import type { HoleCounts } from '@/lib/games/finishGaps';
 import { undeliveredBack9SiblingUserIds } from '@/lib/games/segmentSibling';
-import { undeliveredFrontNineCards } from './frontNineCards';
+import { undeliveredFrontNineCards } from './segmentCards';
 import { filledHolesByPlayer } from '@/lib/games/filledHoles';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';

@@ -8,7 +8,7 @@ import {
   type SweepScore,
 } from '@/lib/games/deliveryReminderSweep';
 import { undeliveredBack9SiblingUserIds } from '@/lib/games/segmentSibling';
-import { undeliveredFrontNineCards } from '@/lib/games/frontNineCards';
+import { undeliveredFrontNineCards } from '@/lib/games/segmentCards';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { selectAllRows } from '@/lib/supabase/selectAllRows';
 import { notify } from './notify';

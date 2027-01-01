@@ -78,6 +78,25 @@ export function isBroModus(
 }
 
 /**
+ * #3174: where holes 1–9 of a split cup day lead while holes 10–18 are
+ * undelivered: the first open hole there, or the delivery (`deliver`) when none
+ * is left. A group that went out on hole 10 ends the day on hole 9. `filled` is
+ * the player's holes in the other game; null, when nobody knows them, is hole
+ * 10. Null when the game delivers itself (see {@link isBroModus}).
+ */
+export function afterFrontNine(
+  range: HoleRange,
+  sibling: Pick<SegmentSibling, 'mySubmittedAt'> | null,
+  filled: Iterable<number> | null,
+): { holeNumber: number; deliver?: true } | null {
+  if (!isBroModus(range, sibling)) return null;
+  const back = rangeForSegment('back9');
+  const played = new Set(filled ?? []);
+  const open = holeNumbersForRange(back).find((hole) => !played.has(hole));
+  return open === undefined ? { holeNumber: back.from, deliver: true } : { holeNumber: open };
+}
+
+/**
  * #3174: the holes of 1–9 a player still has open, asked from the game with
  * holes 10–18. A group may go out on hole 10, and the one delivery (#1466) locks
  * holes 1–9 too, so they come before it. `filled` is the player's holes in the
@@ -94,10 +113,10 @@ export function frontNineLeft(
   return holeNumbersForRange(rangeForSegment('front9')).filter((hole) => !played.has(hole));
 }
 
-/** An undelivered card for holes 1–9: the holes with strokes, and when the newest was saved (`-Infinity` without any). */
-export type FrontNineCard = { filled: ReadonlySet<number>; newestAt: number };
+/** An undelivered card for one half of the day: the holes with strokes, and when the newest was saved (`-Infinity` without any). */
+export type SegmentCard = { filled: ReadonlySet<number>; newestAt: number };
 
 /** Whether the card for holes 1–9 still has an open hole. No card: nothing to wait for. */
-export function openFrontNine(card: FrontNineCard | undefined): boolean {
+export function openFrontNine(card: SegmentCard | undefined): boolean {
   return card != null && holeNumbersForRange(rangeForSegment('front9')).some((hole) => !card.filled.has(hole));
 }

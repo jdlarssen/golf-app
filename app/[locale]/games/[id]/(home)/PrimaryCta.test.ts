@@ -68,8 +68,8 @@ vi.mock('@/lib/games/segmentSibling', () => ({
 }));
 const frontMock = vi.fn(async (..._args: unknown[]) => new Map<string, unknown>());
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => ({}) }));
-vi.mock('@/lib/games/frontNineCards', () => ({
-  frontNineCards: (...args: unknown[]) => frontMock(...args),
+vi.mock('@/lib/games/segmentCards', () => ({
+  segmentCards: (...args: unknown[]) => frontMock(...args),
 }));
 // #2200: the flight rule and its read have their own tests; here the loader
 // is the boundary.
@@ -98,6 +98,7 @@ async function callSection(opts: {
   leagueFlight?: boolean;
   startType?: 'first_tee' | 'shotgun';
   back9OfCup?: boolean;
+  front9OfCup?: boolean;
   myTeam?: { submitted_at: string | null; withdrawn_at: string | null }[];
 }) {
   const { PrimaryCtaSection } = await import('./PrimaryCta');
@@ -110,9 +111,9 @@ async function callSection(opts: {
     approvedAt: null,
     requirePeerApproval: opts.requirePeerApproval ?? false,
     leagueFlight: opts.leagueFlight ?? false,
-    holeRange: { from: opts.back9OfCup ? 10 : 1, to: 18 },
+    holeRange: { from: opts.back9OfCup ? 10 : 1, to: opts.front9OfCup ? 9 : 18 },
     startType: opts.startType ?? 'first_tee',
-    tournamentId: opts.back9OfCup ? 'cup' : null,
+    tournamentId: opts.back9OfCup || opts.front9OfCup ? 'cup' : null,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     gameMode: opts.gameMode as any,
     teamScoreOwnerId: opts.teamScoreOwnerId,
@@ -356,5 +357,42 @@ describe('PrimaryCtaSection on holes 10–18 of a split cup day', () => {
     ['1–9 are delivered', [], '2026-12-25T10:00:00Z'],
   ])('delivers when %s', async (_label, filled, mySubmittedAt) => {
     expect(await on(filled, mySubmittedAt)).toBeNull();
+  });
+});
+
+// #3174: the same day, from the game with holes 1–9. The delivery is in the other one.
+describe('PrimaryCtaSection on holes 1–9 of a split cup day', () => {
+  const on = async (filled: number[], own: { submittedAt?: string; backSubmittedAt?: string } = {}) => {
+    siblingMock.mockResolvedValueOnce({ gameId: 'back', gameMode: 'best_ball', holeSegment: 'back9', mySubmittedAt: own.backSubmittedAt ?? null, myTeamNumber: 1 });
+    frontMock.mockResolvedValue(new Map([[VIEWER, { filled: new Set(filled), newestAt: 0 }]]));
+    const { props } = await callSection({
+      rows: rowsFor(VIEWER, range(1, 9)),
+      gameMode: 'greensome_matchplay',
+      teamScoreOwnerId: null,
+      front9OfCup: true,
+      submittedAt: own.submittedAt,
+    });
+    return props.sibling;
+  };
+
+  it('delivers in the other game when 10–18 are played', async () => {
+    expect(await on(range(10, 18))).toMatchObject({ gameId: 'back', deliver: true });
+  });
+
+  it('goes to the first open hole of 10–18', async () => {
+    const sibling = await on([10, 11]);
+    expect(sibling).toMatchObject({ gameId: 'back', holeNumber: 12 });
+    expect(sibling).not.toHaveProperty('deliver');
+  });
+
+  it('follows the same rule when 1–9 are delivered alone', async () => {
+    expect(await on(range(10, 18), { submittedAt: '2027-01-01T10:00:00Z' })).toMatchObject({ gameId: 'back', deliver: true });
+  });
+
+  it('only links to hole 10 when both are delivered', async () => {
+    const at = '2027-01-01T10:00:00Z';
+    const sibling = await on(range(10, 18), { submittedAt: at, backSubmittedAt: at });
+    expect(sibling).toMatchObject({ gameId: 'back', holeNumber: 10 });
+    expect(sibling).not.toHaveProperty('deliver');
   });
 });

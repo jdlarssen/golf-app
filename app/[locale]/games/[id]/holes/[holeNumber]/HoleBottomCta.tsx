@@ -80,15 +80,21 @@ export function HoleBottomCta({
   // scorekort» would still show on holes 1–8 (roundComplete surfaces the CTA
   // everywhere) and contradict the one-delivery model. The secondary bridge
   // link below is suppressed in broModus to avoid a duplicate on hole 9.
-  const submitOrBridgeLabel = broBridge
+  // #3174: a group that went out on hole 10 has nothing left there, and gets the
+  // delivery itself, on that game's own page.
+  const deliverGameId = broBridge?.deliver ? broBridge.gameId : gameId;
+  const bridge = broBridge?.deliver ? null : broBridge;
+  const submitOrBridgeLabel = bridge
     ? t('entry.continueToSibling', {
-        hole: broBridge.holeNumber,
-        format: tModes(broBridge.gameMode as Parameters<typeof tModes>[0]),
+        hole: bridge.holeNumber,
+        format: tModes(bridge.gameMode as Parameters<typeof tModes>[0]),
       })
-    : submitLabel;
-  const submitOrBridgeHref = broBridge
-    ? `/games/${broBridge.gameId}/holes/${broBridge.holeNumber}`
-    : `/games/${gameId}/submit`;
+    : broBridge
+      ? t('entry.submitScorecard')
+      : submitLabel;
+  const submitOrBridgeHref = bridge
+    ? `/games/${bridge.gameId}/holes/${bridge.holeNumber}`
+    : `/games/${deliverGameId}/submit`;
 
   function resolveBottomAction(): { label: string; href: string | undefined } {
     const label = roundComplete

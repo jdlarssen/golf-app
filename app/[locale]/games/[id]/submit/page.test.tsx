@@ -49,7 +49,7 @@ vi.mock('@/lib/league/setFlightMarkerCore', () => ({ loadMarkerChoice: async () 
 vi.mock('@/lib/games/loadFlightDelivery', () => ({ loadFlightDeliveryCards: cards }));
 vi.mock('@/lib/games/segmentSibling', () => ({ findSegmentSibling: sibling }));
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => ({}) }));
-vi.mock('@/lib/games/frontNineCards', () => ({ frontNineCards: front }));
+vi.mock('@/lib/games/segmentCards', () => ({ segmentCards: front }));
 vi.mock('./actions', () => ({ submitScorecard: vi.fn() }));
 vi.mock('./SubmitForm', () => ({ SubmitForm: () => null }));
 vi.mock('@/lib/games/getGameWithPlayers', () => ({

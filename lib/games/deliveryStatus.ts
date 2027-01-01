@@ -1,4 +1,4 @@
-import { openFrontNine, type FrontNineCard } from './segmentSiblingRules';
+import { openFrontNine, type SegmentCard } from './segmentSiblingRules';
 
 /**
  * Leverings-status per spiller for admin-spillerstatus-flaten (#376).
@@ -79,7 +79,7 @@ type ReminderSelectionOpts<T extends ReminderRosterRow> = {
    */
   undeliveredSiblingUserIds?: ReadonlySet<string>;
   /** #3174: de uleverte kortene for hull 1–9, når spillet er hull 10–18 av en delt cup-dag. */
-  frontNineCards?: ReadonlyMap<string, FrontNineCard>;
+  frontNineCards?: ReadonlyMap<string, SegmentCard>;
 };
 
 /**
