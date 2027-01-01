@@ -144,14 +144,15 @@ it.each([
 
 /** #3174: on a split cup day the delivery locks the game with holes 1–9 too, so its empty holes count in the question. */
 it.each([
-  ['none of 1–9 played', null, [], 9],
-  ['two of 1–9 left', null, [1, 2, 3, 4, 5, 6, 7], 2],
-  ['all of 1–9 played', null, [1, 2, 3, 4, 5, 6, 7, 8, 9], 0],
-  ['1–9 already delivered', '2026-12-25T10:00:00Z', [], 0],
-])('holes 10–18 of a split cup day, %s', async (_label, mySubmittedAt, filled, missingHoles) => {
+  ['none of 1–9 played', null, [], 9, 'active'],
+  ['two of 1–9 left', null, [1, 2, 3, 4, 5, 6, 7], 2, 'active'],
+  ['all of 1–9 played', null, [1, 2, 3, 4, 5, 6, 7, 8, 9], 0, 'active'],
+  ['1–9 already delivered', '2026-12-25T10:00:00Z', [], 0, 'active'],
+  ['the organiser finished 1–9', null, [], 0, 'finished'],
+])('holes 10–18 of a split cup day, %s', async (_label, mySubmittedAt, filled, missingHoles, status) => {
   Object.assign(state, { mySubmittedAt: null, cup: 'cup', isKnockout: false, back9: true });
   cards.mockResolvedValue([]);
-  sibling.mockResolvedValueOnce({ gameId: 'front', gameMode: 'greensome_matchplay', holeSegment: 'front9', mySubmittedAt, myTeamNumber: 1 });
+  sibling.mockResolvedValueOnce({ gameId: 'front', gameMode: 'greensome_matchplay', holeSegment: 'front9', mySubmittedAt, myTeamNumber: 1, status });
   front.mockResolvedValue(new Map([['me', { filled: new Map(filled.map((hole) => [hole, 0])), newestAt: 0 }]]));
   const page = await SubmitPage({ params: Promise.resolve({ id: 'g1' }), searchParams: Promise.resolve({}) });
   const body = find(page, (element) => 'flightCards' in element.props)!;

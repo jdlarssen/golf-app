@@ -156,6 +156,14 @@ describe('svaret', () => {
     });
   });
 
+  // #3174: et avsluttet spill med hull 1–9 har ingen hull igjen å gå til.
+  it('svaret har statusen til den andre halvdelen', async () => {
+    db.games = [{ ...host(FRONT9, 'front9', 'greensome_matchplay'), status: 'finished' }, host(BACK9, 'back9', 'best_ball')];
+    const res = await call(BACK9, 'token-spiller');
+
+    await expect(res.json()).resolves.toMatchObject({ sibling: { gameId: FRONT9, status: 'finished' } });
+  });
+
   it('et vanlig spill har ingen søsken, og det koster ingen ekstra spørring', async () => {
     db.games = [{ ...host(FRONT9, 'full', 'stableford'), tournament_id: null }];
     const res = await call(FRONT9, 'token-spiller');

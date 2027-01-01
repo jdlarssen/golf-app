@@ -2,6 +2,7 @@ import type { GameMode } from '@/lib/scoring/modes/types';
 import { FULL_ROUND, halfForRange, rangeForSegment, type HoleRange, type RoundHalf } from '@/lib/scoring/holeSegment';
 import { holeNumbersForRange } from './holeScope';
 import { enteredHoles, groupOrder } from './nextHole';
+import type { GameStatus } from './status';
 
 // The pure half of the split-day sibling rules (#1441, #1466), split out of
 // `segmentSibling.ts` for #2752. That file reads the database with the admin
@@ -26,6 +27,11 @@ export type SegmentSibling = {
    * delivers per team (#1453), a best-ball sibling per player.
    */
   myTeamNumber: number | null;
+  /**
+   * #3174: the status of the sibling game. Missing in an answer from before it
+   * was sent, also one an app has stored: nothing is then known against playing it.
+   */
+  status?: GameStatus;
 };
 
 /** The wire shape of `GET /api/games/{id}/segment-sibling`. */
@@ -101,15 +107,17 @@ export function afterFrontNine(
  * #3174: the holes of 1–9 a player still has open, asked from the game with
  * holes 10–18. A group may go out on hole 10, and the one delivery (#1466) locks
  * holes 1–9 too, so they come before it. `filled` is the player's holes in the
- * other game, null when nobody knows them. Empty for every other game, and once
- * holes 1–9 are delivered.
+ * other game, null when nobody knows them. Empty for every other game, once
+ * holes 1–9 are delivered, and while that game is not active: nobody can enter a
+ * stroke in it.
  */
 export function frontNineLeft(
   range: HoleRange,
-  sibling: Pick<SegmentSibling, 'mySubmittedAt'> | null,
+  sibling: Pick<SegmentSibling, 'mySubmittedAt' | 'status'> | null,
   filled: Iterable<number> | null,
 ): number[] {
   if (halfForRange(range) !== 'back9' || sibling == null || sibling.mySubmittedAt != null || filled == null) return [];
+  if (sibling.status !== undefined && sibling.status !== 'active') return [];
   const played = new Set(filled);
   return holeNumbersForRange(rangeForSegment('front9')).filter((hole) => !played.has(hole));
 }

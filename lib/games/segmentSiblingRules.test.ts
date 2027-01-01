@@ -47,12 +47,16 @@ describe('frontNineLeft', () => {
     ['all played', nine, []],
   ])('the open holes on an undelivered first half, %s', (_what, filled, left) => {
     expect(frontNineLeft(BACK9, sibling(null), filled)).toEqual(left);
+    // An answer without the status is from before it was sent.
+    expect(frontNineLeft(BACK9, { ...sibling(null), status: 'active' }, filled)).toEqual(left);
   });
 
   it.each([
     ['the first half is delivered', BACK9, sibling('2026-11-01T10:00:00Z'), []],
     ['there is no first half', BACK9, null, []],
     ['nobody knows its holes', BACK9, sibling(null), null],
+    ['the organiser finished the first half', BACK9, { ...sibling(null), status: 'finished' as const }, []],
+    ['the first half has not started', BACK9, { ...sibling(null), status: 'scheduled' as const }, []],
     ['the game is the first half itself', FRONT9, sibling(null), []],
     ['the game has all 18 holes', FULL_ROUND, null, []],
   ])('nothing is left when %s', (_what, range, other, filled) => {

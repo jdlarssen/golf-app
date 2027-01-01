@@ -338,8 +338,8 @@ describe('PrimaryCtaSection pending line in a league flight (#2712)', () => {
 
 // #3174: holes 1–9 are a game of their own on a split cup day. A group that started on hole 10 goes there next.
 describe('PrimaryCtaSection on holes 10–18 of a split cup day', () => {
-  const on = async (filled: number[], mySubmittedAt: string | null = null) => {
-    siblingMock.mockResolvedValueOnce({ gameId: 'front', gameMode: 'greensome_matchplay', holeSegment: 'front9', mySubmittedAt, myTeamNumber: 1 });
+  const on = async (filled: number[], mySubmittedAt: string | null = null, status = 'active') => {
+    siblingMock.mockResolvedValueOnce({ gameId: 'front', gameMode: 'greensome_matchplay', holeSegment: 'front9', mySubmittedAt, myTeamNumber: 1, status });
     frontMock.mockResolvedValue(new Map([[VIEWER, { filled: new Map(filled.map((hole) => [hole, 0])), newestAt: 0 }]]));
     const { el } = await callSection({ rows: rowsFor(VIEWER, range(10, 18)), gameMode: 'best_ball', teamScoreOwnerId: null, back9OfCup: true });
     return [...renderToStaticMarkup(el).matchAll(/<a[^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map(([, href, text]) => [text, href]);
@@ -356,6 +356,10 @@ describe('PrimaryCtaSection on holes 10–18 of a split cup day', () => {
     ['1–9 are delivered', [], '2026-12-25T10:00:00Z'],
   ])('delivers when %s', async (_label, filled, mySubmittedAt) => {
     expect(await on(filled, mySubmittedAt)).toEqual([deliver]);
+  });
+
+  it('delivers when the organiser has finished the game with 1–9', async () => {
+    expect(await on([], null, 'finished')).toEqual([deliver]);
   });
 
   it('delivers when the other game cannot be read', async () => {

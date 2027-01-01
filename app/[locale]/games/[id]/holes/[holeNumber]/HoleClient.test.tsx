@@ -693,6 +693,7 @@ describe('HoleClient — deliver CTA for a non-captain (#1577)', () => {
       formerTeamRowOwnerIds: [],
       scoredHoles: [],
       mySubmittedAt: null,
+      status: 'active' as const,
     };
     render(
       <HoleClient
@@ -1614,7 +1615,7 @@ describe('HoleClient — a minicup (#3199)', () => {
 
 // #3174: holes 1–9 are a game of their own on a split cup day, and the delivery on hole 18 locks both.
 describe('HoleClient — a split cup day that starts on hole 10', () => {
-  const at = (currentHole: number, front: number[] | null, frontDeliveredAt: string | null = null) => {
+  const at = (currentHole: number, front: number[] | null, frontDeliveredAt: string | null = null, status: 'active' | 'finished' = 'active') => {
     withLocalRows([{ strokes: 4 }, undefined, undefined, undefined]);
     vi.mocked(useSiblingScoredHoles).mockReturnValue(front && new Set(front));
     render(
@@ -1632,6 +1633,7 @@ describe('HoleClient — a split cup day that starts on hole 10', () => {
             formerTeamRowOwnerIds: [],
             scoredHoles: front,
             mySubmittedAt: frontDeliveredAt,
+            status,
           },
         })}
       />,
@@ -1651,6 +1653,10 @@ describe('HoleClient — a split cup day that starts on hole 10', () => {
 
   it('hole 12 delivers when holes 1–9 are begun', () => {
     expect(at(12, [1, 2, 3])).toEqual([deliver]);
+  });
+
+  it('hole 18 delivers when the organiser has finished the game with 1–9', () => {
+    expect(at(18, [], null, 'finished')).toEqual([deliver]);
   });
 
   it.each<[string, number[] | null, string | null]>([

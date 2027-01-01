@@ -21,6 +21,7 @@ import type {
   BingoBangoBongoHoleInput,
 } from '@/lib/scoring/modes/types';
 import type { WolfRotationRule, WolfTurn } from '@/lib/scoring/modes/wolfTurn';
+import type { SegmentSibling } from '@/lib/games/segmentSiblingRules';
 import type { MiniCupHoleProps } from './useMiniCupHole';
 import type { TeeShotPickerTeam } from './TeeShotPicker';
 
@@ -84,6 +85,8 @@ export type HoleStripSibling = {
   scoredHoles: number[] | null;
   /** When I delivered over there. Null: holes 1–9 come before the delivery on hole 18 (#3174). */
   mySubmittedAt: string | null;
+  /** Holes 1–9 only come first while that game is active (#3174). */
+  status: SegmentSibling['status'];
 };
 
 /**
