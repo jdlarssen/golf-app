@@ -9,7 +9,9 @@ import { getAdminClient } from '@/lib/supabase/admin';
 //
 // WIRE: POST CupGuestBody { name, hcp, tee: 'M' | 'D' | 'J', teamNumber: 1 | 2, groupNumber: number | null, guestId?: string }
 //   `guestId` is a guest from before. Used again when nothing was changed, else a new guest is made.
-//   200 { ok: true, userId } · 400 invalid_request | guest_invalid_name | guest_invalid_hcp | guest_invalid_tee
+//   200 { ok: true, userId, seat?: { teamNumber: 1 | 2 | null, groupNumber: number | null } }
+//     `seat` only for a guest who was on the list already: the team and the group stored there.
+//   400 invalid_request | guest_invalid_name | guest_invalid_hcp | guest_invalid_tee
 //   401 unauthorized · 403 not_manager · 404 not_found
 //   409 not_draft | too_many_players | invalid_group | group_full | blocked_word
 //   429 rate_limited · 500 guest_add_failed
@@ -49,7 +51,7 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
     }
 
     revalidateCupSetup(id, gate.groupId);
-    return NextResponse.json({ ok: true, userId: result.userId });
+    return NextResponse.json({ ok: true, userId: result.userId, ...(result.seat && { seat: result.seat }) });
   } catch (err) {
     console.error('[api/cup/[id]/participants/guest] threw', err);
     return NextResponse.json({ error: 'guest_add_failed' }, { status: 500 });

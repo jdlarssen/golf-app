@@ -138,7 +138,7 @@ describe('POST /api/games/[id]/guest-result', () => {
   });
 
   describe('the one who added the guest sends the result', () => {
-    const ELSEWHERE = { id: 'another-round', created_by: PLAYER, source_game_id: null };
+    const ELSEWHERE = { id: 'another-round', created_by: PLAYER, source_game_id: null, tournament_id: null };
     const gina = { guest_user_id: GUEST_HOST, email: 'gina@example.com' };
 
     it('403 guest_claim_not_maker for an organiser when the guest is also in another organiser’s round', async () => {
@@ -159,6 +159,16 @@ describe('POST /api/games/[id]/guest-result', () => {
     ])('%s sends', async (_who, token, rounds) => {
       db.otherRounds = { [GUEST_HOST]: rounds };
       expect((await post(token, gina)).status).toBe(200);
+    });
+
+    // Three organisers: the host added the guest, and the rounds have one each.
+    it.each([
+      ['in the same cup: the organiser of this round sends', 'cup', 200],
+      ['in another cup: the one who added the guest sends', 'another-cup', 403],
+    ])('the other round is %s', async (_what, tournament_id, status) => {
+      db.game = { ...db.game!, tournament_id: 'cup' };
+      db.otherRounds = { [GUEST_HOST]: [{ ...ELSEWHERE, tournament_id }] };
+      expect((await post('token-organiser', gina)).status).toBe(status);
     });
 
     it('500 when the rounds cannot be read', async () => {

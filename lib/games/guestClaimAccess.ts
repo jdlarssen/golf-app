@@ -18,7 +18,8 @@ import { selectAllRows } from '@/lib/supabase/selectAllRows';
  *   brought whom; only approved sign-ups count here.
  *
  * A guest who is also in a round someone else organises: the one who added the guest
- * (`users.guest_created_by`, 0251) sends (`guestsOthersSendFor`).
+ * (`users.guest_created_by`, 0251) sends (`guestsOthersSendFor`). The rounds of one cup
+ * count as one place.
  */
 export type GuestClaimScope =
   | { kind: 'all' }
@@ -61,7 +62,8 @@ export function canSendGuestResult(scope: GuestClaimScope, guestUserId: string):
 /**
  * The guests among `guestIds` whose result someone else sends: the actor did not
  * add the guest, and the guest is also in a round the actor does not organise. This
- * round and the matches that read it count as one. An admin organises every round.
+ * round, the matches that read it and the other rounds in the same cup count as one.
+ * An admin organises every round.
  * `null` when a read fails.
  */
 export async function guestsOthersSendFor(
@@ -78,7 +80,7 @@ export async function guestsOthersSendFor(
       (from, to) =>
         admin
           .from('game_players')
-          .select('user_id, games!game_players_game_id_fkey(id, created_by, source_game_id)')
+          .select('user_id, games!game_players_game_id_fkey(id, created_by, source_game_id, tournament_id)')
           .in('user_id', [...guestIds])
           .order('user_id')
           .order('game_id')
@@ -94,11 +96,13 @@ export async function guestsOthersSendFor(
   if (actor.data?.is_admin === true) return new Set();
 
   const own = new Set((makers.data ?? []).filter((g) => g.guest_created_by === actorUserId).map((g) => g.id));
+  const cupId = rounds.find(({ games: round }) => round.id === gameId)?.games.tournament_id ?? null;
   return new Set(
     rounds
       .filter(({ user_id: guestId, games: round }) => {
-        const isThisRound = round.id === gameId || round.source_game_id === gameId;
-        return !own.has(guestId) && !isThisRound && round.created_by !== actorUserId;
+        const isHere =
+          round.id === gameId || round.source_game_id === gameId || (cupId !== null && round.tournament_id === cupId);
+        return !own.has(guestId) && !isHere && round.created_by !== actorUserId;
       })
       .map(({ user_id: guestId }) => guestId),
   );

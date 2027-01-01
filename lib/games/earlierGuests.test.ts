@@ -27,11 +27,8 @@ describe('pickEarlierGuests', () => {
     expect(ids(pickEarlierGuests(list))).toBe(expected);
   });
 
-  it('gives at most 12, the newest, and only the fields the form shows', () => {
-    const many = Array.from({ length: 20 }, (_, i) => guest(`g${i}`, `Gjest ${i}`, [[`r${i}`, i + 1]]));
-    const list = pickEarlierGuests(many);
-    expect(list).toHaveLength(EARLIER_GUESTS_MAX);
-    expect(list[0]).toEqual({ id: 'g19', name: 'Gjest 19', hcpIndex: 18.4, tee: 'M' });
+  it('gives only the fields the form shows', () => {
+    expect(pickEarlierGuests([guest('a', 'Per')])).toEqual([{ id: 'a', name: 'Per', hcpIndex: 18.4, tee: 'M' }]);
   });
 });
 
@@ -47,6 +44,12 @@ describe('guestsToOffer', () => {
     ['a player without a name', [{ id: 'x', name: null }], 'per kari ola1 ola2'],
   ])('%s', (_what, inRound, expected) => {
     expect(ids(guestsToOffer(list, inRound))).toBe(expected);
+  });
+
+  it('at most 12, and those already in the round do not count', () => {
+    const many = pickEarlierGuests(Array.from({ length: 16 }, (_, i) => guest(`g${i}`, `Gjest ${i}`, [[`r${i}`, i + 1]])));
+    expect(guestsToOffer(many, [])).toEqual(many.slice(0, EARLIER_GUESTS_MAX));
+    expect(ids(guestsToOffer(many, many.slice(0, 12)))).toBe('g3 g2 g1 g0');
   });
 });
 

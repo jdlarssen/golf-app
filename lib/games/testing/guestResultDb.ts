@@ -36,7 +36,7 @@ export type RequestRow = {
 export type GuestUser = { name: string | null; email: string; deleted_at: string | null };
 
 export type GuestResultDb = {
-  game: { created_by: string; league_round_id: string | null; name: string; status: string; source_game_id: string | null } | null;
+  game: { created_by: string; league_round_id: string | null; name: string; status: string; source_game_id: string | null; tournament_id: string | null } | null;
   admins: string[];
   names: Record<string, string | null>;
   requests: RequestRow[];
@@ -48,7 +48,7 @@ export type GuestResultDb = {
   /** `users.guest_created_by`. The organiser made every guest but the host's and the captain's. */
   madeBy: Record<string, string | null>;
   /** The guests' other rounds: who organises each. */
-  otherRounds: Record<string, { id: string; created_by: string | null; source_game_id: string | null }[]>;
+  otherRounds: Record<string, { id: string; created_by: string | null; source_game_id: string | null; tournament_id: string | null }[]>;
   failRounds: boolean;
   invitations: Record<string, unknown>[];
 };
@@ -65,7 +65,7 @@ const request = (row: Partial<RequestRow> & Pick<RequestRow, 'id' | 'user_id'>):
 /** A finished round with a host's guest, a captain's team guest and the organiser's guest. */
 export function freshDb(): GuestResultDb {
   return {
-    game: { created_by: ORGANISER, league_round_id: null, name: 'Julecupen', status: 'finished', source_game_id: null },
+    game: { created_by: ORGANISER, league_round_id: null, name: 'Julecupen', status: 'finished', source_game_id: null, tournament_id: null },
     admins: [ADMIN],
     names: { [ORGANISER]: 'Olav Arrangør', [ADMIN]: null, [HOST]: 'Vera Vert', [CAPTAIN]: 'Kari Kaptein' },
     requests: [
@@ -146,7 +146,7 @@ export function respondFrom(db: GuestResultDb, op: QueryOp): QueryResponse {
 
   if (op.table === 'game_players' && op.filters.some((f) => f.column === 'user_id')) {
     if (db.failRounds) return { data: null, error: { message: 'boom' } };
-    const here = { id: GAME_ID, created_by: db.game?.created_by ?? null, source_game_id: null };
+    const here = { id: GAME_ID, created_by: db.game?.created_by ?? null, source_game_id: null, tournament_id: db.game?.tournament_id ?? null };
     return {
       data: (value(op, 'user_id') as string[]).flatMap((user_id) =>
         [here, ...(db.otherRounds[user_id] ?? [])].map((games) => ({ user_id, games })),

@@ -27,7 +27,7 @@ import { myEarlierGuests } from '@/lib/games/myGuests';
 //
 // WIRE (the app mirrors it, `native/app/src/data/guests.ts`):
 //   GET
-//     200 { guests: [{ id, name, hcp_index, tee }] }   newest first, at most 12
+//     200 { guests: [{ id, name, hcp_index, tee }] }   newest first; the form shows at most 12
 //     401 { error: 'unauthorized' }   500 { error: 'guests_read_failed' }
 //   POST { name, hcp, tee: 'M' | 'D' | 'J' }
 //     200 { id, name, hcp_index, tee, gender, level }

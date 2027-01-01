@@ -6,6 +6,7 @@ import { turnOffLinksAfterSwap } from '@/lib/scoringLink/carryLinks';
 import { expectAffected } from '@/lib/supabase/affectedRows';
 import type { TeeGender } from '@/lib/games/teeRating';
 import { hasPersistentCupRole } from './captainRoles';
+import { cameAsGuest } from './cupGuests';
 import { cupTeeGender } from './cupTeeGender';
 import { getCupSwapCandidates } from './cupSwapCandidates';
 import { teeRatingsFrom } from './insertCupMatches';
@@ -120,7 +121,7 @@ async function planCupMatchSwap(
   // deltakerlista, så profil-fullført er ikke lenger gitt).
   const { data: inProfile, error: profileError } = await admin
     .from('users')
-    .select('gender, level, is_guest, profile_completed_at')
+    .select('gender, level, is_guest, guest_created_by, profile_completed_at')
     .eq('id', inUserId)
     .maybeSingle();
   if (gamesError || membersError || profileError) {
@@ -197,7 +198,7 @@ async function planCupMatchSwap(
 
   const outRow = (playerRows ?? []).find((p) => p.user_id === outUserId);
   // #3174: en gjest på cupens liste er ikke medlem av klubben (`cupGuests.ts`).
-  const signedUpGuest = inProfile?.is_guest && inParticipant ? [inUserId] : [];
+  const signedUpGuest = inProfile && cameAsGuest(inProfile) && inParticipant ? [inUserId] : [];
   const neverPlayed = neverPlayedMatches(cupGames ?? []);
   const validation = validateMatchSwap({
     bundle: bundle.map((g) => ({
