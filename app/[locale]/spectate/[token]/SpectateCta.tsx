@@ -2,14 +2,13 @@
 
 import { useSyncExternalStore } from 'react';
 import { SmartLink } from '@/components/ui/SmartLink';
+import { hasSessionCookie } from '@/lib/auth/sessionCookie';
 
 // Cookie-en endrer seg ikke mens spectate-siden er åpen, så subscribe er en
 // no-op. getServerSnapshot returnerer false → CTA-en er synlig under SSR og
 // første hydrering (ingen mismatch); klient-snapshotet skjuler den om en
 // `sb-`-sesjonscookie finnes.
 const subscribe = () => () => {};
-const getSnapshot = () =>
-  document.cookie.split(';').some((c) => c.trim().startsWith('sb-'));
 const getServerSnapshot = () => false;
 
 /**
@@ -40,7 +39,7 @@ export function SpectateCta({
 }) {
   const hasSession = useSyncExternalStore(
     subscribe,
-    getSnapshot,
+    hasSessionCookie,
     getServerSnapshot,
   );
 

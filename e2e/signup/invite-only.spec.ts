@@ -66,4 +66,17 @@ test.describe('Påmelding · invite_only-modus (full flow) @gate', () => {
       page.getByRole('button', { name: 'Meld meg på' }),
     ).toHaveCount(0);
   });
+
+  // #3192: the proxy gives an open page no user, so it is drawn without the menu.
+  // A link opens in a tab of its own, and the arrow goes to Hjem without a reload.
+  test('from the link to Hjem: the bottom menu is there', async ({ page }) => {
+    await page.goto(`/signup/${game!.shortId}`);
+    await signInViaOtp(page, PLAYER_EMAIL!);
+    const link = await page.context().newPage();
+    await link.goto(`/signup/${game!.shortId}`);
+    await expect(link.getByTestId('invite-only-banner')).toBeVisible();
+    await link.getByRole('button', { name: 'Tilbake', exact: true }).click();
+    await expect(link).toHaveURL('/');
+    await expect(link.getByTestId('bottom-nav')).toBeVisible();
+  });
 });
