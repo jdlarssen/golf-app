@@ -40,6 +40,7 @@ import { asMinTeeShots } from '@/lib/games/teeShots';
 import type { CourseOption, InitialValues, PlayerOption } from './GameForm';
 import type { GameFormState } from './useGameFormState';
 import { listedTeeId } from './listedTee';
+import { categoryChoicesFromStored } from './categoryChoices';
 
 /** Utkast eldre enn dette forkastes ved lesing (#2459: 7 døgn). */
 export const WIZARD_DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -82,6 +83,7 @@ export type PersistedInitialValues = Pick<
   | 'side_ld_holes'
   | 'side_ctp_holes'
   | 'player_genders'
+  | 'player_category_choices'
   | 'player_tee_boxes'
   | 'extra_players'
   | 'players'
@@ -293,7 +295,9 @@ export function wizardDraftFromState({
       // WIZARD_DRAFT_VERSION stays. The hook seeds them through normalizeSlotHoles.
       side_ld_holes: state.sideLdHoles,
       side_ctp_holes: state.sideCtpHoles,
-      player_genders: state.playerGenders,
+      // Optional, and WIZARD_DRAFT_VERSION stays: an older draft has
+      // `player_genders` instead (see `reconcileWizardDraft`).
+      player_category_choices: state.categoryChoices,
       // #3105: optional, so an older draft without it reads as everyone on the
       // round's tee, and WIZARD_DRAFT_VERSION stays.
       player_tee_boxes: state.playerTeeBoxes,
@@ -397,11 +401,6 @@ export function reconcileWizardDraft(
   if (values.players) {
     values.players = values.players.filter((row) => knownIds.has(row.user_id));
   }
-  if (values.player_genders) {
-    values.player_genders = Object.fromEntries(
-      Object.entries(values.player_genders).filter(([pid]) => knownIds.has(pid)),
-    );
-  }
   // #3105: a player's own tee stays only while the player is known and the
   // draft's course still lists the tee.
   if (values.player_tee_boxes) {
@@ -414,6 +413,30 @@ export function reconcileWizardDraft(
       ),
     );
   }
+
+  // A draft from before the wizard kept the organiser's choices apart has a
+  // category for everyone in the list, clamped to the last tee. Only a selected
+  // player has a chip to choose with, so the rest follow their profile.
+  // `player_genders` is removed, not set to undefined: the draft is spread over
+  // the page's own values.
+  if (values.player_category_choices) {
+    values.player_category_choices = Object.fromEntries(
+      Object.entries(values.player_category_choices).filter(([pid]) => knownIds.has(pid)),
+    );
+  } else if (values.player_genders) {
+    const selected = new Set((values.players ?? []).map((row) => row.user_id));
+    values.player_category_choices = categoryChoicesFromStored(
+      {
+        ...values,
+        player_genders: Object.fromEntries(
+          Object.entries(values.player_genders).filter(([pid]) => selected.has(pid)),
+        ),
+      },
+      courses,
+      [...players, ...(values.extra_players ?? [])],
+    );
+  }
+  delete values.player_genders;
 
   // #2580: storage is not trusted; a value that is no option comes back off.
   if (values.min_tee_shots !== undefined) {

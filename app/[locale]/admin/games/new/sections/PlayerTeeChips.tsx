@@ -62,7 +62,7 @@ export function PlayerTeeChips({
     | 'teeChoiceFor'
     | 'teeGenderAvailabilityFor'
     | 'setPlayerTeeBox'
-    | 'setPlayerGenders'
+    | 'setPlayerCategory'
   >;
 }) {
   const t = useTranslations('wizard.sections.teams');
@@ -194,7 +194,11 @@ export function PlayerTeeChips({
                 disabled={unavailable}
                 title={unavailable ? t('categoryNotRated') : undefined}
                 data-testid={`category-option-${c}`}
-                onClick={() => state.setPlayerGenders((prev) => ({ ...prev, [pid]: c }))}
+                // A tap on the one that is already chosen is no choice: on a
+                // tee for men only it would keep a lady as Herre on the next tee.
+                onClick={() => {
+                  if (!selected) state.setPlayerCategory(pid, c);
+                }}
                 className={`${option} ${
                   unavailable
                     ? 'border border-dashed border-border bg-surface opacity-60'

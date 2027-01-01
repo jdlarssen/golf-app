@@ -2,14 +2,13 @@ import { describe, it, expect, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import {
   useGameFormState,
-  deriveDefaultGenders,
   validateTeamSizeFormat,
 } from './useGameFormState';
 import type { CourseOption, PlayerOption } from './GameForm';
 import type { TeamSize } from './TeamSizeSelector';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { teamGridShape } from '@/lib/games/teamFormatLimits';
-import { wizardDraftFromState } from './wizardStatePersistence';
+import { reconcileWizardDraft, wizardDraftFromState } from './wizardStatePersistence';
 
 // #3099: a new round's clock is the device's zone (`browserTimeZone`). The
 // cases below read their wall clocks as Oslo time, so the device is pinned to
@@ -95,28 +94,18 @@ const WOLF_PLAYERS: PlayerOption[] = [
   makePlayer('w6'),
 ];
 
-describe('deriveDefaultGenders', () => {
-  it('mapper hver spiller til riktig M/D/J basert på profil', () => {
-    expect(deriveDefaultGenders(PLAYERS)).toEqual({
-      'p-mann': 'M',
-      'p-dame': 'D',
-      'p-junior': 'J',
-    });
-  });
+/** The category each of PLAYERS is shown and sent with. */
+const categories = (state: ReturnType<typeof useGameFormState>) =>
+  Object.fromEntries(PLAYERS.map((p) => [p.id, state.teeChoiceFor(p.id)]));
 
-  it('returnerer tomt objekt for tom spillerliste', () => {
-    expect(deriveDefaultGenders([])).toEqual({});
-  });
-});
-
-describe('useGameFormState — playerGenders ved bane-bytte (regresjon fra #92)', () => {
+describe('useGameFormState — kategoriene ved bane-bytte (regresjon fra #92)', () => {
   it('beholder profil-deriverte D/J-defaultene når banen byttes', () => {
     const { result } = renderHook(() =>
       useGameFormState({ players: PLAYERS, courses: COURSES }),
     );
 
     // Mount: defaults skal være derivert fra profilen.
-    expect(result.current.playerGenders).toEqual({
+    expect(categories(result.current)).toEqual({
       'p-mann': 'M',
       'p-dame': 'D',
       'p-junior': 'J',
@@ -126,7 +115,7 @@ describe('useGameFormState — playerGenders ved bane-bytte (regresjon fra #92)'
     act(() => {
       result.current.setCourseId('course-a');
     });
-    expect(result.current.playerGenders).toEqual({
+    expect(categories(result.current)).toEqual({
       'p-mann': 'M',
       'p-dame': 'D',
       'p-junior': 'J',
@@ -139,7 +128,7 @@ describe('useGameFormState — playerGenders ved bane-bytte (regresjon fra #92)'
     act(() => {
       result.current.setCourseId('course-b');
     });
-    expect(result.current.playerGenders).toEqual({
+    expect(categories(result.current)).toEqual({
       'p-mann': 'M',
       'p-dame': 'D',
       'p-junior': 'M',
@@ -174,7 +163,7 @@ describe('useGameFormState — playerGenders ved bane-bytte (regresjon fra #92)'
       result.current.setCourseId('course-a');
       result.current.setCourseId('');
     });
-    expect(result.current.playerGenders).toEqual({
+    expect(categories(result.current)).toEqual({
       'p-mann': 'M',
       'p-dame': 'D',
       'p-junior': 'J',
@@ -226,7 +215,7 @@ describe('useGameFormState — auto-velg tee-boks når banen bare har én (#1059
     });
 
     expect(result.current.teeBoxId).toBe('tee-c1');
-    expect(result.current.playerGenders).toEqual({
+    expect(categories(result.current)).toEqual({
       'p-mann': 'M',
       'p-dame': 'M',
       'p-junior': 'M',
@@ -250,7 +239,7 @@ describe('useGameFormState — initialValues.player_genders vinner ved mount', (
       }),
     );
 
-    expect(result.current.playerGenders).toEqual({
+    expect(categories(result.current)).toEqual({
       'p-mann': 'D',
       'p-dame': 'J',
       'p-junior': 'M',
@@ -1569,7 +1558,7 @@ describe('useGameFormState — klem ved tee-bytte (AC2)', () => {
       result.current.setTeeBoxId('tee-c1');
     });
     // Junior ble koreografert til M (eneste tilgjengelige)
-    expect(result.current.playerGenders['p-junior']).toBe('M');
+    expect(result.current.teeChoiceFor('p-junior')).toBe('M');
   });
 
   it('dame-spiller klemes til M ved bytte til herre-only-tee', () => {
@@ -1581,7 +1570,7 @@ describe('useGameFormState — klem ved tee-bytte (AC2)', () => {
       result.current.setCourseId('course-c');
       result.current.setTeeBoxId('tee-c1');
     });
-    expect(result.current.playerGenders['p-dame']).toBe('M');
+    expect(result.current.teeChoiceFor('p-dame')).toBe('M');
   });
 
   it('junior klemes til M på M+D-tee (J utilgjengelig)', () => {
@@ -1593,7 +1582,7 @@ describe('useGameFormState — klem ved tee-bytte (AC2)', () => {
       result.current.setCourseId('course-d');
       result.current.setTeeBoxId('tee-d1');
     });
-    expect(result.current.playerGenders['p-junior']).toBe('M');
+    expect(result.current.teeChoiceFor('p-junior')).toBe('M');
   });
 
   // #3097 C: a junior girl gets the ladies' set, not the first available (M).
@@ -1605,7 +1594,7 @@ describe('useGameFormState — klem ved tee-bytte (AC2)', () => {
       result.current.setCourseId('course-d');
       result.current.setTeeBoxId('tee-d1');
     });
-    expect(result.current.playerGenders['p-juniorjente']).toBe('D');
+    expect(result.current.teeChoiceFor('p-juniorjente')).toBe('D');
   });
 
   it('dame-spiller beholder D på M+D-tee (D tilgjengelig)', () => {
@@ -1617,7 +1606,7 @@ describe('useGameFormState — klem ved tee-bytte (AC2)', () => {
       result.current.setCourseId('course-d');
       result.current.setTeeBoxId('tee-d1');
     });
-    expect(result.current.playerGenders['p-dame']).toBe('D');
+    expect(result.current.teeChoiceFor('p-dame')).toBe('D');
   });
 
   it('herrespiller beholder M ved bytte til herre-only-tee', () => {
@@ -1629,7 +1618,204 @@ describe('useGameFormState — klem ved tee-bytte (AC2)', () => {
       result.current.setCourseId('course-c');
       result.current.setTeeBoxId('tee-c1');
     });
-    expect(result.current.playerGenders['p-mann']).toBe('M');
+    expect(result.current.teeChoiceFor('p-mann')).toBe('M');
+  });
+});
+
+// ─── A tee change re-reads every category ───────────────────────────────────
+//
+// The wizard keeps only what the organiser chose; everyone else follows their
+// profile, clamped to the tee when it is read. The bug: each tee change clamped
+// the category the last one had left, so «57» (men only) and then «Gul» left
+// every lady and junior as Herre with the men's course handicap.
+
+describe('useGameFormState — kategorien følger teen', () => {
+  const MEN = (id: string) => ({ id, name: '57', has_mens: true, has_ladies: false, has_juniors: false });
+  const ALL = (id: string) => ({ id, name: 'Gul', has_mens: true, has_ladies: true, has_juniors: true });
+  const TWO_COURSES: CourseOption[] = [
+    { id: 'c1', name: 'Bane 1', tee_boxes: [MEN('c1-57'), ALL('c1-gul')] },
+    { id: 'c2', name: 'Bane 2', tee_boxes: [MEN('c2-57'), ALL('c2-gul')] },
+    { id: 'c3', name: 'Bane 3', tee_boxes: [ALL('c3-gul')] },
+  ];
+  type Init = Parameters<typeof useGameFormState>[0]['initialValues'];
+  const mount = (initialValues?: Init, players = PLAYERS) =>
+    renderHook(() => useGameFormState({ players, courses: TWO_COURSES, initialValues }));
+  type Hook = ReturnType<typeof mount>['result'];
+
+  const course = (r: Hook, id: string) => act(() => r.current.setCourseId(id));
+  const tee = (r: Hook, id: string) => act(() => r.current.setTeeBoxId(id));
+  const pick = (r: Hook, ...ids: string[]) => act(() => ids.forEach((id) => r.current.togglePlayer(id)));
+  const choose = (r: Hook, pid: string, c: 'M' | 'D' | 'J') =>
+    act(() => r.current.setPlayerCategory(pid, c));
+  const read = (r: Hook, ...ids: string[]) => ids.map((id) => r.current.teeChoiceFor(id)).join('');
+
+  it('en dame og en junior valgt på «57» får sin egen kategori på «Gul», og Herre igjen på «57»', () => {
+    const { result } = mount();
+    course(result, 'c1');
+    tee(result, 'c1-57');
+    pick(result, 'p-mann', 'p-dame', 'p-junior');
+    expect(read(result, 'p-mann', 'p-dame', 'p-junior')).toBe('MMM');
+    tee(result, 'c1-gul');
+    expect(read(result, 'p-mann', 'p-dame', 'p-junior')).toBe('MDJ');
+    tee(result, 'c1-57');
+    expect(read(result, 'p-mann', 'p-dame', 'p-junior')).toBe('MMM');
+  });
+
+  it('feil tee først, før noen er valgt, setter ingen spor', () => {
+    const { result } = mount();
+    course(result, 'c1');
+    tee(result, 'c1-57');
+    tee(result, 'c1-gul');
+    pick(result, 'p-dame', 'p-junior');
+    expect(read(result, 'p-dame', 'p-junior')).toBe('DJ');
+  });
+
+  it('en gjest lagt til på «57» får sin egen kategori på «Gul»', () => {
+    const { result } = mount();
+    course(result, 'c1');
+    tee(result, 'c1-57');
+    act(() => {
+      result.current.addGuestPlayer(makePlayer('g-dame', { isGuest: true, gender: 'ladies' }), 'D');
+      result.current.addGuestPlayer(makePlayer('g-junior', { isGuest: true, level: 'junior' }), 'J');
+    });
+    expect(read(result, 'g-dame', 'g-junior')).toBe('MM');
+    tee(result, 'c1-gul');
+    expect(read(result, 'g-dame', 'g-junior')).toBe('DJ');
+  });
+
+  it('egen tee «57» og tilbake til rundens «Gul» gir spillerens egen kategori', () => {
+    const { result } = mount();
+    course(result, 'c1');
+    tee(result, 'c1-gul');
+    pick(result, 'p-dame', 'p-junior');
+    act(() => result.current.setPlayerTeeBox('p-dame', 'c1-57'));
+    expect(read(result, 'p-dame', 'p-junior')).toBe('MJ');
+    act(() => result.current.setPlayerTeeBox('p-dame', null));
+    expect(read(result, 'p-dame', 'p-junior')).toBe('DJ');
+  });
+
+  it('en spiller med egen tee beholder kategorien fra den når rundens tee byttes', () => {
+    const { result } = mount();
+    course(result, 'c1');
+    tee(result, 'c1-57');
+    pick(result, 'p-dame', 'p-junior');
+    act(() => result.current.setPlayerTeeBox('p-dame', 'c1-gul'));
+    expect(read(result, 'p-dame', 'p-junior')).toBe('DM');
+  });
+
+  it('banebytte gir kategorien fra profilen på den nye banen', () => {
+    const { result } = mount();
+    course(result, 'c1');
+    tee(result, 'c1-57');
+    pick(result, 'p-dame', 'p-junior');
+    course(result, 'c2');
+    tee(result, 'c2-gul');
+    expect(read(result, 'p-dame', 'p-junior')).toBe('DJ');
+    tee(result, 'c2-57');
+    course(result, 'c3');
+    expect(read(result, 'p-dame', 'p-junior')).toBe('DJ');
+  });
+
+  it('en runde lagret på «57» gir damen og junioren egen kategori når teen byttes til «Gul»', () => {
+    const { result } = mount({
+      course_id: 'c1',
+      tee_box_id: 'c1-57',
+      players: [
+        { user_id: 'p-dame', team_number: null, flight_number: null },
+        { user_id: 'p-junior', team_number: null, flight_number: null },
+      ],
+      player_genders: { 'p-dame': 'M', 'p-junior': 'M' },
+    });
+    expect(read(result, 'p-dame', 'p-junior')).toBe('MM');
+    tee(result, 'c1-gul');
+    expect(read(result, 'p-dame', 'p-junior')).toBe('DJ');
+  });
+
+  it('en lagret kategori på en egen tee måles mot den teen, ikke rundens', () => {
+    const { result } = mount({
+      course_id: 'c1',
+      tee_box_id: 'c1-gul',
+      players: [{ user_id: 'p-dame', team_number: null, flight_number: null }],
+      player_genders: { 'p-dame': 'M' },
+      player_tee_boxes: { 'p-dame': 'c1-57' },
+    });
+    act(() => result.current.setPlayerTeeBox('p-dame', null));
+    expect(read(result, 'p-dame')).toBe('D');
+  });
+
+  it('en lagret kategori som er en annen enn profilen gir, er arrangørens valg', () => {
+    const { result } = mount({
+      course_id: 'c1',
+      tee_box_id: 'c1-gul',
+      players: [{ user_id: 'p-dame', team_number: null, flight_number: null }],
+      player_genders: { 'p-dame': 'M' },
+    });
+    expect(read(result, 'p-dame')).toBe('M');
+    tee(result, 'c1-57');
+    tee(result, 'c1-gul');
+    expect(read(result, 'p-dame')).toBe('M');
+  });
+
+  it('arrangørens eget valg står når teen byttes fram og tilbake', () => {
+    const { result } = mount();
+    course(result, 'c1');
+    tee(result, 'c1-gul');
+    pick(result, 'p-dame', 'p-junior');
+    choose(result, 'p-dame', 'J');
+    tee(result, 'c1-57');
+    expect(read(result, 'p-dame', 'p-junior')).toBe('MM');
+    tee(result, 'c1-gul');
+    expect(read(result, 'p-dame', 'p-junior')).toBe('JJ');
+  });
+
+  it('arrangørens eget valg står når banen byttes, som i appen', () => {
+    const { result } = mount();
+    course(result, 'c1');
+    tee(result, 'c1-gul');
+    pick(result, 'p-dame', 'p-junior');
+    choose(result, 'p-dame', 'M');
+    course(result, 'c2');
+    tee(result, 'c2-gul');
+    expect(read(result, 'p-dame', 'p-junior')).toBe('MJ');
+  });
+
+  it('et utkast husker valget og profilen hver for seg, også lagret på «57»', () => {
+    const { result } = mount();
+    course(result, 'c1');
+    tee(result, 'c1-gul');
+    pick(result, 'p-dame', 'p-junior');
+    choose(result, 'p-junior', 'M');
+    tee(result, 'c1-57');
+    const draft = wizardDraftFromState({ state: result.current, nameTouched: false });
+    const restored = reconcileWizardDraft(JSON.parse(JSON.stringify(draft)), {
+      courses: TWO_COURSES,
+      players: PLAYERS,
+    });
+    const { result: again } = mount(restored.values);
+    expect(read(again, 'p-dame', 'p-junior')).toBe('MM');
+    tee(again, 'c1-gul');
+    expect(read(again, 'p-dame', 'p-junior')).toBe('DM');
+  });
+
+  it('en ligarunde og en cupmatch med «57» satt på forhånd starter på Herre og følger teebyttet', () => {
+    const { result } = mount({ course_id: 'c1', tee_box_id: 'c1-57' });
+    pick(result, 'p-dame', 'p-junior');
+    expect(read(result, 'p-dame', 'p-junior')).toBe('MM');
+    tee(result, 'c1-gul');
+    expect(read(result, 'p-dame', 'p-junior')).toBe('DJ');
+  });
+
+  it('trekning av lag endrer ingen kategori', () => {
+    const four = [...PLAYERS, makePlayer('p-mann2', { gender: 'mens' })];
+    const { result } = mount(undefined, four);
+    act(() => result.current.handleModeChange('best_ball'));
+    course(result, 'c1');
+    tee(result, 'c1-57');
+    pick(result, ...four.map((p) => p.id));
+    tee(result, 'c1-gul');
+    act(() => result.current.drawRandomTeams());
+    expect(Object.keys(result.current.teamByPlayer)).toHaveLength(4);
+    expect(read(result, 'p-mann', 'p-dame', 'p-junior', 'p-mann2')).toBe('MDJM');
   });
 });
 
@@ -1978,17 +2164,21 @@ describe('validateTeamSizeFormat — ujevne lag (#2569)', () => {
 // ─── AC5 — defensiv publish-guard ────────────────────────────────────────────
 
 describe('useGameFormState — defensiv publish-guard (AC5)', () => {
-  it('blokkerer publisering når en spiller tvinges til en kategori tee-en mangler', () => {
+  const UNRATED: CourseOption = {
+    id: 'course-u',
+    name: 'Bane U',
+    tee_boxes: [{ id: 'tee-u1', name: 'Hvit', has_mens: false, has_ladies: false, has_juniors: false }],
+  };
+  // A fully publishable solo stableford with p-mann on the course's only tee.
+  function setup(courseId: string) {
     const { result } = renderHook(() =>
-      useGameFormState({ players: PLAYERS, courses: COURSES }),
+      useGameFormState({ players: PLAYERS, courses: [...COURSES, UNRATED] }),
     );
-    // Sett opp en fullt publiserbar solo-stableford på en herre-only tee.
     act(() => {
       result.current.handleModeChange('stableford');
-      result.current.setCourseId('course-c');
+      result.current.setCourseId(courseId);
     });
     act(() => {
-      result.current.setTeeBoxId('tee-c1'); // herre-only
       result.current.togglePlayer('p-mann');
       // Relative future tee-off (1 day out) so the form starts publishable —
       // a hardcoded absolute date time-bombs once it passes (#1000).
@@ -1996,16 +2186,22 @@ describe('useGameFormState — defensiv publish-guard (AC5)', () => {
         toDatetimeLocal(new Date(Date.now() + 86_400_000)),
       );
     });
-    // p-mann (M) er gyldig på herre-only tee → publiserbart.
-    expect(result.current.canPublish).toBe(true);
-    const baseline = result.current.missingForPublish.length;
+    return result;
+  }
 
-    // Tving en ugyldig kombinasjon (UI klemmer normalt; backstop tester kanten).
-    act(() => {
-      result.current.setPlayerGenders((prev) => ({ ...prev, 'p-mann': 'J' }));
-    });
-    expect(result.current.canPublish).toBe(false);
-    expect(result.current.missingForPublish.length).toBe(baseline + 1);
+  it('blokkerer publisering når teen ikke har tall for noen kategori', () => {
+    const rated = setup('course-c');
+    expect(rated.current.canPublish).toBe(true);
+    const unrated = setup('course-u');
+    expect(unrated.current.canPublish).toBe(false);
+    expect(unrated.current.missingForPublish.length).toBe(rated.current.missingForPublish.length + 1);
+  });
+
+  it('et valg teen ikke har tall for, sendes som kategorien teen har, og stopper ingenting', () => {
+    const result = setup('course-c'); // herre-only
+    act(() => result.current.setPlayerCategory('p-mann', 'J'));
+    expect(result.current.teeChoiceFor('p-mann')).toBe('M');
+    expect(result.current.canPublish).toBe(true);
   });
 });
 
@@ -2030,7 +2226,6 @@ describe('useGameFormState — addGuestPlayer klemmer gjestens kategori til tee-
     act(() => {
       result.current.addGuestPlayer(guest, picked);
     });
-    expect(result.current.playerGenders['g-gjest']).toBe(expected);
     expect(result.current.teeChoiceFor('g-gjest')).toBe(expected);
   });
 
@@ -2056,7 +2251,7 @@ describe('useGameFormState — addGuestPlayer klemmer gjestens kategori til tee-
     act(() => {
       addFromPendingRequest(makePlayer('g-gjest', { isGuest: true }), 'D');
     });
-    expect(result.current.playerGenders['g-gjest']).toBe('M');
+    expect(result.current.teeChoiceFor('g-gjest')).toBe('M');
   });
 });
 

@@ -822,9 +822,16 @@ describe('TeamsAssignmentSection — tee per spiller med to tegn (#3105)', () =>
     expect(screen.getByTestId('category-chip-kari')).toHaveTextContent('Dame');
   });
 
+  it('et trykk på kategorien som alt er valgt, er ikke et valg', () => {
+    setup();
+    fireEvent.click(screen.getByTestId('category-chip-kari'));
+    fireEvent.click(within(openSheet()).getByTestId('category-option-M'));
+    expect(state.categoryChoices).toEqual({});
+  });
+
   it('en tee som ikke rater kategorien klemmer spilleren, som et bytte av rundens tee', () => {
     setup();
-    act(() => state.setPlayerGenders((prev) => ({ ...prev, kari: 'D' })));
+    act(() => state.setPlayerCategory('kari', 'D'));
     act(() => state.setPlayerTeeBox('kari', 'tee-white'));
     expect(state.teeChoiceFor('kari')).toBe('M');
   });

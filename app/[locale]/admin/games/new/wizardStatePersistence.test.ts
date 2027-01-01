@@ -42,7 +42,7 @@ function makeDraft(overrides: Partial<WizardDraft> = {}): WizardDraft {
       game_mode: 'stableford',
       team_size: 1,
       players: [{ user_id: 'p1', team_number: null, flight_number: null }],
-      player_genders: { p1: 'M' },
+      player_category_choices: { p1: 'D' },
     },
     ...overrides,
   };
@@ -266,7 +266,7 @@ describe('wizardStatePersistence — gjenoppretting er best-effort', () => {
           { user_id: 'p1', team_number: null, flight_number: null },
           { user_id: 'borte', team_number: null, flight_number: null },
         ],
-        player_genders: { p1: 'M', borte: 'D' },
+        player_category_choices: { p1: 'D', borte: 'D' },
       },
     });
 
@@ -275,7 +275,7 @@ describe('wizardStatePersistence — gjenoppretting er best-effort', () => {
     expect(out.values.players).toEqual([
       { user_id: 'p1', team_number: null, flight_number: null },
     ]);
-    expect(out.values.player_genders).toEqual({ p1: 'M' });
+    expect(out.values.player_category_choices).toEqual({ p1: 'D' });
   });
 
   it('#3105: en egen tee blir med bare for kjente spillere og tee-er banen har', () => {
@@ -300,7 +300,7 @@ describe('wizardStatePersistence — gjenoppretting er best-effort', () => {
         ...makeDraft().values,
         extra_players: [guest],
         players: [{ user_id: 'gjest-1', team_number: null, flight_number: null }],
-        player_genders: { 'gjest-1': 'M' },
+        player_category_choices: { 'gjest-1': 'D' },
       },
     });
 
@@ -310,6 +310,37 @@ describe('wizardStatePersistence — gjenoppretting er best-effort', () => {
       { user_id: 'gjest-1', team_number: null, flight_number: null },
     ]);
     expect(out.values.extra_players).toEqual([guest]);
+    expect(out.values.player_category_choices).toEqual({ 'gjest-1': 'D' });
+  });
+});
+
+describe('et utkast fra før veiviseren skilte ut arrangørens valg', () => {
+  const MEN = { id: 'tee-57', name: '57', has_mens: true, has_ladies: false, has_juniors: false };
+  const ALL = { id: 'tee-gul', name: 'Gul', has_mens: true, has_ladies: true, has_juniors: true };
+  const courses: CourseOption[] = [{ id: 'c', name: 'Bane', tee_boxes: [MEN, ALL] }];
+  const ladies = ['valgt', 'ikke-valgt'].map((id) => ({ ...player(id), gender: 'ladies' as const }));
+  const old = (tee_box_id: string, player_genders: Record<string, 'M' | 'D' | 'J'>) =>
+    reconcileWizardDraft(
+      makeDraft({
+        values: {
+          course_id: 'c',
+          tee_box_id,
+          players: [{ user_id: 'valgt', team_number: null, flight_number: null }],
+          player_genders,
+        },
+      }),
+      { courses, players: ladies },
+    ).values;
+
+  it('Herre på en tee med bare herretall er ikke et valg', () => {
+    const out = old('tee-57', { valgt: 'M', 'ikke-valgt': 'M' });
+    expect(out.player_category_choices).toEqual({});
+    expect('player_genders' in out).toBe(false);
+  });
+
+  it('Herre for en valgt dame på en tee med dametall står; en som ikke er valgt, følger profilen', () => {
+    const out = old('tee-gul', { valgt: 'M', 'ikke-valgt': 'M' });
+    expect(out.player_category_choices).toEqual({ valgt: 'M' });
   });
 });
 
