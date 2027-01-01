@@ -402,6 +402,14 @@ describe('TeamDashboardClient — the teammate', () => {
     expect(refreshMock).toHaveBeenCalledTimes(1);
   });
 
+  it('#3192: a yes the organiser must give says so, and fetches the team again', async () => {
+    acceptTeamInviteMock.mockResolvedValue({ ok: false, error: 'organiser_must_add' });
+    renderTeam('member', 'req-kari');
+    fireEvent.click(screen.getByRole('button', { name: 'Bli med på laget' }));
+    expect(await screen.findByText('Arrangøren må legge deg til i runden igjen.')).toBeInTheDocument();
+    expect(refreshMock).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     ['past the deadline', false],
     ['on a started round', true],

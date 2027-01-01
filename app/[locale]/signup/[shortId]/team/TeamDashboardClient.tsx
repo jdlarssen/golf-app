@@ -185,7 +185,7 @@ export function TeamDashboardClient(props: Props) {
         if (!res.ok) {
           setError(mapError(res.error));
           // #3192: somebody decided first. Fetch the team, so the page shows it.
-          if (res.error === 'not_pending') router.refresh();
+          if (res.error === 'not_pending' || res.error === 'organiser_must_add') router.refresh();
           if (res.error === 'team_changed') {
             onDone?.();
             router.refresh();
@@ -215,6 +215,8 @@ export function TeamDashboardClient(props: Props) {
         return t('errors.teamDashSignupClosed');
       case 'cup_round':
         return t('errors.cup_round');
+      case 'organiser_must_add':
+        return t('errors.organiser_must_add');
       case 'not_pending':
         return t('errors.teamDashNotPending');
       case 'team_changed':

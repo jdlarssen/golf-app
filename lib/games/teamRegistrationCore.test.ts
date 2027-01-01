@@ -845,6 +845,67 @@ describe('acceptTeamInviteCore', () => {
     expect(playerWrites()).toEqual([]);
   });
 
+  describe('#3192: a yes that is given already', () => {
+    const given = (...rest: QueryResult[]) => {
+      adminMock = buildSupabaseMock([PROFILE_OK, mateRequest({ status: 'approved', decided_by_user_id: MATE_ID }), captainRequest, ...rest]);
+    };
+    const NO_SEAT: QueryResult = { data: null, error: null };
+    const captainIs = (status: string): QueryResult => ({ data: { status }, error: null });
+
+    it('with a seat in the round: the answer stands, nothing written', async () => {
+      given({ data: { user_id: MATE_ID }, error: null });
+      expect(await accept()).toEqual({ ok: true });
+      expect(anyWrites()).toEqual([]);
+    });
+
+    it('without a seat, and the team is approved → organiser_must_add, nothing written', async () => {
+      given(NO_SEAT, captainIs('approved'));
+      expect(await accept()).toEqual({ ok: false, error: 'organiser_must_add' });
+      expect(anyWrites()).toEqual([]);
+    });
+
+    it('#2061: the team waits for the organiser → the answer stands, nothing written', async () => {
+      given(NO_SEAT, captainIs('pending'));
+      expect(await accept()).toEqual({ ok: true });
+      expect(anyWrites()).toEqual([]);
+    });
+
+    it('the seat cannot be read → db_error, nothing written', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      given({ data: null, error: DB_ERR });
+      expect(await accept()).toEqual({ ok: false, error: 'db_error' });
+      expect(anyWrites()).toEqual([]);
+    });
+  });
+
+  it('#3192: the seat is not saved → db_error, and the request waits again, so a new try works', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const attempt = (seat: QueryResult) => [
+      PROFILE_OK,
+      mateRequest(),
+      captainRequest,
+      { data: { team_number: 2 }, error: null },
+      { data: [{ id: MATE_REQUEST_ID }], error: null }, // the yes
+      seat,
+    ];
+    adminMock = buildSupabaseMock([...attempt({ data: null, error: DB_ERR }), { data: [{ id: MATE_REQUEST_ID }], error: null }]);
+    expect(await accept()).toEqual({ ok: false, error: 'db_error' });
+    const [yes, undone] = calls('game_registration_requests', 'update').map((c) => c.args[0] as Record<string, unknown>);
+    expect(undone).toEqual({ status: 'pending', decided_at: null, decided_by_user_id: null });
+    // Only the yes this call gave: an answer the organiser gave since stands.
+    const log = adminMock.__fromCalls;
+    const undo = log.findLastIndex((c) => c.table === 'game_registration_requests' && c.method === 'update');
+    expect(log.slice(undo + 1).filter((c) => c.method === 'eq').map((c) => c.args)).toEqual([
+      ['id', MATE_REQUEST_ID],
+      ['status', 'approved'],
+      ['decided_at', yes.decided_at],
+    ]);
+
+    adminMock = buildSupabaseMock(attempt({ data: null, error: null }));
+    expect(await accept()).toEqual({ ok: true });
+    expect(playerWrites()).toHaveLength(1);
+  });
+
   it('the status update fails → db_error, no seat', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     adminMock = buildSupabaseMock([
