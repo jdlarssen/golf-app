@@ -51,4 +51,36 @@ describe('AddGuestForm', () => {
     expect(screen.getByLabelText('Tee-kategori')).toHaveValue('M');
     expect(screen.getByRole('button', { name: /^Anna,/ })).toHaveAttribute('aria-pressed', 'false');
   });
+
+  const guest = (i: number) => ({ id: `g${i}`, name: `Gjest ${i}`, hcpIndex: 9, tee: 'M' as const });
+  const pills = () => screen.queryAllByRole('button', { name: /handicap/ });
+
+  it('a list that could not be read says so, and the form still works', async () => {
+    const action = vi.fn<(fd: FormData) => Promise<void>>(async () => {});
+    render(<AddGuestForm action={action} earlierGuests={null} />);
+    expect(screen.getByText('Fikk ikke hentet gjestene dine fra før. Last siden på nytt.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Navn'), { target: { value: 'Anna' } });
+    fireEvent.change(screen.getByLabelText('Handicap'), { target: { value: '12' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Legg til gjest' })));
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+
+  it('twelve guests, and «Vis alle» for the rest', () => {
+    const { rerender } = render(<AddGuestForm action={vi.fn()} earlierGuests={Array.from({ length: 12 }, (_, i) => guest(i))} />);
+    expect(screen.queryByRole('button', { name: /^Vis alle/ })).toBeNull();
+    rerender(<AddGuestForm action={vi.fn()} earlierGuests={Array.from({ length: 14 }, (_, i) => guest(i))} />);
+    expect(pills()).toHaveLength(12);
+    fireEvent.click(screen.getByRole('button', { name: 'Vis alle 14' }));
+    expect(pills()).toHaveLength(14);
+    expect(screen.queryByRole('button', { name: /^Vis alle/ })).toBeNull();
+  });
+
+  it('a second tap on the chosen guest empties the form', () => {
+    render(<AddGuestForm action={vi.fn()} earlierGuests={[guest(1)]} />);
+    fireEvent.click(pills()[0]!);
+    expect(screen.getByLabelText('Navn')).toHaveValue('Gjest 1');
+    fireEvent.click(pills()[0]!);
+    expect(screen.getByLabelText('Navn')).toHaveValue('');
+    expect(pills()[0]).toHaveAttribute('aria-pressed', 'false');
+  });
 });

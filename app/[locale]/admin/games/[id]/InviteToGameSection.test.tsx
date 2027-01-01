@@ -11,11 +11,11 @@ const KARI = { id: 'u1', name: 'Kari Nordmann', nickname: null, email: 'kari@exa
 const fake = createAdminClientMock({ respond: () => ({ data: [KARI] }) });
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => fake.client }));
 vi.mock('@/lib/auth/userId', () => ({ getProxyVerifiedUserId: async () => 'admin' }));
-const myEarlierGuestsOrNone = vi.fn(async (_adminId: string) => [
+const myEarlierGuestsOrNull = vi.fn(async (_adminId: string) => [
   { id: 'anna', name: 'Anna', hcpIndex: 24.6, tee: 'D' },
   { id: 'bo', name: 'Bo', hcpIndex: 9, tee: 'M' },
 ]);
-vi.mock('@/lib/games/myGuests', () => ({ myEarlierGuestsOrNone: (id: string) => myEarlierGuestsOrNone(id) }));
+vi.mock('@/lib/games/myGuests', () => ({ myEarlierGuestsOrNull: (id: string) => myEarlierGuestsOrNull(id) }));
 vi.mock('./inviteToGameActions', () => ({ addExistingPlayerToGame: vi.fn(), inviteEmailToGame: vi.fn() }));
 vi.mock('@/app/[locale]/games/guestPlayerActions', () => ({ addGuestToGame: vi.fn() }));
 
@@ -37,7 +37,7 @@ describe('InviteToGameSection', () => {
     );
     expect(fake.ops[0].filters).toContainEqual({ op: 'eq', column: 'is_guest', value: false });
     expect(screen.getByText('Kari Nordmann')).toBeInTheDocument();
-    expect(myEarlierGuestsOrNone).toHaveBeenCalledWith('admin');
+    expect(myEarlierGuestsOrNull).toHaveBeenCalledWith('admin');
     expect(screen.getByRole('button', { name: /^Anna, handicap/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Bo, handicap/ })).toBeNull();
   });

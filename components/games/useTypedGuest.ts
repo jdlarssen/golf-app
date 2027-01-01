@@ -2,11 +2,12 @@
 
 /**
  * What stands in «Legg til gjest» (#3174): the fields, the guests from before over them,
- * and the stop while a guest is typed but not added. The page around the form owns it, so
- * it survives a step back in the wizard, and «Neste» or «Lagre» can ask `settle` first.
+ * the answer that is on its way, and the stop while a guest is typed but not added. The
+ * page around the form owns it, so it survives a step back in the wizard and another part
+ * of «Rediger», and «Neste» or «Lagre» can ask `settle` first.
  */
 
-import { useRef, useState } from 'react';
+import { useRef, useState, useTransition } from 'react';
 import { useLocale } from 'next-intl';
 import type { GuestTeeChoice } from '@/components/games/GuestProfileFields';
 import { guestsToOffer, isUnchangedGuest, type EarlierGuest } from '@/lib/games/earlierGuests';
@@ -14,9 +15,11 @@ import { formatHcpDisplay } from '@/lib/handicap/signFormat';
 
 export type GuestInRound = { id: string; name: string | null };
 
+const NONE: readonly EarlierGuest[] = [];
+
 export function useTypedGuest(
-  /** `myEarlierGuestsOrNone`, read with the page. */
-  earlierGuests: readonly EarlierGuest[],
+  /** `myEarlierGuestsOrNull`, read with the page. */
+  earlierGuests: readonly EarlierGuest[] | null,
   /** Everyone in the round: they are not offered. */
   inRound: readonly GuestInRound[],
 ) {
@@ -25,13 +28,28 @@ export function useTypedGuest(
   const [hcp, setHcp] = useState('');
   const [tee, setTee] = useState<GuestTeeChoice>('M');
   const [picked, setPicked] = useState<EarlierGuest | null>(null);
-  const [stopped, setStopped] = useState<'name' | 'hcp' | null>(null);
+  const [stop, setStop] = useState<{ field: 'name' | 'hcp' } | null>(null);
+  const [isAdding, startAdding] = useTransition();
+  const [error, setError] = useState<string | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const hcpRef = useRef<HTMLInputElement>(null);
 
+  const offer = (there: readonly GuestInRound[]) => guestsToOffer(earlierGuests ?? NONE, there, Infinity);
+  const isTyped = name.trim() !== '' || hcp.trim() !== '';
+  const again = picked && isUnchangedGuest(picked, { name, hcp, tee }) ? picked : null;
+
   function change(field: 'name' | 'hcp', next: string) {
     (field === 'name' ? setName : setHcp)(next);
-    if (next.trim() === '' && (field === 'name' ? hcp : name).trim() === '') setStopped(null);
+    if (next.trim() === '' && (field === 'name' ? hcp : name).trim() === '') setStop(null);
+  }
+
+  function clear() {
+    setPicked(null);
+    setName('');
+    setHcp('');
+    setTee('M');
+    setStop(null);
+    setError(null);
   }
 
   return {
@@ -41,41 +59,44 @@ export function useTypedGuest(
     tee,
     setTee,
     change,
+    clear,
     nameRef,
     hcpRef,
-    offered: guestsToOffer(earlierGuests, inRound),
+    offered: offer(inRound),
+    /** The list could not be read: not the same as having nobody. */
+    isUnread: earlierGuests === null,
     /** The guest the fields were filled with, while nothing is changed. */
-    again: picked && isUnchangedGuest(picked, { name, hcp, tee }) ? picked : null,
-    pick(guest: EarlierGuest) {
+    again,
+    /** Fills the fields, or empties them when this guest stands there already: `false`. */
+    pick(guest: EarlierGuest): boolean {
+      clear();
+      if (again?.id === guest.id) return false;
       setPicked(guest);
       setName(guest.name);
       setHcp(formatHcpDisplay(guest.hcpIndex, locale));
       setTee(guest.tee);
-      setStopped(null);
-    },
-    clear() {
-      setPicked(null);
-      setName('');
-      setHcp('');
-      setTee('M');
-      setStopped(null);
+      return true;
     },
     /** More guests from before to add once `guest` is in the round too. */
-    hasMoreAfter: (guest: GuestInRound) => guestsToOffer(earlierGuests, [...inRound, guest]).length > 0,
-    isTyped: name.trim() !== '' || hcp.trim() !== '',
-    /** The field the reason stands at, once the organiser was stopped. */
-    stopped,
-    /** Before the organiser moves on: `false` means a guest is typed and not added. */
+    hasMoreAfter: (guest: GuestInRound) => offer([...inRound, guest]).length > 0,
+    isTyped,
+    /** The answer is on its way, also while the form is off the screen. */
+    isAdding,
+    startAdding,
+    /** Why the guest was not added: a key under `game.players.errorMessages`. */
+    error,
+    setError,
+    /** Where the reason stands once the organiser was stopped. A new object each time. */
+    stop,
+    /**
+     * Before the organiser moves on. `false`: a guest is typed and not added, or the
+     * answer is on its way, and then there is nothing to say but to wait.
+     */
     settle(): boolean {
-      if (name.trim() === '' && hcp.trim() === '') return true;
+      if (isAdding) return false;
+      if (!isTyped) return true;
       // The empty one, or the one nearest the button.
-      const field = name.trim() === '' ? 'name' : 'hcp';
-      const input = (field === 'name' ? nameRef : hcpRef).current;
-      setStopped(field);
-      // «Spillere» is a closed panel when a draft is edited.
-      input?.closest('details')?.setAttribute('open', '');
-      input?.focus({ preventScroll: true });
-      input?.scrollIntoView?.({ block: 'center' });
+      setStop({ field: name.trim() === '' ? 'name' : 'hcp' });
       return false;
     },
   };

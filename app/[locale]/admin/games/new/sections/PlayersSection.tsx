@@ -85,7 +85,7 @@ export function PlayersSection({
 
   return (
     <div>
-      <FormSection variant="bare" legend={t('selectedKicker')} aside={counter}>
+      <FormSection variant="bare" legend={t('selectedKicker')} aside={<span aria-live="polite">{counter}</span>}>
         {/* Chips for valgte spillere — over søkefeltet så admin ikke mister
             oversikten når søket filtrerer lista. Avvelg via trykk. */}
         {count > 0 && (

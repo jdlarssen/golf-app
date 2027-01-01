@@ -22,7 +22,7 @@ type Props = {
   candidates: RosterCandidate[];
   disabled: boolean;
   /** #3174: over «Legg til gjest». */
-  earlierGuests: readonly EarlierGuest[];
+  earlierGuests: readonly EarlierGuest[] | null;
   inRound: readonly GuestInRound[];
 };
 

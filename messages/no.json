@@ -3265,7 +3265,9 @@
       "earlierGuests": {
         "heading": "Gjester fra før",
         "guest": "{name}, handicap {hcp}",
-        "notAdded": "Trykk «Legg til gjest» først, eller tøm feltene."
+        "showAll": "Vis alle {count}",
+        "notAdded": "Trykk «Legg til gjest» først, eller tøm feltene.",
+        "notRead": "Fikk ikke hentet gjestene dine fra før. Last siden på nytt."
       },
       "guestForm": {
         "sectionHeading": "Legg til gjest",

@@ -2,7 +2,7 @@ import 'server-only';
 import { guestTeeOf, isUnchangedGuest, pickEarlierGuests, type EarlierGuest } from '@/lib/games/earlierGuests';
 import { getAdminClient } from '@/lib/supabase/admin';
 
-/** The newest guests are enough: the form shows at most 12 of them (`guestsToOffer`). */
+/** The newest guests are enough. */
 const READ_MAX = 200;
 
 /**
@@ -46,15 +46,15 @@ export async function myEarlierGuests(organiserId: string): Promise<EarlierGuest
 }
 
 /**
- * The same for a page that shows more than the guest form: a list that cannot be read
- * is logged and empty, and the form is as it is without guests from before.
+ * The same for a page that shows more than the guest form. `null` is a list that could
+ * not be read: it is logged, the form says so, and the page and the form work.
  */
-export async function myEarlierGuestsOrNone(organiserId: string): Promise<EarlierGuest[]> {
+export async function myEarlierGuestsOrNull(organiserId: string): Promise<EarlierGuest[] | null> {
   try {
     return await myEarlierGuests(organiserId);
   } catch (error) {
-    console.error('[myEarlierGuestsOrNone] read failed', error);
-    return [];
+    console.error('[myEarlierGuestsOrNull] read failed', error);
+    return null;
   }
 }
 

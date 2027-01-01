@@ -5,7 +5,7 @@ import { InviteToGameClient } from './InviteToGameClient';
 import type { GameStatus } from '@/lib/games/status';
 import { isRosterFull, organizerPlayerCap } from '@/lib/games/teamFormatLimits';
 import type { GuestInRound } from '@/components/games/useTypedGuest';
-import { myEarlierGuestsOrNone } from '@/lib/games/myGuests';
+import { myEarlierGuestsOrNull } from '@/lib/games/myGuests';
 import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import { getAdminClient } from '@/lib/supabase/admin';
 
@@ -76,7 +76,7 @@ export async function InviteToGameSection({
 
   // #3174: the admin's own guests, over «Legg til gjest».
   const adminId = await getProxyVerifiedUserId();
-  const earlierGuests = adminId ? await myEarlierGuestsOrNone(adminId) : [];
+  const earlierGuests = adminId ? await myEarlierGuestsOrNull(adminId) : [];
 
   // Same cap as the signup link and the add actions (#2059).
   const cap = organizerPlayerCap(gameMode, modeConfig);

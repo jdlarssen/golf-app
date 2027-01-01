@@ -7,7 +7,7 @@ import { guestTeeToLevel, guestTeeToUserGender, parseGuestProfile, type GuestTee
  * round and asks the same rule as the server whether anything was changed.
  */
 
-/** At most so many above the form. */
+/** At most so many above the form in the app. The website folds the rest away. */
 export const EARLIER_GUESTS_MAX = 12;
 
 export type EarlierGuest = {
@@ -61,13 +61,14 @@ export function pickEarlierGuests(guests: readonly GuestWithPlaces[]): EarlierGu
 }
 
 /**
- * The list without those already in the round, at most `EARLIER_GUESTS_MAX`. A guest
+ * The list without those already in the round, at most `max`. A guest
  * who is there with an older handicap has another id, so each name there also takes
  * one row of that name.
  */
 export function guestsToOffer(
   guests: readonly EarlierGuest[],
   inRound: readonly { id: string; name: string | null }[],
+  max = EARLIER_GUESTS_MAX,
 ): EarlierGuest[] {
   const names = new Map(inRound.map(({ id, name }) => [id, name ?? ''] as const));
   const there = byName([...names.values()].map((name) => ({ name })));
@@ -77,7 +78,7 @@ export function guestsToOffer(
     const free = same.filter(({ id }) => !names.has(id));
     for (const { id } of free.slice(0, Math.max(0, room))) offered.add(id);
   }
-  return guests.filter(({ id }) => offered.has(id)).slice(0, EARLIER_GUESTS_MAX);
+  return guests.filter(({ id }) => offered.has(id)).slice(0, max);
 }
 
 /** Nothing was changed after the guest was picked: the same guest is used again. */

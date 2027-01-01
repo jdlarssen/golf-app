@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AddressMessage, AddressMessageScope } from '@/components/ui/AddressMessage';
 import { findMount, readsByTable } from '@/tests/pageMount';
+import { EarlierGuests } from '@/components/games/EarlierGuests';
 import { StoredRound } from './StoredRound';
 import type { EditGamePlayerRow, EditGameRow } from '@/lib/games/editGameInitialValues';
 
@@ -18,6 +19,7 @@ const { state, Form, Wizard } = vi.hoisted(() => {
       const [first] = useState(initialValues);
       const [typed, setTyped] = useState('');
       const [added, setAdded] = useState<string[]>([]);
+      const [picked, setPicked] = useState(false);
       const ids = [...first.players.map((p) => p.user_id), ...added];
       const shown = <output>{typed || `${first.name}: ${ids.join(' ')}`}</output>;
       if (view === 'overview') return shown;
@@ -27,6 +29,12 @@ const { state, Form, Wizard } = vi.hoisted(() => {
           <button type="button" onClick={() => setAdded(['nina'])}>Legg til Nina</button>
           <input type="hidden" name="prizes" value={typed} />
           <input aria-label="Gjest" />
+          <EarlierGuests
+            guests={[{ id: 'anna', name: 'Anna', hcpIndex: 9, tee: 'M' }]}
+            pickedId={picked ? 'anna' : null}
+            disabled={false}
+            onPick={() => setPicked(true)}
+          />
           <input type="search" />
           {ids.map((id, i) => <input key={id} type="hidden" name={`player_${i}_id`} value={id} />)}
           {shown}
@@ -189,6 +197,13 @@ describe.each([
     fireEvent.change(screen.getByLabelText('Gjest'), { target: { value: 'Selma' } });
     rerender(await mounted(game, [...OLA_KARI, seat('nina')], wizard));
     expect(screen.getByLabelText<HTMLInputElement>('Gjest').value).toBe('Selma');
+  });
+
+  it.each(FORMS)('%s keeps a guest from before who was tapped', async (_what, game, wizard) => {
+    const { rerender } = render(await mounted(game, OLA_KARI, wizard));
+    fireEvent.click(screen.getByRole('button', { name: /^Anna, handicap/ }));
+    rerender(await mounted(game, [...OLA_KARI, seat('nina')], wizard));
+    expect(screen.getByRole('button', { name: /^Anna, handicap/ })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it.each(FORMS)('%s shows a player who signed up after a search', async (_what, game, wizard) => {

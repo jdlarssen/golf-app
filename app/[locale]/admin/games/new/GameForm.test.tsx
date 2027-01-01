@@ -2756,4 +2756,81 @@ describe('GameForm: a guest who is typed and not added (#3174)', () => {
     expect(screen.getAllByText('Gjest A').length).toBeGreaterThan(0);
     expect(screen.queryByText('Gjest B')).toBeNull();
   });
+
+  const openRow = () => screen.getByRole('button', { name: /^legg til gjest/i, expanded: true });
+  const nameField = () => screen.queryByPlaceholderText<HTMLInputElement>('Navn på gjesten');
+
+  it('closing the row keeps what was typed, and a save opens it again', async () => {
+    saved.mockClear();
+    render(
+      <GameForm
+        courses={COURSES}
+        players={EIGHT_PLAYERS}
+        initialValues={initialValues}
+        mode={{ kind: 'edit-draft', gameId: 'g1', saveDraftAction: saved, publishAction: saved }}
+      />,
+    );
+    typeGuest();
+    fireEvent.click(openRow());
+    expect(nameField()).toBeNull();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /^lagre utkast/i })));
+    expect(saved).not.toHaveBeenCalled();
+    expect(nameField()).toHaveValue('Anna');
+    expect(document.activeElement).toBe(hcp());
+    expect(hcp()).toHaveAccessibleDescription(STOP);
+  });
+
+  it('a planned round: the form is open when you come back, and a save from another part says where', async () => {
+    saved.mockClear();
+    const form = (view: 'spillere' | 'overview' | 'navn-og-tid') => (
+      <GameForm
+        courses={COURSES}
+        players={EIGHT_PLAYERS}
+        initialValues={initialValues}
+        mode={{ kind: 'edit-scheduled', gameId: 'g1', updateAction: saved }}
+        view={view}
+        editNav={{
+          baseHref: '/games/g1/rediger',
+          deleteHref: '/games/g1/slett',
+          startlistHref: '/admin/games/g1/startlista',
+          playersHref: '/games/g1/spillere',
+          startBlock: null,
+          playersLocked: false,
+          flightCount: 1,
+          title: 'Runden',
+          statusLabel: 'Planlagt',
+        }}
+      />
+    );
+    const { rerender } = render(form('spillere'));
+    typeGuest();
+    rerender(form('overview'));
+    rerender(form('navn-og-tid'));
+    const save = () => screen.getByTestId('save-changes');
+    expect(screen.queryByText(STOP)).toBeNull();
+    await act(async () => fireEvent.click(save()));
+    expect(saved).not.toHaveBeenCalled();
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(STOP);
+    expect(within(alert).getByRole('link')).toHaveAttribute('href', expect.stringContaining('/games/g1/rediger?del=spillere'));
+    expect(save()).toHaveAccessibleDescription(expect.stringContaining(STOP));
+
+    rerender(form('spillere'));
+    expect(nameField()).toHaveValue('Anna');
+    fireEvent.change(nameField()!, { target: { value: '' } });
+    await act(async () => fireEvent.click(save()));
+    expect(saved).toHaveBeenCalledTimes(1);
+  });
+
+  it('the count over the players is read out when it changes', () => {
+    render(
+      <GameForm
+        courses={COURSES}
+        players={EIGHT_PLAYERS}
+        initialValues={initialValues}
+        mode={{ kind: 'edit-draft', gameId: 'g1', saveDraftAction: saved, publishAction: saved }}
+      />,
+    );
+    expect(screen.getAllByText('2 spillere valgt').some((el) => el.closest('[aria-live="polite"]'))).toBe(true);
+  });
 });

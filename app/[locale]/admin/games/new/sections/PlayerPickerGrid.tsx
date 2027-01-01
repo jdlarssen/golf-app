@@ -127,6 +127,7 @@ export function PlayerPickerGrid({
   const emailFormId = 'wizard-email-form';
 
   function toggleForm(form: 'guest' | 'email') {
+    if (typedGuest.isAdding) return;
     const typed = openForm === 'email' ? typedEmail : typedGuest;
     // Closing the form yourself throws away what stands in it. When the other
     // form takes its place, it follows the rule of «Neste».
