@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import { GameWizard } from './GameWizard';
 import { BasicsSection } from './sections/BasicsSection';
@@ -921,10 +921,15 @@ describe('GameWizard — «Shotgun-start» overlever til steg 5 (#2258)', () => 
 });
 
 describe('GameWizard — tee-off «Nå» (#2463)', () => {
+  afterEach(() => vi.useRealTimers());
+
   it('«Nå» opens step 3, skips «Hvordan får dere spillere?» and reaches «Klar?» with no time', () => {
+    // #3199: the page was drawn the evening before; «Nå» is chosen past midnight.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-04T23:30:00.000Z'));
     const { container } = renderWizard({
       players: EIGHT_PLAYERS.slice(0, 2),
-      teeOffNow: '2026-11-04T08:30',
+      teeOffNow: '2026-11-04T22:30',
     });
     pickKompisIntent();
     pickStablefordFormat();
@@ -951,8 +956,8 @@ describe('GameWizard — tee-off «Nå» (#2463)', () => {
     expect(fd.getAll('tee_off_now')).toEqual(['1']);
     expect(fd.getAll('scheduled_tee_off_at')).toEqual(['']);
     expect(fd.get('registration_mode')).toBe('invite_only');
-    // The auto-name takes today's date from the server's «now», as «I dag» would.
-    expect(fd.get('name')).toBe('Stiklestad GK 4. november');
+    // The auto-name takes the date of the moment «Nå» is chosen, as «I dag» does.
+    expect(fd.get('name')).toBe('Stiklestad GK 5. november');
   });
 
   it('a club tournament has no «Nå»', () => {
