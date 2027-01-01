@@ -268,6 +268,25 @@ describe('share-image route gate (#2312)', () => {
       await callRoute('', locale);
       expect(words(rendered.element)).toEqual(expect.arrayContaining(['Anna L.', first, 'Cato M.', '5', 'Dina V.', 'Bjørn A.', last]));
     });
+
+    it('says «Ingen vinner» when nobody won a point in Byttelag, as the result page does (#3209)', async () => {
+      vi.mocked(getProxyVerifiedUserId).mockResolvedValue('user-a');
+      mockGame({ game_mode: 'mixed_round', mode_config: MIXED_ROUND_SETUP }, [
+        ['a', 'Anna Lie'],
+        ['b', 'Bjørn Aas'],
+        ['c', 'Cato Moe'],
+        ['d', 'Dina Vik'],
+      ]);
+      const result = mixedRoundResult({ through: 0 });
+      vi.mocked(buildModeResultForGame).mockResolvedValue({
+        ...result,
+        players: result.players.map((player) => ({ ...player, rank: 1 })),
+      });
+      await callRoute();
+      const text = words(rendered.element);
+      expect(text).toContain('Ingen vinner');
+      expect(text).not.toContain('Spillet er ferdig');
+    });
   });
 
   it('answers 404 for a game that is not finished', async () => {

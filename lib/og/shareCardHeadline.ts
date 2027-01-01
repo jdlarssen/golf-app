@@ -23,6 +23,8 @@ export type HeadlineSpec =
   | { kind: 'cupPlace'; name: string; place: number }
   | { kind: 'tied' }
   | { kind: 'finished' }
+  /** Nobody won a point in Byttelag (#3209). */
+  | { kind: 'noWinner' }
   /** #2712: a league flight has no place and no win. */
   | { kind: 'approved' };
 
@@ -81,8 +83,11 @@ export function headlineSpec(
     }
   }
 
-  // A skins round nobody won has no winners: the neutral headline.
-  if (model.winners.length === 0) return { kind: 'finished' };
+  // A skins round nobody won has no winners: the neutral headline. A round of
+  // Byttelag says it as the result page does: it alone counts points here (#3209).
+  if (model.winners.length === 0) {
+    return { kind: model.podium[0]?.score.kind === 'points' ? 'noWinner' : 'finished' };
+  }
 
   const result = model.winners[0].score;
   const names = headlineNames(model.winners.flatMap((w) => w.memberNames));

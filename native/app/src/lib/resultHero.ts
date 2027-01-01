@@ -110,6 +110,8 @@ function cardWords(spec: HeadlineSpec): Word[] {
   switch (spec.kind) {
     case 'finished':
       return templateWords(t.gameFinished);
+    case 'noWinner':
+      return templateWords(RESULT_APP_TEXT.noWinner);
     case 'tied':
       return templateWords(t.tied);
     case 'approved':
@@ -251,6 +253,8 @@ function sentenceFor(
   switch (spec.kind) {
     case 'finished':
       return { ...CALM, lines: plainLine(RESULT_CARD_TEXT.gameFinished) };
+    case 'noWinner':
+      return { ...CALM, lines: plainLine(RESULT_APP_TEXT.noWinner) };
     case 'approved':
       return { ...CALM, lines: plainLine(RESULT_CARD_TEXT.approved) };
     case 'tied':
