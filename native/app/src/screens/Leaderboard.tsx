@@ -971,7 +971,9 @@ export function LeaderboardBody({
         <CalmNote
           text={
             plays
-              ? 'Ingen slag er ført ennå. Tabellen fyller seg mens dere spiller.'
+              ? game.status === 'finished'
+                ? 'Ingen slag ble ført i runden.'
+                : 'Ingen slag er ført ennå. Tabellen fyller seg mens dere spiller.'
               : inKnockout
                 ? KNOCKOUT_TEXT.notInBall
                 : 'Du spiller ikke denne matchen, og her står ingen slag.'
