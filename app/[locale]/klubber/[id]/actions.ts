@@ -8,6 +8,7 @@ import { expectAffected } from '@/lib/supabase/affectedRows';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { sendClubInviteNotification } from '@/lib/mail/clubInviteNotification';
 import { playerName } from '@/lib/names/playerName';
+import type { RefusedEmail } from '@/components/ui/EmailInviteForm';
 
 /**
  * addMember — server action for the «Legg til på e-post»-form on /klubber/[id]/administrer.
@@ -15,15 +16,17 @@ import { playerName } from '@/lib/names/playerName';
  * Calls the `add_club_member_by_email` SECURITY DEFINER RPC (migrasjon 0075).
  * The RPC requires the caller to be an owner/admin of the club.
  *
- * Result codes surface via ?added= / ?invited= / ?error= query params:
+ * A receipt surfaces via a query param:
  *   added=<email>     — existing Tørny user added as member
  *   invited=<email>   — unregistered email got a pending invitation + mail (#644)
- *   error=already     — user is already a member
- *   error=not_auth    — caller is not an owner/admin
- *   error=email_req   — email was empty
- *   error=full        — club has reached its member_cap (#50)
- *   error=expired     — club's avtale has expired / is frozen (#50)
- *   error=unknown     — unexpected DB error
+ *
+ * A refusal is the answer to the form (#3199), with the address as typed:
+ *   already     — user is already a member
+ *   not_auth    — caller is not an owner/admin
+ *   email_req   — email was empty
+ *   full        — club has reached its member_cap (#50)
+ *   expired     — club's avtale has expired / is frozen (#50)
+ *   unknown     — unexpected DB error
  *
  * #644: an unregistered email no longer dead-ends with not_found — the RPC
  * creates a pending club_invitation and returns 'invited'; we send a
@@ -32,7 +35,10 @@ import { playerName } from '@/lib/names/playerName';
  *
  * Part of #442 (Opprett klubb — eierskap + klubb-scoped oppdagbarhet).
  */
-export async function addMember(formData: FormData) {
+export async function addMember(
+  _before: RefusedEmail | null,
+  formData: FormData,
+): Promise<RefusedEmail | null> {
   const supabase = await getServerClient();
   const {
     data: { user },
@@ -43,10 +49,12 @@ export async function addMember(formData: FormData) {
   }
 
   const groupId = String(formData.get('groupId') ?? '').trim();
-  const email = String(formData.get('email') ?? '').trim();
+  const typed = String(formData.get('email') ?? '');
+  const email = typed.trim();
+  const refuse = (reason: string): RefusedEmail => ({ reason, email: typed });
 
   if (!groupId) redirect({ href: '/klubber', locale });
-  if (!email) redirect({ href: `/klubber/${groupId}/administrer?error=email_req`, locale });
+  if (!email) return refuse('email_req');
 
   const { data, error } = await supabase.rpc('add_club_member_by_email', {
     p_group_id: groupId,
@@ -55,30 +63,18 @@ export async function addMember(formData: FormData) {
 
   if (error) {
     const msg = error.message ?? '';
-    if (msg.includes('not_authorized')) {
-      redirect({ href: `/klubber/${groupId}/administrer?error=not_auth`, locale });
-    }
-    if (msg.includes('email_required')) {
-      redirect({ href: `/klubber/${groupId}/administrer?error=email_req`, locale });
-    }
+    if (msg.includes('not_authorized')) return refuse('not_auth');
+    if (msg.includes('email_required')) return refuse('email_req');
     console.error('[addMember]', error);
-    redirect({ href: `/klubber/${groupId}/administrer?error=unknown&email=${encodeURIComponent(email)}`, locale });
+    return refuse('unknown');
   }
 
-  if (data === 'not_found') {
-    // #644: the RPC no longer returns this for unknown emails (it invites
-    // instead). Kept as a defensive fallback in case an older RPC is still live.
-    redirect({ href: `/klubber/${groupId}/administrer?error=not_found&email=${encodeURIComponent(email)}`, locale });
-  }
-  if (data === 'already_member') {
-    redirect({ href: `/klubber/${groupId}/administrer?error=already&email=${encodeURIComponent(email)}`, locale });
-  }
-  if (data === 'club_full') {
-    redirect({ href: `/klubber/${groupId}/administrer?error=full&email=${encodeURIComponent(email)}`, locale });
-  }
-  if (data === 'club_expired') {
-    redirect({ href: `/klubber/${groupId}/administrer?error=expired&email=${encodeURIComponent(email)}`, locale });
-  }
+  // #644: the RPC no longer returns not_found for unknown emails (it invites
+  // instead). Kept as a defensive fallback in case an older RPC is still live.
+  if (data === 'not_found') return refuse('not_found');
+  if (data === 'already_member') return refuse('already');
+  if (data === 'club_full') return refuse('full');
+  if (data === 'club_expired') return refuse('expired');
 
   // #644: data === 'invited' — an unregistered email got a pending invitation.
   // Send the notification mail best-effort (a mail failure must not abort: the

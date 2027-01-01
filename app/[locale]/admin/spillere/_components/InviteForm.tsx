@@ -1,8 +1,6 @@
 import { getTranslations } from 'next-intl/server';
-import { Input } from '@/components/ui/Input';
-import { SubmitButton } from '@/components/ui/SubmitButton';
+import { EmailInviteForm } from '@/components/ui/EmailInviteForm';
 import { getServerClient } from '@/lib/supabase/server';
-import { sendInvitation } from '../actions';
 import { InviteDock } from './InviteDock';
 
 export async function InviteForm() {
@@ -31,7 +29,22 @@ export async function InviteForm() {
         className="mt-3 rounded-xl border border-border bg-surface p-4"
         style={{ boxShadow: '0 1px 2px rgba(26, 46, 31, 0.03)' }}
       >
-        <form action={sendInvitation} className="space-y-3">
+        <EmailInviteForm
+          id="email"
+          className="space-y-3"
+          label={t('emailLabel')}
+          placeholder="spiller@example.com"
+          required
+          reasons={{
+            email_required: t('errors.email_required'),
+            already_invited: t('errors.already_invited'),
+            rate_limited: t('errors.rate_limited'),
+            not_saved: t('errors.not_saved'),
+            unknown: t('errors.unknown'),
+          }}
+          submitLabel={t('inviteSubmit')}
+          pendingLabel={t('invitingBusy')}
+        >
           {/*
             Honeypot: hidden from real users (display:none + aria-hidden +
             tabIndex=-1), not autofillable (autoComplete=off). Server-side
@@ -50,19 +63,7 @@ export async function InviteForm() {
               defaultValue=""
             />
           </div>
-          <Input
-            id="email"
-            name="email"
-            type="email"
-            label={t('emailLabel')}
-            placeholder="spiller@example.com"
-            autoComplete="off"
-            required
-          />
-          <SubmitButton className="w-full" pendingLabel={t('invitingBusy')}>
-            {t('inviteSubmit')}
-          </SubmitButton>
-        </form>
+        </EmailInviteForm>
       </div>
     </InviteDock>
   );

@@ -12,6 +12,8 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import type { RegisterFilter } from '@/lib/admin/playerRegister';
 import { PlayersList } from './_components/PlayersList';
 import { PendingInvitations } from './_components/PendingInvitations';
+import { sendInvitation } from './actions';
+import { EmailInviteScope, UntilRefused } from '@/components/ui/EmailInviteForm';
 import { InviteForm } from './_components/InviteForm';
 type SearchParams = Promise<{
   status?: string | string[];
@@ -95,32 +97,36 @@ export default async function SpillerePage({
         </Suspense>
       </div>
 
-      {(successMessage || errorMessage) && (
-        <div className="mt-4 space-y-2">
-          {successMessage && (
-            <Banner tone="success" testId="success-banner">
-              {successMessage}
-            </Banner>
-          )}
-          {errorMessage && <Banner tone="error">{errorMessage}</Banner>}
-        </div>
-      )}
+      <EmailInviteScope action={sendInvitation}>
+        {(successMessage || errorMessage) && (
+          <UntilRefused>
+            <div className="mt-4 space-y-2">
+              {successMessage && (
+                <Banner tone="success" testId="success-banner">
+                  {successMessage}
+                </Banner>
+              )}
+              {errorMessage && <Banner tone="error">{errorMessage}</Banner>}
+            </div>
+          </UntilRefused>
+        )}
 
-      <section className="mt-4">
-        <Suspense fallback={<ListSkeleton rows={4} />}>
-          <PlayersList searchQuery={searchQuery} filter={filter} />
-        </Suspense>
-      </section>
+        <section className="mt-4">
+          <Suspense fallback={<ListSkeleton rows={4} />}>
+            <PlayersList searchQuery={searchQuery} filter={filter} />
+          </Suspense>
+        </section>
 
-      <section className="mt-5">
-        <MiniRibbon>{t('sectionPending')}</MiniRibbon>
-        <Suspense fallback={<ListSkeleton rows={2} />}>
-          <PendingInvitations />
-        </Suspense>
-      </section>
+        <section className="mt-5">
+          <MiniRibbon>{t('sectionPending')}</MiniRibbon>
+          <Suspense fallback={<ListSkeleton rows={2} />}>
+            <PendingInvitations />
+          </Suspense>
+        </section>
 
-      {/* No wrapper: the pinned button sticks inside its parent, so the parent must be the whole page. */}
-      <InviteForm />
+        {/* No wrapper: the pinned button sticks inside its parent, so the parent must be the whole page. */}
+        <InviteForm />
+      </EmailInviteScope>
     </AdminShell>
   );
 }

@@ -5427,7 +5427,7 @@
       "errors": {
         "email_required": "Please enter an email address.",
         "already_invited": "There is already a pending invitation for this address. Use “Resend” instead.",
-        "log_failed": "Invitation sent, but the log was not updated.",
+        "not_saved": "Could not save the invitation, so it was not sent. Please try again.",
         "mail_failed": "The invitation was saved, but the email didn't go through. Try resending it.",
         "resend_failed": "Could not resend the invitation. Please try again.",
         "resend_game_locked": "The round has already started, so you can't resend the invitation.",
@@ -5909,17 +5909,14 @@
       "rejectButton": "Decline",
       "rejectPending": "Declining…",
       "errors": {
-        "not_found": "No Tørny user found with the email {email}. Ask them to create an account first.",
-        "not_found_generic": "No Tørny user found with that email address. Ask them to create an account first.",
-        "already": "{email} is already a member of this club.",
-        "already_generic": "This person is already a member of the club.",
+        "not_found": "No Tørny user found with that email address. Ask them to create an account first.",
+        "already": "This person is already a member of the club.",
         "not_auth": "You do not have permission to add members.",
         "email_req": "Please enter an email address.",
         "full": "The club is full (max {cap} members).",
         "full_generic": "The club is full.",
         "expired": "The club has expired. Contact us at klubb@tornygolf.no to renew.",
-        "unknown": "Something went wrong. Please try again.",
-        "fallback": "Something went wrong. Please try again."
+        "unknown": "Something went wrong. Please try again."
       },
       "decided": {
         "approved": "Approved. The person is now a member of the club.",
