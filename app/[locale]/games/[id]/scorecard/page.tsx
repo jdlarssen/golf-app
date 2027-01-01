@@ -164,7 +164,7 @@ export default async function ScorecardPage({ params }: { params: Params }) {
   // Withdrawn (#1895): a trukket spiller keeps read access to their own card —
   // the app has always shown it, and hiding a player's own strokes from that
   // player is hard to defend. The card is read-only: no submit path (#387 still
-  // guards submit/page.tsx + submit/actions.ts) and no «tilbake til hull N» CTA.
+  // guards submit/page.tsx + submit/actions.ts) and no «gå til hull N» CTA.
   const withdrawn = me.withdrawn_at != null;
 
   const { supabase: scorecardSupabase } = await getScorecardContext();
@@ -289,11 +289,11 @@ async function ScorecardTable({
   roster: readonly (FoldRosterRow & { submitted_at: string | null })[];
   cardMode: CardMode;
   submittedAt: string | null;
-  /** #1351: entry is closed once the game is finished — the «tilbake til hull N»
+  /** #1351: entry is closed once the game is finished — the «gå til hull N»
    *  CTA would bounce straight back here via the hole page's finished-redirect. */
   gameFinished: boolean;
   /** #1895: entry is closed for a trukket spiller too — the hole page renders
-   *  read-only for them, so the «tilbake til hull N» CTA would be a dead end. */
+   *  read-only for them, so the «gå til hull N» CTA would be a dead end. */
   withdrawn: boolean;
   revealState: RevealState;
   myTeeGender: ScoringGender;
@@ -404,7 +404,7 @@ async function ScorecardTable({
       ) : (
         <>
           <LinkButton href={`/games/${gameId}/holes/${continueHole}`} full>
-            {t('backToHole', { hole: continueHole })}
+            {t('goToHole', { hole: continueHole })}
           </LinkButton>
 
           <div className="pt-2">

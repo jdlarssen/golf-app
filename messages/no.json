@@ -3325,7 +3325,7 @@
     "parGenderJuniors": "Junior: {par}",
     "backLabel": "Tilbake til {name}",
     "backToGame": "Tilbake til spillet",
-    "backToHole": "Tilbake til hull {hole}",
+    "goToHole": "Gå til hull {hole}",
     "toGameOverview": "Til spilloversikt",
     "withdrawnNotice": "Du har trukket deg. Slagene dine blir stående her, men teller ikke i rangeringen."
   },
