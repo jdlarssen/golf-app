@@ -221,6 +221,20 @@ describe('bringGuest — the gate', () => {
 });
 
 describe('bringGuest — the writes', () => {
+  it('the tee rates men only: a junior is stored as a junior, and the seat is from the men\'s set (#3174)', async () => {
+    const menOnly = {
+      slope_mens: 125, course_rating_mens: 71.2, par_total_mens: 72,
+      slope_ladies: null, course_rating_ladies: null, par_total_ladies: null,
+      slope_juniors: null, course_rating_juniors: null, par_total_juniors: null,
+    };
+    setup({ game: baseGame({ game_mode: 'skins', tee_boxes: menOnly }) });
+    expect(await bring(guestForm({ guest_tee: 'J' }))).toHaveProperty('redirect');
+
+    const stored = adminMock.__fromCalls.find((c) => c.table === 'users' && c.method === 'update');
+    expect(stored!.args[0]).toMatchObject({ gender: null, level: 'junior' });
+    expect(adminMock.__rpcCalls[0]!.params).toMatchObject({ p_tee_gender: 'mens' });
+  });
+
   it('open with a cap: shadow user, approved request by the host, the seat claim for the guest', async () => {
     setup({ game: baseGame({ game_mode: 'skins' }) });
     expect(await bring()).toEqual({ redirect: `/games/${GAME}/ta-med-gjest?status=added` });

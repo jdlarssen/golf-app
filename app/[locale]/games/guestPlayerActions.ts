@@ -104,10 +104,11 @@ export async function addGuestToGame(
     redirect({ href: rosterErrorHref(detailPath, parsed.error), locale });
   }
 
-  // #2437: clamp the guest's category to the game's tee — the same rule as
+  // #2437: clamp the category of the guest's seat to the game's tee — the same rule as
   // every other join path (#2209, `joinTeeGenders`), so a guest never stops
   // the start with a category the tee has no rating for. No tee = no clamp.
-  const tee = clampGenderToTee(
+  // The guest keeps their own category for the next round (#3174).
+  const seatTee = clampGenderToTee(
     parsed.profile.tee,
     teeAvailabilityOf(game.tee_boxes ?? null),
     // A guest has no gender (J stores none): the first-available set.
@@ -115,9 +116,9 @@ export async function addGuestToGame(
   );
   const created = await createGuestPlayer(
     gameId,
-    { ...parsed.profile, tee },
+    parsed.profile,
     { createdBy: ctx.userId },
-    { again: await guestAgain(ctx.userId, formData) },
+    { again: await guestAgain(ctx.userId, formData), seatTee },
   );
   if (!created.ok) {
     redirect({ href: rosterErrorHref(detailPath, created.error), locale });

@@ -313,7 +313,8 @@ export async function bringGuest(gameId: string, formData: FormData): Promise<Br
   });
   if (!rateLimit.ok) return { ok: false, error: 'rate_limited' };
 
-  // (3) The guest's profile, the category clamped to the game's tee (#2437).
+  // (3) The guest's profile, and the category of the seat, clamped to the game's tee
+  // (#2437). The guest keeps their own category for the next round (#3174).
   const parsed = parseGuestProfile({
     name: formData.get('guest_name'),
     hcp: formData.get('guest_hcp'),
@@ -321,8 +322,8 @@ export async function bringGuest(gameId: string, formData: FormData): Promise<Br
   });
   if (!parsed.ok) return { ok: false, error: parsed.error };
   // A guest has no gender (J stores none): `null` keeps the first-available set.
-  const tee = clampGenderToTee(parsed.profile.tee, teeAvailabilityOf(game.tee_boxes ?? null), null);
-  const profile = { ...parsed.profile, tee };
+  const { profile } = parsed;
+  const seatTee = clampGenderToTee(profile.tee, teeAvailabilityOf(game.tee_boxes ?? null), null);
 
   // (4) The guest from before, or a new shadow user. A guest who has got an account
   // since is an ordinary player, and not the host's guest (#3174).
@@ -365,7 +366,7 @@ export async function bringGuest(gameId: string, formData: FormData): Promise<Br
 
   // (6) Open: the seat. (7) No seat: nothing of this call stays behind.
   if (isOpen) {
-    const seatError = await seatGuest(game, guestId, guestTeeToTeeGender(tee), now);
+    const seatError = await seatGuest(game, guestId, guestTeeToTeeGender(seatTee), now);
     if (seatError) {
       await compensate(madeId, request.id);
       return { ok: false, error: seatError };

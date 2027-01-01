@@ -2810,6 +2810,18 @@ describe('GameWizard: «+ Gjest» (#3174)', () => {
     expect((createGuestForWizard.mock.calls[0]![0] as FormData).has('guest_id')).toBe(false);
   });
 
+  // The tee has no junior rating.
+  it('a changed handicap keeps the guest\'s own category', async () => {
+    const JO: EarlierGuest = { id: 'jo', name: 'Jo', hcpIndex: 30, tee: 'J' };
+    openGuestForm({ earlierGuests: [JO] });
+    const JO_PILL = 'Jo, handicap 30,0';
+    fireEvent.click(pill(JO_PILL)!);
+    type(hcpField(), '28');
+    expect(screen.getByRole('radio', { name: 'Herre' })).toHaveAttribute('aria-checked', 'true');
+    await add();
+    expect((createGuestForWizard.mock.calls[0]![0] as FormData).get('guest_tee')).toBe('J');
+  });
+
   it('a guest who is typed and not added stops «Neste» with the reason at the field', async () => {
     openGuestForm();
     expect(screen.queryByText('Gjester fra før')).toBeNull();

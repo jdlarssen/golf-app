@@ -60,14 +60,14 @@ export function GuestPlayerFields({
   id?: string;
 }) {
   const {
-    name, hcp, tee, setTee, change, nameRef, hcpRef,
+    name, hcp, tee, ownTee, setTee, change, nameRef, hcpRef,
     offered, isUnread, again, pick, clear, hasMoreAfter, isTyped,
     isAdding, startAdding, error, setError, stop,
   } = typed;
   const t = useTranslations('game.players');
   const tTeams = useTranslations('wizard.sections.teams');
   const fieldId = useId();
-  // #2437: clamp on read, not in state, so the card shows and sends a category
+  // #2437: clamp on read, not in state, so the card shows a category
   // the current tee rates, also when the tee has no men's rating or is changed
   // while the card is open (GameForm has both on one page). A tee changed
   // while the request runs is caught by the clamp in `addGuestPlayer`.
@@ -110,7 +110,8 @@ export function GuestPlayerFields({
     const fd = new FormData();
     fd.set('guest_name', name);
     fd.set('guest_hcp', hcp);
-    fd.set('guest_tee', again ? again.tee : teeShown);
+    // Stored on the guest. The seat follows the tee (`addGuestPlayer`).
+    fd.set('guest_tee', ownTee ?? teeShown);
     if (again) fd.set('guest_id', again.id);
     startAdding(async () => {
       const res = await createGuestForWizard(fd);

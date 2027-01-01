@@ -37,7 +37,7 @@ export function BringGuestForm({
   const tPlayers = useTranslations('game.players');
   const fieldId = useId();
   const cardRef = useRef<HTMLFormElement>(null);
-  const { name, hcp, tee, setTee, change, offered, isUnread, again, pick, isAdding, startAdding, error, setError } =
+  const { name, hcp, tee, ownTee, setTee, change, offered, isUnread, again, pick, isAdding, startAdding, error, setError } =
     useTypedGuest(earlierGuests, NOBODY);
   // #2437: the category the tee rates, as the wizard's card does.
   // A guest has no gender (J stores none), so a junior falls to the first set.
@@ -50,7 +50,8 @@ export function BringGuestForm({
     const fd = new FormData();
     fd.set('guest_name', name);
     fd.set('guest_hcp', hcp);
-    fd.set('guest_tee', again ? again.tee : teeShown);
+    // Stored on the guest. The seat follows the tee (`bringGuest`).
+    fd.set('guest_tee', ownTee ?? teeShown);
     if (again) fd.set('guest_id', again.id);
     startAdding(async () => {
       const res = await action(fd);

@@ -7,6 +7,7 @@ import {
   guestTeeToTeeGender,
   guestTeeToUserGender,
   type GuestProfile,
+  type GuestTee,
 } from '@/lib/games/guestProfile';
 import { GUEST_EMAIL_DOMAIN } from '@/lib/games/guestEmail';
 import { isKnockoutPlayerTwice, KNOCKOUT_PLAYER_TWICE } from '@/lib/knockout/ballGuard';
@@ -199,12 +200,14 @@ export type CreateGuestPlayerResult =
  * `again` (#3174) is a guest from before, already checked with `canUseGuestAgain`:
  * only the roster row is written. They stand in other rounds, so they are never
  * deleted here, and a row that is there already is the answer to a second tap.
+ *
+ * `seatTee` is the category of the row when the tee does not rate the guest's own.
  */
 export async function createGuestPlayer(
   gameId: string,
   profile: GuestProfile,
   creator: GuestCreator,
-  opts: CreateGuestOpts & { again?: string | null } = {},
+  opts: CreateGuestOpts & { again?: string | null; seatTee?: GuestTee } = {},
 ): Promise<CreateGuestPlayerResult> {
   const { again } = opts;
   const created = again ? ({ ok: true, userId: again } as const) : await createGuestUser(profile, creator, opts);
@@ -217,7 +220,7 @@ export async function createGuestPlayer(
     team_number: null,
     flight_number: null,
     course_handicap: null,
-    tee_gender: guestTeeToTeeGender(profile.tee),
+    tee_gender: guestTeeToTeeGender(opts.seatTee ?? profile.tee),
     accepted_at: new Date().toISOString(),
   });
 

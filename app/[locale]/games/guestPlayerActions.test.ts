@@ -176,8 +176,8 @@ describe('addGuestToGame — format-taket (#2059)', () => {
   });
 });
 
-describe('addGuestToGame — kategorien klemmes til teen (#2437)', () => {
-  it('Skins på en tee uten juniorrating: gjest med «Junior» lagres som herre', async () => {
+describe('addGuestToGame — plassen følger teen (#2437), gjesten beholder kategorien sin (#3174)', () => {
+  it('Skins på en tee uten juniorrating: gjesten lagres som junior og får herreplass', async () => {
     supabaseMock = buildSupabaseMock([
       ADMIN_ROLE_READ,
       gameRow('skins', {}, TEE_WITHOUT_JUNIORS),
@@ -190,7 +190,8 @@ describe('addGuestToGame — kategorien klemmes til teen (#2437)', () => {
     );
 
     expect(createGuestPlayerMock).toHaveBeenCalledTimes(1);
-    expect(createGuestPlayerMock.mock.calls[0]?.[1]).toMatchObject({ tee: 'M' });
+    expect(createGuestPlayerMock.mock.calls[0]?.[1]).toMatchObject({ tee: 'J' });
+    expect(createGuestPlayerMock.mock.calls[0]?.[3]).toMatchObject({ seatTee: 'M' });
     expect(lastRedirect()).toBe(`/admin/games/${GAME_ID}?status=guest_added`);
   });
 });
@@ -217,9 +218,9 @@ describe('a guest from before (#3174)', () => {
     expect(canUseGuestAgainMock).toHaveBeenCalledWith(ADMIN_ID, 'guest-before', RAW);
     expect(createGuestPlayerMock).toHaveBeenCalledWith(
       GAME_ID,
-      { name: 'Gjest Gjestesen', hcpIndex: 18, tee: 'M' },
+      { name: 'Gjest Gjestesen', hcpIndex: 18, tee: 'J' },
       { createdBy: ADMIN_ID },
-      { again },
+      { again, seatTee: 'M' },
     );
   });
 
