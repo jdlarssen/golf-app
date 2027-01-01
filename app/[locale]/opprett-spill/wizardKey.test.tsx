@@ -12,7 +12,7 @@ vi.mock('@/lib/games/getGameWithPlayers', () => ({
       course_id: 'course-1', tee_box_id: 'tee-1', tee_box: { name: 'Gul' }, game_mode: 'stableford', mode_config: {},
       scheduled_tee_off_at: null, score_visibility: 'live', side_tournament_enabled: false, side_ld_count: 0, side_ctp_count: 0,
     },
-    players: [{ user_id: 'kari', team_number: null, flight_number: null, withdrawn_at: null, users: { name: 'Kari' } }],
+    players: [{ user_id: 'kari', team_number: null, flight_number: null, withdrawn_at: null, tee_gender: 'mens', tee_box_id: 'tee-57', users: { name: 'Kari' } }],
   }),
 }));
 vi.mock('next-intl/server', () => ({ getLocale: async () => 'no', getTranslations: async () => (key: string) => key }));
@@ -78,4 +78,13 @@ it.each(['fra', 'sist'])('?%s=: a lookup that fails on the way does not start th
   const second = await open();
   expect(second.props.initialIntent).toBeUndefined();
   expect(second.key).toBe(first.key);
+});
+
+// Without the own tee, Kari's «Herre» is read against the round's tee and looks like a choice.
+it.each(['fra', 'sist'])('?%s=: a player keeps the tee they played from', async (param) => {
+  const wizard = await findMount(await OpprettSpillPage({ searchParams: Promise.resolve({ [param]: COURSE }) }), GameWizard, 'GameFormBody');
+  expect(wizard!.props.initialValues).toMatchObject({
+    player_genders: { kari: 'M' },
+    player_tee_boxes: { kari: 'tee-57' },
+  });
 });
