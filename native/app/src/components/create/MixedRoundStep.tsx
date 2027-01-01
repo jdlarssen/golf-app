@@ -11,6 +11,7 @@ import {
   type MixedRoundDraft,
 } from '../../../../../lib/games/mixedRoundDraft';
 import { WIZARD_TEXT } from '../../lib/formatPickCopy';
+import { START_HOLE_NOTE } from '../../lib/formatSetupCopy';
 import { MIXED_ROUND_TEXT } from '../../lib/mixedRoundCopy';
 import {
   factText,
@@ -121,6 +122,7 @@ export function MixedRoundStep({
       {ready ? (
         <View style={styles.notes} testID="mixed-notes">
           {fact ? <Text style={[text.p13, muted]}>{factText(fact)}</Text> : null}
+          <Text style={[text.p13, muted]}>{START_HOLE_NOTE}</Text>
           <Text style={[text.p13, muted]}>{TEXT.pressToChange}</Text>
         </View>
       ) : null}
