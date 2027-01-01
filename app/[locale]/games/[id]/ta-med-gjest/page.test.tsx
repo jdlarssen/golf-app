@@ -141,12 +141,20 @@ describe('/games/[id]/ta-med-gjest', () => {
   describe('the guests from before (#3174)', () => {
     const ANNA: EarlierGuest = { id: 'anna', name: 'Anna', hcpIndex: 24.6, tee: 'D' };
 
-    async function open(list: EarlierGuest[] | null, brought: object[] = [], tee_boxes: object | null = null) {
+    async function open(
+      list: EarlierGuest[] | null,
+      brought: object[] = [],
+      tee_boxes: object | null = null,
+      guestSeat: { tee_gender: string } | null = null,
+    ) {
       guestsToBring.mockResolvedValue(list);
       serverMock = buildSupabaseMock([{ data: { ...game, tee_boxes }, error: null }]);
       adminMock = buildSupabaseMock([], {}, {
         byTable: {
-          game_players: [{ data: { withdrawn_at: null }, error: null }],
+          game_players: [
+            { data: { withdrawn_at: null }, error: null },
+            { data: guestSeat, error: null },
+          ],
           users: [{ data: { is_guest: false }, error: null }],
           game_registration_requests: [{ data: brought, error: null }],
         },
@@ -197,6 +205,17 @@ describe('/games/[id]/ta-med-gjest', () => {
         ['a tee with both', { ...MEN, ...LADIES }, 'HCP 24,6 · Dame'],
       ])('the card on %s', async (_label, tee, says) => {
         await open([], [hilde], tee);
+        expect(screen.getByTestId('bring-guest-card')).toHaveTextContent(says);
+      });
+
+      // The handicap is counted from the seat, so the card reads it there: the
+      // organiser may have changed the tee or the category since the guest came.
+      it.each([
+        ['mens', 'HCP 24,6 · Herre'],
+        ['ladies', 'HCP 24,6 · Dame'],
+        ['juniors', 'HCP 24,6 · Junior'],
+      ])('a guest with a seat: the card says what the seat says (%s)', async (tee_gender, says) => {
+        await open([], [{ ...hilde, status: 'approved' }], { ...MEN, ...LADIES }, { tee_gender });
         expect(screen.getByTestId('bring-guest-card')).toHaveTextContent(says);
       });
 
