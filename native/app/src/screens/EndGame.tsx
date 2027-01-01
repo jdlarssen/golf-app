@@ -205,6 +205,31 @@ function RoundScores({
   return children(scoresState === 'fetched' && !seedFailed ? scores : null);
 }
 
+/** #3209: det avslutningen koster i Byttelag. `roundId` er `null` i de andre formatene: der står resultatene. */
+function FinishCost({
+  roundId,
+  notesOf,
+  withdraws,
+  children,
+}: {
+  roundId: string | null;
+  notesOf: (scores: readonly LocalScore[] | null) => string[];
+  /** Noen trekkes, og mister plassen sin. */
+  withdraws: boolean;
+  children: (notes: string[], resultsStand: boolean) => ReactNode;
+}) {
+  if (roundId === null) return children([], true);
+  return (
+    <RoundScores gameId={roundId}>
+      {(scores) => {
+        const notes = notesOf(scores);
+        // Uten ferske slag vet vi ikke om noe endres.
+        return children(notes, scores !== null && notes.length === 0 && !withdraws);
+      }}
+    </RoundScores>
+  );
+}
+
 export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   const { colors, scheme, ui } = useTheme();
   const wrap = useWrappingRow();
@@ -619,66 +644,64 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
 
   if (confirming) {
     const summary = confirmSummary(plan, acknowledged, liveChoices);
-    const confirmStep = (notes: string[], resultsStand: boolean) => (
-      <ConfirmStep
-        notes={notes}
-        resultsStand={resultsStand}
-        inCup={game.tournamentId !== null}
-        groupCard={isGroupCard(game)}
-        matchLines={[...roundMatchLines(bundle), ...(undecided ? [undecided] : [])]}
-        nextPage={!inKnockout ? END_GAME_TEXT.nextBoard : knockoutId ? END_GAME_TEXT.nextKnockout : null}
-        resultText={resultLine(summary.resultCount, summary.deliveredCount)}
-        rows={[
-          ...summary.winners.map((row) => ({
-            key: row.slot.key,
-            label: slotLabel(row.slot),
-            value: row.winner ? displayName(row.winner) : END_GAME_TEXT.noQualified,
-          })),
-          ...(summary.withdrawn.length > 0
-            ? [
-                {
-                  key: 'withdrawn',
-                  label: END_GAME_TEXT.withdrawnLabel,
-                  value: formatNameList(summary.withdrawn.map(displayName)),
-                },
-              ]
-            : []),
-          ...(summary.noCard.length > 0
-            ? [
-                {
-                  key: 'no-card',
-                  label: END_GAME_TEXT.noCardRowLabel,
-                  value: formatNameList(summary.noCard.map(displayName)),
-                },
-              ]
-            : []),
-        ]}
-        isAdmin={isAdmin}
-        busy={busy}
-        queueBlocked={queueBlocked}
-        syncingLabel={queueSyncing ? queueSyncingLabel(queueCounts) : null}
-        notice={notice?.at === 'confirm' ? notice.text : null}
-        // Samme sperre som knappen på lista: et trykk mellom en ny henting og
-        // effekten over skal ikke avslutte en runde som ikke er klar.
-        onConfirm={() => {
-          if (ready) void finish(plan, bundle.players);
-          else setConfirming(false);
-        }}
-        onCancel={() => {
-          setNotice(null);
-          setConfirming(false);
-        }}
-      />
-    );
-    if (game.gameMode !== 'mixed_round') return confirmStep([], true);
     return (
-      <RoundScores gameId={scoresGameId(game)}>
-        {(roundScores) => {
-          const notes = [...openHoles(roundScores), ...withdrawNotes(mixedRoundWithdrawText(bundle, roundScores))];
-          // Uten ferske slag vet vi ikke om noe endres, og den som trekkes, mister plassen sin.
-          return confirmStep(notes, roundScores !== null && notes.length === 0 && withdrawing.length === 0);
-        }}
-      </RoundScores>
+      <FinishCost
+        roundId={game.gameMode === 'mixed_round' ? scoresGameId(game) : null}
+        notesOf={(roundScores) => [...openHoles(roundScores), ...withdrawNotes(mixedRoundWithdrawText(bundle, roundScores))]}
+        withdraws={withdrawing.length > 0}
+      >
+        {(notes, resultsStand) => (
+          <ConfirmStep
+            notes={notes}
+            resultsStand={resultsStand}
+            inCup={game.tournamentId !== null}
+            groupCard={isGroupCard(game)}
+            matchLines={[...roundMatchLines(bundle), ...(undecided ? [undecided] : [])]}
+            nextPage={!inKnockout ? END_GAME_TEXT.nextBoard : knockoutId ? END_GAME_TEXT.nextKnockout : null}
+            resultText={resultLine(summary.resultCount, summary.deliveredCount)}
+            rows={[
+              ...summary.winners.map((row) => ({
+                key: row.slot.key,
+                label: slotLabel(row.slot),
+                value: row.winner ? displayName(row.winner) : END_GAME_TEXT.noQualified,
+              })),
+              ...(summary.withdrawn.length > 0
+                ? [
+                    {
+                      key: 'withdrawn',
+                      label: END_GAME_TEXT.withdrawnLabel,
+                      value: formatNameList(summary.withdrawn.map(displayName)),
+                    },
+                  ]
+                : []),
+              ...(summary.noCard.length > 0
+                ? [
+                    {
+                      key: 'no-card',
+                      label: END_GAME_TEXT.noCardRowLabel,
+                      value: formatNameList(summary.noCard.map(displayName)),
+                    },
+                  ]
+                : []),
+            ]}
+            isAdmin={isAdmin}
+            busy={busy}
+            queueBlocked={queueBlocked}
+            syncingLabel={queueSyncing ? queueSyncingLabel(queueCounts) : null}
+            notice={notice?.at === 'confirm' ? notice.text : null}
+            // Samme sperre som knappen på lista: et trykk mellom en ny henting og
+            // effekten over skal ikke avslutte en runde som ikke er klar.
+            onConfirm={() => {
+              if (ready) void finish(plan, bundle.players);
+              else setConfirming(false);
+            }}
+            onCancel={() => {
+              setNotice(null);
+              setConfirming(false);
+            }}
+          />
+        )}
+      </FinishCost>
     );
   }
 
