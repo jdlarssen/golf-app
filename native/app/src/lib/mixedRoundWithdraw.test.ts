@@ -20,8 +20,8 @@ it('sier at poengene står, og nevner hullene spilleren mangler score på', () =
   );
   expect(text.organiser('tuva')).toBe('Tuva får ingen plassering. Poengene som er vunnet, står.');
   expect(text.self('even')).toMatch(/^Du trekker deg fra et pågående spill\..*\n\nDu mangler score på hull 7–8\./);
-  expect(text.undo('even')).toMatch(/^Runden regnes som om Even aldri trakk seg\./);
-  expect(text.undo(null)).toMatch(/^Runden regnes som om du aldri trakk deg\./);
+  expect(text.undo('even')).toMatch(/^Angrer du, regnes runden som om Even aldri trakk seg\./);
+  expect(text.undo(null)).toMatch(/^Angrer du, regnes runden som om du aldri trakk deg\./);
 });
 
 it('sier hva som faller bort når de siste hullene mangler score', () => {

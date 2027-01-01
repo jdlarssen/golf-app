@@ -99,7 +99,7 @@ it('Byttelag: å angre trekket sier hva som skjer med poengene (#3209)', async (
     />,
   );
   await fireEvent.press(screen.getByTestId('withdrawn-undo'));
-  expect(alert.mock.calls.at(-1)?.[1]).toMatch(/^Runden regnes som om du aldri trakk deg\./);
+  expect(alert.mock.calls.at(-1)?.[1]).toMatch(/^Angrer du, regnes runden som om du aldri trakk deg\./);
   alert.mockRestore();
 });
 
