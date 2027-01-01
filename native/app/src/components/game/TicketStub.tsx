@@ -241,7 +241,7 @@ export function TicketStub({
     case 'unknownSetup':
       return (
         <View style={styles.block} testID="unknown-setup">
-          <Text style={[styles.text, { color: colors.muted }]}>{`${MINI_CUP_TEXT.unknownSetup}.`}</Text>
+          <Text style={[styles.text, { color: colors.muted }]}>{`${MINI_CUP_TEXT.unknownSetup}. ${MINI_CUP_TEXT.unknownSetupUpdate}`}</Text>
         </View>
       );
     case 'none':
