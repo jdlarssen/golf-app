@@ -689,9 +689,9 @@ describe('CupParticipants', () => {
         mockEarlier = [anna, bo];
         await open();
         await fireEvent.press(screen.getByTestId('cup-guest-earlier-bo'));
-        expect(screen.getByTestId('cup-guest-hcp').props.value).toBe('+2');
+        expect(screen.getByTestId('cup-guest-hcp').props.value).toBe('+2,0');
         await fireEvent.press(screen.getByTestId('cup-guest-submit'));
-        expect(addCupGuest).toHaveBeenCalledWith('cup-1', expect.objectContaining({ name: 'Bo', hcp: '+2', tee: 'M', guestId: 'bo' }));
+        expect(addCupGuest).toHaveBeenCalledWith('cup-1', expect.objectContaining({ name: 'Bo', hcp: '+2,0', tee: 'M', guestId: 'bo' }));
         expect(screen.getByTestId('cup-guest-name').props.value).toBe('');
       });
 
