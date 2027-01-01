@@ -11,9 +11,7 @@ export const MAX_WIZARD_INVITE_EMAILS = 10;
 
 /**
  * The address as the rest of the flow sees it: trimmed and lower-case.
- *
- * The web action builds its redirect URL from the same address the core wrote
- * to the database, so normalising happens in one place with one result.
+ * Normalising happens in one place with one result.
  */
 export function normalizeInviteEmail(raw: string): string {
   return raw.trim().toLowerCase();
