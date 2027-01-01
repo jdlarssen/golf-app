@@ -53,6 +53,7 @@ describe('holeOneIsNext', () => {
     ['from hole 10, every hole played', played(10, 18), false],
     ['from hole 10, only hole 14 is open', played(10, 18, [14]), false],
     ['from hole 1, hole 2 is skipped', played(1, 18, [2]), false],
+    ['nothing entered', played(1, 0), false],
     ['from hole 1, holes 10–12 were entered first', new Map([...played(1, 17)].map(([hole, at]) => [hole, hole > 9 && hole < 13 ? -at : at])), false],
   ])('with the times, %s: %s', (_what, entered, expected) => {
     expect(holeOneIsNext(18, HOLES, entered)).toBe(expected);
