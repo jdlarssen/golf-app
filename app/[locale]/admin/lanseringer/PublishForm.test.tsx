@@ -1,8 +1,16 @@
+import { Component, type ReactNode } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
+// The real one: the setup file makes `unstable_rethrow` do nothing.
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
+}));
+
 vi.mock('./actions', () => ({ publishProductUpdateAction: vi.fn() }));
 
+import { redirect } from 'next/navigation';
 import { publishProductUpdateAction } from './actions';
 import { PublishForm } from './PublishForm';
 
@@ -21,5 +29,24 @@ describe('PublishForm', () => {
     expect(vi.mocked(publishProductUpdateAction).mock.calls.map(([form]) => Object.fromEntries(form))).toEqual(
       Array(2).fill({ id: 'first', title: 'Cupen er her', body: 'Les mer.', link: '', cta_label: '' }),
     );
+  });
+});
+
+/** Stands where Next's own boundary stands, and shows that the redirect got there. */
+class Redirected extends Component<{ children: ReactNode }, { digest?: string }> {
+  state: { digest?: string } = {};
+  static getDerivedStateFromError = (error: { digest?: string }) => ({ digest: error.digest });
+  render() {
+    return this.state.digest ? <p>{this.state.digest}</p> : this.props.children;
+  }
+}
+
+describe('PublishForm — a redirect from the action', () => {
+  it('goes through, it is not a lost answer', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(publishProductUpdateAction).mockImplementation(async () => redirect('/et-annet-sted'));
+    render(<Redirected><PublishForm formId="first" /></Redirected>);
+    fireEvent.submit(document.querySelector('form')!);
+    expect(await screen.findByText(/NEXT_REDIRECT.*et-annet-sted/)).toBeInTheDocument();
   });
 });
