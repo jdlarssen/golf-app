@@ -27,6 +27,12 @@ export async function publishProductUpdateAction(formData: FormData) {
   const locale = await getLocale();
   const { userId } = await loadAdminContext();
 
+  // The same id on every try from one form, so a second press gives no second update.
+  // It follows every failed try back to the page: an earlier one may have gone out.
+  const formId = String(formData.get('id') ?? '');
+  const id = isUuid(formId) ? formId : undefined;
+  const keepForm = id ? `&form=${id}` : '';
+
   const parsed = validateProductUpdateInput({
     title: String(formData.get('title') ?? ''),
     body: String(formData.get('body') ?? ''),
@@ -34,12 +40,8 @@ export async function publishProductUpdateAction(formData: FormData) {
     cta_label: String(formData.get('cta_label') ?? ''),
   });
   if (!parsed.ok) {
-    redirect({ href: `/admin/lanseringer?error=${parsed.error}`, locale });
+    redirect({ href: `/admin/lanseringer?error=${parsed.error}${keepForm}`, locale });
   }
-
-  // The same id on every try from one form, so a second press gives no second update.
-  const formId = String(formData.get('id') ?? '');
-  const id = isUuid(formId) ? formId : undefined;
 
   let result: PublishProductUpdateResult;
   try {
@@ -50,7 +52,7 @@ export async function publishProductUpdateAction(formData: FormData) {
     });
   } catch (err) {
     console.error('[publishProductUpdateAction]', err);
-    redirect({ href: `/admin/lanseringer?error=publish_failed${id ? `&form=${id}` : ''}`, locale });
+    redirect({ href: `/admin/lanseringer?error=publish_failed${keepForm}`, locale });
   }
 
   if (result.repeated === 'changed') {
