@@ -9,6 +9,7 @@ import { Banner } from '@/components/ui/Banner';
 import { BrassRibbon } from '@/components/ui/BrassRibbon';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { SmartLink } from '@/components/ui/SmartLink';
+import { isCourseInUse, readCourseUsage } from '@/lib/courses/courseUsage';
 import { throwOnReadError } from '@/lib/supabase/throwOnReadError';
 import { isUuid } from '@/lib/url/isUuid';
 import { deleteCourse } from '../edit/actions';
@@ -22,8 +23,8 @@ type CourseRow = { id: string; name: string };
  * Dedikert bekreftelses-side for bane-sletting (#363). Erstatter den gamle
  * inline-`window.confirm`-knappen — destruktive admin-handlinger får alltid
  * en egen `/slett`-rute, som spill og spillere. Sletting cascader hull +
- * tee-bokser via FK; er banen i bruk i et spill, blokkerer vi her (og
- * `deleteCourse` har samme guard server-side som defense-in-depth).
+ * tee-bokser via FK; er banen i bruk i et spill eller en liga, sier siden det og
+ * viser ingen knapp. `deleteCourse` spør det samme stedet (`readCourseUsage`).
  */
 export default async function SlettBanePage({
   params,
@@ -57,9 +58,8 @@ export default async function SlettBanePage({
   if (courseError) throw courseError;
   if (!course) notFound();
 
-  // Tell barn-rader (for «Slettes permanent»-lista) + spill som bruker banen
-  // (for in-use-blokkeringen).
-  const [holesRes, teesRes, gamesRes] = await Promise.all([
+  // Tell barn-rader (for «Slettes permanent»-lista) + det som bruker banen.
+  const [holesRes, teesRes, usage] = await Promise.all([
     supabase
       .from('course_holes')
       .select('id', { count: 'exact', head: true })
@@ -68,18 +68,19 @@ export default async function SlettBanePage({
       .from('tee_boxes')
       .select('id', { count: 'exact', head: true })
       .eq('course_id', id),
-    supabase
-      .from('games')
-      .select('id', { count: 'exact', head: true })
-      .eq('course_id', id),
+    readCourseUsage(supabase, id),
   ]);
 
-  throwOnReadError(holesRes, teesRes, gamesRes);
+  throwOnReadError(holesRes, teesRes);
 
   const holeCount = holesRes.count ?? 0;
   const teeCount = teesRes.count ?? 0;
-  const gameCount = gamesRes.count ?? 0;
-  const inUse = gameCount > 0;
+  const inUseMessage =
+    usage.games > 0 && usage.leagues > 0
+      ? t('inUseBothBanner', { games: usage.games, leagues: usage.leagues })
+      : usage.leagues > 0
+        ? t('inUseLeaguesBanner', { count: usage.leagues })
+        : t('inUseBanner', { count: usage.games });
 
   const deleteAction = deleteCourse.bind(null, id);
 
@@ -104,11 +105,9 @@ export default async function SlettBanePage({
         </div>
       )}
 
-      {inUse ? (
+      {isCourseInUse(usage) ? (
         <div className="mt-4">
-          <Banner tone="warning">
-            {t('inUseBanner', { count: gameCount })}
-          </Banner>
+          <Banner tone="warning">{inUseMessage}</Banner>
         </div>
       ) : (
         <>

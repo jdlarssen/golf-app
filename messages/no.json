@@ -5571,7 +5571,7 @@
       "tapHint": "Trykk på en bane for å redigere katalogen.",
       "errors": {
         "not_found": "Banen ble ikke funnet.",
-        "in_use": "Kan ikke slette banen fordi minst ett spill bruker den. Slett spillene først.",
+        "in_use": "Kan ikke slette banen fordi minst ett spill eller én liga bruker den. Slett spillene og ligaene først.",
         "delete_failed": "Klarte ikke å slette banen. Prøv igjen om litt."
       },
       "statusMessages": {
@@ -5675,9 +5675,11 @@
         "deletingBusy": "Sletter …",
         "cancel": "Avbryt",
         "inUseBanner": "Banen er i bruk i {count, plural, one {# spill} other {# spill}} og kan ikke slettes. Slett spillene som bruker den først.",
+        "inUseLeaguesBanner": "Banen er i bruk i {count, plural, one {# liga} other {# ligaer}} og kan ikke slettes. Slett {count, plural, one {ligaen} other {ligaene}} som bruker den først.",
+        "inUseBothBanner": "Banen er i bruk i {games, plural, one {# spill} other {# spill}} og {leagues, plural, one {# liga} other {# ligaer}} og kan ikke slettes. Slett spillene og ligaene som bruker den først.",
         "errors": {
           "delete_failed": "Slettingen feilet. Prøv igjen om litt.",
-          "in_use": "Banen er i bruk i minst ett spill og kan ikke slettes."
+          "in_use": "Banen er i bruk i minst ett spill eller én liga og kan ikke slettes."
         }
       }
     },
