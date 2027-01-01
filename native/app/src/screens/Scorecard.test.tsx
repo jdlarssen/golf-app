@@ -179,6 +179,7 @@ const mockState: {
   lastDrain: { at: string } | null;
   /** #3174: hullene jeg har ført i spillet med hull 1–9 på en delt cup-dag. */
   front: number[];
+  frontAt?: string;
   /** Hull 10–18 i `back9-game`. Uten: som `scores`. */
   back?: number[];
 } = {
@@ -234,7 +235,7 @@ jest.mock('../data/db', () => ({
   listQueue: jest.fn(() => mockState.queue),
   listScoresForGame: jest.fn(async (_db: unknown, gameId: string) =>
     gameId === 'front9-game'
-      ? mockState.front.map((holeNumber) => ({ gameId: 'front9-game', userId: 'me', holeNumber, strokes: 4 }))
+      ? mockState.front.map((holeNumber) => ({ gameId: 'front9-game', userId: 'me', holeNumber, strokes: 4, clientUpdatedAt: mockState.frontAt }))
       : gameId === 'back9-game' && mockState.back
         ? mockState.back.map((holeNumber) => ({ gameId: 'back9-game', userId: 'me', holeNumber, strokes: 4 }))
         : mockState.scores,
@@ -657,6 +658,23 @@ describe('Scorecard', () => {
       await waitFor(() => expect(screen.getByTestId('submit-scorecard')).toBeEnabled());
       expect(screen.getByTestId('scorecard-whole-round')).toBeTruthy();
       expect(screen.getByTestId('round-done-greeting')).toBeTruthy();
+    });
+
+    // #3174: teksten og knappen følger hullet gruppa sluttet på, også når det er i det andre spillet.
+    it.each([
+      ['hull 10', '2026-09-01T12:00:00.000Z', 9, 'front9-game'],
+      ['hull 1', '2026-09-01T08:00:00.000Z', 18, 'half'],
+    ])('gruppa startet på %s: runden er ferdig på siste hull, og «Tilbake til hull» går dit', async (_start, frontAt, last, gameId) => {
+      mockState.frontAt = frontAt;
+      mockState.bundle = half('back9', sibling('front9')) as never;
+      mockState.scores = scored(10, 18);
+      const nav = stackNavigation([{ name: 'Home' }, { name: 'Scorecard', params: { gameId: 'half' } }]);
+      await render(scorecardElement('half', nav.navigate, nav));
+      expect(await screen.findByText(`Hull ${last} · runden er ferdig`)).toBeTruthy();
+      expect(screen.getByTestId('round-done-back')).toHaveTextContent(`Tilbake til hull ${last}`);
+      await fireEvent.press(screen.getByTestId('round-done-back'));
+      expect(nav.navigate).toHaveBeenCalledWith('Hole', expect.objectContaining({ gameId, holeNumber: last }));
+      mockState.frontAt = undefined;
     });
 
     // #3174: gruppa gikk ut på hull 10. Leveringen låser også hull 1–9, så de tomme hullene der teller i spørsmålet.
