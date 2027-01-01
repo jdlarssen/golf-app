@@ -248,3 +248,21 @@ it.each([
   expect(text.props.numberOfLines).toBe(lines);
   await act(async () => Dimensions.set({ window: before }));
 });
+
+// #3199: ved siden av fire avatarer ble navnene en smal spalte med stor skrift, og «Anna» ble delt.
+it.each([
+  [1, undefined, undefined],
+  [3.1, 'wrap', '70%'],
+])('navnene ved avatarene med skrift %s', async (fontScale, flexWrap, flexBasis) => {
+  const before = Dimensions.get('window');
+  const players = [homePlayer({ userId: 'me' }), homePlayer({ userId: 'anna', name: 'Anna Lund' })];
+  await render(
+    <GameTicket kicker={null} title="Losby" headerLine="" statusLabel="Planlagt" fields={FIELDS} roster={{ players, userId: 'me', flightNumber: null }}>
+      {null}
+    </GameTicket>,
+  );
+  await act(async () => Dimensions.set({ window: { ...before, fontScale } }));
+  expect(StyleSheet.flatten(screen.getByTestId('game-ticket-roster').props.style).flexWrap).toBe(flexWrap);
+  expect(StyleSheet.flatten(screen.getByTestId('game-ticket-names', HIDDEN).props.style).flexBasis).toBe(flexBasis);
+  await act(async () => Dimensions.set({ window: before }));
+});

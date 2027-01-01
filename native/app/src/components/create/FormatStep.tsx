@@ -58,7 +58,7 @@ import {
 import { formatGuideFor } from '../../lib/formatGuideCopy';
 import { PLAYER_COUNT_CHOICE, wrongCountText } from '../../lib/knockoutSetupCopy';
 import { FORMAT_LINE_TEXT, questionsValueText } from '../../lib/formatStepCopy';
-import { FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../../theme';
+import { DISC_TEXT_CAP, FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../../theme';
 import { ChevronIcon } from '../icons/Icons';
 import { Tap } from '../Tap';
 import { WebLinkButton } from '../WebLinkButton';
@@ -406,7 +406,7 @@ export function FormatStep({
                     accessible
                     accessibilityLabel={FORMAT_GRID_TEXT.chosen}
                   >
-                    <Text style={[styles.checkGlyph, { color: colors.onPrimary }]}>✓</Text>
+                    <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.checkGlyph, { color: colors.onPrimary }]}>✓</Text>
                   </View>
                 ) : undefined
               }
