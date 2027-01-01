@@ -9,7 +9,8 @@
 // tekst er `profileCopy.test.ts` sin. #2627: QR-kodens tre tilstander (kode,
 // lastes, ingen) og at deleversjonen aldri har den. At koden kan leses, er
 // `lib/qrMatrix.test.ts` sitt.
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import type { BagTagModel } from '../../lib/bagTag';
 import {
   PROFILE_TEXT,
@@ -131,5 +132,36 @@ describe('BagTag', () => {
     );
     expect(screen.getByText(STALE.initials, HIDDEN)).toBeTruthy();
     expect(screen.queryByRole('button', { name: PROFILE_TEXT.friendQrLabel, ...HIDDEN })).toBeNull();
+  });
+});
+
+// #3199: med stor skrift delte navnet seg midt i ordet ved siden av QR-koden.
+describe('navnet med stor skrift', () => {
+  const before = Dimensions.get('window');
+  afterEach(() => act(async () => Dimensions.set({ window: before })));
+  const show = async (name: string, width: number, fontScale: number) => {
+    await render(<BagTag model={{ ...STALE, name }} friendQr={{ url: 'https://tornygolf.no/venn/abc' }} onEditProfile={jest.fn()} />);
+    await act(async () => Dimensions.set({ window: { ...before, width, fontScale } }));
+    return {
+      top: StyleSheet.flatten(screen.getByTestId('bag-tag-top').props.style).flexDirection,
+      cap: screen.getByTestId('profile-name').props.maxFontSizeMultiplier as number | undefined,
+    };
+  };
+
+  it.each([1, 1.2])('vanlig skrift (%s): koden ved siden av navnet, uten tak', async (fontScale) => {
+    expect(await show('Kari Arrangør', 375, fontScale)).toEqual({ top: 'row', cap: undefined });
+  });
+
+  // Bredden er den lengste delen av navnet, målt i Fraunces 28.
+  it.each([
+    ['Kari Arrangør', 123, 375],
+    ['Kari Arrangør', 123, 320],
+    ['Ola Kristoffersen-Haugland', 187.1, 375],
+    ['Ola Kristoffersen-Haugland', 187.1, 320],
+  ])('%s: det lengste ordet (%s) får plass på %s', async (name, word, width) => {
+    const { top, cap } = await show(name, width, 3.5);
+    expect(top).toBe('column');
+    expect(cap).toBeGreaterThanOrEqual(1);
+    expect(word * cap!).toBeLessThanOrEqual(width - 100);
   });
 });

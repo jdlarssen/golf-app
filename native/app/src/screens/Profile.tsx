@@ -170,7 +170,7 @@ export function Profile({ navigation, route }: ScreenProps<'Profile'>) {
           ]}
           testID="profile-edit-entry"
         >
-          <Text style={[styles.editPillText, { color: colors.primary }]}>
+          <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.editPillText, { color: colors.primary }]}>
             {PROFILE_TEXT.editAction}
           </Text>
         </Tap>
