@@ -105,7 +105,9 @@ export function TeeOffQuickPicks({
   const mounted = useSyncExternalStore(subscribeNever, () => true, () => false);
   const localNow =
     mounted && zone !== OSLO_ZONE ? formatDateTimeLocalInZone(new Date().toISOString(), zone) : teeOffNow;
-  const localDay = localNow.slice(0, 10);
+  // #3199: a page left open past midnight learns the new day when «I dag» is pressed.
+  const [pressedDay, setPressedDay] = useState('');
+  const localDay = pressedDay || localNow.slice(0, 10);
   const today = useMemo(() => teeOffQuickPicks(localDay).days[0] ?? '', [localDay]);
 
   // A half chosen before the other (only while no tee-off is set).
@@ -180,9 +182,13 @@ export function TeeOffQuickPicks({
               value={TODAY}
               checked={dayChoice === TODAY}
               disabled={today === ''}
-              onChange={() => {
+              // Every press counts, also on the chosen pill: yesterday's «I dag» is not today's.
+              onChange={() => {}}
+              onClick={() => {
+                const pressed = formatDateTimeLocalInZone(new Date().toISOString(), zone).slice(0, 10);
+                setPressedDay(pressed);
                 setOtherDayOpen(false);
-                commit(today, todayTime(time, zone));
+                commit(pressed, todayTime(time, zone));
               }}
             >
               {t('today')}

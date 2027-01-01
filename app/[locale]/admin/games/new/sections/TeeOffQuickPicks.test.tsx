@@ -163,3 +163,24 @@ describe('TeeOffQuickPicks — «Nå» / «Senere» (#2463, #3097 PR 4)', () => 
     expect(value()).toBe('2026-11-04T10:00');
   });
 });
+
+// #3199: the page's «today» is the server's from when it was drawn. Left open
+// past midnight, «I dag» gave yesterday.
+describe('TeeOffQuickPicks: «I dag» is the day the button is pressed (#3199)', () => {
+  const nextMorning = () => vi.setSystemTime(new Date('2026-11-05T07:30:00.000Z'));
+
+  it('pressed after midnight, it gives the new day and stays chosen', () => {
+    render(<Harness initial="2026-11-07T09:00" />);
+    nextMorning();
+    fireEvent.click(screen.getByRole('radio', { name: 'I dag' }));
+    expect(value()).toBe('2026-11-05T09:00');
+    expect(pills('Dato').map((p) => p.checked)).toEqual([true, false]);
+  });
+
+  it('chosen yesterday, a new press moves it to today', () => {
+    render(<Harness initial="2026-11-04T09:00" />);
+    nextMorning();
+    fireEvent.click(screen.getByRole('radio', { name: 'I dag' }));
+    expect(value()).toBe('2026-11-05T09:00');
+  });
+});
