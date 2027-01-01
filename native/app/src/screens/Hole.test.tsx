@@ -375,7 +375,7 @@ function holeElement(holeNumber: number, navigation: TestNavigation, params?: ob
 }
 
 async function renderHole(holeNumber = 1) {
-  const navigation = { setParams: jest.fn(), navigate: jest.fn(), setOptions: jest.fn() };
+  const navigation = { setParams: jest.fn(), navigate: jest.fn(), replace: jest.fn(), setOptions: jest.fn() };
   await render(holeElement(holeNumber, navigation));
   return navigation;
 }
@@ -1219,6 +1219,42 @@ describe('Hole', () => {
       { timeout: 3500 },
     );
   }, 10000);
+
+  // #3174: på en delt cup-dag går siden bare videre til det hullet knappen sier.
+  describe('sollys på hull 9 av en delt cup-dag', () => {
+    const on9 = (back: number[]) => {
+      mockState.back = back;
+      mockState.bundle = {
+        ...mockSoloBundle,
+        game: { ...mockSoloBundle.game, holeRange: rangeForSegment('front9'), tournamentId: 'cup-1' },
+        segmentSibling: { gameId: 'back9-game', gameMode: 'best_ball', holeSegment: 'back9', mySubmittedAt: null, myTeamNumber: null },
+      };
+      return lastScoreInSunlight(9);
+    };
+    afterEach(() => {
+      mockState.back = undefined;
+    });
+
+    it('10–18 er ikke begynt: siden går til hull 10', async () => {
+      const navigation = await on9([]);
+      await waitFor(() => expect(screen.getByTestId('score-rail-countdown-text')).toHaveTextContent('Går til hull 10 …'));
+      await waitFor(
+        () => expect(navigation.replace).toHaveBeenCalledWith('Hole', expect.objectContaining({ gameId: 'back9-game', holeNumber: 10 })),
+        { timeout: 3500 },
+      );
+    }, 10000);
+
+    it.each<[string, number[], string]>([
+      ['10–18 er ført', [10, 11, 12, 13, 14, 15, 16, 17, 18], 'Lever scorekort'],
+      ['hull 14 er tomt', [10, 11, 12, 13, 15, 16, 17, 18], 'Gå til hull 14'],
+    ])('%s: siden blir stående, og knappen står', async (_what, back, label) => {
+      const navigation = await on9(back);
+      await waitFor(() => expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent(label));
+      await wait(2300);
+      expect(screen.queryByTestId('score-rail-countdown-text')).toBeNull();
+      expect(navigation.replace).not.toHaveBeenCalled();
+    }, 10000);
+  });
 
   it('sollys: «Bli her» stopper hoppet, og «Neste hull» går videre etterpå', async () => {
     const navigation = await lastScoreInSunlight();
