@@ -894,7 +894,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
       {/* #3138: på en ferdig runde med gjest. Ruta svarer hvem som kan sende
           (arrangøren, admin, og verten for sine egne gjester), så seksjonen
           står utenfor arrangør-sjekken over. */}
-      <GuestResultSection bundle={bundle} />
+      <GuestResultSection bundle={bundle} scores={localScores} />
 
       {errorText ? (
         <Text style={ui.muted} testID="game-stale">
