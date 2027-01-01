@@ -237,7 +237,7 @@ const registrationRejectedSchema = z.object({
   // reason = free-text DB content (admin rejection), rendered verbatim.
   // reason_code = app-generated reason, localised at render time (#583).
   reason: z.string().optional(),
-  reason_code: z.enum(['team_removed']).optional(),
+  reason_code: z.enum(['team_removed', 'captain_withdrew']).optional(),
 });
 
 // registration_expired: spillet startet før admin fikk avgjort forespørselen

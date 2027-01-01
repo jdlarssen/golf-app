@@ -413,7 +413,8 @@ export async function withdrawSelf(
  *     Feiler steg 1, er ingenting skrevet. Et nytt forsøk etter en feil i steg
  *     2 eller 3 hopper over steg 1 (raden er alt trukket) og fullfører resten,
  *     og cachen tømmes ved feilen, så spillerlista ikke viser en gammel tilstand.
- *   - De som mistet invitasjonen får det eksisterende `team_removed`-varselet.
+ *   - De som mistet invitasjonen får `registration_rejected` med
+ *     `captain_withdrew`: kapteinen gikk, ingen fjernet dem (#3192).
  *     Gjestene får ingen varsel: de har ingen innboks.
  *
  * Kappløpet der en lagkamerat takker ja i samme øyeblikk er kjent og sjeldent:
@@ -531,8 +532,8 @@ async function withdrawCaptainPreStart(
   // the captain's team seats are free now for solo players on the list.
   await promoteWaitlist(game.id);
 
-  // Best-effort: de som mistet invitasjonen får vite det. Samme varsel som når
-  // kapteinen fjerner noen fra laget; ingen ny varseltype (eierens valg A).
+  // Best-effort: de som mistet invitasjonen får vite det. Samme varseltype som når
+  // kapteinen fjerner noen fra laget (eierens valg A), med sin egen grunn.
   const notified = await Promise.allSettled(
     unanswered.map((c) =>
       notify({
@@ -541,14 +542,14 @@ async function withdrawCaptainPreStart(
         payload: {
           game_id: game.id,
           game_name: game.name,
-          reason_code: 'team_removed',
+          reason_code: 'captain_withdrew',
         },
       }),
     ),
   );
   for (const r of notified) {
     if (r.status === 'rejected') {
-      console.error('[withdrawSelf] team_removed notify failed', r.reason);
+      console.error('[withdrawSelf] captain_withdrew notify failed', r.reason);
     }
   }
 

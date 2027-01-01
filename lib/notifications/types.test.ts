@@ -223,6 +223,16 @@ describe('parseNotificationPayload', () => {
       });
       expect(result.payload.withdrawn_player_name).toBe('Per');
     });
+
+    it('#3192: what happened on the team is kept', () => {
+      const game = { game_id: validUuid, game_name: 'Sommercup' };
+      expect(
+        parseNotificationPayload('team_member_withdrew', { ...game, game_short_id: validShortId, said_no: true }).payload.said_no,
+      ).toBe(true);
+      expect(
+        parseNotificationPayload('registration_rejected', { ...game, reason_code: 'captain_withdrew' }).payload.reason_code,
+      ).toBe('captain_withdrew');
+    });
   });
 
   describe('game_moved (#2480)', () => {
