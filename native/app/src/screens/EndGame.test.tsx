@@ -1868,7 +1868,7 @@ describe('EndGame', () => {
       expect(screen.queryByText(STANDS)).toBeNull();
     });
 
-    it('et varsel bytter runde i samme skjerm: slagene fra den forrige brukes ikke', async () => {
+    it('slagene lista hentet, hører til runden: står en annen runde i skjermen, brukes de ikke', async () => {
       await toList((id) => (hole) => id !== MATE || hole !== 5, true);
       await screen.findByTestId('end-game-open-holes');
       mockSeed.mockImplementation(() => new Promise<number>(() => undefined));

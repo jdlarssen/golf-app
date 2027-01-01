@@ -277,7 +277,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [confirming, setConfirming] = useState(false);
-  // #3209: slagene lista hentet sist, til bekreftelsen. Et varsel kan bytte runde i samme skjerm.
+  // #3209: slagene lista hentet sist, til bekreftelsen. Knyttet til runden, så de aldri brukes i en annen.
   const [listed, setListed] = useState<{ gameId: string; scores: RoundStrokes } | null>(null);
   // Førte hull, og leverte kort som mangler hull, fra purrerutas svar. Null = vi vet det ikke.
   const [holes, setHoles] = useState<HoleCounts | null>(null);
