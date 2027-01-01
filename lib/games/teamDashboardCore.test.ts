@@ -1610,6 +1610,59 @@ describe('#3192: a captain the organiser took off the round', () => {
     });
   });
 
+  describe('a teammate the captain removes is told what they have left', () => {
+    const told = async (seats: [string, number][], captain: TableRow = {}, fail = false) => {
+      const db = round(captain, { seats });
+      if (fail) failSeatReadAfterRemoval(db);
+      expect(await removeTeamMemberCore(CAPTAIN_ID, { shortId: SHORT_ID, requestId: CHILD_REQUEST_ID })).toEqual({ ok: true });
+      return {
+        reasons: notifyMock.mock.calls.map(([sent]) => {
+          const n = sent as { userId: string; kind: string; payload: { reason_code: string } };
+          return [n.userId, n.kind, n.payload.reason_code];
+        }),
+        seated: db.tables.game_players!.some((p) => p.user_id === MATE_ID),
+      };
+    };
+    /** Only the read that asks for the teammate's seat once their request is gone. */
+    const failSeatReadAfterRemoval = (db: ReturnType<typeof round>) => {
+      const from = db.from;
+      db.from = (table) => {
+        const query = from(table);
+        const select = query.select!;
+        const gone = db.tables.game_registration_requests!.length === 1;
+        query.select = (...args: never[]) => {
+          if (gone && table === 'game_players' && String(args[0]) === 'user_id') {
+            query.maybeSingle = async () => ({ data: null, error: DB_ERR });
+          }
+          return select(...args);
+        };
+        return query;
+      };
+    };
+    const STAYS = { reasons: [[MATE_ID, 'registration_rejected', 'team_removed_still_in_round']], seated: true };
+    const LEAVES = { reasons: [[MATE_ID, 'registration_rejected', 'team_removed']], seated: false };
+
+    it('the seat went with the team', async () => {
+      expect(await told([[CAPTAIN_ID, 1], [MATE_ID, 1]])).toEqual(LEAVES);
+    });
+
+    it('they had no seat', async () => {
+      expect(await told([[CAPTAIN_ID, 1]])).toEqual(LEAVES);
+    });
+
+    it('they have a seat on another team', async () => {
+      expect(await told([[CAPTAIN_ID, 1], [MATE_ID, 2]])).toEqual(STAYS);
+    });
+
+    it('they have a seat, and the captain waits for the organiser', async () => {
+      expect(await told([[MATE_ID, 2]], { status: 'pending' })).toEqual(STAYS);
+    });
+
+    it('a seat that could not be read is not guessed: removed, and no notice', async () => {
+      expect(await told([[CAPTAIN_ID, 1], [MATE_ID, 2]], {}, true)).toEqual({ reasons: [], seated: true });
+    });
+  });
+
   it('a captain who waits for the organiser can still remove one', async () => {
     const db = round({ status: 'pending' }, { mate: { status: 'pending' }, seats: [] });
     expect(await removeTeamMemberCore(CAPTAIN_ID, { shortId: SHORT_ID, requestId: CHILD_REQUEST_ID })).toEqual({ ok: true });

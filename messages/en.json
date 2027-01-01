@@ -224,10 +224,12 @@
       },
       "registrationRejected": {
         "title": "You didn''t get a spot in {gameName}",
+        "titleOffTeam": "You are no longer on the team",
         "detail": "{reason}",
         "defaultReason": "Sorry, your registration wasn't approved",
         "reasonCodes": {
           "team_removed": "The captain removed you from the team.",
+          "team_removed_still_in_round": "The captain removed you from the team. You are still in the round.",
           "captain_withdrew": "The captain withdrew, and the invitation is no longer valid."
         }
       },
