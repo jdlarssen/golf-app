@@ -34,6 +34,8 @@ type Props = Omit<FieldsetHTMLAttributes<HTMLFieldSetElement>, 'children'> & {
    * name a bottom sheet's title already says (#2457).
    */
   legendHidden?: boolean;
+  /** The kicker starts where the children do: outside the wizard, where no column is pulled out (#3174). */
+  legendFlush?: boolean;
 };
 
 /**
@@ -65,12 +67,13 @@ export function FormSection({
   description,
   legendSpacing = 'default',
   legendHidden = false,
+  legendFlush = false,
   className = '',
   ...rest
 }: Props) {
   const legendClass = legendHidden
     ? 'sr-only'
-    : `px-1 pb-2 ${legendSpacing === 'tight' ? 'pt-4' : 'pt-[18px]'} font-sans text-xs font-semibold leading-[normal] text-muted`;
+    : `${legendFlush ? '' : 'px-1 '}pb-2 ${legendSpacing === 'tight' ? 'pt-4' : 'pt-[18px]'} font-sans text-xs font-semibold leading-[normal] text-muted`;
   return (
     <fieldset {...rest} className={`min-w-0 ${className}`}>
       {aside ? (
