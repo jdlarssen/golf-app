@@ -56,11 +56,11 @@ export async function addGuestToGame(
     ? `/admin/games/${gameId}`
     : `/games/${gameId}/spillere`;
 
-  const { data: game } = await supabase
+  const { data: game, error: gameError } = await supabase
     .from('games')
     .select(`id, status, game_mode, mode_config, is_round_card, source_game_id, tournament_id, ${TEE_EMBED}`)
     .eq('id', gameId)
-    .single<{
+    .maybeSingle<{
       id: string;
       status: string;
       game_mode: string;
@@ -70,6 +70,10 @@ export async function addGuestToGame(
       tournament_id: string | null;
       tee_boxes: TeeBoxRatings | null;
     }>();
+  if (gameError) {
+    console.error('[addGuestToGame] game read failed', { gameId, gameError });
+    redirect({ href: rosterErrorHref(detailPath, 'db_players'), locale });
+  }
   if (!game) {
     redirect({ href: rosterErrorHref(detailPath, 'not_found'), locale });
   }
@@ -85,11 +89,15 @@ export async function addGuestToGame(
   // 2) — samme tak og samme aktiv-telling som addExistingPlayerToGame (#2059).
   const cap = organizerPlayerCap(game.game_mode, game.mode_config);
   if (cap !== null) {
-    const { count } = await supabase
+    const { count, error: countError } = await supabase
       .from('game_players')
       .select('user_id', { count: 'exact', head: true })
       .eq('game_id', gameId)
       .is('withdrawn_at', null);
+    if (countError) {
+      console.error('[addGuestToGame] roster count failed', { gameId, countError });
+      redirect({ href: rosterErrorHref(detailPath, 'db_players'), locale });
+    }
     if (isRosterFull(cap, count ?? 0)) {
       redirect({ href: rosterErrorHref(detailPath, 'game_full'), locale });
     }

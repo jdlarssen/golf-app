@@ -75,11 +75,11 @@ export async function removePlayerFromGame(
     redirect({ href: rosterErrorHref(detailPath, 'remove_missing_user'), locale });
   }
 
-  const { data: game } = await supabase
+  const { data: game, error: gameError } = await supabase
     .from('games')
     .select('status, tournament_id, is_round_card, source_game_id, game_mode, mode_config')
     .eq('id', gameId)
-    .single<{
+    .maybeSingle<{
       status: GameStatus;
       tournament_id: string | null;
       is_round_card: boolean;
@@ -87,6 +87,10 @@ export async function removePlayerFromGame(
       game_mode: GameMode;
       mode_config: unknown;
     }>();
+  if (gameError) {
+    console.error('[removePlayerFromGame] game read failed', { gameId, gameError });
+    redirect({ href: rosterErrorHref(detailPath, 'db_players'), locale });
+  }
   if (!game) redirect({ href: rosterErrorHref(detailPath, 'not_found'), locale });
   const locked = await removalLocked(getAdminClient(), gameId, game, playerUserId, ctx.isAdmin).catch(readFailed);
   if (locked !== false) redirect({ href: rosterErrorHref(detailPath, locked ? 'cup_roster_locked' : 'db_players'), locale });

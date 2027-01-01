@@ -136,6 +136,23 @@ describe('addGuestToGame — a cup group\'s scorecard and its matches (#3174)', 
   });
 });
 
+describe('addGuestToGame — a read that fails (#3199)', () => {
+  const DOWN = { data: null, error: { message: 'nede' } };
+  it.each([
+    ['the round cannot be read', [DOWN], 'db_players'],
+    ['the round is gone', [{ data: null, error: null }], 'not_found'],
+    ['the players cannot be counted', [gameRow('patsome', { team_size: 2 }), DOWN], 'db_players'],
+  ])('%s → no guest is made', async (_what, reads, code) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    supabaseMock = buildSupabaseMock([ADMIN_ROLE_READ, ...reads], {}, { strictSingle: true });
+    authedAsAdmin();
+    const { addGuestToGame } = await import('./guestPlayerActions');
+    await expect(addGuestToGame(GAME_ID, guestForm())).rejects.toBeInstanceOf(RedirectError);
+    expect(lastRedirect()).toBe(`/admin/games/${GAME_ID}?error=${code}`);
+    expect(createGuestPlayerMock).not.toHaveBeenCalled();
+  });
+});
+
 describe('addGuestToGame — format-taket (#2059)', () => {
   it('patsome med 40 aktive → game_full, ingen gjest opprettes', async () => {
     supabaseMock = buildSupabaseMock([

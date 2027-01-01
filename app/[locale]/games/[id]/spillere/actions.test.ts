@@ -103,6 +103,16 @@ beforeEach(() => {
 });
 
 describe('removePlayerFromGame', () => {
+  it.each([
+    ['cannot be read', { data: null, error: { message: 'nede' } }, 'db_players'],
+    ['is gone', { data: null, error: null }, 'not_found'],
+  ])('the round %s: nobody is removed', async (_what, game, code) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    serverMock = buildSupabaseMock([game], {}, { strictSingle: true });
+    expect(await runRemove()).toBe(`/games/${GAME_ID}/spillere?error=${code}`);
+    expect(deleteCalls()).toHaveLength(0);
+  });
+
   it('cup-kamp før start + arrangør → cup_roster_locked uten DELETE', async () => {
     serverMock = buildSupabaseMock([
       { data: { status: 'scheduled', tournament_id: TOURNAMENT_ID }, error: null },

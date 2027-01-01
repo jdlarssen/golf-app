@@ -1586,3 +1586,28 @@ describe('startScheduledGameAction (#2207)', () => {
     expect(lastRedirect()).toBe('/games/game-1?error=rotation_player_count&mode=wolf&count=2');
   });
 });
+
+describe('the round cannot be read → «prøv igjen», and only a round that is gone is «not found» (#3199)', () => {
+  const DOWN = { data: null, error: { message: 'nede' } };
+  const GONE = { data: null, error: null };
+  const buttons = [
+    ['adminApproveScorecard', 'db_players'],
+    ['reopenScorecard', 'db_players'],
+    ['adminWithdrawPlayer', 'db_players'],
+    ['adminUndoWithdraw', 'db_players'],
+    ['reopenGame', 'db_game'],
+  ] as const;
+
+  it.each(buttons.flatMap(([button, code]) => [
+    [button, 'cannot be read', DOWN, code] as const,
+    [button, 'is gone', GONE, 'not_found'] as const,
+  ]))('%s: the round %s', async (button, _what, game, code) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    supabaseMock = buildSupabaseMock([{ data: { is_admin: true, name: 'Admin' }, error: null }, game], {}, { strictSingle: true });
+    (supabaseMock.auth.getUser as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { user: { id: 'admin-1' } } });
+    const actions = await import('./actions');
+    await expect(actions[button]('game-1', 'user-a')).rejects.toBeInstanceOf(RedirectError);
+    expect(lastRedirect()).toBe(`/admin/games/game-1?error=${code}`);
+    expect(supabaseMock.__fromCalls.some((c) => c.method === 'update')).toBe(false);
+  });
+});

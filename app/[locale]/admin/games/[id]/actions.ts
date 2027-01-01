@@ -189,11 +189,15 @@ export async function adminApproveScorecard(
     if (!review?.ok) redirect({ href: rosterErrorHref(detailPath, 'db_players'), locale });
   }
 
-  const { data: game } = await supabase
+  const { data: game, error: gameError } = await supabase
     .from('games')
     .select('status')
     .eq('id', gameId)
-    .single<{ status: 'draft' | 'scheduled' | 'active' | 'finished' }>();
+    .maybeSingle<{ status: 'draft' | 'scheduled' | 'active' | 'finished' }>();
+  if (gameError) {
+    console.error('[adminApproveScorecard] game read failed', { gameId, gameError });
+    redirect({ href: rosterErrorHref(detailPath, 'db_players'), locale });
+  }
   if (!game) redirect({ href: rosterErrorHref(detailPath, 'not_found'), locale });
   if (game.status !== 'active') {
     redirect({ href: rosterErrorHref(detailPath, 'not_active'), locale });
@@ -397,11 +401,15 @@ export async function reopenScorecard(gameId: string, playerUserId: string) {
   const { supabase, user, name, actorName, detailPath } =
     await loadAdminOrCreatorContext(gameId);
 
-  const { data: game } = await supabase
+  const { data: game, error: gameError } = await supabase
     .from('games')
     .select('name, status, game_mode, mode_config')
     .eq('id', gameId)
-    .single<{ name: string; status: GameStatus; game_mode: GameMode; mode_config: unknown }>();
+    .maybeSingle<{ name: string; status: GameStatus; game_mode: GameMode; mode_config: unknown }>();
+  if (gameError) {
+    console.error('[reopenScorecard] game read failed', { gameId, gameError });
+    redirect({ href: rosterErrorHref(detailPath, 'db_players'), locale });
+  }
   if (!game) redirect({ href: rosterErrorHref(detailPath, 'not_found'), locale });
   if (game.status !== 'active') {
     redirect({ href: rosterErrorHref(detailPath, 'not_active'), locale });
@@ -451,11 +459,15 @@ export async function adminWithdrawPlayer(gameId: string, userId: string) {
   const { supabase, user, actorName, detailPath } =
     await loadAdminOrCreatorContext(gameId);
 
-  const { data: game } = await supabase
+  const { data: game, error: gameError } = await supabase
     .from('games')
     .select('id, name, status, game_mode, mode_config')
     .eq('id', gameId)
-    .single<{ id: string; name: string; status: GameStatus; game_mode: GameMode; mode_config: unknown }>();
+    .maybeSingle<{ id: string; name: string; status: GameStatus; game_mode: GameMode; mode_config: unknown }>();
+  if (gameError) {
+    console.error('[adminWithdrawPlayer] game read failed', { gameId, gameError });
+    redirect({ href: rosterErrorHref(detailPath, 'db_players'), locale });
+  }
   if (!game) redirect({ href: rosterErrorHref(detailPath, 'not_found'), locale });
   if (game.status !== 'active') redirect({ href: rosterErrorHref(detailPath, 'not_active'), locale });
   if (!supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config))) redirect({ href: detailPath, locale });
@@ -523,11 +535,15 @@ export async function adminUndoWithdraw(gameId: string, userId: string) {
   const { supabase, user, actorName, detailPath } =
     await loadAdminOrCreatorContext(gameId);
 
-  const { data: game } = await supabase
+  const { data: game, error: gameError } = await supabase
     .from('games')
     .select('id, name, status, game_mode, mode_config')
     .eq('id', gameId)
-    .single<{ id: string; name: string; status: GameStatus; game_mode: GameMode; mode_config: unknown }>();
+    .maybeSingle<{ id: string; name: string; status: GameStatus; game_mode: GameMode; mode_config: unknown }>();
+  if (gameError) {
+    console.error('[adminUndoWithdraw] game read failed', { gameId, gameError });
+    redirect({ href: rosterErrorHref(detailPath, 'db_players'), locale });
+  }
   if (!game) redirect({ href: rosterErrorHref(detailPath, 'not_found'), locale });
   if (game.status !== 'active') redirect({ href: rosterErrorHref(detailPath, 'not_active'), locale });
   if (!supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config))) redirect({ href: detailPath, locale });
@@ -586,11 +602,11 @@ export async function reopenGame(gameId: string) {
   const { supabase, user, name, actorName } = await loadAdminContext();
   const detailPath = `/admin/games/${gameId}`;
 
-  const { data: game } = await supabase
+  const { data: game, error: gameError } = await supabase
     .from('games')
     .select('id, name, status, tournament_id, source_game_id, tournament:tournaments(status)')
     .eq('id', gameId)
-    .single<{
+    .maybeSingle<{
       id: string;
       name: string;
       status: GameStatus;
@@ -598,6 +614,10 @@ export async function reopenGame(gameId: string) {
       source_game_id: string | null;
       tournament: { status: string } | null;
     }>();
+  if (gameError) {
+    console.error('[reopenGame] game read failed', { gameId, gameError });
+    redirect({ href: `${detailPath}?error=db_game`, locale });
+  }
   if (!game) redirect({ href: `${detailPath}?error=not_found`, locale });
   if (game.status !== 'finished') {
     redirect({ href: `${detailPath}?error=not_finished`, locale });
