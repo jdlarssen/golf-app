@@ -1010,10 +1010,10 @@ describe('GameHome — startbilletten (#2255)', () => {
   });
 
   it.each([
-    ['cup-1', undefined, /^Lag\s2$/], // #3199: flighten er 1 for alle gruppene i cupen
-    ['cup-1', { 1: 'Rød', 2: 'Blå' }, /^Blå$/], // cupens egne lagnavn
-    [null, undefined, /^Flight\s1 · Lag\s2$/],
-  ])('før start viser spillerlista flighten bare utenfor en cup (%s, %s)', async (tournamentId, cupTeamNames, marks) => {
+    ['cup-1', undefined, /^Lag\s2$/, 'Lag: 1'], // #3199: flighten er 1 for alle gruppene i cupen
+    ['cup-1', { 1: 'Rød', 2: 'Blå' }, /^Blå$/, 'Lag: Rød'], // cupens egne lagnavn
+    [null, undefined, /^Flight\s1 · Lag\s2$/, 'Lag: 1'],
+  ])('før start viser spillerlista flighten bare utenfor en cup (%s, %s)', async (tournamentId, cupTeamNames, marks, myTeam) => {
     mockState.bundle = homeBundle({
       game: { id: 'game-1', status: 'scheduled', gameMode: 'best_ball', modeConfig: { kind: 'best_ball', team_size: 2, teams_count: 2 }, tournamentId, cupTeamNames },
       players: [homePlayer({ userId: 'me', teamNumber: 1, flightNumber: 1 }), homePlayer({ userId: 'ola', teamNumber: 2, flightNumber: 1 })],
@@ -1025,6 +1025,7 @@ describe('GameHome — startbilletten (#2255)', () => {
     );
     await screen.findByTestId('game-ticket');
     expect(screen.getByTestId('roster-marks-ola')).toHaveTextContent(marks);
+    expect(screen.getByTestId('ticket-slot').props.accessibilityLabel).toBe(myTeam);
   });
 
   it('før start i en cup-kamp går «Trekk meg fra cupen» til cupens egen skjerm, også fra en avledet (#2752)', async () => {

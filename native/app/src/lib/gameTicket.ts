@@ -65,6 +65,8 @@ const SEPARATOR = ' · ';
 export type TicketSlot =
   | { kind: 'team'; number: number }
   | { kind: 'side'; number: number }
+  /** #3199: the team's name, for a match in a cup. The same name as in the player list. */
+  | { kind: 'named'; name: string }
   | { kind: 'flight'; number: number; of: number }
   | { kind: 'players'; count: number };
 
@@ -76,7 +78,8 @@ function isKnownMode(mode: string): mode is GameMode {
 }
 
 /**
- * Felt 2. Lag først (lagformat, eller side i matchplay), så flight når runden
+ * Felt 2. Lag først (lagformat, eller side i matchplay; med navn når cupen eller
+ * matchen har det, i samme rekkefølge som spillerlista), så flight når runden
  * er delt i flere flighter, ellers antall spillere. Trukne spillere står ikke
  * på banen og telles ikke, heller ikke som en egen flight.
  */
@@ -92,12 +95,14 @@ export function ticketSlot(
     if (isMatchplayFamily(mode)) {
       // En side i duellen er 1 eller 2. Alt annet er ikke en side (#1880).
       if (me.teamNumber === 1 || me.teamNumber === 2) {
-        return { kind: 'side', number: me.teamNumber };
+        const name = (bundle.game.cupTeamNames ?? bundle.game.teamNames)?.[me.teamNumber];
+        return name ? { kind: 'named', name } : { kind: 'side', number: me.teamNumber };
       }
     } else {
       const teamSize = expectedTeamSize(bundle.game.modeConfig as { team_size?: number } | null);
       if (modeRequiresTeamNumber(mode, teamSize)) {
-        return { kind: 'team', number: me.teamNumber };
+        const name = bundle.game.cupTeamNames?.[me.teamNumber];
+        return name ? { kind: 'named', name } : { kind: 'team', number: me.teamNumber };
       }
     }
   }
@@ -113,8 +118,10 @@ export function ticketSlot(
 }
 
 /** Etiketten og verdien felt 2 tegner: «Flight» over «2 av 3». */
-export function slotField(slot: TicketSlot): { label: string; value: string } {
+export function slotField(slot: TicketSlot): { label: string; value: string; isName?: boolean } {
   switch (slot.kind) {
+    case 'named':
+      return { label: TICKET_TEXT.team, value: slot.name, isName: true };
     case 'team':
       return { label: TICKET_TEXT.team, value: String(slot.number) };
     case 'side':

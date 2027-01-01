@@ -400,7 +400,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   });
   const fields: TicketField[] = [
     { label: TICKET_TEXT.start, value: start.value, sub: start.sub, a11y: start.a11y, testID: 'ticket-start' },
-    { label: slot.label, value: slot.value, a11y: fieldA11y(slot.label, slot.value), testID: 'ticket-slot' },
+    { ...slot, a11y: fieldA11y(slot.label, slot.value), testID: 'ticket-slot' },
     {
       label: TICKET_TEXT.strokes,
       value: strokes,
