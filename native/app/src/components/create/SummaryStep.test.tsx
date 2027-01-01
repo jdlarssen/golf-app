@@ -34,9 +34,11 @@ describe('SummaryStep', () => {
     expect(screen.getByTestId('create-name').props.value).toBe('Lørdagsrunden');
     expect(screen.queryByTestId('advanced-field')).toBeNull();
     expect(screen.getByTestId('create-advanced-toggle').props.accessibilityState).toMatchObject({ expanded: false });
+    expect(screen.getByTestId('create-advanced-toggle')).toHaveTextContent('Vis avanserte innstillinger+');
     await fireEvent.press(screen.getByTestId('create-advanced-toggle'));
     expect(screen.getByTestId('advanced-field')).toBeTruthy();
     expect(screen.getByTestId('create-advanced-toggle').props.accessibilityState).toMatchObject({ expanded: true });
+    expect(screen.getByTestId('create-advanced-toggle')).toHaveTextContent('Skjul avanserte innstillinger–');
     await fireEvent.press(screen.getByTestId('create-advanced-toggle'));
     expect(screen.queryByTestId('advanced-field')).toBeNull();
   });
