@@ -1,5 +1,6 @@
 'use client';
 
+import type { ErrorInfo } from 'next/error';
 import { ErrorScreen } from '@/components/ui/ErrorScreen';
 
 /**
@@ -7,17 +8,11 @@ import { ErrorScreen } from '@/components/ui/ErrorScreen';
  * the e-mails to «Kontakt oss» and its actions send a reply or mark one
  * handled, so a thrown read or write never reaches the admin as a raw 500.
  */
-export default function ContactError({
-  error,
-  unstable_retry,
-}: {
-  error: Error & { digest?: string };
-  unstable_retry: () => void;
-}) {
+export default function ContactError({ error, retry }: ErrorInfo) {
   return (
     <ErrorScreen
       error={error}
-      retry={unstable_retry}
+      retry={retry}
       back={{ href: '/admin', labelKey: 'toHome' }}
       context="admin-contact-error-boundary"
     />

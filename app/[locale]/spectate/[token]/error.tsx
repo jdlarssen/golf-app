@@ -1,5 +1,6 @@
 'use client';
 
+import type { ErrorInfo } from 'next/error';
 import { ErrorScreen } from '@/components/ui/ErrorScreen';
 
 /**
@@ -7,17 +8,11 @@ import { ErrorScreen } from '@/components/ui/ErrorScreen';
  * throws fra server-komponenten (f.eks. DB-feil etter token-oppslag).
  * Brukere ser aldri en rå 500 — de får en vennlig melding i stedet.
  */
-export default function SpectateError({
-  error,
-  unstable_retry,
-}: {
-  error: Error & { digest?: string };
-  unstable_retry: () => void;
-}) {
+export default function SpectateError({ error, retry }: ErrorInfo) {
   return (
     <ErrorScreen
       error={error}
-      retry={unstable_retry}
+      retry={retry}
       back={{ href: '/', labelKey: 'toHome' }}
       context="spectate-error-boundary"
     />

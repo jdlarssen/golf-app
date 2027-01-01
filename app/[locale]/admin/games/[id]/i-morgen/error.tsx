@@ -1,5 +1,6 @@
 'use client';
 
+import type { ErrorInfo } from 'next/error';
 import { useParams } from 'next/navigation';
 import { ErrorScreen } from '@/components/ui/ErrorScreen';
 
@@ -9,20 +10,14 @@ import { ErrorScreen } from '@/components/ui/ErrorScreen';
  * thrown read never reaches the organiser as a raw 500. «Til spillet» goes
  * back to the game page.
  */
-export default function TomorrowError({
-  error,
-  unstable_retry,
-}: {
-  error: Error & { digest?: string };
-  unstable_retry: () => void;
-}) {
+export default function TomorrowError({ error, retry }: ErrorInfo) {
   const params = useParams<{ id?: string }>();
   const id = typeof params?.id === 'string' ? params.id : undefined;
 
   return (
     <ErrorScreen
       error={error}
-      retry={unstable_retry}
+      retry={retry}
       back={id ? { href: `/games/${id}`, labelKey: 'toGame' } : { href: '/', labelKey: 'toHome' }}
       context="tomorrow-error-boundary"
     />

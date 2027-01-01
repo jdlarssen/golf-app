@@ -1,5 +1,6 @@
 'use client';
 
+import type { ErrorInfo } from 'next/error';
 import { ErrorScreen } from '@/components/ui/ErrorScreen';
 
 /**
@@ -11,17 +12,11 @@ import { ErrorScreen } from '@/components/ui/ErrorScreen';
  * merkede 404-en; dette fanger det uventede: Supabase-hikke i oppslagene eller
  * en throw fra en av de fire parallelle lesingene.
  */
-export default function CupBliMedError({
-  error,
-  unstable_retry,
-}: {
-  error: Error & { digest?: string };
-  unstable_retry: () => void;
-}) {
+export default function CupBliMedError({ error, retry }: ErrorInfo) {
   return (
     <ErrorScreen
       error={error}
-      retry={unstable_retry}
+      retry={retry}
       back={{ href: '/', labelKey: 'toHome' }}
       context="cup-bli-med-error-boundary"
     />

@@ -1,5 +1,6 @@
 'use client';
 
+import type { ErrorInfo } from 'next/error';
 import { ErrorScreen } from '@/components/ui/ErrorScreen';
 
 /**
@@ -8,17 +9,11 @@ import { ErrorScreen } from '@/components/ui/ErrorScreen';
  * `games/[id]/layout.tsx` (som game-grensen ikke dekker). Feil i selve
  * `[locale]/layout.tsx` bobler videre til `app/global-error.tsx`.
  */
-export default function LocaleError({
-  error,
-  unstable_retry,
-}: {
-  error: Error & { digest?: string };
-  unstable_retry: () => void;
-}) {
+export default function LocaleError({ error, retry }: ErrorInfo) {
   return (
     <ErrorScreen
       error={error}
-      retry={unstable_retry}
+      retry={retry}
       back={{ href: '/', labelKey: 'toHome' }}
       context="locale-error-boundary"
     />
