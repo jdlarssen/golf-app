@@ -14,6 +14,7 @@ import { READY_TEXT, SEATS_TEXT, SUMMARY_TEXT } from '../../lib/readyCopy';
 import { FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 import { ChevronIcon } from '../icons/Icons';
+import { useWrappingRow } from '../LineText';
 import { DesignSwitch, listSwitchOffColor } from '../DesignSwitch';
 import { SettingsSheet } from './SettingsSheet';
 
@@ -186,10 +187,11 @@ export function SwitchCard({
   testID: string;
 }) {
   const { colors, scheme } = useTheme();
+  const wrap = useWrappingRow();
   return (
     <View style={[styles.list, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <View style={styles.seatRow}>
-        <View style={styles.grow}>
+      <View style={[styles.seatRow, wrap.row]}>
+        <View style={[styles.grow, wrap.text, wrap.text && styles.besideSwitch]}>
           <Text style={[styles.rowTitle, { color: colors.text }]}>{title}</Text>
           <Text style={[styles.rowHint, { color: colors.muted }]}>{hint}</Text>
         </View>
@@ -263,6 +265,7 @@ export function SeatsAndDeadline({
   onWaitlist: (next: boolean) => void;
 }) {
   const { colors, scheme } = useTheme();
+  const wrap = useWrappingRow();
   const [sheetOpen, setSheetOpen] = useState(false);
   // Android viser pickeren som en dialog: først dato, så klokkeslett.
   const [androidMode, setAndroidMode] = useState<'date' | 'time' | null>(null);
@@ -288,8 +291,8 @@ export function SeatsAndDeadline({
       <Kicker>{SEATS_TEXT.kicker}</Kicker>
       <View style={[styles.list, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="seats-and-deadline">
         {canCap ? (
-          <View style={[styles.seatRow]}>
-            <View style={styles.grow}>
+          <View style={[styles.seatRow, wrap.row]} testID="seats-row">
+            <View style={[styles.grow, wrap.text]} testID="seats-text">
               <Text style={[styles.rowTitle, { color: colors.text }]}>{SEATS_TEXT.seatsTitle}</Text>
               {cap === null || flights !== null ? (
                 <Text style={[styles.rowHint, { color: colors.muted }]}>
@@ -337,8 +340,8 @@ export function SeatsAndDeadline({
         {showsWaitlist ? (
           // Tegningen `Nyttspill-forslag-plasser`: tittel og linja under til venstre,
           // bryteren til høyre, som radene over.
-          <View style={[styles.seatRow, { borderTopWidth: 1, borderTopColor: colors.divider }]}>
-            <View style={styles.grow}>
+          <View style={[styles.seatRow, wrap.row, { borderTopWidth: 1, borderTopColor: colors.divider }]} testID="waitlist-row">
+            <View style={[styles.grow, wrap.text, wrap.text && styles.besideSwitch]} testID="waitlist-text">
               <Text style={[styles.rowTitle, { color: colors.text }]}>{SEATS_TEXT.waitlistTitle}</Text>
               <Text style={[styles.rowHint, { color: colors.muted }]}>{SEATS_TEXT.waitlistHint}</Text>
             </View>
@@ -480,6 +483,9 @@ const styles = StyleSheet.create({
   settingRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 14, paddingVertical: 8 },
   seatRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 64, paddingHorizontal: 14, paddingVertical: 8 },
   grow: { flex: 1, minWidth: 0, gap: 2 },
+  // Bryteren er 52 bred. Med 70 prosent til teksten ble den stående ved siden av på de smaleste
+  // telefonene, og «Venteliste» ble delt.
+  besideSwitch: { flexBasis: '80%' },
   rowTitle: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold },
   rowHint: { ...interLine(12, 15, { multiline: true }), fontFamily: FONTS.sans },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 10 },
