@@ -41,9 +41,6 @@ const STATUS_TONE: Record<string, 'success' | 'error' | 'info'> = {
   removed: 'info',
   self: 'error',
   email_required: 'error',
-  invalid_email: 'error',
-  disposable_email: 'error',
-  quota: 'error',
   error: 'error',
 };
 
@@ -57,9 +54,6 @@ type StatusKey =
   | 'removed'
   | 'self'
   | 'email_required'
-  | 'invalid_email'
-  | 'disposable_email'
-  | 'quota'
   | 'error';
 
 /** Section kicker as the artboard spaces it: 18 px above, 8 px below. */
@@ -198,12 +192,10 @@ export default async function VennerPage({
         )}
 
         <GetTheGangCard
-          // A new status remounts the card, so `?status=email_required` opens
-          // the field again and a sent request folds it away.
+          // A new status remounts the card, so a sent request folds the field away.
           key={statusCode ?? ''}
           ownInitials={nameInitials(own.data?.name)}
           sharePath={friendCode ? friendLinkPath(friendCode) : null}
-          emailOpenAtStart={statusCode === 'email_required'}
           addByEmailAction={addFriendByEmail}
           text={{
             title: t('heroTitle'),
@@ -217,6 +209,14 @@ export default async function VennerPage({
             emailPlaceholder: t('addEmailPlaceholder'),
             emailPending: t('addEmailPending'),
             emailAdd: t('addEmailButton'),
+            emailErrors: {
+              self: t('status.self'),
+              email_required: t('status.email_required'),
+              invalid_email: t('status.invalid_email'),
+              disposable_email: t('status.disposable_email'),
+              quota: t('status.quota'),
+              error: t('status.error'),
+            },
           }}
         />
 

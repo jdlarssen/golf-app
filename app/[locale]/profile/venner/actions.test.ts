@@ -6,7 +6,8 @@ import { RedirectError, makeLocaleRedirectMock } from '@/tests/serverActionMocks
  * Type A (0252): the web shell around «Legg til venn på e-post». The rule
  * lives in `lib/friends/friendActionsCore.ts`; what must hold here is that
  * the shell gives one landing for the one answer, hands the after-work to
- * `after`, and never puts the address in the URL.
+ * `after`, and never puts the address in the URL. A refusal is an answer to the
+ * form, not a landing (#3199): a landing empties the field.
  */
 
 const redirectMock = makeLocaleRedirectMock();
@@ -30,11 +31,15 @@ vi.mock('@/lib/friends/friendActionsCore', () => ({
 
 import { addFriendByEmail } from './actions';
 
-async function landing(email: string): Promise<string> {
+function submit(email: string) {
   const form = new FormData();
   form.set('email', email);
+  return addFriendByEmail(null, form);
+}
+
+async function landing(email: string): Promise<string> {
   try {
-    await addFriendByEmail(form);
+    await submit(email);
   } catch (err) {
     if (err instanceof RedirectError) return err.url;
     throw err;
@@ -61,10 +66,11 @@ describe('addFriendByEmail', () => {
   });
 
   it.each(['self', 'invalid_email', 'disposable_email', 'quota', 'error'] as const)(
-    'carries «%s» to the page',
+    'answers «%s» with the address as it was typed',
     async (status) => {
       addByEmailMock.mockResolvedValue(status);
-      expect(await landing('kari@example.com')).toBe(`/profile/venner?status=${status}`);
+      expect(await submit(' Kari@example.com')).toEqual({ status, email: ' Kari@example.com' });
+      expect(redirectMock).not.toHaveBeenCalled();
     },
   );
 
@@ -74,7 +80,7 @@ describe('addFriendByEmail', () => {
   });
 
   it('asks for an address without calling the core when the field is empty', async () => {
-    expect(await landing('   ')).toBe('/profile/venner?status=email_required');
+    expect(await submit('   ')).toEqual({ status: 'email_required', email: '   ' });
     expect(addByEmailMock).not.toHaveBeenCalled();
   });
 });
