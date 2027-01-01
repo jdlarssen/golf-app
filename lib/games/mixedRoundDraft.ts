@@ -81,11 +81,20 @@ export const isDraftReady = (draft: MixedRoundDraft): boolean => emptyStretches(
 
 const holesIn = ({ from, to }: HoleStretch) => to - from + 1;
 
-/** The split used on the fewest holes in the other parts. Level: the first one. */
-function suggestPairing(others: readonly MixedRoundPart[]): FourSeatPairing {
+/** The teams of the nearest best ball before these holes and after them, also when it has some of them. */
+function teamsAround(parts: readonly MixedRoundPart[], { from, to }: HoleStretch): FourSeatPairing[] {
+  const before = parts.filter((part) => part.game === 'best_ball' && part.from < from).at(-1);
+  const after = parts.find((part) => part.game === 'best_ball' && part.to > to);
+  return [before, after].flatMap((part) => (part && 'pairing' in part ? [part.pairing] : []));
+}
+
+/** The split used on the fewest holes in the other parts, without those in `avoid` (two at most). Level: the first one. */
+function suggestPairing(others: readonly MixedRoundPart[], avoid: readonly FourSeatPairing[]): FourSeatPairing {
   const used = (pairing: FourSeatPairing) =>
     others.reduce((sum, part) => sum + ('pairing' in part && part.pairing === pairing ? holesIn(part) : 0), 0);
-  return FOUR_SEAT_PAIRINGS.reduce((best, pairing) => (used(pairing) < used(best) ? pairing : best));
+  return FOUR_SEAT_PAIRINGS.filter((pairing) => !avoid.includes(pairing)).reduce((best, pairing) =>
+    used(pairing) < used(best) ? pairing : best,
+  );
 }
 
 /** What can happen on a level hole or in a level part. Best ball has no choice. */
@@ -101,7 +110,7 @@ export type MixedRoundPartChange = Partial<
 /**
  * The part with one choice changed. Only what no longer fits is reset, and the
  * part is built anew, since the reader refuses a key the game does not have.
- * `others` are the parts the suggestion for new pairs looks at.
+ * `others` are the parts the suggestion for new pairs looks at, in the order of the holes.
  */
 export function changePart(
   part: MixedRoundPart,
@@ -111,7 +120,9 @@ export function changePart(
   const { from, to, game, points } = { ...part, ...change };
   const per = from === to ? 'hole' : (change.per ?? part.per);
   const base = { from, to, per, points };
-  const pairing = change.pairing ?? ('pairing' in part ? part.pairing : suggestPairing(others));
+  const pairing =
+    change.pairing ??
+    ('pairing' in part ? part.pairing : suggestPairing(others, game === 'best_ball' ? teamsAround(others, base) : []));
   if (game === 'best_ball') return { ...base, game, pairing };
   const tie = change.tie ?? ('tie' in part ? part.tie : 'none');
   if (game === 'singles') return { ...base, game, pairing, tie: tie === 'half' ? 'half' : 'none' };
@@ -128,21 +139,31 @@ export function newPart(
   return changePart({ from, to, game: 'all', per: 'hole', tie: 'none', points: 1 }, { game }, others);
 }
 
+const byHole = (parts: readonly MixedRoundPart[]) => [...parts].sort((a, b) => a.from - b.from);
+
 /**
  * The parts with one saved among them. It takes all its holes, and every part
  * that loses some keeps the rest on each side with the rules it had, the one it
- * was made from as well. Two alike next to each other stay two.
+ * was made from as well. Two alike next to each other stay two. Only the teams of
+ * a rest can change: never the same as in the nearest best ball.
  */
 export function putPart(parts: readonly MixedRoundPart[], saved: MixedRoundPart): MixedRoundPart[] {
-  const rest = parts.flatMap((part) => {
-    if (part.to < saved.from || part.from > saved.to) return [part];
+  const isCut = (part: MixedRoundPart) => part.to >= saved.from && part.from <= saved.to;
+  const rests = parts.filter(isCut).flatMap((part) => {
     const sides: HoleStretch[] = [
       { from: part.from, to: saved.from - 1 },
       { from: saved.to + 1, to: part.to },
     ];
     return sides.filter((side) => holesIn(side) > 0).map((side) => changePart(part, side, []));
   });
-  return [...rest, saved].sort((a, b) => a.from - b.from);
+  return rests.reduce(
+    (placed, rest) => {
+      const taken = teamsAround(placed, rest);
+      const same = rest.game === 'best_ball' && taken.includes(rest.pairing);
+      return byHole([...placed, same ? { ...rest, pairing: suggestPairing(placed, taken) } : rest]);
+    },
+    byHole([...parts.filter((part) => !isCut(part)), saved]),
+  );
 }
 
 /** «Bland lagene»: every split moves one step on, so each pair is a team on as many holes as before. */

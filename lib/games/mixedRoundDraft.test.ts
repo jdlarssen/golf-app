@@ -147,6 +147,48 @@ describe('saving a part', () => {
   });
 });
 
+describe('two best balls after each other have different teams', () => {
+  const PAR_3 = { pairing: '14-23' };
+  const teams = (parts: MixedRoundPart[]) =>
+    parts.map((p) => `${p.from}–${p.to} ${p.game === 'all' ? 'all' : p.pairing}`);
+
+  it.each<[string, MixedRoundPart[], MixedRoundPart, string[]]>([
+    ['one hole of another game in the middle', [bestBall(1, 18)], all(12, 12), ['1–11 12-34', '12–12 all', '13–18 13-24']],
+    ['singles in the middle', [bestBall(1, 18)], singles(7, 12), ['1–6 12-34', '7–12 12-34', '13–18 13-24']],
+    ['the saved part keeps its teams, and both rests get new ones', [bestBall(1, 18)], bestBall(5, 9), ['1–4 13-24', '5–9 12-34', '10–18 14-23']],
+    ['the rest after a shorter part', [bestBall(1, 9), all(10, 18)], bestBall(1, 4), ['1–4 12-34', '5–9 13-24', '10–18 all']],
+    ['a rest that differs keeps its teams', [bestBall(1, 9), bestBall(10, 18, PAR_2)], all(8, 12), ['1–7 12-34', '8–12 all', '13–18 13-24']],
+    ['parts nobody touched stay, also when they become neighbours', [bestBall(1, 6), bestBall(7, 12, PAR_2), bestBall(13, 18)], all(7, 12), ['1–6 12-34', '7–12 all', '13–18 12-34']],
+    ['the rests of singles keep their pairs', [singles(1, 18)], all(12, 12), ['1–11 12-34', '12–12 all', '13–18 12-34']],
+  ])('%s', (_name, parts, saved, expected) => {
+    expect(teams(putPart(parts, saved))).toEqual(expected);
+    expect(putPart(putPart(parts, saved), saved)).toEqual(putPart(parts, saved));
+  });
+
+  it('a rest keeps every rule but the teams', () => {
+    const rules = { per: 'part', points: 3 };
+    expect(putPart([bestBall(1, 18, rules)], all(12, 12))[2]).toEqual(bestBall(13, 18, { ...rules, ...PAR_2 }));
+  });
+
+  it.each<[string, MixedRoundPart[], number, number, string]>([
+    ['between two, the third', [bestBall(1, 3), bestBall(7, 9, PAR_2)], 4, 6, '14-23'],
+    ['not the first when it is level', [bestBall(1, 3), bestBall(7, 9, PAR_2), bestBall(13, 15, PAR_3)], 4, 6, '14-23'],
+    ['past a part without teams', [bestBall(1, 3), all(4, 6), singles(10, 18, PAR_2)], 7, 9, '14-23'],
+    ['not the least used when it is next to it', [bestBall(1, 9), bestBall(10, 15, PAR_2), singles(16, 16, PAR_3)], 17, 18, '14-23'],
+    ['over the end of another part', [bestBall(1, 9), bestBall(10, 18, PAR_2)], 8, 12, '14-23'],
+  ])('a new best ball: %s', (_name, parts, from, to, pairing) => {
+    expect(newPart('best_ball', { from, to }, parts)).toMatchObject({ pairing });
+  });
+
+  it('«Bland lagene» keeps them different, through all three splits', () => {
+    const parts = putPart([bestBall(1, 18)], all(12, 12));
+    const once = shuffleTeams(parts);
+    expect(teams(once)).toEqual(['1–11 13-24', '12–12 all', '13–18 14-23']);
+    expect(teams(shuffleTeams(once))).toEqual(['1–11 14-23', '12–12 all', '13–18 12-34']);
+    expect(shuffleTeams(shuffleTeams(once))).toEqual(parts);
+  });
+});
+
 describe('the holes picked on the page', () => {
   it.each<[string, number[], [number, number, boolean]]>([
     ['one tap', [4], [4, 4, true]],
