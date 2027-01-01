@@ -40,11 +40,12 @@ import {
   AppState,
   Linking,
   Platform,
-  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { SearchScrollView } from '../components/KeyboardInset';
+import { NoticeText } from '../components/NoticeText';
 import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -161,7 +162,7 @@ export function NotificationsAndTheme(_props: ScreenProps<'NotificationsAndTheme
   const showPush = push !== null && push !== 'unsupported';
 
   return (
-    <ScrollView
+    <SearchScrollView
       // #1954 D3: luften under innholdet står over systemlinja (navigasjonslinja på Android, hjemindikatoren på iPhone).
       contentContainerStyle={[styles.scroll, { paddingBottom: 32 + insets.bottom, backgroundColor: colors.bg }]}
       testID="notifications-theme-screen"
@@ -183,11 +184,11 @@ export function NotificationsAndTheme(_props: ScreenProps<'NotificationsAndTheme
         ))}
       </SettingList>
       {saveNote ? (
-        <Text style={[ui.error, styles.note]} testID="theme-save-error">
+        <NoticeText style={[ui.error, styles.note]} testID="theme-save-error">
           {saveNote}
-        </Text>
+        </NoticeText>
       ) : null}
-    </ScrollView>
+    </SearchScrollView>
   );
 }
 
