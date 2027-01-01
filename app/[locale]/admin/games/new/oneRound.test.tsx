@@ -120,7 +120,7 @@ describe('GameWizard: one press gives one round', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Klarte ikke å lagre spillet. Prøv igjen om litt.');
   });
 
-  it.each([
+  it.each<[string, CreateGameResult['error'], RegExp]>([
     ['with something else', 'already_created', /^Runden er alt opprettet, med det du fylte inn første gang\. .*Trykk igjen bare hvis du vil ha en runde til\.$/],
     ['as a draft', 'saved_as_draft', /^Runden ligger som utkast i Klubbhuset, og ingen er invitert ennå\. .*Trykk igjen bare hvis du vil ha en runde til\.$/],
   ])('the round is there %s: the form says so, and the next press is another round', async (_label, error, text) => {
@@ -133,7 +133,7 @@ describe('GameWizard: one press gives one round', () => {
     expect(ids()[1]).not.toBe(ids()[0]);
   });
 
-  it.each(['already_created', 'saved_as_draft'])('%s, and the page is closed: «Fortsett» is another round, with all that was filled in', async (error) => {
+  it.each(['already_created', 'saved_as_draft'] as const)('%s, and the page is closed: «Fortsett» is another round, with all that was filled in', async (error) => {
     save.mockResolvedValue({ error });
     const first = open();
     toLastStep();
