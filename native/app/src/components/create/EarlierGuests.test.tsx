@@ -13,7 +13,7 @@ const ANNA: EarlierGuest = { id: 'anna', name: 'Anna', hcpIndex: 24.6, tee: 'D' 
 
 it('kom lista ikke første gang, hentes den på nytt når skjemaet åpnes, og så ikke mer', async () => {
   jest.mocked(fetchEarlierGuests).mockResolvedValueOnce([]).mockResolvedValueOnce([ANNA]);
-  const { result, rerender } = await renderHook(({ isFormOpen }) => useEarlierGuests(isFormOpen), { initialProps: { isFormOpen: false } });
+  const { result, rerender } = await renderHook(({ isFormOpen }: { isFormOpen: boolean }) => useEarlierGuests(isFormOpen), { initialProps: { isFormOpen: false } });
   expect(result.current).toEqual([]);
   await rerender({ isFormOpen: true });
   expect(result.current).toEqual([ANNA]);
@@ -25,7 +25,7 @@ it('kom lista ikke første gang, hentes den på nytt når skjemaet åpnes, og s�
 it('et sent, tomt svar tar ikke bort lista', async () => {
   let late!: (list: EarlierGuest[]) => void;
   jest.mocked(fetchEarlierGuests).mockReturnValueOnce(new Promise((resolve) => (late = resolve))).mockResolvedValueOnce([ANNA]);
-  const { result, rerender } = await renderHook(({ isFormOpen }) => useEarlierGuests(isFormOpen), { initialProps: { isFormOpen: false } });
+  const { result, rerender } = await renderHook(({ isFormOpen }: { isFormOpen: boolean }) => useEarlierGuests(isFormOpen), { initialProps: { isFormOpen: false } });
   await rerender({ isFormOpen: true });
   await act(async () => late([]));
   expect(result.current).toEqual([ANNA]);
