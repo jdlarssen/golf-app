@@ -455,7 +455,7 @@ export function describeStartRefusal(refusal: StartRoundRefusal): string {
     case 'tee_missing':
       return 'Teen mangler. Velg tee og prøv igjen.';
     case 'tee_missing_rating':
-      return 'Den valgte teen mangler rating for en spillers kjønn (M/D/J). Sjekk banen i baneadministrasjonen, eller endre hvilken tee spilleren bruker.';
+      return 'Den valgte teen mangler rating for en spillers kjønn (M/D/J). Legg den inn med «Rett banen» under Baner, eller endre hvilken tee spilleren bruker.';
     case 'no_players':
       return 'Ingen spillere på dette spillet.';
     // #2207: ingen navneliste. Appens egen setning; profilsperren står bare
