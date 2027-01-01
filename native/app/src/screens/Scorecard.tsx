@@ -1075,7 +1075,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
             >
               <Text style={ui.buttonSecondaryText}>Rediger hullene</Text>
             </Tap>
-            {wholeRound ? (
+            {wholeRound && bundle.segmentSibling?.status !== 'finished' ? (
               <Text style={ui.muted} testID="scorecard-whole-round">
                 {WHOLE_ROUND_NOTICE}
               </Text>

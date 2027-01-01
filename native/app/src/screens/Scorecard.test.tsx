@@ -660,6 +660,17 @@ describe('Scorecard', () => {
       expect(screen.getByTestId('round-done-greeting')).toBeTruthy();
     });
 
+    // #3174: leveringen skriver ingenting i et avsluttet spill.
+    it('hull 1–9 er avsluttet: «Lever» står, uten linja om hele runden', async () => {
+      mockState.bundle = half('back9', { ...sibling('front9'), status: 'finished' }) as never;
+      mockState.scores = scored(10, 18);
+
+      await render(scorecardElement('half', jest.fn()));
+
+      await waitFor(() => expect(screen.getByTestId('submit-scorecard')).toBeEnabled());
+      expect(screen.queryByTestId('scorecard-whole-round')).toBeNull();
+    });
+
     // #3174: teksten og knappen følger hullet gruppa sluttet på, også når det er i det andre spillet.
     it.each([
       ['hull 10', '2026-09-01T12:00:00.000Z', 9, 'front9-game'],
