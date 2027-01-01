@@ -297,6 +297,7 @@ describe('TeamDashboardClient — the captain (#2840 del 5)', () => {
     expect(screen.getByTestId('team-picker')).toBeInTheDocument();
     expect(screen.getByTestId('add-friend')).toBeInTheDocument();
     expect(screen.getByTestId('team-add-friend')).toBeDisabled();
+    expect(screen.getByTestId('team-add-friend').closest('.docked-bar')).not.toBeNull();
 
     fireEvent.click(screen.getByTestId('friend-row-u-ingrid'));
     expect(screen.getByTestId('team-add-friend')).toHaveTextContent('Legg Ingrid til på laget');

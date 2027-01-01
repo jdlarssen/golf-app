@@ -948,7 +948,7 @@ function PickScreen({
           onToggle={(f) => setPicked((cur) => (cur === f.id ? null : f.id))}
         />
       )}
-      <div className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] z-20 grid gap-2 border-t border-border bg-bg pt-3">
+      <div className="docked-bar grid gap-2 border-t border-border bg-bg pt-3">
         <Button
           type="button"
           size="large"
