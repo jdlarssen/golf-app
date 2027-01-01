@@ -1644,8 +1644,13 @@ describe('HoleClient — a split cup day that starts on hole 10', () => {
     expect(at(18, [])).toEqual([['Neste hull · 1', '/games/front/holes/1'], deliver]);
   });
 
-  it('hole 12 goes on to hole 13 while 1–9 are left, as in a round of 18', () => {
-    expect(at(12, [])).toEqual([['Neste hull · 13', '/games/g1/holes/13']]);
+  // Nobody has to find hole 18 to deliver.
+  it('hole 12 with all of 10–18 played: the same two buttons as hole 18', () => {
+    expect(at(12, [])).toEqual([['Neste hull · 1', '/games/front/holes/1'], deliver]);
+  });
+
+  it('hole 12 delivers when holes 1–9 are begun', () => {
+    expect(at(12, [1, 2, 3])).toEqual([deliver]);
   });
 
   it.each<[string, number[] | null, string | null]>([

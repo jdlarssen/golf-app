@@ -833,27 +833,42 @@ describe('GameHome — startbilletten (#2255)', () => {
     });
 
     // #3174: gruppa gikk ut på hull 10, og hull 1–9 ligger i det andre spillet.
-    it.each<[string, number[], string]>([
-      ['ikke begynt', [], 'Gå til hull 1'],
-      ['begynt', [1, 2, 3, 4], 'Gå til hull 5'],
-      ['ferdig', [1, 2, 3, 4, 5, 6, 7, 8, 9], 'Gjennomgå og lever'],
-    ])('andre halvdel ført ferdig, første halvdel %s: knappen', async (_what, front, label) => {
+    const { seedGameScores } = require('../data/seedScores') as { seedGameScores: jest.Mock };
+    const back9Full = (front: number[]) => {
       mockState.front = front;
       mockState.bundle = {
         ...homeBundle({ game: { id: 'game-1', gameMode: 'best_ball', holeRange: { from: 10, to: 18 } }, players }),
         segmentSibling: { gameId: 'front9-game', gameMode: 'best_ball', holeSegment: 'front9', mySubmittedAt: null, myTeamNumber: 1 },
       };
       mockState.scores = scoresOn(10, 18);
+    };
+
+    it('andre halvdel ført ferdig, første halvdel ikke begynt: hull 1, med leveringen under', async () => {
+      back9Full([]);
       const navigate = jest.fn();
-
       await open({ navigate });
+      await fireEvent.press(await screen.findByText('Gå til hull 1'));
+      await fireEvent.press(screen.getByText('Gjennomgå og lever'));
+      expect(navigate.mock.calls).toEqual([
+        ['Hole', { gameId: 'front9-game', holeNumber: 1 }],
+        ['Scorecard', { gameId: 'game-1' }],
+      ]);
+    });
 
-      await fireEvent.press(await screen.findByText(label));
-      if (front.length < 9) {
-        expect(navigate).toHaveBeenCalledWith('Hole', { gameId: 'front9-game', holeNumber: front.length + 1 });
-      } else {
-        expect(navigate).toHaveBeenCalledWith('Scorecard', { gameId: 'game-1' });
-      }
+    it.each<[string, number[], boolean]>([
+      ['begynt', [1, 2, 3, 4], true],
+      ['ferdig', [1, 2, 3, 4, 5, 6, 7, 8, 9], true],
+      ['ikke hentet', [], false],
+    ])('andre halvdel ført ferdig, første halvdel %s: leveringen', async (_what, front, online) => {
+      if (!online) seedGameScores.mockImplementation((id: string) => (id === 'front9-game' ? Promise.reject(new Error('uten nett')) : Promise.resolve(0)));
+      back9Full(front);
+      const navigate = jest.fn();
+      await open({ navigate });
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+      expect(screen.queryByText(/^Gå til hull/)).toBeNull();
+      await fireEvent.press(screen.getByText('Gjennomgå og lever'));
+      expect(navigate).toHaveBeenCalledWith('Scorecard', { gameId: 'game-1' });
+      seedGameScores.mockImplementation(async () => 0);
     });
 
     it('andre halvdel starter på hull 10', async () => {

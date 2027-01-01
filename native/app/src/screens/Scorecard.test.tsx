@@ -703,6 +703,16 @@ describe('Scorecard', () => {
         expect(screen.getByTestId('round-done-greeting')).toBeTruthy();
       });
 
+      it('et hull ført på telefonen teller med en gang kortet får fokus, også mens nettet er tregt', async () => {
+        mockState.front = [1, 2, 3, 4, 5, 6, 7, 8];
+        await render(scorecardElement('half', jest.fn()));
+        await waitFor(() => expect(screen.getByTestId('submit-scorecard')).toBeEnabled());
+        seedGameScores.mockImplementation(() => new Promise(() => undefined));
+        mockState.front = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+        await act(async () => { mockFocus.all.forEach((run) => run()); });
+        await waitFor(() => expect(screen.getByTestId('round-done-greeting')).toBeTruthy());
+      });
+
       it('hull ført etter at kortet ble åpnet, teller når kortet får fokus igjen', async () => {
         mockState.front = [];
         await render(scorecardElement('half', jest.fn()));

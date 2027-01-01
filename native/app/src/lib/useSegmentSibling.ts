@@ -6,7 +6,8 @@
 //
 // Egen fil, av samme grunn som `useScoreCatchUp`: `useGameData.ts` skal ikke dra
 // inn `data/realtime` og `data/seedScores`.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import { loadCardBundle, type CardBundle } from '../data/homeHero';
 import { refreshGameBundle, type GameBundle } from '../data/gameBundle';
 import { toRoster } from './roster';
@@ -24,6 +25,11 @@ function myFilledHoles(card: CardBundle, userId: string): number[] {
 export interface SegmentSiblingHoles {
   /** Hullene jeg har ført i den andre halvdelen. `null` uten søsken, og til halvdelen er lest. */
   filled: readonly number[] | null;
+  /**
+   * `filled` når slagene der er hentet, ellers `null`. En annen telefon kan ha ført
+   * dem, så det som ligger her, er ikke nok til å si at et hull er tomt.
+   */
+  known: readonly number[] | null;
   /** Om slagene der er hentet siden skjermen ble åpnet, som i `useScoreCatchUp`. */
   scoresState: ScoresState;
   retry: () => void;
@@ -43,10 +49,13 @@ export function useSegmentSibling(bundle: GameBundle | null, userId: string): Se
     if (card) setShown({ id: siblingId, filled: myFilledHoles(card, userId) });
     return card !== null;
   }, [siblingId, userId]);
-  // Det som alt ligger på telefonen, venter ikke på nettet.
-  useEffect(() => {
-    void Promise.resolve().then(read);
-  }, [read]);
+  // Det som alt ligger på telefonen, venter ikke på nettet. Også når skjermen får
+  // fokus igjen: da kan jeg nettopp ha ført et hull der.
+  useFocusEffect(
+    useCallback(() => {
+      void read();
+    }, [read]),
+  );
 
   const reload = useCallback(async () => {
     if (siblingId) await refreshGameBundle(siblingId).catch(() => undefined);
@@ -54,5 +63,6 @@ export function useSegmentSibling(bundle: GameBundle | null, userId: string): Se
   }, [siblingId, read]);
   const { scoresState, retry } = useScoreCatchUp(siblingId, reload);
 
-  return { filled: shown?.id === siblingId && shown ? shown.filled : null, scoresState, retry };
+  const filled = shown && shown.id === siblingId ? shown.filled : null;
+  return { filled, known: scoresState === 'fetched' ? filled : null, scoresState, retry };
 }

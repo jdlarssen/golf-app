@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 /**
  * Wiring-tests for PrimaryCtaSection's completion counting (#1624 — third
@@ -122,7 +123,7 @@ async function callSection(opts: {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } as any);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return { props: (el as any).props, captured };
+  return { el, props: (el as any).props, captured };
 }
 
 describe('PrimaryCtaSection completion counting (#1624)', () => {
@@ -340,23 +341,30 @@ describe('PrimaryCtaSection on holes 10–18 of a split cup day', () => {
   const on = async (filled: number[], mySubmittedAt: string | null = null) => {
     siblingMock.mockResolvedValueOnce({ gameId: 'front', gameMode: 'greensome_matchplay', holeSegment: 'front9', mySubmittedAt, myTeamNumber: 1 });
     frontMock.mockResolvedValue(new Map([[VIEWER, { filled: new Map(filled.map((hole) => [hole, 0])), newestAt: 0 }]]));
-    const { props } = await callSection({ rows: rowsFor(VIEWER, range(10, 18)), gameMode: 'best_ball', teamScoreOwnerId: null, back9OfCup: true });
-    expect(props.state).toBe('ready_to_submit');
-    return props.sibling;
+    const { el } = await callSection({ rows: rowsFor(VIEWER, range(10, 18)), gameMode: 'best_ball', teamScoreOwnerId: null, back9OfCup: true });
+    return [...renderToStaticMarkup(el).matchAll(/<a[^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map(([, href, text]) => [text, href]);
   };
+  const deliver = ['Gjennomgå og lever', '/games/game-1/submit'];
 
-  it.each([
-    ['none played', [], 1],
-    ['holes 1–4 played', [1, 2, 3, 4], 5],
-  ])('goes to the first open hole of 1–9, %s', async (_label, filled, holeNumber) => {
-    expect(await on(filled)).toMatchObject({ gameId: 'front', holeNumber, mySubmittedAt: null });
+  it('1–9 are not begun: hole 1 in the other game, with the delivery under it', async () => {
+    expect(await on([])).toEqual([['Videre til hull 1 · Greensome', '/games/front/holes/1'], deliver]);
   });
 
   it.each([
+    ['1–9 are begun', [1, 2, 3, 4], null],
     ['1–9 are played', range(1, 9), null],
     ['1–9 are delivered', [], '2026-12-25T10:00:00Z'],
   ])('delivers when %s', async (_label, filled, mySubmittedAt) => {
-    expect(await on(filled, mySubmittedAt)).toBeNull();
+    expect(await on(filled, mySubmittedAt)).toEqual([deliver]);
+  });
+
+  it('delivers when the other game cannot be read', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    siblingMock.mockResolvedValueOnce({ gameId: 'front', gameMode: 'greensome_matchplay', holeSegment: 'front9', mySubmittedAt: null, myTeamNumber: 1 });
+    frontMock.mockRejectedValueOnce(new Error('connection reset'));
+    const { props } = await callSection({ rows: rowsFor(VIEWER, range(10, 18)), gameMode: 'best_ball', teamScoreOwnerId: null, back9OfCup: true });
+    expect(props.sibling).toBeNull();
+    quiet.mockRestore();
   });
 });
 

@@ -455,7 +455,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   const missing = ownMissing + frontLeft;
   // #2752: første halvdel av en delt cup-dag leverer ikke selv: broen står der
   // «Lever» ellers ville stått (#1466). Hele runden leveres fra andre halvdel.
-  const bridge = bridgeHole(bundle, frontNine.filled);
+  const bridge = bridgeHole(bundle, frontNine.known);
   const wholeRound =
     halfForRange(bundle.game.holeRange) === 'back9' &&
     bundle.segmentSibling != null &&

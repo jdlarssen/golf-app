@@ -115,7 +115,7 @@ import { bundleHoleHeader } from '../lib/holeHeader';
 import { holeByHoleKind } from '../lib/holeByHole';
 import { isGroupCard } from '../lib/groupCard';
 import { roundCardAwaitsAdmin, roundCardFromTile } from '../lib/roundCardChoices';
-import { bridgeHole, frontHolesLeft, gameHoleNumbers, isDerivedGame, roundHole, scoresGameId } from '../lib/segmentRound';
+import { bridgeHole, frontStart, gameHoleNumbers, isDerivedGame, scoresGameId } from '../lib/segmentRound';
 import { useSegmentSibling } from '../lib/useSegmentSibling';
 import { buildHeroModel } from '../lib/homeHero';
 import { nameLookup } from '../lib/leaderboardModel';
@@ -178,7 +178,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   const scoresId = bundle ? scoresGameId(bundle.game) : gameId;
   const { scores: localScores, reload } = useLocalScores(scoresId);
   // #2752: den andre halvdelen av en delt cup-dag ligger klar før runden starter.
-  const siblingHoles = useSegmentSibling(bundle, userId).filled;
+  const siblingHoles = useSegmentSibling(bundle, userId).known;
   // #3042 K16-4: en admin som ikke spiller, ser kortene etter runden. Svaret
   // hentes bare når det avgjør porten.
   const viewerIsAdmin = useIsAdmin(userId, bundle != null && roundCardAwaitsAdmin(bundle, userId));
@@ -420,7 +420,8 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   const runningTotal =
     hero?.standing?.total != null && hero.unit ? stubTotal(hero.standing.total, hero.unit) : null;
   const bridge = bridgeHole(bundle, siblingHoles);
-  const firstFrontHole = frontHolesLeft(bundle, siblingHoles)[0];
+  // #3174: hull 10–18 er fulle, og jeg har ikke begynt på 1–9 i det andre spillet.
+  const toFrontNine = me?.player.submittedAt == null ? frontStart(bundle, siblingHoles) : null;
   const stub = ticketStub({
     // #2451: spillerens egen starttid, til venterommet i stubben.
     ownTeeOff: game.status === 'scheduled' ? ownTeeOff(bundle, userId) : null,
@@ -434,8 +435,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     holes,
     locked: lockedHolesFor(roster, userId, cardModeFor(game), holes),
     startType: game.startType,
-    // #3174: hull 10–18 er fulle, og jeg har hull igjen av 1–9 i det andre spillet.
-    bridge: bridge ?? (firstFrontHole === undefined ? null : roundHole(bundle, firstFrontHole)),
+    bridge: bridge ?? toFrontNine,
     host: game.sourceGameId
       ? { gameId: game.sourceGameId, name: bundle.sourceGameName ?? null }
       : null,
@@ -593,6 +593,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
       stub={stub}
       gameId={gameId}
       deliverInGameId={bridge?.deliver ? bridge.gameId : undefined}
+      deliverUnder={toFrontNine !== null}
       courseName={bundle.courseName}
       teeOffAt={game.scheduledTeeOffAt}
       calendarEvent={calendarEvent(bundle, me?.player)}
