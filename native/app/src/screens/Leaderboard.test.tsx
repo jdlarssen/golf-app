@@ -1340,7 +1340,7 @@ describe('ResultView', () => {
     await render(
       <ResultView result={mixedRoundResult()} status="finished" settlement={null} nameOf={(id) => id} />,
     );
-    expect(screen.getByText('Appen kjenner ikke dette formatet ennå.')).toBeTruthy();
+    expect(screen.getByText('Appen kjenner ikke dette formatet ennå. Oppdater appen.')).toBeTruthy();
   });
 });
 
