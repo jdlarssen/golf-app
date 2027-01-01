@@ -3262,10 +3262,12 @@
       "inviteButton": "Send invitasjon",
       "invitePending": "Sender …",
       "inviteHint": "Personen får en invitasjon på e-post og blir med når de logger inn.",
+      "earlierGuests": {
+        "heading": "Gjester fra før",
+        "guest": "{name}, handicap {hcp}",
+        "notAdded": "Trykk «Legg til gjest» først, eller tøm feltene."
+      },
       "guestForm": {
-        "earlierHeading": "Gjester fra før",
-        "earlierGuest": "{name}, handicap {hcp}",
-        "notAdded": "Trykk «Legg til gjest» først, eller tøm feltene.",
         "sectionHeading": "Legg til gjest",
         "hint": "Gjesten trenger ikke konto. Du oppgir navn og handicap, og markøren i flighten fører scoren. Navnet på gjesten kan stå i rundereferatet og Kavalkaden, som AI-en Claude fra Anthropic skriver.",
         "nameLabel": "Navn",
