@@ -26,7 +26,8 @@ export function useTypedGuest(
   const locale = useLocale();
   const [name, setName] = useState('');
   const [hcp, setHcp] = useState('');
-  const [tee, setTee] = useState<GuestTeeChoice>('M');
+  const [ownTee, setTee] = useState<GuestTeeChoice | null>(null);
+  const tee = ownTee ?? 'M';
   const [picked, setPicked] = useState<EarlierGuest | null>(null);
   const [stop, setStop] = useState<{ field: 'name' | 'hcp' } | null>(null);
   const [isAdding, startAdding] = useTransition();
@@ -47,7 +48,7 @@ export function useTypedGuest(
     setPicked(null);
     setName('');
     setHcp('');
-    setTee('M');
+    setTee(null);
     setStop(null);
     setError(null);
   }
@@ -57,6 +58,11 @@ export function useTypedGuest(
     hcp,
     /** What the organiser chose, not what the tee clamps it to: another tee is not another guest. */
     tee,
+    /**
+     * The guest's own category: from the guest picked, or chosen. `null` when nobody has
+     * chosen one, and then the one the form shows is the guest's.
+     */
+    ownTee,
     setTee,
     change,
     clear,

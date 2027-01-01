@@ -141,9 +141,9 @@ describe('/games/[id]/ta-med-gjest', () => {
   describe('the guests from before (#3174)', () => {
     const ANNA: EarlierGuest = { id: 'anna', name: 'Anna', hcpIndex: 24.6, tee: 'D' };
 
-    async function open(list: EarlierGuest[] | null, brought: object[] = []) {
+    async function open(list: EarlierGuest[] | null, brought: object[] = [], tee_boxes: object | null = null) {
       guestsToBring.mockResolvedValue(list);
-      serverMock = buildSupabaseMock([{ data: game, error: null }]);
+      serverMock = buildSupabaseMock([{ data: { ...game, tee_boxes }, error: null }]);
       adminMock = buildSupabaseMock([], {}, {
         byTable: {
           game_players: [{ data: { withdrawn_at: null }, error: null }],
@@ -173,6 +173,40 @@ describe('/games/[id]/ta-med-gjest', () => {
       fireEvent.change(screen.getByLabelText('Handicap'), { target: { value: '22' } });
       await submit();
       expect(sent()).toEqual({ guest_name: 'Anna', guest_hcp: '22', guest_tee: 'D' });
+    });
+
+    describe('the tee has no rating for the category', () => {
+      const MEN = { slope_mens: 125, course_rating_mens: 71.2, par_total_mens: 72 };
+      const LADIES = { slope_ladies: 128, course_rating_ladies: 73.1, par_total_ladies: 72 };
+      const correct = () => {
+        fireEvent.click(pill());
+        fireEvent.change(screen.getByLabelText('Handicap'), { target: { value: '22' } });
+        expect(screen.getByRole('radio', { name: 'Herre' })).toHaveAttribute('aria-checked', 'true');
+      };
+
+      it('a corrected handicap: the guest keeps their own', async () => {
+        await open([ANNA], [], MEN);
+        correct();
+        await submit();
+        expect(sent()).toEqual({ guest_name: 'Anna', guest_hcp: '22', guest_tee: 'D' });
+      });
+
+      it('the player chooses the one shown: then that one is stored', async () => {
+        await open([ANNA], [], MEN);
+        correct();
+        fireEvent.click(screen.getByRole('radio', { name: 'Herre' }));
+        await submit();
+        expect(sent()).toMatchObject({ guest_tee: 'M' });
+      });
+
+      it('a new guest nobody chose a category for: the one shown', async () => {
+        await open([], [], LADIES);
+        fireEvent.change(screen.getByLabelText('Navn'), { target: { value: 'Ny Gjest' } });
+        fireEvent.change(screen.getByLabelText('Handicap'), { target: { value: '22' } });
+        expect(screen.getByRole('radio', { name: 'Dame' })).toHaveAttribute('aria-checked', 'true');
+        await submit();
+        expect(sent()).toMatchObject({ guest_tee: 'D' });
+      });
     });
 
     it('a refusal stands in the card, and goes when another guest is picked', async () => {

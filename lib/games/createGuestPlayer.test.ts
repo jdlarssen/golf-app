@@ -242,6 +242,17 @@ describe('createGuestPlayer', () => {
     expect(fake.gpInsertPayloads[0]!.accepted_at).toBeTruthy();
   });
 
+  // #3174: the tee has no junior rating. Only the row follows the tee.
+  it('the guest keeps their own category, and the row gets the one the tee rates', async () => {
+    const fake = fakeAdmin();
+    getAdminClientMock.mockReturnValue(fake.client);
+
+    await createGuestPlayer('game-1', { ...PROFILE, tee: 'J' }, CREATOR, { retryDelayMs: 0, seatTee: 'M' });
+
+    expect(fake.usersUpdatePayloads[0]).toMatchObject({ gender: null, level: 'junior' });
+    expect(fake.gpInsertPayloads[0]).toMatchObject({ tee_gender: 'mens' });
+  });
+
   it.each([
     ['rls says no', 'guest_roster_insert_failed'],
     ['mini_cup_roster_locked', 'game_locked'], // the minicup started meanwhile (0282)
