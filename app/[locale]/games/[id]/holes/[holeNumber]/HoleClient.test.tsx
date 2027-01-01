@@ -119,7 +119,7 @@ import {
 } from './holeLiveQueries';
 import { useRefreshOnRise } from './useRefreshOnRise';
 import { cardModeOf } from '@/lib/scoring/modes/types';
-import type { StartType } from '@/lib/games/nextHole';
+import type { StartType } from '@/lib/games/startType';
 
 const writeScoreMock = writeScore as unknown as Mock;
 const readWolfChoicesMock = readWolfChoices as unknown as Mock;
