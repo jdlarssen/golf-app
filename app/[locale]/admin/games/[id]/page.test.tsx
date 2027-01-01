@@ -140,7 +140,7 @@ describe('the organiser desk', () => {
     const four = [
       player('a', 'Tuva Vik', 1, 1), player('b', 'Nils Lund', 2, 1), player('c', 'Mona Dal', 3, 1), player('d', 'Pål Moe', 4, 1),
     ];
-    const undo = 'Runden regnes som om Pål Moe aldri trakk seg.';
+    const undo = 'Angrer du, regnes runden som om Pål Moe aldri trakk seg.';
 
     it('says what «Angre» can cost, above the table', async () => {
       const withdrawn = { ...four[3], withdrawn_at: '2026-06-01T12:00:00Z' };

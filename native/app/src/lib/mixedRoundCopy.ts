@@ -88,7 +88,7 @@ export const MIXED_ROUND_TEXT = {
     },
     missing: '{who, select, you {Du} other {{name}}} mangler score på hull {holes}. {count, plural, one {Er det spilt, før scoren først.} other {Er de spilt, før scorene først.}}',
     missingDelivered: '{who, select, you {Du} other {{name}}} mangler score på hull {holes}, og kortet er levert. {count, plural, one {Er hullet spilt} other {Er hullene spilt}}, {who, select, you {må kortet åpnes før {count, plural, one {scoren} other {scorene}} kan føres.} other {åpne kortet og før {count, plural, one {scoren} other {scorene}} først.}}',
-    undo: 'Runden regnes som om {who, select, you {du aldri trakk deg} other {{name} aldri trakk seg}}. Poeng de andre fikk på hull uten score, kan falle bort.',
+    undo: 'Angrer du, regnes runden som om {who, select, you {du aldri trakk deg} other {{name} aldri trakk seg}}. Poeng de andre fikk på hull uten score, kan falle bort.',
     noSeat: 'Spilleren har ingen plass i oppsettet og kan ikke bli med igjen.',
     pointsStand: 'Poengene du har vunnet, står, men du får ingen plassering.{next, select, undo { Du kan angre så lenge spillet er aktivt.} organiser { Er det feil, si fra til arrangøren.} other {}}',
     notice: 'Du har trukket deg. Poengene du har vunnet, står, men du får ingen plassering.',

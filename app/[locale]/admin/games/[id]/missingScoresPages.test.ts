@@ -130,7 +130,7 @@ describe('«Styr spillere» (#3209)', () => {
 
   it('names the holes of the players with «Trekk», and what «Angre» can cost', async () => {
     const lines = await open(PlayersPage, 'mixed_round', withdrawn);
-    expect(lines).toEqual([NINA_IF, 'Runden regnes som om Per aldri trakk seg. Poeng de andre fikk på hull uten score, kan falle bort.']);
+    expect(lines).toEqual([NINA_IF, 'Angrer du, regnes runden som om Per aldri trakk seg. Poeng de andre fikk på hull uten score, kan falle bort.']);
   });
 
   it('another format does not read the strokes', async () => {

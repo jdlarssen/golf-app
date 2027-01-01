@@ -1822,7 +1822,7 @@ describe('OrganiserSection — trekk i Byttelag', () => {
   it('en trukket spiller med plass kan komme tilbake, en uten kan ikke', async () => {
     const { body } = await show(withEven({ withdrawnAt }));
     await fireEvent.press(screen.getByTestId('organiser-undo-withdraw-even'));
-    expect(body()).toMatch(/^Runden regnes som om Even aldri trakk seg/);
+    expect(body()).toMatch(/^Angrer du, regnes runden som om Even aldri trakk seg/);
     await screen.unmount();
     await show(withEven({ withdrawnAt, teamNumber: null }));
     expect(screen.queryByTestId('organiser-undo-withdraw-even')).toBeNull();

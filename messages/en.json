@@ -9510,7 +9510,7 @@
       },
       "missing": "{who, select, you {You have} other {{name} has}} no score on {count, plural, one {hole {holes}. If it was played, enter the score first.} other {holes {holes}. If they were played, enter the scores first.}}",
       "missingDelivered": "{who, select, you {You have} other {{name} has}} no score on {count, plural, one {hole {holes}} other {holes {holes}}}, and the card is delivered. {count, plural, one {If the hole was played} other {If the holes were played}}, {who, select, you {the card must be opened before you can enter {count, plural, one {the score} other {the scores}}.} other {open the card and enter {count, plural, one {the score} other {the scores}} first.}}",
-      "undo": "The round is counted as if {who, select, you {you} other {{name}}} never withdrew. Points the others got on holes without a score may be lost.",
+      "undo": "If you undo this, the round is counted as if {who, select, you {you} other {{name}}} never withdrew. Points the others got on holes without a score may be lost.",
       "noSeat": "The player has no seat in the setup and cannot rejoin.",
       "pointsStand": "The points you have won stand, but you get no place.{next, select, undo { You can undo this while the game is active.} organiser { If this is a mistake, talk to the organiser.} other {}}",
       "notice": "You have withdrawn. The points you have won stand, but you get no place.",
