@@ -51,6 +51,7 @@ export default async function InboxPage() {
           game_locked: tSignups('errors.game_locked'),
           no_team_slot: tSignups('errors.no_team_slot'),
           cup_roster_locked: tSignups('errors.cup_roster_locked'),
+          knockout_player_twice: tSignups('errors.knockout_player_twice'),
         }}
       />
     </AppShell>

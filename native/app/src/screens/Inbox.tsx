@@ -172,6 +172,9 @@ export function Inbox({ navigation }: ScreenProps<'Inbox'>) {
         case 'cup_roster_locked':
           say({ tone: 'error', text: INBOX_TEXT.cupRosterLocked });
           return;
+        case 'knockout_player_twice':
+          say({ tone: 'error', text: INBOX_TEXT.knockoutPlayerTwice });
+          return;
         case 'forbidden':
           say({
             tone: 'error',

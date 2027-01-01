@@ -95,6 +95,7 @@ describe('inviteToGame', () => {
     [409, 'game_locked'],
     [409, 'game_full'],
     [409, 'invite_not_allowed'],
+    [409, 'knockout_player_twice'],
   ])('%s leser koden %s fra kroppen', async (status, code) => {
     respondWith(status, { error: code });
 

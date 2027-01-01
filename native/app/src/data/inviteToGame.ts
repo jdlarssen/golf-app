@@ -50,6 +50,7 @@ export type InviteFailure =
   | 'cup_roster_locked'
   | 'game_full'
   | 'invite_not_allowed'
+  | 'knockout_player_twice'
   | 'rate_limited'
   | 'invite_failed';
 
@@ -86,7 +87,8 @@ type BodyCode =
   | 'game_locked'
   | 'cup_roster_locked'
   | 'game_full'
-  | 'invite_not_allowed';
+  | 'invite_not_allowed'
+  | 'knockout_player_twice';
 
 const BODY_CODES: Record<BodyCode, true> = {
   invalid_email: true,
@@ -95,6 +97,7 @@ const BODY_CODES: Record<BodyCode, true> = {
   cup_roster_locked: true,
   game_full: true,
   invite_not_allowed: true,
+  knockout_player_twice: true,
 };
 
 /** Kroppens `error`, eller `undefined` når den ikke er en kode vi kjenner. */

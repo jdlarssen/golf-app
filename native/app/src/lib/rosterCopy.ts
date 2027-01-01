@@ -329,6 +329,8 @@ export function describeInviteFailure(reason: InviteFailure): string {
       return GAME_LOCKED;
     case 'cup_roster_locked':
       return describeRosterFailure('cup-roster-locked');
+    case 'knockout_player_twice':
+      return describeRosterFailure('in-other-ball');
     case 'game_full':
       return 'Formatet har ikke plass til flere spillere.';
     case 'invite_not_allowed':

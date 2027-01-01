@@ -15,6 +15,7 @@ export const ROSTER_ERROR_CODES = [
   'roster_locked',
   'cup_roster_locked',
   'game_full',
+  'knockout_player_twice',
   'db_players',
   'withdraw_stale',
   'reinstate_stale',

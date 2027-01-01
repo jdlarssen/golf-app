@@ -18,6 +18,15 @@ describe('ROSTER_ERROR_CODES', () => {
   });
 });
 
+describe('a player in another ball of the knockout (#3192)', () => {
+  it.each([
+    ['no', no],
+    ['en', en],
+  ])('%s: the same words as in the wizard', (_lang, messages) => {
+    expect(messages.game.players.errorMessages).toMatchObject({ knockout_player_twice: messages.wizard.errors.knockout_player_twice });
+  });
+});
+
 describe('shownRosterError', () => {
   it.each([
     ['roster_locked', 'active', 'roster_locked'],
