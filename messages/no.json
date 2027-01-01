@@ -5871,9 +5871,9 @@
       "ctaDiscrete": "Vil du opprette en ny klubb? Send en e-post til <email>klubb@tornygolf.no</email>."
     },
     "room": {
-      "addedBanner": "{email} er lagt til i klubben.",
-      "invitedBanner": "Invitasjon sendt til {email}. De blir medlem når de logger inn.",
-      "invitedMailFailedBanner": "{email} er invitert, men varsel-e-posten gikk ikke gjennom. Be dem logge inn på tornygolf.no med denne e-posten.",
+      "addedBanner": "Spilleren er lagt til i klubben.",
+      "invitedBanner": "Invitasjonen er sendt. Spilleren blir medlem ved første innlogging.",
+      "invitedMailFailedBanner": "Invitasjonen er lagret, men e-posten kom ikke fram. Be spilleren logge inn på tornygolf.no med adressen som står i lista.",
       "cancelledBanner": "Invitasjonen er trukket tilbake.",
       "cancelledErrorBanner": "Klarte ikke å trekke tilbake invitasjonen. Prøv igjen.",
       "invitationsHeading": "Ventende invitasjoner ({count})",

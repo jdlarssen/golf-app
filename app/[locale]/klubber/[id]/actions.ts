@@ -100,17 +100,17 @@ export async function addMember(
       console.error('[addMember] club invite mail failed', err);
       revalidatePath(`/klubber/${groupId}`);
       revalidatePath(`/klubber/${groupId}/administrer`);
-      redirect({ href: `/klubber/${groupId}/administrer?invited=${encodeURIComponent(email)}&mail=failed`, locale });
+      redirect({ href: `/klubber/${groupId}/administrer?invited=ok&mail=failed`, locale });
     }
     revalidatePath(`/klubber/${groupId}`);
     revalidatePath(`/klubber/${groupId}/administrer`);
-    redirect({ href: `/klubber/${groupId}/administrer?invited=${encodeURIComponent(email)}`, locale });
+    redirect({ href: `/klubber/${groupId}/administrer?invited=ok`, locale });
   }
 
   // data === 'added'
   revalidatePath(`/klubber/${groupId}`);
   revalidatePath(`/klubber/${groupId}/administrer`);
-  redirect({ href: `/klubber/${groupId}/administrer?added=${encodeURIComponent(email)}`, locale });
+  redirect({ href: `/klubber/${groupId}/administrer?added=ok`, locale });
 }
 
 /**
