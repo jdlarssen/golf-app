@@ -62,6 +62,7 @@ import {
   Keyboard,
   Platform,
   ScrollView,
+  StyleSheet,
   TextInput,
   View,
   type LayoutChangeEvent,
@@ -120,6 +121,7 @@ type SearchHold = {
   hold: (field: View, keyboardTop: number) => void;
   /** The field let go. Does nothing if another field holds the screen by now. */
   release: (field: View) => void;
+  show: (from: View, to: View | null) => void;
 };
 
 const SearchScroll = createContext<SearchHold | null>(null);
@@ -149,6 +151,8 @@ export function SearchScrollView({
   /** Where the field stood the last time it was put at the top; null before the room is drawn. */
   const heldAt = useRef<number | null>(null);
   const scrollY = useRef(0);
+  const height = useRef(0);
+  const padding = Number(StyleSheet.flatten(contentContainerStyle)?.paddingBottom ?? 0);
   /** The field let go, and the room waits for the screen to get its height back. */
   const letGo = useRef(false);
   const [room, setRoom] = useState(0);
@@ -194,8 +198,19 @@ export function SearchScrollView({
         letGo.current = true;
         if (!menu || !Keyboard.isVisible()) dropRoom();
       },
+      show: (from, to) => {
+        const page = content.current;
+        if (!page) return;
+        from.measureLayout(page, (_x, top) => {
+          if (!to) return toTop(top);
+          // The padding is as high as the bar that stands over the end of the page.
+          to.measureLayout(page, (_left, y, _width, h) =>
+            toTop(Math.max(top, y + h + 2 * SEARCH_GAP - (height.current - padding))),
+          );
+        });
+      },
     }),
-    [dropRoom, measure, menu, toTop],
+    [dropRoom, measure, menu, padding, toTop],
   );
   useEffect(() => {
     if (Platform.OS !== 'ios') return;
@@ -231,6 +246,7 @@ export function SearchScrollView({
         }}
         onLayout={(event) => {
           onLayout?.(event);
+          height.current = event.nativeEvent.layout.height;
           dropRoom();
         }}
       />
@@ -287,6 +303,21 @@ export function useSearchToTop() {
   );
 
   return { ref, onFocus, onBlur };
+}
+
+/**
+ * Scrolls a part of the screen into sight after a tap: `from` goes to the top, or as much
+ * of the part as there is room for with `to` still on the screen. Outside a
+ * `SearchScrollView` nothing moves.
+ */
+export function useShowOnScreen(): (from: View | null, to?: View | null) => void {
+  const screen = useContext(SearchScroll);
+  return useCallback(
+    (from, to = null) => {
+      if (from) screen?.show(from, to);
+    },
+    [screen],
+  );
 }
 
 /** Before API 30 Android guesses the keyboard from layout changes, so the events are not certain. */

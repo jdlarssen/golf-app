@@ -418,7 +418,7 @@ export function OrganiserSection({
    * etter de andre skrivingene.
    */
   const addGuest = useCallback(
-    async (guest: CreatedGuest): Promise<string | null> => {
+    async (guest: CreatedGuest, more: boolean): Promise<string | null> => {
       setBusy(true);
       setNotice(null);
       try {
@@ -431,7 +431,7 @@ export function OrganiserSection({
           if (result.reason === 'game_locked') setNotice(text, STARTED);
           return text;
         }
-        setGuestOpen(false);
+        if (!more) setGuestOpen(false);
         return null;
       } catch {
         return describeAddGuestRowsFailure('db_players');
@@ -473,6 +473,7 @@ export function OrganiserSection({
     game.modeConfig as { team_size?: number } | null,
   );
   const teamPlayers = toTeamPlayers(bundle.players);
+  const guestsInRound = bundle.players.filter((p) => p.isGuest).map(({ userId, name }) => ({ id: userId, name }));
   const activeTeamPlayers = teamPlayers.filter((p) => p.withdrawn_at == null);
   const activeCount = activeTeamPlayers.length;
   // #1875: hvilke rader formatet HAR, og hvilke det mangler noe i, er to
@@ -989,6 +990,7 @@ export function OrganiserSection({
               testID="organiser-guest-form"
               teeAvailability={teeAvailabilityOf(toTeeBoxRatings(bundle.teeRatings))}
               disabled={busy}
+              inRound={guestsInRound}
               onAdded={addGuest}
             />
           ) : null}

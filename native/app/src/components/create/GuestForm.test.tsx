@@ -1,0 +1,89 @@
+// #3174: gjestene fra før over «Legg til gjest» (Type C). Reglene for lista er
+// `lib/games/earlierGuests.test.ts` sine; her låses hva et trykk gjør.
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import type { EarlierGuest } from '../../../../../lib/games/earlierGuests';
+import { createGuest } from '../../data/guests';
+import { GuestForm } from './GuestForm';
+import type { GuestsInRound } from './EarlierGuests';
+
+let mockEarlier: EarlierGuest[] = [];
+jest.mock('../../data/guests', () => ({
+  fetchEarlierGuests: async () => mockEarlier,
+  createGuest: jest.fn(async ({ name }: { name: string }) => ({
+    ok: true,
+    guest: { id: 'ny', name, hcpIndex: 23, tee: 'D', gender: 'ladies', level: 'normal' },
+  })),
+}));
+
+const ANNA: EarlierGuest = { id: 'anna', name: 'Anna', hcpIndex: 24.6, tee: 'D' };
+const BO: EarlierGuest = { id: 'bo', name: 'Bo', hcpIndex: 18.4, tee: 'M' };
+const ALL = { M: true, D: true, J: true };
+
+async function open(over: { inRound?: GuestsInRound; teeAvailability?: typeof ALL; onAdded?: jest.Mock } = {}) {
+  const onAdded = over.onAdded ?? jest.fn();
+  await render(<GuestForm teeAvailability={ALL} {...over} onAdded={onAdded} />);
+  await act(async () => {});
+  return onAdded;
+}
+const value = (field: 'name' | 'hcp') => screen.getByTestId(`guest-form-${field}`).props.value;
+const tap = (id: string) => fireEvent.press(screen.getByTestId(`guest-form-${id}`));
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockEarlier = [ANNA, BO];
+});
+
+it('et trykk fyller ut feltene, og uendret brukes den samme gjesten', async () => {
+  const onAdded = await open();
+  await tap('earlier-anna');
+  expect([value('name'), value('hcp')]).toEqual(['Anna', '24,6']);
+  expect(screen.getByTestId('guest-form-tee-D')).toBeSelected();
+  expect(screen.getByTestId('guest-form-earlier-anna')).toBeSelected();
+
+  await tap('submit');
+  expect(createGuest).not.toHaveBeenCalled();
+  expect(onAdded).toHaveBeenCalledWith({ ...ANNA, gender: 'ladies', level: 'normal' }, true);
+  expect(value('name')).toBe('');
+});
+
+it('et rettet handicap gir en ny gjest', async () => {
+  const onAdded = await open();
+  await tap('earlier-anna');
+  await fireEvent.changeText(screen.getByTestId('guest-form-hcp'), '23');
+  expect(screen.getByTestId('guest-form-earlier-anna')).not.toBeSelected();
+  await tap('submit');
+  expect(createGuest).toHaveBeenCalledWith({ name: 'Anna', hcp: '23', tee: 'D' });
+  expect(onAdded).toHaveBeenCalledWith(expect.objectContaining({ id: 'ny' }), true);
+});
+
+it('en bane uten dameteer gjør ikke gjesten til en ny', async () => {
+  const onAdded = await open({ teeAvailability: { M: true, D: false, J: false } });
+  await tap('earlier-anna');
+  await tap('submit');
+  expect(createGuest).not.toHaveBeenCalled();
+  expect(onAdded).toHaveBeenCalledWith(expect.objectContaining({ id: 'anna', tee: 'M', gender: 'ladies' }), true);
+});
+
+it('en som er i runden, vises ikke, og den siste melder at lista er tom', async () => {
+  const onAdded = await open({ inRound: [{ id: 'anna', name: 'Anna' }] });
+  expect(screen.queryByTestId('guest-form-earlier-anna')).toBeNull();
+  await tap('earlier-bo');
+  await tap('submit');
+  expect(onAdded).toHaveBeenCalledWith(expect.objectContaining({ id: 'bo' }), false);
+});
+
+it('feiler neste steg, står setningen, og gjesten er fortsatt valgt', async () => {
+  const onAdded = await open({ onAdded: jest.fn(async () => 'Det gikk ikke.') });
+  await tap('earlier-bo');
+  await tap('submit');
+  expect(screen.getByTestId('guest-form-error')).toHaveTextContent('Det gikk ikke.');
+  await tap('submit');
+  expect(onAdded.mock.calls.map(([guest]) => guest.id)).toEqual(['bo', 'bo']);
+});
+
+it('ingen gjester fra før: skjemaet er som før', async () => {
+  mockEarlier = [];
+  await open();
+  expect(screen.queryByTestId('guest-form-earlier')).toBeNull();
+  expect(screen.getByTestId('guest-form-name')).toBeOnTheScreen();
+});

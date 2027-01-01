@@ -51,6 +51,8 @@ export type CupGuestBody = {
   tee: 'M' | 'D' | 'J';
   teamNumber: 1 | 2;
   groupNumber: number | null;
+  /** A guest from before, when nothing was changed: the same guest is used again. */
+  guestId?: string;
 };
 
 /** `pending`: a friend without a finished profile, shown but not selectable. */

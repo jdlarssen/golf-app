@@ -90,6 +90,7 @@ export function OtherPlayerSheet({
       <BottomSheet title={ROUND_2_TEXT.addGuest} onClose={onClose} testID="knockout-guest">
         <GuestForm
           teeAvailability={teeAvailability}
+          inRound={[...guests, ...[...taken].map((id) => ({ id, name: null }))]}
           onAdded={({ id, name, hcpIndex }) => {
             onGuest({ id, name, hcpIndex });
             if (isOpen.current) onChoose({ id, name, hcpIndex });

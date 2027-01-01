@@ -8,6 +8,10 @@
 // spillere» skriver raden i runden. Feiler det neste steget, gir `onAdded`
 // setningen tilbake, og den står her under knappen.
 //
+// Over skjemaet står gjestene arrangøren har hatt med før (#3174). Et trykk fyller ut
+// feltene. Er ingenting endret når arrangøren legger til, brukes den samme gjesten, og
+// ingen ny lages.
+//
 // Tee-kategorien klemmes ved lesing, som på nettet (#2437): skjemaet viser og
 // sender en kategori teen rater, også når teen bare har dame- eller juniorsett.
 //
@@ -18,13 +22,16 @@
 import { useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
 import { clampGenderToTee } from '../../../../../lib/games/clampGenderToTee';
+import { guestTeeDb, guestsToOffer, isUnchangedGuest, type EarlierGuest } from '../../../../../lib/games/earlierGuests';
 import type { GuestTee } from '../../../../../lib/games/guestProfile';
 import { PLAYER_NAME_MAX } from '../../../../../lib/moderation/textLimits';
 import { createGuest, type CreatedGuest } from '../../data/guests';
 import { describeCreateGuestFailure, GUEST_FORM } from '../../lib/guestCopy';
+import { formatHcpNb } from '../../lib/profileCopy';
 import type { TeeGenderAvailability } from '../../lib/teeChoice';
 import { FONTS, PILL, interLine, useTheme } from '../../theme';
 import { Tap } from '../Tap';
+import { EarlierGuests, useEarlierGuests, useGuestScroll, type GuestsInRound } from './EarlierGuests';
 
 const TEE_LABELS: Record<GuestTee, string> = {
   M: GUEST_FORM.teeMens,
@@ -35,6 +42,7 @@ const TEE_LABELS: Record<GuestTee, string> = {
 export function GuestForm({
   teeAvailability,
   disabled = false,
+  inRound = [],
   onAdded,
   kicker = false,
   testID = 'guest-form',
@@ -44,11 +52,14 @@ export function GuestForm({
   teeAvailability: TeeGenderAvailability;
   /** Lista er full: knappen står grå. */
   disabled?: boolean;
+  /** De som alt er i runden: de tilbys ikke over skjemaet. */
+  inRound?: GuestsInRound;
   /**
    * Gjesten er laget. Gir en setning tilbake når neste steg feilet (raden i
-   * runden), ellers ingenting, og da tømmes skjemaet.
+   * runden), ellers ingenting, og da tømmes skjemaet. `more`: det er flere gjester
+   * fra før å legge til, så skjemaet blir stående.
    */
-  onAdded: (guest: CreatedGuest) => Promise<string | null> | void;
+  onAdded: (guest: CreatedGuest, more: boolean) => Promise<string | null> | void;
   testID?: string;
 }) {
   const { colors, ui } = useTheme();
@@ -63,10 +74,26 @@ export function GuestForm({
   // fields retries only that step, so no second guest account is made.
   const [made, setMade] = useState<{ key: string; guest: CreatedGuest } | null>(null);
 
+  const earlier = useEarlierGuests();
+  const { list: listRef, fields: fieldsRef, button: buttonRef, showFields, showList } = useGuestScroll();
+  const [picked, setPicked] = useState<EarlierGuest | null>(null);
+  // Kategorien arrangøren valgte, ikke den teen klemmer den til: en annen bane gjør ikke
+  // gjesten til en ny.
+  const again = picked && isUnchangedGuest(picked, { name, hcp, tee }) ? picked : null;
+
   // En gjest har ikke kjønn (J lagrer ingen), så en junior får første sett.
   const teeShown = clampGenderToTee(tee, teeAvailability, null);
   const blocked = disabled || busy;
   const canAdd = !blocked && name.trim() !== '' && hcp.trim() !== '';
+
+  function pick(guest: EarlierGuest) {
+    setPicked(guest);
+    setName(guest.name);
+    setHcp(formatHcpNb(guest.hcpIndex));
+    setTee(guest.tee);
+    setError(null);
+    showFields();
+  }
 
   async function add() {
     if (!canAdd || sending.current) return;
@@ -75,15 +102,17 @@ export function GuestForm({
     setError(null);
     try {
       const key = `${name.trim()}|${hcp.trim()}|${teeShown}`;
-      const result =
-        made?.key === key
+      const result = again
+        ? ({ ok: true, guest: { ...again, ...guestTeeDb(again.tee), tee: teeShown } } as const)
+        : made?.key === key
           ? ({ ok: true, guest: made.guest } as const)
           : await createGuest({ name, hcp, tee: teeShown });
       if (!result.ok) {
         setError(describeCreateGuestFailure(result.reason));
         return;
       }
-      const next = await onAdded(result.guest);
+      const more = guestsToOffer(earlier, [...inRound, result.guest]).length > 0;
+      const next = await onAdded(result.guest, more);
       setMade(next ? { key, guest: result.guest } : null);
       if (next) {
         setError(next);
@@ -92,6 +121,8 @@ export function GuestForm({
       setName('');
       setHcp('');
       setTee('M');
+      setPicked(null);
+      if (more) showList();
     } finally {
       sending.current = false;
       setBusy(false);
@@ -105,12 +136,20 @@ export function GuestForm({
 
   return (
     <View testID={testID}>
+      <EarlierGuests
+        ref={listRef}
+        guests={guestsToOffer(earlier, inRound)}
+        pickedId={again?.id ?? null}
+        disabled={blocked}
+        onPick={pick}
+        testID={`${testID}-earlier`}
+      />
       {kicker ? (
         <Text style={[styles.kicker, { color: colors.muted }]}>{GUEST_FORM.sectionHeading}</Text>
       ) : null}
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text style={[styles.hint, { color: colors.muted }]}>{GUEST_FORM.hint}</Text>
-        <View style={styles.field}>
+        <View style={styles.field} ref={fieldsRef}>
           <Text style={[styles.label, { color: colors.text }]}>{GUEST_FORM.nameLabel}</Text>
           <TextInput
             testID={`${testID}-name`}
@@ -173,23 +212,25 @@ export function GuestForm({
             {error}
           </Text>
         ) : null}
-        <Tap
-          testID={`${testID}-submit`}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !canAdd }}
-          disabled={!canAdd}
-          onPress={() => void add()}
-          style={[
-            styles.submit,
-            { borderColor: colors.primary, backgroundColor: colors.surface },
-            !canAdd && styles.dimmed,
-          ]}
-        >
-          {busy ? <ActivityIndicator color={colors.primary} /> : null}
-          <Text style={[styles.submitText, { color: colors.primary }]}>
-            {busy ? GUEST_FORM.submitPending : GUEST_FORM.submitButton}
-          </Text>
-        </Tap>
+        <View ref={buttonRef}>
+          <Tap
+            testID={`${testID}-submit`}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !canAdd }}
+            disabled={!canAdd}
+            onPress={() => void add()}
+            style={[
+              styles.submit,
+              { borderColor: colors.primary, backgroundColor: colors.surface },
+              !canAdd && styles.dimmed,
+            ]}
+          >
+            {busy ? <ActivityIndicator color={colors.primary} /> : null}
+            <Text style={[styles.submitText, { color: colors.primary }]}>
+              {busy ? GUEST_FORM.submitPending : GUEST_FORM.submitButton}
+            </Text>
+          </Tap>
+        </View>
       </View>
     </View>
   );

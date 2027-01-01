@@ -422,6 +422,11 @@ describe('POST participants/guest', () => {
     expect(core.revalidateCupSetup).toHaveBeenCalledWith(CUP, null);
   });
 
+  it('gjesten fra før følger med når appen sender den', async () => {
+    await callGuest({ ...GUEST_BODY, guestId: 'bo' });
+    expect(core.addCupGuest).toHaveBeenCalledWith(fake.client, expect.objectContaining({ guestId: 'bo' }));
+  });
+
   it.each([{ ...GUEST_BODY, teamNumber: null }, { ...GUEST_BODY, teamNumber: 3 }, { ...GUEST_BODY, groupNumber: '1' }])(
     'kroppen %j: 400',
     async (body) => {

@@ -31,9 +31,12 @@ jest.mock('@react-navigation/native', () => ({
   },
 }));
 
+jest.mock('../data/guests', () => ({ fetchEarlierGuests: async () => mockEarlier }));
+
 type Load = { ok: true; view: AppCupParticipantsView } | { ok: false; reason: string };
 const mockMarkRead = jest.fn();
 let mockFocus: () => void = () => {};
+let mockEarlier: { id: string; name: string; hcpIndex: number; tee: 'M' | 'D' | 'J' }[] = [];
 let mockResults: Load[] = [];
 let mockLast: Load = { ok: false, reason: 'offline' };
 
@@ -84,6 +87,7 @@ async function renderList(params: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockEarlier = [];
 });
 
 /** Raden åpner arket med lag, gruppe og «Fjern». */
@@ -671,6 +675,43 @@ describe('CupParticipants', () => {
       expect(screen.queryByTestId('cup-guest-locked')).toBeNull();
       expect(screen.getByTestId('cup-guest-name').props.value).toBe('Even');
       expect(screen.getByTestId('cup-guest-submit')).toBeEnabled();
+    });
+
+    describe('fra før (#3174)', () => {
+      const anna = { id: 'anna', name: 'Anna', hcpIndex: 24.6, tee: 'D' as const };
+      const bo = { id: 'bo', name: 'Bo', hcpIndex: -2, tee: 'M' as const };
+      const open = async () => {
+        answer({ ok: true, view: room() });
+        await renderList();
+      };
+
+      it('uendret: id-en følger med, og skjemaet står tomt til neste gjest', async () => {
+        mockEarlier = [anna, bo];
+        await open();
+        await fireEvent.press(screen.getByTestId('cup-guest-earlier-bo'));
+        expect(screen.getByTestId('cup-guest-hcp').props.value).toBe('+2');
+        await fireEvent.press(screen.getByTestId('cup-guest-submit'));
+        expect(addCupGuest).toHaveBeenCalledWith('cup-1', expect.objectContaining({ name: 'Bo', hcp: '+2', tee: 'M', guestId: 'bo' }));
+        expect(screen.getByTestId('cup-guest-name').props.value).toBe('');
+      });
+
+      it('endret handicap: uten id', async () => {
+        mockEarlier = [anna];
+        await open();
+        await fireEvent.press(screen.getByTestId('cup-guest-earlier-anna'));
+        await fireEvent.changeText(screen.getByTestId('cup-guest-hcp'), '23');
+        await fireEvent.press(screen.getByTestId('cup-guest-submit'));
+        expect((addCupGuest as jest.Mock).mock.calls[0][1]).not.toHaveProperty('guestId');
+        // Den siste er lagt til, og skjemaet foldes bort som før.
+        expect(screen.queryByTestId('cup-guest-form')).toBeNull();
+      });
+
+      it('en som alt er i cupen, tilbys ikke', async () => {
+        mockEarlier = [{ ...anna, id: 'ola', name: 'Ola Kompis' }, bo];
+        await open();
+        expect(screen.queryByTestId('cup-guest-earlier-ola')).toBeNull();
+        expect(screen.getByTestId('cup-guest-earlier-bo')).toBeOnTheScreen();
+      });
     });
 
     it('en cup uten grupper: gjesten får lag, uten gruppe', async () => {

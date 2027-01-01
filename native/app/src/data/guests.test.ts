@@ -26,6 +26,35 @@ function api(): Guests {
 
 const GUEST_ID = '44444444-4444-4444-4444-444444444444';
 
+describe('fetchEarlierGuests', () => {
+  useWebRoute();
+  const anna = { id: GUEST_ID, name: 'Anna', hcp_index: 24.6, tee: 'D' };
+
+  it('gir gjestene fra før, og hopper over en den ikke kan lese', async () => {
+    respondWith(200, { guests: [anna, { ...anna, tee: 'X' }, null] });
+    expect(await api().fetchEarlierGuests()).toEqual([{ id: GUEST_ID, name: 'Anna', hcpIndex: 24.6, tee: 'D' }]);
+    expect(mockFetch.mock.calls[0][0]).toBe(`${BASE_URL}/api/games/guests`);
+    expect(requestInit().method).toBe('GET');
+  });
+
+  // En eldre server har bare POST, og svarer 405.
+  it.each([
+    [405, {}],
+    [401, { error: 'unauthorized' }],
+    [500, { error: 'guests_read_failed' }],
+    [200, { noe: 'annet' }],
+  ])('svaret %i %j er en tom liste', async (status, body) => {
+    respondWith(status, body);
+    expect(await api().fetchEarlierGuests()).toEqual([]);
+  });
+
+  it('uten nett er lista tom, og ingen kall går ut', async () => {
+    mockNetwork.online = false;
+    expect(await api().fetchEarlierGuests()).toEqual([]);
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+});
+
 describe('createGuest', () => {
   useWebRoute();
 

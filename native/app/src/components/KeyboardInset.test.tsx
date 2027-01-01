@@ -19,6 +19,7 @@ import {
   useKeyboardGuard,
   useKeyboardShown,
   useSearchToTop,
+  useShowOnScreen,
 } from './KeyboardInset';
 import { TabBarHeightProvider } from './windowInsets';
 
@@ -615,6 +616,56 @@ describe('useSearchToTop', () => {
     expect(roomBelow()).toBe(20);
     await keyboardUp();
     expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  // #3174: a tap on a guest shows the fields and the button.
+  describe('useShowOnScreen', () => {
+    /** A part of the page: its top and its height. */
+    const part = (top: number, height: number): View =>
+      Object.assign(Object.create(null), {
+        measureLayout: (_to: unknown, done: (x: number, y: number, w: number, h: number) => void) => done(0, top, 375, height),
+      });
+    async function page(reduceMotion = false) {
+      jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(reduceMotion);
+      const { result } = await renderHook(() => useShowOnScreen(), {
+        wrapper: ({ children }) => (
+          <SearchScrollView testID="list" contentContainerStyle={{ paddingBottom: 100 }}>
+            {children}
+          </SearchScrollView>
+        ),
+      });
+      const list = screen.getByTestId('list');
+      list.props.innerViewRef.current = {};
+      await fireEvent(list, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 375, height: 600 } } });
+      const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
+      scrollTo.mockClear();
+      return { show: result.current, scrollTo };
+    }
+
+    it('puts the part at the top when the button has room below it', async () => {
+      const { show, scrollTo } = await page();
+      show(part(400, 60), part(700, 48));
+      expect(scrollTo).toHaveBeenLastCalledWith({ y: 392, animated: true });
+    });
+
+    it('goes on to the button when the text is large, over the bar at the bottom', async () => {
+      const { show, scrollTo } = await page();
+      show(part(400, 60), part(1200, 48));
+      // The button's end, 1248, is 8 over the bar: 600 high, less the 100 the bar covers.
+      expect(scrollTo).toHaveBeenLastCalledWith({ y: 756, animated: true });
+    });
+
+    it('jumps with reduced motion, and only goes back to the list without a button', async () => {
+      const { show, scrollTo } = await page(true);
+      show(part(300, 60));
+      expect(scrollTo).toHaveBeenLastCalledWith({ y: 292, animated: false });
+    });
+
+    it('does nothing when the part is not drawn', async () => {
+      const { show, scrollTo } = await page();
+      show(null);
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
   });
 
   it('does nothing in an ordinary ScrollView', async () => {

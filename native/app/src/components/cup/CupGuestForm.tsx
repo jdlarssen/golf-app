@@ -12,10 +12,13 @@ import {
   type CupTeam,
   type GroupMember,
 } from '../../../../../lib/cup/cupGroups';
+import { guestsToOffer, isUnchangedGuest, type EarlierGuest } from '../../../../../lib/games/earlierGuests';
 import { parseGuestProfile, type GuestTee } from '../../../../../lib/games/guestProfile';
 import { PLAYER_NAME_MAX } from '../../../../../lib/moderation/textLimits';
 import { GUEST_TEXT, participantFailureText, SETUP_APP_TEXT } from '../../lib/cupSetupCopy';
+import { formatHcpNb } from '../../lib/profileCopy';
 import { FONTS, interLine, useTheme } from '../../theme';
+import { EarlierGuests, useEarlierGuests, useGuestScroll } from '../create/EarlierGuests';
 import { GroupSelect } from './GroupSelect';
 import { Label, OutlinedButton, Pills, PrimaryButton, SectionLabel, text } from './round/parts';
 
@@ -35,7 +38,7 @@ export function CupGuestForm({
   onRetry,
   onAdd,
 }: {
-  members: readonly GroupMember[];
+  members: readonly (GroupMember & { name: string })[];
   team1Name: string;
   team2Name: string;
   /** Et oppsett uten grupper viser ikke valget. */
@@ -45,8 +48,11 @@ export function CupGuestForm({
   locked: boolean;
   /** Henter lista. Knappen står her også, for den øverst er utenfor skjermen i en lang liste. */
   onRetry: () => void;
-  /** Setningen når det ikke gikk, ellers `null`. Da er skjemaet borte. */
-  onAdd: (guest: CupGuestBody) => Promise<string | null>;
+  /**
+   * Setningen når det ikke gikk, ellers `null`. Da er skjemaet borte, eller tomt når det
+   * er flere gjester fra før å legge til (`more`).
+   */
+  onAdd: (guest: CupGuestBody, more: boolean) => Promise<string | null>;
 }) {
   const { colors } = useTheme();
   const [name, setName] = useState('');
@@ -57,6 +63,20 @@ export function CupGuestForm({
   const [ownGroup, setOwnGroup] = useState<number | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const sending = useRef(false);
+  const earlier = useEarlierGuests();
+  const { list: listRef, fields: fieldsRef, button: buttonRef, showFields, showList } = useGuestScroll();
+  const [picked, setPicked] = useState<EarlierGuest | null>(null);
+  const again = picked && isUnchangedGuest(picked, { name, hcp, tee }) ? picked : null;
+  const inCup = members.map(({ userId, name: memberName }) => ({ id: userId, name: memberName }));
+
+  const pick = (guest: EarlierGuest) => {
+    setPicked(guest);
+    setName(guest.name);
+    setHcp(formatHcpNb(guest.hcpIndex));
+    setTee(guest.tee);
+    setError(null);
+    showFields();
+  };
 
   const team = ownTeam ?? suggestTeam(members);
   const group = ownGroup === undefined ? suggestGroup(members, team) : ownGroup;
@@ -77,7 +97,21 @@ export function CupGuestForm({
     sending.current = true;
     setError(null);
     try {
-      setError(await onAdd({ name: name.trim(), hcp: hcp.trim(), tee, teamNumber: team, groupNumber: usesGroups ? group : null }));
+      // Id-en til en ny gjest kjenner bare serveren. Navnet er nok til å telle dem som er igjen.
+      const more = guestsToOffer(earlier, [...inCup, { id: again?.id ?? '', name }]).length > 0;
+      const body = { name: name.trim(), hcp: hcp.trim(), tee, teamNumber: team, groupNumber: usesGroups ? group : null };
+      const refused = await onAdd(again ? { ...body, guestId: again.id } : body, more);
+      if (refused !== null || !more) {
+        setError(refused);
+        return;
+      }
+      setPicked(null);
+      setName('');
+      setHcp('');
+      setTee('M');
+      setOwnTeam(null);
+      setOwnGroup(undefined);
+      showList();
     } finally {
       sending.current = false;
     }
@@ -87,10 +121,18 @@ export function CupGuestForm({
 
   return (
     <View testID="cup-guest-form">
+      <EarlierGuests
+        ref={listRef}
+        guests={guestsToOffer(earlier, inCup)}
+        pickedId={again?.id ?? null}
+        disabled={busy || locked}
+        onPick={pick}
+        testID="cup-guest-earlier"
+      />
       <SectionLabel>{GUEST_TEXT.heading}</SectionLabel>
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text style={[text.p13, { color: colors.muted }]}>{GUEST_TEXT.hint}</Text>
-        <View style={styles.two}>
+        <View style={styles.two} ref={fieldsRef}>
           <View style={styles.name}>
             <Text style={[styles.label, { color: colors.text }]}>{GUEST_TEXT.name}</Text>
             <TextInput
@@ -149,7 +191,7 @@ export function CupGuestForm({
             <OutlinedButton label={SETUP_APP_TEXT.retry} onPress={onRetry} testID="cup-guest-retry" />
           </View>
         ) : null}
-        <View style={styles.submit}>
+        <View style={styles.submit} ref={buttonRef}>
           <PrimaryButton
             label={busy ? GUEST_TEXT.adding : GUEST_TEXT.add}
             onPress={() => void submit()}

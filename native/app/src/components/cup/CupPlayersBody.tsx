@@ -210,14 +210,14 @@ export function CupPlayersBody({
     setBusy(null);
   };
 
-  const addGuest = async (guest: CupGuestBody): Promise<string | null> => {
+  const addGuest = async (guest: CupGuestBody, more: boolean): Promise<string | null> => {
     setBusy(GUEST_BUSY);
     setError(null);
     setOwnReceipt(null);
     const result = await addCupGuest(cupId, guest);
     if (result.ok) {
       setOwnReceipt(guestAddedLine(guest.name, teamName(guest.teamNumber) ?? '', guest.groupNumber));
-      setFormOpen(false);
+      if (!more) setFormOpen(false);
     }
     // Også etter et nei: mistet telefonen svaret, står gjesten kanskje på lista.
     await load();

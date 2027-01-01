@@ -140,6 +140,7 @@ jest.mock('../data/guests', () => ({
     guest: { id: 'guest-1', name: raw.name, hcpIndex: 20, tee: 'M', gender: 'mens', level: 'normal' },
   })),
   addGuestRows: jest.fn(),
+  fetchEarlierGuests: async () => [],
 }));
 
 // #3199: størrelsene serveren tillater, styrt per test. Uten dem er det bare fire.

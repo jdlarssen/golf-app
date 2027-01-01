@@ -92,7 +92,7 @@ const mockFetchPayments = jest.fn(async () => ({
 jest.mock('../../data/payments', () => ({
   fetchPayments: (...args: unknown[]) => mockFetchPayments(...(args as [])),
 }));
-jest.mock('../../data/guests', () => ({ addGuestRows: jest.fn(), createGuest: jest.fn() }));
+jest.mock('../../data/guests', () => ({ addGuestRows: jest.fn(), createGuest: jest.fn(), fetchEarlierGuests: async () => [] }));
 jest.mock('../../data/inviteToGame', () => ({
   inviteToGame: jest.fn(async () => ({ ok: true, kind: 'sent' })),
 }));

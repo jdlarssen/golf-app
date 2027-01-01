@@ -7,6 +7,7 @@ import {
   guestTeeToUserGender,
   parseGuestProfile,
 } from '@/lib/games/createGuestPlayer';
+import { myEarlierGuests } from '@/lib/games/myGuests';
 
 // «+ Gjest» in the native app's «Nytt spill» (#3097): makes the guest's shadow
 // user before the game exists, like the web wizard's `createGuestForWizard`.
@@ -14,14 +15,20 @@ import {
 // A guest made in a wizard that is then left stays behind without a game, as
 // on the web (decision 5 in #1009).
 //
+// GET (#3174) gives the caller's own guests from earlier rounds, for the list
+// above the form (`lib/games/myGuests.ts`).
+//
 // AUTH: `authenticatedUserId`. The creator (`users.guest_created_by`) comes
 // only from the token; the body carries the guest's own fields and no id.
 //
-// RATE LIMIT: every call makes an auth user. The buckets are the e-mail
+// RATE LIMIT: every POST makes an auth user. The buckets are the e-mail
 // invitation's (`invite-admin:<id>` / `invite-ip:<ip>`), so an app that spams
 // guests and invitations shares one ceiling.
 //
 // WIRE (the app mirrors it, `native/app/src/data/guests.ts`):
+//   GET
+//     200 { guests: [{ id, name, hcp_index, tee }] }   newest first, at most 12
+//     401 { error: 'unauthorized' }   500 { error: 'guests_read_failed' }
 //   POST { name, hcp, tee: 'M' | 'D' | 'J' }
 //     200 { id, name, hcp_index, tee, gender, level }
 //     400 { error: 'guest_invalid_name' | 'guest_invalid_hcp' | 'guest_invalid_tee'
@@ -43,6 +50,21 @@ async function readBody(request: NextRequest): Promise<{ name: unknown; hcp: unk
     return { name: body.name, hcp: body.hcp, tee: body.tee };
   } catch {
     return { name: '', hcp: '', tee: '' };
+  }
+}
+
+export async function GET(request: NextRequest) {
+  try {
+    const userId = await authenticatedUserId(request);
+    if (!userId) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+
+    const guests = await myEarlierGuests(userId);
+    return NextResponse.json({
+      guests: guests.map(({ id, name, hcpIndex, tee }) => ({ id, name, hcp_index: hcpIndex, tee })),
+    });
+  } catch (err) {
+    console.error('[api/games/guests] list threw', err);
+    return NextResponse.json({ error: 'guests_read_failed' }, { status: 500 });
   }
 }
 

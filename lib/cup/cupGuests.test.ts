@@ -28,6 +28,12 @@ vi.mock('@/lib/admin/rateLimit', () => ({
   getClientIp: async () => '203.0.113.7',
 }));
 
+/** The guest the organiser may use again, or none. */
+let usable: string | null;
+vi.mock('@/lib/games/myGuests', () => ({
+  canUseGuestAgain: async (organiserId: string, guestId: string) => organiserId === 'arrangør' && guestId === usable,
+}));
+
 import { addCupGuest, signedUpGuests } from './cupGuests';
 
 const EVEN = { name: 'Even', hcp: '18', tee: 'M' };
@@ -55,6 +61,7 @@ beforeEach(() => {
   ];
   inserted = { data: null };
   allowed = true;
+  usable = null;
   createGuestUser.mockResolvedValue({ ok: true, userId: 'even' });
 });
 
@@ -106,6 +113,48 @@ describe('addCupGuest', () => {
     inserted = { data: null, error: { message: 'boom' } };
     expect(await add()).toEqual({ ok: false, error: 'guest_add_failed' });
     expect(deleteUser).toHaveBeenCalledWith('even');
+  });
+});
+
+describe('addCupGuest with a guest from before', () => {
+  const again = { guestId: 'bo' };
+  beforeEach(() => {
+    usable = 'bo';
+  });
+
+  it('puts the same guest on the list, and makes no new one', async () => {
+    allowed = false; // the limit is on making guests
+    expect(await add(again)).toEqual({ ok: true, userId: 'bo' });
+    expect(createGuestUser).not.toHaveBeenCalled();
+    expect(inserts()).toEqual([{ tournament_id: 'cup', user_id: 'bo', team_number: 2, group_number: 1 }]);
+  });
+
+  it('a guest the organiser cannot use again: a new guest, and nothing is said about it', async () => {
+    usable = null;
+    expect(await add(again)).toEqual({ ok: true, userId: 'even' });
+    expect(inserts()).toMatchObject([{ user_id: 'even' }]);
+  });
+
+  it('the list refuses the row: the guest from before is never deleted', async () => {
+    inserted = { data: null, error: { message: 'boom' } };
+    expect(await add(again)).toEqual({ ok: false, error: 'guest_add_failed' });
+    expect(deleteUser).not.toHaveBeenCalled();
+  });
+
+  it('on the list already, when the first answer was lost: fine, and not once more', async () => {
+    list.push({ user_id: 'bo', team_number: 2, group_number: 1 });
+    expect(await add(again)).toEqual({ ok: true, userId: 'bo' });
+    expect(inserts()).toEqual([]);
+  });
+
+  it('came on the list at the same moment: fine', async () => {
+    inserted = { data: null, error: Object.assign(new Error('duplicate'), { code: '23505' }) };
+    expect(await add(again)).toEqual({ ok: true, userId: 'bo' });
+    expect(deleteUser).not.toHaveBeenCalled();
+  });
+
+  it('a full group refuses them too', async () => {
+    expect(await add({ ...again, teamNumber: 1 })).toEqual({ ok: false, error: 'group_full' });
   });
 });
 
