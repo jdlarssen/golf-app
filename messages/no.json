@@ -1528,6 +1528,7 @@
         "kicker": "Plasser og frist",
         "seatsTitle": "Antall plasser",
         "seatsNone": "Ingen grense",
+        "seatsFormatMax": "Formatet tar høyst {max} spillere",
         "seatsFlights": "{flights, plural, one {# flight à 4} other {# flights à 4}}",
         "seatsLess": "Én plass mindre",
         "seatsMore": "Én plass til",

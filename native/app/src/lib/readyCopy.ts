@@ -121,6 +121,7 @@ export const SEATS_TEXT = {
   kicker: 'Plasser og frist',
   seatsTitle: 'Antall plasser',
   seatsNone: 'Ingen grense',
+  seatsFormatMax: (max: number) => `Formatet tar høyst ${max} spillere`,
   seatsFlights: (flights: number) => (flights === 1 ? '1 flight à 4' : `${flights} flights à 4`),
   seatsLess: 'Én plass mindre',
   seatsMore: 'Én plass til',

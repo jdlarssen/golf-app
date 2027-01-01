@@ -1528,6 +1528,7 @@
         "kicker": "Spots and deadline",
         "seatsTitle": "Number of spots",
         "seatsNone": "No limit",
+        "seatsFormatMax": "The format takes at most {max} players",
         "seatsFlights": "{flights, plural, one {# flight of 4} other {# flights of 4}}",
         "seatsLess": "One spot fewer",
         "seatsMore": "One more spot",
