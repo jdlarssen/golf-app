@@ -150,3 +150,13 @@ it.each(['group_members', 'group_join_requests'])('/klubber/bli-med/[shortId], %
     Page({ params: Promise.resolve({ shortId: 'abc12345' }), searchParams: Promise.resolve({}) }),
   ).rejects.toMatchObject({ message: FAILED.message });
 });
+
+// The layout reads the round before any page under it, so a broken link to
+// «Trekk deg», «Avslutt» or any other page of a round is caught there. Without
+// it Postgres answers with an error, and trying again never helps.
+it('/games/[id], a link that is not an id: «finnes ikke», without reading', async () => {
+  fake.reset();
+  const { default: Layout } = await import('./games/[id]/layout');
+  await expect(Layout({ children: null, params: Promise.resolve({ id: 'not-a-uuid' }) })).rejects.toThrow('NEXT_NOT_FOUND');
+  expect(fake.ops).toEqual([]);
+});
