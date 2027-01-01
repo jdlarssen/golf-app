@@ -264,6 +264,18 @@ export function stripAction(action: HeroAction): SoloBoardStripAction | null {
 }
 
 /**
+ * #3174: stripa når hull 10–18 på en delt cup-dag er ført. `front` er hull 1 i
+ * spillet med 1–9 når jeg ikke har begynt der (`frontStart`), og det kommer før
+ * leveringen, som gjelder begge.
+ */
+export function stripWithFrontNine(
+  action: SoloBoardStripAction | null,
+  front: { gameId: string; holeNumber: number } | null,
+): SoloBoardStripAction | null {
+  return action?.kind === 'submit' && front ? stripAction({ kind: 'hole', ...front }) : action;
+}
+
+/**
  * Tavla for skjermen, eller `null` når Resultater-skjermen viser noe annet
  * (et annet format, et stengt spill, en reveal-runde som skjuler netto, ingen
  * slag, eller når motoren ikke kan svare).

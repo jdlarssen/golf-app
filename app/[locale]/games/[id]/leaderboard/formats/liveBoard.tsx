@@ -6,6 +6,7 @@ import { LeaderboardShell } from '../LeaderboardChrome';
 import { LiveBoard } from '../LiveBoard';
 import { FollowMemory } from '../../../../spectate/[token]/FollowMemory';
 import { buildFollowView, followSubtitle } from '@/lib/leaderboard/followPlayer';
+import { stripWithFrontNine } from '@/lib/games/frontNineStart';
 import { parseStartType } from '@/lib/games/startType';
 import {
   liveBoardStripAction,
@@ -119,7 +120,7 @@ export async function renderLiveBoard(opts: {
 
   const viewerUserId = opts.publicView ? '' : (opts.viewerUserId ?? '');
   const viewer = viewerUserId ? players.find((p) => p.user_id === viewerUserId) : undefined;
-  const strip = viewerUserId
+  const own = viewerUserId
     ? liveBoardStripAction({
         gameId,
         status: game.status,
@@ -134,6 +135,7 @@ export async function renderLiveBoard(opts: {
         viewerScores: scoresRows.filter((s) => s.user_id === viewerUserId),
       })
     : null;
+  const strip = await stripWithFrontNine(own, viewerUserId, { ...game, id: gameId });
 
   return (
     <LeaderboardShell footerSlot={footerSlot}>

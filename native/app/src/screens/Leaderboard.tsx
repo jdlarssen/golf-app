@@ -101,6 +101,7 @@ import {
   hasSoloBoard,
   soloBoardFor,
   type SoloBoardModel,
+  stripWithFrontNine,
   type SoloBoardStripAction,
 } from '../lib/soloBoard';
 import { hasPatsomeBoard, patsomeBoardFor, type PatsomeBoardModel } from '../lib/patsomeBoard';
@@ -117,11 +118,12 @@ import { useFixedBar } from '../components/FixedBar';
 import { FinalsChangedNotice } from '../components/FinalsChangedNotice';
 import { GameLoadFailed } from '../components/GameLoadFailed';
 import { CHOICES_MISSING_BOARD_TEXT, SEED_FAILED_TEXT } from '../lib/seedCopy';
-import { gameHoleNumbers, scoresGameId } from '../lib/segmentRound';
+import { frontStart, gameHoleNumbers, scoresGameId } from '../lib/segmentRound';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import { useGameBundle, useLocalScores, useTeamScores } from '../lib/useGameData';
 import { useRoundReportArrival } from '../lib/useRoundReportArrival';
 import { useScoreCatchUp } from '../lib/useScoreCatchUp';
+import { useSegmentSibling } from '../lib/useSegmentSibling';
 import { teeShotMinimum } from '../lib/teeShotTeams';
 import { useTeamTeeShots } from '../lib/useTeamTeeShots';
 import { useSideWinners, type SideWinnersState } from '../lib/useSideWinners';
@@ -330,6 +332,8 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
   // #2752: en avledet kamp har ingen slag selv, og leser dem fra verten.
   const scoresId = bundle ? scoresGameId(bundle.game) : gameId;
   const { scores: localScores, reload, loaded: scoresLoaded } = useLocalScores(scoresId, POLL_MS);
+  // #3174: er hull 10–18 ført på en delt cup-dag, spør stripa etter hullene mine i spillet med 1–9.
+  const sibling = useSegmentSibling(bundle?.game.status === 'active' ? bundle : null, userId ?? '');
   // #2067/#2228: lagets rader følger laget. Uten foldingen mister sideturneringen
   // og den blinde bruttotabellen hullene en trukket kaptein førte.
   const scores = useTeamScores(localScores, bundle);
@@ -571,6 +575,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
     );
   }
 
+  const withFrontNine = (action: SoloBoardStripAction | null) => stripWithFrontNine(action, frontStart(bundle, sibling.known));
   const onStripAction = (action: SoloBoardStripAction | null) => {
     if (action?.kind === 'hole') {
       openOrReturn(
@@ -592,7 +597,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
 
   if (teamFormat) {
     const teamModel = teamBoard ?? patsomeBoard;
-    const strip = teamModel?.strip ?? null;
+    const strip = teamModel?.strip ? { ...teamModel.strip, action: withFrontNine(teamModel.strip.action) } : null;
     const stripView = strip ? (
       <TeamStrip
         strip={strip}
@@ -646,7 +651,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
 
   if (boardFormat) {
     const stripBottom = STRIP_BOTTOM + insets.bottom;
-    const strip = soloBoard?.strip ?? null;
+    const strip = soloBoard?.strip ? { ...soloBoard.strip, action: withFrontNine(soloBoard.strip.action) } : null;
     const stripView = strip ? (
       <BoardStrip
         strip={strip}

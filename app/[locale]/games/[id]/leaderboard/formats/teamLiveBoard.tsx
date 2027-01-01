@@ -13,6 +13,7 @@ import {
   hiddenHoleNumbersForRange,
   lastHoleForRange,
 } from '@/lib/games/holeScope';
+import { stripWithFrontNine } from '@/lib/games/frontNineStart';
 import { parseStartType } from '@/lib/games/startType';
 import { scoredHoleNumbers } from '@/lib/games/scoreOwner';
 import { formerTeamRowOwnerIds, teamScoreOwnerId } from '@/lib/games/teamCaptain';
@@ -210,7 +211,7 @@ export async function renderTeamLiveBoard(opts: {
     const standing = resultStanding(board, (r) => r.teamNumber, viewerRow.teamNumber);
     const me = players.find((p) => p.user_id === viewerUserId);
     const roster = players.filter((p) => p.team_number === me?.team_number);
-    const action = liveBoardStripAction({
+    const own = liveBoardStripAction({
       gameId,
       status: game.status,
       holeRange: holeRangeForGame(game),
@@ -230,6 +231,7 @@ export async function renderTeamLiveBoard(opts: {
         formerTeamRowOwnerIds(roster, game.game_mode),
       ),
     });
+    const action = await stripWithFrontNine(own, viewerUserId, { ...game, id: gameId });
     if (standing && action) {
       const leader = standing.leaders.length === 1 ? board.rows.find((r) => r.teamNumber === standing.leaders[0]) : null;
       strip = {
