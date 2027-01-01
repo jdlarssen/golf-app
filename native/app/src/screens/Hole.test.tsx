@@ -597,6 +597,22 @@ describe('Hole', () => {
     expect(screen.queryByTestId('rail-putts')).toBeNull();
   });
 
+  it.each([
+    ['to spillere', false, true],
+    ['medspilleren har levert', true, false],
+  ])('siste spiller uten tall, %s: tallknappene beholder plassen sin bare når skinna har flere (#3174)', async (_what, delivered, kept) => {
+    mockState.bundle = {
+      ...mockSoloBundle,
+      players: mockSoloBundle.players.map((p) =>
+        p.userId === 'mate' && delivered ? { ...p, submittedAt: '2026-08-30T12:00:00.000Z' } : p,
+      ),
+    };
+    mockState.scores = [localScore('mate', 4, null)];
+    await renderHole();
+    await waitFor(() => expect(screen.getByTestId('score-rail-heading').props.children).toBe('Meg Selv'));
+    expect(screen.queryByTestId('score-rail-skip-place', { includeHiddenElements: true }) !== null).toBe(kept);
+  });
+
   it('lag-format: én rad per lag, og trykket havner i KAPTEINENS rad', async () => {
     mockState.bundle = mockTeamBundle;
     await renderHole();
