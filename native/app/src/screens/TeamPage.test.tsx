@@ -28,6 +28,10 @@ jest.mock('@react-navigation/native', () => ({
     require('react').useEffect(callback, [callback]);
   },
 }));
+jest.mock('../data/roundInvite', () => ({
+  acceptTeamInvite: jest.fn(async () => mockAnswer),
+  declineTeamInvite: jest.fn(async () => mockAnswer),
+}));
 jest.mock('../data/teamPage', () => ({
   fetchTeamPage: jest.fn(async () => mockLoads.shift() ?? mockLoad),
   resendInvite: jest.fn(async () => mockAction),
@@ -37,11 +41,16 @@ jest.mock('../data/teamPage', () => ({
 let mockLoads: TeamPageLoadResult[] = [];
 let mockLoad: TeamPageLoadResult;
 let mockAction: TeamPageActionResult = { ok: true, status: 'resent' };
+let mockAnswer: { ok: true } | { ok: false; reason: string } = { ok: true };
 
 const { fetchTeamPage, resendInvite, attachToTeam } = jest.requireMock('../data/teamPage') as {
   fetchTeamPage: jest.Mock;
   resendInvite: jest.Mock;
   attachToTeam: jest.Mock;
+};
+const { acceptTeamInvite, declineTeamInvite } = jest.requireMock('../data/roundInvite') as {
+  acceptTeamInvite: jest.Mock;
+  declineTeamInvite: jest.Mock;
 };
 
 const SHORT_ID = 'abcd2345';
@@ -100,6 +109,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   show(captainView());
   mockAction = { ok: true, status: 'resent' };
+  mockAnswer = { ok: true };
 });
 
 describe('kapteinen', () => {
@@ -423,11 +433,64 @@ describe('en medspiller som ikke har svart', () => {
     expect(screen.queryByTestId('team-page-note')).toBeNull();
   });
 
-  it('#3192: en arrangøren har satt på laget, blir stående: svaret står ikke på påmeldingen lenger', async () => {
-    show(pending({ members: [{ ...member('Kari', 'pending'), hasSeat: true }] }));
-    const navigation = await renderPage();
-    expect(navigation.replace).not.toHaveBeenCalled();
-    expect(screen.getByTestId('team-page-member')).toBeTruthy();
+  // Påmeldingen har ingenting å svare på når spilleren har plass, så svaret gis her.
+  describe('#3192: en arrangøren har satt på laget', () => {
+    const seated = (status: AppTeamPageMember['status'] = 'pending', overrides: Partial<AppTeamPageTeam> = {}) =>
+      pending({ myStatus: status, members: [{ ...member('Kari', status), ...(status === 'rejected' ? { closedBy: 'self' as const } : { hasSeat: true as const }) }], ...overrides });
+
+    it('blir stående, med laget, spørsmålet og begge svarene', async () => {
+      show(seated());
+      const navigation = await renderPage();
+      expect(navigation.replace).not.toHaveBeenCalled();
+      expect(screen.getByTestId('team-invite-title')).toHaveTextContent('Birdie-jegerne');
+      expect(screen.getByTestId('team-invite-ask')).toHaveTextContent('Ola vil ha deg med på laget');
+      expect(screen.getByTestId('team-invite-self')).toBeTruthy();
+      expect(screen.getByTestId('team-invite-accept')).toBeTruthy();
+      expect(screen.getByTestId('team-invite-decline')).toBeTruthy();
+    });
+
+    it.each([
+      ['ja', 'team-invite-accept', acceptTeamInvite, 'approved', TEAM_PAGE_TEXT.metaMemberIn],
+      ['nei', 'team-invite-decline', declineTeamInvite, 'rejected', TEAM_PAGE_TEXT.metaMemberDeclined],
+    ] as const)('svarer %s, og laget hentes på nytt', async (_label, button, send, status, line) => {
+      show(seated());
+      await renderPage();
+      show(seated(status));
+      await fireEvent.press(screen.getByTestId(button));
+      expect(send).toHaveBeenCalledWith(SHORT_ID, 'r-Kari');
+      expect(fetchTeamPage).toHaveBeenCalledTimes(2);
+      expect(screen.getByTestId('team-page-meta')).toHaveTextContent(`Onsdagsgolfen · ${line}`);
+      expect(screen.queryByTestId(button)).toBeNull();
+    });
+
+    it('invitasjonen er alt avgjort: siden viser hvordan det står nå', async () => {
+      show(seated());
+      await renderPage();
+      mockAnswer = { ok: false, reason: 'not_found' };
+      show(seated('approved'));
+      await fireEvent.press(screen.getByTestId('team-invite-accept'));
+      expect(screen.getByTestId('team-page-meta')).toHaveTextContent(TEAM_PAGE_TEXT.metaMemberIn, { exact: false });
+    });
+
+    it('laget kan ikke hentes etter svaret: siden sier det, og spør ikke en gang til', async () => {
+      show(seated());
+      await renderPage();
+      mockLoad = { ok: false, reason: 'network' };
+      await fireEvent.press(screen.getByTestId('team-invite-accept'));
+      expect(screen.getByTestId('team-page-stale')).toBeTruthy();
+      expect(screen.queryByTestId('team-invite-accept')).toBeNull();
+    });
+
+    it.each([
+      ['påmeldingen er stengt', { signupsClosed: true }],
+      ['runden har startet', { signupsClosed: true, started: true }],
+    ])('%s: laget står der, uten svarene', async (_label, game) => {
+      show(seated('pending', { game: { ...GAME, ...game } }));
+      const navigation = await renderPage();
+      expect(navigation.replace).not.toHaveBeenCalled();
+      expect(screen.getByTestId('team-page-member')).toBeTruthy();
+      expect(screen.queryByTestId('team-invite-accept')).toBeNull();
+    });
   });
 
   it('flytter ingenting når skjermen ikke står øverst lenger', async () => {

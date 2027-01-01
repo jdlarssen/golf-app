@@ -2,6 +2,7 @@
 // #2840: de andre lagflatene på påmeldingsskjermen, etter tegningen v3.1:
 //  - `TeamInviteAnswer`: svaret på invitasjonen (flate 2). En kaptein har satt deg på
 //    laget sitt. Du ser hvem som er med, og svarer «Bli med på laget» eller «Nei takk».
+//    Står på lagsiden når arrangøren alt har gitt deg plass på laget (#3192).
 //  - `TeamInviteAnswered`: invitasjonen er besvart, av deg eller før du rakk det (#3192).
 //  - `TeamSent`: «Laget er sendt til arrangøren», med svaret per venn (flate 1, «Sendt»).
 //  - `TeamRoundFull`: «Runden er full» i stedet for skjemaet (flate 1, «Runden er full»).
@@ -64,7 +65,7 @@ export function TeamInviteAnswer({
   onDone,
 }: {
   shortId: string;
-  round: AppRoundInviteView['round'];
+  round: Parameters<typeof teamRoundLine>[0];
   invited: AppTeamSignupInvited;
   /** Svaret er sendt, eller runden har endret seg: spør på nytt og vis det som gjelder. */
   onDone: (outcome: TeamInviteOutcome) => void;
