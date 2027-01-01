@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { buildSupabaseMock, makeRedirectMock, RedirectError, type QueryResult } from '@/tests/serverActionMocks';
+import { generateRounds } from './generateRounds';
 import { SIM_SETTING_DEFAULTS, SIM_SETTING_KEYS, simSettingField } from './simSettings';
 
 /**
@@ -297,6 +298,7 @@ describe('createLeagueDraft — rollback on insert failure (#675)', () => {
       { data: { is_admin: true }, error: null }, // requireAdmin (loadRole)
       { data: { id: 'L1' }, error: null }, // leagues.insert().select('id').single
       { error: { message: 'boom' } }, // league_rounds.insert FAILS
+      { data: { status: 'draft', league_rounds: [], league_players: [] } }, // the league as it is now: nothing in it
       { data: [{ id: 'L1' }], error: null }, // rollback: leagues.delete().eq('id', 'L1')
     ]);
     setUser('admin-1');
@@ -401,9 +403,19 @@ describe('createLeagueDraft — one press, one league', () => {
     penalty_fixed_over_par: null, best_n_count: null, course_scope: 'multi_course', course_id: null, tee_box_id: null,
     group_id: null, is_simulator: false, sim_settings: null, hcp_allowance_pct: 100, hcp_max_strokes: null,
     status: 'draft',
-    league_rounds: [{ sequence: 1 }, { sequence: 2 }, { sequence: 3 }],
+    league_rounds: roundsAsRead('monthly'),
     league_players: [{ user_id: 'u2' }, { user_id: 'admin-1' }],
   };
+  const BARE = { ...MINE, league_rounds: [], league_players: [] };
+  const BOOM = { error: { message: 'boom' } };
+  const TAKEN = { error: { code: '23505', message: 'duplicate key value' } };
+
+  /** The rounds of the form, last one first and with the time zone as the database writes it. */
+  function roundsAsRead(frequency: 'monthly' | 'biweekly') {
+    return generateRounds('2099-01-01', '2099-03-31', frequency)
+      .map((w) => ({ ...w, opens_at: w.opens_at.replace('Z', '+00:00'), closes_at: w.closes_at.replace('Z', '+00:00') }))
+      .reverse();
+  }
 
   function form(name = 'Vinterliga'): FormData {
     const fd = new FormData();
@@ -431,7 +443,7 @@ describe('createLeagueDraft — one press, one league', () => {
     }
   }
   const writes = () =>
-    supabaseMock.__fromCalls.filter((c) => ['insert', 'delete'].includes(c.method)).map((c) => `${c.table}.${c.method}`);
+    supabaseMock.__fromCalls.filter((c) => ['insert', 'update', 'delete'].includes(c.method)).map((c) => `${c.table}.${c.method}`);
 
   it('the league gets the id of the form', async () => {
     expect(await run([ROLE, { data: { id: ID } }, { error: null }, { error: null }])).toBe(`/admin/liga/${ID}`);
@@ -446,40 +458,85 @@ describe('createLeagueDraft — one press, one league', () => {
     expect(supabaseMock.__fromCalls).toContainEqual({ table: 'leagues', method: 'eq', args: ['created_by', 'admin-1'] });
   });
 
-  it('a second try adds the rounds and the players that the first did not get to', async () => {
-    const halfway = { ...MINE, league_rounds: [], league_players: [] };
-    expect(await run([ROLE, ID_TAKEN, { data: halfway }, { error: null }, { error: null }])).toBe(`/admin/liga/${ID}`);
+  it('a second try writes what the first did not get to', async () => {
+    expect(await run([ROLE, ID_TAKEN, { data: BARE }, { error: null }, { error: null }])).toBe(`/admin/liga/${ID}`);
     expect(writes()).toEqual(['leagues.insert', 'league_rounds.insert', 'league_players.insert']);
+
+    expect(await run([ROLE, ID_TAKEN, { data: { ...MINE, league_players: [] } }, { error: null }])).toBe(`/admin/liga/${ID}`);
+    expect(writes()).toEqual(['leagues.insert', 'league_players.insert']);
+  });
+
+  it('a draft with nothing in it gets the fields as they are now, and the rest', async () => {
+    const queue = [ROLE, ID_TAKEN, { data: BARE }, { data: [{ id: ID }] }, { error: null }, { error: null }];
+    expect(await run(queue, form('Vårliga'))).toBe(`/admin/liga/${ID}`);
+    expect(writes()).toEqual(['leagues.insert', 'leagues.update', 'league_rounds.insert', 'league_players.insert']);
+    expect(supabaseMock.__fromCalls.find((c) => c.method === 'update')!.args[0]).toMatchObject({ name: 'Vårliga' });
+  });
+
+  it.each([['no row', { data: [] }], ['an error', BOOM]])('a draft whose fields give %s on update gets nothing more', async (_what, updated) => {
+    expect(await run([ROLE, ID_TAKEN, { data: BARE }, updated], form('Vårliga'))).toEqual({ error: 'half_created' });
+    expect(writes()).toEqual(['leagues.insert', 'leagues.update']);
   });
 
   it('a second try that fails leaves the league from the first alone', async () => {
-    const halfway = { ...MINE, league_rounds: [], league_players: [] };
-    expect(await run([ROLE, ID_TAKEN, { data: halfway }, { error: { message: 'boom' } }])).toEqual({ error: 'half_created' });
+    expect(await run([ROLE, ID_TAKEN, { data: BARE }, BOOM])).toEqual({ error: 'half_created' });
     expect(writes()).toEqual(['leagues.insert', 'league_rounds.insert']);
   });
 
-  it.each([
-    ['rounds', [{ error: { message: 'boom' } }]],
-    ['players', [{ error: null }, { error: { message: 'boom' } }]],
-  ])('a league without its %s that could not be taken away is half created', async (_what, queue) => {
-    expect(await run([ROLE, { data: { id: ID } }, ...queue, { data: [], error: null }])).toEqual({ error: 'half_created' });
-    expect(writes()).toContain('leagues.delete');
+  describe('a try that fails takes its own league away only when nothing else is in it', () => {
+    const MADE = { data: { id: ID } };
+    const WROTE = { error: null };
+    it.each([
+      ['rounds fail, nothing is in it', [BOOM, { data: BARE }, { data: [{ id: ID }] }], 'rounds_failed', true],
+      ['rounds fail, it has rounds', [BOOM, { data: { ...MINE, league_players: [] } }], 'half_created', false],
+      ['rounds fail, it has players', [BOOM, { data: { ...MINE, league_rounds: [] } }], 'half_created', false],
+      ['rounds fail, it has started', [BOOM, { data: { ...BARE, status: 'active' } }], 'half_created', false],
+      ['rounds fail, it cannot be read', [BOOM, { data: null, ...BOOM }], 'half_created', false],
+      ['rounds fail, it is not taken away', [BOOM, { data: BARE }, { data: [] }], 'half_created', true],
+      ['players fail, it has only its rounds', [WROTE, BOOM, { data: { ...MINE, league_players: [] } }, { data: [{ id: ID }] }], 'players_failed', true],
+      ['players fail, it has players', [WROTE, BOOM, { data: MINE }], 'half_created', false],
+      ['players fail, the rounds are from another try', [TAKEN, BOOM], 'half_created', false],
+    ])('%s', async (_what, queue, error, deletes) => {
+      expect(await run([ROLE, MADE, ...queue])).toEqual({ error });
+      expect(writes().includes('leagues.delete')).toBe(deletes);
+    });
   });
 
-  it('two tries at once: rows the other one wrote are no failure', async () => {
-    const taken = { error: { code: '23505', message: 'duplicate key value' } };
-    expect(await run([ROLE, { data: { id: ID } }, taken, taken])).toBe(`/admin/liga/${ID}`);
-    expect(writes()).not.toContain('leagues.delete');
+  describe('two tries at once: after a row the other one wrote, the league is read again', () => {
+    const MADE = { data: { id: ID } };
+    it.each([
+      ['all is there', { data: MINE }, `/admin/liga/${ID}`],
+      ['the other form said something else', { data: { ...MINE, name: 'Vårliga' } }, { error: 'already_created' }],
+      ['it cannot be read', { data: null, ...BOOM }, { error: 'half_created' }],
+    ])('%s', async (_what, read, answer) => {
+      expect(await run([ROLE, MADE, TAKEN, TAKEN, read])).toEqual(answer);
+      expect(writes()).not.toContain('leagues.delete');
+    });
   });
 
   it.each([
-    ['another name', MINE, form('Vårliga')],
-    ['other rounds', { ...MINE, league_rounds: [{ sequence: 1 }] }, form()],
-    ['other players', { ...MINE, league_players: [{ user_id: 'u3' }] }, form()],
-    ['a league that has started', { ...MINE, status: 'active' }, form()],
-  ])('%s: says that the league is there, and writes nothing', async (_what, league, fd) => {
-    expect(await run([ROLE, ID_TAKEN, { data: league }], fd)).toEqual({ error: 'already_created' });
+    ['another name', MINE, form('Vårliga'), 'already_created'],
+    ['fewer rounds', { ...MINE, league_rounds: roundsAsRead('monthly').slice(1) }, form(), 'already_created'],
+    [
+      'as many rounds at other times',
+      { ...MINE, league_rounds: roundsAsRead('monthly').map((r) => ({ ...r, closes_at: '2099-01-02T00:00:00+00:00' })) },
+      form(),
+      'already_created',
+    ],
+    ['other players', { ...MINE, league_players: [{ user_id: 'u3' }] }, form(), 'already_created'],
+    ['a league that has started', { ...MINE, status: 'active' }, form(), 'already_created'],
+    ['another name, no players yet', { ...MINE, league_players: [] }, form('Vårliga'), 'already_created_half'],
+    ['another name, no rounds yet', { ...MINE, league_rounds: [] }, form('Vårliga'), 'already_created_half'],
+  ])('%s: says that the league is there, and writes nothing', async (_what, league, fd, error) => {
+    expect(await run([ROLE, ID_TAKEN, { data: league }], fd)).toEqual({ error });
     expect(writes()).toEqual(['leagues.insert']);
+  });
+
+  it('a club league is not written when its members cannot be read', async () => {
+    const fd = form();
+    fd.set('group_id', 'club-1');
+    expect(await run([ROLE, { data: null, ...BOOM }], fd)).toEqual({ error: 'insert_failed' });
+    expect(writes()).toEqual([]);
   });
 
   it.each([
@@ -774,6 +831,7 @@ describe('createLeagueDraft — rollback on league_players failure (#737)', () =
       { data: { id: 'L2' }, error: null }, // leagues.insert().select('id').single
       { error: null }, // league_rounds.insert OK
       { error: { message: 'boom' } }, // league_players.insert FAILS
+      { data: { status: 'draft', league_rounds: [], league_players: [] } }, // the league as it is now: no players
       { data: [{ id: 'L1' }], error: null }, // rollback: leagues.delete().eq('id','L2')
     ]);
     setUser('admin-1');

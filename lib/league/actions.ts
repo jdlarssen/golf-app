@@ -1,6 +1,5 @@
 'use server';
 
-import { isDeepStrictEqual } from 'node:util';
 import { redirect } from '@/lib/nav/redirect';
 import { revalidatePath } from '@/lib/i18n/revalidateLocalePath';
 import { getServerClient } from '@/lib/supabase/server';
@@ -18,6 +17,7 @@ import { ligaBasePath } from './ligaPaths';
 import { isPointsBasedFormat } from './flightFormat';
 import { startLeagueRoundFlightCore } from './startLeagueRoundFlightCore';
 import { isLeagueIdTaken, writeWithFreshJoinCode } from './joinCode';
+import { agreesWithForm, isBareDraft, lacksFromForm, readOwnLeague, type LeagueForm, type LeagueNow } from './leagueOfForm';
 import type { TablesUpdate } from '@/lib/database.types';
 import { isUuid } from '@/lib/url/isUuid';
 import { parseSimSettings, roundOverrideFrom, type SimSettings } from './simSettings';
@@ -78,10 +78,25 @@ type ServerClient = Awaited<ReturnType<typeof getServerClient>>;
 /**
  * #2223: compensating deletes for a row the flow just wrote. An error or 0 rows
  * leaves the orphan behind (a draft league, or a flight game without players),
- * so both are logged with the id. The caller's answer is unchanged.
+ * so both are logged with the id.
+ *
+ * A try takes its league away only while it is a draft with nothing in it that the
+ * try did not write itself. False when the league stays.
  */
-async function rollbackDraftLeague(supabase: ServerClient, leagueId: string): Promise<boolean> {
-  const { data, error } = await supabase.from('leagues').delete().eq('id', leagueId).select('id');
+async function rollbackDraftLeague(
+  supabase: ServerClient,
+  leagueId: string,
+  userId: string,
+  roundsAreMine: boolean,
+): Promise<boolean> {
+  const now = await readOwnLeague(supabase, leagueId, userId);
+  if (!now || !isBareDraft(roundsAreMine ? { ...now, rounds: [] } : now)) return false;
+  const { data, error } = await supabase
+    .from('leagues')
+    .delete()
+    .eq('id', leagueId)
+    .eq('status', 'draft')
+    .select('id');
   if (error || (data ?? []).length === 0) {
     console.error('[league] createLeagueDraft rollback failed', { leagueId, error });
     return false;
@@ -114,7 +129,9 @@ export type LeagueActionError = { error: string };
  *
  * `id` is the same for every try from one form, so a second press or a try after a
  * lost answer finds the league from the first, and writes only what that one did not
- * get to. A form that says something else now gives `already_created`.
+ * get to. A draft with nothing in it gets the fields as they are now. Otherwise a form
+ * that says something else gives `already_created`, or `already_created_half` when the
+ * league lacks its rounds or players.
  */
 export async function createLeagueDraft(formData: FormData): Promise<LeagueActionError> {
   const supabase = await getServerClient();
@@ -228,10 +245,27 @@ export async function createLeagueDraft(formData: FormData): Promise<LeagueActio
     return { error: 'season_over' };
   }
 
+  // Klubb-liga: behold kun deltakere som faktisk er medlemmer av klubben.
+  // Pickeren begrenser allerede til medlemmer, men en manipulert post skal ikke
+  // kunne smugle ikke-medlemmer inn (RLS-write er andre forsvarslinje).
+  if (groupId && playerIds.length > 0) {
+    const { data: memberRows, error: memberError } = await supabase
+      .from('group_members')
+      .select('user_id')
+      .eq('group_id', groupId)
+      .in('user_id', playerIds);
+    if (memberError) {
+      console.error('[league] createLeagueDraft members read failed', { groupId, error: memberError });
+      return { error: 'insert_failed' };
+    }
+    const memberSet = new Set(memberRows.map((r) => r.user_id));
+    playerIds = playerIds.filter((id) => memberSet.has(id));
+  }
+
   // #2662: a league without a club gets its shareable link at once, so the
   // organiser can share it before the start. A club league gets none: its
   // members join through join_club_league. A taken code draws once more.
-  const fields = {
+  const fields: LeagueForm['fields'] = {
     name,
     season_start: seasonStart,
     season_end: seasonEnd,
@@ -262,30 +296,32 @@ export async function createLeagueDraft(formData: FormData): Promise<LeagueActio
   const { data: league, error: insErr } = groupId
     ? await insertLeague(null)
     : await writeWithFreshJoinCode(insertLeague);
-  const earlier = id && isLeagueIdTaken(insErr) ? await leagueFromEarlierTry(supabase, id, userId) : null;
-  const leagueId = earlier?.id ?? league?.id;
+  const form: LeagueForm = { fields, windows, playerIds };
+  const earlier = id && isLeagueIdTaken(insErr) ? await readOwnLeague(supabase, id, userId) : null;
+  const leagueId = earlier ? id : league?.id;
   if (!leagueId) {
     console.error('[league] createLeagueDraft insert failed', { error: insErr });
     return { error: 'insert_failed' };
   }
-  if (
-    earlier &&
-    (earlier.status !== 'draft' ||
-      !isDeepStrictEqual(earlier.fields, fields) ||
-      (earlier.roundCount > 0 && earlier.roundCount !== windows.length))
-  ) {
-    return { error: 'already_created' };
+  if (earlier && !agreesWithForm(earlier, form)) {
+    if (!isBareDraft(earlier)) return createdAlready(earlier, form);
+    if (!(await updateBareDraft(supabase, leagueId, fields))) return { error: 'half_created' };
   }
-  // Another try from the same form can write the same rows at the same time. Only
-  // the try that made the league takes it away again. A league that stays without
-  // its rounds or players is finished by the next try.
-  const wroteElsewhere = (error: { code?: string }) => id !== null && error.code === '23505';
-  const undo = async (failed: 'rounds_failed' | 'players_failed'): Promise<LeagueActionError> => {
-    const gone = !earlier && (await rollbackDraftLeague(supabase, leagueId));
-    return { error: gone ? failed : 'half_created' };
+
+  // Another try from the same form can write the same rows at the same time.
+  let wroteElsewhere = false;
+  const failed = (error: { code?: string } | null): boolean => {
+    if (id && error?.code === '23505') wroteElsewhere = true;
+    else return error !== null;
+    return false;
+  };
+  const undo = async (code: 'rounds_failed' | 'players_failed'): Promise<LeagueActionError> => {
+    const mine = !earlier && !wroteElsewhere;
+    const gone = mine && (await rollbackDraftLeague(supabase, leagueId, userId, code === 'players_failed'));
+    return { error: gone ? code : 'half_created' };
   };
 
-  if (windows.length > 0 && !earlier?.roundCount) {
+  if (windows.length > 0 && !earlier?.rounds.length) {
     const roundRows = windows.map((w) => ({
       league_id: leagueId,
       sequence: w.sequence,
@@ -298,7 +334,7 @@ export async function createLeagueDraft(formData: FormData): Promise<LeagueActio
       original_closes_at: w.closes_at,
     }));
     const { error: rErr } = await supabase.from('league_rounds').insert(roundRows);
-    if (rErr && !wroteElsewhere(rErr)) {
+    if (failed(rErr)) {
       console.error('[league] createLeagueDraft rounds insert failed', { leagueId, error: rErr });
       // Rull tilbake den allerede committede leagues-raden så en feil her ikke
       // etterlater en foreldreløs draft-liga i /admin/liga (#675). league_rounds
@@ -308,22 +344,7 @@ export async function createLeagueDraft(formData: FormData): Promise<LeagueActio
     }
   }
 
-  // Klubb-liga: behold kun deltakere som faktisk er medlemmer av klubben.
-  // Pickeren begrenser allerede til medlemmer, men en manipulert post skal ikke
-  // kunne smugle ikke-medlemmer inn (RLS-write er andre forsvarslinje).
-  if (groupId && playerIds.length > 0) {
-    const { data: memberRows } = await supabase
-      .from('group_members')
-      .select('user_id')
-      .eq('group_id', groupId)
-      .in('user_id', playerIds);
-    const memberSet = new Set((memberRows ?? []).map((r) => r.user_id));
-    playerIds = playerIds.filter((id) => memberSet.has(id));
-  }
-
-  if (earlier && earlier.playerIds.length > 0) {
-    if (!isDeepStrictEqual(new Set(earlier.playerIds), new Set(playerIds))) return { error: 'already_created' };
-  } else if (playerIds.length > 0) {
+  if (playerIds.length > 0 && !earlier?.playerIds.length) {
     const draftNow = new Date().toISOString();
     const { error: pErr } = await supabase.from('league_players').insert(
       // #463: oppretters egen rad bekreftes nå; andre deltakere er «Ikke
@@ -334,7 +355,7 @@ export async function createLeagueDraft(formData: FormData): Promise<LeagueActio
         accepted_at: acceptedAtForActor(userId, uid, draftNow),
       })),
     );
-    if (pErr && !wroteElsewhere(pErr)) {
+    if (failed(pErr)) {
       console.error('[league] createLeagueDraft players insert failed', { leagueId, error: pErr });
       // Samme rollback som over: ikke la en feilet spiller-insert etterlate en
       // foreldreløs leagues-rad (+ ev. allerede innsatte league_rounds, som
@@ -343,29 +364,28 @@ export async function createLeagueDraft(formData: FormData): Promise<LeagueActio
     }
   }
 
+  if (wroteElsewhere) {
+    const now = await readOwnLeague(supabase, leagueId, userId);
+    if (!now) return { error: 'half_created' };
+    if (!agreesWithForm(now, form)) return createdAlready(now, form);
+  }
+
   // Klubb-liga: en klubb-admin når ikke /admin/liga (global-admin-gatet), så
   // send dem tilbake til klubb-siden der den nye ligaen nå står i «Klubbens
   // ligaer». Frittstående: global admin → liga-styringssiden som før.
   redirect(groupId ? `/klubber/${groupId}` : `/admin/liga/${leagueId}`);
 }
 
-/**
- * The league an earlier try from the same form wrote, as it is now. Null when it is
- * not theirs or the read fails.
- */
-async function leagueFromEarlierTry(supabase: ServerClient, id: string, userId: string) {
-  const { data, error } = await supabase
-    .from('leagues')
-    .select(
-      'name, season_start, season_end, format, scoring, standings_model, missed_round_policy, penalty_kind, penalty_fixed_over_par, best_n_count, course_scope, course_id, tee_box_id, group_id, is_simulator, sim_settings, hcp_allowance_pct, hcp_max_strokes, status, league_rounds(sequence), league_players(user_id)',
-    )
-    .eq('id', id)
-    .eq('created_by', userId)
-    .maybeSingle();
-  if (error) console.error('[league] createLeagueDraft: read of the earlier try failed', { id, error });
-  if (!data) return null;
-  const { status, league_rounds: rounds, league_players: players, ...fields } = data;
-  return { id, status, fields, roundCount: rounds.length, playerIds: players.map((p) => p.user_id) };
+function createdAlready(league: LeagueNow, form: LeagueForm): LeagueActionError {
+  return { error: lacksFromForm(league, form) ? 'already_created_half' : 'already_created' };
+}
+
+/** False when no row was hit: the league is no longer a draft, or is gone. */
+async function updateBareDraft(supabase: ServerClient, id: string, fields: LeagueForm['fields']): Promise<boolean> {
+  const { data, error } = await supabase.from('leagues').update(fields).eq('id', id).eq('status', 'draft').select('id');
+  if (!error && data.length === 1) return true;
+  console.error('[league] createLeagueDraft: the draft could not be updated', { id, error });
+  return false;
 }
 
 // ── admin round + roster management ──────────────────────────────────────────
