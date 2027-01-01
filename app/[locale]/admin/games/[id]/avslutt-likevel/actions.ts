@@ -9,7 +9,7 @@ import {
   expectAffected,
   NoRowsAffectedError,
 } from '@/lib/supabase/affectedRows';
-import { supportsWithdrawal } from '@/lib/scoring';
+import { finishWithdrawalOffered } from '@/lib/games/softWithdrawRule';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import type { GameStatus } from '@/lib/games/status';
 import { openRoundOf, readFailed, withRoundDeliveries } from '@/lib/games/roundBundle';
@@ -28,7 +28,8 @@ import { endGame } from '../actions';
  *     longer active (a stale tab, #2031) → `?error=not_active` on the detail
  *     page. Either way: no roster read, no write, no finish.
  *  1. Collect the ticked `withdraw_<userId>` checkboxes (deduped; none at all
- *     for modes without withdrawal support). Nothing ticked → step 4.
+ *     for modes without withdrawal support). Nothing ticked → step 4. A tick in
+ *     a cup game → `?error=withdraw_in_cup` on the confirm page (#3174).
  *  2. Pre-read the ticked rows (#1986, the app's all-or-nothing rule from
  *     #1856/#1896). A ticked player who is missing from the roster, has
  *     submitted, or is already withdrawn sends the organiser back to the
@@ -54,18 +55,19 @@ export async function endGameMarkingWithdrawals(
     : `/games/${gameId}`;
   // A lost race goes back to the confirm page the organiser came from: it
   // re-reads the roster, so the list there is the explanation.
-  const rosterChangedPath = role.isAdmin
-    ? `/admin/games/${gameId}/avslutt-likevel?error=roster_changed`
-    : `/games/${gameId}/avslutt?error=roster_changed`;
+  const confirmPath = role.isAdmin
+    ? `/admin/games/${gameId}/avslutt-likevel`
+    : `/games/${gameId}/avslutt`;
+  const rosterChangedPath = `${confirmPath}?error=roster_changed`;
 
   // WD is only valid for in-scope modes. Out-of-scope games get NO withdrawals
   // even from a crafted POST — they fall back to «ikke levert» (defense-in-depth
   // mirroring the page, which hides the checkboxes for these modes).
   const { data: game, error: gameError } = await supabase
     .from('games')
-    .select('game_mode, mode_config, status, source_game_id')
+    .select('game_mode, mode_config, status, source_game_id, tournament_id')
     .eq('id', gameId)
-    .single<{ game_mode: GameMode; mode_config: unknown; status: GameStatus; source_game_id: string | null }>();
+    .single<{ game_mode: GameMode; mode_config: unknown; status: GameStatus; source_game_id: string | null; tournament_id: string | null }>();
   // Fail closed: a failed read would otherwise drop every tick (allowWd false)
   // and still finish the game with those players counted as active.
   if (gameError) {
@@ -81,7 +83,12 @@ export async function endGameMarkingWithdrawals(
   // #3174: as endGame, but before the withdrawals are written.
   const round = await openRoundOf(supabase, game).catch(readFailed);
   if (round !== null) redirect({ href: `${detailPath}?error=${round ? 'derived_match_locked' : 'db_players'}`, locale });
-  const allowWd = game ? supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config)) : false;
+  const allowWd = finishWithdrawalOffered({ tournamentId: game.tournament_id, mode: cardModeOf(game.game_mode, game.mode_config) });
+  // #3174: the page has no boxes in a cup, so a tick is from a page opened before.
+  // Say so instead of finishing with that player left in.
+  if (game.tournament_id && [...formData.keys()].some((key) => key.startsWith('withdraw_'))) {
+    redirect({ href: `${confirmPath}?error=withdraw_in_cup`, locale });
+  }
 
   // Collect all withdraw_<userId> keys that are checked. Deduped so a repeated
   // key can never make the row count below disagree with the ids asked for.

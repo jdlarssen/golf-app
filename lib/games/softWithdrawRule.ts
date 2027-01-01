@@ -13,6 +13,16 @@ export function softWithdrawOpen(game: { status: string; mode: CardMode }): bool
 }
 
 /**
+ * Whether the finish page offers to withdraw a player who has not delivered
+ * (#386). Never in a cup (#2752, #3174): the cup has its own withdrawal and counts
+ * the strokes of a player who left midway, while the game's own result leaves
+ * them out. Read by the two pages on the web, their action and the app.
+ */
+export function finishWithdrawalOffered(game: { tournamentId: string | null | undefined; mode: CardMode }): boolean {
+  return game.tournamentId == null && supportsWithdrawal(game.mode);
+}
+
+/**
  * Why a player cannot be removed once the round has started (#3199). Both codes
  * have a sentence: `roster_locked` tells the organiser to withdraw the player
  * instead, so a format without withdrawals gets `game_locked`.

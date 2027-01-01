@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { cardModeOf } from '@/lib/scoring/modes/types';
-import { removalLockedCode, softWithdrawOpen } from './softWithdrawRule';
+import { finishWithdrawalOffered, removalLockedCode, softWithdrawOpen } from './softWithdrawRule';
 
 /** Type A (#2752): when a withdrawal can be undone. The server and both buttons read this. */
 describe('softWithdrawOpen', () => {
@@ -30,6 +30,18 @@ describe('softWithdrawOpen', () => {
 
   it.each(['draft', 'scheduled', 'finished'])('et spill som er %s: nei', (status) => {
     expect(softWithdrawOpen({ status, mode: 'best_ball' })).toBe(false);
+  });
+});
+
+/** #3174: the finish pages on the web, their action and the app read this. */
+describe('finishWithdrawalOffered', () => {
+  it.each([
+    ['best_ball', null, true],
+    ['best_ball', 'cup-1', false],
+    ['singles_matchplay', null, false],
+    ['singles_matchplay', 'cup-1', false],
+  ] as const)('%s, cup %s: %s', (mode, tournamentId, offered) => {
+    expect(finishWithdrawalOffered({ tournamentId, mode })).toBe(offered);
   });
 });
 

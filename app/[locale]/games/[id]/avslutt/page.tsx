@@ -20,7 +20,7 @@ import {
   MissingPlayersWithdrawList,
 } from '@/components/games/MissingPlayersWithdrawList';
 import { formatRevealName } from '@/lib/names/formatRevealName';
-import { supportsWithdrawal } from '@/lib/scoring';
+import { finishWithdrawalOffered } from '@/lib/games/softWithdrawRule';
 import {
   organizerApprovalRow,
   type FlightPlayer,
@@ -349,7 +349,7 @@ export default async function CreatorAvsluttPage({
       </div>
     );
   } else if (missing.length > 0) {
-    const allowWd = supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config));
+    const allowWd = finishWithdrawalOffered({ tournamentId: game.tournament_id, mode: cardModeOf(game.game_mode, game.mode_config) });
     const endAnywayAction = endGameMarkingWithdrawals.bind(null, gameId);
     body = (
       <div className="space-y-4 px-1">
@@ -371,7 +371,7 @@ export default async function CreatorAvsluttPage({
         {remindBlock}
         <LeagueFinishNote gameId={gameId} players={gamePlayers} nameOf={displayName} allowWd={allowWd}>
           <p className="text-sm text-muted">
-            {allowWd ? t('explanationAllowWd', { result }) : t('explanationNoWd', { result })}
+            {allowWd ? t('explanationAllowWd', { result }) : t('explanationNoWd', { result, inCup: String(game.tournament_id !== null) })}
           </p>
         </LeagueFinishNote>
         <HolesLeftNote gameId={gameId} />
@@ -444,6 +444,13 @@ export default async function CreatorAvsluttPage({
         <div className="mb-4 px-1">
           <Banner tone="error" testId="roster-changed-banner">
             {t('rosterChanged')}
+          </Banner>
+        </div>
+      )}
+      {error === 'withdraw_in_cup' && (
+        <div className="mb-4 px-1">
+          <Banner tone="error" testId="withdraw-in-cup-banner">
+            {t('withdrawInCup')}
           </Banner>
         </div>
       )}
