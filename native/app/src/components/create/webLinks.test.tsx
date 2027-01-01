@@ -22,6 +22,7 @@ import { render, screen } from '@testing-library/react-native';
 import { CourseStep } from './CourseStep';
 import { FormatStep } from './FormatStep';
 import { EMPTY_TYPED_EMAIL } from '../../test/typedEmailStub';
+import { EMPTY_TYPED_GUEST } from '../../test/typedGuestStub';
 import { PlayersStep } from './PlayersStep';
 import { SummaryStep } from './SummaryStep';
 
@@ -76,6 +77,7 @@ describe('veiviserens lenkeknapper (#1891)', () => {
         inviteEmails={[]}
         onAddGuest={jest.fn()}
         typedEmail={EMPTY_TYPED_EMAIL}
+        typedGuest={EMPTY_TYPED_GUEST}
         onRemoveEmail={jest.fn()}
       />,
     );

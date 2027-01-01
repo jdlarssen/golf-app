@@ -12,13 +12,15 @@ import {
   type CupTeam,
   type GroupMember,
 } from '../../../../../lib/cup/cupGroups';
-import { guestsToOffer, isUnchangedGuest, type EarlierGuest } from '../../../../../lib/games/earlierGuests';
+import { guestsToOffer, type EarlierGuest } from '../../../../../lib/games/earlierGuests';
 import { parseGuestProfile, type GuestTee } from '../../../../../lib/games/guestProfile';
 import { PLAYER_NAME_MAX } from '../../../../../lib/moderation/textLimits';
 import { GUEST_TEXT, participantFailureText, SETUP_APP_TEXT } from '../../lib/cupSetupCopy';
-import { formatHcpNb } from '../../lib/profileCopy';
+import { GUEST_NOT_ADDED } from '../../lib/guestCopy';
+import { useStackedText } from '../../lib/useStackedText';
 import { FONTS, interLine, useTheme } from '../../theme';
 import { EarlierGuests, useGuestScroll, useListWhenIdle } from '../create/EarlierGuests';
+import { useShowStopped, type TypedGuest } from '../create/useTypedGuest';
 import { GroupSelect } from './GroupSelect';
 import { Label, OutlinedButton, Pills, PrimaryButton, SectionLabel, text } from './round/parts';
 
@@ -29,6 +31,7 @@ const TEES: readonly { value: GuestTee; label: string; testID: string }[] = [
 ];
 
 export function CupGuestForm({
+  typed,
   members,
   team1Name,
   team2Name,
@@ -39,6 +42,7 @@ export function CupGuestForm({
   onRetry,
   onAdd,
 }: {
+  typed: TypedGuest;
   members: readonly (GroupMember & { name: string })[];
   team1Name: string;
   team2Name: string;
@@ -58,9 +62,7 @@ export function CupGuestForm({
   onAdd: (guest: CupGuestBody, more: boolean) => Promise<string | null>;
 }) {
   const { colors } = useTheme();
-  const [name, setName] = useState('');
-  const [hcp, setHcp] = useState('');
-  const [tee, setTee] = useState<GuestTee>('M');
+  const { name, hcp, tee, setTee, change, nameRef, hcpRef, again, pick: fill, clear, stopped } = typed;
   // `null` og `undefined`: ikke valgt, så forslaget gjelder og følger lista.
   const [ownTeam, setOwnTeam] = useState<CupTeam | null>(null);
   const [ownGroup, setOwnGroup] = useState<number | null | undefined>(undefined);
@@ -68,15 +70,15 @@ export function CupGuestForm({
   const sending = useRef(false);
   const { earlier, field } = useListWhenIdle(earlierGuests, name === '' && hcp === '');
   const { list: listRef, fields: fieldsRef, button: buttonRef, showFields, showList } = useGuestScroll();
-  const [picked, setPicked] = useState<EarlierGuest | null>(null);
-  const again = picked && isUnchangedGuest(picked, { name, hcp, tee }) ? picked : null;
+  // Med stor tekst deles «Handicap» i en smal kolonne. Da står feltene under hverandre.
+  const stacked = useStackedText();
+  const hcpBox = useRef<View>(null);
+  // Side om side har feltene én setning sammen, over begge.
+  useShowStopped(typed, fieldsRef, stacked ? hcpBox : fieldsRef);
   const inCup = members.map(({ userId, name: memberName }) => ({ id: userId, name: memberName }));
 
   const pick = (guest: EarlierGuest) => {
-    setPicked(guest);
-    setName(guest.name);
-    setHcp(formatHcpNb(guest.hcpIndex));
-    setTee(guest.tee);
+    fill(guest);
     setError(null);
     showFields();
   };
@@ -104,14 +106,12 @@ export function CupGuestForm({
       const more = guestsToOffer(earlier, [...inCup, { id: again?.id ?? '', name }]).length > 0;
       const body = { name: name.trim(), hcp: hcp.trim(), tee, teamNumber: team, groupNumber: usesGroups ? group : null };
       const refused = await onAdd(again ? { ...body, guestId: again.id } : body, more);
-      if (refused !== null || !more) {
+      if (refused !== null) {
         setError(refused);
         return;
       }
-      setPicked(null);
-      setName('');
-      setHcp('');
-      setTee('M');
+      clear();
+      if (!more) return;
       setOwnTeam(null);
       setOwnGroup(undefined);
       showList();
@@ -121,6 +121,16 @@ export function CupGuestForm({
   };
 
   const input = [styles.input, { backgroundColor: colors.surface, borderColor: colors.fieldBorder, color: colors.text }];
+
+  // Over feltene: under dem ville tastaturet dekket setningen.
+  const notAdded = stopped ? (
+    <Text
+      style={[text.p13, stacked ? styles.notAdded : styles.error, { color: colors.danger }]}
+      testID="cup-guest-not-added"
+    >
+      {GUEST_NOT_ADDED}
+    </Text>
+  ) : null;
 
   return (
     <View testID="cup-guest-form">
@@ -135,37 +145,44 @@ export function CupGuestForm({
       <SectionLabel>{GUEST_TEXT.heading}</SectionLabel>
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text style={[text.p13, { color: colors.muted }]}>{GUEST_TEXT.hint}</Text>
-        <View style={styles.two} ref={fieldsRef}>
-          <View style={styles.name}>
-            <Text style={[styles.label, { color: colors.text }]}>{GUEST_TEXT.name}</Text>
-            <TextInput
-              style={input}
-              value={name}
-              onChangeText={setName}
-              {...field}
-              accessibilityLabel={GUEST_TEXT.name}
-              autoCapitalize="words"
-              autoCorrect={false}
-              editable={!busy}
-              maxLength={PLAYER_NAME_MAX}
-              testID="cup-guest-name"
-            />
-          </View>
-          <View style={styles.hcp}>
-            <Text style={[styles.label, { color: colors.text }]}>{GUEST_TEXT.hcp}</Text>
-            <TextInput
-              style={input}
-              value={hcp}
-              onChangeText={setHcp}
-              {...field}
-              accessibilityLabel={GUEST_TEXT.hcp}
-              accessibilityHint={GUEST_TEXT.plusHint}
-              // «+» for plusshandicap: tallfeltet på iPhone har ikke pluss.
-              keyboardType="numbers-and-punctuation"
-              autoCorrect={false}
-              editable={!busy}
-              testID="cup-guest-hcp"
-            />
+        <View ref={stacked ? undefined : fieldsRef}>
+          {stacked ? null : notAdded}
+          <View style={[styles.two, stacked && styles.stacked]}>
+            <View style={stacked ? undefined : styles.name} ref={stacked ? fieldsRef : undefined}>
+              <Text style={[styles.label, { color: colors.text }]}>{GUEST_TEXT.name}</Text>
+              {stacked && stopped === 'name' ? notAdded : null}
+              <TextInput
+                ref={nameRef}
+                style={input}
+                value={name}
+                onChangeText={(next) => change('name', next)}
+                {...field}
+                accessibilityLabel={GUEST_TEXT.name}
+                autoCapitalize="words"
+                autoCorrect={false}
+                editable={!busy}
+                maxLength={PLAYER_NAME_MAX}
+                testID="cup-guest-name"
+              />
+            </View>
+            <View style={stacked ? undefined : styles.hcp} ref={hcpBox}>
+              <Text style={[styles.label, { color: colors.text }]}>{GUEST_TEXT.hcp}</Text>
+              {stacked && stopped === 'hcp' ? notAdded : null}
+              <TextInput
+                ref={hcpRef}
+                style={input}
+                value={hcp}
+                onChangeText={(next) => change('hcp', next)}
+                {...field}
+                accessibilityLabel={GUEST_TEXT.hcp}
+                accessibilityHint={GUEST_TEXT.plusHint}
+                // «+» for plusshandicap: tallfeltet på iPhone har ikke pluss.
+                keyboardType="numbers-and-punctuation"
+                autoCorrect={false}
+                editable={!busy}
+                testID="cup-guest-hcp"
+              />
+            </View>
           </View>
         </View>
         <Label>{GUEST_TEXT.tee}</Label>
@@ -213,6 +230,8 @@ export function CupGuestForm({
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 16, padding: 14 },
   two: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  stacked: { flexDirection: 'column' },
+  notAdded: { marginBottom: 6 },
   name: { flex: 1.6, minWidth: 0 },
   hcp: { flex: 1, minWidth: 0 },
   label: { ...interLine(13, 16, { multiline: true }), fontFamily: FONTS.sansSemiBold, marginBottom: 6 },

@@ -63,6 +63,7 @@ import { useEarlierGuests } from './EarlierGuests';
 import { GuestForm } from './GuestForm';
 import { InviteEmailForm, InviteEmailList } from './InviteEmailFields';
 import type { TypedEmailField } from './useTypedInviteEmail';
+import type { TypedGuest } from './useTypedGuest';
 import { linkTarget, MiniChip, Note } from './primitives';
 import { PlayerTeeSigns } from './TeeSign';
 import { useStackedText } from '../../lib/useStackedText';
@@ -133,6 +134,7 @@ export function PlayersStep({
   inviteEmails,
   onAddGuest,
   typedEmail,
+  typedGuest,
   onRemoveEmail,
   club = false,
   registration = null,
@@ -151,6 +153,8 @@ export function PlayersStep({
   onAddGuest: (guest: CreatedGuest) => void;
   /** #3199: det som står i e-postfeltet. Det følger med når arrangøren går videre. */
   typedEmail: TypedEmailField;
+  /** Gjesten som er skrevet, men ikke lagt til. Veiviseren eier den, som adressen. */
+  typedGuest: TypedGuest;
   onRemoveEmail: (email: string) => void;
   failed: boolean;
   meId: string;
@@ -197,7 +201,7 @@ export function PlayersStep({
   const { colors, ui } = useTheme();
   const [search, setSearch] = useState('');
   const [openForm, setOpenForm] = useState<'guest' | 'email' | null>(
-    typedEmail.value !== '' && knockoutSize === null ? 'email' : null,
+    typedGuest.isTyped ? 'guest' : typedEmail.value !== '' && knockoutSize === null ? 'email' : null,
   );
   const earlierGuests = useEarlierGuests(openForm === 'guest');
   const [showAll, setShowAll] = useState(false);
@@ -374,6 +378,8 @@ export function PlayersStep({
           onPress={() => {
             // Gjesteskjemaet tar e-postfeltets plass: adressen følger samme regel som på «Neste».
             if (openForm === 'email' && !typedEmail.settle()) return;
+            // Lukker arrangøren skjemaet selv, er det som står der, forkastet.
+            if (openForm === 'guest') typedGuest.clear();
             setOpenForm(openForm === 'guest' ? null : 'guest');
           }}
         />
@@ -385,6 +391,7 @@ export function PlayersStep({
             open={openForm === 'email'}
             disabled={atCap && openForm !== 'email'}
             onPress={() => {
+              if (openForm === 'guest' && !typedGuest.settle()) return;
               // Lukker arrangøren feltet selv, er det som står der, forkastet.
               if (openForm === 'email') typedEmail.clear();
               setOpenForm(openForm === 'email' ? null : 'email');
@@ -404,6 +411,7 @@ export function PlayersStep({
 
       {openForm === 'guest' ? (
         <GuestForm
+          typed={typedGuest}
           testID="create-guest-form"
           kicker
           teeAvailability={teeAvailability}

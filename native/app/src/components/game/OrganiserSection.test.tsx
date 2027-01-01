@@ -1670,6 +1670,35 @@ describe('OrganiserSection — trykk med tastaturet oppe', () => {
     expect(screen.queryByTestId('organiser-guest-form')).toBeNull();
   });
 
+  // #3174: starter runden, går skjemaet bort, og gjesten ble borte uten et ord.
+  it('en gjest som er skrevet, men ikke lagt til: «Start runden nå» stopper til feltene er tomme', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await openList();
+    await fireEvent.press(screen.getByTestId('organiser-guest-toggle'));
+    await fireEvent.changeText(screen.getByTestId('organiser-guest-form-name'), 'Hilde Moen');
+    await fireEvent.press(screen.getByTestId('organiser-start'));
+    expect(alert).not.toHaveBeenCalled();
+    expect(screen.getByTestId('organiser-guest-form-not-added')).toHaveTextContent(
+      'Trykk «Legg til gjest» først, eller tøm feltene.',
+    );
+
+    await fireEvent.changeText(screen.getByTestId('organiser-guest-form-name'), '');
+    await fireEvent.press(screen.getByTestId('organiser-start'));
+    expect(alert).toHaveBeenCalledTimes(1);
+    alert.mockRestore();
+  });
+
+  it.each(['organiser-guest-toggle', 'organiser-add-toggle'])('lukker du skjemaet selv med %s, er gjesten forkastet', async (toggle) => {
+    await openList();
+    await fireEvent.press(screen.getByTestId('organiser-guest-toggle'));
+    await fireEvent.changeText(screen.getByTestId('organiser-guest-form-name'), 'Hilde Moen');
+    await fireEvent.press(screen.getByTestId(toggle));
+    expect(screen.queryByTestId('organiser-guest-form')).toBeNull();
+    await fireEvent.press(screen.getByTestId(toggle));
+    if (!screen.queryByTestId('organiser-guest-form')) await fireEvent.press(screen.getByTestId('organiser-guest-toggle'));
+    expect(screen.getByTestId('organiser-guest-form-name').props.value).toBe('');
+  });
+
   it('teksten ved siden av et ikon midtstilles ikke (#3044)', async () => {
     await openList();
     for (const label of ['Lukk listen', GUEST_FORM.sectionHeading]) {

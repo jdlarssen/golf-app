@@ -121,7 +121,7 @@ type SearchHold = {
   hold: (field: View, keyboardTop: number) => void;
   /** The field let go. Does nothing if another field holds the screen by now. */
   release: (field: View) => void;
-  show: (from: View, to: View | null) => void;
+  show: (from: View, to: View | null, keyboardTop?: number) => void;
   /** Moves the page just far enough to show all of a message. In sight already: nothing moves. */
   showMessage: (message: Measured) => void;
 };
@@ -179,11 +179,11 @@ export function SearchScrollView({
     [reduceMotion],
   );
   /**
-   * What goes to the top when the end of a part is to be in sight. The padding is as high as
-   * the bar that stands over the end of the page.
+   * What goes to the top when the end of a part is to be in sight. `seen` is how much of the
+   * page is not covered: the padding is as high as the bar that stands over the end of it.
    */
   const showsEnd = useCallback(
-    (y: number, h: number) => y + h + 2 * SEARCH_GAP - (height.current - paddingNow.current),
+    (y: number, h: number, seen = height.current - paddingNow.current) => y + h + 2 * SEARCH_GAP - seen,
     [],
   );
   const reveal = useCallback(
@@ -240,12 +240,15 @@ export function SearchScrollView({
         behindKeyboard.current = Keyboard.isVisible() ? message : null;
         reveal(message);
       },
-      show: (from, to) => {
+      show: (from, to, keyboardTop) => {
         const page = content.current;
         if (!page) return;
         from.measureLayout(page, (_x, top) => {
           if (!to) return toTop(top);
-          to.measureLayout(page, (_left, y, _width, h) => toTop(Math.max(top, showsEnd(y, h))));
+          const over = (seen?: number) =>
+            to.measureLayout(page, (_left, y, _width, h) => toTop(Math.max(top, showsEnd(y, h, seen))));
+          if (keyboardTop === undefined) return over();
+          page.measureInWindow((_left, y) => over(keyboardTop - (y + scrollY.current)));
         });
       },
     }),
@@ -361,14 +364,14 @@ export function useSearchToTop() {
 
 /**
  * Scrolls a part of the screen into sight after a tap: `from` goes to the top, or as much
- * of the part as there is room for with `to` still on the screen. Outside a
- * `SearchScrollView` nothing moves.
+ * of the part as there is room for with `to` still on the screen. With `keyboardTop`, the
+ * room ends where the keyboard begins. Outside a `SearchScrollView` nothing moves.
  */
-export function useShowOnScreen(): (from: View | null, to?: View | null) => void {
+export function useShowOnScreen(): (from: View | null, to?: View | null, keyboardTop?: number) => void {
   const screen = useContext(SearchScroll);
   return useCallback(
-    (from, to = null) => {
-      if (from) screen?.show(from, to);
+    (from, to = null, keyboardTop) => {
+      if (from) screen?.show(from, to, keyboardTop);
     },
     [screen],
   );

@@ -9,7 +9,7 @@
 // setningen tilbake, og den står her under knappen.
 //
 // Over skjemaet står gjestene arrangøren har hatt med før (#3174). Et trykk fyller ut
-// feltene. Er ingenting endret når arrangøren legger til, brukes den samme gjesten, og
+// feltene. Det som er skrevet, eier siden (`useTypedGuest`). Er ingenting endret når arrangøren legger til, brukes den samme gjesten, og
 // ingen ny lages.
 //
 // Tee-kategorien klemmes ved lesing, som på nettet (#2437): skjemaet viser og
@@ -22,16 +22,16 @@
 import { useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
 import { clampGenderToTee } from '../../../../../lib/games/clampGenderToTee';
-import { guestTeeDb, guestsToOffer, isUnchangedGuest, type EarlierGuest } from '../../../../../lib/games/earlierGuests';
+import { guestTeeDb, guestsToOffer, type EarlierGuest } from '../../../../../lib/games/earlierGuests';
 import type { GuestTee } from '../../../../../lib/games/guestProfile';
 import { PLAYER_NAME_MAX } from '../../../../../lib/moderation/textLimits';
 import { createGuest, type CreatedGuest } from '../../data/guests';
-import { describeCreateGuestFailure, GUEST_FORM } from '../../lib/guestCopy';
-import { formatHcpNb } from '../../lib/profileCopy';
+import { describeCreateGuestFailure, GUEST_FORM, GUEST_NOT_ADDED } from '../../lib/guestCopy';
 import type { TeeGenderAvailability } from '../../lib/teeChoice';
 import { FONTS, PILL, interLine, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 import { EarlierGuests, useGuestScroll, useListWhenIdle, type GuestsInRound } from './EarlierGuests';
+import { useShowStopped, type TypedGuest } from './useTypedGuest';
 
 const TEE_LABELS: Record<GuestTee, string> = {
   M: GUEST_FORM.teeMens,
@@ -40,6 +40,7 @@ const TEE_LABELS: Record<GuestTee, string> = {
 };
 
 export function GuestForm({
+  typed,
   teeAvailability,
   disabled = false,
   earlierGuests,
@@ -50,6 +51,7 @@ export function GuestForm({
 }: {
   /** «Legg til gjest» over kortet, der ingen knapp alt sier det (spillersteget). */
   kicker?: boolean;
+  typed: TypedGuest;
   teeAvailability: TeeGenderAvailability;
   /** Lista er full: knappen står grå. */
   disabled?: boolean;
@@ -66,9 +68,7 @@ export function GuestForm({
   testID?: string;
 }) {
   const { colors, ui } = useTheme();
-  const [name, setName] = useState('');
-  const [hcp, setHcp] = useState('');
-  const [tee, setTee] = useState<GuestTee>('M');
+  const { name, hcp, tee, setTee, change, nameRef, hcpRef, again, pick: fill, clear, isTyped, stopped } = typed;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // `busy` er først låst når den er tegnet; refen stopper trykk nummer to før det.
@@ -79,21 +79,18 @@ export function GuestForm({
 
   const { earlier, field } = useListWhenIdle(earlierGuests, name === '' && hcp === '');
   const { list: listRef, fields: fieldsRef, button: buttonRef, showFields, showList } = useGuestScroll();
-  const [picked, setPicked] = useState<EarlierGuest | null>(null);
-  // Kategorien arrangøren valgte, ikke den teen klemmer den til: en annen bane gjør ikke
-  // gjesten til en ny.
-  const again = picked && isUnchangedGuest(picked, { name, hcp, tee }) ? picked : null;
+  const hcpBox = useRef<View>(null);
+  useShowStopped(typed, fieldsRef, hcpBox);
 
   // En gjest har ikke kjønn (J lagrer ingen), så en junior får første sett.
   const teeShown = clampGenderToTee(tee, teeAvailability, null);
   const blocked = disabled || busy;
+  // I en full liste kan det som er skrevet, fortsatt tømmes: «Neste» venter på det.
+  const canType = !busy && (!disabled || isTyped);
   const canAdd = !blocked && name.trim() !== '' && hcp.trim() !== '';
 
   function pick(guest: EarlierGuest) {
-    setPicked(guest);
-    setName(guest.name);
-    setHcp(formatHcpNb(guest.hcpIndex));
-    setTee(guest.tee);
+    fill(guest);
     setError(null);
     showFields();
   }
@@ -121,16 +118,19 @@ export function GuestForm({
         setError(next);
         return;
       }
-      setName('');
-      setHcp('');
-      setTee('M');
-      setPicked(null);
+      clear();
       if (more) showList();
     } finally {
       sending.current = false;
       setBusy(false);
     }
   }
+
+  const notAdded = (
+    <Text style={[styles.hint, { color: colors.danger }]} testID={`${testID}-not-added`}>
+      {GUEST_NOT_ADDED}
+    </Text>
+  );
 
   const inputStyle = [
     styles.input,
@@ -154,34 +154,41 @@ export function GuestForm({
         <Text style={[styles.hint, { color: colors.muted }]}>{GUEST_FORM.hint}</Text>
         <View style={styles.field} ref={fieldsRef}>
           <Text style={[styles.label, { color: colors.text }]}>{GUEST_FORM.nameLabel}</Text>
+          {/* Over feltet: under det ville tastaturet dekket setningen. */}
+          {stopped === 'name' ? notAdded : null}
           <TextInput
+            ref={nameRef}
             testID={`${testID}-name`}
             style={inputStyle}
             value={name}
-            onChangeText={setName}
+            onChangeText={(next) => change('name', next)}
+            accessibilityLabel={GUEST_FORM.nameLabel}
             {...field}
             placeholder={GUEST_FORM.namePlaceholder}
             placeholderTextColor={colors.muted}
             autoCapitalize="words"
             autoCorrect={false}
-            editable={!blocked}
+            editable={canType}
             maxLength={PLAYER_NAME_MAX}
           />
         </View>
-        <View style={styles.field}>
+        <View style={styles.field} ref={hcpBox}>
           <Text style={[styles.label, { color: colors.text }]}>{GUEST_FORM.hcpLabel}</Text>
+          {stopped === 'hcp' ? notAdded : null}
           <TextInput
+            ref={hcpRef}
             testID={`${testID}-hcp`}
             style={inputStyle}
             value={hcp}
-            onChangeText={setHcp}
+            onChangeText={(next) => change('hcp', next)}
+            accessibilityLabel={GUEST_FORM.hcpLabel}
             {...field}
             placeholder={GUEST_FORM.hcpPlaceholder}
             placeholderTextColor={colors.muted}
             // «+» for plusshandicap: tallfeltet på iPhone har ikke pluss.
             keyboardType="numbers-and-punctuation"
             autoCorrect={false}
-            editable={!blocked}
+            editable={canType}
           />
         </View>
         <Text style={[styles.teeLabel, { color: colors.text }]}>{GUEST_FORM.teeLabel}</Text>

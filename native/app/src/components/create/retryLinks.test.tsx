@@ -10,6 +10,7 @@ import { INTER_LINE, TAP, themeFor } from '../../theme';
 import { CourseStep } from './CourseStep';
 import { FormatStep } from './FormatStep';
 import { EMPTY_TYPED_EMAIL } from '../../test/typedEmailStub';
+import { EMPTY_TYPED_GUEST } from '../../test/typedGuestStub';
 import { PlayersStep } from './PlayersStep';
 
 jest.mock('../../supabase', () => require('../../test/supabaseMock'));
@@ -73,6 +74,7 @@ const steps: [string, string, (onRetry: () => void) => ReactElement][] = [
         inviteEmails={[]}
         onAddGuest={jest.fn()}
         typedEmail={EMPTY_TYPED_EMAIL}
+        typedGuest={EMPTY_TYPED_GUEST}
         onRemoveEmail={jest.fn()}
       />
     ),

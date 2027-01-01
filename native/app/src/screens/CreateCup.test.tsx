@@ -3,6 +3,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
+import type { TypedGuest } from '../components/create/useTypedGuest';
 import type { AppCupSetupView } from '../../../../lib/cup/appCupSetupView';
 import { createCup, fetchCupSetup, saveCupPlan, saveCupSideAwards } from '../data/cupSetup';
 import { blockedWordLine } from '../lib/moderationCopy';
@@ -28,9 +29,29 @@ jest.mock('../data/cupSetup', () => ({
   saveCupSideAwards: jest.fn(async () => ({ ok: true })),
 }));
 jest.mock('../components/cup/CupPlayersBody', () => ({
-  CupPlayersBody: (props: { cupId: string; notice: string | null }) => {
+  CupPlayersBody: (props: { cupId: string; notice: string | null; typedGuest: TypedGuest }) => {
     const { Text } = require('react-native') as typeof import('react-native');
-    return <Text testID="players-body">{`${props.cupId} ${props.notice ?? ''}`}</Text>;
+    const { CupGuestForm } =
+      require('../components/cup/CupGuestForm') as typeof import('../components/cup/CupGuestForm');
+    return (
+      <>
+        <Text testID="players-body">{`${props.cupId} ${props.notice ?? ''}`}</Text>
+        {mockGuestForm.isOpen ? (
+          <CupGuestForm
+            typed={props.typedGuest}
+            members={[]}
+            team1Name="Nord"
+            team2Name="Sør"
+            usesGroups={false}
+            busy={false}
+            locked={false}
+            earlierGuests={[]}
+            onRetry={() => {}}
+            onAdd={async () => null}
+          />
+        ) : null}
+      </>
+    );
   },
 }));
 jest.mock('@react-navigation/native', () => ({
@@ -44,6 +65,7 @@ jest.mock('@react-navigation/native', () => ({
   },
 }));
 
+const mockGuestForm = { isOpen: true };
 let mockIdCount = 0;
 const mockPrevent: {
   enabled: boolean;
@@ -81,11 +103,14 @@ async function renderWizard(params?: Record<string, unknown>) {
       routes: [{ name: 'Home' }, { name: 'Cup', params: { cupId: 'utkast' } }, { name: 'CreateCup', params }],
     }),
   };
-  await render(
-    <CreateCup {...({ navigation, route: { key: 'c', name: 'CreateCup', params } } as unknown as ScreenProps<'CreateCup'>)} />,
+  const element = () => (
+    <CreateCup {...({ navigation, route: { key: 'c', name: 'CreateCup', params } } as unknown as ScreenProps<'CreateCup'>)} />
   );
+  const view = await render(element());
+  rerenderWizard = () => view.rerender(element());
   return navigation;
 }
+let rerenderWizard: () => Promise<void>;
 
 const next = () => fireEvent.press(screen.getByTestId('create-cup-next'));
 const wake = () => act(async () => fireForeground());
@@ -495,6 +520,45 @@ describe('et utkast', () => {
 
     await fireEvent.press(screen.getByTestId('create-cup-done'));
     expect(navigation.popTo).toHaveBeenCalledWith('Cup', { cupId: 'utkast' });
+  });
+
+  // #3174: «Ferdig» lukket siden, og gjesten ble borte uten et ord.
+  describe('en gjest som er skrevet, men ikke lagt til', () => {
+    const STOP = 'Trykk «Legg til gjest» først, eller tøm feltene.';
+    afterEach(() => {
+      mockGuestForm.isOpen = true;
+    });
+    const typeGuest = async () => {
+      const navigation = await renderWizard({ cupId: 'utkast' });
+      await next();
+      await next();
+      await fireEvent.changeText(screen.getByTestId('cup-guest-name'), 'Even');
+      return navigation;
+    };
+
+    it('«Ferdig» stopper, sier hvorfor og leser det opp', async () => {
+      const queued = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockImplementation(() => {});
+      const navigation = await typeGuest();
+      await fireEvent.press(screen.getByTestId('create-cup-done'));
+      expect(navigation.popTo).not.toHaveBeenCalled();
+      expect(screen.getByTestId('cup-guest-not-added')).toHaveTextContent(STOP);
+      expect(queued.mock.calls).toEqual([[STOP, { queue: true }]]);
+      queued.mockRestore();
+
+      await fireEvent.changeText(screen.getByTestId('cup-guest-name'), '');
+      expect(screen.queryByTestId('cup-guest-not-added')).toBeNull();
+      await fireEvent.press(screen.getByTestId('create-cup-done'));
+      expect(navigation.popTo).toHaveBeenCalledWith('Cup', { cupId: 'utkast' });
+    });
+
+    it('er skjemaet borte fordi en annen startet cupen, holder ikke «Ferdig» deg igjen', async () => {
+      const navigation = await typeGuest();
+      mockGuestForm.isOpen = false;
+      await rerenderWizard();
+      expect(screen.queryByTestId('cup-guest-form')).toBeNull();
+      await fireEvent.press(screen.getByTestId('create-cup-done'));
+      expect(navigation.popTo).toHaveBeenCalledWith('Cup', { cupId: 'utkast' });
+    });
   });
 
   it('kvitteringen etter en fjerning går til lista', async () => {

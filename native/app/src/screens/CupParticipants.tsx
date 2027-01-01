@@ -3,6 +3,7 @@
 // varselet om påmeldingen som lest, som på nettet.
 import { useCallback } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useTypedGuest } from '../components/create/useTypedGuest';
 import { CupPlayersBody } from '../components/cup/CupPlayersBody';
 import { KEYBOARD_SCROLL_PROPS, SearchScrollView, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
 import { openOrReturn } from '../lib/backTo';
@@ -15,6 +16,7 @@ export function CupParticipants({ route, navigation }: ScreenProps<'CupParticipa
   const { colors } = useTheme();
   const bottomInset = useBottomInsetUnlessKeyboard();
   const { cupId, notice } = route.params;
+  const typedGuest = useTypedGuest();
   useMarkVisitRead('cupParticipants', cupId);
   const showName = useCallback((cupName: string) => navigation.setParams({ cupName }), [navigation]);
 
@@ -31,6 +33,7 @@ export function CupParticipants({ route, navigation }: ScreenProps<'CupParticipa
       </View>
       <CupPlayersBody
         cupId={cupId}
+        typedGuest={typedGuest}
         notice={notice === 'participant_removed' ? PLAYERS_TEXT.removed : null}
         onName={showName}
         onRemove={(player, cupName) => {
