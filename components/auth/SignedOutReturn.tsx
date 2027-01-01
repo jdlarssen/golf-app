@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-
-const hasSession = () => document.cookie.split(';').some((cookie) => cookie.trim().startsWith('sb-'));
+import { hasSessionCookie } from '@/lib/auth/sessionCookie';
 
 /**
  * The browser may show a page again as it was, on the back button, without
@@ -13,7 +12,7 @@ const hasSession = () => document.cookie.split(';').some((cookie) => cookie.trim
 export function SignedOutReturn() {
   useEffect(() => {
     const check = () => {
-      if (!hasSession()) window.location.replace('/login');
+      if (!hasSessionCookie()) window.location.replace('/login');
     };
     // From the browser's cache: a new document, loaded by the back button.
     const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
