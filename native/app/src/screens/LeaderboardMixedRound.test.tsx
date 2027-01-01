@@ -156,7 +156,7 @@ describe('stillingen i Byttelag', () => {
 
   it('et oppsett appen ikke kjenner: setningen lover ikke at slag kan føres', async () => {
     await show(mixedBundle({ game: { modeConfig: UNKNOWN_MIXED_SETUP } }), cupScores({ through: 4 }));
-    expect(screen.getByTestId('leaderboard-unknown-setup')).toHaveTextContent(/^Appen kjenner ikke dette oppsettet ennå\.$/);
+    expect(screen.getByTestId('leaderboard-unknown-setup')).toHaveTextContent(/^Appen kjenner ikke dette oppsettet ennå\. Oppdater appen\.$/);
   });
 
   // Fire kolonner på 40 pt kuttet vanlige navn. Da står navnet foran tallet.
