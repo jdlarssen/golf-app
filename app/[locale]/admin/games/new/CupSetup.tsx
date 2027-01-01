@@ -39,7 +39,7 @@ export function CupSetup({
   // #1397: server-action-en gis via en klient-closure så dens signatur forblir
   // `(formData)` — en action gitt direkte til useActionState må ta
   // `(prevState, formData)` (samme mønster som CreateLigaForm/ReadyStep).
-  const [state, formAction] = useActionState(
+  const [state, formAction, isPending] = useActionState(
     async (_prev: CupActionError, formData: FormData) =>
       createTournamentDraft(formData),
     INITIAL_STATE,
@@ -151,7 +151,13 @@ export function CupSetup({
       )}
 
       <div className="pt-[18px]">
-        <Button type="submit" size="large" className="w-full">
+        <Button
+          type="submit"
+          size="large"
+          className="w-full"
+          pending={isPending}
+          pendingLabel={t('submitPending')}
+        >
           {t('submitButton')}
         </Button>
       </div>

@@ -1125,7 +1125,8 @@
       "pointsWeightHint": "Optional. Change from the standard 1 point for a win / 0.5 for a tie and the \"first to X\" banner is hidden — the winner is decided instead when the cup finishes.",
       "winPointsLabel": "Points for a win",
       "tiePointsLabel": "Points for a tie",
-      "submitButton": "Create cup"
+      "submitButton": "Create cup",
+      "submitPending": "Creating …"
     },
     "sections": {
       "startHole": {

@@ -1125,7 +1125,8 @@
       "pointsWeightHint": "Valgfritt. Endrer du fra standard 1 poeng for seier / 0,5 for delt, skjules «først til X»-varslet. Vinneren avgjøres i stedet når cupen avsluttes.",
       "winPointsLabel": "Poeng for seier",
       "tiePointsLabel": "Poeng ved delt",
-      "submitButton": "Opprett cup"
+      "submitButton": "Opprett cup",
+      "submitPending": "Oppretter …"
     },
     "sections": {
       "startHole": {

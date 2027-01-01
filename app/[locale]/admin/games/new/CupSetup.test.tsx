@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
+import { createTournamentDraft } from '@/lib/cup/actions';
 import { CupSetup } from './CupSetup';
 
 // Type C render-tester per docs/test-discipline.md — verifiserer DOM-strukturen
@@ -57,5 +58,19 @@ describe('CupSetup', () => {
     ).toBeInTheDocument();
     // Ikke rå-kode-fallbacken (beviser at koden er mappet i cup.create.errors).
     expect(screen.queryByText(/Uventet feil:/)).not.toBeInTheDocument();
+  });
+
+  // #3199: a second tap sent the cup once more while the first was on its way.
+  it('holds the button while the cup is being created, and lets go when it was refused', async () => {
+    let answer: (v: { error: string }) => void = () => {};
+    vi.mocked(createTournamentDraft).mockImplementationOnce(
+      () => new Promise((resolve) => { answer = resolve as typeof answer; }),
+    );
+    const { container } = render(<CupSetup />);
+    fireEvent.submit(container.querySelector('form')!);
+
+    expect(await screen.findByRole('button', { name: 'Oppretter …' })).toBeDisabled();
+    await act(async () => answer({ error: 'cup_team_dup' }));
+    expect(screen.getByRole('button', { name: 'Opprett cup' })).not.toBeDisabled();
   });
 });
