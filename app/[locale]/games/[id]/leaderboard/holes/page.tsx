@@ -67,7 +67,7 @@ export default async function LeaderboardHolesPage({
       .from('users')
       .select('is_admin')
       .eq('id', userId)
-      .single<{ is_admin: boolean }>(),
+      .maybeSingle<{ is_admin: boolean }>(),
   ]);
 
   if (!gwp) notFound();
@@ -102,7 +102,11 @@ export default async function LeaderboardHolesPage({
       status: game.status,
     });
     if (door.kind === 'redirect') redirect({ href: door.href, locale });
-    if (door.kind !== 'board') notFound();
+    if (door.kind !== 'board') {
+      // Without an answer this may be an admin, so it is not a 404 (#1441).
+      if (profileRes.error) throw profileRes.error;
+      notFound();
+    }
   }
   // #3174: a cup group's scorecard has no board of its own, as in `../page.tsx`.
   if (isGroupScorecard(game)) {

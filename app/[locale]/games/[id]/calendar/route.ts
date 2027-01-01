@@ -58,7 +58,7 @@ export async function GET(
       .from('users')
       .select('is_admin')
       .eq('id', userId)
-      .single<{ is_admin: boolean }>(),
+      .maybeSingle<{ is_admin: boolean }>(),
   ]);
 
   if (!gwp) {
@@ -69,6 +69,11 @@ export async function GET(
   const isAdmin = profileRes.data?.is_admin === true;
   const isOrganiser = game.created_by === userId;
   if (!isAdmin && !isOrganiser && !gwp.players.some((p) => p.user_id === userId)) {
+    // Without an answer this may be an admin, so it is not a 404 (#1441).
+    if (profileRes.error) {
+      console.error('[calendar] admin read failed', { gameId: id, error: profileRes.error });
+      return NextResponse.json({ error: t('errors.failed') }, { status: 503 });
+    }
     return NextResponse.json({ error: t('errors.unavailable') }, { status: 404 });
   }
 

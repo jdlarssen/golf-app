@@ -2793,7 +2793,8 @@
       "description": "Tee-off for {game}. Åpne runden i Tørny: {url}",
       "errors": {
         "notLoggedIn": "Du må være innlogget.",
-        "unavailable": "Kalenderen er ikke tilgjengelig for dette spillet."
+        "unavailable": "Kalenderen er ikke tilgjengelig for dette spillet.",
+        "failed": "Noe gikk galt. Prøv igjen."
       }
     },
     "waitingRoom": {

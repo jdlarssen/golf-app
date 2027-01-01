@@ -53,13 +53,13 @@ function myScorecardAccess(
   return { showMyScorecard: status === 'finished' && me != null };
 }
 
-async function readIsAdmin(supabase: SupabaseClient<Database>, userId: string): Promise<boolean> {
-  const { data } = await supabase
+async function readIsAdmin(supabase: SupabaseClient<Database>, userId: string) {
+  const { data, error } = await supabase
     .from('users')
     .select('is_admin')
     .eq('id', userId)
-    .single<{ is_admin: boolean }>();
-  return data?.is_admin === true;
+    .maybeSingle<{ is_admin: boolean }>();
+  return { isAdmin: data?.is_admin === true, error };
 }
 
 export default async function LeaderboardPage({
@@ -117,7 +117,9 @@ export default async function LeaderboardPage({
 
   const isParticipant = gwp.players.some((p) => p.user_id === userId);
   // The admin right opens the board only for someone who does not play.
-  const isAdmin = !isParticipant && (await readIsAdmin(supabase, userId));
+  const { isAdmin, error: adminError } = isParticipant
+    ? { isAdmin: false, error: null }
+    : await readIsAdmin(supabase, userId);
   const isCreator = game.created_by === userId;
   // Non-admin, non-participants may open FINISHED games — cup-matchkortene
   // lenker hele cup-publikummet hit (#1456/#1468). Under spill er leaderboardet
@@ -142,7 +144,11 @@ export default async function LeaderboardPage({
       status: game.status,
     });
     if (door.kind === 'redirect') redirect({ href: door.href, locale });
-    if (door.kind !== 'board') notFound();
+    if (door.kind !== 'board') {
+      // Without an answer this may be an admin, so it is not a 404 (#1441).
+      if (adminError) throw adminError;
+      notFound();
+    }
   }
   // #3174: a cup group's scorecard decides nothing, so it has no board of its
   // own: as stroke play it would crown the lowest score. The matches do, and
