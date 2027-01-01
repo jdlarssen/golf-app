@@ -45,6 +45,10 @@ it('in English the three parts of a Nassau are contests', () => {
   expect(texts(en).filter(([path, text]) => /nassau/i.test(path) && /match(?! ?play)/i.test(text))).toEqual([]);
 });
 
+it('no text calls the three parts of a Nassau bets', () => {
+  expect([...texts(no), ...texts(en)].filter(([, text]) => /\b(tre veddemål|three bets)\b/i.test(text))).toEqual([]);
+});
+
 it('the app’s texts, and those written in the code, say match, not kamp', () => {
   const found = ['app', 'components', 'lib', 'native/app/src'].flatMap(sourceFiles).flatMap((path) =>
     NOT_SHOWN.includes(path)
