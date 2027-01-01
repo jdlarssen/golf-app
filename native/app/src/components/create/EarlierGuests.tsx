@@ -120,8 +120,12 @@ export function EarlierGuests({
               ]}
               testID={`${testID}-${guest.id}`}
             >
-              <Text style={[styles.name, { color: colors.text }]}>{guest.name}</Text>
-              <Text style={[styles.hcp, { color: colors.muted }]}>{formatHcpNb(guest.hcpIndex)}</Text>
+              {/* One text, so the handicap follows the name; an en space is the drawn gap of 8. */}
+              <Text style={[styles.name, { color: colors.text }]}>
+                {guest.name}
+                {'\u2002'}
+                <Text style={[styles.hcp, { color: colors.muted }]}>{formatHcpNb(guest.hcpIndex)}</Text>
+              </Text>
             </Tap>
           );
         })}
@@ -140,13 +144,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: PILL,
     borderWidth: 1,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    alignContent: 'center',
-    columnGap: 8,
+    justifyContent: 'center',
   },
-  name: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold, flexShrink: 1 },
+  name: { ...interLine(15, 18, { multiline: true }), fontFamily: FONTS.sansSemiBold },
   hcp: { ...interLine(15, 18), fontFamily: FONTS.sans, fontVariant: ['tabular-nums'] },
   dimmed: { opacity: 0.5 },
 });
