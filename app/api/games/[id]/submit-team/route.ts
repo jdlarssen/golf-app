@@ -68,6 +68,9 @@ import {
 // levere med tomme hull. Uten feltet leveres bare fulle kort, og svaret teller
 // dem som gikk inn.
 //
+// #3174: på hull 10–18 av en delt cup-dag navngir appen ingen. Da leveres gjestene
+// med fulle kort sammen med avsenderens (`takeGuests`), og `alsoDelivered` teller dem.
+//
 // Ingen id fra body eller query identifiserer spillet eller kalleren. De eneste
 // listene i kroppen er `alsoFor` og `emptyHolesOk`. Den første kan bare snevre inn,
 // og den andre gjelder bare kort regelen lar gå inn med tomme hull.
@@ -133,6 +136,7 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
 
     const result = await submitScorecardWithMarker(getAdminClient(), gameId, userId, {
       alsoFor,
+      takeGuests: true,
       emptyHolesOk,
       markerUserId,
     });

@@ -183,3 +183,18 @@ it.each([
   const banner = await (notice.type as (props: unknown) => Promise<ReactNode>)(notice.props);
   expect(find(banner, (element) => element.props.testId === 'flight-delivery')).not.toBeNull();
 });
+
+/** #1466, #3174: the delivery writes nothing in a finished game, so the page does not say it covers the whole round. */
+it.each([
+  ['active', true],
+  ['finished', false],
+])('holes 1–9 are %s: «the whole round» stands: %s', async (status, stands) => {
+  Object.assign(state, { mySubmittedAt: null, cup: 'cup', isKnockout: false, back9: true });
+  cards.mockResolvedValue([]);
+  sibling.mockResolvedValueOnce({ gameId: 'front', gameMode: 'greensome_matchplay', holeSegment: 'front9', mySubmittedAt: null, myTeamNumber: 1, status });
+  const page = await SubmitPage({ params: Promise.resolve({ id: 'g1' }), searchParams: Promise.resolve({}) });
+  const body = find(page, (element) => 'flightCards' in element.props)!;
+  const content = await (body.type as (props: unknown) => Promise<ReactNode>)(body.props);
+  state.back9 = false;
+  expect(find(content, (element) => element.props.testId === 'whole-round-notice') != null).toBe(stands);
+});

@@ -125,21 +125,33 @@ export async function loadFlightDeliveryCards(
 }
 
 /**
- * The holes on each open card for 1–9 of the actor's split cup day. Empty when
- * that half is finished or there is none: then nothing is left to play there.
+ * Everybody in the actor's game with holes 1–9 of the split cup day, and the
+ * holes on their open card there. Null when the card is delivered or the game
+ * is finished: then nothing is left to play. Empty when that game is not found,
+ * as for an actor who came in for holes 10–18 alone.
  */
 async function openFrontNine(
   gameId: string,
   actorId: string,
   game: DeliveryGame,
-): Promise<Map<string, Iterable<number>>> {
+): Promise<Map<string, Iterable<number> | null>> {
   const sibling = await findSegmentSibling(actorId, {
     gameId,
     holeRange: holeRangeForGame(game),
     sourceGameId: null,
     tournamentId: game.tournament_id,
   });
-  if (!sibling || sibling.status === 'finished') return new Map();
-  const cards = await segmentCards(getAdminClient(), [{ id: sibling.gameId, game_mode: sibling.gameMode }]);
-  return new Map([...cards].map(([userId, card]) => [userId, card.filled.keys()]));
+  if (!sibling) return new Map();
+  const admin = getAdminClient();
+  const { data, error } = await admin
+    .from('game_players')
+    .select('user_id, submitted_at')
+    .eq('game_id', sibling.gameId)
+    .is('withdrawn_at', null);
+  if (error) throw new Error(`loadFlightDelivery front nine: ${error.message}`);
+  const cards =
+    sibling.status === 'finished' || data.every((p) => p.submitted_at != null)
+      ? null
+      : await segmentCards(admin, [{ id: sibling.gameId, game_mode: sibling.gameMode }]);
+  return new Map(data.map((p) => [p.user_id, cards?.get(p.user_id)?.filled.keys() ?? null]));
 }

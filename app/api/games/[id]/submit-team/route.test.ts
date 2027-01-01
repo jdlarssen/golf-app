@@ -59,7 +59,12 @@ let db: {
   modeConfig: Record<string, unknown>;
   /** #2580: lagets valg i `team_tee_shots`. */
   teeShots: { team_number: number; hole_number: number; tee_shot_by: string | null }[];
+  /** #3174: the game is holes 10–18 of a split cup day, and the game with holes 1–9 is finished. */
+  splitDay: boolean;
 };
+
+const SPLIT_BACK = { game_mode: 'best_ball', hole_from: 10, hole_to: 18, tournament_id: 'cup' };
+const SPLIT_DAY = { scheduled_tee_off_at: '2026-08-07T08:00:00Z', created_at: null };
 
 function respond(op: QueryOp): QueryResponse {
   const value = (column: string) =>
@@ -67,6 +72,14 @@ function respond(op: QueryOp): QueryResponse {
 
   if (op.table === 'games') {
     if (db.coreThrows) throw new Error('connection reset');
+    if (value('tournament_id') === 'cup') {
+      return {
+        data: [
+          { id: GAME_ID, status: 'active', ...SPLIT_BACK, ...SPLIT_DAY },
+          { id: 'front', status: 'finished', game_mode: 'greensome_matchplay', hole_from: 1, hole_to: 9, ...SPLIT_DAY },
+        ],
+      };
+    }
     return {
       data:
         db.gameExists && value('id') === GAME_ID
@@ -82,6 +95,7 @@ function respond(op: QueryOp): QueryResponse {
               hole_to: 18,
               tournament_id: null,
               source_game_id: null,
+              ...(db.splitDay ? SPLIT_BACK : {}),
             }
           : null,
     };
@@ -116,6 +130,13 @@ function respond(op: QueryOp): QueryResponse {
           ? [...card(OLA, PLAYER), ...card(GUEST, PLAYER), ...card(PER, PER)]
           : [],
     };
+  }
+  // #3174: my row in the game with holes 1–9, and then everybody's.
+  if (op.table === 'game_players' && op.columns === 'game_id, submitted_at, team_number') {
+    return { data: [{ game_id: 'front', submitted_at: null, team_number: 1 }] };
+  }
+  if (op.table === 'game_players' && op.columns === 'user_id, submitted_at') {
+    return { data: [PLAYER, OLA, GUEST].map((user_id) => ({ user_id, submitted_at: null })) };
   }
   if (op.table === 'game_players') {
     return { data: value('user_id') === PLAYER ? db.me : null };
@@ -224,6 +245,7 @@ beforeEach(() => {
     coreThrows: false,
     modeConfig: {},
     teeShots: [],
+    splitDay: false,
   };
 });
 
@@ -488,6 +510,23 @@ describe('POST — makkerne i samme levering (#2200)', () => {
       alsoDelivered: 0,
     });
     expect(fake.ops.some((op) => op.table === 'scores')).toBe(false);
+  });
+});
+
+describe('a split cup day (#3174)', () => {
+  // Build 18 and the app today send no body when they have nobody to name.
+  it.each([
+    ['no body, as the apps do', undefined],
+    ['an empty list', { alsoFor: [] }],
+  ])('%s: the guest whose holes are in goes along', async (_name, body) => {
+    db.splitDay = true;
+    db.me = { withdrawn_at: null, submitted_at: null, team_number: null };
+    const res = await POST(request({ token: `Bearer ${PLAYER_TOKEN}`, body }), ctx());
+
+    await expect(res.json()).resolves.toEqual({ submitted: 2, alreadySubmitted: false, alsoDelivered: 1 });
+    const [mark, ...extra] = updates();
+    expect(extra).toEqual([]); // holes 1–9 are finished
+    expect(mark.filters).toContainEqual({ op: 'in', column: 'user_id', value: [PLAYER, GUEST] });
   });
 });
 
