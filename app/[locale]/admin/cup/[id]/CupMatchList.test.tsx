@@ -51,7 +51,7 @@ const card = (n: number, userIds: string[]) =>
     matches: [],
   }) as unknown as CupRound;
 
-async function openSwap() {
+async function show(leftBehind: ReadonlySet<string> = new Set()) {
   render(
     await CupMatchList({
       tournamentId: 'cup',
@@ -63,8 +63,13 @@ async function openSwap() {
       team1Name: 'Nord',
       team2Name: 'Sør',
       cupActive: true,
+      leftBehind,
     }),
   );
+}
+
+async function openSwap() {
+  await show();
   fireEvent.click(screen.getByTestId('cup-swap-open-match-1'));
   return screen.getByTestId('cup-swap-in-match-1') as HTMLSelectElement;
 }
@@ -83,6 +88,7 @@ describe('the match card on a club’s cup page', () => {
         team1Name: 'Nord',
         team2Name: 'Sør',
         cupActive: true,
+        leftBehind: new Set(),
         viewer,
       }),
     );
@@ -111,5 +117,10 @@ describe('CupMatchList', () => {
     const select = await openSwap();
     expect([...select.options].map((option) => option.text)).toEqual(['Jon', 'Selma', 'Ola (Gruppe 2)']);
     expect(select.value).toBe('jon');
+  });
+
+  it('a match its round started without has no swap (#3174)', async () => {
+    await show(new Set(['match-1']));
+    expect(screen.queryByTestId('cup-swap-open-match-1')).toBeNull();
   });
 });
