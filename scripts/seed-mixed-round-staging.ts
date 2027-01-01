@@ -5,10 +5,11 @@
  * Needs migration 0284. Run from the root of the worktree, with Node 22:
  *
  *   npx tsx --env-file=.env.staging.local --tsconfig scripts/tsconfig.json \
- *     scripts/seed-mixed-round-staging.ts [--slett]
+ *     scripts/seed-mixed-round-staging.ts [--sett=B | --slett]
  *
- * Selma has made the rounds. Every run adds a new set, and `--slett` takes away
- * all of them. The four test users stay, on the login screen of Tørny Dev.
+ * Selma has made the rounds. Every run adds a new set. `--sett=B` names the rounds
+ * «TEST 3209 B …», so two sets can stand side by side. `--slett` takes away all sets.
+ * The four test users stay, on the login screen of Tørny Dev.
  *
  * Each round goes the way a real one does, because the guards in the database
  * stop everything else: planned, four seats, started, strokes. Withdraw and
@@ -148,6 +149,14 @@ const ROUNDS: Round[] = [
     missing: [[4, 5]],
     delivered: [1, 2, 3, 4],
   },
+  // Holes 11 and 12 are level, so hole 13 is worth 3 points. A hidden board must not say it.
+  {
+    name: 'skjult stilling, flyttede poeng',
+    config: buildMixedRoundConfig({ parts: [allAgainstAll(1, 18, { tie: 'carry' })] }),
+    won: { 1: [1], 10: [2] },
+    through: 12,
+    hidden: true,
+  },
 ];
 
 /** The holes a seat has a score on. */
@@ -156,6 +165,14 @@ function holesOf({ through, missing }: Round, seat: number): number[] {
   return Array.from({ length: last }, (_, i) => i + 1).filter(
     (hole) => !missing?.some(([s, h]) => s === seat && h === hole),
   );
+}
+
+/** What the names of a set start with: «TEST 3209», or «TEST 3209 B» with `--sett=B`. */
+function prefixFrom(args: string[]): string {
+  const known = args.every((arg) => arg === '--slett' || /^--sett=[A-Z]$/.test(arg));
+  if (!known || args.length > 1) throw new Error('Bruk ingen valg, --sett=B (én stor bokstav) eller --slett.');
+  const set = args[0]?.startsWith('--sett=') ? args[0].slice('--sett='.length) : null;
+  return set ? `${PREFIX} ${set}` : PREFIX;
 }
 
 type Admin = ReturnType<typeof getAdminClient>;
@@ -222,6 +239,7 @@ async function seedRound(
   round: Round,
   players: string[],
   course: Awaited<ReturnType<typeof findCourse>>,
+  name: string,
 ): Promise<string> {
   const now = new Date().toISOString();
   const [game] = rowsOf(
@@ -229,7 +247,7 @@ async function seedRound(
     await admin
       .from('games')
       .insert({
-        name: `${PREFIX} ${round.name}`,
+        name,
         status: 'scheduled',
         game_mode: 'mixed_round',
         mode_config: round.config as never,
@@ -298,17 +316,19 @@ async function seedRound(
 }
 
 async function main(): Promise<void> {
+  const args = process.argv.slice(2);
+  const prefix = prefixFrom(args);
   // The target is checked before a client exists, and only staging passes.
   const target = supabaseTargetOf(process.env.NEXT_PUBLIC_SUPABASE_URL);
   if (target !== 'staging') {
     throw new Error(`Skriptet skriver bare til staging (${STAGING_SUPABASE_REF}). Adressen er: ${target}.`);
   }
   const admin = getAdminClient();
-  if (process.argv.includes('--slett')) return removeRounds(admin);
+  if (args.includes('--slett')) return removeRounds(admin);
 
   for (const name of PLAYERS) {
-    const args = ['add', '--email', emailOf(name), '--name', name, '--issue', '3209'];
-    const res = spawnSync('node', ['scripts/dev-login-users.mjs', ...args], { encoding: 'utf8' });
+    const user = ['add', '--email', emailOf(name), '--name', name, '--issue', '3209'];
+    const res = spawnSync('node', ['scripts/dev-login-users.mjs', ...user], { encoding: 'utf8' });
     if (res.status !== 0) throw new Error(`dev-login-users add ${name}: ${res.stderr || res.stdout}`);
   }
   const players = await findPlayers(admin);
@@ -319,7 +339,8 @@ async function main(): Promise<void> {
 
   for (const round of ROUNDS) {
     try {
-      console.log(`${await seedRound(admin, round, players, course)}  ${PREFIX} ${round.name}`);
+      const name = `${prefix} ${round.name}`;
+      console.log(`${await seedRound(admin, round, players, course, name)}  ${name}`);
     } catch (error) {
       // One refused round must not hide the others. The unknown part may be refused.
       process.exitCode = 1;
