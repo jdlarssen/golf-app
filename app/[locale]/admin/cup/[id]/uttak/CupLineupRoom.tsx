@@ -6,6 +6,7 @@ import { TopBar } from '@/components/ui/TopBar';
 import { BrassRibbon } from '@/components/ui/BrassRibbon';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { loadCupLineupBoard } from '@/lib/cup/lineupData';
+import { isUuid } from '@/lib/url/isUuid';
 import { CupLineupBoard } from './CupLineupBoard';
 
 /**
@@ -31,8 +32,11 @@ export async function CupLineupRoom({
   variant: 'admin' | 'club';
   groupId?: string | null;
 }) {
+  if (!isUuid(tournamentId)) notFound();
   const t = await getTranslations('cup');
   const board = await loadCupLineupBoard(tournamentId, t('manage.unknownPlayer'));
+  // #3199: a role that could not be read is not «no role».
+  if (board?.access.readFailed) throw new Error('lineup access read failed');
   if (!board || board.access.role.kind === 'none') notFound();
 
   const Shell = variant === 'club' ? AppShell : AdminShell;
