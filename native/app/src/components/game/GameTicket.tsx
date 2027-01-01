@@ -238,7 +238,7 @@ function NameValue({ name, stacked }: { name: string; stacked: boolean }) {
       style={[
         styles.fieldValue,
         { color: colors.text },
-        shrink < 1 && { fontSize: FIELD_VALUE.fontSize * shrink, lineHeight: FIELD_VALUE.lineHeight * shrink },
+        shrink < 1 && { fontSize: FIELD_VALUE.fontSize * shrink, lineHeight: FIELD_LINE * shrink },
       ]}
       numberOfLines={needed < shrink ? 1 : 3}
     >
@@ -265,7 +265,8 @@ const EDGE = 1;
  * nettleserens `normal` for Fraunces 24 (29). Margen over kommer i tillegg.
  */
 const TITLE = fraunces(500, 30, 34.5, { multiline: true });
-const FIELD_VALUE = fraunces(600, 24, 29);
+const FIELD_LINE = 29;
+const FIELD_VALUE = fraunces(600, 24, FIELD_LINE);
 const HEADER_LINE = interLine(13, 16, { multiline: true });
 /** Luften mellom en feltverdi og neste kolonne, utover de 8 pt mellom kolonnene (K8-3). */
 export const FIELD_AIR = 12;
