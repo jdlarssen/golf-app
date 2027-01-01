@@ -209,8 +209,8 @@ describe('describeRosterFailure', () => {
     // Den brede signaturen etterligner et kallsted som prøver å sende rå tekst
     // inn igjen. Den logges der den oppstår, og vises aldri.
     const wide = describeRosterFailure as (r: RosterActionFailure, m?: string) => string;
-    expect(wide('db', 'TypeError: Network request failed')).toBe('Noe gikk galt mot serveren.');
-    expect(describeRosterFailure('db')).toBe('Noe gikk galt mot serveren.');
+    expect(wide('db', 'TypeError: Network request failed')).toBe('Noe gikk galt mot serveren. Prøv igjen.');
+    expect(describeRosterFailure('db')).toBe('Noe gikk galt mot serveren. Prøv igjen.');
   });
 
   it('sier bygg-mangelen med lenke-knappenes setning (#2215)', () => {

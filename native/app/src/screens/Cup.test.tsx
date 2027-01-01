@@ -611,7 +611,7 @@ describe('fra utkast til start (#2752)', () => {
     answer({ ok: true, view: draft({ matches: twoMatches }) });
     await renderCup();
     await fireEvent.press(await screen.findByTestId('cup-start'));
-    expect(screen.getByTestId('cup-start-error')).toHaveTextContent('Klarte ikke å starte cupen.');
+    expect(screen.getByTestId('cup-start-error')).toHaveTextContent('Klarte ikke å starte cupen. Prøv igjen.');
 
     (startCup as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'wrong_status' });
     answer({ ok: true, view: liveCup({ canManage: true, matches: twoMatches }) });

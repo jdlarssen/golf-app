@@ -414,7 +414,8 @@ export function describeRosterFailure(reason: RosterActionFailure): string {
     case 'no-rows':
       return 'Ingenting ble endret. Du har kanskje ikke tilgang, eller noen andre rakk det først.';
     case 'db':
-      return GENERIC_DB;
+      // Hver av skrivingene tåler å kjøres på nytt.
+      return `${GENERIC_DB} Prøv igjen.`;
   }
 }
 

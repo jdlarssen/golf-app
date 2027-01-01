@@ -6949,7 +6949,7 @@
       "deleteLink": "Slett cupen",
       "startHint": "Du må opprette minst 2 matcher før du kan starte cupen.",
       "errors": {
-        "start_failed": "Klarte ikke å starte cupen.",
+        "start_failed": "Klarte ikke å starte cupen. Prøv igjen.",
         "finish_failed": "Klarte ikke å avslutte cupen.",
         "too_few_matches": "Du må opprette minst 2 matcher før du kan starte cupen.",
         "wrong_status": "Cupen er ikke i utkaststatus og kan ikke startes.",
