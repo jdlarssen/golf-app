@@ -8,6 +8,7 @@ import {
   type SweepScore,
 } from '@/lib/games/deliveryReminderSweep';
 import { undeliveredBack9SiblingUserIds } from '@/lib/games/segmentSibling';
+import { undeliveredFrontNineCards } from '@/lib/games/frontNineCards';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { selectAllRows } from '@/lib/supabase/selectAllRows';
 import { notify } from './notify';
@@ -184,6 +185,7 @@ export async function runDeliveryReminderSweepForGame(
     },
     now,
     undeliveredSiblingUserIds: await undeliveredBack9SiblingUserIds(admin, game),
+    frontNineCards: await undeliveredFrontNineCards(admin, game),
   });
 
   const stamp = new Date(now).toISOString();

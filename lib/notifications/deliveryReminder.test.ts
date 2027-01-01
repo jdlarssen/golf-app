@@ -90,6 +90,9 @@ vi.mock('@/lib/mail/deliverReminderNotification', () => ({
   sendDeliverReminderNotification: vi.fn(),
 }));
 
+const frontMock = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/games/frontNineCards', () => ({ undeliveredFrontNineCards: frontMock }));
+
 import { notify } from './notify';
 import { sendDeliverReminderNotification } from '@/lib/mail/deliverReminderNotification';
 import { runDeliveryReminderSweepForGame, sendDeliveryReminder } from './deliveryReminder';
@@ -196,6 +199,13 @@ describe('runDeliveryReminderSweepForGame', () => {
       payload: { game_id: GAME.id, game_name: GAME.name },
     });
     expect(mailMock).toHaveBeenCalledWith(expect.objectContaining({ forKeptCards: false }));
+  });
+
+  it('#3174: kortet for hull 1–9 er ikke fullt: ingen krav og ingen påminnelse for det kortet', async () => {
+    frontMock.mockResolvedValueOnce(new Map([['ola', { filled: new Set([1, 2]), newestAt: 0 }]]));
+    await expect(run()).resolves.toEqual({ reminded: 1 });
+    expect(frontMock).toHaveBeenCalledWith(fake.client, GAME);
+    expect(claims()[0]!.filters.find((f) => f.op === 'in')?.value).toEqual(['kari', 'gjest']);
   });
 
   it('ingen kort er ferdige: ingen krav og ingen påminnelse', async () => {
