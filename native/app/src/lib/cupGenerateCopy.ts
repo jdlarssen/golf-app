@@ -95,7 +95,7 @@ export const START_TEXT = {
 const START_FAILURES: Record<string, string> = {
   too_few_matches: START_TEXT.hint,
   wrong_status: 'Cupen er ikke i utkaststatus og kan ikke startes.',
-  start_failed: 'Klarte ikke å starte cupen.',
+  start_failed: 'Klarte ikke å starte cupen. Prøv igjen.',
   not_found: 'Cupen finnes ikke.',
 };
 
