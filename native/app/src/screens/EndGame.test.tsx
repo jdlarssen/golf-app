@@ -287,15 +287,17 @@ const STACK = {
   ],
 };
 
+const endGame = (gameId: string, over: object = {}) => (
+  <EndGame
+    {...({
+      route: { params: { gameId } },
+      navigation: { replace, dispatch, setOptions, goBack: jest.fn(), isFocused: () => true, getState: () => STACK, ...over },
+    } as unknown as ScreenProps<'EndGame'>)}
+  />
+);
+
 async function renderScreen(over: object = {}) {
-  await render(
-    <EndGame
-      {...({
-        route: { params: { gameId: GAME_ID } },
-        navigation: { replace, dispatch, setOptions, goBack: jest.fn(), isFocused: () => true, getState: () => STACK, ...over },
-      } as unknown as ScreenProps<'EndGame'>)}
-    />,
-  );
+  await render(endGame(GAME_ID, over));
   await waitFor(() => {
     expect(screen.getByTestId('end-game-screen')).toBeTruthy();
   });
@@ -1778,12 +1780,13 @@ describe('EndGame', () => {
 
   // Poengene på bekreftelsen: linjene fra lista, og aldri at resultatene står når de endres.
   describe('Byttelag: bekreftelsen (#3209)', () => {
+    afterEach(() => mockSeed.mockReset().mockResolvedValue(0));
     const STANDS = 'Runden låses, og resultatene står som de er.';
     const LOCKED = 'Runden låses.';
     const delivered = { submittedAt: '2026-09-01T09:00:00.000Z' };
     const ids = [mockMe, MATE, 'selma', 'aksel'];
     /** Hullene hver av de fire har score på. */
-    const toConfirm = async (holesOf: (id: string) => (hole: number) => boolean, mateDelivered: boolean) => {
+    const toList = async (holesOf: (id: string) => (hole: number) => boolean, mateDelivered: boolean) => {
       setBundle(
         [player({ userId: mockMe, teamNumber: 1, ...delivered }), player({ userId: MATE, teamNumber: 2, ...(mateDelivered ? delivered : {}) }), ...DELIVERED_PAIR],
         { gameMode: 'mixed_round', modeConfig: THREE_BY_SIX },
@@ -1792,6 +1795,9 @@ describe('EndGame', () => {
       mockScores.rows = ids.flatMap((id) => holeScores(GAME_ID, id, 18, 4).filter((row) => holesOf(id)(row.holeNumber)));
       await renderScreen();
       if (!mateDelivered) await fireEvent.press(screen.getByTestId(`end-game-check-${MATE}`));
+    };
+    const toConfirm = async (...setup: Parameters<typeof toList>) => {
+      await toList(...setup);
       await fireEvent.press(screen.getByTestId('end-game-submit'));
       await screen.findByTestId('end-game-confirm');
     };
@@ -1834,7 +1840,53 @@ describe('EndGame', () => {
       await act(async () => undefined);
       expect(screen.getByText(LOCKED)).toBeTruthy();
       expect(screen.queryByText(STANDS)).toBeNull();
-      mockSeed.mockReset().mockResolvedValue(0);
+    });
+
+    // Lista har hentet slagene. Det bekreftelsen henter selv, kommer sent eller aldri.
+    it.each<[string, () => Promise<number>]>([
+      ['henger', () => new Promise<number>(() => undefined)],
+      ['feiler', () => Promise.reject(new Error('offline'))],
+    ])('linjene står fra første tegning, også når neste henting %s', async (_name, next) => {
+      const line = 'Hull 5 mangler score fra Makker. Avslutter du nå, gir hullet ingen poeng.';
+      await toList((id) => (hole) => id !== MATE || hole !== 5, true);
+      await screen.findByTestId('end-game-open-holes');
+      mockSeed.mockImplementation(next);
+      await fireEvent.press(screen.getByTestId('end-game-submit'));
+      expect(screen.getByTestId('end-game-confirm-notes')).toHaveTextContent(line);
+      await act(async () => undefined);
+      expect(screen.getByTestId('end-game-confirm-notes')).toHaveTextContent(line);
+      expect(screen.getByText(LOCKED)).toBeTruthy();
+    });
+
+    it('lista har alt ført, og neste henting feiler: bekreftelsen slutter å love noe', async () => {
+      await toList(() => () => true, true);
+      await act(async () => undefined);
+      mockSeed.mockRejectedValue(new Error('offline'));
+      await fireEvent.press(screen.getByTestId('end-game-submit'));
+      await act(async () => undefined);
+      expect(screen.getByText(LOCKED)).toBeTruthy();
+      expect(screen.queryByText(STANDS)).toBeNull();
+    });
+
+    it('et varsel bytter runde i samme skjerm: slagene fra den forrige brukes ikke', async () => {
+      await toList((id) => (hole) => id !== MATE || hole !== 5, true);
+      await screen.findByTestId('end-game-open-holes');
+      mockSeed.mockImplementation(() => new Promise<number>(() => undefined));
+      mockBundle = { ...mockBundle, game: { ...mockBundle.game, id: 'game-2' } };
+      await screen.rerender(endGame('game-2'));
+      await fireEvent.press(await screen.findByTestId('end-game-submit'));
+      expect(screen.getByTestId('end-game-confirm')).toBeTruthy();
+      expect(screen.queryByTestId('end-game-confirm-notes')).toBeNull();
+      expect(screen.getByText(LOCKED)).toBeTruthy();
+    });
+
+    it('et slag som kommer mens bekreftelsen er åpen, tar linja bort', async () => {
+      await toList((id) => (hole) => id !== MATE || hole !== 5, true);
+      await screen.findByTestId('end-game-open-holes');
+      mockScores.rows = ids.flatMap((id) => holeScores(GAME_ID, id, 18, 4));
+      await fireEvent.press(screen.getByTestId('end-game-submit'));
+      await waitFor(() => expect(screen.queryByTestId('end-game-confirm-notes')).toBeNull());
+      expect(screen.getByText(STANDS)).toBeTruthy();
     });
 
     it('andre spillformer sier det samme som før', async () => {
