@@ -20,7 +20,13 @@ export function PushToggle() {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    getPushState().then(setState).catch(() => setState('unsupported'));
+    getPushState()
+      .then((now) => {
+        setState(now);
+        // The page can be shown again with an old failure still standing.
+        setFailed(false);
+      })
+      .catch(() => setState('unsupported'));
   }, []);
 
   // On desktop + Android + installed iOS this renders the toggle; on iOS Safari
@@ -33,22 +39,24 @@ export function PushToggle() {
 
   // The second argument is the APNs path, used only inside the iOS shell; in a
   // browser enablePush/disablePush ignore it and take the web-push route.
-  async function change(save: () => Promise<PushState>) {
+  async function change(wanted: 'on' | 'off', save: () => Promise<PushState>) {
     setBusy(true);
+    setFailed(false);
     try {
       setState(await save());
-      setFailed(false);
     } catch (err) {
       console.error('[push] toggle failed', err);
-      setFailed(true);
-      // Half of it may have gone through: show what the device says now.
-      await getPushState().then(setState).catch(() => {});
+      // Half of it may have gone through: show what the device says now. Off
+      // when off was asked for is no failure, and «try again» would turn it on.
+      const now = await getPushState().catch(() => null);
+      if (now) setState(now);
+      setFailed(!(wanted === 'off' && now === 'off'));
     } finally {
       setBusy(false);
     }
   }
-  const turnOn = () => change(() => enablePush(savePushSubscription, registerApnsToken));
-  const turnOff = () => change(() => disablePush(removePushSubscription, removeApnsToken));
+  const turnOn = () => change('on', () => enablePush(savePushSubscription, registerApnsToken));
+  const turnOff = () => change('off', () => disablePush(removePushSubscription, removeApnsToken));
 
   // Section heading lives inside the component so it never dangles on desktop /
   // unsupported (where the component returns null above). Matches the other

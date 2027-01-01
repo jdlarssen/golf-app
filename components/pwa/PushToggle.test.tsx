@@ -1,3 +1,4 @@
+import { Activity } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { PushToggle } from './PushToggle';
@@ -81,14 +82,43 @@ describe('PushToggle says so when the change did not go through (#3199)', () => 
     expect(screen.queryByText(FAILED)).toBeNull();
   });
 
-  // The browser lets go of the subscription before the server forgets it.
-  it('turning off: the switch shows what the browser says now', async () => {
+  // The browser lets go of the subscription before the server forgets it: the
+  // notifications are off, as asked, and «try again» would turn them on.
+  it('turning off: nothing to say when the device is off after all', async () => {
     mocks.getPushState.mockResolvedValueOnce('on').mockResolvedValueOnce('off');
     mocks.disablePush.mockRejectedValueOnce(new Error('down'));
     render(<PushToggle />);
     const control = await screen.findByRole('switch');
     fireEvent.click(control);
-    expect(await screen.findByText(FAILED)).toBeInTheDocument();
     await vi.waitFor(() => expect(control).not.toBeChecked());
+    await vi.waitFor(() => expect(control).not.toBeDisabled());
+    expect(screen.queryByText(FAILED)).toBeNull();
+  });
+
+  it('turning off: says so while the device is still on', async () => {
+    mocks.getPushState.mockResolvedValue('on');
+    mocks.disablePush.mockRejectedValueOnce(new Error('down'));
+    render(<PushToggle />);
+    const control = await screen.findByRole('switch');
+    fireEvent.click(control);
+    expect(await screen.findByText(FAILED)).toBeInTheDocument();
+    expect(control).toBeChecked();
+  });
+
+  // Next keeps a page you left, and runs its effects again when you come back.
+  it('an old failure is gone when the page is shown again', async () => {
+    mocks.getPushState.mockResolvedValue('off');
+    mocks.enablePush.mockRejectedValueOnce(new Error('down'));
+    const at = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <PushToggle />
+      </Activity>
+    );
+    const { rerender } = render(at('visible'));
+    fireEvent.click(await screen.findByRole('switch'));
+    await screen.findByText(FAILED);
+    rerender(at('hidden'));
+    rerender(at('visible'));
+    await vi.waitFor(() => expect(screen.queryByText(FAILED)).toBeNull());
   });
 });
