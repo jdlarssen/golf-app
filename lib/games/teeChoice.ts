@@ -87,6 +87,21 @@ export function resolveTeeGender(
 }
 
 /**
+ * The organiser's choice behind a stored category, or `null` when it is what
+ * the player's profile gives on that tee. Nothing stored says who chose it, so
+ * only a category the profile would not have given counts as a choice: a lady
+ * stored as M on a tee for men only follows her profile to the next tee, while
+ * M on a tee that rates ladies stands.
+ */
+export function storedTeeChoice(
+  stored: TeeGenderChoice,
+  profile: TeeProfile | null | undefined,
+  avail: TeeGenderAvailability,
+): TeeGenderChoice | null {
+  return stored === resolveTeeGender(null, profile, avail) ? null : stored;
+}
+
+/**
  * Which categories a tee rates. `null` (no tee known) → all three. A category
  * counts only when its whole set is present — the same rule the start code
  * applies through `getRatingForGender`.
