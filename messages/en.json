@@ -8029,6 +8029,10 @@
         "title": "We can't find your account",
         "body": "You won't get the monthly digest or questionnaires about leagues from us."
       },
+      "failed": {
+        "title": "Something went wrong",
+        "body": "We couldn't unsubscribe you. Wait a moment, then press the button again."
+      },
       "invalid": {
         "title": "The link is invalid",
         "body": "The link is invalid or has expired.",

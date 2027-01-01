@@ -136,11 +136,26 @@ describe('product-update unsubscribe — the users write must hit the row (#2054
     expect(res.status).toBe(404);
   });
 
-  it('the button: DB error → 400 «Lenken er ugyldig»', async () => {
+  it.each([
+    ['no', null, 'Noe gikk galt', 'Lenken er ugyldig', '>Meld meg av</button>'],
+    ['en', 'en', 'Something went wrong', 'The link is invalid', '>Unsubscribe</button>'],
+  ])('the button: DB error → 500, «something went wrong» and the button again (%s)', async (_, locale, said, never, button) => {
     adminMock = buildSupabaseMock([{ data: null, error: { message: 'boom' } }]);
-    const res = await POST(buttonPost());
-    expect(res.status).toBe(400);
-    expect(await res.text()).toContain('Lenken er ugyldig');
+    const { url } = unsubscribeLink('tok', locale);
+    const res = await POST(new NextRequest(url, { method: 'POST', body: new URLSearchParams({ page: '1' }) }));
+    expect(res.status).toBe(500);
+    const html = await res.text();
+    expect(html).toContain(said);
+    expect(html).not.toContain(never);
+    expect(html).toContain(button);
+    expect(html).toContain(`<form method="post" action="${new URL(url).pathname}${new URL(url).search.replaceAll('&', '&amp;')}">`);
+  });
+
+  it('one-click: DB error → 500, so the mail client can try again', async () => {
+    adminMock = buildSupabaseMock([{ data: null, error: { message: 'boom' } }]);
+    const res = await POST(oneClickPost());
+    expect(res.status).toBe(500);
+    expect(await res.text()).toBe('');
   });
 
   it('invalid token → POST 400, and users is never touched', async () => {
