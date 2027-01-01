@@ -2350,6 +2350,47 @@ describe('GameForm — a round that cup matches read (#3174)', () => {
     else expect(save).toBeDisabled();
     expect(document.getElementById('publish-missing') === null).toBe(playersLocked);
   });
+
+  // The cup stores a lady as Dame also where the tee has no ladies' numbers. Sent as
+  // Herre, the save would change a category the organiser did not touch.
+  it.each([
+    [true, null, null],
+    [false, 'M', ''],
+  ])('playersLocked=%s: the form sends the category %s and the own tee %s', (playersLocked, gender, teeBox) => {
+    const { container } = render(
+      <GameForm
+        courses={[{ id: 'course-1', name: 'Losby', tee_boxes: [{ id: 'tee-1', name: '57', has_mens: true, has_ladies: false, has_juniors: false }] }]}
+        players={EIGHT_PLAYERS.map((p) => (p.id === 'u0' ? { ...p, gender: 'ladies' as const } : p))}
+        initialValues={{
+          name: 'Bakre ni',
+          course_id: 'course-1',
+          tee_box_id: 'tee-1',
+          scheduled_tee_off_at: FUTURE_TEE_OFF,
+          game_mode: 'best_ball',
+          lock_game_mode: true,
+          players: [{ user_id: 'u0', team_number: 1, flight_number: 1 }],
+          player_genders: { u0: 'D' },
+        }}
+        mode={{ kind: 'edit-scheduled', gameId: 'game-1', updateAction: async () => {} }}
+        view="navn-og-tid"
+        editNav={{
+          baseHref: '/games/game-1/rediger',
+          deleteHref: '/games/game-1/slett',
+          startlistHref: '/admin/games/game-1/startlista',
+          playersHref: '/games/game-1/spillere',
+          startBlock: null,
+          playersLocked,
+          flightCount: 1,
+          title: 'Bakre ni',
+          statusLabel: 'Planlagt',
+        }}
+      />,
+    );
+    const data = new FormData(container.querySelector('form')!);
+    expect(data.get('player_0_id')).toBe('u0');
+    expect(data.get('player_u0_gender')).toBe(gender);
+    expect(data.get('player_u0_tee_box')).toBe(teeBox);
+  });
 });
 
 describe('GameForm — a passed tee-off in another part (#2322)', () => {

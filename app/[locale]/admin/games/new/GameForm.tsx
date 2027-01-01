@@ -1047,8 +1047,9 @@ export function GameForm({
       ))}
       {/* #2209: every selected player's tee category, whatever the format —
           the M/D/J toggle lives in the «Inndeling» panel, which only renders
-          for some formats. */}
-      <PlayerTeeChoiceInputs state={state} />
+          for some formats. #3174: not when the players are locked. A field that
+          is missing means «as stored», and the clamp would read as a change. */}
+      {!editNav?.playersLocked && <PlayerTeeChoiceInputs state={state} />}
       {/* #2210: selected players without a team (or matchplay side) ride
           along so the server keeps them on the roster instead of dropping
           them. */}
