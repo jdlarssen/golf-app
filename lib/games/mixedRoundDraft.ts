@@ -120,9 +120,10 @@ export function changePart(
   const { from, to, game, points } = { ...part, ...change };
   const per = from === to ? 'hole' : (change.per ?? part.per);
   const base = { from, to, per, points };
-  const pairing =
-    change.pairing ??
-    ('pairing' in part ? part.pairing : suggestPairing(others, game === 'best_ball' ? teamsAround(others, base) : []));
+  // A part that becomes best ball keeps its pairs only when the nearest best balls have others.
+  const taken = game === 'best_ball' && part.game !== 'best_ball' ? teamsAround(others, base) : [];
+  const kept = 'pairing' in part && !taken.includes(part.pairing) ? part.pairing : null;
+  const pairing = change.pairing ?? kept ?? suggestPairing(others, taken);
   if (game === 'best_ball') return { ...base, game, pairing };
   const tie = change.tie ?? ('tie' in part ? part.tie : 'none');
   if (game === 'singles') return { ...base, game, pairing, tie: tie === 'half' ? 'half' : 'none' };
