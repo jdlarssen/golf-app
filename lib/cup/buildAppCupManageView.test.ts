@@ -46,8 +46,11 @@ const snapshot = (
     sideAwards,
   }) as unknown as CupSnapshot;
 
-const view = (snap: CupSnapshot, sideReports: CupSideReportsResult = null) =>
-  buildAppCupManageView(snap, { unknownLabel: 'Ukjent spiller', sideReports });
+const view = (
+  snap: CupSnapshot,
+  sideReports: CupSideReportsResult = null,
+  viewer: { id: string; isAdmin: boolean } = { id: 'sjef', isAdmin: false },
+) => buildAppCupManageView(snap, { unknownLabel: 'Ukjent spiller', sideReports, viewer });
 
 describe('avslutningen', () => {
   const ctp = (id: string, over: Record<string, unknown> = {}) => ({
@@ -258,6 +261,41 @@ describe('kampene', () => {
       ['trukket', false],
       ['alene', false],
     ]);
+  });
+});
+
+describe('matchene runden startet uten (#3174)', () => {
+  const left = (over: Record<string, unknown> = {}) => match('igjen', { sourceGameId: 'kort', createdBy: 'sjef', ...over });
+  const roundCard = (status: string) => match('kort', { status, isRoundCard: true });
+  const row = (snap: CupSnapshot, viewer?: { id: string; isAdmin: boolean }) => view(snap, null, viewer).matches[0];
+
+  it('runden er i gang: matchen kan åpnes, og ikke få byttet spiller', () => {
+    const body = row(snapshot('active', [left()], [], [], [roundCard('active')]));
+    expect([body?.canOpen, body?.canSwap]).toEqual([true, false]);
+  });
+
+  it('den første matchen på en splittet dag er også en runde', () => {
+    const body = view(snapshot('active', [match('kort', { status: 'active' }), left()]));
+    expect(body.matches.map((m) => [m.gameId, m.canOpen])).toEqual([['igjen', true]]);
+  });
+
+  it.each(['scheduled', 'finished'])('runden er %s: raden er som før', (status) => {
+    expect(row(snapshot('active', [left()], [], [], [roundCard(status)]))).not.toHaveProperty('canOpen');
+  });
+
+  it.each([
+    ['avgjort ved trekk', { withdrawal: { outcome: 'halved', withdrawnSide: 1, withdrawnUserIds: ['ola'] } }],
+    ['spilles aldri', { neverPlayed: true }],
+    ['et utkast', { status: 'draft' }],
+  ])('%s: ingen vei dit', (_, over) => {
+    expect(row(snapshot('active', [left(over)], [], [], [roundCard('active')]))).not.toHaveProperty('canOpen');
+  });
+
+  it('bare for den som får åpne siden: den som lagde matchen, en spiller i den, og en admin', () => {
+    const snap = snapshot('active', [left()], [], [], [roundCard('active')]);
+    expect(row(snap, { id: 'ola', isAdmin: false })?.canOpen).toBe(true);
+    expect(row(snap, { id: 'annen', isAdmin: true })?.canOpen).toBe(true);
+    expect(row(snap, { id: 'annen', isAdmin: false })).not.toHaveProperty('canOpen');
   });
 });
 

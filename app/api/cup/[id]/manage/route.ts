@@ -37,6 +37,7 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
     const body: AppCupManageView = buildAppCupManageView(snapshot, {
       unknownLabel: APP_CUP_UNKNOWN_PLAYER,
       sideReports,
+      viewer: { id: gate.userId, isAdmin: gate.isAdmin },
     });
     return NextResponse.json(body);
   } catch (err) {

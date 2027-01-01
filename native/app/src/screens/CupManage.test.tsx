@@ -147,6 +147,17 @@ describe('kampene', () => {
     expect(screen.getByTestId('cup-manage-status-fb')).toHaveTextContent('Halvert — Ola trakk seg');
   });
 
+  it('runden startet uten matchen: raden åpner siden der den startes (#3174)', async () => {
+    const [match] = room().matches;
+    answer({ ok: true, view: room({ matches: [{ ...match!, canSwap: false, canOpen: true }, { ...match!, gameId: 'senere' }] }) });
+    const navigation = await renderManage();
+    await fireEvent.press(await screen.findByTestId('cup-manage-open-fri'));
+    expect(navigation.navigate).toHaveBeenCalledWith('GameHome', { gameId: 'fri' });
+    // En match i en runde som ikke har startet, er som før.
+    expect(screen.queryByTestId('cup-manage-open-senere')).toBeNull();
+    expect(screen.getByTestId('cup-manage-swap-senere')).toBeTruthy();
+  });
+
   it('uten kamper igjen står det', async () => {
     answer({ ok: true, view: room({ matches: [] }) });
     await renderManage();
@@ -231,7 +242,7 @@ describe('kvitteringen', () => {
 describe('lasting og feil', () => {
   it('uten nett: det skjermen har, uten en eneste handling', async () => {
     answer(
-      { ok: true, view: room({ matches: [...room().matches, choiceMatch(true)] }) },
+      { ok: true, view: room({ matches: [...room().matches, choiceMatch(true), { ...room().matches[0]!, gameId: 'igjen', canOpen: true }] }) },
       { ok: false, reason: 'offline' },
     );
     await renderManage();
@@ -242,6 +253,7 @@ describe('lasting og feil', () => {
     expect(screen.getByTestId('cup-manage-player-ola')).toBeTruthy();
     expect(screen.queryByTestId('cup-manage-withdraw-ola')).toBeNull();
     expect(screen.queryByTestId('cup-manage-swap-fri')).toBeNull();
+    expect(screen.queryByTestId('cup-manage-open-igjen')).toBeNull();
     expect(screen.getByTestId('cup-manage-choice-yes-fb').props.accessibilityState?.disabled).toBe(true);
   });
 
