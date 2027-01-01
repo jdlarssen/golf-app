@@ -197,7 +197,8 @@ export async function PrimaryCtaSection({
 async function siblingHoles(match: SegmentSibling, userId: string): Promise<ReadonlySet<number> | null> {
   try {
     const cards = await segmentCards(getAdminClient(), [{ id: match.gameId, game_mode: match.gameMode }]);
-    return cards.get(userId)?.filled ?? null;
+    const card = cards.get(userId);
+    return card ? new Set(card.filled.keys()) : null;
   } catch (err) {
     console.error('[PrimaryCta] the other half of the day read failed', err);
     return null;

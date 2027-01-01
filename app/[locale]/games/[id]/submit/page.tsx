@@ -512,7 +512,7 @@ async function ReviewBody({
     ? (await segmentCards(getAdminClient(), [{ id: front9Sibling.gameId, game_mode: front9Sibling.gameMode }])).get(currentUserId)
     : undefined;
   const missingHoles =
-    rows.length - playedHoles.length + frontNineLeft(holeRange, front9Sibling, frontNine?.filled ?? null).length;
+    rows.length - playedHoles.length + frontNineLeft(holeRange, front9Sibling, frontNine?.filled.keys() ?? null).length;
   const matchNote = matchCard ? t('emptyHoleInMatch') : undefined;
   // Wolf and Bingo Bango Bongo: holes without the choice the points come from.
   const choices = await missingChoicesLine(gameId, gameMode);
