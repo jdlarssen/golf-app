@@ -104,9 +104,10 @@ export function opensGamePage({
 }
 
 /**
- * Where a match card on `/admin/cup/[id]` leads (#2202). That page also lets
- * in a personal cup's creator and a club cup's club admin, but
- * `/admin/games/[id]` is admin-only and sends anyone else to `/`.
+ * Where a match card on `/admin/cup/[id]` and `/klubber/[id]/cup/[cupId]` leads
+ * (#2202, #3174). Those pages also let in a personal cup's creator and a club
+ * cup's club admin, but `/admin/games/[id]` is admin-only and sends anyone else
+ * to `/`. `clubId` is set on the club's page, for the back arrow.
  *
  * - admin: the Sekretariat, as before.
  * - the match's own creator (`games.created_by`) or a player in it:
@@ -117,10 +118,11 @@ export function opensGamePage({
  *   signed in, back arrow to this page); an unfinished one is a plain card,
  *   since `/games/[id]` would 404 for them.
  */
-export function adminCupMatchHref({
+export function cupMatchHref({
   gameId,
   status,
   tournamentId,
+  clubId = null,
   viewerId,
   viewerIsAdmin,
   createdBy,
@@ -129,6 +131,7 @@ export function adminCupMatchHref({
   gameId: string;
   status: 'draft' | 'scheduled' | 'active' | 'finished';
   tournamentId: string;
+  clubId?: string | null;
   viewerId: string;
   viewerIsAdmin: boolean;
   createdBy: string | null;
@@ -136,7 +139,7 @@ export function adminCupMatchHref({
 }): string | null {
   if (viewerIsAdmin) return `/admin/games/${gameId}`;
   if (opensGamePage({ viewerId, viewerIsAdmin, createdBy, playerIds })) return `/games/${gameId}`;
-  return status === 'finished'
-    ? `/games/${gameId}/leaderboard?from=/admin/cup/${tournamentId}`
-    : null;
+  if (status !== 'finished') return null;
+  const from = clubId ? `/klubber/${clubId}/cup/${tournamentId}` : `/admin/cup/${tournamentId}`;
+  return `/games/${gameId}/leaderboard?from=${from}`;
 }

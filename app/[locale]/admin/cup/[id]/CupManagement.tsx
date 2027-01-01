@@ -141,10 +141,8 @@ function playOnPendingBanner(
  * `/klubber/[id]/cup/[cupId]`) rendrer denne. Gaten gjøres i ruten; komponenten
  * henter snapshot + chrome.
  *
- * Variant-forskjeller: shell (Admin/App), back/generer/slett-href, og at
- * admin kan bore ned i hver match (SmartLink til /admin/games/[id]) mens
- * club-varianten lenker ferdige matcher til kampens leaderboard (#1456) og
- * viser uferdige som rene info-kort.
+ * Variant-forskjeller: shell (Admin/App) og back/generer/slett-href. Hvor et
+ * match-kort fører, er likt på begge flatene: `cupMatchHref`.
  */
 export async function CupManagement({
   tournamentId,
@@ -158,8 +156,7 @@ export async function CupManagement({
   errorCode?: string;
   statusCode?: string;
   /**
-   * #2202: read by the admin route's cup gate. Only a global admin drills
-   * into `/admin/games/[id]`; the club variant never passes it.
+   * #2202: read by the route's cup gate. `cupMatchHref` uses it for the match cards.
    */
   viewer?: { id: string; isAdmin: boolean };
 }) {

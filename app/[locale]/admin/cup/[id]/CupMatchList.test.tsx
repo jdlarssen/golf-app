@@ -69,6 +69,41 @@ async function openSwap() {
   return screen.getByTestId('cup-swap-in-match-1') as HTMLSelectElement;
 }
 
+/** #3174: on a club's cup page a match that is not finished opens for those the game page lets in. */
+describe('the match card on a club’s cup page', () => {
+  const href = async (status: string, viewer: { id: string; isAdmin: boolean }) => {
+    render(
+      await CupMatchList({
+        tournamentId: 'cup',
+        isClub: true,
+        groupId: 'klubb',
+        matches: [{ ...match, status, result: null, createdBy: 'siri' } as CupMatchSummary],
+        rounds: [],
+        roster: { team1: [], team2: [] },
+        team1Name: 'Nord',
+        team2Name: 'Sør',
+        cupActive: true,
+        viewer,
+      }),
+    );
+    return screen.queryByRole('link', { name: /Singel 1/ })?.getAttribute('href') ?? null;
+  };
+  const LEADERBOARD = '/games/match-1/leaderboard?from=/klubber/klubb/cup/cup';
+
+  it.each([
+    ['siri', false, 'scheduled', '/games/match-1'],
+    ['siri', false, 'active', '/games/match-1'],
+    ['kari', false, 'active', '/games/match-1'],
+    ['kari', false, 'finished', '/games/match-1'],
+    ['admin', true, 'scheduled', '/admin/games/match-1'],
+    ['styrer', false, 'scheduled', null],
+    ['styrer', false, 'active', null],
+    ['styrer', false, 'finished', LEADERBOARD],
+  ])('%s (admin: %s), a match that is %s: %s', async (id, isAdmin, status, expected) => {
+    expect(await href(status, { id, isAdmin })).toBe(expected);
+  });
+});
+
 beforeEach(() => admin.reset());
 
 describe('CupMatchList', () => {
