@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const startScheduledGameMock = vi.fn();
 vi.mock('./startScheduledGame', () => ({
@@ -201,13 +201,21 @@ describe('startDerivedGames', () => {
     startScheduledGameMock
       .mockResolvedValueOnce({ ok: true, started: true })
       .mockResolvedValueOnce({ ok: false, reason: 'incomplete_sides' })
-      .mockRejectedValueOnce(new Error('db down'));
+      .mockRejectedValue(new Error('db down'));
 
-    const result = await startDerivedGames(supabase, HOST);
+    vi.useFakeTimers();
+    try {
+      const starting = startDerivedGames(supabase, HOST);
+      await vi.runAllTimersAsync();
+      const result = await starting;
 
-    expect(result.startedCount).toBe(1);
-    expect(result.failedIds).toEqual(['d2', 'd3']);
-    expect(startScheduledGameMock).toHaveBeenCalledTimes(3);
+      expect(result.startedCount).toBe(1);
+      expect(result.failedIds).toEqual(['d2', 'd3']);
+    } finally {
+      vi.useRealTimers();
+    }
+    // d3 threw, so it got its two extra tries.
+    expect(startScheduledGameMock.mock.calls.map(([, id]) => id)).toEqual(['d1', 'd2', 'd3', 'd3', 'd3']);
     // Only the game that actually started is expired.
     expect(revalidateTagMock.mock.calls).toEqual([['game-d1', { expire: 0 }]]);
   });
@@ -242,6 +250,85 @@ describe('startDerivedGames', () => {
       errorSpy.mockRestore();
       logSpy.mockRestore();
     }
+  });
+});
+
+describe('startDerivedGames — a match the database could not start gets another try (#3174)', () => {
+  const two = { data: [{ id: 'd1' }, { id: 'd2' }], error: null };
+  const ids = () => startScheduledGameMock.mock.calls.map(([, id]) => id);
+  const run = async (supabase: Parameters<typeof startDerivedGames>[0]) => {
+    const result = startDerivedGames(supabase, HOST);
+    await vi.runAllTimersAsync();
+    return result;
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it.each(['db_game', 'db_players'])('%s: only that match is tried again', async (reason) => {
+    startScheduledGameMock.mockResolvedValue({ ok: true, started: true }).mockResolvedValueOnce({ ok: false, reason });
+
+    expect(await run(makeSupabase({ lookupResult: two }))).toEqual({ startedCount: 2, failedIds: [] });
+    expect(ids()).toEqual(['d1', 'd2', 'd1']);
+  });
+
+  it('a start that threw is tried again', async () => {
+    startScheduledGameMock.mockResolvedValue({ ok: true, started: true }).mockRejectedValueOnce(new Error('timeout'));
+
+    expect(await run(makeSupabase({ lookupResult: two }))).toEqual({ startedCount: 2, failedIds: [] });
+  });
+
+  it('the answer to the first try was lost, and the match had started: its page is read again', async () => {
+    startScheduledGameMock
+      .mockResolvedValueOnce({ ok: false, reason: 'db_game' })
+      .mockResolvedValueOnce({ ok: true, started: false });
+
+    await run(makeSupabase({ lookupResult: { data: [{ id: 'd1' }], error: null } }));
+    expect(revalidateTagMock.mock.calls).toEqual([['game-d1', { expire: 0 }]]);
+  });
+
+  it.each(['incomplete_sides', 'decided_by_withdrawal', 'cup_finished', 'pending_players'])(
+    '%s is not tried again',
+    async (reason) => {
+      vi.spyOn(console, 'log').mockImplementation(() => {});
+      startScheduledGameMock.mockResolvedValue({ ok: false, reason });
+
+      await run(makeSupabase({ lookupResult: two }));
+      expect(ids()).toEqual(['d1', 'd2']);
+    },
+  );
+
+  it('gives up after two more tries', async () => {
+    startScheduledGameMock.mockResolvedValue({ ok: false, reason: 'db_game' });
+
+    const result = await run(makeSupabase({ lookupResult: { data: [{ id: 'd1' }], error: null } }));
+    expect(result).toMatchObject({ startedCount: 0, failedIds: ['d1'] });
+    expect(ids()).toEqual(['d1', 'd1', 'd1']);
+  });
+
+  it('no new try begins later than 15 seconds after the first', async () => {
+    startScheduledGameMock.mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve({ ok: false, reason: 'db_game' }), 14_500)),
+    );
+
+    await run(makeSupabase({ lookupResult: { data: [{ id: 'd1' }], error: null } }));
+    expect(ids()).toEqual(['d1']);
+  });
+
+  it('the list of matches could not be read: it is read again', async () => {
+    startScheduledGameMock.mockResolvedValue({ ok: true, started: true });
+    const lookup = vi
+      .fn()
+      .mockReturnValueOnce({ data: null, error: { message: 'timeout' } })
+      .mockReturnValue(two);
+
+    expect(await run(makeSupabase({ get lookupResult() { return lookup(); } }))).toEqual({ startedCount: 2, failedIds: [] });
   });
 });
 
