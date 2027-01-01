@@ -30,7 +30,7 @@ import {
   placeLine,
   ringNextLabel,
   standingDetail,
-  leagueFlightDetail,
+  unplacedDetail,
 } from '../../lib/homeCopy';
 import type { HeroModel } from '../../lib/homeHero';
 import { DISC_TEXT_CAP, FONTS, PILL, fraunces, heroShadow, interLine, TAP, useTheme } from '../../theme';
@@ -215,12 +215,12 @@ function Standing({ model }: { model: HeroModel }) {
       </Text>
     );
   }
-  if (model.leagueFlight) {
+  if (model.leagueFlight || model.standing.fieldSize === 1) {
     // #2712, #2850 (eieren 12.11): i en ligaflight er det ingen plass å vise,
-    // bare poengene.
+    // bare poengene. #3199: det samme når du er alene i runden.
     return (
       <Text style={[styles.detail, ink]} testID="home-hero-detail">
-        {leagueFlightDetail(model.standing, model.unit, model.holeCount)}
+        {unplacedDetail(model.standing, model.unit, model.holeCount)}
       </Text>
     );
   }

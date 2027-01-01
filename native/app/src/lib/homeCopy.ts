@@ -120,9 +120,10 @@ export function standingDetail(
 
 /**
  * #2712, #2850 (eieren 12.11): en ligaflight har ingen plass, så linja er
- * bare poengene: «35 poeng etter 18 hull».
+ * bare poengene: «35 poeng etter 18 hull». #3199: det samme for en runde der du
+ * er alene.
  */
-export function leagueFlightDetail(
+export function unplacedDetail(
   standing: Pick<ViewerStanding, 'total' | 'holesPlayed'>,
   unit: LiveBoardUnit,
   holeCount: number,

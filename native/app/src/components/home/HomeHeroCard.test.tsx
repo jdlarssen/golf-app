@@ -199,6 +199,18 @@ it('ligaflight på flere: poengene uten plass, med den vanlige etiketten', async
   expect(screen.getByTestId('home-hero-state')).toHaveTextContent('Til godkjenning');
 });
 
+it.each([
+  ['alene: resultatet, uten plass og antall', 1, null, '36 poeng etter 18 hull'],
+  ['to: plassen og antallet', 2, 'Du leder', 'blant 2 spillere\n36 poeng etter 18 hull'],
+])('en vanlig runde, %s (#3199)', async (_what, fieldSize, place, detail) => {
+  const standing = { rank: 1, tied: false, fieldSize, total: 36, holesPlayed: 18, leaderUserIds: ['me'], gap: null };
+  const handlers = { onOpenGame: jest.fn(), onHole: jest.fn(), onSubmit: jest.fn(), onApprove: jest.fn() };
+  await render(<HomeHeroCard card={CARD} model={{ ...LIVE, standing }} {...handlers} />);
+  expect(screen.queryByTestId('home-hero-place')?.props.children ?? null).toBe(place);
+  expect(screen.queryByTestId('home-hero-gold', HIDDEN) !== null).toBe(place !== null);
+  expect(screen.getByTestId('home-hero-detail').props.children).toBe(detail);
+});
+
 it('minicup: matchen min i stedet for en plass (#3199)', async () => {
   await render(
     <HomeHeroCard
