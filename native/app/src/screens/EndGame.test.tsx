@@ -753,16 +753,22 @@ describe('EndGame', () => {
   it('navngir årsaken når skrivingen avviser', async () => {
     // Ærlig feil (N6b-guardrailen): femten grunner, femten setninger. Én
     // generisk «noe gikk galt» over alle sammen kostet tre feilsøkingsrunder.
-    setBundle([
-      player({ userId: mockMe, submittedAt: '2026-09-01T09:00:00.000Z' }),
-      player({ userId: MATE, submittedAt: '2026-09-01T09:10:00.000Z' }),
-    ]);
-    (finishRound as jest.Mock).mockResolvedValueOnce({
-      ok: false,
-      reason: 'not-all-approved',
-      blockedUserIds: [MATE],
+    //
+    // Makkeren manglet kort da siden ble hentet, og leverte mens arrangøren sto på
+    // bekreftelsen. Lista er da gammel: den nye har kortet med knappen for å godkjenne.
+    const withApproval = { gameMode: 'singles_matchplay', requirePeerApproval: true } as const;
+    const mine = player({
+      userId: mockMe,
+      submittedAt: '2026-09-01T09:00:00.000Z',
+      approvedAt: '2026-09-01T09:05:00.000Z',
+    });
+    setBundle([mine, player({ userId: MATE })], withApproval);
+    (finishRound as jest.Mock).mockImplementationOnce(async () => {
+      setBundle([mine, player({ userId: MATE, submittedAt: '2026-09-01T09:10:00.000Z' })], withApproval);
+      return { ok: false, reason: 'not-all-approved', blockedUserIds: [MATE] };
     });
     await renderScreen();
+    await fireEvent.press(screen.getByTestId(`end-game-check-${MATE}`));
 
     const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
     await submitAndConfirm();
@@ -774,8 +780,10 @@ describe('EndGame', () => {
     });
     expect(spoken.mock.calls).toEqual([[expect.stringMatching(/Makker Makkersen mangler godkjenning/)]]);
     spoken.mockRestore();
-    // Setningen står på bekreft-steget: en ny liste løser ikke dette avslaget.
-    expect(screen.getByTestId('end-game-confirm')).toBeTruthy();
+    // Setningen står på lista, der arrangøren kan gjøre noe med det.
+    expect(screen.queryByTestId('end-game-confirm')).toBeNull();
+    expect(screen.queryByTestId(`end-game-check-${MATE}`)).toBeNull();
+    expect(screen.getByTestId(`end-game-approve-${MATE}`)).toBeTruthy();
     // Et avslag skal ikke se ut som en avslutning: ingen navigasjon videre.
     expect(landedOnBoard()).toBe(false);
   });
