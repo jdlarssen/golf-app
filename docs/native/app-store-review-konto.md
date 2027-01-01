@@ -405,7 +405,8 @@ oppdatert i #2561 for innsendingen i desember: AI-spørsmålet etter innlogging,
 på iOS, ingen kroner mellom spillerne, bare Norge, slettingen på Apple-kontoen og
 (27.11) avsnittet «ENTRY FEE AND PRIZES» om startkontingenten og premiebordet, og
 (28.11, #3019) vilkårene etter innlogging og avsnittet «USER CONTENT» om filter,
-rapport, blokkering og kontakt. Lim den
+rapport, blokkering og kontakt, og
+(01.01.2027) at referatet kommer etter de fleste runder, ikke alle, og linja om gjester. Lim den
 inn som den er, med adressen og passordet til **Apple-kontoen** i feltene over —
 notatet nevner ingen av delene selv. Google Play har sin egen konto og sin egen
 tekst (`play-store-metadata.md`, «App-tilgang»).
@@ -438,7 +439,7 @@ HOW TO SIGN IN
 
 AFTER SIGN-IN
 Our terms: tap "Jeg godtar" (I accept).
-Then "Kan AI-en skrive om deg?" (Can the AI write about you?). Claude from Anthropic writes a report after each round and a year summary.
+Then "Kan AI-en skrive om deg?" (Can the AI write about you?). Claude from Anthropic writes a report after most rounds and a year summary.
 - "Ja, det er greit" (Yes): the name can appear, and Anthropic receives names, results, game and course names and dates.
 - "Nei takk" (No thanks): the name is left out of new texts; numbers without names may still be used.
 Change it under "Profil" (Profile) > "Personvern og konto" > "AI-tekster om meg".
@@ -451,9 +452,10 @@ Two active rounds and one league, set up by another account.
 
 NEW IN THIS VERSION
 - Location: a round played today can ask "Står du på <course>?" (Are you at the course?). Tap "Fortsett" (Continue) and iOS asks. If you allow it, approximate location is read once and stored on your account, for the weather. The demo rounds never ask. To see it: at the bottom of home tap "Opprett spill" > "Kompis-runde" > "Stableford" > course Miklagard Golfbane and a tee > the line "Tee-off" > "Nå" (Now). Publish; you can play alone. Tap "Gå til spillet".
-- Cup: a team match over one or more rounds. The organiser can share a web link to a group's scorecard. Anyone with the link can enter strokes in a browser, without an account.
-- When a league ends, its players may get an optional survey. The demo league has not ended.
-- Also new: club rounds, leagues, scrambles, nine-hole match play, friends, notifications, Face ID lock, entry fee and prize table.
+- Cup: a team match. The organiser can share a web link to a group's scorecard. Anyone with the link can enter strokes in a browser, without an account.
+- After a league ends, its players may get an optional survey.
+- Guests: players without an account. Their names can be in the AI texts; the form says so.
+- Also new: club rounds, scrambles, nine-hole match play, friends, notifications, Face ID lock, entry fee and prize table.
 
 ACCOUNT DELETION (5.1.1(v))
 "Profil" > "Personvern og konto" > "Slett konto" (Delete account). Please test it last.
@@ -461,23 +463,26 @@ End what you created or started first, also a league round. Round: open it, tap 
 
 USER CONTENT (1.2)
 A word filter refuses offensive words in names, round names and prizes. The terms forbid offensive content and harassment.
-Report or block: "Profil" > "Venner" > "Sam Parker" > "Rapporter eller blokker", or the link at the bottom of a round. We review it within 24 hours. Undo a block under "Personvern og konto" > "Blokkerte". "Kontakt oss" (Contact us) is there too.
+Report or block: "Profil" > "Venner" > "Sam Parker" > "Rapporter eller blokker", or the link at the bottom of a round. We review it within 24 hours. Undo a block under "Personvern og konto" > "Blokkerte". "Kontakt oss" (Contact us) is there.
 
 NOTIFICATIONS
 iOS asks only after a tap: the switch "Denne telefonen" under "Profil" > "Varsler og tema", or a card on home when no round is active.
 
 ENTRY FEE AND PRIZES
-An organiser can set an entry fee for a real golf event. Players pay the organiser directly, outside the app. The app takes no payment and no cut. Prizes are handed out by the organiser at the club. Tørny does not run, fund or award any contest or prize, and Apple is not a sponsor.
+An organiser can set an entry fee for a real golf event. Players pay the organiser directly, outside the app. The app takes no payment and no cut. The organiser hands out prizes. Tørny does not run, fund or award any contest or prize, and Apple is not a sponsor.
 
 NOT IN THE APP
 - No money between players. Skins, Wolf and Nassau only count points.
 - No purchases, ads or third-party tracking.
 
-Some links open our website. Sign in first at https://tornygolf.no/en/review-login with the same user name and password.
+Some links open our website. Sign in at https://tornygolf.no/en/review-login with the same user name and password.
 Norway only. The demo data is not real. Public lists can show real rounds and players: please do not join them.
 ```
 
 Er #3208 ikke med i bygget, stryk «nine-hole match play».
+
+Referatet lages bare når minst 6 hull er ført (`MIN_SCORED_HOLES` i `lib/games/generateRoundReport.ts`),
+og aldri for scorekortet til en cupgruppe.
 
 ## Hva som bevisst IKKE ligger i repoet
 
