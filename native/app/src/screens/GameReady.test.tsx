@@ -89,6 +89,8 @@ describe('kvitteringen', () => {
     await renderReady();
     expect(fetchGameReceipt).toHaveBeenCalledWith(GAME_ID);
     expect(screen.getByLabelText('Publisert')).toBeTruthy();
+    // #3199: sirkelen er 56 høy og linja 32, så haken må ikke vokse forbi 1,75.
+    expect(screen.getByText('✓').props.maxFontSizeMultiplier).toBeLessThanOrEqual(1.75);
     expect(screen.getByTestId('game-ready-title')).toHaveTextContent('Fredagsrunden er klar');
     // Ikke arrangøren, ikke gjesten, ikke den som trakk seg. Tre fornavn, så «én til».
     expect(screen.getByTestId('game-ready-line')).toHaveTextContent(

@@ -165,7 +165,7 @@ export function GameTicket({
           <View
             accessible
             accessibilityLabel={rosterA11y(roster.flightNumber != null, names)}
-            style={styles.roster}
+            style={[styles.roster, wrap.row]}
             testID="game-ticket-roster"
           >
             <FlightAvatars
@@ -175,7 +175,7 @@ export function GameTicket({
               variant="ticket"
               testID="game-ticket-avatars"
             />
-            <Text style={[styles.names, { color: colors.muted }]} testID="game-ticket-names">
+            <Text style={[styles.names, wrap.text, { color: colors.muted }]} testID="game-ticket-names">
               {names}
             </Text>
           </View>
