@@ -53,6 +53,7 @@ export function AddGuestForm({
       <EarlierGuests
         guests={offered}
         isUnread={isUnread}
+        flush
         pickedId={again?.id ?? null}
         disabled={disabled}
         onPick={(guest) => {

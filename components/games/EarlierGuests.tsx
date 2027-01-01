@@ -17,6 +17,7 @@ import { formatHcpDisplay } from '@/lib/handicap/signFormat';
 export function EarlierGuests({
   guests,
   isUnread = false,
+  flush = false,
   pickedId,
   disabled,
   onPick,
@@ -25,6 +26,8 @@ export function EarlierGuests({
   guests: readonly EarlierGuest[];
   /** The list could not be read, and the form says so. */
   isUnread?: boolean;
+  /** The heading starts where the guests do, as the heading under it. In the wizard it stands 4 px in. */
+  flush?: boolean;
   pickedId: string | null;
   disabled: boolean;
   onPick: (guest: EarlierGuest) => void;
@@ -33,11 +36,11 @@ export function EarlierGuests({
   const t = useTranslations('game.players.earlierGuests');
   const locale = useLocale();
   const [showAll, setShowAll] = useState(false);
-  if (isUnread) return <p className="px-1 pt-4 font-sans text-xs text-muted">{t('notRead')}</p>;
+  if (isUnread) return <p className={`${flush ? '' : 'px-1 '}pt-4 font-sans text-xs text-muted`}>{t('notRead')}</p>;
   if (guests.length === 0) return null;
   const shown = showAll ? guests : guests.slice(0, EARLIER_GUESTS_MAX);
   return (
-    <FormSection variant="bare" legend={t('heading')} data-testid="earlier-guests">
+    <FormSection variant="bare" legend={t('heading')} legendFlush={flush} data-testid="earlier-guests">
       <div ref={ref} className="flex flex-wrap gap-2">
         {shown.map((guest) => {
           const hcp = formatHcpDisplay(guest.hcpIndex, locale);
