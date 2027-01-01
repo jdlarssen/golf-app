@@ -1,8 +1,8 @@
 // #3174: når gjestene fra før hentes, og når skjermen ruller tilbake til dem (Type A).
-import { act, renderHook } from '@testing-library/react-native';
+import { act, render, renderHook, screen } from '@testing-library/react-native';
 import type { EarlierGuest } from '../../../../../lib/games/earlierGuests';
 import { fetchEarlierGuests } from '../../data/guests';
-import { useEarlierGuests, useGuestScroll } from './EarlierGuests';
+import { EarlierGuests, useEarlierGuests, useGuestScroll } from './EarlierGuests';
 
 const mockShow = jest.fn();
 jest.mock('../../data/guests', () => ({ fetchEarlierGuests: jest.fn(async () => []) }));
@@ -41,4 +41,10 @@ it('ruller tilbake én gang per gjest som er lagt til, og ikke når skjermen teg
   expect(mockShow).toHaveBeenCalledTimes(1);
   await act(async () => result.current.showList());
   expect(mockShow).toHaveBeenCalledTimes(2);
+});
+
+it('navnet og handicapet er én tekst, så handicapet ikke brytes alene til neste linje (#3199)', async () => {
+  const bo: EarlierGuest = { id: 'bo', name: 'Bo Strand', hcpIndex: 1.5, tee: 'M' };
+  await render(<EarlierGuests guests={[bo]} pickedId={null} disabled={false} onPick={jest.fn()} ref={null} testID="earlier" />);
+  expect(screen.getByText(/^Bo Strand\s1,5$/)).toBeTruthy();
 });
