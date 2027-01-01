@@ -4,6 +4,7 @@ import {
   ALL_TEE_GENDERS,
   profileTeeGender,
   resolveTeeGender,
+  storedTeeChoice,
   teeAvailabilityOf,
   teeChoiceToDb,
   teeChoiceFromDb,
@@ -59,6 +60,18 @@ describe('resolveTeeGender (#2209)', () => {
     ['juniorjente på herre+dame-tee', null, JUNIOR_GIRL, { M: true, D: true, J: false }, 'D'],
   ] as const)('%s', (_label, override, profile, avail, expected) => {
     expect(resolveTeeGender(override, profile, avail)).toBe(expected);
+  });
+});
+
+describe('storedTeeChoice', () => {
+  it.each([
+    ['dame lagret som Herre på herre-tee: profilen gir det samme', 'M', LADY, MENS_ONLY, null],
+    ['dame lagret som Herre på tee med dametall: et valg', 'M', LADY, ALL_TEE_GENDERS, 'M'],
+    ['dame lagret som Dame: profilen', 'D', LADY, ALL_TEE_GENDERS, null],
+    ['juniorjente lagret som Dame uten juniortall: profilen', 'D', JUNIOR_GIRL, { M: true, D: true, J: false }, null],
+    ['ukjent profil lagret som Dame: et valg', 'D', UNKNOWN, ALL_TEE_GENDERS, 'D'],
+  ] as const)('%s', (_label, stored, profile, avail, expected) => {
+    expect(storedTeeChoice(stored, profile, avail)).toBe(expected);
   });
 });
 
