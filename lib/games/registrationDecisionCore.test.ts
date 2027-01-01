@@ -726,6 +726,25 @@ describe('compensation when a later step fails', () => {
     expect(notifyMock.mock.calls).toEqual(told);
   });
 
+  it('approve: the player is in another ball of the knockout → its own reason, and the request waits as before (#3192)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    adminMock = buildSupabaseMock([
+      soloRequest(),
+      game(),
+      { data: [{ id: SOLO_REQ }], error: null },
+      { data: null, error: { code: 'P0001', message: 'knockout_player_twice' } },
+      { data: [{ id: SOLO_REQ }], error: null },
+    ]);
+    const loaded = await load();
+    if (!loaded.ok) throw new Error('load failed');
+    const { approveRegistrationCore } = await import('./registrationDecisionCore');
+
+    expect(await approveRegistrationCore(loaded.ctx)).toMatchObject({ ok: false, reason: 'knockout_player_twice' });
+    const updates = adminMock.__fromCalls.filter((c) => c.method === 'update');
+    expect(updates[1]!.args[0]).toMatchObject({ status: 'pending', decided_by_user_id: null });
+    expect(notifyMock).not.toHaveBeenCalled();
+  });
+
   it('approve a captain: the team-number update fails → inserted players removed, requests pending again', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     adminMock = buildSupabaseMock([

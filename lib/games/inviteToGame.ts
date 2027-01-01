@@ -84,6 +84,7 @@ export type InviteRefusal =
   | 'cup_roster_locked'
   | 'game_full'
   | 'invite_not_allowed'
+  | typeof KNOCKOUT_PLAYER_TWICE
   | 'db_players'
   | 'invite_failed'
   | 'mail_failed';
@@ -378,8 +379,7 @@ async function addExistingUser(args: {
     inviterUserId,
     recipientUserId,
   });
-  // The e-mail door has no words of its own for a player in another ball.
-  if (!written.ok) return { ok: false, reason: written.reason === KNOCKOUT_PLAYER_TWICE ? 'db_players' : written.reason };
+  if (!written.ok) return written;
   return { ok: true, kind: 'added', email };
 }
 

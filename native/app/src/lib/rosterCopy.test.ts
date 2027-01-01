@@ -165,6 +165,7 @@ const INVITE_REASON_MAP = {
   disposable_email: true,
   game_locked: true,
   cup_roster_locked: true,
+  knockout_player_twice: true,
   game_full: true,
   invite_not_allowed: true,
   rate_limited: true,
@@ -194,6 +195,7 @@ describe('describeRosterFailure', () => {
 
   it('sier som nettet at spilleren står i en annen ball (#3199)', () => {
     expect(describeRosterFailure('in-other-ball')).toBe(source.wizard.errors.knockout_player_twice);
+    expect(describeInviteFailure('knockout_player_twice')).toBe(source.wizard.errors.knockout_player_twice);
   });
 
   it('bruker webbens ordlyd for «cup-roster-locked» (#1937)', () => {

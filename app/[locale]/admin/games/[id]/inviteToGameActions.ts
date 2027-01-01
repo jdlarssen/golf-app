@@ -52,12 +52,8 @@ export async function addExistingPlayerToGame(
   });
 
   if (!result.ok) {
-    // Samme query-kart som e-post-døra under. Banneret på nettet har ingen egen
-    // setning for en som står i en annen ball (#3199); den bor i appens spillerliste.
-    redirect({
-      href: rosterErrorHref(detailPath, REFUSAL_ERROR[result.reason === 'knockout_player_twice' ? 'db_players' : result.reason]),
-      locale,
-    });
+    // Samme query-kart som e-post-døra under.
+    redirect({ href: rosterErrorHref(detailPath, REFUSAL_ERROR[result.reason]), locale });
   }
 
   redirect({ href: `${detailPath}?status=invite_added`, locale });
@@ -87,6 +83,7 @@ const REFUSAL_ERROR: Record<InviteRefusal, RosterErrorCode> = {
   cup_roster_locked: 'cup_roster_locked',
   game_full: 'game_full',
   invite_not_allowed: 'invite_not_allowed',
+  knockout_player_twice: 'knockout_player_twice',
   db_players: 'db_players',
   invite_failed: 'invite_failed',
   mail_failed: 'mail_failed',

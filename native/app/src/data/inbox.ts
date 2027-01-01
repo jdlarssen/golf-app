@@ -120,6 +120,7 @@ export type InboxDecideFailure =
   | 'game_locked'
   | 'no_team_slot'
   | 'cup_roster_locked'
+  | 'knockout_player_twice'
   // #3104: a course proposal.
   | 'proposal_not_found'
   | 'course_not_found'
@@ -150,6 +151,7 @@ const CONFLICTS: ReadonlySet<string> = new Set([
   'game_locked',
   'no_team_slot',
   'cup_roster_locked',
+  'knockout_player_twice',
   'proposal_not_found',
   'course_not_found',
   'hole_count_locked',

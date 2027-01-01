@@ -3,6 +3,7 @@ import { getRoleContext } from '@/lib/admin/auth';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { joinTeeGenders } from '@/lib/games/joinTeeGenders';
 import { isMiniCupRosterLocked } from '@/lib/games/miniCupGuard';
+import { isKnockoutPlayerTwice, KNOCKOUT_PLAYER_TWICE } from '@/lib/knockout/ballGuard';
 import { inBundle, readFailed, type BundleLinks } from '@/lib/games/roundBundle';
 import { isGuestRequest } from '@/lib/games/broughtGuests';
 import { REJECTION_REASON_MAX } from '@/lib/games/registration';
@@ -88,6 +89,8 @@ export type DecisionFailure =
   | LoadFailure
   | 'not_pending'
   | 'cup_roster_locked'
+  /** #3192: the player is in another ball of the knockout's round. */
+  | typeof KNOCKOUT_PLAYER_TWICE
   | 'reason_too_long'
   | 'no_team_slot'
   | 'db_cascade'
@@ -406,6 +409,7 @@ export async function approveRegistrationCore(
       const closed = seatRows.filter((row) => changedIds.includes(row.id));
       await notifyExpiredSignups(game.id, game.name, closed.map((row) => ({ userId: row.user_id })));
     }
+    if (isKnockoutPlayerTwice(insertError)) return fail(KNOCKOUT_PLAYER_TWICE, ctx);
     return fail(started ? 'game_locked' : 'db_players', ctx);
   }
   const insertedUserIds = (insertedPlayers ?? []).map((r) => r.user_id);

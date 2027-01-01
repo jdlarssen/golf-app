@@ -97,7 +97,7 @@ export function InboxClient({
    * (owner's answer 13: the same texts). Read on the server, so the heavy
    * `admin` namespace stays off this route's client bundle (#2227).
    */
-  signupErrorText: Record<'game_locked' | 'no_team_slot' | 'cup_roster_locked', string>;
+  signupErrorText: Record<'game_locked' | 'no_team_slot' | 'cup_roster_locked' | 'knockout_player_twice', string>;
 }) {
   const t = useTranslations('inbox');
   const tFinished = useTranslations('finishedCard');
@@ -229,7 +229,9 @@ export function InboxClient({
       }
       setItems(snapshot);
       const text =
-        result.reason === 'no_team_slot' || result.reason === 'cup_roster_locked'
+        result.reason === 'no_team_slot' ||
+        result.reason === 'cup_roster_locked' ||
+        result.reason === 'knockout_player_twice'
           ? signupErrorText[result.reason]
           : result.reason === 'forbidden'
             ? t('status.forbidden')

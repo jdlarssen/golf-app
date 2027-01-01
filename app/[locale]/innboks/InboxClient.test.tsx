@@ -180,6 +180,7 @@ function inbox(rows: InboxRow[]) {
         game_locked: 'Spillet er startet eller avsluttet. Påmeldinger kan ikke endres lenger.',
         no_team_slot: 'Spillet har ingen ledige lag igjen.',
         cup_roster_locked: 'Runden hører til en cup.',
+        knockout_player_twice: 'Spilleren står alt i en annen ball i denne runden.',
       }}
     />
   );
@@ -452,6 +453,7 @@ describe('InboxClient', () => {
     it.each([
       ['no_team_slot', 'Spillet har ingen ledige lag igjen.'],
       ['cup_roster_locked', 'Runden hører til en cup.'],
+      ['knockout_player_twice', 'Spilleren står alt i en annen ball i denne runden.'],
     ])('%s → tilbake, med påmeldingssidens tekst', async (reason, text) => {
       decideMock.mockResolvedValue({ ok: false, reason });
       renderInbox([makeRequest('r')]);
