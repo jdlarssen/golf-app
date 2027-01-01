@@ -100,6 +100,7 @@ import { TeamSizeSelector } from './TeamSizeSelector';
 import { useGameFormState, PLAYER_COUNT_DEFAULT } from './useGameFormState';
 import { BasicsSection } from './sections/BasicsSection';
 import { PlayerPickerGrid } from './sections/PlayerPickerGrid';
+import { useTypedInviteEmail } from './useTypedInviteEmail';
 import { PlayerSourceChoice } from './sections/PlayerSourceChoice';
 import { PlayerTray, PlayerTraySpacer } from './sections/PlayerTray';
 import {
@@ -682,6 +683,14 @@ function WizardBody({
     isSolo: state.isSolo,
     teamSize: state.teamSize,
   });
+  // False in a cup match: invitations are only sent without a cup link.
+  const allowEmail = !initialValues?.tournament_id;
+  const emailRoom = inviteEmailRoom({ cap, selected: state.selectedPlayerIds.length });
+  const typedEmail = useTypedInviteEmail({
+    added: state.inviteEmails,
+    room: emailRoom,
+    onAdd: state.addInviteEmail,
+  });
   const target = playerTarget({
     gameMode: state.gameMode,
     intent: state.intent,
@@ -1148,6 +1157,11 @@ function WizardBody({
     goToStep(Math.min(TOTAL_STEPS, step + 1) as Step);
   }
 
+  /** #3199: a typed address is added, or stops the step at its field. */
+  function leavePicker(go: () => void) {
+    if (!allowEmail || typedEmail.settle()) go();
+  }
+
   function goPrev() {
     // Tilbakepila (#2260, var «Forrige») skriver adressen som «Neste» — ikke
     // router.back(). Arrangøren kan ha landet rett på `?step=3` fra en lenke,
@@ -1526,7 +1540,8 @@ function WizardBody({
             selectableIds={pickIds}
             source={source}
             cap={cap}
-            allowEmail={!initialValues?.tournament_id}
+            allowEmail={allowEmail}
+            typedEmail={typedEmail}
           />
           {/* Solo-formatene har ingen andre skjerm: tee per spiller står her. */}
           {!hasTeamsScreen && (
@@ -1555,13 +1570,13 @@ function WizardBody({
                     : t('footer.nextSides'),
                   canAdvance: teamsScreenHasContent,
                   disabledHint: nextDisabledHint(),
-                  onNext: () => goToStep(4, true),
+                  onNext: () => leavePicker(() => goToStep(4, true)),
                 }
               : {
                   buttonLabel: t('footer.nextReady'),
                   canAdvance: canAdvance(),
                   disabledHint: nextDisabledHint(),
-                  onNext: goNext,
+                  onNext: () => leavePicker(goNext),
                 })}
           />
         </div>
@@ -1574,6 +1589,7 @@ function WizardBody({
           <ReadyStep
             state={state}
             mode={mode}
+            emailInviteCount={allowEmail ? Math.min(state.inviteEmails.length, emailRoom) : 0}
             onGoToStep={goToStep}
             onSubmitStart={handleSubmitStart}
             onSubmitResult={handleSubmitResult}
@@ -1593,7 +1609,7 @@ function WizardBody({
         tournamentId={initialValues?.tournament_id}
         tournamentMatchLabel={initialValues?.tournament_match_label}
         rosterLoadedIds={mode.kind === 'create' ? undefined : rosterLoadedIds}
-        inviteEmailCount={inviteEmailRoom({ cap, selected: state.selectedPlayerIds.length })}
+        inviteEmailCount={emailRoom}
       />
 
       {showNext && (

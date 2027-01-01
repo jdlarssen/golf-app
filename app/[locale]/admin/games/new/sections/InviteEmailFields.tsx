@@ -12,41 +12,29 @@
  * check), and Enter adds the address instead of submitting.
  */
 
-import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useId, type KeyboardEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/Button';
 import { FormSection, FormSectionText } from '@/components/ui/FormSection';
 import { Input } from '@/components/ui/Input';
 import { MiniChip } from '@/components/ui/MiniChip';
-import { isPlausibleInviteEmail, normalizeInviteEmail } from '@/lib/games/inviteEmail';
 import type { GameFormState } from '../useGameFormState';
+import type { TypedEmailField } from '../useTypedInviteEmail';
 
-/** The open form under the grid. `room` = `inviteEmailRoom(...)`. */
+/** The open form under the grid. */
 export function InviteEmailForm({
-  state,
-  room,
+  typed: { value, change, inputRef, canAdd, reason, settle },
   id,
 }: {
-  state: GameFormState;
-  room: number;
+  typed: TypedEmailField;
   /** For the «E-post» card's `aria-controls`. */
   id: string;
 }) {
   const t = useTranslations('wizard.sections.players.email');
   const fieldId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [value, setValue] = useState('');
-
-  const email = normalizeInviteEmail(value);
-  const canAdd =
-    isPlausibleInviteEmail(email) &&
-    !state.inviteEmails.includes(email) &&
-    state.inviteEmails.length < room;
 
   function add() {
-    if (!canAdd) return;
-    state.addInviteEmail(email);
-    setValue('');
+    if (!canAdd || !settle()) return;
     inputRef.current?.focus();
   }
 
@@ -70,8 +58,9 @@ export function InviteEmailForm({
         autoComplete="off"
         spellCheck={false}
         value={value}
-        onChange={(e) => setValue(e.target.value)}
+        onChange={(e) => change(e.target.value)}
         onKeyDown={onKeyDown}
+        error={reason ? t(reason === 'invalid' ? 'invalid' : 'noRoomLeft') : undefined}
       />
       <Button
         type="button"

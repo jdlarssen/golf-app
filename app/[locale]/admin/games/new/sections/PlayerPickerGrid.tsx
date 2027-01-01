@@ -15,7 +15,8 @@
  *   ring rule from #2240 draws on the card. At `cap` the cards that are not
  *   selected are disabled and greyed; a selected card can always be removed.
  * - «+ Gjest» opens the guest form and «E-post» the e-mail form under the
- *   grid, one at a time. Both are local state.
+ *   grid, one at a time. What is typed in the e-mail field belongs to the
+ *   wizard (`useTypedInviteEmail`, #3199).
  */
 
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
@@ -34,6 +35,7 @@ import { inviteEmailRoom } from '@/lib/wizard/playerTarget';
 import type { PickerSource } from '@/lib/wizard/selectablePlayers';
 import type { PlayerOption } from '../GameForm';
 import { playerMatchesSearch, type GameFormState } from '../useGameFormState';
+import type { TypedEmailField } from '../useTypedInviteEmail';
 import { GuestPlayerFields } from './GuestPlayerAdd';
 import { InviteEmailForm, InviteEmailList } from './InviteEmailFields';
 import { playerOptionLabel } from './playerLabels';
@@ -58,6 +60,7 @@ export function PlayerPickerGrid({
   source,
   cap,
   allowEmail,
+  typedEmail,
 }: {
   state: GameFormState;
   selectableIds: ReadonlySet<string>;
@@ -66,11 +69,15 @@ export function PlayerPickerGrid({
   cap: number | null;
   /** False in a cup match: invitations are only sent without a cup link. */
   allowEmail: boolean;
+  typedEmail: TypedEmailField;
 }) {
   const t = useTranslations('wizard.sections.players');
   const locale = useLocale();
   const pendingLabel = t('pendingLabel');
-  const [openForm, setOpenForm] = useState<'guest' | 'email' | null>(null);
+  const [openForm, setOpenForm] = useState<'guest' | 'email' | null>(
+    // Back on the step with an address still in the field: show it.
+    allowEmail && typedEmail.value !== '' ? 'email' : null,
+  );
   const [showAll, setShowAll] = useState(false);
   const tGuest = useTranslations('game.players');
   // Focus goes back to «+ Gjest» once the added guest closes the form. When
@@ -118,7 +125,13 @@ export function PlayerPickerGrid({
   const emailFormId = 'wizard-email-form';
 
   function toggleForm(form: 'guest' | 'email') {
-    setOpenForm((cur) => (cur === form ? null : form));
+    if (openForm === 'email') {
+      // Closing the field yourself throws away what stands in it. The guest
+      // form takes its place, so the address follows the rule of «Neste».
+      if (form === 'email') typedEmail.clear();
+      else if (!typedEmail.settle()) return;
+    }
+    setOpenForm(openForm === form ? null : form);
   }
 
   function card(p: PlayerOption) {
@@ -296,7 +309,7 @@ export function PlayerPickerGrid({
         </FormSection>
       )}
       {allowEmail && openForm === 'email' && (
-        <InviteEmailForm state={state} room={room} id={emailFormId} />
+        <InviteEmailForm typed={typedEmail} id={emailFormId} />
       )}
       {allowEmail && <InviteEmailList state={state} room={room} />}
     </div>

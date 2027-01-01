@@ -66,6 +66,8 @@ const NO_ERROR: EditGameResult = { error: '' };
 type Props = {
   state: GameFormState;
   mode: GameFormMode;
+  /** #3199: how many addresses get an invitation at publish. */
+  emailInviteCount: number;
   /**
    * #2282: «Endre» i sjekklista hopper til steget valget bor på (Format → 2,
    * Bane/Tee-off → 3, Spillere → 4). GameWizard sender `goToStep`. Pila derfra
@@ -90,7 +92,7 @@ type Props = {
   refusal: string | null;
 };
 
-export function ReadyStep({ state, mode, onGoToStep, onSubmitStart, onSubmitResult, onRefused, refusal }: Props) {
+export function ReadyStep({ state, mode, emailInviteCount, onGoToStep, onSubmitStart, onSubmitResult, onRefused, refusal }: Props) {
   const t = useTranslations('wizard.ready');
   const tWizard = useTranslations('wizard');
   const tBasics = useTranslations('wizard.sections.basics');
@@ -353,6 +355,9 @@ export function ReadyStep({ state, mode, onGoToStep, onSubmitStart, onSubmitResu
           pendingNote,
           source: playersSource,
         }).join(PART_SEPARATOR);
+        if (emailInviteCount > 0) {
+          value += PART_SEPARATOR + t('checklist.emailInvites', { count: emailInviteCount });
+        }
       }
     }
     return { ...row, label: LABEL[row.key], value };
