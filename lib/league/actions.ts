@@ -1,5 +1,6 @@
 'use server';
 
+import { isDeepStrictEqual } from 'node:util';
 import { redirect } from '@/lib/nav/redirect';
 import { revalidatePath } from '@/lib/i18n/revalidateLocalePath';
 import { getServerClient } from '@/lib/supabase/server';
@@ -16,7 +17,7 @@ import { generateRounds } from './generateRounds';
 import { ligaBasePath } from './ligaPaths';
 import { isPointsBasedFormat } from './flightFormat';
 import { startLeagueRoundFlightCore } from './startLeagueRoundFlightCore';
-import { writeWithFreshJoinCode } from './joinCode';
+import { isLeagueIdTaken, writeWithFreshJoinCode } from './joinCode';
 import type { TablesUpdate } from '@/lib/database.types';
 import { isUuid } from '@/lib/url/isUuid';
 import { parseSimSettings, roundOverrideFrom, type SimSettings } from './simSettings';
@@ -107,7 +108,11 @@ export type LeagueActionError = { error: string };
  *  course_id, tee_box_id, frequency, player_ids (JSON array of user ids),
  *  group_id (optional club UUID), scoring ('net' | 'gross', #2638),
  *  is_simulator ('true'), sim_<key> (the league's default round settings),
- *  hcp_allowance_pct and hcp_max_strokes (#2660, see parseLeagueHcp).
+ *  hcp_allowance_pct and hcp_max_strokes (#2660, see parseLeagueHcp), id.
+ *
+ * `id` is the same for every try from one form, so a second press or a try after a
+ * lost answer finds the league from the first, and writes only what that one did not
+ * get to. A form that says something else now gives `already_created`.
  */
 export async function createLeagueDraft(formData: FormData): Promise<LeagueActionError> {
   const supabase = await getServerClient();
@@ -224,43 +229,59 @@ export async function createLeagueDraft(formData: FormData): Promise<LeagueActio
   // #2662: a league without a club gets its shareable link at once, so the
   // organiser can share it before the start. A club league gets none: its
   // members join through join_club_league. A taken code draws once more.
+  const fields = {
+    name,
+    season_start: seasonStart,
+    season_end: seasonEnd,
+    format,
+    scoring,
+    standings_model: standingsModel,
+    missed_round_policy: missedPolicy,
+    penalty_kind: penaltyKind,
+    penalty_fixed_over_par: penaltyFixed,
+    best_n_count: bestNCount,
+    course_scope: courseScope,
+    course_id: courseId,
+    tee_box_id: teeBoxId,
+    group_id: groupId,
+    is_simulator: isSimulator,
+    sim_settings: simSettings,
+    hcp_allowance_pct: hcp.allowancePct,
+    hcp_max_strokes: hcp.maxStrokes,
+  };
+  const formId = str(formData, 'id');
+  const id = isUuid(formId) ? formId : null;
   const insertLeague = (joinCode: string | null) =>
     supabase
       .from('leagues')
-      .insert({
-        name,
-        season_start: seasonStart,
-        season_end: seasonEnd,
-        format,
-        scoring,
-        standings_model: standingsModel,
-        missed_round_policy: missedPolicy,
-        penalty_kind: penaltyKind,
-        penalty_fixed_over_par: penaltyFixed,
-        best_n_count: bestNCount,
-        course_scope: courseScope,
-        course_id: courseId,
-        tee_box_id: teeBoxId,
-        created_by: userId,
-        group_id: groupId,
-        is_simulator: isSimulator,
-        sim_settings: simSettings,
-        hcp_allowance_pct: hcp.allowancePct,
-        hcp_max_strokes: hcp.maxStrokes,
-        join_code: joinCode,
-      })
+      .insert({ ...(id ? { id } : {}), ...fields, created_by: userId, join_code: joinCode })
       .select('id')
       .single();
   const { data: league, error: insErr } = groupId
     ? await insertLeague(null)
     : await writeWithFreshJoinCode(insertLeague);
-  if (insErr || !league) {
+  const earlier = id && isLeagueIdTaken(insErr) ? await leagueFromEarlierTry(supabase, id, userId) : null;
+  const leagueId = earlier?.id ?? league?.id;
+  if (!leagueId) {
     console.error('[league] createLeagueDraft insert failed', { error: insErr });
     return { error: 'insert_failed' };
   }
-  const leagueId = (league as { id: string }).id;
+  if (
+    earlier &&
+    (earlier.status !== 'draft' ||
+      !isDeepStrictEqual(earlier.fields, fields) ||
+      (earlier.roundCount > 0 && earlier.roundCount !== windows.length))
+  ) {
+    return { error: 'already_created' };
+  }
+  // Another try from the same form can write the same rows at the same time. Only
+  // the try that made the league takes it away again.
+  const wroteElsewhere = (error: { code?: string }) => id !== null && error.code === '23505';
+  const rollback = async () => {
+    if (!earlier) await rollbackDraftLeague(supabase, leagueId);
+  };
 
-  if (windows.length > 0) {
+  if (windows.length > 0 && !earlier?.roundCount) {
     const roundRows = windows.map((w) => ({
       league_id: leagueId,
       sequence: w.sequence,
@@ -273,13 +294,13 @@ export async function createLeagueDraft(formData: FormData): Promise<LeagueActio
       original_closes_at: w.closes_at,
     }));
     const { error: rErr } = await supabase.from('league_rounds').insert(roundRows);
-    if (rErr) {
+    if (rErr && !wroteElsewhere(rErr)) {
       console.error('[league] createLeagueDraft rounds insert failed', { leagueId, error: rErr });
       // Rull tilbake den allerede committede leagues-raden så en feil her ikke
       // etterlater en foreldreløs draft-liga i /admin/liga (#675). league_rounds
       // + league_players ryddes av FK `on delete cascade` (0080). Speiler
       // rollback-mønsteret i startLeagueRoundFlight.
-      await rollbackDraftLeague(supabase, leagueId);
+      await rollback();
       return { error: 'rounds_failed' };
     }
   }
@@ -297,7 +318,9 @@ export async function createLeagueDraft(formData: FormData): Promise<LeagueActio
     playerIds = playerIds.filter((id) => memberSet.has(id));
   }
 
-  if (playerIds.length > 0) {
+  if (earlier && earlier.playerIds.length > 0) {
+    if (!isDeepStrictEqual(new Set(earlier.playerIds), new Set(playerIds))) return { error: 'already_created' };
+  } else if (playerIds.length > 0) {
     const draftNow = new Date().toISOString();
     const { error: pErr } = await supabase.from('league_players').insert(
       // #463: oppretters egen rad bekreftes nå; andre deltakere er «Ikke
@@ -308,12 +331,12 @@ export async function createLeagueDraft(formData: FormData): Promise<LeagueActio
         accepted_at: acceptedAtForActor(userId, uid, draftNow),
       })),
     );
-    if (pErr) {
+    if (pErr && !wroteElsewhere(pErr)) {
       console.error('[league] createLeagueDraft players insert failed', { leagueId, error: pErr });
       // Samme rollback som over: ikke la en feilet spiller-insert etterlate en
       // foreldreløs leagues-rad (+ ev. allerede innsatte league_rounds, som
       // cascade rydder) (#675).
-      await rollbackDraftLeague(supabase, leagueId);
+      await rollback();
       return { error: 'players_failed' };
     }
   }
@@ -322,6 +345,25 @@ export async function createLeagueDraft(formData: FormData): Promise<LeagueActio
   // send dem tilbake til klubb-siden der den nye ligaen nå står i «Klubbens
   // ligaer». Frittstående: global admin → liga-styringssiden som før.
   redirect(groupId ? `/klubber/${groupId}` : `/admin/liga/${leagueId}`);
+}
+
+/**
+ * The league an earlier try from the same form wrote, as it is now. Null when it is
+ * not theirs or the read fails.
+ */
+async function leagueFromEarlierTry(supabase: ServerClient, id: string, userId: string) {
+  const { data, error } = await supabase
+    .from('leagues')
+    .select(
+      'name, season_start, season_end, format, scoring, standings_model, missed_round_policy, penalty_kind, penalty_fixed_over_par, best_n_count, course_scope, course_id, tee_box_id, group_id, is_simulator, sim_settings, hcp_allowance_pct, hcp_max_strokes, status, league_rounds(sequence), league_players(user_id)',
+    )
+    .eq('id', id)
+    .eq('created_by', userId)
+    .maybeSingle();
+  if (error) console.error('[league] createLeagueDraft: read of the earlier try failed', { id, error });
+  if (!data) return null;
+  const { status, league_rounds: rounds, league_players: players, ...fields } = data;
+  return { id, status, fields, roundCount: rounds.length, playerIds: players.map((p) => p.user_id) };
 }
 
 // ── admin round + roster management ──────────────────────────────────────────

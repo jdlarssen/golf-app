@@ -2,6 +2,7 @@
 
 import { Link } from '@/i18n/navigation';
 import { startTransition, useActionState, useMemo, useState } from 'react';
+import { unstable_rethrow } from 'next/navigation';
 import { useTranslations, useLocale } from 'next-intl';
 import { Button } from '@/components/ui/Button';
 import { Banner } from '@/components/ui/Banner';
@@ -62,7 +63,10 @@ function preferredName(p: PlayerOption, unknownLabel: string): string {
   return playerName(p) ?? unknownLabel;
 }
 
-const INITIAL_STATE: LeagueActionError = { error: '' };
+/** `id` becomes the id of the league. It is kept while the league may or may not be there. */
+type State = LeagueActionError & { id?: string };
+
+const INITIAL_STATE: State = { error: '' };
 
 export function CreateLigaForm({
   courses,
@@ -79,8 +83,17 @@ export function CreateLigaForm({
   const locale = useLocale() as AppLocale;
 
   const [state, formAction, isPending] = useActionState(
-    async (_prev: LeagueActionError, formData: FormData) => {
-      return createLeagueDraft(formData) as Promise<LeagueActionError>;
+    async (prev: State, formData: FormData): Promise<State> => {
+      const id = prev.id ?? crypto.randomUUID();
+      formData.set('id', id);
+      try {
+        const { error } = await createLeagueDraft(formData);
+        return error === 'already_created' ? { error } : { error, id };
+      } catch (err) {
+        unstable_rethrow(err);
+        console.error('[CreateLigaForm] no answer', err);
+        return { error: 'insert_failed', id };
+      }
     },
     INITIAL_STATE,
   );
@@ -177,9 +190,9 @@ export function CreateLigaForm({
         name: 1, dates: 1, standings_model: 1, format: 1, course_scope: 1,
         course: 1, penalty: 1, best_n: 1, players: 1,
         insert_failed: 1, rounds_failed: 1, players_failed: 1, missing: 1,
-        season_over: 1, sim_settings: 1, hcp_allowance_pct: 1, hcp_max_strokes: 1,
+        season_over: 1, already_created: 1, sim_settings: 1, hcp_allowance_pct: 1, hcp_max_strokes: 1,
       }
-      ? t(`errors.${state.error as 'name' | 'dates' | 'standings_model' | 'format' | 'course_scope' | 'course' | 'penalty' | 'best_n' | 'players' | 'insert_failed' | 'rounds_failed' | 'players_failed' | 'missing' | 'season_over' | 'sim_settings' | 'hcp_allowance_pct' | 'hcp_max_strokes'}`)
+      ? t(`errors.${state.error as 'name' | 'dates' | 'standings_model' | 'format' | 'course_scope' | 'course' | 'penalty' | 'best_n' | 'players' | 'insert_failed' | 'rounds_failed' | 'players_failed' | 'missing' | 'season_over' | 'already_created' | 'sim_settings' | 'hcp_allowance_pct' | 'hcp_max_strokes'}`)
       : t('errors.unexpected', { code: state.error })
     : null;
 

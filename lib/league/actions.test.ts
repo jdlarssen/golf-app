@@ -385,6 +385,105 @@ describe('createLeagueDraft — join code (#2662)', () => {
 });
 
 /**
+ * The form makes the id of the league, so two presses give one league. A try
+ * that finds the league from an earlier one writes only what is not there yet.
+ */
+describe('createLeagueDraft — one press, one league', () => {
+  const ID = '5f0c3d1e-8a57-4a53-9d5e-0c1b2a3f4e5d';
+  const ID_TAKEN = {
+    data: null,
+    error: { code: '23505', message: 'duplicate key value violates unique constraint "leagues_pkey"' },
+  };
+  const ROLE = { data: { is_admin: true }, error: null };
+  const MINE = {
+    name: 'Vinterliga', season_start: '2099-01-01', season_end: '2099-03-31', format: 'stroke', scoring: 'net',
+    standings_model: 'total', missed_round_policy: 'penalty', penalty_kind: 'worst_plus_one',
+    penalty_fixed_over_par: null, best_n_count: null, course_scope: 'multi_course', course_id: null, tee_box_id: null,
+    group_id: null, is_simulator: false, sim_settings: null, hcp_allowance_pct: 100, hcp_max_strokes: null,
+    status: 'draft',
+    league_rounds: [{ sequence: 1 }, { sequence: 2 }, { sequence: 3 }],
+    league_players: [{ user_id: 'u2' }, { user_id: 'admin-1' }],
+  };
+
+  function form(name = 'Vinterliga'): FormData {
+    const fd = new FormData();
+    fd.set('id', ID);
+    fd.set('name', name);
+    fd.set('season_start', '2099-01-01');
+    fd.set('season_end', '2099-03-31');
+    fd.set('standings_model', 'total');
+    fd.set('course_scope', 'multi_course');
+    fd.set('frequency', 'monthly');
+    fd.set('player_ids', JSON.stringify(['admin-1', 'u2']));
+    return fd;
+  }
+
+  async function run(queue: QueryResult[], fd = form()) {
+    supabaseMock = buildSupabaseMock(queue);
+    setUser('admin-1');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { createLeagueDraft } = await import('./actions');
+    try {
+      return await createLeagueDraft(fd);
+    } catch (err) {
+      if (err instanceof RedirectError) return redirectMock.mock.calls.at(-1)![0];
+      throw err;
+    }
+  }
+  const writes = () =>
+    supabaseMock.__fromCalls.filter((c) => ['insert', 'delete'].includes(c.method)).map((c) => `${c.table}.${c.method}`);
+
+  it('the league gets the id of the form', async () => {
+    expect(await run([ROLE, { data: { id: ID } }, { error: null }, { error: null }])).toBe(`/admin/liga/${ID}`);
+    const insert = supabaseMock.__fromCalls.find((c) => c.table === 'leagues' && c.method === 'insert');
+    expect(insert!.args[0]).toMatchObject({ id: ID, name: 'Vinterliga' });
+  });
+
+  it('a second try opens the league from the first and writes nothing more', async () => {
+    expect(await run([ROLE, ID_TAKEN, { data: MINE }])).toBe(`/admin/liga/${ID}`);
+    // One try: an id in use is not a join code in use.
+    expect(writes()).toEqual(['leagues.insert']);
+    expect(supabaseMock.__fromCalls).toContainEqual({ table: 'leagues', method: 'eq', args: ['created_by', 'admin-1'] });
+  });
+
+  it('a second try adds the rounds and the players that the first did not get to', async () => {
+    const halfway = { ...MINE, league_rounds: [], league_players: [] };
+    expect(await run([ROLE, ID_TAKEN, { data: halfway }, { error: null }, { error: null }])).toBe(`/admin/liga/${ID}`);
+    expect(writes()).toEqual(['leagues.insert', 'league_rounds.insert', 'league_players.insert']);
+  });
+
+  it('a second try that fails leaves the league from the first alone', async () => {
+    const halfway = { ...MINE, league_rounds: [], league_players: [] };
+    expect(await run([ROLE, ID_TAKEN, { data: halfway }, { error: { message: 'boom' } }])).toEqual({ error: 'rounds_failed' });
+    expect(writes()).toEqual(['leagues.insert', 'league_rounds.insert']);
+  });
+
+  it('two tries at once: rows the other one wrote are no failure', async () => {
+    const taken = { error: { code: '23505', message: 'duplicate key value' } };
+    expect(await run([ROLE, { data: { id: ID } }, taken, taken])).toBe(`/admin/liga/${ID}`);
+    expect(writes()).not.toContain('leagues.delete');
+  });
+
+  it.each([
+    ['another name', MINE, form('Vårliga')],
+    ['other rounds', { ...MINE, league_rounds: [{ sequence: 1 }] }, form()],
+    ['other players', { ...MINE, league_players: [{ user_id: 'u3' }] }, form()],
+    ['a league that has started', { ...MINE, status: 'active' }, form()],
+  ])('%s: says that the league is there, and writes nothing', async (_what, league, fd) => {
+    expect(await run([ROLE, ID_TAKEN, { data: league }], fd)).toEqual({ error: 'already_created' });
+    expect(writes()).toEqual(['leagues.insert']);
+  });
+
+  it.each([
+    ['a league of someone else', { data: null }],
+    ['a read that fails', { data: null, error: { message: 'boom' } }],
+  ])('%s is a failed write', async (_what, read) => {
+    expect(await run([ROLE, ID_TAKEN, read])).toEqual({ error: 'insert_failed' });
+    expect(writes()).toEqual(['leagues.insert']);
+  });
+});
+
+/**
  * #2638 (replaces the #1144 «always net» lock): the organiser picks net (the
  * default) or gross. The action whitelists the two; anything else, the old
  * 'both' included, lands a net league (trap 3 — RLS/TS guards don't see a raw
