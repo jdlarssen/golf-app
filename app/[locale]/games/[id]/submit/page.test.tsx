@@ -152,7 +152,7 @@ it.each([
   Object.assign(state, { mySubmittedAt: null, cup: 'cup', isKnockout: false, back9: true });
   cards.mockResolvedValue([]);
   sibling.mockResolvedValueOnce({ gameId: 'front', gameMode: 'greensome_matchplay', holeSegment: 'front9', mySubmittedAt, myTeamNumber: 1 });
-  front.mockResolvedValue(new Map([['me', { filled: new Set(filled), newestAt: 0 }]]));
+  front.mockResolvedValue(new Map([['me', { filled: new Map(filled.map((hole) => [hole, 0])), newestAt: 0 }]]));
   const page = await SubmitPage({ params: Promise.resolve({ id: 'g1' }), searchParams: Promise.resolve({}) });
   const body = find(page, (element) => 'flightCards' in element.props)!;
   const content = await (body.type as (props: unknown) => Promise<ReactNode>)(body.props);

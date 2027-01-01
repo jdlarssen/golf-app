@@ -339,7 +339,7 @@ describe('PrimaryCtaSection pending line in a league flight (#2712)', () => {
 describe('PrimaryCtaSection on holes 10–18 of a split cup day', () => {
   const on = async (filled: number[], mySubmittedAt: string | null = null) => {
     siblingMock.mockResolvedValueOnce({ gameId: 'front', gameMode: 'greensome_matchplay', holeSegment: 'front9', mySubmittedAt, myTeamNumber: 1 });
-    frontMock.mockResolvedValue(new Map([[VIEWER, { filled: new Set(filled), newestAt: 0 }]]));
+    frontMock.mockResolvedValue(new Map([[VIEWER, { filled: new Map(filled.map((hole) => [hole, 0])), newestAt: 0 }]]));
     const { props } = await callSection({ rows: rowsFor(VIEWER, range(10, 18)), gameMode: 'best_ball', teamScoreOwnerId: null, back9OfCup: true });
     expect(props.state).toBe('ready_to_submit');
     return props.sibling;
@@ -364,7 +364,7 @@ describe('PrimaryCtaSection on holes 10–18 of a split cup day', () => {
 describe('PrimaryCtaSection on holes 1–9 of a split cup day', () => {
   const on = async (filled: number[], own: { submittedAt?: string; backSubmittedAt?: string } = {}) => {
     siblingMock.mockResolvedValueOnce({ gameId: 'back', gameMode: 'best_ball', holeSegment: 'back9', mySubmittedAt: own.backSubmittedAt ?? null, myTeamNumber: 1 });
-    frontMock.mockResolvedValue(new Map([[VIEWER, { filled: new Set(filled), newestAt: 0 }]]));
+    frontMock.mockResolvedValue(new Map([[VIEWER, { filled: new Map(filled.map((hole) => [hole, 0])), newestAt: 0 }]]));
     const { props } = await callSection({
       rows: rowsFor(VIEWER, range(1, 9)),
       gameMode: 'greensome_matchplay',
