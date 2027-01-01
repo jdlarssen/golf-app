@@ -1653,6 +1653,13 @@ describe('GameHome i en ligaflight (#2688)', () => {
     expect(screen.getByTestId('organiser-section')).toBeTruthy();
   });
 
+  // #3174: en ligaflight fra simulatoren har ingen arrangør, heller ikke på billetten.
+  it('viser ikke «Avslutt runden» på billetten til den som startet en simulatorligaflight', async () => {
+    const at = '2026-09-29T09:00:00.000Z';
+    await renderFlight({ leagueRoundId: 'round-1', requirePeerApproval: true }, { submittedAt: at, approvedAt: at });
+    expect(screen.queryByTestId('ticket-finish')).toBeNull();
+  });
+
   it('sier «markøren» når kortet er levert og venter i en ligaflight', async () => {
     const at = '2026-09-29T09:00:00.000Z';
     const delivered = { submittedAt: at, submittedByUserId: 'me' };
@@ -2509,5 +2516,98 @@ describe('GameHome på et rundekort', () => {
 
     await fireEvent.press(screen.getByTestId('own-matches-finished'));
     expect(screen.getByTestId('own-match-singles_matchplay-1-1-tuva')).toBeTruthy();
+  });
+});
+
+// #3174: etter leveringen ser arrangøren veien videre på første skjerm.
+describe('«Avslutt runden» på billetten (#3174)', () => {
+  const at = '2026-09-29T09:00:00.000Z';
+  async function renderRound({
+    game = {},
+    me = {},
+    mate = {},
+    sourceRound = null,
+    segmentSibling,
+  }: {
+    segmentSibling?: GameBundle['segmentSibling'];
+    game?: Partial<BundleGame>;
+    me?: Partial<BundlePlayer>;
+    mate?: Partial<BundlePlayer>;
+    sourceRound?: GameBundle['sourceRound'];
+  } = {}) {
+    const navigate = jest.fn();
+    mockState.bundle = {
+      ...homeBundle({
+        game: { createdBy: 'me', ...game },
+        players: [
+          homePlayer({ userId: 'me', submittedAt: at, ...me }),
+          homePlayer({ userId: 'ola', submittedAt: at, ...mate }),
+        ],
+      }),
+      sourceRound,
+      segmentSibling,
+    };
+    mockState.scores = [];
+    await render(
+      <GameHome
+        {...({
+          route: { params: { gameId: 'g-live' } },
+          navigation: { navigate, setOptions: jest.fn() },
+        } as unknown as ScreenProps<'GameHome'>)}
+      />,
+    );
+    await screen.findByTestId('game-ticket');
+    return navigate;
+  }
+
+  it('alle har levert: billetten har knappen, og den nederst er borte', async () => {
+    const navigate = await renderRound();
+    expect(screen.getByTestId('submitted-banner')).toHaveTextContent('Alle har levert.');
+    expect(screen.queryByTestId('organiser-finish')).toBeNull();
+    await fireEvent.press(screen.getByTestId('ticket-finish'));
+    expect(navigate).toHaveBeenCalledWith('EndGame', { gameId: 'g-live' });
+  });
+
+  it('en som har trukket seg, holder ikke knappen igjen', async () => {
+    await renderRound({ mate: { submittedAt: null, withdrawnAt: at } });
+    expect(screen.getByTestId('ticket-finish')).toBeTruthy();
+  });
+
+  it.each<[string, Parameters<typeof renderRound>[0]]>([
+    ['et kort mangler', { mate: { submittedAt: null } }],
+    [
+      'et kort venter på godkjenning',
+      { game: { requirePeerApproval: true }, me: { approvedAt: at }, mate: { approvedAt: null } },
+    ],
+    ['en premie skal kåres', { game: { sideTournamentEnabled: true, sideLdCount: 1 } }],
+  ])('%s: billetten er som før, og knappen står nederst', async (_case, round) => {
+    await renderRound(round);
+    expect(screen.getByTestId('submitted-banner')).toHaveTextContent('Kortet er levert og godkjent.');
+    expect(screen.queryByTestId('ticket-finish')).toBeNull();
+    expect(screen.getByTestId('organiser-finish')).toBeTruthy();
+  });
+
+  // Hull 1–9 av en delt cupdag: runden går videre, så billetten ber ingen avslutte.
+  it('veien går videre til hull 10–18: billetten viser bare den', async () => {
+    await renderRound({
+      game: { tournamentId: 'cup-1', holeRange: { from: 1, to: 9 } },
+      segmentSibling: { gameId: 'back9-game', gameMode: 'best_ball', holeSegment: 'back9', mySubmittedAt: null, myTeamNumber: 1 },
+    });
+    expect(screen.getByTestId('ticket-bridge')).toBeTruthy();
+    expect(screen.queryByTestId('ticket-finish')).toBeNull();
+    expect(screen.getByTestId('organiser-finish')).toBeTruthy();
+  });
+
+  it('en spiller som ikke er arrangør, ser ikke knappen', async () => {
+    await renderRound({ game: { createdBy: 'ola' } });
+    expect(screen.getByTestId('submitted-banner')).toHaveTextContent('Kortet er levert og godkjent.');
+    expect(screen.queryByTestId('ticket-finish')).toBeNull();
+    expect(screen.queryByTestId('organiser-finish')).toBeNull();
+  });
+
+  it('arrangøren har trukket seg: knappen står nederst', async () => {
+    await renderRound({ me: { submittedAt: null, withdrawnAt: at } });
+    expect(screen.queryByTestId('ticket-finish')).toBeNull();
+    expect(screen.getByTestId('organiser-finish')).toBeTruthy();
   });
 });

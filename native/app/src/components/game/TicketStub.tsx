@@ -39,6 +39,7 @@ import { WaitingRoom } from './WaitingRoom';
 import { showsStartHoleNote } from '../../../../../lib/games/startHoleNote';
 import { START_HOLE_NOTE } from '../../lib/formatSetupCopy';
 import { isGroupCard } from '../../lib/groupCard';
+import { END_GAME_TEXT } from '../../lib/endGameCopy';
 import { NoticeText } from '../NoticeText';
 
 type Navigate = ScreenProps<'GameHome'>['navigation']['navigate'];
@@ -59,6 +60,7 @@ export function TicketStub({
   onChanged,
   onNavigate,
   onOpenGame,
+  onFinish,
   bundle,
   roundCard,
 }: {
@@ -88,6 +90,8 @@ export function TicketStub({
   onNavigate: Navigate;
   /** #2752: åpne et annet spill: kampen slagene føres i, fra en avledet kamp. */
   onOpenGame?: (gameId: string) => void;
+  /** #3174: åpne «Avslutt runden». Sendes bare når runden er klar (`readyToFinish`). */
+  onFinish?: () => void;
   /**
    * #3174: et rundekort i gang. `strokes` er slagene mine så langt. `false` på
    * `progress` = fremdriften står alt over stubben, så bare knappen tegnes.
@@ -217,6 +221,7 @@ export function TicketStub({
           runningTotal={runningTotal}
           flightCta={flightCta}
           onNavigate={onNavigate}
+          onFinish={onFinish}
           holeHeader={bundle ? bundleHoleHeader(bundle) : undefined}
           leagueFlight={bundle?.game.leagueRoundId != null}
           roundCard={roundCard}
@@ -235,6 +240,7 @@ function ActiveStub({
   runningTotal,
   flightCta,
   onNavigate,
+  onFinish,
   holeHeader,
   leagueFlight,
   roundCard,
@@ -246,6 +252,7 @@ function ActiveStub({
   runningTotal: string | null;
   flightCta: string | null;
   onNavigate: Navigate;
+  onFinish?: () => void;
   /** Toppen på hullsiden (#2228), sendt med så den står også om siden kaster. */
   holeHeader?: { gameName: string; topLine: string };
   /** #2688: en ligaflight, der markøren (ikke en makker) svarer på kortet. */
@@ -291,9 +298,16 @@ function ActiveStub({
               ? leagueFlight
                 ? TICKET_TEXT.submittedPendingMarker
                 : TICKET_TEXT.submittedPending
-              : TICKET_TEXT.submittedApproved}
+              : onFinish
+                ? TICKET_TEXT.allDelivered
+                : TICKET_TEXT.submittedApproved}
           </Text>
         </View>
+        {onFinish ? (
+          <Tap accessibilityRole="button" style={[ui.button, styles.cta]} onPress={onFinish} testID="ticket-finish">
+            <Text style={ui.buttonText}>{END_GAME_TEXT.submit}</Text>
+          </Tap>
+        ) : null}
       </View>
     );
   }

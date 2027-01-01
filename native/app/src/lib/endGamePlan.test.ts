@@ -13,6 +13,7 @@ import {
   confirmSummary,
   deliveryCounts,
   finishBlockers,
+  readyToFinish,
   returnsToList,
   claimFlights,
   reportsForSlot,
@@ -220,6 +221,21 @@ describe('buildFinishPlan', () => {
         ME,
       ).unapproved.map((p) => p.userId),
     ).toEqual([MATE]);
+  });
+});
+
+// #3174: billetten viser «Avslutt runden» når dette er ja.
+describe('readyToFinish', () => {
+  const all = [player({ userId: ME, submittedAt: SUBMITTED })];
+  const ready = (overrides: Partial<BundleGame>) => readyToFinish(bundle(all, overrides), ME);
+
+  it.each<[string, Partial<BundleGame>, boolean]>([
+    ['runden er i gang, og alle har levert', {}, true],
+    ['runden er ferdig', { status: 'finished' }, false],
+    ['en annen arrangerer', { createdBy: MATE }, false],
+    ['matchen leser en annen runde og avsluttes der', { sourceGameId: 'round-1' }, false],
+  ])('%s', (_case, overrides, expected) => {
+    expect(ready(overrides)).toBe(expected);
   });
 });
 
