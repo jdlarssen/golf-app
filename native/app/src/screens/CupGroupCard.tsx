@@ -7,7 +7,7 @@
 // også uten nett. Retten til å føre er RLS (0276), ikke denne skjermen.
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LinkStroke } from '../../../../lib/scoringLink/linkGroup';
 import { syncChipState } from '../../../../lib/sync/roundSyncState';
@@ -42,6 +42,8 @@ import { useScoreCatchUp } from '../lib/useScoreCatchUp';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { DISC_TEXT_CAP, FONTS, fraunces, interLine, useTheme } from '../theme';
+import { SearchScrollView } from '../components/KeyboardInset';
+import { NoticeText } from '../components/NoticeText';
 
 const POLL_MS = 4000;
 const MARKS_SETTLE_MS = 400;
@@ -203,7 +205,7 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
   };
 
   return (
-    <ScrollView
+    <SearchScrollView
       contentContainerStyle={[styles.scroll, { backgroundColor: colors.bg, paddingBottom: insets.bottom + 40 }]}
       refreshControl={
         <RefreshControl
@@ -243,9 +245,9 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
         </Text>
       ) : null}
       {saveFailed ? (
-        <Text style={[text.p14, styles.hint, { color: colors.danger }]} accessibilityRole="alert" testID="cup-group-card-save-failed">
+        <NoticeText style={[text.p14, styles.hint, { color: colors.danger }]} accessibilityRole="alert" testID="cup-group-card-save-failed">
           {GROUP_CARD_TEXT.saveFailed}
-        </Text>
+        </NoticeText>
       ) : null}
       <View style={styles.halves}>
         <Pills
@@ -354,7 +356,7 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
         onRetried={() => void sync.reload()}
         onClose={() => setSyncOpen(false)}
       />
-    </ScrollView>
+    </SearchScrollView>
   );
 }
 

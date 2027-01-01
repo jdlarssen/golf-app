@@ -10,7 +10,7 @@
 // under, som på godkjenningsskjermen. «Send tilbake» åpner det samme arket med
 // valgfri grunn. Markøren endrer aldri et slag; spilleren retter selv.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { buildScorecardGrid } from '../../../../lib/scorecard/scorecardGrid';
@@ -36,6 +36,8 @@ import { useOnReturn } from '../lib/useOnReturn';
 import { useReadAloud } from '../lib/useReadAloud';
 import type { ScreenProps } from '../navigation';
 import { FONTS, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
+import { SearchScrollView } from '../components/KeyboardInset';
+import { NoticeText } from '../components/NoticeText';
 
 type Load = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; card: MarkerCardResponse };
 
@@ -199,7 +201,7 @@ function MarkerCard({ route, navigation }: ScreenProps<'MarkerApprove'>) {
 
   return (
     <>
-      <ScrollView
+      <SearchScrollView
         style={{ backgroundColor: colors.bg }}
         contentContainerStyle={[styles.scroll, { paddingBottom: 32 + insets.bottom }]}
         testID="marker-screen"
@@ -263,11 +265,11 @@ function MarkerCard({ route, navigation }: ScreenProps<'MarkerApprove'>) {
         )}
 
         {error ? (
-          <Text style={[ui.error, styles.state]} testID="marker-action-error">
+          <NoticeText style={[ui.error, styles.state]} testID="marker-action-error">
             {error}
-          </Text>
+          </NoticeText>
         ) : null}
-      </ScrollView>
+      </SearchScrollView>
 
       {rejecting ? (
         <RejectSheet

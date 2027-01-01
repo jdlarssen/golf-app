@@ -127,8 +127,10 @@ export function describeChoiceFailure(
  *
  * Ingen `default`-gren: legger ruta til en kode i `SubmitCardFailure`, faller
  * `tsc` på den manglende returverdien.
+ *
+ * `cards` is how many cards the button was to deliver.
  */
-export function describeSubmitFailure(reason: SubmitCardFailure): string {
+export function describeSubmitFailure(reason: SubmitCardFailure, cards = 1): string {
   switch (reason) {
     // Den felles nett-linja. «Levering av lagkort krever nett.» ble feil da
     // solo-kortet også gikk hit.
@@ -159,6 +161,6 @@ export function describeSubmitFailure(reason: SubmitCardFailure): string {
     case 'forbidden':
     case 'not_found':
     case 'submit_failed':
-      return 'Fikk ikke levert kortet. Prøv igjen.';
+      return cards > 1 ? 'Fikk ikke levert kortene. Prøv igjen.' : 'Fikk ikke levert kortet. Prøv igjen.';
   }
 }

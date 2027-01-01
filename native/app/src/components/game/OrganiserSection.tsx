@@ -125,6 +125,7 @@ import {
   WITHDRAW_SELF,
 } from '../../lib/rosterCopy';
 import { FONTS, PILL, TAP, useTheme } from '../../theme';
+import { NoticeText } from '../NoticeText';
 
 /** `game_players`-formen de delte lag-/flight-reglene leser. */
 function toTeamPlayers(players: readonly BundlePlayer[]): TeamPlayer[] {
@@ -462,9 +463,9 @@ export function OrganiserSection({
   // Ingen seksjon der.
   // Et avslag som sier hvorfor, står likevel (#3199).
   const noticeLine = notice ? (
-    <Text style={[ui.muted, styles.below]} testID="organiser-notice">
+    <NoticeText style={[ui.muted, styles.below]} testID="organiser-notice">
       {notice.text}
-    </Text>
+    </NoticeText>
   ) : null;
   if (!scheduled && !active) return notice?.states ? noticeLine : null;
   const selfQueue = queueCountsFor();

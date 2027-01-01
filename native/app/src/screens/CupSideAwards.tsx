@@ -33,6 +33,7 @@ import { useOnReturn } from '../lib/useOnReturn';
 import { useReadAloud } from '../lib/useReadAloud';
 import type { ScreenProps } from '../navigation';
 import { FONTS, fraunces, interLine, TAP, useTheme, TITLE_TEXT_CAP } from '../theme';
+import { NoticeText } from '../components/NoticeText';
 
 type Candidate = { userId: string; name: string; teamName: string };
 type WinnerAward = Extract<AppCupSideAward, { kind: 'ctp' | 'ld' }>;
@@ -306,9 +307,9 @@ function WinnerCard({
         </Text>
       </Tap>
       {error ? (
-        <Text style={[styles.small, { color: colors.danger }]} testID={`side-award-error-${award.id}`}>
+        <NoticeText style={[styles.small, { color: colors.danger }]} testID={`side-award-error-${award.id}`}>
           {error}
-        </Text>
+        </NoticeText>
       ) : null}
       {saved !== null && saved === choice && !error ? (
         <Text style={[styles.small, { color: colors.primary }]} testID={`side-award-saved-${award.id}`}>
@@ -448,9 +449,9 @@ function GirCard({
         </Text>
       </Tap>
       {error ? (
-        <Text style={[styles.small, { color: colors.danger }]} testID={`side-award-error-${award.id}`}>
+        <NoticeText style={[styles.small, { color: colors.danger }]} testID={`side-award-error-${award.id}`}>
           {error}
-        </Text>
+        </NoticeText>
       ) : null}
       {saved?.team1 === team1 && saved.team2 === team2 && !error ? (
         <Text style={[styles.small, { color: colors.primary }]} testID={`side-award-saved-${award.id}`}>

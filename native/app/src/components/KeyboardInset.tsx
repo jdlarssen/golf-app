@@ -122,7 +122,12 @@ type SearchHold = {
   /** The field let go. Does nothing if another field holds the screen by now. */
   release: (field: View) => void;
   show: (from: View, to: View | null) => void;
+  /** Moves the page just far enough to show all of a message. In sight already: nothing moves. */
+  showMessage: (message: Measured) => void;
 };
+
+/** What is on the page and can say where it stands. */
+type Measured = Pick<View, 'measureLayout'>;
 
 const SearchScroll = createContext<SearchHold | null>(null);
 
@@ -172,6 +177,14 @@ export function SearchScrollView({
     (y: number) => scroll.current?.scrollTo({ y: Math.max(0, y - SEARCH_GAP), animated: !reduceMotion }),
     [reduceMotion],
   );
+  /**
+   * What goes to the top when the end of a part is to be in sight. The padding is as high as
+   * the bar that stands over the end of the page.
+   */
+  const showsEnd = useCallback(
+    (y: number, h: number) => y + h + 2 * SEARCH_GAP - (height.current - paddingNow.current),
+    [],
+  );
   const measure = useCallback((done: (y: number) => void) => {
     if (held.current && content.current) held.current.measureLayout(content.current, (_x, y) => done(y));
   }, []);
@@ -204,19 +217,26 @@ export function SearchScrollView({
         letGo.current = true;
         if (!menu || !Keyboard.isVisible()) dropRoom();
       },
+      showMessage: (message) => {
+        const page = content.current;
+        if (!page) return;
+        message.measureLayout(page, (_x, top, _width, h) => {
+          const end = showsEnd(top, h);
+          // Higher than the page: the first line is in sight.
+          if (scrollY.current < end) toTop(Math.min(end, top));
+          else if (scrollY.current > top) toTop(top);
+        });
+      },
       show: (from, to) => {
         const page = content.current;
         if (!page) return;
         from.measureLayout(page, (_x, top) => {
           if (!to) return toTop(top);
-          // The padding is as high as the bar that stands over the end of the page.
-          to.measureLayout(page, (_left, y, _width, h) =>
-            toTop(Math.max(top, y + h + 2 * SEARCH_GAP - (height.current - paddingNow.current))),
-          );
+          to.measureLayout(page, (_left, y, _width, h) => toTop(Math.max(top, showsEnd(y, h))));
         });
       },
     }),
-    [dropRoom, measure, menu, toTop],
+    [dropRoom, measure, menu, showsEnd, toTop],
   );
   useEffect(() => {
     if (Platform.OS !== 'ios') return;
@@ -324,6 +344,11 @@ export function useShowOnScreen(): (from: View | null, to?: View | null) => void
     },
     [screen],
   );
+}
+
+/** The same for a message that came under its button. `NoticeText` uses it. */
+export function useShowMessage(): ((message: Measured) => void) | undefined {
+  return useContext(SearchScroll)?.showMessage;
 }
 
 /** Before API 30 Android guesses the keyboard from layout changes, so the events are not certain. */

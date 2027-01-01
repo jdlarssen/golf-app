@@ -31,7 +31,7 @@ import { HoleGrid } from '../components/course/HoleGrid';
 import { SimilarCoursesPanel } from '../components/course/SimilarCoursesPanel';
 import { TeeTable } from '../components/course/TeeTable';
 import { Field } from '../components/create/primitives';
-import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
+import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard, SearchScrollView } from '../components/KeyboardInset';
 import { fetchCourseForChange, saveCourseChange, type CourseForChange } from '../data/courseChange';
 import { createCourse } from '../data/createCourse';
 import { isDeviceOnline } from '../data/syncTriggers';
@@ -57,6 +57,7 @@ import type { ParsedCourseForm } from '../../../../lib/courses/parseCourseForm';
 import { useSession } from '../session';
 import type { ScreenProps } from '../navigation';
 import { useTheme } from '../theme';
+import { NoticeText } from '../components/NoticeText';
 
 export function CreateCourse({ navigation, route }: ScreenProps<'CreateCourse'>) {
   const { courseId } = route.params;
@@ -274,7 +275,7 @@ function CourseFormScreen({
   }, [failure]);
 
   return (
-    <ScrollView
+    <SearchScrollView
       ref={scroll}
       {...KEYBOARD_SCROLL_PROPS}
       // Et trykk på par eller «Lagre bane» skal virke med tastaturet oppe.
@@ -325,11 +326,11 @@ function CourseFormScreen({
         </Text>
       ) : null}
       {failure ? (
-        <Text style={[ui.error, styles.status]} testID="course-save-error">
+        <NoticeText style={[ui.error, styles.status]} testID="course-save-error">
           {failure}
-        </Text>
+        </NoticeText>
       ) : null}
-    </ScrollView>
+    </SearchScrollView>
   );
 }
 

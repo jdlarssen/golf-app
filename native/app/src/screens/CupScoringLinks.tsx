@@ -6,7 +6,7 @@
 // lagres eller logges her. Alt krever nett.
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ScoringLinkGroup } from '../../../../lib/scoringLink/linkGroup';
 import { Card, OutlinedButton, PageHead, PrimaryButton, text } from '../components/cup/round/parts';
@@ -28,6 +28,8 @@ import { useLatestLoad } from '../lib/useLatestLoad';
 import { useOnResume } from '../lib/useOnResume';
 import type { ScreenProps } from '../navigation';
 import { FONTS, fraunces, interLine, useTheme } from '../theme';
+import { SearchScrollView } from '../components/KeyboardInset';
+import { NoticeText } from '../components/NoticeText';
 
 /** Telefonens delingsark. Å lukke det er ikke en feil. Feilen logges uten lenken. */
 function shareLink(url: string) {
@@ -108,7 +110,7 @@ export function CupScoringLinks({ route, navigation }: ScreenProps<'CupScoringLi
   }
 
   return (
-    <ScrollView
+    <SearchScrollView
       contentContainerStyle={[styles.scroll, { backgroundColor: colors.bg, paddingBottom: insets.bottom + 40 }]}
       refreshControl={
         <RefreshControl
@@ -154,7 +156,7 @@ export function CupScoringLinks({ route, navigation }: ScreenProps<'CupScoringLi
           }
         />
       ))}
-    </ScrollView>
+    </SearchScrollView>
   );
 }
 
@@ -255,9 +257,9 @@ function Group({
           </>
         )}
         {error ? (
-          <Text style={[text.p13, styles.error, { color: colors.danger }]} accessibilityRole="alert" testID={`cup-link-error-${id}`}>
+          <NoticeText style={[text.p13, styles.error, { color: colors.danger }]} accessibilityRole="alert" testID={`cup-link-error-${id}`}>
             {error}
-          </Text>
+          </NoticeText>
         ) : null}
       </View>
       {link ? <Info text={LINKS_TEXT.before} small testID={`cup-link-before-${id}`} /> : null}

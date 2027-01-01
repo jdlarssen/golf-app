@@ -175,6 +175,7 @@ import { useSession } from '../session';
 import { useTheme } from '../theme';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { GameLoadFailed } from '../components/GameLoadFailed';
+import { NoticeText } from '../components/NoticeText';
 
 const QUEUE_POLL_MS = 1500;
 
@@ -725,7 +726,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     }
     setBusy(false);
     if (result.reason === 'marker_required') setMarkerReload((n) => n + 1);
-    setErrorText(describeSubmitFailure(result.reason));
+    setErrorText(describeSubmitFailure(result.reason, (me.submitted_at == null ? 1 : 0) + (handOver ? 0 : mates.length)));
   };
 
   const submitLabel = teamMode
@@ -1200,14 +1201,14 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
 
         {/* Har en annen levert kortet imens, er «ikke levert» ikke sant lenger. */}
         {noticeText && (canSubmit || noticeText !== CHOICES_CHECK_TEXT.stopped) ? (
-          <Text style={ui.muted} testID="submit-partial">
+          <NoticeText style={ui.muted} testID="submit-partial">
             {noticeText}
-          </Text>
+          </NoticeText>
         ) : null}
         {errorText ? (
-          <Text style={ui.error} testID="submit-error">
+          <NoticeText style={ui.error} testID="submit-error">
             {errorText}
-          </Text>
+          </NoticeText>
         ) : null}
       </SearchScrollView>
       {showBar ? doneBar : null}

@@ -77,6 +77,8 @@ import { useSession } from '../session';
 import { FONTS, PILL, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { LineText, RowEnd, useWrappingRow } from '../components/LineText';
+import { SearchScrollView } from '../components/KeyboardInset';
+import { NoticeText } from '../components/NoticeText';
 
 type Busy = { userId: string; action: 'approve' | 'reject' };
 
@@ -244,7 +246,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
 
     return (
       <>
-        <ScrollView
+        <SearchScrollView
           style={{ backgroundColor: colors.bg }}
           contentContainerStyle={[styles.pendingScroll, { paddingBottom: 32 + insets.bottom }]}
           testID="approve-screen"
@@ -346,9 +348,9 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
             </Text>
           ) : null}
           {error?.userId === open.user_id && error.text ? (
-            <Text style={[ui.error, styles.error]} testID="approve-error">
+            <NoticeText style={[ui.error, styles.error]} testID="approve-error">
               {error.text}
-            </Text>
+            </NoticeText>
           ) : null}
 
           {others.length > 0 ? (
@@ -402,7 +404,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
               </View>
             </>
           ) : null}
-        </ScrollView>
+        </SearchScrollView>
 
         {rejectEntry ? (
           <RejectSheet

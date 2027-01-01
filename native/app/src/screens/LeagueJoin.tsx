@@ -36,6 +36,8 @@ import {
 } from '../lib/leagueCopy';
 import type { ScreenProps } from '../navigation';
 import { FONTS, PILL, fraunces, interLine, useTheme, withAlpha, TITLE_TEXT_CAP } from '../theme';
+import { SearchScrollView } from '../components/KeyboardInset';
+import { NoticeText } from '../components/NoticeText';
 
 export function LeagueJoin({ navigation, route }: ScreenProps<'LeagueJoin'>) {
   const { colors } = useTheme();
@@ -129,7 +131,7 @@ export function LeagueJoin({ navigation, route }: ScreenProps<'LeagueJoin'>) {
   const late = decision === 'closed' ? null : joinLateLine(view.lateJoin);
 
   return (
-    <ScrollView contentContainerStyle={scroll} testID="league-join-screen">
+    <SearchScrollView contentContainerStyle={scroll} testID="league-join-screen">
       <View style={styles.head}>
         <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="league-join-name">
           {league.name}
@@ -161,9 +163,9 @@ export function LeagueJoin({ navigation, route }: ScreenProps<'LeagueJoin'>) {
             </Text>
           </Tap>
           {joinError ? (
-            <Text style={[styles.body, { color: colors.onStrongWarm }]} testID="league-join-error">
+            <NoticeText style={[styles.body, { color: colors.onStrongWarm }]} testID="league-join-error">
               {joinError}
-            </Text>
+            </NoticeText>
           ) : null}
         </View>
       ) : (
@@ -196,7 +198,7 @@ export function LeagueJoin({ navigation, route }: ScreenProps<'LeagueJoin'>) {
           </Tap>
         </View>
       )}
-    </ScrollView>
+    </SearchScrollView>
   );
 }
 

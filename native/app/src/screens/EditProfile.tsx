@@ -58,11 +58,12 @@ import { useOnReturn } from '../lib/useOnReturn';
 import { FILTER_FIELDS, firstBlockedWordLine } from '../lib/moderationCopy';
 import { PROFILE_TEXT, describeProfileSaveFailure } from '../lib/profileCopy';
 import type { ScreenProps } from '../navigation';
-import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
+import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard, SearchScrollView } from '../components/KeyboardInset';
 import { useSession } from '../session';
 import { FONTS, PILL, TAP, useTheme } from '../theme';
 import { fromSignedHcp } from '../../../../lib/handicap/sign';
 import type { Gender, Level } from '../../../../lib/users/profileInput';
+import { NoticeText } from '../components/NoticeText';
 
 /**
  * Kjønn og spillerklasse — verdiene parseren godtar, med husets etiketter.
@@ -368,7 +369,7 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
       : null;
 
   return (
-    <ScrollView
+    <SearchScrollView
       {...KEYBOARD_SCROLL_PROPS}
       contentContainerStyle={[ui.scroll, { paddingBottom: 20 + bottomInset }]}
       testID="edit-profile-screen"
@@ -487,11 +488,11 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
       ) : null}
 
       {error ? (
-        <Text style={ui.error} testID="edit-profile-error">
+        <NoticeText style={ui.error} testID="edit-profile-error">
           {error}
-        </Text>
+        </NoticeText>
       ) : null}
-    </ScrollView>
+    </SearchScrollView>
   );
 }
 
