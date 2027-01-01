@@ -724,11 +724,11 @@
       "adminLine": "Administratoren som driver Tørny, ser profilen, e-postadressen, spillene og klubbene dine.",
       "processorsLine": "Tjenestene som behandler dataene for oss, står i personvernerklæringen.",
       "exportRow": "Last ned dataene dine",
-      "exportSublabel": "Profilen, handicaphistorikken, spillene, slagene, påmeldingene, ligaene, cupene, reaksjonene, invitasjonene, vennene, blokkeringene, rapportene, klubbene, varslene, AI-svaret, svaret på vilkårene, Kavalkaden, posisjonene og ideene dine i én fil.",
-      "exportErrors": {
-        "notLoggedIn": "Ikke innlogget",
-        "failed": "Klarte ikke å hente dataene dine. Prøv igjen om litt."
-      }
+      "exportSublabel": "Profilen, handicaphistorikken, spillene, slagene, påmeldingene, ligaene, cupene, reaksjonene, invitasjonene, vennene, blokkeringene, rapportene, klubbene, varslene, AI-svaret, svaret på vilkårene, Kavalkaden, posisjonene og ideene dine i én fil."
+    },
+    "exportErrors": {
+      "notLoggedIn": "Ikke innlogget",
+      "failed": "Klarte ikke å hente dataene dine. Prøv igjen om litt."
     },
     "dataPage": {
       "sectionYouDecide": "Du bestemmer",
