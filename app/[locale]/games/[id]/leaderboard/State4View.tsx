@@ -645,7 +645,7 @@ function TeamRow({
           {gap !== null && gap > 0 && (
             <span className="text-muted">
               {' · '}
-              <span className="tabular-nums">+{gap}</span> {ts('behindLeader')}
+              <span className="tabular-nums">+{gap}</span> {ts('behindWinner')}
             </span>
           )}
           {isTied &&

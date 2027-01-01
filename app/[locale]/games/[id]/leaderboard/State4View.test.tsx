@@ -45,7 +45,7 @@ describe('State4View', () => {
   // Lederlaget mangler
   // i tillegg to hull (#1982); regelen for når hulltallet vises eies av
   // `lib/leaderboard/holesColumn.test.ts`.
-  it('one team won: the card says «Vinnerlaget», not that it leads', () => {
+  it('one team won: the card says «Vinnerlaget», and the row under it is behind the winner, not a leader', () => {
     render(
       <State4View
         gameId="g1"
@@ -60,7 +60,8 @@ describe('State4View', () => {
       />,
     );
     expect(screen.getByText('Vinnerlaget · 1. plass')).toBeInTheDocument();
-    expect(screen.queryByText(/Leder/)).toBeNull();
+    expect(screen.queryByText(/leder/i)).toBeNull();
+    expect(screen.getByText(/bak vinneren/)).toBeInTheDocument();
   });
 
   it('delt ledelse: hero viser «Delt 1. plass», det like-rangerte laget får gull-medaljong og hulltallet står når ett lag mangler hull', () => {

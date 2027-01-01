@@ -3776,7 +3776,7 @@
       "winnerBadge": "Winning team · {rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
       "totalLabel": "Total {mode}",
       "vsParLabel": "Vs par",
-      "behindLeader": "behind leader",
+      "behindWinner": "behind the winner",
       "tiedLabel": "tied",
       "missingHoles": "{count, plural, one {# hole} other {# holes}} missing",
       "drillAriaLabel": "View hole-by-hole for team {number}",
