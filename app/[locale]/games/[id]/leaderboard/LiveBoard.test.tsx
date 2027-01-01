@@ -248,6 +248,11 @@ describe('LiveBoard — team board (#2316)', () => {
     );
   });
 
+  it('the strip stands above the menu at every text size (#3192)', () => {
+    render(<LiveBoard {...teamProps()} />);
+    expect(screen.getByTestId('board-strip').className).toContain('bottom-[calc(var(--bottom-nav-height)+5.5px+');
+  });
+
   it('the strip says the place and the gap, and links to the next hole', () => {
     render(<LiveBoard {...teamProps()} />);
 

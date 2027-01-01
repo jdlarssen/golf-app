@@ -155,7 +155,7 @@ export function StripFrame({
       data-testid="board-strip"
       data-rank={rank}
       data-gap={gap ?? undefined}
-      className="sticky bottom-[calc(65px+env(safe-area-inset-bottom,0px))] z-20 mt-4"
+      className="sticky bottom-[calc(var(--bottom-nav-height)+5.5px+env(safe-area-inset-bottom,0px))] z-20 mt-4"
     >
       <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-3.5 py-3 shadow-[0_6px_20px_rgba(26,46,31,0.10)]">
         <div className="min-w-0 flex-1">
