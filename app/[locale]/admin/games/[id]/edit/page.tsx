@@ -23,6 +23,7 @@ import {
   type PlayerOption,
 } from '@/app/[locale]/admin/games/new/GameForm';
 import { GameWizard } from '@/app/[locale]/admin/games/new/GameWizard';
+import { myEarlierGuestsOrNone } from '@/lib/games/myGuests';
 import { getCourseAndTimeData, getWizardMountData } from '@/lib/wizard/getWizardMountData';
 import { isTeeColor } from '@/lib/courses/teeColors';
 import { teeBoxRatingsOf } from '@/lib/games/teeRating';
@@ -188,6 +189,7 @@ async function draw({ params, searchParams }: PageProps) {
               formatsByIntent={wizardData.formatsByIntent}
               clubs={wizardData.clubs}
               friendPlayerIds={wizardData.friendPlayerIds}
+              earlierGuests={wizardData.earlierGuests}
               clubMemberIdsByClub={wizardData.clubMemberIdsByClub}
               currentUserId={wizardData.userId ?? ''}
               // Uten denne står #373-telleren på default-4, og steg 2 filtrerer
@@ -429,7 +431,7 @@ async function EditGameFormBody({
 }) {
   const { supabase, userId } = await getEditContext();
 
-  const [playersResult, { courses, playerOptions }, { recentCourses, teeOffNow }] = await Promise.all([
+  const [playersResult, { courses, playerOptions }, { recentCourses, teeOffNow }, earlierGuests] = await Promise.all([
     supabase
       .from('game_players')
       .select('user_id, team_number, flight_number, tee_gender, tee_box_id, withdrawn_at')
@@ -438,6 +440,7 @@ async function EditGameFormBody({
     getOptions(),
     // #2448: the signed-in admin's own recent courses.
     getCourseAndTimeData(userId),
+    userId ? myEarlierGuestsOrNone(userId) : [],
   ]);
 
   if (playersResult.error) throw playersResult.error;
@@ -456,6 +459,7 @@ async function EditGameFormBody({
           players={playerOptions}
           initialValues={initialValues}
           recentCourses={recentCourses}
+          earlierGuests={earlierGuests}
           teeOffNow={teeOffNow}
           mode={{
             kind: 'edit-draft',
@@ -485,6 +489,7 @@ async function EditGameFormBody({
         players={playerOptions}
         initialValues={initialValues}
         recentCourses={recentCourses}
+        earlierGuests={earlierGuests}
         teeOffNow={teeOffNow}
         mode={{
           kind: 'edit-scheduled',

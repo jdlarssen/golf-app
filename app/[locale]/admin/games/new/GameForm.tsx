@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useActionState, useId, useState, type ReactNode } from 'react';
+import { Fragment, useActionState, useId, useState, type MouseEvent, type ReactNode } from 'react';
 import { rosterLoadedIdsValue } from '@/lib/games/rosterEdit';
 import { keepOnReset } from '@/components/ui/keepOnReset';
 import { Banner } from '@/components/ui/Banner';
@@ -25,6 +25,8 @@ import { useGameFormState } from './useGameFormState';
 import { BasicsSection } from './sections/BasicsSection';
 import { teeOffIso } from '@/lib/wizard/readyChecklistRules';
 import { PlayersSection } from './sections/PlayersSection';
+import { useTypedGuest } from '@/components/games/useTypedGuest';
+import type { EarlierGuest } from '@/lib/games/earlierGuests';
 import { PlayerTeeChoiceInputs } from './sections/PlayerTeeChoiceInputs';
 import {
   TeamsAssignmentSection,
@@ -484,10 +486,13 @@ type Props = {
   recentCourses?: RecentCourse[];
   /** #2448: Oslo's «now» from the server, for the tee-off quick picks. */
   teeOffNow?: string;
+  /** #3174: the organiser's guests from before, over the guest form. */
+  earlierGuests?: readonly EarlierGuest[];
 };
 
 /** #2448: stable default for `recentCourses`. */
 const NO_RECENT_COURSES: RecentCourse[] = [];
+const NO_GUESTS: readonly EarlierGuest[] = [];
 
 /** Which of BasicsSection's fields the open part shows. */
 function basicsFieldsFor(section: EditSection | null): 'all' | 'nameAndTime' | 'course' {
@@ -586,6 +591,7 @@ export function GameForm({
   editNav,
   recentCourses = NO_RECENT_COURSES,
   teeOffNow = '',
+  earlierGuests = NO_GUESTS,
 }: Props) {
   const t = useTranslations('wizard.form');
   const tMove = useTranslations('game.move');
@@ -601,6 +607,10 @@ export function GameForm({
     publishes: mode.kind !== 'edit-scheduled',
     playersLocked: editNav?.playersLocked,
   });
+  const typedGuest = useTypedGuest(
+    earlierGuests,
+    state.allPlayers.filter((p) => state.selectedPlayerIds.includes(p.id)),
+  );
   // #2485: back from «Opprett ny bane» with the course chosen.
   useCourseFromUrl({
     ready: true,
@@ -736,6 +746,11 @@ export function GameForm({
   }
   // One part open (#2322): the save and «Avbryt» below are the part's own.
   const section = view === 'full' || view === 'overview' ? null : view;
+  // #3174: a guest who is typed and not added stops the save, in the part where the
+  // form is on the screen.
+  const stopForGuest = (e: MouseEvent) => {
+    if ((section === null || section === 'spillere') && !typedGuest.settle()) e.preventDefault();
+  };
   const showTeeOffPastHint =
     section !== null && section !== 'navn-og-tid' && state.teeOffInPast && editNav !== undefined;
   const saveDescribedBy =
@@ -1077,7 +1092,7 @@ export function GameForm({
         heading={t('overview.rows.players')}
         summary={playersSummary}
       >
-        <PlayersSection state={state} players={state.allPlayers} />
+        <PlayersSection state={state} players={state.allPlayers} typedGuest={typedGuest} />
       </Panel>
 
       {/* Section 2.5: Modus + lagstørrelse — fyrer mellom spiller-listen og
@@ -1498,6 +1513,7 @@ export function GameForm({
             <Button
               type="submit"
               formAction={sendTo(mode.updateAction.bind(null, mode.gameId))}
+              onClick={stopForGuest}
               data-testid="save-changes"
               className="w-full"
               disabled={!canPublish}
@@ -1535,6 +1551,7 @@ export function GameForm({
             <Button
               type="submit"
               formAction={sendTo(draftPublishActions.publish)}
+              onClick={stopForGuest}
               className="w-full"
               disabled={!canPublish}
               aria-describedby={missingHint ? 'publish-missing' : undefined}
@@ -1546,6 +1563,7 @@ export function GameForm({
               type="submit"
               variant="secondary"
               formAction={sendTo(draftPublishActions.draft)}
+              onClick={stopForGuest}
               formNoValidate
               className="w-full"
               disabled={name.trim() === ''}

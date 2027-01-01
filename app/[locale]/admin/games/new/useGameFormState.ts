@@ -447,10 +447,13 @@ export function useGameFormState({
   const [extraPlayers, setExtraPlayers] = useState<PlayerOption[]>(
     () => initialValues?.extra_players ?? [],
   );
-  const allPlayers = useMemo(
-    () => (extraPlayers.length === 0 ? players : [...players, ...extraPlayers]),
-    [players, extraPlayers],
-  );
+  // A guest from before (#3174) can stand in both: they are in `players` when they
+  // have played with the organiser.
+  const allPlayers = useMemo(() => {
+    if (extraPlayers.length === 0) return players;
+    const known = new Set(players.map((p) => p.id));
+    return [...players, ...extraPlayers.filter((p) => !known.has(p.id))];
+  }, [players, extraPlayers]);
   // #3097 C: the clamp gives a junior the set for their gender on a tee
   // without a junior rating, so it needs the player's gender.
   const genderOf = (pid: string) => allPlayers.find((p) => p.id === pid)?.gender ?? null;
@@ -1472,6 +1475,14 @@ export function useGameFormState({
   const ctpHolesInRange = slotHolesWithin(sideCtpHoles, sideRange);
   if (ctpHolesInRange !== sideCtpHoles) setSideCtpHoles(ctpHolesInRange);
 
+  // #3174: a guest is added from the guest form, not from the player list. The ones in
+  // the list were in the round when the form opened, or are added now.
+  const [startedWith] = useState(() => new Set(selectedPlayerIds));
+  const pickerPlayers = useMemo(() => {
+    const added = new Set(extraPlayers.map((p) => p.id));
+    return allPlayers.filter((p) => !p.isGuest || startedWith.has(p.id) || added.has(p.id));
+  }, [allPlayers, extraPlayers, startedWith]);
+
   // Filtrert spiller-liste — case-insensitive substring-match på
   // navn/nickname/email. Vi ekskluderer ALLEREDE-valgte fra listen siden
   // de står som chips ovenfor. Tom query = alle ikke-valgte. `useMemo`
@@ -1479,10 +1490,10 @@ export function useGameFormState({
   // sideturnering osv.) — viktig når listen kan vokse til 100+.
   const filteredPlayers = useMemo(() => {
     const selectedSet = new Set(selectedPlayerIds);
-    return allPlayers.filter(
+    return pickerPlayers.filter(
       (p) => !selectedSet.has(p.id) && playerMatchesSearch(p, playerSearch),
     );
-  }, [allPlayers, playerSearch, selectedPlayerIds]);
+  }, [pickerPlayers, playerSearch, selectedPlayerIds]);
 
   const availableTees = selectedCourse?.tee_boxes ?? [];
 
@@ -2551,6 +2562,7 @@ export function useGameFormState({
     // #1009: sammenslått spillerliste (pre-fetchede + økt-gjester). Seksjonene
     // skal bruke denne — ikke rå `players`-prop — til chips/lag-oppslag.
     allPlayers,
+    pickerPlayers,
     extraPlayers,
     filteredPlayers,
     availableTees,

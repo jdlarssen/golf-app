@@ -17,37 +17,51 @@
  * «+ Gjest» card. `GuestPlayerAdd` is GameForm's «Legg til gjest» row that
  * opens the same card under itself. The card's fields are `GuestProfileFields`,
  * shared with the player's «Ta med en gjest» (#2607).
+ *
+ * #3174: the guests from before stand over the card. What is typed belongs to the
+ * wizard or GameForm (`useTypedGuest`), which stops «Neste» and «Lagre» until the
+ * guest is added.
  */
 
-import { useId, useState, useTransition, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { createGuestForWizard } from '@/app/[locale]/games/guestPlayerActions';
 import { Button } from '@/components/ui/Button';
+import { FormSection } from '@/components/ui/FormSection';
+import { EarlierGuests } from '@/components/games/EarlierGuests';
 import { GuestProfileFields } from '@/components/games/GuestProfileFields';
+import type { TypedGuest } from '@/components/games/useTypedGuest';
 import { clampGenderToTee } from '@/lib/games/clampGenderToTee';
+import type { EarlierGuest } from '@/lib/games/earlierGuests';
 import type { GameFormState } from '../useGameFormState';
-
-type Tee = 'M' | 'D' | 'J';
 
 export function GuestPlayerFields({
   state,
+  typed: { name, hcp, tee, setTee, change, nameRef, hcpRef, offered, again, pick, clear, hasMoreAfter, isTyped, stopped },
   disabled = false,
-  onAdded,
+  isLastPlace = false,
+  withHeading = false,
+  onDone,
   id,
 }: {
   state: GameFormState;
+  typed: TypedGuest;
   disabled?: boolean;
-  /** Called with the guest's id after the guest is added and selected (the opener closes the form). */
-  onAdded?: (guestId: string) => void;
+  /** Room for one more only: the form is done after it. */
+  isLastPlace?: boolean;
+  /** «Legg til gjest» over the card, where no button says it already. */
+  withHeading?: boolean;
+  /**
+   * The guest is added and selected, and there are no more from before to add: the
+   * opener closes the form. With more of them it stays open.
+   */
+  onDone?: (guestId: string) => void;
   /** The card's id, for the opener's `aria-controls`. */
   id?: string;
 }) {
   const t = useTranslations('game.players');
   const tTeams = useTranslations('wizard.sections.teams');
   const fieldId = useId();
-  const [name, setName] = useState('');
-  const [hcp, setHcp] = useState('');
-  const [tee, setTee] = useState<Tee>('M');
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   // #2437: clamp on read, not in state, so the card shows and sends a category
@@ -58,6 +72,24 @@ export function GuestPlayerFields({
   // A guest has no gender (J stores none), so a junior falls to the first set.
   const teeShown = clampGenderToTee(tee, avail, null);
 
+  // After the draw: the added guest is gone from the list, and the buttons are awake again.
+  const listRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [added, setAdded] = useState(0);
+  const shown = useRef(0);
+  useEffect(() => {
+    if (isPending || added === shown.current) return;
+    shown.current = added;
+    listRef.current?.querySelector('button')?.focus({ preventScroll: true });
+    listRef.current?.scrollIntoView?.({ block: 'center' });
+  }, [added, isPending]);
+
+  function pickGuest(guest: EarlierGuest) {
+    pick(guest);
+    setError(null);
+    cardRef.current?.scrollIntoView?.({ block: 'center' });
+  }
+
   const blocked = disabled || isPending;
   const canAdd = !blocked && name.trim() !== '' && hcp.trim() !== '';
 
@@ -67,15 +99,15 @@ export function GuestPlayerFields({
     const fd = new FormData();
     fd.set('guest_name', name);
     fd.set('guest_hcp', hcp);
-    fd.set('guest_tee', teeShown);
+    fd.set('guest_tee', again ? again.tee : teeShown);
+    if (again) fd.set('guest_id', again.id);
     startTransition(async () => {
       const res = await createGuestForWizard(fd);
       if (res.ok) {
         state.addGuestPlayer(res.player, res.tee);
-        setName('');
-        setHcp('');
-        setTee('M');
-        onAdded?.(res.player.id);
+        clear();
+        if (!isLastPlace && hasMoreAfter(res.player)) setAdded((n) => n + 1);
+        else onDone?.(res.player.id);
       } else {
         setError(res.error);
       }
@@ -98,22 +130,29 @@ export function GuestPlayerFields({
         ? t(errorKey)
         : t('errorMessages.guest_auth_create_failed');
 
-  return (
+  const notAdded = (field: 'name' | 'hcp') => (stopped === field ? t('guestForm.notAdded') : undefined);
+
+  const card = (
     <div
-      id={id}
+      ref={cardRef}
       data-testid="wizard-guest-add"
       className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-3.5"
     >
       <GuestProfileFields
         idPrefix={fieldId}
         name={name}
-        onNameChange={setName}
+        onNameChange={(v) => change('name', v)}
+        nameRef={nameRef}
+        nameError={notAdded('name')}
         hcp={hcp}
-        onHcpChange={setHcp}
+        onHcpChange={(v) => change('hcp', v)}
+        hcpRef={hcpRef}
+        hcpError={notAdded('hcp')}
         tee={teeShown}
         onTeeChange={setTee}
         avail={avail}
-        disabled={blocked}
+        // In a full round the fields stay open until what was typed is cleared.
+        disabled={isPending || (disabled && !isTyped)}
         onEnter={onEnter}
         notRatedTitle={tTeams('categoryNotRated')}
       />
@@ -134,6 +173,25 @@ export function GuestPlayerFields({
       </Button>
     </div>
   );
+
+  return (
+    <div id={id}>
+      <EarlierGuests
+        ref={listRef}
+        guests={offered}
+        pickedId={again?.id ?? null}
+        disabled={blocked}
+        onPick={pickGuest}
+      />
+      {withHeading ? (
+        <FormSection variant="bare" legend={t('guestForm.sectionHeading')}>
+          {card}
+        </FormSection>
+      ) : (
+        <div className={offered.length > 0 ? 'mt-3' : undefined}>{card}</div>
+      )}
+    </div>
+  );
 }
 
 /**
@@ -143,10 +201,14 @@ export function GuestPlayerFields({
  */
 export function GuestPlayerAdd({
   state,
+  typed,
   disabled = false,
+  isLastPlace,
 }: {
   state: GameFormState;
+  typed: TypedGuest;
   disabled?: boolean;
+  isLastPlace: boolean;
 }) {
   const t = useTranslations('game.players');
   const panelId = useId();
@@ -157,7 +219,11 @@ export function GuestPlayerAdd({
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          // Closing the form yourself throws away what stands in it.
+          if (open) typed.clear();
+          setOpen(!open);
+        }}
         className="flex min-h-[54px] w-full items-center justify-between rounded-2xl border border-border bg-surface px-3.5 text-left font-sans text-[15px] font-semibold leading-[normal] text-text"
       >
         <span>{t('guestForm.sectionHeading')}</span>
@@ -169,8 +235,10 @@ export function GuestPlayerAdd({
         <GuestPlayerFields
           id={panelId}
           state={state}
+          typed={typed}
           disabled={disabled}
-          onAdded={() => setOpen(false)}
+          isLastPlace={isLastPlace}
+          onDone={() => setOpen(false)}
         />
       )}
     </div>

@@ -3592,3 +3592,30 @@ describe('useGameFormState — «Hull» (#3198)', () => {
     expect(state.current.sideLdCount).toBe(1);
   });
 });
+
+describe('guests in the player list (#3174)', () => {
+  const person = (id: string, isGuest: boolean) => ({
+    id, name: id, nickname: null, hcp_index: 18, pending: false, gender: null, level: 'normal' as const, isGuest,
+  });
+  const PLAYERS = [person('kari', false), person('there', true), person('before', true)];
+
+  it('only those in the round, and those added now, once each', () => {
+    const { result } = renderHook(() =>
+      useGameFormState({
+        players: PLAYERS,
+        courses: [],
+        initialValues: { game_mode: 'stableford', players: [{ user_id: 'there', team_number: null, flight_number: null }] },
+      }),
+    );
+    const shown = () => result.current.pickerPlayers.map((p) => p.id);
+    expect(shown()).toEqual(['kari', 'there']);
+
+    act(() => result.current.togglePlayer('there'));
+    expect(shown()).toEqual(['kari', 'there']);
+    expect(result.current.filteredPlayers.map((p) => p.id)).toEqual(['kari', 'there']);
+
+    act(() => result.current.addGuestPlayer(PLAYERS[2]!, 'M'));
+    expect(shown()).toEqual(['kari', 'there', 'before']);
+    expect(result.current.allPlayers).toHaveLength(3);
+  });
+});

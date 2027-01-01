@@ -102,6 +102,8 @@ import { useGameFormState, PLAYER_COUNT_DEFAULT } from './useGameFormState';
 import { BasicsSection } from './sections/BasicsSection';
 import { PlayerPickerGrid } from './sections/PlayerPickerGrid';
 import { useTypedInviteEmail } from './useTypedInviteEmail';
+import { useTypedGuest } from '@/components/games/useTypedGuest';
+import type { EarlierGuest } from '@/lib/games/earlierGuests';
 import { PlayerSourceChoice } from './sections/PlayerSourceChoice';
 import { PlayerTray, PlayerTraySpacer } from './sections/PlayerTray';
 import {
@@ -175,6 +177,8 @@ type Props = {
    * «Legg til venner»-lenke).
    */
   friendPlayerIds?: string[];
+  /** #3174: the organiser's guests from before, over the guest form on step 4. */
+  earlierGuests?: readonly EarlierGuest[];
   /**
    * #464: clubId → medlemmenes user-ids. Picker-kilden for klubb-intent m/ valgt
    * klubb filtreres ned til den klubbens medlemmer. Tom = ingen klubbdata.
@@ -514,6 +518,8 @@ type BodyProps = Props & {
   draftContext: string;
 };
 
+const NO_GUESTS: readonly EarlierGuest[] = [];
+
 function WizardBody({
   courses,
   players,
@@ -524,6 +530,7 @@ function WizardBody({
   clubs = NO_CLUB_OPTIONS,
   defaultGroupId,
   friendPlayerIds = [],
+  earlierGuests = NO_GUESTS,
   clubMemberIdsByClub = {},
   currentUserId = '',
   initialExpectedPlayerCount,
@@ -663,12 +670,13 @@ function WizardBody({
   // men arrangøren opprettet dem selv, og uten dette ville en av-valgt gjest
   // forsvinne fra lista (eneste vei tilbake ville vært å opprette en ny
   // skygge-bruker).
+  // #3174: det samme gjelder gjestene runden ble åpnet med; `pickerPlayers` sier hvem.
   const pickIds = useMemo(() => {
     const ids = new Set(pickList.map((p) => p.id));
-    for (const g of state.extraPlayers) ids.add(g.id);
+    for (const p of state.pickerPlayers) if (p.isGuest) ids.add(p.id);
     return ids;
-  }, [pickList, state.extraPlayers]);
-  const pickListOthers = pickList.filter((p) => p.id !== currentUserId).length;
+  }, [pickList, state.pickerPlayers]);
+  const pickListOthers = pickList.filter((p) => p.id !== currentUserId && !p.isGuest).length;
 
   // #2321: velgerens regler, hver fra sitt hjem (lib/wizard/*): kilden bak
   // kickeren, taket der resten av kortene blir grå, målet brettet teller mot
@@ -692,6 +700,10 @@ function WizardBody({
     room: emailRoom,
     onAdd: state.addInviteEmail,
   });
+  const typedGuest = useTypedGuest(
+    earlierGuests,
+    state.allPlayers.filter((p) => state.selectedPlayerIds.includes(p.id)),
+  );
   const target = playerTarget({
     gameMode: state.gameMode,
     intent: state.intent,
@@ -1159,9 +1171,12 @@ function WizardBody({
     goToStep(Math.min(TOTAL_STEPS, step + 1) as Step);
   }
 
-  /** #3199: a typed address is added, or stops the step at its field. */
+  /**
+   * #3199: a typed address is added, or stops the step at its field. #3174: a typed
+   * guest always stops it; only «Legg til gjest» makes one.
+   */
   function leavePicker(go: () => void) {
-    if (!allowEmail || typedEmail.settle()) go();
+    if (typedGuest.settle() && (!allowEmail || typedEmail.settle())) go();
   }
 
   function goPrev() {
@@ -1544,6 +1559,7 @@ function WizardBody({
             cap={cap}
             allowEmail={allowEmail}
             typedEmail={typedEmail}
+            typedGuest={typedGuest}
           />
           {/* Solo-formatene har ingen andre skjerm: tee per spiller står her. */}
           {!hasTeamsScreen && (

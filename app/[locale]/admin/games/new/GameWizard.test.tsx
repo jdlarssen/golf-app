@@ -5,6 +5,7 @@ import { BasicsSection } from './sections/BasicsSection';
 import { useGameFormState } from './useGameFormState';
 import type { CourseOption, PlayerOption } from './GameForm';
 import type { CreateGameResult } from './actions';
+import type { EarlierGuest } from '@/lib/games/earlierGuests';
 import type { FormatForIntent } from '@/lib/formats/getFormatsForIntent';
 import type { ClubOption } from '@/lib/games/newGameFormData';
 import { ResumeDraftCard } from '@/app/[locale]/ResumeDraftCard';
@@ -16,6 +17,9 @@ import {
   type WizardDraft,
 } from './wizardStatePersistence';
 import { chooseCourse, chooseTee, setTeeOff } from '@/tests/courseAndTimeDriver';
+
+const createGuestForWizard = vi.hoisted(() => vi.fn());
+vi.mock('@/app/[locale]/games/guestPlayerActions', () => ({ createGuestForWizard }));
 
 // #1380: veiviseren speiler nå utfyllingen til sessionStorage. Nullstill
 // mellom testene så et utkast fra én test ikke gjenopprettes i den neste.
@@ -133,7 +137,9 @@ function renderWizard({
   currentUserId,
   teeOffNow,
   initialIntent,
+  earlierGuests,
 }: {
+  earlierGuests?: EarlierGuest[];
   initialIntent?: Parameters<typeof GameWizard>[0]['initialIntent'];
   currentUserId?: string;
   /** #2448/#2463: Oslo's «now» from the server. Left out → no quick-pick days. */
@@ -153,6 +159,7 @@ function renderWizard({
     <GameWizard
       courses={courses}
       players={players}
+      earlierGuests={earlierGuests}
       mode={{
         kind: 'create',
         createDraftAction,
@@ -2739,5 +2746,108 @@ describe('GameWizard: an address left in the e-mail field (#3199)', () => {
     clickNext();
     expectStep(5);
     expect(screen.getByTestId('ready-row-players')).not.toHaveTextContent('e-post');
+  });
+});
+
+describe('GameWizard: «+ Gjest» (#3174)', () => {
+  const ANNA: EarlierGuest = { id: 'anna', name: 'Anna', hcpIndex: 24.6, tee: 'D' };
+  const BO: EarlierGuest = { id: 'bo', name: 'Bo', hcpIndex: -2, tee: 'M' };
+  const STOP = 'Trykk «Legg til gjest» først, eller tøm feltene.';
+  const guestCard = () => screen.getByRole('button', { name: 'Gjest' });
+  const emailCard = () => screen.getByRole('button', { name: 'E-post' });
+  const nameField = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Navn' });
+  const hcpField = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Handicap' });
+  const type = (field: HTMLInputElement, value: string) => fireEvent.change(field, { target: { value } });
+  const pill = (name: string) => screen.queryByRole('button', { name });
+  const ANNA_PILL = 'Anna, handicap 24,6';
+  const BO_PILL = 'Bo, handicap +2,0';
+
+  beforeEach(() => {
+    createGuestForWizard.mockReset();
+    createGuestForWizard.mockImplementation(async (fd: FormData) => ({
+      ok: true,
+      player: { ...makePlayer(String(fd.get('guest_id') || 'new-guest'), String(fd.get('guest_name'))), isGuest: true },
+      tee: fd.get('guest_tee'),
+    }));
+  });
+
+  function openGuestForm(props: Parameters<typeof renderWizard>[0] = {}) {
+    renderWizard(props);
+    goToStep4();
+    fireEvent.click(guestCard());
+  }
+  const add = async () => {
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Legg til gjest' })));
+  };
+
+  it('a guest from before fills the fields, is used again, and the form waits for the next', async () => {
+    openGuestForm({ earlierGuests: [ANNA, BO] });
+    fireEvent.click(pill(ANNA_PILL)!);
+    expect(nameField()).toHaveValue('Anna');
+    expect(hcpField()).toHaveValue('24,6');
+    expect(screen.getByRole('radio', { name: 'Dame' })).toHaveAttribute('aria-checked', 'true');
+    expect(pill(ANNA_PILL)).toHaveAttribute('aria-pressed', 'true');
+
+    await add();
+    const sent = createGuestForWizard.mock.calls[0]![0] as FormData;
+    expect(Object.fromEntries(sent)).toEqual({ guest_id: 'anna', guest_name: 'Anna', guest_hcp: '24,6', guest_tee: 'D' });
+    expect(nameField()).toHaveValue('');
+    expect(pill(ANNA_PILL)).toBeNull();
+    expect(document.activeElement).toBe(pill(BO_PILL));
+
+    fireEvent.click(pill(BO_PILL)!);
+    expect(hcpField()).toHaveValue('+2,0');
+    await add();
+    expect(guestCard()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('a changed handicap is a new guest', async () => {
+    openGuestForm({ earlierGuests: [ANNA] });
+    fireEvent.click(pill(ANNA_PILL)!);
+    type(hcpField(), '23,1');
+    expect(pill(ANNA_PILL)).toHaveAttribute('aria-pressed', 'false');
+    await add();
+    expect((createGuestForWizard.mock.calls[0]![0] as FormData).has('guest_id')).toBe(false);
+  });
+
+  it('a guest who is typed and not added stops «Neste» with the reason at the field', async () => {
+    openGuestForm();
+    expect(screen.queryByText('Gjester fra før')).toBeNull();
+    type(nameField(), 'Anna');
+    clickNext();
+    expectStep(4);
+    expect(hcpField()).toHaveAccessibleDescription(STOP);
+    expect(document.activeElement).toBe(hcpField());
+
+    type(nameField(), '');
+    expect(screen.queryByText(STOP)).toBeNull();
+    clickNext();
+    expectStep(5);
+  });
+
+  it('«E-post» stops the same way, and opens once the guest is added', async () => {
+    openGuestForm();
+    type(hcpField(), '12');
+    fireEvent.click(emailCard());
+    expect(nameField()).toHaveAccessibleDescription(STOP);
+    expect(emailCard()).toHaveAttribute('aria-expanded', 'false');
+
+    type(nameField(), 'Anna');
+    await add();
+    expect(screen.queryByText(STOP)).toBeNull();
+    fireEvent.click(emailCard());
+    expect(emailCard()).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('closing the form yourself throws away what stood there, a step back keeps it', () => {
+    openGuestForm();
+    type(nameField(), 'Anna');
+    fireEvent.click(screen.getByRole('button', { name: /tilbake/i }));
+    expectStep(3);
+    clickNext();
+    expect(nameField()).toHaveValue('Anna');
+    fireEvent.click(guestCard());
+    clickNext();
+    expectStep(5);
   });
 });

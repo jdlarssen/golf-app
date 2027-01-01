@@ -20,6 +20,7 @@ import { GuestBadge } from '@/components/ui/GuestBadge';
 import { MiniChip } from '@/components/ui/MiniChip';
 import { SearchField } from '@/components/ui/SearchField';
 import { formatHcpDisplay } from '@/lib/handicap/signFormat';
+import type { TypedGuest } from '@/components/games/useTypedGuest';
 import { pickerCap } from '@/lib/wizard/playerTarget';
 import { GuestPlayerAdd } from './GuestPlayerAdd';
 import { playerOptionLabel, playerOptionShortName } from './playerLabels';
@@ -27,8 +28,10 @@ import { playerOptionLabel, playerOptionShortName } from './playerLabels';
 export function PlayersSection({
   state,
   players,
+  typedGuest,
 }: {
   state: GameFormState;
+  typedGuest: TypedGuest;
   /** The full roster, so a selected player's chip is always found. */
   players: PlayerOption[];
 }) {
@@ -172,7 +175,12 @@ export function PlayersSection({
       {/* #1009: gjest uten konto — også når kandidatlista er tom. Taket
           speiler radene (`atCap`). */}
       <div className="mt-3">
-        <GuestPlayerAdd state={state} disabled={atCap} />
+        <GuestPlayerAdd
+          state={state}
+          typed={typedGuest}
+          disabled={atCap}
+          isLastPlace={cap !== null && count + 1 >= cap}
+        />
       </div>
     </div>
   );

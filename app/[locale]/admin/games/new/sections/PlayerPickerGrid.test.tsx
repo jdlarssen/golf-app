@@ -4,6 +4,7 @@ import '@testing-library/jest-dom/vitest';
 import type { PlayerOption } from '../GameForm';
 import { useGameFormState } from '../useGameFormState';
 import { useTypedInviteEmail } from '../useTypedInviteEmail';
+import { useTypedGuest } from '@/components/games/useTypedGuest';
 import { PlayerPickerGrid } from './PlayerPickerGrid';
 
 // One Type C render test for the step 4 card grid (#2321): the cards are
@@ -41,6 +42,7 @@ function Harness() {
       cap={2}
       allowEmail
       typedEmail={useTypedInviteEmail({ added: [], room: 0, onAdd: () => {} })}
+      typedGuest={useTypedGuest([], [])}
     />
   );
 }

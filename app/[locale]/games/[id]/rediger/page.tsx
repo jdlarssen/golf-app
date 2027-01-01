@@ -25,6 +25,7 @@ import { startScheduledGameAction } from '@/app/[locale]/admin/games/[id]/action
 import { buildEditNav, editViewOf } from '@/app/[locale]/admin/games/[id]/edit/editNav';
 import { StoredRound } from '@/app/[locale]/admin/games/[id]/edit/StoredRound';
 import { getNewGameFormData } from '@/lib/games/newGameFormData';
+import { myEarlierGuestsOrNone } from '@/lib/games/myGuests';
 import { withRosterPlayerOptions } from '@/lib/games/getRosterPlayerOptions';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import {
@@ -158,6 +159,7 @@ async function draw({ params, searchParams }: PageProps) {
               formatsByIntent={wizardData.formatsByIntent}
               clubs={wizardData.clubs}
               friendPlayerIds={wizardData.friendPlayerIds}
+              earlierGuests={wizardData.earlierGuests}
               clubMemberIdsByClub={wizardData.clubMemberIdsByClub}
               currentUserId={ctx.userId}
               initialExpectedPlayerCount={resumeExpectedPlayerCount(
@@ -276,7 +278,7 @@ async function EditGameFormBody({
   userId: string;
 }) {
   const supabase = await getServerClient();
-  const [{ courses, players }, playersResult, { recentCourses, teeOffNow }] = await Promise.all([
+  const [{ courses, players }, playersResult, { recentCourses, teeOffNow }, earlierGuests] = await Promise.all([
     // includeEmail=false (#435): the creator-facing edit flow is non-admin, so
     // the roster must not carry co-players' e-postadresser into the payload.
     getNewGameFormData(false),
@@ -287,6 +289,7 @@ async function EditGameFormBody({
       .returns<EditGamePlayerRow[]>(),
     // #2448: the signed-in user's own recent courses.
     getCourseAndTimeData(userId),
+    myEarlierGuestsOrNone(userId),
   ]);
 
   if (playersResult.error) throw playersResult.error;
@@ -312,6 +315,7 @@ async function EditGameFormBody({
           players={allPlayers}
           initialValues={initialValues}
           recentCourses={recentCourses}
+          earlierGuests={earlierGuests}
           teeOffNow={teeOffNow}
           mode={{
             kind: 'edit-draft',
@@ -343,6 +347,7 @@ async function EditGameFormBody({
         players={allPlayers}
         initialValues={initialValues}
         recentCourses={recentCourses}
+        earlierGuests={earlierGuests}
         teeOffNow={teeOffNow}
         mode={{
           kind: 'edit-scheduled',

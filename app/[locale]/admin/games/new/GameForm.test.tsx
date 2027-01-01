@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { act, render, screen, fireEvent, within } from '@testing-library/react';
 import { GameForm, type CourseOption, type PlayerOption } from './GameForm';
 import { parsePrizesFromFormData } from '@/lib/games/gamePayload';
 import { buildEditFormInitialValues, type EditGameRow } from '@/lib/games/editGameInitialValues';
@@ -2705,5 +2705,55 @@ describe('GameForm — «Hull» (#3198)', () => {
       />,
     );
     expect(new FormData(container.querySelector('form')!).getAll('side_ctp_hole_1')).toEqual(['14']);
+  });
+});
+
+describe('GameForm: a guest who is typed and not added (#3174)', () => {
+  const STOP = 'Trykk «Legg til gjest» først, eller tøm feltene.';
+  const saved = vi.fn(NO_OP);
+  const initialValues = { name: 'Runden', course_id: 'course-1', tee_box_id: 'tee-1', game_mode: 'stableford' as const, scheduled_tee_off_at: FUTURE_TEE_OFF, players: [{ user_id: 'u0', team_number: null, flight_number: null }, { user_id: 'u1', team_number: null, flight_number: null }] };
+  const typeGuest = () => {
+    fireEvent.click(screen.getByRole('button', { name: /^legg til gjest/i }));
+    fireEvent.change(screen.getByPlaceholderText('Navn på gjesten'), { target: { value: 'Anna' } });
+  };
+  const hcp = () => screen.getByPlaceholderText(/plusshandicap/);
+
+  it.each(['Lagre utkast', 'Publiser'])('a draft: «%s» stops at the field, in an opened panel', async (button) => {
+    saved.mockClear();
+    render(
+      <GameForm
+        courses={COURSES}
+        players={EIGHT_PLAYERS}
+        initialValues={initialValues}
+        mode={{ kind: 'edit-draft', gameId: 'g1', saveDraftAction: saved, publishAction: saved }}
+      />,
+    );
+    typeGuest();
+    const save = screen.getByRole('button', { name: new RegExp(`^${button}`, 'i') });
+    await act(async () => fireEvent.click(save));
+    expect(saved).not.toHaveBeenCalled();
+    expect(hcp()).toHaveAccessibleDescription(STOP);
+    expect(hcp().closest('details')).toHaveAttribute('open');
+
+    fireEvent.change(screen.getByPlaceholderText('Navn på gjesten'), { target: { value: '' } });
+    await act(async () => fireEvent.click(save));
+    expect(saved).toHaveBeenCalledTimes(1);
+  });
+
+  it('a guest in the draft stands in the list, another guest does not', () => {
+    const guest = (id: string, name: string) => ({ ...makePlayer(id, name), isGuest: true });
+    render(
+      <GameForm
+        courses={COURSES}
+        players={[...EIGHT_PLAYERS, guest('there', 'Gjest A'), guest('before', 'Gjest B')]}
+        initialValues={{
+          ...initialValues,
+          players: [...initialValues.players, { user_id: 'there', team_number: null, flight_number: null }],
+        }}
+        mode={{ kind: 'edit-draft', gameId: 'g1', saveDraftAction: saved, publishAction: saved }}
+      />,
+    );
+    expect(screen.getAllByText('Gjest A').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Gjest B')).toBeNull();
   });
 });

@@ -2,6 +2,7 @@ import 'server-only';
 import { getNewGameFormData } from '@/lib/games/newGameFormData';
 import { getFormatsForIntent } from '@/lib/formats/getFormatsForIntent';
 import { getFormatGuideEntries } from '@/lib/formats/buildFormatGuide';
+import { myEarlierGuestsOrNone } from '@/lib/games/myGuests';
 import { readFriendIds } from '@/lib/friends/getFriendIds';
 import { getClubMemberPlayerOptions } from '@/lib/clubs/getClubMemberPlayerOptions';
 import { getProxyVerifiedUserId } from '@/lib/auth/userId';
@@ -54,7 +55,7 @@ export async function getWizardMountData() {
       getFormatGuideEntries(),
     ]);
 
-  const [{ courses, players, clubs }, friendPlayerIds, clubMembers, courseAndTime] =
+  const [{ courses, players, clubs }, friendPlayerIds, clubMembers, courseAndTime, earlierGuests] =
     await Promise.all([
       getNewGameFormData(),
       // #464: vennene til brukeren — picker-kilde for kompis/cup. Bare
@@ -66,6 +67,7 @@ export async function getWizardMountData() {
         ? getClubMemberPlayerOptions(userId)
         : Promise.resolve({ memberIdsByClub: {}, options: [] }),
       getCourseAndTimeData(userId),
+      userId ? myEarlierGuestsOrNone(userId) : Promise.resolve([]),
     ]);
 
   // #2321: the picker's order — you first, then the people you last played
@@ -95,6 +97,7 @@ export async function getWizardMountData() {
     },
     formatGuide,
     friendPlayerIds,
+    earlierGuests,
     clubMemberIdsByClub: clubMembers.memberIdsByClub,
     ...courseAndTime,
   };
@@ -115,7 +118,7 @@ export async function getOrganiserWizardMountData(userId: string) {
     getFormatsForIntent('solo'),
     getFormatGuideEntries(),
   ]);
-  const [{ courses, players, clubs, friendPlayerIds, clubMemberIdsByClub }, isClubAdmin, courseAndTime] =
+  const [{ courses, players, clubs, friendPlayerIds, clubMemberIdsByClub }, isClubAdmin, courseAndTime, earlierGuests] =
     await Promise.all([
       // #464/#2018: medspillere ∪ venner ∪ klubbmedlemmer, samme cachede liste som
       // PlayerShortageBanner på /opprett-spill teller — så banneret og velgeren
@@ -123,6 +126,7 @@ export async function getOrganiserWizardMountData(userId: string) {
       getCreateGamePlayerRoster(userId),
       readClubAdminAnywhere(userId),
       getCourseAndTimeData(userId),
+      myEarlierGuestsOrNone(userId),
     ]);
   return {
     userId,
@@ -130,6 +134,7 @@ export async function getOrganiserWizardMountData(userId: string) {
     players,
     clubs,
     friendPlayerIds,
+    earlierGuests,
     clubMemberIdsByClub,
     isClubAdmin,
     formatsByIntent: {
