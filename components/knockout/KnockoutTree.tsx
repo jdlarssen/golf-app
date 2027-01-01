@@ -28,6 +28,8 @@ const BELOW = 1.375 + 5;
 const LONG_NAME = 26;
 /** With larger text than this the result stands under the names, as in the app. Beside them it cuts them. */
 const STACK_FROM = 1.2;
+/** `text-xs`, and never above 1.6 times that, as in the app: «Semifinaler» stands over a narrow card beside «Finale». */
+const HEAD = 'text-[min(0.75rem,19.2px)]/[calc(1/0.75)]';
 /** As wide as a result can be. */
 const RESULT = 110;
 
@@ -118,7 +120,7 @@ function Tree({ columns, label, wide, screen }: TreeProps & { screen: Screen }) 
           {columns.map((column, c) => (
             <section key={column.key} className="absolute inset-x-0 top-0">
               <h2
-                className={`h-[1.375rem] ${wide.heads} w-max text-xs font-semibold text-muted`}
+                className={`h-[1.375rem] ${wide.heads} w-max ${HEAD} font-semibold text-muted`}
                 style={{ transform: `translateX(${frame.columns[c].left}px)` }}
               >
                 {column.title}
