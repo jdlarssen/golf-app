@@ -13,6 +13,12 @@ import { SIGNUP_FACTS_MATRIX_ROWS, signupFactsMatrix } from './testing/signupFac
  * redirects used to cover.
  */
 
+// #3174: the rule has its own test (`formerGuests.test.ts`).
+const releaseFormerGuests = vi.fn<(gameId: string) => Promise<void>>(async () => {});
+vi.mock('@/lib/games/formerGuests', () => ({
+  releaseFormerGuests: (gameId: string) => releaseFormerGuests(gameId),
+}));
+
 vi.mock('@/lib/games/joinTeeGenders');
 vi.mock('@/lib/games/loadSignupFacts');
 
@@ -605,6 +611,19 @@ describe('withdrawRequestCore (#2837)', () => {
     // The organiser gets no mail about a request taken back.
     expect(notifyMock).not.toHaveBeenCalled();
     expect(sendMailMock).not.toHaveBeenCalled();
+  });
+
+  it('a guest who has got an account is an ordinary player before the request is withdrawn (#3174)', async () => {
+    adminMock = buildSupabaseMock([], {}, {
+      byTable: { game_registration_requests: [{ data: [{ id: 'request-1' }], error: null }] },
+    });
+    let writtenBefore = true;
+    releaseFormerGuests.mockImplementationOnce(async () => {
+      writtenBefore = updateCall(adminMock) !== undefined;
+    });
+    await expect(withdrawRequestCore(WITHDRAW)).resolves.toEqual({ ok: true });
+    expect(releaseFormerGuests).toHaveBeenLastCalledWith(GAME_ID);
+    expect(writtenBefore).toBe(false);
   });
 
   it('after closing, the waiting list can still be left', async () => {

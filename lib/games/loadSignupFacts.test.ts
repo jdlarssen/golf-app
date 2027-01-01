@@ -23,6 +23,12 @@ const fake = createAdminClientMock({
 });
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => fake.client }));
 
+// #3174: the rule has its own test (`formerGuests.test.ts`).
+const releaseFormerGuests = vi.fn<(gameId: string) => Promise<void>>(async () => {});
+vi.mock('@/lib/games/formerGuests', () => ({
+  releaseFormerGuests: (gameId: string) => releaseFormerGuests(gameId),
+}));
+
 // Its own suite proves the count; here only what the rule makes of it.
 const seatsMock = vi.fn<(games: readonly unknown[]) => Promise<Map<string, GameSeats>>>();
 vi.mock('./getRegistrationSeats', () => ({
@@ -59,6 +65,7 @@ const FAILED = { error: { message: 'boom' } };
 
 beforeEach(() => {
   fake.reset();
+  releaseFormerGuests.mockReset().mockResolvedValue(undefined);
   seatsMock.mockReset();
   seatsMock.mockResolvedValue(new Map());
   answers = {
@@ -229,6 +236,26 @@ describe('loadSignupFacts', () => {
   ])('the request can be withdrawn here: %s', async (_name, row, cancellable) => {
     answers.game_registration_requests = { data: row };
     expect((await loadSignupFacts(GAME, ME)).ownRequestCancellable).toBe(cancellable);
+  });
+
+  it('a guest who has got an account can withdraw the request, as every player (#3174)', async () => {
+    const row = { status: 'pending', team_request_id: null, is_team_captain: false, brought_by_user_id: 'h' as string | null };
+    answers.game_registration_requests = () => ({ data: { ...row } });
+    releaseFormerGuests.mockImplementation(async () => {
+      row.brought_by_user_id = null;
+    });
+    await expect(loadSignupFacts(GAME, ME)).resolves.toMatchObject({ requestView: 'self_request', ownRequestCancellable: true });
+    expect(releaseFormerGuests.mock.calls).toEqual([[GAME_ID]]);
+  });
+
+  it.each([
+    ['your own request', { status: 'pending', team_request_id: null, is_team_captain: false, brought_by_user_id: null }],
+    ['an answered request', { status: 'rejected', team_request_id: null, is_team_captain: false, brought_by_user_id: 'h' }],
+    ['no request', null],
+  ])('%s: nobody to let go', async (_name, row) => {
+    answers.game_registration_requests = { data: row };
+    await loadSignupFacts(GAME, ME);
+    expect(releaseFormerGuests).not.toHaveBeenCalled();
   });
 
   it('a failed read of the captain throws', async () => {

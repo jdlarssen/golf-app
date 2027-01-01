@@ -4,6 +4,7 @@ import {
   type PendingRequestRow,
   type PendingRequestView,
 } from '@/app/[locale]/signup/[shortId]/pendingRequestView';
+import { releaseFormerGuests } from '@/lib/games/formerGuests';
 import { inBundle } from '@/lib/games/roundBundle';
 import { readFriendIds } from '@/lib/friends/getFriendIds';
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -74,13 +75,12 @@ export async function loadSignupFacts(
     .maybeSingle<{ game_id: string }>();
   if (playerError) throw playerError;
 
-  const { data: request, error: requestError } = await admin
-    .from('game_registration_requests')
-    .select('status, team_request_id, is_team_captain, brought_by_user_id')
-    .eq('game_id', game.id)
-    .eq('user_id', userId)
-    .maybeSingle<RequestRow>();
-  if (requestError) throw requestError;
+  let request = await readRequest(game.id, userId);
+  // #3174: a guest who has got an account is an ordinary player, with a request of their own.
+  if (request?.status === 'pending' && request.brought_by_user_id) {
+    await releaseFormerGuests(game.id);
+    request = await readRequest(game.id, userId);
+  }
 
   if (player == null && request) {
     request.captain_status = await readCaptainStatus(request);
@@ -100,6 +100,17 @@ export async function loadSignupFacts(
     isFull,
     seats,
   };
+}
+
+async function readRequest(gameId: string, userId: string): Promise<RequestRow | null> {
+  const { data, error } = await getAdminClient()
+    .from('game_registration_requests')
+    .select('status, team_request_id, is_team_captain, brought_by_user_id')
+    .eq('game_id', gameId)
+    .eq('user_id', userId)
+    .maybeSingle<RequestRow>();
+  if (error) throw error;
+  return data;
 }
 
 /**
