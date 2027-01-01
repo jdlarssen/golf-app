@@ -161,7 +161,7 @@ import { useOnResume } from '../lib/useOnResume';
 import { useRepeatWhileFocused } from '../lib/useRepeatWhileFocused';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../theme';
+import { DISC_TEXT_CAP, FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../theme';
 import { SearchScrollView } from '../components/KeyboardInset';
 import { useWrappingRow } from '../components/LineText';
 import { NoticeText } from '../components/NoticeText';
@@ -1451,7 +1451,7 @@ function ConfirmStep({
                 accessibilityElementsHidden
                 importantForAccessibility="no-hide-descendants"
               >
-                <Text style={[styles.stepDigit, { color: colors.primary }]}>{index + 1}</Text>
+                <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.stepDigit, { color: colors.primary }]}>{index + 1}</Text>
               </View>
               <Text style={[styles.stepText, { color: colors.text }]}>{line}</Text>
             </View>

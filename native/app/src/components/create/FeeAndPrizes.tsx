@@ -15,7 +15,7 @@ import { MAX_ENTRY_FEE_KR } from '../../../../../lib/games/gamePayload';
 import { sideLabel } from '../../../../../lib/games/sideLabel';
 import type { AppGameMode } from '../../lib/appFormats';
 import { PRIZE_TEXT, WIZARD_FEE_TEXT } from '../../lib/paymentCopy';
-import { FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
+import { DISC_TEXT_CAP, FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
 import { Field } from './primitives';
 
 /** Det arrangøren har skrevet, som råtekst til publisering (som `SetupText`). */
@@ -164,7 +164,7 @@ export function FeeAndPrizes({
                     <View style={styles.slotHead}>
                       {slot.category === 'placement' ? (
                         <View style={[styles.medal, { backgroundColor: medalFill[slot.position] }]}>
-                          <Text style={[styles.medalText, { color: medalInk }]}>{slot.position}</Text>
+                          <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.medalText, { color: medalInk }]}>{slot.position}</Text>
                         </View>
                       ) : null}
                       <Text style={[styles.slotLabel, { color: colors.text }]}>{label}</Text>

@@ -19,7 +19,7 @@ import type { HomeCard, LastRoundScore } from '../../data/homeList';
 import { ballTitle } from '../../lib/ballTitle';
 import { MINI_CUP_TEXT } from '../../lib/miniCupCopy';
 import { HOME_TEXT, bruttoText, finishedResultText, pointsText } from '../../lib/homeCopy';
-import { FONTS, fraunces, TAP, useTheme } from '../../theme';
+import { DISC_TEXT_CAP, FONTS, fraunces, TAP, useTheme } from '../../theme';
 import { ChevronIcon, MedalDisc, PokalIcon } from '../icons/Icons';
 
 /** Tallet i medaljongen, eller `null` når runden ikke har en plass (matchplay). */
@@ -95,6 +95,7 @@ export function LastRoundCard({
           )}
           {rank !== null ? (
             <Text
+              maxFontSizeMultiplier={DISC_TEXT_CAP}
               style={[styles.medalText, { color: win ? colors.onAccent : colors.text }]}
             >
               {rank}

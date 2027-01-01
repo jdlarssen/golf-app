@@ -66,6 +66,13 @@ describe('SummaryStep — «Minn gjengen på runden»', () => {
     detail: '09:00 på Byneset North. Gul tee, og du går ut i flight 1 med Marte, Jonas og Anders.',
   };
 
+  it('tidspunktet går ned på neste linje når det ikke får plass ved siden av avsenderen', async () => {
+    await render(
+      <SummaryStep {...base} canPublish eveningReminder={{ value: true, onChange: jest.fn(), preview }} />,
+    );
+    expect(screen.getByTestId('create-evening-reminder-head')).toHaveStyle({ flexDirection: 'row', flexWrap: 'wrap' });
+  });
+
   it('på fra start: bryteren, kvelden og varselet slik spillerne får det', async () => {
     await render(
       <SummaryStep {...base} canPublish eveningReminder={{ value: true, onChange: jest.fn(), preview }} />,

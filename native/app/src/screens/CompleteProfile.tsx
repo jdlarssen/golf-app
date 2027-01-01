@@ -174,8 +174,8 @@ export function CompleteProfile({
               <View
                 style={[styles.dateBox, { backgroundColor: withAlpha(colors.onStrongWarm, 0.12) }]}
               >
-                <Text style={[styles.dateDay, { color: colors.onStrongWarm }]}>{date.day}</Text>
-                <Text style={[styles.dateMonth, { color: colors.onStrongWarm }]}>{date.month}</Text>
+                <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.dateDay, { color: colors.onStrongWarm }]}>{date.day}</Text>
+                <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.dateMonth, { color: colors.onStrongWarm }]}>{date.month}</Text>
               </View>
             ) : null}
             <View style={styles.gameText}>

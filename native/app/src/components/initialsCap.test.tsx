@@ -4,6 +4,7 @@
 import { render } from '@testing-library/react-native';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { textsInFixedBoxes } from '../test/fixedBoxes';
 import { textsAbove } from '../test/textCaps';
 import { DISC_TEXT_CAP } from '../theme';
 import { TeamDisc } from './signup/TeamParts';
@@ -56,6 +57,15 @@ it('et tegn i en rute med fast mål har alltid et tak på skriften', () => {
   );
   expect(found.length).toBeGreaterThan(14);
   expect(found.filter(({ where, text }) => !HAS_CAP.test(text) && ![...GROWS, ...LATER].includes(where)).map(({ where }) => where)).toEqual([]);
+});
+
+// #3199: tallet i medaljen falt ut av sirkelen. Søket over ser etter tegn, ikke etter tall fra data.
+it('en tekst i en rute med fast bredde og høyde har alltid et tak på skriften', () => {
+  const found = files(SRC).flatMap((path) =>
+    textsInFixedBoxes(readFileSync(path, 'utf8')).map((text) => ({ ...text, where: relative(SRC, path) })),
+  );
+  expect(found.length).toBeGreaterThan(50);
+  expect(found.filter(({ where, capped }) => !capped && !LATER.includes(where)).map(({ where, line, text }) => `${where}:${line} ${text}`)).toEqual([]);
 });
 
 // Lagskiva får bokstavene som `label`, så søket over ser dem ikke.
