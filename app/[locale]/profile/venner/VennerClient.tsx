@@ -4,6 +4,7 @@ import { useActionState, useEffect, useId, useRef, useState, type FormEvent, typ
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { SubmitButton as UiSubmitButton } from '@/components/ui/SubmitButton';
+import { useReceipt } from '@/components/ui/useReceipt';
 import type { RefusedEmail } from './actions';
 
 type AddByEmailAction = (previous: RefusedEmail | null, formData: FormData) => Promise<RefusedEmail | null>;
@@ -86,7 +87,7 @@ export function GetTheGangCard({
   ownInitials: string;
   /** `null` when the friend code could not be read. */
   sharePath: string | null;
-  /** The banner for what was done last. It goes when an address is refused. */
+  /** The banner for what was done last. {@link useReceipt} says when it shows. */
   receipt?: ReactNode;
   addByEmailAction: AddByEmailAction;
   text: {
@@ -106,6 +107,7 @@ export function GetTheGangCard({
 }) {
   const [emailOpen, setEmailOpen] = useState(false);
   const [refused, formAction] = useActionState(addByEmailAction, null);
+  const shownReceipt = useReceipt(refused, receipt);
   const fieldRef = useRef<HTMLInputElement>(null);
   const regionId = useId();
   const titleId = useId();
@@ -119,7 +121,7 @@ export function GetTheGangCard({
 
   return (
     <>
-      {!refused && receipt}
+      {shownReceipt}
       <section
         aria-labelledby={titleId}
         data-focus-surface="strong"
