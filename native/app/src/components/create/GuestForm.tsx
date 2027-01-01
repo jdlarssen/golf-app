@@ -12,8 +12,9 @@
 // feltene. Det som er skrevet, eier siden (`useTypedGuest`). Er ingenting endret når arrangøren legger til, brukes den samme gjesten, og
 // ingen ny lages.
 //
-// Tee-kategorien klemmes ved lesing, som på nettet (#2437): skjemaet viser og
-// sender en kategori teen rater, også når teen bare har dame- eller juniorsett.
+// Tee-kategorien klemmes ved lesing, som på nettet (#2437): skjemaet viser en
+// kategori teen rater, og plassen i runden får den. Gjesten selv beholder sin egen
+// (#3174), så den er riktig i neste runde.
 //
 // Målene er tegningens (`Nyttspill-4-tee-gjest`): kortet 16 i hjørnene og 14
 // inni, feltene 50 høye, en valgt kategori fylt med skoggrønt, og knappen en
@@ -68,7 +69,7 @@ export function GuestForm({
   testID?: string;
 }) {
   const { colors, ui } = useTheme();
-  const { name, hcp, tee, setTee, change, nameRef, hcpRef, again, pick: fill, clear, isTyped, stopped } = typed;
+  const { name, hcp, tee, ownTee, setTee, change, nameRef, hcpRef, again, pick: fill, clear, isTyped, stopped } = typed;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // `busy` er først låst når den er tegnet; refen stopper trykk nummer to før det.
@@ -101,18 +102,19 @@ export function GuestForm({
     setBusy(true);
     setError(null);
     try {
-      const key = `${name.trim()}|${hcp.trim()}|${teeShown}`;
+      const stored = ownTee ?? teeShown;
+      const key = `${name.trim()}|${hcp.trim()}|${stored}`;
       const result = again
-        ? ({ ok: true, guest: { ...again, ...guestTeeDb(again.tee), tee: teeShown } } as const)
+        ? ({ ok: true, guest: { ...again, ...guestTeeDb(again.tee) } } as const)
         : made?.key === key
           ? ({ ok: true, guest: made.guest } as const)
-          : await createGuest({ name, hcp, tee: teeShown });
+          : await createGuest({ name, hcp, tee: stored });
       if (!result.ok) {
         setError(describeCreateGuestFailure(result.reason));
         return;
       }
       const more = guestsToOffer(earlier, [...inRound, result.guest]).length > 0;
-      const next = await onAdded(result.guest, more);
+      const next = await onAdded({ ...result.guest, tee: teeShown }, more);
       setMade(next ? { key, guest: result.guest } : null);
       if (next) {
         setError(next);

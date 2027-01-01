@@ -6,6 +6,7 @@ export const EMPTY_TYPED_GUEST: TypedGuest = {
   name: '',
   hcp: '',
   tee: 'M',
+  ownTee: null,
   setTee: () => {},
   change: () => {},
   nameRef: { current: null },

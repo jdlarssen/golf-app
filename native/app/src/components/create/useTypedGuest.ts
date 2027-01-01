@@ -13,7 +13,8 @@ import { useShowOnScreen } from '../KeyboardInset';
 export function useTypedGuest() {
   const [name, setName] = useState('');
   const [hcp, setHcp] = useState('');
-  const [tee, setTee] = useState<GuestTee>('M');
+  const [ownTee, setTee] = useState<GuestTee | null>(null);
+  const tee = ownTee ?? 'M';
   const [picked, setPicked] = useState<EarlierGuest | null>(null);
   const [stopped, setStopped] = useState<'name' | 'hcp' | null>(null);
   const [stops, setStops] = useState(0);
@@ -30,6 +31,11 @@ export function useTypedGuest() {
     hcp,
     /** Det arrangøren valgte, ikke det teen klemmer det til: en annen bane gir ikke en ny gjest. */
     tee,
+    /**
+     * Gjestens egen kategori: fra gjesten som er valgt, eller valgt i skjemaet. `null` når ingen
+     * har valgt, og da er den skjemaet viser, gjestens.
+     */
+    ownTee,
     setTee,
     change,
     nameRef,
@@ -47,7 +53,7 @@ export function useTypedGuest() {
       setPicked(null);
       setName('');
       setHcp('');
-      setTee('M');
+      setTee(null);
       setStopped(null);
     },
     isTyped: name.trim() !== '' || hcp.trim() !== '',
