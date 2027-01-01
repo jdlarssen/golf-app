@@ -11,7 +11,6 @@ import {
 import { holeCountForRange, isHoleInRange } from '@/lib/games/holeScope';
 import type { HoleCounts } from '@/lib/games/finishGaps';
 import { undeliveredBack9SiblingUserIds } from '@/lib/games/segmentSibling';
-import { undeliveredFrontNineCards } from './segmentCards';
 import { filledHolesByPlayer } from '@/lib/games/filledHoles';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
@@ -219,8 +218,6 @@ async function loadReminderContext(
   // round). Exclude them here. The set has one home (#2200), shared with the
   // delivery-reminder sweep; non-split games skip it entirely.
   const undeliveredSiblingUserIds = await undeliveredBack9SiblingUserIds(admin, game);
-  // #3174: on holes 10–18, a player with holes 1–9 left is not finished yet.
-  const frontNineCards = await undeliveredFrontNineCards(admin, game);
 
   // #1009: gjester purres ikke — plassholder-adressen kan ikke motta mail, og
   // gjesten kan ikke levere selv. Kortet leveres av den som fører det, fra
@@ -231,7 +228,6 @@ async function loadReminderContext(
     filledByUser,
     expectedHoles,
     undeliveredSiblingUserIds,
-    frontNineCards,
   };
 
   return {
