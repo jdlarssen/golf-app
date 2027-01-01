@@ -104,13 +104,13 @@ describe('a card', () => {
 
   it('says a sentence without its full stop when more comes after it', async () => {
     const tree = await treeOf(round1(8, [{ strokes: { a3: 4, a4: 4 } }]));
-    expect(tree.columns[0].matches[1].label).toBe('Kvartfinale: Bo mot Cato, Bo vant, Likt, Bo står først i oppsettet, ball A, kl. 08:10');
+    expect(tree.columns[0].matches[1].label).toBe('Kvartfinale: Bo mot Cato, Bo vant, Likt, Hull 1–9, Bo står først i oppsettet, ball A, kl. 08:10');
   });
 
   it('says who the organiser chose, and leads to the choice', async () => {
     const balls = round1(8, [{ status: 'active', holes: 0, awarded: [{ match: 'sf1', seat: 2 }] }, { status: 'active' }]);
     const [chosen, open] = (await treeOf(balls, { canManage: true })).columns[0].matches;
-    expect(chosen).toMatchObject({ result: null, label: 'Kvartfinale: Anna mot Dina, Dina vant, Avgjort av arrangøren, ball A, kl. 08:10' });
+    expect(chosen).toMatchObject({ result: null, label: 'Kvartfinale: Anna mot Dina, Dina vant, Hull 1–9, Avgjort av arrangøren, ball A, kl. 08:10' });
     expect(chosen.sides![0]).toMatchObject({ name: 'Dina', won: true });
     expect(open.decide).toMatchObject({ gameId: 'r1-1', matchId: 'sf2', text: 'Avgjør matchen' });
   });
