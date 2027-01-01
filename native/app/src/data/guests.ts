@@ -14,6 +14,8 @@
 //     200 { id, name, hcp_index, tee, gender, level }
 //     400 guest_invalid_name | guest_invalid_hcp | guest_invalid_tee | blocked_word
 //     401 unauthorized · 429 rate_limited · 500 guest_auth_create_failed
+//   GET /api/games/guests (#3174)
+//     200 { guests: [{ id, name, hcp_index, tee }] } · 401 unauthorized · 500 guests_read_failed
 //   POST /api/games/{id}/guest-players { players: [{ user_id, team_number, flight_number, tee }] }
 //     200 { added } · 400 invalid_body · 401 unauthorized
 //     403 forbidden | not_guest | foreign_guest · 404 not_found
@@ -25,6 +27,7 @@
 //
 // Vakt-rekkefølgen (nett → adresse → token → kall) er `webApi.ts` sin. Ingen
 // bruker-tekst her: `guestCopy.ts` eier setningene.
+import type { EarlierGuest } from '../../../../lib/games/earlierGuests';
 import { parseGuestProfile, type GuestTee } from '../../../../lib/games/guestProfile';
 import { callWebRoute, refusalCode, type WebApiFailure } from './webApi';
 
@@ -75,6 +78,29 @@ function readGuest(body: Record<string, unknown>): CreatedGuest | null {
     gender: typeof gender === 'string' ? gender : null,
     level: typeof level === 'string' ? level : null,
   };
+}
+
+function readEarlierGuest(raw: unknown): EarlierGuest | null {
+  if (raw === null || typeof raw !== 'object') return null;
+  const { id, name, hcp_index: hcpIndex, tee } = raw as Record<string, unknown>;
+  if (typeof id !== 'string' || typeof name !== 'string' || typeof hcpIndex !== 'number') return null;
+  if (tee !== 'M' && tee !== 'D' && tee !== 'J') return null;
+  return { id, name, hcpIndex, tee };
+}
+
+/**
+ * Gjestene den innloggede har hatt med før (#3174). Lista er en snarvei over
+ * skjemaet, så alt annet enn et godt svar gir en tom liste: uten nett, med en
+ * eldre server og ved en feil er skjemaet som uten lista.
+ */
+export async function fetchEarlierGuests(): Promise<EarlierGuest[]> {
+  try {
+    const call = await callWebRoute('/api/games/guests', 'GET');
+    if (!call.ok || call.status !== 200 || !Array.isArray(call.body.guests)) return [];
+    return call.body.guests.flatMap((raw: unknown) => readEarlierGuest(raw) ?? []);
+  } catch {
+    return [];
+  }
 }
 
 /**

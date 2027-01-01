@@ -7,7 +7,8 @@ import { getAdminClient } from '@/lib/supabase/admin';
 // «Legg til gjest» under «Spillere» (#3174): a player without an account, on the
 // cup's list with a team and a group. The rules are in `lib/cup/cupGuests.ts`.
 //
-// WIRE: POST CupGuestBody { name, hcp, tee: 'M' | 'D' | 'J', teamNumber: 1 | 2, groupNumber: number | null }
+// WIRE: POST CupGuestBody { name, hcp, tee: 'M' | 'D' | 'J', teamNumber: 1 | 2, groupNumber: number | null, guestId?: string }
+//   `guestId` is a guest from before. Used again when nothing was changed, else a new guest is made.
 //   200 { ok: true, userId } · 400 invalid_request | guest_invalid_name | guest_invalid_hcp | guest_invalid_tee
 //   401 unauthorized · 403 not_manager · 404 not_found
 //   409 not_draft | too_many_players | invalid_group | group_full | blocked_word
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
     const gate = await requireCupManager(request, id);
     if (!gate.ok) return gate.response;
 
-    const { name, hcp, tee, teamNumber, groupNumber } = await jsonObject(request);
+    const { name, hcp, tee, teamNumber, groupNumber, guestId } = await jsonObject(request);
     if (
       (teamNumber !== 1 && teamNumber !== 2) ||
       (groupNumber !== undefined && groupNumber !== null && typeof groupNumber !== 'number')
@@ -36,6 +37,7 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
       groupId: gate.groupId,
       actor: { userId: gate.userId, isAdmin: gate.isAdmin },
       guest: { name, hcp, tee },
+      ...(typeof guestId === 'string' && { guestId }),
       teamNumber,
       groupNumber: groupNumber ?? null,
     });

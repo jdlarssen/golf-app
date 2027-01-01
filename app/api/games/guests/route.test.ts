@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { createAdminClientMock } from '@/lib/supabase/testing/adminClientMock';
+import { createAdminClientMock, type QueryResponse } from '@/lib/supabase/testing/adminClientMock';
 
 /**
  * Type A (#3097): «+ Gjest» from the native app makes the shadow user here.
@@ -16,10 +16,14 @@ const ORGANISER = '11111111-1111-1111-1111-111111111111';
 const GUEST = '44444444-4444-4444-4444-444444444444';
 const TOKEN = 'token-arrangor';
 
+/** What the read of the caller's guests answers. */
+let listed: QueryResponse = { data: [] };
+
 const fake = createAdminClientMock({
   tokens: { [TOKEN]: ORGANISER },
-  respond: () => {
-    throw new Error('the route reads nothing itself');
+  respond: (op) => {
+    if (op.table === 'users' && op.kind === 'select') return listed;
+    throw new Error('POST reads nothing itself');
   },
 });
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => fake.client }));
@@ -37,7 +41,7 @@ vi.mock('@/lib/admin/rateLimit', () => ({
 }));
 
 import { NextRequest } from 'next/server';
-import { POST } from './route';
+import { GET, POST } from './route';
 
 function request({ token, body }: { token?: string; body?: unknown } = {}) {
   const headers: Record<string, string> = { 'content-type': 'application/json' };
@@ -59,6 +63,65 @@ beforeEach(() => {
     ok: true,
     userId: GUEST,
     placeholderEmail: 'gjest+x@guest.tornygolf.no',
+  });
+});
+
+describe('GET /api/games/guests', () => {
+  const list = (token?: string) =>
+    GET(new NextRequest('http://localhost/api/games/guests', token ? { headers: { authorization: token } } : undefined));
+  const guest = (id: string, name: string, hcp_index: string, at: string | null, over = {}) => ({
+    id,
+    name,
+    hcp_index,
+    gender: 'mens',
+    level: 'normal',
+    game_players: at ? [{ games: { id: `round-${at}`, created_at: at } }] : [],
+    tournament_participants: [],
+    ...over,
+  });
+
+  it('the caller’s own guests, newest first, and nothing private', async () => {
+    listed = {
+      data: [
+        guest('bo', 'Bo', '18.4', '2026-12-01T10:00:00Z'),
+        guest('anna', 'Anna', '24.6', '2026-12-20T10:00:00Z', { gender: 'ladies' }),
+        guest('cato', 'Cato', '-2.0', null, {
+          gender: null,
+          level: 'junior',
+          tournament_participants: [{ tournament_id: 'cup', created_at: '2026-12-10T10:00:00Z' }],
+        }),
+        guest('never', 'Aldri', '10.0', null),
+      ],
+    };
+    const res = await list(`Bearer ${TOKEN}`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      guests: [
+        { id: 'anna', name: 'Anna', hcp_index: 24.6, tee: 'D' },
+        { id: 'cato', name: 'Cato', hcp_index: -2, tee: 'J' },
+        { id: 'bo', name: 'Bo', hcp_index: 18.4, tee: 'M' },
+      ],
+    });
+    const [read] = fake.ops;
+    expect(read.columns).not.toContain('email');
+    expect(read.filters).toEqual([
+      { op: 'eq', column: 'guest_created_by', value: ORGANISER },
+      { op: 'eq', column: 'is_guest', value: true },
+      { op: 'is', column: 'deleted_at', value: null },
+    ]);
+  });
+
+  it('without a token: 401, and nothing is read', async () => {
+    expect((await list()).status).toBe(401);
+    expect(fake.ops).toEqual([]);
+  });
+
+  it('a failed read: 500', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    listed = { data: null, error: { message: 'boom' } };
+    const res = await list(`Bearer ${TOKEN}`);
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'guests_read_failed' });
   });
 });
 

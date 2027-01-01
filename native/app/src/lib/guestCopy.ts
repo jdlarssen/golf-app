@@ -34,6 +34,9 @@ export const GUEST_FORM = {
   submitPending: 'Legger til …',
 } as const;
 
+/** Lista over skjemaet (#3174). App-egen til nettsiden får den samme. */
+export const EARLIER_GUESTS_HEADING = 'Gjester fra før';
+
 /** De stiplede kortene og linja under, fra `wizard.sections.players.grid`. */
 export const PLAYER_GRID = {
   guest: 'Gjest',

@@ -406,9 +406,10 @@ export function PlayersStep({
           kicker
           teeAvailability={teeAvailability}
           disabled={atCap}
-          onAdded={(guest) => {
+          inRound={guests}
+          onAdded={(guest, more) => {
             onAddGuest(guest);
-            setOpenForm(null);
+            if (!more) setOpenForm(null);
           }}
         />
       ) : null}

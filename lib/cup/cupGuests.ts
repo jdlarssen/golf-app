@@ -7,6 +7,7 @@ import {
   parseGuestProfile,
   type GuestValidationError,
 } from '@/lib/games/createGuestPlayer';
+import { canUseGuestAgain } from '@/lib/games/myGuests';
 import { playerName } from '@/lib/names/playerName';
 import { groupPlacementError, type CupTeam, type GroupPlacementError } from './cupGroups';
 import { exceedsPersonalPlayerCap } from './limits';
@@ -50,9 +51,13 @@ export type AddCupGuestError =
   | 'guest_add_failed';
 
 /**
- * «Legg til gjest»: a new guest, on the list with a team and a group. The caller
- * has checked that the actor runs the cup. The guest is made last of all, and
- * deleted again if the list refuses them, so a failure leaves nothing behind.
+ * «Legg til gjest»: a guest on the list with a team and a group. The caller has
+ * checked that the actor runs the cup. The guest is made last of all, and deleted
+ * again if the list refuses them, so a failure leaves nothing behind.
+ *
+ * `guestId` is a guest from before. If the actor can use them again they go on the
+ * list as they are, and they are never deleted here: they have other rounds.
+ * Otherwise a new guest is made.
  *
  * Two organisers who take the last seat at the same moment can both get it. The
  * round setup then fills the group with two from each team and leaves one out,
@@ -66,6 +71,7 @@ export async function addCupGuest(
     groupId: string | null;
     actor: { userId: string; isAdmin: boolean };
     guest: { name: unknown; hcp: unknown; tee: unknown };
+    guestId?: string | null;
     teamNumber: CupTeam;
     groupNumber: number | null;
   },
@@ -87,6 +93,11 @@ export async function addCupGuest(
   if (!cupRes.data) return refuse('not_found');
   if (cupRes.data.status !== 'draft') return refuse('not_draft');
 
+  const { guestId } = args;
+  const again = guestId && (await canUseGuestAgain(actor.userId, guestId, args.guest)) ? guestId : null;
+  // The answer to the first tap was lost, and this is the second.
+  if (again && listRes.data.some((row) => row.user_id === again)) return { ok: true, userId: again };
+
   if (!groupId && exceedsPersonalPlayerCap(listRes.data.length + 1, actor.isAdmin)) return refuse('too_many_players');
   const misplaced = groupPlacementError(
     listRes.data.map((row) => ({
@@ -99,18 +110,29 @@ export async function addCupGuest(
   );
   if (misplaced) return refuse(misplaced);
 
+  const putOnList = (userId: string) =>
+    admin.from('tournament_participants').insert({
+      tournament_id: tournamentId,
+      user_id: userId,
+      team_number: teamNumber,
+      group_number: groupNumber,
+    });
+  if (again) {
+    const { error } = await putOnList(again);
+    if (error && error.code !== '23505') {
+      console.error('[cup] addCupGuest insert failed', { tournamentId, error });
+      return refuse('guest_add_failed');
+    }
+    return { ok: true, userId: again };
+  }
+
   const allowed = await consumeAdminInviteRateLimit({ adminId: actor.userId, ip: await getClientIp() });
   if (!allowed) return refuse('rate_limited');
 
   const created = await createGuestUser(parsed.profile, { createdBy: actor.userId });
   if (!created.ok) return refuse(created.error === 'blocked_word' ? 'blocked_word' : 'guest_add_failed');
 
-  const { error: insertError } = await admin.from('tournament_participants').insert({
-    tournament_id: tournamentId,
-    user_id: created.userId,
-    team_number: teamNumber,
-    group_number: groupNumber,
-  });
+  const { error: insertError } = await putOnList(created.userId);
   if (insertError) {
     console.error('[cup] addCupGuest insert failed', { tournamentId, error: insertError });
     const { error: undoError } = await admin.auth.admin.deleteUser(created.userId);
