@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { PushToggle } from './PushToggle';
 import type { PushState } from '@/lib/pwa/push';
 import type { DevicePlatform } from '@/lib/pwa/detect';
@@ -59,5 +59,36 @@ describe('PushToggle says where the block sits (#3199)', () => {
     mocks.getPushState.mockResolvedValue('off');
     render(<PushToggle />);
     expect(await screen.findByText(note)).toBeInTheDocument();
+  });
+});
+
+describe('PushToggle says so when the change did not go through (#3199)', () => {
+  beforeEach(() => vi.spyOn(console, 'error').mockImplementation(() => {}));
+  const FAILED = 'Fikk ikke lagret. Prøv igjen.';
+
+  it('turning on: the switch stays off with the reason, and the next try clears it', async () => {
+    mocks.getPushState.mockResolvedValue('off');
+    mocks.enablePush.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce('on');
+    render(<PushToggle />);
+    const control = await screen.findByRole('switch');
+    fireEvent.click(control);
+    expect(await screen.findByText(FAILED)).toHaveAttribute('role', 'status');
+    expect(control).not.toBeChecked();
+    expect(control).not.toBeDisabled();
+
+    fireEvent.click(control);
+    await vi.waitFor(() => expect(control).toBeChecked());
+    expect(screen.queryByText(FAILED)).toBeNull();
+  });
+
+  // The browser lets go of the subscription before the server forgets it.
+  it('turning off: the switch shows what the browser says now', async () => {
+    mocks.getPushState.mockResolvedValueOnce('on').mockResolvedValueOnce('off');
+    mocks.disablePush.mockRejectedValueOnce(new Error('down'));
+    render(<PushToggle />);
+    const control = await screen.findByRole('switch');
+    fireEvent.click(control);
+    expect(await screen.findByText(FAILED)).toBeInTheDocument();
+    await vi.waitFor(() => expect(control).not.toBeChecked());
   });
 });

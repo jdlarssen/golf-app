@@ -27,6 +27,7 @@ export function PushNudge({
   const [show, setShow] = useState(false);
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!isStandalone()) {                  // installed PWA only
@@ -72,6 +73,9 @@ export function PushNudge({
       const next = await enablePush(savePushSubscription, registerApnsToken);
       if (next === 'on') { setDone(true); dismiss(); }
       else setShow(false); // blocked/denied — the profile row explains it
+    } catch (err) {
+      console.error('[push] nudge failed', err);
+      setFailed(true);
     } finally {
       setBusy(false);
     }
@@ -105,6 +109,11 @@ export function PushNudge({
     <div className="@container mb-4 rounded-xl border border-accent/40 bg-accent/10 p-4">
       <p className="font-medium text-sm text-text">{t('nudgeTitle')}</p>
       <p className="text-xs text-text mt-0.5 leading-relaxed">{t('nudgeBody')}</p>
+      {failed && (
+        <p role="status" className="mt-1 font-sans text-[12px] text-danger">
+          {t('toggleFailed')}
+        </p>
+      )}
       {/* Large text: each button gets a line of its own. */}
       <div className="mt-3 flex gap-2 @max-[13rem]:flex-wrap">
         <button

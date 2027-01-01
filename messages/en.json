@@ -8182,6 +8182,7 @@
     "on": "On · this device",
     "enable": "Turn on notifications",
     "permissionNote": "Your phone will ask for permission once.",
+    "toggleFailed": "Could not save. Try again.",
     "permissionNoteBrowser": "Your browser will ask for permission once.",
     "blockedTitle": "Notifications are blocked on your phone",
     "blockedIntro": "You turned off notifications for Tørny earlier. Here's how to turn them back on:",

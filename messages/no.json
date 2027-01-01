@@ -8182,6 +8182,7 @@
     "on": "På · denne enheten",
     "enable": "Slå på varsler",
     "permissionNote": "Telefonen spør deg om lov én gang.",
+    "toggleFailed": "Fikk ikke lagret. Prøv igjen.",
     "permissionNoteBrowser": "Nettleseren spør deg om lov én gang.",
     "blockedTitle": "Varsler er blokkert i telefonen",
     "blockedIntro": "Du har slått av varsler for Tørny tidligere. Slik slår du dem på igjen:",
