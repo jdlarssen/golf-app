@@ -518,7 +518,11 @@ describe('row checks and game caches (audit 2026-11-20)', () => {
   it('deleteCourse: a delete that removed 0 rows while the course is still there says delete_failed', async () => {
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: true, email: 'admin@example.com', name: 'Jørgen' }, error: null },
+      // games, leagues, league_rounds: no usage
+      { count: 0, error: null },
       { data: [], error: null },
+      { data: [], error: null },
+      // courses.delete: 0 rows
       { data: [], error: null },
       // follow-up read: the course still exists (RLS refused the delete)
       { data: { id: courseId }, error: null },
@@ -537,7 +541,11 @@ describe('deleteCourse — already gone', () => {
   it('a delete that removed 0 rows because the course was already gone says deleted', async () => {
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: true, email: 'admin@example.com', name: 'Jørgen' }, error: null },
+      // games, leagues, league_rounds: no usage
+      { count: 0, error: null },
       { data: [], error: null },
+      { data: [], error: null },
+      // courses.delete: 0 rows
       { data: [], error: null },
       // follow-up read: no course
       { data: null, error: null },
@@ -556,7 +564,9 @@ describe('deleteCourse — admin path', () => {
     supabaseMock = buildSupabaseMock([
       // loadRole: users.is_admin lookup
       { data: { is_admin: true, email: 'admin@example.com', name: 'Jørgen' }, error: null },
-      // games.select — no usage
+      // games, leagues, league_rounds: no usage
+      { count: 0, error: null },
+      { data: [], error: null },
       { data: [], error: null },
       // courses.delete (admin uses request-scoped supabase as writeClient)
       { data: [{ id: courseId }], error: null },
@@ -584,18 +594,25 @@ describe('deleteCourse — admin path', () => {
     expect(archiveCourseCardsMock).toHaveBeenCalledWith(courseId);
   });
 
-  it('admin blocked by in_use guard: redirects, no delete', async () => {
+  // #3192: a round, a league and a league round all hold on to the course.
+  it.each([
+    ['a round', { count: 1 }, { data: [] }, { data: [] }, 'in_use'],
+    ['a league', { count: 0 }, { data: [{ id: 'l1' }] }, { data: [] }, 'in_use'],
+    ['a league round', { count: 0 }, { data: [] }, { data: [{ league_id: 'l1' }] }, 'in_use'],
+    ['a failed read', { count: 0 }, { data: [] }, { data: null, error: { message: 'nede' } }, 'delete_failed'],
+  ])('%s: redirects, no delete', async (_who, games, leagues, leagueRounds, code) => {
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: true, email: 'admin@example.com', name: 'Jørgen' }, error: null },
-      // games.select — usage found
-      { data: [{ id: 'game-1' }], error: null },
+      { error: null, ...games },
+      { error: null, ...leagues },
+      { error: null, ...leagueRounds },
     ]);
     setupAdminAuth();
 
     const { deleteCourse } = await import('./actions');
 
     await expect(deleteCourse(courseId)).rejects.toBeInstanceOf(RedirectError);
-    expect(lastRedirect()).toBe('/admin/courses?error=in_use');
+    expect(lastRedirect()).toBe(`/admin/courses?error=${code}`);
 
     const deleteCalls = supabaseMock.__fromCalls.filter(
       (c) => c.method === 'delete',

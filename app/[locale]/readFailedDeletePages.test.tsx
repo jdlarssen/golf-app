@@ -1,3 +1,5 @@
+import type { ReactElement } from 'react';
+import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAdminClientMock, type QueryOp } from '@/lib/supabase/testing/adminClientMock';
 
@@ -11,6 +13,7 @@ import { createAdminClientMock, type QueryOp } from '@/lib/supabase/testing/admi
 class NotFound extends Error {}
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ prefetch: () => {} }),
   notFound: () => {
     throw new NotFound('NEXT_NOT_FOUND');
   },
@@ -22,6 +25,10 @@ vi.mock('@/i18n/navigation', () => ({
   redirect: ({ href }: { href: string }) => {
     throw new Error(`redirect ${href}`);
   },
+}));
+vi.mock('next-intl', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next-intl')>()),
+  useTranslations: () => (k: string) => k,
 }));
 vi.mock('next-intl/server', () => ({
   getTranslations: async () => Object.assign((k: string) => k, { has: () => true, rich: (k: string) => k }),
@@ -61,10 +68,13 @@ const ROWS: Record<string, unknown> = {
 
 /** The table whose read fails or finds nothing in this test. */
 let broken: { table: string; how: 'fails' | 'no row' } | null;
+/** Rows that replace the default answer in this test. */
+let found: Record<string, unknown[]>;
 const fake = createAdminClientMock({
   tokens: {},
   respond: (op: QueryOp) => {
     if (op.table === broken?.table) return broken.how === 'fails' ? { data: null, error: FAILED, count: null } : { data: null };
+    if (found[op.table]) return { data: found[op.table], count: found[op.table].length };
     if (op.single) return { data: ROWS[op.table] ?? null };
     return { data: op.table === 'league_rounds' ? [{ id: 'r1' }] : [], count: 1 };
   },
@@ -113,7 +123,7 @@ const rows: Row[] = [
     name: '/admin/courses/[id]/slett',
     open: (id) => page(import('./admin/courses/[id]/slett/page'), id),
     main: 'courses',
-    counts: ['course_holes', 'tee_boxes', 'games'],
+    counts: ['course_holes', 'tee_boxes', 'games', 'leagues', 'league_rounds'],
   },
   {
     name: '/admin/spillere/[id]/slett',
@@ -137,6 +147,7 @@ const rows: Row[] = [
 
 beforeEach(() => {
   broken = null;
+  found = {};
   fake.reset();
 });
 
@@ -158,5 +169,39 @@ describe.each(rows)('$name', ({ open, main, counts }) => {
   it('a link that is not an id: «finnes ikke», without reading', async () => {
     await expect(open('not-a-uuid')).rejects.toBeInstanceOf(NotFound);
     expect(fake.ops).toEqual([]);
+  });
+});
+
+/**
+ * #3192: a course that a round or a league uses cannot be deleted. The page says
+ * so, and the delete button is not there. `deleteCourse` asks the same question.
+ */
+describe('/admin/courses/[id]/slett: what holds on to the course', () => {
+  const open = () => page(import('./admin/courses/[id]/slett/page'), ID) as Promise<ReactElement>;
+  const deleteButton = () => screen.queryByRole('button', { name: 'submitButton' });
+
+  it('nobody uses it: the delete button is there', async () => {
+    found = { games: [], leagues: [], league_rounds: [] };
+    render(await open());
+    expect(deleteButton()).toBeTruthy();
+  });
+
+  it.each([
+    ['a round', { games: [{ id: 'g1' }], leagues: [], league_rounds: [] }, 'inUseBanner'],
+    ['a league', { games: [], leagues: [{ id: 'l1' }], league_rounds: [] }, 'inUseLeaguesBanner'],
+    ['a league round', { games: [], leagues: [], league_rounds: [{ league_id: 'l1' }] }, 'inUseLeaguesBanner'],
+    ['both', { games: [{ id: 'g1' }], leagues: [{ id: 'l1' }], league_rounds: [] }, 'inUseBothBanner'],
+  ])('%s uses it: the page says so, without the button', async (_who, rowsFound, sentence) => {
+    found = rowsFound;
+    render(await open());
+    expect(screen.getByText(sentence)).toBeTruthy();
+    expect(deleteButton()).toBeNull();
+  });
+
+  it.each(['games', 'leagues', 'league_rounds'])('%s cannot be read: no page, so no delete button', async (table) => {
+    found = { games: [], leagues: [], league_rounds: [] };
+    broken = { table, how: 'fails' };
+    await expect(open()).rejects.toThrow(FAILED.message);
+    expect(deleteButton()).toBeNull();
   });
 });

@@ -9,6 +9,7 @@ import { expireCourseGameCaches } from '@/lib/games/expireCourseGameCaches';
 import { getServerClient } from '@/lib/supabase/server';
 import { requireAdmin } from '@/lib/admin/auth';
 import { MAX_TEE_BOXES } from '@/app/[locale]/admin/courses/constants';
+import { isCourseInUse, readCourseUsage } from '@/lib/courses/courseUsage';
 import { parseCourseHolesAndTees, type ParsedCourseForm } from '@/lib/courses/parseCourseForm';
 import {
   CourseFormRefusal,
@@ -187,17 +188,14 @@ export async function deleteCourse(courseId: string) {
   await requireAdmin(supabase);
   const locale = await getLocale();
 
-  // Guard: refuse to delete if any games reference this course. Avoids
-  // surprising FK-violation errors and preserves history.
-  const { data: gameUsage, error: gameUsageError } = await supabase
-    .from('games')
-    .select('id')
-    .eq('course_id', courseId)
-    .limit(1);
-  if (gameUsageError) {
+  // A course in use is not deleted. Same question as the page before the button.
+  const usage = await readCourseUsage(supabase, courseId).catch((error: unknown) => {
+    console.error('[deleteCourse] usage lookup failed', { courseId, error });
+    return null;
+  });
+  if (!usage) {
     redirect({ href: '/admin/courses?error=delete_failed', locale });
-  }
-  if (gameUsage && gameUsage.length > 0) {
+  } else if (isCourseInUse(usage)) {
     redirect({ href: '/admin/courses?error=in_use', locale });
   }
 
