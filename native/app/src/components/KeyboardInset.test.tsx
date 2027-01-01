@@ -419,6 +419,37 @@ it.each([
   expect(vertical.filter((o) => !o.includes('{...KEYBOARD_TAP_PROPS}'))).toEqual([]);
 });
 
+// #3044: the message under a button low on the page is a `NoticeText`, and only a
+// `SearchScrollView` moves for it. An ordinary ScrollView left it behind the bottom menu.
+it.each([
+  ['screens/Scorecard.tsx', 'submit-error', 'screens/Scorecard.tsx', 'scorecard-screen'],
+  ['screens/Approve.tsx', 'approve-error', 'screens/Approve.tsx', 'approve-screen'],
+  ['screens/MarkerApprove.tsx', 'marker-action-error', 'screens/MarkerApprove.tsx', 'marker-screen'],
+  ['screens/EndGame.tsx', 'end-game-reminder-error', 'screens/EndGame.tsx', 'end-game-screen'],
+  ['screens/Cup.tsx', 'cup-start-error', 'screens/Cup.tsx', 'cup-screen'],
+  ['screens/CupDeleteSession.tsx', 'cup-delete-session-error', 'screens/CupDeleteSession.tsx', 'cup-delete-session-screen'],
+  ['screens/CupScoringLinks.tsx', 'cup-link-error-', 'screens/CupScoringLinks.tsx', 'cup-links-screen'],
+  ['screens/CupSideAwards.tsx', 'side-award-error-', 'screens/CupSideAwards.tsx', 'cup-side-awards-screen'],
+  ['screens/CupGroupCard.tsx', 'cup-group-card-save-failed', 'screens/CupGroupCard.tsx', 'cup-group-card-screen'],
+  ['screens/RoundInvite.tsx', 'round-invite-error', 'screens/RoundInvite.tsx', 'round-invite-screen'],
+  ['screens/LeagueJoin.tsx', 'league-join-error', 'screens/LeagueJoin.tsx', 'league-join-screen'],
+  ['screens/EditProfile.tsx', 'edit-profile-error', 'screens/EditProfile.tsx', 'edit-profile-screen'],
+  ['screens/CreateCourse.tsx', 'course-save-error', 'screens/CreateCourse.tsx', 'create-course-screen'],
+  ['components/game/OrganiserSection.tsx', 'organiser-notice', 'screens/GameHome.tsx', 'game-home-screen'],
+  ['components/game/PlayerWithdraw.tsx', 'player-withdraw-notice', 'screens/GameHome.tsx', 'game-home-screen'],
+  ['components/game/TicketStub.tsx', 'scheduled-action-notice', 'screens/GameHome.tsx', 'game-home-screen'],
+  ['components/game/TicketStub.tsx', 'withdrawn-undo-notice', 'screens/GameHome.tsx', 'game-home-screen'],
+  ['components/game/GuestResultSection.tsx', '-notice', 'screens/GameHome.tsx', 'game-home-screen'],
+])('%s: beskjeden «%s» flytter siden', (file, notice, screenFile, page) => {
+  const lines = [...read(file).matchAll(/<(NoticeText|Text)\b[^<]*?testID=(?:"|\{`)([^"`]*)/g)].filter(([, , id]) =>
+    id.replace(/\$\{[^}]*\}/g, '').includes(notice),
+  );
+  expect(lines.length).toBeGreaterThan(0);
+  expect(lines.filter(([, tag]) => tag !== 'NoticeText')).toEqual([]);
+  const pages = scrollViewOpeners(read(screenFile)).filter((o) => o.includes(`testID="${page}"`));
+  expect(pages.some((o) => o.startsWith('<SearchScrollView'))).toBe(true);
+});
+
 describe('Android-halvdelen: roten er pakket inn', () => {
   const app = fs.readFileSync(path.join(SRC, '..', 'App.tsx'), 'utf8');
   const wrapped = (inner: string) =>

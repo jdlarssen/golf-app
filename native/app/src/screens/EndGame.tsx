@@ -159,6 +159,8 @@ import { useOnResume } from '../lib/useOnResume';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../theme';
+import { SearchScrollView } from '../components/KeyboardInset';
+import { NoticeText } from '../components/NoticeText';
 
 /**
  * Hvor en melding hører hjemme (#2578): rett under godkjenn-knappen til den
@@ -575,12 +577,16 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
 
   const counts = deliveryCounts(plan);
   const allIn = plan.missing.length === 0 && plan.unapproved.length === 0;
-  const noticeFor = (at: NoticeAt) =>
-    notice?.at === at ? (
-      <Text style={[styles.notice, { color: colors.danger }]} testID="end-game-notice">
+  const noticeFor = (at: NoticeAt) => {
+    if (notice?.at !== at) return null;
+    // The bar shows its own message (`useFixedBar`).
+    const Line = at === 'list' ? Text : NoticeText;
+    return (
+      <Line style={[styles.notice, { color: colors.danger }]} testID="end-game-notice">
         {notice.text}
-      </Text>
-    ) : null;
+      </Line>
+    );
+  };
 
   const deliveries = expanded ? (
     <View style={styles.deliveries} testID="end-game-delivery">
@@ -1129,7 +1135,7 @@ function BottomBarLayout({
   );
   return (
     <View style={styles.fill} onLayout={place.onAreaLayout} testID="end-game-area">
-      <ScrollView
+      <SearchScrollView
         ref={scroll}
         style={{ backgroundColor: colors.bg }}
         contentContainerStyle={[styles.scroll, { paddingBottom: place.fixed ? place.height + 16 : 0 }]}
@@ -1137,7 +1143,7 @@ function BottomBarLayout({
       >
         {children}
         {place.fixed ? null : bottom}
-      </ScrollView>
+      </SearchScrollView>
       {place.fixed ? bottom : null}
     </View>
   );
@@ -1555,9 +1561,9 @@ function ReminderPanel({
 
       {problem ? (
         <View style={styles.reminderNoteBox}>
-          <Text style={[styles.notice, { color: colors.danger }]} testID="end-game-reminder-error">
+          <NoticeText style={[styles.notice, { color: colors.danger }]} testID="end-game-reminder-error">
             {problem}
-          </Text>
+          </NoticeText>
         </View>
       ) : null}
     </View>

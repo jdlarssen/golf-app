@@ -30,6 +30,7 @@ import {
   playerWithdrawConfirmTitle,
 } from '../../lib/rosterCopy';
 import { useTheme } from '../../theme';
+import { NoticeText } from '../NoticeText';
 
 export function PlayerWithdraw({
   gameId,
@@ -106,9 +107,9 @@ export function PlayerWithdraw({
   };
 
   const noticeLine = notice ? (
-    <Text style={ui.error} testID="player-withdraw-notice">
+    <NoticeText style={ui.error} testID="player-withdraw-notice">
       {notice.text}
-    </Text>
+    </NoticeText>
   ) : null;
   if (kind === null) {
     return notice?.states ? <View style={styles.wrap}>{noticeLine}</View> : null;

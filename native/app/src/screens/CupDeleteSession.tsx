@@ -2,7 +2,7 @@
 // knappen sto rett under «Prøv igjen» (eierens svar 02.11). Er økta avdekket imens, sier
 // serveren nei. En økt som alt er borte, er det du ville.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import type { AppCupLineupSession } from '../../../../lib/cup/appCupLineupView';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,6 +18,8 @@ import { LINEUP_TEXT, lineupFailureText } from '../lib/cupLineupCopy';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import type { ScreenProps } from '../navigation';
 import { FONTS, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
+import { SearchScrollView } from '../components/KeyboardInset';
+import { NoticeText } from '../components/NoticeText';
 
 const DELIVERED_TEXT = [
   SESSION_DELETE_TEXT.deliveredNone,
@@ -101,7 +103,7 @@ export function CupDeleteSession({ route, navigation }: ScreenProps<'CupDeleteSe
   };
 
   return (
-    <ScrollView
+    <SearchScrollView
       contentContainerStyle={[styles.scroll, { backgroundColor: colors.bg, paddingBottom: insets.bottom + 24 }]}
       testID="cup-delete-session-screen"
     >
@@ -143,11 +145,11 @@ export function CupDeleteSession({ route, navigation }: ScreenProps<'CupDeleteSe
 
       {/* Under knappene: beskjeden kan komme når appen våkner, og da skal ikke «Slett økten» flytte seg. */}
       {error ? (
-        <Text style={[styles.error, { color: colors.danger }]} testID="cup-delete-session-error">
+        <NoticeText style={[styles.error, { color: colors.danger }]} testID="cup-delete-session-error">
           {error}
-        </Text>
+        </NoticeText>
       ) : null}
-    </ScrollView>
+    </SearchScrollView>
   );
 }
 

@@ -46,7 +46,7 @@
 // Innlesingen ved fokus testes ikke: mocken under gjør `useFocusEffect` om til
 // `useEffect`. En test kan gi fokus på nytt med `mockFocus`.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { Alert } from 'react-native';
+import { Alert, ScrollView } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { clearUnsavedChoices, startChoiceSave } from '../../../../lib/choices/unsavedChoices';
 import { loadGameBundle, refreshGameBundle } from '../data/gameBundle';
@@ -1716,6 +1716,34 @@ describe('Scorecard', () => {
         'Makkerkortet ble ikke levert. Noen kan ha endret et hull på det i mellomtiden.',
       );
       expect(navigate).not.toHaveBeenCalled();
+    });
+
+    // #3044: the button is the last thing on the page, and the message under it was behind the menu.
+    it('leveringen feiler: «kortene», og siden flytter seg så hele beskjeden synes', async () => {
+      const { submitCard } = require('../data/submitCard') as { submitCard: jest.Mock };
+      submitCard.mockResolvedValueOnce({ ok: false, reason: 'submit_failed' });
+      rig('open');
+      const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+      await render(scorecardElement('game-8', jest.fn()));
+      await waitFor(() => expect(screen.getByTestId('submit-flight')).toBeEnabled());
+      const page = screen.getByTestId('scorecard-screen');
+      const content = {};
+      if (page.props.innerViewRef) page.props.innerViewRef.current = content;
+      await fireEvent(page, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 375, height: 600 } } });
+      await fireEvent.press(screen.getByTestId('submit-flight'));
+      await waitFor(() => expect(screen.getByTestId('submit-error')).toBeTruthy());
+      expect(screen.getByTestId('submit-error')).toHaveTextContent('Fikk ikke levert kortene. Prøv igjen.');
+      scrollTo.mockClear();
+      await fireEvent(screen.getByTestId('submit-error'), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 900, width: 343, height: 20 } },
+        currentTarget: { measureLayout: (_to: unknown, done: (x: number, y: number, w: number, h: number) => void) => done(0, 900, 343, 20) },
+      });
+      // 900 + 20 + 8 of air, less the 600 the page shows, and further while a bar lies over the page.
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(Number(Object(scrollTo.mock.calls[0]?.[0]).y)).toBeGreaterThanOrEqual(328);
+      scrollTo.mockRestore();
+      // The answer `rig` lined up is for a delivery that goes through.
+      await submitCard();
     });
 
     it('en makker som har trukket seg, telles ikke som ikke levert', async () => {

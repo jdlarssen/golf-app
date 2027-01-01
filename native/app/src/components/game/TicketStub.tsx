@@ -39,6 +39,7 @@ import { WaitingRoom } from './WaitingRoom';
 import { showsStartHoleNote } from '../../../../../lib/games/startHoleNote';
 import { START_HOLE_NOTE } from '../../lib/formatSetupCopy';
 import { isGroupCard } from '../../lib/groupCard';
+import { NoticeText } from '../NoticeText';
 
 type Navigate = ScreenProps<'GameHome'>['navigation']['navigate'];
 
@@ -445,9 +446,9 @@ function ScheduledActions({
         ) : null}
       </View>
       {notice ? (
-        <Text style={ui.error} testID="scheduled-action-notice">
+        <NoticeText style={ui.error} testID="scheduled-action-notice">
           {notice}
-        </Text>
+        </NoticeText>
       ) : null}
     </View>
   );
@@ -512,9 +513,9 @@ function WithdrawnStub({
         </Tap>
       ) : null}
       {notice ? (
-        <Text style={ui.error} testID="withdrawn-undo-notice">
+        <NoticeText style={ui.error} testID="withdrawn-undo-notice">
           {notice}
-        </Text>
+        </NoticeText>
       ) : null}
     </View>
   );

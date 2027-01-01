@@ -12,7 +12,7 @@
 // det skjermen alt har hentet, med en merknad; uten noe hentet står feilen med
 // «Prøv igjen». Selve kampene virker uten nett som andre spill.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AppCupMatch, AppCupView } from '../../../../lib/cup/appCupView';
@@ -47,6 +47,8 @@ import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { FONTS, PILL, fraunces, interLine, TAP, useTheme, TITLE_TEXT_CAP } from '../theme';
+import { SearchScrollView } from '../components/KeyboardInset';
+import { NoticeText } from '../components/NoticeText';
 
 export function Cup(props: ScreenProps<'Cup'>) {
   // Et varsel om en annen cup bytter bare parameteren på den åpne skjermen. Nøkkelen
@@ -169,7 +171,7 @@ function CupRoom({ route, navigation }: ScreenProps<'Cup'>) {
   };
 
   return (
-    <ScrollView
+    <SearchScrollView
       contentContainerStyle={[styles.scroll, { backgroundColor: colors.bg, paddingBottom: insets.bottom + 24 }]}
       refreshControl={<RefreshControl refreshing={pulling} onRefresh={onPull} tintColor={colors.primary} />}
       testID="cup-screen"
@@ -348,7 +350,7 @@ function CupRoom({ route, navigation }: ScreenProps<'Cup'>) {
           <Text style={[styles.quietText, { color: colors.danger }]}>{DELETE_TEXT.link}</Text>
         </Tap>
       ) : null}
-    </ScrollView>
+    </SearchScrollView>
   );
 }
 
@@ -422,9 +424,9 @@ function StartCup({
         </Text>
       )}
       {error ? (
-        <Text style={[styles.startError, { color: colors.danger }]} testID="cup-start-error">
+        <NoticeText style={[styles.startError, { color: colors.danger }]} testID="cup-start-error">
           {error}
-        </Text>
+        </NoticeText>
       ) : null}
     </View>
   );

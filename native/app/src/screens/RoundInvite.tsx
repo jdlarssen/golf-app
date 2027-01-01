@@ -34,7 +34,7 @@ import { ActivityIndicator, Keyboard, ScrollView, StyleSheet, Text, TextInput, V
 import { Tap } from '../components/Tap';
 import type { AppRoundInviteView } from '../../../../lib/games/appRoundInviteView';
 import { REGISTRATION_MESSAGE_MAX } from '../../../../lib/games/registration';
-import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
+import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard, SearchScrollView } from '../components/KeyboardInset';
 import { WebLinkButton } from '../components/WebLinkButton';
 import {
   type AnsweredInvite,
@@ -74,6 +74,7 @@ import { ModerationLink } from '../components/moderation/ModerationLink';
 import { ReportOrBlockSheet } from '../components/moderation/ReportOrBlockSheet';
 import { MODERATION_TEXT } from '../lib/moderationCopy';
 import { useSession } from '../session';
+import { NoticeText } from '../components/NoticeText';
 
 /**
  * Svarene som stopper skjemaet: et nytt forsøk gir det samme. `game_full` er ikke en av
@@ -380,7 +381,7 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
     const intro =
       offer === 'join' ? ROUND_INVITE_TEXT.joinIntro : full ? ROUND_INVITE_TEXT.fullIntro : ROUND_INVITE_TEXT.requestIntro;
     return (
-      <ScrollView
+      <SearchScrollView
         {...KEYBOARD_SCROLL_PROPS}
         contentContainerStyle={scroll}
         keyboardShouldPersistTaps="handled"
@@ -432,18 +433,18 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
             <Text style={[styles.buttonText, { color: colors.surfaceStrong }]}>{label}</Text>
           </Tap>
           {errorText ? (
-            <Text style={[styles.body, { color: onStrong }]} testID="round-invite-error">
+            <NoticeText style={[styles.body, { color: onStrong }]} testID="round-invite-error">
               {errorText}
-            </Text>
+            </NoticeText>
           ) : null}
         </View>
         {report}
-      </ScrollView>
+      </SearchScrollView>
     );
   }
 
   return (
-    <ScrollView {...KEYBOARD_SCROLL_PROPS} contentContainerStyle={scroll} testID="round-invite-screen">
+    <SearchScrollView {...KEYBOARD_SCROLL_PROPS} contentContainerStyle={scroll} testID="round-invite-screen">
       {head}
       <View
         style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
@@ -488,9 +489,9 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
               </Tap>
             ) : null}
             {errorText ? (
-              <Text style={[styles.body, { color: colors.danger }]} testID="round-invite-error">
+              <NoticeText style={[styles.body, { color: colors.danger }]} testID="round-invite-error">
                 {errorText}
-              </Text>
+              </NoticeText>
             ) : null}
           </>
         ) : offer === 'web' ? (
@@ -507,7 +508,7 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
       {/* #2840 del 3: «Laget ditt», når du er kaptein eller medspiller på et lag her. */}
       {view.hasTeamPage ? <TeamLink shortId={shortId} onOpen={openTeam} /> : null}
       {report}
-    </ScrollView>
+    </SearchScrollView>
   );
 }
 

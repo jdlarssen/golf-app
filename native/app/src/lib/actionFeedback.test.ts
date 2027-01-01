@@ -86,6 +86,11 @@ describe('describeSubmitFailure', () => {
     expect(isFinishedSentence(describeSubmitFailure(reason))).toBe(true);
   });
 
+  it('sier «kortene» når knappen skulle levere flere, og «kortet» for ett', () => {
+    expect(describeSubmitFailure('submit_failed', 4)).toBe('Fikk ikke levert kortene. Prøv igjen.');
+    expect(describeSubmitFailure('network', 1)).toBe('Fikk ikke levert kortet. Prøv igjen.');
+  });
+
   it('skiller de fire årsakene spilleren kan gjøre noe med', () => {
     // Fire ulike neste-steg: koble til, logg inn, innse at runden er lukket,
     // innse at du ikke står i den. Faller to av dem sammen, mister spilleren

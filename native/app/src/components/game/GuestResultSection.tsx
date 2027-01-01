@@ -30,6 +30,7 @@ import {
   guestResultSentTo,
 } from '../../lib/guestResultCopy';
 import { useTheme } from '../../theme';
+import { NoticeText } from '../NoticeText';
 
 type Notice = { tone: 'ok' | 'error'; text: string };
 
@@ -177,9 +178,9 @@ function GuestResultRow({
         )}
       </Tap>
       {notice ? (
-        <Text style={notice.tone === 'ok' ? ui.muted : ui.error} testID={`${testID}-notice`}>
+        <NoticeText style={notice.tone === 'ok' ? ui.muted : ui.error} testID={`${testID}-notice`}>
           {notice.text}
-        </Text>
+        </NoticeText>
       ) : null}
     </View>
   );
