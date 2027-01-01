@@ -549,9 +549,20 @@ describe('buildWeeklyRepeatInsert — «Plasser og frist» (#2482)', () => {
       [],
       '2026-10-31T08:00:00.000Z',
       'Bogstad',
-      opts,
+      { ...opts, nowIso: '2026-10-24T12:00:00.000Z' },
     );
     expect(game.signup_deadline).toBe('2026-10-30T17:00:00.000Z');
+  });
+
+  // The signup closes at the deadline, so a deadline at «now» has passed too.
+  it.each([
+    ['the round before was finished late', '2026-11-20T17:00:00.000Z', '2026-11-28T10:00:00.000Z', null],
+    ['the deadline is more than a week before the tee-off', '2026-11-10T17:00:00.000Z', '2026-11-21T14:00:00.000Z', null],
+    ['the deadline is right now', '2026-11-20T17:00:00.000Z', '2026-11-27T17:00:00.000Z', null],
+    ['a second is left', '2026-11-20T17:00:00.000Z', '2026-11-27T16:59:59.000Z', '2026-11-27T17:00:00.000Z'],
+  ])('%s: a deadline that has passed is not taken along', (_what, deadline, nowIso, expected) => {
+    const { game } = buildWeeklyRepeatInsert(source({ signup_deadline: deadline }), [], NEXT, 'Bogstad', { ...opts, nowIso });
+    expect(game.signup_deadline).toBe(expected);
   });
 });
 
