@@ -15,6 +15,7 @@ import {
   type TeeBoxRatings,
   type TeeGender,
 } from './teeRating';
+import { ratedTeeGender } from './teeChoice';
 import {
   planGreensomeStartOverride,
   type GreensomeStartPlayer,
@@ -121,6 +122,7 @@ type StartGameRow = {
   // seg; begge feltene er input til den (`tournament_id` avgrenser regelen
   // til cup, `scheduled_tee_off_at` er 30-minutters-fristen).
   tournament_id: string | null;
+  league_round_id: string | null;
   scheduled_tee_off_at: string | null;
   // #1628: greensomens lag-slag-felter leses også herfra (rå JSON, lest
   // defensivt av `planGreensomeStartOverride`), og hele objektet skrives
@@ -154,7 +156,28 @@ type StartRosterRow = {
   teeFromRound?: true;
   /** #3174: the course handicap the round froze, unrounded. `null` = counted from the index. */
   rawFromRound?: number | null;
+  /** #3174: the stored category has no numbers on the tee, and the start writes this one. */
+  teeGenderFromTee?: true;
 };
+
+/**
+ * #3174: in a cup or a league the category comes from the profile, and nobody
+ * chose it for this tee. Where the tee has no numbers for it, the player gets the
+ * category any other round would have given.
+ */
+function withRatedTeeGenders(game: StartGameRow, roster: StartRosterRow[]): StartRosterRow[] {
+  if (game.tournament_id == null && game.league_round_id == null) return roster;
+  return roster.map((row) => {
+    const tee_gender = ratedTeeGender(row.tee_gender, playerTee(row.tee_box, game.tee_boxes));
+    return tee_gender === row.tee_gender ? row : { ...row, tee_gender, teeGenderFromTee: true };
+  });
+}
+
+/** The tee and the category the start writes on the row. Empty when they stand. */
+function teeToWrite(row: StartRosterRow): { tee_box_id?: string | null; tee_gender?: TeeGender } {
+  if (row.teeFromRound) return { tee_box_id: row.tee_box_id, tee_gender: row.tee_gender };
+  return row.teeGenderFromTee ? { tee_gender: row.tee_gender } : {};
+}
 
 /** What a match takes from the round it reads its strokes from. */
 type RoundRow = {
@@ -239,7 +262,7 @@ export async function readStartInputs(
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, status, hcp_allowance_pct, hcp_max_strokes, tee_box_id, course_id, game_mode, is_round_card, source_game_id, mode_config, tournament_id, scheduled_tee_off_at, tee_boxes(slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors), tournament:tournaments(status)',
+      'id, name, status, hcp_allowance_pct, hcp_max_strokes, tee_box_id, course_id, game_mode, is_round_card, source_game_id, mode_config, tournament_id, league_round_id, scheduled_tee_off_at, tee_boxes(slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors), tournament:tournaments(status)',
     )
     .eq('id', gameId)
     .maybeSingle<StartGameRow>();
@@ -280,7 +303,7 @@ export async function readStartInputs(
   if (rosterError) return { ok: false, reason: 'db_players' };
   let roster = rosterData ?? [];
   try {
-    roster = await withRoundRows(supabase, game, roster);
+    roster = withRatedTeeGenders(game, await withRoundRows(supabase, game, roster));
   } catch (err) {
     console.error('[startScheduledGame] round read failed', { gameId, error: err });
     return { ok: false, reason: 'db_players' };
@@ -531,8 +554,7 @@ export async function startScheduledGameCore(
     allowed: number;
     fullCourseHandicap: number;
     raw: number;
-    /** #3174: the round's tee, written on a match's row. Empty in any other game. */
-    tee: { tee_box_id?: string | null; tee_gender?: TeeGender };
+    tee: ReturnType<typeof teeToWrite>;
   }[] = [];
   for (const row of roster) {
     if (!row.users) continue; // defensive — FK constraint should prevent this
@@ -571,7 +593,7 @@ export async function startScheduledGameCore(
       allowed,
       fullCourseHandicap,
       raw,
-      tee: row.teeFromRound ? { tee_box_id: row.tee_box_id, tee_gender: row.tee_gender } : {},
+      tee: teeToWrite(row),
     });
   }
 

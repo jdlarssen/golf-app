@@ -1952,8 +1952,8 @@ describe('startScheduledGame — the match takes the tee from its round', () => 
     expect(again.written[0]).toMatchObject({ course_handicap: 10 });
   });
 
-  it('the tee on the round has no rating for the player: the start says so and writes nothing', async () => {
-    const read = round([onRound('ola', { tee_box_id: 'red', tee_box: { ...RED, slope_mens: null } }), onRound('kari')]);
+  it('the tee on the round has no rating at all: the start says so and writes nothing', async () => {
+    const read = round([onRound('ola', { tee_box_id: 'red', tee_box: { ...RED, slope_mens: null, slope_ladies: null, slope_juniors: null } }), onRound('kari')]);
     expect(await start(read)).toEqual({ result: { ok: false, reason: 'tee_missing_rating' }, written: [], flips: 0 });
   });
 
@@ -2670,5 +2670,97 @@ describe('startScheduledGame — the handicaps of a whole field are written in g
       expect.objectContaining({ gameId: 'game-id', userId: 'user-30' }),
     ]);
     log.mockRestore();
+  });
+});
+
+// #3174: a cup and a league round take the category from the profile, so a woman
+// on a tee with men's numbers only plays from those, as in any other round.
+describe('startScheduledGame — a tee without numbers for the category', () => {
+  const MENS_ONLY = {
+    ...VALID_TEE, slope_mens: 125, course_rating_mens: 70.1, par_total_mens: 72,
+    slope_ladies: null, course_rating_ladies: null, par_total_ladies: null,
+  };
+  const IN_CUP = { tournament_id: 'cup-1', league_round_id: null };
+  const writes = (supabase: unknown) =>
+    (supabase as { __fromCalls: Array<{ table: string; method: string; args: unknown[] }> }).__fromCalls
+      .filter((c) => c.table === 'game_players' && c.method === 'update')
+      .map((c) => c.args[0] as Record<string, unknown>);
+  async function start(game: object, tee: object = MENS_ONLY, own: object = {}) {
+    const row = cupGameRow({ game_mode: 'singles_matchplay', team_size: 1, scheduled_tee_off_at: null });
+    const players = [
+      { ...PLAYER('kari', 1), tee_gender: 'ladies' as const, users: { hcp_index: 23.6 }, ...own },
+      { ...PLAYER('ola', 2), users: { hcp_index: 23.6 } },
+    ];
+    const supabase = buildSupabaseMock([
+      { data: { ...row, tee_boxes: tee, ...game }, error: null },
+      { data: players, error: null },
+      WROTE_ROW,
+      WROTE_ROW,
+      { data: [{ id: 'game-id' }], error: null },
+    ]);
+    return { result: await startScheduledGame(supabase as never, 'game-id'), rows: writes(supabase) };
+  }
+
+  it.each([
+    ['a cup match', IN_CUP],
+    ['a league flight', { tournament_id: null, league_round_id: 'round-1' }],
+  ])('%s starts on the men’s numbers, and the row says so', async (_label, game) => {
+    const { result, rows } = await start(game);
+    expect(result).toMatchObject({ ok: true, started: true });
+    expect(rows[0]).toMatchObject({ tee_gender: 'mens', course_handicap: 24 });
+    // The same numbers as the man beside her, and his row keeps its category.
+    expect(rows[1]).toMatchObject({ course_handicap: 24 });
+    expect(rows[1]).not.toHaveProperty('tee_gender');
+  });
+
+  it('her own tee decides, not the round’s', async () => {
+    const { result, rows } = await start(IN_CUP, VALID_TEE, { tee_box_id: 'own', tee_box: MENS_ONLY });
+    expect(result).toMatchObject({ ok: true });
+    expect(rows[0]).toMatchObject({ tee_gender: 'mens', course_handicap: 24 });
+  });
+
+  it('a tee with numbers for her: nothing is written over', async () => {
+    const { rows } = await start(IN_CUP, VALID_TEE);
+    expect(rows[0]).not.toHaveProperty('tee_gender');
+  });
+
+  it('a tee without any numbers still stops the start', async () => {
+    const none = { ...MENS_ONLY, slope_mens: null, slope_juniors: null };
+    expect((await start(IN_CUP, none)).result).toEqual({ ok: false, reason: 'tee_missing_rating' });
+  });
+
+  it('any other round: the organiser chose the category, so the start stops as before', async () => {
+    expect((await start({ tournament_id: null, league_round_id: null })).result).toEqual({ ok: false, reason: 'tee_missing_rating' });
+  });
+
+  it('the team strokes in a greensome are counted from the same numbers', async () => {
+    const config = { kind: 'greensome_matchplay', team_size: 2, teams_count: 2 };
+    const stale = { team1: 1, team2: 1 };
+    const row = cupGameRow({ game_mode: 'greensome_matchplay', team_size: 2, scheduled_tee_off_at: null });
+    const run = async (teeGender: 'mens' | 'ladies') => {
+      const players = [
+        { ...PLAYER('kari', 1), tee_gender: teeGender, users: { hcp_index: 23.6 } },
+        { ...PLAYER('ola', 1), users: { hcp_index: 10 } },
+        { ...PLAYER('per', 2), users: { hcp_index: 10 } },
+        { ...PLAYER('pal', 2), users: { hcp_index: 10 } },
+      ];
+      const supabase = buildSupabaseMock([
+        { data: { ...row, tee_boxes: MENS_ONLY, mode_config: { ...config, team_strokes_override: stale, team_strokes_override_auto: stale } }, error: null },
+        { data: players, error: null },
+        ...players.map(() => WROTE_ROW),
+        WROTE_ROW,
+        { data: [{ id: 'game-id' }], error: null },
+      ]);
+      expect(await startScheduledGame(supabase as never, 'game-id')).toMatchObject({ ok: true });
+      const calls = (supabase as unknown as { __fromCalls: Array<{ table: string; method: string; args: unknown[] }> }).__fromCalls;
+      return calls
+        .filter((c) => c.table === 'games' && c.method === 'update')
+        .map((c) => (c.args[0] as { mode_config?: { team_strokes_override?: object } }).mode_config?.team_strokes_override)
+        .find(Boolean);
+    };
+    const hers = await run('ladies');
+    expect(hers).toBeDefined();
+    expect(hers).not.toEqual(stale);
+    expect(hers).toEqual(await run('mens'));
   });
 });
