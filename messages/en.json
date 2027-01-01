@@ -4487,6 +4487,8 @@
     "sentFollowUp": "We look at every suggestion. If we build yours, you'll hear from us.",
     "errorEmpty": "Please write something before submitting.",
     "errorRate": "You have sent in a lot of ideas in the last 24 hours. Try again tomorrow.",
+    "errorSend": "Could not send. Please try again.",
+    "errorAlreadySent": "What you sent first has arrived. Press “Submit” again if you want to send this too.",
     "publicNotice": "Your idea is posted openly on GitHub, without your name. Anyone can read it. Do not include an e-mail address, a phone number or other personal details.",
     "coursePrefill": "About the course {name}: "
   },

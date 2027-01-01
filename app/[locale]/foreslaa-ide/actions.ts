@@ -14,6 +14,7 @@ import { courseReportHref } from '@/lib/courses/courseReportHref';
 import { createIdeaIssue } from '@/lib/ideas/githubIdeaIssue';
 import { mailUrl } from '@/lib/mail/i18n';
 import { getCoPlayerIds } from '@/lib/users/getCoPlayerIds';
+import { isUuid } from '@/lib/url/isUuid';
 
 const MAX_TEXT = 2000;
 // Every idea becomes a public GitHub issue, so the cap per player is low.
@@ -28,8 +29,12 @@ const MAX_IDEAS_PER_DAY = 5;
  *
  * Course reports («Stemmer ikke noe? Si fra», `bane` set) are a message to the
  * admin, not an idea, so they are never published; they use the mail.
+ *
+ * `id` is the same for every try from one form. A second press, or a try after a
+ * lost answer, finds the row from the first and sends nothing more; with another
+ * text it answers `already_sent`.
  */
-export async function submitIdea(formData: FormData) {
+export async function submitIdea(formData: FormData): Promise<'already_sent' | undefined> {
   const locale = await getLocale();
 
   const text = String(formData.get('text') ?? '').trim();
@@ -38,14 +43,14 @@ export async function submitIdea(formData: FormData) {
   // is filled in again.
   const prefill = String(formData.get('prefill') ?? '').trim();
   const courseSlug = String(formData.get('bane') ?? '').trim();
+  const formId = String(formData.get('id') ?? '');
+  const id = isUuid(formId) ? formId : null;
+  // The id follows a failed try back to the page: an earlier one may have been sent.
+  const errorHref = (code: 'empty' | 'rate') =>
+    `${courseSlug ? `${courseReportHref(courseSlug)}&` : '/foreslaa-ide?'}error=${code}${id ? `&form=${id}` : ''}`;
 
   if (!text || text === prefill || text.length > MAX_TEXT) {
-    redirect({
-      href: courseSlug
-        ? `${courseReportHref(courseSlug)}&error=empty`
-        : '/foreslaa-ide?error=empty',
-      locale,
-    });
+    redirect({ href: errorHref('empty'), locale });
   }
 
   const supabase = await getServerClient();
@@ -61,30 +66,35 @@ export async function submitIdea(formData: FormData) {
   // It runs before the insert, so a flood never reaches GitHub. If the count
   // fails the idea is still kept, but it is not published.
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const { count: recentCount, error: countError } = await supabase
+  const recent = supabase
     .from('idea_submissions')
     .select('id', { count: 'exact', head: true })
     .eq('user_id', user.id)
     .gte('created_at', since);
+  const { count: recentCount, error: countError } = await (id ? recent.neq('id', id) : recent);
   if (countError) console.error('[submitIdea] rate-limit count failed', countError);
   if ((recentCount ?? 0) >= MAX_IDEAS_PER_DAY) {
-    redirect({
-      href: courseSlug
-        ? `${courseReportHref(courseSlug)}&error=rate`
-        : '/foreslaa-ide?error=rate',
-      locale,
-    });
+    redirect({ href: errorHref('rate'), locale });
   }
 
   // Insert the idea — RLS enforces user_id = auth.uid() on INSERT. expectOne
   // turns a silent 0-row write into a throw; we don't need the returned id.
-  expectOne(
-    await supabase
+  const inserted = await supabase
+    .from('idea_submissions')
+    .insert({ ...(id ? { id } : {}), user_id: user.id, text })
+    .select('id');
+  if (id && inserted.error?.code === '23505') {
+    const { data: earlier, error } = await supabase
       .from('idea_submissions')
-      .insert({ user_id: user.id, text })
-      .select('id'),
-    'submitIdea',
-  );
+      .select('text')
+      .eq('id', id)
+      .eq('user_id', user.id)
+      .maybeSingle();
+    if (!earlier) throw error ?? inserted.error;
+    if (earlier.text !== text) return 'already_sent';
+    redirect({ href: '/foreslaa-ide?sent=1', locale });
+  }
+  expectOne(inserted, 'submitIdea');
 
   // Publish as a GitHub issue. Best-effort: a failure falls through to the mail.
   if (!courseSlug && !countError) {

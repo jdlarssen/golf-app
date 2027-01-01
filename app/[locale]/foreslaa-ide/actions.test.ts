@@ -73,7 +73,7 @@ function lastRedirect(): string | undefined {
 async function run(fd: FormData) {
   const { submitIdea } = await import('./actions');
   try {
-    await submitIdea(fd);
+    return await submitIdea(fd);
   } catch (err) {
     if (!(err instanceof RedirectError)) throw err;
   }
@@ -274,6 +274,70 @@ describe('submitIdea', () => {
     await run(form('En idé'));
 
     expect(lastRedirect()).toBe('/foreslaa-ide?sent=1');
+  });
+
+  /** The form makes the id of the row, so two presses send one idea. */
+  describe('one press, one idea', () => {
+    const ID = '5f0c3d1e-8a57-4a53-9d5e-0c1b2a3f4e5d';
+    const TAKEN = { data: null, error: { code: '23505', message: 'duplicate key value' } };
+    const withId = (text: string) => {
+      const fd = form(text);
+      fd.set('id', ID);
+      return fd;
+    };
+
+    it('the row gets the id of the form, and the cap does not count that row', async () => {
+      supabaseMock = buildSupabaseMock([COUNT_OK, { data: [{ id: ID }], error: null }]);
+      setAuth({ id: userId });
+      issueMock.mockResolvedValueOnce({ ok: true });
+
+      await run(withId('En idé'));
+
+      const insert = supabaseMock.__fromCalls.find((c) => c.method === 'insert');
+      expect(insert?.args[0]).toEqual({ id: ID, user_id: userId, text: 'En idé' });
+      expect(supabaseMock.__fromCalls).toContainEqual({ table: 'idea_submissions', method: 'neq', args: ['id', ID] });
+    });
+
+    it('a second try says «sent» and sends nothing more', async () => {
+      supabaseMock = buildSupabaseMock([COUNT_OK, TAKEN, { data: { text: 'En idé' }, error: null }]);
+      setAuth({ id: userId });
+
+      await run(withId('  En idé '));
+
+      expect(lastRedirect()).toBe('/foreslaa-ide?sent=1');
+      expect(issueMock).not.toHaveBeenCalled();
+      expect(mailMock).not.toHaveBeenCalled();
+    });
+
+    it('a second try with another text says that the first one is sent', async () => {
+      supabaseMock = buildSupabaseMock([COUNT_OK, TAKEN, { data: { text: 'En idé' }, error: null }]);
+      setAuth({ id: userId });
+
+      expect(await run(withId('En annen idé'))).toBe('already_sent');
+      expect(redirectMock).not.toHaveBeenCalled();
+      expect(issueMock).not.toHaveBeenCalled();
+      expect(mailMock).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['there is no such idea of theirs', { data: null, error: null }],
+      ['the read fails', { data: null, error: { message: 'boom' } }],
+    ])('an id in use is a failed write when %s', async (_what, read) => {
+      supabaseMock = buildSupabaseMock([COUNT_OK, TAKEN, read]);
+      setAuth({ id: userId });
+      await expect(run(withId('En idé'))).rejects.toBeDefined();
+      expect(redirectMock).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['an empty text', '  ', [], '/foreslaa-ide?error=empty'],
+      ['the daily cap', 'En idé', [{ data: null, count: 5, error: null }], '/foreslaa-ide?error=rate'],
+    ])('%s keeps the id of the form', async (_what, text, queue, href) => {
+      supabaseMock = buildSupabaseMock(queue);
+      setAuth({ id: userId });
+      await run(withId(text));
+      expect(lastRedirect()).toBe(`${href}&form=${ID}`);
+    });
   });
 
   describe('GitHub issue', () => {
