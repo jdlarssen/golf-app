@@ -55,7 +55,7 @@ export function GameHistoryRow({
         <div className="min-w-0 flex-[1_1_4rem]">
           <div className="flex flex-wrap items-baseline gap-x-1.5 font-sans text-sm leading-snug">
             {dateLabel && (
-              <span className="font-medium text-text capitalize">{dateLabel}</span>
+              <span className="font-medium text-text">{dateLabel}</span>
             )}
             {resultText && (
               <span
