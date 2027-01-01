@@ -33,7 +33,7 @@ function linkUrl(key: string): string {
 /** A round card is the whole course. */
 const HOLES = holeNumbersForRange(FULL_ROUND);
 
-/** The next hole somebody lacks strokes on, in the order the group plays, or the last one. */
+/** The next hole somebody who has not delivered lacks strokes on, in the order the group plays, or the last one. */
 function nextHole(entered: ReadonlySet<number>, complete: ReadonlySet<number>): number {
   return groupOrder(HOLES, 'first_tee', entered).find((hole) => !complete.has(hole)) ?? FULL_ROUND.to;
 }
@@ -45,7 +45,7 @@ export async function listScoringLinks(tournamentId: string, userId: string): Pr
     .from('games')
     .select(
       `id, status, created_by, tournament_match_label, game_mode, mode_config,
-       game_players(user_id, team_number, withdrawn_at, users!game_players_user_id_fkey(name, nickname)),
+       game_players(user_id, team_number, withdrawn_at, submitted_at, users!game_players_user_id_fkey(name, nickname)),
        scoring_links(link_key, created_at, revoked_at)`,
     )
     .eq('tournament_id', tournamentId)
@@ -105,6 +105,7 @@ export async function listScoringLinks(tournamentId: string, userId: string): Pr
             userId: player.user_id,
             team: player.team_number,
             withdrawnAt: player.withdrawn_at,
+            submittedAt: player.submitted_at,
           })),
           cardModeOf(game.game_mode as GameMode, game.mode_config),
         ),
