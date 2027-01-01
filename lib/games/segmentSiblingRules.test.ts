@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isBroModus, type SegmentSibling } from './segmentSiblingRules';
+import { frontNineLeft, isBroModus, type SegmentSibling } from './segmentSiblingRules';
 import { FULL_ROUND, rangeForSegment } from '@/lib/scoring/holeSegment';
 
 const FRONT9 = rangeForSegment('front9');
@@ -34,5 +34,28 @@ describe('isBroModus', () => {
 
   it('false on a full game', () => {
     expect(isBroModus(FULL_ROUND, null)).toBe(false);
+  });
+});
+
+// #3174: a group that starts on hole 10 has holes 1–9 left in the other game, and one delivery locks both.
+describe('frontNineLeft', () => {
+  const nine = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+  it.each<[string, number[], number[]]>([
+    ['none played', [], nine],
+    ['some played', [1, 2, 3, 4, 6, 7, 8], [5, 9]],
+    ['all played', nine, []],
+  ])('the open holes on an undelivered first half, %s', (_what, filled, left) => {
+    expect(frontNineLeft(BACK9, sibling(null), filled)).toEqual(left);
+  });
+
+  it.each([
+    ['the first half is delivered', BACK9, sibling('2026-11-01T10:00:00Z'), []],
+    ['there is no first half', BACK9, null, []],
+    ['nobody knows its holes', BACK9, sibling(null), null],
+    ['the game is the first half itself', FRONT9, sibling(null), []],
+    ['the game has all 18 holes', FULL_ROUND, null, []],
+  ])('nothing is left when %s', (_what, range, other, filled) => {
+    expect(frontNineLeft(range, other, filled)).toEqual([]);
   });
 });

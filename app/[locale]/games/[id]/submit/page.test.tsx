@@ -1,7 +1,8 @@
-import { Children, isValidElement, type ReactElement, type ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 import { expect, it, vi } from 'vitest';
 import { buildMiniCupConfig } from '@/lib/games/miniCup';
 import { buildSupabaseMock } from '@/tests/serverActionMocks';
+import { findElement as find } from '@/tests/findElement';
 
 /**
  * The wiring from the page to the queue gate (#3174): the gate needs my team and
@@ -10,9 +11,11 @@ import { buildSupabaseMock } from '@/tests/serverActionMocks';
  * the list is SubmitForm.test.tsx.
  */
 
-const { state, cards } = vi.hoisted(() => ({
-  state: { mySubmittedAt: null as string | null, cup: null as string | null, isKnockout: false },
+const { state, cards, sibling, front } = vi.hoisted(() => ({
+  state: { mySubmittedAt: null as string | null, cup: null as string | null, isKnockout: false, back9: false },
   cards: vi.fn(),
+  sibling: vi.fn(async () => null as unknown),
+  front: vi.fn(async () => new Map()),
 }));
 
 const player = (user_id: string, submitted_at: string | null) => ({
@@ -44,13 +47,16 @@ vi.mock('@/lib/auth/profileGate', () => ({ isProfileIncomplete: async () => fals
 vi.mock('@/lib/notifications/markRead', () => ({ markReadOnVisit: vi.fn() }));
 vi.mock('@/lib/league/setFlightMarkerCore', () => ({ loadMarkerChoice: async () => null }));
 vi.mock('@/lib/games/loadFlightDelivery', () => ({ loadFlightDeliveryCards: cards }));
+vi.mock('@/lib/games/segmentSibling', () => ({ findSegmentSibling: sibling }));
+vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => ({}) }));
+vi.mock('@/lib/games/frontNineCards', () => ({ frontNineCards: front }));
 vi.mock('./actions', () => ({ submitScorecard: vi.fn() }));
 vi.mock('./SubmitForm', () => ({ SubmitForm: () => null }));
 vi.mock('@/lib/games/getGameWithPlayers', () => ({
   getGameWithPlayers: async () => ({
     game: {
       id: 'g1', name: 'Runde 1', status: 'active', course_id: 'c1', created_by: 'org', tournament_id: state.cup, is_round_card: !state.isKnockout, source_game_id: null,
-      game_mode: state.isKnockout ? 'mini_cup' : 'solo_strokeplay', hole_from: 1, hole_to: 18,
+      game_mode: state.isKnockout ? 'mini_cup' : 'solo_strokeplay', hole_from: state.back9 ? 10 : 1, hole_to: 18,
       mode_config: state.isKnockout ? buildMiniCupConfig() : { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 17, to: 18, format: 'foursomes_matchplay' }] },
     },
     players: [player('me', state.mySubmittedAt), player('makker', null)],
@@ -60,13 +66,6 @@ vi.mock('@/lib/games/getGameWithPlayers', () => ({
 import SubmitPage from './page';
 import { Banner } from '@/components/ui/Banner';
 import { SubmitForm } from './SubmitForm';
-
-/** The first element in the tree that `match` accepts, children and all. */
-function find(node: ReactNode, match: (element: ReactElement<Record<string, unknown>>) => boolean): ReactElement<Record<string, unknown>> | null {
-  if (Array.isArray(node)) return Children.toArray(node).reduce<ReturnType<typeof find>>((hit, child) => hit ?? find(child, match), null);
-  if (!isValidElement<Record<string, unknown>>(node)) return null;
-  return match(node) ? node : find(node.props.children as ReactNode, match);
-}
 
 it.each([
   ['my own card', null, [], ['me', 'makker:17', 'makker:18']],
@@ -141,4 +140,23 @@ it.each([
   expect(find(content, (element) => element.type === SubmitForm)!.props.matchNote).toBe(note);
   const banner = find(content, (element) => element.type === Banner)!;
   expect(Children.toArray(banner.props.children as ReactNode).join('').trim()).toBe(`missingHolesBanner${note ? ` ${note}` : ''}`);
+});
+
+/** #3174: on a split cup day the delivery locks the game with holes 1–9 too, so its empty holes count in the question. */
+it.each([
+  ['none of 1–9 played', null, [], 9],
+  ['two of 1–9 left', null, [1, 2, 3, 4, 5, 6, 7], 2],
+  ['all of 1–9 played', null, [1, 2, 3, 4, 5, 6, 7, 8, 9], 0],
+  ['1–9 already delivered', '2026-12-25T10:00:00Z', [], 0],
+])('holes 10–18 of a split cup day, %s', async (_label, mySubmittedAt, filled, missingHoles) => {
+  Object.assign(state, { mySubmittedAt: null, cup: 'cup', isKnockout: false, back9: true });
+  cards.mockResolvedValue([]);
+  sibling.mockResolvedValueOnce({ gameId: 'front', gameMode: 'greensome_matchplay', holeSegment: 'front9', mySubmittedAt, myTeamNumber: 1 });
+  front.mockResolvedValue(new Map([['me', { filled: new Set(filled), newestAt: 0 }]]));
+  const page = await SubmitPage({ params: Promise.resolve({ id: 'g1' }), searchParams: Promise.resolve({}) });
+  const body = find(page, (element) => 'flightCards' in element.props)!;
+  const content = await (body.type as (props: unknown) => Promise<ReactNode>)(body.props);
+  state.back9 = false;
+  // The course in this test has only hole 1, so this game has no holes of its own to miss.
+  expect(find(content, (element) => element.type === SubmitForm)!.props).toMatchObject({ missingHoles });
 });

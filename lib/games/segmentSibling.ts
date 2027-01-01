@@ -13,6 +13,7 @@ import {
   holeRangeForGame,
   rangeForSegment,
   type HoleRange,
+  type RoundHalf,
 } from '@/lib/scoring/holeSegment';
 
 export {
@@ -186,6 +187,36 @@ export async function findSegmentSibling(
 }
 
 /**
+ * The cup's games for `half` on the same Oslo day as `game`, without one a
+ * withdrawal has decided (#3174). For the two reminders, which read a whole game
+ * at a time. A failed read throws.
+ */
+export async function sameDayHalfHosts(
+  admin: ReturnType<typeof getAdminClient>,
+  game: {
+    hole_from: number;
+    hole_to: number;
+    tournament_id: string | null;
+    scheduled_tee_off_at: string | null;
+    created_at: string | null;
+  },
+  half: RoundHalf,
+): Promise<(DecidedRow & { id: string; created_at: string | null })[]> {
+  if (game.tournament_id == null) return [];
+  const { from, to } = rangeForSegment(half);
+  const { data, error } = await admin
+    .from('games')
+    .select(`id, created_at, ${DECIDED_COLUMNS}`)
+    .eq('tournament_id', game.tournament_id)
+    .eq('hole_from', from)
+    .eq('hole_to', to)
+    .is('source_game_id', null)
+    .returns<(DecidedRow & { id: string; created_at: string | null })[]>();
+  if (error) throw new Error(`sameDayHalfHosts ${half}: ${error.message}`);
+  return candidatesOnSameSplitDay(game, (data ?? []).filter((g) => !decidedBeforeStart(g)));
+}
+
+/**
  * #1466: on a split-cup front9 host, the players whose same-day back9 sibling
  * is still undelivered. One delivery covers the whole round, so they are
  * reminded via the back9 game and never from the front9 one. `undefined` for
@@ -214,19 +245,7 @@ export async function undeliveredBack9SiblingUserIds(
   },
 ): Promise<Set<string> | undefined> {
   if (halfForRange(holeRangeForGame(game)) !== 'front9' || game.tournament_id == null) return undefined;
-  const back9 = rangeForSegment('back9');
-  const { data: back9Hosts, error: hostsError } = await admin
-    .from('games')
-    .select(`id, created_at, ${DECIDED_COLUMNS}`)
-    .eq('tournament_id', game.tournament_id)
-    .eq('hole_from', back9.from)
-    .eq('hole_to', back9.to)
-    .is('source_game_id', null)
-    .returns<
-      (DecidedRow & { id: string; created_at: string | null })[]
-    >();
-  if (hostsError) throw new Error(`undeliveredBack9SiblingUserIds hosts: ${hostsError.message}`);
-  const back9Ids = candidatesOnSameSplitDay(game, (back9Hosts ?? []).filter((g) => !decidedBeforeStart(g))).map((g) => g.id);
+  const back9Ids = (await sameDayHalfHosts(admin, game, 'back9')).map((g) => g.id);
   if (back9Ids.length === 0) return undefined;
   const { data: undelivered, error: undeliveredError } = await admin
     .from('game_players')

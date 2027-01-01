@@ -33,6 +33,7 @@ import {
   positionInRange,
 } from '@/lib/games/holeScope';
 import { holeOneIsNext } from '@/lib/games/holeOneIsNext';
+import { frontNineLeft } from '@/lib/games/segmentSiblingRules';
 import { deliveryCoversWholeTeam } from '@/lib/games/teamDelivery';
 import { WolfChoiceModal } from './WolfChoiceModal';
 import { BingoBangoBongoEntry } from './BingoBangoBongoEntry';
@@ -79,7 +80,7 @@ import {
   SaveFailedBanner,
   WithdrawnBanner,
 } from './HoleNotices';
-import { isFullRound } from '@/lib/scoring/holeSegment';
+import { FULL_ROUND, isFullRound } from '@/lib/scoring/holeSegment';
 
 // Props-kontrakten (og defaultene) bor i `holeClientProps.ts`; re-eksportert
 // her fordi callsites og tester har importert dem herfra siden #1058.
@@ -468,8 +469,15 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
   // union set (#668/#1352) covers offline-entered holes too. It's scoped to
   // this game_id, so a front9/back9 segment (#1441) compares against its own
   // totalHoles correctly.
-  const roundComplete = scoredHoles.size >= totalHoles;
-  const toHoleOne = holeOneIsNext(currentHole, holeNumbersForRange(holeRange), new Set([...groupHoles, ...scoredHoles]));
+  // #3174: on a split cup day holes 1–9 are another game, and the delivery locks
+  // both. While I have holes left there, the day reads as one round of 18.
+  const frontNine = frontNineLeft(holeRange, holeStripSibling, siblingScoredHoles);
+  const roundComplete = scoredHoles.size >= totalHoles && frontNine.length === 0;
+  const toHoleOne = holeOneIsNext(
+    currentHole,
+    holeNumbersForRange(frontNine.length > 0 ? FULL_ROUND : holeRange),
+    new Set([...groupHoles, ...scoredHoles, ...(siblingScoredHoles ?? [])]),
+  );
 
   const bottomCta = (
     <HoleBottomCta
@@ -481,6 +489,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
       myScoreEntered={myScoreEntered || lockedByTeammate}
       isLastHole={currentHole === lastHoleForRange(holeRange) && !toHoleOne}
       nextHole={toHoleOne ? 1 : currentHole + 1}
+      nextHoleGameId={toHoleOne && frontNine.length > 0 && holeStripSibling ? holeStripSibling.gameId : gameId}
       disabled={gameInactive || (mySeatSubmitted && !lockedByTeammate)}
       broBridge={broBridge}
       segmentSibling={segmentSibling}

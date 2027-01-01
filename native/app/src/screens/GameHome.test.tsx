@@ -49,7 +49,11 @@ jest.mock('../data/realtime', () => ({
 }));
 jest.mock('../data/db', () => ({
   getDb: jest.fn(async () => ({})),
-  listScoresForGame: jest.fn(async () => mockState.scores),
+  listScoresForGame: jest.fn(async (_db: unknown, gameId: string) =>
+    gameId === 'front9-game'
+      ? mockState.front.map((holeNumber) => ({ gameId: 'front9-game', userId: 'me', holeNumber, strokes: 4 }))
+      : mockState.scores,
+  ),
   // K11-2a: køsperren foran «Trekk meg» og arrangørens «Trekk» leser køen.
   listQueue: jest.fn(async () => []),
   listTeeShotQueue: jest.fn(async () => []),
@@ -116,9 +120,11 @@ jest.mock('../components/signup/TeamLink', () => ({
 }));
 
 // Navnet må starte med `mock`: jest.mock-factoryene heises over importene.
-const mockState: { bundle: GameBundle | null; scores: unknown[] } = {
+const mockState: { bundle: GameBundle | null; scores: unknown[]; front: number[] } = {
   bundle: null,
   scores: [],
+  // #3174: hullene jeg har ført i spillet med hull 1–9 på en delt cup-dag.
+  front: [],
 };
 
 let mockCupRunning = true;
@@ -800,6 +806,30 @@ describe('GameHome — startbilletten (#2255)', () => {
       await fireEvent.press(screen.getByText('Gå til hull 10'));
       expect(navigate).toHaveBeenCalledWith('Hole', { gameId: 'back9-game', holeNumber: 10 });
       expect(screen.queryByText('Gjennomgå og lever')).toBeNull();
+    });
+
+    // #3174: gruppa gikk ut på hull 10, og hull 1–9 ligger i det andre spillet.
+    it.each<[string, number[], string]>([
+      ['ikke begynt', [], 'Gå til hull 1'],
+      ['begynt', [1, 2, 3, 4], 'Gå til hull 5'],
+      ['ferdig', [1, 2, 3, 4, 5, 6, 7, 8, 9], 'Gjennomgå og lever'],
+    ])('andre halvdel ført ferdig, første halvdel %s: knappen', async (_what, front, label) => {
+      mockState.front = front;
+      mockState.bundle = {
+        ...homeBundle({ game: { id: 'game-1', gameMode: 'best_ball', holeRange: { from: 10, to: 18 } }, players }),
+        segmentSibling: { gameId: 'front9-game', gameMode: 'best_ball', holeSegment: 'front9', mySubmittedAt: null, myTeamNumber: 1 },
+      };
+      mockState.scores = scoresOn(10, 18);
+      const navigate = jest.fn();
+
+      await open({ navigate });
+
+      await fireEvent.press(await screen.findByText(label));
+      if (front.length < 9) {
+        expect(navigate).toHaveBeenCalledWith('Hole', { gameId: 'front9-game', holeNumber: front.length + 1 });
+      } else {
+        expect(navigate).toHaveBeenCalledWith('Scorecard', { gameId: 'game-1' });
+      }
     });
 
     it('andre halvdel starter på hull 10', async () => {

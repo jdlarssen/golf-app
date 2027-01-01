@@ -692,6 +692,7 @@ describe('HoleClient — deliver CTA for a non-captain (#1577)', () => {
       teamOwnerId: 'a-captain',
       formerTeamRowOwnerIds: [],
       scoredHoles: [],
+      mySubmittedAt: null,
     };
     render(
       <HoleClient
@@ -1608,5 +1609,51 @@ describe('HoleClient — a minicup (#3199)', () => {
   it('no line in other formats', () => {
     render(<HoleClient {...baseProps()} />);
     expect(screen.queryByTestId('mini-cup-line')).toBeNull();
+  });
+});
+
+// #3174: holes 1–9 are a game of their own on a split cup day, and the delivery on hole 18 locks both.
+describe('HoleClient — a split cup day that starts on hole 10', () => {
+  const at = (currentHole: number, front: number[] | null, frontDeliveredAt: string | null = null) => {
+    withLocalRows([{ strokes: 4 }, undefined, undefined, undefined]);
+    vi.mocked(useSiblingScoredHoles).mockReturnValue(front && new Set(front));
+    render(
+      <HoleClient
+        {...baseProps({
+          currentHole,
+          holeRange: { from: 10, to: 18 },
+          myScoredHoles: BACK9_SCORED,
+          groupHoles: BACK9_SCORED,
+          holeStripSibling: {
+            gameId: 'front',
+            holes: FRONT9_SCORED,
+            gameMode: 'greensome_matchplay',
+            teamOwnerId: null,
+            formerTeamRowOwnerIds: [],
+            scoredHoles: front,
+            mySubmittedAt: frontDeliveredAt,
+          },
+        })}
+      />,
+    );
+    return screen.getAllByRole('link', { name: /^(Neste hull|Lever scorekort)/ }).map((link) => [link.textContent, link.getAttribute('href')]);
+  };
+  const deliver = ['Lever scorekort', '/games/g1/submit'];
+
+  it('hole 18: hole 1 in the other game is next, with the delivery under it', () => {
+    expect(at(18, [])).toEqual([['Neste hull · 1', '/games/front/holes/1'], deliver]);
+  });
+
+  it('hole 12 goes on to hole 13 while 1–9 are left, as in a round of 18', () => {
+    expect(at(12, [])).toEqual([['Neste hull · 13', '/games/g1/holes/13']]);
+  });
+
+  it.each<[string, number[] | null, string | null]>([
+    ['holes 1–9 are begun', [1, 2, 3], null],
+    ['holes 1–9 are played', FRONT9_SCORED, null],
+    ['holes 1–9 are delivered', [], '2027-01-01T10:00:00Z'],
+    ['nobody knows holes 1–9', null, null],
+  ])('hole 18 delivers when %s', (_what, front, deliveredAt) => {
+    expect(at(18, front, deliveredAt)).toEqual([deliver]);
   });
 });

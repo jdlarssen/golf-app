@@ -20,6 +20,7 @@ import { useOnResume } from './useOnResume';
 export type ScoresState = 'waiting' | 'failed' | 'fetched';
 
 /**
+ * @param gameId `null` henter ingenting: spillet finnes ikke (ennå).
  * @param reload leser den lokale basen på nytt (`useLocalScores`).
  * @param opts.live abonner også på spillets realtime-kanal: hver merge leser
  *   basen på nytt, og en kanal som er tilbake etter et brudd seeder (#2093).
@@ -38,7 +39,7 @@ export type ScoresState = 'waiting' | 'failed' | 'fetched';
  *   `retry`: hent på nytt, med nytt tak.
  */
 export function useScoreCatchUp(
-  gameId: string,
+  gameId: string | null,
   reload: () => Promise<unknown>,
   opts: { live?: boolean; reloadTeeShots?: () => Promise<void> } = {},
 ): { seedFailed: boolean; scoresState: ScoresState; retry: () => void } {
@@ -49,20 +50,23 @@ export function useScoreCatchUp(
   const [states, setStates] = useState<Readonly<Record<string, ScoresState>>>({});
   const mark = useCallback(
     (state: ScoresState) =>
+      gameId !== null &&
       setStates((all) => (all[gameId] === 'fetched' || all[gameId] === state ? all : { ...all, [gameId]: state })),
     [gameId],
   );
   const [retries, setRetries] = useState(0);
   useEffect(() => {
+    if (gameId === null) return;
     const timer = setTimeout(() => mark('failed'), GAME_BUNDLE_TIMEOUT_MS);
     return () => clearTimeout(timer);
-  }, [mark, retries]);
+  }, [gameId, mark, retries]);
   // Bare det nyeste forsøket kan si at hentingen feilet.
   const attempt = useRef(0);
 
   // Kjedene avviser aldri: en feilet henting lar de lokale radene stå, og
   // basen leses uansett.
   const seed = useCallback(() => {
+    if (gameId === null) return;
     const thisAttempt = ++attempt.current;
     const settled = (fetching: Promise<unknown>) => fetching.then(() => true, () => false);
     const read = (reading: Promise<unknown> | undefined) =>
@@ -93,7 +97,7 @@ export function useScoreCatchUp(
   // Kanalen først, så seeden, i samme rekkefølge som før: en rad som lander
   // mens seeden går, kommer da som en merge.
   useEffect(() => {
-    if (!live) return;
+    if (!live || gameId === null) return;
     return subscribeGameScores(gameId, {
       onMerge: () => {
         void reload();
@@ -104,7 +108,7 @@ export function useScoreCatchUp(
 
   // #2580: utslagskanalen, bare for spill med innstillingen.
   useEffect(() => {
-    if (!live || !reloadTeeShots) return;
+    if (!live || !reloadTeeShots || gameId === null) return;
     return subscribeGameTeeShots(gameId, {
       onMerge: () => {
         void reloadTeeShots();
@@ -116,5 +120,5 @@ export function useScoreCatchUp(
   useFocusEffect(seed);
   useOnResume(seed);
 
-  return { seedFailed, scoresState: states[gameId] ?? 'waiting', retry };
+  return { seedFailed, scoresState: (gameId !== null && states[gameId]) || 'waiting', retry };
 }

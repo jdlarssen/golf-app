@@ -80,6 +80,8 @@ export type HoleStripSibling = {
   /** #2067: withdrawn teammates over there whose entered holes still count. */
   formerTeamRowOwnerIds: string[];
   scoredHoles: number[] | null;
+  /** When I delivered over there. Null: holes 1–9 come before the delivery on hole 18 (#3174). */
+  mySubmittedAt: string | null;
 };
 
 /**
