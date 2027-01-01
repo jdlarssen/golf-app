@@ -27,6 +27,18 @@ type SearchParams = Promise<{
   decided?: string | string[];
 }>;
 
+/** A long address breaks before the «@» first, not in the middle of a word. */
+function EmailWithBreak({ email }: { email: string }) {
+  const at = email.lastIndexOf('@');
+  return (
+    <>
+      {email.slice(0, at)}
+      <wbr />
+      {email.slice(at)}
+    </>
+  );
+}
+
 /**
  * /klubber/[id]/administrer — the club's back room for owner and admin
  * (#2326): pending join requests, pending email invitations, «Legg til
@@ -216,9 +228,10 @@ export default async function KlubbAdministrerPage({
               {pendingInvitations.map((inv) => (
                 <Card key={inv.id} className="p-4">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate font-sans text-[15px] font-medium text-text">
-                        {inv.email}
+                    {/* The whole address shows; the badge goes under it when there is no room beside. */}
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="min-w-0 wrap-anywhere font-sans text-[15px] font-medium text-text">
+                        <EmailWithBreak email={inv.email} />
                       </span>
                       <span className="shrink-0 rounded-full border border-border px-2.5 py-0.5 font-sans text-xs text-muted">
                         {t('invitationPendingBadge')}
@@ -252,7 +265,8 @@ export default async function KlubbAdministrerPage({
             <h2 className="mb-3 font-sans text-xs font-semibold text-muted">
               {t('inviteHeading')}
             </h2>
-            <Card className="space-y-4">
+            {/* The sides do not grow with the text, so the longest words fit in the card. */}
+            <Card className="space-y-4 max-sm:px-[min(1.5rem,7.5vw)]!">
               {/* Add member by email */}
               <div className="space-y-3">
                 <h3 className="font-sans text-[13px] font-semibold text-text">
