@@ -63,6 +63,18 @@ describe('TeamRegistrationForm (#2840 del 5)', () => {
     expect(submitButton().closest('.docked-bar')).not.toBeNull();
   });
 
+  // jsdom has no layout: the classes are the rule. Measured with the real CSS in Chromium.
+  it('#3192: with large text «Legg til venn» goes under the search, and a long name is read in full inside the list', () => {
+    renderForm(2);
+    const add = screen.getByTestId('add-friend');
+    expect(add.parentElement).toHaveClass('flex-wrap');
+    expect(screen.getByRole('searchbox').parentElement).toHaveClass('grow', 'basis-20');
+    expect(add).toHaveClass('max-w-full');
+    expect(screen.getByRole('list', { name: 'Vennene dine' })).toHaveClass('grid-cols-1');
+    expect(screen.getByText('Kari Nord')).toHaveClass('break-words');
+    expect(screen.getByText('Kari Nord')).not.toHaveClass('truncate');
+  });
+
   it('fills the lineup from the list and empties it from the lineup', () => {
     renderForm(4);
     expect(lineup().getAllByText('Ledig')).toHaveLength(3);
