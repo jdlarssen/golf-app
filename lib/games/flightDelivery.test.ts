@@ -3,6 +3,7 @@ import {
   flightDeliveryCandidates,
   flightDeliveryCards,
   flightDeliveryPool,
+  splitDayGuests,
   type DeliveryGame,
   type DeliveryPlayer,
   type DeliveryScore,
@@ -448,5 +449,69 @@ describe('a round card with team ball on some holes', () => {
   it('the partner’s card is not full while a shared hole is missing', () => {
     const scores = [...entered('anna', 1, 8), ...entered('anna', 10, 18), ...entered('bo', 10, 18)];
     expect(flightDeliveryCandidates('eva', { players, scores, game })).toEqual([]);
+  });
+});
+
+describe('the guests on a split cup day', () => {
+  // Kari and a guest (team 1) against Ola and another guest (team 2).
+  // `frontNine` holds the holes each has on the open card for 1–9.
+  const back: DeliveryGame = { game_mode: 'best_ball', mode_config: null, hole_from: 10, hole_to: 18, tournament_id: 'cup', source_game_id: null, is_round_card: false };
+  const roster = [
+    player('kari', { team_number: 1 }),
+    player('gjest-1', { team_number: 1, is_guest: true }),
+    player('ola', { team_number: 2 }),
+    player('gjest-2', { team_number: 2, is_guest: true }),
+  ];
+  const backScores = roster.flatMap((p) => card(p.user_id, 'kari', range(10, 18)));
+  const nine = range(1, 9);
+  const front = new Map(roster.map((p) => [p.user_id, nine]));
+  const ask = (over: Partial<Parameters<typeof splitDayGuests>[1]> = {}, actor = 'kari') =>
+    splitDayGuests(actor, { players: roster, scores: backScores, game: back, frontNine: front, ...over });
+
+  it('every hole is in on both halves → the guests, on either team, and nobody with an account', () => {
+    expect(ask()).toEqual(['gjest-1', 'gjest-2']);
+  });
+
+  it('a hole is missing on 10–18 → that guest stays, the other goes', () => {
+    expect(ask({ scores: backScores.filter((s) => !(s.user_id === 'gjest-2' && s.hole_number === 18)) })).toEqual(['gjest-1']);
+  });
+
+  it('a hole is missing on 1–9 → that guest stays', () => {
+    expect(ask({ frontNine: new Map(front).set('gjest-1', nine.filter((hole) => hole !== 3)) })).toEqual(['gjest-2']);
+  });
+
+  it('a row without strokes is an empty hole', () => {
+    expect(ask({ scores: backScores.map((s) => (s.user_id === 'gjest-1' && s.hole_number === 12 ? { ...s, strokes: null } : s)) })).toEqual(['gjest-2']);
+  });
+
+  it('no open card for 1–9 (delivered, over or not played) → only 10–18 counts', () => {
+    expect(ask({ frontNine: new Map() })).toEqual(['gjest-1', 'gjest-2']);
+  });
+
+  it('a delivered or withdrawn guest is left alone', () => {
+    expect(ask({ players: roster.map((p) => (p.user_id === 'gjest-1' ? { ...p, submitted_at: SUBMITTED } : p.user_id === 'gjest-2' ? { ...p, withdrawn_at: WITHDRAWN } : p)) })).toEqual([]);
+  });
+
+  it('my own card is in already → the guests can still go', () => {
+    expect(ask({ players: roster.map((p) => (p.user_id === 'kari' ? { ...p, submitted_at: SUBMITTED } : p)) })).toEqual(['gjest-1', 'gjest-2']);
+  });
+
+  it('a guest delivers for nobody else, and neither does a withdrawn player', () => {
+    expect(ask({}, 'gjest-1')).toEqual([]);
+    expect(ask({ players: roster.map((p) => (p.user_id === 'kari' ? { ...p, withdrawn_at: WITHDRAWN } : p)) })).toEqual([]);
+  });
+
+  it.each([
+    ['holes 1–9', { hole_from: 1, hole_to: 9 }],
+    ['a round of its own over nine holes', { tournament_id: null }],
+    ['a derived match', { source_game_id: 'host' }],
+    ['the whole round', { hole_from: 1, hole_to: 18 }],
+    ['one ball per team on 10–18', { game_mode: 'greensome_matchplay' as const }],
+  ])('%s → nobody', (_name, over) => {
+    expect(ask({ game: { ...back, ...over } })).toEqual([]);
+  });
+
+  it('the cards a button may name stay out of a split day: the app shows nothing new', () => {
+    expect(flightDeliveryCards('kari', { players: roster, scores: backScores, game: back })).toEqual([]);
   });
 });

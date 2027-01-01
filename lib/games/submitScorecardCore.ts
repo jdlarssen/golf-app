@@ -10,11 +10,11 @@ import { deliveryNoticeRecipient } from '@/lib/games/organizerNoticeRules';
 import { peersForApproval } from '@/lib/games/flightScope';
 import { findSegmentSibling } from '@/lib/games/segmentSibling';
 import { loadFlightDeliveryCards } from '@/lib/games/loadFlightDelivery';
-import type { DeliveryGame } from '@/lib/games/flightDelivery';
+import { deliversSplitDay, type DeliveryGame } from '@/lib/games/flightDelivery';
 import { deliveryCoversWholeTeam } from '@/lib/games/teamDelivery';
 import { readMinTeeShots, teeShotStatus } from '@/lib/games/teeShots';
 import type { GameMode } from '@/lib/scoring/modes/types';
-import { halfForRange, holeRangeForGame } from '@/lib/scoring/holeSegment';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 // Leverings-kjernen (#1453/#1466 → #1918): ett hjem for «marker kortet som
 // levert». Regelen bodde inni server-action-en `submitScorecard` på webbens
@@ -117,6 +117,7 @@ export async function submitScorecardCore(
     /**
      * #2200: flightmates whose cards the caller also delivers. Only the ids
      * `flightDeliveryCandidates` allows are delivered; the rest are ignored.
+     * On a split cup day the guests go along without being named (#3174).
      */
     alsoFor?: readonly string[];
     /**
@@ -322,11 +323,7 @@ export async function submitScorecardCore(
   // update hit >0 rows and BEFORE the side-effects, so notifications fire once
   // for the back9 host and the front9 marking stays silent (the admin sees
   // both cards in the approve queue regardless).
-  if (
-    halfForRange(holeRangeForGame(game)) === 'back9' &&
-    game.tournament_id != null &&
-    game.source_game_id == null
-  ) {
+  if (deliversSplitDay(game)) {
     const updatedUserIds = writtenIds;
     try {
       const sibling = await findSegmentSibling(userId, {
@@ -335,31 +332,39 @@ export async function submitScorecardCore(
         sourceGameId: null,
         tournamentId: game.tournament_id,
       });
-      // Only cascade to an undelivered sibling. `mySubmittedAt != null` means
-      // it is already delivered (a teammate's cascade won a race, or the
-      // front9 was delivered manually) → nothing to do.
-      if (sibling && sibling.mySubmittedAt == null) {
+      // Only an undelivered card cascades. `mySubmittedAt != null` means mine is
+      // already in (a teammate's cascade won a race, or the front9 was delivered
+      // manually). #3174: the guests this call delivered take theirs along, and
+      // a guest another phone delivered first is not in `updatedUserIds`.
+      const guestIds = updatedUserIds.filter((id) => id !== userId);
+      const open = [
+        ...(sibling && sibling.mySubmittedAt == null && updatedUserIds.includes(userId)
+          ? [{ user_id: userId, team_number: sibling.myTeamNumber }]
+          : []),
+        ...(sibling && sibling.status !== 'finished' && !teamSubmit && guestIds.length > 0
+          ? await openCards(sibling.gameId, guestIds)
+          : []),
+      ];
+      if (sibling && open.length > 0) {
         // Team-wide when the front9 sibling is a one-ball team format
         // (greensome IS — #1453); own-row otherwise. Same guarded, admin-client
-        // form as the primary update above.
-        const siblingTeamSubmit =
-          deliveryCoversWholeTeam(sibling.gameMode) && sibling.myTeamNumber != null;
-        const { error: siblingError } = siblingTeamSubmit
-          ? await getAdminClient()
-              .from('game_players')
-              .update(submitPatch)
-              .eq('game_id', sibling.gameId)
-              .eq('team_number', sibling.myTeamNumber!)
-              .is('withdrawn_at', null)
-              .is('submitted_at', null)
-              .select('user_id')
-          : await getAdminClient()
-              .from('game_players')
-              .update(submitPatch)
-              .eq('game_id', sibling.gameId)
-              .eq('user_id', userId)
-              .is('submitted_at', null)
-              .select('user_id');
+        // form as the primary update above, and one update for every team.
+        const teams = deliveryCoversWholeTeam(sibling.gameMode)
+          ? [...new Set(open.flatMap((card) => card.team_number ?? []))]
+          : [];
+        const update = getAdminClient()
+          .from('game_players')
+          .update(submitPatch)
+          .eq('game_id', sibling.gameId);
+        const { error: siblingError } = await (teams.length === 0
+          ? update.in('user_id', open.map((card) => card.user_id))
+          : teams.length === 1
+            ? update.eq('team_number', teams[0]!)
+            : update.in('team_number', teams)
+        )
+          .is('withdrawn_at', null)
+          .is('submitted_at', null)
+          .select('user_id');
         // 0 rows = the sibling was already delivered between the lookup and the
         // update (race) → tolerated no-op, continue. Any DB error is handled in
         // the catch below (compensated).
@@ -575,11 +580,31 @@ async function deliveryHasTeeShotShortfall(
   return false;
 }
 
+/** #3174: those of `userIds` with an undelivered card in `gameId`, and their team there. Throws on a failed read. */
+async function openCards(
+  gameId: string,
+  userIds: readonly string[],
+): Promise<{ user_id: string; team_number: number | null }[]> {
+  const { data, error } = await getAdminClient()
+    .from('game_players')
+    .select('user_id, team_number')
+    .eq('game_id', gameId)
+    .in('user_id', [...userIds])
+    .is('submitted_at', null)
+    .is('withdrawn_at', null);
+  if (error) throw error;
+  return data;
+}
+
 /**
  * #2200: the flightmates whose cards this call delivers — the caller's
  * `alsoFor` narrowed to what `flightDeliveryCandidates` allows. The client can
  * only narrow the set, never widen it. Nothing is read when `alsoFor` is
  * empty, so a plain delivery costs nothing extra. `null` = the read failed.
+ *
+ * #3174: on a split cup day the guests go along whether the caller named them or
+ * not, since the installed apps name nobody there. When nobody was named and the
+ * read fails, the caller's own card still goes.
  */
 async function flightMatesToDeliver(
   gameId: string,
@@ -589,15 +614,17 @@ async function flightMatesToDeliver(
 ): Promise<{ userId: string; name: string | null }[] | null> {
   const asked = new Set(alsoFor ?? []);
   asked.delete(userId);
-  if (asked.size === 0) return [];
+  const guestsGoAlong = deliversSplitDay(game);
+  if (asked.size === 0 && !guestsGoAlong) return [];
   try {
     const cards = await loadFlightDeliveryCards(gameId, userId, game);
+    if (guestsGoAlong) return cards;
     return cards.filter(
       (c) => asked.has(c.userId) && (!(c.missingHoles > 0) || emptyHolesOk?.includes(c.userId)),
     );
   } catch (err) {
     console.error(`[${LOG_PREFIX}] flight candidates read failed`, err);
-    return null;
+    return asked.size === 0 ? [] : null;
   }
 }
 

@@ -161,3 +161,25 @@ it.each([
   // The course in this test has only hole 1, so this game has no holes of its own to miss.
   expect(find(content, (element) => element.type === SubmitForm)!.props).toMatchObject({ missingHoles });
 });
+
+/** #3174: on a split cup day the guests' cards go along, and the page names them before the tap. */
+it.each([
+  ['my own card', null, 'flight.submitButton'],
+  ['only the guest is left', '2026-12-25T12:00:00Z', 'submitOthersButton'],
+])('a guest on a split cup day, %s: named, and the strokes of both halves come first', async (_label, mySubmittedAt, label) => {
+  Object.assign(state, { mySubmittedAt, cup: 'cup', isKnockout: false, back9: true });
+  cards.mockResolvedValue([{ userId: 'gjest', name: 'Gjest', isGuest: true, missingHoles: 0 }]);
+  sibling.mockResolvedValue({ gameId: 'front', gameMode: 'greensome_matchplay', holeSegment: 'front9', mySubmittedAt, myTeamNumber: 1, status: 'active' });
+  const page = await SubmitPage({ params: Promise.resolve({ id: 'g1' }), searchParams: Promise.resolve({}) });
+  const body = find(page, (element) => 'flightCards' in element.props || 'deliveredUserIds' in element.props)!;
+  const content = await (body.type as (props: unknown) => Promise<ReactNode>)(body.props);
+  state.back9 = false;
+  sibling.mockResolvedValue(null);
+  const form = find(content, (element) => element.type === SubmitForm)!.props;
+  expect(form).toMatchObject({ alsoFor: ['gjest'], blockingGameIds: ['g1', 'front'], label });
+  // The delivery locks a whole team's card on 1–9, so every stroke in the queue counts.
+  expect(form.deliveredUserIds).toBeUndefined();
+  const notice = find(content, (element) => Array.isArray(element.props.cards))!;
+  const banner = await (notice.type as (props: unknown) => Promise<ReactNode>)(notice.props);
+  expect(find(banner, (element) => element.props.testId === 'flight-delivery')).not.toBeNull();
+});

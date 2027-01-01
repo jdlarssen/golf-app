@@ -3,13 +3,19 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { selectAllRows } from '@/lib/supabase/selectAllRows';
 import { cardModeOf } from '@/lib/scoring/modes/types';
 import {
+  deliversSplitDay,
   flightDeliveryCards,
   flightDeliveryPool,
+  splitDayGuestPool,
+  splitDayGuests,
   type DeliveryGame,
   type DeliveryPlayer,
   type DeliveryScore,
 } from './flightDelivery';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import { reviewScoreUserIds } from './scorecardReviewData';
+import { segmentCards } from './segmentCards';
+import { findSegmentSibling } from './segmentSibling';
 
 // Serverens lesing til leveringsregelen (#2200). Leverings-kjernen, lever-siden
 // og spillsiden trenger de samme radene for å spørre `flightDeliveryCards`,
@@ -49,6 +55,9 @@ type RosterRow = {
  * overlevert kortet og er markøren for det. Da blir føreren aldri bedt om å
  * overlevere samme kort to ganger.
  *
+ * #3174: på hull 10–18 av en delt cup-dag er svaret gjestene alene
+ * (`splitDayGuests`), og da leses også hull 1–9.
+ *
  * Kaster ved lesefeil. Kalleren avgjør om det er en feil eller bare «ingen
  * kort å tilby».
  */
@@ -80,7 +89,9 @@ export async function loadFlightDeliveryCards(
     is_guest: r.users?.is_guest ?? false,
   }));
 
-  const pool = flightDeliveryPool(actorId, { players, game });
+  // #3174: on a split cup day only the guests go along.
+  const splitDay = deliversSplitDay(game);
+  const pool = (splitDay ? splitDayGuestPool : flightDeliveryPool)(actorId, { players, game });
   if (pool.length === 0) return [];
 
   // #3174: der laget deler ball, står slagene på kapteinens rad, og kapteinen kan
@@ -100,10 +111,35 @@ export async function loadFlightDeliveryCards(
   );
 
   const byId = new Map(rows.map((r) => [r.user_id, r]));
-  return flightDeliveryCards(actorId, { players, scores, game }).map(({ userId, missingHoles }) => ({
+  const cards = splitDay
+    ? splitDayGuests(actorId, { players, scores, game, frontNine: await openFrontNine(gameId, actorId, game) }).map(
+        (userId) => ({ userId, missingHoles: 0 }),
+      )
+    : flightDeliveryCards(actorId, { players, scores, game });
+  return cards.map(({ userId, missingHoles }) => ({
     userId,
     missingHoles,
     name: byId.get(userId)?.users?.name?.trim() || null,
     isGuest: byId.get(userId)?.users?.is_guest ?? false,
   }));
+}
+
+/**
+ * The holes on each open card for 1–9 of the actor's split cup day. Empty when
+ * that half is finished or there is none: then nothing is left to play there.
+ */
+async function openFrontNine(
+  gameId: string,
+  actorId: string,
+  game: DeliveryGame,
+): Promise<Map<string, Iterable<number>>> {
+  const sibling = await findSegmentSibling(actorId, {
+    gameId,
+    holeRange: holeRangeForGame(game),
+    sourceGameId: null,
+    tournamentId: game.tournament_id,
+  });
+  if (!sibling || sibling.status === 'finished') return new Map();
+  const cards = await segmentCards(getAdminClient(), [{ id: sibling.gameId, game_mode: sibling.gameMode }]);
+  return new Map([...cards].map(([userId, card]) => [userId, card.filled.keys()]));
 }
