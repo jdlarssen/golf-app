@@ -49,7 +49,7 @@ export default async function FjernVennPage({ params }: { params: Params }) {
     .select('name, nickname, email')
     .eq('id', friendId)
     .maybeSingle<{ name: string | null; nickname: string | null; email: string | null }>();
-  if (error) console.error('[venner/fjern] name lookup failed', error);
+  if (error) throw error;
   const name = (data && displayNameForOthers(data)) || t('someoneFallback');
 
   return (
