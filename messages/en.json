@@ -6292,7 +6292,7 @@
         "window": "The close date must be after the open date.",
         "not_found": "League not found.",
         "insert_failed": "Could not add the round. Please try again.",
-        "already_added": "The round was already added, with what you entered the first time. You can change it in the list above.",
+        "already_added": "The round was already added, with what you entered the first time. You can change the close date in the list above.",
         "round_in_past": "That close date has already passed. Pick one in the future.",
         "fallback": "Something went wrong."
       }
