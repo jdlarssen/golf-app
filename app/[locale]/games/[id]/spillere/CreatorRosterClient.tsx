@@ -9,7 +9,8 @@ import {
 } from '@/app/[locale]/admin/games/[id]/inviteToGameActions';
 import { addGuestToGame } from '@/app/[locale]/games/guestPlayerActions';
 import { AddGuestForm } from '@/components/games/AddGuestForm';
-import { GuestBadge } from '@/components/ui/GuestBadge';
+import type { GuestInRound } from '@/components/games/useTypedGuest';
+import type { EarlierGuest } from '@/lib/games/earlierGuests';
 import {
   filterRosterCandidates,
   rosterDisplayName,
@@ -20,6 +21,9 @@ type Props = {
   gameId: string;
   candidates: RosterCandidate[];
   disabled: boolean;
+  /** #3174: over «Legg til gjest». */
+  earlierGuests: readonly EarlierGuest[];
+  inRound: readonly GuestInRound[];
 };
 
 /**
@@ -30,7 +34,7 @@ type Props = {
  * the e-post field. Both forms bind the shared server actions (now open to
  * creators) which redirect, so no local transition state is needed.
  */
-export function CreatorRosterClient({ gameId, candidates, disabled }: Props) {
+export function CreatorRosterClient({ gameId, candidates, disabled, earlierGuests, inRound }: Props) {
   const t = useTranslations('game.players');
   const [search, setSearch] = useState('');
 
@@ -72,7 +76,6 @@ export function CreatorRosterClient({ gameId, candidates, disabled }: Props) {
                     <p className="truncate text-sm font-medium text-text">
                       {rosterDisplayName(c)}
                     </p>
-                    {c.isGuest && <GuestBadge className="shrink-0" />}
                   </div>
                   <form action={addAction}>
                     <input type="hidden" name="recipient_user_id" value={c.id} />
@@ -139,7 +142,12 @@ export function CreatorRosterClient({ gameId, candidates, disabled }: Props) {
 
       {/* #1009: gjest uten konto — navn + hcp + tee, ingen e-post.
           AddGuestForm bærer sin egen seksjons-heading. */}
-      <AddGuestForm action={guestAction} disabled={disabled} />
+      <AddGuestForm
+        action={guestAction}
+        disabled={disabled}
+        earlierGuests={earlierGuests}
+        inRound={inRound}
+      />
     </div>
   );
 }

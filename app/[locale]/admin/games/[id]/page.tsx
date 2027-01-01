@@ -1161,7 +1161,7 @@ async function buildSections({
       status={game.status}
       gameMode={game.game_mode}
       modeConfig={game.mode_config}
-      currentPlayerIds={players.map((p) => p.user_id)}
+      inRound={players.map((p) => ({ id: p.user_id, name: p.users?.name ?? null }))}
       activePlayerCount={players.filter((p) => !p.withdrawn_at).length}
     />
   );

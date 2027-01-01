@@ -7,7 +7,7 @@ vi.mock('@/lib/supabase/admin', () => ({
   getAdminClient: () => ({ rpc: rpcMock }),
 }));
 
-import { findForeignGuestIds, withoutForeignGuests } from './guestOwnership';
+import { findForeignGuestIds, withoutForeignGuestsOrThrow } from './guestOwnership';
 
 beforeEach(() => {
   rpcMock.mockReset();
@@ -38,7 +38,7 @@ describe('findForeignGuestIds (0251)', () => {
   });
 });
 
-describe('withoutForeignGuests (0251)', () => {
+describe('withoutForeignGuestsOrThrow (0251)', () => {
   const rows = [
     { id: 'u1', isGuest: false },
     { id: 'g-mine', isGuest: true },
@@ -49,7 +49,7 @@ describe('withoutForeignGuests (0251)', () => {
   it('leaves out only the guests the actor may not use', async () => {
     rpcMock.mockResolvedValueOnce({ data: ['g-theirs'], error: null });
 
-    const kept = await withoutForeignGuests('actor-1', rows);
+    const kept = await withoutForeignGuestsOrThrow('actor-1', rows);
 
     expect(kept.map((r) => r.id)).toEqual(['u1', 'g-mine', 'u2']);
     // Only the guests are asked about.
@@ -62,17 +62,13 @@ describe('withoutForeignGuests (0251)', () => {
   it('no guests in the list: no lookup, the same rows', async () => {
     const plain = [{ id: 'u1' }, { id: 'u2', isGuest: false }];
 
-    await expect(withoutForeignGuests('actor-1', plain)).resolves.toEqual(plain);
+    await expect(withoutForeignGuestsOrThrow('actor-1', plain)).resolves.toEqual(plain);
     expect(rpcMock).not.toHaveBeenCalled();
   });
 
-  it('a failed lookup leaves every guest out and keeps the others', async () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  it('a failed lookup throws, as the read it stands on does', async () => {
     rpcMock.mockResolvedValueOnce({ data: null, error: { message: 'down' } });
 
-    const kept = await withoutForeignGuests('actor-1', rows);
-
-    expect(kept.map((r) => r.id)).toEqual(['u1', 'u2']);
-    errorSpy.mockRestore();
+    await expect(withoutForeignGuestsOrThrow('actor-1', rows)).rejects.toThrow(/down/);
   });
 });

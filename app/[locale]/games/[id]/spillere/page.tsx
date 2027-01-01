@@ -5,6 +5,8 @@ import { getServerClient } from '@/lib/supabase/server';
 import { requireAdminOrCreator } from '@/lib/admin/auth';
 import { shownRosterError } from '@/lib/games/rosterErrorCodes';
 import { getGameWithPlayers } from '@/lib/games/getGameWithPlayers';
+import type { EarlierGuest } from '@/lib/games/earlierGuests';
+import { myEarlierGuestsOrNone } from '@/lib/games/myGuests';
 import { getTeamCandidates, type TeamCandidate } from '@/lib/users/getTeamCandidates';
 import { AppShell } from '@/components/ui/AppShell';
 import { TopBar } from '@/components/ui/TopBar';
@@ -302,6 +304,8 @@ export default async function CreatorSpillerePage({
   // #2207: the creator's network with masked addresses only (getTeamCandidates);
   // adding someone goes by id (recipient_user_id).
   let candidates: TeamCandidate[] = [];
+  // #3174: the caller's own guests, over «Legg til gjest».
+  let earlierGuests: EarlierGuest[] = [];
   // #2441: who on the roster has not finished their profile. The rule is the
   // start gate's RPC, fed the whole roster like the gate is. Display only: a
   // failed read marks nobody, and the gate still stops the start.
@@ -336,7 +340,7 @@ export default async function CreatorSpillerePage({
   };
   if (isPreStart) {
     const rosterIds = new Set(players.map((p) => p.user_id));
-    const [invitesRes, network, pendingIds, guestNames] = await Promise.all([
+    const [invitesRes, network, pendingIds, guestNames, guestsBefore] = await Promise.all([
       supabase
         .from('invitations')
         .select('id, email')
@@ -347,7 +351,9 @@ export default async function CreatorSpillerePage({
       getTeamCandidates(role.userId),
       readPendingProfiles(),
       readGuestNames(),
+      myEarlierGuestsOrNone(role.userId),
     ]);
+    earlierGuests = guestsBefore;
     pendingProfileIds = pendingIds;
     guestNamesByHost = guestNames;
     pendingInvites = invitesRes.data ?? [];
@@ -817,6 +823,8 @@ export default async function CreatorSpillerePage({
                 gameId={gameId}
                 candidates={candidates}
                 disabled={isFull}
+                earlierGuests={earlierGuests}
+                inRound={players.map((p) => ({ id: p.user_id, name: p.users?.name ?? null }))}
               />
             </div>
           </section>

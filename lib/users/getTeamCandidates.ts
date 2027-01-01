@@ -1,5 +1,4 @@
 import 'server-only';
-import { withoutForeignGuests } from '@/lib/games/guestOwnership';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { getFriendIds } from '@/lib/friends/getFriendIds';
 import { maskEmail } from '@/lib/users/maskEmail';
@@ -27,11 +26,10 @@ type CandidateRow = {
 };
 
 /**
- * Kandidat-kilden for autocomplete i lag-påmelding (#362) og arrangørens
- * spillerliste (#429). Returnerer spillere kapteinen kan velge som
- * «eksisterende spiller».
+ * Kandidat-kilden for arrangørens spillerliste (#429). Lag-påmeldingen har sin
+ * egen under (`getTeamFriendCandidates`).
  *
- * **Personvern:** vi eksponerer ALDRI alle brukere her — bare kapteinens
+ * **Personvern:** vi eksponerer ALDRI alle brukere her — bare arrangørens
  * eget nettverk. Adressen går maskert til nettleseren (#2207); et valg sendes
  * tilbake som id.
  *
@@ -39,14 +37,14 @@ type CandidateRow = {
  *
  *     kandidater = venner(userId) ∪ co-players(userId)
  *
+ * En gjest legges til fra gjesteskjemaet, der gjestene fra før står (#3174).
+ *
  * Best-effort: ved query-feil returneres tom liste.
  */
 export async function getTeamCandidates(
   userId: string,
 ): Promise<TeamCandidate[]> {
-  // Audit 20.11 (0251): a guest is offered only to the one who made it or
-  // already has it in a round of their own. The add action checks it again.
-  return withoutForeignGuests(userId, shapeCandidates(await loadCandidateRows(userId)));
+  return shapeCandidates((await loadCandidateRows(userId)).filter((u) => !u.is_guest));
 }
 
 /**
