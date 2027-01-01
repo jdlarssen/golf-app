@@ -19,6 +19,7 @@ import {
   type SignupView,
 } from '@/lib/games/signupOffer';
 import { isSignupClosed } from '@/lib/games/signupClosed';
+import { releaseFormerGuests } from '@/lib/games/formerGuests';
 import { readOldRequestAnswer } from '@/lib/games/oldRequestAnswer';
 import { promoteWaitlist } from '@/lib/games/promoteWaitlist';
 import { maxTeamsForSize, registrationSeatTeamSize } from '@/lib/games/teamFormatLimits';
@@ -726,6 +727,8 @@ export async function withdrawRequestCore({
     return { ok: false, error: 'game_not_found' };
   }
 
+  // #3174: a guest who has got an account is an ordinary player in the round.
+  await releaseFormerGuests(game.id);
   try {
     expectAffected(
       await updateOwnSoloRequest(game.id, userId, 'pending', {
