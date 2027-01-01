@@ -331,7 +331,8 @@ export function TeamsStep({
 
   const teamsDescription = () => {
     if (format.isTeamMatchplay) return TEAMS_TEXT.teamsDescTeamMatchplay;
-    return TEAMS_TEXT.teamsDesc(maxTeamsForSize(model.slotsPerTeam), format.teamSize);
+    const text = model.shortTeamAllowed ? TEAMS_TEXT.teamsDescShort : TEAMS_TEXT.teamsDesc;
+    return text(maxTeamsForSize(model.slotsPerTeam), format.teamSize);
   };
 
   const anyAssigned = players.some((p) => p.teamNumber !== null);

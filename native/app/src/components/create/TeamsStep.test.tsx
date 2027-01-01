@@ -94,6 +94,17 @@ describe('lagkortene følger antallet (#2148)', () => {
   });
 });
 
+// #3199: setningen følger `allowedTeamSizes`, som også tar et lag med én mindre.
+describe('setningen over lagene sier hvilke lag som er lov', () => {
+  it.each<[AppGameMode, ModeSetup, string]>([
+    ['texas_scramble', { teamSize: 4 }, 'Inntil 10 lag à 4 spillere. Minst ett lag må ha 4, resten kan ha 3. Tomme lag publiseres ikke.'],
+    ['florida_scramble', { teamSize: 3 }, 'Inntil 13 lag à 3 spillere. Hvert lag må ha enten 0 eller 3 spillere. Tomme lag publiseres ikke.'],
+  ])('%s %j', async (mode, setup, text) => {
+    await render(<Harness mode={mode} setup={setup} start={players('a', 'b', 'c', 'd')} />);
+    expect(screen.getByText(text)).toBeTruthy();
+  });
+});
+
 describe('trykk spilleren, så laget', () => {
   it('flytt, et fullt lag tar ikke flere, og bytt', async () => {
     await render(<Harness mode="best_ball" start={players('a', 'b', 'c', 'd')} />);
