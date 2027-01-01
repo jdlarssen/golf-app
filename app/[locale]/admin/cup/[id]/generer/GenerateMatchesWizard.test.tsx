@@ -1,6 +1,6 @@
 import { Activity } from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import {
   PARITY_PLAYERS,
   PARITY_PRESET_IDS,
@@ -359,10 +359,15 @@ describe('GenerateMatchesWizard: back after the cup was changed', () => {
     vi.mocked(createCupMatchesFromPlan).mockResolvedValueOnce({ error: 'not_members' });
     const { rerender } = render(<GenerateMatchesWizard {...BASE} players={SAVED} />);
     fireEvent.click(screen.getByTestId('cup-wizard-next'));
-    fireEvent.click(screen.getByTestId('cup-wizard-generate'));
+    // Until the answer is handled to the end: the text comes while the button still waits,
+    // and a `rerender` right then can leave the old page standing under load.
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('cup-wizard-generate'));
+    });
     const text =
       'Noen av spillerne er ikke med i cupen eller klubben lenger. Sjekk lista under «Spillere», og prøv igjen.';
-    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.getByTestId('cup-wizard-generate')).toBeEnabled();
     rerender(<GenerateMatchesWizard {...BASE} players={SAVED.filter((p) => p.id !== 'p2')} />);
     expect(screen.queryByTestId('cup-wizard-step2')).not.toBeInTheDocument();
     expect(screen.getByText(text)).toBeInTheDocument();
