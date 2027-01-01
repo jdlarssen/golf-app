@@ -435,6 +435,7 @@ it.each([
   ['screens/LeagueJoin.tsx', 'league-join-error', 'screens/LeagueJoin.tsx', 'league-join-screen'],
   ['screens/EditProfile.tsx', 'edit-profile-error', 'screens/EditProfile.tsx', 'edit-profile-screen'],
   ['screens/CreateCourse.tsx', 'course-save-error', 'screens/CreateCourse.tsx', 'create-course-screen'],
+  ['screens/DeleteAccount.tsx', 'delete-account-notice', 'screens/DeleteAccount.tsx', 'delete-account-screen'],
   ['components/game/OrganiserSection.tsx', 'organiser-notice', 'screens/GameHome.tsx', 'game-home-screen'],
   ['components/game/PlayerWithdraw.tsx', 'player-withdraw-notice', 'screens/GameHome.tsx', 'game-home-screen'],
   ['components/game/TicketStub.tsx', 'scheduled-action-notice', 'screens/GameHome.tsx', 'game-home-screen'],

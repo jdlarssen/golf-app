@@ -32,6 +32,8 @@ import {
   Text,
   View,
 } from 'react-native';
+import { SearchScrollView } from '../components/KeyboardInset';
+import { NoticeText } from '../components/NoticeText';
 import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebLinkButton } from '../components/WebLinkButton';
@@ -225,7 +227,7 @@ export function DeleteAccount({ navigation }: ScreenProps<'DeleteAccount'>) {
   const shownName = ownName || email?.trim() || DISPLAY_NAME_FALLBACK;
 
   return (
-    <ScrollView
+    <SearchScrollView
       contentContainerStyle={[ui.scroll, { paddingBottom: 20 + insets.bottom }]}
       testID="delete-account-screen"
     >
@@ -295,9 +297,9 @@ export function DeleteAccount({ navigation }: ScreenProps<'DeleteAccount'>) {
       </Tap>
 
       {notice ? (
-        <Text style={ui.error} testID="delete-account-notice">
+        <NoticeText style={ui.error} testID="delete-account-notice">
           {describeDeleteFailure(notice)}
-        </Text>
+        </NoticeText>
       ) : null}
       {noticeLink ? (
         <WebLinkButton
@@ -306,7 +308,7 @@ export function DeleteAccount({ navigation }: ScreenProps<'DeleteAccount'>) {
           testID="delete-account-notice-web-link"
         />
       ) : null}
-    </ScrollView>
+    </SearchScrollView>
   );
 }
 
