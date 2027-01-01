@@ -107,6 +107,7 @@ export async function FinishedRoundsSection({
               }
               resultIsWin={badge?.isWin ?? false}
               brutto={brutto}
+              bruttoLabel={t('roundBrutto')}
               nettoLabel={netto != null ? t('roundNetto', { netto }) : null}
               teamRoundLabel={teamBall ? t('roundTeamBall') : null}
             />

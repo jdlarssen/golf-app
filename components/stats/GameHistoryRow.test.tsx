@@ -17,6 +17,7 @@ describe('GameHistoryRow', () => {
         resultText="Du vant"
         resultIsWin
         brutto={98}
+        bruttoLabel="brutto"
         nettoLabel="77 netto"
       />,
     );
@@ -29,7 +30,7 @@ describe('GameHistoryRow', () => {
     expect(link).toHaveTextContent('21. jun');
     expect(link).toHaveTextContent('Byneset North · Stableford');
     expect(link).toHaveTextContent('Du vant');
-    expect(link).toHaveTextContent('98');
+    expect(link).toHaveTextContent('98 brutto');
     expect(link).toHaveTextContent('77 netto');
 
     // No-score round → brutto renders as «—», netto line omitted.
@@ -42,10 +43,12 @@ describe('GameHistoryRow', () => {
         resultText="Uavgjort"
         resultIsWin={false}
         brutto={null}
+        bruttoLabel="brutto"
         nettoLabel={null}
       />,
     );
     expect(screen.getByRole('link')).toHaveTextContent('—');
+    expect(screen.getByRole('link')).not.toHaveTextContent('brutto');
 
     // Team-ball round (#2273) → the label takes the number slot: no brutto,
     // no «—», no netto.
@@ -58,6 +61,7 @@ describe('GameHistoryRow', () => {
         resultText={null}
         resultIsWin={false}
         brutto={null}
+        bruttoLabel="brutto"
         nettoLabel={null}
         teamRoundLabel="Lagrunde"
       />,

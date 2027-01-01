@@ -556,6 +556,7 @@ export default async function HistorikkPage() {
               resultText={resultText}
               resultIsWin={badge?.isWin ?? false}
               brutto={game.bruttoSum}
+              bruttoLabel={t('roundBrutto')}
               nettoLabel={
                 game.nettoSum != null
                   ? t('roundNetto', { netto: game.nettoSum })
