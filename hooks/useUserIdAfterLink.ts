@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore, type ComponentType } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { usePathname } from '@/i18n/navigation';
 import { hasSessionCookie } from '@/lib/auth/sessionCookie';
+import { currentDeviceUserId } from '@/lib/sync/currentUser';
 
 /**
  * Who is logged in, for the parts of the root layout that the server left out
@@ -12,7 +13,7 @@ import { hasSessionCookie } from '@/lib/auth/sessionCookie';
  * own login answers instead.
  *
  * - No list of open pages: the server's missing id and the new address say it.
- * - No login cookie: nothing is loaded and nothing is asked.
+ * - No login cookie: nothing is asked.
  * - Not `router.refresh()`: when that fetch fails, Next loads the whole page
  *   again, and without network the player loses it. `getSession` reads locally.
  * - The id only draws the menu and counts unread. The access is the database's.
@@ -47,49 +48,21 @@ async function ask(pathname: string) {
   if (askedOn === pathname) return;
   askedOn = pathname;
   if (!hasSessionCookie()) return set(null);
-  try {
-    const { currentDeviceUserId } = await import('@/lib/sync/currentUser');
-    const found = await currentDeviceUserId();
-    // The cookie is read again: the login may have ended while we asked.
-    if (found && askedOn === pathname && hasSessionCookie()) set(found);
-  } catch {
-    // The code could not be fetched (no network): the next address asks again.
-  }
+  const found = await currentDeviceUserId();
+  // The cookie is read again: the login may have ended while we asked.
+  if (found && askedOn === pathname && hasSessionCookie()) set(found);
 }
 
-/**
- * The user and the part to draw, or null. `load` fetches the part's code, and must
- * be a constant. It is not `next/dynamic`: that throws when the code cannot be
- * fetched, and the player would get the error page instead of a page without a menu.
- */
-export function usePartAfterLink<Props>(
-  load: () => Promise<ComponentType<Props>>,
-): { userId: string; Part: ComponentType<Props> } | null {
+export function useUserIdAfterLink(): string | null {
   const pathname = usePathname();
   const [loadedOn] = useState(pathname);
   const [moved, setMoved] = useState(false);
   if (!moved && pathname !== loadedOn) setMoved(true);
   const found = useSyncExternalStore(subscribe, () => userId, () => null);
-  const [Part, setPart] = useState<ComponentType<Props> | null>(null);
 
   useEffect(() => {
     if (moved) void ask(pathname);
   }, [moved, pathname]);
 
-  // `pathname` is a reason of its own: a failed fetch is tried again on the next address.
-  useEffect(() => {
-    if (found === null || Part !== null) return;
-    let gone = false;
-    load().then(
-      (part) => {
-        if (!gone) setPart(() => part);
-      },
-      () => {},
-    );
-    return () => {
-      gone = true;
-    };
-  }, [found, Part, load, pathname]);
-
-  return moved && found !== null && Part !== null ? { userId: found, Part } : null;
+  return moved ? found : null;
 }
