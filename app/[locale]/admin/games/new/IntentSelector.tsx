@@ -140,7 +140,8 @@ export function IntentSelector({
           arrangement?»), so the legend only names the group for screen
           readers. */}
       <legend className="sr-only">{t('legend')}</legend>
-      <div className="-mx-1 grid grid-cols-2 gap-2.5">
+      {/* Two in a row while the longest word fits in a tile (8.5em), else one. */}
+      <div className="-mx-1 grid grid-cols-[repeat(auto-fill,minmax(max(calc(50%-0.5rem),8.5em),1fr))] gap-2.5 text-xs">
         {tiles.map((tile) => {
           const selected = value === tile.intent;
           return (

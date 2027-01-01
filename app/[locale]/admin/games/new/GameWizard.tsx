@@ -2374,8 +2374,9 @@ function WizardTop({
         tabIndex={-1}
         aria-describedby={STEP_COUNTER_ID}
         // #2426: the Nyttspill artboards set the title 14 px under the stripe
-        // at line-height 1.15.
-        className="pt-3.5 font-serif text-[26px] font-medium leading-[1.15] text-text"
+        // at line-height 1.15. On the narrowest phones with large text a long word
+        // breaks instead of running out of the screen.
+        className="pt-3.5 font-serif text-[26px] font-medium leading-[1.15] text-text max-[340px]:break-words"
       >
         {title}
       </h1>
