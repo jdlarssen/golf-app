@@ -20,11 +20,12 @@
 // står på en høyde som avhenger av innholdet over, så hakkene plasseres etter
 // at den er målt.
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { BundlePlayer } from '../../data/gameBundle';
 import { shortDisplayNames } from '../../lib/display';
 import { MAX_TICKET_COMPANIONS, companionsOf } from '../../lib/flightRoster';
 import { rosterNames } from '../../lib/gameTicket';
+import { nameShrink } from '../../lib/nameTextCap';
 import { rosterA11y } from '../../lib/ticketCopy';
 import { cardShadow, FONTS, fraunces, interLine, TAP, useTheme, withAlpha, TITLE_TEXT_CAP } from '../../theme';
 import { ChevronIcon } from '../icons/Icons';
@@ -36,6 +37,8 @@ import { LineText, useWrappingRow } from '../LineText';
 export interface TicketField {
   label: string;
   value: string;
+  /** Verdien er et lagnavn: det brytes mellom ordene, og krymper når et ord er for langt. */
+  isName?: boolean;
   /** En andre linje under verdien, som datoen under klokkeslettet. */
   sub?: string | null;
   /** Hele feltet som én setning for skjermleseren. */
@@ -118,9 +121,13 @@ export function GameTicket({
             const content = (
               <>
                 <Text style={[styles.fieldLabel, { color: colors.muted }]}>{field.label}</Text>
-                <Text style={[styles.fieldValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>
-                  {field.value}
-                </Text>
+                {field.isName ? (
+                  <NameValue name={field.value} stacked={stacked} />
+                ) : (
+                  <Text style={[styles.fieldValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>
+                    {field.value}
+                  </Text>
+                )}
                 {field.sub ? <Text style={[styles.small, ui.num, { color: colors.muted }]}>{field.sub}</Text> : null}
               </>
             );
@@ -216,6 +223,31 @@ export function GameTicket({
 }
 
 /**
+ * Lagnavnet i feltet (#3199): i kolonnen sin, over inntil tre linjer. Et ord som er
+ * bredere enn kolonnen, krymper. Blir det for smått, står navnet på én linje og kuttes.
+ */
+function NameValue({ name, stacked }: { name: string; stacked: boolean }) {
+  const { colors } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const inner = width - AROUND_FIELDS;
+  const room = (stacked ? inner : (inner - 2 * FIELD_GAP) / 3) - FIELD_AIR;
+  const needed = nameShrink(name, FIELD_VALUE.fontSize * fontScale, room);
+  const shrink = Math.max(needed, MIN_NAME / (FIELD_VALUE.fontSize * fontScale));
+  return (
+    <Text
+      style={[
+        styles.fieldValue,
+        { color: colors.text },
+        shrink < 1 && { fontSize: FIELD_VALUE.fontSize * shrink, lineHeight: FIELD_VALUE.lineHeight * shrink },
+      ]}
+      numberOfLines={needed < shrink ? 1 : 3}
+    >
+      {name}
+    </Text>
+  );
+}
+
+/**
  * Perforeringen som i designet (`border-top: 2px dashed`, som nettleseren
  * tegner med 6 pt lange streker): 33 rette streker fra hakk til hakk.
  */
@@ -237,6 +269,11 @@ const FIELD_VALUE = fraunces(600, 24, 29);
 const HEADER_LINE = interLine(13, 16, { multiline: true });
 /** Luften mellom en feltverdi og neste kolonne, utover de 8 pt mellom kolonnene (K8-3). */
 export const FIELD_AIR = 12;
+const FIELD_GAP = 8;
+/** Skjermens marg, billettens kant og margen inni den, på begge sider av feltene. */
+const AROUND_FIELDS = 2 * (16 + EDGE + 20);
+/** Den minste størrelsen et lagnavn krymper til. */
+const MIN_NAME = 12;
 
 const styles = StyleSheet.create({
   // Avstanden over billetten gir skjermen (8 pt under toppen, som i designet).
@@ -258,7 +295,7 @@ const styles = StyleSheet.create({
     opacity: 0.9,
     marginTop: 4 + HEADER_LINE.marginTop,
   },
-  fields: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingVertical: 16 },
+  fields: { flexDirection: 'row', gap: FIELD_GAP, paddingHorizontal: 20, paddingVertical: 16 },
   fieldsStacked: { flexDirection: 'column', gap: 12 },
   field: { flex: 1 },
   fieldStacked: { flex: 0 },

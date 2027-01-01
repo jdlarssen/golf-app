@@ -9,8 +9,21 @@ function wordEm(word: string): number {
   );
 }
 
+function longestWordEm(name: string): number {
+  return Math.max(...name.split(/\s+|(?<=-)/).map(wordEm));
+}
+
+/**
+ * Hvor mye et navn må krympe for at den lengste delen skal få plass i `width`. 1 når den
+ * alt har plass. `size` er størrelsen på skjermen, altså ganget med leserens skrift.
+ */
+export function nameShrink(name: string, size: number, width: number): number {
+  const longest = longestWordEm(name);
+  return longest > 0 ? Math.min(1, width / (longest * size)) : 1;
+}
+
 /** Hvor mye et navn kan vokse før den lengste delen er bredere enn `width`. Aldri under vanlig størrelse. */
 export function nameTextCap(name: string, size: number, width: number): number {
-  const longest = Math.max(...name.split(/\s+|(?<=-)/).map(wordEm));
+  const longest = longestWordEm(name);
   return longest > 0 ? Math.max(1, width / (longest * size)) : 1;
 }

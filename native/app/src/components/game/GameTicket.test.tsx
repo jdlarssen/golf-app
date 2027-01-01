@@ -227,3 +227,24 @@ it.each([
   for (const { testID } of FIELDS) expect(StyleSheet.flatten(screen.getByTestId(testID).props.style).flex).toBe(flex);
   await act(async () => Dimensions.set({ window: before }));
 });
+
+// #3199: et lagnavn kan være 40 tegn. Det holder seg i kolonnen sin og dytter ikke ut naboen.
+it.each([
+  ['Rød', 375, 1, 24, 3],
+  ['Nordre Follo Golfklubb', 375, 1, 16, 3], // «Golfklubb» får plass på én linje
+  ['Nordre Follo Golfklubb', 320, 3.1, 46, 3],
+  ['Skogsbrukerlandslaget', 320, 1, 12, 1], // for langt selv i minste størrelse: kuttes
+])('lagnavnet «%s» på %s med skrift %s', async (value, width, fontScale, onScreen, lines) => {
+  const before = Dimensions.get('window');
+  const named = FIELDS.map((field) => (field.testID === 'ticket-slot' ? { ...field, value, isName: true } : field));
+  await render(
+    <GameTicket kicker={null} title="Losby" headerLine="" statusLabel="Planlagt" fields={named} roster={null}>
+      {null}
+    </GameTicket>,
+  );
+  await act(async () => Dimensions.set({ window: { ...before, width, fontScale } }));
+  const text = screen.getByText(value, HIDDEN);
+  expect(Math.round(StyleSheet.flatten(text.props.style).fontSize * fontScale)).toBe(onScreen);
+  expect(text.props.numberOfLines).toBe(lines);
+  await act(async () => Dimensions.set({ window: before }));
+});

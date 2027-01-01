@@ -82,6 +82,48 @@ describe('ticketSlot — felt 2', () => {
       { label: 'Side', value: '1' },
     ],
     [
+      'match i en cup → LAG med cupens lagnavn, som i spillerlista (#3199)',
+      bundleWith(
+        {
+          gameMode: 'fourball_matchplay',
+          tournamentId: 'cup',
+          cupTeamNames: { 1: 'Rød', 2: 'Blå' },
+          teamNames: { 1: 'Ørn', 2: 'Hauk' },
+        },
+        [homePlayer({ userId: 'me', teamNumber: 2 }), homePlayer({ userId: 'a', teamNumber: 1 })],
+      ),
+      { label: 'Lag', value: 'Blå', isName: true },
+    ],
+    [
+      'lagformat i en cup → LAG med cupens lagnavn',
+      bundleWith(
+        {
+          gameMode: 'best_ball',
+          modeConfig: { kind: 'best_ball', team_size: 2 },
+          tournamentId: 'cup',
+          cupTeamNames: { 1: 'Rød', 2: 'Blå' },
+        },
+        [homePlayer({ userId: 'me', teamNumber: 1 }), homePlayer({ userId: 'a', teamNumber: 2 })],
+      ),
+      { label: 'Lag', value: 'Rød', isName: true },
+    ],
+    [
+      'match utenfor en cup med navn på sidene → LAG med navnet',
+      bundleWith({ gameMode: 'singles_matchplay', teamNames: { 1: 'Ørn' } }, [
+        homePlayer({ userId: 'me', teamNumber: 1 }),
+        homePlayer({ userId: 'a', teamNumber: 2 }),
+      ]),
+      { label: 'Lag', value: 'Ørn', isName: true },
+    ],
+    [
+      'bare den andre siden har navn → SIDE 2',
+      bundleWith({ gameMode: 'singles_matchplay', teamNames: { 1: 'Ørn' } }, [
+        homePlayer({ userId: 'me', teamNumber: 2 }),
+        homePlayer({ userId: 'a', teamNumber: 1 }),
+      ]),
+      { label: 'Side', value: '2' },
+    ],
+    [
       '4-spillers stableford uten flighter → SPILLERE 4, trukket spiller telles ikke',
       bundleWith({ gameMode: 'stableford' }, [
         homePlayer({ userId: 'me', flightNumber: null }),
