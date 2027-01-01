@@ -310,9 +310,9 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
    * og `replace` gjør at «tilbake» ikke lander på en avslutt-flate for en runde
    * som alt er lukket.
    *
-   * Avslagene som betyr at lista er utdatert ({@link returnsToList}: et
-   * avkrysset kort kom inn, #1896, eller en valgt vinner trakk seg, #2284)
-   * henter bundelen på nytt og sender skjermen tilbake til lista, med
+   * Avslagene som betyr at lista er utdatert ({@link returnsToList}: for
+   * eksempel et avkrysset kort som kom inn, #1896, eller en valgt vinner som
+   * trakk seg, #2284) henter bundelen på nytt og sender skjermen tilbake til lista, med
    * setningen over den grå knappen. Uten en refetch ville arrangøren stått
    * fast i samme avslag ved hvert nye trykk — skjermen mister aldri fokus. Et
    * valg som pekte på en som trakk seg, faller bort av seg selv

@@ -422,12 +422,15 @@ export function confirmSummary(
 /**
  * Sender avslaget skjermen tilbake til lista (#2578, beslutning 7)?
  *
- * Fire grunner betyr at lista på skjermen er utdatert: et avkrysset kort kom
- * inn (`withdraw-after-submit`, `-partial`, #1896), eller en valgt vinner har
- * trukket seg (`winner-withdrawn`, #2284). En match som leser en runde
- * (`match-on-round`, #3174), får døra si når bundelen er hentet på nytt. Da hentes bundelen på nytt, og
- * arrangøren må se lista igjen for å gjøre noe med det. De andre avslagene
- * løses ikke av en ny liste, så bekreft-siden står med setningen.
+ * Seks grunner betyr at lista på skjermen er utdatert: et avkrysset kort kom
+ * inn (`withdraw-after-submit`, `-partial`, #1896), en valgt vinner har trukket
+ * seg (`winner-withdrawn`, #2284), eller et kort mangler levering eller
+ * godkjenning (`not-all-submitted`, `-approved`). De to siste stopper alt
+ * knappen på lista, så avslaget betyr at kortet ble levert eller åpnet igjen
+ * etter at lista ble hentet. En match som leser en runde (`match-on-round`,
+ * #3174), får døra si. Da hentes bundelen på nytt, og arrangøren må se lista
+ * igjen for å gjøre noe med det. De andre avslagene løses ikke av en ny liste,
+ * så bekreft-siden står med setningen.
  *
  * Ingen `default`-gren: en ny kode i `EndRoundFailure` gir rød `tsc` her.
  */
@@ -437,6 +440,8 @@ export function returnsToList(reason: EndRoundFailure): boolean {
     case 'withdraw-after-submit-partial':
     case 'winner-withdrawn':
     case 'match-on-round':
+    case 'not-all-submitted':
+    case 'not-all-approved':
       return true;
     case 'no-session':
     case 'offline':
@@ -445,8 +450,6 @@ export function returnsToList(reason: EndRoundFailure): boolean {
     case 'cup-game':
     case 'not-active':
     case 'no-players':
-    case 'not-all-submitted':
-    case 'not-all-approved':
     case 'withdrawal-unsupported':
     case 'db-withdraw':
     case 'db-winners':
