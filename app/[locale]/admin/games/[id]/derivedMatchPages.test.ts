@@ -46,16 +46,20 @@ type Page = (props: { params: Promise<{ id: string }>; searchParams: Promise<obj
 
 // #3174: a match that reads another round is played, finished and deleted with
 // it. Under the match's own id nobody has delivered, and nothing can be done.
+/** The delete pages take a real id only (#3192). */
+const MATCH = '6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7';
+const ROUND = '7a1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f8';
+
 describe('the pages of a match that reads another round', () => {
   beforeEach(() => vi.clearAllMocks());
 
   async function landing(page: unknown, status: string) {
     const mock = buildSupabaseMock([
-      { data: { id: 'match-1', name: 'Singel 1', status, created_at: '2026-12-25T10:00:00Z', source_game_id: 'card-1', courses: null }, error: null },
+      { data: { id: MATCH, name: 'Singel 1', status, created_at: '2026-12-25T10:00:00Z', source_game_id: 'card-1', courses: null }, error: null },
       { data: { status: 'active' }, error: null },
     ]);
     client.current = mock;
-    const run = (page as Page)({ params: Promise.resolve({ id: 'match-1' }), searchParams: Promise.resolve({}) });
+    const run = (page as Page)({ params: Promise.resolve({ id: MATCH }), searchParams: Promise.resolve({}) });
     await expect(run).rejects.toBeInstanceOf(RedirectError);
     expect(mock.__fromCalls.find((c) => c.method === 'select')?.args[0]).toContain('source_game_id');
     return redirectMock.mock.calls.at(-1)?.[0];
@@ -425,12 +429,12 @@ describe('the pages of a match that reads another round', () => {
       byTable: {
         scoring_links: [{ data: { id: 'link-1' }, error: null }],
         games: [
-          { data: { id: 'card-1', name: 'Gruppe 1', status: 'draft', created_at: '2026-12-25T10:00:00Z', source_game_id: null, tournament_id: 'cup-1', courses: null }, error: null },
+          { data: { id: ROUND, name: 'Gruppe 1', status: 'draft', created_at: '2026-12-25T10:00:00Z', source_game_id: null, tournament_id: 'cup-1', courses: null }, error: null },
           { data: [{ id: 'm1' }, { id: 'm2' }], error: null },
         ],
       },
     });
-    const tree = await (page as Page)({ params: Promise.resolve({ id: 'card-1' }), searchParams: Promise.resolve({}) });
+    const tree = await (page as Page)({ params: Promise.resolve({ id: ROUND }), searchParams: Promise.resolve({}) });
     const lines = elements(tree).filter((el) => el.type === 'li').map((el) => String((el.props as { children: unknown }).children));
     expect(lines).toContain('2 matcher som bruker slagene fra runden');
     expect(lines).toContain('Føringslenken til gruppa');
@@ -452,8 +456,8 @@ describe('the pages of a match that reads another round', () => {
   });
 
   it.each([
-    ['the Sekretariat', DeletePage, '/admin/games/match-1'],
-    ['the organiser', OrganiserDeletePage, '/games/match-1'],
+    ['the Sekretariat', DeletePage, `/admin/games/${MATCH}`],
+    ['the organiser', OrganiserDeletePage, `/games/${MATCH}`],
   ])('the delete page of %s never asks about a match that can not be deleted', async (_who, page, detail) => {
     expect(await landing(page, 'scheduled')).toBe(`${detail}?error=derived_match_locked`);
   });
