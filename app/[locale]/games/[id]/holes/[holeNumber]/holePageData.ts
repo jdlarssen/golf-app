@@ -52,6 +52,9 @@ export type ScoreRow = {
   updated_at: string | null;
 };
 
+/** A hole with strokes, and when the phone entered it. */
+type EnteredRow = { hole_number: number; user_id: string; client_updated_at: string };
+
 export type MiniCupScoreRow = {
   user_id: string;
   hole_number: number;
@@ -235,7 +238,7 @@ export async function fetchHolePageData(args: {
       // på hull der modusen faktisk kollapser (patsome sin 4BBB-halvdel ikke).
       supabase
         .from('scores')
-        .select('hole_number, user_id')
+        .select('hole_number, user_id, client_updated_at')
         .eq('game_id', gameId)
         .in(
           'user_id',
@@ -247,7 +250,7 @@ export async function fetchHolePageData(args: {
           )])],
         )
         .not('strokes', 'is', null)
-        .returns<{ hole_number: number; user_id: string }[]>(),
+        .returns<EnteredRow[]>(),
       isWolf ? getWolfChoices(gameId) : Promise.resolve([]),
       isWolf
         ? selectAllRowsResult(
@@ -494,17 +497,19 @@ export async function resolveSiblingScoreData(args: {
   teamOwnerId: string | null;
   formerTeamRowOwnerIds: string[];
   scoredHoles: number[] | null;
+  /** #3174: the strokes behind `scoredHoles`, with their times. */
+  rows: EnteredRow[];
 }> {
   const { siblingMatch, siblingTeamRes, userId } = args;
   if (!siblingMatch) {
-    return { teamOwnerId: null, formerTeamRowOwnerIds: [], scoredHoles: null };
+    return { teamOwnerId: null, formerTeamRowOwnerIds: [], scoredHoles: null, rows: [] };
   }
   if (siblingTeamRes.error) {
     console.error('[holes] sibling team fetch failed — strip stays positional', {
       gameId: siblingMatch.gameId,
       error: siblingTeamRes.error,
     });
-    return { teamOwnerId: null, formerTeamRowOwnerIds: [], scoredHoles: null };
+    return { teamOwnerId: null, formerTeamRowOwnerIds: [], scoredHoles: null, rows: [] };
   }
   const teamOwnerId = siblingTeamRes.data
     ? teamScoreOwnerId(siblingTeamRes.data)
@@ -518,20 +523,20 @@ export async function resolveSiblingScoreData(args: {
   // on the other host.
   const siblingScoresRes = await getAdminClient()
     .from('scores')
-    .select('hole_number, user_id')
+    .select('hole_number, user_id, client_updated_at')
     .eq('game_id', siblingMatch.gameId)
     .in(
       'user_id',
       scoreOwnerUserIds(siblingMatch.gameMode, userId, teamOwnerId, formerOwnerIds),
     )
     .not('strokes', 'is', null)
-    .returns<{ hole_number: number; user_id: string }[]>();
+    .returns<EnteredRow[]>();
   if (siblingScoresRes.error) {
     console.error('[holes] sibling scores fetch failed — strip stays positional', {
       gameId: siblingMatch.gameId,
       error: siblingScoresRes.error,
     });
-    return { teamOwnerId, formerTeamRowOwnerIds: formerOwnerIds, scoredHoles: null };
+    return { teamOwnerId, formerTeamRowOwnerIds: formerOwnerIds, scoredHoles: null, rows: [] };
   }
   return {
     teamOwnerId,
@@ -543,5 +548,6 @@ export async function resolveSiblingScoreData(args: {
       myTeamScoreOwnerId: teamOwnerId,
       myFormerTeamRowOwnerIds: formerOwnerIds,
     }),
+    rows: siblingScoresRes.data ?? [],
   };
 }

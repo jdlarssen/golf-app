@@ -13,6 +13,7 @@ vi.mock('./holeLiveQueries', () => ({
   useHoleCards: vi.fn(),
   useMyScoredHoles: vi.fn(),
   useSiblingScoredHoles: vi.fn(),
+  useLocalEntered: vi.fn(() => []),
   usePendingSyncCount: vi.fn(),
   useLastDeliveredRefusal: vi.fn(() => ''),
   // #2580: the tee-shot picker's rows (empty: nobody picked yet) and the
@@ -111,6 +112,7 @@ import { HoleClient, type HoleClientProps, ONBOARDING_KEY } from './HoleClient';
 import {
   useHoleCards,
   useLastDeliveredRefusal,
+  useLocalEntered,
   useMyScoredHoles,
   usePendingSyncCount,
   useSiblingScoredHoles,
@@ -219,6 +221,7 @@ beforeEach(() => {
     (args) => new Set(args.myScoredHoles),
   );
   vi.mocked(useSiblingScoredHoles).mockReturnValue(null);
+  vi.mocked(useLocalEntered).mockReturnValue([]);
   vi.mocked(usePendingSyncCount).mockReturnValue(0);
 });
 
@@ -1695,5 +1698,62 @@ describe('HoleClient — hole 9 of a split cup day that started on hole 10', () 
     ['nobody knows 10–18', null, ['Videre til hull 10 · Best ball', '/games/back/holes/10']],
   ])('when %s', (_what, back, link) => {
     expect(on9(back)).toEqual([link]);
+  });
+});
+
+// #3174: the strip says «mangler score» about the holes the group has walked past, in the order it plays them.
+describe('HoleClient — the hole strip', () => {
+  /** The holes played from `start`, one minute apart. */
+  const played = (start: number, count: number, skip: number[] = []) =>
+    Array.from({ length: count }, (_, i) => [((start - 1 + i) % 18) + 1, i * 60_000] as const).filter(
+      ([hole]) => !skip.includes(hole),
+    );
+  const missing = () =>
+    screen.queryAllByLabelText(/^Hull \d+ – mangler score$/).map((el) => Number(el.textContent));
+  const show = (currentHole: number, entered: (readonly [number, number])[], more: Partial<HoleClientProps> = {}) =>
+    render(<HoleClient {...baseProps({ currentHole, entered, myScoredHoles: entered.map(([hole]) => hole), ...more })} />);
+
+  it.each([
+    ['from hole 10: hole 11 is skipped, and 1–9 are only left', 14, played(10, 4, [11]), [11]],
+    ['from hole 10, now on hole 3: the hole skipped on the back nine', 3, played(10, 11, [14]), [14]],
+    ['from hole 10, back on hole 14 after hole 2', 14, played(10, 11, [14]), []],
+    ['nothing entered, standing on hole 10', 10, [], []],
+    ['from hole 1: hole 2 is skipped', 12, played(1, 11, [2]), [2]],
+    ['nothing entered, standing on hole 4', 4, [], [1, 2, 3]],
+  ])('%s', (_what, currentHole, entered, expected) => {
+    show(currentHole, entered);
+    expect(missing()).toEqual(expected);
+  });
+
+  it('a shotgun start on hole 5', () => {
+    show(8, played(5, 3, [6]), { startType: 'shotgun' });
+    expect(missing()).toEqual([6]);
+  });
+
+  // The server's picture is from when the page was opened; the phone has the strokes without network.
+  it('reads the times on the phone too', () => {
+    vi.mocked(useLocalEntered).mockReturnValue(
+      played(10, 11, [14]).map(([hole, at]) => ({ hole_number: hole, client_updated_at: new Date(at).toISOString() })),
+    );
+    show(14, [], { myScoredHoles: played(10, 11, [14]).map(([hole]) => hole) });
+    expect(missing()).toEqual([]);
+  });
+
+  it('a split cup day from hole 10: 1–9 in the other game are not missing', () => {
+    vi.mocked(useSiblingScoredHoles).mockReturnValue(new Set());
+    show(13, played(10, 3, [11]), {
+      holeRange: { from: 10, to: 18 },
+      holeStripSibling: {
+        gameId: 'front',
+        holes: FRONT9_SCORED,
+        gameMode: 'greensome_matchplay',
+        teamOwnerId: null,
+        formerTeamRowOwnerIds: [],
+        scoredHoles: [],
+        mySubmittedAt: null,
+        status: 'active',
+      },
+    });
+    expect(missing()).toEqual([11]);
   });
 });

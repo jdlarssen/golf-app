@@ -25,6 +25,12 @@ export interface HoleStripProps {
    */
   holes?: number[];
   /**
+   * #3174: every hole in the strip in the order the group plays them
+   * (`groupOrder`). A hole without a score is missing only when the group has
+   * walked past it. Left out: hole order.
+   */
+  order?: readonly number[];
+  /**
    * #1466 (eier-tillegget): søsterspillets hull på en splittet cup-dag. Når
    * satt rendres unionen av egne og søsken-hull (1–18 sortert stigende) — «som
    * et helt vanlig scorekort». Egne hull lenker til dette spillet; søsken-hull
@@ -81,15 +87,17 @@ export type HoleCellState = 'current' | 'scored' | 'missed' | 'future';
  * ikke rope «mangler» om hullet du taster nå), deretter `scored` uansett
  * posisjon (en spiller som hopper fram og taster hull 12 før hull 8 skal se
  * hull 12 som ført). Først da faller et hull bak deg uten score til `missed`.
+ * `passed`: gruppa har gått forbi hullet, i sin egen rekkefølge (#3174). Uten: etter hullnummer.
  */
 export function holeCellState(
   n: number,
   currentHole: number,
   scoredHoles: ReadonlySet<number>,
+  passed: boolean = n < currentHole,
 ): HoleCellState {
   if (n === currentHole) return 'current';
   if (scoredHoles.has(n)) return 'scored';
-  if (n < currentHole) return 'missed';
+  if (passed) return 'missed';
   return 'future';
 }
 
@@ -152,6 +160,7 @@ export function HoleStrip(props: HoleStripProps): JSX.Element {
     scoredHoles,
     holes = DEFAULT_HOLES,
     sibling = null,
+    order,
   } = props;
   const t = useTranslations('holes.entry');
   // #1466: union of own + sibling holes, sorted, so a segment game reads as one
@@ -161,6 +170,8 @@ export function HoleStrip(props: HoleStripProps): JSX.Element {
   const cells = sibling
     ? Array.from(new Set([...holes, ...sibling.holes])).sort((a, b) => a - b)
     : holes;
+  const walk = order ?? cells;
+  const passed = new Set(walk.slice(0, Math.max(0, walk.indexOf(currentHole))));
 
   // #1352: fra ca. hull 12 lå den aktive cellen utenfor skjermen på vanlig
   // mobil. SmartLink er ikke forwardRef, så ref-en må stå på den indre span-en.
@@ -188,9 +199,9 @@ export function HoleStrip(props: HoleStripProps): JSX.Element {
           const siblingScoredHoles = isOwn ? null : (sibling?.scoredHoles ?? null);
           const isScoreAware = isOwn || siblingScoredHoles != null;
           const state: HoleCellState = isOwn
-            ? holeCellState(n, currentHole, scoredHoles)
+            ? holeCellState(n, currentHole, scoredHoles, passed.has(n))
             : siblingScoredHoles
-              ? holeCellState(n, currentHole, siblingScoredHoles)
+              ? holeCellState(n, currentHole, siblingScoredHoles, passed.has(n))
               : n < currentHole
                 ? 'scored'
                 : 'future';

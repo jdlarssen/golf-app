@@ -33,6 +33,7 @@ import {
   positionInRange,
 } from '@/lib/games/holeScope';
 import { holeOneIsNext } from '@/lib/games/holeOneIsNext';
+import { enteredHoles, groupOrder } from '@/lib/games/nextHole';
 import { afterFrontNine, frontNineNotBegun } from '@/lib/games/segmentSiblingRules';
 import { deliveryCoversWholeTeam } from '@/lib/games/teamDelivery';
 import { WolfChoiceModal } from './WolfChoiceModal';
@@ -47,6 +48,7 @@ import {
   useLastDeliveredRefusal,
   useMyScoredHoles,
   usePendingSyncCount,
+  useLocalEntered,
   useSiblingScoredHoles,
 } from './holeLiveQueries';
 import { useRefreshOnRise } from './useRefreshOnRise';
@@ -165,6 +167,8 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
     cardMode,
     holeRange,
     groupHoles = [],
+    entered = [],
+    startType = 'first_tee',
     withdrawn,
     selfWithdrawn,
     currentHole,
@@ -290,6 +294,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
     holeStripSibling,
     myUserId,
   });
+  const localEntered = useLocalEntered({ gameId, cardMode, myUserId, myTeamScoreOwnerId, holeStripSibling });
   const pendingCount = usePendingSyncCount(gameId);
 
   const [valueSheetFor, setValueSheetFor] = useState<string | null>(null);
@@ -482,6 +487,18 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
       new Set([...groupHoles, ...scoredHoles]),
     );
 
+  // #3174: the strip's order, over both halves of a split cup day. With nothing
+  // entered, the group went out on the hole you stand on.
+  const enteredToday = new Map(entered);
+  for (const [hole, at] of enteredHoles(localEntered)) {
+    enteredToday.set(hole, Math.min(enteredToday.get(hole) ?? Infinity, at));
+  }
+  const stripOrder = groupOrder(
+    holeNumbersForRange(holeStripSibling ? FULL_ROUND : holeRange),
+    startType,
+    enteredToday.size > 0 ? enteredToday : new Set([currentHole]),
+  );
+
   const bottomCta = (
     <HoleBottomCta
       gameId={gameId}
@@ -531,6 +548,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
         currentHole={currentHole}
         scoredHoles={scoredHoles}
         holes={holeNumbersForRange(holeRange)}
+        order={stripOrder}
         sibling={
           holeStripSibling
             ? {

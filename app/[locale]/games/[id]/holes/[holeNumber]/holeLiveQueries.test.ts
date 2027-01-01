@@ -21,6 +21,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import {
   useHoleCards,
   useLastDeliveredRefusal,
+  useLocalEntered,
   useMyScoredHoles,
   usePendingSyncCount,
   useSiblingScoredHoles,
@@ -157,6 +158,19 @@ describe('useSiblingScoredHoles', () => {
       useSiblingScoredHoles({ holeStripSibling: null, myUserId: 'u1' }),
     );
     expect(result.current).toBeNull();
+  });
+});
+
+describe('useLocalEntered', () => {
+  const args = { gameId: 'g1', cardMode: 'stableford' as const, myUserId: 'u1', myTeamScoreOwnerId: null, holeStripSibling: null };
+
+  it('gives each hole the time the phone entered it, and nothing before Dexie answers', () => {
+    liveQuery.mockReturnValue(undefined);
+    expect(renderHook(() => useLocalEntered(args)).result.current).toEqual([]);
+    liveQuery.mockReturnValue([{ userId: 'u1', holeNumber: 10, strokes: 4, clientUpdatedAt: '2026-08-30T08:00:00.000Z' }]);
+    expect(renderHook(() => useLocalEntered(args)).result.current).toEqual([
+      { hole_number: 10, client_updated_at: '2026-08-30T08:00:00.000Z' },
+    ]);
   });
 });
 

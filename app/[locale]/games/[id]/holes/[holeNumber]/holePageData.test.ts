@@ -169,7 +169,7 @@ describe('fetchHolePageData, side-contest reads', () => {
     ['five without flights', ['u1', 'u2', 'u3', 'u4', 'u5'], ['u1']],
   ])('reads the holes with strokes for %s', async (_what, players, readFor) => {
     const { fake } = await run({}, false, () => null, players);
-    const op = fake.ops.find((o) => o.table === 'scores' && o.columns === 'hole_number, user_id');
+    const op = fake.ops.find((o) => o.table === 'scores' && o.columns === 'hole_number, user_id, client_updated_at');
     expect(op?.filters).toContainEqual({ op: 'in', column: 'user_id', value: readFor });
   });
 
