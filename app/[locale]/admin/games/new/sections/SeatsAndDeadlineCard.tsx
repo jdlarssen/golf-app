@@ -25,7 +25,7 @@ import { Kicker } from '@/components/ui/Kicker';
 import { SwitchRow } from '@/components/ui/Switch';
 import { formatTeeOffLongDate } from '@/lib/format/teeOff';
 import { formatOsloDateTimeLocal, parseOsloDateTimeLocal } from '@/lib/games/gamePayload';
-import { organizerCapBounds } from '@/lib/wizard/fitsPlayerCount';
+import { organizerCapBounds, registrationPlayerCap } from '@/lib/wizard/fitsPlayerCount';
 import { teeOffIso } from '@/lib/wizard/readyChecklistRules';
 import { capStep, flightsOfFour, showsWaitlist } from '@/lib/wizard/seatsAndDeadlineRules';
 
@@ -63,6 +63,8 @@ export function SeatsAndDeadlineCard({ state, kicker = true }: { state: GameForm
   } = state;
 
   const bounds = organizerCapBounds(gameMode, { team_size: teamSize });
+  const formatMax = registrationPlayerCap(gameMode, { team_size: teamSize });
+  const noCapText = formatMax === null ? t('seatsNone') : t('seatsFormatMax', { max: formatMax });
   const flights = flightsOfFour(cap);
   const waitlistShown = showsWaitlist({ registrationMode, registrationType, gameMode, teamSize, cap });
 
@@ -97,7 +99,7 @@ export function SeatsAndDeadlineCard({ state, kicker = true }: { state: GameForm
                   number stands alone. */}
               {(cap === null || flights !== null) && (
                 <span className="mt-0.5 block font-sans text-xs leading-[normal] text-muted">
-                  {cap === null ? t('seatsNone') : t('seatsFlights', { flights: flights! })}
+                  {cap === null ? noCapText : t('seatsFlights', { flights: flights! })}
                 </span>
               )}
             </span>

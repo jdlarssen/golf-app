@@ -2877,7 +2877,7 @@ describe('CreateGame: Minicup (#3199)', () => {
     expect(screen.getByTestId('seats-value')).toHaveTextContent('4');
     expect(state('seats-more')).toMatchObject({ disabled: true });
     await fireEvent.press(screen.getByTestId('seats-less'));
-    expect(screen.getByTestId('seats-and-deadline')).toHaveTextContent(textPart('Ingen grense'));
+    expect(screen.getByTestId('seats-and-deadline')).toHaveTextContent(textPart('Formatet tar høyst 4 spillere'));
     expect(screen.getByTestId('waitlist-toggle')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('seats-more'));
     await fireEvent.press(screen.getByTestId('create-publish'));
