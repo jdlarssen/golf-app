@@ -117,9 +117,14 @@ export async function submitScorecardCore(
     /**
      * #2200: flightmates whose cards the caller also delivers. Only the ids
      * `flightDeliveryCandidates` allows are delivered; the rest are ignored.
-     * On a split cup day the guests go along without being named (#3174).
      */
     alsoFor?: readonly string[];
+    /**
+     * #3174: on a split cup day the guests go along although `alsoFor` is empty.
+     * For the app, which shows nobody's name there. The website names them, so it
+     * delivers only those: a card that filled up after the page was opened waits.
+     */
+    takeGuests?: boolean;
     /**
      * #3174: those in `alsoFor` the caller said yes to deliver with holes left.
      * Another card that lacks a hole by now is not delivered: someone emptied it
@@ -332,16 +337,18 @@ export async function submitScorecardCore(
         sourceGameId: null,
         tournamentId: game.tournament_id,
       });
+      // #3174: nothing is written in a finished game, whoever's card it is.
+      const inPlay = sibling != null && sibling.status !== 'finished';
       // Only an undelivered card cascades. `mySubmittedAt != null` means mine is
       // already in (a teammate's cascade won a race, or the front9 was delivered
       // manually). #3174: the guests this call delivered take theirs along, and
       // a guest another phone delivered first is not in `updatedUserIds`.
       const guestIds = updatedUserIds.filter((id) => id !== userId);
       const open = [
-        ...(sibling && sibling.mySubmittedAt == null && updatedUserIds.includes(userId)
+        ...(inPlay && sibling.mySubmittedAt == null && updatedUserIds.includes(userId)
           ? [{ user_id: userId, team_number: sibling.myTeamNumber }]
           : []),
-        ...(sibling && sibling.status !== 'finished' && !teamSubmit && guestIds.length > 0
+        ...(inPlay && !teamSubmit && guestIds.length > 0
           ? await openCards(sibling.gameId, guestIds)
           : []),
       ];
@@ -602,29 +609,28 @@ async function openCards(
  * only narrow the set, never widen it. Nothing is read when `alsoFor` is
  * empty, so a plain delivery costs nothing extra. `null` = the read failed.
  *
- * #3174: on a split cup day the guests go along whether the caller named them or
- * not, since the installed apps name nobody there. When nobody was named and the
- * read fails, the caller's own card still goes.
+ * #3174: with `takeGuests` and nobody named, the guests on a split cup day go
+ * along. If that read fails, the caller's own card still goes.
  */
 async function flightMatesToDeliver(
   gameId: string,
   userId: string,
-  { alsoFor, emptyHolesOk }: { alsoFor?: readonly string[]; emptyHolesOk?: readonly string[] },
+  { alsoFor, takeGuests, emptyHolesOk }: { alsoFor?: readonly string[]; takeGuests?: boolean; emptyHolesOk?: readonly string[] },
   game: DeliveryGame,
 ): Promise<{ userId: string; name: string | null }[] | null> {
   const asked = new Set(alsoFor ?? []);
   asked.delete(userId);
-  const guestsGoAlong = deliversSplitDay(game);
-  if (asked.size === 0 && !guestsGoAlong) return [];
+  const unnamed = asked.size === 0;
+  if (unnamed && !(takeGuests && deliversSplitDay(game))) return [];
   try {
     const cards = await loadFlightDeliveryCards(gameId, userId, game);
-    if (guestsGoAlong) return cards;
+    if (unnamed) return cards;
     return cards.filter(
       (c) => asked.has(c.userId) && (!(c.missingHoles > 0) || emptyHolesOk?.includes(c.userId)),
     );
   } catch (err) {
     console.error(`[${LOG_PREFIX}] flight candidates read failed`, err);
-    return asked.size === 0 ? [] : null;
+    return unnamed ? [] : null;
   }
 }
 

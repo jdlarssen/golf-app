@@ -188,6 +188,7 @@ export async function submitScorecardWithMarker(
   userId: string,
   opts: {
     alsoFor?: readonly string[];
+    takeGuests?: boolean;
     emptyHolesOk?: readonly string[];
     markerUserId?: string | null;
   } = {},
@@ -203,7 +204,11 @@ export async function submitScorecardWithMarker(
     return { ok: false, reason: 'db' };
   }
   if (!flight) {
-    return submitScorecardCore(supabase, gameId, userId, { alsoFor, emptyHolesOk: opts.emptyHolesOk });
+    return submitScorecardCore(supabase, gameId, userId, {
+      alsoFor,
+      takeGuests: opts.takeGuests,
+      emptyHolesOk: opts.emptyHolesOk,
+    });
   }
 
   // A caller who is not an active player marks nothing; the core refuses.

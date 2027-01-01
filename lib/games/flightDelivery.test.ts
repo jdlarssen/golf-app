@@ -484,8 +484,13 @@ describe('the guests on a split cup day', () => {
     expect(ask({ scores: backScores.map((s) => (s.user_id === 'gjest-1' && s.hole_number === 12 ? { ...s, strokes: null } : s)) })).toEqual(['gjest-2']);
   });
 
-  it('no open card for 1–9 (delivered, over or not played) → only 10–18 counts', () => {
-    expect(ask({ frontNine: new Map() })).toEqual(['gjest-1', 'gjest-2']);
+  it('nothing is left on 1–9 (delivered or over) → only 10–18 counts', () => {
+    expect(ask({ frontNine: new Map(roster.map((p) => [p.user_id, null])) })).toEqual(['gjest-1', 'gjest-2']);
+  });
+
+  it('a guest whose 1–9 nobody has looked at stays', () => {
+    expect(ask({ frontNine: new Map() })).toEqual([]);
+    expect(ask({ frontNine: new Map([['gjest-1', nine]]) })).toEqual(['gjest-1']);
   });
 
   it('a delivered or withdrawn guest is left alone', () => {

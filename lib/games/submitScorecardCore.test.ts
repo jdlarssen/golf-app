@@ -936,6 +936,8 @@ describe('submitScorecardCore — hvem sitt utslag (#2580)', () => {
 });
 
 describe('submitScorecardCore — the guests on a split cup day', () => {
+  /** What the app's route sends: nobody is named, and the guests go along. */
+  const APP = { alsoFor: [], takeGuests: true };
   const TEE = '2026-08-07T08:00:00Z';
   const hosts = [
     { id: GAME_ID, game_mode: 'best_ball', hole_from: 10, hole_to: 18, scheduled_tee_off_at: TEE, created_at: null },
@@ -960,8 +962,8 @@ describe('submitScorecardCore — the guests on a split cup day', () => {
     const supabase = caller([USER_ID, 'gjest-1', 'gjest-2']);
     adminMock = buildSupabaseMock([{ data: hosts, error: null }, mine(), open(['gjest-1', 1], ['gjest-2', 2]), { data: [{ user_id: USER_ID }], error: null }]);
 
-    // Build 18 and older send no `alsoFor` here; the answer counts the guests all the same.
-    await expect(submitScorecardCore(asClient(supabase), GAME_ID, USER_ID)).resolves.toEqual({ ok: true, alreadySubmitted: false, submitted: 3, alsoDelivered: 2 });
+    // The app names nobody here; the answer counts the guests all the same.
+    await expect(submitScorecardCore(asClient(supabase), GAME_ID, USER_ID, APP)).resolves.toEqual({ ok: true, alreadySubmitted: false, submitted: 3, alsoDelivered: 2 });
 
     expect(updateCalls(supabase)).toHaveLength(1);
     expect(filters(supabase, 'user_id')).toContainEqual(['in', [USER_ID, 'gjest-1', 'gjest-2']]);
@@ -981,7 +983,7 @@ describe('submitScorecardCore — the guests on a split cup day', () => {
       { data: [{ user_id: USER_ID }], error: null },
     ]);
 
-    await expect(submitScorecardCore(asClient(supabase), GAME_ID, USER_ID)).resolves.toEqual({ ok: true, alreadySubmitted: false, submitted: 1, alsoDelivered: 0 });
+    await expect(submitScorecardCore(asClient(supabase), GAME_ID, USER_ID, APP)).resolves.toEqual({ ok: true, alreadySubmitted: false, submitted: 1, alsoDelivered: 0 });
     // The guest's team on 1–9 belongs to the first phone's delivery.
     expect(filters(adminMock, 'team_number')).toEqual([['eq', 1]]);
     expect(filters(adminMock, 'user_id').filter(([method]) => method === 'in')).toEqual([['in', ['gjest-2']]]); // the reread alone
@@ -993,7 +995,7 @@ describe('submitScorecardCore — the guests on a split cup day', () => {
     const supabase = caller(['gjest-2'], membership({ team_number: 1, submitted_at: TEE }));
     adminMock = buildSupabaseMock([{ data: hosts, error: null }, mine(TEE), open(['gjest-2', 2]), { data: [{ user_id: 'gjest-2' }], error: null }]);
 
-    await expect(submitScorecardCore(asClient(supabase), GAME_ID, USER_ID)).resolves.toMatchObject({ ok: true, submitted: 1, alsoDelivered: 1 });
+    await expect(submitScorecardCore(asClient(supabase), GAME_ID, USER_ID, APP)).resolves.toMatchObject({ ok: true, submitted: 1, alsoDelivered: 1 });
     expect(filters(adminMock, 'team_number')).toEqual([['eq', 2]]);
   });
 
@@ -1002,17 +1004,38 @@ describe('submitScorecardCore — the guests on a split cup day', () => {
     const supabase = caller(['gjest-2'], membership({ team_number: 1, submitted_at: TEE }));
     adminMock = buildSupabaseMock([{ data: hosts, error: null }, mine(), open(['gjest-2', 2]), { data: [{ user_id: 'gjest-2' }], error: null }]);
 
-    await submitScorecardCore(asClient(supabase), GAME_ID, USER_ID);
+    await submitScorecardCore(asClient(supabase), GAME_ID, USER_ID, APP);
     expect(filters(adminMock, 'team_number')).toEqual([['eq', 2]]);
   });
 
-  it('holes 1–9 are over → nothing is written there', async () => {
+  it.each([
+    ['not delivered', null],
+    ['delivered', TEE],
+  ])('holes 1–9 are over, my card there %s → nothing is written there', async (_name, submittedAt) => {
     loadCardsMock.mockResolvedValueOnce([guest('gjest-2')]);
     const supabase = caller([USER_ID, 'gjest-2']);
-    adminMock = buildSupabaseMock([{ data: hosts.map((h) => (h.id === 'front' ? { ...h, status: 'finished' } : h)), error: null }, mine(TEE)]);
+    adminMock = buildSupabaseMock([{ data: hosts.map((h) => (h.id === 'front' ? { ...h, status: 'finished' } : h)), error: null }, mine(submittedAt)]);
 
-    await expect(submitScorecardCore(asClient(supabase), GAME_ID, USER_ID)).resolves.toMatchObject({ ok: true, submitted: 2 });
+    await expect(submitScorecardCore(asClient(supabase), GAME_ID, USER_ID, APP)).resolves.toMatchObject({ ok: true, submitted: 2 });
     expect(updateCalls(adminMock)).toEqual([]);
+  });
+
+  it('the page named one of two guests → only that one goes', async () => {
+    // Another phone entered the last stroke of gjest-2 after the page was opened.
+    loadCardsMock.mockResolvedValueOnce([guest('gjest-1'), guest('gjest-2')]);
+    const supabase = caller([USER_ID, 'gjest-1']);
+    adminMock = buildSupabaseMock([{ data: hosts, error: null }, mine(), open(['gjest-1', 1]), { data: [{ user_id: USER_ID }], error: null }]);
+
+    await expect(submitScorecardCore(asClient(supabase), GAME_ID, USER_ID, { alsoFor: ['gjest-1'] })).resolves.toMatchObject({ submitted: 2, alsoDelivered: 1 });
+    expect(filters(supabase, 'user_id')).toContainEqual(['in', [USER_ID, 'gjest-1']]);
+  });
+
+  it('the page named nobody → my own card goes alone, and the guests are not read', async () => {
+    const supabase = caller([USER_ID]);
+    adminMock = buildSupabaseMock([{ data: hosts, error: null }, mine(), { data: [{ user_id: USER_ID }], error: null }]);
+
+    await expect(submitScorecardCore(asClient(supabase), GAME_ID, USER_ID, { alsoFor: [] })).resolves.toMatchObject({ submitted: 1, alsoDelivered: 0 });
+    expect(loadCardsMock).not.toHaveBeenCalled();
   });
 
   it('the write on 1–9 fails → every card on 10–18 is taken back, and nobody is told', async () => {
@@ -1027,7 +1050,7 @@ describe('submitScorecardCore — the guests on a split cup day', () => {
       { data: [{ user_id: USER_ID }, { user_id: 'gjest-2' }], error: null },
     ]);
 
-    await expect(submitScorecardCore(asClient(supabase), GAME_ID, USER_ID)).resolves.toEqual({ ok: false, reason: 'db' });
+    await expect(submitScorecardCore(asClient(supabase), GAME_ID, USER_ID, APP)).resolves.toEqual({ ok: false, reason: 'db' });
     expect(updateCalls(adminMock).map((c) => (c.args[0] as { submitted_at: unknown }).submitted_at)).toEqual([expect.any(String), null]);
     expect(filters(adminMock, 'user_id')).toContainEqual(['in', [USER_ID, 'gjest-2']]);
     expect(notifyMock).not.toHaveBeenCalled();
@@ -1040,7 +1063,7 @@ describe('submitScorecardCore — the guests on a split cup day', () => {
     const supabase = caller([USER_ID]);
     adminMock = buildSupabaseMock([{ data: hosts, error: null }, mine(), { data: [{ user_id: USER_ID }], error: null }]);
 
-    await expect(submitScorecardCore(asClient(supabase), GAME_ID, USER_ID)).resolves.toMatchObject({ ok: true, submitted: 1 });
+    await expect(submitScorecardCore(asClient(supabase), GAME_ID, USER_ID, APP)).resolves.toMatchObject({ ok: true, submitted: 1 });
     log.mockRestore();
   });
 
@@ -1062,7 +1085,7 @@ describe('submitScorecardCore — the guests on a split cup day', () => {
       { data: [{ user_id: USER_ID }], error: null },
       { data: { name: 'Ola Nordmann' }, error: null },
     ]);
-    await expect(submitScorecardCore(asClient(supabase), GAME_ID, USER_ID)).resolves.toMatchObject({ submitted: 1, alsoDelivered: 0 });
+    await expect(submitScorecardCore(asClient(supabase), GAME_ID, USER_ID, APP)).resolves.toMatchObject({ submitted: 1, alsoDelivered: 0 });
     expect(loadCardsMock).not.toHaveBeenCalled();
     loadCardsMock.mockReset().mockResolvedValue([]);
   });

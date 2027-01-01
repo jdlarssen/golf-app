@@ -101,6 +101,12 @@ describe('submitScorecardWithMarker', () => {
     });
   });
 
+  it('outside a simulator league passes on that the guests go along (#3174)', async () => {
+    vi.mocked(readSimulatorLeagueFlight).mockResolvedValue(null);
+    await submitScorecardWithMarker(player, 'g1', 'a', { alsoFor: [], takeGuests: true });
+    expect(submitScorecardCore.mock.calls[0]?.slice(1)).toEqual(['g1', 'a', { alsoFor: [], takeGuests: true }]);
+  });
+
   it.each([
     ['no marker', null, 'marker_required'],
     ['the player themself', 'a', 'marker_is_self'],

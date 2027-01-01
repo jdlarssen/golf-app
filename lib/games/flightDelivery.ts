@@ -103,8 +103,9 @@ export function deliversSplitDay(
  * open until the organiser finished the match without it.
  *
  * Every hole must have strokes, on both halves: the delivery locks them both.
- * `frontNine` holds the holes on each open card for 1–9 (`segmentCards`); a guest
- * without one has nothing left there. A flightmate with an account is not here:
+ * `frontNine` has every guest who is in the actor's game with holes 1–9: the holes
+ * on the open card (`segmentCards`), or null when nothing is left there. A guest
+ * who is not in it stays, since nobody has looked at those holes. A flightmate with an account is not here:
  * they deliver their own, and the installed apps cannot say that theirs goes along.
  */
 export function splitDayGuests(
@@ -113,7 +114,7 @@ export function splitDayGuests(
     players: readonly DeliveryPlayer[];
     scores: readonly DeliveryScore[];
     game: DeliveryGame;
-    frontNine: ReadonlyMap<string, Iterable<number>>;
+    frontNine: ReadonlyMap<string, Iterable<number> | null>;
   },
 ): string[] {
   const { game, players, frontNine } = input;
@@ -127,6 +128,7 @@ export function splitDayGuests(
   return splitDayGuestPool(actorId, input).filter((guest) => {
     const filled = new Set((owned.get(guest) ?? []).map((row) => row.hole_number));
     return (
+      frontNine.has(guest) &&
       holes.every((hole) => filled.has(hole)) &&
       frontNineLeft(range, { mySubmittedAt: null }, frontNine.get(guest) ?? null).length === 0
     );

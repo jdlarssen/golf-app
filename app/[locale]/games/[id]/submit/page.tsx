@@ -391,7 +391,8 @@ async function ReviewBody({
   const cardMode = cardModeOf(gameMode, modeConfig);
 
   // #1466: on a back9 split-cup host, this one delivery marks the whole round —
-  // both halves. Surface that when the front9 sibling is still undelivered.
+  // both halves. Surface that when the front9 sibling is still undelivered, and
+  // not finished: nothing is written in a finished game (#3174).
   // findSegmentSibling only resolves for a back9 host with a tournament; every
   // other submit page pays nothing (the gate below short-circuits the lookup).
   const front9Sibling = await front9SiblingOf(gameId, currentUserId, {
@@ -401,7 +402,7 @@ async function ReviewBody({
     source_game_id: null,
   });
   const showWholeRoundNotice =
-    front9Sibling != null && front9Sibling.mySubmittedAt == null;
+    front9Sibling != null && front9Sibling.mySubmittedAt == null && front9Sibling.status !== 'finished';
   // K11-3: the cards «Lever» waits on; the sibling decides it too (#1466).
   const deliveredUserIds = deliveredCardIds(
     currentUserId,

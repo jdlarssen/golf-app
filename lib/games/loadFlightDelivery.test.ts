@@ -130,16 +130,25 @@ describe('loadFlightDeliveryCards', () => {
       { id: GAME_ID, game_mode: 'best_ball', hole_from: 10, hole_to: 18, scheduled_tee_off_at: TEE, created_at: null },
       { id: 'front', game_mode: 'greensome_matchplay', hole_from: 1, hole_to: 9, scheduled_tee_off_at: TEE, created_at: null },
     ];
-    const frontRoster = ['kari', 'gjest', 'ola'].map((user_id) => ({ game_id: 'front', user_id, team_number: user_id === 'kari' ? 1 : 2, withdrawn_at: null, submitted_at: null }));
-    const reads = (status = 'active', frontScores = half('gjest', 1)) =>
-      buildSupabaseMock([
-        { data: roster, error: null },
-        { data: half('gjest', 10), error: null },
-        { data: hosts.map((h) => (h.id === 'front' ? { ...h, status } : h)), error: null },
-        { data: [{ game_id: 'front', submitted_at: null, team_number: 1 }], error: null },
-        { data: frontRoster, error: null },
-        { data: frontScores.map((s) => ({ ...s, game_id: 'front', updated_at: TEE, client_updated_at: TEE })), error: null },
-      ]);
+    const frontRow = (user_id: string, over: Record<string, unknown> = {}) => ({ game_id: 'front', user_id, team_number: user_id === 'kari' ? 1 : 2, withdrawn_at: null, submitted_at: null, ...over });
+    const frontRoster = ['kari', 'gjest', 'ola'].map((user_id) => frontRow(user_id));
+    type Day = { status?: string; frontScores?: ReturnType<typeof half>; front?: ReturnType<typeof frontRow>[]; mine?: string[]; fronts?: string[] };
+    const reads = ({ status = 'active', frontScores = half('gjest', 1), front = frontRoster, mine = ['front'], fronts = ['front'] }: Day = {}) => {
+      const games = [hosts[0]!, ...fronts.map((id) => ({ ...hosts[1]!, id, status }))];
+      const strokes = (rows: ReturnType<typeof half>, game_id: string) => rows.map((s) => ({ ...s, game_id, updated_at: TEE, client_updated_at: TEE }));
+      return buildSupabaseMock([], {}, {
+        byTable: {
+          games: [{ data: games, error: null }],
+          game_players: [
+            { data: roster, error: null },
+            { data: mine.map((game_id) => ({ game_id, submitted_at: null, team_number: 1 })), error: null },
+            { data: front.filter((p) => p.withdrawn_at == null), error: null },
+            { data: front, error: null },
+          ],
+          scores: [{ data: half('gjest', 10), error: null }, { data: strokes(frontScores, 'front'), error: null }],
+        },
+      });
+    };
     const card = { userId: 'gjest', name: 'Gjest', isGuest: true, missingHoles: 0 };
 
     it('every hole is in on both halves → the guest’s card', async () => {
@@ -149,14 +158,30 @@ describe('loadFlightDeliveryCards', () => {
     });
 
     it('a hole short on 1–9 → no card', async () => {
-      adminMock = reads('active', half('gjest', 1).slice(1));
+      adminMock = reads({ frontScores: half('gjest', 1).slice(1) });
       await expect(loadFlightDeliveryCards(GAME_ID, 'kari', back9)).resolves.toEqual([]);
     });
 
     it('holes 1–9 are over → only 10–18 counts, and no stroke is read there', async () => {
-      adminMock = reads('finished', []);
+      adminMock = reads({ status: 'finished', frontScores: [] });
       await expect(loadFlightDeliveryCards(GAME_ID, 'kari', back9)).resolves.toEqual([card]);
       expect(adminMock.__fromCalls.filter((c) => c.table === 'scores' && c.method === 'select')).toHaveLength(1);
+    });
+
+    it.each<[string, Day]>([
+      ['I am in for holes 10–18 alone', { mine: [] }],
+      ['I am in two games with holes 1–9 that day', { mine: ['front', 'front-2'], fronts: ['front', 'front-2'] }],
+      ['the cup has no game with holes 1–9', { mine: [], fronts: [] }],
+      ['the guest is not in my game with holes 1–9', { front: [frontRow('kari'), frontRow('ola')] }],
+      ['the guest is withdrawn from it', { front: [frontRow('kari'), frontRow('ola'), frontRow('gjest', { withdrawn_at: TEE })] }],
+    ])('%s → the guest stays, for nobody has looked at their holes 1–9', async (_name, day) => {
+      adminMock = reads(day);
+      await expect(loadFlightDeliveryCards(GAME_ID, 'kari', back9)).resolves.toEqual([]);
+    });
+
+    it('the guest’s card for 1–9 is in → only 10–18 counts', async () => {
+      adminMock = reads({ frontScores: [], front: [frontRow('kari'), frontRow('ola'), frontRow('gjest', { submitted_at: TEE })] });
+      await expect(loadFlightDeliveryCards(GAME_ID, 'kari', back9)).resolves.toEqual([card]);
     });
 
     it('no guest left → one read', async () => {

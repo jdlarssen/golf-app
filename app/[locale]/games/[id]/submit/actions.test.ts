@@ -457,6 +457,24 @@ describe('submitScorecard — én levering på tvers av segmentet (#1466)', () =
     expect(lastRedirect()).toBe('/games/game-1?status=submitted');
   });
 
+  it('#3174: the form named nobody → the guests are not even read', async () => {
+    supabaseMock = buildSupabaseMock([
+      { data: back9Game, error: null },
+      { data: { withdrawn_at: null, submitted_at: null, team_number: null }, error: null },
+      { data: [{ user_id: 'user-1' }], error: null },
+      { data: { name: 'Ola Nordmann' }, error: null },
+    ]);
+    adminSupabaseMock = buildSupabaseMock([{ data: [], error: null }]);
+    (supabaseMock.auth.getUser as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { user: { id: 'user-1' } } });
+    loadCardsMock.mockClear();
+
+    const { submitScorecard } = await import('./actions');
+    await expect(submitScorecard('game-1', new FormData())).rejects.toBeInstanceOf(RedirectError);
+
+    expect(loadCardsMock).not.toHaveBeenCalled();
+    expect(lastRedirect()).toBe('/games/game-1?status=submitted');
+  });
+
   it('greensome front9-søsken: lag-bred oppdatering (én-ball-lagformat)', async () => {
     supabaseMock = buildSupabaseMock([
       { data: back9Game, error: null }, // back9-host er best_ball (egen-rad primær)
