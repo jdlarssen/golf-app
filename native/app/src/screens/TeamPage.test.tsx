@@ -400,12 +400,13 @@ describe('medspilleren', () => {
 // #2840: varselet «Kari vil ha deg med på laget» peker på lagsiden, men svaret står på
 // påmeldingsskjermen (tegningen, «2. Svaret på invitasjonen»).
 describe('en medspiller som ikke har svart', () => {
-  const pending = () =>
+  const pending = (overrides: Partial<AppTeamPageTeam> = {}) =>
     captainView({
       kind: 'member',
       myRowId: 'r-Kari',
       myStatus: 'pending',
       captain: { requestId: 'r-ola', userId: 'u-ola', displayName: 'Ola Kompis', status: 'approved' },
+      ...overrides,
     });
 
   it('går videre til svaret på påmeldingsskjermen, og lagsiden går ut av stakken', async () => {
@@ -423,7 +424,7 @@ describe('en medspiller som ikke har svart', () => {
   });
 
   it('#3192: en arrangøren har satt på laget, blir stående: svaret står ikke på påmeldingen lenger', async () => {
-    show(captainView({ ...pending(), members: [{ ...member('Kari', 'pending'), hasSeat: true }] }));
+    show(pending({ members: [{ ...member('Kari', 'pending'), hasSeat: true }] }));
     const navigation = await renderPage();
     expect(navigation.replace).not.toHaveBeenCalled();
     expect(screen.getByTestId('team-page-member')).toBeTruthy();
