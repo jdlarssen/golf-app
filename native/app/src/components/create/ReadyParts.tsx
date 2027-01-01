@@ -237,7 +237,7 @@ export function SeatsAndDeadline({
   onLess,
   onMore,
   deadlineText,
-  deadlineAfterTeeOff,
+  deadlineProblem,
   deadline,
   onDeadline,
   showsWaitlist,
@@ -254,7 +254,8 @@ export function SeatsAndDeadline({
   onLess: () => void;
   onMore: () => void;
   deadlineText: string | null;
-  deadlineAfterTeeOff: boolean;
+  /** Why the deadline can not be published (`deadlineProblemText`), or null. */
+  deadlineProblem: string | null;
   deadline: Date | null;
   onDeadline: (next: Date | null) => void;
   showsWaitlist: boolean;
@@ -321,14 +322,14 @@ export function SeatsAndDeadline({
             <Text
               style={[
                 styles.rowHint,
-                deadlineAfterTeeOff
+                deadlineProblem
                   ? { color: colors.warningText, fontFamily: FONTS.sansSemiBold }
                   : { color: colors.muted },
               ]}
               testID="deadline-value"
             >
               {deadlineText ?? SEATS_TEXT.deadlineNone}
-              {deadlineAfterTeeOff ? ` · ${SEATS_TEXT.deadlineAfterTeeOff}` : ''}
+              {deadlineProblem ? ` · ${deadlineProblem}` : ''}
             </Text>
           </View>
           <ChevronIcon color={colors.muted} size={16} direction="right" />
