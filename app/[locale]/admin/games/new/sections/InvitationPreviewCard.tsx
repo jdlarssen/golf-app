@@ -116,13 +116,19 @@ export function InvitationPreviewCard({
             </p>
             <div className="relative w-full">
               {/* The hidden twin sits outside the label, so it never becomes
-                  part of the field's accessible name. */}
+                  part of the field's accessible name. Its frame clips it: a
+                  long name is measured at full width without making the page
+                  wider than the screen. */}
               <span
-                ref={measureRef}
                 aria-hidden="true"
-                className="pointer-events-none invisible absolute top-0 left-0 font-serif text-[26px] font-medium whitespace-pre"
+                className="pointer-events-none invisible absolute inset-0 overflow-hidden"
               >
-                {name || t('gameNamePlaceholder')}
+                <span
+                  ref={measureRef}
+                  className="absolute top-0 left-0 font-serif text-[26px] font-medium whitespace-pre"
+                >
+                  {name || t('gameNamePlaceholder')}
+                </span>
               </span>
               {onNameChange ? (
                 <label className="block w-full">
