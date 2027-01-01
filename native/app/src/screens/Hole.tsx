@@ -678,6 +678,8 @@ function HoleView({
   const bridge = bridgeHole(bundle, siblingKnown);
   // #3174: er hull 10–18 ført først, leverer hull 9 hele runden.
   const onBridge = () => (bridge?.deliver ? onDeliverIn(bridge.gameId) : bridge && goToHole(bridge.holeNumber));
+  const leavesRow =
+    holeNumber === lastOwnHole && bridge != null && (bridge.deliver === true || bridge.holeNumber !== holeNumber + 1);
   const onwards = bridge && (bridge.deliver ? 'Lever scorekort' : bridgeLabel(bridge.holeNumber));
   const boundary = boundaryLink(bundle, holeNumber);
   const byUserHole = new Map(
@@ -1121,6 +1123,7 @@ function HoleView({
     !stayHere &&
     hasNext &&
     !toHoleOne &&
+    !leavesRow &&
     screenReader === false;
   useEffect(() => {
     if (!countdownOn) return;
