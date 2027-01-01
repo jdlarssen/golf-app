@@ -1,6 +1,6 @@
 import { Activity } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 // #3044 (Type C): one question at a time. What an answer may hold is tested in
 // lib/league/survey.test.ts, and what the database does with it in
@@ -330,8 +330,9 @@ describe('SurveyForm', () => {
     const { rerender } = render(page('visible'));
     goToQuestion(LAST);
     pick('Nettsiden');
-    forward();
-    expect(await screen.findByTestId('survey-error')).toHaveTextContent(message);
+    // Handled to the end before the page is hidden: see GenerateMatchesWizard.test.tsx.
+    await act(async () => forward());
+    expect(screen.getByTestId('survey-error')).toHaveTextContent(message);
     rerender(page('hidden'));
     rerender(page('visible'));
     expect(screen.queryAllByTestId('survey-error')).toHaveLength(stands ? 1 : 0);

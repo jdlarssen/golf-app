@@ -1,5 +1,5 @@
 import { Activity, type ComponentProps } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/cup/planActions', () => ({ saveCupPlan: vi.fn() }));
@@ -43,9 +43,12 @@ describe('CupPlanForm', () => {
     const { container, rerender } = render(form(INITIAL));
     fireEvent.change(screen.getByTestId('cup-plan-course'), { target: { value: 'c2' } });
     fireEvent.change(screen.getByTestId('cup-plan-tee'), { target: { value: 't2' } });
-    fireEvent.submit(container.querySelector('form')!);
+    // Handled to the end before the new setup comes: see GenerateMatchesWizard.test.tsx.
+    await act(async () => {
+      fireEvent.submit(container.querySelector('form')!);
+    });
     const message = /Oppsettet er lagret, men matchene fikk det ikke med seg/;
-    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.getByText(message)).toBeInTheDocument();
     rerender(form(NEW));
     expect(screen.getByText(message)).toBeInTheDocument();
     expect(course()).toBe('c2');
