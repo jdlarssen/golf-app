@@ -107,6 +107,9 @@ const mockLocalScores = [
   ...row,
 }));
 
+// #3174: slagene i de to spillene på en delt cup-dag.
+const mockSplitDay: { front: typeof mockLocalScores | null; back: typeof mockLocalScores | null } = { front: null, back: null };
+
 // #2756: et ferdig spill der ingen slag er ført.
 const mockNoScores = { on: false };
 
@@ -151,7 +154,9 @@ jest.mock('../data/realtime', () => ({
 jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 jest.mock('../data/db', () => ({
   getDb: jest.fn(async () => ({})),
-  listScoresForGame: jest.fn(async () => (mockNoScores.on ? [] : mockLocalScores)),
+  listScoresForGame: jest.fn(async (_db: unknown, gameId: string) =>
+    mockNoScores.on ? [] : mockSplitDay.front && gameId === 'front9-game' ? mockSplitDay.front : mockSplitDay.back ?? mockLocalScores,
+  ),
   // #2751: et utslagsvalg i køen. Tavla skal ikke lese det.
   listPendingTeeStarters: jest.fn(async () => [
     { gameId: 'game-1', teamNumber: 1, teeStarterId: 'me', pending: true, attemptCount: 0 },
@@ -460,6 +465,54 @@ describe('Leaderboard — ferdig tavle (#2579)', () => {
     await renderLeaderboard();
     await waitFor(() => expect(screen.getByTestId('board-strip-action')).toBeTruthy());
     await fireEvent.press(screen.getByTestId('board-strip-action'));
+    expect(mockNavigate).toHaveBeenCalledWith('Scorecard', { gameId: GAME_ID });
+  });
+});
+
+// #3174: leveringen for hull 10–18 på en delt cup-dag gjelder også 1–9, som er et annet spill.
+describe('Leaderboard — stripa for hull 10–18 på en delt cup-dag (#3174)', () => {
+  const strokes = (holes: number[]) =>
+    holes.flatMap((holeNumber) =>
+      ['me', 'mate'].map((userId) => ({ ...mockLocalScores[0]!, id: `${userId}:${holeNumber}`, userId, holeNumber, strokes: 4 })),
+    );
+  const open = async (front: number[], deliveredAt: string | null = null) => {
+    mockSplitDay.front = strokes(front);
+    mockSplitDay.back = strokes([10, 11, 12, 13, 14, 15, 16, 17, 18]);
+    mockBundleOverride.current = {
+      ...mockBundle,
+      game: {
+        ...bundleGame,
+        gameMode: 'best_ball',
+        modeConfig: { kind: 'best_ball', team_size: 2, teams_count: 1 },
+        holeRange: { from: 10, to: 18 },
+        tournamentId: 'cup-1',
+      },
+      players: mockBundle.players.map((player) => ({ ...player, teamNumber: 1 })),
+      segmentSibling: { gameId: 'front9-game', gameMode: 'best_ball', holeSegment: 'front9', mySubmittedAt: deliveredAt, myTeamNumber: 1 },
+    };
+    await renderLeaderboard();
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+    return screen.findByTestId('board-strip-action');
+  };
+  beforeEach(() => mockNavigate.mockClear());
+  afterEach(() => {
+    mockBundleOverride.current = null;
+    mockSplitDay.front = mockSplitDay.back = null;
+  });
+
+  it('1–9 er ikke begynt: stripa går til hull 1 i det andre spillet', async () => {
+    const button = await open([]);
+    expect(button).toHaveTextContent('Hull 1');
+    await fireEvent.press(button);
+    expect(mockNavigate).toHaveBeenCalledWith('Hole', { gameId: 'front9-game', holeNumber: 1 });
+  });
+
+  it.each<[string, number[], string | null]>([
+    ['begynt', [1, 2], null],
+    ['levert', [], '2027-01-01T10:00:00.000Z'],
+  ])('1–9 er %s: stripa leverer', async (_what, front, deliveredAt) => {
+    const button = await open(front, deliveredAt);
+    await fireEvent.press(button);
     expect(mockNavigate).toHaveBeenCalledWith('Scorecard', { gameId: GAME_ID });
   });
 });

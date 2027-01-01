@@ -5,10 +5,9 @@ import { firstHoleForRange, holeNumbersForRange } from '@/lib/games/holeScope';
 import { nextUnfilledHole } from '@/lib/games/nextHole';
 import { holesLockedByTeam } from '@/lib/games/teamDelivered';
 import type { StartType } from '@/lib/games/startType';
+import { frontNineStart, siblingHoles } from '@/lib/games/frontNineStart';
 import { findSegmentSibling } from '@/lib/games/segmentSibling';
-import { afterFrontNine, frontNineNotBegun, type SegmentSibling } from '@/lib/games/segmentSiblingRules';
-import { segmentCards } from '@/lib/games/segmentCards';
-import { getAdminClient } from '@/lib/supabase/admin';
+import { afterFrontNine, type SegmentSibling } from '@/lib/games/segmentSiblingRules';
 import { scoredHoleNumbers, scoreOwnerUserIds } from '@/lib/games/scoreOwner';
 import { loadFlightDeliveryCards } from '@/lib/games/loadFlightDelivery';
 import { computePrimaryCtaState, type PrimaryCtaState } from '@/lib/games/primaryCtaState';
@@ -192,21 +191,6 @@ export async function PrimaryCtaSection({
   );
 }
 
-/**
- * My holes in the other half of a split cup day, while it is undelivered. Null
- * when the read fails: the button is then the one for a round nobody knows.
- */
-async function siblingHoles(match: SegmentSibling, userId: string): Promise<ReadonlySet<number> | null> {
-  try {
-    const cards = await segmentCards(getAdminClient(), [{ id: match.gameId, game_mode: match.gameMode }]);
-    const card = cards.get(userId);
-    return card ? new Set(card.filled.keys()) : null;
-  } catch (err) {
-    console.error('[PrimaryCta] the other half of the day read failed', err);
-    return null;
-  }
-}
-
 /** Where a full card for holes 1–9 goes on (`afterFrontNine`). With 10–18 delivered: a link to hole 10. */
 async function backNineTarget(match: SegmentSibling, userId: string, holeRange: HoleRange): Promise<SiblingTarget> {
   const filled = match.mySubmittedAt == null ? await siblingHoles(match, userId) : null;
@@ -230,10 +214,8 @@ async function frontNineTarget(
   holeRange: HoleRange,
   tournamentId: string | null,
 ): Promise<SiblingTarget | null> {
-  if (tournamentId == null || halfForRange(holeRange) !== 'back9') return null;
-  const match = await findSegmentSibling(userId, { gameId, holeRange, sourceGameId: null, tournamentId });
-  if (match == null || match.mySubmittedAt != null) return null;
-  if (!frontNineNotBegun(holeRange, match, await siblingHoles(match, userId))) return null;
+  const match = await frontNineStart(userId, { gameId, holeRange, sourceGameId: null, tournamentId });
+  if (match == null) return null;
   return {
     gameId: match.gameId,
     gameMode: match.gameMode,
