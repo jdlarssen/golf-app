@@ -971,7 +971,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
                 {noticeFor('withdraw-self')}
               </View>
             ) : null}
-            <ReminderPanel gameId={gameId} lookedAgain={lookedAgain} onHoles={setHoles} />
+            <ReminderPanel gameId={gameId} lookedAgain={lookedAgain} lookAgain={lookAgain} onHoles={setHoles} />
             {anyHolesLeft(holes, plan.missing.map((entry) => entry.player.userId)) ? (
               <View style={styles.noteBox}>
                 <Text style={[styles.note13, { color: colors.text }]} testID="end-game-holes-left">
@@ -1496,10 +1496,13 @@ function CardHoles({
 function ReminderPanel({
   gameId,
   lookedAgain,
+  lookAgain,
   onHoles,
 }: {
   gameId: string;
   lookedAgain: number;
+  /** Henter runden og purretallet på nytt. */
+  lookAgain: () => Promise<void>;
   /** Hulltallene fra samme svar, til radene over. Kalles ikke når spørringen feiler, så de siste står. */
   onHoles: (holes: HoleCounts | null) => void;
 }) {
@@ -1561,6 +1564,11 @@ function ReminderPanel({
     setSendProblem(null);
     try {
       const result = await sendReminder(gameId);
+      if (result.ok && result.reminded === 0) {
+        // Ingen fikk varsel: de som sto der, har levert siden siden ble hentet.
+        await lookAgain();
+        return;
+      }
       if (result.ok) {
         setNotice(REMIND_DONE_NOTE);
         await ask();
@@ -1573,7 +1581,7 @@ function ReminderPanel({
       reminding.current = false;
       setBusy(false);
     }
-  }, [ask, gameId]);
+  }, [ask, gameId, lookAgain]);
 
   // Uten grunn-tallene (`null`) står ingen setning: å gjette en grunn var
   // nettopp feilen (#1933).

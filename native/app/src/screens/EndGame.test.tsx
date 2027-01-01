@@ -1081,6 +1081,36 @@ describe('EndGame', () => {
     expect(fetchReminderPreview).toHaveBeenCalledTimes(2);
   });
 
+  it('sier ikke «Purret» når ingen ble purret, men henter lista på nytt', async () => {
+    // Den siste som kunne purres, leverte etter at siden ble hentet.
+    setMissing(1);
+    (fetchReminderPreview as jest.Mock).mockResolvedValue({ ok: true, targets: 1, unremindable: null, lastRemindedAt: null });
+    (sendReminder as jest.Mock).mockImplementationOnce(async () => {
+      setBundle([player({ userId: mockMe, submittedAt: AT }), player({ userId: 'mate-0', submittedAt: AT })]);
+      return { ok: true, reminded: 0 };
+    });
+    await renderScreen();
+    await fireEvent.press(await screen.findByTestId('end-game-remind'));
+
+    await screen.findByTestId('end-game-all-ready');
+    expect(screen.queryByTestId('end-game-reminder-done')).toBeNull();
+  });
+
+  it('er ingen purret, og noen mangler kort fortsatt: ingen «Purret», og nytt tall på knappen', async () => {
+    setMissing(2);
+    const preview = { ok: true, unremindable: null, lastRemindedAt: null };
+    (fetchReminderPreview as jest.Mock).mockResolvedValue({ ...preview, targets: 2 });
+    (sendReminder as jest.Mock).mockImplementationOnce(async () => {
+      (fetchReminderPreview as jest.Mock).mockResolvedValue({ ...preview, targets: 1 });
+      return { ok: true, reminded: 0 };
+    });
+    await renderScreen();
+    await fireEvent.press(await screen.findByTestId('end-game-remind'));
+
+    await waitFor(() => expect(screen.getByTestId('end-game-remind')).toHaveTextContent('Purr på dem som mangler (1)'));
+    expect(screen.queryByTestId('end-game-reminder-done')).toBeNull();
+  });
+
   it('sier hvor mange hull som er ført, og at slag kan ligge på telefonen', async () => {
     setBundle([player({ userId: mockMe, submittedAt: AT }), player({ userId: MATE })]);
     const answer = { ok: true, targets: 0, unremindable: null, lastRemindedAt: null };
