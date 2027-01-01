@@ -33,6 +33,7 @@ import { FONTS, interLine, TAP, useTheme } from '../../theme';
 import { ChevronIcon } from '../icons/Icons';
 import { PickerMore, PickerNoMatch, PickerSearchField } from '../PickerSearch';
 import { useEarlierGuests } from '../create/EarlierGuests';
+import type { TypedGuest } from '../create/useTypedGuest';
 import { CupGuestForm } from './CupGuestForm';
 import {
   CupPlayerSheet,
@@ -56,12 +57,15 @@ function shareLink(url: string | null) {
 export function CupPlayersBody({
   cupId,
   notice,
+  typedGuest,
   onName,
   onRemove,
 }: {
   cupId: string;
   /** Kvitteringen fra skjermen over, når en spiller nettopp er fjernet. */
   notice: string | null;
+  /** Gjesten som er skrevet, men ikke lagt til. Siden eier den, så «Ferdig» kan stoppe. */
+  typedGuest: TypedGuest;
   /** Navnet på cupen, når lista er hentet. */
   onName?: (cupName: string) => void;
   onRemove: (player: AppCupEnrolled, cupName: string) => void;
@@ -283,6 +287,7 @@ export function CupPlayersBody({
 
       {draft && formOpen ? (
         <CupGuestForm
+          typed={typedGuest}
           members={view.participants}
           team1Name={view.team1Name}
           team2Name={view.team2Name}

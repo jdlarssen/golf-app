@@ -70,6 +70,7 @@ import { FinishDoorView } from '../FinishDoorView';
 import { WebLinkButton } from '../WebLinkButton';
 import { useEarlierGuests } from '../create/EarlierGuests';
 import { GuestForm } from '../create/GuestForm';
+import { useTypedGuest } from '../create/useTypedGuest';
 import { teeAvailabilityOf, teeChoiceFromDb } from '../../../../../lib/games/teeChoice';
 import { clampGenderToTee } from '../../../../../lib/games/clampGenderToTee';
 import { PlayerTeeSigns, playerTeeOf } from '../create/TeeSign';
@@ -226,6 +227,7 @@ export function OrganiserSection({
   const [inviteEmail, setInviteEmail] = useState('');
   // #3097: «Legg til gjest» under lista, åpnet fra sin egen rad.
   const [guestOpen, setGuestOpen] = useState(false);
+  const typedGuest = useTypedGuest();
   const earlierGuests = useEarlierGuests(guestOpen, picking);
   /**
    * Forsvinn-vaksinen (#1875).
@@ -911,7 +913,11 @@ export function OrganiserSection({
           style={ui.buttonSecondary}
           disabled={busy}
           testID="organiser-add-toggle"
-          onPress={() => (picking ? setPicking(false) : openPicker())}
+          onPress={() => {
+            if (!picking) return openPicker();
+            typedGuest.clear();
+            setPicking(false);
+          }}
         >
           {/* Ikon + den samme teksten (#1879): pluss for å åpne, chevron
               opp for å lukke. */}
@@ -977,7 +983,11 @@ export function OrganiserSection({
             testID="organiser-guest-toggle"
             accessibilityRole="button"
             accessibilityState={{ expanded: guestOpen }}
-            onPress={() => setGuestOpen((open) => !open)}
+            onPress={() => {
+              // Lukker arrangøren skjemaet selv, er det som står der, forkastet.
+              if (guestOpen) typedGuest.clear();
+              setGuestOpen(!guestOpen);
+            }}
           >
             <View style={styles.iconLabel}>
               {guestOpen ? (
@@ -990,6 +1000,7 @@ export function OrganiserSection({
           </Tap>
           {guestOpen ? (
             <GuestForm
+              typed={typedGuest}
               testID="organiser-guest-form"
               teeAvailability={teeAvailabilityOf(toTeeBoxRatings(bundle.teeRatings))}
               disabled={busy}
@@ -1058,15 +1069,17 @@ export function OrganiserSection({
           style={ui.button}
           disabled={busy}
           testID="organiser-start"
-          onPress={() =>
+          onPress={() => {
+            // #3174: skjemaet går bort når runden starter, og gjesten som er skrevet, med det.
+            if (!typedGuest.settle()) return;
             // #1980: enveis-flipp — spør først, som webben.
             confirmThen(
               startConfirm.title,
               startConfirm.message,
               startConfirm.confirm,
               () => void start(),
-            )
-          }
+            );
+          }}
         >
           <Text style={ui.buttonText}>{startConfirm.title}</Text>
         </Tap>

@@ -30,6 +30,7 @@ import { CourseStep } from '../components/create/CourseStep';
 import { FormatStep } from '../components/create/FormatStep';
 import { useFixedBar } from '../components/FixedBar';
 import { PlayersStep, teeChoiceNote } from '../components/create/PlayersStep';
+import { useTypedGuest } from '../components/create/useTypedGuest';
 import { useTypedInviteEmail } from '../components/create/useTypedInviteEmail';
 import { playerTeeOf } from '../components/create/TeeSign';
 import { PlayerTray } from '../components/create/PlayerTray';
@@ -899,6 +900,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     ? inviteEmailRoom({ cap: maxPlayersForMode(gameMode, teamSize), selected: players.length })
     : 0;
   const sentInviteEmails = useMemo(() => inviteEmails.slice(0, emailRoom), [emailRoom, inviteEmails]);
+  const typedGuest = useTypedGuest();
   const typedEmail = useTypedInviteEmail({ added: inviteEmails, room: emailRoom, onAdd: addInviteEmail });
 
   // #3198: valget følger formatet og banen, som i nettets `useGameFormState`: et
@@ -1392,6 +1394,8 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         onNext={() => {
           // #3199: en skrevet adresse blir lagt til, eller stopper steget ved feltet.
           if (takesEmails && !typedEmail.settle()) return;
+          // #3174: en gjest som er skrevet, men ikke lagt til, stopper steget ved feltet.
+          if (!typedGuest.settle()) return;
           if (trayToTeams || trayToMiniCup) openSecondScreen();
           else goNext();
         }}
@@ -1616,6 +1620,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           inviteEmails={inviteEmails}
           onAddGuest={addGuest}
           typedEmail={typedEmail}
+          typedGuest={typedGuest}
           onRemoveEmail={removeInviteEmail}
           club={intent === 'klubb'}
           // #2840 del 4: påmeldingsvalget for en kompisrunde. Klubbturneringen har det

@@ -11,6 +11,7 @@ import type { TeeBoxRatings } from '../../../../../lib/games/teeRating';
 import { teamLayoutFor } from '../../lib/rosterLimits';
 import type { DraftPlayer } from '../../lib/wizardPayload';
 import { EMPTY_TYPED_EMAIL } from '../../test/typedEmailStub';
+import { EMPTY_TYPED_GUEST } from '../../test/typedGuestStub';
 import { PlayersStep } from './PlayersStep';
 
 jest.mock('../../supabase', () => require('../../test/supabaseMock'));
@@ -91,6 +92,7 @@ async function renderStep({
       inviteEmails={[]}
       onAddGuest={jest.fn()}
       typedEmail={EMPTY_TYPED_EMAIL}
+      typedGuest={EMPTY_TYPED_GUEST}
       onRemoveEmail={jest.fn()}
     />,
   );

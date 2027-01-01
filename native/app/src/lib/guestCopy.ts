@@ -34,6 +34,9 @@ export const GUEST_FORM = {
   submitPending: 'Legger til …',
 } as const;
 
+/** En gjest er skrevet, men ikke lagt til (#3174). Samme setning i runden, cupen og på nettet. */
+export const GUEST_NOT_ADDED = `Trykk «${GUEST_FORM.submitButton}» først, eller tøm feltene.`;
+
 /** Lista over skjemaet (#3174). App-egen til nettsiden får den samme. */
 export const EARLIER_GUESTS_HEADING = 'Gjester fra før';
 

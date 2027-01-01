@@ -12,6 +12,7 @@ import { currentDeviceUserId } from '../../supabase';
 import { BottomSheet, LinkButton } from '../cup/round/parts';
 import { useEarlierGuests } from '../create/EarlierGuests';
 import { GuestForm } from '../create/GuestForm';
+import { useTypedGuest } from '../create/useTypedGuest';
 import { ChoiceSheet } from './ChoiceSheet';
 import { SubmitButton } from './parts';
 
@@ -51,6 +52,7 @@ export function OtherPlayerSheet({
   const [attempt, setAttempt] = useState(0);
   const [chosenId, setChosenId] = useState(seat.replacement?.id ?? null);
   const [isAddingGuest, setIsAddingGuest] = useState(false);
+  const typedGuest = useTypedGuest();
   const earlierGuests = useEarlierGuests(`${attempt} ${isAddingGuest}`);
   // Arrangøren kan lukke arket og velge en annen før gjesten er laget.
   const isOpen = useRef(false);
@@ -91,6 +93,7 @@ export function OtherPlayerSheet({
     return (
       <BottomSheet title={ROUND_2_TEXT.addGuest} onClose={onClose} testID="knockout-guest">
         <GuestForm
+          typed={typedGuest}
           teeAvailability={teeAvailability}
           earlierGuests={earlierGuests}
           inRound={[...[...taken].map(([id, name]) => ({ id, name })), ...guests]}

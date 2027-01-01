@@ -20,7 +20,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { FONTS } from '../theme';
-import { Keyboard, Platform, ScrollView, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Keyboard, Platform, ScrollView, StyleSheet } from 'react-native';
 import { fetchCourses, fetchRosterCandidates, publishGame } from '../data/createGame';
 import { addTeeToCourse } from '../data/courseChange';
 import { fetchClubOptions } from '../data/clubOptions';
@@ -3471,6 +3471,82 @@ describe('CreateGame: en skrevet e-postadresse følger med videre (#3199)', () =
     await pressBack();
     expect(screen.queryByTestId('create-email-0')).toBeNull();
     expect(screen.queryByTestId('create-email-form')).toBeNull();
+  });
+});
+
+// #3174: gjesten som er skrevet, men ikke lagt til. Før ble hen borte uten et ord.
+describe('CreateGame: en skrevet gjest forsvinner ikke (#3174)', () => {
+  const STOP = 'Trykk «Legg til gjest» først, eller tøm feltene.';
+  const field = (name: 'name' | 'hcp') => screen.getByTestId(`create-guest-form-${name}`);
+  const type = (name: 'name' | 'hcp', value: string) => fireEvent.changeText(field(name), value);
+  const order = () =>
+    within(screen.getByTestId('create-guest-form'))
+      .getAllByTestId(/^create-guest-form-(name|hcp|not-added)$/)
+      .map((el) => el.props.testID.replace('create-guest-form-', ''));
+  let spoken: jest.SpyInstance;
+  beforeEach(() => {
+    spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockImplementation(() => {});
+  });
+  afterEach(() => spoken.mockRestore());
+
+  async function openGuestForm() {
+    await renderWizard();
+    await formatToPlayers('stableford');
+    await fireEvent.press(await screen.findByTestId('create-player-p2'));
+    await fireEvent.press(screen.getByTestId('create-guest-card'));
+  }
+
+  it.each<[string, Partial<Record<'name' | 'hcp', string>>, string[]]>([
+    ['bare navnet', { name: 'Geir Gjest' }, ['name', 'not-added', 'hcp']],
+    ['bare handicapet', { hcp: '20' }, ['not-added', 'name', 'hcp']],
+    ['begge', { name: 'Geir Gjest', hcp: '20' }, ['name', 'not-added', 'hcp']],
+  ])('%s er skrevet: «Neste» stopper ved feltet, og setningen leses opp', async (_what, typed, where) => {
+    await openGuestForm();
+    for (const [name, value] of Object.entries(typed)) await type(name as 'name' | 'hcp', value);
+    await fireEvent.press(screen.getByTestId('create-next'));
+    expect(screen.queryByTestId('create-publish')).toBeNull();
+    expect(screen.getByTestId('create-guest-form-not-added')).toHaveTextContent(STOP);
+    // Setningen står over feltet, så tastaturet ikke dekker den.
+    expect(order()).toEqual(where);
+    expect(spoken.mock.calls).toEqual([[STOP, { queue: true }]]);
+
+    for (const name of Object.keys(typed)) await type(name as 'name' | 'hcp', ' ');
+    expect(screen.queryByTestId('create-guest-form-not-added')).toBeNull();
+    await fireEvent.press(screen.getByTestId('create-next'));
+    expect(await screen.findByTestId('create-publish')).toBeTruthy();
+  });
+
+  it('«E-post» stopper på samme måte, og åpner når gjesten er lagt til', async () => {
+    await openGuestForm();
+    await type('name', 'Geir Gjest');
+    await fireEvent.press(screen.getByTestId('create-email-card'));
+    expect(screen.queryByTestId('create-email-form')).toBeNull();
+    expect(screen.getByTestId('create-guest-form-not-added')).toBeTruthy();
+
+    await type('hcp', '20');
+    await fireEvent.press(screen.getByTestId('create-guest-form-submit'));
+    await fireEvent.press(screen.getByTestId('create-email-card'));
+    expect(screen.getByTestId('create-email-form')).toBeTruthy();
+  });
+
+  it('tilbake og fram igjen: gjesten du skrev, står der fortsatt', async () => {
+    await openGuestForm();
+    await type('name', 'Geir Gjest');
+    await fireEvent.press(screen.getByTestId('create-guest-form-tee-D'));
+    await pressBack();
+    await fireEvent.press(screen.getByTestId('create-next'));
+    expect((await screen.findByTestId('create-guest-form-name')).props.value).toBe('Geir Gjest');
+    expect(screen.getByTestId('create-guest-form-tee-D')).toBeSelected();
+  });
+
+  it('lukker du skjemaet selv, er gjesten forkastet', async () => {
+    await openGuestForm();
+    await type('name', 'Geir Gjest');
+    await fireEvent.press(screen.getByTestId('create-guest-card'));
+    await fireEvent.press(screen.getByTestId('create-guest-card'));
+    expect(field('name').props.value).toBe('');
+    await fireEvent.press(screen.getByTestId('create-next'));
+    expect(await screen.findByTestId('create-publish')).toBeTruthy();
   });
 });
 

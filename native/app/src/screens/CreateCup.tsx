@@ -15,6 +15,7 @@ import type { CupSessionFormat } from '../../../../lib/cup/cupTemplates';
 import type { SideAwardConfigInput } from '../../../../lib/cup/sideAwardRows';
 import { CourseStep } from '../components/create/CourseStep';
 import { Chips, Field, SelectRow } from '../components/create/primitives';
+import { useTypedGuest } from '../components/create/useTypedGuest';
 import { CupPlayersBody } from '../components/cup/CupPlayersBody';
 import { KEYBOARD_SCROLL_PROPS, SearchScrollView, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
 import { fetchCourses, newGameId, type CourseOption } from '../data/createGame';
@@ -176,7 +177,10 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
   // Knappen er deaktivert først når `busy` er tegnet. Refen stopper trykk nummer to før det.
   const sending = useRef(false);
 
+  const typedGuest = useTypedGuest();
   const finish = () => {
+    // #3174: en gjest som er skrevet, men ikke lagt til, stopper ved feltet.
+    if (!typedGuest.settle()) return;
     leaving.current = true;
     if (cupId) backTo(navigation, 'Cup', { cupId });
   };
@@ -648,6 +652,7 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
       {step === 'players' && cupId ? (
         <CupPlayersBody
           cupId={cupId}
+          typedGuest={typedGuest}
           notice={route.params?.notice === 'participant_removed' ? PLAYERS_TEXT.removed : null}
           onRemove={(player, cupName) => {
             navigation.setParams({ notice: undefined });

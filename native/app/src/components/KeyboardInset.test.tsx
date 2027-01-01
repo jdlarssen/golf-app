@@ -715,6 +715,21 @@ describe('useSearchToTop', () => {
       expect(scrollTo).toHaveBeenLastCalledWith({ y: 756, animated: true });
     });
 
+    it('with the keyboard up, the end of the part is over it', async () => {
+      const { show, scrollTo } = await page();
+      const list = screen.getByTestId('list');
+      // The page begins at 80 on the screen, and is scrolled 300 down.
+      list.props.innerViewRef.current = { measureInWindow: (done: (x: number, y: number) => void) => done(0, -220) };
+      await fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y: 300 } } });
+      const short = part(900, 90);
+      show(short, short, 434);
+      expect(scrollTo).toHaveBeenLastCalledWith({ y: 892, animated: true });
+      const long = part(900, 400);
+      show(long, long, 434);
+      // 354 is seen over the keyboard, so the top of the part goes out: its end, 1300, is 8 over.
+      expect(scrollTo).toHaveBeenLastCalledWith({ y: 954, animated: true });
+    });
+
     it('jumps with reduced motion, and only goes back to the list without a button', async () => {
       const { show, scrollTo } = await page(true);
       show(part(300, 60));

@@ -1,9 +1,11 @@
 // #3174: gjestene fra før over «Legg til gjest» (Type C). Reglene for lista er
 // `lib/games/earlierGuests.test.ts` sine; her låses hva et trykk gjør.
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import type { ComponentProps } from 'react';
 import type { EarlierGuest } from '../../../../../lib/games/earlierGuests';
 import { createGuest } from '../../data/guests';
 import { GuestForm } from './GuestForm';
+import { useTypedGuest } from './useTypedGuest';
 import type { GuestsInRound } from './EarlierGuests';
 
 let earlierGuests: EarlierGuest[] = [];
@@ -18,9 +20,14 @@ const ANNA: EarlierGuest = { id: 'anna', name: 'Anna', hcpIndex: 24.6, tee: 'D' 
 const BO: EarlierGuest = { id: 'bo', name: 'Bo', hcpIndex: 18.4, tee: 'M' };
 const ALL = { M: true, D: true, J: true };
 
+/** Skjemaet slik en side viser det: siden eier det som er skrevet. */
+function Form(props: Partial<ComponentProps<typeof GuestForm>> & { onAdded: jest.Mock }) {
+  return <GuestForm typed={useTypedGuest()} teeAvailability={ALL} earlierGuests={earlierGuests} {...props} />;
+}
+
 async function open(over: { inRound?: GuestsInRound; teeAvailability?: typeof ALL; onAdded?: jest.Mock } = {}) {
   const onAdded = over.onAdded ?? jest.fn();
-  await render(<GuestForm teeAvailability={ALL} earlierGuests={earlierGuests} {...over} onAdded={onAdded} />);
+  await render(<Form {...over} onAdded={onAdded} />);
   return onAdded;
 }
 const value = (field: 'name' | 'hcp') => screen.getByTestId(`guest-form-${field}`).props.value;
@@ -86,8 +93,21 @@ it('ingen gjester fra før: skjemaet er som før', async () => {
   expect(screen.getByTestId('guest-form-name')).toBeOnTheScreen();
 });
 
+it('er lista full, kan det som er skrevet, fortsatt tømmes', async () => {
+  earlierGuests = [];
+  const form = (full: boolean) => <Form disabled={full} onAdded={jest.fn()} />;
+  const { rerender } = await render(form(false));
+  const name = () => screen.getByTestId('guest-form-name');
+  await fireEvent.changeText(name(), 'Kari');
+  await rerender(form(true));
+  expect(screen.getByTestId('guest-form-submit')).toBeDisabled();
+  expect(name().props.editable).toBe(true);
+  await fireEvent.changeText(name(), '');
+  expect(name().props.editable).toBe(false);
+});
+
 it('kommer lista mens noen skriver, venter den til skjemaet er tomt og uten fokus', async () => {
-  const form = (guests: EarlierGuest[]) => <GuestForm teeAvailability={ALL} earlierGuests={guests} onAdded={jest.fn()} />;
+  const form = (guests: EarlierGuest[]) => <Form earlierGuests={guests} onAdded={jest.fn()} />;
   const name = () => screen.getByTestId('guest-form-name');
   const list = () => screen.queryByTestId('guest-form-earlier');
   const { rerender } = await render(form([]));
