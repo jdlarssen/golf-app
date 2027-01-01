@@ -3339,6 +3339,75 @@ describe('CreateGame: tee-tegnet per spiller (#3105)', () => {
     expect(screen.getByTestId('create-tee-chip-p2')).toHaveTextContent('Gul');
   });
 
+  // #3174: gjesten følger sin egen kategori når teen byttes, som en vanlig spiller.
+  describe('gjester når rundens tee byttes', () => {
+    const sign = (id: string) => screen.getByTestId(`create-tee-sign-${id}`);
+    const pickTee = async (id: string) => {
+      await pressBack();
+      await fireEvent.press(screen.getByTestId('create-tee-line'));
+      await fireEvent.press(screen.getByTestId(`create-tee-${id}`));
+      await fireEvent.press(screen.getByTestId('create-next'));
+    };
+    /** Dina (dame) og Jo (junior) er lagt til på «57», som bare har tall for herrer. */
+    async function withGuestsOn57() {
+      const { fetchEarlierGuests } = require('../data/guests') as Record<string, jest.Mock>;
+      const earlier = [
+        { id: 'dina', name: 'Dina', hcpIndex: 17, tee: 'D' },
+        { id: 'jo', name: 'Jo', hcpIndex: 27, tee: 'J' },
+      ];
+      fetchEarlierGuests.mockResolvedValueOnce(earlier).mockResolvedValueOnce(earlier);
+      (fetchCourses as jest.Mock).mockResolvedValueOnce([
+        {
+          id: 'course-1',
+          name: 'Losby Golfklubb',
+          tees: [
+            { id: 'tee-1', name: '57', hasMens: true, hasLadies: false, hasJuniors: false },
+            { id: 'tee-2', name: 'Gul', hasMens: true, hasLadies: true, hasJuniors: true },
+          ],
+        },
+      ]);
+      await renderWizard();
+      await formatToPlayers('stableford');
+      await fireEvent.press(await screen.findByTestId('create-guest-card'));
+      for (const id of ['dina', 'jo']) {
+        await fireEvent.press(await screen.findByTestId(`create-guest-form-earlier-${id}`));
+        await fireEvent.press(screen.getByTestId('create-guest-form-submit'));
+      }
+      expect(sign('dina')).toHaveTextContent('Herre');
+      expect(sign('jo')).toHaveTextContent('Herre');
+    }
+
+    it('fra «57» til «Gul» og tilbake', async () => {
+      await withGuestsOn57();
+      await pickTee('tee-2');
+      expect(sign('dina')).toHaveTextContent('Dame');
+      expect(sign('jo')).toHaveTextContent('Junior');
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await fireEvent.press(screen.getByTestId('create-publish'));
+      expect(publishGameMock.mock.calls[0]![0].players.map((p) => [p.userId, p.teeGender])).toEqual([
+        ['me', 'M'],
+        ['dina', 'D'],
+        ['jo', 'J'],
+      ]);
+      await pressBack();
+      await pickTee('tee-1');
+      expect(sign('dina')).toHaveTextContent('Herre');
+      expect(sign('jo')).toHaveTextContent('Herre');
+    });
+
+    it('arrangørens eget valg under «Tee per spiller» står', async () => {
+      await withGuestsOn57();
+      await pickTee('tee-2');
+      await fireEvent.press(sign('dina'));
+      await fireEvent.press(screen.getByTestId('create-tee-sign-dina-option-J'));
+      await pickTee('tee-1');
+      expect(sign('dina')).toHaveTextContent('Herre');
+      await pickTee('tee-2');
+      expect(sign('dina')).toHaveTextContent('Junior');
+      expect(sign('jo')).toHaveTextContent('Junior');
+    });
+  });
+
   // Evaluatoren (runde 1): sperren leser teen spilleren spiller fra, ikke rundens.
   it('publiseringen er åpen når spilleren står på en rated kategori fra sin egen tee', async () => {
     (fetchCourses as jest.Mock).mockResolvedValueOnce([
