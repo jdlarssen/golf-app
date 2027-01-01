@@ -27,7 +27,20 @@ function sourceFiles(dir: string): string[] {
 /** Written to the log only. */
 const LOG = ['leaderboard export scores'];
 
-/** Text between tags, and the word standing alone among others in a string: not a route or a test id. */
+/** Where a string is read by people even when the word stands alone: `title="Leaderboard"`. */
+const SHOWN =
+  /^(title|subtitle|heading|label|\w+Label|kicker|text|body|description|caption|alt|placeholder|aria-label|accessibilityLabel)$/;
+
+/** The attribute, property or default value a string is given to. */
+function givenTo(node: ts.Node): string | null {
+  const { parent } = node;
+  if (ts.isJsxExpression(parent)) return ts.isJsxAttribute(parent.parent) ? givenTo(parent) : 'text';
+  if (ts.isJsxAttribute(parent) || ts.isPropertyAssignment(parent) || ts.isBindingElement(parent))
+    return parent.name.getText().replace(/['"]/g, '');
+  return null;
+}
+
+/** Text between tags, the word among others in a string, and the word alone in a field people read. */
 function writtenInCode(path: string, code: string): string[] {
   const file = ts.createSourceFile(path, code, ts.ScriptTarget.Latest, true);
   const found: string[] = [];
@@ -37,6 +50,12 @@ function writtenInCode(path: string, code: string): string[] {
       (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddleOrTemplateTail(node)) &&
       /\s/.test(node.text.trim()) &&
       /(^|[\s«])leader[\s-]?board(et|en|s)?([\s.,:!?»]|$)/i.test(node.text)
+    )
+      found.push(node.text.trim());
+    if (
+      ts.isStringLiteralLike(node) &&
+      /^leader[\s-]?board(et|en|s)?$/i.test(node.text.trim()) &&
+      SHOWN.test(givenTo(node) ?? '')
     )
       found.push(node.text.trim());
     ts.forEachChild(node, visit);
@@ -51,9 +70,18 @@ it('the Norwegian texts say resultater, not leaderboard', () => {
 
 it('no screen, mail or notice has the word written in the code', () => {
   const found = ['app', 'components', 'lib', 'native/app/src'].flatMap(sourceFiles).flatMap((path) => {
+    // What the build loops call their own pictures.
+    if (path.startsWith('lib/loops/')) return [];
     const code = readFileSync(path, 'utf8');
     return saysLeaderboard(code) ? writtenInCode(path, code).map((text) => `${path}: ${text}`) : [];
   });
+  expect(found).toEqual([]);
+});
+
+it('a note for the change log says resultater, unless it quotes the old word', () => {
+  const found = readdirSync('.changes')
+    .filter((name) => name.endsWith('.md') && name !== 'README.md')
+    .filter((name) => saysLeaderboard(readFileSync(join('.changes', name), 'utf8').replace(/«[^»]*»/g, '')));
   expect(found).toEqual([]);
 });
 
@@ -62,6 +90,11 @@ it.each([
   ["const s = 'Se leaderboardet nå';", ['Se leaderboardet nå']],
   ["const route = '/games/1/leaderboard';", []],
   ["navigate('Leaderboard');", []],
+  ['<Tile title="Leaderboard" />', ['Leaderboard']],
+  ["<p>{'Leaderboard'}</p>", ['Leaderboard']],
+  ["const tile = { label: 'Leaderboard' };", ['Leaderboard']],
+  ["function Tile({ boardLabel = 'Leaderboard' }) {}", ['Leaderboard']],
+  ['<Stack.Screen name="Leaderboard" testID="leaderboard" />', []],
 ])('%s: the visible texts with the word are %j', (code, visible) => {
   expect(writtenInCode('x.tsx', code)).toEqual(visible);
 });
