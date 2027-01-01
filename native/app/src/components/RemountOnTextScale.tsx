@@ -9,7 +9,8 @@ import type { RootStackParamList } from '../navigation';
 
 /**
  * Skjermene der mye er skrevet eller valgt før det lagres: oppsett av runde, bane,
- * cup, liga og sluttspill, spørreskjemaet og profilen. De åpnes ikke på nytt,
+ * cup, liga og sluttspill, laget du melder på, sidepremiene, spørreskjemaet og
+ * profilen. De åpnes ikke på nytt,
  * så teksten der kan stå kuttet til leseren går ut og inn igjen.
  */
 const KEEPS_ITS_INPUT: ReadonlySet<keyof RootStackParamList> = new Set([
@@ -18,10 +19,14 @@ const KEEPS_ITS_INPUT: ReadonlySet<keyof RootStackParamList> = new Set([
   'CreateCup',
   'CupGenerate',
   'CupLineup',
+  'CupParticipants',
+  'CupSideAwards',
   'EditProfile',
+  'EndGame',
   'KnockoutRound2',
   'LeagueRoundStart',
   'LeagueSurvey',
+  'RoundInvite',
 ] as const);
 
 /** Innhold som åpnes på nytt når skriftstørrelsen endres. `screen` er skjermen det hører til. */
