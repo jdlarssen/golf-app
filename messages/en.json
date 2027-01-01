@@ -1985,8 +1985,8 @@
     "createDoor": {
       "kicker": "New game",
       "shortageBannerSome": "You only have {count} registered player{plural}.",
-      "shortageBannerNote": "Best ball needs an even number of players (at least 2), stableford works with 1. Ask the organiser to invite more from the",
-      "shortageBannerLink": "home page",
+      "shortageBannerNote": "Best ball needs an even number of players (at least 2), stableford works with 1. Add more in step 4 or under",
+      "shortageBannerLink": "Friends",
       "shortageBannerSuffix": ".",
       "revansjeBanner": "Prefilled from {name} — you can change anything.",
       "lastRound": {

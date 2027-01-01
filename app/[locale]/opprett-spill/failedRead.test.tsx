@@ -92,6 +92,7 @@ vi.mock('@/lib/formats/getFormatsForIntent', () => ({ getFormatsForIntent: async
 vi.mock('@/lib/formats/buildFormatGuide', () => ({ getFormatGuideEntries: async () => [] }));
 vi.mock('@/app/[locale]/admin/games/new/actions', () => ({ createGameDraft: vi.fn(), createAndPublishGame: vi.fn() }));
 
+import { Banner } from '@/components/ui/Banner';
 import { GameWizard } from '@/app/[locale]/admin/games/new/GameWizard';
 import NewGamePage from '@/app/[locale]/admin/games/new/page';
 import {
@@ -163,4 +164,14 @@ describe.each([
     );
     expect({ shown, draft: playersInDraft() }).toEqual({ shown: 'the error screen', draft: PICKED });
   });
+});
+
+it('/opprett-spill with no one to play with: the banner says where you add them', async () => {
+  state.isAdmin = false;
+  state.alone = true;
+  const page = await OpprettSpillPage({ searchParams: Promise.resolve({}) });
+  const wizard = await findMount(page, GameWizard, 'GameFormBody');
+  render((await findMount(wizard!.props.notice, Banner, 'PlayerShortageBanner'))!);
+  expect(screen.getByTestId('player-shortage-banner')).toHaveTextContent('Legg til flere i steg 4 eller under Venner.');
+  expect(screen.getByRole('link', { name: 'Venner' })).toHaveAttribute('href', '/profile/venner');
 });
