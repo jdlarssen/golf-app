@@ -20,8 +20,8 @@ export const NASSAU_BOARD_TEXT = {
   you: 'Deg',
   viewerLead: 'Du leder',
   viewerWon: 'Du vant',
-  tapHint: 'Trykk på en kamp for å se hele lista',
-  tablistLabel: 'Tre kamper',
+  tapHint: 'Trykk på et oppgjør for å se hele lista',
+  tablistLabel: 'Tre oppgjør',
   sweepSelf: 'Du kan ta alle tre.',
 } as const;
 
@@ -32,7 +32,7 @@ export const NASSAU_TEXT = {
   totalLabel: 'Totalt',
   sectionTied: 'Delt 1. plass',
   sectionsPending: 'Venter på spilte hull',
-  sectionsPendingNote: 'Kampen er avgjort når alle har spilt hullene.',
+  sectionsPendingNote: 'Oppgjøret er avgjort når alle har spilt hullene.',
 } as const;
 
 export const NASSAU_CARD_KICKER: Record<NassauSectionKey, string> = {

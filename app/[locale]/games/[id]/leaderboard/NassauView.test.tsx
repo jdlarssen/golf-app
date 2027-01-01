@@ -35,7 +35,7 @@ describe('NassauView — three matches as three cards (#2327)', () => {
     render(<NassauView {...props({ viewerUserId: 'meg' })} />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Tre oppgjør i ett' })).toBeInTheDocument();
-    const tabs = within(screen.getByRole('tablist', { name: 'Tre kamper' })).getAllByRole('tab');
+    const tabs = within(screen.getByRole('tablist', { name: 'Tre oppgjør' })).getAllByRole('tab');
     expect(tabs).toHaveLength(3);
     expect(card('front9')).toHaveTextContent('Avgjort');
     expect(card('back9')).toHaveTextContent('av 9 hull');
@@ -46,7 +46,7 @@ describe('NassauView — three matches as three cards (#2327)', () => {
     expect(card('front9')).toHaveAttribute('aria-selected', 'false');
     expect(screen.getByRole('tabpanel')).toContainElement(screen.getByTestId('nassau-section-back9'));
     expect(screen.queryByTestId('nassau-section-front9')).toBeNull();
-    expect(screen.getByText('Trykk på en kamp for å se hele lista')).toBeInTheDocument();
+    expect(screen.getByText('Trykk på et oppgjør for å se hele lista')).toBeInTheDocument();
   });
 
   it('switches the list by tap and by arrow key', () => {

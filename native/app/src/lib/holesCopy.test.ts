@@ -289,7 +289,7 @@ describe('Nassau (#2755): tegnet for tegn som B3', () => {
     expect(NASSAU_HOLES_TEXT).toEqual({
       legendWon: 'Vant hullet',
       legendTied: 'Delt',
-      legendAlone: 'Alene i ledelsen ut kampen',
+      legendAlone: 'Alene i ledelsen ut oppgjøret',
       youInitials: 'Du',
       prevHole: 'Forrige hull',
       nextHole: 'Neste hull',
