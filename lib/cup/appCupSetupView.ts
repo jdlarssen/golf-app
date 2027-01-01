@@ -55,6 +55,9 @@ export type CupGuestBody = {
   guestId?: string;
 };
 
+/** The team and the group a guest from before already had on the list. That seat is kept. */
+export type CupGuestSeat = { teamNumber: 1 | 2 | null; groupNumber: number | null };
+
 /** `pending`: a friend without a finished profile, shown but not selectable. */
 export type AppCupCandidate = AppCupParticipant & { pending: boolean };
 

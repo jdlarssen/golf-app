@@ -2,7 +2,7 @@ import 'server-only';
 import { guestTeeOf, isUnchangedGuest, pickEarlierGuests, type EarlierGuest } from '@/lib/games/earlierGuests';
 import { getAdminClient } from '@/lib/supabase/admin';
 
-/** The newest guests are enough: the list shows at most 12 of them. */
+/** The newest guests are enough: the form shows at most 12 of them (`guestsToOffer`). */
 const READ_MAX = 200;
 
 /**

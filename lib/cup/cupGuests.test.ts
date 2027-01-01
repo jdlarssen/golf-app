@@ -8,9 +8,12 @@ import { MAX_PERSONAL_CUP_PLAYERS } from './limits';
 let status: string | null;
 let list: { user_id: string; team_number: number | null; group_number: number | null }[];
 let inserted: QueryResponse;
+/** The one row read again after the list refused a second one. */
+let stored: (typeof list)[number] | null;
 const fake = createAdminClientMock({
   respond: (op) => {
     if (op.table === 'tournaments') return { data: status && { status } };
+    if (op.single) return { data: stored };
     return op.kind === 'insert' ? inserted : { data: list };
   },
 });
@@ -60,6 +63,7 @@ beforeEach(() => {
     { user_id: 'tuva', team_number: 2, group_number: 1 },
   ];
   inserted = { data: null };
+  stored = null;
   allowed = true;
   usable = null;
   createGuestUser.mockResolvedValue({ ok: true, userId: 'even' });
@@ -143,13 +147,18 @@ describe('addCupGuest with a guest from before', () => {
 
   it('on the list already, when the first answer was lost: fine, and not once more', async () => {
     list.push({ user_id: 'bo', team_number: 2, group_number: 1 });
-    expect(await add(again)).toEqual({ ok: true, userId: 'bo' });
+    expect(await add({ ...again, teamNumber: 1, groupNumber: 2 })).toEqual({
+      ok: true,
+      userId: 'bo',
+      seat: { teamNumber: 2, groupNumber: 1 },
+    });
     expect(inserts()).toEqual([]);
   });
 
-  it('came on the list at the same moment: fine', async () => {
+  it('came on the list at the same moment: fine, with the seat that was stored', async () => {
     inserted = { data: null, error: Object.assign(new Error('duplicate'), { code: '23505' }) };
-    expect(await add(again)).toEqual({ ok: true, userId: 'bo' });
+    stored = { user_id: 'bo', team_number: 1, group_number: 2 };
+    expect(await add(again)).toEqual({ ok: true, userId: 'bo', seat: { teamNumber: 1, groupNumber: 2 } });
     expect(deleteUser).not.toHaveBeenCalled();
   });
 
@@ -160,12 +169,18 @@ describe('addCupGuest with a guest from before', () => {
 
 describe('signedUpGuests', () => {
   it('is the guests on the list, not the players and not a deleted guest', async () => {
-    const user = (is_guest: boolean, deleted_at: string | null = null) => ({ name: 'Even', nickname: null, hcp_index: '18.0', is_guest, deleted_at });
+    const user = (is_guest: boolean, deleted_at: string | null = null, guest_created_by: string | null = null) => ({ name: 'Even', nickname: null, hcp_index: '18.0', is_guest, guest_created_by, deleted_at });
     list = [
       { user_id: 'even', users: user(true) },
       { user_id: 'selma', users: user(false) },
       { user_id: 'borte', users: user(true, '2026-12-01') },
     ] as never;
+    expect(await signedUpGuests(admin, 'cup')).toEqual([{ id: 'even', name: 'Even', hcpIndex: 18 }]);
+  });
+
+  it('a guest who took over the account after they came on the list still counts', async () => {
+    const users = { name: 'Even', nickname: null, hcp_index: '18.0', is_guest: false, guest_created_by: 'arrangør', deleted_at: null };
+    list = [{ user_id: 'even', users }] as never;
     expect(await signedUpGuests(admin, 'cup')).toEqual([{ id: 'even', name: 'Even', hcpIndex: 18 }]);
   });
 });

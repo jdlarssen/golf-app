@@ -534,19 +534,22 @@ describe('swapCupMatchPlayer — klubb-tilhørigheten leses med admin-klienten (
 describe('swapCupMatchPlayer — en gjest på cupens liste (#3174)', () => {
   const guest = { gender: null, level: 'junior', is_guest: true, profile_completed_at: '2026-07-01T09:00:00.000Z' };
   const JUNIOR_TEE = { slope_juniors: 110, course_rating_juniors: 70, par_total_juniors: 72 };
-  const reads = (participant: unknown) => [
+  const reads = (participant: unknown, profile: unknown = guest) => [
     { data: { group_id: 'club-1' }, error: null },
     { data: { id: 'g-derived', tournament_id: 'cup-1', source_game_id: 'g-host', tee_boxes: JUNIOR_TEE }, error: null },
     { data: SPLIT_GAMES, error: null },
     { data: [{ user_id: 'out' }], error: null }, // group_members: gjesten er ikke medlem
-    { data: guest, error: null },
+    { data: profile, error: null },
     { data: SPLIT_PLAYERS, error: null },
     { data: participant, error: null },
   ];
 
-  it('byttes inn i en klubb-cup, på sin egen tee', async () => {
+  it.each([
+    ['fortsatt gjest', guest],
+    ['har tatt over kontoen', { ...guest, is_guest: false, guest_created_by: 'admin-1' }],
+  ])('byttes inn i en klubb-cup, på sin egen tee: %s', async (_hvem, profile) => {
     candidateMock.mockResolvedValueOnce([{ id: 'reserve', displayName: 'Jon' }]);
-    adminMock = buildSupabaseMock([...reads({ team_number: 1 }), ...successfulBundleWrites(), { data: ROSTER_AFTER_SWAP, error: null }]);
+    adminMock = buildSupabaseMock([...reads({ team_number: 1 }, profile), ...successfulBundleWrites(), { data: ROSTER_AFTER_SWAP, error: null }]);
     supabaseMock = buildSupabaseMock([cupAdminUser]);
     setUser('admin-1');
 

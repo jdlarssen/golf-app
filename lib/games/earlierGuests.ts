@@ -57,13 +57,13 @@ export function pickEarlierGuests(guests: readonly GuestWithPlaces[]): EarlierGu
   }
   return used
     .filter(({ id }) => kept.has(id))
-    .slice(0, EARLIER_GUESTS_MAX)
     .map(({ id, name, hcpIndex, tee }) => ({ id, name, hcpIndex, tee }));
 }
 
 /**
- * The list without those already in the round. A guest who is there with an older
- * handicap has another id, so each name there also takes one row of that name.
+ * The list without those already in the round, at most `EARLIER_GUESTS_MAX`. A guest
+ * who is there with an older handicap has another id, so each name there also takes
+ * one row of that name.
  */
 export function guestsToOffer(
   guests: readonly EarlierGuest[],
@@ -77,7 +77,7 @@ export function guestsToOffer(
     const free = same.filter(({ id }) => !names.has(id));
     for (const { id } of free.slice(0, Math.max(0, room))) offered.add(id);
   }
-  return guests.filter(({ id }) => offered.has(id));
+  return guests.filter(({ id }) => offered.has(id)).slice(0, EARLIER_GUESTS_MAX);
 }
 
 /** Nothing was changed after the guest was picked: the same guest is used again. */

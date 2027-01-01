@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
 import { getBlockedPairIds } from '@/lib/moderation/blockedPairs';
 import { playerName } from '@/lib/names/playerName';
+import { cameAsGuest } from './cupGuests';
 import { getCupCandidatePlayers } from './getCupCandidatePlayers';
 
 /** `team` is the one fixed on the cup's list. The other team cannot use them. */
@@ -14,7 +15,7 @@ export type CupSwapCandidate = { id: string; displayName: string; pending?: bool
  * web and the swap itself ask here, so nobody on the list is refused for not
  * being on it. The other rules are in `validateMatchSwap`: the team, for one.
  *
- * In a club cup only a guest comes from the list. A player with an account has to
+ * In a club cup only someone who came as a guest comes from the list. A player with an account has to
  * be a member still, and the members are already there, without those the
  * organiser has a block with (#3019).
  *
@@ -38,7 +39,7 @@ export async function getCupSwapCandidates(
     admin
       .from('tournament_participants')
       .select(
-        'user_id, team_number, users!tournament_participants_user_id_fkey(name, nickname, is_guest, deleted_at, profile_completed_at)',
+        'user_id, team_number, users!tournament_participants_user_id_fkey(name, nickname, is_guest, guest_created_by, deleted_at, profile_completed_at)',
       )
       .eq('tournament_id', tournamentId),
     opts.groupId === null ? getBlockedPairIds(opts.userId) : new Set<string>(),
@@ -53,7 +54,7 @@ export async function getCupSwapCandidates(
       !blocked.has(user_id) &&
       users.deleted_at === null &&
       users.profile_completed_at !== null &&
-      (users.is_guest || opts.groupId === null),
+      (cameAsGuest(users) || opts.groupId === null),
   );
   return [
     ...people,

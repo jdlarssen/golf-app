@@ -427,6 +427,12 @@ describe('POST participants/guest', () => {
     expect(core.addCupGuest).toHaveBeenCalledWith(fake.client, expect.objectContaining({ guestId: 'bo' }));
   });
 
+  it('sto gjesten der alt, kommer plassen på lista med', async () => {
+    const seat = { teamNumber: 2, groupNumber: 1 };
+    core.addCupGuest.mockResolvedValueOnce({ ok: true, userId: 'bo', seat });
+    expect(await (await callGuest({ ...GUEST_BODY, guestId: 'bo' })).json()).toEqual({ ok: true, userId: 'bo', seat });
+  });
+
   it.each([{ ...GUEST_BODY, teamNumber: null }, { ...GUEST_BODY, teamNumber: 3 }, { ...GUEST_BODY, groupNumber: '1' }])(
     'kroppen %j: 400',
     async (body) => {

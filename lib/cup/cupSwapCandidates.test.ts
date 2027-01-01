@@ -8,7 +8,7 @@ import { createAdminClientMock } from '@/lib/supabase/testing/adminClientMock';
  * its own suite (`getCupCandidatePlayers.test.ts`).
  */
 
-type Person = { is_guest: boolean; deleted_at: string | null; profile_completed_at: string | null };
+type Person = { is_guest: boolean; guest_created_by?: string | null; deleted_at: string | null; profile_completed_at: string | null };
 let signedUp: { user_id: string; team_number: number | null; users: Person & { name: string; nickname: null } }[];
 let participantsError: { message: string } | null;
 let blocks: { blocker_id: string; blocked_id: string }[];
@@ -62,6 +62,11 @@ describe('getCupSwapCandidates', () => {
   });
 
   it('a club cup: the members and the guests, never someone on the list who has left the club', async () => {
+    expect(await names('club')).toEqual(['Per', 'Jon']);
+  });
+
+  it('a club cup: a guest who took over the account after they came on the list', async () => {
+    signedUp = [row('jon', 'Jon', { guest_created_by: 'kari' })];
     expect(await names('club')).toEqual(['Per', 'Jon']);
   });
 
