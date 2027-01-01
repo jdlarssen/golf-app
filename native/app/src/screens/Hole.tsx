@@ -68,6 +68,7 @@ import { knockoutBallOf } from '../../../../lib/games/miniCup';
 import type { GameStatus } from '../../../../lib/games/status';
 import { isSingleFlightGame } from '../../../../lib/games/flightScope';
 import { holeOneIsNext } from '../../../../lib/games/holeOneIsNext';
+import { enteredHoles, groupOrder } from '../../../../lib/games/nextHole';
 import { syncChipState } from '../../../../lib/sync/roundSyncState';
 import { parForPlayer } from '../../../../lib/games/parDisplay';
 import { scoreOwnerForHole } from '../../../../lib/games/scoreOwner';
@@ -1105,7 +1106,12 @@ function HoleView({
   const allHolesFilled = ownHoles.every((n) => myFilled.includes(n) || lockedForMe.has(n));
   // #3174: er alle i et stort spill uten flighter, er de flere grupper: da teller mine egne slag.
   const inGroup = isSingleFlightGame(mode, flight) ? flight.map((entry) => entry.user_id) : [userId, myCaptainId];
-  const groupHoles = new Set(scores.filter((r) => r.strokes != null && inGroup.includes(r.userId)).map((r) => r.holeNumber));
+  const entered = enteredHoles(
+    scores
+      .filter((r) => r.strokes != null && inGroup.includes(r.userId))
+      .map((r) => ({ hole_number: r.holeNumber, client_updated_at: r.clientUpdatedAt })),
+  );
+  const groupHoles = new Set(entered.keys());
   // Arrangøren har ikke noe lag, så «lockedForMe» er tom: har noen levert, er alt som ellers.
   const someoneDelivered = scribe && flight.some((entry) => entry.submitted_at != null);
   // #3174: på en delt cup-dag låser leveringen også hull 1–9, som er et annet
@@ -1116,6 +1122,16 @@ function HoleView({
     !lockedForMe.has(1) &&
     !someoneDelivered &&
     ((toFrontNine && allHolesFilled) || holeOneIsNext(holeNumber, toFrontNine ? roundHoles : ownHoles, groupHoles));
+  // #3199: gikk gruppa fra hull 10, er hull 9 det siste, og leveringen står der som ellers på hull 18.
+  // Den som fører for andre, beholder «Neste hull».
+  const endsHere =
+    holeNumber !== lastOwnHole &&
+    !scribe &&
+    canDeliver &&
+    me.submitted_at == null &&
+    allHolesFilled &&
+    groupOrder(ownHoles, bundle.game.startType ?? 'first_tee', entered).at(-1) === holeNumber;
+  const deliversHere = holeNumber === lastOwnHole || endsHere;
   const countdownOn =
     sunlight &&
     jumpArmed &&
@@ -1123,6 +1139,7 @@ function HoleView({
     !stayHere &&
     hasNext &&
     !toHoleOne &&
+    !endsHere &&
     !leavesRow &&
     screenReader === false;
   useEffect(() => {
@@ -1417,7 +1434,7 @@ function HoleView({
             <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.buttonText}>Neste hull · 1</Text>
           </Tap>
         ) : null}
-        {(canDeliver || forOthers) && !deliverInRail && (holeNumber === lastOwnHole ? !railHasNext : allHolesFilled) ? (
+        {(canDeliver || forOthers) && !deliverInRail && (deliversHere ? !railHasNext : allHolesFilled) ? (
           bridge ? (
             <Tap
               style={ui.button}
@@ -1501,7 +1518,7 @@ function HoleView({
             onSkip={rail.skip}
             onPutts={rail.pickPutts}
             nextLabel={
-              toHoleOne || holeNumber < lastOwnHole
+              toHoleOne || !deliversHere
                 ? `Neste hull${toHoleOne ? ' · 1' : ''}`
                 : (onwards ?? deliverLabel)
             }
@@ -1509,7 +1526,7 @@ function HoleView({
             countdown={countdownOn ? { hole: holeNumber + 1, ms: AUTO_NEXT_MS } : null}
             onStay={() => setStayHere(true)}
             onNext={() =>
-              toHoleOne || holeNumber < lastOwnHole
+              toHoleOne || !deliversHere
                 ? goToHole(toHoleOne ? 1 : holeNumber + 1)
                 : bridge
                   ? onBridge()

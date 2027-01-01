@@ -146,6 +146,16 @@ function localScore(
   };
 }
 
+/** Alle 18 hull for begge spillerne, ført i rekkefølgen gruppa gikk: fra hull `start` og rundt. */
+function roundFrom(start: number) {
+  return Array.from({ length: 18 }, (_, i) => ((start - 1 + i) % 18) + 1).flatMap((n, i) =>
+    ['me', 'mate'].map((id) => ({
+      ...localScore(id, 4, null, n),
+      clientUpdatedAt: new Date(Date.UTC(2026, 7, 30, 10, i * 10)).toISOString(),
+    })),
+  );
+}
+
 // #2067: texas scramble der kapteinen («makker», lex-min) har slettet kontoen
 // etter ni hull. Raden hans er trukket, og «me» eier lagets rader nå.
 const mockWithdrawnCaptainBundle = {
@@ -694,6 +704,37 @@ describe('Hole', () => {
 
   // #2746: tavla og kortet som alt ligger under hullet, er det samme du kommer
   // tilbake til. Ingen nye kopier oppå.
+  // #3199: en gruppe som startet på hull 10, er ferdig på hull 9. Da leverer hull 9, som hull 18 ellers.
+  describe('hull 9 etter hull 10', () => {
+    it('alle hullene er ført: den store knappen leverer, og lista har ingen knapp', async () => {
+      mockState.scores = roundFrom(10);
+      const nav = await renderHole(9);
+      await waitFor(() => expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent('Lever scorekort'));
+      expect(screen.queryByTestId('hole-submit')).toBeNull();
+      await fireEvent.press(screen.getByTestId('score-rail-next-hole'));
+      expect(nav.navigate).toHaveBeenCalledWith('Scorecard', { gameId: GAME_ID });
+    });
+
+    it('makkeren mangler slaget på hull 9: tallknappene i skinna og leveringen i lista, som på hull 18', async () => {
+      mockState.scores = roundFrom(10).filter((row) => row.userId !== 'mate' || row.holeNumber !== 9);
+      await renderHole(9);
+      await waitFor(() => expect(screen.getByTestId('rail-option-4')).toBeTruthy());
+      expect(screen.getByTestId('hole-submit')).toHaveTextContent('Lever scorekort');
+    });
+
+    it.each<[string, () => ReturnType<typeof roundFrom>, number]>([
+      ['et hull mangler slag', () => roundFrom(10).filter((row) => row.holeNumber !== 14), 9],
+      ['gruppa startet på hull 1', () => roundFrom(1), 9],
+      ['hull 8 i en runde fra hull 10', () => roundFrom(10), 8],
+    ])('%s: «Neste hull» står', async (_what, scores, holeNumber) => {
+      mockState.scores = scores();
+      const nav = await renderHole(holeNumber);
+      await waitFor(() => expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent('Neste hull'));
+      await fireEvent.press(screen.getByTestId('score-rail-next-hole'));
+      expect(nav.setParams).toHaveBeenCalledWith({ holeNumber: holeNumber + 1 });
+    });
+  });
+
   describe('skjermer som alt ligger under hullet (#2746)', () => {
     const stack = (under: string) =>
       stackNavigation([
@@ -1211,14 +1252,16 @@ describe('Hole', () => {
   });
 
   // #2929: siden sier fra i 2 sekunder før den går videre, og kan stoppes.
-  async function lastScoreInSunlight(holeNumber = 2) {
+  async function lastScoreInSunlight(holeNumber = 2, whole?: ReturnType<typeof roundFrom>) {
     await act(async () => setSunlight(true));
-    mockState.scores = [localScore('mate', 4, null, holeNumber)];
+    mockState.scores = whole?.filter((row) => row.userId !== 'me' || row.holeNumber !== holeNumber) ?? [
+      localScore('mate', 4, null, holeNumber),
+    ];
     const navigation = await renderHole(holeNumber);
     await waitFor(() => {
       expect(screen.getByTestId('rail-option-4')).toBeTruthy();
     });
-    mockState.scores = [
+    mockState.scores = whole ?? [
       localScore('mate', 4, null, holeNumber),
       localScore('me', 4, null, holeNumber),
     ];
@@ -1244,14 +1287,14 @@ describe('Hole', () => {
 
   // #3174: på en delt cup-dag går siden bare videre til det hullet knappen sier.
   describe('sollys på hull 9 av en delt cup-dag', () => {
-    const on9 = (back: number[]) => {
+    const on9 = (back: number[], front?: ReturnType<typeof roundFrom>) => {
       mockState.back = back;
       mockState.bundle = {
         ...mockSoloBundle,
         game: { ...mockSoloBundle.game, holeRange: rangeForSegment('front9'), tournamentId: 'cup-1' },
         segmentSibling: { gameId: 'back9-game', gameMode: 'best_ball', holeSegment: 'back9', mySubmittedAt: null, myTeamNumber: null },
       };
-      return lastScoreInSunlight(9);
+      return lastScoreInSunlight(9, front);
     };
     afterEach(() => {
       mockState.back = undefined;
@@ -1266,6 +1309,12 @@ describe('Hole', () => {
       );
     }, 10000);
 
+    // #3199: hull 9 er det siste i sitt eget spill, men dagen fortsetter.
+    it('1–9 er fulle og 10–18 er ikke begynt: siden går fortsatt til hull 10', async () => {
+      await on9([], roundFrom(1).filter((row) => row.holeNumber < 10));
+      await waitFor(() => expect(screen.getByTestId('score-rail-countdown-text')).toHaveTextContent('Går til hull 10 …'));
+    }, 10000);
+
     it.each<[string, number[], string]>([
       ['10–18 er ført', [10, 11, 12, 13, 14, 15, 16, 17, 18], 'Lever scorekort'],
       ['hull 14 er tomt', [10, 11, 12, 13, 15, 16, 17, 18], 'Gå til hull 14'],
@@ -1277,6 +1326,21 @@ describe('Hole', () => {
       expect(navigation.replace).not.toHaveBeenCalled();
     }, 10000);
   });
+
+  // #3199
+  it('sollys: siste slag på hull 9 i en runde fra hull 10 gir levering, ikke et hopp til hull 10', async () => {
+    const navigation = await lastScoreInSunlight(9, roundFrom(10));
+    await waitFor(() => expect(screen.getByTestId('score-rail-all-scored')).toBeTruthy());
+    await wait(2300);
+    expect(screen.queryByTestId('score-rail-countdown-text')).toBeNull();
+    expect(navigation.setParams).not.toHaveBeenCalled();
+    expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent('Lever scorekort');
+  }, 10000);
+
+  it('sollys: hull 9 i en full runde fra hull 1 går til hull 10', async () => {
+    await lastScoreInSunlight(9, roundFrom(1));
+    await waitFor(() => expect(screen.getByTestId('score-rail-countdown-text')).toHaveTextContent('Går til hull 10 …'));
+  }, 10000);
 
   it('sollys: «Bli her» stopper hoppet, og «Neste hull» går videre etterpå', async () => {
     const navigation = await lastScoreInSunlight();
@@ -2370,6 +2434,13 @@ describe('hullsiden for arrangøren som ikke spiller', () => {
     const holes = Array.from({ length: 9 }, (_, i) => 10 + i);
     await show({ hole: 18, delivered, scores: holes.flatMap((n) => ['selma', 'tuva'].map((id) => localScore(id, 4, null, n))) });
     await waitFor(() => expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent(label));
+  });
+
+  it('hull 9 i en full runde fra hull 10 er som før for arrangøren', async () => {
+    const scores = roundFrom(10).map((row) => ({ ...row, userId: row.userId === 'me' ? 'selma' : 'tuva' }));
+    await show({ hole: 9, scores });
+    await waitFor(() => expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent('Neste hull'));
+    expect(screen.getByTestId('hole-submit')).toHaveTextContent('Til scorekortet');
   });
 
   it('er alle kortene levert, er føringen låst, uten at det står «ditt kort»', async () => {
