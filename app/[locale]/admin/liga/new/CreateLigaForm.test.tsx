@@ -63,6 +63,22 @@ describe('CreateLigaForm — one press, one league', () => {
   });
 });
 
+describe('CreateLigaForm — a league that did not get its rounds or players', () => {
+  it.each([
+    ['rounds_failed', 'Ligaen ble ikke opprettet, fordi rundene ikke lot seg lagre. Det du fylte inn, står igjen. Prøv igjen.'],
+    ['players_failed', 'Ligaen ble ikke opprettet, fordi deltakerne ikke lot seg lagre. Det du fylte inn, står igjen. Prøv igjen.'],
+    ['half_created', 'Ligaen er bare delvis opprettet. Trykk «Opprett liga» igjen for å fullføre den.'],
+  ])('%s says what became of the league', async (error, message) => {
+    vi.mocked(createLeagueDraft).mockResolvedValueOnce({ error });
+    render(<CreateLigaForm courses={[]} players={[]} meId={null} defaultSeasonStart="" defaultSeasonEnd="" />);
+    const nameInput = screen.getByLabelText<HTMLInputElement>(/navn/i);
+    fireEvent.change(nameInput, { target: { value: 'Torsdagsligaen' } });
+    fireEvent.submit(screen.getByTestId('liga-create-form'));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(nameInput.value).toBe('Torsdagsligaen');
+  });
+});
+
 describe('CreateLigaForm — #924 season_over message', () => {
   it('renders the season-over message when the action returns season_over', async () => {
     render(

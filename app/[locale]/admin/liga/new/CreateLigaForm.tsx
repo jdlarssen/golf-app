@@ -189,10 +189,10 @@ export function CreateLigaForm({
     ? state.error in {
         name: 1, dates: 1, standings_model: 1, format: 1, course_scope: 1,
         course: 1, penalty: 1, best_n: 1, players: 1,
-        insert_failed: 1, rounds_failed: 1, players_failed: 1, missing: 1,
+        insert_failed: 1, rounds_failed: 1, players_failed: 1, half_created: 1, missing: 1,
         season_over: 1, already_created: 1, sim_settings: 1, hcp_allowance_pct: 1, hcp_max_strokes: 1,
       }
-      ? t(`errors.${state.error as 'name' | 'dates' | 'standings_model' | 'format' | 'course_scope' | 'course' | 'penalty' | 'best_n' | 'players' | 'insert_failed' | 'rounds_failed' | 'players_failed' | 'missing' | 'season_over' | 'already_created' | 'sim_settings' | 'hcp_allowance_pct' | 'hcp_max_strokes'}`)
+      ? t(`errors.${state.error as 'name' | 'dates' | 'standings_model' | 'format' | 'course_scope' | 'course' | 'penalty' | 'best_n' | 'players' | 'insert_failed' | 'rounds_failed' | 'players_failed' | 'half_created' | 'missing' | 'season_over' | 'already_created' | 'sim_settings' | 'hcp_allowance_pct' | 'hcp_max_strokes'}`)
       : t('errors.unexpected', { code: state.error })
     : null;
 

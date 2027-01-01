@@ -297,7 +297,7 @@ describe('createLeagueDraft — rollback on insert failure (#675)', () => {
       { data: { is_admin: true }, error: null }, // requireAdmin (loadRole)
       { data: { id: 'L1' }, error: null }, // leagues.insert().select('id').single
       { error: { message: 'boom' } }, // league_rounds.insert FAILS
-      { error: null }, // rollback: leagues.delete().eq('id', 'L1')
+      { data: [{ id: 'L1' }], error: null }, // rollback: leagues.delete().eq('id', 'L1')
     ]);
     setUser('admin-1');
     const { createLeagueDraft } = await import('./actions');
@@ -454,8 +454,16 @@ describe('createLeagueDraft — one press, one league', () => {
 
   it('a second try that fails leaves the league from the first alone', async () => {
     const halfway = { ...MINE, league_rounds: [], league_players: [] };
-    expect(await run([ROLE, ID_TAKEN, { data: halfway }, { error: { message: 'boom' } }])).toEqual({ error: 'rounds_failed' });
+    expect(await run([ROLE, ID_TAKEN, { data: halfway }, { error: { message: 'boom' } }])).toEqual({ error: 'half_created' });
     expect(writes()).toEqual(['leagues.insert', 'league_rounds.insert']);
+  });
+
+  it.each([
+    ['rounds', [{ error: { message: 'boom' } }]],
+    ['players', [{ error: null }, { error: { message: 'boom' } }]],
+  ])('a league without its %s that could not be taken away is half created', async (_what, queue) => {
+    expect(await run([ROLE, { data: { id: ID } }, ...queue, { data: [], error: null }])).toEqual({ error: 'half_created' });
+    expect(writes()).toContain('leagues.delete');
   });
 
   it('two tries at once: rows the other one wrote are no failure', async () => {
@@ -766,7 +774,7 @@ describe('createLeagueDraft — rollback on league_players failure (#737)', () =
       { data: { id: 'L2' }, error: null }, // leagues.insert().select('id').single
       { error: null }, // league_rounds.insert OK
       { error: { message: 'boom' } }, // league_players.insert FAILS
-      { error: null }, // rollback: leagues.delete().eq('id','L2')
+      { data: [{ id: 'L1' }], error: null }, // rollback: leagues.delete().eq('id','L2')
     ]);
     setUser('admin-1');
     const { createLeagueDraft } = await import('./actions');

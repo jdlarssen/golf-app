@@ -80,11 +80,13 @@ type ServerClient = Awaited<ReturnType<typeof getServerClient>>;
  * leaves the orphan behind (a draft league, or a flight game without players),
  * so both are logged with the id. The caller's answer is unchanged.
  */
-async function rollbackDraftLeague(supabase: ServerClient, leagueId: string): Promise<void> {
+async function rollbackDraftLeague(supabase: ServerClient, leagueId: string): Promise<boolean> {
   const { data, error } = await supabase.from('leagues').delete().eq('id', leagueId).select('id');
   if (error || (data ?? []).length === 0) {
     console.error('[league] createLeagueDraft rollback failed', { leagueId, error });
+    return false;
   }
+  return true;
 }
 
 // ── create ─────────────────────────────────────────────────────────────────
@@ -275,10 +277,12 @@ export async function createLeagueDraft(formData: FormData): Promise<LeagueActio
     return { error: 'already_created' };
   }
   // Another try from the same form can write the same rows at the same time. Only
-  // the try that made the league takes it away again.
+  // the try that made the league takes it away again. A league that stays without
+  // its rounds or players is finished by the next try.
   const wroteElsewhere = (error: { code?: string }) => id !== null && error.code === '23505';
-  const rollback = async () => {
-    if (!earlier) await rollbackDraftLeague(supabase, leagueId);
+  const undo = async (failed: 'rounds_failed' | 'players_failed'): Promise<LeagueActionError> => {
+    const gone = !earlier && (await rollbackDraftLeague(supabase, leagueId));
+    return { error: gone ? failed : 'half_created' };
   };
 
   if (windows.length > 0 && !earlier?.roundCount) {
@@ -300,8 +304,7 @@ export async function createLeagueDraft(formData: FormData): Promise<LeagueActio
       // etterlater en foreldreløs draft-liga i /admin/liga (#675). league_rounds
       // + league_players ryddes av FK `on delete cascade` (0080). Speiler
       // rollback-mønsteret i startLeagueRoundFlight.
-      await rollback();
-      return { error: 'rounds_failed' };
+      return undo('rounds_failed');
     }
   }
 
@@ -336,8 +339,7 @@ export async function createLeagueDraft(formData: FormData): Promise<LeagueActio
       // Samme rollback som over: ikke la en feilet spiller-insert etterlate en
       // foreldreløs leagues-rad (+ ev. allerede innsatte league_rounds, som
       // cascade rydder) (#675).
-      await rollback();
-      return { error: 'players_failed' };
+      return undo('players_failed');
     }
   }
 
