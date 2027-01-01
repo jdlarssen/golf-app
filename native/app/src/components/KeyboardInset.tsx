@@ -153,6 +153,12 @@ export function SearchScrollView({
   const scrollY = useRef(0);
   const height = useRef(0);
   const padding = Number(StyleSheet.flatten(contentContainerStyle)?.paddingBottom ?? 0);
+  const paddingNow = useRef(padding);
+  // Read at the scroll, and not part of `value`: the padding changes as the keyboard opens, and a
+  // new `value` would make the search field let go (#3044).
+  useEffect(() => {
+    paddingNow.current = padding;
+  }, [padding]);
   /** The field let go, and the room waits for the screen to get its height back. */
   const letGo = useRef(false);
   const [room, setRoom] = useState(0);
@@ -205,12 +211,12 @@ export function SearchScrollView({
           if (!to) return toTop(top);
           // The padding is as high as the bar that stands over the end of the page.
           to.measureLayout(page, (_left, y, _width, h) =>
-            toTop(Math.max(top, y + h + 2 * SEARCH_GAP - (height.current - padding))),
+            toTop(Math.max(top, y + h + 2 * SEARCH_GAP - (height.current - paddingNow.current))),
           );
         });
       },
     }),
-    [dropRoom, measure, menu, padding, toTop],
+    [dropRoom, measure, menu, toTop],
   );
   useEffect(() => {
     if (Platform.OS !== 'ios') return;
