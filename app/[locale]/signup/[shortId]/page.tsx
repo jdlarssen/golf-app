@@ -578,6 +578,25 @@ function renderBody({
   const testLinks = readTestLinks();
   const cupBanner = <Banner tone="info" testId="signups-closed-cup">{t('signupsClosedCupBanner')}</Banner>;
   if (setInCup && (view === 'captain_invited' || view === 'self_request' || view === 'team_awaiting_approval')) return cupBanner;
+  const lockedBanner = (
+    <Banner tone="warning" testId="signup-locked">
+      {t('gameLockedBanner', {
+        status: game.status === 'active' ? t('gameLockedActive') : t('gameLockedFinished'),
+      })}
+    </Banner>
+  );
+  const closure = signupClosure(game);
+  // #2482: past the deadline the banner says when the signup closed.
+  const closedAt =
+    closure?.reason === 'deadline' ? formatTeeOffLongDate(formatOsloDateTimeLocal(closure.at), locale) : null;
+  const closedBanner =
+    closure?.reason === 'cup' ? (
+      cupBanner
+    ) : (
+      <Banner tone="info" testId={closedAt ? 'signups-closed-deadline' : undefined}>
+        {closedAt ? t('signupsClosedDeadlineBanner', { when: closedAt }) : t('signupsClosedBanner')}
+      </Banner>
+    );
   switch (view) {
     case 'already_registered':
       return (
@@ -592,12 +611,19 @@ function renderBody({
     // #1422: en kaptein som har satt deg på laget sitt lager en child-rad med
     // samme `pending`-status som en selv-sendt forespørsel. «Forespørsel sendt»
     // var da en blindvei — svaret ditt (ja eller nei) ligger på lag-siden.
+    // #3192: kan ingen svare lenger, står grunnen, som på lagsiden og i appen.
     case 'captain_invited':
       return (
         <div className="space-y-4">
-          <Banner tone="info" testId="captain-invited-pointer">
-            {t('captainInvitedBanner')}
-          </Banner>
+          {game.status !== 'scheduled' ? (
+            lockedBanner
+          ) : closure ? (
+            closedBanner
+          ) : (
+            <Banner tone="info" testId="captain-invited-pointer">
+              {t('captainInvitedBanner')}
+            </Banner>
+          )}
           <LinkButton href={`/signup/${game.short_id}/team`} full>
             {t('goToTeamButton')}
           </LinkButton>
@@ -628,30 +654,12 @@ function renderBody({
       );
 
     case 'locked':
-      return (
-        <Banner tone="warning">
-          {t('gameLockedBanner', {
-            status: game.status === 'active' ? t('gameLockedActive') : t('gameLockedFinished'),
-          })}
-        </Banner>
-      );
+      return lockedBanner;
 
     // #543: arrangøren har stengt påmeldingen manuelt — viser en melding uten
     // skjema. Gjelder scheduled spill der arrangøren gjør siste justeringer.
-    // #2482: past the deadline the banner says when the signup closed.
-    case 'closed': {
-      const closure = signupClosure(game);
-      if (closure?.reason === 'cup') return cupBanner;
-      const when =
-        closure?.reason === 'deadline'
-          ? formatTeeOffLongDate(formatOsloDateTimeLocal(closure.at), locale)
-          : null;
-      return (
-        <Banner tone="info" testId={when ? 'signups-closed-deadline' : undefined}>
-          {when ? t('signupsClosedDeadlineBanner', { when }) : t('signupsClosedBanner')}
-        </Banner>
-      );
-    }
+    case 'closed':
+      return closedBanner;
 
     // #442: er du medlem av spillets klubb, kan du melde deg på direkte uansett
     // påmeldingsmåte — også invite_only. Solo-flyt; lag-klubb-spill faller

@@ -33,6 +33,7 @@ vi.mock('@/lib/games/getGameByShortId', () => ({
   }),
 }));
 vi.mock('@/lib/games/loadSignupFacts', () => ({ readSeatFacts: async () => ({ isFull: false, seats: null }) }));
+vi.mock('@/lib/games/teamFriendPicker', () => ({ loadTeamFriendPicker: async () => null }));
 vi.mock('@/lib/games/getGameSocialProof', () => ({ getGameSocialProof: async () => null }));
 
 import SignupPage from './page';
@@ -90,4 +91,22 @@ it.each([
 ])('a request on %s: the receipt, and a place from the waiting list promised: %s', async (_what, links, waitlist) => {
   Object.assign(state, { game: { registration_mode: 'open', waitlist_enabled: true, ...links }, request: PENDING });
   expect((await open()).find((el) => el.type === RequestSentView)?.props.waitlist).toBe(waitlist);
+});
+
+// #3192: nobody can answer the captain once the signup is closed or the round
+// has started, so the page says that and keeps the way to the team.
+const TEAM_ROUND = { registration_mode: 'manual_approval', registration_type: 'team', game_mode: 'texas_scramble', mode_config: { kind: 'texas_scramble', team_size: 2 } };
+it.each([
+  ['open', {}, TEXT.captainInvitedBanner],
+  ['closed by hand', { signups_closed_at: '2026-12-01T10:00:00Z' }, TEXT.signupsClosedBanner],
+  ['past the deadline', { signup_deadline: '2026-12-01T10:00:00Z' }, 'signups-closed-deadline'],
+  ['in a cup', IN_CUP, TEXT.signupsClosedCupBanner],
+  ['started', { status: 'active' }, 'signup-locked'],
+])('a teammate who has not answered, on a round that is %s', async (_what, game, expected) => {
+  Object.assign(state, { game: { ...TEAM_ROUND, ...game }, request: { ...PENDING, team_request_id: 'captain' } });
+  const page = await open();
+  const shown = [TEXT.captainInvitedBanner, TEXT.signupsClosedBanner, TEXT.signupsClosedCupBanner].filter((t) => says(page, t));
+  const ids = ['signups-closed-deadline', 'signup-locked'].filter((id) => page.some((el) => el.props.testId === id));
+  expect([...shown, ...ids]).toEqual([expected]);
+  expect(page.some((el) => el.props.href === '/signup/abc12345/team')).toBe(true);
 });
