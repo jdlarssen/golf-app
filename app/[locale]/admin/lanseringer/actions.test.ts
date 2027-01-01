@@ -209,6 +209,48 @@ describe('publishProductUpdateAction', () => {
     ).rejects.toBeInstanceOf(RedirectError);
     expect(lastRedirect()).toBe('/admin/lanseringer?published=1&recipients=4');
   });
+
+  describe('the same form again', () => {
+    const FORM = '22222222-2222-4222-8222-222222222222';
+    const publish = async () => {
+      const { publishProductUpdateAction } = await import('./actions');
+      await expect(
+        publishProductUpdateAction(fd({ id: FORM, title: 'X', body: 'Y' })),
+      ).rejects.toBeInstanceOf(RedirectError);
+      return lastRedirect();
+    };
+
+    it('the id of the form goes on to the write', async () => {
+      publishMock.mockResolvedValueOnce({ id: FORM, recipientCount: 5, failedCount: 0 });
+      expect(await publish()).toBe('/admin/lanseringer?published=1&recipients=5');
+      expect(publishMock.mock.calls[0][0].id).toBe(FORM);
+    });
+
+    it('an id that is not a uuid is not sent on', async () => {
+      publishMock.mockResolvedValueOnce({ id: 'pu-1', recipientCount: 5, failedCount: 0 });
+      const { publishProductUpdateAction } = await import('./actions');
+      await expect(publishProductUpdateAction(fd({ id: 'x', title: 'X', body: 'Y' }))).rejects.toBeInstanceOf(RedirectError);
+      expect(publishMock.mock.calls[0][0].id).toBeUndefined();
+    });
+
+    it('a second try answers like the first, and does not mark the board again', async () => {
+      publishMock.mockResolvedValueOnce({ id: FORM, recipientCount: 5, failedCount: 0, repeated: 'same' });
+      expect(await publish()).toBe('/admin/lanseringer?published=1&recipients=5');
+      expect(stampMock).not.toHaveBeenCalled();
+    });
+
+    it('a second try with another text says that the first one is out', async () => {
+      publishMock.mockResolvedValueOnce({ id: FORM, recipientCount: 5, failedCount: 0, repeated: 'changed' });
+      expect(await publish()).toBe('/admin/lanseringer?error=already_published');
+      expect(stampMock).not.toHaveBeenCalled();
+    });
+
+    it('a failed try keeps the id for the next one', async () => {
+      publishMock.mockRejectedValueOnce(new Error('db nede'));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      expect(await publish()).toBe(`/admin/lanseringer?error=publish_failed&form=${FORM}`);
+    });
+  });
 });
 
 describe('editProductUpdateAction', () => {

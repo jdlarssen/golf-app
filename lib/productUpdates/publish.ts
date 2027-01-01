@@ -14,10 +14,17 @@ import { notify } from '@/lib/notifications/notify';
  * failed notify never blocks the rest, and never undoes the product_updates
  * insert.
  *
+ * `id` comes from the form and is the same for every try from it, so a second
+ * press or a try after a lost answer finds the row from the first instead of
+ * making another. That try notifies nobody, also when the first one stopped
+ * halfway: then some have no notification, but nobody gets two. Without an id
+ * (the Discord button) every call is a new update.
+ *
  * Returns the new product_updates.id + fan-out stats so the admin UI can
  * surface "Lanseringen er ute hos N brukere"-toasts.
  */
 export type PublishProductUpdateInput = {
+  id?: string;
   title: string;
   body: string;
   link?: string | null;
@@ -29,6 +36,8 @@ export type PublishProductUpdateResult = {
   id: string;
   recipientCount: number;
   failedCount: number;
+  /** The id was published before: with this text, or with another. Nothing was written or sent now. */
+  repeated?: 'same' | 'changed';
 };
 
 export async function publishProductUpdate(
@@ -43,17 +52,26 @@ export async function publishProductUpdate(
       ? input.cta_label.trim()
       : null;
 
+  const text = {
+    title: input.title.trim(),
+    body: input.body.trim(),
+    link: linkValue,
+    cta_label: ctaValue,
+  };
+
   const { data: inserted, error: insertErr } = await admin
     .from('product_updates')
     .insert({
-      title: input.title.trim(),
-      body: input.body.trim(),
-      link: linkValue,
-      cta_label: ctaValue,
+      ...(input.id ? { id: input.id } : {}),
+      ...text,
       created_by: input.createdByUserId,
     })
     .select('id')
     .single<{ id: string }>();
+
+  if (input.id && insertErr?.code === '23505') {
+    return findPublished(admin, input.id, input.createdByUserId, text);
+  }
 
   if (insertErr || !inserted) {
     throw new Error(
@@ -114,4 +132,38 @@ export async function publishProductUpdate(
     recipientCount: userIds.length - failedCount,
     failedCount,
   };
+}
+
+/** The update an earlier try from the same form published, and how many got its notification. */
+async function findPublished(
+  admin: ReturnType<typeof getAdminClient>,
+  id: string,
+  createdByUserId: string,
+  text: { title: string; body: string; link: string | null; cta_label: string | null },
+): Promise<PublishProductUpdateResult> {
+  const { data: row, error } = await admin
+    .from('product_updates')
+    .select('title, body, link, cta_label')
+    .eq('id', id)
+    .eq('created_by', createdByUserId)
+    .maybeSingle();
+  if (error || !row) {
+    throw new Error(`publishProductUpdate: id is taken — ${error?.message ?? 'no own row'}`);
+  }
+
+  const { count, error: countError } = await admin
+    .from('notifications')
+    .select('id', { count: 'exact', head: true })
+    .eq('kind', 'product_update')
+    .eq('payload->>source_id', id);
+  if (countError || count === null) {
+    throw new Error(`publishProductUpdate: count failed — ${countError?.message ?? 'no count'}`);
+  }
+
+  const same =
+    row.title === text.title &&
+    row.body === text.body &&
+    row.link === text.link &&
+    row.cta_label === text.cta_label;
+  return { id, recipientCount: count, failedCount: 0, repeated: same ? 'same' : 'changed' };
 }

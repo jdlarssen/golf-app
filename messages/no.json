@@ -5747,6 +5747,7 @@
         "body_required": "Du må fylle inn brødtekst.",
         "link_must_be_internal": "Lenke må peke til en intern rute (starte med «/»).",
         "cta_without_link": "Knappetekst krever at du også fyller inn en lenke.",
+        "already_published": "Lanseringen er alt ute, med teksten fra første forsøk. Du kan rette den i lista under.",
         "publish_failed": "Klarte ikke å publisere. Prøv igjen om litt.",
         "edit_failed": "Klarte ikke å lagre endringen. Prøv igjen om litt."
       },
@@ -6289,6 +6290,7 @@
         "window": "Fristen må være etter starten.",
         "not_found": "Fant ikke ligaen.",
         "insert_failed": "Klarte ikke å legge til runden. Prøv igjen.",
+        "already_added": "Runden er alt lagt til, med det du fylte inn første gang. Du kan endre den i lista over.",
         "round_in_past": "Fristen har allerede gått ut. Velg en som ligger fram i tid.",
         "fallback": "Noe gikk galt."
       }

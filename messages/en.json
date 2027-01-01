@@ -5747,6 +5747,7 @@
         "body_required": "Body text is required.",
         "link_must_be_internal": "Link must point to an internal route (must start with “/”).",
         "cta_without_link": "Button text requires a link to be filled in.",
+        "already_published": "The update is already out, with the text from your first try. You can edit it in the list below.",
         "publish_failed": "Failed to publish. Please try again in a moment.",
         "edit_failed": "Failed to save the change. Please try again in a moment."
       },
@@ -6289,6 +6290,7 @@
         "window": "The close date must be after the open date.",
         "not_found": "League not found.",
         "insert_failed": "Could not add the round. Please try again.",
+        "already_added": "The round was already added, with what you entered the first time. You can change it in the list above.",
         "round_in_past": "That close date has already passed. Pick one in the future.",
         "fallback": "Something went wrong."
       }

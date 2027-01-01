@@ -18,6 +18,7 @@ import { isPointsBasedFormat } from './flightFormat';
 import { startLeagueRoundFlightCore } from './startLeagueRoundFlightCore';
 import { writeWithFreshJoinCode } from './joinCode';
 import type { TablesUpdate } from '@/lib/database.types';
+import { isUuid } from '@/lib/url/isUuid';
 import { parseSimSettings, roundOverrideFrom, type SimSettings } from './simSettings';
 import {
   LEAGUE_HCP_ALLOWANCE_MAX,
@@ -563,6 +564,10 @@ export async function updateRoundSimSettings(formData: FormData): Promise<League
  * frequency league (generateRounds returns nothing for it). The new round's
  * course/tee inherit from the league per course_scope (admin can refine tee via
  * updateLeagueRound). Sequence = current max + 1.
+ *
+ * `id` is made with the form and is the same for every try from it, so a second
+ * press or a try after a lost answer finds the round from the first. Changed
+ * fields are not written then: the organiser is told that the round is there.
  */
 export async function addLeagueRound(formData: FormData): Promise<LeagueActionError> {
   const supabase = await getServerClient();
@@ -597,31 +602,64 @@ export async function addLeagueRound(formData: FormData): Promise<LeagueActionEr
   const sequence = ((lastRound?.sequence as number | undefined) ?? 0) + 1;
   const label = str(formData, 'label') || `Runde ${sequence}`;
 
+  const formId = str(formData, 'id');
+  const id = formId && isUuid(formId) ? formId : null;
+  let error = '';
+
   // #727: assert the insert produced a row (bug-prevention #2).
   try {
-    expectAffected(
-      await supabase
-        .from('league_rounds')
-        .insert({
-          league_id: leagueId,
-          sequence,
-          label,
-          course_id: league.course_scope === 'multi_course' ? null : league.course_id,
-          tee_box_id: league.course_scope === 'single_course_single_tee' ? league.tee_box_id : null,
-          opens_at: opensAt,
-          closes_at: closesAt,
-          original_closes_at: closesAt,
-        })
-        .select('id'),
-      'addLeagueRound',
-    );
+    const inserted = await supabase
+      .from('league_rounds')
+      .insert({
+        ...(id ? { id } : {}),
+        league_id: leagueId,
+        sequence,
+        label,
+        course_id: league.course_scope === 'multi_course' ? null : league.course_id,
+        tee_box_id: league.course_scope === 'single_course_single_tee' ? league.tee_box_id : null,
+        opens_at: opensAt,
+        closes_at: closesAt,
+        original_closes_at: closesAt,
+      })
+      .select('id');
+    if (id && inserted.error?.code === '23505') {
+      const same = await isRoundFromFirstTry(supabase, { id, leagueId, label: str(formData, 'label'), opensAt, closesAt });
+      if (same === null) throw inserted.error;
+      if (!same) error = 'already_added';
+    } else {
+      expectAffected(inserted, 'addLeagueRound');
+    }
   } catch (err) {
     console.error('[league] addLeagueRound failed', { leagueId, err });
     return { error: 'insert_failed' };
   }
   revalidatePath(`/admin/liga/${leagueId}`);
   revalidatePath(`/liga/${leagueId}`);
-  return { error: '' };
+  return { error };
+}
+
+/**
+ * The round an earlier try from the same form added: true when it is what the form
+ * says now. Null when there is none: then it was the number of the round that was
+ * taken, by another form just now.
+ */
+async function isRoundFromFirstTry(
+  supabase: Awaited<ReturnType<typeof getServerClient>>,
+  form: { id: string; leagueId: string; label: string | null; opensAt: string; closesAt: string },
+): Promise<boolean | null> {
+  const { data: round, error } = await supabase
+    .from('league_rounds')
+    .select('label, opens_at, closes_at')
+    .eq('id', form.id)
+    .eq('league_id', form.leagueId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!round) return null;
+  return (
+    (!form.label || round.label === form.label) &&
+    Date.parse(round.opens_at) === Date.parse(form.opensAt) &&
+    Date.parse(round.closes_at) === Date.parse(form.closesAt)
+  );
 }
 
 export async function overrideRoundWindow(formData: FormData): Promise<LeagueActionError> {
