@@ -10,13 +10,16 @@
 // Drakten er designlerretets, identisk: et grønt linjeikon (22 pt, strek 1,8)
 // over en etikett i blekk, hvit flis med tynn kant og ingen skygge. Ikonene
 // er dekor; etiketten er knappens navn.
+// Med stor tekst står de under hverandre, med ikonet til venstre (#3174): tre i
+// bredden har ikke plass til ordene.
 // «Hull for hull» har ingen tegning på lerretet; flagget sier «hull».
 import type { ComponentType } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import { HOLES_TEXT } from '../../lib/holesCopy';
 import { TICKET_TEXT } from '../../lib/ticketCopy';
-import { FONTS, useTheme } from '../../theme';
+import { useStackedText } from '../../lib/useStackedText';
+import { FONTS, TAP, useTheme } from '../../theme';
 import { BegerIcon, DokumentIcon, FlaggIcon, InfoIcon, type IconProps } from '../icons/Icons';
 
 /**
@@ -47,6 +50,7 @@ export function GameTiles({
   onScorecard: () => void;
   onRules: () => void;
 }) {
+  const stacked = useStackedText();
   const tiles = [
     ...(supported
       ? [
@@ -71,11 +75,11 @@ export function GameTiles({
   return (
     <View
       accessibilityLabel={TICKET_TEXT.tilesLabel}
-      style={styles.row}
+      style={[styles.tiles, stacked ? styles.column : styles.row]}
       testID="game-tiles"
     >
       {tiles.map((tile) => (
-        <Tile key={tile.testID} {...tile} />
+        <Tile key={tile.testID} {...tile} stacked={stacked} />
       ))}
     </View>
   );
@@ -86,11 +90,13 @@ function Tile({
   Icon,
   onPress,
   testID,
+  stacked,
 }: {
   label: string;
   Icon: ComponentType<IconProps>;
   onPress: () => void;
   testID: string;
+  stacked: boolean;
 }) {
   const { colors } = useTheme();
   return (
@@ -99,6 +105,7 @@ function Tile({
       onPress={onPress}
       style={[
         styles.tile,
+        stacked ? styles.wide : styles.narrow,
         {
           backgroundColor: colors.surface,
           borderColor: colors.border,
@@ -107,23 +114,20 @@ function Tile({
       testID={testID}
     >
       <Icon color={colors.primary} size={22} strokeWidth={ICON_STROKE} />
-      <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
+      <Text style={[styles.label, stacked ? styles.labelWide : styles.labelNarrow, { color: colors.text }]}>{label}</Text>
     </Tap>
   );
 }
 
 const styles = StyleSheet.create({
   // 16 pt fra billetten, som i designet: skjermens mellomrom (8) og 8 til.
-  row: { flexDirection: 'row', gap: 10, marginTop: 8 },
-  tile: {
-    flex: 1,
-    minHeight: TILE_HEIGHT,
-    borderWidth: 1,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 8,
-  },
-  label: { fontSize: 13, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
+  tiles: { gap: 10, marginTop: 8 },
+  row: { flexDirection: 'row' },
+  column: { flexDirection: 'column' },
+  tile: { borderWidth: 1, borderRadius: 16, alignItems: 'center' },
+  narrow: { flex: 1, minHeight: TILE_HEIGHT, justifyContent: 'center', gap: 6, paddingHorizontal: 8 },
+  wide: { flexDirection: 'row', minHeight: TAP, gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  label: { fontSize: 13, fontFamily: FONTS.sansSemiBold },
+  labelNarrow: { textAlign: 'center' },
+  labelWide: { flex: 1 },
 });
