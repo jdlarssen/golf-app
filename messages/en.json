@@ -3236,6 +3236,7 @@
         "guest_claim_not_finished": "The result can only be sent once the game is finished.",
         "guest_claim_invalid_email": "Enter a valid email address for the guest.",
         "guest_claim_not_guest": "This player isn't a guest in this game.",
+        "guest_claim_not_maker": "Only the organiser who added {name} can send the result.",
         "guest_email_taken": "That email already has a Tørny account. The result can't be moved there.",
         "guest_claim_failed": "Something went wrong while sending. Try again.",
         "guest_claim_mail_failed": "The account is ready, but the email didn't go out. The guest can still log in with {email}, or you can send again.",

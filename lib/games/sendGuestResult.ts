@@ -10,7 +10,7 @@ import {
   type GuestClaimError,
 } from '@/lib/games/claimGuestResult';
 import { expireGameCache } from '@/lib/games/expireGameCache';
-import { canSendGuestResult, guestClaimScope } from '@/lib/games/guestClaimAccess';
+import { canSendGuestResult, guestClaimScope, guestsOthersSendFor } from '@/lib/games/guestClaimAccess';
 import { isGuestPlaceholderEmail } from '@/lib/games/guestEmail';
 import { sendGuestClaimNotification } from '@/lib/mail/guestClaimNotification';
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -22,7 +22,8 @@ import { getAdminClient } from '@/lib/supabase/admin';
  * rules live here.
  *
  * Order: who may send (`guestClaimAccess.ts`) → the round is finished → the
- * address → disposable domains (admin exempt, #422) → rate limit → the flip
+ * address → the one who added the guest sends, when others have the guest too →
+ * disposable domains (admin exempt, #422) → rate limit → the flip
  * (`claimGuestEmail`, compensated) → an `invitations` row (best-effort) → the
  * mail (best-effort: a failed mail keeps the flip, and the sender can send
  * again) → the game cache.
@@ -42,6 +43,7 @@ export type SendGuestResultRefusal =
   | 'forbidden'
   | 'not_found'
   | 'guest_claim_not_finished'
+  | 'guest_claim_not_maker'
   | 'disposable_email'
   | 'rate_limited';
 
@@ -88,6 +90,10 @@ export async function sendGuestResultCore(opts: {
 
   const email = normalizeClaimEmail(opts.rawEmail);
   if (!guestUserId || !email) return { ok: false, reason: 'guest_claim_invalid_email' };
+
+  const othersSend = await guestsOthersSendFor(actorUserId, gameId, [guestUserId]);
+  if (!othersSend) return { ok: false, reason: 'guest_claim_failed' };
+  if (othersSend.has(guestUserId)) return { ok: false, reason: 'guest_claim_not_maker' };
 
   const { data: profile } = await admin
     .from('users')
@@ -158,7 +164,10 @@ export async function sendGuestResultCore(opts: {
 export type GuestResultTarget = {
   userId: string;
   name: string | null;
-  /** The address the result went to, or `null` while it is the placeholder. */
+  /**
+   * The address the result went to, or `null` while it is the placeholder. Also
+   * `null` when someone else sends for the guest.
+   */
   sentTo: string | null;
 };
 
@@ -207,9 +216,10 @@ export async function guestResultTargets(
     console.error('[guestResultTargets] guest read failed', { gameId, error: guestsError });
     return [];
   }
+  const othersSend = await guestsOthersSendFor(actorUserId, gameId, (guests ?? []).map((g) => g.id));
   return (guests ?? []).map((g) => ({
     userId: g.id,
     name: g.name,
-    sentTo: g.email && !isGuestPlaceholderEmail(g.email) ? g.email : null,
+    sentTo: g.email && othersSend?.has(g.id) === false && !isGuestPlaceholderEmail(g.email) ? g.email : null,
   }));
 }

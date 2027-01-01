@@ -38,5 +38,5 @@ export async function detailErrorMessage({
   }
   const rosterCode = shownRosterError(code, gameStatus);
   const tRoster = await getTranslations('game.players.errorMessages');
-  return rosterCode && tRoster(rosterCode, { email: '', max: '' });
+  return rosterCode && tRoster(rosterCode, { email: '', max: '', name: '' });
 }

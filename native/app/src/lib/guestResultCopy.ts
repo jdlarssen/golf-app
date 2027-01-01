@@ -39,7 +39,7 @@ export function guestResultMailFailed(email: string): string {
 }
 
 /** Hvorfor resultatet ikke ble sendt, som én setning. */
-export function describeSendGuestResultFailure(reason: SendGuestResultFailure): string {
+export function describeSendGuestResultFailure(reason: SendGuestResultFailure, guestName: string): string {
   switch (reason) {
     // Ordrett fra `game.players.errorMessages`.
     case 'guest_claim_not_finished':
@@ -49,6 +49,8 @@ export function describeSendGuestResultFailure(reason: SendGuestResultFailure): 
     case 'guest_claim_not_guest':
     case 'forbidden':
       return 'Denne spilleren er ikke en gjest i dette spillet.';
+    case 'guest_claim_not_maker':
+      return `Bare arrangøren som la til ${guestName}, kan sende resultatet.`;
     case 'guest_email_taken':
       return 'E-posten har allerede en Tørny-konto. Resultatet kan ikke flyttes dit.';
     case 'disposable_email':

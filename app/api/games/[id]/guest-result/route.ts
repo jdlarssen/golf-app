@@ -26,7 +26,7 @@ import {
 //     200 { sent_to, mail: 'sent' | 'failed' }
 //     400 { error: 'invalid_body' | 'guest_claim_invalid_email' | 'disposable_email' }
 //     401 { error: 'unauthorized' }
-//     403 { error: 'forbidden' | 'guest_claim_not_guest' }
+//     403 { error: 'forbidden' | 'guest_claim_not_guest' | 'guest_claim_not_maker' }
 //     404 { error: 'not_found' }
 //     409 { error: 'guest_claim_not_finished' | 'guest_email_taken' }
 //     429 { error: 'rate_limited' }
@@ -38,6 +38,7 @@ const REFUSAL_STATUS: Record<SendGuestResultRefusal, number> = {
   disposable_email: 400,
   forbidden: 403,
   guest_claim_not_guest: 403,
+  guest_claim_not_maker: 403,
   not_found: 404,
   guest_claim_not_finished: 409,
   guest_email_taken: 409,

@@ -15,7 +15,7 @@
 //   POST /api/games/{id}/guest-result { guest_user_id, email }
 //     200 { sent_to, mail: 'sent' | 'failed' }
 //     400 invalid_body | guest_claim_invalid_email | disposable_email
-//     401 unauthorized · 403 forbidden | guest_claim_not_guest · 404 not_found
+//     401 unauthorized · 403 forbidden | guest_claim_not_guest | guest_claim_not_maker · 404 not_found
 //     409 guest_claim_not_finished | guest_email_taken · 429 rate_limited
 //     500 guest_claim_failed
 //
@@ -65,6 +65,7 @@ export type SendGuestResultFailure =
   | 'disposable_email'
   | 'forbidden'
   | 'guest_claim_not_guest'
+  | 'guest_claim_not_maker'
   | 'not_found'
   | 'guest_claim_not_finished'
   | 'guest_email_taken'
@@ -82,6 +83,7 @@ const ROUTE_CODES: Record<Exclude<SendGuestResultFailure, WebApiFailure>, true> 
   disposable_email: true,
   forbidden: true,
   guest_claim_not_guest: true,
+  guest_claim_not_maker: true,
   not_found: true,
   guest_claim_not_finished: true,
   guest_email_taken: true,

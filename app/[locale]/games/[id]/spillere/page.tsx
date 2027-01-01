@@ -32,6 +32,7 @@ import { BroughtGuestsNote } from './BroughtGuestsNote';
 import { readBroughtGuestsInGame } from '@/lib/games/broughtGuests';
 import { sendGuestResult } from '@/app/[locale]/games/guestPlayerActions';
 import { isGuestPlaceholderEmail } from '@/lib/games/createGuestPlayer';
+import { guestsOthersSendFor } from '@/lib/games/guestClaimAccess';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { fetchScorecardReviewData } from '@/lib/games/scorecardReviewData';
 import { ScorecardTable } from '../_components/ScorecardTable';
@@ -59,6 +60,8 @@ type SearchParams = Promise<{
   team?: string;
   count?: string;
   missing?: string;
+  /** The guest a refused «Send resultatet» was about. */
+  guest?: string;
 }>;
 
 const STATUS_KEYS = new Set([
@@ -152,6 +155,7 @@ export default async function CreatorSpillerePage({
     team: teamParam,
     count: countParam,
     missing: missingParam,
+    guest: guestParam,
   } = await searchParams;
   const detailPath = `/games/${gameId}`;
 
@@ -275,6 +279,8 @@ export default async function CreatorSpillerePage({
     ? players.filter((p) => p.users?.is_guest)
     : [];
   let guestEmailById = new Map<string, string>();
+  // #3174: guests whose result someone else sends (`guestClaimAccess.ts`).
+  let othersSend: Set<string> | null = new Set();
   if (guestPlayers.length > 0) {
     // #1012: anonymiserte gjester (deleted_at satt) er ikke claimbare og
     // filtreres ut av claim-seksjonen — claimGuestEmail avviser dem uansett.
@@ -289,6 +295,7 @@ export default async function CreatorSpillerePage({
       .returns<{ id: string; email: string }[]>();
     guestEmailById = new Map((guestRows ?? []).map((r) => [r.id, r.email]));
     guestPlayers = guestPlayers.filter((p) => guestEmailById.has(p.user_id));
+    othersSend = await guestsOthersSendFor(role.userId, gameId, [...guestEmailById.keys()]);
   }
 
   let pendingInvites: { id: string; email: string }[] = [];
@@ -377,6 +384,7 @@ export default async function CreatorSpillerePage({
       {t(`errorMessages.${rosterError}`, {
         max: playerCap ?? 0,
         email: emailParam ?? '',
+        name: guestPlayers.map((p) => (p.user_id === guestParam ? playerName(p) : '')).join(''),
       })}
     </Banner>
   ) : null;
@@ -634,9 +642,18 @@ export default async function CreatorSpillerePage({
             <p className="mb-2 px-1 text-sm text-muted">{t('guestClaim.hint')}</p>
             <ul className="space-y-2">
               {guestPlayers.map((p) => {
+                if (othersSend?.has(p.user_id)) {
+                  return (
+                    <li key={p.user_id} className="rounded-xl border border-border bg-surface px-3.5 py-3">
+                      <p className="text-sm text-text">
+                        {t('errorMessages.guest_claim_not_maker', { name: playerName(p) })}
+                      </p>
+                    </li>
+                  );
+                }
                 const guestEmail = guestEmailById.get(p.user_id) ?? '';
                 const claimedTo =
-                  guestEmail && !isGuestPlaceholderEmail(guestEmail)
+                  guestEmail && othersSend && !isGuestPlaceholderEmail(guestEmail)
                     ? guestEmail
                     : null;
                 return (

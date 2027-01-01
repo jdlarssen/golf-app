@@ -45,6 +45,11 @@ export type GuestResultDb = {
   /** `game_players.user_id` on the round. */
   roster: string[];
   failRequests: boolean;
+  /** `users.guest_created_by`. The organiser made every guest but the host's and the captain's. */
+  madeBy: Record<string, string | null>;
+  /** The guests' other rounds: who organises each. */
+  otherRounds: Record<string, { id: string; created_by: string | null; source_game_id: string | null }[]>;
+  failRounds: boolean;
   invitations: Record<string, unknown>[];
 };
 
@@ -77,6 +82,9 @@ export function freshDb(): GuestResultDb {
     },
     roster: [ORGANISER, HOST, GUEST_HOST, CAPTAIN, GUEST_TEAM, PLAYER, GUEST_ORGANISER],
     failRequests: false,
+    madeBy: { [GUEST_HOST]: HOST, [GUEST_TEAM]: CAPTAIN, [GUEST_ORGANISER]: ORGANISER },
+    otherRounds: {},
+    failRounds: false,
     invitations: [],
   };
 }
@@ -109,6 +117,9 @@ export function respondFrom(db: GuestResultDb, op: QueryOp): QueryResponse {
     if (op.columns === 'is_admin, name') {
       return { data: { is_admin: db.admins.includes(id), name: db.names[id] ?? null } };
     }
+    if (op.columns === 'id, guest_created_by') {
+      return { data: (value(op, 'id') as string[]).map((g) => ({ id: g, guest_created_by: db.madeBy[g] ?? null })) };
+    }
     if (op.columns === 'id, name, email') {
       const ids = (value(op, 'id') as string[]) ?? [];
       return {
@@ -131,6 +142,16 @@ export function respondFrom(db: GuestResultDb, op: QueryOp): QueryResponse {
         };
       });
     return { data: op.single ? (rows[0] ?? null) : rows };
+  }
+
+  if (op.table === 'game_players' && op.filters.some((f) => f.column === 'user_id')) {
+    if (db.failRounds) return { data: null, error: { message: 'boom' } };
+    const here = { id: GAME_ID, created_by: db.game?.created_by ?? null, source_game_id: null };
+    return {
+      data: (value(op, 'user_id') as string[]).flatMap((user_id) =>
+        [here, ...(db.otherRounds[user_id] ?? [])].map((games) => ({ user_id, games })),
+      ),
+    };
   }
 
   if (op.table === 'game_players') {
