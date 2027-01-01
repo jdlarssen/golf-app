@@ -47,7 +47,7 @@ import {
 } from '../components/scorecard/ScorecardStamp';
 import { ScorecardTotals } from '../components/scorecard/ScorecardTotals';
 import type { LocalScore } from '../data/db';
-import type { BundleHole } from '../data/gameBundle';
+import type { BundleHole, GameBundle } from '../data/gameBundle';
 import { approveScorecard, rejectScorecard } from '../data/playerActions';
 import { describeFailure } from '../lib/actionFeedback';
 import {
@@ -60,6 +60,8 @@ import {
 } from '../lib/approveCopy';
 import { approveRows, approveScreenState, cardScoresByHole, type ApproveRow } from '../lib/approveState';
 import { backTo } from '../lib/backTo';
+import { ERROR_BOUNDARY_TEXT } from '../lib/errorBoundaryCopy';
+import { SEED_FAILED_TEXT } from '../lib/seedCopy';
 import { displayName, formatClock, shortDisplayName } from '../lib/display';
 import { findInRoster, toRoster, toStampPlayers, type RosterEntry } from '../lib/roster';
 import { gameHoles } from '../lib/segmentRound';
@@ -88,7 +90,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
   // #2201: flaten for godkjenningsvarslene. #2759: de står til kortet er godkjent
   // eller sendt tilbake, så besøket merker ingenting; det gjør serveren.
   useMarkVisitRead('gameApprove', gameId);
-  const { bundle, loading, refresh, notFound } = useGameBundle(gameId);
+  const { bundle, loading, answered, refresh, notFound } = useGameBundle(gameId);
   const { scores: localScores, reload } = useLocalScores(gameId);
   // #2067/#2228: hullene en trukket kaptein førte, står på den nye kapteinens
   // kort, slik webbens godkjenningsside viser dem.
@@ -108,9 +110,13 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
   // utslagene på de samme tidspunktene, bare med innstillingen på.
   const minTeeShots = bundle ? teeShotMinimum(bundle.game) : null;
   const teeShots = useTeamTeeShots(gameId, { enabled: minTeeShots != null });
-  useScoreCatchUp(gameId, reload, {
+  // #3199: den som godkjenner, skal se de samme slagene som er levert. Et kort som er
+  // levert siden slagene ble hentet, henter dem på nytt.
+  const { scoresState, retry: retryScores } = useScoreCatchUp(gameId, reload, {
     reloadTeeShots: minTeeShots != null ? teeShots.reload : undefined,
+    delivery: bundle ? (latestDelivery(bundle.players) ?? 'none') : null,
   });
+  const strokesUnknown = !answered || scoresState !== 'fetched';
 
   // Spillnavnet står i toppen når bundelen er lest (navigatoren har «Godkjenn»
   // uten ord til da).
@@ -234,6 +240,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
     const rejectEntry =
       rejectUserId == null ? undefined : pending.find((entry) => entry.user_id === rejectUserId);
     const locked = busy != null;
+    const canRetryStrokes = scoresState === 'failed' && !locked;
 
     return (
       <>
@@ -291,23 +298,37 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
               { marginTop: stamp && grid.totals.played > 0 ? 44 : 16 },
             ]}
           >
-            <Tap
-              style={[ui.button, styles.action]}
-              onPress={() =>
-                void run({ userId: open.user_id, action: 'approve' }, () =>
-                  approveScorecard(gameId, open.user_id),
-                )
-              }
-              disabled={locked}
-              accessibilityRole="button"
-              testID={`approve-${open.user_id}`}
-            >
-              <Text style={ui.buttonText}>
-                {busy?.userId === open.user_id && busy.action === 'approve'
-                  ? APPROVE_TEXT.working
-                  : APPROVE_TEXT.approve}
-              </Text>
-            </Tap>
+            {canRetryStrokes ? (
+              <Tap
+                style={[ui.buttonSecondary, styles.action]}
+                onPress={retryScores}
+                accessibilityRole="button"
+                testID="scores-retry"
+              >
+                <Text style={ui.buttonSecondaryText}>{ERROR_BOUNDARY_TEXT.retry}</Text>
+              </Tap>
+            ) : (
+              <Tap
+                style={[ui.button, styles.action, strokesUnknown && styles.buttonDisabled]}
+                onPress={() =>
+                  void run({ userId: open.user_id, action: 'approve' }, () =>
+                    approveScorecard(gameId, open.user_id),
+                  )
+                }
+                disabled={locked || strokesUnknown}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: locked || strokesUnknown }}
+                testID={`approve-${open.user_id}`}
+              >
+                <Text style={ui.buttonText}>
+                  {busy?.userId === open.user_id && busy.action === 'approve'
+                    ? APPROVE_TEXT.working
+                    : strokesUnknown
+                      ? APPROVE_TEXT.fetchingStrokes
+                      : APPROVE_TEXT.approve}
+                </Text>
+              </Tap>
+            )}
             <Tap
               style={[ui.buttonSecondary, styles.action]}
               onPress={() => setRejectUserId(open.user_id)}
@@ -319,6 +340,11 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
             </Tap>
           </View>
 
+          {canRetryStrokes ? (
+            <Text style={[ui.muted, styles.error]} testID="scores-not-fetched">
+              {SEED_FAILED_TEXT}
+            </Text>
+          ) : null}
           {error?.userId === open.user_id && error.text ? (
             <Text style={[ui.error, styles.error]} testID="approve-error">
               {error.text}
@@ -591,6 +617,15 @@ function ApprovedRow({
   );
 }
 
+/** Stempelet til kortet som ble levert sist. */
+function latestDelivery(players: GameBundle['players']): string | null {
+  return players.reduce<string | null>(
+    (latest, { submittedAt }) =>
+      submittedAt && (latest === null || Date.parse(submittedAt) > Date.parse(latest)) ? submittedAt : latest,
+    null,
+  );
+}
+
 /**
  * Kortets grid: hullene, slagene på kortet til `owner` og paren for tee-kjønnet
  * hens. Det ene stedet skjermen bygger et grid, så det åpne kortet og radene
@@ -650,6 +685,7 @@ const styles = StyleSheet.create({
   stampOffset: { transform: [{ translateY: 2 }] },
   actions: { flexDirection: 'row', gap: 12, paddingHorizontal: 20 },
   action: { flex: 1, minHeight: 48, paddingVertical: 8, marginTop: 0 },
+  buttonDisabled: { opacity: 0.5 },
   error: { paddingHorizontal: 20, marginTop: 12 },
   kicker: { ...interLine(10, 12), paddingHorizontal: 20, paddingBottom: 8 },
   waitingKicker: { paddingTop: 22 },

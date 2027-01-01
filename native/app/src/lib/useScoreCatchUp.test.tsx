@@ -167,6 +167,34 @@ describe('useScoreCatchUp', () => {
       expect(result.current.scoresState).toBe('failed');
     });
 
+    it('en ny levering venter på slag hentet etter den, og et sent svar for den forrige teller ikke', async () => {
+      const { result, rerender } = await renderHook(
+        ({ delivery }: { delivery: string }) => useScoreCatchUp(GAME, reload, { delivery }),
+        { initialProps: { delivery: 'kl. 12.00' } },
+      );
+      await act(async () => mockFocus.callback?.());
+      await rerender({ delivery: 'kl. 12.20' });
+      await act(async () => mockFocus.callback?.());
+      await act(async () => fetches[0]!.ok());
+      expect(result.current.scoresState).toBe('waiting');
+      await act(async () => fetches[1]!.ok());
+      expect(result.current.scoresState).toBe('fetched');
+    });
+
+    it('ingenting hentes før runden er lest', async () => {
+      await open({ delivery: null });
+      expect(mockSeedScores).not.toHaveBeenCalled();
+    });
+
+    it('uten spill hentes ingenting, selv med en levering, og taket går ikke', async () => {
+      const { result } = await renderHook(() => useScoreCatchUp(null, reload, { delivery: 'kl. 12.00' }));
+      await act(async () => mockFocus.callback?.());
+      await act(async () => jest.advanceTimersByTime(GAME_BUNDLE_TIMEOUT_MS));
+      await act(async () => result.current.retry());
+      expect(mockSeedScores).not.toHaveBeenCalled();
+      expect(result.current.scoresState).toBe('waiting');
+    });
+
     it('et nytt spill venter på sitt eget svar', async () => {
       const { result, rerender } = await open();
       await act(async () => fetches[0]!.ok());
