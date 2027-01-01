@@ -7,36 +7,21 @@
 // nettets (`lib/games/inviteEmail.ts`, `inviteEmailRoom`). En valgt spiller går
 // alltid foran en adresse: de som ikke får plass, merkes «Ikke plass» og sendes
 // ikke, som på nettet.
-import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
-import {
-  isPlausibleInviteEmail,
-  normalizeInviteEmail,
-} from '../../../../../lib/games/inviteEmail';
 import { INVITE_EMAIL } from '../../lib/guestCopy';
 import { TAP, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 import { Field, MiniChip } from './primitives';
+import type { TypedEmailField } from './useTypedInviteEmail';
 
-/** Skjemaet under kortene. `room` = `inviteEmailRoom(...)`. */
-export function InviteEmailForm({
-  emails,
-  room,
-  onAdd,
-}: {
-  emails: readonly string[];
-  room: number;
-  onAdd: (email: string) => void;
-}) {
+/** Skjemaet under kortene. Feltet eies av veiviseren (`useTypedInviteEmail`). */
+export function InviteEmailForm({ typed }: { typed: TypedEmailField }) {
   const { colors, ui } = useTheme();
-  const [value, setValue] = useState('');
-  const email = normalizeInviteEmail(value);
-  const canAdd = isPlausibleInviteEmail(email) && !emails.includes(email) && emails.length < room;
+  const { canAdd, reason } = typed;
+  const error = reason === null ? null : reason === 'invalid' ? INVITE_EMAIL.invalid : INVITE_EMAIL.noRoomLeft;
 
   function add() {
-    if (!canAdd) return;
-    onAdd(email);
-    setValue('');
+    if (canAdd) typed.settle();
   }
 
   return (
@@ -45,10 +30,12 @@ export function InviteEmailForm({
       <Text style={ui.muted}>{INVITE_EMAIL.hint}</Text>
       <Field label={INVITE_EMAIL.label}>
         <TextInput
+          ref={typed.inputRef}
           testID="create-email-input"
           style={ui.input}
-          value={value}
-          onChangeText={setValue}
+          value={typed.value}
+          onChangeText={typed.change}
+          accessibilityHint={error ?? undefined}
           onSubmitEditing={add}
           placeholderTextColor={colors.muted}
           autoCapitalize="none"
@@ -57,6 +44,15 @@ export function InviteEmailForm({
           keyboardType="email-address"
           returnKeyType="done"
         />
+        {error ? (
+          <Text
+            testID="create-email-error"
+            style={[ui.muted, { color: colors.danger }]}
+            accessibilityLiveRegion="polite"
+          >
+            {error}
+          </Text>
+        ) : null}
       </Field>
       <Tap
         testID="create-email-add"

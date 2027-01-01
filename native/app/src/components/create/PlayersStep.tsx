@@ -61,6 +61,7 @@ import type { DraftPlayer, TeeGenderUi } from '../../lib/wizardPayload';
 import { DISC_TEXT_CAP, FONTS, PILL, interLine, useTheme } from '../../theme';
 import { GuestForm } from './GuestForm';
 import { InviteEmailForm, InviteEmailList } from './InviteEmailFields';
+import type { TypedEmailField } from './useTypedInviteEmail';
 import { linkTarget, MiniChip, Note } from './primitives';
 import { PlayerTeeSigns } from './TeeSign';
 import { useStackedText } from '../../lib/useStackedText';
@@ -130,7 +131,7 @@ export function PlayersStep({
   guests,
   inviteEmails,
   onAddGuest,
-  onAddEmail,
+  typedEmail,
   onRemoveEmail,
   club = false,
   registration = null,
@@ -147,7 +148,8 @@ export function PlayersStep({
   inviteEmails: readonly string[];
   /** Gjesten er laget (`GuestForm`): legg den i lista, valgt. */
   onAddGuest: (guest: CreatedGuest) => void;
-  onAddEmail: (email: string) => void;
+  /** #3199: det som står i e-postfeltet. Det følger med når arrangøren går videre. */
+  typedEmail: TypedEmailField;
   onRemoveEmail: (email: string) => void;
   failed: boolean;
   meId: string;
@@ -193,7 +195,9 @@ export function PlayersStep({
   const { ref: searchBox, onFocus: searchFocus, onBlur: searchBlur } = useSearchToTop();
   const { colors, ui } = useTheme();
   const [search, setSearch] = useState('');
-  const [openForm, setOpenForm] = useState<'guest' | 'email' | null>(null);
+  const [openForm, setOpenForm] = useState<'guest' | 'email' | null>(
+    typedEmail.value !== '' && knockoutSize === null ? 'email' : null,
+  );
   const [showAll, setShowAll] = useState(false);
   const [gridWidth, setGridWidth] = useState(0);
   const { width: screenWidth } = useWindowDimensions();
@@ -365,7 +369,11 @@ export function PlayersStep({
           icon={<Text style={[styles.plus, { color: colors.primary }]}>+</Text>}
           open={openForm === 'guest'}
           disabled={atCap && openForm !== 'guest'}
-          onPress={() => setOpenForm((cur) => (cur === 'guest' ? null : 'guest'))}
+          onPress={() => {
+            // Gjesteskjemaet tar e-postfeltets plass: adressen følger samme regel som på «Neste».
+            if (openForm === 'email' && !typedEmail.settle()) return;
+            setOpenForm(openForm === 'guest' ? null : 'guest');
+          }}
         />
         {knockoutSize === null ? (
           <AddButton
@@ -374,7 +382,11 @@ export function PlayersStep({
             icon={<KonvoluttIcon color={colors.primary} size={18} />}
             open={openForm === 'email'}
             disabled={atCap && openForm !== 'email'}
-            onPress={() => setOpenForm((cur) => (cur === 'email' ? null : 'email'))}
+            onPress={() => {
+              // Lukker arrangøren feltet selv, er det som står der, forkastet.
+              if (openForm === 'email') typedEmail.clear();
+              setOpenForm(openForm === 'email' ? null : 'email');
+            }}
           />
         ) : null}
       </View>
@@ -401,7 +413,7 @@ export function PlayersStep({
         />
       ) : null}
       {openForm === 'email' && knockoutSize === null ? (
-        <InviteEmailForm emails={inviteEmails} room={emailRoom} onAdd={onAddEmail} />
+        <InviteEmailForm typed={typedEmail} />
       ) : null}
       {knockoutSize === null ? <InviteEmailList emails={inviteEmails} room={emailRoom} onRemove={onRemoveEmail} /> : null}
 

@@ -9,6 +9,7 @@ import { teamLayoutFor } from '../../lib/rosterLimits';
 import { INTER_LINE, TAP, themeFor } from '../../theme';
 import { CourseStep } from './CourseStep';
 import { FormatStep } from './FormatStep';
+import { EMPTY_TYPED_EMAIL } from '../../test/typedEmailStub';
 import { PlayersStep } from './PlayersStep';
 
 jest.mock('../../supabase', () => require('../../test/supabaseMock'));
@@ -71,7 +72,7 @@ const steps: [string, string, (onRetry: () => void) => ReactElement][] = [
         guests={[]}
         inviteEmails={[]}
         onAddGuest={jest.fn()}
-        onAddEmail={jest.fn()}
+        typedEmail={EMPTY_TYPED_EMAIL}
         onRemoveEmail={jest.fn()}
       />
     ),
