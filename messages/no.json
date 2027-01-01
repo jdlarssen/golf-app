@@ -5460,10 +5460,10 @@
         "unknown": "Klarte ikke å fullføre handlingen. Prøv igjen."
       },
       "success": {
-        "sent": "Invitasjon sendt til {email}.",
-        "resent": "Invitasjon sendt på nytt til {email}.",
-        "resend_held": "Spillet er fortsatt et utkast, så invitasjonen til {email} går ut når det publiseres.",
-        "withdrawn": "Invitasjonen til {email} er trukket tilbake. E-posten er ledig igjen.",
+        "sent": "Invitasjonen er sendt.",
+        "resent": "Invitasjonen er sendt på nytt.",
+        "resend_held": "Spillet er fortsatt et utkast, så invitasjonen går ut når det publiseres.",
+        "withdrawn": "Invitasjonen er trukket tilbake. E-posten er ledig igjen.",
         "deleted": "{name} er slettet."
       },
       "inviteToggle": "+ Inviter en spiller",
