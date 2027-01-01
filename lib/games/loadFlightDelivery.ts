@@ -31,7 +31,7 @@ export type FlightDeliveryCard = {
   userId: string;
   name: string | null;
   isGuest: boolean;
-  /** Hull uten slag. Bare en gjest på et rundekort kan ha noen (#3174). */
+  /** Hull uten slag. Bare en gjest kan ha noen (#3174). */
   missingHoles: number;
 };
 

@@ -168,9 +168,36 @@ describe('flightDeliveryCandidates', () => {
       });
     });
 
-    it('any other game → the card must be full', () => {
-      expect(ask({ ...roundCard, is_round_card: false }, delivered, { is_guest: true })).toEqual([]);
-      expect(ask(stableford, delivered, { is_guest: true })).toEqual([]);
+  });
+
+  // A guest who picks up has an empty hole, and can neither log in nor deliver.
+  describe('a guest with holes left in any other round', () => {
+    const delivered = { submitted_at: SUBMITTED };
+    const without7 = [...range(1, 6), ...range(8, 18)];
+    const ask = (game: DeliveryGame, me: Partial<DeliveryPlayer>, mate: Partial<DeliveryPlayer>, holes = without7) =>
+      flightDeliveryCards('kari', {
+        players: [player('kari', { team_number: 1, ...me }), player('ola', { team_number: 2, ...mate })],
+        scores: card('ola', 'kari', holes),
+        game,
+      });
+
+    it.each(['solo_strokeplay', 'stableford', 'modified_stableford', 'best_ball', 'singles_matchplay', 'skins'] as const)(
+      '%s: my card is in → the guest’s can go, with the hole that is left',
+      (game_mode) => {
+        expect(ask({ ...stableford, game_mode }, delivered, { is_guest: true })).toEqual([{ userId: 'ola', missingHoles: 1 }]);
+      },
+    );
+
+    it('my card is not in → the guest’s waits', () => {
+      expect(ask(stableford, {}, { is_guest: true })).toEqual([]);
+    });
+
+    it('a flightmate with an account delivers their own', () => {
+      expect(ask(stableford, delivered, {})).toEqual([]);
+    });
+
+    it('nine holes: only those count', () => {
+      expect(ask({ ...stableford, hole_to: 9 }, delivered, { is_guest: true }, range(1, 8))).toEqual([{ userId: 'ola', missingHoles: 1 }]);
     });
   });
 

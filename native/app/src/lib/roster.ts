@@ -215,7 +215,7 @@ type DeliveryBundle = {
 /** Et kort jeg kan levere, og hvor mange hull som står uten slag på det. */
 export interface FlightCard {
   player: BundlePlayer;
-  /** Bare en gjest på et rundekort kan ha noen (#3174). */
+  /** Bare en gjest kan ha noen (#3174). */
   missingHoles: number;
 }
 
