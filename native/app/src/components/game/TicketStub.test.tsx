@@ -4,8 +4,8 @@
 // låses at hver gren tegner sin testID og at knappene går dit de skal. Gull
 // brukes bare på egen seier, og da som ett merke.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import { Linking } from 'react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { Dimensions, Linking, StyleSheet } from 'react-native';
 import type { TicketStub as TicketStubModel } from '../../lib/gameTicket';
 import { START_HOLE_NOTE } from '../../lib/formatSetupCopy';
 import { PALETTES } from '../../theme';
@@ -294,4 +294,21 @@ it.each<[string, TicketStubModel, string]>([
 it('«Gjennomgå og lever» har et tak, så «Gjennomgå» aldri deles', async () => {
   await renderStub({ kind: 'active', state: 'ready_to_submit', played: 18, total: 18, nextHole: 1 });
   expect(88.5 * screen.getByText('Gjennomgå og lever').props.maxFontSizeMultiplier).toBeLessThanOrEqual(214);
+});
+
+// #3199: ved siden av hverandre delte de to knappene «kalender» og «kart» midt i ordet.
+it.each([
+  [1, 'row', 1.4, 1],
+  [1.2, 'row', 1.4, 1],
+  [1.3, 'column', 0, 0],
+  [3.5, 'column', 0, 0],
+])('kalender og kart med skrift %s: %s', async (fontScale, direction, calendar, map) => {
+  const before = Dimensions.get('window');
+  await renderStub({ kind: 'scheduled', ownTeeOff: null });
+  await act(async () => Dimensions.set({ window: { ...before, fontScale } }));
+  const styleOf = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style);
+  expect([styleOf('scheduled-actions').flexDirection, styleOf('add-to-calendar').flex, styleOf('view-on-map').flex]).toEqual([direction, calendar, map]);
+  // «kalender» er 67,5 bredt, og knappen er 230 inni på den smaleste telefonen.
+  expect(67.5 * screen.getByText('Legg til i kalender').props.maxFontSizeMultiplier).toBeLessThanOrEqual(230);
+  await act(async () => Dimensions.set({ window: before }));
 });
