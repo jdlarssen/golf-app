@@ -7,8 +7,8 @@ import { TopBar } from '@/components/ui/TopBar';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Card } from '@/components/ui/Card';
 import { Banner } from '@/components/ui/Banner';
-import { SubmitButton } from '@/components/ui/SubmitButton';
-import { submitIdea } from './actions';
+import { isUuid } from '@/lib/url/isUuid';
+import { IdeaForm } from './IdeaForm';
 
 // #984: Foreslå en idé — lean feedback-boks. Gated på innlogget (ikke admin).
 // Admin-only versjon av håndtaket er /admin/ideer.
@@ -19,6 +19,7 @@ type SearchParams = Promise<{
   sent?: string | string[];
   error?: string | string[];
   bane?: string | string[];
+  form?: string | string[];
 }>;
 
 export default async function ForeslaaIdePage({
@@ -40,6 +41,9 @@ export default async function ForeslaaIdePage({
 
   const sent = first(sp.sent) === '1';
   const errorCode = first(sp.error);
+  // A new form gets a new id. After a failed try the next one keeps the id it had.
+  const failedForm = first(sp.form);
+  const formId = failedForm && isUuid(failedForm) ? failedForm : crypto.randomUUID();
 
   // Banens navn fra sluggen. Ingen treff eller en feil gir tomt felt, som før.
   const courseSlug = first(sp.bane);
@@ -75,45 +79,7 @@ export default async function ForeslaaIdePage({
 
       {!sent && (
         <Card>
-          <form action={submitIdea}>
-            {/* #2277: lets submitIdea tell an untouched prefill from an idea
-                and keep ?bane on its error redirect. */}
-            {courseSlug && <input type="hidden" name="bane" value={courseSlug} />}
-            {prefill && <input type="hidden" name="prefill" value={prefill} />}
-            <div className="space-y-4">
-              <div>
-                <label
-                  htmlFor="idea-text"
-                  className="block font-sans text-sm font-medium text-text mb-2"
-                >
-                  {t('fieldLabel')}
-                </label>
-                <textarea
-                  id="idea-text"
-                  name="text"
-                  rows={5}
-                  maxLength={2000}
-                  placeholder={t('fieldPlaceholder')}
-                  defaultValue={prefill}
-                  className="w-full resize-none rounded-xl border border-border bg-bg px-4 py-3 font-sans text-sm text-text placeholder:text-muted focus:ring-2 focus:ring-primary/30 leading-relaxed"
-                  aria-describedby={courseSlug ? 'idea-helper' : 'idea-helper idea-public'}
-                />
-                <p id="idea-helper" className="mt-1.5 font-sans text-xs text-muted">
-                  {t('fieldHelper')}
-                </p>
-                {/* Ideas are published openly on GitHub; a course report is not. */}
-                {!courseSlug && (
-                  <p id="idea-public" className="mt-1.5 font-sans text-xs font-medium text-text">
-                    {t('publicNotice')}
-                  </p>
-                )}
-              </div>
-
-              <SubmitButton className="w-full" pendingLabel={t('submitPending')}>
-                {t('submitLabel')}
-              </SubmitButton>
-            </div>
-          </form>
+          <IdeaForm formId={formId} courseSlug={courseSlug} prefill={prefill} />
         </Card>
       )}
 

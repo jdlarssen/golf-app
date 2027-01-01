@@ -4480,6 +4480,8 @@
     "sentFollowUp": "Vi ser på alle forslag. Bygger vi ditt, får du beskjed.",
     "errorEmpty": "Du må skrive noe før du sender inn.",
     "errorRate": "Du har sendt inn mange ideer det siste døgnet. Prøv igjen i morgen.",
+    "errorSend": "Klarte ikke å sende. Prøv igjen.",
+    "errorAlreadySent": "Det du sendte først, er kommet fram. Trykk «Send inn» igjen hvis du vil sende dette også.",
     "publicNotice": "Idéen din legges ut åpent på GitHub, uten navnet ditt. Alle kan lese den. Skriv ikke inn e-post, telefonnummer eller andre personopplysninger.",
     "coursePrefill": "Om banen {name}: "
   },
