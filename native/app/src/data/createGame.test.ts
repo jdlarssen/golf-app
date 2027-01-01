@@ -892,6 +892,14 @@ describe('publishGame', () => {
       const result = await publish(openDraft({ signupDeadlineAt: inDays(30) }));
       expect(result).toMatchObject({ ok: false, error: 'signup_deadline_after_tee_off' });
     });
+
+    // #3199: fristen kan gå ut mens arrangøren fyller ut resten.
+    it('en frist som er gått ut, stoppes før noe skrives', async () => {
+      const { queryStub, routeFrom } = mocks();
+      routeFrom({ formats: [queryStub(ACTIVE_FORMAT)] });
+      const result = await publish(openDraft({ signupDeadlineAt: new Date(Date.now() - 60_000).toISOString() }));
+      expect(result).toMatchObject({ ok: false, error: 'signup_deadline_passed' });
+    });
   });
 
   // #3097: en gjesterad stoppes av 0115 for en innlogget klient, så den går til

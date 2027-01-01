@@ -56,6 +56,7 @@ export function SeatsAndDeadlineCard({ state, kicker = true }: { state: GameForm
     registrationCapForSave: cap,
     setRegistrationCap,
     signupDeadline,
+    signupDeadlineBlocked,
     setSignupDeadline,
     waitlistEnabled,
     setWaitlistEnabled,
@@ -74,6 +75,11 @@ export function SeatsAndDeadlineCard({ state, kicker = true }: { state: GameForm
   // U13: the server refuses it too; this line says why before the tap.
   const deadlineAfterTeeOff =
     deadlineAt !== null && teeOffAt !== null && new Date(deadlineAt) > new Date(teeOffAt);
+  const deadlineProblem = deadlineAfterTeeOff
+    ? t('deadlineAfterTeeOff')
+    : signupDeadlineBlocked
+      ? t('deadlinePassed')
+      : null;
 
   return (
     <>
@@ -147,13 +153,13 @@ export function SeatsAndDeadlineCard({ state, kicker = true }: { state: GameForm
             </span>{' '}
             <span
               className={`mt-0.5 block font-sans text-xs leading-[normal] ${
-                deadlineAfterTeeOff ? 'font-semibold text-warning-text' : 'text-muted'
+                deadlineProblem ? 'font-semibold text-warning-text' : 'text-muted'
               }`}
             >
               {deadlineText
                 ? deadlineText.charAt(0).toLocaleUpperCase(locale) + deadlineText.slice(1)
                 : t('deadlineNone')}
-              {deadlineAfterTeeOff ? ` · ${t('deadlineAfterTeeOff')}` : ''}
+              {deadlineProblem ? ` · ${deadlineProblem}` : ''}
             </span>
           </span>{' '}
           <span className="shrink-0 font-sans text-[13px] leading-[normal] font-semibold text-primary">

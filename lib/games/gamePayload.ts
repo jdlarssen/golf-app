@@ -23,6 +23,7 @@ import { organizerCapBounds } from '@/lib/wizard/fitsPlayerCount';
 import { FULL_ROUND, type HoleRange } from '@/lib/scoring/holeSegment';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
 import { hcpAllowanceInPlay } from './hcpAllowance';
+import { isSignupClosed } from './signupClosed';
 import { defaultMatchAllowancePct, defaultTeamHandicapPct, offersNgfWeighting } from './formatSetupDefaults';
 import {
   MAX_TEAM_FORMAT_PLAYERS,
@@ -251,11 +252,14 @@ export type GameValidationErrorCode =
   // - bad_registration_cap: the organiser's cap outside `organizerCapBounds`.
   // - bad_signup_deadline: a deadline that is not a datetime.
   // - signup_deadline_after_tee_off: the deadline lies after the tee-off (U13).
+  // - signup_deadline_passed: the deadline has gone out, so the signup would be
+  //   closed from the start (#3199).
   // - registration_cap_below_held: «Rediger» set a cap below the seats already
   //   taken (U12); nobody is put off the list.
   | 'bad_registration_cap'
   | 'bad_signup_deadline'
   | 'signup_deadline_after_tee_off'
+  | 'signup_deadline_passed'
   | 'registration_cap_below_held'
   // #2479: a team's name on a team card outside 3-40 characters.
   | 'team_name_too_short'
@@ -2887,4 +2891,14 @@ export function signupDeadlineAfterTeeOff(
 ): boolean {
   if (signupDeadline == null || scheduledTeeOffAt == null) return false;
   return new Date(signupDeadline).getTime() > new Date(scheduledTeeOffAt).getTime();
+}
+
+/**
+ * #3199: a round is never published with a deadline that has gone out, and a
+ * deadline is never moved there. The caller leaves one that stands as it was
+ * alone, so a round whose signup closed on time can still be edited. When the
+ * signup closes is `signupClosure`'s rule.
+ */
+export function signupDeadlinePassed(signupDeadline: string | null, now: Date = new Date()): boolean {
+  return isSignupClosed({ signup_deadline: signupDeadline }, now);
 }

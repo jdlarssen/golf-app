@@ -14,8 +14,10 @@ import { findForeignGuestIds } from '@/lib/games/guestOwnership';
 import { asTeeChoice, formPlayerTeeBox, teeChoiceToDb } from '@/lib/games/teeChoice';
 import {
   buildGameInsertPayload,
+  formatOsloDateTimeLocal,
   sentMiniCupSeats,
   signupDeadlineAfterTeeOff,
+  signupDeadlinePassed,
   resolveTeeOffForSave,
   parsePrizesFromFormData,
 } from '@/lib/games/gamePayload';
@@ -142,7 +144,7 @@ async function updateGameInternal(
   const { data: existing, error: existingError } = await supabase
     .from('games')
     .select(
-      'status, game_mode, mode_config, is_round_card, tournament_id, league_round_id, source_game_id, group_id, scheduled_tee_off_at, timezone, course_id, tee_box_id, prizes, created_by, hole_from, hole_to, registration_cap, tournaments(status)',
+      'status, game_mode, mode_config, is_round_card, tournament_id, league_round_id, source_game_id, group_id, scheduled_tee_off_at, timezone, course_id, tee_box_id, prizes, created_by, hole_from, hole_to, registration_cap, signup_deadline, tournaments(status)',
     )
     .eq('id', gameId)
     .maybeSingle();
@@ -271,6 +273,15 @@ async function updateGameInternal(
   // where both are known: one save can move them both.
   if (signupDeadlineAfterTeeOff(payload.signup_deadline, scheduledTeeOffAt)) {
     return { error: 'signup_deadline_after_tee_off' };
+  }
+  // #3199: compared as the form shows it, which has no seconds.
+  const local = (iso: string | null) => (iso ? formatOsloDateTimeLocal(iso) : '');
+  const deadlineMoved = local(payload.signup_deadline) !== local(existing.signup_deadline);
+  if (
+    (mode === 'publish' || (mode === 'update_scheduled' && deadlineMoved)) &&
+    signupDeadlinePassed(payload.signup_deadline)
+  ) {
+    return { error: 'signup_deadline_passed' };
   }
   // Side-tournament config (parsed up front; persisted below only if the row
   // is still in an editable state).

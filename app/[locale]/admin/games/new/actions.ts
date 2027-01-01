@@ -10,6 +10,7 @@ import { asTeeChoice, formPlayerTeeBox, teeChoiceToDb } from '@/lib/games/teeCho
 import {
   buildGameInsertPayload,
   signupDeadlineAfterTeeOff,
+  signupDeadlinePassed,
   resolveTeeOffForSave,
   parsePrizesFromFormData,
   teeOffZoneFromForm,
@@ -219,6 +220,10 @@ async function createGameInternal(
   // #2482 (U13): the signup deadline lies before the tee-off.
   if (signupDeadlineAfterTeeOff(payload.signup_deadline, scheduledTeeOffAt)) {
     return { error: 'signup_deadline_after_tee_off' };
+  }
+  // #3199: a draft can wait; its deadline is checked when it is published.
+  if (mode === 'publish' && signupDeadlinePassed(payload.signup_deadline)) {
+    return { error: 'signup_deadline_passed' };
   }
 
   // Side-tournament config. Master toggle gates the LD/CTP counts; when off,

@@ -1534,3 +1534,29 @@ describe('createGameDraft — holes (#3198)', () => {
     ).resolves.toEqual({ error: 'bad_side_ld_holes' });
   });
 });
+
+// #3199: a deadline that has gone out closes the signup the second the round is published.
+describe('a signup deadline in the past', () => {
+  const form = () => fullPublishFormData({ registration_mode: 'open', signup_deadline: '2020-01-01T09:00' });
+  const inserted = () => supabaseMock.__fromCalls.some((c) => c.table === 'games' && c.method === 'insert');
+
+  it('stops the publish before anything is written', async () => {
+    supabaseMock = buildSupabaseMock([{ data: { is_admin: true }, error: null }]);
+    signIn('admin-1');
+    const { createAndPublishGame } = await import('./actions');
+    expect(await createAndPublishGame(form())).toEqual({ error: 'signup_deadline_passed' });
+    expect(inserted()).toBe(false);
+  });
+
+  it('does not stop a draft: the deadline is checked when it is published', async () => {
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null },
+      { data: { id: 'draft-1' }, error: null },
+      { data: null, error: null },
+    ]);
+    signIn('admin-1');
+    const { createGameDraft } = await import('./actions');
+    await expect(createGameDraft(form())).rejects.toBeInstanceOf(RedirectError);
+    expect(inserted()).toBe(true);
+  });
+});
