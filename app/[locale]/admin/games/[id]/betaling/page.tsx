@@ -7,6 +7,7 @@ import { TopBar } from '@/components/ui/TopBar';
 import { MiniRibbon } from '@/components/ui/MiniRibbon';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { paymentRoster } from '@/lib/games/payments';
+import { isUuid } from '@/lib/url/isUuid';
 import type { AppLocale } from '@/i18n/routing';
 import { BetalingClient, type BetalingPlayer } from './BetalingClient';
 
@@ -36,11 +37,14 @@ export default async function BetalingPage({ params }: { params: Params }) {
   const locale = await getLocale();
   const t = await getTranslations('admin.game.betaling');
 
-  const { data: game } = await supabase
+  if (!isUuid(id)) notFound();
+
+  const { data: game, error: gameError } = await supabase
     .from('games')
     .select('id, name, status, entry_fee_kr, payment_link, courses(name)')
     .eq('id', id)
-    .single<GameRow>();
+    .maybeSingle<GameRow>();
+  if (gameError) throw gameError;
   if (!game) notFound();
 
   // #2749: lista og reglene bak den er kjernens, som appens «Hvem har betalt?».

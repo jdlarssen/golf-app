@@ -19,6 +19,8 @@ import type { AppLocale } from '@/i18n/routing';
 import { formatShortOsloDateWithYearLocale } from '@/lib/i18n/format';
 import { canCancelWithNotice } from '@/lib/games/gameCancellation';
 import { loadCancellationRecipients } from '@/lib/games/gameCancellation.server';
+import { throwOnReadError } from '@/lib/supabase/throwOnReadError';
+import { isUuid } from '@/lib/url/isUuid';
 import { deleteGame } from './actions';
 import { CancelRoundConfirm } from './CancelRoundConfirm';
 
@@ -39,11 +41,6 @@ type GameRow = {
   source_game_id: string | null;
   courses: { name: string } | null;
 };
-
-/** Audit 2026-11-20: the first read error, thrown to the route's error screen. */
-function throwOnReadError(...results: { error: unknown }[]): void {
-  for (const r of results) if (r.error) throw r.error;
-}
 
 export default async function DeleteGamePage({
   params,
@@ -69,7 +66,9 @@ export default async function DeleteGamePage({
   // Self-gate for Fase 4 chunk 2 layout-loosening (#223).
   const ctx = await requireAdmin(supabase);
 
-  const { data: game } = await supabase
+  if (!isUuid(id)) notFound();
+
+  const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
       'id, name, status, scheduled_tee_off_at, timezone, started_at, ended_at, created_at, tournament_id, league_round_id, source_game_id, courses(name)',
@@ -77,6 +76,7 @@ export default async function DeleteGamePage({
     .eq('id', id)
     .maybeSingle<GameRow>();
 
+  if (gameError) throw gameError;
   if (!game) notFound();
   // #3174: as in `deleteGame`.
   if (game.source_game_id) redirect({ href: `/admin/games/${id}?error=derived_match_locked`, locale });

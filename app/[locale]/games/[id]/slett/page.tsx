@@ -21,6 +21,8 @@ import { CancelRoundConfirm } from '@/app/[locale]/admin/games/[id]/slett/Cancel
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { canCancelWithNotice } from '@/lib/games/gameCancellation';
 import { loadCancellationRecipients } from '@/lib/games/gameCancellation.server';
+import { throwOnReadError } from '@/lib/supabase/throwOnReadError';
+import { isUuid } from '@/lib/url/isUuid';
 
 /**
  * Creator-facing «Slett spill»-flate (#428) — the non-admin mirror of the admin
@@ -76,7 +78,9 @@ export default async function CreatorDeleteGamePage({
   // leaves the one who cancels off the recipients.
   const ctx = await requireAdminOrCreator(supabase, id);
 
-  const { data: game } = await supabase
+  if (!isUuid(id)) notFound();
+
+  const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
       'id, name, status, scheduled_tee_off_at, timezone, created_at, tournament_id, league_round_id, source_game_id, courses(name)',
@@ -84,6 +88,7 @@ export default async function CreatorDeleteGamePage({
     .eq('id', id)
     .maybeSingle<GameRow>();
 
+  if (gameError) throw gameError;
   if (!game) notFound();
 
   // Creator delete is limited to games that haven't started (eier-beslutning).
@@ -143,6 +148,7 @@ export default async function CreatorDeleteGamePage({
       .select('id', { count: 'exact', head: true })
       .eq('game_id', id),
   ]);
+  throwOnReadError(gpRes, scoresRes);
 
   const playerCount = gpRes.count ?? 0;
   const scoreCount = scoresRes.count ?? 0;

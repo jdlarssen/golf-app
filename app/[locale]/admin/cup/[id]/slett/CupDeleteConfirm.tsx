@@ -11,6 +11,7 @@ import { SubmitButton } from '@/components/ui/SubmitButton';
 import { SmartLink } from '@/components/ui/SmartLink';
 import { deleteTournament } from '@/lib/cup/actions';
 import { planTournamentGameDeletion } from '@/lib/cup/tournamentGameDeletion';
+import { isUuid } from '@/lib/url/isUuid';
 
 export type CupDeleteVariant = 'admin' | 'club';
 
@@ -29,9 +30,11 @@ export async function CupDeleteConfirm({
   variant: CupDeleteVariant;
   errorCode?: string;
 }) {
+  if (!isUuid(tournamentId)) notFound();
+
   const [supabase, t] = await Promise.all([getServerClient(), getTranslations('cup')]);
 
-  const { data: cup } = await supabase
+  const { data: cup, error: cupError } = await supabase
     .from('tournaments')
     .select('id, name, status, team_1_name, team_2_name, group_id')
     .eq('id', tournamentId)
@@ -44,6 +47,7 @@ export async function CupDeleteConfirm({
       group_id: string | null;
     }>();
 
+  if (cupError) throw cupError;
   if (!cup) notFound();
 
   // #1441 (owner-QA finding A): forhåndsviser nøyaktig samme regel som

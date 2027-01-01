@@ -8,6 +8,7 @@ import { TopBar } from '@/components/ui/TopBar';
 import { BrassRibbon } from '@/components/ui/BrassRibbon';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { SmartLink } from '@/components/ui/SmartLink';
+import { isUuid } from '@/lib/url/isUuid';
 import { withdrawInvitation } from '../../../actions';
 
 type Params = Promise<{ id: string }>;
@@ -26,11 +27,14 @@ export default async function WithdrawInvitationPage({
   const t = await getTranslations('admin.players.withdrawInvitation');
   const tNav = await getTranslations('admin.nav');
 
-  const { data: inv } = await supabase
+  if (!isUuid(id)) notFound();
+
+  const { data: inv, error: invError } = await supabase
     .from('invitations')
     .select('id, email, accepted_at')
     .eq('id', id)
     .maybeSingle();
+  if (invError) throw invError;
   if (!inv) notFound();
   if (inv.accepted_at) {
     redirect({ href: '/admin/spillere?error=withdraw_failed', locale });
