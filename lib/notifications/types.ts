@@ -260,6 +260,8 @@ const teamMemberWithdrewSchema = z.object({
   // nullable: buildNotificationText fills the locale fallback at render time (#583).
   withdrawn_player_name: z.string().min(1).nullable().optional(),
   team_name: z.string().min(1).nullable().optional(),
+  // #3192: a no to the invitation. Absent when a player who had said yes withdrew.
+  said_no: z.boolean().optional(),
 });
 
 // deliver_reminder: spilleren har registrert alle 18 hull men ikke levert
