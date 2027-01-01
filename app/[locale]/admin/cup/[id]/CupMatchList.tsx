@@ -70,6 +70,7 @@ export async function CupMatchList({
   team1Name,
   team2Name,
   cupActive,
+  leftBehind,
   viewer,
 }: {
   tournamentId: string;
@@ -87,6 +88,8 @@ export async function CupMatchList({
    * igjen på en signert cup og svarte med en melding om å starte cupen.
    */
   cupActive: boolean;
+  /** The matches their round started without (`leftBehindMatches`): no swap, as in the app. */
+  leftBehind: ReadonlySet<string>;
   /**
    * #2202: the signed-in viewer from the route's cup gate. `cupMatchHref` says
    * where a match card leads for them.
@@ -115,14 +118,15 @@ export async function CupMatchList({
   );
 
   /**
-   * Valgene for ett match-kort. Bunten (host + avledede, #1441 D3) løses fra
+   * Valgene for ett match-kort, `null` når matchen ikke kan få bytte. Bunten (host + avledede, #1441 D3) løses fra
    * snapshotet — arrangøren skal kunne bytte fra hvilket som helst kort i
    * bunten, og reserven må ikke allerede stå i NOEN av buntens matcher.
    */
   function swapOptionsFor(match: CupMatchSummary): {
     outOptions: SwapPlayerOption[];
     inOptions: SwapPlayerOption[];
-  } {
+  } | null {
+    if (match.status !== 'scheduled' || match.neverPlayed === true || leftBehind.has(match.gameId)) return null;
     const root = match.sourceGameId ?? match.gameId;
     const bundle = matches.filter(
       (x) => (x.sourceGameId ?? x.gameId) === root,
@@ -236,8 +240,7 @@ export async function CupMatchList({
             // registrert trekk får ikke byttet inn noen. Serveren avviser det
             // uansett (`match_has_withdrawal`) — dette skjuler bare knappen.
             const hasWithdrawal = m.withdrawal != null || m.soloPlayOn != null;
-            const swap =
-              m.status === 'scheduled' && !hasWithdrawal && m.neverPlayed !== true ? swapOptionsFor(m) : null;
+            const swap = hasWithdrawal ? null : swapOptionsFor(m);
             // Fourball-valget: arrangøren kan snu «makkeren spiller alene» helt
             // fram til kampen starter (E4).
             // #1814: uten et registrert valg finnes ingen `soloPlayOn` å lese

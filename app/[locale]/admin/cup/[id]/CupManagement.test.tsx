@@ -34,6 +34,7 @@ vi.mock('next/server', async (original) => ({ ...(await original<object>()), aft
 
 import { CupManagement } from './CupManagement';
 import { CupActionsSection } from './CupActionsSection';
+import { CupMatchList } from './CupMatchList';
 
 function elements(node: ReactNode): ReactElement<Record<string, unknown>>[] {
   if (Array.isArray(node)) return node.flatMap(elements);
@@ -59,7 +60,8 @@ it.each([
 /** #3174: the round of 'a' is being played, and the page is only open to those who run the cup. */
 it('a match its round started without is started when the page has been sent', async () => {
   after.mockClear();
-  await CupManagement({ tournamentId: 'cup', variant: 'club' });
+  const page = elements(await CupManagement({ tournamentId: 'cup', variant: 'club' }));
+  expect(page.find((el) => el.type === CupMatchList)?.props.leftBehind).toEqual(new Set(['a']));
   expect(startRestOfRound).not.toHaveBeenCalled();
   for (const [task] of after.mock.calls) await task();
   expect(startRestOfRound.mock.calls.map(([, roundId]) => roundId)).toEqual(['card']);
