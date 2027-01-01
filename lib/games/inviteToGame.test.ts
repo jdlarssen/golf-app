@@ -75,6 +75,7 @@ vi.mock('@/lib/supabase/admin', () => ({
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
+import { inviteNoticeId } from '@/lib/notifications/inviteNoticeId';
 import { revalidateTag } from 'next/cache';
 import {
   addExistingPlayerToGameCore,
@@ -639,22 +640,45 @@ describe('`once`: the addresses of a new round, sent again by a second try', () 
     expect(idOf(other.client)).toBeUndefined();
   });
 
+  const count = (n: number) => ({ data: null, error: null, count: n }) as QueryResult;
+  const account = { data: { id: RECIPIENT_ID }, error: null };
+  const nobody = { data: null, error: null };
+  const joined = (client: ReturnType<typeof buildSupabaseMock>) =>
+    client.__fromCalls.some((c) => c.method === 'insert' && c.table === 'game_players');
+
   it('a known player is told once', async () => {
-    adminSupabaseMock = buildSupabaseMock([{ data: { id: RECIPIENT_ID }, error: null }]);
-    await invite([gameRow(), { data: null, error: null }], { once: true });
+    adminSupabaseMock = buildSupabaseMock([account, count(0), count(0)]);
+    const { client } = await invite([gameRow(), nobody], { once: true });
+    expect(joined(client)).toBe(true);
     expect(notifyInvitedToGameMock).toHaveBeenCalledWith(expect.objectContaining({ once: true }));
   });
 
+  it('a known player who has been told and has left the round is not put back', async () => {
+    adminSupabaseMock = buildSupabaseMock([account, count(0), count(1)]);
+    const { client, result } = await invite([gameRow(), nobody], { once: true });
+    expect(result).toEqual({ ok: true, kind: 'added', email: 'ny@example.com' });
+    expect(joined(client)).toBe(false);
+    expect(notifyInvitedToGameMock).not.toHaveBeenCalled();
+    // The notification of this round, not of one that was deleted.
+    const asked = adminSupabaseMock.__fromCalls.find((c) => c.table === 'notifications' && c.method === 'eq');
+    expect(asked?.args).toEqual(['id', inviteNoticeId(GAME_ID, undefined, RECIPIENT_ID)]);
+  });
+
+  it('when it cannot be read who has been told, nobody is put in or told', async () => {
+    adminSupabaseMock = buildSupabaseMock([account, count(0), { data: null, error: { message: 'down' } }]);
+    await expect(invite([gameRow(), nobody], { once: true })).rejects.toBeTruthy();
+    expect(notifyInvitedToGameMock).not.toHaveBeenCalled();
+  });
+
   it.each([
-    ['a known player', { data: { id: RECIPIENT_ID }, error: null }],
-    ['an unknown address', { data: null, error: null }],
-  ])('the round is full because the first try filled it: %s who is in is no failure', async (_label, account) => {
-    const full = { data: null, error: null, count: 40 } as QueryResult;
+    ['a known player', account, [count(1), count(0)], [count(0), count(0)]],
+    ['an unknown address', nobody, [count(1)], [count(0)]],
+  ])('the round is full because the first try filled it: %s who is in is no failure', async (_label, who, reached, not) => {
     const game = gameRow({ game_mode: 'best_ball' });
-    adminSupabaseMock = buildSupabaseMock([account, { data: null, error: null, count: 1 } as QueryResult]);
-    expect((await invite([game, full], { once: true })).result).toMatchObject({ ok: true });
-    adminSupabaseMock = buildSupabaseMock([account, { data: null, error: null, count: 0 } as QueryResult]);
-    expect((await invite([game, full], { once: true })).result).toEqual({ ok: false, reason: 'game_full' });
+    adminSupabaseMock = buildSupabaseMock([who, ...reached]);
+    expect((await invite([game, count(40)], { once: true })).result).toMatchObject({ ok: true });
+    adminSupabaseMock = buildSupabaseMock([who, ...not]);
+    expect((await invite([game, count(40)], { once: true })).result).toEqual({ ok: false, reason: 'game_full' });
     expect(sendInviteNotificationMock).not.toHaveBeenCalled();
     expect(notifyInvitedToGameMock).not.toHaveBeenCalled();
   });

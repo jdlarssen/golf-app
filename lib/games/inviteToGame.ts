@@ -10,6 +10,7 @@ import { isKnockoutPlayerTwice, KNOCKOUT_PLAYER_TWICE } from '@/lib/knockout/bal
 import { getInviteEligibleIds } from '@/lib/games/inviteEligibility';
 import { findForeignGuestIds } from '@/lib/games/guestOwnership';
 import { joinTeeGenders } from '@/lib/games/joinTeeGenders';
+import { inviteNoticeId } from '@/lib/notifications/inviteNoticeId';
 import { notifyInvitedToGame } from '@/lib/notifications/notifyInvitedToGame';
 import { sendInviteNotification } from '@/lib/mail/inviteNotification';
 import {
@@ -127,6 +128,7 @@ type GameSnapshot = {
   group_id: string | null;
   mode_config: { team_size?: number } | null;
   tournament_id: string | null;
+  created_at: string;
 } & BundleLinks;
 
 // #2321: the address rule moved to `lib/games/inviteEmail.ts` so the wizard
@@ -205,12 +207,11 @@ export async function inviteEmailToGameCore(params: {
     coPlayerIds: params.coPlayerIds,
   });
 
-  if (full) {
-    // The first try may have taken the last places itself.
-    return (await reachedBefore({ gameId, email, userId: existingUser?.id }))
-      ? { ok: true, kind: existingUser ? 'added' : 'sent', email }
-      : { ok: false, reason: 'game_full' };
+  // Before the full check: the first try may have taken the last places itself.
+  if (once && (await reachedBefore({ game, email, userId: existingUser?.id }))) {
+    return { ok: true, kind: existingUser ? 'added' : 'sent', email };
   }
+  if (full) return { ok: false, reason: 'game_full' };
 
   if (existingUser) {
     return addExistingUser({
@@ -251,19 +252,27 @@ function onceInvitationId(gameId: string, email: string): string {
   return stableId(['invitation', gameId, email]);
 }
 
-/** True when an earlier try gave the address its place or its invitation (`once`). */
+/**
+ * True when an earlier try reached the address (`once`): it has its place or its
+ * invitation, or its player has been told. A player who was told and is not in
+ * the round has left it, and is not put back. A failed read throws.
+ */
 async function reachedBefore(args: {
-  gameId: string;
+  game: GameSnapshot;
   email: string;
   userId: string | undefined;
 }): Promise<boolean> {
-  const { gameId, email, userId } = args;
+  const { game, email, userId } = args;
   const admin = getAdminClient();
   const head = { count: 'exact', head: true } as const;
-  const { count } = userId
-    ? await admin.from('game_players').select('user_id', head).eq('game_id', gameId).eq('user_id', userId)
-    : await admin.from('invitations').select('id', head).eq('id', onceInvitationId(gameId, email));
-  return (count ?? 0) > 0;
+  const answers = userId
+    ? await Promise.all([
+        admin.from('game_players').select('user_id', head).eq('game_id', game.id).eq('user_id', userId),
+        admin.from('notifications').select('id', head).eq('id', inviteNoticeId(game.id, game.created_at, userId)),
+      ])
+    : [await admin.from('invitations').select('id', head).eq('id', onceInvitationId(game.id, email))];
+  for (const { error } of answers) if (error) throw error;
+  return answers.some(({ count }) => (count ?? 0) > 0);
 }
 
 /**
@@ -654,7 +663,7 @@ async function loadGameForInvite(
 ): Promise<GameSnapshot | null> {
   const { data, error } = await client
     .from('games')
-    .select('id, name, status, game_mode, group_id, mode_config, is_round_card, source_game_id, tournament_id')
+    .select('id, name, status, game_mode, group_id, mode_config, is_round_card, source_game_id, tournament_id, created_at')
     .eq('id', gameId)
     .maybeSingle<GameSnapshot>();
 

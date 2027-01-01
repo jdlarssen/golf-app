@@ -57,9 +57,9 @@ export async function notifyRosterInvites(params: {
 
   const { data: game, error: gameError } = await admin
     .from('games')
-    .select('status, created_by')
+    .select('status, created_by, created_at')
     .eq('id', gameId)
-    .maybeSingle<{ status: GameStatus; created_by: string | null }>();
+    .maybeSingle<{ status: GameStatus; created_by: string | null; created_at: string }>();
   if (gameError) throw gameError;
   if (!game) return { ok: false, reason: 'not_found' };
   // Samme lås som «Inviter»: et invite-varsel etter start peker på en runde
@@ -88,6 +88,8 @@ export async function notifyRosterInvites(params: {
     .select('user_id')
     .eq('kind', 'invite')
     .eq('payload->>game_id', gameId)
+    // A round made again with the same id is another round.
+    .gte('created_at', game.created_at)
     .in('user_id', candidates)
     .returns<{ user_id: string }[]>();
   if (alreadyError) throw alreadyError;
