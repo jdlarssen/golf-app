@@ -1,6 +1,6 @@
 # Visjon og planleggingsløk for Tørny
 
-Eies av Jørgen. Godkjent 2026-09-15, revidert 2026-09-16 (strategisamtale). Endres kun via PR han har sett.
+Eies av Jørgen. Godkjent 2026-09-15, revidert 2026-09-16 og 2027-01-01 (strategisamtaler). Endres kun via PR han har sett.
 
 ## Visjon (ses på én gang i året)
 
@@ -54,8 +54,30 @@ arrangerte eller spilte. Det kan ikke pyntes på ved at Jørgen arrangerer mer e
 Målestokk 2026-09-16 (prod): 31 fullførte spill siden mai 2026, **0 helt uten Jørgen**. Det ene spillet
 en annen opprettet (juni) var på Jørgens oppfordring.
 
+**Telleregelen (2027-01-01).** Et spill teller når alt dette stemmer:
+
+1. Spillet er fullført, og minst to har spilt.
+2. Jørgen har verken satt opp spillet eller spilt i det.
+3. Spillet hører ikke til en liga eller en cup som Jørgen har satt opp.
+4. Jørgen har ikke bedt noen sette det opp. Det vises ikke i tallene, så han sier fra selv.
+
+En cup eller et sluttspill teller som ett spill, når hele er avsluttet. Det teller ikke når Jørgen har
+satt opp eller spilt noen av matchene. Arrangøren er den som satte opp spillet, cupen eller
+sluttspillet. I en liga er det den som laget ligaen, ikke spilleren som startet runden, og hver
+ligarunde teller som ett spill.
+
+Alle spill siden mai 2026 teller med, også mot Q2-målet. Uten regelen ville runder i Vinterligaen der
+Jørgen ikke spilte, telt med, fordi spillerne starter dem selv. Én stor cup kunne også gitt alle de ti
+spillene.
+
+Målestokk 2027-01-01 (prod), etter telleregelen: **6 spill, fra 1 arrangør.** En cup som en annen har
+laget, er ikke med, fordi Jørgen satte opp matchene. Mot Q2-målet mangler fire spill og to arrangører.
+Planen står i [`roadmap.md`](roadmap.md) under «Flere arrangører».
+
 Tallet skal stå i Sekretariatets nøkkeltall (oktober-målet i roadmapen) og rapporteres av retroen ved
 siden av månedsmålet. Sesongen i Norge er stille oktober–mars; reisegolf kan flytte tallet i vinter,
 ellers er det en vårtest. Q2-målet «Liv laga» er det første målet som måles på dette tallet.
 
 Kilde: `admin_key_metrics()` → `months[].without_admin` og `livstegn_total` (Nøkkeltall i Sekretariatet).
+Nøkkeltallene følger ikke telleregelen ennå, så tallet der er for høyt. De viser heller ikke antall
+arrangører. Å rette det krever en migrasjon i prod. Eieren blir spurt om den for seg.
