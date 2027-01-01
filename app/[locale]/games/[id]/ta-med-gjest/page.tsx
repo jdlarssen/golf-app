@@ -275,17 +275,22 @@ function GuestCard({
         >
           {initialsOf(guest.name)}
         </span>
-        <span className="min-w-0 grow">
-          <span className="block truncate font-sans text-[15px] font-semibold text-text">{guest.name}</span>
-          <span className="block font-sans text-xs text-muted tabular-nums">{labels.meta}</span>
-        </span>
-        <span
-          data-testid="bring-guest-status"
-          className={`inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-full px-2.5 font-sans text-[11px] font-semibold ${
-            guest.status === 'approved' ? 'bg-primary-soft text-success-text' : 'bg-warning-soft text-warning-text'
-          }`}
-        >
-          {labels.chip}
+        {/* The status goes under the name when the two do not fit side by side. */}
+        <span className="flex min-w-0 grow flex-wrap items-center gap-x-3 gap-y-2">
+          <span className="min-w-0 grow basis-28">
+            <span className="block font-sans text-[15px] font-semibold text-text [overflow-wrap:anywhere]">
+              {guest.name}
+            </span>
+            <span className="block font-sans text-xs text-muted tabular-nums">{labels.meta}</span>
+          </span>
+          <span
+            data-testid="bring-guest-status"
+            className={`inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-full px-2.5 font-sans text-[11px] font-semibold ${
+              guest.status === 'approved' ? 'bg-primary-soft text-success-text' : 'bg-warning-soft text-warning-text'
+            }`}
+          >
+            {labels.chip}
+          </span>
         </span>
       </div>
       <form action={removeAction}>
