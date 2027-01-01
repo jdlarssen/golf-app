@@ -7,11 +7,10 @@ import { requireAdminOrCreator } from '@/lib/admin/auth';
 import {
   addExistingPlayerToGameCore,
   inviteEmailToGameCore,
-  normalizeInviteEmail,
   type InviteOutcome,
-  type InviteRefusal,
 } from '@/lib/games/inviteToGame';
-import { rosterErrorHref, type RosterErrorCode } from '@/lib/games/rosterErrorCodes';
+import { REFUSAL_ERROR, rosterErrorHref } from '@/lib/games/rosterErrorCodes';
+import type { RefusedEmail } from '@/components/ui/EmailInviteForm';
 
 /**
  * Picker-add: legg en eksisterende registrert spiller til et game-roster.
@@ -52,42 +51,12 @@ export async function addExistingPlayerToGame(
   });
 
   if (!result.ok) {
-    // Samme query-kart som e-post-døra under.
+    // Samme koder som e-post-døra under.
     redirect({ href: rosterErrorHref(detailPath, REFUSAL_ERROR[result.reason]), locale });
   }
 
   redirect({ href: `${detailPath}?status=invite_added`, locale });
 }
-
-/**
- * Webbens dør inn til e-post-invitasjonen.
- *
- * Regelen bor i `lib/games/inviteToGame.ts` (#1919) — den flyttet ut da appen
- * skulle få den samme handlingen over `POST /api/games/[id]/invite`, og en
- * kopi ville gitt regelen to hjem (AGENTS trap 4). Igjen her står bare det
- * webben eier: gaten, klienten og oversettelsen fra utfall til query-parameter.
- *
- * Klienten som sendes inn er den RLS-baserte (`getServerClient`), så
- * 0072-policyene står som et andre lag på webbens skrivinger nøyaktig som før.
- * Ruta sender service-role-klienten sin.
- *
- * Query-verdiene under er bruker-synlige (banneret leser dem) og står
- * tegn-for-tegn slik de sto før flyttingen. Merk prefikset: kjernens
- * `invalid_email` er webbens `invite_invalid_email`.
- */
-const REFUSAL_ERROR: Record<InviteRefusal, RosterErrorCode> = {
-  invalid_email: 'invite_invalid_email',
-  disposable_email: 'disposable_email',
-  not_found: 'not_found',
-  game_locked: 'game_locked',
-  cup_roster_locked: 'cup_roster_locked',
-  game_full: 'game_full',
-  invite_not_allowed: 'invite_not_allowed',
-  knockout_player_twice: 'knockout_player_twice',
-  db_players: 'db_players',
-  invite_failed: 'invite_failed',
-  mail_failed: 'mail_failed',
-};
 
 /**
  * Banneret per utfall. Uttømmende, så en ny `kind` feller tsc. `invite_held`:
@@ -99,10 +68,23 @@ const OUTCOME_STATUS: Record<Extract<InviteOutcome, { ok: true }>['kind'], strin
   held: 'invite_held',
 };
 
+/**
+ * Webbens dør inn til e-post-invitasjonen.
+ *
+ * Regelen bor i `lib/games/inviteToGame.ts` (#1919), og appen når den over
+ * `POST /api/games/[id]/invite`. Igjen her står bare det webben eier: gaten,
+ * klienten og oversettelsen fra utfall til svar. Et avslag er svaret til
+ * skjemaet (`EmailInviteForm`), så adressen blir stående der den ble skrevet.
+ *
+ * Klienten som sendes inn er den RLS-baserte (`getServerClient`), så
+ * 0072-policyene står som et andre lag på webbens skrivinger. Ruta sender
+ * service-role-klienten sin.
+ */
 export async function inviteEmailToGame(
   gameId: string,
+  _before: RefusedEmail | null,
   formData: FormData,
-): Promise<void> {
+): Promise<RefusedEmail | null> {
   const locale = await getLocale();
   const supabase = await getServerClient();
   const ctx = await requireAdminOrCreator(supabase, gameId);
@@ -120,20 +102,7 @@ export async function inviteEmailToGame(
     rawEmail,
   });
 
-  if (!result.ok) {
-    // `mail_failed` bærer adressen videre: banneret sier hvem mailen ikke nådde,
-    // så arrangøren kan prøve den samme adressen på nytt. Resten er tilstander
-    // ved runden, ikke ved adressen.
-    const href = rosterErrorHref(detailPath, REFUSAL_ERROR[result.reason]);
-    const email =
-      result.reason === 'mail_failed'
-        ? `&email=${encodeURIComponent(normalizeInviteEmail(rawEmail))}`
-        : '';
-    redirect({ href: `${href}${email}`, locale });
-  }
+  if (!result.ok) return { reason: REFUSAL_ERROR[result.reason], email: rawEmail };
 
-  redirect({
-    href: `${detailPath}?status=${OUTCOME_STATUS[result.kind]}&email=${encodeURIComponent(result.email)}`,
-    locale,
-  });
+  redirect({ href: `${detailPath}?status=${OUTCOME_STATUS[result.kind]}`, locale });
 }

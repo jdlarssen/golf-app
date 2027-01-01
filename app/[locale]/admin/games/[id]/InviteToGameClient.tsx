@@ -2,14 +2,12 @@
 
 import { useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import {
-  addExistingPlayerToGame,
-  inviteEmailToGame,
-} from './inviteToGameActions';
+import { addExistingPlayerToGame } from './inviteToGameActions';
 import { addGuestToGame } from '@/app/[locale]/games/guestPlayerActions';
 import { AddGuestForm } from '@/components/games/AddGuestForm';
 import type { GuestInRound } from '@/components/games/useTypedGuest';
 import type { EarlierGuest } from '@/lib/games/earlierGuests';
+import { EmailInviteForm } from '@/components/ui/EmailInviteForm';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { formatHcpDisplay } from '@/lib/handicap/signFormat';
 import {
@@ -27,15 +25,16 @@ type Props = {
   /** #3174: over «Legg til gjest». */
   earlierGuests: readonly EarlierGuest[] | null;
   inRound: readonly GuestInRound[];
+  /** `inviteRefusalTexts`. */
+  inviteReasons: Record<string, string>;
 };
 
 /**
- * Klient-komponenten for invite-card-en. Eier kun lokal-state for søk og
- * e-post-input; selve add/invite-handlingene går via server-actions bundet
- * til formene under. Begge actions returnerer void og redirecter — vi
- * trenger ingen useTransition eller optimistic state-håndtering.
+ * Klient-komponenten for invite-card-en. Eier kun lokal-state for søk. «Legg til»
+ * går via en server-action som redirecter; e-posten går via siden sin
+ * `EmailInviteScope`, som viser et avslag under feltet.
  */
-export function InviteToGameClient({ gameId, candidates, disabled, earlierGuests, inRound }: Props) {
+export function InviteToGameClient({ gameId, candidates, disabled, earlierGuests, inRound, inviteReasons }: Props) {
   const t = useTranslations('admin.game.invite');
   const locale = useLocale();
   const [search, setSearch] = useState('');
@@ -46,7 +45,6 @@ export function InviteToGameClient({ gameId, candidates, disabled, earlierGuests
   );
 
   const addAction = addExistingPlayerToGame.bind(null, gameId);
-  const inviteAction = inviteEmailToGame.bind(null, gameId);
   const guestAction = addGuestToGame.bind(null, gameId);
 
   return (
@@ -118,25 +116,18 @@ export function InviteToGameClient({ gameId, candidates, disabled, earlierGuests
         <h3 className="mb-2 font-sans text-xs font-semibold text-muted">
           {t('emailHeading')}
         </h3>
-        <form action={inviteAction} className="flex flex-col gap-2 sm:flex-row">
-          <input
-            type="email"
-            name="email"
-            required
-            placeholder={t('emailPlaceholder')}
-            autoComplete="off"
-            disabled={disabled}
-            className="flex-1 rounded-xl border border-border bg-surface px-3.5 py-3 text-text placeholder-muted/70 transition-[border-color,box-shadow] duration-150 focus:border-accent disabled:opacity-50"
-            aria-label={t('emailAriaLabel')}
-          />
-          <SubmitButton
-            disabled={disabled}
-            className="px-4 py-3"
-            pendingLabel={t('sendingBusy')}
-          >
-            {t('sendInviteButton')}
-          </SubmitButton>
-        </form>
+        <EmailInviteForm
+          id="invite-email"
+          className="space-y-2"
+          label={t('emailAriaLabel')}
+          labelHidden
+          placeholder={t('emailPlaceholder')}
+          required
+          disabled={disabled}
+          reasons={inviteReasons}
+          submitLabel={t('sendInviteButton')}
+          pendingLabel={t('sendingBusy')}
+        />
       </div>
 
       <div className="flex items-center gap-3">

@@ -22,6 +22,8 @@ vi.mock('@/lib/supabase/admin', () => ({
       respond: (op) =>
         op.table === 'users'
           ? { data: state.guests.map((id) => ({ id, email: `${id}@example.com` })) }
+          : op.table === 'games'
+          ? { data: [], error: null }
           : { data: [player('Kari', 'T1'), player('Ola', 'T1'), player('Nina')], error: null },
     }).client,
 }));
@@ -45,6 +47,9 @@ vi.mock('@/lib/games/getGameWithPlayers', () => ({
 }));
 
 import { ReopenScorecardButton } from '@/app/[locale]/admin/games/[id]/ReopenScorecardButton';
+import { EmailInviteScope, UntilRefused } from '@/components/ui/EmailInviteForm';
+import { Banner } from '@/components/ui/Banner';
+import { CreatorRosterClient } from './CreatorRosterClient';
 import CreatorSpillerePage from './page';
 
 function elements(node: ReactNode): ReactElement<Record<string, unknown>>[] {
@@ -74,4 +79,17 @@ it('a guest someone else sends for has no form and no address', async () => {
   expect(text).toContain('Bare arrangøren som la til Ola, kan sende resultatet.');
   expect(text).toContain('Nina@example.com');
   expect(text).not.toContain('Ola@example.com');
+});
+
+it('the receipt and the e-mail form stand in the same scope, so a refusal takes the receipt away', async () => {
+  state.source = null;
+  state.status = 'scheduled';
+  state.guests = [];
+  const page = elements(
+    await CreatorSpillerePage({ params: Promise.resolve({ id: 'g1' }), searchParams: Promise.resolve({ status: 'invite_sent' }) }),
+  );
+  const inScope = elements(page.find((el) => el.type === EmailInviteScope)?.props.children as ReactNode);
+  expect(inScope.some((el) => el.type === CreatorRosterClient)).toBe(true);
+  const receipt = elements(inScope.find((el) => el.type === UntilRefused)?.props.children as ReactNode);
+  expect(receipt.filter((el) => el.type === Banner).map((el) => el.props.children)).toEqual(['Invitasjonen er sendt.']);
 });

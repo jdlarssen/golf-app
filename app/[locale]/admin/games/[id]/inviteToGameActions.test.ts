@@ -472,7 +472,7 @@ describe('inviteEmailToGame', () => {
 
     const { inviteEmailToGame } = await import('./inviteToGameActions');
     await expect(
-      inviteEmailToGame(GAME_ID, formData({ email: 'kompis@example.com' })),
+      inviteEmailToGame(GAME_ID, null, formData({ email: 'kompis@example.com' })),
     ).rejects.toBeInstanceOf(RedirectError);
 
     expect(sendInviteNotificationMock).not.toHaveBeenCalled();
@@ -500,7 +500,7 @@ describe('inviteEmailToGame', () => {
 
     const { inviteEmailToGame } = await import('./inviteToGameActions');
     await expect(
-      inviteEmailToGame(GAME_ID, formData({ email: 'NyKompis@Example.com' })),
+      inviteEmailToGame(GAME_ID, null, formData({ email: 'NyKompis@Example.com' })),
     ).rejects.toBeInstanceOf(RedirectError);
 
     // #1169: mailen bærer samme token som invitations-raden — lenken /login
@@ -521,8 +521,7 @@ describe('inviteEmailToGame', () => {
       expiresAt: insertedRow.expires_at,
     });
     expect(notifyInvitedToGameMock).not.toHaveBeenCalled();
-    expect(lastRedirect()).toContain('status=invite_sent');
-    expect(lastRedirect()).toContain('email=nykompis');
+    expect(lastRedirect()).toBe(`/admin/games/${GAME_ID}?status=invite_sent`);
   });
 
   it('ukjent e-post på et utkast: raden lagres, ingen mail, og banneret er invite_held (#2445)', async () => {
@@ -539,7 +538,7 @@ describe('inviteEmailToGame', () => {
 
     const { inviteEmailToGame } = await import('./inviteToGameActions');
     await expect(
-      inviteEmailToGame(GAME_ID, formData({ email: 'NyKompis@Example.com' })),
+      inviteEmailToGame(GAME_ID, null, formData({ email: 'NyKompis@Example.com' })),
     ).rejects.toBeInstanceOf(RedirectError);
 
     expect(
@@ -548,9 +547,7 @@ describe('inviteEmailToGame', () => {
       ),
     ).toBe(true);
     expect(sendInviteNotificationMock).not.toHaveBeenCalled();
-    expect(lastRedirect()).toBe(
-      `/admin/games/${GAME_ID}?status=invite_held&email=nykompis%40example.com`,
-    );
+    expect(lastRedirect()).toBe(`/admin/games/${GAME_ID}?status=invite_held`);
   });
 
   it('idempotent: pending invitation re-sender mail best-effort (ingen ny rad)', async () => {
@@ -575,7 +572,7 @@ describe('inviteEmailToGame', () => {
 
     const { inviteEmailToGame } = await import('./inviteToGameActions');
     await expect(
-      inviteEmailToGame(GAME_ID, formData({ email: 'kompis@example.com' })),
+      inviteEmailToGame(GAME_ID, null, formData({ email: 'kompis@example.com' })),
     ).rejects.toBeInstanceOf(RedirectError);
 
     // Fix B (#686): en retry på en allerede-pending invitasjon sender mailen
@@ -621,7 +618,7 @@ describe('inviteEmailToGame', () => {
 
     const { inviteEmailToGame } = await import('./inviteToGameActions');
     await expect(
-      inviteEmailToGame(GAME_ID, formData({ email: 'kompis@example.com' })),
+      inviteEmailToGame(GAME_ID, null, formData({ email: 'kompis@example.com' })),
     ).rejects.toBeInstanceOf(RedirectError);
 
     // Forlengelsen skrives via admin-klienten (RLS har ingen UPDATE-policy som
@@ -681,12 +678,12 @@ describe('inviteEmailToGame', () => {
 
     const { inviteEmailToGame } = await import('./inviteToGameActions');
     await expect(
-      inviteEmailToGame(GAME_ID, formData({ email: 'kompis@example.com' })),
-    ).rejects.toBeInstanceOf(RedirectError);
+      inviteEmailToGame(GAME_ID, null, formData({ email: 'kompis@example.com' })),
+    ).resolves.toEqual({ reason: 'invite_failed', email: 'kompis@example.com' });
 
     // Aldri mail uten gyldig frist (hele poenget med #1613).
     expect(sendInviteNotificationMock).not.toHaveBeenCalled();
-    expect(lastRedirect()).toContain('error=invite_failed');
+    expect(redirectMock).not.toHaveBeenCalled();
   });
 
   it('mail-feil ved ukjent e-post: ruller invitations-raden tilbake via row-id (#705)', async () => {
@@ -711,8 +708,8 @@ describe('inviteEmailToGame', () => {
 
     const { inviteEmailToGame } = await import('./inviteToGameActions');
     await expect(
-      inviteEmailToGame(GAME_ID, formData({ email: 'NyKompis@Example.com' })),
-    ).rejects.toBeInstanceOf(RedirectError);
+      inviteEmailToGame(GAME_ID, null, formData({ email: 'NyKompis@Example.com' })),
+    ).resolves.toEqual({ reason: 'mail_failed', email: 'NyKompis@Example.com' });
 
     // Mailen feilet → den nylig insertede raden slettes igjen, så en ny
     // sending på samme adresse ikke kortsluttes av idempotens-sjekken.
@@ -727,8 +724,7 @@ describe('inviteEmailToGame', () => {
     const deleteCall = supabaseMock.__fromCalls.find((c) => c.method === 'delete');
     expect(deleteCall?.table).toBe('invitations');
 
-    expect(lastRedirect()).toContain('error=mail_failed');
-    expect(lastRedirect()).toContain('email=nykompis');
+    expect(redirectMock).not.toHaveBeenCalled();
   });
 
   it('avviser ugyldig e-post', async () => {
@@ -740,10 +736,10 @@ describe('inviteEmailToGame', () => {
 
     const { inviteEmailToGame } = await import('./inviteToGameActions');
     await expect(
-      inviteEmailToGame(GAME_ID, formData({ email: 'not-an-email' })),
-    ).rejects.toBeInstanceOf(RedirectError);
+      inviteEmailToGame(GAME_ID, null, formData({ email: 'not-an-email' })),
+    ).resolves.toEqual({ reason: 'invite_invalid_email', email: 'not-an-email' });
 
-    expect(lastRedirect()).toBe(`/admin/games/${GAME_ID}?error=invite_invalid_email`);
+    expect(redirectMock).not.toHaveBeenCalled();
   });
 
   it('oppretter (ikke-admin): ukjent e-post → invitations-insert + mail, lander på /games/[id]/spillere', async () => {
@@ -763,7 +759,7 @@ describe('inviteEmailToGame', () => {
 
     const { inviteEmailToGame } = await import('./inviteToGameActions');
     await expect(
-      inviteEmailToGame(GAME_ID, formData({ email: 'ny@example.com' })),
+      inviteEmailToGame(GAME_ID, null, formData({ email: 'ny@example.com' })),
     ).rejects.toBeInstanceOf(RedirectError);
 
     const insertCall = supabaseMock.__fromCalls.find(
@@ -790,11 +786,11 @@ describe('inviteEmailToGame', () => {
 
     const { inviteEmailToGame } = await import('./inviteToGameActions');
     await expect(
-      inviteEmailToGame(GAME_ID, formData({ email: 'throwaway@mailinator.com' })),
-    ).rejects.toBeInstanceOf(RedirectError);
+      inviteEmailToGame(GAME_ID, null, formData({ email: 'throwaway@mailinator.com' })),
+    ).resolves.toEqual({ reason: 'disposable_email', email: 'throwaway@mailinator.com' });
 
     expect(sendInviteNotificationMock).not.toHaveBeenCalled();
-    expect(lastRedirect()).toBe(`/games/${GAME_ID}/spillere?error=disposable_email`);
+    expect(redirectMock).not.toHaveBeenCalled();
   });
 
   it('admin: disposable-domene blokkeres IKKE (kurator-unntak #422)', async () => {
@@ -813,7 +809,7 @@ describe('inviteEmailToGame', () => {
 
     const { inviteEmailToGame } = await import('./inviteToGameActions');
     await expect(
-      inviteEmailToGame(GAME_ID, formData({ email: 'throwaway@mailinator.com' })),
+      inviteEmailToGame(GAME_ID, null, formData({ email: 'throwaway@mailinator.com' })),
     ).rejects.toBeInstanceOf(RedirectError);
 
     // Admin slipper gjennom guarden → mail sendes.
@@ -833,10 +829,10 @@ describe('inviteEmailToGame', () => {
 
     const { inviteEmailToGame } = await import('./inviteToGameActions');
     await expect(
-      inviteEmailToGame(GAME_ID, formData({ email: 'kompis@example.com' })),
-    ).rejects.toBeInstanceOf(RedirectError);
+      inviteEmailToGame(GAME_ID, null, formData({ email: 'kompis@example.com' })),
+    ).resolves.toEqual({ reason: 'game_locked', email: 'kompis@example.com' });
 
-    expect(lastRedirect()).toBe(`/admin/games/${GAME_ID}?error=game_locked`);
+    expect(redirectMock).not.toHaveBeenCalled();
   });
 
   it('#906: eksisterende e-post ikke-kvalifisert for ikke-admin oppretter → avvist', async () => {
@@ -856,13 +852,13 @@ describe('inviteEmailToGame', () => {
 
     const { inviteEmailToGame } = await import('./inviteToGameActions');
     await expect(
-      inviteEmailToGame(GAME_ID, formData({ email: 'fremmed@example.com' })),
-    ).rejects.toBeInstanceOf(RedirectError);
+      inviteEmailToGame(GAME_ID, null, formData({ email: 'fremmed@example.com' })),
+    ).resolves.toEqual({ reason: 'invite_not_allowed', email: 'fremmed@example.com' });
 
     expect(inviteEligibleIdsMock).toHaveBeenCalledWith(CREATOR_ID, null);
     expect(sendInviteNotificationMock).not.toHaveBeenCalled();
     expect(notifyInvitedToGameMock).not.toHaveBeenCalled();
-    expect(lastRedirect()).toBe(`/games/${GAME_ID}/spillere?error=invite_not_allowed`);
+    expect(redirectMock).not.toHaveBeenCalled();
   });
 });
 
@@ -945,10 +941,10 @@ describe('arrangørtaket følger påmeldingstaket i alle lag-format (#2059)', ()
 
       const { inviteEmailToGame } = await import('./inviteToGameActions');
       await expect(
-        inviteEmailToGame(GAME_ID, formData({ email: 'kompis@example.com' })),
-      ).rejects.toBeInstanceOf(RedirectError);
+        inviteEmailToGame(GAME_ID, null, formData({ email: 'kompis@example.com' })),
+      ).resolves.toEqual({ reason: 'game_full', email: 'kompis@example.com' });
 
-      expect(lastRedirect()).toBe(`/admin/games/${GAME_ID}?error=game_full`);
+      expect(redirectMock).not.toHaveBeenCalled();
       expect(sendInviteNotificationMock).not.toHaveBeenCalled();
       expect(activeCountFilters()).toContainEqual(['withdrawn_at', null]);
     });
@@ -965,7 +961,7 @@ describe('arrangørtaket følger påmeldingstaket i alle lag-format (#2059)', ()
 
       const { inviteEmailToGame } = await import('./inviteToGameActions');
       await expect(
-        inviteEmailToGame(GAME_ID, formData({ email: 'kompis@example.com' })),
+        inviteEmailToGame(GAME_ID, null, formData({ email: 'kompis@example.com' })),
       ).rejects.toBeInstanceOf(RedirectError);
 
       expect(lastRedirect()).toContain('status=invite_added');

@@ -1,3 +1,5 @@
+import type { InviteRefusal } from './inviteToGame';
+
 /**
  * The `?error=` codes the roster actions send to `/games/[id]/spillere` and, for
  * a global admin, to `/admin/games/[id]`. Each has a sentence in
@@ -60,6 +62,34 @@ export function shownRosterError(
   const code = ROSTER_ERROR_CODES.find((c) => c === value);
   const locked = code === 'game_locked' || code === 'roster_locked';
   return locked && gameStatus === 'finished' ? 'game_finished' : code;
+}
+
+/**
+ * The code for each reason an invitation is refused. The core's `invalid_email`
+ * is `invite_invalid_email` here.
+ */
+export const REFUSAL_ERROR: Record<InviteRefusal, RosterErrorCode> = {
+  invalid_email: 'invite_invalid_email',
+  disposable_email: 'disposable_email',
+  not_found: 'not_found',
+  game_locked: 'game_locked',
+  cup_roster_locked: 'cup_roster_locked',
+  game_full: 'game_full',
+  invite_not_allowed: 'invite_not_allowed',
+  knockout_player_twice: 'knockout_player_twice',
+  db_players: 'db_players',
+  invite_failed: 'invite_failed',
+  mail_failed: 'mail_failed',
+};
+
+/** The sentence under the e-mail field for each of them, on both pages. */
+export function inviteRefusalTexts(
+  text: (code: RosterErrorCode, values: { max: number; email: string; name: string }) => string,
+  cap: number | null,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.values(REFUSAL_ERROR).map((code) => [code, text(code, { max: cap ?? 0, email: '', name: '' })]),
+  );
 }
 
 /** The page with the error on it. A code without a sentence fails `tsc`. */

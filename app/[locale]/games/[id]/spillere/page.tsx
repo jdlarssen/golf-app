@@ -3,7 +3,7 @@ import { cardModeOf } from '@/lib/scoring/modes/types';
 import { getTranslations, getLocale } from 'next-intl/server';
 import { getServerClient } from '@/lib/supabase/server';
 import { requireAdminOrCreator } from '@/lib/admin/auth';
-import { shownRosterError } from '@/lib/games/rosterErrorCodes';
+import { inviteRefusalTexts, shownRosterError } from '@/lib/games/rosterErrorCodes';
 import { getGameWithPlayers } from '@/lib/games/getGameWithPlayers';
 import type { EarlierGuest } from '@/lib/games/earlierGuests';
 import { myEarlierGuestsOrNull } from '@/lib/games/myGuests';
@@ -45,6 +45,8 @@ import { isRosterFull, organizerPlayerCap } from '@/lib/games/teamFormatLimits';
 import { showsSignupsLink } from '@/lib/games/signupInbox';
 import { isPubliclyViewable, signupShareUrl } from '@/lib/games/publicSignupVisibility';
 import { ShareLinkField } from '@/components/ui/ShareLinkField';
+import { EmailInviteScope, UntilRefused } from '@/components/ui/EmailInviteForm';
+import { inviteEmailToGame } from '@/app/[locale]/admin/games/[id]/inviteToGameActions';
 import { CreatorRosterClient } from './CreatorRosterClient';
 import type { PlayerForHole } from '@/lib/games/getGameWithPlayers';
 import type { AppLocale } from '@/i18n/routing';
@@ -378,7 +380,6 @@ export default async function CreatorSpillerePage({
   ) : rosterError ? (
     <Banner
       tone={
-        rosterError === 'mail_failed' ||
         rosterError === 'guest_claim_mail_failed' ||
         rosterError === 'invites_failed'
           ? 'warning'
@@ -453,8 +454,9 @@ export default async function CreatorSpillerePage({
         subtitle={t('subtitle', { name: localizeGameName(game.name, courseName, locale) })}
       />
 
+      <EmailInviteScope action={inviteEmailToGame.bind(null, gameId)}>
       <div className="space-y-6">
-        {banner}
+        <UntilRefused>{banner}</UntilRefused>
 
         {showSignupsLink && (
           <SmartLink
@@ -825,11 +827,13 @@ export default async function CreatorSpillerePage({
                 disabled={isFull}
                 earlierGuests={earlierGuests}
                 inRound={players.map((p) => ({ id: p.user_id, name: p.users?.name ?? null }))}
+                inviteReasons={inviteRefusalTexts((code, values) => t(`errorMessages.${code}`, values), playerCap)}
               />
             </div>
           </section>
         )}
       </div>
+      </EmailInviteScope>
     </AppShell>
   );
 }

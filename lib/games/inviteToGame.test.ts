@@ -79,7 +79,6 @@ import { revalidateTag } from 'next/cache';
 import {
   addExistingPlayerToGameCore,
   inviteEmailToGameCore,
-  normalizeInviteEmail,
 } from './inviteToGame';
 
 const INVITER_ID = '11111111-1111-1111-1111-111111111111';
@@ -135,12 +134,6 @@ beforeEach(() => {
   blockedPairIds = new Set();
   adminSupabaseMock = buildSupabaseMock([]);
   vi.spyOn(console, 'error').mockImplementation(() => {});
-});
-
-describe('normalizeInviteEmail', () => {
-  it('trimmer og senker, slik raden og redirect-URL-en ser den samme adressen', () => {
-    expect(normalizeInviteEmail('  Ny@Example.COM ')).toBe('ny@example.com');
-  });
 });
 
 describe('avvisninger før noe skrives', () => {

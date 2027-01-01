@@ -23,6 +23,7 @@ vi.mock('@/lib/admin/auth', () => ({
 }));
 
 import DeskPage from './page';
+import { EmailInviteScope, UntilRefused } from '@/components/ui/EmailInviteForm';
 import { InviteToGameSection } from './InviteToGameSection';
 import { FlighterSeksjon } from './FlighterSeksjon';
 import { LagSeksjon } from './LagSeksjon';
@@ -243,7 +244,10 @@ describe('the pages of a match that reads another round', () => {
     const page = await DeskPage({ params: Promise.resolve({ id: 'host-1' }), searchParams: Promise.resolve({}) } as never);
     // The mock answers whatever the select asks for, so the column is pinned here.
     expect(mock.__fromCalls.find((c) => c.method === 'select')?.args[0]).toContain('tournament_id');
-    const sections = elements(page).find((el) => typeof el.type === 'function' && el.type.name === 'PlayersSections');
+    // The receipt and the e-mail form share a scope, so a refused invitation takes the receipt away.
+    const scope = elements(elements(page).find((el) => el.type === EmailInviteScope));
+    expect(scope.some((el) => el.type === UntilRefused)).toBe(true);
+    const sections = scope.find((el) => typeof el.type === 'function' && el.type.name === 'PlayersSections');
     const body = await (sections?.type as (props: unknown) => Promise<ReactNode>)(sections?.props);
     expect(elements(body).some((el) => el.type === InviteToGameSection)).toBe(invites);
     expect(elements(body).some((el) => el.type === LagSeksjon)).toBe(invites);

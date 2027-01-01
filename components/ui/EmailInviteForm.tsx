@@ -25,7 +25,7 @@ function useScope() {
 }
 
 /**
- * #3199: «inviter på e-post» for a club and for Tørny. A refusal is the action's
+ * #3199: «inviter på e-post» for a club, for Tørny and for a round. A refusal is the action's
  * answer, never a redirect: a redirect loads the page again with an empty field.
  * The scope goes around the page, so the receipt at the top can leave when the
  * form further down is refused.
@@ -49,9 +49,11 @@ export function UntilRefused({ children }: { children: ReactNode }) {
 export function EmailInviteForm({
   id,
   label,
+  labelHidden,
   placeholder,
   hint,
   required,
+  disabled,
   reasons,
   submitLabel,
   pendingLabel,
@@ -60,9 +62,12 @@ export function EmailInviteForm({
 }: {
   id: string;
   label: string;
+  /** The heading over the form already says it. */
+  labelHidden?: boolean;
   placeholder: string;
   hint?: string;
   required?: boolean;
+  disabled?: boolean;
   /** One text per reason; `unknown` covers a reason without a text of its own. */
   reasons: Record<string, string>;
   submitLabel: string;
@@ -88,15 +93,17 @@ export function EmailInviteForm({
         name="email"
         type="email"
         label={label}
+        labelHidden={labelHidden}
         placeholder={placeholder}
         // React empties the form when the action is done; this is what it empties to.
         defaultValue={refused?.email ?? ''}
         autoComplete="off"
         required={required}
+        disabled={disabled}
         hint={hint}
         error={refused ? (reasons[refused.reason] ?? reasons.unknown) : undefined}
       />
-      <SubmitButton className="w-full" pendingLabel={pendingLabel}>
+      <SubmitButton className="w-full" disabled={disabled} pendingLabel={pendingLabel}>
         {submitLabel}
       </SubmitButton>
     </form>
