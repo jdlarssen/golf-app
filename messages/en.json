@@ -1381,6 +1381,8 @@
           "hint": "The invitation goes out when you publish the game. If you save it as a draft, the addresses are not kept.",
           "label": "Email",
           "add": "Add",
+          "invalid": "That does not look like an email address. Correct it, or clear the field.",
+          "noRoomLeft": "There is no room for more. Clear the field to go on.",
           "listLegend": "Invited by email",
           "noRoom": "No room",
           "noRoomDescription": "The format has no room for everyone. Addresses marked “No room” are not sent.",
@@ -1515,6 +1517,7 @@
         "gross": "gross",
         "playersWarn": "{selected} of {expected}. You can add more later.",
         "playersGuestsOnly": "Only guests. Guests can't log in, so nobody can enter scores. Join yourself, or add a player with an account.",
+        "emailInvites": "{count} invited by email",
         "pendingProfiles": "{count, plural, one {1 awaiting profile} other {# awaiting profile}}",
         "source": {
           "invite": "Private",

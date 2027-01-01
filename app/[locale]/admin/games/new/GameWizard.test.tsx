@@ -2571,3 +2571,115 @@ describe('GameWizard → Hjem-kortet — #2459 steg 1 alene gir ikke kort', () =
     expect(await screen.findByTestId('resume-draft-card')).toBeInTheDocument();
   });
 });
+
+// #3199: an address that was typed, but not added, went away without a word
+// when the organiser moved on. Same rule as the app's (`settleTypedInviteEmail`).
+describe('GameWizard: an address left in the e-mail field (#3199)', () => {
+  const field = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'E-post' });
+  const emailCard = () => screen.getByRole('button', { name: 'E-post' });
+  const guestCard = () => screen.getByRole('button', { name: 'Gjest' });
+  const type = (value: string) => fireEvent.change(field(), { target: { value } });
+  const removeButton = (email: string) =>
+    screen.queryByRole('button', { name: `Fjern ${email} fra invitasjonene` });
+  const INVALID = 'Det ser ikke ut som en e-postadresse. Rett den, eller tøm feltet.';
+
+  function openStep4() {
+    renderWizard();
+    goToStep4();
+    fireEvent.click(emailCard());
+  }
+
+  it('a valid one is added, and «Klar?» says an invitation goes out', () => {
+    renderWizard({
+      initialValues: {
+        game_mode: 'stableford',
+        players: ['u0', 'u1'].map((user_id) => ({ user_id, team_number: null, flight_number: null })),
+      },
+    });
+    pickKompisIntent();
+    clickNext();
+    chooseCourse('course-1');
+    chooseTee('tee-1');
+    setTeeOff(FUTURE_TEE_OFF);
+    clickNext();
+    fireEvent.click(emailCard());
+    type(' Kari@example.test ');
+    clickNext();
+    expectStep(5);
+    expect(new FormData(document.querySelector('form')!).getAll('invite_email')).toEqual(['kari@example.test']);
+    expect(screen.getByTestId('ready-row-players')).toHaveTextContent('1 får invitasjon på e-post');
+  });
+
+  it('an invalid one stops the step with the reason at the field', () => {
+    openStep4();
+    type('kari');
+    clickNext();
+    expectStep(4);
+    expect(field()).toHaveAccessibleDescription(INVALID);
+    expect(document.activeElement).toBe(field());
+
+    type('kari@example.test');
+    expect(screen.queryByText(INVALID)).toBeNull();
+    clickNext();
+    expectStep(5);
+  });
+
+  it('an emptied field stops nothing', () => {
+    openStep4();
+    type('kari');
+    clickNext();
+    type('');
+    clickNext();
+    expectStep(5);
+    expect(screen.getByTestId('ready-row-players')).not.toHaveTextContent('e-post');
+  });
+
+  it('«+ Gjest» takes the field’s place under the same rule', () => {
+    openStep4();
+    type('kari');
+    fireEvent.click(guestCard());
+    expect(field()).toHaveAccessibleDescription(INVALID);
+    expect(guestCard()).toHaveAttribute('aria-expanded', 'false');
+
+    type('kari@example.test');
+    fireEvent.click(guestCard());
+    expect(guestCard()).toHaveAttribute('aria-expanded', 'true');
+    expect(removeButton('kari@example.test')).toBeInTheDocument();
+  });
+
+  it('closing the field yourself throws away what stood there', () => {
+    openStep4();
+    type('kari');
+    fireEvent.click(emailCard());
+    clickNext();
+    expectStep(5);
+  });
+
+  it('a step back keeps what was typed', () => {
+    openStep4();
+    type('kari');
+    fireEvent.click(screen.getByRole('button', { name: /tilbake/i }));
+    expectStep(3);
+    clickNext();
+    expect(field()).toHaveValue('kari');
+  });
+
+  it('no room left: the step stops and says so', () => {
+    renderWizard({ initialValues: { game_mode: 'singles_matchplay' } });
+    pickKompisIntent();
+    clickNext();
+    chooseCourse('course-1');
+    chooseTee('tee-1');
+    setTeeOff(FUTURE_TEE_OFF);
+    clickNext();
+    fireEvent.click(emailCard());
+    for (const email of ['kari@example.test', 'nina@example.test']) {
+      type(email);
+      fireEvent.click(screen.getByRole('button', { name: 'Legg til' }));
+    }
+    type('ola@example.test');
+    clickNext();
+    expectStep(4);
+    expect(field()).toHaveAccessibleDescription('Det er ikke plass til flere. Tøm feltet for å gå videre.');
+  });
+});

@@ -1381,6 +1381,8 @@
           "hint": "Invitasjonen går ut når du publiserer spillet. Lagrer du som utkast, blir ikke adressene med.",
           "label": "E-post",
           "add": "Legg til",
+          "invalid": "Det ser ikke ut som en e-postadresse. Rett den, eller tøm feltet.",
+          "noRoomLeft": "Det er ikke plass til flere. Tøm feltet for å gå videre.",
           "listLegend": "Inviteres på e-post",
           "noRoom": "Ikke plass",
           "noRoomDescription": "Formatet har ikke plass til alle. Adressene merket «Ikke plass» sendes ikke.",
@@ -1515,6 +1517,7 @@
         "gross": "brutto",
         "playersWarn": "{selected} av {expected}. Du kan legge til flere senere.",
         "playersGuestsOnly": "Bare gjester. Gjester kan ikke logge inn, så ingen kan føre slag. Bli med selv, eller legg til en spiller med konto.",
+        "emailInvites": "{count} får invitasjon på e-post",
         "pendingProfiles": "{count, plural, one {1 venter på profil} other {# venter på profil}}",
         "source": {
           "invite": "Privat",
