@@ -17,8 +17,8 @@ import { releaseFormerGuests } from '@/lib/games/formerGuests';
 import { guestsToBring } from '@/lib/games/myGuests';
 import { TEE_EMBED } from '@/lib/games/joinTeeGenders';
 import { isRosterLocked } from '@/lib/games/status';
-import { clampGenderToTee } from '@/lib/games/clampGenderToTee';
-import { teeAvailabilityOf } from '@/lib/games/teeChoice';
+import { clampGenderToTee, type TeeGenderAvailability } from '@/lib/games/clampGenderToTee';
+import { teeAvailabilityOf, teeChoiceFromDb } from '@/lib/games/teeChoice';
 import type { TeeBoxRatings } from '@/lib/games/teeRating';
 import { formatHcpDisplay } from '@/lib/handicap/signFormat';
 import type { AppLocale } from '@/i18n/routing';
@@ -85,6 +85,27 @@ function shutMessage({
   if (started && (hasGuest || (error && error !== 'not_your_guest'))) return 'errors.game_locked';
   if (error) return 'errors.not_your_guest';
   return signupClosed ? 'errors.signup_closed' : null;
+}
+
+/**
+ * #3174: the category the guest plays with in this round. The seat says it: the
+ * organiser may have changed the tee or the category since the guest came. A
+ * guest without a seat is waiting, and gets their own, clamped to the tee.
+ */
+async function guestTeeInRound(
+  admin: ReturnType<typeof getAdminClient>,
+  gameId: string,
+  guest: MyBroughtGuest,
+  avail: TeeGenderAvailability,
+) {
+  const { data: seat, error } = await admin
+    .from('game_players')
+    .select('tee_gender')
+    .eq('game_id', gameId)
+    .eq('user_id', guest.userId)
+    .maybeSingle<{ tee_gender: string }>();
+  if (error) throw error;
+  return seat ? teeChoiceFromDb(seat.tee_gender) : clampGenderToTee(guest.tee, avail, null);
 }
 
 export default async function BringGuestPage({
@@ -166,8 +187,7 @@ export default async function BringGuestPage({
 
   const isManual = game.registration_mode === 'manual_approval';
   const avail = teeAvailabilityOf(game.tee_boxes ?? null);
-  // #3174: the category the guest plays with here, as the form said, not their own.
-  const guestTee = guest && clampGenderToTee(guest.tee, avail, null);
+  const guestTee = guest && (await guestTeeInRound(admin, id, guest, avail));
   const [earlierGuests] = guest
     ? [null]
     : await Promise.all([guestsToBring(userId, id), releaseFormerGuests(id)]);
