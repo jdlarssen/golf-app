@@ -717,7 +717,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
         return;
       }
       // A screen opened on top while the card was on its way stays in front.
-      leaveWhenFocused(() => backTo(navigation, 'GameHome', { gameId }));
+      leaveWhenFocused(() => backTo(navigation, 'GameHome', { gameId }, bundle.segmentSibling?.gameId));
       return;
     }
     setBusy(false);
