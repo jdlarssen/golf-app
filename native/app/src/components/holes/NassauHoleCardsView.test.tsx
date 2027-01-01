@@ -66,7 +66,7 @@ describe('NassauHoleCardsView (B3)', () => {
     await show(B3);
     expect(screen.getByText('Hull for hull')).toBeTruthy();
     expect(screen.getByText('Nassau · Netto')).toBeTruthy();
-    expect(textOf('nassau-legend')).toBe('Vant hullet|Delt|Alene i ledelsen ut kampen');
+    expect(textOf('nassau-legend')).toBe('Vant hullet|Delt|Alene i ledelsen ut oppgjøret');
   });
 
   it('kamplinja: kampen, initialene, fornavnet («Deg» for den som ser på) og summen', async () => {

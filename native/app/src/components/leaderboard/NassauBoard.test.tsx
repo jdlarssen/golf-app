@@ -268,6 +268,6 @@ describe('NassauBoard', () => {
     await show(AFTER_13);
     const tabs = screen.getAllByRole('tab');
     expect(tabs).toHaveLength(3);
-    expect(screen.getByLabelText('Tre kamper')).toBeTruthy();
+    expect(screen.getByLabelText('Tre oppgjør')).toBeTruthy();
   });
 });

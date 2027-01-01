@@ -136,7 +136,7 @@ export function wolfSubtitle(scoring: 'gross' | 'net'): string {
 export const NASSAU_HOLES_TEXT = {
   legendWon: 'Vant hullet',
   legendTied: 'Delt',
-  legendAlone: 'Alene i ledelsen ut kampen',
+  legendAlone: 'Alene i ledelsen ut oppgjøret',
   /** Initialene i mynten til den som ser på. */
   youInitials: 'Du',
   /** Pilene i hullkortet når det ikke er noe hull den veien (ellers «Hull 14»). */

@@ -6,7 +6,8 @@ import no from '@/messages/no.json';
 /**
  * Two sides against each other in a cup is «en match», on the web and in the app. The
  * owner's answer of 31 December 2026. «Lagkamp» is the whole cup between two teams, and in
- * a knockout «plasskamp» and «kampen om 5. plass» are the agreed names (#3199).
+ * a knockout «plasskamp» and «kampen om 5. plass» are the agreed names (#3199). The three
+ * parts of a Nassau are «oppgjør», the owner's answer of 1 January 2027.
  */
 const AGREED = /lagkamp\w*|plasskamp\w*|kamp(en)? om( |$|['`)}])/gi;
 const saysKamp = (text: string) => /kamp(?!anje)/i.test(text.replace(AGREED, ''));
@@ -14,17 +15,12 @@ const saysKamp = (text: string) => /kamp(?!anje)/i.test(text.replace(AGREED, '')
 /** Texts that are not about a cup. A new one belongs here only if no cup shows it. */
 const OUTSIDE_THE_CUP = {
   messages: [
-    // The three contests of a Nassau, which is one round.
-    'leaderboard.nassau.',
     // Rules and advice for a single round. «Jevn kamp» and «kampen om bango» are not matches.
     'formatGuide.content.singles_matchplay.',
     'formatGuide.content.bingo_bango_bongo.',
     'arrangeGuide.',
   ],
   files: [
-    'native/app/src/lib/nassauBoardCopy.ts',
-    // `NASSAU_HOLES_TEXT.legendAlone`.
-    'native/app/src/lib/holesCopy.ts',
     // What the round report is asked for. Nobody reads it on a screen.
     'lib/games/roundReportPrompt.ts',
   ],

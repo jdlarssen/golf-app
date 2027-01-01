@@ -140,7 +140,7 @@ function Title({ subtitle }: { subtitle: string }) {
   );
 }
 
-/** «Vant hullet», «Delt» og «Alene i ledelsen ut kampen». Myntene sier det samme til skjermleseren. */
+/** «Vant hullet», «Delt» og «Alene i ledelsen ut oppgjøret». Myntene sier det samme til skjermleseren. */
 function Legend() {
   const { colors, scheme } = useTheme();
   const won = winCoin(colors, scheme);
