@@ -1038,11 +1038,11 @@ describe('#3192: a team notice says what happened', () => {
     const payload = rejected('team_removed_still_in_round');
     expect(buildNotificationText('registration_rejected', payload, inNorwegian)).toEqual({
       title: 'Du er ikke lenger på laget',
-      detail: 'Kapteinen fjernet deg fra laget. Du er fortsatt med i runden.',
+      detail: 'Kapteinen fjernet deg fra laget. Du er fortsatt med i Høstscramblen.',
     });
     expect(buildNotificationText('registration_rejected', payload, inEnglish)).toEqual({
       title: 'You are no longer on the team',
-      detail: 'The captain removed you from the team. You are still in the round.',
+      detail: 'The captain removed you from the team. You are still in Høstscramblen.',
     });
   });
 });

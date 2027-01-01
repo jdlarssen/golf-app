@@ -229,7 +229,7 @@
         "defaultReason": "Påmeldingen ble dessverre ikke godkjent",
         "reasonCodes": {
           "team_removed": "Kapteinen fjernet deg fra laget.",
-          "team_removed_still_in_round": "Kapteinen fjernet deg fra laget. Du er fortsatt med i runden.",
+          "team_removed_still_in_round": "Kapteinen fjernet deg fra laget. Du er fortsatt med i {gameName}.",
           "captain_withdrew": "Kapteinen har trukket seg, og invitasjonen gjelder ikke lenger."
         }
       },

@@ -229,7 +229,7 @@
         "defaultReason": "Sorry, your registration wasn't approved",
         "reasonCodes": {
           "team_removed": "The captain removed you from the team.",
-          "team_removed_still_in_round": "The captain removed you from the team. You are still in the round.",
+          "team_removed_still_in_round": "The captain removed you from the team. You are still in {gameName}.",
           "captain_withdrew": "The captain withdrew, and the invitation is no longer valid."
         }
       },
