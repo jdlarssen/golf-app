@@ -116,6 +116,9 @@ const WEB_ONLY: Partial<Record<WizardErrorKey, string>> = {
   mini_cup_setup_unreadable: 'redigerings-flyten på web (#3199); appen oppretter bare',
   knockout_setup_locked: 'redigerings-flyten på web (#3199); appen oppretter bare',
   knockout_player_twice: 'redigerings-flyten på web (#3199); appens spillerliste sier det fra `rosterCopy.ts`',
+  already_created: 'webbens svar når et tidligere forsøk fra samme skjema laget runden (#3199); appens createGame har ingen slik kode',
+  saved_as_draft: 'som over, når det tidligere forsøket ligger som utkast (#3199)',
+  no_answer: 'webbens tapte svar (#3199); appen sier nettfeil med sin egen `offline`-tekst',
   registration_cap_below_held: '#2482: rediger-eneste (U12, `edit/actions.ts`); appen har ingen rediger-flyt og når aldri dette steget, og webbens tekst har et spillertall-plural appen ikke kan fylle ut',
 };
 
