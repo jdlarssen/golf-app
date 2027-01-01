@@ -245,6 +245,7 @@ describe('createGuestPlayer', () => {
   it.each([
     ['rls says no', 'guest_roster_insert_failed'],
     ['mini_cup_roster_locked', 'game_locked'], // the minicup started meanwhile (0282)
+    ['knockout_player_twice', 'knockout_player_twice'], // in another ball of the round (0289)
   ])('roster-insert-feil «%s» → %s og kompenserende deleteUser (cascade rydder users-raden)', async (message, error) => {
     const fake = fakeAdmin({ gamePlayersInsertError: { message } });
     getAdminClientMock.mockReturnValue(fake.client);
@@ -271,6 +272,7 @@ describe('createGuestPlayer', () => {
     ['they are there already', { code: '23505', message: 'duplicate key' }, { ok: true, userId: 'guest-before' }],
     ['the row fails', { message: 'rls says no' }, { ok: false, error: 'guest_roster_insert_failed' }],
     ['the round has started', { message: 'mini_cup_roster_locked' }, { ok: false, error: 'game_locked' }],
+    ['they are in another ball', { message: 'knockout_player_twice' }, { ok: false, error: 'knockout_player_twice' }],
   ])('a guest from before, %s: nobody is made and nobody is deleted', async (_what, insertError, answer) => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const fake = fakeAdmin({ gamePlayersInsertError: insertError });
