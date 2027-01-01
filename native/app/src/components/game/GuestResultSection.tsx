@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Tap } from '../Tap';
 import { MiniChip } from '../create/primitives';
+import type { LocalScore } from '../../data/db';
 import type { GameBundle } from '../../data/gameBundle';
 import {
   fetchGuestResultTargets,
@@ -22,6 +23,7 @@ import {
 } from '../../data/guestResult';
 import { displayName } from '../../lib/display';
 import { GUEST_BADGE } from '../../lib/guestCopy';
+import { linesForSameName } from '../../lib/guestResultNames';
 import {
   describeSendGuestResultFailure,
   GUEST_RESULT,
@@ -34,7 +36,7 @@ import { NoticeText } from '../NoticeText';
 
 type Notice = { tone: 'ok' | 'error'; text: string };
 
-export function GuestResultSection({ bundle }: { bundle: GameBundle }) {
+export function GuestResultSection({ bundle, scores }: { bundle: GameBundle; scores: readonly LocalScore[] }) {
   const { ui } = useTheme();
   const gameId = bundle.game.id;
   const finished = bundle.game.status === 'finished';
@@ -61,6 +63,8 @@ export function GuestResultSection({ bundle }: { bundle: GameBundle }) {
     return player ? displayName(player) : (target.name ?? displayName({ name: null, nickname: null }));
   };
 
+  const who = linesForSameName(bundle, scores, targets.map((target) => ({ userId: target.userId, name: nameOf(target) })));
+
   return (
     <View testID="guest-result-section">
       <Text accessibilityRole="header" style={[ui.sectionHead, styles.heading]}>
@@ -74,6 +78,7 @@ export function GuestResultSection({ bundle }: { bundle: GameBundle }) {
             gameId={gameId}
             target={target}
             name={nameOf(target)}
+            who={who.get(target.userId) ?? null}
             onSent={(sentTo) =>
               setTargets((list) =>
                 (list ?? []).map((t) => (t.userId === target.userId ? { ...t, sentTo } : t)),
@@ -90,11 +95,14 @@ function GuestResultRow({
   gameId,
   target,
   name,
+  who,
   onSent,
 }: {
   gameId: string;
   target: GuestResultTarget;
   name: string;
+  /** Laget og handicapet, når en annen på lista har samme navn. */
+  who: string | null;
   onSent: (sentTo: string) => void;
 }) {
   const { ui, colors } = useTheme();
@@ -140,6 +148,11 @@ function GuestResultRow({
         </Text>
         <MiniChip testID={`${testID}-guest`}>{GUEST_BADGE}</MiniChip>
       </View>
+      {who ? (
+        <Text style={ui.muted} testID={`${testID}-who`}>
+          {who}
+        </Text>
+      ) : null}
       {target.sentTo ? (
         <Text style={ui.muted} testID={`${testID}-sent-to`}>
           {guestResultSentTo(target.sentTo)}

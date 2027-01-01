@@ -25,7 +25,7 @@ const withGuest = (): BundlePlayer[] => [
 ];
 
 async function renderSection(status: BundleGame['status'] = 'finished', players = withGuest()) {
-  await render(<GuestResultSection bundle={homeBundle({ game: { id: 'game-1', status }, players })} />);
+  await render(<GuestResultSection bundle={homeBundle({ game: { id: 'game-1', status }, players })} scores={[]} />);
 }
 
 beforeEach(() => jest.clearAllMocks());
@@ -102,6 +102,23 @@ describe('GuestResultSection', () => {
     await renderSection();
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect(screen.queryByTestId('guest-result-section')).toBeNull();
+  });
+
+  it('to gjester med samme navn har laget og banehandicapet under navnet', async () => {
+    fetchMock.mockResolvedValueOnce([
+      { userId: 'a', name: 'Ola', sentTo: null },
+      { userId: 'b', name: 'Ola', sentTo: null },
+      { userId: 'gjest', name: 'Gina Gjest', sentTo: null },
+    ]);
+    const ola = { name: 'Ola', isGuest: true, courseHandicap: 18 };
+    await renderSection('finished', [
+      ...withGuest(),
+      homePlayer({ userId: 'a', ...ola }),
+      homePlayer({ userId: 'b', ...ola, courseHandicap: 24 }),
+    ]);
+    expect(await screen.findByTestId('guest-result-a-who')).toHaveTextContent('Banehandicap 18');
+    expect(screen.getByTestId('guest-result-b-who')).toHaveTextContent('Banehandicap 24');
+    expect(screen.queryByTestId('guest-result-gjest-who')).toBeNull();
   });
 
   it('en runde uten gjest gjør ikke kallet', async () => {

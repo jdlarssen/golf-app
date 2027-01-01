@@ -1,0 +1,58 @@
+// «Send resultatet til gjesten»: hva som står under to like navn.
+import type { BundleGame, BundlePlayer } from '../data/gameBundle';
+import { holeScores, homeBundle, homePlayer } from '../test/homeFixtures';
+import { linesForSameName } from './guestResultNames';
+
+const guest = (userId: string, over: Partial<BundlePlayer> = {}) =>
+  homePlayer({ userId, name: 'Ola', isGuest: true, courseHandicap: 18, ...over });
+
+function lines(
+  players: BundlePlayer[],
+  game: Partial<BundleGame> = {},
+  strokes: Record<string, number> = {},
+) {
+  const bundle = homeBundle({ game: { id: 'g', status: 'finished', ...game }, players });
+  const scores = Object.entries(strokes).flatMap(([id, each]) => holeScores('g', id, 18, each));
+  return Object.fromEntries(linesForSameName(bundle, scores, players.map((p) => ({ userId: p.userId, name: p.name ?? '' }))));
+}
+
+const CUP = { gameMode: 'fourball_matchplay', cupTeamNames: { 1: 'Rød', 2: 'Blå' } } as const;
+
+describe('linesForSameName', () => {
+  it('ulike navn får ingen linje', () => {
+    expect(lines([guest('a'), guest('b', { name: 'Ola Nordmann' })])).toEqual({});
+  });
+
+  it('to like navn: laget og banehandicapet', () => {
+    expect(
+      lines([guest('a', { teamNumber: 1 }), guest('b', { name: 'ola ', teamNumber: 2, courseHandicap: -2 }), guest('c', { name: 'Per' })], CUP),
+    ).toEqual({ a: 'Rød · banehandicap 18', b: 'Blå · banehandicap +2' });
+  });
+
+  it('laget uten navn, og et format uten lag', () => {
+    const teams = [guest('a', { teamNumber: 1 }), guest('b', { teamNumber: 3 })];
+    expect(lines(teams, { gameMode: 'texas_scramble', modeConfig: { team_size: 2 } as never })).toEqual({
+      a: 'Lag 1 · banehandicap 18',
+      b: 'Lag 3 · banehandicap 18',
+    });
+    expect(lines([guest('a'), guest('b', { courseHandicap: 24 })])).toEqual({ a: 'Banehandicap 18', b: 'Banehandicap 24' });
+  });
+
+  it('er laget og handicapet også likt, kommer bruttoslagene, men ikke på den tredje', () => {
+    const players = [guest('a'), guest('b'), guest('c', { courseHandicap: 24 })];
+    expect(lines(players, {}, { a: 5, b: 6, c: 5 })).toEqual({
+      a: 'Banehandicap 18 · 90 slag brutto',
+      b: 'Banehandicap 18 · 108 slag brutto',
+      c: 'Banehandicap 24',
+    });
+  });
+
+  it('uten slag på telefonen står det ikke «0 slag»', () => {
+    expect(lines([guest('a'), guest('b')])).toEqual({ a: 'Banehandicap 18', b: 'Banehandicap 18' });
+  });
+
+  it('uten lag og handicap står bare slagene', () => {
+    const none = { courseHandicap: null };
+    expect(lines([guest('a', none), guest('b', none)], {}, { a: 5 })).toEqual({ a: '90 slag brutto' });
+  });
+});
