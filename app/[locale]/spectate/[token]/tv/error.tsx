@@ -1,5 +1,6 @@
 'use client';
 
+import type { ErrorInfo } from 'next/error';
 import { useEffect } from 'react';
 import { ErrorScreen } from '@/components/ui/ErrorScreen';
 import { SPECTATE_POLL_INTERVAL_MS } from '../useSpectatePolling';
@@ -14,29 +15,23 @@ import { SPECTATE_POLL_INTERVAL_MS } from '../useSpectatePolling';
  * instance with a new `error` — so the retry is an interval, not a one-shot
  * timeout, and keeps trying however many times in a row it fails.
  */
-export default function SpectateTvError({
-  error,
-  unstable_retry,
-}: {
-  error: Error & { digest?: string };
-  unstable_retry: () => void;
-}) {
+export default function SpectateTvError({ error, retry }: ErrorInfo) {
   useEffect(() => {
     const id = setInterval(() => {
       if (navigator.onLine === false) return;
-      unstable_retry();
+      retry();
     }, SPECTATE_POLL_INTERVAL_MS);
-    window.addEventListener('online', unstable_retry);
+    window.addEventListener('online', retry);
     return () => {
       clearInterval(id);
-      window.removeEventListener('online', unstable_retry);
+      window.removeEventListener('online', retry);
     };
-  }, [unstable_retry]);
+  }, [retry]);
 
   return (
     <ErrorScreen
       error={error}
-      retry={unstable_retry}
+      retry={retry}
       back={{ href: '/', labelKey: 'toHome' }}
       context="spectate-tv-error-boundary"
     />

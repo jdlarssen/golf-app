@@ -1,5 +1,6 @@
 'use client';
 
+import type { ErrorInfo } from 'next/error';
 import { useParams } from 'next/navigation';
 import { ErrorScreen } from '@/components/ui/ErrorScreen';
 
@@ -8,20 +9,14 @@ import { ErrorScreen } from '@/components/ui/ErrorScreen';
  * en rå 500). Sidens lesninger går mot cup-snapshotet og deltaker-gaten — en
  * DB-blipp der skal lande her, ikke i Next.js sin engelske feilside.
  */
-export default function CupWithdrawError({
-  error,
-  unstable_retry,
-}: {
-  error: Error & { digest?: string };
-  unstable_retry: () => void;
-}) {
+export default function CupWithdrawError({ error, retry }: ErrorInfo) {
   const params = useParams<{ id?: string }>();
   const id = typeof params?.id === 'string' ? params.id : undefined;
 
   return (
     <ErrorScreen
       error={error}
-      retry={unstable_retry}
+      retry={retry}
       back={id ? { href: `/cup/${id}`, labelKey: 'toHome' } : { href: '/', labelKey: 'toHome' }}
       context="cup-withdraw-error-boundary"
     />

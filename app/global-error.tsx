@@ -1,5 +1,6 @@
 'use client';
 
+import type { ErrorInfo } from 'next/error';
 import { useEffect } from 'react';
 
 /**
@@ -12,13 +13,7 @@ import { useEffect } from 'react';
  * Overskriften følger `error.heading` (#2287), men siden får ikke tre-scenen:
  * `--ob-*`-tokenene kan mangle her, og da ville scenen blitt svart.
  */
-export default function GlobalError({
-  error,
-  unstable_retry,
-}: {
-  error: Error & { digest?: string };
-  unstable_retry: () => void;
-}) {
+export default function GlobalError({ error, retry }: ErrorInfo) {
   useEffect(() => {
     console.error('[global-error-boundary]', error);
   }, [error]);
@@ -60,7 +55,7 @@ export default function GlobalError({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <button
               type="button"
-              onClick={() => unstable_retry()}
+              onClick={() => retry()}
               style={{
                 minHeight: 44,
                 borderRadius: 9999,

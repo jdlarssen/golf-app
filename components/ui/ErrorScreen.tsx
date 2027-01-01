@@ -1,11 +1,19 @@
 'use client';
 
+import type { ErrorInfo } from 'next/error';
 import { useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { AppShell } from './AppShell';
 import { Button, LinkButton } from './Button';
 import { MishapView } from '@/components/MishapView';
 import { TreeScene } from '@/components/illustrations/HoleScene';
+
+/** Next's hash of a server error, the same as in the server log. Next types what was thrown as `unknown`. */
+function digestOf(error: unknown): string | undefined {
+  return error instanceof Error && 'digest' in error && typeof error.digest === 'string'
+    ? error.digest
+    : undefined;
+}
 
 type BackTarget = { href: string; labelKey: 'toGame' | 'toHome' | 'toProfile' };
 
@@ -16,9 +24,10 @@ type BackTarget = { href: string; labelKey: 'toGame' | 'toHome' | 'toProfile' };
  * «tilbake»-lenken peker. Feilskjermen og 404 deler oppsettet i `MishapView`,
  * så de er samme familie; her ligger ballen ved et tre (`TreeScene`, #2287).
  *
- * NB: rute-grensene gir `unstable_retry` (Next 16.2+), ikke `reset`. Retry
- * re-fetcher og re-rendrer segmentet — riktig respons på en forbigående
- * Supabase-/nett-hikke (en ren `reset` ville ikke kjørt spørringen på nytt).
+ * NB: rute-grensene gir `retry`, ikke `reset`. `retry` re-fetcher og re-rendrer
+ * segmentet — riktig respons på en forbigående Supabase-/nett-hikke (en ren
+ * `reset` ville ikke kjørt spørringen på nytt). Typen `ErrorInfo` kommer fra
+ * Next, så typesjekken feiler hvis navnet endres.
  */
 export function ErrorScreen({
   error,
@@ -26,12 +35,13 @@ export function ErrorScreen({
   back,
   context,
 }: {
-  error: Error & { digest?: string };
+  error: ErrorInfo['error'];
   retry: () => void;
   back: BackTarget;
   context: string;
 }) {
   const t = useTranslations('error');
+  const digest = digestOf(error);
 
   useEffect(() => {
     // Vercel runtime-logg; `digest` matcher server-side stacken.
@@ -46,9 +56,9 @@ export function ErrorScreen({
           heading={t('heading')}
           body={t('body')}
           note={
-            error.digest && (
+            digest && (
               <p className="font-mono text-[11px] text-muted">
-                {t('reference', { digest: error.digest })}
+                {t('reference', { digest })}
               </p>
             )
           }

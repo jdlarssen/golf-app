@@ -1,5 +1,6 @@
 'use client';
 
+import type { ErrorInfo } from 'next/error';
 import { useParams } from 'next/navigation';
 import { ErrorScreen } from '@/components/ui/ErrorScreen';
 
@@ -11,20 +12,14 @@ import { ErrorScreen } from '@/components/ui/ErrorScreen';
  *
  * «Til spillet» tar brukeren tilbake til spill-hjem; `id` leses fra ruten.
  */
-export default function GameError({
-  error,
-  unstable_retry,
-}: {
-  error: Error & { digest?: string };
-  unstable_retry: () => void;
-}) {
+export default function GameError({ error, retry }: ErrorInfo) {
   const params = useParams<{ id?: string }>();
   const id = typeof params?.id === 'string' ? params.id : undefined;
 
   return (
     <ErrorScreen
       error={error}
-      retry={unstable_retry}
+      retry={retry}
       back={
         id
           ? { href: `/games/${id}`, labelKey: 'toGame' }

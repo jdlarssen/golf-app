@@ -1,5 +1,6 @@
 'use client';
 
+import type { ErrorInfo } from 'next/error';
 import { ErrorScreen } from '@/components/ui/ErrorScreen';
 
 /**
@@ -10,17 +11,11 @@ import { ErrorScreen } from '@/components/ui/ErrorScreen';
  * is not an error here: it gives `notFound()` and the branded 404. This catches
  * the unexpected, a Supabase hiccup in one of the reads.
  */
-export default function LigaBliMedError({
-  error,
-  unstable_retry,
-}: {
-  error: Error & { digest?: string };
-  unstable_retry: () => void;
-}) {
+export default function LigaBliMedError({ error, retry }: ErrorInfo) {
   return (
     <ErrorScreen
       error={error}
-      retry={unstable_retry}
+      retry={retry}
       back={{ href: '/', labelKey: 'toHome' }}
       context="liga-bli-med-error-boundary"
     />

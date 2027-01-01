@@ -1,5 +1,6 @@
 'use client';
 
+import type { ErrorInfo } from 'next/error';
 import { useParams } from 'next/navigation';
 import { ErrorScreen } from '@/components/ui/ErrorScreen';
 
@@ -8,20 +9,14 @@ import { ErrorScreen } from '@/components/ui/ErrorScreen';
  * creates a guest, so a thrown read never reaches the player as a raw 500.
  * «Til spillet» goes back to the game page.
  */
-export default function BringGuestError({
-  error,
-  unstable_retry,
-}: {
-  error: Error & { digest?: string };
-  unstable_retry: () => void;
-}) {
+export default function BringGuestError({ error, retry }: ErrorInfo) {
   const params = useParams<{ id?: string }>();
   const id = typeof params?.id === 'string' ? params.id : undefined;
 
   return (
     <ErrorScreen
       error={error}
-      retry={unstable_retry}
+      retry={retry}
       back={id ? { href: `/games/${id}`, labelKey: 'toGame' } : { href: '/', labelKey: 'toHome' }}
       context="bring-guest-error-boundary"
     />

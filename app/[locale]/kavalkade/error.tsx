@@ -1,5 +1,6 @@
 'use client';
 
+import type { ErrorInfo } from 'next/error';
 import { ErrorScreen } from '@/components/ui/ErrorScreen';
 
 /**
@@ -8,20 +9,14 @@ import { ErrorScreen } from '@/components/ui/ErrorScreen';
  * `getOrCreateKavalkade` kaster med vilje på databasefeil i stedet for å
  * defaulte til «ingen rad» (#877) — og en 0-rads skriving som ikke skyldes et
  * kappløp er også et kast. Uten denne grensen ville spilleren sett en rå 500 på
- * første åpning julaften morgen. `unstable_retry` re-fetcher segmentet, som er
+ * første åpning julaften morgen. `retry` re-fetcher segmentet, som er
  * riktig svar på en forbigående Supabase-hikke.
  */
-export default function KavalkadeError({
-  error,
-  unstable_retry,
-}: {
-  error: Error & { digest?: string };
-  unstable_retry: () => void;
-}) {
+export default function KavalkadeError({ error, retry }: ErrorInfo) {
   return (
     <ErrorScreen
       error={error}
-      retry={unstable_retry}
+      retry={retry}
       back={{ href: '/profile', labelKey: 'toProfile' }}
       context="kavalkade-error-boundary"
     />

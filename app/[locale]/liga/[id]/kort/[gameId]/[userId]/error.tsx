@@ -1,5 +1,6 @@
 'use client';
 
+import type { ErrorInfo } from 'next/error';
 import { ErrorScreen } from '@/components/ui/ErrorScreen';
 
 /**
@@ -7,17 +8,11 @@ import { ErrorScreen } from '@/components/ui/ErrorScreen';
  * failed read, so it has its own boundary (trap 5): the viewer sees the error
  * screen, never a raw 500.
  */
-export default function LeagueCardError({
-  error,
-  unstable_retry,
-}: {
-  error: Error & { digest?: string };
-  unstable_retry: () => void;
-}) {
+export default function LeagueCardError({ error, retry }: ErrorInfo) {
   return (
     <ErrorScreen
       error={error}
-      retry={unstable_retry}
+      retry={retry}
       back={{ href: '/', labelKey: 'toHome' }}
       context="league-card-error-boundary"
     />
