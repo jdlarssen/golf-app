@@ -40,7 +40,7 @@
 // står ringen som før. Deleversjonen har aldri kode (eierens beslutning i
 // issuet: et bilde på sosiale medier skal ikke gi hvem som helst en vei inn).
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Tap } from '../Tap';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 import type { HandicapTrend } from '../../../../../lib/stats/handicapTrend';
@@ -53,6 +53,7 @@ import {
 import { DISC_TEXT_CAP, centeredLineTop, FONTS, fraunces, frauncesNormalLine, TITLE_TEXT_CAP, useTheme } from '../../theme';
 import { FriendQrSheet } from './FriendQrSheet';
 import { QrCode } from './QrCode';
+import { nameTextCap } from '../../lib/nameTextCap';
 import { useStackedText } from '../../lib/useStackedText';
 import { LineText } from '../LineText';
 
@@ -97,6 +98,10 @@ export function BagTag({
   const tid = (id: string) => (share ? undefined : id);
   const { colors } = useTheme();
   const stacked = useStackedText();
+  // #3199: med stor skrift står koden under navnet, som da får hele bredden. Bildet er som før.
+  const nameFirst = stacked && !share;
+  const inner = useWindowDimensions().width - AROUND;
+  const name = model?.name ?? placeholderName;
   const ink = { color: colors.onStrong };
   // Etiketten og initialene står i den varme kremen, navnet og tallet i
   // `onStrong`, som i designet.
@@ -118,9 +123,10 @@ export function BagTag({
     >
       <View {...hidden} style={[styles.slot, { backgroundColor: colors.bg }]} />
 
-      <View style={styles.topRow}>
+      <View style={nameFirst ? styles.topColumn : styles.topRow} testID={tid('bag-tag-top')}>
         <View style={styles.identity}>
           <LineText
+            maxFontSizeMultiplier={nameFirst ? CLUB_TEXT_CAP : undefined}
             style={[styles.kicker, { color: colors.accent }]}
             testID={tid('bag-tag-kicker')}
           >
@@ -128,11 +134,12 @@ export function BagTag({
           </LineText>
           <Text
             accessibilityRole="header"
+            maxFontSizeMultiplier={nameFirst ? nameTextCap(name, NAME_SIZE, inner) : undefined}
             style={[styles.name, ink]}
             numberOfLines={stacked ? undefined : 2}
             testID={tid('profile-name')}
           >
-            {model?.name ?? placeholderName}
+            {name}
           </Text>
           <Text style={[styles.subline, ink]} testID={tid('bag-tag-subline')}>
             {model?.subline ?? ''}
@@ -149,7 +156,7 @@ export function BagTag({
             testID="bag-tag-qr-loading"
           />
         ) : (
-          <FriendQrButton url={qr.url} name={model?.name ?? placeholderName} />
+          <FriendQrButton url={qr.url} name={name} />
         )}
       </View>
 
@@ -340,9 +347,15 @@ const RING = 54;
  * boksen som i nettleseren. Snittet er tegnet for størrelsen, så «14,2» har
  * designets bredde med designets sperring (−0,02em).
  */
-const NAME = fraunces(500, 28, 30.8, { multiline: true });
+const NAME_SIZE = 28;
+const NAME = fraunces(500, NAME_SIZE, 30.8, { multiline: true });
 const HCP_LINE = 60.8;
 const HCP_VALUE = fraunces(600, 64, HCP_LINE);
+
+/** Skjermens bredde minus det som er rundt teksten: 16 til kanten, 12 til kortet og 22 inni, på hver side. */
+const AROUND = 2 * (16 + 12 + 22);
+/** «Kristiansand» er 72,8 bredt på 12 pt, og kortet er 220 inni på den smaleste telefonen. */
+const CLUB_TEXT_CAP = 3;
 
 const styles = StyleSheet.create({
   card: {
@@ -372,6 +385,7 @@ const styles = StyleSheet.create({
   // Den stansede spalten viser sidens bakgrunn gjennom kortet.
   slot: { alignSelf: 'center', width: 44, height: 14, borderRadius: 7 },
   topRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
+  topColumn: { flexDirection: 'column', alignItems: 'flex-start', gap: 12 },
   identity: { flexShrink: 1 },
   kicker: {
     fontSize: 12,
