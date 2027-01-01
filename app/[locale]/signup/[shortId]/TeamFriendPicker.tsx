@@ -225,10 +225,11 @@ export function FriendList({
                 disabled={disabled}
                 onClick={() => onToggle(friend)}
                 data-testid={`friend-row-${friend.id}`}
-                className="flex min-h-[60px] w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-primary-soft disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+                className="flex min-h-[60px] w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-2 py-2 text-left hover:bg-primary-soft disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
               >
                 <Disc initials={friend.initials} selected={selected} />
-                <span className="min-w-0 flex-1">
+                {/* With large text the name goes under the disc before a word in it is split. */}
+                <span className="min-w-0 grow basis-[min-content]">
                   <span className="flex flex-wrap items-center gap-x-1.5">
                     <span className="min-w-0 break-words text-base font-medium text-text">{friend.label}</span>
                     {friend.isGuest && <GuestBadge className="shrink-0" />}

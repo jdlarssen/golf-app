@@ -292,8 +292,12 @@ export function TeamRegistrationForm({
 
         <ul
           aria-label={tp('lineupLabel')}
-          className="grid gap-2 pt-2"
-          style={{ gridTemplateColumns: `repeat(${teamSize}, minmax(0, 1fr))` }}
+          // One row while there is room for the 60 px discs side by side and the names
+          // under them (3.3em); with large text the places take more rows.
+          className="grid gap-2 pt-2 text-[13px]"
+          style={{
+            gridTemplateColumns: `repeat(auto-fill, minmax(max(calc((100% - ${teamSize - 1} * 0.5rem) / ${teamSize} - 1px), calc(59px - 0.5rem), 3.3em), 1fr))`,
+          }}
         >
           <li>
             <LineupSlot
@@ -364,7 +368,7 @@ export function TeamRegistrationForm({
             pending={isPending}
             pendingLabel={t('teamSubmitPending')}
             disabled={remaining > 0}
-            className="w-full"
+            className="h-auto! min-h-[52px] w-full py-0.5"
             data-testid="team-submit"
           >
             {remaining > 0
