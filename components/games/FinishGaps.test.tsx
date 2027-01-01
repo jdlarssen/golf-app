@@ -46,7 +46,7 @@ describe('how many holes a player without a card has entered', () => {
     await both();
     expect(screen.getByTestId('holes-filled-even')).toHaveTextContent('13 av 18 hull ført');
     expect(screen.getByTestId('holes-left')).toHaveTextContent(
-      'Slagene kan ligge på en telefon uten nett. Be den som førte, åpne Tørny med nett først.',
+      'Slagene kan ligge på en telefon uten nett. Be den som førte slagene, om å åpne Tørny med nett først.',
     );
   });
 

@@ -7,7 +7,7 @@ import type { BundlePlayer } from '../data/gameBundle';
 import { displayName, formatNameList } from './display';
 
 export const HOLES_LEFT_NOTE =
-  'Slagene kan ligge på en telefon uten nett. Be den som førte, åpne Tørny med nett først.';
+  'Slagene kan ligge på en telefon uten nett. Be den som førte slagene, om å åpne Tørny med nett først.';
 
 /** «13 av 18 hull ført» foran radens egen tekst. Uten tall står raden som før. */
 export function withHoles(text: string, holes: HoleCounts | null, userId: string): string {
