@@ -21,7 +21,7 @@ import { matchesFinishNote } from '@/lib/games/matchesFinishNote';
 import { openRoundOf, withRoundDeliveries } from '@/lib/games/roundBundle';
 import type { GameStatus } from '@/lib/games/status';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
-import { supportsWithdrawal } from '@/lib/scoring';
+import { finishWithdrawalOffered } from '@/lib/games/softWithdrawRule';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { splitFinishRoster, stampsFromRow } from '@/lib/games/finishGate';
 import { endGameMarkingWithdrawals } from './actions';
@@ -160,9 +160,9 @@ export default async function AvsluttLikevelPage({
     redirect({ href: detailPath, locale });
   }
 
-  // WD tilbys kun for in-scope-modi. For andre format (matchplay/pott) vises
+  // WD tilbys kun for in-scope-modi, og ikke i en cup (#3174). For andre format (matchplay/pott) vises
   // ingen «trukket»-hake — de manglende telles som «ikke levert» (som #375).
-  const allowWd = supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config));
+  const allowWd = finishWithdrawalOffered({ tournamentId: game.tournament_id, mode: cardModeOf(game.game_mode, game.mode_config) });
 
   const endAnywayAction = endGameMarkingWithdrawals.bind(null, gameId);
 
@@ -189,6 +189,7 @@ export default async function AvsluttLikevelPage({
             {t('rosterChanged')}
           </Banner>
         )}
+        {error === 'withdraw_in_cup' && <Banner tone="error" testId="withdraw-in-cup-banner">{t('withdrawInCup')}</Banner>}
         {/* Per-spiller valg (kun in-scope-modi): default = tell scorene
             (ingen hake), opt-in = marker som trukket. Hakene står utenfor
             skjemaet under og bindes til det med id (#1932). */}

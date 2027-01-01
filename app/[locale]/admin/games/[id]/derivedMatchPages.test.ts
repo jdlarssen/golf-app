@@ -199,6 +199,28 @@ describe('the pages of a match that reads another round', () => {
     expect(mock.__fromCalls.find((c) => c.method === 'select')?.args[0]).toContain('is_round_card, tournament_id');
   });
 
+  // #3174: a cup counts the strokes of a withdrawn player, the game's own result does not.
+  it.each([
+    ['in a cup, from the Sekretariat', FinishAnywayPage, 'cup-1', false],
+    ['in a cup', OrganiserFinishPage, 'cup-1', false],
+    ['outside a cup, from the Sekretariat', FinishAnywayPage, null, true],
+    ['outside a cup', OrganiserFinishPage, null, true],
+  ])('finishing a best ball with a card missing, %s: «Marker som trukket»', async (_what, page, cup, offered) => {
+    const game = {
+      id: 'g1', name: 'Best ball 1', status: 'active', source_game_id: null, require_peer_approval: false, is_round_card: false, tournament_id: cup,
+      game_mode: 'best_ball', mode_config: { kind: 'best_ball', team_size: 2, teams_count: 2 },
+      side_tournament_enabled: false, side_ld_count: 0, side_ctp_count: 0, courses: null,
+    };
+    const player = { user_id: 'nina', team_number: 1, flight_number: 1, submitted_at: null, approved_at: null, withdrawn_at: null, users: { name: 'Nina', nickname: null, email: null } };
+    client.current = buildSupabaseMock([], {}, { byTable: { games: [{ data: game, error: null }], game_players: [{ data: [player], error: null }] } });
+    const tree = await (page as Page)({ params: Promise.resolve({ id: 'g1' }), searchParams: Promise.resolve({ error: 'withdraw_in_cup' }) });
+    expect(elements(tree).find((el) => el.type === MissingPlayersWithdrawList)?.props).toMatchObject({ allowWd: offered, players: [{ userId: 'nina' }] });
+    const said = JSON.stringify(tree, (key, value) => (key === '_owner' ? undefined : value));
+    expect(/Spillere med hake|hver for seg/.test(said)).toBe(offered);
+    if (cup) expect(said).toContain('Du kan ikke trekke spillere her når spillet hører til en cup');
+    expect(elements(tree).some((el) => el.type === 'form')).toBe(true);
+  });
+
   // A split cup day's host is an ordinary cup game, so only the matches that
   // read it say that nobody is added to it alone.
   it.each([

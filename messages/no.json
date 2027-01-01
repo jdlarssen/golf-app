@@ -2968,12 +2968,13 @@
       "backToGame": "Tilbake til spillet",
       "withdrawLabel": "Marker som trukket",
       "explanationAllowWd": "Avslutter du nå, blir spillere uten hake stående som ikke levert. Scorene de rakk å registrere teller fortsatt. Spillere med hake markeres som Trukket og teller ikke i rangeringen. {result, select, cup {Resten låses. Resultatet kommer når cupen avsluttes.} none {Resten låses.} other {Resten låses, og alle kan se resultatene.}}",
-      "explanationNoWd": "Dette formatet trekker ikke enkeltspillere, så du markerer dem ikke hver for seg her. Avslutter du nå, blir de stående som ikke levert, men scorene de rakk å registrere teller fortsatt. {result, select, cup {Resten låses. Resultatet kommer når cupen avsluttes.} none {Resten låses.} other {Resten låses, og alle kan se resultatene.}}",
+      "explanationNoWd": "{inCup, select, true {} other {Dette formatet trekker ikke enkeltspillere, så du markerer dem ikke hver for seg her. }}Avslutter du nå, blir de stående som ikke levert, men scorene de rakk å registrere teller fortsatt. {result, select, cup {Resten låses. Resultatet kommer når cupen avsluttes.} none {Resten låses.} other {Resten låses, og alle kan se resultatene.}}",
       "finishAnywayButton": "Avslutt likevel",
       "finishButton": "Avslutt spillet",
       "finishPending": "Avslutter …",
       "cancelButton": "Avbryt",
       "allSubmittedNote": "Alle har levert scorekort. {result, select, cup {Avslutter du nå, låses runden. Resultatet kommer når cupen avsluttes.} none {Avslutter du nå, låses runden.} other {Avslutter du nå, låses spillet, og alle deltakerne kan se resultatene.}}",
+      "withdrawInCup": "Du kan ikke trekke spillere her når spillet hører til en cup, så spillet er ikke avsluttet. Se over og prøv igjen.",
       "rosterChanged": "Noen leverte scorekortet sitt eller ble trukket mens du hadde siden åpen, så spillet er ikke avsluttet. Det du ser nå, er oppdatert. Se over og prøv igjen."
     },
     "finishGaps": {
@@ -5205,6 +5206,7 @@
         "submitButton": "Avslutt likevel",
         "submittingBusy": "Avslutter …",
         "cancel": "Avbryt",
+        "withdrawInCup": "Du kan ikke trekke spillere her når spillet hører til en cup, så spillet er ikke avsluttet. Se over og prøv igjen.",
         "rosterChanged": "Noen leverte scorekortet sitt eller ble trukket mens du hadde siden åpen, så spillet er ikke avsluttet. Det du ser nå, er oppdatert. Se over og prøv igjen."
       },
       "status": {

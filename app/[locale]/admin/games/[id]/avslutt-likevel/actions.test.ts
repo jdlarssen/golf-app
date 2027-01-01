@@ -127,6 +127,25 @@ it('a player who delivered on the round is not withdrawn from the match', async 
   expect(rosterWrites()).toEqual([]);
 });
 
+// #3174: a cup counts the strokes of a withdrawn player, the game's own result does not. A page
+// that was open before the boxes went away can still send a tick.
+it('a tick in a cup game: nobody is withdrawn and the game is not finished', async () => {
+  const run = await asAdmin([], { ...ACTIVE_GAME, game_mode: 'best_ball', tournament_id: 'cup-1' });
+  await expect(run(GAME_ID, tickedForm('u1'))).rejects.toMatchObject({
+    url: `/admin/games/${GAME_ID}/avslutt-likevel?error=withdraw_in_cup`,
+  });
+  expect(supabaseMock.__fromCalls.find((c) => c.table === 'games' && c.method === 'select')?.args[0]).toContain('tournament_id');
+  expect(rosterWrites()).toEqual([]);
+  expect(endGameMock).not.toHaveBeenCalled();
+});
+
+it('a cup game without ticks is finished, also with cards missing', async () => {
+  const run = await asAdmin([], { ...ACTIVE_GAME, game_mode: 'best_ball', tournament_id: 'cup-1' });
+  await run(GAME_ID, new FormData());
+  expect(rosterWrites()).toEqual([]);
+  expect(endGameMock).toHaveBeenCalledWith(GAME_ID, true);
+});
+
 /**
  * Queue an admin caller, then import the action. Dynamic import is the repo
  * convention for server actions (tests/serverActionMocks.ts) so the `vi.mock`
@@ -134,7 +153,7 @@ it('a player who delivered on the round is not withdrawn from the match', async 
  */
 async function asAdmin(
   queue: Array<{ data?: unknown; error?: unknown }>,
-  game: { game_mode: string; status: string; source_game_id?: string } = ACTIVE_GAME,
+  game: { game_mode: string; status: string; source_game_id?: string; tournament_id?: string } = ACTIVE_GAME,
 ) {
   supabaseMock = buildSupabaseMock([
     ADMIN_ROW,

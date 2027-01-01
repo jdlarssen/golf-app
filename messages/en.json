@@ -2968,12 +2968,13 @@
       "backToGame": "Back to game",
       "withdrawLabel": "Mark as withdrawn",
       "explanationAllowWd": "If you finish now, players without a tick will be recorded as not submitted. Scores they managed to enter still count. Players with a tick will be marked as Withdrawn and won't count in the standings. {result, select, cup {The rest will be locked. The result comes when the cup is finished.} none {The rest will be locked.} other {The rest will be locked and the leaderboard will open for everyone.}}",
-      "explanationNoWd": "This format doesn't withdraw individual players, so you don't mark them one by one here. If you finish now, they'll be recorded as not submitted, but scores they managed to enter still count. {result, select, cup {The rest will be locked. The result comes when the cup is finished.} none {The rest will be locked.} other {The rest will be locked and the leaderboard will open for everyone.}}",
+      "explanationNoWd": "{inCup, select, true {} other {This format doesn't withdraw individual players, so you don't mark them one by one here. }}If you finish now, they'll be recorded as not submitted, but scores they managed to enter still count. {result, select, cup {The rest will be locked. The result comes when the cup is finished.} none {The rest will be locked.} other {The rest will be locked and the leaderboard will open for everyone.}}",
       "finishAnywayButton": "Finish anyway",
       "finishButton": "Finish game",
       "finishPending": "Finishing …",
       "cancelButton": "Cancel",
       "allSubmittedNote": "Everyone has submitted their scorecard. {result, select, cup {If you finish now, the round will be locked. The result comes when the cup is finished.} none {If you finish now, the round will be locked.} other {If you finish now, the game will be locked and the leaderboard will open for all participants.}}",
+      "withdrawInCup": "You can't withdraw players here when the game belongs to a cup, so the game wasn't finished. Take a look and try again.",
       "rosterChanged": "Someone submitted their scorecard or was withdrawn while you had this page open, so the game wasn't finished. What you see now is up to date. Take a look and try again."
     },
     "finishGaps": {
@@ -5205,6 +5206,7 @@
         "submitButton": "Finish anyway",
         "submittingBusy": "Finishing …",
         "cancel": "Cancel",
+        "withdrawInCup": "You can't withdraw players here when the game belongs to a cup, so the game wasn't finished. Take a look and try again.",
         "rosterChanged": "Someone submitted their scorecard or was withdrawn while you had this page open, so the game wasn't finished. What you see now is up to date. Take a look and try again."
       },
       "status": {
