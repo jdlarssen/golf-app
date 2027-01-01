@@ -125,6 +125,31 @@ export function useMyScoredHoles(args: {
 }
 
 /**
+ * #3174: when this phone entered each of my holes today, in this game and in the
+ * other half of a split cup day. The server's times are from when the page was
+ * opened, and strokes entered without network are only here.
+ */
+export function useLocalEntered(args: {
+  gameId: string;
+  cardMode: CardMode;
+  myUserId: string;
+  myTeamScoreOwnerId: string | null;
+  holeStripSibling: HoleStripSibling | null;
+}): { hole_number: number; client_updated_at: string }[] {
+  const { gameId, cardMode, myUserId, myTeamScoreOwnerId, holeStripSibling } = args;
+  const keys = scoreOwnerUserIds(cardMode, myUserId, myTeamScoreOwnerId).map((id) => [gameId, id]);
+  if (holeStripSibling) {
+    const { gameId: other, gameMode, teamOwnerId } = holeStripSibling;
+    keys.push(...scoreOwnerUserIds(gameMode, myUserId, teamOwnerId).map((id) => [other, id]));
+  }
+  const rows = useLiveQuery<LocalScore[]>(
+    () => localDb.scores.where('[gameId+userId]').anyOf(keys).filter((r) => r.strokes != null).toArray(),
+    [keys.join('|')],
+  );
+  return (rows ?? []).map((r) => ({ hole_number: r.holeNumber, client_updated_at: r.clientUpdatedAt }));
+}
+
+/**
  * Live-query #3 — #1578: the same set as `useMyScoredHoles`, for the OTHER
  * half of a split cup day. The Dexie index `[gameId+userId]` is global across
  * games, so this is that query with the sibling's id — and the sibling's own

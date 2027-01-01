@@ -73,6 +73,18 @@ describe('HoleStrip', () => {
     expect(futureChip.style.border).not.toContain('dashed');
   });
 
+  // #3174: «missing» is behind you in the order the group plays, in the frame and in the label.
+  it('from hole 10: hole 11 behind you is missing, and 1–9 are ahead', () => {
+    const all = Array.from({ length: 18 }, (_, i) => i + 1);
+    const { container } = render(
+      <HoleStrip gameId="g1" currentHole={12} scoredHoles={new Set([10])} order={[...all.slice(9), ...all.slice(0, 9)]} />,
+    );
+    const links = [...container.querySelectorAll('a')];
+    expect(links.map((a) => a.textContent)).toEqual(all.map(String));
+    const dashed = links.filter((a) => a.querySelector('span')!.style.border.includes('dashed'));
+    expect(dashed.map((a) => a.getAttribute('aria-label'))).toEqual(['Hull 11 – mangler score']);
+  });
+
   it('marks current cell with aria-current=page', () => {
     const { container } = render(
       <HoleStrip gameId="g1" currentHole={9} scoredHoles={NONE} />,

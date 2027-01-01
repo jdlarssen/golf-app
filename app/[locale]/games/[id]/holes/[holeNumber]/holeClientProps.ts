@@ -7,6 +7,7 @@
 // Den bruker destructuring-defaults, ikke `??`, slik at semantikken er identisk
 // med den inlinede varianten den erstattet: default slår kun inn på `undefined`.
 
+import type { StartType } from '@/lib/games/startType';
 import type { LatLng } from '@/lib/geo/distance';
 import type { HoleParByGender } from '@/lib/games/parDisplay';
 import type { GirClaim, SideClaim } from '@/lib/games/sideClaims';
@@ -186,6 +187,14 @@ export interface HoleClientProps {
   holeRange?: HoleRange;
   /** #3174: the holes where someone in my group has strokes (`holeOneIsNext`). */
   groupHoles?: readonly number[];
+  /**
+   * #3174: the holes with strokes in my group, and in the other half of a split
+   * cup day, with the time of the first stroke on each (`enteredHoles`). The
+   * strip reads the order the group plays from it.
+   */
+  entered?: readonly (readonly [hole: number, at: number])[];
+  /** `games.start_type`. Left out = from the first tee. */
+  startType?: StartType;
   currentHole: number;
   par: number;
   /**
