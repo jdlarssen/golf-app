@@ -5,6 +5,8 @@ import { remainingPartnerName } from './cupSoloPartner';
 import { cupProgress } from './cupRoomRows';
 import { withOtherGroup } from './otherGroups';
 import { matchTitle } from './cupRoster';
+import { leftBehindMatches } from './leftBehindMatches';
+import { opensGamePage } from '@/lib/games/nonPlayerGameDoor';
 import { isNotStartedCupMatch, isOpenForWithdrawal, losesItsPointsAtFinish } from './cupWithdrawalOutcome';
 import { activeCupHosts, matchBlocksOneTapFinish } from './matchSubmissionStatus';
 import { undecidedMatches } from './undecidedMatches';
@@ -79,7 +81,12 @@ function nameLookup(snapshot: CupSnapshot, unknownLabel: string) {
  */
 export function buildAppCupManageView(
   snapshot: CupSnapshot,
-  opts: { unknownLabel: string; sideReports: CupSideReportsResult },
+  opts: {
+    unknownLabel: string;
+    sideReports: CupSideReportsResult;
+    /** Who asks: only some of those who run a cup may open its matches. */
+    viewer: { id: string; isAdmin: boolean };
+  },
 ): AppCupManageView {
   const { tournament, leaderboard, roster } = snapshot;
   const nameOf = nameLookup(snapshot, opts.unknownLabel);
@@ -99,7 +106,18 @@ export function buildAppCupManageView(
     canAct: active && withMatch.has(player.userId),
   });
 
+  const leftBehind = new Set(leftBehindMatches(snapshot).map((match) => match.gameId));
+
   const matches = notStarted.map((match): AppCupManageMatch => {
+    const left = leftBehind.has(match.gameId);
+    const canOpen =
+      left &&
+      opensGamePage({
+        viewerId: opts.viewer.id,
+        viewerIsAdmin: opts.viewer.isAdmin,
+        createdBy: match.createdBy ?? null,
+        playerIds: [...(match.team1UserIds ?? []), ...(match.team2UserIds ?? [])],
+      });
     const partnerName =
       match.soloPlayOn?.partnerName ?? remainingPartnerName(match, nameOf);
     const showChoice =
@@ -128,7 +146,8 @@ export function buildAppCupManageView(
       status: match.playOnChoicePending === true && showChoice ? 'playOnPending' : statusKey,
       withdrawnName: values.name,
       walkoverTeam: values.team,
-      canSwap: match.neverPlayed !== true && swapBlock(bundleOf(leaderboard.matches, match)) === null,
+      canSwap: !left && match.neverPlayed !== true && swapBlock(bundleOf(leaderboard.matches, match)) === null,
+      ...(canOpen && { canOpen: true as const }),
       choice: showChoice
         ? {
             partnerName: partnerName as string,

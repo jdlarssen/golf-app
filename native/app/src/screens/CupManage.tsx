@@ -235,6 +235,7 @@ function CupManageRoom({ route, navigation }: ScreenProps<'CupManage'>) {
             match={match}
             stale={stale}
             disabled={saving !== null}
+            onOpen={() => openOrReturn(navigation, 'GameHome', { gameId: match.gameId })}
             onSwap={() => openOrReturn(navigation, 'CupSwapPlayer', { cupId, gameId: match.gameId })}
             onToggle={(playOn) => void choose(match.gameId, playOn)}
           />
@@ -343,45 +344,62 @@ function MatchRow({
   match,
   stale,
   disabled,
+  onOpen,
   onSwap,
   onToggle,
 }: {
   match: AppCupManageMatch;
   stale: boolean;
   disabled: boolean;
+  onOpen: () => void;
   onSwap: () => void;
   onToggle: (playOn: boolean) => void;
 }) {
   const { colors } = useTheme();
   const decided = match.choice && !match.choice.pending ? match.choice : null;
+  const text = (
+    <View style={styles.text}>
+      <Text style={[styles.cardLabel, { color: colors.muted }]}>{match.label ?? CUP_TEXT.matchFallback}</Text>
+      <Text style={[styles.name, { color: colors.text }]}>
+        {match.side1} <Text style={[styles.mot, { color: colors.muted }]}>{CUP_TEXT.mot}</Text> {match.side2}
+      </Text>
+      {match.status === 'notStarted' ? null : (
+        <Text style={[styles.small, { color: colors.muted }]} testID={`cup-manage-status-${match.gameId}`}>
+          {manageMatchStatus(match)}
+        </Text>
+      )}
+    </View>
+  );
   return (
     <View
       style={[styles.matchRow, { backgroundColor: colors.surface, borderColor: colors.border }]}
       testID={`cup-manage-match-${match.gameId}`}
     >
-      <View style={styles.matchTop}>
-        <View style={styles.text}>
-          <Text style={[styles.cardLabel, { color: colors.muted }]}>{match.label ?? CUP_TEXT.matchFallback}</Text>
-          <Text style={[styles.name, { color: colors.text }]}>
-            {match.side1} <Text style={[styles.mot, { color: colors.muted }]}>{CUP_TEXT.mot}</Text> {match.side2}
-          </Text>
-          {match.status === 'notStarted' ? null : (
-            <Text style={[styles.small, { color: colors.muted }]} testID={`cup-manage-status-${match.gameId}`}>
-              {manageMatchStatus(match)}
-            </Text>
-          )}
+      {match.canOpen && !stale ? (
+        <Tap
+          accessibilityRole="button"
+          onPress={onOpen}
+          style={[styles.matchTop, styles.opens]}
+          testID={`cup-manage-open-${match.gameId}`}
+        >
+          {text}
+          <ChevronIcon direction="right" color={colors.primary} size={16} strokeWidth={2} />
+        </Tap>
+      ) : (
+        <View style={styles.matchTop}>
+          {text}
+          {match.canSwap && !stale ? (
+            <Tap
+              accessibilityRole="button"
+              onPress={onSwap}
+              style={styles.link}
+              testID={`cup-manage-swap-${match.gameId}`}
+            >
+              <Text style={[styles.linkText, { color: colors.primary }]}>{MANAGE_APP_TEXT.swapLink}</Text>
+            </Tap>
+          ) : null}
         </View>
-        {match.canSwap && !stale ? (
-          <Tap
-            accessibilityRole="button"
-            onPress={onSwap}
-            style={styles.link}
-            testID={`cup-manage-swap-${match.gameId}`}
-          >
-            <Text style={[styles.linkText, { color: colors.primary }]}>{MANAGE_APP_TEXT.swapLink}</Text>
-          </Tap>
-        ) : null}
-      </View>
+      )}
       {decided && !stale ? (
         <Tap
           accessibilityRole="button"
@@ -457,6 +475,7 @@ const styles = StyleSheet.create({
   },
   matchRow: { minHeight: TAP, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, marginBottom: 8 },
   matchTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  opens: { minHeight: TAP },
   text: { flex: 1, gap: 2 },
   name: { flexShrink: 1, flexGrow: 1, ...fraunces(500, 15, 20, { multiline: true }) },
   mot: { fontSize: 12, fontFamily: FONTS.sans },

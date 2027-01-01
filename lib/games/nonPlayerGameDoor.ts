@@ -86,6 +86,24 @@ export function resultReadUsesServiceRole(input: {
 }
 
 /**
+ * Does `/games/[id]` open for this viewer: the game's creator, a player in it, or
+ * an admin? The database lets the same people read a game that is not finished.
+ */
+export function opensGamePage({
+  viewerId,
+  viewerIsAdmin,
+  createdBy,
+  playerIds,
+}: {
+  viewerId: string;
+  viewerIsAdmin: boolean;
+  createdBy: string | null;
+  playerIds: readonly string[];
+}): boolean {
+  return viewerIsAdmin || createdBy === viewerId || playerIds.includes(viewerId);
+}
+
+/**
  * Where a match card on `/admin/cup/[id]` leads (#2202). That page also lets
  * in a personal cup's creator and a club cup's club admin, but
  * `/admin/games/[id]` is admin-only and sends anyone else to `/`.
@@ -117,7 +135,7 @@ export function adminCupMatchHref({
   playerIds: readonly string[];
 }): string | null {
   if (viewerIsAdmin) return `/admin/games/${gameId}`;
-  if (createdBy === viewerId || playerIds.includes(viewerId)) return `/games/${gameId}`;
+  if (opensGamePage({ viewerId, viewerIsAdmin, createdBy, playerIds })) return `/games/${gameId}`;
   return status === 'finished'
     ? `/games/${gameId}/leaderboard?from=/admin/cup/${tournamentId}`
     : null;

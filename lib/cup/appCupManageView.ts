@@ -36,6 +36,11 @@ export type AppCupManageMatch = {
   walkoverTeam: string;
   /** Nothing in the bundle stops a swap (`swapBlock`). */
   canSwap: boolean;
+  /**
+   * #3174: its round started without it, and the viewer may open its page, where
+   * it is started. Absent otherwise, and on an older server.
+   */
+  canOpen?: true;
   choice: AppCupPlayOnChoice | null;
 };
 

@@ -154,7 +154,11 @@ it('the app is told the same matches and holes as the web', () => {
     roster: { team1: [], team2: [] },
     sideAwards: [],
   } as unknown as CupSnapshot;
-  const { finish } = buildAppCupManageView(snapshot, { unknownLabel: 'Ukjent', sideReports: null });
+  const { finish } = buildAppCupManageView(snapshot, {
+    unknownLabel: 'Ukjent',
+    sideReports: null,
+    viewer: { id: 'sjef', isAdmin: false },
+  });
 
   const singel = { label: 'tuva mot even · Singel 1', holes: [18], finished: false };
   const bestBall = { label: 'selma/aksel mot jon/nina · Best ball', holes: [15], finished: false };
