@@ -291,7 +291,7 @@ describe('GET /api/games/[id]/guest-result', () => {
   });
 
   it('the address is not shown to one who does not send for the guest', async () => {
-    db.otherRounds = { [GUEST_TEAM]: [{ id: 'another-round', created_by: PLAYER, source_game_id: null }] };
+    db.otherRounds = { [GUEST_TEAM]: [{ id: 'another-round', created_by: PLAYER, source_game_id: null, tournament_id: null }] };
     const sentTo = async (token: string) =>
       ((await (await get(token)).json()) as { guests: { user_id: string; sent_to: string | null }[] }).guests.find(
         (g) => g.user_id === GUEST_TEAM,
