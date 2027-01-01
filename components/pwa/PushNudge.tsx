@@ -51,6 +51,7 @@ export function PushNudge({
       .then((s: PushState) => {
         if (cancelled) return;
         if (s === 'off') setShow(true);
+        setFailed(false); // the page can be shown again with an old failure
         onVerdict(s === 'off');
       })
       // En feilet probe skal ikke kile fast køen — meld 'no' (#1797).
@@ -69,6 +70,7 @@ export function PushNudge({
 
   async function turnOn() {
     setBusy(true);
+    setFailed(false);
     try {
       const next = await enablePush(savePushSubscription, registerApnsToken);
       if (next === 'on') { setDone(true); dismiss(); }
