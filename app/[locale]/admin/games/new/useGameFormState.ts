@@ -1571,13 +1571,19 @@ export function useGameFormState({
   // opprettet server-side (createGuestForWizard), så her registreres bare
   // PlayerOption-en, tee-valget og auto-seleksjonen. Idempotent på id.
   // `tee` is the guest's own category, unclamped. It is kept as a choice only
-  // when the guest's profile does not already say it.
+  // when the guest's profile does not already say it. A guest who was taken out and
+  // added again gets what the form says now, not what was chosen before.
   function addGuestPlayer(player: PlayerOption, tee: 'M' | 'D' | 'J') {
     setExtraPlayers((prev) =>
       prev.some((p) => p.id === player.id) ? prev : [...prev, player],
     );
     const choice = storedTeeChoice(tee, player, ALL_TEE_GENDERS);
-    if (choice) setPlayerCategory(player.id, choice);
+    setCategoryChoices((prev) => {
+      const next = { ...prev };
+      if (choice) next[player.id] = choice;
+      else delete next[player.id];
+      return next;
+    });
     setSelectedPlayerIds((prev) =>
       prev.includes(player.id) ? prev : [...prev, player.id],
     );

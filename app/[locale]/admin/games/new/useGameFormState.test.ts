@@ -1683,6 +1683,52 @@ describe('useGameFormState — kategorien følger teen', () => {
     expect(read(result, 'g-dame', 'g-junior')).toBe('DJ');
   });
 
+  // #3174: the form offers a removed guest again with the guest's own category.
+  it.each([
+    ['arrangøren satte «Herre» på brikken', undefined],
+    ['runden er lagret med «Herre»', { course_id: 'c1', tee_box_id: 'c1-gul', player_genders: { 'g-dame': 'M' } } as Init],
+  ])('en gjest som fjernes og legges til igjen, får kategorien skjemaet viser: %s', (_why, saved) => {
+    const guest = makePlayer('g-dame', { isGuest: true, gender: 'ladies' });
+    const { result } = mount(
+      saved && { ...saved, players: [{ user_id: 'g-dame', team_number: null, flight_number: null }] },
+      [...PLAYERS, guest],
+    );
+    if (!saved) {
+      course(result, 'c1');
+      tee(result, 'c1-gul');
+      act(() => result.current.addGuestPlayer(guest, 'D'));
+      choose(result, 'g-dame', 'M');
+    }
+    expect(read(result, 'g-dame')).toBe('M');
+    pick(result, 'g-dame');
+    act(() => result.current.addGuestPlayer(guest, 'D'));
+    expect(read(result, 'g-dame')).toBe('D');
+  });
+
+  it('en spiller med konto som fjernes og velges igjen, beholder arrangørens valg', () => {
+    const { result } = mount();
+    course(result, 'c1');
+    tee(result, 'c1-gul');
+    pick(result, 'p-dame');
+    choose(result, 'p-dame', 'M');
+    pick(result, 'p-dame');
+    pick(result, 'p-dame');
+    expect(read(result, 'p-dame')).toBe('M');
+  });
+
+  it('en lagret runde der damen har egen tee «57»: banebytte gir «Dame»', () => {
+    const { result } = mount({
+      course_id: 'c1',
+      tee_box_id: 'c1-gul',
+      players: [{ user_id: 'p-dame', team_number: null, flight_number: null }],
+      player_genders: { 'p-dame': 'M' },
+      player_tee_boxes: { 'p-dame': 'c1-57' },
+    });
+    expect(read(result, 'p-dame')).toBe('M');
+    course(result, 'c3');
+    expect(read(result, 'p-dame')).toBe('D');
+  });
+
   it('egen tee «57» og tilbake til rundens «Gul» gir spillerens egen kategori', () => {
     const { result } = mount();
     course(result, 'c1');
