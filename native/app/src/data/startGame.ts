@@ -71,7 +71,7 @@ export type StartRoundResult =
        * runden ER i gang, og skjermen skal si det — aldri vise en feil.
        */
       alreadyRunning: boolean;
-      /** Så mange av rundens matcher startet ikke (#3174). Borte når alle startet. */
+      /** Så mange av rundens matcher startet ikke (#3174). Borte når alle startet, og når serveren ikke fikk lest dem. */
       notStarted?: number;
     }
   | StartRoundRefusal;

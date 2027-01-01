@@ -79,6 +79,12 @@ describe('startRoundNow', () => {
     expect(await startRoundNow(GAME_ID)).toEqual({ ok: true, alreadyRunning: false, notStarted: 2 });
   });
 
+  it.each([0, null])('notStarted på %s gir ikke noe tall', async (notStarted) => {
+    respondWith(200, { alreadyRunning: false, notStarted });
+
+    expect(await startRoundNow(GAME_ID)).toEqual({ ok: true, alreadyRunning: false });
+  });
+
   it('er startet selv om svaret ikke sa hvilken vei det gikk', async () => {
     respondWith(200, {});
 

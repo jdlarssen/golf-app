@@ -11,6 +11,9 @@ import { isUuid } from '@/lib/url/isUuid';
 //   POST { userId } 200 { ok: true, partial } · 400 invalid_request · 401 unauthorized
 //     403 not_manager · 404 not_found · 409 regelens kode · 500 withdraw_failed
 
+// #3174: en match i en runde som går, startes før svaret, med nye forsøk.
+export const maxDuration = 60;
+
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function POST(request: NextRequest, ctx: RouteContext) {

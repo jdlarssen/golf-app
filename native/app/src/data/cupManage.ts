@@ -49,8 +49,12 @@ async function read<T>(path: string, isValid: (view: Partial<T>) => boolean) {
     : { ok: false as const, reason: 'load_failed' };
 }
 
-async function post(path: string, body: Record<string, unknown>): Promise<CupActionResult> {
-  const call = await callWebRoute(path, 'POST', body);
+async function post(
+  path: string,
+  body: Record<string, unknown>,
+  options?: { timeoutMs: number },
+): Promise<CupActionResult> {
+  const call = await callWebRoute(path, 'POST', body, options);
   if (!call.ok) return { ok: false, reason: call.reason };
   if (call.status !== 200) return { ok: false, reason: loadFailure(call.status, call.body) };
   const answer = call.body as { partial?: unknown; alreadyFinished?: unknown; linksOff?: unknown } | null;
@@ -61,6 +65,12 @@ async function post(path: string, body: Record<string, unknown>): Promise<CupAct
     ...(typeof answer?.linksOff === 'number' ? { linksOff: answer.linksOff } : {}),
   };
 }
+
+/**
+ * #3174: går runden alt, starter serveren matchen før den svarer, og prøver på nytt
+ * når databasen ikke svarer. Samme tak som «Start runden nå» (`startGame.ts`).
+ */
+const STARTS_MATCHES = { timeoutMs: 60_000 };
 
 /**
  * Er cupen i gang? Spillets side spør for å vite om «Trekk meg fra cupen» har noe
@@ -123,11 +133,11 @@ export function withdrawSelfFromCup(cupId: string) {
 }
 
 export function undoCupWithdrawal(cupId: string, userId: string) {
-  return post(`${base(cupId)}/withdraw/undo`, { userId });
+  return post(`${base(cupId)}/withdraw/undo`, { userId }, STARTS_MATCHES);
 }
 
 export function setCupPlayOn(cupId: string, gameId: string, playOn: boolean) {
-  return post(`${match(cupId, gameId)}/play-on`, { playOn });
+  return post(`${match(cupId, gameId)}/play-on`, { playOn }, STARTS_MATCHES);
 }
 
 export function fetchCupSwapCandidates(cupId: string, gameId: string) {

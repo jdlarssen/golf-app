@@ -44,11 +44,16 @@ import { OrganiserSection } from './OrganiserSection';
 
 jest.mock('../../supabase', () => require('../../test/supabaseMock'));
 jest.mock('react-native-safe-area-context', () => require('../../test/safeAreaMock').safeAreaMock());
+// Testen kan la siden miste fokus.
+const mockFocus = new Set<() => void | (() => void)>();
 // K11-2a: køsperren tømmer køen ved fokus; uten en hel NavigationContainer er
 // fokus det samme som montering.
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
+  useFocusEffect: (callback: () => void | (() => void)) => {
+    mockFocus.add(callback);
+    require('react').useEffect(callback, [callback]);
+  },
 }));
 jest.mock('../../data/db', () => require('../../test/queueGateMock').queueDbMock());
 jest.mock('../../data/syncWorker', () => require('../../test/queueGateMock').drainMock());
@@ -519,6 +524,10 @@ describe('OrganiserSection — når et planlagt spill kan startes', () => {
       buttons!.find((b) => b.style === 'destructive')!.onPress!();
     });
     expect(screen.getByTestId('organiser-notice').props.children).toBe(text);
+
+    // Matchen startes fra «Styr cupen»: linja er borte når arrangøren kommer tilbake.
+    await act(async () => mockFocus.forEach((focus) => focus()?.()));
+    expect(screen.queryByTestId('organiser-notice')).toBeNull();
   });
 
   // Knappene har luften selv. Setningene må ha den samme, ellers står de inntil kortet over.

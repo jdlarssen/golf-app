@@ -38,7 +38,7 @@ import { expireGameCache } from '@/lib/games/expireGameCache';
 // suksess for appen — runden er i gang — men da eier vinneren varslene.
 //
 // `notStarted` (#3174) = så mange av rundens matcher startet ikke. Feltet er borte
-// når alle startet.
+// når alle startet, og når lista over matchene ikke kunne leses.
 //
 // 409 bærer kjernens grunn (`tee_missing`, `pending_players`,
 // `rotation_player_count` …), så appen velger setning selv. Rotasjonsfeltene

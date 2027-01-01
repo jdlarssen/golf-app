@@ -297,7 +297,7 @@ type MatchesStarted = {
   failedIds: string[];
   /**
    * How many the organiser should be told about (#3174). Left out when there are
-   * none. A match that is never to start (`isSilentBlockReason`) is not counted.
+   * none, and when the list could not be read. A match that is never to start (`isSilentBlockReason`) is not counted.
    */
   notStarted?: number;
 };

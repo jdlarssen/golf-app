@@ -56,6 +56,9 @@ export async function announceStartedGame(
         .is('withdrawn_at', null)
         .returns<{ user_id: string }[]>(),
     ]);
+    // Før varselet, så en lesing som feiler ikke stopper starten. Uten raden vet vi
+    // ikke om det er en match, og da prøves det også.
+    if (!gameRes.data || gameRes.data.source_game_id) ({ notStarted } = await startRestOfRound(client, gameId));
     if (!gameRes.data || !rosterRes.data) {
       // Navnet eller rosteret mangler: varselet hoppes over, starten står.
       console.error(`[${logPrefix}] game_started skipped: game or roster read failed`, {
@@ -65,7 +68,6 @@ export async function announceStartedGame(
       });
       return notStarted;
     }
-    if (gameRes.data.source_game_id) ({ notStarted } = await startRestOfRound(client, gameId));
     await notifyPlayersGameStarted(
       rosterRes.data.filter((p) => p.user_id !== actorUserId),
       // #1450: et avledet spill varsler aldri seg selv — verten eier

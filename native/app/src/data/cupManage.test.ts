@@ -55,6 +55,25 @@ describe('data/cupManage', () => {
     await expect(api().fetchCupManage('c')).resolves.toEqual({ ok: false, reason });
   });
 
+  // #3174: serveren prøver matchene runden startet uten på nytt før den svarer.
+  it.each([
+    ['å angre et trekk', () => api().undoCupWithdrawal('c', 'u')],
+    ['valget for makkeren', () => api().setCupPlayOn('c', 'g', true)],
+  ])('%s: et svar etter 20 s er fortsatt et svar', async (_what, call) => {
+    jest.useFakeTimers();
+    try {
+      mockFetch.mockImplementation(
+        () => new Promise((resolve) => setTimeout(() => resolve(new Response('{"ok":true}', { status: 200 })), 20_000)),
+      );
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+      const answer = call();
+      await jest.advanceTimersByTimeAsync(20_000);
+      expect(await answer).toMatchObject({ ok: true });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('bekreftelsen: spillerens egen uten id, arrangørens med', async () => {
     const view = { cup: {}, player: {}, matches: [] };
     respondWith(200, view);
