@@ -639,7 +639,9 @@ export default async function CreatorSpillerePage({
         {guestPlayers.length > 0 && (
           <section>
             <MiniRibbon>{t('guestClaim.section')}</MiniRibbon>
-            <p className="mb-2 px-1 text-sm text-muted">{t('guestClaim.hint')}</p>
+            {guestPlayers.some((p) => !othersSend?.has(p.user_id)) && (
+              <p className="mb-2 px-1 text-sm text-muted">{t('guestClaim.hint')}</p>
+            )}
             <ul className="space-y-2">
               {guestPlayers.map((p) => {
                 if (othersSend?.has(p.user_id)) {
