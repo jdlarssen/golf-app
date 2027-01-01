@@ -172,6 +172,19 @@ describe('KnockoutTree', () => {
     expect(parseFloat(card('qf1').style.height)).toBeGreaterThan(parseFloat(height));
   });
 
+  it.each([320, 360, 375, 390, 430])('with twice the text size «Semifinaler» stops before «Finale» at %s px', (to) => {
+    width = to;
+    document.documentElement.style.fontSize = '32px';
+    show();
+    drag(1000);
+    const [, semi, final] = screen.getAllByRole('heading');
+    const left = (h: HTMLElement) => parseFloat(/translateX\(([\d.-]+)px/.exec(h.style.transform)![1]);
+    // 12 px at normal size, and «Semifinaler» is 5.5 times as wide as its size in Inter 600.
+    const [, rem, most] = /(?:^| )text-\[min\(([\d.]+)rem,([\d.]+)px\)\]/.exec(semi.className) ?? [null, '0.75', 'Infinity'];
+    expect(parseFloat(rem) * 16).toBe(12);
+    expect(left(semi) + 5.5 * Math.min(parseFloat(rem) * 32, parseFloat(most))).toBeLessThan(left(final));
+  });
+
   describe('the result and the names', () => {
     const at = (px: number, tree: () => void = show) => {
       window.innerHeight = 1200;
