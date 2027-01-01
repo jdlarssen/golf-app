@@ -1443,10 +1443,13 @@ body:has(
 
 /* ---------------------------------------------------------------------------
  * #3192: a bar with the page's button, docked at the bottom of the window. It
- * stands right above the bottom menu (59.5 px), or on the edge of the screen
+ * stands right above the bottom menu, or on the edge of the screen
  * when the page has no menu. `/signup/*` has both: the proxy gives a public page
  * no user id, so the menu is not there when the page loads on its own, but it
  * stays when one comes from a page inside Tørny (the root layout is kept).
+ *
+ * The menu is 59.5 px high, and grows with the reader's text size: 41.5 px of
+ * icon, label and border, and 1.125 rem of padding and gap (`BottomNav`).
  *
  * A browser without `:has()` drops the second rule and keeps the place above
  * the menu. The strip under the bar hides the half pixel Chromium leaves
@@ -1454,7 +1457,7 @@ body:has(
  * ---------------------------------------------------------------------------*/
 .docked-bar {
   position: sticky;
-  bottom: calc(59.5px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(41.5px + 1.125rem + env(safe-area-inset-bottom, 0px));
   z-index: 20;
   padding-bottom: 0.75rem;
 }
