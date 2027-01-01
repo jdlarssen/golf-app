@@ -127,9 +127,20 @@ export function profileTeeGender(
 }
 
 /**
- * #3174: a category written from the profile alone, clamped to the tee the
- * player plays from. A tee without any numbers keeps the category, and then the
- * start says what is missing.
+ * #3174: in a cup and a league the category on the row comes from the profile,
+ * and nobody chose it for this tee. In any other round the organiser did.
+ */
+export function hasProfileTeeGenders(game: {
+  tournamentId: string | null | undefined;
+  leagueRoundId: string | null | undefined;
+}): boolean {
+  return game.tournamentId != null || game.leagueRoundId != null;
+}
+
+/**
+ * #3174: such a category, clamped to the tee the player plays from when the round
+ * starts. A tee without any numbers keeps the category, and then the start says
+ * what is missing. The start and the app's waiting room both ask here.
  */
 export function ratedTeeGender(teeGender: TeeGender, tee: TeeBoxRatings | null | undefined): TeeGender {
   return teeChoiceToDb(clampGenderToTee(teeChoiceFromDb(teeGender), teeAvailabilityOf(tee), null));

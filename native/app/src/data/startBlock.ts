@@ -19,6 +19,7 @@
 // («ingen sperre»): venterommet beholder da forrige svar i stedet for å vippe
 // tilbake til «Starter snart» fordi ett kall feilet.
 import { startBlockReason, type StartBlockInput } from '../../../../lib/games/startBlockReason';
+import { hasProfileTeeGenders, ratedTeeGender } from '../../../../lib/games/teeChoice';
 import { STRUCTURAL_BLOCK_REASONS } from '../../../../lib/games/startBlockReasons';
 import type { TeeBoxRatings, TeeGender } from '../../../../lib/games/teeRating';
 import type { WaitingRoomBlock } from '../lib/waitingRoom';
@@ -59,26 +60,33 @@ function outsideMatches({ game, players, roundMatches }: GameBundle): boolean | 
 /** Bundelen som `startBlockReason`-input. Ren, så testen kan låse den. */
 export function startBlockInput(bundle: GameBundle, pendingUserIds: string[]): StartBlockInput {
   const { game } = bundle;
+  const roundTee = toTeeBoxRatings(bundle.teeRatings);
+  const fromProfile = hasProfileTeeGenders(game);
   return {
     gameMode: game.gameMode,
     modeConfig: game.modeConfig,
     isRoundCard: game.isRoundCard === true,
     teeBoxId: game.teeBoxId,
-    tee: toTeeBoxRatings(bundle.teeRatings),
+    tee: roundTee,
     tournamentId: game.tournamentId,
     tournamentStatus: game.cupStatus ?? null,
     scheduledTeeOffAt: game.scheduledTeeOffAt,
     playerOutsideMatches: outsideMatches(bundle),
-    roster: bundle.players.map((p) => ({
-      userId: p.userId,
-      teeGender: p.teeGender as TeeGender,
+    roster: bundle.players.map((p) => {
       // #3105: spillerens egen tee; null = rundens, som kjernen leser det.
-      tee: toTeeBoxRatings(p.teeRatings),
-      teamNumber: p.teamNumber,
-      flightNumber: p.flightNumber,
-      withdrawnAt: p.withdrawnAt,
-      hasUser: true,
-    })),
+      const tee = toTeeBoxRatings(p.teeRatings);
+      const teeGender = p.teeGender as TeeGender;
+      return {
+        userId: p.userId,
+        // #3174: starten klemmer kategorien fra profilen mot teen, og skriver den da.
+        teeGender: fromProfile ? ratedTeeGender(teeGender, tee ?? roundTee) : teeGender,
+        tee,
+        teamNumber: p.teamNumber,
+        flightNumber: p.flightNumber,
+        withdrawnAt: p.withdrawnAt,
+        hasUser: true,
+      };
+    }),
     pendingUserIds,
   };
 }

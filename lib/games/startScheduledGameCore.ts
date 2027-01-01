@@ -15,7 +15,7 @@ import {
   type TeeBoxRatings,
   type TeeGender,
 } from './teeRating';
-import { ratedTeeGender } from './teeChoice';
+import { hasProfileTeeGenders, ratedTeeGender } from './teeChoice';
 import {
   planGreensomeStartOverride,
   type GreensomeStartPlayer,
@@ -161,12 +161,12 @@ type StartRosterRow = {
 };
 
 /**
- * #3174: in a cup or a league the category comes from the profile, and nobody
- * chose it for this tee. Where the tee has no numbers for it, the player gets the
- * category any other round would have given.
+ * #3174: where the tee has no numbers for a category from the profile, the player
+ * gets the one any other round would have given. Clamped here and not when the
+ * row is made, so numbers added to the tee before the start count.
  */
 function withRatedTeeGenders(game: StartGameRow, roster: StartRosterRow[]): StartRosterRow[] {
-  if (game.tournament_id == null && game.league_round_id == null) return roster;
+  if (!hasProfileTeeGenders({ tournamentId: game.tournament_id, leagueRoundId: game.league_round_id })) return roster;
   return roster.map((row) => {
     const tee_gender = ratedTeeGender(row.tee_gender, playerTee(row.tee_box, game.tee_boxes));
     return tee_gender === row.tee_gender ? row : { ...row, tee_gender, teeGenderFromTee: true };
