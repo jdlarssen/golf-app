@@ -130,7 +130,7 @@ describe('hull 1–9 igjen', () => {
     segmentSibling: { ...front9Sibling, ...(status && { status }) },
   });
 
-  it.each([['aktivt', bundle('active')], ['ukjent, i et svar fra før statusen ble sendt', bundle()]])(
+  it.each([['aktivt', bundle('active')], ['ikke startet', bundle('scheduled')], ['ukjent, i et svar fra før statusen ble sendt', bundle()]])(
     'spillet er %s: hull 1 er neste, og de tomme hullene teller',
     (_what, half) => {
       expect(frontStart(half as never, [])).toEqual({ gameId: 'front9-host', holeNumber: 1 });
@@ -138,9 +138,9 @@ describe('hull 1–9 igjen', () => {
     },
   );
 
-  it.each(['finished', 'scheduled'] as const)('spillet er %s: ingen', (status) => {
-    expect(frontStart(bundle(status) as never, [])).toBeNull();
-    expect(frontHolesLeft(bundle(status) as never, [])).toEqual([]);
+  it('spillet er avsluttet: ingen', () => {
+    expect(frontStart(bundle('finished') as never, [])).toBeNull();
+    expect(frontHolesLeft(bundle('finished') as never, [])).toEqual([]);
   });
 });
 

@@ -28,8 +28,9 @@ export type SegmentSibling = {
    */
   myTeamNumber: number | null;
   /**
-   * #3174: the status of the sibling game. Missing in an answer from before it
-   * was sent, also one an app has stored: nothing is then known against playing it.
+   * #3174: the status of the sibling game. A finished one has no hole left to
+   * play. Missing in an answer from before it was sent, also one an app has
+   * stored: it then counts as not finished.
    */
   status?: GameStatus;
 };
@@ -108,8 +109,8 @@ export function afterFrontNine(
  * holes 10–18. A group may go out on hole 10, and the one delivery (#1466) locks
  * holes 1–9 too, so they come before it. `filled` is the player's holes in the
  * other game, null when nobody knows them. Empty for every other game, once
- * holes 1–9 are delivered, and while that game is not active: nobody can enter a
- * stroke in it.
+ * holes 1–9 are delivered or that game is finished. A game that has not started
+ * still has its holes to play, and the one delivery would lock them empty.
  */
 export function frontNineLeft(
   range: HoleRange,
@@ -117,7 +118,7 @@ export function frontNineLeft(
   filled: Iterable<number> | null,
 ): number[] {
   if (halfForRange(range) !== 'back9' || sibling == null || sibling.mySubmittedAt != null || filled == null) return [];
-  if (sibling.status !== undefined && sibling.status !== 'active') return [];
+  if (sibling.status === 'finished') return [];
   const played = new Set(filled);
   return holeNumbersForRange(rangeForSegment('front9')).filter((hole) => !played.has(hole));
 }
