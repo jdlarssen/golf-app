@@ -215,10 +215,10 @@ const mockPrevent: { current: { prevent: boolean; cb: PreventCallback } | null }
 };
 // Fokus-tilbakekallene skjermen har registrert (bundelen og `useOnResume`
 // har hver sin), så en test kan gi skjermen fokus på nytt mens den står åpen.
-const mockFocus = { all: new Set<() => void>() };
+const mockFocus = { all: new Set<() => void | (() => void)>() };
 jest.mock('@react-navigation/native', () => ({
   useIsFocused: () => true,
-  useFocusEffect: (callback: () => void) => {
+  useFocusEffect: (callback: () => void | (() => void)) => {
     mockFocus.all.add(callback);
     require('react').useEffect(callback, [callback]);
   },
@@ -1150,6 +1150,99 @@ describe('EndGame', () => {
     expect(screen.getByText(/^18 av 18 hull ført · /)).toBeTruthy();
   });
 
+  // Arrangøren purrer og blir stående på siden. Svaret kommer fra andres telefoner.
+  describe('mens arrangøren venter', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    const preview = (targets: number) => ({ ok: true, targets, unremindable: null, lastRemindedAt: null });
+    const wait = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+    /** Runden med meg levert, og `waiting` uten kort. `mate-1` har levert når hen ikke er med der. */
+    function setWaiting(waiting: readonly string[]): void {
+      setBundle([
+        player({ userId: mockMe, submittedAt: AT }),
+        ...['mate-0', 'mate-1'].map((userId) =>
+          player({ userId, submittedAt: waiting.includes(userId) ? null : AT }),
+        ),
+      ]);
+      (fetchReminderPreview as jest.Mock).mockResolvedValue(preview(waiting.length));
+    }
+
+    it('henter runden og purretallet hvert 20. sekund, og haken står', async () => {
+      setWaiting(['mate-0', 'mate-1']);
+      await renderScreen();
+      await fireEvent.press(screen.getByTestId('end-game-check-mate-0'));
+      expect(screen.getByTestId('end-game-remind')).toHaveTextContent('Purr på dem som mangler (2)');
+
+      setWaiting(['mate-0']);
+      await wait(19_000);
+      expect(screen.getByTestId('end-game-check-mate-1')).toBeTruthy();
+      await wait(1_000);
+      expect(screen.queryByTestId('end-game-check-mate-1')).toBeNull();
+      expect(screen.getByTestId('end-game-check-mate-0').props.accessibilityState.checked).toBe(true);
+      expect(screen.getByTestId('end-game-remind')).toHaveTextContent('Purr på dem som mangler (1)');
+    });
+
+    it('henter ikke mens avslutningen pågår, og ikke etter at siden er forlatt', async () => {
+      setWaiting([]);
+      let answer: (value: unknown) => void = () => {};
+      (finishRound as jest.Mock).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      await renderScreen();
+      await submitAndConfirm();
+      const before = (refreshGameBundle as jest.Mock).mock.calls.length;
+      await wait(60_000);
+      expect(refreshGameBundle).toHaveBeenCalledTimes(before);
+
+      await act(async () => answer({ ok: false, reason: 'db' }));
+      await wait(20_000);
+      expect(refreshGameBundle).toHaveBeenCalledTimes(before + 1);
+      await screen.unmount();
+      await wait(60_000);
+      expect(refreshGameBundle).toHaveBeenCalledTimes(before + 1);
+    });
+
+    it('feiler purretallet når siden henter av seg selv, står knappen', async () => {
+      setWaiting(['mate-0', 'mate-1']);
+      await renderScreen();
+      (fetchReminderPreview as jest.Mock).mockResolvedValue({ ok: false, reason: 'network' });
+      await wait(20_000);
+      expect(fetchReminderPreview).toHaveBeenCalledTimes(2);
+      expect(screen.getByTestId('end-game-remind')).toBeTruthy();
+      expect(screen.queryByTestId('end-game-reminder-error')).toBeNull();
+    });
+
+    it('dra ned henter runden og purretallet med en gang', async () => {
+      setWaiting(['mate-0', 'mate-1']);
+      await renderScreen();
+      setWaiting(['mate-0']);
+      await act(async () => screen.getByTestId('end-game-screen').props.refreshControl.props.onRefresh());
+      expect(screen.queryByTestId('end-game-check-mate-1')).toBeNull();
+      expect(screen.getByTestId('end-game-remind')).toHaveTextContent('Purr på dem som mangler (1)');
+      expect(screen.getByTestId('end-game-screen').props.refreshControl.props.refreshing).toBe(false);
+    });
+
+    it('avslaget over knappen går bort når det som manglet, er på plass', async () => {
+      const game = { requirePeerApproval: true };
+      const cards = (approvedAt: string | null) => [
+        player({ userId: mockMe, submittedAt: AT, approvedAt: AT }),
+        player({ userId: MATE, submittedAt: AT, approvedAt }),
+      ];
+      setBundle(cards(AT), game);
+      (finishRound as jest.Mock).mockImplementationOnce(async () => {
+        setBundle(cards(null), game);
+        return { ok: false, reason: 'not-all-approved', blockedUserIds: [MATE] };
+      });
+      await renderScreen();
+      await submitAndConfirm();
+      expect(screen.getByTestId('end-game-notice')).toHaveTextContent(/mangler godkjenning/);
+
+      setBundle(cards(AT), game);
+      await wait(20_000);
+      expect(screen.queryByTestId('end-game-notice')).toBeNull();
+      expect(screen.getByTestId('end-game-submit').props.accessibilityState.disabled).toBe(false);
+    });
+  });
+
   it('en ny henting visker ikke ut at purringen feilet', async () => {
     setMissing(1);
     (fetchReminderPreview as jest.Mock).mockResolvedValue({
@@ -1510,9 +1603,12 @@ describe('EndGame', () => {
       ],
       sideOn,
     );
+    const blurs: ((() => void) | void)[] = [];
     await act(async () => {
-      for (const focus of mockFocus.all) focus();
+      for (const focus of mockFocus.all) blurs.push(focus());
     });
+    // Siden henter på nytt så lenge den har fokus; klokka må stoppe med testen.
+    for (const blur of blurs) blur?.();
 
     await waitFor(() => {
       expect(screen.queryByTestId('end-game-confirm')).toBeNull();
