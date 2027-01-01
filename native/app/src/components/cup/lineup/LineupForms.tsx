@@ -13,6 +13,7 @@ import { LINEUP_TEXT } from '../../../lib/cupLineupCopy';
 import { formatMessage } from '../../../lib/kavalkadeCopy';
 import { FONTS, fraunces, interLine, useTheme } from '../../../theme';
 import { Chips, Field } from '../../create/primitives';
+import { RowEnd, useWrappingRow } from '../../LineText';
 import { Stepper } from '../GenerateRoster';
 
 const FORMATS: readonly CupSessionFormat[] = [
@@ -99,6 +100,7 @@ export function OpenSessionCard({
   onOpen: (format: CupSessionFormat, slotCount: number) => void;
 }) {
   const { colors, ui } = useTheme();
+  const wrap = useWrappingRow();
   const [format, setFormat] = useState<CupSessionFormat>('foursomes_matchplay');
   // Den minste stallen bestemmer, som i veiviseren.
   const teamSize = Math.min(view.squads.team1.length, view.squads.team2.length);
@@ -125,25 +127,27 @@ export function OpenSessionCard({
           }))}
         />
       </Field>
-      <View style={styles.countRow}>
-        <Text style={[styles.countLabel, { color: colors.text }]}>{LINEUP_TEXT.slotCountLabel}</Text>
-        <Stepper
-          label={LINEUP_TEXT.decrease}
-          sign="−"
-          disabled={effective <= 1}
-          onPress={() => setCount(Math.max(1, effective - 1))}
-          testID="cup-lineup-slot-minus"
-        />
-        <Text style={[styles.countValue, { color: colors.text }]} testID="cup-lineup-slot-count">
-          {effective}
-        </Text>
-        <Stepper
-          label={LINEUP_TEXT.increase}
-          sign="+"
-          disabled={effective >= derived}
-          onPress={() => setCount(Math.min(derived, effective + 1))}
-          testID="cup-lineup-slot-plus"
-        />
+      <View style={[styles.countRow, wrap.row]} testID="cup-lineup-slot-row">
+        <Text style={[styles.countLabel, wrap.text, { color: colors.text }]}>{LINEUP_TEXT.slotCountLabel}</Text>
+        <RowEnd gap={8}>
+          <Stepper
+            label={LINEUP_TEXT.decrease}
+            sign="−"
+            disabled={effective <= 1}
+            onPress={() => setCount(Math.max(1, effective - 1))}
+            testID="cup-lineup-slot-minus"
+          />
+          <Text style={[styles.countValue, { color: colors.text }]} testID="cup-lineup-slot-count">
+            {effective}
+          </Text>
+          <Stepper
+            label={LINEUP_TEXT.increase}
+            sign="+"
+            disabled={effective >= derived}
+            onPress={() => setCount(Math.min(derived, effective + 1))}
+            testID="cup-lineup-slot-plus"
+          />
+        </RowEnd>
       </View>
       {error ? <FormError message={error} testID="cup-lineup-open-error" /> : null}
       <Tap

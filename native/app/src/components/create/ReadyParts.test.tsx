@@ -1,9 +1,12 @@
 // «Klar?» på stor skrift (Type B): verdien får sin egen linje i stedet for å
 // klemmes til noen få bokstaver per linje ved siden av etiketten, og tegnet på
 // «Vis avanserte innstillinger» holder seg inne i kortet.
+/* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikken heises over importene */
 import { render, screen } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
-import { AdvancedToggle, Checklist } from './ReadyParts';
+import { AdvancedToggle, Checklist, SeatsAndDeadline } from './ReadyParts';
+
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 
 const VALUE = 'Trukket tilfeldig · Sist vunnet hull';
 const before = Dimensions.get('window');
@@ -57,5 +60,35 @@ describe('«Vis avanserte innstillinger»', () => {
     expect(row).toMatchObject({ flexWrap: 'wrap' });
     expect(text).toMatchObject({ flexShrink: 0, maxWidth: '100%' });
     expect(sign).toMatchObject({ marginLeft: 'auto' });
+  });
+});
+
+// #3199: ved siden av knappene ble «Antall plasser» delt inne i ordene.
+describe('«Plasser og frist»', () => {
+  const showSeats = async (fontScale: number) => {
+    Dimensions.set({ window: { ...before, fontScale } });
+    const none = jest.fn();
+    await render(
+      <SeatsAndDeadline
+        cap={16} canCap canAddSeat formatMax={null} flights={4} onLess={none} onMore={none}
+        deadlineText={null} deadlineProblem={null} deadline={null} onDeadline={none} showsWaitlist waitlist onWaitlist={none}
+      />,
+    );
+    const style = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style);
+    return { seats: style('seats-row'), seatsText: style('seats-text'), waitlist: style('waitlist-row'), waitlistText: style('waitlist-text') };
+  };
+
+  it('på vanlig skrift står knappene ved siden av teksten', async () => {
+    const { seats, seatsText, waitlist, waitlistText } = await showSeats(1);
+    for (const row of [seats, waitlist]) expect(row.flexWrap).toBeUndefined();
+    for (const text of [seatsText, waitlistText]) expect(text).toEqual({ flex: 1, minWidth: 0, gap: 2 });
+  });
+
+  it('på stor skrift går knappene og bryteren ned på neste linje når teksten trenger plassen', async () => {
+    const { seats, seatsText, waitlist, waitlistText } = await showSeats(3.1);
+    for (const row of [seats, waitlist]) expect(row.flexWrap).toBe('wrap');
+    expect(seatsText).toMatchObject({ flexGrow: 1, flexShrink: 0, flexBasis: '70%' });
+    // Bryteren er 52 bred. Med 70 % ble den stående, og «Venteliste» ble delt på 320.
+    expect(waitlistText).toMatchObject({ flexGrow: 1, flexShrink: 0, flexBasis: '80%' });
   });
 });

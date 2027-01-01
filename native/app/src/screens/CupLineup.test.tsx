@@ -3,7 +3,7 @@
 // oppstilling, og at et svar som kommer lar skjermen vise det som faktisk er.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, Dimensions, StyleSheet } from 'react-native';
 import type { AppCupLineupSession, AppCupLineupView } from '../../../../lib/cup/appCupLineupView';
 import {
   fetchCupLineup,
@@ -378,6 +378,21 @@ describe('arrangøren', () => {
     await renderScreen();
     expect(screen.getByTestId('cup-lineup-open')).toBeDisabled();
     expect(screen.getByTestId('cup-lineup-needs-planned')).toBeTruthy();
+  });
+
+  // #3199: «Antall matcher» ble delt inne i ordet ved siden av knappene.
+  it.each([
+    [1, undefined, 0],
+    [3.1, 'wrap', '70%'],
+  ])('antall matcher med skrift %s', async (fontScale, flexWrap, flexBasis) => {
+    const before = Dimensions.get('window');
+    answer(organizer({ sessions: [] }));
+    await renderScreen();
+    await act(async () => Dimensions.set({ window: { ...before, fontScale } }));
+    expect(StyleSheet.flatten(screen.getByTestId('cup-lineup-slot-row').props.style).flexWrap).toBe(flexWrap);
+    const label = StyleSheet.flatten(screen.getByText('Antall matcher').props.style);
+    expect(label.flexBasis ?? 0).toBe(flexBasis);
+    await act(async () => Dimensions.set({ window: before }));
   });
 
   it('åpner en økt: antallet følger formatet og stallen, og kan skrus ned', async () => {
