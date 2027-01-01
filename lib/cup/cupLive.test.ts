@@ -102,6 +102,14 @@ describe('a built round while it is played', () => {
     expect(answer.matches.m2).toMatchObject({ standing: { state: 'decided' }, points: { team1: 1, team2: 0 } });
   });
 
+  // The round started without the match, and the group entered strokes meanwhile.
+  it('a match started late counts the strokes entered before it started', () => {
+    const first = [{ userId: 'selma', holeNumber: 10, gross: 4 }, { userId: 'tuva', holeNumber: 10, gross: 5 }];
+    const at = (status: 'scheduled' | 'active') =>
+      live([{ ...round([roundMatch('m1', 10, 18, { status })], 0), scores: first }], [summary('m1', { status })])!.matches.m1!.standing;
+    expect(at('active')).toMatchObject({ state: 'ongoing', lead: 1 });
+  });
+
   it('does not wait for a player who has delivered', () => {
     const base = round([roundMatch('m1', 1, 18)], 5);
     const even = { userId: 'even', team: 1, name: 'Even Moe', nickname: null, withdrawnAt: null };

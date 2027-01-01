@@ -76,6 +76,14 @@ vi.mock('@/lib/cup/cupWithdrawalContext', () => ({
 }));
 vi.mock('@/lib/cup/loadCupSideReports', () => ({ loadCupSideReports: core.loadCupSideReports }));
 
+const afterResponse: (() => unknown)[] = [];
+vi.mock('next/server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/server')>()),
+  after: (task: () => unknown) => afterResponse.push(task),
+}));
+const startRestOfRound = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/games/syncDerivedGamesStatus', () => ({ startRestOfRound }));
+
 import { NextRequest } from 'next/server';
 import { GET as manage } from './manage/route';
 import { GET as withdrawal } from './withdrawal/route';
@@ -219,6 +227,36 @@ describe.each(MANAGER_ROUTES)('porten: %s', (_name, call) => {
 
   it('arrangøren slipper inn', async () => {
     expect((await call()).status).toBe(200);
+  });
+});
+
+describe('matchene runden startet uten (#3174)', () => {
+  const match = snapshot.leaderboard.matches[0]!;
+  const withRound = (status: string) => ({
+    ...snapshot,
+    leaderboard: { matches: [{ ...match, sourceGameId: 'kort' }, { ...match, gameId: 'm2', sourceGameId: 'kort' }] },
+    roundCards: [{ gameId: 'kort', status }],
+  });
+  beforeEach(() => {
+    afterResponse.length = 0;
+    startRestOfRound.mockReset();
+  });
+  const open = async (body: unknown) => {
+    core.getCupSnapshot.mockResolvedValue(body);
+    const res = await manage(request('token-sjef', `/api/cup/${CUP}/manage`), cupParams);
+    expect(res.status).toBe(200);
+    expect(startRestOfRound).not.toHaveBeenCalled();
+    for (const task of afterResponse) await task();
+    return startRestOfRound.mock.calls.map(([, roundId]) => roundId);
+  };
+
+  it('startes etter at svaret er sendt, én gang per runde', async () => {
+    expect(await open(withRound('active'))).toEqual(['kort']);
+  });
+
+  it.each(['scheduled', 'finished'])('runden er %s: ingenting startes', async (status) => {
+    expect(await open(withRound(status))).toEqual([]);
+    expect(afterResponse).toEqual([]);
   });
 });
 

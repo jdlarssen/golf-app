@@ -10,7 +10,7 @@ import { requireAdmin, requireAdminOrCreator } from '@/lib/admin/auth';
 import { readFailed, reopenBlock, startByHand } from '@/lib/games/roundBundle';
 import { startScheduledGame } from '@/lib/games/startScheduledGame';
 import { endGameCore } from '@/lib/games/endGameCore';
-import { syncDerivedGamesStatus } from '@/lib/games/syncDerivedGamesStatus';
+import { startRestOfRound, syncDerivedGamesStatus } from '@/lib/games/syncDerivedGamesStatus';
 import { announceStartedGame } from '@/lib/games/announceStartedGame';
 import { logAdminEvent } from '@/lib/admin/auditLog';
 import type { GameStatus } from '@/lib/games/status';
@@ -150,6 +150,9 @@ export async function startScheduledGameAction(gameId: string, returnTo?: 'game'
   // throws.
   if (result.started) {
     await announceStartedGame(admin, gameId, userId, 'startScheduledGameAction');
+  } else {
+    // #3174: it is already being played. Matches the round started without start now.
+    await startRestOfRound(admin, gameId);
   }
 
   expireGameCache(gameId);

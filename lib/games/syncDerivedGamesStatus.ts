@@ -59,6 +59,36 @@ async function findDerivedGameIds(
   return (data ?? []).map((row) => row.id);
 }
 
+/**
+ * The matches the round started without (#3174): still planned while it is being
+ * played. `gameId` is the round or one of its matches. A match made after the
+ * round started is left out: the organiser may still be working on it, and
+ * starts it when it is ready.
+ */
+async function findLeftBehindIds(supabase: SupabaseClient<Database>, gameId: string): Promise<string[]> {
+  const read = async (id: string) => {
+    const { data, error } = await supabase
+      .from('games')
+      .select('id, status, started_at, source_game_id')
+      .eq('id', id)
+      .maybeSingle();
+    if (error) throw new Error(`findLeftBehindIds: ${error.message}`);
+    return data;
+  };
+  const game = await read(gameId);
+  const round = game?.source_game_id ? await read(game.source_game_id) : game;
+  if (round?.status !== 'active' || !round.started_at) return [];
+
+  const { data, error } = await supabase
+    .from('games')
+    .select('id')
+    .eq('source_game_id', round.id)
+    .eq('status', 'scheduled')
+    .lt('created_at', round.started_at);
+  if (error) throw new Error(`findLeftBehindIds: ${error.message}`);
+  return (data ?? []).map((row) => row.id);
+}
+
 type DerivedGameRow = {
   id: string;
   status: GameStatus;
@@ -247,6 +277,19 @@ export async function startDerivedGames(
   hostGameId: string,
 ): Promise<{ startedCount: number; failedIds: string[] }> {
   return startEach(supabase, hostGameId, () => findDerivedGameIds(supabase, hostGameId));
+}
+
+/**
+ * Starts the matches a running round started without (`findLeftBehindIds`): when
+ * one of them, or the round itself, is started by hand, and when somebody who
+ * runs the cup opens it. The matches announce nothing, and the flip is
+ * optimistic-locked, so two at once give one start. Best-effort, as above.
+ */
+export async function startRestOfRound(
+  supabase: SupabaseClient<Database>,
+  gameId: string,
+): Promise<{ startedCount: number; failedIds: string[] }> {
+  return startEach(supabase, gameId, () => findLeftBehindIds(supabase, gameId));
 }
 
 /** The waits before the second and the third try. */

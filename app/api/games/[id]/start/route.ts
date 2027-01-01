@@ -6,6 +6,7 @@ import { waitsForItsRound } from '@/lib/games/roundBundle';
 import { startScheduledGame } from '@/lib/games/startScheduledGame';
 import type { StartScheduledGameFailure } from '@/lib/games/startScheduledGameCore';
 import { announceStartedGame } from '@/lib/games/announceStartedGame';
+import { startRestOfRound } from '@/lib/games/syncDerivedGamesStatus';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 
 // «Start runden nå» fra native-appen (#2215). Appen kjørte start-kjernen selv
@@ -123,6 +124,9 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
 
     if (result.started) {
       await announceStartedGame(admin, gameId, userId, LOG_PREFIX);
+    } else {
+      // #3174: runden går alt. Matcher den startet uten, starter nå.
+      await startRestOfRound(admin, gameId);
     }
     // Også når en annen vant: appen og webben skal se den aktive runden nå,
     // ikke når vinnerens egen tømming eventuelt nådde fram.
