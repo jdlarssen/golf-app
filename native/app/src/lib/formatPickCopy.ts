@@ -225,7 +225,7 @@ export const HELPER_WHY: Partial<Record<AppGameMode, string>> = {
   wolf: 'Ulven velger makker på hvert hull eller går alene mot resten. Det blir mye snakk og litt bløff.',
   bingo_bango_bongo:
     'Poeng for første ball på green, nærmest flagget og første i hullet. Også den som er ny, kan ta poeng på hvert hull.',
-  nassau: 'Tre matcher i én: første ni, siste ni og hele runden. Taper du starten, kan du fortsatt vinne resten.',
+  nassau: 'Tre oppgjør i ett: første ni, siste ni og hele runden. Taper du starten, kan du fortsatt vinne resten.',
   solo_strokeplay:
     'Hvert slag teller, og den med færrest slag vinner. Spiller dere på samme nivå, er det den enkleste måten å kåre en vinner på.',
   texas_scramble: 'Alle er med på hvert slag, så nybegynnere og proffer har like mye moro. Perfekt for firmagolf.',
