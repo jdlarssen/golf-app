@@ -41,10 +41,28 @@ function makeTeam(opts: {
 }
 
 describe('State4View', () => {
-  // Type C: nøyaktig ÉN render-test — delt-leder-casen (#1372). Ikke-delt
-  // presentasjon dekkes av at fiksen er betinget på tiedWith. Lederlaget mangler
+  // Type C: den delte ledelsen (#1372), og ordet på vinnerkortet når ett lag vant.
+  // Lederlaget mangler
   // i tillegg to hull (#1982); regelen for når hulltallet vises eies av
   // `lib/leaderboard/holesColumn.test.ts`.
+  it('one team won: the card says «Vinnerlaget», not that it leads', () => {
+    render(
+      <State4View
+        gameId="g1"
+        gameName="Sommerturnering"
+        teams={[
+          makeTeam({ teamNumber: 1, playerName: 'Alice Andersen', total: 68, rank: 1 }),
+          makeTeam({ teamNumber: 2, playerName: 'Bjørn Berg', total: 70, rank: 2 }),
+        ]}
+        mode="netto"
+        coursePar={72}
+        holesPlayed={18}
+      />,
+    );
+    expect(screen.getByText('Vinnerlaget · 1. plass')).toBeInTheDocument();
+    expect(screen.queryByText(/Leder/)).toBeNull();
+  });
+
   it('delt ledelse: hero viser «Delt 1. plass», det like-rangerte laget får gull-medaljong og hulltallet står når ett lag mangler hull', () => {
     render(
       <State4View
@@ -73,8 +91,8 @@ describe('State4View', () => {
     // hovedgrenen også — ikke bare i tom-lag-grenen (#1695).
     expect(screen.getByTestId('footer-probe')).toBeInTheDocument();
 
-    // Hero-badgen sier «Delt 1. plass» — ikke «Leder · 1. plass» …
-    expect(screen.queryByText(/Leder ·/)).toBeNull();
+    // Hero-badgen sier «Delt 1. plass» — ikke «Vinnerlaget · 1. plass» …
+    expect(screen.queryByText(/Vinnerlaget/)).toBeNull();
     // … og delt-merket står på både hero-kortet og den like-rangerte raden.
     // (Regex: radens merke deler span med « · »-separatoren.)
     expect(screen.getAllByText(/Delt 1\. plass/)).toHaveLength(2);

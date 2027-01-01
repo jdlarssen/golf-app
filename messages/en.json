@@ -3766,7 +3766,7 @@
     "state4": {
       "heading": "Leaderboard",
       "subtitle": "After {holes} holes · Best ball · {mode}",
-      "leaderBadge": "Leader · {rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
+      "winnerBadge": "Winning team · {rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
       "totalLabel": "Total {mode}",
       "vsParLabel": "Vs par",
       "behindLeader": "behind leader",
