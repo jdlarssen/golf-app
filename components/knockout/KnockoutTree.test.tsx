@@ -171,6 +171,38 @@ describe('KnockoutTree', () => {
     resize();
     expect(parseFloat(card('qf1').style.height)).toBeGreaterThan(parseFloat(height));
   });
+
+  describe('the result and the names', () => {
+    const at = (px: number, tree: () => void = show) => {
+      window.innerHeight = 1200;
+      document.documentElement.style.fontSize = `${px}px`;
+      tree();
+    };
+    /** The result and the names stand in one column of their own inside the card. */
+    const isUnder = () => {
+      const both = screen.getAllByText('2&1').find((el) => card('qf1').contains(el))!.parentElement!.parentElement!;
+      return both !== card('qf1') && both.className.includes('flex-col') && both.textContent === 'AnnaDina2&1';
+    };
+    const height = () => parseFloat(card('qf1').style.height);
+
+    it.each([14, 16, 19])('text %s px: side by side, and the card is as before', (px) => {
+      at(px);
+      expect(isUnder()).toBe(false);
+      expect(height()).toBe(64);
+    });
+
+    it.each([20, 24, 32])('text %s px: the result stands under, and every card has room for three lines', (px) => {
+      at(px);
+      expect(isUnder()).toBe(true);
+      for (const key of ['qf1', 'sf1', 'f1']) expect(parseFloat(card(key).style.height)).toBeGreaterThanOrEqual(3.75 * px + 2);
+    });
+
+    it('needs no third line before there is a result', () => {
+      const waiting = columns.map((column) => ({ ...column, matches: column.matches.map((m) => ({ ...m, result: null })) }));
+      at(32, () => render(<KnockoutTree columns={waiting} label="Veien til finalen" wide={WIDE[8]} />));
+      expect(height()).toBeLessThan(3.75 * 32);
+    });
+  });
 });
 
 describe('WIDE', () => {

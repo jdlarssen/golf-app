@@ -26,6 +26,8 @@ const WIDE_SCREEN: Screen = { ...PHONE, isWide: true };
 const BELOW = 1.375 + 5;
 /** «vinneren av ball C eller D» has room at 15 px. «Anna eller vinneren av ball B» is longer. */
 const LONG_NAME = 26;
+/** With larger text than this the result stands under the names, as in the app. Beside them it cuts them. */
+const STACK_FROM = 1.2;
 /** As wide as a result can be. */
 const RESULT = 110;
 
@@ -78,19 +80,22 @@ function Tree({ columns, label, wide, screen }: TreeProps & { screen: Screen }) 
   const [offset, setOffset] = useState(0);
   const { isWide } = screen;
   const counts = columns.map((column) => column.matches.length).join(' ');
+  // Every card is as high as the others, so one result under the names gives them all a third line.
+  const stacked = screen.rem / PHONE.rem > STACK_FROM && columns.some((column) => column.matches.some((match) => match.result));
+  const textHeight = (stacked ? 3.75 : 2.5) * screen.rem;
   const layout = useMemo(() => {
     const each = counts.split(' ').map(Number);
     return treeLayout({
       counts: each,
       viewWidth: screen.viewWidth,
       available: isWide ? Infinity : treeRoom(screen.room, each[0]),
-      textHeight: 2.5 * screen.rem,
+      textHeight,
     });
-  }, [counts, screen, isWide]);
+  }, [counts, screen, isWide, textHeight]);
   const frame = treeFrame(layout, isWide ? 0 : offset);
   // The air between the names in the sketch, by how high the card is. Large text takes it.
   const { cardHeight } = layout;
-  const gap = Math.min(cardHeight >= 62 ? 8 : cardHeight >= 58 ? 4 : 0, cardHeight - 4 - 2.5 * screen.rem);
+  const gap = Math.min(cardHeight >= 62 ? 8 : cardHeight >= 58 ? 4 : 0, cardHeight - 4 - textHeight);
   const mask = isWide
     ? undefined
     : `linear-gradient(to right,transparent,#000 ${frame.fade.left}px,#000 calc(100% - ${frame.fade.right}px),transparent)`;
@@ -120,7 +125,7 @@ function Tree({ columns, label, wide, screen }: TreeProps & { screen: Screen }) 
               </h2>
               <ul className="relative">
                 {column.matches.map((match, i) => (
-                  <MatchCard key={match.key} match={match} column={frame.columns[c]} card={i} height={cardHeight} gap={gap} />
+                  <MatchCard key={match.key} match={match} column={frame.columns[c]} card={i} height={cardHeight} gap={gap} stacked={stacked} />
                 ))}
               </ul>
             </section>
@@ -189,14 +194,35 @@ function MatchCard({
   card,
   height,
   gap,
+  stacked,
 }: {
   match: Column['matches'][number];
   column: TreeFrame['columns'][number];
   card: number;
   height: number;
   gap: number;
+  /** The result stands under the names, not beside them. */
+  stacked: boolean;
 }) {
   const { sides, note, result, label } = match;
+  // In the narrow card beside the final the result gives way. Under the names it keeps its line, so they stand still.
+  const both = (
+    <>
+      <span aria-hidden="true" className={`flex min-w-0 flex-col ${stacked ? '' : 'flex-1'}`} style={{ gap }}>
+        {sides ? sides.map((side, i) => <Name key={i} side={side} />) : <span className="truncate text-muted">{note}</span>}
+      </span>
+      {result && (stacked || room > 0) ? (
+        <span
+          aria-hidden="true"
+          className="flex flex-col overflow-hidden whitespace-nowrap font-serif text-[1.0625rem]/[1.25rem] font-medium tabular-nums text-primary"
+          style={{ gap, maxWidth: room < 1 ? RESULT * room : undefined, opacity: room }}
+        >
+          <span className={stacked ? undefined : 'ml-2'}>{result}</span>
+          {stacked ? null : <span>&nbsp;</span>}
+        </span>
+      ) : null}
+    </>
+  );
   return (
     <li
       data-testid={`knockout-tree-${match.key}`}
@@ -204,19 +230,7 @@ function MatchCard({
       style={{ width, height, transform: `translate(${right - width}px, ${y[card] - height / 2}px) scale(${scale})` }}
     >
       <span className="sr-only">{label}</span>
-      <span aria-hidden="true" className="flex min-w-0 flex-1 flex-col" style={{ gap }}>
-        {sides ? sides.map((side, i) => <Name key={i} side={side} />) : <span className="truncate text-muted">{note}</span>}
-      </span>
-      {result && room > 0 ? (
-        <span
-          aria-hidden="true"
-          className="flex flex-col overflow-hidden whitespace-nowrap font-serif text-[1.0625rem]/[1.25rem] font-medium tabular-nums text-primary"
-          style={{ gap, maxWidth: room < 1 ? RESULT * room : undefined, opacity: room }}
-        >
-          <span className="ml-2">{result}</span>
-          <span>&nbsp;</span>
-        </span>
-      ) : null}
+      {stacked ? <span className="flex min-w-0 flex-1 flex-col">{both}</span> : both}
     </li>
   );
 }
