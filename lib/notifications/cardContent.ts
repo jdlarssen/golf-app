@@ -198,7 +198,7 @@ export function buildNotificationText(
         detail:
           p.reason ??
           (p.reason_code
-            ? t(`kinds.registrationRejected.reasonCodes.${p.reason_code}`)
+            ? t(`kinds.registrationRejected.reasonCodes.${p.reason_code}`, { gameName: p.game_name })
             : t('kinds.registrationRejected.defaultReason')),
       };
     }
