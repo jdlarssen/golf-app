@@ -20,6 +20,7 @@ import { pendingPlayerList } from '@/lib/admin/pendingPlayerEmails';
 import { AdminShell } from '@/components/ui/AdminShell';
 import { TopBar } from '@/components/ui/TopBar';
 import { Banner } from '@/components/ui/Banner';
+import { EmailInviteScope, UntilRefused } from '@/components/ui/EmailInviteForm';
 import { ScrollToAnchorOnStatus } from '@/components/ui/ScrollToAnchorOnStatus';
 import { BrassRibbon } from '@/components/ui/BrassRibbon';
 import { MiniRibbon } from '@/components/ui/MiniRibbon';
@@ -62,6 +63,7 @@ import { remindUnsubmittedPlayers } from './status/actions';
 import { remindMissingScore } from './pultActions';
 import { markReadOnVisit } from '@/lib/notifications/markRead';
 import { InviteToGameSection } from './InviteToGameSection';
+import { inviteEmailToGame } from './inviteToGameActions';
 import { ScheduledEditActions } from './ScheduledEditActions';
 import { inBundle, openRoundOf, scheduledDoors, withRoundDeliveries } from '@/lib/games/roundBundle';
 import { isGroupScorecard, resultPlace } from '@/lib/games/groupScorecard';
@@ -425,16 +427,20 @@ export default async function GameDetailPage({
 
       <TitleBlock game={game} gameName={gameName} subtitle={subtitle} />
 
-      <StatusBanners
-        statusBanner={statusBanner}
-        statusTone={statusCode === 'player_removed_team_uneven' ? 'warning' : 'success'}
-        errorMessage={shownErrorMessage}
-        errorCode={errorCode}
-      />
+      <EmailInviteScope action={inviteEmailToGame.bind(null, id)}>
+        <UntilRefused>
+          <StatusBanners
+            statusBanner={statusBanner}
+            statusTone={statusCode === 'player_removed_team_uneven' ? 'warning' : 'success'}
+            errorMessage={shownErrorMessage}
+            errorCode={errorCode}
+          />
+        </UntilRefused>
 
-      <Suspense fallback={<PlayersSectionsSkeleton />}>
-        <PlayersSections gameId={id} game={game} locale={locale} errorCode={errorCode} />
-      </Suspense>
+        <Suspense fallback={<PlayersSectionsSkeleton />}>
+          <PlayersSections gameId={id} game={game} locale={locale} errorCode={errorCode} />
+        </Suspense>
+      </EmailInviteScope>
 
       <CreatedAtLine createdAt={game.created_at} />
 

@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { MiniRibbon } from '@/components/ui/MiniRibbon';
 import { Banner } from '@/components/ui/Banner';
 import { InviteToGameClient } from './InviteToGameClient';
+import { inviteRefusalTexts } from '@/lib/games/rosterErrorCodes';
 import type { GameStatus } from '@/lib/games/status';
 import { isRosterFull, organizerPlayerCap } from '@/lib/games/teamFormatLimits';
 import type { GuestInRound } from '@/components/games/useTypedGuest';
@@ -49,6 +50,7 @@ export async function InviteToGameSection({
 
   const t = await getTranslations('admin.game.invite');
   const tCta = await getTranslations('admin.game.cta');
+  const tRefusal = await getTranslations('game.players.errorMessages');
 
   // Hent alle ferdig-profilerte registrerte brukere. Filtrer ut nåværende
   // roster i-app (enklere typer enn å bygge en ekskluderings-where i SQL).
@@ -110,6 +112,7 @@ export async function InviteToGameSection({
             disabled={isFull}
             earlierGuests={earlierGuests}
             inRound={inRound}
+            inviteReasons={inviteRefusalTexts(tRefusal, cap)}
           />
         </div>
       </div>

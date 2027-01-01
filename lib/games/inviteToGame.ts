@@ -128,9 +128,6 @@ type GameSnapshot = {
   tournament_id: string | null;
 } & BundleLinks;
 
-// #2321: the address rule moved to `lib/games/inviteEmail.ts` so the wizard
-// reads the same one. Re-exported for the web action's redirect URL.
-export { normalizeInviteEmail };
 
 /**
  * Inviter en e-post inn i en runde.

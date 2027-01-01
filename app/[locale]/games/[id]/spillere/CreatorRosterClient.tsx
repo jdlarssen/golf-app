@@ -2,11 +2,9 @@
 
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { EmailInviteForm } from '@/components/ui/EmailInviteForm';
 import { SubmitButton } from '@/components/ui/SubmitButton';
-import {
-  addExistingPlayerToGame,
-  inviteEmailToGame,
-} from '@/app/[locale]/admin/games/[id]/inviteToGameActions';
+import { addExistingPlayerToGame } from '@/app/[locale]/admin/games/[id]/inviteToGameActions';
 import { addGuestToGame } from '@/app/[locale]/games/guestPlayerActions';
 import { AddGuestForm } from '@/components/games/AddGuestForm';
 import type { GuestInRound } from '@/components/games/useTypedGuest';
@@ -24,6 +22,8 @@ type Props = {
   /** #3174: over «Legg til gjest». */
   earlierGuests: readonly EarlierGuest[] | null;
   inRound: readonly GuestInRound[];
+  /** `inviteRefusalTexts`. */
+  inviteReasons: Record<string, string>;
 };
 
 /**
@@ -31,10 +31,10 @@ type Props = {
  * but the candidate list is the creator's own co-player network
  * (getTeamCandidates, #362) rather than every registered user — the same
  * privacy model as team signup. People outside that network are reached via
- * the e-post field. Both forms bind the shared server actions (now open to
- * creators) which redirect, so no local transition state is needed.
+ * the e-post field, which stands in the page's `EmailInviteScope`: a refusal is
+ * shown under the field. «Legg til» binds the shared server action, which redirects.
  */
-export function CreatorRosterClient({ gameId, candidates, disabled, earlierGuests, inRound }: Props) {
+export function CreatorRosterClient({ gameId, candidates, disabled, earlierGuests, inRound, inviteReasons }: Props) {
   const t = useTranslations('game.players');
   const [search, setSearch] = useState('');
 
@@ -44,7 +44,6 @@ export function CreatorRosterClient({ gameId, candidates, disabled, earlierGuest
   );
 
   const addAction = addExistingPlayerToGame.bind(null, gameId);
-  const inviteAction = inviteEmailToGame.bind(null, gameId);
   const guestAction = addGuestToGame.bind(null, gameId);
 
   return (
@@ -108,25 +107,18 @@ export function CreatorRosterClient({ gameId, candidates, disabled, earlierGuest
         <h3 className="mb-2 font-sans text-xs font-semibold text-muted">
           {t('inviteByEmail')}
         </h3>
-        <form action={inviteAction} className="flex flex-col gap-2 sm:flex-row">
-          <input
-            type="email"
-            name="email"
-            required
-            placeholder={t('inviteEmailPlaceholder')}
-            autoComplete="off"
-            disabled={disabled}
-            className="flex-1 rounded-xl border border-border bg-surface px-3.5 py-3 text-text placeholder-muted/70 transition-[border-color,box-shadow] duration-150 focus:border-accent disabled:opacity-50"
-            aria-label={t('inviteEmailAriaLabel')}
-          />
-          <SubmitButton
-            disabled={disabled}
-            pendingLabel={t('invitePending')}
-            className="min-h-[44px] rounded-full bg-primary px-4 py-3 font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-50 dark:text-bg"
-          >
-            {t('inviteButton')}
-          </SubmitButton>
-        </form>
+        <EmailInviteForm
+          id="invite-email"
+          className="space-y-2"
+          label={t('inviteEmailAriaLabel')}
+          labelHidden
+          placeholder={t('inviteEmailPlaceholder')}
+          required
+          disabled={disabled}
+          reasons={inviteReasons}
+          submitLabel={t('inviteButton')}
+          pendingLabel={t('invitePending')}
+        />
         <p className="mt-2 text-xs text-muted">
           {t('inviteHint')}
         </p>
