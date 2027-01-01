@@ -73,7 +73,7 @@ export function Disc({
       {captain && (
         <span
           title={t('captain')}
-          className={`absolute -right-1 -bottom-0.5 grid h-4 place-items-center rounded px-[5px] bg-accent text-[10px] font-semibold text-text ring-2 dark:text-bg ${edge}`}
+          className={`absolute -right-1 -bottom-0.5 grid h-[16px] place-items-center rounded-[4px] px-[5px] bg-accent text-[10px] font-semibold text-text ring-2 dark:text-bg ${edge}`}
         >
           {t('captainBadge')}
         </span>
@@ -118,7 +118,9 @@ export function FriendSearchBar({
     // #2840: at 390 px the field and «+ Legg til venn» share the card's 310 px. The chip
     // size (14 px, 14 px sides) at 48 px, a 6 px gap and the field's 8 px right pad leave
     // «Søk i vennene» room; with the 15 px medium button the placeholder was cut.
-    <div className="flex items-center gap-1.5">
+    // #3192: `basis-20` is the least the field takes beside the chip. With large text
+    // there is less, and the chip goes under it.
+    <div className="flex flex-wrap items-center gap-1.5">
       <SearchField
         id={id}
         label={t('search')}
@@ -126,7 +128,7 @@ export function FriendSearchBar({
         onChange={onQuery}
         placeholder={t('search')}
         tone="filled"
-        className="min-w-0 flex-1"
+        className="min-w-0 grow basis-20"
       />
       <Button
         type="button"
@@ -134,7 +136,7 @@ export function FriendSearchBar({
         size="chip"
         onClick={onAddFriend}
         data-testid="add-friend"
-        className="shrink-0 !h-12"
+        className="!h-auto min-h-12 max-w-full !whitespace-normal"
       >
         <span aria-hidden className="mr-1.5 text-lg font-medium leading-none">
           +
@@ -209,7 +211,7 @@ export function FriendList({
 
   return (
     <div>
-      <ul aria-label={t('listLabel')} className="-mx-2 grid gap-0.5" data-focus-inset>
+      <ul aria-label={t('listLabel')} className="-mx-2 grid grid-cols-1 gap-0.5" data-focus-inset>
         {shown.map((friend) => {
           const reason = reasonFor(friend);
           const selected = isSelected(friend.id);
@@ -227,8 +229,8 @@ export function FriendList({
               >
                 <Disc initials={friend.initials} selected={selected} />
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5">
-                    <span className="truncate text-base font-medium text-text">{friend.label}</span>
+                  <span className="flex flex-wrap items-center gap-x-1.5">
+                    <span className="min-w-0 break-words text-base font-medium text-text">{friend.label}</span>
                     {friend.isGuest && <GuestBadge className="shrink-0" />}
                   </span>
                   {line && (
