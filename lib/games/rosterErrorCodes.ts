@@ -11,6 +11,8 @@ export const ROSTER_ERROR_CODES = [
   'invite_invalid_email',
   'invite_missing_user',
   'invite_not_allowed',
+  // Under the e-mail field, where «Inviter andre med e-post» is no help.
+  'invite_not_allowed_email',
   'remove_missing_user',
   'game_locked',
   'game_finished',
@@ -88,7 +90,10 @@ export function inviteRefusalTexts(
   cap: number | null,
 ): Record<string, string> {
   return Object.fromEntries(
-    Object.values(REFUSAL_ERROR).map((code) => [code, text(code, { max: cap ?? 0, email: '', name: '' })]),
+    Object.values(REFUSAL_ERROR).map((code) => [
+      code,
+      text(code === 'invite_not_allowed' ? 'invite_not_allowed_email' : code, { max: cap ?? 0, email: '', name: '' }),
+    ]),
   );
 }
 
