@@ -16,6 +16,7 @@ import {
   type GuestCreateError,
   type GuestValidationError,
 } from '@/lib/games/createGuestPlayer';
+import { canUseGuestAgain } from '@/lib/games/myGuests';
 import { clampGenderToTee } from '@/lib/games/clampGenderToTee';
 import { TEE_EMBED } from '@/lib/games/joinTeeGenders';
 import { teeAvailabilityOf } from '@/lib/games/teeChoice';
@@ -43,7 +44,8 @@ import { displayNameForOthers } from '@/lib/users/displayName';
  * Writes go through the service role: a player may not insert a request for
  * another user under RLS, nor seat one (0115). Creation is
  * atomic-or-compensated (AGENTS.md trap 5): a failed request or seat deletes
- * what this call made — the request and the shadow user.
+ * what this call made — the request and the shadow user. A guest from before
+ * (#3174) was not made here and is never deleted.
  */
 
 export type BringGuestError =
@@ -107,10 +109,10 @@ function seatClaimFailure(claim: unknown): BringGuestError | null {
 
 /**
  * Undo what this call made: the guest's request (when it was written) and the
- * shadow user. Best effort: a failure is logged, the player gets the original
- * error, never a 500.
+ * shadow user (`null` for a guest from before). Best effort: a failure is
+ * logged, the player gets the original error, never a 500.
  */
-async function compensate(guestUserId: string, requestId: string | null): Promise<void> {
+async function compensate(guestUserId: string | null, requestId: string | null): Promise<void> {
   const admin = getAdminClient();
   if (requestId) {
     try {
@@ -122,6 +124,7 @@ async function compensate(guestUserId: string, requestId: string | null): Promis
       console.error('[bringGuest] compensating request delete failed', { requestId, err });
     }
   }
+  if (!guestUserId) return;
   try {
     const { error } = await admin.auth.admin.deleteUser(guestUserId);
     if (error) console.error('[bringGuest] compensating deleteUser failed', { guestUserId, error });
@@ -226,6 +229,40 @@ async function notifyOrganiser(
   }).catch((err) => console.error('[bringGuest] mail failed', err));
 }
 
+/**
+ * The guest from before that the form was filled in with (#3174), or `null` when a
+ * new one is to be made: nobody was picked, something was changed, or the guest has
+ * been in this round before or stands in it some other way, as in the list
+ * (`guestsToBring`). `isIn`: the host's guest already, from a tap whose answer was lost.
+ */
+async function guestAgain(
+  hostId: string,
+  gameId: string,
+  formData: FormData,
+): Promise<{ id: string; isIn: boolean } | null> {
+  const id = formData.get('guest_id');
+  if (typeof id !== 'string' || id === '') return null;
+  const raw = { name: formData.get('guest_name'), hcp: formData.get('guest_hcp'), tee: formData.get('guest_tee') };
+  if (!(await canUseGuestAgain(hostId, id, raw))) return null;
+  const admin = getAdminClient();
+  const [request, seat] = await Promise.all([
+    admin
+      .from('game_registration_requests')
+      .select('status, brought_by_user_id')
+      .eq('game_id', gameId)
+      .eq('user_id', id)
+      .maybeSingle(),
+    admin.from('game_players').select('user_id').eq('game_id', gameId).eq('user_id', id).maybeSingle(),
+  ]);
+  if (request.error || seat.error) {
+    console.error('[bringGuest] guest from before: read failed', { gameId, error: request.error ?? seat.error });
+    return null;
+  }
+  if (!request.data) return seat.data ? null : { id, isIn: false };
+  const live = request.data.status === 'pending' || request.data.status === 'approved';
+  return live && request.data.brought_by_user_id === hostId ? { id, isIn: true } : null;
+}
+
 export async function bringGuest(gameId: string, formData: FormData): Promise<BringGuestResult> {
   // (1) The player and every condition for the row, read again.
   const supabase = await getServerClient();
@@ -286,10 +323,19 @@ export async function bringGuest(gameId: string, formData: FormData): Promise<Br
   const tee = clampGenderToTee(parsed.profile.tee, teeAvailabilityOf(game.tee_boxes ?? null), null);
   const profile = { ...parsed.profile, tee };
 
-  // (4) The shadow user.
-  const created = await createGuestUser(profile, { createdBy: hostId });
-  if (!created.ok) return { ok: false, error: created.error };
-  const guestId = created.userId;
+  // (4) The guest from before, or a new shadow user.
+  const again = await guestAgain(hostId, game.id, formData);
+  const addedHref = `/games/${game.id}/ta-med-gjest?status=added`;
+  if (again?.isIn) redirect({ href: addedHref, locale: await getLocale() });
+  let guestId: string;
+  let madeId: string | null = null;
+  if (again) {
+    guestId = again.id;
+  } else {
+    const created = await createGuestUser(profile, { createdBy: hostId });
+    if (!created.ok) return { ok: false, error: created.error };
+    guestId = madeId = created.userId;
+  }
 
   // (5) The guest's request, with the host. Open: approved by the host at
   // once. Manual approval: pending, the organiser decides as for any request.
@@ -310,7 +356,7 @@ export async function bringGuest(gameId: string, formData: FormData): Promise<Br
   if (requestError || !request) {
     const error = guardRefusal(requestError);
     if (error === 'db_error') console.error('[bringGuest] request insert failed', requestError);
-    await compensate(guestId, null);
+    await compensate(madeId, null);
     return { ok: false, error };
   }
 
@@ -318,7 +364,7 @@ export async function bringGuest(gameId: string, formData: FormData): Promise<Br
   if (isOpen) {
     const seatError = await seatGuest(game, guestId, guestTeeToTeeGender(tee), now);
     if (seatError) {
-      await compensate(guestId, request.id);
+      await compensate(madeId, request.id);
       return { ok: false, error: seatError };
     }
   }
@@ -328,8 +374,7 @@ export async function bringGuest(gameId: string, formData: FormData): Promise<Br
   expireGameCache(game.id);
   await notifyOrganiser(game, profile.name, meRes.data, isOpen ? null : request.id);
 
-  const locale = await getLocale();
-  redirect({ href: `/games/${game.id}/ta-med-gjest?status=added`, locale });
+  redirect({ href: addedHref, locale: await getLocale() });
 }
 
 /**

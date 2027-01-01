@@ -48,6 +48,12 @@ vi.mock('@/lib/mail/registrationRequest', () => ({
   sendRegistrationRequestMail: (...args: unknown[]) => sendMailMock(...args),
 }));
 
+// #3174: the rule has its own test (`lib/games/myGuests.test.ts`).
+const canUseGuestAgainMock = vi.fn<(...args: unknown[]) => Promise<boolean>>(async () => false);
+vi.mock('@/lib/games/myGuests', () => ({
+  canUseGuestAgain: (...args: unknown[]) => canUseGuestAgainMock(...args),
+}));
+
 let serverMock: ReturnType<typeof buildSupabaseMock>;
 let adminMock: ReturnType<typeof buildSupabaseMock> & {
   auth: { admin: { createUser: ReturnType<typeof vi.fn>; deleteUser: ReturnType<typeof vi.fn> } };
@@ -87,6 +93,10 @@ function setup(opts: {
   seat?: { withdrawn_at: string | null } | null;
   hostIsGuest?: boolean;
   requestInsert?: { data: unknown; error: unknown };
+  /** What a guest from before already has in the round; `undefined` = not asked. */
+  earlierRequest?: { data: unknown; error: unknown };
+  /** And their row on the roster. */
+  earlierSeat?: { data: unknown; error: unknown };
   claim?: unknown;
 }) {
   serverMock = buildSupabaseMock([]);
@@ -98,6 +108,7 @@ function setup(opts: {
       games: [{ data: opts.game ?? baseGame(), error: null }],
       game_players: [
         { data: opts.seat === undefined ? { withdrawn_at: null } : opts.seat, error: null },
+        ...(opts.earlierRequest ? [opts.earlierSeat ?? { data: null, error: null }] : []),
         { data: null, error: null },
       ],
       users: [
@@ -109,6 +120,7 @@ function setup(opts: {
         { data: [{ id: GUEST }], error: null },
       ],
       game_registration_requests: [
+        ...(opts.earlierRequest ? [opts.earlierRequest] : []),
         opts.requestInsert ?? { data: { id: REQ }, error: null },
         // the compensating delete
         { data: [{ id: REQ }], error: null },
@@ -299,6 +311,64 @@ describe('bringGuest — the writes', () => {
     expect(adminMock.auth.admin.deleteUser).toHaveBeenCalledWith(GUEST);
     expect(notifyMock).not.toHaveBeenCalled();
     expect(revalidateTagMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('bringGuest — a guest from before (#3174)', () => {
+  const BEFORE = '88888888-8888-8888-8888-888888888888';
+  const none = { data: null, error: null };
+  const picked = () => bring(guestForm({ guest_id: BEFORE }));
+  const inserted = () =>
+    adminMock.__fromCalls.find((c) => c.table === 'game_registration_requests' && c.method === 'insert')?.args[0];
+
+  it('unchanged: the same guest gets the request and the seat, nobody is made', async () => {
+    setup({ earlierRequest: none });
+    canUseGuestAgainMock.mockResolvedValueOnce(true);
+    expect(await picked()).toEqual({ redirect: `/games/${GAME}/ta-med-gjest?status=added` });
+    expect(canUseGuestAgainMock).toHaveBeenCalledWith(HOST, BEFORE, { name: 'Hilde Moen', hcp: '24,6', tee: 'D' });
+    expect(inserted()).toMatchObject({ user_id: BEFORE, brought_by_user_id: HOST });
+    const seat = adminMock.__fromCalls.find((c) => c.table === 'game_players' && c.method === 'insert');
+    expect(seat!.args[0]).toMatchObject({ user_id: BEFORE });
+    expect(adminMock.auth.admin.createUser).not.toHaveBeenCalled();
+  });
+
+  it('the request is refused: the guest is not deleted', async () => {
+    setup({ earlierRequest: none, requestInsert: { data: null, error: { code: '23514', message: 'brought_guest_limit' } } });
+    canUseGuestAgainMock.mockResolvedValueOnce(true);
+    expect(await picked()).toEqual({ ok: false, error: 'brought_guest_limit' });
+    expect(adminMock.auth.admin.deleteUser).not.toHaveBeenCalled();
+  });
+
+  it('the round is full at the seat claim: the request goes, the guest is not deleted', async () => {
+    setup({ game: baseGame({ game_mode: 'skins' }), claim: { outcome: 'game_full' }, earlierRequest: none });
+    canUseGuestAgainMock.mockResolvedValueOnce(true);
+    expect(await picked()).toEqual({ ok: false, error: 'game_full' });
+    expect(
+      adminMock.__fromCalls.some((c) => c.table === 'game_registration_requests' && c.method === 'delete'),
+    ).toBe(true);
+    expect(adminMock.auth.admin.deleteUser).not.toHaveBeenCalled();
+  });
+
+  it('the answer to the first tap was lost: the guest is in, and nothing is written again', async () => {
+    setup({ earlierRequest: { data: { status: 'approved', brought_by_user_id: HOST }, error: null } });
+    canUseGuestAgainMock.mockResolvedValueOnce(true);
+    expect(await picked()).toEqual({ redirect: `/games/${GAME}/ta-med-gjest?status=added` });
+    expect(writes()).toEqual([]);
+  });
+
+  it.each([
+    ['something was changed', false, undefined],
+    ['they were taken out of this round', true, { data: { status: 'withdrawn', brought_by_user_id: HOST }, error: null }],
+    ['the read failed', true, { data: null, error: { message: 'boom' } }],
+    ['they are on the roster without the host', true, none, { data: { user_id: BEFORE }, error: null }],
+    ['the roster could not be read', true, none, { data: null, error: { message: 'boom' } }],
+  ])('%s: a new guest', async (_what, usable, earlierRequest, earlierSeat?: { data: unknown; error: unknown }) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    setup({ earlierRequest, earlierSeat });
+    canUseGuestAgainMock.mockResolvedValueOnce(usable);
+    expect(await picked()).toEqual({ redirect: `/games/${GAME}/ta-med-gjest?status=added` });
+    expect(adminMock.auth.admin.createUser).toHaveBeenCalledTimes(1);
+    expect(inserted()).toMatchObject({ user_id: GUEST });
   });
 });
 
