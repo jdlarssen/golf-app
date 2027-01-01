@@ -751,8 +751,8 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     [registration, rosterCap],
   );
 
-  // #3097: en ny gjest står valgt i lista med kategorien fra skjemaet, som
-  // nettets `addGuestPlayer`. Taket gjelder som for de andre (`togglePlayer`).
+  // #3097: en ny gjest står valgt i lista. `teeGender: null` som i `togglePlayer`:
+  // gjestens egen kategori klemmes på nytt for hver tee (#3174). Taket gjelder også her.
   const addGuest = useCallback(
     (guest: CreatedGuest) => {
       setGuests((prev) => [
@@ -771,7 +771,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       setPicked((prev) => {
         const onRoster = rosterForRegistration(prev, registration).length;
         if (rosterCap !== null && onRoster >= rosterCap) return prev;
-        return [...prev, { userId: guest.id, teamNumber: null, teeGender: guest.tee }];
+        return [...prev, { userId: guest.id, teamNumber: null, teeGender: null }];
       });
     },
     [registration, rosterCap],
