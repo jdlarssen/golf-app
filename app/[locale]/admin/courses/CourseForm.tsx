@@ -60,6 +60,9 @@ type Props = {
   // index, slope or CR also asks first (#237, audit 2026-11-20): par and
   // index are read live by every round on the course, finished ones too.
   usedInGamesCount?: number;
+  // The form sends a proposal (/baner/[slug]/rett on a course that is not the
+  // player's own): the question above is then about sending, not saving.
+  sendsProposal?: boolean;
   // Optional extra footer (e.g. a delete button on the edit page).
   footer?: React.ReactNode;
   // Where createCourse lands on success. The admin door leaves it out and
@@ -175,6 +178,7 @@ export function CourseForm({
   submitLabel,
   initialData,
   usedInGamesCount = 0,
+  sendsProposal = false,
   footer,
   successRedirect,
   tone = 'app',
@@ -351,7 +355,11 @@ export function CourseForm({
           (hasHoleChanges(initialData?.holes, holes) ||
             hasRatingChanges(initialData?.teeBoxes, tees.rows))
         ) {
-          const ok = window.confirm(t('confirmUsedChanges', { count: usedInGamesCount }));
+          const ok = window.confirm(
+            sendsProposal
+              ? t('confirmUsedProposal')
+              : t('confirmUsedChanges', { count: usedInGamesCount }),
+          );
           if (!ok) return;
         }
         const formData = new FormData(event.currentTarget);
