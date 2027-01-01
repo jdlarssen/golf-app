@@ -585,20 +585,28 @@ export async function addLeagueRound(formData: FormData): Promise<LeagueActionEr
   // the "playable-until" instant; reuse the #902 grace so liga + games agree.
   if (isTeeOffInPast(closesAt)) return { error: 'round_in_past' };
 
-  const { data: league } = await supabase
+  const { data: league, error: leagueError } = await supabase
     .from('leagues')
     .select('course_scope, course_id, tee_box_id')
     .eq('id', leagueId)
     .maybeSingle();
+  if (leagueError) {
+    console.error('[league] addLeagueRound: league read failed', { leagueId, leagueError });
+    return { error: 'insert_failed' };
+  }
   if (!league) return { error: 'not_found' };
 
-  const { data: lastRound } = await supabase
+  const { data: lastRound, error: lastRoundError } = await supabase
     .from('league_rounds')
     .select('sequence')
     .eq('league_id', leagueId)
     .order('sequence', { ascending: false })
     .limit(1)
     .maybeSingle();
+  if (lastRoundError) {
+    console.error('[league] addLeagueRound: last round read failed', { leagueId, lastRoundError });
+    return { error: 'insert_failed' };
+  }
   const sequence = ((lastRound?.sequence as number | undefined) ?? 0) + 1;
   const label = str(formData, 'label') || `Runde ${sequence}`;
 
