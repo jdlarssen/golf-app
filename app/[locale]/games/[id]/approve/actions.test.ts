@@ -695,3 +695,57 @@ describe('rejectScorecard', () => {
     });
   });
 });
+
+describe('a read that fails is not a «no» (#3199)', () => {
+  const DOWN = { data: null, error: { message: 'nede' } };
+  const GAME = { data: { status: 'active', game_mode: 'stableford' }, error: null };
+  const PEER = { data: { is_admin: false }, error: null };
+  const TWO_FLIGHTS = {
+    data: ['me', 'mate', 'a', 'b', 'c'].map((user_id, i) => ({ user_id, flight_number: i < 2 ? 1 : 2, withdrawn_at: null })),
+    error: null,
+  };
+
+  async function press(button: 'approve' | 'reject', queue: Parameters<typeof buildSupabaseMock>[0], card = 'mate') {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    supabaseMock = buildSupabaseMock(queue, {}, { strictSingle: true });
+    (supabaseMock.auth.getUser as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { user: { id: 'me' } } });
+    const { approveScorecard, rejectScorecard } = await import('./actions');
+    const fd = new FormData();
+    fd.set('player_user_id', card);
+    fd.set('reason', 'Feil sum');
+    await expect(
+      button === 'approve' ? approveScorecard('game-1', card) : rejectScorecard('game-1', fd),
+    ).rejects.toBeInstanceOf(RedirectError);
+    return { to: lastRedirect(), wrote: supabaseMock.__fromCalls.some((c) => c.method === 'update') };
+  }
+
+  const TRY_AGAIN = { to: '/games/game-1/approve?error=db', wrote: false };
+
+  describe.each(['approve', 'reject'] as const)('%s', (button) => {
+    it('the round cannot be read → «prøv igjen»', async () => {
+      expect(await press(button, [DOWN])).toEqual(TRY_AGAIN);
+    });
+    it('the round is gone → not_active', async () => {
+      expect(await press(button, [{ data: null, error: null }])).toEqual({
+        to: '/games/game-1/approve?error=not_active',
+        wrote: false,
+      });
+    });
+    it('the players cannot be read → «prøv igjen», not sent home', async () => {
+      expect(await press(button, [GAME, PEER, DOWN])).toEqual(TRY_AGAIN);
+    });
+    it('the admin answer cannot be read, and the flight gives no right to the card → «prøv igjen»', async () => {
+      expect(await press(button, [GAME, DOWN, TWO_FLIGHTS], 'b')).toEqual(TRY_AGAIN);
+    });
+    it('someone in another flight is still sent home', async () => {
+      expect(await press(button, [GAME, PEER, TWO_FLIGHTS], 'b')).toEqual({ to: '/', wrote: false });
+    });
+  });
+
+  it('a flightmate approves also when the admin answer cannot be read', async () => {
+    expect(await press('approve', [GAME, DOWN, TWO_FLIGHTS, { data: [{ user_id: 'mate' }], error: null }])).toEqual({
+      to: '/games/game-1/approve?status=approved',
+      wrote: true,
+    });
+  });
+});

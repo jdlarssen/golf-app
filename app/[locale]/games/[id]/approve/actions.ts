@@ -15,6 +15,8 @@ import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 type AuthorizationResult = {
   ok: boolean;
   isAdmin: boolean;
+  /** A read failed, so a `false` in `ok` is not a «no»: the page says «prøv igjen». */
+  unanswered: boolean;
 };
 
 /**
@@ -35,11 +37,15 @@ async function loadAndAuthorize(gameId: string, playerUserId: string) {
   }
 
   // Refuse to act on finished games.
-  const { data: game } = await supabase
+  const { data: game, error: gameError } = await supabase
     .from('games')
     .select('status, game_mode, mode_config')
     .eq('id', gameId)
-    .single<{ status: 'draft' | 'scheduled' | 'active' | 'finished'; game_mode: string; mode_config: unknown }>();
+    .maybeSingle<{ status: 'draft' | 'scheduled' | 'active' | 'finished'; game_mode: string; mode_config: unknown }>();
+  if (gameError) {
+    console.error('[approve] game read failed', { gameId, gameError });
+    redirect({ href: `/games/${gameId}/approve?error=db`, locale });
+  }
   if (!game || game.status !== 'active') {
     redirect({ href: `/games/${gameId}/approve?error=not_active`, locale });
   }
@@ -47,11 +53,14 @@ async function loadAndAuthorize(gameId: string, playerUserId: string) {
   // #3174: a round card with team ball shares the captain's row, so a reject reopens the team.
   const cardMode = cardModeOf(gameMode, game.mode_config);
 
-  const { data: profile } = await supabase
+  // A failed answer stops only the one who needs it: a flightmate may approve
+  // without being an admin.
+  const { data: profile, error: profileError } = await supabase
     .from('users')
     .select('is_admin')
     .eq('id', user.id)
-    .single<{ is_admin: boolean }>();
+    .maybeSingle<{ is_admin: boolean }>();
+  if (profileError) console.error('[approve] admin read failed', { gameId, profileError });
   const isAdmin = !!profile?.is_admin;
 
   // #2661: in a simulator league the marker answers on the marker page. Here
@@ -66,7 +75,7 @@ async function loadAndAuthorize(gameId: string, playerUserId: string) {
       user,
       locale,
       cardMode,
-      authz: { ok: review?.ok === true, isAdmin } satisfies AuthorizationResult,
+      authz: { ok: review?.ok === true, isAdmin, unanswered: profileError !== null } satisfies AuthorizationResult,
     };
   }
 
@@ -76,14 +85,14 @@ async function loadAndAuthorize(gameId: string, playerUserId: string) {
       user,
       locale,
       cardMode,
-      authz: { ok: true, isAdmin } satisfies AuthorizationResult,
+      authz: { ok: true, isAdmin, unanswered: false } satisfies AuthorizationResult,
     };
   }
 
   // #543: attestant-regelen — tillat når spillet er én-flight (≤4 aktive
   // spillere eller wolf) ELLER spillerne er i samme tildelte flight.
   // #2200: den som leverte kortet for eieren, kan ikke godkjenne det.
-  const { data: allPlayers } = await supabase
+  const { data: allPlayers, error: playersError } = await supabase
     .from('game_players')
     .select('user_id, flight_number, withdrawn_at, submitted_by_user_id, marker_user_id')
     .eq('game_id', gameId)
@@ -98,6 +107,8 @@ async function loadAndAuthorize(gameId: string, playerUserId: string) {
       }[]
     >();
 
+  if (playersError) console.error('[approve] roster read failed', { gameId, playersError });
+
   const canApprove = canApproveScorecardFor(
     allPlayers ?? [],
     gameMode,
@@ -110,8 +121,17 @@ async function loadAndAuthorize(gameId: string, playerUserId: string) {
     user,
     locale,
     cardMode,
-    authz: { ok: canApprove, isAdmin } satisfies AuthorizationResult,
+    authz: {
+      ok: canApprove,
+      isAdmin,
+      unanswered: profileError !== null || playersError !== null,
+    } satisfies AuthorizationResult,
   };
+}
+
+/** Where someone goes who got no right to the card: home, or back to try again. */
+function refusedHref(gameId: string, authz: AuthorizationResult): string {
+  return authz.unanswered ? `/games/${gameId}/approve?error=db` : '/';
 }
 
 /**
@@ -128,7 +148,7 @@ export async function approveScorecard(gameId: string, playerUserId: string) {
     gameId,
     playerUserId,
   );
-  if (!authz.ok) redirect({ href: '/', locale });
+  if (!authz.ok) redirect({ href: refusedHref(gameId, authz), locale });
 
   // #1598: this path is always a flight-mate — admin/organizer approve through
   // adminApproveScorecard — so the role is 'peer' even when an admin lands here
@@ -185,7 +205,7 @@ export async function rejectScorecard(gameId: string, formData: FormData) {
     gameId,
     playerUserId,
   );
-  if (!authz.ok) redirect({ href: '/', locale });
+  if (!authz.ok) redirect({ href: refusedHref(gameId, authz), locale });
 
   const result = await rejectScorecardCore({
     client: supabase,
