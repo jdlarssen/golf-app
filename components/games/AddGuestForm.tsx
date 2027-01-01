@@ -14,7 +14,7 @@ type Props = {
   action: (formData: FormData) => Promise<void>;
   disabled?: boolean;
   /** The caller's guests from before (#3174), over the form. */
-  earlierGuests?: readonly EarlierGuest[];
+  earlierGuests?: readonly EarlierGuest[] | null;
   /** Everyone on the roster: they are not offered. */
   inRound?: readonly GuestInRound[];
 };
@@ -41,7 +41,7 @@ export function AddGuestForm({
   inRound = NOBODY,
 }: Props) {
   const t = useTranslations('game.players.guestForm');
-  const { name, hcp, tee, change, setTee, offered, again, pick, clear } = useTypedGuest(earlierGuests, inRound);
+  const { name, hcp, tee, change, setTee, offered, isUnread, again, pick, clear } = useTypedGuest(earlierGuests, inRound);
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     const form = formRef.current;
@@ -52,14 +52,14 @@ export function AddGuestForm({
     <div>
       <EarlierGuests
         guests={offered}
+        isUnread={isUnread}
         pickedId={again?.id ?? null}
         disabled={disabled}
         onPick={(guest) => {
-          pick(guest);
-          formRef.current?.scrollIntoView?.({ block: 'center' });
+          if (pick(guest)) formRef.current?.scrollIntoView?.({ block: 'center' });
         }}
       />
-      <h3 className={`mb-2 font-sans text-xs font-semibold text-muted ${offered.length > 0 ? 'mt-4' : ''}`}>
+      <h3 className={`mb-2 font-sans text-xs font-semibold text-muted ${offered.length > 0 || isUnread ? 'mt-4' : ''}`}>
         {t('sectionHeading')}
       </h3>
       <form ref={formRef} action={action} data-testid="add-guest-form" className="space-y-3">

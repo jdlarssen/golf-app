@@ -2,7 +2,7 @@ import 'server-only';
 import { getNewGameFormData } from '@/lib/games/newGameFormData';
 import { getFormatsForIntent } from '@/lib/formats/getFormatsForIntent';
 import { getFormatGuideEntries } from '@/lib/formats/buildFormatGuide';
-import { myEarlierGuestsOrNone } from '@/lib/games/myGuests';
+import { myEarlierGuestsOrNull } from '@/lib/games/myGuests';
 import { readFriendIds } from '@/lib/friends/getFriendIds';
 import { getClubMemberPlayerOptions } from '@/lib/clubs/getClubMemberPlayerOptions';
 import { getProxyVerifiedUserId } from '@/lib/auth/userId';
@@ -40,7 +40,8 @@ export async function getCourseAndTimeData(
  * format-katalogene ligger bak `unstable_cache` (24t), så oppslaget er billig.
  * A failed read throws and the page shows the error screen: the wizard must not
  * open on a list that is short because we could not read it
- * (`getCreateGamePlayerRoster`).
+ * (`getCreateGamePlayerRoster`). The guests from before are the one exception: they
+ * are a shortcut over the guest form, so a failed read is `null`, and the form says so.
  */
 export async function getWizardMountData() {
   const userId = await getProxyVerifiedUserId();
@@ -67,7 +68,7 @@ export async function getWizardMountData() {
         ? getClubMemberPlayerOptions(userId)
         : Promise.resolve({ memberIdsByClub: {}, options: [] }),
       getCourseAndTimeData(userId),
-      userId ? myEarlierGuestsOrNone(userId) : Promise.resolve([]),
+      userId ? myEarlierGuestsOrNull(userId) : Promise.resolve([]),
     ]);
 
   // #2321: the picker's order — you first, then the people you last played
@@ -126,7 +127,7 @@ export async function getOrganiserWizardMountData(userId: string) {
       getCreateGamePlayerRoster(userId),
       readClubAdminAnywhere(userId),
       getCourseAndTimeData(userId),
-      myEarlierGuestsOrNone(userId),
+      myEarlierGuestsOrNull(userId),
     ]);
   return {
     userId,

@@ -25,7 +25,7 @@ import { startScheduledGameAction } from '@/app/[locale]/admin/games/[id]/action
 import { buildEditNav, editViewOf } from '@/app/[locale]/admin/games/[id]/edit/editNav';
 import { StoredRound } from '@/app/[locale]/admin/games/[id]/edit/StoredRound';
 import { getNewGameFormData } from '@/lib/games/newGameFormData';
-import { myEarlierGuestsOrNone } from '@/lib/games/myGuests';
+import { myEarlierGuestsOrNull } from '@/lib/games/myGuests';
 import { withRosterPlayerOptions } from '@/lib/games/getRosterPlayerOptions';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import {
@@ -289,7 +289,7 @@ async function EditGameFormBody({
       .returns<EditGamePlayerRow[]>(),
     // #2448: the signed-in user's own recent courses.
     getCourseAndTimeData(userId),
-    myEarlierGuestsOrNone(userId),
+    myEarlierGuestsOrNull(userId),
   ]);
 
   if (playersResult.error) throw playersResult.error;

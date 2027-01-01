@@ -23,7 +23,7 @@
  * guest is added.
  */
 
-import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { createGuestForWizard } from '@/app/[locale]/games/guestPlayerActions';
 import { Button } from '@/components/ui/Button';
@@ -37,7 +37,7 @@ import type { GameFormState } from '../useGameFormState';
 
 export function GuestPlayerFields({
   state,
-  typed: { name, hcp, tee, setTee, change, nameRef, hcpRef, offered, again, pick, clear, hasMoreAfter, isTyped, stopped },
+  typed,
   disabled = false,
   isLastPlace = false,
   withHeading = false,
@@ -59,11 +59,14 @@ export function GuestPlayerFields({
   /** The card's id, for the opener's `aria-controls`. */
   id?: string;
 }) {
+  const {
+    name, hcp, tee, setTee, change, nameRef, hcpRef,
+    offered, isUnread, again, pick, clear, hasMoreAfter, isTyped,
+    isAdding, startAdding, error, setError, stop,
+  } = typed;
   const t = useTranslations('game.players');
   const tTeams = useTranslations('wizard.sections.teams');
   const fieldId = useId();
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
   // #2437: clamp on read, not in state, so the card shows and sends a category
   // the current tee rates, also when the tee has no men's rating or is changed
   // while the card is open (GameForm has both on one page). A tee changed
@@ -78,19 +81,27 @@ export function GuestPlayerFields({
   const [added, setAdded] = useState(0);
   const shown = useRef(0);
   useEffect(() => {
-    if (isPending || added === shown.current) return;
+    if (isAdding || added === shown.current) return;
     shown.current = added;
     listRef.current?.querySelector('button')?.focus({ preventScroll: true });
     listRef.current?.scrollIntoView?.({ block: 'center' });
-  }, [added, isPending]);
+  }, [added, isAdding]);
+
+  // The organiser was stopped, here or on the way to another part: to the field.
+  useEffect(() => {
+    if (!stop) return;
+    const input = (stop.field === 'name' ? nameRef : hcpRef).current;
+    // «Spillere» is a closed panel when a draft is edited.
+    input?.closest('details')?.setAttribute('open', '');
+    input?.focus({ preventScroll: true });
+    input?.scrollIntoView?.({ block: 'center' });
+  }, [stop, nameRef, hcpRef]);
 
   function pickGuest(guest: EarlierGuest) {
-    pick(guest);
-    setError(null);
-    cardRef.current?.scrollIntoView?.({ block: 'center' });
+    if (pick(guest)) cardRef.current?.scrollIntoView?.({ block: 'center' });
   }
 
-  const blocked = disabled || isPending;
+  const blocked = disabled || isAdding;
   const canAdd = !blocked && name.trim() !== '' && hcp.trim() !== '';
 
   function handleAdd() {
@@ -101,7 +112,7 @@ export function GuestPlayerFields({
     fd.set('guest_hcp', hcp);
     fd.set('guest_tee', again ? again.tee : teeShown);
     if (again) fd.set('guest_id', again.id);
-    startTransition(async () => {
+    startAdding(async () => {
       const res = await createGuestForWizard(fd);
       if (res.ok) {
         state.addGuestPlayer(res.player, res.tee);
@@ -130,7 +141,7 @@ export function GuestPlayerFields({
         ? t(errorKey)
         : t('errorMessages.guest_auth_create_failed');
 
-  const notAdded = (field: 'name' | 'hcp') => (stopped === field ? t('earlierGuests.notAdded') : undefined);
+  const notAdded = (field: 'name' | 'hcp') => (stop?.field === field ? t('earlierGuests.notAdded') : undefined);
 
   const card = (
     <div
@@ -152,7 +163,7 @@ export function GuestPlayerFields({
         onTeeChange={setTee}
         avail={avail}
         // In a full round the fields stay open until what was typed is cleared.
-        disabled={isPending || (disabled && !isTyped)}
+        disabled={isAdding || (disabled && !isTyped)}
         onEnter={onEnter}
         notRatedTitle={tTeams('categoryNotRated')}
       />
@@ -169,7 +180,7 @@ export function GuestPlayerFields({
         disabled={!canAdd}
         className="w-full"
       >
-        {isPending ? t('guestForm.submitPending') : t('guestForm.submitButton')}
+        {isAdding ? t('guestForm.submitPending') : t('guestForm.submitButton')}
       </Button>
     </div>
   );
@@ -179,6 +190,7 @@ export function GuestPlayerFields({
       <EarlierGuests
         ref={listRef}
         guests={offered}
+        isUnread={isUnread}
         pickedId={again?.id ?? null}
         disabled={blocked}
         onPick={pickGuest}
@@ -188,7 +200,7 @@ export function GuestPlayerFields({
           {card}
         </FormSection>
       ) : (
-        <div className={offered.length > 0 ? 'mt-3' : undefined}>{card}</div>
+        <div className={offered.length > 0 || isUnread ? 'mt-3' : undefined}>{card}</div>
       )}
     </div>
   );
@@ -197,7 +209,7 @@ export function GuestPlayerFields({
 /**
  * GameForm's «Legg til gjest» row (#2321, `Nyttspill-4-spillere`): a 52 px card
  * with «+» that opens `GuestPlayerFields` under itself and closes it once the
- * guest is added. Replaces the old `Disclosure`.
+ * guest is added. Closing it keeps what is typed.
  */
 export function GuestPlayerAdd({
   state,
@@ -212,18 +224,20 @@ export function GuestPlayerAdd({
 }) {
   const t = useTranslations('game.players');
   const panelId = useId();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(typed.isTyped);
+  // A stop points at a field, so the form opens for it.
+  const [lastStop, setLastStop] = useState(typed.stop);
+  if (typed.stop !== lastStop) {
+    setLastStop(typed.stop);
+    if (typed.stop) setOpen(true);
+  }
   return (
     <div className="space-y-3">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
-        onClick={() => {
-          // Closing the form yourself throws away what stands in it.
-          if (open) typed.clear();
-          setOpen(!open);
-        }}
+        onClick={() => setOpen(!open)}
         className="flex min-h-[54px] w-full items-center justify-between rounded-2xl border border-border bg-surface px-3.5 text-left font-sans text-[15px] font-semibold leading-[normal] text-text"
       >
         <span>{t('guestForm.sectionHeading')}</span>

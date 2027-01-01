@@ -3269,7 +3269,9 @@
       "earlierGuests": {
         "heading": "Guests from before",
         "guest": "{name}, handicap {hcp}",
-        "notAdded": "Press “Add guest” first, or clear the fields."
+        "showAll": "Show all {count}",
+        "notAdded": "Press “Add guest” first, or clear the fields.",
+        "notRead": "Couldn’t load your guests from before. Reload the page."
       },
       "guestForm": {
         "sectionHeading": "Add a guest",

@@ -177,8 +177,8 @@ type Props = {
    * «Legg til venner»-lenke).
    */
   friendPlayerIds?: string[];
-  /** #3174: the organiser's guests from before, over the guest form on step 4. */
-  earlierGuests?: readonly EarlierGuest[];
+  /** #3174: the organiser's guests from before, over the guest form on step 4. `null`: not read. */
+  earlierGuests?: readonly EarlierGuest[] | null;
   /**
    * #464: clubId → medlemmenes user-ids. Picker-kilden for klubb-intent m/ valgt
    * klubb filtreres ned til den klubbens medlemmer. Tom = ingen klubbdata.
@@ -1586,14 +1586,14 @@ function WizardBody({
                   buttonLabel: state.requiresTeams
                     ? t('footer.nextTeams')
                     : t('footer.nextSides'),
-                  canAdvance: teamsScreenHasContent,
-                  disabledHint: nextDisabledHint(),
+                  canAdvance: teamsScreenHasContent && !typedGuest.isAdding,
+                  disabledHint: typedGuest.isAdding ? null : nextDisabledHint(),
                   onNext: () => leavePicker(() => goToStep(4, true)),
                 }
               : {
                   buttonLabel: t('footer.nextReady'),
-                  canAdvance: canAdvance(),
-                  disabledHint: nextDisabledHint(),
+                  canAdvance: canAdvance() && !typedGuest.isAdding,
+                  disabledHint: typedGuest.isAdding ? null : nextDisabledHint(),
                   onNext: () => leavePicker(goNext),
                 })}
           />

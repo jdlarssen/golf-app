@@ -23,7 +23,7 @@ import {
   type PlayerOption,
 } from '@/app/[locale]/admin/games/new/GameForm';
 import { GameWizard } from '@/app/[locale]/admin/games/new/GameWizard';
-import { myEarlierGuestsOrNone } from '@/lib/games/myGuests';
+import { myEarlierGuestsOrNull } from '@/lib/games/myGuests';
 import { getCourseAndTimeData, getWizardMountData } from '@/lib/wizard/getWizardMountData';
 import { isTeeColor } from '@/lib/courses/teeColors';
 import { teeBoxRatingsOf } from '@/lib/games/teeRating';
@@ -440,7 +440,7 @@ async function EditGameFormBody({
     getOptions(),
     // #2448: the signed-in admin's own recent courses.
     getCourseAndTimeData(userId),
-    userId ? myEarlierGuestsOrNone(userId) : [],
+    userId ? myEarlierGuestsOrNull(userId) : [],
   ]);
 
   if (playersResult.error) throw playersResult.error;

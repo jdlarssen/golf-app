@@ -2850,4 +2850,46 @@ describe('GameWizard: «+ Gjest» (#3174)', () => {
     clickNext();
     expectStep(5);
   });
+
+  it('the answer is on its way: a step back and forward does not wake the button, and «Neste» waits', async () => {
+    let answer: (v: unknown) => void = () => {};
+    createGuestForWizard.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    openGuestForm();
+    type(nameField(), 'Anna');
+    type(hcpField(), '12');
+    await add();
+    const adding = () => screen.getByRole('button', { name: 'Legger til …' });
+    expect(adding()).toBeDisabled();
+    expect(screen.getByTestId('wizard-next')).toBeDisabled();
+    fireEvent.click(emailCard());
+    expect(emailCard()).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText(STOP)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /tilbake/i }));
+    expectStep(3);
+    clickNext();
+    expect(adding()).toBeDisabled();
+
+    await act(async () =>
+      answer({ ok: true, player: { ...makePlayer('new-guest', 'Anna'), isGuest: true }, tee: 'M' }),
+    );
+    expect(createGuestForWizard).toHaveBeenCalledTimes(1);
+    expect(nameField()).toHaveValue('');
+    expect(screen.getByRole('checkbox', { name: /^Anna/ })).toBeChecked();
+    expect(screen.queryByText(STOP)).toBeNull();
+  });
+
+  it('a refusal that comes while you are a step back stands by the form', async () => {
+    let answer: (v: unknown) => void = () => {};
+    createGuestForWizard.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    openGuestForm();
+    type(nameField(), 'Anna');
+    type(hcpField(), '12');
+    await add();
+    fireEvent.click(screen.getByRole('button', { name: /tilbake/i }));
+    await act(async () => answer({ ok: false, error: 'guest_auth_create_failed' }));
+    clickNext();
+    expect(screen.getByRole('alert')).toHaveTextContent('Klarte ikke å opprette gjesten. Prøv igjen.');
+    expect(nameField()).toHaveValue('Anna');
+  });
 });

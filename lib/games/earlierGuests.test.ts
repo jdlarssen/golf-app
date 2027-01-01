@@ -50,6 +50,7 @@ describe('guestsToOffer', () => {
     const many = pickEarlierGuests(Array.from({ length: 16 }, (_, i) => guest(`g${i}`, `Gjest ${i}`, [[`r${i}`, i + 1]])));
     expect(guestsToOffer(many, [])).toEqual(many.slice(0, EARLIER_GUESTS_MAX));
     expect(ids(guestsToOffer(many, many.slice(0, 12)))).toBe('g3 g2 g1 g0');
+    expect(guestsToOffer(many, [], Infinity)).toEqual(many);
   });
 });
 

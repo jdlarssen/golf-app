@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 
 type Fields = Map<string, { hidden: boolean; value: string }>;
 
@@ -57,12 +57,17 @@ export function StoredRound({ game, players, children }: { game: string; players
   }, [game, players, opened]);
 
   // A guest's name or an address is not sent before it is added, but it is typed. A search is not.
+  // A tap on a guest from before fills the same fields (`EarlierGuests`).
   function onChange({ target }: FormEvent<HTMLDivElement>) {
     if (first.current && (target as HTMLInputElement).type !== 'search') first.current.typed = true;
   }
 
+  function onClick({ target }: MouseEvent<HTMLDivElement>) {
+    if (first.current && (target as HTMLElement).closest('[data-fills-form]')) first.current.typed = true;
+  }
+
   return (
-    <div ref={box} onChange={onChange} className="contents">
+    <div ref={box} onChange={onChange} onClick={onClick} className="contents">
       <Fragment key={opened.key}>{children}</Fragment>
     </div>
   );

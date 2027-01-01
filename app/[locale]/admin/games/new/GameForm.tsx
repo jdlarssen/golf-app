@@ -486,8 +486,8 @@ type Props = {
   recentCourses?: RecentCourse[];
   /** #2448: Oslo's «now» from the server, for the tee-off quick picks. */
   teeOffNow?: string;
-  /** #3174: the organiser's guests from before, over the guest form. */
-  earlierGuests?: readonly EarlierGuest[];
+  /** #3174: the organiser's guests from before, over the guest form. `null`: not read. */
+  earlierGuests?: readonly EarlierGuest[] | null;
 };
 
 /** #2448: stable default for `recentCourses`. */
@@ -502,24 +502,33 @@ function basicsFieldsFor(section: EditSection | null): 'all' | 'nameAndTime' | '
 }
 
 const TEE_OFF_PAST_HINT_ID = 'tee-off-past-hint';
-
+const GUEST_NOT_ADDED_ID = 'guest-not-added';
 
 /**
- * A passed tee-off greys the save (`canPublish`) but is not in «Mangler: …»;
- * its only sentence sits at the tee-off field. In every part but «Navn og
- * tid» that field is hidden, so the save says it and links there (#2322).
+ * Why the save stops, when the field it is about is in another part of «Rediger»: the
+ * sentence from the field, and a link to the part (#2322). A passed tee-off greys the
+ * save (`canPublish`) but is not in «Mangler: …»; a guest who is typed and not added
+ * (#3174) stops it when it is pressed, and is read out then.
  */
-function TeeOffPastHint({ baseHref }: { baseHref: string }) {
+function OtherPartHint({
+  id,
+  text,
+  href,
+  row,
+  role,
+}: {
+  id: string;
+  text: string;
+  href: string;
+  row: 'nameAndTime' | 'players';
+  role?: 'alert';
+}) {
   const t = useTranslations('wizard.form.overview');
-  const tBasics = useTranslations('wizard.sections.basics');
   return (
-    <p id={TEE_OFF_PAST_HINT_ID} className="text-center text-xs text-danger">
-      {tBasics('teeOffPastError')}{' '}
-      <SmartLink
-        href={`${baseHref}?del=navn-og-tid`}
-        className="tap-extend font-semibold underline [--tap-extend:-15px_-4px]"
-      >
-        {t('editLabel', { title: t('rows.nameAndTime').toLocaleLowerCase() })}
+    <p id={id} role={role} className="text-center text-xs text-danger">
+      {text}{' '}
+      <SmartLink href={href} className="tap-extend font-semibold underline [--tap-extend:-15px_-4px]">
+        {t('editLabel', { title: t(`rows.${row}`).toLocaleLowerCase() })}
       </SmartLink>
     </p>
   );
@@ -598,6 +607,8 @@ export function GameForm({
   const tAllowance = useTranslations('allowance');
   const tModes = useTranslations('modes');
   const tReg = useTranslations('wizard.sections.registration');
+  const tBasics = useTranslations('wizard.sections.basics');
+  const tGuests = useTranslations('game.players.earlierGuests');
   // #2570: saving a scheduled round publishes nothing; the guest stop stays
   // out of «Lagre endringer».
   const state = useGameFormState({
@@ -746,15 +757,21 @@ export function GameForm({
   }
   // One part open (#2322): the save and «Avbryt» below are the part's own.
   const section = view === 'full' || view === 'overview' ? null : view;
-  // #3174: a guest who is typed and not added stops the save, in the part where the
-  // form is on the screen.
+  // #3174: a guest who is typed and not added stops the save. In another part than
+  // «Spillere» the reason stands under the button, with the way to the form.
   const stopForGuest = (e: MouseEvent) => {
-    if ((section === null || section === 'spillere') && !typedGuest.settle()) e.preventDefault();
+    if (!typedGuest.settle()) e.preventDefault();
   };
+  const showGuestHint =
+    section !== null && section !== 'spillere' && typedGuest.stop !== null && editNav !== undefined;
   const showTeeOffPastHint =
     section !== null && section !== 'navn-og-tid' && state.teeOffInPast && editNav !== undefined;
   const saveDescribedBy =
-    [missingHint ? 'publish-missing' : null, showTeeOffPastHint ? TEE_OFF_PAST_HINT_ID : null]
+    [
+      missingHint ? 'publish-missing' : null,
+      showTeeOffPastHint ? TEE_OFF_PAST_HINT_ID : null,
+      showGuestHint ? GUEST_NOT_ADDED_ID : null,
+    ]
       .filter(Boolean)
       .join(' ') || undefined;
 
@@ -1516,13 +1533,29 @@ export function GameForm({
               onClick={stopForGuest}
               data-testid="save-changes"
               className="w-full"
-              disabled={!canPublish}
+              disabled={!canPublish || typedGuest.isAdding}
               aria-describedby={saveDescribedBy}
             >
               {t('saveChangesButton')}
             </Button>
             {missingHint}
-            {showTeeOffPastHint && editNav && <TeeOffPastHint baseHref={editNav.baseHref} />}
+            {showTeeOffPastHint && editNav && (
+              <OtherPartHint
+                id={TEE_OFF_PAST_HINT_ID}
+                text={tBasics('teeOffPastError')}
+                href={`${editNav.baseHref}?del=navn-og-tid`}
+                row="nameAndTime"
+              />
+            )}
+            {showGuestHint && (
+              <OtherPartHint
+                id={GUEST_NOT_ADDED_ID}
+                role="alert"
+                text={tGuests('notAdded')}
+                href={`${editNav.baseHref}?del=spillere`}
+                row="players"
+              />
+            )}
             {section && (
               <>
                 {/* The save lands back on the overview, and a refused one
@@ -1553,7 +1586,7 @@ export function GameForm({
               formAction={sendTo(draftPublishActions.publish)}
               onClick={stopForGuest}
               className="w-full"
-              disabled={!canPublish}
+              disabled={!canPublish || typedGuest.isAdding}
               aria-describedby={missingHint ? 'publish-missing' : undefined}
             >
               {t('publishButton')}
@@ -1566,7 +1599,7 @@ export function GameForm({
               onClick={stopForGuest}
               formNoValidate
               className="w-full"
-              disabled={name.trim() === ''}
+              disabled={name.trim() === '' || typedGuest.isAdding}
             >
               {t('saveDraftButton')}
             </Button>
