@@ -316,3 +316,43 @@ describe('editProductUpdateAction', () => {
     expect(lastRedirect()).toBe('/admin/lanseringer?edited=1&notifs=17');
   });
 });
+
+/** What Next writes in the error behind a redirect is its own business: the answer stays the same. */
+describe('a redirect after the write is not a failed write', () => {
+  beforeEach(() => {
+    redirectMock.mockImplementationOnce((url: string) => {
+      throw Object.assign(new RedirectError(url), { message: 'another text' });
+    });
+  });
+
+  it('a published update', async () => {
+    publishMock.mockResolvedValueOnce({ id: 'pu-1', recipientCount: 5, failedCount: 0 });
+    const { publishProductUpdateAction } = await import('./actions');
+    await expect(publishProductUpdateAction(fd({ title: 'X', body: 'Y' }))).rejects.toBeInstanceOf(RedirectError);
+    expect(redirectMock.mock.calls.map(([url]) => url)).toEqual(['/admin/lanseringer?published=1&recipients=5']);
+  });
+
+  it('an update that was out already, with another text', async () => {
+    publishMock.mockResolvedValueOnce({ id: 'pu-1', recipientCount: 5, failedCount: 0, repeated: 'changed' });
+    const { publishProductUpdateAction } = await import('./actions');
+    await expect(publishProductUpdateAction(fd({ title: 'X', body: 'Y' }))).rejects.toBeInstanceOf(RedirectError);
+    expect(redirectMock.mock.calls.map(([url]) => url)).toEqual(['/admin/lanseringer?error=already_published']);
+  });
+
+  it('an edited update', async () => {
+    editMock.mockResolvedValueOnce({ notificationCount: 3 });
+    const { editProductUpdateAction } = await import('./actions');
+    await expect(editProductUpdateAction(fd({ id: 'pu-1', title: 'X', body: 'Y' }))).rejects.toBeInstanceOf(RedirectError);
+    expect(redirectMock.mock.calls.map(([url]) => url)).toEqual(['/admin/lanseringer?edited=1&notifs=3']);
+  });
+});
+
+describe('editProductUpdateAction — a failed write', () => {
+  it('goes back to the edit page with edit_failed', async () => {
+    editMock.mockRejectedValueOnce(new Error('db nede'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { editProductUpdateAction } = await import('./actions');
+    await expect(editProductUpdateAction(fd({ id: 'pu-1', title: 'X', body: 'Y' }))).rejects.toBeInstanceOf(RedirectError);
+    expect(lastRedirect()).toBe('/admin/lanseringer/pu-1/rediger?error=edit_failed');
+  });
+});
