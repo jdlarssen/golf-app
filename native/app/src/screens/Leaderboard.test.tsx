@@ -931,6 +931,11 @@ describe('LeaderboardBody', () => {
     );
   });
 
+  it('en avsluttet runde uten slag venter ikke på noe (#3199)', async () => {
+    await render(<LeaderboardBody bundle={withGame({ status: 'finished' })} scores={[]} />);
+    expect(screen.getByTestId('leaderboard-empty')).toHaveTextContent('Ingen slag ble ført i runden.');
+  });
+
   // #2752: en arrangør som ikke spiller, når kampen fra cup-rommet. RLS gir hen
   // spillet, men ikke slagene, så «ingen slag er ført» ville vært usant.
   it('du spiller ikke kampen: teksten påstår ikke at ingen har ført slag', async () => {

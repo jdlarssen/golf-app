@@ -112,7 +112,7 @@ describe('boardRowSr — one spoken line per board row', () => {
     [
       'before anyone has played',
       { row: { ...base, total: null, movement: 0, holesPlayed: 0 }, unit: 'net', showRank: false, isYou: false },
-      'Ingen hull spilt ennå. Uendret siden forrige hull. 0 hull spilt',
+      'Ingen hull spilt. Uendret siden forrige hull. 0 hull spilt',
     ],
     ['even', { row: { ...base, total: 0 }, unit: 'toPar', showRank: true, isYou: false }, '3. plass. På par. 9 hull spilt'],
     ['over par', { row: { ...base, total: 2 }, unit: 'toPar', showRank: true, isYou: false }, '3. plass. 2 over par. 9 hull spilt'],

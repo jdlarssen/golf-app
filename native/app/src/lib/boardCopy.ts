@@ -36,7 +36,7 @@ export const BOARD_TEXT = {
   srUnderPar: '{count} under par',
   srEven: 'På par',
   srNet: '{total} slag netto',
-  srNoTotal: 'Ingen hull spilt ennå',
+  srNoTotal: 'Ingen hull spilt',
   srUp: 'Opp {count, plural, one {# plass} other {# plasser}} siden forrige hull',
   srDown: 'Ned {count, plural, one {# plass} other {# plasser}} siden forrige hull',
   srSame: 'Uendret siden forrige hull',

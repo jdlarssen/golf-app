@@ -711,7 +711,7 @@ export function computeLayoutBTotals(
 
     const holesUp = meWins - oppWins;
     if (fourballHolesPlayed === 0) {
-      matchStatus = 'Ingen hull spilt ennå';
+      matchStatus = 'Ingen hull spilt';
     } else if (holesUp === 0) {
       matchStatus = `AS (${fourballHolesPlayed} hull spilt)`;
     } else if (holesUp > 0) {
@@ -727,7 +727,7 @@ export function computeLayoutBTotals(
       scoresByUserHole,
     );
     if (status.holesPlayed === 0) {
-      matchStatus = 'Ingen hull spilt ennå';
+      matchStatus = 'Ingen hull spilt';
     } else if (status.holesUp === 0) {
       matchStatus = `AS (${status.holesPlayed} hull spilt)`;
     } else if (status.holesUp > 0) {

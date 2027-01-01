@@ -840,7 +840,7 @@ describe('computeLayoutBTotals', () => {
         isStableford: false,
         isMatchplay: true,
       });
-      expect(t.matchStatus).toBe('Ingen hull spilt ennå');
+      expect(t.matchStatus).toBe('Ingen hull spilt');
     });
   });
 
@@ -1284,7 +1284,7 @@ describe('resolveScorecardLayout — slag som motoren (#2218)', () => {
     }
 
     function statusFor(prefix: string, holesUp: number, holesPlayed: number): string {
-      if (holesPlayed === 0) return 'Ingen hull spilt ennå';
+      if (holesPlayed === 0) return 'Ingen hull spilt';
       if (holesUp === 0) return `AS (${holesPlayed} hull spilt)`;
       return holesUp > 0
         ? `${prefix} ${holesUp} up etter ${holesPlayed} hull`
