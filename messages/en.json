@@ -5571,7 +5571,7 @@
       "tapHint": "Tap a course to edit the catalogue.",
       "errors": {
         "not_found": "Course not found.",
-        "in_use": "Cannot delete the course because at least one game or league uses it. Delete the games and leagues first.",
+        "in_use": "Cannot delete the course because at least one game or league uses it.",
         "delete_failed": "Failed to delete the course. Please try again in a moment."
       },
       "statusMessages": {
@@ -5675,8 +5675,8 @@
         "deletingBusy": "Deleting …",
         "cancel": "Cancel",
         "inUseBanner": "The course is used in {count, plural, one {# game} other {# games}} and cannot be deleted. Delete the games that use it first.",
-        "inUseLeaguesBanner": "The course is used in {count, plural, one {# league} other {# leagues}} and cannot be deleted. Delete the {count, plural, one {league that uses} other {leagues that use}} it first.",
-        "inUseBothBanner": "The course is used in {games, plural, one {# game} other {# games}} and {leagues, plural, one {# league} other {# leagues}} and cannot be deleted. Delete the games and leagues that use it first.",
+        "inUseLeaguesBanner": "The course is used in {count, plural, one {# league} other {# leagues}} and cannot be deleted.",
+        "inUseBothBanner": "The course is used in {games, plural, one {# game} other {# games}} and {leagues, plural, one {# league} other {# leagues}} and cannot be deleted.",
         "errors": {
           "delete_failed": "Deletion failed. Please try again in a moment.",
           "in_use": "The course is used in at least one game or league and cannot be deleted."
