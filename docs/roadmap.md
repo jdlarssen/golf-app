@@ -1,6 +1,6 @@
 # Roadmap — månedsmål for Tørny
 
-Eies av Jørgen. Godkjent 2026-09-15, revidert 2026-09-16, to ganger 2026-10-25, 2026-11-11 og 2026-11-12 (strategisamtaler). Visjonen og lagene står i [`visjon.md`](visjon.md). Målene her bestemmer hvilke issues som lages; issues lages ikke først og sorteres etterpå.
+Eies av Jørgen. Godkjent 2026-09-15, revidert 2026-09-16, to ganger 2026-10-25, 2026-11-11, 2026-11-12 og 2027-01-01 (strategisamtaler). Visjonen og lagene står i [`visjon.md`](visjon.md). Målene her bestemmer hvilke issues som lages; issues lages ikke først og sorteres etterpå.
 
 ## Kapasitet per uke (håndheves av orkestratoren)
 
@@ -19,9 +19,11 @@ Inntil fem issues i gang per uke: **tre mot månedsmålet, to til drift, bugs og
 | 2026-11 | Vinterligaen i bruk, og gjengen er testerne | vennegjengen har spilt runde 1 av vinterligaen fra appen og runde 2 er åpnet, minst 12 testere er med i den lukkede Play-testen og TestFlight, det runde 1 viser at mangler er rettet, første bølge av arrangør-veiviseren er bygget (#2447, #2448, #2454, #2458, #2459, #2607), og Må-sakene for november er levert (#2748, #2750, #2751, #2757, #2758, #2759) og cup (#2752) er i gang | Native app |
 | 2026-12 | Kavalkaden delt i romjula, testernes funn rettet, og Må-lista ferdig | Kavalkaden er delt av minst tre spillere som ikke er Jørgen, funnene fra testerne er rettet eller avvist, resten av Må-sakene er levert (#2749, #2752–#2754, #2756). Innsendingen til Apple er flyttet til januar (#3041). Søknaden om produksjonstilgang hos Google sendes når 12 testere har vært påmeldt i 14 dager, og datoen står i #3041. Bør-punktene som ble hentet fram, er levert eller i gang: åpen runde (#2837), turneringslista (#2838), klubbliga (#2839), lagpåmelding (#2840) og Face ID-lås (#2841) | Runde 3 — sesongslutt (31.12) |
 | 2027-01 | Native: appen sendt inn, gjennomgang og rettinger. I tillegg: «bygg ditt eget», steg 1, er startet | Appen er sendt inn til gjennomgang hos Apple senest 15.01 (#3041), Apple har svart på innsendingen, og et eventuelt avslag er rettet og sendt inn på nytt. For Google er 12 testere påmeldt innen 31.01, eller Google Play er flyttet til etter slippet. Kontrakten for steg 1 av «bygg ditt eget» (#3174) er skrevet, og bygget er i gang på én av de tre målplassene | Native app |
-| 2027-02 | Native: buffer, og godkjent i App Store. I tillegg: «bygg ditt eget», steg 1, er prøvd av gjengen | appen er godkjent i App Store og venter på slipp 1. mars. Søknaden til Google er sendt hvis testerkravet er oppfylt. Eieren har spilt en runde med steg 1 av «bygg ditt eget» (#3174) sammen med kompiser på simulator | Native app |
-| 2027-03 | I App Store, og visjonen ses på igjen | lansert i App Store 1. mars, og `hva-er-nok.md` revidert for neste år. Google Play følger når Google har godkjent appen | Native app (31.03) |
-| 2027-04 | Sesongstart: første spill helt uten Jørgen | ett fullført spill der Jørgen verken arrangerte eller spilte (livstegnet i `visjon.md`) | Liv laga — sesongstart 2027 (30.06) |
+| 2027-02 | Native: buffer, og godkjent i App Store. I tillegg: «bygg ditt eget», steg 1, er prøvd av gjengen | appen er godkjent i App Store og venter på slipp 1. mars. Søknaden til Google er sendt hvis testerkravet er oppfylt. Eieren har spilt en runde med steg 1 av «bygg ditt eget» (#3174) sammen med kompiser på simulator. Arrangøren kan sende resultatet til gjestene rett fra tavla i appen når runden er avsluttet, og e-posten viser hvordan gjesten setter opp sin egen runde (se «Flere arrangører») | Native app |
+| 2027-03 | I App Store, og visjonen ses på igjen | lansert i App Store 1. mars, og `hva-er-nok.md` revidert for neste år. Google Play følger når Google har godkjent appen. «Som sist» er i appen, og banene på lista over utebanene til spillerne i Vinterligaen er lagt inn, begge innen 15. mars. Kvitteringen etter ligaens spørreskjema har en knapp til «Opprett spill» før Vinterligaen slutter 28. mars (se «Flere arrangører») | Native app (31.03) |
+| 2027-04 | Sesongstart: to arrangører uten Jørgen | minst to ulike arrangører har hver fullført minst ett spill innen 30. april, talt etter telleregelen i `visjon.md` | Liv laga — sesongstart 2027 (30.06) |
+| 2027-05 | Tre arrangører uten Jørgen | minst tre ulike arrangører har hver fullført minst ett spill innen 31. mai, talt etter telleregelen i `visjon.md` | Liv laga — sesongstart 2027 (30.06) |
+| 2027-06 | Liv laga: ti spill helt uten Jørgen | ti fullførte spill fra minst tre ulike arrangører innen 30. juni, talt etter telleregelen i `visjon.md` | Liv laga — sesongstart 2027 (30.06) |
 
 **Endret 2026-10-25 (strategisamtale):** Kavalkaden (november) ble bygget i oktober (#1040, K1–K5 lukket), og skal ligge skjult til 24. desember. Native-paritet er derfor flyttet fra desember til november. Desember holder delingen av Kavalkaden og blir buffer før testerne i januar. Oktober fikk i tillegg #2352 (iPad, siste kjente spillerbug) og #2632 (AI-historien i appen, en del av pariteten).
 
@@ -44,6 +46,25 @@ Inntil fem issues i gang per uke: **tre mot månedsmålet, to til drift, bugs og
 **Endret 2026-12-22 (eierens valg):** 1.2.0 (bygg 18) er ute hos testerne på iPhone og Android, men sendes ikke til gjennomgang hos Apple i desember. Eieren vil samle mer i innsendingen først, og satte 15. januar 2027 som siste frist. Lanseringen 1. mars står fast. Bufferen for et eventuelt avslag blir rundt seks uker.
 
 **Endret 2026-12-27 (eierens bestilling):** eieren bestilte Sluttspill for åtte og seksten spillere over to runder (#3199), i tillegg til Sluttspill for fire. De to størrelsene bygges og slås på samlet, og eieren vil ha dem med i innsendingen til Apple 15. januar. Det som ikke er merget 4. januar kl. 20.00, kommer i bygget etter. Et avslag fra Apple stopper arbeidet til rettingen er sendt inn.
+
+**Endret 2027-01-01 (strategisamtale):** aprilmålet, ett fullført spill uten Jørgen, er alt nådd. Etter den nye telleregelen i `visjon.md` er 6 av 10 spill fullført, men av 1 av 3 arrangører. Det som mangler, er arrangører. April og mai måler derfor antall arrangører, og juni måler hele Q2-målet. Én arrangør er alt med, så april trenger én ny og mai én til. Mai og juni sto ikke i tabellen før. Februar og mars har fått med det som skal bygges for å nå dit.
+
+## Flere arrangører (planen fram til 30. juni 2027)
+
+Målet er ti spill fra tre arrangører innen 30. juni, talt etter telleregelen i [`visjon.md`](visjon.md). Derfor skal appen få flere til å arrangere, uten at Jørgen ber dem om det.
+
+| Når | Hva | Hvorfor |
+|---|---|---|
+| Appbygget 4. januar | Tørny husker gjestene fra tidligere runder, og en cup kan ha gjester uten konto | Arrangøren slipper å skrive inn de samme vennene hver gang, og vennene trenger ikke konto |
+| 15. januar til 28. februar | Arrangøren kan sende resultatet til gjestene rett fra tavla i appen når runden er avsluttet. I dag står det nederst på spillets side. E-posten viser hvordan gjesten setter opp sin egen runde | Gjestene har nettopp spilt en runde i Tørny. Vi tror noen av dem vil sette opp sin egen |
+| Innen 15. mars | «Som sist» er i appen. Banene som spillerne i Vinterligaen bruker ute, er lagt inn. Lista over dem lages først | Runde nummer to går raskt å sette opp |
+| Bygget før 28. mars, sendt ut når Vinterligaen er ferdig | Kvitteringen etter ligaens spørreskjema har en knapp til «Opprett spill» | De 19 i ligaen har konto og kan føre slag, men appen spør dem ikke om å arrangere |
+| 30. april, 31. mai og 30. juni | Målene i tabellen over: to arrangører, tre arrangører, ti spill | April viser tidlig om planen virker |
+
+- **Apple går foran.** Det som ikke er med i appbygget 4. januar, startes tidligst 15. januar, og bare når lanseringen ikke trenger plassen. Et avslag fra Apple stopper denne byggingen til rettingen er sendt inn.
+- **Spørreskjemaet får ingen nye spørsmål.** Svarene lagres uten navn, så ingen får vite hvem som vil arrangere. Knappen går rett til «Opprett spill».
+- **Ferdiggrensen følger etter.** [`hva-er-nok.md`](hva-er-nok.md) har spørreskjemaet som et fast unntak, og gjester og «Som sist» i appen som noe som bygges ved behov. Endringene skrives der i PR-ene som bygger dem.
+- **Største usikkerhet:** kanskje mangler folk en anledning, ikke en enklere app. Det er ikke målt.
 
 ## Utfall (utkast 2026-11-23, eieren ser over)
 
