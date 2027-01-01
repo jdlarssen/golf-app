@@ -840,9 +840,11 @@ describe('withdrawSelf — kapteinen og laget før start (#2358)', () => {
   });
 
   it.each([
-    ['lagkameraten', 1, 2],
-    ['kapteinen', 2, 1],
-  ])('#3192: arrangøren har flyttet %s til et annet lag → kapteinen kan trekke seg, og lagkameraten beholder plassen', async (_label, captainTeam, mateTeam) => {
+    ['lagkameraten, som har sagt ja,', 1, 2, '2026-09-29T10:00:00.000Z'],
+    ['kapteinen, og lagkameraten har sagt ja,', 2, 1, '2026-09-29T10:00:00.000Z'],
+    ['lagkameraten, som ikke har svart,', 1, 2, null],
+    ['kapteinen, og lagkameraten har ikke svart,', 2, 1, null],
+  ])('#3192: arrangøren har flyttet %s til et annet lag → kapteinen kan trekke seg, og lagkameraten beholder plass og påmelding uten varsel', async (_label, captainTeam, mateTeam, acceptedAt) => {
     adminMock = buildSupabaseMock([], {}, {
       byTable: {
         games: [scheduledGame],
@@ -851,7 +853,7 @@ describe('withdrawSelf — kapteinen og laget før start (#2358)', () => {
           {
             data: [
               { user_id: USER_ID, accepted_at: '2026-09-29T09:00:00.000Z', team_number: captainTeam },
-              { user_id: TEAMMATE_ID, accepted_at: '2026-09-29T10:00:00.000Z', team_number: mateTeam },
+              { user_id: TEAMMATE_ID, accepted_at: acceptedAt, team_number: mateTeam },
             ],
             error: null,
           },

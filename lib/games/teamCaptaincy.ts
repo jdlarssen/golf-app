@@ -60,10 +60,9 @@ export type CaptainTeam =
  * Lagkameratene under en kapteinsrad, delt i dem som har takket ja og dem som
  * ikke har svart. Avslåtte og trukne er ute av laget og telles ikke. Gjestene
  * er ikke med i noen av gruppene (#2607): de leses med `readBroughtGuests` og
- * følger kapteinen ut. En som har takket ja og som arrangøren siden har satt på
- * et annet lag, står ikke bak kapteinen lenger (#3192, `isPlacedElsewhere`):
- * lagsiden viser hen ikke, så kapteinen kan heller ikke gjøre noe med raden. Den
- * står som den er, og er ikke med i noen av gruppene.
+ * følger kapteinen ut. En arrangøren har satt på et annet lag, er heller ikke med
+ * i noen av dem, uansett svar (#3192, `isPlacedElsewhere`): lagsiden viser hen
+ * ikke, og plassen og påmeldingen står som de er.
  *
  * `{ ok: false }` ved en lesefeil: en feilet spørring skal ikke leses som «ingen
  * på laget» (#1445) — da kunne kapteinen trukket seg fra et lag som står.
@@ -121,9 +120,9 @@ export async function readCaptainTeam(
   const unanswered: TeamChild[] = [];
   for (const row of rows) {
     const seat = seats.get(row.user_id);
+    if (isPlacedElsewhere(seat, captainSeat)) continue;
     // isGuest = false: gjestene er filtrert ut over.
-    if (!hasAcceptedTeamInvite(row, seat?.accepted_at, false)) unanswered.push(row);
-    else if (!isPlacedElsewhere(seat, captainSeat)) accepted.push(row);
+    (hasAcceptedTeamInvite(row, seat?.accepted_at, false) ? accepted : unanswered).push(row);
   }
   return { ok: true, accepted, unanswered };
 }
