@@ -1,6 +1,7 @@
 import 'server-only';
 import type { getAdminClient } from '@/lib/supabase/admin';
 import { REQUEST_USER_EMBED, guestNamesOf, isGuestRequest, readBroughtGuests } from '@/lib/games/broughtGuests';
+import { isPlacedElsewhere } from '@/lib/games/teamPlacement';
 
 // Kapteinen og laget før start (#2358): ett hjem for «har denne kapteinen et
 // lag som står bak seg?».
@@ -59,7 +60,10 @@ export type CaptainTeam =
  * Lagkameratene under en kapteinsrad, delt i dem som har takket ja og dem som
  * ikke har svart. Avslåtte og trukne er ute av laget og telles ikke. Gjestene
  * er ikke med i noen av gruppene (#2607): de leses med `readBroughtGuests` og
- * følger kapteinen ut.
+ * følger kapteinen ut. En som har takket ja og som arrangøren siden har satt på
+ * et annet lag, står ikke bak kapteinen lenger (#3192, `isPlacedElsewhere`):
+ * lagsiden viser hen ikke, så kapteinen kan heller ikke gjøre noe med raden. Den
+ * står som den er, og er ikke med i noen av gruppene.
  *
  * `{ ok: false }` ved en lesefeil: en feilet spørring skal ikke leses som «ingen
  * på laget» (#1445) — da kunne kapteinen trukket seg fra et lag som står.
@@ -67,8 +71,9 @@ export type CaptainTeam =
 export async function readCaptainTeam(
   admin: ReturnType<typeof getAdminClient>,
   gameId: string,
-  captainRequestId: string,
+  captain: { requestId: string; userId: string; status: RequestStatus },
 ): Promise<CaptainTeam> {
+  const captainRequestId = captain.requestId;
   // #2440: only rows in this game. The database holds a team link to one game
   // for signed-in users (0280); the service role passes that guard.
   const { data: children, error: childrenError } = await admin
@@ -94,13 +99,13 @@ export async function readCaptainTeam(
 
   const { data: roster, error: rosterError } = await admin
     .from('game_players')
-    .select('user_id, accepted_at')
+    .select('user_id, accepted_at, team_number')
     .eq('game_id', gameId)
     .in(
       'user_id',
-      rows.map((r) => r.user_id),
+      [captain.userId, ...rows.map((r) => r.user_id)],
     )
-    .returns<{ user_id: string; accepted_at: string | null }[]>();
+    .returns<{ user_id: string; accepted_at: string | null; team_number: number | null }[]>();
   if (rosterError) {
     console.error('[readCaptainTeam] roster lookup failed', {
       gameId,
@@ -109,16 +114,16 @@ export async function readCaptainTeam(
     });
     return { ok: false };
   }
-  const acceptedAt = new Map((roster ?? []).map((r) => [r.user_id, r.accepted_at]));
+  const seats = new Map((roster ?? []).map((r) => [r.user_id, r]));
+  const captainSeat = { status: captain.status, seat: seats.get(captain.userId) };
 
   const accepted: TeamChild[] = [];
   const unanswered: TeamChild[] = [];
   for (const row of rows) {
-    const rosterAcceptedAt = acceptedAt.has(row.user_id)
-      ? (acceptedAt.get(row.user_id) ?? null)
-      : undefined;
+    const seat = seats.get(row.user_id);
     // isGuest = false: gjestene er filtrert ut over.
-    (hasAcceptedTeamInvite(row, rosterAcceptedAt, false) ? accepted : unanswered).push(row);
+    if (!hasAcceptedTeamInvite(row, seat?.accepted_at, false)) unanswered.push(row);
+    else if (!isPlacedElsewhere(seat, captainSeat)) accepted.push(row);
   }
   return { ok: true, accepted, unanswered };
 }
@@ -148,7 +153,7 @@ export async function captainWithdrawalState(
     .select('id, status, is_team_captain')
     .eq('game_id', gameId)
     .eq('user_id', userId)
-    .maybeSingle<{ id: string; status: string; is_team_captain: boolean }>();
+    .maybeSingle<{ id: string; status: RequestStatus; is_team_captain: boolean }>();
   if (error) {
     console.error('[captainWithdrawalState] own request lookup failed', { gameId, error });
     return 'unread';
@@ -156,7 +161,7 @@ export async function captainWithdrawalState(
   if (!own?.is_team_captain) return null;
 
   const [team, brought] = await Promise.all([
-    readCaptainTeam(admin, gameId, own.id),
+    readCaptainTeam(admin, gameId, { requestId: own.id, userId, status: own.status }),
     readBroughtGuests(admin, gameId, userId),
   ]);
   if (!team.ok || !brought.ok) return 'unread';

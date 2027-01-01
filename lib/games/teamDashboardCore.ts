@@ -23,6 +23,7 @@ import { isCupRound, isSignupClosed } from '@/lib/games/signupClosed';
 import { signupView, type SignupFacts } from '@/lib/games/signupOffer';
 import { joinTeeGenders } from '@/lib/games/joinTeeGenders';
 import { acceptedAtForActor } from '@/lib/games/participantAcceptance';
+import { isPlacedElsewhere } from '@/lib/games/teamPlacement';
 import {
   addTeammateRow,
   checkTeammatesAreFriends,
@@ -756,7 +757,7 @@ export async function addTeamMemberCore(
   const seats = await readTeamSeats(
     admin,
     game.id,
-    userId,
+    { userId, status: captainReq.status },
     team.map((c) => c.user_id),
   );
   if (!seats.ok) {
@@ -921,9 +922,8 @@ type CaptainRequestRow = {
  * The roster, as the captain's team sees it. The team page and «add a friend»
  * both read it here, so the two always agree on the free seats (audit
  * 2026-11-20).
- *  - `elsewhere`: of `memberUserIds`, those with a seat that is not on the
- *    captain's team: another team number, or a seat while the captain has none.
- *    The organiser placed them, and an old invitation holds no seat here.
+ *  - `elsewhere`: of `memberUserIds`, those the organiser placed on another
+ *    team (`isPlacedElsewhere`). An old invitation holds no seat here.
  *  - `onTeam`: everyone else with the captain's team number (#3192). They hold
  *    a seat, whatever their request says, and also without one.
  *  - `teamNumber`: the captain's, and `captainSeated`: the captain is in the
@@ -934,7 +934,7 @@ type CaptainRequestRow = {
 async function readTeamSeats(
   admin: ReturnType<typeof getAdminClient>,
   gameId: string,
-  captainUserId: string | null,
+  captain: { userId: string; status: RequestStatus } | undefined,
   memberUserIds: string[],
 ): Promise<
   | {
@@ -955,19 +955,18 @@ async function readTeamSeats(
     .returns<{ user_id: string; team_number: number | null; withdrawn_at: string | null }[]>();
   if (error) return { ok: false, error };
   const seatByUser = new Map((data ?? []).map((p) => [p.user_id, p]));
-  const captainSeat = captainUserId ? seatByUser.get(captainUserId) : undefined;
+  const captainSeat = captain ? seatByUser.get(captain.userId) : undefined;
   const elsewhere = new Set(
-    memberUserIds.filter((id) => {
-      const seat = seatByUser.get(id);
-      return seat !== undefined && (!captainSeat || seat.team_number !== captainSeat.team_number);
-    }),
+    memberUserIds.filter((id) =>
+      isPlacedElsewhere(seatByUser.get(id), { status: captain?.status, seat: captainSeat }),
+    ),
   );
   const teamNumber = captainSeat?.team_number ?? null;
   const onTeam =
     teamNumber === null
       ? []
       : (data ?? [])
-          .filter((p) => p.team_number === teamNumber && p.withdrawn_at === null && p.user_id !== captainUserId)
+          .filter((p) => p.team_number === teamNumber && p.withdrawn_at === null && p.user_id !== captain?.userId)
           .map((p) => p.user_id);
   return {
     ok: true,
@@ -1183,7 +1182,7 @@ export async function loadTeamDashboard(
   const seats = await readTeamSeats(
     admin,
     game.id,
-    captainRow?.user_id ?? null,
+    captainRow && { userId: captainRow.user_id, status: captainRow.status },
     childRows.map((r) => r.user_id),
   );
   if (!seats.ok) throwRead('team seats', seats.error);
@@ -1192,11 +1191,10 @@ export async function loadTeamDashboard(
   const seatOnly = new Set(
     seats.onTeam.filter((id) => !childRows.some((r) => r.user_id === id && isOpen(r))),
   );
-  // #3192: approved, and the organiser has taken them off the round. Then there
-  // is no team number to compare with, and everyone with a seat stays listed.
+  // #3192: approved, and the organiser has taken them off the round.
   const captainOut = captainRow?.status === 'approved' && !seats.onRoster.has(captainRow.user_id);
   const memberRows = childRows
-    .filter((r) => r.id === myRow.id || captainOut || !seats.elsewhere.has(r.user_id))
+    .filter((r) => r.id === myRow.id || !seats.elsewhere.has(r.user_id))
     .map((r) => (seatOnly.has(r.user_id) ? { ...r, status: 'approved' as const } : r));
   const seatedWithoutRow = [...seatOnly].filter((id) => !childRows.some((r) => r.user_id === id));
 
