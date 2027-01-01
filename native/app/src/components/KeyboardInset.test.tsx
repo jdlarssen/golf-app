@@ -7,7 +7,7 @@
 // båndet under innholdet har appens bakgrunn, og at den står urørt på iOS.
 /* eslint-disable @typescript-eslint/no-require-imports -- fs/path i vaktene under */
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
-import { Fragment } from 'react';
+import { Fragment, useImperativeHandle } from 'react';
 import { AccessibilityInfo, Keyboard, Platform, ScrollView, StyleSheet, Text, type View } from 'react-native';
 import { themeFor } from '../theme';
 import { mockKeyboard } from '../test/keyboardMock';
@@ -605,6 +605,35 @@ describe('useSearchToTop', () => {
     place.y = 900;
     await contentChanged();
     expect(scrollTo).toHaveBeenLastCalledWith({ y: 1300, animated: false });
+  });
+
+  // «Nytt spill» on an iPhone with a home indicator: the air for the indicator goes as the
+  // keyboard opens, after the field got focus and before `keyboardDidShow`.
+  it('still goes to the top when the padding below the content changes as the keyboard opens', async () => {
+    const { listeners } = captureKeyboardListeners();
+    const node: View = Object.assign(Object.create(null), {
+      measureLayout: (_to: unknown, done: (x: number, y: number) => void) => done(0, 900),
+    });
+    function Field() {
+      const { ref, onFocus } = useSearchToTop();
+      // React hands the field to a new `ref` the same way it does for a View.
+      useImperativeHandle(ref, () => node, []);
+      return <Text testID="field" onPress={onFocus} />;
+    }
+    const page = (paddingBottom: number) => (
+      <SearchScrollView testID="list" contentContainerStyle={{ paddingBottom }}>
+        <Field />
+      </SearchScrollView>
+    );
+    const { rerender } = await render(page(54));
+    screen.getByTestId('list').props.innerViewRef.current = {};
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
+    scrollTo.mockClear();
+
+    await fireEvent.press(screen.getByTestId('field'));
+    await rerender(page(20));
+    await act(async () => listeners.keyboardDidShow({ endCoordinates: { height: 260, screenY: 407 } }));
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 892, animated: true });
   });
 
   it('lets go when the field is removed while it has focus', async () => {

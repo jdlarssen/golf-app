@@ -39,9 +39,12 @@ export function useGuestScroll() {
   const fields = useRef<View>(null);
   const button = useRef<View>(null);
   const [added, setAdded] = useState(0);
+  const shown = useRef(0);
   // Etter tegningen: den nye gjesten kan ha flyttet lista.
   useEffect(() => {
-    if (added > 0) showOnScreen(list.current);
+    if (added === shown.current) return;
+    shown.current = added;
+    showOnScreen(list.current);
   }, [added, showOnScreen]);
   return {
     list,
