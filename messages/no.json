@@ -1984,8 +1984,8 @@
     "createDoor": {
       "kicker": "Nytt spill",
       "shortageBannerSome": "Du har bare {count} registrert{suffix} spiller{plural}.",
-      "shortageBannerNote": "Best ball trenger et partall spillere (minst 2), stableford holder med 1. Be arrangøren invitere flere fra",
-      "shortageBannerLink": "forsiden",
+      "shortageBannerNote": "Best ball trenger et partall spillere (minst 2), stableford holder med 1. Legg til flere i steg 4 eller under",
+      "shortageBannerLink": "Venner",
       "shortageBannerSuffix": ".",
       "revansjeBanner": "Forhåndsutfylt fra {name} — alt kan endres.",
       "lastRound": {

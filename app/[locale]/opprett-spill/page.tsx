@@ -635,7 +635,7 @@ async function PlayerShortageBanner({ userId }: { userId: string }) {
       <Banner tone="info" testId="player-shortage-banner">
         {bannerText}{' '}
         {t('createDoor.shortageBannerNote')}{' '}
-        <SmartLink href="/" className="underline hover:no-underline">
+        <SmartLink href="/profile/venner" className="underline hover:no-underline">
           {t('createDoor.shortageBannerLink')}
         </SmartLink>
         {t('createDoor.shortageBannerSuffix')}
