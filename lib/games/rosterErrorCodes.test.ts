@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import no from '@/messages/no.json';
 import en from '@/messages/en.json';
-import { ROSTER_ERROR_CODES, shownRosterError } from './rosterErrorCodes';
+import { inviteRefusalTexts, ROSTER_ERROR_CODES, shownRosterError } from './rosterErrorCodes';
 
 /**
  * Type A (#3199): every code the roster actions send has a sentence. The actions
@@ -38,5 +38,19 @@ describe('shownRosterError', () => {
     [undefined, 'active', undefined],
   ])('%s in a game that is %s → %s', (value, status, code) => {
     expect(shownRosterError(value, status)).toBe(code);
+  });
+});
+
+describe('inviteRefusalTexts', () => {
+  // The player list sends you to the e-mail field. Under that field the advice is no help.
+  it.each([
+    ['no', no, 'E-posten kom ikke fram. Prøv igjen.', 'Du kan bare legge til venner og folk du har spilt med.'],
+    ['en', en, "The email didn't go through. Try again.", "You can only add friends and people you've played with."],
+  ])('%s: what the e-mail field says', (_lang, messages, mailFailed, notAllowed) => {
+    const sentences = messages.game.players.errorMessages;
+    const texts = inviteRefusalTexts((code) => sentences[code], null);
+    expect(texts.mail_failed).toBe(mailFailed);
+    expect(texts.invite_not_allowed).toBe(notAllowed);
+    expect(sentences.invite_not_allowed.startsWith(`${notAllowed} `)).toBe(true);
   });
 });
