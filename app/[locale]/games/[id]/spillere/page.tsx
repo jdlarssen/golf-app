@@ -460,7 +460,7 @@ export default async function CreatorSpillerePage({
           <SmartLink
             href={`/admin/games/${gameId}/signups`}
             data-testid="signups-link"
-            className="flex min-h-[44px] items-center justify-between gap-3 rounded-full border border-border bg-surface px-4 py-3 text-sm font-medium text-text transition-colors hover:bg-primary-soft"
+            className="flex min-h-[44px] flex-wrap items-center justify-between gap-x-3 rounded-full border border-border bg-surface px-4 py-3 text-sm font-medium text-text transition-colors hover:bg-primary-soft"
           >
             <span>{t('signupsLink')}</span>
             {pendingSignups !== null && (
@@ -498,7 +498,7 @@ export default async function CreatorSpillerePage({
           <SmartLink
             href={`/admin/games/${gameId}/startlista`}
             data-testid="startlista-link"
-            className="flex min-h-[44px] items-center justify-between gap-3 rounded-full border border-border bg-surface px-4 py-3 text-sm font-medium text-text transition-colors hover:bg-primary-soft"
+            className="flex min-h-[44px] flex-wrap items-center justify-between gap-x-3 rounded-full border border-border bg-surface px-4 py-3 text-sm font-medium text-text transition-colors hover:bg-primary-soft"
           >
             <span>{tFlights('sectionLabel')}</span>
             {unassignedFlightCount > 0 && (
