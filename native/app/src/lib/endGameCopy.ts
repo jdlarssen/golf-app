@@ -281,6 +281,8 @@ export const END_GAME_TEXT = {
   noCardRowLabel: 'Uten kort',
   nextHeading: 'Så skjer dette',
   nextLocked: 'Runden låses, og resultatene står som de er.',
+  // #3209: i Byttelag kan et hull uten score eller et trekk endre resultatene.
+  nextLockedOnly: 'Runden låses.',
   nextBoard: 'Du kommer rett til tavla med sluttresultatet.',
   /** #3174: rundekortet har ingen egen tavle. */
   nextCup: 'Du kommer rett til cupen.',

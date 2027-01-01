@@ -85,7 +85,7 @@ import {
 } from '../data/remind';
 import { withdrawSelf } from '../data/withdrawSelf';
 import type { LocalScore } from '../data/db';
-import { mixedRoundOpenHoles, mixedRoundWithdrawText } from '../lib/mixedRoundWithdraw';
+import { mixedRoundOpenHoles, mixedRoundWithdrawText, type MixedRoundWithdrawText } from '../lib/mixedRoundWithdraw';
 import { useScoreCatchUp } from '../lib/useScoreCatchUp';
 import { describeFailure } from '../lib/actionFeedback';
 import { backTo } from '../lib/backTo';
@@ -604,10 +604,25 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   // leser `finishBlockers`, så de kan ikke bli uenige.
   const ready = canFinish(plan, acknowledged, liveChoices);
 
+  // Byttelag (#3209): det avslutningen koster, med de avhukede trukket. Lista viser linjene
+  // på to steder, og bekreftelsen viser dem samlet.
+  const ownMissing = plan.missing.some((entry) => entry.player.userId === userId);
+  const withdrawing = withdrawUserIds(plan, acknowledged);
+  const openHoles = (roundScores: readonly LocalScore[] | null) => mixedRoundOpenHoles(bundle, roundScores, withdrawing);
+  const withdrawNotes = (text: MixedRoundWithdrawText | null) => {
+    const own = ownMissing ? text?.ownMissing(userId) : null;
+    return [
+      ...(own ? [own] : []),
+      ...(text?.ending(withdrawing).notes ?? []),
+    ];
+  };
+
   if (confirming) {
     const summary = confirmSummary(plan, acknowledged, liveChoices);
-    return (
+    const confirmStep = (notes: string[], resultsStand: boolean) => (
       <ConfirmStep
+        notes={notes}
+        resultsStand={resultsStand}
         inCup={game.tournamentId !== null}
         groupCard={isGroupCard(game)}
         matchLines={[...roundMatchLines(bundle), ...(undecided ? [undecided] : [])]}
@@ -654,6 +669,16 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
           setConfirming(false);
         }}
       />
+    );
+    if (game.gameMode !== 'mixed_round') return confirmStep([], true);
+    return (
+      <RoundScores gameId={scoresGameId(game)}>
+        {(roundScores) => {
+          const notes = [...openHoles(roundScores), ...withdrawNotes(mixedRoundWithdrawText(bundle, roundScores))];
+          // Uten ferske slag vet vi ikke om noe endres, og den som trekkes, mister plassen sin.
+          return confirmStep(notes, roundScores !== null && notes.length === 0 && withdrawing.length === 0);
+        }}
+      </RoundScores>
     );
   }
 
@@ -718,25 +743,15 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   const anyWithdrawable = plan.missing.some((entry) => entry.withdrawable);
   // I en ligarunde teller bare leverte kort, så «Slagene teller fortsatt» gjelder ikke der.
   const leagueLines = leagueFinishLines(bundle.players, game, holes?.shortCards);
-  const ownMissing = plan.missing.some((entry) => entry.player.userId === userId);
   const ownUnapproved = plan.unapproved.some((player) => player.userId === userId);
 
   // Byttelag (#3209): hva et hull uten nok score koster når runden avsluttes nå, med
   // de avhukede trukket. Står noen igjen uten kort, kan runden ikke avsluttes ennå.
   const canEndNow =
     plan.unapproved.length === 0 && plan.missing.every((entry) => acknowledged.has(entry.player.userId));
-  const openHolesArea = (roundScores: readonly LocalScore[] | null) => {
-    const notes = mixedRoundOpenHoles(bundle, roundScores, withdrawUserIds(plan, acknowledged));
-    return notes.length > 0 ? (
-      <View style={styles.noteBox} testID="end-game-open-holes">
-        {notes.map((line) => (
-          <Text key={line} style={[styles.note13, { color: colors.text }]}>
-            {line}
-          </Text>
-        ))}
-      </View>
-    ) : null;
-  };
+  const openHolesArea = (roundScores: readonly LocalScore[] | null) => (
+    <NoteLines lines={openHoles(roundScores)} testID="end-game-open-holes" />
+  );
 
   // Under lista: hva et trekk betyr, og «Trekk meg». Slagene er bare hentet i
   // Byttelag (#3209), der teksten nevner hullene de avhukede mangler score på.
@@ -744,11 +759,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
     const text = mixedRoundWithdrawText(bundle, roundScores);
     // Teksten gjelder alle som kan hukes av, og linjene under dem som er det.
     const withdrawable = plan.missing.filter((entry) => entry.withdrawable).map((entry) => entry.player.userId);
-    const own = ownMissing ? text?.ownMissing(userId) : null;
-    const notes = [
-      ...(own ? [own] : []),
-      ...(text?.ending(withdrawable.filter((id) => acknowledged.has(id))).notes ?? []),
-    ];
+    const notes = withdrawNotes(text);
     return (
       <>
         {anyWithdrawable || !leagueLines ? (
@@ -1342,6 +1353,21 @@ function Card({
   );
 }
 
+/** #3209: det avslutningen koster i Byttelag, én linje per ting. Tom liste tegner ingenting. */
+function NoteLines({ lines, testID }: { lines: string[]; testID: string }) {
+  const { colors } = useTheme();
+  if (lines.length === 0) return null;
+  return (
+    <View style={styles.noteBox} testID={testID}>
+      {lines.map((line) => (
+        <Text key={line} style={[styles.note13, { color: colors.text }]}>
+          {line}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
 /** Seksjonsoverskrift: liten etikett, 20 pt inn. */
 function SectionHeading({
   text,
@@ -1387,6 +1413,8 @@ const endsInKnockout = ({ game, players }: GameBundle, userId: string | null) =>
  * kan åpne runden igjen. Ingenting skrives før «Ja, avslutt runden».
  */
 function ConfirmStep({
+  notes,
+  resultsStand,
   inCup,
   groupCard,
   matchLines,
@@ -1401,6 +1429,10 @@ function ConfirmStep({
   onConfirm,
   onCancel,
 }: {
+  /** #3209: det avslutningen koster i Byttelag. */
+  notes: string[];
+  /** Resultatene er de samme etterpå. */
+  resultsStand: boolean;
   inCup: boolean;
   /** #3174: rundekortet til en cupgruppe. Resultatet er cupens. */
   groupCard: boolean;
@@ -1427,7 +1459,7 @@ function ConfirmStep({
     ...rows,
   ];
   const next = [
-    END_GAME_TEXT.nextLocked,
+    resultsStand ? END_GAME_TEXT.nextLocked : END_GAME_TEXT.nextLockedOnly,
     ...matchLines,
     // En ball i et sluttspill er aldri et rundekort.
     ...(groupCard || !nextPage ? [] : [nextPage]),
@@ -1475,6 +1507,7 @@ function ConfirmStep({
         }
       >
         <TitleBlock title={END_GAME_TEXT.confirmTitle} subtitle={END_GAME_TEXT.confirmLead} confirm />
+        <NoteLines lines={notes} testID="end-game-confirm-notes" />
 
         <SectionHeading text={END_GAME_TEXT.savedHeading} color={colors.muted} above={18} below={8} />
         <Card style={styles.listCard}>
