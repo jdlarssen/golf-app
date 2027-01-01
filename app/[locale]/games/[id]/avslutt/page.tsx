@@ -126,13 +126,13 @@ export default async function CreatorAvsluttPage({
   // page.
   after(() => markReadOnVisit({ userId: role.userId, surface: 'gameFinish', entityId: gameId }));
 
-  const { data: game } = await supabase
+  const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
       'id, name, status, require_peer_approval, game_mode, mode_config, side_tournament_enabled, side_ld_count, side_ctp_count, side_ld_holes, side_ctp_holes, source_game_id, is_round_card, tournament_id, courses(name)',
     )
     .eq('id', gameId)
-    .single<{
+    .maybeSingle<{
       id: string;
       name: string;
       status: GameStatus;
@@ -153,6 +153,8 @@ export default async function CreatorAvsluttPage({
       courses: { name: string } | null;
     }>();
 
+  // #3199: a read that fails is not «finnes ikke».
+  if (gameError) throw gameError;
   if (!game) notFound();
   if (game.status !== 'active') {
     redirect({ href: `${detailPath}?error=not_active`, locale });

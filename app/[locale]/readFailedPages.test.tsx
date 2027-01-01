@@ -92,6 +92,13 @@ const rows: Row[] = [
     before: { games: { data: ROUND } },
     empty: `redirect /games/${ID}`,
   },
+  {
+    page: '/games/[id]/avslutt',
+    load: () => import('./games/[id]/avslutt/page'),
+    params: { id: ID },
+    table: 'games',
+    empty: 'NEXT_NOT_FOUND',
+  },
 ];
 
 const open = async ({ load, params }: Row) =>
