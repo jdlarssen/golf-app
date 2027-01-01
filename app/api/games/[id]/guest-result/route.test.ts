@@ -137,6 +137,39 @@ describe('POST /api/games/[id]/guest-result', () => {
     expect(claimGuestEmailMock).not.toHaveBeenCalled();
   });
 
+  describe('the one who added the guest sends the result', () => {
+    const ELSEWHERE = { id: 'another-round', created_by: PLAYER, source_game_id: null };
+    const gina = { guest_user_id: GUEST_HOST, email: 'gina@example.com' };
+
+    it('403 guest_claim_not_maker for an organiser when the guest is also in another organiser’s round', async () => {
+      db.otherRounds = { [GUEST_HOST]: [ELSEWHERE] };
+      const res = await post('token-organiser', gina);
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: 'guest_claim_not_maker' });
+      expect(claimGuestEmailMock).not.toHaveBeenCalled();
+      expect(mailMock).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['the one who added the guest', 'token-host', [ELSEWHERE]],
+      ['an admin', 'token-admin', [ELSEWHERE]],
+      ['an organiser, for a guest in this round only', 'token-organiser', []],
+      ['an organiser, for a guest in their own rounds', 'token-organiser', [{ ...ELSEWHERE, created_by: ORGANISER }]],
+      ['an organiser, for the matches of this round', 'token-organiser', [{ ...ELSEWHERE, source_game_id: GAME_ID }]],
+    ])('%s sends', async (_who, token, rounds) => {
+      db.otherRounds = { [GUEST_HOST]: rounds };
+      expect((await post(token, gina)).status).toBe(200);
+    });
+
+    it('500 when the rounds cannot be read', async () => {
+      db.failRounds = true;
+      const res = await post('token-organiser', gina);
+      expect(res.status).toBe(500);
+      expect(await res.json()).toEqual({ error: 'guest_claim_failed' });
+      expect(claimGuestEmailMock).not.toHaveBeenCalled();
+    });
+  });
+
   // #3174: the matches of a cup round read the group's scorecard, with the same
   // players. One mail per guest, from the scorecard.
   it('a match that reads another round’s scorecard offers no guests and sends nothing', async () => {
@@ -245,6 +278,16 @@ describe('GET /api/games/[id]/guest-result', () => {
     const all = [GUEST_HOST, GUEST_TEAM, GUEST_ORGANISER].sort();
     expect(await guestIds('token-organiser')).toEqual(all);
     expect(await guestIds('token-admin')).toEqual(all);
+  });
+
+  it('the address is not shown to one who does not send for the guest', async () => {
+    db.otherRounds = { [GUEST_TEAM]: [{ id: 'another-round', created_by: PLAYER, source_game_id: null }] };
+    const sentTo = async (token: string) =>
+      ((await (await get(token)).json()) as { guests: { user_id: string; sent_to: string | null }[] }).guests.find(
+        (g) => g.user_id === GUEST_TEAM,
+      )?.sent_to;
+    expect(await sentTo('token-organiser')).toBeNull();
+    expect(await sentTo('token-captain')).toBe('tor@example.com');
   });
 
   it('deleted guests are left out (#1012)', async () => {

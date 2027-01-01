@@ -3236,6 +3236,7 @@
         "guest_claim_not_finished": "Resultatet kan først sendes når spillet er avsluttet.",
         "guest_claim_invalid_email": "Skriv inn en gyldig e-postadresse for gjesten.",
         "guest_claim_not_guest": "Denne spilleren er ikke en gjest i dette spillet.",
+        "guest_claim_not_maker": "Bare arrangøren som la til {name}, kan sende resultatet.",
         "guest_email_taken": "E-posten har allerede en Tørny-konto. Resultatet kan ikke flyttes dit.",
         "guest_claim_failed": "Noe gikk galt med sendingen. Prøv igjen.",
         "guest_claim_mail_failed": "Kontoen er klar, men e-posten kom ikke ut. Gjesten kan logge inn med {email} likevel, eller du kan sende på nytt.",

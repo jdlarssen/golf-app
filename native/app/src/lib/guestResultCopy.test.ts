@@ -42,8 +42,14 @@ describe('paritet med messages/no.json', () => {
     'rate_limited',
     'guest_claim_failed',
   ] as const)('%s er game.players.errorMessages, ordrett', (code) => {
-    expect(describeSendGuestResultFailure(code)).toBe(players.errorMessages[code]);
+    expect(describeSendGuestResultFailure(code, 'Ole')).toBe(players.errorMessages[code]);
   });
+});
+
+it('den som la til gjesten, sender: errorMessages.guest_claim_not_maker med navnet', () => {
+  expect(describeSendGuestResultFailure('guest_claim_not_maker', 'Ole')).toBe(
+    players.errorMessages.guest_claim_not_maker.replace('{name}', 'Ole'),
+  );
 });
 
 describe('hver kode har en setning', () => {
@@ -57,6 +63,7 @@ describe('hver kode har en setning', () => {
     'disposable_email',
     'forbidden',
     'guest_claim_not_guest',
+    'guest_claim_not_maker',
     'not_found',
     'guest_claim_not_finished',
     'guest_email_taken',
@@ -64,6 +71,6 @@ describe('hver kode har en setning', () => {
     'guest_claim_failed',
   ];
   it.each(codes)('%s', (code) => {
-    expect(describeSendGuestResultFailure(code).length).toBeGreaterThan(0);
+    expect(describeSendGuestResultFailure(code, 'Ole').length).toBeGreaterThan(0);
   });
 });

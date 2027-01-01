@@ -102,6 +102,7 @@ describe('sendGuestResult', () => {
 
   it.each([
     [409, 'guest_email_taken'],
+    [403, 'guest_claim_not_maker'],
     [409, 'guest_claim_not_finished'],
     [403, 'forbidden'],
     [400, 'disposable_email'],

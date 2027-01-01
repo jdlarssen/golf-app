@@ -232,6 +232,11 @@ describe('sendGuestResult — transport foran kjernen (#3138)', () => {
     },
   );
 
+  it('guest_claim_not_maker tar med gjesten, så siden kan nevne navnet', async () => {
+    await send({ ok: false, reason: 'guest_claim_not_maker' });
+    expect(lastRedirect()).toBe(`/games/${GAME_ID}/spillere?error=guest_claim_not_maker&guest=guest-1`);
+  });
+
   it('forbidden sender til forsiden, som requireAdminOrCreator gjorde', async () => {
     await send({ ok: false, reason: 'forbidden' });
     expect(lastRedirect()).toBe('/');

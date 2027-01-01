@@ -2,6 +2,7 @@ import 'server-only';
 import { gameOrganiserAccess } from '@/lib/api/appAuth';
 import { readBroughtGuests } from '@/lib/games/broughtGuests';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { selectAllRows } from '@/lib/supabase/selectAllRows';
 
 /**
  * Who may send a guest's result (#1009, #3138): the one home for the rule.
@@ -16,8 +17,8 @@ import { getAdminClient } from '@/lib/supabase/admin';
  *   the team (`team_request_id`). `readBroughtGuests` is the home for who
  *   brought whom; only approved sign-ups count here.
  *
- * `users.guest_created_by` (0251) is not used: it says who made the guest, for
- * every round the guest is in, not who brought them to this one.
+ * A guest who is also in a round someone else organises: the one who added the guest
+ * (`users.guest_created_by`, 0251) sends (`guestsOthersSendFor`).
  */
 export type GuestClaimScope =
   | { kind: 'all' }
@@ -55,4 +56,50 @@ export function canSendGuestResult(scope: GuestClaimScope, guestUserId: string):
     case 'read_failed':
       return false;
   }
+}
+
+/**
+ * The guests among `guestIds` whose result someone else sends: the actor did not
+ * add the guest, and the guest is also in a round the actor does not organise. This
+ * round and the matches that read it count as one. An admin organises every round.
+ * `null` when a read fails.
+ */
+export async function guestsOthersSendFor(
+  actorUserId: string,
+  gameId: string,
+  guestIds: readonly string[],
+): Promise<Set<string> | null> {
+  if (guestIds.length === 0) return new Set();
+  const admin = getAdminClient();
+  const [actor, makers, rounds] = await Promise.all([
+    admin.from('users').select('is_admin').eq('id', actorUserId).maybeSingle(),
+    admin.from('users').select('id, guest_created_by').in('id', [...guestIds]),
+    selectAllRows(
+      (from, to) =>
+        admin
+          .from('game_players')
+          .select('user_id, games!game_players_game_id_fkey(id, created_by, source_game_id)')
+          .in('user_id', [...guestIds])
+          .order('user_id')
+          .order('game_id')
+          .range(from, to),
+      'guestsOthersSendFor',
+    ).catch((error: unknown) => ({ error })),
+  ]);
+  const error = actor.error ?? makers.error ?? ('error' in rounds ? rounds.error : null);
+  if (error || 'error' in rounds) {
+    console.error('[guestsOthersSendFor] read failed', { gameId, error });
+    return null;
+  }
+  if (actor.data?.is_admin === true) return new Set();
+
+  const own = new Set((makers.data ?? []).filter((g) => g.guest_created_by === actorUserId).map((g) => g.id));
+  return new Set(
+    rounds
+      .filter(({ user_id: guestId, games: round }) => {
+        const isThisRound = round.id === gameId || round.source_game_id === gameId;
+        return !own.has(guestId) && !isThisRound && round.created_by !== actorUserId;
+      })
+      .map(({ user_id: guestId }) => guestId),
+  );
 }

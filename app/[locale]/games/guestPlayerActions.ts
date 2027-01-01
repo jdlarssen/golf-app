@@ -201,17 +201,22 @@ export async function sendGuestResult(
   // Claim-seksjonen bor på spillere-cockpiten for begge roller.
   const detailPath = `/games/${gameId}/spillere`;
 
+  const guestUserId = String(formData.get('guest_user_id') ?? '').trim();
   const result = await sendGuestResultCore({
     gameId,
     actorUserId: ctx.userId,
-    guestUserId: String(formData.get('guest_user_id') ?? '').trim(),
+    guestUserId,
     rawEmail: formData.get('guest_email'),
     ip: await getClientIp(),
   });
   if (!result.ok) {
     // The same place `requireAdminOrCreator` sent a stranger to.
     if (result.reason === 'forbidden') redirect({ href: '/', locale });
-    redirect({ href: rosterErrorHref(detailPath, result.reason), locale });
+    const refused = rosterErrorHref(detailPath, result.reason);
+    redirect({
+      href: result.reason === 'guest_claim_not_maker' ? `${refused}&guest=${encodeURIComponent(guestUserId)}` : refused,
+      locale,
+    });
   }
   const sent = result;
   const email = encodeURIComponent(sent.sentTo);

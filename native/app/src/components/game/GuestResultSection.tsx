@@ -122,10 +122,10 @@ function GuestResultRow({
             : { tone: 'ok', text: guestResultReceipt(result.sentTo) },
         );
       } else {
-        setNotice({ tone: 'error', text: describeSendGuestResultFailure(result.reason) });
+        setNotice({ tone: 'error', text: describeSendGuestResultFailure(result.reason, name) });
       }
     } catch {
-      setNotice({ tone: 'error', text: describeSendGuestResultFailure('guest_claim_failed') });
+      setNotice({ tone: 'error', text: describeSendGuestResultFailure('guest_claim_failed', name) });
     }
     sending.current = false;
     setBusy(false);

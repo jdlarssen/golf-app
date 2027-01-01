@@ -34,6 +34,7 @@ export const ROSTER_ERROR_CODES = [
   'guest_claim_not_finished',
   'guest_claim_invalid_email',
   'guest_claim_not_guest',
+  'guest_claim_not_maker',
   'guest_email_taken',
   'guest_claim_failed',
   'guest_claim_mail_failed',
