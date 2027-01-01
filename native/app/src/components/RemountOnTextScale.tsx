@@ -8,12 +8,13 @@ import { useWindowDimensions } from 'react-native';
 import type { RootStackParamList } from '../navigation';
 
 /**
- * Skjermene der mye er skrevet eller valgt før det lagres: oppsett av runde, bane,
- * cup, liga og sluttspill, laget du melder på, sidepremiene, spørreskjemaet og
- * profilen. De åpnes ikke på nytt,
- * så teksten der kan stå kuttet til leseren går ut og inn igjen.
+ * Skjermene der noe er skrevet eller valgt før det lagres: oppsett av runde, bane,
+ * cup, liga og sluttspill, trekk og bytte i cupen, laget du melder på, sidepremiene,
+ * grunnen når et kort avvises, e-posten til en venn, spørreskjemaet og profilen. De
+ * åpnes ikke på nytt, så teksten der kan stå kuttet til leseren går ut og inn igjen.
  */
 const KEEPS_ITS_INPUT: ReadonlySet<keyof RootStackParamList> = new Set([
+  'Approve',
   'CreateGame',
   'CreateCourse',
   'CreateCup',
@@ -21,12 +22,18 @@ const KEEPS_ITS_INPUT: ReadonlySet<keyof RootStackParamList> = new Set([
   'CupLineup',
   'CupParticipants',
   'CupSideAwards',
+  'CupSwapPlayer',
+  'CupWithdraw',
   'EditProfile',
   'EndGame',
+  'Friends',
+  'KnockoutDecide',
   'KnockoutRound2',
   'LeagueRoundStart',
   'LeagueSurvey',
+  'MarkerApprove',
   'RoundInvite',
+  'TeamSlotPicker',
 ] as const);
 
 /** Innhold som åpnes på nytt når skriftstørrelsen endres. `screen` er skjermen det hører til. */
