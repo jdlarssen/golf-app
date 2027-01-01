@@ -225,7 +225,8 @@ export function PlayersStep({
   }
 
   const byId = new Map<string, RosterCandidate>();
-  for (const c of [...(candidates ?? []), ...guests]) byId.set(c.id, c);
+  // Lista sist: en gjest som har fått konto, står i begge (#3174).
+  for (const c of [...guests, ...(candidates ?? [])]) byId.set(c.id, c);
   const lastPlayedStats = new Map(
     [...lastPlayed].map(([id, lastPlayedAt]) => [id, { lastPlayedAt }] as const),
   );

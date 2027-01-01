@@ -1444,6 +1444,46 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
     );
   });
 
+  // #3174: rådet på skjermen er «ta gjesten ut, og legg til personen som spiller». Det må
+  // føre fram: lista hentes på nytt, og den som står i den, er ikke en gjest lenger.
+  it.each(['kompis', 'klubb'] as const)('%s: gjesten har fått konto, tas ut og legges til som spiller', async (type) => {
+    const { fetchEarlierGuests } = require('../data/guests') as Record<string, jest.Mock>;
+    fetchEarlierGuests.mockResolvedValueOnce([{ id: 'bo', name: 'Bo', hcpIndex: 18.4, tee: 'M' }]);
+    publishGameMock
+      .mockResolvedValueOnce({ ok: false, error: 'not_guest' })
+      .mockResolvedValueOnce({ ok: true, gameId: 'g-bo' });
+    mockClubOptions.value = ONE_CLUB;
+    const { navigation } = await renderWizard({ atType: true });
+    await fireEvent.press(await screen.findByTestId(`create-type-${type}`));
+    await formatToPlayers('stableford');
+    if (type === 'klubb') await fireEvent.press(await screen.findByTestId('create-player-me'));
+    await fireEvent.press(screen.getByTestId('create-guest-card'));
+    await fireEvent.press(screen.getByTestId('create-guest-form-earlier-bo'));
+    await fireEvent.press(screen.getByTestId('create-guest-form-submit'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+
+    // Bo står i lista fra nå av: veiviseren må hente den på nytt for å vite det.
+    fetchRosterCandidatesMock.mockResolvedValueOnce([...mockCandidates, member('bo', 'Bo')] as never);
+    mockClubOptions.value = {
+      ...ONE_CLUB,
+      membersByClub: { 'club-a': [...ONE_CLUB.membersByClub['club-a'], member('bo', 'Bo')] },
+    };
+    await fireEvent.press(screen.getByTestId('create-publish'));
+    expect(await screen.findByTestId('create-error')).toHaveTextContent(textPart('Bo har trolig fått egen konto.'));
+    const bo = () => publishGameMock.mock.calls.at(-1)![0].players.find((p) => p.userId === 'bo');
+    expect(bo()).toMatchObject({ isGuest: true });
+
+    await pressBack();
+    expect(screen.getAllByTestId('create-player-bo')).toHaveLength(1);
+    await fireEvent.press(screen.getByTestId('create-player-bo'));
+    await fireEvent.press(screen.getByTestId('create-player-bo'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(screen.getByTestId('create-publish'));
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith('GameReady', { gameId: 'g-bo' }));
+    expect(bo()).toBeDefined();
+    expect(bo()!.isGuest ?? false).toBe(false);
+  });
+
   it('en privat runde har ikke «Plasser og frist»', async () => {
     await renderWizard();
     await formatToPlayers('stableford');

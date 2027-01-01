@@ -538,12 +538,16 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     () => (intent === 'klubb' ? (clubOptions.data?.membersByClub[clubId] ?? []) : candidates.data),
     [candidates.data, clubId, clubOptions.data, intent],
   );
+  // #3174: en gjest som står i spillerlista, har fått konto og er en vanlig spiller.
+  const guestIds = useMemo(() => {
+    const listed = new Set((rosterSource ?? []).map((c) => c.id));
+    return new Set(guests.map((g) => g.id).filter((id) => !listed.has(id)));
+  }, [guests, rosterSource]);
   // Alle veiviseren kjenner navn og profil for: lista, pluss gjestene (#3097).
   const knownPlayers = useMemo<RosterCandidate[]>(
-    () => [...(rosterSource ?? []), ...guests],
-    [guests, rosterSource],
+    () => [...(rosterSource ?? []), ...guests.filter((g) => guestIds.has(g.id))],
+    [guestIds, guests, rosterSource],
   );
-  const guestIds = useMemo(() => new Set(guests.map((g) => g.id)), [guests]);
   // Egen rad, kun for å vite om tee-knappen har en mottaker (#1934).
   // `useCallback` er PÅKREVD her: effekten i `useRemote` har `fetcher` i
   // dep-lista, så en fersk pilfunksjon per render ville hentet i det uendelige.
@@ -558,6 +562,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // godtas i Venner, som åpnes oppå veiviseren.
   const { reload: reloadProfile } = profile;
   const { reload: reloadCandidates } = candidates;
+  const { reload: reloadClubs } = clubOptions;
   const reloadPeople = useCallback(() => {
     reloadProfile();
     reloadCandidates();
@@ -1088,7 +1093,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         });
         return;
       }
-      const inRound = guests.filter((g) => draft.players.some((p) => p.userId === g.id));
+      // Lista må hentes på nytt for å ha med den som har fått konto.
+      if (result.error === 'not_guest') (intent === 'klubb' ? reloadClubs : reloadCandidates)();
+      const inRound = guests.filter((g) => draft.players.some((p) => p.userId === g.id && p.isGuest));
       setFailure({
         // Svaret sier ikke hvilken gjest det gjelder. Med én gjest er det gitt.
         text: describeCreateGameFailure(result.error, inRound.length === 1 ? inRound[0]?.name : undefined),
@@ -1103,7 +1110,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     // Bevisst utenfor `finally`: på suksess er skjermen borte, og knappen skal
     // ikke låses opp igjen på vei ut.
     setBusy(false);
-  }, [busy, draft, draw, eveningReminder, gameId, guests, knockoutSize, knownPlayers, navigation, leaveWhenFocused, pageLock, round2For, teeInterval]);
+  }, [busy, draft, draw, eveningReminder, gameId, guests, intent, knockoutSize, knownPlayers, navigation, leaveWhenFocused, pageLock, reloadCandidates, reloadClubs, round2For, teeInterval]);
 
   const stepIndex = STEPS.indexOf(step);
 
