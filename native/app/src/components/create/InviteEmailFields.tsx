@@ -15,13 +15,16 @@ import { Field, MiniChip } from './primitives';
 import type { TypedEmailField } from './useTypedInviteEmail';
 
 /** Skjemaet under kortene. Feltet eies av veiviseren (`useTypedInviteEmail`). */
-export function InviteEmailForm({ typed }: { typed: TypedEmailField }) {
+export function InviteEmailForm({
+  typed: { inputRef, value, change, canAdd, reason, settle },
+}: {
+  typed: TypedEmailField;
+}) {
   const { colors, ui } = useTheme();
-  const { canAdd, reason } = typed;
   const error = reason === null ? null : reason === 'invalid' ? INVITE_EMAIL.invalid : INVITE_EMAIL.noRoomLeft;
 
   function add() {
-    if (canAdd) typed.settle();
+    if (canAdd) settle();
   }
 
   return (
@@ -40,11 +43,11 @@ export function InviteEmailForm({ typed }: { typed: TypedEmailField }) {
           </Text>
         ) : null}
         <TextInput
-          ref={typed.inputRef}
+          ref={inputRef}
           testID="create-email-input"
           style={ui.input}
-          value={typed.value}
-          onChangeText={typed.change}
+          value={value}
+          onChangeText={change}
           accessibilityHint={error ?? undefined}
           onSubmitEditing={add}
           placeholderTextColor={colors.muted}
