@@ -1527,6 +1527,23 @@ describe('startScheduledGameAction (#2207)', () => {
     );
   });
 
+  it('the round is already being played: the matches it started without start, and nobody is told again (#3174)', async () => {
+    organiserSession('creator-1');
+    startScheduledGameMock.mockResolvedValue({ ok: true, started: false });
+    adminSupabaseMock = buildSupabaseMock([
+      { data: { source_game_id: null }, error: null }, // startByHand
+      { data: { id: 'game-1', status: 'active', started_at: '2027-01-01T08:00:00Z', source_game_id: null }, error: null },
+      { data: [{ id: 'left' }], error: null },
+    ]);
+
+    const { startScheduledGameAction } = await import('./actions');
+    await expect(startScheduledGameAction('game-1')).rejects.toBeInstanceOf(RedirectError);
+
+    expect(lastRedirect()).toBe('/games/game-1?status=started');
+    expect(startScheduledGameMock.mock.calls.map(([, id]) => id)).toEqual(['game-1', 'left']);
+    expect(announceStartedGameMock).not.toHaveBeenCalled();
+  });
+
   it('a stranger is sent home and nothing starts', async () => {
     organiserSession('someone-else');
 

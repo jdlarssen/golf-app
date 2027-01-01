@@ -61,6 +61,8 @@ type Game = {
   game_mode: string;
   tee_box_id: string | null;
   tournament_id?: string;
+  created_at: string;
+  started_at: string | null;
 };
 type Player = { user_id: string; withdrawn_at: string | null; team_number?: number };
 type Signup = { id: string; user_id: string; status: string; team_request_id: string | null };
@@ -74,6 +76,8 @@ let db: {
   signups: Record<string, Signup[]>;
   /** Settes for å bevise at et kast blir 500, ikke en halv 200. */
   coreThrows: boolean;
+  /** Spillene som gikk fra planlagt til i gang, ett innslag per start. */
+  flips: string[];
 };
 
 function game(overrides: Partial<Game> & { id: string }): Game {
@@ -84,6 +88,8 @@ function game(overrides: Partial<Game> & { id: string }): Game {
     source_game_id: null,
     game_mode: 'solo_strokeplay',
     tee_box_id: 'tee-1',
+    created_at: '2027-01-01T07:00:00Z',
+    started_at: null,
     ...overrides,
   };
 }
@@ -102,6 +108,7 @@ function respond(op: QueryOp): QueryResponse {
         // Optimistisk lås: bare en rad som fortsatt står `scheduled` flippes.
         if (!row || row.status !== value('status')) return { data: [] };
         row.status = 'active';
+        db.flips.push(row.id);
       }
       return { data: row ? [{ id: row.id }] : [] };
     }
@@ -110,6 +117,8 @@ function respond(op: QueryOp): QueryResponse {
       return {
         data: Object.values(db.games)
           .filter((g) => g.source_game_id === source)
+          .filter((g) => value('status') === undefined || g.status === value('status'))
+          .filter((g) => value('created_at') === undefined || g.created_at < String(value('created_at')))
           .map((g) => ({ id: g.id })),
       };
     }
@@ -205,6 +214,8 @@ vi.mock('@/lib/notifications/notify', async (importActual) => {
 import { NextRequest } from 'next/server';
 import { revalidateTag } from 'next/cache';
 import { notify } from '@/lib/notifications/notify';
+import { getAdminClient } from '@/lib/supabase/admin';
+import { startRestOfRound } from '@/lib/games/syncDerivedGamesStatus';
 import { POST } from './route';
 
 const notifyMock = vi.mocked(notify);
@@ -255,6 +266,7 @@ beforeEach(() => {
     pendingProfiles: [],
     signups: {},
     coreThrows: false,
+    flips: [],
   };
 });
 
@@ -324,6 +336,64 @@ describe('porten', () => {
   });
 });
 
+// A round that started without two of its matches. One more was made afterwards.
+describe('the matches the round started without (#3174)', () => {
+  const ROUND = OTHER_GAME;
+  const SIBLING = DERIVED_ID;
+  const LATER = '44444444-4444-4444-4444-444444444444';
+  const PLAYED = [{ user_id: OLA, withdrawn_at: null }, { user_id: PER, withdrawn_at: null }];
+
+  beforeEach(() => {
+    db.games = {
+      [ROUND]: game({ id: ROUND, status: 'active', started_at: '2027-01-01T08:00:00Z' }),
+      [GAME_ID]: game({ id: GAME_ID, source_game_id: ROUND }),
+      [SIBLING]: game({ id: SIBLING, source_game_id: ROUND }),
+      [LATER]: game({ id: LATER, source_game_id: ROUND, created_at: '2027-01-01T09:00:00Z' }),
+    };
+    db.players = { [ROUND]: PLAYED, [GAME_ID]: PLAYED, [SIBLING]: PLAYED, [LATER]: PLAYED };
+  });
+  const press = async (id: string) =>
+    POST(request({ token: `Bearer ${ORGANISER_TOKEN}` }), { params: Promise.resolve({ id }) });
+
+  it('one of them is started by hand: the other starts too, and the one made later does not', async () => {
+    expect((await press(GAME_ID)).status).toBe(200);
+    expect(db.flips).toEqual([GAME_ID, SIBLING]);
+    // The round told its players when it started.
+    expect(notifyMock).not.toHaveBeenCalled();
+    expect(revalidateTag).toHaveBeenCalledWith(`game-${SIBLING}`, { expire: 0 });
+  });
+
+  it('the match made later is started when it is the one asked for', async () => {
+    expect((await press(LATER)).status).toBe(200);
+    expect(db.games[LATER]!.status).toBe('active');
+  });
+
+  it('the round is already being played: a new press starts both', async () => {
+    const res = await press(ROUND);
+    await expect(res.json()).resolves.toEqual({ alreadyRunning: true });
+    expect(db.flips.sort()).toEqual([GAME_ID, SIBLING].sort());
+    expect(notifyMock).not.toHaveBeenCalled();
+  });
+
+  it('a match that is not ready stays planned', async () => {
+    db.games[SIBLING]!.tee_box_id = null;
+    await press(GAME_ID);
+    expect(db.flips).toEqual([GAME_ID]);
+  });
+
+  it.each(['scheduled', 'finished'])('the round is %s: nothing starts with it', async (status) => {
+    db.games[ROUND]!.status = status;
+    await startRestOfRound(getAdminClient(), ROUND);
+    expect(db.flips).toEqual([]);
+  });
+
+  it('two people open the cup at the same time: each match starts once', async () => {
+    await Promise.all([startRestOfRound(getAdminClient(), ROUND), startRestOfRound(getAdminClient(), ROUND)]);
+    expect(db.flips.sort()).toEqual([GAME_ID, SIBLING].sort());
+    expect(notifyMock).not.toHaveBeenCalled();
+  });
+});
+
 describe('POST — starten', () => {
   it('arrangøren vinner flippen: aktiv runde, avledet spill startet, game_started til de andre', async () => {
     const res = await POST(request({ token: `Bearer ${ORGANISER_TOKEN}` }), ctx());
@@ -355,18 +425,17 @@ describe('POST — starten', () => {
     expect(notified('registration_expired')).toEqual([APPLICANT]);
   });
 
-  it('noen andre vant flippen: 200 alreadyRunning, ingen utsending og ingen avledet start', async () => {
+  it('noen andre vant flippen: 200 alreadyRunning og ingen utsending', async () => {
     db.games[GAME_ID].status = 'active';
+    db.games[GAME_ID].started_at = '2027-01-01T08:00:00Z';
 
     const res = await POST(request({ token: `Bearer ${ORGANISER_TOKEN}` }), ctx());
 
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual({ alreadyRunning: true });
     expect(notifyMock).not.toHaveBeenCalled();
-    expect(db.games[DERIVED_ID].status).toBe('scheduled');
-    expect(fake.ops.some((op) => op.filters.some((f) => f.column === 'source_game_id'))).toBe(
-      false,
-    );
+    // #3174: en match som sto igjen, starter likevel.
+    expect(db.games[DERIVED_ID].status).toBe('active');
     // Cachen tømmes likevel, så appen og webben ser den aktive runden nå.
     expect(revalidateTag).toHaveBeenCalledWith(`game-${GAME_ID}`, { expire: 0 });
   });

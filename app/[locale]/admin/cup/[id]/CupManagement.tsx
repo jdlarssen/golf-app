@@ -14,6 +14,7 @@ import { SmartLink } from '@/components/ui/SmartLink';
 import { getCupSnapshot, type CupRosterPlayer } from '@/lib/cup/getCupSnapshot';
 import { withCupMatchNames, withReportNames } from '@/lib/cup/webMatchNames';
 import { loadCupSideReports } from '@/lib/cup/loadCupSideReports';
+import { startLeftBehindMatches } from '@/lib/cup/startLeftBehindMatches';
 import type { CupMatchSummary } from '@/lib/cup/computeCupLeaderboard';
 import { activeCupHosts, matchBlocksOneTapFinish } from '@/lib/cup/matchSubmissionStatus';
 import { matchTitle } from '@/lib/cup/cupRoster';
@@ -173,6 +174,7 @@ export async function CupManagement({
   const stored = await getCupSnapshot(tournamentId, unknownLabel);
   if (!stored) notFound();
   const snapshot = withCupMatchNames(stored, t);
+  startLeftBehindMatches(stored);
 
   const { tournament, leaderboard, roster } = snapshot;
 

@@ -2,7 +2,7 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { expect, it, vi } from 'vitest';
 
 const MATCHES = [
-  { gameId: 'a', matchLabel: 'Planlagt', sides: ['Kari', 'Per'], status: 'scheduled', withdrawal: null },
+  { gameId: 'a', sourceGameId: 'card', matchLabel: 'Planlagt', sides: ['Kari', 'Per'], status: 'scheduled', withdrawal: null },
   { gameId: 'b', matchLabel: 'I gang', status: 'active', withdrawal: null, undecidedHoles: [16, 17, 18, 15] },
   { gameId: 'd', matchLabel: 'Levert', sides: ['Selma', 'Nina/Ola'], status: 'active', withdrawal: null, undecidedHoles: [18], allScorecardsSubmitted: true },
   { gameId: 'c', matchLabel: 'Avgjort av et trekk', status: 'scheduled', withdrawal: { points: 1 } },
@@ -11,7 +11,7 @@ vi.mock('@/lib/cup/getCupSnapshot', () => ({
   getCupSnapshot: async () => ({
     tournament: { id: 'cup', name: 'Cupen', status: 'active', group_id: null, points_to_win: 2, team_1_name: 'Rød', team_2_name: 'Blå' },
     leaderboard: { matches: MATCHES, finishedMatches: 0 },
-    roundCards: [],
+    roundCards: [{ gameId: 'card', status: 'active' }],
     roster: { team1: [], team2: [] },
     sideAwards: [],
   }),
@@ -24,6 +24,13 @@ vi.mock('./SideAwardsPanel', () => ({ SideAwardsPanel: () => null }));
 vi.mock('./CupMatchList', () => ({ CupMatchList: () => null }));
 vi.mock('./CupDoorsSection', () => ({ CupDoorsSection: () => null }));
 vi.mock('./CupLineupDoor', () => ({ CupLineupDoor: () => null }));
+
+const { startRestOfRound, after } = vi.hoisted(() => ({
+  startRestOfRound: vi.fn(),
+  after: vi.fn<(task: () => unknown) => void>(),
+}));
+vi.mock('@/lib/games/syncDerivedGamesStatus', () => ({ startRestOfRound }));
+vi.mock('next/server', async (original) => ({ ...(await original<object>()), after }));
 
 import { CupManagement } from './CupManagement';
 import { CupActionsSection } from './CupActionsSection';
@@ -47,4 +54,13 @@ it.each([
 ])('the matches without a result, error %s', async (errorCode, text) => {
   const page = elements(await CupManagement({ tournamentId: 'cup', variant: 'admin', errorCode }));
   expect(page.find((el) => el.type === CupActionsSection)?.props.undecidedNote).toBe(text);
+});
+
+/** #3174: the round of 'a' is being played, and the page is only open to those who run the cup. */
+it('a match its round started without is started when the page has been sent', async () => {
+  after.mockClear();
+  await CupManagement({ tournamentId: 'cup', variant: 'club' });
+  expect(startRestOfRound).not.toHaveBeenCalled();
+  for (const [task] of after.mock.calls) await task();
+  expect(startRestOfRound.mock.calls.map(([, roundId]) => roundId)).toEqual(['card']);
 });

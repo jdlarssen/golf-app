@@ -5,6 +5,7 @@ import { buildAppCupManageView } from '@/lib/cup/buildAppCupManageView';
 import { requireCupManager } from '@/lib/cup/cupRouteGate';
 import { getCupSnapshot } from '@/lib/cup/getCupSnapshot';
 import { loadCupSideReports } from '@/lib/cup/loadCupSideReports';
+import { startLeftBehindMatches } from '@/lib/cup/startLeftBehindMatches';
 
 // «Styr cupen» i appen (#2752): spillerne, kampene som ikke har startet, og
 // makkervalget. Bare for den som styrer cupen (`requireCupManager`).
@@ -39,6 +40,7 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
       sideReports,
       viewer: { id: gate.userId, isAdmin: gate.isAdmin },
     });
+    startLeftBehindMatches(snapshot);
     return NextResponse.json(body);
   } catch (err) {
     console.error('[api/cup/[id]/manage] load threw', err);

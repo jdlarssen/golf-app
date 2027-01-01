@@ -1,13 +1,14 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
-import { startDerivedGames } from '@/lib/games/syncDerivedGamesStatus';
+import { startDerivedGames, startRestOfRound } from '@/lib/games/syncDerivedGamesStatus';
 import { notifyPlayersGameStarted } from '@/lib/notifications/events';
 
 /**
  * Det som skal skje når en arrangør vant start-flippen med et trykk (#2215):
  * start de avledede spillene (#1441 D3) og send `game_started` til alle aktive
- * spillere unntatt den som trykket (#502).
+ * spillere unntatt den som trykket (#502). Er spillet en match runden startet
+ * uten (#3174), starter de andre matchene som sto igjen også, og ingen varsles.
  *
  * Flyttet fra `startScheduledGameAction` (webbens «Start runden nå») da appen
  * fikk `POST /api/games/[id]/start`. Begge kaller hit, så de to trykk-veiene
@@ -61,6 +62,7 @@ export async function announceStartedGame(
       });
       return;
     }
+    if (gameRes.data.source_game_id) await startRestOfRound(client, gameId);
     await notifyPlayersGameStarted(
       rosterRes.data.filter((p) => p.user_id !== actorUserId),
       // #1450: et avledet spill varsler aldri seg selv — verten eier
