@@ -596,10 +596,12 @@ function TeamRow({
   // Player rendering uses formatRevealName so the leaderboard reveal also
   // surfaces nicknames in their dramatic "First «Nick» Last" form — both
   // for live-mode finished games and reveal-mode finished games.
+  // The dot stays with the name before it when the names wrap.
   const firstNames = line.players
     .map((p) => formatRevealName(p.name, p.nickname))
-    .join(' · ');
+    .join('\u00a0· ');
   const isTied = line.tiedWith.length > 0;
+  const behind = gap !== null && gap > 0;
   // #1373: samme regel som hero-kortet — raden er bare klikkbar for innloggede.
   const href = publicView
     ? null
@@ -632,55 +634,65 @@ function TeamRow({
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <p
-          className="min-w-0 truncate font-serif text-[17px] font-medium tracking-[-0.005em] text-text"
-          title={teamDisplayName(teamNames, line.teamNumber, (n) => t('teamLabel', { number: n }))}
-        >
-          {teamDisplayName(teamNames, line.teamNumber, (n) => t('teamLabel', { number: n }))}
-        </p>
-        <p className="mt-0.5 truncate text-[13px]">
-          <span className="font-serif font-medium text-text">
-            {firstNames || t('noPlayers')}
-          </span>
-          {gap !== null && gap > 0 && (
-            <span className="text-muted">
-              {' · '}
-              <span className="tabular-nums">+{gap}</span> {ts('behindWinner')}
+        {/* The score goes under the names where the longest name has no room beside it. */}
+        <div className="flex flex-wrap items-center gap-x-3.5">
+          <div className="min-w-0 grow basis-[min-content]">
+            <p className="break-words font-serif text-[17px] font-medium tracking-[-0.005em] text-text">
+              {teamDisplayName(teamNames, line.teamNumber, (n) => t('teamLabel', { number: n }))}
+            </p>
+            <p className="mt-0.5 break-words font-serif text-[13px] font-medium text-text">
+              {firstNames || t('noPlayers')}
+            </p>
+          </div>
+          <div className="ml-auto text-right">
+            <span
+              className="score-num block text-[22px] leading-none tracking-[-0.02em] text-text"
+              data-testid={toParFirst ? 'bb-team-vs-par' : 'bb-team-total'}
+            >
+              {headline.text}
             </span>
-          )}
-          {isTied &&
-            (line.rank === 1 ? (
-              // Delt ledelse: løft merket fra muted «delt» til eksplisitt
-              // «Delt 1. plass» i accent — raden er en medvinner (#1372).
-              <span className="font-semibold text-accent-text">
-                {' · '}
-                {t('tiedRank', { rank: line.rank })}
-              </span>
-            ) : (
-              <span className="text-muted"> · {ts('tiedLabel')}</span>
-            ))}
-        </p>
+            <span
+              className="mt-1 block text-xs font-semibold tabular-nums text-muted"
+              data-testid={toParFirst ? 'bb-team-total' : 'bb-team-vs-par'}
+            >
+              {toParFirst ? (
+                // Two short lines, as in the app, so the names keep their room.
+                <>
+                  <span className="block">{t('vsParLabel')}</span>
+                  <span className="block">{line.total} {t('slagLabel')}</span>
+                </>
+              ) : (
+                `${formatVsPar(vsPar)} ${ts('parLabel')}`
+              )}
+            </span>
+          </div>
+        </div>
+        {/* A line of its own, as in the app: beside the names it was cut on a phone. */}
+        {(behind || isTied) && (
+          <p data-testid="row-standing" className="mt-0.5 text-[13px] text-muted">
+            {behind && (
+              <>
+                <span className="tabular-nums">+{gap}</span> {ts('behindWinner')}
+              </>
+            )}
+            {behind && isTied && ' · '}
+            {isTied &&
+              (line.rank === 1 ? (
+                // Delt ledelse: løft merket fra muted «delt» til eksplisitt
+                // «Delt 1. plass» i accent — raden er en medvinner (#1372).
+                <span className="font-semibold text-accent-text">
+                  {t('tiedRank', { rank: line.rank })}
+                </span>
+              ) : (
+                ts('tiedLabel')
+              ))}
+          </p>
+        )}
         {showHoles && (
           <p data-testid="row-holes" className="mt-0.5 text-[12px] tabular-nums text-muted">
             {t('holesPlayedCount', { count: teamHolesPlayed(line) })}
           </p>
         )}
-      </div>
-      <div className="shrink-0 text-right">
-        <span
-          className="score-num block text-[22px] leading-none tracking-[-0.02em] text-text"
-          data-testid={toParFirst ? 'bb-team-vs-par' : 'bb-team-total'}
-        >
-          {headline.text}
-        </span>
-        <span
-          className="mt-1 block text-xs font-semibold tabular-nums text-muted"
-          data-testid={toParFirst ? 'bb-team-total' : 'bb-team-vs-par'}
-        >
-          {toParFirst
-            ? `${t('vsParLabel')} · ${line.total} ${t('slagLabel')}`
-            : `${formatVsPar(vsPar)} ${ts('parLabel')}`}
-        </span>
       </div>
     </>
   );
