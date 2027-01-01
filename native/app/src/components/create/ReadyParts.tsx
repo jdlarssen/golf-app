@@ -207,7 +207,7 @@ export function SwitchCard({
   );
 }
 
-/** «Vis avanserte innstillinger» med + eller –: raden som folder ut de avanserte valgene. */
+/** «Vis avanserte innstillinger» med +, og «Skjul …» med – når de er åpne. */
 export function AdvancedToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const { colors } = useTheme();
   const large = useWindowDimensions().fontScale > BESIDE_MAX_FONT_SCALE;
@@ -219,7 +219,7 @@ export function AdvancedToggle({ open, onToggle }: { open: boolean; onToggle: ()
       onPress={onToggle}
       style={[styles.advanced, large && styles.advancedLarge, { backgroundColor: colors.surface, borderColor: colors.border }]}
     >
-      <Text style={[styles.advancedText, large && styles.valueLarge, { color: colors.text }]}>{SUMMARY_TEXT.advanced}</Text>
+      <Text style={[styles.advancedText, large && styles.valueLarge, { color: colors.text }]}>{open ? SUMMARY_TEXT.advancedOpen : SUMMARY_TEXT.advanced}</Text>
       <Text style={[styles.advancedSign, large && styles.signLarge, { color: colors.muted }]} accessible={false}>
         {open ? '–' : '+'}
       </Text>

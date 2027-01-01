@@ -79,6 +79,7 @@ export const SUMMARY_TEXT = {
   nameKicker: 'Spillnavn',
   teeLabel: 'Tee',
   advanced: 'Vis avanserte innstillinger',
+  advancedOpen: 'Skjul avanserte innstillinger',
 } as const;
 
 /** Teksten på Publiser-knappen: antall spillere, format og bane, de som finnes. */
