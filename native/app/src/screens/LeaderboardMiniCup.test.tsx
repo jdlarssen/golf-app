@@ -62,7 +62,8 @@ jest.mock('@react-navigation/native', () => ({
 }));
 const mockFocus = { focused: true };
 
-type Header = (props: object) => ReactElement<{ kicker?: string; pill?: { text: string } }>;
+// Båndet ligger i `RemountOnTextScale` (#3199).
+type Header = (props: object) => ReactElement<{ children: ReactElement<{ kicker?: string; pill?: { text: string } }> }>;
 
 async function show(bundle: ReturnType<typeof cupBundle>, scores: ReturnType<typeof cupScores>) {
   mockScreen.bundle = bundle;
@@ -186,7 +187,7 @@ describe('resultatet av en minicup', () => {
     expect(within(screen.getByTestId('mini-cup-section-finals')).getByTestId('mini-cup-match-bronze')).toHaveTextContent(
       'Aksel mot Even3&2Bronsefinale',
     );
-    expect(header().header?.({ navigation: {} }).props.pill?.text).toBe('Sluttresultat · 18 hull');
+    expect(header().header?.({ navigation: {} }).props.children.props.pill?.text).toBe('Sluttresultat · 18 hull');
   });
 
   it('stor skrift: alle fire navnene får to linjer, og «Du» står under navnet', async () => {
@@ -242,7 +243,7 @@ describe('en ball i et sluttspill over to runder', () => {
     );
     await waitFor(() => expect(screen.getByTestId('result-hero')).toBeTruthy());
     return {
-      pill: view.header().header?.({ navigation: {} }).props.pill?.text,
+      pill: view.header().header?.({ navigation: {} }).props.children.props.pill?.text,
       places: screen.getAllByTestId(/^mini-cup-place-/).map((row) => row.props.accessibilityLabel),
     };
   };
