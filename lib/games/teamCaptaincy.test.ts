@@ -20,6 +20,7 @@ import { captainWithdrawalState, hasAcceptedTeamInvite, readCaptainTeam, type Te
 const TEAMMATE = '44444444-4444-4444-4444-444444444444';
 const CAPTAIN = '33333333-3333-3333-3333-333333333333';
 const ORGANISER = '77777777-7777-7777-7777-777777777777';
+const captainOf = (requestId: string) => ({ requestId, userId: CAPTAIN, status: 'approved' as const });
 
 function child(overrides: Partial<TeamChild> = {}): TeamChild {
   return {
@@ -71,7 +72,7 @@ describe('readCaptainTeam', () => {
     const CAPTAIN_REQUEST = '66666666-6666-6666-6666-666666666666';
     const admin = buildSupabaseMock([{ data: [], error: null }]);
 
-    expect(await readCaptainTeam(admin as never, GAME, CAPTAIN_REQUEST)).toEqual({
+    expect(await readCaptainTeam(admin as never, GAME, captainOf(CAPTAIN_REQUEST))).toEqual({
       ok: true,
       accepted: [],
       unanswered: [],
@@ -108,17 +109,41 @@ describe('readCaptainTeam', () => {
       },
     ]);
 
-    const team = await readCaptainTeam(admin as never, GAME, CAPTAIN_REQUEST);
+    const team = await readCaptainTeam(admin as never, GAME, captainOf(CAPTAIN_REQUEST));
     expect(team).toEqual({
       ok: true,
       accepted: [child({ id: 'req-mate' })],
       unanswered: [child({ id: 'req-open', user_id: UNANSWERED })],
     });
-    // The roster is read for the teammates with an account only.
+    // The roster is read for the captain and the teammates with an account only.
     expect(admin.__fromCalls).toContainEqual({
       table: 'game_players',
       method: 'in',
-      args: ['user_id', [TEAMMATE, UNANSWERED]],
+      args: ['user_id', [CAPTAIN, TEAMMATE, UNANSWERED]],
+    });
+  });
+
+  // #3192: the team page leaves out a teammate the organiser gave a seat on
+  // another team, so their yes does not hold the captain back either.
+  it.each([
+    ['the teammate is moved', 1, 2, []],
+    ['the captain is moved', 2, 1, []],
+    ['nobody is moved', 1, 1, [child({ id: 'req-mate' })]],
+  ])('#3192: %s (captain on team %i, teammate on team %i)', async (_label, captainTeam, mateTeam, accepted) => {
+    const admin = buildSupabaseMock([
+      { data: [{ ...child({ id: 'req-mate' }), users: { is_guest: false } }], error: null },
+      {
+        data: [
+          { user_id: CAPTAIN, accepted_at: '2026-09-29T09:00:00.000Z', team_number: captainTeam },
+          { user_id: TEAMMATE, accepted_at: '2026-09-29T10:00:00.000Z', team_number: mateTeam },
+        ],
+        error: null,
+      },
+    ]);
+    expect(await readCaptainTeam(admin as never, 'game', captainOf('captain-req'))).toEqual({
+      ok: true,
+      accepted,
+      unanswered: [],
     });
   });
 
@@ -127,7 +152,7 @@ describe('readCaptainTeam', () => {
       { data: [{ ...child({ user_id: TEAMMATE }), users: { is_guest: true } }], error: null },
     ]);
 
-    expect(await readCaptainTeam(admin as never, 'game', 'captain-req')).toEqual({
+    expect(await readCaptainTeam(admin as never, 'game', captainOf('captain-req'))).toEqual({
       ok: true,
       accepted: [],
       unanswered: [],
@@ -141,7 +166,7 @@ describe('readCaptainTeam', () => {
     const admin = buildSupabaseMock([{ data: null, error: { message: 'boom' } }]);
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    expect(await readCaptainTeam(admin as never, 'game', 'captain-req')).toEqual({ ok: false });
+    expect(await readCaptainTeam(admin as never, 'game', captainOf('captain-req'))).toEqual({ ok: false });
   });
 });
 

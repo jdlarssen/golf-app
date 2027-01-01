@@ -839,6 +839,40 @@ describe('withdrawSelf — kapteinen og laget før start (#2358)', () => {
     expect(revalidateTagMock).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['lagkameraten', 1, 2],
+    ['kapteinen', 2, 1],
+  ])('#3192: arrangøren har flyttet %s til et annet lag → kapteinen kan trekke seg, og lagkameraten beholder plassen', async (_label, captainTeam, mateTeam) => {
+    adminMock = buildSupabaseMock([], {}, {
+      byTable: {
+        games: [scheduledGame],
+        game_players: [
+          { data: { user_id: USER_ID, team_number: captainTeam }, error: null },
+          {
+            data: [
+              { user_id: USER_ID, accepted_at: '2026-09-29T09:00:00.000Z', team_number: captainTeam },
+              { user_id: TEAMMATE_ID, accepted_at: '2026-09-29T10:00:00.000Z', team_number: mateTeam },
+            ],
+            error: null,
+          },
+          ok, // DELETE egen rad
+        ],
+        game_registration_requests: [
+          captainReq,
+          { data: [{ id: CHILD_REQ_ID, user_id: TEAMMATE_ID, status: 'approved', decided_by_user_id: USER_ID }], error: null },
+          { data: [{ id: MY_REQ_ID }], error: null }, // egen rad → withdrawn
+        ],
+      },
+    });
+    const { withdrawSelf } = await import('./withdrawSelf');
+
+    expect(await withdrawSelf(GAME_ID, USER_ID)).toEqual({ ok: true, kept: false });
+    // Bare kapteinens egen plass og egen påmelding.
+    expect(writes('game_players').map((c) => c.method)).toEqual(['delete']);
+    expect(writes('game_registration_requests')).toHaveLength(1);
+    expect(notifyMock).not.toHaveBeenCalled();
+  });
+
   it('bare ubesvarte → kapteinen og invitasjonene trekkes, ubekreftede plasser fjernes, ingen sletting av påmeldinger', async () => {
     adminMock = buildSupabaseMock([], {}, {
       byTable: {

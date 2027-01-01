@@ -399,7 +399,8 @@ export async function withdrawSelf(
 /**
  * Kapteinen trekker seg før start (#2358, eierens valg).
  *
- *   - Noen på laget har takket ja → `captain_has_team`, ingenting skrives.
+ *   - Noen på laget har takket ja → `captain_has_team`, ingenting skrives. En
+ *     arrangøren har satt på et annet lag, teller ikke (#3192).
  *     Kapteinsbindet gis videre på lagsida først (`transfer_team_captaincy`).
  *   - Ellers, i denne rekkefølgen:
  *       1. kapteinens påmelding merkes `withdrawn` (ikke slettet);
@@ -426,7 +427,7 @@ async function withdrawCaptainPreStart(
   myReq: OwnRequest,
   captainTeam: number | null,
 ): Promise<SelfWithdrawResult> {
-  const team = await readCaptainTeam(admin, game.id, myReq.id);
+  const team = await readCaptainTeam(admin, game.id, { requestId: myReq.id, userId, status: myReq.status });
   if (!team.ok) return { ok: false, error: 'db_error' };
   if (team.accepted.length > 0) {
     return { ok: false, error: 'captain_has_team' };
