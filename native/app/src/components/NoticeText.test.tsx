@@ -119,6 +119,14 @@ describe('NoticeText', () => {
       expect(scrollTo).not.toHaveBeenCalled();
     });
 
+    it('leaves the page alone when the player has moved it in the meantime', async () => {
+      await page({ y: 590, height: 690 });
+      await fireEvent(screen.getByTestId('page'), 'scrollBeginDrag', { nativeEvent: {} });
+      await layoutPage(600);
+      await hidden();
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
     it('measures again when the keyboard is gone on a page without the menu', async () => {
       await page({ y: 590, scrolled: 0 });
       scrollTo.mockClear();

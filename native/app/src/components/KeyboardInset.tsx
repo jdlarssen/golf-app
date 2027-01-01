@@ -147,6 +147,7 @@ export function SearchScrollView({
   contentContainerStyle,
   onContentSizeChange,
   onScroll,
+  onScrollBeginDrag,
   onLayout,
   ...props
 }: ScrollViewProps & { ref?: Ref<ScrollView> }) {
@@ -289,6 +290,11 @@ export function SearchScrollView({
         onScroll={(event) => {
           scrollY.current = event.nativeEvent.contentOffset.y;
           onScroll?.(event);
+        }}
+        onScrollBeginDrag={(event) => {
+          onScrollBeginDrag?.(event);
+          // The page is yours to move from here.
+          behindKeyboard.current = null;
         }}
         onLayout={(event) => {
           onLayout?.(event);

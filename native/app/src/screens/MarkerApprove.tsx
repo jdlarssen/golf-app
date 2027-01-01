@@ -136,9 +136,10 @@ function MarkerCard({ route, navigation }: ScreenProps<'MarkerApprove'>) {
     setBusy(decision);
     setByItself(false);
     setError(null);
+    // En lesing fra før trykket skal ikke svare for det.
+    latest.begin();
     if (decision === 'approve') {
       // Spilleren kan ha rettet kortet mens det sto åpent her. Da vises det nye først.
-      latest.begin();
       const now = await fetchMarkerCard(leagueId, gameId, playerUserId);
       const changed = now.ok && card !== null && reviewKey(now.card) !== reviewKey(card);
       if (now.ok && changed) {
