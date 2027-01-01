@@ -190,42 +190,61 @@ type RefusedCards = {
 
 type Notice = { text: string; at: NoticeAt; blocked?: boolean; cards?: RefusedCards };
 
+type RoundStrokes = readonly LocalScore[] | null;
+
 /** Slagene i runden, hentet på nytt når skjermen åpnes (også fra et varsel). */
 function RoundScores({
   gameId,
+  onScores,
   children,
 }: {
   gameId: string;
+  /** Det siste svaret: slagene, eller `null` når hentingen feilet. */
+  onScores: (answer: { gameId: string; scores: RoundStrokes }) => void;
   /** `null` før de er hentet. */
-  children: (scores: readonly LocalScore[] | null) => ReactNode;
+  children: (scores: RoundStrokes) => ReactNode;
 }) {
   const { scores, reload } = useLocalScores(gameId);
   const { scoresState, seedFailed } = useScoreCatchUp(gameId, reload);
   // Før hentingen har lyktes kan telefonen mangle slag de andre har ført. Da sies ingenting om hull.
-  return children(scoresState === 'fetched' && !seedFailed ? scores : null);
+  const fetched = scoresState === 'fetched' && !seedFailed ? scores : null;
+  useEffect(() => {
+    if (fetched || seedFailed) onScores({ gameId, scores: fetched });
+  }, [gameId, fetched, seedFailed, onScores]);
+  return children(fetched);
 }
 
-/** #3209: det avslutningen koster i Byttelag. `roundId` er `null` i de andre formatene: der står resultatene. */
+/**
+ * #3209: det avslutningen koster i Byttelag. `roundId` er `null` i de andre
+ * formatene: der står resultatene. `listed` er slagene lista hentet, så linjene
+ * står fra første tegning og blir stående om hentingen her feiler.
+ */
 function FinishCost({
   roundId,
+  listed,
   notesOf,
   withdraws,
   children,
 }: {
   roundId: string | null;
-  notesOf: (scores: readonly LocalScore[] | null) => string[];
+  listed: RoundStrokes;
+  notesOf: (scores: RoundStrokes) => string[];
   /** Noen trekkes, og mister plassen sin. */
   withdraws: boolean;
   children: (notes: string[], resultsStand: boolean) => ReactNode;
 }) {
+  const [latest, setLatest] = useState({ scores: listed, failed: false });
+  const onScores = useCallback(
+    ({ scores }: { scores: RoundStrokes }) => setLatest((now) => ({ scores: scores ?? now.scores, failed: scores === null })),
+    [],
+  );
   if (roundId === null) return children([], true);
+  const notes = notesOf(latest.scores);
+  // Uten ferske slag vet vi ikke om noe endres.
+  const stands = latest.scores !== null && !latest.failed && notes.length === 0 && !withdraws;
   return (
-    <RoundScores gameId={roundId}>
-      {(scores) => {
-        const notes = notesOf(scores);
-        // Uten ferske slag vet vi ikke om noe endres.
-        return children(notes, scores !== null && notes.length === 0 && !withdraws);
-      }}
+    <RoundScores gameId={roundId} onScores={onScores}>
+      {() => children(notes, stands)}
     </RoundScores>
   );
 }
@@ -258,6 +277,8 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [confirming, setConfirming] = useState(false);
+  // #3209: slagene lista hentet sist, til bekreftelsen. Et varsel kan bytte runde i samme skjerm.
+  const [listed, setListed] = useState<{ gameId: string; scores: RoundStrokes } | null>(null);
   // Førte hull, og leverte kort som mangler hull, fra purrerutas svar. Null = vi vet det ikke.
   const [holes, setHoles] = useState<HoleCounts | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -633,7 +654,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   // på to steder, og bekreftelsen viser dem samlet.
   const ownMissing = plan.missing.some((entry) => entry.player.userId === userId);
   const withdrawing = withdrawUserIds(plan, acknowledged);
-  const openHoles = (roundScores: readonly LocalScore[] | null) => mixedRoundOpenHoles(bundle, roundScores, withdrawing);
+  const openHoles = (roundScores: RoundStrokes) => mixedRoundOpenHoles(bundle, roundScores, withdrawing);
   const withdrawNotes = (text: MixedRoundWithdrawText | null) => {
     const own = ownMissing ? text?.ownMissing(userId) : null;
     return [
@@ -647,6 +668,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
     return (
       <FinishCost
         roundId={game.gameMode === 'mixed_round' ? scoresGameId(game) : null}
+        listed={listed?.gameId === scoresGameId(game) ? listed.scores : null}
         notesOf={(roundScores) => [...openHoles(roundScores), ...withdrawNotes(mixedRoundWithdrawText(bundle, roundScores))]}
         withdraws={withdrawing.length > 0}
       >
@@ -772,13 +794,13 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   // de avhukede trukket. Står noen igjen uten kort, kan runden ikke avsluttes ennå.
   const canEndNow =
     plan.unapproved.length === 0 && plan.missing.every((entry) => acknowledged.has(entry.player.userId));
-  const openHolesArea = (roundScores: readonly LocalScore[] | null) => (
+  const openHolesArea = (roundScores: RoundStrokes) => (
     <NoteLines lines={openHoles(roundScores)} testID="end-game-open-holes" />
   );
 
   // Under lista: hva et trekk betyr, og «Trekk meg». Slagene er bare hentet i
   // Byttelag (#3209), der teksten nevner hullene de avhukede mangler score på.
-  const withdrawArea = (roundScores: readonly LocalScore[] | null) => {
+  const withdrawArea = (roundScores: RoundStrokes) => {
     const text = mixedRoundWithdrawText(bundle, roundScores);
     // Teksten gjelder alle som kan hukes av, og linjene under dem som er det.
     const withdrawable = plan.missing.filter((entry) => entry.withdrawable).map((entry) => entry.player.userId);
@@ -980,7 +1002,9 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
         )}
 
         {canEndNow && game.gameMode === 'mixed_round' ? (
-          <RoundScores gameId={scoresGameId(game)}>{openHolesArea}</RoundScores>
+          <RoundScores gameId={scoresGameId(game)} onScores={setListed}>
+            {openHolesArea}
+          </RoundScores>
         ) : null}
 
         {plan.unapproved.length > 0 ? (
@@ -1119,7 +1143,9 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
               ))}
             </View>
             {game.gameMode === 'mixed_round' ? (
-              <RoundScores gameId={scoresGameId(game)}>{withdrawArea}</RoundScores>
+              <RoundScores gameId={scoresGameId(game)} onScores={setListed}>
+                {withdrawArea}
+              </RoundScores>
             ) : (
               withdrawArea([])
             )}
