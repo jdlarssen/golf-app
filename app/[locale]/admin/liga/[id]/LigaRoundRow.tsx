@@ -93,7 +93,7 @@ export function LigaRoundRow({ round, leagueId, courseScope, courses, isSimulato
           <p className="font-sans text-[12px] text-muted mt-0.5">
             {formatWindowDate(round.opensAt, locale)} – {formatWindowDate(round.closesAt, locale)}
             {round.windowOverriddenAt && (
-              <span className="ml-1.5 text-accent-text">{t('windowExtended')}</span>
+              <span className="ml-1.5 text-accent-text">{t('deadlineChanged')}</span>
             )}
           </p>
           {isSimulator && round.overriddenKeys.length > 0 && (
@@ -142,7 +142,7 @@ export function LigaRoundRow({ round, leagueId, courseScope, courses, isSimulato
               : '[--tap-extend:-6px_0_-20px] group-open:[--tap-extend:-6px_0]'
           }`}
         >
-          {t('extendWindowLabel')}
+          {t('changeDeadlineLabel')}
         </summary>
         <form action={overrideAction} className="mt-3 space-y-2">
           <input type="hidden" name="round_id" value={round.id} />

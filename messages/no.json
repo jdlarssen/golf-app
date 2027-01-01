@@ -6317,7 +6317,7 @@
     },
     "roundRow": {
       "roundLabel": "Runde",
-      "windowExtended": "· Vindu utvidet",
+      "deadlineChanged": "· Ny frist",
       "flightCount": "{count, plural, one {# flight} other {# flights}}",
       "flaggedFlights": "{count} {count, plural, one {flight} other {flights}} utenfor vindu",
       "changeCourseLabel": "Endre bane / tee",
@@ -6327,7 +6327,7 @@
       "teeNotSelected": "Ikke valgt",
       "savePending": "Lagrer …",
       "saveButton": "Lagre",
-      "extendWindowLabel": "Utvid vindu",
+      "changeDeadlineLabel": "Endre frist",
       "newDeadlineLabel": "Ny frist (stenger)",
       "saveDeadlineButton": "Lagre ny frist",
       "adjustSettings": "Juster for denne runden",
