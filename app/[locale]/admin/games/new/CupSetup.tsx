@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useActionState } from 'react';
+import { startTransition, useActionState, useEffect, useRef, type RefObject } from 'react';
 import { rethrowUnlessLost } from '@/lib/forms/rethrowUnlessLost';
 import { useTranslations } from 'next-intl';
 import { Input } from '@/components/ui/Input';
@@ -15,6 +15,13 @@ type Props = {
   // (default) = frittstående cup, uendret admin-flyt.
   groupId?: string;
   clubName?: string;
+  /**
+   * The id the next cup gets. It stands while the cup may or may not be there.
+   * The wizard holds it, since a change of step takes this form away.
+   */
+  cupId?: RefObject<string | undefined>;
+  /** True while the cup is being created. */
+  onSaving?: (saving: boolean) => void;
 };
 
 /**
@@ -27,36 +34,48 @@ type Props = {
  * format velges ETTER opprettelse, i Oppsett-rommet (#1472) — den gamle
  * format-multiselecten (som aldri ble persistert) er fjernet herfra.
  */
-/** `id` becomes the id of the cup. It is kept while the cup may or may not be there. */
-type State = CupActionError & { id?: string };
-
-const INITIAL_STATE: State = { error: '' };
+const INITIAL_STATE: CupActionError = { error: '' };
 
 export function CupSetup({
   groupId,
   clubName,
+  cupId,
+  onSaving,
 }: Props) {
   const t = useTranslations('wizard.cupSetup');
   // #1397: feilmeldinger bor i `cup.create.errors.*` (ett hjem, jf. trap 4).
   const tErrors = useTranslations('cup.create');
 
+  const ownId = useRef<string | undefined>(undefined);
+  const id = cupId ?? ownId;
+
   // #1397: server-action-en gis via en klient-closure så dens signatur forblir
   // `(formData)` — en action gitt direkte til useActionState må ta
   // `(prevState, formData)` (samme mønster som CreateLigaForm/ReadyStep).
   const [state, formAction, isPending] = useActionState(
-    async (prev: State, formData: FormData): Promise<State> => {
-      const id = prev.id ?? crypto.randomUUID();
-      formData.set('id', id);
+    async (_prev: CupActionError, formData: FormData): Promise<CupActionError> => {
+      id.current ??= crypto.randomUUID();
+      formData.set('id', id.current);
       try {
-        const { error } = await createTournamentDraft(formData);
-        return error === 'already_created' ? { error } : { error, id };
+        const answer = await createTournamentDraft(formData);
+        if (answer.error === 'already_created') id.current = undefined;
+        return answer;
       } catch (err) {
         rethrowUnlessLost(err);
         console.error('[CupSetup] no answer', err);
-        return { error: 'no_answer', id };
+        return { error: 'no_answer' };
+      } finally {
+        onSaving?.(false);
       }
     },
     INITIAL_STATE,
+  );
+  // Next keeps the page alive, hidden. When it gave way to the cup, the next one is another cup.
+  useEffect(
+    () => () => {
+      if (id.current && window.location.pathname.includes(id.current)) id.current = undefined;
+    },
+    [id],
   );
 
   // Kode → melding med `t.has`-guard: en umappet kode (f.eks. de unåelige
@@ -80,6 +99,7 @@ export function CupSetup({
       onSubmit={(e) => {
         e.preventDefault();
         const formData = new FormData(e.currentTarget);
+        onSaving?.(true);
         startTransition(() => formAction(formData));
       }}
       // #2426: the column is pulled out 4 px so the cards sit 16 px from the

@@ -53,7 +53,7 @@ describe('CreateLigaForm — one press, one league', () => {
     expect(nameInput.value).toBe('Torsdagsligaen');
     submit();
     expect(await screen.findByText(
-      'Ligaen er alt opprettet, med det du fylte inn første gang, men den mangler runder eller deltakere. Åpne den fra lista over ligaer og legg dem til der.',
+      'Ligaen er alt opprettet, med det du fylte inn første gang, men den mangler runder eller deltakere. Åpne den fra lista over ligaer og legg dem til der. Trykk igjen bare hvis du vil ha en liga til.',
     )).toBeInTheDocument();
     submit();
     await screen.findByText(/^Sesongen er allerede over/);

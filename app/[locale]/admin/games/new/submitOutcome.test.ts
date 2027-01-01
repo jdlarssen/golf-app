@@ -73,7 +73,7 @@ describe('settleSubmit', () => {
         throw redirectError;
       }, onResult),
     ).rejects.toBe(redirectError);
-    expect(onResult).toHaveBeenCalledExactlyOnceWith(true);
+    expect(onResult).toHaveBeenCalledExactlyOnceWith(true, true);
   });
 
   it('a redirect to /login (session expired) is a failure, and is thrown on', async () => {

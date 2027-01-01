@@ -61,6 +61,7 @@ import {
   Fragment,
   startTransition,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -563,6 +564,10 @@ function WizardBody({
   // One press gives one round: every try sends the same id until the round is there. Kept in
   // the local draft too, for the one who closes the page before the answer comes.
   const roundIdRef = useRef(draft?.roundId);
+  const cupIdRef = useRef<string | undefined>(undefined);
+  /** The save went through, and the page is on its way to what was saved. */
+  const leavingRef = useRef(false);
+  const [saving, setSaving] = useState(false);
 
   // #498: format-arket. #2260: «Reglene» på kortet og på den valgte raden
   // åpner det på sitt format (focusKey = slug); «?»-knappen i toppen er borte.
@@ -1022,6 +1027,7 @@ function WizardBody({
     // står veiviseren fortsatt montert, og utkastet er relevant på nytt — så
     // flushen skal få lov til å skrive det igjen.
     submittedRef.current = false;
+    leavingRef.current = false;
     const id = setTimeout(() => {
       lastWrittenRef.current = draftJson;
       setSavedOk(storeDraft(storageKey));
@@ -1088,6 +1094,10 @@ function WizardBody({
    * without an error, or the Next redirect a successful save throws. A refused
    * save (#1379), a crash or a lost connection leave the draft stored, and the
    * next change writes it again. Leaving mid-save keeps it too.
+   *
+   * A redirect is only on its way: another navigation can overtake it, and then
+   * the wizard still stands. So the draft and the id go when the page has given
+   * way to what was saved (`leavingRef`), and until then the next try is the same one.
    */
   function handleSubmitStart(): string | undefined {
     const isNewId = mode.kind === 'create' && !roundIdRef.current;
@@ -1102,6 +1112,7 @@ function WizardBody({
     }
     // #1999: sperr flushen mens innsendingen står åpen.
     submittedRef.current = true;
+    setSaving(true);
     return roundIdRef.current;
   }
 
@@ -1114,16 +1125,31 @@ function WizardBody({
     setRefused(answer);
   }
 
-  function handleSubmitResult(ok: boolean) {
+  function forgetAttempt() {
+    roundIdRef.current = undefined;
+    if (storageKey) clearWizardDraft(storageKey);
+    lastWrittenRef.current = null;
+    setSavedOk(false);
+  }
+
+  const handleLeft = useEffectEvent(() => {
+    const savedId =
+      initialValues?.tournament_id ?? (mode.kind === 'create' ? roundIdRef.current : mode.gameId);
+    if (leavingRef.current && savedId && window.location.pathname.includes(savedId)) forgetAttempt();
+    leavingRef.current = false;
+  });
+  // Runs when the page is hidden too: Next keeps it alive.
+  useEffect(() => () => handleLeft(), []);
+
+  function handleSubmitResult(ok: boolean, leaving = false) {
+    setSaving(false);
     if (!ok) {
       // The draft is still stored; let the next change write it again.
       submittedRef.current = false;
       return;
     }
-    roundIdRef.current = undefined;
-    if (storageKey) clearWizardDraft(storageKey);
-    lastWrittenRef.current = null;
-    setSavedOk(false);
+    leavingRef.current = leaving;
+    if (!leaving) forgetAttempt();
     // Along with the redirect, so an old error in the address is not seen on the way.
     startTransition(() => setRefused(NO_REFUSAL));
   }
@@ -1262,6 +1288,7 @@ function WizardBody({
       title={stepTitle()}
       backHref={backHref}
       onBack={goPrev}
+      backDisabled={saving}
       notice={notice}
       titleRef={stepTitleRef}
       saved={savedOk && persists && !isNewCupFlow}
@@ -1289,7 +1316,7 @@ function WizardBody({
 
         {step === 2 && (
           <section>
-            <CupSetup />
+            <CupSetup cupId={cupIdRef} onSaving={setSaving} />
           </section>
         )}
 
@@ -2295,6 +2322,7 @@ function ChevronLeft() {
 export function WizardTopBar({
   backHref,
   onBack,
+  backDisabled,
   backLabel,
   kicker,
   kickerId,
@@ -2302,6 +2330,7 @@ export function WizardTopBar({
 }: {
   backHref?: string;
   onBack?: () => void;
+  backDisabled?: boolean;
   backLabel: string;
   kicker: ReactNode;
   kickerId?: string;
@@ -2316,7 +2345,7 @@ export function WizardTopBar({
     <div className="sticky top-0 z-30 -mx-5 -mt-8 bg-bg px-5 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-2 after:bg-bg">
       <div className="-mx-3 flex items-center justify-between pt-2">
         {onBack ? (
-          <button type="button" onClick={onBack} aria-label={backLabel} className={BACK_CLASS}>
+          <button type="button" onClick={onBack} disabled={backDisabled} aria-label={backLabel} className={`${BACK_CLASS} disabled:opacity-40`}>
             <ChevronLeft />
           </button>
         ) : (
@@ -2351,6 +2380,7 @@ function WizardTop({
   title,
   backHref,
   onBack,
+  backDisabled,
   notice,
   titleRef,
   saved,
@@ -2363,6 +2393,8 @@ function WizardTop({
   backHref: string;
   /** Steg 2–5: pila går ett steg tilbake (goPrev). */
   onBack: () => void;
+  /** While a try is on its way: a change of step would overtake its redirect. */
+  backDisabled: boolean;
   notice?: ReactNode;
   /** #1837: fokusmål ved auto-videre — se `handleIntentSelect`. */
   titleRef: RefObject<HTMLHeadingElement | null>;
@@ -2375,6 +2407,7 @@ function WizardTop({
       <WizardTopBar
         backHref={backHref}
         onBack={step === 1 ? undefined : onBack}
+        backDisabled={backDisabled}
         backLabel={t('back')}
         kickerId={STEP_COUNTER_ID}
         // Telleren står i sitt eget span, uten inngangen.

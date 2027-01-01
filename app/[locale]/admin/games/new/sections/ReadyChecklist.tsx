@@ -40,9 +40,12 @@ const ROW_CLASS = 'flex w-full items-center gap-3 px-3.5 py-2.5 text-left';
 export function ReadyChecklist({
   items,
   onEdit,
+  disabled = false,
 }: {
   items: ReadyChecklistItem[];
   onEdit: (target: Exclude<ReadyRowTarget, null>) => void;
+  /** While a try is on its way: a change of step would overtake its redirect. */
+  disabled?: boolean;
 }) {
   const t = useTranslations('wizard.ready');
   return (
@@ -81,7 +84,7 @@ export function ReadyChecklist({
             className="flex min-h-[52px]"
           >
             {target !== null ? (
-              <button type="button" onClick={() => onEdit(target)} className={ROW_CLASS}>
+              <button type="button" onClick={() => onEdit(target)} disabled={disabled} className={ROW_CLASS}>
                 {body}
               </button>
             ) : (

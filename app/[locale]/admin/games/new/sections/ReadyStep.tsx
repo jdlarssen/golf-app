@@ -85,9 +85,9 @@ type Props = {
   /**
    * Audit 20.11 (p11): the attempt came back; `ok` is true for a result
    * without an error or a Next redirect (`settleSubmit`). GameWizard clears
-   * its local draft only on `true`.
+   * its local draft only on `true`, and with `leaving` not before the page has left.
    */
-  onSubmitResult?: (ok: boolean) => void;
+  onSubmitResult?: (ok: boolean, leaving?: boolean) => void;
   /** A refused save. GameWizard holds it, so it stands when the organiser leaves this step. */
   onRefused: (answer: EditGameResult) => void;
   /** The sentence for the latest refusal, or null. */
@@ -193,7 +193,7 @@ export function ReadyStep({ state, mode, emailInviteCount, onGoToStep, onSubmitS
       try {
         const answer = await settleSubmit(
           async () => (await save?.(formData)) ?? NO_ERROR,
-          (ok) => onSubmitResult?.(ok),
+          (ok, leaving) => onSubmitResult?.(ok, leaving),
         );
         if (answer.error) onRefused(answer);
       } catch (err) {
@@ -422,7 +422,7 @@ export function ReadyStep({ state, mode, emailInviteCount, onGoToStep, onSubmitS
           formatName={modeSummaryLabel(gameMode)}
         />
 
-        <ReadyChecklist items={checklistItems} onEdit={handleEdit} />
+        <ReadyChecklist items={checklistItems} onEdit={handleEdit} disabled={publishPending || draftPending} />
 
         {/* #2482: «Plasser og frist» for open signup and manual approval. */}
         {showsSeatsAndDeadline(registrationMode, isClubScoped) && (
