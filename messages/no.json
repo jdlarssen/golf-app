@@ -236,6 +236,7 @@
       },
       "teamMemberWithdrew": {
         "title": "{withdrawnPlayerName} trakk seg",
+        "titleSaidNo": "{withdrawnPlayerName} takket nei",
         "detail": "{teamName} i {gameName}"
       },
       "deliverReminder": {

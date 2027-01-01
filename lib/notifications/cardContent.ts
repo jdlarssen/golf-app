@@ -208,7 +208,7 @@ export function buildNotificationText(
     case 'team_member_withdrew': {
       const p = payload as NotificationPayload<'team_member_withdrew'>;
       return {
-        title: t('kinds.teamMemberWithdrew.title', {
+        title: t(p.said_no ? 'kinds.teamMemberWithdrew.titleSaidNo' : 'kinds.teamMemberWithdrew.title', {
           withdrawnPlayerName: p.withdrawn_player_name ?? t('somePlayerFallback'),
         }),
         detail: t('kinds.teamMemberWithdrew.detail', {

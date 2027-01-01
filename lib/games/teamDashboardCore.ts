@@ -259,7 +259,7 @@ export async function removeTeamMemberCore(
     memberUserId: child.user_id,
     context: 'removeTeamMember',
   });
-  if (removed !== 'ok') {
+  if (!removed.ok) {
     // #2223: put the request back, so the captain can try again.
     try {
       expectAffected(

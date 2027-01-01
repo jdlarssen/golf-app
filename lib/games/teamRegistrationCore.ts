@@ -10,6 +10,7 @@ import { expireGameCache } from '@/lib/games/expireGameCache';
 import { getGameByShortId } from '@/lib/games/getGameByShortId';
 import { joinTeeGenders } from '@/lib/games/joinTeeGenders';
 import { oldRequestAnswer } from '@/lib/games/oldRequestAnswer';
+import { hasAcceptedTeamInvite } from '@/lib/games/teamCaptaincy';
 import { writeSignupTeamName } from '@/lib/games/signupTeamName';
 import { acceptedAtForActor } from '@/lib/games/participantAcceptance';
 import {
@@ -740,7 +741,7 @@ export async function deleteTeamRosterRow(opts: {
   captainUserId: string;
   memberUserId: string;
   context: string;
-}): Promise<'ok' | 'db_error'> {
+}): Promise<{ ok: true; seat: { accepted_at: string | null } | null } | { ok: false }> {
   const { gameId, captainUserId, memberUserId, context } = opts;
   const admin = getAdminClient();
   const { data: captainPlayer, error: captainError } = await admin
@@ -751,12 +752,12 @@ export async function deleteTeamRosterRow(opts: {
     .maybeSingle<{ team_number: number | null }>();
   if (captainError) {
     console.error(`[${context}] captain roster read failed`, { gameId, captainError });
-    return 'db_error';
+    return { ok: false };
   }
   const teamNumber = captainPlayer?.team_number ?? null;
-  // Intended 'ok' with no delete: also when the captain's request is pending
+  // Intended ok with no delete: also when the captain's request is pending
   // and the organiser removed the captain's roster row — no team seat is left.
-  if (teamNumber === null) return 'ok';
+  if (teamNumber === null) return { ok: true, seat: null };
 
   // 0 rows is normal: manual approval, or the teammate never took the seat.
   const { error: deleteError } = await admin
@@ -764,17 +765,18 @@ export async function deleteTeamRosterRow(opts: {
     .delete()
     .eq('game_id', gameId)
     .eq('user_id', memberUserId)
-    .eq('team_number', teamNumber);
+    .eq('team_number', teamNumber)
+    .select('accepted_at');
   if (deleteError) {
     console.error(`[${context}] player delete failed`, { gameId, userId: memberUserId, deleteError });
-    return 'db_error';
+    return { ok: false };
   }
   return 'ok';
 }
 
 /**
  * A teammate says no. Their own row becomes rejected, and the captain gets a
- * `team_member_withdrew`.
+ * `team_member_withdrew`, with `said_no` when they had not said yes (#3192).
  */
 export async function declineTeamInviteCore(
   userId: string,
@@ -846,6 +848,7 @@ export async function declineTeamInviteCore(
   // In open mode the player is already on the team's roster: remove that row,
   // and only that one. #2223: the roster row goes first, so a failed delete
   // leaves the request untouched and the player can try again.
+  let acceptedAt: string | null | undefined;
   if (captainReq) {
     const removed = await deleteTeamRosterRow({
       gameId: game.id,
@@ -853,7 +856,8 @@ export async function declineTeamInviteCore(
       memberUserId: userId,
       context: 'declineTeamInvite',
     });
-    if (removed !== 'ok') return { ok: false, error: 'db_error' };
+    if (!removed.ok) return { ok: false, error: 'db_error' };
+    acceptedAt = removed.seat?.accepted_at;
   }
 
   // #712, #3192: a closed request is not decided again. 0 rows means it closed
@@ -891,6 +895,8 @@ export async function declineTeamInviteCore(
         game_name: game.name,
         withdrawn_player_name: declinerName,
         team_name: captainReq.team_name ?? req.team_name,
+        // Only a player with an account gets here, so never a guest.
+        ...(hasAcceptedTeamInvite(req, acceptedAt, false) ? {} : { said_no: true }),
       },
     }).catch((err) => console.error('[declineTeamInvite] notify failed', err));
   }

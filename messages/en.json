@@ -236,6 +236,7 @@
       },
       "teamMemberWithdrew": {
         "title": "{withdrawnPlayerName} withdrew",
+        "titleSaidNo": "{withdrawnPlayerName} said no",
         "detail": "{teamName} in {gameName}"
       },
       "deliverReminder": {

@@ -1006,6 +1006,26 @@ describe('declineTeamInviteCore', () => {
     );
   });
 
+  it.each([
+    ['had not answered, with a seat', { status: 'approved', decided_by_user_id: CAPTAIN_ID }, { accepted_at: null }, true],
+    ['had said yes, with a seat', { status: 'approved', decided_by_user_id: CAPTAIN_ID }, { accepted_at: '2026-06-01T10:00:00Z' }, false],
+    ['had said yes before the team was approved', { status: 'approved', decided_by_user_id: MATE_ID }, { accepted_at: null }, false],
+    ['had not answered, without a seat', { status: 'pending', decided_by_user_id: null }, null, true],
+  ])('#3192: a teammate who %s → the captain hears of a no: %o', async (_who, request, seat, saidNo) => {
+    adminMock = buildSupabaseMock([
+      PROFILE_OK,
+      mateRequest(request),
+      { data: { user_id: CAPTAIN_ID, team_name: 'Lag A' }, error: null },
+      { data: { team_number: 4 }, error: null },
+      { data: seat ? [seat] : [], error: null }, // the seat that was removed
+      { data: [{ id: MATE_REQUEST_ID }], error: null },
+      { data: { name: 'Mate', nickname: null, email: 'mate@example.test' }, error: null },
+    ]);
+    expect(await decline()).toEqual({ ok: true });
+    const sent = notifyMock.mock.calls.map(([n]) => n as { userId: string; kind: string; payload: { said_no?: true } });
+    expect(sent.map((n) => [n.userId, n.kind, n.payload.said_no ?? false])).toEqual([[CAPTAIN_ID, 'team_member_withdrew', saidNo]]);
+  });
+
   it('p17: the captain has no team number yet (manual approval) → no roster row is touched', async () => {
     adminMock = buildSupabaseMock([
       PROFILE_OK,
