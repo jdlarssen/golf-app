@@ -57,6 +57,7 @@ const FAILURE_MAP = {
   bad_registration_cap: 'bad_registration_cap',
   bad_signup_deadline: 'bad_signup_deadline',
   signup_deadline_after_tee_off: 'signup_deadline_after_tee_off',
+  signup_deadline_passed: 'signup_deadline_passed',
   registration_cap_below_held: null,
   tee_off_required: 'tee_off_required',
   tee_off_in_past: 'tee_off_in_past',

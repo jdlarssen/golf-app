@@ -60,7 +60,7 @@ import {
 import { balancedTeams, teamHcpValues, type BalancePlayer } from '@/lib/games/balancedTeams';
 import { balanceTeamSizes, publishedFlight, randomDrawSizes } from '@/lib/wizard/teamsScreenRules';
 import { playerTarget } from '@/lib/wizard/playerTarget';
-import { isTeeOffInPast } from '@/lib/games/gamePayload';
+import { isTeeOffInPast, signupDeadlinePassed } from '@/lib/games/gamePayload';
 import { OSLO_ZONE, browserTimeZone } from '@/lib/format/zoneTime';
 import { teeOffIso as zonedTeeOffIso } from '@/lib/wizard/readyChecklistRules';
 import {
@@ -1411,6 +1411,14 @@ export function useGameFormState({
   const teeOffInPast =
     !teeOffNow && hasMounted && teeOffInPastIso !== null && isTeeOffInPast(teeOffInPastIso);
 
+  // #3199: the save refuses a deadline that has gone out, unless a planned
+  // round keeps the one it has (`signupDeadlinePassed`). Same guard as above.
+  const signupDeadlineIso = zonedTeeOffIso(signupDeadline, OSLO_ZONE);
+  const signupDeadlineBlocked =
+    hasMounted &&
+    (publishes || signupDeadline !== (initialValues?.signup_deadline ?? '')) &&
+    signupDeadlinePassed(signupDeadlineIso);
+
   const selectedCourse = useMemo(
     () => courses.find((c) => c.id === courseId) ?? null,
     [courses, courseId],
@@ -2413,6 +2421,7 @@ export function useGameFormState({
     registrationCap,
     setRegistrationCap,
     signupDeadline,
+    signupDeadlineBlocked,
     setSignupDeadline,
     waitlistEnabled,
     setWaitlistEnabled,

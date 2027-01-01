@@ -57,6 +57,8 @@ export function describeCreateGameFailure(error: CreateGameFailure): string {
       return 'Påmeldingsfristen er ugyldig. Velg dato og klokkeslett på nytt.';
     case 'signup_deadline_after_tee_off':
       return 'Påmeldingsfristen må være før tee-off.';
+    case 'signup_deadline_passed':
+      return 'Påmeldingsfristen har gått ut. Velg et nytt tidspunkt, eller fjern fristen.';
     // Rediger-eneste (U12): appen har ingen rediger-flyt, så denne nås aldri
     // herfra. Webbens tekst har et spillertall-plural appen ikke kan fylle ut
     // uten parameteren, så den speiles ikke ordrett.

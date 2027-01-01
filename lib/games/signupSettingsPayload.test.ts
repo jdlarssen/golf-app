@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseSignupSettings, signupDeadlineAfterTeeOff } from './gamePayload';
+import { parseSignupSettings, signupDeadlineAfterTeeOff, signupDeadlinePassed } from './gamePayload';
 
 // Type A (#2482): what «Plasser og frist» stores, from the form fields.
 
@@ -121,5 +121,19 @@ describe('signupDeadlineAfterTeeOff (U13)', () => {
     expect(signupDeadlineAfterTeeOff('2026-10-03T07:00:00Z', '2026-10-03T07:00:00Z')).toBe(false);
     expect(signupDeadlineAfterTeeOff(null, '2026-10-03T07:00:00Z')).toBe(false);
     expect(signupDeadlineAfterTeeOff('2026-10-03T08:00:00Z', null)).toBe(false);
+  });
+});
+
+// #3199: the signup closes on the deadline itself (`signupClosure`), so a round
+// published with a deadline at or before now is closed from the first second.
+describe('signupDeadlinePassed', () => {
+  const now = new Date('2026-10-02T16:00:00Z');
+  it.each([
+    ['2026-10-02T15:59:00Z', true],
+    ['2026-10-02T16:00:00Z', true],
+    ['2026-10-02T16:01:00Z', false],
+    [null, false],
+  ])('%s → %s', (deadline, passed) => {
+    expect(signupDeadlinePassed(deadline, now)).toBe(passed);
   });
 });

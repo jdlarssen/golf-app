@@ -3144,3 +3144,53 @@ describe('updateScheduledAction — holes (#3198)', () => {
     expect(gameUpdate?.args[0]).toMatchObject({ hole_from: 1, hole_to: 18, hole_segment: 'full' });
   });
 });
+
+// #3199: an old round whose signup closed on its deadline can still be edited.
+describe('a signup deadline in the past', () => {
+  const PASSED = '2026-10-02T18:00';
+  const stored = (status: string, signup_deadline: string | null) => [
+    { data: { is_admin: true }, error: null }, // loadRole
+    { data: { status, game_mode: 'best_ball', tournament_id: null, signup_deadline }, error: null }, // games.select
+    { data: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => storedBestBallRow(i)), error: null }, // prior roster
+    { data: { id: 'game-1' }, error: null }, // games.update
+  ];
+  const form = (signup_deadline: string) => fullBestBallFormData({ registration_mode: 'open', signup_deadline });
+  const saved = () => supabaseMock.__fromCalls.some((c) => c.table === 'games' && c.method === 'update');
+  const REFUSED = { error: 'signup_deadline_passed' };
+
+  // Seconds in the stored value are not a change: the form has none.
+  it('left as it is, a planned round is saved', async () => {
+    supabaseMock = buildSupabaseMock(stored('scheduled', '2026-10-02T16:00:30.000Z'));
+    signIn('admin-1');
+    const { updateScheduledAction } = await import('./actions');
+    expect(await settle(updateScheduledAction('game-1', form(PASSED)))).toBeUndefined();
+    expect(saved()).toBe(true);
+  });
+
+  it.each([
+    ['moved to another time in the past', '2026-10-01T16:00:00.000Z'],
+    ['set for the first time', null],
+  ])('%s, it stops the save', async (_label, was) => {
+    supabaseMock = buildSupabaseMock(stored('scheduled', was));
+    signIn('admin-1');
+    const { updateScheduledAction } = await import('./actions');
+    expect(await settle(updateScheduledAction('game-1', form(PASSED)))).toEqual(REFUSED);
+    expect(saved()).toBe(false);
+  });
+
+  it('a draft is stopped when it is published, also with the deadline as it was', async () => {
+    supabaseMock = buildSupabaseMock(stored('draft', '2026-10-02T16:00:00.000Z'));
+    signIn('admin-1');
+    const { publishFromDraftAction } = await import('./actions');
+    expect(await settle(publishFromDraftAction('game-1', form(PASSED)))).toEqual(REFUSED);
+    expect(saved()).toBe(false);
+  });
+
+  it('a draft saved as a draft is left alone', async () => {
+    supabaseMock = buildSupabaseMock(stored('draft', null));
+    signIn('admin-1');
+    const { saveDraftAction } = await import('./actions');
+    expect(await settle(saveDraftAction('game-1', form(PASSED)))).toBeUndefined();
+    expect(saved()).toBe(true);
+  });
+});

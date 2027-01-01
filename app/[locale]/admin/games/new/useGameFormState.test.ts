@@ -3205,6 +3205,26 @@ describe('useGameFormState — Plasser og frist', () => {
     expect(result.current.signupDeadline).toBe('2026-10-02T18:00');
     expect(result.current.waitlistEnabled).toBe(false);
   });
+
+  // #3199: the same rule as the save. A planned round keeps the deadline it has.
+  it.each([
+    { label: 'published with a deadline that has passed', publishes: true, stored: '2020-01-01T09:00', next: null, blocked: true },
+    { label: 'a planned round left as it is', publishes: false, stored: '2020-01-01T09:00', next: null, blocked: false },
+    { label: 'a planned round moved to the past', publishes: false, stored: '2020-01-01T09:00', next: '2020-01-02T09:00', blocked: true },
+    { label: 'a deadline ahead', publishes: true, stored: '2099-01-01T09:00', next: null, blocked: false },
+    { label: 'no deadline', publishes: true, stored: '', next: null, blocked: false },
+  ])('$label → $blocked', ({ publishes, stored, next, blocked }) => {
+    const { result } = renderHook(() =>
+      useGameFormState({
+        players: PLAYERS,
+        courses: COURSES,
+        publishes,
+        initialValues: { signup_deadline: stored },
+      }),
+    );
+    if (next) act(() => result.current.setSignupDeadline(next));
+    expect(result.current.signupDeadlineBlocked).toBe(blocked);
+  });
 });
 
 describe('useGameFormState — swapPlayerTeams (#2456)', () => {

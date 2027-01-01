@@ -53,6 +53,7 @@ import {
   parsePrizesFromFormData,
   resolveTeeOffForSave,
   signupDeadlineAfterTeeOff,
+  signupDeadlinePassed,
   teeOffZoneFromForm,
   type GameValidationErrorCode,
 } from '../../../../lib/games/gamePayload';
@@ -646,6 +647,8 @@ export async function publishGame(
   if (signupDeadlineAfterTeeOff(signupDeadline, scheduledTeeOffAt)) {
     return failed('signup_deadline_after_tee_off');
   }
+  // #3199: fristen kan gå ut mens arrangøren fyller ut resten.
+  if (signupDeadlinePassed(signupDeadline)) return failed('signup_deadline_passed');
 
   const sideResult = parseSideTournamentFromFormData(asSharedFormData(form), payload.hole_range);
   if (!sideResult.ok) return failed(sideResult.errorCode);
