@@ -60,6 +60,19 @@ describe('getLeagueBySpectateToken', () => {
     expect(client.__fromCalls).toHaveLength(0);
   });
 
+  // #3192: a read that fails is not «finnes ikke». The page's error.tsx retries.
+  it('a failed read throws, it does not say «no such league»', async () => {
+    const admin = buildSupabaseMock([{ data: null, error: { message: 'nede' } }]);
+    mockAdminClient.mockReturnValue(admin as never);
+    await expect(getLeagueBySpectateToken(VALID_UUID)).rejects.toThrow('nede');
+  });
+
+  it('no league with the link: null', async () => {
+    const admin = buildSupabaseMock([{ data: null, error: null }]);
+    mockAdminClient.mockReturnValue(admin as never);
+    await expect(getLeagueBySpectateToken(VALID_UUID)).resolves.toBeNull();
+  });
+
   it('queries leagues for a valid UUID and returns {id} when found', async () => {
     const client = buildSupabaseMock([
       { data: { id: 'league-1' }, error: null },

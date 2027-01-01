@@ -3,7 +3,7 @@ import { redirect } from '@/i18n/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import { getAdminClient } from '@/lib/supabase/admin';
-import { getFriendIds } from '@/lib/friends/getFriendIds';
+import { readFriendIds } from '@/lib/friends/getFriendIds';
 import { displayNameForOthers } from '@/lib/users/displayName';
 import { isUuid } from '@/lib/url/isUuid';
 import { AppShell } from '@/components/ui/AppShell';
@@ -37,7 +37,8 @@ export default async function FjernVennPage({ params }: { params: Params }) {
     redirect({ href: `/login?next=${VENNER}/fjern/${friendId}`, locale });
   }
 
-  const friendIds = await getFriendIds(me);
+  // A failed read throws (#3192): «we don't know» is not «no longer a friend».
+  const friendIds = await readFriendIds(me);
   if (!friendIds.includes(friendId)) {
     redirect({ href: VENNER, locale });
   }
