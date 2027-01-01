@@ -47,6 +47,7 @@ import {
 import {
   ActivityIndicator,
   Alert,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -156,11 +157,15 @@ import { queueGuardText, queueSyncingLabel } from '../lib/teeShotsCopy';
 import { isQueueBlocked, useQueueGate } from '../lib/useQueueGate';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { useOnResume } from '../lib/useOnResume';
+import { useRepeatWhileFocused } from '../lib/useRepeatWhileFocused';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../theme';
 import { SearchScrollView } from '../components/KeyboardInset';
 import { NoticeText } from '../components/NoticeText';
+
+/** Hvor ofte siden henter på nytt mens arrangøren venter på de andre. */
+const WAITING_REFRESH_MS = 20_000;
 
 /**
  * Hvor en melding hører hjemme (#2578): rett under godkjenn-knappen til den
@@ -178,6 +183,12 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   useMarkVisitRead('gameFinish', gameId);
   const { userId } = useSession();
   const { bundle, loading, answered, refresh, notFound } = useGameBundle(gameId);
+  // Teller hver gang siden henter på nytt, så purretallet følger med (`useReminderPreview`).
+  const [lookedAgain, setLookedAgain] = useState(0);
+  const lookAgain = useCallback(async () => {
+    setLookedAgain((count) => count + 1);
+    await refresh();
+  }, [refresh]);
   // #3199: leses når siden åpnes, så avslutningen aldri venter på det. `null` før
   // svaret er kommet: da åpnes tavla, som viser vei.
   const inKnockout = bundle !== null && endsInKnockout(bundle, userId);
@@ -188,7 +199,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   );
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<{ text: string; at: NoticeAt } | null>(null);
+  const [notice, setNotice] = useState<{ text: string; at: NoticeAt; blocked?: boolean } | null>(null);
   // Her, ikke i linja nederst: den tegnes på nytt når arrangøren sendes tilbake til lista.
   useReadAloud(notice?.text ?? null);
   const [confirming, setConfirming] = useState(false);
@@ -244,6 +255,15 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   // avgjør hvor skjermen havner. Satt under render (React sitt mønster for
   // tilstand avledet av props), ikke i en effekt.
   if (confirming && !confirmable && !busy) setConfirming(false);
+
+  // Et avslag over knappen gjelder til det som manglet, er på plass. Siden henter på
+  // nytt av seg selv, så det kan skje uten et trykk. Var knappen aldri sperret
+  // (hentingen feilet, eller resten var i orden), står setningen.
+  if (notice?.at === 'list' && !busy && Boolean(notice.blocked) === confirmable) {
+    setNotice(confirmable ? null : { ...notice, blocked: true });
+  }
+
+  useRepeatWhileFocused(() => (busy || !gameActive ? undefined : lookAgain()), WAITING_REFRESH_MS);
 
   // #3174: matchene uten resultat kjenner bare serveren. Knappen venter ikke på
   // svaret, og uten svar står bekreft-steget som før.
@@ -643,6 +663,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
     <View style={[styles.fill, { backgroundColor: colors.bg }]}>
       <BottomBarLayout
         notice={notice?.at === 'list' ? notice.text : null}
+        onRefresh={lookAgain}
         bar={
           <>
             {noticeFor('list')}
@@ -729,7 +750,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
             <Text style={[styles.strongBody, { color: colors.onStrong }]}>
               {END_GAME_TEXT.allReady}
             </Text>
-            {game.leagueRoundId !== null ? <CardHoles gameId={gameId} onHoles={setHoles} /> : null}
+            {game.leagueRoundId !== null ? <CardHoles gameId={gameId} lookedAgain={lookedAgain} onHoles={setHoles} /> : null}
             {leagueLines ? (
               <Text style={[styles.strongBody, { color: colors.onStrong }]} testID="end-game-league-note">
                 {leagueLines}
@@ -950,7 +971,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
                 {noticeFor('withdraw-self')}
               </View>
             ) : null}
-            <ReminderPanel gameId={gameId} onHoles={setHoles} />
+            <ReminderPanel gameId={gameId} lookedAgain={lookedAgain} onHoles={setHoles} />
             {anyHolesLeft(holes, plan.missing.map((entry) => entry.player.userId)) ? (
               <View style={styles.noteBox}>
                 <Text style={[styles.note13, { color: colors.text }]} testID="end-game-holes-left">
@@ -1108,16 +1129,20 @@ function BottomBarLayout({
   bar,
   notice,
   gap = 6,
+  onRefresh,
   children,
 }: {
   bar: ReactNode;
   /** Det linja sier når et trykk gikk galt. */
   notice: string | null;
   gap?: number;
+  /** Dra ned for å hente på nytt. */
+  onRefresh?: () => Promise<void>;
   children: ReactNode;
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const [pulling, setPulling] = useState(false);
   const scroll = useRef<ScrollView>(null);
   const place = useFixedBar(scroll, notice);
   const bottom = (
@@ -1139,6 +1164,18 @@ function BottomBarLayout({
         ref={scroll}
         style={{ backgroundColor: colors.bg }}
         contentContainerStyle={[styles.scroll, { paddingBottom: place.fixed ? place.height + 16 : 0 }]}
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl
+              refreshing={pulling}
+              onRefresh={() => {
+                setPulling(true);
+                void onRefresh().finally(() => setPulling(false));
+              }}
+              tintColor={colors.primary}
+            />
+          ) : undefined
+        }
         testID="end-game-screen"
       >
         {children}
@@ -1378,20 +1415,37 @@ function ConfirmStep({
   );
 }
 
-/** Spør purreruta. Svaret går til `onAnswer`, og `ask` spør en gang til. */
-function useReminderPreview(gameId: string, onAnswer: (result: ReminderPreview) => void): () => Promise<void> {
+/**
+ * Spør purreruta. Svaret går til `onAnswer`, og `ask` spør en gang til. `lookedAgain`
+ * øker når siden henter runden på nytt; da spørres det også her. Feiler det, står det
+ * forrige svaret: ingen har trykket, og neste forsøk kommer av seg selv.
+ */
+function useReminderPreview(
+  gameId: string,
+  lookedAgain: number,
+  onAnswer: (result: ReminderPreview) => void,
+): () => Promise<void> {
   // Bare det siste svaret gjelder: en henting kan starte mens en annen er ute.
   const asked = useRef(0);
 
   // `.catch` fanger det datalaget ikke forutså: en skjerm som bare ble stående
   // tom ville vært den stille feilen guardrailen finnes for.
-  const ask = useCallback(async () => {
+  const fetchAnswer = useCallback(async (keepOnFailure: boolean) => {
     const mine = ++asked.current;
     const result = await fetchReminderPreview(gameId).catch(
       (): ReminderPreview => ({ ok: false, reason: 'remind_failed' }),
     );
-    if (mine === asked.current) onAnswer(result);
+    if (mine === asked.current && (result.ok || !keepOnFailure)) onAnswer(result);
   }, [onAnswer, gameId]);
+  const ask = useCallback(() => fetchAnswer(false), [fetchAnswer]);
+
+  // Det første svaret hentes ved fokus, også når feltet kommer til midt i ventingen.
+  const seen = useRef(lookedAgain);
+  useEffect(() => {
+    if (seen.current === lookedAgain) return;
+    seen.current = lookedAgain;
+    void fetchAnswer(true);
+  }, [lookedAgain, fetchAnswer]);
 
   // Ved hvert fokus, og når appen eller nettet kommer tilbake: arrangøren ber
   // noen åpne Tørny, og da skal tallet følge med. Ved blur forkastes svaret.
@@ -1408,9 +1462,18 @@ function useReminderPreview(gameId: string, onAnswer: (result: ReminderPreview) 
 }
 
 /** Hulltallene når alle har levert, og purrefeltet ikke står. Feiler lesingen, sies ingenting nytt. */
-function CardHoles({ gameId, onHoles }: { gameId: string; onHoles: (holes: HoleCounts | null) => void }) {
+function CardHoles({
+  gameId,
+  lookedAgain,
+  onHoles,
+}: {
+  gameId: string;
+  lookedAgain: number;
+  onHoles: (holes: HoleCounts | null) => void;
+}) {
   useReminderPreview(
     gameId,
+    lookedAgain,
     useCallback((result) => result.ok && onHoles(result.holes ?? null), [onHoles]),
   );
   return null;
@@ -1432,9 +1495,11 @@ function CardHoles({ gameId, onHoles }: { gameId: string; onHoles: (holes: HoleC
  */
 function ReminderPanel({
   gameId,
+  lookedAgain,
   onHoles,
 }: {
   gameId: string;
+  lookedAgain: number;
   /** Hulltallene fra samme svar, til radene over. Kalles ikke når spørringen feiler, så de siste står. */
   onHoles: (holes: HoleCounts | null) => void;
 }) {
@@ -1478,7 +1543,7 @@ function ReminderPanel({
     setAskProblem(describeReminderPreviewFailure(result.reason));
   }, [onHoles]);
 
-  const ask = useReminderPreview(gameId, applyPreview);
+  const ask = useReminderPreview(gameId, lookedAgain, applyPreview);
 
   /**
    * Purr, og hent antallet på nytt etterpå.
