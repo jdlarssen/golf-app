@@ -1011,6 +1011,7 @@ describe('declineTeamInviteCore', () => {
     ['had said yes, with a seat', { status: 'approved', decided_by_user_id: CAPTAIN_ID }, { accepted_at: '2026-06-01T10:00:00Z' }, false],
     ['had said yes before the team was approved', { status: 'approved', decided_by_user_id: MATE_ID }, { accepted_at: null }, false],
     ['had not answered, without a seat', { status: 'pending', decided_by_user_id: null }, null, true],
+    ['had not answered, with a seat from the organiser that is confirmed', { status: 'pending', decided_by_user_id: null }, { accepted_at: '2026-06-01T10:00:00Z' }, true],
   ])('#3192: a teammate who %s → the captain hears of a no: %o', async (_who, request, seat, saidNo) => {
     adminMock = buildSupabaseMock([
       PROFILE_OK,

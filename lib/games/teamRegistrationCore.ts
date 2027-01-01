@@ -897,8 +897,9 @@ export async function declineTeamInviteCore(
         game_name: game.name,
         withdrawn_player_name: declinerName,
         team_name: captainReq.team_name ?? req.team_name,
-        // Only a player with an account gets here, so never a guest.
-        ...(hasAcceptedTeamInvite(req, acceptedAt, false) ? {} : { said_no: true }),
+        // #3192: a request that still waits was never a yes, also when the
+        // organiser gave the player the seat. Never a guest: they have no account.
+        ...(req.status !== 'pending' && hasAcceptedTeamInvite(req, acceptedAt, false) ? {} : { said_no: true }),
       },
     }).catch((err) => console.error('[declineTeamInvite] notify failed', err));
   }
