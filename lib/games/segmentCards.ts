@@ -5,7 +5,7 @@ import type { GameMode } from '@/lib/scoring/modes/types';
 import { halfForRange, holeRangeForGame } from '@/lib/scoring/holeSegment';
 import { ownedScoresByPlayer, type FilledRosterRow } from './filledHoles';
 import { sameDayHalfHosts } from './segmentSibling';
-import type { SegmentCard } from './segmentSiblingRules';
+import { segmentCard, type SegmentCard } from './segmentSiblingRules';
 
 type AdminClient = ReturnType<typeof getAdminClient>;
 
@@ -34,12 +34,12 @@ export async function segmentCards(
     (from, to) =>
       admin
         .from('scores')
-        .select('game_id, user_id, hole_number, updated_at')
+        .select('game_id, user_id, hole_number, updated_at, client_updated_at')
         .in('game_id', ids)
         .not('strokes', 'is', null)
         .order('id')
         .range(from, to)
-        .returns<{ game_id: string; user_id: string; hole_number: number; updated_at: string }[]>(),
+        .returns<{ game_id: string; user_id: string; hole_number: number; updated_at: string; client_updated_at: string }[]>(),
     'segmentCards scores',
   );
 
@@ -54,11 +54,7 @@ export async function segmentCards(
     for (const player of active) {
       if (player.game_id !== host.id || player.submitted_at != null) continue;
       if (active.filter((p) => p.user_id === player.user_id).length > 1) continue;
-      const rows = owned.get(player.user_id) ?? [];
-      cards.set(player.user_id, {
-        filled: new Set(rows.map((row) => row.hole_number)),
-        newestAt: Math.max(...rows.map((row) => Date.parse(row.updated_at))),
-      });
+      cards.set(player.user_id, segmentCard(owned.get(player.user_id) ?? []));
     }
   }
   return cards;
@@ -74,6 +70,7 @@ export async function undeliveredFrontNineCards(
   game: Parameters<typeof sameDayHalfHosts>[1],
 ): Promise<Map<string, SegmentCard> | undefined> {
   if (halfForRange(holeRangeForGame(game)) !== 'back9' || game.tournament_id == null) return undefined;
-  const hosts = await sameDayHalfHosts(admin, game, 'front9');
+  // Nobody can enter a stroke in a game that is not active, so it is nothing to wait for.
+  const hosts = (await sameDayHalfHosts(admin, game, 'front9')).filter((host) => host.status === 'active');
   return hosts.length === 0 ? undefined : segmentCards(admin, hosts);
 }

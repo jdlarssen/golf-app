@@ -1,6 +1,7 @@
 import type { GameMode } from '@/lib/scoring/modes/types';
-import { halfForRange, rangeForSegment, type HoleRange, type RoundHalf } from '@/lib/scoring/holeSegment';
+import { FULL_ROUND, halfForRange, rangeForSegment, type HoleRange, type RoundHalf } from '@/lib/scoring/holeSegment';
 import { holeNumbersForRange } from './holeScope';
+import { enteredHoles, groupOrder } from './nextHole';
 
 // The pure half of the split-day sibling rules (#1441, #1466), split out of
 // `segmentSibling.ts` for #2752. That file reads the database with the admin
@@ -113,10 +114,29 @@ export function frontNineLeft(
   return holeNumbersForRange(rangeForSegment('front9')).filter((hole) => !played.has(hole));
 }
 
-/** An undelivered card for one half of the day: the holes with strokes, and when the newest was saved (`-Infinity` without any). */
-export type SegmentCard = { filled: ReadonlySet<number>; newestAt: number };
+/** An undelivered card for one half of the day: the holes with strokes, and when the phone entered each. */
+export type SegmentCard = {
+  filled: ReadonlyMap<number, number>;
+  /** When the newest stroke was saved, `-Infinity` without any. */
+  newestAt: number;
+};
 
-/** Whether the card for holes 1–9 still has an open hole. No card: nothing to wait for. */
-export function openFrontNine(card: SegmentCard | undefined): boolean {
-  return card != null && holeNumbersForRange(rangeForSegment('front9')).some((hole) => !card.filled.has(hole));
+/** {@link SegmentCard} from the strokes on the card. */
+export function segmentCard(
+  rows: readonly { hole_number: number; client_updated_at: string; updated_at: string }[],
+): SegmentCard {
+  return { filled: enteredHoles(rows), newestAt: Math.max(...rows.map((row) => Date.parse(row.updated_at))) };
+}
+
+/**
+ * Whether a full card for holes 10–18 still has holes 1–9 to play: the group
+ * went out on hole 10 and has one of them open. A group from hole 1 left that
+ * hole behind, often because the match was over, and it waits for nothing. No
+ * card: nothing to wait for. `groupOrder` says where the group started, from the
+ * phone's times: strokes entered without network get the server's time in a lump.
+ */
+export function awaitsFrontNine(front: SegmentCard | undefined, back: ReadonlyMap<number, number>): boolean {
+  if (front == null || holeNumbersForRange(rangeForSegment('front9')).every((hole) => front.filled.has(hole))) return false;
+  const day = groupOrder(holeNumbersForRange(FULL_ROUND), 'first_tee', new Map([...front.filled, ...back]));
+  return day[0] === rangeForSegment('back9').from;
 }
