@@ -422,6 +422,13 @@ describe('en medspiller som ikke har svart', () => {
     expect(screen.queryByTestId('team-page-note')).toBeNull();
   });
 
+  it('#3192: en arrangøren har satt på laget, blir stående: svaret står ikke på påmeldingen lenger', async () => {
+    show(captainView({ ...pending(), members: [{ ...member('Kari', 'pending'), hasSeat: true }] }));
+    const navigation = await renderPage();
+    expect(navigation.replace).not.toHaveBeenCalled();
+    expect(screen.getByTestId('team-page-member')).toBeTruthy();
+  });
+
   it('flytter ingenting når skjermen ikke står øverst lenger', async () => {
     show(pending());
     const navigation = { ...stackNavigation([{ name: 'Home' }, { name: 'TeamPage', params: { shortId: SHORT_ID } }]), popToTop: jest.fn() };
