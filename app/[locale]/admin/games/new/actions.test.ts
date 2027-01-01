@@ -1271,6 +1271,7 @@ describe('one press gives one round', () => {
   });
 
   it('two tries at once: players the other one wrote are no failure', async () => {
+    earlierRoundMock.mockResolvedValueOnce({ kind: 'same', regular: [], guests: [] });
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: false }, error: null },
       { data: { id: ID }, error: null },
@@ -1280,6 +1281,35 @@ describe('one press gives one round', () => {
     const { createAndPublishGame } = await import('./actions');
     await expect(createAndPublishGame(form())).rejects.toBeInstanceOf(RedirectError);
     expect(writes()).toEqual(['insert games', 'insert game_players']);
+  });
+
+  describe.each([
+    ['the try that made the round', () => {
+      supabaseMock = buildSupabaseMock([{ data: { is_admin: false }, error: null }, { data: { id: ID }, error: null }, taken]);
+      signIn('me');
+    }],
+    ['a second try', () => {
+      secondTry(taken);
+      earlierRoundMock.mockResolvedValueOnce({ kind: 'same', regular: [{ game_id: ID, user_id: 'u0' }], guests: [] });
+    }],
+    ['a second try that gets its own written', () => {
+      secondTry({ data: null, error: null });
+      earlierRoundMock.mockResolvedValueOnce({ kind: 'same', regular: [{ game_id: ID, user_id: 'u0' }], guests: [] });
+    }],
+  ])('another try writes the players at the same time as %s: the round is read again before anyone is told', (_label, start) => {
+    it.each([
+      ['differs', 'already_created'],
+      ['unusable', 'no_answer'],
+    ])('%s: nobody is told, and the form says %s', async (kind, error) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      start();
+      earlierRoundMock.mockResolvedValueOnce({ kind });
+      const { createAndPublishGame } = await import('./actions');
+      expect(await createAndPublishGame(form())).toEqual({ error });
+      expect(writes()).toEqual(['insert games', 'insert game_players']);
+      expect(notifyRosterInvitesMock).not.toHaveBeenCalled();
+      expect(sendPublishInvitesMock).not.toHaveBeenCalled();
+    });
   });
 
   it('the round has started: nothing is written or sent, and you land on it', async () => {
@@ -1296,7 +1326,7 @@ describe('one press gives one round', () => {
   it.each([
     ['differs', 'already_created'],
     ['draft', 'saved_as_draft'],
-    ['unusable', 'db_game'],
+    ['unusable', 'no_answer'],
   ])('the round that is there is %s: nothing is written or sent, and the form says %s', async (kind, error) => {
     secondTry();
     vi.spyOn(console, 'error').mockImplementation(() => {});

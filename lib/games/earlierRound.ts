@@ -14,7 +14,7 @@ export type EarlierRound<P> =
   | { kind: 'started' }
   /** The form publishes, and the round is a draft. */
   | { kind: 'draft' }
-  /** The round says something else than the form. */
+  /** The round says something else than the form, or is too old to be from the same try. */
   | { kind: 'differs' }
   /** Someone else's id, or a failed read. */
   | { kind: 'unusable' };
@@ -24,6 +24,11 @@ const NOT_COMPARED = new Set(['status', 'started_at']);
 const TIMES = new Set(['scheduled_tee_off_at', 'signup_deadline']);
 /** «Nå» is read just before the round is written. */
 const NOW_MS = 60_000;
+/**
+ * How long a round can be taken for the one this try would make. People are taken
+ * out of a round, or leave it, and a later try must not put them back.
+ */
+const SAME_TRY_MS = 10 * 60_000;
 
 /** `sent` is what a form writes; `stored` is the same value as the database gives it back. */
 function sameValue(column: string, stored: unknown, sent: unknown): boolean {
@@ -34,23 +39,6 @@ function sameValue(column: string, stored: unknown, sent: unknown): boolean {
   return isDeepStrictEqual(stored, JSON.parse(JSON.stringify(sent)));
 }
 
-/** The addresses that have a place in the round, and the ones that have an invitation. */
-async function readAddresses(gameId: string, playerIds: string[]) {
-  const admin = getAdminClient();
-  const [accounts, invitations] = await Promise.all([
-    playerIds.length > 0
-      ? admin.from('users').select('id, email').in('id', playerIds)
-      : { data: [], error: null },
-    admin.from('invitations').select('email').eq('game_id', gameId),
-  ]);
-  const error = accounts.error ?? invitations.error;
-  if (error || !accounts.data || !invitations.data) return { error };
-  return {
-    byPlayer: new Map(accounts.data.map((u) => [u.id, normalizeInviteEmail(u.email ?? '')])),
-    invited: invitations.data.map((i) => normalizeInviteEmail(i.email)),
-  };
-}
-
 /**
  * The round that already has the id a form sent: made by an earlier try whose
  * answer was lost, or by one that still runs. Only reads.
@@ -59,7 +47,8 @@ async function readAddresses(gameId: string, playerIds: string[]) {
  * guests, each in one go, and then it invites the `emails`. So a roster that is
  * empty, or holds exactly the players with an account, is one the first try did
  * not finish. Any other roster must hold every player as the form has them. A
- * player the form does not have must be one of the addresses.
+ * player the form does not have must be one of the addresses, and so must every
+ * address that has an invitation.
  *
  * Read with the service role, and only a round of the caller's own.
  */
@@ -75,21 +64,23 @@ export async function earlierRound<P extends PlayerRow>(params: {
 }): Promise<EarlierRound<P>> {
   const { id, userId, fields, regular, guests, teeOffNow, emails } = params;
   const admin = getAdminClient();
-  const [own, roster] = await Promise.all([
+  const [own, roster, invitations] = await Promise.all([
     admin.from('games').select('*').eq('id', id).eq('created_by', userId).maybeSingle(),
     admin
       .from('game_players')
-      .select('user_id, team_number, flight_number, tee_gender, tee_box_id')
+      .select('user_id, team_number, flight_number, tee_gender, tee_box_id, account:users!game_players_user_id_fkey(email)')
       .eq('game_id', id),
+    admin.from('invitations').select('email').eq('game_id', id),
   ]);
-  const error = own.error ?? roster.error;
-  if (error || !own.data || !roster.data) {
+  const error = own.error ?? roster.error ?? invitations.error;
+  if (error || !own.data || !roster.data || !invitations.data) {
     console.error('[earlierRound] the id cannot be used', { id, error });
     return { kind: 'unusable' };
   }
 
   const { status, created_at, scheduled_tee_off_at } = own.data;
   if (fields.status === 'scheduled' && status === 'draft') return { kind: 'draft' };
+  if (Date.now() - Date.parse(created_at) > SAME_TRY_MS) return { kind: 'differs' };
 
   // «Nå» is the moment of the first try, when the first try said «Nå» too.
   const bothNow =
@@ -110,26 +101,18 @@ export async function earlierRound<P extends PlayerRow>(params: {
 
   const rows = roster.data;
   const inForm = new Set([...regular, ...guests].map((p) => p.user_id));
-  const others = rows.filter((r) => !inForm.has(r.user_id));
-  let notReached: string[] = [];
-  if (emails.length > 0 && (started || others.length > 0)) {
-    const addresses = await readAddresses(id, rows.map((r) => r.user_id));
-    if (!addresses.byPlayer) {
-      console.error('[earlierRound] the addresses cannot be read', { id, error: addresses.error });
-      return { kind: 'unusable' };
-    }
-    const { byPlayer, invited } = addresses;
-    if (!others.every((r) => emails.includes(byPlayer.get(r.user_id) ?? ''))) return { kind: 'differs' };
-    const reached = new Set([...byPlayer.values(), ...invited]);
-    notReached = emails.filter((email) => !reached.has(email));
-  } else if (others.length > 0) {
+  const address = (r: (typeof rows)[number]) => normalizeInviteEmail(r.account?.email ?? '');
+  const invited = invitations.data.map((i) => normalizeInviteEmail(i.email));
+  const inEmails = (email: string) => emails.includes(email);
+  if (!rows.every((r) => inForm.has(r.user_id) || inEmails(address(r))) || !invited.every(inEmails)) {
     return { kind: 'differs' };
   }
 
   if (started) {
     // The start may have given the players other teams and flights.
     const there = new Set(rows.map((r) => r.user_id));
-    const complete = notReached.length === 0 && [...inForm].every((userId) => there.has(userId));
+    const reached = new Set([...rows.map(address), ...invited]);
+    const complete = [...inForm].every((userId) => there.has(userId)) && emails.every((e) => reached.has(e));
     return { kind: complete ? 'started' : 'differs' };
   }
 

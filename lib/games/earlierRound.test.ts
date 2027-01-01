@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAdminClientMock, type QueryOp } from '@/lib/supabase/testing/adminClientMock';
 
 /**
@@ -38,11 +38,10 @@ const fake = createAdminClientMock({
   respond: (op: QueryOp) => {
     if (fail === op.table) return { data: null, error: { message: 'down' } };
     if (op.table === 'games') return { data: round };
-    if (op.table === 'game_players') return { data: roster };
     // Every account has the address «<id>@example.test», with a capital as some do.
-    if (op.table === 'users') {
-      const ids = op.filters.find((f) => f.column === 'id')?.value as string[];
-      return { data: ids.map((id) => ({ id, email: `${id[0].toUpperCase()}${id.slice(1)}@example.test` })) };
+    if (op.table === 'game_players') {
+      const address = (id: string) => `${id[0].toUpperCase()}${id.slice(1)}@example.test`;
+      return { data: roster.map((p) => ({ ...p, account: { email: address(p.user_id as string) } })) };
     }
     if (op.table === 'invitations') return { data: invited.map((email) => ({ email })) };
     throw new Error(`unexpected ${op.table}`);
@@ -57,8 +56,12 @@ const look = (over: Partial<Parameters<typeof earlierRound>[0]> = {}) =>
     id: ID, userId: ME, fields: FIELDS, regular: [OLA, PER], guests: [GUEST], teeOffNow: false, emails: [], ...over,
   } as Parameters<typeof earlierRound>[0]);
 
+/** Half a minute after the first try. */
+const NOW = '2027-04-01T00:00:30Z';
+afterEach(() => vi.useRealTimers());
 beforeEach(() => {
   fake.reset();
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(NOW) });
   vi.spyOn(console, 'error').mockImplementation(() => {});
   fail = null;
   invited = [];
@@ -74,6 +77,39 @@ beforeEach(() => {
 describe('earlierRound', () => {
   it('the same round with the same players: nothing is missing', async () => {
     expect(await look()).toEqual({ kind: 'same', regular: [], guests: [] });
+  });
+
+  describe('after ten minutes it is another try', () => {
+    beforeEach(() => void vi.setSystemTime(new Date('2027-04-01T00:10:01Z')));
+
+    it.each([
+      ['with everyone', () => {}],
+      ['with nobody', () => void (roster = [])],
+      ['without the guest', () => void (roster = [OLA, PER])],
+      ['that is finished', () => void (round = { ...round, status: 'finished' })],
+    ])('a round %s is another one', async (_label, change) => {
+      change();
+      expect(await look()).toEqual({ kind: 'differs' });
+    });
+
+    it('a new round with tee-off «Nå» is not the one from before', async () => {
+      round = { ...round, status: 'finished', scheduled_tee_off_at: '2027-04-01T00:00:00+00:00' };
+      const fields = { ...FIELDS, scheduled_tee_off_at: '2027-04-01T00:10:01.000Z' } as never;
+      expect(await look({ fields, teeOffNow: true })).toEqual({ kind: 'differs' });
+    });
+
+    it('a draft is still a draft when the form publishes', async () => {
+      round = { ...round, status: 'draft' };
+      expect(await look()).toEqual({ kind: 'draft' });
+      expect(await look({ fields: { ...FIELDS, status: 'draft' } as never })).toEqual({ kind: 'differs' });
+    });
+  });
+
+  it('an invitation to an address the form does not have: the round is another one', async () => {
+    invited = ['Mona@example.test'];
+    expect(await look({ emails: ['mona@example.test', 'kari@example.test'] })).toMatchObject({ kind: 'same' });
+    expect(await look({ emails: ['kari@example.test'] })).toEqual({ kind: 'differs' });
+    expect(await look()).toEqual({ kind: 'differs' });
   });
 
   it('the first try got no further than the round: the whole roster is missing', async () => {
@@ -120,6 +156,7 @@ describe('earlierRound', () => {
     const fields = { ...FIELDS, scheduled_tee_off_at: '2027-05-01T08:03:20.000Z' } as never;
     expect(await look({ fields, teeOffNow: true })).toEqual({ kind: 'differs' });
     round = { ...round, created_at: '2027-05-01T08:00:01.123456+00:00' };
+    vi.setSystemTime(new Date('2027-05-01T08:03:20Z'));
     expect(await look({ fields, teeOffNow: true })).toMatchObject({ kind: 'same' });
     expect(await look({ fields })).toEqual({ kind: 'differs' });
   });
@@ -168,7 +205,7 @@ describe('earlierRound', () => {
     round = null;
     expect(await look()).toEqual({ kind: 'unusable' });
     expect(fake.ops.find((op) => op.table === 'games')?.filters).toContainEqual({ op: 'eq', column: 'created_by', value: ME });
-    for (const table of ['game_players', 'users', 'invitations']) {
+    for (const table of ['game_players', 'invitations']) {
       fail = table;
       round = { ...mine, status: 'active' };
       expect(await look({ emails: ['mona@example.test'] })).toEqual({ kind: 'unusable' });

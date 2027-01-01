@@ -75,7 +75,6 @@ vi.mock('@/lib/supabase/admin', () => ({
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
-import { inviteNoticeId } from '@/lib/notifications/inviteNoticeId';
 import { revalidateTag } from 'next/cache';
 import {
   addExistingPlayerToGameCore,
@@ -650,31 +649,39 @@ describe('`once`: the addresses of a new round, sent again by a second try', () 
     client.__fromCalls.some((c) => c.method === 'insert' && c.table === 'game_players');
 
   it('a known player is told once', async () => {
-    adminSupabaseMock = buildSupabaseMock([account, count(0), count(0)]);
+    adminSupabaseMock = buildSupabaseMock([account, count(0), count(0), count(0)]);
     const { client } = await invite([gameRow(), nobody], { once: true });
     expect(joined(client)).toBe(true);
     expect(notifyInvitedToGameMock).toHaveBeenCalledWith(expect.objectContaining({ once: true }));
   });
 
-  it('a known player who has been told and has left the round is not put back', async () => {
-    adminSupabaseMock = buildSupabaseMock([account, count(0), count(1)]);
+  it.each([
+    ['was told', [count(0), count(0), count(1)]],
+    ['was invited before the account was made', [count(1), count(0), count(0)]],
+  ])('a known player who %s and has left the round is not put back', async (_label, reached) => {
+    adminSupabaseMock = buildSupabaseMock([account, ...reached]);
     const { client, result } = await invite([gameRow(), nobody], { once: true });
     expect(result).toEqual({ ok: true, kind: 'added', email: 'ny@example.com' });
     expect(joined(client)).toBe(false);
     expect(notifyInvitedToGameMock).not.toHaveBeenCalled();
-    // The notification of this round, not of one that was deleted.
-    const asked = adminSupabaseMock.__fromCalls.find((c) => c.table === 'notifications' && c.method === 'eq');
-    expect(asked?.args).toEqual(['id', inviteNoticeId(GAME_ID, MADE, RECIPIENT_ID)]);
+    const asked = (table: string) =>
+      adminSupabaseMock.__fromCalls.filter((c) => c.table === table && c.method !== 'select').map((c) => [c.method, ...c.args]);
+    // Any invitation to the address, accepted or not.
+    expect(asked('invitations')).toEqual([['eq', 'game_id', GAME_ID], ['filter', 'email', 'imatch', expect.any(String)]]);
+    // Any notification of this round, not of one that was deleted.
+    expect(asked('notifications')).toEqual([
+      ['eq', 'kind', 'invite'], ['eq', 'user_id', RECIPIENT_ID], ['eq', 'payload->>game_id', GAME_ID], ['gte', 'created_at', MADE],
+    ]);
   });
 
   it('when it cannot be read who has been told, nobody is put in or told', async () => {
-    adminSupabaseMock = buildSupabaseMock([account, count(0), { data: null, error: { message: 'down' } }]);
+    adminSupabaseMock = buildSupabaseMock([account, count(0), count(0), { data: null, error: { message: 'down' } }]);
     await expect(invite([gameRow(), nobody], { once: true })).rejects.toBeTruthy();
     expect(notifyInvitedToGameMock).not.toHaveBeenCalled();
   });
 
   it.each([
-    ['a known player', account, [count(1), count(0)], [count(0), count(0)]],
+    ['a known player', account, [count(0), count(1), count(0)], [count(0), count(0), count(0)]],
     ['an unknown address', nobody, [count(1)], [count(0)]],
   ])('the round is full because the first try filled it: %s who is in is no failure', async (_label, who, reached, not) => {
     const game = gameRow({ game_mode: 'best_ball' });

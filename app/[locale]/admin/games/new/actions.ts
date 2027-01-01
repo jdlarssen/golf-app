@@ -59,6 +59,8 @@ export type CreateGameErrorCode =
   // An earlier try made the round, and it says something else than the form.
   | 'already_created'
   | 'saved_as_draft'
+  // The round is there, and it could not be read.
+  | 'no_answer'
   // #3019: the word filter or the 120-character cap on the name (0259).
   | TextGuardError;
 
@@ -88,7 +90,7 @@ export async function createAndPublishGame(
  * the round. A second press, or a try after a lost answer, finds the round from the
  * first (`earlierRound`): it gets what the first try did not get to, and nobody is
  * told twice. A round that has started is left as it is, and so is one that says
- * something else than the form.
+ * something else than the form, or that is more than ten minutes old.
  */
 async function createGameInternal(
   formData: FormData,
@@ -429,24 +431,31 @@ async function createGameInternal(
     mode === 'publish' && !tournamentId ? parseInviteEmailList(formData.getAll('invite_email')) : [];
   let missing = { regular: regularRows, guests: guestRows };
   let started = false;
-  if (!made) {
+  /** Reads the round another try made. An error when this one is not to go on with it. */
+  const readEarlier = async (): Promise<CreateGameErrorCode | null> => {
     const earlier = await earlierRound({
       id: game.id,
       userId,
       fields,
-      ...missing,
+      regular: regularRows,
+      guests: guestRows,
       teeOffNow: formData.get('tee_off_now') === '1',
       emails,
     });
-    if (earlier.kind === 'unusable') return { error: 'db_game' };
-    if (earlier.kind === 'differs') return { error: 'already_created' };
-    if (earlier.kind === 'draft') return { error: 'saved_as_draft' };
+    if (earlier.kind === 'unusable') return 'no_answer';
+    if (earlier.kind === 'differs') return 'already_created';
+    if (earlier.kind === 'draft') return 'saved_as_draft';
     started = earlier.kind === 'started';
     missing = earlier.kind === 'same' ? earlier : { regular: [], guests: [] };
+    return null;
+  };
+  if (!made) {
+    const error = await readEarlier();
+    if (error) return { error };
   }
 
   // Each insert is all or nothing, so a player who is there already means that
-  // another try of the same round wrote them all.
+  // another try of the same round wrote its players. The round is read again below.
   const failed = (error: { code?: string } | null) => error && !(id && error.code === '23505');
   // Tom regularRows-insert beholdes for en ny runde (PostgREST no-op) så flyten er
   // identisk med før-#1009 når ingen gjester finnes.
@@ -455,6 +464,7 @@ async function createGameInternal(
     gpError = (await supabase.from('game_players').insert(missing.regular)).error;
   }
   const regularWritten = gpError === null;
+  const wroteToEarlier = !made && missing.regular.length + missing.guests.length > 0;
   if (!failed(gpError) && missing.guests.length > 0) {
     gpError = (await getAdminClient().from('game_players').insert(missing.guests)).error;
   }
@@ -491,6 +501,13 @@ async function createGameInternal(
       });
     }
     return { error: 'db_players' };
+  }
+
+  // Another try has been at the players too: nobody is told before the round is
+  // known to have the ones in the form.
+  if (wroteToEarlier || !regularWritten || gpError) {
+    const error = await readEarlier();
+    if (error) return { error };
   }
 
   // #2445: a draft notifies nobody; publishing sends the roster its `invite`

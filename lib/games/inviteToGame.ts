@@ -10,7 +10,6 @@ import { isKnockoutPlayerTwice, KNOCKOUT_PLAYER_TWICE } from '@/lib/knockout/bal
 import { getInviteEligibleIds } from '@/lib/games/inviteEligibility';
 import { findForeignGuestIds } from '@/lib/games/guestOwnership';
 import { joinTeeGenders } from '@/lib/games/joinTeeGenders';
-import { inviteNoticeId } from '@/lib/notifications/inviteNoticeId';
 import { notifyInvitedToGame } from '@/lib/notifications/notifyInvitedToGame';
 import { sendInviteNotification } from '@/lib/mail/inviteNotification';
 import {
@@ -253,9 +252,10 @@ function onceInvitationId(gameId: string, email: string): string {
 }
 
 /**
- * True when an earlier try reached the address (`once`): it has its place or its
- * invitation, or its player has been told. A player who was told and is not in
- * the round has left it, and is not put back. A failed read throws.
+ * True when an earlier try reached the address (`once`): it has an invitation,
+ * accepted or not, or its player has a place or has been told. A player who was
+ * reached and is not in the round has left it, and is not put back. A failed read
+ * throws.
  */
 async function reachedBefore(args: {
   game: GameSnapshot;
@@ -265,12 +265,22 @@ async function reachedBefore(args: {
   const { game, email, userId } = args;
   const admin = getAdminClient();
   const head = { count: 'exact', head: true } as const;
-  const answers = userId
-    ? await Promise.all([
-        admin.from('game_players').select('user_id', head).eq('game_id', game.id).eq('user_id', userId),
-        admin.from('notifications').select('id', head).eq('id', inviteNoticeId(game.id, game.created_at, userId)),
-      ])
-    : [await admin.from('invitations').select('id', head).eq('id', onceInvitationId(game.id, email))];
+  const answers = await Promise.all([
+    admin.from('invitations').select('id', head).eq('game_id', game.id).filter('email', 'imatch', emailMatchPattern(email)),
+    ...(userId
+      ? [
+          admin.from('game_players').select('user_id', head).eq('game_id', game.id).eq('user_id', userId),
+          admin
+            .from('notifications')
+            .select('id', head)
+            .eq('kind', 'invite')
+            .eq('user_id', userId)
+            .eq('payload->>game_id', game.id)
+            // A round made again with the same id is another round.
+            .gte('created_at', game.created_at),
+        ]
+      : []),
+  ]);
   for (const { error } of answers) if (error) throw error;
   return answers.some(({ count }) => (count ?? 0) > 0);
 }
