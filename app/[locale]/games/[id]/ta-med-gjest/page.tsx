@@ -17,6 +17,7 @@ import { releaseFormerGuests } from '@/lib/games/formerGuests';
 import { guestsToBring } from '@/lib/games/myGuests';
 import { TEE_EMBED } from '@/lib/games/joinTeeGenders';
 import { isRosterLocked } from '@/lib/games/status';
+import { clampGenderToTee } from '@/lib/games/clampGenderToTee';
 import { teeAvailabilityOf } from '@/lib/games/teeChoice';
 import type { TeeBoxRatings } from '@/lib/games/teeRating';
 import { formatHcpDisplay } from '@/lib/handicap/signFormat';
@@ -164,6 +165,9 @@ export default async function BringGuestPage({
   }
 
   const isManual = game.registration_mode === 'manual_approval';
+  const avail = teeAvailabilityOf(game.tee_boxes ?? null);
+  // #3174: the category the guest plays with here, as the form said, not their own.
+  const guestTee = guest && clampGenderToTee(guest.tee, avail, null);
   const [earlierGuests] = guest
     ? [null]
     : await Promise.all([guestsToBring(userId, id), releaseFormerGuests(id)]);
@@ -215,9 +219,9 @@ export default async function BringGuestPage({
               meta: t('guestMeta', {
                 hcp: guest.hcpIndex == null ? '–' : formatHcpDisplay(guest.hcpIndex, locale),
                 tee: tPlayers(
-                  guest.tee === 'D'
+                  guestTee === 'D'
                     ? 'guestForm.teeLadies'
-                    : guest.tee === 'J'
+                    : guestTee === 'J'
                       ? 'guestForm.teeJuniors'
                       : 'guestForm.teeMens',
                 ),
@@ -231,7 +235,7 @@ export default async function BringGuestPage({
             <BringGuestForm
               action={bringGuest.bind(null, id)}
               earlierGuests={earlierGuests}
-              avail={teeAvailabilityOf(game.tee_boxes ?? null)}
+              avail={avail}
               notRatedTitle={tTeams('categoryNotRated')}
             />
             {isManual && (

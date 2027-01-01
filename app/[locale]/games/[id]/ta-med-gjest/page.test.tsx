@@ -191,6 +191,15 @@ describe('/games/[id]/ta-med-gjest', () => {
         expect(sent()).toEqual({ guest_name: 'Anna', guest_hcp: '22', guest_tee: 'D' });
       });
 
+      // The card says what the form said: the category the guest plays with here.
+      it.each<[string, object, string]>([
+        ['a tee for men only', MEN, 'HCP 24,6 · Herre'],
+        ['a tee with both', { ...MEN, ...LADIES }, 'HCP 24,6 · Dame'],
+      ])('the card on %s', async (_label, tee, says) => {
+        await open([], [hilde], tee);
+        expect(screen.getByTestId('bring-guest-card')).toHaveTextContent(says);
+      });
+
       it('the player chooses the one shown: then that one is stored', async () => {
         await open([ANNA], [], MEN);
         correct();
