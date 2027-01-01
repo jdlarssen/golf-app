@@ -3,6 +3,9 @@ import { getServerClient } from '@/lib/supabase/server';
 import { requireAdminOrClubAdminOfCup } from '@/lib/admin/auth';
 import { CupManagement } from './CupManagement';
 
+// #3174: matches their round started without are started after the answer.
+export const maxDuration = 60;
+
 type Params = Promise<{ id: string }>;
 type SearchParams = Promise<{ error?: string | string[]; status?: string | string[] }>;
 

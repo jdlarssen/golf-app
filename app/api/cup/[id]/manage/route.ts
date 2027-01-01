@@ -15,6 +15,9 @@ import { startLeftBehindMatches } from '@/lib/cup/startLeftBehindMatches';
 //   GET 200 AppCupManageView · 401 unauthorized · 403 not_manager · 404 not_found
 //       500 load_failed
 
+// #3174: matches their round started without are started after the answer.
+export const maxDuration = 60;
+
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function GET(request: NextRequest, ctx: RouteContext) {
