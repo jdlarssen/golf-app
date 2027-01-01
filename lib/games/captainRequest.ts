@@ -20,6 +20,8 @@ export type CaptainRequestError =
   | 'request_rejected'
   | 'organiser_must_add'
   | 'already_registered'
+  | 'request_waiting'
+  | 'team_invite_waiting'
   | 'blocked_word'
   | 'db_error';
 
@@ -94,6 +96,8 @@ export async function openCaptainRequest(input: {
   if (!old) return 'already_registered';
   if (!isClosedInvitation(old)) {
     const answer = await oldRequestAnswer(old, 'submitTeamRegistration');
+    if (answer === 'waits') return 'request_waiting';
+    if (answer === 'invited') return 'team_invite_waiting';
     return answer === 'stands' ? 'already_registered' : answer;
   }
 
@@ -108,7 +112,7 @@ export async function openCaptainRequest(input: {
   try {
     expectAffected(reopened, 'submitTeamRegistration/reopen');
   } catch (err) {
-    if (err instanceof NoRowsAffectedError) return 'already_registered';
+    if (err instanceof NoRowsAffectedError) return status === 'pending' ? 'request_waiting' : 'already_registered';
     throw err;
   }
 

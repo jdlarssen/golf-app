@@ -661,7 +661,7 @@ async function writeRequest(
     const reopened = await reopenWithdrawnRequest(gameId, userId, message);
     if (reopened !== 'not_withdrawn') return reopened;
     const answer = await readOldRequestAnswer(gameId, userId, 'requestApproval');
-    return answer === 'stands' ? 'already_requested' : answer;
+    return answer === 'stands' || answer === 'waits' || answer === 'invited' ? 'already_requested' : answer;
   }
   // AGENTS.md trap 2: an insert that returns no row is a failure, not a success.
   if (!inserted?.id) {

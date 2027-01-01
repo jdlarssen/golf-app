@@ -209,6 +209,8 @@ describe('lagpåmeldingen (#2840)', () => {
   it.each([
     ['request_rejected', 'request_rejected'],
     ['organiser_must_add', 'organiser_must_add'],
+    ['request_waiting', 'request_waiting'],
+    ['team_invite_waiting', 'team_invite_waiting'],
     ['noe_nytt', 'already_registered'],
   ])('#3192: `reason` %s går foran koden de eldre byggene leser, når appen kjenner den', async (reason, read) => {
     respondWith(409, { error: 'already_registered', reason });

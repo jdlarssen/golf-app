@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { refusalBody } from '@/lib/api/refusalBody';
 import { getClientIp } from '@/lib/admin/rateLimit';
 import { authenticatedUserId } from '@/lib/api/appAuth';
 import { getCaptainDisplayName } from '@/app/[locale]/signup/[shortId]/team/captainLookup';
@@ -306,6 +307,9 @@ function teamFailure(error: TeamRegistrationError | TeamInviteAnswerError) {
     case 'mode_does_not_support_teams':
     case 'profile_incomplete':
       return conflict(error);
+    case 'request_waiting':
+    case 'team_invite_waiting':
+      return NextResponse.json(refusalBody(error), { status: 409 });
     case 'request_rejected':
     case 'organiser_must_add':
       return refusedWithReason('already_registered', error);

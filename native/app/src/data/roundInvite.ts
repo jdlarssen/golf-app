@@ -17,7 +17,8 @@
 //        429 { error: 'rate_limited' } · 500 { error: 'db_error' }
 //   #3192: et nei på `request` eller `team` kan ha `reason` ved siden av `error`:
 //   `request_rejected` (arrangøren har avslått deg) eller `organiser_must_add` (hen må
-//   legge deg til igjen). `error` er koden eldre bygg viser, og en ukjent `reason` hoppes over.
+//   legge deg til igjen), og på `team` også `request_waiting` eller `team_invite_waiting`.
+//   `error` er koden eldre bygg viser, og en ukjent `reason` hoppes over.
 //   `seats` og `canCancelRequest` kom med #2837. Et svar uten dem (en eldre server)
 //   leses som ingen plasser og ingen «Trekk forespørselen».
 //
@@ -201,8 +202,8 @@ function readTeamSignup(value: unknown): AppTeamSignup | null {
 }
 
 /** #3192: `reason` når appen kjenner den, ellers `error`. */
-function refusalCode({ error, reason }: Record<string, unknown>): unknown {
-  return reason === 'request_rejected' || reason === 'organiser_must_add' ? reason : error;
+function refusalCode({ error, reason }: Record<string, unknown>, known: ReadonlySet<unknown>): unknown {
+  return known.has(reason) ? reason : error;
 }
 
 async function answer(
@@ -222,7 +223,7 @@ async function answer(
   }
   if (call.status === 401) return { ok: false, reason: 'unauthorized' };
   if (call.status === 404) return { ok: false, reason: 'not_found' };
-  const error = refusalCode(call.body);
+  const error = refusalCode(call.body, REFUSAL_CODES);
   return REFUSAL_CODES.has(error)
     ? { ok: false, reason: error as RoundInviteRefusal }
     : { ok: false, reason: 'db_error' };
@@ -264,6 +265,8 @@ export type TeamSignupRefusal =
   | 'signup_closed'
   | 'game_full'
   | 'already_registered'
+  | 'request_waiting'
+  | 'team_invite_waiting'
   | 'wrong_type'
   | 'wrong_mode'
   | 'mode_does_not_support_teams'
@@ -291,6 +294,8 @@ const TEAM_REFUSALS: Record<TeamSignupRefusal, true> = {
   signup_closed: true,
   game_full: true,
   already_registered: true,
+  request_waiting: true,
+  team_invite_waiting: true,
   wrong_type: true,
   wrong_mode: true,
   mode_does_not_support_teams: true,
@@ -344,7 +349,7 @@ async function teamAnswer(shortId: string, body: Record<string, unknown>): Promi
   }
   if (call.status === 401) return { ok: false, reason: 'unauthorized' };
   if (call.status === 404) return { ok: false, reason: 'not_found' };
-  const error = refusalCode(call.body);
+  const error = refusalCode(call.body, TEAM_REFUSAL_CODES);
   return TEAM_REFUSAL_CODES.has(error)
     ? { ok: false, reason: error as TeamSignupRefusal }
     : { ok: false, reason: 'db_error' };

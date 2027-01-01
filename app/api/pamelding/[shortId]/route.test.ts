@@ -746,6 +746,8 @@ describe('POST /api/pamelding/[shortId]: the team intents (#2840)', () => {
     ['game_full', 409, { error: 'game_full' }],
     ['already_registered', 409, { error: 'already_registered' }],
     // #3192: older app builds read `error`, newer ones `reason` as well.
+    ['request_waiting', 409, { error: 'already_registered', reason: 'request_waiting' }],
+    ['team_invite_waiting', 409, { error: 'already_registered', reason: 'team_invite_waiting' }],
     ['request_rejected', 409, { error: 'already_registered', reason: 'request_rejected' }],
     ['organiser_must_add', 409, { error: 'already_registered', reason: 'organiser_must_add' }],
     ['wrong_type', 409, { error: 'wrong_type' }],

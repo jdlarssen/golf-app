@@ -7480,6 +7480,8 @@
       "signup_closed": "Påmeldingen er stengt. Arrangøren gjør de siste justeringene.",
       "cup_round": "Påmeldingen er stengt. Runden hører til en cup, og arrangøren velger spillerne der.",
       "already_registered": "Du er allerede påmeldt dette spillet.",
+      "request_waiting": "Forespørselen din venter på arrangøren.",
+      "team_invite_waiting": "En kaptein vil ha deg med på laget sitt. Svar på invitasjonen først.",
       "already_requested": "Du har allerede sendt en forespørsel.",
       "request_rejected": "Arrangøren har sagt nei til forespørselen din.",
       "organiser_must_add": "Arrangøren må legge deg til i runden igjen.",
