@@ -229,6 +229,7 @@ export async function readBroughtGuestsInGame(
 export type MyBroughtGuest = BroughtGuest & {
   /** Signert WHS-index (plusshandicap negativ). */
   hcpIndex: number | null;
+  /** The guest's own category, not clamped to the round's tee. */
   tee: GuestTee;
 };
 
@@ -281,7 +282,7 @@ export async function readMyBroughtGuest(
     guest: {
       ...toBroughtGuest({ ...row, users: u ? { ...u, email: null } : null }),
       hcpIndex: u?.hcp_index ?? null,
-      // The guest's profile carries the category the form chose (createGuestUser).
+      // The guest's own category. The round's tee may not rate it, so the page clamps it (#3174).
       tee: u?.level === 'junior' ? 'J' : u?.gender === 'ladies' ? 'D' : 'M',
     },
   };
