@@ -50,6 +50,7 @@ function model(opts: {
   teamMode?: boolean;
   /** Slagene på enheten; uten dem har alle ført alle 18 hull. */
   scores?: LocalScore[];
+  frontNine?: ReadonlyMap<number, number>;
 }) {
   const players = opts.players ?? [homePlayer({ userId: ME }), homePlayer({ userId: 'mate' })];
   const scores = opts.scores ?? players.flatMap((p) => holeScores(GAME, p.userId, 18, 4));
@@ -64,6 +65,7 @@ function model(opts: {
     canSubmit: opts.canSubmit ?? true,
     missing: opts.missing ?? 0,
     teamMode: opts.teamMode ?? false,
+    frontNine: opts.frontNine,
   });
 }
 
@@ -226,6 +228,28 @@ describe('buildRoundDoneModel — delt cup-dag', () => {
     });
     expect(back?.lastHole).toBe(18);
     expect(back?.flight).toEqual([expect.objectContaining({ kind: 'missing', holes: [18], firstHole: 18 })]);
+  });
+
+  // #3174: kortet sier hvor gruppa sluttet. Tidene på slagene sier hvor den startet.
+  describe('siste hull gruppa spilte', () => {
+    const at = (hour: number) => `2026-09-01T${String(hour).padStart(2, '0')}:00:00.000Z`;
+    const nine = (from: number, hour: number) =>
+      holeScores(GAME, ME, 9, 4).map((score, i) => ({ ...score, holeNumber: from + i, clientUpdatedAt: at(hour) }));
+    const front = (hour: number) => new Map(Array.from({ length: 9 }, (_, i) => [i + 1, Date.parse(at(hour))]));
+    const back = { game: { holeRange: { from: 10, to: 18 } }, players: [homePlayer({ userId: ME })], scores: nine(10, 10) };
+
+    it.each([
+      ['hull 1–9 sist', 12, 9],
+      ['hull 1–9 først', 8, 18],
+    ])('delt cup-dag, %s', (_what, hour, last) => {
+      expect(model({ ...back, frontNine: front(hour) })?.lastHole).toBe(last);
+    });
+
+    it('18 hull i ett spill, startet på hull 10', () => {
+      const players = [homePlayer({ userId: ME })];
+      expect(model({ players, scores: [...nine(10, 10), ...nine(1, 12)] })?.lastHole).toBe(9);
+      expect(model({ players, scores: [...nine(1, 10), ...nine(10, 12)] })?.lastHole).toBe(18);
+    });
   });
 });
 

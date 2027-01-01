@@ -15,6 +15,7 @@
 // har regnet ut radene og summene før den spør.
 import { nextHoleOrder } from '../../../../lib/cup/matchStanding';
 import { isSingleFlightGame } from '../../../../lib/games/flightScope';
+import { enteredHoles, groupOrder } from '../../../../lib/games/nextHole';
 import {
   flightRoundStatus,
   roundDoneHeadline,
@@ -30,8 +31,8 @@ import { formatNameList, shortDisplayName, shortDisplayNames } from './display';
 import { liveStanding } from './homeHero';
 import { findInRoster, resolveFlight, toRoster } from './roster';
 import type { ScorecardRow } from './scorecardRows';
-import { cardModeFor, lockedHolesFor } from './teamPlay';
-import { gameHoleNumbers, gameLastHole } from './segmentRound';
+import { cardModeFor, lockedHolesFor, myTeamCaptainId } from './teamPlay';
+import { gameHoleNumbers } from './segmentRound';
 import { SHORT_LABELS, termText } from './strokeTermText';
 
 /**
@@ -61,7 +62,7 @@ export const ROUND_DONE_TEXT = {
   openHole: 'Åpne hull',
 } as const;
 
-/** «Hull 18 · runden er ferdig». Siste hull er spillets (#2752). */
+/** «Hull 18 · runden er ferdig». Hull 9 når gruppa startet på hull 10 (#3174). */
 export function roundDoneKicker(lastHole: number): string {
   return `Hull ${lastHole} · runden er ferdig`;
 }
@@ -80,7 +81,7 @@ export type RoundDoneFlightRow =
   | { kind: 'missing'; userId: string; name: string; holes: number[]; firstHole: number };
 
 export interface RoundDoneModel {
-  /** Siste hull i spillet: 18, eller 9 i første halvdel av en delt cup-dag. */
+  /** Hullet gruppa sluttet på: 18, eller 9 når den startet på hull 10 (#3174). */
   lastHole: number;
   greetingName: string;
   headline: { kind: RoundDoneHeadline; value: number };
@@ -112,6 +113,8 @@ export function buildRoundDoneModel(opts: {
   canSubmit: boolean;
   missing: number;
   teamMode: boolean;
+  /** Hull 1–9 i det andre spillet på en delt cup-dag, med tiden for hvert slag (#3174). */
+  frontNine?: ReadonlyMap<number, number> | null;
 }): RoundDoneModel | null {
   const { bundle, userId, totals } = opts;
   if (!opts.canSubmit || opts.missing > 0) return null;
@@ -138,7 +141,7 @@ export function buildRoundDoneModel(opts: {
     opts.revealActive || opts.teamMode ? null : liveStanding(bundle, opts.scores, userId);
 
   return {
-    lastHole: gameLastHole(bundle.game),
+    lastHole: lastHolePlayed(opts, myTeamCaptainId(roster, userId)),
     greetingName: shortDisplayName(me.player),
     headline,
     birdies: countRoundAchievements(holes).birdie,
@@ -148,6 +151,21 @@ export function buildRoundDoneModel(opts: {
     worst,
     flight: flightRows(opts),
   };
+}
+
+/**
+ * #3174: det siste hullet på kortet i rekkefølgen gruppa spilte. Hvor den startet, sier
+ * `groupOrder`, nettets regel. Kortet er fullt, så mine egne slag er nok.
+ */
+function lastHolePlayed(opts: Parameters<typeof buildRoundDoneModel>[0], captainId: string | null): number {
+  const { game } = opts.bundle;
+  const mine = opts.scores.filter((s) => s.strokes != null && (s.userId === opts.userId || s.userId === captainId));
+  const entered = new Map([
+    ...(opts.frontNine ?? []),
+    ...enteredHoles(mine.map((s) => ({ hole_number: s.holeNumber, client_updated_at: s.clientUpdatedAt }))),
+  ]);
+  const holes = [...(opts.frontNine?.keys() ?? []), ...gameHoleNumbers(game)].sort((a, b) => a - b);
+  return groupOrder(holes, game.startType ?? 'first_tee', entered).at(-1)!;
 }
 
 function statusOf(bundle: GameBundle, localScores: readonly LocalScore[], mateIds: string[]) {

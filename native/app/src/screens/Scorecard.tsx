@@ -130,6 +130,7 @@ import {
   gameHoleNumbers,
   gameLastHole,
   isDerivedGame,
+  roundHole,
 } from '../lib/segmentRound';
 import { bridgeLabel, EMPTY_HOLE_IN_MATCH, GROUP_HOLES_LABEL, TICKET_TEXT, WHOLE_ROUND_NOTICE } from '../lib/ticketCopy';
 import { isScoringSupported } from '../lib/formatGate';
@@ -504,6 +505,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     canSubmit: canSubmit && !frontUnknown,
     missing,
     teamMode: sharedHoles,
+    frontNine: wholeRound ? frontNine.entered : null,
   });
   const barHeight = bar.height || roundDoneBarHeight(insets.bottom);
   const showBar = roundDone != null && barShown && bar.fixed;
@@ -536,7 +538,8 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     openOrReturn(navigation, 'Hole', {
       gameId: holeGameId,
       holeNumber,
-      ...bundleHoleHeader(bundle),
+      // Det andre spillet på en delt cup-dag har sin egen topp.
+      ...(holeGameId === gameId ? bundleHoleHeader(bundle) : {}),
     });
 
   // «Ført av» (eierens svar 2026-09-29): før levering, og bare når noen andre
@@ -965,9 +968,11 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   // #3174: hullsiden er åpen for dem i gruppa som ikke har levert. Dette er veien dit.
   const groupHole = groupHoleLeft(bundle, localScores, userId);
 
-  const doneBar = (
+  // #3174: startet gruppa på hull 10, er siste hull i det andre spillet.
+  const last = roundHole(bundle, roundDone?.lastHole ?? gameLastHole(bundle.game));
+  const doneBar = last && (
     <RoundDoneBar
-      lastHole={gameLastHole(bundle.game)}
+      lastHole={last.holeNumber}
       onReview={() =>
         scrollRef.current?.scrollTo({
           y: reviewScrollTop({
@@ -980,7 +985,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
           animated: !reduceMotion.current,
         })
       }
-      onBack={() => openHole(gameLastHole(bundle.game))}
+      onBack={() => openHole(last.holeNumber, last.gameId)}
       onHeight={bar.onBarHeight}
       inPage={!bar.fixed}
     />

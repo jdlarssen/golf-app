@@ -10,21 +10,28 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { loadCardBundle, type CardBundle } from '../data/homeHero';
 import { refreshGameBundle, type GameBundle } from '../data/gameBundle';
+import { enteredHoles } from '../../../../lib/games/nextHole';
 import { toRoster } from './roster';
 import { cardModeFor, filledHolesForOwner, foldLocalScores, myTeamCaptainId } from './teamPlay';
 import { useScoreCatchUp, type ScoresState } from './useScoreCatchUp';
 
-/** Hullene med slag på kortet mitt i spillet, lest på samme måte som hullsiden. */
-function myFilledHoles(card: CardBundle, userId: string): number[] {
+/** Hullene med slag på kortet mitt i spillet, lest på samme måte som hullsiden, og når hvert slag ble ført. */
+function myFilledHoles(card: CardBundle, userId: string): Map<number, number> {
   const roster = toRoster(card.bundle.players);
   const mode = cardModeFor(card.bundle.game);
   const scores = foldLocalScores(card.scores, roster, mode);
-  return filledHolesForOwner(scores, mode, userId, myTeamCaptainId(roster, userId));
+  const mine = filledHolesForOwner(scores, mode, userId, myTeamCaptainId(roster, userId));
+  const times = enteredHoles(
+    scores.filter((s) => s.strokes != null).map((s) => ({ hole_number: s.holeNumber, client_updated_at: s.clientUpdatedAt })),
+  );
+  return new Map(mine.map((hole) => [hole, times.get(hole) ?? NaN]));
 }
 
 export interface SegmentSiblingHoles {
   /** Hullene jeg har ført i den andre halvdelen. `null` uten søsken, og til halvdelen er lest. */
   filled: readonly number[] | null;
+  /** `filled` med tiden for hvert slag: den sier hvilken halvdel gruppa spilte først. */
+  entered: ReadonlyMap<number, number> | null;
   /**
    * `filled` når slagene der er hentet, ellers `null`. En annen telefon kan ha ført
    * dem, så det som ligger her, er ikke nok til å si at et hull er tomt.
@@ -41,12 +48,15 @@ export interface SegmentSiblingHoles {
  */
 export function useSegmentSibling(bundle: GameBundle | null, userId: string): SegmentSiblingHoles {
   const siblingId = bundle?.segmentSibling?.gameId ?? null;
-  const [shown, setShown] = useState<{ id: string; filled: number[] } | null>(null);
+  const [shown, setShown] = useState<{ id: string; filled: number[]; entered: Map<number, number> } | null>(null);
 
   const read = useCallback(async () => {
     if (!siblingId) return false;
     const card = await loadCardBundle(siblingId);
-    if (card) setShown({ id: siblingId, filled: myFilledHoles(card, userId) });
+    if (card) {
+      const entered = myFilledHoles(card, userId);
+      setShown({ id: siblingId, filled: [...entered.keys()], entered });
+    }
     return card !== null;
   }, [siblingId, userId]);
   // Det som alt ligger på telefonen, venter ikke på nettet. Også når skjermen får
@@ -63,6 +73,6 @@ export function useSegmentSibling(bundle: GameBundle | null, userId: string): Se
   }, [siblingId, read]);
   const { scoresState, retry } = useScoreCatchUp(siblingId, reload);
 
-  const filled = shown && shown.id === siblingId ? shown.filled : null;
-  return { filled, known: scoresState === 'fetched' ? filled : null, scoresState, retry };
+  const { filled, entered } = shown && shown.id === siblingId ? shown : { filled: null, entered: null };
+  return { filled, entered, known: scoresState === 'fetched' ? filled : null, scoresState, retry };
 }
