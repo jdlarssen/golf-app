@@ -43,7 +43,7 @@ describe('CreateLigaForm — one press, one league', () => {
     vi.mocked(createLeagueDraft).mockClear();
     vi.mocked(createLeagueDraft)
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-      .mockResolvedValueOnce({ error: 'already_created' });
+      .mockResolvedValueOnce({ error: 'already_created_half' });
     render(<CreateLigaForm courses={[]} players={[]} meId={null} defaultSeasonStart="" defaultSeasonEnd="" />);
     const nameInput = screen.getByLabelText<HTMLInputElement>(/navn/i);
     fireEvent.change(nameInput, { target: { value: 'Torsdagsligaen' } });
@@ -52,7 +52,9 @@ describe('CreateLigaForm — one press, one league', () => {
     expect(await screen.findByText('Klarte ikke å opprette ligaen. Prøv igjen.')).toBeInTheDocument();
     expect(nameInput.value).toBe('Torsdagsligaen');
     submit();
-    expect(await screen.findByText(/^Ligaen er alt opprettet/)).toBeInTheDocument();
+    expect(await screen.findByText(
+      'Ligaen er alt opprettet, med det du fylte inn første gang, men den mangler runder eller deltakere. Åpne den fra lista over ligaer og legg dem til der.',
+    )).toBeInTheDocument();
     submit();
     await screen.findByText(/^Sesongen er allerede over/);
 
@@ -67,7 +69,7 @@ describe('CreateLigaForm — a league that did not get its rounds or players', (
   it.each([
     ['rounds_failed', 'Ligaen ble ikke opprettet, fordi rundene ikke lot seg lagre. Det du fylte inn, står igjen. Prøv igjen.'],
     ['players_failed', 'Ligaen ble ikke opprettet, fordi deltakerne ikke lot seg lagre. Det du fylte inn, står igjen. Prøv igjen.'],
-    ['half_created', 'Ligaen er bare delvis opprettet. Trykk «Opprett liga» igjen for å fullføre den.'],
+    ['half_created', 'Ligaen er kanskje bare delvis opprettet. Trykk «Opprett liga» igjen, så blir den fullført.'],
   ])('%s says what became of the league', async (error, message) => {
     vi.mocked(createLeagueDraft).mockResolvedValueOnce({ error });
     render(<CreateLigaForm courses={[]} players={[]} meId={null} defaultSeasonStart="" defaultSeasonEnd="" />);
