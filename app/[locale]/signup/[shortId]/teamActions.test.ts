@@ -86,6 +86,11 @@ function signedOut(): void {
   (serverMock.auth.getUser as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { user: null } });
 }
 
+function profileReadFails(): void {
+  const { auth } = serverMock;
+  serverMock = Object.assign(buildSupabaseMock([{ data: null, error: { message: 'nede' } }]), { auth });
+}
+
 const submitInput = { shortId: SHORT_ID, teamName: 'Birdie-jegerne', memberIds: [FRIEND_ID] };
 
 beforeEach(() => {
@@ -165,6 +170,17 @@ describe('#1344: the team page actions keep the /team context', () => {
     await expect(run()).rejects.toBeInstanceOf(RedirectError);
     expect(redirectMock).toHaveBeenCalledWith(expect.objectContaining({ href: `/login?next=${TEAM_NEXT}` }));
   });
+
+  it.each([['submitTeamRegistration', () => submitTeamRegistration(submitInput)] as const, ...actions])(
+    '%s when the profile cannot be read → «prøv igjen», no redirect, and the core is not asked',
+    async (_name, run) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      profileReadFails();
+      expect(await run()).toEqual({ ok: false, error: 'db_error' });
+      expect(redirectMock).not.toHaveBeenCalled();
+      for (const fn of Object.values(core)) expect(fn).not.toHaveBeenCalled();
+    },
+  );
 
   it.each(actions)('%s without a profile → /complete-profile with /team in next', async (_name, run) => {
     signedIn(false);

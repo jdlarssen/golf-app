@@ -41,6 +41,11 @@ it.each([
   expect(screen.getByText(text)).toBeInTheDocument();
 });
 
+it('the profile cannot be read: the error screen, never an empty form', async () => {
+  db.current = buildSupabaseMock([], {}, { byTable: { users: [{ data: null, error: { message: 'nede' } }] } });
+  await expect(open({ next: '/games/g1' })).rejects.toMatchObject({ message: 'nede' });
+});
+
 it.each([
   ['the notice goes home', { invite_notice: 'cup_round' }, '/?invite_notice=cup_round'],
   ['an unknown flag is dropped', { invite_notice: 'noe annet' }, '/'],

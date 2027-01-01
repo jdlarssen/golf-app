@@ -107,6 +107,11 @@ function authedAsUser(opts: { profileCompleted?: boolean } = {}): void {
   });
 }
 
+function profileReadFails(): void {
+  authedAsUser();
+  serverMock = Object.assign(buildSupabaseMock([{ data: null, error: { message: 'nede' } }]), { auth: serverMock.auth });
+}
+
 function unauthed(): void {
   serverMock = buildSupabaseMock([]);
   (serverMock.auth.getUser as ReturnType<typeof vi.fn>).mockResolvedValue({
@@ -163,6 +168,25 @@ describe('registerForOpenGame', () => {
     ).rejects.toBeInstanceOf(RedirectError);
     expect(redirectMock).toHaveBeenCalledWith(
       expect.objectContaining({ href: `/login?next=/signup/${SHORT_ID}` }),
+    );
+  });
+
+  it('the profile cannot be read → «prøv igjen» in the form, no redirect and nothing written', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    profileReadFails();
+    const { registerForOpenGame } = await import('./actions');
+    expect(await registerForOpenGame(fd({ shortId: SHORT_ID }))).toEqual({ ok: false, error: 'db_error' });
+    expect(redirectMock).not.toHaveBeenCalled();
+    expect(adminMock.__fromCalls).toEqual([]);
+  });
+
+  it('no profile row → /complete-profile, as for a profile that is not finished', async () => {
+    authedAsUser();
+    serverMock = Object.assign(buildSupabaseMock([{ data: null, error: null }]), { auth: serverMock.auth });
+    const { registerForOpenGame } = await import('./actions');
+    await expect(registerForOpenGame(fd({ shortId: SHORT_ID }))).rejects.toBeInstanceOf(RedirectError);
+    expect(redirectMock).toHaveBeenCalledWith(
+      expect.objectContaining({ href: `/complete-profile?next=/signup/${SHORT_ID}` }),
     );
   });
 
@@ -684,6 +708,15 @@ describe('registerForOpenGame', () => {
 });
 
 describe('requestApproval', () => {
+  it('the profile cannot be read → «prøv igjen» in the form, no redirect and nothing written', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    profileReadFails();
+    const { requestApproval } = await import('./actions');
+    expect(await requestApproval(fd({ shortId: SHORT_ID }))).toEqual({ ok: false, error: 'db_error' });
+    expect(redirectMock).not.toHaveBeenCalled();
+    expect(adminMock.__fromCalls).toEqual([]);
+  });
+
   it('honeypot trigger → returnerer ok uten DB-write', async () => {
     const { requestApproval } = await import('./actions');
     const result = await requestApproval(

@@ -72,9 +72,9 @@ describe('requestToJoin', () => {
       [
         { data: GROUP, error: null },
         { data: null, error: null },
+        ADMINS,
         { data: { id: 'req-1', status: 'withdrawn', decided_at: null, created_at: daysAgo(1) }, error: null },
         { data: [{ id: 'req-1' }], error: null },
-        ADMINS,
         REQUESTER,
       ],
       DUPLICATE,
@@ -90,9 +90,9 @@ describe('requestToJoin', () => {
         [
           { data: GROUP, error: null }, // groups
           { data: null, error: null }, // not a member
+          ADMINS,
           { data: { id: 'req-1', status, decided_at: EIGHT_DAYS_AGO, created_at: daysAgo(30) }, error: null }, // closed 8 days ago
           { data: [{ id: 'req-1' }], error: null }, // reopen hit the row
-          ADMINS,
           REQUESTER,
         ],
         DUPLICATE,
@@ -121,6 +121,7 @@ describe('requestToJoin', () => {
       [
         { data: GROUP, error: null },
         { data: null, error: null },
+        ADMINS,
         { data: { id: 'req-1', ...old }, error: null },
       ],
       DUPLICATE,
@@ -135,6 +136,7 @@ describe('requestToJoin', () => {
       [
         { data: GROUP, error: null },
         { data: null, error: null },
+        ADMINS,
         { data: { id: 'req-1', status: 'pending' }, error: null },
       ],
       DUPLICATE,
@@ -152,6 +154,7 @@ describe('requestToJoin', () => {
       [
         { data: GROUP, error: null },
         { data: null, error: null },
+        ADMINS,
         { data: { id: 'req-1', status: 'rejected', decided_at: EIGHT_DAYS_AGO, created_at: daysAgo(30) }, error: null },
         reopen,
       ],
@@ -171,6 +174,27 @@ describe('requestToJoin', () => {
     );
     expect(await run()).toBe(`/klubber/bli-med/${SHORT}?error=unknown`);
     expect(supabaseMock.__fromCalls.some((c) => c.method === 'insert')).toBe(false);
+  });
+
+  it('the club cannot be read → error on the same page, nothing stored', async () => {
+    setup([{ data: null, error: { message: 'nede' } }], { data: null, error: null });
+    expect(await run()).toBe(`/klubber/bli-med/${SHORT}?error=unknown`);
+    expect(supabaseMock.__fromCalls).toEqual([]);
+  });
+
+  it('a link to a club that is gone → the club list', async () => {
+    setup([{ data: null, error: null }], { data: null, error: null });
+    expect(await run()).toBe('/klubber');
+  });
+
+  it('the admins cannot be read → error before the request is stored, nobody told', async () => {
+    setup(
+      [{ data: GROUP, error: null }, { data: null, error: null }, { data: null, error: { message: 'nede' } }, REQUESTER],
+      { data: null, error: null },
+    );
+    expect(await run()).toBe(`/klubber/bli-med/${SHORT}?error=unknown`);
+    expect(supabaseMock.__fromCalls.some((c) => c.method === 'insert')).toBe(false);
+    expect(notifyMock).not.toHaveBeenCalled();
   });
 
   it('first request → stored and the admins are told', async () => {

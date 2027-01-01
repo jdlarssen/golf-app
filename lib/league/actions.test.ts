@@ -1588,6 +1588,38 @@ describe('addLeaguePlayers — a finished league takes no new players (audit 202
   });
 });
 
+describe('addLeaguePlayers — a club league takes only the members of the club (#3199)', () => {
+  const add = async (members: { data: unknown; error: unknown }) => {
+    adminMock = buildSupabaseMock([{ data: { group_id: 'g1' } }]);
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null },
+      { data: { group_id: 'g1', status: 'active' }, error: null },
+      members as never,
+      { data: null, error: null }, // upsert
+    ]);
+    setUser('admin-1');
+    const fd = new FormData();
+    fd.set('league_id', 'l1');
+    fd.set('player_ids', JSON.stringify(['u1', 'u2']));
+    const { addLeaguePlayers } = await import('./actions');
+    const result = await addLeaguePlayers(fd);
+    const upserts = supabaseMock.__fromCalls.filter((c) => c.table === 'league_players' && c.method === 'upsert');
+    return { result, added: upserts.flatMap((c) => (c.args[0] as { user_id: string }[]).map((r) => r.user_id)) };
+  };
+
+  it('the members cannot be read → players_failed, nobody is added', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await add({ data: null, error: { message: 'nede' } })).toEqual({
+      result: { error: 'players_failed' },
+      added: [],
+    });
+  });
+
+  it('a player who is not in the club is left out', async () => {
+    expect(await add({ data: [{ user_id: 'u2' }], error: null })).toEqual({ result: { error: '' }, added: ['u2'] });
+  });
+});
+
 describe('round window edits — a close before the open is «window» (audit 2026-11-20)', () => {
   // The CHECK (closes_at > opens_at, 0080) refuses the row; the organiser gets
   // the same message as when adding a round, not «could not save».

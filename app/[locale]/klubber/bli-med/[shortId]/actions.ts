@@ -110,11 +110,12 @@ async function reopenOldRequest(
  *   1. Auth: henter session via request-scoped client.
  *   2. Resolv gruppe via admin-client (short_id → group row).
  *   3. Sjekk at brukeren ikke allerede er medlem → redirect til /klubber/[id].
- *   4. INSERT group_join_requests (status=pending) via request-scoped client
+ *   4. Les hvem som skal varsles, før noe lagres.
+ *   5. INSERT group_join_requests (status=pending) via request-scoped client
  *      (RLS-policy «group_join_requests self insert pending» tillater dette).
  *      UNIQUE-conflict → vennlig «allerede sendt»-redirect.
- *   5. Best-effort notify til alle owner/admin i klubben.
- *   6. Redirect til /klubber/bli-med/[shortId]?sent=1.
+ *   6. Best-effort notify til alle owner/admin i klubben.
+ *   7. Redirect til /klubber/bli-med/[shortId]?sent=1.
  *
  * Part of #442 (Opprett klubb — eierskap + klubb-scoped oppdagbarhet).
  */
@@ -137,12 +138,16 @@ export async function requestToJoin(formData: FormData) {
   const admin = getAdminClient();
 
   // Resolve group by short_id — use admin client since non-member can't read groups via RLS.
-  const { data: group } = await admin
+  const { data: group, error: groupError } = await admin
     .from('groups')
     .select('id, name')
     .eq('short_id', shortId)
     .maybeSingle<{ id: string; name: string }>();
 
+  if (groupError) {
+    console.error('[requestToJoin] club read failed', groupError);
+    redirect({ href: `/klubber/bli-med/${shortId}?error=unknown`, locale });
+  }
   if (!group) redirect({ href: '/klubber', locale });
 
   // Check if already a member — redirect to club page.
@@ -161,6 +166,18 @@ export async function requestToJoin(formData: FormData) {
 
   if (existingMembership) {
     redirect({ href: `/klubber/${group.id}`, locale });
+  }
+
+  // Who is told, read before anything is stored: a request is only «sent» when
+  // the ones who answer it can hear about it.
+  const { data: adminMembers, error: adminsError } = await admin
+    .from('group_members')
+    .select('user_id')
+    .eq('group_id', group.id)
+    .in('role', ['owner', 'admin']);
+  if (adminsError) {
+    console.error('[requestToJoin] admins read failed', adminsError);
+    redirect({ href: `/klubber/bli-med/${shortId}?error=unknown`, locale });
   }
 
   // INSERT via request-scoped client so RLS self-insert policy applies.
@@ -196,12 +213,6 @@ export async function requestToJoin(formData: FormData) {
   }
 
   // Best-effort notify all owners/admins of the club.
-  const { data: adminMembers } = await admin
-    .from('group_members')
-    .select('user_id')
-    .eq('group_id', group.id)
-    .in('role', ['owner', 'admin']);
-
   if (adminMembers && adminMembers.length > 0) {
     const requesterName = await getRequesterName(user.id);
 
