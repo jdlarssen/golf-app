@@ -339,11 +339,10 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
       // never reaches the StatusPill — narrow the type to match the runtime
       // invariant (and to keep the pill's prop type free of the dead branch).
       status: row.games.status as Exclude<GameStatus, 'finished'>,
-      // team_number/flight_number are nullable in the schema but always assigned
-      // for a joined player; the prior hand-typed GameRow asserted them non-null
-      // and the teamFlight label still does — keep that exact assumption here.
-      teamNumber: row.team_number as number,
-      flightNumber: row.flight_number as number,
+      // Both are null until the round starts for a player added or signed up
+      // before it, and in an individual round without flights (#3199).
+      teamNumber: row.team_number,
+      flightNumber: row.flight_number,
       submitted_at: row.submitted_at,
       withdrawn_at: row.withdrawn_at,
       approved_at: row.approved_at,
@@ -588,9 +587,7 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
                 </GameRowMetaLine>
               </>
             )}
-            <GameRowMetaLine>
-              <TeamFlightLine round={g} />
-            </GameRowMetaLine>
+            <TeamFlightLine round={g} />
           </>
         }
         trailing={
@@ -622,9 +619,7 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
               {g.courses?.name && (
                 <GameRowMetaLine>{g.courses.name}</GameRowMetaLine>
               )}
-              <GameRowMetaLine>
-                <TeamFlightLine round={g} />
-              </GameRowMetaLine>
+              <TeamFlightLine round={g} />
             </>
           }
           trailing={
@@ -679,9 +674,7 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
               <GameRowMetaLine>
                 {[t('cupDayMarking'), courseName].filter(Boolean).join(' · ')}
               </GameRowMetaLine>
-              <GameRowMetaLine>
-                <TeamFlightLine round={front9} />
-              </GameRowMetaLine>
+              <TeamFlightLine round={front9} />
             </>
           }
           trailing={
@@ -756,9 +749,7 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
                 </GameRowMetaLine>
               </>
             )}
-            <GameRowMetaLine>
-              <TeamFlightLine round={front9} />
-            </GameRowMetaLine>
+            <TeamFlightLine round={front9} />
           </>
         }
         trailing={

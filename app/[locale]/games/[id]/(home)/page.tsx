@@ -1633,7 +1633,7 @@ export default async function GameHomePage({
             {isDraft ? (
               <Card>
                 <Kicker tone="muted" className="mb-2">
-                  {t(isMatchplay ? 'draftSidesLabel' : 'draftTeamsLabel')}
+                  {t(isMatchplay ? 'draftSidesLabel' : playsWithoutTeam(game) ? 'draftPlayersLabel' : 'draftTeamsLabel')}
                 </Kicker>
                 <Suspense
                   fallback={
@@ -1646,6 +1646,7 @@ export default async function GameHomePage({
                     gameId={id}
                     currentUserId={userId}
                     isMatchplay={isMatchplay}
+                    seatsOnly={playsWithoutTeam(game)}
                     teamNames={parseTeamNames(gwp.game.team_names)}
                   />
                 </Suspense>
