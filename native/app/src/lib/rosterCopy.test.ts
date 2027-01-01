@@ -36,6 +36,7 @@ import {
   describePlayerWithdrawFailure,
   REOPEN_SCORECARD,
   reopenConfirmBody,
+  reopenedText,
   reopenHint,
   START_ALONE_TEXT,
   START_MATCH_CONFIRM,
@@ -399,6 +400,21 @@ describe('REOPEN_SCORECARD', () => {
     expect(REOPEN_SCORECARD.done).toBe(
       source.game.players.statusMessages.scorecard_reopened,
     );
+  });
+
+  // En gjest har ingen konto og kan verken rette eller levere.
+  it('sier at en i gruppa retter og leverer når kortet er en gjests', () => {
+    const own = 'Har alle i gruppa levert, må du også åpne kortet til den som skal rette.';
+    expect(reopenConfirmBody('Ola', { matesLocked: true })).toBe(
+      `Åpne scorekortet til Ola for redigering? Eventuell godkjenning fjernes. En i gruppa må rette det og levere på nytt. ${own}`,
+    );
+    expect(reopenedText({ matesLocked: true })).toBe(
+      `Scorekortet er åpnet igjen. En i gruppa må rette det og levere på nytt. ${own}`,
+    );
+    for (const text of [reopenConfirmBody('Ola', { matesLocked: false }), reopenedText({ matesLocked: false })]) {
+      expect(text).toMatch(/En i gruppa må rette det og levere på nytt\.$/);
+    }
+    expect(reopenedText(null)).toBe(REOPEN_SCORECARD.done);
   });
 
   it('har ferdige setninger i appens egne tekster', () => {

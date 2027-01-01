@@ -203,8 +203,30 @@ export const REOPEN_SCORECARD = {
   organiserHint: 'Er noe feil, åpner du kortet igjen under Arrangør på spillets side.',
 } as const;
 
-/** Webbens `admin.game.buttons.reopenScorecardConfirm` med navnet satt inn. */
-export function reopenConfirmBody(name: string): string {
+/**
+ * En gjest har ingen konto, så en annen i gruppa retter kortet og leverer det.
+ * `matesLocked`: har den andre levert sitt eget kort, kan hen ikke føre for
+ * gjesten før det også er åpnet (`seatLocked` i `Hole.tsx`).
+ */
+export type GuestCard = { matesLocked: boolean };
+
+function guestNextStep({ matesLocked }: GuestCard): string {
+  const fix = 'En i gruppa må rette det og levere på nytt.';
+  return matesLocked
+    ? `${fix} Har alle i gruppa levert, må du også åpne kortet til den som skal rette.`
+    : fix;
+}
+
+/** Kvitteringen. `guest` er satt når kortet er en gjests. */
+export function reopenedText(guest: GuestCard | null): string {
+  return guest ? `Scorekortet er åpnet igjen. ${guestNextStep(guest)}` : REOPEN_SCORECARD.done;
+}
+
+/** Webbens `admin.game.buttons.reopenScorecardConfirm` med navnet satt inn. Gjesten har appens egen. */
+export function reopenConfirmBody(name: string, guest: GuestCard | null = null): string {
+  if (guest) {
+    return `Åpne scorekortet til ${name} for redigering? Eventuell godkjenning fjernes. ${guestNextStep(guest)}`;
+  }
   return `Åpne scorekortet til ${name} for redigering? Eventuell godkjenning fjernes, og spilleren må levere på nytt.`;
 }
 

@@ -62,6 +62,7 @@ import {
 } from '../../../../../lib/games/teamScope';
 import {
   cardModeOf,
+  sharesBallOnSomeHole,
   supportsWithdrawal,
   type GameMode,
 } from '../../../../../lib/scoring/modes/types';
@@ -80,6 +81,7 @@ import { finishDoorOf, type FinishDoor } from '../../lib/finishDoor';
 import { startStateOf } from '../../lib/startState';
 import { NO_START_TEXT, OPEN_ROUND_LABEL } from '../../lib/waitingRoom';
 import { teamNameOf } from '../../lib/teamDisplay';
+import { cardModeFor } from '../../lib/teamPlay';
 import { CATEGORY_TEXT, TEAMS_TEXT } from '../../lib/teamsCopy';
 import { teeAvailability } from '../../lib/teeChoice';
 import { PaymentOverview } from './PaymentOverview';
@@ -118,6 +120,7 @@ import {
   INVITE_BY_EMAIL,
   REOPEN_SCORECARD,
   reopenConfirmBody,
+  reopenedText,
   ROSTER_FAILURE_STATUS,
   START_ALONE_TEXT,
   START_MATCH_CONFIRM,
@@ -598,6 +601,10 @@ export function OrganiserSection({
           const canPull = canWithdraw && !isMe && player.withdrawnAt == null;
           const canUndo = canWithdraw && !isMe && player.withdrawnAt != null;
           const canReopen = active && player.submittedAt != null;
+          // Et lagkort åpnes for hele laget, og på et rundekort kan en som har levert, fortsatt føre.
+          const guestCard = player.isGuest
+            ? { matesLocked: !game.isRoundCard && !sharesBallOnSomeHole(cardModeFor(game)) }
+            : null;
           const rowQueue = queueCountsFor({ playerId: player.userId });
           const rowQueueBlocked = isQueueBlocked(rowQueue);
           const rowQueueSyncing = rowQueue != null && rowQueueBlocked;
@@ -861,13 +868,13 @@ export function OrganiserSection({
                           onPress={() =>
                             confirmThen(
                               REOPEN_SCORECARD.confirmTitle,
-                              reopenConfirmBody(displayName(player)),
+                              reopenConfirmBody(displayName(player), guestCard),
                               REOPEN_SCORECARD.confirmCta,
                               () =>
                                 void run(
                                   `reopen:${player.userId}`,
                                   () => reopenScorecard(game.id, player.userId),
-                                  REOPEN_SCORECARD.done,
+                                  reopenedText(guestCard),
                                 ),
                             )
                           }

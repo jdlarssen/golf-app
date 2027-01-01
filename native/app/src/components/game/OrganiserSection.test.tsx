@@ -907,6 +907,41 @@ describe('OrganiserSection', () => {
 });
 
 // #2749 PR C: Betaling-kortet under «Arrangør» (`Venterom-forslag-kort`, nederst).
+describe('OrganiserSection — kortet til en gjest åpnes igjen', () => {
+  const LOCKED = /Har alle i gruppa levert, må du også åpne kortet/;
+  it.each([
+    ['en vanlig runde', { gameMode: 'stableford', modeConfig: null }, true],
+    // Der kan en som har levert sitt eget kort, fortsatt føre for de andre.
+    ['et rundekort i en cup', { gameMode: 'solo_strokeplay', modeConfig: null, isRoundCard: true, tournamentId: 'cup-1' }, false],
+    // Lagkortet åpnes for hele laget.
+    ['et lagkort', { gameMode: 'texas_scramble' }, false],
+  ] as [string, Partial<GameBundle['game']>, boolean][])(
+    'åpner du kortet til en gjest i %s, sier teksten hvem som kan rette det',
+    async (_name, game, locked) => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation((_title, _body, buttons) => {
+        buttons?.find((button) => button.style !== 'cancel')?.onPress?.();
+      });
+      const round = bundle('active', game);
+      round.players.push(
+        player({ userId: 'anna', name: 'Anna', isGuest: true, teamNumber: 1, submittedAt: '2026-08-30T12:00:00.000Z' }),
+      );
+      await render(
+        <OrganiserSection bundle={round} userId={ME} onChanged={jest.fn()} onFinish={jest.fn()} onOpenPayments={jest.fn()} />,
+      );
+      await openLine('anna');
+      await fireEvent.press(screen.getByTestId('organiser-reopen-anna'));
+
+      const done = await screen.findByTestId('organiser-notice');
+      expect(done).toHaveTextContent(/En i gruppa må rette det og levere på nytt/);
+      expect(alert.mock.calls[0]![1]).toMatch(/En i gruppa må rette det og levere på nytt/);
+      for (const text of [alert.mock.calls[0]![1], done.props.children]) {
+        expect(LOCKED.test(String(text))).toBe(locked);
+      }
+      alert.mockRestore();
+    },
+  );
+});
+
 describe('OrganiserSection — Betaling', () => {
   it('står med kontingenten og «2 / 4» når spillet har en kontingent, og åpner «Hvem har betalt?»', async () => {
     const onOpenPayments = jest.fn();
