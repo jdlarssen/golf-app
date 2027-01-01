@@ -39,6 +39,17 @@ describe('HoleStrip', () => {
     expect(onGo).toHaveBeenCalledWith(12);
   });
 
+  // #3174: «mangler score» er hullene gruppa har gått forbi, ikke de med lavere nummer.
+  it('gruppa går fra hull 10: et tomt hull bak deg mangler score, og hull 1–9 gjør det ikke', async () => {
+    const order = [...ALL_HOLES.slice(9), ...ALL_HOLES.slice(0, 9)];
+    await render(<HoleStrip holeNumber={12} holes={ALL_HOLES} order={order} filled={[10]} onGo={jest.fn()} />);
+    expect(screen.getByLabelText('Hull 11 – mangler score')).toBeTruthy();
+    expect(screen.getByLabelText('Hull 13')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Vis hull 1–9'));
+    expect(screen.getByLabelText('Hull 1')).toBeTruthy();
+    expect(screen.queryByLabelText(/^Hull [1-9] – mangler score$/)).toBeNull();
+  });
+
   it('har ingen brikke når spillet bare har andre halvdel (#2752)', async () => {
     await render(<HoleStrip holeNumber={12} holes={ALL_HOLES.slice(9)} filled={[]} onGo={jest.fn()} />);
 
