@@ -42,6 +42,20 @@ describe('«Velg oppsett»', () => {
     expect(onChoose).toHaveBeenCalledWith('three_by_six');
     expect(disabled('mixed-next')).toBe(false);
   });
+
+  // «16–18» er 31,5 bred i 12 punkter. Rammen og luften i ruta tar 7.
+  it.each([320, 360, 375])('tallene i stripa er like store med den største skriften, og alle får plass: %i', async (width) => {
+    const large = { ...window, width, fontScale: 3.1 };
+    Dimensions.set({ window: large, screen: large });
+    await render(<MixedRoundTemplates chosen="nine_nine" onChoose={jest.fn()} onNext={jest.fn()} />);
+    const card = within(screen.getByTestId('mixed-template-three_by_six'));
+    const caps = ['1–3', '4–6', '7–9', '10–12', '13–15', '16–18'].map(
+      (holes) => card.getByText(holes, { includeHiddenElements: true }).props.maxFontSizeMultiplier,
+    );
+    expect(new Set(caps).size).toBe(1);
+    const room = (width - 32 - 26 - 5 * 2) / 6 - 7;
+    expect(31.5 * caps[0]).toBeLessThanOrEqual(room);
+  });
 });
 
 describe('«Oppsettet for runden»', () => {
