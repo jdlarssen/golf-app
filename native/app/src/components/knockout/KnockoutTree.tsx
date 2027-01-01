@@ -22,6 +22,7 @@ import {
 import type { KnockoutListSide, MatchAt } from '../../../../../lib/knockout/listText';
 import { stopAfter, TREE_CARD_WIDTH, TREE_LINE_GAP, treeLayout, type TreeLayout } from '../../../../../lib/knockout/treeLayout';
 import type { KnockoutTreeColumn, KnockoutTreeMatch } from '../../../../../lib/knockout/treeText';
+import { useStackedText } from '../../lib/useStackedText';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
 import { EDGE_FADE_WIDTH, EdgeFadeScrollView } from '../EdgeFadeScrollView';
 import { ChevronIcon } from '../icons/Icons';
@@ -30,7 +31,7 @@ import { Tap } from '../Tap';
 const LINE = 20;
 const HEADS = 22;
 const STROKE = 2;
-/** Kortet er 218 bredt. Med større skrift enn dette er det bare noen få bokstaver igjen av navnet. */
+/** Kortet er 218 bredt. Med denne skriften får vanlige fornavn plass når resultatet står under dem. */
 const TEXT_CAP = 2;
 /** «Semifinaler» står over et smalt kort ved siden av «Finale», og skal ikke nå bort til den. */
 const HEAD_CAP = 1.6;
@@ -72,7 +73,9 @@ export function KnockoutTree({
   const [scrollX] = useState(() => new Animated.Value(0));
   const [scrollXForWidth] = useState(() => new Animated.Value(0));
   const counts = columns.map((column) => column.matches.length).join(' ');
-  const textHeight = 2 * Math.ceil(LINE * Math.min(fontScale, TEXT_CAP));
+  // Alle kortene er like høye, så ett resultat under navnene gir en tredje linje i alle.
+  const stacked = useStackedText() && columns.some((column) => column.matches.some((match) => match.result));
+  const textHeight = (stacked ? 3 : 2) * Math.ceil(LINE * Math.min(fontScale, TEXT_CAP));
   const layout = useMemo(
     () => treeLayout({ counts: counts.split(' ').map(Number), viewWidth, available, textHeight }),
     [counts, viewWidth, available, textHeight],
@@ -184,6 +187,7 @@ export function KnockoutTree({
                         match={match}
                         height={cardHeight}
                         textHeight={textHeight}
+                        stacked={stacked}
                         arrow={narrows ? followWidth(wide(ARROW)) : ARROW}
                         room={narrows ? { maxWidth: followWidth(wide(RESULT)), opacity: followWidth(wide(1)) } : null}
                         onOpen={onOpen}
@@ -210,6 +214,7 @@ function MatchCard({
   match,
   height,
   textHeight,
+  stacked,
   arrow,
   room,
   onOpen,
@@ -218,8 +223,10 @@ function MatchCard({
 }: {
   match: KnockoutTreeMatch;
   height: number;
-  /** De to linjene med tekst. */
+  /** Linjene med tekst. */
   textHeight: number;
+  /** Resultatet står under navnene, ikke ved siden av. */
+  stacked: boolean;
   arrow: number | Animated.AnimatedInterpolation<number>;
   /** Plassen til resultatet i et kort som blir smalt. Navnene går foran. */
   room: Record<'maxWidth' | 'opacity', Animated.AnimatedInterpolation<number>> | null;
@@ -234,9 +241,9 @@ function MatchCard({
   const gap = Math.min(height >= 62 ? 8 : height >= 58 ? 4 : 0, height - 4 - textHeight);
   const box = [styles.card, { height, backgroundColor: colors.surface, borderColor: colors.border }];
   const testID = `knockout-tree-${match.key}`;
-  const words = (
+  const both = (
     <>
-      <View style={[styles.names, { gap }]} testID="knockout-tree-names">
+      <View style={[styles.names, stacked && styles.under, { gap }]} testID="knockout-tree-names">
         {sides ? (
           sides.map((side, i) => <Name key={i} side={side} />)
         ) : (
@@ -246,17 +253,20 @@ function MatchCard({
         )}
       </View>
       {result ? (
-        <Animated.View style={[styles.names, styles.results, { gap }, room]} testID="knockout-tree-result">
-          <Text style={[styles.result, { color: colors.primary }]} numberOfLines={1} ellipsizeMode="clip" maxFontSizeMultiplier={TEXT_CAP}>
+        <Animated.View style={[styles.names, styles.results, stacked && styles.resultUnder, { gap }, room]} testID="knockout-tree-result">
+          <Text style={[styles.result, !stacked && styles.besideName, { color: colors.primary }]} numberOfLines={1} ellipsizeMode="clip" maxFontSizeMultiplier={TEXT_CAP}>
             {result}
           </Text>
-          <Text style={styles.name} maxFontSizeMultiplier={TEXT_CAP}>
-            {' '}
-          </Text>
+          {stacked ? null : (
+            <Text style={styles.name} maxFontSizeMultiplier={TEXT_CAP}>
+              {' '}
+            </Text>
+          )}
         </Animated.View>
       ) : null}
     </>
   );
+  const words = stacked ? <View style={styles.stack}>{both}</View> : both;
   if (!press) {
     return (
       <View accessible accessibilityLabel={label} style={box} testID={testID}>
@@ -350,10 +360,14 @@ const styles = StyleSheet.create({
   card: { width: '100%', borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center' },
   names: { flex: 1, minWidth: 0, justifyContent: 'center' },
   results: { flex: 0, alignItems: 'flex-end', overflow: 'hidden' },
+  stack: { flex: 1, minWidth: 0, flexDirection: 'column' },
+  under: { flex: 0 },
+  resultUnder: { alignItems: 'flex-start' },
   name: { ...interLine(15, LINE), fontFamily: FONTS.sans },
   won: { fontFamily: FONTS.sansSemiBold },
   long: { fontSize: 13 },
-  result: { ...fraunces(500, 17, LINE), marginLeft: 8 },
+  result: fraunces(500, 17, LINE),
+  besideName: { marginLeft: 8 },
   arrow: { alignItems: 'flex-end', overflow: 'hidden' },
   line: { position: 'absolute', top: 0, height: STROKE },
   // Én høy og én bred, så skaleringen er lengden.

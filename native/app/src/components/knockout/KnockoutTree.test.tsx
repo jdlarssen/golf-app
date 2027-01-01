@@ -229,3 +229,37 @@ it('stor skrift gir høyere kort, så begge navnene får plass', async () => {
   const { gap } = StyleSheet.flatten(within(card('r1-1-sf1')).getByTestId('knockout-tree-names').props.style);
   expect(80 + gap + 2).toBeLessThanOrEqual(height);
 });
+
+describe('resultatet og navnene', () => {
+  // Navnet kuttes når resultatet står ved siden av med stor skrift. Da går det under, som i resten av appen.
+  const names = () => within(card('r1-2-sf1')).getByTestId('knockout-tree-names');
+  const result = () => within(card('r1-2-sf1')).getByTestId('knockout-tree-result');
+  const isUnder = () => StyleSheet.flatten(result().parent!.props.style).flexDirection !== 'row' && result().parent === names().parent;
+  const heightOf = (key: string) => StyleSheet.flatten(card(key).props.style).height;
+
+  it.each([0.82, 1, 1.118, 1.19])('skrift %s: ved siden av, og kortet er som før', async (fontScale) => {
+    size({ fontScale });
+    await show(drawnKnockout());
+    expect(isUnder()).toBe(false);
+    expect(heightOf('r1-2-sf1')).toBe(64);
+  });
+
+  it.each([1.235, 1.353, 1.786, 2, 3.1])('skrift %s: under navnene, og alle kortene får plass til tre linjer', async (fontScale) => {
+    size({ fontScale, width: 320 });
+    await show(drawnKnockout());
+    expect(isUnder()).toBe(true);
+    const lines = 3 * 20 * Math.min(fontScale, 2);
+    for (const key of ['r1-1-sf1', 'r1-2-sf1', 'r1-1-final']) expect(heightOf(key)).toBeGreaterThanOrEqual(lines + 2);
+  });
+
+  it('uten et eneste resultat trengs ikke den tredje linja', async () => {
+    size({ fontScale: 2 });
+    const opts = { t: miniCupT, nameOf: (id: string) => id, viewerId: null, canManage: false, when: () => null };
+    const columns = knockoutTree(drawnKnockout(), opts)!.columns.map((column) => ({
+      ...column,
+      matches: column.matches.map((match) => ({ ...match, result: null })),
+    }));
+    await render(<KnockoutTree columns={columns} available={491} onOpen={onOpen} onDecide={onDecide} />);
+    expect(heightOf('r1-2-sf1')).toBeLessThan(120);
+  });
+});
