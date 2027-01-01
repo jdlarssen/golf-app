@@ -32,6 +32,7 @@ import { ROUND_START_TEXT, showAllLine } from '../../lib/leagueCopy';
 import { FONTS, interLine, TAP, useTheme } from '../../theme';
 import { ChevronIcon } from '../icons/Icons';
 import { PickerMore, PickerNoMatch, PickerSearchField } from '../PickerSearch';
+import { useEarlierGuests } from '../create/EarlierGuests';
 import { CupGuestForm } from './CupGuestForm';
 import {
   CupPlayerSheet,
@@ -80,6 +81,7 @@ export function CupPlayersBody({
   useReadAloud(placeError);
   // Etter en ny gjest er skjemaet foldet bort (`11-gjester`), til «Legg til gjest».
   const [formOpen, setFormOpen] = useState(true);
+  const earlierGuests = useEarlierGuests();
   // Etter et eget trykk her gjelder det trykket, ikke kvitteringen du kom tilbake med.
   // `undefined`: ikke noe trykk ennå. `null`: trykket ga ingen kvittering.
   const [ownReceipt, setOwnReceipt] = useState<string | null | undefined>(undefined);
@@ -216,7 +218,10 @@ export function CupPlayersBody({
     setOwnReceipt(null);
     const result = await addCupGuest(cupId, guest);
     if (result.ok) {
-      setOwnReceipt(guestAddedLine(guest.name, teamName(guest.teamNumber) ?? '', guest.groupNumber));
+      // Sto gjesten på lista alt, gjelder laget og gruppa der.
+      const seat = result.seat ?? guest;
+      const team = teamName(seat.teamNumber);
+      if (team) setOwnReceipt(guestAddedLine(guest.name, team, seat.groupNumber));
       if (!more) setFormOpen(false);
     }
     // Også etter et nei: mistet telefonen svaret, står gjesten kanskje på lista.
@@ -284,6 +289,7 @@ export function CupPlayersBody({
           usesGroups={view.usesGroups === true}
           busy={busy !== null}
           locked={stale}
+          earlierGuests={earlierGuests}
           onRetry={() => void load()}
           onAdd={addGuest}
         />

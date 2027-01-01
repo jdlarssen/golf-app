@@ -31,7 +31,7 @@ import { formatHcpNb } from '../../lib/profileCopy';
 import type { TeeGenderAvailability } from '../../lib/teeChoice';
 import { FONTS, PILL, interLine, useTheme } from '../../theme';
 import { Tap } from '../Tap';
-import { EarlierGuests, useEarlierGuests, useGuestScroll, type GuestsInRound } from './EarlierGuests';
+import { EarlierGuests, useGuestScroll, useListWhenIdle, type GuestsInRound } from './EarlierGuests';
 
 const TEE_LABELS: Record<GuestTee, string> = {
   M: GUEST_FORM.teeMens,
@@ -42,6 +42,7 @@ const TEE_LABELS: Record<GuestTee, string> = {
 export function GuestForm({
   teeAvailability,
   disabled = false,
+  earlierGuests,
   inRound = [],
   onAdded,
   kicker = false,
@@ -52,6 +53,8 @@ export function GuestForm({
   teeAvailability: TeeGenderAvailability;
   /** Lista er full: knappen står grå. */
   disabled?: boolean;
+  /** Gjestene fra før (`useEarlierGuests`), hentet av siden skjemaet står på. */
+  earlierGuests: readonly EarlierGuest[];
   /** De som alt er i runden: de tilbys ikke over skjemaet. */
   inRound?: GuestsInRound;
   /**
@@ -74,7 +77,7 @@ export function GuestForm({
   // fields retries only that step, so no second guest account is made.
   const [made, setMade] = useState<{ key: string; guest: CreatedGuest } | null>(null);
 
-  const earlier = useEarlierGuests();
+  const { earlier, field } = useListWhenIdle(earlierGuests, name === '' && hcp === '');
   const { list: listRef, fields: fieldsRef, button: buttonRef, showFields, showList } = useGuestScroll();
   const [picked, setPicked] = useState<EarlierGuest | null>(null);
   // Kategorien arrangøren valgte, ikke den teen klemmer den til: en annen bane gjør ikke
@@ -156,6 +159,7 @@ export function GuestForm({
             style={inputStyle}
             value={name}
             onChangeText={setName}
+            {...field}
             placeholder={GUEST_FORM.namePlaceholder}
             placeholderTextColor={colors.muted}
             autoCapitalize="words"
@@ -171,6 +175,7 @@ export function GuestForm({
             style={inputStyle}
             value={hcp}
             onChangeText={setHcp}
+            {...field}
             placeholder={GUEST_FORM.hcpPlaceholder}
             placeholderTextColor={colors.muted}
             // «+» for plusshandicap: tallfeltet på iPhone har ikke pluss.

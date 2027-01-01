@@ -16,6 +16,7 @@ import type {
   AppCupParticipantsView,
   AppCupSetupView,
   CupGuestBody,
+  CupGuestSeat,
   CupSetupCreateBody,
   CupSetupPlanBody,
 } from '../../../../lib/cup/appCupSetupView';
@@ -90,9 +91,19 @@ export function addCupParticipant(cupId: string, userId: string) {
   return send(`${base(cupId)}/participants`, 'POST', { userId });
 }
 
-/** Lager gjesten og setter den på lista, med lag og gruppe, i ett kall (#3174). */
-export function addCupGuest(cupId: string, guest: CupGuestBody) {
-  return send(`${base(cupId)}/participants/guest`, 'POST', guest);
+/**
+ * Lager gjesten og setter den på lista, med lag og gruppe, i ett kall (#3174). `seat` er
+ * plassen til en gjest som sto der alt. En eldre server sier den ikke.
+ */
+export async function addCupGuest(
+  cupId: string,
+  guest: CupGuestBody,
+): Promise<{ ok: true; seat?: CupGuestSeat } | { ok: false; reason: CupSetupFailure }> {
+  const call = await callWebRoute(`${base(cupId)}/participants/guest`, 'POST', guest);
+  if (!call.ok) return { ok: false, reason: call.reason };
+  if (call.status !== 200) return { ok: false, reason: failureOf(call.status, call.body) };
+  const seat = (call.body as { seat?: CupGuestSeat } | null)?.seat;
+  return seat ? { ok: true, seat } : { ok: true };
 }
 
 export function removeCupParticipant(cupId: string, userId: string) {

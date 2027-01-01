@@ -13,10 +13,16 @@ import { Tap } from '../Tap';
 /** Alle som alt står i runden eller cupen, så ingen tilbys to ganger. */
 export type GuestsInRound = readonly { id: string; name: string | null }[];
 
-/** Lista hentes én gang, når skjemaet åpnes. Tom til den er her, og når den ikke kom. */
-export function useEarlierGuests(): readonly EarlierGuest[] {
-  const [guests, setGuests] = useState<EarlierGuest[]>([]);
+const NONE: readonly EarlierGuest[] = [];
+
+/**
+ * Siden med skjemaet henter lista når den åpnes, før skjemaet, så gjestene oftest står der
+ * fra første stund. Tom til den er her, og når den ikke kom.
+ */
+export function useEarlierGuests(isOpen = true): readonly EarlierGuest[] {
+  const [guests, setGuests] = useState(NONE);
   useEffect(() => {
+    if (!isOpen) return;
     let cancelled = false;
     void fetchEarlierGuests().then((list) => {
       if (!cancelled) setGuests(list);
@@ -24,8 +30,22 @@ export function useEarlierGuests(): readonly EarlierGuest[] {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isOpen]);
   return guests;
+}
+
+/**
+ * Lista står over skjemaet og skyver det ned. Kommer den mens noen skriver, venter den til
+ * skjemaet er tomt og uten fokus. Står den først, blir den stående. `field` er til feltene.
+ */
+export function useListWhenIdle(guests: readonly EarlierGuest[], isEmpty: boolean) {
+  const [hasFocus, setHasFocus] = useState(false);
+  const [isShown, setIsShown] = useState(false);
+  if (!isShown && guests.length > 0 && isEmpty && !hasFocus) setIsShown(true);
+  return {
+    earlier: isShown ? guests : NONE,
+    field: { onFocus: () => setHasFocus(true), onBlur: () => setHasFocus(false) },
+  };
 }
 
 /**

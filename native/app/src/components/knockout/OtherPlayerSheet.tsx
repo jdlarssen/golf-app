@@ -10,6 +10,7 @@ import { formatHcpNb } from '../../lib/profileCopy';
 import type { TeeGenderAvailability } from '../../lib/teeChoice';
 import { currentDeviceUserId } from '../../supabase';
 import { BottomSheet, LinkButton } from '../cup/round/parts';
+import { useEarlierGuests } from '../create/EarlierGuests';
 import { GuestForm } from '../create/GuestForm';
 import { ChoiceSheet } from './ChoiceSheet';
 import { SubmitButton } from './parts';
@@ -34,8 +35,8 @@ export function OtherPlayerSheet({
   onClose,
 }: {
   seat: OpenSeat;
-  /** De som alt spiller i runden, og de som ikke kan bli med. */
-  taken: ReadonlySet<string>;
+  /** De som alt spiller i runden, og de som ikke kan bli med, med hele navnet. */
+  taken: ReadonlyMap<string, string | null>;
   /** Gjestene arrangøren har laget på denne siden. */
   guests: readonly Replacement[];
   teeAvailability: TeeGenderAvailability;
@@ -50,6 +51,7 @@ export function OtherPlayerSheet({
   const [attempt, setAttempt] = useState(0);
   const [chosenId, setChosenId] = useState(seat.replacement?.id ?? null);
   const [isAddingGuest, setIsAddingGuest] = useState(false);
+  const earlierGuests = useEarlierGuests();
   // Arrangøren kan lukke arket og velge en annen før gjesten er laget.
   const isOpen = useRef(false);
   useEffect(() => {
@@ -90,7 +92,8 @@ export function OtherPlayerSheet({
       <BottomSheet title={ROUND_2_TEXT.addGuest} onClose={onClose} testID="knockout-guest">
         <GuestForm
           teeAvailability={teeAvailability}
-          inRound={[...guests, ...[...taken].map((id) => ({ id, name: null }))]}
+          earlierGuests={earlierGuests}
+          inRound={[...[...taken].map(([id, name]) => ({ id, name })), ...guests]}
           onAdded={({ id, name, hcpIndex }) => {
             onGuest({ id, name, hcpIndex });
             if (isOpen.current) onChoose({ id, name, hcpIndex });

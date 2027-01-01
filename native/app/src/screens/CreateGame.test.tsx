@@ -140,7 +140,7 @@ jest.mock('../data/guests', () => ({
     guest: { id: 'guest-1', name: raw.name, hcpIndex: 20, tee: 'M', gender: 'mens', level: 'normal' },
   })),
   addGuestRows: jest.fn(),
-  fetchEarlierGuests: async () => [],
+  fetchEarlierGuests: jest.fn(async () => []),
 }));
 
 // #3199: størrelsene serveren tillater, styrt per test. Uten dem er det bare fire.
@@ -1403,6 +1403,28 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
     // «Endre» går tilbake til spillerne.
     await fireEvent.press(row);
     expect(screen.getByTestId('create-step-players')).toBeTruthy();
+  });
+
+  // #3174: reglene for lista er `GuestForm.test.tsx` sine. Her låses koblingen til steget.
+  it('gjestene fra før: etter den første står skjemaet åpent, og bare den andre tilbys', async () => {
+    const { createGuest, fetchEarlierGuests } = require('../data/guests') as Record<string, jest.Mock>;
+    createGuest.mockClear();
+    fetchEarlierGuests.mockResolvedValueOnce([
+      { id: 'anna', name: 'Anna', hcpIndex: 24.6, tee: 'D' },
+      { id: 'bo', name: 'Bo', hcpIndex: 18.4, tee: 'M' },
+    ]);
+    await renderWizard();
+    await formatToPlayers('stableford');
+    await fireEvent.press(screen.getByTestId('create-guest-card'));
+    await fireEvent.press(screen.getByTestId('create-guest-form-earlier-anna'));
+    await fireEvent.press(screen.getByTestId('create-guest-form-submit'));
+    expect(screen.getByTestId('create-player-anna')).toBeTruthy();
+    expect(screen.queryByTestId('create-guest-form-earlier-anna')).toBeNull();
+    await fireEvent.press(screen.getByTestId('create-guest-form-earlier-bo'));
+    await fireEvent.press(screen.getByTestId('create-guest-form-submit'));
+    expect(screen.getByTestId('create-player-bo')).toBeTruthy();
+    expect(screen.queryByTestId('create-guest-form')).toBeNull();
+    expect(createGuest).not.toHaveBeenCalled();
   });
 
   it('en privat runde har ikke «Plasser og frist»', async () => {

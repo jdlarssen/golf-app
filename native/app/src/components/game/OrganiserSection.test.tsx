@@ -37,7 +37,7 @@ import { inviteToGame } from '../../data/inviteToGame';
 import { describeStartRefusal, REOPEN_SCORECARD } from '../../lib/rosterCopy';
 import source from '../../../../../messages/no.json';
 import { listQueue } from '../../data/db';
-import { addGuestRows, createGuest } from '../../data/guests';
+import { addGuestRows, createGuest, fetchEarlierGuests } from '../../data/guests';
 import { GUEST_FORM } from '../../lib/guestCopy';
 import { mockQueueState, queuedStroke, resetQueue } from '../../test/queueGateMock';
 import { OrganiserSection } from './OrganiserSection';
@@ -92,7 +92,7 @@ const mockFetchPayments = jest.fn(async () => ({
 jest.mock('../../data/payments', () => ({
   fetchPayments: (...args: unknown[]) => mockFetchPayments(...(args as [])),
 }));
-jest.mock('../../data/guests', () => ({ addGuestRows: jest.fn(), createGuest: jest.fn(), fetchEarlierGuests: async () => [] }));
+jest.mock('../../data/guests', () => ({ addGuestRows: jest.fn(), createGuest: jest.fn(), fetchEarlierGuests: jest.fn(async () => []) }));
 jest.mock('../../data/inviteToGame', () => ({
   inviteToGame: jest.fn(async () => ({ ok: true, kind: 'sent' })),
 }));
@@ -1536,9 +1536,9 @@ describe('OrganiserSection — trykk med tastaturet oppe', () => {
       <OrganiserSection bundle={b} userId={ME} onChanged={jest.fn()} onFinish={jest.fn()} onOpenPayments={jest.fn()} />,
     );
   }
-  async function openList() {
+  async function openList(b?: GameBundle) {
     jest.mocked(fetchRosterCandidates).mockResolvedValueOnce([CANDIDATE]);
-    await renderIt();
+    await renderIt(b);
     await fireEvent.press(screen.getByTestId('organiser-add-toggle'));
     await screen.findByTestId('organiser-candidate-user-new');
   }
@@ -1648,6 +1648,26 @@ describe('OrganiserSection — trykk med tastaturet oppe', () => {
     await fireEvent.changeText(screen.getByTestId('organiser-guest-form-hcp'), '24');
     await pressTwice('organiser-guest-form-submit');
     expect(createGuest).toHaveBeenCalledTimes(1);
+  });
+
+  // #3174: reglene for lista er `GuestForm.test.tsx` sine. Her låses koblingen til runden.
+  it('gjestene fra før: bare den som ikke er i runden, og den samme gjesten legges til', async () => {
+    jest.mocked(addGuestRows).mockResolvedValue({ ok: true } as never);
+    jest.mocked(fetchEarlierGuests).mockResolvedValueOnce([
+      { id: 'anna', name: 'Anna', hcpIndex: 24.6, tee: 'D' },
+      { id: 'bo', name: 'Bo', hcpIndex: 18.4, tee: 'M' },
+    ]);
+    const round = bundle('scheduled');
+    round.players.push(player({ userId: 'anna', name: 'Anna', isGuest: true }));
+    await openList(round);
+    expect(fetchEarlierGuests).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByTestId('organiser-guest-toggle'));
+    expect(screen.queryByTestId('organiser-guest-form-earlier-anna')).toBeNull();
+    await fireEvent.press(screen.getByTestId('organiser-guest-form-earlier-bo'));
+    await fireEvent.press(screen.getByTestId('organiser-guest-form-submit'));
+    expect(createGuest).not.toHaveBeenCalled();
+    expect(addGuestRows).toHaveBeenCalledWith('game-1', [{ userId: 'bo', teamNumber: null, flightNumber: null, tee: 'M' }]);
+    expect(screen.queryByTestId('organiser-guest-form')).toBeNull();
   });
 
   it('teksten ved siden av et ikon midtstilles ikke (#3044)', async () => {

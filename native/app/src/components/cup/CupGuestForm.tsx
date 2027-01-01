@@ -18,7 +18,7 @@ import { PLAYER_NAME_MAX } from '../../../../../lib/moderation/textLimits';
 import { GUEST_TEXT, participantFailureText, SETUP_APP_TEXT } from '../../lib/cupSetupCopy';
 import { formatHcpNb } from '../../lib/profileCopy';
 import { FONTS, interLine, useTheme } from '../../theme';
-import { EarlierGuests, useEarlierGuests, useGuestScroll } from '../create/EarlierGuests';
+import { EarlierGuests, useGuestScroll, useListWhenIdle } from '../create/EarlierGuests';
 import { GroupSelect } from './GroupSelect';
 import { Label, OutlinedButton, Pills, PrimaryButton, SectionLabel, text } from './round/parts';
 
@@ -35,6 +35,7 @@ export function CupGuestForm({
   usesGroups,
   busy,
   locked,
+  earlierGuests,
   onRetry,
   onAdd,
 }: {
@@ -46,6 +47,8 @@ export function CupGuestForm({
   busy: boolean;
   /** Lista er ikke hentet. Skjemaet venter til arrangøren ser hvem som står der. */
   locked: boolean;
+  /** Gjestene fra før (`useEarlierGuests`), hentet av siden skjemaet står på. */
+  earlierGuests: readonly EarlierGuest[];
   /** Henter lista. Knappen står her også, for den øverst er utenfor skjermen i en lang liste. */
   onRetry: () => void;
   /**
@@ -63,7 +66,7 @@ export function CupGuestForm({
   const [ownGroup, setOwnGroup] = useState<number | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const sending = useRef(false);
-  const earlier = useEarlierGuests();
+  const { earlier, field } = useListWhenIdle(earlierGuests, name === '' && hcp === '');
   const { list: listRef, fields: fieldsRef, button: buttonRef, showFields, showList } = useGuestScroll();
   const [picked, setPicked] = useState<EarlierGuest | null>(null);
   const again = picked && isUnchangedGuest(picked, { name, hcp, tee }) ? picked : null;
@@ -139,6 +142,7 @@ export function CupGuestForm({
               style={input}
               value={name}
               onChangeText={setName}
+              {...field}
               accessibilityLabel={GUEST_TEXT.name}
               autoCapitalize="words"
               autoCorrect={false}
@@ -153,6 +157,7 @@ export function CupGuestForm({
               style={input}
               value={hcp}
               onChangeText={setHcp}
+              {...field}
               accessibilityLabel={GUEST_TEXT.hcp}
               accessibilityHint={GUEST_TEXT.plusHint}
               // «+» for plusshandicap: tallfeltet på iPhone har ikke pluss.

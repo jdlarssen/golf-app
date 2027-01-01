@@ -368,7 +368,13 @@ function Round2Form({
       {openSeat ? (
         <OtherPlayerSheet
           seat={openSeat}
-          taken={new Set([...draft.view.upcoming.flat().flatMap((seat) => ('userId' in seat ? seat.userId : [])), ...cannotGoOn])}
+          taken={
+            new Map(
+              [...draft.view.upcoming.flat().flatMap((seat) => ('userId' in seat ? seat.userId : [])), ...cannotGoOn].map(
+                (id) => [id, draft.view.players[id]?.name ?? null],
+              ),
+            )
+          }
           guests={guests}
           teeAvailability={teeAvailability(tee)}
           nameOf={nameOf}

@@ -68,6 +68,7 @@ import {
 import { ChevronIcon, PlussIcon } from '../icons/Icons';
 import { FinishDoorView } from '../FinishDoorView';
 import { WebLinkButton } from '../WebLinkButton';
+import { useEarlierGuests } from '../create/EarlierGuests';
 import { GuestForm } from '../create/GuestForm';
 import { teeAvailabilityOf, teeChoiceFromDb } from '../../../../../lib/games/teeChoice';
 import { clampGenderToTee } from '../../../../../lib/games/clampGenderToTee';
@@ -224,6 +225,7 @@ export function OrganiserSection({
   const [inviteEmail, setInviteEmail] = useState('');
   // #3097: «Legg til gjest» under lista, åpnet fra sin egen rad.
   const [guestOpen, setGuestOpen] = useState(false);
+  const earlierGuests = useEarlierGuests(picking);
   /**
    * Forsvinn-vaksinen (#1875).
    *
@@ -990,6 +992,7 @@ export function OrganiserSection({
               testID="organiser-guest-form"
               teeAvailability={teeAvailabilityOf(toTeeBoxRatings(bundle.teeRatings))}
               disabled={busy}
+              earlierGuests={earlierGuests}
               inRound={guestsInRound}
               onAdded={addGuest}
             />

@@ -59,6 +59,7 @@ import { PLAYERS_TEXT, TEAMS_TEXT } from '../../lib/teamsCopy';
 import type { TeeGenderAvailability } from '../../lib/teeChoice';
 import type { DraftPlayer, TeeGenderUi } from '../../lib/wizardPayload';
 import { DISC_TEXT_CAP, FONTS, PILL, interLine, useTheme } from '../../theme';
+import { useEarlierGuests } from './EarlierGuests';
 import { GuestForm } from './GuestForm';
 import { InviteEmailForm, InviteEmailList } from './InviteEmailFields';
 import type { TypedEmailField } from './useTypedInviteEmail';
@@ -198,6 +199,7 @@ export function PlayersStep({
   const [openForm, setOpenForm] = useState<'guest' | 'email' | null>(
     typedEmail.value !== '' && knockoutSize === null ? 'email' : null,
   );
+  const earlierGuests = useEarlierGuests();
   const [showAll, setShowAll] = useState(false);
   const [gridWidth, setGridWidth] = useState(0);
   const { width: screenWidth } = useWindowDimensions();
@@ -406,6 +408,7 @@ export function PlayersStep({
           kicker
           teeAvailability={teeAvailability}
           disabled={atCap}
+          earlierGuests={earlierGuests}
           inRound={guests}
           onAdded={(guest, more) => {
             onAddGuest(guest);
