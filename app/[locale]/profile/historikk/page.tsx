@@ -643,7 +643,7 @@ async function MyStatsCard({ stats }: { stats: MyStats }) {
       <h2 className="font-serif text-base font-medium text-text mb-3">
         {t('heading')}
       </h2>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(5.25rem,100%),1fr))] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(5rem,100%),1fr))] gap-3">
         <StatTile
           label={t('roundsPlayed')}
           value={String(stats.roundsPlayed)}
