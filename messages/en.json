@@ -2793,7 +2793,8 @@
       "description": "Tee-off for {game}. Open the round in Tørny: {url}",
       "errors": {
         "notLoggedIn": "You must be signed in.",
-        "unavailable": "The calendar isn't available for this game."
+        "unavailable": "The calendar isn't available for this game.",
+        "failed": "Something went wrong. Please try again."
       }
     },
     "waitingRoom": {

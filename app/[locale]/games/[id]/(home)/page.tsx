@@ -388,7 +388,11 @@ export default async function GameHomePage({
       surface: 'home',
     });
     if (door.kind === 'redirect') redirect({ href: door.href, locale });
-    if (door.kind === 'not_found') notFound();
+    if (door.kind === 'not_found') {
+      // Without an answer this may be an admin, so it is not a 404 (#1441).
+      if (ownProfileRes.error) throw ownProfileRes.error;
+      notFound();
+    }
     // #2204: this view runs no E1, so the block is read before and after
     // tee-off alike. A refused «Start runden nå» with the same reason would
     // say the notice's sentence twice, so its ?error= banner gives way.
@@ -434,7 +438,8 @@ export default async function GameHomePage({
   // #1176: den myke profil-stripa vises for et medlem som ikke har fullført
   // profilen (gjester unntas — de fyller ikke ut profilskjemaet). Finished-
   // unntaket gjøres per render-gren (da er det ingen slag å taste).
-  const profileIncomplete = !ownProfileRes.data?.profile_completed_at;
+  // Uten svar vet vi ikke, og da ber ikke siden om det.
+  const profileIncomplete = !ownProfileRes.error && !ownProfileRes.data?.profile_completed_at;
   const meIsGuest = me.users?.is_guest === true;
 
   // #1051: premiebordet (self-hider når tomt). Vises før (venterom) og under

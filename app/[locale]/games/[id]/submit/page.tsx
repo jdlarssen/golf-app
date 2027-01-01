@@ -162,7 +162,7 @@ export default async function SubmitPage({
   if (!me) {
     // #2202: the organiser (or an admin) without a roster row goes to the
     // game page, which has a view for them; anyone else still gets a 404.
-    const { data: viewer } = await supabase
+    const { data: viewer, error: viewerError } = await supabase
       .from('users')
       .select('is_admin')
       .eq('id', userId)
@@ -174,6 +174,8 @@ export default async function SubmitPage({
       surface: 'player_page',
     });
     if (door.kind === 'redirect') redirect({ href: door.href, locale });
+    // Without an answer this may be an admin, so it is not a 404 (#1441).
+    if (viewerError) throw viewerError;
     notFound();
   }
   // Plus course handicap is stored negative → «+2» (#2240).
