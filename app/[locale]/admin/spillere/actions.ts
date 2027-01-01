@@ -9,6 +9,7 @@ import { expectAffected } from '@/lib/supabase/affectedRows';
 import { lookupUserByEmail } from '@/lib/users/lookupByEmail';
 import { requireAdmin } from '@/lib/admin/auth';
 import { sendInviteNotification } from '@/lib/mail/inviteNotification';
+import type { RefusedEmail } from '@/components/ui/EmailInviteForm';
 import {
   gameInviteExpiresAtFromNow,
   inviteExpiresAtFromNow,
@@ -44,9 +45,18 @@ async function loadAdminContext() {
   };
 }
 
-export async function sendInvitation(formData: FormData) {
+/**
+ * A refusal is the answer to the form, with the address as typed (#3199). A
+ * saved invitation redirects, also when its mail failed: the row stands in the
+ * list, and «Send på nytt» is there.
+ */
+export async function sendInvitation(
+  _before: RefusedEmail | null,
+  formData: FormData,
+): Promise<RefusedEmail | null> {
   const locale = await getLocale();
-  const email = String(formData.get('email') ?? '').trim().toLowerCase();
+  const typed = String(formData.get('email') ?? '');
+  const email = typed.trim().toLowerCase();
 
   // Honeypot — the `website` field is hidden in the form so a real admin
   // never types into it. A bot that POSTs to this server-action (somehow
@@ -60,7 +70,7 @@ export async function sendInvitation(formData: FormData) {
     redirect({ href: `/admin/spillere?${qs.toString()}`, locale });
   }
 
-  if (!email) redirect({ href: '/admin/spillere?error=email_required', locale });
+  if (!email) return { reason: 'email_required', email: typed };
 
   const { supabase, profile } = await loadAdminContext();
   const invitedByName = profile.name?.trim() || 'Admin';
@@ -70,10 +80,7 @@ export async function sendInvitation(formData: FormData) {
     adminId: profile.id,
     ip,
   });
-  if (!allowed) {
-    const qs = new URLSearchParams({ error: 'rate_limited', email });
-    redirect({ href: `/admin/spillere?${qs.toString()}`, locale });
-  }
+  if (!allowed) return { reason: 'rate_limited', email: typed };
 
   // Shared cross-door dedup (#348): email_is_invited is the SECURITY DEFINER
   // RPC the friend door (`addByEmail` in lib/friends/friendActionsCore.ts) and
@@ -86,10 +93,7 @@ export async function sendInvitation(formData: FormData) {
   const { data: alreadyInvited } = await supabase.rpc('email_is_invited', {
     check_email: email,
   });
-  if (alreadyInvited) {
-    const qs = new URLSearchParams({ error: 'already_invited', email });
-    redirect({ href: `/admin/spillere?${qs.toString()}`, locale });
-  }
+  if (alreadyInvited) return { reason: 'already_invited', email: typed };
 
   const expiresAt = inviteExpiresAtFromNow();
   const inviteToken = randomUUID();
@@ -101,7 +105,7 @@ export async function sendInvitation(formData: FormData) {
   });
   if (insertError) {
     console.error('[admin/spillere] sendInvitation insert failed', insertError);
-    redirect({ href: '/admin/spillere?error=log_failed', locale });
+    return { reason: 'not_saved', email: typed };
   }
 
   try {

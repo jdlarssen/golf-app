@@ -5,6 +5,7 @@ import {
   RedirectError,
 } from '@/tests/serverActionMocks';
 import { GAME_INVITE_TTL_DAYS, INVITE_TTL_DAYS } from '@/lib/auth/inviteExpiry';
+import { consumeAdminInviteRateLimit } from '@/lib/admin/rateLimit';
 
 /**
  * Unit tests for the admin invitation server-actions: the honeypot
@@ -85,6 +86,7 @@ describe('sendInvitation — honeypot', () => {
 
     await expect(
       sendInvitation(
+        null,
         fd({
           email: 'bot@example.com',
           website: 'https://spam.example.com', // bot tripped the trap
@@ -106,20 +108,19 @@ describe('sendInvitation — honeypot', () => {
 });
 
 describe('sendInvitation — shared dedup (#348)', () => {
-  it('redirects already_invited via the email_is_invited RPC: no insert, no mail', async () => {
+  it('refuses already_invited via the email_is_invited RPC: no insert, no mail', async () => {
     // The cross-door dedup must use the shared SECURITY DEFINER RPC, not a
     // direct invitations query — so it sees a friend-invite created by
     // another user too (RLS 0020 would hide that row from a table query).
     supabaseMock = buildSupabaseMock([], { email_is_invited: true });
     const { sendInvitation } = await import('./actions');
 
-    await expect(
-      sendInvitation(fd({ email: 'Taken@Example.com' })),
-    ).rejects.toBeInstanceOf(RedirectError);
-
-    expect(lastRedirect()).toBe(
-      '/admin/spillere?error=already_invited&email=taken%40example.com',
-    );
+    // #3199: an answer to the form, with the address as it was typed.
+    await expect(sendInvitation(null, fd({ email: 'Taken@Example.com' }))).resolves.toEqual({
+      reason: 'already_invited',
+      email: 'Taken@Example.com',
+    });
+    expect(redirectMock).not.toHaveBeenCalled();
     // RPC called with the normalized (lowercased) email.
     expect(supabaseMock.rpc).toHaveBeenCalledWith('email_is_invited', {
       check_email: 'taken@example.com',
@@ -129,6 +130,33 @@ describe('sendInvitation — shared dedup (#348)', () => {
       (c) => c.method === 'insert',
     );
     expect(insertCalls).toHaveLength(0);
+    expect(sendInviteNotificationMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('sendInvitation — a refusal is an answer to the form (#3199)', () => {
+  it('an empty field', async () => {
+    const { sendInvitation } = await import('./actions');
+    await expect(sendInvitation(null, fd({ email: ' ' }))).resolves.toEqual({ reason: 'email_required', email: ' ' });
+  });
+
+  it('too many in a short time', async () => {
+    vi.mocked(consumeAdminInviteRateLimit).mockResolvedValueOnce(false);
+    const { sendInvitation } = await import('./actions');
+    await expect(sendInvitation(null, fd({ email: 'kari@example.test' }))).resolves.toEqual({
+      reason: 'rate_limited',
+      email: 'kari@example.test',
+    });
+  });
+
+  it('the invitation could not be saved: no mail goes out', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    supabaseMock = buildSupabaseMock([{ data: null, error: { message: 'timeout' } }], { email_is_invited: false });
+    const { sendInvitation } = await import('./actions');
+    await expect(sendInvitation(null, fd({ email: 'kari@example.test' }))).resolves.toEqual({
+      reason: 'not_saved',
+      email: 'kari@example.test',
+    });
     expect(sendInviteNotificationMock).not.toHaveBeenCalled();
   });
 });
