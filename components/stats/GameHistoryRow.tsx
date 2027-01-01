@@ -14,6 +14,8 @@ type Props = {
   resultIsWin: boolean;
   /** Total brutto — hero-tallet. `null` (uten scorer) → «—». */
   brutto: number | null;
+  /** Ordet etter tallet («brutto»), så det ikke kan leses som netto. */
+  bruttoLabel: string;
   /** Ferdig-rendret netto-etikett («77 netto»), eller `null`. */
   nettoLabel: string | null;
   /**
@@ -40,6 +42,7 @@ export function GameHistoryRow({
   resultText,
   resultIsWin,
   brutto,
+  bruttoLabel,
   nettoLabel,
   teamRoundLabel = null,
 }: Props) {
@@ -88,7 +91,14 @@ export function GameHistoryRow({
                 data-testid="game-history-brutto"
                 className="font-sans text-lg font-semibold tabular-nums text-text"
               >
-                {brutto != null ? brutto : '—'}
+                {brutto != null ? (
+                  <>
+                    {brutto}{' '}
+                    <span className="text-[11px] font-normal text-muted">{bruttoLabel}</span>
+                  </>
+                ) : (
+                  '—'
+                )}
               </p>
               {nettoLabel && (
                 <p className="font-sans text-[11px] tabular-nums text-muted">
