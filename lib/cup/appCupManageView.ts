@@ -37,8 +37,9 @@ export type AppCupManageMatch = {
   /** Nothing in the bundle stops a swap (`swapBlock`). */
   canSwap: boolean;
   /**
-   * #3174: its round started without it, and the viewer may open its page, where
-   * it is started. Absent otherwise, and on an older server.
+   * #3174: its round started without it, and the viewer may open its page. The one
+   * who made it and an admin can start it there; a player in it only sees it.
+   * Absent otherwise, and on an older server.
    */
   canOpen?: true;
   choice: AppCupPlayOnChoice | null;

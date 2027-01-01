@@ -107,6 +107,7 @@ describe('a built round while it is played', () => {
     const first = [{ userId: 'selma', holeNumber: 10, gross: 4 }, { userId: 'tuva', holeNumber: 10, gross: 5 }];
     const at = (status: 'scheduled' | 'active') =>
       live([{ ...round([roundMatch('m1', 10, 18, { status })], 0), scores: first }], [summary('m1', { status })])!.matches.m1!.standing;
+    expect(at('scheduled')).toBeNull();
     expect(at('active')).toMatchObject({ state: 'ongoing', lead: 1 });
   });
 

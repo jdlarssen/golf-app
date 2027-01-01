@@ -87,7 +87,7 @@ export function resultReadUsesServiceRole(input: {
 
 /**
  * Does `/games/[id]` open for this viewer: the game's creator, a player in it, or
- * an admin? The database lets the same people read a game that is not finished.
+ * an admin? A published game. A draft opens for its creator and an admin only.
  */
 export function opensGamePage({
   viewerId,

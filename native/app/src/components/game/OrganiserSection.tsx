@@ -35,6 +35,7 @@
 // `/api/games/[id]/withdraw-self` — én rute, samme kjerne som nettsiden, og
 // vakta står urørt.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   ActivityIndicator,
   Alert,
@@ -193,6 +194,8 @@ export function OrganiserSection({
   const { ref: searchBox, onFocus: searchFocus, onBlur: searchBlur } = useSearchToTop();
   const { colors, ui } = useTheme();
   const [notice, setNotice] = useNotice(bundle.game.status);
+  // Linja er et svar på trykket. Matchene kan være startet når arrangøren kommer tilbake (#3174).
+  useFocusEffect(useCallback(() => () => setNotice(null), [setNotice]));
   // #3174: `null` når startknappen kan virke.
   const startState = startStateOf(bundle);
   const canStart = bundle.game.status === 'scheduled' && !startState;

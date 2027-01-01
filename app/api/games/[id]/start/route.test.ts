@@ -76,6 +76,8 @@ let db: {
   signups: Record<string, Signup[]>;
   /** Settes for å bevise at et kast blir 500, ikke en halv 200. */
   coreThrows: boolean;
+  /** Lesingen av navnet og lenka til runden feiler, den varselet bruker. */
+  nameReadFails?: boolean;
   /** Spillene som gikk fra planlagt til i gang, ett innslag per start. */
   flips: string[];
 };
@@ -99,6 +101,7 @@ function respond(op: QueryOp): QueryResponse {
     op.filters.find((f) => f.column === column)?.value;
 
   if (op.table === 'games') {
+    if (db.nameReadFails && op.columns === 'name, source_game_id') return { data: null, error: { message: 'timeout' } };
     if (db.coreThrows && op.columns !== 'created_by') {
       throw new Error('connection reset');
     }
@@ -361,6 +364,13 @@ describe('the matches the round started without (#3174)', () => {
     // The round told its players when it started.
     expect(notifyMock).not.toHaveBeenCalled();
     expect(revalidateTag).toHaveBeenCalledWith(`game-${SIBLING}`, { expire: 0 });
+  });
+
+  it('the name of the match cannot be read: the other one starts all the same', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    db.nameReadFails = true;
+    expect((await press(GAME_ID)).status).toBe(200);
+    expect(db.flips).toEqual([GAME_ID, SIBLING]);
   });
 
   it('the match made later is started when it is the one asked for', async () => {
