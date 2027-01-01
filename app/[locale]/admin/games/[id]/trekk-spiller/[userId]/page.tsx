@@ -15,6 +15,7 @@ import { supportsWithdrawal } from '@/lib/scoring';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { adminWithdrawPlayer } from '../../actions';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { isUuid } from '@/lib/url/isUuid';
 import { playerNameWithNicknameAfter } from '@/lib/names/playerName';
 
 type Params = Promise<{ id: string; userId: string }>;
@@ -40,12 +41,13 @@ export default async function TrekkSpillerPage({ params }: { params: Params }) {
 
   const supabase = await getServerClient();
   await requireAdmin(supabase);
+  if (!isUuid(gameId) || !isUuid(userId)) notFound();
 
-  const { data: game } = await supabase
+  const { data: game, error: gameError } = await supabase
     .from('games')
     .select('id, name, status, game_mode, mode_config, source_game_id, courses(name)')
     .eq('id', gameId)
-    .single<{
+    .maybeSingle<{
       id: string;
       name: string;
       status: GameStatus;
@@ -56,6 +58,8 @@ export default async function TrekkSpillerPage({ params }: { params: Params }) {
       courses: { name: string } | null;
     }>();
 
+  // #3199: a read that fails is not «finnes ikke».
+  if (gameError) throw gameError;
   if (!game) notFound();
 
   if (game.status !== 'active') {
@@ -67,18 +71,19 @@ export default async function TrekkSpillerPage({ params }: { params: Params }) {
   }
 
   // Load the target player — must exist, must not already be withdrawn.
-  const { data: player } = await getAdminClient()
+  const { data: player, error: playerError } = await getAdminClient()
     .from('game_players')
     .select(
       'withdrawn_at, users!game_players_user_id_fkey(name, nickname, email)',
     )
     .eq('game_id', gameId)
     .eq('user_id', userId)
-    .single<{
+    .maybeSingle<{
       withdrawn_at: string | null;
       users: { name: string | null; nickname: string | null; email: string | null } | null;
     }>();
 
+  if (playerError) throw playerError;
   if (!player) {
     redirect({ href: detailPath, locale });
   }
