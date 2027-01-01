@@ -3,7 +3,7 @@ import { buildSupabaseMock as buildQueueMock, type QueryResult } from '@/tests/s
 import { startScheduledGame } from './startScheduledGame';
 import { readStartBlock } from './startScheduledGameCore';
 import type { GameMode } from '@/lib/scoring/modes/types';
-import { roundHalfUp } from '@/lib/scoring/courseHandicap';
+import { rawCourseHandicap, roundHalfUp } from '@/lib/scoring/courseHandicap';
 import type { TeeBoxRatings } from './teeRating';
 
 /**
@@ -1944,6 +1944,106 @@ describe('startScheduledGame — the match takes the tee from its round', () => 
     expect(written[0]).toMatchObject({ course_handicap: 14 });
     expect(written[0]).not.toHaveProperty('tee_box_id');
     expect(written[0]).not.toHaveProperty('tee_gender');
+  });
+});
+
+describe('startScheduledGame — a match in a running round counts with the handicap of the round (#3174)', () => {
+  const IDS = ['ola', 'per', 'kari', 'anne'];
+  const INDEX: Record<string, number> = { ola: 8.6, per: 10.3, kari: 17.9, anne: 24.2 };
+  const rawOf = (id: string) => rawCourseHandicap({ hcpIndex: INDEX[id]!, slope: 135, courseRating: 74.5, par: 72 });
+  const MODES: [GameMode, number, number][] = [
+    ['singles_matchplay', 1, 100],
+    ['fourball_matchplay', 2, 100],
+    ['foursomes_matchplay', 2, 100],
+    ['greensome_matchplay', 2, 100],
+    ['chapman_matchplay', 2, 100],
+    ['gruesome_matchplay', 2, 100],
+    ['best_ball', 2, 85],
+  ];
+
+  async function start(
+    [game_mode, team_size, hcp_allowance_pct]: [GameMode, number, number],
+    { now = INDEX, onRound, over = {}, config = {} }: {
+      /** The players' handicap index when the match starts. */
+      now?: Record<string, number>;
+      /** What the round froze. `null`: nothing. */
+      onRound: (id: string) => number | null;
+      /** The round's own fields. */
+      over?: object;
+      config?: object;
+    },
+  ) {
+    const ids = team_size === 1 ? ['ola', 'kari'] : IDS;
+    const base = cupGameRow({ game_mode, team_size, scheduled_tee_off_at: null });
+    const game = {
+      ...base, hcp_allowance_pct, course_id: 'course', tee_boxes: REAL_TEE, source_game_id: 'round',
+      mode_config: { ...base.mode_config, allowance_pct: 100, ...config },
+    };
+    const round = {
+      data: {
+        status: 'active', course_id: 'course', tee_box_id: 'tee-id', tee_boxes: REAL_TEE,
+        game_players: ids.map((user_id) => ({
+          user_id, tee_gender: 'mens', tee_box_id: null, tee_box: null, raw_course_handicap: onRound(user_id), team_number: 1, withdrawn_at: null,
+        })),
+        ...over,
+      },
+      error: null,
+    };
+    const rows = ids.map((id, i) => ({
+      ...PLAYER(id, i < ids.length / 2 ? 1 : 2), users: { hcp_index: now[id]! }, tee_box_id: null, tee_box: null,
+    }));
+    const supabase = buildSupabaseMock([], { incomplete_profile_ids: [] }, {
+      byTable: { games: [{ data: game, error: null }, round, round, WROTE_ROW, WROTE_ROW], game_players: [{ data: rows, error: null }, ...ids.map(() => WROTE_ROW)] },
+    });
+    expect(await startScheduledGame(supabase as never, 'game-1')).toMatchObject({ ok: true, started: true });
+    const updates = (table: string) =>
+      supabase.__fromCalls.filter((c) => c.table === table && c.method === 'update').map((c) => c.args[0] as Record<string, unknown>);
+    return { handicaps: updates('game_players'), config: updates('games').find((u) => 'mode_config' in u)?.mode_config };
+  }
+  const nothing = () => null;
+  /** Two of them changed their handicap while the round was played. */
+  const LATER = { ...INDEX, ola: 20, kari: 3.2 };
+
+  it.each(MODES)('%s: an ordinary start freezes the same numbers as before', async (...mode) => {
+    const before = await start(mode, { onRound: nothing });
+    expect(await start(mode, { onRound: rawOf })).toEqual(before);
+  });
+
+  it.each(MODES)('%s: a handicap changed after the round started does not move the match', async (...mode) => {
+    const asRound = await start(mode, { onRound: nothing });
+    expect(await start(mode, { onRound: rawOf, now: LATER })).toEqual(asRound);
+    expect(await start(mode, { onRound: nothing, now: LATER })).not.toEqual(asRound);
+  });
+
+  it('the percentage is taken of the unrounded number', async () => {
+    const [ola] = (await start(['best_ball', 2, 85], { onRound: rawOf, now: LATER })).handicaps;
+    const raw = rawOf('ola');
+    expect(ola).toMatchObject({ raw_course_handicap: raw, full_course_handicap: roundHalfUp(raw), course_handicap: roundHalfUp(raw * 0.85) });
+  });
+
+  it('the strokes of a greensome team come from the same numbers', async () => {
+    const greensome: [GameMode, number, number] = ['greensome_matchplay', 2, 100];
+    const suggested = { team1: 99, team2: 98 };
+    const config = { team_strokes_override: suggested, team_strokes_override_auto: suggested };
+    const asRound = await start(greensome, { onRound: nothing, config });
+    expect(asRound.config).toBeDefined();
+    expect((await start(greensome, { onRound: rawOf, now: LATER, config })).config).toEqual(asRound.config);
+  });
+
+  // A best ball a withdrawal decided never starts, and its singles match is played alone.
+  const DECIDED = {
+    status: 'scheduled', game_mode: 'best_ball', mode_config: { kind: 'best_ball', team_size: 2 }, is_round_card: false, tournament_id: 'cup-1', scheduled_tee_off_at: null,
+    game_players: [['ola', 1, null], ['kari', 1, null], ['nina', 2, '2026-12-20T10:00:00Z']].map(([user_id, team_number, withdrawn_at]) => ({
+      user_id, team_number, withdrawn_at, tee_gender: 'mens', tee_box_id: null, tee_box: null, raw_course_handicap: 1,
+    })),
+  };
+  it.each<[string, object]>([
+    ['is on another course', { course_id: 'other' }],
+    ['never started', DECIDED],
+  ])('the round %s: the handicap the player has now', async (_what, over) => {
+    const { handicaps } = await start(MODES[0]!, { onRound: rawOf, now: LATER, over });
+    const now = (await start(MODES[0]!, { onRound: nothing, now: LATER })).handicaps;
+    expect(handicaps.map((h) => h.raw_course_handicap)).toEqual(now.map((h) => h.raw_course_handicap));
   });
 });
 
