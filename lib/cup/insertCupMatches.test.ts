@@ -105,16 +105,18 @@ describe('roundGameColumns — a built round (#3174)', () => {
   });
 });
 
-describe('insertCupMatches — the tee category on the player’s row (#3174)', () => {
+// The start clamps the category to the tee, so numbers added to the tee after the
+// cup was made still count.
+describe('insertCupMatches — the row keeps the category of the profile (#3174)', () => {
   const MENS_ONLY = {
     slope_mens: 125, course_rating_mens: 70, par_total_mens: 72,
     slope_ladies: null, course_rating_ladies: null, par_total_ladies: null,
     slope_juniors: null, course_rating_juniors: null, par_total_juniors: null,
   };
   it.each([
-    ['only men’s numbers → the men’s', MENS_ONLY, 'mens'],
-    ['ladies’ numbers → the ladies’', { ...MENS_ONLY, slope_ladies: 120, course_rating_ladies: 72, par_total_ladies: 72 }, 'ladies'],
-  ])('a woman on a tee with %s', async (_label, teeRatings, expected) => {
+    ['men’s numbers only', MENS_ONLY],
+    ['ladies’ numbers too', { ...MENS_ONLY, slope_ladies: 120, course_rating_ladies: 72, par_total_ladies: 72 }],
+  ])('a woman on a tee with %s', async (_label, teeRatings) => {
     adminMock = buildSupabaseMock([
       { data: [{ id: 'kari', gender: 'ladies', level: 'normal', hcp_index: 20 }, { id: 'ola', gender: 'mens', level: 'normal', hcp_index: 10 }], error: null },
     ]);
@@ -127,6 +129,6 @@ describe('insertCupMatches — the tee category on the player’s row (#3174)', 
       [{ id: 'm1', format: 'singles_matchplay', label: 'Singel 1', side1: ['kari'], side2: ['ola'] }] as never,
     );
     const rows = client.__fromCalls.find((c) => c.table === 'game_players' && c.method === 'insert')?.args[0];
-    expect((rows as { user_id: string; tee_gender: string }[]).map((r) => [r.user_id, r.tee_gender])).toEqual([['kari', expected], ['ola', 'mens']]);
+    expect((rows as { user_id: string; tee_gender: string }[]).map((r) => [r.user_id, r.tee_gender])).toEqual([['kari', 'ladies'], ['ola', 'mens']]);
   });
 });

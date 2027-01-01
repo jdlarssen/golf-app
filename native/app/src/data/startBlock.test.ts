@@ -4,6 +4,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- modulene hentes per test, etter jest.resetModules() (se harness.ts) */
 import { useFreshModules } from '../test/harness';
 import { homeBundle, homePlayer } from '../test/homeFixtures';
+import { startBlockReason } from '../../../../lib/games/startBlockReason';
 import type { RoundCardMatch } from '../../../../lib/cup/matchStanding';
 import type { BundleTeeRatings, GameBundle } from './gameBundle';
 
@@ -120,6 +121,41 @@ describe('startBlockInput', () => {
       slope_juniors: 120,
       course_rating_juniors: 70.2,
       par_total_juniors: 72,
+    });
+  });
+
+  // #3174: i en cup og en liga kommer kategorien fra profilen, og starten klemmer den
+  // mot teen spilleren går fra. I andre runder har arrangøren valgt den.
+  describe('en kvinne på en tee med bare herretall', () => {
+    const ladiesToo = { ...TEE, slopeLadies: 125, courseRatingLadies: 73.4, parTotalLadies: 72 };
+    const reason = (game: object, tee = TEE, own: object = {}) =>
+      startBlockReason(
+        subject().startBlockInput(
+          scheduled(
+            {
+              game: { gameMode: 'singles_matchplay', ...game },
+              players: [
+                homePlayer({ userId: 'kari', teeGender: 'ladies', teamNumber: 1, flightNumber: 1, ...own }),
+                homePlayer({ userId: 'ola', teamNumber: 2, flightNumber: 2 }),
+              ],
+            },
+            tee,
+          ),
+          [],
+        ),
+      )?.reason;
+
+    it('en cup og en liga: ingen sperre', () => {
+      expect(reason({ tournamentId: 'cup-1' })).toBeUndefined();
+      expect(reason({ leagueRoundId: 'runde-1' })).toBeUndefined();
+    });
+
+    it('hennes egen tee avgjør, ikke rundens', () => {
+      expect(reason({ tournamentId: 'cup-1' }, ladiesToo, { teeBoxId: 'rod', teeRatings: TEE })).toBeUndefined();
+    });
+
+    it('en vanlig runde: sperren står', () => {
+      expect(reason({})).toBe('tee_missing_rating');
     });
   });
 

@@ -2719,8 +2719,11 @@ describe('startScheduledGame — a tee without numbers for the category', () => 
     expect(rows[0]).toMatchObject({ tee_gender: 'mens', course_handicap: 24 });
   });
 
-  it('a tee with numbers for her: nothing is written over', async () => {
-    const { rows } = await start(IN_CUP, VALID_TEE);
+  it('ladies’ numbers added after the cup was made: she plays from those', async () => {
+    const withLadies = { ...MENS_ONLY, slope_ladies: 113, course_rating_ladies: 72, par_total_ladies: 72 };
+    const { rows } = await start(IN_CUP, withLadies);
+    // 23.6 × 113 / 113 + (72 − 72) = 23.6 → 24 · the men’s 24.2 → 24 as well, so the raw number tells them apart.
+    expect(rows[0]).toMatchObject({ raw_course_handicap: 23.6 });
     expect(rows[0]).not.toHaveProperty('tee_gender');
   });
 
