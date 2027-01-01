@@ -12,7 +12,7 @@ import {
   holeNumbersForRange,
   lastHoleForRange,
 } from '../../../../lib/games/holeScope';
-import { frontNineLeft, isBroModus } from '../../../../lib/games/segmentSiblingRules';
+import { afterFrontNine, frontNineLeft } from '../../../../lib/games/segmentSiblingRules';
 import { halfForRange, rangeForSegment, type HoleRange } from '../../../../lib/scoring/holeSegment';
 import type { BundleGame, BundleHole, GameBundle } from '../data/gameBundle';
 
@@ -78,14 +78,23 @@ export function roundHole(
     : null;
 }
 
+/** Broen. `deliver` (#3174): alle hullene der er ført, så den går til leveringen. */
+export type Bridge = RoundHole & { deliver?: true };
+
 /**
- * Broen: hull 10 i best ball-spillet, når første halvdel ikke skal leveres selv.
- * `null` ellers, og da står «Lever» som før. Regelen er nettets (`isBroModus`).
+ * Broen: det første tomme hullet i best ball-spillet, når første halvdel ikke skal
+ * leveres selv, eller leveringen der når ingen er tomme. `null` ellers, og da står
+ * «Lever» som før. Regelen er nettets (`afterFrontNine`).
+ *
+ * @param filled hullene jeg har ført der (`useSegmentSibling`). Uten: hull 10.
  */
-export function bridgeHole(bundle: Pick<GameBundle, 'game' | 'segmentSibling'>): RoundHole | null {
+export function bridgeHole(
+  bundle: Pick<GameBundle, 'game' | 'segmentSibling'>,
+  filled: readonly number[] | null = null,
+): Bridge | null {
   const sibling = bundle.segmentSibling ?? null;
-  if (!sibling || !isBroModus(gameRange(bundle.game), sibling)) return null;
-  return { gameId: sibling.gameId, holeNumber: BACK9.from };
+  const next = afterFrontNine(gameRange(bundle.game), sibling, filled);
+  return sibling && next ? { gameId: sibling.gameId, ...next } : null;
 }
 
 /**

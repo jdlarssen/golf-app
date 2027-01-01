@@ -465,6 +465,7 @@ function HoleScreen({ route, navigation }: ScreenProps<'Hole'>) {
           ? openOrReturn(navigation, 'CupGroupCard', { ...scribe, gameId })
           : openOrReturn(navigation, 'Scorecard', { gameId })
       }
+      onDeliverIn={(id) => openOrReturn(navigation, 'Scorecard', { gameId: id })}
     />
   );
 }
@@ -542,6 +543,7 @@ function HoleView({
   stripMeasure,
   onStripMeasure,
   onSubmit,
+  onDeliverIn,
 }: {
   gameId: string;
   holeNumber: number;
@@ -571,6 +573,8 @@ function HoleView({
   stripMeasure: StripMeasure | null;
   onStripMeasure: (measure: StripMeasure) => void;
   onSubmit: () => void;
+  /** #3174: leveringen i det andre spillet på en delt cup-dag. */
+  onDeliverIn: (gameId: string) => void;
 }) {
   const { colors, ui } = useTheme();
   // Skinna ligger fast over bunnen av siden (designet); lista ruller under den,
@@ -667,7 +671,10 @@ function HoleView({
   const hasNext = roundHoles.includes(holeNumber + 1);
   const hasPrev = roundHoles.includes(holeNumber - 1);
   // Første halvdel leverer ikke selv: broen tar plassen til «Lever» (#1466).
-  const bridge = bridgeHole(bundle);
+  const bridge = bridgeHole(bundle, siblingFilled);
+  // #3174: er hull 10–18 ført først, leverer hull 9 hele runden.
+  const onBridge = () => (bridge?.deliver ? onDeliverIn(bridge.gameId) : bridge && goToHole(bridge.holeNumber));
+  const onwards = bridge && (bridge.deliver ? 'Lever scorekort' : bridgeLabel(bridge.holeNumber));
   const boundary = boundaryLink(bundle, holeNumber);
   const byUserHole = new Map(
     scores.map((row) => [`${row.userId}#${row.holeNumber}`, row]),
@@ -1404,10 +1411,10 @@ function HoleView({
           bridge ? (
             <Tap
               style={ui.button}
-              onPress={() => goToHole(bridge.holeNumber)}
+              onPress={onBridge}
               testID="hole-bridge"
             >
-              <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.buttonText}>{bridgeLabel(bridge.holeNumber)}</Text>
+              <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.buttonText}>{onwards}</Text>
             </Tap>
           ) : (
             <Tap style={toHoleOne ? ui.buttonSecondary : ui.button} onPress={onSubmit} testID="hole-submit">
@@ -1486,9 +1493,7 @@ function HoleView({
             nextLabel={
               toHoleOne || holeNumber < lastOwnHole
                 ? `Neste hull${toHoleOne ? ' · 1' : ''}`
-                : bridge
-                  ? bridgeLabel(bridge.holeNumber)
-                  : deliverLabel
+                : (onwards ?? deliverLabel)
             }
             deliver={deliverInRail ? { label: deliverLabel, onPress: onSubmit } : undefined}
             countdown={countdownOn ? { hole: holeNumber + 1, ms: AUTO_NEXT_MS } : null}
@@ -1497,7 +1502,7 @@ function HoleView({
               toHoleOne || holeNumber < lastOwnHole
                 ? goToHole(toHoleOne ? 1 : holeNumber + 1)
                 : bridge
-                  ? goToHole(bridge.holeNumber)
+                  ? onBridge()
                   : onSubmit()
             }
           />

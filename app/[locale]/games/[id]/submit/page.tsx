@@ -38,7 +38,7 @@ import { localizeGameName } from '@/lib/games/autoGameName';
 import { isHoleInRange, firstHoleForRange } from '@/lib/games/holeScope';
 import { findSegmentSibling } from '@/lib/games/segmentSibling';
 import { frontNineLeft } from '@/lib/games/segmentSiblingRules';
-import { frontNineCards } from '@/lib/games/frontNineCards';
+import { segmentCards } from '@/lib/games/segmentCards';
 import { getAdminClient } from '@/lib/supabase/admin';
 import {
   loadFlightDeliveryCards,
@@ -509,7 +509,7 @@ async function ReviewBody({
   // #3174: this delivery locks holes 1–9 of a split cup day too, so its empty
   // holes count in the question.
   const frontNine = showWholeRoundNotice
-    ? (await frontNineCards(getAdminClient(), [{ id: front9Sibling.gameId, game_mode: front9Sibling.gameMode }])).get(currentUserId)
+    ? (await segmentCards(getAdminClient(), [{ id: front9Sibling.gameId, game_mode: front9Sibling.gameMode }])).get(currentUserId)
     : undefined;
   const missingHoles =
     rows.length - playedHoles.length + frontNineLeft(holeRange, front9Sibling, frontNine?.filled ?? null).length;

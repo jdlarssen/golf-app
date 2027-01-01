@@ -52,7 +52,9 @@ jest.mock('../data/db', () => ({
   listScoresForGame: jest.fn(async (_db: unknown, gameId: string) =>
     gameId === 'front9-game'
       ? mockState.front.map((holeNumber) => ({ gameId: 'front9-game', userId: 'me', holeNumber, strokes: 4 }))
-      : mockState.scores,
+      : gameId === 'back9-game' && mockState.back
+        ? mockState.back.map((holeNumber) => ({ gameId: 'back9-game', userId: 'me', holeNumber, strokes: 4 }))
+        : mockState.scores,
   ),
   // K11-2a: køsperren foran «Trekk meg» og arrangørens «Trekk» leser køen.
   listQueue: jest.fn(async () => []),
@@ -120,7 +122,7 @@ jest.mock('../components/signup/TeamLink', () => ({
 }));
 
 // Navnet må starte med `mock`: jest.mock-factoryene heises over importene.
-const mockState: { bundle: GameBundle | null; scores: unknown[]; front: number[] } = {
+const mockState: { bundle: GameBundle | null; scores: unknown[]; front: number[]; back?: number[] } = {
   bundle: null,
   scores: [],
   // #3174: hullene jeg har ført i spillet med hull 1–9 på en delt cup-dag.
@@ -806,6 +808,28 @@ describe('GameHome — startbilletten (#2255)', () => {
       await fireEvent.press(screen.getByText('Gå til hull 10'));
       expect(navigate).toHaveBeenCalledWith('Hole', { gameId: 'back9-game', holeNumber: 10 });
       expect(screen.queryByText('Gjennomgå og lever')).toBeNull();
+    });
+
+    // #3174: gruppa gikk ut på hull 10. Leveringen står i spillet med hull 10–18.
+    it.each<[string, number[], string, unknown[], string | null]>([
+      ['hull 12 er neste', [10, 11], 'Gå til hull 12', ['Hole', { gameId: 'back9-game', holeNumber: 12 }], null],
+      ['alt er ført', [10, 11, 12, 13, 14, 15, 16, 17, 18], 'Gjennomgå og lever', ['Scorecard', { gameId: 'back9-game' }], null],
+      ['alt er ført, og 1–9 levert alene', [10, 11, 12, 13, 14, 15, 16, 17, 18], 'Gjennomgå og lever', ['Scorecard', { gameId: 'back9-game' }], '2026-09-01T12:00:00.000Z'],
+    ])('første halvdel ført ferdig, %s: knappen', async (_what, back, label, target, submittedAt) => {
+      mockState.back = back;
+      mockState.bundle = {
+        ...homeBundle({
+          game: { id: 'game-1', gameMode: 'greensome_matchplay', holeRange: { from: 1, to: 9 } },
+          players: players.map((p) => ({ ...p, submittedAt: p.userId === 'me' ? submittedAt : null })),
+        }),
+        segmentSibling: { gameId: 'back9-game', gameMode: 'best_ball', holeSegment: 'back9', mySubmittedAt: null, myTeamNumber: 1 },
+      };
+      mockState.scores = scoresOn(1, 9);
+      const navigate = jest.fn();
+      await open({ navigate });
+      await fireEvent.press(await screen.findByText(label));
+      expect(navigate).toHaveBeenCalledWith(...target);
+      mockState.back = undefined;
     });
 
     // #3174: gruppa gikk ut på hull 10, og hull 1–9 ligger i det andre spillet.

@@ -58,6 +58,8 @@ export type SegmentSiblingLink = {
   gameId: string;
   holeNumber: number;
   gameMode: GameMode;
+  /** #3174: no hole is left there: the link is to the delivery. */
+  deliver?: true;
 };
 
 /**

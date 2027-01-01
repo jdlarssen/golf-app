@@ -139,7 +139,7 @@ vi.mock('@/lib/notifications/deliveryReminder', () => ({
 }));
 
 const frontMock = vi.hoisted(() => vi.fn());
-vi.mock('./frontNineCards', () => ({ undeliveredFrontNineCards: frontMock }));
+vi.mock('./segmentCards', () => ({ undeliveredFrontNineCards: frontMock }));
 
 import { sendDeliveryReminder } from '@/lib/notifications/deliveryReminder';
 import { previewReminder, sendReminders } from './remindUnsubmitted';

@@ -1657,3 +1657,32 @@ describe('HoleClient — a split cup day that starts on hole 10', () => {
     expect(at(18, front, deliveredAt)).toEqual([deliver]);
   });
 });
+
+// #3174: the same day, at its end. Hole 9 is the last hole the group plays.
+describe('HoleClient — hole 9 of a split cup day that started on hole 10', () => {
+  const on9 = (back: number[] | null) => {
+    withLocalRows([{ strokes: 4 }, undefined, undefined, undefined]);
+    vi.mocked(useSiblingScoredHoles).mockReturnValue(back && new Set(back));
+    const link = { gameId: 'back', holeNumber: 10, gameMode: 'best_ball' as const };
+    render(
+      <HoleClient
+        {...baseProps({
+          currentHole: 9,
+          holeRange: { from: 1, to: 9 },
+          myScoredHoles: FRONT9_SCORED,
+          segmentSibling: link,
+          broBridge: link,
+        })}
+      />,
+    );
+    return screen.getAllByRole('link', { name: /^(Videre til hull|Lever)/ }).map((a) => [a.textContent, a.getAttribute('href')]);
+  };
+
+  it.each<[string, number[] | null, [string, string]]>([
+    ['10–18 are played', BACK9_SCORED, ['Lever scorekort', '/games/back/submit']],
+    ['hole 14 is open', BACK9_SCORED.filter((hole) => hole !== 14), ['Videre til hull 14 · Best ball', '/games/back/holes/14']],
+    ['nobody knows 10–18', null, ['Videre til hull 10 · Best ball', '/games/back/holes/10']],
+  ])('when %s', (_what, back, link) => {
+    expect(on9(back)).toEqual([link]);
+  });
+});

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createAdminClientMock, type QueryOp, type QueryResponse } from '@/lib/supabase/testing/adminClientMock';
-import { frontNineCards, undeliveredFrontNineCards } from './frontNineCards';
+import { segmentCards, undeliveredFrontNineCards } from './segmentCards';
 
 // Type A (#3174): the undelivered cards for holes 1–9 on a split cup day. The
 // delivery page, the round page and the reminders ask here before they treat
@@ -42,9 +42,9 @@ beforeEach(() => {
   };
 });
 
-describe('frontNineCards', () => {
+describe('segmentCards', () => {
   it('a card shared by the team counts for both players on it', async () => {
-    const cards = await frontNineCards(admin, HOST);
+    const cards = await segmentCards(admin, HOST);
     const card = { filled: new Set([1, 2, 3]), newestAt: Date.parse(AT) };
     expect(cards).toEqual(new Map([['a-kari', card], ['b-ola', card]]));
   });
@@ -55,18 +55,18 @@ describe('frontNineCards', () => {
       member('front', 'b-ola', { withdrawn_at: AT }),
       member('front', 'c-eli', { team_number: 2 }),
     ] };
-    expect([...(await frontNineCards(admin, HOST)).keys()]).toEqual(['c-eli']);
+    expect([...(await segmentCards(admin, HOST)).keys()]).toEqual(['c-eli']);
   });
 
   it('a player in two games with holes 1–9 has no card, like the link between the games', async () => {
     db.game_players = { data: [member('front', 'a-kari'), member('front-2', 'a-kari'), member('front-2', 'c-eli')] };
-    const cards = await frontNineCards(admin, [...HOST, { id: 'front-2', game_mode: 'greensome_matchplay' }]);
+    const cards = await segmentCards(admin, [...HOST, { id: 'front-2', game_mode: 'greensome_matchplay' }]);
     expect([...cards.keys()]).toEqual(['c-eli']);
   });
 
   it.each(['game_players', 'scores'] as const)('a failed read of %s throws', async (table) => {
     db[table] = { error: { message: 'connection reset' } };
-    await expect(frontNineCards(admin, HOST)).rejects.toThrow('connection reset');
+    await expect(segmentCards(admin, HOST)).rejects.toThrow('connection reset');
   });
 });
 

@@ -7,7 +7,7 @@ import {
   type DeliveryScore,
 } from './flightDelivery';
 import { holeCountForRange } from './holeScope';
-import { openFrontNine, type FrontNineCard } from './segmentSiblingRules';
+import { openFrontNine, type SegmentCard } from './segmentSiblingRules';
 import { teamScoreOwnerId } from './teamCaptain';
 import { deliveryCoversWholeTeam } from './teamDelivery';
 import { holeRangeForGame, isFullRound } from '@/lib/scoring/holeSegment';
@@ -82,7 +82,7 @@ export function deliveryReminderGroups(input: {
   now: number;
   undeliveredSiblingUserIds?: ReadonlySet<string>;
   /** #3174: de uleverte kortene for hull 1–9, når spillet er hull 10–18 (`undeliveredFrontNineCards`). */
-  frontNineCards?: ReadonlyMap<string, FrontNineCard>;
+  frontNineCards?: ReadonlyMap<string, SegmentCard>;
 }): ReminderGroup[] {
   const { players, scores, game, now, undeliveredSiblingUserIds, frontNineCards } = input;
   const mode = game.game_mode;

@@ -6,7 +6,7 @@ import {
   type SweepScore,
 } from './deliveryReminderSweep';
 import type { DeliveryGame } from './flightDelivery';
-import type { FrontNineCard } from './segmentSiblingRules';
+import type { SegmentCard } from './segmentSiblingRules';
 
 // Type A (#2200 del 2): who gets the delivery reminder, and for which cards.
 // A card is due a quarter of an hour after its last hole (the owner's answer
@@ -53,7 +53,7 @@ function card(
   }));
 }
 
-function groups(players: SweepPlayer[], scores: SweepScore[], opts: { game?: DeliveryGame; siblings?: Set<string>; front?: Map<string, FrontNineCard> } = {}) {
+function groups(players: SweepPlayer[], scores: SweepScore[], opts: { game?: DeliveryGame; siblings?: Set<string>; front?: Map<string, SegmentCard> } = {}) {
   return deliveryReminderGroups({
     players,
     scores,

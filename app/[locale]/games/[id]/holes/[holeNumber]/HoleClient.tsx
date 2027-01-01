@@ -33,7 +33,7 @@ import {
   positionInRange,
 } from '@/lib/games/holeScope';
 import { holeOneIsNext } from '@/lib/games/holeOneIsNext';
-import { frontNineLeft } from '@/lib/games/segmentSiblingRules';
+import { afterFrontNine, frontNineLeft } from '@/lib/games/segmentSiblingRules';
 import { deliveryCoversWholeTeam } from '@/lib/games/teamDelivery';
 import { WolfChoiceModal } from './WolfChoiceModal';
 import { BingoBangoBongoEntry } from './BingoBangoBongoEntry';
@@ -491,7 +491,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
       nextHole={toHoleOne ? 1 : currentHole + 1}
       nextHoleGameId={toHoleOne && frontNine.length > 0 && holeStripSibling ? holeStripSibling.gameId : gameId}
       disabled={gameInactive || (mySeatSubmitted && !lockedByTeammate)}
-      broBridge={broBridge}
+      broBridge={broBridge && { ...broBridge, ...afterFrontNine(holeRange, { mySubmittedAt: null }, siblingScoredHoles) }}
       segmentSibling={segmentSibling}
     />
   );

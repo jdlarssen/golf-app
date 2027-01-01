@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { frontNineLeft, isBroModus, type SegmentSibling } from './segmentSiblingRules';
+import { afterFrontNine, frontNineLeft, isBroModus, type SegmentSibling } from './segmentSiblingRules';
 import { FULL_ROUND, rangeForSegment } from '@/lib/scoring/holeSegment';
 
 const FRONT9 = rangeForSegment('front9');
@@ -57,5 +57,29 @@ describe('frontNineLeft', () => {
     ['the game has all 18 holes', FULL_ROUND, null, []],
   ])('nothing is left when %s', (_what, range, other, filled) => {
     expect(frontNineLeft(range, other, filled)).toEqual([]);
+  });
+});
+
+// #3174: a group that went out on hole 10 ends the day on hole 9. The delivery is in the game with 10–18.
+describe('afterFrontNine', () => {
+  const back = [10, 11, 12, 13, 14, 15, 16, 17, 18];
+  const open = { mySubmittedAt: null };
+
+  it.each<[string, number[] | null, ReturnType<typeof afterFrontNine>]>([
+    ['none of 10–18 is played', [], { holeNumber: 10 }],
+    ['10–12 are played', [10, 11, 12], { holeNumber: 13 }],
+    ['hole 14 is skipped', back.filter((hole) => hole !== 14), { holeNumber: 14 }],
+    ['10–18 are played', back, { holeNumber: 10, deliver: true }],
+    ['nobody knows 10–18', null, { holeNumber: 10 }],
+  ])('when %s', (_what, filled, next) => {
+    expect(afterFrontNine(FRONT9, open, filled)).toEqual(next);
+  });
+
+  it.each([
+    ['10–18 are delivered', FRONT9, { mySubmittedAt: '2027-01-01T10:00:00Z' }],
+    ['there is no other half', FRONT9, null],
+    ['the game is 10–18', BACK9, open],
+  ])('is null when %s', (_what, range, sibling) => {
+    expect(afterFrontNine(range, sibling, back)).toBeNull();
   });
 });

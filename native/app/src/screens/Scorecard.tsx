@@ -131,7 +131,7 @@ import {
   gameLastHole,
   isDerivedGame,
 } from '../lib/segmentRound';
-import { bridgeLabel, EMPTY_HOLE_IN_MATCH, GROUP_HOLES_LABEL, WHOLE_ROUND_NOTICE } from '../lib/ticketCopy';
+import { bridgeLabel, EMPTY_HOLE_IN_MATCH, GROUP_HOLES_LABEL, TICKET_TEXT, WHOLE_ROUND_NOTICE } from '../lib/ticketCopy';
 import { isScoringSupported } from '../lib/formatGate';
 import { bundleHoleHeader } from '../lib/holeHeader';
 import {
@@ -455,7 +455,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   const missing = ownMissing + frontLeft;
   // #2752: første halvdel av en delt cup-dag leverer ikke selv: broen står der
   // «Lever» ellers ville stått (#1466). Hele runden leveres fra andre halvdel.
-  const bridge = bridgeHole(bundle);
+  const bridge = bridgeHole(bundle, frontNine.filled);
   const wholeRound =
     halfForRange(bundle.game.holeRange) === 'back9' &&
     bundle.segmentSibling != null &&
@@ -1115,14 +1115,19 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
               <Tap
                 style={ui.button}
                 onPress={() =>
-                  openOrReturn(navigation, 'Hole', {
-                    gameId: bridge.gameId,
-                    holeNumber: bridge.holeNumber,
-                  })
+                  // `push`: `navigate` til samme skjermnavn ville byttet ut dette kortet.
+                  bridge.deliver
+                    ? navigation.push('Scorecard', { gameId: bridge.gameId })
+                    : openOrReturn(navigation, 'Hole', {
+                        gameId: bridge.gameId,
+                        holeNumber: bridge.holeNumber,
+                      })
                 }
                 testID="scorecard-bridge"
               >
-                <Text style={ui.buttonText}>{bridgeLabel(bridge.holeNumber)}</Text>
+                <Text style={ui.buttonText}>
+                  {bridge.deliver ? TICKET_TEXT.reviewAndSubmit : bridgeLabel(bridge.holeNumber)}
+                </Text>
               </Tap>
             ) : readonlyText ? (
               <Text style={ui.muted} testID="scorecard-readonly">

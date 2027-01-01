@@ -419,6 +419,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   const hero = game.status === 'active' ? buildHeroModel({ bundle, scores: localScores, userId }) : null;
   const runningTotal =
     hero?.standing?.total != null && hero.unit ? stubTotal(hero.standing.total, hero.unit) : null;
+  const bridge = bridgeHole(bundle, siblingHoles);
   const firstFrontHole = frontHolesLeft(bundle, siblingHoles)[0];
   const stub = ticketStub({
     // #2451: spillerens egen starttid, til venterommet i stubben.
@@ -434,7 +435,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     locked: lockedHolesFor(roster, userId, cardModeFor(game), holes),
     startType: game.startType,
     // #3174: hull 10–18 er fulle, og jeg har hull igjen av 1–9 i det andre spillet.
-    bridge: bridgeHole(bundle) ?? (firstFrontHole === undefined ? null : roundHole(bundle, firstFrontHole)),
+    bridge: bridge ?? (firstFrontHole === undefined ? null : roundHole(bundle, firstFrontHole)),
     host: game.sourceGameId
       ? { gameId: game.sourceGameId, name: bundle.sourceGameName ?? null }
       : null,
@@ -591,6 +592,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     <TicketStub
       stub={stub}
       gameId={gameId}
+      deliverInGameId={bridge?.deliver ? bridge.gameId : undefined}
       courseName={bundle.courseName}
       teeOffAt={game.scheduledTeeOffAt}
       calendarEvent={calendarEvent(bundle, me?.player)}

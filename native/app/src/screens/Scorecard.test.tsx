@@ -179,6 +179,8 @@ const mockState: {
   lastDrain: { at: string } | null;
   /** #3174: hullene jeg har ført i spillet med hull 1–9 på en delt cup-dag. */
   front: number[];
+  /** Hull 10–18 i `back9-game`. Uten: som `scores`. */
+  back?: number[];
 } = {
   bundle: mockBundle,
   queue: Promise.resolve([]),
@@ -233,7 +235,9 @@ jest.mock('../data/db', () => ({
   listScoresForGame: jest.fn(async (_db: unknown, gameId: string) =>
     gameId === 'front9-game'
       ? mockState.front.map((holeNumber) => ({ gameId: 'front9-game', userId: 'me', holeNumber, strokes: 4 }))
-      : mockState.scores,
+      : gameId === 'back9-game' && mockState.back
+        ? mockState.back.map((holeNumber) => ({ gameId: 'back9-game', userId: 'me', holeNumber, strokes: 4 }))
+        : mockState.scores,
   ),
   // #2580: utslagskøen leses ved siden av slagkøen.
   listTeeShotQueue: jest.fn(async () => mockState.teeShotQueue),
@@ -625,6 +629,23 @@ describe('Scorecard', () => {
       await fireEvent.press(await screen.findByTestId('scorecard-bridge'));
       expect(screen.queryByTestId('submit-scorecard')).toBeNull();
       expect(nav.navigate).toHaveBeenCalledWith('Hole', { gameId: 'back9-game', holeNumber: 10 });
+    });
+
+    // #3174: gruppa gikk ut på hull 10.
+    it.each<[string, number[], string, string, object]>([
+      ['hull 10–18 er ført', [10, 11, 12, 13, 14, 15, 16, 17, 18], 'Gjennomgå og lever', 'push', ['Scorecard', { gameId: 'back9-game' }]],
+      ['hull 12 er neste', [10, 11], 'Gå til hull 12', 'navigate', ['Hole', { gameId: 'back9-game', holeNumber: 12 }]],
+    ])('første halvdel, %s: knappen', async (_what, back, label, via, target) => {
+      mockState.back = back;
+      mockState.bundle = half('front9', sibling('back9')) as never;
+      mockState.scores = scored(1, 9);
+      const push = jest.fn();
+      const nav = stackNavigation([{ name: 'Home' }, { name: 'Scorecard', params: { gameId: 'half' } }]);
+      await render(scorecardElement('half', nav.navigate, { ...nav, push }));
+      await waitFor(() => expect(screen.getByTestId('scorecard-bridge')).toHaveTextContent(label));
+      await fireEvent.press(screen.getByTestId('scorecard-bridge'));
+      expect((via === 'push' ? push : nav.navigate).mock.calls).toEqual([target]);
+      mockState.back = undefined;
     });
 
     it('andre halvdel leverer på sine ni hull, og sier at det gjelder hele runden', async () => {

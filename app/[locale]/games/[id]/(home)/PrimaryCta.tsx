@@ -6,8 +6,8 @@ import { nextUnfilledHole } from '@/lib/games/nextHole';
 import { holesLockedByTeam } from '@/lib/games/teamDelivered';
 import type { StartType } from '@/lib/games/startType';
 import { findSegmentSibling } from '@/lib/games/segmentSibling';
-import { frontNineLeft } from '@/lib/games/segmentSiblingRules';
-import { frontNineCards } from '@/lib/games/frontNineCards';
+import { afterFrontNine, frontNineLeft, type SegmentSibling } from '@/lib/games/segmentSiblingRules';
+import { segmentCards } from '@/lib/games/segmentCards';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { scoredHoleNumbers, scoreOwnerUserIds } from '@/lib/games/scoreOwner';
 import { loadFlightDeliveryCards } from '@/lib/games/loadFlightDelivery';
@@ -22,6 +22,8 @@ type SiblingTarget = {
   gameMode: GameMode;
   holeNumber: number;
   mySubmittedAt: string | null;
+  /** #3174: no hole is left there, so the button goes to its delivery. */
+  deliver?: true;
 };
 
 export async function PrimaryCtaSection({
@@ -161,12 +163,7 @@ export async function PrimaryCtaSection({
         })
       : null;
   const sibling = siblingMatch
-    ? {
-        gameId: siblingMatch.gameId,
-        gameMode: siblingMatch.gameMode,
-        holeNumber: firstHoleForRange(rangeForSegment('back9')),
-        mySubmittedAt: siblingMatch.mySubmittedAt,
-      }
+    ? await backNineTarget(siblingMatch, currentUserId, holeRange)
     : state === 'ready_to_submit'
       ? await openFrontNineSibling(gameId, currentUserId, holeRange, tournamentId)
       : null;
@@ -194,6 +191,32 @@ export async function PrimaryCtaSection({
 }
 
 /**
+ * My holes in the other half of a split cup day, while it is undelivered. Null
+ * when the read fails: the button is then the one for a round nobody knows.
+ */
+async function siblingHoles(match: SegmentSibling, userId: string): Promise<ReadonlySet<number> | null> {
+  try {
+    const cards = await segmentCards(getAdminClient(), [{ id: match.gameId, game_mode: match.gameMode }]);
+    return cards.get(userId)?.filled ?? null;
+  } catch (err) {
+    console.error('[PrimaryCta] the other half of the day read failed', err);
+    return null;
+  }
+}
+
+/** Where a full card for holes 1–9 goes on (`afterFrontNine`). With 10–18 delivered: a link to hole 10. */
+async function backNineTarget(match: SegmentSibling, userId: string, holeRange: HoleRange): Promise<SiblingTarget> {
+  const filled = match.mySubmittedAt == null ? await siblingHoles(match, userId) : null;
+  return {
+    gameId: match.gameId,
+    gameMode: match.gameMode,
+    holeNumber: firstHoleForRange(rangeForSegment('back9')),
+    mySubmittedAt: match.mySubmittedAt,
+    ...afterFrontNine(holeRange, match, filled),
+  };
+}
+
+/**
  * #3174: holes 10–18 of a split cup day are full, and I have holes left in the
  * game with 1–9. The one delivery locks both, so the button goes to the first of
  * them. Null otherwise.
@@ -207,8 +230,7 @@ async function openFrontNineSibling(
   if (tournamentId == null || halfForRange(holeRange) !== 'back9') return null;
   const match = await findSegmentSibling(userId, { gameId, holeRange, sourceGameId: null, tournamentId });
   if (match == null || match.mySubmittedAt != null) return null;
-  const cards = await frontNineCards(getAdminClient(), [{ id: match.gameId, game_mode: match.gameMode }]);
-  const [holeNumber] = frontNineLeft(holeRange, match, cards.get(userId)?.filled ?? null);
+  const [holeNumber] = frontNineLeft(holeRange, match, await siblingHoles(match, userId));
   return holeNumber === undefined ? null : { gameId: match.gameId, gameMode: match.gameMode, holeNumber, mySubmittedAt: null };
 }
 
@@ -284,6 +306,15 @@ function PrimaryCta({
       </LinkButton>
     ) : null;
   const tModes = useTranslations('modes');
+  const toSibling = sibling && {
+    href: sibling.deliver ? `/games/${sibling.gameId}/submit` : `/games/${sibling.gameId}/holes/${sibling.holeNumber}`,
+    label: sibling.deliver
+      ? t('ctaReviewAndSubmit')
+      : t('ctaContinueToSibling', {
+          hole: sibling.holeNumber,
+          format: tModes(sibling.gameMode as Parameters<typeof tModes>[0]),
+        }),
+  };
   const subtext =
     state === 'in_progress' || state === 'ready_to_submit'
       ? t('ctaHolesFilled', { count: strokesCount, total: totalHoles })
@@ -319,17 +350,11 @@ function PrimaryCta({
     // over og lever». Self-heals: once the sibling is delivered (mySubmittedAt
     // set — e.g. the front9 card was rejected after the cascade), broModus is
     // false and the deliver-CTA returns.
-    if (sibling && sibling.mySubmittedAt == null) {
+    if (toSibling && sibling.mySubmittedAt == null) {
       return (
         <div className="space-y-1.5">
-          <LinkButton
-            href={`/games/${sibling.gameId}/holes/${sibling.holeNumber}`}
-            full
-          >
-            {t('ctaContinueToSibling', {
-              hole: sibling.holeNumber,
-              format: tModes(sibling.gameMode as Parameters<typeof tModes>[0]),
-            })}
+          <LinkButton href={toSibling.href} full>
+            {toSibling.label}
           </LinkButton>
           {subtext && (
             <p className="text-center text-xs text-muted tabular-nums">
@@ -360,16 +385,13 @@ function PrimaryCta({
         <div className="rounded-2xl border border-border px-4 py-3 text-sm text-muted text-center">
           {t(pendingMessage)}
         </div>
-        {sibling && (
+        {toSibling && (
           <LinkButton
-            href={`/games/${sibling.gameId}/holes/${sibling.holeNumber}`}
+            href={toSibling.href}
             variant="secondary"
             full
           >
-            {t('ctaContinueToSibling', {
-              hole: sibling.holeNumber,
-              format: tModes(sibling.gameMode as Parameters<typeof tModes>[0]),
-            })}
+            {toSibling.label}
           </LinkButton>
         )}
       </div>
@@ -383,16 +405,13 @@ function PrimaryCta({
       <div className="rounded-2xl border border-border px-4 py-3 text-sm text-muted text-center">
         {t('ctaSubmittedApproved')}
       </div>
-      {sibling && (
+      {toSibling && (
         <LinkButton
-          href={`/games/${sibling.gameId}/holes/${sibling.holeNumber}`}
+          href={toSibling.href}
           variant="secondary"
           full
         >
-          {t('ctaContinueToSibling', {
-            hole: sibling.holeNumber,
-            format: tModes(sibling.gameMode as Parameters<typeof tModes>[0]),
-          })}
+          {toSibling.label}
         </LinkButton>
       )}
     </div>

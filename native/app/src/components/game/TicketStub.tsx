@@ -48,6 +48,7 @@ const NOT_PLAYED = new Set<StartState | null>(['decided_by_withdrawal', 'cup_fin
 export function TicketStub({
   stub,
   gameId,
+  deliverInGameId,
   courseName,
   teeOffAt,
   calendarEvent,
@@ -61,6 +62,8 @@ export function TicketStub({
 }: {
   stub: TicketStubModel;
   gameId: string;
+  /** #3174: hull 10–18 av en delt cup-dag er ført, så broen går til leveringen i det spillet. */
+  deliverInGameId?: string;
   /** Til «Vis på kart». Uten bane står ikke knappen. */
   courseName: string | null;
   teeOffAt: string | null;
@@ -205,6 +208,7 @@ export function TicketStub({
         <ActiveStub
           stub={stub}
           gameId={gameId}
+          deliverInGameId={deliverInGameId}
           runningTotal={runningTotal}
           flightCta={flightCta}
           onNavigate={onNavigate}
@@ -221,6 +225,7 @@ export function TicketStub({
 function ActiveStub({
   stub,
   gameId,
+  deliverInGameId,
   runningTotal,
   flightCta,
   onNavigate,
@@ -230,6 +235,7 @@ function ActiveStub({
 }: {
   stub: Extract<TicketStubModel, { kind: 'active' }>;
   gameId: string;
+  deliverInGameId?: string;
   runningTotal: string | null;
   flightCta: string | null;
   onNavigate: Navigate;
@@ -251,7 +257,11 @@ function ActiveStub({
     </Tap>
   ) : null;
   const openBridge = (bridge: RoundHole) =>
-    onNavigate('Hole', { gameId: bridge.gameId, holeNumber: bridge.holeNumber });
+    deliverInGameId
+      ? onNavigate('Scorecard', { gameId: deliverInGameId })
+      : onNavigate('Hole', { gameId: bridge.gameId, holeNumber: bridge.holeNumber });
+  const bridgeText = (bridge: RoundHole) =>
+    deliverInGameId ? TICKET_TEXT.reviewAndSubmit : bridgeLabel(bridge.holeNumber);
 
   if (stub.state === 'submitted_pending_approval' || stub.state === 'submitted_approved') {
     return (
@@ -265,7 +275,7 @@ function ActiveStub({
             onPress={() => openBridge(stub.bridge as RoundHole)}
             testID="ticket-bridge"
           >
-            <Text style={ui.buttonSecondaryText}>{bridgeLabel(stub.bridge.holeNumber)}</Text>
+            <Text style={ui.buttonSecondaryText}>{bridgeText(stub.bridge)}</Text>
           </Tap>
         ) : null}
         <View testID="submitted-banner">
@@ -284,7 +294,7 @@ function ActiveStub({
   const { bridge } = stub;
   const [label, onPress] =
     stub.state === 'ready_to_submit' && bridge
-      ? [bridgeLabel(bridge.holeNumber), () => openBridge(bridge)]
+      ? [bridgeText(bridge), () => openBridge(bridge)]
       : stub.state === 'ready_to_submit'
       ? [TICKET_TEXT.reviewAndSubmit, () => onNavigate('Scorecard', { gameId })]
       : [
