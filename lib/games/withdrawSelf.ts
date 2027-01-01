@@ -400,7 +400,7 @@ export async function withdrawSelf(
  * Kapteinen trekker seg før start (#2358, eierens valg).
  *
  *   - Noen på laget har takket ja → `captain_has_team`, ingenting skrives. En
- *     arrangøren har satt på et annet lag, teller ikke (#3192).
+ *     arrangøren har satt på et annet lag, teller ikke, og røres ikke (#3192).
  *     Kapteinsbindet gis videre på lagsida først (`transfer_team_captaincy`).
  *   - Ellers, i denne rekkefølgen:
  *       1. kapteinens påmelding merkes `withdrawn` (ikke slettet);
@@ -469,8 +469,7 @@ async function withdrawCaptainPreStart(
   }
 
   // 2. Ubesvarte invitasjoner går med kapteinen. Bare plassene på kapteinens
-  // eget lag fjernes: en lagkamerat arrangøren har satt på et annet lag,
-  // beholder den plassen. Uten lagnummer har laget ingen plasser ennå (manuell
+  // eget lag fjernes, også når arrangøren flytter noen i samme øyeblikk. Uten lagnummer har laget ingen plasser ennå (manuell
   // godkjenning), og da er det ingen plass å fjerne.
   const unanswered: TeamChild[] = team.unanswered;
   if (unanswered.length > 0) {

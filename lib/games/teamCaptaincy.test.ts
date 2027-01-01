@@ -172,6 +172,39 @@ describe('readCaptainTeam', () => {
 
 // #3192: «not a captain» and «could not be read» are two answers. The page
 // promises an ordinary player things a captain does not get.
+describe('#3192: an unanswered teammate the organiser placed on another team', () => {
+  const rows = (captainTeam: number, mateTeam: number) => [
+    { user_id: CAPTAIN, accepted_at: '2026-09-29T09:00:00.000Z', team_number: captainTeam },
+    { user_id: TEAMMATE, accepted_at: null, team_number: mateTeam },
+  ];
+  const waiting = { ...child({ id: 'req-mate' }), users: { is_guest: false } };
+
+  it.each([
+    ['the teammate is moved', 1, 2, 0],
+    ['the captain is moved', 2, 1, 0],
+    ['nobody is moved', 1, 1, 1],
+  ])('%s: the withdrawal and its confirmation page count the same', async (_label, captainTeam, mateTeam, unanswered) => {
+    const roster = { data: rows(captainTeam, mateTeam), error: null };
+    const team = buildSupabaseMock([{ data: [waiting], error: null }, roster]);
+    expect(await readCaptainTeam(team as never, 'game', captainOf('captain-req'))).toMatchObject({
+      accepted: [],
+      unanswered: { length: unanswered },
+    });
+
+    const page = buildSupabaseMock([], {}, {
+      byTable: {
+        game_registration_requests: [
+          { data: { id: 'captain-req', status: 'approved', is_team_captain: true }, error: null },
+          { data: [waiting], error: null },
+          { data: [], error: null },
+        ],
+        game_players: [roster],
+      },
+    });
+    expect(await captainWithdrawalState(page as never, 'game', CAPTAIN)).toMatchObject({ blocked: false, unanswered });
+  });
+});
+
 describe('captainWithdrawalState', () => {
   const OWN = { data: { id: 'captain-req', status: 'approved', is_team_captain: true }, error: null };
   const FAILED = { data: null, error: { message: 'boom' } };
