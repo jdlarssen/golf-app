@@ -64,15 +64,14 @@ describe('paritet med messages/no.json', () => {
       [teams.teamsDescParStableford, 2],
       [teams.teamsDescTexas2, 2],
       [teams.teamsDescTexas3, 3],
-      [teams.teamsDescTexas4, 4],
       [teams.teamsDescShamble3, 3],
-      [teams.teamsDescShamble4, 4],
       [teams.teamsDescBestBall, 2],
       [teams.teamsDescPatsome, 2],
     ];
     for (const [template, size] of desc) {
       expect(TEAMS_TEXT.teamsDesc(13, size)).toBe(fill(template, { maxTeams: 13 }));
     }
+    expect(TEAMS_TEXT.teamsDescShort(10, 4)).toBe(fill(teams.teamsDescShort, { maxTeams: 10, size: 4, shorter: 3 }));
     expect(TEAMS_TEXT.drawRandomButton).toBe(teams.drawRandomButton);
     expect(TEAMS_TEXT.clearTeamsButton).toBe(teams.clearTeamsButton);
     expect(TEAMS_TEXT.balanceButton).toBe(teams.balanceButton);

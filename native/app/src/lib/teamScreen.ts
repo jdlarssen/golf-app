@@ -128,6 +128,8 @@ export interface TeamScreenModel {
   /** Kortene: lag 1…N, og plassene per kort. Sider er alltid to à én. */
   teams: number[];
   slotsPerTeam: number;
+  /** Et lag kan ha én spiller mindre enn lagstørrelsen (`allowedTeamSizes`). */
+  shortTeamAllowed: boolean;
   /** Sidekort (singles og lag-matchplay) i stedet for lagkort. */
   cardsAreSides: boolean;
   byTeam: Map<number, string[]>;
@@ -186,6 +188,7 @@ export function teamScreenModel({
     parts,
     teams: format.isMatchplay ? [1, 2] : teamNumberRange(shape.teamCount),
     slotsPerTeam: format.isMatchplay ? 1 : shape.slotsPerTeam,
+    shortTeamAllowed: allowed.has(format.teamSize - 1),
     cardsAreSides: format.isMatchplay || format.isTeamMatchplay,
     byTeam,
     unassigned: picks.filter((p) => p.teamNumber === null).map((p) => p.userId),

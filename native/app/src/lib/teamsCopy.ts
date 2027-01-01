@@ -54,9 +54,12 @@ export const TEAMS_TEXT = {
   sideTeamLabel: (team: number) => `Side ${team}`,
   teamsHeading: 'Lag',
   teamsDescTeamMatchplay: 'To sider à 2 spillere. Hver side må ha eksakt 2 spillere.',
-  /** De sju «Inntil N lag à S»-linjene er like i ordlyden; bare tallene skiller. */
+  /** «Inntil N lag à S»-linjene er like i ordlyden; bare tallene skiller. */
   teamsDesc: (maxTeams: number, size: number) =>
     `Inntil ${maxTeams} lag à ${size} spillere. Hvert lag må ha enten 0 eller ${size} spillere. Tomme lag publiseres ikke.`,
+  /** Når formatet også tar et lag med én mindre (`allowedTeamSizes`). */
+  teamsDescShort: (maxTeams: number, size: number) =>
+    `Inntil ${maxTeams} lag à ${size} spillere. Minst ett lag må ha ${size}, resten kan ha ${size - 1}. Tomme lag publiseres ikke.`,
   drawRandomButton: 'Trekk tilfeldig',
   clearTeamsButton: 'Tøm lag',
   balanceButton: 'Jevne lag',

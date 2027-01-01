@@ -378,6 +378,7 @@ export function TeamsAssignmentSection({
     teamNames,
     setTeamName,
     teamNamesAllowed,
+    teamSizesAllowed,
     isCupMatch,
   } = state;
   const n = selectedPlayerIds.length;
@@ -692,16 +693,16 @@ export function TeamsAssignmentSection({
   function teamsDescription(): string {
     if (isTeamMatchplay) return t('teamsDescTeamMatchplay');
     const maxTeams = maxTeamsForSize(slotCount);
+    // Which sizes a team may have is `allowedTeamSizes`'s rule, never a number here.
+    const shorter = teamSize - 1;
+    if (teamSizesAllowed.has(shorter)) {
+      return t('teamsDescShort', { maxTeams, size: teamSize, shorter });
+    }
     if (isParStableford) return t('teamsDescParStableford', { maxTeams });
     if (isTexas || isAmbrose || isFlorida) {
-      if (teamSize === 2) return t('teamsDescTexas2', { maxTeams });
-      if (teamSize === 3) return t('teamsDescTexas3', { maxTeams });
-      return t('teamsDescTexas4', { maxTeams });
+      return teamSize === 2 ? t('teamsDescTexas2', { maxTeams }) : t('teamsDescTexas3', { maxTeams });
     }
-    if (isShamble) {
-      if (teamSize === 3) return t('teamsDescShamble3', { maxTeams });
-      return t('teamsDescShamble4', { maxTeams });
-    }
+    if (isShamble) return t('teamsDescShamble3', { maxTeams });
     if (isPatsome) return t('teamsDescPatsome', { maxTeams });
     return t('teamsDescBestBall', { maxTeams });
   }

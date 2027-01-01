@@ -69,6 +69,18 @@ describe('TeamsAssignmentSection — rutenettet vokser med valgte spillere (#214
     expect(screen.getByText(/Inntil 10 lag à 4 spillere/)).toBeInTheDocument();
   });
 
+  // #3199: the sentence follows `allowedTeamSizes`, which also lets a team be one short.
+  it.each<[GameMode, TeamSize, string]>([
+    ['texas_scramble', 4, 'Inntil 10 lag à 4 spillere. Minst ett lag må ha 4, resten kan ha 3. Tomme lag publiseres ikke.'],
+    ['ambrose', 3, 'Inntil 13 lag à 3 spillere. Minst ett lag må ha 3, resten kan ha 2. Tomme lag publiseres ikke.'],
+    ['shamble', 4, 'Inntil 10 lag à 4 spillere. Minst ett lag må ha 4, resten kan ha 3. Tomme lag publiseres ikke.'],
+    ['florida_scramble', 3, 'Inntil 13 lag à 3 spillere. Hvert lag må ha enten 0 eller 3 spillere. Tomme lag publiseres ikke.'],
+    ['texas_scramble', 2, 'Inntil 20 lag à 2 spillere. Hvert lag må ha enten 0 eller 2 spillere. Tomme lag publiseres ikke.'],
+  ])('%s à %i sier hvilke lagstørrelser som er lov', (mode, size, text) => {
+    setup(mode, size, 8);
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
   it('best ball med 12 spillere trukket: seks par, flight-valg til og med 3', () => {
     setup('best_ball', 2, 12);
     act(() => latest.drawRandomTeams());
