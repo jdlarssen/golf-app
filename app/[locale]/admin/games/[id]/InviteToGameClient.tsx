@@ -8,7 +8,8 @@ import {
 } from './inviteToGameActions';
 import { addGuestToGame } from '@/app/[locale]/games/guestPlayerActions';
 import { AddGuestForm } from '@/components/games/AddGuestForm';
-import { GuestBadge } from '@/components/ui/GuestBadge';
+import type { GuestInRound } from '@/components/games/useTypedGuest';
+import type { EarlierGuest } from '@/lib/games/earlierGuests';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { formatHcpDisplay } from '@/lib/handicap/signFormat';
 import {
@@ -23,6 +24,9 @@ type Props = {
   gameId: string;
   candidates: Candidate[];
   disabled: boolean;
+  /** #3174: over «Legg til gjest». */
+  earlierGuests: readonly EarlierGuest[];
+  inRound: readonly GuestInRound[];
 };
 
 /**
@@ -31,7 +35,7 @@ type Props = {
  * til formene under. Begge actions returnerer void og redirecter — vi
  * trenger ingen useTransition eller optimistic state-håndtering.
  */
-export function InviteToGameClient({ gameId, candidates, disabled }: Props) {
+export function InviteToGameClient({ gameId, candidates, disabled, earlierGuests, inRound }: Props) {
   const t = useTranslations('admin.game.invite');
   const locale = useLocale();
   const [search, setSearch] = useState('');
@@ -80,7 +84,6 @@ export function InviteToGameClient({ gameId, candidates, disabled }: Props) {
                     <p className="truncate text-sm font-medium text-text">
                       {rosterDisplayName(c)}
                     </p>
-                    {c.isGuest && <GuestBadge className="shrink-0" />}
                   </div>
                   <p className="mt-0.5 text-xs tabular-nums text-muted">
                     HCP {formatHcpDisplay(c.hcpIndex, locale)}
@@ -145,7 +148,12 @@ export function InviteToGameClient({ gameId, candidates, disabled }: Props) {
       </div>
 
       {/* #1009: gjest uten konto — navn + hcp + tee, ingen e-post. */}
-      <AddGuestForm action={guestAction} disabled={disabled} />
+      <AddGuestForm
+        action={guestAction}
+        disabled={disabled}
+        earlierGuests={earlierGuests}
+        inRound={inRound}
+      />
     </div>
   );
 }

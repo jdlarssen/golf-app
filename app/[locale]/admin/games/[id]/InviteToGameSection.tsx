@@ -4,6 +4,9 @@ import { Banner } from '@/components/ui/Banner';
 import { InviteToGameClient } from './InviteToGameClient';
 import type { GameStatus } from '@/lib/games/status';
 import { isRosterFull, organizerPlayerCap } from '@/lib/games/teamFormatLimits';
+import type { GuestInRound } from '@/components/games/useTypedGuest';
+import { myEarlierGuestsOrNone } from '@/lib/games/myGuests';
+import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import { getAdminClient } from '@/lib/supabase/admin';
 
 type CandidateRow = {
@@ -12,7 +15,6 @@ type CandidateRow = {
   nickname: string | null;
   email: string;
   hcp_index: number | string;
-  is_guest: boolean;
 };
 
 type Props = {
@@ -21,7 +23,7 @@ type Props = {
   gameMode: string;
   modeConfig: { team_size?: number } | null;
   /** Every roster row, withdrawn included — they stay out of the picker. */
-  currentPlayerIds: string[];
+  inRound: GuestInRound[];
   /** Players not withdrawn: what counts against the format cap (#2059). */
   activePlayerCount: number;
 };
@@ -40,7 +42,7 @@ export async function InviteToGameSection({
   status,
   gameMode,
   modeConfig,
-  currentPlayerIds,
+  inRound,
   activePlayerCount,
 }: Props) {
   if (status === 'active' || status === 'finished') return null;
@@ -55,20 +57,26 @@ export async function InviteToGameSection({
   // #2207: rendered only from the admin game page, after its requireAdmin gate.
   const { data: rawCandidates, error } = await getAdminClient()
     .from('users')
-    .select('id, name, nickname, email, hcp_index, is_guest')
+    .select('id, name, nickname, email, hcp_index')
     .not('profile_completed_at', 'is', null)
     // #1012: anonymiserte kontoer skal ikke dukke opp som invitér-kandidater.
     .is('deleted_at', null)
+    // #3174: a guest is added from the guest form under the list.
+    .eq('is_guest', false)
     .order('name', { ascending: true })
     .limit(200)
     .returns<CandidateRow[]>();
-  const exclude = new Set(currentPlayerIds);
+  const exclude = new Set(inRound.map((p) => p.id));
   const candidates = (rawCandidates ?? []).filter((c) => !exclude.has(c.id));
 
   if (error) {
     console.error('[InviteToGameSection] candidate fetch failed', error);
     return null;
   }
+
+  // #3174: the admin's own guests, over «Legg til gjest».
+  const adminId = await getProxyVerifiedUserId();
+  const earlierGuests = adminId ? await myEarlierGuestsOrNone(adminId) : [];
 
   // Same cap as the signup link and the add actions (#2059).
   const cap = organizerPlayerCap(gameMode, modeConfig);
@@ -98,9 +106,10 @@ export async function InviteToGameSection({
               nickname: c.nickname,
               email: c.email,
               hcpIndex: Number(c.hcp_index),
-              isGuest: c.is_guest,
             }))}
             disabled={isFull}
+            earlierGuests={earlierGuests}
+            inRound={inRound}
           />
         </div>
       </div>

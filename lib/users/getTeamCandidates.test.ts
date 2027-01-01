@@ -15,6 +15,8 @@ vi.mock('./getCoPlayerIds', () => ({
 }));
 vi.mock('@/lib/supabase/admin', () => ({
   getAdminClient: () => ({
+    // The organiser may use every guest here: whose it is, is not why they are left out.
+    rpc: () => Promise.resolve({ data: [], error: null }),
     from: () => ({
       select: () => ({
         in: (...args: unknown[]) => {
@@ -26,20 +28,6 @@ vi.mock('@/lib/supabase/admin', () => ({
     }),
   }),
 }));
-
-// 0251: whose guest it is. The real helper, on top of a lookup the test owns.
-const foreignGuestIds = vi.fn<() => Promise<Set<string>>>(async () => new Set());
-vi.mock('@/lib/games/guestOwnership', async () => {
-  return {
-    withoutForeignGuests: async <T extends { id: string; isGuest?: boolean }>(
-      _actor: string,
-      rows: T[],
-    ) => {
-      const foreign = await foreignGuestIds();
-      return rows.filter((r) => !foreign.has(r.id));
-    },
-  };
-});
 
 import { getTeamCandidates } from './getTeamCandidates';
 
@@ -106,23 +94,19 @@ describe('getTeamCandidates (venner ∪ co-players, #408)', () => {
   });
 });
 
-describe('guests (0251)', () => {
-  it('offers the guest you may use and leaves out another organiser\'s', async () => {
+describe('guests (#3174)', () => {
+  it('are not in the list: they stand over the guest form', async () => {
     friendIds.mockReturnValue([]);
-    coPlayerIds.mockReturnValue(['g-mine', 'g-theirs', 'c1']);
+    coPlayerIds.mockReturnValue(['g-mine', 'c1']);
     usersRows.mockReturnValue({
       data: [
         { id: 'g-mine', name: 'Gjest A', nickname: null, email: 'gjest-a@example.test', is_guest: true },
-        { id: 'g-theirs', name: 'Gjest B', nickname: null, email: 'gjest-b@example.test', is_guest: true },
         { id: 'c1', name: 'Ola', nickname: null, email: 'ola@example.test', is_guest: false },
       ],
       error: null,
     });
-    foreignGuestIds.mockResolvedValueOnce(new Set(['g-theirs']));
 
-    const res = await getTeamCandidates('me');
-
-    expect(res.map((u) => u.id)).toEqual(['g-mine', 'c1']);
+    expect((await getTeamCandidates('me')).map((u) => u.id)).toEqual(['c1']);
   });
 });
 

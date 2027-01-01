@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { AddGuestForm } from './AddGuestForm';
 
@@ -24,5 +24,31 @@ describe('AddGuestForm', () => {
       (o) => (o as HTMLOptionElement).value,
     );
     expect(values).toEqual(['M', 'D', 'J']);
+  });
+
+  it('a guest from before fills the form, and it is empty after the answer', async () => {
+    const action = vi.fn<(fd: FormData) => Promise<void>>(async () => {});
+    render(
+      <AddGuestForm
+        action={action}
+        earlierGuests={[
+          { id: 'anna', name: 'Anna', hcpIndex: 24.6, tee: 'D' },
+          { id: 'bo', name: 'Bo', hcpIndex: 9, tee: 'M' },
+        ]}
+        inRound={[{ id: 'bo', name: 'Bo' }]}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: /^Bo,/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Anna, handicap 24,6' }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Legg til gjest' })));
+    expect(Object.fromEntries(action.mock.calls[0]![0])).toEqual({
+      guest_id: 'anna',
+      guest_name: 'Anna',
+      guest_hcp: '24,6',
+      guest_tee: 'D',
+    });
+    expect(screen.getByLabelText('Navn')).toHaveValue('');
+    expect(screen.getByLabelText('Tee-kategori')).toHaveValue('M');
+    expect(screen.getByRole('button', { name: /^Anna,/ })).toHaveAttribute('aria-pressed', 'false');
   });
 });

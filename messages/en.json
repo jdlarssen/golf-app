@@ -3263,6 +3263,9 @@
       "invitePending": "Sending …",
       "inviteHint": "The person will receive an invitation by email and join when they log in.",
       "guestForm": {
+        "earlierHeading": "Guests from before",
+        "earlierGuest": "{name}, handicap {hcp}",
+        "notAdded": "Press “Add guest” first, or clear the fields.",
         "sectionHeading": "Add a guest",
         "hint": "No account needed. Enter a name and handicap, and the marker in the flight keeps their score. The guest's name may appear in the round report and the cavalcade, which the AI Claude from Anthropic writes.",
         "nameLabel": "Name",

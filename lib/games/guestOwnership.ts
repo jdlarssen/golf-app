@@ -51,19 +51,3 @@ export async function withoutForeignGuestsOrThrow<T extends { id: string; isGues
   const foreign = await findForeignGuestIds(actorUserId, guestIds);
   return rows.filter((r) => !foreign.has(r.id));
 }
-
-/**
- * The same list, where a failed lookup drops every guest (`isGuest` rows): the
- * list gets shorter, never wrong, and the write paths refuse on their own.
- */
-export async function withoutForeignGuests<T extends { id: string; isGuest?: boolean }>(
-  actorUserId: string,
-  rows: readonly T[],
-): Promise<T[]> {
-  try {
-    return await withoutForeignGuestsOrThrow(actorUserId, rows);
-  } catch (error) {
-    console.error('[withoutForeignGuests] lookup failed, guests left out', error);
-    return rows.filter((r) => !r.isGuest);
-  }
-}
