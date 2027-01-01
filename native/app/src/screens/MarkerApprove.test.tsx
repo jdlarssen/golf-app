@@ -10,7 +10,7 @@ import { AccessibilityInfo } from 'react-native';
 import type { MarkerCardResponse } from '../../../../lib/league/appLeagueView';
 import type { ScreenProps } from '../navigation';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
-import { approveScorecard } from '../data/playerActions';
+import { approveScorecard, rejectScorecard } from '../data/playerActions';
 import { noticeMovesPage } from '../test/noticeMovesPage';
 import { fireForeground } from '../test/syncTriggersMock';
 import { MarkerApprove } from './MarkerApprove';
@@ -165,6 +165,22 @@ describe('markøren kommer tilbake til kortet', () => {
     expect(await noticeMovesPage('marker-screen', 'marker-action-error')).toBe(false);
     await fireEvent.press(screen.getByTestId('marker-approve'));
     expect(screen.getByTestId('marker-action-error')).toHaveTextContent(CHANGED);
+    expect(await noticeMovesPage('marker-screen', 'marker-action-error')).toBe(true);
+  });
+
+  // #3044: en lesing fra før trykket svarer ikke for det.
+  it('«Send tilbake» feiler mens en lesing fra før er på vei: svaret på trykket står, og siden går til det', async () => {
+    mockCards = [withStrokes(5)];
+    await render(element());
+    await screen.findByTestId('marker-screen');
+    let answer: (value: unknown) => void = () => {};
+    fetchMarkerCard.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    await wake();
+    (rejectScorecard as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'not-active' });
+    await fireEvent.press(screen.getByTestId('marker-reject'));
+    await fireEvent.press(screen.getByTestId('reject-submit'));
+    await act(async () => answer({ ok: true, card: withStrokes(9) }));
+    expect(screen.getByTestId('marker-action-error')).toHaveTextContent('Spillet er ikke aktivt lenger.');
     expect(await noticeMovesPage('marker-screen', 'marker-action-error')).toBe(true);
   });
 

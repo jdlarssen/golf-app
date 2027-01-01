@@ -4,7 +4,7 @@
 // stående med tastet innhold, og lagret bane går tilbake med `backTo`.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { ScrollView } from 'react-native';
+import { Keyboard, ScrollView } from 'react-native';
 import { createCourse } from '../data/createCourse';
 import { fetchSimilarCourses } from '../data/similarCourses';
 import { isDeviceOnline } from '../data/syncTriggers';
@@ -123,6 +123,20 @@ describe('CreateCourse', () => {
 
     expect(screen.getByTestId('course-save-error').props.children).toBe(blockedWordLine('Banenavnet'));
     expect(saveMock).not.toHaveBeenCalled();
+  });
+
+  // #3044: svaret står under knappen, og der er tastaturet.
+  it('knappen lukker tastaturet, også når navnet avvises', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    const { view } = renderScreen();
+    await view;
+    await fillValidCourse();
+    await fireEvent.changeText(screen.getByTestId('course-name'), 'Wanker Golfbane');
+    // Rutenettet lukker tastaturet selv etter det siste hullet.
+    dismiss.mockClear();
+    await fireEvent.press(screen.getByTestId('course-save'));
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    dismiss.mockRestore();
   });
 
   it('«Bruk denne» går samme vei med den eksisterende banen', async () => {

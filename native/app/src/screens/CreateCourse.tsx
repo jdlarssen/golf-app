@@ -25,7 +25,7 @@
 // overlever ikke at appen lukkes.
 import { usePreventRemove } from '@react-navigation/native';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import { HoleGrid } from '../components/course/HoleGrid';
 import { SimilarCoursesPanel } from '../components/course/SimilarCoursesPanel';
@@ -229,6 +229,8 @@ function CourseFormScreen({
   }
 
   async function save() {
+    // Svaret står under knappen, der tastaturet ville dekket det.
+    Keyboard.dismiss();
     // Dobbelttrykk-låsen står først: kallet er ikke idempotent.
     if (blocked || saving.current) return;
     // #3019: ordfilteret før skrivingen, med feltets navn (tegning 14). Tee-ene
