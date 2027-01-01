@@ -17,6 +17,7 @@ export function PushToggle() {
   const t = useTranslations('pushSettings');
   const [state, setState] = useState<PushState>('loading');
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     getPushState().then(setState).catch(() => setState('unsupported'));
@@ -32,23 +33,22 @@ export function PushToggle() {
 
   // The second argument is the APNs path, used only inside the iOS shell; in a
   // browser enablePush/disablePush ignore it and take the web-push route.
-  async function turnOn() {
+  async function change(save: () => Promise<PushState>) {
     setBusy(true);
     try {
-      setState(await enablePush(savePushSubscription, registerApnsToken));
+      setState(await save());
+      setFailed(false);
+    } catch (err) {
+      console.error('[push] toggle failed', err);
+      setFailed(true);
+      // Half of it may have gone through: show what the device says now.
+      await getPushState().then(setState).catch(() => {});
     } finally {
       setBusy(false);
     }
   }
-
-  async function turnOff() {
-    setBusy(true);
-    try {
-      setState(await disablePush(removePushSubscription, removeApnsToken));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const turnOn = () => change(() => enablePush(savePushSubscription, registerApnsToken));
+  const turnOff = () => change(() => disablePush(removePushSubscription, removeApnsToken));
 
   // Section heading lives inside the component so it never dangles on desktop /
   // unsupported (where the component returns null above). Matches the other
@@ -108,6 +108,11 @@ export function PushToggle() {
           <p className="text-xs text-text">
             {on ? t('on') : computer ? t('permissionNoteBrowser') : t('permissionNote')}
           </p>
+          {failed && (
+            <p role="status" className="mt-1 font-sans text-[12px] text-danger">
+              {t('toggleFailed')}
+            </p>
+          )}
         </div>
         <Switch
           checked={on}
