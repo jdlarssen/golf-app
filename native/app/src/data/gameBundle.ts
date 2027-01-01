@@ -263,6 +263,12 @@ export interface BundleGame {
    * the teams are «Lag N» until the next fetch.
    */
   teamNames?: TeamNames;
+  /**
+   * #3199: the cup's own team names, for a round or a match in a cup, where the
+   * players' team number is the cup's side. Optional and without a new version,
+   * like the field above.
+   */
+  cupTeamNames?: TeamNames;
 }
 
 /**
@@ -482,9 +488,9 @@ type AppGameRow = GameRow & {
   started_at?: string | null;
   timezone?: string | null;
   is_round_card?: boolean;
-  tournament?: { status: string } | null;
+  tournament?: { status: string; team_1_name: string; team_2_name: string } | null;
 };
-const APP_GAME_SELECT = `${GAME_SELECT}, started_at, timezone, is_round_card, tournament:tournaments(status)`;
+const APP_GAME_SELECT = `${GAME_SELECT}, started_at, timezone, is_round_card, tournament:tournaments(status, team_1_name, team_2_name)`;
 
 export function toBundle(
   game: AppGameRow,
@@ -516,6 +522,9 @@ export function toBundle(
       scoreVisibility: game.score_visibility,
       tournamentId: game.tournament_id,
       cupStatus: game.tournament?.status ?? null,
+      cupTeamNames: game.tournament
+        ? { 1: game.tournament.team_1_name, 2: game.tournament.team_2_name }
+        : undefined,
       leagueRoundId: game.league_round_id,
       endedAt: game.ended_at,
       foursomesSide1TeeStarterUserId: game.foursomes_side1_tee_starter_user_id,
