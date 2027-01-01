@@ -821,7 +821,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
                 gameMode={mode}
                 players={bundle.players}
                 wolfRule={wolfRotationRule(game.modeConfig)}
-                teamNames={game.teamNames}
+                teamNames={game.cupTeamNames ?? game.teamNames}
               />
             ))}
           </View>

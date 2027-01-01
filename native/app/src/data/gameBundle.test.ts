@@ -828,6 +828,15 @@ describe('gameBundle', () => {
       }
     });
 
+    it('cupens lagnavn står i bundelen, og mangler når cupen ikke kan leses (#3199)', async () => {
+      const cup = { status: 'active', team_1_name: 'Rød', team_2_name: 'Blå' };
+      for (const [tournament, names] of [[cup, { 1: 'Rød', 2: 'Blå' }], [null, undefined]] as const) {
+        riggFetch({ tournament_id: 'cup-1', tournament });
+        const { refreshGameBundle } = bundleModule();
+        expect((await refreshGameBundle(GAME)).game.cupTeamNames).toEqual(names);
+      }
+    });
+
     it('runden kan ikke leses: ukjent, og matchen åpnes likevel', async () => {
       const { queryStub, routeFrom } = mocks();
       routeFrom({
