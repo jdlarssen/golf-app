@@ -201,7 +201,7 @@ export async function sameDayHalfHosts(
     created_at: string | null;
   },
   half: RoundHalf,
-): Promise<(DecidedRow & { id: string; created_at: string | null })[]> {
+): Promise<(DecidedRow & { id: string; created_at: string | null; game_mode: GameMode })[]> {
   if (game.tournament_id == null) return [];
   const { from, to } = rangeForSegment(half);
   const { data, error } = await admin
@@ -211,7 +211,7 @@ export async function sameDayHalfHosts(
     .eq('hole_from', from)
     .eq('hole_to', to)
     .is('source_game_id', null)
-    .returns<(DecidedRow & { id: string; created_at: string | null })[]>();
+    .returns<(DecidedRow & { id: string; created_at: string | null; game_mode: GameMode })[]>();
   if (error) throw new Error(`sameDayHalfHosts ${half}: ${error.message}`);
   return candidatesOnSameSplitDay(game, (data ?? []).filter((g) => !decidedBeforeStart(g)));
 }
