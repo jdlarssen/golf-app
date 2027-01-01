@@ -718,7 +718,7 @@ export default async function GameHomePage({
   const modeLabelKey = formatDisplayLabelKey(game.game_mode, game.mode_config);
   const modeLabel = tModes(modeLabelKey as Parameters<typeof tModes>[0]);
   const modeDetailHref = rulesPageHref(game.game_mode);
-  // #3174: skins and wolf carry a halved hole over from hole 1 to 18.
+  // #3174: where the order of the holes decides who wins what.
   const startHoleNote = showsStartHoleNote({
     mode: game.game_mode,
     startType: gwp.game.start_type,

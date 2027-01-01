@@ -62,6 +62,7 @@ async function renderStub(
 it.each([
   ['skins før start', { kind: 'scheduled', ownTeeOff: null }, { gameMode: 'skins', status: 'scheduled' }, true],
   ['wolf som utkast', { kind: 'draft' }, { gameMode: 'wolf', status: 'draft' }, true],
+  ['byttelag før start (#3209)', { kind: 'scheduled', ownTeeOff: null }, { gameMode: 'mixed_round', status: 'scheduled' }, true],
   ['skins med shotgun', { kind: 'scheduled', ownTeeOff: null }, { gameMode: 'skins', status: 'scheduled', startType: 'shotgun' }, false],
   ['stableford før start', { kind: 'scheduled', ownTeeOff: null }, { gameMode: 'stableford', status: 'scheduled' }, false],
 ] as const)('«Start på hull 1» på billetten, %s', async (_navn, stub, game, shown) => {
