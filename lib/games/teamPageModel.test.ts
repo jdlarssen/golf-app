@@ -8,6 +8,7 @@ import {
   isTeamClosed,
   isTeamOut,
   menuActions,
+  onTeamUserIds,
   orderedMembers,
   ownAnswer,
   teamNote,
@@ -65,6 +66,18 @@ describe('teamPageModel', () => {
     [{ status: 'withdrawn', isGuest: false }, []],
   ] as const)('menu for %j is %j', (member, actions) => {
     expect(menuActions(member, false)).toEqual(actions);
+  });
+
+  it('#3192: on the team are the captain, those who said yes and those who have not answered', () => {
+    const members = [
+      { userId: 'yes', status: 'approved' },
+      { userId: 'waits', status: 'pending' },
+      { userId: 'said-no', status: 'rejected' },
+      { userId: 'left', status: 'withdrawn' },
+      { userId: 'elsewhere', status: 'approved', onOtherTeam: true },
+    ] as const;
+    expect(onTeamUserIds({ userId: 'captain' }, members)).toEqual(['captain', 'yes', 'waits']);
+    expect(onTeamUserIds(null, members)).toEqual(['yes', 'waits']);
   });
 
   it('#3192: a captain who is not in the round removes nobody', () => {
