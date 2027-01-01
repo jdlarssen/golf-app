@@ -4,6 +4,9 @@ const KNOWN_CODE: Record<string, string> = {
   player_outside_matches: 'unassigned_teams',
   derived_match_locked: 'not_scheduled',
   waits_for_round: 'not_scheduled',
+  request_waiting: 'already_registered',
+  team_invite_waiting: 'already_registered',
+  friend_unavailable: 'already_registered',
 };
 
 /**

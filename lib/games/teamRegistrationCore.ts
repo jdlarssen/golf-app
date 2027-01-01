@@ -82,6 +82,10 @@ export type TeamRegistrationError =
   /** #2840: a teammate who is not the captain's friend (or no such user). */
   | 'teammate_not_friend'
   | 'already_registered'
+  /** #3192: their own request waits for the organiser. */
+  | 'request_waiting'
+  /** #3192: another captain's invitation waits for their answer. */
+  | 'team_invite_waiting'
   /** #3192: the organiser turned the captain's request down, and that stands. */
   | 'request_rejected'
   /** #3192: they withdrew the team, or were taken off the round. */
@@ -628,7 +632,9 @@ export async function acceptTeamInviteCore(
   }
   if (req.status === 'approved') {
     const old = await oldRequestAnswer(req, 'acceptTeamInvite');
-    return old === 'stands' ? { ok: true } : { ok: false, error: old === 'db_error' ? old : 'organiser_must_add' };
+    return old === 'stands' || old === 'waits'
+      ? { ok: true }
+      : { ok: false, error: old === 'db_error' ? old : 'organiser_must_add' };
   }
   const { data: captainPlayer, error: captainPlayerError } = await admin
     .from('game_players')

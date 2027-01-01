@@ -17,14 +17,24 @@ export type OldRequest = Pick<
  * - `organiser_must_add`: the way back goes through the organiser. A captain
  *   who withdrew their team (#2358, owner's choice), or a player with a yes who
  *   is no longer in the round.
+ * - `waits`: the player has asked, or said yes to a team, and the organiser has
+ *   not answered.
+ * - `invited`: a captain has asked, and the player has not answered.
  * - `stands`: every other row, and one that is gone.
  */
-export type OldRequestAnswer = 'request_rejected' | 'organiser_must_add' | 'stands' | 'db_error';
+export type OldRequestAnswer =
+  | 'request_rejected'
+  | 'organiser_must_add'
+  | 'waits'
+  | 'invited'
+  | 'stands'
+  | 'db_error';
 
 /** The rule's one home, for the team signup and the solo request. Only reads. */
 export async function oldRequestAnswer(row: OldRequest, logPrefix: string): Promise<OldRequestAnswer> {
   if (organiserSaidNo(row)) return 'request_rejected';
   if (row.status === 'withdrawn' && row.is_team_captain) return 'organiser_must_add';
+  if (row.status === 'pending') return row.team_request_id ? 'invited' : 'waits';
   if (row.status !== 'approved') return 'stands';
 
   const admin = getAdminClient();
@@ -51,7 +61,7 @@ export async function oldRequestAnswer(row: OldRequest, logPrefix: string): Prom
     console.error(`[${logPrefix}] captain request read failed`, captainError);
     return 'db_error';
   }
-  return captain?.status === 'pending' ? 'stands' : 'organiser_must_add';
+  return captain?.status === 'pending' ? 'waits' : 'organiser_must_add';
 }
 
 /** The same answer, for a caller that has only met the unique key. */

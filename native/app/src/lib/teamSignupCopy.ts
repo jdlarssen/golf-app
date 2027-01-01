@@ -53,6 +53,8 @@ export const TEAM_SIGNUP_TEXT = {
   slotsCountWrong: 'Feil antall medspillere. Fyll inn alle plassene.',
   selfInSlots: 'Du kan ikke legge til deg selv som medspiller.',
   alreadyRegistered: 'Du er allerede påmeldt dette spillet.',
+  requestWaiting: 'Forespørselen din venter på arrangøren.',
+  teamInviteWaiting: 'En kaptein vil ha deg med på laget sitt. Svar på invitasjonen først.',
   wrongType: 'Dette spillet tar ikke imot lagpåmelding.',
   modeNoTeams: 'Spillformen støtter ikke lag. Be arrangøren bytte påmeldingen til «Individuelt».',
   // #3019: samme setning som tegning 14 gir lagnavnet, så sjekken før sendingen
@@ -224,6 +226,10 @@ export function describeTeamSignupFailure(reason: TeamSignupFailureWithText): st
       return TEAM_SIGNUP_TEXT.selfInSlots;
     case 'already_registered':
       return TEAM_SIGNUP_TEXT.alreadyRegistered;
+    case 'request_waiting':
+      return TEAM_SIGNUP_TEXT.requestWaiting;
+    case 'team_invite_waiting':
+      return TEAM_SIGNUP_TEXT.teamInviteWaiting;
     case 'wrong_type':
       return TEAM_SIGNUP_TEXT.wrongType;
     case 'mode_does_not_support_teams':

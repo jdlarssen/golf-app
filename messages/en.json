@@ -7480,6 +7480,8 @@
       "signup_closed": "Sign-up is closed. The organiser is making final adjustments.",
       "cup_round": "Sign-up is closed. The round belongs to a cup, and the organiser picks the players there.",
       "already_registered": "You're already signed up for this game.",
+      "request_waiting": "Your request is waiting for the organiser.",
+      "team_invite_waiting": "A captain wants you on their team. Answer the invitation first.",
       "already_requested": "You've already sent a request.",
       "request_rejected": "The organiser said no to your request.",
       "organiser_must_add": "The organiser must add you to the round again.",

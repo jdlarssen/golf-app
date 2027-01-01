@@ -46,6 +46,8 @@ describe('nettsidens ordlyd', () => {
     ['slotsCountWrong', TEAM_SIGNUP_TEXT.slotsCountWrong, errors.slots_count_wrong],
     ['selfInSlots', TEAM_SIGNUP_TEXT.selfInSlots, errors.self_in_slots],
     ['alreadyRegistered', TEAM_SIGNUP_TEXT.alreadyRegistered, errors.already_registered],
+    ['requestWaiting', TEAM_SIGNUP_TEXT.requestWaiting, errors.request_waiting],
+    ['teamInviteWaiting', TEAM_SIGNUP_TEXT.teamInviteWaiting, errors.team_invite_waiting],
     ['wrongType', TEAM_SIGNUP_TEXT.wrongType, errors.wrong_type],
     ['modeNoTeams', TEAM_SIGNUP_TEXT.modeNoTeams, errors.mode_does_not_support_teams],
     ['teamNameBlocked', TEAM_SIGNUP_TEXT.teamNameBlocked, errors.blocked_word],

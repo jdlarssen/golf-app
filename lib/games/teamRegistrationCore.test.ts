@@ -605,7 +605,9 @@ describe('submitTeamRegistrationCore — a captain with a closed request (#3192)
     ["the organiser's no", oldRow({ status: 'rejected', decided_by_user_id: ADMIN_USER_ID }), 'request_rejected'],
     ["the organiser's no to their team", { ...LEFT_AS_CAPTAIN, status: 'rejected', decided_by_user_id: ADMIN_USER_ID }, 'request_rejected'],
     ['a team they withdrew as captain', LEFT_AS_CAPTAIN, 'organiser_must_add'],
-    ['a request that waits', oldRow({ status: 'pending', decided_by_user_id: null }), 'already_registered'],
+    ['a request that waits', oldRow({ status: 'pending', decided_by_user_id: null }), 'request_waiting'],
+    ['a team that waits', { ...LEFT_AS_CAPTAIN, status: 'pending', decided_by_user_id: null }, 'request_waiting'],
+    ['an invitation they have not answered', oldRow({ status: 'pending', team_request_id: 'team-b', decided_by_user_id: null }), 'team_invite_waiting'],
     ['an approved request, and the organiser took them off the round', oldRow({ status: 'approved', decided_by_user_id: ADMIN_USER_ID }), 'organiser_must_add'],
     ['an approved team, and the organiser took the captain off the round', { ...LEFT_AS_CAPTAIN, status: 'approved' }, 'organiser_must_add'],
   ])('%s stands: nothing is written', async (_label, old, error) => {
@@ -621,7 +623,7 @@ describe('submitTeamRegistrationCore — a captain with a closed request (#3192)
   });
 
   it.each([
-    ['waits for the organiser', 'pending', 'already_registered'],
+    ['waits for the organiser', 'pending', 'request_waiting'],
     ['is in the round', 'approved', 'organiser_must_add'],
   ])('a yes to a team whose captain %s', async (_label, status, error) => {
     round(
