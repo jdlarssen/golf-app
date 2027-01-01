@@ -9,6 +9,7 @@ import {
   type GuestProfile,
 } from '@/lib/games/guestProfile';
 import { GUEST_EMAIL_DOMAIN } from '@/lib/games/guestEmail';
+import { isKnockoutPlayerTwice, KNOCKOUT_PLAYER_TWICE } from '@/lib/knockout/ballGuard';
 
 // The pure half (#3097): the native app validates a guest with the same rule
 // before it calls `POST /api/games/guests`. Re-exported so no web caller moves.
@@ -175,10 +176,13 @@ export async function createGuestUser(
   return { ok: true, userId, placeholderEmail };
 }
 
-/** `game_locked`: the minicup started after the caller read the status (#3199). */
+/**
+ * `game_locked`: the minicup started after the caller read the status (#3199).
+ * `knockout_player_twice`: they are in another ball of the same knockout round.
+ */
 export type CreateGuestPlayerResult =
   | { ok: true; userId: string }
-  | { ok: false; error: GuestCreateError | 'game_locked' };
+  | { ok: false; error: GuestCreateError | 'game_locked' | typeof KNOCKOUT_PLAYER_TWICE };
 
 /**
  * Skygge-bruker + roster-rad i én operasjon (roster-cockpit-flatene).
@@ -220,6 +224,7 @@ export async function createGuestPlayer(
   if (insertError && !(again && insertError.code === '23505')) {
     console.error('[createGuestPlayer] roster insert failed', { gameId, again, error: insertError });
     if (!again) await deleteNewGuest(gameId, created.userId);
+    if (isKnockoutPlayerTwice(insertError)) return { ok: false, error: KNOCKOUT_PLAYER_TWICE };
     return {
       ok: false,
       error: isMiniCupRosterLocked(insertError) ? 'game_locked' : 'guest_roster_insert_failed',
