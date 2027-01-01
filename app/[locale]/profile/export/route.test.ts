@@ -6,6 +6,15 @@ import {
   type QueryResponse,
 } from '@/lib/supabase/testing/adminClientMock';
 import { emailMatchPattern } from '@/lib/supabase/emailMatch';
+import { createTranslator } from 'next-intl';
+import en from '@/messages/en.json';
+import no from '@/messages/no.json';
+
+// The shared stub only knows Norwegian; here the language is the point (#3199).
+vi.mock('next-intl/server', () => ({
+  getTranslations: async ({ locale }: { locale: string }) =>
+    createTranslator({ locale, messages: locale === 'en' ? en : no, namespace: 'profile.data.exportErrors' }),
+}));
 
 /**
  * Type A (#2333): «Eksporter mine data» feiler lukket.
@@ -131,6 +140,9 @@ vi.mock('@/lib/auth/userId', () => ({
 
 import { GET } from './route';
 
+const get = (locale = 'no') =>
+  GET(new Request('https://tornygolf.no/profile/export'), { params: Promise.resolve({ locale }) });
+
 beforeEach(() => {
   fake.reset();
   state = {
@@ -154,7 +166,7 @@ describe('GET /profile/export', () => {
   it('uinnlogget → 401 uten at databasen røres', async () => {
     state.userId = null;
 
-    const res = await GET();
+    const res = await get();
 
     expect(res.status).toBe(401);
     expect(fake.ops).toEqual([]);
@@ -176,13 +188,23 @@ describe('GET /profile/export', () => {
   ])('lesefeil på %s → 500 og ingen fil', async (read) => {
     state.failing = read;
 
-    await expectFailedClosed(await GET());
+    await expectFailedClosed(await get());
+  });
+
+  it.each([
+    ['no', 'Klarte ikke å hente dataene dine. Prøv igjen om litt.', 'Ikke innlogget'],
+    ['en', 'Could not get your data. Try again in a moment.', 'Not signed in'],
+  ])('avslagene står på leserens språk: %s (#3199)', async (locale, failed, notSignedIn) => {
+    state.failing = 'scores';
+    expect(await (await get(locale)).json()).toEqual({ error: failed });
+    state.userId = null;
+    expect(await (await get(locale)).json()).toEqual({ error: notSignedIn });
   });
 
   it('brukerraden mangler → 500 fra vakta, uten noen invitasjonslesing', async () => {
     state.userRow = null;
 
-    await expectFailedClosed(await GET());
+    await expectFailedClosed(await get());
     expect(fake.ops.some((op) => op.table === 'invitations')).toBe(false);
     expect(console.error).toHaveBeenCalledWith('[profile/export] users failed', expect.anything());
   });
@@ -190,11 +212,11 @@ describe('GET /profile/export', () => {
   it('admin-klienten kaster → 500, ikke et ufanget kast', async () => {
     state.adminThrows = true;
 
-    await expectFailedClosed(await GET());
+    await expectFailedClosed(await get());
   });
 
   it('lykkesti → 200 med fil som har venner og klubber, filtrert på brukeren', async () => {
-    const res = await GET();
+    const res = await get();
 
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Disposition')).toMatch(/^attachment; filename="torny-data-/);
