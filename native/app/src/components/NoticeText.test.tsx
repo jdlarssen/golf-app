@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AccessibilityInfo, ScrollView, Text, View } from 'react-native';
+import { AccessibilityInfo, Keyboard, ScrollView, Text, View } from 'react-native';
 import { SearchScrollView } from './KeyboardInset';
 import { NoticeText } from './NoticeText';
 
@@ -14,12 +14,26 @@ describe('NoticeText', () => {
   });
   afterEach(() => jest.restoreAllMocks());
 
-  async function page({ y, scrolled = 0, bar = 0 }: { y: number; scrolled?: number; bar?: number }) {
+  async function page({
+    y,
+    scrolled = 0,
+    bar = 0,
+    height = 600,
+    still = false,
+  }: {
+    y: number;
+    scrolled?: number;
+    bar?: number;
+    height?: number;
+    still?: boolean;
+  }) {
     const element = (text: string) => (
       <SearchScrollView testID="page" contentContainerStyle={{ paddingBottom: bar }}>
         <View>
           <Text>Lever</Text>
-          <NoticeText testID="notice">{text}</NoticeText>
+          <NoticeText testID="notice" still={still}>
+            {text}
+          </NoticeText>
         </View>
       </SearchScrollView>
     );
@@ -28,7 +42,7 @@ describe('NoticeText', () => {
     // jest's ScrollView does not fill in `innerViewRef` the way the real one does.
     const content = {};
     list.props.innerViewRef.current = content;
-    await fireEvent(list, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 375, height: 600 } } });
+    await fireEvent(list, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 375, height } } });
     await act(async () => list.props.onScroll({ nativeEvent: { contentOffset: { x: 0, y: scrolled } } }));
     const measureLayout = jest.fn((to: unknown, done: (x: number, y: number, w: number, h: number) => void) => {
       if (to === content) done(0, y, 343, 36);
@@ -72,6 +86,50 @@ describe('NoticeText', () => {
     await rewrite('Logg inn på nytt og prøv igjen.');
     await draw();
     expect(scrollTo).toHaveBeenCalledTimes(2);
+  });
+
+  // The bottom menu is away while the keyboard is up, so the page is higher then than afterwards.
+  describe('the keyboard is up when the message comes', () => {
+    const layoutPage = (height: number) =>
+      fireEvent(screen.getByTestId('page'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 375, height } } });
+    let listeners: Record<string, (() => void)[]>;
+    let up: jest.SpyInstance;
+    const hidden = () =>
+      act(async () => {
+        up.mockReturnValue(false);
+        for (const call of listeners.keyboardDidHide ?? []) call();
+      });
+    beforeEach(() => {
+      listeners = {};
+      up = jest.spyOn(Keyboard, 'isVisible').mockReturnValue(true);
+      jest.spyOn(Keyboard, 'addListener').mockImplementation(((event: string, call: () => void) => {
+        (listeners[event] ??= []).push(call);
+        return { remove: () => undefined };
+      }) as never);
+    });
+
+    it('measures again when the menu is back, and then the page is yours', async () => {
+      await page({ y: 590, height: 690 });
+      expect(scrollTo).not.toHaveBeenCalled();
+      await layoutPage(600);
+      expect(scrollTo).toHaveBeenCalledWith({ y: 34, animated: true });
+      await hidden();
+      scrollTo.mockClear();
+      await layoutPage(500);
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('measures again when the keyboard is gone on a page without the menu', async () => {
+      await page({ y: 590, scrolled: 0 });
+      scrollTo.mockClear();
+      await hidden();
+      expect(scrollTo).toHaveBeenCalledWith({ y: 34, animated: true });
+    });
+  });
+
+  it('leaves the page where it is for a message that came by itself', async () => {
+    await page({ y: 590, still: true });
+    expect(scrollTo).not.toHaveBeenCalled();
   });
 
   it('is an ordinary text outside such a page', async () => {

@@ -185,6 +185,24 @@ export function SearchScrollView({
     (y: number, h: number) => y + h + 2 * SEARCH_GAP - (height.current - paddingNow.current),
     [],
   );
+  const reveal = useCallback(
+    (message: Measured) => {
+      const page = content.current;
+      if (!page) return;
+      message.measureLayout(page, (_x, top, _width, h) => {
+        const end = showsEnd(top, h);
+        // Higher than the page: the first line is in sight.
+        if (scrollY.current < end) toTop(Math.min(end, top));
+        else if (scrollY.current > top) toTop(top);
+      });
+    },
+    [showsEnd, toTop],
+  );
+  /**
+   * A message that came while the keyboard was up. The bottom menu is away then, so the page is
+   * higher than it will be: the message is measured again when the page has its height back.
+   */
+  const behindKeyboard = useRef<Measured | null>(null);
   const measure = useCallback((done: (y: number) => void) => {
     if (held.current && content.current) held.current.measureLayout(content.current, (_x, y) => done(y));
   }, []);
@@ -218,14 +236,8 @@ export function SearchScrollView({
         if (!menu || !Keyboard.isVisible()) dropRoom();
       },
       showMessage: (message) => {
-        const page = content.current;
-        if (!page) return;
-        message.measureLayout(page, (_x, top, _width, h) => {
-          const end = showsEnd(top, h);
-          // Higher than the page: the first line is in sight.
-          if (scrollY.current < end) toTop(Math.min(end, top));
-          else if (scrollY.current > top) toTop(top);
-        });
+        behindKeyboard.current = Keyboard.isVisible() ? message : null;
+        reveal(message);
       },
       show: (from, to) => {
         const page = content.current;
@@ -236,8 +248,16 @@ export function SearchScrollView({
         });
       },
     }),
-    [dropRoom, measure, menu, showsEnd, toTop],
+    [dropRoom, measure, menu, reveal, showsEnd, toTop],
   );
+  useEffect(() => {
+    const hidden = Keyboard.addListener('keyboardDidHide', () => {
+      if (behindKeyboard.current) reveal(behindKeyboard.current);
+      // On iOS the menu is back by now. On Android it comes after this, and `onLayout` says so.
+      if (Platform.OS === 'ios') behindKeyboard.current = null;
+    });
+    return () => hidden.remove();
+  }, [reveal]);
   useEffect(() => {
     if (Platform.OS !== 'ios') return;
     const hidden = Keyboard.addListener('keyboardDidHide', dropRoom);
@@ -274,6 +294,8 @@ export function SearchScrollView({
           onLayout?.(event);
           height.current = event.nativeEvent.layout.height;
           dropRoom();
+          if (behindKeyboard.current) reveal(behindKeyboard.current);
+          if (!Keyboard.isVisible()) behindKeyboard.current = null;
         }}
       />
     </SearchScroll.Provider>

@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import { deleteCupLineupSession, fetchCupLineup } from '../data/cupSetup';
 import type { ScreenProps } from '../navigation';
+import { noticeMovesPage } from '../test/noticeMovesPage';
 import { fireForeground } from '../test/syncTriggersMock';
 import { CupDeleteSession } from './CupDeleteSession';
 
@@ -165,6 +166,23 @@ describe('CupDeleteSession', () => {
     await act(async () => fireForeground());
     const order = screen.getAllByTestId(/^cup-delete-session-(submit|cancel|error)$/).map((node) => node.props.testID as string);
     expect(order).toEqual(['cup-delete-session-submit', 'cup-delete-session-cancel', 'cup-delete-session-error']);
+  });
+
+  // #3044: siden flytter seg bare etter et trykk. Ellers bytter knappene plass under fingeren.
+  it('appen våkner med en beskjed: siden står i ro', async () => {
+    await renderScreen();
+    server(1);
+    await act(async () => fireForeground());
+    expect(await noticeMovesPage('cup-delete-session-screen', 'cup-delete-session-error')).toBe(false);
+  });
+
+  it('slettingen feiler etter trykket: siden går til beskjeden, også når en annen sto der', async () => {
+    await renderScreen();
+    server(1);
+    await act(async () => fireForeground());
+    (deleteCupLineupSession as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
+    await fireEvent.press(screen.getByTestId('cup-delete-session-submit'));
+    expect(await noticeMovesPage('cup-delete-session-screen', 'cup-delete-session-error')).toBe(true);
   });
 
   it('feiler lesingen ved trykket, slettes ingenting', async () => {

@@ -37,6 +37,8 @@ export function CupDeleteSession({ route, navigation }: ScreenProps<'CupDeleteSe
   const { cupId, sessionId, format, slotCount, delivered } = route.params;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Beskjeden kom da appen våknet, og ikke etter et trykk. */
+  const [byItself, setByItself] = useState(false);
   useReadAloud(error);
   const sending = useRef(false);
   const leaveWhenFocused = useLeaveWhenFocused(navigation);
@@ -64,7 +66,10 @@ export function CupDeleteSession({ route, navigation }: ScreenProps<'CupDeleteSe
     if (!latest.isCurrent(token)) return;
     if (now.ok && now.count !== null) {
       setCount(now.count);
-      if (shown.current !== null && shown.current !== now.count) setError(SESSION_DELETE_TEXT.deliveredChanged);
+      if (shown.current !== null && shown.current !== now.count) {
+        setByItself(true);
+        setError(SESSION_DELETE_TEXT.deliveredChanged);
+      }
     }
     // Serveren svarte. Da er linja om nettet over. Andre beskjeder står.
     if (now.ok) setError((was) => (was === lineupFailureText('network') ? null : was));
@@ -78,6 +83,7 @@ export function CupDeleteSession({ route, navigation }: ScreenProps<'CupDeleteSe
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
+    setByItself(false);
     setError(null);
     // Et eldre svar skal ikke bytte tallet mens du svarer på det.
     latest.begin();
@@ -145,7 +151,7 @@ export function CupDeleteSession({ route, navigation }: ScreenProps<'CupDeleteSe
 
       {/* Under knappene: beskjeden kan komme når appen våkner, og da skal ikke «Slett økten» flytte seg. */}
       {error ? (
-        <NoticeText style={[styles.error, { color: colors.danger }]} testID="cup-delete-session-error">
+        <NoticeText still={byItself} style={[styles.error, { color: colors.danger }]} testID="cup-delete-session-error">
           {error}
         </NoticeText>
       ) : null}
